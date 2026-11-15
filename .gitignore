@@ -1,0 +1,12 @@
+# Temporary: the two sub-repos are still separate git repositories.
+# Remove these two lines when their history is imported (build plan, stage 0).
+/buygo-api/
+/buygo-web/
+
+# Not part of the new repo (see wayfinder/tickets/12-repo-structure.md).
+/report/
+/report-gpt/
+
+.DS_Store
+.cache/
+.vscode/
