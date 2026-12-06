@@ -1,10 +1,14 @@
 import { Injectable, inject, signal, computed, Injector } from '@angular/core';
 import { Router } from '@angular/router';
-import { createPromiseClient, Transport } from '@connectrpc/connect';
+import { fromJson, toJson, type JsonValue } from '@bufbuild/protobuf';
+import { createClient, type Client, type Transport } from '@connectrpc/connect';
 import { TransportToken } from '../providers/transport.token';
-import { AuthService as AuthServiceDef } from '../api/gen/buygo/v1/auth_connect';
-import { User } from '../api/gen/buygo/v1/auth_pb';
-import { UserRole } from '../api/gen/buygo/v1/auth_pb';
+import {
+  AuthService as AuthServiceDef,
+  type User,
+  UserRole,
+  UserSchema,
+} from '../api/gen/buygo/v1/auth_pb';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -12,11 +16,11 @@ export class AuthService {
   private router = inject(Router);
 
   // Lazily resolved to break circular DI: AuthService ↔ TransportToken
-  private _client: ReturnType<typeof createPromiseClient<typeof AuthServiceDef>> | null = null;
+  private _client: Client<typeof AuthServiceDef> | null = null;
   private get client() {
     if (!this._client) {
       const transport = this.injector.get(TransportToken) as Transport;
-      this._client = createPromiseClient(AuthServiceDef, transport);
+      this._client = createClient(AuthServiceDef, transport);
     }
     return this._client;
   }
@@ -88,8 +92,8 @@ export class AuthService {
           this.isLoading.set(false);
           return;
         }
-        const userObj = JSON.parse(userJson);
-        const user = User.fromJson(userObj);
+        const userObj = JSON.parse(userJson) as JsonValue;
+        const user = fromJson(UserSchema, userObj);
         this._setSession(user, storedToken, /* persist */ false);
       } catch {
         localStorage.removeItem('auth_user');
@@ -120,7 +124,7 @@ export class AuthService {
     this.token.set(accessToken);
     if (persist) {
       localStorage.setItem('auth_token', accessToken);
-      localStorage.setItem('auth_user', JSON.stringify(user.toJson()));
+      localStorage.setItem('auth_user', JSON.stringify(toJson(UserSchema, user)));
     }
   }
 }

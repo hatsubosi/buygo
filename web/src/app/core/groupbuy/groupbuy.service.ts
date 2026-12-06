@@ -1,6 +1,7 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
-import { Timestamp } from '@bufbuild/protobuf';
-import { createPromiseClient, Transport } from '@connectrpc/connect';
+import { createClient, type Transport } from '@connectrpc/connect';
 
 import {
   GroupBuy,
@@ -11,8 +12,10 @@ import {
   ShippingConfig,
   RoundingConfig,
   RoundingMethod,
+  RoundingConfigSchema,
+  CreateOrderItemSchema,
 } from '../api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyService as ProjectServiceDef } from '../api/gen/buygo/v1/groupbuy_connect';
+import { GroupBuyService as ProjectServiceDef } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
 import { AuthService } from '../auth/auth.service';
 import { orderToCartItems, cartItemsToOrderItems } from './groupbuy.mapper';
@@ -24,7 +27,7 @@ export type { CartItem };
 @Injectable({ providedIn: 'root' })
 export class GroupBuyService {
   private transport = inject(TransportToken) as Transport;
-  private client = createPromiseClient(ProjectServiceDef, this.transport);
+  private client = createClient(ProjectServiceDef, this.transport);
   private authService = inject(AuthService);
 
   // ── GroupBuy list ──────────────────────────────────────────────
@@ -152,7 +155,7 @@ export class GroupBuyService {
         description,
         products,
         coverImageUrl: coverImage,
-        deadline: deadline ? Timestamp.fromDate(deadline) : undefined,
+        deadline: deadline ? timestampFromDate(deadline) : undefined,
         shippingConfigs,
         managerIds,
         exchangeRate,
@@ -195,7 +198,7 @@ export class GroupBuyService {
         status,
         products,
         coverImageUrl: coverImage,
-        deadline: deadline ? Timestamp.fromDate(deadline) : undefined,
+        deadline: deadline ? timestampFromDate(deadline) : undefined,
         shippingConfigs,
         managerIds,
         exchangeRate,
@@ -354,9 +357,12 @@ export class GroupBuyService {
     this.isSubmittingOrder.set(true);
     this.submitOrderError.set(null);
     try {
-      const orderItems = items.map(
-        (i) =>
-          new CreateOrderItem({ productId: i.productId, specId: i.specId, quantity: i.quantity }),
+      const orderItems = items.map((i) =>
+        create(CreateOrderItemSchema, {
+          productId: i.productId,
+          specId: i.specId,
+          quantity: i.quantity,
+        }),
       );
       const startId = this.existingOrderId();
       let orderId = '';
@@ -451,7 +457,7 @@ export class GroupBuyService {
         accountLast5,
         contactInfo,
         shippingAddress,
-        paidAt: paidAt ? Timestamp.fromDate(paidAt) : undefined,
+        paidAt: paidAt ? timestampFromDate(paidAt) : undefined,
         amount: amount ? BigInt(amount) : undefined,
       })
       .catch((err: unknown) => {
@@ -479,7 +485,7 @@ export class GroupBuyService {
         priceOriginal: BigInt(priceOriginal),
         exchangeRate,
         specs,
-        roundingConfig: new RoundingConfig({ method: RoundingMethod.CEIL, digit: 100 }),
+        roundingConfig: create(RoundingConfigSchema, { method: RoundingMethod.CEIL, digit: 100 }),
       });
       const product = res.product;
       if (!product) throw new Error('No product returned');

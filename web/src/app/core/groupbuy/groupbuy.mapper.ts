@@ -1,4 +1,10 @@
-import { Order, OrderItem, CreateOrderItem } from '../api/gen/buygo/v1/groupbuy_pb';
+import { create } from '@bufbuild/protobuf';
+import {
+  Order,
+  OrderItem,
+  CreateOrderItem,
+  CreateOrderItemSchema,
+} from '../api/gen/buygo/v1/groupbuy_pb';
 import { CartItem } from './cart-item.model';
 
 /**
@@ -22,12 +28,11 @@ export function orderToCartItems(order: Order, maxQuantity = 100): CartItem[] {
  * Maps CartItem[] to CreateOrderItem[] for API submission.
  */
 export function cartItemsToOrderItems(items: CartItem[]): CreateOrderItem[] {
-  return items.map(
-    (item) =>
-      new CreateOrderItem({
-        productId: item.productId,
-        specId: item.specId,
-        quantity: item.quantity,
-      }),
+  return items.map((item) =>
+    create(CreateOrderItemSchema, {
+      productId: item.productId,
+      specId: item.specId,
+      quantity: item.quantity,
+    }),
   );
 }

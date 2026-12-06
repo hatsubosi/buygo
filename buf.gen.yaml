@@ -10,9 +10,8 @@ plugins:
   - local: ["go", "-C", "api", "tool", "protoc-gen-connect-go"]
     out: api/gen
     opt: paths=source_relative
+  # protoc-gen-es v2 writes messages and service descriptors into one
+  # *_pb.ts per proto file; connect-es v2 needs no plugin of its own.
   - local: web/node_modules/.bin/protoc-gen-es
-    out: web/src/app/core/api/gen
-    opt: target=ts
-  - local: web/node_modules/.bin/protoc-gen-connect-es
     out: web/src/app/core/api/gen
     opt: target=ts

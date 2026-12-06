@@ -1,8 +1,9 @@
+import { create } from '@bufbuild/protobuf';
 import { Injectable, inject, signal } from '@angular/core';
-import { createPromiseClient } from '@connectrpc/connect';
+import { createClient } from '@connectrpc/connect';
 import { TransportToken } from '../providers/transport.token';
-import { GroupBuyService as GroupBuyServiceDef } from '../api/gen/buygo/v1/groupbuy_connect';
-import { Order, PaymentStatus } from '../api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyService as GroupBuyServiceDef } from '../api/gen/buygo/v1/groupbuy_pb';
+import { Order, PaymentStatus, OrderSchema } from '../api/gen/buygo/v1/groupbuy_pb';
 import { withLoading } from '../utils/with-loading';
 import { ToastService } from '../../shared/ui/ui-toast/toast.service';
 
@@ -10,7 +11,7 @@ import { ToastService } from '../../shared/ui/ui-toast/toast.service';
 export class ManagerService {
   private transport = inject(TransportToken);
   private toast = inject(ToastService);
-  private client = createPromiseClient(GroupBuyServiceDef, this.transport);
+  private client = createClient(GroupBuyServiceDef, this.transport);
 
   // State
   orders = signal<Order[]>([]);
@@ -41,7 +42,7 @@ export class ManagerService {
       this.orders.update((orders) =>
         orders.map((o) => {
           if (o.id === orderId) {
-            return new Order({ ...o, paymentStatus: PaymentStatus.CONFIRMED });
+            return create(OrderSchema, { ...o, paymentStatus: PaymentStatus.CONFIRMED });
           }
           return o;
         }),

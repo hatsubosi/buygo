@@ -1,16 +1,17 @@
+import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { GroupBuyService } from './groupbuy.service';
 import { AuthService } from '../auth/auth.service';
 import { TransportToken } from '../providers/transport.token';
 import { signal } from '@angular/core';
 import {
-  Product,
-  ProductSpec,
-  GroupBuy,
-  Order,
   OrderItem,
-  RoundingConfig,
-  CreateOrderItem,
+  OrderSchema,
+  GroupBuySchema,
+  ProductSchema,
+  RoundingConfigSchema,
+  ProductSpecSchema,
+  CreateOrderItemSchema,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { vi } from 'vitest';
 
@@ -41,7 +42,7 @@ describe('GroupBuyService', () => {
   });
 
   describe('Cart Management', () => {
-    const mockProduct = new Product({
+    const mockProduct = create(ProductSchema, {
       id: 'prod1',
       groupBuyId: 'proj1',
       name: 'Test Product',
@@ -49,7 +50,7 @@ describe('GroupBuyService', () => {
       maxQuantity: 10,
     });
 
-    const mockSpec = new ProductSpec({
+    const mockSpec = create(ProductSpecSchema, {
       id: 'spec1',
       name: 'Size M',
     });
@@ -86,7 +87,7 @@ describe('GroupBuyService', () => {
     it('should clear cart when adding item from different project', () => {
       service.addToCart(mockProduct, undefined, 1);
 
-      const otherProjectProduct = new Product({
+      const otherProjectProduct = create(ProductSchema, {
         id: 'prod2',
         groupBuyId: 'proj2',
         name: 'Other Product',
@@ -124,7 +125,7 @@ describe('GroupBuyService', () => {
   describe('GroupBuy API Calls', () => {
     it('should load all group buys and update signal', async () => {
       const clientSpy = vi.spyOn(getClient(), 'listGroupBuys').mockResolvedValueOnce({
-        groupBuys: [new GroupBuy({ id: 'g1', title: 'G1' })],
+        groupBuys: [create(GroupBuySchema, { id: 'g1', title: 'G1' })],
         nextPageToken: '',
       });
 
@@ -145,7 +146,7 @@ describe('GroupBuyService', () => {
     });
 
     it('should load group buy detail and update signals', async () => {
-      const mockGB = new GroupBuy({ id: 'g1', title: 'GB' });
+      const mockGB = create(GroupBuySchema, { id: 'g1', title: 'GB' });
       vi.spyOn(getClient(), 'getGroupBuy').mockResolvedValue({
         groupBuy: mockGB,
         products: [],
@@ -161,11 +162,11 @@ describe('GroupBuyService', () => {
       const clientSpy = vi
         .spyOn(getClient(), 'listManagerGroupBuys')
         .mockResolvedValueOnce({
-          groupBuys: [new GroupBuy({ id: 'g1', title: 'G1' })],
+          groupBuys: [create(GroupBuySchema, { id: 'g1', title: 'G1' })],
           nextPageToken: '100',
         })
         .mockResolvedValueOnce({
-          groupBuys: [new GroupBuy({ id: 'g2', title: 'G2' })],
+          groupBuys: [create(GroupBuySchema, { id: 'g2', title: 'G2' })],
           nextPageToken: '',
         });
 
@@ -176,7 +177,7 @@ describe('GroupBuyService', () => {
     });
 
     it('should create group buy and update groupBuys signal', async () => {
-      const mockGB = new GroupBuy({ id: 'gb1', title: 'New GB' });
+      const mockGB = create(GroupBuySchema, { id: 'gb1', title: 'New GB' });
       const clientSpy = vi
         .spyOn(getClient(), 'createGroupBuy')
         .mockResolvedValue({ groupBuy: mockGB });
@@ -190,7 +191,7 @@ describe('GroupBuyService', () => {
         [],
         [],
         5.0,
-        new RoundingConfig({ method: 1, digit: 0 }),
+        create(RoundingConfigSchema, { method: 1, digit: 0 }),
         'USD',
       );
 
@@ -221,8 +222,8 @@ describe('GroupBuyService', () => {
     });
 
     it('should update group buy and refresh groupBuys signal', async () => {
-      const mockGB = new GroupBuy({ id: 'gb1', title: 'Updated' });
-      service.groupBuys.set([new GroupBuy({ id: 'gb1', title: 'Old' })]);
+      const mockGB = create(GroupBuySchema, { id: 'gb1', title: 'Updated' });
+      service.groupBuys.set([create(GroupBuySchema, { id: 'gb1', title: 'Old' })]);
       vi.spyOn(getClient(), 'updateGroupBuy').mockResolvedValue({ groupBuy: mockGB });
 
       await service.updateGroupBuy('gb1', 'Updated', 'desc', 2, [], 'cover', undefined, []);
@@ -231,7 +232,7 @@ describe('GroupBuyService', () => {
     });
 
     it('should add product and update currentProducts signal', async () => {
-      const mockProduct = new Product({ id: 'p1', name: 'Prod' });
+      const mockProduct = create(ProductSchema, { id: 'p1', name: 'Prod' });
       vi.spyOn(getClient(), 'addProduct').mockResolvedValue({ product: mockProduct });
 
       await service.addProduct('gb1', 'Prod', 100, 0.23, ['L']);
@@ -242,7 +243,7 @@ describe('GroupBuyService', () => {
 
   describe('Order Logic', () => {
     it('should load existing order into cart', async () => {
-      const mockOrder = new Order({
+      const mockOrder = create(OrderSchema, {
         id: 'order1',
         groupBuyId: 'proj1',
         items: [],
@@ -292,7 +293,7 @@ describe('GroupBuyService', () => {
       service.existingOrderId.set('order-existing');
       const updateOrderSpy = vi
         .spyOn(getClient(), 'updateOrder')
-        .mockResolvedValue({ order: new Order({ id: 'order-existing' }) });
+        .mockResolvedValue({ order: create(OrderSchema, { id: 'order-existing' }) });
       const updatePaymentSpy = vi.spyOn(getClient(), 'updatePaymentInfo').mockResolvedValue({});
       vi.spyOn(getClient(), 'getMyGroupBuyOrder').mockResolvedValue({ order: null });
       vi.spyOn(getClient(), 'getMyOrders').mockResolvedValue({ orders: [] });
@@ -332,7 +333,7 @@ describe('GroupBuyService', () => {
   });
 
   describe('Cart Edge Cases', () => {
-    const mockProduct = new Product({
+    const mockProduct = create(ProductSchema, {
       id: 'prod1',
       groupBuyId: 'proj1',
       name: 'Test Product',
@@ -347,15 +348,15 @@ describe('GroupBuyService', () => {
     });
 
     it('should calculate cart count correctly', () => {
-      const spec1 = new ProductSpec({ id: 's1', name: 'S' });
-      const spec2 = new ProductSpec({ id: 's2', name: 'M' });
+      const spec1 = create(ProductSpecSchema, { id: 's1', name: 'S' });
+      const spec2 = create(ProductSpecSchema, { id: 's2', name: 'M' });
       service.addToCart(mockProduct, spec1, 3);
       service.addToCart(mockProduct, spec2, 5);
       expect(service.cartCount()).toBe(8);
     });
 
     it('should load order items into editable cart via editSubmittedOrder', () => {
-      const order = new Order({
+      const order = create(OrderSchema, {
         id: 'order1',
         groupBuyId: 'proj1',
         items: [
@@ -381,7 +382,7 @@ describe('GroupBuyService', () => {
 
   describe('Client Wrappers', () => {
     it('should call updateOrder API', async () => {
-      const items = [new CreateOrderItem({ productId: 'p1', specId: 's1', quantity: 1 })];
+      const items = [create(CreateOrderItemSchema, { productId: 'p1', specId: 's1', quantity: 1 })];
       const updateOrderSpy = vi.spyOn(getClient(), 'updateOrder').mockResolvedValue({});
 
       await service.updateOrder('o1', items, 'note');

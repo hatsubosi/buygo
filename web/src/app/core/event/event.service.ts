@@ -1,9 +1,17 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Injectable, inject, signal } from '@angular/core';
 import { TransportToken } from '../providers/transport.token';
-import { createPromiseClient } from '@connectrpc/connect';
-import { Timestamp } from '@bufbuild/protobuf';
-import { EventService as EventServiceDef } from '../api/gen/buygo/v1/event_connect';
-import { DiscountRule, Event, EventItem, RegisterItem } from '../api/gen/buygo/v1/event_pb';
+import { createClient } from '@connectrpc/connect';
+import { EventService as EventServiceDef } from '../api/gen/buygo/v1/event_pb';
+import {
+  DiscountRule,
+  Event,
+  EventItem,
+  RegisterItem,
+  EventItemSchema,
+  DiscountRuleSchema,
+} from '../api/gen/buygo/v1/event_pb';
 import { Transport } from '@connectrpc/connect';
 import { AuthService } from '../auth/auth.service';
 import { withLoading } from '../utils/with-loading';
@@ -12,7 +20,7 @@ import { paginateAll } from '../utils/paginate-all';
 @Injectable({ providedIn: 'root' })
 export class EventService {
   private transport = inject(TransportToken) as Transport;
-  private client = createPromiseClient(EventServiceDef, this.transport);
+  private client = createClient(EventServiceDef, this.transport);
 
   // State
   events = signal<Event[]>([]);
@@ -59,20 +67,20 @@ export class EventService {
   }
 
   private mapEventItemInput(item: EventItemInput): EventItem {
-    return new EventItem({
+    return create(EventItemSchema, {
       id: item.id ?? '',
       name: item.name,
       price: BigInt(item.price),
       minParticipants: item.minParticipants,
       maxParticipants: item.maxParticipants,
       allowMultiple: item.allowMultiple,
-      startTime: item.startTime ? Timestamp.fromDate(new Date(item.startTime)) : undefined,
-      endTime: item.endTime ? Timestamp.fromDate(new Date(item.endTime)) : undefined,
+      startTime: item.startTime ? timestampFromDate(new Date(item.startTime)) : undefined,
+      endTime: item.endTime ? timestampFromDate(new Date(item.endTime)) : undefined,
     });
   }
 
   private mapDiscountInput(rule: DiscountRuleInput): DiscountRule {
-    return new DiscountRule({
+    return create(DiscountRuleSchema, {
       minQuantity: rule.minQuantity,
       minDistinctItems: rule.minDistinctItems,
       discountAmount: BigInt(rule.discountAmount),
@@ -93,8 +101,8 @@ export class EventService {
       const res = await this.client.createEvent({
         title,
         description,
-        startTime: Timestamp.fromDate(start),
-        endTime: Timestamp.fromDate(end),
+        startTime: timestampFromDate(start),
+        endTime: timestampFromDate(end),
         items: items.map((i) => this.mapEventItemInput(i)),
         discounts: discounts.map((d) => this.mapDiscountInput(d)),
       });
@@ -219,8 +227,8 @@ export class EventService {
         title: eventData.title,
         description: eventData.description,
         location: eventData.location,
-        startTime: Timestamp.fromDate(new Date(eventData.startTime)),
-        endTime: Timestamp.fromDate(new Date(eventData.endTime)),
+        startTime: timestampFromDate(new Date(eventData.startTime)),
+        endTime: timestampFromDate(new Date(eventData.endTime)),
         coverImageUrl: eventData.coverImageUrl,
         allowModification: eventData.allowModification,
         items: eventData.items.map((i) => this.mapEventItemInput(i)),

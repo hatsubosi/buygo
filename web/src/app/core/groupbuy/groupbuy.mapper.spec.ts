@@ -1,15 +1,20 @@
+import { create, isMessage } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
-import { Order, OrderItem, CreateOrderItem } from '../api/gen/buygo/v1/groupbuy_pb';
+import {
+  CreateOrderItemSchema,
+  OrderSchema,
+  OrderItemSchema,
+} from '../api/gen/buygo/v1/groupbuy_pb';
 import { CartItem } from './cart-item.model';
 import { orderToCartItems, cartItemsToOrderItems } from './groupbuy.mapper';
 
 describe('groupbuy mapper', () => {
   describe('orderToCartItems', () => {
     it('should map Order items to CartItem array', () => {
-      const order = new Order({
+      const order = create(OrderSchema, {
         groupBuyId: 'gb1',
         items: [
-          new OrderItem({
+          create(OrderItemSchema, {
             productId: 'p1',
             specId: 's1',
             quantity: 3,
@@ -17,7 +22,7 @@ describe('groupbuy mapper', () => {
             specName: 'Red',
             price: BigInt(1500),
           }),
-          new OrderItem({
+          create(OrderItemSchema, {
             productId: 'p2',
             specId: 's2',
             quantity: 1,
@@ -45,9 +50,9 @@ describe('groupbuy mapper', () => {
     });
 
     it('should use custom maxQuantity when provided', () => {
-      const order = new Order({
+      const order = create(OrderSchema, {
         groupBuyId: 'gb1',
-        items: [new OrderItem({ productId: 'p1', quantity: 1, price: BigInt(100) })],
+        items: [create(OrderItemSchema, { productId: 'p1', quantity: 1, price: BigInt(100) })],
       });
 
       const result = orderToCartItems(order, 50);
@@ -56,7 +61,7 @@ describe('groupbuy mapper', () => {
     });
 
     it('should return empty array for order with no items', () => {
-      const order = new Order({ groupBuyId: 'gb1', items: [] });
+      const order = create(OrderSchema, { groupBuyId: 'gb1', items: [] });
       const result = orderToCartItems(order);
       expect(result).toEqual([]);
     });
@@ -90,7 +95,7 @@ describe('groupbuy mapper', () => {
       const result = cartItemsToOrderItems(items);
 
       expect(result).toHaveLength(2);
-      expect(result[0]).toBeInstanceOf(CreateOrderItem);
+      expect(isMessage(result[0], CreateOrderItemSchema)).toBe(true);
       expect(result[0].productId).toBe('p1');
       expect(result[0].specId).toBe('s1');
       expect(result[0].quantity).toBe(2);
