@@ -16,7 +16,7 @@ import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-contain
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
-import { CreateOrderItem } from '../../../core/api/api/v1/groupbuy_pb';
+import { CreateOrderItem } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   getPaymentStatusLabel as sharedGetPaymentStatusLabel,
   getShippingStatusLabelFromItems,

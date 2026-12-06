@@ -6,7 +6,7 @@ import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { signal } from '@angular/core';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { Timestamp } from '@bufbuild/protobuf';
-import { RegistrationStatus } from '../../../core/api/api/v1/event_pb';
+import { RegistrationStatus } from '../../../core/api/gen/buygo/v1/event_pb';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 
 describe('EventDetailComponent', () => {

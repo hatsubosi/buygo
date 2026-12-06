@@ -6,7 +6,12 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { Product, Order, OrderItem, PaymentStatus } from '../../../core/api/api/v1/groupbuy_pb';
+import {
+  Product,
+  Order,
+  OrderItem,
+  PaymentStatus,
+} from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { CurrencySymbolPipe } from '../../../shared/pipes/currency-symbol.pipe';
 
 @Component({

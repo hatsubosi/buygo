@@ -18,7 +18,7 @@ import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { FormsModule } from '@angular/forms';
 import { Timestamp } from '@bufbuild/protobuf';
-import { RegisterItem, Registration, EventItem } from '../../../core/api/api/v1/event_pb';
+import { RegisterItem, Registration, EventItem } from '../../../core/api/gen/buygo/v1/event_pb';
 import { toRegistrationStatusLabel } from '../../../shared/utils/status-mapper';
 
 @Component({

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
@@ -72,14 +72,14 @@ func TestProtoEnumMappings_GroupBuy(t *testing.T) {
 		in   groupbuy.OrderItemStatus
 		want v1.OrderItemStatus
 	}{
-		{groupbuy.OrderItemStatusUnordered, v1.OrderItemStatus_ITEM_STATUS_UNORDERED},
-		{groupbuy.OrderItemStatusOrdered, v1.OrderItemStatus_ITEM_STATUS_ORDERED},
-		{groupbuy.OrderItemStatusArrivedOverseas, v1.OrderItemStatus_ITEM_STATUS_ARRIVED_OVERSEAS},
-		{groupbuy.OrderItemStatusArrivedDomestic, v1.OrderItemStatus_ITEM_STATUS_ARRIVED_DOMESTIC},
-		{groupbuy.OrderItemStatusReadyForPickup, v1.OrderItemStatus_ITEM_STATUS_READY_FOR_PICKUP},
-		{groupbuy.OrderItemStatusSent, v1.OrderItemStatus_ITEM_STATUS_SENT},
-		{groupbuy.OrderItemStatusFailed, v1.OrderItemStatus_ITEM_STATUS_FAILED},
-		{groupbuy.OrderItemStatusUnspecified, v1.OrderItemStatus_ITEM_STATUS_UNSPECIFIED},
+		{groupbuy.OrderItemStatusUnordered, v1.OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED},
+		{groupbuy.OrderItemStatusOrdered, v1.OrderItemStatus_ORDER_ITEM_STATUS_ORDERED},
+		{groupbuy.OrderItemStatusArrivedOverseas, v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_OVERSEAS},
+		{groupbuy.OrderItemStatusArrivedDomestic, v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC},
+		{groupbuy.OrderItemStatusReadyForPickup, v1.OrderItemStatus_ORDER_ITEM_STATUS_READY_FOR_PICKUP},
+		{groupbuy.OrderItemStatusSent, v1.OrderItemStatus_ORDER_ITEM_STATUS_SENT},
+		{groupbuy.OrderItemStatusFailed, v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED},
+		{groupbuy.OrderItemStatusUnspecified, v1.OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED},
 	}
 	for _, tc := range orderItemCases {
 		if got := toProtoOrderItemStatus(tc.in); got != tc.want {

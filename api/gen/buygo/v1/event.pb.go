@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/v1/event.proto
+// source: buygo/v1/event.proto
 
 package buygov1
 
@@ -22,6 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// EventStatus represents the lifecycle of an event.
 type EventStatus int32
 
 const (
@@ -61,11 +62,11 @@ func (x EventStatus) String() string {
 }
 
 func (EventStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_event_proto_enumTypes[0].Descriptor()
+	return file_buygo_v1_event_proto_enumTypes[0].Descriptor()
 }
 
 func (EventStatus) Type() protoreflect.EnumType {
-	return &file_api_v1_event_proto_enumTypes[0]
+	return &file_buygo_v1_event_proto_enumTypes[0]
 }
 
 func (x EventStatus) Number() protoreflect.EnumNumber {
@@ -74,9 +75,10 @@ func (x EventStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EventStatus.Descriptor instead.
 func (EventStatus) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{0}
 }
 
+// RegistrationStatus tracks a user's registration state for an event.
 type RegistrationStatus int32
 
 const (
@@ -113,11 +115,11 @@ func (x RegistrationStatus) String() string {
 }
 
 func (RegistrationStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_event_proto_enumTypes[1].Descriptor()
+	return file_buygo_v1_event_proto_enumTypes[1].Descriptor()
 }
 
 func (RegistrationStatus) Type() protoreflect.EnumType {
-	return &file_api_v1_event_proto_enumTypes[1]
+	return &file_buygo_v1_event_proto_enumTypes[1]
 }
 
 func (x RegistrationStatus) Number() protoreflect.EnumNumber {
@@ -126,10 +128,9 @@ func (x RegistrationStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RegistrationStatus.Descriptor instead.
 func (RegistrationStatus) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{1}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{1}
 }
 
-// ...
 type UpdateRegistrationRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
@@ -142,7 +143,7 @@ type UpdateRegistrationRequest struct {
 
 func (x *UpdateRegistrationRequest) Reset() {
 	*x = UpdateRegistrationRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[0]
+	mi := &file_buygo_v1_event_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +155,7 @@ func (x *UpdateRegistrationRequest) String() string {
 func (*UpdateRegistrationRequest) ProtoMessage() {}
 
 func (x *UpdateRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[0]
+	mi := &file_buygo_v1_event_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +168,7 @@ func (x *UpdateRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *UpdateRegistrationRequest) GetRegistrationId() string {
@@ -208,7 +209,7 @@ type UpdateRegistrationResponse struct {
 
 func (x *UpdateRegistrationResponse) Reset() {
 	*x = UpdateRegistrationResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[1]
+	mi := &file_buygo_v1_event_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -220,7 +221,7 @@ func (x *UpdateRegistrationResponse) String() string {
 func (*UpdateRegistrationResponse) ProtoMessage() {}
 
 func (x *UpdateRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[1]
+	mi := &file_buygo_v1_event_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -233,7 +234,7 @@ func (x *UpdateRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{1}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *UpdateRegistrationResponse) GetRegistrationId() string {
@@ -253,15 +254,16 @@ func (x *UpdateRegistrationResponse) GetStatus() RegistrationStatus {
 type UpdateRegistrationStatusRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
-	Status         RegistrationStatus     `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.RegistrationStatus" json:"status,omitempty"`
-	PaymentStatus  PaymentStatus          `protobuf:"varint,3,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Must be CONFIRMED or CANCELLED.
+	Status        RegistrationStatus `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.RegistrationStatus" json:"status,omitempty"`
+	PaymentStatus PaymentStatus      `protobuf:"varint,3,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateRegistrationStatusRequest) Reset() {
 	*x = UpdateRegistrationStatusRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[2]
+	mi := &file_buygo_v1_event_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -273,7 +275,7 @@ func (x *UpdateRegistrationStatusRequest) String() string {
 func (*UpdateRegistrationStatusRequest) ProtoMessage() {}
 
 func (x *UpdateRegistrationStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[2]
+	mi := &file_buygo_v1_event_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -286,7 +288,7 @@ func (x *UpdateRegistrationStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRegistrationStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRegistrationStatusRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{2}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *UpdateRegistrationStatusRequest) GetRegistrationId() string {
@@ -321,7 +323,7 @@ type UpdateRegistrationStatusResponse struct {
 
 func (x *UpdateRegistrationStatusResponse) Reset() {
 	*x = UpdateRegistrationStatusResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[3]
+	mi := &file_buygo_v1_event_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -333,7 +335,7 @@ func (x *UpdateRegistrationStatusResponse) String() string {
 func (*UpdateRegistrationStatusResponse) ProtoMessage() {}
 
 func (x *UpdateRegistrationStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[3]
+	mi := &file_buygo_v1_event_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -346,7 +348,7 @@ func (x *UpdateRegistrationStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRegistrationStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRegistrationStatusResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{3}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *UpdateRegistrationStatusResponse) GetRegistrationId() string {
@@ -370,30 +372,34 @@ func (x *UpdateRegistrationStatusResponse) GetPaymentStatus() PaymentStatus {
 	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
 }
 
+// Event represents a scheduled event with registration and pricing.
 type Event struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title                string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description          string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	CoverImageUrl        string                 `protobuf:"bytes,4,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
-	Status               EventStatus            `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.EventStatus" json:"status,omitempty"`
-	StartTime            *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime              *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	CoverImageUrl string                 `protobuf:"bytes,4,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
+	Status        EventStatus            `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.EventStatus" json:"status,omitempty"`
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// No new registrations accepted after this time.
 	RegistrationDeadline *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=registration_deadline,json=registrationDeadline,proto3" json:"registration_deadline,omitempty"`
 	Location             string                 `protobuf:"bytes,9,opt,name=location,proto3" json:"location,omitempty"`
 	Creator              *User                  `protobuf:"bytes,10,opt,name=creator,proto3" json:"creator,omitempty"`
 	Managers             []*User                `protobuf:"bytes,11,rep,name=managers,proto3" json:"managers,omitempty"`
-	PaymentMethods       []string               `protobuf:"bytes,12,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
-	Items                []*EventItem           `protobuf:"bytes,13,rep,name=items,proto3" json:"items,omitempty"`
-	AllowModification    bool                   `protobuf:"varint,14,opt,name=allow_modification,json=allowModification,proto3" json:"allow_modification,omitempty"`
-	Discounts            []*DiscountRule        `protobuf:"bytes,15,rep,name=discounts,proto3" json:"discounts,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Accepted payment methods (e.g. "bank transfer", "LINE Pay").
+	PaymentMethods []string     `protobuf:"bytes,12,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
+	Items          []*EventItem `protobuf:"bytes,13,rep,name=items,proto3" json:"items,omitempty"`
+	// Whether registrants can modify their registration after submission.
+	AllowModification bool            `protobuf:"varint,14,opt,name=allow_modification,json=allowModification,proto3" json:"allow_modification,omitempty"`
+	Discounts         []*DiscountRule `protobuf:"bytes,15,rep,name=discounts,proto3" json:"discounts,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_api_v1_event_proto_msgTypes[4]
+	mi := &file_buygo_v1_event_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +411,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[4]
+	mi := &file_buygo_v1_event_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +424,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{4}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Event) GetId() string {
@@ -526,23 +532,29 @@ func (x *Event) GetDiscounts() []*DiscountRule {
 	return nil
 }
 
+// EventItem represents a selectable item within an event (e.g. a session, a ticket type).
 type EventItem struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name            string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Price           int64                  `protobuf:"varint,3,opt,name=price,proto3" json:"price,omitempty"`
-	MinParticipants int32                  `protobuf:"varint,4,opt,name=min_participants,json=minParticipants,proto3" json:"min_participants,omitempty"`
-	MaxParticipants int32                  `protobuf:"varint,5,opt,name=max_participants,json=maxParticipants,proto3" json:"max_participants,omitempty"`
-	StartTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime         *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	AllowMultiple   bool                   `protobuf:"varint,8,opt,name=allow_multiple,json=allowMultiple,proto3" json:"allow_multiple,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Price per unit in the smallest currency unit.
+	Price int64 `protobuf:"varint,3,opt,name=price,proto3" json:"price,omitempty"`
+	// Minimum participants required for this item to proceed.
+	MinParticipants int32 `protobuf:"varint,4,opt,name=min_participants,json=minParticipants,proto3" json:"min_participants,omitempty"`
+	// Maximum participants allowed (0 = unlimited).
+	MaxParticipants int32 `protobuf:"varint,5,opt,name=max_participants,json=maxParticipants,proto3" json:"max_participants,omitempty"`
+	// Item availability time window.
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// Whether a user can select multiple quantities of this item.
+	AllowMultiple bool `protobuf:"varint,8,opt,name=allow_multiple,json=allowMultiple,proto3" json:"allow_multiple,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EventItem) Reset() {
 	*x = EventItem{}
-	mi := &file_api_v1_event_proto_msgTypes[5]
+	mi := &file_buygo_v1_event_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +566,7 @@ func (x *EventItem) String() string {
 func (*EventItem) ProtoMessage() {}
 
 func (x *EventItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[5]
+	mi := &file_buygo_v1_event_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +579,7 @@ func (x *EventItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventItem.ProtoReflect.Descriptor instead.
 func (*EventItem) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{5}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EventItem) GetId() string {
@@ -626,18 +638,22 @@ func (x *EventItem) GetAllowMultiple() bool {
 	return false
 }
 
+// DiscountRule defines a quantity-based discount applied to registrations.
 type DiscountRule struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	MinQuantity      int32                  `protobuf:"varint,1,opt,name=min_quantity,json=minQuantity,proto3" json:"min_quantity,omitempty"`                  // Minimum items (sum of all items in registration)
-	DiscountAmount   int64                  `protobuf:"varint,2,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`         // Fixed amount off (e.g. 100 TWD)
-	MinDistinctItems int32                  `protobuf:"varint,3,opt,name=min_distinct_items,json=minDistinctItems,proto3" json:"min_distinct_items,omitempty"` // Could add percentage later
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Minimum total items (sum across all selected items) to trigger the discount.
+	MinQuantity int32 `protobuf:"varint,1,opt,name=min_quantity,json=minQuantity,proto3" json:"min_quantity,omitempty"`
+	// Fixed discount amount off the total (e.g. 100 = 100 TWD off).
+	DiscountAmount int64 `protobuf:"varint,2,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
+	// Minimum number of distinct items required.
+	MinDistinctItems int32 `protobuf:"varint,3,opt,name=min_distinct_items,json=minDistinctItems,proto3" json:"min_distinct_items,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DiscountRule) Reset() {
 	*x = DiscountRule{}
-	mi := &file_api_v1_event_proto_msgTypes[6]
+	mi := &file_buygo_v1_event_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -649,7 +665,7 @@ func (x *DiscountRule) String() string {
 func (*DiscountRule) ProtoMessage() {}
 
 func (x *DiscountRule) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[6]
+	mi := &file_buygo_v1_event_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -662,7 +678,7 @@ func (x *DiscountRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscountRule.ProtoReflect.Descriptor instead.
 func (*DiscountRule) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{6}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DiscountRule) GetMinQuantity() int32 {
@@ -695,7 +711,7 @@ type GetEventRequest struct {
 
 func (x *GetEventRequest) Reset() {
 	*x = GetEventRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[7]
+	mi := &file_buygo_v1_event_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +723,7 @@ func (x *GetEventRequest) String() string {
 func (*GetEventRequest) ProtoMessage() {}
 
 func (x *GetEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[7]
+	mi := &file_buygo_v1_event_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +736,7 @@ func (x *GetEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEventRequest.ProtoReflect.Descriptor instead.
 func (*GetEventRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{7}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetEventRequest) GetEventId() string {
@@ -739,7 +755,7 @@ type GetEventResponse struct {
 
 func (x *GetEventResponse) Reset() {
 	*x = GetEventResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[8]
+	mi := &file_buygo_v1_event_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -751,7 +767,7 @@ func (x *GetEventResponse) String() string {
 func (*GetEventResponse) ProtoMessage() {}
 
 func (x *GetEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[8]
+	mi := &file_buygo_v1_event_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -764,7 +780,7 @@ func (x *GetEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEventResponse.ProtoReflect.Descriptor instead.
 func (*GetEventResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{8}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetEventResponse) GetEvent() *Event {
@@ -794,7 +810,7 @@ type CreateEventRequest struct {
 
 func (x *CreateEventRequest) Reset() {
 	*x = CreateEventRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[9]
+	mi := &file_buygo_v1_event_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +822,7 @@ func (x *CreateEventRequest) String() string {
 func (*CreateEventRequest) ProtoMessage() {}
 
 func (x *CreateEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[9]
+	mi := &file_buygo_v1_event_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +835,7 @@ func (x *CreateEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventRequest.ProtoReflect.Descriptor instead.
 func (*CreateEventRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{9}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateEventRequest) GetTitle() string {
@@ -915,7 +931,7 @@ type CreateEventResponse struct {
 
 func (x *CreateEventResponse) Reset() {
 	*x = CreateEventResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[10]
+	mi := &file_buygo_v1_event_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +943,7 @@ func (x *CreateEventResponse) String() string {
 func (*CreateEventResponse) ProtoMessage() {}
 
 func (x *CreateEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[10]
+	mi := &file_buygo_v1_event_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +956,7 @@ func (x *CreateEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventResponse.ProtoReflect.Descriptor instead.
 func (*CreateEventResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{10}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateEventResponse) GetEvent() *Event {
@@ -960,16 +976,17 @@ type UpdateEventRequest struct {
 	Location          string                 `protobuf:"bytes,6,opt,name=location,proto3" json:"location,omitempty"`
 	CoverImageUrl     string                 `protobuf:"bytes,7,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
 	AllowModification bool                   `protobuf:"varint,8,opt,name=allow_modification,json=allowModification,proto3" json:"allow_modification,omitempty"`
-	Items             []*EventItem           `protobuf:"bytes,9,rep,name=items,proto3" json:"items,omitempty"` // Full replace strategy for items
-	ManagerIds        []string               `protobuf:"bytes,10,rep,name=manager_ids,json=managerIds,proto3" json:"manager_ids,omitempty"`
-	Discounts         []*DiscountRule        `protobuf:"bytes,11,rep,name=discounts,proto3" json:"discounts,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Full replacement list of event items.
+	Items         []*EventItem    `protobuf:"bytes,9,rep,name=items,proto3" json:"items,omitempty"`
+	ManagerIds    []string        `protobuf:"bytes,10,rep,name=manager_ids,json=managerIds,proto3" json:"manager_ids,omitempty"`
+	Discounts     []*DiscountRule `protobuf:"bytes,11,rep,name=discounts,proto3" json:"discounts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateEventRequest) Reset() {
 	*x = UpdateEventRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[11]
+	mi := &file_buygo_v1_event_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -981,7 +998,7 @@ func (x *UpdateEventRequest) String() string {
 func (*UpdateEventRequest) ProtoMessage() {}
 
 func (x *UpdateEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[11]
+	mi := &file_buygo_v1_event_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -994,7 +1011,7 @@ func (x *UpdateEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEventRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{11}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateEventRequest) GetEventId() string {
@@ -1083,7 +1100,7 @@ type UpdateEventResponse struct {
 
 func (x *UpdateEventResponse) Reset() {
 	*x = UpdateEventResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[12]
+	mi := &file_buygo_v1_event_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1112,7 @@ func (x *UpdateEventResponse) String() string {
 func (*UpdateEventResponse) ProtoMessage() {}
 
 func (x *UpdateEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[12]
+	mi := &file_buygo_v1_event_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1125,7 @@ func (x *UpdateEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEventResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{12}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateEventResponse) GetEvent() *Event {
@@ -1128,7 +1145,7 @@ type UpdateEventStatusRequest struct {
 
 func (x *UpdateEventStatusRequest) Reset() {
 	*x = UpdateEventStatusRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[13]
+	mi := &file_buygo_v1_event_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1157,7 @@ func (x *UpdateEventStatusRequest) String() string {
 func (*UpdateEventStatusRequest) ProtoMessage() {}
 
 func (x *UpdateEventStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[13]
+	mi := &file_buygo_v1_event_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1170,7 @@ func (x *UpdateEventStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEventStatusRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{13}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateEventStatusRequest) GetEventId() string {
@@ -1179,7 +1196,7 @@ type UpdateEventStatusResponse struct {
 
 func (x *UpdateEventStatusResponse) Reset() {
 	*x = UpdateEventStatusResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[14]
+	mi := &file_buygo_v1_event_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1191,7 +1208,7 @@ func (x *UpdateEventStatusResponse) String() string {
 func (*UpdateEventStatusResponse) ProtoMessage() {}
 
 func (x *UpdateEventStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[14]
+	mi := &file_buygo_v1_event_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1204,7 +1221,7 @@ func (x *UpdateEventStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEventStatusResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{14}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateEventStatusResponse) GetEvent() *Event {
@@ -1224,7 +1241,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[15]
+	mi := &file_buygo_v1_event_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1236,7 +1253,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[15]
+	mi := &file_buygo_v1_event_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1249,7 +1266,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{15}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListEventsRequest) GetPageSize() int32 {
@@ -1276,7 +1293,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[16]
+	mi := &file_buygo_v1_event_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1305,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[16]
+	mi := &file_buygo_v1_event_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1318,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{16}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListEventsResponse) GetEvents() []*Event {
@@ -1328,7 +1345,7 @@ type ListManagerEventsRequest struct {
 
 func (x *ListManagerEventsRequest) Reset() {
 	*x = ListManagerEventsRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[17]
+	mi := &file_buygo_v1_event_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1340,7 +1357,7 @@ func (x *ListManagerEventsRequest) String() string {
 func (*ListManagerEventsRequest) ProtoMessage() {}
 
 func (x *ListManagerEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[17]
+	mi := &file_buygo_v1_event_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1353,7 +1370,7 @@ func (x *ListManagerEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagerEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListManagerEventsRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{17}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListManagerEventsRequest) GetPageSize() int32 {
@@ -1380,7 +1397,7 @@ type ListManagerEventsResponse struct {
 
 func (x *ListManagerEventsResponse) Reset() {
 	*x = ListManagerEventsResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[18]
+	mi := &file_buygo_v1_event_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1409,7 @@ func (x *ListManagerEventsResponse) String() string {
 func (*ListManagerEventsResponse) ProtoMessage() {}
 
 func (x *ListManagerEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[18]
+	mi := &file_buygo_v1_event_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1422,7 @@ func (x *ListManagerEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagerEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListManagerEventsResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{18}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListManagerEventsResponse) GetEvents() []*Event {
@@ -1423,18 +1440,19 @@ func (x *ListManagerEventsResponse) GetNextPageToken() string {
 }
 
 type RegisterEventRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EventId       string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	Items         []*RegisterItem        `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
-	ContactInfo   string                 `protobuf:"bytes,3,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"` // JSON or Struct
-	Notes         string                 `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	EventId string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Items   []*RegisterItem        `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	// Contact information (e.g. phone, LINE ID).
+	ContactInfo   string `protobuf:"bytes,3,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
+	Notes         string `protobuf:"bytes,4,opt,name=notes,proto3" json:"notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RegisterEventRequest) Reset() {
 	*x = RegisterEventRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[19]
+	mi := &file_buygo_v1_event_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1446,7 +1464,7 @@ func (x *RegisterEventRequest) String() string {
 func (*RegisterEventRequest) ProtoMessage() {}
 
 func (x *RegisterEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[19]
+	mi := &file_buygo_v1_event_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1459,7 +1477,7 @@ func (x *RegisterEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterEventRequest.ProtoReflect.Descriptor instead.
 func (*RegisterEventRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{19}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RegisterEventRequest) GetEventId() string {
@@ -1490,17 +1508,19 @@ func (x *RegisterEventRequest) GetNotes() string {
 	return ""
 }
 
+// RegisterItem specifies an event item and quantity to register for.
 type RegisterItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EventItemId   string                 `protobuf:"bytes,1,opt,name=event_item_id,json=eventItemId,proto3" json:"event_item_id,omitempty"`
-	Quantity      int32                  `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"` // Usually 1 for events, but maybe guest tickets
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	EventItemId string                 `protobuf:"bytes,1,opt,name=event_item_id,json=eventItemId,proto3" json:"event_item_id,omitempty"`
+	// Number of units (usually 1, but can be more for guest tickets).
+	Quantity      int32 `protobuf:"varint,2,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RegisterItem) Reset() {
 	*x = RegisterItem{}
-	mi := &file_api_v1_event_proto_msgTypes[20]
+	mi := &file_buygo_v1_event_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1512,7 +1532,7 @@ func (x *RegisterItem) String() string {
 func (*RegisterItem) ProtoMessage() {}
 
 func (x *RegisterItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[20]
+	mi := &file_buygo_v1_event_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1525,7 +1545,7 @@ func (x *RegisterItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterItem.ProtoReflect.Descriptor instead.
 func (*RegisterItem) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{20}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RegisterItem) GetEventItemId() string {
@@ -1552,7 +1572,7 @@ type RegisterEventResponse struct {
 
 func (x *RegisterEventResponse) Reset() {
 	*x = RegisterEventResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[21]
+	mi := &file_buygo_v1_event_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1584,7 @@ func (x *RegisterEventResponse) String() string {
 func (*RegisterEventResponse) ProtoMessage() {}
 
 func (x *RegisterEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[21]
+	mi := &file_buygo_v1_event_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1597,7 @@ func (x *RegisterEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterEventResponse.ProtoReflect.Descriptor instead.
 func (*RegisterEventResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{21}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RegisterEventResponse) GetRegistrationId() string {
@@ -1603,7 +1623,7 @@ type CancelRegistrationRequest struct {
 
 func (x *CancelRegistrationRequest) Reset() {
 	*x = CancelRegistrationRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[22]
+	mi := &file_buygo_v1_event_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1615,7 +1635,7 @@ func (x *CancelRegistrationRequest) String() string {
 func (*CancelRegistrationRequest) ProtoMessage() {}
 
 func (x *CancelRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[22]
+	mi := &file_buygo_v1_event_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1628,7 +1648,7 @@ func (x *CancelRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*CancelRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{22}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CancelRegistrationRequest) GetRegistrationId() string {
@@ -1648,7 +1668,7 @@ type CancelRegistrationResponse struct {
 
 func (x *CancelRegistrationResponse) Reset() {
 	*x = CancelRegistrationResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[23]
+	mi := &file_buygo_v1_event_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1660,7 +1680,7 @@ func (x *CancelRegistrationResponse) String() string {
 func (*CancelRegistrationResponse) ProtoMessage() {}
 
 func (x *CancelRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[23]
+	mi := &file_buygo_v1_event_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1673,7 +1693,7 @@ func (x *CancelRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*CancelRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{23}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CancelRegistrationResponse) GetRegistrationId() string {
@@ -1690,6 +1710,7 @@ func (x *CancelRegistrationResponse) GetStatus() RegistrationStatus {
 	return RegistrationStatus_REGISTRATION_STATUS_UNSPECIFIED
 }
 
+// Registration represents a user's registration for an event.
 type Registration struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1701,8 +1722,10 @@ type Registration struct {
 	Notes         string                 `protobuf:"bytes,7,opt,name=notes,proto3" json:"notes,omitempty"`
 	SelectedItems []*RegisterItem        `protobuf:"bytes,8,rep,name=selected_items,json=selectedItems,proto3" json:"selected_items,omitempty"`
 	User          *User                  `protobuf:"bytes,9,opt,name=user,proto3" json:"user,omitempty"`
-	// Snapshots at time of order
-	TotalAmount     int64 `protobuf:"varint,10,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	// Snapshot fields — captured at registration time.
+	// Total amount before discount.
+	TotalAmount int64 `protobuf:"varint,10,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	// Discount amount applied based on DiscountRules.
 	DiscountApplied int64 `protobuf:"varint,11,opt,name=discount_applied,json=discountApplied,proto3" json:"discount_applied,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1710,7 +1733,7 @@ type Registration struct {
 
 func (x *Registration) Reset() {
 	*x = Registration{}
-	mi := &file_api_v1_event_proto_msgTypes[24]
+	mi := &file_buygo_v1_event_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1722,7 +1745,7 @@ func (x *Registration) String() string {
 func (*Registration) ProtoMessage() {}
 
 func (x *Registration) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[24]
+	mi := &file_buygo_v1_event_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1735,7 +1758,7 @@ func (x *Registration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Registration.ProtoReflect.Descriptor instead.
 func (*Registration) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{24}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Registration) GetId() string {
@@ -1823,7 +1846,7 @@ type GetMyRegistrationsRequest struct {
 
 func (x *GetMyRegistrationsRequest) Reset() {
 	*x = GetMyRegistrationsRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[25]
+	mi := &file_buygo_v1_event_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1835,7 +1858,7 @@ func (x *GetMyRegistrationsRequest) String() string {
 func (*GetMyRegistrationsRequest) ProtoMessage() {}
 
 func (x *GetMyRegistrationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[25]
+	mi := &file_buygo_v1_event_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1848,7 +1871,7 @@ func (x *GetMyRegistrationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyRegistrationsRequest.ProtoReflect.Descriptor instead.
 func (*GetMyRegistrationsRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{25}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{25}
 }
 
 type GetMyRegistrationsResponse struct {
@@ -1860,7 +1883,7 @@ type GetMyRegistrationsResponse struct {
 
 func (x *GetMyRegistrationsResponse) Reset() {
 	*x = GetMyRegistrationsResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[26]
+	mi := &file_buygo_v1_event_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +1895,7 @@ func (x *GetMyRegistrationsResponse) String() string {
 func (*GetMyRegistrationsResponse) ProtoMessage() {}
 
 func (x *GetMyRegistrationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[26]
+	mi := &file_buygo_v1_event_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +1908,7 @@ func (x *GetMyRegistrationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyRegistrationsResponse.ProtoReflect.Descriptor instead.
 func (*GetMyRegistrationsResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{26}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetMyRegistrationsResponse) GetRegistrations() []*Registration {
@@ -1904,7 +1927,7 @@ type ListEventRegistrationsRequest struct {
 
 func (x *ListEventRegistrationsRequest) Reset() {
 	*x = ListEventRegistrationsRequest{}
-	mi := &file_api_v1_event_proto_msgTypes[27]
+	mi := &file_buygo_v1_event_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +1939,7 @@ func (x *ListEventRegistrationsRequest) String() string {
 func (*ListEventRegistrationsRequest) ProtoMessage() {}
 
 func (x *ListEventRegistrationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[27]
+	mi := &file_buygo_v1_event_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +1952,7 @@ func (x *ListEventRegistrationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventRegistrationsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventRegistrationsRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{27}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListEventRegistrationsRequest) GetEventId() string {
@@ -1948,7 +1971,7 @@ type ListEventRegistrationsResponse struct {
 
 func (x *ListEventRegistrationsResponse) Reset() {
 	*x = ListEventRegistrationsResponse{}
-	mi := &file_api_v1_event_proto_msgTypes[28]
+	mi := &file_buygo_v1_event_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +1983,7 @@ func (x *ListEventRegistrationsResponse) String() string {
 func (*ListEventRegistrationsResponse) ProtoMessage() {}
 
 func (x *ListEventRegistrationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_event_proto_msgTypes[28]
+	mi := &file_buygo_v1_event_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,7 +1996,7 @@ func (x *ListEventRegistrationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventRegistrationsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventRegistrationsResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_event_proto_rawDescGZIP(), []int{28}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListEventRegistrationsResponse) GetRegistrations() []*Registration {
@@ -1983,11 +2006,11 @@ func (x *ListEventRegistrationsResponse) GetRegistrations() []*Registration {
 	return nil
 }
 
-var File_api_v1_event_proto protoreflect.FileDescriptor
+var File_buygo_v1_event_proto protoreflect.FileDescriptor
 
-const file_api_v1_event_proto_rawDesc = "" +
+const file_buygo_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x12api/v1/event.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11api/v1/auth.proto\x1a\x15api/v1/groupbuy.proto\"\xab\x01\n" +
+	"\x14buygo/v1/event.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x13buygo/v1/auth.proto\x1a\x17buygo/v1/groupbuy.proto\"\xab\x01\n" +
 	"\x19UpdateRegistrationRequest\x12'\n" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x12,\n" +
 	"\x05items\x18\x02 \x03(\v2\x16.buygo.v1.RegisterItemR\x05items\x12!\n" +
@@ -2154,23 +2177,23 @@ const file_api_v1_event_proto_rawDesc = "" +
 	"\x12GetMyRegistrations\x12#.buygo.v1.GetMyRegistrationsRequest\x1a$.buygo.v1.GetMyRegistrationsResponse\x12k\n" +
 	"\x16ListEventRegistrations\x12'.buygo.v1.ListEventRegistrationsRequest\x1a(.buygo.v1.ListEventRegistrationsResponse\x12J\n" +
 	"\vUpdateEvent\x12\x1c.buygo.v1.UpdateEventRequest\x1a\x1d.buygo.v1.UpdateEventResponse\x12\\\n" +
-	"\x11UpdateEventStatus\x12\".buygo.v1.UpdateEventStatusRequest\x1a#.buygo.v1.UpdateEventStatusResponseB/Z-github.com/hatsubosi/buygo/api/api/v1;buygov1b\x06proto3"
+	"\x11UpdateEventStatus\x12\".buygo.v1.UpdateEventStatusRequest\x1a#.buygo.v1.UpdateEventStatusResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
-	file_api_v1_event_proto_rawDescOnce sync.Once
-	file_api_v1_event_proto_rawDescData []byte
+	file_buygo_v1_event_proto_rawDescOnce sync.Once
+	file_buygo_v1_event_proto_rawDescData []byte
 )
 
-func file_api_v1_event_proto_rawDescGZIP() []byte {
-	file_api_v1_event_proto_rawDescOnce.Do(func() {
-		file_api_v1_event_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_v1_event_proto_rawDesc), len(file_api_v1_event_proto_rawDesc)))
+func file_buygo_v1_event_proto_rawDescGZIP() []byte {
+	file_buygo_v1_event_proto_rawDescOnce.Do(func() {
+		file_buygo_v1_event_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_buygo_v1_event_proto_rawDesc), len(file_buygo_v1_event_proto_rawDesc)))
 	})
-	return file_api_v1_event_proto_rawDescData
+	return file_buygo_v1_event_proto_rawDescData
 }
 
-var file_api_v1_event_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_api_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
-var file_api_v1_event_proto_goTypes = []any{
+var file_buygo_v1_event_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_buygo_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_buygo_v1_event_proto_goTypes = []any{
 	(EventStatus)(0),                         // 0: buygo.v1.EventStatus
 	(RegistrationStatus)(0),                  // 1: buygo.v1.RegistrationStatus
 	(*UpdateRegistrationRequest)(nil),        // 2: buygo.v1.UpdateRegistrationRequest
@@ -2206,7 +2229,7 @@ var file_api_v1_event_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),            // 32: google.protobuf.Timestamp
 	(*User)(nil),                             // 33: buygo.v1.User
 }
-var file_api_v1_event_proto_depIdxs = []int32{
+var file_buygo_v1_event_proto_depIdxs = []int32{
 	22, // 0: buygo.v1.UpdateRegistrationRequest.items:type_name -> buygo.v1.RegisterItem
 	1,  // 1: buygo.v1.UpdateRegistrationResponse.status:type_name -> buygo.v1.RegistrationStatus
 	1,  // 2: buygo.v1.UpdateRegistrationStatusRequest.status:type_name -> buygo.v1.RegistrationStatus
@@ -2279,29 +2302,29 @@ var file_api_v1_event_proto_depIdxs = []int32{
 	0,  // [0:41] is the sub-list for field type_name
 }
 
-func init() { file_api_v1_event_proto_init() }
-func file_api_v1_event_proto_init() {
-	if File_api_v1_event_proto != nil {
+func init() { file_buygo_v1_event_proto_init() }
+func file_buygo_v1_event_proto_init() {
+	if File_buygo_v1_event_proto != nil {
 		return
 	}
-	file_api_v1_auth_proto_init()
-	file_api_v1_groupbuy_proto_init()
+	file_buygo_v1_auth_proto_init()
+	file_buygo_v1_groupbuy_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_v1_event_proto_rawDesc), len(file_api_v1_event_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_event_proto_rawDesc), len(file_buygo_v1_event_proto_rawDesc)),
 			NumEnums:      2,
 			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_v1_event_proto_goTypes,
-		DependencyIndexes: file_api_v1_event_proto_depIdxs,
-		EnumInfos:         file_api_v1_event_proto_enumTypes,
-		MessageInfos:      file_api_v1_event_proto_msgTypes,
+		GoTypes:           file_buygo_v1_event_proto_goTypes,
+		DependencyIndexes: file_buygo_v1_event_proto_depIdxs,
+		EnumInfos:         file_buygo_v1_event_proto_enumTypes,
+		MessageInfos:      file_buygo_v1_event_proto_msgTypes,
 	}.Build()
-	File_api_v1_event_proto = out.File
-	file_api_v1_event_proto_goTypes = nil
-	file_api_v1_event_proto_depIdxs = nil
+	File_buygo_v1_event_proto = out.File
+	file_buygo_v1_event_proto_goTypes = nil
+	file_buygo_v1_event_proto_depIdxs = nil
 }

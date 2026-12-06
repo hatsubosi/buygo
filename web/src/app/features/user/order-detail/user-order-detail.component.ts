@@ -13,7 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { Order, OrderItemStatus } from '../../../core/api/api/v1/groupbuy_pb';
+import { Order, OrderItemStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 
 @Component({

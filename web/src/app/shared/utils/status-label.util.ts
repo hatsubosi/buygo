@@ -1,4 +1,4 @@
-import { OrderItemStatus, PaymentStatus } from '../../core/api/api/v1/groupbuy_pb';
+import { OrderItemStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 export function getPaymentStatusLabel(status: number): string {
   switch (status) {
@@ -17,19 +17,19 @@ export function getPaymentStatusLabel(status: number): string {
 
 export function getOrderItemStatusLabel(status: number): string {
   switch (status) {
-    case OrderItemStatus.ITEM_STATUS_UNORDERED:
+    case OrderItemStatus.UNORDERED:
       return 'Unordered';
-    case OrderItemStatus.ITEM_STATUS_ORDERED:
+    case OrderItemStatus.ORDERED:
       return 'Ordered';
-    case OrderItemStatus.ITEM_STATUS_ARRIVED_OVERSEAS:
+    case OrderItemStatus.ARRIVED_OVERSEAS:
       return 'Overseas';
-    case OrderItemStatus.ITEM_STATUS_ARRIVED_DOMESTIC:
+    case OrderItemStatus.ARRIVED_DOMESTIC:
       return 'Arrived';
-    case OrderItemStatus.ITEM_STATUS_READY_FOR_PICKUP:
+    case OrderItemStatus.READY_FOR_PICKUP:
       return 'Ready';
-    case OrderItemStatus.ITEM_STATUS_SENT:
+    case OrderItemStatus.SENT:
       return 'Sent/Picked Up';
-    case OrderItemStatus.ITEM_STATUS_FAILED:
+    case OrderItemStatus.FAILED:
       return 'Cancelled';
     default:
       return 'Pending';

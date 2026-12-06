@@ -7,7 +7,7 @@ import { ManagerService } from '../../../core/manager/manager.service';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
-import { UserRole } from '../../../core/api/api/v1/auth_pb';
+import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 
 describe('ManagerGroupBuyDetailComponent', () => {
   let component: ManagerGroupBuyDetailComponent;

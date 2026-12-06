@@ -2,10 +2,10 @@ syntax = "proto3";
 
 package buygo.v1;
 
-option go_package = "github.com/hatsubosi/buygo/api/api/v1;buygov1";
+option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
 import "google/protobuf/timestamp.proto";
-import "api/v1/auth.proto";
+import "buygo/v1/auth.proto";
 
 // --- Enums ---
 
@@ -21,21 +21,21 @@ enum GroupBuyStatus {
 // OrderItemStatus tracks the fulfillment progress of an order item.
 // Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic → Ready for Pickup → Sent.
 enum OrderItemStatus {
-  ITEM_STATUS_UNSPECIFIED = 0;
+  ORDER_ITEM_STATUS_UNSPECIFIED = 0;
   // User placed the item, not yet ordered from supplier.
-  ITEM_STATUS_UNORDERED = 1;
+  ORDER_ITEM_STATUS_UNORDERED = 1;
   // Manager ordered from supplier.
-  ITEM_STATUS_ORDERED = 2;
+  ORDER_ITEM_STATUS_ORDERED = 2;
   // Item arrived at overseas warehouse.
-  ITEM_STATUS_ARRIVED_OVERSEAS = 3;
+  ORDER_ITEM_STATUS_ARRIVED_OVERSEAS = 3;
   // Item arrived at domestic warehouse.
-  ITEM_STATUS_ARRIVED_DOMESTIC = 4;
+  ORDER_ITEM_STATUS_ARRIVED_DOMESTIC = 4;
   // Item is ready for user pickup.
-  ITEM_STATUS_READY_FOR_PICKUP = 5;
+  ORDER_ITEM_STATUS_READY_FOR_PICKUP = 5;
   // Item shipped to user or picked up.
-  ITEM_STATUS_SENT = 6;
+  ORDER_ITEM_STATUS_SENT = 6;
   // Item failed (out of stock, etc.).
-  ITEM_STATUS_FAILED = 7;
+  ORDER_ITEM_STATUS_FAILED = 7;
 }
 
 // PaymentStatus tracks the payment verification state of an order.

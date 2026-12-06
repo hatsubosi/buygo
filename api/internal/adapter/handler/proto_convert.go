@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -65,21 +65,21 @@ func toProtoShippingType(shippingType groupbuy.ShippingType) v1.ShippingType {
 func toProtoOrderItemStatus(status groupbuy.OrderItemStatus) v1.OrderItemStatus {
 	switch status {
 	case groupbuy.OrderItemStatusUnordered:
-		return v1.OrderItemStatus_ITEM_STATUS_UNORDERED
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED
 	case groupbuy.OrderItemStatusOrdered:
-		return v1.OrderItemStatus_ITEM_STATUS_ORDERED
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_ORDERED
 	case groupbuy.OrderItemStatusArrivedOverseas:
-		return v1.OrderItemStatus_ITEM_STATUS_ARRIVED_OVERSEAS
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_OVERSEAS
 	case groupbuy.OrderItemStatusArrivedDomestic:
-		return v1.OrderItemStatus_ITEM_STATUS_ARRIVED_DOMESTIC
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC
 	case groupbuy.OrderItemStatusReadyForPickup:
-		return v1.OrderItemStatus_ITEM_STATUS_READY_FOR_PICKUP
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_READY_FOR_PICKUP
 	case groupbuy.OrderItemStatusSent:
-		return v1.OrderItemStatus_ITEM_STATUS_SENT
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_SENT
 	case groupbuy.OrderItemStatusFailed:
-		return v1.OrderItemStatus_ITEM_STATUS_FAILED
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED
 	default:
-		return v1.OrderItemStatus_ITEM_STATUS_UNSPECIFIED
+		return v1.OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED
 	}
 }
 

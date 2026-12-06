@@ -1,0 +1,18 @@
+# Plugins are local and version-locked: the Go ones by the tool directives in
+# api/go.mod (`go -C api tool ...`), the TypeScript ones by web/package-lock.json
+# (run `npm ci` in web/ first).
+version: v2
+clean: true
+plugins:
+  - local: ["go", "-C", "api", "tool", "protoc-gen-go"]
+    out: api/gen
+    opt: paths=source_relative
+  - local: ["go", "-C", "api", "tool", "protoc-gen-connect-go"]
+    out: api/gen
+    opt: paths=source_relative
+  - local: web/node_modules/.bin/protoc-gen-es
+    out: web/src/app/core/api/gen
+    opt: target=ts
+  - local: web/node_modules/.bin/protoc-gen-connect-es
+    out: web/src/app/core/api/gen
+    opt: target=ts

@@ -1,0 +1,7 @@
+# API reference: `buf generate --template buf.gen.doc.yaml`.
+# protoc-gen-doc is version-locked by the tool directive in api/go.mod.
+version: v2
+plugins:
+  - local: ["go", "-C", "api", "tool", "protoc-gen-doc"]
+    out: api/docs
+    opt: markdown,api.md

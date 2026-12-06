@@ -23,7 +23,7 @@ if (fs.existsSync(summaryPath)) {
 
   const appFiles = Object.entries(summary)
     .filter(([file]) => file !== 'total')
-    .filter(([file]) => !file.includes('/src/app/core/api/api/v1/'))
+    .filter(([file]) => !file.includes('/src/app/core/api/gen/'))
     .map(([, metrics]) => metrics);
 
   appOnlyMetrics = aggregateSummaryMetrics(appFiles);
@@ -32,7 +32,7 @@ if (fs.existsSync(summaryPath)) {
   const allStatements = aggregateFinalMetrics(finalJson, () => true);
   const appOnlyStatements = aggregateFinalMetrics(
     finalJson,
-    (filePath) => !filePath.includes('/src/app/core/api/api/v1/'),
+    (filePath) => !filePath.includes('/src/app/core/api/gen/'),
   );
 
   const cloverMetrics = fs.existsSync(cloverPath)
@@ -41,7 +41,7 @@ if (fs.existsSync(summaryPath)) {
   const cloverAppOnly = fs.existsSync(cloverPath)
     ? aggregateCloverMetrics(
         fs.readFileSync(cloverPath, 'utf8'),
-        (filePath) => !filePath.includes('/src/app/core/api/api/v1/'),
+        (filePath) => !filePath.includes('/src/app/core/api/gen/'),
       )
     : null;
 

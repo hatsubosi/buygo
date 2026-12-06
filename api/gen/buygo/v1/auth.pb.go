@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/v1/auth.proto
+// source: buygo/v1/auth.proto
 
 package buygov1
 
@@ -21,14 +21,17 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// User Roles matching Specification
+// User roles for role-based access control.
 type UserRole int32
 
 const (
 	UserRole_USER_ROLE_UNSPECIFIED UserRole = 0
-	UserRole_USER_ROLE_USER        UserRole = 1
-	UserRole_USER_ROLE_CREATOR     UserRole = 2
-	UserRole_USER_ROLE_SYS_ADMIN   UserRole = 3
+	// Regular user — can browse, place orders, and register for events.
+	UserRole_USER_ROLE_USER UserRole = 1
+	// Creator — can create and manage group buys and events.
+	UserRole_USER_ROLE_CREATOR UserRole = 2
+	// System administrator — full platform access including user management.
+	UserRole_USER_ROLE_SYS_ADMIN UserRole = 3
 )
 
 // Enum value maps for UserRole.
@@ -58,11 +61,11 @@ func (x UserRole) String() string {
 }
 
 func (UserRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_auth_proto_enumTypes[0].Descriptor()
+	return file_buygo_v1_auth_proto_enumTypes[0].Descriptor()
 }
 
 func (UserRole) Type() protoreflect.EnumType {
-	return &file_api_v1_auth_proto_enumTypes[0]
+	return &file_buygo_v1_auth_proto_enumTypes[0]
 }
 
 func (x UserRole) Number() protoreflect.EnumNumber {
@@ -71,9 +74,10 @@ func (x UserRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UserRole.Descriptor instead.
 func (UserRole) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{0}
 }
 
+// User represents a platform user account.
 type User struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -87,7 +91,7 @@ type User struct {
 
 func (x *User) Reset() {
 	*x = User{}
-	mi := &file_api_v1_auth_proto_msgTypes[0]
+	mi := &file_buygo_v1_auth_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -99,7 +103,7 @@ func (x *User) String() string {
 func (*User) ProtoMessage() {}
 
 func (x *User) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[0]
+	mi := &file_buygo_v1_auth_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -112,7 +116,7 @@ func (x *User) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use User.ProtoReflect.Descriptor instead.
 func (*User) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *User) GetId() string {
@@ -151,15 +155,16 @@ func (x *User) GetRole() UserRole {
 }
 
 type LoginRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	IdToken       string                 `protobuf:"bytes,1,opt,name=id_token,json=idToken,proto3" json:"id_token,omitempty"` // Firebase ID Token
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Firebase ID token obtained from client-side authentication.
+	IdToken       string `protobuf:"bytes,1,opt,name=id_token,json=idToken,proto3" json:"id_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LoginRequest) Reset() {
 	*x = LoginRequest{}
-	mi := &file_api_v1_auth_proto_msgTypes[1]
+	mi := &file_buygo_v1_auth_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -171,7 +176,7 @@ func (x *LoginRequest) String() string {
 func (*LoginRequest) ProtoMessage() {}
 
 func (x *LoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[1]
+	mi := &file_buygo_v1_auth_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -184,7 +189,7 @@ func (x *LoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginRequest.ProtoReflect.Descriptor instead.
 func (*LoginRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{1}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *LoginRequest) GetIdToken() string {
@@ -195,16 +200,17 @@ func (x *LoginRequest) GetIdToken() string {
 }
 
 type LoginResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"` // Backend JWT
-	User          *User                  `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Backend JWT for subsequent API calls.
+	AccessToken   string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	User          *User  `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LoginResponse) Reset() {
 	*x = LoginResponse{}
-	mi := &file_api_v1_auth_proto_msgTypes[2]
+	mi := &file_buygo_v1_auth_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -216,7 +222,7 @@ func (x *LoginResponse) String() string {
 func (*LoginResponse) ProtoMessage() {}
 
 func (x *LoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[2]
+	mi := &file_buygo_v1_auth_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -229,7 +235,7 @@ func (x *LoginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginResponse.ProtoReflect.Descriptor instead.
 func (*LoginResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{2}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *LoginResponse) GetAccessToken() string {
@@ -256,7 +262,7 @@ type ListUsersRequest struct {
 
 func (x *ListUsersRequest) Reset() {
 	*x = ListUsersRequest{}
-	mi := &file_api_v1_auth_proto_msgTypes[3]
+	mi := &file_buygo_v1_auth_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -268,7 +274,7 @@ func (x *ListUsersRequest) String() string {
 func (*ListUsersRequest) ProtoMessage() {}
 
 func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[3]
+	mi := &file_buygo_v1_auth_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -281,7 +287,7 @@ func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{3}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListUsersRequest) GetPageSize() int32 {
@@ -308,7 +314,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_api_v1_auth_proto_msgTypes[4]
+	mi := &file_buygo_v1_auth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +326,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[4]
+	mi := &file_buygo_v1_auth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +339,7 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{4}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListUsersResponse) GetUsers() []*User {
@@ -360,7 +366,7 @@ type UpdateUserRoleRequest struct {
 
 func (x *UpdateUserRoleRequest) Reset() {
 	*x = UpdateUserRoleRequest{}
-	mi := &file_api_v1_auth_proto_msgTypes[5]
+	mi := &file_buygo_v1_auth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -372,7 +378,7 @@ func (x *UpdateUserRoleRequest) String() string {
 func (*UpdateUserRoleRequest) ProtoMessage() {}
 
 func (x *UpdateUserRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[5]
+	mi := &file_buygo_v1_auth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -385,7 +391,7 @@ func (x *UpdateUserRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserRoleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserRoleRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{5}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UpdateUserRoleRequest) GetUserId() string {
@@ -411,7 +417,7 @@ type UpdateUserRoleResponse struct {
 
 func (x *UpdateUserRoleResponse) Reset() {
 	*x = UpdateUserRoleResponse{}
-	mi := &file_api_v1_auth_proto_msgTypes[6]
+	mi := &file_buygo_v1_auth_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +429,7 @@ func (x *UpdateUserRoleResponse) String() string {
 func (*UpdateUserRoleResponse) ProtoMessage() {}
 
 func (x *UpdateUserRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[6]
+	mi := &file_buygo_v1_auth_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +442,7 @@ func (x *UpdateUserRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserRoleResponse.ProtoReflect.Descriptor instead.
 func (*UpdateUserRoleResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{6}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateUserRoleResponse) GetUser() *User {
@@ -454,7 +460,7 @@ type GetMeRequest struct {
 
 func (x *GetMeRequest) Reset() {
 	*x = GetMeRequest{}
-	mi := &file_api_v1_auth_proto_msgTypes[7]
+	mi := &file_buygo_v1_auth_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +472,7 @@ func (x *GetMeRequest) String() string {
 func (*GetMeRequest) ProtoMessage() {}
 
 func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[7]
+	mi := &file_buygo_v1_auth_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +485,7 @@ func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeRequest.ProtoReflect.Descriptor instead.
 func (*GetMeRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{7}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{7}
 }
 
 type GetMeResponse struct {
@@ -491,7 +497,7 @@ type GetMeResponse struct {
 
 func (x *GetMeResponse) Reset() {
 	*x = GetMeResponse{}
-	mi := &file_api_v1_auth_proto_msgTypes[8]
+	mi := &file_buygo_v1_auth_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +509,7 @@ func (x *GetMeResponse) String() string {
 func (*GetMeResponse) ProtoMessage() {}
 
 func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[8]
+	mi := &file_buygo_v1_auth_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +522,7 @@ func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeResponse.ProtoReflect.Descriptor instead.
 func (*GetMeResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{8}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetMeResponse) GetUser() *User {
@@ -527,15 +533,16 @@ func (x *GetMeResponse) GetUser() *User {
 }
 
 type ListAssignableManagersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"` // Optional: Search by name or email
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional search filter by name or email.
+	Query         string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListAssignableManagersRequest) Reset() {
 	*x = ListAssignableManagersRequest{}
-	mi := &file_api_v1_auth_proto_msgTypes[9]
+	mi := &file_buygo_v1_auth_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -547,7 +554,7 @@ func (x *ListAssignableManagersRequest) String() string {
 func (*ListAssignableManagersRequest) ProtoMessage() {}
 
 func (x *ListAssignableManagersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[9]
+	mi := &file_buygo_v1_auth_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -560,7 +567,7 @@ func (x *ListAssignableManagersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAssignableManagersRequest.ProtoReflect.Descriptor instead.
 func (*ListAssignableManagersRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{9}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListAssignableManagersRequest) GetQuery() string {
@@ -579,7 +586,7 @@ type ListAssignableManagersResponse struct {
 
 func (x *ListAssignableManagersResponse) Reset() {
 	*x = ListAssignableManagersResponse{}
-	mi := &file_api_v1_auth_proto_msgTypes[10]
+	mi := &file_buygo_v1_auth_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +598,7 @@ func (x *ListAssignableManagersResponse) String() string {
 func (*ListAssignableManagersResponse) ProtoMessage() {}
 
 func (x *ListAssignableManagersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_auth_proto_msgTypes[10]
+	mi := &file_buygo_v1_auth_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,7 +611,7 @@ func (x *ListAssignableManagersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAssignableManagersResponse.ProtoReflect.Descriptor instead.
 func (*ListAssignableManagersResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_auth_proto_rawDescGZIP(), []int{10}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListAssignableManagersResponse) GetManagers() []*User {
@@ -614,11 +621,11 @@ func (x *ListAssignableManagersResponse) GetManagers() []*User {
 	return nil
 }
 
-var File_api_v1_auth_proto protoreflect.FileDescriptor
+var File_buygo_v1_auth_proto protoreflect.FileDescriptor
 
-const file_api_v1_auth_proto_rawDesc = "" +
+const file_buygo_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x11api/v1/auth.proto\x12\bbuygo.v1\"\x85\x01\n" +
+	"\x13buygo/v1/auth.proto\x12\bbuygo.v1\"\x85\x01\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -659,23 +666,23 @@ const file_api_v1_auth_proto_rawDesc = "" +
 	"\tListUsers\x12\x1a.buygo.v1.ListUsersRequest\x1a\x1b.buygo.v1.ListUsersResponse\x12S\n" +
 	"\x0eUpdateUserRole\x12\x1f.buygo.v1.UpdateUserRoleRequest\x1a .buygo.v1.UpdateUserRoleResponse\x128\n" +
 	"\x05GetMe\x12\x16.buygo.v1.GetMeRequest\x1a\x17.buygo.v1.GetMeResponse\x12k\n" +
-	"\x16ListAssignableManagers\x12'.buygo.v1.ListAssignableManagersRequest\x1a(.buygo.v1.ListAssignableManagersResponseB/Z-github.com/hatsubosi/buygo/api/api/v1;buygov1b\x06proto3"
+	"\x16ListAssignableManagers\x12'.buygo.v1.ListAssignableManagersRequest\x1a(.buygo.v1.ListAssignableManagersResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
-	file_api_v1_auth_proto_rawDescOnce sync.Once
-	file_api_v1_auth_proto_rawDescData []byte
+	file_buygo_v1_auth_proto_rawDescOnce sync.Once
+	file_buygo_v1_auth_proto_rawDescData []byte
 )
 
-func file_api_v1_auth_proto_rawDescGZIP() []byte {
-	file_api_v1_auth_proto_rawDescOnce.Do(func() {
-		file_api_v1_auth_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_v1_auth_proto_rawDesc), len(file_api_v1_auth_proto_rawDesc)))
+func file_buygo_v1_auth_proto_rawDescGZIP() []byte {
+	file_buygo_v1_auth_proto_rawDescOnce.Do(func() {
+		file_buygo_v1_auth_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_buygo_v1_auth_proto_rawDesc), len(file_buygo_v1_auth_proto_rawDesc)))
 	})
-	return file_api_v1_auth_proto_rawDescData
+	return file_buygo_v1_auth_proto_rawDescData
 }
 
-var file_api_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_api_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
-var file_api_v1_auth_proto_goTypes = []any{
+var file_buygo_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_buygo_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_buygo_v1_auth_proto_goTypes = []any{
 	(UserRole)(0),                          // 0: buygo.v1.UserRole
 	(*User)(nil),                           // 1: buygo.v1.User
 	(*LoginRequest)(nil),                   // 2: buygo.v1.LoginRequest
@@ -689,7 +696,7 @@ var file_api_v1_auth_proto_goTypes = []any{
 	(*ListAssignableManagersRequest)(nil),  // 10: buygo.v1.ListAssignableManagersRequest
 	(*ListAssignableManagersResponse)(nil), // 11: buygo.v1.ListAssignableManagersResponse
 }
-var file_api_v1_auth_proto_depIdxs = []int32{
+var file_buygo_v1_auth_proto_depIdxs = []int32{
 	0,  // 0: buygo.v1.User.role:type_name -> buygo.v1.UserRole
 	1,  // 1: buygo.v1.LoginResponse.user:type_name -> buygo.v1.User
 	1,  // 2: buygo.v1.ListUsersResponse.users:type_name -> buygo.v1.User
@@ -714,27 +721,27 @@ var file_api_v1_auth_proto_depIdxs = []int32{
 	0,  // [0:7] is the sub-list for field type_name
 }
 
-func init() { file_api_v1_auth_proto_init() }
-func file_api_v1_auth_proto_init() {
-	if File_api_v1_auth_proto != nil {
+func init() { file_buygo_v1_auth_proto_init() }
+func file_buygo_v1_auth_proto_init() {
+	if File_buygo_v1_auth_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_v1_auth_proto_rawDesc), len(file_api_v1_auth_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_auth_proto_rawDesc), len(file_buygo_v1_auth_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_v1_auth_proto_goTypes,
-		DependencyIndexes: file_api_v1_auth_proto_depIdxs,
-		EnumInfos:         file_api_v1_auth_proto_enumTypes,
-		MessageInfos:      file_api_v1_auth_proto_msgTypes,
+		GoTypes:           file_buygo_v1_auth_proto_goTypes,
+		DependencyIndexes: file_buygo_v1_auth_proto_depIdxs,
+		EnumInfos:         file_buygo_v1_auth_proto_enumTypes,
+		MessageInfos:      file_buygo_v1_auth_proto_msgTypes,
 	}.Build()
-	File_api_v1_auth_proto = out.File
-	file_api_v1_auth_proto_goTypes = nil
-	file_api_v1_auth_proto_depIdxs = nil
+	File_buygo_v1_auth_proto = out.File
+	file_buygo_v1_auth_proto_goTypes = nil
+	file_buygo_v1_auth_proto_depIdxs = nil
 }

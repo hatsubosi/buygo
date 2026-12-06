@@ -5,7 +5,7 @@ import {
   PriceTemplate,
   RoundingMethod,
   RoundingConfig,
-} from '../../../core/api/api/v1/groupbuy_pb';
+} from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';

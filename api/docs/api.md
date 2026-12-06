@@ -3,7 +3,7 @@
 
 ## Table of Contents
 
-- [api/v1/auth.proto](#api_v1_auth-proto)
+- [buygo/v1/auth.proto](#buygo_v1_auth-proto)
     - [GetMeRequest](#buygo-v1-GetMeRequest)
     - [GetMeResponse](#buygo-v1-GetMeResponse)
     - [ListAssignableManagersRequest](#buygo-v1-ListAssignableManagersRequest)
@@ -20,7 +20,7 @@
   
     - [AuthService](#buygo-v1-AuthService)
   
-- [api/v1/groupbuy.proto](#api_v1_groupbuy-proto)
+- [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
     - [BatchUpdateStatusRequest](#buygo-v1-BatchUpdateStatusRequest)
@@ -85,7 +85,7 @@
   
     - [GroupBuyService](#buygo-v1-GroupBuyService)
   
-- [api/v1/event.proto](#api_v1_event-proto)
+- [buygo/v1/event.proto](#buygo_v1_event-proto)
     - [CancelRegistrationRequest](#buygo-v1-CancelRegistrationRequest)
     - [CancelRegistrationResponse](#buygo-v1-CancelRegistrationResponse)
     - [CreateEventRequest](#buygo-v1-CreateEventRequest)
@@ -125,10 +125,10 @@
 
 
 
-<a name="api_v1_auth-proto"></a>
+<a name="buygo_v1_auth-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## api/v1/auth.proto
+## buygo/v1/auth.proto
 
 
 
@@ -331,16 +331,16 @@ AuthService handles user authentication and user management.
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers returns a paginated list of all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole changes a user&#39;s role. Access: Admin only |
 | GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the currently authenticated user&#39;s profile. Access: Authenticated |
-| ListAssignableManagers | [ListAssignableManagersRequest](#buygo-v1-ListAssignableManagersRequest) | [ListAssignableManagersResponse](#buygo-v1-ListAssignableManagersResponse) | ListAssignableManagers returns users eligible to be assigned as managers (Creator or SysAdmin). Access: Creator |
+| ListAssignableManagers | [ListAssignableManagersRequest](#buygo-v1-ListAssignableManagersRequest) | [ListAssignableManagersResponse](#buygo-v1-ListAssignableManagersResponse) | ListAssignableManagers returns users eligible to be assigned as managers (Creator or SysAdmin). Access: Creator / Admin |
 
  
 
 
 
-<a name="api_v1_groupbuy-proto"></a>
+<a name="buygo_v1_groupbuy-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## api/v1/groupbuy.proto
+## buygo/v1/groupbuy.proto
 
 
 
@@ -1296,14 +1296,14 @@ Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic →
 
 | Name | Number | Description |
 | ---- | ------ | ----------- |
-| ITEM_STATUS_UNSPECIFIED | 0 |  |
-| ITEM_STATUS_UNORDERED | 1 | User placed the item, not yet ordered from supplier. |
-| ITEM_STATUS_ORDERED | 2 | Manager ordered from supplier. |
-| ITEM_STATUS_ARRIVED_OVERSEAS | 3 | Item arrived at overseas warehouse. |
-| ITEM_STATUS_ARRIVED_DOMESTIC | 4 | Item arrived at domestic warehouse. |
-| ITEM_STATUS_READY_FOR_PICKUP | 5 | Item is ready for user pickup. |
-| ITEM_STATUS_SENT | 6 | Item shipped to user or picked up. |
-| ITEM_STATUS_FAILED | 7 | Item failed (out of stock, etc.). |
+| ORDER_ITEM_STATUS_UNSPECIFIED | 0 |  |
+| ORDER_ITEM_STATUS_UNORDERED | 1 | User placed the item, not yet ordered from supplier. |
+| ORDER_ITEM_STATUS_ORDERED | 2 | Manager ordered from supplier. |
+| ORDER_ITEM_STATUS_ARRIVED_OVERSEAS | 3 | Item arrived at overseas warehouse. |
+| ORDER_ITEM_STATUS_ARRIVED_DOMESTIC | 4 | Item arrived at domestic warehouse. |
+| ORDER_ITEM_STATUS_READY_FOR_PICKUP | 5 | Item is ready for user pickup. |
+| ORDER_ITEM_STATUS_SENT | 6 | Item shipped to user or picked up. |
+| ORDER_ITEM_STATUS_FAILED | 7 | Item failed (out of stock, etc.). |
 
 
 
@@ -1367,8 +1367,8 @@ GroupBuyService manages group buying projects, products, orders, and pricing.
 | GetGroupBuy | [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest) | [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse) | GetGroupBuy returns a group buy with its products. Access: Public |
 | UpdateGroupBuy | [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest) | [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse) | UpdateGroupBuy updates group buy details, status, products, and managers. Access: Creator / Manager |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
-| CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Creator |
-| ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Public |
+| CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
+| ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |
 | CreateOrder | [CreateOrderRequest](#buygo-v1-CreateOrderRequest) | [CreateOrderResponse](#buygo-v1-CreateOrderResponse) | CreateOrder places a new order in a group buy. Access: Authenticated |
 | CancelOrder | [CancelOrderRequest](#buygo-v1-CancelOrderRequest) | [CancelOrderResponse](#buygo-v1-CancelOrderResponse) | CancelOrder cancels an order (only if all items are still unordered). Access: Order Owner |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the current user&#39;s order for a specific group buy. Access: Authenticated |
@@ -1379,8 +1379,8 @@ GroupBuyService manages group buying projects, products, orders, and pricing.
 | ConfirmPayment | [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest) | [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse) | ConfirmPayment approves or rejects a user&#39;s payment. Access: Manager |
 | ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders returns all orders for a group buy. Access: Manager |
 | CreatePriceTemplate | [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest) | [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse) | CreatePriceTemplate creates a reusable pricing template. Access: Admin |
-| ListPriceTemplates | [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest) | [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse) | ListPriceTemplates returns all pricing templates. Access: Admin |
-| GetPriceTemplate | [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest) | [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse) | GetPriceTemplate returns a single pricing template. Access: Admin |
+| ListPriceTemplates | [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest) | [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse) | ListPriceTemplates returns all pricing templates. Access: Creator / Admin |
+| GetPriceTemplate | [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest) | [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse) | GetPriceTemplate returns a single pricing template. Access: Creator / Admin |
 | UpdatePriceTemplate | [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest) | [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse) | UpdatePriceTemplate updates a pricing template. Access: Admin |
 | DeletePriceTemplate | [DeletePriceTemplateRequest](#buygo-v1-DeletePriceTemplateRequest) | [DeletePriceTemplateResponse](#buygo-v1-DeletePriceTemplateResponse) | DeletePriceTemplate deletes a pricing template. Access: Admin |
 
@@ -1388,10 +1388,10 @@ GroupBuyService manages group buying projects, products, orders, and pricing.
 
 
 
-<a name="api_v1_event-proto"></a>
+<a name="buygo_v1_event-proto"></a>
 <p align="right"><a href="#top">Top</a></p>
 
-## api/v1/event.proto
+## buygo/v1/event.proto
 
 
 

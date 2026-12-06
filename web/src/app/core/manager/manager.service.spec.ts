@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ManagerService } from './manager.service';
 import { TransportToken } from '../providers/transport.token';
 import { ToastService } from '../../shared/ui/ui-toast/toast.service';
-import { Order } from '../api/api/v1/groupbuy_pb';
+import { Order } from '../api/gen/buygo/v1/groupbuy_pb';
 import { vi } from 'vitest';
 
 describe('ManagerService', () => {

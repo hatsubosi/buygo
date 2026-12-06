@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/hatsubosi/buygo/api/api/v1"
-	"github.com/hatsubosi/buygo/api/api/v1/buygov1connect"
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"

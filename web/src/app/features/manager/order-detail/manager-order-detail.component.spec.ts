@@ -6,7 +6,7 @@ import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { CreateOrderItem, PaymentStatus } from '../../../core/api/api/v1/groupbuy_pb';
+import { CreateOrderItem, PaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { vi } from 'vitest';
 
 describe('ManagerOrderDetailComponent', () => {

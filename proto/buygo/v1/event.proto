@@ -2,11 +2,11 @@ syntax = "proto3";
 
 package buygo.v1;
 
-option go_package = "github.com/hatsubosi/buygo/api/api/v1;buygov1";
+option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
 import "google/protobuf/timestamp.proto";
-import "api/v1/auth.proto";
-import "api/v1/groupbuy.proto";
+import "buygo/v1/auth.proto";
+import "buygo/v1/groupbuy.proto";
 
 // EventStatus represents the lifecycle of an event.
 enum EventStatus {

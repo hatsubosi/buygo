@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { adminGuard, managerGuard } from './role.guard';
 import { AuthService } from './auth.service';
-import { UserRole } from '../api/api/v1/auth_pb';
+import { UserRole } from '../api/gen/buygo/v1/auth_pb';
 
 describe('managerGuard', () => {
   let mockAuthService: { user: ReturnType<typeof vi.fn> };

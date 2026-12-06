@@ -15,7 +15,7 @@ import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { EventService } from '../../../core/event/event.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { Event } from '../../../core/api/api/v1/event_pb';
+import { Event } from '../../../core/api/gen/buygo/v1/event_pb';
 
 @Component({
   selector: 'app-event-form',

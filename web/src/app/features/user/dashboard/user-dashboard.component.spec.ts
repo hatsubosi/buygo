@@ -5,8 +5,8 @@ import { EventService } from '../../../core/event/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { PaymentStatus, OrderItemStatus } from '../../../core/api/api/v1/groupbuy_pb';
-import { RegistrationStatus } from '../../../core/api/api/v1/event_pb';
+import { PaymentStatus, OrderItemStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { RegistrationStatus } from '../../../core/api/gen/buygo/v1/event_pb';
 
 function makeOrder(
   overrides: Partial<{
@@ -27,7 +27,7 @@ function makeOrder(
         specName: 'Default',
         quantity: 2,
         price: '50',
-        status: OrderItemStatus.ITEM_STATUS_ORDERED,
+        status: OrderItemStatus.ORDERED,
       },
     ],
   };
@@ -296,11 +296,9 @@ describe('UserDashboardComponent', () => {
   // ── getItemStatusLabel ──────────────────────────────────────────────
 
   it('should return correct item status labels', () => {
-    expect(component.getItemStatusLabel(OrderItemStatus.ITEM_STATUS_ORDERED)).toBe('Ordered');
-    expect(component.getItemStatusLabel(OrderItemStatus.ITEM_STATUS_READY_FOR_PICKUP)).toBe(
-      'Ready',
-    );
-    expect(component.getItemStatusLabel(OrderItemStatus.ITEM_STATUS_SENT)).toBe('Sent/Picked Up');
+    expect(component.getItemStatusLabel(OrderItemStatus.ORDERED)).toBe('Ordered');
+    expect(component.getItemStatusLabel(OrderItemStatus.READY_FOR_PICKUP)).toBe('Ready');
+    expect(component.getItemStatusLabel(OrderItemStatus.SENT)).toBe('Sent/Picked Up');
   });
 
   // ── getRegStatusLabel ───────────────────────────────────────────────
@@ -498,7 +496,7 @@ describe('UserDashboardComponent', () => {
               specName: 'Blue',
               quantity: 3,
               price: '100',
-              status: OrderItemStatus.ITEM_STATUS_ORDERED,
+              status: OrderItemStatus.ORDERED,
             },
           ],
         }),
@@ -523,7 +521,7 @@ describe('UserDashboardComponent', () => {
               specName: 'Default',
               quantity: 1,
               price: '50',
-              status: OrderItemStatus.ITEM_STATUS_ORDERED,
+              status: OrderItemStatus.ORDERED,
             },
           ],
         }),

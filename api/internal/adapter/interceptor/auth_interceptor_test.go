@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"github.com/hatsubosi/buygo/api/api/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"

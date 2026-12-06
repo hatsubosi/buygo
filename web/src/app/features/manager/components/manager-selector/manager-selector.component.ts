@@ -1,7 +1,7 @@
 import { Component, inject, signal, model, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { User } from '../../../../core/api/api/v1/auth_pb';
+import { User } from '../../../../core/api/gen/buygo/v1/auth_pb';
 
 @Component({
   selector: 'app-manager-selector',

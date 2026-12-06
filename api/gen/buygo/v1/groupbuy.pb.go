@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/v1/groupbuy.proto
+// source: buygo/v1/groupbuy.proto
 
 package buygov1
 
@@ -22,6 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// GroupBuyStatus represents the lifecycle of a group buy project.
 type GroupBuyStatus int32
 
 const (
@@ -61,11 +62,11 @@ func (x GroupBuyStatus) String() string {
 }
 
 func (GroupBuyStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_groupbuy_proto_enumTypes[0].Descriptor()
+	return file_buygo_v1_groupbuy_proto_enumTypes[0].Descriptor()
 }
 
 func (GroupBuyStatus) Type() protoreflect.EnumType {
-	return &file_api_v1_groupbuy_proto_enumTypes[0]
+	return &file_buygo_v1_groupbuy_proto_enumTypes[0]
 }
 
 func (x GroupBuyStatus) Number() protoreflect.EnumNumber {
@@ -74,43 +75,52 @@ func (x GroupBuyStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GroupBuyStatus.Descriptor instead.
 func (GroupBuyStatus) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{0}
 }
 
+// OrderItemStatus tracks the fulfillment progress of an order item.
+// Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic → Ready for Pickup → Sent.
 type OrderItemStatus int32
 
 const (
-	OrderItemStatus_ITEM_STATUS_UNSPECIFIED      OrderItemStatus = 0
-	OrderItemStatus_ITEM_STATUS_UNORDERED        OrderItemStatus = 1 // User placed, not yet bought from supplier
-	OrderItemStatus_ITEM_STATUS_ORDERED          OrderItemStatus = 2 // Manager ordered from supplier
-	OrderItemStatus_ITEM_STATUS_ARRIVED_OVERSEAS OrderItemStatus = 3
-	OrderItemStatus_ITEM_STATUS_ARRIVED_DOMESTIC OrderItemStatus = 4
-	OrderItemStatus_ITEM_STATUS_READY_FOR_PICKUP OrderItemStatus = 5
-	OrderItemStatus_ITEM_STATUS_SENT             OrderItemStatus = 6 // Shipped to user / Picked up
-	OrderItemStatus_ITEM_STATUS_FAILED           OrderItemStatus = 7 // Out of stock etc.
+	OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED OrderItemStatus = 0
+	// User placed the item, not yet ordered from supplier.
+	OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED OrderItemStatus = 1
+	// Manager ordered from supplier.
+	OrderItemStatus_ORDER_ITEM_STATUS_ORDERED OrderItemStatus = 2
+	// Item arrived at overseas warehouse.
+	OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_OVERSEAS OrderItemStatus = 3
+	// Item arrived at domestic warehouse.
+	OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC OrderItemStatus = 4
+	// Item is ready for user pickup.
+	OrderItemStatus_ORDER_ITEM_STATUS_READY_FOR_PICKUP OrderItemStatus = 5
+	// Item shipped to user or picked up.
+	OrderItemStatus_ORDER_ITEM_STATUS_SENT OrderItemStatus = 6
+	// Item failed (out of stock, etc.).
+	OrderItemStatus_ORDER_ITEM_STATUS_FAILED OrderItemStatus = 7
 )
 
 // Enum value maps for OrderItemStatus.
 var (
 	OrderItemStatus_name = map[int32]string{
-		0: "ITEM_STATUS_UNSPECIFIED",
-		1: "ITEM_STATUS_UNORDERED",
-		2: "ITEM_STATUS_ORDERED",
-		3: "ITEM_STATUS_ARRIVED_OVERSEAS",
-		4: "ITEM_STATUS_ARRIVED_DOMESTIC",
-		5: "ITEM_STATUS_READY_FOR_PICKUP",
-		6: "ITEM_STATUS_SENT",
-		7: "ITEM_STATUS_FAILED",
+		0: "ORDER_ITEM_STATUS_UNSPECIFIED",
+		1: "ORDER_ITEM_STATUS_UNORDERED",
+		2: "ORDER_ITEM_STATUS_ORDERED",
+		3: "ORDER_ITEM_STATUS_ARRIVED_OVERSEAS",
+		4: "ORDER_ITEM_STATUS_ARRIVED_DOMESTIC",
+		5: "ORDER_ITEM_STATUS_READY_FOR_PICKUP",
+		6: "ORDER_ITEM_STATUS_SENT",
+		7: "ORDER_ITEM_STATUS_FAILED",
 	}
 	OrderItemStatus_value = map[string]int32{
-		"ITEM_STATUS_UNSPECIFIED":      0,
-		"ITEM_STATUS_UNORDERED":        1,
-		"ITEM_STATUS_ORDERED":          2,
-		"ITEM_STATUS_ARRIVED_OVERSEAS": 3,
-		"ITEM_STATUS_ARRIVED_DOMESTIC": 4,
-		"ITEM_STATUS_READY_FOR_PICKUP": 5,
-		"ITEM_STATUS_SENT":             6,
-		"ITEM_STATUS_FAILED":           7,
+		"ORDER_ITEM_STATUS_UNSPECIFIED":      0,
+		"ORDER_ITEM_STATUS_UNORDERED":        1,
+		"ORDER_ITEM_STATUS_ORDERED":          2,
+		"ORDER_ITEM_STATUS_ARRIVED_OVERSEAS": 3,
+		"ORDER_ITEM_STATUS_ARRIVED_DOMESTIC": 4,
+		"ORDER_ITEM_STATUS_READY_FOR_PICKUP": 5,
+		"ORDER_ITEM_STATUS_SENT":             6,
+		"ORDER_ITEM_STATUS_FAILED":           7,
 	}
 )
 
@@ -125,11 +135,11 @@ func (x OrderItemStatus) String() string {
 }
 
 func (OrderItemStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_groupbuy_proto_enumTypes[1].Descriptor()
+	return file_buygo_v1_groupbuy_proto_enumTypes[1].Descriptor()
 }
 
 func (OrderItemStatus) Type() protoreflect.EnumType {
-	return &file_api_v1_groupbuy_proto_enumTypes[1]
+	return &file_buygo_v1_groupbuy_proto_enumTypes[1]
 }
 
 func (x OrderItemStatus) Number() protoreflect.EnumNumber {
@@ -138,17 +148,22 @@ func (x OrderItemStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderItemStatus.Descriptor instead.
 func (OrderItemStatus) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{1}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{1}
 }
 
+// PaymentStatus tracks the payment verification state of an order.
 type PaymentStatus int32
 
 const (
 	PaymentStatus_PAYMENT_STATUS_UNSPECIFIED PaymentStatus = 0
-	PaymentStatus_PAYMENT_STATUS_UNSET       PaymentStatus = 1
-	PaymentStatus_PAYMENT_STATUS_SUBMITTED   PaymentStatus = 2 // User uploaded proof
-	PaymentStatus_PAYMENT_STATUS_CONFIRMED   PaymentStatus = 3 // Manager confirmed
-	PaymentStatus_PAYMENT_STATUS_REJECTED    PaymentStatus = 4
+	// No payment info submitted yet.
+	PaymentStatus_PAYMENT_STATUS_UNSET PaymentStatus = 1
+	// User uploaded payment proof.
+	PaymentStatus_PAYMENT_STATUS_SUBMITTED PaymentStatus = 2
+	// Manager confirmed the payment.
+	PaymentStatus_PAYMENT_STATUS_CONFIRMED PaymentStatus = 3
+	// Manager rejected the payment.
+	PaymentStatus_PAYMENT_STATUS_REJECTED PaymentStatus = 4
 )
 
 // Enum value maps for PaymentStatus.
@@ -180,11 +195,11 @@ func (x PaymentStatus) String() string {
 }
 
 func (PaymentStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_groupbuy_proto_enumTypes[2].Descriptor()
+	return file_buygo_v1_groupbuy_proto_enumTypes[2].Descriptor()
 }
 
 func (PaymentStatus) Type() protoreflect.EnumType {
-	return &file_api_v1_groupbuy_proto_enumTypes[2]
+	return &file_buygo_v1_groupbuy_proto_enumTypes[2]
 }
 
 func (x PaymentStatus) Number() protoreflect.EnumNumber {
@@ -193,9 +208,10 @@ func (x PaymentStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentStatus.Descriptor instead.
 func (PaymentStatus) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{2}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{2}
 }
 
+// RoundingMethod defines how currency conversion results are rounded.
 type RoundingMethod int32
 
 const (
@@ -232,11 +248,11 @@ func (x RoundingMethod) String() string {
 }
 
 func (RoundingMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_groupbuy_proto_enumTypes[3].Descriptor()
+	return file_buygo_v1_groupbuy_proto_enumTypes[3].Descriptor()
 }
 
 func (RoundingMethod) Type() protoreflect.EnumType {
-	return &file_api_v1_groupbuy_proto_enumTypes[3]
+	return &file_buygo_v1_groupbuy_proto_enumTypes[3]
 }
 
 func (x RoundingMethod) Number() protoreflect.EnumNumber {
@@ -245,9 +261,10 @@ func (x RoundingMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RoundingMethod.Descriptor instead.
 func (RoundingMethod) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{3}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{3}
 }
 
+// ShippingType defines available shipping/pickup methods.
 type ShippingType int32
 
 const (
@@ -284,11 +301,11 @@ func (x ShippingType) String() string {
 }
 
 func (ShippingType) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_v1_groupbuy_proto_enumTypes[4].Descriptor()
+	return file_buygo_v1_groupbuy_proto_enumTypes[4].Descriptor()
 }
 
 func (ShippingType) Type() protoreflect.EnumType {
-	return &file_api_v1_groupbuy_proto_enumTypes[4]
+	return &file_buygo_v1_groupbuy_proto_enumTypes[4]
 }
 
 func (x ShippingType) Number() protoreflect.EnumNumber {
@@ -297,22 +314,24 @@ func (x ShippingType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ShippingType.Descriptor instead.
 func (ShippingType) EnumDescriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{4}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{4}
 }
 
+// ShippingConfig defines a shipping option with its pricing.
 type ShippingConfig struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Type          ShippingType           `protobuf:"varint,3,opt,name=type,proto3,enum=buygo.v1.ShippingType" json:"type,omitempty"`
-	Price         int64                  `protobuf:"varint,4,opt,name=price,proto3" json:"price,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Type  ShippingType           `protobuf:"varint,3,opt,name=type,proto3,enum=buygo.v1.ShippingType" json:"type,omitempty"`
+	// Shipping fee in the smallest currency unit (e.g. cents).
+	Price         int64 `protobuf:"varint,4,opt,name=price,proto3" json:"price,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ShippingConfig) Reset() {
 	*x = ShippingConfig{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[0]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -324,7 +343,7 @@ func (x *ShippingConfig) String() string {
 func (*ShippingConfig) ProtoMessage() {}
 
 func (x *ShippingConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[0]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -337,7 +356,7 @@ func (x *ShippingConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingConfig.ProtoReflect.Descriptor instead.
 func (*ShippingConfig) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *ShippingConfig) GetId() string {
@@ -368,28 +387,32 @@ func (x *ShippingConfig) GetPrice() int64 {
 	return 0
 }
 
+// GroupBuy represents a group buying project.
 type GroupBuy struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description     string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	CoverImageUrl   string                 `protobuf:"bytes,4,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
-	Status          GroupBuyStatus         `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.GroupBuyStatus" json:"status,omitempty"`
-	ExchangeRate    float64                `protobuf:"fixed64,13,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig  *RoundingConfig        `protobuf:"bytes,14,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
-	SourceCurrency  string                 `protobuf:"bytes,15,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"` // New field
-	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	CoverImageUrl string                 `protobuf:"bytes,4,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
+	Status        GroupBuyStatus         `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.GroupBuyStatus" json:"status,omitempty"`
+	// Exchange rate from source currency to target currency.
+	ExchangeRate   float64         `protobuf:"fixed64,13,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,14,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	// Source currency code (e.g. "JPY", "USD").
+	SourceCurrency string                 `protobuf:"bytes,15,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
+	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Order deadline — no new orders accepted after this time.
 	Deadline        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deadline,proto3" json:"deadline,omitempty"`
 	Creator         *User                  `protobuf:"bytes,8,opt,name=creator,proto3" json:"creator,omitempty"`
 	Managers        []*User                `protobuf:"bytes,9,rep,name=managers,proto3" json:"managers,omitempty"`
-	ShippingConfigs []*ShippingConfig      `protobuf:"bytes,12,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"` // New structured config
+	ShippingConfigs []*ShippingConfig      `protobuf:"bytes,12,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GroupBuy) Reset() {
 	*x = GroupBuy{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[1]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -401,7 +424,7 @@ func (x *GroupBuy) String() string {
 func (*GroupBuy) ProtoMessage() {}
 
 func (x *GroupBuy) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[1]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -414,7 +437,7 @@ func (x *GroupBuy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupBuy.ProtoReflect.Descriptor instead.
 func (*GroupBuy) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{1}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *GroupBuy) GetId() string {
@@ -508,26 +531,31 @@ func (x *GroupBuy) GetShippingConfigs() []*ShippingConfig {
 	return nil
 }
 
+// Product represents a purchasable item within a group buy.
 type Product struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	GroupBuyId     string                 `protobuf:"bytes,2,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
-	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Description    string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	ImageUrl       string                 `protobuf:"bytes,5,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	PriceOriginal  int64                  `protobuf:"varint,6,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
-	ExchangeRate   float64                `protobuf:"fixed64,7,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig *RoundingConfig        `protobuf:"bytes,8,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
-	PriceFinal     int64                  `protobuf:"varint,9,opt,name=price_final,json=priceFinal,proto3" json:"price_final,omitempty"`     // Calculated
-	MaxQuantity    int32                  `protobuf:"varint,10,opt,name=max_quantity,json=maxQuantity,proto3" json:"max_quantity,omitempty"` // Total available
-	Specs          []*ProductSpec         `protobuf:"bytes,11,rep,name=specs,proto3" json:"specs,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupBuyId  string                 `protobuf:"bytes,2,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	ImageUrl    string                 `protobuf:"bytes,5,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	// Original price in source currency (smallest unit).
+	PriceOriginal  int64           `protobuf:"varint,6,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
+	ExchangeRate   float64         `protobuf:"fixed64,7,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,8,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	// Final price after currency conversion and rounding (calculated server-side).
+	PriceFinal int64 `protobuf:"varint,9,opt,name=price_final,json=priceFinal,proto3" json:"price_final,omitempty"`
+	// Total available quantity (0 = unlimited).
+	MaxQuantity int32 `protobuf:"varint,10,opt,name=max_quantity,json=maxQuantity,proto3" json:"max_quantity,omitempty"`
+	// Product variants/options.
+	Specs         []*ProductSpec `protobuf:"bytes,11,rep,name=specs,proto3" json:"specs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Product) Reset() {
 	*x = Product{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[2]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -539,7 +567,7 @@ func (x *Product) String() string {
 func (*Product) ProtoMessage() {}
 
 func (x *Product) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[2]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -552,7 +580,7 @@ func (x *Product) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Product.ProtoReflect.Descriptor instead.
 func (*Product) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{2}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Product) GetId() string {
@@ -632,17 +660,19 @@ func (x *Product) GetSpecs() []*ProductSpec {
 	return nil
 }
 
+// RoundingConfig specifies how to round currency conversion results.
 type RoundingConfig struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Method        RoundingMethod         `protobuf:"varint,1,opt,name=method,proto3,enum=buygo.v1.RoundingMethod" json:"method,omitempty"`
-	Digit         int32                  `protobuf:"varint,2,opt,name=digit,proto3" json:"digit,omitempty"` // 0=ones, 1=tens
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Method RoundingMethod         `protobuf:"varint,1,opt,name=method,proto3,enum=buygo.v1.RoundingMethod" json:"method,omitempty"`
+	// Rounding digit: 0 = ones place, 1 = tens place, 2 = hundreds place.
+	Digit         int32 `protobuf:"varint,2,opt,name=digit,proto3" json:"digit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RoundingConfig) Reset() {
 	*x = RoundingConfig{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[3]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +684,7 @@ func (x *RoundingConfig) String() string {
 func (*RoundingConfig) ProtoMessage() {}
 
 func (x *RoundingConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[3]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +697,7 @@ func (x *RoundingConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoundingConfig.ProtoReflect.Descriptor instead.
 func (*RoundingConfig) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{3}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RoundingConfig) GetMethod() RoundingMethod {
@@ -684,6 +714,7 @@ func (x *RoundingConfig) GetDigit() int32 {
 	return 0
 }
 
+// PriceTemplate is a reusable pricing configuration for group buys.
 type PriceTemplate struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -697,7 +728,7 @@ type PriceTemplate struct {
 
 func (x *PriceTemplate) Reset() {
 	*x = PriceTemplate{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[4]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +740,7 @@ func (x *PriceTemplate) String() string {
 func (*PriceTemplate) ProtoMessage() {}
 
 func (x *PriceTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[4]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +753,7 @@ func (x *PriceTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PriceTemplate.ProtoReflect.Descriptor instead.
 func (*PriceTemplate) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{4}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PriceTemplate) GetId() string {
@@ -760,6 +791,7 @@ func (x *PriceTemplate) GetRoundingConfig() *RoundingConfig {
 	return nil
 }
 
+// ProductSpec represents a variant/option of a product (e.g. size, color).
 type ProductSpec struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -770,7 +802,7 @@ type ProductSpec struct {
 
 func (x *ProductSpec) Reset() {
 	*x = ProductSpec{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[5]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +814,7 @@ func (x *ProductSpec) String() string {
 func (*ProductSpec) ProtoMessage() {}
 
 func (x *ProductSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[5]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +827,7 @@ func (x *ProductSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductSpec.ProtoReflect.Descriptor instead.
 func (*ProductSpec) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{5}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProductSpec) GetId() string {
@@ -830,7 +862,7 @@ type CreateGroupBuyRequest struct {
 
 func (x *CreateGroupBuyRequest) Reset() {
 	*x = CreateGroupBuyRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[6]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -842,7 +874,7 @@ func (x *CreateGroupBuyRequest) String() string {
 func (*CreateGroupBuyRequest) ProtoMessage() {}
 
 func (x *CreateGroupBuyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[6]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -855,7 +887,7 @@ func (x *CreateGroupBuyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroupBuyRequest.ProtoReflect.Descriptor instead.
 func (*CreateGroupBuyRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{6}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateGroupBuyRequest) GetTitle() string {
@@ -937,7 +969,7 @@ type CreateGroupBuyResponse struct {
 
 func (x *CreateGroupBuyResponse) Reset() {
 	*x = CreateGroupBuyResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[7]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +981,7 @@ func (x *CreateGroupBuyResponse) String() string {
 func (*CreateGroupBuyResponse) ProtoMessage() {}
 
 func (x *CreateGroupBuyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[7]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +994,7 @@ func (x *CreateGroupBuyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroupBuyResponse.ProtoReflect.Descriptor instead.
 func (*CreateGroupBuyResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{7}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateGroupBuyResponse) GetGroupBuy() *GroupBuy {
@@ -982,7 +1014,7 @@ type ListGroupBuysRequest struct {
 
 func (x *ListGroupBuysRequest) Reset() {
 	*x = ListGroupBuysRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[8]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +1026,7 @@ func (x *ListGroupBuysRequest) String() string {
 func (*ListGroupBuysRequest) ProtoMessage() {}
 
 func (x *ListGroupBuysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[8]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +1039,7 @@ func (x *ListGroupBuysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupBuysRequest.ProtoReflect.Descriptor instead.
 func (*ListGroupBuysRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{8}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListGroupBuysRequest) GetPageSize() int32 {
@@ -1034,7 +1066,7 @@ type ListGroupBuysResponse struct {
 
 func (x *ListGroupBuysResponse) Reset() {
 	*x = ListGroupBuysResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[9]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1078,7 @@ func (x *ListGroupBuysResponse) String() string {
 func (*ListGroupBuysResponse) ProtoMessage() {}
 
 func (x *ListGroupBuysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[9]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1091,7 @@ func (x *ListGroupBuysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupBuysResponse.ProtoReflect.Descriptor instead.
 func (*ListGroupBuysResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{9}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListGroupBuysResponse) GetGroupBuys() []*GroupBuy {
@@ -1085,7 +1117,7 @@ type GetGroupBuyRequest struct {
 
 func (x *GetGroupBuyRequest) Reset() {
 	*x = GetGroupBuyRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[10]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1097,7 +1129,7 @@ func (x *GetGroupBuyRequest) String() string {
 func (*GetGroupBuyRequest) ProtoMessage() {}
 
 func (x *GetGroupBuyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[10]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1110,7 +1142,7 @@ func (x *GetGroupBuyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupBuyRequest.ProtoReflect.Descriptor instead.
 func (*GetGroupBuyRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{10}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetGroupBuyRequest) GetGroupBuyId() string {
@@ -1130,7 +1162,7 @@ type GetGroupBuyResponse struct {
 
 func (x *GetGroupBuyResponse) Reset() {
 	*x = GetGroupBuyResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[11]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1142,7 +1174,7 @@ func (x *GetGroupBuyResponse) String() string {
 func (*GetGroupBuyResponse) ProtoMessage() {}
 
 func (x *GetGroupBuyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[11]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1155,7 +1187,7 @@ func (x *GetGroupBuyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupBuyResponse.ProtoReflect.Descriptor instead.
 func (*GetGroupBuyResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{11}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetGroupBuyResponse) GetGroupBuy() *GroupBuy {
@@ -1172,15 +1204,17 @@ func (x *GetGroupBuyResponse) GetProducts() []*Product {
 	return nil
 }
 
+// Order represents a user's order within a group buy.
 type Order struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	GroupBuyId    string                 `protobuf:"bytes,2,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
-	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	TotalAmount   int64                  `protobuf:"varint,4,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	PaymentStatus PaymentStatus          `protobuf:"varint,5,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
-	PaymentInfo   *PaymentInfo           `protobuf:"bytes,6,opt,name=payment_info,json=paymentInfo,proto3" json:"payment_info,omitempty"`
-	// Sensitive Info (Manager/Owner Only)
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	GroupBuyId string                 `protobuf:"bytes,2,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	UserId     string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Total amount in target currency (smallest unit).
+	TotalAmount   int64         `protobuf:"varint,4,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	PaymentStatus PaymentStatus `protobuf:"varint,5,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
+	PaymentInfo   *PaymentInfo  `protobuf:"bytes,6,opt,name=payment_info,json=paymentInfo,proto3" json:"payment_info,omitempty"`
+	// Sensitive fields — only visible to order owner and managers.
 	ContactInfo      string       `protobuf:"bytes,7,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
 	ShippingAddress  string       `protobuf:"bytes,8,opt,name=shipping_address,json=shippingAddress,proto3" json:"shipping_address,omitempty"`
 	Note             string       `protobuf:"bytes,12,opt,name=note,proto3" json:"note,omitempty"`
@@ -1193,7 +1227,7 @@ type Order struct {
 
 func (x *Order) Reset() {
 	*x = Order{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[12]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1205,7 +1239,7 @@ func (x *Order) String() string {
 func (*Order) ProtoMessage() {}
 
 func (x *Order) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[12]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1218,7 +1252,7 @@ func (x *Order) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Order.ProtoReflect.Descriptor instead.
 func (*Order) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{12}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Order) GetId() string {
@@ -1305,6 +1339,7 @@ func (x *Order) GetShippingFee() int64 {
 	return 0
 }
 
+// OrderItem represents a single line item in an order.
 type OrderItem struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1312,17 +1347,18 @@ type OrderItem struct {
 	SpecId    string                 `protobuf:"bytes,3,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
 	Quantity  int32                  `protobuf:"varint,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	Status    OrderItemStatus        `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.OrderItemStatus" json:"status,omitempty"`
-	// Snapshot fields for display
-	ProductName   string `protobuf:"bytes,6,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
-	SpecName      string `protobuf:"bytes,7,opt,name=spec_name,json=specName,proto3" json:"spec_name,omitempty"`
-	Price         int64  `protobuf:"varint,8,opt,name=price,proto3" json:"price,omitempty"`
+	// Snapshot fields — captured at order time for display consistency.
+	ProductName string `protobuf:"bytes,6,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	SpecName    string `protobuf:"bytes,7,opt,name=spec_name,json=specName,proto3" json:"spec_name,omitempty"`
+	// Unit price at the time of order.
+	Price         int64 `protobuf:"varint,8,opt,name=price,proto3" json:"price,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderItem) Reset() {
 	*x = OrderItem{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[13]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1334,7 +1370,7 @@ func (x *OrderItem) String() string {
 func (*OrderItem) ProtoMessage() {}
 
 func (x *OrderItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[13]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1347,7 +1383,7 @@ func (x *OrderItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderItem.ProtoReflect.Descriptor instead.
 func (*OrderItem) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{13}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *OrderItem) GetId() string {
@@ -1382,7 +1418,7 @@ func (x *OrderItem) GetStatus() OrderItemStatus {
 	if x != nil {
 		return x.Status
 	}
-	return OrderItemStatus_ITEM_STATUS_UNSPECIFIED
+	return OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED
 }
 
 func (x *OrderItem) GetProductName() string {
@@ -1406,19 +1442,23 @@ func (x *OrderItem) GetPrice() int64 {
 	return 0
 }
 
+// PaymentInfo contains the payment proof submitted by the user.
 type PaymentInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Method        string                 `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
-	AccountLast5  string                 `protobuf:"bytes,2,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
-	PaidAt        *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
-	Amount        int64                  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Payment method description (e.g. "bank transfer", "LINE Pay").
+	Method string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
+	// Last 5 digits of the payment account for verification.
+	AccountLast5 string                 `protobuf:"bytes,2,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
+	PaidAt       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	// Payment amount in target currency (smallest unit).
+	Amount        int64 `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PaymentInfo) Reset() {
 	*x = PaymentInfo{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[14]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1470,7 @@ func (x *PaymentInfo) String() string {
 func (*PaymentInfo) ProtoMessage() {}
 
 func (x *PaymentInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[14]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1483,7 @@ func (x *PaymentInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentInfo.ProtoReflect.Descriptor instead.
 func (*PaymentInfo) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{14}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PaymentInfo) GetMethod() string {
@@ -1475,21 +1515,20 @@ func (x *PaymentInfo) GetAmount() int64 {
 }
 
 type CreateOrderRequest struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	GroupBuyId string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
-	Items      []*CreateOrderItem     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
-	// User can set payment/shipping later or now
-	ContactInfo      string `protobuf:"bytes,3,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
-	ShippingAddress  string `protobuf:"bytes,4,opt,name=shipping_address,json=shippingAddress,proto3" json:"shipping_address,omitempty"`
-	ShippingMethodId string `protobuf:"bytes,5,opt,name=shipping_method_id,json=shippingMethodId,proto3" json:"shipping_method_id,omitempty"`
-	Note             string `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuyId       string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	Items            []*CreateOrderItem     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	ContactInfo      string                 `protobuf:"bytes,3,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
+	ShippingAddress  string                 `protobuf:"bytes,4,opt,name=shipping_address,json=shippingAddress,proto3" json:"shipping_address,omitempty"`
+	ShippingMethodId string                 `protobuf:"bytes,5,opt,name=shipping_method_id,json=shippingMethodId,proto3" json:"shipping_method_id,omitempty"`
+	Note             string                 `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CreateOrderRequest) Reset() {
 	*x = CreateOrderRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[15]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1540,7 @@ func (x *CreateOrderRequest) String() string {
 func (*CreateOrderRequest) ProtoMessage() {}
 
 func (x *CreateOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[15]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1553,7 @@ func (x *CreateOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOrderRequest.ProtoReflect.Descriptor instead.
 func (*CreateOrderRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{15}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateOrderRequest) GetGroupBuyId() string {
@@ -1570,7 +1609,7 @@ type UpdateGroupBuyRequest struct {
 	Deadline        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deadline,proto3" json:"deadline,omitempty"`
 	ExchangeRate    float64                `protobuf:"fixed64,12,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
 	RoundingConfig  *RoundingConfig        `protobuf:"bytes,13,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
-	SourceCurrency  string                 `protobuf:"bytes,14,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"` // New field
+	SourceCurrency  string                 `protobuf:"bytes,14,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
 	ShippingConfigs []*ShippingConfig      `protobuf:"bytes,10,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"`
 	ManagerIds      []string               `protobuf:"bytes,11,rep,name=manager_ids,json=managerIds,proto3" json:"manager_ids,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -1579,7 +1618,7 @@ type UpdateGroupBuyRequest struct {
 
 func (x *UpdateGroupBuyRequest) Reset() {
 	*x = UpdateGroupBuyRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[16]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +1630,7 @@ func (x *UpdateGroupBuyRequest) String() string {
 func (*UpdateGroupBuyRequest) ProtoMessage() {}
 
 func (x *UpdateGroupBuyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[16]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +1643,7 @@ func (x *UpdateGroupBuyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGroupBuyRequest.ProtoReflect.Descriptor instead.
 func (*UpdateGroupBuyRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{16}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateGroupBuyRequest) GetGroupBuyId() string {
@@ -1700,7 +1739,7 @@ type UpdateGroupBuyResponse struct {
 
 func (x *UpdateGroupBuyResponse) Reset() {
 	*x = UpdateGroupBuyResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[17]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1712,7 +1751,7 @@ func (x *UpdateGroupBuyResponse) String() string {
 func (*UpdateGroupBuyResponse) ProtoMessage() {}
 
 func (x *UpdateGroupBuyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[17]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +1764,7 @@ func (x *UpdateGroupBuyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGroupBuyResponse.ProtoReflect.Descriptor instead.
 func (*UpdateGroupBuyResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{17}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateGroupBuyResponse) GetGroupBuy() *GroupBuy {
@@ -1742,7 +1781,7 @@ type AddProductRequest struct {
 	PriceOriginal  int64                  `protobuf:"varint,3,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
 	ExchangeRate   float64                `protobuf:"fixed64,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
 	RoundingConfig *RoundingConfig        `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
-	// Specs strings
+	// Spec name strings to create as ProductSpec entries.
 	Specs         []string `protobuf:"bytes,6,rep,name=specs,proto3" json:"specs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1750,7 +1789,7 @@ type AddProductRequest struct {
 
 func (x *AddProductRequest) Reset() {
 	*x = AddProductRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[18]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1762,7 +1801,7 @@ func (x *AddProductRequest) String() string {
 func (*AddProductRequest) ProtoMessage() {}
 
 func (x *AddProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[18]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1775,7 +1814,7 @@ func (x *AddProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddProductRequest.ProtoReflect.Descriptor instead.
 func (*AddProductRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{18}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AddProductRequest) GetGroupBuyId() string {
@@ -1829,7 +1868,7 @@ type AddProductResponse struct {
 
 func (x *AddProductResponse) Reset() {
 	*x = AddProductResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[19]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1841,7 +1880,7 @@ func (x *AddProductResponse) String() string {
 func (*AddProductResponse) ProtoMessage() {}
 
 func (x *AddProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[19]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1854,7 +1893,7 @@ func (x *AddProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddProductResponse.ProtoReflect.Descriptor instead.
 func (*AddProductResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{19}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AddProductResponse) GetProduct() *Product {
@@ -1864,19 +1903,20 @@ func (x *AddProductResponse) GetProduct() *Product {
 	return nil
 }
 
-// Category Messages
+// Category is a product category template with predefined spec names.
 type Category struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	SpecNames     []string               `protobuf:"bytes,3,rep,name=spec_names,json=specNames,proto3" json:"spec_names,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Predefined spec names for products in this category.
+	SpecNames     []string `protobuf:"bytes,3,rep,name=spec_names,json=specNames,proto3" json:"spec_names,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Category) Reset() {
 	*x = Category{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[20]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1888,7 +1928,7 @@ func (x *Category) String() string {
 func (*Category) ProtoMessage() {}
 
 func (x *Category) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[20]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1901,7 +1941,7 @@ func (x *Category) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Category.ProtoReflect.Descriptor instead.
 func (*Category) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{20}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Category) GetId() string {
@@ -1935,7 +1975,7 @@ type CreateCategoryRequest struct {
 
 func (x *CreateCategoryRequest) Reset() {
 	*x = CreateCategoryRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[21]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1947,7 +1987,7 @@ func (x *CreateCategoryRequest) String() string {
 func (*CreateCategoryRequest) ProtoMessage() {}
 
 func (x *CreateCategoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[21]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1960,7 +2000,7 @@ func (x *CreateCategoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCategoryRequest.ProtoReflect.Descriptor instead.
 func (*CreateCategoryRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{21}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateCategoryRequest) GetName() string {
@@ -1986,7 +2026,7 @@ type CreateCategoryResponse struct {
 
 func (x *CreateCategoryResponse) Reset() {
 	*x = CreateCategoryResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[22]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1998,7 +2038,7 @@ func (x *CreateCategoryResponse) String() string {
 func (*CreateCategoryResponse) ProtoMessage() {}
 
 func (x *CreateCategoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[22]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2011,7 +2051,7 @@ func (x *CreateCategoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCategoryResponse.ProtoReflect.Descriptor instead.
 func (*CreateCategoryResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{22}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateCategoryResponse) GetCategory() *Category {
@@ -2029,7 +2069,7 @@ type ListCategoriesRequest struct {
 
 func (x *ListCategoriesRequest) Reset() {
 	*x = ListCategoriesRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[23]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2041,7 +2081,7 @@ func (x *ListCategoriesRequest) String() string {
 func (*ListCategoriesRequest) ProtoMessage() {}
 
 func (x *ListCategoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[23]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2054,7 +2094,7 @@ func (x *ListCategoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCategoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListCategoriesRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{23}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{23}
 }
 
 type ListCategoriesResponse struct {
@@ -2066,7 +2106,7 @@ type ListCategoriesResponse struct {
 
 func (x *ListCategoriesResponse) Reset() {
 	*x = ListCategoriesResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[24]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2078,7 +2118,7 @@ func (x *ListCategoriesResponse) String() string {
 func (*ListCategoriesResponse) ProtoMessage() {}
 
 func (x *ListCategoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[24]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2091,7 +2131,7 @@ func (x *ListCategoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCategoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListCategoriesResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{24}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListCategoriesResponse) GetCategories() []*Category {
@@ -2110,7 +2150,7 @@ type ListGroupBuyOrdersRequest struct {
 
 func (x *ListGroupBuyOrdersRequest) Reset() {
 	*x = ListGroupBuyOrdersRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[25]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2122,7 +2162,7 @@ func (x *ListGroupBuyOrdersRequest) String() string {
 func (*ListGroupBuyOrdersRequest) ProtoMessage() {}
 
 func (x *ListGroupBuyOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[25]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2135,7 +2175,7 @@ func (x *ListGroupBuyOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupBuyOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListGroupBuyOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{25}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListGroupBuyOrdersRequest) GetGroupBuyId() string {
@@ -2154,7 +2194,7 @@ type ListGroupBuyOrdersResponse struct {
 
 func (x *ListGroupBuyOrdersResponse) Reset() {
 	*x = ListGroupBuyOrdersResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[26]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2166,7 +2206,7 @@ func (x *ListGroupBuyOrdersResponse) String() string {
 func (*ListGroupBuyOrdersResponse) ProtoMessage() {}
 
 func (x *ListGroupBuyOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[26]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2179,7 +2219,7 @@ func (x *ListGroupBuyOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupBuyOrdersResponse.ProtoReflect.Descriptor instead.
 func (*ListGroupBuyOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{26}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListGroupBuyOrdersResponse) GetOrders() []*Order {
@@ -2199,7 +2239,7 @@ type ListManagerGroupBuysRequest struct {
 
 func (x *ListManagerGroupBuysRequest) Reset() {
 	*x = ListManagerGroupBuysRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[27]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2211,7 +2251,7 @@ func (x *ListManagerGroupBuysRequest) String() string {
 func (*ListManagerGroupBuysRequest) ProtoMessage() {}
 
 func (x *ListManagerGroupBuysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[27]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2224,7 +2264,7 @@ func (x *ListManagerGroupBuysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagerGroupBuysRequest.ProtoReflect.Descriptor instead.
 func (*ListManagerGroupBuysRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{27}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListManagerGroupBuysRequest) GetPageSize() int32 {
@@ -2251,7 +2291,7 @@ type ListManagerGroupBuysResponse struct {
 
 func (x *ListManagerGroupBuysResponse) Reset() {
 	*x = ListManagerGroupBuysResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[28]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +2303,7 @@ func (x *ListManagerGroupBuysResponse) String() string {
 func (*ListManagerGroupBuysResponse) ProtoMessage() {}
 
 func (x *ListManagerGroupBuysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[28]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2316,7 @@ func (x *ListManagerGroupBuysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagerGroupBuysResponse.ProtoReflect.Descriptor instead.
 func (*ListManagerGroupBuysResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{28}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListManagerGroupBuysResponse) GetGroupBuys() []*GroupBuy {
@@ -2293,6 +2333,7 @@ func (x *ListManagerGroupBuysResponse) GetNextPageToken() string {
 	return ""
 }
 
+// CreateOrderItem specifies an item to include when creating or updating an order.
 type CreateOrderItem struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProductId     string                 `protobuf:"bytes,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
@@ -2305,7 +2346,7 @@ type CreateOrderItem struct {
 
 func (x *CreateOrderItem) Reset() {
 	*x = CreateOrderItem{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[29]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2317,7 +2358,7 @@ func (x *CreateOrderItem) String() string {
 func (*CreateOrderItem) ProtoMessage() {}
 
 func (x *CreateOrderItem) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[29]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2330,7 +2371,7 @@ func (x *CreateOrderItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOrderItem.ProtoReflect.Descriptor instead.
 func (*CreateOrderItem) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{29}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateOrderItem) GetProductId() string {
@@ -2358,7 +2399,7 @@ func (x *CreateOrderItem) GetStatus() OrderItemStatus {
 	if x != nil {
 		return x.Status
 	}
-	return OrderItemStatus_ITEM_STATUS_UNSPECIFIED
+	return OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED
 }
 
 type CreateOrderResponse struct {
@@ -2370,7 +2411,7 @@ type CreateOrderResponse struct {
 
 func (x *CreateOrderResponse) Reset() {
 	*x = CreateOrderResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[30]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2382,7 +2423,7 @@ func (x *CreateOrderResponse) String() string {
 func (*CreateOrderResponse) ProtoMessage() {}
 
 func (x *CreateOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[30]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2395,7 +2436,7 @@ func (x *CreateOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOrderResponse.ProtoReflect.Descriptor instead.
 func (*CreateOrderResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{30}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateOrderResponse) GetOrderId() string {
@@ -2414,7 +2455,7 @@ type CancelOrderRequest struct {
 
 func (x *CancelOrderRequest) Reset() {
 	*x = CancelOrderRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[31]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2426,7 +2467,7 @@ func (x *CancelOrderRequest) String() string {
 func (*CancelOrderRequest) ProtoMessage() {}
 
 func (x *CancelOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[31]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2439,7 +2480,7 @@ func (x *CancelOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOrderRequest.ProtoReflect.Descriptor instead.
 func (*CancelOrderRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{31}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CancelOrderRequest) GetOrderId() string {
@@ -2452,14 +2493,14 @@ func (x *CancelOrderRequest) GetOrderId() string {
 type CancelOrderResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	Status        OrderItemStatus        `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.OrderItemStatus" json:"status,omitempty"` // e.g. ITEM_STATUS_FAILED (Cancelled)
+	Status        OrderItemStatus        `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.OrderItemStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CancelOrderResponse) Reset() {
 	*x = CancelOrderResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[32]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2471,7 +2512,7 @@ func (x *CancelOrderResponse) String() string {
 func (*CancelOrderResponse) ProtoMessage() {}
 
 func (x *CancelOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[32]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2484,7 +2525,7 @@ func (x *CancelOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOrderResponse.ProtoReflect.Descriptor instead.
 func (*CancelOrderResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{32}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CancelOrderResponse) GetOrderId() string {
@@ -2498,10 +2539,9 @@ func (x *CancelOrderResponse) GetStatus() OrderItemStatus {
 	if x != nil {
 		return x.Status
 	}
-	return OrderItemStatus_ITEM_STATUS_UNSPECIFIED
+	return OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED
 }
 
-// User: Edit existing order items (only if UNORDERED)
 type GetMyGroupBuyOrderRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	GroupBuyId    string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
@@ -2511,7 +2551,7 @@ type GetMyGroupBuyOrderRequest struct {
 
 func (x *GetMyGroupBuyOrderRequest) Reset() {
 	*x = GetMyGroupBuyOrderRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[33]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2523,7 +2563,7 @@ func (x *GetMyGroupBuyOrderRequest) String() string {
 func (*GetMyGroupBuyOrderRequest) ProtoMessage() {}
 
 func (x *GetMyGroupBuyOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[33]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2536,7 +2576,7 @@ func (x *GetMyGroupBuyOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyGroupBuyOrderRequest.ProtoReflect.Descriptor instead.
 func (*GetMyGroupBuyOrderRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{33}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetMyGroupBuyOrderRequest) GetGroupBuyId() string {
@@ -2547,15 +2587,16 @@ func (x *GetMyGroupBuyOrderRequest) GetGroupBuyId() string {
 }
 
 type GetMyGroupBuyOrderResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Order         *Order                 `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"` // Nullable if none
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The user's order for this group buy, or null if none exists.
+	Order         *Order `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetMyGroupBuyOrderResponse) Reset() {
 	*x = GetMyGroupBuyOrderResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[34]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2567,7 +2608,7 @@ func (x *GetMyGroupBuyOrderResponse) String() string {
 func (*GetMyGroupBuyOrderResponse) ProtoMessage() {}
 
 func (x *GetMyGroupBuyOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[34]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2580,7 +2621,7 @@ func (x *GetMyGroupBuyOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyGroupBuyOrderResponse.ProtoReflect.Descriptor instead.
 func (*GetMyGroupBuyOrderResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{34}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetMyGroupBuyOrderResponse) GetOrder() *Order {
@@ -2591,17 +2632,18 @@ func (x *GetMyGroupBuyOrderResponse) GetOrder() *Order {
 }
 
 type UpdateOrderRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	Items         []*CreateOrderItem     `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"` // Replacement list
-	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// Full replacement list of order items.
+	Items         []*CreateOrderItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	Note          string             `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateOrderRequest) Reset() {
 	*x = UpdateOrderRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[35]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2613,7 +2655,7 @@ func (x *UpdateOrderRequest) String() string {
 func (*UpdateOrderRequest) ProtoMessage() {}
 
 func (x *UpdateOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[35]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2626,7 +2668,7 @@ func (x *UpdateOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOrderRequest.ProtoReflect.Descriptor instead.
 func (*UpdateOrderRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{35}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdateOrderRequest) GetOrderId() string {
@@ -2659,7 +2701,7 @@ type UpdateOrderResponse struct {
 
 func (x *UpdateOrderResponse) Reset() {
 	*x = UpdateOrderResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[36]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2671,7 +2713,7 @@ func (x *UpdateOrderResponse) String() string {
 func (*UpdateOrderResponse) ProtoMessage() {}
 
 func (x *UpdateOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[36]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2684,7 +2726,7 @@ func (x *UpdateOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOrderResponse.ProtoReflect.Descriptor instead.
 func (*UpdateOrderResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{36}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpdateOrderResponse) GetOrder() *Order {
@@ -2694,13 +2736,11 @@ func (x *UpdateOrderResponse) GetOrder() *Order {
 	return nil
 }
 
-// User: Update payment info
 type UpdatePaymentInfoRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	OrderId      string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	Method       string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
-	AccountLast5 string                 `protobuf:"bytes,3,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
-	// User might update shipping/contact here too?
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	OrderId         string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	Method          string                 `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
+	AccountLast5    string                 `protobuf:"bytes,3,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
 	ContactInfo     string                 `protobuf:"bytes,4,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
 	ShippingAddress string                 `protobuf:"bytes,5,opt,name=shipping_address,json=shippingAddress,proto3" json:"shipping_address,omitempty"`
 	PaidAt          *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
@@ -2711,7 +2751,7 @@ type UpdatePaymentInfoRequest struct {
 
 func (x *UpdatePaymentInfoRequest) Reset() {
 	*x = UpdatePaymentInfoRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[37]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2723,7 +2763,7 @@ func (x *UpdatePaymentInfoRequest) String() string {
 func (*UpdatePaymentInfoRequest) ProtoMessage() {}
 
 func (x *UpdatePaymentInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[37]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2736,7 +2776,7 @@ func (x *UpdatePaymentInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePaymentInfoRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePaymentInfoRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{37}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *UpdatePaymentInfoRequest) GetOrderId() string {
@@ -2797,7 +2837,7 @@ type UpdatePaymentInfoResponse struct {
 
 func (x *UpdatePaymentInfoResponse) Reset() {
 	*x = UpdatePaymentInfoResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[38]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2809,7 +2849,7 @@ func (x *UpdatePaymentInfoResponse) String() string {
 func (*UpdatePaymentInfoResponse) ProtoMessage() {}
 
 func (x *UpdatePaymentInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[38]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2822,7 +2862,7 @@ func (x *UpdatePaymentInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePaymentInfoResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePaymentInfoResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{38}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *UpdatePaymentInfoResponse) GetOrder() *Order {
@@ -2840,7 +2880,7 @@ type GetMyOrdersRequest struct {
 
 func (x *GetMyOrdersRequest) Reset() {
 	*x = GetMyOrdersRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[39]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2852,7 +2892,7 @@ func (x *GetMyOrdersRequest) String() string {
 func (*GetMyOrdersRequest) ProtoMessage() {}
 
 func (x *GetMyOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[39]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2865,7 +2905,7 @@ func (x *GetMyOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyOrdersRequest.ProtoReflect.Descriptor instead.
 func (*GetMyOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{39}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{39}
 }
 
 type GetMyOrdersResponse struct {
@@ -2877,7 +2917,7 @@ type GetMyOrdersResponse struct {
 
 func (x *GetMyOrdersResponse) Reset() {
 	*x = GetMyOrdersResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[40]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2889,7 +2929,7 @@ func (x *GetMyOrdersResponse) String() string {
 func (*GetMyOrdersResponse) ProtoMessage() {}
 
 func (x *GetMyOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[40]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2902,7 +2942,7 @@ func (x *GetMyOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyOrdersResponse.ProtoReflect.Descriptor instead.
 func (*GetMyOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{40}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetMyOrdersResponse) GetOrders() []*Order {
@@ -2912,19 +2952,25 @@ func (x *GetMyOrdersResponse) GetOrders() []*Order {
 	return nil
 }
 
+// BatchUpdateStatusRequest triggers FIFO batch status progression.
+// The system finds the oldest `count` items matching `spec_id` with status < `target_status`,
+// and advances them to `target_status`.
 type BatchUpdateStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupBuyId    string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
-	SpecId        string                 `protobuf:"bytes,2,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
-	TargetStatus  OrderItemStatus        `protobuf:"varint,3,opt,name=target_status,json=targetStatus,proto3,enum=buygo.v1.OrderItemStatus" json:"target_status,omitempty"`
-	Count         int32                  `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"` // Number of items to progress (FIFO)
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuyId string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	// Filter by product spec.
+	SpecId string `protobuf:"bytes,2,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
+	// Target status to advance items to.
+	TargetStatus OrderItemStatus `protobuf:"varint,3,opt,name=target_status,json=targetStatus,proto3,enum=buygo.v1.OrderItemStatus" json:"target_status,omitempty"`
+	// Number of items to process (oldest first).
+	Count         int32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BatchUpdateStatusRequest) Reset() {
 	*x = BatchUpdateStatusRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[41]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2936,7 +2982,7 @@ func (x *BatchUpdateStatusRequest) String() string {
 func (*BatchUpdateStatusRequest) ProtoMessage() {}
 
 func (x *BatchUpdateStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[41]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2949,7 +2995,7 @@ func (x *BatchUpdateStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchUpdateStatusRequest.ProtoReflect.Descriptor instead.
 func (*BatchUpdateStatusRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{41}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *BatchUpdateStatusRequest) GetGroupBuyId() string {
@@ -2970,7 +3016,7 @@ func (x *BatchUpdateStatusRequest) GetTargetStatus() OrderItemStatus {
 	if x != nil {
 		return x.TargetStatus
 	}
-	return OrderItemStatus_ITEM_STATUS_UNSPECIFIED
+	return OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED
 }
 
 func (x *BatchUpdateStatusRequest) GetCount() int32 {
@@ -2981,16 +3027,18 @@ func (x *BatchUpdateStatusRequest) GetCount() int32 {
 }
 
 type BatchUpdateStatusResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	UpdatedCount    int32                  `protobuf:"varint,1,opt,name=updated_count,json=updatedCount,proto3" json:"updated_count,omitempty"`
-	UpdatedOrderIds []string               `protobuf:"bytes,2,rep,name=updated_order_ids,json=updatedOrderIds,proto3" json:"updated_order_ids,omitempty"` // For UI feedback
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Actual number of items updated.
+	UpdatedCount int32 `protobuf:"varint,1,opt,name=updated_count,json=updatedCount,proto3" json:"updated_count,omitempty"`
+	// Order IDs affected, for UI feedback.
+	UpdatedOrderIds []string `protobuf:"bytes,2,rep,name=updated_order_ids,json=updatedOrderIds,proto3" json:"updated_order_ids,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *BatchUpdateStatusResponse) Reset() {
 	*x = BatchUpdateStatusResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[42]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3002,7 +3050,7 @@ func (x *BatchUpdateStatusResponse) String() string {
 func (*BatchUpdateStatusResponse) ProtoMessage() {}
 
 func (x *BatchUpdateStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[42]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3015,7 +3063,7 @@ func (x *BatchUpdateStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchUpdateStatusResponse.ProtoReflect.Descriptor instead.
 func (*BatchUpdateStatusResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{42}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *BatchUpdateStatusResponse) GetUpdatedCount() int32 {
@@ -3033,16 +3081,17 @@ func (x *BatchUpdateStatusResponse) GetUpdatedOrderIds() []string {
 }
 
 type ConfirmPaymentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	Status        PaymentStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.PaymentStatus" json:"status,omitempty"` // CONFIRMED or REJECTED
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// Must be CONFIRMED or REJECTED.
+	Status        PaymentStatus `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.PaymentStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfirmPaymentRequest) Reset() {
 	*x = ConfirmPaymentRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[43]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3054,7 +3103,7 @@ func (x *ConfirmPaymentRequest) String() string {
 func (*ConfirmPaymentRequest) ProtoMessage() {}
 
 func (x *ConfirmPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[43]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3067,7 +3116,7 @@ func (x *ConfirmPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPaymentRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{43}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ConfirmPaymentRequest) GetOrderId() string {
@@ -3094,7 +3143,7 @@ type ConfirmPaymentResponse struct {
 
 func (x *ConfirmPaymentResponse) Reset() {
 	*x = ConfirmPaymentResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[44]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3106,7 +3155,7 @@ func (x *ConfirmPaymentResponse) String() string {
 func (*ConfirmPaymentResponse) ProtoMessage() {}
 
 func (x *ConfirmPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[44]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3119,7 +3168,7 @@ func (x *ConfirmPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPaymentResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{44}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ConfirmPaymentResponse) GetOrderId() string {
@@ -3136,7 +3185,6 @@ func (x *ConfirmPaymentResponse) GetStatus() PaymentStatus {
 	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
 }
 
-// Price Template Requests
 type CreatePriceTemplateRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -3149,7 +3197,7 @@ type CreatePriceTemplateRequest struct {
 
 func (x *CreatePriceTemplateRequest) Reset() {
 	*x = CreatePriceTemplateRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[45]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3161,7 +3209,7 @@ func (x *CreatePriceTemplateRequest) String() string {
 func (*CreatePriceTemplateRequest) ProtoMessage() {}
 
 func (x *CreatePriceTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[45]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3174,7 +3222,7 @@ func (x *CreatePriceTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePriceTemplateRequest.ProtoReflect.Descriptor instead.
 func (*CreatePriceTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{45}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreatePriceTemplateRequest) GetName() string {
@@ -3214,7 +3262,7 @@ type CreatePriceTemplateResponse struct {
 
 func (x *CreatePriceTemplateResponse) Reset() {
 	*x = CreatePriceTemplateResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[46]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3226,7 +3274,7 @@ func (x *CreatePriceTemplateResponse) String() string {
 func (*CreatePriceTemplateResponse) ProtoMessage() {}
 
 func (x *CreatePriceTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[46]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3239,7 +3287,7 @@ func (x *CreatePriceTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePriceTemplateResponse.ProtoReflect.Descriptor instead.
 func (*CreatePriceTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{46}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreatePriceTemplateResponse) GetTemplate() *PriceTemplate {
@@ -3257,7 +3305,7 @@ type ListPriceTemplatesRequest struct {
 
 func (x *ListPriceTemplatesRequest) Reset() {
 	*x = ListPriceTemplatesRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[47]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3269,7 +3317,7 @@ func (x *ListPriceTemplatesRequest) String() string {
 func (*ListPriceTemplatesRequest) ProtoMessage() {}
 
 func (x *ListPriceTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[47]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3282,7 +3330,7 @@ func (x *ListPriceTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPriceTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListPriceTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{47}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{47}
 }
 
 type ListPriceTemplatesResponse struct {
@@ -3294,7 +3342,7 @@ type ListPriceTemplatesResponse struct {
 
 func (x *ListPriceTemplatesResponse) Reset() {
 	*x = ListPriceTemplatesResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[48]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3306,7 +3354,7 @@ func (x *ListPriceTemplatesResponse) String() string {
 func (*ListPriceTemplatesResponse) ProtoMessage() {}
 
 func (x *ListPriceTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[48]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3319,7 +3367,7 @@ func (x *ListPriceTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPriceTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListPriceTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{48}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListPriceTemplatesResponse) GetTemplates() []*PriceTemplate {
@@ -3338,7 +3386,7 @@ type GetPriceTemplateRequest struct {
 
 func (x *GetPriceTemplateRequest) Reset() {
 	*x = GetPriceTemplateRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[49]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3350,7 +3398,7 @@ func (x *GetPriceTemplateRequest) String() string {
 func (*GetPriceTemplateRequest) ProtoMessage() {}
 
 func (x *GetPriceTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[49]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3363,7 +3411,7 @@ func (x *GetPriceTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPriceTemplateRequest.ProtoReflect.Descriptor instead.
 func (*GetPriceTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{49}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetPriceTemplateRequest) GetTemplateId() string {
@@ -3382,7 +3430,7 @@ type GetPriceTemplateResponse struct {
 
 func (x *GetPriceTemplateResponse) Reset() {
 	*x = GetPriceTemplateResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[50]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3394,7 +3442,7 @@ func (x *GetPriceTemplateResponse) String() string {
 func (*GetPriceTemplateResponse) ProtoMessage() {}
 
 func (x *GetPriceTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[50]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3407,7 +3455,7 @@ func (x *GetPriceTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPriceTemplateResponse.ProtoReflect.Descriptor instead.
 func (*GetPriceTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{50}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetPriceTemplateResponse) GetTemplate() *PriceTemplate {
@@ -3430,7 +3478,7 @@ type UpdatePriceTemplateRequest struct {
 
 func (x *UpdatePriceTemplateRequest) Reset() {
 	*x = UpdatePriceTemplateRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[51]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3442,7 +3490,7 @@ func (x *UpdatePriceTemplateRequest) String() string {
 func (*UpdatePriceTemplateRequest) ProtoMessage() {}
 
 func (x *UpdatePriceTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[51]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3455,7 +3503,7 @@ func (x *UpdatePriceTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePriceTemplateRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePriceTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{51}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *UpdatePriceTemplateRequest) GetTemplateId() string {
@@ -3502,7 +3550,7 @@ type UpdatePriceTemplateResponse struct {
 
 func (x *UpdatePriceTemplateResponse) Reset() {
 	*x = UpdatePriceTemplateResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[52]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3514,7 +3562,7 @@ func (x *UpdatePriceTemplateResponse) String() string {
 func (*UpdatePriceTemplateResponse) ProtoMessage() {}
 
 func (x *UpdatePriceTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[52]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3527,7 +3575,7 @@ func (x *UpdatePriceTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePriceTemplateResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePriceTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{52}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *UpdatePriceTemplateResponse) GetTemplate() *PriceTemplate {
@@ -3546,7 +3594,7 @@ type DeletePriceTemplateRequest struct {
 
 func (x *DeletePriceTemplateRequest) Reset() {
 	*x = DeletePriceTemplateRequest{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[53]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3558,7 +3606,7 @@ func (x *DeletePriceTemplateRequest) String() string {
 func (*DeletePriceTemplateRequest) ProtoMessage() {}
 
 func (x *DeletePriceTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[53]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3571,7 +3619,7 @@ func (x *DeletePriceTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePriceTemplateRequest.ProtoReflect.Descriptor instead.
 func (*DeletePriceTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{53}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DeletePriceTemplateRequest) GetTemplateId() string {
@@ -3590,7 +3638,7 @@ type DeletePriceTemplateResponse struct {
 
 func (x *DeletePriceTemplateResponse) Reset() {
 	*x = DeletePriceTemplateResponse{}
-	mi := &file_api_v1_groupbuy_proto_msgTypes[54]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3602,7 +3650,7 @@ func (x *DeletePriceTemplateResponse) String() string {
 func (*DeletePriceTemplateResponse) ProtoMessage() {}
 
 func (x *DeletePriceTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_v1_groupbuy_proto_msgTypes[54]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3615,7 +3663,7 @@ func (x *DeletePriceTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePriceTemplateResponse.ProtoReflect.Descriptor instead.
 func (*DeletePriceTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_api_v1_groupbuy_proto_rawDescGZIP(), []int{54}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DeletePriceTemplateResponse) GetTemplateId() string {
@@ -3625,11 +3673,11 @@ func (x *DeletePriceTemplateResponse) GetTemplateId() string {
 	return ""
 }
 
-var File_api_v1_groupbuy_proto protoreflect.FileDescriptor
+var File_buygo_v1_groupbuy_proto protoreflect.FileDescriptor
 
-const file_api_v1_groupbuy_proto_rawDesc = "" +
+const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\n" +
-	"\x15api/v1/groupbuy.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x11api/v1/auth.proto\"v\n" +
+	"\x17buygo/v1/groupbuy.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x13buygo/v1/auth.proto\"v\n" +
 	"\x0eShippingConfig\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12*\n" +
@@ -3889,16 +3937,16 @@ const file_api_v1_groupbuy_proto_rawDesc = "" +
 	"\x16GROUP_BUY_STATUS_DRAFT\x10\x01\x12\x1b\n" +
 	"\x17GROUP_BUY_STATUS_ACTIVE\x10\x02\x12\x1a\n" +
 	"\x16GROUP_BUY_STATUS_ENDED\x10\x03\x12\x1d\n" +
-	"\x19GROUP_BUY_STATUS_ARCHIVED\x10\x04*\xf6\x01\n" +
-	"\x0fOrderItemStatus\x12\x1b\n" +
-	"\x17ITEM_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
-	"\x15ITEM_STATUS_UNORDERED\x10\x01\x12\x17\n" +
-	"\x13ITEM_STATUS_ORDERED\x10\x02\x12 \n" +
-	"\x1cITEM_STATUS_ARRIVED_OVERSEAS\x10\x03\x12 \n" +
-	"\x1cITEM_STATUS_ARRIVED_DOMESTIC\x10\x04\x12 \n" +
-	"\x1cITEM_STATUS_READY_FOR_PICKUP\x10\x05\x12\x14\n" +
-	"\x10ITEM_STATUS_SENT\x10\x06\x12\x16\n" +
-	"\x12ITEM_STATUS_FAILED\x10\a*\xa2\x01\n" +
+	"\x19GROUP_BUY_STATUS_ARCHIVED\x10\x04*\xa6\x02\n" +
+	"\x0fOrderItemStatus\x12!\n" +
+	"\x1dORDER_ITEM_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bORDER_ITEM_STATUS_UNORDERED\x10\x01\x12\x1d\n" +
+	"\x19ORDER_ITEM_STATUS_ORDERED\x10\x02\x12&\n" +
+	"\"ORDER_ITEM_STATUS_ARRIVED_OVERSEAS\x10\x03\x12&\n" +
+	"\"ORDER_ITEM_STATUS_ARRIVED_DOMESTIC\x10\x04\x12&\n" +
+	"\"ORDER_ITEM_STATUS_READY_FOR_PICKUP\x10\x05\x12\x1a\n" +
+	"\x16ORDER_ITEM_STATUS_SENT\x10\x06\x12\x1c\n" +
+	"\x18ORDER_ITEM_STATUS_FAILED\x10\a*\xa2\x01\n" +
 	"\rPaymentStatus\x12\x1e\n" +
 	"\x1aPAYMENT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PAYMENT_STATUS_UNSET\x10\x01\x12\x1c\n" +
@@ -3938,23 +3986,23 @@ const file_api_v1_groupbuy_proto_rawDesc = "" +
 	"\x12ListPriceTemplates\x12#.buygo.v1.ListPriceTemplatesRequest\x1a$.buygo.v1.ListPriceTemplatesResponse\x12Y\n" +
 	"\x10GetPriceTemplate\x12!.buygo.v1.GetPriceTemplateRequest\x1a\".buygo.v1.GetPriceTemplateResponse\x12b\n" +
 	"\x13UpdatePriceTemplate\x12$.buygo.v1.UpdatePriceTemplateRequest\x1a%.buygo.v1.UpdatePriceTemplateResponse\x12b\n" +
-	"\x13DeletePriceTemplate\x12$.buygo.v1.DeletePriceTemplateRequest\x1a%.buygo.v1.DeletePriceTemplateResponseB/Z-github.com/hatsubosi/buygo/api/api/v1;buygov1b\x06proto3"
+	"\x13DeletePriceTemplate\x12$.buygo.v1.DeletePriceTemplateRequest\x1a%.buygo.v1.DeletePriceTemplateResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
-	file_api_v1_groupbuy_proto_rawDescOnce sync.Once
-	file_api_v1_groupbuy_proto_rawDescData []byte
+	file_buygo_v1_groupbuy_proto_rawDescOnce sync.Once
+	file_buygo_v1_groupbuy_proto_rawDescData []byte
 )
 
-func file_api_v1_groupbuy_proto_rawDescGZIP() []byte {
-	file_api_v1_groupbuy_proto_rawDescOnce.Do(func() {
-		file_api_v1_groupbuy_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_v1_groupbuy_proto_rawDesc), len(file_api_v1_groupbuy_proto_rawDesc)))
+func file_buygo_v1_groupbuy_proto_rawDescGZIP() []byte {
+	file_buygo_v1_groupbuy_proto_rawDescOnce.Do(func() {
+		file_buygo_v1_groupbuy_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_buygo_v1_groupbuy_proto_rawDesc), len(file_buygo_v1_groupbuy_proto_rawDesc)))
 	})
-	return file_api_v1_groupbuy_proto_rawDescData
+	return file_buygo_v1_groupbuy_proto_rawDescData
 }
 
-var file_api_v1_groupbuy_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_api_v1_groupbuy_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
-var file_api_v1_groupbuy_proto_goTypes = []any{
+var file_buygo_v1_groupbuy_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_buygo_v1_groupbuy_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_buygo_v1_groupbuy_proto_goTypes = []any{
 	(GroupBuyStatus)(0),                  // 0: buygo.v1.GroupBuyStatus
 	(OrderItemStatus)(0),                 // 1: buygo.v1.OrderItemStatus
 	(PaymentStatus)(0),                   // 2: buygo.v1.PaymentStatus
@@ -4018,7 +4066,7 @@ var file_api_v1_groupbuy_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),        // 60: google.protobuf.Timestamp
 	(*User)(nil),                         // 61: buygo.v1.User
 }
-var file_api_v1_groupbuy_proto_depIdxs = []int32{
+var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	4,  // 0: buygo.v1.ShippingConfig.type:type_name -> buygo.v1.ShippingType
 	0,  // 1: buygo.v1.GroupBuy.status:type_name -> buygo.v1.GroupBuyStatus
 	8,  // 2: buygo.v1.GroupBuy.rounding_config:type_name -> buygo.v1.RoundingConfig
@@ -4125,28 +4173,28 @@ var file_api_v1_groupbuy_proto_depIdxs = []int32{
 	0,  // [0:55] is the sub-list for field type_name
 }
 
-func init() { file_api_v1_groupbuy_proto_init() }
-func file_api_v1_groupbuy_proto_init() {
-	if File_api_v1_groupbuy_proto != nil {
+func init() { file_buygo_v1_groupbuy_proto_init() }
+func file_buygo_v1_groupbuy_proto_init() {
+	if File_buygo_v1_groupbuy_proto != nil {
 		return
 	}
-	file_api_v1_auth_proto_init()
+	file_buygo_v1_auth_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_v1_groupbuy_proto_rawDesc), len(file_api_v1_groupbuy_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_groupbuy_proto_rawDesc), len(file_buygo_v1_groupbuy_proto_rawDesc)),
 			NumEnums:      5,
 			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_v1_groupbuy_proto_goTypes,
-		DependencyIndexes: file_api_v1_groupbuy_proto_depIdxs,
-		EnumInfos:         file_api_v1_groupbuy_proto_enumTypes,
-		MessageInfos:      file_api_v1_groupbuy_proto_msgTypes,
+		GoTypes:           file_buygo_v1_groupbuy_proto_goTypes,
+		DependencyIndexes: file_buygo_v1_groupbuy_proto_depIdxs,
+		EnumInfos:         file_buygo_v1_groupbuy_proto_enumTypes,
+		MessageInfos:      file_buygo_v1_groupbuy_proto_msgTypes,
 	}.Build()
-	File_api_v1_groupbuy_proto = out.File
-	file_api_v1_groupbuy_proto_goTypes = nil
-	file_api_v1_groupbuy_proto_depIdxs = nil
+	File_buygo_v1_groupbuy_proto = out.File
+	file_buygo_v1_groupbuy_proto_goTypes = nil
+	file_buygo_v1_groupbuy_proto_depIdxs = nil
 }

@@ -4,7 +4,7 @@ import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { signal } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
-import { GroupBuyStatus } from '../../../core/api/api/v1/groupbuy_pb';
+import { GroupBuyStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 describe('GroupBuyListComponent', () => {
   let component: GroupBuyListComponent;

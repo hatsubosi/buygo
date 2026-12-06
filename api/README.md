@@ -28,8 +28,7 @@ The project follows **Clean Architecture** (Hexagonal) with strict dependency ru
 
 ```
 buygo-api/
-├── api/v1/                    # Protobuf definitions & generated code
-│   ├── *.proto                # Service definitions (source of truth)
+├── gen/buygo/v1/              # Generated from ../proto/buygo/v1/*.proto (do not edit)
 │   └── buygov1connect/        # Generated ConnectRPC handlers
 ├── cmd/
 │   └── server/                # Application entry point & middleware
@@ -105,7 +104,7 @@ This starts:
 
 ## API Documentation
 
-The API is defined in Protocol Buffers (`api/v1/*.proto`). Full generated documentation is available at [`docs/api.md`](docs/api.md).
+The API is defined in Protocol Buffers (`../proto/buygo/v1/*.proto`, generated with `buf generate` from the repo root). Full generated documentation is available at [`docs/api.md`](docs/api.md).
 
 To regenerate after modifying `.proto` files:
 

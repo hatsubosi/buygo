@@ -16,7 +16,7 @@ import (
 
 	"github.com/joho/godotenv"
 
-	"github.com/hatsubosi/buygo/api/api/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/adapter/auth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"

@@ -3,7 +3,7 @@ import { EventService } from './event.service';
 import { TransportToken } from '../providers/transport.token';
 import { AuthService } from '../auth/auth.service';
 import { signal } from '@angular/core';
-import { RegisterItem } from '../api/api/v1/event_pb';
+import { RegisterItem } from '../api/gen/buygo/v1/event_pb';
 import { vi } from 'vitest';
 
 describe('EventService', () => {

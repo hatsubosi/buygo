@@ -5,8 +5,8 @@ import {
   toRegistrationStatusBadgeClass,
   toRegistrationStatusLabel,
 } from './status-mapper';
-import { EventStatus, RegistrationStatus } from '../../core/api/api/v1/event_pb';
-import { GroupBuyStatus, OrderItemStatus } from '../../core/api/api/v1/groupbuy_pb';
+import { EventStatus, RegistrationStatus } from '../../core/api/gen/buygo/v1/event_pb';
+import { GroupBuyStatus, OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 describe('status-mapper', () => {
   it('maps groupbuy status labels', () => {
@@ -48,21 +48,19 @@ describe('status-mapper', () => {
   });
 
   it('maps order item progress labels', () => {
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_UNORDERED)).toBe('Unordered');
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_ORDERED)).toBe('Ordered');
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_ARRIVED_OVERSEAS)).toBe(
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.UNORDERED)).toBe('Unordered');
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ORDERED)).toBe('Ordered');
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ARRIVED_OVERSEAS)).toBe(
       'Arrived Overseas',
     );
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_ARRIVED_DOMESTIC)).toBe(
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ARRIVED_DOMESTIC)).toBe(
       'Arrived Domestic',
     );
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_READY_FOR_PICKUP)).toBe(
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.READY_FOR_PICKUP)).toBe(
       'Ready for Pickup',
     );
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_SENT)).toBe('Sent');
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ITEM_STATUS_FAILED)).toBe(
-      'Failed/Cancelled',
-    );
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.SENT)).toBe('Sent');
+    expect(toOrderItemStatusProgressLabel(OrderItemStatus.FAILED)).toBe('Failed/Cancelled');
     expect(toOrderItemStatusProgressLabel(99)).toBe('Unknown');
   });
 });

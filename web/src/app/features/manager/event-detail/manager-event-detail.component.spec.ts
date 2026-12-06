@@ -6,7 +6,7 @@ import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
-import { UserRole } from '../../../core/api/api/v1/auth_pb';
+import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 
 describe('ManagerEventDetailComponent', () => {
   let component: ManagerEventDetailComponent;

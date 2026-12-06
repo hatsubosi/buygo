@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Order, OrderItem, CreateOrderItem } from '../api/api/v1/groupbuy_pb';
+import { Order, OrderItem, CreateOrderItem } from '../api/gen/buygo/v1/groupbuy_pb';
 import { CartItem } from './cart-item.model';
 import { orderToCartItems, cartItemsToOrderItems } from './groupbuy.mapper';
 

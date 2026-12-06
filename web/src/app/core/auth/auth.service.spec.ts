@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
 import { TransportToken } from '../providers/transport.token';
-import { UserRole } from '../api/api/v1/auth_pb';
+import { UserRole } from '../api/gen/buygo/v1/auth_pb';
 import { vi } from 'vitest';
 import { provideRouter } from '@angular/router';
 

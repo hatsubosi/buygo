@@ -11,7 +11,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { GroupBuyStatus } from '../../../core/api/api/v1/groupbuy_pb';
+import { GroupBuyStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { toGroupBuyStatusLabel } from '../../../shared/utils/status-mapper';
 
 @Component({

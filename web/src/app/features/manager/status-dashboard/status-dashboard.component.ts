@@ -6,7 +6,7 @@ import { ManagerService } from '../../../core/manager/manager.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
-import { OrderItemStatus } from '../../../core/api/api/v1/groupbuy_pb';
+import { OrderItemStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { toOrderItemStatusProgressLabel } from '../../../shared/utils/status-mapper';
 
 interface StatusCell {

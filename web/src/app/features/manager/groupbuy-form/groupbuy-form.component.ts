@@ -32,7 +32,7 @@ import {
   ShippingType,
   Category,
   PriceTemplate,
-} from '../../../core/api/api/v1/groupbuy_pb';
+} from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 @Component({
   selector: 'app-project-form',

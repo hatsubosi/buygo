@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { createPromiseClient } from '@connectrpc/connect';
 import { TransportToken } from '../providers/transport.token';
-import { GroupBuyService as GroupBuyServiceDef } from '../api/api/v1/groupbuy_connect';
-import { Order, PaymentStatus } from '../api/api/v1/groupbuy_pb';
+import { GroupBuyService as GroupBuyServiceDef } from '../api/gen/buygo/v1/groupbuy_connect';
+import { Order, PaymentStatus } from '../api/gen/buygo/v1/groupbuy_pb';
 import { withLoading } from '../utils/with-loading';
 import { ToastService } from '../../shared/ui/ui-toast/toast.service';
 

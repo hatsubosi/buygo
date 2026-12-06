@@ -4,7 +4,7 @@ import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
-import { ShippingType } from '../../../core/api/api/v1/groupbuy_pb';
+import { ShippingType } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { vi } from 'vitest';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';

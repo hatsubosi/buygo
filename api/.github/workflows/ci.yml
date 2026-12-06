@@ -34,7 +34,7 @@ jobs:
           pkgs=()
           while IFS= read -r pkg; do
             pkgs+=("$pkg")
-          done < <(go list ./... | grep -v '/api/v1' | grep -v '/api/v1/buygov1connect' | grep -v '/scripts$')
+          done < <(go list ./... | grep -v '/gen/' | grep -v '/scripts$')
           go test -race -coverprofile=coverage.out "${pkgs[@]}"
 
       - name: Coverage gate

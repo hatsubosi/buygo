@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
-import { UserRole } from '../api/api/v1/auth_pb';
+import { UserRole } from '../api/gen/buygo/v1/auth_pb';
 
 export const managerGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

@@ -11,8 +11,8 @@ import {
   ShippingConfig,
   RoundingConfig,
   RoundingMethod,
-} from '../api/api/v1/groupbuy_pb';
-import { GroupBuyService as ProjectServiceDef } from '../api/api/v1/groupbuy_connect';
+} from '../api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyService as ProjectServiceDef } from '../api/gen/buygo/v1/groupbuy_connect';
 import { TransportToken } from '../providers/transport.token';
 import { AuthService } from '../auth/auth.service';
 import { orderToCartItems, cartItemsToOrderItems } from './groupbuy.mapper';

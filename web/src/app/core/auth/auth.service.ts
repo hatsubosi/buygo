@@ -2,9 +2,9 @@ import { Injectable, inject, signal, computed, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { createPromiseClient, Transport } from '@connectrpc/connect';
 import { TransportToken } from '../providers/transport.token';
-import { AuthService as AuthServiceDef } from '../api/api/v1/auth_connect';
-import { User } from '../api/api/v1/auth_pb';
-import { UserRole } from '../api/api/v1/auth_pb';
+import { AuthService as AuthServiceDef } from '../api/gen/buygo/v1/auth_connect';
+import { User } from '../api/gen/buygo/v1/auth_pb';
+import { UserRole } from '../api/gen/buygo/v1/auth_pb';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

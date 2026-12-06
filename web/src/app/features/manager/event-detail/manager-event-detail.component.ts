@@ -17,7 +17,7 @@ import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { Timestamp } from '@bufbuild/protobuf';
-import { UserRole } from '../../../core/api/api/v1/auth_pb';
+import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 import { toEventStatusLabel, toRegistrationStatusLabel } from '../../../shared/utils/status-mapper';
 import { getPaymentStatusLabel } from '../../../shared/utils/status-label.util';
 interface RegistrationView {

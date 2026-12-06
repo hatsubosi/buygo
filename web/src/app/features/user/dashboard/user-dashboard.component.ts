@@ -14,8 +14,8 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { UiCardComponent } from '../../../shared/ui/ui-card/ui-card.component';
-import { PaymentStatus } from '../../../core/api/api/v1/groupbuy_pb';
-import { RegistrationStatus } from '../../../core/api/api/v1/event_pb';
+import { PaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { RegistrationStatus } from '../../../core/api/gen/buygo/v1/event_pb';
 import {
   getOrderItemStatusLabel,
   getPaymentStatusLabel as sharedGetPaymentStatusLabel,

@@ -1,7 +1,7 @@
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, FormArray } from '@angular/forms';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
-import { Category } from '../../../core/api/api/v1/groupbuy_pb';
+import { Category } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';

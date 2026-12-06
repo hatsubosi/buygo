@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OrderItemStatus, PaymentStatus } from '../../core/api/api/v1/groupbuy_pb';
+import { OrderItemStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   getOrderItemStatusLabel,
   getPaymentStatusLabel,
@@ -17,42 +17,38 @@ describe('status-label util', () => {
   });
 
   it('maps order item status to labels', () => {
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_UNORDERED)).toBe('Unordered');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_ORDERED)).toBe('Ordered');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_ARRIVED_OVERSEAS)).toBe('Overseas');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_ARRIVED_DOMESTIC)).toBe('Arrived');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_READY_FOR_PICKUP)).toBe('Ready');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_SENT)).toBe('Sent/Picked Up');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_FAILED)).toBe('Cancelled');
-    expect(getOrderItemStatusLabel(OrderItemStatus.ITEM_STATUS_UNSPECIFIED)).toBe('Pending');
+    expect(getOrderItemStatusLabel(OrderItemStatus.UNORDERED)).toBe('Unordered');
+    expect(getOrderItemStatusLabel(OrderItemStatus.ORDERED)).toBe('Ordered');
+    expect(getOrderItemStatusLabel(OrderItemStatus.ARRIVED_OVERSEAS)).toBe('Overseas');
+    expect(getOrderItemStatusLabel(OrderItemStatus.ARRIVED_DOMESTIC)).toBe('Arrived');
+    expect(getOrderItemStatusLabel(OrderItemStatus.READY_FOR_PICKUP)).toBe('Ready');
+    expect(getOrderItemStatusLabel(OrderItemStatus.SENT)).toBe('Sent/Picked Up');
+    expect(getOrderItemStatusLabel(OrderItemStatus.FAILED)).toBe('Cancelled');
+    expect(getOrderItemStatusLabel(OrderItemStatus.UNSPECIFIED)).toBe('Pending');
   });
 
   it('maps shipping status by priority from order items', () => {
     expect(getShippingStatusLabelFromItems(undefined)).toBe('Empty');
     expect(getShippingStatusLabelFromItems([])).toBe('Empty');
-    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.ITEM_STATUS_SENT }])).toBe(
-      'Shipped',
-    );
+    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.SENT }])).toBe('Shipped');
     expect(
       getShippingStatusLabelFromItems([
-        { status: OrderItemStatus.ITEM_STATUS_SENT },
-        { status: OrderItemStatus.ITEM_STATUS_READY_FOR_PICKUP },
+        { status: OrderItemStatus.SENT },
+        { status: OrderItemStatus.READY_FOR_PICKUP },
       ]),
     ).toBe('Ready to Ship');
-    expect(
-      getShippingStatusLabelFromItems([{ status: OrderItemStatus.ITEM_STATUS_ARRIVED_DOMESTIC }]),
-    ).toBe('Arrived Domestic');
-    expect(
-      getShippingStatusLabelFromItems([{ status: OrderItemStatus.ITEM_STATUS_ARRIVED_OVERSEAS }]),
-    ).toBe('Arrived Overseas');
-    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.ITEM_STATUS_ORDERED }])).toBe(
-      'Ordered',
+    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.ARRIVED_DOMESTIC }])).toBe(
+      'Arrived Domestic',
     );
-    expect(
-      getShippingStatusLabelFromItems([{ status: OrderItemStatus.ITEM_STATUS_UNORDERED }]),
-    ).toBe('Unordered');
-    expect(
-      getShippingStatusLabelFromItems([{ status: OrderItemStatus.ITEM_STATUS_UNSPECIFIED }]),
-    ).toBe('Processing');
+    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.ARRIVED_OVERSEAS }])).toBe(
+      'Arrived Overseas',
+    );
+    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.ORDERED }])).toBe('Ordered');
+    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.UNORDERED }])).toBe(
+      'Unordered',
+    );
+    expect(getShippingStatusLabelFromItems([{ status: OrderItemStatus.UNSPECIFIED }])).toBe(
+      'Processing',
+    );
   });
 });

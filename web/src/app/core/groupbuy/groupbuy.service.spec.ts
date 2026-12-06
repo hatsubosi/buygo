@@ -11,7 +11,7 @@ import {
   OrderItem,
   RoundingConfig,
   CreateOrderItem,
-} from '../api/api/v1/groupbuy_pb';
+} from '../api/gen/buygo/v1/groupbuy_pb';
 import { vi } from 'vitest';
 
 describe('GroupBuyService', () => {

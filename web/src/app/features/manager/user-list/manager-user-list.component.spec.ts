@@ -4,7 +4,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { UserRole } from '../../../core/api/api/v1/auth_pb';
+import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 
 describe('ManagerUserListComponent', () => {
   let component: ManagerUserListComponent;

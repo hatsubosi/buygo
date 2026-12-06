@@ -1,6 +1,6 @@
-import { GroupBuyStatus } from '../../core/api/api/v1/groupbuy_pb';
-import { EventStatus, RegistrationStatus } from '../../core/api/api/v1/event_pb';
-import { OrderItemStatus } from '../../core/api/api/v1/groupbuy_pb';
+import { GroupBuyStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { EventStatus, RegistrationStatus } from '../../core/api/gen/buygo/v1/event_pb';
+import { OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 export function toGroupBuyStatusLabel(status: number): string {
   switch (status) {
@@ -60,19 +60,19 @@ export function toRegistrationStatusBadgeClass(status: number): string {
 
 export function toOrderItemStatusProgressLabel(status: number): string {
   switch (status) {
-    case OrderItemStatus.ITEM_STATUS_UNORDERED:
+    case OrderItemStatus.UNORDERED:
       return 'Unordered';
-    case OrderItemStatus.ITEM_STATUS_ORDERED:
+    case OrderItemStatus.ORDERED:
       return 'Ordered';
-    case OrderItemStatus.ITEM_STATUS_ARRIVED_OVERSEAS:
+    case OrderItemStatus.ARRIVED_OVERSEAS:
       return 'Arrived Overseas';
-    case OrderItemStatus.ITEM_STATUS_ARRIVED_DOMESTIC:
+    case OrderItemStatus.ARRIVED_DOMESTIC:
       return 'Arrived Domestic';
-    case OrderItemStatus.ITEM_STATUS_READY_FOR_PICKUP:
+    case OrderItemStatus.READY_FOR_PICKUP:
       return 'Ready for Pickup';
-    case OrderItemStatus.ITEM_STATUS_SENT:
+    case OrderItemStatus.SENT:
       return 'Sent';
-    case OrderItemStatus.ITEM_STATUS_FAILED:
+    case OrderItemStatus.FAILED:
       return 'Failed/Cancelled';
     default:
       return 'Unknown';

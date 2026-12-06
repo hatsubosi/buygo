@@ -6,7 +6,7 @@ import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { PaymentStatus, Product } from '../../../core/api/api/v1/groupbuy_pb';
+import { PaymentStatus, Product } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 describe('GroupBuyDetailComponent', () => {
   let component: GroupBuyDetailComponent;

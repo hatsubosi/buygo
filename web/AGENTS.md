@@ -16,8 +16,8 @@ Vitest 4, Node 22. Backend lives in the sibling repo `../buygo-api/`.
 
 ## Project rules
 
-- `src/app/core/api/` is generated from `../buygo-api/api/v1/*.proto` by
-  `buf generate` run in `../buygo-api/` — never hand-edit it. API changes follow
+- `src/app/core/api/gen/` is generated from `../proto/buygo/v1/*.proto` by
+  `buf generate` run in the repo root — never hand-edit it. API changes follow
   `../buygo-api/.agents/skills/proto-change/SKILL.md`.
 - New API wrappers go in `src/app/core/<domain>/` and wrap the generated client
   with `createPromiseClient(<X>Service, transport)`; copy
