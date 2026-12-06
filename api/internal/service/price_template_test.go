@@ -1,33 +1,36 @@
-package service
+package service_test
 
 import (
 	"context"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
-	creatorCtx := auth.NewContext(context.Background(), "creator", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user", int(user.UserRoleUser))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	// Create: Admin Only
 	t.Run("Create Access", func(t *testing.T) {
 		_, err := svc.CreatePriceTemplate(anonCtx, "T1", "USD", 1.0, nil)
-		assert.ErrorIs(t, err, ErrUnauthorized)
+		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
 		_, err = svc.CreatePriceTemplate(creatorCtx, "T1", "USD", 1.0, nil)
-		assert.ErrorIs(t, err, ErrPermissionDenied)
+		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
 		pt, err := svc.CreatePriceTemplate(adminCtx, "T1", "USD", 1.0, nil)
 		require.NoError(t, err)
@@ -37,10 +40,10 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 	// List/Get: Creator + SysAdmin
 	t.Run("List Access", func(t *testing.T) {
 		_, err := svc.ListPriceTemplates(anonCtx)
-		assert.ErrorIs(t, err, ErrUnauthorized)
+		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
 		_, err = svc.ListPriceTemplates(userCtx)
-		assert.ErrorIs(t, err, ErrPermissionDenied)
+		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
 		list, err := svc.ListPriceTemplates(creatorCtx)
 		require.NoError(t, err)
@@ -52,10 +55,10 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = svc.GetPriceTemplate(anonCtx, pt.ID)
-		assert.ErrorIs(t, err, ErrUnauthorized)
+		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
 		_, err = svc.GetPriceTemplate(userCtx, pt.ID)
-		assert.ErrorIs(t, err, ErrPermissionDenied)
+		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
 		got, err := svc.GetPriceTemplate(creatorCtx, pt.ID)
 		require.NoError(t, err)
@@ -67,10 +70,10 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 		pt, _ := svc.CreatePriceTemplate(adminCtx, "ToUpdate", "USD", 1.0, nil)
 
 		_, err := svc.UpdatePriceTemplate(anonCtx, pt.ID, "NewName", "", 0, nil)
-		assert.ErrorIs(t, err, ErrUnauthorized)
+		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
 		_, err = svc.UpdatePriceTemplate(creatorCtx, pt.ID, "NewName", "", 0, nil)
-		assert.ErrorIs(t, err, ErrPermissionDenied)
+		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
 		updated, err := svc.UpdatePriceTemplate(adminCtx, pt.ID, "NewName", "", 2.0, nil)
 		require.NoError(t, err)
@@ -83,10 +86,10 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 		pt, _ := svc.CreatePriceTemplate(adminCtx, "ToDelete", "USD", 1.0, nil)
 
 		err := svc.DeletePriceTemplate(anonCtx, pt.ID)
-		assert.ErrorIs(t, err, ErrUnauthorized)
+		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
 		err = svc.DeletePriceTemplate(creatorCtx, pt.ID)
-		assert.ErrorIs(t, err, ErrPermissionDenied)
+		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
 		err = svc.DeletePriceTemplate(adminCtx, pt.ID)
 		require.NoError(t, err)
@@ -98,9 +101,10 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 }
 
 func TestGroupBuyService_PriceTemplate_CRUD(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
-	ctx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
 
 	// 1. Create
 	rounding := &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}

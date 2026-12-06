@@ -1,13 +1,16 @@
-package service
+package service_test
 
 import (
 	"context"
 	"strings"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // Mock Provider
@@ -48,11 +51,12 @@ func (g *MockTokenGen) ParseToken(token string) (*auth.Claims, error) {
 }
 
 func TestLoginOrRegister(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	provider := &MockAuthProvider{}
 	tokenGen := &MockTokenGen{}
 
-	svc := NewAuthService(repo, provider, tokenGen)
+	svc := service.NewAuthService(repo, provider, tokenGen)
 
 	// Case 1: Register New User
 	token, u, err := svc.LoginOrRegister(context.Background(), "valid-token")
@@ -89,11 +93,12 @@ func TestLoginOrRegister(t *testing.T) {
 }
 
 func TestLoginOrRegister_InvalidToken(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	provider := &MockAuthProvider{}
 	tokenGen := &MockTokenGen{}
 
-	svc := NewAuthService(repo, provider, tokenGen)
+	svc := service.NewAuthService(repo, provider, tokenGen)
 
 	_, _, err := svc.LoginOrRegister(context.Background(), "invalid-token")
 	if err == nil {
@@ -102,10 +107,11 @@ func TestLoginOrRegister_InvalidToken(t *testing.T) {
 }
 
 func TestLoginOrRegister_MockAppleToken(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	provider := &MockAuthProvider{}
 	tokenGen := &MockTokenGen{}
-	svc := NewAuthService(repo, provider, tokenGen)
+	svc := service.NewAuthService(repo, provider, tokenGen)
 
 	token, u, err := svc.LoginOrRegister(context.Background(), "mock-token-apple-user-1")
 	if err != nil {
@@ -123,10 +129,11 @@ func TestLoginOrRegister_MockAppleToken(t *testing.T) {
 }
 
 func TestUpdateUserRole(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	provider := &MockAuthProvider{}
 	tokenGen := &MockTokenGen{}
-	svc := NewAuthService(repo, provider, tokenGen)
+	svc := service.NewAuthService(repo, provider, tokenGen)
 
 	// Register a user first
 	_, u, err := svc.LoginOrRegister(context.Background(), "valid-token")
@@ -160,10 +167,11 @@ func TestUpdateUserRole(t *testing.T) {
 }
 
 func TestListUsers(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	provider := &MockAuthProvider{}
 	tokenGen := &MockTokenGen{}
-	svc := NewAuthService(repo, provider, tokenGen)
+	svc := service.NewAuthService(repo, provider, tokenGen)
 
 	// Register a user
 	svc.LoginOrRegister(context.Background(), "valid-token")
@@ -188,25 +196,26 @@ func TestListUsers(t *testing.T) {
 }
 
 func TestListAssignableManagers(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	provider := &MockAuthProvider{}
 	tokenGen := &MockTokenGen{}
-	svc := NewAuthService(repo, provider, tokenGen)
+	svc := service.NewAuthService(repo, provider, tokenGen)
 
 	// Seed users
-	repo.Create(context.Background(), &user.User{ID: "admin-1", Role: user.UserRoleSysAdmin})
-	repo.Create(context.Background(), &user.User{ID: "creator-1", Role: user.UserRoleCreator})
-	repo.Create(context.Background(), &user.User{ID: "user-1", Role: user.UserRoleUser})
+	adminU := fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin)
+	creatorU := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	userU := fixtures.User(t, db, "user-1", user.UserRoleUser)
 
 	// User → permission denied
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(userU)
 	_, err := svc.ListAssignableManagers(userCtx, "")
 	if err == nil {
 		t.Error("Regular user should not list managers")
 	}
 
 	// Creator → success, returns Creator + Admin only
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(creatorU)
 	managers, err := svc.ListAssignableManagers(creatorCtx, "")
 	if err != nil {
 		t.Fatalf("Creator ListAssignableManagers failed: %v", err)
@@ -216,7 +225,7 @@ func TestListAssignableManagers(t *testing.T) {
 	}
 
 	// Admin → success
-	adminCtx := auth.NewContext(context.Background(), "admin-1", int(user.UserRoleSysAdmin))
+	adminCtx := fixtures.AuthContext(adminU)
 	managers, err = svc.ListAssignableManagers(adminCtx, "")
 	if err != nil {
 		t.Fatalf("Admin ListAssignableManagers failed: %v", err)

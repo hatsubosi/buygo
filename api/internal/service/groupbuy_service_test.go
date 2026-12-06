@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,33 +6,36 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestGroupBuyService_AccessControl(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	// managerCtx := auth.NewContext(context.Background(), "manager-1", int(user.UserRoleUser)) // Managers can be regular users role-wise, just assigned
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	// managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.UserRoleUser)) // Managers can be regular users role-wise, just assigned
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create GroupBuy
 	// Anon -> Fail
 	_, err := svc.CreateGroupBuy(anonCtx, "Title", "Desc", nil, "", nil, nil, nil, 0, nil, "")
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not create project, got %v", err)
 	}
 
 	// User -> Fail
 	_, err = svc.CreateGroupBuy(userCtx, "Title", "Desc", nil, "", nil, nil, nil, 0, nil, "")
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Regular User should not create project, got %v", err)
 	}
 
@@ -45,7 +48,7 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 	// 2. Update GroupBuy
 	// Non-Manager User -> Fail (retained from original, as the provided snippet didn't explicitly remove it)
 	_, err = svc.UpdateGroupBuy(userCtx, gb.ID, "Updated Title", "Updated Desc", groupbuy.GroupBuyStatusActive, nil, "http://new.jpg", nil, nil, nil, 0, nil, "")
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Non-Manager should not update project, got %v", err)
 	}
 
@@ -78,7 +81,7 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 	// 4. Create Order
 	// Anon -> Fail
 	_, err = svc.CreateOrder(anonCtx, gb.ID, nil, "Contact", "Addr", "", "")
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not create order, got %v", err)
 	}
 
@@ -90,9 +93,9 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 
 	// 5. Cancel Order
 	// Other User -> Fail
-	otherUserCtx := auth.NewContext(context.Background(), "user-2", int(user.UserRoleUser))
+	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
 	err = svc.CancelOrder(otherUserCtx, o.ID)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Other user should not cancel order, got %v", err)
 	}
 
@@ -105,13 +108,13 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 	// 6. List GroupBuy Orders (Manager Only)
 	// Anon -> Fail
 	_, err = svc.ListGroupBuyOrders(anonCtx, gb.ID)
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not list orders, got %v", err)
 	}
 
 	// User -> Fail
 	_, err = svc.ListGroupBuyOrders(userCtx, gb.ID)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("User should not list orders, got %v", err)
 	}
 
@@ -122,7 +125,7 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 	}
 	if len(orders) == 0 {
 		// We expect at least the one created above?
-		// Ah, repo is shared? yes `repo := memory.NewProjectRepository()`
+		// Ah, repo is shared? yes, the same `repo` is used throughout.
 		// But verification above cancelled it? No, CancelOrder doesn't delete, just updates status (mock impl)
 		// Wait, Mock CancelOrder logic was commented out in Service?
 		// "Need update repo logic ... return nil"
@@ -132,13 +135,14 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 }
 
 func TestGroupBuyService_ListPermissions(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
-	u1Ctx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleCreator))
-	u2Ctx := auth.NewContext(context.Background(), "user-2", int(user.UserRoleCreator))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	u1Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleCreator))
+	u2Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleCreator))
 	publicCtx := context.Background()
 
 	// Setup Data
@@ -201,7 +205,7 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 
 	// 5. Anon ListManagerGroupBuys -> Fail
 	_, err = svc.ListManagerGroupBuys(publicCtx, 100, 0)
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon ListManagerGroupBuys should fail with PermissionDenied, got %v", err)
 	}
 }

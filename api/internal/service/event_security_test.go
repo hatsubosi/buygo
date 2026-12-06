@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,29 +6,32 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestEventService_Security(t *testing.T) {
-	repo := memory.NewEventRepository() // Assuming memory repo exists or I need to check
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db) // Assuming memory repo exists or I need to check
+	svc := service.NewEventService(repo)
 
 	// Contexts
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userACtx := auth.NewContext(context.Background(), "user-A", int(user.UserRoleUser))
-	userBCtx := auth.NewContext(context.Background(), "user-B", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-A", user.UserRoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-B", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create Event: Creator Only
 	_, err := svc.CreateEvent(anonCtx, "Title", "Desc", "", "", time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not create event, got %v", err)
 	}
 	_, err = svc.CreateEvent(userACtx, "Title", "Desc", "", "", time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("User should not create event")
 	}
 
@@ -65,7 +68,7 @@ func TestEventService_Security(t *testing.T) {
 	// 4. Update Registration (IDOR Check)
 	// User B tries to update User A's registration
 	_, err = svc.UpdateRegistration(userBCtx, regA.ID, regItems, "Hacked", "Hacked")
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("IDOR: User B SHOULD NOT be able to update User A's registration. Got: %v", err)
 	}
 
@@ -78,7 +81,7 @@ func TestEventService_Security(t *testing.T) {
 	// 5. Cancel Registration (IDOR Check)
 	// User B tries to cancel User A
 	err = svc.CancelRegistration(userBCtx, regA.ID)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("IDOR: User B SHOULD NOT be able to cancel User A's registration. Got: %v", err)
 	}
 
@@ -91,7 +94,7 @@ func TestEventService_Security(t *testing.T) {
 	// 6. Manager Access
 	// User tries to list registrations -> Fail
 	_, err = svc.ListEventRegistrations(userACtx, e.ID)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("User should not list event registrations")
 	}
 

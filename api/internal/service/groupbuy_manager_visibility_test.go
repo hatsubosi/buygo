@@ -1,20 +1,22 @@
-package service
+package service_test
 
 import (
-	"context"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	dauth "github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := dauth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	managerCtx := dauth.NewContext(context.Background(), "manager-2", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-2", user.UserRoleCreator))
 
 	gb, err := svc.CreateGroupBuy(creatorCtx, "GB", "desc", nil, "", nil, nil, nil, 0, nil, "")
 	if err != nil {

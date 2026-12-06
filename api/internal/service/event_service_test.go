@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,25 +6,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestEventService_AccessControl(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
 	// Contexts
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create Event
 	// Anon -> Fail
 	_, err := svc.CreateEvent(anonCtx, "Title", "Desc", "", "", time.Now(), time.Now(), nil, nil, false, nil, nil, nil)
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not create event, got %v", err)
 	}
 
@@ -51,7 +54,7 @@ func TestEventService_AccessControl(t *testing.T) {
 	// 3. Register Event
 	// Anon -> Fail
 	_, err = svc.RegisterEvent(anonCtx, e.ID, nil, "Contact", "")
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not register, got %v", err)
 	}
 
@@ -63,9 +66,9 @@ func TestEventService_AccessControl(t *testing.T) {
 
 	// 4. Cancel Registration
 	// Other User -> Fail
-	otherUserCtx := auth.NewContext(context.Background(), "user-2", int(user.UserRoleUser))
+	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
 	err = svc.CancelRegistration(otherUserCtx, r.ID)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Other user should not cancel reg, got %v", err)
 	}
 
@@ -78,7 +81,7 @@ func TestEventService_AccessControl(t *testing.T) {
 	// 5. List Event Registrations
 	// Normal User -> Fail
 	_, err = svc.ListEventRegistrations(userCtx, e.ID)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("User should not list event registrations, got %v", err)
 	}
 

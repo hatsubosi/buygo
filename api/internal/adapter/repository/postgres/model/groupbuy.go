@@ -154,21 +154,12 @@ func fromDomainShippingConfigs(configs []*groupbuy.ShippingConfig) []*ShippingCo
 }
 
 func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
+	// ManagerIDs is the only source of the stored managers. Managers is
+	// read-side data filled by GetByID; merging it back in would undo a
+	// removal made through ManagerIDs.
 	var managers []*User
-	// Note: For create/update, GORM handles association if we provide the struct with ID.
-	// We might need to fetch users first or just set IDs references if GORM supports it.
-	// Simplest for ManyToMany: Provide full User structs with just ID set is often enough for association update.
-
-	managerIDsMap := make(map[string]bool)
 	for _, id := range gb.ManagerIDs {
 		managers = append(managers, &User{ID: id})
-		managerIDsMap[id] = true
-	}
-	for _, m := range gb.Managers {
-		if m != nil && !managerIDsMap[m.ID] {
-			managers = append(managers, &User{ID: m.ID})
-			managerIDsMap[m.ID] = true
-		}
 	}
 
 	var products []*Product

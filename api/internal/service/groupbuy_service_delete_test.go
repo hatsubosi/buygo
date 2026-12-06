@@ -1,20 +1,23 @@
-package service
+package service_test
 
 import (
 	"context"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGroupBuyService_DeleteProduct(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
 	creatorID := "creator-1"
 	otherID := "other-user"
@@ -23,6 +26,8 @@ func TestGroupBuyService_DeleteProduct(t *testing.T) {
 
 	// Prepare data
 	ctx := context.Background()
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, creatorID, user.UserRoleCreator))
+	otherCtx := fixtures.AuthContext(fixtures.User(t, db, otherID, user.UserRoleUser))
 	_ = repo.Create(ctx, &groupbuy.GroupBuy{
 		ID:        gbID,
 		CreatorID: creatorID,
@@ -36,17 +41,15 @@ func TestGroupBuyService_DeleteProduct(t *testing.T) {
 
 	t.Run("Unauthorized", func(t *testing.T) {
 		err := svc.DeleteProduct(context.Background(), gbID, prodID)
-		assert.ErrorIs(t, err, ErrUnauthorized)
+		assert.ErrorIs(t, err, service.ErrUnauthorized)
 	})
 
 	t.Run("PermissionDenied", func(t *testing.T) {
-		otherCtx := auth.NewContext(context.Background(), otherID, int(user.UserRoleUser))
 		err := svc.DeleteProduct(otherCtx, gbID, prodID)
-		assert.ErrorIs(t, err, ErrPermissionDenied)
+		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 	})
 
 	t.Run("Success", func(t *testing.T) {
-		creatorCtx := auth.NewContext(context.Background(), creatorID, int(user.UserRoleCreator))
 		err := svc.DeleteProduct(creatorCtx, gbID, prodID)
 		require.NoError(t, err)
 
@@ -63,7 +66,6 @@ func TestGroupBuyService_DeleteProduct(t *testing.T) {
 	})
 
 	t.Run("GroupBuyNotFound", func(t *testing.T) {
-		creatorCtx := auth.NewContext(context.Background(), creatorID, int(user.UserRoleCreator))
 		err := svc.DeleteProduct(creatorCtx, "nonexistent", prodID)
 		assert.Error(t, err)
 	})

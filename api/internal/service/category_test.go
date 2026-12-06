@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,37 +6,40 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyService_CategoryAccessControl(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create Category
 	// Anon -> Fail
 	_, err := svc.CreateCategory(anonCtx, "Cat1", []string{"Color"})
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not create category, got %v", err)
 	}
 
 	// User -> Fail
 	_, err = svc.CreateCategory(userCtx, "Cat1", []string{"Color"})
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Regular User should not create category, got %v", err)
 	}
 
 	// Creator -> Fail
 	_, err = svc.CreateCategory(creatorCtx, "Cat1", []string{"Color"})
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Creator should not create category, got %v", err)
 	}
 
@@ -55,13 +58,13 @@ func TestGroupBuyService_CategoryAccessControl(t *testing.T) {
 
 	// Anon -> Fail
 	_, err = svc.ListCategories(anonCtx)
-	if !errors.Is(err, ErrUnauthorized) {
+	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not list categories, got %v", err)
 	}
 
 	// User -> Fail
 	_, err = svc.ListCategories(userCtx)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("User should not list categories, got %v", err)
 	}
 

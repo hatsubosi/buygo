@@ -1,14 +1,16 @@
-package service
+package service_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,11 +18,12 @@ import (
 // --- ConfirmPayment ---
 
 func TestConfirmPayment_ManagerOnly(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	// Setup
@@ -30,18 +33,18 @@ func TestConfirmPayment_ManagerOnly(t *testing.T) {
 
 	// Anon → denied
 	err := svc.ConfirmPayment(anonCtx, order.ID, 3)
-	assert.True(t, errors.Is(err, ErrUnauthorized), "Anon should not confirm payment")
+	assert.True(t, errors.Is(err, service.ErrUnauthorized), "Anon should not confirm payment")
 
 	// User → denied
 	err = svc.ConfirmPayment(userCtx, order.ID, 3)
-	assert.True(t, errors.Is(err, ErrPermissionDenied), "User should not confirm payment")
+	assert.True(t, errors.Is(err, service.ErrPermissionDenied), "User should not confirm payment")
 
 	// Manager → success
 	err = svc.ConfirmPayment(creatorCtx, order.ID, 3)
 	assert.NoError(t, err)
 
 	// SysAdmin → success
-	adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
 	err = svc.ConfirmPayment(adminCtx, order.ID, 2)
 	assert.NoError(t, err)
 }
@@ -49,22 +52,23 @@ func TestConfirmPayment_ManagerOnly(t *testing.T) {
 // --- BatchUpdateStatus ---
 
 func TestBatchUpdateStatus_AccessControl(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// Anon → denied
 	_, _, err := svc.BatchUpdateStatus(anonCtx, gb.ID, "", 2, 10)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 
 	// User → denied
 	_, _, err = svc.BatchUpdateStatus(userCtx, gb.ID, "", 2, 10)
-	assert.True(t, errors.Is(err, ErrPermissionDenied))
+	assert.True(t, errors.Is(err, service.ErrPermissionDenied))
 
 	// Manager → success (memory repo stub returns 0,nil,nil)
 	n, _, err := svc.BatchUpdateStatus(creatorCtx, gb.ID, "", 2, 10)
@@ -73,10 +77,11 @@ func TestBatchUpdateStatus_AccessControl(t *testing.T) {
 }
 
 func TestBatchUpdateStatus_InvalidTarget(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// Invalid target status (e.g. 99)
@@ -95,10 +100,11 @@ func TestBatchUpdateStatus_InvalidTarget(t *testing.T) {
 }
 
 func TestBatchUpdateStatus_ValidTransitions(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// All valid transitions should call repo without error
@@ -112,22 +118,23 @@ func TestBatchUpdateStatus_ValidTransitions(t *testing.T) {
 // --- AddProduct ---
 
 func TestAddProduct_AccessControl(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// Anon → denied
 	_, err := svc.AddProduct(anonCtx, gb.ID, "Prod", 100, 0, nil)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 
 	// User → denied
 	_, err = svc.AddProduct(userCtx, gb.ID, "Prod", 100, 0, nil)
-	assert.True(t, errors.Is(err, ErrPermissionDenied))
+	assert.True(t, errors.Is(err, service.ErrPermissionDenied))
 
 	// Manager → success
 	prod, err := svc.AddProduct(creatorCtx, gb.ID, "Widget", 1000, 0, []string{"Red", "Blue"})
@@ -137,10 +144,11 @@ func TestAddProduct_AccessControl(t *testing.T) {
 }
 
 func TestAddProduct_DefaultsFromGroupBuy(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// GroupBuy has default rate 0.23 and rounding Floor/Ones
@@ -154,10 +162,11 @@ func TestAddProduct_DefaultsFromGroupBuy(t *testing.T) {
 }
 
 func TestAddProduct_SpecGeneration(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	prod, err := svc.AddProduct(creatorCtx, gb.ID, "Item", 100, 1.0, []string{"S", "M", "", "L"})
@@ -177,11 +186,12 @@ func TestAddProduct_SpecGeneration(t *testing.T) {
 // --- GetMyProjectOrder ---
 
 func TestGetMyGroupBuyOrder(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
@@ -189,7 +199,7 @@ func TestGetMyGroupBuyOrder(t *testing.T) {
 
 	// Anon → denied
 	_, err := svc.GetMyGroupBuyOrder(anonCtx, gb.ID)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 
 	// No order → nil
 	order, err := svc.GetMyGroupBuyOrder(userCtx, gb.ID)
@@ -207,12 +217,13 @@ func TestGetMyGroupBuyOrder(t *testing.T) {
 // --- GetMyOrders ---
 
 func TestGetMyOrders(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userACtx := auth.NewContext(context.Background(), "user-a", int(user.UserRoleUser))
-	userBCtx := auth.NewContext(context.Background(), "user-b", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-a", user.UserRoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-b", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
@@ -220,7 +231,7 @@ func TestGetMyOrders(t *testing.T) {
 
 	// Anon → denied
 	_, err := svc.GetMyOrders(anonCtx)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 
 	// User A creates order
 	svc.CreateOrder(userACtx, gb.ID, nil, "C", "A", "", "")

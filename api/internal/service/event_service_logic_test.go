@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,24 +6,29 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestEventService_Logic_UpdateRegistration(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
 	// Contexts
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
-	otherCtx := auth.NewContext(context.Background(), "user-2", int(user.UserRoleUser))
-	// adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	otherCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
+	// adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
 
 	// 1. Setup Event (Active, Future Deadline)
+	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
 	e := &event.Event{
 		ID:                   "event-1",
+		CreatorID:            creator.ID,
 		Status:               event.EventStatusActive,
 		RegistrationDeadline: time.Now().Add(1 * time.Hour),
 		Items: []*event.EventItem{
@@ -52,7 +57,7 @@ func TestEventService_Logic_UpdateRegistration(t *testing.T) {
 
 	// 4. Update (Different User - Fail)
 	_, err = svc.UpdateRegistration(otherCtx, reg.ID, reg.SelectedItems, "", "")
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Other user should not update, got %v", err)
 	}
 
@@ -79,23 +84,24 @@ func TestEventService_Logic_UpdateRegistration(t *testing.T) {
 }
 
 func TestEventService_Logic_UpdateStatus(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
 	creatorID := "creator-1"
 	managerID := "manager-1"
 	userID := "user-1"
 
 	// Contexts
-	creatorCtx := auth.NewContext(context.Background(), creatorID, int(user.UserRoleCreator))
-	managerCtx := auth.NewContext(context.Background(), managerID, int(user.UserRoleUser)) // even pure user role but in managers list should work? Interface implies role check or list check.
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, creatorID, user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, managerID, user.UserRoleUser)) // even pure user role but in managers list should work? Interface implies role check or list check.
 	// Service logic:
 	// if role == SysAdmin -> OK
 	// else check if creator OR in managers list.
 	// We need to ensure logic handles role check properly.
 
-	userCtx := auth.NewContext(context.Background(), userID, int(user.UserRoleUser))
-	adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, userID, user.UserRoleUser))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
 
 	// Setup Event
 	e := &event.Event{
@@ -111,7 +117,7 @@ func TestEventService_Logic_UpdateStatus(t *testing.T) {
 
 	// 1. User Update Status -> Fail
 	_, err := svc.UpdateRegistrationStatus(userCtx, reg.ID, event.RegistrationStatusConfirmed, 0)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("User should not update status, got %v", err)
 	}
 
@@ -126,6 +132,8 @@ func TestEventService_Logic_UpdateStatus(t *testing.T) {
 
 	// 3. Manager Update -> Success
 	// Reset
+	// (the memory repo aliased reg to the stored row; postgres returns copies, so reset from the latest one)
+	reg = upd
 	reg.PaymentStatus = event.PaymentStatusUnpaid
 	repo.UpdateRegistration(context.Background(), reg)
 

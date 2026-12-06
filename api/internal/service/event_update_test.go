@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,10 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,10 +19,11 @@ import (
 // --- UpdateEvent ---
 
 func TestUpdateEvent_FieldsUpdate(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	e, _ := svc.CreateEvent(creatorCtx, "Original", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
 
@@ -42,11 +45,12 @@ func TestUpdateEvent_FieldsUpdate(t *testing.T) {
 }
 
 func TestUpdateEvent_NonManagerDenied(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
@@ -55,31 +59,33 @@ func TestUpdateEvent_NonManagerDenied(t *testing.T) {
 	// User → denied
 	_, err := svc.UpdateEvent(userCtx, e.ID, "Hack", "", "", "",
 		time.Now(), time.Now().Add(time.Hour), false, nil, nil, nil)
-	assert.True(t, errors.Is(err, ErrPermissionDenied))
+	assert.True(t, errors.Is(err, service.ErrPermissionDenied))
 
 	// Anon → denied
 	_, err = svc.UpdateEvent(anonCtx, e.ID, "Hack", "", "", "",
 		time.Now(), time.Now().Add(time.Hour), false, nil, nil, nil)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 }
 
 func TestUpdateEvent_OnlyCreatorUpdatesManagers(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
 
 	// Add a manager
+	managerUser := fixtures.User(t, db, "manager-new", user.UserRoleCreator)
 	e, err := svc.UpdateEvent(creatorCtx, e.ID, e.Title, e.Description, "", "",
 		e.StartTime, e.EndTime, false, nil, []string{"creator-1", "manager-new"}, nil)
 	require.NoError(t, err)
 	assert.Contains(t, e.ManagerIDs, "manager-new")
 
 	// Non-creator manager tries to update ManagerIDs → silently ignored
-	managerCtx := auth.NewContext(context.Background(), "manager-new", int(user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(managerUser)
 	e, err = svc.UpdateEvent(managerCtx, e.ID, e.Title, e.Description, "", "",
 		e.StartTime, e.EndTime, false, nil, []string{"manager-new"}, nil)
 	require.NoError(t, err)
@@ -90,10 +96,11 @@ func TestUpdateEvent_OnlyCreatorUpdatesManagers(t *testing.T) {
 // --- UpdateEventStatus ---
 
 func TestUpdateEventStatus_Transitions(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
@@ -111,11 +118,12 @@ func TestUpdateEventStatus_Transitions(t *testing.T) {
 }
 
 func TestUpdateEventStatus_NonManagerDenied(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	anonCtx := context.Background()
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
@@ -123,19 +131,20 @@ func TestUpdateEventStatus_NonManagerDenied(t *testing.T) {
 
 	// User → denied
 	_, err := svc.UpdateEventStatus(userCtx, e.ID, event.EventStatusActive)
-	assert.True(t, errors.Is(err, ErrPermissionDenied))
+	assert.True(t, errors.Is(err, service.ErrPermissionDenied))
 
 	// Anon → denied
 	_, err = svc.UpdateEventStatus(anonCtx, e.ID, event.EventStatusActive)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 }
 
 func TestUpdateEventStatus_SysAdminAllowed(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	adminCtx := auth.NewContext(context.Background(), "admin-1", int(user.UserRoleSysAdmin))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)

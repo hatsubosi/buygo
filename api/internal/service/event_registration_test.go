@@ -1,4 +1,4 @@
-package service
+package service_test
 
 import (
 	"context"
@@ -6,21 +6,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
-func setupActiveEvent(t *testing.T) (*EventService, *event.Event, context.Context, context.Context) {
+func setupActiveEvent(t *testing.T) (*service.EventService, *event.Event, context.Context, context.Context, *gorm.DB) {
 	t.Helper()
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 
 	items := []*event.EventItem{
 		{ID: "item-1", Name: "Ticket A", Price: 100, MaxParticipants: 50, AllowMultiple: true},
@@ -40,17 +44,18 @@ func setupActiveEvent(t *testing.T) (*EventService, *event.Event, context.Contex
 	e, err = svc.UpdateEventStatus(creatorCtx, e.ID, event.EventStatusActive)
 	require.NoError(t, err)
 
-	return svc, e, creatorCtx, userCtx
+	return svc, e, creatorCtx, userCtx, db
 }
 
 // --- RegisterEvent: Inactive Event ---
 
 func TestRegisterEvent_InactiveEvent(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Draft Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
@@ -64,11 +69,12 @@ func TestRegisterEvent_InactiveEvent(t *testing.T) {
 // --- RegisterEvent: Deadline Passed ---
 
 func TestRegisterEvent_DeadlinePassed(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
@@ -86,7 +92,7 @@ func TestRegisterEvent_DeadlinePassed(t *testing.T) {
 // --- RegisterEvent: Duplicate Registration ---
 
 func TestRegisterEvent_Duplicate(t *testing.T) {
-	svc, e, _, userCtx := setupActiveEvent(t)
+	svc, e, _, userCtx, _ := setupActiveEvent(t)
 
 	regItems := []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 1}}
 
@@ -103,7 +109,7 @@ func TestRegisterEvent_Duplicate(t *testing.T) {
 // --- RegisterEvent: Invalid Item ID ---
 
 func TestRegisterEvent_InvalidItem(t *testing.T) {
-	svc, e, _, userCtx := setupActiveEvent(t)
+	svc, e, _, userCtx, _ := setupActiveEvent(t)
 
 	regItems := []*event.RegistrationItem{{EventItemID: "non-existent", Quantity: 1}}
 	_, err := svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
@@ -114,7 +120,7 @@ func TestRegisterEvent_InvalidItem(t *testing.T) {
 // --- RegisterEvent: Quantity Limit (!AllowMultiple) ---
 
 func TestRegisterEvent_QuantityLimit(t *testing.T) {
-	svc, e, _, userCtx := setupActiveEvent(t)
+	svc, e, _, userCtx, _ := setupActiveEvent(t)
 
 	// item-2 has AllowMultiple=false
 	regItems := []*event.RegistrationItem{{EventItemID: "item-2", Quantity: 3}}
@@ -131,23 +137,23 @@ func TestRegisterEvent_QuantityLimit(t *testing.T) {
 // --- RegisterEvent: Anon Denied ---
 
 func TestRegisterEvent_AnonDenied(t *testing.T) {
-	svc, e, _, _ := setupActiveEvent(t)
+	svc, e, _, _, _ := setupActiveEvent(t)
 	anonCtx := context.Background()
 
 	_, err := svc.RegisterEvent(anonCtx, e.ID, nil, "C", "N")
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 }
 
 // --- GetMyRegistrations ---
 
 func TestGetMyRegistrations(t *testing.T) {
-	svc, e, _, userCtx := setupActiveEvent(t)
+	svc, e, _, userCtx, db := setupActiveEvent(t)
 	anonCtx := context.Background()
-	userBCtx := auth.NewContext(context.Background(), "user-b", int(user.UserRoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-b", user.UserRoleUser))
 
 	// Anon → denied
 	_, err := svc.GetMyRegistrations(anonCtx)
-	assert.True(t, errors.Is(err, ErrUnauthorized))
+	assert.True(t, errors.Is(err, service.ErrUnauthorized))
 
 	// No registrations → empty
 	regs, err := svc.GetMyRegistrations(userCtx)
@@ -171,7 +177,7 @@ func TestGetMyRegistrations(t *testing.T) {
 // --- UpdateRegistration: Items Changed → Status Reset ---
 
 func TestUpdateRegistration_ItemsChangedStatusReset(t *testing.T) {
-	svc, e, creatorCtx, userCtx := setupActiveEvent(t)
+	svc, e, creatorCtx, userCtx, _ := setupActiveEvent(t)
 
 	regItems := []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 1}}
 	reg, _ := svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")

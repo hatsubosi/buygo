@@ -1,21 +1,25 @@
-package service
+package service_test
 
 import (
 	"context"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyService_OrderFlow(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
 	// Setup: Creator, GroupBuy, Product
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	gb, err := svc.CreateGroupBuy(creatorCtx, "Test GroupBuy", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 	if err != nil {
 		t.Fatalf("Failed to create project: %v", err)
@@ -38,7 +42,6 @@ func TestGroupBuyService_OrderFlow(t *testing.T) {
 	}
 
 	// Test: User Creates Order
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
 	items := []*groupbuy.OrderItem{
 		{
 			ProductID: prod.ID,

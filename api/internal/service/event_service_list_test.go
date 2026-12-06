@@ -1,24 +1,27 @@
-package service
+package service_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestEventService_ListPermissions(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 
 	// Contexts
-	adminCtx := auth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
-	u1Ctx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleCreator))
-	u2Ctx := auth.NewContext(context.Background(), "user-2", int(user.UserRoleCreator))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	u1Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleCreator))
+	u2Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleCreator))
 	publicCtx := context.Background()
 
 	// Setup Data
@@ -77,7 +80,7 @@ func TestEventService_ListPermissions(t *testing.T) {
 
 	// 5. Anon ListManagerEvents -> Fail
 	_, err = svc.ListManagerEvents(publicCtx, 100, 0)
-	if !errors.Is(err, ErrUnauthorized) {
-		t.Errorf("Anon ListManagerEvents should fail with ErrUnauthorized, got %v", err)
+	if !errors.Is(err, service.ErrUnauthorized) {
+		t.Errorf("Anon ListManagerEvents should fail with service.ErrUnauthorized, got %v", err)
 	}
 }

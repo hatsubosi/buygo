@@ -37,7 +37,7 @@ func TestGroupBuyRepositoryIntegration(t *testing.T) {
 			Title:       "Test GB",
 			Description: "Dest",
 			CreatorID:   creator.ID,
-			Managers:    []*user.User{manager}, // Use []*user.User instead of []string based on entity mapping/creation need initially
+			ManagerIDs:  []string{manager.ID},
 			Status:      groupbuy.GroupBuyStatusDraft,
 			Products: []*groupbuy.Product{
 				{

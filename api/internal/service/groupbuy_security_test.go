@@ -1,24 +1,26 @@
-package service
+package service_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyService_IDOR_Prevention(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userACtx := auth.NewContext(context.Background(), "user-A", int(user.UserRoleUser))
-	userBCtx := auth.NewContext(context.Background(), "user-B", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-A", user.UserRoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-B", user.UserRoleUser))
 
 	// 1. Setup: Create GroupBuy and Order for User A
 	gb, err := svc.CreateGroupBuy(creatorCtx, "IDOR Test GroupBuy", "Desc", nil, "", nil, nil, nil, 0, nil, "")
@@ -39,13 +41,13 @@ func TestGroupBuyService_IDOR_Prevention(t *testing.T) {
 
 	// 2. IDOR Attack: User B tries to update User A's order payment info
 	_, err = svc.UpdatePaymentInfo(userBCtx, orderA.ID, "Hack", "00000", "", "", nil, 0)
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("IDOR: User B SHOULD NOT be able to update User A's payment info. Got: %v", err)
 	}
 
 	// 3. IDOR Attack: User B tries to update User A's order items
 	_, err = svc.UpdateOrder(userBCtx, orderA.ID, nil, "")
-	if !errors.Is(err, ErrPermissionDenied) {
+	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("IDOR: User B SHOULD NOT be able to update User A's order items. Got: %v", err)
 	}
 

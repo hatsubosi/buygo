@@ -1,24 +1,31 @@
-package service
+package service_test
 
 import (
 	"context"
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestEventService_GetEvent(t *testing.T) {
-	repo := memory.NewEventRepository()
-	svc := NewEventService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
+	svc := service.NewEventService(repo)
 	ctx := context.Background()
 
 	// Prepare data
+	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
 	e := &event.Event{
 		ID:        "evt-1",
+		CreatorID: creator.ID,
 		Title:     "Test Event",
 		Status:    event.EventStatusActive,
 		StartTime: time.Now(),

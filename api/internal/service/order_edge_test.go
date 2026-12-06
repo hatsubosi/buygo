@@ -1,26 +1,29 @@
-package service
+package service_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // Helper to create a fully setup group buy with an active product
-func setupGroupBuyWithProduct(t *testing.T) (*GroupBuyService, *groupbuy.GroupBuy, *groupbuy.Product, context.Context, context.Context) {
+func setupGroupBuyWithProduct(t *testing.T) (*service.GroupBuyService, *groupbuy.GroupBuy, *groupbuy.Product, context.Context, context.Context) {
 	t.Helper()
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 
 	gb, err := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 	require.NoError(t, err)
@@ -55,7 +58,7 @@ func TestUpdateOrder_PaymentConfirmedLock(t *testing.T) {
 	// User tries to update → locked
 	_, err = svc.UpdateOrder(userCtx, order.ID, items, "new note")
 	assert.Error(t, err, "Should not update order when payment confirmed")
-	assert.True(t, errors.Is(err, ErrPaymentConfirmed), "Expected ErrPaymentConfirmed")
+	assert.True(t, errors.Is(err, service.ErrPaymentConfirmed), "Expected service.ErrPaymentConfirmed")
 }
 
 // --- UpdateOrder: Manager vs User on Processed Items ---
@@ -188,11 +191,12 @@ func TestCreateOrder_InvalidSpec(t *testing.T) {
 // --- CreateOrder: Inactive Project ---
 
 func TestCreateOrder_InactiveGroupBuy(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
-	svc := NewGroupBuyService(repo)
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
+	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := auth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
-	userCtx := auth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 	// GroupBuy stays in Draft status (not activated)
