@@ -7,10 +7,12 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 type mockProvider struct{}
@@ -29,7 +31,8 @@ func (m *mockTokenManager) ParseToken(token string) (*domainAuth.Claims, error) 
 }
 
 func TestAuthHandler_Login(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	svc := service.NewAuthService(repo, &mockProvider{}, &mockTokenManager{})
 	h := NewAuthHandler(svc)
 
@@ -49,11 +52,13 @@ func TestAuthHandler_Login(t *testing.T) {
 }
 
 func TestAuthHandler_GetMe(t *testing.T) {
-	repo := memory.NewUserRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
 	_ = repo.Create(context.Background(), &user.User{
-		ID:   "user-1",
-		Name: "Test User",
-		Role: user.UserRoleUser,
+		ID:    "user-1",
+		Name:  "Test User",
+		Email: "user-1@example.test",
+		Role:  user.UserRoleUser,
 	})
 	svc := service.NewAuthService(repo, nil, nil)
 	h := NewAuthHandler(svc)
@@ -70,10 +75,11 @@ func TestAuthHandler_GetMe(t *testing.T) {
 }
 
 func TestAuthHandler_ListAssignableManagers(t *testing.T) {
-	repo := memory.NewUserRepository()
-	_ = repo.Create(context.Background(), &user.User{ID: "admin", Role: user.UserRoleSysAdmin})
-	_ = repo.Create(context.Background(), &user.User{ID: "creator", Role: user.UserRoleCreator})
-	_ = repo.Create(context.Background(), &user.User{ID: "user", Role: user.UserRoleUser})
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
+	fixtures.User(t, db, "admin", user.UserRoleSysAdmin)
+	fixtures.User(t, db, "creator", user.UserRoleCreator)
+	fixtures.User(t, db, "user", user.UserRoleUser)
 
 	svc := service.NewAuthService(repo, nil, nil)
 	h := NewAuthHandler(svc)

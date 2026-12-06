@@ -43,8 +43,7 @@ buygo-api/
 │       ├── handler/           # ConnectRPC request handlers
 │       ├── interceptor/       # Auth interceptors
 │       ├── repository/
-│       │   ├── postgres/      # PostgreSQL repository (GORM)
-│       │   └── memory/        # In-memory repository (testing)
+│       │   └── postgres/      # PostgreSQL repository (GORM)
 │       ├── auth/              # Firebase auth provider
 │       └── db/                # Database connection
 ├── scripts/                   # CI/CD helper scripts

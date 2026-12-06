@@ -8,31 +8,21 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {
-	repo := memory.NewUserRepository()
-	now := time.Now()
-	_ = repo.Create(context.Background(), &user.User{
-		ID:        "u-1",
-		Name:      "User 1",
-		Role:      user.UserRoleUser,
-		CreatedAt: now,
-		UpdatedAt: now,
-	})
-	_ = repo.Create(context.Background(), &user.User{
-		ID:        "u-2",
-		Name:      "User 2",
-		Role:      user.UserRoleCreator,
-		CreatedAt: now,
-		UpdatedAt: now,
-	})
+	db := pgtest.New(t)
+	repo := postgres.NewUserRepository(db)
+	fixtures.User(t, db, "u-1", user.UserRoleUser)
+	fixtures.User(t, db, "u-2", user.UserRoleCreator)
 
 	h := NewAuthHandler(service.NewAuthService(repo, nil, nil))
 
@@ -92,7 +82,7 @@ func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {
 }
 
 func TestAuthHandler_GetMe_Unauthenticated(t *testing.T) {
-	h := NewAuthHandler(service.NewAuthService(memory.NewUserRepository(), nil, nil))
+	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t)), nil, nil))
 
 	_, err := h.GetMe(context.Background(), connect.NewRequest(&v1.GetMeRequest{}))
 	if err == nil {
@@ -104,7 +94,7 @@ func TestAuthHandler_GetMe_Unauthenticated(t *testing.T) {
 }
 
 func TestAuthHandler_UpdateUserRole_InvalidRole(t *testing.T) {
-	h := NewAuthHandler(service.NewAuthService(memory.NewUserRepository(), nil, nil))
+	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t)), nil, nil))
 	adminCtx := domainAuth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
 
 	_, err := h.UpdateUserRole(adminCtx, connect.NewRequest(&v1.UpdateUserRoleRequest{
@@ -120,10 +110,13 @@ func TestAuthHandler_UpdateUserRole_InvalidRole(t *testing.T) {
 }
 
 func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
+	fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	fixtures.User(t, db, "manager-1", user.UserRoleCreator)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
 		ID:         "gb-1",
@@ -171,10 +164,13 @@ func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
 }
 
 func TestEventHandler_ListEventRegistrations_AccessControl(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
+	fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	fixtures.User(t, db, "manager-1", user.UserRoleCreator)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &event.Event{
 		ID:         "evt-1",
@@ -221,7 +217,7 @@ func TestEventHandler_ListEventRegistrations_AccessControl(t *testing.T) {
 }
 
 func TestEventHandler_ListManagerEvents_InvalidPageToken(t *testing.T) {
-	h := NewEventHandler(service.NewEventService(memory.NewEventRepository()))
+	h := NewEventHandler(service.NewEventService(postgres.NewEventRepository(pgtest.New(t))))
 	ctx := domainAuth.NewContext(context.Background(), "manager-1", int(user.UserRoleCreator))
 
 	_, err := h.ListManagerEvents(ctx, connect.NewRequest(&v1.ListManagerEventsRequest{

@@ -7,20 +7,25 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/gorm"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	fixtures.User(t, db, "manager-1", user.UserRoleCreator)
 	deadline := time.Now().Add(24 * time.Hour)
 
 	req := &v1.CreateGroupBuyRequest{
@@ -48,11 +53,12 @@ func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {
 }
 
 func TestGroupBuyHandler_GetGroupBuy(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 	}))
@@ -72,11 +78,12 @@ func TestGroupBuyHandler_GetGroupBuy(t *testing.T) {
 }
 
 func TestGroupBuyHandler_AddProduct(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 	}))
@@ -109,11 +116,12 @@ func TestGroupBuyHandler_AddProduct(t *testing.T) {
 }
 
 func TestGroupBuyHandler_CreateOrder(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	createResp, _ := h.CreateGroupBuy(creatorCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 		Products: []*v1.Product{
@@ -136,7 +144,7 @@ func TestGroupBuyHandler_CreateOrder(t *testing.T) {
 	getResp, _ := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{GroupBuyId: gbID}))
 	prodID := getResp.Msg.Products[0].Id
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	resp, err := h.CreateOrder(userCtx, connect.NewRequest(&v1.CreateOrderRequest{
 		GroupBuyId: gbID,
 		Items: []*v1.CreateOrderItem{
@@ -173,11 +181,12 @@ func TestGroupBuyHandler_CreateOrder(t *testing.T) {
 }
 
 func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	managerCtx := domainAuth.NewContext(context.Background(), "manager-1", int(user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.UserRoleCreator))
 	h.CreateGroupBuy(managerCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title:      "GB 1",
 		ManagerIds: []string{"manager-1"},
@@ -196,9 +205,9 @@ func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
 }
 
 // createActiveGroupBuyWithOrder is a helper that creates an active group buy with a product and an order.
-func createActiveGroupBuyWithOrder(t *testing.T, h *GroupBuyHandler) (gbID, prodID, orderID string) {
+func createActiveGroupBuyWithOrder(t *testing.T, db *gorm.DB, h *GroupBuyHandler) (gbID, prodID, orderID string) {
 	t.Helper()
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	createResp, err := h.CreateGroupBuy(creatorCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 		Products: []*v1.Product{
@@ -222,7 +231,7 @@ func createActiveGroupBuyWithOrder(t *testing.T, h *GroupBuyHandler) (gbID, prod
 	getResp, _ := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{GroupBuyId: gbID}))
 	prodID = getResp.Msg.Products[0].Id
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	orderResp, err := h.CreateOrder(userCtx, connect.NewRequest(&v1.CreateOrderRequest{
 		GroupBuyId: gbID,
 		Items:      []*v1.CreateOrderItem{{ProductId: prodID, Quantity: 2}},
@@ -235,11 +244,12 @@ func createActiveGroupBuyWithOrder(t *testing.T, h *GroupBuyHandler) (gbID, prod
 }
 
 func TestGroupBuyHandler_ListGroupBuyOrders(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	gbID, _, _ := createActiveGroupBuyWithOrder(t, h)
+	gbID, _, _ := createActiveGroupBuyWithOrder(t, db, h)
 
 	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
 	resp, err := h.ListGroupBuyOrders(creatorCtx, connect.NewRequest(&v1.ListGroupBuyOrdersRequest{
@@ -254,11 +264,12 @@ func TestGroupBuyHandler_ListGroupBuyOrders(t *testing.T) {
 }
 
 func TestGroupBuyHandler_GetMyOrders(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	createActiveGroupBuyWithOrder(t, h)
+	createActiveGroupBuyWithOrder(t, db, h)
 
 	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
 	resp, err := h.GetMyOrders(userCtx, connect.NewRequest(&v1.GetMyOrdersRequest{}))
@@ -271,11 +282,12 @@ func TestGroupBuyHandler_GetMyOrders(t *testing.T) {
 }
 
 func TestGroupBuyHandler_GetMyGroupBuyOrder(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	gbID, prodID, orderID := createActiveGroupBuyWithOrder(t, h)
+	gbID, prodID, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
 	resp, err := h.GetMyGroupBuyOrder(userCtx, connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{
@@ -302,17 +314,18 @@ func TestGroupBuyHandler_GetMyGroupBuyOrder(t *testing.T) {
 }
 
 func TestGroupBuyHandler_GetMyGroupBuyOrder_NoOrder(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	createResp, _ := h.CreateGroupBuy(creatorCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Empty GB",
 	}))
 	gbID := createResp.Msg.GroupBuy.Id
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-2", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
 	resp, err := h.GetMyGroupBuyOrder(userCtx, connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{
 		GroupBuyId: gbID,
 	}))
@@ -325,11 +338,12 @@ func TestGroupBuyHandler_GetMyGroupBuyOrder_NoOrder(t *testing.T) {
 }
 
 func TestGroupBuyHandler_UpdateOrder(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	_, prodID, orderID := createActiveGroupBuyWithOrder(t, h)
+	_, prodID, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
 	resp, err := h.UpdateOrder(userCtx, connect.NewRequest(&v1.UpdateOrderRequest{
@@ -357,11 +371,12 @@ func TestGroupBuyHandler_UpdateOrder(t *testing.T) {
 }
 
 func TestGroupBuyHandler_UpdatePaymentInfo(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	_, _, orderID := createActiveGroupBuyWithOrder(t, h)
+	_, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
 	paidAt := time.Now()
@@ -401,11 +416,12 @@ func TestGroupBuyHandler_UpdatePaymentInfo(t *testing.T) {
 }
 
 func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	gbID, _, orderID := createActiveGroupBuyWithOrder(t, h)
+	gbID, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	// First submit payment info as user
 	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
@@ -448,11 +464,12 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 }
 
 func TestGroupBuyHandler_CancelOrder(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	gbID, _, orderID := createActiveGroupBuyWithOrder(t, h)
+	gbID, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
 	resp, err := h.CancelOrder(userCtx, connect.NewRequest(&v1.CancelOrderRequest{
@@ -481,11 +498,12 @@ func TestGroupBuyHandler_CancelOrder(t *testing.T) {
 }
 
 func TestGroupBuyHandler_CreateCategory(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "admin-1", int(user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
 	resp, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
 		Name:      "Electronics",
 		SpecNames: []string{"Color", "Size"},
@@ -499,11 +517,12 @@ func TestGroupBuyHandler_CreateCategory(t *testing.T) {
 }
 
 func TestGroupBuyHandler_ListCategories(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "admin-1", int(user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
 	if _, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
 		Name: "Cat 1",
 	})); err != nil {
@@ -525,11 +544,12 @@ func TestGroupBuyHandler_ListCategories(t *testing.T) {
 }
 
 func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "admin-1", int(user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
 
 	// Create
 	createResp, err := h.CreatePriceTemplate(ctx, connect.NewRequest(&v1.CreatePriceTemplateRequest{
@@ -602,11 +622,12 @@ func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 }
 
 func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	resp1, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 1"}))
 	resp2, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 2"}))
 
@@ -632,11 +653,12 @@ func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
 }
 
 func TestGroupBuyHandler_CreateOrder_Validation(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 
 	// Empty group_buy_id
 	_, err := h.CreateOrder(ctx, connect.NewRequest(&v1.CreateOrderRequest{

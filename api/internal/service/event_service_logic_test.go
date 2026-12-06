@@ -132,7 +132,7 @@ func TestEventService_Logic_UpdateStatus(t *testing.T) {
 
 	// 3. Manager Update -> Success
 	// Reset
-	// (the memory repo aliased reg to the stored row; postgres returns copies, so reset from the latest one)
+	// (the repository returns copies, so reset from the latest stored registration)
 	reg = upd
 	reg.PaymentStatus = event.PaymentStatusUnpaid
 	repo.UpdateRegistration(context.Background(), reg)

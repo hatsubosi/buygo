@@ -87,7 +87,6 @@ func TestGroupBuyService_CategoryAccessControl(t *testing.T) {
 	}
 
 	// Verify Sorting (AliceCat should be first if sorted by name)
-	// Memory repo implementation sorts by name
 	sort.Slice(cats, func(i, j int) bool {
 		return cats[i].Name < cats[j].Name
 	})

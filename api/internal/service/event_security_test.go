@@ -16,7 +16,7 @@ import (
 
 func TestEventService_Security(t *testing.T) {
 	db := pgtest.New(t)
-	repo := postgres.NewEventRepository(db) // Assuming memory repo exists or I need to check
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
 	// Contexts

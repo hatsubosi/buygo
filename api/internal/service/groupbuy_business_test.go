@@ -70,10 +70,10 @@ func TestBatchUpdateStatus_AccessControl(t *testing.T) {
 	_, _, err = svc.BatchUpdateStatus(userCtx, gb.ID, "", 2, 10)
 	assert.True(t, errors.Is(err, service.ErrPermissionDenied))
 
-	// Manager → success (memory repo stub returns 0,nil,nil)
+	// Manager → success (the group buy has no orders, so nothing is updated)
 	n, _, err := svc.BatchUpdateStatus(creatorCtx, gb.ID, "", 2, 10)
 	assert.NoError(t, err)
-	assert.Equal(t, int32(0), n) // Memory repo stub
+	assert.Equal(t, int32(0), n)
 }
 
 func TestBatchUpdateStatus_InvalidTarget(t *testing.T) {

@@ -9,18 +9,21 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
-	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestEventHandler_CreateEvent(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	ctx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	fixtures.User(t, db, "manager-1", user.UserRoleCreator)
 	start := time.Now().Add(1 * time.Hour)
 	end := time.Now().Add(24 * time.Hour)
 
@@ -43,14 +46,15 @@ func TestEventHandler_CreateEvent(t *testing.T) {
 }
 
 func TestEventHandler_RegisterEvent(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	resp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -79,11 +83,12 @@ func TestEventHandler_RegisterEvent(t *testing.T) {
 }
 
 func TestEventHandler_ListManagerEvents(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	managerCtx := domainAuth.NewContext(context.Background(), "manager-1", int(user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.UserRoleCreator))
 	createResp, err := h.CreateEvent(managerCtx, connect.NewRequest(&v1.CreateEventRequest{
 		Title:      "Event 1",
 		ManagerIds: []string{"manager-1"},
@@ -139,11 +144,12 @@ func createActiveEvent(t *testing.T, h *EventHandler, creatorCtx context.Context
 }
 
 func TestEventHandler_GetEvent(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	createResp, _ := h.CreateEvent(creatorCtx, connect.NewRequest(&v1.CreateEventRequest{
 		Title:     "Get Event Test",
 		StartTime: timestamppb.New(time.Now().Add(1 * time.Hour)),
@@ -166,7 +172,8 @@ func TestEventHandler_GetEvent(t *testing.T) {
 }
 
 func TestEventHandler_GetEvent_NotFound(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
@@ -176,8 +183,8 @@ func TestEventHandler_GetEvent_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for non-existent event")
 	}
-	// Memory repo returns a plain error (not service.ErrNotFound), so mapError
-	// falls through to CodeInternal. In production (Postgres), this would be CodeNotFound.
+	// A repository may return a plain error (not service.ErrNotFound), which
+	// mapError turns into CodeInternal; PostgreSQL gives CodeNotFound.
 	code := connect.CodeOf(err)
 	if code != connect.CodeNotFound && code != connect.CodeInternal {
 		t.Errorf("got error code %v, want CodeNotFound or CodeInternal", code)
@@ -185,11 +192,12 @@ func TestEventHandler_GetEvent_NotFound(t *testing.T) {
 }
 
 func TestEventHandler_UpdateEvent(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	start := time.Now().Add(1 * time.Hour)
 	end := time.Now().Add(24 * time.Hour)
 
@@ -216,14 +224,15 @@ func TestEventHandler_UpdateEvent(t *testing.T) {
 }
 
 func TestEventHandler_UpdateRegistration(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId:     eventID,
 		ContactInfo: "old contact",
@@ -264,14 +273,15 @@ func TestEventHandler_UpdateRegistration(t *testing.T) {
 }
 
 func TestEventHandler_UpdateRegistrationStatus(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -293,14 +303,15 @@ func TestEventHandler_UpdateRegistrationStatus(t *testing.T) {
 }
 
 func TestEventHandler_CancelRegistration(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -320,14 +331,15 @@ func TestEventHandler_CancelRegistration(t *testing.T) {
 }
 
 func TestEventHandler_GetMyRegistrations(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	_, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -345,14 +357,15 @@ func TestEventHandler_GetMyRegistrations(t *testing.T) {
 }
 
 func TestEventHandler_ListEventRegistrations(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -378,11 +391,12 @@ func TestEventHandler_ListEventRegistrations(t *testing.T) {
 }
 
 func TestEventHandler_ListEvents(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
 	_ = createActiveEvent(t, h, creatorCtx)
 
 	resp, err := h.ListEvents(context.Background(), connect.NewRequest(&v1.ListEventsRequest{

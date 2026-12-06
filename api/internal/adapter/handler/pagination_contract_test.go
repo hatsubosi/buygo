@@ -7,33 +7,41 @@ import (
 
 	"connectrpc.com/connect"
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
+	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
 		ID:        "gb-1",
 		Title:     "GB-1",
+		CreatorID: creator.ID,
 		Status:    groupbuy.GroupBuyStatusActive,
 		CreatedAt: now.Add(-1 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
 		ID:        "gb-2",
 		Title:     "GB-2",
+		CreatorID: creator.ID,
 		Status:    groupbuy.GroupBuyStatusActive,
 		CreatedAt: now.Add(-2 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
 		ID:        "gb-3",
 		Title:     "GB-3",
+		CreatorID: creator.ID,
 		Status:    groupbuy.GroupBuyStatusActive,
 		CreatedAt: now.Add(-3 * time.Hour),
 	})
@@ -81,7 +89,8 @@ func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
 }
 
 func TestGroupBuyHandler_ListGroupBuys_InvalidPageToken(t *testing.T) {
-	repo := memory.NewGroupBuyRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewGroupBuyRepository(db)
 	h := NewGroupBuyHandler(service.NewGroupBuyService(repo))
 
 	_, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{
@@ -97,26 +106,31 @@ func TestGroupBuyHandler_ListGroupBuys_InvalidPageToken(t *testing.T) {
 }
 
 func TestEventHandler_ListEvents_PaginationContract(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
+	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &event.Event{
 		ID:        "event-1",
 		Title:     "Event-1",
+		CreatorID: creator.ID,
 		Status:    event.EventStatusActive,
 		CreatedAt: now.Add(-1 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &event.Event{
 		ID:        "event-2",
 		Title:     "Event-2",
+		CreatorID: creator.ID,
 		Status:    event.EventStatusActive,
 		CreatedAt: now.Add(-2 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &event.Event{
 		ID:        "event-3",
 		Title:     "Event-3",
+		CreatorID: creator.ID,
 		Status:    event.EventStatusActive,
 		CreatedAt: now.Add(-3 * time.Hour),
 	})
@@ -150,7 +164,8 @@ func TestEventHandler_ListEvents_PaginationContract(t *testing.T) {
 }
 
 func TestEventHandler_ListEvents_InvalidPageToken(t *testing.T) {
-	repo := memory.NewEventRepository()
+	db := pgtest.New(t)
+	repo := postgres.NewEventRepository(db)
 	h := NewEventHandler(service.NewEventService(repo))
 
 	_, err := h.ListEvents(context.Background(), connect.NewRequest(&v1.ListEventsRequest{
