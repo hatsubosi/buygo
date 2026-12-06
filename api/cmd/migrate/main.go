@@ -46,6 +46,10 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	cfg.LogLevel, err = db.LogLevelFromEnv()
+	if err != nil {
+		return err
+	}
 	gormDB, err := db.Connect(cfg)
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)

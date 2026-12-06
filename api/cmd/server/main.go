@@ -66,6 +66,13 @@ func main() {
 		SSLMode:  envOrDefault("DB_SSLMODE", "disable"),
 	}
 
+	dbLogLevel, err := db.LogLevelFromEnv()
+	if err != nil {
+		slog.Error("Invalid database log configuration", "error", err)
+		os.Exit(1)
+	}
+	dbConfig.LogLevel = dbLogLevel
+
 	database, err := db.Connect(dbConfig)
 	if err != nil {
 		slog.Error("Failed to connect to database", "error", err)
@@ -161,7 +168,7 @@ func main() {
 	corsOrigin := envOrDefault("CORS_ORIGIN", "http://localhost:4200")
 	corsHandler := newCORS(corsOrigin)
 
-	rl := newRateLimiterFromEnv()
+	rl := newRateLimiterFromEnv(os.Getenv("BUYGO_TRUSTED_PROXY") == "true")
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           h2c.NewHandler(rl(securityHeaders(corsHandler.Handler(mux))), &http2.Server{}),

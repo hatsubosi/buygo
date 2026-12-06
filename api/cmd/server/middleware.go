@@ -1,9 +1,11 @@
 package main
 
 import (
+	"net"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,12 +36,22 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+const (
+	// idleTimeout is how long a client address may go unseen before the
+	// limiter forgets it.
+	idleTimeout = 10 * time.Minute
+	// sweepInterval is the minimum time between two sweeps of the table.
+	sweepInterval = time.Minute
+)
+
 // ipLimiter holds per-IP token buckets.
 type ipLimiter struct {
-	mu       sync.Mutex
-	limiters map[string]*tokenBucket
-	rps      float64
-	burst    int
+	mu        sync.Mutex
+	limiters  map[string]*tokenBucket
+	rps       float64
+	burst     int
+	now       func() time.Time
+	lastSweep time.Time
 }
 
 type tokenBucket struct {
@@ -47,10 +59,10 @@ type tokenBucket struct {
 	maxBurst float64
 	rps      float64
 	lastTime time.Time
+	lastSeen time.Time
 }
 
-func (b *tokenBucket) allow() bool {
-	now := time.Now()
+func (b *tokenBucket) allow(now time.Time) bool {
 	elapsed := now.Sub(b.lastTime).Seconds()
 	b.lastTime = now
 	b.tokens += elapsed * b.rps
@@ -64,44 +76,91 @@ func (b *tokenBucket) allow() bool {
 	return true
 }
 
-func newIPLimiter(rps float64, burst int) *ipLimiter {
+func newIPLimiter(rps float64, burst int, now func() time.Time) *ipLimiter {
 	return &ipLimiter{
-		limiters: make(map[string]*tokenBucket),
-		rps:      rps,
-		burst:    burst,
+		limiters:  make(map[string]*tokenBucket),
+		rps:       rps,
+		burst:     burst,
+		now:       now,
+		lastSweep: now(),
+	}
+}
+
+// size returns how many client addresses the table holds.
+func (l *ipLimiter) size() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.limiters)
+}
+
+// sweep removes addresses unseen for more than idleTimeout. The caller holds mu.
+func (l *ipLimiter) sweep(now time.Time) {
+	l.lastSweep = now
+	for ip, b := range l.limiters {
+		if now.Sub(b.lastSeen) > idleTimeout {
+			delete(l.limiters, ip)
+		}
 	}
 }
 
 func (l *ipLimiter) getLimiter(ip string) *tokenBucket {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	now := l.now()
+	if now.Sub(l.lastSweep) >= sweepInterval {
+		l.sweep(now)
+	}
 	if b, ok := l.limiters[ip]; ok {
+		b.lastSeen = now
 		return b
 	}
 	b := &tokenBucket{
 		tokens:   float64(l.burst),
 		maxBurst: float64(l.burst),
 		rps:      l.rps,
-		lastTime: time.Now(),
+		lastTime: now,
+		lastSeen: now,
 	}
 	l.limiters[ip] = b
 	return b
 }
 
+// clientIP returns the address to rate-limit by. With trustProxy it is the
+// rightmost X-Forwarded-For entry (the address the single reverse proxy saw;
+// entries to its left are client-forgeable); without it, or when that entry
+// is missing or empty, it is the connection address.
+func clientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		// The proxy appends to the last header line; earlier lines and the
+		// left entries come from the client and can be forged.
+		if lines := r.Header.Values("X-Forwarded-For"); len(lines) > 0 && lines[len(lines)-1] != "" {
+			parts := strings.Split(lines[len(lines)-1], ",")
+			if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
+				return last
+			}
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 // rateLimiter returns a middleware that rate-limits by client IP.
-func rateLimiter(rps float64, burst int) func(http.Handler) http.Handler {
-	limiter := newIPLimiter(rps, burst)
+func rateLimiter(rps float64, burst int, trustProxy bool) func(http.Handler) http.Handler {
+	return newRateLimiter(rps, burst, trustProxy, time.Now)
+}
+
+func newRateLimiter(rps float64, burst int, trustProxy bool, now func() time.Time) func(http.Handler) http.Handler {
+	limiter := newIPLimiter(rps, burst, now)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := r.RemoteAddr
-			// Strip port: "1.2.3.4:5678" → "1.2.3.4"
-			for i := len(ip) - 1; i >= 0; i-- {
-				if ip[i] == ':' {
-					ip = ip[:i]
-					break
-				}
-			}
-			if !limiter.getLimiter(ip).allow() {
+			b := limiter.getLimiter(clientIP(r, trustProxy))
+			limiter.mu.Lock()
+			ok := b.allow(now())
+			limiter.mu.Unlock()
+			if !ok {
 				http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
 				return
 			}
@@ -111,7 +170,7 @@ func rateLimiter(rps float64, burst int) func(http.Handler) http.Handler {
 }
 
 // newRateLimiterFromEnv reads RATE_LIMIT_RPS and RATE_LIMIT_BURST env vars.
-func newRateLimiterFromEnv() func(http.Handler) http.Handler {
+func newRateLimiterFromEnv(trustProxy bool) func(http.Handler) http.Handler {
 	rps := 100.0
 	burst := 200
 	if v := os.Getenv("RATE_LIMIT_RPS"); v != "" {
@@ -124,5 +183,5 @@ func newRateLimiterFromEnv() func(http.Handler) http.Handler {
 			burst = n
 		}
 	}
-	return rateLimiter(rps, burst)
+	return rateLimiter(rps, burst, trustProxy)
 }
