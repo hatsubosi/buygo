@@ -40,16 +40,15 @@ func TestNew_StartsEachTestWithEmptyTables(t *testing.T) {
 
 func TestNew_KeepsGooseVersionTable(t *testing.T) {
 	db := pgtest.New(t)
-	require.NoError(t, db.Exec(`CREATE TABLE IF NOT EXISTS goose_db_version (
-		id serial PRIMARY KEY, version_id bigint NOT NULL, is_applied boolean NOT NULL)`).Error)
-	require.NoError(t, db.Exec(`INSERT INTO goose_db_version (version_id, is_applied) VALUES (1, true)`).Error)
+	var before int64
+	require.NoError(t, db.Raw(`SELECT count(*) FROM goose_db_version`).Scan(&before).Error)
+	require.Positive(t, before, "migrations should have recorded their versions")
 
 	db = pgtest.New(t)
 
-	var n int64
-	require.NoError(t, db.Raw(`SELECT count(*) FROM goose_db_version`).Scan(&n).Error)
-	assert.Equal(t, int64(1), n)
-	require.NoError(t, db.Exec(`DROP TABLE goose_db_version`).Error)
+	var after int64
+	require.NoError(t, db.Raw(`SELECT count(*) FROM goose_db_version`).Scan(&after).Error)
+	assert.Equal(t, before, after)
 }
 
 func TestNew_PoolAllowsAtLeast20Connections(t *testing.T) {

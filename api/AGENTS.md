@@ -12,6 +12,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 - Build: `go build -buildvcs=false ./...`
 - Tests: `go test ./...` · with coverage: `go test -race -coverprofile=coverage.out ./...`
 - Coverage gate: `scripts/check-coverage.sh`
+- Migrations: `go run ./cmd/migrate up|down|status` (reads the server's `DB_*`
+  variables; `DB_PASSWORD` must be set). New ones go in `migrations/` as
+  `NNNNN_name.sql`; never edit a committed one. The server does not migrate.
 - Auth-policy codegen: `go generate ./internal/adapter/interceptor/` (runs
   `scripts/gen_auth_policy.go`; writes `auth_policy_generated.go`).
 - Local database: `docker compose up -d db` (Postgres 18 on :5432), stop with

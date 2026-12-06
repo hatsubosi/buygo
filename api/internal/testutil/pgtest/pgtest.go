@@ -27,7 +27,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/migrations"
 )
 
 const (
@@ -36,7 +36,7 @@ const (
 	// connections at once; PostgreSQL's default max_connections is 100.
 	maxOpenConns = 25
 	// gooseVersionTable is goose's bookkeeping table. Truncating it would make
-	// the next migration run think no table exists yet.
+	// a later migration run think no table exists yet.
 	gooseVersionTable = "goose_db_version"
 )
 
@@ -112,7 +112,7 @@ func start(ctx context.Context) (ctr *tcpostgres.PostgresContainer, db *gorm.DB,
 	sqlDB.SetMaxIdleConns(maxOpenConns)
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
-	if err := createTables(db); err != nil {
+	if err := createTables(ctx, db); err != nil {
 		return ctr, nil, fmt.Errorf("create tables: %w", err)
 	}
 	return ctr, db, nil
@@ -140,24 +140,14 @@ func checkExplicitDockerHost(ctx context.Context) error {
 	return nil
 }
 
-// createTables uses the same AutoMigrate list as cmd/server for now.
-// Work item 0-7 replaces this with the goose migrations.
-func createTables(db *gorm.DB) error {
-	return db.AutoMigrate(
-		&model.User{},
-		&model.GroupBuy{},
-		&model.Product{},
-		&model.ProductSpec{},
-		&model.Order{},
-		&model.OrderItem{},
-		&model.Event{},
-		&model.EventItem{},
-		&model.Registration{},
-		&model.RegistrationItem{},
-		&model.Category{},
-		&model.DiscountRule{},
-		&model.PriceTemplate{},
-	)
+// createTables builds the schema by running the embedded migrations, the
+// same way cmd/migrate does before a deployment.
+func createTables(ctx context.Context, db *gorm.DB) error {
+	sqlDB, err := db.DB()
+	if err != nil {
+		return err
+	}
+	return migrations.Up(ctx, sqlDB)
 }
 
 // New returns the package's database with every table emptied, so each test

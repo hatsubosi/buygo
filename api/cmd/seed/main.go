@@ -30,25 +30,7 @@ func main() {
 		log.Fatalf("Failed to connect: %v", err)
 	}
 
-	// Auto-migrate all models
-	if err := database.AutoMigrate(
-		&model.User{},
-		&model.GroupBuy{},
-		&model.Product{},
-		&model.ProductSpec{},
-		&model.Order{},
-		&model.OrderItem{},
-		&model.Event{},
-		&model.EventItem{},
-		&model.Registration{},
-		&model.RegistrationItem{},
-		&model.Category{},
-		&model.DiscountRule{},
-		&model.PriceTemplate{},
-	); err != nil {
-		log.Fatalf("AutoMigrate failed: %v", err)
-	}
-	log.Println("✅ Migration done")
+	// Tables must already exist: run `go run ./cmd/migrate up` first.
 
 	// ── Users ────────────────────────────────────────────────
 	// Mock token format: mock-token-<uid>

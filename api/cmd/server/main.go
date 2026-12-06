@@ -22,7 +22,6 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"
 	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -73,26 +72,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// 2. Migration
-	slog.Info("Running AutoMigrate...")
-	if err := database.AutoMigrate(
-		&model.User{},
-		&model.GroupBuy{},
-		&model.Product{},
-		&model.ProductSpec{},
-		&model.Order{},
-		&model.OrderItem{},
-		&model.Event{},
-		&model.EventItem{},
-		&model.Registration{},
-		&model.RegistrationItem{},
-		&model.Category{},
-		&model.DiscountRule{},
-		&model.PriceTemplate{},
-	); err != nil {
-		slog.Error("Failed to migrate database", "error", err)
-		os.Exit(1)
-	}
+	// 2. Migrations are not run here: deployments run `migrate up` first.
 
 	// 3. Infrastructure (Auth)
 	var tokenProvider *auth.FirebaseProvider

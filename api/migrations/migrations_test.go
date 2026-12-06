@@ -1,0 +1,120 @@
+package migrations_test
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/lib/pq"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+)
+
+func TestMain(m *testing.M) {
+	pgtest.Main(m)
+}
+
+// TestBaselineMigration_AllModelsRoundTrip checks that the schema built by
+// the migrations fits every GORM model: each model, with every column set,
+// can be inserted and read back unchanged.
+func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
+	db := pgtest.New(t)
+
+	at := time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC)
+	later := at.Add(time.Hour)
+
+	user := &model.User{ID: "u-1", Name: "Alice", Email: "alice@example.com", PhotoURL: "https://example.com/a.png", Role: 3, CreatedAt: at, UpdatedAt: later}
+	manager := &model.User{ID: "u-2", Name: "Bob", Email: "bob@example.com", Role: 2, CreatedAt: at, UpdatedAt: at}
+	groupBuy := &model.GroupBuy{
+		ID: "gb-1", Title: "Snacks", Description: "desc", CoverImage: "https://example.com/c.png", Status: 2,
+		ExchangeRate: 0.23, SourceCurrency: "JPY", RoundingMethod: 1, RoundingDigit: 2, CreatorID: user.ID,
+		ShippingConfigs: []*model.ShippingConfig{{ID: "s-1", Name: "Pickup", Type: 1, Price: 60}},
+		CreatedAt:       at, Deadline: &later,
+	}
+	product := &model.Product{
+		ID: "p-1", GroupBuyID: groupBuy.ID, Name: "Pocky", Description: "d", ImageURL: "https://example.com/p.png",
+		PriceOriginal: 300, ExchangeRate: 0.23, PriceFinal: 69, MaxQuantity: 10, RoundingMethod: 1, RoundingDigit: 0,
+	}
+	spec := &model.ProductSpec{ID: "ps-1", ProductID: product.ID, Name: "Chocolate"}
+	order := &model.Order{
+		ID: "o-1", GroupBuyID: groupBuy.ID, UserID: user.ID, TotalAmount: 138, PaymentStatus: 1, ContactInfo: "line:alice",
+		ShippingAddress: "Taipei", PaymentMethod: "transfer", PaymentAccountLast5: "12345", PaidAt: &later,
+		PaymentAmount: 138, ShippingMethodID: "s-1", ShippingFee: 60, Note: "n", CreatedAt: at,
+	}
+	orderItem := &model.OrderItem{ID: "oi-1", OrderID: order.ID, ProductID: product.ID, SpecID: spec.ID, Quantity: 2, Status: 3, ProductName: "Pocky", SpecName: "Chocolate", Price: 69}
+	event := &model.Event{
+		ID: "e-1", Title: "Workshop", Description: "d", CoverImage: "https://example.com/e.png", Status: 2,
+		StartTime: at, EndTime: later, RegistrationDeadline: at, Location: "Taipei", CreatorID: user.ID,
+		PaymentMethods: pq.StringArray{"cash", "transfer"}, AllowException: true,
+	}
+	eventItem := &model.EventItem{ID: "ei-1", EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: 1, MaxParticipants: 20, StartTime: &at, EndTime: &later, AllowMultiple: true}
+	discount := &model.DiscountRule{ID: "d-1", EventID: event.ID, MinQuantity: 2, MinDistinctItems: 1, DiscountAmount: 100}
+	registration := &model.Registration{ID: "r-1", EventID: event.ID, UserID: user.ID, Status: 1, PaymentStatus: 2, ContactInfo: "c", Notes: "n", TotalAmount: 900, DiscountApplied: 100}
+	registrationItem := &model.RegistrationItem{ID: "ri-1", RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2}
+	category := &model.Category{ID: "c-1", Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}}
+	template := &model.PriceTemplate{ID: "pt-1", Name: "JPY", SourceCurrency: "JPY", ExchangeRate: 0.23, RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
+
+	// Parents before children, so the foreign keys are satisfied.
+	for _, row := range []any{user, manager, groupBuy, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, category, template} {
+		require.NoError(t, db.Create(row).Error, "insert %T", row)
+	}
+
+	roundTrip(t, db, user, user.ID)
+	roundTrip(t, db, groupBuy, groupBuy.ID)
+	roundTrip(t, db, product, product.ID)
+	roundTrip(t, db, spec, spec.ID)
+	roundTrip(t, db, order, order.ID)
+	roundTrip(t, db, orderItem, orderItem.ID)
+	roundTrip(t, db, event, event.ID)
+	roundTrip(t, db, eventItem, eventItem.ID)
+	roundTrip(t, db, discount, discount.ID)
+	roundTrip(t, db, registration, registration.ID)
+	roundTrip(t, db, registrationItem, registrationItem.ID)
+	roundTrip(t, db, category, category.ID)
+	roundTrip(t, db, template, template.ID)
+
+	// The two many-to-many join tables.
+	require.NoError(t, db.Model(groupBuy).Association("Managers").Append(manager))
+	require.NoError(t, db.Model(event).Association("Managers").Append(manager))
+	var gbManagers, eventManagers []*model.User
+	require.NoError(t, db.Model(groupBuy).Association("Managers").Find(&gbManagers))
+	require.NoError(t, db.Model(event).Association("Managers").Find(&eventManagers))
+	require.Len(t, gbManagers, 1)
+	require.Len(t, eventManagers, 1)
+	assert.Equal(t, manager.ID, gbManagers[0].ID)
+	assert.Equal(t, manager.ID, eventManagers[0].ID)
+}
+
+// roundTrip reads the row with the given ID back into a new value of the same
+// type and requires it to equal want, comparing times by instant.
+func roundTrip[T any](t *testing.T, db *gorm.DB, want *T, id string) {
+	t.Helper()
+	got := new(T)
+	require.NoError(t, db.First(got, "id = ?", id).Error, "read back %T", want)
+	assert.Equal(t, normalized(want), normalized(got), "%T round trip", want)
+}
+
+// normalized returns a copy of v (a pointer to struct) with every time.Time
+// and *time.Time field converted to UTC, so values read from the database
+// compare equal to the ones written.
+func normalized[T any](v *T) T {
+	out := *v
+	rv := reflect.ValueOf(&out).Elem()
+	for i := range rv.NumField() {
+		f := rv.Field(i)
+		switch x := f.Interface().(type) {
+		case time.Time:
+			f.Set(reflect.ValueOf(x.UTC()))
+		case *time.Time:
+			if x != nil {
+				u := x.UTC()
+				f.Set(reflect.ValueOf(&u))
+			}
+		}
+	}
+	return out
+}
