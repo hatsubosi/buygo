@@ -1,5 +1,5 @@
-# Temporary: the two sub-repos are still separate git repositories.
-# Remove these two lines when their history is imported (build plan, stage 0).
+# Temporary: the old sub-repo folders still sit here; their history now lives
+# in api/ and web/. Remove these two lines after the developer deletes the old folders.
 /buygo-api/
 /buygo-web/
 
