@@ -324,7 +324,7 @@
                       type="number"
                       step="0.0001"
                       formControlName="exchangeRate"
-                      [placeholder]="form.get('exchangeRate')?.value"
+                      [placeholder]="form.get('exchangeRate')?.value ?? ''"
                       class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
                     />
 

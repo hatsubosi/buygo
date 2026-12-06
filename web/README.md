@@ -1,6 +1,6 @@
 # BuyGo Web
 
-Frontend for BuyGo — a group buying and event registration management platform. Built with Angular 21 and a Glassmorphism design system.
+Frontend for BuyGo — a group buying and event registration management platform. Built with Angular 22 and a Glassmorphism design system.
 
 ## Features
 
@@ -14,8 +14,8 @@ Frontend for BuyGo — a group buying and event registration management platform
 
 | Component | Technology |
 |-----------|-----------|
-| Framework | Angular 21 (Standalone Components) |
-| Language | TypeScript 5.9 |
+| Framework | Angular 22 (Standalone Components) |
+| Language | TypeScript 6.0 |
 | Styling | TailwindCSS 3.4 + SCSS |
 | API Client | ConnectRPC (Protobuf/TypeScript) |
 | State Management | Angular Signals + RxJS |
