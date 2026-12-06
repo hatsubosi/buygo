@@ -1,0 +1,10 @@
+version: v1
+breaking:
+  use:
+    - WIRE
+lint:
+  use:
+    - STANDARD
+  except:
+    - PACKAGE_DIRECTORY_MATCH
+    - ENUM_VALUE_PREFIX
