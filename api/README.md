@@ -47,8 +47,7 @@ buygo-api/
 │       ├── auth/              # Firebase auth provider
 │       └── db/                # Database connection
 ├── scripts/                   # CI/CD helper scripts
-├── Dockerfile                 # Multi-stage build (Go → Alpine)
-└── docker-compose.yml         # Full-stack local setup
+└── Dockerfile                 # Multi-stage build (server, migrate, seed → Alpine)
 ```
 
 ## Getting Started
@@ -84,22 +83,14 @@ cp .env.example .env
 
 ### Running Locally
 
-**Direct execution:**
+**Direct execution** (database from `../deploy/`, settings in `.env`):
 
 ```bash
-go run cmd/server/main.go
+go run ./cmd/migrate up && go run ./cmd/server
 ```
 
-**Docker Compose** (API + PostgreSQL + Web):
-
-```bash
-docker-compose up
-```
-
-This starts:
-- `buygo-db` — PostgreSQL 18 on port 5432
-- `buygo-api` — API server on port 8080
-- `buygo-web` — Frontend on port 4200
+**Full stack** (PostgreSQL + API + Caddy serving the web build on
+http://localhost:8000): see [../deploy/README.md](../deploy/README.md).
 
 ## API Documentation
 

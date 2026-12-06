@@ -17,11 +17,10 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
   `NNNNN_name.sql`; never edit a committed one. The server does not migrate.
 - Auth-policy codegen: `go generate ./internal/adapter/interceptor/` (runs
   `scripts/gen_auth_policy.go`; writes `auth_policy_generated.go`).
-- Local database: `docker compose up -d db` (Postgres 18 on :5432), stop with
-  `docker compose down`. The `api` and `web` services in `docker-compose.yml`
-  still point at the old layout; start only `db` until they are fixed. If `up`
-  fails because a container named `buygo-db` already exists (left by the old
-  repo), stop and ask the developer; do not remove it yourself.
+- Local database and full stack: `../deploy/` (see `../deploy/README.md`).
+  `docker compose -f ../deploy/docker-compose.yml up -d db` gives Postgres 18
+  on 127.0.0.1:5432 for `go run`; `up --build -d` runs db, migrate, API and
+  the Caddy proxy on :8000. Seed: `docker compose -f ../deploy/docker-compose.yml run --rm api seed`.
 - Proto codegen does NOT run here: it runs from the repo root, see
   `../.agents/skills/proto-change/SKILL.md`. Go plugins are version-locked by
   the `tool` block in `go.mod`.

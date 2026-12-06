@@ -16,11 +16,20 @@ import (
 func main() {
 	_ = godotenv.Load()
 
+	password := os.Getenv("DB_PASSWORD")
+	if password == "" {
+		log.Fatal("DB_PASSWORD is not set; set it in the environment or in .env")
+	}
+	logLevel, err := db.LogLevelFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
 	dbConfig := db.Config{
 		Host:     envOrDefault("DB_HOST", "localhost"),
 		Port:     envOrDefault("DB_PORT", "5432"),
 		User:     envOrDefault("DB_USER", "buygo"),
-		Password: envOrDefault("DB_PASSWORD", "local-dev-password"),
+		Password: password,
+		LogLevel: logLevel,
 		DBName:   envOrDefault("DB_NAME", "buygo"),
 		SSLMode:  envOrDefault("DB_SSLMODE", "disable"),
 	}

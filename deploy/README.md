@@ -1,0 +1,46 @@
+# deploy — 本機的「與正式相同的組合」
+
+`docker-compose.yml` 一個指令跑起 PostgreSQL 18、API 與反向代理（Caddy）。瀏覽器只開一個來源
+`http://localhost:8000`：
+
+| 路徑 | 去哪裡 |
+|---|---|
+| `/api/*` | API，**由反向代理去掉 `/api` 前綴**（API 本身把 Connect 服務掛在根路徑，例如 `/buygo.v1.GroupBuyService/ListGroupBuys`） |
+| `/auth/*` | API，路徑不變 |
+| 其他 | 前端的靜態檔；找不到的路徑回 `index.html`，讓前端路由處理 |
+
+選「反向代理去掉前綴」的原因：API 不需要知道自己被掛在哪裡；`ng serve` 的代理（`web/proxy.conf.json`）用同樣的規則，
+開發與正式的網址一致。
+
+## 啟動
+
+```bash
+cp deploy/.env.example deploy/.env      # 填 DB_PASSWORD 與 JWT_SECRET（openssl rand -base64 32）
+docker compose -f deploy/docker-compose.yml up --build -d
+docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範資料時
+```
+
+啟動順序：`db` 健康檢查通過 → `migrate`（`migrate up`，跑完就結束）→ `api` → `proxy`。
+`migrate` 失敗時 `api` 不會啟動，用 `docker compose -f deploy/docker-compose.yml logs migrate` 看原因。
+
+停止：`docker compose -f deploy/docker-compose.yml down`（資料留在 volume `buygo_db_data`；加 `-v` 會刪掉資料）。
+
+## 設定
+
+- 密碼與金鑰只放在 `deploy/.env`，不進版控（根目錄 `.gitignore` 忽略 `.env`）。
+- compose 會替 `migrate` 與 `api` 設 `DB_HOST=db`、`DB_PORT=5432`（compose 網路裡的主機名稱），`.env` 裡不用寫。
+- `api` 有設 `BUYGO_TRUSTED_PROXY=true`：前面剛好一層 Caddy，流量限制器取 `X-Forwarded-For` 最右邊的位址。
+- 請求大小上限 1 MiB（OR-18）：Caddy 對 `/api/*`、`/auth/*` 的請求本文超過 1048576 位元組回 413；
+  API 在每個 Connect handler 上也設 `connect.WithReadMaxBytes(1 << 20)`，超過回 `resource_exhausted`。
+
+## 前端開發（`ng serve`）
+
+資料庫照上面用 compose 跑（`db` 只在 `127.0.0.1:5432` 開放給本機），API 與前端在本機跑：
+
+```bash
+cd api && cp .env.example .env    # DB_PASSWORD 與 deploy/.env 相同，再填 JWT_SECRET
+go run ./cmd/migrate up && go run ./cmd/server
+cd web && npm start               # http://localhost:4200，/api 與 /auth 轉到 localhost:8080
+```
+
+前端的 `apiUrl` 在所有環境都是 `/api`，所以瀏覽器永遠只對同一個來源發請求。

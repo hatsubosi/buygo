@@ -1,5 +1,4 @@
 .git
 .env
 .env.*
-docker-compose.yml
 **/*_test.go

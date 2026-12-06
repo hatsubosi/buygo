@@ -1,0 +1,30 @@
+# One origin for the browser:
+#   /api/*  → the API, with the /api prefix removed (the API serves Connect at /)
+#   /auth/* → the API, path unchanged
+#   else    → the web build, with index.html as the fallback for app routes
+{
+	auto_https off
+}
+
+:80 {
+	handle_path /api/* {
+		# OR-18: 1 MiB per request (1048576 bytes); larger requests get 413.
+		request_body {
+			max_size 1048576
+		}
+		reverse_proxy api:8080
+	}
+
+	handle /auth/* {
+		request_body {
+			max_size 1048576
+		}
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

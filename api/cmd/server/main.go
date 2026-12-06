@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"connectrpc.com/connect"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
@@ -33,12 +32,12 @@ func main() {
 	_ = godotenv.Load()
 
 	port := envOrDefault("PORT", "8080")
-	appEnv := envOrDefault("APP_ENV", "development")
+	appEnv := os.Getenv("APP_ENV")
 
 	dbPassword := os.Getenv("DB_PASSWORD")
 	jwtSecret := os.Getenv("JWT_SECRET")
 
-	if appEnv == "production" {
+	if !isDevelopment(appEnv) {
 		if dbPassword == "" {
 			slog.Error("DB_PASSWORD is required in production")
 			os.Exit(1)
@@ -85,7 +84,7 @@ func main() {
 	var tokenProvider *auth.FirebaseProvider
 	firebaseCreds := os.Getenv("FIREBASE_CREDENTIALS_JSON")
 
-	if appEnv == "production" {
+	if !isDevelopment(appEnv) {
 		if firebaseCreds == "" {
 			slog.Error("FIREBASE_CREDENTIALS_JSON is required in production")
 			os.Exit(1)
@@ -136,15 +135,15 @@ func main() {
 	mux := http.NewServeMux()
 
 	path, handler := buygov1connect.NewAuthServiceHandler(authHandler,
-		connect.WithInterceptors(authInterceptor.NewUnaryInterceptor()))
+		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewGroupBuyServiceHandler(groupBuyHandler,
-		connect.WithInterceptors(authInterceptor.NewUnaryInterceptor()))
+		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewEventServiceHandler(eventHandler,
-		connect.WithInterceptors(authInterceptor.NewUnaryInterceptor()))
+		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
 	// 9. Health Check

@@ -1,0 +1,62 @@
+# Local stack that matches production: PostgreSQL 18, the API and a Caddy
+# reverse proxy that also serves the web build. See deploy/README.md.
+
+name: buygo
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-buygo}
+      POSTGRES_DB: ${DB_NAME:-buygo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+    # Only on this machine, for running the API with `go run` (see README);
+    # the stack itself does not need it.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Applies pending migrations, then exits. The API starts only after it succeeds.
+  migrate:
+    build: ../api
+    command: ["migrate", "up"]
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ../api
+    command: ["server"]
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      # Exactly one reverse proxy (Caddy) sits in front of the API.
+      BUYGO_TRUSTED_PROXY: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  proxy:
+    build:
+      context: ../web
+      dockerfile: ../deploy/proxy.Dockerfile
+    ports:
+      - "8000:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api
+
+volumes:
+  db_data:

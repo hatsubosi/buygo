@@ -10,3 +10,6 @@
 .DS_Store
 .cache/
 .vscode/
+
+# Local secrets (deploy/.env, api/.env); the *.env.example files are committed.
+.env
