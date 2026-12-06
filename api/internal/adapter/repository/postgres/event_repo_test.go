@@ -2,37 +2,18 @@ package postgres
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 )
 
-func newEventTestDB(t *testing.T) *gorm.DB {
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_"))
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
-	require.NoError(t, err)
-
-	require.NoError(t, db.AutoMigrate(
-		&model.User{},
-		&model.Event{},
-		&model.EventItem{},
-		&model.DiscountRule{},
-		&model.Registration{},
-		&model.RegistrationItem{},
-	))
-	return db
-}
-
 func TestEventRepository_UpdateManagers(t *testing.T) {
-	db := newEventTestDB(t)
+	db := pgtest.New(t)
 	repo := NewEventRepository(db)
 	ctx := context.Background()
 

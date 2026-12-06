@@ -3,35 +3,17 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
-
-func newGroupBuyTestDB(t *testing.T) *gorm.DB {
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_"))
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
-	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(
-		&model.User{},
-		&model.GroupBuy{},
-		&model.Product{},
-		&model.ProductSpec{},
-		&model.Order{},
-		&model.OrderItem{},
-		&model.Category{},
-		&model.PriceTemplate{},
-	))
-	return db
-}
 
 // seedUser inserts a User record to satisfy foreign key constraints.
 func seedUser(t *testing.T, db *gorm.DB, id, name, email string) {
@@ -67,7 +49,7 @@ func seedGroupBuy(t *testing.T, repo *GroupBuyRepository, ctx context.Context, g
 // ---------------------------------------------------------------------------
 
 func TestGroupBuyRepository_OrderCRUD(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 
@@ -152,7 +134,7 @@ func TestGroupBuyRepository_OrderCRUD(t *testing.T) {
 }
 
 func TestGroupBuyRepository_BatchUpdateOrderItemStatus_FIFOAndSplit(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 
@@ -248,7 +230,7 @@ func TestGroupBuyRepository_BatchUpdateOrderItemStatus_FIFOAndSplit(t *testing.T
 // ---------------------------------------------------------------------------
 
 func TestGroupBuyRepository_CategoryCRUD(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 
@@ -279,7 +261,7 @@ func TestGroupBuyRepository_CategoryCRUD(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 
@@ -330,7 +312,7 @@ func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestGroupBuyRepository_ProductManagement(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 
@@ -381,8 +363,27 @@ func TestGroupBuyRepository_ProductManagement(t *testing.T) {
 // Test: Pagination
 // ---------------------------------------------------------------------------
 
+func TestGroupBuyRepository_DeleteProduct_OtherGroupBuysProductIsUntouched(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewGroupBuyRepository(db)
+	ctx := context.Background()
+
+	seedUser(t, db, "u1", "User 1", "u1@test.com")
+	seedGroupBuy(t, repo, ctx, "gb1", "u1")
+	seedGroupBuy(t, repo, ctx, "gb2", "u1")
+
+	// gb2's product, deleted through gb1: nothing may change.
+	_ = repo.DeleteProduct(ctx, "gb1", "gb2-prod")
+
+	var products, specs int64
+	require.NoError(t, db.Model(&model.Product{}).Where("id = ?", "gb2-prod").Count(&products).Error)
+	require.NoError(t, db.Model(&model.ProductSpec{}).Where("product_id = ?", "gb2-prod").Count(&specs).Error)
+	assert.Equal(t, int64(1), products)
+	assert.Equal(t, int64(1), specs, "specs of another group buy's product must not be deleted")
+}
+
 func TestGroupBuyRepository_Pagination(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 
@@ -421,7 +422,7 @@ func TestGroupBuyRepository_Pagination(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestGroupBuyRepository_NotFound(t *testing.T) {
-	db := newGroupBuyTestDB(t)
+	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
 

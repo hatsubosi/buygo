@@ -15,7 +15,6 @@ type UserRepository struct {
 }
 
 func NewUserRepository(db *gorm.DB) *UserRepository {
-	// AutoMigrate is usually done at startup, but ensuring here or in main
 	return &UserRepository{db: db}
 }
 

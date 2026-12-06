@@ -176,7 +176,14 @@ func (r *GroupBuyRepository) DeleteProduct(ctx context.Context, groupBuyID, prod
 			return errors.New("cannot delete product: existing orders found")
 		}
 
-		// 2. Delete product (cascade will handle specs)
+		// 2. Delete the specs first: fk_products_specs has no ON DELETE CASCADE.
+		// Only when the product belongs to this group buy.
+		owned := tx.Model(&model.Product{}).Select("id").Where("id = ? AND group_buy_id = ?", productID, groupBuyID)
+		if err := tx.Where("product_id IN (?)", owned).Delete(&model.ProductSpec{}).Error; err != nil {
+			return err
+		}
+
+		// 3. Delete the product
 		return tx.Where("id = ? AND group_buy_id = ?", productID, groupBuyID).Delete(&model.Product{}).Error
 	})
 }

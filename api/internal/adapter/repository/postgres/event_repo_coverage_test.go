@@ -6,18 +6,24 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestEventRepository_Comprehensive(t *testing.T) {
-	db := newEventTestDB(t)
+	db := pgtest.New(t)
 	repo := NewEventRepository(db)
 	ctx := context.Background()
+
+	// The events and registrations tables have foreign keys to users.
+	seedUser(t, db, "creator-1", "Creator", "creator-1@test.com")
+	seedUser(t, db, "user-1", "User", "user-1@test.com")
 
 	// 1. Create Event
 	e := &event.Event{
 		ID:        "evt-1",
+		CreatorID: "creator-1",
 		Title:     "Event 1",
 		Status:    event.EventStatusActive,
 		StartTime: time.Now(),
@@ -64,12 +70,14 @@ func TestEventRepository_Comprehensive(t *testing.T) {
 }
 
 func TestEventRepository_ListFilters(t *testing.T) {
-	db := newEventTestDB(t)
+	db := pgtest.New(t)
 	repo := NewEventRepository(db)
 	ctx := context.Background()
 
-	_ = repo.Create(ctx, &event.Event{ID: "active", Status: event.EventStatusActive, CreatorID: "c1"})
-	_ = repo.Create(ctx, &event.Event{ID: "draft", Status: event.EventStatusDraft, CreatorID: "c1"})
+	// events.creator_id has a foreign key to users, so the creator must exist.
+	seedUser(t, db, "c1", "Creator", "c1@test.com")
+	require.NoError(t, repo.Create(ctx, &event.Event{ID: "active", Status: event.EventStatusActive, CreatorID: "c1"}))
+	require.NoError(t, repo.Create(ctx, &event.Event{ID: "draft", Status: event.EventStatusDraft, CreatorID: "c1"}))
 
 	t.Run("SysAdmin", func(t *testing.T) {
 		res, _ := repo.List(ctx, 10, 0, "admin", true, false)

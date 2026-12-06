@@ -7,28 +7,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 func TestGroupBuyRepositoryIntegration(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test in short mode")
-	}
-
-	_, db := setupPostgresContainer(t)
-	// Ensure groupbuy models are migrated
-	err := db.AutoMigrate(
-		&model.User{},
-		&model.GroupBuy{},
-		&model.Product{},
-		&model.ProductSpec{},
-		&model.Order{},
-		&model.OrderItem{},
-		&model.Category{},
-	)
-	require.NoError(t, err)
+	db := pgtest.New(t)
 
 	userRepo := NewUserRepository(db)
 	repo := NewGroupBuyRepository(db)
@@ -39,7 +24,7 @@ func TestGroupBuyRepositoryIntegration(t *testing.T) {
 	creator := &user.User{ID: "creator-1", Name: "Creator", Email: "creator1@test.com"}
 	manager := &user.User{ID: "manager-1", Name: "Manager", Email: "manager1@test.com"}
 
-	err = userRepo.Create(ctx, admin)
+	err := userRepo.Create(ctx, admin)
 	require.NoError(t, err)
 	err = userRepo.Create(ctx, creator)
 	require.NoError(t, err)

@@ -3,63 +3,16 @@ package postgres
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
-	gormpostgres "gorm.io/driver/postgres"
-	"gorm.io/gorm"
 
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
-func setupPostgresContainer(t *testing.T) (*tcpostgres.PostgresContainer, *gorm.DB) {
-	ctx := context.Background()
-
-	dbName := "buygo_test"
-	dbUser := "user"
-	dbPassword := "password"
-
-	postgresContainer, err := tcpostgres.RunContainer(ctx,
-		testcontainers.WithImage("postgres:15-alpine"),
-		tcpostgres.WithDatabase(dbName),
-		tcpostgres.WithUsername(dbUser),
-		tcpostgres.WithPassword(dbPassword),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).
-				WithStartupTimeout(5*time.Second)),
-	)
-	require.NoError(t, err)
-
-	connStr, err := postgresContainer.ConnectionString(ctx, "sslmode=disable")
-	require.NoError(t, err)
-
-	db, err := gorm.Open(gormpostgres.Open(connStr), &gorm.Config{})
-	require.NoError(t, err)
-
-	err = db.AutoMigrate(&model.User{})
-	require.NoError(t, err)
-
-	t.Cleanup(func() {
-		if err := postgresContainer.Terminate(ctx); err != nil {
-			t.Fatalf("failed to terminate container: %s", err)
-		}
-	})
-
-	return postgresContainer, db
-}
-
 func TestUserRepositoryIntegration(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test in short mode")
-	}
-
-	_, db := setupPostgresContainer(t)
+	db := pgtest.New(t)
 	repo := NewUserRepository(db)
 	ctx := context.Background()
 
