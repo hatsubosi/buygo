@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	v1 "github.com/hatsubosi/buygo-api/api/v1"
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo-api/internal/domain/event"
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo-api/internal/service"
+	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {

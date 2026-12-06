@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/memory"
-	"github.com/hatsubosi/buygo-api/internal/domain/auth"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // Mock Provider

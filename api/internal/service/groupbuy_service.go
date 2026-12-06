@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // GroupBuyService manages the group buy lifecycle.

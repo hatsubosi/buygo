@@ -7,13 +7,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/hatsubosi/buygo-api/api/v1"
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/memory"
-	domainAuth "github.com/hatsubosi/buygo-api/internal/domain/auth"
-	"github.com/hatsubosi/buygo-api/internal/domain/event"
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
-	"github.com/hatsubosi/buygo-api/internal/service"
+	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {

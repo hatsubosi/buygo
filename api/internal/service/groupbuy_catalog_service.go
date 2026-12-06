@@ -5,8 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // AddProduct adds a new product to an existing group buy (manager only).

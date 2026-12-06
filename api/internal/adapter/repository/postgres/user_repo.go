@@ -6,8 +6,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/postgres/model"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 type UserRepository struct {

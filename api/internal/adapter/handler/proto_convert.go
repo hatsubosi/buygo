@@ -4,10 +4,10 @@ import (
 	"math"
 	"time"
 
-	v1 "github.com/hatsubosi/buygo-api/api/v1"
-	"github.com/hatsubosi/buygo-api/internal/domain/event"
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

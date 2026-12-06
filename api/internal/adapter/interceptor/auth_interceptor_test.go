@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"github.com/hatsubosi/buygo-api/api/v1/buygov1connect"
-	"github.com/hatsubosi/buygo-api/internal/domain/auth"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/api/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/emptypb"

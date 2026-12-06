@@ -9,8 +9,8 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/lib/pq"
 
-	"github.com/hatsubosi/buygo-api/internal/adapter/db"
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/adapter/db"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 )
 
 func main() {

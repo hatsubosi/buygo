@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/memory"
-	dauth "github.com/hatsubosi/buygo-api/internal/domain/auth"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	dauth "github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.T) {

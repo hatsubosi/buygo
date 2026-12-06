@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package buygo.v1;
 
-option go_package = "github.com/hatsubosi/buygo-api/api/v1;buygov1";
+option go_package = "github.com/hatsubosi/buygo/api/api/v1;buygov1";
 
 // User roles for role-based access control.
 enum UserRole {

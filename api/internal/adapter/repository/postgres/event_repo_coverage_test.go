@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hatsubosi/buygo-api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

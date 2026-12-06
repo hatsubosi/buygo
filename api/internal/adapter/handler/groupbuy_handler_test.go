@@ -8,11 +8,11 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	v1 "github.com/hatsubosi/buygo-api/api/v1"
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/memory"
-	domainAuth "github.com/hatsubosi/buygo-api/internal/domain/auth"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
-	"github.com/hatsubosi/buygo-api/internal/service"
+	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/memory"
+	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {

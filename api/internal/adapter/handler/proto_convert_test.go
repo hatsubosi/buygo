@@ -4,9 +4,9 @@ import (
 	"math"
 	"testing"
 
-	v1 "github.com/hatsubosi/buygo-api/api/v1"
-	"github.com/hatsubosi/buygo-api/internal/domain/event"
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
+	v1 "github.com/hatsubosi/buygo/api/api/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
 func TestSafeIntToInt32(t *testing.T) {

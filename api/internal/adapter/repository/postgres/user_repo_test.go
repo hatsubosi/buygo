@@ -13,8 +13,8 @@ import (
 	gormpostgres "gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/postgres/model"
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 func setupPostgresContainer(t *testing.T) (*tcpostgres.PostgresContainer, *gorm.DB) {

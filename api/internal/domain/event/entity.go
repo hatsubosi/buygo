@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 type EventStatus int

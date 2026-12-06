@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hatsubosi/buygo-api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 func TestUserRepository(t *testing.T) {

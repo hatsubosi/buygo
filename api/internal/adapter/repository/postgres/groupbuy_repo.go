@@ -8,9 +8,9 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/google/uuid"
-	"github.com/hatsubosi/buygo-api/internal/adapter/repository/postgres/model"
-	"github.com/hatsubosi/buygo-api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo-api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 type GroupBuyRepository struct {
