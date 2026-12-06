@@ -1,14 +1,18 @@
-name: CI
+name: Frontend
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
+    paths: ['web/**', 'proto/**', '.github/workflows/frontend.yml']
   pull_request:
-    branches: [main, dev]
+    paths: ['web/**', 'proto/**', '.github/workflows/frontend.yml']
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
 
@@ -16,12 +20,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
       - name: Check formatting
         run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
 
       - name: Audit dependencies
         run: npm audit --omit=dev --audit-level=high
@@ -42,4 +50,4 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build -t buygo-web .
+        run: docker build -t buygo-web web

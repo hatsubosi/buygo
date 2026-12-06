@@ -1,0 +1,75 @@
+name: Proto
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.gen.yaml'
+      - 'buf.gen.doc.yaml'
+      - 'scripts/check-generated.sh'
+      - '.github/workflows/proto.yml'
+      # Generated outputs: a hand edit without a proto change must fail the drift check.
+      - 'api/gen/**'
+      - 'api/docs/api.md'
+      - 'api/internal/adapter/interceptor/auth_policy_generated.go'
+      - 'api/scripts/gen_auth_policy.go'
+      - 'web/src/app/core/api/gen/**'
+  pull_request:
+    paths:
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.gen.yaml'
+      - 'buf.gen.doc.yaml'
+      - 'scripts/check-generated.sh'
+      - '.github/workflows/proto.yml'
+      - 'api/gen/**'
+      - 'api/docs/api.md'
+      - 'api/internal/adapter/interceptor/auth_policy_generated.go'
+      - 'api/scripts/gen_auth_policy.go'
+      - 'web/src/app/core/api/gen/**'
+
+jobs:
+  buf-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # buf breaking is off until stage 7. push/archive default to on for push
+      # and delete events and would need a BSR token; this repo does not use the BSR.
+      - uses: bufbuild/buf-action@v1
+        with:
+          lint: true
+          breaking: false
+          format: false
+          push: false
+          archive: false
+
+  generated-no-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Only installs buf for scripts/check-generated.sh; runs no checks.
+      - uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+
+      - name: Install web dependencies (TypeScript buf plugins)
+        run: npm ci
+        working-directory: web
+
+      - name: Generated code has no drift
+        run: bash scripts/check-generated.sh
