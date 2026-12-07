@@ -20,6 +20,10 @@ docker compose -f deploy/docker-compose.yml up --build -d
 docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範資料時
 ```
 
+`seed` 用假登入的方式建立一位系統管理員（`admin`）、兩位主辦人（`organizer1`、`organizer2`）、五位使用者（`user1`–`user5`），
+並印出各自的登入網址 `<BUYGO_SITE_ORIGIN>/auth/dev/login?name=<名稱>&role=<角色>`（網址一定要帶 `role`，假登入每次都會設定角色）。
+這些網址只在 `APP_ENV=development` 且 `BUYGO_DEV_LOGIN=true` 時有用。重複執行不會重複建立資料。
+
 啟動順序：`db` 健康檢查通過 → `migrate`（`migrate up`，跑完就結束）→ `api` → `proxy`。
 `migrate` 失敗時 `api` 不會啟動，用 `docker compose -f deploy/docker-compose.yml logs migrate` 看原因。
 

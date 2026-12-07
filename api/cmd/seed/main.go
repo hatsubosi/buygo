@@ -1,19 +1,34 @@
+// Command seed fills an empty, migrated database with demo data. It runs one
+// function per stage (seedUsers, then the legacy group-buy data until stage 2
+// replaces it) and can be run again: every step reuses what it made before.
+//
+// Users come only from seedUsers, through the dev login service, so each one
+// can be logged in with the fake login (A-13).
 package main
 
 import (
+	"context"
+	"fmt"
+	"io"
 	"log"
+	"log/slog"
 	"os"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/lib/pq"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	_ = godotenv.Load()
 
 	password := os.Getenv("DB_PASSWORD")
@@ -24,7 +39,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	dbConfig := db.Config{
+	database, err := db.Connect(db.Config{
 		Host:     envOrDefault("DB_HOST", "localhost"),
 		Port:     envOrDefault("DB_PORT", "5432"),
 		User:     envOrDefault("DB_USER", "buygo"),
@@ -32,39 +47,90 @@ func main() {
 		LogLevel: logLevel,
 		DBName:   envOrDefault("DB_NAME", "buygo"),
 		SSLMode:  envOrDefault("DB_SSLMODE", "disable"),
-	}
-
-	database, err := db.Connect(dbConfig)
+	})
 	if err != nil {
 		log.Fatalf("Failed to connect: %v", err)
 	}
-
 	// Tables must already exist: run `go run ./cmd/migrate up` first.
-
-	// ── Users ────────────────────────────────────────────────
-	//   admin  → sysadmin
-	//   mgr    → organizer
-	//   user1  → user
-	// There is no way to log in as them until work item 1-4 adds the dev login.
-	users := []model.User{
-		{ID: seedID("admin"), Email: ptr("admin@example.com"), DisplayName: "Admin User", Role: "sysadmin"},
-		{ID: seedID("mgr"), Email: ptr("mgr@example.com"), DisplayName: "Manager Chan", Role: "organizer"},
-		{ID: seedID("user1"), Email: ptr("user1@example.com"), DisplayName: "Test User", Role: "user"},
+	if err := run(context.Background(), database, siteOrigin(), os.Stdout); err != nil {
+		log.Fatalf("seed failed: %v", err)
 	}
-	for _, u := range users {
+}
 
-		var existing model.User
-		if database.Where("id = ?", u.ID).First(&existing).Error != nil {
-			if err := database.Create(&u).Error; err != nil {
-				log.Fatalf("Failed to create user %s: %v", u.ID, err)
-			}
-			log.Printf("Created user: %s (%s)", u.DisplayName, *u.Email)
-		} else {
-			database.Model(&existing).Updates(map[string]any{"role": u.Role, "display_name": u.DisplayName})
-			log.Printf("Updated user: %s", *u.Email)
+// siteOrigin is where the browser reaches the site: BUYGO_SITE_ORIGIN, else
+// the server's development default (cmd/server siteOriginFromEnv).
+func siteOrigin() string {
+	if v := os.Getenv("BUYGO_SITE_ORIGIN"); v != "" {
+		return v
+	}
+	return "http://localhost:" + envOrDefault("PORT", "8080")
+}
+
+// run seeds database stage by stage and prints how to log in as each user.
+func run(ctx context.Context, database *gorm.DB, origin string, stdout io.Writer) error {
+	users, err := seedUsers(ctx, database, origin, stdout)
+	if err != nil {
+		return fmt.Errorf("seed users: %w", err)
+	}
+	// Legacy group-buy, product, order and event rows, written straight to
+	// the tables until stage 2 replaces them with seedGroupBuys.
+	if err := seedLegacy(database, users.organizers[0], users.buyers[0], stdout); err != nil {
+		return fmt.Errorf("seed legacy data: %w", err)
+	}
+	_, err = fmt.Fprintln(stdout, "Seed completed.")
+	return err
+}
+
+type seededUsers struct {
+	admin      string
+	organizers []string
+	buyers     []string
+}
+
+type devUser struct {
+	name string
+	role user.Role
+}
+
+// seedUsers makes 1 sysadmin, 2 organizers and 5 users through the dev login
+// service, and prints their login URLs. The URL carries the role because the
+// dev login sets the role on every call.
+func seedUsers(ctx context.Context, database *gorm.DB, origin string, stdout io.Writer) (*seededUsers, error) {
+	dev := service.NewDevLoginService(postgres.NewUserRepository(database), postgres.NewIdentityRepository(database), time.Now)
+	plan := []devUser{
+		{"admin", user.RoleSysAdmin},
+		{"organizer1", user.RoleOrganizer},
+		{"organizer2", user.RoleOrganizer},
+		{"user1", user.RoleUser},
+		{"user2", user.RoleUser},
+		{"user3", user.RoleUser},
+		{"user4", user.RoleUser},
+		{"user5", user.RoleUser},
+	}
+	out := &seededUsers{}
+	fmt.Fprintln(stdout, "Users (log in with the fake login):")
+	for _, p := range plan {
+		u, err := dev.Login(ctx, p.name, p.role)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p.name, err)
 		}
+		switch p.role {
+		case user.RoleSysAdmin:
+			out.admin = u.ID
+		case user.RoleOrganizer:
+			out.organizers = append(out.organizers, u.ID)
+		default:
+			out.buyers = append(out.buyers, u.ID)
+		}
+		fmt.Fprintf(stdout, "  %-10s %-9s %s/auth/dev/login?name=%s&role=%s\n", p.name, p.role, origin, p.name, p.role)
 	}
+	fmt.Fprintln(stdout, "The server needs APP_ENV=development and BUYGO_DEV_LOGIN=true for these URLs to work.")
+	return out, nil
+}
 
+// seedLegacy keeps the old demo group-buys, products, one order and one event.
+// organizer and buyer are the IDs of users made by seedUsers.
+func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) error {
 	// ── GroupBuys ────────────────────────────────────────────
 	deadline := time.Now().Add(30 * 24 * time.Hour)
 
@@ -74,7 +140,7 @@ func main() {
 			Title:          "日本零食団購",
 			Description:    "精選日本零食，包含各種限定口味。費用以到貨時匯率結算。",
 			Status:         2, // Active
-			CreatorID:      seedID("mgr"),
+			CreatorID:      organizer,
 			ExchangeRate:   0.22,
 			SourceCurrency: "JPY",
 			RoundingMethod: 1, // ROUND_DOWN
@@ -90,7 +156,7 @@ func main() {
 			Title:          "韓國泡麵特賣",
 			Description:    "韓國直送各大品牌泡麵，數量有限。",
 			Status:         2, // Active
-			CreatorID:      seedID("mgr"),
+			CreatorID:      organizer,
 			ExchangeRate:   1,
 			SourceCurrency: "TWD",
 			Deadline:       &deadline,
@@ -103,11 +169,11 @@ func main() {
 		var existing model.GroupBuy
 		if database.Where("id = ?", gb.ID).First(&existing).Error != nil {
 			if err := database.Create(&gb).Error; err != nil {
-				log.Fatalf("Failed to create groupBuy %s: %v", gb.ID, err)
+				return fmt.Errorf("create groupBuy %s: %w", gb.ID, err)
 			}
-			log.Printf("Created groupBuy: %s", gb.Title)
+			fmt.Fprintf(stdout, "Created groupBuy: %s\n", gb.Title)
 		} else {
-			log.Printf("GroupBuy already exists: %s", gb.Title)
+			fmt.Fprintf(stdout, "GroupBuy already exists: %s\n", gb.Title)
 		}
 	}
 
@@ -167,11 +233,11 @@ func main() {
 		var existing model.Product
 		if database.Where("id = ?", p.ID).First(&existing).Error != nil {
 			if err := database.Create(&p).Error; err != nil {
-				log.Fatalf("Failed to create product %s: %v", p.ID, err)
+				return fmt.Errorf("create product %s: %w", p.ID, err)
 			}
-			log.Printf("Created product: %s", p.Name)
+			fmt.Fprintf(stdout, "Created product: %s\n", p.Name)
 		} else {
-			log.Printf("Product already exists: %s", p.Name)
+			fmt.Fprintf(stdout, "Product already exists: %s\n", p.Name)
 		}
 	}
 
@@ -181,7 +247,7 @@ func main() {
 		order := model.Order{
 			ID:               seedID("order-1"),
 			GroupBuyID:       seedID("gb-1"),
-			UserID:           seedID("user1"),
+			UserID:           buyer,
 			TotalAmount:      330,
 			PaymentStatus:    1, // SUBMITTED
 			ContactInfo:      "Line: @testuser",
@@ -201,11 +267,11 @@ func main() {
 			},
 		}
 		if err := database.Create(&order).Error; err != nil {
-			log.Fatalf("Failed to create order: %v", err)
+			return fmt.Errorf("create order: %w", err)
 		}
-		log.Printf("Created sample order: %s", order.ID)
+		fmt.Fprintf(stdout, "Created sample order: %s\n", order.ID)
 	} else {
-		log.Println("Sample order already exists")
+		fmt.Fprintln(stdout, "Sample order already exists")
 	}
 
 	// ── Events ───────────────────────────────────────────────
@@ -224,7 +290,7 @@ func main() {
 			RegistrationDeadline: regDeadline,
 			Location:             "台北市信義區 ATT 4 Fun B1 餐廳",
 			Status:               1, // Open
-			CreatorID:            seedID("mgr"),
+			CreatorID:            organizer,
 			PaymentMethods:       pq.StringArray{"bank_transfer", "line_pay"},
 			AllowException:       true,
 			Items: []*model.EventItem{
@@ -258,14 +324,13 @@ func main() {
 			},
 		}
 		if err := database.Create(&event).Error; err != nil {
-			log.Fatalf("Failed to create event: %v", err)
+			return fmt.Errorf("create event: %w", err)
 		}
-		log.Printf("Created event: %s", event.Title)
+		fmt.Fprintf(stdout, "Created event: %s\n", event.Title)
 	} else {
-		log.Println("Event already exists")
+		fmt.Fprintln(stdout, "Event already exists")
 	}
-
-	log.Println("✅ Seed completed successfully!")
+	return nil
 }
 
 // seedID returns a fixed uuid for a seed row's name, so running the seed again
