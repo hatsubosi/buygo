@@ -132,6 +132,12 @@ service GroupBuyService {
   // Access: Authenticated (creator; or a manager when user_id is the caller)
   rpc RemoveManager(RemoveManagerRequest) returns (RemoveManagerResponse);
 
+  // AddManagersFromFavorites makes users from the caller's favourite-manager list managers
+  // right away, with no invite. Every user_id must be on the caller's own list, otherwise
+  // nothing is added. Users who already are the creator or a manager are skipped.
+  // Access: Authenticated (creator)
+  rpc AddManagersFromFavorites(AddManagersFromFavoritesRequest) returns (AddManagersFromFavoritesResponse);
+
   // --- Products (replaced in work item 2-6) ---
 
   // AddProduct adds a product with specs to a group buy.
@@ -408,6 +414,17 @@ message RemoveManagerRequest {
 }
 
 message RemoveManagerResponse {}
+
+message AddManagersFromFavoritesRequest {
+  string group_buy_id = 1;
+  // 1 to 50 ids.
+  repeated string user_ids = 2;
+}
+
+message AddManagersFromFavoritesResponse {
+  // All managers after the change.
+  repeated UserRef managers = 1;
+}
 
 // --- Old product, category and template messages (replaced in 2-6 and 2-8) ---
 

@@ -105,6 +105,38 @@ func (h *UserHandler) AcceptManagerInvite(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(&v1.AcceptManagerInviteResponse{GroupBuyId: target.GroupBuyID, EventId: target.EventID}), nil
 }
 
+func (h *UserHandler) ListFavoriteManagers(ctx context.Context, _ *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error) {
+	users, err := h.svc.ListFavoriteManagers(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.ListFavoriteManagersResponse{}
+	for _, u := range users {
+		out.Users = append(out.Users, toProtoUserRef(u))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *UserHandler) AddFavoriteManager(ctx context.Context, req *connect.Request[v1.AddFavoriteManagerRequest]) (*connect.Response[v1.AddFavoriteManagerResponse], error) {
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.AddFavoriteManager(ctx, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AddFavoriteManagerResponse{}), nil
+}
+
+func (h *UserHandler) RemoveFavoriteManager(ctx context.Context, req *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error) {
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.RemoveFavoriteManager(ctx, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RemoveFavoriteManagerResponse{}), nil
+}
+
 func (h *UserHandler) LookupUser(ctx context.Context, req *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {
 	if err := checkID(req.Msg.UserId); err != nil {
 		return nil, err

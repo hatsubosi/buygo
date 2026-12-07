@@ -8,12 +8,17 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // Invite lifetimes (A-1c): 7 days unless asked, 30 days at most.
 const (
 	defaultInviteTTL = 7 * 24 * time.Hour
 	maxInviteTTL     = 30 * 24 * time.Hour
+
+	// maxFavoriteBatch is how many IDs one AddManagersFromFavorites takes:
+	// a whole favourite list at most.
+	maxFavoriteBatch = user.MaxFavoriteManagers
 )
 
 // CreateManagerInvite makes an invite link for a group buy (GB-07). Only the
@@ -105,6 +110,42 @@ func (s *GroupBuyService) RemoveManager(ctx context.Context, groupBuyID, targetI
 		}
 		return nil
 	})
+}
+
+// AddManagersFromFavorites makes people from the caller's own favourite list
+// managers right away (A-1d, FM-02) and returns every manager afterwards.
+// Only the creator and sysadmins may, in any status; a sysadmin uses their own
+// list. The permission is checked first, then the size of the request.
+func (s *GroupBuyService) AddManagersFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) ([]*user.User, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	unique := make([]string, 0, len(userIDs))
+	seen := make(map[string]bool, len(userIDs))
+	for _, id := range userIDs {
+		if !seen[id] {
+			seen[id] = true
+			unique = append(unique, id)
+		}
+	}
+	gb, err := s.repo.AddManagersFromFavorites(ctx, groupBuyID, userID, unique, func(gb *groupbuy.GroupBuy) error {
+		if !c.visible(gb) {
+			return ErrNotFound
+		}
+		if !c.isCreator(gb) {
+			return ErrPermissionDenied
+		}
+		if len(userIDs) < 1 || len(userIDs) > maxFavoriteBatch {
+			return invalid("一次要加 1 到 %d 位管理員", maxFavoriteBatch)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gb.Managers, nil
 }
 
 // PurgeExpiredInvites deletes the invites that expired 30 days before now or

@@ -67,6 +67,20 @@ service UserService {
   // Access: Authenticated
   rpc AcceptManagerInvite(AcceptManagerInviteRequest) returns (AcceptManagerInviteResponse);
 
+  // ListFavoriteManagers lists the caller's favourite managers, shared by group buys and events.
+  // Access: Authenticated
+  rpc ListFavoriteManagers(ListFavoriteManagersRequest) returns (ListFavoriteManagersResponse);
+
+  // AddFavoriteManager puts a user on the caller's list. The user must currently be a manager
+  // of a group buy or event the caller created. At most 50. Adding twice is not an error.
+  // Access: Authenticated
+  rpc AddFavoriteManager(AddFavoriteManagerRequest) returns (AddFavoriteManagerResponse);
+
+  // RemoveFavoriteManager takes a user off the caller's list. It does not change where that
+  // user already is a manager.
+  // Access: Authenticated
+  rpc RemoveFavoriteManager(RemoveFavoriteManagerRequest) returns (RemoveFavoriteManagerResponse);
+
   // LookupUser returns the display name and avatar of the user with exactly this id, so a
   // manager can confirm who they are about to create an order for or transfer to.
   // There is no search by name. Suspended users are returned like anyone else.
@@ -172,6 +186,25 @@ message AcceptManagerInviteResponse {
   string group_buy_id = 1;
   string event_id = 2;
 }
+
+message ListFavoriteManagersRequest {}
+
+message ListFavoriteManagersResponse {
+  // Ordered by display name, then by user id.
+  repeated UserRef users = 1;
+}
+
+message AddFavoriteManagerRequest {
+  string user_id = 1;
+}
+
+message AddFavoriteManagerResponse {}
+
+message RemoveFavoriteManagerRequest {
+  string user_id = 1;
+}
+
+message RemoveFavoriteManagerResponse {}
 
 message LookupUserRequest {
   string user_id = 1;

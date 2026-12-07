@@ -176,6 +176,25 @@ func (h *GroupBuyHandler) RemoveManager(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&v1.RemoveManagerResponse{}), nil
 }
 
+func (h *GroupBuyHandler) AddManagersFromFavorites(ctx context.Context, req *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	// A malformed ID is not on anyone's list: NotFound, like an unknown one.
+	if err := checkIDs(req.Msg.UserIds); err != nil {
+		return nil, err
+	}
+	managers, err := h.svc.AddManagersFromFavorites(ctx, req.Msg.GroupBuyId, req.Msg.UserIds)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.AddManagersFromFavoritesResponse{}
+	for _, m := range managers {
+		out.Managers = append(out.Managers, toProtoUserRef(m))
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	if err := checkID(req.Msg.GroupBuyId); err != nil {
 		return nil, err

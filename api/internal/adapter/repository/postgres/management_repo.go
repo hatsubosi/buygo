@@ -2,10 +2,12 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -90,4 +92,81 @@ func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHas
 		return nil, err
 	}
 	return target, nil
+}
+
+// managesSomethingOf reports whether userID currently manages a group buy
+// whose creator_id is ownerID. Only creator_id counts: a sysadmin is not the
+// creator of everyone's group buys here (FM-01).
+// Work item 5-2 adds the event half (event_managers of events created by
+// ownerID) to this one query; keep the rule in this one place.
+func managesSomethingOf(tx *gorm.DB, ownerID, userID string) (bool, error) {
+	var found bool
+	err := tx.Raw(`SELECT EXISTS (
+		SELECT 1 FROM group_buy_managers m JOIN group_buys g ON g.id = m.group_buy_id
+		WHERE g.creator_id = @owner AND m.user_id = @user)`,
+		map[string]any{"owner": ownerID, "user": userID}).Scan(&found).Error
+	return found, err
+}
+
+// ListFavoriteManagers lists ownerID's favourite managers by display name,
+// then user ID.
+func (r *ManagementRepository) ListFavoriteManagers(ctx context.Context, ownerID string) ([]*user.User, error) {
+	var models []*model.User
+	err := r.db.WithContext(ctx).Raw(`SELECT u.* FROM favorite_managers f JOIN users u ON u.id = f.user_id
+		WHERE f.owner_id = ? ORDER BY u.display_name, u.id`, ownerID).Scan(&models).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*user.User, 0, len(models))
+	for _, m := range models {
+		out = append(out, m.ToDomain())
+	}
+	return out, nil
+}
+
+// AddFavoriteManager is A-1d. The owner's users row is locked first so two
+// requests of the same owner queue and the cap of 50 holds.
+func (r *ManagementRepository) AddFavoriteManager(ctx context.Context, ownerID, userID string, now time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM users WHERE id = ? FOR UPDATE`, ownerID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		manages, err := managesSomethingOf(tx, ownerID, userID)
+		if err != nil {
+			return err
+		}
+		if !manages {
+			return domainerr.ErrNotFound
+		}
+		var st struct {
+			N      int
+			Listed bool
+		}
+		if err := tx.Raw(`SELECT count(*) AS n, COALESCE(bool_or(user_id = @user), false) AS listed
+			FROM favorite_managers WHERE owner_id = @owner`,
+			map[string]any{"owner": ownerID, "user": userID}).Scan(&st).Error; err != nil {
+			return err
+		}
+		if st.Listed {
+			return nil
+		}
+		if st.N >= user.MaxFavoriteManagers {
+			return fmt.Errorf("%w: 常用管理員最多 %d 位", domainerr.ErrFailedPrecondition, user.MaxFavoriteManagers)
+		}
+		err = tx.Exec(`INSERT INTO favorite_managers (owner_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+			ownerID, userID, now).Error
+		if isForeignKeyViolation(err) {
+			return domainerr.ErrNotFound
+		}
+		return err
+	})
+}
+
+// RemoveFavoriteManager deletes one row of ownerID's list, if there is one.
+func (r *ManagementRepository) RemoveFavoriteManager(ctx context.Context, ownerID, userID string) error {
+	return r.db.WithContext(ctx).Exec(`DELETE FROM favorite_managers WHERE owner_id = ? AND user_id = ?`, ownerID, userID).Error
 }

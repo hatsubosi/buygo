@@ -339,3 +339,36 @@ func (s *UserService) AcceptManagerInvite(ctx context.Context, token string) (*u
 	}
 	return s.management.AcceptManagerInvite(ctx, auth.HashSecret(token), id.UserID, s.now())
 }
+
+// ListFavoriteManagers returns the caller's own favourite managers (FM-01),
+// ordered by display name, then user ID.
+func (s *UserService) ListFavoriteManagers(ctx context.Context) ([]*user.User, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, ErrUnauthorized
+	}
+	return s.management.ListFavoriteManagers(ctx, id.UserID)
+}
+
+// AddFavoriteManager puts a user on the caller's list (A-1d, FM-01). The
+// access token ban of TK-05 does not cover it.
+func (s *UserService) AddFavoriteManager(ctx context.Context, userID string) error {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return ErrUnauthorized
+	}
+	if userID == id.UserID {
+		return invalid("不能把自己加進常用管理員")
+	}
+	return s.management.AddFavoriteManager(ctx, id.UserID, userID, s.now())
+}
+
+// RemoveFavoriteManager takes a user off the caller's list (FM-03). They stay
+// a manager wherever they already are.
+func (s *UserService) RemoveFavoriteManager(ctx context.Context, userID string) error {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return ErrUnauthorized
+	}
+	return s.management.RemoveFavoriteManager(ctx, id.UserID, userID)
+}

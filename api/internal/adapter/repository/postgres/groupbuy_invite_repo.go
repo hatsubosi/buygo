@@ -102,6 +102,47 @@ func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, user
 	})
 }
 
+// AddManagersFromFavorites is A-1d. The favourite rows are read FOR SHARE so
+// a concurrent RemoveFavoriteManager waits instead of slipping in between the
+// check and the insert.
+func (r *GroupBuyRepository) AddManagersFromFavorites(ctx context.Context, groupBuyID, ownerID string, userIDs []string, check func(current *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, error) {
+	var result *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		current, err := lockGroupBuy(tx, groupBuyID)
+		if err != nil {
+			return err
+		}
+		if err := check(current); err != nil {
+			return err
+		}
+		var listed []string
+		if err := tx.Raw(`SELECT user_id FROM favorite_managers WHERE owner_id = ? AND user_id IN ? FOR SHARE`, ownerID, userIDs).Scan(&listed).Error; err != nil {
+			return err
+		}
+		if len(listed) != len(userIDs) {
+			return domainerr.ErrNotFound
+		}
+		for _, id := range userIDs {
+			if id == current.CreatorID {
+				continue
+			}
+			err := tx.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, groupBuyID, id).Error
+			if isForeignKeyViolation(err) {
+				return domainerr.ErrNotFound
+			}
+			if err != nil {
+				return err
+			}
+		}
+		result, err = getGroupBuy(tx, groupBuyID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 // PurgeExpiredInvites deletes the invites that expired 30 days ago or more.
 func (r *GroupBuyRepository) PurgeExpiredInvites(ctx context.Context, now time.Time) (int64, error) {
 	res := r.db.WithContext(ctx).Exec(`DELETE FROM manager_invites WHERE expires_at <= ?`, now.Add(-inviteRetention))

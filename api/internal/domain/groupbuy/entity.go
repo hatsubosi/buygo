@@ -386,6 +386,13 @@ type Repository interface {
 	// favourite managers. domainerr.ErrNotFound if userID is not a manager
 	// (the creator is not in the managers table).
 	RemoveManager(ctx context.Context, groupBuyID, userID string, check func(current *GroupBuy) error) error
+	// AddManagersFromFavorites locks the group buy row (FOR UPDATE), loads it,
+	// calls check, and then makes userIDs (distinct) managers. Every ID must be
+	// on ownerID's own favourite list, else domainerr.ErrNotFound and nobody is
+	// added. The creator and existing managers are skipped. A foreign key
+	// violation (a user or the group buy deleted meanwhile) is
+	// domainerr.ErrNotFound. It returns the group buy as it is afterwards.
+	AddManagersFromFavorites(ctx context.Context, groupBuyID, ownerID string, userIDs []string, check func(current *GroupBuy) error) (*GroupBuy, error)
 	// PurgeExpiredInvites deletes the invites (group buy and event) with
 	// expires_at <= now - 30 days and returns how many.
 	PurgeExpiredInvites(ctx context.Context, now time.Time) (int64, error)

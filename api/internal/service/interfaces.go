@@ -8,6 +8,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // GroupBuyServiceInterface defines the contract for group buy operations.
@@ -24,6 +25,7 @@ type GroupBuyServiceInterface interface {
 	CreateManagerInvite(ctx context.Context, groupBuyID string, expiresAt *time.Time) (*groupbuy.ManagerInvite, string, error)
 	RevokeManagerInvite(ctx context.Context, inviteID string) error
 	RemoveManager(ctx context.Context, groupBuyID, userID string) error
+	AddManagersFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) ([]*user.User, error)
 
 	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal decimal.Decimal, exchangeRate *decimal.Decimal, specs []string) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error

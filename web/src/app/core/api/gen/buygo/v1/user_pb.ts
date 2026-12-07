@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/user.proto.
  */
 export const file_buygo_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChNidXlnby92MS91c2VyLnByb3RvEghidXlnby52MSKUAgoCTWUSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkSDQoFZW1haWwYBCABKAkSIAoEcm9sZRgFIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBiADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEhgKEG1hbmFnZXNfYW55dGhpbmcYByABKAgSKgoPZGVmYXVsdF9jb250YWN0GAggASgLMhEuYnV5Z28udjEuQ29udGFjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxHZXRNZVJlcXVlc3QiKQoNR2V0TWVSZXNwb25zZRIYCgJtZRgBIAEoCzIMLmJ1eWdvLnYxLk1lIlMKD1VwZGF0ZU1lUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSKgoPZGVmYXVsdF9jb250YWN0GAIgASgLMhEuYnV5Z28udjEuQ29udGFjdCIsChBVcGRhdGVNZVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUiQgoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EikKCHByb3ZpZGVyGAEgASgOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlciIyChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUi6QEKC0FjY2Vzc1Rva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEiQKBXRva2VuGAEgASgLMhUuYnV5Z28udjEuQWNjZXNzVG9rZW4SEQoJcGxhaW50ZXh0GAIgASgJIhkKF0xpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0IkEKGExpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRIlCgZ0b2tlbnMYASADKAsyFS5idXlnby52MS5BY2Nlc3NUb2tlbiImChhSZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QSCgoCaWQYASABKAkiGwoZUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZSIrChpBY2NlcHRNYW5hZ2VySW52aXRlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJFChtBY2NlcHRNYW5hZ2VySW52aXRlUmVzcG9uc2USFAoMZ3JvdXBfYnV5X2lkGAEgASgJEhAKCGV2ZW50X2lkGAIgASgJIiQKEUxvb2t1cFVzZXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiNQoSTG9va3VwVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5idXlnby52MS5Vc2VyUmVmIr4CCglBZG1pblVzZXISCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEiAKBHJvbGUYBCABKA4yEi5idXlnby52MS5Vc2VyUm9sZRIxChBsaW5rZWRfcHJvdmlkZXJzGAUgAygOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlchIwCgxzdXNwZW5kZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmdyb3VwX2J1eXNfY3JlYXRlZBgIIAEoBRIWCg5ldmVudHNfY3JlYXRlZBgJIAEoBRIVCg1tYW5hZ2VkX2NvdW50GAogASgFInkKEExpc3RVc2Vyc1JlcXVlc3QSHAoEcGFnZRgBIAEoCzIOLmJ1eWdvLnYxLlBhZ2USDQoFcXVlcnkYAiABKAkSIAoEcm9sZRgDIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEhYKDnN1c3BlbmRlZF9vbmx5GAQgASgIIl4KEUxpc3RVc2Vyc1Jlc3BvbnNlEiIKBXVzZXJzGAEgAygLMhMuYnV5Z28udjEuQWRtaW5Vc2VyEiUKCXBhZ2VfaW5mbxgCIAEoCzISLmJ1eWdvLnYxLlBhZ2VJbmZvIkoKFVVwZGF0ZVVzZXJSb2xlUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEiAKBHJvbGUYAiABKA4yEi5idXlnby52MS5Vc2VyUm9sZSI7ChZVcGRhdGVVc2VyUm9sZVJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5idXlnby52MS5BZG1pblVzZXIiPQoXU2V0VXNlclN1c3BlbmRlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIRCglzdXNwZW5kZWQYAiABKAgiPQoYU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5idXlnby52MS5BZG1pblVzZXIqagoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEgoOVVNFUl9ST0xFX1VTRVIQARIXChNVU0VSX1JPTEVfT1JHQU5JWkVSEAISFgoSVVNFUl9ST0xFX1NZU0FETUlOEAMqlwEKDUxvZ2luUHJvdmlkZXISHgoaTE9HSU5fUFJPVklERVJfVU5TUEVDSUZJRUQQABIaChZMT0dJTl9QUk9WSURFUl9ESVNDT1JEEAESFwoTTE9HSU5fUFJPVklERVJfTElORRACEhkKFUxPR0lOX1BST1ZJREVSX0dPT0dMRRADEhYKEkxPR0lOX1BST1ZJREVSX0RFVhAEMpkHCgtVc2VyU2VydmljZRI4CgVHZXRNZRIWLmJ1eWdvLnYxLkdldE1lUmVxdWVzdBoXLmJ1eWdvLnYxLkdldE1lUmVzcG9uc2USQQoIVXBkYXRlTWUSGS5idXlnby52MS5VcGRhdGVNZVJlcXVlc3QaGi5idXlnby52MS5VcGRhdGVNZVJlc3BvbnNlElMKDlVubGlua0lkZW50aXR5Eh8uYnV5Z28udjEuVW5saW5rSWRlbnRpdHlSZXF1ZXN0GiAuYnV5Z28udjEuVW5saW5rSWRlbnRpdHlSZXNwb25zZRJcChFDcmVhdGVBY2Nlc3NUb2tlbhIiLmJ1eWdvLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBojLmJ1eWdvLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2USWQoQTGlzdEFjY2Vzc1Rva2VucxIhLmJ1eWdvLnYxLkxpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0GiIuYnV5Z28udjEuTGlzdEFjY2Vzc1Rva2Vuc1Jlc3BvbnNlElwKEVJldm9rZUFjY2Vzc1Rva2VuEiIuYnV5Z28udjEuUmV2b2tlQWNjZXNzVG9rZW5SZXF1ZXN0GiMuYnV5Z28udjEuUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZRJiChNBY2NlcHRNYW5hZ2VySW52aXRlEiQuYnV5Z28udjEuQWNjZXB0TWFuYWdlckludml0ZVJlcXVlc3QaJS5idXlnby52MS5BY2NlcHRNYW5hZ2VySW52aXRlUmVzcG9uc2USRwoKTG9va3VwVXNlchIbLmJ1eWdvLnYxLkxvb2t1cFVzZXJSZXF1ZXN0GhwuYnV5Z28udjEuTG9va3VwVXNlclJlc3BvbnNlEkQKCUxpc3RVc2VycxIaLmJ1eWdvLnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5idXlnby52MS5MaXN0VXNlcnNSZXNwb25zZRJTCg5VcGRhdGVVc2VyUm9sZRIfLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USWQoQU2V0VXNlclN1c3BlbmRlZBIhLmJ1eWdvLnYxLlNldFVzZXJTdXNwZW5kZWRSZXF1ZXN0GiIuYnV5Z28udjEuU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlQjVaM2dpdGh1Yi5jb20vaGF0c3Vib3NpL2J1eWdvL2FwaS9nZW4vYnV5Z28vdjE7YnV5Z292MWIGcHJvdG8z", [file_buygo_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChNidXlnby92MS91c2VyLnByb3RvEghidXlnby52MSKUAgoCTWUSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkSDQoFZW1haWwYBCABKAkSIAoEcm9sZRgFIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBiADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEhgKEG1hbmFnZXNfYW55dGhpbmcYByABKAgSKgoPZGVmYXVsdF9jb250YWN0GAggASgLMhEuYnV5Z28udjEuQ29udGFjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxHZXRNZVJlcXVlc3QiKQoNR2V0TWVSZXNwb25zZRIYCgJtZRgBIAEoCzIMLmJ1eWdvLnYxLk1lIlMKD1VwZGF0ZU1lUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSKgoPZGVmYXVsdF9jb250YWN0GAIgASgLMhEuYnV5Z28udjEuQ29udGFjdCIsChBVcGRhdGVNZVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUiQgoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EikKCHByb3ZpZGVyGAEgASgOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlciIyChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUi6QEKC0FjY2Vzc1Rva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEiQKBXRva2VuGAEgASgLMhUuYnV5Z28udjEuQWNjZXNzVG9rZW4SEQoJcGxhaW50ZXh0GAIgASgJIhkKF0xpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0IkEKGExpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRIlCgZ0b2tlbnMYASADKAsyFS5idXlnby52MS5BY2Nlc3NUb2tlbiImChhSZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QSCgoCaWQYASABKAkiGwoZUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZSIrChpBY2NlcHRNYW5hZ2VySW52aXRlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJFChtBY2NlcHRNYW5hZ2VySW52aXRlUmVzcG9uc2USFAoMZ3JvdXBfYnV5X2lkGAEgASgJEhAKCGV2ZW50X2lkGAIgASgJIh0KG0xpc3RGYXZvcml0ZU1hbmFnZXJzUmVxdWVzdCJAChxMaXN0RmF2b3JpdGVNYW5hZ2Vyc1Jlc3BvbnNlEiAKBXVzZXJzGAEgAygLMhEuYnV5Z28udjEuVXNlclJlZiIsChlBZGRGYXZvcml0ZU1hbmFnZXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiHAoaQWRkRmF2b3JpdGVNYW5hZ2VyUmVzcG9uc2UiLwocUmVtb3ZlRmF2b3JpdGVNYW5hZ2VyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIh8KHVJlbW92ZUZhdm9yaXRlTWFuYWdlclJlc3BvbnNlIiQKEUxvb2t1cFVzZXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiNQoSTG9va3VwVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5idXlnby52MS5Vc2VyUmVmIr4CCglBZG1pblVzZXISCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEiAKBHJvbGUYBCABKA4yEi5idXlnby52MS5Vc2VyUm9sZRIxChBsaW5rZWRfcHJvdmlkZXJzGAUgAygOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlchIwCgxzdXNwZW5kZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmdyb3VwX2J1eXNfY3JlYXRlZBgIIAEoBRIWCg5ldmVudHNfY3JlYXRlZBgJIAEoBRIVCg1tYW5hZ2VkX2NvdW50GAogASgFInkKEExpc3RVc2Vyc1JlcXVlc3QSHAoEcGFnZRgBIAEoCzIOLmJ1eWdvLnYxLlBhZ2USDQoFcXVlcnkYAiABKAkSIAoEcm9sZRgDIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEhYKDnN1c3BlbmRlZF9vbmx5GAQgASgIIl4KEUxpc3RVc2Vyc1Jlc3BvbnNlEiIKBXVzZXJzGAEgAygLMhMuYnV5Z28udjEuQWRtaW5Vc2VyEiUKCXBhZ2VfaW5mbxgCIAEoCzISLmJ1eWdvLnYxLlBhZ2VJbmZvIkoKFVVwZGF0ZVVzZXJSb2xlUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEiAKBHJvbGUYAiABKA4yEi5idXlnby52MS5Vc2VyUm9sZSI7ChZVcGRhdGVVc2VyUm9sZVJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5idXlnby52MS5BZG1pblVzZXIiPQoXU2V0VXNlclN1c3BlbmRlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIRCglzdXNwZW5kZWQYAiABKAgiPQoYU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5idXlnby52MS5BZG1pblVzZXIqagoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEgoOVVNFUl9ST0xFX1VTRVIQARIXChNVU0VSX1JPTEVfT1JHQU5JWkVSEAISFgoSVVNFUl9ST0xFX1NZU0FETUlOEAMqlwEKDUxvZ2luUHJvdmlkZXISHgoaTE9HSU5fUFJPVklERVJfVU5TUEVDSUZJRUQQABIaChZMT0dJTl9QUk9WSURFUl9ESVNDT1JEEAESFwoTTE9HSU5fUFJPVklERVJfTElORRACEhkKFUxPR0lOX1BST1ZJREVSX0dPT0dMRRADEhYKEkxPR0lOX1BST1ZJREVSX0RFVhAEMssJCgtVc2VyU2VydmljZRI4CgVHZXRNZRIWLmJ1eWdvLnYxLkdldE1lUmVxdWVzdBoXLmJ1eWdvLnYxLkdldE1lUmVzcG9uc2USQQoIVXBkYXRlTWUSGS5idXlnby52MS5VcGRhdGVNZVJlcXVlc3QaGi5idXlnby52MS5VcGRhdGVNZVJlc3BvbnNlElMKDlVubGlua0lkZW50aXR5Eh8uYnV5Z28udjEuVW5saW5rSWRlbnRpdHlSZXF1ZXN0GiAuYnV5Z28udjEuVW5saW5rSWRlbnRpdHlSZXNwb25zZRJcChFDcmVhdGVBY2Nlc3NUb2tlbhIiLmJ1eWdvLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBojLmJ1eWdvLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2USWQoQTGlzdEFjY2Vzc1Rva2VucxIhLmJ1eWdvLnYxLkxpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0GiIuYnV5Z28udjEuTGlzdEFjY2Vzc1Rva2Vuc1Jlc3BvbnNlElwKEVJldm9rZUFjY2Vzc1Rva2VuEiIuYnV5Z28udjEuUmV2b2tlQWNjZXNzVG9rZW5SZXF1ZXN0GiMuYnV5Z28udjEuUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZRJiChNBY2NlcHRNYW5hZ2VySW52aXRlEiQuYnV5Z28udjEuQWNjZXB0TWFuYWdlckludml0ZVJlcXVlc3QaJS5idXlnby52MS5BY2NlcHRNYW5hZ2VySW52aXRlUmVzcG9uc2USZQoUTGlzdEZhdm9yaXRlTWFuYWdlcnMSJS5idXlnby52MS5MaXN0RmF2b3JpdGVNYW5hZ2Vyc1JlcXVlc3QaJi5idXlnby52MS5MaXN0RmF2b3JpdGVNYW5hZ2Vyc1Jlc3BvbnNlEl8KEkFkZEZhdm9yaXRlTWFuYWdlchIjLmJ1eWdvLnYxLkFkZEZhdm9yaXRlTWFuYWdlclJlcXVlc3QaJC5idXlnby52MS5BZGRGYXZvcml0ZU1hbmFnZXJSZXNwb25zZRJoChVSZW1vdmVGYXZvcml0ZU1hbmFnZXISJi5idXlnby52MS5SZW1vdmVGYXZvcml0ZU1hbmFnZXJSZXF1ZXN0GicuYnV5Z28udjEuUmVtb3ZlRmF2b3JpdGVNYW5hZ2VyUmVzcG9uc2USRwoKTG9va3VwVXNlchIbLmJ1eWdvLnYxLkxvb2t1cFVzZXJSZXF1ZXN0GhwuYnV5Z28udjEuTG9va3VwVXNlclJlc3BvbnNlEkQKCUxpc3RVc2VycxIaLmJ1eWdvLnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5idXlnby52MS5MaXN0VXNlcnNSZXNwb25zZRJTCg5VcGRhdGVVc2VyUm9sZRIfLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USWQoQU2V0VXNlclN1c3BlbmRlZBIhLmJ1eWdvLnYxLlNldFVzZXJTdXNwZW5kZWRSZXF1ZXN0GiIuYnV5Z28udjEuU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlQjVaM2dpdGh1Yi5jb20vaGF0c3Vib3NpL2J1eWdvL2FwaS9nZW4vYnV5Z28vdjE7YnV5Z292MWIGcHJvdG8z", [file_buygo_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * The caller's own account.
@@ -381,6 +381,98 @@ export const AcceptManagerInviteResponseSchema: GenMessage<AcceptManagerInviteRe
   messageDesc(file_buygo_v1_user, 15);
 
 /**
+ * @generated from message buygo.v1.ListFavoriteManagersRequest
+ */
+export type ListFavoriteManagersRequest = Message<"buygo.v1.ListFavoriteManagersRequest"> & {
+};
+
+/**
+ * Describes the message buygo.v1.ListFavoriteManagersRequest.
+ * Use `create(ListFavoriteManagersRequestSchema)` to create a new message.
+ */
+export const ListFavoriteManagersRequestSchema: GenMessage<ListFavoriteManagersRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 16);
+
+/**
+ * @generated from message buygo.v1.ListFavoriteManagersResponse
+ */
+export type ListFavoriteManagersResponse = Message<"buygo.v1.ListFavoriteManagersResponse"> & {
+  /**
+   * Ordered by display name, then by user id.
+   *
+   * @generated from field: repeated buygo.v1.UserRef users = 1;
+   */
+  users: UserRef[];
+};
+
+/**
+ * Describes the message buygo.v1.ListFavoriteManagersResponse.
+ * Use `create(ListFavoriteManagersResponseSchema)` to create a new message.
+ */
+export const ListFavoriteManagersResponseSchema: GenMessage<ListFavoriteManagersResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 17);
+
+/**
+ * @generated from message buygo.v1.AddFavoriteManagerRequest
+ */
+export type AddFavoriteManagerRequest = Message<"buygo.v1.AddFavoriteManagerRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message buygo.v1.AddFavoriteManagerRequest.
+ * Use `create(AddFavoriteManagerRequestSchema)` to create a new message.
+ */
+export const AddFavoriteManagerRequestSchema: GenMessage<AddFavoriteManagerRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 18);
+
+/**
+ * @generated from message buygo.v1.AddFavoriteManagerResponse
+ */
+export type AddFavoriteManagerResponse = Message<"buygo.v1.AddFavoriteManagerResponse"> & {
+};
+
+/**
+ * Describes the message buygo.v1.AddFavoriteManagerResponse.
+ * Use `create(AddFavoriteManagerResponseSchema)` to create a new message.
+ */
+export const AddFavoriteManagerResponseSchema: GenMessage<AddFavoriteManagerResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 19);
+
+/**
+ * @generated from message buygo.v1.RemoveFavoriteManagerRequest
+ */
+export type RemoveFavoriteManagerRequest = Message<"buygo.v1.RemoveFavoriteManagerRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message buygo.v1.RemoveFavoriteManagerRequest.
+ * Use `create(RemoveFavoriteManagerRequestSchema)` to create a new message.
+ */
+export const RemoveFavoriteManagerRequestSchema: GenMessage<RemoveFavoriteManagerRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 20);
+
+/**
+ * @generated from message buygo.v1.RemoveFavoriteManagerResponse
+ */
+export type RemoveFavoriteManagerResponse = Message<"buygo.v1.RemoveFavoriteManagerResponse"> & {
+};
+
+/**
+ * Describes the message buygo.v1.RemoveFavoriteManagerResponse.
+ * Use `create(RemoveFavoriteManagerResponseSchema)` to create a new message.
+ */
+export const RemoveFavoriteManagerResponseSchema: GenMessage<RemoveFavoriteManagerResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 21);
+
+/**
  * @generated from message buygo.v1.LookupUserRequest
  */
 export type LookupUserRequest = Message<"buygo.v1.LookupUserRequest"> & {
@@ -395,7 +487,7 @@ export type LookupUserRequest = Message<"buygo.v1.LookupUserRequest"> & {
  * Use `create(LookupUserRequestSchema)` to create a new message.
  */
 export const LookupUserRequestSchema: GenMessage<LookupUserRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 16);
+  messageDesc(file_buygo_v1_user, 22);
 
 /**
  * @generated from message buygo.v1.LookupUserResponse
@@ -412,7 +504,7 @@ export type LookupUserResponse = Message<"buygo.v1.LookupUserResponse"> & {
  * Use `create(LookupUserResponseSchema)` to create a new message.
  */
 export const LookupUserResponseSchema: GenMessage<LookupUserResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 17);
+  messageDesc(file_buygo_v1_user, 23);
 
 /**
  * A user as seen by a sysadmin.
@@ -478,7 +570,7 @@ export type AdminUser = Message<"buygo.v1.AdminUser"> & {
  * Use `create(AdminUserSchema)` to create a new message.
  */
 export const AdminUserSchema: GenMessage<AdminUser> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 18);
+  messageDesc(file_buygo_v1_user, 24);
 
 /**
  * @generated from message buygo.v1.ListUsersRequest
@@ -514,7 +606,7 @@ export type ListUsersRequest = Message<"buygo.v1.ListUsersRequest"> & {
  * Use `create(ListUsersRequestSchema)` to create a new message.
  */
 export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 19);
+  messageDesc(file_buygo_v1_user, 25);
 
 /**
  * @generated from message buygo.v1.ListUsersResponse
@@ -536,7 +628,7 @@ export type ListUsersResponse = Message<"buygo.v1.ListUsersResponse"> & {
  * Use `create(ListUsersResponseSchema)` to create a new message.
  */
 export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 20);
+  messageDesc(file_buygo_v1_user, 26);
 
 /**
  * @generated from message buygo.v1.UpdateUserRoleRequest
@@ -558,7 +650,7 @@ export type UpdateUserRoleRequest = Message<"buygo.v1.UpdateUserRoleRequest"> & 
  * Use `create(UpdateUserRoleRequestSchema)` to create a new message.
  */
 export const UpdateUserRoleRequestSchema: GenMessage<UpdateUserRoleRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 21);
+  messageDesc(file_buygo_v1_user, 27);
 
 /**
  * @generated from message buygo.v1.UpdateUserRoleResponse
@@ -575,7 +667,7 @@ export type UpdateUserRoleResponse = Message<"buygo.v1.UpdateUserRoleResponse"> 
  * Use `create(UpdateUserRoleResponseSchema)` to create a new message.
  */
 export const UpdateUserRoleResponseSchema: GenMessage<UpdateUserRoleResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 22);
+  messageDesc(file_buygo_v1_user, 28);
 
 /**
  * @generated from message buygo.v1.SetUserSuspendedRequest
@@ -597,7 +689,7 @@ export type SetUserSuspendedRequest = Message<"buygo.v1.SetUserSuspendedRequest"
  * Use `create(SetUserSuspendedRequestSchema)` to create a new message.
  */
 export const SetUserSuspendedRequestSchema: GenMessage<SetUserSuspendedRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 23);
+  messageDesc(file_buygo_v1_user, 29);
 
 /**
  * @generated from message buygo.v1.SetUserSuspendedResponse
@@ -614,7 +706,7 @@ export type SetUserSuspendedResponse = Message<"buygo.v1.SetUserSuspendedRespons
  * Use `create(SetUserSuspendedResponseSchema)` to create a new message.
  */
 export const SetUserSuspendedResponseSchema: GenMessage<SetUserSuspendedResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 24);
+  messageDesc(file_buygo_v1_user, 30);
 
 /**
  * @generated from enum buygo.v1.UserRole
@@ -773,6 +865,41 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof AcceptManagerInviteRequestSchema;
     output: typeof AcceptManagerInviteResponseSchema;
+  },
+  /**
+   * ListFavoriteManagers lists the caller's favourite managers, shared by group buys and events.
+   * Access: Authenticated
+   *
+   * @generated from rpc buygo.v1.UserService.ListFavoriteManagers
+   */
+  listFavoriteManagers: {
+    methodKind: "unary";
+    input: typeof ListFavoriteManagersRequestSchema;
+    output: typeof ListFavoriteManagersResponseSchema;
+  },
+  /**
+   * AddFavoriteManager puts a user on the caller's list. The user must currently be a manager
+   * of a group buy or event the caller created. At most 50. Adding twice is not an error.
+   * Access: Authenticated
+   *
+   * @generated from rpc buygo.v1.UserService.AddFavoriteManager
+   */
+  addFavoriteManager: {
+    methodKind: "unary";
+    input: typeof AddFavoriteManagerRequestSchema;
+    output: typeof AddFavoriteManagerResponseSchema;
+  },
+  /**
+   * RemoveFavoriteManager takes a user off the caller's list. It does not change where that
+   * user already is a manager.
+   * Access: Authenticated
+   *
+   * @generated from rpc buygo.v1.UserService.RemoveFavoriteManager
+   */
+  removeFavoriteManager: {
+    methodKind: "unary";
+    input: typeof RemoveFavoriteManagerRequestSchema;
+    output: typeof RemoveFavoriteManagerResponseSchema;
   },
   /**
    * LookupUser returns the display name and avatar of the user with exactly this id, so a

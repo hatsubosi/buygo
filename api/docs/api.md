@@ -22,6 +22,8 @@
     - [PaymentStatus](#buygo-v1-PaymentStatus)
   
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
+    - [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest)
+    - [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
     - [Category](#buygo-v1-Category)
@@ -123,6 +125,8 @@
     - [AcceptManagerInviteRequest](#buygo-v1-AcceptManagerInviteRequest)
     - [AcceptManagerInviteResponse](#buygo-v1-AcceptManagerInviteResponse)
     - [AccessToken](#buygo-v1-AccessToken)
+    - [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest)
+    - [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse)
     - [AdminUser](#buygo-v1-AdminUser)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
     - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
@@ -130,11 +134,15 @@
     - [GetMeResponse](#buygo-v1-GetMeResponse)
     - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
     - [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse)
+    - [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest)
+    - [ListFavoriteManagersResponse](#buygo-v1-ListFavoriteManagersResponse)
     - [ListUsersRequest](#buygo-v1-ListUsersRequest)
     - [ListUsersResponse](#buygo-v1-ListUsersResponse)
     - [LookupUserRequest](#buygo-v1-LookupUserRequest)
     - [LookupUserResponse](#buygo-v1-LookupUserResponse)
     - [Me](#buygo-v1-Me)
+    - [RemoveFavoriteManagerRequest](#buygo-v1-RemoveFavoriteManagerRequest)
+    - [RemoveFavoriteManagerResponse](#buygo-v1-RemoveFavoriteManagerResponse)
     - [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest)
     - [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse)
     - [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest)
@@ -428,6 +436,37 @@ Derived state of an order or registration. Never stored.
 <p align="right"><a href="#top">Top</a></p>
 
 ## buygo/v1/groupbuy.proto
+
+
+
+<a name="buygo-v1-AddManagersFromFavoritesRequest"></a>
+
+### AddManagersFromFavoritesRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| user_ids | [string](#string) | repeated | 1 to 50 ids. |
+
+
+
+
+
+
+<a name="buygo-v1-AddManagersFromFavoritesResponse"></a>
+
+### AddManagersFromFavoritesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| managers | [UserRef](#buygo-v1-UserRef) | repeated | All managers after the change. |
+
+
+
 
 
 
@@ -1370,6 +1409,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | CreateManagerInvite | [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest) | [CreateManagerInviteResponse](#buygo-v1-CreateManagerInviteResponse) | CreateManagerInvite creates an invite link. The secret is returned only here. Access: Authenticated (creator) |
 | RevokeManagerInvite | [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest) | [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse) | RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy. Access: Authenticated (creator) |
 | RemoveManager | [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest) | [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse) | RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
+| AddManagersFromFavorites | [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest) | [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse) | AddManagersFromFavorites makes users from the caller&#39;s favourite-manager list managers right away, with no invite. Every user_id must be on the caller&#39;s own list, otherwise nothing is added. Users who already are the creator or a manager are skipped. Access: Authenticated (creator) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
 | ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |
@@ -2010,6 +2050,31 @@ EventService manages events, event items, and user registrations.
 
 
 
+<a name="buygo-v1-AddFavoriteManagerRequest"></a>
+
+### AddFavoriteManagerRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddFavoriteManagerResponse"></a>
+
+### AddFavoriteManagerResponse
+
+
+
+
+
+
+
 <a name="buygo-v1-AdminUser"></a>
 
 ### AdminUser
@@ -2116,6 +2181,31 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-ListFavoriteManagersRequest"></a>
+
+### ListFavoriteManagersRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-ListFavoriteManagersResponse"></a>
+
+### ListFavoriteManagersResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| users | [UserRef](#buygo-v1-UserRef) | repeated | Ordered by display name, then by user id. |
+
+
+
+
+
+
 <a name="buygo-v1-ListUsersRequest"></a>
 
 ### ListUsersRequest
@@ -2197,6 +2287,31 @@ The caller&#39;s own account.
 | manages_anything | [bool](#bool) |  | True for organizers, sysadmins, and anyone who is creator or manager of at least one group buy or event. The client shows the management entry only when this is true. |
 | default_contact | [Contact](#buygo-v1-Contact) |  | Default contact prefilled on new orders and registrations. May be unset. |
 | created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveFavoriteManagerRequest"></a>
+
+### RemoveFavoriteManagerRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveFavoriteManagerResponse"></a>
+
+### RemoveFavoriteManagerResponse
+
 
 
 
@@ -2400,6 +2515,9 @@ UserService covers the signed-in user&#39;s own account, access tokens and looki
 | ListAccessTokens | [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest) | [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse) | ListAccessTokens lists the caller&#39;s tokens without plaintext. Access: Authenticated |
 | RevokeAccessToken | [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest) | [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse) | RevokeAccessToken revokes one of the caller&#39;s tokens. Access: Authenticated |
 | AcceptManagerInvite | [AcceptManagerInviteRequest](#buygo-v1-AcceptManagerInviteRequest) | [AcceptManagerInviteResponse](#buygo-v1-AcceptManagerInviteResponse) | AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for. An invite works once. A caller who already manages it gets the id back without using it up. Not callable with an access token. Access: Authenticated |
+| ListFavoriteManagers | [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest) | [ListFavoriteManagersResponse](#buygo-v1-ListFavoriteManagersResponse) | ListFavoriteManagers lists the caller&#39;s favourite managers, shared by group buys and events. Access: Authenticated |
+| AddFavoriteManager | [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest) | [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse) | AddFavoriteManager puts a user on the caller&#39;s list. The user must currently be a manager of a group buy or event the caller created. At most 50. Adding twice is not an error. Access: Authenticated |
+| RemoveFavoriteManager | [RemoveFavoriteManagerRequest](#buygo-v1-RemoveFavoriteManagerRequest) | [RemoveFavoriteManagerResponse](#buygo-v1-RemoveFavoriteManagerResponse) | RemoveFavoriteManager takes a user off the caller&#39;s list. It does not change where that user already is a manager. Access: Authenticated |
 | LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers lists and searches all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change their own role. Access: Admin only |

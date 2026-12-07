@@ -69,6 +69,9 @@ const (
 	// GroupBuyServiceRemoveManagerProcedure is the fully-qualified name of the GroupBuyService's
 	// RemoveManager RPC.
 	GroupBuyServiceRemoveManagerProcedure = "/buygo.v1.GroupBuyService/RemoveManager"
+	// GroupBuyServiceAddManagersFromFavoritesProcedure is the fully-qualified name of the
+	// GroupBuyService's AddManagersFromFavorites RPC.
+	GroupBuyServiceAddManagersFromFavoritesProcedure = "/buygo.v1.GroupBuyService/AddManagersFromFavorites"
 	// GroupBuyServiceAddProductProcedure is the fully-qualified name of the GroupBuyService's
 	// AddProduct RPC.
 	GroupBuyServiceAddProductProcedure = "/buygo.v1.GroupBuyService/AddProduct"
@@ -141,6 +144,11 @@ type GroupBuyServiceClient interface {
 	// not changed.
 	// Access: Authenticated (creator; or a manager when user_id is the caller)
 	RemoveManager(context.Context, *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error)
+	// AddManagersFromFavorites makes users from the caller's favourite-manager list managers
+	// right away, with no invite. Every user_id must be on the caller's own list, otherwise
+	// nothing is added. Users who already are the creator or a manager are skipped.
+	// Access: Authenticated (creator)
+	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
@@ -250,6 +258,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("RemoveManager")),
 			connect.WithClientOptions(opts...),
 		),
+		addManagersFromFavorites: connect.NewClient[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddManagersFromFavoritesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddManagersFromFavorites")),
+			connect.WithClientOptions(opts...),
+		),
 		addProduct: connect.NewClient[v1.AddProductRequest, v1.AddProductResponse](
 			httpClient,
 			baseURL+GroupBuyServiceAddProductProcedure,
@@ -303,26 +317,27 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // groupBuyServiceClient implements GroupBuyServiceClient.
 type groupBuyServiceClient struct {
-	createGroupBuy       *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
-	getGroupBuy          *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
-	listGroupBuys        *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
-	listManagerGroupBuys *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
-	listAllGroupBuys     *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
-	updateGroupBuy       *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
-	updateGroupBuyStatus *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
-	deleteGroupBuy       *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
-	transferGroupBuy     *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
-	createManagerInvite  *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
-	revokeManagerInvite  *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
-	removeManager        *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
-	addProduct           *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
-	createCategory       *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
-	listCategories       *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
-	createPriceTemplate  *connect.Client[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse]
-	listPriceTemplates   *connect.Client[v1.ListPriceTemplatesRequest, v1.ListPriceTemplatesResponse]
-	getPriceTemplate     *connect.Client[v1.GetPriceTemplateRequest, v1.GetPriceTemplateResponse]
-	updatePriceTemplate  *connect.Client[v1.UpdatePriceTemplateRequest, v1.UpdatePriceTemplateResponse]
-	deletePriceTemplate  *connect.Client[v1.DeletePriceTemplateRequest, v1.DeletePriceTemplateResponse]
+	createGroupBuy           *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
+	getGroupBuy              *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
+	listGroupBuys            *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
+	listManagerGroupBuys     *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
+	listAllGroupBuys         *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
+	updateGroupBuy           *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
+	updateGroupBuyStatus     *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
+	deleteGroupBuy           *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
+	transferGroupBuy         *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
+	createManagerInvite      *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
+	revokeManagerInvite      *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
+	removeManager            *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
+	addManagersFromFavorites *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
+	addProduct               *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
+	createCategory           *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
+	listCategories           *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
+	createPriceTemplate      *connect.Client[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse]
+	listPriceTemplates       *connect.Client[v1.ListPriceTemplatesRequest, v1.ListPriceTemplatesResponse]
+	getPriceTemplate         *connect.Client[v1.GetPriceTemplateRequest, v1.GetPriceTemplateResponse]
+	updatePriceTemplate      *connect.Client[v1.UpdatePriceTemplateRequest, v1.UpdatePriceTemplateResponse]
+	deletePriceTemplate      *connect.Client[v1.DeletePriceTemplateRequest, v1.DeletePriceTemplateResponse]
 }
 
 // CreateGroupBuy calls buygo.v1.GroupBuyService.CreateGroupBuy.
@@ -383,6 +398,11 @@ func (c *groupBuyServiceClient) RevokeManagerInvite(ctx context.Context, req *co
 // RemoveManager calls buygo.v1.GroupBuyService.RemoveManager.
 func (c *groupBuyServiceClient) RemoveManager(ctx context.Context, req *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error) {
 	return c.removeManager.CallUnary(ctx, req)
+}
+
+// AddManagersFromFavorites calls buygo.v1.GroupBuyService.AddManagersFromFavorites.
+func (c *groupBuyServiceClient) AddManagersFromFavorites(ctx context.Context, req *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error) {
+	return c.addManagersFromFavorites.CallUnary(ctx, req)
 }
 
 // AddProduct calls buygo.v1.GroupBuyService.AddProduct.
@@ -471,6 +491,11 @@ type GroupBuyServiceHandler interface {
 	// not changed.
 	// Access: Authenticated (creator; or a manager when user_id is the caller)
 	RemoveManager(context.Context, *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error)
+	// AddManagersFromFavorites makes users from the caller's favourite-manager list managers
+	// right away, with no invite. Every user_id must be on the caller's own list, otherwise
+	// nothing is added. Users who already are the creator or a manager are skipped.
+	// Access: Authenticated (creator)
+	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
@@ -576,6 +601,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("RemoveManager")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceAddManagersFromFavoritesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddManagersFromFavoritesProcedure,
+		svc.AddManagersFromFavorites,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddManagersFromFavorites")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceAddProductHandler := connect.NewUnaryHandler(
 		GroupBuyServiceAddProductProcedure,
 		svc.AddProduct,
@@ -650,6 +681,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceRevokeManagerInviteHandler.ServeHTTP(w, r)
 		case GroupBuyServiceRemoveManagerProcedure:
 			groupBuyServiceRemoveManagerHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddManagersFromFavoritesProcedure:
+			groupBuyServiceAddManagersFromFavoritesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
 			groupBuyServiceAddProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateCategoryProcedure:
@@ -721,6 +754,10 @@ func (UnimplementedGroupBuyServiceHandler) RevokeManagerInvite(context.Context, 
 
 func (UnimplementedGroupBuyServiceHandler) RemoveManager(context.Context, *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RemoveManager is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddManagersFromFavorites is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {

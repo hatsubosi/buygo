@@ -66,6 +66,16 @@ func OrderPickup(t testing.TB, db *gorm.DB, orderID, pickupOptionID string) {
 	legacyorder.ChoosePickup(t, db, orderID, pickupOptionID)
 }
 
+// FavoriteManager puts userID on ownerID's favourite-manager list, straight in
+// SQL, without the checks AddFavoriteManager makes (the user need not manage
+// anything of the owner's).
+func FavoriteManager(t testing.TB, db *gorm.DB, ownerID, userID string) {
+	t.Helper()
+	if err := db.Exec(`INSERT INTO favorite_managers (owner_id, user_id) VALUES (?, ?)`, ownerID, userID).Error; err != nil {
+		t.Fatalf("fixtures.FavoriteManager(%s, %s): %v", ownerID, userID, err)
+	}
+}
+
 // GroupBuyManager makes userID a manager of the group buy, straight in SQL,
 // for tests that need a manager but are not about the invite flow.
 func GroupBuyManager(t testing.TB, db *gorm.DB, groupBuyID, userID string) {

@@ -52,6 +52,15 @@ const (
 	// UserServiceAcceptManagerInviteProcedure is the fully-qualified name of the UserService's
 	// AcceptManagerInvite RPC.
 	UserServiceAcceptManagerInviteProcedure = "/buygo.v1.UserService/AcceptManagerInvite"
+	// UserServiceListFavoriteManagersProcedure is the fully-qualified name of the UserService's
+	// ListFavoriteManagers RPC.
+	UserServiceListFavoriteManagersProcedure = "/buygo.v1.UserService/ListFavoriteManagers"
+	// UserServiceAddFavoriteManagerProcedure is the fully-qualified name of the UserService's
+	// AddFavoriteManager RPC.
+	UserServiceAddFavoriteManagerProcedure = "/buygo.v1.UserService/AddFavoriteManager"
+	// UserServiceRemoveFavoriteManagerProcedure is the fully-qualified name of the UserService's
+	// RemoveFavoriteManager RPC.
+	UserServiceRemoveFavoriteManagerProcedure = "/buygo.v1.UserService/RemoveFavoriteManager"
 	// UserServiceLookupUserProcedure is the fully-qualified name of the UserService's LookupUser RPC.
 	UserServiceLookupUserProcedure = "/buygo.v1.UserService/LookupUser"
 	// UserServiceListUsersProcedure is the fully-qualified name of the UserService's ListUsers RPC.
@@ -91,6 +100,17 @@ type UserServiceClient interface {
 	// Not callable with an access token.
 	// Access: Authenticated
 	AcceptManagerInvite(context.Context, *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error)
+	// ListFavoriteManagers lists the caller's favourite managers, shared by group buys and events.
+	// Access: Authenticated
+	ListFavoriteManagers(context.Context, *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error)
+	// AddFavoriteManager puts a user on the caller's list. The user must currently be a manager
+	// of a group buy or event the caller created. At most 50. Adding twice is not an error.
+	// Access: Authenticated
+	AddFavoriteManager(context.Context, *connect.Request[v1.AddFavoriteManagerRequest]) (*connect.Response[v1.AddFavoriteManagerResponse], error)
+	// RemoveFavoriteManager takes a user off the caller's list. It does not change where that
+	// user already is a manager.
+	// Access: Authenticated
+	RemoveFavoriteManager(context.Context, *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error)
 	// LookupUser returns the display name and avatar of the user with exactly this id, so a
 	// manager can confirm who they are about to create an order for or transfer to.
 	// There is no search by name. Suspended users are returned like anyone else.
@@ -162,6 +182,24 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("AcceptManagerInvite")),
 			connect.WithClientOptions(opts...),
 		),
+		listFavoriteManagers: connect.NewClient[v1.ListFavoriteManagersRequest, v1.ListFavoriteManagersResponse](
+			httpClient,
+			baseURL+UserServiceListFavoriteManagersProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListFavoriteManagers")),
+			connect.WithClientOptions(opts...),
+		),
+		addFavoriteManager: connect.NewClient[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse](
+			httpClient,
+			baseURL+UserServiceAddFavoriteManagerProcedure,
+			connect.WithSchema(userServiceMethods.ByName("AddFavoriteManager")),
+			connect.WithClientOptions(opts...),
+		),
+		removeFavoriteManager: connect.NewClient[v1.RemoveFavoriteManagerRequest, v1.RemoveFavoriteManagerResponse](
+			httpClient,
+			baseURL+UserServiceRemoveFavoriteManagerProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RemoveFavoriteManager")),
+			connect.WithClientOptions(opts...),
+		),
 		lookupUser: connect.NewClient[v1.LookupUserRequest, v1.LookupUserResponse](
 			httpClient,
 			baseURL+UserServiceLookupUserProcedure,
@@ -191,17 +229,20 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getMe               *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	updateMe            *connect.Client[v1.UpdateMeRequest, v1.UpdateMeResponse]
-	unlinkIdentity      *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
-	createAccessToken   *connect.Client[v1.CreateAccessTokenRequest, v1.CreateAccessTokenResponse]
-	listAccessTokens    *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
-	revokeAccessToken   *connect.Client[v1.RevokeAccessTokenRequest, v1.RevokeAccessTokenResponse]
-	acceptManagerInvite *connect.Client[v1.AcceptManagerInviteRequest, v1.AcceptManagerInviteResponse]
-	lookupUser          *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
-	listUsers           *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	updateUserRole      *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
-	setUserSuspended    *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
+	getMe                 *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	updateMe              *connect.Client[v1.UpdateMeRequest, v1.UpdateMeResponse]
+	unlinkIdentity        *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
+	createAccessToken     *connect.Client[v1.CreateAccessTokenRequest, v1.CreateAccessTokenResponse]
+	listAccessTokens      *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
+	revokeAccessToken     *connect.Client[v1.RevokeAccessTokenRequest, v1.RevokeAccessTokenResponse]
+	acceptManagerInvite   *connect.Client[v1.AcceptManagerInviteRequest, v1.AcceptManagerInviteResponse]
+	listFavoriteManagers  *connect.Client[v1.ListFavoriteManagersRequest, v1.ListFavoriteManagersResponse]
+	addFavoriteManager    *connect.Client[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse]
+	removeFavoriteManager *connect.Client[v1.RemoveFavoriteManagerRequest, v1.RemoveFavoriteManagerResponse]
+	lookupUser            *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
+	listUsers             *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	updateUserRole        *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
+	setUserSuspended      *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
 }
 
 // GetMe calls buygo.v1.UserService.GetMe.
@@ -237,6 +278,21 @@ func (c *userServiceClient) RevokeAccessToken(ctx context.Context, req *connect.
 // AcceptManagerInvite calls buygo.v1.UserService.AcceptManagerInvite.
 func (c *userServiceClient) AcceptManagerInvite(ctx context.Context, req *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error) {
 	return c.acceptManagerInvite.CallUnary(ctx, req)
+}
+
+// ListFavoriteManagers calls buygo.v1.UserService.ListFavoriteManagers.
+func (c *userServiceClient) ListFavoriteManagers(ctx context.Context, req *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error) {
+	return c.listFavoriteManagers.CallUnary(ctx, req)
+}
+
+// AddFavoriteManager calls buygo.v1.UserService.AddFavoriteManager.
+func (c *userServiceClient) AddFavoriteManager(ctx context.Context, req *connect.Request[v1.AddFavoriteManagerRequest]) (*connect.Response[v1.AddFavoriteManagerResponse], error) {
+	return c.addFavoriteManager.CallUnary(ctx, req)
+}
+
+// RemoveFavoriteManager calls buygo.v1.UserService.RemoveFavoriteManager.
+func (c *userServiceClient) RemoveFavoriteManager(ctx context.Context, req *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error) {
+	return c.removeFavoriteManager.CallUnary(ctx, req)
 }
 
 // LookupUser calls buygo.v1.UserService.LookupUser.
@@ -286,6 +342,17 @@ type UserServiceHandler interface {
 	// Not callable with an access token.
 	// Access: Authenticated
 	AcceptManagerInvite(context.Context, *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error)
+	// ListFavoriteManagers lists the caller's favourite managers, shared by group buys and events.
+	// Access: Authenticated
+	ListFavoriteManagers(context.Context, *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error)
+	// AddFavoriteManager puts a user on the caller's list. The user must currently be a manager
+	// of a group buy or event the caller created. At most 50. Adding twice is not an error.
+	// Access: Authenticated
+	AddFavoriteManager(context.Context, *connect.Request[v1.AddFavoriteManagerRequest]) (*connect.Response[v1.AddFavoriteManagerResponse], error)
+	// RemoveFavoriteManager takes a user off the caller's list. It does not change where that
+	// user already is a manager.
+	// Access: Authenticated
+	RemoveFavoriteManager(context.Context, *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error)
 	// LookupUser returns the display name and avatar of the user with exactly this id, so a
 	// manager can confirm who they are about to create an order for or transfer to.
 	// There is no search by name. Suspended users are returned like anyone else.
@@ -353,6 +420,24 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("AcceptManagerInvite")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceListFavoriteManagersHandler := connect.NewUnaryHandler(
+		UserServiceListFavoriteManagersProcedure,
+		svc.ListFavoriteManagers,
+		connect.WithSchema(userServiceMethods.ByName("ListFavoriteManagers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceAddFavoriteManagerHandler := connect.NewUnaryHandler(
+		UserServiceAddFavoriteManagerProcedure,
+		svc.AddFavoriteManager,
+		connect.WithSchema(userServiceMethods.ByName("AddFavoriteManager")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRemoveFavoriteManagerHandler := connect.NewUnaryHandler(
+		UserServiceRemoveFavoriteManagerProcedure,
+		svc.RemoveFavoriteManager,
+		connect.WithSchema(userServiceMethods.ByName("RemoveFavoriteManager")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceLookupUserHandler := connect.NewUnaryHandler(
 		UserServiceLookupUserProcedure,
 		svc.LookupUser,
@@ -393,6 +478,12 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceRevokeAccessTokenHandler.ServeHTTP(w, r)
 		case UserServiceAcceptManagerInviteProcedure:
 			userServiceAcceptManagerInviteHandler.ServeHTTP(w, r)
+		case UserServiceListFavoriteManagersProcedure:
+			userServiceListFavoriteManagersHandler.ServeHTTP(w, r)
+		case UserServiceAddFavoriteManagerProcedure:
+			userServiceAddFavoriteManagerHandler.ServeHTTP(w, r)
+		case UserServiceRemoveFavoriteManagerProcedure:
+			userServiceRemoveFavoriteManagerHandler.ServeHTTP(w, r)
 		case UserServiceLookupUserProcedure:
 			userServiceLookupUserHandler.ServeHTTP(w, r)
 		case UserServiceListUsersProcedure:
@@ -436,6 +527,18 @@ func (UnimplementedUserServiceHandler) RevokeAccessToken(context.Context, *conne
 
 func (UnimplementedUserServiceHandler) AcceptManagerInvite(context.Context, *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.AcceptManagerInvite is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListFavoriteManagers(context.Context, *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.ListFavoriteManagers is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) AddFavoriteManager(context.Context, *connect.Request[v1.AddFavoriteManagerRequest]) (*connect.Response[v1.AddFavoriteManagerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.AddFavoriteManager is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RemoveFavoriteManager(context.Context, *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.RemoveFavoriteManager is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {
