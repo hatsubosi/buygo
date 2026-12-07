@@ -4,13 +4,28 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
+
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
+// mapError turns a service error into a Connect error. An error that
+// carries a reason (domainerr.WithReason) also gets an ErrorDetail with it.
 func mapError(err error) error {
 	if err == nil {
 		return nil
 	}
+	cerr := mapCode(err)
+	if reason, ok := domainerr.ReasonOf(err); ok {
+		if d, derr := connect.NewErrorDetail(&v1.ErrorDetail{Reason: reason}); derr == nil {
+			cerr.AddDetail(d)
+		}
+	}
+	return cerr
+}
+
+func mapCode(err error) *connect.Error {
 	switch {
 	// Authorization
 	case errors.Is(err, service.ErrUnauthorized):

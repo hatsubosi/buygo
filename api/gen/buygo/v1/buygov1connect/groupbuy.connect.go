@@ -60,6 +60,15 @@ const (
 	// GroupBuyServiceTransferGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
 	// TransferGroupBuy RPC.
 	GroupBuyServiceTransferGroupBuyProcedure = "/buygo.v1.GroupBuyService/TransferGroupBuy"
+	// GroupBuyServiceCreateManagerInviteProcedure is the fully-qualified name of the GroupBuyService's
+	// CreateManagerInvite RPC.
+	GroupBuyServiceCreateManagerInviteProcedure = "/buygo.v1.GroupBuyService/CreateManagerInvite"
+	// GroupBuyServiceRevokeManagerInviteProcedure is the fully-qualified name of the GroupBuyService's
+	// RevokeManagerInvite RPC.
+	GroupBuyServiceRevokeManagerInviteProcedure = "/buygo.v1.GroupBuyService/RevokeManagerInvite"
+	// GroupBuyServiceRemoveManagerProcedure is the fully-qualified name of the GroupBuyService's
+	// RemoveManager RPC.
+	GroupBuyServiceRemoveManagerProcedure = "/buygo.v1.GroupBuyService/RemoveManager"
 	// GroupBuyServiceAddProductProcedure is the fully-qualified name of the GroupBuyService's
 	// AddProduct RPC.
 	GroupBuyServiceAddProductProcedure = "/buygo.v1.GroupBuyService/AddProduct"
@@ -122,6 +131,16 @@ type GroupBuyServiceClient interface {
 	// TransferGroupBuy makes another user the creator. The old creator becomes a manager.
 	// Access: Authenticated (creator)
 	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
+	// CreateManagerInvite creates an invite link. The secret is returned only here.
+	// Access: Authenticated (creator)
+	CreateManagerInvite(context.Context, *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error)
+	// RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy.
+	// Access: Authenticated (creator)
+	RevokeManagerInvite(context.Context, *connect.Request[v1.RevokeManagerInviteRequest]) (*connect.Response[v1.RevokeManagerInviteResponse], error)
+	// RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are
+	// not changed.
+	// Access: Authenticated (creator; or a manager when user_id is the caller)
+	RemoveManager(context.Context, *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
@@ -213,6 +232,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("TransferGroupBuy")),
 			connect.WithClientOptions(opts...),
 		),
+		createManagerInvite: connect.NewClient[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse](
+			httpClient,
+			baseURL+GroupBuyServiceCreateManagerInviteProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("CreateManagerInvite")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeManagerInvite: connect.NewClient[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRevokeManagerInviteProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RevokeManagerInvite")),
+			connect.WithClientOptions(opts...),
+		),
+		removeManager: connect.NewClient[v1.RemoveManagerRequest, v1.RemoveManagerResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRemoveManagerProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RemoveManager")),
+			connect.WithClientOptions(opts...),
+		),
 		addProduct: connect.NewClient[v1.AddProductRequest, v1.AddProductResponse](
 			httpClient,
 			baseURL+GroupBuyServiceAddProductProcedure,
@@ -275,6 +312,9 @@ type groupBuyServiceClient struct {
 	updateGroupBuyStatus *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
 	deleteGroupBuy       *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
 	transferGroupBuy     *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
+	createManagerInvite  *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
+	revokeManagerInvite  *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
+	removeManager        *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
 	addProduct           *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
 	createCategory       *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
 	listCategories       *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
@@ -328,6 +368,21 @@ func (c *groupBuyServiceClient) DeleteGroupBuy(ctx context.Context, req *connect
 // TransferGroupBuy calls buygo.v1.GroupBuyService.TransferGroupBuy.
 func (c *groupBuyServiceClient) TransferGroupBuy(ctx context.Context, req *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error) {
 	return c.transferGroupBuy.CallUnary(ctx, req)
+}
+
+// CreateManagerInvite calls buygo.v1.GroupBuyService.CreateManagerInvite.
+func (c *groupBuyServiceClient) CreateManagerInvite(ctx context.Context, req *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error) {
+	return c.createManagerInvite.CallUnary(ctx, req)
+}
+
+// RevokeManagerInvite calls buygo.v1.GroupBuyService.RevokeManagerInvite.
+func (c *groupBuyServiceClient) RevokeManagerInvite(ctx context.Context, req *connect.Request[v1.RevokeManagerInviteRequest]) (*connect.Response[v1.RevokeManagerInviteResponse], error) {
+	return c.revokeManagerInvite.CallUnary(ctx, req)
+}
+
+// RemoveManager calls buygo.v1.GroupBuyService.RemoveManager.
+func (c *groupBuyServiceClient) RemoveManager(ctx context.Context, req *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error) {
+	return c.removeManager.CallUnary(ctx, req)
 }
 
 // AddProduct calls buygo.v1.GroupBuyService.AddProduct.
@@ -406,6 +461,16 @@ type GroupBuyServiceHandler interface {
 	// TransferGroupBuy makes another user the creator. The old creator becomes a manager.
 	// Access: Authenticated (creator)
 	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
+	// CreateManagerInvite creates an invite link. The secret is returned only here.
+	// Access: Authenticated (creator)
+	CreateManagerInvite(context.Context, *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error)
+	// RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy.
+	// Access: Authenticated (creator)
+	RevokeManagerInvite(context.Context, *connect.Request[v1.RevokeManagerInviteRequest]) (*connect.Response[v1.RevokeManagerInviteResponse], error)
+	// RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are
+	// not changed.
+	// Access: Authenticated (creator; or a manager when user_id is the caller)
+	RemoveManager(context.Context, *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
@@ -493,6 +558,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("TransferGroupBuy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceCreateManagerInviteHandler := connect.NewUnaryHandler(
+		GroupBuyServiceCreateManagerInviteProcedure,
+		svc.CreateManagerInvite,
+		connect.WithSchema(groupBuyServiceMethods.ByName("CreateManagerInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceRevokeManagerInviteHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRevokeManagerInviteProcedure,
+		svc.RevokeManagerInvite,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RevokeManagerInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceRemoveManagerHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRemoveManagerProcedure,
+		svc.RemoveManager,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RemoveManager")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceAddProductHandler := connect.NewUnaryHandler(
 		GroupBuyServiceAddProductProcedure,
 		svc.AddProduct,
@@ -561,6 +644,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceDeleteGroupBuyHandler.ServeHTTP(w, r)
 		case GroupBuyServiceTransferGroupBuyProcedure:
 			groupBuyServiceTransferGroupBuyHandler.ServeHTTP(w, r)
+		case GroupBuyServiceCreateManagerInviteProcedure:
+			groupBuyServiceCreateManagerInviteHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRevokeManagerInviteProcedure:
+			groupBuyServiceRevokeManagerInviteHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRemoveManagerProcedure:
+			groupBuyServiceRemoveManagerHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
 			groupBuyServiceAddProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateCategoryProcedure:
@@ -620,6 +709,18 @@ func (UnimplementedGroupBuyServiceHandler) DeleteGroupBuy(context.Context, *conn
 
 func (UnimplementedGroupBuyServiceHandler) TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.TransferGroupBuy is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) CreateManagerInvite(context.Context, *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreateManagerInvite is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RevokeManagerInvite(context.Context, *connect.Request[v1.RevokeManagerInviteRequest]) (*connect.Response[v1.RevokeManagerInviteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RevokeManagerInvite is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RemoveManager(context.Context, *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RemoveManager is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {

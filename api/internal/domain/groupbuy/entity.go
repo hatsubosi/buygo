@@ -218,6 +218,17 @@ type ProductSpec struct {
 	SortOrder   int
 }
 
+// NewManagerInvite is an invite to store; TokenHash is the hash of the
+// secret, never the secret.
+type NewManagerInvite struct {
+	ID         string
+	GroupBuyID string
+	TokenHash  []byte
+	CreatedBy  string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
+}
+
 // ManagerInvite is an invite link to become a manager (A-1c); only its
 // state, never the secret.
 type ManagerInvite struct {
@@ -359,6 +370,25 @@ type Repository interface {
 	// ListInvites lists the invites that are not revoked and are unexpired at
 	// now or already used, newest first (A-1b).
 	ListInvites(ctx context.Context, groupBuyID string, now time.Time) ([]*ManagerInvite, error)
+	// CreateInvite locks the group buy row (FOR UPDATE), loads it, and calls
+	// check; when check returns nil it stores the invite. domainerr.ErrNotFound
+	// if the group buy does not exist.
+	CreateInvite(ctx context.Context, in NewManagerInvite, check func(current *GroupBuy) error) (*ManagerInvite, error)
+	// RevokeInvite sets revoked_at = now on a group buy invite. It locks the
+	// invite's group buy row (FOR SHARE, the lock order of algorithms.md),
+	// then the invite row (FOR UPDATE), loads the group buy and calls check.
+	// domainerr.ErrNotFound if the invite does not exist or belongs to an
+	// event. An invite that is already revoked is left as it is; one that is
+	// already used is domainerr.ErrFailedPrecondition.
+	RevokeInvite(ctx context.Context, inviteID string, now time.Time, check func(current *GroupBuy) error) error
+	// RemoveManager locks the group buy row (FOR UPDATE), loads it, calls
+	// check, then removes userID from the managers. It does not touch
+	// favourite managers. domainerr.ErrNotFound if userID is not a manager
+	// (the creator is not in the managers table).
+	RemoveManager(ctx context.Context, groupBuyID, userID string, check func(current *GroupBuy) error) error
+	// PurgeExpiredInvites deletes the invites (group buy and event) with
+	// expires_at <= now - 30 days and returns how many.
+	PurgeExpiredInvites(ctx context.Context, now time.Time) (int64, error)
 
 	AddProduct(ctx context.Context, product *Product) error
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error

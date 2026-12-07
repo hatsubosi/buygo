@@ -296,10 +296,22 @@ func TestRule_GB09_ManagerCannotManageManagersArchiveDeleteTransfer(t *testing.T
 	e := newLCEnv(t)
 	id := e.ready(t)
 
-	// Adding and removing managers is work item 2-5; its half of this rule is
-	// tested there. Here: archive, restore, delete and transfer.
+	// A manager cannot add or remove managers either (except leaving, FM-04).
+	_, _, err := e.svc.CreateManagerInvite(e.mgrCtx, id, nil)
+	require.ErrorIs(t, err, service.ErrPermissionDenied)
+	inviteID, _, err := e.svc.CreateManagerInvite(e.orgCtx, id, nil)
+	require.NoError(t, err)
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.mgrCtx, inviteID.ID), service.ErrPermissionDenied)
+	var revoked int64
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM manager_invites WHERE id = ? AND revoked_at IS NOT NULL`, inviteID.ID).Scan(&revoked).Error)
+	assert.Zero(t, revoked)
+	fixtures.GroupBuyManager(t, e.db, id, e.stranger.ID)
+	require.ErrorIs(t, e.svc.RemoveManager(e.mgrCtx, id, e.stranger.ID), service.ErrPermissionDenied)
+	require.NoError(t, e.svc.RemoveManager(e.orgCtx, id, e.stranger.ID))
+
+	// Archive, restore, delete and transfer.
 	e.put(t, id, lcState{"closed", groupbuy.GroupBuyStatusEnded, nil})
-	_, err := e.statusRPC(e.mgrCtx, id, groupbuy.GroupBuyStatusArchived)
+	_, err = e.statusRPC(e.mgrCtx, id, groupbuy.GroupBuyStatusArchived)
 	require.ErrorIs(t, err, service.ErrPermissionDenied)
 
 	e.put(t, id, lcState{"archived", groupbuy.GroupBuyStatusArchived, nil})

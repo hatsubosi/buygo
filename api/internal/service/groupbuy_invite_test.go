@@ -1,0 +1,394 @@
+package service_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+)
+
+const inviteDay = 24 * time.Hour
+
+// invEnv adds the user service (which accepts invites) and a plain user to
+// the lifecycle people.
+type invEnv struct {
+	*lcEnv
+	users *service.UserService
+	plain *user.User
+}
+
+func newInvEnv(t *testing.T) *invEnv {
+	t.Helper()
+	e := &invEnv{lcEnv: newLCEnv(t)}
+	sessions := service.NewSessionService(postgres.NewUserRepository(e.db), postgres.NewSessionRepository(e.db), postgres.NewAccessTokenRepository(e.db), e.clk.Now)
+	e.users = service.NewUserService(postgres.NewUserRepository(e.db), postgres.NewIdentityRepository(e.db), postgres.NewAccessTokenRepository(e.db),
+		postgres.NewManagementRepository(e.db), postgres.NewUserAdminRepository(e.db), sessions, e.clk.Now)
+	e.plain = fixtures.User(t, e.db, "plain-1", user.RoleUser)
+	return e
+}
+
+// invite creates an invite as the creator and returns its ID and token.
+func (e *invEnv) invite(t *testing.T, gbID string) (string, string) {
+	t.Helper()
+	inv, token, err := e.svc.CreateManagerInvite(e.orgCtx, gbID, nil)
+	require.NoError(t, err)
+	return inv.ID, token
+}
+
+func (e *invEnv) accept(u *user.User, token string) (*user.ManagerInviteTarget, error) {
+	return e.users.AcceptManagerInvite(fixtures.AuthContext(u), token)
+}
+
+type inviteRow struct {
+	RevokedAt *time.Time
+	UsedAt    *time.Time
+	UsedBy    *string
+}
+
+func (e *invEnv) row(t *testing.T, id string) inviteRow {
+	t.Helper()
+	var r inviteRow
+	require.NoError(t, e.db.Raw(`SELECT revoked_at, used_at, used_by FROM manager_invites WHERE id = ?`, id).Scan(&r).Error)
+	return r
+}
+
+func (e *invEnv) managerIDs(t *testing.T, gbID string) []string {
+	t.Helper()
+	return e.snapshot(t, gbID).ManagerIDs
+}
+
+func reasonOf(err error) string {
+	r, _ := domainerr.ReasonOf(err)
+	return r
+}
+
+func TestRule_GB07_InviteLinkMakesManager(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+
+	inv, token, err := e.svc.CreateManagerInvite(e.orgCtx, id, nil)
+	require.NoError(t, err)
+	assert.NotEmpty(t, token)
+	assert.True(t, inv.ExpiresAt.Equal(gbStart.Add(7*inviteDay)), "default is 7 days: %v", inv.ExpiresAt)
+	assert.True(t, inv.CreatedAt.Equal(gbStart))
+
+	// Only the hash is stored.
+	var stored struct{ TokenHash []byte }
+	require.NoError(t, e.db.Raw(`SELECT token_hash FROM manager_invites WHERE id = ?`, inv.ID).Scan(&stored).Error)
+	assert.Equal(t, auth.HashSecret(token), stored.TokenHash)
+	assert.NotEqual(t, []byte(token), stored.TokenHash)
+
+	// Anyone logged in may accept; the role does not matter.
+	before := e.snapshot(t, id).UpdatedAt
+	target, err := e.accept(e.plain, token)
+	require.NoError(t, err)
+	assert.Equal(t, id, target.GroupBuyID)
+	assert.Empty(t, target.EventID)
+	v, err := e.svc.GetGroupBuy(fixtures.AuthContext(e.plain), id)
+	require.NoError(t, err)
+	assert.True(t, v.CanManage, "the draft is visible and manageable now")
+	assert.Equal(t, []string{e.plain.ID}, e.managerIDs(t, id))
+	r := e.row(t, inv.ID)
+	require.NotNil(t, r.UsedAt)
+	assert.True(t, r.UsedAt.Equal(gbStart))
+	assert.Equal(t, e.plain.ID, *r.UsedBy)
+	assert.True(t, e.snapshot(t, id).UpdatedAt.Equal(before), "invites do not touch updated_at")
+
+	// It works once.
+	second := fixtures.User(t, e.db, "plain-2", user.RoleUser)
+	_, err = e.accept(second, token)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+	assert.Equal(t, []string{e.plain.ID}, e.managerIDs(t, id))
+
+	t.Run("expires_at bounds", func(t *testing.T) {
+		at := func(d time.Duration) *time.Time { x := gbStart.Add(d); return &x }
+		for name, d := range map[string]time.Duration{"now": 0, "past": -time.Hour, "over 30 days": 30*inviteDay + time.Second, "31 days": 31 * inviteDay} {
+			_, _, err := e.svc.CreateManagerInvite(e.orgCtx, id, at(d))
+			require.ErrorIs(t, err, service.ErrInvalidArgument, name)
+		}
+		inv, _, err := e.svc.CreateManagerInvite(e.orgCtx, id, at(30*inviteDay))
+		require.NoError(t, err)
+		assert.True(t, inv.ExpiresAt.Equal(gbStart.Add(30*inviteDay)))
+		inv, _, err = e.svc.CreateManagerInvite(e.orgCtx, id, at(time.Second))
+		require.NoError(t, err)
+		assert.True(t, inv.ExpiresAt.Equal(gbStart.Add(time.Second)))
+	})
+
+	t.Run("who may create one, in any status", func(t *testing.T) {
+		_, _, err := e.svc.CreateManagerInvite(context.Background(), id, nil)
+		require.ErrorIs(t, err, service.ErrUnauthorized)
+		_, _, err = e.svc.CreateManagerInvite(e.strangerCtx, id, nil)
+		require.ErrorIs(t, err, service.ErrNotFound, "a draft is hidden from strangers")
+		_, _, err = e.svc.CreateManagerInvite(e.orgCtx, fixtures.ID("nope"), nil)
+		require.ErrorIs(t, err, service.ErrNotFound)
+		for _, s := range []groupbuy.GroupBuyStatus{groupbuy.GroupBuyStatusActive, groupbuy.GroupBuyStatusEnded, groupbuy.GroupBuyStatusArchived, groupbuy.GroupBuyStatusDraft} {
+			e.setStatus(t, id, s)
+			_, _, err = e.svc.CreateManagerInvite(e.orgCtx, id, nil)
+			require.NoError(t, err, "creator, status %v", s)
+			_, _, err = e.svc.CreateManagerInvite(e.adminCtx, id, nil)
+			require.NoError(t, err, "sysadmin, status %v", s)
+			_, _, err = e.svc.CreateManagerInvite(fixtures.AuthContext(e.plain), id, nil)
+			require.ErrorIs(t, err, service.ErrPermissionDenied, "a manager, status %v", s)
+		}
+		e.setStatus(t, id, groupbuy.GroupBuyStatusActive)
+		_, _, err = e.svc.CreateManagerInvite(e.strangerCtx, id, nil)
+		require.ErrorIs(t, err, service.ErrPermissionDenied, "visible to all, managed by none")
+	})
+}
+
+func TestRule_GB08_ExpiredRevokedOrUsedInviteRejected(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	u := func(name string) *user.User { return fixtures.User(t, e.db, name, user.RoleUser) }
+
+	t.Run("expired", func(t *testing.T) {
+		at := gbStart.Add(time.Hour)
+		_, token, err := e.svc.CreateManagerInvite(e.orgCtx, id, &at)
+		require.NoError(t, err)
+		e.clk.Advance(time.Hour) // expires_at <= now
+		_, err = e.accept(u("late"), token)
+		require.ErrorIs(t, err, service.ErrFailedPrecondition)
+		assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+		e.clk.Set(gbStart)
+	})
+	t.Run("revoked", func(t *testing.T) {
+		inviteID, token := e.invite(t, id)
+		require.NoError(t, e.svc.RevokeManagerInvite(e.orgCtx, inviteID))
+		_, err := e.accept(u("revoked-1"), token)
+		require.ErrorIs(t, err, service.ErrFailedPrecondition)
+		assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+	})
+	t.Run("used", func(t *testing.T) {
+		_, token := e.invite(t, id)
+		_, err := e.accept(u("first"), token)
+		require.NoError(t, err)
+		_, err = e.accept(u("second"), token)
+		require.ErrorIs(t, err, service.ErrFailedPrecondition)
+		assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+	})
+	t.Run("a creator or manager opening it does not use it up", func(t *testing.T) {
+		inviteID, token := e.invite(t, id)
+		for _, who := range []*user.User{e.org, e.plain} {
+			if who == e.plain {
+				fixtures.GroupBuyManager(t, e.db, id, who.ID)
+			}
+			target, err := e.accept(who, token)
+			require.NoError(t, err)
+			assert.Equal(t, id, target.GroupBuyID)
+			assert.Nil(t, e.row(t, inviteID).UsedAt)
+		}
+		managers := e.managerIDs(t, id)
+		assert.NotContains(t, managers, e.org.ID)
+		// Still good for somebody else.
+		fresh := u("fresh")
+		_, err := e.accept(fresh, token)
+		require.NoError(t, err)
+		assert.NotNil(t, e.row(t, inviteID).UsedAt)
+	})
+	t.Run("unknown token", func(t *testing.T) {
+		_, err := e.accept(u("lost"), "no-such-token")
+		require.ErrorIs(t, err, service.ErrNotFound)
+		_, err = e.users.AcceptManagerInvite(context.Background(), "x")
+		require.ErrorIs(t, err, service.ErrUnauthorized)
+	})
+}
+
+func TestRule_AZ01_ForeignIdsRejected(t *testing.T) {
+	e := newInvEnv(t)
+	a := e.create(t, nil)
+	other := fixtures.User(t, e.db, "creator-b", user.RoleOrganizer)
+	bv, err := e.svc.CreateGroupBuy(fixtures.AuthContext(other), withSettings(nil))
+	require.NoError(t, err)
+	b := bv.GroupBuy.ID
+	inviteB, _, err := e.svc.CreateManagerInvite(fixtures.AuthContext(other), b, nil)
+	require.NoError(t, err)
+
+	// The creator of A cannot revoke B's invite, and cannot tell it exists.
+	err = e.svc.RevokeManagerInvite(e.orgCtx, inviteB.ID)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	assert.Nil(t, e.row(t, inviteB.ID).RevokedAt)
+	// Same once B is open and visible to everybody: still not theirs.
+	e.setStatus(t, b, groupbuy.GroupBuyStatusActive)
+	err = e.svc.RevokeManagerInvite(e.orgCtx, inviteB.ID)
+	require.ErrorIs(t, err, service.ErrNotFound, "B is public, its invites are not")
+	assert.Nil(t, e.row(t, inviteB.ID).RevokedAt)
+
+	// An event invite is not a group buy invite.
+	evSvc := service.NewEventService(postgres.NewEventRepository(e.db))
+	ev, err := evSvc.CreateEvent(e.orgCtx, "E", "d", "", "", gbStart, gbStart.Add(time.Hour), nil, nil, false, nil, []*event.EventItem{}, nil)
+	require.NoError(t, err)
+	evInvite := fixtures.ID("event-invite")
+	require.NoError(t, e.db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, evInvite, auth.HashSecret("ev"), ev.ID, e.org.ID, gbStart.Add(inviteDay), gbStart).Error)
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.orgCtx, evInvite), service.ErrNotFound)
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.adminCtx, evInvite), service.ErrNotFound)
+	assert.Nil(t, e.row(t, evInvite).RevokedAt)
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.orgCtx, fixtures.ID("no-invite")), service.ErrNotFound)
+
+	// A's own invite is revoked as usual.
+	inviteA, _ := e.invite(t, a)
+	require.NoError(t, e.svc.RevokeManagerInvite(e.orgCtx, inviteA))
+	assert.NotNil(t, e.row(t, inviteA).RevokedAt)
+}
+
+func TestRevokeManagerInvite_Rules(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	fixtures.GroupBuyManager(t, e.db, id, e.manager.ID)
+	inviteID, _ := e.invite(t, id)
+
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(context.Background(), inviteID), service.ErrUnauthorized)
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.strangerCtx, inviteID), service.ErrNotFound, "draft hidden")
+	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.mgrCtx, inviteID), service.ErrPermissionDenied)
+	assert.Nil(t, e.row(t, inviteID).RevokedAt)
+
+	e.clk.Advance(time.Hour)
+	require.NoError(t, e.svc.RevokeManagerInvite(e.adminCtx, inviteID), "a sysadmin counts as creator")
+	revoked := e.row(t, inviteID).RevokedAt
+	require.NotNil(t, revoked)
+	assert.True(t, revoked.Equal(gbStart.Add(time.Hour)))
+	e.clk.Advance(time.Hour)
+	require.NoError(t, e.svc.RevokeManagerInvite(e.orgCtx, inviteID), "revoking again succeeds")
+	assert.True(t, e.row(t, inviteID).RevokedAt.Equal(*revoked), "and changes nothing")
+
+	// A used invite cannot be revoked; the manager has to be removed.
+	usedID, usedToken := e.invite(t, id)
+	_, err := e.accept(e.plain, usedToken)
+	require.NoError(t, err)
+	err = e.svc.RevokeManagerInvite(e.orgCtx, usedID)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Nil(t, e.row(t, usedID).RevokedAt)
+}
+
+func TestRule_TK05_TokenCannotAcceptManagerInvite(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	inviteID, token := e.invite(t, id)
+
+	viaTok := auth.NewContext(context.Background(), auth.Identity{UserID: e.plain.ID, Role: e.plain.Role, ViaToken: true})
+	_, err := e.users.AcceptManagerInvite(viaTok, token)
+	require.ErrorIs(t, err, service.ErrPermissionDenied)
+	assert.Nil(t, e.row(t, inviteID).UsedAt, "the invite is not used up")
+	assert.Empty(t, e.managerIDs(t, id))
+
+	_, err = e.accept(e.plain, token)
+	require.NoError(t, err, "a session still works")
+}
+
+func TestRule_FM04_ManagerCanLeave(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	m1, m2 := e.manager, e.plain
+	fixtures.GroupBuyManager(t, e.db, id, m1.ID)
+	fixtures.GroupBuyManager(t, e.db, id, m2.ID)
+	m1Ctx := fixtures.AuthContext(m1)
+	require.NoError(t, e.db.Exec(`INSERT INTO favorite_managers (owner_id, user_id) VALUES (?, ?), (?, ?)`,
+		e.org.ID, m1.ID, m1.ID, m2.ID).Error)
+	favorites := func() int64 {
+		var n int64
+		require.NoError(t, e.db.Raw(`SELECT count(*) FROM favorite_managers`).Scan(&n).Error)
+		return n
+	}
+
+	require.ErrorIs(t, e.svc.RemoveManager(context.Background(), id, m1.ID), service.ErrUnauthorized)
+	require.ErrorIs(t, e.svc.RemoveManager(e.strangerCtx, id, m1.ID), service.ErrNotFound, "outsider, draft")
+	e.setStatus(t, id, groupbuy.GroupBuyStatusActive)
+	require.ErrorIs(t, e.svc.RemoveManager(e.strangerCtx, id, m1.ID), service.ErrNotFound, "outsider, visible group buy")
+	require.ErrorIs(t, e.svc.RemoveManager(e.orgCtx, fixtures.ID("nope"), m1.ID), service.ErrNotFound)
+
+	require.ErrorIs(t, e.svc.RemoveManager(m1Ctx, id, m2.ID), service.ErrPermissionDenied, "a manager removes only themself")
+	require.ErrorIs(t, e.svc.RemoveManager(m1Ctx, id, e.org.ID), service.ErrPermissionDenied)
+	assert.ElementsMatch(t, []string{m1.ID, m2.ID}, e.managerIDs(t, id))
+
+	require.NoError(t, e.svc.RemoveManager(m1Ctx, id, m1.ID), "leaving")
+	assert.Equal(t, []string{m2.ID}, e.managerIDs(t, id))
+	require.ErrorIs(t, e.svc.RemoveManager(m1Ctx, id, m1.ID), service.ErrNotFound, "no longer a manager: an outsider")
+
+	// Creator and sysadmin remove any manager; the creator is not a manager.
+	require.ErrorIs(t, e.svc.RemoveManager(e.orgCtx, id, e.stranger.ID), service.ErrNotFound, "target is not a manager")
+	require.ErrorIs(t, e.svc.RemoveManager(e.orgCtx, id, e.org.ID), service.ErrNotFound, "target is the creator")
+	require.ErrorIs(t, e.svc.RemoveManager(e.adminCtx, id, e.org.ID), service.ErrNotFound)
+	require.NoError(t, e.svc.RemoveManager(e.adminCtx, id, m2.ID))
+	fixtures.GroupBuyManager(t, e.db, id, m1.ID)
+	require.NoError(t, e.svc.RemoveManager(e.orgCtx, id, m1.ID))
+	assert.Empty(t, e.managerIDs(t, id))
+	assert.EqualValues(t, 2, favorites(), "favourite lists are untouched")
+}
+
+func TestPurgeExpiredInvites(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	now := gbStart.Add(100 * inviteDay)
+	add := func(name string, expires time.Time) string {
+		row := fixtures.ID(name)
+		require.NoError(t, e.db.Exec(`INSERT INTO manager_invites (id, token_hash, group_buy_id, created_by, expires_at, created_at)
+			VALUES (?, ?, ?, ?, ?, ?)`, row, auth.HashSecret(name), id, e.org.ID, expires, gbStart).Error)
+		return row
+	}
+	old31 := add("old-31", now.Add(-31*inviteDay))
+	exact := add("exact-30", now.Add(-30*inviteDay))
+	recent29 := add("recent-29", now.Add(-29*inviteDay))
+	future := add("future", now.Add(inviteDay))
+
+	n, err := e.svc.PurgeExpiredInvites(context.Background(), now)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, n, "expires_at <= now - 30 days")
+	left := func(row string) bool {
+		var c int64
+		require.NoError(t, e.db.Raw(`SELECT count(*) FROM manager_invites WHERE id = ?`, row).Scan(&c).Error)
+		return c == 1
+	}
+	assert.False(t, left(old31))
+	assert.False(t, left(exact))
+	assert.True(t, left(recent29))
+	assert.True(t, left(future))
+	n, err = e.svc.PurgeExpiredInvites(context.Background(), now)
+	require.NoError(t, err)
+	assert.Zero(t, n)
+}
+
+func TestAcceptManagerInvite_ManagesAnythingBecomesTrue(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	_, token := e.invite(t, id)
+	ctx := fixtures.AuthContext(e.plain)
+
+	me, err := e.users.GetMe(ctx)
+	require.NoError(t, err)
+	assert.False(t, me.ManagesAnything)
+	_, err = e.accept(e.plain, token)
+	require.NoError(t, err)
+	me, err = e.users.GetMe(ctx)
+	require.NoError(t, err)
+	assert.True(t, me.ManagesAnything)
+}
+
+func TestAcceptManagerInvite_OnlyOneOfTwoSimultaneousCallsWins(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	_, token := e.invite(t, id)
+	a, b := e.plain, fixtures.User(t, e.db, "plain-2", user.RoleUser)
+
+	errs := make(chan error, 2)
+	for _, u := range []*user.User{a, b} {
+		go func() {
+			_, err := e.accept(u, token)
+			errs <- err
+		}()
+	}
+	e1, e2 := <-errs, <-errs
+	assert.True(t, (e1 == nil) != (e2 == nil), "exactly one succeeds: %v / %v", e1, e2)
+	assert.Len(t, e.managerIDs(t, id), 1)
+}

@@ -97,6 +97,14 @@ func (h *UserHandler) RevokeAccessToken(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&v1.RevokeAccessTokenResponse{}), nil
 }
 
+func (h *UserHandler) AcceptManagerInvite(ctx context.Context, req *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error) {
+	target, err := h.svc.AcceptManagerInvite(ctx, req.Msg.Token)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AcceptManagerInviteResponse{GroupBuyId: target.GroupBuyID, EventId: target.EventID}), nil
+}
+
 func (h *UserHandler) LookupUser(ctx context.Context, req *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {
 	if err := checkID(req.Msg.UserId); err != nil {
 		return nil, err

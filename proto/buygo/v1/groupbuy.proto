@@ -117,6 +117,21 @@ service GroupBuyService {
   // Access: Authenticated (creator)
   rpc TransferGroupBuy(TransferGroupBuyRequest) returns (TransferGroupBuyResponse);
 
+  // --- Managers ---
+
+  // CreateManagerInvite creates an invite link. The secret is returned only here.
+  // Access: Authenticated (creator)
+  rpc CreateManagerInvite(CreateManagerInviteRequest) returns (CreateManagerInviteResponse);
+
+  // RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy.
+  // Access: Authenticated (creator)
+  rpc RevokeManagerInvite(RevokeManagerInviteRequest) returns (RevokeManagerInviteResponse);
+
+  // RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are
+  // not changed.
+  // Access: Authenticated (creator; or a manager when user_id is the caller)
+  rpc RemoveManager(RemoveManagerRequest) returns (RemoveManagerResponse);
+
   // --- Products (replaced in work item 2-6) ---
 
   // AddProduct adds a product with specs to a group buy.
@@ -368,6 +383,31 @@ message TransferGroupBuyRequest {
 message TransferGroupBuyResponse {
   GroupBuy group_buy = 1;
 }
+
+message CreateManagerInviteRequest {
+  string group_buy_id = 1;
+  // Unset means 7 days from now. At most 30 days.
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message CreateManagerInviteResponse {
+  ManagerInvite invite = 1;
+  // Secret to put in the link. Shown once.
+  string token = 2;
+}
+
+message RevokeManagerInviteRequest {
+  string invite_id = 1;
+}
+
+message RevokeManagerInviteResponse {}
+
+message RemoveManagerRequest {
+  string group_buy_id = 1;
+  string user_id = 2;
+}
+
+message RemoveManagerResponse {}
 
 // --- Old product, category and template messages (replaced in 2-6 and 2-8) ---
 

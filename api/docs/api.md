@@ -29,6 +29,8 @@
     - [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse)
     - [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest)
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
+    - [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest)
+    - [CreateManagerInviteResponse](#buygo-v1-CreateManagerInviteResponse)
     - [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest)
     - [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse)
     - [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest)
@@ -56,6 +58,10 @@
     - [PriceTemplate](#buygo-v1-PriceTemplate)
     - [Product](#buygo-v1-Product)
     - [ProductSpec](#buygo-v1-ProductSpec)
+    - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
+    - [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse)
+    - [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest)
+    - [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse)
     - [Rounding](#buygo-v1-Rounding)
     - [RoundingConfig](#buygo-v1-RoundingConfig)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
@@ -114,6 +120,8 @@
     - [EventService](#buygo-v1-EventService)
   
 - [buygo/v1/user.proto](#buygo_v1_user-proto)
+    - [AcceptManagerInviteRequest](#buygo-v1-AcceptManagerInviteRequest)
+    - [AcceptManagerInviteResponse](#buygo-v1-AcceptManagerInviteResponse)
     - [AccessToken](#buygo-v1-AccessToken)
     - [AdminUser](#buygo-v1-AdminUser)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
@@ -530,6 +538,38 @@ Category is a product category template with predefined spec names.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateManagerInviteRequest"></a>
+
+### CreateManagerInviteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| expires_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Unset means 7 days from now. At most 30 days. |
+
+
+
+
+
+
+<a name="buygo-v1-CreateManagerInviteResponse"></a>
+
+### CreateManagerInviteResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| invite | [ManagerInvite](#buygo-v1-ManagerInvite) |  |  |
+| token | [string](#string) |  | Secret to put in the link. Shown once. |
 
 
 
@@ -995,6 +1035,57 @@ PriceTemplate is a reusable pricing configuration for group buys.
 
 
 
+<a name="buygo-v1-RemoveManagerRequest"></a>
+
+### RemoveManagerRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveManagerResponse"></a>
+
+### RemoveManagerResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-RevokeManagerInviteRequest"></a>
+
+### RevokeManagerInviteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| invite_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RevokeManagerInviteResponse"></a>
+
+### RevokeManagerInviteResponse
+
+
+
+
+
+
+
 <a name="buygo-v1-Rounding"></a>
 
 ### Rounding
@@ -1276,6 +1367,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | UpdateGroupBuyStatus | [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest) | [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse) | UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy. Access: Authenticated (creator or manager; archive and restore: creator only) |
 | DeleteGroupBuy | [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest) | [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse) | DeleteGroupBuy deletes a group buy that has no orders. Access: Authenticated (creator) |
 | TransferGroupBuy | [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest) | [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse) | TransferGroupBuy makes another user the creator. The old creator becomes a manager. Access: Authenticated (creator) |
+| CreateManagerInvite | [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest) | [CreateManagerInviteResponse](#buygo-v1-CreateManagerInviteResponse) | CreateManagerInvite creates an invite link. The secret is returned only here. Access: Authenticated (creator) |
+| RevokeManagerInvite | [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest) | [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse) | RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy. Access: Authenticated (creator) |
+| RemoveManager | [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest) | [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse) | RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
 | ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |
@@ -1865,6 +1959,37 @@ EventService manages events, event items, and user registrations.
 
 
 
+<a name="buygo-v1-AcceptManagerInviteRequest"></a>
+
+### AcceptManagerInviteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| token | [string](#string) |  | The secret part of the invite link. |
+
+
+
+
+
+
+<a name="buygo-v1-AcceptManagerInviteResponse"></a>
+
+### AcceptManagerInviteResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  | Exactly one is set: where the caller is now a manager. |
+| event_id | [string](#string) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-AccessToken"></a>
 
 ### AccessToken
@@ -2274,6 +2399,7 @@ UserService covers the signed-in user&#39;s own account, access tokens and looki
 | CreateAccessToken | [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest) | [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse) | CreateAccessToken creates a token for AI agents. The plaintext is returned only here. Not callable with an access token. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | ListAccessTokens | [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest) | [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse) | ListAccessTokens lists the caller&#39;s tokens without plaintext. Access: Authenticated |
 | RevokeAccessToken | [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest) | [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse) | RevokeAccessToken revokes one of the caller&#39;s tokens. Access: Authenticated |
+| AcceptManagerInvite | [AcceptManagerInviteRequest](#buygo-v1-AcceptManagerInviteRequest) | [AcceptManagerInviteResponse](#buygo-v1-AcceptManagerInviteResponse) | AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for. An invite works once. A caller who already manages it gets the id back without using it up. Not callable with an access token. Access: Authenticated |
 | LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers lists and searches all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change their own role. Access: Admin only |

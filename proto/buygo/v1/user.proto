@@ -61,6 +61,12 @@ service UserService {
   // Access: Authenticated
   rpc RevokeAccessToken(RevokeAccessTokenRequest) returns (RevokeAccessTokenResponse);
 
+  // AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for.
+  // An invite works once. A caller who already manages it gets the id back without using it up.
+  // Not callable with an access token.
+  // Access: Authenticated
+  rpc AcceptManagerInvite(AcceptManagerInviteRequest) returns (AcceptManagerInviteResponse);
+
   // LookupUser returns the display name and avatar of the user with exactly this id, so a
   // manager can confirm who they are about to create an order for or transfer to.
   // There is no search by name. Suspended users are returned like anyone else.
@@ -155,6 +161,17 @@ message RevokeAccessTokenRequest {
 }
 
 message RevokeAccessTokenResponse {}
+
+message AcceptManagerInviteRequest {
+  // The secret part of the invite link.
+  string token = 1;
+}
+
+message AcceptManagerInviteResponse {
+  // Exactly one is set: where the caller is now a manager.
+  string group_buy_id = 1;
+  string event_id = 2;
+}
 
 message LookupUserRequest {
   string user_id = 1;

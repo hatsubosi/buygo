@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
@@ -134,6 +135,45 @@ func (h *GroupBuyHandler) TransferGroupBuy(ctx context.Context, req *connect.Req
 		return nil, mapError(err)
 	}
 	return connect.NewResponse(&v1.TransferGroupBuyResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+}
+
+func (h *GroupBuyHandler) CreateManagerInvite(ctx context.Context, req *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	var expiresAt *time.Time
+	if req.Msg.ExpiresAt != nil {
+		t := req.Msg.ExpiresAt.AsTime()
+		expiresAt = &t
+	}
+	inv, token, err := h.svc.CreateManagerInvite(ctx, req.Msg.GroupBuyId, expiresAt)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.CreateManagerInviteResponse{Invite: toProtoManagerInvite(inv), Token: token}), nil
+}
+
+func (h *GroupBuyHandler) RevokeManagerInvite(ctx context.Context, req *connect.Request[v1.RevokeManagerInviteRequest]) (*connect.Response[v1.RevokeManagerInviteResponse], error) {
+	if err := checkID(req.Msg.InviteId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.RevokeManagerInvite(ctx, req.Msg.InviteId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RevokeManagerInviteResponse{}), nil
+}
+
+func (h *GroupBuyHandler) RemoveManager(ctx context.Context, req *connect.Request[v1.RemoveManagerRequest]) (*connect.Response[v1.RemoveManagerResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.RemoveManager(ctx, req.Msg.GroupBuyId, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RemoveManagerResponse{}), nil
 }
 
 func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {

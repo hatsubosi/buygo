@@ -21,6 +21,9 @@ type GroupBuyServiceInterface interface {
 	UpdateGroupBuyStatus(ctx context.Context, id string, to groupbuy.GroupBuyStatus, newDeadline *time.Time, clearDeadline bool) (*GroupBuyView, error)
 	DeleteGroupBuy(ctx context.Context, id string) error
 	TransferGroupBuy(ctx context.Context, id, newCreatorID string) (*GroupBuyView, error)
+	CreateManagerInvite(ctx context.Context, groupBuyID string, expiresAt *time.Time) (*groupbuy.ManagerInvite, string, error)
+	RevokeManagerInvite(ctx context.Context, inviteID string) error
+	RemoveManager(ctx context.Context, groupBuyID, userID string) error
 
 	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal decimal.Decimal, exchangeRate *decimal.Decimal, specs []string) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error

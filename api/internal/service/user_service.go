@@ -324,3 +324,18 @@ func (s *UserService) SetUserSuspended(ctx context.Context, userID string, suspe
 	}
 	return s.admin.SetSuspended(ctx, actor.UserID, userID, at)
 }
+
+// AcceptManagerInvite makes the caller a manager of the group buy or event
+// the invite is for, and uses the invite up (GB-07, GB-08). Any signed-in
+// user may; an access token may not (TK-05). A caller who already manages it
+// gets its ID without using the invite.
+func (s *UserService) AcceptManagerInvite(ctx context.Context, token string) (*user.ManagerInviteTarget, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, ErrUnauthorized
+	}
+	if id.ViaToken {
+		return nil, ErrPermissionDenied
+	}
+	return s.management.AcceptManagerInvite(ctx, auth.HashSecret(token), id.UserID, s.now())
+}

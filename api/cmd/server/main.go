@@ -166,20 +166,27 @@ func main() {
 		}
 	})
 
-	// 10. Expired sessions are purged at startup and then every 24 hours.
+	// 10. Expired sessions and invites are purged at startup and then every 24 hours.
 	purgeCtx, stopPurge := context.WithCancel(context.Background())
 	purgeDone := make(chan struct{})
 	go func() {
 		defer close(purgeDone)
 		runPeriodic(purgeCtx, 24*time.Hour, func(ctx context.Context) {
-			n, err := sessionSvc.PurgeExpired(ctx, time.Now())
-			if err != nil {
+			now := time.Now()
+			if n, err := sessionSvc.PurgeExpired(ctx, now); err != nil {
 				if ctx.Err() == nil {
 					slog.Error("Purging expired sessions failed", "error", err)
 				}
-				return
+			} else {
+				slog.Info("Purged expired sessions", "count", n)
 			}
-			slog.Info("Purged expired sessions", "count", n)
+			if n, err := groupBuySvc.PurgeExpiredInvites(ctx, now); err != nil {
+				if ctx.Err() == nil {
+					slog.Error("Purging expired invites failed", "error", err)
+				}
+			} else {
+				slog.Info("Purged expired invites", "count", n)
+			}
 		})
 	}()
 
