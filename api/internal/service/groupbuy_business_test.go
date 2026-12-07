@@ -3,8 +3,8 @@ package service_test
 import (
 	"context"
 	"errors"
-	"github.com/shopspring/decimal"
 	"testing"
+	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
@@ -21,13 +21,13 @@ import (
 func TestAddProduct_AccessControl(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 
 	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
-	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
+	gb := createGB(t, svc, creatorCtx, "0.23", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil})
 
 	// Anon → denied
 	_, err := svc.AddProduct(anonCtx, gb.ID, "Prod", dec("100"), nil, nil)
@@ -47,13 +47,11 @@ func TestAddProduct_AccessControl(t *testing.T) {
 func TestAddProduct_DefaultsFromGroupBuy(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 
 	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
-
-	// GroupBuy has default rate 0.23 and rounding Floor/Ones
-	svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, nil, dec("0.23"), &groupbuy.RoundingConfig{Method: 1, Digit: 0}, "")
+	// GroupBuy has rate 0.23 and rounding Floor/Ones
+	gb := createGB(t, svc, creatorCtx, "0.23", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor})
 
 	// AddProduct with no rate → inherits from group buy (stays nil)
 	prod, err := svc.AddProduct(creatorCtx, gb.ID, "Gadget", dec("100"), nil, nil)
@@ -65,10 +63,10 @@ func TestAddProduct_DefaultsFromGroupBuy(t *testing.T) {
 func TestAddProduct_SpecGeneration(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 
 	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
+	gb := createGB(t, svc, creatorCtx, "0.23", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil})
 
 	prod, err := svc.AddProduct(creatorCtx, gb.ID, "Item", dec("100"), ptr(dec("1.0")), []string{"S", "M", "", "L"})
 	require.NoError(t, err)
@@ -82,4 +80,12 @@ func TestAddProduct_SpecGeneration(t *testing.T) {
 		assert.Equal(t, prod.ID, s.ProductID)
 		assert.NotEmpty(t, s.ID)
 	}
+}
+
+// createGB creates a draft JPY group buy as ctx's user and returns it.
+func createGB(t *testing.T, svc *service.GroupBuyService, ctx context.Context, rate string, rounding groupbuy.RoundingConfig) *groupbuy.GroupBuy {
+	t.Helper()
+	v, err := svc.CreateGroupBuy(ctx, service.GroupBuySettingsInput{Title: "GB", SourceCurrency: "JPY", ExchangeRate: rate, Rounding: &rounding})
+	require.NoError(t, err)
+	return v.GroupBuy
 }

@@ -1,21 +1,11 @@
 import {
   toEventStatusLabel,
-  toGroupBuyStatusLabel,
   toRegistrationStatusBadgeClass,
   toRegistrationStatusLabel,
 } from './status-mapper';
 import { EventStatus, RegistrationStatus } from '../../core/api/gen/buygo/v1/event_pb';
-import { GroupBuyStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 describe('status-mapper', () => {
-  it('maps groupbuy status labels', () => {
-    expect(toGroupBuyStatusLabel(GroupBuyStatus.DRAFT)).toBe('Draft');
-    expect(toGroupBuyStatusLabel(GroupBuyStatus.ACTIVE)).toBe('Active');
-    expect(toGroupBuyStatusLabel(GroupBuyStatus.ENDED)).toBe('Ended');
-    expect(toGroupBuyStatusLabel(GroupBuyStatus.ARCHIVED)).toBe('Archived');
-    expect(toGroupBuyStatusLabel(99)).toBe('Unknown');
-  });
-
   it('maps event status labels using proto enum order', () => {
     expect(toEventStatusLabel(EventStatus.DRAFT)).toBe('Draft');
     expect(toEventStatusLabel(EventStatus.ACTIVE)).toBe('Active');

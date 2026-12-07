@@ -11,33 +11,169 @@ import (
 
 type GroupBuyStatus int
 
+// The stored status. The proto calls them draft, open, closed, archived.
 const (
 	GroupBuyStatusUnspecified GroupBuyStatus = 0
 	GroupBuyStatusDraft       GroupBuyStatus = 1
-	GroupBuyStatusActive      GroupBuyStatus = 2
-	GroupBuyStatusEnded       GroupBuyStatus = 3
+	GroupBuyStatusActive      GroupBuyStatus = 2 // open
+	GroupBuyStatusEnded       GroupBuyStatus = 3 // closed
 	GroupBuyStatusArchived    GroupBuyStatus = 4
 )
 
+// PricingMode says how order amounts are converted (PR-11).
+type PricingMode int
+
+const (
+	PricingModeUnspecified PricingMode = 0
+	PricingModePerItem     PricingMode = 1
+	PricingModeWholeOrder  PricingMode = 2
+)
+
+// PickupType is one of the three ways to receive goods.
+type PickupType int
+
+const (
+	PickupTypeUnspecified PickupType = 0
+	PickupTypeSelf        PickupType = 1
+	PickupTypeHome        PickupType = 2
+	PickupTypeStore       PickupType = 3
+)
+
+// Label is the word members see for the pickup type (GLOSSARY.md).
+func (t PickupType) Label() string {
+	switch t {
+	case PickupTypeSelf:
+		return "自取"
+	case PickupTypeHome:
+		return "宅配"
+	case PickupTypeStore:
+		return "店到店"
+	}
+	return ""
+}
+
+// PickupInfoMode says how recipient details are collected.
+type PickupInfoMode int
+
+const (
+	PickupInfoModeUnspecified  PickupInfoMode = 0
+	PickupInfoModeCollect      PickupInfoMode = 1
+	PickupInfoModeExternalLink PickupInfoMode = 2
+)
+
+// PickupTiming says when members choose how to receive their goods.
+type PickupTiming int
+
+const (
+	PickupTimingUnspecified PickupTiming = 0
+	PickupTimingAtOrder     PickupTiming = 1
+	PickupTimingAtArrival   PickupTiming = 2
+)
+
+// PaymentTiming says when the organizer collects money.
+type PaymentTiming int
+
+const (
+	PaymentTimingUnspecified PaymentTiming = 0
+	PaymentTimingAtOrder     PaymentTiming = 1
+	PaymentTimingAtDelivery  PaymentTiming = 2
+)
+
+// PickupOption is one offered way to receive goods; at most one per type.
+type PickupOption struct {
+	ID          string
+	Type        PickupType
+	Fee         int64
+	InfoMode    PickupInfoMode
+	ExternalURL string // the shared link of an external-link store option
+	Note        string // empty: none
+}
+
 type GroupBuy struct {
-	ID           string
-	Title        string
-	Description  string
-	CoverImage   string
-	Status       GroupBuyStatus
-	ExchangeRate decimal.Decimal // the quoted rate
-	Rounding     *RoundingConfig
-	CreatorID    string
-	Creator      *user.User
-	ManagerIDs   []string
-	Managers     []*user.User
+	ID         string
+	CreatorID  string
+	Creator    *user.User
+	ManagerIDs []string // the managers besides the creator
+	Managers   []*user.User
 
-	SourceCurrency string // e.g. "JPY", "USD"
+	Title         string
+	Description   string
+	CoverImageKey string
+	Status        GroupBuyStatus
+	Deadline      *time.Time
 
-	ShippingConfigs []*ShippingConfig
-	Products        []*Product
-	CreatedAt       time.Time
-	Deadline        *time.Time
+	SourceCurrency     string
+	ExchangeRate       decimal.Decimal  // the quoted rate
+	ActualExchangeRate *decimal.Decimal // nil: unknown
+	Rounding           *RoundingConfig
+	PricingMode        PricingMode
+
+	NoticeText          string
+	ExpectedArrivalText string
+	PickupTiming        PickupTiming
+	PaymentTiming       PaymentTiming
+	// When the payment timing last changed (GB-14); nil if never.
+	PaymentTimingChangedAt *time.Time
+
+	CashEnabled          bool
+	TransferEnabled      bool
+	TransferInstructions string
+
+	PickupOptions []*PickupOption
+	Products      []*Product
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// EffectiveStatus applies the deadline to the stored status (A-1, GB-03): an
+// open group buy whose deadline has passed counts as closed.
+func (g *GroupBuy) EffectiveStatus(now time.Time) GroupBuyStatus {
+	if g.Status == GroupBuyStatusActive && g.Deadline != nil && !now.Before(*g.Deadline) {
+		return GroupBuyStatusEnded
+	}
+	return g.Status
+}
+
+// PickupOption returns the offered option of the type, or nil.
+func (g *GroupBuy) PickupOption(t PickupType) *PickupOption {
+	for _, o := range g.PickupOptions {
+		if o.Type == t {
+			return o
+		}
+	}
+	return nil
+}
+
+// Access is what a caller may see of a group buy's settings (A-1b, GB-19).
+type Access int
+
+const (
+	// AccessPublic: guests, members without an order, and every list.
+	AccessPublic Access = iota
+	// AccessOrdered: a member who has an order in this group buy.
+	AccessOrdered
+	// AccessManage: the creator, its managers and sysadmins.
+	AccessManage
+)
+
+// Redact blanks the settings the access level may not see (A-1b, GB-19):
+// the actual exchange rate for everyone but managers; the transfer
+// instructions and the shared store links for everyone without an order.
+// The managers are cleared for everyone but managers.
+func (g *GroupBuy) Redact(a Access) {
+	if a >= AccessManage {
+		return
+	}
+	g.ActualExchangeRate = nil
+	g.ManagerIDs = nil
+	g.Managers = nil
+	if a >= AccessOrdered {
+		return
+	}
+	g.TransferInstructions = ""
+	for _, o := range g.PickupOptions {
+		o.ExternalURL = ""
+	}
 }
 
 type Product struct {
@@ -49,9 +185,14 @@ type Product struct {
 	PriceOriginal decimal.Decimal
 	ExchangeRate  *decimal.Decimal // nil: the group buy's rate
 	PriceFinal    int64
-	MaxQuantity   int32
 	Rounding      *RoundingConfig // nil: the group buy's rounding
+	SortOrder     int
 	Specs         []*ProductSpec
+}
+
+// Overrides reports whether the product has its own rate or rounding.
+func (p *Product) Overrides() bool {
+	return p.ExchangeRate != nil || p.Rounding != nil
 }
 
 type RoundingMethod int
@@ -69,25 +210,23 @@ type RoundingConfig struct {
 }
 
 type ProductSpec struct {
-	ID        string
-	ProductID string
-	Name      string
+	ID          string
+	ProductID   string
+	Name        string // empty for the default spec
+	IsDefault   bool
+	MaxQuantity *int // nil: unlimited
+	SortOrder   int
 }
 
-type ShippingType int
-
-const (
-	ShippingTypeUnspecified ShippingType = 0
-	ShippingTypeDelivery    ShippingType = 1
-	ShippingTypeStorePickup ShippingType = 2
-	ShippingTypeMeetup      ShippingType = 3
-)
-
-type ShippingConfig struct {
-	ID    string
-	Name  string
-	Type  ShippingType
-	Price int64
+// ManagerInvite is an invite link to become a manager (A-1c); only its
+// state, never the secret.
+type ManagerInvite struct {
+	ID        string
+	ExpiresAt time.Time
+	Revoked   bool
+	CreatedAt time.Time
+	UsedAt    *time.Time
+	UsedBy    *user.User
 }
 
 type OrderItemStatus int
@@ -154,12 +293,50 @@ func (gb *GroupBuy) IsManager(userID string) bool {
 	return user.CheckIsManager(gb.CreatorID, gb.ManagerIDs, userID)
 }
 
+// ManagedGroupBuy is a row of "the group buys I run" (A-15).
+type ManagedGroupBuy struct {
+	GroupBuy     *GroupBuy
+	OrderCount   int
+	ItemQuantity int // non-failed order item quantities
+}
+
+// SettingsTx answers what UpdateSettings' checks need to know, inside its
+// transaction, after the group buy row is locked.
+type SettingsTx interface {
+	// HasOrderItems reports whether any order of the group buy has an item (GB-17).
+	HasOrderItems() (bool, error)
+	// CountOrdersWithPickup counts the orders that chose the pickup type (GB-20).
+	CountOrdersWithPickup(t PickupType) (int, error)
+}
+
 // Repository Port
 type Repository interface {
+	// Create stores a new group buy with its pickup options and managers.
 	Create(ctx context.Context, gb *GroupBuy) error
+	// GetByID loads a group buy with its creator, managers, pickup options
+	// and products (with specs), in sort order. ErrNotFound if missing.
 	GetByID(ctx context.Context, id string) (*GroupBuy, error)
-	List(ctx context.Context, limit int, offset int, userID string, isSysAdmin bool, manageOnly bool) ([]*GroupBuy, error)
-	Update(ctx context.Context, gb *GroupBuy) error
+	// ListPublic lists the group buys that are effectively open or closed at
+	// now, in the order of A-15, and the total count.
+	ListPublic(ctx context.Context, now time.Time, limit, offset int) ([]*GroupBuy, int, error)
+	// ListManaged lists the group buys userID created or manages, newest
+	// first, with their order counts.
+	ListManaged(ctx context.Context, userID string, includeArchived bool, limit, offset int) ([]*ManagedGroupBuy, int, error)
+	// ListAll lists every group buy whose title contains query (all when
+	// empty), newest first.
+	ListAll(ctx context.Context, query string, limit, offset int) ([]*GroupBuy, int, error)
+	// UpdateSettings locks the group buy row (FOR UPDATE), loads it, and
+	// calls change in the same transaction. If change returns a group buy,
+	// its settings, pickup options and product prices are written; if it
+	// returns an error, nothing is.
+	UpdateSettings(ctx context.Context, id string, change func(tx SettingsTx, current *GroupBuy) (*GroupBuy, error)) (*GroupBuy, error)
+	// CountOrders counts the orders of the group buy.
+	CountOrders(ctx context.Context, groupBuyID string) (int, error)
+	// HasOrder reports whether userID has an order in the group buy.
+	HasOrder(ctx context.Context, groupBuyID, userID string) (bool, error)
+	// ListInvites lists the invites that are not revoked and are unexpired at
+	// now or already used, newest first (A-1b).
+	ListInvites(ctx context.Context, groupBuyID string, now time.Time) ([]*ManagerInvite, error)
 
 	AddProduct(ctx context.Context, product *Product) error
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error

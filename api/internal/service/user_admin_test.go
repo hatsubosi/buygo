@@ -3,7 +3,6 @@ package service_test
 import (
 	"context"
 	"fmt"
-	"github.com/shopspring/decimal"
 	"sync"
 	"testing"
 	"time"
@@ -54,12 +53,13 @@ func TestRule_AU08_SuspendedUserIsRejectedEverywhere(t *testing.T) {
 	buyer := fixtures.User(t, e.db, "buyer-1", user.RoleUser)
 	other := fixtures.User(t, e.db, "buyer-2", user.RoleUser)
 
-	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db))
-	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "Spring order", "", nil, "", nil, nil, nil, decimal.Zero, nil, "")
+	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db), time.Now)
+	created, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "Spring order", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
-	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", groupbuy.GroupBuyStatusActive, nil, "", nil, nil, nil, decimal.Zero, nil, "")
-	require.NoError(t, err)
-	orderID := fixtures.Order(t, e.db, "order-1", gb.ID, buyer.ID)
+	gbID := created.GroupBuy.ID
+	// Opened straight in SQL: the status change is work item 2-4.
+	require.NoError(t, e.db.Exec(`UPDATE group_buys SET status = 'open' WHERE id = ?`, gbID).Error)
+	orderID := fixtures.Order(t, e.db, "order-1", gbID, buyer.ID)
 
 	e.addSession(t, buyer, "b1")
 	e.addSession(t, buyer, "b2")

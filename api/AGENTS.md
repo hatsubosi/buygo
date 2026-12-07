@@ -47,3 +47,6 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
   a non-uuid ID from a request with `checkID` (NotFound) before calling the service.
 - Money and exchange rates never pass through floating point.
 - Searching: exclude `coverage*.out` and other `*.out` files.
+- GORM `Raw(sql, map[string]any{...})` fails with "expected 0 arguments, got 1" when
+  the SQL names no `@arg` (e.g. a count query without placeholders): pass the map only
+  to SQL that uses it.

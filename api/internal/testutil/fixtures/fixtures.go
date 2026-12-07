@@ -58,3 +58,19 @@ func Order(t testing.TB, db *gorm.DB, name, groupBuyID, userID string, lines ...
 	legacyorder.Insert(t, db, orderID, groupBuyID, userID, lines...)
 	return orderID
 }
+
+// OrderPickup records that the order chose the pickup option pickupOptionID
+// (see legacyorder.ChoosePickup).
+func OrderPickup(t testing.TB, db *gorm.DB, orderID, pickupOptionID string) {
+	t.Helper()
+	legacyorder.ChoosePickup(t, db, orderID, pickupOptionID)
+}
+
+// GroupBuyManager makes userID a manager of the group buy, straight in SQL;
+// the invite flow that does this for real is work item 2-5.
+func GroupBuyManager(t testing.TB, db *gorm.DB, groupBuyID, userID string) {
+	t.Helper()
+	if err := db.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)`, groupBuyID, userID).Error; err != nil {
+		t.Fatalf("fixtures.GroupBuyManager(%s, %s): %v", groupBuyID, userID, err)
+	}
+}

@@ -7,188 +7,204 @@ import (
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-// fromProtoProducts converts the products of a request; it never returns
-// nil, so an empty list still clears the products.
-func fromProtoProducts(ps []*v1.Product) ([]*groupbuy.Product, error) {
-	products := make([]*groupbuy.Product, 0, len(ps))
-	for _, p := range ps {
-		product, err := fromProtoProduct(p)
-		if err != nil {
-			return nil, err
-		}
-		products = append(products, product)
-	}
-	return products, nil
-}
-
-// optionalRate parses a rate where empty means "unchanged": it gives zero.
-func optionalRate(s string) (decimal.Decimal, error) {
-	rate, err := money.ParseOptionalRate("exchange_rate", s)
-	if err != nil || rate == nil {
-		return decimal.Decimal{}, err
-	}
-	return *rate, nil
-}
-
-// checkOptionalCurrency checks a source currency that may be left empty.
-func checkOptionalCurrency(s string) error {
-	if s == "" {
-		return nil
-	}
-	return money.CheckCurrency("source_currency", s)
-}
-
-func fromProtoProduct(p *v1.Product) (*groupbuy.Product, error) {
+// pageOf reads a request's Page; the service applies defaults and caps.
+func pageOf(p *v1.Page) (limit, offset int) {
 	if p == nil {
-		return nil, nil
+		return 0, 0
 	}
+	return int(p.Limit), int(p.Offset)
+}
 
-	var specs []*groupbuy.ProductSpec
-	for _, s := range p.Specs {
-		specs = append(specs, &groupbuy.ProductSpec{
-			ID:   s.Id,
-			Name: s.Name,
+// fromProtoSettings passes the settings to the service as sent; the service
+// checks them (A-2, PK-08, UR-01).
+func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {
+	if s == nil {
+		return service.GroupBuySettingsInput{}
+	}
+	in := service.GroupBuySettingsInput{
+		Title:               s.Title,
+		Description:         s.Description,
+		CoverImageKey:       s.CoverImageKey,
+		Deadline:            toTime(s.Deadline),
+		SourceCurrency:      s.SourceCurrency,
+		ExchangeRate:        s.ExchangeRate,
+		ActualExchangeRate:  s.ActualExchangeRate,
+		PricingMode:         groupbuy.PricingMode(s.PricingMode),
+		NoticeText:          s.NoticeText,
+		ExpectedArrivalText: s.ExpectedArrivalText,
+		PickupTiming:        groupbuy.PickupTiming(s.PickupTiming),
+		PaymentTiming:       groupbuy.PaymentTiming(s.PaymentTiming),
+	}
+	if s.Rounding != nil {
+		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(s.Rounding.Method), Digit: int(s.Rounding.Digit)}
+	}
+	if s.Payment != nil {
+		in.Payment = &service.PaymentSettingsInput{
+			CashEnabled:          s.Payment.CashEnabled,
+			TransferEnabled:      s.Payment.TransferEnabled,
+			TransferInstructions: s.Payment.TransferInstructions,
+		}
+	}
+	for _, o := range s.PickupOptions {
+		in.PickupOptions = append(in.PickupOptions, service.PickupOptionInput{
+			Type:        groupbuy.PickupType(o.Type),
+			Fee:         o.Fee,
+			InfoMode:    groupbuy.PickupInfoMode(o.InfoMode),
+			ExternalURL: o.ExternalUrl,
+			Note:        o.Note,
 		})
 	}
-
-	var rc *groupbuy.RoundingConfig
-	if p.RoundingConfig != nil {
-		rc = &groupbuy.RoundingConfig{
-			Method: groupbuy.RoundingMethod(p.RoundingConfig.Method),
-			Digit:  int(p.RoundingConfig.Digit),
-		}
-	}
-
-	price, err := money.ParsePrice("price_original", p.PriceOriginal)
-	if err != nil {
-		return nil, err
-	}
-	rate, err := money.ParseOptionalRate("exchange_rate", p.ExchangeRate)
-	if err != nil {
-		return nil, err
-	}
-
-	return &groupbuy.Product{
-		ID:            p.Id,
-		GroupBuyID:    p.GroupBuyId,
-		Name:          p.Name,
-		Description:   p.Description,
-		ImageURL:      p.ImageUrl,
-		PriceOriginal: price,
-		ExchangeRate:  rate,
-		Rounding:      rc,
-		PriceFinal:    p.PriceFinal,
-		MaxQuantity:   p.MaxQuantity,
-		Specs:         specs,
-	}, nil
+	return in
 }
 
-func fromProtoShippingConfig(c *v1.ShippingConfig) *groupbuy.ShippingConfig {
-	if c == nil {
+// toProtoGroupBuy writes a group buy as the service prepared it for the
+// caller; what the caller may not see is already blank.
+func toProtoGroupBuy(v *service.GroupBuyView) *v1.GroupBuy {
+	if v == nil || v.GroupBuy == nil {
 		return nil
 	}
-	return &groupbuy.ShippingConfig{
-		ID:    c.Id,
-		Name:  c.Name,
-		Type:  groupbuy.ShippingType(c.Type),
-		Price: c.Price,
-	}
-}
-
-func toProtoGroupBuy(gb *groupbuy.GroupBuy) *v1.GroupBuy {
-	if gb == nil {
-		return nil
-	}
-
-	var deadline *timestamppb.Timestamp
+	gb := v.GroupBuy
+	var deadline, changedAt *timestamppb.Timestamp
 	if gb.Deadline != nil {
 		deadline = timestamppb.New(*gb.Deadline)
 	}
+	if gb.PaymentTimingChangedAt != nil {
+		changedAt = timestamppb.New(*gb.PaymentTimingChangedAt)
+	}
+	options := make([]*v1.PickupOption, 0, len(gb.PickupOptions))
+	for _, o := range gb.PickupOptions {
+		options = append(options, &v1.PickupOption{
+			Type:        v1.PickupType(o.Type),
+			Fee:         o.Fee,
+			InfoMode:    v1.PickupInfoMode(o.InfoMode),
+			ExternalUrl: o.ExternalURL,
+			Note:        o.Note,
+		})
+	}
+	out := &v1.GroupBuy{
+		Id: gb.ID,
+		Settings: &v1.GroupBuySettings{
+			Title:               gb.Title,
+			Description:         gb.Description,
+			CoverImageKey:       gb.CoverImageKey,
+			Deadline:            deadline,
+			SourceCurrency:      gb.SourceCurrency,
+			ExchangeRate:        gb.ExchangeRate.String(),
+			ActualExchangeRate:  rateString(gb.ActualExchangeRate),
+			Rounding:            toProtoRounding(gb.Rounding),
+			PricingMode:         v1.PricingMode(gb.PricingMode),
+			NoticeText:          gb.NoticeText,
+			ExpectedArrivalText: gb.ExpectedArrivalText,
+			PickupTiming:        v1.PickupTiming(gb.PickupTiming),
+			PaymentTiming:       v1.PaymentTiming(gb.PaymentTiming),
+			Payment: &v1.PaymentSettings{
+				CashEnabled:          gb.CashEnabled,
+				TransferEnabled:      gb.TransferEnabled,
+				TransferInstructions: gb.TransferInstructions,
+			},
+			PickupOptions: options,
+		},
+		Status:          toProtoLifecycleStatus(gb.Status),
+		EffectiveStatus: toProtoLifecycleStatus(v.EffectiveStatus),
+		Creator:         toProtoUserRef(gb.Creator),
+		// CoverImageUrl stays empty until work item 2-9 serves uploaded images.
+		PaymentTimingChangedAt: changedAt,
+		CreatedAt:              timestamppb.New(gb.CreatedAt),
+		CanManage:              v.CanManage,
+		IsCreator:              v.IsCreator,
+		ProductCount:           safeIntToInt32(len(gb.Products)),
+	}
+	if v.CanManage {
+		for _, m := range gb.Managers {
+			out.Managers = append(out.Managers, toProtoUserRef(m))
+		}
+		for _, inv := range v.Invites {
+			out.Invites = append(out.Invites, toProtoManagerInvite(inv))
+		}
+		out.OrderCount = safeIntToInt32(v.OrderCount)
+	}
+	return out
+}
 
-	return &v1.GroupBuy{
-		Id:             gb.ID,
-		Title:          gb.Title,
-		Description:    gb.Description,
-		CoverImageUrl:  gb.CoverImage,
-		Status:         toProtoGroupBuyStatus(gb.Status),
-		CreatedAt:      timestamppb.New(gb.CreatedAt),
-		Deadline:       deadline,
-		ExchangeRate:   gb.ExchangeRate.String(),
-		RoundingConfig: toProtoRoundingConfig(gb.Rounding),
-		Creator:        toProtoUserRef(gb.Creator),
+func toProtoManagerInvite(inv *groupbuy.ManagerInvite) *v1.ManagerInvite {
+	out := &v1.ManagerInvite{
+		Id:        inv.ID,
+		ExpiresAt: timestamppb.New(inv.ExpiresAt),
+		Revoked:   inv.Revoked,
+		CreatedAt: timestamppb.New(inv.CreatedAt),
+		UsedBy:    toProtoUserRef(inv.UsedBy),
+	}
+	if inv.UsedAt != nil {
+		out.UsedAt = timestamppb.New(*inv.UsedAt)
+	}
+	return out
+}
 
-		SourceCurrency:  gb.SourceCurrency,
-		ShippingConfigs: toProtoShippingConfigs(gb.ShippingConfigs),
+func toProtoLifecycleStatus(s groupbuy.GroupBuyStatus) v1.LifecycleStatus {
+	switch s {
+	case groupbuy.GroupBuyStatusDraft:
+		return v1.LifecycleStatus_LIFECYCLE_STATUS_DRAFT
+	case groupbuy.GroupBuyStatusActive:
+		return v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN
+	case groupbuy.GroupBuyStatusEnded:
+		return v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED
+	case groupbuy.GroupBuyStatusArchived:
+		return v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED
+	default:
+		return v1.LifecycleStatus_LIFECYCLE_STATUS_UNSPECIFIED
 	}
 }
 
-func toProtoRoundingConfig(r *groupbuy.RoundingConfig) *v1.RoundingConfig {
+func toProtoRounding(r *groupbuy.RoundingConfig) *v1.Rounding {
 	if r == nil {
 		return nil
 	}
-	return &v1.RoundingConfig{
-		Method: toProtoRoundingMethod(r.Method),
-		Digit:  safeIntToInt32(r.Digit),
-	}
-}
-
-func toProtoShippingConfigs(configs []*groupbuy.ShippingConfig) []*v1.ShippingConfig {
-	var res []*v1.ShippingConfig
-	for _, c := range configs {
-		res = append(res, toProtoShippingConfig(c))
-	}
-	return res
-}
-
-func toProtoShippingConfig(c *groupbuy.ShippingConfig) *v1.ShippingConfig {
-	if c == nil {
-		return nil
-	}
-	return &v1.ShippingConfig{
-		Id:    c.ID,
-		Name:  c.Name,
-		Type:  toProtoShippingType(c.Type),
-		Price: c.Price,
-	}
+	return &v1.Rounding{Method: toProtoRoundingMethod(r.Method), Digit: safeIntToInt32(r.Digit)}
 }
 
 func toProtoProducts(products []*groupbuy.Product) []*v1.Product {
-	var res []*v1.Product
+	res := make([]*v1.Product, 0, len(products))
 	for _, p := range products {
 		res = append(res, toProtoProduct(p))
 	}
 	return res
 }
 
+// toProtoProduct writes a product in the stage 2 shape. Fields the domain
+// does not have yet (image keys, source links, per-person limits, ordered
+// quantities) are filled by work items 2-6, 2-9 and 3-4.
 func toProtoProduct(p *groupbuy.Product) *v1.Product {
 	if p == nil {
 		return nil
 	}
-	var specs []*v1.ProductSpec
-	for _, s := range p.Specs {
-		specs = append(specs, &v1.ProductSpec{Id: s.ID, Name: s.Name})
-	}
-	var rc *v1.RoundingConfig
-	if p.Rounding != nil {
-		rc = &v1.RoundingConfig{
-			Method: toProtoRoundingMethod(p.Rounding.Method),
-			Digit:  safeIntToInt32(p.Rounding.Digit),
+	specs := make([]*v1.ProductSpec, 0, len(p.Specs))
+	for _, sp := range p.Specs {
+		spec := &v1.ProductSpec{
+			Id:        sp.ID,
+			Name:      sp.Name,
+			IsDefault: sp.IsDefault,
+			SortOrder: safeIntToInt32(sp.SortOrder),
 		}
+		if sp.MaxQuantity != nil {
+			maxQty := safeIntToInt32(*sp.MaxQuantity)
+			spec.MaxQuantity = &maxQty
+		}
+		specs = append(specs, spec)
 	}
 	return &v1.Product{
-		Id:             p.ID,
-		GroupBuyId:     p.GroupBuyID,
-		Name:           p.Name,
-		Description:    p.Description,
-		ImageUrl:       p.ImageURL,
-		PriceOriginal:  p.PriceOriginal.String(),
-		ExchangeRate:   rateString(p.ExchangeRate),
-		RoundingConfig: rc,
-		PriceFinal:     p.PriceFinal,
-		MaxQuantity:    p.MaxQuantity,
-		Specs:          specs,
+		Id:            p.ID,
+		Name:          p.Name,
+		Description:   p.Description,
+		ImageUrl:      p.ImageURL,
+		PriceOriginal: p.PriceOriginal.String(),
+		ExchangeRate:  rateString(p.ExchangeRate),
+		Rounding:      toProtoRounding(p.Rounding),
+		PriceFinal:    p.PriceFinal,
+		SortOrder:     safeIntToInt32(p.SortOrder),
+		Specs:         specs,
 	}
 }
 
@@ -231,6 +247,15 @@ func fromProtoRoundingConfig(rc *v1.RoundingConfig) *groupbuy.RoundingConfig {
 		Method: groupbuy.RoundingMethod(rc.Method),
 		Digit:  int(rc.Digit),
 	}
+}
+
+// optionalRate parses a rate where empty means "unchanged": it gives zero.
+func optionalRate(s string) (decimal.Decimal, error) {
+	rate, err := money.ParseOptionalRate("exchange_rate", s)
+	if err != nil || rate == nil {
+		return decimal.Decimal{}, err
+	}
+	return *rate, nil
 }
 
 // rateString writes an optional rate; nil (inherited) is the empty string.

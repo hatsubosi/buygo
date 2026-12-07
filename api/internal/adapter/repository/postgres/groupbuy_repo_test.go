@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
@@ -80,40 +82,89 @@ func TestGroupBuyRepositoryIntegration(t *testing.T) {
 		repo.Create(ctx, gbPublicEnded)
 		repo.Create(ctx, gbDraft)
 
-		// Public anonymous user should see only StatusActive and StatusEnded
-		publicList, err := repo.List(ctx, 10, 0, "", false, false)
+		// The public list holds only open and closed group buys.
+		publicList, total, err := repo.ListPublic(ctx, time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), 10, 0)
 		assert.NoError(t, err)
+		assert.Equal(t, 2, total)
 		assert.Len(t, publicList, 2)
 		for _, g := range publicList {
 			assert.Contains(t, []int{int(groupbuy.GroupBuyStatusActive), int(groupbuy.GroupBuyStatusEnded)}, int(g.Status))
 		}
 
-		// Sysadmin should see ALL
-		adminList, err := repo.List(ctx, 10, 0, admin.ID, true, false)
+		// The sysadmin list holds all of them, gb-1 included.
+		adminList, total, err := repo.ListAll(ctx, "", 10, 0)
 		assert.NoError(t, err)
-		assert.GreaterOrEqual(t, len(adminList), 4) // Including gb-1 created earlier
+		assert.Equal(t, 4, total)
+		assert.Len(t, adminList, 4)
 
-		// Creator should see their drafts and public groupbuys
-		creatorList, err := repo.List(ctx, 10, 0, creator.ID, false, false)
+		// The creator runs all four; the manager only gb-1.
+		creatorList, total, err := repo.ListManaged(ctx, creator.ID, false, 10, 0)
 		assert.NoError(t, err)
-		assert.GreaterOrEqual(t, len(creatorList), 4) // All of them created by this Creator
+		assert.Equal(t, 4, total)
+		assert.Len(t, creatorList, 4)
+		managerList, _, err := repo.ListManaged(ctx, manager.ID, false, 10, 0)
+		assert.NoError(t, err)
+		require.Len(t, managerList, 1)
+		assert.Equal(t, testid.ID("gb-1"), managerList[0].GroupBuy.ID)
 	})
 
-	t.Run("Update GroupBuy", func(t *testing.T) {
-		gb, err := repo.GetByID(ctx, testid.ID("gb-1"))
+	t.Run("UpdateSettings", func(t *testing.T) {
+		id := testid.ID("gb-1")
+		home := testid.ID("pickup-home")
+		updated, err := repo.UpdateSettings(ctx, id, func(_ groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
+			gb.Title = "Updated GB"
+			gb.Description = "New Desc"
+			gb.PickupOptions = []*groupbuy.PickupOption{
+				{ID: home, Type: groupbuy.PickupTypeHome, Fee: 100, InfoMode: groupbuy.PickupInfoModeCollect, Note: "限雙北"},
+			}
+			gb.Products[0].PriceFinal = 42
+			return gb, nil
+		})
 		require.NoError(t, err)
+		assert.Equal(t, "Updated GB", updated.Title)
 
-		gb.Title = "Updated GB"
-		gb.Description = "New Desc"
-		// Change products
-		gb.Products[0].Name = "Updated Product 1"
+		fetched, err := repo.GetByID(ctx, id)
+		require.NoError(t, err)
+		assert.Equal(t, "New Desc", fetched.Description)
+		require.Len(t, fetched.PickupOptions, 1)
+		assert.Equal(t, home, fetched.PickupOptions[0].ID)
+		assert.Equal(t, "限雙北", fetched.PickupOptions[0].Note)
+		assert.Equal(t, int64(42), fetched.Products[0].PriceFinal)
 
-		err = repo.Update(ctx, gb)
-		assert.NoError(t, err)
+		// Options not kept are deleted; a kept one is updated in place.
+		_, err = repo.UpdateSettings(ctx, id, func(_ groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
+			gb.PickupOptions[0].Fee = 150
+			gb.PickupOptions = append(gb.PickupOptions, &groupbuy.PickupOption{ID: testid.ID("pickup-self"), Type: groupbuy.PickupTypeSelf, InfoMode: groupbuy.PickupInfoModeCollect})
+			return gb, nil
+		})
+		require.NoError(t, err)
+		_, err = repo.UpdateSettings(ctx, id, func(_ groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
+			require.Len(t, gb.PickupOptions, 2)
+			assert.Equal(t, groupbuy.PickupTypeSelf, gb.PickupOptions[0].Type, "self pickup first")
+			gb.PickupOptions = gb.PickupOptions[1:]
+			return gb, nil
+		})
+		require.NoError(t, err)
+		fetched, err = repo.GetByID(ctx, id)
+		require.NoError(t, err)
+		require.Len(t, fetched.PickupOptions, 1)
+		assert.Equal(t, home, fetched.PickupOptions[0].ID)
+		assert.Equal(t, int64(150), fetched.PickupOptions[0].Fee)
 
-		fetched, err := repo.GetByID(ctx, testid.ID("gb-1"))
-		assert.NoError(t, err)
+		// An error from change writes nothing.
+		stop := errors.New("stop")
+		_, err = repo.UpdateSettings(ctx, id, func(_ groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
+			return nil, stop
+		})
+		require.ErrorIs(t, err, stop)
+		fetched, err = repo.GetByID(ctx, id)
+		require.NoError(t, err)
 		assert.Equal(t, "Updated GB", fetched.Title)
-		assert.Equal(t, "Updated Product 1", fetched.Products[0].Name)
+
+		_, err = repo.UpdateSettings(ctx, testid.ID("no-such-gb"), func(_ groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
+			t.Fatal("change must not run for a missing group buy")
+			return gb, nil
+		})
+		require.Error(t, err)
 	})
 }

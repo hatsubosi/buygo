@@ -41,7 +41,8 @@ func mapError(err error) error {
 		errors.Is(err, service.ErrItemsProcessed),
 		errors.Is(err, service.ErrModificationDenied),
 		errors.Is(err, service.ErrLastIdentity),
-		errors.Is(err, service.ErrSelfChange):
+		errors.Is(err, service.ErrSelfChange),
+		errors.Is(err, service.ErrFailedPrecondition):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 
 	default:

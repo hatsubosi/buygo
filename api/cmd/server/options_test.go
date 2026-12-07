@@ -40,7 +40,7 @@ func TestConnectHandlerOptions_RejectMessagesOver1MiB(t *testing.T) {
 
 	call := func(titleLen int) error {
 		_, err := client.CreateGroupBuy(context.Background(), connect.NewRequest(&buygov1.CreateGroupBuyRequest{
-			Title: strings.Repeat("x", titleLen),
+			Settings: &buygov1.GroupBuySettings{Title: strings.Repeat("x", titleLen)},
 		}))
 		return err
 	}

@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"context"
-	"github.com/shopspring/decimal"
 	"strings"
 	"testing"
 	"time"
@@ -126,9 +125,9 @@ func TestRule_TK04_OnlyManagersCanCreateTokens(t *testing.T) {
 	require.NoError(t, create(fixtures.User(t, e.db, "admin-1", user.RoleSysAdmin)))
 
 	// Creator of a group buy, no longer an organizer.
-	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db))
+	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db), time.Now)
 	creator := fixtures.User(t, e.db, "creator-1", user.RoleOrganizer)
-	_, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "GB", "d", nil, "", nil, nil, nil, decimal.Zero, nil, "")
+	_, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "GB", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
 	creator.Role = user.RoleUser
 	require.NoError(t, e.users.Update(context.Background(), creator))
@@ -206,7 +205,7 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	assert.True(t, flag(fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)))
 	assert.True(t, flag(fixtures.User(t, e.db, "admin-1", user.RoleSysAdmin)))
 
-	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db))
+	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db), time.Now)
 	evSvc := service.NewEventService(postgres.NewEventRepository(e.db))
 	creator := fixtures.User(t, e.db, "creator-1", user.RoleOrganizer)
 	host := fixtures.User(t, e.db, "host-1", user.RoleOrganizer)
@@ -214,8 +213,9 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	evManager := fixtures.User(t, e.db, "ev-manager", user.RoleUser)
 	evCreator := fixtures.User(t, e.db, "ev-creator", user.RoleOrganizer)
 
-	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "GB", "d", nil, "", nil, nil, []string{gbManager.ID}, decimal.Zero, nil, "")
+	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "GB", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
+	fixtures.GroupBuyManager(t, e.db, gb.GroupBuy.ID, gbManager.ID)
 	_, err = evSvc.CreateEvent(fixtures.AuthContext(evCreator), "E1", "d", "", "",
 		userT0, userT0.Add(time.Hour), nil, nil, false, nil, []*event.EventItem{}, nil)
 	require.NoError(t, err)
@@ -231,8 +231,8 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	assert.True(t, flag(gbManager), "manager of a group buy")
 	assert.True(t, flag(evManager), "manager of an event")
 
-	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", 0, nil, "", nil, nil, []string{creator.ID}, decimal.Zero, nil, "")
-	require.NoError(t, err)
+	// Removed straight in SQL: removing managers is work item 2-5.
+	require.NoError(t, e.db.Exec(`DELETE FROM group_buy_managers WHERE group_buy_id = ? AND user_id = ?`, gb.GroupBuy.ID, gbManager.ID).Error)
 	assert.False(t, flag(gbManager), "a removed manager no longer counts")
 
 	me, err := e.svc.GetMe(context.Background())

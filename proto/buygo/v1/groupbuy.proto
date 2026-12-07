@@ -9,15 +9,6 @@ import "buygo/v1/common.proto";
 
 // --- Enums ---
 
-// GroupBuyStatus represents the lifecycle of a group buy project.
-enum GroupBuyStatus {
-  GROUP_BUY_STATUS_UNSPECIFIED = 0;
-  GROUP_BUY_STATUS_DRAFT = 1;
-  GROUP_BUY_STATUS_ACTIVE = 2;
-  GROUP_BUY_STATUS_ENDED = 3;
-  GROUP_BUY_STATUS_ARCHIVED = 4;
-}
-
 // LegacyPaymentStatus tracks the payment verification state of an order.
 enum LegacyPaymentStatus {
   LEGACY_PAYMENT_STATUS_UNSPECIFIED = 0;
@@ -31,41 +22,96 @@ enum LegacyPaymentStatus {
   LEGACY_PAYMENT_STATUS_REJECTED = 4;
 }
 
-// RoundingMethod defines how currency conversion results are rounded.
 enum RoundingMethod {
   ROUNDING_METHOD_UNSPECIFIED = 0;
   ROUNDING_METHOD_FLOOR = 1;
   ROUNDING_METHOD_CEIL = 2;
+  // Half rounds up.
   ROUNDING_METHOD_ROUND = 3;
+}
+
+enum PricingMode {
+  PRICING_MODE_UNSPECIFIED = 0;
+  // Each product is converted and rounded to a TWD unit price; items pin that price when added.
+  PRICING_MODE_PER_ITEM = 1;
+  // The whole order's foreign subtotal is converted and rounded once. No pinned unit prices.
+  PRICING_MODE_WHOLE_ORDER = 2;
+}
+
+enum PickupType {
+  PICKUP_TYPE_UNSPECIFIED = 0;
+  PICKUP_TYPE_SELF = 1;
+  PICKUP_TYPE_HOME = 2;
+  PICKUP_TYPE_STORE = 3;
+}
+
+// When members choose how to receive their goods.
+enum PickupTiming {
+  PICKUP_TIMING_UNSPECIFIED = 0;
+  PICKUP_TIMING_AT_ORDER = 1;
+  PICKUP_TIMING_AT_ARRIVAL = 2;
+}
+
+// How recipient details are collected for a pickup option.
+enum PickupInfoMode {
+  PICKUP_INFO_MODE_UNSPECIFIED = 0;
+  // Members fill store and recipient here.
+  PICKUP_INFO_MODE_COLLECT = 1;
+  // Members fill them in the convenience-store system via a link. Store pickup only.
+  PICKUP_INFO_MODE_EXTERNAL_LINK = 2;
+}
+
+// When the organizer collects money. Affects hints only, never amounts.
+enum PaymentTiming {
+  PAYMENT_TIMING_UNSPECIFIED = 0;
+  PAYMENT_TIMING_AT_ORDER = 1;
+  PAYMENT_TIMING_AT_DELIVERY = 2;
 }
 
 // --- Service ---
 
 // GroupBuyService manages group buying projects, products, and pricing.
 service GroupBuyService {
-  // CreateGroupBuy creates a new group buy project.
-  // Access: Creator / Admin
+  // --- Group buy ---
+
+  // CreateGroupBuy creates a draft group buy.
+  // Access: Authenticated (organizer or sysadmin)
   rpc CreateGroupBuy(CreateGroupBuyRequest) returns (CreateGroupBuyResponse);
 
-  // ListGroupBuys returns a paginated list of active group buys.
-  // Access: Public
-  rpc ListGroupBuys(ListGroupBuysRequest) returns (ListGroupBuysResponse);
-
-  // ListManagerGroupBuys returns group buys managed by the current user.
-  // Access: Manager
-  rpc ListManagerGroupBuys(ListManagerGroupBuysRequest) returns (ListManagerGroupBuysResponse);
-
-  // GetGroupBuy returns a group buy with its products.
+  // GetGroupBuy returns one group buy with its products. Drafts and archived ones are
+  // returned only to the creator, managers and sysadmins. Private settings are blanked for
+  // other callers (see GroupBuySettings and rule GB-19).
   // Access: Public
   rpc GetGroupBuy(GetGroupBuyRequest) returns (GetGroupBuyResponse);
 
-  // UpdateGroupBuy updates group buy details, status, products, and managers.
-  // Access: Creator / Manager
+  // ListGroupBuys lists open and closed group buys for everyone. Private settings are
+  // always blank here.
+  // Access: Public
+  rpc ListGroupBuys(ListGroupBuysRequest) returns (ListGroupBuysResponse);
+
+  // ListManagerGroupBuys lists group buys the caller created or manages.
+  // Access: Authenticated
+  rpc ListManagerGroupBuys(ListManagerGroupBuysRequest) returns (ListManagerGroupBuysResponse);
+
+  // ListAllGroupBuys lists every group buy including drafts and archived ones.
+  // Access: Admin only
+  rpc ListAllGroupBuys(ListAllGroupBuysRequest) returns (ListAllGroupBuysResponse);
+
+  // UpdateGroupBuy changes settings. It does not change status, products or managers.
+  // Rejected with FailedPrecondition when it removes a pickup type that any order has chosen
+  // (GB-20); when the stored status is not draft and no pickup option or no payment method
+  // would remain (GB-21); or when switching to whole-order pricing while any product overrides
+  // its rate or rounding (PR-12). The message says how many orders or which products.
+  // Access: Authenticated (creator or manager)
   rpc UpdateGroupBuy(UpdateGroupBuyRequest) returns (UpdateGroupBuyResponse);
+
+  // --- Products (replaced in work item 2-6) ---
 
   // AddProduct adds a product with specs to a group buy.
   // Access: Creator / Manager
   rpc AddProduct(AddProductRequest) returns (AddProductResponse);
+
+  // --- Categories and price templates (replaced in work item 2-8) ---
 
   // CreateCategory creates a product category template.
   // Access: Admin
@@ -96,75 +142,196 @@ service GroupBuyService {
   rpc DeletePriceTemplate(DeletePriceTemplateRequest) returns (DeletePriceTemplateResponse);
 }
 
-// --- Messages ---
+// --- Group buy messages ---
 
-// ShippingType defines available shipping/pickup methods.
-enum ShippingType {
-  SHIPPING_TYPE_UNSPECIFIED = 0;
-  SHIPPING_TYPE_DELIVERY = 1;
-  SHIPPING_TYPE_STORE_PICKUP = 2;
-  SHIPPING_TYPE_MEETUP = 3;
+message Rounding {
+  RoundingMethod method = 1;
+  // Round to 10^digit: 0 = ones, 1 = tens, 2 = hundreds.
+  int32 digit = 2;
 }
 
-// ShippingConfig defines a shipping option with its pricing.
-message ShippingConfig {
-  string id = 1;
-  string name = 2;
-  ShippingType type = 3;
-  // Shipping fee in the smallest currency unit (e.g. cents).
-  int64 price = 4;
+message PickupOption {
+  PickupType type = 1;
+  // Domestic shipping fee the member pays for this option.
+  int64 fee = 2;
+  PickupInfoMode info_mode = 3;
+  // Shared link for EXTERNAL_LINK mode. May be empty until shortly before shipping.
+  // Returned only to the creator, managers, sysadmins and callers who have an order in this
+  // group buy; empty for everyone else and in list responses.
+  string external_url = 4;
+  // Optional organizer note shown wherever members choose a pickup method and on their order,
+  // e.g. "面交（限雙北）". Plain text, at most 30 characters; empty means none. Public, like fee.
+  string note = 5;
 }
 
-// GroupBuy represents a group buying project.
+// Settings a creator or manager can edit. Used by create and update.
+message GroupBuySettings {
+  string title = 1;
+  string description = 2;
+  string cover_image_key = 3;
+  // Unset means no deadline.
+  google.protobuf.Timestamp deadline = 4;
+  // Three upper-case letters, ISO 4217 style, for example "JPY". "TWD" is allowed.
+  string source_currency = 5;
+  // Quote rate, decimal string: at most 6 decimal places, greater than 0. Inputs with more
+  // places, signs, separators, spaces or exponents are rejected with InvalidArgument, never rounded.
+  string exchange_rate = 6;
+  // Rate actually paid, decimal string. Empty if unknown. Used for profit only.
+  // Returned only to the creator, managers and sysadmins; empty for everyone else.
+  string actual_exchange_rate = 7;
+  Rounding rounding = 8;
+  // Cannot change once any order item exists. Same for source_currency.
+  PricingMode pricing_mode = 9;
+  string notice_text = 10;
+  string expected_arrival_text = 11;
+  PickupTiming pickup_timing = 12;
+  PaymentTiming payment_timing = 13;
+  PaymentSettings payment = 14;
+  // The full set of offered pickup options. At most one per type.
+  repeated PickupOption pickup_options = 15;
+}
+
 message GroupBuy {
   string id = 1;
-  string title = 2;
-  string description = 3;
-  string cover_image_url = 4;
-  GroupBuyStatus status = 5;
-
-  // Quoted exchange rate from the source currency to TWD.
-  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
-  string exchange_rate = 13;
-  RoundingConfig rounding_config = 14;
-  // Source currency code (e.g. "JPY", "USD").
-  string source_currency = 15;
-
-  google.protobuf.Timestamp created_at = 6;
-  // Order deadline — no new orders accepted after this time.
-  google.protobuf.Timestamp deadline = 7;
-
-  UserRef creator = 8;
-  repeated UserRef managers = 9;
-
-  reserved 10; // payment_methods
-
-  repeated ShippingConfig shipping_configs = 12;
+  GroupBuySettings settings = 2;
+  // Stored status.
+  LifecycleStatus status = 3;
+  // Status after applying the deadline. Clients should use this one.
+  LifecycleStatus effective_status = 4;
+  UserRef creator = 5;
+  string cover_image_url = 6;
+  google.protobuf.Timestamp payment_timing_changed_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+  // True when the caller may open the management screens of this group buy.
+  bool can_manage = 9;
+  // True when the caller is the creator or a sysadmin.
+  bool is_creator = 10;
+  int32 product_count = 11;
+  // Managers and invites. Returned only when can_manage is true.
+  // invites lists every invite that is not revoked and is either unexpired or already used,
+  // newest first.
+  repeated UserRef managers = 12;
+  repeated ManagerInvite invites = 13;
+  // Number of orders. Returned only when can_manage is true.
+  int32 order_count = 14;
 }
 
-// Product represents a purchasable item within a group buy.
+message ProductSpec {
+  string id = 1;
+  // Empty for the default spec.
+  string name = 2;
+  // True for the single, unnamed spec of a product without variants. Clients hide the spec
+  // name and the spec choice for such a product.
+  bool is_default = 3;
+  // Unset means unlimited.
+  optional int32 max_quantity = 4;
+  // Unset means no per-person limit.
+  optional int32 per_person_limit = 5;
+  string image_key = 6;
+  string image_url = 7;
+  string source_url = 8;
+  int32 sort_order = 9;
+  // Sum of non-failed quantities across all orders.
+  int32 ordered_quantity = 10;
+  // max_quantity - ordered_quantity. Unset when unlimited.
+  optional int32 remaining = 11;
+}
+
 message Product {
   string id = 1;
-  string group_buy_id = 2;
-  string name = 3;
-  string description = 4;
+  string name = 2;
+  string description = 3;
+  string image_key = 4;
   string image_url = 5;
-
-  // Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. "300.50").
+  // Decimal string in the source currency.
   string price_original = 6;
-  // The product's own exchange rate (decimal string); empty: the group buy's.
+  // Overrides. Empty or unset means "use the group buy's".
   string exchange_rate = 7;
-  RoundingConfig rounding_config = 8;
-  // Final price after currency conversion and rounding (calculated server-side).
+  Rounding rounding = 8;
+  // Converted TWD unit price.
   int64 price_final = 9;
-
-  // Total available quantity (0 = unlimited).
-  int32 max_quantity = 10;
-  // Product variants/options.
-  repeated ProductSpec specs = 11;
+  string source_url = 10;
+  int32 sort_order = 11;
+  repeated ProductSpec specs = 12;
 }
 
-// RoundingConfig specifies how to round currency conversion results.
+message CreateGroupBuyRequest {
+  GroupBuySettings settings = 1;
+}
+
+message CreateGroupBuyResponse {
+  GroupBuy group_buy = 1;
+}
+
+message GetGroupBuyRequest {
+  string id = 1;
+}
+
+message GetGroupBuyResponse {
+  GroupBuy group_buy = 1;
+  repeated Product products = 2;
+}
+
+message ListGroupBuysRequest {
+  Page page = 1;
+}
+
+message ListGroupBuysResponse {
+  // Open ones first: those with a deadline by nearest deadline, then those without by newest
+  // created. Then closed ones: by most recent deadline, those without a deadline last by newest
+  // created. Ties by id.
+  repeated GroupBuy group_buys = 1;
+  PageInfo page_info = 2;
+}
+
+message ManagerGroupBuy {
+  GroupBuy group_buy = 1;
+  int32 order_count = 2;
+  // Sum of quantities of non-failed order items.
+  int32 item_quantity = 3;
+  // Payment records waiting for confirmation. (0 until build stage 3.)
+  int32 pending_payment_count = 4;
+  // Orders that have at least one item arrived domestically and not yet delivered.
+  // (0 until build stage 4.)
+  int32 deliverable_order_count = 5;
+}
+
+message ListManagerGroupBuysRequest {
+  Page page = 1;
+  bool include_archived = 2;
+}
+
+message ListManagerGroupBuysResponse {
+  // Newest created first, ties by id.
+  repeated ManagerGroupBuy group_buys = 1;
+  PageInfo page_info = 2;
+}
+
+message ListAllGroupBuysRequest {
+  Page page = 1;
+  string query = 2;
+}
+
+message ListAllGroupBuysResponse {
+  repeated GroupBuy group_buys = 1;
+  PageInfo page_info = 2;
+}
+
+message UpdateGroupBuyRequest {
+  string id = 1;
+  // Replaces all settings. Send the full message.
+  GroupBuySettings settings = 2;
+}
+
+message UpdateGroupBuyResponse {
+  GroupBuy group_buy = 1;
+  // Products whose TWD price changed because the rate or rounding changed.
+  repeated Product repriced_products = 2;
+}
+
+// --- Old product, category and template messages (replaced in 2-6 and 2-8) ---
+
+// RoundingConfig is the old rounding message, still used by AddProduct and price templates.
 message RoundingConfig {
   RoundingMethod method = 1;
   // Rounding digit: 0 = ones place, 1 = tens place, 2 = hundreds place.
@@ -179,74 +346,6 @@ message PriceTemplate {
   // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
   string exchange_rate = 4;
   RoundingConfig rounding_config = 5;
-}
-
-// ProductSpec represents a variant/option of a product (e.g. size, color).
-message ProductSpec {
-  string id = 1;
-  string name = 2;
-}
-
-// --- Request/Response ---
-
-message CreateGroupBuyRequest {
-  string title = 1;
-  string description = 2;
-  reserved 3; // payment_methods
-  repeated Product products = 4;
-  string cover_image_url = 5;
-  google.protobuf.Timestamp deadline = 6;
-  repeated ShippingConfig shipping_configs = 7;
-  repeated string manager_ids = 8;
-  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
-  string exchange_rate = 9;
-  RoundingConfig rounding_config = 10;
-  string source_currency = 11;
-}
-
-message CreateGroupBuyResponse {
-  GroupBuy group_buy = 1;
-}
-
-message ListGroupBuysRequest {
-  int32 page_size = 1;
-  string page_token = 2;
-}
-
-message ListGroupBuysResponse {
-  repeated GroupBuy group_buys = 1;
-  string next_page_token = 2;
-}
-
-message GetGroupBuyRequest {
-  string group_buy_id = 1;
-}
-
-message GetGroupBuyResponse {
-  GroupBuy group_buy = 1;
-  repeated Product products = 2;
-}
-
-message UpdateGroupBuyRequest {
-  string group_buy_id = 1;
-  GroupBuyStatus status = 2;
-  string title = 3;
-  string description = 4;
-  repeated Product products = 5;
-  string cover_image_url = 6;
-  google.protobuf.Timestamp deadline = 7;
-  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23"); empty: unchanged.
-  string exchange_rate = 12;
-  RoundingConfig rounding_config = 13;
-  string source_currency = 14;
-  reserved 8; // payment_methods
-
-  repeated ShippingConfig shipping_configs = 10;
-  repeated string manager_ids = 11;
-}
-
-message UpdateGroupBuyResponse {
-  GroupBuy group_buy = 1;
 }
 
 message AddProductRequest {
@@ -286,16 +385,6 @@ message ListCategoriesRequest {}
 
 message ListCategoriesResponse {
   repeated Category categories = 1;
-}
-
-message ListManagerGroupBuysRequest {
-  int32 page_size = 1;
-  string page_token = 2;
-}
-
-message ListManagerGroupBuysResponse {
-  repeated GroupBuy group_buys = 1;
-  string next_page_token = 2;
 }
 
 // --- Price Template ---

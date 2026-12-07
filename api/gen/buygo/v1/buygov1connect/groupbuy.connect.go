@@ -36,15 +36,18 @@ const (
 	// GroupBuyServiceCreateGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
 	// CreateGroupBuy RPC.
 	GroupBuyServiceCreateGroupBuyProcedure = "/buygo.v1.GroupBuyService/CreateGroupBuy"
+	// GroupBuyServiceGetGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
+	// GetGroupBuy RPC.
+	GroupBuyServiceGetGroupBuyProcedure = "/buygo.v1.GroupBuyService/GetGroupBuy"
 	// GroupBuyServiceListGroupBuysProcedure is the fully-qualified name of the GroupBuyService's
 	// ListGroupBuys RPC.
 	GroupBuyServiceListGroupBuysProcedure = "/buygo.v1.GroupBuyService/ListGroupBuys"
 	// GroupBuyServiceListManagerGroupBuysProcedure is the fully-qualified name of the GroupBuyService's
 	// ListManagerGroupBuys RPC.
 	GroupBuyServiceListManagerGroupBuysProcedure = "/buygo.v1.GroupBuyService/ListManagerGroupBuys"
-	// GroupBuyServiceGetGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
-	// GetGroupBuy RPC.
-	GroupBuyServiceGetGroupBuyProcedure = "/buygo.v1.GroupBuyService/GetGroupBuy"
+	// GroupBuyServiceListAllGroupBuysProcedure is the fully-qualified name of the GroupBuyService's
+	// ListAllGroupBuys RPC.
+	GroupBuyServiceListAllGroupBuysProcedure = "/buygo.v1.GroupBuyService/ListAllGroupBuys"
 	// GroupBuyServiceUpdateGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
 	// UpdateGroupBuy RPC.
 	GroupBuyServiceUpdateGroupBuyProcedure = "/buygo.v1.GroupBuyService/UpdateGroupBuy"
@@ -76,20 +79,30 @@ const (
 
 // GroupBuyServiceClient is a client for the buygo.v1.GroupBuyService service.
 type GroupBuyServiceClient interface {
-	// CreateGroupBuy creates a new group buy project.
-	// Access: Creator / Admin
+	// CreateGroupBuy creates a draft group buy.
+	// Access: Authenticated (organizer or sysadmin)
 	CreateGroupBuy(context.Context, *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error)
-	// ListGroupBuys returns a paginated list of active group buys.
-	// Access: Public
-	ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error)
-	// ListManagerGroupBuys returns group buys managed by the current user.
-	// Access: Manager
-	ListManagerGroupBuys(context.Context, *connect.Request[v1.ListManagerGroupBuysRequest]) (*connect.Response[v1.ListManagerGroupBuysResponse], error)
-	// GetGroupBuy returns a group buy with its products.
+	// GetGroupBuy returns one group buy with its products. Drafts and archived ones are
+	// returned only to the creator, managers and sysadmins. Private settings are blanked for
+	// other callers (see GroupBuySettings and rule GB-19).
 	// Access: Public
 	GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error)
-	// UpdateGroupBuy updates group buy details, status, products, and managers.
-	// Access: Creator / Manager
+	// ListGroupBuys lists open and closed group buys for everyone. Private settings are
+	// always blank here.
+	// Access: Public
+	ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error)
+	// ListManagerGroupBuys lists group buys the caller created or manages.
+	// Access: Authenticated
+	ListManagerGroupBuys(context.Context, *connect.Request[v1.ListManagerGroupBuysRequest]) (*connect.Response[v1.ListManagerGroupBuysResponse], error)
+	// ListAllGroupBuys lists every group buy including drafts and archived ones.
+	// Access: Admin only
+	ListAllGroupBuys(context.Context, *connect.Request[v1.ListAllGroupBuysRequest]) (*connect.Response[v1.ListAllGroupBuysResponse], error)
+	// UpdateGroupBuy changes settings. It does not change status, products or managers.
+	// Rejected with FailedPrecondition when it removes a pickup type that any order has chosen
+	// (GB-20); when the stored status is not draft and no pickup option or no payment method
+	// would remain (GB-21); or when switching to whole-order pricing while any product overrides
+	// its rate or rounding (PR-12). The message says how many orders or which products.
+	// Access: Authenticated (creator or manager)
 	UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
@@ -134,6 +147,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("CreateGroupBuy")),
 			connect.WithClientOptions(opts...),
 		),
+		getGroupBuy: connect.NewClient[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetGroupBuyProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetGroupBuy")),
+			connect.WithClientOptions(opts...),
+		),
 		listGroupBuys: connect.NewClient[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListGroupBuysProcedure,
@@ -146,10 +165,10 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("ListManagerGroupBuys")),
 			connect.WithClientOptions(opts...),
 		),
-		getGroupBuy: connect.NewClient[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse](
+		listAllGroupBuys: connect.NewClient[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse](
 			httpClient,
-			baseURL+GroupBuyServiceGetGroupBuyProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("GetGroupBuy")),
+			baseURL+GroupBuyServiceListAllGroupBuysProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListAllGroupBuys")),
 			connect.WithClientOptions(opts...),
 		),
 		updateGroupBuy: connect.NewClient[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse](
@@ -212,9 +231,10 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // groupBuyServiceClient implements GroupBuyServiceClient.
 type groupBuyServiceClient struct {
 	createGroupBuy       *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
+	getGroupBuy          *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
 	listGroupBuys        *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
 	listManagerGroupBuys *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
-	getGroupBuy          *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
+	listAllGroupBuys     *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
 	updateGroupBuy       *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
 	addProduct           *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
 	createCategory       *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
@@ -231,6 +251,11 @@ func (c *groupBuyServiceClient) CreateGroupBuy(ctx context.Context, req *connect
 	return c.createGroupBuy.CallUnary(ctx, req)
 }
 
+// GetGroupBuy calls buygo.v1.GroupBuyService.GetGroupBuy.
+func (c *groupBuyServiceClient) GetGroupBuy(ctx context.Context, req *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
+	return c.getGroupBuy.CallUnary(ctx, req)
+}
+
 // ListGroupBuys calls buygo.v1.GroupBuyService.ListGroupBuys.
 func (c *groupBuyServiceClient) ListGroupBuys(ctx context.Context, req *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error) {
 	return c.listGroupBuys.CallUnary(ctx, req)
@@ -241,9 +266,9 @@ func (c *groupBuyServiceClient) ListManagerGroupBuys(ctx context.Context, req *c
 	return c.listManagerGroupBuys.CallUnary(ctx, req)
 }
 
-// GetGroupBuy calls buygo.v1.GroupBuyService.GetGroupBuy.
-func (c *groupBuyServiceClient) GetGroupBuy(ctx context.Context, req *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
-	return c.getGroupBuy.CallUnary(ctx, req)
+// ListAllGroupBuys calls buygo.v1.GroupBuyService.ListAllGroupBuys.
+func (c *groupBuyServiceClient) ListAllGroupBuys(ctx context.Context, req *connect.Request[v1.ListAllGroupBuysRequest]) (*connect.Response[v1.ListAllGroupBuysResponse], error) {
+	return c.listAllGroupBuys.CallUnary(ctx, req)
 }
 
 // UpdateGroupBuy calls buygo.v1.GroupBuyService.UpdateGroupBuy.
@@ -293,20 +318,30 @@ func (c *groupBuyServiceClient) DeletePriceTemplate(ctx context.Context, req *co
 
 // GroupBuyServiceHandler is an implementation of the buygo.v1.GroupBuyService service.
 type GroupBuyServiceHandler interface {
-	// CreateGroupBuy creates a new group buy project.
-	// Access: Creator / Admin
+	// CreateGroupBuy creates a draft group buy.
+	// Access: Authenticated (organizer or sysadmin)
 	CreateGroupBuy(context.Context, *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error)
-	// ListGroupBuys returns a paginated list of active group buys.
-	// Access: Public
-	ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error)
-	// ListManagerGroupBuys returns group buys managed by the current user.
-	// Access: Manager
-	ListManagerGroupBuys(context.Context, *connect.Request[v1.ListManagerGroupBuysRequest]) (*connect.Response[v1.ListManagerGroupBuysResponse], error)
-	// GetGroupBuy returns a group buy with its products.
+	// GetGroupBuy returns one group buy with its products. Drafts and archived ones are
+	// returned only to the creator, managers and sysadmins. Private settings are blanked for
+	// other callers (see GroupBuySettings and rule GB-19).
 	// Access: Public
 	GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error)
-	// UpdateGroupBuy updates group buy details, status, products, and managers.
-	// Access: Creator / Manager
+	// ListGroupBuys lists open and closed group buys for everyone. Private settings are
+	// always blank here.
+	// Access: Public
+	ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error)
+	// ListManagerGroupBuys lists group buys the caller created or manages.
+	// Access: Authenticated
+	ListManagerGroupBuys(context.Context, *connect.Request[v1.ListManagerGroupBuysRequest]) (*connect.Response[v1.ListManagerGroupBuysResponse], error)
+	// ListAllGroupBuys lists every group buy including drafts and archived ones.
+	// Access: Admin only
+	ListAllGroupBuys(context.Context, *connect.Request[v1.ListAllGroupBuysRequest]) (*connect.Response[v1.ListAllGroupBuysResponse], error)
+	// UpdateGroupBuy changes settings. It does not change status, products or managers.
+	// Rejected with FailedPrecondition when it removes a pickup type that any order has chosen
+	// (GB-20); when the stored status is not draft and no pickup option or no payment method
+	// would remain (GB-21); or when switching to whole-order pricing while any product overrides
+	// its rate or rounding (PR-12). The message says how many orders or which products.
+	// Access: Authenticated (creator or manager)
 	UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
@@ -347,6 +382,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("CreateGroupBuy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceGetGroupBuyHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetGroupBuyProcedure,
+		svc.GetGroupBuy,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetGroupBuy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListGroupBuysHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListGroupBuysProcedure,
 		svc.ListGroupBuys,
@@ -359,10 +400,10 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("ListManagerGroupBuys")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceGetGroupBuyHandler := connect.NewUnaryHandler(
-		GroupBuyServiceGetGroupBuyProcedure,
-		svc.GetGroupBuy,
-		connect.WithSchema(groupBuyServiceMethods.ByName("GetGroupBuy")),
+	groupBuyServiceListAllGroupBuysHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListAllGroupBuysProcedure,
+		svc.ListAllGroupBuys,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListAllGroupBuys")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceUpdateGroupBuyHandler := connect.NewUnaryHandler(
@@ -423,12 +464,14 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case GroupBuyServiceCreateGroupBuyProcedure:
 			groupBuyServiceCreateGroupBuyHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetGroupBuyProcedure:
+			groupBuyServiceGetGroupBuyHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListGroupBuysProcedure:
 			groupBuyServiceListGroupBuysHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListManagerGroupBuysProcedure:
 			groupBuyServiceListManagerGroupBuysHandler.ServeHTTP(w, r)
-		case GroupBuyServiceGetGroupBuyProcedure:
-			groupBuyServiceGetGroupBuyHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListAllGroupBuysProcedure:
+			groupBuyServiceListAllGroupBuysHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUpdateGroupBuyProcedure:
 			groupBuyServiceUpdateGroupBuyHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
@@ -460,6 +503,10 @@ func (UnimplementedGroupBuyServiceHandler) CreateGroupBuy(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreateGroupBuy is not implemented"))
 }
 
+func (UnimplementedGroupBuyServiceHandler) GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetGroupBuy is not implemented"))
+}
+
 func (UnimplementedGroupBuyServiceHandler) ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListGroupBuys is not implemented"))
 }
@@ -468,8 +515,8 @@ func (UnimplementedGroupBuyServiceHandler) ListManagerGroupBuys(context.Context,
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListManagerGroupBuys is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetGroupBuy is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) ListAllGroupBuys(context.Context, *connect.Request[v1.ListAllGroupBuysRequest]) (*connect.Response[v1.ListAllGroupBuysResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListAllGroupBuys is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {

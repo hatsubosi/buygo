@@ -39,6 +39,13 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		ID: testid.ID("gb-1"), Title: "Snacks", Description: "desc", CoverImageKey: "covers/c.png", Status: "open",
 		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY", RoundingMethod: "floor", RoundingDigit: 2, CreatorID: user.ID,
 		CreatedAt: at, UpdatedAt: later, Deadline: &later,
+		ActualExchangeRate: ptr(decimal.RequireFromString("0.225")), PricingMode: "whole_order", NoticeText: "notice",
+		ExpectedArrivalText: "March", PickupTiming: "at_arrival", PaymentTiming: "at_delivery", PaymentTimingChangedAt: &at,
+		PaymentCashEnabled: true, PaymentTransferEnabled: true, TransferInstructions: "bank",
+	}
+	pickup := &model.PickupOption{
+		ID: testid.ID("po-1"), GroupBuyID: groupBuy.ID, Type: "store", Fee: 60, InfoMode: "external_link",
+		ExternalURL: "https://example.com/form", Note: ptr("7-11 only"),
 	}
 	rate, method, digit := decimal.RequireFromString("0.23"), "ceil", 0
 	product := &model.Product{
@@ -67,12 +74,13 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	template := &model.PriceTemplate{ID: testid.ID("pt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: decimal.RequireFromString("0.23"), RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
 
 	// Parents before children, so the foreign keys are satisfied.
-	for _, row := range []any{user, manager, groupBuy, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, category, template} {
+	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, category, template} {
 		require.NoError(t, db.Create(row).Error, "insert %T", row)
 	}
 
 	roundTrip(t, db, user, user.ID)
 	roundTrip(t, db, groupBuy, groupBuy.ID)
+	roundTrip(t, db, pickup, pickup.ID)
 	roundTrip(t, db, product, product.ID)
 	roundTrip(t, db, spec, spec.ID)
 	roundTrip(t, db, order, order.ID)
@@ -135,4 +143,4 @@ func normalized[T any](v *T) T {
 	return out
 }
 
-func ptr(s string) *string { return &s }
+func ptr[T any](v T) *T { return &v }

@@ -6,6 +6,7 @@ import { DEV_ROUTES } from './features/dev/dev.routes';
 
 const ORDERING_REBUILT = '下單功能重做中，暫時不能下單';
 const MY_ORDERS_REBUILT = '我的訂單重做中，暫時不能查看';
+const GROUP_BUY_REBUILT = '團購頁重做中，暫時不能瀏覽';
 
 export const routes: Routes = [
   {
@@ -21,19 +22,19 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
+      // The group buy pages are rebuilt from work item 2-10 (work item 2-3
+      // replaced the API they used).
       {
         path: 'groupbuy',
         loadComponent: () =>
-          import('./features/groupbuy/groupbuy-list/groupbuy-list.component').then(
-            (m) => m.GroupBuyListComponent,
-          ),
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: GROUP_BUY_REBUILT },
       },
       {
         path: 'groupbuy/:id',
         loadComponent: () =>
-          import('./features/groupbuy/groupbuy-detail/groupbuy-detail.component').then(
-            (m) => m.GroupBuyDetailComponent,
-          ),
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: GROUP_BUY_REBUILT },
       },
       // Ordering is rebuilt in stage 3 (work item 2-0 removed the old pages).
       {

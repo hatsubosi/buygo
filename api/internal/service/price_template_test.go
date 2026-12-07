@@ -1,6 +1,8 @@
 package service_test
 
 import (
+	"time"
+
 	"context"
 	"testing"
 
@@ -17,7 +19,7 @@ import (
 func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 
 	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator", user.RoleOrganizer))
@@ -103,7 +105,7 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 func TestGroupBuyService_PriceTemplate_CRUD(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 
 	// 1. Create

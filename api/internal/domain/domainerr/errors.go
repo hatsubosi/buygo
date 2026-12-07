@@ -37,4 +37,7 @@ var (
 	ErrModificationDenied = errors.New("modification not allowed")
 	ErrLastIdentity       = errors.New("cannot unlink the last login method")
 	ErrSelfChange         = errors.New("cannot change your own role or suspension")
+	// ErrFailedPrecondition is a state check without a sentinel of its own;
+	// wrap it with the message the user sees.
+	ErrFailedPrecondition = errors.New("failed precondition")
 )

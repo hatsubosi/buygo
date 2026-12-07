@@ -2,13 +2,10 @@ package handler
 
 import (
 	"context"
-	"errors"
-	"time"
 
 	"connectrpc.com/connect"
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
-	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
@@ -25,194 +22,82 @@ func NewGroupBuyHandler(svc service.GroupBuyServiceInterface) *GroupBuyHandler {
 var _ buygov1connect.GroupBuyServiceHandler = (*GroupBuyHandler)(nil)
 
 func (h *GroupBuyHandler) CreateGroupBuy(ctx context.Context, req *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error) {
-	if err := checkIDs(req.Msg.ManagerIds); err != nil {
-		return nil, err
-	}
-	for _, p := range req.Msg.Products {
-		if err := checkOptionalID(p.Id); err != nil {
-			return nil, err
-		}
-		for _, s := range p.Specs {
-			if err := checkOptionalID(s.Id); err != nil {
-				return nil, err
-			}
-		}
-	}
-	if err := validateRequired(req.Msg.Title, "title"); err != nil {
-		return nil, err
-	}
-	if err := validateMaxLength(req.Msg.Title, "title", 200); err != nil {
-		return nil, err
-	}
-	if err := validateMaxLength(req.Msg.Description, "description", 5000); err != nil {
-		return nil, err
-	}
-	var deadline *time.Time
-	if req.Msg.Deadline != nil {
-		t := req.Msg.Deadline.AsTime()
-		deadline = &t
-	}
-	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
-	shippingConfigs := make([]*groupbuy.ShippingConfig, 0, len(req.Msg.ShippingConfigs))
-	for _, sc := range req.Msg.ShippingConfigs {
-		shippingConfigs = append(shippingConfigs, fromProtoShippingConfig(sc))
-	}
-	products, err := fromProtoProducts(req.Msg.Products)
+	v, err := h.svc.CreateGroupBuy(ctx, fromProtoSettings(req.Msg.Settings))
 	if err != nil {
 		return nil, mapError(err)
 	}
-	rate, err := money.ParseRate("exchange_rate", req.Msg.ExchangeRate)
-	if err != nil {
-		return nil, mapError(err)
-	}
-	if err := checkOptionalCurrency(req.Msg.SourceCurrency); err != nil {
-		return nil, mapError(err)
-	}
+	return connect.NewResponse(&v1.CreateGroupBuyResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+}
 
-	gb, err := h.svc.CreateGroupBuy(ctx, req.Msg.Title, req.Msg.Description, products, req.Msg.CoverImageUrl, deadline, shippingConfigs, req.Msg.ManagerIds, rate, rounding, req.Msg.SourceCurrency)
+func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.GetGroupBuy(ctx, req.Msg.Id)
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	return connect.NewResponse(&v1.CreateGroupBuyResponse{
-		GroupBuy: toProtoGroupBuy(gb),
+	return connect.NewResponse(&v1.GetGroupBuyResponse{
+		GroupBuy: toProtoGroupBuy(v),
+		Products: toProtoProducts(v.GroupBuy.Products),
 	}), nil
 }
 
 func (h *GroupBuyHandler) ListGroupBuys(ctx context.Context, req *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error) {
-	limit := normalizePageSize(int(req.Msg.PageSize))
-	offset, err := decodePageToken(req.Msg.PageToken)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page_token"))
-	}
-
-	gbs, err := h.svc.ListGroupBuys(ctx, limit+1, offset)
+	limit, offset := pageOf(req.Msg.Page)
+	views, total, err := h.svc.ListGroupBuys(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	nextPageToken := ""
-	if len(gbs) > limit {
-		gbs = gbs[:limit]
-		nextPageToken = encodePageToken(offset + limit)
+	out := make([]*v1.GroupBuy, 0, len(views))
+	for _, v := range views {
+		out = append(out, toProtoGroupBuy(v))
 	}
-
-	var protoGroupBuys []*v1.GroupBuy
-	for _, gb := range gbs {
-		protoGroupBuys = append(protoGroupBuys, toProtoGroupBuy(gb))
-	}
-
-	return connect.NewResponse(&v1.ListGroupBuysResponse{
-		GroupBuys:     protoGroupBuys,
-		NextPageToken: nextPageToken,
-	}), nil
+	return connect.NewResponse(&v1.ListGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
 func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect.Request[v1.ListManagerGroupBuysRequest]) (*connect.Response[v1.ListManagerGroupBuysResponse], error) {
-	limit := normalizePageSize(int(req.Msg.PageSize))
-	offset, err := decodePageToken(req.Msg.PageToken)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid page_token"))
-	}
-
-	gbs, err := h.svc.ListManagerGroupBuys(ctx, limit+1, offset)
+	limit, offset := pageOf(req.Msg.Page)
+	views, total, err := h.svc.ListManagerGroupBuys(ctx, req.Msg.IncludeArchived, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	nextPageToken := ""
-	if len(gbs) > limit {
-		gbs = gbs[:limit]
-		nextPageToken = encodePageToken(offset + limit)
+	out := make([]*v1.ManagerGroupBuy, 0, len(views))
+	for _, v := range views {
+		out = append(out, &v1.ManagerGroupBuy{
+			GroupBuy:     toProtoGroupBuy(&v.GroupBuyView),
+			OrderCount:   safeIntToInt32(v.OrderCount),
+			ItemQuantity: safeIntToInt32(v.ItemQuantity),
+			// PendingPaymentCount and DeliverableOrderCount stay 0 until 3-6 and 4-4.
+		})
 	}
-
-	var protoGroupBuys []*v1.GroupBuy
-	for _, gb := range gbs {
-		protoGroupBuys = append(protoGroupBuys, toProtoGroupBuy(gb))
-	}
-
-	return connect.NewResponse(&v1.ListManagerGroupBuysResponse{
-		GroupBuys:     protoGroupBuys,
-		NextPageToken: nextPageToken,
-	}), nil
+	return connect.NewResponse(&v1.ListManagerGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
-func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
-	if err := checkID(req.Msg.GroupBuyId); err != nil {
-		return nil, err
-	}
-	gb, err := h.svc.GetGroupBuy(ctx, req.Msg.GroupBuyId)
+func (h *GroupBuyHandler) ListAllGroupBuys(ctx context.Context, req *connect.Request[v1.ListAllGroupBuysRequest]) (*connect.Response[v1.ListAllGroupBuysResponse], error) {
+	limit, offset := pageOf(req.Msg.Page)
+	views, total, err := h.svc.ListAllGroupBuys(ctx, req.Msg.Query, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	return connect.NewResponse(&v1.GetGroupBuyResponse{
-		GroupBuy: toProtoGroupBuy(gb),
-		Products: toProtoProducts(gb.Products),
-	}), nil
+	out := make([]*v1.GroupBuy, 0, len(views))
+	for _, v := range views {
+		out = append(out, toProtoGroupBuy(v))
+	}
+	return connect.NewResponse(&v1.ListAllGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
 func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {
-	if err := validateRequired(req.Msg.GroupBuyId, "group_buy_id"); err != nil {
+	if err := checkID(req.Msg.Id); err != nil {
 		return nil, err
 	}
-	if err := checkID(req.Msg.GroupBuyId); err != nil {
-		return nil, err
-	}
-	if err := checkIDs(req.Msg.ManagerIds); err != nil {
-		return nil, err
-	}
-	for _, p := range req.Msg.Products {
-		if err := checkOptionalID(p.Id); err != nil {
-			return nil, err
-		}
-		for _, s := range p.Specs {
-			if err := checkOptionalID(s.Id); err != nil {
-				return nil, err
-			}
-		}
-	}
-	if err := validateMaxLength(req.Msg.Title, "title", 200); err != nil {
-		return nil, err
-	}
-	if err := validateMaxLength(req.Msg.Description, "description", 5000); err != nil {
-		return nil, err
-	}
-	// Use make to ensure non-nil slices, allowing empty lists to clear data
-	status := groupbuy.GroupBuyStatus(req.Msg.Status)
-
-	products, err := fromProtoProducts(req.Msg.Products)
+	v, repriced, err := h.svc.UpdateGroupBuy(ctx, req.Msg.Id, fromProtoSettings(req.Msg.Settings))
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	var deadline *time.Time
-	if req.Msg.Deadline != nil {
-		t := req.Msg.Deadline.AsTime()
-		deadline = &t
-	}
-
-	shippingConfigs := make([]*groupbuy.ShippingConfig, 0, len(req.Msg.ShippingConfigs))
-	for _, sc := range req.Msg.ShippingConfigs {
-		shippingConfigs = append(shippingConfigs, fromProtoShippingConfig(sc))
-	}
-
-	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
-	rate, err := optionalRate(req.Msg.ExchangeRate)
-	if err != nil {
-		return nil, mapError(err)
-	}
-	if err := checkOptionalCurrency(req.Msg.SourceCurrency); err != nil {
-		return nil, mapError(err)
-	}
-
-	gb, err := h.svc.UpdateGroupBuy(ctx, req.Msg.GroupBuyId, req.Msg.Title, req.Msg.Description, status, products, req.Msg.CoverImageUrl, deadline, shippingConfigs, req.Msg.ManagerIds, rate, rounding, req.Msg.SourceCurrency)
-	if err != nil {
-		return nil, mapError(err)
-	}
-
 	return connect.NewResponse(&v1.UpdateGroupBuyResponse{
-		GroupBuy: toProtoGroupBuy(gb),
+		GroupBuy:         toProtoGroupBuy(v),
+		RepricedProducts: toProtoProducts(repriced),
 	}), nil
 }
 

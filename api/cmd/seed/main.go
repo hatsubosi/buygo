@@ -152,6 +152,11 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			RoundingMethod: "floor",
 			RoundingDigit:  0,
 			Deadline:       &deadline,
+			// Work item 2-13 rewrites this seed; until then, the table defaults.
+			PricingMode:        "per_item",
+			PickupTiming:       "at_order",
+			PaymentTiming:      "at_order",
+			PaymentCashEnabled: true,
 		},
 		{
 			ID:             seedID("gb-2"),
@@ -163,6 +168,11 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			SourceCurrency: "TWD",
 			RoundingMethod: "floor",
 			Deadline:       &deadline,
+			// Work item 2-13 rewrites this seed; until then, the table defaults.
+			PricingMode:        "per_item",
+			PickupTiming:       "at_order",
+			PaymentTiming:      "at_order",
+			PaymentCashEnabled: true,
 		},
 	}
 	for _, gb := range groupBuys {

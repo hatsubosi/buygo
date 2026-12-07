@@ -6,145 +6,261 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/gorm"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
-func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {
+var handlerT0 = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+
+// newGBHandler gives a group buy handler on a fresh database and fake
+// clock, and an organizer's context.
+func newGBHandler(t *testing.T) (*gorm.DB, *GroupBuyHandler, context.Context) {
+	t.Helper()
 	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
+	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clock.New(handlerT0).Now))
+	return db, h, fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+}
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	fixtures.User(t, db, "manager-1", user.RoleOrganizer)
-	deadline := time.Now().Add(24 * time.Hour)
-
-	req := &v1.CreateGroupBuyRequest{
-		Title:        "Test Group Buy",
-		ExchangeRate: "0.23",
-		Description:  "A test group buy",
-		Deadline:     timestamppb.New(deadline),
-		Products: []*v1.Product{
-			{
-				Name:          "Product 1",
-				Description:   "Desc 1",
-				PriceOriginal: "100",
-			},
+func settingsProto() *v1.GroupBuySettings {
+	return &v1.GroupBuySettings{
+		Title:               "東京代購",
+		Description:         "說明",
+		Deadline:            timestamppb.New(handlerT0.Add(48 * time.Hour)),
+		SourceCurrency:      "JPY",
+		ExchangeRate:        "0.23",
+		ActualExchangeRate:  "0.22",
+		Rounding:            &v1.Rounding{Method: v1.RoundingMethod_ROUNDING_METHOD_FLOOR, Digit: 1},
+		PricingMode:         v1.PricingMode_PRICING_MODE_PER_ITEM,
+		NoticeText:          "注意",
+		ExpectedArrivalText: "三月中",
+		PickupTiming:        v1.PickupTiming_PICKUP_TIMING_AT_ARRIVAL,
+		PaymentTiming:       v1.PaymentTiming_PAYMENT_TIMING_AT_DELIVERY,
+		Payment:             &v1.PaymentSettings{CashEnabled: true, TransferEnabled: true, TransferInstructions: "台銀 004-123"},
+		PickupOptions: []*v1.PickupOption{
+			{Type: v1.PickupType_PICKUP_TYPE_SELF, Note: "面交（限雙北）"},
+			{Type: v1.PickupType_PICKUP_TYPE_STORE, Fee: 60, InfoMode: v1.PickupInfoMode_PICKUP_INFO_MODE_EXTERNAL_LINK, ExternalUrl: "https://store.example.com/form"},
 		},
-		ManagerIds: []string{fixtures.ID("manager-1")},
-	}
-
-	resp, err := h.CreateGroupBuy(ctx, connect.NewRequest(req))
-	if err != nil {
-		t.Fatalf("CreateGroupBuy error: %v", err)
-	}
-
-	if resp.Msg.GroupBuy.Title != req.Title {
-		t.Errorf("got title %q, want %q", resp.Msg.GroupBuy.Title, req.Title)
 	}
 }
 
-func TestGroupBuyHandler_GetGroupBuy(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
+func createGBProto(t *testing.T, h *GroupBuyHandler, ctx context.Context, s *v1.GroupBuySettings) *v1.GroupBuy {
+	t.Helper()
+	resp, err := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Settings: s}))
+	require.NoError(t, err)
+	return resp.Msg.GroupBuy
+}
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
-		Title:        "Test GB",
-		ExchangeRate: "0.23",
-	}))
+// setGBStatus sets a group buy's status straight in SQL; the status RPC is work item 2-4.
+func setGBStatus(t *testing.T, db *gorm.DB, id string, status string) {
+	t.Helper()
+	require.NoError(t, db.Exec(`UPDATE group_buys SET status = ? WHERE id = ?`, status, id).Error)
+}
 
-	gbID := createResp.Msg.GroupBuy.Id
+func TestGroupBuyHandler_CreateGroupBuy_SettingsRoundTrip(t *testing.T) {
+	_, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
 
-	getResp, err := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{
-		GroupBuyId: gbID,
-	}))
-	if err != nil {
-		t.Fatalf("GetGroupBuy error: %v", err)
+	want := settingsProto()
+	got := gb.Settings
+	require.NotNil(t, got)
+	assert.Equal(t, want.Title, got.Title)
+	assert.Equal(t, want.Description, got.Description)
+	assert.True(t, want.Deadline.AsTime().Equal(got.Deadline.AsTime()))
+	assert.Equal(t, "JPY", got.SourceCurrency)
+	assert.Equal(t, "0.23", got.ExchangeRate)
+	assert.Equal(t, "0.22", got.ActualExchangeRate)
+	assert.Equal(t, want.Rounding.Method, got.Rounding.Method)
+	assert.Equal(t, int32(1), got.Rounding.Digit)
+	assert.Equal(t, want.PricingMode, got.PricingMode)
+	assert.Equal(t, want.NoticeText, got.NoticeText)
+	assert.Equal(t, want.ExpectedArrivalText, got.ExpectedArrivalText)
+	assert.Equal(t, want.PickupTiming, got.PickupTiming)
+	assert.Equal(t, want.PaymentTiming, got.PaymentTiming)
+	assert.Equal(t, want.Payment.TransferInstructions, got.Payment.TransferInstructions)
+	assert.True(t, got.Payment.CashEnabled && got.Payment.TransferEnabled)
+	require.Len(t, got.PickupOptions, 2)
+	assert.Equal(t, v1.PickupType_PICKUP_TYPE_SELF, got.PickupOptions[0].Type)
+	assert.Equal(t, "面交（限雙北）", got.PickupOptions[0].Note)
+	assert.Equal(t, v1.PickupInfoMode_PICKUP_INFO_MODE_COLLECT, got.PickupOptions[0].InfoMode, "unspecified becomes collect")
+	assert.Equal(t, "https://store.example.com/form", got.PickupOptions[1].ExternalUrl)
+	assert.Equal(t, int64(60), got.PickupOptions[1].Fee)
+
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_DRAFT, gb.Status)
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_DRAFT, gb.EffectiveStatus)
+	assert.True(t, gb.CanManage)
+	assert.True(t, gb.IsCreator)
+	assert.Equal(t, fixtures.ID("creator-1"), gb.Creator.GetId())
+	assert.True(t, gb.CreatedAt.AsTime().Equal(handlerT0))
+	assert.Nil(t, gb.PaymentTimingChangedAt)
+	assert.Empty(t, gb.CoverImageUrl, "served from work item 2-9")
+}
+
+func TestGroupBuyHandler_CreateGroupBuy_ErrorCodes(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	member := fixtures.AuthContext(fixtures.User(t, db, "member", user.RoleUser))
+
+	_, err := h.CreateGroupBuy(context.Background(), connect.NewRequest(&v1.CreateGroupBuyRequest{Settings: settingsProto()}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = h.CreateGroupBuy(member, connect.NewRequest(&v1.CreateGroupBuyRequest{Settings: settingsProto()}))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	_, err = h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "no settings: no title")
+	bad := settingsProto()
+	bad.ExchangeRate = "1e-1"
+	_, err = h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Settings: bad}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+}
+
+func TestGroupBuyHandler_GetGroupBuy_RedactsForGuests(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+
+	_, err := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "a draft is hidden")
+
+	setGBStatus(t, db, gb.Id, "open")
+	resp, err := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
+	require.NoError(t, err)
+	got := resp.Msg.GroupBuy
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, got.EffectiveStatus)
+	assert.False(t, got.CanManage)
+	assert.False(t, got.IsCreator)
+	assert.Empty(t, got.Settings.ActualExchangeRate)
+	assert.Empty(t, got.Settings.Payment.TransferInstructions)
+	assert.Empty(t, got.Settings.PickupOptions[1].ExternalUrl)
+	assert.Equal(t, "面交（限雙北）", got.Settings.PickupOptions[0].Note)
+	assert.Nil(t, got.Managers)
+	assert.Nil(t, got.Invites)
+	assert.Zero(t, got.OrderCount)
+
+	resp, err = h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
+	require.NoError(t, err)
+	assert.Equal(t, "0.22", resp.Msg.GroupBuy.Settings.ActualExchangeRate, "the manager sees it")
+
+	for _, id := range []string{"not-a-uuid", fixtures.ID("no-such-gb")} {
+		_, err = h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: id}))
+		assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), id)
 	}
+}
 
-	if getResp.Msg.GroupBuy.Id != gbID {
-		t.Errorf("got id %q, want %q", getResp.Msg.GroupBuy.Id, gbID)
-	}
+func TestGroupBuyHandler_UpdateGroupBuy(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+	_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Name: "抹茶", PriceOriginal: "300"}))
+	require.NoError(t, err)
+
+	s := settingsProto()
+	s.ExchangeRate = "0.3"
+	s.PaymentTiming = v1.PaymentTiming_PAYMENT_TIMING_AT_ORDER
+	resp, err := h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{Id: gb.Id, Settings: s}))
+	require.NoError(t, err)
+	assert.Equal(t, "0.3", resp.Msg.GroupBuy.Settings.ExchangeRate)
+	require.NotNil(t, resp.Msg.GroupBuy.PaymentTimingChangedAt)
+	require.Len(t, resp.Msg.RepricedProducts, 1)
+	assert.Equal(t, "抹茶", resp.Msg.RepricedProducts[0].Name)
+	assert.Equal(t, int64(90), resp.Msg.RepricedProducts[0].PriceFinal, "300 x 0.3, down to tens")
+
+	bad := settingsProto()
+	bad.SourceCurrency = "jpy"
+	_, err = h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{Id: gb.Id, Settings: bad}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{Id: "not-a-uuid", Settings: settingsProto()}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+
+	setGBStatus(t, db, gb.Id, "archived")
+	_, err = h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{Id: gb.Id, Settings: settingsProto()}))
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	assert.Contains(t, err.Error(), "團購已封存，請先還原成已截止")
 }
 
 func TestGroupBuyHandler_AddProduct(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
-
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
-		Title:        "Test GB",
-		ExchangeRate: "0.23",
-	}))
-
-	gbID := createResp.Msg.GroupBuy.Id
+	_, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
 
 	_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{
-		GroupBuyId:    gbID,
+		GroupBuyId:    gb.Id,
 		Name:          "New Product",
 		PriceOriginal: "200",
 	}))
-	if err != nil {
-		t.Fatalf("AddProduct error: %v", err)
-	}
+	require.NoError(t, err)
 
-	getResp, _ := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{
-		GroupBuyId: gbID,
-	}))
-
-	found := false
-	for _, p := range getResp.Msg.Products {
-		if p.Name == "New Product" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("added product not found in GroupBuy")
-	}
+	getResp, err := h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
+	require.NoError(t, err)
+	require.Len(t, getResp.Msg.Products, 1)
+	assert.Equal(t, "New Product", getResp.Msg.Products[0].Name)
+	assert.Equal(t, "200", getResp.Msg.Products[0].PriceOriginal)
+	assert.Empty(t, getResp.Msg.Products[0].ExchangeRate, "inherits the group buy's rate")
+	assert.Equal(t, int32(1), getResp.Msg.GroupBuy.ProductCount)
 }
 
 func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
+	db, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+	member := fixtures.User(t, db, "member", user.RoleUser)
+	fixtures.Order(t, db, "order-1", gb.Id, member.ID)
 
-	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.RoleOrganizer))
-	h.CreateGroupBuy(managerCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
-		Title:        "GB 1",
-		ExchangeRate: "0.23",
-		ManagerIds:   []string{fixtures.ID("manager-1")},
-	}))
+	resp, err := h.ListManagerGroupBuys(ctx, connect.NewRequest(&v1.ListManagerGroupBuysRequest{Page: &v1.Page{Limit: 10}}))
+	require.NoError(t, err)
+	require.Len(t, resp.Msg.GroupBuys, 1)
+	assert.Equal(t, int32(1), resp.Msg.PageInfo.Total)
+	row := resp.Msg.GroupBuys[0]
+	assert.Equal(t, gb.Id, row.GroupBuy.Id)
+	assert.Equal(t, int32(1), row.OrderCount)
+	assert.Zero(t, row.ItemQuantity)
+	assert.Zero(t, row.PendingPaymentCount, "work item 3-6")
+	assert.Equal(t, "0.22", row.GroupBuy.Settings.ActualExchangeRate, "the manager's own list keeps private settings")
 
-	resp, err := h.ListManagerGroupBuys(managerCtx, connect.NewRequest(&v1.ListManagerGroupBuysRequest{
-		PageSize: 10,
-	}))
-	if err != nil {
-		t.Fatalf("ListManagerGroupBuys error: %v", err)
+	_, err = h.ListManagerGroupBuys(context.Background(), connect.NewRequest(&v1.ListManagerGroupBuysRequest{}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestGroupBuyHandler_ListAllGroupBuys_SysadminOnly(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	createGBProto(t, h, ctx, settingsProto())
+	admin := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
+
+	resp, err := h.ListAllGroupBuys(admin, connect.NewRequest(&v1.ListAllGroupBuysRequest{Query: "東京"}))
+	require.NoError(t, err)
+	assert.Len(t, resp.Msg.GroupBuys, 1)
+	assert.Equal(t, int32(1), resp.Msg.PageInfo.Total)
+
+	_, err = h.ListAllGroupBuys(ctx, connect.NewRequest(&v1.ListAllGroupBuysRequest{}))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+}
+
+func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	for _, title := range []string{"GB 1", "GB 2"} {
+		s := settingsProto()
+		s.Title = title
+		setGBStatus(t, db, createGBProto(t, h, ctx, s).Id, "open")
 	}
+	createGBProto(t, h, ctx, settingsProto()) // a draft, not listed
 
-	if len(resp.Msg.GroupBuys) != 1 {
-		t.Errorf("got %d group buys, want 1", len(resp.Msg.GroupBuys))
+	resp, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{Page: &v1.Page{Limit: 10}}))
+	require.NoError(t, err)
+	assert.Len(t, resp.Msg.GroupBuys, 2)
+	assert.Equal(t, int32(2), resp.Msg.PageInfo.Total)
+	for _, gb := range resp.Msg.GroupBuys {
+		assert.Empty(t, gb.Settings.ActualExchangeRate)
+		assert.Empty(t, gb.Settings.Payment.TransferInstructions)
 	}
 }
 
 func TestGroupBuyHandler_CreateCategory(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 	h := NewGroupBuyHandler(svc)
 
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
@@ -163,7 +279,7 @@ func TestGroupBuyHandler_CreateCategory(t *testing.T) {
 func TestGroupBuyHandler_ListCategories(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 	h := NewGroupBuyHandler(svc)
 
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
@@ -190,7 +306,7 @@ func TestGroupBuyHandler_ListCategories(t *testing.T) {
 func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 	h := NewGroupBuyHandler(svc)
 
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
@@ -262,36 +378,5 @@ func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 	listResp2, _ := h.ListPriceTemplates(ctx, connect.NewRequest(&v1.ListPriceTemplatesRequest{}))
 	if len(listResp2.Msg.Templates) != 0 {
 		t.Errorf("got %d templates after delete, want 0", len(listResp2.Msg.Templates))
-	}
-}
-
-func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
-
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	resp1, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 1", ExchangeRate: "0.23"}))
-	resp2, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 2", ExchangeRate: "0.23"}))
-
-	// Activate both so they appear in public list
-	_, _ = h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{
-		GroupBuyId: resp1.Msg.GroupBuy.Id,
-		Status:     v1.GroupBuyStatus_GROUP_BUY_STATUS_ACTIVE,
-	}))
-	_, _ = h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{
-		GroupBuyId: resp2.Msg.GroupBuy.Id,
-		Status:     v1.GroupBuyStatus_GROUP_BUY_STATUS_ACTIVE,
-	}))
-
-	resp, err := h.ListGroupBuys(ctx, connect.NewRequest(&v1.ListGroupBuysRequest{
-		PageSize: 10,
-	}))
-	if err != nil {
-		t.Fatalf("ListGroupBuys error: %v", err)
-	}
-	if len(resp.Msg.GroupBuys) < 2 {
-		t.Errorf("got %d group buys, want at least 2", len(resp.Msg.GroupBuys))
 	}
 }

@@ -7,12 +7,6 @@
         <p class="mt-2 text-gray-400">Manage your projects and events</p>
       </div>
       <div class="flex flex-wrap gap-4">
-        <a routerLink="/manager/groupbuy/create">
-          <app-ui-btn variant="primary">
-            <span class="material-icons text-sm mr-2">add</span>
-            New Project
-          </app-ui-btn>
-        </a>
         <a routerLink="/manager/event/create">
           <app-ui-btn variant="primary">
             <span class="material-icons text-sm mr-2">event</span>
@@ -60,38 +54,12 @@
       </div>
     }
 
-    <!-- Projects Section -->
+    <!-- Group buys: rebuilt from work item 2-10 (work item 2-3 replaced their API). -->
     <section class="mb-12">
-      <h2 class="mb-4 text-xl font-semibold text-white">
-        {{ isAdmin() ? 'All Projects' : 'My Projects' }}
-      </h2>
-      @if (projects().length === 0) {
-        <div class="rounded-xl border border-white/5 bg-white/5 p-12 text-center">
-          <span class="material-icons mx-auto mb-4 block text-4xl text-gray-600">inventory_2</span>
-          <h3 class="text-lg font-medium text-white">No projects found</h3>
-          <p class="mt-2 text-gray-400">Get started by creating your first group buy project.</p>
-        </div>
-      } @else {
-        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          @for (project of projects(); track project.id) {
-            <app-ui-card
-              [title]="project.title"
-              [subtitle]="'Created ' + (toDate(project.createdAt) | date)"
-              [badgeText]="getProjectStatus(project.status)"
-              badgeClass="bg-blue-500/10 text-blue-400"
-            >
-              <div content>
-                <p class="mb-6 line-clamp-2 text-sm text-gray-400">{{ project.description }}</p>
-              </div>
-              <div actions>
-                <a [routerLink]="['/manager/groupbuy', project.id]">
-                  <app-ui-btn variant="outline" customClass="w-full"> Manage Project </app-ui-btn>
-                </a>
-              </div>
-            </app-ui-card>
-          }
-        </div>
-      }
+      <h2 class="mb-4 text-xl font-semibold text-white">團購</h2>
+      <div class="rounded-xl border border-white/5 bg-white/5 p-12 text-center">
+        <p class="text-gray-400">團購管理重做中，暫時不能使用</p>
+      </div>
     </section>
 
     <!-- Events Section -->

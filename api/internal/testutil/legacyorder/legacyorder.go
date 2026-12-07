@@ -64,3 +64,14 @@ func Insert(t testing.TB, db *gorm.DB, orderID, groupBuyID, userID string, lines
 		t.Fatalf("legacyorder.Insert(%s): %v", orderID, err)
 	}
 }
+
+// ChoosePickup records that the order chose the pickup option
+// pickupOptionID. Until work item 3-1 adds orders.pickup_type, an order's
+// pickup choice is its shipping_method_id pointing at the group buy's
+// pickup_options row.
+func ChoosePickup(t testing.TB, db *gorm.DB, orderID, pickupOptionID string) {
+	t.Helper()
+	if err := db.Exec(`UPDATE orders SET shipping_method_id = ? WHERE id = ?`, pickupOptionID, orderID).Error; err != nil {
+		t.Fatalf("legacyorder.ChoosePickup(%s): %v", orderID, err)
+	}
+}

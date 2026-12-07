@@ -7,9 +7,11 @@ import (
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestToProtoUserRef(t *testing.T) {
@@ -28,55 +30,159 @@ func TestToProtoUserRef(t *testing.T) {
 }
 
 func TestToProtoGroupBuy(t *testing.T) {
-	now := time.Now()
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	deadline := now.Add(24 * time.Hour)
-
+	changed := now.Add(-time.Hour)
 	gb := &groupbuy.GroupBuy{
-		ID:             "gb-1",
-		Title:          "My GroupBuy",
-		Description:    "Desc",
-		CoverImage:     "http://cover.jpg",
-		Status:         groupbuy.GroupBuyStatusActive,
-		CreatedAt:      now,
-		Deadline:       &deadline,
-		ExchangeRate:   decimal.RequireFromString("0.25"),
-		Rounding:       &groupbuy.RoundingConfig{Method: 2, Digit: 1},
-		SourceCurrency: "JPY",
-		ShippingConfigs: []*groupbuy.ShippingConfig{
-			{ID: "sc-1", Name: "Standard", Type: 1, Price: 100},
+		ID:                     "gb-1",
+		CreatorID:              "c-1",
+		Creator:                &user.User{ID: "c-1", DisplayName: "Creator"},
+		Managers:               []*user.User{{ID: "m-1"}},
+		Title:                  "My GroupBuy",
+		Description:            "Desc",
+		CoverImageKey:          "cover/c-1/x.jpg",
+		Status:                 groupbuy.GroupBuyStatusActive,
+		CreatedAt:              now,
+		Deadline:               &deadline,
+		ExchangeRate:           decimal.RequireFromString("0.25"),
+		ActualExchangeRate:     decPtr("0.24"),
+		Rounding:               &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1},
+		SourceCurrency:         "JPY",
+		PricingMode:            groupbuy.PricingModeWholeOrder,
+		PickupTiming:           groupbuy.PickupTimingAtArrival,
+		PaymentTiming:          groupbuy.PaymentTimingAtDelivery,
+		PaymentTimingChangedAt: &changed,
+		CashEnabled:            true,
+		TransferInstructions:   "台銀",
+		PickupOptions: []*groupbuy.PickupOption{
+			{ID: "po-1", Type: groupbuy.PickupTypeStore, Fee: 60, InfoMode: groupbuy.PickupInfoModeExternalLink, ExternalURL: "https://x.example", Note: "7-11"},
 		},
+		Products: []*groupbuy.Product{{ID: "p-1"}, {ID: "p-2"}},
+	}
+	view := &service.GroupBuyView{
+		GroupBuy:        gb,
+		EffectiveStatus: groupbuy.GroupBuyStatusEnded,
+		CanManage:       true,
+		Invites:         []*groupbuy.ManagerInvite{{ID: "inv-1", ExpiresAt: deadline, CreatedAt: now}},
+		OrderCount:      4,
 	}
 
-	proto := toProtoGroupBuy(gb)
+	proto := toProtoGroupBuy(view)
 	assert.Equal(t, "gb-1", proto.Id)
-	assert.Equal(t, "My GroupBuy", proto.Title)
-	assert.Equal(t, "Desc", proto.Description)
-	assert.Equal(t, "http://cover.jpg", proto.CoverImageUrl)
-	assert.Equal(t, v1.GroupBuyStatus(groupbuy.GroupBuyStatusActive), proto.Status)
-	assert.Equal(t, "0.25", proto.ExchangeRate)
-	assert.Equal(t, "JPY", proto.SourceCurrency)
-	assert.NotNil(t, proto.Deadline)
-	assert.NotNil(t, proto.RoundingConfig)
-	assert.Equal(t, v1.RoundingMethod(2), proto.RoundingConfig.Method)
-	assert.Equal(t, int32(1), proto.RoundingConfig.Digit)
-	assert.Len(t, proto.ShippingConfigs, 1)
-	assert.Equal(t, "sc-1", proto.ShippingConfigs[0].Id)
+	s := proto.Settings
+	assert.Equal(t, "My GroupBuy", s.Title)
+	assert.Equal(t, "cover/c-1/x.jpg", s.CoverImageKey)
+	assert.True(t, s.Deadline.AsTime().Equal(deadline))
+	assert.Equal(t, "0.25", s.ExchangeRate)
+	assert.Equal(t, "0.24", s.ActualExchangeRate)
+	assert.Equal(t, v1.RoundingMethod_ROUNDING_METHOD_CEIL, s.Rounding.Method)
+	assert.Equal(t, int32(1), s.Rounding.Digit)
+	assert.Equal(t, v1.PricingMode_PRICING_MODE_WHOLE_ORDER, s.PricingMode)
+	assert.Equal(t, v1.PickupTiming_PICKUP_TIMING_AT_ARRIVAL, s.PickupTiming)
+	assert.Equal(t, v1.PaymentTiming_PAYMENT_TIMING_AT_DELIVERY, s.PaymentTiming)
+	assert.True(t, s.Payment.CashEnabled)
+	assert.False(t, s.Payment.TransferEnabled)
+	require.Len(t, s.PickupOptions, 1)
+	assert.Equal(t, v1.PickupType_PICKUP_TYPE_STORE, s.PickupOptions[0].Type)
+	assert.Equal(t, v1.PickupInfoMode_PICKUP_INFO_MODE_EXTERNAL_LINK, s.PickupOptions[0].InfoMode)
+	assert.Equal(t, "https://x.example", s.PickupOptions[0].ExternalUrl)
+	assert.Equal(t, "7-11", s.PickupOptions[0].Note)
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, proto.Status)
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED, proto.EffectiveStatus)
+	assert.Equal(t, "Creator", proto.Creator.DisplayName)
+	assert.True(t, proto.PaymentTimingChangedAt.AsTime().Equal(changed))
+	assert.Equal(t, int32(2), proto.ProductCount)
+	assert.True(t, proto.CanManage)
+	assert.Len(t, proto.Managers, 1)
+	require.Len(t, proto.Invites, 1)
+	assert.Equal(t, "inv-1", proto.Invites[0].Id)
+	assert.Nil(t, proto.Invites[0].UsedAt)
+	assert.Equal(t, int32(4), proto.OrderCount)
+
+	// Without CanManage the manager-only fields stay empty.
+	view.CanManage = false
+	proto = toProtoGroupBuy(view)
+	assert.Nil(t, proto.Managers)
+	assert.Nil(t, proto.Invites)
+	assert.Zero(t, proto.OrderCount)
 }
 
 func TestToProtoGroupBuy_Nil(t *testing.T) {
 	assert.Nil(t, toProtoGroupBuy(nil))
+	assert.Nil(t, toProtoGroupBuy(&service.GroupBuyView{}))
 }
 
-func TestToProtoGroupBuy_NoDeadline(t *testing.T) {
-	gb := &groupbuy.GroupBuy{
+func TestToProtoGroupBuy_NoDeadlineNoActualRate(t *testing.T) {
+	proto := toProtoGroupBuy(&service.GroupBuyView{GroupBuy: &groupbuy.GroupBuy{
 		ID:       "gb-2",
-		Rounding: &groupbuy.RoundingConfig{Method: 1, Digit: 0},
+		Rounding: &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor},
+	}})
+	assert.Nil(t, proto.Settings.Deadline)
+	assert.Empty(t, proto.Settings.ActualExchangeRate)
+	assert.Nil(t, proto.PaymentTimingChangedAt)
+}
+
+func TestToProtoLifecycleStatus(t *testing.T) {
+	for in, want := range map[groupbuy.GroupBuyStatus]v1.LifecycleStatus{
+		groupbuy.GroupBuyStatusDraft:       v1.LifecycleStatus_LIFECYCLE_STATUS_DRAFT,
+		groupbuy.GroupBuyStatusActive:      v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN,
+		groupbuy.GroupBuyStatusEnded:       v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED,
+		groupbuy.GroupBuyStatusArchived:    v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED,
+		groupbuy.GroupBuyStatusUnspecified: v1.LifecycleStatus_LIFECYCLE_STATUS_UNSPECIFIED,
+	} {
+		assert.Equal(t, want, toProtoLifecycleStatus(in), in)
 	}
-	proto := toProtoGroupBuy(gb)
-	assert.Nil(t, proto.Deadline)
+}
+
+func TestFromProtoSettings(t *testing.T) {
+	deadline := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	in := fromProtoSettings(&v1.GroupBuySettings{
+		Title:               "T",
+		Description:         "D",
+		CoverImageKey:       "cover/a/b.jpg",
+		Deadline:            timestamppb.New(deadline),
+		SourceCurrency:      "JPY",
+		ExchangeRate:        "0.23",
+		ActualExchangeRate:  "0.22",
+		Rounding:            &v1.Rounding{Method: v1.RoundingMethod_ROUNDING_METHOD_ROUND, Digit: 2},
+		PricingMode:         v1.PricingMode_PRICING_MODE_WHOLE_ORDER,
+		NoticeText:          "N",
+		ExpectedArrivalText: "E",
+		PickupTiming:        v1.PickupTiming_PICKUP_TIMING_AT_ARRIVAL,
+		PaymentTiming:       v1.PaymentTiming_PAYMENT_TIMING_AT_DELIVERY,
+		Payment:             &v1.PaymentSettings{TransferEnabled: true, TransferInstructions: "I"},
+		PickupOptions: []*v1.PickupOption{
+			{Type: v1.PickupType_PICKUP_TYPE_HOME, Fee: 100, Note: " n "},
+			{Type: v1.PickupType_PICKUP_TYPE_STORE, InfoMode: v1.PickupInfoMode_PICKUP_INFO_MODE_EXTERNAL_LINK, ExternalUrl: "https://x"},
+		},
+	})
+	assert.Equal(t, "T", in.Title)
+	assert.Equal(t, "D", in.Description)
+	assert.Equal(t, "cover/a/b.jpg", in.CoverImageKey)
+	require.NotNil(t, in.Deadline)
+	assert.True(t, in.Deadline.Equal(deadline))
+	assert.Equal(t, "0.23", in.ExchangeRate, "decimal strings pass through for the service to check")
+	assert.Equal(t, "0.22", in.ActualExchangeRate)
+	assert.Equal(t, groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 2}, *in.Rounding)
+	assert.Equal(t, groupbuy.PricingModeWholeOrder, in.PricingMode)
+	assert.Equal(t, "N", in.NoticeText)
+	assert.Equal(t, "E", in.ExpectedArrivalText)
+	assert.Equal(t, groupbuy.PickupTimingAtArrival, in.PickupTiming)
+	assert.Equal(t, groupbuy.PaymentTimingAtDelivery, in.PaymentTiming)
+	assert.Equal(t, &service.PaymentSettingsInput{TransferEnabled: true, TransferInstructions: "I"}, in.Payment)
+	assert.Equal(t, []service.PickupOptionInput{
+		{Type: groupbuy.PickupTypeHome, Fee: 100, Note: " n "},
+		{Type: groupbuy.PickupTypeStore, InfoMode: groupbuy.PickupInfoModeExternalLink, ExternalURL: "https://x"},
+	}, in.PickupOptions)
+
+	empty := fromProtoSettings(nil)
+	assert.Empty(t, empty.Title)
+	assert.Nil(t, empty.Rounding)
+	assert.Nil(t, empty.Payment, "no payment section sent")
 }
 
 func TestToProtoProduct(t *testing.T) {
+	maxQty := 5
 	p := &groupbuy.Product{
 		ID:            "prod-1",
 		GroupBuyID:    "gb-1",
@@ -85,96 +191,39 @@ func TestToProtoProduct(t *testing.T) {
 		ImageURL:      "http://img.jpg",
 		PriceOriginal: decimal.RequireFromString("1000"),
 		ExchangeRate:  decPtr("0.25"),
-		Rounding:      &groupbuy.RoundingConfig{Method: 1, Digit: 0},
+		Rounding:      &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0},
 		PriceFinal:    250,
-		MaxQuantity:   10,
+		SortOrder:     3,
 		Specs: []*groupbuy.ProductSpec{
-			{ID: "s1", Name: "Large"},
-			{ID: "s2", Name: "Small"},
+			{ID: "s1", Name: "Large", IsDefault: false, MaxQuantity: &maxQty, SortOrder: 0},
+			{ID: "s2", Name: "Small", SortOrder: 1},
 		},
 	}
 
 	proto := toProtoProduct(p)
 	assert.Equal(t, "prod-1", proto.Id)
 	assert.Equal(t, "Gadget", proto.Name)
+	assert.Equal(t, "http://img.jpg", proto.ImageUrl)
 	assert.Equal(t, "1000", proto.PriceOriginal)
+	assert.Equal(t, "0.25", proto.ExchangeRate)
 	assert.Equal(t, int64(250), proto.PriceFinal)
-	assert.Len(t, proto.Specs, 2)
+	assert.Equal(t, int32(3), proto.SortOrder)
+	require.NotNil(t, proto.Rounding)
+	assert.Equal(t, v1.RoundingMethod_ROUNDING_METHOD_FLOOR, proto.Rounding.Method)
+	require.Len(t, proto.Specs, 2)
 	assert.Equal(t, "Large", proto.Specs[0].Name)
-	assert.NotNil(t, proto.RoundingConfig)
+	require.NotNil(t, proto.Specs[0].MaxQuantity)
+	assert.Equal(t, int32(5), *proto.Specs[0].MaxQuantity)
+	assert.Nil(t, proto.Specs[1].MaxQuantity)
+	assert.Equal(t, int32(1), proto.Specs[1].SortOrder)
+
+	inheriting := toProtoProduct(&groupbuy.Product{ID: "p-2", PriceOriginal: decimal.RequireFromString("1")})
+	assert.Empty(t, inheriting.ExchangeRate, "inherits the group buy's rate")
+	assert.Nil(t, inheriting.Rounding, "inherits the group buy's rounding")
 }
 
 func TestToProtoProduct_Nil(t *testing.T) {
 	assert.Nil(t, toProtoProduct(nil))
-}
-
-func TestToProtoShippingConfig(t *testing.T) {
-	c := &groupbuy.ShippingConfig{
-		ID:    "sc-1",
-		Name:  "Express",
-		Type:  2,
-		Price: 500,
-	}
-	proto := toProtoShippingConfig(c)
-	assert.Equal(t, "sc-1", proto.Id)
-	assert.Equal(t, "Express", proto.Name)
-	assert.Equal(t, v1.ShippingType(2), proto.Type)
-	assert.Equal(t, int64(500), proto.Price)
-}
-
-func TestToProtoShippingConfig_Nil(t *testing.T) {
-	assert.Nil(t, toProtoShippingConfig(nil))
-}
-
-func TestFromProtoProduct(t *testing.T) {
-	proto := &v1.Product{
-		Id:            "prod-1",
-		GroupBuyId:    "gb-1",
-		Name:          "Widget",
-		PriceOriginal: "500",
-		ExchangeRate:  "0.3",
-		RoundingConfig: &v1.RoundingConfig{
-			Method: v1.RoundingMethod(2),
-			Digit:  1,
-		},
-		Specs: []*v1.ProductSpec{
-			{Id: "s1", Name: "Red"},
-		},
-	}
-
-	domain, err := fromProtoProduct(proto)
-	require.NoError(t, err)
-	assert.Equal(t, "prod-1", domain.ID)
-	assert.Equal(t, "Widget", domain.Name)
-	assert.True(t, decimal.NewFromInt(500).Equal(domain.PriceOriginal))
-	assert.NotNil(t, domain.Rounding)
-	assert.Equal(t, groupbuy.RoundingMethodCeil, domain.Rounding.Method)
-	assert.Len(t, domain.Specs, 1)
-}
-
-func TestFromProtoProduct_Nil(t *testing.T) {
-	p, err := fromProtoProduct(nil)
-	require.NoError(t, err)
-	assert.Nil(t, p)
-}
-
-func TestFromProtoShippingConfig(t *testing.T) {
-	proto := &v1.ShippingConfig{
-		Id:    "sc-1",
-		Name:  "Store Pickup",
-		Type:  v1.ShippingType_SHIPPING_TYPE_STORE_PICKUP,
-		Price: 80,
-	}
-
-	domain := fromProtoShippingConfig(proto)
-	assert.Equal(t, "sc-1", domain.ID)
-	assert.Equal(t, "Store Pickup", domain.Name)
-	assert.Equal(t, groupbuy.ShippingTypeStorePickup, domain.Type)
-	assert.Equal(t, int64(80), domain.Price)
-}
-
-func TestFromProtoShippingConfig_Nil(t *testing.T) {
-	assert.Nil(t, fromProtoShippingConfig(nil))
 }
 
 func TestToProtoProducts_And_Category_PriceTemplate(t *testing.T) {

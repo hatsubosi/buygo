@@ -9,103 +9,41 @@ import (
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
-	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
-	"github.com/shopspring/decimal"
 )
 
+// Group buy lists page with Page{limit, offset} and report the total
+// (common.proto); a page past the end is empty, not an error.
 func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
-
-	creator := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
-	now := time.Now()
-	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
-		ID:        fixtures.ID("gb-1"),
-		Title:     "GB-1",
-		CreatorID: creator.ID,
-		Status:    groupbuy.GroupBuyStatusActive,
-		CreatedAt: now.Add(-1 * time.Hour),
-	})
-	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
-		ID:        fixtures.ID("gb-2"),
-		Title:     "GB-2",
-		CreatorID: creator.ID,
-		Status:    groupbuy.GroupBuyStatusActive,
-		CreatedAt: now.Add(-2 * time.Hour),
-	})
-	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
-		ID:        fixtures.ID("gb-3"),
-		Title:     "GB-3",
-		CreatorID: creator.ID,
-		Status:    groupbuy.GroupBuyStatusActive,
-		CreatedAt: now.Add(-3 * time.Hour),
-	})
-
-	firstResp, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{
-		PageSize: 2,
-	}))
-	if err != nil {
-		t.Fatalf("ListGroupBuys first page error: %v", err)
+	db, h, ctx := newGBHandler(t)
+	for range 3 {
+		setGBStatus(t, db, createGBProto(t, h, ctx, settingsProto()).Id, "open")
 	}
-	if len(firstResp.Msg.GroupBuys) != 2 {
-		t.Fatalf("first page length = %d, want 2", len(firstResp.Msg.GroupBuys))
+	list := func(page *v1.Page) *v1.ListGroupBuysResponse {
+		t.Helper()
+		resp, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{Page: page}))
+		if err != nil {
+			t.Fatalf("ListGroupBuys(%v): %v", page, err)
+		}
+		return resp.Msg
 	}
-	if firstResp.Msg.NextPageToken != "2" {
-		t.Fatalf("next page token = %q, want %q", firstResp.Msg.NextPageToken, "2")
-	}
-
-	secondResp, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{
-		PageSize:  2,
-		PageToken: firstResp.Msg.NextPageToken,
-	}))
-	if err != nil {
-		t.Fatalf("ListGroupBuys second page error: %v", err)
-	}
-	if len(secondResp.Msg.GroupBuys) != 1 {
-		t.Fatalf("second page length = %d, want 1", len(secondResp.Msg.GroupBuys))
-	}
-	if secondResp.Msg.NextPageToken != "" {
-		t.Fatalf("second page token = %q, want empty", secondResp.Msg.NextPageToken)
-	}
-
-	emptyResp, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{
-		PageSize:  2,
-		PageToken: "100",
-	}))
-	if err != nil {
-		t.Fatalf("ListGroupBuys overflow page error: %v", err)
-	}
-	if len(emptyResp.Msg.GroupBuys) != 0 {
-		t.Fatalf("overflow page length = %d, want 0", len(emptyResp.Msg.GroupBuys))
-	}
-	if emptyResp.Msg.NextPageToken != "" {
-		t.Fatalf("overflow page token = %q, want empty", emptyResp.Msg.NextPageToken)
-	}
-}
-
-func TestGroupBuyHandler_ListGroupBuys_InvalidPageToken(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	h := NewGroupBuyHandler(service.NewGroupBuyService(repo))
-
-	_, err := h.ListGroupBuys(context.Background(), connect.NewRequest(&v1.ListGroupBuysRequest{
-		PageSize:  10,
-		PageToken: "bad-token",
-	}))
-	if err == nil {
-		t.Fatal("expected invalid argument error, got nil")
-	}
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("error code = %v, want %v", connect.CodeOf(err), connect.CodeInvalidArgument)
+	for _, c := range []struct {
+		page *v1.Page
+		want int
+	}{
+		{&v1.Page{Limit: 2}, 2},
+		{&v1.Page{Limit: 2, Offset: 2}, 1},
+		{&v1.Page{Limit: 2, Offset: 100}, 0},
+		{nil, 3},
+		{&v1.Page{Limit: -1, Offset: -5}, 3},
+	} {
+		got := list(c.page)
+		if len(got.GroupBuys) != c.want || got.PageInfo.GetTotal() != 3 {
+			t.Errorf("page %v: %d rows, total %d; want %d rows, total 3", c.page, len(got.GroupBuys), got.PageInfo.GetTotal(), c.want)
+		}
 	}
 }
 

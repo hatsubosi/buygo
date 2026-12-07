@@ -6,30 +6,16 @@ export const MANAGER_ROUTES: Routes = [
     loadComponent: () =>
       import('./dashboard/manager-dashboard.component').then((m) => m.ManagerDashboardComponent),
   },
-  {
-    path: 'groupbuy/create',
-    loadComponent: () =>
-      import('./groupbuy-form/groupbuy-form.component').then((m) => m.GroupBuyFormComponent),
-  },
-  {
-    path: 'groupbuy/:id/products',
-    loadComponent: () =>
-      import('./product-list/manager-product-list.component').then(
-        (m) => m.ManagerProductListComponent,
-      ),
-  },
-  {
-    path: 'groupbuy/:id',
-    loadComponent: () =>
-      import('./groupbuy-detail/manager-groupbuy-detail.component').then(
-        (m) => m.ManagerGroupBuyDetailComponent,
-      ),
-  },
-  {
-    path: 'groupbuy/:id/edit',
-    loadComponent: () =>
-      import('./groupbuy-form/groupbuy-form.component').then((m) => m.GroupBuyFormComponent),
-  },
+  // Running a group buy is rebuilt from work item 2-10 (work item 2-3
+  // replaced the API these pages used).
+  ...['groupbuy/create', 'groupbuy/:id', 'groupbuy/:id/edit', 'groupbuy/:id/products'].map(
+    (path) => ({
+      path,
+      loadComponent: () =>
+        import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+      data: { message: '團購管理重做中，暫時不能使用' },
+    }),
+  ),
   // The manager's orders and fulfillment are rebuilt in stage 4 (work item 2-0
   // removed the old pages).
   ...['groupbuy/:id/orders', 'groupbuy/:id/orders/:orderId', 'groupbuy/:id/fulfillment'].map(

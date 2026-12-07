@@ -61,7 +61,7 @@ func TestGroupBuyModel_Conversion(t *testing.T) {
 		ID:             "gb1",
 		Title:          "Title",
 		Description:    "Desc",
-		CoverImage:     "http://cover",
+		CoverImageKey:  "cover/c1/x.jpg",
 		Status:         groupbuy.GroupBuyStatusActive,
 		ExchangeRate:   decimal.RequireFromString("31.5"),
 		SourceCurrency: "USD",
@@ -74,14 +74,16 @@ func TestGroupBuyModel_Conversion(t *testing.T) {
 	m := FromDomainGroupBuy(gb)
 	assert.Equal(t, gb.ID, m.ID)
 	assert.Equal(t, "open", m.Status)
-	assert.Equal(t, "http://cover", m.CoverImageKey)
+	assert.Equal(t, "cover/c1/x.jpg", m.CoverImageKey)
 
 	converted := m.ToDomain()
 	assert.Equal(t, gb.ID, converted.ID)
 	assert.Equal(t, gb.Status, converted.Status)
 	assert.Equal(t, gb.ExchangeRate, converted.ExchangeRate)
 	assert.Equal(t, gb.SourceCurrency, converted.SourceCurrency)
-	assert.Len(t, converted.ManagerIDs, 2)
+	assert.Equal(t, gb.CreatorID, converted.CreatorID)
+	assert.True(t, gb.Deadline.Equal(*converted.Deadline))
+	// Managers are rows of group_buy_managers, written by the repository.
 }
 
 // Work item 2-1: the old numeric statuses and rounding methods map to the

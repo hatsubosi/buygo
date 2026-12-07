@@ -1,6 +1,8 @@
 package service_test
 
 import (
+	"time"
+
 	"context"
 	"errors"
 	"sort"
@@ -16,7 +18,7 @@ import (
 func TestGroupBuyService_CategoryAccessControl(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 
 	// Contexts
 	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))

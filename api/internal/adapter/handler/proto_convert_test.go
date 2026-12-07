@@ -22,22 +22,6 @@ func TestSafeIntToInt32(t *testing.T) {
 }
 
 func TestProtoEnumMappings_GroupBuy(t *testing.T) {
-	statusCases := []struct {
-		in   groupbuy.GroupBuyStatus
-		want v1.GroupBuyStatus
-	}{
-		{groupbuy.GroupBuyStatusDraft, v1.GroupBuyStatus_GROUP_BUY_STATUS_DRAFT},
-		{groupbuy.GroupBuyStatusActive, v1.GroupBuyStatus_GROUP_BUY_STATUS_ACTIVE},
-		{groupbuy.GroupBuyStatusEnded, v1.GroupBuyStatus_GROUP_BUY_STATUS_ENDED},
-		{groupbuy.GroupBuyStatusArchived, v1.GroupBuyStatus_GROUP_BUY_STATUS_ARCHIVED},
-		{groupbuy.GroupBuyStatusUnspecified, v1.GroupBuyStatus_GROUP_BUY_STATUS_UNSPECIFIED},
-	}
-	for _, tc := range statusCases {
-		if got := toProtoGroupBuyStatus(tc.in); got != tc.want {
-			t.Fatalf("toProtoGroupBuyStatus(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
-
 	roundCases := []struct {
 		in   groupbuy.RoundingMethod
 		want v1.RoundingMethod
@@ -50,21 +34,6 @@ func TestProtoEnumMappings_GroupBuy(t *testing.T) {
 	for _, tc := range roundCases {
 		if got := toProtoRoundingMethod(tc.in); got != tc.want {
 			t.Fatalf("toProtoRoundingMethod(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
-
-	shippingCases := []struct {
-		in   groupbuy.ShippingType
-		want v1.ShippingType
-	}{
-		{groupbuy.ShippingTypeDelivery, v1.ShippingType_SHIPPING_TYPE_DELIVERY},
-		{groupbuy.ShippingTypeStorePickup, v1.ShippingType_SHIPPING_TYPE_STORE_PICKUP},
-		{groupbuy.ShippingTypeMeetup, v1.ShippingType_SHIPPING_TYPE_MEETUP},
-		{groupbuy.ShippingTypeUnspecified, v1.ShippingType_SHIPPING_TYPE_UNSPECIFIED},
-	}
-	for _, tc := range shippingCases {
-		if got := toProtoShippingType(tc.in); got != tc.want {
-			t.Fatalf("toProtoShippingType(%v) = %v, want %v", tc.in, got, tc.want)
 		}
 	}
 }

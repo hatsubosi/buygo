@@ -1,14 +1,13 @@
 import { Component, inject, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { EventService } from '../../../core/event/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
 import { UiCardComponent } from '../../../shared/legacy/ui-card/ui-card.component';
-import { toEventStatusLabel, toGroupBuyStatusLabel } from '../../../shared/utils/status-mapper';
+import { toEventStatusLabel } from '../../../shared/utils/status-mapper';
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 
 @Component({
@@ -21,23 +20,15 @@ import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 })
 export class ManagerDashboardComponent implements OnInit {
   auth = inject(AuthService);
-  groupBuyService = inject(GroupBuyService);
   eventService = inject(EventService);
 
   ngOnInit() {
-    this.groupBuyService.loadManagerProjects();
     this.eventService.loadManagerEvents();
   }
 
   isAdmin = computed(() => this.auth.user()?.role === UserRole.SYSADMIN);
 
-  projects = computed(() => this.groupBuyService.managerGroupBuys());
-
   events = computed(() => this.eventService.managerEvents());
-
-  getProjectStatus(status: number): string {
-    return toGroupBuyStatusLabel(status);
-  }
 
   getEventStatus(status: number): string {
     return toEventStatusLabel(status);

@@ -38,6 +38,9 @@
     - [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest)
     - [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
+    - [GroupBuySettings](#buygo-v1-GroupBuySettings)
+    - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
+    - [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse)
     - [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest)
     - [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse)
     - [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest)
@@ -46,20 +49,25 @@
     - [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse)
     - [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest)
     - [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse)
+    - [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy)
+    - [PickupOption](#buygo-v1-PickupOption)
     - [PriceTemplate](#buygo-v1-PriceTemplate)
     - [Product](#buygo-v1-Product)
     - [ProductSpec](#buygo-v1-ProductSpec)
+    - [Rounding](#buygo-v1-Rounding)
     - [RoundingConfig](#buygo-v1-RoundingConfig)
-    - [ShippingConfig](#buygo-v1-ShippingConfig)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
     - [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest)
     - [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse)
   
-    - [GroupBuyStatus](#buygo-v1-GroupBuyStatus)
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
+    - [PaymentTiming](#buygo-v1-PaymentTiming)
+    - [PickupInfoMode](#buygo-v1-PickupInfoMode)
+    - [PickupTiming](#buygo-v1-PickupTiming)
+    - [PickupType](#buygo-v1-PickupType)
+    - [PricingMode](#buygo-v1-PricingMode)
     - [RoundingMethod](#buygo-v1-RoundingMethod)
-    - [ShippingType](#buygo-v1-ShippingType)
   
     - [GroupBuyService](#buygo-v1-GroupBuyService)
   
@@ -500,16 +508,7 @@ Category is a product category template with predefined spec names.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| title | [string](#string) |  |  |
-| description | [string](#string) |  |  |
-| products | [Product](#buygo-v1-Product) | repeated |  |
-| cover_image_url | [string](#string) |  |  |
-| deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| shipping_configs | [ShippingConfig](#buygo-v1-ShippingConfig) | repeated |  |
-| manager_ids | [string](#string) | repeated |  |
-| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-| source_currency | [string](#string) |  |  |
+| settings | [GroupBuySettings](#buygo-v1-GroupBuySettings) |  |  |
 
 
 
@@ -602,7 +601,7 @@ Category is a product category template with predefined spec names.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| group_buy_id | [string](#string) |  |  |
+| id | [string](#string) |  |  |
 
 
 
@@ -658,24 +657,86 @@ Category is a product category template with predefined spec names.
 <a name="buygo-v1-GroupBuy"></a>
 
 ### GroupBuy
-GroupBuy represents a group buying project.
+
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  |  |
+| settings | [GroupBuySettings](#buygo-v1-GroupBuySettings) |  |  |
+| status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | Stored status. |
+| effective_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | Status after applying the deadline. Clients should use this one. |
+| creator | [UserRef](#buygo-v1-UserRef) |  |  |
+| cover_image_url | [string](#string) |  |  |
+| payment_timing_changed_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| can_manage | [bool](#bool) |  | True when the caller may open the management screens of this group buy. |
+| is_creator | [bool](#bool) |  | True when the caller is the creator or a sysadmin. |
+| product_count | [int32](#int32) |  |  |
+| managers | [UserRef](#buygo-v1-UserRef) | repeated | Managers and invites. Returned only when can_manage is true. invites lists every invite that is not revoked and is either unexpired or already used, newest first. |
+| invites | [ManagerInvite](#buygo-v1-ManagerInvite) | repeated |  |
+| order_count | [int32](#int32) |  | Number of orders. Returned only when can_manage is true. |
+
+
+
+
+
+
+<a name="buygo-v1-GroupBuySettings"></a>
+
+### GroupBuySettings
+Settings a creator or manager can edit. Used by create and update.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
 | title | [string](#string) |  |  |
 | description | [string](#string) |  |  |
-| cover_image_url | [string](#string) |  |  |
-| status | [GroupBuyStatus](#buygo-v1-GroupBuyStatus) |  |  |
-| exchange_rate | [string](#string) |  | Quoted exchange rate from the source currency to TWD. Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-| source_currency | [string](#string) |  | Source currency code (e.g. &#34;JPY&#34;, &#34;USD&#34;). |
-| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Order deadline — no new orders accepted after this time. |
-| creator | [UserRef](#buygo-v1-UserRef) |  |  |
-| managers | [UserRef](#buygo-v1-UserRef) | repeated |  |
-| shipping_configs | [ShippingConfig](#buygo-v1-ShippingConfig) | repeated |  |
+| cover_image_key | [string](#string) |  |  |
+| deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Unset means no deadline. |
+| source_currency | [string](#string) |  | Three upper-case letters, ISO 4217 style, for example &#34;JPY&#34;. &#34;TWD&#34; is allowed. |
+| exchange_rate | [string](#string) |  | Quote rate, decimal string: at most 6 decimal places, greater than 0. Inputs with more places, signs, separators, spaces or exponents are rejected with InvalidArgument, never rounded. |
+| actual_exchange_rate | [string](#string) |  | Rate actually paid, decimal string. Empty if unknown. Used for profit only. Returned only to the creator, managers and sysadmins; empty for everyone else. |
+| rounding | [Rounding](#buygo-v1-Rounding) |  |  |
+| pricing_mode | [PricingMode](#buygo-v1-PricingMode) |  | Cannot change once any order item exists. Same for source_currency. |
+| notice_text | [string](#string) |  |  |
+| expected_arrival_text | [string](#string) |  |  |
+| pickup_timing | [PickupTiming](#buygo-v1-PickupTiming) |  |  |
+| payment_timing | [PaymentTiming](#buygo-v1-PaymentTiming) |  |  |
+| payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
+| pickup_options | [PickupOption](#buygo-v1-PickupOption) | repeated | The full set of offered pickup options. At most one per type. |
+
+
+
+
+
+
+<a name="buygo-v1-ListAllGroupBuysRequest"></a>
+
+### ListAllGroupBuysRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+| query | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListAllGroupBuysResponse"></a>
+
+### ListAllGroupBuysResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buys | [GroupBuy](#buygo-v1-GroupBuy) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -715,8 +776,7 @@ GroupBuy represents a group buying project.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| page_size | [int32](#int32) |  |  |
-| page_token | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
 
 
 
@@ -731,8 +791,8 @@ GroupBuy represents a group buying project.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| group_buys | [GroupBuy](#buygo-v1-GroupBuy) | repeated |  |
-| next_page_token | [string](#string) |  |  |
+| group_buys | [GroupBuy](#buygo-v1-GroupBuy) | repeated | Open ones first: those with a deadline by nearest deadline, then those without by newest created. Then closed ones: by most recent deadline, those without a deadline last by newest created. Ties by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -747,8 +807,8 @@ GroupBuy represents a group buying project.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| page_size | [int32](#int32) |  |  |
-| page_token | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
+| include_archived | [bool](#bool) |  |  |
 
 
 
@@ -763,8 +823,8 @@ GroupBuy represents a group buying project.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| group_buys | [GroupBuy](#buygo-v1-GroupBuy) | repeated |  |
-| next_page_token | [string](#string) |  |  |
+| group_buys | [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy) | repeated | Newest created first, ties by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -796,6 +856,44 @@ GroupBuy represents a group buying project.
 
 
 
+<a name="buygo-v1-ManagerGroupBuy"></a>
+
+### ManagerGroupBuy
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
+| order_count | [int32](#int32) |  |  |
+| item_quantity | [int32](#int32) |  | Sum of quantities of non-failed order items. |
+| pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation. (0 until build stage 3.) |
+| deliverable_order_count | [int32](#int32) |  | Orders that have at least one item arrived domestically and not yet delivered. (0 until build stage 4.) |
+
+
+
+
+
+
+<a name="buygo-v1-PickupOption"></a>
+
+### PickupOption
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| type | [PickupType](#buygo-v1-PickupType) |  |  |
+| fee | [int64](#int64) |  | Domestic shipping fee the member pays for this option. |
+| info_mode | [PickupInfoMode](#buygo-v1-PickupInfoMode) |  |  |
+| external_url | [string](#string) |  | Shared link for EXTERNAL_LINK mode. May be empty until shortly before shipping. Returned only to the creator, managers, sysadmins and callers who have an order in this group buy; empty for everyone else and in list responses. |
+| note | [string](#string) |  | Optional organizer note shown wherever members choose a pickup method and on their order, e.g. &#34;面交（限雙北）&#34;. Plain text, at most 30 characters; empty means none. Public, like fee. |
+
+
+
+
+
+
 <a name="buygo-v1-PriceTemplate"></a>
 
 ### PriceTemplate
@@ -818,22 +916,23 @@ PriceTemplate is a reusable pricing configuration for group buys.
 <a name="buygo-v1-Product"></a>
 
 ### Product
-Product represents a purchasable item within a group buy.
+
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  |  |
-| group_buy_id | [string](#string) |  |  |
 | name | [string](#string) |  |  |
 | description | [string](#string) |  |  |
+| image_key | [string](#string) |  |  |
 | image_url | [string](#string) |  |  |
-| price_original | [string](#string) |  | Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. &#34;300.50&#34;). |
-| exchange_rate | [string](#string) |  | The product&#39;s own exchange rate (decimal string); empty: the group buy&#39;s. |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-| price_final | [int64](#int64) |  | Final price after currency conversion and rounding (calculated server-side). |
-| max_quantity | [int32](#int32) |  | Total available quantity (0 = unlimited). |
-| specs | [ProductSpec](#buygo-v1-ProductSpec) | repeated | Product variants/options. |
+| price_original | [string](#string) |  | Decimal string in the source currency. |
+| exchange_rate | [string](#string) |  | Overrides. Empty or unset means &#34;use the group buy&#39;s&#34;. |
+| rounding | [Rounding](#buygo-v1-Rounding) |  |  |
+| price_final | [int64](#int64) |  | Converted TWD unit price. |
+| source_url | [string](#string) |  |  |
+| sort_order | [int32](#int32) |  |  |
+| specs | [ProductSpec](#buygo-v1-ProductSpec) | repeated |  |
 
 
 
@@ -843,13 +942,38 @@ Product represents a purchasable item within a group buy.
 <a name="buygo-v1-ProductSpec"></a>
 
 ### ProductSpec
-ProductSpec represents a variant/option of a product (e.g. size, color).
+
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
+| name | [string](#string) |  | Empty for the default spec. |
+| is_default | [bool](#bool) |  | True for the single, unnamed spec of a product without variants. Clients hide the spec name and the spec choice for such a product. |
+| max_quantity | [int32](#int32) | optional | Unset means unlimited. |
+| per_person_limit | [int32](#int32) | optional | Unset means no per-person limit. |
+| image_key | [string](#string) |  |  |
+| image_url | [string](#string) |  |  |
+| source_url | [string](#string) |  |  |
+| sort_order | [int32](#int32) |  |  |
+| ordered_quantity | [int32](#int32) |  | Sum of non-failed quantities across all orders. |
+| remaining | [int32](#int32) | optional | max_quantity - ordered_quantity. Unset when unlimited. |
+
+
+
+
+
+
+<a name="buygo-v1-Rounding"></a>
+
+### Rounding
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| method | [RoundingMethod](#buygo-v1-RoundingMethod) |  |  |
+| digit | [int32](#int32) |  | Round to 10^digit: 0 = ones, 1 = tens, 2 = hundreds. |
 
 
 
@@ -859,31 +983,13 @@ ProductSpec represents a variant/option of a product (e.g. size, color).
 <a name="buygo-v1-RoundingConfig"></a>
 
 ### RoundingConfig
-RoundingConfig specifies how to round currency conversion results.
+RoundingConfig is the old rounding message, still used by AddProduct and price templates.
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | method | [RoundingMethod](#buygo-v1-RoundingMethod) |  |  |
 | digit | [int32](#int32) |  | Rounding digit: 0 = ones place, 1 = tens place, 2 = hundreds place. |
-
-
-
-
-
-
-<a name="buygo-v1-ShippingConfig"></a>
-
-### ShippingConfig
-ShippingConfig defines a shipping option with its pricing.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| type | [ShippingType](#buygo-v1-ShippingType) |  |  |
-| price | [int64](#int64) |  | Shipping fee in the smallest currency unit (e.g. cents). |
 
 
 
@@ -898,18 +1004,8 @@ ShippingConfig defines a shipping option with its pricing.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| group_buy_id | [string](#string) |  |  |
-| status | [GroupBuyStatus](#buygo-v1-GroupBuyStatus) |  |  |
-| title | [string](#string) |  |  |
-| description | [string](#string) |  |  |
-| products | [Product](#buygo-v1-Product) | repeated |  |
-| cover_image_url | [string](#string) |  |  |
-| deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;); empty: unchanged. |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-| source_currency | [string](#string) |  |  |
-| shipping_configs | [ShippingConfig](#buygo-v1-ShippingConfig) | repeated |  |
-| manager_ids | [string](#string) | repeated |  |
+| id | [string](#string) |  |  |
+| settings | [GroupBuySettings](#buygo-v1-GroupBuySettings) |  | Replaces all settings. Send the full message. |
 
 
 
@@ -925,6 +1021,7 @@ ShippingConfig defines a shipping option with its pricing.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
+| repriced_products | [Product](#buygo-v1-Product) | repeated | Products whose TWD price changed because the rate or rounding changed. |
 
 
 
@@ -967,21 +1064,6 @@ ShippingConfig defines a shipping option with its pricing.
  
 
 
-<a name="buygo-v1-GroupBuyStatus"></a>
-
-### GroupBuyStatus
-GroupBuyStatus represents the lifecycle of a group buy project.
-
-| Name | Number | Description |
-| ---- | ------ | ----------- |
-| GROUP_BUY_STATUS_UNSPECIFIED | 0 |  |
-| GROUP_BUY_STATUS_DRAFT | 1 |  |
-| GROUP_BUY_STATUS_ACTIVE | 2 |  |
-| GROUP_BUY_STATUS_ENDED | 3 |  |
-| GROUP_BUY_STATUS_ARCHIVED | 4 |  |
-
-
-
 <a name="buygo-v1-LegacyPaymentStatus"></a>
 
 ### LegacyPaymentStatus
@@ -997,31 +1079,83 @@ LegacyPaymentStatus tracks the payment verification state of an order.
 
 
 
+<a name="buygo-v1-PaymentTiming"></a>
+
+### PaymentTiming
+When the organizer collects money. Affects hints only, never amounts.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PAYMENT_TIMING_UNSPECIFIED | 0 |  |
+| PAYMENT_TIMING_AT_ORDER | 1 |  |
+| PAYMENT_TIMING_AT_DELIVERY | 2 |  |
+
+
+
+<a name="buygo-v1-PickupInfoMode"></a>
+
+### PickupInfoMode
+How recipient details are collected for a pickup option.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PICKUP_INFO_MODE_UNSPECIFIED | 0 |  |
+| PICKUP_INFO_MODE_COLLECT | 1 | Members fill store and recipient here. |
+| PICKUP_INFO_MODE_EXTERNAL_LINK | 2 | Members fill them in the convenience-store system via a link. Store pickup only. |
+
+
+
+<a name="buygo-v1-PickupTiming"></a>
+
+### PickupTiming
+When members choose how to receive their goods.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PICKUP_TIMING_UNSPECIFIED | 0 |  |
+| PICKUP_TIMING_AT_ORDER | 1 |  |
+| PICKUP_TIMING_AT_ARRIVAL | 2 |  |
+
+
+
+<a name="buygo-v1-PickupType"></a>
+
+### PickupType
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PICKUP_TYPE_UNSPECIFIED | 0 |  |
+| PICKUP_TYPE_SELF | 1 |  |
+| PICKUP_TYPE_HOME | 2 |  |
+| PICKUP_TYPE_STORE | 3 |  |
+
+
+
+<a name="buygo-v1-PricingMode"></a>
+
+### PricingMode
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PRICING_MODE_UNSPECIFIED | 0 |  |
+| PRICING_MODE_PER_ITEM | 1 | Each product is converted and rounded to a TWD unit price; items pin that price when added. |
+| PRICING_MODE_WHOLE_ORDER | 2 | The whole order&#39;s foreign subtotal is converted and rounded once. No pinned unit prices. |
+
+
+
 <a name="buygo-v1-RoundingMethod"></a>
 
 ### RoundingMethod
-RoundingMethod defines how currency conversion results are rounded.
+
 
 | Name | Number | Description |
 | ---- | ------ | ----------- |
 | ROUNDING_METHOD_UNSPECIFIED | 0 |  |
 | ROUNDING_METHOD_FLOOR | 1 |  |
 | ROUNDING_METHOD_CEIL | 2 |  |
-| ROUNDING_METHOD_ROUND | 3 |  |
-
-
-
-<a name="buygo-v1-ShippingType"></a>
-
-### ShippingType
-ShippingType defines available shipping/pickup methods.
-
-| Name | Number | Description |
-| ---- | ------ | ----------- |
-| SHIPPING_TYPE_UNSPECIFIED | 0 |  |
-| SHIPPING_TYPE_DELIVERY | 1 |  |
-| SHIPPING_TYPE_STORE_PICKUP | 2 |  |
-| SHIPPING_TYPE_MEETUP | 3 |  |
+| ROUNDING_METHOD_ROUND | 3 | Half rounds up. |
 
 
  
@@ -1034,13 +1168,16 @@ ShippingType defines available shipping/pickup methods.
 ### GroupBuyService
 GroupBuyService manages group buying projects, products, and pricing.
 
+--- Group buy ---
+
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
-| CreateGroupBuy | [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest) | [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse) | CreateGroupBuy creates a new group buy project. Access: Creator / Admin |
-| ListGroupBuys | [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest) | [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse) | ListGroupBuys returns a paginated list of active group buys. Access: Public |
-| ListManagerGroupBuys | [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest) | [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse) | ListManagerGroupBuys returns group buys managed by the current user. Access: Manager |
-| GetGroupBuy | [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest) | [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse) | GetGroupBuy returns a group buy with its products. Access: Public |
-| UpdateGroupBuy | [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest) | [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse) | UpdateGroupBuy updates group buy details, status, products, and managers. Access: Creator / Manager |
+| CreateGroupBuy | [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest) | [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse) | CreateGroupBuy creates a draft group buy. Access: Authenticated (organizer or sysadmin) |
+| GetGroupBuy | [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest) | [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse) | GetGroupBuy returns one group buy with its products. Drafts and archived ones are returned only to the creator, managers and sysadmins. Private settings are blanked for other callers (see GroupBuySettings and rule GB-19). Access: Public |
+| ListGroupBuys | [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest) | [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse) | ListGroupBuys lists open and closed group buys for everyone. Private settings are always blank here. Access: Public |
+| ListManagerGroupBuys | [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest) | [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse) | ListManagerGroupBuys lists group buys the caller created or manages. Access: Authenticated |
+| ListAllGroupBuys | [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest) | [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse) | ListAllGroupBuys lists every group buy including drafts and archived ones. Access: Admin only |
+| UpdateGroupBuy | [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest) | [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse) | UpdateGroupBuy changes settings. It does not change status, products or managers. Rejected with FailedPrecondition when it removes a pickup type that any order has chosen (GB-20); when the stored status is not draft and no pickup option or no payment method would remain (GB-21); or when switching to whole-order pricing while any product overrides its rate or rounding (PR-12). The message says how many orders or which products. Access: Authenticated (creator or manager) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
 | ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -12,9 +13,6 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
-// publicStatuses are the group buy statuses anyone may list.
-var publicStatuses = []string{"open", "closed"}
-
 type GroupBuyRepository struct {
 	db *gorm.DB
 }
@@ -23,38 +21,58 @@ func NewGroupBuyRepository(db *gorm.DB) *GroupBuyRepository {
 	return &GroupBuyRepository{db: db}
 }
 
-// GroupBuy Core
-func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) error {
-	return r.CreateWithTx(ctx, gb)
-}
+// legacyFailedItemStatus is order_items.status for a failed item in the
+// pre-stage-3 shape of the table (groupbuy.OrderItemStatusFailed).
+const legacyFailedItemStatus = int(groupbuy.OrderItemStatusFailed)
 
-func (r *GroupBuyRepository) CreateWithTx(ctx context.Context, gb *groupbuy.GroupBuy) error {
+// GroupBuy Core
+
+// Create stores the group buy, its pickup options and its managers.
+func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		m := model.FromDomainGroupBuy(gb)
-
-		// 1. Create GroupBuy (and Products by cascade, excluding Users)
-		if err := tx.Omit("Creator", "Managers").Create(m).Error; err != nil {
+		if err := tx.Omit("Creator", "Managers", "Products").Create(m).Error; err != nil {
 			return err
 		}
-
-		// 2. Associate Managers
-		if len(m.Managers) > 0 {
-			if err := tx.Model(m).Omit("Managers.*").Association("Managers").Replace(m.Managers); err != nil {
+		if len(gb.ManagerIDs) > 0 {
+			var managers []*model.User
+			for _, id := range gb.ManagerIDs {
+				managers = append(managers, &model.User{ID: id})
+			}
+			if err := tx.Model(m).Omit("Managers.*").Association("Managers").Replace(managers); err != nil {
 				return err
 			}
 		}
-
+		for _, p := range gb.Products {
+			pm := model.FromDomainProduct(p)
+			pm.GroupBuyID = gb.ID
+			if err := tx.Create(pm).Error; err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 }
 
-func (r *GroupBuyRepository) GetByID(ctx context.Context, id string) (*groupbuy.GroupBuy, error) {
-	var m model.GroupBuy
-	if err := r.db.WithContext(ctx).
+// withDetails preloads what a group buy response shows, in display order.
+func withDetails(q *gorm.DB) *gorm.DB {
+	return q.
 		Preload("Creator").
-		Preload("Managers").
-		Preload("Products.Specs").
-		First(&m, "id = ?", id).Error; err != nil {
+		Preload("Managers", func(db *gorm.DB) *gorm.DB { return db.Order("users.id") }).
+		Preload("PickupOptions", func(db *gorm.DB) *gorm.DB {
+			return db.Order("CASE type WHEN 'self' THEN 1 WHEN 'home' THEN 2 ELSE 3 END")
+		}).
+		Preload("Products", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order, id") }).
+		Preload("Products.Specs", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order, id") })
+}
+
+func (r *GroupBuyRepository) GetByID(ctx context.Context, id string) (*groupbuy.GroupBuy, error) {
+	return getGroupBuy(r.db.WithContext(ctx), id)
+}
+
+func getGroupBuy(db *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
+	var m model.GroupBuy
+	if err := withDetails(db).First(&m, "id = ?", id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, domainerr.ErrNotFound
 		}
@@ -63,95 +81,259 @@ func (r *GroupBuyRepository) GetByID(ctx context.Context, id string) (*groupbuy.
 	return m.ToDomain(), nil
 }
 
-func (r *GroupBuyRepository) List(ctx context.Context, limit, offset int, userID string, isSysAdmin bool, manageOnly bool) ([]*groupbuy.GroupBuy, error) {
-	var models []*model.GroupBuy
-
-	query := r.db.WithContext(ctx).
-		Limit(limit).Offset(offset).
-		Preload("Creator")
-
-	// Filter Logic:
-	// If SysAdmin: Show ALL
-	// Else If userID provided:
-	//   If manageOnly: Show (Creator=userID OR Manager=userID)
-	//   Else: Show (Active/Ended) OR (Creator=userID OR Manager=userID)
-	// Else: Show (Active/Ended) ONLY
-
-	if isSysAdmin {
-		// No filter
-	} else if userID != "" {
-		if manageOnly {
-			// Strict Manager View
-			query = query.Where(
-				r.db.Where("creator_id = ?", userID).
-					Or("id IN (?)", r.db.Table("group_buy_managers").Select("group_buy_id").Where("user_id = ?", userID)),
-			)
-		} else {
-			// Public + My Items View
-			query = query.Where(
-				r.db.Where("status IN ?", publicStatuses).
-					Or("creator_id = ?", userID).
-					Or("id IN (?)", r.db.Table("group_buy_managers").Select("group_buy_id").Where("user_id = ?", userID)),
-			)
-		}
-	} else {
-		// Public Only
-		query = query.Where("status IN ?", publicStatuses)
+// loadInOrder loads the group buys with these IDs, keeping the order of ids.
+func (r *GroupBuyRepository) loadInOrder(ctx context.Context, ids []string) ([]*groupbuy.GroupBuy, error) {
+	if len(ids) == 0 {
+		return nil, nil
 	}
-
-	if err := query.Find(&models).Error; err != nil {
+	var models []*model.GroupBuy
+	if err := withDetails(r.db.WithContext(ctx)).Where("id IN ?", ids).Find(&models).Error; err != nil {
 		return nil, err
 	}
-
-	var res []*groupbuy.GroupBuy
+	byID := make(map[string]*model.GroupBuy, len(models))
 	for _, m := range models {
-		res = append(res, m.ToDomain())
+		byID[m.ID] = m
+	}
+	res := make([]*groupbuy.GroupBuy, 0, len(ids))
+	for _, id := range ids {
+		if m, ok := byID[id]; ok {
+			res = append(res, m.ToDomain())
+		}
 	}
 	return res, nil
 }
 
-func (r *GroupBuyRepository) Update(ctx context.Context, gb *groupbuy.GroupBuy) error {
-	m := model.FromDomainGroupBuy(gb)
+// effectivelyOpen is true for a row that is open at :now (A-1).
+const effectivelyOpen = `(status = 'open' AND (deadline IS NULL OR deadline > @now))`
 
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 1. Update basic fields
-		// Select + Updates(struct) so zero values are written too.
-		if err := tx.Model(&model.GroupBuy{ID: m.ID}).
-			Select("Title", "Description", "Status", "CoverImageKey", "Deadline", "ExchangeRate", "RoundingMethod", "RoundingDigit", "SourceCurrency", "UpdatedAt").
+// ListPublic lists effectively open and closed group buys in the order of
+// A-15: open ones with a deadline by nearest deadline, open ones without by
+// newest; then closed ones by most recent deadline, those without a deadline
+// last by newest; ties by id.
+func (r *GroupBuyRepository) ListPublic(ctx context.Context, now time.Time, limit, offset int) ([]*groupbuy.GroupBuy, int, error) {
+	where := `status IN ('open', 'closed')`
+	args := map[string]any{"now": now, "limit": limit, "offset": offset}
+	var total int64
+	if err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM group_buys WHERE ` + where).Scan(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var ids []string
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT id FROM group_buys WHERE `+where+`
+		ORDER BY
+			CASE WHEN `+effectivelyOpen+` THEN 0 ELSE 1 END,
+			CASE WHEN `+effectivelyOpen+` AND deadline IS NULL THEN 1 ELSE 0 END,
+			CASE WHEN `+effectivelyOpen+` THEN deadline END ASC,
+			CASE WHEN NOT `+effectivelyOpen+` AND deadline IS NULL THEN 1 ELSE 0 END,
+			CASE WHEN NOT `+effectivelyOpen+` THEN deadline END DESC,
+			created_at DESC,
+			id
+		LIMIT @limit OFFSET @offset`, args).Scan(&ids).Error; err != nil {
+		return nil, 0, err
+	}
+	gbs, err := r.loadInOrder(ctx, ids)
+	return gbs, int(total), err
+}
+
+// ListManaged lists the group buys userID created or manages, newest first,
+// with their order counts (A-15).
+func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, includeArchived bool, limit, offset int) ([]*groupbuy.ManagedGroupBuy, int, error) {
+	where := `(g.creator_id = @user OR g.id IN (SELECT group_buy_id FROM group_buy_managers WHERE user_id = @user))`
+	if !includeArchived {
+		where += ` AND g.status <> 'archived'`
+	}
+	args := map[string]any{"user": userID, "limit": limit, "offset": offset, "failed": legacyFailedItemStatus}
+	var total int64
+	if err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM group_buys g WHERE `+where, args).Scan(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []struct {
+		ID           string
+		OrderCount   int
+		ItemQuantity int
+	}
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT g.id,
+			(SELECT count(*) FROM orders o WHERE o.group_buy_id = g.id) AS order_count,
+			(SELECT COALESCE(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+			 WHERE o.group_buy_id = g.id AND oi.status <> @failed) AS item_quantity
+		FROM group_buys g WHERE `+where+`
+		ORDER BY g.created_at DESC, g.id
+		LIMIT @limit OFFSET @offset`, args).Scan(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	gbs, err := r.loadInOrder(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	res := make([]*groupbuy.ManagedGroupBuy, 0, len(gbs))
+	for i, gb := range gbs {
+		res = append(res, &groupbuy.ManagedGroupBuy{GroupBuy: gb, OrderCount: rows[i].OrderCount, ItemQuantity: rows[i].ItemQuantity})
+	}
+	return res, int(total), nil
+}
+
+// ListAll lists every group buy whose title contains query, newest first.
+func (r *GroupBuyRepository) ListAll(ctx context.Context, query string, limit, offset int) ([]*groupbuy.GroupBuy, int, error) {
+	where := `TRUE`
+	args := map[string]any{"limit": limit, "offset": offset}
+	// A named-argument map is only accepted by SQL that names an argument.
+	var countArgs []any
+	if query != "" {
+		where = `title ILIKE @pattern ESCAPE '\'`
+		args["pattern"] = "%" + escapeLike(query) + "%"
+		countArgs = append(countArgs, map[string]any{"pattern": args["pattern"]})
+	}
+	var total int64
+	if err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM group_buys WHERE `+where, countArgs...).Scan(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var ids []string
+	if err := r.db.WithContext(ctx).Raw(`SELECT id FROM group_buys WHERE `+where+`
+		ORDER BY created_at DESC, id LIMIT @limit OFFSET @offset`, args).Scan(&ids).Error; err != nil {
+		return nil, 0, err
+	}
+	gbs, err := r.loadInOrder(ctx, ids)
+	return gbs, int(total), err
+}
+
+// settingsTx answers the UpdateSettings checks inside its transaction.
+type settingsTx struct {
+	tx *gorm.DB
+	id string
+}
+
+func (s settingsTx) HasOrderItems() (bool, error) {
+	var exists bool
+	err := s.tx.Raw(`SELECT EXISTS (SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+		WHERE o.group_buy_id = ?)`, s.id).Scan(&exists).Error
+	return exists, err
+}
+
+// CountOrdersWithPickup counts the orders that chose the pickup type. Until
+// work item 3-1 gives orders a pickup_type column, an order's choice is its
+// shipping_method_id, the ID of one of the group buy's pickup options.
+func (s settingsTx) CountOrdersWithPickup(t groupbuy.PickupType) (int, error) {
+	var n int64
+	err := s.tx.Raw(`SELECT count(*) FROM orders o JOIN pickup_options p ON p.id = o.shipping_method_id
+		WHERE o.group_buy_id = ? AND p.group_buy_id = ? AND p.type = ?`, s.id, s.id, model.PickupTypeText(t)).Scan(&n).Error
+	return int(n), err
+}
+
+// UpdateSettings locks the group buy row, lets change decide, and writes the
+// settings, the pickup options (one row per type, keeping its ID) and the
+// products' final prices.
+func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, change func(tx groupbuy.SettingsTx, current *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error)) (*groupbuy.GroupBuy, error) {
+	var updated *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR UPDATE`, id).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		current, err := getGroupBuy(tx, id)
+		if err != nil {
+			return err
+		}
+		next, err := change(settingsTx{tx: tx, id: id}, current)
+		if err != nil {
+			return err
+		}
+
+		m := model.FromDomainGroupBuy(next)
+		if err := tx.Model(&model.GroupBuy{ID: id}).
+			Select("Title", "Description", "CoverImageKey", "Deadline", "SourceCurrency", "ExchangeRate",
+				"ActualExchangeRate", "RoundingMethod", "RoundingDigit", "PricingMode", "NoticeText",
+				"ExpectedArrivalText", "PickupTiming", "PaymentTiming", "PaymentTimingChangedAt",
+				"PaymentCashEnabled", "PaymentTransferEnabled", "TransferInstructions", "UpdatedAt").
 			Updates(m).Error; err != nil {
 			return err
 		}
 
-		// 2. Replace Products. products.group_buy_id is NOT NULL, so the
-		// products left out are deleted (their specs go with them by
-		// ON DELETE CASCADE) instead of being detached.
-		keep := make([]string, 0, len(m.Products))
-		for _, p := range m.Products {
-			keep = append(keep, p.ID)
+		keep := make([]string, 0, len(m.PickupOptions))
+		for _, o := range m.PickupOptions {
+			keep = append(keep, o.ID)
 		}
-		drop := tx.Where("group_buy_id = ?", m.ID)
+		drop := tx.Where("group_buy_id = ?", id)
 		if len(keep) > 0 {
 			drop = drop.Where("id NOT IN ?", keep)
 		}
-		if err := drop.Delete(&model.Product{}).Error; err != nil {
+		if err := drop.Delete(&model.PickupOption{}).Error; err != nil {
 			return err
 		}
-		if len(m.Products) > 0 {
+		for _, o := range m.PickupOptions {
 			if err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "id"}},
-				UpdateAll: true,
-			}).Create(m.Products).Error; err != nil {
+				DoUpdates: clause.AssignmentColumns([]string{"fee", "info_mode", "external_url", "note"}),
+			}).Create(o).Error; err != nil {
 				return err
 			}
 		}
 
-		// 3. Replace Managers
-		if err := tx.Model(&model.GroupBuy{ID: m.ID}).Omit("Managers.*").Association("Managers").Replace(m.Managers); err != nil {
-			return err
+		for _, p := range next.Products {
+			if err := tx.Exec(`UPDATE products SET price_final = ? WHERE id = ? AND group_buy_id = ?`,
+				p.PriceFinal, p.ID, id).Error; err != nil {
+				return err
+			}
 		}
 
-		return nil
+		updated, err = getGroupBuy(tx, id)
+		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+func (r *GroupBuyRepository) CountOrders(ctx context.Context, groupBuyID string) (int, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM orders WHERE group_buy_id = ?`, groupBuyID).Scan(&n).Error
+	return int(n), err
+}
+
+func (r *GroupBuyRepository) HasOrder(ctx context.Context, groupBuyID, userID string) (bool, error) {
+	var exists bool
+	err := r.db.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM orders WHERE group_buy_id = ? AND user_id = ?)`,
+		groupBuyID, userID).Scan(&exists).Error
+	return exists, err
+}
+
+// ListInvites lists the group buy's invites that are not revoked and are
+// unexpired or already used, newest first (A-1b).
+func (r *GroupBuyRepository) ListInvites(ctx context.Context, groupBuyID string, now time.Time) ([]*groupbuy.ManagerInvite, error) {
+	var rows []struct {
+		ID        string
+		ExpiresAt time.Time
+		CreatedAt time.Time
+		UsedAt    *time.Time
+		UsedBy    *string
+	}
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT id, expires_at, created_at, used_at, used_by FROM manager_invites
+		WHERE group_buy_id = ? AND revoked_at IS NULL AND (expires_at > ? OR used_at IS NOT NULL)
+		ORDER BY created_at DESC, id`, groupBuyID, now).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	res := make([]*groupbuy.ManagerInvite, 0, len(rows))
+	for _, row := range rows {
+		inv := &groupbuy.ManagerInvite{ID: row.ID, ExpiresAt: row.ExpiresAt, CreatedAt: row.CreatedAt, UsedAt: row.UsedAt}
+		if row.UsedBy != nil {
+			var u model.User
+			if err := r.db.WithContext(ctx).First(&u, "id = ?", *row.UsedBy).Error; err != nil {
+				return nil, err
+			}
+			inv.UsedBy = u.ToDomain()
+		}
+		res = append(res, inv)
+	}
+	return res, nil
 }
 
 // Product Methods

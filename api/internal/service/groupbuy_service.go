@@ -2,11 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/shopspring/decimal"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -14,183 +16,338 @@ import (
 // GroupBuyService manages the group buy lifecycle.
 type GroupBuyService struct {
 	repo groupbuy.Repository
+	now  func() time.Time
 }
 
-// NewGroupBuyService creates a new GroupBuyService backed by the given repository.
-func NewGroupBuyService(repo groupbuy.Repository) *GroupBuyService {
-	return &GroupBuyService{repo: repo}
+// NewGroupBuyService creates a GroupBuyService backed by the repository;
+// now is the clock (algorithms.md: never time.Now directly).
+func NewGroupBuyService(repo groupbuy.Repository, now func() time.Time) *GroupBuyService {
+	return &GroupBuyService{repo: repo, now: now}
 }
 
-// CreateGroupBuy creates a new group buy. Requires Creator or Admin role.
-func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, title, description string, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate decimal.Decimal, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error) {
-	usrID, _, err := checkLogin(ctx)
+// GroupBuyView is a group buy as one caller may see it: settings already
+// redacted for the caller (A-1b), with the fields computed for the caller.
+type GroupBuyView struct {
+	GroupBuy        *groupbuy.GroupBuy
+	EffectiveStatus groupbuy.GroupBuyStatus
+	CanManage       bool
+	IsCreator       bool
+	// Only when CanManage: the invites (A-1b) and the number of orders.
+	Invites    []*groupbuy.ManagerInvite
+	OrderCount int
+}
+
+// ManagedGroupBuyView is a row of "the group buys I run".
+type ManagedGroupBuyView struct {
+	GroupBuyView
+	ItemQuantity int
+}
+
+// Page sizes: 0 means the default; larger requests are capped (common.proto Page).
+const (
+	defaultPageLimit = 50
+	maxPageLimit     = 200
+)
+
+func pageBounds(limit, offset int) (int, int) {
+	if limit <= 0 {
+		limit = defaultPageLimit
+	}
+	if limit > maxPageLimit {
+		limit = maxPageLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
+// caller is the optional identity of a public RPC's caller.
+type caller struct {
+	id   string
+	role user.Role
+	ok   bool
+}
+
+func callerOf(ctx context.Context) caller {
+	id, ok := auth.FromContext(ctx)
+	return caller{id: id.UserID, role: id.Role, ok: ok}
+}
+
+func (c caller) canManage(gb *groupbuy.GroupBuy) bool {
+	return c.ok && canManage(c.role, c.id, gb)
+}
+
+func (c caller) isCreator(gb *groupbuy.GroupBuy) bool {
+	return c.ok && (c.role == user.RoleSysAdmin || gb.CreatorID == c.id)
+}
+
+// visible applies GB-05 and GB-06: drafts and archived group buys are seen
+// only by the people who manage them.
+func (c caller) visible(gb *groupbuy.GroupBuy) bool {
+	switch gb.Status {
+	case groupbuy.GroupBuyStatusActive, groupbuy.GroupBuyStatusEnded:
+		return true
+	}
+	return c.canManage(gb)
+}
+
+func (s *GroupBuyService) view(gb *groupbuy.GroupBuy, c caller, access groupbuy.Access) *GroupBuyView {
+	v := &GroupBuyView{
+		EffectiveStatus: gb.EffectiveStatus(s.now()),
+		CanManage:       c.canManage(gb),
+		IsCreator:       c.isCreator(gb),
+	}
+	gb.Redact(access)
+	v.GroupBuy = gb
+	return v
+}
+
+// CreateGroupBuy creates a draft group buy (GB-01: organizers and sysadmins).
+// Enum settings left unspecified take the table defaults.
+func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, in GroupBuySettingsInput) (*GroupBuyView, error) {
+	userID, role, err := requireRole(ctx, user.RoleOrganizer)
 	if err != nil {
 		return nil, err
 	}
-
-	if _, _, err := requireRole(ctx, user.RoleOrganizer); err != nil {
+	settings, err := parseSettings(in, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkCoverKey(in.CoverImageKey, "", userID); err != nil {
 		return nil, err
 	}
 
-	now := time.Now()
-	if rounding == nil {
-		rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0}
-	}
-	if exchangeRate.IsZero() {
-		exchangeRate = decimal.RequireFromString("0.23")
-	}
-	if sourceCurrency == "" {
-		sourceCurrency = "JPY"
-	}
-
-	for _, sc := range shippingConfigs {
-		if sc.ID == "" {
-			sc.ID = uuid.New().String()
-		}
-	}
-
+	now := s.now()
 	gb := &groupbuy.GroupBuy{
-		ID:              uuid.New().String(),
-		CreatorID:       usrID,
-		Title:           title,
-		Description:     description,
-		Status:          groupbuy.GroupBuyStatusDraft,
-		CoverImage:      coverImage,
-		Deadline:        deadline,
-		ManagerIDs:      append([]string{usrID}, managerIDs...),
-		ShippingConfigs: shippingConfigs,
-		ExchangeRate:    exchangeRate,
-		SourceCurrency:  sourceCurrency,
-		Rounding:        rounding,
-		CreatedAt:       now,
+		ID:        uuid.New().String(),
+		CreatorID: userID,
+		Status:    groupbuy.GroupBuyStatusDraft,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
-
-	if len(products) > 0 {
-		gb.Products = s.prepareProducts(gb.ID, products)
-	}
-	gb.RecomputePrices()
-
+	settings.applyTo(gb, nil)
 	if err := s.repo.Create(ctx, gb); err != nil {
 		return nil, err
 	}
-	return gb, nil
-}
-
-// GetGroupBuy retrieves a group buy by ID.
-func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*groupbuy.GroupBuy, error) {
-	return s.repo.GetByID(ctx, id)
-}
-
-// ListGroupBuys returns public group buys with pagination.
-func (s *GroupBuyService) ListGroupBuys(ctx context.Context, limit, offset int) ([]*groupbuy.GroupBuy, error) {
-	if limit <= 0 {
-		limit = 10
+	created, err := s.repo.GetByID(ctx, gb.ID)
+	if err != nil {
+		return nil, err
 	}
-	return s.repo.List(ctx, limit, offset, "", false, false)
+	return s.view(created, caller{id: userID, role: role, ok: true}, groupbuy.AccessManage), nil
 }
 
-// ListManagerGroupBuys returns group buys visible to the authenticated manager/admin.
-func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, limit, offset int) ([]*groupbuy.GroupBuy, error) {
-	if limit <= 0 {
-		limit = 10
+// GetGroupBuy returns a group buy as the caller may see it: drafts and
+// archived ones only to their managers (GB-05, GB-06; others get NotFound),
+// private settings redacted (GB-19).
+func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*GroupBuyView, error) {
+	gb, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
 	}
+	c := callerOf(ctx)
+	if !c.visible(gb) {
+		return nil, ErrNotFound
+	}
+
+	access := groupbuy.AccessPublic
+	switch {
+	case c.canManage(gb):
+		access = groupbuy.AccessManage
+	case c.ok:
+		ordered, err := s.repo.HasOrder(ctx, gb.ID, c.id)
+		if err != nil {
+			return nil, err
+		}
+		if ordered {
+			access = groupbuy.AccessOrdered
+		}
+	}
+
+	v := s.view(gb, c, access)
+	if access == groupbuy.AccessManage {
+		if v.Invites, err = s.repo.ListInvites(ctx, gb.ID, s.now()); err != nil {
+			return nil, err
+		}
+		if v.OrderCount, err = s.repo.CountOrders(ctx, gb.ID); err != nil {
+			return nil, err
+		}
+	}
+	return v, nil
+}
+
+// ListGroupBuys lists the effectively open and closed group buys in the
+// order of A-15, always without private settings.
+func (s *GroupBuyService) ListGroupBuys(ctx context.Context, limit, offset int) ([]*GroupBuyView, int, error) {
+	limit, offset = pageBounds(limit, offset)
+	gbs, total, err := s.repo.ListPublic(ctx, s.now(), limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	c := callerOf(ctx)
+	views := make([]*GroupBuyView, 0, len(gbs))
+	for _, gb := range gbs {
+		views = append(views, s.view(gb, c, groupbuy.AccessPublic))
+	}
+	return views, total, nil
+}
+
+// ListManagerGroupBuys lists the group buys the caller created or manages,
+// newest first; archived ones only when asked.
+func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, includeArchived bool, limit, offset int) ([]*ManagedGroupBuyView, int, error) {
 	userID, role, err := checkLogin(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	isSysAdmin := role == user.RoleSysAdmin
-	return s.repo.List(ctx, limit, offset, userID, isSysAdmin, true)
+	limit, offset = pageBounds(limit, offset)
+	rows, total, err := s.repo.ListManaged(ctx, userID, includeArchived, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	views := make([]*ManagedGroupBuyView, 0, len(rows))
+	for _, row := range rows {
+		v := s.view(row.GroupBuy, c, groupbuy.AccessManage)
+		v.OrderCount = row.OrderCount
+		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity})
+	}
+	return views, total, nil
 }
 
-// UpdateGroupBuy updates an existing group buy. Requires manager, creator, or admin.
-func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, desc string, status groupbuy.GroupBuyStatus, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate decimal.Decimal, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error) {
-	usrID, role, err := checkLogin(ctx)
+// ListAllGroupBuys lists every group buy for a sysadmin, newest first,
+// filtered by title when query is not empty.
+func (s *GroupBuyService) ListAllGroupBuys(ctx context.Context, query string, limit, offset int) ([]*GroupBuyView, int, error) {
+	userID, role, err := requireRole(ctx, user.RoleSysAdmin)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-
-	p, err := s.repo.GetByID(ctx, id)
+	limit, offset = pageBounds(limit, offset)
+	gbs, total, err := s.repo.ListAll(ctx, strings.TrimSpace(query), limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-
-	if !canManage(role, usrID, p) && p.CreatorID != usrID {
-		return nil, ErrPermissionDenied
+	c := caller{id: userID, role: role, ok: true}
+	views := make([]*GroupBuyView, 0, len(gbs))
+	for _, gb := range gbs {
+		views = append(views, s.view(gb, c, groupbuy.AccessManage))
 	}
-
-	if title != "" {
-		p.Title = title
-	}
-	if desc != "" {
-		p.Description = desc
-	}
-	if status != groupbuy.GroupBuyStatusUnspecified {
-		p.Status = status
-	}
-	if coverImage != "" {
-		p.CoverImage = coverImage
-	}
-	if deadline != nil {
-		p.Deadline = deadline
-	}
-	if shippingConfigs != nil {
-		for _, sc := range shippingConfigs {
-			if sc.ID == "" {
-				sc.ID = uuid.New().String()
-			}
-		}
-		p.ShippingConfigs = shippingConfigs
-	}
-
-	if managerIDs != nil {
-		if role == user.RoleSysAdmin || p.CreatorID == usrID {
-			p.ManagerIDs = managerIDs
-		}
-	}
-
-	if sourceCurrency != "" {
-		p.SourceCurrency = sourceCurrency
-	}
-	if exchangeRate.IsPositive() {
-		p.ExchangeRate = exchangeRate
-	}
-	if rounding != nil {
-		p.Rounding = rounding
-	}
-
-	if len(products) > 0 {
-		p.Products = s.prepareProducts(p.ID, products)
-	} else {
-		if products != nil {
-			p.Products = products
-		}
-	}
-	// A new quoted rate or rounding reprices every product that does not
-	// override it, in the same transaction as the update (PR-04).
-	p.RecomputePrices()
-
-	if err := s.repo.Update(ctx, p); err != nil {
-		return nil, err
-	}
-	return p, nil
+	return views, total, nil
 }
 
-// prepareProducts gives the products and their specs IDs and links them to
-// the group buy. A product's rate and rounding stay as sent: unset means
-// "the group buy's" (PR-03); the caller prices them with RecomputePrices.
-func (s *GroupBuyService) prepareProducts(gbID string, products []*groupbuy.Product) []*groupbuy.Product {
-	for _, item := range products {
-		if item.ID == "" {
-			item.ID = uuid.New().String()
-		}
-		item.GroupBuyID = gbID
-
-		for _, spec := range item.Specs {
-			if spec.ID == "" {
-				spec.ID = uuid.New().String()
-			}
-			spec.ProductID = item.ID
-		}
+// UpdateGroupBuy replaces all settings of a group buy. With the group buy row
+// locked it checks, in this order (A-1): archived, GB-18, GB-17, PR-12, GB-20,
+// GB-21; the first failure rejects the whole change. A new quoted rate or
+// rounding reprices the products that do not override it (PR-04); a new
+// payment timing records when it changed (GB-14). It returns the group buy
+// and the products whose final price changed.
+func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in GroupBuySettingsInput) (*GroupBuyView, []*groupbuy.Product, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
-	return products
+	settings, err := parseSettings(in, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+
+	var repriced []*groupbuy.Product
+	updated, err := s.repo.UpdateSettings(ctx, id, func(tx groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
+		if !c.visible(gb) {
+			return nil, ErrNotFound
+		}
+		if !c.canManage(gb) {
+			return nil, ErrPermissionDenied
+		}
+		now := s.now()
+		if gb.Status == groupbuy.GroupBuyStatusArchived {
+			return nil, failed("團購已封存，請先還原成已截止")
+		}
+		// GB-18: a new deadline must not quietly reopen a group buy that is
+		// closed only because its deadline passed.
+		if gb.Status == groupbuy.GroupBuyStatusActive && gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusEnded &&
+			(settings.deadline == nil || settings.deadline.After(now)) {
+			return nil, failed("這個截止時間會讓團購重新開放；要重新開放請用改狀態")
+		}
+		if err := checkCoverKey(settings.coverImageKey, gb.CoverImageKey, userID); err != nil {
+			return nil, err
+		}
+		// GB-17: pricing mode and source currency are fixed once any order item exists.
+		if settings.pricingMode != gb.PricingMode || settings.sourceCurrency != gb.SourceCurrency {
+			has, err := tx.HasOrderItems()
+			if err != nil {
+				return nil, err
+			}
+			if has {
+				return nil, failed("團購已經有人下單，計價方式與來源幣別不能再改")
+			}
+		}
+		// PR-12: no switch to whole-order pricing while products override.
+		if settings.pricingMode == groupbuy.PricingModeWholeOrder && gb.PricingMode != groupbuy.PricingModeWholeOrder {
+			var names []string
+			for _, p := range gb.Products {
+				if p.Overrides() {
+					names = append(names, p.Name)
+				}
+			}
+			if len(names) > 0 {
+				return nil, failed("這些商品有自己的匯率或進位，請先到商品頁清掉：" + listNames(names, 10))
+			}
+		}
+		// GB-20: a pickup type that orders chose cannot be removed.
+		var inUse []string
+		for _, old := range gb.PickupOptions {
+			if settings.hasPickup(old.Type) {
+				continue
+			}
+			n, err := tx.CountOrdersWithPickup(old.Type)
+			if err != nil {
+				return nil, err
+			}
+			if n > 0 {
+				inUse = append(inUse, fmt.Sprintf("有 %d 張訂單選了%s，不能拿掉", n, old.Type.Label()))
+			}
+		}
+		if len(inUse) > 0 {
+			return nil, failed(strings.Join(inUse, "；"))
+		}
+		// GB-21: once opened, at least one pickup option and one payment method stay.
+		if gb.Status != groupbuy.GroupBuyStatusDraft &&
+			(len(settings.pickupOptions) == 0 || (!settings.cashEnabled && !settings.transferEnabled)) {
+			return nil, failed("團購已經開放過，取貨方式與付款方式都至少要留一種")
+		}
+
+		before := make(map[string]int64, len(gb.Products))
+		for _, p := range gb.Products {
+			before[p.ID] = p.PriceFinal
+		}
+		if settings.paymentTiming != gb.PaymentTiming {
+			gb.PaymentTimingChangedAt = &now
+		}
+		settings.applyTo(gb, gb.PickupOptions)
+		gb.UpdatedAt = now
+		gb.RecomputePrices()
+		for _, p := range gb.Products {
+			if p.PriceFinal != before[p.ID] {
+				repriced = append(repriced, p)
+			}
+		}
+		return gb, nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.view(updated, c, groupbuy.AccessManage), repriced, nil
+}
+
+func failed(msg string) error {
+	return fmt.Errorf("%w: %s", ErrFailedPrecondition, msg)
+}
+
+// listNames joins names with 、, at most max of them, then 「等 N 項」.
+func listNames(names []string, max int) string {
+	if len(names) <= max {
+		return strings.Join(names, "、")
+	}
+	return strings.Join(names[:max], "、") + fmt.Sprintf(" 等 %d 項", len(names))
 }

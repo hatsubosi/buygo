@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
@@ -228,18 +229,21 @@ func TestGroupBuyRepository_Pagination(t *testing.T) {
 		require.NoError(t, repo.Create(ctx, gb))
 	}
 
+	pageNow := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+
 	// limit=2, offset=0 -> 2 results
-	page1, err := repo.List(ctx, 2, 0, "", false, false)
+	page1, total, err := repo.ListPublic(ctx, pageNow, 2, 0)
 	require.NoError(t, err)
 	assert.Len(t, page1, 2)
+	assert.Equal(t, 5, total, "the total ignores the page")
 
 	// limit=2, offset=2 -> 2 results
-	page2, err := repo.List(ctx, 2, 2, "", false, false)
+	page2, _, err := repo.ListPublic(ctx, pageNow, 2, 2)
 	require.NoError(t, err)
 	assert.Len(t, page2, 2)
 
 	// limit=10, offset=10 -> 0 results
-	pageEmpty, err := repo.List(ctx, 10, 10, "", false, false)
+	pageEmpty, _, err := repo.ListPublic(ctx, pageNow, 10, 10)
 	require.NoError(t, err)
 	assert.Empty(t, pageEmpty)
 }

@@ -1,6 +1,8 @@
 package service_test
 
 import (
+	"time"
+
 	"context"
 	"testing"
 
@@ -17,7 +19,7 @@ import (
 func TestGroupBuyService_DeleteProduct(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
+	svc := service.NewGroupBuyService(repo, time.Now)
 
 	creatorID := fixtures.ID("creator-1")
 	gbID := fixtures.ID("gb-1")

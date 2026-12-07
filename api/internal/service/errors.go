@@ -24,4 +24,5 @@ var (
 	ErrModificationDenied    = domainerr.ErrModificationDenied
 	ErrLastIdentity          = domainerr.ErrLastIdentity
 	ErrSelfChange            = domainerr.ErrSelfChange
+	ErrFailedPrecondition    = domainerr.ErrFailedPrecondition
 )

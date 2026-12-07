@@ -21,21 +21,6 @@ func safeIntToInt32(n int) int32 {
 	return int32(n)
 }
 
-func toProtoGroupBuyStatus(status groupbuy.GroupBuyStatus) v1.GroupBuyStatus {
-	switch status {
-	case groupbuy.GroupBuyStatusDraft:
-		return v1.GroupBuyStatus_GROUP_BUY_STATUS_DRAFT
-	case groupbuy.GroupBuyStatusActive:
-		return v1.GroupBuyStatus_GROUP_BUY_STATUS_ACTIVE
-	case groupbuy.GroupBuyStatusEnded:
-		return v1.GroupBuyStatus_GROUP_BUY_STATUS_ENDED
-	case groupbuy.GroupBuyStatusArchived:
-		return v1.GroupBuyStatus_GROUP_BUY_STATUS_ARCHIVED
-	default:
-		return v1.GroupBuyStatus_GROUP_BUY_STATUS_UNSPECIFIED
-	}
-}
-
 func toProtoRoundingMethod(method groupbuy.RoundingMethod) v1.RoundingMethod {
 	switch method {
 	case groupbuy.RoundingMethodFloor:
@@ -46,19 +31,6 @@ func toProtoRoundingMethod(method groupbuy.RoundingMethod) v1.RoundingMethod {
 		return v1.RoundingMethod_ROUNDING_METHOD_ROUND
 	default:
 		return v1.RoundingMethod_ROUNDING_METHOD_UNSPECIFIED
-	}
-}
-
-func toProtoShippingType(shippingType groupbuy.ShippingType) v1.ShippingType {
-	switch shippingType {
-	case groupbuy.ShippingTypeDelivery:
-		return v1.ShippingType_SHIPPING_TYPE_DELIVERY
-	case groupbuy.ShippingTypeStorePickup:
-		return v1.ShippingType_SHIPPING_TYPE_STORE_PICKUP
-	case groupbuy.ShippingTypeMeetup:
-		return v1.ShippingType_SHIPPING_TYPE_MEETUP
-	default:
-		return v1.ShippingType_SHIPPING_TYPE_UNSPECIFIED
 	}
 }
 

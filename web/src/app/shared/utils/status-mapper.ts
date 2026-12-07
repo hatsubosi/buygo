@@ -1,20 +1,4 @@
-import { GroupBuyStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { EventStatus, RegistrationStatus } from '../../core/api/gen/buygo/v1/event_pb';
-
-export function toGroupBuyStatusLabel(status: number): string {
-  switch (status) {
-    case GroupBuyStatus.DRAFT:
-      return 'Draft';
-    case GroupBuyStatus.ACTIVE:
-      return 'Active';
-    case GroupBuyStatus.ENDED:
-      return 'Ended';
-    case GroupBuyStatus.ARCHIVED:
-      return 'Archived';
-    default:
-      return 'Unknown';
-  }
-}
 
 export function toEventStatusLabel(status: number): string {
   switch (status) {

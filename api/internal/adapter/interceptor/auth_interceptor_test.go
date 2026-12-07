@@ -67,7 +67,7 @@ func newEnv(t *testing.T) *testEnv {
 	opts := connect.WithInterceptors(ai.NewUnaryInterceptor())
 	mux := http.NewServeMux()
 	mux.Handle(buygov1connect.NewGroupBuyServiceHandler(
-		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db))), opts))
+		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now)), opts))
 	mux.Handle(buygov1connect.NewUserServiceHandler(
 		handler.NewUserHandler(service.NewUserService(e.users, postgres.NewIdentityRepository(db), e.tokens,
 			postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), e.svc, clk.Now)), opts))
@@ -128,7 +128,7 @@ func (e *testEnv) listGroupBuys(c creds) result {
 }
 
 func (e *testEnv) createGroupBuy(c creds) (*v1.GroupBuy, result) {
-	req := connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "Spring order", ExchangeRate: "0.23"})
+	req := connect.NewRequest(&v1.CreateGroupBuyRequest{Settings: &v1.GroupBuySettings{Title: "Spring order", SourceCurrency: "JPY", ExchangeRate: "0.23"}})
 	c.apply(req.Header())
 	resp, err := e.gb.CreateGroupBuy(context.Background(), req)
 	if err != nil {

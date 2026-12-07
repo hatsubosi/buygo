@@ -11,66 +11,53 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
-	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
-	"github.com/shopspring/decimal"
 )
 
 func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo)
-	h := NewGroupBuyHandler(svc)
-
-	fixtures.User(t, db, "creator-1", user.RoleOrganizer)
-	fixtures.User(t, db, "manager-1", user.RoleOrganizer)
-	now := time.Now()
-	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
-		ID:         fixtures.ID("gb-1"),
-		Title:      "Old Title",
-		Status:     groupbuy.GroupBuyStatusDraft,
-		CreatorID:  fixtures.ID("creator-1"),
-		ManagerIDs: []string{fixtures.ID("manager-1")},
-		CreatedAt:  now,
-	})
-
-	_, err := h.UpdateGroupBuy(context.Background(), connect.NewRequest(&v1.UpdateGroupBuyRequest{
-		GroupBuyId: fixtures.ID("gb-1"),
-		Title:      "New Title",
-	}))
-	if err == nil {
-		t.Fatal("expected unauthenticated for anonymous update")
+	db, h, ctx := newGBHandler(t)
+	draft := createGBProto(t, h, ctx, settingsProto())
+	open := createGBProto(t, h, ctx, settingsProto())
+	setGBStatus(t, db, open.Id, "open")
+	update := func(ctx context.Context, id, title string) (*v1.UpdateGroupBuyResponse, error) {
+		s := settingsProto()
+		s.Title = title
+		resp, err := h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{Id: id, Settings: s}))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg, nil
 	}
+
+	_, err := update(context.Background(), open.Id, "New Title")
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
 	}
 
 	otherCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("other"), Role: user.RoleUser})
-	_, err = h.UpdateGroupBuy(otherCtx, connect.NewRequest(&v1.UpdateGroupBuyRequest{
-		GroupBuyId: fixtures.ID("gb-1"),
-		Title:      "New Title",
-	}))
-	if err == nil {
-		t.Fatal("expected permission denied for non-manager update")
-	}
+	_, err = update(otherCtx, open.Id, "New Title")
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("non-manager code = %v, want %v", connect.CodeOf(err), connect.CodePermissionDenied)
+		t.Fatalf("non-manager code on an open group buy = %v, want %v", connect.CodeOf(err), connect.CodePermissionDenied)
+	}
+	_, err = update(otherCtx, draft.Id, "New Title")
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("non-manager code on a draft = %v, want %v (GB-05)", connect.CodeOf(err), connect.CodeNotFound)
 	}
 
-	managerCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("manager-1"), Role: user.RoleOrganizer})
-	resp, err := h.UpdateGroupBuy(managerCtx, connect.NewRequest(&v1.UpdateGroupBuyRequest{
-		GroupBuyId: fixtures.ID("gb-1"),
-		Title:      "Manager Updated",
-	}))
+	manager := fixtures.User(t, db, "manager-1", user.RoleUser)
+	fixtures.GroupBuyManager(t, db, open.Id, manager.ID)
+	resp, err := update(fixtures.AuthContext(manager), open.Id, "Manager Updated")
 	if err != nil {
 		t.Fatalf("manager update error: %v", err)
 	}
-	if resp.Msg.GroupBuy.GetTitle() != "Manager Updated" {
-		t.Fatalf("title = %q, want %q", resp.Msg.GroupBuy.GetTitle(), "Manager Updated")
+	if resp.GroupBuy.GetSettings().GetTitle() != "Manager Updated" {
+		t.Fatalf("title = %q, want %q", resp.GroupBuy.GetSettings().GetTitle(), "Manager Updated")
+	}
+	if resp.GroupBuy.IsCreator {
+		t.Fatal("a manager is not the creator")
 	}
 }
 

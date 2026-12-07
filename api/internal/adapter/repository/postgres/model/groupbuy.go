@@ -9,26 +9,48 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
-// GroupBuy is a row of group_buys (work item 2-1 shape). Columns the old
-// group buy RPCs have no use for (pricing mode, notice, timings, payment
-// methods...) are left to their database defaults until work item 2-3.
+// GroupBuy is a row of group_buys. Optional text columns hold "" rather
+// than NULL; the CHECKs allow both.
 type GroupBuy struct {
-	ID             string `gorm:"primaryKey"`
-	CreatorID      string
-	Creator        *User   `gorm:"foreignKey:CreatorID"`
-	Managers       []*User `gorm:"many2many:group_buy_managers;"`
-	Title          string
-	Description    string
-	CoverImageKey  string
-	Status         string
-	Deadline       *time.Time
-	SourceCurrency string
-	ExchangeRate   decimal.Decimal
-	RoundingMethod string
-	RoundingDigit  int
-	Products       []*Product `gorm:"foreignKey:GroupBuyID"`
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID                     string `gorm:"primaryKey"`
+	CreatorID              string
+	Creator                *User   `gorm:"foreignKey:CreatorID"`
+	Managers               []*User `gorm:"many2many:group_buy_managers;"`
+	Title                  string
+	Description            string
+	CoverImageKey          string
+	Status                 string
+	Deadline               *time.Time
+	SourceCurrency         string
+	ExchangeRate           decimal.Decimal
+	ActualExchangeRate     *decimal.Decimal
+	RoundingMethod         string
+	RoundingDigit          int
+	PricingMode            string
+	NoticeText             string
+	ExpectedArrivalText    string
+	PickupTiming           string
+	PaymentTiming          string
+	PaymentTimingChangedAt *time.Time
+	PaymentCashEnabled     bool
+	PaymentTransferEnabled bool
+	TransferInstructions   string
+	PickupOptions          []*PickupOption `gorm:"foreignKey:GroupBuyID"`
+	Products               []*Product      `gorm:"foreignKey:GroupBuyID"`
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+}
+
+// PickupOption is a row of pickup_options. An empty note is NULL (the
+// column requires 1 to 30 characters otherwise).
+type PickupOption struct {
+	ID          string `gorm:"primaryKey"`
+	GroupBuyID  string
+	Type        string
+	Fee         int64
+	InfoMode    string
+	ExternalURL string
+	Note        *string
 }
 
 // Product is a row of products. A NULL exchange rate or rounding means the
@@ -107,71 +129,120 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		products = append(products, prod.ToDomain())
 	}
 
+	var options []*groupbuy.PickupOption
+	for _, o := range gb.PickupOptions {
+		options = append(options, o.ToDomain())
+	}
+
 	return &groupbuy.GroupBuy{
-		ID:             gb.ID,
-		Title:          gb.Title,
-		Description:    gb.Description,
-		CoverImage:     gb.CoverImageKey,
-		Status:         groupBuyStatusFromText(gb.Status),
-		ExchangeRate:   gb.ExchangeRate,
-		Rounding:       &groupbuy.RoundingConfig{Method: roundingMethodFromText(gb.RoundingMethod), Digit: gb.RoundingDigit},
-		CreatorID:      gb.CreatorID,
-		Creator:        gb.Creator.ToDomainValid(),
-		ManagerIDs:     managerIDs,
-		Managers:       managers,
-		Products:       products,
-		CreatedAt:      gb.CreatedAt,
-		Deadline:       gb.Deadline,
-		SourceCurrency: gb.SourceCurrency,
-		// ShippingConfigs has no column any more (pickup_options replaces
-		// it in work item 2-3): it reads as empty.
+		ID:                     gb.ID,
+		CreatorID:              gb.CreatorID,
+		Creator:                gb.Creator.ToDomainValid(),
+		ManagerIDs:             managerIDs,
+		Managers:               managers,
+		Title:                  gb.Title,
+		Description:            gb.Description,
+		CoverImageKey:          gb.CoverImageKey,
+		Status:                 groupBuyStatusFromText(gb.Status),
+		Deadline:               gb.Deadline,
+		SourceCurrency:         gb.SourceCurrency,
+		ExchangeRate:           gb.ExchangeRate,
+		ActualExchangeRate:     gb.ActualExchangeRate,
+		Rounding:               &groupbuy.RoundingConfig{Method: roundingMethodFromText(gb.RoundingMethod), Digit: gb.RoundingDigit},
+		PricingMode:            pricingModeFromText(gb.PricingMode),
+		NoticeText:             gb.NoticeText,
+		ExpectedArrivalText:    gb.ExpectedArrivalText,
+		PickupTiming:           pickupTimingFromText(gb.PickupTiming),
+		PaymentTiming:          paymentTimingFromText(gb.PaymentTiming),
+		PaymentTimingChangedAt: gb.PaymentTimingChangedAt,
+		CashEnabled:            gb.PaymentCashEnabled,
+		TransferEnabled:        gb.PaymentTransferEnabled,
+		TransferInstructions:   gb.TransferInstructions,
+		PickupOptions:          options,
+		Products:               products,
+		CreatedAt:              gb.CreatedAt,
+		UpdatedAt:              gb.UpdatedAt,
 	}
 }
 
+// FromDomainGroupBuy maps a group buy and its pickup options. Products and
+// managers are written by their own repository calls.
 func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
-	// ManagerIDs is the only source of the stored managers. Managers is
-	// read-side data filled by GetByID; merging it back in would undo a
-	// removal made through ManagerIDs.
-	var managers []*User
-	for _, id := range gb.ManagerIDs {
-		managers = append(managers, &User{ID: id})
-	}
-
-	var products []*Product
-	for i, prod := range gb.Products {
-		m := FromDomainProduct(prod)
-		m.SortOrder = i
-		products = append(products, m)
-	}
-
 	method, digit := groupbuy.RoundingMethodUnspecified, 0
 	if gb.Rounding != nil {
 		method, digit = gb.Rounding.Method, gb.Rounding.Digit
 	}
-
-	// ShippingConfigs is not stored (see ToDomain).
+	var options []*PickupOption
+	for _, o := range gb.PickupOptions {
+		m := FromDomainPickupOption(o)
+		m.GroupBuyID = gb.ID
+		options = append(options, m)
+	}
 	return &GroupBuy{
-		ID:             gb.ID,
-		Title:          gb.Title,
-		Description:    gb.Description,
-		CoverImageKey:  gb.CoverImage,
-		Status:         groupBuyStatusText(gb.Status),
-		ExchangeRate:   gb.ExchangeRate,
-		RoundingMethod: roundingMethodText(method),
-		RoundingDigit:  digit,
-		SourceCurrency: gb.SourceCurrency,
-		CreatorID:      gb.CreatorID,
-		Managers:       managers,
-		Products:       products,
-		CreatedAt:      gb.CreatedAt,
-		Deadline:       gb.Deadline,
+		ID:                     gb.ID,
+		CreatorID:              gb.CreatorID,
+		Title:                  gb.Title,
+		Description:            gb.Description,
+		CoverImageKey:          gb.CoverImageKey,
+		Status:                 groupBuyStatusText(gb.Status),
+		Deadline:               gb.Deadline,
+		SourceCurrency:         gb.SourceCurrency,
+		ExchangeRate:           gb.ExchangeRate,
+		ActualExchangeRate:     gb.ActualExchangeRate,
+		RoundingMethod:         roundingMethodText(method),
+		RoundingDigit:          digit,
+		PricingMode:            pricingModeText(gb.PricingMode),
+		NoticeText:             gb.NoticeText,
+		ExpectedArrivalText:    gb.ExpectedArrivalText,
+		PickupTiming:           pickupTimingText(gb.PickupTiming),
+		PaymentTiming:          paymentTimingText(gb.PaymentTiming),
+		PaymentTimingChangedAt: gb.PaymentTimingChangedAt,
+		PaymentCashEnabled:     gb.CashEnabled,
+		PaymentTransferEnabled: gb.TransferEnabled,
+		TransferInstructions:   gb.TransferInstructions,
+		PickupOptions:          options,
+		CreatedAt:              gb.CreatedAt,
+		UpdatedAt:              gb.UpdatedAt,
+	}
+}
+
+func (o *PickupOption) ToDomain() *groupbuy.PickupOption {
+	note := ""
+	if o.Note != nil {
+		note = *o.Note
+	}
+	return &groupbuy.PickupOption{
+		ID:          o.ID,
+		Type:        pickupTypeFromText(o.Type),
+		Fee:         o.Fee,
+		InfoMode:    pickupInfoModeFromText(o.InfoMode),
+		ExternalURL: o.ExternalURL,
+		Note:        note,
+	}
+}
+
+func FromDomainPickupOption(o *groupbuy.PickupOption) *PickupOption {
+	var note *string
+	if o.Note != "" {
+		n := o.Note
+		note = &n
+	}
+	return &PickupOption{
+		ID:          o.ID,
+		Type:        PickupTypeText(o.Type),
+		Fee:         o.Fee,
+		InfoMode:    pickupInfoModeText(o.InfoMode),
+		ExternalURL: o.ExternalURL,
+		Note:        note,
 	}
 }
 
 func (p *Product) ToDomain() *groupbuy.Product {
 	var specs []*groupbuy.ProductSpec
 	for _, sp := range p.Specs {
-		specs = append(specs, &groupbuy.ProductSpec{ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name})
+		specs = append(specs, &groupbuy.ProductSpec{
+			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.IsDefault, MaxQuantity: sp.MaxQuantity, SortOrder: sp.SortOrder,
+		})
 	}
 	var rounding *groupbuy.RoundingConfig
 	if p.RoundingMethod != nil && p.RoundingDigit != nil {
@@ -187,15 +258,17 @@ func (p *Product) ToDomain() *groupbuy.Product {
 		ExchangeRate:  p.ExchangeRate,
 		PriceFinal:    p.PriceFinal,
 		Rounding:      rounding,
+		SortOrder:     p.SortOrder,
 		Specs:         specs,
-		// MaxQuantity moved to the specs; the old product RPCs read it as 0.
 	}
 }
 
 func FromDomainProduct(p *groupbuy.Product) *Product {
 	var specs []*ProductSpec
 	for i, sp := range p.Specs {
-		specs = append(specs, &ProductSpec{ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "", SortOrder: i})
+		specs = append(specs, &ProductSpec{
+			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "", MaxQuantity: sp.MaxQuantity, SortOrder: i,
+		})
 	}
 	var method *string
 	var digit *int
@@ -203,7 +276,6 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		m, d := roundingMethodText(p.Rounding.Method), p.Rounding.Digit
 		method, digit = &m, &d
 	}
-	// MaxQuantity is not stored on the product any more (see ToDomain).
 	return &Product{
 		ID:               p.ID,
 		GroupBuyID:       p.GroupBuyID,
@@ -215,12 +287,15 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		RoundingMethod:   method,
 		RoundingDigit:    digit,
 		PriceFinal:       p.PriceFinal,
+		SortOrder:        p.SortOrder,
 		Specs:            specs,
 	}
 }
 
-// groupBuyStatusText maps the old numeric status to the status column.
-// Unspecified is stored as draft.
+// GroupBuyStatusText maps a status to the status column. Unspecified is
+// stored as draft.
+func GroupBuyStatusText(s groupbuy.GroupBuyStatus) string { return groupBuyStatusText(s) }
+
 func groupBuyStatusText(s groupbuy.GroupBuyStatus) string {
 	switch s {
 	case groupbuy.GroupBuyStatusActive:
@@ -247,9 +322,8 @@ func groupBuyStatusFromText(s string) groupbuy.GroupBuyStatus {
 	}
 }
 
-// roundingMethodText maps the old numeric rounding method to the column.
-// Unspecified is stored as floor, the method the old price calculation
-// falls back to.
+// roundingMethodText maps a rounding method to the column. Unspecified is
+// stored as floor, the method price conversion falls back to.
 func roundingMethodText(m groupbuy.RoundingMethod) string {
 	switch m {
 	case groupbuy.RoundingMethodCeil:
@@ -270,6 +344,85 @@ func roundingMethodFromText(s string) groupbuy.RoundingMethod {
 	default:
 		return groupbuy.RoundingMethodFloor
 	}
+}
+
+func pricingModeText(m groupbuy.PricingMode) string {
+	if m == groupbuy.PricingModeWholeOrder {
+		return "whole_order"
+	}
+	return "per_item"
+}
+
+func pricingModeFromText(s string) groupbuy.PricingMode {
+	if s == "whole_order" {
+		return groupbuy.PricingModeWholeOrder
+	}
+	return groupbuy.PricingModePerItem
+}
+
+func pickupTimingText(t groupbuy.PickupTiming) string {
+	if t == groupbuy.PickupTimingAtArrival {
+		return "at_arrival"
+	}
+	return "at_order"
+}
+
+func pickupTimingFromText(s string) groupbuy.PickupTiming {
+	if s == "at_arrival" {
+		return groupbuy.PickupTimingAtArrival
+	}
+	return groupbuy.PickupTimingAtOrder
+}
+
+func paymentTimingText(t groupbuy.PaymentTiming) string {
+	if t == groupbuy.PaymentTimingAtDelivery {
+		return "at_delivery"
+	}
+	return "at_order"
+}
+
+func paymentTimingFromText(s string) groupbuy.PaymentTiming {
+	if s == "at_delivery" {
+		return groupbuy.PaymentTimingAtDelivery
+	}
+	return groupbuy.PaymentTimingAtOrder
+}
+
+// PickupTypeText maps a pickup type to the pickup_options.type column.
+func PickupTypeText(t groupbuy.PickupType) string {
+	switch t {
+	case groupbuy.PickupTypeHome:
+		return "home"
+	case groupbuy.PickupTypeStore:
+		return "store"
+	default:
+		return "self"
+	}
+}
+
+func pickupTypeFromText(s string) groupbuy.PickupType {
+	switch s {
+	case "home":
+		return groupbuy.PickupTypeHome
+	case "store":
+		return groupbuy.PickupTypeStore
+	default:
+		return groupbuy.PickupTypeSelf
+	}
+}
+
+func pickupInfoModeText(m groupbuy.PickupInfoMode) string {
+	if m == groupbuy.PickupInfoModeExternalLink {
+		return "external_link"
+	}
+	return "collect"
+}
+
+func pickupInfoModeFromText(s string) groupbuy.PickupInfoMode {
+	if s == "external_link" {
+		return groupbuy.PickupInfoModeExternalLink
+	}
+	return groupbuy.PickupInfoModeCollect
 }
 
 // Order Mappers

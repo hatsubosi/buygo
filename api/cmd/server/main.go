@@ -111,7 +111,7 @@ func main() {
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
-	groupBuySvc := service.NewGroupBuyService(groupBuyRepo)
+	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now)
 	eventSvc := service.NewEventService(eventRepo)
 
 	// 6. Handlers
