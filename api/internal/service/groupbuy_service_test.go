@@ -78,60 +78,6 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 		t.Errorf("Anon should be able to get project, got %v", err)
 	}
 
-	// 4. Create Order
-	// Anon -> Fail
-	_, err = svc.CreateOrder(anonCtx, gb.ID, nil, "Contact", "Addr", "", "")
-	if !errors.Is(err, service.ErrUnauthorized) {
-		t.Errorf("Anon should not create order, got %v", err)
-	}
-
-	// User -> Success
-	o, err := svc.CreateOrder(userCtx, gb.ID, nil, "Contact", "Addr", "", "")
-	if err != nil {
-		t.Errorf("User should create order, got %v", err)
-	}
-
-	// 5. Cancel Order
-	// Other User -> Fail
-	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleUser))
-	err = svc.CancelOrder(otherUserCtx, o.ID)
-	if !errors.Is(err, service.ErrPermissionDenied) {
-		t.Errorf("Other user should not cancel order, got %v", err)
-	}
-
-	// Owner -> Success
-	err = svc.CancelOrder(userCtx, o.ID)
-	if err != nil {
-		t.Errorf("Owner should cancel order, got %v", err)
-	}
-
-	// 6. List GroupBuy Orders (Manager Only)
-	// Anon -> Fail
-	_, err = svc.ListGroupBuyOrders(anonCtx, gb.ID)
-	if !errors.Is(err, service.ErrUnauthorized) {
-		t.Errorf("Anon should not list orders, got %v", err)
-	}
-
-	// User -> Fail
-	_, err = svc.ListGroupBuyOrders(userCtx, gb.ID)
-	if !errors.Is(err, service.ErrPermissionDenied) {
-		t.Errorf("User should not list orders, got %v", err)
-	}
-
-	// Creator/Manager -> Success
-	orders, err := svc.ListGroupBuyOrders(creatorCtx, gb.ID)
-	if err != nil {
-		t.Errorf("Manager should list orders, got %v", err)
-	}
-	if len(orders) == 0 {
-		// We expect at least the one created above?
-		// Ah, repo is shared? yes, the same `repo` is used throughout.
-		// But verification above cancelled it? No, CancelOrder doesn't delete, just updates status (mock impl)
-		// Wait, Mock CancelOrder logic was commented out in Service?
-		// "Need update repo logic ... return nil"
-		// The CreateOrder logic saves it to repo. So it should be there.
-		t.Errorf("Expected orders, got 0")
-	}
 }
 
 func TestGroupBuyService_ListPermissions(t *testing.T) {

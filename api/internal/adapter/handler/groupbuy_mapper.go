@@ -112,54 +112,6 @@ func toProtoShippingConfig(c *groupbuy.ShippingConfig) *v1.ShippingConfig {
 	}
 }
 
-func toProtoOrder(o *groupbuy.Order) *v1.Order {
-	if o == nil {
-		return nil
-	}
-	var items []*v1.OrderItem
-	for _, i := range o.Items {
-		items = append(items, &v1.OrderItem{
-			Id:          i.ID,
-			ProductId:   i.ProductID,
-			SpecId:      i.SpecID,
-			Quantity:    safeIntToInt32(i.Quantity),
-			Status:      toProtoOrderItemStatus(i.Status),
-			ProductName: i.ProductName,
-			SpecName:    i.SpecName,
-			Price:       i.Price,
-		})
-	}
-
-	var pi *v1.PaymentInfo
-	if o.PaymentInfo != nil {
-		var paidAt *timestamppb.Timestamp
-		if o.PaymentInfo.PaidAt != nil {
-			paidAt = timestamppb.New(*o.PaymentInfo.PaidAt)
-		}
-		pi = &v1.PaymentInfo{
-			Method:       o.PaymentInfo.Method,
-			AccountLast5: o.PaymentInfo.AccountLast5,
-			PaidAt:       paidAt,
-			Amount:       o.PaymentInfo.Amount,
-		}
-	}
-
-	return &v1.Order{
-		Id:               o.ID,
-		GroupBuyId:       o.GroupBuyID,
-		UserId:           o.UserID,
-		TotalAmount:      o.TotalAmount,
-		PaymentStatus:    toProtoGroupBuyPaymentStatus(o.PaymentStatus),
-		ContactInfo:      o.ContactInfo,
-		ShippingAddress:  o.ShippingAddress,
-		PaymentInfo:      pi,
-		Items:            items,
-		ShippingMethodId: o.ShippingMethodID,
-		ShippingFee:      o.ShippingFee,
-		Note:             o.Note,
-	}
-}
-
 func toProtoProducts(products []*groupbuy.Product) []*v1.Product {
 	var res []*v1.Product
 	for _, p := range products {

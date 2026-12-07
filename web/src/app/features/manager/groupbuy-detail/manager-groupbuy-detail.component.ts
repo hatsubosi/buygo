@@ -1,24 +1,21 @@
 import {
   Component,
   inject,
-  computed,
   input,
   effect,
   ViewChild,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { DatePipe, CurrencyPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { ManagerService } from '../../../core/manager/manager.service';
 import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
 import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
 import { UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
-import { CurrencySymbolPipe } from '../../../shared/pipes/currency-symbol.pipe';
 import { toGroupBuyStatusLabel } from '../../../shared/utils/status-mapper';
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 
@@ -30,17 +27,14 @@ import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
     UiContainerComponent,
     UiBtnComponent,
     DatePipe,
-    CurrencyPipe,
     FormsModule,
     UiDialogComponent,
-    CurrencySymbolPipe,
   ],
   templateUrl: './manager-groupbuy-detail.component.html',
   styleUrl: './manager-groupbuy-detail.component.css',
 })
 export class ManagerGroupBuyDetailComponent {
   groupBuyService = inject(GroupBuyService);
-  managerService = inject(ManagerService);
   auth = inject(AuthService);
   router = inject(Router);
   toastService = inject(ToastService);
@@ -71,72 +65,12 @@ export class ManagerGroupBuyDetailComponent {
       const id = this.id();
       if (id) {
         this.groupBuyService.loadGroupBuy(id);
-        this.managerService.loadGroupBuyOrders(id);
       }
     });
   }
 
   project = this.groupBuyService.currentGroupBuy;
   products = this.groupBuyService.currentProducts;
-  orders = this.managerService.orders;
-
-  // Filter out cancelled/invalid orders for stats
-  validOrders = computed(() => {
-    return this.orders().filter((o) => o.paymentStatus !== 4);
-  });
-
-  validOrdersCount = computed(() => this.validOrders().length);
-
-  salesStats = computed(() => {
-    const prods = this.products();
-    const orders = this.validOrders();
-    if (!prods.length) return [];
-
-    const stats = new Map<
-      string,
-      { id: string; name: string; price: number; exchangeRate: number; quantity: number }
-    >();
-
-    // Initialize with products
-    prods.forEach((prod) => {
-      stats.set(prod.id, {
-        id: prod.id,
-        name: prod.name,
-        price: Number(prod.priceOriginal),
-        exchangeRate: Number(prod.exchangeRate),
-        quantity: 0,
-      });
-    });
-
-    // Aggregate orders
-    orders.forEach((o) => {
-      o.items.forEach((item) => {
-        const stat = stats.get(item.productId);
-        if (stat) {
-          stat.quantity += item.quantity;
-        }
-      });
-    });
-
-    return Array.from(stats.values())
-      .map((s) => ({
-        ...s,
-        revenueOriginal: s.price * s.quantity,
-        revenueConverted: s.price * s.exchangeRate * s.quantity,
-      }))
-      .sort((a, b) => b.revenueConverted - a.revenueConverted);
-  });
-
-  financialStats = computed(() => {
-    const stats = this.salesStats();
-    return stats.reduce(
-      (acc, curr) => ({
-        totalOriginal: acc.totalOriginal + curr.revenueOriginal,
-        totalConverted: acc.totalConverted + curr.revenueConverted,
-      }),
-      { totalOriginal: 0, totalConverted: 0 },
-    );
-  });
 
   getProjectStatus(status: number): string {
     return toGroupBuyStatusLabel(status);

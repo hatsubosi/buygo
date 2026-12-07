@@ -24,46 +24,28 @@
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
-    - [BatchUpdateStatusRequest](#buygo-v1-BatchUpdateStatusRequest)
-    - [BatchUpdateStatusResponse](#buygo-v1-BatchUpdateStatusResponse)
-    - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
-    - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
     - [Category](#buygo-v1-Category)
-    - [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest)
-    - [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse)
     - [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest)
     - [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse)
     - [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest)
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
-    - [CreateOrderItem](#buygo-v1-CreateOrderItem)
-    - [CreateOrderRequest](#buygo-v1-CreateOrderRequest)
-    - [CreateOrderResponse](#buygo-v1-CreateOrderResponse)
     - [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest)
     - [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse)
     - [DeletePriceTemplateRequest](#buygo-v1-DeletePriceTemplateRequest)
     - [DeletePriceTemplateResponse](#buygo-v1-DeletePriceTemplateResponse)
     - [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest)
     - [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse)
-    - [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest)
-    - [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse)
-    - [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest)
-    - [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse)
     - [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest)
     - [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
     - [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest)
     - [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse)
-    - [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest)
-    - [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse)
     - [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest)
     - [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse)
     - [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest)
     - [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse)
     - [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest)
     - [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse)
-    - [Order](#buygo-v1-Order)
-    - [OrderItem](#buygo-v1-OrderItem)
-    - [PaymentInfo](#buygo-v1-PaymentInfo)
     - [PriceTemplate](#buygo-v1-PriceTemplate)
     - [Product](#buygo-v1-Product)
     - [ProductSpec](#buygo-v1-ProductSpec)
@@ -71,16 +53,11 @@
     - [ShippingConfig](#buygo-v1-ShippingConfig)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
-    - [UpdateOrderRequest](#buygo-v1-UpdateOrderRequest)
-    - [UpdateOrderResponse](#buygo-v1-UpdateOrderResponse)
-    - [UpdatePaymentInfoRequest](#buygo-v1-UpdatePaymentInfoRequest)
-    - [UpdatePaymentInfoResponse](#buygo-v1-UpdatePaymentInfoResponse)
     - [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest)
     - [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse)
   
     - [GroupBuyStatus](#buygo-v1-GroupBuyStatus)
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
-    - [OrderItemStatus](#buygo-v1-OrderItemStatus)
     - [RoundingMethod](#buygo-v1-RoundingMethod)
     - [ShippingType](#buygo-v1-ShippingType)
   
@@ -467,73 +444,6 @@ Derived state of an order or registration. Never stored.
 
 
 
-<a name="buygo-v1-BatchUpdateStatusRequest"></a>
-
-### BatchUpdateStatusRequest
-BatchUpdateStatusRequest triggers FIFO batch status progression.
-The system finds the oldest `count` items matching `spec_id` with status &lt; `target_status`,
-and advances them to `target_status`.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| group_buy_id | [string](#string) |  |  |
-| spec_id | [string](#string) |  | Filter by product spec. |
-| target_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | Target status to advance items to. |
-| count | [int32](#int32) |  | Number of items to process (oldest first). |
-
-
-
-
-
-
-<a name="buygo-v1-BatchUpdateStatusResponse"></a>
-
-### BatchUpdateStatusResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| updated_count | [int32](#int32) |  | Actual number of items updated. |
-| updated_order_ids | [string](#string) | repeated | Order IDs affected, for UI feedback. |
-
-
-
-
-
-
-<a name="buygo-v1-CancelOrderRequest"></a>
-
-### CancelOrderRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-CancelOrderResponse"></a>
-
-### CancelOrderResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
-| status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
-
-
-
-
-
-
 <a name="buygo-v1-Category"></a>
 
 ### Category
@@ -545,38 +455,6 @@ Category is a product category template with predefined spec names.
 | id | [string](#string) |  |  |
 | name | [string](#string) |  |  |
 | spec_names | [string](#string) | repeated | Predefined spec names for products in this category. |
-
-
-
-
-
-
-<a name="buygo-v1-ConfirmPaymentRequest"></a>
-
-### ConfirmPaymentRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
-| status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  | Must be CONFIRMED or REJECTED. |
-
-
-
-
-
-
-<a name="buygo-v1-ConfirmPaymentResponse"></a>
-
-### ConfirmPaymentResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
-| status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
 
 
 
@@ -647,59 +525,6 @@ Category is a product category template with predefined spec names.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-CreateOrderItem"></a>
-
-### CreateOrderItem
-CreateOrderItem specifies an item to include when creating or updating an order.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| product_id | [string](#string) |  |  |
-| spec_id | [string](#string) |  |  |
-| quantity | [int32](#int32) |  |  |
-| status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-CreateOrderRequest"></a>
-
-### CreateOrderRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| group_buy_id | [string](#string) |  |  |
-| items | [CreateOrderItem](#buygo-v1-CreateOrderItem) | repeated |  |
-| contact_info | [string](#string) |  |  |
-| shipping_address | [string](#string) |  |  |
-| shipping_method_id | [string](#string) |  |  |
-| note | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-CreateOrderResponse"></a>
-
-### CreateOrderResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
 
 
 
@@ -800,61 +625,6 @@ CreateOrderItem specifies an item to include when creating or updating an order.
 
 
 
-<a name="buygo-v1-GetMyGroupBuyOrderRequest"></a>
-
-### GetMyGroupBuyOrderRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| group_buy_id | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-GetMyGroupBuyOrderResponse"></a>
-
-### GetMyGroupBuyOrderResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order | [Order](#buygo-v1-Order) |  | The user&#39;s order for this group buy, or null if none exists. |
-
-
-
-
-
-
-<a name="buygo-v1-GetMyOrdersRequest"></a>
-
-### GetMyOrdersRequest
-
-
-
-
-
-
-
-<a name="buygo-v1-GetMyOrdersResponse"></a>
-
-### GetMyOrdersResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| orders | [Order](#buygo-v1-Order) | repeated |  |
-
-
-
-
-
-
 <a name="buygo-v1-GetPriceTemplateRequest"></a>
 
 ### GetPriceTemplateRequest
@@ -931,36 +701,6 @@ GroupBuy represents a group buying project.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | categories | [Category](#buygo-v1-Category) | repeated |  |
-
-
-
-
-
-
-<a name="buygo-v1-ListGroupBuyOrdersRequest"></a>
-
-### ListGroupBuyOrdersRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| group_buy_id | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-ListGroupBuyOrdersResponse"></a>
-
-### ListGroupBuyOrdersResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| orders | [Order](#buygo-v1-Order) | repeated |  |
 
 
 
@@ -1050,72 +790,6 @@ GroupBuy represents a group buying project.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | templates | [PriceTemplate](#buygo-v1-PriceTemplate) | repeated |  |
-
-
-
-
-
-
-<a name="buygo-v1-Order"></a>
-
-### Order
-Order represents a user&#39;s order within a group buy.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id | [string](#string) |  |  |
-| group_buy_id | [string](#string) |  |  |
-| user_id | [string](#string) |  |  |
-| total_amount | [int64](#int64) |  | Total amount in target currency (smallest unit). |
-| payment_status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
-| payment_info | [PaymentInfo](#buygo-v1-PaymentInfo) |  |  |
-| contact_info | [string](#string) |  | Sensitive fields — only visible to order owner and managers. |
-| shipping_address | [string](#string) |  |  |
-| note | [string](#string) |  |  |
-| items | [OrderItem](#buygo-v1-OrderItem) | repeated |  |
-| shipping_method_id | [string](#string) |  |  |
-| shipping_fee | [int64](#int64) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-OrderItem"></a>
-
-### OrderItem
-OrderItem represents a single line item in an order.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id | [string](#string) |  |  |
-| product_id | [string](#string) |  |  |
-| spec_id | [string](#string) |  |  |
-| quantity | [int32](#int32) |  |  |
-| status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
-| product_name | [string](#string) |  | Snapshot fields — captured at order time for display consistency. |
-| spec_name | [string](#string) |  |  |
-| price | [int64](#int64) |  | Unit price at the time of order. |
-
-
-
-
-
-
-<a name="buygo-v1-PaymentInfo"></a>
-
-### PaymentInfo
-PaymentInfo contains the payment proof submitted by the user.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| method | [string](#string) |  | Payment method description (e.g. &#34;bank transfer&#34;, &#34;LINE Pay&#34;). |
-| account_last5 | [string](#string) |  | Last 5 digits of the payment account for verification. |
-| paid_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| amount | [int64](#int64) |  | Payment amount in target currency (smallest unit). |
 
 
 
@@ -1257,74 +931,6 @@ ShippingConfig defines a shipping option with its pricing.
 
 
 
-<a name="buygo-v1-UpdateOrderRequest"></a>
-
-### UpdateOrderRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
-| items | [CreateOrderItem](#buygo-v1-CreateOrderItem) | repeated | Full replacement list of order items. |
-| note | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-UpdateOrderResponse"></a>
-
-### UpdateOrderResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order | [Order](#buygo-v1-Order) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-UpdatePaymentInfoRequest"></a>
-
-### UpdatePaymentInfoRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order_id | [string](#string) |  |  |
-| method | [string](#string) |  |  |
-| account_last5 | [string](#string) |  |  |
-| contact_info | [string](#string) |  |  |
-| shipping_address | [string](#string) |  |  |
-| paid_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| amount | [int64](#int64) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-UpdatePaymentInfoResponse"></a>
-
-### UpdatePaymentInfoResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| order | [Order](#buygo-v1-Order) |  |  |
-
-
-
-
-
-
 <a name="buygo-v1-UpdatePriceTemplateRequest"></a>
 
 ### UpdatePriceTemplateRequest
@@ -1391,25 +997,6 @@ LegacyPaymentStatus tracks the payment verification state of an order.
 
 
 
-<a name="buygo-v1-OrderItemStatus"></a>
-
-### OrderItemStatus
-OrderItemStatus tracks the fulfillment progress of an order item.
-Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic → Ready for Pickup → Sent.
-
-| Name | Number | Description |
-| ---- | ------ | ----------- |
-| ORDER_ITEM_STATUS_UNSPECIFIED | 0 |  |
-| ORDER_ITEM_STATUS_UNORDERED | 1 | User placed the item, not yet ordered from supplier. |
-| ORDER_ITEM_STATUS_ORDERED | 2 | Manager ordered from supplier. |
-| ORDER_ITEM_STATUS_ARRIVED_OVERSEAS | 3 | Item arrived at overseas warehouse. |
-| ORDER_ITEM_STATUS_ARRIVED_DOMESTIC | 4 | Item arrived at domestic warehouse. |
-| ORDER_ITEM_STATUS_READY_FOR_PICKUP | 5 | Item is ready for user pickup. |
-| ORDER_ITEM_STATUS_SENT | 6 | Item shipped to user or picked up. |
-| ORDER_ITEM_STATUS_FAILED | 7 | Item failed (out of stock, etc.). |
-
-
-
 <a name="buygo-v1-RoundingMethod"></a>
 
 ### RoundingMethod
@@ -1445,7 +1032,7 @@ ShippingType defines available shipping/pickup methods.
 <a name="buygo-v1-GroupBuyService"></a>
 
 ### GroupBuyService
-GroupBuyService manages group buying projects, products, orders, and pricing.
+GroupBuyService manages group buying projects, products, and pricing.
 
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
@@ -1457,15 +1044,6 @@ GroupBuyService manages group buying projects, products, orders, and pricing.
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
 | ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |
-| CreateOrder | [CreateOrderRequest](#buygo-v1-CreateOrderRequest) | [CreateOrderResponse](#buygo-v1-CreateOrderResponse) | CreateOrder places a new order in a group buy. Access: Authenticated |
-| CancelOrder | [CancelOrderRequest](#buygo-v1-CancelOrderRequest) | [CancelOrderResponse](#buygo-v1-CancelOrderResponse) | CancelOrder cancels an order (only if all items are still unordered). Access: Order Owner |
-| GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the current user&#39;s order for a specific group buy. Access: Authenticated |
-| UpdateOrder | [UpdateOrderRequest](#buygo-v1-UpdateOrderRequest) | [UpdateOrderResponse](#buygo-v1-UpdateOrderResponse) | UpdateOrder modifies order items (only if all items are still unordered). Access: Order Owner |
-| UpdatePaymentInfo | [UpdatePaymentInfoRequest](#buygo-v1-UpdatePaymentInfoRequest) | [UpdatePaymentInfoResponse](#buygo-v1-UpdatePaymentInfoResponse) | UpdatePaymentInfo submits or updates payment proof for an order. Access: Order Owner |
-| GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders returns all orders placed by the current user. Access: Authenticated |
-| BatchUpdateStatus | [BatchUpdateStatusRequest](#buygo-v1-BatchUpdateStatusRequest) | [BatchUpdateStatusResponse](#buygo-v1-BatchUpdateStatusResponse) | BatchUpdateStatus performs FIFO batch status progression on order items. Processes oldest items first, updating up to `count` items matching the spec. Access: Manager |
-| ConfirmPayment | [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest) | [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse) | ConfirmPayment approves or rejects a user&#39;s payment. Access: Manager |
-| ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders returns all orders for a group buy. Access: Manager |
 | CreatePriceTemplate | [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest) | [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse) | CreatePriceTemplate creates a reusable pricing template. Access: Admin |
 | ListPriceTemplates | [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest) | [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse) | ListPriceTemplates returns all pricing templates. Access: Creator / Admin |
 | GetPriceTemplate | [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest) | [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse) | GetPriceTemplate returns a single pricing template. Access: Creator / Admin |

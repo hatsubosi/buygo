@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/groupbuy.proto.
  */
 export const file_buygo_v1_groupbuy: GenFile = /*@__PURE__*/
-  fileDesc("ChdidXlnby92MS9ncm91cGJ1eS5wcm90bxIIYnV5Z28udjEiXwoOU2hpcHBpbmdDb25maWcSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIkCgR0eXBlGAMgASgOMhYuYnV5Z28udjEuU2hpcHBpbmdUeXBlEg0KBXByaWNlGAQgASgDIsEDCghHcm91cEJ1eRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIXCg9jb3Zlcl9pbWFnZV91cmwYBCABKAkSKAoGc3RhdHVzGAUgASgOMhguYnV5Z28udjEuR3JvdXBCdXlTdGF0dXMSFQoNZXhjaGFuZ2VfcmF0ZRgNIAEoARIxCg9yb3VuZGluZ19jb25maWcYDiABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZxIXCg9zb3VyY2VfY3VycmVuY3kYDyABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZGVhZGxpbmUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiIKB2NyZWF0b3IYCCABKAsyES5idXlnby52MS5Vc2VyUmVmEiMKCG1hbmFnZXJzGAkgAygLMhEuYnV5Z28udjEuVXNlclJlZhIyChBzaGlwcGluZ19jb25maWdzGAwgAygLMhguYnV5Z28udjEuU2hpcHBpbmdDb25maWdKBAgKEAsilAIKB1Byb2R1Y3QSCgoCaWQYASABKAkSFAoMZ3JvdXBfYnV5X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEQoJaW1hZ2VfdXJsGAUgASgJEhYKDnByaWNlX29yaWdpbmFsGAYgASgDEhUKDWV4Y2hhbmdlX3JhdGUYByABKAESMQoPcm91bmRpbmdfY29uZmlnGAggASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWcSEwoLcHJpY2VfZmluYWwYCSABKAMSFAoMbWF4X3F1YW50aXR5GAogASgFEiQKBXNwZWNzGAsgAygLMhUuYnV5Z28udjEuUHJvZHVjdFNwZWMiSQoOUm91bmRpbmdDb25maWcSKAoGbWV0aG9kGAEgASgOMhguYnV5Z28udjEuUm91bmRpbmdNZXRob2QSDQoFZGlnaXQYAiABKAUijAEKDVByaWNlVGVtcGxhdGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIXCg9zb3VyY2VfY3VycmVuY3kYAyABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgEIAEoARIxCg9yb3VuZGluZ19jb25maWcYBSABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZyInCgtQcm9kdWN0U3BlYxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJItkCChVDcmVhdGVHcm91cEJ1eVJlcXVlc3QSDQoFdGl0bGUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSIwoIcHJvZHVjdHMYBCADKAsyES5idXlnby52MS5Qcm9kdWN0EhcKD2NvdmVyX2ltYWdlX3VybBgFIAEoCRIsCghkZWFkbGluZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoQc2hpcHBpbmdfY29uZmlncxgHIAMoCzIYLmJ1eWdvLnYxLlNoaXBwaW5nQ29uZmlnEhMKC21hbmFnZXJfaWRzGAggAygJEhUKDWV4Y2hhbmdlX3JhdGUYCSABKAESMQoPcm91bmRpbmdfY29uZmlnGAogASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWcSFwoPc291cmNlX2N1cnJlbmN5GAsgASgJSgQIAxAEIj8KFkNyZWF0ZUdyb3VwQnV5UmVzcG9uc2USJQoJZ3JvdXBfYnV5GAEgASgLMhIuYnV5Z28udjEuR3JvdXBCdXkiPQoUTGlzdEdyb3VwQnV5c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiWAoVTGlzdEdyb3VwQnV5c1Jlc3BvbnNlEiYKCmdyb3VwX2J1eXMYASADKAsyEi5idXlnby52MS5Hcm91cEJ1eRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiKgoSR2V0R3JvdXBCdXlSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCSJhChNHZXRHcm91cEJ1eVJlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5EiMKCHByb2R1Y3RzGAIgAygLMhEuYnV5Z28udjEuUHJvZHVjdCLIAgoFT3JkZXISCgoCaWQYASABKAkSFAoMZ3JvdXBfYnV5X2lkGAIgASgJEg8KB3VzZXJfaWQYAyABKAkSFAoMdG90YWxfYW1vdW50GAQgASgDEjUKDnBheW1lbnRfc3RhdHVzGAUgASgOMh0uYnV5Z28udjEuTGVnYWN5UGF5bWVudFN0YXR1cxIrCgxwYXltZW50X2luZm8YBiABKAsyFS5idXlnby52MS5QYXltZW50SW5mbxIUCgxjb250YWN0X2luZm8YByABKAkSGAoQc2hpcHBpbmdfYWRkcmVzcxgIIAEoCRIMCgRub3RlGAwgASgJEiIKBWl0ZW1zGAkgAygLMhMuYnV5Z28udjEuT3JkZXJJdGVtEhoKEnNoaXBwaW5nX21ldGhvZF9pZBgKIAEoCRIUCgxzaGlwcGluZ19mZWUYCyABKAMisQEKCU9yZGVySXRlbRIKCgJpZBgBIAEoCRISCgpwcm9kdWN0X2lkGAIgASgJEg8KB3NwZWNfaWQYAyABKAkSEAoIcXVhbnRpdHkYBCABKAUSKQoGc3RhdHVzGAUgASgOMhkuYnV5Z28udjEuT3JkZXJJdGVtU3RhdHVzEhQKDHByb2R1Y3RfbmFtZRgGIAEoCRIRCglzcGVjX25hbWUYByABKAkSDQoFcHJpY2UYCCABKAMicQoLUGF5bWVudEluZm8SDgoGbWV0aG9kGAEgASgJEhUKDWFjY291bnRfbGFzdDUYAiABKAkSKwoHcGFpZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGYW1vdW50GAQgASgDIq4BChJDcmVhdGVPcmRlclJlcXVlc3QSFAoMZ3JvdXBfYnV5X2lkGAEgASgJEigKBWl0ZW1zGAIgAygLMhkuYnV5Z28udjEuQ3JlYXRlT3JkZXJJdGVtEhQKDGNvbnRhY3RfaW5mbxgDIAEoCRIYChBzaGlwcGluZ19hZGRyZXNzGAQgASgJEhoKEnNoaXBwaW5nX21ldGhvZF9pZBgFIAEoCRIMCgRub3RlGAYgASgJIpkDChVVcGRhdGVHcm91cEJ1eVJlcXVlc3QSFAoMZ3JvdXBfYnV5X2lkGAEgASgJEigKBnN0YXR1cxgCIAEoDjIYLmJ1eWdvLnYxLkdyb3VwQnV5U3RhdHVzEg0KBXRpdGxlGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEiMKCHByb2R1Y3RzGAUgAygLMhEuYnV5Z28udjEuUHJvZHVjdBIXCg9jb3Zlcl9pbWFnZV91cmwYBiABKAkSLAoIZGVhZGxpbmUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWV4Y2hhbmdlX3JhdGUYDCABKAESMQoPcm91bmRpbmdfY29uZmlnGA0gASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWcSFwoPc291cmNlX2N1cnJlbmN5GA4gASgJEjIKEHNoaXBwaW5nX2NvbmZpZ3MYCiADKAsyGC5idXlnby52MS5TaGlwcGluZ0NvbmZpZxITCgttYW5hZ2VyX2lkcxgLIAMoCUoECAgQCSI/ChZVcGRhdGVHcm91cEJ1eVJlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5IqgBChFBZGRQcm9kdWN0UmVxdWVzdBIUCgxncm91cF9idXlfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIWCg5wcmljZV9vcmlnaW5hbBgDIAEoAxIVCg1leGNoYW5nZV9yYXRlGAQgASgBEjEKD3JvdW5kaW5nX2NvbmZpZxgFIAEoCzIYLmJ1eWdvLnYxLlJvdW5kaW5nQ29uZmlnEg0KBXNwZWNzGAYgAygJIjgKEkFkZFByb2R1Y3RSZXNwb25zZRIiCgdwcm9kdWN0GAEgASgLMhEuYnV5Z28udjEuUHJvZHVjdCI4CghDYXRlZ29yeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnNwZWNfbmFtZXMYAyADKAkiOQoVQ3JlYXRlQ2F0ZWdvcnlSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKc3BlY19uYW1lcxgCIAMoCSI+ChZDcmVhdGVDYXRlZ29yeVJlc3BvbnNlEiQKCGNhdGVnb3J5GAEgASgLMhIuYnV5Z28udjEuQ2F0ZWdvcnkiFwoVTGlzdENhdGVnb3JpZXNSZXF1ZXN0IkAKFkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USJgoKY2F0ZWdvcmllcxgBIAMoCzISLmJ1eWdvLnYxLkNhdGVnb3J5IjEKGUxpc3RHcm91cEJ1eU9yZGVyc1JlcXVlc3QSFAoMZ3JvdXBfYnV5X2lkGAEgASgJIj0KGkxpc3RHcm91cEJ1eU9yZGVyc1Jlc3BvbnNlEh8KBm9yZGVycxgBIAMoCzIPLmJ1eWdvLnYxLk9yZGVyIkQKG0xpc3RNYW5hZ2VyR3JvdXBCdXlzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJfChxMaXN0TWFuYWdlckdyb3VwQnV5c1Jlc3BvbnNlEiYKCmdyb3VwX2J1eXMYASADKAsyEi5idXlnby52MS5Hcm91cEJ1eRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkicwoPQ3JlYXRlT3JkZXJJdGVtEhIKCnByb2R1Y3RfaWQYASABKAkSDwoHc3BlY19pZBgCIAEoCRIQCghxdWFudGl0eRgDIAEoBRIpCgZzdGF0dXMYBCABKA4yGS5idXlnby52MS5PcmRlckl0ZW1TdGF0dXMiJwoTQ3JlYXRlT3JkZXJSZXNwb25zZRIQCghvcmRlcl9pZBgBIAEoCSImChJDYW5jZWxPcmRlclJlcXVlc3QSEAoIb3JkZXJfaWQYASABKAkiUgoTQ2FuY2VsT3JkZXJSZXNwb25zZRIQCghvcmRlcl9pZBgBIAEoCRIpCgZzdGF0dXMYAiABKA4yGS5idXlnby52MS5PcmRlckl0ZW1TdGF0dXMiMQoZR2V0TXlHcm91cEJ1eU9yZGVyUmVxdWVzdBIUCgxncm91cF9idXlfaWQYASABKAkiPAoaR2V0TXlHcm91cEJ1eU9yZGVyUmVzcG9uc2USHgoFb3JkZXIYASABKAsyDy5idXlnby52MS5PcmRlciJeChJVcGRhdGVPcmRlclJlcXVlc3QSEAoIb3JkZXJfaWQYASABKAkSKAoFaXRlbXMYAiADKAsyGS5idXlnby52MS5DcmVhdGVPcmRlckl0ZW0SDAoEbm90ZRgDIAEoCSI1ChNVcGRhdGVPcmRlclJlc3BvbnNlEh4KBW9yZGVyGAEgASgLMg8uYnV5Z28udjEuT3JkZXIiwAEKGFVwZGF0ZVBheW1lbnRJbmZvUmVxdWVzdBIQCghvcmRlcl9pZBgBIAEoCRIOCgZtZXRob2QYAiABKAkSFQoNYWNjb3VudF9sYXN0NRgDIAEoCRIUCgxjb250YWN0X2luZm8YBCABKAkSGAoQc2hpcHBpbmdfYWRkcmVzcxgFIAEoCRIrCgdwYWlkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhbW91bnQYByABKAMiOwoZVXBkYXRlUGF5bWVudEluZm9SZXNwb25zZRIeCgVvcmRlchgBIAEoCzIPLmJ1eWdvLnYxLk9yZGVyIhQKEkdldE15T3JkZXJzUmVxdWVzdCI2ChNHZXRNeU9yZGVyc1Jlc3BvbnNlEh8KBm9yZGVycxgBIAMoCzIPLmJ1eWdvLnYxLk9yZGVyIoIBChhCYXRjaFVwZGF0ZVN0YXR1c1JlcXVlc3QSFAoMZ3JvdXBfYnV5X2lkGAEgASgJEg8KB3NwZWNfaWQYAiABKAkSMAoNdGFyZ2V0X3N0YXR1cxgDIAEoDjIZLmJ1eWdvLnYxLk9yZGVySXRlbVN0YXR1cxINCgVjb3VudBgEIAEoBSJNChlCYXRjaFVwZGF0ZVN0YXR1c1Jlc3BvbnNlEhUKDXVwZGF0ZWRfY291bnQYASABKAUSGQoRdXBkYXRlZF9vcmRlcl9pZHMYAiADKAkiWAoVQ29uZmlybVBheW1lbnRSZXF1ZXN0EhAKCG9yZGVyX2lkGAEgASgJEi0KBnN0YXR1cxgCIAEoDjIdLmJ1eWdvLnYxLkxlZ2FjeVBheW1lbnRTdGF0dXMiWQoWQ29uZmlybVBheW1lbnRSZXNwb25zZRIQCghvcmRlcl9pZBgBIAEoCRItCgZzdGF0dXMYAiABKA4yHS5idXlnby52MS5MZWdhY3lQYXltZW50U3RhdHVzIo0BChpDcmVhdGVQcmljZVRlbXBsYXRlUmVxdWVzdBIMCgRuYW1lGAEgASgJEhcKD3NvdXJjZV9jdXJyZW5jeRgCIAEoCRIVCg1leGNoYW5nZV9yYXRlGAMgASgBEjEKD3JvdW5kaW5nX2NvbmZpZxgEIAEoCzIYLmJ1eWdvLnYxLlJvdW5kaW5nQ29uZmlnIkgKG0NyZWF0ZVByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiGwoZTGlzdFByaWNlVGVtcGxhdGVzUmVxdWVzdCJIChpMaXN0UHJpY2VUZW1wbGF0ZXNSZXNwb25zZRIqCgl0ZW1wbGF0ZXMYASADKAsyFy5idXlnby52MS5QcmljZVRlbXBsYXRlIi4KF0dldFByaWNlVGVtcGxhdGVSZXF1ZXN0EhMKC3RlbXBsYXRlX2lkGAEgASgJIkUKGEdldFByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiogEKGlVwZGF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0EhMKC3RlbXBsYXRlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPc291cmNlX2N1cnJlbmN5GAMgASgJEhUKDWV4Y2hhbmdlX3JhdGUYBCABKAESMQoPcm91bmRpbmdfY29uZmlnGAUgASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWciSAobVXBkYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEikKCHRlbXBsYXRlGAEgASgLMhcuYnV5Z28udjEuUHJpY2VUZW1wbGF0ZSIxChpEZWxldGVQcmljZVRlbXBsYXRlUmVxdWVzdBITCgt0ZW1wbGF0ZV9pZBgBIAEoCSIyChtEZWxldGVQcmljZVRlbXBsYXRlUmVzcG9uc2USEwoLdGVtcGxhdGVfaWQYASABKAkqpgEKDkdyb3VwQnV5U3RhdHVzEiAKHEdST1VQX0JVWV9TVEFUVVNfVU5TUEVDSUZJRUQQABIaChZHUk9VUF9CVVlfU1RBVFVTX0RSQUZUEAESGwoXR1JPVVBfQlVZX1NUQVRVU19BQ1RJVkUQAhIaChZHUk9VUF9CVVlfU1RBVFVTX0VOREVEEAMSHQoZR1JPVVBfQlVZX1NUQVRVU19BUkNISVZFRBAEKqYCCg9PcmRlckl0ZW1TdGF0dXMSIQodT1JERVJfSVRFTV9TVEFUVVNfVU5TUEVDSUZJRUQQABIfChtPUkRFUl9JVEVNX1NUQVRVU19VTk9SREVSRUQQARIdChlPUkRFUl9JVEVNX1NUQVRVU19PUkRFUkVEEAISJgoiT1JERVJfSVRFTV9TVEFUVVNfQVJSSVZFRF9PVkVSU0VBUxADEiYKIk9SREVSX0lURU1fU1RBVFVTX0FSUklWRURfRE9NRVNUSUMQBBImCiJPUkRFUl9JVEVNX1NUQVRVU19SRUFEWV9GT1JfUElDS1VQEAUSGgoWT1JERVJfSVRFTV9TVEFUVVNfU0VOVBAGEhwKGE9SREVSX0lURU1fU1RBVFVTX0ZBSUxFRBAHKssBChNMZWdhY3lQYXltZW50U3RhdHVzEiUKIUxFR0FDWV9QQVlNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0xFR0FDWV9QQVlNRU5UX1NUQVRVU19VTlNFVBABEiMKH0xFR0FDWV9QQVlNRU5UX1NUQVRVU19TVUJNSVRURUQQAhIjCh9MRUdBQ1lfUEFZTUVOVF9TVEFUVVNfQ09ORklSTUVEEAMSIgoeTEVHQUNZX1BBWU1FTlRfU1RBVFVTX1JFSkVDVEVEEAQqgQEKDlJvdW5kaW5nTWV0aG9kEh8KG1JPVU5ESU5HX01FVEhPRF9VTlNQRUNJRklFRBAAEhkKFVJPVU5ESU5HX01FVEhPRF9GTE9PUhABEhgKFFJPVU5ESU5HX01FVEhPRF9DRUlMEAISGQoVUk9VTkRJTkdfTUVUSE9EX1JPVU5EEAMqgwEKDFNoaXBwaW5nVHlwZRIdChlTSElQUElOR19UWVBFX1VOU1BFQ0lGSUVEEAASGgoWU0hJUFBJTkdfVFlQRV9ERUxJVkVSWRABEh4KGlNISVBQSU5HX1RZUEVfU1RPUkVfUElDS1VQEAISGAoUU0hJUFBJTkdfVFlQRV9NRUVUVVAQAzKeDwoPR3JvdXBCdXlTZXJ2aWNlElMKDkNyZWF0ZUdyb3VwQnV5Eh8uYnV5Z28udjEuQ3JlYXRlR3JvdXBCdXlSZXF1ZXN0GiAuYnV5Z28udjEuQ3JlYXRlR3JvdXBCdXlSZXNwb25zZRJQCg1MaXN0R3JvdXBCdXlzEh4uYnV5Z28udjEuTGlzdEdyb3VwQnV5c1JlcXVlc3QaHy5idXlnby52MS5MaXN0R3JvdXBCdXlzUmVzcG9uc2USZQoUTGlzdE1hbmFnZXJHcm91cEJ1eXMSJS5idXlnby52MS5MaXN0TWFuYWdlckdyb3VwQnV5c1JlcXVlc3QaJi5idXlnby52MS5MaXN0TWFuYWdlckdyb3VwQnV5c1Jlc3BvbnNlEkoKC0dldEdyb3VwQnV5EhwuYnV5Z28udjEuR2V0R3JvdXBCdXlSZXF1ZXN0Gh0uYnV5Z28udjEuR2V0R3JvdXBCdXlSZXNwb25zZRJTCg5VcGRhdGVHcm91cEJ1eRIfLmJ1eWdvLnYxLlVwZGF0ZUdyb3VwQnV5UmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZUdyb3VwQnV5UmVzcG9uc2USRwoKQWRkUHJvZHVjdBIbLmJ1eWdvLnYxLkFkZFByb2R1Y3RSZXF1ZXN0GhwuYnV5Z28udjEuQWRkUHJvZHVjdFJlc3BvbnNlElMKDkNyZWF0ZUNhdGVnb3J5Eh8uYnV5Z28udjEuQ3JlYXRlQ2F0ZWdvcnlSZXF1ZXN0GiAuYnV5Z28udjEuQ3JlYXRlQ2F0ZWdvcnlSZXNwb25zZRJTCg5MaXN0Q2F0ZWdvcmllcxIfLmJ1eWdvLnYxLkxpc3RDYXRlZ29yaWVzUmVxdWVzdBogLmJ1eWdvLnYxLkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USSgoLQ3JlYXRlT3JkZXISHC5idXlnby52MS5DcmVhdGVPcmRlclJlcXVlc3QaHS5idXlnby52MS5DcmVhdGVPcmRlclJlc3BvbnNlEkoKC0NhbmNlbE9yZGVyEhwuYnV5Z28udjEuQ2FuY2VsT3JkZXJSZXF1ZXN0Gh0uYnV5Z28udjEuQ2FuY2VsT3JkZXJSZXNwb25zZRJfChJHZXRNeUdyb3VwQnV5T3JkZXISIy5idXlnby52MS5HZXRNeUdyb3VwQnV5T3JkZXJSZXF1ZXN0GiQuYnV5Z28udjEuR2V0TXlHcm91cEJ1eU9yZGVyUmVzcG9uc2USSgoLVXBkYXRlT3JkZXISHC5idXlnby52MS5VcGRhdGVPcmRlclJlcXVlc3QaHS5idXlnby52MS5VcGRhdGVPcmRlclJlc3BvbnNlElwKEVVwZGF0ZVBheW1lbnRJbmZvEiIuYnV5Z28udjEuVXBkYXRlUGF5bWVudEluZm9SZXF1ZXN0GiMuYnV5Z28udjEuVXBkYXRlUGF5bWVudEluZm9SZXNwb25zZRJKCgtHZXRNeU9yZGVycxIcLmJ1eWdvLnYxLkdldE15T3JkZXJzUmVxdWVzdBodLmJ1eWdvLnYxLkdldE15T3JkZXJzUmVzcG9uc2USXAoRQmF0Y2hVcGRhdGVTdGF0dXMSIi5idXlnby52MS5CYXRjaFVwZGF0ZVN0YXR1c1JlcXVlc3QaIy5idXlnby52MS5CYXRjaFVwZGF0ZVN0YXR1c1Jlc3BvbnNlElMKDkNvbmZpcm1QYXltZW50Eh8uYnV5Z28udjEuQ29uZmlybVBheW1lbnRSZXF1ZXN0GiAuYnV5Z28udjEuQ29uZmlybVBheW1lbnRSZXNwb25zZRJfChJMaXN0R3JvdXBCdXlPcmRlcnMSIy5idXlnby52MS5MaXN0R3JvdXBCdXlPcmRlcnNSZXF1ZXN0GiQuYnV5Z28udjEuTGlzdEdyb3VwQnV5T3JkZXJzUmVzcG9uc2USYgoTQ3JlYXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLkNyZWF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuQ3JlYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEl8KEkxpc3RQcmljZVRlbXBsYXRlcxIjLmJ1eWdvLnYxLkxpc3RQcmljZVRlbXBsYXRlc1JlcXVlc3QaJC5idXlnby52MS5MaXN0UHJpY2VUZW1wbGF0ZXNSZXNwb25zZRJZChBHZXRQcmljZVRlbXBsYXRlEiEuYnV5Z28udjEuR2V0UHJpY2VUZW1wbGF0ZVJlcXVlc3QaIi5idXlnby52MS5HZXRQcmljZVRlbXBsYXRlUmVzcG9uc2USYgoTVXBkYXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLlVwZGF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuVXBkYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEmIKE0RlbGV0ZVByaWNlVGVtcGxhdGUSJC5idXlnby52MS5EZWxldGVQcmljZVRlbXBsYXRlUmVxdWVzdBolLmJ1eWdvLnYxLkRlbGV0ZVByaWNlVGVtcGxhdGVSZXNwb25zZUI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_buygo_v1_common]);
+  fileDesc("ChdidXlnby92MS9ncm91cGJ1eS5wcm90bxIIYnV5Z28udjEiXwoOU2hpcHBpbmdDb25maWcSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIkCgR0eXBlGAMgASgOMhYuYnV5Z28udjEuU2hpcHBpbmdUeXBlEg0KBXByaWNlGAQgASgDIsEDCghHcm91cEJ1eRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIXCg9jb3Zlcl9pbWFnZV91cmwYBCABKAkSKAoGc3RhdHVzGAUgASgOMhguYnV5Z28udjEuR3JvdXBCdXlTdGF0dXMSFQoNZXhjaGFuZ2VfcmF0ZRgNIAEoARIxCg9yb3VuZGluZ19jb25maWcYDiABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZxIXCg9zb3VyY2VfY3VycmVuY3kYDyABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZGVhZGxpbmUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiIKB2NyZWF0b3IYCCABKAsyES5idXlnby52MS5Vc2VyUmVmEiMKCG1hbmFnZXJzGAkgAygLMhEuYnV5Z28udjEuVXNlclJlZhIyChBzaGlwcGluZ19jb25maWdzGAwgAygLMhguYnV5Z28udjEuU2hpcHBpbmdDb25maWdKBAgKEAsilAIKB1Byb2R1Y3QSCgoCaWQYASABKAkSFAoMZ3JvdXBfYnV5X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEQoJaW1hZ2VfdXJsGAUgASgJEhYKDnByaWNlX29yaWdpbmFsGAYgASgDEhUKDWV4Y2hhbmdlX3JhdGUYByABKAESMQoPcm91bmRpbmdfY29uZmlnGAggASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWcSEwoLcHJpY2VfZmluYWwYCSABKAMSFAoMbWF4X3F1YW50aXR5GAogASgFEiQKBXNwZWNzGAsgAygLMhUuYnV5Z28udjEuUHJvZHVjdFNwZWMiSQoOUm91bmRpbmdDb25maWcSKAoGbWV0aG9kGAEgASgOMhguYnV5Z28udjEuUm91bmRpbmdNZXRob2QSDQoFZGlnaXQYAiABKAUijAEKDVByaWNlVGVtcGxhdGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIXCg9zb3VyY2VfY3VycmVuY3kYAyABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgEIAEoARIxCg9yb3VuZGluZ19jb25maWcYBSABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZyInCgtQcm9kdWN0U3BlYxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJItkCChVDcmVhdGVHcm91cEJ1eVJlcXVlc3QSDQoFdGl0bGUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSIwoIcHJvZHVjdHMYBCADKAsyES5idXlnby52MS5Qcm9kdWN0EhcKD2NvdmVyX2ltYWdlX3VybBgFIAEoCRIsCghkZWFkbGluZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoQc2hpcHBpbmdfY29uZmlncxgHIAMoCzIYLmJ1eWdvLnYxLlNoaXBwaW5nQ29uZmlnEhMKC21hbmFnZXJfaWRzGAggAygJEhUKDWV4Y2hhbmdlX3JhdGUYCSABKAESMQoPcm91bmRpbmdfY29uZmlnGAogASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWcSFwoPc291cmNlX2N1cnJlbmN5GAsgASgJSgQIAxAEIj8KFkNyZWF0ZUdyb3VwQnV5UmVzcG9uc2USJQoJZ3JvdXBfYnV5GAEgASgLMhIuYnV5Z28udjEuR3JvdXBCdXkiPQoUTGlzdEdyb3VwQnV5c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiWAoVTGlzdEdyb3VwQnV5c1Jlc3BvbnNlEiYKCmdyb3VwX2J1eXMYASADKAsyEi5idXlnby52MS5Hcm91cEJ1eRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiKgoSR2V0R3JvdXBCdXlSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCSJhChNHZXRHcm91cEJ1eVJlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5EiMKCHByb2R1Y3RzGAIgAygLMhEuYnV5Z28udjEuUHJvZHVjdCKZAwoVVXBkYXRlR3JvdXBCdXlSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIoCgZzdGF0dXMYAiABKA4yGC5idXlnby52MS5Hcm91cEJ1eVN0YXR1cxINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIjCghwcm9kdWN0cxgFIAMoCzIRLmJ1eWdvLnYxLlByb2R1Y3QSFwoPY292ZXJfaW1hZ2VfdXJsGAYgASgJEiwKCGRlYWRsaW5lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1leGNoYW5nZV9yYXRlGAwgASgBEjEKD3JvdW5kaW5nX2NvbmZpZxgNIAEoCzIYLmJ1eWdvLnYxLlJvdW5kaW5nQ29uZmlnEhcKD3NvdXJjZV9jdXJyZW5jeRgOIAEoCRIyChBzaGlwcGluZ19jb25maWdzGAogAygLMhguYnV5Z28udjEuU2hpcHBpbmdDb25maWcSEwoLbWFuYWdlcl9pZHMYCyADKAlKBAgIEAkiPwoWVXBkYXRlR3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eSKoAQoRQWRkUHJvZHVjdFJlcXVlc3QSFAoMZ3JvdXBfYnV5X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFgoOcHJpY2Vfb3JpZ2luYWwYAyABKAMSFQoNZXhjaGFuZ2VfcmF0ZRgEIAEoARIxCg9yb3VuZGluZ19jb25maWcYBSABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZxINCgVzcGVjcxgGIAMoCSI4ChJBZGRQcm9kdWN0UmVzcG9uc2USIgoHcHJvZHVjdBgBIAEoCzIRLmJ1eWdvLnYxLlByb2R1Y3QiOAoIQ2F0ZWdvcnkSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzcGVjX25hbWVzGAMgAygJIjkKFUNyZWF0ZUNhdGVnb3J5UmVxdWVzdBIMCgRuYW1lGAEgASgJEhIKCnNwZWNfbmFtZXMYAiADKAkiPgoWQ3JlYXRlQ2F0ZWdvcnlSZXNwb25zZRIkCghjYXRlZ29yeRgBIAEoCzISLmJ1eWdvLnYxLkNhdGVnb3J5IhcKFUxpc3RDYXRlZ29yaWVzUmVxdWVzdCJAChZMaXN0Q2F0ZWdvcmllc1Jlc3BvbnNlEiYKCmNhdGVnb3JpZXMYASADKAsyEi5idXlnby52MS5DYXRlZ29yeSJEChtMaXN0TWFuYWdlckdyb3VwQnV5c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkiXwocTGlzdE1hbmFnZXJHcm91cEJ1eXNSZXNwb25zZRImCgpncm91cF9idXlzGAEgAygLMhIuYnV5Z28udjEuR3JvdXBCdXkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIo0BChpDcmVhdGVQcmljZVRlbXBsYXRlUmVxdWVzdBIMCgRuYW1lGAEgASgJEhcKD3NvdXJjZV9jdXJyZW5jeRgCIAEoCRIVCg1leGNoYW5nZV9yYXRlGAMgASgBEjEKD3JvdW5kaW5nX2NvbmZpZxgEIAEoCzIYLmJ1eWdvLnYxLlJvdW5kaW5nQ29uZmlnIkgKG0NyZWF0ZVByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiGwoZTGlzdFByaWNlVGVtcGxhdGVzUmVxdWVzdCJIChpMaXN0UHJpY2VUZW1wbGF0ZXNSZXNwb25zZRIqCgl0ZW1wbGF0ZXMYASADKAsyFy5idXlnby52MS5QcmljZVRlbXBsYXRlIi4KF0dldFByaWNlVGVtcGxhdGVSZXF1ZXN0EhMKC3RlbXBsYXRlX2lkGAEgASgJIkUKGEdldFByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiogEKGlVwZGF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0EhMKC3RlbXBsYXRlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPc291cmNlX2N1cnJlbmN5GAMgASgJEhUKDWV4Y2hhbmdlX3JhdGUYBCABKAESMQoPcm91bmRpbmdfY29uZmlnGAUgASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWciSAobVXBkYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEikKCHRlbXBsYXRlGAEgASgLMhcuYnV5Z28udjEuUHJpY2VUZW1wbGF0ZSIxChpEZWxldGVQcmljZVRlbXBsYXRlUmVxdWVzdBITCgt0ZW1wbGF0ZV9pZBgBIAEoCSIyChtEZWxldGVQcmljZVRlbXBsYXRlUmVzcG9uc2USEwoLdGVtcGxhdGVfaWQYASABKAkqpgEKDkdyb3VwQnV5U3RhdHVzEiAKHEdST1VQX0JVWV9TVEFUVVNfVU5TUEVDSUZJRUQQABIaChZHUk9VUF9CVVlfU1RBVFVTX0RSQUZUEAESGwoXR1JPVVBfQlVZX1NUQVRVU19BQ1RJVkUQAhIaChZHUk9VUF9CVVlfU1RBVFVTX0VOREVEEAMSHQoZR1JPVVBfQlVZX1NUQVRVU19BUkNISVZFRBAEKssBChNMZWdhY3lQYXltZW50U3RhdHVzEiUKIUxFR0FDWV9QQVlNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0xFR0FDWV9QQVlNRU5UX1NUQVRVU19VTlNFVBABEiMKH0xFR0FDWV9QQVlNRU5UX1NUQVRVU19TVUJNSVRURUQQAhIjCh9MRUdBQ1lfUEFZTUVOVF9TVEFUVVNfQ09ORklSTUVEEAMSIgoeTEVHQUNZX1BBWU1FTlRfU1RBVFVTX1JFSkVDVEVEEAQqgQEKDlJvdW5kaW5nTWV0aG9kEh8KG1JPVU5ESU5HX01FVEhPRF9VTlNQRUNJRklFRBAAEhkKFVJPVU5ESU5HX01FVEhPRF9GTE9PUhABEhgKFFJPVU5ESU5HX01FVEhPRF9DRUlMEAISGQoVUk9VTkRJTkdfTUVUSE9EX1JPVU5EEAMqgwEKDFNoaXBwaW5nVHlwZRIdChlTSElQUElOR19UWVBFX1VOU1BFQ0lGSUVEEAASGgoWU0hJUFBJTkdfVFlQRV9ERUxJVkVSWRABEh4KGlNISVBQSU5HX1RZUEVfU1RPUkVfUElDS1VQEAISGAoUU0hJUFBJTkdfVFlQRV9NRUVUVVAQAzKbCQoPR3JvdXBCdXlTZXJ2aWNlElMKDkNyZWF0ZUdyb3VwQnV5Eh8uYnV5Z28udjEuQ3JlYXRlR3JvdXBCdXlSZXF1ZXN0GiAuYnV5Z28udjEuQ3JlYXRlR3JvdXBCdXlSZXNwb25zZRJQCg1MaXN0R3JvdXBCdXlzEh4uYnV5Z28udjEuTGlzdEdyb3VwQnV5c1JlcXVlc3QaHy5idXlnby52MS5MaXN0R3JvdXBCdXlzUmVzcG9uc2USZQoUTGlzdE1hbmFnZXJHcm91cEJ1eXMSJS5idXlnby52MS5MaXN0TWFuYWdlckdyb3VwQnV5c1JlcXVlc3QaJi5idXlnby52MS5MaXN0TWFuYWdlckdyb3VwQnV5c1Jlc3BvbnNlEkoKC0dldEdyb3VwQnV5EhwuYnV5Z28udjEuR2V0R3JvdXBCdXlSZXF1ZXN0Gh0uYnV5Z28udjEuR2V0R3JvdXBCdXlSZXNwb25zZRJTCg5VcGRhdGVHcm91cEJ1eRIfLmJ1eWdvLnYxLlVwZGF0ZUdyb3VwQnV5UmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZUdyb3VwQnV5UmVzcG9uc2USRwoKQWRkUHJvZHVjdBIbLmJ1eWdvLnYxLkFkZFByb2R1Y3RSZXF1ZXN0GhwuYnV5Z28udjEuQWRkUHJvZHVjdFJlc3BvbnNlElMKDkNyZWF0ZUNhdGVnb3J5Eh8uYnV5Z28udjEuQ3JlYXRlQ2F0ZWdvcnlSZXF1ZXN0GiAuYnV5Z28udjEuQ3JlYXRlQ2F0ZWdvcnlSZXNwb25zZRJTCg5MaXN0Q2F0ZWdvcmllcxIfLmJ1eWdvLnYxLkxpc3RDYXRlZ29yaWVzUmVxdWVzdBogLmJ1eWdvLnYxLkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USYgoTQ3JlYXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLkNyZWF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuQ3JlYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEl8KEkxpc3RQcmljZVRlbXBsYXRlcxIjLmJ1eWdvLnYxLkxpc3RQcmljZVRlbXBsYXRlc1JlcXVlc3QaJC5idXlnby52MS5MaXN0UHJpY2VUZW1wbGF0ZXNSZXNwb25zZRJZChBHZXRQcmljZVRlbXBsYXRlEiEuYnV5Z28udjEuR2V0UHJpY2VUZW1wbGF0ZVJlcXVlc3QaIi5idXlnby52MS5HZXRQcmljZVRlbXBsYXRlUmVzcG9uc2USYgoTVXBkYXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLlVwZGF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuVXBkYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEmIKE0RlbGV0ZVByaWNlVGVtcGxhdGUSJC5idXlnby52MS5EZWxldGVQcmljZVRlbXBsYXRlUmVxdWVzdBolLmJ1eWdvLnYxLkRlbGV0ZVByaWNlVGVtcGxhdGVSZXNwb25zZUI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_buygo_v1_common]);
 
 /**
  * ShippingConfig defines a shipping option with its pricing.
@@ -466,224 +466,6 @@ export const GetGroupBuyResponseSchema: GenMessage<GetGroupBuyResponse> = /*@__P
   messageDesc(file_buygo_v1_groupbuy, 11);
 
 /**
- * Order represents a user's order within a group buy.
- *
- * @generated from message buygo.v1.Order
- */
-export type Order = Message<"buygo.v1.Order"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string group_buy_id = 2;
-   */
-  groupBuyId: string;
-
-  /**
-   * @generated from field: string user_id = 3;
-   */
-  userId: string;
-
-  /**
-   * Total amount in target currency (smallest unit).
-   *
-   * @generated from field: int64 total_amount = 4;
-   */
-  totalAmount: bigint;
-
-  /**
-   * @generated from field: buygo.v1.LegacyPaymentStatus payment_status = 5;
-   */
-  paymentStatus: LegacyPaymentStatus;
-
-  /**
-   * @generated from field: buygo.v1.PaymentInfo payment_info = 6;
-   */
-  paymentInfo?: PaymentInfo | undefined;
-
-  /**
-   * Sensitive fields — only visible to order owner and managers.
-   *
-   * @generated from field: string contact_info = 7;
-   */
-  contactInfo: string;
-
-  /**
-   * @generated from field: string shipping_address = 8;
-   */
-  shippingAddress: string;
-
-  /**
-   * @generated from field: string note = 12;
-   */
-  note: string;
-
-  /**
-   * @generated from field: repeated buygo.v1.OrderItem items = 9;
-   */
-  items: OrderItem[];
-
-  /**
-   * @generated from field: string shipping_method_id = 10;
-   */
-  shippingMethodId: string;
-
-  /**
-   * @generated from field: int64 shipping_fee = 11;
-   */
-  shippingFee: bigint;
-};
-
-/**
- * Describes the message buygo.v1.Order.
- * Use `create(OrderSchema)` to create a new message.
- */
-export const OrderSchema: GenMessage<Order> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 12);
-
-/**
- * OrderItem represents a single line item in an order.
- *
- * @generated from message buygo.v1.OrderItem
- */
-export type OrderItem = Message<"buygo.v1.OrderItem"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string product_id = 2;
-   */
-  productId: string;
-
-  /**
-   * @generated from field: string spec_id = 3;
-   */
-  specId: string;
-
-  /**
-   * @generated from field: int32 quantity = 4;
-   */
-  quantity: number;
-
-  /**
-   * @generated from field: buygo.v1.OrderItemStatus status = 5;
-   */
-  status: OrderItemStatus;
-
-  /**
-   * Snapshot fields — captured at order time for display consistency.
-   *
-   * @generated from field: string product_name = 6;
-   */
-  productName: string;
-
-  /**
-   * @generated from field: string spec_name = 7;
-   */
-  specName: string;
-
-  /**
-   * Unit price at the time of order.
-   *
-   * @generated from field: int64 price = 8;
-   */
-  price: bigint;
-};
-
-/**
- * Describes the message buygo.v1.OrderItem.
- * Use `create(OrderItemSchema)` to create a new message.
- */
-export const OrderItemSchema: GenMessage<OrderItem> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 13);
-
-/**
- * PaymentInfo contains the payment proof submitted by the user.
- *
- * @generated from message buygo.v1.PaymentInfo
- */
-export type PaymentInfo = Message<"buygo.v1.PaymentInfo"> & {
-  /**
-   * Payment method description (e.g. "bank transfer", "LINE Pay").
-   *
-   * @generated from field: string method = 1;
-   */
-  method: string;
-
-  /**
-   * Last 5 digits of the payment account for verification.
-   *
-   * @generated from field: string account_last5 = 2;
-   */
-  accountLast5: string;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp paid_at = 3;
-   */
-  paidAt?: Timestamp | undefined;
-
-  /**
-   * Payment amount in target currency (smallest unit).
-   *
-   * @generated from field: int64 amount = 4;
-   */
-  amount: bigint;
-};
-
-/**
- * Describes the message buygo.v1.PaymentInfo.
- * Use `create(PaymentInfoSchema)` to create a new message.
- */
-export const PaymentInfoSchema: GenMessage<PaymentInfo> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 14);
-
-/**
- * @generated from message buygo.v1.CreateOrderRequest
- */
-export type CreateOrderRequest = Message<"buygo.v1.CreateOrderRequest"> & {
-  /**
-   * @generated from field: string group_buy_id = 1;
-   */
-  groupBuyId: string;
-
-  /**
-   * @generated from field: repeated buygo.v1.CreateOrderItem items = 2;
-   */
-  items: CreateOrderItem[];
-
-  /**
-   * @generated from field: string contact_info = 3;
-   */
-  contactInfo: string;
-
-  /**
-   * @generated from field: string shipping_address = 4;
-   */
-  shippingAddress: string;
-
-  /**
-   * @generated from field: string shipping_method_id = 5;
-   */
-  shippingMethodId: string;
-
-  /**
-   * @generated from field: string note = 6;
-   */
-  note: string;
-};
-
-/**
- * Describes the message buygo.v1.CreateOrderRequest.
- * Use `create(CreateOrderRequestSchema)` to create a new message.
- */
-export const CreateOrderRequestSchema: GenMessage<CreateOrderRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 15);
-
-/**
  * @generated from message buygo.v1.UpdateGroupBuyRequest
  */
 export type UpdateGroupBuyRequest = Message<"buygo.v1.UpdateGroupBuyRequest"> & {
@@ -753,7 +535,7 @@ export type UpdateGroupBuyRequest = Message<"buygo.v1.UpdateGroupBuyRequest"> & 
  * Use `create(UpdateGroupBuyRequestSchema)` to create a new message.
  */
 export const UpdateGroupBuyRequestSchema: GenMessage<UpdateGroupBuyRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 16);
+  messageDesc(file_buygo_v1_groupbuy, 12);
 
 /**
  * @generated from message buygo.v1.UpdateGroupBuyResponse
@@ -770,7 +552,7 @@ export type UpdateGroupBuyResponse = Message<"buygo.v1.UpdateGroupBuyResponse"> 
  * Use `create(UpdateGroupBuyResponseSchema)` to create a new message.
  */
 export const UpdateGroupBuyResponseSchema: GenMessage<UpdateGroupBuyResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 17);
+  messageDesc(file_buygo_v1_groupbuy, 13);
 
 /**
  * @generated from message buygo.v1.AddProductRequest
@@ -814,7 +596,7 @@ export type AddProductRequest = Message<"buygo.v1.AddProductRequest"> & {
  * Use `create(AddProductRequestSchema)` to create a new message.
  */
 export const AddProductRequestSchema: GenMessage<AddProductRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 18);
+  messageDesc(file_buygo_v1_groupbuy, 14);
 
 /**
  * @generated from message buygo.v1.AddProductResponse
@@ -831,7 +613,7 @@ export type AddProductResponse = Message<"buygo.v1.AddProductResponse"> & {
  * Use `create(AddProductResponseSchema)` to create a new message.
  */
 export const AddProductResponseSchema: GenMessage<AddProductResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 19);
+  messageDesc(file_buygo_v1_groupbuy, 15);
 
 /**
  * Category is a product category template with predefined spec names.
@@ -862,7 +644,7 @@ export type Category = Message<"buygo.v1.Category"> & {
  * Use `create(CategorySchema)` to create a new message.
  */
 export const CategorySchema: GenMessage<Category> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 20);
+  messageDesc(file_buygo_v1_groupbuy, 16);
 
 /**
  * @generated from message buygo.v1.CreateCategoryRequest
@@ -884,7 +666,7 @@ export type CreateCategoryRequest = Message<"buygo.v1.CreateCategoryRequest"> & 
  * Use `create(CreateCategoryRequestSchema)` to create a new message.
  */
 export const CreateCategoryRequestSchema: GenMessage<CreateCategoryRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 21);
+  messageDesc(file_buygo_v1_groupbuy, 17);
 
 /**
  * @generated from message buygo.v1.CreateCategoryResponse
@@ -901,7 +683,7 @@ export type CreateCategoryResponse = Message<"buygo.v1.CreateCategoryResponse"> 
  * Use `create(CreateCategoryResponseSchema)` to create a new message.
  */
 export const CreateCategoryResponseSchema: GenMessage<CreateCategoryResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 22);
+  messageDesc(file_buygo_v1_groupbuy, 18);
 
 /**
  * @generated from message buygo.v1.ListCategoriesRequest
@@ -914,7 +696,7 @@ export type ListCategoriesRequest = Message<"buygo.v1.ListCategoriesRequest"> & 
  * Use `create(ListCategoriesRequestSchema)` to create a new message.
  */
 export const ListCategoriesRequestSchema: GenMessage<ListCategoriesRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 23);
+  messageDesc(file_buygo_v1_groupbuy, 19);
 
 /**
  * @generated from message buygo.v1.ListCategoriesResponse
@@ -931,41 +713,7 @@ export type ListCategoriesResponse = Message<"buygo.v1.ListCategoriesResponse"> 
  * Use `create(ListCategoriesResponseSchema)` to create a new message.
  */
 export const ListCategoriesResponseSchema: GenMessage<ListCategoriesResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 24);
-
-/**
- * @generated from message buygo.v1.ListGroupBuyOrdersRequest
- */
-export type ListGroupBuyOrdersRequest = Message<"buygo.v1.ListGroupBuyOrdersRequest"> & {
-  /**
-   * @generated from field: string group_buy_id = 1;
-   */
-  groupBuyId: string;
-};
-
-/**
- * Describes the message buygo.v1.ListGroupBuyOrdersRequest.
- * Use `create(ListGroupBuyOrdersRequestSchema)` to create a new message.
- */
-export const ListGroupBuyOrdersRequestSchema: GenMessage<ListGroupBuyOrdersRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 25);
-
-/**
- * @generated from message buygo.v1.ListGroupBuyOrdersResponse
- */
-export type ListGroupBuyOrdersResponse = Message<"buygo.v1.ListGroupBuyOrdersResponse"> & {
-  /**
-   * @generated from field: repeated buygo.v1.Order orders = 1;
-   */
-  orders: Order[];
-};
-
-/**
- * Describes the message buygo.v1.ListGroupBuyOrdersResponse.
- * Use `create(ListGroupBuyOrdersResponseSchema)` to create a new message.
- */
-export const ListGroupBuyOrdersResponseSchema: GenMessage<ListGroupBuyOrdersResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 26);
+  messageDesc(file_buygo_v1_groupbuy, 20);
 
 /**
  * @generated from message buygo.v1.ListManagerGroupBuysRequest
@@ -987,7 +735,7 @@ export type ListManagerGroupBuysRequest = Message<"buygo.v1.ListManagerGroupBuys
  * Use `create(ListManagerGroupBuysRequestSchema)` to create a new message.
  */
 export const ListManagerGroupBuysRequestSchema: GenMessage<ListManagerGroupBuysRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 27);
+  messageDesc(file_buygo_v1_groupbuy, 21);
 
 /**
  * @generated from message buygo.v1.ListManagerGroupBuysResponse
@@ -1009,387 +757,7 @@ export type ListManagerGroupBuysResponse = Message<"buygo.v1.ListManagerGroupBuy
  * Use `create(ListManagerGroupBuysResponseSchema)` to create a new message.
  */
 export const ListManagerGroupBuysResponseSchema: GenMessage<ListManagerGroupBuysResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 28);
-
-/**
- * CreateOrderItem specifies an item to include when creating or updating an order.
- *
- * @generated from message buygo.v1.CreateOrderItem
- */
-export type CreateOrderItem = Message<"buygo.v1.CreateOrderItem"> & {
-  /**
-   * @generated from field: string product_id = 1;
-   */
-  productId: string;
-
-  /**
-   * @generated from field: string spec_id = 2;
-   */
-  specId: string;
-
-  /**
-   * @generated from field: int32 quantity = 3;
-   */
-  quantity: number;
-
-  /**
-   * @generated from field: buygo.v1.OrderItemStatus status = 4;
-   */
-  status: OrderItemStatus;
-};
-
-/**
- * Describes the message buygo.v1.CreateOrderItem.
- * Use `create(CreateOrderItemSchema)` to create a new message.
- */
-export const CreateOrderItemSchema: GenMessage<CreateOrderItem> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 29);
-
-/**
- * @generated from message buygo.v1.CreateOrderResponse
- */
-export type CreateOrderResponse = Message<"buygo.v1.CreateOrderResponse"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-};
-
-/**
- * Describes the message buygo.v1.CreateOrderResponse.
- * Use `create(CreateOrderResponseSchema)` to create a new message.
- */
-export const CreateOrderResponseSchema: GenMessage<CreateOrderResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 30);
-
-/**
- * @generated from message buygo.v1.CancelOrderRequest
- */
-export type CancelOrderRequest = Message<"buygo.v1.CancelOrderRequest"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-};
-
-/**
- * Describes the message buygo.v1.CancelOrderRequest.
- * Use `create(CancelOrderRequestSchema)` to create a new message.
- */
-export const CancelOrderRequestSchema: GenMessage<CancelOrderRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 31);
-
-/**
- * @generated from message buygo.v1.CancelOrderResponse
- */
-export type CancelOrderResponse = Message<"buygo.v1.CancelOrderResponse"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-
-  /**
-   * @generated from field: buygo.v1.OrderItemStatus status = 2;
-   */
-  status: OrderItemStatus;
-};
-
-/**
- * Describes the message buygo.v1.CancelOrderResponse.
- * Use `create(CancelOrderResponseSchema)` to create a new message.
- */
-export const CancelOrderResponseSchema: GenMessage<CancelOrderResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 32);
-
-/**
- * @generated from message buygo.v1.GetMyGroupBuyOrderRequest
- */
-export type GetMyGroupBuyOrderRequest = Message<"buygo.v1.GetMyGroupBuyOrderRequest"> & {
-  /**
-   * @generated from field: string group_buy_id = 1;
-   */
-  groupBuyId: string;
-};
-
-/**
- * Describes the message buygo.v1.GetMyGroupBuyOrderRequest.
- * Use `create(GetMyGroupBuyOrderRequestSchema)` to create a new message.
- */
-export const GetMyGroupBuyOrderRequestSchema: GenMessage<GetMyGroupBuyOrderRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 33);
-
-/**
- * @generated from message buygo.v1.GetMyGroupBuyOrderResponse
- */
-export type GetMyGroupBuyOrderResponse = Message<"buygo.v1.GetMyGroupBuyOrderResponse"> & {
-  /**
-   * The user's order for this group buy, or null if none exists.
-   *
-   * @generated from field: buygo.v1.Order order = 1;
-   */
-  order?: Order | undefined;
-};
-
-/**
- * Describes the message buygo.v1.GetMyGroupBuyOrderResponse.
- * Use `create(GetMyGroupBuyOrderResponseSchema)` to create a new message.
- */
-export const GetMyGroupBuyOrderResponseSchema: GenMessage<GetMyGroupBuyOrderResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 34);
-
-/**
- * @generated from message buygo.v1.UpdateOrderRequest
- */
-export type UpdateOrderRequest = Message<"buygo.v1.UpdateOrderRequest"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-
-  /**
-   * Full replacement list of order items.
-   *
-   * @generated from field: repeated buygo.v1.CreateOrderItem items = 2;
-   */
-  items: CreateOrderItem[];
-
-  /**
-   * @generated from field: string note = 3;
-   */
-  note: string;
-};
-
-/**
- * Describes the message buygo.v1.UpdateOrderRequest.
- * Use `create(UpdateOrderRequestSchema)` to create a new message.
- */
-export const UpdateOrderRequestSchema: GenMessage<UpdateOrderRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 35);
-
-/**
- * @generated from message buygo.v1.UpdateOrderResponse
- */
-export type UpdateOrderResponse = Message<"buygo.v1.UpdateOrderResponse"> & {
-  /**
-   * @generated from field: buygo.v1.Order order = 1;
-   */
-  order?: Order | undefined;
-};
-
-/**
- * Describes the message buygo.v1.UpdateOrderResponse.
- * Use `create(UpdateOrderResponseSchema)` to create a new message.
- */
-export const UpdateOrderResponseSchema: GenMessage<UpdateOrderResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 36);
-
-/**
- * @generated from message buygo.v1.UpdatePaymentInfoRequest
- */
-export type UpdatePaymentInfoRequest = Message<"buygo.v1.UpdatePaymentInfoRequest"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-
-  /**
-   * @generated from field: string method = 2;
-   */
-  method: string;
-
-  /**
-   * @generated from field: string account_last5 = 3;
-   */
-  accountLast5: string;
-
-  /**
-   * @generated from field: string contact_info = 4;
-   */
-  contactInfo: string;
-
-  /**
-   * @generated from field: string shipping_address = 5;
-   */
-  shippingAddress: string;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp paid_at = 6;
-   */
-  paidAt?: Timestamp | undefined;
-
-  /**
-   * @generated from field: int64 amount = 7;
-   */
-  amount: bigint;
-};
-
-/**
- * Describes the message buygo.v1.UpdatePaymentInfoRequest.
- * Use `create(UpdatePaymentInfoRequestSchema)` to create a new message.
- */
-export const UpdatePaymentInfoRequestSchema: GenMessage<UpdatePaymentInfoRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 37);
-
-/**
- * @generated from message buygo.v1.UpdatePaymentInfoResponse
- */
-export type UpdatePaymentInfoResponse = Message<"buygo.v1.UpdatePaymentInfoResponse"> & {
-  /**
-   * @generated from field: buygo.v1.Order order = 1;
-   */
-  order?: Order | undefined;
-};
-
-/**
- * Describes the message buygo.v1.UpdatePaymentInfoResponse.
- * Use `create(UpdatePaymentInfoResponseSchema)` to create a new message.
- */
-export const UpdatePaymentInfoResponseSchema: GenMessage<UpdatePaymentInfoResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 38);
-
-/**
- * @generated from message buygo.v1.GetMyOrdersRequest
- */
-export type GetMyOrdersRequest = Message<"buygo.v1.GetMyOrdersRequest"> & {
-};
-
-/**
- * Describes the message buygo.v1.GetMyOrdersRequest.
- * Use `create(GetMyOrdersRequestSchema)` to create a new message.
- */
-export const GetMyOrdersRequestSchema: GenMessage<GetMyOrdersRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 39);
-
-/**
- * @generated from message buygo.v1.GetMyOrdersResponse
- */
-export type GetMyOrdersResponse = Message<"buygo.v1.GetMyOrdersResponse"> & {
-  /**
-   * @generated from field: repeated buygo.v1.Order orders = 1;
-   */
-  orders: Order[];
-};
-
-/**
- * Describes the message buygo.v1.GetMyOrdersResponse.
- * Use `create(GetMyOrdersResponseSchema)` to create a new message.
- */
-export const GetMyOrdersResponseSchema: GenMessage<GetMyOrdersResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 40);
-
-/**
- * BatchUpdateStatusRequest triggers FIFO batch status progression.
- * The system finds the oldest `count` items matching `spec_id` with status < `target_status`,
- * and advances them to `target_status`.
- *
- * @generated from message buygo.v1.BatchUpdateStatusRequest
- */
-export type BatchUpdateStatusRequest = Message<"buygo.v1.BatchUpdateStatusRequest"> & {
-  /**
-   * @generated from field: string group_buy_id = 1;
-   */
-  groupBuyId: string;
-
-  /**
-   * Filter by product spec.
-   *
-   * @generated from field: string spec_id = 2;
-   */
-  specId: string;
-
-  /**
-   * Target status to advance items to.
-   *
-   * @generated from field: buygo.v1.OrderItemStatus target_status = 3;
-   */
-  targetStatus: OrderItemStatus;
-
-  /**
-   * Number of items to process (oldest first).
-   *
-   * @generated from field: int32 count = 4;
-   */
-  count: number;
-};
-
-/**
- * Describes the message buygo.v1.BatchUpdateStatusRequest.
- * Use `create(BatchUpdateStatusRequestSchema)` to create a new message.
- */
-export const BatchUpdateStatusRequestSchema: GenMessage<BatchUpdateStatusRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 41);
-
-/**
- * @generated from message buygo.v1.BatchUpdateStatusResponse
- */
-export type BatchUpdateStatusResponse = Message<"buygo.v1.BatchUpdateStatusResponse"> & {
-  /**
-   * Actual number of items updated.
-   *
-   * @generated from field: int32 updated_count = 1;
-   */
-  updatedCount: number;
-
-  /**
-   * Order IDs affected, for UI feedback.
-   *
-   * @generated from field: repeated string updated_order_ids = 2;
-   */
-  updatedOrderIds: string[];
-};
-
-/**
- * Describes the message buygo.v1.BatchUpdateStatusResponse.
- * Use `create(BatchUpdateStatusResponseSchema)` to create a new message.
- */
-export const BatchUpdateStatusResponseSchema: GenMessage<BatchUpdateStatusResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 42);
-
-/**
- * @generated from message buygo.v1.ConfirmPaymentRequest
- */
-export type ConfirmPaymentRequest = Message<"buygo.v1.ConfirmPaymentRequest"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-
-  /**
-   * Must be CONFIRMED or REJECTED.
-   *
-   * @generated from field: buygo.v1.LegacyPaymentStatus status = 2;
-   */
-  status: LegacyPaymentStatus;
-};
-
-/**
- * Describes the message buygo.v1.ConfirmPaymentRequest.
- * Use `create(ConfirmPaymentRequestSchema)` to create a new message.
- */
-export const ConfirmPaymentRequestSchema: GenMessage<ConfirmPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 43);
-
-/**
- * @generated from message buygo.v1.ConfirmPaymentResponse
- */
-export type ConfirmPaymentResponse = Message<"buygo.v1.ConfirmPaymentResponse"> & {
-  /**
-   * @generated from field: string order_id = 1;
-   */
-  orderId: string;
-
-  /**
-   * @generated from field: buygo.v1.LegacyPaymentStatus status = 2;
-   */
-  status: LegacyPaymentStatus;
-};
-
-/**
- * Describes the message buygo.v1.ConfirmPaymentResponse.
- * Use `create(ConfirmPaymentResponseSchema)` to create a new message.
- */
-export const ConfirmPaymentResponseSchema: GenMessage<ConfirmPaymentResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 44);
+  messageDesc(file_buygo_v1_groupbuy, 22);
 
 /**
  * @generated from message buygo.v1.CreatePriceTemplateRequest
@@ -1421,7 +789,7 @@ export type CreatePriceTemplateRequest = Message<"buygo.v1.CreatePriceTemplateRe
  * Use `create(CreatePriceTemplateRequestSchema)` to create a new message.
  */
 export const CreatePriceTemplateRequestSchema: GenMessage<CreatePriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 45);
+  messageDesc(file_buygo_v1_groupbuy, 23);
 
 /**
  * @generated from message buygo.v1.CreatePriceTemplateResponse
@@ -1438,7 +806,7 @@ export type CreatePriceTemplateResponse = Message<"buygo.v1.CreatePriceTemplateR
  * Use `create(CreatePriceTemplateResponseSchema)` to create a new message.
  */
 export const CreatePriceTemplateResponseSchema: GenMessage<CreatePriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 46);
+  messageDesc(file_buygo_v1_groupbuy, 24);
 
 /**
  * @generated from message buygo.v1.ListPriceTemplatesRequest
@@ -1451,7 +819,7 @@ export type ListPriceTemplatesRequest = Message<"buygo.v1.ListPriceTemplatesRequ
  * Use `create(ListPriceTemplatesRequestSchema)` to create a new message.
  */
 export const ListPriceTemplatesRequestSchema: GenMessage<ListPriceTemplatesRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 47);
+  messageDesc(file_buygo_v1_groupbuy, 25);
 
 /**
  * @generated from message buygo.v1.ListPriceTemplatesResponse
@@ -1468,7 +836,7 @@ export type ListPriceTemplatesResponse = Message<"buygo.v1.ListPriceTemplatesRes
  * Use `create(ListPriceTemplatesResponseSchema)` to create a new message.
  */
 export const ListPriceTemplatesResponseSchema: GenMessage<ListPriceTemplatesResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 48);
+  messageDesc(file_buygo_v1_groupbuy, 26);
 
 /**
  * @generated from message buygo.v1.GetPriceTemplateRequest
@@ -1485,7 +853,7 @@ export type GetPriceTemplateRequest = Message<"buygo.v1.GetPriceTemplateRequest"
  * Use `create(GetPriceTemplateRequestSchema)` to create a new message.
  */
 export const GetPriceTemplateRequestSchema: GenMessage<GetPriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 49);
+  messageDesc(file_buygo_v1_groupbuy, 27);
 
 /**
  * @generated from message buygo.v1.GetPriceTemplateResponse
@@ -1502,7 +870,7 @@ export type GetPriceTemplateResponse = Message<"buygo.v1.GetPriceTemplateRespons
  * Use `create(GetPriceTemplateResponseSchema)` to create a new message.
  */
 export const GetPriceTemplateResponseSchema: GenMessage<GetPriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 50);
+  messageDesc(file_buygo_v1_groupbuy, 28);
 
 /**
  * @generated from message buygo.v1.UpdatePriceTemplateRequest
@@ -1539,7 +907,7 @@ export type UpdatePriceTemplateRequest = Message<"buygo.v1.UpdatePriceTemplateRe
  * Use `create(UpdatePriceTemplateRequestSchema)` to create a new message.
  */
 export const UpdatePriceTemplateRequestSchema: GenMessage<UpdatePriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 51);
+  messageDesc(file_buygo_v1_groupbuy, 29);
 
 /**
  * @generated from message buygo.v1.UpdatePriceTemplateResponse
@@ -1556,7 +924,7 @@ export type UpdatePriceTemplateResponse = Message<"buygo.v1.UpdatePriceTemplateR
  * Use `create(UpdatePriceTemplateResponseSchema)` to create a new message.
  */
 export const UpdatePriceTemplateResponseSchema: GenMessage<UpdatePriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 52);
+  messageDesc(file_buygo_v1_groupbuy, 30);
 
 /**
  * @generated from message buygo.v1.DeletePriceTemplateRequest
@@ -1573,7 +941,7 @@ export type DeletePriceTemplateRequest = Message<"buygo.v1.DeletePriceTemplateRe
  * Use `create(DeletePriceTemplateRequestSchema)` to create a new message.
  */
 export const DeletePriceTemplateRequestSchema: GenMessage<DeletePriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 53);
+  messageDesc(file_buygo_v1_groupbuy, 31);
 
 /**
  * @generated from message buygo.v1.DeletePriceTemplateResponse
@@ -1590,7 +958,7 @@ export type DeletePriceTemplateResponse = Message<"buygo.v1.DeletePriceTemplateR
  * Use `create(DeletePriceTemplateResponseSchema)` to create a new message.
  */
 export const DeletePriceTemplateResponseSchema: GenMessage<DeletePriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 54);
+  messageDesc(file_buygo_v1_groupbuy, 32);
 
 /**
  * GroupBuyStatus represents the lifecycle of a group buy project.
@@ -1629,74 +997,6 @@ export enum GroupBuyStatus {
  */
 export const GroupBuyStatusSchema: GenEnum<GroupBuyStatus> = /*@__PURE__*/
   enumDesc(file_buygo_v1_groupbuy, 0);
-
-/**
- * OrderItemStatus tracks the fulfillment progress of an order item.
- * Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic → Ready for Pickup → Sent.
- *
- * @generated from enum buygo.v1.OrderItemStatus
- */
-export enum OrderItemStatus {
-  /**
-   * @generated from enum value: ORDER_ITEM_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * User placed the item, not yet ordered from supplier.
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_UNORDERED = 1;
-   */
-  UNORDERED = 1,
-
-  /**
-   * Manager ordered from supplier.
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_ORDERED = 2;
-   */
-  ORDERED = 2,
-
-  /**
-   * Item arrived at overseas warehouse.
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_ARRIVED_OVERSEAS = 3;
-   */
-  ARRIVED_OVERSEAS = 3,
-
-  /**
-   * Item arrived at domestic warehouse.
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_ARRIVED_DOMESTIC = 4;
-   */
-  ARRIVED_DOMESTIC = 4,
-
-  /**
-   * Item is ready for user pickup.
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_READY_FOR_PICKUP = 5;
-   */
-  READY_FOR_PICKUP = 5,
-
-  /**
-   * Item shipped to user or picked up.
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_SENT = 6;
-   */
-  SENT = 6,
-
-  /**
-   * Item failed (out of stock, etc.).
-   *
-   * @generated from enum value: ORDER_ITEM_STATUS_FAILED = 7;
-   */
-  FAILED = 7,
-}
-
-/**
- * Describes the enum buygo.v1.OrderItemStatus.
- */
-export const OrderItemStatusSchema: GenEnum<OrderItemStatus> = /*@__PURE__*/
-  enumDesc(file_buygo_v1_groupbuy, 1);
 
 /**
  * LegacyPaymentStatus tracks the payment verification state of an order.
@@ -1742,7 +1042,7 @@ export enum LegacyPaymentStatus {
  * Describes the enum buygo.v1.LegacyPaymentStatus.
  */
 export const LegacyPaymentStatusSchema: GenEnum<LegacyPaymentStatus> = /*@__PURE__*/
-  enumDesc(file_buygo_v1_groupbuy, 2);
+  enumDesc(file_buygo_v1_groupbuy, 1);
 
 /**
  * RoundingMethod defines how currency conversion results are rounded.
@@ -1775,7 +1075,7 @@ export enum RoundingMethod {
  * Describes the enum buygo.v1.RoundingMethod.
  */
 export const RoundingMethodSchema: GenEnum<RoundingMethod> = /*@__PURE__*/
-  enumDesc(file_buygo_v1_groupbuy, 3);
+  enumDesc(file_buygo_v1_groupbuy, 2);
 
 /**
  * ShippingType defines available shipping/pickup methods.
@@ -1808,10 +1108,10 @@ export enum ShippingType {
  * Describes the enum buygo.v1.ShippingType.
  */
 export const ShippingTypeSchema: GenEnum<ShippingType> = /*@__PURE__*/
-  enumDesc(file_buygo_v1_groupbuy, 4);
+  enumDesc(file_buygo_v1_groupbuy, 3);
 
 /**
- * GroupBuyService manages group buying projects, products, orders, and pricing.
+ * GroupBuyService manages group buying projects, products, and pricing.
  *
  * @generated from service buygo.v1.GroupBuyService
  */
@@ -1903,106 +1203,6 @@ export const GroupBuyService: GenService<{
     methodKind: "unary";
     input: typeof ListCategoriesRequestSchema;
     output: typeof ListCategoriesResponseSchema;
-  },
-  /**
-   * CreateOrder places a new order in a group buy.
-   * Access: Authenticated
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.CreateOrder
-   */
-  createOrder: {
-    methodKind: "unary";
-    input: typeof CreateOrderRequestSchema;
-    output: typeof CreateOrderResponseSchema;
-  },
-  /**
-   * CancelOrder cancels an order (only if all items are still unordered).
-   * Access: Order Owner
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.CancelOrder
-   */
-  cancelOrder: {
-    methodKind: "unary";
-    input: typeof CancelOrderRequestSchema;
-    output: typeof CancelOrderResponseSchema;
-  },
-  /**
-   * GetMyGroupBuyOrder returns the current user's order for a specific group buy.
-   * Access: Authenticated
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.GetMyGroupBuyOrder
-   */
-  getMyGroupBuyOrder: {
-    methodKind: "unary";
-    input: typeof GetMyGroupBuyOrderRequestSchema;
-    output: typeof GetMyGroupBuyOrderResponseSchema;
-  },
-  /**
-   * UpdateOrder modifies order items (only if all items are still unordered).
-   * Access: Order Owner
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.UpdateOrder
-   */
-  updateOrder: {
-    methodKind: "unary";
-    input: typeof UpdateOrderRequestSchema;
-    output: typeof UpdateOrderResponseSchema;
-  },
-  /**
-   * UpdatePaymentInfo submits or updates payment proof for an order.
-   * Access: Order Owner
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.UpdatePaymentInfo
-   */
-  updatePaymentInfo: {
-    methodKind: "unary";
-    input: typeof UpdatePaymentInfoRequestSchema;
-    output: typeof UpdatePaymentInfoResponseSchema;
-  },
-  /**
-   * GetMyOrders returns all orders placed by the current user.
-   * Access: Authenticated
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.GetMyOrders
-   */
-  getMyOrders: {
-    methodKind: "unary";
-    input: typeof GetMyOrdersRequestSchema;
-    output: typeof GetMyOrdersResponseSchema;
-  },
-  /**
-   * BatchUpdateStatus performs FIFO batch status progression on order items.
-   * Processes oldest items first, updating up to `count` items matching the spec.
-   * Access: Manager
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.BatchUpdateStatus
-   */
-  batchUpdateStatus: {
-    methodKind: "unary";
-    input: typeof BatchUpdateStatusRequestSchema;
-    output: typeof BatchUpdateStatusResponseSchema;
-  },
-  /**
-   * ConfirmPayment approves or rejects a user's payment.
-   * Access: Manager
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.ConfirmPayment
-   */
-  confirmPayment: {
-    methodKind: "unary";
-    input: typeof ConfirmPaymentRequestSchema;
-    output: typeof ConfirmPaymentResponseSchema;
-  },
-  /**
-   * ListGroupBuyOrders returns all orders for a group buy.
-   * Access: Manager
-   *
-   * @generated from rpc buygo.v1.GroupBuyService.ListGroupBuyOrders
-   */
-  listGroupBuyOrders: {
-    methodKind: "unary";
-    input: typeof ListGroupBuyOrdersRequestSchema;
-    output: typeof ListGroupBuyOrdersResponseSchema;
   },
   /**
    * CreatePriceTemplate creates a reusable pricing template.

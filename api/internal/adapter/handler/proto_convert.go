@@ -62,42 +62,6 @@ func toProtoShippingType(shippingType groupbuy.ShippingType) v1.ShippingType {
 	}
 }
 
-func toProtoOrderItemStatus(status groupbuy.OrderItemStatus) v1.OrderItemStatus {
-	switch status {
-	case groupbuy.OrderItemStatusUnordered:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED
-	case groupbuy.OrderItemStatusOrdered:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_ORDERED
-	case groupbuy.OrderItemStatusArrivedOverseas:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_OVERSEAS
-	case groupbuy.OrderItemStatusArrivedDomestic:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC
-	case groupbuy.OrderItemStatusReadyForPickup:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_READY_FOR_PICKUP
-	case groupbuy.OrderItemStatusSent:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_SENT
-	case groupbuy.OrderItemStatusFailed:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED
-	default:
-		return v1.OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED
-	}
-}
-
-func toProtoGroupBuyPaymentStatus(status groupbuy.PaymentStatus) v1.LegacyPaymentStatus {
-	switch status {
-	case groupbuy.PaymentStatusUnset:
-		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET
-	case groupbuy.PaymentStatusSubmitted:
-		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED
-	case groupbuy.PaymentStatusConfirmed:
-		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED
-	case groupbuy.PaymentStatusRejected:
-		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED
-	default:
-		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
-	}
-}
-
 func toProtoEventStatus(status event.EventStatus) v1.EventStatus {
 	switch status {
 	case event.EventStatusDraft:

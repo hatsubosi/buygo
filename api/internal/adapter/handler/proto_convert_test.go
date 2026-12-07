@@ -67,41 +67,6 @@ func TestProtoEnumMappings_GroupBuy(t *testing.T) {
 			t.Fatalf("toProtoShippingType(%v) = %v, want %v", tc.in, got, tc.want)
 		}
 	}
-
-	orderItemCases := []struct {
-		in   groupbuy.OrderItemStatus
-		want v1.OrderItemStatus
-	}{
-		{groupbuy.OrderItemStatusUnordered, v1.OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED},
-		{groupbuy.OrderItemStatusOrdered, v1.OrderItemStatus_ORDER_ITEM_STATUS_ORDERED},
-		{groupbuy.OrderItemStatusArrivedOverseas, v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_OVERSEAS},
-		{groupbuy.OrderItemStatusArrivedDomestic, v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC},
-		{groupbuy.OrderItemStatusReadyForPickup, v1.OrderItemStatus_ORDER_ITEM_STATUS_READY_FOR_PICKUP},
-		{groupbuy.OrderItemStatusSent, v1.OrderItemStatus_ORDER_ITEM_STATUS_SENT},
-		{groupbuy.OrderItemStatusFailed, v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED},
-		{groupbuy.OrderItemStatusUnspecified, v1.OrderItemStatus_ORDER_ITEM_STATUS_UNSPECIFIED},
-	}
-	for _, tc := range orderItemCases {
-		if got := toProtoOrderItemStatus(tc.in); got != tc.want {
-			t.Fatalf("toProtoOrderItemStatus(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
-
-	paymentCases := []struct {
-		in   groupbuy.PaymentStatus
-		want v1.LegacyPaymentStatus
-	}{
-		{groupbuy.PaymentStatusUnset, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET},
-		{groupbuy.PaymentStatusSubmitted, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED},
-		{groupbuy.PaymentStatusConfirmed, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED},
-		{groupbuy.PaymentStatusRejected, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED},
-		{groupbuy.PaymentStatusUnspecified, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED},
-	}
-	for _, tc := range paymentCases {
-		if got := toProtoGroupBuyPaymentStatus(tc.in); got != tc.want {
-			t.Fatalf("toProtoGroupBuyPaymentStatus(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
 }
 
 func TestProtoEnumMappings_Event(t *testing.T) {

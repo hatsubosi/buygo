@@ -1,12 +1,11 @@
 import {
   toEventStatusLabel,
   toGroupBuyStatusLabel,
-  toOrderItemStatusProgressLabel,
   toRegistrationStatusBadgeClass,
   toRegistrationStatusLabel,
 } from './status-mapper';
 import { EventStatus, RegistrationStatus } from '../../core/api/gen/buygo/v1/event_pb';
-import { GroupBuyStatus, OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 describe('status-mapper', () => {
   it('maps groupbuy status labels', () => {
@@ -45,22 +44,5 @@ describe('status-mapper', () => {
     expect(toRegistrationStatusBadgeClass(99)).toBe(
       'bg-gray-500/10 text-gray-400 border-gray-500/20',
     );
-  });
-
-  it('maps order item progress labels', () => {
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.UNORDERED)).toBe('Unordered');
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ORDERED)).toBe('Ordered');
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ARRIVED_OVERSEAS)).toBe(
-      'Arrived Overseas',
-    );
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.ARRIVED_DOMESTIC)).toBe(
-      'Arrived Domestic',
-    );
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.READY_FOR_PICKUP)).toBe(
-      'Ready for Pickup',
-    );
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.SENT)).toBe('Sent');
-    expect(toOrderItemStatusProgressLabel(OrderItemStatus.FAILED)).toBe('Failed/Cancelled');
-    expect(toOrderItemStatusProgressLabel(99)).toBe('Unknown');
   });
 });

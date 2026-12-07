@@ -1,5 +1,6 @@
 // Package fixtures creates the rows tests build on, through the real
 // repositories, so foreign keys hold the same way they do in production.
+// Orders are the exception: Order writes them in SQL (package legacyorder).
 package fixtures
 
 import (
@@ -12,6 +13,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/testutil/legacyorder"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
@@ -42,4 +44,17 @@ func User(t testing.TB, db *gorm.DB, name string, role user.Role) *user.User {
 // interceptor sets it for a request.
 func AuthContext(u *user.User) context.Context {
 	return auth.NewContext(context.Background(), auth.Identity{UserID: u.ID, Role: u.Role})
+}
+
+// OrderLine is one order item for Order. A zero Status means unordered.
+type OrderLine = legacyorder.Line
+
+// Order inserts an order named name (its ID is ID(name)) placed by userID in
+// groupBuyID, with one order item per line, and returns the order ID. The
+// rows are written in SQL by package legacyorder; see there why.
+func Order(t testing.TB, db *gorm.DB, name, groupBuyID, userID string, lines ...OrderLine) string {
+	t.Helper()
+	orderID := ID(name)
+	legacyorder.Insert(t, db, orderID, groupBuyID, userID, lines...)
+	return orderID
 }

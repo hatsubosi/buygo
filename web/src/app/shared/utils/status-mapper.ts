@@ -1,6 +1,5 @@
 import { GroupBuyStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { EventStatus, RegistrationStatus } from '../../core/api/gen/buygo/v1/event_pb';
-import { OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 export function toGroupBuyStatusLabel(status: number): string {
   switch (status) {
@@ -55,26 +54,5 @@ export function toRegistrationStatusBadgeClass(status: number): string {
       return 'bg-red-500/10 text-red-400 border-red-500/20';
     default:
       return 'bg-gray-500/10 text-gray-400 border-gray-500/20';
-  }
-}
-
-export function toOrderItemStatusProgressLabel(status: number): string {
-  switch (status) {
-    case OrderItemStatus.UNORDERED:
-      return 'Unordered';
-    case OrderItemStatus.ORDERED:
-      return 'Ordered';
-    case OrderItemStatus.ARRIVED_OVERSEAS:
-      return 'Arrived Overseas';
-    case OrderItemStatus.ARRIVED_DOMESTIC:
-      return 'Arrived Domestic';
-    case OrderItemStatus.READY_FOR_PICKUP:
-      return 'Ready for Pickup';
-    case OrderItemStatus.SENT:
-      return 'Sent';
-    case OrderItemStatus.FAILED:
-      return 'Failed/Cancelled';
-    default:
-      return 'Unknown';
   }
 }

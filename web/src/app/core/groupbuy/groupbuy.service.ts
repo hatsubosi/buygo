@@ -1,34 +1,24 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { Injectable, inject, signal, computed, effect } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { createClient, type Transport } from '@connectrpc/connect';
 
 import {
   GroupBuy,
   Product,
-  ProductSpec,
-  CreateOrderItem,
-  Order,
   ShippingConfig,
   RoundingConfig,
   RoundingMethod,
   RoundingConfigSchema,
-  CreateOrderItemSchema,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyService as ProjectServiceDef } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
-import { AuthService } from '../auth/auth.service';
-import { orderToCartItems, cartItemsToOrderItems } from './groupbuy.mapper';
 import { paginateAll } from '../utils/paginate-all';
-import { CartItem } from './cart-item.model';
-
-export type { CartItem };
 
 @Injectable({ providedIn: 'root' })
 export class GroupBuyService {
   private transport = inject(TransportToken) as Transport;
   private client = createClient(ProjectServiceDef, this.transport);
-  private authService = inject(AuthService);
 
   // ── GroupBuy list ──────────────────────────────────────────────
   readonly groupBuys = signal<GroupBuy[]>([]);
@@ -44,51 +34,15 @@ export class GroupBuyService {
   // ── Manager view ───────────────────────────────────────────────
   readonly managerGroupBuys = signal<GroupBuy[]>([]);
 
-  // ── Cart ───────────────────────────────────────────────────────
-  readonly cart = signal<CartItem[]>([]);
-  readonly cartCount = computed(() => this.cart().reduce((acc, i) => acc + i.quantity, 0));
-  readonly cartTotal = computed(() =>
-    this.cart().reduce((acc, i) => acc + i.price * i.quantity, 0),
-  );
-
-  // ── Order state ────────────────────────────────────────────────
-  readonly myOrders = signal<Order[]>([]);
-  readonly loadingMyOrders = signal(false);
-  readonly myOrdersError = signal<string | null>(null);
-
-  readonly isSubmittingOrder = signal(false);
-  readonly submitOrderError = signal<string | null>(null);
-  readonly lastCreatedOrderId = signal<string | null>(null);
-
-  readonly updatingOrder = signal(false);
-  readonly updateOrderError = signal<string | null>(null);
-
   // ── Action state (create/update GB) ───────────────────────────
   readonly isActionLoading = signal(false);
   readonly actionError = signal<string | null>(null);
-
-  // ── Cart tracking ──────────────────────────────────────────────
-  readonly loadedGroupBuyCartId = signal<string | null>(null);
-  readonly myGroupBuyOrder = signal<Order | null>(null);
-  readonly existingOrderId = signal<string | null>(null);
 
   private static getErrorMessage(error: unknown, fallback: string): string {
     if (error instanceof Error && error.message) {
       return error.message;
     }
     return fallback;
-  }
-
-  constructor() {
-    // Clear cart & order state on logout
-    effect(() => {
-      if (!this.authService.user()) {
-        this.clearCart();
-        this.myGroupBuyOrder.set(null);
-        this.existingOrderId.set(null);
-        this.loadedGroupBuyCartId.set(null);
-      }
-    });
   }
 
   // ────────────────────────────────────────────────────────────────
@@ -218,253 +172,6 @@ export class GroupBuyService {
     } finally {
       this.isActionLoading.set(false);
     }
-  }
-
-  // ────────────────────────────────────────────────────────────────
-  // Cart
-  // ────────────────────────────────────────────────────────────────
-
-  addToCart(product: Product, spec: ProductSpec | undefined, quantity: number): void {
-    if (quantity <= 0) return;
-
-    const currentCart = this.cart();
-    if (currentCart.length > 0 && currentCart[0].groupBuyId !== product.groupBuyId) {
-      this.clearCart();
-    }
-
-    const freshCart = this.cart();
-    const existingIndex = freshCart.findIndex(
-      (item) => item.productId === product.id && item.specId === (spec?.id || ''),
-    );
-    const price = Number(product.priceFinal);
-
-    if (existingIndex > -1) {
-      const updated = [...freshCart];
-      const newQty = updated[existingIndex].quantity + quantity;
-      if (newQty > 0) {
-        updated[existingIndex] = { ...updated[existingIndex], quantity: newQty };
-        this.cart.set(updated);
-      }
-    } else {
-      const newItem: CartItem = {
-        groupBuyId: product.groupBuyId,
-        productId: product.id,
-        specId: spec?.id || '',
-        productName: product.name,
-        specName: spec?.name || '',
-        price,
-        quantity,
-        maxQuantity: product.maxQuantity,
-      };
-      this.cart.set([...freshCart, newItem]);
-    }
-  }
-
-  removeFromCart(productId: string, specId: string): void {
-    this.cart.set(
-      this.cart().filter((item) => !(item.productId === productId && item.specId === specId)),
-    );
-  }
-
-  updateCartQuantity(productId: string, specId: string, quantity: number): void {
-    if (quantity <= 0) {
-      this.removeFromCart(productId, specId);
-      return;
-    }
-    this.cart.set(
-      this.cart().map((item) =>
-        item.productId === productId && item.specId === specId ? { ...item, quantity } : item,
-      ),
-    );
-  }
-
-  setCart(items: CartItem[]): void {
-    this.cart.set(items);
-  }
-
-  clearCart(): void {
-    this.cart.set([]);
-    this.loadedGroupBuyCartId.set(null);
-  }
-
-  // ────────────────────────────────────────────────────────────────
-  // Orders
-  // ────────────────────────────────────────────────────────────────
-
-  async loadMyOrders(): Promise<void> {
-    this.loadingMyOrders.set(true);
-    this.myOrdersError.set(null);
-    try {
-      const res = await this.client.getMyOrders({});
-      this.myOrders.set(res.orders);
-    } catch (err: unknown) {
-      this.myOrdersError.set(GroupBuyService.getErrorMessage(err, 'Failed to load orders'));
-    } finally {
-      this.loadingMyOrders.set(false);
-    }
-  }
-
-  async getMyGroupBuyOrder(groupBuyId: string): Promise<Order | null> {
-    if (!this.authService.isAuthenticated()) {
-      this.existingOrderId.set(null);
-      return null;
-    }
-    try {
-      const res = await this.client.getMyGroupBuyOrder({ groupBuyId });
-      if (res.order) {
-        this.existingOrderId.set(res.order.id);
-        return res.order;
-      }
-    } catch (err) {
-      console.error('Failed to get my order', err);
-    }
-    this.existingOrderId.set(null);
-    return null;
-  }
-
-  async loadExistingOrderIntoCart(groupBuyId: string): Promise<Order | null> {
-    const order = await this.getMyGroupBuyOrder(groupBuyId);
-    this.myGroupBuyOrder.set(order || null);
-
-    if (this.loadedGroupBuyCartId() === groupBuyId) return order;
-
-    if (order && order.paymentStatus < 2) {
-      this.setCart(orderToCartItems(order));
-      this.loadedGroupBuyCartId.set(groupBuyId);
-      return order;
-    }
-
-    this.clearCart();
-    this.loadedGroupBuyCartId.set(groupBuyId);
-    return order;
-  }
-
-  editSubmittedOrder(): void {
-    const order = this.myGroupBuyOrder();
-    if (order) {
-      this.setCart(orderToCartItems(order));
-    }
-  }
-
-  async submitOrder(
-    groupBuyId: string,
-    contactInfo: string,
-    shippingAddress: string,
-    items: CartItem[],
-    shippingMethodId?: string,
-    note?: string,
-  ): Promise<void> {
-    this.isSubmittingOrder.set(true);
-    this.submitOrderError.set(null);
-    try {
-      const orderItems = items.map((i) =>
-        create(CreateOrderItemSchema, {
-          productId: i.productId,
-          specId: i.specId,
-          quantity: i.quantity,
-        }),
-      );
-      const startId = this.existingOrderId();
-      let orderId = '';
-
-      if (startId) {
-        const res = await this.client.updateOrder({ orderId: startId, items: orderItems, note });
-        const updatedOrder = res.order;
-        if (!updatedOrder) {
-          throw new Error('Failed to update existing order');
-        }
-        orderId = updatedOrder.id;
-        await this.client.updatePaymentInfo({ orderId: startId, contactInfo, shippingAddress });
-      } else {
-        const res = await this.client.createOrder({
-          groupBuyId,
-          items: orderItems,
-          contactInfo,
-          shippingAddress,
-          shippingMethodId,
-          note,
-        });
-        orderId = res.orderId;
-      }
-
-      const freshOrder = await this.getMyGroupBuyOrder(groupBuyId);
-      this.myGroupBuyOrder.set(freshOrder || null);
-      await this.loadMyOrders();
-      this.lastCreatedOrderId.set(orderId);
-      this.clearCart();
-    } catch (err: unknown) {
-      this.submitOrderError.set(GroupBuyService.getErrorMessage(err, 'Failed to submit order'));
-    } finally {
-      this.isSubmittingOrder.set(false);
-    }
-  }
-
-  async updateUserOrder(orderId: string, items: CartItem[], note?: string): Promise<void> {
-    this.updatingOrder.set(true);
-    this.updateOrderError.set(null);
-    try {
-      const orderItems = cartItemsToOrderItems(items);
-      const res = await this.client.updateOrder({ orderId, items: orderItems, note });
-      const order = res.order;
-      if (!order) throw new Error('No order returned');
-      this.myOrders.update((prev) => prev.map((o) => (o.id === order.id ? order : o)));
-    } catch (err: unknown) {
-      this.updateOrderError.set(GroupBuyService.getErrorMessage(err, 'Failed to update order'));
-    } finally {
-      this.updatingOrder.set(false);
-    }
-  }
-
-  async updatePaymentInfo(orderId: string, method: string, accountLast5: string): Promise<void> {
-    this.updatingOrder.set(true);
-    this.updateOrderError.set(null);
-    try {
-      const res = await this.client.updatePaymentInfo({ orderId, method, accountLast5 });
-      if (res.order) {
-        const order = res.order;
-        this.myOrders.update((prev) => prev.map((o) => (o.id === order.id ? order : o)));
-      }
-    } catch (err: unknown) {
-      this.updateOrderError.set(
-        GroupBuyService.getErrorMessage(err, 'Failed to update payment info'),
-      );
-    } finally {
-      this.updatingOrder.set(false);
-    }
-  }
-
-  async updateOrder(orderId: string, items: CreateOrderItem[], note?: string): Promise<void> {
-    try {
-      await this.client.updateOrder({ orderId, items, note });
-    } catch (err: unknown) {
-      throw new Error(GroupBuyService.getErrorMessage(err, 'Failed to update order'), {
-        cause: err,
-      });
-    }
-  }
-
-  async updatePaymentInfoAsync(
-    orderId: string,
-    method: string,
-    accountLast5: string,
-    contactInfo?: string,
-    shippingAddress?: string,
-    paidAt?: Date | null,
-    amount?: number,
-  ): Promise<void> {
-    await this.client
-      .updatePaymentInfo({
-        orderId,
-        method,
-        accountLast5,
-        contactInfo,
-        shippingAddress,
-        paidAt: paidAt ? timestampFromDate(paidAt) : undefined,
-        amount: amount ? BigInt(amount) : undefined,
-      })
-      .catch((err: unknown) => {
-        throw new Error(GroupBuyService.getErrorMessage(err, 'Failed to update payment info'));
-      });
   }
 
   // ────────────────────────────────────────────────────────────────

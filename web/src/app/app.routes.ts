@@ -4,6 +4,9 @@ import { authGuard } from './core/auth/auth.guard';
 import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './core/auth/role.guard';
 import { DEV_ROUTES } from './features/dev/dev.routes';
 
+const ORDERING_REBUILT = '下單功能重做中，暫時不能下單';
+const MY_ORDERS_REBUILT = '我的訂單重做中，暫時不能查看';
+
 export const routes: Routes = [
   {
     path: 'login',
@@ -32,21 +35,18 @@ export const routes: Routes = [
             (m) => m.GroupBuyDetailComponent,
           ),
       },
+      // Ordering is rebuilt in stage 3 (work item 2-0 removed the old pages).
       {
         path: 'groupbuy/:id/checkout',
         loadComponent: () =>
-          import('./features/groupbuy/groupbuy-checkout/groupbuy-checkout.component').then(
-            (m) => m.GroupBuyCheckoutComponent,
-          ),
-        canActivate: [authGuard],
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: ORDERING_REBUILT },
       },
       {
         path: 'groupbuy/:id/order-confirmation/:orderId',
         loadComponent: () =>
-          import('./features/groupbuy/order-confirmation/order-confirmation.component').then(
-            (m) => m.OrderConfirmationComponent,
-          ),
-        canActivate: [authGuard],
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: ORDERING_REBUILT },
       },
       {
         path: 'event',
@@ -101,8 +101,15 @@ export const routes: Routes = [
       },
       {
         path: 'user',
-        loadChildren: () => import('./features/user/user.routes').then((m) => m.USER_ROUTES),
-        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: MY_ORDERS_REBUILT },
+      },
+      {
+        path: 'user/**',
+        loadComponent: () =>
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: MY_ORDERS_REBUILT },
       },
       // /dev/ui and other development pages; empty in production builds.
       ...DEV_ROUTES,

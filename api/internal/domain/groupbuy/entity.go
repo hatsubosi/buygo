@@ -162,13 +162,6 @@ type Repository interface {
 	AddProduct(ctx context.Context, product *Product) error
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error
 
-	CreateOrder(ctx context.Context, order *Order) error
-	GetOrder(ctx context.Context, id string) (*Order, error)
-	ListOrders(ctx context.Context, groupBuyID string, userID string) ([]*Order, error)
-	UpdateOrder(ctx context.Context, order *Order) error
-	UpdateOrderPaymentStatus(ctx context.Context, orderID string, status PaymentStatus) error
-	BatchUpdateOrderItemStatus(ctx context.Context, groupBuyID string, specID string, fromStatuses []int, toStatus int, limit int) (int64, []string, error)
-
 	// Category
 	CreateCategory(ctx context.Context, c *Category) error
 	ListCategories(ctx context.Context) ([]*Category, error)

@@ -58,8 +58,7 @@ func TestRule_AU08_SuspendedUserIsRejectedEverywhere(t *testing.T) {
 	require.NoError(t, err)
 	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", groupbuy.GroupBuyStatusActive, nil, "", nil, nil, nil, 0, nil, "")
 	require.NoError(t, err)
-	order, err := gbSvc.CreateOrder(fixtures.AuthContext(buyer), gb.ID, nil, "contact", "address", "", "")
-	require.NoError(t, err)
+	orderID := fixtures.Order(t, e.db, "order-1", gb.ID, buyer.ID)
 
 	e.addSession(t, buyer, "b1")
 	e.addSession(t, buyer, "b2")
@@ -73,7 +72,7 @@ func TestRule_AU08_SuspendedUserIsRejectedEverywhere(t *testing.T) {
 	assert.Equal(t, int64(1), e.sessionsOf(t, other), "other users keep theirs")
 
 	var orders int64
-	require.NoError(t, e.db.Raw(`SELECT count(*) FROM orders WHERE id = ? AND user_id = ?`, order.ID, buyer.ID).Scan(&orders).Error)
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM orders WHERE id = ? AND user_id = ?`, orderID, buyer.ID).Scan(&orders).Error)
 	assert.Equal(t, int64(1), orders, "the order stays")
 
 	stored, err := e.users.GetByID(context.Background(), buyer.ID)

@@ -57,33 +57,6 @@ const (
 	// GroupBuyServiceListCategoriesProcedure is the fully-qualified name of the GroupBuyService's
 	// ListCategories RPC.
 	GroupBuyServiceListCategoriesProcedure = "/buygo.v1.GroupBuyService/ListCategories"
-	// GroupBuyServiceCreateOrderProcedure is the fully-qualified name of the GroupBuyService's
-	// CreateOrder RPC.
-	GroupBuyServiceCreateOrderProcedure = "/buygo.v1.GroupBuyService/CreateOrder"
-	// GroupBuyServiceCancelOrderProcedure is the fully-qualified name of the GroupBuyService's
-	// CancelOrder RPC.
-	GroupBuyServiceCancelOrderProcedure = "/buygo.v1.GroupBuyService/CancelOrder"
-	// GroupBuyServiceGetMyGroupBuyOrderProcedure is the fully-qualified name of the GroupBuyService's
-	// GetMyGroupBuyOrder RPC.
-	GroupBuyServiceGetMyGroupBuyOrderProcedure = "/buygo.v1.GroupBuyService/GetMyGroupBuyOrder"
-	// GroupBuyServiceUpdateOrderProcedure is the fully-qualified name of the GroupBuyService's
-	// UpdateOrder RPC.
-	GroupBuyServiceUpdateOrderProcedure = "/buygo.v1.GroupBuyService/UpdateOrder"
-	// GroupBuyServiceUpdatePaymentInfoProcedure is the fully-qualified name of the GroupBuyService's
-	// UpdatePaymentInfo RPC.
-	GroupBuyServiceUpdatePaymentInfoProcedure = "/buygo.v1.GroupBuyService/UpdatePaymentInfo"
-	// GroupBuyServiceGetMyOrdersProcedure is the fully-qualified name of the GroupBuyService's
-	// GetMyOrders RPC.
-	GroupBuyServiceGetMyOrdersProcedure = "/buygo.v1.GroupBuyService/GetMyOrders"
-	// GroupBuyServiceBatchUpdateStatusProcedure is the fully-qualified name of the GroupBuyService's
-	// BatchUpdateStatus RPC.
-	GroupBuyServiceBatchUpdateStatusProcedure = "/buygo.v1.GroupBuyService/BatchUpdateStatus"
-	// GroupBuyServiceConfirmPaymentProcedure is the fully-qualified name of the GroupBuyService's
-	// ConfirmPayment RPC.
-	GroupBuyServiceConfirmPaymentProcedure = "/buygo.v1.GroupBuyService/ConfirmPayment"
-	// GroupBuyServiceListGroupBuyOrdersProcedure is the fully-qualified name of the GroupBuyService's
-	// ListGroupBuyOrders RPC.
-	GroupBuyServiceListGroupBuyOrdersProcedure = "/buygo.v1.GroupBuyService/ListGroupBuyOrders"
 	// GroupBuyServiceCreatePriceTemplateProcedure is the fully-qualified name of the GroupBuyService's
 	// CreatePriceTemplate RPC.
 	GroupBuyServiceCreatePriceTemplateProcedure = "/buygo.v1.GroupBuyService/CreatePriceTemplate"
@@ -127,34 +100,6 @@ type GroupBuyServiceClient interface {
 	// ListCategories returns all product categories.
 	// Access: Creator / Admin
 	ListCategories(context.Context, *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error)
-	// CreateOrder places a new order in a group buy.
-	// Access: Authenticated
-	CreateOrder(context.Context, *connect.Request[v1.CreateOrderRequest]) (*connect.Response[v1.CreateOrderResponse], error)
-	// CancelOrder cancels an order (only if all items are still unordered).
-	// Access: Order Owner
-	CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error)
-	// GetMyGroupBuyOrder returns the current user's order for a specific group buy.
-	// Access: Authenticated
-	GetMyGroupBuyOrder(context.Context, *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error)
-	// UpdateOrder modifies order items (only if all items are still unordered).
-	// Access: Order Owner
-	UpdateOrder(context.Context, *connect.Request[v1.UpdateOrderRequest]) (*connect.Response[v1.UpdateOrderResponse], error)
-	// UpdatePaymentInfo submits or updates payment proof for an order.
-	// Access: Order Owner
-	UpdatePaymentInfo(context.Context, *connect.Request[v1.UpdatePaymentInfoRequest]) (*connect.Response[v1.UpdatePaymentInfoResponse], error)
-	// GetMyOrders returns all orders placed by the current user.
-	// Access: Authenticated
-	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
-	// BatchUpdateStatus performs FIFO batch status progression on order items.
-	// Processes oldest items first, updating up to `count` items matching the spec.
-	// Access: Manager
-	BatchUpdateStatus(context.Context, *connect.Request[v1.BatchUpdateStatusRequest]) (*connect.Response[v1.BatchUpdateStatusResponse], error)
-	// ConfirmPayment approves or rejects a user's payment.
-	// Access: Manager
-	ConfirmPayment(context.Context, *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error)
-	// ListGroupBuyOrders returns all orders for a group buy.
-	// Access: Manager
-	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
 	// CreatePriceTemplate creates a reusable pricing template.
 	// Access: Admin
 	CreatePriceTemplate(context.Context, *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error)
@@ -231,60 +176,6 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("ListCategories")),
 			connect.WithClientOptions(opts...),
 		),
-		createOrder: connect.NewClient[v1.CreateOrderRequest, v1.CreateOrderResponse](
-			httpClient,
-			baseURL+GroupBuyServiceCreateOrderProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("CreateOrder")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelOrder: connect.NewClient[v1.CancelOrderRequest, v1.CancelOrderResponse](
-			httpClient,
-			baseURL+GroupBuyServiceCancelOrderProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("CancelOrder")),
-			connect.WithClientOptions(opts...),
-		),
-		getMyGroupBuyOrder: connect.NewClient[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse](
-			httpClient,
-			baseURL+GroupBuyServiceGetMyGroupBuyOrderProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("GetMyGroupBuyOrder")),
-			connect.WithClientOptions(opts...),
-		),
-		updateOrder: connect.NewClient[v1.UpdateOrderRequest, v1.UpdateOrderResponse](
-			httpClient,
-			baseURL+GroupBuyServiceUpdateOrderProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateOrder")),
-			connect.WithClientOptions(opts...),
-		),
-		updatePaymentInfo: connect.NewClient[v1.UpdatePaymentInfoRequest, v1.UpdatePaymentInfoResponse](
-			httpClient,
-			baseURL+GroupBuyServiceUpdatePaymentInfoProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("UpdatePaymentInfo")),
-			connect.WithClientOptions(opts...),
-		),
-		getMyOrders: connect.NewClient[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse](
-			httpClient,
-			baseURL+GroupBuyServiceGetMyOrdersProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("GetMyOrders")),
-			connect.WithClientOptions(opts...),
-		),
-		batchUpdateStatus: connect.NewClient[v1.BatchUpdateStatusRequest, v1.BatchUpdateStatusResponse](
-			httpClient,
-			baseURL+GroupBuyServiceBatchUpdateStatusProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("BatchUpdateStatus")),
-			connect.WithClientOptions(opts...),
-		),
-		confirmPayment: connect.NewClient[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse](
-			httpClient,
-			baseURL+GroupBuyServiceConfirmPaymentProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("ConfirmPayment")),
-			connect.WithClientOptions(opts...),
-		),
-		listGroupBuyOrders: connect.NewClient[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse](
-			httpClient,
-			baseURL+GroupBuyServiceListGroupBuyOrdersProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("ListGroupBuyOrders")),
-			connect.WithClientOptions(opts...),
-		),
 		createPriceTemplate: connect.NewClient[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse](
 			httpClient,
 			baseURL+GroupBuyServiceCreatePriceTemplateProcedure,
@@ -328,15 +219,6 @@ type groupBuyServiceClient struct {
 	addProduct           *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
 	createCategory       *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
 	listCategories       *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
-	createOrder          *connect.Client[v1.CreateOrderRequest, v1.CreateOrderResponse]
-	cancelOrder          *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
-	getMyGroupBuyOrder   *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
-	updateOrder          *connect.Client[v1.UpdateOrderRequest, v1.UpdateOrderResponse]
-	updatePaymentInfo    *connect.Client[v1.UpdatePaymentInfoRequest, v1.UpdatePaymentInfoResponse]
-	getMyOrders          *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
-	batchUpdateStatus    *connect.Client[v1.BatchUpdateStatusRequest, v1.BatchUpdateStatusResponse]
-	confirmPayment       *connect.Client[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse]
-	listGroupBuyOrders   *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
 	createPriceTemplate  *connect.Client[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse]
 	listPriceTemplates   *connect.Client[v1.ListPriceTemplatesRequest, v1.ListPriceTemplatesResponse]
 	getPriceTemplate     *connect.Client[v1.GetPriceTemplateRequest, v1.GetPriceTemplateResponse]
@@ -382,51 +264,6 @@ func (c *groupBuyServiceClient) CreateCategory(ctx context.Context, req *connect
 // ListCategories calls buygo.v1.GroupBuyService.ListCategories.
 func (c *groupBuyServiceClient) ListCategories(ctx context.Context, req *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error) {
 	return c.listCategories.CallUnary(ctx, req)
-}
-
-// CreateOrder calls buygo.v1.GroupBuyService.CreateOrder.
-func (c *groupBuyServiceClient) CreateOrder(ctx context.Context, req *connect.Request[v1.CreateOrderRequest]) (*connect.Response[v1.CreateOrderResponse], error) {
-	return c.createOrder.CallUnary(ctx, req)
-}
-
-// CancelOrder calls buygo.v1.GroupBuyService.CancelOrder.
-func (c *groupBuyServiceClient) CancelOrder(ctx context.Context, req *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
-	return c.cancelOrder.CallUnary(ctx, req)
-}
-
-// GetMyGroupBuyOrder calls buygo.v1.GroupBuyService.GetMyGroupBuyOrder.
-func (c *groupBuyServiceClient) GetMyGroupBuyOrder(ctx context.Context, req *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
-	return c.getMyGroupBuyOrder.CallUnary(ctx, req)
-}
-
-// UpdateOrder calls buygo.v1.GroupBuyService.UpdateOrder.
-func (c *groupBuyServiceClient) UpdateOrder(ctx context.Context, req *connect.Request[v1.UpdateOrderRequest]) (*connect.Response[v1.UpdateOrderResponse], error) {
-	return c.updateOrder.CallUnary(ctx, req)
-}
-
-// UpdatePaymentInfo calls buygo.v1.GroupBuyService.UpdatePaymentInfo.
-func (c *groupBuyServiceClient) UpdatePaymentInfo(ctx context.Context, req *connect.Request[v1.UpdatePaymentInfoRequest]) (*connect.Response[v1.UpdatePaymentInfoResponse], error) {
-	return c.updatePaymentInfo.CallUnary(ctx, req)
-}
-
-// GetMyOrders calls buygo.v1.GroupBuyService.GetMyOrders.
-func (c *groupBuyServiceClient) GetMyOrders(ctx context.Context, req *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
-	return c.getMyOrders.CallUnary(ctx, req)
-}
-
-// BatchUpdateStatus calls buygo.v1.GroupBuyService.BatchUpdateStatus.
-func (c *groupBuyServiceClient) BatchUpdateStatus(ctx context.Context, req *connect.Request[v1.BatchUpdateStatusRequest]) (*connect.Response[v1.BatchUpdateStatusResponse], error) {
-	return c.batchUpdateStatus.CallUnary(ctx, req)
-}
-
-// ConfirmPayment calls buygo.v1.GroupBuyService.ConfirmPayment.
-func (c *groupBuyServiceClient) ConfirmPayment(ctx context.Context, req *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error) {
-	return c.confirmPayment.CallUnary(ctx, req)
-}
-
-// ListGroupBuyOrders calls buygo.v1.GroupBuyService.ListGroupBuyOrders.
-func (c *groupBuyServiceClient) ListGroupBuyOrders(ctx context.Context, req *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
-	return c.listGroupBuyOrders.CallUnary(ctx, req)
 }
 
 // CreatePriceTemplate calls buygo.v1.GroupBuyService.CreatePriceTemplate.
@@ -480,34 +317,6 @@ type GroupBuyServiceHandler interface {
 	// ListCategories returns all product categories.
 	// Access: Creator / Admin
 	ListCategories(context.Context, *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error)
-	// CreateOrder places a new order in a group buy.
-	// Access: Authenticated
-	CreateOrder(context.Context, *connect.Request[v1.CreateOrderRequest]) (*connect.Response[v1.CreateOrderResponse], error)
-	// CancelOrder cancels an order (only if all items are still unordered).
-	// Access: Order Owner
-	CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error)
-	// GetMyGroupBuyOrder returns the current user's order for a specific group buy.
-	// Access: Authenticated
-	GetMyGroupBuyOrder(context.Context, *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error)
-	// UpdateOrder modifies order items (only if all items are still unordered).
-	// Access: Order Owner
-	UpdateOrder(context.Context, *connect.Request[v1.UpdateOrderRequest]) (*connect.Response[v1.UpdateOrderResponse], error)
-	// UpdatePaymentInfo submits or updates payment proof for an order.
-	// Access: Order Owner
-	UpdatePaymentInfo(context.Context, *connect.Request[v1.UpdatePaymentInfoRequest]) (*connect.Response[v1.UpdatePaymentInfoResponse], error)
-	// GetMyOrders returns all orders placed by the current user.
-	// Access: Authenticated
-	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
-	// BatchUpdateStatus performs FIFO batch status progression on order items.
-	// Processes oldest items first, updating up to `count` items matching the spec.
-	// Access: Manager
-	BatchUpdateStatus(context.Context, *connect.Request[v1.BatchUpdateStatusRequest]) (*connect.Response[v1.BatchUpdateStatusResponse], error)
-	// ConfirmPayment approves or rejects a user's payment.
-	// Access: Manager
-	ConfirmPayment(context.Context, *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error)
-	// ListGroupBuyOrders returns all orders for a group buy.
-	// Access: Manager
-	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
 	// CreatePriceTemplate creates a reusable pricing template.
 	// Access: Admin
 	CreatePriceTemplate(context.Context, *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error)
@@ -580,60 +389,6 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("ListCategories")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceCreateOrderHandler := connect.NewUnaryHandler(
-		GroupBuyServiceCreateOrderProcedure,
-		svc.CreateOrder,
-		connect.WithSchema(groupBuyServiceMethods.ByName("CreateOrder")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceCancelOrderHandler := connect.NewUnaryHandler(
-		GroupBuyServiceCancelOrderProcedure,
-		svc.CancelOrder,
-		connect.WithSchema(groupBuyServiceMethods.ByName("CancelOrder")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceGetMyGroupBuyOrderHandler := connect.NewUnaryHandler(
-		GroupBuyServiceGetMyGroupBuyOrderProcedure,
-		svc.GetMyGroupBuyOrder,
-		connect.WithSchema(groupBuyServiceMethods.ByName("GetMyGroupBuyOrder")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceUpdateOrderHandler := connect.NewUnaryHandler(
-		GroupBuyServiceUpdateOrderProcedure,
-		svc.UpdateOrder,
-		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateOrder")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceUpdatePaymentInfoHandler := connect.NewUnaryHandler(
-		GroupBuyServiceUpdatePaymentInfoProcedure,
-		svc.UpdatePaymentInfo,
-		connect.WithSchema(groupBuyServiceMethods.ByName("UpdatePaymentInfo")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceGetMyOrdersHandler := connect.NewUnaryHandler(
-		GroupBuyServiceGetMyOrdersProcedure,
-		svc.GetMyOrders,
-		connect.WithSchema(groupBuyServiceMethods.ByName("GetMyOrders")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceBatchUpdateStatusHandler := connect.NewUnaryHandler(
-		GroupBuyServiceBatchUpdateStatusProcedure,
-		svc.BatchUpdateStatus,
-		connect.WithSchema(groupBuyServiceMethods.ByName("BatchUpdateStatus")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceConfirmPaymentHandler := connect.NewUnaryHandler(
-		GroupBuyServiceConfirmPaymentProcedure,
-		svc.ConfirmPayment,
-		connect.WithSchema(groupBuyServiceMethods.ByName("ConfirmPayment")),
-		connect.WithHandlerOptions(opts...),
-	)
-	groupBuyServiceListGroupBuyOrdersHandler := connect.NewUnaryHandler(
-		GroupBuyServiceListGroupBuyOrdersProcedure,
-		svc.ListGroupBuyOrders,
-		connect.WithSchema(groupBuyServiceMethods.ByName("ListGroupBuyOrders")),
-		connect.WithHandlerOptions(opts...),
-	)
 	groupBuyServiceCreatePriceTemplateHandler := connect.NewUnaryHandler(
 		GroupBuyServiceCreatePriceTemplateProcedure,
 		svc.CreatePriceTemplate,
@@ -682,24 +437,6 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceCreateCategoryHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListCategoriesProcedure:
 			groupBuyServiceListCategoriesHandler.ServeHTTP(w, r)
-		case GroupBuyServiceCreateOrderProcedure:
-			groupBuyServiceCreateOrderHandler.ServeHTTP(w, r)
-		case GroupBuyServiceCancelOrderProcedure:
-			groupBuyServiceCancelOrderHandler.ServeHTTP(w, r)
-		case GroupBuyServiceGetMyGroupBuyOrderProcedure:
-			groupBuyServiceGetMyGroupBuyOrderHandler.ServeHTTP(w, r)
-		case GroupBuyServiceUpdateOrderProcedure:
-			groupBuyServiceUpdateOrderHandler.ServeHTTP(w, r)
-		case GroupBuyServiceUpdatePaymentInfoProcedure:
-			groupBuyServiceUpdatePaymentInfoHandler.ServeHTTP(w, r)
-		case GroupBuyServiceGetMyOrdersProcedure:
-			groupBuyServiceGetMyOrdersHandler.ServeHTTP(w, r)
-		case GroupBuyServiceBatchUpdateStatusProcedure:
-			groupBuyServiceBatchUpdateStatusHandler.ServeHTTP(w, r)
-		case GroupBuyServiceConfirmPaymentProcedure:
-			groupBuyServiceConfirmPaymentHandler.ServeHTTP(w, r)
-		case GroupBuyServiceListGroupBuyOrdersProcedure:
-			groupBuyServiceListGroupBuyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreatePriceTemplateProcedure:
 			groupBuyServiceCreatePriceTemplateHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListPriceTemplatesProcedure:
@@ -749,42 +486,6 @@ func (UnimplementedGroupBuyServiceHandler) CreateCategory(context.Context, *conn
 
 func (UnimplementedGroupBuyServiceHandler) ListCategories(context.Context, *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListCategories is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) CreateOrder(context.Context, *connect.Request[v1.CreateOrderRequest]) (*connect.Response[v1.CreateOrderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreateOrder is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CancelOrder is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) GetMyGroupBuyOrder(context.Context, *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetMyGroupBuyOrder is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) UpdateOrder(context.Context, *connect.Request[v1.UpdateOrderRequest]) (*connect.Response[v1.UpdateOrderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateOrder is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) UpdatePaymentInfo(context.Context, *connect.Request[v1.UpdatePaymentInfoRequest]) (*connect.Response[v1.UpdatePaymentInfoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdatePaymentInfo is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetMyOrders is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) BatchUpdateStatus(context.Context, *connect.Request[v1.BatchUpdateStatusRequest]) (*connect.Response[v1.BatchUpdateStatusResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.BatchUpdateStatus is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) ConfirmPayment(context.Context, *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ConfirmPayment is not implemented"))
-}
-
-func (UnimplementedGroupBuyServiceHandler) ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListGroupBuyOrders is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) CreatePriceTemplate(context.Context, *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error) {

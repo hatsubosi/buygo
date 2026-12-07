@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { OrderListComponent } from './order-list/order-list.component';
 
 export const MANAGER_ROUTES: Routes = [
   {
@@ -31,24 +30,16 @@ export const MANAGER_ROUTES: Routes = [
     loadComponent: () =>
       import('./groupbuy-form/groupbuy-form.component').then((m) => m.GroupBuyFormComponent),
   },
-  {
-    path: 'groupbuy/:id/orders',
-    component: OrderListComponent,
-  },
-  {
-    path: 'groupbuy/:id/orders/:orderId',
-    loadComponent: () =>
-      import('./order-detail/manager-order-detail.component').then(
-        (m) => m.ManagerOrderDetailComponent,
-      ),
-  },
-  {
-    path: 'groupbuy/:id/fulfillment',
-    loadComponent: () =>
-      import('./status-dashboard/status-dashboard.component').then(
-        (m) => m.StatusDashboardComponent,
-      ),
-  },
+  // The manager's orders and fulfillment are rebuilt in stage 4 (work item 2-0
+  // removed the old pages).
+  ...['groupbuy/:id/orders', 'groupbuy/:id/orders/:orderId', 'groupbuy/:id/fulfillment'].map(
+    (path) => ({
+      path,
+      loadComponent: () =>
+        import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+      data: { message: '訂單管理與到貨重做中，暫時不能使用' },
+    }),
+  ),
   {
     path: 'event/create',
     loadComponent: () =>

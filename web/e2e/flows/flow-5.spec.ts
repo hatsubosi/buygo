@@ -117,8 +117,13 @@ test('flow 5 (second half): a suspended user is blocked and told why', async ({
   await expect(row).toContainText('已停權');
 
   // The suspended user does something in the app: the request is refused and
-  // they are sent to /login (their sessions ended with the suspension).
-  await plain.page.getByRole('link', { name: '我的訂單' }).first().click();
+  // they are sent to /login (their sessions ended with the suspension, so the
+  // request runs as a guest and a signed-in-only RPC refuses it). Saving the
+  // profile calls UpdateMe. (Until work item 2-0 this clicked 我的訂單, whose
+  // GetMyOrders was removed; that page is a placeholder until stage 3.)
+  await plain.page.getByRole('button', { name: `個人選單：${userName}` }).click();
+  await plain.page.getByRole('menuitem', { name: '個人' }).click();
+  await plain.page.getByRole('button', { name: '儲存' }).click();
   await expect(plain.page).toHaveURL(/\/login/);
 
   // Signing in again is refused with the explanation, which stays on the page.

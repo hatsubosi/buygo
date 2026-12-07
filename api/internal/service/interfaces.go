@@ -16,16 +16,6 @@ type GroupBuyServiceInterface interface {
 	ListManagerGroupBuys(ctx context.Context, limit, offset int) ([]*groupbuy.GroupBuy, error)
 	UpdateGroupBuy(ctx context.Context, id string, title, desc string, status groupbuy.GroupBuyStatus, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate float64, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error)
 
-	CreateOrder(ctx context.Context, groupBuyID string, items []*groupbuy.OrderItem, contactInfo, shippingAddr, shippingMethodID, note string) (*groupbuy.Order, error)
-	GetMyGroupBuyOrder(ctx context.Context, groupBuyID string) (*groupbuy.Order, error)
-	UpdateOrder(ctx context.Context, orderID string, items []*groupbuy.OrderItem, note string) (*groupbuy.Order, error)
-	UpdatePaymentInfo(ctx context.Context, orderID string, method, account string, contact, shipping string, paidAt *time.Time, amount int64) (*groupbuy.Order, error)
-	ListGroupBuyOrders(ctx context.Context, groupBuyID string) ([]*groupbuy.Order, error)
-	GetMyOrders(ctx context.Context) ([]*groupbuy.Order, error)
-	ConfirmPayment(ctx context.Context, orderID string, status groupbuy.PaymentStatus) error
-	CancelOrder(ctx context.Context, orderID string) error
-	BatchUpdateStatus(ctx context.Context, groupBuyID string, specID string, targetStatus int, count int32) (int32, []string, error)
-
 	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal int64, exchangeRate float64, specs []string) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error
 

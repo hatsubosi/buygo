@@ -18,26 +18,6 @@ enum GroupBuyStatus {
   GROUP_BUY_STATUS_ARCHIVED = 4;
 }
 
-// OrderItemStatus tracks the fulfillment progress of an order item.
-// Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic → Ready for Pickup → Sent.
-enum OrderItemStatus {
-  ORDER_ITEM_STATUS_UNSPECIFIED = 0;
-  // User placed the item, not yet ordered from supplier.
-  ORDER_ITEM_STATUS_UNORDERED = 1;
-  // Manager ordered from supplier.
-  ORDER_ITEM_STATUS_ORDERED = 2;
-  // Item arrived at overseas warehouse.
-  ORDER_ITEM_STATUS_ARRIVED_OVERSEAS = 3;
-  // Item arrived at domestic warehouse.
-  ORDER_ITEM_STATUS_ARRIVED_DOMESTIC = 4;
-  // Item is ready for user pickup.
-  ORDER_ITEM_STATUS_READY_FOR_PICKUP = 5;
-  // Item shipped to user or picked up.
-  ORDER_ITEM_STATUS_SENT = 6;
-  // Item failed (out of stock, etc.).
-  ORDER_ITEM_STATUS_FAILED = 7;
-}
-
 // LegacyPaymentStatus tracks the payment verification state of an order.
 enum LegacyPaymentStatus {
   LEGACY_PAYMENT_STATUS_UNSPECIFIED = 0;
@@ -61,7 +41,7 @@ enum RoundingMethod {
 
 // --- Service ---
 
-// GroupBuyService manages group buying projects, products, orders, and pricing.
+// GroupBuyService manages group buying projects, products, and pricing.
 service GroupBuyService {
   // CreateGroupBuy creates a new group buy project.
   // Access: Creator / Admin
@@ -94,43 +74,6 @@ service GroupBuyService {
   // ListCategories returns all product categories.
   // Access: Creator / Admin
   rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
-
-  // CreateOrder places a new order in a group buy.
-  // Access: Authenticated
-  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
-
-  // CancelOrder cancels an order (only if all items are still unordered).
-  // Access: Order Owner
-  rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
-
-  // GetMyGroupBuyOrder returns the current user's order for a specific group buy.
-  // Access: Authenticated
-  rpc GetMyGroupBuyOrder(GetMyGroupBuyOrderRequest) returns (GetMyGroupBuyOrderResponse);
-
-  // UpdateOrder modifies order items (only if all items are still unordered).
-  // Access: Order Owner
-  rpc UpdateOrder(UpdateOrderRequest) returns (UpdateOrderResponse);
-
-  // UpdatePaymentInfo submits or updates payment proof for an order.
-  // Access: Order Owner
-  rpc UpdatePaymentInfo(UpdatePaymentInfoRequest) returns (UpdatePaymentInfoResponse);
-
-  // GetMyOrders returns all orders placed by the current user.
-  // Access: Authenticated
-  rpc GetMyOrders(GetMyOrdersRequest) returns (GetMyOrdersResponse);
-
-  // BatchUpdateStatus performs FIFO batch status progression on order items.
-  // Processes oldest items first, updating up to `count` items matching the spec.
-  // Access: Manager
-  rpc BatchUpdateStatus(BatchUpdateStatusRequest) returns (BatchUpdateStatusResponse);
-
-  // ConfirmPayment approves or rejects a user's payment.
-  // Access: Manager
-  rpc ConfirmPayment(ConfirmPaymentRequest) returns (ConfirmPaymentResponse);
-
-  // ListGroupBuyOrders returns all orders for a group buy.
-  // Access: Manager
-  rpc ListGroupBuyOrders(ListGroupBuyOrdersRequest) returns (ListGroupBuyOrdersResponse);
 
   // CreatePriceTemplate creates a reusable pricing template.
   // Access: Admin
@@ -280,63 +223,6 @@ message GetGroupBuyResponse {
   repeated Product products = 2;
 }
 
-// Order represents a user's order within a group buy.
-message Order {
-  string id = 1;
-  string group_buy_id = 2;
-  string user_id = 3;
-  // Total amount in target currency (smallest unit).
-  int64 total_amount = 4;
-
-  LegacyPaymentStatus payment_status = 5;
-  PaymentInfo payment_info = 6;
-
-  // Sensitive fields — only visible to order owner and managers.
-  string contact_info = 7;
-  string shipping_address = 8;
-  string note = 12;
-
-  repeated OrderItem items = 9;
-
-  string shipping_method_id = 10;
-  int64 shipping_fee = 11;
-}
-
-// OrderItem represents a single line item in an order.
-message OrderItem {
-  string id = 1;
-  string product_id = 2;
-  string spec_id = 3;
-  int32 quantity = 4;
-  OrderItemStatus status = 5;
-
-  // Snapshot fields — captured at order time for display consistency.
-  string product_name = 6;
-  string spec_name = 7;
-  // Unit price at the time of order.
-  int64 price = 8;
-}
-
-// PaymentInfo contains the payment proof submitted by the user.
-message PaymentInfo {
-  // Payment method description (e.g. "bank transfer", "LINE Pay").
-  string method = 1;
-  // Last 5 digits of the payment account for verification.
-  string account_last5 = 2;
-  google.protobuf.Timestamp paid_at = 3;
-  // Payment amount in target currency (smallest unit).
-  int64 amount = 4;
-}
-
-message CreateOrderRequest {
-  string group_buy_id = 1;
-  repeated CreateOrderItem items = 2;
-  string contact_info = 3;
-  string shipping_address = 4;
-  string shipping_method_id = 5;
-  string note = 6;
-}
-
 message UpdateGroupBuyRequest {
   string group_buy_id = 1;
   GroupBuyStatus status = 2;
@@ -395,14 +281,6 @@ message ListCategoriesResponse {
   repeated Category categories = 1;
 }
 
-message ListGroupBuyOrdersRequest {
-  string group_buy_id = 1;
-}
-
-message ListGroupBuyOrdersResponse {
-  repeated Order orders = 1;
-}
-
 message ListManagerGroupBuysRequest {
   int32 page_size = 1;
   string page_token = 2;
@@ -411,98 +289,6 @@ message ListManagerGroupBuysRequest {
 message ListManagerGroupBuysResponse {
   repeated GroupBuy group_buys = 1;
   string next_page_token = 2;
-}
-
-// CreateOrderItem specifies an item to include when creating or updating an order.
-message CreateOrderItem {
-  string product_id = 1;
-  string spec_id = 2;
-  int32 quantity = 3;
-  OrderItemStatus status = 4;
-}
-
-message CreateOrderResponse {
-  string order_id = 1;
-}
-
-message CancelOrderRequest {
-  string order_id = 1;
-}
-
-message CancelOrderResponse {
-  string order_id = 1;
-  OrderItemStatus status = 2;
-}
-
-message GetMyGroupBuyOrderRequest {
-  string group_buy_id = 1;
-}
-
-message GetMyGroupBuyOrderResponse {
-  // The user's order for this group buy, or null if none exists.
-  Order order = 1;
-}
-
-message UpdateOrderRequest {
-  string order_id = 1;
-  // Full replacement list of order items.
-  repeated CreateOrderItem items = 2;
-  string note = 3;
-}
-
-message UpdateOrderResponse {
-  Order order = 1;
-}
-
-message UpdatePaymentInfoRequest {
-  string order_id = 1;
-  string method = 2;
-  string account_last5 = 3;
-  string contact_info = 4;
-  string shipping_address = 5;
-  google.protobuf.Timestamp paid_at = 6;
-  int64 amount = 7;
-}
-
-message UpdatePaymentInfoResponse {
-  Order order = 1;
-}
-
-message GetMyOrdersRequest {}
-
-message GetMyOrdersResponse {
-  repeated Order orders = 1;
-}
-
-// BatchUpdateStatusRequest triggers FIFO batch status progression.
-// The system finds the oldest `count` items matching `spec_id` with status < `target_status`,
-// and advances them to `target_status`.
-message BatchUpdateStatusRequest {
-  string group_buy_id = 1;
-  // Filter by product spec.
-  string spec_id = 2;
-  // Target status to advance items to.
-  OrderItemStatus target_status = 3;
-  // Number of items to process (oldest first).
-  int32 count = 4;
-}
-
-message BatchUpdateStatusResponse {
-  // Actual number of items updated.
-  int32 updated_count = 1;
-  // Order IDs affected, for UI feedback.
-  repeated string updated_order_ids = 2;
-}
-
-message ConfirmPaymentRequest {
-  string order_id = 1;
-  // Must be CONFIRMED or REJECTED.
-  LegacyPaymentStatus status = 2;
-}
-
-message ConfirmPaymentResponse {
-  string order_id = 1;
-  LegacyPaymentStatus status = 2;
 }
 
 // --- Price Template ---

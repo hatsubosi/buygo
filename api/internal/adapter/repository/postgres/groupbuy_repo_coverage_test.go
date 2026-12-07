@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/testutil/legacyorder"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 	"github.com/stretchr/testify/assert"
@@ -55,183 +55,6 @@ func seedGroupBuy(t *testing.T, repo *GroupBuyRepository, ctx context.Context, g
 // ---------------------------------------------------------------------------
 // Test: Order CRUD
 // ---------------------------------------------------------------------------
-
-func TestGroupBuyRepository_OrderCRUD(t *testing.T) {
-	db := pgtest.New(t)
-	repo := NewGroupBuyRepository(db)
-	ctx := context.Background()
-
-	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
-	seedUser(t, db, testid.ID("u2"), "User 2", "u2@test.com")
-	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
-
-	// --- CreateOrder ---
-	order := &groupbuy.Order{
-		ID:            testid.ID("order-1"),
-		GroupBuyID:    testid.ID("gb1"),
-		UserID:        testid.ID("u1"),
-		TotalAmount:   200,
-		PaymentStatus: groupbuy.PaymentStatusUnset,
-		Items: []*groupbuy.OrderItem{
-			{ID: testid.ID("oi-1"), OrderID: testid.ID("order-1"), ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 2, Status: groupbuy.OrderItemStatusUnordered, ProductName: "Product in gb1", SpecName: "Default", Price: 100},
-		},
-	}
-	require.NoError(t, repo.CreateOrder(ctx, order))
-
-	// --- GetOrder ---
-	got, err := repo.GetOrder(ctx, testid.ID("order-1"))
-	require.NoError(t, err)
-	assert.Equal(t, testid.ID("order-1"), got.ID)
-	assert.Equal(t, testid.ID("gb1"), got.GroupBuyID)
-	assert.Equal(t, testid.ID("u1"), got.UserID)
-	assert.Equal(t, int64(200), got.TotalAmount)
-	assert.Len(t, got.Items, 1)
-	assert.Equal(t, testid.ID("oi-1"), got.Items[0].ID)
-	assert.Equal(t, 2, got.Items[0].Quantity)
-
-	// --- ListOrders by groupBuyID ---
-	orders, err := repo.ListOrders(ctx, testid.ID("gb1"), "")
-	require.NoError(t, err)
-	assert.Len(t, orders, 1)
-	assert.Equal(t, testid.ID("order-1"), orders[0].ID)
-
-	// --- Create a second order for user u2 ---
-	order2 := &groupbuy.Order{
-		ID:            testid.ID("order-2"),
-		GroupBuyID:    testid.ID("gb1"),
-		UserID:        testid.ID("u2"),
-		TotalAmount:   100,
-		PaymentStatus: groupbuy.PaymentStatusUnset,
-		Items: []*groupbuy.OrderItem{
-			{ID: testid.ID("oi-2"), OrderID: testid.ID("order-2"), ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 1, Status: groupbuy.OrderItemStatusUnordered, ProductName: "Product in gb1", SpecName: "Default", Price: 100},
-		},
-	}
-	require.NoError(t, repo.CreateOrder(ctx, order2))
-
-	// --- ListOrders by userID ---
-	ordersU2, err := repo.ListOrders(ctx, "", testid.ID("u2"))
-	require.NoError(t, err)
-	assert.Len(t, ordersU2, 1)
-	assert.Equal(t, testid.ID("order-2"), ordersU2[0].ID)
-
-	// --- ListOrders both filters ---
-	ordersAll, err := repo.ListOrders(ctx, testid.ID("gb1"), "")
-	require.NoError(t, err)
-	assert.Len(t, ordersAll, 2)
-
-	// --- UpdateOrder (change items) ---
-	got.Items = []*groupbuy.OrderItem{
-		{ID: testid.ID("oi-1-new"), OrderID: testid.ID("order-1"), ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 5, Status: groupbuy.OrderItemStatusOrdered, ProductName: "Product in gb1", SpecName: "Default", Price: 100},
-	}
-	got.TotalAmount = 500
-	require.NoError(t, repo.UpdateOrder(ctx, got))
-
-	updated, err := repo.GetOrder(ctx, testid.ID("order-1"))
-	require.NoError(t, err)
-	assert.Equal(t, int64(500), updated.TotalAmount)
-	assert.Len(t, updated.Items, 1)
-	assert.Equal(t, testid.ID("oi-1-new"), updated.Items[0].ID)
-	assert.Equal(t, 5, updated.Items[0].Quantity)
-
-	// --- UpdateOrderPaymentStatus ---
-	require.NoError(t, repo.UpdateOrderPaymentStatus(ctx, testid.ID("order-1"), groupbuy.PaymentStatusConfirmed))
-
-	afterPay, err := repo.GetOrder(ctx, testid.ID("order-1"))
-	require.NoError(t, err)
-	assert.Equal(t, groupbuy.PaymentStatusConfirmed, afterPay.PaymentStatus)
-}
-
-func TestGroupBuyRepository_BatchUpdateOrderItemStatus_FIFOAndSplit(t *testing.T) {
-	db := pgtest.New(t)
-	repo := NewGroupBuyRepository(db)
-	ctx := context.Background()
-
-	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
-	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
-
-	older := time.Now().Add(-2 * time.Hour)
-	newer := time.Now().Add(-1 * time.Hour)
-
-	// Older order: qty=2
-	order1 := &groupbuy.Order{
-		ID:         testid.ID("fifo-order-1"),
-		GroupBuyID: testid.ID("gb1"),
-		UserID:     testid.ID("u1"),
-		CreatedAt:  older,
-		Items: []*groupbuy.OrderItem{
-			{
-				ID:          testid.ID("fifo-item-1"),
-				OrderID:     testid.ID("fifo-order-1"),
-				ProductID:   testid.ID("gb1-prod"),
-				SpecID:      testid.ID("gb1-spec"),
-				Quantity:    2,
-				Status:      groupbuy.OrderItemStatusUnordered,
-				ProductName: "Product in gb1",
-				SpecName:    "Default",
-				Price:       100,
-			},
-		},
-	}
-	require.NoError(t, repo.CreateOrder(ctx, order1))
-
-	// Newer order: qty=3
-	order2 := &groupbuy.Order{
-		ID:         testid.ID("fifo-order-2"),
-		GroupBuyID: testid.ID("gb1"),
-		UserID:     testid.ID("u1"),
-		CreatedAt:  newer,
-		Items: []*groupbuy.OrderItem{
-			{
-				ID:          testid.ID("fifo-item-2"),
-				OrderID:     testid.ID("fifo-order-2"),
-				ProductID:   testid.ID("gb1-prod"),
-				SpecID:      testid.ID("gb1-spec"),
-				Quantity:    3,
-				Status:      groupbuy.OrderItemStatusUnordered,
-				ProductName: "Product in gb1",
-				SpecName:    "Default",
-				Price:       100,
-			},
-		},
-	}
-	require.NoError(t, repo.CreateOrder(ctx, order2))
-
-	// Move 4 units from Unordered -> Ordered.
-	moved, orderIDs, err := repo.BatchUpdateOrderItemStatus(
-		ctx,
-		testid.ID("gb1"),
-		testid.ID("gb1-spec"),
-		[]int{int(groupbuy.OrderItemStatusUnordered)},
-		int(groupbuy.OrderItemStatusOrdered),
-		4,
-	)
-	require.NoError(t, err)
-	assert.Equal(t, int64(4), moved)
-	assert.ElementsMatch(t, []string{testid.ID("fifo-order-1"), testid.ID("fifo-order-2")}, orderIDs)
-
-	got1, err := repo.GetOrder(ctx, testid.ID("fifo-order-1"))
-	require.NoError(t, err)
-	require.Len(t, got1.Items, 1)
-	assert.Equal(t, groupbuy.OrderItemStatusOrdered, got1.Items[0].Status)
-	assert.Equal(t, 2, got1.Items[0].Quantity)
-
-	got2, err := repo.GetOrder(ctx, testid.ID("fifo-order-2"))
-	require.NoError(t, err)
-	require.Len(t, got2.Items, 2)
-
-	var unorderedQty, orderedQty int
-	for _, it := range got2.Items {
-		switch it.Status {
-		case groupbuy.OrderItemStatusUnordered:
-			unorderedQty += it.Quantity
-		case groupbuy.OrderItemStatusOrdered:
-			orderedQty += it.Quantity
-		}
-	}
-	// Split result: newer order keeps 1 unordered, and 2 moved to ordered.
-	assert.Equal(t, 1, unorderedQty)
-	assert.Equal(t, 2, orderedQty)
-}
 
 // ---------------------------------------------------------------------------
 // Test: Category CRUD
@@ -352,15 +175,8 @@ func TestGroupBuyRepository_ProductManagement(t *testing.T) {
 	assert.Len(t, fetched2.Products, 1)
 
 	// --- DeleteProduct when orders exist -> should error ---
-	order := &groupbuy.Order{
-		ID:         testid.ID("ord-block"),
-		GroupBuyID: testid.ID("gb1"),
-		UserID:     testid.ID("u1"),
-		Items: []*groupbuy.OrderItem{
-			{ID: testid.ID("oi-block"), OrderID: testid.ID("ord-block"), ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 1, Price: 100},
-		},
-	}
-	require.NoError(t, repo.CreateOrder(ctx, order))
+	legacyorder.Insert(t, db, testid.ID("ord-block"), testid.ID("gb1"), testid.ID("u1"),
+		legacyorder.Line{ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 1})
 
 	err = repo.DeleteProduct(ctx, testid.ID("gb1"), testid.ID("gb1-prod"))
 	assert.Error(t, err)
@@ -436,9 +252,5 @@ func TestGroupBuyRepository_NotFound(t *testing.T) {
 
 	// GetByID non-existent
 	_, err := repo.GetByID(ctx, testid.ID("does-not-exist"))
-	assert.ErrorIs(t, err, domainerr.ErrNotFound)
-
-	// GetOrder non-existent
-	_, err = repo.GetOrder(ctx, testid.ID("no-such-order"))
 	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 }

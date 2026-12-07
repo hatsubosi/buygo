@@ -1,4 +1,4 @@
-<div class="relative min-h-screen pb-24">
+<div class="relative min-h-screen pb-8">
   <!-- Loading State -->
   @if (groupBuyService.isLoadingDetail()) {
     <div class="flex h-screen items-center justify-center">
@@ -105,7 +105,6 @@
                       <label class="block text-xs text-gray-400 mb-1">Variation</label>
                       <select
                         class="w-full bg-gray-900 text-white text-sm rounded-sm border border-gray-700 p-2 focus:border-blue-500 outline-hidden"
-                        (change)="onSpecSelect(product.id, $event)"
                       >
                         @for (spec of product.specs; track spec.id) {
                           <option [value]="spec.id">
@@ -116,119 +115,11 @@
                     </div>
                   }
                 </div>
-
-                <!-- Actions (Specs & Add) -->
-                <div class="flex flex-col gap-3 min-w-[140px] justify-center">
-                  <!-- Add Button -->
-                  <!-- Add Button / Stepper -->
-                  @if (!isOrderSubmittedOrConfirmed() || isEditing) {
-                    <ng-container>
-                      @if (getQuantity(product) === 0) {
-                        <app-ui-btn variant="outline" (onClick)="updateProductQuantity(product, 1)">
-                          Add to Order
-                        </app-ui-btn>
-                      }
-
-                      @if (getQuantity(product) > 0) {
-                        <div
-                          class="flex items-center justify-between rounded-lg bg-white/10 p-1 border border-white/20 w-full max-w-[140px]"
-                        >
-                          <button
-                            class="w-8 h-8 flex items-center justify-center rounded-sm bg-transparent hover:bg-white/10 text-white transition-colors"
-                            (click)="updateProductQuantity(product, -1)"
-                          >
-                            <span class="material-icons text-sm">remove</span>
-                          </button>
-                          <span class="text-white font-medium">{{ getQuantity(product) }}</span>
-                          <button
-                            class="w-8 h-8 flex items-center justify-center rounded-sm bg-transparent hover:bg-white/10 text-white transition-colors"
-                            (click)="updateProductQuantity(product, 1)"
-                          >
-                            <span class="material-icons text-sm">add</span>
-                          </button>
-                        </div>
-                      }
-                    </ng-container>
-                  }
-
-                  @if (isOrderSubmittedOrConfirmed() && !isEditing) {
-                    <ng-container>
-                      <span class="text-xs text-gray-500 text-center block"> Order Placed </span>
-                    </ng-container>
-                  }
-                </div>
               </div>
             }
           </div>
         </div>
       </app-ui-container>
     </div>
-
-    <!-- Bottom Action Bar -->
-    @if (groupBuyService.cartCount() > 0 || isOrderSubmittedOrConfirmed()) {
-      <div
-        class="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#0a0a0a]/90 p-4 backdrop-blur-xl animate-invoke"
-      >
-        <div class="mx-auto flex max-w-4xl items-center justify-between">
-          <!-- State 1: Active Ordering / Editing -->
-          @if (!isOrderSubmittedOrConfirmed() || isEditing) {
-            <ng-container>
-              <div class="flex items-center gap-4">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-white font-bold"
-                >
-                  {{ groupBuyService.cartCount() }}
-                </div>
-                <div class="flex flex-col">
-                  <span class="text-xs text-gray-400">Total Estimated</span>
-                  <span class="text-xl font-bold text-white"
-                    >NT$ {{ groupBuyService.cartTotal() }}</span
-                  >
-                </div>
-              </div>
-              <div class="flex gap-2">
-                @if (isEditing) {
-                  <app-ui-btn variant="ghost" (onClick)="cancelEdit()"> Cancel </app-ui-btn>
-                }
-                <app-ui-btn variant="primary" (onClick)="goToCheckout(project.id)">
-                  Review Order
-                </app-ui-btn>
-              </div>
-            </ng-container>
-          }
-
-          <!-- State 2: Order Placed (View Mode) -->
-          @if (isOrderSubmittedOrConfirmed() && !isEditing) {
-            <ng-container>
-              <div class="flex items-center gap-4">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-full bg-green-600 text-white font-bold"
-                >
-                  <span class="material-icons text-sm">check</span>
-                </div>
-                <div class="flex flex-col">
-                  <span class="text-xs text-green-400">Order Placed</span>
-                  <!-- Show Order Total if available -->
-                  @if (existingOrder(); as order) {
-                    <span class="text-xl font-bold text-white"> NT$ {{ order.totalAmount }} </span>
-                  }
-                </div>
-              </div>
-              <div class="flex gap-2">
-                @if (!isOrderLocked()) {
-                  <app-ui-btn variant="outline" (onClick)="editOrder()"> Edit Order </app-ui-btn>
-                }
-                @if (isOrderLocked()) {
-                  <span class="text-xs text-gray-500 italic px-3 flex items-center"
-                    >Order Locked</span
-                  >
-                }
-                <app-ui-btn variant="primary" (onClick)="viewOrder()"> View Order </app-ui-btn>
-              </div>
-            </ng-container>
-          }
-        </div>
-      </div>
-    }
   }
 </div>
