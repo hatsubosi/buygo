@@ -75,6 +75,12 @@ const (
 	// GroupBuyServiceAddProductProcedure is the fully-qualified name of the GroupBuyService's
 	// AddProduct RPC.
 	GroupBuyServiceAddProductProcedure = "/buygo.v1.GroupBuyService/AddProduct"
+	// GroupBuyServiceUpdateProductProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateProduct RPC.
+	GroupBuyServiceUpdateProductProcedure = "/buygo.v1.GroupBuyService/UpdateProduct"
+	// GroupBuyServiceDeleteProductProcedure is the fully-qualified name of the GroupBuyService's
+	// DeleteProduct RPC.
+	GroupBuyServiceDeleteProductProcedure = "/buygo.v1.GroupBuyService/DeleteProduct"
 	// GroupBuyServiceCreateCategoryProcedure is the fully-qualified name of the GroupBuyService's
 	// CreateCategory RPC.
 	GroupBuyServiceCreateCategoryProcedure = "/buygo.v1.GroupBuyService/CreateCategory"
@@ -149,9 +155,21 @@ type GroupBuyServiceClient interface {
 	// nothing is added. Users who already are the creator or a manager are skipped.
 	// Access: Authenticated (creator)
 	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
-	// AddProduct adds a product with specs to a group buy.
-	// Access: Creator / Manager
+	// AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
+	// is created. A single spec with an empty name becomes the default spec with its limits.
+	// Access: Authenticated (creator or manager)
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
+	// UpdateProduct updates a product. Specs are matched by id: with id = update,
+	// without id = add, missing = delete (refused if any order item references it).
+	// An id that is not a spec of this product is rejected.
+	// Empty specs keep the existing default spec untouched (same id and limits); they are rejected
+	// when the product has named specs. A spec with an empty name always maps to the existing
+	// default spec, so the default spec is never deleted and recreated. Send back every existing id.
+	// Access: Authenticated (creator or manager)
+	UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error)
+	// DeleteProduct deletes a product that no order item references.
+	// Access: Authenticated (creator or manager)
+	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
 	// CreateCategory creates a product category template.
 	// Access: Admin
 	CreateCategory(context.Context, *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error)
@@ -270,6 +288,18 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("AddProduct")),
 			connect.WithClientOptions(opts...),
 		),
+		updateProduct: connect.NewClient[v1.UpdateProductRequest, v1.UpdateProductResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateProductProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateProduct")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteProduct: connect.NewClient[v1.DeleteProductRequest, v1.DeleteProductResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteProductProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
+			connect.WithClientOptions(opts...),
+		),
 		createCategory: connect.NewClient[v1.CreateCategoryRequest, v1.CreateCategoryResponse](
 			httpClient,
 			baseURL+GroupBuyServiceCreateCategoryProcedure,
@@ -331,6 +361,8 @@ type groupBuyServiceClient struct {
 	removeManager            *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
 	addManagersFromFavorites *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
 	addProduct               *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
+	updateProduct            *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
+	deleteProduct            *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
 	createCategory           *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
 	listCategories           *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
 	createPriceTemplate      *connect.Client[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse]
@@ -408,6 +440,16 @@ func (c *groupBuyServiceClient) AddManagersFromFavorites(ctx context.Context, re
 // AddProduct calls buygo.v1.GroupBuyService.AddProduct.
 func (c *groupBuyServiceClient) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	return c.addProduct.CallUnary(ctx, req)
+}
+
+// UpdateProduct calls buygo.v1.GroupBuyService.UpdateProduct.
+func (c *groupBuyServiceClient) UpdateProduct(ctx context.Context, req *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {
+	return c.updateProduct.CallUnary(ctx, req)
+}
+
+// DeleteProduct calls buygo.v1.GroupBuyService.DeleteProduct.
+func (c *groupBuyServiceClient) DeleteProduct(ctx context.Context, req *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
+	return c.deleteProduct.CallUnary(ctx, req)
 }
 
 // CreateCategory calls buygo.v1.GroupBuyService.CreateCategory.
@@ -496,9 +538,21 @@ type GroupBuyServiceHandler interface {
 	// nothing is added. Users who already are the creator or a manager are skipped.
 	// Access: Authenticated (creator)
 	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
-	// AddProduct adds a product with specs to a group buy.
-	// Access: Creator / Manager
+	// AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
+	// is created. A single spec with an empty name becomes the default spec with its limits.
+	// Access: Authenticated (creator or manager)
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
+	// UpdateProduct updates a product. Specs are matched by id: with id = update,
+	// without id = add, missing = delete (refused if any order item references it).
+	// An id that is not a spec of this product is rejected.
+	// Empty specs keep the existing default spec untouched (same id and limits); they are rejected
+	// when the product has named specs. A spec with an empty name always maps to the existing
+	// default spec, so the default spec is never deleted and recreated. Send back every existing id.
+	// Access: Authenticated (creator or manager)
+	UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error)
+	// DeleteProduct deletes a product that no order item references.
+	// Access: Authenticated (creator or manager)
+	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
 	// CreateCategory creates a product category template.
 	// Access: Admin
 	CreateCategory(context.Context, *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error)
@@ -613,6 +667,18 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("AddProduct")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceUpdateProductHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateProductProcedure,
+		svc.UpdateProduct,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteProductHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteProductProcedure,
+		svc.DeleteProduct,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceCreateCategoryHandler := connect.NewUnaryHandler(
 		GroupBuyServiceCreateCategoryProcedure,
 		svc.CreateCategory,
@@ -685,6 +751,10 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceAddManagersFromFavoritesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
 			groupBuyServiceAddProductHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateProductProcedure:
+			groupBuyServiceUpdateProductHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteProductProcedure:
+			groupBuyServiceDeleteProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateCategoryProcedure:
 			groupBuyServiceCreateCategoryHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListCategoriesProcedure:
@@ -762,6 +832,14 @@ func (UnimplementedGroupBuyServiceHandler) AddManagersFromFavorites(context.Cont
 
 func (UnimplementedGroupBuyServiceHandler) AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddProduct is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateProduct is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteProduct is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) CreateCategory(context.Context, *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error) {

@@ -190,39 +190,106 @@ func toProtoProducts(products []*groupbuy.Product) []*v1.Product {
 	return res
 }
 
-// toProtoProduct writes a product in the stage 2 shape. Fields the domain
-// does not have yet (image keys, source links, per-person limits, ordered
-// quantities) are filled by work items 2-6, 2-9 and 3-4.
+// toProtoProduct writes a product with its specs' ordered and remaining
+// quantities.
 func toProtoProduct(p *groupbuy.Product) *v1.Product {
 	if p == nil {
 		return nil
 	}
 	specs := make([]*v1.ProductSpec, 0, len(p.Specs))
 	for _, sp := range p.Specs {
-		spec := &v1.ProductSpec{
-			Id:        sp.ID,
-			Name:      sp.Name,
-			IsDefault: sp.IsDefault,
-			SortOrder: safeIntToInt32(sp.SortOrder),
-		}
-		if sp.MaxQuantity != nil {
-			maxQty := safeIntToInt32(*sp.MaxQuantity)
-			spec.MaxQuantity = &maxQty
-		}
-		specs = append(specs, spec)
+		specs = append(specs, &v1.ProductSpec{
+			Id:              sp.ID,
+			Name:            sp.Name,
+			IsDefault:       sp.IsDefault,
+			MaxQuantity:     optionalInt32(sp.MaxQuantity),
+			PerPersonLimit:  optionalInt32(sp.PerPersonLimit),
+			ImageKey:        sp.ImageKey,
+			ImageUrl:        imageURL(sp.ImageKey, sp.ExternalImageURL),
+			SourceUrl:       sp.SourceURL,
+			SortOrder:       safeIntToInt32(sp.SortOrder),
+			OrderedQuantity: safeIntToInt32(sp.OrderedQuantity),
+			Remaining:       optionalInt32(sp.Remaining()),
+		})
 	}
 	return &v1.Product{
 		Id:            p.ID,
 		Name:          p.Name,
 		Description:   p.Description,
-		ImageUrl:      p.ImageURL,
+		ImageKey:      p.ImageKey,
+		ImageUrl:      imageURL(p.ImageKey, p.ExternalImageURL),
 		PriceOriginal: p.PriceOriginal.String(),
 		ExchangeRate:  rateString(p.ExchangeRate),
 		Rounding:      toProtoRounding(p.Rounding),
 		PriceFinal:    p.PriceFinal,
+		SourceUrl:     p.SourceURL,
 		SortOrder:     safeIntToInt32(p.SortOrder),
 		Specs:         specs,
 	}
+}
+
+// imageURL is the address an image is shown from. An uploaded image (key)
+// gets its address in work item 2-9; until then only an external image has
+// one, and an uploaded image none.
+func imageURL(key, external string) string {
+	if key != "" {
+		return ""
+	}
+	return external
+}
+
+func optionalInt32(n *int) *int32 {
+	if n == nil {
+		return nil
+	}
+	v := safeIntToInt32(*n)
+	return &v
+}
+
+func fromOptionalInt32(n *int32) *int {
+	if n == nil {
+		return nil
+	}
+	v := int(*n)
+	return &v
+}
+
+// fromProtoProductInput passes a product to the service as sent; the service
+// checks it (A-1e, A-2, UR-01). A spec ID that is not a uuid is NotFound,
+// like any ID that names nothing.
+func fromProtoProductInput(p *v1.ProductInput) (service.ProductInput, error) {
+	if p == nil {
+		return service.ProductInput{}, nil
+	}
+	in := service.ProductInput{
+		Name:             p.Name,
+		Description:      p.Description,
+		ImageKey:         p.ImageKey,
+		ExternalImageURL: p.ExternalImageUrl,
+		PriceOriginal:    p.PriceOriginal,
+		ExchangeRate:     p.ExchangeRate,
+		SourceURL:        p.SourceUrl,
+	}
+	if p.Rounding != nil {
+		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(p.Rounding.Method), Digit: int(p.Rounding.Digit)}
+	}
+	for _, sp := range p.Specs {
+		if sp.Id != "" {
+			if err := checkID(sp.Id); err != nil {
+				return service.ProductInput{}, err
+			}
+		}
+		in.Specs = append(in.Specs, service.SpecInput{
+			ID:               sp.Id,
+			Name:             sp.Name,
+			MaxQuantity:      fromOptionalInt32(sp.MaxQuantity),
+			PerPersonLimit:   fromOptionalInt32(sp.PerPersonLimit),
+			ImageKey:         sp.ImageKey,
+			ExternalImageURL: sp.ExternalImageUrl,
+			SourceURL:        sp.SourceUrl,
+		})
+	}
+	return in, nil
 }
 
 func toProtoCategory(c *groupbuy.Category) *v1.Category {

@@ -39,6 +39,8 @@
     - [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse)
     - [DeletePriceTemplateRequest](#buygo-v1-DeletePriceTemplateRequest)
     - [DeletePriceTemplateResponse](#buygo-v1-DeletePriceTemplateResponse)
+    - [DeleteProductRequest](#buygo-v1-DeleteProductRequest)
+    - [DeleteProductResponse](#buygo-v1-DeleteProductResponse)
     - [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest)
     - [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse)
     - [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest)
@@ -59,6 +61,7 @@
     - [PickupOption](#buygo-v1-PickupOption)
     - [PriceTemplate](#buygo-v1-PriceTemplate)
     - [Product](#buygo-v1-Product)
+    - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
     - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
     - [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse)
@@ -66,6 +69,7 @@
     - [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse)
     - [Rounding](#buygo-v1-Rounding)
     - [RoundingConfig](#buygo-v1-RoundingConfig)
+    - [SpecInput](#buygo-v1-SpecInput)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
     - [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
@@ -74,6 +78,8 @@
     - [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse)
     - [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest)
     - [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse)
+    - [UpdateProductRequest](#buygo-v1-UpdateProductRequest)
+    - [UpdateProductResponse](#buygo-v1-UpdateProductResponse)
   
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
     - [PaymentTiming](#buygo-v1-PaymentTiming)
@@ -479,11 +485,7 @@ Derived state of an order or registration. Never stored.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | group_buy_id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| price_original | [string](#string) |  | Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. &#34;300.50&#34;). |
-| exchange_rate | [string](#string) |  | The product&#39;s own exchange rate (decimal string); empty: the group buy&#39;s. |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-| specs | [string](#string) | repeated | Spec name strings to create as ProductSpec entries. |
+| product | [ProductInput](#buygo-v1-ProductInput) |  |  |
 
 
 
@@ -697,6 +699,31 @@ Category is a product category template with predefined spec names.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | template_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteProductRequest"></a>
+
+### DeleteProductRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteProductResponse"></a>
+
+### DeleteProductResponse
+
 
 
 
@@ -1049,6 +1076,29 @@ PriceTemplate is a reusable pricing configuration for group buys.
 
 
 
+<a name="buygo-v1-ProductInput"></a>
+
+### ProductInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  |  |
+| description | [string](#string) |  |  |
+| image_key | [string](#string) |  |  |
+| external_image_url | [string](#string) |  |  |
+| price_original | [string](#string) |  | Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no separators. |
+| exchange_rate | [string](#string) |  | Override, decimal string with at most 6 decimal places. Empty means not overridden. |
+| rounding | [Rounding](#buygo-v1-Rounding) |  |  |
+| source_url | [string](#string) |  |  |
+| specs | [SpecInput](#buygo-v1-SpecInput) | repeated | Empty means one default spec (on update: keep the existing default spec). A single spec with an empty name is the default spec. |
+
+
+
+
+
+
 <a name="buygo-v1-ProductSpec"></a>
 
 ### ProductSpec
@@ -1144,13 +1194,34 @@ PriceTemplate is a reusable pricing configuration for group buys.
 <a name="buygo-v1-RoundingConfig"></a>
 
 ### RoundingConfig
-RoundingConfig is the old rounding message, still used by AddProduct and price templates.
+RoundingConfig is the old rounding message, still used by price templates (until 2-8).
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | method | [RoundingMethod](#buygo-v1-RoundingMethod) |  |  |
 | digit | [int32](#int32) |  | Rounding digit: 0 = ones place, 1 = tens place, 2 = hundreds place. |
+
+
+
+
+
+
+<a name="buygo-v1-SpecInput"></a>
+
+### SpecInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  | Empty for a new spec. Always send the id of an existing spec, including the default spec. |
+| name | [string](#string) |  | Empty only for the default spec, and then it must be the only spec in the request. |
+| max_quantity | [int32](#int32) | optional |  |
+| per_person_limit | [int32](#int32) | optional |  |
+| image_key | [string](#string) |  |  |
+| external_image_url | [string](#string) |  | External image address. Used by agents that cannot upload. Ignored when image_key is set. |
+| source_url | [string](#string) |  |  |
 
 
 
@@ -1286,6 +1357,38 @@ RoundingConfig is the old rounding message, still used by AddProduct and price t
 
 
 
+
+<a name="buygo-v1-UpdateProductRequest"></a>
+
+### UpdateProductRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product_id | [string](#string) |  |  |
+| product | [ProductInput](#buygo-v1-ProductInput) |  |  |
+| sort_order | [int32](#int32) | optional | Unset keeps the current position. |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateProductResponse"></a>
+
+### UpdateProductResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product | [Product](#buygo-v1-Product) |  |  |
+
+
+
+
+
  
 
 
@@ -1410,7 +1513,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | RevokeManagerInvite | [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest) | [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse) | RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy. Access: Authenticated (creator) |
 | RemoveManager | [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest) | [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse) | RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
 | AddManagersFromFavorites | [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest) | [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse) | AddManagersFromFavorites makes users from the caller&#39;s favourite-manager list managers right away, with no invite. Every user_id must be on the caller&#39;s own list, otherwise nothing is added. Users who already are the creator or a manager are skipped. Access: Authenticated (creator) |
-| AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
+| AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds one product. With no specs given, a default spec (empty name, no limits) is created. A single spec with an empty name becomes the default spec with its limits. Access: Authenticated (creator or manager) |
+| UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
+| DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
 | ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |
 | CreatePriceTemplate | [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest) | [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse) | CreatePriceTemplate creates a reusable pricing template. Access: Admin |

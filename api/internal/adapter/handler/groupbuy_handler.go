@@ -199,22 +199,45 @@ func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v
 	if err := checkID(req.Msg.GroupBuyId); err != nil {
 		return nil, err
 	}
-	price, err := money.ParsePrice("price_original", req.Msg.PriceOriginal)
+	in, err := fromProtoProductInput(req.Msg.Product)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.svc.AddProduct(ctx, req.Msg.GroupBuyId, in)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	rate, err := money.ParseOptionalRate("exchange_rate", req.Msg.ExchangeRate)
-	if err != nil {
-		return nil, mapError(err)
-	}
-	p, err := h.svc.AddProduct(ctx, req.Msg.GroupBuyId, req.Msg.Name, price, rate, req.Msg.Specs)
-	if err != nil {
-		return nil, mapError(err)
-	}
+	return connect.NewResponse(&v1.AddProductResponse{Product: toProtoProduct(p)}), nil
+}
 
-	return connect.NewResponse(&v1.AddProductResponse{
-		Product: toProtoProduct(p),
-	}), nil
+func (h *GroupBuyHandler) UpdateProduct(ctx context.Context, req *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {
+	if err := checkID(req.Msg.ProductId); err != nil {
+		return nil, err
+	}
+	in, err := fromProtoProductInput(req.Msg.Product)
+	if err != nil {
+		return nil, err
+	}
+	var sortOrder *int
+	if req.Msg.SortOrder != nil {
+		n := int(*req.Msg.SortOrder)
+		sortOrder = &n
+	}
+	p, err := h.svc.UpdateProduct(ctx, req.Msg.ProductId, in, sortOrder)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateProductResponse{Product: toProtoProduct(p)}), nil
+}
+
+func (h *GroupBuyHandler) DeleteProduct(ctx context.Context, req *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
+	if err := checkID(req.Msg.ProductId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.DeleteProduct(ctx, req.Msg.ProductId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.DeleteProductResponse{}), nil
 }
 
 func (h *GroupBuyHandler) CreateCategory(ctx context.Context, req *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error) {

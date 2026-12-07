@@ -54,13 +54,15 @@ type PickupOption struct {
 }
 
 // Product is a row of products. A NULL exchange rate or rounding means the
-// group buy's. ExternalImageURL holds the old image URL until work item 2-9.
+// group buy's.
 type Product struct {
 	ID               string `gorm:"primaryKey"`
 	GroupBuyID       string
 	Name             string
 	Description      string
+	ImageKey         string
 	ExternalImageURL string
+	SourceURL        string
 	PriceOriginal    decimal.Decimal
 	ExchangeRate     *decimal.Decimal
 	RoundingMethod   *string
@@ -72,15 +74,20 @@ type Product struct {
 }
 
 // ProductSpec is a row of product_specs. The spec named "" is the product's
-// default spec. MaxQuantity is the per-spec cap (it moved here from
-// products); the old product RPCs neither read nor write it.
+// default spec. OrderedQuantity is no column: the repository fills it from
+// order_items.
 type ProductSpec struct {
-	ID          string `gorm:"primaryKey"`
-	ProductID   string
-	Name        string
-	IsDefault   bool
-	MaxQuantity *int
-	SortOrder   int
+	ID               string `gorm:"primaryKey"`
+	ProductID        string
+	Name             string
+	IsDefault        bool
+	MaxQuantity      *int
+	PerPersonLimit   *int
+	ImageKey         string
+	ExternalImageURL string
+	SourceURL        string
+	SortOrder        int
+	OrderedQuantity  int `gorm:"-"`
 }
 
 type Order struct {
@@ -241,7 +248,10 @@ func (p *Product) ToDomain() *groupbuy.Product {
 	var specs []*groupbuy.ProductSpec
 	for _, sp := range p.Specs {
 		specs = append(specs, &groupbuy.ProductSpec{
-			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.IsDefault, MaxQuantity: sp.MaxQuantity, SortOrder: sp.SortOrder,
+			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.IsDefault,
+			MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
+			ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
+			SortOrder: sp.SortOrder, OrderedQuantity: sp.OrderedQuantity,
 		})
 	}
 	var rounding *groupbuy.RoundingConfig
@@ -249,26 +259,28 @@ func (p *Product) ToDomain() *groupbuy.Product {
 		rounding = &groupbuy.RoundingConfig{Method: roundingMethodFromText(*p.RoundingMethod), Digit: *p.RoundingDigit}
 	}
 	return &groupbuy.Product{
-		ID:            p.ID,
-		GroupBuyID:    p.GroupBuyID,
-		Name:          p.Name,
-		Description:   p.Description,
-		ImageURL:      p.ExternalImageURL,
-		PriceOriginal: p.PriceOriginal,
-		ExchangeRate:  p.ExchangeRate,
-		PriceFinal:    p.PriceFinal,
-		Rounding:      rounding,
-		SortOrder:     p.SortOrder,
-		Specs:         specs,
+		ID:               p.ID,
+		GroupBuyID:       p.GroupBuyID,
+		Name:             p.Name,
+		Description:      p.Description,
+		ImageKey:         p.ImageKey,
+		ExternalImageURL: p.ExternalImageURL,
+		SourceURL:        p.SourceURL,
+		PriceOriginal:    p.PriceOriginal,
+		ExchangeRate:     p.ExchangeRate,
+		PriceFinal:       p.PriceFinal,
+		Rounding:         rounding,
+		SortOrder:        p.SortOrder,
+		Specs:            specs,
 	}
 }
 
 func FromDomainProduct(p *groupbuy.Product) *Product {
 	var specs []*ProductSpec
 	for i, sp := range p.Specs {
-		specs = append(specs, &ProductSpec{
-			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "", MaxQuantity: sp.MaxQuantity, SortOrder: i,
-		})
+		row := FromDomainProductSpec(sp)
+		row.SortOrder = i
+		specs = append(specs, row)
 	}
 	var method *string
 	var digit *int
@@ -281,7 +293,9 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		GroupBuyID:       p.GroupBuyID,
 		Name:             p.Name,
 		Description:      p.Description,
-		ExternalImageURL: p.ImageURL,
+		ImageKey:         p.ImageKey,
+		ExternalImageURL: p.ExternalImageURL,
+		SourceURL:        p.SourceURL,
 		PriceOriginal:    p.PriceOriginal,
 		ExchangeRate:     p.ExchangeRate,
 		RoundingMethod:   method,
@@ -289,6 +303,16 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		PriceFinal:       p.PriceFinal,
 		SortOrder:        p.SortOrder,
 		Specs:            specs,
+	}
+}
+
+// FromDomainProductSpec is the row of a spec; is_default follows the name.
+func FromDomainProductSpec(sp *groupbuy.ProductSpec) *ProductSpec {
+	return &ProductSpec{
+		ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "",
+		MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
+		ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
+		SortOrder: sp.SortOrder,
 	}
 }
 

@@ -1,0 +1,374 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
+)
+
+// Text limits of products and specs, counted in characters (the columns'
+// CHECKs, OR-18).
+const (
+	maxProductNameRunes        = 100
+	maxProductDescriptionRunes = 5000
+	maxSpecNameRunes           = 50
+)
+
+// ProductInput is a product as AddProduct and UpdateProduct receive it.
+// Prices and the rate are decimal strings (A-2); an empty ExchangeRate and a
+// nil Rounding (or one with no method) mean "use the group buy's".
+type ProductInput struct {
+	Name             string
+	Description      string
+	ImageKey         string
+	ExternalImageURL string
+	PriceOriginal    string
+	ExchangeRate     string
+	Rounding         *groupbuy.RoundingConfig
+	SourceURL        string
+	Specs            []SpecInput
+}
+
+// SpecInput is one spec of a ProductInput. ID is empty for a new spec; the
+// spec with the empty name is the default spec (A-1e).
+type SpecInput struct {
+	ID               string
+	Name             string
+	MaxQuantity      *int
+	PerPersonLimit   *int
+	ImageKey         string
+	ExternalImageURL string
+	SourceURL        string
+}
+
+// ProductFieldError is one problem in a ProductInput. SpecIndex is the
+// spec's position in the request, -1 when the problem is the product's own;
+// Field is the proto field name, without the index (A-16).
+type ProductFieldError struct {
+	SpecIndex int
+	Field     string
+	Message   string
+}
+
+// checkProduct checks a product input against the group buy it goes into and
+// collects every problem instead of stopping at the first (BatchAddProducts
+// reports them all, A-16). old is the stored product on update, nil on add:
+// an image key that did not change is not checked again (A-16b). The specs
+// of the result carry the IDs of the input, unchecked.
+func checkProduct(in ProductInput, mode groupbuy.PricingMode, userID string, old *groupbuy.Product) (*groupbuy.Product, []ProductFieldError) {
+	var errs []ProductFieldError
+	add := func(spec int, field string, err error) {
+		msg := strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")
+		errs = append(errs, ProductFieldError{SpecIndex: spec, Field: field, Message: msg})
+	}
+	addf := func(spec int, field, format string, args ...any) {
+		add(spec, field, fmt.Errorf(format, args...))
+	}
+
+	p := &groupbuy.Product{
+		Name:             in.Name,
+		Description:      in.Description,
+		ImageKey:         in.ImageKey,
+		ExternalImageURL: in.ExternalImageURL,
+		SourceURL:        in.SourceURL,
+	}
+	if strings.TrimSpace(in.Name) == "" || utf8.RuneCountInString(in.Name) > maxProductNameRunes {
+		addf(-1, "name", "name 必填，最多 %d 字", maxProductNameRunes)
+	}
+	if utf8.RuneCountInString(in.Description) > maxProductDescriptionRunes {
+		addf(-1, "description", "description 最多 %d 字", maxProductDescriptionRunes)
+	}
+	var err error
+	if p.PriceOriginal, err = money.ParsePrice("price_original", in.PriceOriginal); err != nil {
+		add(-1, "price_original", err)
+	}
+	if p.ExchangeRate, err = money.ParseOptionalRate("exchange_rate", in.ExchangeRate); err != nil {
+		add(-1, "exchange_rate", err)
+	}
+	if r := in.Rounding; r != nil && r.Method != groupbuy.RoundingMethodUnspecified {
+		switch {
+		case r.Method < groupbuy.RoundingMethodFloor || r.Method > groupbuy.RoundingMethodRound:
+			addf(-1, "rounding", "rounding.method 不是可用的進位方式")
+		case r.Digit < 0 || r.Digit > maxRoundingDigit:
+			addf(-1, "rounding", "rounding.digit 必須是 0 到 %d", maxRoundingDigit)
+		default:
+			p.Rounding = &groupbuy.RoundingConfig{Method: r.Method, Digit: r.Digit}
+		}
+	}
+	// PR-11: whole-order pricing converts the order total, so a product
+	// has no rate or rounding of its own.
+	if mode == groupbuy.PricingModeWholeOrder {
+		if in.ExchangeRate != "" {
+			addf(-1, "exchange_rate", "整單結算的團購，商品不能有自己的匯率")
+		}
+		if in.Rounding != nil && in.Rounding.Method != groupbuy.RoundingMethodUnspecified {
+			addf(-1, "rounding", "整單結算的團購，商品不能有自己的進位")
+		}
+	}
+	oldKey := ""
+	if old != nil {
+		oldKey = old.ImageKey
+	}
+	if err := checkImageKey("image_key", "product", in.ImageKey, oldKey, userID); err != nil {
+		add(-1, "image_key", err)
+	}
+	for _, f := range [][2]string{{"external_image_url", in.ExternalImageURL}, {"source_url", in.SourceURL}} {
+		if f[1] == "" {
+			continue
+		}
+		if err := checkURL(f[0], f[1]); err != nil {
+			add(-1, f[0], err)
+		}
+	}
+
+	// A-1e: names are compared trimmed; with more than one spec every spec
+	// needs a name, and no two the same.
+	seenName := map[string]bool{}
+	seenID := map[string]bool{}
+	for i, sin := range in.Specs {
+		sp := &groupbuy.ProductSpec{
+			ID:               sin.ID,
+			Name:             strings.TrimSpace(sin.Name),
+			MaxQuantity:      sin.MaxQuantity,
+			PerPersonLimit:   sin.PerPersonLimit,
+			ImageKey:         sin.ImageKey,
+			ExternalImageURL: sin.ExternalImageURL,
+			SourceURL:        sin.SourceURL,
+			SortOrder:        i,
+		}
+		sp.IsDefault = sp.Name == ""
+		switch {
+		case sp.Name == "" && len(in.Specs) > 1:
+			addf(i, "name", "有多個規格時每個都要有名稱")
+		case utf8.RuneCountInString(sp.Name) > maxSpecNameRunes:
+			addf(i, "name", "規格名稱最多 %d 字", maxSpecNameRunes)
+		case seenName[sp.Name]:
+			addf(i, "name", "規格名稱「%s」重複", sp.Name)
+		}
+		seenName[sp.Name] = true
+		if sin.ID != "" {
+			if seenID[sin.ID] {
+				addf(i, "id", "同一個規格送了兩次")
+			}
+			seenID[sin.ID] = true
+		}
+		if sin.MaxQuantity != nil && *sin.MaxQuantity < 0 {
+			addf(i, "max_quantity", "數量上限不能小於 0")
+		}
+		if sin.PerPersonLimit != nil && *sin.PerPersonLimit <= 0 {
+			addf(i, "per_person_limit", "每人限購必須大於 0")
+		}
+		oldSpecKey := ""
+		if old != nil {
+			for _, o := range old.Specs {
+				if o.ID == sin.ID {
+					oldSpecKey = o.ImageKey
+				}
+			}
+		}
+		if err := checkImageKey("specs.image_key", "spec", sin.ImageKey, oldSpecKey, userID); err != nil {
+			add(i, "image_key", err)
+		}
+		for _, f := range [][2]string{{"external_image_url", sin.ExternalImageURL}, {"source_url", sin.SourceURL}} {
+			if f[1] == "" {
+				continue
+			}
+			if err := checkURL("specs."+f[0], f[1]); err != nil {
+				add(i, f[0], err)
+			}
+		}
+		p.Specs = append(p.Specs, sp)
+	}
+	return p, errs
+}
+
+// firstInvalid turns the first problem into an InvalidArgument error, naming
+// the spec it is in.
+func firstInvalid(errs []ProductFieldError) error {
+	e := errs[0]
+	if e.SpecIndex >= 0 {
+		return invalid("specs[%d]：%s", e.SpecIndex, e.Message)
+	}
+	return invalid("%s", e.Message)
+}
+
+// checkProductWrite is who may change a group buy's products, and when:
+// creator, managers and sysadmins (GB-09); never while archived (A-1).
+func checkProductWrite(c caller, gb *groupbuy.GroupBuy) error {
+	if !c.visible(gb) {
+		return ErrNotFound
+	}
+	if !c.canManage(gb) {
+		return ErrPermissionDenied
+	}
+	if gb.Status == groupbuy.GroupBuyStatusArchived {
+		return failed("團購已封存，請先還原成已截止")
+	}
+	return nil
+}
+
+// AddProduct adds a product after the group buy's other products (PR-01):
+// no specs give one default spec without limits; a single spec with an
+// empty name is the default spec with its limits.
+func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in ProductInput) (*groupbuy.Product, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	return s.repo.CreateProduct(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) (*groupbuy.Product, error) {
+		if err := checkProductWrite(c, gb); err != nil {
+			return nil, err
+		}
+		p, errs := checkProduct(in, gb.PricingMode, userID, nil)
+		if len(errs) > 0 {
+			return nil, firstInvalid(errs)
+		}
+		p.ID = uuid.NewString()
+		p.GroupBuyID = gb.ID
+		if len(p.Specs) == 0 {
+			p.Specs = []*groupbuy.ProductSpec{{Name: "", IsDefault: true}}
+		}
+		for _, sp := range p.Specs {
+			// A spec ID names a spec of this product, and a new product
+			// has none (AZ-01).
+			if sp.ID != "" {
+				return nil, ErrNotFound
+			}
+			sp.ID = uuid.NewString()
+			sp.ProductID = p.ID
+		}
+		p.PriceFinal = groupbuy.ConvertPrice(p.PriceOriginal, p.EffectiveRate(gb.ExchangeRate), p.EffectiveRounding(gb.Rounding))
+		return p, nil
+	})
+}
+
+// UpdateProduct replaces a product's fields and matches its specs by ID
+// (A-1e, PR-06): a spec with an ID is updated, one without is added, and a
+// spec of the product that the request leaves out is deleted unless an
+// order item refers to it (PR-05). Empty specs keep a lone default spec as
+// it is. A cap may not go below what is ordered (PR-07). sortOrder nil keeps
+// the product's position.
+func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, in ProductInput, sortOrder *int) (*groupbuy.Product, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	return s.repo.UpdateProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
+		if err := checkProductWrite(c, gb); err != nil {
+			return nil, err
+		}
+		p, errs := checkProduct(in, gb.PricingMode, userID, cur)
+		if len(errs) > 0 {
+			return nil, firstInvalid(errs)
+		}
+		p.ID, p.GroupBuyID, p.SortOrder = cur.ID, cur.GroupBuyID, cur.SortOrder
+		if sortOrder != nil {
+			p.SortOrder = *sortOrder
+		}
+
+		current := map[string]*groupbuy.ProductSpec{}
+		var def *groupbuy.ProductSpec
+		for _, sp := range cur.Specs {
+			current[sp.ID] = sp
+			if sp.IsDefault {
+				def = sp
+			}
+		}
+		if len(p.Specs) == 0 {
+			if len(cur.Specs) != 1 || def == nil {
+				return nil, invalid("要改成沒有變體，請送一個名稱為空的規格")
+			}
+			p.Specs = cur.Specs
+		}
+
+		kept := map[string]bool{}
+		for _, sp := range p.Specs {
+			if sp.ID == "" && sp.IsDefault && def != nil {
+				sp.ID = def.ID
+			}
+			if sp.ID == "" {
+				sp.ID = uuid.NewString()
+			} else if current[sp.ID] == nil {
+				return nil, ErrNotFound
+			} else {
+				kept[sp.ID] = true
+			}
+			sp.ProductID = cur.ID
+		}
+
+		var gone []*groupbuy.ProductSpec
+		for _, sp := range cur.Specs {
+			if !kept[sp.ID] {
+				gone = append(gone, sp)
+			}
+		}
+		if len(gone) > 0 {
+			referenced, err := tx.ReferencedSpecs()
+			if err != nil {
+				return nil, err
+			}
+			var names []string
+			for _, sp := range gone {
+				if referenced[sp.ID] {
+					names = append(names, specLabel(sp))
+				}
+			}
+			if len(names) > 0 {
+				return nil, failed("這些規格已經有人訂，不能刪除：" + listNames(names, 10))
+			}
+		}
+
+		// PR-07: the specs are locked, so OrderedQuantity is current.
+		for _, sp := range p.Specs {
+			old := current[sp.ID]
+			if old == nil || sp.MaxQuantity == nil || (old.MaxQuantity != nil && *old.MaxQuantity == *sp.MaxQuantity) {
+				continue
+			}
+			if *sp.MaxQuantity < old.OrderedQuantity {
+				return nil, failed(fmt.Sprintf("「%s」已經訂了 %d 個，數量上限不能小於 %d", specLabel(old), old.OrderedQuantity, old.OrderedQuantity))
+			}
+		}
+
+		p.PriceFinal = groupbuy.ConvertPrice(p.PriceOriginal, p.EffectiveRate(gb.ExchangeRate), p.EffectiveRounding(gb.Rounding))
+		return p, nil
+	})
+}
+
+// specLabel names a spec in a message; the default spec has no name.
+func specLabel(sp *groupbuy.ProductSpec) string {
+	if sp.IsDefault {
+		return "（預設規格）"
+	}
+	return sp.Name
+}
+
+// DeleteProduct deletes a product with its specs, unless an order item
+// refers to it (PR-05).
+func (s *GroupBuyService) DeleteProduct(ctx context.Context, productID string) error {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	return s.repo.DeleteProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) error {
+		if err := checkProductWrite(c, gb); err != nil {
+			return err
+		}
+		referenced, err := tx.Referenced()
+		if err != nil {
+			return err
+		}
+		if referenced {
+			return failed("「" + cur.Name + "」已經有人訂，不能刪除")
+		}
+		return nil
+	})
+}

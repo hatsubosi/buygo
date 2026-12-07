@@ -176,18 +176,22 @@ func (g *GroupBuy) Redact(a Access) {
 	}
 }
 
+// Product is one item of a group buy. ImageKey is an uploaded image;
+// ExternalImageURL an image elsewhere, shown while there is no ImageKey.
 type Product struct {
-	ID            string
-	GroupBuyID    string
-	Name          string
-	Description   string
-	ImageURL      string
-	PriceOriginal decimal.Decimal
-	ExchangeRate  *decimal.Decimal // nil: the group buy's rate
-	PriceFinal    int64
-	Rounding      *RoundingConfig // nil: the group buy's rounding
-	SortOrder     int
-	Specs         []*ProductSpec
+	ID               string
+	GroupBuyID       string
+	Name             string
+	Description      string
+	ImageKey         string
+	ExternalImageURL string
+	SourceURL        string
+	PriceOriginal    decimal.Decimal
+	ExchangeRate     *decimal.Decimal // nil: the group buy's rate
+	PriceFinal       int64
+	Rounding         *RoundingConfig // nil: the group buy's rounding
+	SortOrder        int
+	Specs            []*ProductSpec
 }
 
 // Overrides reports whether the product has its own rate or rounding.
@@ -209,13 +213,42 @@ type RoundingConfig struct {
 	Digit  int
 }
 
+// ProductSpec is a variant of a product. The spec with the empty name is
+// the default spec of a product without variants (PR-01).
 type ProductSpec struct {
-	ID          string
-	ProductID   string
-	Name        string // empty for the default spec
-	IsDefault   bool
-	MaxQuantity *int // nil: unlimited
-	SortOrder   int
+	ID               string
+	ProductID        string
+	Name             string // empty for the default spec
+	IsDefault        bool
+	MaxQuantity      *int // nil: unlimited
+	PerPersonLimit   *int // nil: no limit per person
+	ImageKey         string
+	ExternalImageURL string
+	SourceURL        string
+	SortOrder        int
+	// OrderedQuantity is the quantity of the non-failed order items of this
+	// spec, read with the spec; it is never written.
+	OrderedQuantity int
+}
+
+// Remaining is MaxQuantity - OrderedQuantity, nil when unlimited.
+func (s *ProductSpec) Remaining() *int {
+	if s.MaxQuantity == nil {
+		return nil
+	}
+	r := *s.MaxQuantity - s.OrderedQuantity
+	return &r
+}
+
+// ProductTx answers questions about one product's order items inside an
+// UpdateProduct or DeleteProduct transaction, after its specs are locked.
+type ProductTx interface {
+	// ReferencedSpecs returns the IDs of the product's specs that any order
+	// item refers to, failed ones included (PR-05).
+	ReferencedSpecs() (map[string]bool, error)
+	// Referenced reports whether any order item refers to the product or to
+	// one of its specs.
+	Referenced() (bool, error)
 }
 
 // NewManagerInvite is an invite to store; TokenHash is the hash of the
@@ -397,8 +430,25 @@ type Repository interface {
 	// expires_at <= now - 30 days and returns how many.
 	PurgeExpiredInvites(ctx context.Context, now time.Time) (int64, error)
 
-	AddProduct(ctx context.Context, product *Product) error
-	DeleteProduct(ctx context.Context, groupBuyID, productID string) error
+	// CreateProduct locks the group buy row FOR SHARE, loads it, and lets
+	// build make the product from it; the product is stored after the group
+	// buy's other products, with the IDs build gave it. It returns the stored
+	// product. domainerr.ErrNotFound if the group buy does not exist.
+	CreateProduct(ctx context.Context, groupBuyID string, build func(current *GroupBuy) (*Product, error)) (*Product, error)
+	// UpdateProduct finds the product's group buy, locks its row FOR SHARE,
+	// then the product's spec rows FOR UPDATE in ID order (algorithms.md, lock
+	// order and rule 1), loads both and lets change return the product as it
+	// should be. Specs whose ID the product has are updated, the others
+	// inserted, and the product's specs missing from it deleted; change has
+	// checked that none of those is referenced. A foreign key violation is
+	// domainerr.ErrFailedPrecondition. It returns the stored product.
+	// domainerr.ErrNotFound if the product does not exist.
+	UpdateProduct(ctx context.Context, productID string, change func(tx ProductTx, gb *GroupBuy, current *Product) (*Product, error)) (*Product, error)
+	// DeleteProduct takes the same locks as UpdateProduct, calls check, and
+	// deletes the product with its specs. A foreign key violation is
+	// domainerr.ErrFailedPrecondition. domainerr.ErrNotFound if the product
+	// does not exist.
+	DeleteProduct(ctx context.Context, productID string, check func(tx ProductTx, gb *GroupBuy, current *Product) error) error
 
 	// Category
 	CreateCategory(ctx context.Context, c *Category) error

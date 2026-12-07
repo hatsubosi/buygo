@@ -80,7 +80,11 @@ func getGroupBuy(db *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
 		}
 		return nil, err
 	}
-	return m.ToDomain(), nil
+	gb := m.ToDomain()
+	if err := fillOrderedQuantities(db, gb); err != nil {
+		return nil, err
+	}
+	return gb, nil
 }
 
 // loadInOrder loads the group buys with these IDs, keeping the order of ids.
@@ -460,33 +464,6 @@ func (r *GroupBuyRepository) ListInvites(ctx context.Context, groupBuyID string,
 		res = append(res, inv)
 	}
 	return res, nil
-}
-
-// Product Methods
-func (r *GroupBuyRepository) AddProduct(ctx context.Context, product *groupbuy.Product) error {
-	m := model.FromDomainProduct(product)
-	return r.db.WithContext(ctx).Create(m).Error
-}
-
-func (r *GroupBuyRepository) DeleteProduct(ctx context.Context, groupBuyID, productID string) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// 1. Check existing orders
-		var count int64
-		if err := tx.Model(&model.OrderItem{}).
-			Joins("JOIN orders ON orders.id = order_items.order_id").
-			Where("orders.group_buy_id = ? AND order_items.product_id = ?", groupBuyID, productID).
-			Count(&count).Error; err != nil {
-			return err
-		}
-
-		if count > 0 {
-			return errors.New("cannot delete product: existing orders found")
-		}
-
-		// 2. Delete the product, only when it belongs to this group buy.
-		// Its specs go with it (ON DELETE CASCADE).
-		return tx.Where("id = ? AND group_buy_id = ?", productID, groupBuyID).Delete(&model.Product{}).Error
-	})
 }
 
 // Category Methods

@@ -27,8 +27,9 @@ type GroupBuyServiceInterface interface {
 	RemoveManager(ctx context.Context, groupBuyID, userID string) error
 	AddManagersFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) ([]*user.User, error)
 
-	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal decimal.Decimal, exchangeRate *decimal.Decimal, specs []string) (*groupbuy.Product, error)
-	DeleteProduct(ctx context.Context, groupBuyID, productID string) error
+	AddProduct(ctx context.Context, groupBuyID string, in ProductInput) (*groupbuy.Product, error)
+	UpdateProduct(ctx context.Context, productID string, in ProductInput, sortOrder *int) (*groupbuy.Product, error)
+	DeleteProduct(ctx context.Context, productID string) error
 
 	CreateCategory(ctx context.Context, name string, specNames []string) (*groupbuy.Category, error)
 	ListCategories(ctx context.Context) ([]*groupbuy.Category, error)

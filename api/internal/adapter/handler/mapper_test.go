@@ -184,26 +184,31 @@ func TestFromProtoSettings(t *testing.T) {
 func TestToProtoProduct(t *testing.T) {
 	maxQty := 5
 	p := &groupbuy.Product{
-		ID:            "prod-1",
-		GroupBuyID:    "gb-1",
-		Name:          "Gadget",
-		Description:   "Cool gadget",
-		ImageURL:      "http://img.jpg",
-		PriceOriginal: decimal.RequireFromString("1000"),
-		ExchangeRate:  decPtr("0.25"),
-		Rounding:      &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0},
-		PriceFinal:    250,
-		SortOrder:     3,
+		ID:               "prod-1",
+		GroupBuyID:       "gb-1",
+		Name:             "Gadget",
+		Description:      "Cool gadget",
+		SourceURL:        "https://shop.example.jp/g",
+		ImageKey:         "product/u/k.jpg",
+		ExternalImageURL: "https://img.example.jp/g.jpg",
+		PriceOriginal:    decimal.RequireFromString("1000"),
+		ExchangeRate:     decPtr("0.25"),
+		Rounding:         &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0},
+		PriceFinal:       250,
+		SortOrder:        3,
 		Specs: []*groupbuy.ProductSpec{
-			{ID: "s1", Name: "Large", IsDefault: false, MaxQuantity: &maxQty, SortOrder: 0},
-			{ID: "s2", Name: "Small", SortOrder: 1},
+			{ID: "s1", Name: "Large", IsDefault: false, MaxQuantity: &maxQty, SortOrder: 0, OrderedQuantity: 2,
+				PerPersonLimit: &maxQty, ExternalImageURL: "https://img.example.jp/s.jpg", SourceURL: "https://shop.example.jp/s"},
+			{ID: "s2", Name: "Small", SortOrder: 1, OrderedQuantity: 7},
 		},
 	}
 
 	proto := toProtoProduct(p)
 	assert.Equal(t, "prod-1", proto.Id)
 	assert.Equal(t, "Gadget", proto.Name)
-	assert.Equal(t, "http://img.jpg", proto.ImageUrl)
+	assert.Equal(t, "product/u/k.jpg", proto.ImageKey)
+	assert.Empty(t, proto.ImageUrl, "an uploaded image has no address until work item 2-9")
+	assert.Equal(t, "https://shop.example.jp/g", proto.SourceUrl)
 	assert.Equal(t, "1000", proto.PriceOriginal)
 	assert.Equal(t, "0.25", proto.ExchangeRate)
 	assert.Equal(t, int64(250), proto.PriceFinal)
@@ -214,7 +219,15 @@ func TestToProtoProduct(t *testing.T) {
 	assert.Equal(t, "Large", proto.Specs[0].Name)
 	require.NotNil(t, proto.Specs[0].MaxQuantity)
 	assert.Equal(t, int32(5), *proto.Specs[0].MaxQuantity)
+	assert.Equal(t, int32(2), proto.Specs[0].OrderedQuantity)
+	assert.Equal(t, int32(3), proto.Specs[0].GetRemaining())
+	assert.Equal(t, int32(5), proto.Specs[0].GetPerPersonLimit())
+	assert.Equal(t, "https://img.example.jp/s.jpg", proto.Specs[0].ImageUrl, "an external image is shown as it is")
+	assert.Equal(t, "https://shop.example.jp/s", proto.Specs[0].SourceUrl)
 	assert.Nil(t, proto.Specs[1].MaxQuantity)
+	assert.Nil(t, proto.Specs[1].Remaining, "unlimited")
+	assert.Nil(t, proto.Specs[1].PerPersonLimit)
+	assert.Equal(t, int32(7), proto.Specs[1].OrderedQuantity)
 	assert.Equal(t, int32(1), proto.Specs[1].SortOrder)
 
 	inheriting := toProtoProduct(&groupbuy.Product{ID: "p-2", PriceOriginal: decimal.RequireFromString("1")})

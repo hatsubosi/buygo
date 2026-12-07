@@ -156,7 +156,7 @@ func TestGroupBuyHandler_GetGroupBuy_RedactsForGuests(t *testing.T) {
 func TestGroupBuyHandler_UpdateGroupBuy(t *testing.T) {
 	db, h, ctx := newGBHandler(t)
 	gb := createGBProto(t, h, ctx, settingsProto())
-	_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Name: "抹茶", PriceOriginal: "300"}))
+	_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Product: &v1.ProductInput{Name: "抹茶", PriceOriginal: "300"}}))
 	require.NoError(t, err)
 
 	s := settingsProto()
@@ -192,7 +192,7 @@ func TestGroupBuyHandler_UpdateGroupBuyStatus(t *testing.T) {
 
 	_, err := status(ctx, gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN)
 	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "no product yet")
-	_, err = h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Name: "抹茶", PriceOriginal: "300"}))
+	_, err = h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Product: &v1.ProductInput{Name: "抹茶", PriceOriginal: "300"}}))
 	require.NoError(t, err)
 
 	resp, err := status(ctx, gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN)
@@ -285,20 +285,84 @@ func TestGroupBuyHandler_AddProduct(t *testing.T) {
 	_, h, ctx := newGBHandler(t)
 	gb := createGBProto(t, h, ctx, settingsProto())
 
-	_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{
-		GroupBuyId:    gb.Id,
-		Name:          "New Product",
-		PriceOriginal: "200",
+	maxQty := int32(5)
+	added, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{
+		GroupBuyId: gb.Id,
+		Product: &v1.ProductInput{
+			Name:             "New Product",
+			PriceOriginal:    "200",
+			ExternalImageUrl: "https://img.example.jp/p.png",
+			SourceUrl:        "https://shop.example.jp/p",
+			Specs:            []*v1.SpecInput{{Name: "", MaxQuantity: &maxQty}},
+		},
 	}))
 	require.NoError(t, err)
+	p := added.Msg.Product
 
 	getResp, err := h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
 	require.NoError(t, err)
 	require.Len(t, getResp.Msg.Products, 1)
-	assert.Equal(t, "New Product", getResp.Msg.Products[0].Name)
-	assert.Equal(t, "200", getResp.Msg.Products[0].PriceOriginal)
-	assert.Empty(t, getResp.Msg.Products[0].ExchangeRate, "inherits the group buy's rate")
+	got := getResp.Msg.Products[0]
+	assert.Equal(t, "New Product", got.Name)
+	assert.Equal(t, "200", got.PriceOriginal)
+	assert.Empty(t, got.ExchangeRate, "inherits the group buy's rate")
+	assert.Equal(t, "https://img.example.jp/p.png", got.ImageUrl, "an external image is shown as it is")
+	assert.Equal(t, "https://shop.example.jp/p", got.SourceUrl)
+	require.Len(t, got.Specs, 1)
+	assert.True(t, got.Specs[0].IsDefault)
+	assert.Equal(t, int32(5), got.Specs[0].GetMaxQuantity())
+	assert.Equal(t, int32(5), got.Specs[0].GetRemaining())
+	assert.Zero(t, got.Specs[0].OrderedQuantity)
 	assert.Equal(t, int32(1), getResp.Msg.GroupBuy.ProductCount)
+	assert.Equal(t, p.Id, got.Id)
+
+	upd, err := h.UpdateProduct(ctx, connect.NewRequest(&v1.UpdateProductRequest{
+		ProductId: p.Id,
+		Product:   &v1.ProductInput{Name: "Renamed", PriceOriginal: "300"},
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, "Renamed", upd.Msg.Product.Name)
+	assert.Equal(t, p.Specs[0].Id, upd.Msg.Product.Specs[0].Id, "empty specs keep the default spec")
+	assert.Equal(t, int32(5), upd.Msg.Product.Specs[0].GetMaxQuantity())
+
+	for _, tc := range []struct {
+		name string
+		err  error
+		code connect.Code
+	}{
+		{"bad product id", func() error {
+			_, err := h.UpdateProduct(ctx, connect.NewRequest(&v1.UpdateProductRequest{ProductId: "x", Product: &v1.ProductInput{Name: "a", PriceOriginal: "1"}}))
+			return err
+		}(), connect.CodeNotFound},
+		{"bad spec id", func() error {
+			_, err := h.UpdateProduct(ctx, connect.NewRequest(&v1.UpdateProductRequest{ProductId: p.Id,
+				Product: &v1.ProductInput{Name: "a", PriceOriginal: "1", Specs: []*v1.SpecInput{{Id: "x"}}}}))
+			return err
+		}(), connect.CodeNotFound},
+		{"bad price", func() error {
+			_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Product: &v1.ProductInput{Name: "a", PriceOriginal: "1.234"}}))
+			return err
+		}(), connect.CodeInvalidArgument},
+		{"no product", func() error {
+			_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id}))
+			return err
+		}(), connect.CodeInvalidArgument},
+		{"bad group buy id", func() error {
+			_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: "x", Product: &v1.ProductInput{Name: "a", PriceOriginal: "1"}}))
+			return err
+		}(), connect.CodeNotFound},
+		{"delete bad id", func() error {
+			_, err := h.DeleteProduct(ctx, connect.NewRequest(&v1.DeleteProductRequest{ProductId: "x"}))
+			return err
+		}(), connect.CodeNotFound},
+	} {
+		assert.Equal(t, tc.code, connect.CodeOf(tc.err), tc.name)
+	}
+
+	_, err = h.DeleteProduct(ctx, connect.NewRequest(&v1.DeleteProductRequest{ProductId: p.Id}))
+	require.NoError(t, err)
+	_, err = h.DeleteProduct(ctx, connect.NewRequest(&v1.DeleteProductRequest{ProductId: p.Id}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 }
 
 func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {

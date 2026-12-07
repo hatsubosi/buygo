@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/groupbuy.proto.
  */
 export const file_buygo_v1_groupbuy: GenFile = /*@__PURE__*/
-  fileDesc("ChdidXlnby92MS9ncm91cGJ1eS5wcm90bxIIYnV5Z28udjEiQwoIUm91bmRpbmcSKAoGbWV0aG9kGAEgASgOMhguYnV5Z28udjEuUm91bmRpbmdNZXRob2QSDQoFZGlnaXQYAiABKAUikAEKDFBpY2t1cE9wdGlvbhIiCgR0eXBlGAEgASgOMhQuYnV5Z28udjEuUGlja3VwVHlwZRILCgNmZWUYAiABKAMSKwoJaW5mb19tb2RlGAMgASgOMhguYnV5Z28udjEuUGlja3VwSW5mb01vZGUSFAoMZXh0ZXJuYWxfdXJsGAQgASgJEgwKBG5vdGUYBSABKAkijgQKEEdyb3VwQnV5U2V0dGluZ3MSDQoFdGl0bGUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFwoPY292ZXJfaW1hZ2Vfa2V5GAMgASgJEiwKCGRlYWRsaW5lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9zb3VyY2VfY3VycmVuY3kYBSABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgGIAEoCRIcChRhY3R1YWxfZXhjaGFuZ2VfcmF0ZRgHIAEoCRIkCghyb3VuZGluZxgIIAEoCzISLmJ1eWdvLnYxLlJvdW5kaW5nEisKDHByaWNpbmdfbW9kZRgJIAEoDjIVLmJ1eWdvLnYxLlByaWNpbmdNb2RlEhMKC25vdGljZV90ZXh0GAogASgJEh0KFWV4cGVjdGVkX2Fycml2YWxfdGV4dBgLIAEoCRItCg1waWNrdXBfdGltaW5nGAwgASgOMhYuYnV5Z28udjEuUGlja3VwVGltaW5nEi8KDnBheW1lbnRfdGltaW5nGA0gASgOMhcuYnV5Z28udjEuUGF5bWVudFRpbWluZxIqCgdwYXltZW50GA4gASgLMhkuYnV5Z28udjEuUGF5bWVudFNldHRpbmdzEi4KDnBpY2t1cF9vcHRpb25zGA8gAygLMhYuYnV5Z28udjEuUGlja3VwT3B0aW9uIvMDCghHcm91cEJ1eRIKCgJpZBgBIAEoCRIsCghzZXR0aW5ncxgCIAEoCzIaLmJ1eWdvLnYxLkdyb3VwQnV5U2V0dGluZ3MSKQoGc3RhdHVzGAMgASgOMhkuYnV5Z28udjEuTGlmZWN5Y2xlU3RhdHVzEjMKEGVmZmVjdGl2ZV9zdGF0dXMYBCABKA4yGS5idXlnby52MS5MaWZlY3ljbGVTdGF0dXMSIgoHY3JlYXRvchgFIAEoCzIRLmJ1eWdvLnYxLlVzZXJSZWYSFwoPY292ZXJfaW1hZ2VfdXJsGAYgASgJEj0KGXBheW1lbnRfdGltaW5nX2NoYW5nZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNhbl9tYW5hZ2UYCSABKAgSEgoKaXNfY3JlYXRvchgKIAEoCBIVCg1wcm9kdWN0X2NvdW50GAsgASgFEiMKCG1hbmFnZXJzGAwgAygLMhEuYnV5Z28udjEuVXNlclJlZhIoCgdpbnZpdGVzGA0gAygLMhcuYnV5Z28udjEuTWFuYWdlckludml0ZRITCgtvcmRlcl9jb3VudBgOIAEoBSKpAgoLUHJvZHVjdFNwZWMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgppc19kZWZhdWx0GAMgASgIEhkKDG1heF9xdWFudGl0eRgEIAEoBUgAiAEBEh0KEHBlcl9wZXJzb25fbGltaXQYBSABKAVIAYgBARIRCglpbWFnZV9rZXkYBiABKAkSEQoJaW1hZ2VfdXJsGAcgASgJEhIKCnNvdXJjZV91cmwYCCABKAkSEgoKc29ydF9vcmRlchgJIAEoBRIYChBvcmRlcmVkX3F1YW50aXR5GAogASgFEhYKCXJlbWFpbmluZxgLIAEoBUgCiAEBQg8KDV9tYXhfcXVhbnRpdHlCEwoRX3Blcl9wZXJzb25fbGltaXRCDAoKX3JlbWFpbmluZyKWAgoHUHJvZHVjdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhEKCWltYWdlX2tleRgEIAEoCRIRCglpbWFnZV91cmwYBSABKAkSFgoOcHJpY2Vfb3JpZ2luYWwYBiABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgHIAEoCRIkCghyb3VuZGluZxgIIAEoCzISLmJ1eWdvLnYxLlJvdW5kaW5nEhMKC3ByaWNlX2ZpbmFsGAkgASgDEhIKCnNvdXJjZV91cmwYCiABKAkSEgoKc29ydF9vcmRlchgLIAEoBRIkCgVzcGVjcxgMIAMoCzIVLmJ1eWdvLnYxLlByb2R1Y3RTcGVjIkUKFUNyZWF0ZUdyb3VwQnV5UmVxdWVzdBIsCghzZXR0aW5ncxgBIAEoCzIaLmJ1eWdvLnYxLkdyb3VwQnV5U2V0dGluZ3MiPwoWQ3JlYXRlR3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eSIgChJHZXRHcm91cEJ1eVJlcXVlc3QSCgoCaWQYASABKAkiYQoTR2V0R3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eRIjCghwcm9kdWN0cxgCIAMoCzIRLmJ1eWdvLnYxLlByb2R1Y3QiNAoUTGlzdEdyb3VwQnV5c1JlcXVlc3QSHAoEcGFnZRgBIAEoCzIOLmJ1eWdvLnYxLlBhZ2UiZgoVTGlzdEdyb3VwQnV5c1Jlc3BvbnNlEiYKCmdyb3VwX2J1eXMYASADKAsyEi5idXlnby52MS5Hcm91cEJ1eRIlCglwYWdlX2luZm8YAiABKAsyEi5idXlnby52MS5QYWdlSW5mbyKkAQoPTWFuYWdlckdyb3VwQnV5EiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5EhMKC29yZGVyX2NvdW50GAIgASgFEhUKDWl0ZW1fcXVhbnRpdHkYAyABKAUSHQoVcGVuZGluZ19wYXltZW50X2NvdW50GAQgASgFEh8KF2RlbGl2ZXJhYmxlX29yZGVyX2NvdW50GAUgASgFIlUKG0xpc3RNYW5hZ2VyR3JvdXBCdXlzUmVxdWVzdBIcCgRwYWdlGAEgASgLMg4uYnV5Z28udjEuUGFnZRIYChBpbmNsdWRlX2FyY2hpdmVkGAIgASgIInQKHExpc3RNYW5hZ2VyR3JvdXBCdXlzUmVzcG9uc2USLQoKZ3JvdXBfYnV5cxgBIAMoCzIZLmJ1eWdvLnYxLk1hbmFnZXJHcm91cEJ1eRIlCglwYWdlX2luZm8YAiABKAsyEi5idXlnby52MS5QYWdlSW5mbyJGChdMaXN0QWxsR3JvdXBCdXlzUmVxdWVzdBIcCgRwYWdlGAEgASgLMg4uYnV5Z28udjEuUGFnZRINCgVxdWVyeRgCIAEoCSJpChhMaXN0QWxsR3JvdXBCdXlzUmVzcG9uc2USJgoKZ3JvdXBfYnV5cxgBIAMoCzISLmJ1eWdvLnYxLkdyb3VwQnV5EiUKCXBhZ2VfaW5mbxgCIAEoCzISLmJ1eWdvLnYxLlBhZ2VJbmZvIlEKFVVwZGF0ZUdyb3VwQnV5UmVxdWVzdBIKCgJpZBgBIAEoCRIsCghzZXR0aW5ncxgCIAEoCzIaLmJ1eWdvLnYxLkdyb3VwQnV5U2V0dGluZ3MibQoWVXBkYXRlR3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eRIsChFyZXByaWNlZF9wcm9kdWN0cxgCIAMoCzIRLmJ1eWdvLnYxLlByb2R1Y3QingEKG1VwZGF0ZUdyb3VwQnV5U3RhdHVzUmVxdWVzdBIKCgJpZBgBIAEoCRIpCgZzdGF0dXMYAiABKA4yGS5idXlnby52MS5MaWZlY3ljbGVTdGF0dXMSMAoMbmV3X2RlYWRsaW5lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jbGVhcl9kZWFkbGluZRgEIAEoCCJFChxVcGRhdGVHcm91cEJ1eVN0YXR1c1Jlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5IiMKFURlbGV0ZUdyb3VwQnV5UmVxdWVzdBIKCgJpZBgBIAEoCSIYChZEZWxldGVHcm91cEJ1eVJlc3BvbnNlIkIKF1RyYW5zZmVyR3JvdXBCdXlSZXF1ZXN0EgoKAmlkGAEgASgJEhsKE25ld19jcmVhdG9yX3VzZXJfaWQYAiABKAkiQQoYVHJhbnNmZXJHcm91cEJ1eVJlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5ImIKGkNyZWF0ZU1hbmFnZXJJbnZpdGVSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJVChtDcmVhdGVNYW5hZ2VySW52aXRlUmVzcG9uc2USJwoGaW52aXRlGAEgASgLMhcuYnV5Z28udjEuTWFuYWdlckludml0ZRINCgV0b2tlbhgCIAEoCSIvChpSZXZva2VNYW5hZ2VySW52aXRlUmVxdWVzdBIRCglpbnZpdGVfaWQYASABKAkiHQobUmV2b2tlTWFuYWdlckludml0ZVJlc3BvbnNlIj0KFFJlbW92ZU1hbmFnZXJSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIhcKFVJlbW92ZU1hbmFnZXJSZXNwb25zZSJJCh9BZGRNYW5hZ2Vyc0Zyb21GYXZvcml0ZXNSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCSJHCiBBZGRNYW5hZ2Vyc0Zyb21GYXZvcml0ZXNSZXNwb25zZRIjCghtYW5hZ2VycxgBIAMoCzIRLmJ1eWdvLnYxLlVzZXJSZWYiSQoOUm91bmRpbmdDb25maWcSKAoGbWV0aG9kGAEgASgOMhguYnV5Z28udjEuUm91bmRpbmdNZXRob2QSDQoFZGlnaXQYAiABKAUijAEKDVByaWNlVGVtcGxhdGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIXCg9zb3VyY2VfY3VycmVuY3kYAyABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgEIAEoCRIxCg9yb3VuZGluZ19jb25maWcYBSABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZyKoAQoRQWRkUHJvZHVjdFJlcXVlc3QSFAoMZ3JvdXBfYnV5X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFgoOcHJpY2Vfb3JpZ2luYWwYAyABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgEIAEoCRIxCg9yb3VuZGluZ19jb25maWcYBSABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZxINCgVzcGVjcxgGIAMoCSI4ChJBZGRQcm9kdWN0UmVzcG9uc2USIgoHcHJvZHVjdBgBIAEoCzIRLmJ1eWdvLnYxLlByb2R1Y3QiOAoIQ2F0ZWdvcnkSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzcGVjX25hbWVzGAMgAygJIjkKFUNyZWF0ZUNhdGVnb3J5UmVxdWVzdBIMCgRuYW1lGAEgASgJEhIKCnNwZWNfbmFtZXMYAiADKAkiPgoWQ3JlYXRlQ2F0ZWdvcnlSZXNwb25zZRIkCghjYXRlZ29yeRgBIAEoCzISLmJ1eWdvLnYxLkNhdGVnb3J5IhcKFUxpc3RDYXRlZ29yaWVzUmVxdWVzdCJAChZMaXN0Q2F0ZWdvcmllc1Jlc3BvbnNlEiYKCmNhdGVnb3JpZXMYASADKAsyEi5idXlnby52MS5DYXRlZ29yeSKNAQoaQ3JlYXRlUHJpY2VUZW1wbGF0ZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIXCg9zb3VyY2VfY3VycmVuY3kYAiABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgDIAEoCRIxCg9yb3VuZGluZ19jb25maWcYBCABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZyJIChtDcmVhdGVQcmljZVRlbXBsYXRlUmVzcG9uc2USKQoIdGVtcGxhdGUYASABKAsyFy5idXlnby52MS5QcmljZVRlbXBsYXRlIhsKGUxpc3RQcmljZVRlbXBsYXRlc1JlcXVlc3QiSAoaTGlzdFByaWNlVGVtcGxhdGVzUmVzcG9uc2USKgoJdGVtcGxhdGVzGAEgAygLMhcuYnV5Z28udjEuUHJpY2VUZW1wbGF0ZSIuChdHZXRQcmljZVRlbXBsYXRlUmVxdWVzdBITCgt0ZW1wbGF0ZV9pZBgBIAEoCSJFChhHZXRQcmljZVRlbXBsYXRlUmVzcG9uc2USKQoIdGVtcGxhdGUYASABKAsyFy5idXlnby52MS5QcmljZVRlbXBsYXRlIqIBChpVcGRhdGVQcmljZVRlbXBsYXRlUmVxdWVzdBITCgt0ZW1wbGF0ZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKD3NvdXJjZV9jdXJyZW5jeRgDIAEoCRIVCg1leGNoYW5nZV9yYXRlGAQgASgJEjEKD3JvdW5kaW5nX2NvbmZpZxgFIAEoCzIYLmJ1eWdvLnYxLlJvdW5kaW5nQ29uZmlnIkgKG1VwZGF0ZVByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiMQoaRGVsZXRlUHJpY2VUZW1wbGF0ZVJlcXVlc3QSEwoLdGVtcGxhdGVfaWQYASABKAkiMgobRGVsZXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEhMKC3RlbXBsYXRlX2lkGAEgASgJKssBChNMZWdhY3lQYXltZW50U3RhdHVzEiUKIUxFR0FDWV9QQVlNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0xFR0FDWV9QQVlNRU5UX1NUQVRVU19VTlNFVBABEiMKH0xFR0FDWV9QQVlNRU5UX1NUQVRVU19TVUJNSVRURUQQAhIjCh9MRUdBQ1lfUEFZTUVOVF9TVEFUVVNfQ09ORklSTUVEEAMSIgoeTEVHQUNZX1BBWU1FTlRfU1RBVFVTX1JFSkVDVEVEEAQqgQEKDlJvdW5kaW5nTWV0aG9kEh8KG1JPVU5ESU5HX01FVEhPRF9VTlNQRUNJRklFRBAAEhkKFVJPVU5ESU5HX01FVEhPRF9GTE9PUhABEhgKFFJPVU5ESU5HX01FVEhPRF9DRUlMEAISGQoVUk9VTkRJTkdfTUVUSE9EX1JPVU5EEAMqZAoLUHJpY2luZ01vZGUSHAoYUFJJQ0lOR19NT0RFX1VOU1BFQ0lGSUVEEAASGQoVUFJJQ0lOR19NT0RFX1BFUl9JVEVNEAESHAoYUFJJQ0lOR19NT0RFX1dIT0xFX09SREVSEAIqbAoKUGlja3VwVHlwZRIbChdQSUNLVVBfVFlQRV9VTlNQRUNJRklFRBAAEhQKEFBJQ0tVUF9UWVBFX1NFTEYQARIUChBQSUNLVVBfVFlQRV9IT01FEAISFQoRUElDS1VQX1RZUEVfU1RPUkUQAypnCgxQaWNrdXBUaW1pbmcSHQoZUElDS1VQX1RJTUlOR19VTlNQRUNJRklFRBAAEhoKFlBJQ0tVUF9USU1JTkdfQVRfT1JERVIQARIcChhQSUNLVVBfVElNSU5HX0FUX0FSUklWQUwQAip0Cg5QaWNrdXBJbmZvTW9kZRIgChxQSUNLVVBfSU5GT19NT0RFX1VOU1BFQ0lGSUVEEAASHAoYUElDS1VQX0lORk9fTU9ERV9DT0xMRUNUEAESIgoeUElDS1VQX0lORk9fTU9ERV9FWFRFUk5BTF9MSU5LEAIqbAoNUGF5bWVudFRpbWluZxIeChpQQVlNRU5UX1RJTUlOR19VTlNQRUNJRklFRBAAEhsKF1BBWU1FTlRfVElNSU5HX0FUX09SREVSEAESHgoaUEFZTUVOVF9USU1JTkdfQVRfREVMSVZFUlkQAjKaDwoPR3JvdXBCdXlTZXJ2aWNlElMKDkNyZWF0ZUdyb3VwQnV5Eh8uYnV5Z28udjEuQ3JlYXRlR3JvdXBCdXlSZXF1ZXN0GiAuYnV5Z28udjEuQ3JlYXRlR3JvdXBCdXlSZXNwb25zZRJKCgtHZXRHcm91cEJ1eRIcLmJ1eWdvLnYxLkdldEdyb3VwQnV5UmVxdWVzdBodLmJ1eWdvLnYxLkdldEdyb3VwQnV5UmVzcG9uc2USUAoNTGlzdEdyb3VwQnV5cxIeLmJ1eWdvLnYxLkxpc3RHcm91cEJ1eXNSZXF1ZXN0Gh8uYnV5Z28udjEuTGlzdEdyb3VwQnV5c1Jlc3BvbnNlEmUKFExpc3RNYW5hZ2VyR3JvdXBCdXlzEiUuYnV5Z28udjEuTGlzdE1hbmFnZXJHcm91cEJ1eXNSZXF1ZXN0GiYuYnV5Z28udjEuTGlzdE1hbmFnZXJHcm91cEJ1eXNSZXNwb25zZRJZChBMaXN0QWxsR3JvdXBCdXlzEiEuYnV5Z28udjEuTGlzdEFsbEdyb3VwQnV5c1JlcXVlc3QaIi5idXlnby52MS5MaXN0QWxsR3JvdXBCdXlzUmVzcG9uc2USUwoOVXBkYXRlR3JvdXBCdXkSHy5idXlnby52MS5VcGRhdGVHcm91cEJ1eVJlcXVlc3QaIC5idXlnby52MS5VcGRhdGVHcm91cEJ1eVJlc3BvbnNlEmUKFFVwZGF0ZUdyb3VwQnV5U3RhdHVzEiUuYnV5Z28udjEuVXBkYXRlR3JvdXBCdXlTdGF0dXNSZXF1ZXN0GiYuYnV5Z28udjEuVXBkYXRlR3JvdXBCdXlTdGF0dXNSZXNwb25zZRJTCg5EZWxldGVHcm91cEJ1eRIfLmJ1eWdvLnYxLkRlbGV0ZUdyb3VwQnV5UmVxdWVzdBogLmJ1eWdvLnYxLkRlbGV0ZUdyb3VwQnV5UmVzcG9uc2USWQoQVHJhbnNmZXJHcm91cEJ1eRIhLmJ1eWdvLnYxLlRyYW5zZmVyR3JvdXBCdXlSZXF1ZXN0GiIuYnV5Z28udjEuVHJhbnNmZXJHcm91cEJ1eVJlc3BvbnNlEmIKE0NyZWF0ZU1hbmFnZXJJbnZpdGUSJC5idXlnby52MS5DcmVhdGVNYW5hZ2VySW52aXRlUmVxdWVzdBolLmJ1eWdvLnYxLkNyZWF0ZU1hbmFnZXJJbnZpdGVSZXNwb25zZRJiChNSZXZva2VNYW5hZ2VySW52aXRlEiQuYnV5Z28udjEuUmV2b2tlTWFuYWdlckludml0ZVJlcXVlc3QaJS5idXlnby52MS5SZXZva2VNYW5hZ2VySW52aXRlUmVzcG9uc2USUAoNUmVtb3ZlTWFuYWdlchIeLmJ1eWdvLnYxLlJlbW92ZU1hbmFnZXJSZXF1ZXN0Gh8uYnV5Z28udjEuUmVtb3ZlTWFuYWdlclJlc3BvbnNlEnEKGEFkZE1hbmFnZXJzRnJvbUZhdm9yaXRlcxIpLmJ1eWdvLnYxLkFkZE1hbmFnZXJzRnJvbUZhdm9yaXRlc1JlcXVlc3QaKi5idXlnby52MS5BZGRNYW5hZ2Vyc0Zyb21GYXZvcml0ZXNSZXNwb25zZRJHCgpBZGRQcm9kdWN0EhsuYnV5Z28udjEuQWRkUHJvZHVjdFJlcXVlc3QaHC5idXlnby52MS5BZGRQcm9kdWN0UmVzcG9uc2USUwoOQ3JlYXRlQ2F0ZWdvcnkSHy5idXlnby52MS5DcmVhdGVDYXRlZ29yeVJlcXVlc3QaIC5idXlnby52MS5DcmVhdGVDYXRlZ29yeVJlc3BvbnNlElMKDkxpc3RDYXRlZ29yaWVzEh8uYnV5Z28udjEuTGlzdENhdGVnb3JpZXNSZXF1ZXN0GiAuYnV5Z28udjEuTGlzdENhdGVnb3JpZXNSZXNwb25zZRJiChNDcmVhdGVQcmljZVRlbXBsYXRlEiQuYnV5Z28udjEuQ3JlYXRlUHJpY2VUZW1wbGF0ZVJlcXVlc3QaJS5idXlnby52MS5DcmVhdGVQcmljZVRlbXBsYXRlUmVzcG9uc2USXwoSTGlzdFByaWNlVGVtcGxhdGVzEiMuYnV5Z28udjEuTGlzdFByaWNlVGVtcGxhdGVzUmVxdWVzdBokLmJ1eWdvLnYxLkxpc3RQcmljZVRlbXBsYXRlc1Jlc3BvbnNlElkKEEdldFByaWNlVGVtcGxhdGUSIS5idXlnby52MS5HZXRQcmljZVRlbXBsYXRlUmVxdWVzdBoiLmJ1eWdvLnYxLkdldFByaWNlVGVtcGxhdGVSZXNwb25zZRJiChNVcGRhdGVQcmljZVRlbXBsYXRlEiQuYnV5Z28udjEuVXBkYXRlUHJpY2VUZW1wbGF0ZVJlcXVlc3QaJS5idXlnby52MS5VcGRhdGVQcmljZVRlbXBsYXRlUmVzcG9uc2USYgoTRGVsZXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLkRlbGV0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuRGVsZXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlQjVaM2dpdGh1Yi5jb20vaGF0c3Vib3NpL2J1eWdvL2FwaS9nZW4vYnV5Z28vdjE7YnV5Z292MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_buygo_v1_common]);
+  fileDesc("ChdidXlnby92MS9ncm91cGJ1eS5wcm90bxIIYnV5Z28udjEiQwoIUm91bmRpbmcSKAoGbWV0aG9kGAEgASgOMhguYnV5Z28udjEuUm91bmRpbmdNZXRob2QSDQoFZGlnaXQYAiABKAUikAEKDFBpY2t1cE9wdGlvbhIiCgR0eXBlGAEgASgOMhQuYnV5Z28udjEuUGlja3VwVHlwZRILCgNmZWUYAiABKAMSKwoJaW5mb19tb2RlGAMgASgOMhguYnV5Z28udjEuUGlja3VwSW5mb01vZGUSFAoMZXh0ZXJuYWxfdXJsGAQgASgJEgwKBG5vdGUYBSABKAkijgQKEEdyb3VwQnV5U2V0dGluZ3MSDQoFdGl0bGUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFwoPY292ZXJfaW1hZ2Vfa2V5GAMgASgJEiwKCGRlYWRsaW5lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg9zb3VyY2VfY3VycmVuY3kYBSABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgGIAEoCRIcChRhY3R1YWxfZXhjaGFuZ2VfcmF0ZRgHIAEoCRIkCghyb3VuZGluZxgIIAEoCzISLmJ1eWdvLnYxLlJvdW5kaW5nEisKDHByaWNpbmdfbW9kZRgJIAEoDjIVLmJ1eWdvLnYxLlByaWNpbmdNb2RlEhMKC25vdGljZV90ZXh0GAogASgJEh0KFWV4cGVjdGVkX2Fycml2YWxfdGV4dBgLIAEoCRItCg1waWNrdXBfdGltaW5nGAwgASgOMhYuYnV5Z28udjEuUGlja3VwVGltaW5nEi8KDnBheW1lbnRfdGltaW5nGA0gASgOMhcuYnV5Z28udjEuUGF5bWVudFRpbWluZxIqCgdwYXltZW50GA4gASgLMhkuYnV5Z28udjEuUGF5bWVudFNldHRpbmdzEi4KDnBpY2t1cF9vcHRpb25zGA8gAygLMhYuYnV5Z28udjEuUGlja3VwT3B0aW9uIvMDCghHcm91cEJ1eRIKCgJpZBgBIAEoCRIsCghzZXR0aW5ncxgCIAEoCzIaLmJ1eWdvLnYxLkdyb3VwQnV5U2V0dGluZ3MSKQoGc3RhdHVzGAMgASgOMhkuYnV5Z28udjEuTGlmZWN5Y2xlU3RhdHVzEjMKEGVmZmVjdGl2ZV9zdGF0dXMYBCABKA4yGS5idXlnby52MS5MaWZlY3ljbGVTdGF0dXMSIgoHY3JlYXRvchgFIAEoCzIRLmJ1eWdvLnYxLlVzZXJSZWYSFwoPY292ZXJfaW1hZ2VfdXJsGAYgASgJEj0KGXBheW1lbnRfdGltaW5nX2NoYW5nZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNhbl9tYW5hZ2UYCSABKAgSEgoKaXNfY3JlYXRvchgKIAEoCBIVCg1wcm9kdWN0X2NvdW50GAsgASgFEiMKCG1hbmFnZXJzGAwgAygLMhEuYnV5Z28udjEuVXNlclJlZhIoCgdpbnZpdGVzGA0gAygLMhcuYnV5Z28udjEuTWFuYWdlckludml0ZRITCgtvcmRlcl9jb3VudBgOIAEoBSKpAgoLUHJvZHVjdFNwZWMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgppc19kZWZhdWx0GAMgASgIEhkKDG1heF9xdWFudGl0eRgEIAEoBUgAiAEBEh0KEHBlcl9wZXJzb25fbGltaXQYBSABKAVIAYgBARIRCglpbWFnZV9rZXkYBiABKAkSEQoJaW1hZ2VfdXJsGAcgASgJEhIKCnNvdXJjZV91cmwYCCABKAkSEgoKc29ydF9vcmRlchgJIAEoBRIYChBvcmRlcmVkX3F1YW50aXR5GAogASgFEhYKCXJlbWFpbmluZxgLIAEoBUgCiAEBQg8KDV9tYXhfcXVhbnRpdHlCEwoRX3Blcl9wZXJzb25fbGltaXRCDAoKX3JlbWFpbmluZyKWAgoHUHJvZHVjdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhEKCWltYWdlX2tleRgEIAEoCRIRCglpbWFnZV91cmwYBSABKAkSFgoOcHJpY2Vfb3JpZ2luYWwYBiABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgHIAEoCRIkCghyb3VuZGluZxgIIAEoCzISLmJ1eWdvLnYxLlJvdW5kaW5nEhMKC3ByaWNlX2ZpbmFsGAkgASgDEhIKCnNvdXJjZV91cmwYCiABKAkSEgoKc29ydF9vcmRlchgLIAEoBRIkCgVzcGVjcxgMIAMoCzIVLmJ1eWdvLnYxLlByb2R1Y3RTcGVjIkUKFUNyZWF0ZUdyb3VwQnV5UmVxdWVzdBIsCghzZXR0aW5ncxgBIAEoCzIaLmJ1eWdvLnYxLkdyb3VwQnV5U2V0dGluZ3MiPwoWQ3JlYXRlR3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eSIgChJHZXRHcm91cEJ1eVJlcXVlc3QSCgoCaWQYASABKAkiYQoTR2V0R3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eRIjCghwcm9kdWN0cxgCIAMoCzIRLmJ1eWdvLnYxLlByb2R1Y3QiNAoUTGlzdEdyb3VwQnV5c1JlcXVlc3QSHAoEcGFnZRgBIAEoCzIOLmJ1eWdvLnYxLlBhZ2UiZgoVTGlzdEdyb3VwQnV5c1Jlc3BvbnNlEiYKCmdyb3VwX2J1eXMYASADKAsyEi5idXlnby52MS5Hcm91cEJ1eRIlCglwYWdlX2luZm8YAiABKAsyEi5idXlnby52MS5QYWdlSW5mbyKkAQoPTWFuYWdlckdyb3VwQnV5EiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5EhMKC29yZGVyX2NvdW50GAIgASgFEhUKDWl0ZW1fcXVhbnRpdHkYAyABKAUSHQoVcGVuZGluZ19wYXltZW50X2NvdW50GAQgASgFEh8KF2RlbGl2ZXJhYmxlX29yZGVyX2NvdW50GAUgASgFIlUKG0xpc3RNYW5hZ2VyR3JvdXBCdXlzUmVxdWVzdBIcCgRwYWdlGAEgASgLMg4uYnV5Z28udjEuUGFnZRIYChBpbmNsdWRlX2FyY2hpdmVkGAIgASgIInQKHExpc3RNYW5hZ2VyR3JvdXBCdXlzUmVzcG9uc2USLQoKZ3JvdXBfYnV5cxgBIAMoCzIZLmJ1eWdvLnYxLk1hbmFnZXJHcm91cEJ1eRIlCglwYWdlX2luZm8YAiABKAsyEi5idXlnby52MS5QYWdlSW5mbyJGChdMaXN0QWxsR3JvdXBCdXlzUmVxdWVzdBIcCgRwYWdlGAEgASgLMg4uYnV5Z28udjEuUGFnZRINCgVxdWVyeRgCIAEoCSJpChhMaXN0QWxsR3JvdXBCdXlzUmVzcG9uc2USJgoKZ3JvdXBfYnV5cxgBIAMoCzISLmJ1eWdvLnYxLkdyb3VwQnV5EiUKCXBhZ2VfaW5mbxgCIAEoCzISLmJ1eWdvLnYxLlBhZ2VJbmZvIlEKFVVwZGF0ZUdyb3VwQnV5UmVxdWVzdBIKCgJpZBgBIAEoCRIsCghzZXR0aW5ncxgCIAEoCzIaLmJ1eWdvLnYxLkdyb3VwQnV5U2V0dGluZ3MibQoWVXBkYXRlR3JvdXBCdXlSZXNwb25zZRIlCglncm91cF9idXkYASABKAsyEi5idXlnby52MS5Hcm91cEJ1eRIsChFyZXByaWNlZF9wcm9kdWN0cxgCIAMoCzIRLmJ1eWdvLnYxLlByb2R1Y3QingEKG1VwZGF0ZUdyb3VwQnV5U3RhdHVzUmVxdWVzdBIKCgJpZBgBIAEoCRIpCgZzdGF0dXMYAiABKA4yGS5idXlnby52MS5MaWZlY3ljbGVTdGF0dXMSMAoMbmV3X2RlYWRsaW5lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jbGVhcl9kZWFkbGluZRgEIAEoCCJFChxVcGRhdGVHcm91cEJ1eVN0YXR1c1Jlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5IiMKFURlbGV0ZUdyb3VwQnV5UmVxdWVzdBIKCgJpZBgBIAEoCSIYChZEZWxldGVHcm91cEJ1eVJlc3BvbnNlIkIKF1RyYW5zZmVyR3JvdXBCdXlSZXF1ZXN0EgoKAmlkGAEgASgJEhsKE25ld19jcmVhdG9yX3VzZXJfaWQYAiABKAkiQQoYVHJhbnNmZXJHcm91cEJ1eVJlc3BvbnNlEiUKCWdyb3VwX2J1eRgBIAEoCzISLmJ1eWdvLnYxLkdyb3VwQnV5ImIKGkNyZWF0ZU1hbmFnZXJJbnZpdGVSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJVChtDcmVhdGVNYW5hZ2VySW52aXRlUmVzcG9uc2USJwoGaW52aXRlGAEgASgLMhcuYnV5Z28udjEuTWFuYWdlckludml0ZRINCgV0b2tlbhgCIAEoCSIvChpSZXZva2VNYW5hZ2VySW52aXRlUmVxdWVzdBIRCglpbnZpdGVfaWQYASABKAkiHQobUmV2b2tlTWFuYWdlckludml0ZVJlc3BvbnNlIj0KFFJlbW92ZU1hbmFnZXJSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIhcKFVJlbW92ZU1hbmFnZXJSZXNwb25zZSJJCh9BZGRNYW5hZ2Vyc0Zyb21GYXZvcml0ZXNSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCSJHCiBBZGRNYW5hZ2Vyc0Zyb21GYXZvcml0ZXNSZXNwb25zZRIjCghtYW5hZ2VycxgBIAMoCzIRLmJ1eWdvLnYxLlVzZXJSZWYiSQoOUm91bmRpbmdDb25maWcSKAoGbWV0aG9kGAEgASgOMhguYnV5Z28udjEuUm91bmRpbmdNZXRob2QSDQoFZGlnaXQYAiABKAUijAEKDVByaWNlVGVtcGxhdGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIXCg9zb3VyY2VfY3VycmVuY3kYAyABKAkSFQoNZXhjaGFuZ2VfcmF0ZRgEIAEoCRIxCg9yb3VuZGluZ19jb25maWcYBSABKAsyGC5idXlnby52MS5Sb3VuZGluZ0NvbmZpZyLtAQoMUHJvZHVjdElucHV0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSEQoJaW1hZ2Vfa2V5GAMgASgJEhoKEmV4dGVybmFsX2ltYWdlX3VybBgEIAEoCRIWCg5wcmljZV9vcmlnaW5hbBgFIAEoCRIVCg1leGNoYW5nZV9yYXRlGAYgASgJEiQKCHJvdW5kaW5nGAcgASgLMhIuYnV5Z28udjEuUm91bmRpbmcSEgoKc291cmNlX3VybBgIIAEoCRIiCgVzcGVjcxgJIAMoCzITLmJ1eWdvLnYxLlNwZWNJbnB1dCLIAQoJU3BlY0lucHV0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSGQoMbWF4X3F1YW50aXR5GAMgASgFSACIAQESHQoQcGVyX3BlcnNvbl9saW1pdBgEIAEoBUgBiAEBEhEKCWltYWdlX2tleRgFIAEoCRIaChJleHRlcm5hbF9pbWFnZV91cmwYBiABKAkSEgoKc291cmNlX3VybBgHIAEoCUIPCg1fbWF4X3F1YW50aXR5QhMKEV9wZXJfcGVyc29uX2xpbWl0IlIKEUFkZFByb2R1Y3RSZXF1ZXN0EhQKDGdyb3VwX2J1eV9pZBgBIAEoCRInCgdwcm9kdWN0GAIgASgLMhYuYnV5Z28udjEuUHJvZHVjdElucHV0IjgKEkFkZFByb2R1Y3RSZXNwb25zZRIiCgdwcm9kdWN0GAEgASgLMhEuYnV5Z28udjEuUHJvZHVjdCJ7ChRVcGRhdGVQcm9kdWN0UmVxdWVzdBISCgpwcm9kdWN0X2lkGAEgASgJEicKB3Byb2R1Y3QYAiABKAsyFi5idXlnby52MS5Qcm9kdWN0SW5wdXQSFwoKc29ydF9vcmRlchgDIAEoBUgAiAEBQg0KC19zb3J0X29yZGVyIjsKFVVwZGF0ZVByb2R1Y3RSZXNwb25zZRIiCgdwcm9kdWN0GAEgASgLMhEuYnV5Z28udjEuUHJvZHVjdCIqChREZWxldGVQcm9kdWN0UmVxdWVzdBISCgpwcm9kdWN0X2lkGAEgASgJIhcKFURlbGV0ZVByb2R1Y3RSZXNwb25zZSI4CghDYXRlZ29yeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnNwZWNfbmFtZXMYAyADKAkiOQoVQ3JlYXRlQ2F0ZWdvcnlSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKc3BlY19uYW1lcxgCIAMoCSI+ChZDcmVhdGVDYXRlZ29yeVJlc3BvbnNlEiQKCGNhdGVnb3J5GAEgASgLMhIuYnV5Z28udjEuQ2F0ZWdvcnkiFwoVTGlzdENhdGVnb3JpZXNSZXF1ZXN0IkAKFkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USJgoKY2F0ZWdvcmllcxgBIAMoCzISLmJ1eWdvLnYxLkNhdGVnb3J5Io0BChpDcmVhdGVQcmljZVRlbXBsYXRlUmVxdWVzdBIMCgRuYW1lGAEgASgJEhcKD3NvdXJjZV9jdXJyZW5jeRgCIAEoCRIVCg1leGNoYW5nZV9yYXRlGAMgASgJEjEKD3JvdW5kaW5nX2NvbmZpZxgEIAEoCzIYLmJ1eWdvLnYxLlJvdW5kaW5nQ29uZmlnIkgKG0NyZWF0ZVByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiGwoZTGlzdFByaWNlVGVtcGxhdGVzUmVxdWVzdCJIChpMaXN0UHJpY2VUZW1wbGF0ZXNSZXNwb25zZRIqCgl0ZW1wbGF0ZXMYASADKAsyFy5idXlnby52MS5QcmljZVRlbXBsYXRlIi4KF0dldFByaWNlVGVtcGxhdGVSZXF1ZXN0EhMKC3RlbXBsYXRlX2lkGAEgASgJIkUKGEdldFByaWNlVGVtcGxhdGVSZXNwb25zZRIpCgh0ZW1wbGF0ZRgBIAEoCzIXLmJ1eWdvLnYxLlByaWNlVGVtcGxhdGUiogEKGlVwZGF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0EhMKC3RlbXBsYXRlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSFwoPc291cmNlX2N1cnJlbmN5GAMgASgJEhUKDWV4Y2hhbmdlX3JhdGUYBCABKAkSMQoPcm91bmRpbmdfY29uZmlnGAUgASgLMhguYnV5Z28udjEuUm91bmRpbmdDb25maWciSAobVXBkYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEikKCHRlbXBsYXRlGAEgASgLMhcuYnV5Z28udjEuUHJpY2VUZW1wbGF0ZSIxChpEZWxldGVQcmljZVRlbXBsYXRlUmVxdWVzdBITCgt0ZW1wbGF0ZV9pZBgBIAEoCSIyChtEZWxldGVQcmljZVRlbXBsYXRlUmVzcG9uc2USEwoLdGVtcGxhdGVfaWQYASABKAkqywEKE0xlZ2FjeVBheW1lbnRTdGF0dXMSJQohTEVHQUNZX1BBWU1FTlRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHwobTEVHQUNZX1BBWU1FTlRfU1RBVFVTX1VOU0VUEAESIwofTEVHQUNZX1BBWU1FTlRfU1RBVFVTX1NVQk1JVFRFRBACEiMKH0xFR0FDWV9QQVlNRU5UX1NUQVRVU19DT05GSVJNRUQQAxIiCh5MRUdBQ1lfUEFZTUVOVF9TVEFUVVNfUkVKRUNURUQQBCqBAQoOUm91bmRpbmdNZXRob2QSHwobUk9VTkRJTkdfTUVUSE9EX1VOU1BFQ0lGSUVEEAASGQoVUk9VTkRJTkdfTUVUSE9EX0ZMT09SEAESGAoUUk9VTkRJTkdfTUVUSE9EX0NFSUwQAhIZChVST1VORElOR19NRVRIT0RfUk9VTkQQAypkCgtQcmljaW5nTW9kZRIcChhQUklDSU5HX01PREVfVU5TUEVDSUZJRUQQABIZChVQUklDSU5HX01PREVfUEVSX0lURU0QARIcChhQUklDSU5HX01PREVfV0hPTEVfT1JERVIQAipsCgpQaWNrdXBUeXBlEhsKF1BJQ0tVUF9UWVBFX1VOU1BFQ0lGSUVEEAASFAoQUElDS1VQX1RZUEVfU0VMRhABEhQKEFBJQ0tVUF9UWVBFX0hPTUUQAhIVChFQSUNLVVBfVFlQRV9TVE9SRRADKmcKDFBpY2t1cFRpbWluZxIdChlQSUNLVVBfVElNSU5HX1VOU1BFQ0lGSUVEEAASGgoWUElDS1VQX1RJTUlOR19BVF9PUkRFUhABEhwKGFBJQ0tVUF9USU1JTkdfQVRfQVJSSVZBTBACKnQKDlBpY2t1cEluZm9Nb2RlEiAKHFBJQ0tVUF9JTkZPX01PREVfVU5TUEVDSUZJRUQQABIcChhQSUNLVVBfSU5GT19NT0RFX0NPTExFQ1QQARIiCh5QSUNLVVBfSU5GT19NT0RFX0VYVEVSTkFMX0xJTksQAipsCg1QYXltZW50VGltaW5nEh4KGlBBWU1FTlRfVElNSU5HX1VOU1BFQ0lGSUVEEAASGwoXUEFZTUVOVF9USU1JTkdfQVRfT1JERVIQARIeChpQQVlNRU5UX1RJTUlOR19BVF9ERUxJVkVSWRACMr4QCg9Hcm91cEJ1eVNlcnZpY2USUwoOQ3JlYXRlR3JvdXBCdXkSHy5idXlnby52MS5DcmVhdGVHcm91cEJ1eVJlcXVlc3QaIC5idXlnby52MS5DcmVhdGVHcm91cEJ1eVJlc3BvbnNlEkoKC0dldEdyb3VwQnV5EhwuYnV5Z28udjEuR2V0R3JvdXBCdXlSZXF1ZXN0Gh0uYnV5Z28udjEuR2V0R3JvdXBCdXlSZXNwb25zZRJQCg1MaXN0R3JvdXBCdXlzEh4uYnV5Z28udjEuTGlzdEdyb3VwQnV5c1JlcXVlc3QaHy5idXlnby52MS5MaXN0R3JvdXBCdXlzUmVzcG9uc2USZQoUTGlzdE1hbmFnZXJHcm91cEJ1eXMSJS5idXlnby52MS5MaXN0TWFuYWdlckdyb3VwQnV5c1JlcXVlc3QaJi5idXlnby52MS5MaXN0TWFuYWdlckdyb3VwQnV5c1Jlc3BvbnNlElkKEExpc3RBbGxHcm91cEJ1eXMSIS5idXlnby52MS5MaXN0QWxsR3JvdXBCdXlzUmVxdWVzdBoiLmJ1eWdvLnYxLkxpc3RBbGxHcm91cEJ1eXNSZXNwb25zZRJTCg5VcGRhdGVHcm91cEJ1eRIfLmJ1eWdvLnYxLlVwZGF0ZUdyb3VwQnV5UmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZUdyb3VwQnV5UmVzcG9uc2USZQoUVXBkYXRlR3JvdXBCdXlTdGF0dXMSJS5idXlnby52MS5VcGRhdGVHcm91cEJ1eVN0YXR1c1JlcXVlc3QaJi5idXlnby52MS5VcGRhdGVHcm91cEJ1eVN0YXR1c1Jlc3BvbnNlElMKDkRlbGV0ZUdyb3VwQnV5Eh8uYnV5Z28udjEuRGVsZXRlR3JvdXBCdXlSZXF1ZXN0GiAuYnV5Z28udjEuRGVsZXRlR3JvdXBCdXlSZXNwb25zZRJZChBUcmFuc2Zlckdyb3VwQnV5EiEuYnV5Z28udjEuVHJhbnNmZXJHcm91cEJ1eVJlcXVlc3QaIi5idXlnby52MS5UcmFuc2Zlckdyb3VwQnV5UmVzcG9uc2USYgoTQ3JlYXRlTWFuYWdlckludml0ZRIkLmJ1eWdvLnYxLkNyZWF0ZU1hbmFnZXJJbnZpdGVSZXF1ZXN0GiUuYnV5Z28udjEuQ3JlYXRlTWFuYWdlckludml0ZVJlc3BvbnNlEmIKE1Jldm9rZU1hbmFnZXJJbnZpdGUSJC5idXlnby52MS5SZXZva2VNYW5hZ2VySW52aXRlUmVxdWVzdBolLmJ1eWdvLnYxLlJldm9rZU1hbmFnZXJJbnZpdGVSZXNwb25zZRJQCg1SZW1vdmVNYW5hZ2VyEh4uYnV5Z28udjEuUmVtb3ZlTWFuYWdlclJlcXVlc3QaHy5idXlnby52MS5SZW1vdmVNYW5hZ2VyUmVzcG9uc2UScQoYQWRkTWFuYWdlcnNGcm9tRmF2b3JpdGVzEikuYnV5Z28udjEuQWRkTWFuYWdlcnNGcm9tRmF2b3JpdGVzUmVxdWVzdBoqLmJ1eWdvLnYxLkFkZE1hbmFnZXJzRnJvbUZhdm9yaXRlc1Jlc3BvbnNlEkcKCkFkZFByb2R1Y3QSGy5idXlnby52MS5BZGRQcm9kdWN0UmVxdWVzdBocLmJ1eWdvLnYxLkFkZFByb2R1Y3RSZXNwb25zZRJQCg1VcGRhdGVQcm9kdWN0Eh4uYnV5Z28udjEuVXBkYXRlUHJvZHVjdFJlcXVlc3QaHy5idXlnby52MS5VcGRhdGVQcm9kdWN0UmVzcG9uc2USUAoNRGVsZXRlUHJvZHVjdBIeLmJ1eWdvLnYxLkRlbGV0ZVByb2R1Y3RSZXF1ZXN0Gh8uYnV5Z28udjEuRGVsZXRlUHJvZHVjdFJlc3BvbnNlElMKDkNyZWF0ZUNhdGVnb3J5Eh8uYnV5Z28udjEuQ3JlYXRlQ2F0ZWdvcnlSZXF1ZXN0GiAuYnV5Z28udjEuQ3JlYXRlQ2F0ZWdvcnlSZXNwb25zZRJTCg5MaXN0Q2F0ZWdvcmllcxIfLmJ1eWdvLnYxLkxpc3RDYXRlZ29yaWVzUmVxdWVzdBogLmJ1eWdvLnYxLkxpc3RDYXRlZ29yaWVzUmVzcG9uc2USYgoTQ3JlYXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLkNyZWF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuQ3JlYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEl8KEkxpc3RQcmljZVRlbXBsYXRlcxIjLmJ1eWdvLnYxLkxpc3RQcmljZVRlbXBsYXRlc1JlcXVlc3QaJC5idXlnby52MS5MaXN0UHJpY2VUZW1wbGF0ZXNSZXNwb25zZRJZChBHZXRQcmljZVRlbXBsYXRlEiEuYnV5Z28udjEuR2V0UHJpY2VUZW1wbGF0ZVJlcXVlc3QaIi5idXlnby52MS5HZXRQcmljZVRlbXBsYXRlUmVzcG9uc2USYgoTVXBkYXRlUHJpY2VUZW1wbGF0ZRIkLmJ1eWdvLnYxLlVwZGF0ZVByaWNlVGVtcGxhdGVSZXF1ZXN0GiUuYnV5Z28udjEuVXBkYXRlUHJpY2VUZW1wbGF0ZVJlc3BvbnNlEmIKE0RlbGV0ZVByaWNlVGVtcGxhdGUSJC5idXlnby52MS5EZWxldGVQcmljZVRlbXBsYXRlUmVxdWVzdBolLmJ1eWdvLnYxLkRlbGV0ZVByaWNlVGVtcGxhdGVSZXNwb25zZUI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_buygo_v1_common]);
 
 /**
  * @generated from message buygo.v1.Rounding
@@ -1019,7 +1019,7 @@ export const AddManagersFromFavoritesResponseSchema: GenMessage<AddManagersFromF
   messageDesc(file_buygo_v1_groupbuy, 32);
 
 /**
- * RoundingConfig is the old rounding message, still used by AddProduct and price templates.
+ * RoundingConfig is the old rounding message, still used by price templates (until 2-8).
  *
  * @generated from message buygo.v1.RoundingConfig
  */
@@ -1086,6 +1086,123 @@ export const PriceTemplateSchema: GenMessage<PriceTemplate> = /*@__PURE__*/
   messageDesc(file_buygo_v1_groupbuy, 34);
 
 /**
+ * @generated from message buygo.v1.ProductInput
+ */
+export type ProductInput = Message<"buygo.v1.ProductInput"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string description = 2;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string image_key = 3;
+   */
+  imageKey: string;
+
+  /**
+   * @generated from field: string external_image_url = 4;
+   */
+  externalImageUrl: string;
+
+  /**
+   * Decimal string: at most 2 decimal places, at most 10 integer digits, no sign, no separators.
+   *
+   * @generated from field: string price_original = 5;
+   */
+  priceOriginal: string;
+
+  /**
+   * Override, decimal string with at most 6 decimal places. Empty means not overridden.
+   *
+   * @generated from field: string exchange_rate = 6;
+   */
+  exchangeRate: string;
+
+  /**
+   * @generated from field: buygo.v1.Rounding rounding = 7;
+   */
+  rounding?: Rounding | undefined;
+
+  /**
+   * @generated from field: string source_url = 8;
+   */
+  sourceUrl: string;
+
+  /**
+   * Empty means one default spec (on update: keep the existing default spec).
+   * A single spec with an empty name is the default spec.
+   *
+   * @generated from field: repeated buygo.v1.SpecInput specs = 9;
+   */
+  specs: SpecInput[];
+};
+
+/**
+ * Describes the message buygo.v1.ProductInput.
+ * Use `create(ProductInputSchema)` to create a new message.
+ */
+export const ProductInputSchema: GenMessage<ProductInput> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_groupbuy, 35);
+
+/**
+ * @generated from message buygo.v1.SpecInput
+ */
+export type SpecInput = Message<"buygo.v1.SpecInput"> & {
+  /**
+   * Empty for a new spec. Always send the id of an existing spec, including the default spec.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Empty only for the default spec, and then it must be the only spec in the request.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: optional int32 max_quantity = 3;
+   */
+  maxQuantity?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 per_person_limit = 4;
+   */
+  perPersonLimit?: number | undefined;
+
+  /**
+   * @generated from field: string image_key = 5;
+   */
+  imageKey: string;
+
+  /**
+   * External image address. Used by agents that cannot upload. Ignored when image_key is set.
+   *
+   * @generated from field: string external_image_url = 6;
+   */
+  externalImageUrl: string;
+
+  /**
+   * @generated from field: string source_url = 7;
+   */
+  sourceUrl: string;
+};
+
+/**
+ * Describes the message buygo.v1.SpecInput.
+ * Use `create(SpecInputSchema)` to create a new message.
+ */
+export const SpecInputSchema: GenMessage<SpecInput> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_groupbuy, 36);
+
+/**
  * @generated from message buygo.v1.AddProductRequest
  */
 export type AddProductRequest = Message<"buygo.v1.AddProductRequest"> & {
@@ -1095,35 +1212,9 @@ export type AddProductRequest = Message<"buygo.v1.AddProductRequest"> & {
   groupBuyId: string;
 
   /**
-   * @generated from field: string name = 2;
+   * @generated from field: buygo.v1.ProductInput product = 2;
    */
-  name: string;
-
-  /**
-   * Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. "300.50").
-   *
-   * @generated from field: string price_original = 3;
-   */
-  priceOriginal: string;
-
-  /**
-   * The product's own exchange rate (decimal string); empty: the group buy's.
-   *
-   * @generated from field: string exchange_rate = 4;
-   */
-  exchangeRate: string;
-
-  /**
-   * @generated from field: buygo.v1.RoundingConfig rounding_config = 5;
-   */
-  roundingConfig?: RoundingConfig | undefined;
-
-  /**
-   * Spec name strings to create as ProductSpec entries.
-   *
-   * @generated from field: repeated string specs = 6;
-   */
-  specs: string[];
+  product?: ProductInput | undefined;
 };
 
 /**
@@ -1131,7 +1222,7 @@ export type AddProductRequest = Message<"buygo.v1.AddProductRequest"> & {
  * Use `create(AddProductRequestSchema)` to create a new message.
  */
 export const AddProductRequestSchema: GenMessage<AddProductRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 35);
+  messageDesc(file_buygo_v1_groupbuy, 37);
 
 /**
  * @generated from message buygo.v1.AddProductResponse
@@ -1148,7 +1239,83 @@ export type AddProductResponse = Message<"buygo.v1.AddProductResponse"> & {
  * Use `create(AddProductResponseSchema)` to create a new message.
  */
 export const AddProductResponseSchema: GenMessage<AddProductResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 36);
+  messageDesc(file_buygo_v1_groupbuy, 38);
+
+/**
+ * @generated from message buygo.v1.UpdateProductRequest
+ */
+export type UpdateProductRequest = Message<"buygo.v1.UpdateProductRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: buygo.v1.ProductInput product = 2;
+   */
+  product?: ProductInput | undefined;
+
+  /**
+   * Unset keeps the current position.
+   *
+   * @generated from field: optional int32 sort_order = 3;
+   */
+  sortOrder?: number | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.UpdateProductRequest.
+ * Use `create(UpdateProductRequestSchema)` to create a new message.
+ */
+export const UpdateProductRequestSchema: GenMessage<UpdateProductRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_groupbuy, 39);
+
+/**
+ * @generated from message buygo.v1.UpdateProductResponse
+ */
+export type UpdateProductResponse = Message<"buygo.v1.UpdateProductResponse"> & {
+  /**
+   * @generated from field: buygo.v1.Product product = 1;
+   */
+  product?: Product | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.UpdateProductResponse.
+ * Use `create(UpdateProductResponseSchema)` to create a new message.
+ */
+export const UpdateProductResponseSchema: GenMessage<UpdateProductResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_groupbuy, 40);
+
+/**
+ * @generated from message buygo.v1.DeleteProductRequest
+ */
+export type DeleteProductRequest = Message<"buygo.v1.DeleteProductRequest"> & {
+  /**
+   * @generated from field: string product_id = 1;
+   */
+  productId: string;
+};
+
+/**
+ * Describes the message buygo.v1.DeleteProductRequest.
+ * Use `create(DeleteProductRequestSchema)` to create a new message.
+ */
+export const DeleteProductRequestSchema: GenMessage<DeleteProductRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_groupbuy, 41);
+
+/**
+ * @generated from message buygo.v1.DeleteProductResponse
+ */
+export type DeleteProductResponse = Message<"buygo.v1.DeleteProductResponse"> & {
+};
+
+/**
+ * Describes the message buygo.v1.DeleteProductResponse.
+ * Use `create(DeleteProductResponseSchema)` to create a new message.
+ */
+export const DeleteProductResponseSchema: GenMessage<DeleteProductResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_groupbuy, 42);
 
 /**
  * Category is a product category template with predefined spec names.
@@ -1179,7 +1346,7 @@ export type Category = Message<"buygo.v1.Category"> & {
  * Use `create(CategorySchema)` to create a new message.
  */
 export const CategorySchema: GenMessage<Category> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 37);
+  messageDesc(file_buygo_v1_groupbuy, 43);
 
 /**
  * @generated from message buygo.v1.CreateCategoryRequest
@@ -1201,7 +1368,7 @@ export type CreateCategoryRequest = Message<"buygo.v1.CreateCategoryRequest"> & 
  * Use `create(CreateCategoryRequestSchema)` to create a new message.
  */
 export const CreateCategoryRequestSchema: GenMessage<CreateCategoryRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 38);
+  messageDesc(file_buygo_v1_groupbuy, 44);
 
 /**
  * @generated from message buygo.v1.CreateCategoryResponse
@@ -1218,7 +1385,7 @@ export type CreateCategoryResponse = Message<"buygo.v1.CreateCategoryResponse"> 
  * Use `create(CreateCategoryResponseSchema)` to create a new message.
  */
 export const CreateCategoryResponseSchema: GenMessage<CreateCategoryResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 39);
+  messageDesc(file_buygo_v1_groupbuy, 45);
 
 /**
  * @generated from message buygo.v1.ListCategoriesRequest
@@ -1231,7 +1398,7 @@ export type ListCategoriesRequest = Message<"buygo.v1.ListCategoriesRequest"> & 
  * Use `create(ListCategoriesRequestSchema)` to create a new message.
  */
 export const ListCategoriesRequestSchema: GenMessage<ListCategoriesRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 40);
+  messageDesc(file_buygo_v1_groupbuy, 46);
 
 /**
  * @generated from message buygo.v1.ListCategoriesResponse
@@ -1248,7 +1415,7 @@ export type ListCategoriesResponse = Message<"buygo.v1.ListCategoriesResponse"> 
  * Use `create(ListCategoriesResponseSchema)` to create a new message.
  */
 export const ListCategoriesResponseSchema: GenMessage<ListCategoriesResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 41);
+  messageDesc(file_buygo_v1_groupbuy, 47);
 
 /**
  * @generated from message buygo.v1.CreatePriceTemplateRequest
@@ -1282,7 +1449,7 @@ export type CreatePriceTemplateRequest = Message<"buygo.v1.CreatePriceTemplateRe
  * Use `create(CreatePriceTemplateRequestSchema)` to create a new message.
  */
 export const CreatePriceTemplateRequestSchema: GenMessage<CreatePriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 42);
+  messageDesc(file_buygo_v1_groupbuy, 48);
 
 /**
  * @generated from message buygo.v1.CreatePriceTemplateResponse
@@ -1299,7 +1466,7 @@ export type CreatePriceTemplateResponse = Message<"buygo.v1.CreatePriceTemplateR
  * Use `create(CreatePriceTemplateResponseSchema)` to create a new message.
  */
 export const CreatePriceTemplateResponseSchema: GenMessage<CreatePriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 43);
+  messageDesc(file_buygo_v1_groupbuy, 49);
 
 /**
  * @generated from message buygo.v1.ListPriceTemplatesRequest
@@ -1312,7 +1479,7 @@ export type ListPriceTemplatesRequest = Message<"buygo.v1.ListPriceTemplatesRequ
  * Use `create(ListPriceTemplatesRequestSchema)` to create a new message.
  */
 export const ListPriceTemplatesRequestSchema: GenMessage<ListPriceTemplatesRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 44);
+  messageDesc(file_buygo_v1_groupbuy, 50);
 
 /**
  * @generated from message buygo.v1.ListPriceTemplatesResponse
@@ -1329,7 +1496,7 @@ export type ListPriceTemplatesResponse = Message<"buygo.v1.ListPriceTemplatesRes
  * Use `create(ListPriceTemplatesResponseSchema)` to create a new message.
  */
 export const ListPriceTemplatesResponseSchema: GenMessage<ListPriceTemplatesResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 45);
+  messageDesc(file_buygo_v1_groupbuy, 51);
 
 /**
  * @generated from message buygo.v1.GetPriceTemplateRequest
@@ -1346,7 +1513,7 @@ export type GetPriceTemplateRequest = Message<"buygo.v1.GetPriceTemplateRequest"
  * Use `create(GetPriceTemplateRequestSchema)` to create a new message.
  */
 export const GetPriceTemplateRequestSchema: GenMessage<GetPriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 46);
+  messageDesc(file_buygo_v1_groupbuy, 52);
 
 /**
  * @generated from message buygo.v1.GetPriceTemplateResponse
@@ -1363,7 +1530,7 @@ export type GetPriceTemplateResponse = Message<"buygo.v1.GetPriceTemplateRespons
  * Use `create(GetPriceTemplateResponseSchema)` to create a new message.
  */
 export const GetPriceTemplateResponseSchema: GenMessage<GetPriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 47);
+  messageDesc(file_buygo_v1_groupbuy, 53);
 
 /**
  * @generated from message buygo.v1.UpdatePriceTemplateRequest
@@ -1402,7 +1569,7 @@ export type UpdatePriceTemplateRequest = Message<"buygo.v1.UpdatePriceTemplateRe
  * Use `create(UpdatePriceTemplateRequestSchema)` to create a new message.
  */
 export const UpdatePriceTemplateRequestSchema: GenMessage<UpdatePriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 48);
+  messageDesc(file_buygo_v1_groupbuy, 54);
 
 /**
  * @generated from message buygo.v1.UpdatePriceTemplateResponse
@@ -1419,7 +1586,7 @@ export type UpdatePriceTemplateResponse = Message<"buygo.v1.UpdatePriceTemplateR
  * Use `create(UpdatePriceTemplateResponseSchema)` to create a new message.
  */
 export const UpdatePriceTemplateResponseSchema: GenMessage<UpdatePriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 49);
+  messageDesc(file_buygo_v1_groupbuy, 55);
 
 /**
  * @generated from message buygo.v1.DeletePriceTemplateRequest
@@ -1436,7 +1603,7 @@ export type DeletePriceTemplateRequest = Message<"buygo.v1.DeletePriceTemplateRe
  * Use `create(DeletePriceTemplateRequestSchema)` to create a new message.
  */
 export const DeletePriceTemplateRequestSchema: GenMessage<DeletePriceTemplateRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 50);
+  messageDesc(file_buygo_v1_groupbuy, 56);
 
 /**
  * @generated from message buygo.v1.DeletePriceTemplateResponse
@@ -1453,7 +1620,7 @@ export type DeletePriceTemplateResponse = Message<"buygo.v1.DeletePriceTemplateR
  * Use `create(DeletePriceTemplateResponseSchema)` to create a new message.
  */
 export const DeletePriceTemplateResponseSchema: GenMessage<DeletePriceTemplateResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_groupbuy, 51);
+  messageDesc(file_buygo_v1_groupbuy, 57);
 
 /**
  * LegacyPaymentStatus tracks the payment verification state of an order.
@@ -1845,8 +2012,9 @@ export const GroupBuyService: GenService<{
     output: typeof AddManagersFromFavoritesResponseSchema;
   },
   /**
-   * AddProduct adds a product with specs to a group buy.
-   * Access: Creator / Manager
+   * AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
+   * is created. A single spec with an empty name becomes the default spec with its limits.
+   * Access: Authenticated (creator or manager)
    *
    * @generated from rpc buygo.v1.GroupBuyService.AddProduct
    */
@@ -1854,6 +2022,33 @@ export const GroupBuyService: GenService<{
     methodKind: "unary";
     input: typeof AddProductRequestSchema;
     output: typeof AddProductResponseSchema;
+  },
+  /**
+   * UpdateProduct updates a product. Specs are matched by id: with id = update,
+   * without id = add, missing = delete (refused if any order item references it).
+   * An id that is not a spec of this product is rejected.
+   * Empty specs keep the existing default spec untouched (same id and limits); they are rejected
+   * when the product has named specs. A spec with an empty name always maps to the existing
+   * default spec, so the default spec is never deleted and recreated. Send back every existing id.
+   * Access: Authenticated (creator or manager)
+   *
+   * @generated from rpc buygo.v1.GroupBuyService.UpdateProduct
+   */
+  updateProduct: {
+    methodKind: "unary";
+    input: typeof UpdateProductRequestSchema;
+    output: typeof UpdateProductResponseSchema;
+  },
+  /**
+   * DeleteProduct deletes a product that no order item references.
+   * Access: Authenticated (creator or manager)
+   *
+   * @generated from rpc buygo.v1.GroupBuyService.DeleteProduct
+   */
+  deleteProduct: {
+    methodKind: "unary";
+    input: typeof DeleteProductRequestSchema;
+    output: typeof DeleteProductResponseSchema;
   },
   /**
    * CreateCategory creates a product category template.

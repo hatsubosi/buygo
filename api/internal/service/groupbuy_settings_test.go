@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -316,7 +315,7 @@ func TestRule_GB14_PaymentTimingChangeRecorded(t *testing.T) {
 func TestRule_GB17_PricingModeAndCurrencyLockedOnceOrdered(t *testing.T) {
 	e := newGBEnv(t)
 	id := e.create(t, nil)
-	p, err := e.svc.AddProduct(e.orgCtx, id, "抹茶", decimal.RequireFromString("300"), nil, nil)
+	p, err := e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
 	require.NoError(t, err)
 	member := fixtures.User(t, e.db, "member", user.RoleUser)
 
@@ -478,10 +477,9 @@ func TestRule_GB21_NonDraftKeepsPickupAndPaymentMethod(t *testing.T) {
 func TestRule_PR12_SwitchToWholeOrderRejectedWhileOverridesExist(t *testing.T) {
 	e := newGBEnv(t)
 	id := e.create(t, nil)
-	rate := decimal.RequireFromString("0.25")
-	_, err := e.svc.AddProduct(e.orgCtx, id, "抹茶", decimal.RequireFromString("300"), nil, nil)
+	_, err := e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
 	require.NoError(t, err)
-	override, err := e.svc.AddProduct(e.orgCtx, id, "和菓子", decimal.RequireFromString("500"), &rate, nil)
+	override, err := e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "和菓子", PriceOriginal: "500", ExchangeRate: "0.25"})
 	require.NoError(t, err)
 	before := e.snapshot(t, id)
 
@@ -731,7 +729,7 @@ func TestListManagerGroupBuys_NewestFirstWithCounts(t *testing.T) {
 	_, err := e.svc.CreateGroupBuy(fixtures.AuthContext(other), fullSettings())
 	require.NoError(t, err)
 
-	p, err := e.svc.AddProduct(e.orgCtx, older, "抹茶", decimal.RequireFromString("300"), nil, nil)
+	p, err := e.svc.AddProduct(e.orgCtx, older, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
 	require.NoError(t, err)
 	m := fixtures.User(t, e.db, "member", user.RoleUser)
 	fixtures.Order(t, e.db, "o1", older, m.ID,

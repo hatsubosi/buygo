@@ -62,16 +62,12 @@ func priceSetup(t *testing.T) (*gorm.DB, *service.GroupBuyService, *groupbuy.Gro
 	created, err := svc.CreateGroupBuy(ctx, snackSettings("0.23", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil}))
 	require.NoError(t, err)
 	gb := created.GroupBuy
-	_, err = svc.AddProduct(ctx, gb.ID, "inherits", dec("300"), nil, nil)
+	_, err = svc.AddProduct(ctx, gb.ID, service.ProductInput{Name: "inherits", PriceOriginal: "300"})
 	require.NoError(t, err)
-	_, err = svc.AddProduct(ctx, gb.ID, "own rate", dec("300"), ptr(dec("0.25")), nil)
+	_, err = svc.AddProduct(ctx, gb.ID, service.ProductInput{Name: "own rate", PriceOriginal: "300", ExchangeRate: "0.25"})
 	require.NoError(t, err)
-	// Product editing with a rounding override is work item 2-6: set it in
-	// SQL, then let a settings save reprice every product.
-	ownRounding, err := svc.AddProduct(ctx, gb.ID, "own rounding", dec("300"), nil, nil)
-	require.NoError(t, err)
-	require.NoError(t, db.Exec(`UPDATE products SET rounding_method = 'floor', rounding_digit = 1 WHERE id = ?`, ownRounding.ID).Error)
-	_, _, err = svc.UpdateGroupBuy(ctx, gb.ID, snackSettings("0.23", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil}))
+	_, err = svc.AddProduct(ctx, gb.ID, service.ProductInput{Name: "own rounding", PriceOriginal: "300",
+		Rounding: &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 1}})
 	require.NoError(t, err)
 
 	product := func(name string) *groupbuy.Product {

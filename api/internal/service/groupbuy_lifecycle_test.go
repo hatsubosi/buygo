@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -47,7 +46,7 @@ func newLCEnv(t *testing.T) *lcEnv {
 func (e *lcEnv) ready(t *testing.T) string {
 	t.Helper()
 	id := e.create(t, nil)
-	_, err := e.svc.AddProduct(e.orgCtx, id, "抹茶", decimal.NewFromInt(300), nil, nil)
+	_, err := e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
 	require.NoError(t, err)
 	fixtures.GroupBuyManager(t, e.db, id, e.manager.ID)
 	return id
@@ -509,7 +508,7 @@ func TestUpdateGroupBuyStatus_OpenRequiresAProduct(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrFailedPrecondition)
 	assert.Contains(t, err.Error(), "商品")
 
-	_, err = e.svc.AddProduct(e.orgCtx, id, "抹茶", decimal.NewFromInt(300), nil, nil)
+	_, err = e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
 	require.NoError(t, err)
 	_, err = e.statusRPC(e.orgCtx, id, groupbuy.GroupBuyStatusActive)
 	require.NoError(t, err)

@@ -9,7 +9,6 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo/api/internal/testutil/legacyorder"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 	"github.com/shopspring/decimal"
@@ -142,72 +141,8 @@ func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Test: AddProduct / DeleteProduct
-// ---------------------------------------------------------------------------
-
-func TestGroupBuyRepository_ProductManagement(t *testing.T) {
-	db := pgtest.New(t)
-	repo := NewGroupBuyRepository(db)
-	ctx := context.Background()
-
-	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
-	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
-
-	// --- AddProduct ---
-	newProd := &groupbuy.Product{
-		ID:            testid.ID("new-prod"),
-		GroupBuyID:    testid.ID("gb1"),
-		Name:          "New Product",
-		PriceOriginal: decimal.RequireFromString("250"),
-		Specs: []*groupbuy.ProductSpec{
-			{ID: testid.ID("new-spec"), ProductID: testid.ID("new-prod"), Name: "Large"},
-		},
-	}
-	require.NoError(t, repo.AddProduct(ctx, newProd))
-
-	// Verify the product was added by fetching the group buy.
-	fetched, err := repo.GetByID(ctx, testid.ID("gb1"))
-	require.NoError(t, err)
-	assert.Len(t, fetched.Products, 2)
-
-	// --- DeleteProduct (no orders) -> success ---
-	require.NoError(t, repo.DeleteProduct(ctx, testid.ID("gb1"), testid.ID("new-prod")))
-
-	fetched2, err := repo.GetByID(ctx, testid.ID("gb1"))
-	require.NoError(t, err)
-	assert.Len(t, fetched2.Products, 1)
-
-	// --- DeleteProduct when orders exist -> should error ---
-	legacyorder.Insert(t, db, testid.ID("ord-block"), testid.ID("gb1"), testid.ID("u1"),
-		legacyorder.Line{ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 1})
-
-	err = repo.DeleteProduct(ctx, testid.ID("gb1"), testid.ID("gb1-prod"))
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "cannot delete product: existing orders found")
-}
-
-// ---------------------------------------------------------------------------
 // Test: Pagination
 // ---------------------------------------------------------------------------
-
-func TestGroupBuyRepository_DeleteProduct_OtherGroupBuysProductIsUntouched(t *testing.T) {
-	db := pgtest.New(t)
-	repo := NewGroupBuyRepository(db)
-	ctx := context.Background()
-
-	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
-	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
-	seedGroupBuy(t, repo, ctx, "gb2", testid.ID("u1"))
-
-	// gb2's product, deleted through gb1: nothing may change.
-	_ = repo.DeleteProduct(ctx, testid.ID("gb1"), testid.ID("gb2-prod"))
-
-	var products, specs int64
-	require.NoError(t, db.Model(&model.Product{}).Where("id = ?", testid.ID("gb2-prod")).Count(&products).Error)
-	require.NoError(t, db.Model(&model.ProductSpec{}).Where("product_id = ?", testid.ID("gb2-prod")).Count(&specs).Error)
-	assert.Equal(t, int64(1), products)
-	assert.Equal(t, int64(1), specs, "specs of another group buy's product must not be deleted")
-}
 
 func TestGroupBuyRepository_Pagination(t *testing.T) {
 	db := pgtest.New(t)
