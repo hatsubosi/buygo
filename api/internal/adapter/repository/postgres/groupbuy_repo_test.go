@@ -168,3 +168,15 @@ func TestGroupBuyRepositoryIntegration(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+// A foreign key that still points at a deleted group buy is a failed
+// precondition for the caller, not an internal error (algorithms.md, layer 1).
+func TestIsForeignKeyViolation(t *testing.T) {
+	db := pgtest.New(t)
+	err := db.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)`,
+		testid.ID("no-such-gb"), testid.ID("no-such-user")).Error
+	require.Error(t, err)
+	assert.True(t, isForeignKeyViolation(err))
+	assert.False(t, isForeignKeyViolation(errors.New("other")))
+	assert.False(t, isForeignKeyViolation(nil))
+}

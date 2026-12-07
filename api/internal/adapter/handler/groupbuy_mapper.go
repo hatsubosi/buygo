@@ -158,6 +158,23 @@ func toProtoLifecycleStatus(s groupbuy.GroupBuyStatus) v1.LifecycleStatus {
 	}
 }
 
+// fromProtoLifecycleStatus reads the status a request asks for; a value the
+// enum does not know stays unspecified-like and the service rejects it.
+func fromProtoLifecycleStatus(s v1.LifecycleStatus) groupbuy.GroupBuyStatus {
+	switch s {
+	case v1.LifecycleStatus_LIFECYCLE_STATUS_DRAFT:
+		return groupbuy.GroupBuyStatusDraft
+	case v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN:
+		return groupbuy.GroupBuyStatusActive
+	case v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED:
+		return groupbuy.GroupBuyStatusEnded
+	case v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED:
+		return groupbuy.GroupBuyStatusArchived
+	default:
+		return groupbuy.GroupBuyStatusUnspecified
+	}
+}
+
 func toProtoRounding(r *groupbuy.RoundingConfig) *v1.Rounding {
 	if r == nil {
 		return nil

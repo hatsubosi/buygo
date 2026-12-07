@@ -105,6 +105,18 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc UpdateGroupBuy(UpdateGroupBuyRequest) returns (UpdateGroupBuyResponse);
 
+  // UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy.
+  // Access: Authenticated (creator or manager; archive and restore: creator only)
+  rpc UpdateGroupBuyStatus(UpdateGroupBuyStatusRequest) returns (UpdateGroupBuyStatusResponse);
+
+  // DeleteGroupBuy deletes a group buy that has no orders.
+  // Access: Authenticated (creator)
+  rpc DeleteGroupBuy(DeleteGroupBuyRequest) returns (DeleteGroupBuyResponse);
+
+  // TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+  // Access: Authenticated (creator)
+  rpc TransferGroupBuy(TransferGroupBuyRequest) returns (TransferGroupBuyResponse);
+
   // --- Products (replaced in work item 2-6) ---
 
   // AddProduct adds a product with specs to a group buy.
@@ -327,6 +339,34 @@ message UpdateGroupBuyResponse {
   GroupBuy group_buy = 1;
   // Products whose TWD price changed because the rate or rounding changed.
   repeated Product repriced_products = 2;
+}
+
+message UpdateGroupBuyStatusRequest {
+  string id = 1;
+  LifecycleStatus status = 2;
+  // When reopening after the deadline passed: the new deadline. Unset with clear_deadline
+  // true removes the deadline.
+  google.protobuf.Timestamp new_deadline = 3;
+  bool clear_deadline = 4;
+}
+
+message UpdateGroupBuyStatusResponse {
+  GroupBuy group_buy = 1;
+}
+
+message DeleteGroupBuyRequest {
+  string id = 1;
+}
+
+message DeleteGroupBuyResponse {}
+
+message TransferGroupBuyRequest {
+  string id = 1;
+  string new_creator_user_id = 2;
+}
+
+message TransferGroupBuyResponse {
+  GroupBuy group_buy = 1;
 }
 
 // --- Old product, category and template messages (replaced in 2-6 and 2-8) ---

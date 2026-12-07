@@ -309,6 +309,13 @@ type SettingsTx interface {
 	CountOrdersWithPickup(t PickupType) (int, error)
 }
 
+// LifecycleTx answers what a status change or a delete needs to know, inside
+// its transaction, after the group buy row is locked.
+type LifecycleTx interface {
+	// CountOrders counts the orders of the group buy.
+	CountOrders() (int, error)
+}
+
 // Repository Port
 type Repository interface {
 	// Create stores a new group buy with its pickup options and managers.
@@ -330,6 +337,21 @@ type Repository interface {
 	// its settings, pickup options and product prices are written; if it
 	// returns an error, nothing is.
 	UpdateSettings(ctx context.Context, id string, change func(tx SettingsTx, current *GroupBuy) (*GroupBuy, error)) (*GroupBuy, error)
+	// UpdateStatus locks the group buy row (FOR UPDATE), loads it, and calls
+	// change in the same transaction. If change returns a group buy, its
+	// status, deadline and updated_at are written; if it returns an error,
+	// nothing is.
+	UpdateStatus(ctx context.Context, id string, change func(tx LifecycleTx, current *GroupBuy) (*GroupBuy, error)) (*GroupBuy, error)
+	// Delete locks the group buy row (FOR UPDATE), loads it, and calls check
+	// in the same transaction; when check returns nil it deletes the group
+	// buy with its pickup options, products, managers and invites. A foreign
+	// key that still points at it is domainerr.ErrFailedPrecondition.
+	Delete(ctx context.Context, id string, check func(tx LifecycleTx, current *GroupBuy) error) error
+	// Transfer locks the group buy row (FOR UPDATE), loads it, and calls
+	// check; when check returns nil it makes newCreatorID the creator (and
+	// sets updated_at to now), the old creator a manager, and removes newCreatorID from the managers.
+	// domainerr.ErrNotFound if the group buy or the new creator does not exist.
+	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *GroupBuy) error) (*GroupBuy, error)
 	// CountOrders counts the orders of the group buy.
 	CountOrders(ctx context.Context, groupBuyID string) (int, error)
 	// HasOrder reports whether userID has an order in the group buy.

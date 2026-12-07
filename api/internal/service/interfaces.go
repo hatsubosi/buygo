@@ -18,6 +18,9 @@ type GroupBuyServiceInterface interface {
 	ListManagerGroupBuys(ctx context.Context, includeArchived bool, limit, offset int) ([]*ManagedGroupBuyView, int, error)
 	ListAllGroupBuys(ctx context.Context, query string, limit, offset int) ([]*GroupBuyView, int, error)
 	UpdateGroupBuy(ctx context.Context, id string, in GroupBuySettingsInput) (*GroupBuyView, []*groupbuy.Product, error)
+	UpdateGroupBuyStatus(ctx context.Context, id string, to groupbuy.GroupBuyStatus, newDeadline *time.Time, clearDeadline bool) (*GroupBuyView, error)
+	DeleteGroupBuy(ctx context.Context, id string) error
+	TransferGroupBuy(ctx context.Context, id, newCreatorID string) (*GroupBuyView, error)
 
 	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal decimal.Decimal, exchangeRate *decimal.Decimal, specs []string) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error

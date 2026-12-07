@@ -3,8 +3,10 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -252,7 +254,9 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 				"ActualExchangeRate", "RoundingMethod", "RoundingDigit", "PricingMode", "NoticeText",
 				"ExpectedArrivalText", "PickupTiming", "PaymentTiming", "PaymentTimingChangedAt",
 				"PaymentCashEnabled", "PaymentTransferEnabled", "TransferInstructions", "UpdatedAt").
-			Updates(m).Error; err != nil {
+			// UpdateColumns, not Updates: Updates stamps updated_at with the
+			// wall clock instead of the service's clock.
+			UpdateColumns(m).Error; err != nil {
 			return err
 		}
 
@@ -283,6 +287,128 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 			}
 		}
 
+		updated, err = getGroupBuy(tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// lifecycleTx answers the status and delete checks inside their transaction.
+type lifecycleTx struct {
+	tx *gorm.DB
+	id string
+}
+
+func (l lifecycleTx) CountOrders() (int, error) {
+	var n int64
+	err := l.tx.Raw(`SELECT count(*) FROM orders WHERE group_buy_id = ?`, l.id).Scan(&n).Error
+	return int(n), err
+}
+
+// pgForeignKeyViolation is the PostgreSQL error code for a foreign key that
+// still points at a deleted row (or at a row that does not exist).
+const pgForeignKeyViolation = "23503"
+
+func isForeignKeyViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == pgForeignKeyViolation
+}
+
+// lockGroupBuy takes the group buy row FOR UPDATE and loads it with its
+// details; domainerr.ErrNotFound if it does not exist.
+func lockGroupBuy(tx *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
+	var locked []string
+	if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR UPDATE`, id).Scan(&locked).Error; err != nil {
+		return nil, err
+	}
+	if len(locked) == 0 {
+		return nil, domainerr.ErrNotFound
+	}
+	return getGroupBuy(tx, id)
+}
+
+// UpdateStatus locks the group buy row, lets change decide, and writes the
+// status, the deadline and updated_at.
+func (r *GroupBuyRepository) UpdateStatus(ctx context.Context, id string, change func(tx groupbuy.LifecycleTx, current *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error)) (*groupbuy.GroupBuy, error) {
+	var updated *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		current, err := lockGroupBuy(tx, id)
+		if err != nil {
+			return err
+		}
+		next, err := change(lifecycleTx{tx: tx, id: id}, current)
+		if err != nil {
+			return err
+		}
+		if err := tx.Model(&model.GroupBuy{ID: id}).
+			Select("Status", "Deadline", "UpdatedAt").
+			// UpdateColumns keeps GORM from stamping updated_at with the real
+			// clock; the service passes the clock's now.
+			UpdateColumns(model.FromDomainGroupBuy(next)).Error; err != nil {
+			return err
+		}
+		updated, err = getGroupBuy(tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// Delete locks the group buy row, lets check decide, and deletes the row.
+// The pickup options, products (with their specs), managers and invites go
+// with it (ON DELETE CASCADE).
+func (r *GroupBuyRepository) Delete(ctx context.Context, id string, check func(tx groupbuy.LifecycleTx, current *groupbuy.GroupBuy) error) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		current, err := lockGroupBuy(tx, id)
+		if err != nil {
+			return err
+		}
+		if err := check(lifecycleTx{tx: tx, id: id}, current); err != nil {
+			return err
+		}
+		return tx.Exec(`DELETE FROM group_buys WHERE id = ?`, id).Error
+	})
+	if isForeignKeyViolation(err) {
+		return fmt.Errorf("%w: %v", domainerr.ErrFailedPrecondition, err)
+	}
+	return err
+}
+
+// Transfer locks the group buy row, lets check decide, and swaps the creator.
+func (r *GroupBuyRepository) Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, error) {
+	var updated *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		current, err := lockGroupBuy(tx, id)
+		if err != nil {
+			return err
+		}
+		if err := check(current); err != nil {
+			return err
+		}
+		var exists bool
+		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)`, newCreatorID).Scan(&exists).Error; err != nil {
+			return err
+		}
+		if !exists {
+			return domainerr.ErrNotFound
+		}
+		if err := tx.Exec(`UPDATE group_buys SET creator_id = ?, updated_at = ? WHERE id = ?`,
+			newCreatorID, now, id).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)
+			ON CONFLICT DO NOTHING`, id, current.CreatorID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`DELETE FROM group_buy_managers WHERE group_buy_id = ? AND user_id = ?`,
+			id, newCreatorID).Error; err != nil {
+			return err
+		}
 		updated, err = getGroupBuy(tx, id)
 		return err
 	})

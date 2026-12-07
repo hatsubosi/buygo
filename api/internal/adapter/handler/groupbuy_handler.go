@@ -101,6 +101,41 @@ func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Reque
 	}), nil
 }
 
+func (h *GroupBuyHandler) UpdateGroupBuyStatus(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.UpdateGroupBuyStatus(ctx, req.Msg.Id, fromProtoLifecycleStatus(req.Msg.Status), toTime(req.Msg.NewDeadline), req.Msg.ClearDeadline)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateGroupBuyStatusResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+}
+
+func (h *GroupBuyHandler) DeleteGroupBuy(ctx context.Context, req *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	if err := h.svc.DeleteGroupBuy(ctx, req.Msg.Id); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.DeleteGroupBuyResponse{}), nil
+}
+
+func (h *GroupBuyHandler) TransferGroupBuy(ctx context.Context, req *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	if err := checkID(req.Msg.NewCreatorUserId); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.TransferGroupBuy(ctx, req.Msg.Id, req.Msg.NewCreatorUserId)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.TransferGroupBuyResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+}
+
 func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	if err := checkID(req.Msg.GroupBuyId); err != nil {
 		return nil, err

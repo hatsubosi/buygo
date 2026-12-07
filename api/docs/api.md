@@ -31,6 +31,8 @@
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
     - [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest)
     - [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse)
+    - [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest)
+    - [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse)
     - [DeletePriceTemplateRequest](#buygo-v1-DeletePriceTemplateRequest)
     - [DeletePriceTemplateResponse](#buygo-v1-DeletePriceTemplateResponse)
     - [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest)
@@ -56,8 +58,12 @@
     - [ProductSpec](#buygo-v1-ProductSpec)
     - [Rounding](#buygo-v1-Rounding)
     - [RoundingConfig](#buygo-v1-RoundingConfig)
+    - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
+    - [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
+    - [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest)
+    - [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse)
     - [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest)
     - [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse)
   
@@ -563,6 +569,31 @@ Category is a product category template with predefined spec names.
 
 
 
+<a name="buygo-v1-DeleteGroupBuyRequest"></a>
+
+### DeleteGroupBuyRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteGroupBuyResponse"></a>
+
+### DeleteGroupBuyResponse
+
+
+
+
+
+
+
 <a name="buygo-v1-DeletePriceTemplateRequest"></a>
 
 ### DeletePriceTemplateRequest
@@ -996,6 +1027,37 @@ RoundingConfig is the old rounding message, still used by AddProduct and price t
 
 
 
+<a name="buygo-v1-TransferGroupBuyRequest"></a>
+
+### TransferGroupBuyRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| new_creator_user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-TransferGroupBuyResponse"></a>
+
+### TransferGroupBuyResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateGroupBuyRequest"></a>
 
 ### UpdateGroupBuyRequest
@@ -1022,6 +1084,39 @@ RoundingConfig is the old rounding message, still used by AddProduct and price t
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
 | repriced_products | [Product](#buygo-v1-Product) | repeated | Products whose TWD price changed because the rate or rounding changed. |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateGroupBuyStatusRequest"></a>
+
+### UpdateGroupBuyStatusRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  |  |
+| new_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | When reopening after the deadline passed: the new deadline. Unset with clear_deadline true removes the deadline. |
+| clear_deadline | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateGroupBuyStatusResponse"></a>
+
+### UpdateGroupBuyStatusResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
 
 
 
@@ -1178,6 +1273,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | ListManagerGroupBuys | [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest) | [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse) | ListManagerGroupBuys lists group buys the caller created or manages. Access: Authenticated |
 | ListAllGroupBuys | [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest) | [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse) | ListAllGroupBuys lists every group buy including drafts and archived ones. Access: Admin only |
 | UpdateGroupBuy | [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest) | [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse) | UpdateGroupBuy changes settings. It does not change status, products or managers. Rejected with FailedPrecondition when it removes a pickup type that any order has chosen (GB-20); when the stored status is not draft and no pickup option or no payment method would remain (GB-21); or when switching to whole-order pricing while any product overrides its rate or rounding (PR-12). The message says how many orders or which products. Access: Authenticated (creator or manager) |
+| UpdateGroupBuyStatus | [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest) | [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse) | UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy. Access: Authenticated (creator or manager; archive and restore: creator only) |
+| DeleteGroupBuy | [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest) | [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse) | DeleteGroupBuy deletes a group buy that has no orders. Access: Authenticated (creator) |
+| TransferGroupBuy | [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest) | [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse) | TransferGroupBuy makes another user the creator. The old creator becomes a manager. Access: Authenticated (creator) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds a product with specs to a group buy. Access: Creator / Manager |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
 | ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |

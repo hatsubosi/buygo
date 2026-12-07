@@ -51,6 +51,15 @@ const (
 	// GroupBuyServiceUpdateGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
 	// UpdateGroupBuy RPC.
 	GroupBuyServiceUpdateGroupBuyProcedure = "/buygo.v1.GroupBuyService/UpdateGroupBuy"
+	// GroupBuyServiceUpdateGroupBuyStatusProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateGroupBuyStatus RPC.
+	GroupBuyServiceUpdateGroupBuyStatusProcedure = "/buygo.v1.GroupBuyService/UpdateGroupBuyStatus"
+	// GroupBuyServiceDeleteGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
+	// DeleteGroupBuy RPC.
+	GroupBuyServiceDeleteGroupBuyProcedure = "/buygo.v1.GroupBuyService/DeleteGroupBuy"
+	// GroupBuyServiceTransferGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
+	// TransferGroupBuy RPC.
+	GroupBuyServiceTransferGroupBuyProcedure = "/buygo.v1.GroupBuyService/TransferGroupBuy"
 	// GroupBuyServiceAddProductProcedure is the fully-qualified name of the GroupBuyService's
 	// AddProduct RPC.
 	GroupBuyServiceAddProductProcedure = "/buygo.v1.GroupBuyService/AddProduct"
@@ -104,6 +113,15 @@ type GroupBuyServiceClient interface {
 	// its rate or rounding (PR-12). The message says how many orders or which products.
 	// Access: Authenticated (creator or manager)
 	UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error)
+	// UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy.
+	// Access: Authenticated (creator or manager; archive and restore: creator only)
+	UpdateGroupBuyStatus(context.Context, *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error)
+	// DeleteGroupBuy deletes a group buy that has no orders.
+	// Access: Authenticated (creator)
+	DeleteGroupBuy(context.Context, *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error)
+	// TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+	// Access: Authenticated (creator)
+	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
@@ -177,6 +195,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateGroupBuy")),
 			connect.WithClientOptions(opts...),
 		),
+		updateGroupBuyStatus: connect.NewClient[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateGroupBuyStatusProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateGroupBuyStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteGroupBuy: connect.NewClient[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteGroupBuyProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteGroupBuy")),
+			connect.WithClientOptions(opts...),
+		),
+		transferGroupBuy: connect.NewClient[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse](
+			httpClient,
+			baseURL+GroupBuyServiceTransferGroupBuyProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("TransferGroupBuy")),
+			connect.WithClientOptions(opts...),
+		),
 		addProduct: connect.NewClient[v1.AddProductRequest, v1.AddProductResponse](
 			httpClient,
 			baseURL+GroupBuyServiceAddProductProcedure,
@@ -236,6 +272,9 @@ type groupBuyServiceClient struct {
 	listManagerGroupBuys *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
 	listAllGroupBuys     *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
 	updateGroupBuy       *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
+	updateGroupBuyStatus *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
+	deleteGroupBuy       *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
+	transferGroupBuy     *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
 	addProduct           *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
 	createCategory       *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
 	listCategories       *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
@@ -274,6 +313,21 @@ func (c *groupBuyServiceClient) ListAllGroupBuys(ctx context.Context, req *conne
 // UpdateGroupBuy calls buygo.v1.GroupBuyService.UpdateGroupBuy.
 func (c *groupBuyServiceClient) UpdateGroupBuy(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {
 	return c.updateGroupBuy.CallUnary(ctx, req)
+}
+
+// UpdateGroupBuyStatus calls buygo.v1.GroupBuyService.UpdateGroupBuyStatus.
+func (c *groupBuyServiceClient) UpdateGroupBuyStatus(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error) {
+	return c.updateGroupBuyStatus.CallUnary(ctx, req)
+}
+
+// DeleteGroupBuy calls buygo.v1.GroupBuyService.DeleteGroupBuy.
+func (c *groupBuyServiceClient) DeleteGroupBuy(ctx context.Context, req *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error) {
+	return c.deleteGroupBuy.CallUnary(ctx, req)
+}
+
+// TransferGroupBuy calls buygo.v1.GroupBuyService.TransferGroupBuy.
+func (c *groupBuyServiceClient) TransferGroupBuy(ctx context.Context, req *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error) {
+	return c.transferGroupBuy.CallUnary(ctx, req)
 }
 
 // AddProduct calls buygo.v1.GroupBuyService.AddProduct.
@@ -343,6 +397,15 @@ type GroupBuyServiceHandler interface {
 	// its rate or rounding (PR-12). The message says how many orders or which products.
 	// Access: Authenticated (creator or manager)
 	UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error)
+	// UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy.
+	// Access: Authenticated (creator or manager; archive and restore: creator only)
+	UpdateGroupBuyStatus(context.Context, *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error)
+	// DeleteGroupBuy deletes a group buy that has no orders.
+	// Access: Authenticated (creator)
+	DeleteGroupBuy(context.Context, *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error)
+	// TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+	// Access: Authenticated (creator)
+	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
 	// AddProduct adds a product with specs to a group buy.
 	// Access: Creator / Manager
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
@@ -412,6 +475,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateGroupBuy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceUpdateGroupBuyStatusHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateGroupBuyStatusProcedure,
+		svc.UpdateGroupBuyStatus,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateGroupBuyStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteGroupBuyHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteGroupBuyProcedure,
+		svc.DeleteGroupBuy,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteGroupBuy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceTransferGroupBuyHandler := connect.NewUnaryHandler(
+		GroupBuyServiceTransferGroupBuyProcedure,
+		svc.TransferGroupBuy,
+		connect.WithSchema(groupBuyServiceMethods.ByName("TransferGroupBuy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceAddProductHandler := connect.NewUnaryHandler(
 		GroupBuyServiceAddProductProcedure,
 		svc.AddProduct,
@@ -474,6 +555,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceListAllGroupBuysHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUpdateGroupBuyProcedure:
 			groupBuyServiceUpdateGroupBuyHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateGroupBuyStatusProcedure:
+			groupBuyServiceUpdateGroupBuyStatusHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteGroupBuyProcedure:
+			groupBuyServiceDeleteGroupBuyHandler.ServeHTTP(w, r)
+		case GroupBuyServiceTransferGroupBuyProcedure:
+			groupBuyServiceTransferGroupBuyHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
 			groupBuyServiceAddProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateCategoryProcedure:
@@ -521,6 +608,18 @@ func (UnimplementedGroupBuyServiceHandler) ListAllGroupBuys(context.Context, *co
 
 func (UnimplementedGroupBuyServiceHandler) UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateGroupBuy is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateGroupBuyStatus(context.Context, *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateGroupBuyStatus is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteGroupBuy(context.Context, *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteGroupBuy is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.TransferGroupBuy is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {

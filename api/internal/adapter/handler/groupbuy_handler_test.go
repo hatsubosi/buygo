@@ -183,6 +183,104 @@ func TestGroupBuyHandler_UpdateGroupBuy(t *testing.T) {
 	assert.Contains(t, err.Error(), "團購已封存，請先還原成已截止")
 }
 
+func TestGroupBuyHandler_UpdateGroupBuyStatus(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+	status := func(ctx context.Context, id string, to v1.LifecycleStatus) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error) {
+		return h.UpdateGroupBuyStatus(ctx, connect.NewRequest(&v1.UpdateGroupBuyStatusRequest{Id: id, Status: to}))
+	}
+
+	_, err := status(ctx, gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "no product yet")
+	_, err = h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Name: "抹茶", PriceOriginal: "300"}))
+	require.NoError(t, err)
+
+	resp, err := status(ctx, gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN)
+	require.NoError(t, err)
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, resp.Msg.GroupBuy.Status)
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, resp.Msg.GroupBuy.EffectiveStatus)
+
+	_, err = status(ctx, gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_UNSPECIFIED)
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.UpdateGroupBuyStatus(ctx, connect.NewRequest(&v1.UpdateGroupBuyStatusRequest{
+		Id: gb.Id, Status: v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED, ClearDeadline: true,
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "deadline only when opening")
+	_, err = status(ctx, "not-a-uuid", v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED)
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = status(context.Background(), gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED)
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = status(fixtures.AuthContext(fixtures.User(t, db, "stranger", user.RoleOrganizer)), gb.Id, v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED)
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+
+	_, err = h.UpdateGroupBuyStatus(ctx, connect.NewRequest(&v1.UpdateGroupBuyStatusRequest{
+		Id: gb.Id, Status: v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED,
+	}))
+	require.NoError(t, err)
+	// The deadline in the settings (two days out) is in the future: reopening works,
+	// and a new deadline in the past is rejected.
+	_, err = h.UpdateGroupBuyStatus(ctx, connect.NewRequest(&v1.UpdateGroupBuyStatusRequest{
+		Id: gb.Id, Status: v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, NewDeadline: timestamppb.New(handlerT0.Add(-time.Hour)),
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	resp, err = h.UpdateGroupBuyStatus(ctx, connect.NewRequest(&v1.UpdateGroupBuyStatusRequest{
+		Id: gb.Id, Status: v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, ClearDeadline: true,
+	}))
+	require.NoError(t, err)
+	assert.Nil(t, resp.Msg.GroupBuy.Settings.Deadline)
+}
+
+func TestGroupBuyHandler_DeleteGroupBuy(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	del := func(ctx context.Context, id string) error {
+		_, err := h.DeleteGroupBuy(ctx, connect.NewRequest(&v1.DeleteGroupBuyRequest{Id: id}))
+		return err
+	}
+	withOrder := createGBProto(t, h, ctx, settingsProto())
+	setGBStatus(t, db, withOrder.Id, "open")
+	fixtures.Order(t, db, "order-1", withOrder.Id, fixtures.User(t, db, "buyer", user.RoleUser).ID)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(del(ctx, withOrder.Id)))
+
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(del(ctx, "not-a-uuid")))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(del(context.Background(), withOrder.Id)))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(del(fixtures.AuthContext(fixtures.User(t, db, "stranger", user.RoleOrganizer)), withOrder.Id)))
+
+	plain := createGBProto(t, h, ctx, settingsProto())
+	require.NoError(t, del(ctx, plain.Id))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(del(ctx, plain.Id)))
+}
+
+func TestGroupBuyHandler_TransferGroupBuy(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+	heir := fixtures.User(t, db, "heir", user.RoleOrganizer)
+	transfer := func(ctx context.Context, id, to string) (*connect.Response[v1.TransferGroupBuyResponse], error) {
+		return h.TransferGroupBuy(ctx, connect.NewRequest(&v1.TransferGroupBuyRequest{Id: id, NewCreatorUserId: to}))
+	}
+
+	_, err := transfer(ctx, "not-a-uuid", heir.ID)
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = transfer(ctx, gb.Id, "not-a-uuid")
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = transfer(ctx, gb.Id, fixtures.ID("no-such-user"))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = transfer(ctx, gb.Id, gb.Creator.Id)
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = transfer(context.Background(), gb.Id, heir.ID)
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = transfer(fixtures.AuthContext(heir), gb.Id, heir.ID)
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "a draft is hidden from others")
+	setGBStatus(t, db, gb.Id, "open")
+	_, err = transfer(fixtures.AuthContext(heir), gb.Id, heir.ID)
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+
+	resp, err := transfer(ctx, gb.Id, heir.ID)
+	require.NoError(t, err)
+	assert.Equal(t, heir.ID, resp.Msg.GroupBuy.Creator.Id)
+	assert.True(t, resp.Msg.GroupBuy.CanManage)
+	assert.False(t, resp.Msg.GroupBuy.IsCreator)
+}
+
 func TestGroupBuyHandler_AddProduct(t *testing.T) {
 	_, h, ctx := newGBHandler(t)
 	gb := createGBProto(t, h, ctx, settingsProto())

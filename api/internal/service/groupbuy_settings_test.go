@@ -771,3 +771,14 @@ func TestListAllGroupBuys_FiltersByTitle(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateGroupBuy_UpdatedAtComesFromTheClock(t *testing.T) {
+	e := newGBEnv(t)
+	id := e.create(t, nil)
+	assert.True(t, e.snapshot(t, id).UpdatedAt.Equal(gbStart), "created at the clock's now")
+
+	e.clk.Advance(time.Hour)
+	_, _, err := e.update(id, func(in *service.GroupBuySettingsInput) { in.Title = "改標題" })
+	require.NoError(t, err)
+	assert.True(t, e.snapshot(t, id).UpdatedAt.Equal(gbStart.Add(time.Hour)), "not the wall clock")
+}
