@@ -8,20 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/rs/cors"
 )
-
-// newCORS creates a configured CORS handler for the given allowed origin.
-func newCORS(allowedOrigin string) *cors.Cors {
-	return cors.New(cors.Options{
-		AllowedOrigins:       []string{allowedOrigin},
-		AllowedMethods:       []string{"GET", "POST", "OPTIONS", "PUT", "DELETE"},
-		AllowedHeaders:       []string{"Accept", "Content-Type", "Content-Length", "Accept-Encoding", "X-CSRF-Token", "Authorization", "Connect-Protocol-Version"},
-		AllowCredentials:     true,
-		OptionsSuccessStatus: http.StatusOK,
-	})
-}
 
 // securityHeaders adds standard security response headers to every response.
 func securityHeaders(next http.Handler) http.Handler {

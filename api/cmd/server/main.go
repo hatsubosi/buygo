@@ -33,6 +33,12 @@ func main() {
 	port := envOrDefault("PORT", "8080")
 	appEnv := os.Getenv("APP_ENV")
 
+	siteOrigin, err := siteOriginFromEnv(appEnv, port, os.Getenv("BUYGO_SITE_ORIGIN"))
+	if err != nil {
+		slog.Error("Invalid site origin", "error", err)
+		os.Exit(1)
+	}
+
 	dbPassword := os.Getenv("DB_PASSWORD")
 
 	if !isDevelopment(appEnv) {
@@ -71,10 +77,13 @@ func main() {
 
 	// 4. Repositories
 	userRepo := postgres.NewUserRepository(database)
+	sessionRepo := postgres.NewSessionRepository(database)
+	accessTokenRepo := postgres.NewAccessTokenRepository(database)
 	groupBuyRepo := postgres.NewGroupBuyRepository(database)
 	eventRepo := postgres.NewEventRepository(database)
 
 	// 5. Services
+	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	authSvc := service.NewAuthService(userRepo)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo)
 	eventSvc := service.NewEventService(eventRepo)
@@ -85,7 +94,10 @@ func main() {
 	eventHandler := handler.NewEventHandler(eventSvc)
 
 	// 7. Interceptors
-	authInterceptor := interceptor.NewAuthInterceptor()
+	authInterceptor := interceptor.NewAuthInterceptor(sessionSvc, interceptor.Config{
+		SiteOrigin:   siteOrigin,
+		SecureCookie: !isDevelopment(appEnv),
+	})
 
 	// 8. Router
 	mux := http.NewServeMux()
@@ -119,14 +131,29 @@ func main() {
 		}
 	})
 
-	// 10. Server with Graceful Shutdown
-	corsOrigin := envOrDefault("CORS_ORIGIN", "http://localhost:4200")
-	corsHandler := newCORS(corsOrigin)
+	// 10. Expired sessions are purged at startup and then every 24 hours.
+	purgeCtx, stopPurge := context.WithCancel(context.Background())
+	purgeDone := make(chan struct{})
+	go func() {
+		defer close(purgeDone)
+		runPeriodic(purgeCtx, 24*time.Hour, func(ctx context.Context) {
+			n, err := sessionSvc.PurgeExpired(ctx, time.Now())
+			if err != nil {
+				if ctx.Err() == nil {
+					slog.Error("Purging expired sessions failed", "error", err)
+				}
+				return
+			}
+			slog.Info("Purged expired sessions", "count", n)
+		})
+	}()
 
+	// 11. Server with Graceful Shutdown. The site and the API share one
+	// origin (A-13), so there is no CORS handler.
 	rl := newRateLimiterFromEnv(os.Getenv("BUYGO_TRUSTED_PROXY") == "true")
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           h2c.NewHandler(rl(securityHeaders(corsHandler.Handler(mux))), &http2.Server{}),
+		Handler:           h2c.NewHandler(rl(securityHeaders(mux)), &http2.Server{}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -152,6 +179,9 @@ func main() {
 		slog.Error("Failed to serve", "error", err)
 		os.Exit(1)
 	}
+
+	stopPurge()
+	<-purgeDone
 
 	sqlDB, _ := database.DB()
 	if sqlDB != nil {

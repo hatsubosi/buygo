@@ -41,5 +41,5 @@ func User(t testing.TB, db *gorm.DB, name string, role user.Role) *user.User {
 // AuthContext returns a context authenticated as u, the way the auth
 // interceptor sets it for a request.
 func AuthContext(u *user.User) context.Context {
-	return auth.NewContext(context.Background(), u.ID, u.Role)
+	return auth.NewContext(context.Background(), auth.Identity{UserID: u.ID, Role: u.Role})
 }

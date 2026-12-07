@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package buygo.v1;
+
+option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
+
+// Attached to Connect errors as an error detail so clients can react without parsing text.
+message ErrorDetail {
+  // Stable machine-readable reason. The full list:
+  //   QUANTITY_EXCEEDED     not enough left of a spec or event item, or not enough in the
+  //                         source status when advancing (spec_id / event_item_id, remaining)
+  //   PER_PERSON_LIMIT      over the per-person limit of a spec (spec_id)
+  //   BELOW_LOCKED          wanted quantity is below what is already ordered (spec_id)
+  //   NOT_OPEN              the group buy or event is not open
+  //   NOT_MODIFIABLE        the event does not allow registrants to modify
+  //   HAS_CONFIRMED_PAYMENT cannot cancel or remove: a confirmed payment exists
+  //   BELOW_ATTENDED        cannot reduce, drop, cancel or remove: seats already checked in
+  //   HAS_CONFIRMED_SHARE   cannot cancel or edit: a confirmed cost share exists
+  //   NOTICE_REQUIRED       the notice must be agreed to
+  //   PICKUP_REQUIRED       a pickup choice is required
+  //   INVITE_UNUSABLE       the invite is expired, revoked or already used
+  //   SUSPENDED             the caller is suspended
+  //   CONFLICT              the data changed underneath the request; safe to retry once
+  string reason = 1;
+  // Set when the error is about one spec or one event item.
+  string spec_id = 2;
+  string event_item_id = 3;
+  // For QUANTITY_EXCEEDED: how many are still available.
+  int32 remaining = 4;
+}

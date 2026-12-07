@@ -251,7 +251,7 @@ func TestGroupBuyHandler_ListGroupBuyOrders(t *testing.T) {
 
 	gbID, _, _ := createActiveGroupBuyWithOrder(t, db, h)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), fixtures.ID("creator-1"), user.RoleOrganizer)
+	creatorCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("creator-1"), Role: user.RoleOrganizer})
 	resp, err := h.ListGroupBuyOrders(creatorCtx, connect.NewRequest(&v1.ListGroupBuyOrdersRequest{
 		GroupBuyId: gbID,
 	}))
@@ -271,7 +271,7 @@ func TestGroupBuyHandler_GetMyOrders(t *testing.T) {
 
 	createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("user-1"), Role: user.RoleUser})
 	resp, err := h.GetMyOrders(userCtx, connect.NewRequest(&v1.GetMyOrdersRequest{}))
 	if err != nil {
 		t.Fatalf("GetMyOrders error: %v", err)
@@ -289,7 +289,7 @@ func TestGroupBuyHandler_GetMyGroupBuyOrder(t *testing.T) {
 
 	gbID, prodID, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("user-1"), Role: user.RoleUser})
 	resp, err := h.GetMyGroupBuyOrder(userCtx, connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{
 		GroupBuyId: gbID,
 	}))
@@ -345,7 +345,7 @@ func TestGroupBuyHandler_UpdateOrder(t *testing.T) {
 
 	_, prodID, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("user-1"), Role: user.RoleUser})
 	resp, err := h.UpdateOrder(userCtx, connect.NewRequest(&v1.UpdateOrderRequest{
 		OrderId: orderID,
 		Items: []*v1.CreateOrderItem{
@@ -378,7 +378,7 @@ func TestGroupBuyHandler_UpdatePaymentInfo(t *testing.T) {
 
 	_, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("user-1"), Role: user.RoleUser})
 	paidAt := time.Now()
 	resp, err := h.UpdatePaymentInfo(userCtx, connect.NewRequest(&v1.UpdatePaymentInfoRequest{
 		OrderId:         orderID,
@@ -424,7 +424,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	gbID, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	// First submit payment info as user
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("user-1"), Role: user.RoleUser})
 	_, err := h.UpdatePaymentInfo(userCtx, connect.NewRequest(&v1.UpdatePaymentInfoRequest{
 		OrderId:      orderID,
 		Method:       "bank_transfer",
@@ -436,7 +436,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	}
 
 	// Confirm as creator/manager
-	creatorCtx := domainAuth.NewContext(context.Background(), fixtures.ID("creator-1"), user.RoleOrganizer)
+	creatorCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("creator-1"), Role: user.RoleOrganizer})
 	resp, err := h.ConfirmPayment(creatorCtx, connect.NewRequest(&v1.ConfirmPaymentRequest{
 		OrderId: orderID,
 		Status:  v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED,
@@ -471,7 +471,7 @@ func TestGroupBuyHandler_CancelOrder(t *testing.T) {
 
 	gbID, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("user-1"), Role: user.RoleUser})
 	resp, err := h.CancelOrder(userCtx, connect.NewRequest(&v1.CancelOrderRequest{
 		OrderId: orderID,
 	}))

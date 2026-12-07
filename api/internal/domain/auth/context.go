@@ -6,21 +6,25 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
-type contextKey string
-
-const (
-	userKey contextKey = "user_id"
-	roleKey contextKey = "user_role"
-)
-
-func NewContext(ctx context.Context, userID string, role user.Role) context.Context {
-	ctx = context.WithValue(ctx, userKey, userID)
-	ctx = context.WithValue(ctx, roleKey, role)
-	return ctx
+// Identity is who a request acts as, set by the auth interceptor (A-13).
+type Identity struct {
+	UserID string
+	Role   user.Role
+	// ViaToken is true when the request authenticated with an access token
+	// rather than a session cookie (TK-05).
+	ViaToken bool
 }
 
-func FromContext(ctx context.Context) (string, user.Role, bool) {
-	id, ok1 := ctx.Value(userKey).(string)
-	role, ok2 := ctx.Value(roleKey).(user.Role)
-	return id, role, ok1 && ok2
+type contextKey struct{}
+
+// NewContext returns ctx carrying id.
+func NewContext(ctx context.Context, id Identity) context.Context {
+	return context.WithValue(ctx, contextKey{}, id)
+}
+
+// FromContext returns the request's identity; ok is false for an anonymous
+// request.
+func FromContext(ctx context.Context) (Identity, bool) {
+	id, ok := ctx.Value(contextKey{}).(Identity)
+	return id, ok
 }

@@ -34,7 +34,7 @@ func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {
 		t.Fatalf("anonymous code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
 	}
 
-	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("u-1"), user.RoleUser)
+	userCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("u-1"), Role: user.RoleUser})
 	_, err = h.ListUsers(userCtx, connect.NewRequest(&v1.ListUsersRequest{}))
 	if err == nil {
 		t.Fatal("expected permission denied for non-admin request")
@@ -43,7 +43,7 @@ func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {
 		t.Fatalf("non-admin code = %v, want %v", connect.CodeOf(err), connect.CodePermissionDenied)
 	}
 
-	adminCtx := domainAuth.NewContext(context.Background(), fixtures.ID("admin"), user.RoleSysAdmin)
+	adminCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("admin"), Role: user.RoleSysAdmin})
 	_, err = h.ListUsers(adminCtx, connect.NewRequest(&v1.ListUsersRequest{
 		PageSize:  10,
 		PageToken: "bad",
@@ -95,7 +95,7 @@ func TestAuthHandler_GetMe_Unauthenticated(t *testing.T) {
 
 func TestAuthHandler_UpdateUserRole_InvalidRole(t *testing.T) {
 	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t))))
-	adminCtx := domainAuth.NewContext(context.Background(), fixtures.ID("admin"), user.RoleSysAdmin)
+	adminCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("admin"), Role: user.RoleSysAdmin})
 
 	_, err := h.UpdateUserRole(adminCtx, connect.NewRequest(&v1.UpdateUserRoleRequest{
 		UserId: fixtures.ID("u-1"),
@@ -138,7 +138,7 @@ func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
 		t.Fatalf("anonymous code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
 	}
 
-	otherCtx := domainAuth.NewContext(context.Background(), fixtures.ID("other"), user.RoleUser)
+	otherCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("other"), Role: user.RoleUser})
 	_, err = h.UpdateGroupBuy(otherCtx, connect.NewRequest(&v1.UpdateGroupBuyRequest{
 		GroupBuyId: fixtures.ID("gb-1"),
 		Title:      "New Title",
@@ -150,7 +150,7 @@ func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
 		t.Fatalf("non-manager code = %v, want %v", connect.CodeOf(err), connect.CodePermissionDenied)
 	}
 
-	managerCtx := domainAuth.NewContext(context.Background(), fixtures.ID("manager-1"), user.RoleOrganizer)
+	managerCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("manager-1"), Role: user.RoleOrganizer})
 	resp, err := h.UpdateGroupBuy(managerCtx, connect.NewRequest(&v1.UpdateGroupBuyRequest{
 		GroupBuyId: fixtures.ID("gb-1"),
 		Title:      "Manager Updated",
@@ -193,7 +193,7 @@ func TestEventHandler_ListEventRegistrations_AccessControl(t *testing.T) {
 		t.Fatalf("anonymous code = %v, want %v", connect.CodeOf(err), connect.CodeUnauthenticated)
 	}
 
-	otherCtx := domainAuth.NewContext(context.Background(), fixtures.ID("other"), user.RoleUser)
+	otherCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("other"), Role: user.RoleUser})
 	_, err = h.ListEventRegistrations(otherCtx, connect.NewRequest(&v1.ListEventRegistrationsRequest{
 		EventId: fixtures.ID("evt-1"),
 	}))
@@ -204,7 +204,7 @@ func TestEventHandler_ListEventRegistrations_AccessControl(t *testing.T) {
 		t.Fatalf("non-manager code = %v, want %v", connect.CodeOf(err), connect.CodePermissionDenied)
 	}
 
-	creatorCtx := domainAuth.NewContext(context.Background(), fixtures.ID("creator-1"), user.RoleOrganizer)
+	creatorCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("creator-1"), Role: user.RoleOrganizer})
 	resp, err := h.ListEventRegistrations(creatorCtx, connect.NewRequest(&v1.ListEventRegistrationsRequest{
 		EventId: fixtures.ID("evt-1"),
 	}))
@@ -218,7 +218,7 @@ func TestEventHandler_ListEventRegistrations_AccessControl(t *testing.T) {
 
 func TestEventHandler_ListManagerEvents_InvalidPageToken(t *testing.T) {
 	h := NewEventHandler(service.NewEventService(postgres.NewEventRepository(pgtest.New(t))))
-	ctx := domainAuth.NewContext(context.Background(), fixtures.ID("manager-1"), user.RoleOrganizer)
+	ctx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("manager-1"), Role: user.RoleOrganizer})
 
 	_, err := h.ListManagerEvents(ctx, connect.NewRequest(&v1.ListManagerEventsRequest{
 		PageSize:  20,

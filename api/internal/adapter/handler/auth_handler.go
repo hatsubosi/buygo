@@ -25,10 +25,11 @@ func NewAuthHandler(authService *service.AuthService) *AuthHandler {
 var _ buygov1connect.AuthServiceHandler = (*AuthHandler)(nil)
 
 func (h *AuthHandler) GetMe(ctx context.Context, req *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
-	userID, _, ok := auth.FromContext(ctx)
+	id, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
 	}
+	userID := id.UserID
 
 	u, err := h.authService.GetMe(ctx, userID)
 	if err != nil {
@@ -44,11 +45,11 @@ func (h *AuthHandler) GetMe(ctx context.Context, req *connect.Request[v1.GetMeRe
 }
 
 func (h *AuthHandler) ListUsers(ctx context.Context, req *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
-	_, role, ok := auth.FromContext(ctx)
+	id, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
 	}
-	if role != user.RoleSysAdmin {
+	if id.Role != user.RoleSysAdmin {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("admin access required"))
 	}
 
@@ -83,11 +84,11 @@ func (h *AuthHandler) ListUsers(ctx context.Context, req *connect.Request[v1.Lis
 }
 
 func (h *AuthHandler) UpdateUserRole(ctx context.Context, req *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error) {
-	_, role, ok := auth.FromContext(ctx)
+	id, ok := auth.FromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
 	}
-	if role != user.RoleSysAdmin {
+	if id.Role != user.RoleSysAdmin {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("admin access required"))
 	}
 

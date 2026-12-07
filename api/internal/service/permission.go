@@ -10,22 +10,22 @@ import (
 // Permission Helpers
 
 func checkLogin(ctx context.Context) (string, user.Role, error) {
-	userID, role, ok := auth.FromContext(ctx)
+	id, ok := auth.FromContext(ctx)
 	if !ok {
 		return "", "", ErrUnauthorized
 	}
-	return userID, role, nil
+	return id.UserID, id.Role, nil
 }
 
 func requireRole(ctx context.Context, allowed ...user.Role) (string, user.Role, error) {
-	userID, role, ok := auth.FromContext(ctx)
+	id, ok := auth.FromContext(ctx)
 	if !ok {
 		return "", "", ErrUnauthorized
 	}
 
 	for _, r := range allowed {
-		if role == r || role == user.RoleSysAdmin {
-			return userID, role, nil
+		if id.Role == r || id.Role == user.RoleSysAdmin {
+			return id.UserID, id.Role, nil
 		}
 	}
 

@@ -16,6 +16,9 @@
   
     - [AuthService](#buygo-v1-AuthService)
   
+- [buygo/v1/common.proto](#buygo_v1_common-proto)
+    - [ErrorDetail](#buygo-v1-ErrorDetail)
+  
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
@@ -265,6 +268,40 @@ AuthService handles user authentication and user management.
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers returns a paginated list of all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole changes a user&#39;s role. Access: Admin only |
 | GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the currently authenticated user&#39;s profile. Access: Authenticated |
+
+ 
+
+
+
+<a name="buygo_v1_common-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## buygo/v1/common.proto
+
+
+
+<a name="buygo-v1-ErrorDetail"></a>
+
+### ErrorDetail
+Attached to Connect errors as an error detail so clients can react without parsing text.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| reason | [string](#string) |  | Stable machine-readable reason. The full list: QUANTITY_EXCEEDED not enough left of a spec or event item, or not enough in the source status when advancing (spec_id / event_item_id, remaining) PER_PERSON_LIMIT over the per-person limit of a spec (spec_id) BELOW_LOCKED wanted quantity is below what is already ordered (spec_id) NOT_OPEN the group buy or event is not open NOT_MODIFIABLE the event does not allow registrants to modify HAS_CONFIRMED_PAYMENT cannot cancel or remove: a confirmed payment exists BELOW_ATTENDED cannot reduce, drop, cancel or remove: seats already checked in HAS_CONFIRMED_SHARE cannot cancel or edit: a confirmed cost share exists NOTICE_REQUIRED the notice must be agreed to PICKUP_REQUIRED a pickup choice is required INVITE_UNUSABLE the invite is expired, revoked or already used SUSPENDED the caller is suspended CONFLICT the data changed underneath the request; safe to retry once |
+| spec_id | [string](#string) |  | Set when the error is about one spec or one event item. |
+| event_item_id | [string](#string) |  |  |
+| remaining | [int32](#int32) |  | For QUANTITY_EXCEEDED: how many are still available. |
+
+
+
+
+
+ 
+
+ 
+
+ 
 
  
 

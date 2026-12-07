@@ -25,8 +25,7 @@ func TestUser_IsStoredAndAuthenticates(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, user.RoleOrganizer, got.Role)
 
-	id, role, ok := auth.FromContext(fixtures.AuthContext(u))
+	id, ok := auth.FromContext(fixtures.AuthContext(u))
 	require.True(t, ok)
-	assert.Equal(t, fixtures.ID("creator-1"), id)
-	assert.Equal(t, user.RoleOrganizer, role)
+	assert.Equal(t, auth.Identity{UserID: fixtures.ID("creator-1"), Role: user.RoleOrganizer}, id)
 }
