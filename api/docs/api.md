@@ -29,60 +29,61 @@
     - [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest)
     - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
     - [BatchItemError](#buygo-v1-BatchItemError)
-    - [Category](#buygo-v1-Category)
-    - [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest)
-    - [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse)
     - [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest)
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
     - [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest)
     - [CreateManagerInviteResponse](#buygo-v1-CreateManagerInviteResponse)
-    - [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest)
-    - [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse)
+    - [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest)
+    - [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse)
+    - [CreateSpecTemplateRequest](#buygo-v1-CreateSpecTemplateRequest)
+    - [CreateSpecTemplateResponse](#buygo-v1-CreateSpecTemplateResponse)
     - [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest)
     - [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse)
-    - [DeletePriceTemplateRequest](#buygo-v1-DeletePriceTemplateRequest)
-    - [DeletePriceTemplateResponse](#buygo-v1-DeletePriceTemplateResponse)
     - [DeleteProductRequest](#buygo-v1-DeleteProductRequest)
     - [DeleteProductResponse](#buygo-v1-DeleteProductResponse)
+    - [DeleteRateRoundingTemplateRequest](#buygo-v1-DeleteRateRoundingTemplateRequest)
+    - [DeleteRateRoundingTemplateResponse](#buygo-v1-DeleteRateRoundingTemplateResponse)
+    - [DeleteSpecTemplateRequest](#buygo-v1-DeleteSpecTemplateRequest)
+    - [DeleteSpecTemplateResponse](#buygo-v1-DeleteSpecTemplateResponse)
     - [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest)
     - [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse)
-    - [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest)
-    - [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
     - [GroupBuySettings](#buygo-v1-GroupBuySettings)
     - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
     - [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse)
-    - [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest)
-    - [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse)
     - [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest)
     - [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse)
     - [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest)
     - [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse)
-    - [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest)
-    - [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse)
+    - [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest)
+    - [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse)
+    - [ListSpecTemplatesRequest](#buygo-v1-ListSpecTemplatesRequest)
+    - [ListSpecTemplatesResponse](#buygo-v1-ListSpecTemplatesResponse)
     - [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy)
     - [PickupOption](#buygo-v1-PickupOption)
-    - [PriceTemplate](#buygo-v1-PriceTemplate)
     - [Product](#buygo-v1-Product)
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
+    - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
     - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
     - [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse)
     - [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest)
     - [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse)
     - [Rounding](#buygo-v1-Rounding)
-    - [RoundingConfig](#buygo-v1-RoundingConfig)
     - [SpecInput](#buygo-v1-SpecInput)
+    - [SpecTemplate](#buygo-v1-SpecTemplate)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
     - [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
     - [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest)
     - [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse)
-    - [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest)
-    - [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse)
     - [UpdateProductRequest](#buygo-v1-UpdateProductRequest)
     - [UpdateProductResponse](#buygo-v1-UpdateProductResponse)
+    - [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest)
+    - [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse)
+    - [UpdateSpecTemplateRequest](#buygo-v1-UpdateSpecTemplateRequest)
+    - [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse)
   
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
     - [PaymentTiming](#buygo-v1-PaymentTiming)
@@ -562,54 +563,6 @@ Derived state of an order or registration. Never stored.
 
 
 
-<a name="buygo-v1-Category"></a>
-
-### Category
-Category is a product category template with predefined spec names.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| spec_names | [string](#string) | repeated | Predefined spec names for products in this category. |
-
-
-
-
-
-
-<a name="buygo-v1-CreateCategoryRequest"></a>
-
-### CreateCategoryRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-| spec_names | [string](#string) | repeated |  |
-
-
-
-
-
-
-<a name="buygo-v1-CreateCategoryResponse"></a>
-
-### CreateCategoryResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| category | [Category](#buygo-v1-Category) |  |  |
-
-
-
-
-
-
 <a name="buygo-v1-CreateGroupBuyRequest"></a>
 
 ### CreateGroupBuyRequest
@@ -672,33 +625,60 @@ Category is a product category template with predefined spec names.
 
 
 
-<a name="buygo-v1-CreatePriceTemplateRequest"></a>
+<a name="buygo-v1-CreateRateRoundingTemplateRequest"></a>
 
-### CreatePriceTemplateRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| name | [string](#string) |  |  |
-| source_currency | [string](#string) |  |  |
-| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-CreatePriceTemplateResponse"></a>
-
-### CreatePriceTemplateResponse
+### CreateRateRoundingTemplateRequest
 
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| template | [PriceTemplate](#buygo-v1-PriceTemplate) |  |  |
+| template | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateRateRoundingTemplateResponse"></a>
+
+### CreateRateRoundingTemplateResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateSpecTemplateRequest"></a>
+
+### CreateSpecTemplateRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [SpecTemplate](#buygo-v1-SpecTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateSpecTemplateResponse"></a>
+
+### CreateSpecTemplateResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [SpecTemplate](#buygo-v1-SpecTemplate) |  |  |
 
 
 
@@ -730,36 +710,6 @@ Category is a product category template with predefined spec names.
 
 
 
-<a name="buygo-v1-DeletePriceTemplateRequest"></a>
-
-### DeletePriceTemplateRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| template_id | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-DeletePriceTemplateResponse"></a>
-
-### DeletePriceTemplateResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| template_id | [string](#string) |  |  |
-
-
-
-
-
-
 <a name="buygo-v1-DeleteProductRequest"></a>
 
 ### DeleteProductRequest
@@ -778,6 +728,56 @@ Category is a product category template with predefined spec names.
 <a name="buygo-v1-DeleteProductResponse"></a>
 
 ### DeleteProductResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-DeleteRateRoundingTemplateRequest"></a>
+
+### DeleteRateRoundingTemplateRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteRateRoundingTemplateResponse"></a>
+
+### DeleteRateRoundingTemplateResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-DeleteSpecTemplateRequest"></a>
+
+### DeleteSpecTemplateRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteSpecTemplateResponse"></a>
+
+### DeleteSpecTemplateResponse
 
 
 
@@ -810,36 +810,6 @@ Category is a product category template with predefined spec names.
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
 | products | [Product](#buygo-v1-Product) | repeated |  |
-
-
-
-
-
-
-<a name="buygo-v1-GetPriceTemplateRequest"></a>
-
-### GetPriceTemplateRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| template_id | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-GetPriceTemplateResponse"></a>
-
-### GetPriceTemplateResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| template | [PriceTemplate](#buygo-v1-PriceTemplate) |  |  |
 
 
 
@@ -935,31 +905,6 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
-<a name="buygo-v1-ListCategoriesRequest"></a>
-
-### ListCategoriesRequest
-
-
-
-
-
-
-
-<a name="buygo-v1-ListCategoriesResponse"></a>
-
-### ListCategoriesResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| categories | [Category](#buygo-v1-Category) | repeated |  |
-
-
-
-
-
-
 <a name="buygo-v1-ListGroupBuysRequest"></a>
 
 ### ListGroupBuysRequest
@@ -1023,25 +968,50 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
-<a name="buygo-v1-ListPriceTemplatesRequest"></a>
+<a name="buygo-v1-ListRateRoundingTemplatesRequest"></a>
 
-### ListPriceTemplatesRequest
-
-
+### ListRateRoundingTemplatesRequest
 
 
 
 
 
-<a name="buygo-v1-ListPriceTemplatesResponse"></a>
 
-### ListPriceTemplatesResponse
+
+<a name="buygo-v1-ListRateRoundingTemplatesResponse"></a>
+
+### ListRateRoundingTemplatesResponse
 
 
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| templates | [PriceTemplate](#buygo-v1-PriceTemplate) | repeated |  |
+| templates | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListSpecTemplatesRequest"></a>
+
+### ListSpecTemplatesRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-ListSpecTemplatesResponse"></a>
+
+### ListSpecTemplatesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| templates | [SpecTemplate](#buygo-v1-SpecTemplate) | repeated |  |
 
 
 
@@ -1080,25 +1050,6 @@ Settings a creator or manager can edit. Used by create and update.
 | info_mode | [PickupInfoMode](#buygo-v1-PickupInfoMode) |  |  |
 | external_url | [string](#string) |  | Shared link for EXTERNAL_LINK mode. May be empty until shortly before shipping. Returned only to the creator, managers, sysadmins and callers who have an order in this group buy; empty for everyone else and in list responses. |
 | note | [string](#string) |  | Optional organizer note shown wherever members choose a pickup method and on their order, e.g. &#34;面交（限雙北）&#34;. Plain text, at most 30 characters; empty means none. Public, like fee. |
-
-
-
-
-
-
-<a name="buygo-v1-PriceTemplate"></a>
-
-### PriceTemplate
-PriceTemplate is a reusable pricing configuration for group buys.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| source_currency | [string](#string) |  |  |
-| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 
 
 
@@ -1179,6 +1130,25 @@ PriceTemplate is a reusable pricing configuration for group buys.
 
 
 
+<a name="buygo-v1-RateRoundingTemplate"></a>
+
+### RateRoundingTemplate
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| name | [string](#string) |  |  |
+| source_currency | [string](#string) |  |  |
+| exchange_rate | [string](#string) |  |  |
+| rounding | [Rounding](#buygo-v1-Rounding) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-RemoveManagerRequest"></a>
 
 ### RemoveManagerRequest
@@ -1246,22 +1216,6 @@ PriceTemplate is a reusable pricing configuration for group buys.
 
 
 
-<a name="buygo-v1-RoundingConfig"></a>
-
-### RoundingConfig
-RoundingConfig is the old rounding message, still used by price templates (until 2-8).
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| method | [RoundingMethod](#buygo-v1-RoundingMethod) |  |  |
-| digit | [int32](#int32) |  | Rounding digit: 0 = ones place, 1 = tens place, 2 = hundreds place. |
-
-
-
-
-
-
 <a name="buygo-v1-SpecInput"></a>
 
 ### SpecInput
@@ -1277,6 +1231,23 @@ RoundingConfig is the old rounding message, still used by price templates (until
 | image_key | [string](#string) |  |  |
 | external_image_url | [string](#string) |  | External image address. Used by agents that cannot upload. Ignored when image_key is set. |
 | source_url | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-SpecTemplate"></a>
+
+### SpecTemplate
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| name | [string](#string) |  |  |
+| spec_names | [string](#string) | repeated |  |
 
 
 
@@ -1379,40 +1350,6 @@ RoundingConfig is the old rounding message, still used by price templates (until
 
 
 
-<a name="buygo-v1-UpdatePriceTemplateRequest"></a>
-
-### UpdatePriceTemplateRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| template_id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| source_currency | [string](#string) |  |  |
-| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;); empty: unchanged. |
-| rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-UpdatePriceTemplateResponse"></a>
-
-### UpdatePriceTemplateResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| template | [PriceTemplate](#buygo-v1-PriceTemplate) |  |  |
-
-
-
-
-
-
 <a name="buygo-v1-UpdateProductRequest"></a>
 
 ### UpdateProductRequest
@@ -1439,6 +1376,66 @@ RoundingConfig is the old rounding message, still used by price templates (until
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | product | [Product](#buygo-v1-Product) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateRateRoundingTemplateRequest"></a>
+
+### UpdateRateRoundingTemplateRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateRateRoundingTemplateResponse"></a>
+
+### UpdateRateRoundingTemplateResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateSpecTemplateRequest"></a>
+
+### UpdateSpecTemplateRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [SpecTemplate](#buygo-v1-SpecTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateSpecTemplateResponse"></a>
+
+### UpdateSpecTemplateResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| template | [SpecTemplate](#buygo-v1-SpecTemplate) |  |  |
 
 
 
@@ -1572,13 +1569,14 @@ GroupBuyService manages group buying projects, products, and pricing.
 | BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. Intended for AI agents. Access: Authenticated (creator or manager) |
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
 | DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
-| CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |
-| ListCategories | [ListCategoriesRequest](#buygo-v1-ListCategoriesRequest) | [ListCategoriesResponse](#buygo-v1-ListCategoriesResponse) | ListCategories returns all product categories. Access: Creator / Admin |
-| CreatePriceTemplate | [CreatePriceTemplateRequest](#buygo-v1-CreatePriceTemplateRequest) | [CreatePriceTemplateResponse](#buygo-v1-CreatePriceTemplateResponse) | CreatePriceTemplate creates a reusable pricing template. Access: Admin |
-| ListPriceTemplates | [ListPriceTemplatesRequest](#buygo-v1-ListPriceTemplatesRequest) | [ListPriceTemplatesResponse](#buygo-v1-ListPriceTemplatesResponse) | ListPriceTemplates returns all pricing templates. Access: Creator / Admin |
-| GetPriceTemplate | [GetPriceTemplateRequest](#buygo-v1-GetPriceTemplateRequest) | [GetPriceTemplateResponse](#buygo-v1-GetPriceTemplateResponse) | GetPriceTemplate returns a single pricing template. Access: Creator / Admin |
-| UpdatePriceTemplate | [UpdatePriceTemplateRequest](#buygo-v1-UpdatePriceTemplateRequest) | [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse) | UpdatePriceTemplate updates a pricing template. Access: Admin |
-| DeletePriceTemplate | [DeletePriceTemplateRequest](#buygo-v1-DeletePriceTemplateRequest) | [DeletePriceTemplateResponse](#buygo-v1-DeletePriceTemplateResponse) | DeletePriceTemplate deletes a pricing template. Access: Admin |
+| ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
+| UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |
+| DeleteRateRoundingTemplate | [DeleteRateRoundingTemplateRequest](#buygo-v1-DeleteRateRoundingTemplateRequest) | [DeleteRateRoundingTemplateResponse](#buygo-v1-DeleteRateRoundingTemplateResponse) | DeleteRateRoundingTemplate deletes a template. Access: Admin only |
+| ListSpecTemplates | [ListSpecTemplatesRequest](#buygo-v1-ListSpecTemplatesRequest) | [ListSpecTemplatesResponse](#buygo-v1-ListSpecTemplatesResponse) | ListSpecTemplates lists site-wide spec-name templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| CreateSpecTemplate | [CreateSpecTemplateRequest](#buygo-v1-CreateSpecTemplateRequest) | [CreateSpecTemplateResponse](#buygo-v1-CreateSpecTemplateResponse) | CreateSpecTemplate creates a template. Access: Admin only |
+| UpdateSpecTemplate | [UpdateSpecTemplateRequest](#buygo-v1-UpdateSpecTemplateRequest) | [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse) | UpdateSpecTemplate edits a template. Products that copied it are unaffected. Access: Admin only |
+| DeleteSpecTemplate | [DeleteSpecTemplateRequest](#buygo-v1-DeleteSpecTemplateRequest) | [DeleteSpecTemplateResponse](#buygo-v1-DeleteSpecTemplateResponse) | DeleteSpecTemplate deletes a template. Access: Admin only |
 
  
 

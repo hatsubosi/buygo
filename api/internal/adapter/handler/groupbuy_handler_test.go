@@ -420,128 +420,157 @@ func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
 	}
 }
 
-func TestGroupBuyHandler_CreateCategory(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo, time.Now)
-	h := NewGroupBuyHandler(svc)
+func codeOf(err error) connect.Code { return connect.CodeOf(err) }
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
-	resp, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
-		Name:      "Electronics",
-		SpecNames: []string{"Color", "Size"},
-	}))
-	if err != nil {
-		t.Fatalf("CreateCategory error: %v", err)
+func TestGroupBuyHandler_RateRoundingTemplates(t *testing.T) {
+	db := pgtest.New(t)
+	clk := clock.New(handlerT0)
+	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now))
+	orgCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	admin := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
+	plain := fixtures.AuthContext(fixtures.User(t, db, "plain-1", user.RoleUser))
+	tpl := func() *v1.RateRoundingTemplate {
+		return &v1.RateRoundingTemplate{
+			Name: "日圓", SourceCurrency: "JPY", ExchangeRate: "0.22",
+			Rounding: &v1.Rounding{Method: v1.RoundingMethod_ROUNDING_METHOD_ROUND, Digit: 1},
+		}
 	}
-	if resp.Msg.Category.Name != "Electronics" {
-		t.Errorf("got name %q, want %q", resp.Msg.Category.Name, "Electronics")
+	create := func(ctx context.Context, in *v1.RateRoundingTemplate) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error) {
+		return h.CreateRateRoundingTemplate(ctx, connect.NewRequest(&v1.CreateRateRoundingTemplateRequest{Template: in}))
 	}
+
+	created, err := create(admin, tpl())
+	require.NoError(t, err)
+	got := created.Msg.Template
+	assert.NotEmpty(t, got.Id)
+	assert.Equal(t, "日圓", got.Name)
+	assert.Equal(t, "0.22", got.ExchangeRate)
+	assert.Equal(t, v1.RoundingMethod_ROUNDING_METHOD_ROUND, got.Rounding.Method)
+	assert.Equal(t, int32(1), got.Rounding.Digit)
+
+	// A client-sent id on create is ignored. The clock moves on first so
+	// the two templates have distinct created_at for the order check.
+	clk.Advance(time.Minute)
+	withID := tpl()
+	withID.Id = fixtures.ID("client-chosen")
+	other, err := create(admin, withID)
+	require.NoError(t, err)
+	assert.NotEqual(t, withID.Id, other.Msg.Template.Id)
+
+	// Anyone who runs something may list; the order is oldest first.
+	list, err := h.ListRateRoundingTemplates(orgCtx, connect.NewRequest(&v1.ListRateRoundingTemplatesRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.Templates, 2)
+	assert.Equal(t, got.Id, list.Msg.Templates[0].Id)
+
+	upd := tpl()
+	upd.Id, upd.Name, upd.ExchangeRate = got.Id, "改名", "31.5"
+	updated, err := h.UpdateRateRoundingTemplate(admin, connect.NewRequest(&v1.UpdateRateRoundingTemplateRequest{Template: upd}))
+	require.NoError(t, err)
+	assert.Equal(t, "改名", updated.Msg.Template.Name)
+	assert.Equal(t, "31.5", updated.Msg.Template.ExchangeRate)
+
+	// Codes.
+	_, err = create(context.Background(), tpl())
+	assert.Equal(t, connect.CodeUnauthenticated, codeOf(err), "not signed in")
+	_, err = create(orgCtx, tpl())
+	assert.Equal(t, connect.CodePermissionDenied, codeOf(err), "an organizer may not write")
+	_, err = h.ListRateRoundingTemplates(plain, connect.NewRequest(&v1.ListRateRoundingTemplatesRequest{}))
+	assert.Equal(t, connect.CodePermissionDenied, codeOf(err), "a user who runs nothing may not list")
+	_, err = h.ListRateRoundingTemplates(context.Background(), connect.NewRequest(&v1.ListRateRoundingTemplatesRequest{}))
+	assert.Equal(t, connect.CodeUnauthenticated, codeOf(err))
+
+	badRate := tpl()
+	badRate.ExchangeRate = "0.1234567"
+	_, err = create(admin, badRate)
+	assert.Equal(t, connect.CodeInvalidArgument, codeOf(err), "rate with 7 decimals")
+	badCurrency := tpl()
+	badCurrency.SourceCurrency = "jpy"
+	_, err = create(admin, badCurrency)
+	assert.Equal(t, connect.CodeInvalidArgument, codeOf(err), "lower-case currency")
+	noRounding := tpl()
+	noRounding.Rounding = nil
+	_, err = create(admin, noRounding)
+	assert.Equal(t, connect.CodeInvalidArgument, codeOf(err), "no rounding")
+	_, err = create(admin, nil)
+	assert.Equal(t, connect.CodeInvalidArgument, codeOf(err), "no template at all")
+
+	missing := tpl()
+	missing.Id = fixtures.ID("missing")
+	_, err = h.UpdateRateRoundingTemplate(admin, connect.NewRequest(&v1.UpdateRateRoundingTemplateRequest{Template: missing}))
+	assert.Equal(t, connect.CodeNotFound, codeOf(err), "update of a template that does not exist")
+	notUUID := tpl()
+	notUUID.Id = "nope"
+	_, err = h.UpdateRateRoundingTemplate(admin, connect.NewRequest(&v1.UpdateRateRoundingTemplateRequest{Template: notUUID}))
+	assert.Equal(t, connect.CodeNotFound, codeOf(err), "an id that is no uuid")
+	_, err = h.DeleteRateRoundingTemplate(admin, connect.NewRequest(&v1.DeleteRateRoundingTemplateRequest{Id: fixtures.ID("missing")}))
+	assert.Equal(t, connect.CodeNotFound, codeOf(err))
+	_, err = h.DeleteRateRoundingTemplate(orgCtx, connect.NewRequest(&v1.DeleteRateRoundingTemplateRequest{Id: got.Id}))
+	assert.Equal(t, connect.CodePermissionDenied, codeOf(err))
+
+	_, err = h.DeleteRateRoundingTemplate(admin, connect.NewRequest(&v1.DeleteRateRoundingTemplateRequest{Id: got.Id}))
+	require.NoError(t, err)
+	list, err = h.ListRateRoundingTemplates(admin, connect.NewRequest(&v1.ListRateRoundingTemplatesRequest{}))
+	require.NoError(t, err)
+	assert.Len(t, list.Msg.Templates, 1)
 }
 
-func TestGroupBuyHandler_ListCategories(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo, time.Now)
-	h := NewGroupBuyHandler(svc)
-
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
-	if _, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
-		Name: "Cat 1",
-	})); err != nil {
-		t.Fatalf("CreateCategory(Cat 1): %v", err)
-	}
-	if _, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
-		Name: "Cat 2",
-	})); err != nil {
-		t.Fatalf("CreateCategory(Cat 2): %v", err)
+func TestGroupBuyHandler_SpecTemplates(t *testing.T) {
+	db, h, orgCtx := newGBHandler(t)
+	admin := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
+	plain := fixtures.AuthContext(fixtures.User(t, db, "plain-1", user.RoleUser))
+	tpl := func() *v1.SpecTemplate { return &v1.SpecTemplate{Name: "服飾", SpecNames: []string{"S", "M", "L"}} }
+	create := func(ctx context.Context, in *v1.SpecTemplate) (*connect.Response[v1.CreateSpecTemplateResponse], error) {
+		return h.CreateSpecTemplate(ctx, connect.NewRequest(&v1.CreateSpecTemplateRequest{Template: in}))
 	}
 
-	resp, err := h.ListCategories(ctx, connect.NewRequest(&v1.ListCategoriesRequest{}))
-	if err != nil {
-		t.Fatalf("ListCategories error: %v", err)
-	}
-	if len(resp.Msg.Categories) != 2 {
-		t.Errorf("got %d categories, want 2", len(resp.Msg.Categories))
-	}
-}
+	created, err := create(admin, tpl())
+	require.NoError(t, err)
+	got := created.Msg.Template
+	assert.NotEmpty(t, got.Id)
+	assert.Equal(t, []string{"S", "M", "L"}, got.SpecNames)
 
-func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewGroupBuyRepository(db)
-	svc := service.NewGroupBuyService(repo, time.Now)
-	h := NewGroupBuyHandler(svc)
+	list, err := h.ListSpecTemplates(orgCtx, connect.NewRequest(&v1.ListSpecTemplatesRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.Templates, 1)
+	assert.Equal(t, got.Id, list.Msg.Templates[0].Id)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
+	upd := tpl()
+	upd.Id, upd.SpecNames = got.Id, []string{"39", "40"}
+	updated, err := h.UpdateSpecTemplate(admin, connect.NewRequest(&v1.UpdateSpecTemplateRequest{Template: upd}))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"39", "40"}, updated.Msg.Template.SpecNames)
 
-	// Create
-	createResp, err := h.CreatePriceTemplate(ctx, connect.NewRequest(&v1.CreatePriceTemplateRequest{
-		Name:           "JPY Template",
-		SourceCurrency: "JPY",
-		ExchangeRate:   "0.22",
-		RoundingConfig: &v1.RoundingConfig{
-			Method: v1.RoundingMethod_ROUNDING_METHOD_ROUND,
-			Digit:  0,
-		},
-	}))
-	if err != nil {
-		t.Fatalf("CreatePriceTemplate error: %v", err)
-	}
-	ptID := createResp.Msg.Template.Id
-	if createResp.Msg.Template.Name != "JPY Template" {
-		t.Errorf("got name %q, want %q", createResp.Msg.Template.Name, "JPY Template")
-	}
+	_, err = create(context.Background(), tpl())
+	assert.Equal(t, connect.CodeUnauthenticated, codeOf(err))
+	_, err = create(orgCtx, tpl())
+	assert.Equal(t, connect.CodePermissionDenied, codeOf(err))
+	_, err = h.ListSpecTemplates(plain, connect.NewRequest(&v1.ListSpecTemplatesRequest{}))
+	assert.Equal(t, connect.CodePermissionDenied, codeOf(err))
 
-	// Get
-	getResp, err := h.GetPriceTemplate(ctx, connect.NewRequest(&v1.GetPriceTemplateRequest{
-		TemplateId: ptID,
-	}))
-	if err != nil {
-		t.Fatalf("GetPriceTemplate error: %v", err)
-	}
-	if getResp.Msg.Template.Id != ptID {
-		t.Errorf("got id %q, want %q", getResp.Msg.Template.Id, ptID)
-	}
+	empty := tpl()
+	empty.SpecNames = nil
+	_, err = create(admin, empty)
+	assert.Equal(t, connect.CodeInvalidArgument, codeOf(err), "no spec names")
+	repeated := tpl()
+	repeated.SpecNames = []string{"S", "S"}
+	_, err = create(admin, repeated)
+	assert.Equal(t, connect.CodeInvalidArgument, codeOf(err), "a repeated spec name")
 
-	// List
-	listResp, err := h.ListPriceTemplates(ctx, connect.NewRequest(&v1.ListPriceTemplatesRequest{}))
-	if err != nil {
-		t.Fatalf("ListPriceTemplates error: %v", err)
-	}
-	if len(listResp.Msg.Templates) != 1 {
-		t.Errorf("got %d templates, want 1", len(listResp.Msg.Templates))
-	}
+	missing := tpl()
+	missing.Id = fixtures.ID("missing")
+	_, err = h.UpdateSpecTemplate(admin, connect.NewRequest(&v1.UpdateSpecTemplateRequest{Template: missing}))
+	assert.Equal(t, connect.CodeNotFound, codeOf(err))
+	_, err = h.DeleteSpecTemplate(admin, connect.NewRequest(&v1.DeleteSpecTemplateRequest{Id: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, codeOf(err), "an id that is no uuid")
+	_, err = h.DeleteSpecTemplate(orgCtx, connect.NewRequest(&v1.DeleteSpecTemplateRequest{Id: got.Id}))
+	assert.Equal(t, connect.CodePermissionDenied, codeOf(err))
 
-	// Update
-	updateResp, err := h.UpdatePriceTemplate(ctx, connect.NewRequest(&v1.UpdatePriceTemplateRequest{
-		TemplateId:     ptID,
-		Name:           "USD Template",
-		SourceCurrency: "USD",
-		ExchangeRate:   "31.5",
-	}))
-	if err != nil {
-		t.Fatalf("UpdatePriceTemplate error: %v", err)
-	}
-	if updateResp.Msg.Template.Name != "USD Template" {
-		t.Errorf("got name %q, want %q", updateResp.Msg.Template.Name, "USD Template")
-	}
-
-	// Delete
-	deleteResp, err := h.DeletePriceTemplate(ctx, connect.NewRequest(&v1.DeletePriceTemplateRequest{
-		TemplateId: ptID,
-	}))
-	if err != nil {
-		t.Fatalf("DeletePriceTemplate error: %v", err)
-	}
-	if deleteResp.Msg.TemplateId != ptID {
-		t.Errorf("got id %q, want %q", deleteResp.Msg.TemplateId, ptID)
-	}
-
-	// Verify deleted
-	listResp2, _ := h.ListPriceTemplates(ctx, connect.NewRequest(&v1.ListPriceTemplatesRequest{}))
-	if len(listResp2.Msg.Templates) != 0 {
-		t.Errorf("got %d templates after delete, want 0", len(listResp2.Msg.Templates))
-	}
+	_, err = h.DeleteSpecTemplate(admin, connect.NewRequest(&v1.DeleteSpecTemplateRequest{Id: got.Id}))
+	require.NoError(t, err)
+	list, err = h.ListSpecTemplates(admin, connect.NewRequest(&v1.ListSpecTemplatesRequest{}))
+	require.NoError(t, err)
+	assert.Empty(t, list.Msg.Templates)
 }
 
 func TestGroupBuyHandler_BatchAddProducts(t *testing.T) {

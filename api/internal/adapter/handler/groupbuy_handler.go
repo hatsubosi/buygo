@@ -7,7 +7,6 @@ import (
 	"connectrpc.com/connect"
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
-	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -264,123 +263,84 @@ func (h *GroupBuyHandler) DeleteProduct(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&v1.DeleteProductResponse{}), nil
 }
 
-func (h *GroupBuyHandler) CreateCategory(ctx context.Context, req *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error) {
-	if err := validateRequired(req.Msg.Name, "name"); err != nil {
-		return nil, err
-	}
-	if err := validateMaxLength(req.Msg.Name, "name", 100); err != nil {
-		return nil, err
-	}
-	c, err := h.svc.CreateCategory(ctx, req.Msg.Name, req.Msg.SpecNames)
+func (h *GroupBuyHandler) ListRateRoundingTemplates(ctx context.Context, req *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
+	templates, err := h.svc.ListRateRoundingTemplates(ctx)
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	return connect.NewResponse(&v1.CreateCategoryResponse{
-		Category: toProtoCategory(c),
-	}), nil
+	out := make([]*v1.RateRoundingTemplate, 0, len(templates))
+	for _, t := range templates {
+		out = append(out, toProtoRateRoundingTemplate(t))
+	}
+	return connect.NewResponse(&v1.ListRateRoundingTemplatesResponse{Templates: out}), nil
 }
 
-func (h *GroupBuyHandler) ListCategories(ctx context.Context, req *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error) {
-	categories, err := h.svc.ListCategories(ctx)
+func (h *GroupBuyHandler) CreateRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.CreateRateRoundingTemplateRequest]) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error) {
+	t, err := h.svc.CreateRateRoundingTemplate(ctx, fromProtoRateRoundingTemplate(req.Msg.Template))
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	var protoCategories []*v1.Category
-	for _, c := range categories {
-		protoCategories = append(protoCategories, toProtoCategory(c))
-	}
-
-	return connect.NewResponse(&v1.ListCategoriesResponse{
-		Categories: protoCategories,
-	}), nil
+	return connect.NewResponse(&v1.CreateRateRoundingTemplateResponse{Template: toProtoRateRoundingTemplate(t)}), nil
 }
 
-// PriceTemplate Handlers
-
-func (h *GroupBuyHandler) CreatePriceTemplate(ctx context.Context, req *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error) {
-	if err := validateRequired(req.Msg.Name, "name"); err != nil {
+func (h *GroupBuyHandler) UpdateRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.UpdateRateRoundingTemplateRequest]) (*connect.Response[v1.UpdateRateRoundingTemplateResponse], error) {
+	if err := checkID(req.Msg.GetTemplate().GetId()); err != nil {
 		return nil, err
 	}
-	if err := validateMaxLength(req.Msg.Name, "name", 100); err != nil {
-		return nil, err
-	}
-	rate, err := money.ParseRate("exchange_rate", req.Msg.ExchangeRate)
+	t, err := h.svc.UpdateRateRoundingTemplate(ctx, req.Msg.Template.Id, fromProtoRateRoundingTemplate(req.Msg.Template))
 	if err != nil {
 		return nil, mapError(err)
 	}
-	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
-
-	pt, err := h.svc.CreatePriceTemplate(ctx, req.Msg.Name, req.Msg.SourceCurrency, rate, rounding)
-	if err != nil {
-		return nil, mapError(err)
-	}
-
-	return connect.NewResponse(&v1.CreatePriceTemplateResponse{
-		Template: toProtoPriceTemplate(pt),
-	}), nil
+	return connect.NewResponse(&v1.UpdateRateRoundingTemplateResponse{Template: toProtoRateRoundingTemplate(t)}), nil
 }
 
-func (h *GroupBuyHandler) ListPriceTemplates(ctx context.Context, req *connect.Request[v1.ListPriceTemplatesRequest]) (*connect.Response[v1.ListPriceTemplatesResponse], error) {
-	templates, err := h.svc.ListPriceTemplates(ctx)
-	if err != nil {
-		return nil, mapError(err)
-	}
-
-	var protoTemplates []*v1.PriceTemplate
-	for _, pt := range templates {
-		protoTemplates = append(protoTemplates, toProtoPriceTemplate(pt))
-	}
-
-	return connect.NewResponse(&v1.ListPriceTemplatesResponse{
-		Templates: protoTemplates,
-	}), nil
-}
-
-func (h *GroupBuyHandler) GetPriceTemplate(ctx context.Context, req *connect.Request[v1.GetPriceTemplateRequest]) (*connect.Response[v1.GetPriceTemplateResponse], error) {
-	if err := checkID(req.Msg.TemplateId); err != nil {
+func (h *GroupBuyHandler) DeleteRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.DeleteRateRoundingTemplateRequest]) (*connect.Response[v1.DeleteRateRoundingTemplateResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
 		return nil, err
 	}
-	pt, err := h.svc.GetPriceTemplate(ctx, req.Msg.TemplateId)
-	if err != nil {
+	if err := h.svc.DeleteRateRoundingTemplate(ctx, req.Msg.Id); err != nil {
 		return nil, mapError(err)
 	}
-
-	return connect.NewResponse(&v1.GetPriceTemplateResponse{
-		Template: toProtoPriceTemplate(pt),
-	}), nil
+	return connect.NewResponse(&v1.DeleteRateRoundingTemplateResponse{}), nil
 }
 
-func (h *GroupBuyHandler) UpdatePriceTemplate(ctx context.Context, req *connect.Request[v1.UpdatePriceTemplateRequest]) (*connect.Response[v1.UpdatePriceTemplateResponse], error) {
-	if err := checkID(req.Msg.TemplateId); err != nil {
-		return nil, err
-	}
-	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
-	rate, err := optionalRate(req.Msg.ExchangeRate)
+func (h *GroupBuyHandler) ListSpecTemplates(ctx context.Context, req *connect.Request[v1.ListSpecTemplatesRequest]) (*connect.Response[v1.ListSpecTemplatesResponse], error) {
+	templates, err := h.svc.ListSpecTemplates(ctx)
 	if err != nil {
 		return nil, mapError(err)
 	}
-
-	pt, err := h.svc.UpdatePriceTemplate(ctx, req.Msg.TemplateId, req.Msg.Name, req.Msg.SourceCurrency, rate, rounding)
-	if err != nil {
-		return nil, mapError(err)
+	out := make([]*v1.SpecTemplate, 0, len(templates))
+	for _, t := range templates {
+		out = append(out, toProtoSpecTemplate(t))
 	}
-
-	return connect.NewResponse(&v1.UpdatePriceTemplateResponse{
-		Template: toProtoPriceTemplate(pt),
-	}), nil
+	return connect.NewResponse(&v1.ListSpecTemplatesResponse{Templates: out}), nil
 }
 
-func (h *GroupBuyHandler) DeletePriceTemplate(ctx context.Context, req *connect.Request[v1.DeletePriceTemplateRequest]) (*connect.Response[v1.DeletePriceTemplateResponse], error) {
-	if err := checkID(req.Msg.TemplateId); err != nil {
-		return nil, err
-	}
-	if err := h.svc.DeletePriceTemplate(ctx, req.Msg.TemplateId); err != nil {
+func (h *GroupBuyHandler) CreateSpecTemplate(ctx context.Context, req *connect.Request[v1.CreateSpecTemplateRequest]) (*connect.Response[v1.CreateSpecTemplateResponse], error) {
+	t, err := h.svc.CreateSpecTemplate(ctx, fromProtoSpecTemplate(req.Msg.Template))
+	if err != nil {
 		return nil, mapError(err)
 	}
+	return connect.NewResponse(&v1.CreateSpecTemplateResponse{Template: toProtoSpecTemplate(t)}), nil
+}
 
-	return connect.NewResponse(&v1.DeletePriceTemplateResponse{
-		TemplateId: req.Msg.TemplateId,
-	}), nil
+func (h *GroupBuyHandler) UpdateSpecTemplate(ctx context.Context, req *connect.Request[v1.UpdateSpecTemplateRequest]) (*connect.Response[v1.UpdateSpecTemplateResponse], error) {
+	if err := checkID(req.Msg.GetTemplate().GetId()); err != nil {
+		return nil, err
+	}
+	t, err := h.svc.UpdateSpecTemplate(ctx, req.Msg.Template.Id, fromProtoSpecTemplate(req.Msg.Template))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateSpecTemplateResponse{Template: toProtoSpecTemplate(t)}), nil
+}
+
+func (h *GroupBuyHandler) DeleteSpecTemplate(ctx context.Context, req *connect.Request[v1.DeleteSpecTemplateRequest]) (*connect.Response[v1.DeleteSpecTemplateResponse], error) {
+	if err := checkID(req.Msg.Id); err != nil {
+		return nil, err
+	}
+	if err := h.svc.DeleteSpecTemplate(ctx, req.Msg.Id); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.DeleteSpecTemplateResponse{}), nil
 }

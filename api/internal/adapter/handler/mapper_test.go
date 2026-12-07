@@ -239,7 +239,7 @@ func TestToProtoProduct_Nil(t *testing.T) {
 	assert.Nil(t, toProtoProduct(nil))
 }
 
-func TestToProtoProducts_And_Category_PriceTemplate(t *testing.T) {
+func TestToProtoProducts(t *testing.T) {
 	products := []*groupbuy.Product{
 		{
 			ID:            "p-1",
@@ -257,28 +257,29 @@ func TestToProtoProducts_And_Category_PriceTemplate(t *testing.T) {
 	assert.Len(t, result, 2)
 	assert.Equal(t, "p-1", result[0].Id)
 	assert.Nil(t, result[1])
+}
 
-	cat := toProtoCategory(&groupbuy.Category{
-		ID:        "cat-1",
-		Name:      "Shoes",
-		SpecNames: []string{"size", "color"},
+func TestTemplateMappers(t *testing.T) {
+	rate := toProtoRateRoundingTemplate(&groupbuy.RateRoundingTemplate{
+		ID: "tpl-1", Name: "JP", SourceCurrency: "JPY", ExchangeRate: decimal.RequireFromString("0.220000"),
+		Rounding: groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 2},
 	})
-	assert.Equal(t, "cat-1", cat.Id)
-	assert.Equal(t, "Shoes", cat.Name)
-	assert.Equal(t, []string{"size", "color"}, cat.SpecNames)
-	assert.Nil(t, toProtoCategory(nil))
+	assert.Equal(t, "tpl-1", rate.Id)
+	assert.Equal(t, "JPY", rate.SourceCurrency)
+	assert.Equal(t, "0.22", rate.ExchangeRate)
+	assert.Equal(t, v1.RoundingMethod_ROUNDING_METHOD_FLOOR, rate.Rounding.Method)
+	assert.Equal(t, int32(2), rate.Rounding.Digit)
 
-	pt := toProtoPriceTemplate(&groupbuy.PriceTemplate{
-		ID:             "tpl-1",
-		Name:           "JP Template",
-		SourceCurrency: "JPY",
-		ExchangeRate:   decimal.RequireFromString("0.22"),
-		Rounding:       &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0},
-	})
-	assert.Equal(t, "tpl-1", pt.Id)
-	assert.Equal(t, "JP Template", pt.Name)
-	assert.Equal(t, "JPY", pt.SourceCurrency)
-	assert.Equal(t, v1.RoundingMethod_ROUNDING_METHOD_FLOOR, pt.RoundingConfig.Method)
+	in := fromProtoRateRoundingTemplate(rate)
+	assert.Equal(t, "JP", in.Name)
+	assert.Equal(t, "0.22", in.ExchangeRate)
+	assert.Equal(t, groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 2}, *in.Rounding)
+	assert.Zero(t, fromProtoRateRoundingTemplate(nil))
+	assert.Nil(t, fromProtoRateRoundingTemplate(&v1.RateRoundingTemplate{}).Rounding)
 
-	assert.Nil(t, toProtoPriceTemplate(nil))
+	spec := toProtoSpecTemplate(&groupbuy.SpecTemplate{ID: "s-1", Name: "Shoes", SpecNames: []string{"size", "color"}})
+	assert.Equal(t, "s-1", spec.Id)
+	assert.Equal(t, []string{"size", "color"}, spec.SpecNames)
+	assert.Equal(t, service.SpecTemplateInput{Name: "Shoes", SpecNames: []string{"size", "color"}}, fromProtoSpecTemplate(spec))
+	assert.Zero(t, fromProtoSpecTemplate(nil))
 }

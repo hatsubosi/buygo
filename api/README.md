@@ -153,10 +153,9 @@ Three main services:
 | `ListGroupBuyOrders` | View all orders for a group buy | Manager |
 | `ConfirmPayment` | Approve/reject payment | Manager |
 | `BatchUpdateStatus` | FIFO batch status progression | Manager |
-| `CreateCategory` | Create category templates | Admin |
-| `ListCategories` | List category templates | Creator / Admin |
-| `CreatePriceTemplate` / `UpdatePriceTemplate` / `DeletePriceTemplate` | Manage pricing templates | Admin |
-| `ListPriceTemplates` / `GetPriceTemplate` | Read pricing templates | Creator / Admin |
+| `ListRateRoundingTemplates` / `ListSpecTemplates` | Read site-wide templates | Organizer / Admin / any group buy or event manager |
+| `CreateRateRoundingTemplate` / `UpdateRateRoundingTemplate` / `DeleteRateRoundingTemplate` | Manage rate and rounding templates | Admin |
+| `CreateSpecTemplate` / `UpdateSpecTemplate` / `DeleteSpecTemplate` | Manage spec name templates | Admin |
 
 ### EventService (`event.proto`)
 

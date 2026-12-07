@@ -163,35 +163,39 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
 
-  // --- Categories and price templates (replaced in work item 2-8) ---
+  // --- Templates ---
 
-  // CreateCategory creates a product category template.
-  // Access: Admin
-  rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
+  // ListRateRoundingTemplates lists site-wide rate and rounding templates.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc ListRateRoundingTemplates(ListRateRoundingTemplatesRequest) returns (ListRateRoundingTemplatesResponse);
 
-  // ListCategories returns all product categories.
-  // Access: Creator / Admin
-  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+  // CreateRateRoundingTemplate creates a template.
+  // Access: Admin only
+  rpc CreateRateRoundingTemplate(CreateRateRoundingTemplateRequest) returns (CreateRateRoundingTemplateResponse);
 
-  // CreatePriceTemplate creates a reusable pricing template.
-  // Access: Admin
-  rpc CreatePriceTemplate(CreatePriceTemplateRequest) returns (CreatePriceTemplateResponse);
+  // UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected.
+  // Access: Admin only
+  rpc UpdateRateRoundingTemplate(UpdateRateRoundingTemplateRequest) returns (UpdateRateRoundingTemplateResponse);
 
-  // ListPriceTemplates returns all pricing templates.
-  // Access: Creator / Admin
-  rpc ListPriceTemplates(ListPriceTemplatesRequest) returns (ListPriceTemplatesResponse);
+  // DeleteRateRoundingTemplate deletes a template.
+  // Access: Admin only
+  rpc DeleteRateRoundingTemplate(DeleteRateRoundingTemplateRequest) returns (DeleteRateRoundingTemplateResponse);
 
-  // GetPriceTemplate returns a single pricing template.
-  // Access: Creator / Admin
-  rpc GetPriceTemplate(GetPriceTemplateRequest) returns (GetPriceTemplateResponse);
+  // ListSpecTemplates lists site-wide spec-name templates.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc ListSpecTemplates(ListSpecTemplatesRequest) returns (ListSpecTemplatesResponse);
 
-  // UpdatePriceTemplate updates a pricing template.
-  // Access: Admin
-  rpc UpdatePriceTemplate(UpdatePriceTemplateRequest) returns (UpdatePriceTemplateResponse);
+  // CreateSpecTemplate creates a template.
+  // Access: Admin only
+  rpc CreateSpecTemplate(CreateSpecTemplateRequest) returns (CreateSpecTemplateResponse);
 
-  // DeletePriceTemplate deletes a pricing template.
-  // Access: Admin
-  rpc DeletePriceTemplate(DeletePriceTemplateRequest) returns (DeletePriceTemplateResponse);
+  // UpdateSpecTemplate edits a template. Products that copied it are unaffected.
+  // Access: Admin only
+  rpc UpdateSpecTemplate(UpdateSpecTemplateRequest) returns (UpdateSpecTemplateResponse);
+
+  // DeleteSpecTemplate deletes a template.
+  // Access: Admin only
+  rpc DeleteSpecTemplate(DeleteSpecTemplateRequest) returns (DeleteSpecTemplateResponse);
 }
 
 // --- Group buy messages ---
@@ -445,24 +449,7 @@ message AddManagersFromFavoritesResponse {
   repeated UserRef managers = 1;
 }
 
-// --- Old product, category and template messages (replaced in 2-6 and 2-8) ---
-
-// RoundingConfig is the old rounding message, still used by price templates (until 2-8).
-message RoundingConfig {
-  RoundingMethod method = 1;
-  // Rounding digit: 0 = ones place, 1 = tens place, 2 = hundreds place.
-  int32 digit = 2;
-}
-
-// PriceTemplate is a reusable pricing configuration for group buys.
-message PriceTemplate {
-  string id = 1;
-  string name = 2;
-  string source_currency = 3;
-  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
-  string exchange_rate = 4;
-  RoundingConfig rounding_config = 5;
-}
+// --- Old product messages (replaced in 2-6) ---
 
 message ProductInput {
   string name = 1;
@@ -543,74 +530,74 @@ message DeleteProductRequest {
 
 message DeleteProductResponse {}
 
-// Category is a product category template with predefined spec names.
-message Category {
+// --- Template messages ---
+
+message RateRoundingTemplate {
   string id = 1;
   string name = 2;
-  // Predefined spec names for products in this category.
+  string source_currency = 3;
+  string exchange_rate = 4;
+  Rounding rounding = 5;
+}
+
+message ListRateRoundingTemplatesRequest {}
+
+message ListRateRoundingTemplatesResponse {
+  repeated RateRoundingTemplate templates = 1;
+}
+
+message CreateRateRoundingTemplateRequest {
+  RateRoundingTemplate template = 1;
+}
+
+message CreateRateRoundingTemplateResponse {
+  RateRoundingTemplate template = 1;
+}
+
+message UpdateRateRoundingTemplateRequest {
+  RateRoundingTemplate template = 1;
+}
+
+message UpdateRateRoundingTemplateResponse {
+  RateRoundingTemplate template = 1;
+}
+
+message DeleteRateRoundingTemplateRequest {
+  string id = 1;
+}
+
+message DeleteRateRoundingTemplateResponse {}
+
+message SpecTemplate {
+  string id = 1;
+  string name = 2;
   repeated string spec_names = 3;
 }
 
-message CreateCategoryRequest {
-  string name = 1;
-  repeated string spec_names = 2;
+message ListSpecTemplatesRequest {}
+
+message ListSpecTemplatesResponse {
+  repeated SpecTemplate templates = 1;
 }
 
-message CreateCategoryResponse {
-  Category category = 1;
+message CreateSpecTemplateRequest {
+  SpecTemplate template = 1;
 }
 
-message ListCategoriesRequest {}
-
-message ListCategoriesResponse {
-  repeated Category categories = 1;
+message CreateSpecTemplateResponse {
+  SpecTemplate template = 1;
 }
 
-// --- Price Template ---
-
-message CreatePriceTemplateRequest {
-  string name = 1;
-  string source_currency = 2;
-  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
-  string exchange_rate = 3;
-  RoundingConfig rounding_config = 4;
+message UpdateSpecTemplateRequest {
+  SpecTemplate template = 1;
 }
 
-message CreatePriceTemplateResponse {
-  PriceTemplate template = 1;
+message UpdateSpecTemplateResponse {
+  SpecTemplate template = 1;
 }
 
-message ListPriceTemplatesRequest {}
-
-message ListPriceTemplatesResponse {
-  repeated PriceTemplate templates = 1;
+message DeleteSpecTemplateRequest {
+  string id = 1;
 }
 
-message GetPriceTemplateRequest {
-  string template_id = 1;
-}
-
-message GetPriceTemplateResponse {
-  PriceTemplate template = 1;
-}
-
-message UpdatePriceTemplateRequest {
-  string template_id = 1;
-  string name = 2;
-  string source_currency = 3;
-  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23"); empty: unchanged.
-  string exchange_rate = 4;
-  RoundingConfig rounding_config = 5;
-}
-
-message UpdatePriceTemplateResponse {
-  PriceTemplate template = 1;
-}
-
-message DeletePriceTemplateRequest {
-  string template_id = 1;
-}
-
-message DeletePriceTemplateResponse {
-  string template_id = 1;
-}
+message DeleteSpecTemplateResponse {}

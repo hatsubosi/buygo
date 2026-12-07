@@ -84,27 +84,30 @@ const (
 	// GroupBuyServiceDeleteProductProcedure is the fully-qualified name of the GroupBuyService's
 	// DeleteProduct RPC.
 	GroupBuyServiceDeleteProductProcedure = "/buygo.v1.GroupBuyService/DeleteProduct"
-	// GroupBuyServiceCreateCategoryProcedure is the fully-qualified name of the GroupBuyService's
-	// CreateCategory RPC.
-	GroupBuyServiceCreateCategoryProcedure = "/buygo.v1.GroupBuyService/CreateCategory"
-	// GroupBuyServiceListCategoriesProcedure is the fully-qualified name of the GroupBuyService's
-	// ListCategories RPC.
-	GroupBuyServiceListCategoriesProcedure = "/buygo.v1.GroupBuyService/ListCategories"
-	// GroupBuyServiceCreatePriceTemplateProcedure is the fully-qualified name of the GroupBuyService's
-	// CreatePriceTemplate RPC.
-	GroupBuyServiceCreatePriceTemplateProcedure = "/buygo.v1.GroupBuyService/CreatePriceTemplate"
-	// GroupBuyServiceListPriceTemplatesProcedure is the fully-qualified name of the GroupBuyService's
-	// ListPriceTemplates RPC.
-	GroupBuyServiceListPriceTemplatesProcedure = "/buygo.v1.GroupBuyService/ListPriceTemplates"
-	// GroupBuyServiceGetPriceTemplateProcedure is the fully-qualified name of the GroupBuyService's
-	// GetPriceTemplate RPC.
-	GroupBuyServiceGetPriceTemplateProcedure = "/buygo.v1.GroupBuyService/GetPriceTemplate"
-	// GroupBuyServiceUpdatePriceTemplateProcedure is the fully-qualified name of the GroupBuyService's
-	// UpdatePriceTemplate RPC.
-	GroupBuyServiceUpdatePriceTemplateProcedure = "/buygo.v1.GroupBuyService/UpdatePriceTemplate"
-	// GroupBuyServiceDeletePriceTemplateProcedure is the fully-qualified name of the GroupBuyService's
-	// DeletePriceTemplate RPC.
-	GroupBuyServiceDeletePriceTemplateProcedure = "/buygo.v1.GroupBuyService/DeletePriceTemplate"
+	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
+	// GroupBuyService's ListRateRoundingTemplates RPC.
+	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
+	// GroupBuyServiceCreateRateRoundingTemplateProcedure is the fully-qualified name of the
+	// GroupBuyService's CreateRateRoundingTemplate RPC.
+	GroupBuyServiceCreateRateRoundingTemplateProcedure = "/buygo.v1.GroupBuyService/CreateRateRoundingTemplate"
+	// GroupBuyServiceUpdateRateRoundingTemplateProcedure is the fully-qualified name of the
+	// GroupBuyService's UpdateRateRoundingTemplate RPC.
+	GroupBuyServiceUpdateRateRoundingTemplateProcedure = "/buygo.v1.GroupBuyService/UpdateRateRoundingTemplate"
+	// GroupBuyServiceDeleteRateRoundingTemplateProcedure is the fully-qualified name of the
+	// GroupBuyService's DeleteRateRoundingTemplate RPC.
+	GroupBuyServiceDeleteRateRoundingTemplateProcedure = "/buygo.v1.GroupBuyService/DeleteRateRoundingTemplate"
+	// GroupBuyServiceListSpecTemplatesProcedure is the fully-qualified name of the GroupBuyService's
+	// ListSpecTemplates RPC.
+	GroupBuyServiceListSpecTemplatesProcedure = "/buygo.v1.GroupBuyService/ListSpecTemplates"
+	// GroupBuyServiceCreateSpecTemplateProcedure is the fully-qualified name of the GroupBuyService's
+	// CreateSpecTemplate RPC.
+	GroupBuyServiceCreateSpecTemplateProcedure = "/buygo.v1.GroupBuyService/CreateSpecTemplate"
+	// GroupBuyServiceUpdateSpecTemplateProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateSpecTemplate RPC.
+	GroupBuyServiceUpdateSpecTemplateProcedure = "/buygo.v1.GroupBuyService/UpdateSpecTemplate"
+	// GroupBuyServiceDeleteSpecTemplateProcedure is the fully-qualified name of the GroupBuyService's
+	// DeleteSpecTemplate RPC.
+	GroupBuyServiceDeleteSpecTemplateProcedure = "/buygo.v1.GroupBuyService/DeleteSpecTemplate"
 )
 
 // GroupBuyServiceClient is a client for the buygo.v1.GroupBuyService service.
@@ -177,27 +180,30 @@ type GroupBuyServiceClient interface {
 	// DeleteProduct deletes a product that no order item references.
 	// Access: Authenticated (creator or manager)
 	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
-	// CreateCategory creates a product category template.
-	// Access: Admin
-	CreateCategory(context.Context, *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error)
-	// ListCategories returns all product categories.
-	// Access: Creator / Admin
-	ListCategories(context.Context, *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error)
-	// CreatePriceTemplate creates a reusable pricing template.
-	// Access: Admin
-	CreatePriceTemplate(context.Context, *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error)
-	// ListPriceTemplates returns all pricing templates.
-	// Access: Creator / Admin
-	ListPriceTemplates(context.Context, *connect.Request[v1.ListPriceTemplatesRequest]) (*connect.Response[v1.ListPriceTemplatesResponse], error)
-	// GetPriceTemplate returns a single pricing template.
-	// Access: Creator / Admin
-	GetPriceTemplate(context.Context, *connect.Request[v1.GetPriceTemplateRequest]) (*connect.Response[v1.GetPriceTemplateResponse], error)
-	// UpdatePriceTemplate updates a pricing template.
-	// Access: Admin
-	UpdatePriceTemplate(context.Context, *connect.Request[v1.UpdatePriceTemplateRequest]) (*connect.Response[v1.UpdatePriceTemplateResponse], error)
-	// DeletePriceTemplate deletes a pricing template.
-	// Access: Admin
-	DeletePriceTemplate(context.Context, *connect.Request[v1.DeletePriceTemplateRequest]) (*connect.Response[v1.DeletePriceTemplateResponse], error)
+	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
+	// CreateRateRoundingTemplate creates a template.
+	// Access: Admin only
+	CreateRateRoundingTemplate(context.Context, *connect.Request[v1.CreateRateRoundingTemplateRequest]) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error)
+	// UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected.
+	// Access: Admin only
+	UpdateRateRoundingTemplate(context.Context, *connect.Request[v1.UpdateRateRoundingTemplateRequest]) (*connect.Response[v1.UpdateRateRoundingTemplateResponse], error)
+	// DeleteRateRoundingTemplate deletes a template.
+	// Access: Admin only
+	DeleteRateRoundingTemplate(context.Context, *connect.Request[v1.DeleteRateRoundingTemplateRequest]) (*connect.Response[v1.DeleteRateRoundingTemplateResponse], error)
+	// ListSpecTemplates lists site-wide spec-name templates.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	ListSpecTemplates(context.Context, *connect.Request[v1.ListSpecTemplatesRequest]) (*connect.Response[v1.ListSpecTemplatesResponse], error)
+	// CreateSpecTemplate creates a template.
+	// Access: Admin only
+	CreateSpecTemplate(context.Context, *connect.Request[v1.CreateSpecTemplateRequest]) (*connect.Response[v1.CreateSpecTemplateResponse], error)
+	// UpdateSpecTemplate edits a template. Products that copied it are unaffected.
+	// Access: Admin only
+	UpdateSpecTemplate(context.Context, *connect.Request[v1.UpdateSpecTemplateRequest]) (*connect.Response[v1.UpdateSpecTemplateResponse], error)
+	// DeleteSpecTemplate deletes a template.
+	// Access: Admin only
+	DeleteSpecTemplate(context.Context, *connect.Request[v1.DeleteSpecTemplateRequest]) (*connect.Response[v1.DeleteSpecTemplateResponse], error)
 }
 
 // NewGroupBuyServiceClient constructs a client for the buygo.v1.GroupBuyService service. By
@@ -313,46 +319,52 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
 			connect.WithClientOptions(opts...),
 		),
-		createCategory: connect.NewClient[v1.CreateCategoryRequest, v1.CreateCategoryResponse](
+		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
-			baseURL+GroupBuyServiceCreateCategoryProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("CreateCategory")),
+			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListRateRoundingTemplates")),
 			connect.WithClientOptions(opts...),
 		),
-		listCategories: connect.NewClient[v1.ListCategoriesRequest, v1.ListCategoriesResponse](
+		createRateRoundingTemplate: connect.NewClient[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse](
 			httpClient,
-			baseURL+GroupBuyServiceListCategoriesProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("ListCategories")),
+			baseURL+GroupBuyServiceCreateRateRoundingTemplateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("CreateRateRoundingTemplate")),
 			connect.WithClientOptions(opts...),
 		),
-		createPriceTemplate: connect.NewClient[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse](
+		updateRateRoundingTemplate: connect.NewClient[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse](
 			httpClient,
-			baseURL+GroupBuyServiceCreatePriceTemplateProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("CreatePriceTemplate")),
+			baseURL+GroupBuyServiceUpdateRateRoundingTemplateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateRateRoundingTemplate")),
 			connect.WithClientOptions(opts...),
 		),
-		listPriceTemplates: connect.NewClient[v1.ListPriceTemplatesRequest, v1.ListPriceTemplatesResponse](
+		deleteRateRoundingTemplate: connect.NewClient[v1.DeleteRateRoundingTemplateRequest, v1.DeleteRateRoundingTemplateResponse](
 			httpClient,
-			baseURL+GroupBuyServiceListPriceTemplatesProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("ListPriceTemplates")),
+			baseURL+GroupBuyServiceDeleteRateRoundingTemplateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteRateRoundingTemplate")),
 			connect.WithClientOptions(opts...),
 		),
-		getPriceTemplate: connect.NewClient[v1.GetPriceTemplateRequest, v1.GetPriceTemplateResponse](
+		listSpecTemplates: connect.NewClient[v1.ListSpecTemplatesRequest, v1.ListSpecTemplatesResponse](
 			httpClient,
-			baseURL+GroupBuyServiceGetPriceTemplateProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("GetPriceTemplate")),
+			baseURL+GroupBuyServiceListSpecTemplatesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListSpecTemplates")),
 			connect.WithClientOptions(opts...),
 		),
-		updatePriceTemplate: connect.NewClient[v1.UpdatePriceTemplateRequest, v1.UpdatePriceTemplateResponse](
+		createSpecTemplate: connect.NewClient[v1.CreateSpecTemplateRequest, v1.CreateSpecTemplateResponse](
 			httpClient,
-			baseURL+GroupBuyServiceUpdatePriceTemplateProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("UpdatePriceTemplate")),
+			baseURL+GroupBuyServiceCreateSpecTemplateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("CreateSpecTemplate")),
 			connect.WithClientOptions(opts...),
 		),
-		deletePriceTemplate: connect.NewClient[v1.DeletePriceTemplateRequest, v1.DeletePriceTemplateResponse](
+		updateSpecTemplate: connect.NewClient[v1.UpdateSpecTemplateRequest, v1.UpdateSpecTemplateResponse](
 			httpClient,
-			baseURL+GroupBuyServiceDeletePriceTemplateProcedure,
-			connect.WithSchema(groupBuyServiceMethods.ByName("DeletePriceTemplate")),
+			baseURL+GroupBuyServiceUpdateSpecTemplateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateSpecTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSpecTemplate: connect.NewClient[v1.DeleteSpecTemplateRequest, v1.DeleteSpecTemplateResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteSpecTemplateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteSpecTemplate")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -360,30 +372,31 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // groupBuyServiceClient implements GroupBuyServiceClient.
 type groupBuyServiceClient struct {
-	createGroupBuy           *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
-	getGroupBuy              *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
-	listGroupBuys            *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
-	listManagerGroupBuys     *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
-	listAllGroupBuys         *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
-	updateGroupBuy           *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
-	updateGroupBuyStatus     *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
-	deleteGroupBuy           *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
-	transferGroupBuy         *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
-	createManagerInvite      *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
-	revokeManagerInvite      *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
-	removeManager            *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
-	addManagersFromFavorites *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
-	addProduct               *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
-	batchAddProducts         *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
-	updateProduct            *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
-	deleteProduct            *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
-	createCategory           *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
-	listCategories           *connect.Client[v1.ListCategoriesRequest, v1.ListCategoriesResponse]
-	createPriceTemplate      *connect.Client[v1.CreatePriceTemplateRequest, v1.CreatePriceTemplateResponse]
-	listPriceTemplates       *connect.Client[v1.ListPriceTemplatesRequest, v1.ListPriceTemplatesResponse]
-	getPriceTemplate         *connect.Client[v1.GetPriceTemplateRequest, v1.GetPriceTemplateResponse]
-	updatePriceTemplate      *connect.Client[v1.UpdatePriceTemplateRequest, v1.UpdatePriceTemplateResponse]
-	deletePriceTemplate      *connect.Client[v1.DeletePriceTemplateRequest, v1.DeletePriceTemplateResponse]
+	createGroupBuy             *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
+	getGroupBuy                *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
+	listGroupBuys              *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
+	listManagerGroupBuys       *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
+	listAllGroupBuys           *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
+	updateGroupBuy             *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
+	updateGroupBuyStatus       *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
+	deleteGroupBuy             *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
+	transferGroupBuy           *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
+	createManagerInvite        *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
+	revokeManagerInvite        *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
+	removeManager              *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
+	addManagersFromFavorites   *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
+	addProduct                 *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
+	batchAddProducts           *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
+	updateProduct              *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
+	deleteProduct              *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
+	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
+	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
+	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
+	deleteRateRoundingTemplate *connect.Client[v1.DeleteRateRoundingTemplateRequest, v1.DeleteRateRoundingTemplateResponse]
+	listSpecTemplates          *connect.Client[v1.ListSpecTemplatesRequest, v1.ListSpecTemplatesResponse]
+	createSpecTemplate         *connect.Client[v1.CreateSpecTemplateRequest, v1.CreateSpecTemplateResponse]
+	updateSpecTemplate         *connect.Client[v1.UpdateSpecTemplateRequest, v1.UpdateSpecTemplateResponse]
+	deleteSpecTemplate         *connect.Client[v1.DeleteSpecTemplateRequest, v1.DeleteSpecTemplateResponse]
 }
 
 // CreateGroupBuy calls buygo.v1.GroupBuyService.CreateGroupBuy.
@@ -471,39 +484,44 @@ func (c *groupBuyServiceClient) DeleteProduct(ctx context.Context, req *connect.
 	return c.deleteProduct.CallUnary(ctx, req)
 }
 
-// CreateCategory calls buygo.v1.GroupBuyService.CreateCategory.
-func (c *groupBuyServiceClient) CreateCategory(ctx context.Context, req *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error) {
-	return c.createCategory.CallUnary(ctx, req)
+// ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
+func (c *groupBuyServiceClient) ListRateRoundingTemplates(ctx context.Context, req *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
+	return c.listRateRoundingTemplates.CallUnary(ctx, req)
 }
 
-// ListCategories calls buygo.v1.GroupBuyService.ListCategories.
-func (c *groupBuyServiceClient) ListCategories(ctx context.Context, req *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error) {
-	return c.listCategories.CallUnary(ctx, req)
+// CreateRateRoundingTemplate calls buygo.v1.GroupBuyService.CreateRateRoundingTemplate.
+func (c *groupBuyServiceClient) CreateRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.CreateRateRoundingTemplateRequest]) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error) {
+	return c.createRateRoundingTemplate.CallUnary(ctx, req)
 }
 
-// CreatePriceTemplate calls buygo.v1.GroupBuyService.CreatePriceTemplate.
-func (c *groupBuyServiceClient) CreatePriceTemplate(ctx context.Context, req *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error) {
-	return c.createPriceTemplate.CallUnary(ctx, req)
+// UpdateRateRoundingTemplate calls buygo.v1.GroupBuyService.UpdateRateRoundingTemplate.
+func (c *groupBuyServiceClient) UpdateRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.UpdateRateRoundingTemplateRequest]) (*connect.Response[v1.UpdateRateRoundingTemplateResponse], error) {
+	return c.updateRateRoundingTemplate.CallUnary(ctx, req)
 }
 
-// ListPriceTemplates calls buygo.v1.GroupBuyService.ListPriceTemplates.
-func (c *groupBuyServiceClient) ListPriceTemplates(ctx context.Context, req *connect.Request[v1.ListPriceTemplatesRequest]) (*connect.Response[v1.ListPriceTemplatesResponse], error) {
-	return c.listPriceTemplates.CallUnary(ctx, req)
+// DeleteRateRoundingTemplate calls buygo.v1.GroupBuyService.DeleteRateRoundingTemplate.
+func (c *groupBuyServiceClient) DeleteRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.DeleteRateRoundingTemplateRequest]) (*connect.Response[v1.DeleteRateRoundingTemplateResponse], error) {
+	return c.deleteRateRoundingTemplate.CallUnary(ctx, req)
 }
 
-// GetPriceTemplate calls buygo.v1.GroupBuyService.GetPriceTemplate.
-func (c *groupBuyServiceClient) GetPriceTemplate(ctx context.Context, req *connect.Request[v1.GetPriceTemplateRequest]) (*connect.Response[v1.GetPriceTemplateResponse], error) {
-	return c.getPriceTemplate.CallUnary(ctx, req)
+// ListSpecTemplates calls buygo.v1.GroupBuyService.ListSpecTemplates.
+func (c *groupBuyServiceClient) ListSpecTemplates(ctx context.Context, req *connect.Request[v1.ListSpecTemplatesRequest]) (*connect.Response[v1.ListSpecTemplatesResponse], error) {
+	return c.listSpecTemplates.CallUnary(ctx, req)
 }
 
-// UpdatePriceTemplate calls buygo.v1.GroupBuyService.UpdatePriceTemplate.
-func (c *groupBuyServiceClient) UpdatePriceTemplate(ctx context.Context, req *connect.Request[v1.UpdatePriceTemplateRequest]) (*connect.Response[v1.UpdatePriceTemplateResponse], error) {
-	return c.updatePriceTemplate.CallUnary(ctx, req)
+// CreateSpecTemplate calls buygo.v1.GroupBuyService.CreateSpecTemplate.
+func (c *groupBuyServiceClient) CreateSpecTemplate(ctx context.Context, req *connect.Request[v1.CreateSpecTemplateRequest]) (*connect.Response[v1.CreateSpecTemplateResponse], error) {
+	return c.createSpecTemplate.CallUnary(ctx, req)
 }
 
-// DeletePriceTemplate calls buygo.v1.GroupBuyService.DeletePriceTemplate.
-func (c *groupBuyServiceClient) DeletePriceTemplate(ctx context.Context, req *connect.Request[v1.DeletePriceTemplateRequest]) (*connect.Response[v1.DeletePriceTemplateResponse], error) {
-	return c.deletePriceTemplate.CallUnary(ctx, req)
+// UpdateSpecTemplate calls buygo.v1.GroupBuyService.UpdateSpecTemplate.
+func (c *groupBuyServiceClient) UpdateSpecTemplate(ctx context.Context, req *connect.Request[v1.UpdateSpecTemplateRequest]) (*connect.Response[v1.UpdateSpecTemplateResponse], error) {
+	return c.updateSpecTemplate.CallUnary(ctx, req)
+}
+
+// DeleteSpecTemplate calls buygo.v1.GroupBuyService.DeleteSpecTemplate.
+func (c *groupBuyServiceClient) DeleteSpecTemplate(ctx context.Context, req *connect.Request[v1.DeleteSpecTemplateRequest]) (*connect.Response[v1.DeleteSpecTemplateResponse], error) {
+	return c.deleteSpecTemplate.CallUnary(ctx, req)
 }
 
 // GroupBuyServiceHandler is an implementation of the buygo.v1.GroupBuyService service.
@@ -576,27 +594,30 @@ type GroupBuyServiceHandler interface {
 	// DeleteProduct deletes a product that no order item references.
 	// Access: Authenticated (creator or manager)
 	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
-	// CreateCategory creates a product category template.
-	// Access: Admin
-	CreateCategory(context.Context, *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error)
-	// ListCategories returns all product categories.
-	// Access: Creator / Admin
-	ListCategories(context.Context, *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error)
-	// CreatePriceTemplate creates a reusable pricing template.
-	// Access: Admin
-	CreatePriceTemplate(context.Context, *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error)
-	// ListPriceTemplates returns all pricing templates.
-	// Access: Creator / Admin
-	ListPriceTemplates(context.Context, *connect.Request[v1.ListPriceTemplatesRequest]) (*connect.Response[v1.ListPriceTemplatesResponse], error)
-	// GetPriceTemplate returns a single pricing template.
-	// Access: Creator / Admin
-	GetPriceTemplate(context.Context, *connect.Request[v1.GetPriceTemplateRequest]) (*connect.Response[v1.GetPriceTemplateResponse], error)
-	// UpdatePriceTemplate updates a pricing template.
-	// Access: Admin
-	UpdatePriceTemplate(context.Context, *connect.Request[v1.UpdatePriceTemplateRequest]) (*connect.Response[v1.UpdatePriceTemplateResponse], error)
-	// DeletePriceTemplate deletes a pricing template.
-	// Access: Admin
-	DeletePriceTemplate(context.Context, *connect.Request[v1.DeletePriceTemplateRequest]) (*connect.Response[v1.DeletePriceTemplateResponse], error)
+	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
+	// CreateRateRoundingTemplate creates a template.
+	// Access: Admin only
+	CreateRateRoundingTemplate(context.Context, *connect.Request[v1.CreateRateRoundingTemplateRequest]) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error)
+	// UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected.
+	// Access: Admin only
+	UpdateRateRoundingTemplate(context.Context, *connect.Request[v1.UpdateRateRoundingTemplateRequest]) (*connect.Response[v1.UpdateRateRoundingTemplateResponse], error)
+	// DeleteRateRoundingTemplate deletes a template.
+	// Access: Admin only
+	DeleteRateRoundingTemplate(context.Context, *connect.Request[v1.DeleteRateRoundingTemplateRequest]) (*connect.Response[v1.DeleteRateRoundingTemplateResponse], error)
+	// ListSpecTemplates lists site-wide spec-name templates.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	ListSpecTemplates(context.Context, *connect.Request[v1.ListSpecTemplatesRequest]) (*connect.Response[v1.ListSpecTemplatesResponse], error)
+	// CreateSpecTemplate creates a template.
+	// Access: Admin only
+	CreateSpecTemplate(context.Context, *connect.Request[v1.CreateSpecTemplateRequest]) (*connect.Response[v1.CreateSpecTemplateResponse], error)
+	// UpdateSpecTemplate edits a template. Products that copied it are unaffected.
+	// Access: Admin only
+	UpdateSpecTemplate(context.Context, *connect.Request[v1.UpdateSpecTemplateRequest]) (*connect.Response[v1.UpdateSpecTemplateResponse], error)
+	// DeleteSpecTemplate deletes a template.
+	// Access: Admin only
+	DeleteSpecTemplate(context.Context, *connect.Request[v1.DeleteSpecTemplateRequest]) (*connect.Response[v1.DeleteSpecTemplateResponse], error)
 }
 
 // NewGroupBuyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -708,46 +729,52 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceCreateCategoryHandler := connect.NewUnaryHandler(
-		GroupBuyServiceCreateCategoryProcedure,
-		svc.CreateCategory,
-		connect.WithSchema(groupBuyServiceMethods.ByName("CreateCategory")),
+	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListRateRoundingTemplatesProcedure,
+		svc.ListRateRoundingTemplates,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListRateRoundingTemplates")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceListCategoriesHandler := connect.NewUnaryHandler(
-		GroupBuyServiceListCategoriesProcedure,
-		svc.ListCategories,
-		connect.WithSchema(groupBuyServiceMethods.ByName("ListCategories")),
+	groupBuyServiceCreateRateRoundingTemplateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceCreateRateRoundingTemplateProcedure,
+		svc.CreateRateRoundingTemplate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("CreateRateRoundingTemplate")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceCreatePriceTemplateHandler := connect.NewUnaryHandler(
-		GroupBuyServiceCreatePriceTemplateProcedure,
-		svc.CreatePriceTemplate,
-		connect.WithSchema(groupBuyServiceMethods.ByName("CreatePriceTemplate")),
+	groupBuyServiceUpdateRateRoundingTemplateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateRateRoundingTemplateProcedure,
+		svc.UpdateRateRoundingTemplate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateRateRoundingTemplate")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceListPriceTemplatesHandler := connect.NewUnaryHandler(
-		GroupBuyServiceListPriceTemplatesProcedure,
-		svc.ListPriceTemplates,
-		connect.WithSchema(groupBuyServiceMethods.ByName("ListPriceTemplates")),
+	groupBuyServiceDeleteRateRoundingTemplateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteRateRoundingTemplateProcedure,
+		svc.DeleteRateRoundingTemplate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteRateRoundingTemplate")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceGetPriceTemplateHandler := connect.NewUnaryHandler(
-		GroupBuyServiceGetPriceTemplateProcedure,
-		svc.GetPriceTemplate,
-		connect.WithSchema(groupBuyServiceMethods.ByName("GetPriceTemplate")),
+	groupBuyServiceListSpecTemplatesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListSpecTemplatesProcedure,
+		svc.ListSpecTemplates,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListSpecTemplates")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceUpdatePriceTemplateHandler := connect.NewUnaryHandler(
-		GroupBuyServiceUpdatePriceTemplateProcedure,
-		svc.UpdatePriceTemplate,
-		connect.WithSchema(groupBuyServiceMethods.ByName("UpdatePriceTemplate")),
+	groupBuyServiceCreateSpecTemplateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceCreateSpecTemplateProcedure,
+		svc.CreateSpecTemplate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("CreateSpecTemplate")),
 		connect.WithHandlerOptions(opts...),
 	)
-	groupBuyServiceDeletePriceTemplateHandler := connect.NewUnaryHandler(
-		GroupBuyServiceDeletePriceTemplateProcedure,
-		svc.DeletePriceTemplate,
-		connect.WithSchema(groupBuyServiceMethods.ByName("DeletePriceTemplate")),
+	groupBuyServiceUpdateSpecTemplateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateSpecTemplateProcedure,
+		svc.UpdateSpecTemplate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateSpecTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteSpecTemplateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteSpecTemplateProcedure,
+		svc.DeleteSpecTemplate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteSpecTemplate")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/buygo.v1.GroupBuyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -786,20 +813,22 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteProductProcedure:
 			groupBuyServiceDeleteProductHandler.ServeHTTP(w, r)
-		case GroupBuyServiceCreateCategoryProcedure:
-			groupBuyServiceCreateCategoryHandler.ServeHTTP(w, r)
-		case GroupBuyServiceListCategoriesProcedure:
-			groupBuyServiceListCategoriesHandler.ServeHTTP(w, r)
-		case GroupBuyServiceCreatePriceTemplateProcedure:
-			groupBuyServiceCreatePriceTemplateHandler.ServeHTTP(w, r)
-		case GroupBuyServiceListPriceTemplatesProcedure:
-			groupBuyServiceListPriceTemplatesHandler.ServeHTTP(w, r)
-		case GroupBuyServiceGetPriceTemplateProcedure:
-			groupBuyServiceGetPriceTemplateHandler.ServeHTTP(w, r)
-		case GroupBuyServiceUpdatePriceTemplateProcedure:
-			groupBuyServiceUpdatePriceTemplateHandler.ServeHTTP(w, r)
-		case GroupBuyServiceDeletePriceTemplateProcedure:
-			groupBuyServiceDeletePriceTemplateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListRateRoundingTemplatesProcedure:
+			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
+		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
+			groupBuyServiceCreateRateRoundingTemplateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateRateRoundingTemplateProcedure:
+			groupBuyServiceUpdateRateRoundingTemplateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteRateRoundingTemplateProcedure:
+			groupBuyServiceDeleteRateRoundingTemplateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListSpecTemplatesProcedure:
+			groupBuyServiceListSpecTemplatesHandler.ServeHTTP(w, r)
+		case GroupBuyServiceCreateSpecTemplateProcedure:
+			groupBuyServiceCreateSpecTemplateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateSpecTemplateProcedure:
+			groupBuyServiceUpdateSpecTemplateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteSpecTemplateProcedure:
+			groupBuyServiceDeleteSpecTemplateHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -877,30 +906,34 @@ func (UnimplementedGroupBuyServiceHandler) DeleteProduct(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteProduct is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) CreateCategory(context.Context, *connect.Request[v1.CreateCategoryRequest]) (*connect.Response[v1.CreateCategoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreateCategory is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListRateRoundingTemplates is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) ListCategories(context.Context, *connect.Request[v1.ListCategoriesRequest]) (*connect.Response[v1.ListCategoriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListCategories is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) CreateRateRoundingTemplate(context.Context, *connect.Request[v1.CreateRateRoundingTemplateRequest]) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreateRateRoundingTemplate is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) CreatePriceTemplate(context.Context, *connect.Request[v1.CreatePriceTemplateRequest]) (*connect.Response[v1.CreatePriceTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreatePriceTemplate is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) UpdateRateRoundingTemplate(context.Context, *connect.Request[v1.UpdateRateRoundingTemplateRequest]) (*connect.Response[v1.UpdateRateRoundingTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateRateRoundingTemplate is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) ListPriceTemplates(context.Context, *connect.Request[v1.ListPriceTemplatesRequest]) (*connect.Response[v1.ListPriceTemplatesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListPriceTemplates is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) DeleteRateRoundingTemplate(context.Context, *connect.Request[v1.DeleteRateRoundingTemplateRequest]) (*connect.Response[v1.DeleteRateRoundingTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteRateRoundingTemplate is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) GetPriceTemplate(context.Context, *connect.Request[v1.GetPriceTemplateRequest]) (*connect.Response[v1.GetPriceTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetPriceTemplate is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) ListSpecTemplates(context.Context, *connect.Request[v1.ListSpecTemplatesRequest]) (*connect.Response[v1.ListSpecTemplatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListSpecTemplates is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) UpdatePriceTemplate(context.Context, *connect.Request[v1.UpdatePriceTemplateRequest]) (*connect.Response[v1.UpdatePriceTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdatePriceTemplate is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) CreateSpecTemplate(context.Context, *connect.Request[v1.CreateSpecTemplateRequest]) (*connect.Response[v1.CreateSpecTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CreateSpecTemplate is not implemented"))
 }
 
-func (UnimplementedGroupBuyServiceHandler) DeletePriceTemplate(context.Context, *connect.Request[v1.DeletePriceTemplateRequest]) (*connect.Response[v1.DeletePriceTemplateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeletePriceTemplate is not implemented"))
+func (UnimplementedGroupBuyServiceHandler) UpdateSpecTemplate(context.Context, *connect.Request[v1.UpdateSpecTemplateRequest]) (*connect.Response[v1.UpdateSpecTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateSpecTemplate is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteSpecTemplate(context.Context, *connect.Request[v1.DeleteSpecTemplateRequest]) (*connect.Response[v1.DeleteSpecTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteSpecTemplate is not implemented"))
 }

@@ -46,6 +46,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
   packages, which fixtures imports, use `testutil/testid.ID` instead. Handlers reject
   a non-uuid ID from a request with `checkID` (NotFound) before calling the service.
 - Money and exchange rates never pass through floating point.
+- A fake clock stands still, so rows created back to back share `created_at` and a list
+  ordered by `created_at, id` falls to random uuids: advance the clock between creates
+  before asserting order. Never let state-changing calls run in Go map order.
 - Searching: exclude `coverage*.out` and other `*.out` files.
 - GORM `Raw(sql, map[string]any{...})` fails with "expected 0 arguments, got 1" when
   the SQL names no `@arg` (e.g. a count query without placeholders): pass the map only

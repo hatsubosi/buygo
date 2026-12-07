@@ -59,85 +59,111 @@ func seedGroupBuy(t *testing.T, repo *GroupBuyRepository, ctx context.Context, g
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Test: Category CRUD
+// Test: Template CRUD
 // ---------------------------------------------------------------------------
 
-func TestGroupBuyRepository_CategoryCRUD(t *testing.T) {
+func TestGroupBuyRepository_RateRoundingTemplateCRUD(t *testing.T) {
 	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
-	// --- Empty list ---
-	cats, err := repo.ListCategories(ctx)
+	empty, err := repo.ListRateRoundingTemplates(ctx)
 	require.NoError(t, err)
-	assert.Empty(t, cats)
+	assert.Empty(t, empty)
 
-	// --- CreateCategory ---
-	cat1 := &groupbuy.Category{ID: testid.ID("cat-1"), Name: "Snacks"}
-	require.NoError(t, repo.CreateCategory(ctx, cat1))
+	tpl := &groupbuy.RateRoundingTemplate{
+		ID: testid.ID("rt-1"), Name: "JPY Template", SourceCurrency: "JPY",
+		ExchangeRate: decimal.RequireFromString("0.22"),
+		Rounding:     groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 1},
+		CreatedAt:    at,
+	}
+	require.NoError(t, repo.CreateRateRoundingTemplate(ctx, tpl))
+	later := *tpl
+	later.ID, later.Name, later.CreatedAt = testid.ID("rt-2"), "Later", at.Add(time.Hour)
+	require.NoError(t, repo.CreateRateRoundingTemplate(ctx, &later))
 
-	cat2 := &groupbuy.Category{ID: testid.ID("cat-2"), Name: "Drinks"}
-	require.NoError(t, repo.CreateCategory(ctx, cat2))
-
-	// --- ListCategories ---
-	cats, err = repo.ListCategories(ctx)
+	list, err := repo.ListRateRoundingTemplates(ctx)
 	require.NoError(t, err)
-	assert.Len(t, cats, 2)
+	require.Len(t, list, 2)
+	assert.Equal(t, "JPY Template", list[0].Name)
+	assert.True(t, decimal.RequireFromString("0.22").Equal(list[0].ExchangeRate))
+	assert.Equal(t, tpl.Rounding, list[0].Rounding)
+	assert.Equal(t, "Later", list[1].Name)
 
-	names := []string{cats[0].Name, cats[1].Name}
-	assert.Contains(t, names, "Snacks")
-	assert.Contains(t, names, "Drinks")
+	changed := *tpl
+	changed.Name, changed.ExchangeRate = "Updated", decimal.RequireFromString("0.23")
+	changed.Rounding = groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil}
+	changed.CreatedAt = at.Add(24 * time.Hour) // an update does not move it
+	require.NoError(t, repo.UpdateRateRoundingTemplate(ctx, &changed))
+	list, err = repo.ListRateRoundingTemplates(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "Updated", list[0].Name)
+	assert.True(t, decimal.RequireFromString("0.23").Equal(list[0].ExchangeRate))
+	assert.Equal(t, groupbuy.RoundingMethodCeil, list[0].Rounding.Method)
+	assert.True(t, at.Equal(list[0].CreatedAt))
+
+	missing := &groupbuy.RateRoundingTemplate{ID: testid.ID("none"), Name: "x", SourceCurrency: "JPY", ExchangeRate: decimal.NewFromInt(1)}
+	assert.ErrorIs(t, repo.UpdateRateRoundingTemplate(ctx, missing), domainerr.ErrNotFound)
+	assert.ErrorIs(t, repo.DeleteRateRoundingTemplate(ctx, testid.ID("none")), domainerr.ErrNotFound)
+
+	require.NoError(t, repo.DeleteRateRoundingTemplate(ctx, tpl.ID))
+	list, err = repo.ListRateRoundingTemplates(ctx)
+	require.NoError(t, err)
+	assert.Len(t, list, 1)
 }
 
-// ---------------------------------------------------------------------------
-// Test: PriceTemplate CRUD
-// ---------------------------------------------------------------------------
-
-func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
+func TestGroupBuyRepository_SpecTemplateCRUD(t *testing.T) {
 	db := pgtest.New(t)
 	repo := NewGroupBuyRepository(db)
 	ctx := context.Background()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
-	pt := &groupbuy.PriceTemplate{
-		ID:             testid.ID("pt-1"),
-		Name:           "JPY Template",
-		SourceCurrency: "JPY",
-		ExchangeRate:   decimal.RequireFromString("0.22"),
-		Rounding:       &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 0},
-	}
+	tpl := &groupbuy.SpecTemplate{ID: testid.ID("st-1"), Name: "Shoes", SpecNames: []string{"39", "40"}, CreatedAt: at}
+	require.NoError(t, repo.CreateSpecTemplate(ctx, tpl))
+	require.NoError(t, repo.CreateSpecTemplate(ctx, &groupbuy.SpecTemplate{ID: testid.ID("st-2"), Name: "Tops", SpecNames: []string{"S"}, CreatedAt: at.Add(time.Hour)}))
 
-	// --- Create ---
-	require.NoError(t, repo.CreatePriceTemplate(ctx, pt))
-
-	// --- Get ---
-	got, err := repo.GetPriceTemplate(ctx, testid.ID("pt-1"))
+	list, err := repo.ListSpecTemplates(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "JPY Template", got.Name)
-	assert.Equal(t, "JPY", got.SourceCurrency)
-	assert.True(t, decimal.RequireFromString("0.22").Equal(got.ExchangeRate))
-	assert.Equal(t, groupbuy.RoundingMethodRound, got.Rounding.Method)
+	require.Len(t, list, 2)
+	assert.Equal(t, []string{"39", "40"}, list[0].SpecNames)
+	assert.Equal(t, "Tops", list[1].Name)
 
-	// --- List ---
-	pts, err := repo.ListPriceTemplates(ctx)
+	changed := *tpl
+	changed.Name, changed.SpecNames = "Boots", []string{"41"}
+	require.NoError(t, repo.UpdateSpecTemplate(ctx, &changed))
+	list, err = repo.ListSpecTemplates(ctx)
 	require.NoError(t, err)
-	assert.Len(t, pts, 1)
+	assert.Equal(t, "Boots", list[0].Name)
+	assert.Equal(t, []string{"41"}, list[0].SpecNames)
 
-	// --- Update ---
-	pt.Name = "Updated JPY"
-	pt.ExchangeRate = decimal.RequireFromString("0.23")
-	require.NoError(t, repo.UpdatePriceTemplate(ctx, pt))
-
-	got2, err := repo.GetPriceTemplate(ctx, testid.ID("pt-1"))
+	assert.ErrorIs(t, repo.UpdateSpecTemplate(ctx, &groupbuy.SpecTemplate{ID: testid.ID("none"), Name: "x"}), domainerr.ErrNotFound)
+	assert.ErrorIs(t, repo.DeleteSpecTemplate(ctx, testid.ID("none")), domainerr.ErrNotFound)
+	require.NoError(t, repo.DeleteSpecTemplate(ctx, tpl.ID))
+	list, err = repo.ListSpecTemplates(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "Updated JPY", got2.Name)
-	assert.True(t, decimal.RequireFromString("0.23").Equal(got2.ExchangeRate))
+	assert.Len(t, list, 1)
+}
 
-	// --- Delete ---
-	require.NoError(t, repo.DeletePriceTemplate(ctx, testid.ID("pt-1")))
+func TestGroupBuyRepository_ManagesAnything(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewGroupBuyRepository(db)
+	ctx := context.Background()
+	creator, nobody := struct{ ID string }{testid.ID("creator")}, struct{ ID string }{testid.ID("nobody")}
+	seedUser(t, db, creator.ID, "Creator", "creator@example.test")
+	seedUser(t, db, nobody.ID, "Nobody", "nobody@example.test")
 
-	// --- Get after delete -> error ---
-	_, err = repo.GetPriceTemplate(ctx, testid.ID("pt-1"))
-	assert.Error(t, err)
+	got, err := repo.ManagesAnything(ctx, creator.ID)
+	require.NoError(t, err)
+	assert.False(t, got)
+	require.NoError(t, db.Exec(`INSERT INTO group_buys (id, creator_id, title, source_currency, exchange_rate) VALUES (?, ?, 't', 'JPY', 1)`,
+		testid.ID("gb-m"), creator.ID).Error)
+	got, err = repo.ManagesAnything(ctx, creator.ID)
+	require.NoError(t, err)
+	assert.True(t, got)
+	got, err = repo.ManagesAnything(ctx, nobody.ID)
+	require.NoError(t, err)
+	assert.False(t, got)
 }
 
 // ---------------------------------------------------------------------------

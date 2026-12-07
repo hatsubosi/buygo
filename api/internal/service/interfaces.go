@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/shopspring/decimal"
-
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -32,14 +30,14 @@ type GroupBuyServiceInterface interface {
 	UpdateProduct(ctx context.Context, productID string, in ProductInput, sortOrder *int) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, productID string) error
 
-	CreateCategory(ctx context.Context, name string, specNames []string) (*groupbuy.Category, error)
-	ListCategories(ctx context.Context) ([]*groupbuy.Category, error)
-
-	CreatePriceTemplate(ctx context.Context, name, sourceCurrency string, rate decimal.Decimal, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error)
-	ListPriceTemplates(ctx context.Context) ([]*groupbuy.PriceTemplate, error)
-	GetPriceTemplate(ctx context.Context, id string) (*groupbuy.PriceTemplate, error)
-	UpdatePriceTemplate(ctx context.Context, id, name, sourceCurrency string, rate decimal.Decimal, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error)
-	DeletePriceTemplate(ctx context.Context, id string) error
+	ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error)
+	CreateRateRoundingTemplate(ctx context.Context, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)
+	UpdateRateRoundingTemplate(ctx context.Context, id string, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)
+	DeleteRateRoundingTemplate(ctx context.Context, id string) error
+	ListSpecTemplates(ctx context.Context) ([]*groupbuy.SpecTemplate, error)
+	CreateSpecTemplate(ctx context.Context, in SpecTemplateInput) (*groupbuy.SpecTemplate, error)
+	UpdateSpecTemplate(ctx context.Context, id string, in SpecTemplateInput) (*groupbuy.SpecTemplate, error)
+	DeleteSpecTemplate(ctx context.Context, id string) error
 }
 
 // EventServiceInterface defines the contract for event operations.

@@ -55,13 +55,22 @@ func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidArgument, fmt.Sprintf(format, args...))
 }
 
+// managesAnythingChecker is what canManageAnything asks about the database.
+type managesAnythingChecker interface {
+	ManagesAnything(ctx context.Context, userID string) (bool, error)
+}
+
 // canManageAnything reports whether the caller is an organizer, a sysadmin,
 // or the creator or a current manager of any group buy or event.
-func (s *UserService) canManageAnything(ctx context.Context, userID string, role user.Role) (bool, error) {
+func canManageAnything(ctx context.Context, m managesAnythingChecker, userID string, role user.Role) (bool, error) {
 	if user.CanManageAnything(role) {
 		return true, nil
 	}
-	return s.management.ManagesAnything(ctx, userID)
+	return m.ManagesAnything(ctx, userID)
+}
+
+func (s *UserService) canManageAnything(ctx context.Context, userID string, role user.Role) (bool, error) {
+	return canManageAnything(ctx, s.management, userID, role)
 }
 
 // requireManager fails unless the caller may manage anything (TK-04).

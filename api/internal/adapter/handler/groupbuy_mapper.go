@@ -6,7 +6,6 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -300,54 +299,38 @@ func fromProtoProductItem(p *v1.ProductInput) service.ProductInput {
 	return in
 }
 
-func toProtoCategory(c *groupbuy.Category) *v1.Category {
-	if c == nil {
-		return nil
-	}
-	return &v1.Category{
-		Id:        c.ID,
-		Name:      c.Name,
-		SpecNames: c.SpecNames,
-	}
-}
-
-func toProtoPriceTemplate(pt *groupbuy.PriceTemplate) *v1.PriceTemplate {
-	if pt == nil {
-		return nil
-	}
-	var rc *v1.RoundingConfig
-	if pt.Rounding != nil {
-		rc = &v1.RoundingConfig{
-			Method: toProtoRoundingMethod(pt.Rounding.Method),
-			Digit:  safeIntToInt32(pt.Rounding.Digit),
-		}
-	}
-	return &v1.PriceTemplate{
-		Id:             pt.ID,
-		Name:           pt.Name,
-		SourceCurrency: pt.SourceCurrency,
-		ExchangeRate:   pt.ExchangeRate.String(),
-		RoundingConfig: rc,
+func toProtoRateRoundingTemplate(t *groupbuy.RateRoundingTemplate) *v1.RateRoundingTemplate {
+	return &v1.RateRoundingTemplate{
+		Id:             t.ID,
+		Name:           t.Name,
+		SourceCurrency: t.SourceCurrency,
+		ExchangeRate:   t.ExchangeRate.String(),
+		Rounding:       toProtoRounding(&t.Rounding),
 	}
 }
 
-func fromProtoRoundingConfig(rc *v1.RoundingConfig) *groupbuy.RoundingConfig {
-	if rc == nil {
-		return nil
+// fromProtoRateRoundingTemplate passes the template to the service as sent;
+// the service checks it (A-2).
+func fromProtoRateRoundingTemplate(t *v1.RateRoundingTemplate) service.RateRoundingTemplateInput {
+	if t == nil {
+		return service.RateRoundingTemplateInput{}
 	}
-	return &groupbuy.RoundingConfig{
-		Method: groupbuy.RoundingMethod(rc.Method),
-		Digit:  int(rc.Digit),
+	in := service.RateRoundingTemplateInput{Name: t.Name, SourceCurrency: t.SourceCurrency, ExchangeRate: t.ExchangeRate}
+	if t.Rounding != nil {
+		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(t.Rounding.Method), Digit: int(t.Rounding.Digit)}
 	}
+	return in
 }
 
-// optionalRate parses a rate where empty means "unchanged": it gives zero.
-func optionalRate(s string) (decimal.Decimal, error) {
-	rate, err := money.ParseOptionalRate("exchange_rate", s)
-	if err != nil || rate == nil {
-		return decimal.Decimal{}, err
+func toProtoSpecTemplate(t *groupbuy.SpecTemplate) *v1.SpecTemplate {
+	return &v1.SpecTemplate{Id: t.ID, Name: t.Name, SpecNames: t.SpecNames}
+}
+
+func fromProtoSpecTemplate(t *v1.SpecTemplate) service.SpecTemplateInput {
+	if t == nil {
+		return service.SpecTemplateInput{}
 	}
-	return *rate, nil
+	return service.SpecTemplateInput{Name: t.Name, SpecNames: t.SpecNames}
 }
 
 // rateString writes an optional rate; nil (inherited) is the empty string.

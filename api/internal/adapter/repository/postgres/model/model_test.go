@@ -179,66 +179,34 @@ func TestProductModel_InheritedRateAndRoundingAreNull(t *testing.T) {
 	assert.Equal(t, &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}, back.Rounding)
 }
 
-func TestCategoryModel_Conversion(t *testing.T) {
-	cat := &groupbuy.Category{
-		ID:        "cat1",
-		Name:      "Electronics",
-		SpecNames: []string{"Color", "Size"},
-	}
-
-	m := FromDomainCategory(cat)
-	assert.Equal(t, cat.ID, m.ID)
-	assert.Equal(t, cat.Name, m.Name)
-	assert.Equal(t, cat.SpecNames, []string(m.SpecNames))
-
-	converted := m.ToDomain()
-	assert.Equal(t, cat.ID, converted.ID)
-	assert.Equal(t, cat.Name, converted.Name)
-	assert.Equal(t, cat.SpecNames, converted.SpecNames)
-}
-
-func TestPriceTemplateModel_Conversion(t *testing.T) {
-	pt := &groupbuy.PriceTemplate{
-		ID:             "pt1",
+func TestRateRoundingTemplateModel_Conversion(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tpl := &groupbuy.RateRoundingTemplate{
+		ID:             "t1",
 		Name:           "JPY Template",
 		SourceCurrency: "JPY",
 		ExchangeRate:   decimal.RequireFromString("0.22"),
-		Rounding:       &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 0},
+		Rounding:       groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 3},
+		CreatedAt:      at,
 	}
 
-	m := FromDomainPriceTemplate(pt)
-	assert.Equal(t, pt.ID, m.ID)
-	assert.Equal(t, pt.Name, m.Name)
-	assert.Equal(t, pt.SourceCurrency, m.SourceCurrency)
-	assert.Equal(t, pt.ExchangeRate, m.ExchangeRate)
-	assert.Equal(t, int(groupbuy.RoundingMethodRound), m.RoundingMethod)
-	assert.Equal(t, 0, m.RoundingDigit)
+	m := FromDomainRateRoundingTemplate(tpl)
+	assert.Equal(t, "round", m.RoundingMethod)
+	assert.Equal(t, 3, m.RoundingDigit)
+	assert.Equal(t, "rate_rounding_templates", m.TableName())
 
-	converted := m.ToDomain()
-	assert.Equal(t, pt.ID, converted.ID)
-	assert.Equal(t, pt.Name, converted.Name)
-	assert.Equal(t, pt.ExchangeRate, converted.ExchangeRate)
-	assert.Equal(t, pt.Rounding.Method, converted.Rounding.Method)
-	assert.Equal(t, pt.Rounding.Digit, converted.Rounding.Digit)
+	assert.Equal(t, tpl, m.ToDomain())
 }
 
-func TestPriceTemplateModel_NilHandling(t *testing.T) {
-	assert.Nil(t, FromDomainPriceTemplate(nil))
+func TestSpecTemplateModel_Conversion(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tpl := &groupbuy.SpecTemplate{ID: "t2", Name: "Shoes", SpecNames: []string{"39", "40"}, CreatedAt: at}
 
-	var m *PriceTemplate
-	assert.Nil(t, m.ToDomain())
-}
+	m := FromDomainSpecTemplate(tpl)
+	assert.Equal(t, []string{"39", "40"}, []string(m.SpecNames))
+	assert.Equal(t, "spec_templates", m.TableName())
 
-func TestPriceTemplateModel_NilRounding(t *testing.T) {
-	pt := &groupbuy.PriceTemplate{
-		ID:             "pt2",
-		Name:           "No Rounding",
-		SourceCurrency: "USD",
-		ExchangeRate:   decimal.RequireFromString("31.5"),
-	}
-	m := FromDomainPriceTemplate(pt)
-	assert.Equal(t, 0, m.RoundingMethod)
-	assert.Equal(t, 0, m.RoundingDigit)
+	assert.Equal(t, tpl, m.ToDomain())
 }
 
 func TestOrderModel_Conversion(t *testing.T) {

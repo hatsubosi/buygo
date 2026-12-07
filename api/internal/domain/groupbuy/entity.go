@@ -457,14 +457,19 @@ type Repository interface {
 	// does not exist.
 	DeleteProduct(ctx context.Context, productID string, check func(tx ProductTx, gb *GroupBuy, current *Product) error) error
 
-	// Category
-	CreateCategory(ctx context.Context, c *Category) error
-	ListCategories(ctx context.Context) ([]*Category, error)
+	// Templates (PR-09, PR-10). Lists are oldest first. Update and Delete
+	// give domainerr.ErrNotFound when the template does not exist.
+	ListRateRoundingTemplates(ctx context.Context) ([]*RateRoundingTemplate, error)
+	CreateRateRoundingTemplate(ctx context.Context, t *RateRoundingTemplate) error
+	UpdateRateRoundingTemplate(ctx context.Context, t *RateRoundingTemplate) error
+	DeleteRateRoundingTemplate(ctx context.Context, id string) error
+	ListSpecTemplates(ctx context.Context) ([]*SpecTemplate, error)
+	CreateSpecTemplate(ctx context.Context, t *SpecTemplate) error
+	UpdateSpecTemplate(ctx context.Context, t *SpecTemplate) error
+	DeleteSpecTemplate(ctx context.Context, id string) error
 
-	// PriceTemplate
-	CreatePriceTemplate(ctx context.Context, pt *PriceTemplate) error
-	ListPriceTemplates(ctx context.Context) ([]*PriceTemplate, error)
-	GetPriceTemplate(ctx context.Context, id string) (*PriceTemplate, error)
-	UpdatePriceTemplate(ctx context.Context, pt *PriceTemplate) error
-	DeletePriceTemplate(ctx context.Context, id string) error
+	// ManagesAnything reports whether the user is the creator or a current
+	// manager of any group buy or event (the same answer as
+	// user.ManagementRepository).
+	ManagesAnything(ctx context.Context, userID string) (bool, error)
 }

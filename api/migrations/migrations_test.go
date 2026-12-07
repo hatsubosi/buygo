@@ -70,11 +70,11 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	discount := &model.DiscountRule{ID: testid.ID("d-1"), EventID: event.ID, MinQuantity: 2, MinDistinctItems: 1, DiscountAmount: 100}
 	registration := &model.Registration{ID: testid.ID("r-1"), EventID: event.ID, UserID: user.ID, Status: 1, PaymentStatus: 2, ContactInfo: "c", Notes: "n", TotalAmount: 900, DiscountApplied: 100}
 	registrationItem := &model.RegistrationItem{ID: testid.ID("ri-1"), RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2}
-	category := &model.Category{ID: testid.ID("c-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}}
-	template := &model.PriceTemplate{ID: testid.ID("pt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: decimal.RequireFromString("0.23"), RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
+	rateTemplate := &model.RateRoundingTemplate{ID: testid.ID("rt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: decimal.RequireFromString("0.23"), RoundingMethod: "floor", RoundingDigit: 0, CreatedAt: at}
+	specTemplate := &model.SpecTemplate{ID: testid.ID("st-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}, CreatedAt: at}
 
 	// Parents before children, so the foreign keys are satisfied.
-	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, category, template} {
+	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, rateTemplate, specTemplate} {
 		require.NoError(t, db.Create(row).Error, "insert %T", row)
 	}
 
@@ -90,8 +90,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	roundTrip(t, db, discount, discount.ID)
 	roundTrip(t, db, registration, registration.ID)
 	roundTrip(t, db, registrationItem, registrationItem.ID)
-	roundTrip(t, db, category, category.ID)
-	roundTrip(t, db, template, template.ID)
+	roundTrip(t, db, rateTemplate, rateTemplate.ID)
+	roundTrip(t, db, specTemplate, specTemplate.ID)
 
 	// The two many-to-many join tables.
 	require.NoError(t, db.Model(groupBuy).Association("Managers").Append(manager))

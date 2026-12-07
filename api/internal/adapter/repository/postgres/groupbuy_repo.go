@@ -465,23 +465,3 @@ func (r *GroupBuyRepository) ListInvites(ctx context.Context, groupBuyID string,
 	}
 	return res, nil
 }
-
-// Category Methods
-
-func (r *GroupBuyRepository) CreateCategory(ctx context.Context, c *groupbuy.Category) error {
-	m := model.FromDomainCategory(c)
-	return r.db.WithContext(ctx).Create(m).Error
-}
-
-func (r *GroupBuyRepository) ListCategories(ctx context.Context) ([]*groupbuy.Category, error) {
-	var models []*model.Category
-	if err := r.db.WithContext(ctx).Find(&models).Error; err != nil {
-		return nil, err
-	}
-
-	var res []*groupbuy.Category
-	for _, m := range models {
-		res = append(res, m.ToDomain())
-	}
-	return res, nil
-}

@@ -69,24 +69,6 @@ export const routes: Routes = [
         ...RECHECK_ON_ROLE_CHANGE,
       },
       {
-        path: 'admin/categories',
-        loadComponent: () =>
-          import('./features/admin/category-management/category-management.component').then(
-            (m) => m.CategoryManagementComponent,
-          ),
-        canActivate: [authGuard, adminGuard],
-        ...RECHECK_ON_ROLE_CHANGE,
-      },
-      {
-        path: 'admin/price-templates',
-        loadComponent: () =>
-          import('./features/admin/price-template/price-template.component').then(
-            (m) => m.PriceTemplateComponent,
-          ),
-        canActivate: [authGuard, adminGuard],
-        ...RECHECK_ON_ROLE_CHANGE,
-      },
-      {
         path: 'me',
         loadComponent: () =>
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),

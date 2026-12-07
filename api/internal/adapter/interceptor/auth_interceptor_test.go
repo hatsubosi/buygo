@@ -39,15 +39,15 @@ const day = 24 * time.Hour
 // testEnv is a real HTTP server running the existing Connect handlers behind
 // the auth interceptor, on the test database, with a fixed clock.
 type testEnv struct {
-	db         *gorm.DB
-	clk        *clock.Fake
-	svc        *service.SessionService
-	users      user.Repository
-	categories int
-	sessions   user.SessionRepository
-	tokens     user.AccessTokenRepository
-	gb         buygov1connect.GroupBuyServiceClient
-	userc      buygov1connect.UserServiceClient
+	db        *gorm.DB
+	clk       *clock.Fake
+	svc       *service.SessionService
+	users     user.Repository
+	templates int
+	sessions  user.SessionRepository
+	tokens    user.AccessTokenRepository
+	gb        buygov1connect.GroupBuyServiceClient
+	userc     buygov1connect.UserServiceClient
 }
 
 func newEnv(t *testing.T) *testEnv {
@@ -137,12 +137,14 @@ func (e *testEnv) createGroupBuy(c creds) (*v1.GroupBuy, result) {
 	return resp.Msg.GroupBuy, newResult(resp.Header(), nil)
 }
 
-// adminOnly calls an "Admin only" RPC (CreateCategory).
+// adminOnly calls an "Admin only" RPC (CreateSpecTemplate).
 func (e *testEnv) adminOnly(c creds) result {
-	e.categories++
-	req := connect.NewRequest(&v1.CreateCategoryRequest{Name: "category-" + strconv.Itoa(e.categories)})
+	e.templates++
+	req := connect.NewRequest(&v1.CreateSpecTemplateRequest{Template: &v1.SpecTemplate{
+		Name: "template-" + strconv.Itoa(e.templates), SpecNames: []string{"S"},
+	}})
 	c.apply(req.Header())
-	resp, err := e.gb.CreateCategory(context.Background(), req)
+	resp, err := e.gb.CreateSpecTemplate(context.Background(), req)
 	if err != nil {
 		return newResult(nil, err)
 	}
