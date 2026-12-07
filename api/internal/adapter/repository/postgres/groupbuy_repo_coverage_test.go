@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 	"github.com/stretchr/testify/assert"
@@ -436,9 +436,9 @@ func TestGroupBuyRepository_NotFound(t *testing.T) {
 
 	// GetByID non-existent
 	_, err := repo.GetByID(ctx, testid.ID("does-not-exist"))
-	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 
 	// GetOrder non-existent
 	_, err = repo.GetOrder(ctx, testid.ID("no-such-order"))
-	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 }

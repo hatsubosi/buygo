@@ -1,0 +1,75 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+)
+
+// pgUniqueViolation is the PostgreSQL error code for a UNIQUE conflict.
+const pgUniqueViolation = "23505"
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation
+}
+
+type IdentityRepository struct {
+	db *gorm.DB
+}
+
+func NewIdentityRepository(db *gorm.DB) *IdentityRepository {
+	return &IdentityRepository{db: db}
+}
+
+var _ user.IdentityRepository = (*IdentityRepository)(nil)
+
+// Create stores the identity as given: the caller supplies ID and CreatedAt.
+func (r *IdentityRepository) Create(ctx context.Context, i *user.Identity) error {
+	err := r.db.WithContext(ctx).Create(model.FromDomainIdentity(i)).Error
+	if isUniqueViolation(err) {
+		return user.ErrIdentityExists
+	}
+	return err
+}
+
+func (r *IdentityRepository) GetByProviderSubject(ctx context.Context, provider user.Provider, subject string) (*user.Identity, error) {
+	var m model.UserIdentity
+	err := r.db.WithContext(ctx).First(&m, "provider = ? AND subject = ?", string(provider), subject).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, domainerr.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return m.ToDomain(), nil
+}
+
+func (r *IdentityRepository) ListByUser(ctx context.Context, userID string) ([]*user.Identity, error) {
+	var ms []model.UserIdentity
+	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at, id").Find(&ms).Error; err != nil {
+		return nil, err
+	}
+	res := make([]*user.Identity, 0, len(ms))
+	for i := range ms {
+		res = append(res, ms[i].ToDomain())
+	}
+	return res, nil
+}
+
+func (r *IdentityRepository) Delete(ctx context.Context, userID string, provider user.Provider) error {
+	res := r.db.WithContext(ctx).Where("user_id = ? AND provider = ?", userID, string(provider)).Delete(&model.UserIdentity{})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return domainerr.ErrNotFound
+	}
+	return nil
+}
