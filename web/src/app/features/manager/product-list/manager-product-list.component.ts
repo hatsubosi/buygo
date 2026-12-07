@@ -2,8 +2,8 @@ import { Component, inject, input, effect, signal, ChangeDetectionStrategy } fro
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 
 @Component({
   selector: 'app-manager-product-list',

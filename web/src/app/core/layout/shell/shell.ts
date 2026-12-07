@@ -1,0 +1,97 @@
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import type { ConnectedPosition } from '@angular/cdk/overlay';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
+import { AuthService } from '../../auth/auth.service';
+import { UiButton } from '../../../shared/ui/button/button';
+import { avatarInitial, navItems } from './nav-items';
+
+/** Route data key: set `{ bottomNav: false }` on sub-pages that have a back link instead. */
+export const BOTTOM_NAV_DATA_KEY = 'bottomNav';
+
+const MENU_POSITION: ConnectedPosition[] = [
+  { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 8 },
+];
+
+/**
+ * The page frame (frontend.md「導覽列」, design README「共用外框」): top nav
+ * on desktop, fixed bottom nav on phones. While the session check is still
+ * running the nav keeps its place but shows no items (no guest flash).
+ */
+@Component({
+  selector: 'app-shell',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    CdkMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
+    UiButton,
+  ],
+  templateUrl: './shell.html',
+  styleUrl: './shell.css',
+})
+export class Shell {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected readonly menuPosition = MENU_POSITION;
+  protected readonly loading = this.auth.isLoading;
+  protected readonly user = this.auth.user;
+  protected readonly desktopItems = computed(() => navItems(this.user(), 'desktop'));
+  protected readonly mobileItems = computed(() => navItems(this.user(), 'mobile'));
+  protected readonly initial = computed(() => avatarInitial(this.user()?.name ?? ''));
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+      startWith(this.router.url),
+    ),
+    { requireSync: true },
+  );
+
+  protected readonly showBottomNav = computed(() => {
+    this.url();
+    let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    while (route) {
+      if (route.data[BOTTOM_NAV_DATA_KEY] === false) return false;
+      route = route.firstChild;
+    }
+    return true;
+  });
+
+  constructor() {
+    // The toast host (outside the shell) sits above the bottom nav while it shows.
+    const body = inject(DOCUMENT).body;
+    effect(() => body.classList.toggle('has-bottom-nav', this.showBottomNav()));
+    inject(DestroyRef).onDestroy(() => body.classList.remove('has-bottom-nav'));
+  }
+
+  protected loginQuery(): { returnUrl: string } {
+    return { returnUrl: this.url() };
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+  }
+}

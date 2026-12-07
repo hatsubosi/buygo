@@ -11,9 +11,9 @@ import { RouterLink } from '@angular/router';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { EventService } from '../../../core/event/event.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { UiCardComponent } from '../../../shared/ui/ui-card/ui-card.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
+import { UiCardComponent } from '../../../shared/legacy/ui-card/ui-card.component';
 import { PaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { RegistrationStatus } from '../../../core/api/gen/buygo/v1/event_pb';
 import {

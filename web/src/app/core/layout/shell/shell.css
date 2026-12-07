@@ -1,0 +1,173 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+/* Desktop top nav: scrolls away with the page (not fixed). */
+.top {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 20px 24px 0;
+}
+
+.top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+
+.logo {
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+}
+
+.logo:hover {
+  color: var(--accent-hover);
+}
+
+.top-items {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.top-item {
+  padding: 10px 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.top-item:hover {
+  color: var(--text);
+}
+
+.top-item.active {
+  border-bottom: 2px solid var(--accent);
+  font-weight: 700;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--line);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.login {
+  margin-left: 8px;
+}
+
+.avatar-menu {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.menu-name,
+.menu-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.menu-name {
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.menu-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-row:hover,
+.menu-row:focus {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.menu-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.menu-row.logout,
+.menu-row.logout:hover {
+  color: var(--danger-text);
+}
+
+/* Phone bottom nav: fixed, items share the width equally, text only. */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: none;
+  box-sizing: border-box;
+  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  padding: 6px 6px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+  text-align: center;
+}
+
+.bottom-item {
+  padding: 13px 0;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.bottom-item:hover {
+  color: var(--text-muted);
+}
+
+.bottom-item.active {
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .top {
+    display: none;
+  }
+
+  .bottom-nav {
+    display: grid;
+  }
+
+  /* The last element must not end up under the bottom nav. */
+  .content--bottom-nav {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+}

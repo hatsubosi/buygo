@@ -1,0 +1,55 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { UiField, UiInput } from './field';
+
+@Component({
+  imports: [UiField, UiInput],
+  template: `
+    <ui-field label="手機" [hint]="hint()" [error]="error()" [optional]="optional()">
+      <input uiInput />
+    </ui-field>
+  `,
+})
+class Host {
+  readonly hint = signal('09 開頭的 10 碼');
+  readonly error = signal('');
+  readonly optional = signal(false);
+}
+
+describe('UiField', () => {
+  function setup() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, host: fixture.componentInstance, el, input: el.querySelector('input')! };
+  }
+
+  it('wraps the control in its label and links the hint', () => {
+    const { el, input } = setup();
+    expect(input.closest('label')?.textContent).toContain('手機');
+    const hint = el.querySelector('.ui-field__hint')!;
+    expect(hint.textContent).toContain('09 開頭的 10 碼');
+    expect(input.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('replaces the hint with the error and marks the control invalid', () => {
+    const { fixture, host, el, input } = setup();
+    host.error.set('手機號碼格式不對');
+    fixture.detectChanges();
+    expect(el.querySelector('.ui-field__hint')).toBeNull();
+    const error = el.querySelector('.ui-field__error')!;
+    expect(error.textContent).toContain('手機號碼格式不對');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe(error.id);
+  });
+
+  it('adds （選填） to optional labels and nothing to required ones', () => {
+    const { fixture, host, el } = setup();
+    expect(el.querySelector('.ui-field__name')?.textContent).not.toContain('選填');
+    expect(el.textContent).not.toContain('*');
+    host.optional.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('.ui-field__name')?.textContent).toContain('（選填）');
+  });
+});

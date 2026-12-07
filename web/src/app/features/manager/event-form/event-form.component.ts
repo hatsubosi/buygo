@@ -10,12 +10,12 @@ import {
 import { DatePipe } from '@angular/common';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
-import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
+import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
 import { ManagerSelectorComponent } from '../components/manager-selector/manager-selector.component';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { EventService } from '../../../core/event/event.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { Event } from '../../../core/api/gen/buygo/v1/event_pb';
 
 @Component({

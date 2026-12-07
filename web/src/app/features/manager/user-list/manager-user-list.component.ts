@@ -1,10 +1,10 @@
 import { Component, inject, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
-import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
+import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
+import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
 import { User, UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 
 @Component({

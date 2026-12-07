@@ -1,0 +1,89 @@
+import { KeyValuePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { UiButton } from '../../../shared/ui/button/button';
+import { UiChoice } from '../../../shared/ui/choice/choice';
+import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
+import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
+import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
+import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
+import { UiStatusStrip } from '../../../shared/ui/status-strip/status-strip';
+import { UiStepper } from '../../../shared/ui/stepper/stepper';
+import { STATUS_TONES, UiTag } from '../../../shared/ui/tag/tag';
+import { UiToastService } from '../../../shared/ui/toast/toast.service';
+import { DemoConfirmDialog, DemoFormDialog, DemoSheet, DemoWideDialog } from './demo-dialogs';
+
+const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
+  product: '商品狀態',
+  payment: '付款狀態',
+  attendance: '出席',
+  groupBuy: '團購狀態',
+  announcement: '公告',
+  cost: '費用',
+};
+
+/**
+ * /dev/ui — every shared/ui component with its variants and states, for
+ * development and screenshots. Not routed in production builds.
+ */
+@Component({
+  selector: 'app-ui-showcase',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    KeyValuePipe,
+    UiButton,
+    UiChoice,
+    UiField,
+    UiInput,
+    UiSegmented,
+    UiSkeleton,
+    UiEmpty,
+    UiLoadError,
+    UiNotFound,
+    UiStatusStrip,
+    UiStepper,
+    UiTag,
+  ],
+  templateUrl: './ui-showcase.html',
+  styleUrl: './ui-showcase.css',
+})
+export class UiShowcase {
+  private readonly dialog = inject(UiDialog);
+  protected readonly toasts = inject(UiToastService);
+
+  protected readonly variants = ['primary', 'secondary', 'text', 'danger'] as const;
+  protected readonly variantNames = {
+    primary: '主要',
+    secondary: '次要',
+    text: '文字',
+    danger: '危險',
+  };
+  protected readonly statusGroups = STATUS_TONES;
+  protected readonly groupTitles = GROUP_TITLES;
+  protected readonly keepOrder = (): number => 0;
+
+  protected readonly payMethods: UiSegment<'cash' | 'transfer'>[] = [
+    { value: 'cash', label: '現金' },
+    { value: 'transfer', label: '轉帳' },
+  ];
+  protected readonly payMethod = signal<'cash' | 'transfer'>('cash');
+  protected readonly qtyNormal = signal(1);
+  protected readonly qtyMin = signal(0);
+  protected readonly qtyMax = signal(2);
+  protected readonly showSkeleton = signal(true);
+
+  protected openDialog(size: UiDialogSize): void {
+    if (size === 'confirm') this.dialog.open(DemoConfirmDialog, { size });
+    else if (size === 'form') this.dialog.open(DemoFormDialog, { size });
+    else this.dialog.open(DemoWideDialog, { size });
+  }
+
+  protected openSheet(): void {
+    this.dialog.open(DemoSheet, { sheet: true });
+  }
+
+  protected reloadSkeleton(): void {
+    this.showSkeleton.set(false);
+    queueMicrotask(() => this.showSkeleton.set(true));
+  }
+}

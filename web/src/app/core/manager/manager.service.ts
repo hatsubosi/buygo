@@ -5,7 +5,7 @@ import { TransportToken } from '../providers/transport.token';
 import { GroupBuyService as GroupBuyServiceDef } from '../api/gen/buygo/v1/groupbuy_pb';
 import { Order, PaymentStatus, OrderSchema } from '../api/gen/buygo/v1/groupbuy_pb';
 import { withLoading } from '../utils/with-loading';
-import { ToastService } from '../../shared/ui/ui-toast/toast.service';
+import { ToastService } from '../../shared/legacy/ui-toast/toast.service';
 
 @Injectable({ providedIn: 'root' })
 export class ManagerService {

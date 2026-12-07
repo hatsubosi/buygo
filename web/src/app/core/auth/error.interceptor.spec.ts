@@ -3,7 +3,7 @@ import { ConnectError, Code } from '@connectrpc/connect';
 import { errorInterceptor } from './error.interceptor';
 import { AuthService } from './auth.service';
 import { Router } from '@angular/router';
-import { ToastService } from '../../shared/ui/ui-toast/toast.service';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
 
 describe('errorInterceptor', () => {
   const createMocks = () => {
@@ -12,7 +12,7 @@ describe('errorInterceptor', () => {
       navigate: vi.fn(),
       url: '/current-page',
     } as any as Router;
-    const toast = { show: vi.fn() } as any as ToastService;
+    const toast = { error: vi.fn() } as any as UiToastService;
     const req = { header: new Headers(), url: 'http://test/api' };
     return { authService, router, toast, req };
   };
@@ -27,7 +27,7 @@ describe('errorInterceptor', () => {
 
     expect(result).toBe(expectedResponse);
     expect(authService.logout).not.toHaveBeenCalled();
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('should logout and redirect on Unauthenticated error', async () => {
@@ -42,7 +42,7 @@ describe('errorInterceptor', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { returnUrl: '/current-page' },
     });
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('should show toast for NotFound error', async () => {
@@ -53,7 +53,7 @@ describe('errorInterceptor', () => {
 
     await expect(interceptor(next)(req as never)).rejects.toThrow(error);
 
-    expect(toast.show).toHaveBeenCalledWith('Resource not found', 'error');
+    expect(toast.error).toHaveBeenCalledWith('Resource not found');
     expect(authService.logout).not.toHaveBeenCalled();
   });
 
@@ -65,7 +65,7 @@ describe('errorInterceptor', () => {
 
     await expect(interceptor(next)(req as never)).rejects.toThrow(error);
 
-    expect(toast.show).toHaveBeenCalledWith('Access denied', 'error');
+    expect(toast.error).toHaveBeenCalledWith('Access denied');
   });
 
   it('should show toast for Internal error', async () => {
@@ -76,7 +76,7 @@ describe('errorInterceptor', () => {
 
     await expect(interceptor(next)(req as never)).rejects.toThrow(error);
 
-    expect(toast.show).toHaveBeenCalledWith('Server error, please try again', 'error');
+    expect(toast.error).toHaveBeenCalledWith('Server error, please try again');
   });
 
   it('should show toast for Unavailable error', async () => {
@@ -87,7 +87,7 @@ describe('errorInterceptor', () => {
 
     await expect(interceptor(next)(req as never)).rejects.toThrow(error);
 
-    expect(toast.show).toHaveBeenCalledWith('Service unavailable, please try again later', 'error');
+    expect(toast.error).toHaveBeenCalledWith('Service unavailable, please try again later');
   });
 
   it('should use error message as fallback for unmapped error codes', async () => {
@@ -98,10 +98,7 @@ describe('errorInterceptor', () => {
 
     await expect(interceptor(next)(req as never)).rejects.toThrow(error);
 
-    expect(toast.show).toHaveBeenCalledWith(
-      expect.stringContaining('custom error message'),
-      'error',
-    );
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('custom error message'));
   });
 
   it('should rethrow non-ConnectError without toast or logout', async () => {
@@ -113,6 +110,6 @@ describe('errorInterceptor', () => {
     await expect(interceptor(next)(req as never)).rejects.toThrow('network failure');
 
     expect(authService.logout).not.toHaveBeenCalled();
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

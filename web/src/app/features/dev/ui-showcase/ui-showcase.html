@@ -1,0 +1,141 @@
+<div class="page">
+  <h1>元件總覽</h1>
+
+  <section>
+    <h2>按鈕</h2>
+    <div class="matrix">
+      <span></span>
+      <span class="label">一般</span>
+      <span class="label">停用</span>
+      <span class="label">送出中</span>
+      @for (v of variants; track v) {
+        <span class="row-label">{{ variantNames[v] }}</span>
+        <span><button [uiButton]="v">儲存</button></span>
+        <span><button [uiButton]="v" disabled>儲存</button></span>
+        <span><button [uiButton]="v" submitting>儲存</button></span>
+      }
+    </div>
+    <p class="note">滑過與鍵盤焦點請直接用滑鼠與 Tab 鍵看。</p>
+    <div class="stack narrow">
+      <span class="label">手機頁面主要按鈕（48px，電腦 44px）</span>
+      <button uiButton="primary" size="page">下一步</button>
+      <span class="label">連結外觀的按鈕</span>
+      <a uiButton="secondary" href="#">回首頁</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>文字輸入與選擇</h2>
+    <div class="cards">
+      <ui-field label="一般"><input uiInput value="王小明" /></ui-field>
+      <ui-field label="焦點"><input uiInput class="demo-focus" value="王小明" /></ui-field>
+      <ui-field label="錯誤" error="手機號碼要是 09 開頭的 10 碼">
+        <input uiInput value="0912" />
+      </ui-field>
+      <ui-field label="停用"><input uiInput value="王小明" disabled /></ui-field>
+      <ui-field label="備註" optional hint="給團主看的話，例如取貨時間">
+        <input uiInput />
+      </ui-field>
+      <ui-field label="選擇（原生 select）">
+        <select uiInput>
+          <option>7-11 店到店</option>
+          <option>宅配</option>
+        </select>
+      </ui-field>
+      <ui-field label="選擇：停用">
+        <select uiInput disabled>
+          <option>7-11 店到店</option>
+        </select>
+      </ui-field>
+      <ui-field label="多行文字" optional>
+        <textarea uiInput></textarea>
+      </ui-field>
+    </div>
+  </section>
+
+  <section>
+    <h2>核取、單選、分段切換、數量加減</h2>
+    <div class="cards">
+      <div>
+        <ui-choice><input type="checkbox" />我已閱讀注意事項</ui-choice>
+        <ui-choice><input type="checkbox" checked />同意並開始選商品</ui-choice>
+        <ui-choice><input type="checkbox" disabled />停用</ui-choice>
+      </div>
+      <div>
+        <ui-choice><input type="radio" name="demo-ship" checked />店到店</ui-choice>
+        <ui-choice><input type="radio" name="demo-ship" />宅配</ui-choice>
+      </div>
+      <div class="stack">
+        <span class="label">分段切換</span>
+        <ui-segmented label="付款方式" [options]="payMethods" [(value)]="payMethod" />
+      </div>
+      <div class="stack">
+        <span class="label">數量：一般</span>
+        <ui-stepper [(value)]="qtyNormal" [max]="5" />
+        <span class="label">到下限</span>
+        <ui-stepper [(value)]="qtyMin" [max]="5" />
+        <span class="label">到上限</span>
+        <ui-stepper [(value)]="qtyMax" [max]="2" maxReason="每人限購 2" />
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>狀態標籤</h2>
+    <div class="cards">
+      @for (group of statusGroups | keyvalue: keepOrder; track group.key) {
+        <div class="tag-group">
+          <span class="label">{{ groupTitles[group.key] }}</span>
+          <div class="tags">
+            @for (status of group.value | keyvalue: keepOrder; track status.key) {
+              <ui-tag [tone]="status.value">{{ status.key }}</ui-tag>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2>狀態提示區塊</h2>
+    <div class="strips">
+      <ui-status-strip state="open" headline="還有 15 天" deadline="11/30（一）23:59" />
+      <ui-status-strip state="closing" headline="剩 5 小時 12 分" deadline="今天 23:59" />
+      <ui-status-strip state="closed" headline="無法再下單" deadline="10/31（六）23:59" />
+    </div>
+  </section>
+
+  <section>
+    <h2>提示訊息、對話框、底部面板</h2>
+    <div class="row">
+      <button uiButton="secondary" (click)="toasts.show('已儲存')">一般提示訊息</button>
+      <button uiButton="secondary" (click)="toasts.error('連不上伺服器')">錯誤提示訊息</button>
+      <button uiButton="secondary" (click)="openDialog('confirm')">確認（480）</button>
+      <button uiButton="secondary" (click)="openDialog('form')">表單（640）</button>
+      <button uiButton="secondary" (click)="openDialog('wide')">寬（960）</button>
+      <button uiButton="secondary" (click)="openSheet()">底部面板（手機用）</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>載入中、沒有資料、出錯</h2>
+    <div class="row">
+      <button uiButton="text" (click)="reloadSkeleton()">重新顯示載入中（300 毫秒後出現）</button>
+    </div>
+    <div class="narrow">
+      @if (showSkeleton()) {
+        <ui-skeleton />
+      }
+    </div>
+    <div class="cards">
+      <ui-empty message="還沒有訂單">
+        <a uiButton="primary" href="#">去看開放中的團購</a>
+      </ui-empty>
+      <ui-empty message="沒有符合條件的訂單">
+        <button uiButton="secondary">清除篩選</button>
+      </ui-empty>
+      <ui-load-error reason="伺服器暫時無法回應" />
+      <ui-not-found message="找不到這個團購" />
+    </div>
+  </section>
+</div>

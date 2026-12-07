@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 
 @Component({
   selector: 'app-order-confirmation',

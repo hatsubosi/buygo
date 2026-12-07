@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { UiBtnComponent } from '../../shared/ui/ui-btn/ui-btn.component';
-import { UiContainerComponent } from '../../shared/ui/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../shared/legacy/ui-btn/ui-btn.component';
+import { UiContainerComponent } from '../../shared/legacy/ui-container/ui-container.component';
 
 @Component({
   selector: 'app-home',

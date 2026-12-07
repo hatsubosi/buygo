@@ -1,0 +1,120 @@
+.ui-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  max-height: 85vh;
+  padding: 20px;
+  border-radius: var(--radius-dialog);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.ui-dialog__title {
+  flex: none;
+  min-height: 28px;
+  margin: 0;
+  padding-right: 44px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.ui-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ui-dialog__body > p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.ui-dialog__error {
+  flex: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 13px;
+}
+
+.ui-dialog__footer {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.ui-dialog__footer:empty {
+  display: none;
+}
+
+.ui-dialog__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ui-dialog__close:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.ui-dialog__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Phones: equal-width buttons side by side. */
+@media (max-width: 767px) {
+  .ui-dialog__footer > * {
+    flex: 1;
+  }
+}
+
+/* Bottom sheet */
+.ui-dialog--sheet {
+  padding: 12px 20px max(34px, calc(12px + env(safe-area-inset-bottom)));
+  border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+}
+
+.ui-dialog__handle {
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-disabled);
+}
+
+.ui-dialog--sheet .ui-dialog__close {
+  top: 14px;
+}
+
+.ui-dialog--sheet .ui-dialog__footer {
+  position: sticky;
+  bottom: 0;
+  padding-top: 6px;
+}
+
+.ui-dialog--sheet .ui-dialog__footer > .ui-btn {
+  flex: 1;
+  height: 48px;
+}

@@ -1,0 +1,144 @@
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { UiIcon } from '../icon/icon';
+
+let nextStepperId = 0;
+
+/**
+ * Quantity stepper: minus, number, plus, each at least 44px. The number can be
+ * typed. At the lower limit minus is disabled; at the upper limit plus is
+ * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath.
+ */
+@Component({
+  selector: 'ui-stepper',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [UiIcon],
+  template: `
+    <div class="box">
+      <button
+        type="button"
+        class="step"
+        aria-label="減少"
+        [disabled]="disabled() || atMin()"
+        (click)="set(value() - 1)"
+      >
+        <ui-icon name="minus" />
+      </button>
+      <input
+        type="text"
+        inputmode="numeric"
+        class="num"
+        [attr.aria-label]="label()"
+        [attr.aria-describedby]="showReason() ? reasonId : null"
+        [value]="value()"
+        [disabled]="disabled()"
+        (change)="onTyped($event)"
+      />
+      <button
+        type="button"
+        class="step"
+        aria-label="增加"
+        [disabled]="disabled() || atMax()"
+        (click)="set(value() + 1)"
+      >
+        <ui-icon name="plus" />
+      </button>
+    </div>
+    @if (showReason()) {
+      <span class="reason" [id]="reasonId">{{ maxReason() }}</span>
+    }
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .box {
+      display: inline-flex;
+      align-items: center;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .step:disabled {
+      color: var(--text-disabled);
+      cursor: default;
+    }
+    .step:focus-visible,
+    .num:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .num {
+      box-sizing: border-box;
+      width: 52px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+    .num:disabled {
+      color: var(--text-disabled);
+    }
+    .reason {
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  `,
+})
+export class UiStepper {
+  readonly value = model(0);
+  readonly min = input(0);
+  /** No upper limit when null. */
+  readonly max = input<number | null>(null);
+  readonly maxReason = input('');
+  readonly label = input('數量');
+  readonly disabled = input(false);
+
+  protected readonly reasonId = `ui-stepper-reason-${nextStepperId++}`;
+  protected readonly atMin = computed(() => this.value() <= this.min());
+  protected readonly atMax = computed(() => {
+    const max = this.max();
+    return max !== null && this.value() >= max;
+  });
+  protected readonly showReason = computed(() => this.atMax() && !!this.maxReason());
+
+  protected set(next: number): void {
+    const max = this.max();
+    let clamped = Math.max(this.min(), next);
+    if (max !== null) clamped = Math.min(max, clamped);
+    this.value.set(clamped);
+  }
+
+  protected onTyped(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const typed = Number.parseInt(field.value.trim(), 10);
+    this.set(Number.isNaN(typed) ? this.value() : typed);
+    // The model may not change (e.g. typed above max), so write the shown value back.
+    field.value = String(this.value());
+  }
+}

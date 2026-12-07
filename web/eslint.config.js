@@ -45,6 +45,24 @@ module.exports = defineConfig([
     },
   },
   {
+    // Shared design-system components use the `ui` prefix (ui-dialog-frame,
+    // button[uiButton]); everything else keeps `app`.
+    files: ["src/app/shared/ui/**/*.ts"],
+    rules: {
+      "@angular-eslint/component-selector": [
+        "error",
+        [
+          { type: "element", prefix: "ui", style: "kebab-case" },
+          { type: "attribute", prefix: "ui", style: "camelCase" },
+        ],
+      ],
+      "@angular-eslint/directive-selector": [
+        "error",
+        { type: "attribute", prefix: "ui", style: "camelCase" },
+      ],
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       angular.configs.templateRecommended,

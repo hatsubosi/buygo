@@ -12,10 +12,10 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { Order, OrderItemStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
+import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
 
 @Component({
   selector: 'app-user-order-detail',

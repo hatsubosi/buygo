@@ -1,0 +1,54 @@
+/*
+ * Global rules the old pages (features/ before stage 6) still rely on.
+ * Element rules keep the specificity of a bare element selector (0,0,1):
+ * enough to beat Tailwind's preflight, which loads first, and too little to
+ * override any class-based rule in shared/ui. Delete this file when the last old page
+ * is redrawn.
+ */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+input:where(:not([type='checkbox'], [type='radio'])),
+select,
+textarea {
+  width: 100%;
+  padding: 0.75rem;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+}
+
+input:where(:focus),
+select:where(:focus),
+textarea:where(:focus) {
+  outline: none;
+  border-color: var(--accent);
+}

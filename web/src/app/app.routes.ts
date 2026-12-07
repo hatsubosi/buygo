@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
-import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
+import { Shell } from './core/layout/shell/shell';
 import { authGuard } from './core/auth/auth.guard';
 import { adminGuard, managerGuard } from './core/auth/role.guard';
+import { DEV_ROUTES } from './features/dev/dev.routes';
 
 export const routes: Routes = [
   {
@@ -11,7 +12,7 @@ export const routes: Routes = [
   },
   {
     path: '',
-    component: MainLayoutComponent,
+    component: Shell,
     children: [
       {
         path: '',
@@ -78,6 +79,8 @@ export const routes: Routes = [
         loadChildren: () => import('./features/user/user.routes').then((m) => m.USER_ROUTES),
         canActivate: [authGuard],
       },
+      // /dev/ui and other development pages; empty in production builds.
+      ...DEV_ROUTES,
     ],
   },
   { path: '**', redirectTo: '' },

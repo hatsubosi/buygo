@@ -13,10 +13,10 @@ import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ManagerService } from '../../../core/manager/manager.service';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
-import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
+import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
+import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
 import { CreateOrderItem, CreateOrderItemSchema } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   getPaymentStatusLabel as sharedGetPaymentStatusLabel,

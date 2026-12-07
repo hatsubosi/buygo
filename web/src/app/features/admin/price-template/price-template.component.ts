@@ -9,9 +9,9 @@ import {
   RoundingConfigSchema,
 } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
+import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
 
 @Component({
   selector: 'app-price-template',

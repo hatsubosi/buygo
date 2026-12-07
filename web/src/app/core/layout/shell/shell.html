@@ -1,0 +1,69 @@
+<header class="top">
+  <nav aria-label="主選單" class="top-nav">
+    <a routerLink="/" class="logo">BUYGO</a>
+    <span class="top-items">
+      @if (!loading()) {
+        @for (item of desktopItems(); track item.link) {
+          <a
+            class="top-item"
+            [routerLink]="item.link"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+            >{{ item.label }}</a
+          >
+        }
+        @if (user(); as u) {
+          <button
+            type="button"
+            class="avatar"
+            [attr.aria-label]="'個人選單：' + u.name"
+            [cdkMenuTriggerFor]="avatarMenu"
+            [cdkMenuPosition]="menuPosition"
+          >
+            {{ initial() }}
+          </button>
+        } @else {
+          <a uiButton="secondary" class="login" routerLink="/login" [queryParams]="loginQuery()"
+            >登入</a
+          >
+        }
+      }
+    </span>
+  </nav>
+</header>
+
+<main class="content" [class.content--bottom-nav]="showBottomNav()">
+  <router-outlet />
+</main>
+
+@if (showBottomNav()) {
+  <nav
+    aria-label="主要導覽"
+    class="bottom-nav"
+    [style.grid-template-columns]="'repeat(' + mobileItems().length + ', minmax(0, 1fr))'"
+  >
+    @if (!loading()) {
+      @for (item of mobileItems(); track item.link) {
+        <a
+          class="bottom-item"
+          [routerLink]="item.link"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: item.exact }"
+          >{{ item.label }}</a
+        >
+      }
+    }
+  </nav>
+}
+
+<ng-template #avatarMenu>
+  <div cdkMenu class="avatar-menu" [attr.aria-label]="user()?.name">
+    <div class="menu-name" role="none">{{ user()?.name }}</div>
+    <a cdkMenuItem class="menu-row" routerLink="/user">個人</a>
+    <button type="button" cdkMenuItem class="menu-row logout" (cdkMenuItemTriggered)="logout()">
+      登出
+    </button>
+  </div>
+</ng-template>

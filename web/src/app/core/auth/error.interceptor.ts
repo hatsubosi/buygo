@@ -1,7 +1,7 @@
 import { Interceptor, ConnectError, Code } from '@connectrpc/connect';
 import { AuthService } from './auth.service';
 import { Router } from '@angular/router';
-import { ToastService } from '../../shared/ui/ui-toast/toast.service';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
 
 const errorMessages: Partial<Record<Code, string>> = {
   [Code.NotFound]: 'Resource not found',
@@ -14,7 +14,7 @@ const errorMessages: Partial<Record<Code, string>> = {
 export const errorInterceptor = (
   authService: AuthService,
   router: Router,
-  toast: ToastService,
+  toast: UiToastService,
 ): Interceptor => {
   return (next) => async (req) => {
     try {
@@ -26,7 +26,7 @@ export const errorInterceptor = (
           router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
         } else {
           const msg = errorMessages[err.code] ?? err.message;
-          toast.show(msg, 'error');
+          toast.error(msg);
         }
       }
       throw err;

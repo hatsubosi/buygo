@@ -1,0 +1,48 @@
+/*
+ * Design tokens (wayfinder/impl/frontend.md「設計變數」). Components use only
+ * these variables, never literal colors. First version: one dark theme.
+ */
+:root {
+  --bg: #100e15;
+  --surface: #191622;
+  --surface-sunken: #15121d;
+  --line: #2c2740;
+  --text: #ebe8f3;
+  --text-muted: #a39db5;
+  --text-disabled: #6f6885;
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --on-accent: #170b33;
+  --selected: #211a3d;
+  --warn: #fbbf24;
+  --warn-bg: #2e2408;
+  --danger: #f87171;
+  --danger-bg: #3a1618;
+  --info: #7cc4ff;
+  --info-bg: #10243a;
+  --discord: #5865f2;
+  --line-brand: #4ade80;
+
+  /* Colors the table gives in its 用途 column rather than as variables. */
+  --danger-text: #fca5a5;
+  --on-discord: #ffffff;
+  --on-line-brand: #052e16;
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --cover-gradient: radial-gradient(120% 90% at 85% 10%, #6d4fd6 0%, #3a2a78 38%, #191622 100%);
+  --cover-gradient-warn: radial-gradient(120% 90% at 15% 0%, #7a5a1a 0%, #3b2d12 40%, #191622 100%);
+
+  --font-sans: 'Noto Sans TC', system-ui, sans-serif;
+
+  --radius-tag: 8px;
+  --radius-input: 10px;
+  --radius-button: 12px;
+  --radius-card: 14px;
+  --radius-dialog: 18px;
+  --radius-pill: 999px;
+
+  --touch-min: 44px;
+  --page-max: 1320px;
+  /* Phone bottom nav, without the safe-area inset (core/layout/shell). */
+  --bottom-nav-height: 66px;
+}

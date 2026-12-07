@@ -6,7 +6,7 @@ import { TransportToken } from './transport.token';
 import { AuthService } from '../auth/auth.service';
 import { authInterceptor } from '../auth/auth.interceptor';
 import { errorInterceptor } from '../auth/error.interceptor';
-import { ToastService } from '../../shared/ui/ui-toast/toast.service';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { environment } from '../../../environments/environment';
 
 export function provideTransport(): EnvironmentProviders {
@@ -16,7 +16,7 @@ export function provideTransport(): EnvironmentProviders {
       useFactory: (): Transport => {
         const authService = inject(AuthService);
         const router = inject(Router);
-        const toast = inject(ToastService);
+        const toast = inject(UiToastService);
         return createConnectTransport({
           baseUrl: environment.apiUrl,
           useBinaryFormat: true,

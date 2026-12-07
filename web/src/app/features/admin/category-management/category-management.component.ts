@@ -3,9 +3,9 @@ import { FormBuilder, ReactiveFormsModule, Validators, FormArray } from '@angula
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { Category } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
+import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
 
 @Component({
   selector: 'app-category-management',

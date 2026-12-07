@@ -8,8 +8,8 @@ import {
 } from '@angular/core';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { EventService } from '../../../core/event/event.service';
-import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
-import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
+import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
+import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { Event, Registration, RegistrationStatus } from '../../../core/api/gen/buygo/v1/event_pb';
 import { toRegistrationStatusLabel } from '../../../shared/utils/status-mapper';
 

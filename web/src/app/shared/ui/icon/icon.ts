@@ -1,0 +1,51 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+export type UiIconName = 'check' | 'close' | 'minus' | 'plus';
+
+/**
+ * Inline SVG icons from the UiControls / UiFeedback boards. Stroke uses
+ * currentColor so the caller sets the color. Always decorative: the control
+ * that holds the icon carries the accessible name.
+ */
+@Component({
+  selector: 'ui-icon',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'ui-icon', 'aria-hidden': 'true' },
+  template: `
+    <svg
+      [attr.width]="size()"
+      [attr.height]="size()"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      @switch (name()) {
+        @case ('check') {
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        }
+        @case ('close') {
+          <path d="M6 6l12 12M18 6L6 18" />
+        }
+        @case ('minus') {
+          <path d="M5 12h14" />
+        }
+        @case ('plus') {
+          <path d="M12 5v14M5 12h14" />
+        }
+      }
+    </svg>
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      flex: none;
+    }
+  `,
+})
+export class UiIcon {
+  readonly name = input.required<UiIconName>();
+  readonly size = input(18);
+}
