@@ -14,6 +14,7 @@ import (
 	"golang.org/x/net/http2/h2c"
 
 	"github.com/joho/godotenv"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
@@ -36,6 +37,12 @@ func main() {
 	siteOrigin, err := siteOriginFromEnv(appEnv, port, os.Getenv("BUYGO_SITE_ORIGIN"))
 	if err != nil {
 		slog.Error("Invalid site origin", "error", err)
+		os.Exit(1)
+	}
+
+	devLogin, err := devLoginFromEnv(appEnv, os.Getenv("BUYGO_DEV_LOGIN"))
+	if err != nil {
+		slog.Error("Invalid dev login configuration", "error", err)
 		os.Exit(1)
 	}
 
@@ -114,6 +121,8 @@ func main() {
 		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
+	registerAuthRoutes(mux, database, siteOrigin, appEnv, devLogin)
+
 	// 9. Health Check
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		sqlDB, err := database.DB()
@@ -190,6 +199,20 @@ func main() {
 		}
 	}
 	slog.Info("Server stopped")
+}
+
+// registerAuthRoutes adds the plain HTTP auth endpoints: logout, the provider
+// list, and the dev login when devLogin is set.
+func registerAuthRoutes(mux *http.ServeMux, database *gorm.DB, siteOrigin, appEnv string, devLogin bool) {
+	users := postgres.NewUserRepository(database)
+	sessions := service.NewSessionService(users, postgres.NewSessionRepository(database),
+		postgres.NewAccessTokenRepository(database), time.Now)
+	dev := service.NewDevLoginService(users, postgres.NewIdentityRepository(database), time.Now)
+	handler.NewAuthHTTPHandler(sessions, dev, handler.AuthHTTPConfig{
+		SiteOrigin:   siteOrigin,
+		SecureCookie: !isDevelopment(appEnv),
+		DevLogin:     devLogin,
+	}).Register(mux)
 }
 
 func envOrDefault(key, fallback string) string {

@@ -29,6 +29,19 @@ func siteOriginFromEnv(appEnv, port, value string) (string, error) {
 	return value, nil
 }
 
+// devLoginFromEnv reports whether the fake login is on (AU-11). It needs
+// BUYGO_DEV_LOGIN=true and APP_ENV=development; the flag with any other
+// APP_ENV, including unset, is an error: the server must not start.
+func devLoginFromEnv(appEnv, value string) (bool, error) {
+	if value != "true" {
+		return false, nil
+	}
+	if !isDevelopment(appEnv) {
+		return false, errors.New("BUYGO_DEV_LOGIN=true is only allowed with APP_ENV=development")
+	}
+	return true, nil
+}
+
 // runPeriodic calls fn once now and then every interval until ctx is done.
 func runPeriodic(ctx context.Context, interval time.Duration, fn func(context.Context)) {
 	ticker := time.NewTicker(interval)

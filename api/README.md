@@ -74,6 +74,7 @@ cp .env.example .env
 | `DB_NAME` | Database name | `buygo` |
 | `DB_SSLMODE` | SSL mode (`disable` / `require`) | `disable` |
 | `BUYGO_SITE_ORIGIN` | The site's origin; cookie requests with another `Origin` are refused. Required unless `APP_ENV=development` | `http://localhost:<PORT>` in development |
+| `BUYGO_DEV_LOGIN` | `true` turns on the fake login `GET /auth/dev/login`. Only allowed with `APP_ENV=development`; the server refuses to start otherwise | off |
 | `RATE_LIMIT_RPS` | Rate limit (requests/sec) | `100` |
 | `RATE_LIMIT_BURST` | Rate limit burst | `200` |
 

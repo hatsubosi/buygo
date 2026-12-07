@@ -77,3 +77,25 @@ func TestRunPeriodic_RunsAtStartBeforeAnyTick(t *testing.T) {
 		t.Fatal("the first run must not wait for the interval")
 	}
 }
+
+func TestDevLoginFromEnv(t *testing.T) {
+	for _, c := range []struct {
+		appEnv, value string
+		want          bool
+		wantErr       bool
+	}{
+		{"development", "true", true, false},
+		{"development", "", false, false},
+		{"development", "false", false, false},
+		{"production", "", false, false},
+		{"", "", false, false},
+		{"production", "true", false, true},
+		{"", "true", false, true},
+		{"staging", "true", false, true},
+	} {
+		got, err := devLoginFromEnv(c.appEnv, c.value)
+		if got != c.want || (err != nil) != c.wantErr {
+			t.Errorf("devLoginFromEnv(%q, %q) = %v, %v; want %v, error %v", c.appEnv, c.value, got, err, c.want, c.wantErr)
+		}
+	}
+}
