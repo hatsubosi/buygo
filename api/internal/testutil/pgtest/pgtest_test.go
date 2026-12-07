@@ -59,10 +59,10 @@ func TestNew_PoolAllowsAtLeast20Connections(t *testing.T) {
 	assert.GreaterOrEqual(t, sqlDB.Stats().MaxOpenConnections, 20)
 }
 
-func TestNew_ServesPostgres18(t *testing.T) {
+func TestNew_ServesPostgres19(t *testing.T) {
 	db := pgtest.New(t)
 
 	var version string
 	require.NoError(t, db.Raw(`SHOW server_version`).Scan(&version).Error)
-	assert.Regexp(t, `^18\.`, version)
+	assert.Regexp(t, `^19\.`, version)
 }

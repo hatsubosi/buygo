@@ -3,7 +3,7 @@
 > Shared by every coding agent (Claude Code, Codex, Gemini, Cursor, Copilot).
 > `CLAUDE.md` is a symlink to this file — edit `AGENTS.md`.
 
-Go backend of BuyGo: Go 1.25, ConnectRPC, Clean Architecture, PostgreSQL 18 +
+Go backend of BuyGo: Go 1.27, ConnectRPC, Clean Architecture, PostgreSQL 19 +
 GORM, protobuf via buf. Repo-wide rules and the starting point are in
 `../AGENTS.md`; the frontend is `../web/`. Commands below run from `api/`.
 
@@ -18,7 +18,7 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 - Auth-policy codegen: `go generate ./internal/adapter/interceptor/` (runs
   `scripts/gen_auth_policy.go`; writes `auth_policy_generated.go`).
 - Local database and full stack: `../deploy/` (see `../deploy/README.md`).
-  `docker compose -f ../deploy/docker-compose.yml up -d db` gives Postgres 18
+  `docker compose -f ../deploy/docker-compose.yml up -d db` gives Postgres 19
   on 127.0.0.1:5432 for `go run`; `up --build -d` runs db, migrate, API and
   the Caddy proxy on :8000. Seed: `docker compose -f ../deploy/docker-compose.yml run --rm api seed`.
 - Proto codegen does NOT run here: it runs from the repo root, see

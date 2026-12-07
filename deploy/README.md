@@ -1,6 +1,6 @@
 # deploy — 本機的「與正式相同的組合」
 
-`docker-compose.yml` 一個指令跑起 PostgreSQL 18、API 與反向代理（Caddy）。瀏覽器只開一個來源
+`docker-compose.yml` 一個指令跑起 PostgreSQL 19、API 與反向代理（Caddy）。瀏覽器只開一個來源
 `http://localhost:8000`：
 
 | 路徑 | 去哪裡 |

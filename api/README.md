@@ -14,9 +14,9 @@ Backend service for BuyGo — a group buying and event registration management p
 
 | Component | Technology |
 |-----------|-----------|
-| Language | Go 1.25 |
+| Language | Go 1.27 |
 | RPC Framework | ConnectRPC (gRPC-compatible) |
-| Database | PostgreSQL 18 |
+| Database | PostgreSQL 19 |
 | ORM | GORM |
 | Authentication | Firebase Auth (token verification) + JWT (backend sessions) |
 | Protobuf | buf (linting, code generation) |
@@ -54,8 +54,8 @@ buygo-api/
 
 ### Prerequisites
 
-- Go 1.25+
-- PostgreSQL 18 (or use Docker Compose)
+- Go 1.27+
+- PostgreSQL 19 (or use Docker Compose)
 - Firebase project credentials (optional — mock mode available for development)
 
 ### Environment Variables

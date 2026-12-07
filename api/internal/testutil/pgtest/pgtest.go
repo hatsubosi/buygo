@@ -1,4 +1,4 @@
-// Package pgtest gives tests a real PostgreSQL 18 database.
+// Package pgtest gives tests a real PostgreSQL 19 database.
 //
 // Each test package gets its own container: call Main from the package's
 // TestMain, then New at the start of every test. Tests in one package share the
@@ -31,7 +31,7 @@ import (
 )
 
 const (
-	image = "postgres:18-alpine"
+	image = "postgres:19-alpine"
 	// maxOpenConns leaves room for concurrency tests (A-12) that open many
 	// connections at once; PostgreSQL's default max_connections is 100.
 	maxOpenConns = 25

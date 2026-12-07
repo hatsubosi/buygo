@@ -1,11 +1,11 @@
-# Local stack that matches production: PostgreSQL 18, the API and a Caddy
+# Local stack that matches production: PostgreSQL 19, the API and a Caddy
 # reverse proxy that also serves the web build. See deploy/README.md.
 
 name: buygo
 
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: ${DB_USER:-buygo}
       POSTGRES_DB: ${DB_NAME:-buygo}
