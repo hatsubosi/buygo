@@ -3,6 +3,7 @@ import type { FullConfig } from '@playwright/test';
 const START_HINT: Record<string, string> = {
   stack: 'from the repo root run: docker compose -f deploy/docker-compose.yml up --build -d',
   dev: 'in web/ run: npm start',
+  flows: 'start the API with BUYGO_DEV_LOGIN=true, then in web/ run: npm start',
   manual: 'start the API with BUYGO_DEV_LOGIN=true, then in web/ run: npm start',
 };
 

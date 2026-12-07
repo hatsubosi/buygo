@@ -10,8 +10,8 @@ import { Shell } from './shell';
 @Component({ template: '' })
 class Blank {}
 
-function user(role: UserRole, name = '小明'): Me {
-  return create(MeSchema, { id: 'u1', displayName: name, role });
+function user(role: UserRole, name = '小明', managesAnything = role !== UserRole.USER): Me {
+  return create(MeSchema, { id: 'u1', displayName: name, role, managesAnything });
 }
 
 describe('navItems', () => {
@@ -44,6 +44,29 @@ describe('navItems', () => {
       '我經營的',
       '系統管理',
     ]);
+  });
+
+  it('shows 我經營的 by manages_anything, not by role', () => {
+    // A plain user invited to manage one group buy.
+    expect(labels(user(UserRole.USER, '小明', true), 'desktop')).toEqual([
+      '首頁',
+      '我的訂單',
+      '我經營的',
+    ]);
+    // An organizer who manages nothing yet.
+    expect(labels(user(UserRole.ORGANIZER, '小明', false), 'desktop')).toEqual([
+      '首頁',
+      '我的訂單',
+    ]);
+    // A plain user: never 我經營的 or 系統管理.
+    expect(labels(user(UserRole.USER), 'mobile')).not.toContain('我經營的');
+    expect(labels(user(UserRole.USER), 'mobile')).not.toContain('系統管理');
+  });
+
+  it('links 系統管理 to /admin', () => {
+    expect(
+      navItems(user(UserRole.SYSADMIN), 'desktop').find((i) => i.label === '系統管理')?.link,
+    ).toBe('/admin');
   });
 
   it('sends 個人 to /me', () => {

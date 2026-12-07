@@ -19,5 +19,7 @@ export default defineConfig({
     { name: 'dev', testMatch: /dev-ui\.spec\.ts/, use: { baseURL: devURL } },
     // Walkthroughs that save screenshots for a work item; need the API with dev login on.
     { name: 'manual', testMatch: /manual\/.*\.spec\.ts/, use: { baseURL: devURL } },
+    // The end-to-end flows of ticket 15; same needs as `manual`.
+    { name: 'flows', testMatch: /flows\/.*\.spec\.ts/, use: { baseURL: devURL } },
   ],
 });

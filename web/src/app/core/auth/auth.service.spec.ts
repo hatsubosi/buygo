@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Component } from '@angular/core';
+import { provideRouter, Router, type Routes } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -7,6 +8,10 @@ import { MeSchema, UserRole, UserService, type Me } from '../api/gen/buygo/v1/us
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
 import { AuthService } from './auth.service';
+import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './role.guard';
+
+@Component({ template: '' })
+class Blank {}
 
 const me = (role = UserRole.USER): Me => create(MeSchema, { id: 'u1', displayName: '小明', role });
 
@@ -15,13 +20,13 @@ describe('AuthService', () => {
   let fetchMock: Mock<typeof fetch>;
   let toast: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
-  function setup(): { auth: AuthService; router: Router } {
+  function setup(routes: Routes = []): { auth: AuthService; router: Router } {
     const transport = createRouterTransport((router) => {
       router.service(UserService, { getMe: (req) => getMe(req) as never });
     });
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter(routes),
         { provide: TransportToken, useValue: transport },
         { provide: UiToastService, useValue: toast },
       ],
@@ -55,7 +60,6 @@ describe('AuthService', () => {
     expect(auth.isLoading()).toBe(false);
     expect(auth.user()?.id).toBe('u1');
     expect(auth.isAuthenticated()).toBe(true);
-    expect(auth.isManager()).toBe(true);
   });
 
   it('is a guest when GetMe has no user', async () => {
@@ -103,7 +107,7 @@ describe('AuthService', () => {
     await auth.init();
     getMe.mockResolvedValueOnce({ me: me(UserRole.USER) });
     await auth.refresh();
-    expect(auth.isManager()).toBe(false);
+    expect(auth.user()?.role).toBe(UserRole.USER);
   });
 
   it('clear forgets the user', async () => {
@@ -261,5 +265,61 @@ describe('AuthService', () => {
     await auth.init();
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+
+  describe('when the role changes under a signed-in user (AU-07)', () => {
+    const routes: Routes = [
+      { path: '', component: Blank },
+      {
+        path: 'manager',
+        component: Blank,
+        canActivate: [managesAnythingGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
+      },
+      {
+        path: 'admin/users',
+        component: Blank,
+        canActivate: [adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
+      },
+    ];
+    const meWith = (role: UserRole, managesAnything: boolean): Me =>
+      create(MeSchema, { id: 'u1', displayName: '小明', role, managesAnything });
+
+    it('sends the user home from a page they may no longer see', async () => {
+      getMe.mockResolvedValueOnce({ me: meWith(UserRole.USER, true) });
+      const { auth, router } = setup(routes);
+      await auth.init();
+      await router.navigateByUrl('/manager');
+      expect(router.url).toBe('/manager');
+
+      getMe.mockResolvedValueOnce({ me: meWith(UserRole.USER, false) });
+      await auth.refresh();
+      expect(auth.user()?.managesAnything).toBe(false);
+      expect(router.url).toBe('/');
+    });
+
+    it('sends a demoted sysadmin away from /admin/users', async () => {
+      getMe.mockResolvedValueOnce({ me: meWith(UserRole.SYSADMIN, true) });
+      const { auth, router } = setup(routes);
+      await auth.init();
+      await router.navigateByUrl('/admin/users');
+      expect(router.url).toBe('/admin/users');
+
+      getMe.mockResolvedValueOnce({ me: meWith(UserRole.ORGANIZER, true) });
+      await auth.refresh();
+      expect(router.url).toBe('/');
+    });
+
+    it('leaves the user where they are when they may still be there', async () => {
+      getMe.mockResolvedValueOnce({ me: meWith(UserRole.SYSADMIN, true) });
+      const { auth, router } = setup(routes);
+      await auth.init();
+      await router.navigateByUrl('/admin/users');
+
+      getMe.mockResolvedValueOnce({ me: meWith(UserRole.SYSADMIN, true) });
+      await auth.refresh();
+      expect(router.url).toBe('/admin/users');
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { Shell } from './core/layout/shell/shell';
 import { authGuard } from './core/auth/auth.guard';
-import { adminGuard, managerGuard, managesAnythingGuard } from './core/auth/role.guard';
+import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './core/auth/role.guard';
 import { DEV_ROUTES } from './features/dev/dev.routes';
 
 export const routes: Routes = [
@@ -56,7 +56,16 @@ export const routes: Routes = [
         path: 'manager',
         loadChildren: () =>
           import('./features/manager/manager.routes').then((m) => m.MANAGER_ROUTES),
-        canActivate: [authGuard, managerGuard],
+        canActivate: [authGuard, managesAnythingGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
+      },
+      { path: 'admin', pathMatch: 'full', redirectTo: 'admin/users' },
+      {
+        path: 'admin/users',
+        loadComponent: () =>
+          import('./features/admin/users/admin-users.component').then((m) => m.AdminUsersComponent),
+        canActivate: [authGuard, adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
       },
       {
         path: 'admin/categories',
@@ -65,6 +74,7 @@ export const routes: Routes = [
             (m) => m.CategoryManagementComponent,
           ),
         canActivate: [authGuard, adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
       },
       {
         path: 'admin/price-templates',
@@ -73,6 +83,7 @@ export const routes: Routes = [
             (m) => m.PriceTemplateComponent,
           ),
         canActivate: [authGuard, adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
       },
       {
         path: 'me',
@@ -85,6 +96,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/profile/tokens/tokens.component').then((m) => m.TokensComponent),
         canActivate: [authGuard, managesAnythingGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
         data: { bottomNav: false },
       },
       {

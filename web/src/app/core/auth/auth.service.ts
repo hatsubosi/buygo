@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
-import { type Me, UserRole, UserService } from '../api/gen/buygo/v1/user_pb';
+import { type Me, UserService } from '../api/gen/buygo/v1/user_pb';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
 
@@ -29,10 +29,6 @@ export class AuthService {
   /** True until the startup GetMe has answered. */
   readonly isLoading = this._loading.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
-  readonly isManager = computed(() => {
-    const role = this._user()?.role;
-    return role === UserRole.ORGANIZER || role === UserRole.SYSADMIN;
-  });
 
   /** Asks GetMe once; later calls return the same answer. */
   init(): Promise<void> {
@@ -45,9 +41,25 @@ export class AuthService {
     return this.init();
   }
 
-  /** Asks GetMe again, e.g. after a refusal that may mean the role changed. */
-  refresh(): Promise<void> {
-    return this.load();
+  /**
+   * Asks GetMe again, e.g. after a refusal that may mean the role changed
+   * (AU-07). If what the user may see changed, the current page's guards run
+   * again, so a user who lost access to it is sent home (the guards' rule).
+   */
+  async refresh(): Promise<void> {
+    const before = this._user();
+    await this.load();
+    const after = this._user();
+    if (
+      before?.role !== after?.role ||
+      before?.managesAnything !== after?.managesAnything ||
+      (before === null) !== (after === null)
+    ) {
+      const url = this.router.url;
+      if (!isLoginPage(url)) {
+        await this.router.navigateByUrl(url, { onSameUrlNavigation: 'reload' });
+      }
+    }
   }
 
   /** Takes the newer `Me` an RPC returned (UpdateMe, UnlinkIdentity), no extra GetMe. */

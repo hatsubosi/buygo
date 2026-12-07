@@ -1,19 +1,7 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Route, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { UserRole } from '../api/gen/buygo/v1/user_pb';
-
-/** Organizers and sysadmins; others go home. Waits for the startup GetMe. */
-export const managerGuard: CanActivateFn = async () => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  await auth.whenReady();
-  const role = auth.user()?.role;
-  if (role === UserRole.ORGANIZER || role === UserRole.SYSADMIN) {
-    return true;
-  }
-  return router.createUrlTree(['/']);
-};
 
 /** Sysadmins only; others go home. Waits for the startup GetMe. */
 export const adminGuard: CanActivateFn = async () => {
@@ -35,4 +23,13 @@ export const managesAnythingGuard: CanActivateFn = async () => {
     return true;
   }
   return router.createUrlTree(['/']);
+};
+
+/**
+ * Route option for pages guarded by role: when GetMe is read again after a
+ * refusal (AU-07), AuthService re-navigates to the current URL and these
+ * guards run again, sending the user home if they may no longer be there.
+ */
+export const RECHECK_ON_ROLE_CHANGE: Pick<Route, 'runGuardsAndResolvers'> = {
+  runGuardsAndResolvers: 'always',
 };

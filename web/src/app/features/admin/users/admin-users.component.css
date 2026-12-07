@@ -1,0 +1,146 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+
+h1 {
+  margin: 0;
+  padding: 8px 4px 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.tab.active {
+  border-bottom: 2px solid var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search {
+  flex: 1 1 240px;
+}
+
+.role-filter {
+  flex: 1 1 140px;
+}
+
+.card {
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Phone: name and state on the first line, role and action below. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 12px 14px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.email {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.state {
+  justify-self: end;
+}
+
+.role {
+  height: 44px;
+}
+
+.action {
+  justify-self: end;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.error {
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--danger-text);
+  font-size: 13px;
+}
+
+@media (min-width: 768px) {
+  h1 {
+    font-size: 22px;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) 96px 180px 120px;
+    padding: 8px 16px;
+  }
+}

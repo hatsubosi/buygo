@@ -1,0 +1,94 @@
+<div class="page">
+  <h1>系統管理</h1>
+  <nav class="tabs" aria-label="系統管理分頁">
+    <a routerLink="/admin/users" class="tab active" aria-current="page">使用者</a>
+  </nav>
+
+  <div class="filters">
+    <ui-field class="search" label="搜尋使用者">
+      <input
+        uiInput
+        type="search"
+        autocomplete="off"
+        placeholder="顯示名稱或 Email"
+        [value]="query()"
+        (input)="onSearch($any($event.target).value)"
+      />
+    </ui-field>
+    <ui-field class="role-filter" label="角色">
+      <select uiInput [value]="roleFilter()" (change)="onRoleFilter($any($event.target).value)">
+        <option [value]="0">所有角色</option>
+        @for (o of roleOptions; track o.value) {
+          <option [value]="o.value" [selected]="roleFilter() === o.value">{{ o.label }}</option>
+        }
+      </select>
+    </ui-field>
+  </div>
+
+  <section class="card" aria-label="使用者列表">
+    @if (loading()) {
+      <ui-skeleton [rows]="3" />
+    } @else if (loadFailed(); as failed) {
+      <ui-load-error [reason]="failed.reason" (retry)="load()" />
+    } @else if (rows().length === 0) {
+      @if (filtered()) {
+        <ui-empty message="沒有符合條件的使用者">
+          <button uiButton="secondary" type="button" (click)="clearFilters()">清除篩選</button>
+        </ui-empty>
+      } @else {
+        <ui-empty message="還沒有使用者" />
+      }
+    } @else {
+      <ul class="list">
+        @for (user of rows(); track user.id) {
+          <li class="row" [attr.data-testid]="'user-' + user.displayName">
+            <div class="who">
+              <span class="name">{{ user.displayName }}</span>
+              <span class="email">{{ user.email }}</span>
+            </div>
+            <ui-tag class="state" [tone]="suspended(user) ? 'danger' : 'selected'">{{
+              suspended(user) ? '已停權' : '正常'
+            }}</ui-tag>
+            <select
+              uiInput
+              class="role"
+              [attr.aria-label]="user.displayName + '的角色'"
+              [disabled]="isSelf(user)"
+              (change)="changeRole(user, $any($event.target))"
+            >
+              @for (o of roleOptions; track o.value) {
+                <option [value]="o.value" [selected]="user.role === o.value">{{ o.label }}</option>
+              }
+            </select>
+            <button
+              class="action"
+              [uiButton]="suspended(user) ? 'secondary' : 'danger'"
+              type="button"
+              [disabled]="isSelf(user)"
+              [attr.aria-label]="(suspended(user) ? '解除停權：' : '停權：') + user.displayName"
+              (click)="toggleSuspended(user)"
+            >
+              {{ suspended(user) ? '解除停權' : '停權' }}
+            </button>
+          </li>
+        }
+      </ul>
+      <div class="foot">
+        <span class="count">顯示 {{ rows().length }} 位，共 {{ total() }} 位</span>
+        @if (hasMore()) {
+          <button
+            uiButton="secondary"
+            type="button"
+            [submitting]="loadingMore()"
+            (click)="loadMore()"
+          >
+            載入更多
+          </button>
+        }
+      </div>
+      @if (moreError()) {
+        <p class="error" role="alert">{{ moreError() }}</p>
+      }
+    }
+  </section>
+</div>

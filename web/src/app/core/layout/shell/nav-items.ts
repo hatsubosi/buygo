@@ -10,23 +10,22 @@ export interface NavItem {
 /**
  * Navigation items for the current user (frontend.md「導覽」). Fixed order:
  * 首頁、我的訂單、我經營的、系統管理、個人 — the ones a user lacks are skipped.
- * 個人 is only on phones (desktop has the avatar menu).
+ * 個人 is only on phones (desktop has the avatar menu). 我經營的 follows
+ * GetMe.manages_anything, not the role; 系統管理 is for sysadmins and links to
+ * /admin, which redirects to /admin/users.
  *
- * Until stage 1 brings GetMe.manages_anything and the new routes, roles decide
- * and the links point at the current pages (/user/dashboard, /manager,
- * /admin/categories).
+ * 我的訂單 and 我經營的 still point at the pre-rewrite pages until their stages.
  */
 export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem[] {
   const items: NavItem[] = [
     { label: '首頁', link: '/', exact: true },
     { label: '我的訂單', link: '/user/dashboard', exact: false },
   ];
-  const role = user?.role;
-  if (role === UserRole.ORGANIZER || role === UserRole.SYSADMIN) {
+  if (user?.managesAnything) {
     items.push({ label: '我經營的', link: '/manager', exact: false });
   }
-  if (role === UserRole.SYSADMIN) {
-    items.push({ label: '系統管理', link: '/admin/categories', exact: false });
+  if (user?.role === UserRole.SYSADMIN) {
+    items.push({ label: '系統管理', link: '/admin', exact: false });
   }
   if (device === 'mobile') {
     items.push({ label: '個人', link: '/me', exact: false });
