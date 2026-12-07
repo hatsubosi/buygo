@@ -42,10 +42,10 @@ func main() {
 	// Tables must already exist: run `go run ./cmd/migrate up` first.
 
 	// ── Users ────────────────────────────────────────────────
-	// Mock token format: mock-token-<uid>
-	//   admin  → role 3 (SYS_ADMIN) — use token: mock-token-admin
-	//   mgr    → role 2 (CREATOR)   — use token: mock-token-mgr
-	//   user1  → role 1 (USER)      — use token: mock-token-user1
+	//   admin  → role 3 (SYS_ADMIN)
+	//   mgr    → role 2 (CREATOR)
+	//   user1  → role 1 (USER)
+	// There is no way to log in as them until work item 1-4 adds the dev login.
 	users := []model.User{
 		{ID: "admin", Email: "admin@example.com", Name: "Admin User", Role: 3},
 		{ID: "mgr", Email: "mgr@example.com", Name: "Manager Chan", Role: 2},
@@ -266,11 +266,6 @@ func main() {
 	}
 
 	log.Println("✅ Seed completed successfully!")
-	log.Println()
-	log.Println("Test tokens (use with mock auth):")
-	log.Println("  Admin (SYS_ADMIN) : mock-token-admin")
-	log.Println("  Manager (CREATOR) : mock-token-mgr")
-	log.Println("  User              : mock-token-user1")
 }
 
 func envOrDefault(key, fallback string) string {

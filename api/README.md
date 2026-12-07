@@ -8,7 +8,7 @@ Backend service for BuyGo — a group buying and event registration management p
 - **Event Registration** — Event creation with item selection, discount rules, and registration management
 - **FIFO Batch Fulfillment** — Batch update order item statuses using oldest-first (FIFO) processing
 - **Multi-Currency Pricing** — Price templates with configurable exchange rates and rounding strategies (floor/ceil/round)
-- **Role-Based Access Control** — User, Creator, and System Admin roles with Firebase Auth + JWT
+- **Role-Based Access Control** — User, Creator, and System Admin roles (login is being rebuilt in stage 1: sessions in cookies, Discord / LINE / Google)
 
 ## Tech Stack
 
@@ -18,7 +18,7 @@ Backend service for BuyGo — a group buying and event registration management p
 | RPC Framework | ConnectRPC (gRPC-compatible) |
 | Database | PostgreSQL 19 |
 | ORM | GORM |
-| Authentication | Firebase Auth (token verification) + JWT (backend sessions) |
+| Authentication | Being rebuilt in stage 1 (none between work items 1-0 and 1-4) |
 | Protobuf | buf (linting, code generation) |
 | Testing | testify, testcontainers |
 
@@ -44,7 +44,6 @@ buygo-api/
 │       ├── interceptor/       # Auth interceptors
 │       ├── repository/
 │       │   └── postgres/      # PostgreSQL repository (GORM)
-│       ├── auth/              # Firebase auth provider
 │       └── db/                # Database connection
 ├── scripts/                   # CI/CD helper scripts
 └── Dockerfile                 # Multi-stage build (server, migrate, seed → Alpine)
@@ -56,7 +55,6 @@ buygo-api/
 
 - Go 1.27+
 - PostgreSQL 19 (or use Docker Compose)
-- Firebase project credentials (optional — mock mode available for development)
 
 ### Environment Variables
 
@@ -69,7 +67,6 @@ cp .env.example .env
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `APP_ENV` | `development` or `production` | `development` |
-| `JWT_SECRET` | JWT signing secret (32+ chars in production) | — |
 | `DB_HOST` | PostgreSQL host | `localhost` |
 | `DB_PORT` | PostgreSQL port | `5432` |
 | `DB_USER` | Database user | `buygo` |
@@ -77,7 +74,6 @@ cp .env.example .env
 | `DB_NAME` | Database name | `buygo` |
 | `DB_SSLMODE` | SSL mode (`disable` / `require`) | `disable` |
 | `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:4200` |
-| `ENABLE_MOCK_AUTH` | Enable Firebase mock mode (dev only) | `true` |
 | `RATE_LIMIT_RPS` | Rate limit (requests/sec) | `100` |
 | `RATE_LIMIT_BURST` | Rate limit burst | `200` |
 
@@ -111,11 +107,9 @@ Three main services:
 
 | RPC | Description | Access |
 |-----|-------------|--------|
-| `Login` | Exchange Firebase token for JWT | Public |
 | `GetMe` | Get current user profile | Authenticated |
 | `ListUsers` | List all users | Admin |
 | `UpdateUserRole` | Change user role | Admin |
-| `ListAssignableManagers` | List manager candidates | Creator / Admin |
 
 ### GroupBuyService (`groupbuy.proto`)
 

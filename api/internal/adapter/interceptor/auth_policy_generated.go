@@ -5,9 +5,7 @@ import "github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 
 var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.AuthServiceGetMeProcedure:                     accessAuthenticated,
-	buygov1connect.AuthServiceListAssignableManagersProcedure:    accessAuthenticated,
 	buygov1connect.AuthServiceListUsersProcedure:                 accessSysAdmin,
-	buygov1connect.AuthServiceLoginProcedure:                     accessPublic,
 	buygov1connect.AuthServiceUpdateUserRoleProcedure:            accessSysAdmin,
 	buygov1connect.EventServiceCancelRegistrationProcedure:       accessAuthenticated,
 	buygov1connect.EventServiceCreateEventProcedure:              accessAuthenticated,

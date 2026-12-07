@@ -38,25 +38,6 @@ export class AuthService {
     return role === UserRole.CREATOR || role === UserRole.SYS_ADMIN;
   });
 
-  async login(provider: string, idToken: string): Promise<void> {
-    this.isLoading.set(true);
-    this.error.set(null);
-    try {
-      const res = await this.client.login({ idToken });
-      if (!res.user) throw new Error('No user returned');
-      this._setSession(res.user, res.accessToken);
-
-      // Navigate to returnUrl or default
-      const urlTree = this.router.parseUrl(this.router.url);
-      const returnUrl = urlTree.queryParams['returnUrl'] || '/groupbuy';
-      this.router.navigateByUrl(returnUrl);
-    } catch (err: any) {
-      this.error.set(err.message || 'Login failed');
-    } finally {
-      this.isLoading.set(false);
-    }
-  }
-
   logout(): void {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
@@ -113,10 +94,6 @@ export class AuthService {
 
   async updateUserRole(userId: string, role: UserRole) {
     return this.client.updateUserRole({ userId, role });
-  }
-
-  async listAssignableManagers(query = '') {
-    return this.client.listAssignableManagers({ query });
   }
 
   private _setSession(user: User, accessToken: string, persist = true): void {

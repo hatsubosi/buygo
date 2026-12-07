@@ -11,7 +11,6 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { ManagerSelectorComponent } from '../components/manager-selector/manager-selector.component';
 import {
   ReactiveFormsModule,
   FormBuilder,
@@ -49,7 +48,6 @@ import {
     UiContainerComponent,
     UiBtnComponent,
     UiDialogComponent,
-    ManagerSelectorComponent,
     DecimalPipe,
   ],
   templateUrl: './groupbuy-form.component.html',
@@ -97,14 +95,6 @@ export class GroupBuyFormComponent {
   getSpecs(prod: AbstractControl): FormArray {
     // helper for template typing
     return prod.get('specs') as FormArray;
-  }
-
-  get managerIdsControl() {
-    const control = this.form.get('managerIds');
-    if (!control) {
-      throw new Error('managerIds control is missing');
-    }
-    return control;
   }
 
   categories = signal<Category[]>([]);
@@ -250,17 +240,6 @@ export class GroupBuyFormComponent {
   applyPriceTemplateFromModal(id: string) {
     this.applyPriceTemplate(id); // Reuse existing logic
     this.closePriceTemplateModal();
-  }
-
-  // Manager Modal State
-  isManagerModalOpen = signal(false);
-
-  openManagerModal() {
-    this.isManagerModalOpen.set(true);
-  }
-
-  closeManagerModal() {
-    this.isManagerModalOpen.set(false);
   }
 
   private submitted = false;

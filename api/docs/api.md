@@ -6,12 +6,8 @@
 - [buygo/v1/auth.proto](#buygo_v1_auth-proto)
     - [GetMeRequest](#buygo-v1-GetMeRequest)
     - [GetMeResponse](#buygo-v1-GetMeResponse)
-    - [ListAssignableManagersRequest](#buygo-v1-ListAssignableManagersRequest)
-    - [ListAssignableManagersResponse](#buygo-v1-ListAssignableManagersResponse)
     - [ListUsersRequest](#buygo-v1-ListUsersRequest)
     - [ListUsersResponse](#buygo-v1-ListUsersResponse)
-    - [LoginRequest](#buygo-v1-LoginRequest)
-    - [LoginResponse](#buygo-v1-LoginResponse)
     - [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest)
     - [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse)
     - [User](#buygo-v1-User)
@@ -157,36 +153,6 @@
 
 
 
-<a name="buygo-v1-ListAssignableManagersRequest"></a>
-
-### ListAssignableManagersRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| query | [string](#string) |  | Optional search filter by name or email. |
-
-
-
-
-
-
-<a name="buygo-v1-ListAssignableManagersResponse"></a>
-
-### ListAssignableManagersResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| managers | [User](#buygo-v1-User) | repeated |  |
-
-
-
-
-
-
 <a name="buygo-v1-ListUsersRequest"></a>
 
 ### ListUsersRequest
@@ -213,37 +179,6 @@
 | ----- | ---- | ----- | ----------- |
 | users | [User](#buygo-v1-User) | repeated |  |
 | next_page_token | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-LoginRequest"></a>
-
-### LoginRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id_token | [string](#string) |  | Firebase ID token obtained from client-side authentication. |
-
-
-
-
-
-
-<a name="buygo-v1-LoginResponse"></a>
-
-### LoginResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| access_token | [string](#string) |  | Backend JWT for subsequent API calls. |
-| user | [User](#buygo-v1-User) |  |  |
 
 
 
@@ -327,11 +262,9 @@ AuthService handles user authentication and user management.
 
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
-| Login | [LoginRequest](#buygo-v1-LoginRequest) | [LoginResponse](#buygo-v1-LoginResponse) | Login exchanges a Firebase ID token for a backend JWT. Access: Public |
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers returns a paginated list of all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole changes a user&#39;s role. Access: Admin only |
 | GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the currently authenticated user&#39;s profile. Access: Authenticated |
-| ListAssignableManagers | [ListAssignableManagersRequest](#buygo-v1-ListAssignableManagersRequest) | [ListAssignableManagersResponse](#buygo-v1-ListAssignableManagersResponse) | ListAssignableManagers returns users eligible to be assigned as managers (Creator or SysAdmin). Access: Creator / Admin |
 
  
 

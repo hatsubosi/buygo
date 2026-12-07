@@ -11,7 +11,6 @@ import { DatePipe } from '@angular/common';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
 import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
-import { ManagerSelectorComponent } from '../components/manager-selector/manager-selector.component';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { EventService } from '../../../core/event/event.service';
 import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
@@ -27,7 +26,6 @@ import { Event } from '../../../core/api/gen/buygo/v1/event_pb';
     UiContainerComponent,
     UiBtnComponent,
     UiDialogComponent,
-    ManagerSelectorComponent,
   ],
   providers: [DatePipe], // For formatting date inputs
 
@@ -46,15 +44,6 @@ export class EventFormComponent implements OnInit {
 
   eventId = signal<string | null>(null);
   isEditMode = signal<boolean>(false);
-  isManagerModalOpen = signal(false);
-
-  openManagerModal() {
-    this.isManagerModalOpen.set(true);
-  }
-
-  closeManagerModal() {
-    this.isManagerModalOpen.set(false);
-  }
 
   form: FormGroup = this.fb.group({
     title: ['', [Validators.required, Validators.minLength(3)]],
@@ -76,10 +65,6 @@ export class EventFormComponent implements OnInit {
 
   get discounts() {
     return this.form.get('discounts') as FormArray;
-  }
-
-  get managerIdsControl() {
-    return this.form.get('managerIds')!;
   }
 
   ngOnInit() {

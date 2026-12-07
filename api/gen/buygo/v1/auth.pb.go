@@ -154,104 +154,6 @@ func (x *User) GetRole() UserRole {
 	return UserRole_USER_ROLE_UNSPECIFIED
 }
 
-type LoginRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Firebase ID token obtained from client-side authentication.
-	IdToken       string `protobuf:"bytes,1,opt,name=id_token,json=idToken,proto3" json:"id_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LoginRequest) Reset() {
-	*x = LoginRequest{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LoginRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LoginRequest) ProtoMessage() {}
-
-func (x *LoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LoginRequest.ProtoReflect.Descriptor instead.
-func (*LoginRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *LoginRequest) GetIdToken() string {
-	if x != nil {
-		return x.IdToken
-	}
-	return ""
-}
-
-type LoginResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Backend JWT for subsequent API calls.
-	AccessToken   string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
-	User          *User  `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LoginResponse) Reset() {
-	*x = LoginResponse{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LoginResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LoginResponse) ProtoMessage() {}
-
-func (x *LoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LoginResponse.ProtoReflect.Descriptor instead.
-func (*LoginResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *LoginResponse) GetAccessToken() string {
-	if x != nil {
-		return x.AccessToken
-	}
-	return ""
-}
-
-func (x *LoginResponse) GetUser() *User {
-	if x != nil {
-		return x.User
-	}
-	return nil
-}
-
 type ListUsersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -262,7 +164,7 @@ type ListUsersRequest struct {
 
 func (x *ListUsersRequest) Reset() {
 	*x = ListUsersRequest{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[3]
+	mi := &file_buygo_v1_auth_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +176,7 @@ func (x *ListUsersRequest) String() string {
 func (*ListUsersRequest) ProtoMessage() {}
 
 func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[3]
+	mi := &file_buygo_v1_auth_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +189,7 @@ func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{3}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListUsersRequest) GetPageSize() int32 {
@@ -314,7 +216,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[4]
+	mi := &file_buygo_v1_auth_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +228,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[4]
+	mi := &file_buygo_v1_auth_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +241,7 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{4}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListUsersResponse) GetUsers() []*User {
@@ -366,7 +268,7 @@ type UpdateUserRoleRequest struct {
 
 func (x *UpdateUserRoleRequest) Reset() {
 	*x = UpdateUserRoleRequest{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[5]
+	mi := &file_buygo_v1_auth_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +280,7 @@ func (x *UpdateUserRoleRequest) String() string {
 func (*UpdateUserRoleRequest) ProtoMessage() {}
 
 func (x *UpdateUserRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[5]
+	mi := &file_buygo_v1_auth_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +293,7 @@ func (x *UpdateUserRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserRoleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserRoleRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{5}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *UpdateUserRoleRequest) GetUserId() string {
@@ -417,7 +319,7 @@ type UpdateUserRoleResponse struct {
 
 func (x *UpdateUserRoleResponse) Reset() {
 	*x = UpdateUserRoleResponse{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[6]
+	mi := &file_buygo_v1_auth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +331,7 @@ func (x *UpdateUserRoleResponse) String() string {
 func (*UpdateUserRoleResponse) ProtoMessage() {}
 
 func (x *UpdateUserRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[6]
+	mi := &file_buygo_v1_auth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +344,7 @@ func (x *UpdateUserRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserRoleResponse.ProtoReflect.Descriptor instead.
 func (*UpdateUserRoleResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{6}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UpdateUserRoleResponse) GetUser() *User {
@@ -460,7 +362,7 @@ type GetMeRequest struct {
 
 func (x *GetMeRequest) Reset() {
 	*x = GetMeRequest{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[7]
+	mi := &file_buygo_v1_auth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -472,7 +374,7 @@ func (x *GetMeRequest) String() string {
 func (*GetMeRequest) ProtoMessage() {}
 
 func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[7]
+	mi := &file_buygo_v1_auth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -485,7 +387,7 @@ func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeRequest.ProtoReflect.Descriptor instead.
 func (*GetMeRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{7}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{5}
 }
 
 type GetMeResponse struct {
@@ -497,7 +399,7 @@ type GetMeResponse struct {
 
 func (x *GetMeResponse) Reset() {
 	*x = GetMeResponse{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[8]
+	mi := &file_buygo_v1_auth_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +411,7 @@ func (x *GetMeResponse) String() string {
 func (*GetMeResponse) ProtoMessage() {}
 
 func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[8]
+	mi := &file_buygo_v1_auth_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,101 +424,12 @@ func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeResponse.ProtoReflect.Descriptor instead.
 func (*GetMeResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{8}
+	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetMeResponse) GetUser() *User {
 	if x != nil {
 		return x.User
-	}
-	return nil
-}
-
-type ListAssignableManagersRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Optional search filter by name or email.
-	Query         string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAssignableManagersRequest) Reset() {
-	*x = ListAssignableManagersRequest{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAssignableManagersRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAssignableManagersRequest) ProtoMessage() {}
-
-func (x *ListAssignableManagersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAssignableManagersRequest.ProtoReflect.Descriptor instead.
-func (*ListAssignableManagersRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *ListAssignableManagersRequest) GetQuery() string {
-	if x != nil {
-		return x.Query
-	}
-	return ""
-}
-
-type ListAssignableManagersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Managers      []*User                `protobuf:"bytes,1,rep,name=managers,proto3" json:"managers,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAssignableManagersResponse) Reset() {
-	*x = ListAssignableManagersResponse{}
-	mi := &file_buygo_v1_auth_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAssignableManagersResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAssignableManagersResponse) ProtoMessage() {}
-
-func (x *ListAssignableManagersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_auth_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAssignableManagersResponse.ProtoReflect.Descriptor instead.
-func (*ListAssignableManagersResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_auth_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *ListAssignableManagersResponse) GetManagers() []*User {
-	if x != nil {
-		return x.Managers
 	}
 	return nil
 }
@@ -631,12 +444,7 @@ const file_buygo_v1_auth_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x1b\n" +
 	"\tphoto_url\x18\x04 \x01(\tR\bphotoUrl\x12&\n" +
-	"\x04role\x18\x05 \x01(\x0e2\x12.buygo.v1.UserRoleR\x04role\")\n" +
-	"\fLoginRequest\x12\x19\n" +
-	"\bid_token\x18\x01 \x01(\tR\aidToken\"V\n" +
-	"\rLoginResponse\x12!\n" +
-	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\"\n" +
-	"\x04user\x18\x02 \x01(\v2\x0e.buygo.v1.UserR\x04user\"N\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x12.buygo.v1.UserRoleR\x04role\"N\n" +
 	"\x10ListUsersRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -651,22 +459,16 @@ const file_buygo_v1_auth_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x0e.buygo.v1.UserR\x04user\"\x0e\n" +
 	"\fGetMeRequest\"3\n" +
 	"\rGetMeResponse\x12\"\n" +
-	"\x04user\x18\x01 \x01(\v2\x0e.buygo.v1.UserR\x04user\"5\n" +
-	"\x1dListAssignableManagersRequest\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\"L\n" +
-	"\x1eListAssignableManagersResponse\x12*\n" +
-	"\bmanagers\x18\x01 \x03(\v2\x0e.buygo.v1.UserR\bmanagers*i\n" +
+	"\x04user\x18\x01 \x01(\v2\x0e.buygo.v1.UserR\x04user*i\n" +
 	"\bUserRole\x12\x19\n" +
 	"\x15USER_ROLE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eUSER_ROLE_USER\x10\x01\x12\x15\n" +
 	"\x11USER_ROLE_CREATOR\x10\x02\x12\x17\n" +
-	"\x13USER_ROLE_SYS_ADMIN\x10\x032\x89\x03\n" +
-	"\vAuthService\x128\n" +
-	"\x05Login\x12\x16.buygo.v1.LoginRequest\x1a\x17.buygo.v1.LoginResponse\x12D\n" +
+	"\x13USER_ROLE_SYS_ADMIN\x10\x032\xe2\x01\n" +
+	"\vAuthService\x12D\n" +
 	"\tListUsers\x12\x1a.buygo.v1.ListUsersRequest\x1a\x1b.buygo.v1.ListUsersResponse\x12S\n" +
 	"\x0eUpdateUserRole\x12\x1f.buygo.v1.UpdateUserRoleRequest\x1a .buygo.v1.UpdateUserRoleResponse\x128\n" +
-	"\x05GetMe\x12\x16.buygo.v1.GetMeRequest\x1a\x17.buygo.v1.GetMeResponse\x12k\n" +
-	"\x16ListAssignableManagers\x12'.buygo.v1.ListAssignableManagersRequest\x1a(.buygo.v1.ListAssignableManagersResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
+	"\x05GetMe\x12\x16.buygo.v1.GetMeRequest\x1a\x17.buygo.v1.GetMeResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
 	file_buygo_v1_auth_proto_rawDescOnce sync.Once
@@ -681,44 +483,34 @@ func file_buygo_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_buygo_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_buygo_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_buygo_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_buygo_v1_auth_proto_goTypes = []any{
-	(UserRole)(0),                          // 0: buygo.v1.UserRole
-	(*User)(nil),                           // 1: buygo.v1.User
-	(*LoginRequest)(nil),                   // 2: buygo.v1.LoginRequest
-	(*LoginResponse)(nil),                  // 3: buygo.v1.LoginResponse
-	(*ListUsersRequest)(nil),               // 4: buygo.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),              // 5: buygo.v1.ListUsersResponse
-	(*UpdateUserRoleRequest)(nil),          // 6: buygo.v1.UpdateUserRoleRequest
-	(*UpdateUserRoleResponse)(nil),         // 7: buygo.v1.UpdateUserRoleResponse
-	(*GetMeRequest)(nil),                   // 8: buygo.v1.GetMeRequest
-	(*GetMeResponse)(nil),                  // 9: buygo.v1.GetMeResponse
-	(*ListAssignableManagersRequest)(nil),  // 10: buygo.v1.ListAssignableManagersRequest
-	(*ListAssignableManagersResponse)(nil), // 11: buygo.v1.ListAssignableManagersResponse
+	(UserRole)(0),                  // 0: buygo.v1.UserRole
+	(*User)(nil),                   // 1: buygo.v1.User
+	(*ListUsersRequest)(nil),       // 2: buygo.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),      // 3: buygo.v1.ListUsersResponse
+	(*UpdateUserRoleRequest)(nil),  // 4: buygo.v1.UpdateUserRoleRequest
+	(*UpdateUserRoleResponse)(nil), // 5: buygo.v1.UpdateUserRoleResponse
+	(*GetMeRequest)(nil),           // 6: buygo.v1.GetMeRequest
+	(*GetMeResponse)(nil),          // 7: buygo.v1.GetMeResponse
 }
 var file_buygo_v1_auth_proto_depIdxs = []int32{
-	0,  // 0: buygo.v1.User.role:type_name -> buygo.v1.UserRole
-	1,  // 1: buygo.v1.LoginResponse.user:type_name -> buygo.v1.User
-	1,  // 2: buygo.v1.ListUsersResponse.users:type_name -> buygo.v1.User
-	0,  // 3: buygo.v1.UpdateUserRoleRequest.role:type_name -> buygo.v1.UserRole
-	1,  // 4: buygo.v1.UpdateUserRoleResponse.user:type_name -> buygo.v1.User
-	1,  // 5: buygo.v1.GetMeResponse.user:type_name -> buygo.v1.User
-	1,  // 6: buygo.v1.ListAssignableManagersResponse.managers:type_name -> buygo.v1.User
-	2,  // 7: buygo.v1.AuthService.Login:input_type -> buygo.v1.LoginRequest
-	4,  // 8: buygo.v1.AuthService.ListUsers:input_type -> buygo.v1.ListUsersRequest
-	6,  // 9: buygo.v1.AuthService.UpdateUserRole:input_type -> buygo.v1.UpdateUserRoleRequest
-	8,  // 10: buygo.v1.AuthService.GetMe:input_type -> buygo.v1.GetMeRequest
-	10, // 11: buygo.v1.AuthService.ListAssignableManagers:input_type -> buygo.v1.ListAssignableManagersRequest
-	3,  // 12: buygo.v1.AuthService.Login:output_type -> buygo.v1.LoginResponse
-	5,  // 13: buygo.v1.AuthService.ListUsers:output_type -> buygo.v1.ListUsersResponse
-	7,  // 14: buygo.v1.AuthService.UpdateUserRole:output_type -> buygo.v1.UpdateUserRoleResponse
-	9,  // 15: buygo.v1.AuthService.GetMe:output_type -> buygo.v1.GetMeResponse
-	11, // 16: buygo.v1.AuthService.ListAssignableManagers:output_type -> buygo.v1.ListAssignableManagersResponse
-	12, // [12:17] is the sub-list for method output_type
-	7,  // [7:12] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	0, // 0: buygo.v1.User.role:type_name -> buygo.v1.UserRole
+	1, // 1: buygo.v1.ListUsersResponse.users:type_name -> buygo.v1.User
+	0, // 2: buygo.v1.UpdateUserRoleRequest.role:type_name -> buygo.v1.UserRole
+	1, // 3: buygo.v1.UpdateUserRoleResponse.user:type_name -> buygo.v1.User
+	1, // 4: buygo.v1.GetMeResponse.user:type_name -> buygo.v1.User
+	2, // 5: buygo.v1.AuthService.ListUsers:input_type -> buygo.v1.ListUsersRequest
+	4, // 6: buygo.v1.AuthService.UpdateUserRole:input_type -> buygo.v1.UpdateUserRoleRequest
+	6, // 7: buygo.v1.AuthService.GetMe:input_type -> buygo.v1.GetMeRequest
+	3, // 8: buygo.v1.AuthService.ListUsers:output_type -> buygo.v1.ListUsersResponse
+	5, // 9: buygo.v1.AuthService.UpdateUserRole:output_type -> buygo.v1.UpdateUserRoleResponse
+	7, // 10: buygo.v1.AuthService.GetMe:output_type -> buygo.v1.GetMeResponse
+	8, // [8:11] is the sub-list for method output_type
+	5, // [5:8] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_auth_proto_init() }
@@ -732,7 +524,7 @@ func file_buygo_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_auth_proto_rawDesc), len(file_buygo_v1_auth_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

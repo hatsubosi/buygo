@@ -24,23 +24,6 @@ func NewAuthHandler(authService *service.AuthService) *AuthHandler {
 // Ensure implementation
 var _ buygov1connect.AuthServiceHandler = (*AuthHandler)(nil)
 
-func (h *AuthHandler) Login(ctx context.Context, req *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
-	token := req.Msg.IdToken
-	if token == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("missing id_token"))
-	}
-
-	accessToken, u, err := h.authService.LoginOrRegister(ctx, token)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-
-	return connect.NewResponse(&v1.LoginResponse{
-		AccessToken: accessToken,
-		User:        toProtoUser(u),
-	}), nil
-}
-
 func (h *AuthHandler) GetMe(ctx context.Context, req *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
 	userID, _, ok := auth.FromContext(ctx)
 	if !ok {
@@ -123,21 +106,5 @@ func (h *AuthHandler) UpdateUserRole(ctx context.Context, req *connect.Request[v
 
 	return connect.NewResponse(&v1.UpdateUserRoleResponse{
 		User: toProtoUser(u),
-	}), nil
-}
-
-func (h *AuthHandler) ListAssignableManagers(ctx context.Context, req *connect.Request[v1.ListAssignableManagersRequest]) (*connect.Response[v1.ListAssignableManagersResponse], error) {
-	managers, err := h.authService.ListAssignableManagers(ctx, req.Msg.Query)
-	if err != nil {
-		return nil, mapError(err)
-	}
-
-	var protoManagers []*v1.User
-	for _, u := range managers {
-		protoManagers = append(protoManagers, toProtoUser(u))
-	}
-
-	return connect.NewResponse(&v1.ListAssignableManagersResponse{
-		Managers: protoManagers,
 	}), nil
 }

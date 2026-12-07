@@ -16,7 +16,6 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
-	"github.com/hatsubosi/buygo/api/internal/adapter/auth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"
 	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
@@ -35,24 +34,14 @@ func main() {
 	appEnv := os.Getenv("APP_ENV")
 
 	dbPassword := os.Getenv("DB_PASSWORD")
-	jwtSecret := os.Getenv("JWT_SECRET")
 
 	if !isDevelopment(appEnv) {
 		if dbPassword == "" {
 			slog.Error("DB_PASSWORD is required in production")
 			os.Exit(1)
 		}
-		if len(jwtSecret) < 32 {
-			slog.Error("JWT_SECRET must be at least 32 characters in production")
-			os.Exit(1)
-		}
-	} else {
-		if dbPassword == "" {
-			dbPassword = "password"
-		}
-		if jwtSecret == "" {
-			jwtSecret = "secret-key"
-		}
+	} else if dbPassword == "" {
+		dbPassword = "password"
 	}
 
 	// 1. DB Connection
@@ -80,46 +69,13 @@ func main() {
 
 	// 2. Migrations are not run here: deployments run `migrate up` first.
 
-	// 3. Infrastructure (Auth)
-	var tokenProvider *auth.FirebaseProvider
-	firebaseCreds := os.Getenv("FIREBASE_CREDENTIALS_JSON")
-
-	if !isDevelopment(appEnv) {
-		if firebaseCreds == "" {
-			slog.Error("FIREBASE_CREDENTIALS_JSON is required in production")
-			os.Exit(1)
-		}
-		tp, err := auth.NewFirebaseProvider(context.Background(), []byte(firebaseCreds))
-		if err != nil {
-			slog.Error("Failed to init firebase", "error", err)
-			os.Exit(1)
-		}
-		tokenProvider = tp
-	} else {
-		if firebaseCreds != "" {
-			tp, err := auth.NewFirebaseProvider(context.Background(), []byte(firebaseCreds))
-			if err != nil {
-				slog.Error("Failed to init firebase", "error", err)
-				os.Exit(1)
-			}
-			tokenProvider = tp
-		} else if os.Getenv("ENABLE_MOCK_AUTH") == "true" {
-			slog.Warn("Using Firebase Mock Mode — do NOT use in production")
-			tokenProvider = &auth.FirebaseProvider{MockMode: true}
-		} else {
-			slog.Error("Set FIREBASE_CREDENTIALS_JSON or ENABLE_MOCK_AUTH=true")
-			os.Exit(1)
-		}
-	}
-	tokenManager := auth.NewJWTGenerator(jwtSecret, "buygo", 24*time.Hour)
-
 	// 4. Repositories
 	userRepo := postgres.NewUserRepository(database)
 	groupBuyRepo := postgres.NewGroupBuyRepository(database)
 	eventRepo := postgres.NewEventRepository(database)
 
 	// 5. Services
-	authSvc := service.NewAuthService(userRepo, tokenProvider, tokenManager)
+	authSvc := service.NewAuthService(userRepo)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo)
 	eventSvc := service.NewEventService(eventRepo)
 
@@ -129,7 +85,7 @@ func main() {
 	eventHandler := handler.NewEventHandler(eventSvc)
 
 	// 7. Interceptors
-	authInterceptor := interceptor.NewAuthInterceptor(tokenManager)
+	authInterceptor := interceptor.NewAuthInterceptor()
 
 	// 8. Router
 	mux := http.NewServeMux()

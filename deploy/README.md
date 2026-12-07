@@ -15,7 +15,7 @@
 ## 啟動
 
 ```bash
-cp deploy/.env.example deploy/.env      # 填 DB_PASSWORD 與 JWT_SECRET（openssl rand -base64 32）
+cp deploy/.env.example deploy/.env      # 填 DB_PASSWORD
 docker compose -f deploy/docker-compose.yml up --build -d
 docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範資料時
 ```
@@ -38,7 +38,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 資料庫照上面用 compose 跑（`db` 只在 `127.0.0.1:5432` 開放給本機），API 與前端在本機跑：
 
 ```bash
-cd api && cp .env.example .env    # DB_PASSWORD 與 deploy/.env 相同，再填 JWT_SECRET
+cd api && cp .env.example .env    # DB_PASSWORD 與 deploy/.env 相同
 go run ./cmd/migrate up && go run ./cmd/server
 cd web && npm start               # http://localhost:4200，/api 與 /auth 轉到 localhost:8080
 ```

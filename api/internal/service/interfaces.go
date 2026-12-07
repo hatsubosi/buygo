@@ -61,11 +61,9 @@ type EventServiceInterface interface {
 
 // AuthServiceInterface defines the contract for authentication operations.
 type AuthServiceInterface interface {
-	LoginOrRegister(ctx context.Context, token string) (string, *user.User, error)
 	GetMe(ctx context.Context, userID string) (*user.User, error)
 	ListUsers(ctx context.Context, limit, offset int) ([]*user.User, error)
 	UpdateUserRole(ctx context.Context, userID string, role user.UserRole) (*user.User, error)
-	ListAssignableManagers(ctx context.Context, query string) ([]*user.User, error)
 }
 
 // Compile-time interface compliance checks.

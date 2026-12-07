@@ -24,7 +24,7 @@ func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {
 	fixtures.User(t, db, "u-1", user.UserRoleUser)
 	fixtures.User(t, db, "u-2", user.UserRoleCreator)
 
-	h := NewAuthHandler(service.NewAuthService(repo, nil, nil))
+	h := NewAuthHandler(service.NewAuthService(repo))
 
 	_, err := h.ListUsers(context.Background(), connect.NewRequest(&v1.ListUsersRequest{}))
 	if err == nil {
@@ -82,7 +82,7 @@ func TestAuthHandler_ListUsers_AccessAndPaging(t *testing.T) {
 }
 
 func TestAuthHandler_GetMe_Unauthenticated(t *testing.T) {
-	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t)), nil, nil))
+	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t))))
 
 	_, err := h.GetMe(context.Background(), connect.NewRequest(&v1.GetMeRequest{}))
 	if err == nil {
@@ -94,7 +94,7 @@ func TestAuthHandler_GetMe_Unauthenticated(t *testing.T) {
 }
 
 func TestAuthHandler_UpdateUserRole_InvalidRole(t *testing.T) {
-	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t)), nil, nil))
+	h := NewAuthHandler(service.NewAuthService(postgres.NewUserRepository(pgtest.New(t))))
 	adminCtx := domainAuth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
 
 	_, err := h.UpdateUserRole(adminCtx, connect.NewRequest(&v1.UpdateUserRoleRequest{

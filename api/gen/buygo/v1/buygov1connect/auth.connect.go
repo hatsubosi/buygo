@@ -33,8 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AuthServiceLoginProcedure is the fully-qualified name of the AuthService's Login RPC.
-	AuthServiceLoginProcedure = "/buygo.v1.AuthService/Login"
 	// AuthServiceListUsersProcedure is the fully-qualified name of the AuthService's ListUsers RPC.
 	AuthServiceListUsersProcedure = "/buygo.v1.AuthService/ListUsers"
 	// AuthServiceUpdateUserRoleProcedure is the fully-qualified name of the AuthService's
@@ -42,16 +40,10 @@ const (
 	AuthServiceUpdateUserRoleProcedure = "/buygo.v1.AuthService/UpdateUserRole"
 	// AuthServiceGetMeProcedure is the fully-qualified name of the AuthService's GetMe RPC.
 	AuthServiceGetMeProcedure = "/buygo.v1.AuthService/GetMe"
-	// AuthServiceListAssignableManagersProcedure is the fully-qualified name of the AuthService's
-	// ListAssignableManagers RPC.
-	AuthServiceListAssignableManagersProcedure = "/buygo.v1.AuthService/ListAssignableManagers"
 )
 
 // AuthServiceClient is a client for the buygo.v1.AuthService service.
 type AuthServiceClient interface {
-	// Login exchanges a Firebase ID token for a backend JWT.
-	// Access: Public
-	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// ListUsers returns a paginated list of all users.
 	// Access: Admin only
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -61,9 +53,6 @@ type AuthServiceClient interface {
 	// GetMe returns the currently authenticated user's profile.
 	// Access: Authenticated
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
-	// ListAssignableManagers returns users eligible to be assigned as managers (Creator or SysAdmin).
-	// Access: Creator / Admin
-	ListAssignableManagers(context.Context, *connect.Request[v1.ListAssignableManagersRequest]) (*connect.Response[v1.ListAssignableManagersResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the buygo.v1.AuthService service. By default, it
@@ -77,12 +66,6 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	authServiceMethods := v1.File_buygo_v1_auth_proto.Services().ByName("AuthService").Methods()
 	return &authServiceClient{
-		login: connect.NewClient[v1.LoginRequest, v1.LoginResponse](
-			httpClient,
-			baseURL+AuthServiceLoginProcedure,
-			connect.WithSchema(authServiceMethods.ByName("Login")),
-			connect.WithClientOptions(opts...),
-		),
 		listUsers: connect.NewClient[v1.ListUsersRequest, v1.ListUsersResponse](
 			httpClient,
 			baseURL+AuthServiceListUsersProcedure,
@@ -101,27 +84,14 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("GetMe")),
 			connect.WithClientOptions(opts...),
 		),
-		listAssignableManagers: connect.NewClient[v1.ListAssignableManagersRequest, v1.ListAssignableManagersResponse](
-			httpClient,
-			baseURL+AuthServiceListAssignableManagersProcedure,
-			connect.WithSchema(authServiceMethods.ByName("ListAssignableManagers")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // authServiceClient implements AuthServiceClient.
 type authServiceClient struct {
-	login                  *connect.Client[v1.LoginRequest, v1.LoginResponse]
-	listUsers              *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	updateUserRole         *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
-	getMe                  *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	listAssignableManagers *connect.Client[v1.ListAssignableManagersRequest, v1.ListAssignableManagersResponse]
-}
-
-// Login calls buygo.v1.AuthService.Login.
-func (c *authServiceClient) Login(ctx context.Context, req *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
-	return c.login.CallUnary(ctx, req)
+	listUsers      *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	updateUserRole *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
+	getMe          *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
 }
 
 // ListUsers calls buygo.v1.AuthService.ListUsers.
@@ -139,16 +109,8 @@ func (c *authServiceClient) GetMe(ctx context.Context, req *connect.Request[v1.G
 	return c.getMe.CallUnary(ctx, req)
 }
 
-// ListAssignableManagers calls buygo.v1.AuthService.ListAssignableManagers.
-func (c *authServiceClient) ListAssignableManagers(ctx context.Context, req *connect.Request[v1.ListAssignableManagersRequest]) (*connect.Response[v1.ListAssignableManagersResponse], error) {
-	return c.listAssignableManagers.CallUnary(ctx, req)
-}
-
 // AuthServiceHandler is an implementation of the buygo.v1.AuthService service.
 type AuthServiceHandler interface {
-	// Login exchanges a Firebase ID token for a backend JWT.
-	// Access: Public
-	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// ListUsers returns a paginated list of all users.
 	// Access: Admin only
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -158,9 +120,6 @@ type AuthServiceHandler interface {
 	// GetMe returns the currently authenticated user's profile.
 	// Access: Authenticated
 	GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error)
-	// ListAssignableManagers returns users eligible to be assigned as managers (Creator or SysAdmin).
-	// Access: Creator / Admin
-	ListAssignableManagers(context.Context, *connect.Request[v1.ListAssignableManagersRequest]) (*connect.Response[v1.ListAssignableManagersResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -170,12 +129,6 @@ type AuthServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	authServiceMethods := v1.File_buygo_v1_auth_proto.Services().ByName("AuthService").Methods()
-	authServiceLoginHandler := connect.NewUnaryHandler(
-		AuthServiceLoginProcedure,
-		svc.Login,
-		connect.WithSchema(authServiceMethods.ByName("Login")),
-		connect.WithHandlerOptions(opts...),
-	)
 	authServiceListUsersHandler := connect.NewUnaryHandler(
 		AuthServiceListUsersProcedure,
 		svc.ListUsers,
@@ -194,24 +147,14 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("GetMe")),
 		connect.WithHandlerOptions(opts...),
 	)
-	authServiceListAssignableManagersHandler := connect.NewUnaryHandler(
-		AuthServiceListAssignableManagersProcedure,
-		svc.ListAssignableManagers,
-		connect.WithSchema(authServiceMethods.ByName("ListAssignableManagers")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/buygo.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AuthServiceLoginProcedure:
-			authServiceLoginHandler.ServeHTTP(w, r)
 		case AuthServiceListUsersProcedure:
 			authServiceListUsersHandler.ServeHTTP(w, r)
 		case AuthServiceUpdateUserRoleProcedure:
 			authServiceUpdateUserRoleHandler.ServeHTTP(w, r)
 		case AuthServiceGetMeProcedure:
 			authServiceGetMeHandler.ServeHTTP(w, r)
-		case AuthServiceListAssignableManagersProcedure:
-			authServiceListAssignableManagersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -220,10 +163,6 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 
 // UnimplementedAuthServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAuthServiceHandler struct{}
-
-func (UnimplementedAuthServiceHandler) Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.AuthService.Login is not implemented"))
-}
 
 func (UnimplementedAuthServiceHandler) ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.AuthService.ListUsers is not implemented"))
@@ -235,8 +174,4 @@ func (UnimplementedAuthServiceHandler) UpdateUserRole(context.Context, *connect.
 
 func (UnimplementedAuthServiceHandler) GetMe(context.Context, *connect.Request[v1.GetMeRequest]) (*connect.Response[v1.GetMeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.AuthService.GetMe is not implemented"))
-}
-
-func (UnimplementedAuthServiceHandler) ListAssignableManagers(context.Context, *connect.Request[v1.ListAssignableManagersRequest]) (*connect.Response[v1.ListAssignableManagersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.AuthService.ListAssignableManagers is not implemented"))
 }

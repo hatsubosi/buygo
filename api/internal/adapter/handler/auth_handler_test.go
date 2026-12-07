@@ -11,45 +11,8 @@ import (
 	domainAuth "github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
-	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
-
-type mockProvider struct{}
-
-func (m *mockProvider) VerifyToken(ctx context.Context, token string) (*domainAuth.TokenInfo, error) {
-	return &domainAuth.TokenInfo{UID: token, Name: "Mock User", Email: "mock@example.com"}, nil
-}
-
-type mockTokenManager struct{}
-
-func (m *mockTokenManager) GenerateToken(u *user.User) (string, error) {
-	return "mock-access-token", nil
-}
-func (m *mockTokenManager) ParseToken(token string) (*domainAuth.Claims, error) {
-	return nil, nil
-}
-
-func TestAuthHandler_Login(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewUserRepository(db)
-	svc := service.NewAuthService(repo, &mockProvider{}, &mockTokenManager{})
-	h := NewAuthHandler(svc)
-
-	resp, err := h.Login(context.Background(), connect.NewRequest(&v1.LoginRequest{
-		IdToken: "new-user-1",
-	}))
-	if err != nil {
-		t.Fatalf("Login error: %v", err)
-	}
-
-	if resp.Msg.User.Id != "new-user-1" {
-		t.Errorf("got user id %q, want %q", resp.Msg.User.Id, "new-user-1")
-	}
-	if resp.Msg.AccessToken != "mock-access-token" {
-		t.Errorf("got access token %q, want %q", resp.Msg.AccessToken, "mock-access-token")
-	}
-}
 
 func TestAuthHandler_GetMe(t *testing.T) {
 	db := pgtest.New(t)
@@ -60,7 +23,7 @@ func TestAuthHandler_GetMe(t *testing.T) {
 		Email: "user-1@example.test",
 		Role:  user.UserRoleUser,
 	})
-	svc := service.NewAuthService(repo, nil, nil)
+	svc := service.NewAuthService(repo)
 	h := NewAuthHandler(svc)
 
 	ctx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
@@ -71,27 +34,5 @@ func TestAuthHandler_GetMe(t *testing.T) {
 
 	if resp.Msg.User.Name != "Test User" {
 		t.Errorf("got name %q, want %q", resp.Msg.User.Name, "Test User")
-	}
-}
-
-func TestAuthHandler_ListAssignableManagers(t *testing.T) {
-	db := pgtest.New(t)
-	repo := postgres.NewUserRepository(db)
-	fixtures.User(t, db, "admin", user.UserRoleSysAdmin)
-	fixtures.User(t, db, "creator", user.UserRoleCreator)
-	fixtures.User(t, db, "user", user.UserRoleUser)
-
-	svc := service.NewAuthService(repo, nil, nil)
-	h := NewAuthHandler(svc)
-
-	ctx := domainAuth.NewContext(context.Background(), "admin", int(user.UserRoleSysAdmin))
-	resp, err := h.ListAssignableManagers(ctx, connect.NewRequest(&v1.ListAssignableManagersRequest{}))
-	if err != nil {
-		t.Fatalf("ListAssignableManagers error: %v", err)
-	}
-
-	// Should include admin and creator
-	if len(resp.Msg.Managers) != 2 {
-		t.Errorf("got %d users, want 2", len(resp.Msg.Managers))
 	}
 }

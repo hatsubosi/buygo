@@ -130,15 +130,5 @@ describe('AuthService', () => {
       await service.updateUserRole('user1', UserRole.SYS_ADMIN);
       expect(clientSpy).toHaveBeenCalledWith({ userId: 'user1', role: UserRole.SYS_ADMIN });
     });
-
-    it('should call listAssignableManagers on client', async () => {
-      const mockResponse = { users: [] };
-      const clientSpy = vi
-        .spyOn((service as any).client, 'listAssignableManagers')
-        .mockResolvedValue(mockResponse);
-
-      await service.listAssignableManagers('search');
-      expect(clientSpy).toHaveBeenCalledWith({ query: 'search' });
-    });
   });
 });

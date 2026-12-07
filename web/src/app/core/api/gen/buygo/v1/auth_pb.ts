@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/auth.proto.
  */
 export const file_buygo_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("ChNidXlnby92MS9hdXRoLnByb3RvEghidXlnby52MSJkCgRVc2VyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSEQoJcGhvdG9fdXJsGAQgASgJEiAKBHJvbGUYBSABKA4yEi5idXlnby52MS5Vc2VyUm9sZSIgCgxMb2dpblJlcXVlc3QSEAoIaWRfdG9rZW4YASABKAkiQwoNTG9naW5SZXNwb25zZRIUCgxhY2Nlc3NfdG9rZW4YASABKAkSHAoEdXNlchgCIAEoCzIOLmJ1eWdvLnYxLlVzZXIiOQoQTGlzdFVzZXJzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJLChFMaXN0VXNlcnNSZXNwb25zZRIdCgV1c2VycxgBIAMoCzIOLmJ1eWdvLnYxLlVzZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIkoKFVVwZGF0ZVVzZXJSb2xlUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEiAKBHJvbGUYAiABKA4yEi5idXlnby52MS5Vc2VyUm9sZSI2ChZVcGRhdGVVc2VyUm9sZVJlc3BvbnNlEhwKBHVzZXIYASABKAsyDi5idXlnby52MS5Vc2VyIg4KDEdldE1lUmVxdWVzdCItCg1HZXRNZVJlc3BvbnNlEhwKBHVzZXIYASABKAsyDi5idXlnby52MS5Vc2VyIi4KHUxpc3RBc3NpZ25hYmxlTWFuYWdlcnNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJIkIKHkxpc3RBc3NpZ25hYmxlTWFuYWdlcnNSZXNwb25zZRIgCghtYW5hZ2VycxgBIAMoCzIOLmJ1eWdvLnYxLlVzZXIqaQoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEgoOVVNFUl9ST0xFX1VTRVIQARIVChFVU0VSX1JPTEVfQ1JFQVRPUhACEhcKE1VTRVJfUk9MRV9TWVNfQURNSU4QAzKJAwoLQXV0aFNlcnZpY2USOAoFTG9naW4SFi5idXlnby52MS5Mb2dpblJlcXVlc3QaFy5idXlnby52MS5Mb2dpblJlc3BvbnNlEkQKCUxpc3RVc2VycxIaLmJ1eWdvLnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5idXlnby52MS5MaXN0VXNlcnNSZXNwb25zZRJTCg5VcGRhdGVVc2VyUm9sZRIfLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USOAoFR2V0TWUSFi5idXlnby52MS5HZXRNZVJlcXVlc3QaFy5idXlnby52MS5HZXRNZVJlc3BvbnNlEmsKFkxpc3RBc3NpZ25hYmxlTWFuYWdlcnMSJy5idXlnby52MS5MaXN0QXNzaWduYWJsZU1hbmFnZXJzUmVxdWVzdBooLmJ1eWdvLnYxLkxpc3RBc3NpZ25hYmxlTWFuYWdlcnNSZXNwb25zZUI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw");
+  fileDesc("ChNidXlnby92MS9hdXRoLnByb3RvEghidXlnby52MSJkCgRVc2VyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSEQoJcGhvdG9fdXJsGAQgASgJEiAKBHJvbGUYBSABKA4yEi5idXlnby52MS5Vc2VyUm9sZSI5ChBMaXN0VXNlcnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJIksKEUxpc3RVc2Vyc1Jlc3BvbnNlEh0KBXVzZXJzGAEgAygLMg4uYnV5Z28udjEuVXNlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiSgoVVXBkYXRlVXNlclJvbGVSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSIAoEcm9sZRgCIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlIjYKFlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USHAoEdXNlchgBIAEoCzIOLmJ1eWdvLnYxLlVzZXIiDgoMR2V0TWVSZXF1ZXN0Ii0KDUdldE1lUmVzcG9uc2USHAoEdXNlchgBIAEoCzIOLmJ1eWdvLnYxLlVzZXIqaQoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEgoOVVNFUl9ST0xFX1VTRVIQARIVChFVU0VSX1JPTEVfQ1JFQVRPUhACEhcKE1VTRVJfUk9MRV9TWVNfQURNSU4QAzLiAQoLQXV0aFNlcnZpY2USRAoJTGlzdFVzZXJzEhouYnV5Z28udjEuTGlzdFVzZXJzUmVxdWVzdBobLmJ1eWdvLnYxLkxpc3RVc2Vyc1Jlc3BvbnNlElMKDlVwZGF0ZVVzZXJSb2xlEh8uYnV5Z28udjEuVXBkYXRlVXNlclJvbGVSZXF1ZXN0GiAuYnV5Z28udjEuVXBkYXRlVXNlclJvbGVSZXNwb25zZRI4CgVHZXRNZRIWLmJ1eWdvLnYxLkdldE1lUmVxdWVzdBoXLmJ1eWdvLnYxLkdldE1lUmVzcG9uc2VCNVozZ2l0aHViLmNvbS9oYXRzdWJvc2kvYnV5Z28vYXBpL2dlbi9idXlnby92MTtidXlnb3YxYgZwcm90bzM");
 
 /**
  * User represents a platform user account.
@@ -52,49 +52,6 @@ export const UserSchema: GenMessage<User> = /*@__PURE__*/
   messageDesc(file_buygo_v1_auth, 0);
 
 /**
- * @generated from message buygo.v1.LoginRequest
- */
-export type LoginRequest = Message<"buygo.v1.LoginRequest"> & {
-  /**
-   * Firebase ID token obtained from client-side authentication.
-   *
-   * @generated from field: string id_token = 1;
-   */
-  idToken: string;
-};
-
-/**
- * Describes the message buygo.v1.LoginRequest.
- * Use `create(LoginRequestSchema)` to create a new message.
- */
-export const LoginRequestSchema: GenMessage<LoginRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 1);
-
-/**
- * @generated from message buygo.v1.LoginResponse
- */
-export type LoginResponse = Message<"buygo.v1.LoginResponse"> & {
-  /**
-   * Backend JWT for subsequent API calls.
-   *
-   * @generated from field: string access_token = 1;
-   */
-  accessToken: string;
-
-  /**
-   * @generated from field: buygo.v1.User user = 2;
-   */
-  user?: User | undefined;
-};
-
-/**
- * Describes the message buygo.v1.LoginResponse.
- * Use `create(LoginResponseSchema)` to create a new message.
- */
-export const LoginResponseSchema: GenMessage<LoginResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 2);
-
-/**
  * @generated from message buygo.v1.ListUsersRequest
  */
 export type ListUsersRequest = Message<"buygo.v1.ListUsersRequest"> & {
@@ -114,7 +71,7 @@ export type ListUsersRequest = Message<"buygo.v1.ListUsersRequest"> & {
  * Use `create(ListUsersRequestSchema)` to create a new message.
  */
 export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 3);
+  messageDesc(file_buygo_v1_auth, 1);
 
 /**
  * @generated from message buygo.v1.ListUsersResponse
@@ -136,7 +93,7 @@ export type ListUsersResponse = Message<"buygo.v1.ListUsersResponse"> & {
  * Use `create(ListUsersResponseSchema)` to create a new message.
  */
 export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 4);
+  messageDesc(file_buygo_v1_auth, 2);
 
 /**
  * @generated from message buygo.v1.UpdateUserRoleRequest
@@ -158,7 +115,7 @@ export type UpdateUserRoleRequest = Message<"buygo.v1.UpdateUserRoleRequest"> & 
  * Use `create(UpdateUserRoleRequestSchema)` to create a new message.
  */
 export const UpdateUserRoleRequestSchema: GenMessage<UpdateUserRoleRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 5);
+  messageDesc(file_buygo_v1_auth, 3);
 
 /**
  * @generated from message buygo.v1.UpdateUserRoleResponse
@@ -175,7 +132,7 @@ export type UpdateUserRoleResponse = Message<"buygo.v1.UpdateUserRoleResponse"> 
  * Use `create(UpdateUserRoleResponseSchema)` to create a new message.
  */
 export const UpdateUserRoleResponseSchema: GenMessage<UpdateUserRoleResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 6);
+  messageDesc(file_buygo_v1_auth, 4);
 
 /**
  * @generated from message buygo.v1.GetMeRequest
@@ -188,7 +145,7 @@ export type GetMeRequest = Message<"buygo.v1.GetMeRequest"> & {
  * Use `create(GetMeRequestSchema)` to create a new message.
  */
 export const GetMeRequestSchema: GenMessage<GetMeRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 7);
+  messageDesc(file_buygo_v1_auth, 5);
 
 /**
  * @generated from message buygo.v1.GetMeResponse
@@ -205,43 +162,7 @@ export type GetMeResponse = Message<"buygo.v1.GetMeResponse"> & {
  * Use `create(GetMeResponseSchema)` to create a new message.
  */
 export const GetMeResponseSchema: GenMessage<GetMeResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 8);
-
-/**
- * @generated from message buygo.v1.ListAssignableManagersRequest
- */
-export type ListAssignableManagersRequest = Message<"buygo.v1.ListAssignableManagersRequest"> & {
-  /**
-   * Optional search filter by name or email.
-   *
-   * @generated from field: string query = 1;
-   */
-  query: string;
-};
-
-/**
- * Describes the message buygo.v1.ListAssignableManagersRequest.
- * Use `create(ListAssignableManagersRequestSchema)` to create a new message.
- */
-export const ListAssignableManagersRequestSchema: GenMessage<ListAssignableManagersRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 9);
-
-/**
- * @generated from message buygo.v1.ListAssignableManagersResponse
- */
-export type ListAssignableManagersResponse = Message<"buygo.v1.ListAssignableManagersResponse"> & {
-  /**
-   * @generated from field: repeated buygo.v1.User managers = 1;
-   */
-  managers: User[];
-};
-
-/**
- * Describes the message buygo.v1.ListAssignableManagersResponse.
- * Use `create(ListAssignableManagersResponseSchema)` to create a new message.
- */
-export const ListAssignableManagersResponseSchema: GenMessage<ListAssignableManagersResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_auth, 10);
+  messageDesc(file_buygo_v1_auth, 6);
 
 /**
  * User roles for role-based access control.
@@ -289,17 +210,6 @@ export const UserRoleSchema: GenEnum<UserRole> = /*@__PURE__*/
  */
 export const AuthService: GenService<{
   /**
-   * Login exchanges a Firebase ID token for a backend JWT.
-   * Access: Public
-   *
-   * @generated from rpc buygo.v1.AuthService.Login
-   */
-  login: {
-    methodKind: "unary";
-    input: typeof LoginRequestSchema;
-    output: typeof LoginResponseSchema;
-  },
-  /**
    * ListUsers returns a paginated list of all users.
    * Access: Admin only
    *
@@ -331,17 +241,6 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof GetMeRequestSchema;
     output: typeof GetMeResponseSchema;
-  },
-  /**
-   * ListAssignableManagers returns users eligible to be assigned as managers (Creator or SysAdmin).
-   * Access: Creator / Admin
-   *
-   * @generated from rpc buygo.v1.AuthService.ListAssignableManagers
-   */
-  listAssignableManagers: {
-    methodKind: "unary";
-    input: typeof ListAssignableManagersRequestSchema;
-    output: typeof ListAssignableManagersResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buygo_v1_auth, 0);
