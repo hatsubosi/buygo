@@ -23,4 +23,5 @@ var (
 	ErrItemsProcessed        = domainerr.ErrItemsProcessed
 	ErrModificationDenied    = domainerr.ErrModificationDenied
 	ErrLastIdentity          = domainerr.ErrLastIdentity
+	ErrSelfChange            = domainerr.ErrSelfChange
 )

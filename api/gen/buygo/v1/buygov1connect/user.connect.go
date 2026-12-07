@@ -51,6 +51,14 @@ const (
 	UserServiceRevokeAccessTokenProcedure = "/buygo.v1.UserService/RevokeAccessToken"
 	// UserServiceLookupUserProcedure is the fully-qualified name of the UserService's LookupUser RPC.
 	UserServiceLookupUserProcedure = "/buygo.v1.UserService/LookupUser"
+	// UserServiceListUsersProcedure is the fully-qualified name of the UserService's ListUsers RPC.
+	UserServiceListUsersProcedure = "/buygo.v1.UserService/ListUsers"
+	// UserServiceUpdateUserRoleProcedure is the fully-qualified name of the UserService's
+	// UpdateUserRole RPC.
+	UserServiceUpdateUserRoleProcedure = "/buygo.v1.UserService/UpdateUserRole"
+	// UserServiceSetUserSuspendedProcedure is the fully-qualified name of the UserService's
+	// SetUserSuspended RPC.
+	UserServiceSetUserSuspendedProcedure = "/buygo.v1.UserService/SetUserSuspended"
 )
 
 // UserServiceClient is a client for the buygo.v1.UserService service.
@@ -80,6 +88,17 @@ type UserServiceClient interface {
 	// There is no search by name. Suspended users are returned like anyone else.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error)
+	// ListUsers lists and searches all users.
+	// Access: Admin only
+	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
+	// UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change
+	// their own role.
+	// Access: Admin only
+	UpdateUserRole(context.Context, *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error)
+	// SetUserSuspended suspends or restores a user. Suspending deletes all their sessions.
+	// Callers cannot suspend themselves.
+	// Access: Admin only
+	SetUserSuspended(context.Context, *connect.Request[v1.SetUserSuspendedRequest]) (*connect.Response[v1.SetUserSuspendedResponse], error)
 }
 
 // NewUserServiceClient constructs a client for the buygo.v1.UserService service. By default, it
@@ -135,6 +154,24 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("LookupUser")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsers: connect.NewClient[v1.ListUsersRequest, v1.ListUsersResponse](
+			httpClient,
+			baseURL+UserServiceListUsersProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListUsers")),
+			connect.WithClientOptions(opts...),
+		),
+		updateUserRole: connect.NewClient[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse](
+			httpClient,
+			baseURL+UserServiceUpdateUserRoleProcedure,
+			connect.WithSchema(userServiceMethods.ByName("UpdateUserRole")),
+			connect.WithClientOptions(opts...),
+		),
+		setUserSuspended: connect.NewClient[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse](
+			httpClient,
+			baseURL+UserServiceSetUserSuspendedProcedure,
+			connect.WithSchema(userServiceMethods.ByName("SetUserSuspended")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -147,6 +184,9 @@ type userServiceClient struct {
 	listAccessTokens  *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
 	revokeAccessToken *connect.Client[v1.RevokeAccessTokenRequest, v1.RevokeAccessTokenResponse]
 	lookupUser        *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
+	listUsers         *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	updateUserRole    *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
+	setUserSuspended  *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
 }
 
 // GetMe calls buygo.v1.UserService.GetMe.
@@ -184,6 +224,21 @@ func (c *userServiceClient) LookupUser(ctx context.Context, req *connect.Request
 	return c.lookupUser.CallUnary(ctx, req)
 }
 
+// ListUsers calls buygo.v1.UserService.ListUsers.
+func (c *userServiceClient) ListUsers(ctx context.Context, req *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
+	return c.listUsers.CallUnary(ctx, req)
+}
+
+// UpdateUserRole calls buygo.v1.UserService.UpdateUserRole.
+func (c *userServiceClient) UpdateUserRole(ctx context.Context, req *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error) {
+	return c.updateUserRole.CallUnary(ctx, req)
+}
+
+// SetUserSuspended calls buygo.v1.UserService.SetUserSuspended.
+func (c *userServiceClient) SetUserSuspended(ctx context.Context, req *connect.Request[v1.SetUserSuspendedRequest]) (*connect.Response[v1.SetUserSuspendedResponse], error) {
+	return c.setUserSuspended.CallUnary(ctx, req)
+}
+
 // UserServiceHandler is an implementation of the buygo.v1.UserService service.
 type UserServiceHandler interface {
 	// GetMe returns the caller's profile, or an empty response for a guest.
@@ -211,6 +266,17 @@ type UserServiceHandler interface {
 	// There is no search by name. Suspended users are returned like anyone else.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error)
+	// ListUsers lists and searches all users.
+	// Access: Admin only
+	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
+	// UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change
+	// their own role.
+	// Access: Admin only
+	UpdateUserRole(context.Context, *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error)
+	// SetUserSuspended suspends or restores a user. Suspending deletes all their sessions.
+	// Callers cannot suspend themselves.
+	// Access: Admin only
+	SetUserSuspended(context.Context, *connect.Request[v1.SetUserSuspendedRequest]) (*connect.Response[v1.SetUserSuspendedResponse], error)
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -262,6 +328,24 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("LookupUser")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceListUsersHandler := connect.NewUnaryHandler(
+		UserServiceListUsersProcedure,
+		svc.ListUsers,
+		connect.WithSchema(userServiceMethods.ByName("ListUsers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceUpdateUserRoleHandler := connect.NewUnaryHandler(
+		UserServiceUpdateUserRoleProcedure,
+		svc.UpdateUserRole,
+		connect.WithSchema(userServiceMethods.ByName("UpdateUserRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceSetUserSuspendedHandler := connect.NewUnaryHandler(
+		UserServiceSetUserSuspendedProcedure,
+		svc.SetUserSuspended,
+		connect.WithSchema(userServiceMethods.ByName("SetUserSuspended")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buygo.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceGetMeProcedure:
@@ -278,6 +362,12 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceRevokeAccessTokenHandler.ServeHTTP(w, r)
 		case UserServiceLookupUserProcedure:
 			userServiceLookupUserHandler.ServeHTTP(w, r)
+		case UserServiceListUsersProcedure:
+			userServiceListUsersHandler.ServeHTTP(w, r)
+		case UserServiceUpdateUserRoleProcedure:
+			userServiceUpdateUserRoleHandler.ServeHTTP(w, r)
+		case UserServiceSetUserSuspendedProcedure:
+			userServiceSetUserSuspendedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -313,4 +403,16 @@ func (UnimplementedUserServiceHandler) RevokeAccessToken(context.Context, *conne
 
 func (UnimplementedUserServiceHandler) LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.LookupUser is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.ListUsers is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) UpdateUserRole(context.Context, *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.UpdateUserRole is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) SetUserSuspended(context.Context, *connect.Request[v1.SetUserSuspendedRequest]) (*connect.Response[v1.SetUserSuspendedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.SetUserSuspended is not implemented"))
 }

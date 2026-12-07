@@ -25,19 +25,20 @@ type Me struct {
 	ManagesAnything bool
 }
 
-// UserService serves the signed-in user's own account, access tokens and
-// user lookup.
+// UserService serves the signed-in user's own account, access tokens, user
+// lookup and, for sysadmins, user management.
 type UserService struct {
 	users      user.Repository
 	identities user.IdentityRepository
 	tokens     user.AccessTokenRepository
 	management user.ManagementRepository
+	admin      user.AdminRepository
 	issuer     TokenIssuer
 	now        func() time.Time
 }
 
-func NewUserService(users user.Repository, identities user.IdentityRepository, tokens user.AccessTokenRepository, management user.ManagementRepository, issuer TokenIssuer, now func() time.Time) *UserService {
-	return &UserService{users: users, identities: identities, tokens: tokens, management: management, issuer: issuer, now: now}
+func NewUserService(users user.Repository, identities user.IdentityRepository, tokens user.AccessTokenRepository, management user.ManagementRepository, admin user.AdminRepository, issuer TokenIssuer, now func() time.Time) *UserService {
+	return &UserService{users: users, identities: identities, tokens: tokens, management: management, admin: admin, issuer: issuer, now: now}
 }
 
 // Limits from OR-18 and the users / access_tokens CHECK constraints, in characters.
@@ -238,4 +239,88 @@ func (s *UserService) LookupUser(ctx context.Context, userID string) (*user.User
 		return nil, ErrNotFound
 	}
 	return u, err
+}
+
+// Paging of ListUsers (common.proto Page): 0 means the default; the cap bounds
+// what one call can read.
+const (
+	defaultUserPageLimit = 50
+	maxUserPageLimit     = 200
+)
+
+// ListUsersQuery is what a sysadmin asks ListUsers for. Role "" means every
+// role; Limit 0 means the default page size.
+type ListUsersQuery struct {
+	Query         string
+	Role          user.Role
+	SuspendedOnly bool
+	Limit, Offset int
+}
+
+// requireSysAdmin fails unless the caller is a sysadmin signed in with a
+// session. It does not rely on the interceptor having refused tokens already.
+// The repository re-checks the stored role when it writes.
+func (s *UserService) requireSysAdmin(ctx context.Context) (auth.Identity, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return auth.Identity{}, ErrUnauthorized
+	}
+	if id.Role != user.RoleSysAdmin || id.ViaToken {
+		return auth.Identity{}, ErrPermissionDenied
+	}
+	return id, nil
+}
+
+// ListUsers returns one page of users, oldest first, and how many match
+// ignoring the paging (SA-01).
+func (s *UserService) ListUsers(ctx context.Context, q ListUsersQuery) ([]*user.AdminUser, int, error) {
+	if _, err := s.requireSysAdmin(ctx); err != nil {
+		return nil, 0, err
+	}
+	if q.Limit < 0 || q.Offset < 0 {
+		return nil, 0, invalid("limit and offset must not be negative")
+	}
+	if q.Role != "" && !q.Role.Valid() {
+		return nil, 0, invalid("unknown role")
+	}
+	limit := q.Limit
+	if limit == 0 {
+		limit = defaultUserPageLimit
+	}
+	limit = min(limit, maxUserPageLimit)
+	return s.admin.ListUsers(ctx, user.ListFilter{
+		Query:         strings.TrimSpace(q.Query),
+		Role:          q.Role,
+		SuspendedOnly: q.SuspendedOnly,
+		Limit:         limit,
+		Offset:        q.Offset,
+	})
+}
+
+// UpdateUserRole sets a user's role. Callers cannot change their own (AU-09).
+func (s *UserService) UpdateUserRole(ctx context.Context, userID string, role user.Role) (*user.AdminUser, error) {
+	actor, err := s.requireSysAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !role.Valid() {
+		return nil, invalid("role must be user, organizer or sysadmin")
+	}
+	return s.admin.SetRole(ctx, actor.UserID, userID, role)
+}
+
+// SetUserSuspended suspends or restores a user. Suspending deletes all their
+// sessions; their orders and registrations stay (AU-08). Callers cannot
+// suspend themselves (AU-09).
+func (s *UserService) SetUserSuspended(ctx context.Context, userID string, suspended bool) (*user.AdminUser, error) {
+	actor, err := s.requireSysAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var at *time.Time
+	if suspended {
+		now := s.now()
+		at = &now
+	}
+	return s.admin.SetSuspended(ctx, actor.UserID, userID, at)
 }

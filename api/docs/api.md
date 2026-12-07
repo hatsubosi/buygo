@@ -124,21 +124,28 @@
   
 - [buygo/v1/user.proto](#buygo_v1_user-proto)
     - [AccessToken](#buygo-v1-AccessToken)
+    - [AdminUser](#buygo-v1-AdminUser)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
     - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
     - [GetMeRequest](#buygo-v1-GetMeRequest)
     - [GetMeResponse](#buygo-v1-GetMeResponse)
     - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
     - [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse)
+    - [ListUsersRequest](#buygo-v1-ListUsersRequest)
+    - [ListUsersResponse](#buygo-v1-ListUsersResponse)
     - [LookupUserRequest](#buygo-v1-LookupUserRequest)
     - [LookupUserResponse](#buygo-v1-LookupUserResponse)
     - [Me](#buygo-v1-Me)
     - [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest)
     - [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse)
+    - [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest)
+    - [SetUserSuspendedResponse](#buygo-v1-SetUserSuspendedResponse)
     - [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest)
     - [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse)
     - [UpdateMeRequest](#buygo-v1-UpdateMeRequest)
     - [UpdateMeResponse](#buygo-v1-UpdateMeResponse)
+    - [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest)
+    - [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse)
   
     - [LoginProvider](#buygo-v1-LoginProvider)
     - [UserRole](#buygo-v1-UserRole)
@@ -2065,6 +2072,30 @@ EventService manages events, event items, and user registrations.
 
 
 
+<a name="buygo-v1-AdminUser"></a>
+
+### AdminUser
+A user as seen by a sysadmin.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| display_name | [string](#string) |  |  |
+| email | [string](#string) |  |  |
+| role | [UserRole](#buygo-v1-UserRole) |  |  |
+| linked_providers | [LoginProvider](#buygo-v1-LoginProvider) | repeated |  |
+| suspended_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| group_buys_created | [int32](#int32) |  |  |
+| events_created | [int32](#int32) |  |  |
+| managed_count | [int32](#int32) |  | Number of group buys and events where this user is a manager but not the creator. |
+
+
+
+
+
+
 <a name="buygo-v1-CreateAccessTokenRequest"></a>
 
 ### CreateAccessTokenRequest
@@ -2141,6 +2172,40 @@ EventService manages events, event items, and user registrations.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | tokens | [AccessToken](#buygo-v1-AccessToken) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListUsersRequest"></a>
+
+### ListUsersRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+| query | [string](#string) |  | Matches display name or email, case-insensitively. |
+| role | [UserRole](#buygo-v1-UserRole) |  | Unspecified means all roles. |
+| suspended_only | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListUsersResponse"></a>
+
+### ListUsersResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| users | [AdminUser](#buygo-v1-AdminUser) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -2225,6 +2290,37 @@ The caller&#39;s own account.
 
 
 
+<a name="buygo-v1-SetUserSuspendedRequest"></a>
+
+### SetUserSuspendedRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+| suspended | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-SetUserSuspendedResponse"></a>
+
+### SetUserSuspendedResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user | [AdminUser](#buygo-v1-AdminUser) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UnlinkIdentityRequest"></a>
 
 ### UnlinkIdentityRequest
@@ -2285,6 +2381,37 @@ The caller&#39;s own account.
 
 
 
+
+<a name="buygo-v1-UpdateUserRoleRequest"></a>
+
+### UpdateUserRoleRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+| role | [UserRole](#buygo-v1-UserRole) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateUserRoleResponse"></a>
+
+### UpdateUserRoleResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user | [AdminUser](#buygo-v1-AdminUser) |  |  |
+
+
+
+
+
  
 
 
@@ -2335,6 +2462,9 @@ UserService covers the signed-in user&#39;s own account, access tokens and looki
 | ListAccessTokens | [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest) | [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse) | ListAccessTokens lists the caller&#39;s tokens without plaintext. Access: Authenticated |
 | RevokeAccessToken | [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest) | [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse) | RevokeAccessToken revokes one of the caller&#39;s tokens. Access: Authenticated |
 | LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers lists and searches all users. Access: Admin only |
+| UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change their own role. Access: Admin only |
+| SetUserSuspended | [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest) | [SetUserSuspendedResponse](#buygo-v1-SetUserSuspendedResponse) | SetUserSuspended suspends or restores a user. Suspending deletes all their sessions. Callers cannot suspend themselves. Access: Admin only |
 
  
 

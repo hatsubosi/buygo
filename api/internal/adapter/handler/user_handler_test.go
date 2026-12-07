@@ -30,7 +30,7 @@ func newUserHandler(t *testing.T) (*UserHandler, *gorm.DB) {
 	tokens := postgres.NewAccessTokenRepository(db)
 	sessions := service.NewSessionService(users, postgres.NewSessionRepository(db), tokens, clk.Now)
 	svc := service.NewUserService(users, postgres.NewIdentityRepository(db), tokens,
-		postgres.NewManagementRepository(db), sessions, clk.Now)
+		postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), sessions, clk.Now)
 	return NewUserHandler(svc), db
 }
 
@@ -177,4 +177,91 @@ func TestToProtoUserRole(t *testing.T) {
 	assert.Equal(t, v1.UserRole_USER_ROLE_ORGANIZER, toProtoUserRole(user.RoleOrganizer))
 	assert.Equal(t, v1.UserRole_USER_ROLE_SYSADMIN, toProtoUserRole(user.RoleSysAdmin))
 	assert.Equal(t, v1.UserRole_USER_ROLE_UNSPECIFIED, toProtoUserRole(user.Role("")))
+}
+
+func TestUserHandler_AdminRPCs(t *testing.T) {
+	h, db := newUserHandler(t)
+	admin := fixtures.User(t, db, "admin-1", user.RoleSysAdmin)
+	plain := fixtures.User(t, db, "user-1", user.RoleUser)
+	target := fixtures.User(t, db, "target-1", user.RoleUser)
+	ctx := fixtures.AuthContext(admin)
+	code := func(err error) connect.Code { return connect.CodeOf(err) }
+
+	t.Run("ListUsers", func(t *testing.T) {
+		resp, err := h.ListUsers(ctx, connect.NewRequest(&v1.ListUsersRequest{
+			Page: &v1.Page{Limit: 2}, Role: v1.UserRole_USER_ROLE_USER,
+		}))
+		require.NoError(t, err)
+		assert.Equal(t, int32(2), resp.Msg.PageInfo.Total)
+		require.Len(t, resp.Msg.Users, 2)
+		var u *v1.AdminUser
+		for _, got := range resp.Msg.Users {
+			if got.Id == plain.ID {
+				u = got
+			}
+		}
+		require.NotNil(t, u, "the plain user is on the page")
+		assert.Equal(t, "user-1@example.test", u.Email)
+		assert.Equal(t, v1.UserRole_USER_ROLE_USER, u.Role)
+		assert.Nil(t, u.SuspendedAt)
+		assert.NotNil(t, u.CreatedAt)
+
+		resp, err = h.ListUsers(ctx, connect.NewRequest(&v1.ListUsersRequest{}))
+		require.NoError(t, err)
+		assert.Len(t, resp.Msg.Users, 3)
+
+		_, err = h.ListUsers(ctx, connect.NewRequest(&v1.ListUsersRequest{Page: &v1.Page{Offset: -1}}))
+		assert.Equal(t, connect.CodeInvalidArgument, code(err))
+		_, err = h.ListUsers(ctx, connect.NewRequest(&v1.ListUsersRequest{Role: v1.UserRole(99)}))
+		assert.Equal(t, connect.CodeInvalidArgument, code(err))
+		_, err = h.ListUsers(fixtures.AuthContext(plain), connect.NewRequest(&v1.ListUsersRequest{}))
+		assert.Equal(t, connect.CodePermissionDenied, code(err))
+		_, err = h.ListUsers(context.Background(), connect.NewRequest(&v1.ListUsersRequest{}))
+		assert.Equal(t, connect.CodeUnauthenticated, code(err))
+	})
+
+	t.Run("UpdateUserRole", func(t *testing.T) {
+		resp, err := h.UpdateUserRole(ctx, connect.NewRequest(&v1.UpdateUserRoleRequest{UserId: target.ID, Role: v1.UserRole_USER_ROLE_ORGANIZER}))
+		require.NoError(t, err)
+		assert.Equal(t, v1.UserRole_USER_ROLE_ORGANIZER, resp.Msg.User.Role)
+
+		for name, tc := range map[string]struct {
+			req  *v1.UpdateUserRoleRequest
+			ctx  context.Context
+			want connect.Code
+		}{
+			"unspecified role": {&v1.UpdateUserRoleRequest{UserId: target.ID}, ctx, connect.CodeInvalidArgument},
+			"unknown role":     {&v1.UpdateUserRoleRequest{UserId: target.ID, Role: v1.UserRole(99)}, ctx, connect.CodeInvalidArgument},
+			"not a uuid":       {&v1.UpdateUserRoleRequest{UserId: "x", Role: v1.UserRole_USER_ROLE_USER}, ctx, connect.CodeNotFound},
+			"unknown user":     {&v1.UpdateUserRoleRequest{UserId: fixtures.ID("nobody"), Role: v1.UserRole_USER_ROLE_USER}, ctx, connect.CodeNotFound},
+			"self":             {&v1.UpdateUserRoleRequest{UserId: admin.ID, Role: v1.UserRole_USER_ROLE_USER}, ctx, connect.CodeFailedPrecondition},
+			"not sysadmin":     {&v1.UpdateUserRoleRequest{UserId: target.ID, Role: v1.UserRole_USER_ROLE_USER}, fixtures.AuthContext(plain), connect.CodePermissionDenied},
+		} {
+			_, err := h.UpdateUserRole(tc.ctx, connect.NewRequest(tc.req))
+			assert.Equal(t, tc.want, code(err), name)
+		}
+	})
+
+	t.Run("SetUserSuspended", func(t *testing.T) {
+		resp, err := h.SetUserSuspended(ctx, connect.NewRequest(&v1.SetUserSuspendedRequest{UserId: target.ID, Suspended: true}))
+		require.NoError(t, err)
+		assert.NotNil(t, resp.Msg.User.SuspendedAt)
+		resp, err = h.SetUserSuspended(ctx, connect.NewRequest(&v1.SetUserSuspendedRequest{UserId: target.ID}))
+		require.NoError(t, err)
+		assert.Nil(t, resp.Msg.User.SuspendedAt)
+
+		for name, tc := range map[string]struct {
+			req  *v1.SetUserSuspendedRequest
+			ctx  context.Context
+			want connect.Code
+		}{
+			"not a uuid":   {&v1.SetUserSuspendedRequest{UserId: "x", Suspended: true}, ctx, connect.CodeNotFound},
+			"unknown user": {&v1.SetUserSuspendedRequest{UserId: fixtures.ID("nobody"), Suspended: true}, ctx, connect.CodeNotFound},
+			"self":         {&v1.SetUserSuspendedRequest{UserId: admin.ID, Suspended: true}, ctx, connect.CodeFailedPrecondition},
+			"not sysadmin": {&v1.SetUserSuspendedRequest{UserId: target.ID, Suspended: true}, fixtures.AuthContext(plain), connect.CodePermissionDenied},
+		} {
+			_, err := h.SetUserSuspended(tc.ctx, connect.NewRequest(tc.req))
+			assert.Equal(t, tc.want, code(err), name)
+		}
+	})
 }

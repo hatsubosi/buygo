@@ -110,7 +110,7 @@ func main() {
 	// 5. Services
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
-		postgres.NewManagementRepository(database), sessionSvc, time.Now)
+		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo)
 	eventSvc := service.NewEventService(eventRepo)
 

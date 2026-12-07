@@ -41,8 +41,11 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.UserServiceCreateAccessTokenProcedure:         accessAuthenticated,
 	buygov1connect.UserServiceGetMeProcedure:                     accessPublic,
 	buygov1connect.UserServiceListAccessTokensProcedure:          accessAuthenticated,
+	buygov1connect.UserServiceListUsersProcedure:                 accessSysAdmin,
 	buygov1connect.UserServiceLookupUserProcedure:                accessAuthenticated,
 	buygov1connect.UserServiceRevokeAccessTokenProcedure:         accessAuthenticated,
+	buygov1connect.UserServiceSetUserSuspendedProcedure:          accessSysAdmin,
 	buygov1connect.UserServiceUnlinkIdentityProcedure:            accessAuthenticated,
 	buygov1connect.UserServiceUpdateMeProcedure:                  accessAuthenticated,
+	buygov1connect.UserServiceUpdateUserRoleProcedure:            accessSysAdmin,
 }

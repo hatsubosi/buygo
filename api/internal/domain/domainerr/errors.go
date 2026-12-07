@@ -36,4 +36,5 @@ var (
 	ErrItemsProcessed     = errors.New("items already processed")
 	ErrModificationDenied = errors.New("modification not allowed")
 	ErrLastIdentity       = errors.New("cannot unlink the last login method")
+	ErrSelfChange         = errors.New("cannot change your own role or suspension")
 )

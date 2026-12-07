@@ -43,7 +43,7 @@ func newUserEnv(t *testing.T) *userEnv {
 		tokens:     postgres.NewAccessTokenRepository(db),
 	}
 	sessions := service.NewSessionService(e.users, postgres.NewSessionRepository(db), e.tokens, clk.Now)
-	e.svc = service.NewUserService(e.users, e.identities, e.tokens, postgres.NewManagementRepository(db), sessions, clk.Now)
+	e.svc = service.NewUserService(e.users, e.identities, e.tokens, postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), sessions, clk.Now)
 	return e
 }
 

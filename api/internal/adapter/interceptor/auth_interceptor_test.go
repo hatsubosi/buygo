@@ -70,7 +70,7 @@ func newEnv(t *testing.T) *testEnv {
 		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db))), opts))
 	mux.Handle(buygov1connect.NewUserServiceHandler(
 		handler.NewUserHandler(service.NewUserService(e.users, postgres.NewIdentityRepository(db), e.tokens,
-			postgres.NewManagementRepository(db), e.svc, clk.Now)), opts))
+			postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), e.svc, clk.Now)), opts))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -559,9 +559,36 @@ func TestRule_TK05_TokenCannotMintTokensOrAdminister(t *testing.T) {
 	_, r := e.createGroupBuy(token(tok))
 	assertOK(t, r, "other RPCs accept the token")
 
+	// The user-management RPCs are admin-only too: a session works, a token does not.
+	other := fixtures.User(t, e.db, "user-1", user.RoleUser)
+	for name, c := range map[string]creds{"session": session(p), "token": token(tok)} {
+		check := func(err error, what string) {
+			if name == "token" {
+				assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "%s: %s", name, what)
+			} else {
+				assert.NoError(t, err, "%s: %s", name, what)
+			}
+		}
+		list := connect.NewRequest(&v1.ListUsersRequest{})
+		c.apply(list.Header())
+		_, err := e.userc.ListUsers(context.Background(), list)
+		check(err, "ListUsers")
+		role := connect.NewRequest(&v1.UpdateUserRoleRequest{UserId: other.ID, Role: v1.UserRole_USER_ROLE_ORGANIZER})
+		c.apply(role.Header())
+		_, err = e.userc.UpdateUserRole(context.Background(), role)
+		check(err, "UpdateUserRole")
+		susp := connect.NewRequest(&v1.SetUserSuspendedRequest{UserId: other.ID})
+		c.apply(susp.Header())
+		_, err = e.userc.SetUserSuspended(context.Background(), susp)
+		check(err, "SetUserSuspended")
+	}
+	stored, err := e.users.GetByID(context.Background(), other.ID)
+	require.NoError(t, err)
+	assert.Equal(t, user.RoleOrganizer, stored.Role, "only the session call changed anything")
+
 	mint := connect.NewRequest(&v1.CreateAccessTokenRequest{Name: "more", ExpiresAt: timestamppb.New(t0.Add(day))})
 	token(tok).apply(mint.Header())
-	_, err := e.userc.CreateAccessToken(context.Background(), mint)
+	_, err = e.userc.CreateAccessToken(context.Background(), mint)
 	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "a token cannot mint tokens")
 
 	unlink := connect.NewRequest(&v1.UnlinkIdentityRequest{Provider: v1.LoginProvider_LOGIN_PROVIDER_DEV})

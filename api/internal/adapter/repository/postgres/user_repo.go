@@ -81,3 +81,17 @@ func (r *UserRepository) setSuspendedAt(ctx context.Context, id string, at *time
 	}
 	return nil
 }
+
+// SetRole writes the user's role; user.ErrNotFound if there is no such user.
+// It checks nobody: callers decide whether the change is allowed (the admin
+// command runs on the host, UserAdminRepository on behalf of a sysadmin).
+func (r *UserRepository) SetRole(ctx context.Context, id string, role user.Role) error {
+	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", id).Update("role", string(role))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return user.ErrNotFound
+	}
+	return nil
+}

@@ -4,7 +4,7 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Contact, UserRef } from "./common_pb";
+import type { Contact, Page, PageInfo, UserRef } from "./common_pb";
 import { file_buygo_v1_common } from "./common_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/user.proto.
  */
 export const file_buygo_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChNidXlnby92MS91c2VyLnByb3RvEghidXlnby52MSKUAgoCTWUSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkSDQoFZW1haWwYBCABKAkSIAoEcm9sZRgFIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBiADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEhgKEG1hbmFnZXNfYW55dGhpbmcYByABKAgSKgoPZGVmYXVsdF9jb250YWN0GAggASgLMhEuYnV5Z28udjEuQ29udGFjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxHZXRNZVJlcXVlc3QiKQoNR2V0TWVSZXNwb25zZRIYCgJtZRgBIAEoCzIMLmJ1eWdvLnYxLk1lIlMKD1VwZGF0ZU1lUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSKgoPZGVmYXVsdF9jb250YWN0GAIgASgLMhEuYnV5Z28udjEuQ29udGFjdCIsChBVcGRhdGVNZVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUiQgoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EikKCHByb3ZpZGVyGAEgASgOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlciIyChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUi6QEKC0FjY2Vzc1Rva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEiQKBXRva2VuGAEgASgLMhUuYnV5Z28udjEuQWNjZXNzVG9rZW4SEQoJcGxhaW50ZXh0GAIgASgJIhkKF0xpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0IkEKGExpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRIlCgZ0b2tlbnMYASADKAsyFS5idXlnby52MS5BY2Nlc3NUb2tlbiImChhSZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QSCgoCaWQYASABKAkiGwoZUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZSIkChFMb29rdXBVc2VyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIjUKEkxvb2t1cFVzZXJSZXNwb25zZRIfCgR1c2VyGAEgASgLMhEuYnV5Z28udjEuVXNlclJlZipqCghVc2VyUm9sZRIZChVVU0VSX1JPTEVfVU5TUEVDSUZJRUQQABISCg5VU0VSX1JPTEVfVVNFUhABEhcKE1VTRVJfUk9MRV9PUkdBTklaRVIQAhIWChJVU0VSX1JPTEVfU1lTQURNSU4QAyqXAQoNTG9naW5Qcm92aWRlchIeChpMT0dJTl9QUk9WSURFUl9VTlNQRUNJRklFRBAAEhoKFkxPR0lOX1BST1ZJREVSX0RJU0NPUkQQARIXChNMT0dJTl9QUk9WSURFUl9MSU5FEAISGQoVTE9HSU5fUFJPVklERVJfR09PR0xFEAMSFgoSTE9HSU5fUFJPVklERVJfREVWEAQyvwQKC1VzZXJTZXJ2aWNlEjgKBUdldE1lEhYuYnV5Z28udjEuR2V0TWVSZXF1ZXN0GhcuYnV5Z28udjEuR2V0TWVSZXNwb25zZRJBCghVcGRhdGVNZRIZLmJ1eWdvLnYxLlVwZGF0ZU1lUmVxdWVzdBoaLmJ1eWdvLnYxLlVwZGF0ZU1lUmVzcG9uc2USUwoOVW5saW5rSWRlbnRpdHkSHy5idXlnby52MS5VbmxpbmtJZGVudGl0eVJlcXVlc3QaIC5idXlnby52MS5VbmxpbmtJZGVudGl0eVJlc3BvbnNlElwKEUNyZWF0ZUFjY2Vzc1Rva2VuEiIuYnV5Z28udjEuQ3JlYXRlQWNjZXNzVG9rZW5SZXF1ZXN0GiMuYnV5Z28udjEuQ3JlYXRlQWNjZXNzVG9rZW5SZXNwb25zZRJZChBMaXN0QWNjZXNzVG9rZW5zEiEuYnV5Z28udjEuTGlzdEFjY2Vzc1Rva2Vuc1JlcXVlc3QaIi5idXlnby52MS5MaXN0QWNjZXNzVG9rZW5zUmVzcG9uc2USXAoRUmV2b2tlQWNjZXNzVG9rZW4SIi5idXlnby52MS5SZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QaIy5idXlnby52MS5SZXZva2VBY2Nlc3NUb2tlblJlc3BvbnNlEkcKCkxvb2t1cFVzZXISGy5idXlnby52MS5Mb29rdXBVc2VyUmVxdWVzdBocLmJ1eWdvLnYxLkxvb2t1cFVzZXJSZXNwb25zZUI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw", [file_buygo_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChNidXlnby92MS91c2VyLnByb3RvEghidXlnby52MSKUAgoCTWUSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkSDQoFZW1haWwYBCABKAkSIAoEcm9sZRgFIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBiADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEhgKEG1hbmFnZXNfYW55dGhpbmcYByABKAgSKgoPZGVmYXVsdF9jb250YWN0GAggASgLMhEuYnV5Z28udjEuQ29udGFjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxHZXRNZVJlcXVlc3QiKQoNR2V0TWVSZXNwb25zZRIYCgJtZRgBIAEoCzIMLmJ1eWdvLnYxLk1lIlMKD1VwZGF0ZU1lUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSKgoPZGVmYXVsdF9jb250YWN0GAIgASgLMhEuYnV5Z28udjEuQ29udGFjdCIsChBVcGRhdGVNZVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUiQgoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EikKCHByb3ZpZGVyGAEgASgOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlciIyChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUi6QEKC0FjY2Vzc1Rva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEiQKBXRva2VuGAEgASgLMhUuYnV5Z28udjEuQWNjZXNzVG9rZW4SEQoJcGxhaW50ZXh0GAIgASgJIhkKF0xpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0IkEKGExpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRIlCgZ0b2tlbnMYASADKAsyFS5idXlnby52MS5BY2Nlc3NUb2tlbiImChhSZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QSCgoCaWQYASABKAkiGwoZUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZSIkChFMb29rdXBVc2VyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIjUKEkxvb2t1cFVzZXJSZXNwb25zZRIfCgR1c2VyGAEgASgLMhEuYnV5Z28udjEuVXNlclJlZiK+AgoJQWRtaW5Vc2VyEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCRIgCgRyb2xlGAQgASgOMhIuYnV5Z28udjEuVXNlclJvbGUSMQoQbGlua2VkX3Byb3ZpZGVycxgFIAMoDjIXLmJ1eWdvLnYxLkxvZ2luUHJvdmlkZXISMAoMc3VzcGVuZGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJncm91cF9idXlzX2NyZWF0ZWQYCCABKAUSFgoOZXZlbnRzX2NyZWF0ZWQYCSABKAUSFQoNbWFuYWdlZF9jb3VudBgKIAEoBSJ5ChBMaXN0VXNlcnNSZXF1ZXN0EhwKBHBhZ2UYASABKAsyDi5idXlnby52MS5QYWdlEg0KBXF1ZXJ5GAIgASgJEiAKBHJvbGUYAyABKA4yEi5idXlnby52MS5Vc2VyUm9sZRIWCg5zdXNwZW5kZWRfb25seRgEIAEoCCJeChFMaXN0VXNlcnNSZXNwb25zZRIiCgV1c2VycxgBIAMoCzITLmJ1eWdvLnYxLkFkbWluVXNlchIlCglwYWdlX2luZm8YAiABKAsyEi5idXlnby52MS5QYWdlSW5mbyJKChVVcGRhdGVVc2VyUm9sZVJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIgCgRyb2xlGAIgASgOMhIuYnV5Z28udjEuVXNlclJvbGUiOwoWVXBkYXRlVXNlclJvbGVSZXNwb25zZRIhCgR1c2VyGAEgASgLMhMuYnV5Z28udjEuQWRtaW5Vc2VyIj0KF1NldFVzZXJTdXNwZW5kZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSEQoJc3VzcGVuZGVkGAIgASgIIj0KGFNldFVzZXJTdXNwZW5kZWRSZXNwb25zZRIhCgR1c2VyGAEgASgLMhMuYnV5Z28udjEuQWRtaW5Vc2VyKmoKCFVzZXJSb2xlEhkKFVVTRVJfUk9MRV9VTlNQRUNJRklFRBAAEhIKDlVTRVJfUk9MRV9VU0VSEAESFwoTVVNFUl9ST0xFX09SR0FOSVpFUhACEhYKElVTRVJfUk9MRV9TWVNBRE1JThADKpcBCg1Mb2dpblByb3ZpZGVyEh4KGkxPR0lOX1BST1ZJREVSX1VOU1BFQ0lGSUVEEAASGgoWTE9HSU5fUFJPVklERVJfRElTQ09SRBABEhcKE0xPR0lOX1BST1ZJREVSX0xJTkUQAhIZChVMT0dJTl9QUk9WSURFUl9HT09HTEUQAxIWChJMT0dJTl9QUk9WSURFUl9ERVYQBDK1BgoLVXNlclNlcnZpY2USOAoFR2V0TWUSFi5idXlnby52MS5HZXRNZVJlcXVlc3QaFy5idXlnby52MS5HZXRNZVJlc3BvbnNlEkEKCFVwZGF0ZU1lEhkuYnV5Z28udjEuVXBkYXRlTWVSZXF1ZXN0GhouYnV5Z28udjEuVXBkYXRlTWVSZXNwb25zZRJTCg5VbmxpbmtJZGVudGl0eRIfLmJ1eWdvLnYxLlVubGlua0lkZW50aXR5UmVxdWVzdBogLmJ1eWdvLnYxLlVubGlua0lkZW50aXR5UmVzcG9uc2USXAoRQ3JlYXRlQWNjZXNzVG9rZW4SIi5idXlnby52MS5DcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QaIy5idXlnby52MS5DcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlElkKEExpc3RBY2Nlc3NUb2tlbnMSIS5idXlnby52MS5MaXN0QWNjZXNzVG9rZW5zUmVxdWVzdBoiLmJ1eWdvLnYxLkxpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRJcChFSZXZva2VBY2Nlc3NUb2tlbhIiLmJ1eWdvLnYxLlJldm9rZUFjY2Vzc1Rva2VuUmVxdWVzdBojLmJ1eWdvLnYxLlJldm9rZUFjY2Vzc1Rva2VuUmVzcG9uc2USRwoKTG9va3VwVXNlchIbLmJ1eWdvLnYxLkxvb2t1cFVzZXJSZXF1ZXN0GhwuYnV5Z28udjEuTG9va3VwVXNlclJlc3BvbnNlEkQKCUxpc3RVc2VycxIaLmJ1eWdvLnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5idXlnby52MS5MaXN0VXNlcnNSZXNwb25zZRJTCg5VcGRhdGVVc2VyUm9sZRIfLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USWQoQU2V0VXNlclN1c3BlbmRlZBIhLmJ1eWdvLnYxLlNldFVzZXJTdXNwZW5kZWRSZXF1ZXN0GiIuYnV5Z28udjEuU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlQjVaM2dpdGh1Yi5jb20vaGF0c3Vib3NpL2J1eWdvL2FwaS9nZW4vYnV5Z28vdjE7YnV5Z292MWIGcHJvdG8z", [file_buygo_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * The caller's own account.
@@ -372,6 +372,208 @@ export const LookupUserResponseSchema: GenMessage<LookupUserResponse> = /*@__PUR
   messageDesc(file_buygo_v1_user, 15);
 
 /**
+ * A user as seen by a sysadmin.
+ *
+ * @generated from message buygo.v1.AdminUser
+ */
+export type AdminUser = Message<"buygo.v1.AdminUser"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string email = 3;
+   */
+  email: string;
+
+  /**
+   * @generated from field: buygo.v1.UserRole role = 4;
+   */
+  role: UserRole;
+
+  /**
+   * @generated from field: repeated buygo.v1.LoginProvider linked_providers = 5;
+   */
+  linkedProviders: LoginProvider[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp suspended_at = 6;
+   */
+  suspendedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 7;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 group_buys_created = 8;
+   */
+  groupBuysCreated: number;
+
+  /**
+   * @generated from field: int32 events_created = 9;
+   */
+  eventsCreated: number;
+
+  /**
+   * Number of group buys and events where this user is a manager but not the creator.
+   *
+   * @generated from field: int32 managed_count = 10;
+   */
+  managedCount: number;
+};
+
+/**
+ * Describes the message buygo.v1.AdminUser.
+ * Use `create(AdminUserSchema)` to create a new message.
+ */
+export const AdminUserSchema: GenMessage<AdminUser> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 16);
+
+/**
+ * @generated from message buygo.v1.ListUsersRequest
+ */
+export type ListUsersRequest = Message<"buygo.v1.ListUsersRequest"> & {
+  /**
+   * @generated from field: buygo.v1.Page page = 1;
+   */
+  page?: Page | undefined;
+
+  /**
+   * Matches display name or email, case-insensitively.
+   *
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * Unspecified means all roles.
+   *
+   * @generated from field: buygo.v1.UserRole role = 3;
+   */
+  role: UserRole;
+
+  /**
+   * @generated from field: bool suspended_only = 4;
+   */
+  suspendedOnly: boolean;
+};
+
+/**
+ * Describes the message buygo.v1.ListUsersRequest.
+ * Use `create(ListUsersRequestSchema)` to create a new message.
+ */
+export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 17);
+
+/**
+ * @generated from message buygo.v1.ListUsersResponse
+ */
+export type ListUsersResponse = Message<"buygo.v1.ListUsersResponse"> & {
+  /**
+   * @generated from field: repeated buygo.v1.AdminUser users = 1;
+   */
+  users: AdminUser[];
+
+  /**
+   * @generated from field: buygo.v1.PageInfo page_info = 2;
+   */
+  pageInfo?: PageInfo | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.ListUsersResponse.
+ * Use `create(ListUsersResponseSchema)` to create a new message.
+ */
+export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 18);
+
+/**
+ * @generated from message buygo.v1.UpdateUserRoleRequest
+ */
+export type UpdateUserRoleRequest = Message<"buygo.v1.UpdateUserRoleRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: buygo.v1.UserRole role = 2;
+   */
+  role: UserRole;
+};
+
+/**
+ * Describes the message buygo.v1.UpdateUserRoleRequest.
+ * Use `create(UpdateUserRoleRequestSchema)` to create a new message.
+ */
+export const UpdateUserRoleRequestSchema: GenMessage<UpdateUserRoleRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 19);
+
+/**
+ * @generated from message buygo.v1.UpdateUserRoleResponse
+ */
+export type UpdateUserRoleResponse = Message<"buygo.v1.UpdateUserRoleResponse"> & {
+  /**
+   * @generated from field: buygo.v1.AdminUser user = 1;
+   */
+  user?: AdminUser | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.UpdateUserRoleResponse.
+ * Use `create(UpdateUserRoleResponseSchema)` to create a new message.
+ */
+export const UpdateUserRoleResponseSchema: GenMessage<UpdateUserRoleResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 20);
+
+/**
+ * @generated from message buygo.v1.SetUserSuspendedRequest
+ */
+export type SetUserSuspendedRequest = Message<"buygo.v1.SetUserSuspendedRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: bool suspended = 2;
+   */
+  suspended: boolean;
+};
+
+/**
+ * Describes the message buygo.v1.SetUserSuspendedRequest.
+ * Use `create(SetUserSuspendedRequestSchema)` to create a new message.
+ */
+export const SetUserSuspendedRequestSchema: GenMessage<SetUserSuspendedRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 21);
+
+/**
+ * @generated from message buygo.v1.SetUserSuspendedResponse
+ */
+export type SetUserSuspendedResponse = Message<"buygo.v1.SetUserSuspendedResponse"> & {
+  /**
+   * @generated from field: buygo.v1.AdminUser user = 1;
+   */
+  user?: AdminUser | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.SetUserSuspendedResponse.
+ * Use `create(SetUserSuspendedResponseSchema)` to create a new message.
+ */
+export const SetUserSuspendedResponseSchema: GenMessage<SetUserSuspendedResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 22);
+
+/**
  * @generated from enum buygo.v1.UserRole
  */
 export enum UserRole {
@@ -528,6 +730,41 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof LookupUserRequestSchema;
     output: typeof LookupUserResponseSchema;
+  },
+  /**
+   * ListUsers lists and searches all users.
+   * Access: Admin only
+   *
+   * @generated from rpc buygo.v1.UserService.ListUsers
+   */
+  listUsers: {
+    methodKind: "unary";
+    input: typeof ListUsersRequestSchema;
+    output: typeof ListUsersResponseSchema;
+  },
+  /**
+   * UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change
+   * their own role.
+   * Access: Admin only
+   *
+   * @generated from rpc buygo.v1.UserService.UpdateUserRole
+   */
+  updateUserRole: {
+    methodKind: "unary";
+    input: typeof UpdateUserRoleRequestSchema;
+    output: typeof UpdateUserRoleResponseSchema;
+  },
+  /**
+   * SetUserSuspended suspends or restores a user. Suspending deletes all their sessions.
+   * Callers cannot suspend themselves.
+   * Access: Admin only
+   *
+   * @generated from rpc buygo.v1.UserService.SetUserSuspended
+   */
+  setUserSuspended: {
+    methodKind: "unary";
+    input: typeof SetUserSuspendedRequestSchema;
+    output: typeof SetUserSuspendedResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buygo_v1_user, 0);

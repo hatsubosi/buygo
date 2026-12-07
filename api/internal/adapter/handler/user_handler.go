@@ -108,6 +108,78 @@ func (h *UserHandler) LookupUser(ctx context.Context, req *connect.Request[v1.Lo
 	return connect.NewResponse(&v1.LookupUserResponse{User: toProtoUserRef(u)}), nil
 }
 
+func (h *UserHandler) ListUsers(ctx context.Context, req *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
+	q := service.ListUsersQuery{Query: req.Msg.Query, SuspendedOnly: req.Msg.SuspendedOnly}
+	if p := req.Msg.Page; p != nil {
+		q.Limit, q.Offset = int(p.Limit), int(p.Offset)
+	}
+	if req.Msg.Role != v1.UserRole_USER_ROLE_UNSPECIFIED {
+		role, ok := fromProtoUserRole(req.Msg.Role)
+		if !ok {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown role"))
+		}
+		q.Role = role
+	}
+	users, total, err := h.svc.ListUsers(ctx, q)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]*v1.AdminUser, 0, len(users))
+	for _, u := range users {
+		out = append(out, toProtoAdminUser(u))
+	}
+	return connect.NewResponse(&v1.ListUsersResponse{Users: out, PageInfo: &v1.PageInfo{Total: int32(total)}}), nil
+}
+
+func (h *UserHandler) UpdateUserRole(ctx context.Context, req *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error) {
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	role, ok := fromProtoUserRole(req.Msg.Role)
+	if !ok {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("role must be user, organizer or sysadmin"))
+	}
+	u, err := h.svc.UpdateUserRole(ctx, req.Msg.UserId, role)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateUserRoleResponse{User: toProtoAdminUser(u)}), nil
+}
+
+func (h *UserHandler) SetUserSuspended(ctx context.Context, req *connect.Request[v1.SetUserSuspendedRequest]) (*connect.Response[v1.SetUserSuspendedResponse], error) {
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	u, err := h.svc.SetUserSuspended(ctx, req.Msg.UserId, req.Msg.Suspended)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.SetUserSuspendedResponse{User: toProtoAdminUser(u)}), nil
+}
+
+func toProtoAdminUser(a *user.AdminUser) *v1.AdminUser {
+	u := a.User
+	out := &v1.AdminUser{
+		Id:               u.ID,
+		DisplayName:      u.DisplayName,
+		Email:            u.Email,
+		Role:             toProtoUserRole(u.Role),
+		CreatedAt:        timestamppb.New(u.CreatedAt),
+		GroupBuysCreated: int32(a.GroupBuysCreated),
+		EventsCreated:    int32(a.EventsCreated),
+		ManagedCount:     int32(a.ManagedCount),
+	}
+	if u.SuspendedAt != nil {
+		out.SuspendedAt = timestamppb.New(*u.SuspendedAt)
+	}
+	for _, p := range a.Providers {
+		if lp, ok := toProtoLoginProvider(p); ok {
+			out.LinkedProviders = append(out.LinkedProviders, lp)
+		}
+	}
+	return out
+}
+
 func toProtoMe(me *service.Me) *v1.Me {
 	if me == nil {
 		return nil
@@ -159,6 +231,20 @@ func toProtoUserRole(r user.Role) v1.UserRole {
 		return v1.UserRole_USER_ROLE_SYSADMIN
 	default:
 		return v1.UserRole_USER_ROLE_UNSPECIFIED
+	}
+}
+
+// fromProtoUserRole has no value for UNSPECIFIED or an unknown number.
+func fromProtoUserRole(r v1.UserRole) (user.Role, bool) {
+	switch r {
+	case v1.UserRole_USER_ROLE_USER:
+		return user.RoleUser, true
+	case v1.UserRole_USER_ROLE_ORGANIZER:
+		return user.RoleOrganizer, true
+	case v1.UserRole_USER_ROLE_SYSADMIN:
+		return user.RoleSysAdmin, true
+	default:
+		return "", false
 	}
 }
 

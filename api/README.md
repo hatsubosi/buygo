@@ -31,6 +31,7 @@ buygo-api/
 ├── gen/buygo/v1/              # Generated from ../proto/buygo/v1/*.proto (do not edit)
 │   └── buygov1connect/        # Generated ConnectRPC handlers
 ├── cmd/
+│   ├── admin/                 # Host-side admin commands (promote the first sysadmin)
 │   └── server/                # Application entry point & middleware
 ├── internal/
 │   ├── domain/                # Entities & business rules (pure Go, no dependencies)
@@ -46,7 +47,7 @@ buygo-api/
 │       │   └── postgres/      # PostgreSQL repository (GORM)
 │       └── db/                # Database connection
 ├── scripts/                   # CI/CD helper scripts
-└── Dockerfile                 # Multi-stage build (server, migrate, seed → Alpine)
+└── Dockerfile                 # Multi-stage build (server, migrate, seed, admin → Alpine)
 ```
 
 ## Getting Started
@@ -90,6 +91,18 @@ cp .env.example .env
 go run ./cmd/migrate up && go run ./cmd/server
 ```
 
+**First sysadmin.** Nobody can change roles until one sysadmin exists, and no HTTP
+route makes one. Sign in once, copy your user ID from your profile page, then on the
+host (same `DB_*` variables as `migrate`):
+
+```bash
+go run ./cmd/admin promote <user ID>
+# in the full stack: docker compose -f ../deploy/docker-compose.yml run --rm api admin promote <user ID>
+```
+
+It prints the ID and display name it changed, and exits non-zero if the ID is not a
+uuid or no such user exists. From then on, sysadmins manage roles through `UpdateUserRole`.
+
 **Full stack** (PostgreSQL + API + Caddy serving the web build on
 http://localhost:8000): see [../deploy/README.md](../deploy/README.md).
 
@@ -119,6 +132,9 @@ Three main services:
 | `ListAccessTokens` | List the caller's access tokens | Authenticated |
 | `RevokeAccessToken` | Revoke one of the caller's tokens | Authenticated |
 | `LookupUser` | Find a user by id | Authenticated, manages anything |
+| `ListUsers` | List and search all users (paged; name or email, role, suspended only) | Admin only |
+| `UpdateUserRole` | Grant or remove the organizer or sysadmin role (not one's own) | Admin only |
+| `SetUserSuspended` | Suspend (deletes all their sessions) or restore a user (not oneself) | Admin only |
 
 ### GroupBuyService (`groupbuy.proto`)
 

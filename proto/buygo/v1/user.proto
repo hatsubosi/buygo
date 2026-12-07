@@ -66,6 +66,20 @@ service UserService {
   // There is no search by name. Suspended users are returned like anyone else.
   // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
   rpc LookupUser(LookupUserRequest) returns (LookupUserResponse);
+
+  // ListUsers lists and searches all users.
+  // Access: Admin only
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+
+  // UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change
+  // their own role.
+  // Access: Admin only
+  rpc UpdateUserRole(UpdateUserRoleRequest) returns (UpdateUserRoleResponse);
+
+  // SetUserSuspended suspends or restores a user. Suspending deletes all their sessions.
+  // Callers cannot suspend themselves.
+  // Access: Admin only
+  rpc SetUserSuspended(SetUserSuspendedRequest) returns (SetUserSuspendedResponse);
 }
 
 // The caller's own account.
@@ -148,4 +162,51 @@ message LookupUserRequest {
 
 message LookupUserResponse {
   UserRef user = 1;
+}
+
+// A user as seen by a sysadmin.
+message AdminUser {
+  string id = 1;
+  string display_name = 2;
+  string email = 3;
+  UserRole role = 4;
+  repeated LoginProvider linked_providers = 5;
+  google.protobuf.Timestamp suspended_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  int32 group_buys_created = 8;
+  int32 events_created = 9;
+  // Number of group buys and events where this user is a manager but not the creator.
+  int32 managed_count = 10;
+}
+
+message ListUsersRequest {
+  Page page = 1;
+  // Matches display name or email, case-insensitively.
+  string query = 2;
+  // Unspecified means all roles.
+  UserRole role = 3;
+  bool suspended_only = 4;
+}
+
+message ListUsersResponse {
+  repeated AdminUser users = 1;
+  PageInfo page_info = 2;
+}
+
+message UpdateUserRoleRequest {
+  string user_id = 1;
+  UserRole role = 2;
+}
+
+message UpdateUserRoleResponse {
+  AdminUser user = 1;
+}
+
+message SetUserSuspendedRequest {
+  string user_id = 1;
+  bool suspended = 2;
+}
+
+message SetUserSuspendedResponse {
+  AdminUser user = 1;
 }
