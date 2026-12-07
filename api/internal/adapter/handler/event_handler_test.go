@@ -292,7 +292,7 @@ func TestEventHandler_UpdateRegistrationStatus(t *testing.T) {
 	resp, err := h.UpdateRegistrationStatus(creatorCtx, connect.NewRequest(&v1.UpdateRegistrationStatusRequest{
 		RegistrationId: regResp.Msg.RegistrationId,
 		Status:         v1.RegistrationStatus_REGISTRATION_STATUS_CONFIRMED,
-		PaymentStatus:  v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED,
+		PaymentStatus:  v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED,
 	}))
 	if err != nil {
 		t.Fatalf("UpdateRegistrationStatus error: %v", err)

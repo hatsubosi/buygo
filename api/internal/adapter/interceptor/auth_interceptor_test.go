@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"gorm.io/gorm"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
@@ -38,14 +39,15 @@ const day = 24 * time.Hour
 // testEnv is a real HTTP server running the existing Connect handlers behind
 // the auth interceptor, on the test database, with a fixed clock.
 type testEnv struct {
-	db       *gorm.DB
-	clk      *clock.Fake
-	svc      *service.SessionService
-	users    user.Repository
-	sessions user.SessionRepository
-	tokens   user.AccessTokenRepository
-	gb       buygov1connect.GroupBuyServiceClient
-	authc    buygov1connect.AuthServiceClient
+	db         *gorm.DB
+	clk        *clock.Fake
+	svc        *service.SessionService
+	users      user.Repository
+	categories int
+	sessions   user.SessionRepository
+	tokens     user.AccessTokenRepository
+	gb         buygov1connect.GroupBuyServiceClient
+	userc      buygov1connect.UserServiceClient
 }
 
 func newEnv(t *testing.T) *testEnv {
@@ -66,13 +68,14 @@ func newEnv(t *testing.T) *testEnv {
 	mux := http.NewServeMux()
 	mux.Handle(buygov1connect.NewGroupBuyServiceHandler(
 		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db))), opts))
-	mux.Handle(buygov1connect.NewAuthServiceHandler(
-		handler.NewAuthHandler(service.NewAuthService(e.users)), opts))
+	mux.Handle(buygov1connect.NewUserServiceHandler(
+		handler.NewUserHandler(service.NewUserService(e.users, postgres.NewIdentityRepository(db), e.tokens,
+			postgres.NewManagementRepository(db), e.svc, clk.Now)), opts))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
 	e.gb = buygov1connect.NewGroupBuyServiceClient(srv.Client(), srv.URL)
-	e.authc = buygov1connect.NewAuthServiceClient(srv.Client(), srv.URL)
+	e.userc = buygov1connect.NewUserServiceClient(srv.Client(), srv.URL)
 	return e
 }
 
@@ -134,14 +137,27 @@ func (e *testEnv) createGroupBuy(c creds) (*v1.GroupBuy, result) {
 	return resp.Msg.GroupBuy, newResult(resp.Header(), nil)
 }
 
-func (e *testEnv) listUsers(c creds) result {
-	req := connect.NewRequest(&v1.ListUsersRequest{})
+// adminOnly calls an "Admin only" RPC (CreateCategory).
+func (e *testEnv) adminOnly(c creds) result {
+	e.categories++
+	req := connect.NewRequest(&v1.CreateCategoryRequest{Name: "category-" + strconv.Itoa(e.categories)})
 	c.apply(req.Header())
-	resp, err := e.authc.ListUsers(context.Background(), req)
+	resp, err := e.gb.CreateCategory(context.Background(), req)
 	if err != nil {
 		return newResult(nil, err)
 	}
 	return newResult(resp.Header(), nil)
+}
+
+// getMe calls GetMe, a public RPC.
+func (e *testEnv) getMe(c creds) (*v1.Me, result) {
+	req := connect.NewRequest(&v1.GetMeRequest{})
+	c.apply(req.Header())
+	resp, err := e.userc.GetMe(context.Background(), req)
+	if err != nil {
+		return nil, newResult(nil, err)
+	}
+	return resp.Msg.Me, newResult(resp.Header(), nil)
 }
 
 // creatorOf reads the stored creator of a group buy: the identity the
@@ -387,7 +403,7 @@ func TestRule_AU07_RoleChangeTakesEffectImmediately(t *testing.T) {
 
 	_, r := e.createGroupBuy(session(p))
 	assertCode(t, connect.CodePermissionDenied, r)
-	assertCode(t, connect.CodePermissionDenied, e.listUsers(session(p)))
+	assertCode(t, connect.CodePermissionDenied, e.adminOnly(session(p)))
 
 	e.setRole(t, u, user.RoleOrganizer)
 	gb, r := e.createGroupBuy(session(p))
@@ -395,10 +411,10 @@ func TestRule_AU07_RoleChangeTakesEffectImmediately(t *testing.T) {
 	assert.Equal(t, u.ID, e.creatorOf(t, gb))
 
 	e.setRole(t, u, user.RoleSysAdmin)
-	assertOK(t, e.listUsers(session(p)))
+	assertOK(t, e.adminOnly(session(p)))
 
 	e.setRole(t, u, user.RoleUser)
-	assertCode(t, connect.CodePermissionDenied, e.listUsers(session(p)))
+	assertCode(t, connect.CodePermissionDenied, e.adminOnly(session(p)))
 	_, r = e.createGroupBuy(session(p))
 	assertCode(t, connect.CodePermissionDenied, r)
 }
@@ -537,11 +553,26 @@ func TestRule_TK05_TokenCannotMintTokensOrAdminister(t *testing.T) {
 	p := e.newSession(t, admin)
 	tok := e.newToken(t, admin, t0.Add(30*day))
 
-	assertOK(t, e.listUsers(session(p)))
-	assertCode(t, connect.CodePermissionDenied, e.listUsers(token(tok)), "admin-only RPCs refuse tokens")
+	assertOK(t, e.adminOnly(session(p)))
+	assertCode(t, connect.CodePermissionDenied, e.adminOnly(token(tok)), "admin-only RPCs refuse tokens")
 
 	_, r := e.createGroupBuy(token(tok))
 	assertOK(t, r, "other RPCs accept the token")
+
+	mint := connect.NewRequest(&v1.CreateAccessTokenRequest{Name: "more", ExpiresAt: timestamppb.New(t0.Add(day))})
+	token(tok).apply(mint.Header())
+	_, err := e.userc.CreateAccessToken(context.Background(), mint)
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "a token cannot mint tokens")
+
+	unlink := connect.NewRequest(&v1.UnlinkIdentityRequest{Provider: v1.LoginProvider_LOGIN_PROVIDER_DEV})
+	token(tok).apply(unlink.Header())
+	_, err = e.userc.UnlinkIdentity(context.Background(), unlink)
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "a token cannot unlink a login method")
+
+	mint = connect.NewRequest(&v1.CreateAccessTokenRequest{Name: "more", ExpiresAt: timestamppb.New(t0.Add(day))})
+	session(p).apply(mint.Header())
+	_, err = e.userc.CreateAccessToken(context.Background(), mint)
+	assert.NoError(t, err, "the same call works with a session")
 }
 
 func TestAuthInterceptor_InvalidTokenDoesNotFallBackToCookie(t *testing.T) {
@@ -563,7 +594,20 @@ func TestAuthInterceptor_AnonymousAccess(t *testing.T) {
 	assertOK(t, e.listGroupBuys(creds{cookie: "not-a-session"}))
 	_, r := e.createGroupBuy(creds{})
 	assertCode(t, connect.CodeUnauthenticated, r)
-	assertCode(t, connect.CodeUnauthenticated, e.listUsers(creds{}))
+	assertCode(t, connect.CodeUnauthenticated, e.adminOnly(creds{}))
+
+	me, r := e.getMe(creds{})
+	assertOK(t, r, "GetMe is public")
+	assert.Nil(t, me, "a guest gets an empty response")
+}
+
+func TestAuthInterceptor_GetMeReturnsTheCaller(t *testing.T) {
+	e := newEnv(t)
+	u := fixtures.User(t, e.db, "buyer-1", user.RoleUser)
+	me, r := e.getMe(session(e.newSession(t, u)))
+	assertOK(t, r)
+	require.NotNil(t, me)
+	assert.Equal(t, u.ID, me.Id)
 }
 
 // captureServer serves procedure with a handler that records the context it

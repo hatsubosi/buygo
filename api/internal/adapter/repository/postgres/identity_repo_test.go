@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -84,5 +85,69 @@ func TestIdentityRepository(t *testing.T) {
 
 		assert.ErrorIs(t, repo.Delete(ctx, u1, user.ProviderGoogle), domainerr.ErrNotFound)
 		assert.ErrorIs(t, repo.Delete(ctx, u2, user.ProviderDiscord), domainerr.ErrNotFound)
+	})
+}
+
+func TestIdentityRepository_DeleteUnlessLast(t *testing.T) {
+	db := pgtest.New(t)
+	users := NewUserRepository(db)
+	repo := NewIdentityRepository(db)
+	ctx := context.Background()
+	now := newTestClock().Now()
+
+	t.Run("unlinks when another identity remains, refuses the last", func(t *testing.T) {
+		u := seedAuthUser(t, users, "dul-1")
+		require.NoError(t, repo.Create(ctx, &user.Identity{ID: testid.ID("dul-1-d"), UserID: u, Provider: user.ProviderDiscord, Subject: "dul-1-d", CreatedAt: now}))
+		require.NoError(t, repo.Create(ctx, &user.Identity{ID: testid.ID("dul-1-g"), UserID: u, Provider: user.ProviderGoogle, Subject: "dul-1-g", CreatedAt: now}))
+
+		assert.ErrorIs(t, repo.DeleteUnlessLast(ctx, u, user.ProviderLine), domainerr.ErrNotFound, "provider not linked")
+		require.NoError(t, repo.DeleteUnlessLast(ctx, u, user.ProviderGoogle))
+		assert.ErrorIs(t, repo.DeleteUnlessLast(ctx, u, user.ProviderDiscord), domainerr.ErrLastIdentity)
+		list, err := repo.ListByUser(ctx, u)
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, user.ProviderDiscord, list[0].Provider)
+	})
+
+	t.Run("unknown user is not found", func(t *testing.T) {
+		assert.ErrorIs(t, repo.DeleteUnlessLast(ctx, testid.ID("dul-nobody"), user.ProviderDiscord), domainerr.ErrNotFound)
+	})
+
+	t.Run("concurrent unlinks never remove the last identity", func(t *testing.T) {
+		for round := 0; round < 10; round++ {
+			name := "dul-race-" + string(rune('a'+round))
+			u := seedAuthUser(t, users, name)
+			require.NoError(t, repo.Create(ctx, &user.Identity{ID: testid.ID(name + "-d"), UserID: u, Provider: user.ProviderDiscord, Subject: name + "-d", CreatedAt: now}))
+			require.NoError(t, repo.Create(ctx, &user.Identity{ID: testid.ID(name + "-g"), UserID: u, Provider: user.ProviderGoogle, Subject: name + "-g", CreatedAt: now}))
+
+			var wg sync.WaitGroup
+			errs := make([]error, 2)
+			start := make(chan struct{})
+			for i, p := range []user.Provider{user.ProviderDiscord, user.ProviderGoogle} {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-start
+					errs[i] = repo.DeleteUnlessLast(ctx, u, p)
+				}()
+			}
+			close(start)
+			wg.Wait()
+
+			ok, last := 0, 0
+			for _, err := range errs {
+				switch {
+				case err == nil:
+					ok++
+				case assert.ErrorIs(t, err, domainerr.ErrLastIdentity):
+					last++
+				}
+			}
+			assert.Equal(t, 1, ok, "round %d", round)
+			assert.Equal(t, 1, last, "round %d", round)
+			list, err := repo.ListByUser(ctx, u)
+			require.NoError(t, err)
+			assert.Len(t, list, 1, "round %d", round)
+		}
 	})
 }

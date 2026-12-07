@@ -11,7 +11,7 @@ describe('EventService', () => {
   type ClientLike = Record<string, (...args: any[]) => any>;
   const mockTransport = {};
   const mockAuthService = {
-    user: signal({ id: 'user1', name: 'Test User' }),
+    user: signal({ id: 'user1', displayName: 'Test User' }),
   };
 
   beforeEach(() => {

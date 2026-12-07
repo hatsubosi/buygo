@@ -255,8 +255,8 @@ type UpdateRegistrationStatusRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
 	// Must be CONFIRMED or CANCELLED.
-	Status        RegistrationStatus `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.RegistrationStatus" json:"status,omitempty"`
-	PaymentStatus PaymentStatus      `protobuf:"varint,3,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
+	Status        RegistrationStatus  `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.RegistrationStatus" json:"status,omitempty"`
+	PaymentStatus LegacyPaymentStatus `protobuf:"varint,3,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.LegacyPaymentStatus" json:"payment_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -305,18 +305,18 @@ func (x *UpdateRegistrationStatusRequest) GetStatus() RegistrationStatus {
 	return RegistrationStatus_REGISTRATION_STATUS_UNSPECIFIED
 }
 
-func (x *UpdateRegistrationStatusRequest) GetPaymentStatus() PaymentStatus {
+func (x *UpdateRegistrationStatusRequest) GetPaymentStatus() LegacyPaymentStatus {
 	if x != nil {
 		return x.PaymentStatus
 	}
-	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+	return LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 type UpdateRegistrationStatusResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
 	Status         RegistrationStatus     `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.RegistrationStatus" json:"status,omitempty"`
-	PaymentStatus  PaymentStatus          `protobuf:"varint,3,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
+	PaymentStatus  LegacyPaymentStatus    `protobuf:"varint,3,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.LegacyPaymentStatus" json:"payment_status,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -365,11 +365,11 @@ func (x *UpdateRegistrationStatusResponse) GetStatus() RegistrationStatus {
 	return RegistrationStatus_REGISTRATION_STATUS_UNSPECIFIED
 }
 
-func (x *UpdateRegistrationStatusResponse) GetPaymentStatus() PaymentStatus {
+func (x *UpdateRegistrationStatusResponse) GetPaymentStatus() LegacyPaymentStatus {
 	if x != nil {
 		return x.PaymentStatus
 	}
-	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+	return LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 // Event represents a scheduled event with registration and pricing.
@@ -385,8 +385,8 @@ type Event struct {
 	// No new registrations accepted after this time.
 	RegistrationDeadline *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=registration_deadline,json=registrationDeadline,proto3" json:"registration_deadline,omitempty"`
 	Location             string                 `protobuf:"bytes,9,opt,name=location,proto3" json:"location,omitempty"`
-	Creator              *User                  `protobuf:"bytes,10,opt,name=creator,proto3" json:"creator,omitempty"`
-	Managers             []*User                `protobuf:"bytes,11,rep,name=managers,proto3" json:"managers,omitempty"`
+	Creator              *UserRef               `protobuf:"bytes,10,opt,name=creator,proto3" json:"creator,omitempty"`
+	Managers             []*UserRef             `protobuf:"bytes,11,rep,name=managers,proto3" json:"managers,omitempty"`
 	// Accepted payment methods (e.g. "bank transfer", "LINE Pay").
 	PaymentMethods []string     `protobuf:"bytes,12,rep,name=payment_methods,json=paymentMethods,proto3" json:"payment_methods,omitempty"`
 	Items          []*EventItem `protobuf:"bytes,13,rep,name=items,proto3" json:"items,omitempty"`
@@ -490,14 +490,14 @@ func (x *Event) GetLocation() string {
 	return ""
 }
 
-func (x *Event) GetCreator() *User {
+func (x *Event) GetCreator() *UserRef {
 	if x != nil {
 		return x.Creator
 	}
 	return nil
 }
 
-func (x *Event) GetManagers() []*User {
+func (x *Event) GetManagers() []*UserRef {
 	if x != nil {
 		return x.Managers
 	}
@@ -1717,11 +1717,11 @@ type Registration struct {
 	EventId       string                 `protobuf:"bytes,2,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Status        RegistrationStatus     `protobuf:"varint,4,opt,name=status,proto3,enum=buygo.v1.RegistrationStatus" json:"status,omitempty"`
-	PaymentStatus PaymentStatus          `protobuf:"varint,5,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
+	PaymentStatus LegacyPaymentStatus    `protobuf:"varint,5,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.LegacyPaymentStatus" json:"payment_status,omitempty"`
 	ContactInfo   string                 `protobuf:"bytes,6,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
 	Notes         string                 `protobuf:"bytes,7,opt,name=notes,proto3" json:"notes,omitempty"`
 	SelectedItems []*RegisterItem        `protobuf:"bytes,8,rep,name=selected_items,json=selectedItems,proto3" json:"selected_items,omitempty"`
-	User          *User                  `protobuf:"bytes,9,opt,name=user,proto3" json:"user,omitempty"`
+	User          *UserRef               `protobuf:"bytes,9,opt,name=user,proto3" json:"user,omitempty"`
 	// Snapshot fields — captured at registration time.
 	// Total amount before discount.
 	TotalAmount int64 `protobuf:"varint,10,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
@@ -1789,11 +1789,11 @@ func (x *Registration) GetStatus() RegistrationStatus {
 	return RegistrationStatus_REGISTRATION_STATUS_UNSPECIFIED
 }
 
-func (x *Registration) GetPaymentStatus() PaymentStatus {
+func (x *Registration) GetPaymentStatus() LegacyPaymentStatus {
 	if x != nil {
 		return x.PaymentStatus
 	}
-	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+	return LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 func (x *Registration) GetContactInfo() string {
@@ -1817,7 +1817,7 @@ func (x *Registration) GetSelectedItems() []*RegisterItem {
 	return nil
 }
 
-func (x *Registration) GetUser() *User {
+func (x *Registration) GetUser() *UserRef {
 	if x != nil {
 		return x.User
 	}
@@ -2010,7 +2010,7 @@ var File_buygo_v1_event_proto protoreflect.FileDescriptor
 
 const file_buygo_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x14buygo/v1/event.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x13buygo/v1/auth.proto\x1a\x17buygo/v1/groupbuy.proto\"\xab\x01\n" +
+	"\x14buygo/v1/event.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15buygo/v1/common.proto\x1a\x17buygo/v1/groupbuy.proto\"\xab\x01\n" +
 	"\x19UpdateRegistrationRequest\x12'\n" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x12,\n" +
 	"\x05items\x18\x02 \x03(\v2\x16.buygo.v1.RegisterItemR\x05items\x12!\n" +
@@ -2018,15 +2018,15 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\x05notes\x18\x04 \x01(\tR\x05notes\"{\n" +
 	"\x1aUpdateRegistrationResponse\x12'\n" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x124\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\"\xc0\x01\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\"\xc6\x01\n" +
 	"\x1fUpdateRegistrationStatusRequest\x12'\n" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x124\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\x12>\n" +
-	"\x0epayment_status\x18\x03 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\rpaymentStatus\"\xc1\x01\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\x12D\n" +
+	"\x0epayment_status\x18\x03 \x01(\x0e2\x1d.buygo.v1.LegacyPaymentStatusR\rpaymentStatus\"\xc7\x01\n" +
 	" UpdateRegistrationStatusResponse\x12'\n" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x124\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\x12>\n" +
-	"\x0epayment_status\x18\x03 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\rpaymentStatus\"\x94\x05\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\x12D\n" +
+	"\x0epayment_status\x18\x03 \x01(\x0e2\x1d.buygo.v1.LegacyPaymentStatusR\rpaymentStatus\"\x9a\x05\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -2037,10 +2037,10 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"start_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
 	"\bend_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12O\n" +
 	"\x15registration_deadline\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x14registrationDeadline\x12\x1a\n" +
-	"\blocation\x18\t \x01(\tR\blocation\x12(\n" +
+	"\blocation\x18\t \x01(\tR\blocation\x12+\n" +
 	"\acreator\x18\n" +
-	" \x01(\v2\x0e.buygo.v1.UserR\acreator\x12*\n" +
-	"\bmanagers\x18\v \x03(\v2\x0e.buygo.v1.UserR\bmanagers\x12'\n" +
+	" \x01(\v2\x11.buygo.v1.UserRefR\acreator\x12-\n" +
+	"\bmanagers\x18\v \x03(\v2\x11.buygo.v1.UserRefR\bmanagers\x12'\n" +
 	"\x0fpayment_methods\x18\f \x03(\tR\x0epaymentMethods\x12)\n" +
 	"\x05items\x18\r \x03(\v2\x13.buygo.v1.EventItemR\x05items\x12-\n" +
 	"\x12allow_modification\x18\x0e \x01(\bR\x11allowModification\x124\n" +
@@ -2132,17 +2132,17 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\"{\n" +
 	"\x1aCancelRegistrationResponse\x12'\n" +
 	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x124\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\"\xb2\x03\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\"\xbb\x03\n" +
 	"\fRegistration\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\tR\x06userId\x124\n" +
-	"\x06status\x18\x04 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\x12>\n" +
-	"\x0epayment_status\x18\x05 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\rpaymentStatus\x12!\n" +
+	"\x06status\x18\x04 \x01(\x0e2\x1c.buygo.v1.RegistrationStatusR\x06status\x12D\n" +
+	"\x0epayment_status\x18\x05 \x01(\x0e2\x1d.buygo.v1.LegacyPaymentStatusR\rpaymentStatus\x12!\n" +
 	"\fcontact_info\x18\x06 \x01(\tR\vcontactInfo\x12\x14\n" +
 	"\x05notes\x18\a \x01(\tR\x05notes\x12=\n" +
-	"\x0eselected_items\x18\b \x03(\v2\x16.buygo.v1.RegisterItemR\rselectedItems\x12\"\n" +
-	"\x04user\x18\t \x01(\v2\x0e.buygo.v1.UserR\x04user\x12!\n" +
+	"\x0eselected_items\x18\b \x03(\v2\x16.buygo.v1.RegisterItemR\rselectedItems\x12%\n" +
+	"\x04user\x18\t \x01(\v2\x11.buygo.v1.UserRefR\x04user\x12!\n" +
 	"\ftotal_amount\x18\n" +
 	" \x01(\x03R\vtotalAmount\x12)\n" +
 	"\x10discount_applied\x18\v \x01(\x03R\x0fdiscountApplied\"\x1b\n" +
@@ -2225,23 +2225,23 @@ var file_buygo_v1_event_proto_goTypes = []any{
 	(*GetMyRegistrationsResponse)(nil),       // 28: buygo.v1.GetMyRegistrationsResponse
 	(*ListEventRegistrationsRequest)(nil),    // 29: buygo.v1.ListEventRegistrationsRequest
 	(*ListEventRegistrationsResponse)(nil),   // 30: buygo.v1.ListEventRegistrationsResponse
-	(PaymentStatus)(0),                       // 31: buygo.v1.PaymentStatus
+	(LegacyPaymentStatus)(0),                 // 31: buygo.v1.LegacyPaymentStatus
 	(*timestamppb.Timestamp)(nil),            // 32: google.protobuf.Timestamp
-	(*User)(nil),                             // 33: buygo.v1.User
+	(*UserRef)(nil),                          // 33: buygo.v1.UserRef
 }
 var file_buygo_v1_event_proto_depIdxs = []int32{
 	22, // 0: buygo.v1.UpdateRegistrationRequest.items:type_name -> buygo.v1.RegisterItem
 	1,  // 1: buygo.v1.UpdateRegistrationResponse.status:type_name -> buygo.v1.RegistrationStatus
 	1,  // 2: buygo.v1.UpdateRegistrationStatusRequest.status:type_name -> buygo.v1.RegistrationStatus
-	31, // 3: buygo.v1.UpdateRegistrationStatusRequest.payment_status:type_name -> buygo.v1.PaymentStatus
+	31, // 3: buygo.v1.UpdateRegistrationStatusRequest.payment_status:type_name -> buygo.v1.LegacyPaymentStatus
 	1,  // 4: buygo.v1.UpdateRegistrationStatusResponse.status:type_name -> buygo.v1.RegistrationStatus
-	31, // 5: buygo.v1.UpdateRegistrationStatusResponse.payment_status:type_name -> buygo.v1.PaymentStatus
+	31, // 5: buygo.v1.UpdateRegistrationStatusResponse.payment_status:type_name -> buygo.v1.LegacyPaymentStatus
 	0,  // 6: buygo.v1.Event.status:type_name -> buygo.v1.EventStatus
 	32, // 7: buygo.v1.Event.start_time:type_name -> google.protobuf.Timestamp
 	32, // 8: buygo.v1.Event.end_time:type_name -> google.protobuf.Timestamp
 	32, // 9: buygo.v1.Event.registration_deadline:type_name -> google.protobuf.Timestamp
-	33, // 10: buygo.v1.Event.creator:type_name -> buygo.v1.User
-	33, // 11: buygo.v1.Event.managers:type_name -> buygo.v1.User
+	33, // 10: buygo.v1.Event.creator:type_name -> buygo.v1.UserRef
+	33, // 11: buygo.v1.Event.managers:type_name -> buygo.v1.UserRef
 	7,  // 12: buygo.v1.Event.items:type_name -> buygo.v1.EventItem
 	8,  // 13: buygo.v1.Event.discounts:type_name -> buygo.v1.DiscountRule
 	32, // 14: buygo.v1.EventItem.start_time:type_name -> google.protobuf.Timestamp
@@ -2266,9 +2266,9 @@ var file_buygo_v1_event_proto_depIdxs = []int32{
 	1,  // 33: buygo.v1.RegisterEventResponse.status:type_name -> buygo.v1.RegistrationStatus
 	1,  // 34: buygo.v1.CancelRegistrationResponse.status:type_name -> buygo.v1.RegistrationStatus
 	1,  // 35: buygo.v1.Registration.status:type_name -> buygo.v1.RegistrationStatus
-	31, // 36: buygo.v1.Registration.payment_status:type_name -> buygo.v1.PaymentStatus
+	31, // 36: buygo.v1.Registration.payment_status:type_name -> buygo.v1.LegacyPaymentStatus
 	22, // 37: buygo.v1.Registration.selected_items:type_name -> buygo.v1.RegisterItem
-	33, // 38: buygo.v1.Registration.user:type_name -> buygo.v1.User
+	33, // 38: buygo.v1.Registration.user:type_name -> buygo.v1.UserRef
 	26, // 39: buygo.v1.GetMyRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
 	26, // 40: buygo.v1.ListEventRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
 	11, // 41: buygo.v1.EventService.CreateEvent:input_type -> buygo.v1.CreateEventRequest
@@ -2307,7 +2307,7 @@ func file_buygo_v1_event_proto_init() {
 	if File_buygo_v1_event_proto != nil {
 		return
 	}
-	file_buygo_v1_auth_proto_init()
+	file_buygo_v1_common_proto_init()
 	file_buygo_v1_groupbuy_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

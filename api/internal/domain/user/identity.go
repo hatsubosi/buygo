@@ -54,4 +54,9 @@ type IdentityRepository interface {
 	// Delete unlinks the user's identity for the provider;
 	// domainerr.ErrNotFound when there is none.
 	Delete(ctx context.Context, userID string, provider Provider) error
+	// DeleteUnlessLast unlinks the user's identity for the provider unless
+	// it is the user's only one (AU-04): domainerr.ErrNotFound when there is
+	// none, domainerr.ErrLastIdentity when it is the last. Concurrent calls
+	// for the same user are serialized, so they cannot remove the last two.
+	DeleteUnlessLast(ctx context.Context, userID string, provider Provider) error
 }

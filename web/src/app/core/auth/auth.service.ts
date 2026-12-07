@@ -1,32 +1,14 @@
-import { Injectable, inject, signal, computed, Injector } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { fromJson, toJson, type JsonValue } from '@bufbuild/protobuf';
-import { createClient, type Client, type Transport } from '@connectrpc/connect';
-import { TransportToken } from '../providers/transport.token';
-import {
-  AuthService as AuthServiceDef,
-  type User,
-  UserRole,
-  UserSchema,
-} from '../api/gen/buygo/v1/auth_pb';
+import { type Me, MeSchema, UserRole } from '../api/gen/buygo/v1/user_pb';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private injector = inject(Injector);
   private router = inject(Router);
 
-  // Lazily resolved to break circular DI: AuthService ↔ TransportToken
-  private _client: Client<typeof AuthServiceDef> | null = null;
-  private get client() {
-    if (!this._client) {
-      const transport = this.injector.get(TransportToken) as Transport;
-      this._client = createClient(AuthServiceDef, transport);
-    }
-    return this._client;
-  }
-
   // State
-  readonly user = signal<User | null>(null);
+  readonly user = signal<Me | null>(null);
   readonly token = signal<string | null>(null);
   readonly isLoading = signal(true);
   readonly error = signal<string | null>(null);
@@ -35,7 +17,7 @@ export class AuthService {
   readonly isAuthenticated = computed(() => !!this.user());
   readonly isManager = computed(() => {
     const role = this.user()?.role;
-    return role === UserRole.CREATOR || role === UserRole.SYS_ADMIN;
+    return role === UserRole.ORGANIZER || role === UserRole.SYSADMIN;
   });
 
   logout(): void {
@@ -74,7 +56,7 @@ export class AuthService {
           return;
         }
         const userObj = JSON.parse(userJson) as JsonValue;
-        const user = fromJson(UserSchema, userObj);
+        const user = fromJson(MeSchema, userObj);
         this._setSession(user, storedToken, /* persist */ false);
       } catch {
         localStorage.removeItem('auth_user');
@@ -83,25 +65,12 @@ export class AuthService {
     this.isLoading.set(false);
   }
 
-  // Admin Methods
-  async listUsers(pageOrToken: number | string = 1, pageSize = 20) {
-    const pageToken =
-      typeof pageOrToken === 'number'
-        ? Math.max(0, (pageOrToken - 1) * pageSize).toString()
-        : pageOrToken;
-    return this.client.listUsers({ pageSize, pageToken });
-  }
-
-  async updateUserRole(userId: string, role: UserRole) {
-    return this.client.updateUserRole({ userId, role });
-  }
-
-  private _setSession(user: User, accessToken: string, persist = true): void {
+  private _setSession(user: Me, accessToken: string, persist = true): void {
     this.user.set(user);
     this.token.set(accessToken);
     if (persist) {
       localStorage.setItem('auth_token', accessToken);
-      localStorage.setItem('auth_user', JSON.stringify(toJson(UserSchema, user)));
+      localStorage.setItem('auth_user', JSON.stringify(toJson(MeSchema, user)));
     }
   }
 }

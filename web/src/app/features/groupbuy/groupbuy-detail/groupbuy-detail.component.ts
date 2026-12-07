@@ -10,7 +10,7 @@ import {
   Product,
   Order,
   OrderItem,
-  PaymentStatus,
+  LegacyPaymentStatus,
 } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { CurrencySymbolPipe } from '../../../shared/pipes/currency-symbol.pipe';
 
@@ -47,7 +47,7 @@ export class GroupBuyDetailComponent implements OnInit {
     // If order is loaded into cart for editing, we might want to hide this state?
     // Actually, we can check if cart is empty OR loaded cart matches.
     // But better: check paymentStatus.
-    return order && order.paymentStatus >= PaymentStatus.SUBMITTED;
+    return order && order.paymentStatus >= LegacyPaymentStatus.SUBMITTED;
   });
 
   // If we are editing, we override the "Submitted" view
@@ -57,7 +57,7 @@ export class GroupBuyDetailComponent implements OnInit {
     const o = this.existingOrder();
     if (!o) return false;
     // Locked if Payment is Confirmed (3) or Items are processed (> Unordered/1)
-    if (o.paymentStatus === PaymentStatus.CONFIRMED) return true;
+    if (o.paymentStatus === LegacyPaymentStatus.CONFIRMED) return true;
     if (o.items && o.items.some((i) => (i.status || 0) > 1)) return true;
     return false;
   });
@@ -72,10 +72,10 @@ export class GroupBuyDetailComponent implements OnInit {
           const editMode = this.route.snapshot.queryParamMap.get('edit') === 'true';
           if (order) {
             const isLocked =
-              order.paymentStatus === PaymentStatus.CONFIRMED ||
+              order.paymentStatus === LegacyPaymentStatus.CONFIRMED ||
               (order.items && order.items.some((i: OrderItem) => (i.status || 0) > 1));
 
-            if (editMode && order.paymentStatus >= PaymentStatus.SUBMITTED && !isLocked) {
+            if (editMode && order.paymentStatus >= LegacyPaymentStatus.SUBMITTED && !isLocked) {
               this.isEditing = true;
               this.groupBuyService.editSubmittedOrder();
             } else {

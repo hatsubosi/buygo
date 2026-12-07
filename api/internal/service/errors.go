@@ -15,10 +15,12 @@ var (
 	ErrInvalidEventItemID    = domainerr.ErrInvalidEventItemID
 	ErrInvalidStatus         = domainerr.ErrInvalidStatus
 	ErrQuantityLimitExceeded = domainerr.ErrQuantityLimitExceeded
+	ErrInvalidArgument       = domainerr.ErrInvalidArgument
 	ErrNotActive             = domainerr.ErrNotActive
 	ErrDeadlinePassed        = domainerr.ErrDeadlinePassed
 	ErrAlreadyRegistered     = domainerr.ErrAlreadyRegistered
 	ErrPaymentConfirmed      = domainerr.ErrPaymentConfirmed
 	ErrItemsProcessed        = domainerr.ErrItemsProcessed
 	ErrModificationDenied    = domainerr.ErrModificationDenied
+	ErrLastIdentity          = domainerr.ErrLastIdentity
 )

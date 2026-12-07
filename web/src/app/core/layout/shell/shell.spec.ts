@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
-import { UserRole, UserSchema, type User } from '../../api/gen/buygo/v1/auth_pb';
+import { UserRole, MeSchema, type Me } from '../../api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../auth/auth.service';
 import { avatarInitial, navItems } from './nav-items';
 import { Shell } from './shell';
@@ -10,12 +10,12 @@ import { Shell } from './shell';
 @Component({ template: '' })
 class Blank {}
 
-function user(role: UserRole, name = '小明'): User {
-  return create(UserSchema, { id: 'u1', name, role });
+function user(role: UserRole, name = '小明'): Me {
+  return create(MeSchema, { id: 'u1', displayName: name, role });
 }
 
 describe('navItems', () => {
-  const labels = (u: User | null, device: 'desktop' | 'mobile') =>
+  const labels = (u: Me | null, device: 'desktop' | 'mobile') =>
     navItems(u, device).map((i) => i.label);
 
   it('gives guests and regular users 首頁、我的訂單 (+ 個人 on phones)', () => {
@@ -25,20 +25,20 @@ describe('navItems', () => {
   });
 
   it('adds 我經營的 for creators and 系統管理 for system admins, in the fixed order', () => {
-    expect(labels(user(UserRole.CREATOR), 'mobile')).toEqual([
+    expect(labels(user(UserRole.ORGANIZER), 'mobile')).toEqual([
       '首頁',
       '我的訂單',
       '我經營的',
       '個人',
     ]);
-    expect(labels(user(UserRole.SYS_ADMIN), 'mobile')).toEqual([
+    expect(labels(user(UserRole.SYSADMIN), 'mobile')).toEqual([
       '首頁',
       '我的訂單',
       '我經營的',
       '系統管理',
       '個人',
     ]);
-    expect(labels(user(UserRole.SYS_ADMIN), 'desktop')).toEqual([
+    expect(labels(user(UserRole.SYSADMIN), 'desktop')).toEqual([
       '首頁',
       '我的訂單',
       '我經營的',
@@ -57,7 +57,7 @@ describe('Shell', () => {
   let fixture: ComponentFixture<Shell>;
   let el: HTMLElement;
   const auth = {
-    user: signal<User | null>(null),
+    user: signal<Me | null>(null),
     isLoading: signal(false),
     logout: vi.fn(),
   };
@@ -116,7 +116,7 @@ describe('Shell', () => {
   });
 
   it('shows a system admin all items and an avatar with the first character', () => {
-    auth.user.set(user(UserRole.SYS_ADMIN, '小安'));
+    auth.user.set(user(UserRole.SYSADMIN, '小安'));
     fixture.detectChanges();
     expect(topItems()).toEqual(['首頁', '我的訂單', '我經營的', '系統管理']);
     expect(el.querySelector('.avatar')?.textContent?.trim()).toBe('小');

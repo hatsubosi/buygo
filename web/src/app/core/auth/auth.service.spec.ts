@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
 import { TransportToken } from '../providers/transport.token';
-import { UserRole } from '../api/gen/buygo/v1/auth_pb';
 import { vi } from 'vitest';
 import { provideRouter } from '@angular/router';
 
@@ -100,35 +99,6 @@ describe('AuthService', () => {
       expect(localStorage.getItem('auth_user')).toBeNull();
 
       vi.unstubAllGlobals();
-    });
-  });
-
-  describe('Admin API Calls', () => {
-    it('should call listUsers on client', async () => {
-      const mockResponse = { users: [], nextPageToken: '' };
-      const clientSpy = vi
-        .spyOn((service as any).client, 'listUsers')
-        .mockResolvedValue(mockResponse);
-
-      await service.listUsers(1, 10);
-      expect(clientSpy).toHaveBeenCalledWith({ pageSize: 10, pageToken: '0' });
-    });
-
-    it('should call listUsers on client with token directly', async () => {
-      const mockResponse = { users: [], nextPageToken: '' };
-      const clientSpy = vi
-        .spyOn((service as any).client, 'listUsers')
-        .mockResolvedValue(mockResponse);
-
-      await service.listUsers('40', 20);
-      expect(clientSpy).toHaveBeenCalledWith({ pageSize: 20, pageToken: '40' });
-    });
-
-    it('should call updateUserRole on client', async () => {
-      const clientSpy = vi.spyOn((service as any).client, 'updateUserRole').mockResolvedValue({});
-
-      await service.updateUserRole('user1', UserRole.SYS_ADMIN);
-      expect(clientSpy).toHaveBeenCalledWith({ userId: 'user1', role: UserRole.SYS_ADMIN });
     });
   });
 });

@@ -17,7 +17,7 @@ import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-con
 import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
 import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
-import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
+import { UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
 import { CurrencySymbolPipe } from '../../../shared/pipes/currency-symbol.pipe';
 import { toGroupBuyStatusLabel } from '../../../shared/utils/status-mapper';
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
@@ -55,7 +55,7 @@ export class ManagerGroupBuyDetailComponent {
       const p = this.project();
       const user = this.auth.user();
       if (p && user) {
-        if (user.role === UserRole.SYS_ADMIN) return;
+        if (user.role === UserRole.SYSADMIN) return;
 
         const isCreator = p.creator?.id === user.id;
         const isManager = p.managers.some((m) => m.id === user.id);

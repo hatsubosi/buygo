@@ -1,4 +1,4 @@
-import { type User, UserRole } from '../../api/gen/buygo/v1/auth_pb';
+import { type Me, UserRole } from '../../api/gen/buygo/v1/user_pb';
 
 export interface NavItem {
   label: string;
@@ -16,16 +16,16 @@ export interface NavItem {
  * and the links point at the current pages (/user/dashboard, /manager,
  * /admin/categories).
  */
-export function navItems(user: User | null, device: 'desktop' | 'mobile'): NavItem[] {
+export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem[] {
   const items: NavItem[] = [
     { label: '首頁', link: '/', exact: true },
     { label: '我的訂單', link: '/user/dashboard', exact: false },
   ];
   const role = user?.role;
-  if (role === UserRole.CREATOR || role === UserRole.SYS_ADMIN) {
+  if (role === UserRole.ORGANIZER || role === UserRole.SYSADMIN) {
     items.push({ label: '我經營的', link: '/manager', exact: false });
   }
-  if (role === UserRole.SYS_ADMIN) {
+  if (role === UserRole.SYSADMIN) {
     items.push({ label: '系統管理', link: '/admin/categories', exact: false });
   }
   if (device === 'mobile') {

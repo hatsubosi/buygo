@@ -151,63 +151,63 @@ func (OrderItemStatus) EnumDescriptor() ([]byte, []int) {
 	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{1}
 }
 
-// PaymentStatus tracks the payment verification state of an order.
-type PaymentStatus int32
+// LegacyPaymentStatus tracks the payment verification state of an order.
+type LegacyPaymentStatus int32
 
 const (
-	PaymentStatus_PAYMENT_STATUS_UNSPECIFIED PaymentStatus = 0
+	LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED LegacyPaymentStatus = 0
 	// No payment info submitted yet.
-	PaymentStatus_PAYMENT_STATUS_UNSET PaymentStatus = 1
+	LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET LegacyPaymentStatus = 1
 	// User uploaded payment proof.
-	PaymentStatus_PAYMENT_STATUS_SUBMITTED PaymentStatus = 2
+	LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED LegacyPaymentStatus = 2
 	// Manager confirmed the payment.
-	PaymentStatus_PAYMENT_STATUS_CONFIRMED PaymentStatus = 3
+	LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED LegacyPaymentStatus = 3
 	// Manager rejected the payment.
-	PaymentStatus_PAYMENT_STATUS_REJECTED PaymentStatus = 4
+	LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED LegacyPaymentStatus = 4
 )
 
-// Enum value maps for PaymentStatus.
+// Enum value maps for LegacyPaymentStatus.
 var (
-	PaymentStatus_name = map[int32]string{
-		0: "PAYMENT_STATUS_UNSPECIFIED",
-		1: "PAYMENT_STATUS_UNSET",
-		2: "PAYMENT_STATUS_SUBMITTED",
-		3: "PAYMENT_STATUS_CONFIRMED",
-		4: "PAYMENT_STATUS_REJECTED",
+	LegacyPaymentStatus_name = map[int32]string{
+		0: "LEGACY_PAYMENT_STATUS_UNSPECIFIED",
+		1: "LEGACY_PAYMENT_STATUS_UNSET",
+		2: "LEGACY_PAYMENT_STATUS_SUBMITTED",
+		3: "LEGACY_PAYMENT_STATUS_CONFIRMED",
+		4: "LEGACY_PAYMENT_STATUS_REJECTED",
 	}
-	PaymentStatus_value = map[string]int32{
-		"PAYMENT_STATUS_UNSPECIFIED": 0,
-		"PAYMENT_STATUS_UNSET":       1,
-		"PAYMENT_STATUS_SUBMITTED":   2,
-		"PAYMENT_STATUS_CONFIRMED":   3,
-		"PAYMENT_STATUS_REJECTED":    4,
+	LegacyPaymentStatus_value = map[string]int32{
+		"LEGACY_PAYMENT_STATUS_UNSPECIFIED": 0,
+		"LEGACY_PAYMENT_STATUS_UNSET":       1,
+		"LEGACY_PAYMENT_STATUS_SUBMITTED":   2,
+		"LEGACY_PAYMENT_STATUS_CONFIRMED":   3,
+		"LEGACY_PAYMENT_STATUS_REJECTED":    4,
 	}
 )
 
-func (x PaymentStatus) Enum() *PaymentStatus {
-	p := new(PaymentStatus)
+func (x LegacyPaymentStatus) Enum() *LegacyPaymentStatus {
+	p := new(LegacyPaymentStatus)
 	*p = x
 	return p
 }
 
-func (x PaymentStatus) String() string {
+func (x LegacyPaymentStatus) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (PaymentStatus) Descriptor() protoreflect.EnumDescriptor {
+func (LegacyPaymentStatus) Descriptor() protoreflect.EnumDescriptor {
 	return file_buygo_v1_groupbuy_proto_enumTypes[2].Descriptor()
 }
 
-func (PaymentStatus) Type() protoreflect.EnumType {
+func (LegacyPaymentStatus) Type() protoreflect.EnumType {
 	return &file_buygo_v1_groupbuy_proto_enumTypes[2]
 }
 
-func (x PaymentStatus) Number() protoreflect.EnumNumber {
+func (x LegacyPaymentStatus) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use PaymentStatus.Descriptor instead.
-func (PaymentStatus) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use LegacyPaymentStatus.Descriptor instead.
+func (LegacyPaymentStatus) EnumDescriptor() ([]byte, []int) {
 	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{2}
 }
 
@@ -403,8 +403,8 @@ type GroupBuy struct {
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Order deadline — no new orders accepted after this time.
 	Deadline        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deadline,proto3" json:"deadline,omitempty"`
-	Creator         *User                  `protobuf:"bytes,8,opt,name=creator,proto3" json:"creator,omitempty"`
-	Managers        []*User                `protobuf:"bytes,9,rep,name=managers,proto3" json:"managers,omitempty"`
+	Creator         *UserRef               `protobuf:"bytes,8,opt,name=creator,proto3" json:"creator,omitempty"`
+	Managers        []*UserRef             `protobuf:"bytes,9,rep,name=managers,proto3" json:"managers,omitempty"`
 	ShippingConfigs []*ShippingConfig      `protobuf:"bytes,12,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -510,14 +510,14 @@ func (x *GroupBuy) GetDeadline() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *GroupBuy) GetCreator() *User {
+func (x *GroupBuy) GetCreator() *UserRef {
 	if x != nil {
 		return x.Creator
 	}
 	return nil
 }
 
-func (x *GroupBuy) GetManagers() []*User {
+func (x *GroupBuy) GetManagers() []*UserRef {
 	if x != nil {
 		return x.Managers
 	}
@@ -1211,9 +1211,9 @@ type Order struct {
 	GroupBuyId string                 `protobuf:"bytes,2,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
 	UserId     string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// Total amount in target currency (smallest unit).
-	TotalAmount   int64         `protobuf:"varint,4,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	PaymentStatus PaymentStatus `protobuf:"varint,5,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.PaymentStatus" json:"payment_status,omitempty"`
-	PaymentInfo   *PaymentInfo  `protobuf:"bytes,6,opt,name=payment_info,json=paymentInfo,proto3" json:"payment_info,omitempty"`
+	TotalAmount   int64               `protobuf:"varint,4,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	PaymentStatus LegacyPaymentStatus `protobuf:"varint,5,opt,name=payment_status,json=paymentStatus,proto3,enum=buygo.v1.LegacyPaymentStatus" json:"payment_status,omitempty"`
+	PaymentInfo   *PaymentInfo        `protobuf:"bytes,6,opt,name=payment_info,json=paymentInfo,proto3" json:"payment_info,omitempty"`
 	// Sensitive fields — only visible to order owner and managers.
 	ContactInfo      string       `protobuf:"bytes,7,opt,name=contact_info,json=contactInfo,proto3" json:"contact_info,omitempty"`
 	ShippingAddress  string       `protobuf:"bytes,8,opt,name=shipping_address,json=shippingAddress,proto3" json:"shipping_address,omitempty"`
@@ -1283,11 +1283,11 @@ func (x *Order) GetTotalAmount() int64 {
 	return 0
 }
 
-func (x *Order) GetPaymentStatus() PaymentStatus {
+func (x *Order) GetPaymentStatus() LegacyPaymentStatus {
 	if x != nil {
 		return x.PaymentStatus
 	}
-	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+	return LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 func (x *Order) GetPaymentInfo() *PaymentInfo {
@@ -3084,7 +3084,7 @@ type ConfirmPaymentRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	OrderId string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
 	// Must be CONFIRMED or REJECTED.
-	Status        PaymentStatus `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.PaymentStatus" json:"status,omitempty"`
+	Status        LegacyPaymentStatus `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.LegacyPaymentStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3126,17 +3126,17 @@ func (x *ConfirmPaymentRequest) GetOrderId() string {
 	return ""
 }
 
-func (x *ConfirmPaymentRequest) GetStatus() PaymentStatus {
+func (x *ConfirmPaymentRequest) GetStatus() LegacyPaymentStatus {
 	if x != nil {
 		return x.Status
 	}
-	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+	return LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 type ConfirmPaymentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
-	Status        PaymentStatus          `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.PaymentStatus" json:"status,omitempty"`
+	Status        LegacyPaymentStatus    `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.LegacyPaymentStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3178,11 +3178,11 @@ func (x *ConfirmPaymentResponse) GetOrderId() string {
 	return ""
 }
 
-func (x *ConfirmPaymentResponse) GetStatus() PaymentStatus {
+func (x *ConfirmPaymentResponse) GetStatus() LegacyPaymentStatus {
 	if x != nil {
 		return x.Status
 	}
-	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+	return LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 }
 
 type CreatePriceTemplateRequest struct {
@@ -3677,12 +3677,12 @@ var File_buygo_v1_groupbuy_proto protoreflect.FileDescriptor
 
 const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\n" +
-	"\x17buygo/v1/groupbuy.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x13buygo/v1/auth.proto\"v\n" +
+	"\x17buygo/v1/groupbuy.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15buygo/v1/common.proto\"v\n" +
 	"\x0eShippingConfig\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12*\n" +
 	"\x04type\x18\x03 \x01(\x0e2\x16.buygo.v1.ShippingTypeR\x04type\x12\x14\n" +
-	"\x05price\x18\x04 \x01(\x03R\x05price\"\xd1\x04\n" +
+	"\x05price\x18\x04 \x01(\x03R\x05price\"\xd7\x04\n" +
 	"\bGroupBuy\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -3694,9 +3694,9 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x0fsource_currency\x18\x0f \x01(\tR\x0esourceCurrency\x129\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x126\n" +
-	"\bdeadline\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12(\n" +
-	"\acreator\x18\b \x01(\v2\x0e.buygo.v1.UserR\acreator\x12*\n" +
-	"\bmanagers\x18\t \x03(\v2\x0e.buygo.v1.UserR\bmanagers\x12C\n" +
+	"\bdeadline\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12+\n" +
+	"\acreator\x18\b \x01(\v2\x11.buygo.v1.UserRefR\acreator\x12-\n" +
+	"\bmanagers\x18\t \x03(\v2\x11.buygo.v1.UserRefR\bmanagers\x12C\n" +
 	"\x10shipping_configs\x18\f \x03(\v2\x18.buygo.v1.ShippingConfigR\x0fshippingConfigsJ\x04\b\n" +
 	"\x10\v\"\x8e\x03\n" +
 	"\aProduct\x12\x0e\n" +
@@ -3754,14 +3754,14 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"groupBuyId\"u\n" +
 	"\x13GetGroupBuyResponse\x12/\n" +
 	"\tgroup_buy\x18\x01 \x01(\v2\x12.buygo.v1.GroupBuyR\bgroupBuy\x12-\n" +
-	"\bproducts\x18\x02 \x03(\v2\x11.buygo.v1.ProductR\bproducts\"\xcd\x03\n" +
+	"\bproducts\x18\x02 \x03(\v2\x11.buygo.v1.ProductR\bproducts\"\xd3\x03\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fgroup_buy_id\x18\x02 \x01(\tR\n" +
 	"groupBuyId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\tR\x06userId\x12!\n" +
-	"\ftotal_amount\x18\x04 \x01(\x03R\vtotalAmount\x12>\n" +
-	"\x0epayment_status\x18\x05 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\rpaymentStatus\x128\n" +
+	"\ftotal_amount\x18\x04 \x01(\x03R\vtotalAmount\x12D\n" +
+	"\x0epayment_status\x18\x05 \x01(\x0e2\x1d.buygo.v1.LegacyPaymentStatusR\rpaymentStatus\x128\n" +
 	"\fpayment_info\x18\x06 \x01(\v2\x15.buygo.v1.PaymentInfoR\vpaymentInfo\x12!\n" +
 	"\fcontact_info\x18\a \x01(\tR\vcontactInfo\x12)\n" +
 	"\x10shipping_address\x18\b \x01(\tR\x0fshippingAddress\x12\x12\n" +
@@ -3895,13 +3895,13 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x05count\x18\x04 \x01(\x05R\x05count\"l\n" +
 	"\x19BatchUpdateStatusResponse\x12#\n" +
 	"\rupdated_count\x18\x01 \x01(\x05R\fupdatedCount\x12*\n" +
-	"\x11updated_order_ids\x18\x02 \x03(\tR\x0fupdatedOrderIds\"c\n" +
+	"\x11updated_order_ids\x18\x02 \x03(\tR\x0fupdatedOrderIds\"i\n" +
 	"\x15ConfirmPaymentRequest\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\tR\aorderId\x12/\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\x06status\"d\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x125\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1d.buygo.v1.LegacyPaymentStatusR\x06status\"j\n" +
 	"\x16ConfirmPaymentResponse\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\tR\aorderId\x12/\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\x06status\"\xc1\x01\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x125\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1d.buygo.v1.LegacyPaymentStatusR\x06status\"\xc1\x01\n" +
 	"\x1aCreatePriceTemplateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x0fsource_currency\x18\x02 \x01(\tR\x0esourceCurrency\x12#\n" +
@@ -3946,13 +3946,13 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\"ORDER_ITEM_STATUS_ARRIVED_DOMESTIC\x10\x04\x12&\n" +
 	"\"ORDER_ITEM_STATUS_READY_FOR_PICKUP\x10\x05\x12\x1a\n" +
 	"\x16ORDER_ITEM_STATUS_SENT\x10\x06\x12\x1c\n" +
-	"\x18ORDER_ITEM_STATUS_FAILED\x10\a*\xa2\x01\n" +
-	"\rPaymentStatus\x12\x1e\n" +
-	"\x1aPAYMENT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
-	"\x14PAYMENT_STATUS_UNSET\x10\x01\x12\x1c\n" +
-	"\x18PAYMENT_STATUS_SUBMITTED\x10\x02\x12\x1c\n" +
-	"\x18PAYMENT_STATUS_CONFIRMED\x10\x03\x12\x1b\n" +
-	"\x17PAYMENT_STATUS_REJECTED\x10\x04*\x81\x01\n" +
+	"\x18ORDER_ITEM_STATUS_FAILED\x10\a*\xcb\x01\n" +
+	"\x13LegacyPaymentStatus\x12%\n" +
+	"!LEGACY_PAYMENT_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bLEGACY_PAYMENT_STATUS_UNSET\x10\x01\x12#\n" +
+	"\x1fLEGACY_PAYMENT_STATUS_SUBMITTED\x10\x02\x12#\n" +
+	"\x1fLEGACY_PAYMENT_STATUS_CONFIRMED\x10\x03\x12\"\n" +
+	"\x1eLEGACY_PAYMENT_STATUS_REJECTED\x10\x04*\x81\x01\n" +
 	"\x0eRoundingMethod\x12\x1f\n" +
 	"\x1bROUNDING_METHOD_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ROUNDING_METHOD_FLOOR\x10\x01\x12\x18\n" +
@@ -4005,7 +4005,7 @@ var file_buygo_v1_groupbuy_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_buygo_v1_groupbuy_proto_goTypes = []any{
 	(GroupBuyStatus)(0),                  // 0: buygo.v1.GroupBuyStatus
 	(OrderItemStatus)(0),                 // 1: buygo.v1.OrderItemStatus
-	(PaymentStatus)(0),                   // 2: buygo.v1.PaymentStatus
+	(LegacyPaymentStatus)(0),             // 2: buygo.v1.LegacyPaymentStatus
 	(RoundingMethod)(0),                  // 3: buygo.v1.RoundingMethod
 	(ShippingType)(0),                    // 4: buygo.v1.ShippingType
 	(*ShippingConfig)(nil),               // 5: buygo.v1.ShippingConfig
@@ -4064,7 +4064,7 @@ var file_buygo_v1_groupbuy_proto_goTypes = []any{
 	(*DeletePriceTemplateRequest)(nil),   // 58: buygo.v1.DeletePriceTemplateRequest
 	(*DeletePriceTemplateResponse)(nil),  // 59: buygo.v1.DeletePriceTemplateResponse
 	(*timestamppb.Timestamp)(nil),        // 60: google.protobuf.Timestamp
-	(*User)(nil),                         // 61: buygo.v1.User
+	(*UserRef)(nil),                      // 61: buygo.v1.UserRef
 }
 var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	4,  // 0: buygo.v1.ShippingConfig.type:type_name -> buygo.v1.ShippingType
@@ -4072,8 +4072,8 @@ var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	8,  // 2: buygo.v1.GroupBuy.rounding_config:type_name -> buygo.v1.RoundingConfig
 	60, // 3: buygo.v1.GroupBuy.created_at:type_name -> google.protobuf.Timestamp
 	60, // 4: buygo.v1.GroupBuy.deadline:type_name -> google.protobuf.Timestamp
-	61, // 5: buygo.v1.GroupBuy.creator:type_name -> buygo.v1.User
-	61, // 6: buygo.v1.GroupBuy.managers:type_name -> buygo.v1.User
+	61, // 5: buygo.v1.GroupBuy.creator:type_name -> buygo.v1.UserRef
+	61, // 6: buygo.v1.GroupBuy.managers:type_name -> buygo.v1.UserRef
 	5,  // 7: buygo.v1.GroupBuy.shipping_configs:type_name -> buygo.v1.ShippingConfig
 	8,  // 8: buygo.v1.Product.rounding_config:type_name -> buygo.v1.RoundingConfig
 	10, // 9: buygo.v1.Product.specs:type_name -> buygo.v1.ProductSpec
@@ -4087,7 +4087,7 @@ var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	6,  // 17: buygo.v1.ListGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
 	6,  // 18: buygo.v1.GetGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
 	7,  // 19: buygo.v1.GetGroupBuyResponse.products:type_name -> buygo.v1.Product
-	2,  // 20: buygo.v1.Order.payment_status:type_name -> buygo.v1.PaymentStatus
+	2,  // 20: buygo.v1.Order.payment_status:type_name -> buygo.v1.LegacyPaymentStatus
 	19, // 21: buygo.v1.Order.payment_info:type_name -> buygo.v1.PaymentInfo
 	18, // 22: buygo.v1.Order.items:type_name -> buygo.v1.OrderItem
 	1,  // 23: buygo.v1.OrderItem.status:type_name -> buygo.v1.OrderItemStatus
@@ -4114,8 +4114,8 @@ var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	17, // 44: buygo.v1.UpdatePaymentInfoResponse.order:type_name -> buygo.v1.Order
 	17, // 45: buygo.v1.GetMyOrdersResponse.orders:type_name -> buygo.v1.Order
 	1,  // 46: buygo.v1.BatchUpdateStatusRequest.target_status:type_name -> buygo.v1.OrderItemStatus
-	2,  // 47: buygo.v1.ConfirmPaymentRequest.status:type_name -> buygo.v1.PaymentStatus
-	2,  // 48: buygo.v1.ConfirmPaymentResponse.status:type_name -> buygo.v1.PaymentStatus
+	2,  // 47: buygo.v1.ConfirmPaymentRequest.status:type_name -> buygo.v1.LegacyPaymentStatus
+	2,  // 48: buygo.v1.ConfirmPaymentResponse.status:type_name -> buygo.v1.LegacyPaymentStatus
 	8,  // 49: buygo.v1.CreatePriceTemplateRequest.rounding_config:type_name -> buygo.v1.RoundingConfig
 	9,  // 50: buygo.v1.CreatePriceTemplateResponse.template:type_name -> buygo.v1.PriceTemplate
 	9,  // 51: buygo.v1.ListPriceTemplatesResponse.templates:type_name -> buygo.v1.PriceTemplate
@@ -4178,7 +4178,7 @@ func file_buygo_v1_groupbuy_proto_init() {
 	if File_buygo_v1_groupbuy_proto != nil {
 		return
 	}
-	file_buygo_v1_auth_proto_init()
+	file_buygo_v1_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

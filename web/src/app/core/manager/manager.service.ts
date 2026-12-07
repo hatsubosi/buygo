@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { createClient } from '@connectrpc/connect';
 import { TransportToken } from '../providers/transport.token';
 import { GroupBuyService as GroupBuyServiceDef } from '../api/gen/buygo/v1/groupbuy_pb';
-import { Order, PaymentStatus, OrderSchema } from '../api/gen/buygo/v1/groupbuy_pb';
+import { Order, LegacyPaymentStatus, OrderSchema } from '../api/gen/buygo/v1/groupbuy_pb';
 import { withLoading } from '../utils/with-loading';
 import { ToastService } from '../../shared/legacy/ui-toast/toast.service';
 
@@ -36,13 +36,13 @@ export class ManagerService {
     // Optimistic update? Or reload. Reload is safer for now.
     // Actually, we can update local state.
     try {
-      await this.client.confirmPayment({ orderId, status: PaymentStatus.CONFIRMED });
+      await this.client.confirmPayment({ orderId, status: LegacyPaymentStatus.CONFIRMED });
 
       // Update local state
       this.orders.update((orders) =>
         orders.map((o) => {
           if (o.id === orderId) {
-            return create(OrderSchema, { ...o, paymentStatus: PaymentStatus.CONFIRMED });
+            return create(OrderSchema, { ...o, paymentStatus: LegacyPaymentStatus.CONFIRMED });
           }
           return o;
         }),

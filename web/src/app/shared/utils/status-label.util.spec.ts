@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OrderItemStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { OrderItemStatus, LegacyPaymentStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   getOrderItemStatusLabel,
   getPaymentStatusLabel,
@@ -9,11 +9,11 @@ import {
 
 describe('status-label util', () => {
   it('maps payment status to labels', () => {
-    expect(getPaymentStatusLabel(PaymentStatus.CONFIRMED)).toBe('Paid');
-    expect(getPaymentStatusLabel(PaymentStatus.SUBMITTED)).toBe('Submitted');
-    expect(getPaymentStatusLabel(PaymentStatus.UNSET)).toBe('Unpaid');
-    expect(getPaymentStatusLabel(PaymentStatus.REJECTED)).toBe('Rejected');
-    expect(getPaymentStatusLabel(PaymentStatus.UNSPECIFIED)).toBe('Unknown');
+    expect(getPaymentStatusLabel(LegacyPaymentStatus.CONFIRMED)).toBe('Paid');
+    expect(getPaymentStatusLabel(LegacyPaymentStatus.SUBMITTED)).toBe('Submitted');
+    expect(getPaymentStatusLabel(LegacyPaymentStatus.UNSET)).toBe('Unpaid');
+    expect(getPaymentStatusLabel(LegacyPaymentStatus.REJECTED)).toBe('Rejected');
+    expect(getPaymentStatusLabel(LegacyPaymentStatus.UNSPECIFIED)).toBe('Unknown');
   });
 
   it('maps order item status to labels', () => {

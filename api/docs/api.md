@@ -3,21 +3,23 @@
 
 ## Table of Contents
 
-- [buygo/v1/auth.proto](#buygo_v1_auth-proto)
-    - [GetMeRequest](#buygo-v1-GetMeRequest)
-    - [GetMeResponse](#buygo-v1-GetMeResponse)
-    - [ListUsersRequest](#buygo-v1-ListUsersRequest)
-    - [ListUsersResponse](#buygo-v1-ListUsersResponse)
-    - [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest)
-    - [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse)
-    - [User](#buygo-v1-User)
-  
-    - [UserRole](#buygo-v1-UserRole)
-  
-    - [AuthService](#buygo-v1-AuthService)
-  
 - [buygo/v1/common.proto](#buygo_v1_common-proto)
+    - [Contact](#buygo-v1-Contact)
     - [ErrorDetail](#buygo-v1-ErrorDetail)
+    - [ManagerInvite](#buygo-v1-ManagerInvite)
+    - [Page](#buygo-v1-Page)
+    - [PageInfo](#buygo-v1-PageInfo)
+    - [Payment](#buygo-v1-Payment)
+    - [PaymentInput](#buygo-v1-PaymentInput)
+    - [PaymentSettings](#buygo-v1-PaymentSettings)
+    - [PaymentSummary](#buygo-v1-PaymentSummary)
+    - [UserRef](#buygo-v1-UserRef)
+  
+    - [ContactPlatform](#buygo-v1-ContactPlatform)
+    - [LifecycleStatus](#buygo-v1-LifecycleStatus)
+    - [PaymentMethod](#buygo-v1-PaymentMethod)
+    - [PaymentRecordStatus](#buygo-v1-PaymentRecordStatus)
+    - [PaymentStatus](#buygo-v1-PaymentStatus)
   
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
@@ -77,8 +79,8 @@
     - [UpdatePriceTemplateResponse](#buygo-v1-UpdatePriceTemplateResponse)
   
     - [GroupBuyStatus](#buygo-v1-GroupBuyStatus)
+    - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
     - [OrderItemStatus](#buygo-v1-OrderItemStatus)
-    - [PaymentStatus](#buygo-v1-PaymentStatus)
     - [RoundingMethod](#buygo-v1-RoundingMethod)
     - [ShippingType](#buygo-v1-ShippingType)
   
@@ -120,156 +122,30 @@
   
     - [EventService](#buygo-v1-EventService)
   
+- [buygo/v1/user.proto](#buygo_v1_user-proto)
+    - [AccessToken](#buygo-v1-AccessToken)
+    - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
+    - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
+    - [GetMeRequest](#buygo-v1-GetMeRequest)
+    - [GetMeResponse](#buygo-v1-GetMeResponse)
+    - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
+    - [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse)
+    - [LookupUserRequest](#buygo-v1-LookupUserRequest)
+    - [LookupUserResponse](#buygo-v1-LookupUserResponse)
+    - [Me](#buygo-v1-Me)
+    - [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest)
+    - [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse)
+    - [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest)
+    - [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse)
+    - [UpdateMeRequest](#buygo-v1-UpdateMeRequest)
+    - [UpdateMeResponse](#buygo-v1-UpdateMeResponse)
+  
+    - [LoginProvider](#buygo-v1-LoginProvider)
+    - [UserRole](#buygo-v1-UserRole)
+  
+    - [UserService](#buygo-v1-UserService)
+  
 - [Scalar Value Types](#scalar-value-types)
-
-
-
-<a name="buygo_v1_auth-proto"></a>
-<p align="right"><a href="#top">Top</a></p>
-
-## buygo/v1/auth.proto
-
-
-
-<a name="buygo-v1-GetMeRequest"></a>
-
-### GetMeRequest
-
-
-
-
-
-
-
-<a name="buygo-v1-GetMeResponse"></a>
-
-### GetMeResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| user | [User](#buygo-v1-User) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-ListUsersRequest"></a>
-
-### ListUsersRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| page_size | [int32](#int32) |  |  |
-| page_token | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-ListUsersResponse"></a>
-
-### ListUsersResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| users | [User](#buygo-v1-User) | repeated |  |
-| next_page_token | [string](#string) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-UpdateUserRoleRequest"></a>
-
-### UpdateUserRoleRequest
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| user_id | [string](#string) |  |  |
-| role | [UserRole](#buygo-v1-UserRole) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-UpdateUserRoleResponse"></a>
-
-### UpdateUserRoleResponse
-
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| user | [User](#buygo-v1-User) |  |  |
-
-
-
-
-
-
-<a name="buygo-v1-User"></a>
-
-### User
-User represents a platform user account.
-
-
-| Field | Type | Label | Description |
-| ----- | ---- | ----- | ----------- |
-| id | [string](#string) |  |  |
-| name | [string](#string) |  |  |
-| email | [string](#string) |  |  |
-| photo_url | [string](#string) |  |  |
-| role | [UserRole](#buygo-v1-UserRole) |  |  |
-
-
-
-
-
- 
-
-
-<a name="buygo-v1-UserRole"></a>
-
-### UserRole
-User roles for role-based access control.
-
-| Name | Number | Description |
-| ---- | ------ | ----------- |
-| USER_ROLE_UNSPECIFIED | 0 |  |
-| USER_ROLE_USER | 1 | Regular user — can browse, place orders, and register for events. |
-| USER_ROLE_CREATOR | 2 | Creator — can create and manage group buys and events. |
-| USER_ROLE_SYS_ADMIN | 3 | System administrator — full platform access including user management. |
-
-
- 
-
- 
-
-
-<a name="buygo-v1-AuthService"></a>
-
-### AuthService
-AuthService handles user authentication and user management.
-
-| Method Name | Request Type | Response Type | Description |
-| ----------- | ------------ | ------------- | ------------|
-| ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers returns a paginated list of all users. Access: Admin only |
-| UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole changes a user&#39;s role. Access: Admin only |
-| GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the currently authenticated user&#39;s profile. Access: Authenticated |
-
- 
 
 
 
@@ -277,6 +153,23 @@ AuthService handles user authentication and user management.
 <p align="right"><a href="#top">Top</a></p>
 
 ## buygo/v1/common.proto
+
+
+
+<a name="buygo-v1-Contact"></a>
+
+### Contact
+How the organizer reaches a member. Required on every order and registration.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| platform | [ContactPlatform](#buygo-v1-ContactPlatform) |  |  |
+| handle | [string](#string) |  |  |
+| note | [string](#string) |  | Optional free-text note from the member. |
+
+
+
 
 
 
@@ -297,7 +190,225 @@ Attached to Connect errors as an error detail so clients can react without parsi
 
 
 
+
+<a name="buygo-v1-ManagerInvite"></a>
+
+### ManagerInvite
+A manager invite link for a group buy or an event. Each link can be used once.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| expires_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| revoked | [bool](#bool) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| used_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Set once someone has accepted the invite. |
+| used_by | [UserRef](#buygo-v1-UserRef) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-Page"></a>
+
+### Page
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| limit | [int32](#int32) |  | Maximum number of rows to return. 0 means the server default (50). Capped at 200. |
+| offset | [int32](#int32) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-PageInfo"></a>
+
+### PageInfo
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| total | [int32](#int32) |  | Total number of rows matching the request, ignoring limit and offset. |
+
+
+
+
+
+
+<a name="buygo-v1-Payment"></a>
+
+### Payment
+One payment record. An order or registration can have many.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| method | [PaymentMethod](#buygo-v1-PaymentMethod) |  |  |
+| account_last5 | [string](#string) |  | Last five digits of the paying account. Set for transfers. |
+| amount | [int64](#int64) |  | Negative only for refunds recorded by a manager. |
+| paid_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| status | [PaymentRecordStatus](#buygo-v1-PaymentRecordStatus) |  |  |
+| reject_reason | [string](#string) |  |  |
+| confirmed_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| recorded_by_manager | [bool](#bool) |  | True when a manager recorded this payment on the member&#39;s behalf. |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-PaymentInput"></a>
+
+### PaymentInput
+What a member or manager submits to create or edit a payment record.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| method | [PaymentMethod](#buygo-v1-PaymentMethod) |  |  |
+| account_last5 | [string](#string) |  | Exactly five digits for transfers. Ignored (stored empty) for cash. |
+| amount | [int64](#int64) |  | Greater than 0 when a member submits it. Managers may record a negative refund. |
+| paid_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Required and not later than now. |
+
+
+
+
+
+
+<a name="buygo-v1-PaymentSettings"></a>
+
+### PaymentSettings
+Which payment methods a group buy or event accepts.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cash_enabled | [bool](#bool) |  |  |
+| transfer_enabled | [bool](#bool) |  |  |
+| transfer_instructions | [string](#string) |  | Shown to members when they report a transfer. Returned only to the creator, managers, sysadmins and callers who have an order or registration there; empty for everyone else and in list responses (rule GB-19). |
+
+
+
+
+
+
+<a name="buygo-v1-PaymentSummary"></a>
+
+### PaymentSummary
+Server-computed money summary for an order or registration.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payable | [int64](#int64) |  |  |
+| confirmed_amount | [int64](#int64) |  | Sum of confirmed payment records. |
+| pending_amount | [int64](#int64) |  | Sum of pending payment records. |
+| difference | [int64](#int64) |  | payable - confirmed_amount. Positive: member still owes. Negative: organizer owes a refund. |
+| status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UserRef"></a>
+
+### UserRef
+A user as shown to other people.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| display_name | [string](#string) |  |  |
+| avatar_url | [string](#string) |  |  |
+
+
+
+
+
  
+
+
+<a name="buygo-v1-ContactPlatform"></a>
+
+### ContactPlatform
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| CONTACT_PLATFORM_UNSPECIFIED | 0 |  |
+| CONTACT_PLATFORM_LINE | 1 |  |
+| CONTACT_PLATFORM_DISCORD | 2 |  |
+| CONTACT_PLATFORM_PLURK | 3 |  |
+| CONTACT_PLATFORM_OTHER | 4 |  |
+
+
+
+<a name="buygo-v1-LifecycleStatus"></a>
+
+### LifecycleStatus
+Lifecycle shared by group buys and events.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| LIFECYCLE_STATUS_UNSPECIFIED | 0 |  |
+| LIFECYCLE_STATUS_DRAFT | 1 |  |
+| LIFECYCLE_STATUS_OPEN | 2 |  |
+| LIFECYCLE_STATUS_CLOSED | 3 |  |
+| LIFECYCLE_STATUS_ARCHIVED | 4 |  |
+
+
+
+<a name="buygo-v1-PaymentMethod"></a>
+
+### PaymentMethod
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PAYMENT_METHOD_UNSPECIFIED | 0 |  |
+| PAYMENT_METHOD_CASH | 1 |  |
+| PAYMENT_METHOD_TRANSFER | 2 |  |
+
+
+
+<a name="buygo-v1-PaymentRecordStatus"></a>
+
+### PaymentRecordStatus
+State of one payment record.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PAYMENT_RECORD_STATUS_UNSPECIFIED | 0 |  |
+| PAYMENT_RECORD_STATUS_PENDING | 1 |  |
+| PAYMENT_RECORD_STATUS_CONFIRMED | 2 |  |
+| PAYMENT_RECORD_STATUS_REJECTED | 3 |  |
+
+
+
+<a name="buygo-v1-PaymentStatus"></a>
+
+### PaymentStatus
+Derived state of an order or registration. Never stored.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PAYMENT_STATUS_UNSPECIFIED | 0 |  |
+| PAYMENT_STATUS_UNPAID | 1 |  |
+| PAYMENT_STATUS_PARTIAL | 2 |  |
+| PAYMENT_STATUS_PAID | 3 |  |
+| PAYMENT_STATUS_OVERPAID | 4 |  |
+
 
  
 
@@ -442,7 +553,7 @@ Category is a product category template with predefined spec names.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order_id | [string](#string) |  |  |
-| status | [PaymentStatus](#buygo-v1-PaymentStatus) |  | Must be CONFIRMED or REJECTED. |
+| status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  | Must be CONFIRMED or REJECTED. |
 
 
 
@@ -458,7 +569,7 @@ Category is a product category template with predefined spec names.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order_id | [string](#string) |  |  |
-| status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+| status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
 
 
 
@@ -785,8 +896,8 @@ GroupBuy represents a group buying project.
 | source_currency | [string](#string) |  | Source currency code (e.g. &#34;JPY&#34;, &#34;USD&#34;). |
 | created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Order deadline — no new orders accepted after this time. |
-| creator | [User](#buygo-v1-User) |  |  |
-| managers | [User](#buygo-v1-User) | repeated |  |
+| creator | [UserRef](#buygo-v1-UserRef) |  |  |
+| managers | [UserRef](#buygo-v1-UserRef) | repeated |  |
 | shipping_configs | [ShippingConfig](#buygo-v1-ShippingConfig) | repeated |  |
 
 
@@ -950,7 +1061,7 @@ Order represents a user&#39;s order within a group buy.
 | group_buy_id | [string](#string) |  |  |
 | user_id | [string](#string) |  |  |
 | total_amount | [int64](#int64) |  | Total amount in target currency (smallest unit). |
-| payment_status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+| payment_status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
 | payment_info | [PaymentInfo](#buygo-v1-PaymentInfo) |  |  |
 | contact_info | [string](#string) |  | Sensitive fields — only visible to order owner and managers. |
 | shipping_address | [string](#string) |  |  |
@@ -1258,6 +1369,21 @@ GroupBuyStatus represents the lifecycle of a group buy project.
 
 
 
+<a name="buygo-v1-LegacyPaymentStatus"></a>
+
+### LegacyPaymentStatus
+LegacyPaymentStatus tracks the payment verification state of an order.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| LEGACY_PAYMENT_STATUS_UNSPECIFIED | 0 |  |
+| LEGACY_PAYMENT_STATUS_UNSET | 1 | No payment info submitted yet. |
+| LEGACY_PAYMENT_STATUS_SUBMITTED | 2 | User uploaded payment proof. |
+| LEGACY_PAYMENT_STATUS_CONFIRMED | 3 | Manager confirmed the payment. |
+| LEGACY_PAYMENT_STATUS_REJECTED | 4 | Manager rejected the payment. |
+
+
+
 <a name="buygo-v1-OrderItemStatus"></a>
 
 ### OrderItemStatus
@@ -1274,21 +1400,6 @@ Progression: Unordered → Ordered → Arrived Overseas → Arrived Domestic →
 | ORDER_ITEM_STATUS_READY_FOR_PICKUP | 5 | Item is ready for user pickup. |
 | ORDER_ITEM_STATUS_SENT | 6 | Item shipped to user or picked up. |
 | ORDER_ITEM_STATUS_FAILED | 7 | Item failed (out of stock, etc.). |
-
-
-
-<a name="buygo-v1-PaymentStatus"></a>
-
-### PaymentStatus
-PaymentStatus tracks the payment verification state of an order.
-
-| Name | Number | Description |
-| ---- | ------ | ----------- |
-| PAYMENT_STATUS_UNSPECIFIED | 0 |  |
-| PAYMENT_STATUS_UNSET | 1 | No payment info submitted yet. |
-| PAYMENT_STATUS_SUBMITTED | 2 | User uploaded payment proof. |
-| PAYMENT_STATUS_CONFIRMED | 3 | Manager confirmed the payment. |
-| PAYMENT_STATUS_REJECTED | 4 | Manager rejected the payment. |
 
 
 
@@ -1471,8 +1582,8 @@ Event represents a scheduled event with registration and pricing.
 | end_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | registration_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | No new registrations accepted after this time. |
 | location | [string](#string) |  |  |
-| creator | [User](#buygo-v1-User) |  |  |
-| managers | [User](#buygo-v1-User) | repeated |  |
+| creator | [UserRef](#buygo-v1-UserRef) |  |  |
+| managers | [UserRef](#buygo-v1-UserRef) | repeated |  |
 | payment_methods | [string](#string) | repeated | Accepted payment methods (e.g. &#34;bank transfer&#34;, &#34;LINE Pay&#34;). |
 | items | [EventItem](#buygo-v1-EventItem) | repeated |  |
 | allow_modification | [bool](#bool) |  | Whether registrants can modify their registration after submission. |
@@ -1716,11 +1827,11 @@ Registration represents a user&#39;s registration for an event.
 | event_id | [string](#string) |  |  |
 | user_id | [string](#string) |  |  |
 | status | [RegistrationStatus](#buygo-v1-RegistrationStatus) |  |  |
-| payment_status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+| payment_status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
 | contact_info | [string](#string) |  |  |
 | notes | [string](#string) |  |  |
 | selected_items | [RegisterItem](#buygo-v1-RegisterItem) | repeated |  |
-| user | [User](#buygo-v1-User) |  |  |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
 | total_amount | [int64](#int64) |  | Snapshot fields — captured at registration time. Total amount before discount. |
 | discount_applied | [int64](#int64) |  | Discount amount applied based on DiscountRules. |
 
@@ -1844,7 +1955,7 @@ Registration represents a user&#39;s registration for an event.
 | ----- | ---- | ----- | ----------- |
 | registration_id | [string](#string) |  |  |
 | status | [RegistrationStatus](#buygo-v1-RegistrationStatus) |  | Must be CONFIRMED or CANCELLED. |
-| payment_status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+| payment_status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
 
 
 
@@ -1861,7 +1972,7 @@ Registration represents a user&#39;s registration for an event.
 | ----- | ---- | ----- | ----------- |
 | registration_id | [string](#string) |  |  |
 | status | [RegistrationStatus](#buygo-v1-RegistrationStatus) |  |  |
-| payment_status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+| payment_status | [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus) |  |  |
 
 
 
@@ -1922,6 +2033,308 @@ EventService manages events, event items, and user registrations.
 | ListEventRegistrations | [ListEventRegistrationsRequest](#buygo-v1-ListEventRegistrationsRequest) | [ListEventRegistrationsResponse](#buygo-v1-ListEventRegistrationsResponse) | ListEventRegistrations returns all registrations for an event. Access: Manager |
 | UpdateEvent | [UpdateEventRequest](#buygo-v1-UpdateEventRequest) | [UpdateEventResponse](#buygo-v1-UpdateEventResponse) | UpdateEvent updates event details, items, and managers. Access: Creator / Manager |
 | UpdateEventStatus | [UpdateEventStatusRequest](#buygo-v1-UpdateEventStatusRequest) | [UpdateEventStatusResponse](#buygo-v1-UpdateEventStatusResponse) | UpdateEventStatus changes the event status (e.g. Draft → Active → Ended). Access: Creator / Manager |
+
+ 
+
+
+
+<a name="buygo_v1_user-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## buygo/v1/user.proto
+
+
+
+<a name="buygo-v1-AccessToken"></a>
+
+### AccessToken
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| name | [string](#string) |  |  |
+| expires_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| revoked_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| last_used_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateAccessTokenRequest"></a>
+
+### CreateAccessTokenRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  |  |
+| expires_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Must be in the future and at most one year away. |
+
+
+
+
+
+
+<a name="buygo-v1-CreateAccessTokenResponse"></a>
+
+### CreateAccessTokenResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| token | [AccessToken](#buygo-v1-AccessToken) |  |  |
+| plaintext | [string](#string) |  | Shown once. Send it as &#34;Authorization: Bearer &lt;plaintext&gt;&#34;. |
+
+
+
+
+
+
+<a name="buygo-v1-GetMeRequest"></a>
+
+### GetMeRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-GetMeResponse"></a>
+
+### GetMeResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| me | [Me](#buygo-v1-Me) |  | Unset when the caller is not signed in. |
+
+
+
+
+
+
+<a name="buygo-v1-ListAccessTokensRequest"></a>
+
+### ListAccessTokensRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-ListAccessTokensResponse"></a>
+
+### ListAccessTokensResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| tokens | [AccessToken](#buygo-v1-AccessToken) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-LookupUserRequest"></a>
+
+### LookupUserRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-LookupUserResponse"></a>
+
+### LookupUserResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-Me"></a>
+
+### Me
+The caller&#39;s own account.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| display_name | [string](#string) |  |  |
+| avatar_url | [string](#string) |  |  |
+| email | [string](#string) |  |  |
+| role | [UserRole](#buygo-v1-UserRole) |  |  |
+| linked_providers | [LoginProvider](#buygo-v1-LoginProvider) | repeated |  |
+| manages_anything | [bool](#bool) |  | True for organizers, sysadmins, and anyone who is creator or manager of at least one group buy or event. The client shows the management entry only when this is true. |
+| default_contact | [Contact](#buygo-v1-Contact) |  | Default contact prefilled on new orders and registrations. May be unset. |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RevokeAccessTokenRequest"></a>
+
+### RevokeAccessTokenRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RevokeAccessTokenResponse"></a>
+
+### RevokeAccessTokenResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-UnlinkIdentityRequest"></a>
+
+### UnlinkIdentityRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| provider | [LoginProvider](#buygo-v1-LoginProvider) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UnlinkIdentityResponse"></a>
+
+### UnlinkIdentityResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| me | [Me](#buygo-v1-Me) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateMeRequest"></a>
+
+### UpdateMeRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| display_name | [string](#string) |  |  |
+| default_contact | [Contact](#buygo-v1-Contact) |  | platform = CONTACT_PLATFORM_UNSPECIFIED (or unset) clears the default contact. |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateMeResponse"></a>
+
+### UpdateMeResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| me | [Me](#buygo-v1-Me) |  |  |
+
+
+
+
+
+ 
+
+
+<a name="buygo-v1-LoginProvider"></a>
+
+### LoginProvider
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| LOGIN_PROVIDER_UNSPECIFIED | 0 |  |
+| LOGIN_PROVIDER_DISCORD | 1 |  |
+| LOGIN_PROVIDER_LINE | 2 |  |
+| LOGIN_PROVIDER_GOOGLE | 3 |  |
+| LOGIN_PROVIDER_DEV | 4 | Development fake login only. |
+
+
+
+<a name="buygo-v1-UserRole"></a>
+
+### UserRole
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| USER_ROLE_UNSPECIFIED | 0 |  |
+| USER_ROLE_USER | 1 |  |
+| USER_ROLE_ORGANIZER | 2 | May create new group buys and events. |
+| USER_ROLE_SYSADMIN | 3 |  |
+
+
+ 
+
+ 
+
+
+<a name="buygo-v1-UserService"></a>
+
+### UserService
+UserService covers the signed-in user&#39;s own account, access tokens and looking up users.
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the caller&#39;s profile, or an empty response for a guest. Access: Public |
+| UpdateMe | [UpdateMeRequest](#buygo-v1-UpdateMeRequest) | [UpdateMeResponse](#buygo-v1-UpdateMeResponse) | UpdateMe changes the caller&#39;s display name and default contact. Access: Authenticated |
+| UnlinkIdentity | [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest) | [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse) | UnlinkIdentity removes one login method. The last one cannot be removed. Not callable with an access token. Access: Authenticated |
+| CreateAccessToken | [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest) | [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse) | CreateAccessToken creates a token for AI agents. The plaintext is returned only here. Not callable with an access token. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| ListAccessTokens | [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest) | [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse) | ListAccessTokens lists the caller&#39;s tokens without plaintext. Access: Authenticated |
+| RevokeAccessToken | [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest) | [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse) | RevokeAccessToken revokes one of the caller&#39;s tokens. Access: Authenticated |
+| LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 
  
 

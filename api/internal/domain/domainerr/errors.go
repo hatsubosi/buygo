@@ -24,6 +24,7 @@ var (
 	ErrInvalidEventItemID    = errors.New("invalid event item id")
 	ErrInvalidStatus         = errors.New("invalid target status")
 	ErrQuantityLimitExceeded = errors.New("quantity limit exceeded")
+	ErrInvalidArgument       = errors.New("invalid argument")
 )
 
 // Business logic / precondition failures
@@ -34,4 +35,5 @@ var (
 	ErrPaymentConfirmed   = errors.New("payment already confirmed")
 	ErrItemsProcessed     = errors.New("items already processed")
 	ErrModificationDenied = errors.New("modification not allowed")
+	ErrLastIdentity       = errors.New("cannot unlink the last login method")
 )

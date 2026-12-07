@@ -83,18 +83,18 @@ func toProtoOrderItemStatus(status groupbuy.OrderItemStatus) v1.OrderItemStatus 
 	}
 }
 
-func toProtoGroupBuyPaymentStatus(status groupbuy.PaymentStatus) v1.PaymentStatus {
+func toProtoGroupBuyPaymentStatus(status groupbuy.PaymentStatus) v1.LegacyPaymentStatus {
 	switch status {
 	case groupbuy.PaymentStatusUnset:
-		return v1.PaymentStatus_PAYMENT_STATUS_UNSET
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET
 	case groupbuy.PaymentStatusSubmitted:
-		return v1.PaymentStatus_PAYMENT_STATUS_SUBMITTED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED
 	case groupbuy.PaymentStatusConfirmed:
-		return v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED
 	case groupbuy.PaymentStatusRejected:
-		return v1.PaymentStatus_PAYMENT_STATUS_REJECTED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED
 	default:
-		return v1.PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 	}
 }
 
@@ -126,18 +126,18 @@ func toProtoRegistrationStatus(status event.RegistrationStatus) v1.RegistrationS
 	}
 }
 
-func toProtoEventPaymentStatus(status event.PaymentStatus) v1.PaymentStatus {
+func toProtoEventPaymentStatus(status event.PaymentStatus) v1.LegacyPaymentStatus {
 	switch status {
 	case event.PaymentStatusUnpaid:
-		return v1.PaymentStatus_PAYMENT_STATUS_UNSET
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET
 	case event.PaymentStatusSubmitted:
-		return v1.PaymentStatus_PAYMENT_STATUS_SUBMITTED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED
 	case event.PaymentStatusPaid:
-		return v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED
 	case event.PaymentStatusRefunded:
-		return v1.PaymentStatus_PAYMENT_STATUS_REJECTED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED
 	default:
-		return v1.PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+		return v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED
 	}
 }
 
@@ -203,47 +203,18 @@ func toProtoRegistration(r *event.Registration) *v1.Registration {
 		TotalAmount:     r.TotalAmount,
 		DiscountApplied: r.DiscountApplied,
 		SelectedItems:   items,
-		User:            toProtoUser(r.User),
+		User:            toProtoUserRef(r.User),
 	}
 }
 
-func toProtoUser(u *user.User) *v1.User {
+func toProtoUserRef(u *user.User) *v1.UserRef {
 	if u == nil {
 		return nil
 	}
-	var role v1.UserRole
-	switch u.Role {
-	case user.RoleUser:
-		role = v1.UserRole_USER_ROLE_USER
-	case user.RoleOrganizer:
-		role = v1.UserRole_USER_ROLE_CREATOR
-	case user.RoleSysAdmin:
-		role = v1.UserRole_USER_ROLE_SYS_ADMIN
-	default:
-		role = v1.UserRole_USER_ROLE_UNSPECIFIED
-	}
-
-	return &v1.User{
-		Id:       u.ID,
-		Name:     u.DisplayName,
-		Email:    u.Email,
-		PhotoUrl: u.AvatarURL,
-		Role:     role,
-	}
-}
-
-// fromProtoUserRole maps the API role to the domain role; ok is false for
-// USER_ROLE_UNSPECIFIED and unknown values.
-func fromProtoUserRole(r v1.UserRole) (user.Role, bool) {
-	switch r {
-	case v1.UserRole_USER_ROLE_USER:
-		return user.RoleUser, true
-	case v1.UserRole_USER_ROLE_CREATOR:
-		return user.RoleOrganizer, true
-	case v1.UserRole_USER_ROLE_SYS_ADMIN:
-		return user.RoleSysAdmin, true
-	default:
-		return "", false
+	return &v1.UserRef{
+		Id:          u.ID,
+		DisplayName: u.DisplayName,
+		AvatarUrl:   u.AvatarURL,
 	}
 }
 

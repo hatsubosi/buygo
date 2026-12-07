@@ -1,0 +1,180 @@
+package handler
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/gorm"
+
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+)
+
+var userHandlerT0 = time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+
+func newUserHandler(t *testing.T) (*UserHandler, *gorm.DB) {
+	t.Helper()
+	db := pgtest.New(t)
+	clk := clock.New(userHandlerT0)
+	users := postgres.NewUserRepository(db)
+	tokens := postgres.NewAccessTokenRepository(db)
+	sessions := service.NewSessionService(users, postgres.NewSessionRepository(db), tokens, clk.Now)
+	svc := service.NewUserService(users, postgres.NewIdentityRepository(db), tokens,
+		postgres.NewManagementRepository(db), sessions, clk.Now)
+	return NewUserHandler(svc), db
+}
+
+func TestUserHandler_GetMe(t *testing.T) {
+	h, db := newUserHandler(t)
+
+	resp, err := h.GetMe(context.Background(), connect.NewRequest(&v1.GetMeRequest{}))
+	require.NoError(t, err)
+	assert.Nil(t, resp.Msg.Me, "a guest gets an empty response")
+
+	u := fixtures.User(t, db, "organizer-1", user.RoleOrganizer)
+	require.NoError(t, postgres.NewIdentityRepository(db).Create(context.Background(), &user.Identity{
+		ID: fixtures.ID("identity-1"), UserID: u.ID, Provider: user.ProviderDiscord, Subject: "s", CreatedAt: userHandlerT0,
+	}))
+	resp, err = h.GetMe(fixtures.AuthContext(u), connect.NewRequest(&v1.GetMeRequest{}))
+	require.NoError(t, err)
+	me := resp.Msg.Me
+	require.NotNil(t, me)
+	assert.Equal(t, u.ID, me.Id)
+	assert.Equal(t, "organizer-1@example.test", me.Email)
+	assert.Equal(t, v1.UserRole_USER_ROLE_ORGANIZER, me.Role)
+	assert.True(t, me.ManagesAnything)
+	assert.Equal(t, []v1.LoginProvider{v1.LoginProvider_LOGIN_PROVIDER_DISCORD}, me.LinkedProviders)
+	assert.Nil(t, me.DefaultContact)
+}
+
+func TestUserHandler_UpdateMe_Contact(t *testing.T) {
+	h, db := newUserHandler(t)
+	u := fixtures.User(t, db, "user-1", user.RoleUser)
+	ctx := fixtures.AuthContext(u)
+	contact := func(p v1.ContactPlatform, handle string) *v1.Contact {
+		return &v1.Contact{Platform: p, Handle: handle, Note: "ignored"}
+	}
+
+	resp, err := h.UpdateMe(ctx, connect.NewRequest(&v1.UpdateMeRequest{
+		DisplayName: "Name", DefaultContact: contact(v1.ContactPlatform_CONTACT_PLATFORM_PLURK, "me"),
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, v1.ContactPlatform_CONTACT_PLATFORM_PLURK, resp.Msg.Me.DefaultContact.Platform)
+	assert.Equal(t, "me", resp.Msg.Me.DefaultContact.Handle)
+
+	for name, c := range map[string]*v1.Contact{
+		"unspecified platform": contact(v1.ContactPlatform_CONTACT_PLATFORM_UNSPECIFIED, "x"),
+		"unset contact":        nil,
+	} {
+		_, err = h.UpdateMe(ctx, connect.NewRequest(&v1.UpdateMeRequest{DisplayName: "Name", DefaultContact: contact(v1.ContactPlatform_CONTACT_PLATFORM_LINE, "again")}))
+		require.NoError(t, err)
+		resp, err = h.UpdateMe(ctx, connect.NewRequest(&v1.UpdateMeRequest{DisplayName: "Name", DefaultContact: c}))
+		require.NoError(t, err, name)
+		assert.Nil(t, resp.Msg.Me.DefaultContact, name)
+		var row struct{ P, H *string }
+		require.NoError(t, db.Raw(`SELECT default_contact_platform AS p, default_contact_handle AS h FROM users WHERE id = ?`, u.ID).Scan(&row).Error)
+		assert.Nil(t, row.P, name)
+		assert.Nil(t, row.H, name)
+	}
+
+	_, err = h.UpdateMe(ctx, connect.NewRequest(&v1.UpdateMeRequest{DisplayName: "Name", DefaultContact: contact(v1.ContactPlatform(99), "x")}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.UpdateMe(ctx, connect.NewRequest(&v1.UpdateMeRequest{DisplayName: ""}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.UpdateMe(context.Background(), connect.NewRequest(&v1.UpdateMeRequest{DisplayName: "x"}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestUserHandler_UnlinkIdentity(t *testing.T) {
+	h, db := newUserHandler(t)
+	u := fixtures.User(t, db, "user-1", user.RoleUser)
+	ctx := fixtures.AuthContext(u)
+	ids := postgres.NewIdentityRepository(db)
+	for i, p := range []user.Provider{user.ProviderDiscord, user.ProviderApple} {
+		require.NoError(t, ids.Create(context.Background(), &user.Identity{
+			ID: fixtures.ID("identity-" + string(p)), UserID: u.ID, Provider: p, Subject: "s" + string(rune('a'+i)), CreatedAt: userHandlerT0,
+		}))
+	}
+
+	_, err := h.UnlinkIdentity(ctx, connect.NewRequest(&v1.UnlinkIdentityRequest{}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "unspecified provider")
+
+	resp, err := h.UnlinkIdentity(ctx, connect.NewRequest(&v1.UnlinkIdentityRequest{Provider: v1.LoginProvider_LOGIN_PROVIDER_DISCORD}))
+	require.NoError(t, err)
+	assert.Empty(t, resp.Msg.Me.LinkedProviders, "apple has no API value and is not listed")
+
+	_, err = h.UnlinkIdentity(ctx, connect.NewRequest(&v1.UnlinkIdentityRequest{Provider: v1.LoginProvider_LOGIN_PROVIDER_GOOGLE}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+}
+
+func TestUserHandler_AccessTokens(t *testing.T) {
+	h, db := newUserHandler(t)
+	u := fixtures.User(t, db, "organizer-1", user.RoleOrganizer)
+	ctx := fixtures.AuthContext(u)
+
+	_, err := h.CreateAccessToken(ctx, connect.NewRequest(&v1.CreateAccessTokenRequest{Name: "t"}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "expires_at is required")
+	_, err = h.CreateAccessToken(ctx, connect.NewRequest(&v1.CreateAccessTokenRequest{
+		Name: "t", ExpiresAt: timestamppb.New(userHandlerT0.Add(-time.Hour)),
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	created, err := h.CreateAccessToken(ctx, connect.NewRequest(&v1.CreateAccessTokenRequest{
+		Name: "script", ExpiresAt: timestamppb.New(userHandlerT0.Add(time.Hour)),
+	}))
+	require.NoError(t, err)
+	assert.NotEmpty(t, created.Msg.Plaintext)
+	assert.Equal(t, "script", created.Msg.Token.Name)
+	assert.Nil(t, created.Msg.Token.RevokedAt)
+
+	list, err := h.ListAccessTokens(ctx, connect.NewRequest(&v1.ListAccessTokensRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.Tokens, 1)
+
+	_, err = h.RevokeAccessToken(ctx, connect.NewRequest(&v1.RevokeAccessTokenRequest{Id: "not-a-uuid"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.RevokeAccessToken(fixtures.AuthContext(fixtures.User(t, db, "organizer-2", user.RoleOrganizer)),
+		connect.NewRequest(&v1.RevokeAccessTokenRequest{Id: created.Msg.Token.Id}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "someone else's token")
+	_, err = h.RevokeAccessToken(ctx, connect.NewRequest(&v1.RevokeAccessTokenRequest{Id: created.Msg.Token.Id}))
+	require.NoError(t, err)
+	list, err = h.ListAccessTokens(ctx, connect.NewRequest(&v1.ListAccessTokensRequest{}))
+	require.NoError(t, err)
+	assert.NotNil(t, list.Msg.Tokens[0].RevokedAt)
+}
+
+func TestUserHandler_LookupUser(t *testing.T) {
+	h, db := newUserHandler(t)
+	target := fixtures.User(t, db, "target-1", user.RoleUser)
+	organizer := fixtures.User(t, db, "organizer-1", user.RoleOrganizer)
+	plain := fixtures.User(t, db, "user-1", user.RoleUser)
+
+	_, err := h.LookupUser(fixtures.AuthContext(organizer), connect.NewRequest(&v1.LookupUserRequest{UserId: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "not a uuid")
+	_, err = h.LookupUser(fixtures.AuthContext(plain), connect.NewRequest(&v1.LookupUserRequest{UserId: target.ID}))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	_, err = h.LookupUser(fixtures.AuthContext(organizer), connect.NewRequest(&v1.LookupUserRequest{UserId: fixtures.ID("nobody")}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+
+	resp, err := h.LookupUser(fixtures.AuthContext(organizer), connect.NewRequest(&v1.LookupUserRequest{UserId: target.ID}))
+	require.NoError(t, err)
+	assert.Equal(t, target.ID, resp.Msg.User.Id)
+	assert.Equal(t, target.DisplayName, resp.Msg.User.DisplayName)
+}
+
+func TestToProtoUserRole(t *testing.T) {
+	assert.Equal(t, v1.UserRole_USER_ROLE_USER, toProtoUserRole(user.RoleUser))
+	assert.Equal(t, v1.UserRole_USER_ROLE_ORGANIZER, toProtoUserRole(user.RoleOrganizer))
+	assert.Equal(t, v1.UserRole_USER_ROLE_SYSADMIN, toProtoUserRole(user.RoleSysAdmin))
+	assert.Equal(t, v1.UserRole_USER_ROLE_UNSPECIFIED, toProtoUserRole(user.Role("")))
+}

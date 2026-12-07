@@ -1,0 +1,241 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+)
+
+// TokenIssuer creates an access token and returns its plaintext.
+// SessionService implements it.
+type TokenIssuer interface {
+	CreateAccessToken(ctx context.Context, userID, name string, expiresAt time.Time) (string, error)
+}
+
+// Me is the caller's own account.
+type Me struct {
+	User            *user.User
+	Providers       []user.Provider
+	ManagesAnything bool
+}
+
+// UserService serves the signed-in user's own account, access tokens and
+// user lookup.
+type UserService struct {
+	users      user.Repository
+	identities user.IdentityRepository
+	tokens     user.AccessTokenRepository
+	management user.ManagementRepository
+	issuer     TokenIssuer
+	now        func() time.Time
+}
+
+func NewUserService(users user.Repository, identities user.IdentityRepository, tokens user.AccessTokenRepository, management user.ManagementRepository, issuer TokenIssuer, now func() time.Time) *UserService {
+	return &UserService{users: users, identities: identities, tokens: tokens, management: management, issuer: issuer, now: now}
+}
+
+// Limits from OR-18 and the users / access_tokens CHECK constraints, in characters.
+const (
+	maxDisplayNameLen   = 50
+	maxTokenNameLen     = 50
+	maxContactHandleLen = 100
+)
+
+// contactPlatforms are the values users.default_contact_platform accepts.
+var contactPlatforms = map[string]bool{"line": true, "discord": true, "plurk": true, "other": true}
+
+func invalid(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrInvalidArgument, fmt.Sprintf(format, args...))
+}
+
+// canManageAnything reports whether the caller is an organizer, a sysadmin,
+// or the creator or a current manager of any group buy or event.
+func (s *UserService) canManageAnything(ctx context.Context, userID string, role user.Role) (bool, error) {
+	if user.CanManageAnything(role) {
+		return true, nil
+	}
+	return s.management.ManagesAnything(ctx, userID)
+}
+
+// requireManager fails unless the caller may manage anything (TK-04).
+func (s *UserService) requireManager(ctx context.Context) (auth.Identity, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return auth.Identity{}, ErrUnauthorized
+	}
+	manages, err := s.canManageAnything(ctx, id.UserID, id.Role)
+	if err != nil {
+		return auth.Identity{}, err
+	}
+	if !manages {
+		return auth.Identity{}, ErrPermissionDenied
+	}
+	return id, nil
+}
+
+func (s *UserService) me(ctx context.Context, u *user.User) (*Me, error) {
+	identities, err := s.identities.ListByUser(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	providers := make([]user.Provider, 0, len(identities))
+	for _, i := range identities {
+		providers = append(providers, i.Provider)
+	}
+	manages, err := s.canManageAnything(ctx, u.ID, u.Role)
+	if err != nil {
+		return nil, err
+	}
+	return &Me{User: u, Providers: providers, ManagesAnything: manages}, nil
+}
+
+// loadCaller returns the signed-in caller's identity and stored user.
+func (s *UserService) loadCaller(ctx context.Context) (auth.Identity, *user.User, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return auth.Identity{}, nil, ErrUnauthorized
+	}
+	u, err := s.users.GetByID(ctx, id.UserID)
+	if errors.Is(err, user.ErrNotFound) {
+		return auth.Identity{}, nil, ErrNotFound
+	}
+	if err != nil {
+		return auth.Identity{}, nil, err
+	}
+	return id, u, nil
+}
+
+// GetMe returns the caller's account, or nil for a guest.
+func (s *UserService) GetMe(ctx context.Context) (*Me, error) {
+	if _, ok := auth.FromContext(ctx); !ok {
+		return nil, nil
+	}
+	_, u, err := s.loadCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.me(ctx, u)
+}
+
+// UpdateMe changes the caller's display name and default contact. An empty
+// platform clears both contact columns; handle is then ignored.
+func (s *UserService) UpdateMe(ctx context.Context, displayName, platform, handle string) (*Me, error) {
+	_, u, err := s.loadCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	displayName = strings.TrimSpace(displayName)
+	if n := utf8.RuneCountInString(displayName); n < 1 || n > maxDisplayNameLen {
+		return nil, invalid("display name must be 1 to %d characters", maxDisplayNameLen)
+	}
+	if platform == "" {
+		handle = ""
+	} else {
+		handle = strings.TrimSpace(handle)
+		if !contactPlatforms[platform] {
+			return nil, invalid("unknown contact platform")
+		}
+		if n := utf8.RuneCountInString(handle); n < 1 || n > maxContactHandleLen {
+			return nil, invalid("contact handle must be 1 to %d characters", maxContactHandleLen)
+		}
+	}
+	u.DisplayName = displayName
+	u.DefaultContactPlatform = platform
+	u.DefaultContactHandle = handle
+	if err := s.users.Update(ctx, u); err != nil {
+		return nil, err
+	}
+	return s.me(ctx, u)
+}
+
+// UnlinkIdentity removes one login method; the last one stays (AU-04).
+// An access token may not call it (TK-05).
+func (s *UserService) UnlinkIdentity(ctx context.Context, provider user.Provider) (*Me, error) {
+	id, u, err := s.loadCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if id.ViaToken {
+		return nil, ErrPermissionDenied
+	}
+	if err := s.identities.DeleteUnlessLast(ctx, u.ID, provider); err != nil {
+		return nil, err
+	}
+	return s.me(ctx, u)
+}
+
+// CreateAccessToken creates a token for the caller and returns it with its
+// plaintext, the only time the plaintext exists. An access token may not call
+// it (TK-05); only people who manage anything may (TK-04).
+func (s *UserService) CreateAccessToken(ctx context.Context, name string, expiresAt time.Time) (*user.AccessToken, string, error) {
+	if id, ok := auth.FromContext(ctx); ok && id.ViaToken {
+		return nil, "", ErrPermissionDenied
+	}
+	id, err := s.requireManager(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	name = strings.TrimSpace(name)
+	if n := utf8.RuneCountInString(name); n < 1 || n > maxTokenNameLen {
+		return nil, "", invalid("token name must be 1 to %d characters", maxTokenNameLen)
+	}
+	now := s.now()
+	if !expiresAt.After(now) || expiresAt.After(now.AddDate(1, 0, 0)) {
+		return nil, "", invalid("expires_at must be in the future and at most one year away")
+	}
+	plaintext, err := s.issuer.CreateAccessToken(ctx, id.UserID, name, expiresAt)
+	if err != nil {
+		return nil, "", err
+	}
+	tok, err := s.tokens.GetByTokenHash(ctx, auth.HashSecret(plaintext))
+	if err != nil {
+		return nil, "", err
+	}
+	return tok, plaintext, nil
+}
+
+// ListAccessTokens returns the caller's tokens, newest first. They carry no
+// plaintext, and TokenHash is cleared.
+func (s *UserService) ListAccessTokens(ctx context.Context) ([]*user.AccessToken, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, ErrUnauthorized
+	}
+	tokens, err := s.tokens.ListByUser(ctx, id.UserID)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tokens {
+		t.TokenHash = nil
+	}
+	return tokens, nil
+}
+
+// RevokeAccessToken revokes one of the caller's tokens; someone else's, or a
+// missing one, is NotFound.
+func (s *UserService) RevokeAccessToken(ctx context.Context, tokenID string) error {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return ErrUnauthorized
+	}
+	return s.tokens.Revoke(ctx, id.UserID, tokenID, s.now())
+}
+
+// LookupUser returns the user with exactly this id, for callers who manage
+// anything. A suspended user is returned like anyone else.
+func (s *UserService) LookupUser(ctx context.Context, userID string) (*user.User, error) {
+	if _, err := s.requireManager(ctx); err != nil {
+		return nil, err
+	}
+	u, err := s.users.GetByID(ctx, userID)
+	if errors.Is(err, user.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	return u, err
+}

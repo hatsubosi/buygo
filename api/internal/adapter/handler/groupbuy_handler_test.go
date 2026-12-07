@@ -439,7 +439,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	creatorCtx := domainAuth.NewContext(context.Background(), domainAuth.Identity{UserID: fixtures.ID("creator-1"), Role: user.RoleOrganizer})
 	resp, err := h.ConfirmPayment(creatorCtx, connect.NewRequest(&v1.ConfirmPaymentRequest{
 		OrderId: orderID,
-		Status:  v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED,
+		Status:  v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED,
 	}))
 	if err != nil {
 		t.Fatalf("ConfirmPayment error: %v", err)
@@ -447,7 +447,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	if resp.Msg.OrderId != orderID {
 		t.Errorf("got order id %q, want %q", resp.Msg.OrderId, orderID)
 	}
-	if resp.Msg.Status != v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED {
+	if resp.Msg.Status != v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED {
 		t.Errorf("got status %v, want PAYMENT_STATUS_CONFIRMED", resp.Msg.Status)
 	}
 
@@ -458,7 +458,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetMyGroupBuyOrder error: %v", err)
 	}
-	if orderResp.Msg.Order.PaymentStatus != v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED {
+	if orderResp.Msg.Order.PaymentStatus != v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED {
 		t.Errorf("persisted payment status = %v, want CONFIRMED", orderResp.Msg.Order.PaymentStatus)
 	}
 }
@@ -492,7 +492,7 @@ func TestGroupBuyHandler_CancelOrder(t *testing.T) {
 	if orderResp.Msg.Order == nil {
 		t.Fatal("expected order, got nil")
 	}
-	if orderResp.Msg.Order.PaymentStatus != v1.PaymentStatus_PAYMENT_STATUS_REJECTED {
+	if orderResp.Msg.Order.PaymentStatus != v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED {
 		t.Errorf("order payment_status = %v, want REJECTED (cancelled)", orderResp.Msg.Order.PaymentStatus)
 	}
 }

@@ -13,7 +13,7 @@ import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-con
 import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
 import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
-import { PaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { LegacyPaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { getPaymentStatusLabel as sharedGetPaymentStatusLabel } from '../../../shared/utils/status-label.util';
 
 @Component({
@@ -168,7 +168,7 @@ export class OrderListComponent implements OnInit {
 
   @ViewChild(UiDialogComponent) dialog!: UiDialogComponent;
 
-  paymentStatus = PaymentStatus;
+  paymentStatus = LegacyPaymentStatus;
   groupBuyId = signal('');
 
   // Filter State
@@ -197,7 +197,7 @@ export class OrderListComponent implements OnInit {
     });
   }
 
-  getPaymentStatusLabel(status: PaymentStatus): string {
+  getPaymentStatusLabel(status: LegacyPaymentStatus): string {
     return sharedGetPaymentStatusLabel(status);
   }
 

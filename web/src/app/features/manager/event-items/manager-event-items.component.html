@@ -46,10 +46,10 @@
                   @for (entry of group.registrations; track entry.reg.id) {
                     <tr class="hover:bg-white/5 transition-colors">
                       <td class="px-6 py-3 font-medium text-white">
-                        {{ entry.reg.user?.name || 'Guest' }}
+                        {{ entry.reg.user?.displayName || 'Guest' }}
                       </td>
                       <td class="px-6 py-3">
-                        {{ entry.reg.user?.email || entry.reg.contactInfo || '-' }}
+                        {{ entry.reg.contactInfo || '-' }}
                       </td>
                       <td class="px-6 py-3 text-right text-white font-mono">
                         {{ entry.quantity }}

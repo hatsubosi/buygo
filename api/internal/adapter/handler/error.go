@@ -29,7 +29,8 @@ func mapError(err error) error {
 		errors.Is(err, service.ErrInvalidShippingMethod),
 		errors.Is(err, service.ErrInvalidEventItemID),
 		errors.Is(err, service.ErrInvalidStatus),
-		errors.Is(err, service.ErrQuantityLimitExceeded):
+		errors.Is(err, service.ErrQuantityLimitExceeded),
+		errors.Is(err, service.ErrInvalidArgument):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 
 	// Business logic / precondition
@@ -38,7 +39,8 @@ func mapError(err error) error {
 		errors.Is(err, service.ErrAlreadyRegistered),
 		errors.Is(err, service.ErrPaymentConfirmed),
 		errors.Is(err, service.ErrItemsProcessed),
-		errors.Is(err, service.ErrModificationDenied):
+		errors.Is(err, service.ErrModificationDenied),
+		errors.Is(err, service.ErrLastIdentity):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 
 	default:

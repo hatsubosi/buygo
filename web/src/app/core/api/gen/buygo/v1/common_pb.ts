@@ -2,15 +2,354 @@
 // @generated from file buygo/v1/common.proto (package buygo.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file buygo/v1/common.proto.
  */
 export const file_buygo_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChVidXlnby92MS9jb21tb24ucHJvdG8SCGJ1eWdvLnYxIlgKC0Vycm9yRGV0YWlsEg4KBnJlYXNvbhgBIAEoCRIPCgdzcGVjX2lkGAIgASgJEhUKDWV2ZW50X2l0ZW1faWQYAyABKAkSEQoJcmVtYWluaW5nGAQgASgFQjVaM2dpdGh1Yi5jb20vaGF0c3Vib3NpL2J1eWdvL2FwaS9nZW4vYnV5Z28vdjE7YnV5Z292MWIGcHJvdG8z");
+  fileDesc("ChVidXlnby92MS9jb21tb24ucHJvdG8SCGJ1eWdvLnYxIiUKBFBhZ2USDQoFbGltaXQYASABKAUSDgoGb2Zmc2V0GAIgASgFIhkKCFBhZ2VJbmZvEg0KBXRvdGFsGAEgASgFIj8KB1VzZXJSZWYSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkiVAoHQ29udGFjdBIrCghwbGF0Zm9ybRgBIAEoDjIZLmJ1eWdvLnYxLkNvbnRhY3RQbGF0Zm9ybRIOCgZoYW5kbGUYAiABKAkSDAoEbm90ZRgDIAEoCSJgCg9QYXltZW50U2V0dGluZ3MSFAoMY2FzaF9lbmFibGVkGAEgASgIEhgKEHRyYW5zZmVyX2VuYWJsZWQYAiABKAgSHQoVdHJhbnNmZXJfaW5zdHJ1Y3Rpb25zGAMgASgJItcCCgdQYXltZW50EgoKAmlkGAEgASgJEicKBm1ldGhvZBgCIAEoDjIXLmJ1eWdvLnYxLlBheW1lbnRNZXRob2QSFQoNYWNjb3VudF9sYXN0NRgDIAEoCRIOCgZhbW91bnQYBCABKAMSKwoHcGFpZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoGc3RhdHVzGAYgASgOMh0uYnV5Z28udjEuUGF5bWVudFJlY29yZFN0YXR1cxIVCg1yZWplY3RfcmVhc29uGAcgASgJEjAKDGNvbmZpcm1lZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTcmVjb3JkZWRfYnlfbWFuYWdlchgJIAEoCBIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKLAQoMUGF5bWVudElucHV0EicKBm1ldGhvZBgBIAEoDjIXLmJ1eWdvLnYxLlBheW1lbnRNZXRob2QSFQoNYWNjb3VudF9sYXN0NRgCIAEoCRIOCgZhbW91bnQYAyABKAMSKwoHcGFpZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikAEKDlBheW1lbnRTdW1tYXJ5Eg8KB3BheWFibGUYASABKAMSGAoQY29uZmlybWVkX2Ftb3VudBgCIAEoAxIWCg5wZW5kaW5nX2Ftb3VudBgDIAEoAxISCgpkaWZmZXJlbmNlGAQgASgDEicKBnN0YXR1cxgFIAEoDjIXLmJ1eWdvLnYxLlBheW1lbnRTdGF0dXMi3QEKDU1hbmFnZXJJbnZpdGUSCgoCaWQYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcmV2b2tlZBgDIAEoCBIuCgpjcmVhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgd1c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgd1c2VkX2J5GAYgASgLMhEuYnV5Z28udjEuVXNlclJlZiJYCgtFcnJvckRldGFpbBIOCgZyZWFzb24YASABKAkSDwoHc3BlY19pZBgCIAEoCRIVCg1ldmVudF9pdGVtX2lkGAMgASgJEhEKCXJlbWFpbmluZxgEIAEoBSqkAQoPQ29udGFjdFBsYXRmb3JtEiAKHENPTlRBQ1RfUExBVEZPUk1fVU5TUEVDSUZJRUQQABIZChVDT05UQUNUX1BMQVRGT1JNX0xJTkUQARIcChhDT05UQUNUX1BMQVRGT1JNX0RJU0NPUkQQAhIaChZDT05UQUNUX1BMQVRGT1JNX1BMVVJLEAMSGgoWQ09OVEFDVF9QTEFURk9STV9PVEhFUhAEKqYBCg9MaWZlY3ljbGVTdGF0dXMSIAocTElGRUNZQ0xFX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFkxJRkVDWUNMRV9TVEFUVVNfRFJBRlQQARIZChVMSUZFQ1lDTEVfU1RBVFVTX09QRU4QAhIbChdMSUZFQ1lDTEVfU1RBVFVTX0NMT1NFRBADEh0KGUxJRkVDWUNMRV9TVEFUVVNfQVJDSElWRUQQBCplCg1QYXltZW50TWV0aG9kEh4KGlBBWU1FTlRfTUVUSE9EX1VOU1BFQ0lGSUVEEAASFwoTUEFZTUVOVF9NRVRIT0RfQ0FTSBABEhsKF1BBWU1FTlRfTUVUSE9EX1RSQU5TRkVSEAIqqAEKE1BheW1lbnRSZWNvcmRTdGF0dXMSJQohUEFZTUVOVF9SRUNPUkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodUEFZTUVOVF9SRUNPUkRfU1RBVFVTX1BFTkRJTkcQARIjCh9QQVlNRU5UX1JFQ09SRF9TVEFUVVNfQ09ORklSTUVEEAISIgoeUEFZTUVOVF9SRUNPUkRfU1RBVFVTX1JFSkVDVEVEEAMqnAEKDVBheW1lbnRTdGF0dXMSHgoaUEFZTUVOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVQQVlNRU5UX1NUQVRVU19VTlBBSUQQARIaChZQQVlNRU5UX1NUQVRVU19QQVJUSUFMEAISFwoTUEFZTUVOVF9TVEFUVVNfUEFJRBADEhsKF1BBWU1FTlRfU1RBVFVTX09WRVJQQUlEEARCNVozZ2l0aHViLmNvbS9oYXRzdWJvc2kvYnV5Z28vYXBpL2dlbi9idXlnby92MTtidXlnb3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+
+/**
+ * @generated from message buygo.v1.Page
+ */
+export type Page = Message<"buygo.v1.Page"> & {
+  /**
+   * Maximum number of rows to return. 0 means the server default (50). Capped at 200.
+   *
+   * @generated from field: int32 limit = 1;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: int32 offset = 2;
+   */
+  offset: number;
+};
+
+/**
+ * Describes the message buygo.v1.Page.
+ * Use `create(PageSchema)` to create a new message.
+ */
+export const PageSchema: GenMessage<Page> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 0);
+
+/**
+ * @generated from message buygo.v1.PageInfo
+ */
+export type PageInfo = Message<"buygo.v1.PageInfo"> & {
+  /**
+   * Total number of rows matching the request, ignoring limit and offset.
+   *
+   * @generated from field: int32 total = 1;
+   */
+  total: number;
+};
+
+/**
+ * Describes the message buygo.v1.PageInfo.
+ * Use `create(PageInfoSchema)` to create a new message.
+ */
+export const PageInfoSchema: GenMessage<PageInfo> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 1);
+
+/**
+ * A user as shown to other people.
+ *
+ * @generated from message buygo.v1.UserRef
+ */
+export type UserRef = Message<"buygo.v1.UserRef"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string avatar_url = 3;
+   */
+  avatarUrl: string;
+};
+
+/**
+ * Describes the message buygo.v1.UserRef.
+ * Use `create(UserRefSchema)` to create a new message.
+ */
+export const UserRefSchema: GenMessage<UserRef> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 2);
+
+/**
+ * How the organizer reaches a member. Required on every order and registration.
+ *
+ * @generated from message buygo.v1.Contact
+ */
+export type Contact = Message<"buygo.v1.Contact"> & {
+  /**
+   * @generated from field: buygo.v1.ContactPlatform platform = 1;
+   */
+  platform: ContactPlatform;
+
+  /**
+   * @generated from field: string handle = 2;
+   */
+  handle: string;
+
+  /**
+   * Optional free-text note from the member.
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message buygo.v1.Contact.
+ * Use `create(ContactSchema)` to create a new message.
+ */
+export const ContactSchema: GenMessage<Contact> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 3);
+
+/**
+ * Which payment methods a group buy or event accepts.
+ *
+ * @generated from message buygo.v1.PaymentSettings
+ */
+export type PaymentSettings = Message<"buygo.v1.PaymentSettings"> & {
+  /**
+   * @generated from field: bool cash_enabled = 1;
+   */
+  cashEnabled: boolean;
+
+  /**
+   * @generated from field: bool transfer_enabled = 2;
+   */
+  transferEnabled: boolean;
+
+  /**
+   * Shown to members when they report a transfer. Returned only to the creator, managers,
+   * sysadmins and callers who have an order or registration there; empty for everyone else
+   * and in list responses (rule GB-19).
+   *
+   * @generated from field: string transfer_instructions = 3;
+   */
+  transferInstructions: string;
+};
+
+/**
+ * Describes the message buygo.v1.PaymentSettings.
+ * Use `create(PaymentSettingsSchema)` to create a new message.
+ */
+export const PaymentSettingsSchema: GenMessage<PaymentSettings> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 4);
+
+/**
+ * One payment record. An order or registration can have many.
+ *
+ * @generated from message buygo.v1.Payment
+ */
+export type Payment = Message<"buygo.v1.Payment"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: buygo.v1.PaymentMethod method = 2;
+   */
+  method: PaymentMethod;
+
+  /**
+   * Last five digits of the paying account. Set for transfers.
+   *
+   * @generated from field: string account_last5 = 3;
+   */
+  accountLast5: string;
+
+  /**
+   * Negative only for refunds recorded by a manager.
+   *
+   * @generated from field: int64 amount = 4;
+   */
+  amount: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp paid_at = 5;
+   */
+  paidAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: buygo.v1.PaymentRecordStatus status = 6;
+   */
+  status: PaymentRecordStatus;
+
+  /**
+   * @generated from field: string reject_reason = 7;
+   */
+  rejectReason: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp confirmed_at = 8;
+   */
+  confirmedAt?: Timestamp | undefined;
+
+  /**
+   * True when a manager recorded this payment on the member's behalf.
+   *
+   * @generated from field: bool recorded_by_manager = 9;
+   */
+  recordedByManager: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 10;
+   */
+  createdAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.Payment.
+ * Use `create(PaymentSchema)` to create a new message.
+ */
+export const PaymentSchema: GenMessage<Payment> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 5);
+
+/**
+ * What a member or manager submits to create or edit a payment record.
+ *
+ * @generated from message buygo.v1.PaymentInput
+ */
+export type PaymentInput = Message<"buygo.v1.PaymentInput"> & {
+  /**
+   * @generated from field: buygo.v1.PaymentMethod method = 1;
+   */
+  method: PaymentMethod;
+
+  /**
+   * Exactly five digits for transfers. Ignored (stored empty) for cash.
+   *
+   * @generated from field: string account_last5 = 2;
+   */
+  accountLast5: string;
+
+  /**
+   * Greater than 0 when a member submits it. Managers may record a negative refund.
+   *
+   * @generated from field: int64 amount = 3;
+   */
+  amount: bigint;
+
+  /**
+   * Required and not later than now.
+   *
+   * @generated from field: google.protobuf.Timestamp paid_at = 4;
+   */
+  paidAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.PaymentInput.
+ * Use `create(PaymentInputSchema)` to create a new message.
+ */
+export const PaymentInputSchema: GenMessage<PaymentInput> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 6);
+
+/**
+ * Server-computed money summary for an order or registration.
+ *
+ * @generated from message buygo.v1.PaymentSummary
+ */
+export type PaymentSummary = Message<"buygo.v1.PaymentSummary"> & {
+  /**
+   * @generated from field: int64 payable = 1;
+   */
+  payable: bigint;
+
+  /**
+   * Sum of confirmed payment records.
+   *
+   * @generated from field: int64 confirmed_amount = 2;
+   */
+  confirmedAmount: bigint;
+
+  /**
+   * Sum of pending payment records.
+   *
+   * @generated from field: int64 pending_amount = 3;
+   */
+  pendingAmount: bigint;
+
+  /**
+   * payable - confirmed_amount. Positive: member still owes. Negative: organizer owes a refund.
+   *
+   * @generated from field: int64 difference = 4;
+   */
+  difference: bigint;
+
+  /**
+   * @generated from field: buygo.v1.PaymentStatus status = 5;
+   */
+  status: PaymentStatus;
+};
+
+/**
+ * Describes the message buygo.v1.PaymentSummary.
+ * Use `create(PaymentSummarySchema)` to create a new message.
+ */
+export const PaymentSummarySchema: GenMessage<PaymentSummary> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 7);
+
+/**
+ * A manager invite link for a group buy or an event. Each link can be used once.
+ *
+ * @generated from message buygo.v1.ManagerInvite
+ */
+export type ManagerInvite = Message<"buygo.v1.ManagerInvite"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool revoked = 3;
+   */
+  revoked: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 4;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * Set once someone has accepted the invite.
+   *
+   * @generated from field: google.protobuf.Timestamp used_at = 5;
+   */
+  usedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: buygo.v1.UserRef used_by = 6;
+   */
+  usedBy?: UserRef | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.ManagerInvite.
+ * Use `create(ManagerInviteSchema)` to create a new message.
+ */
+export const ManagerInviteSchema: GenMessage<ManagerInvite> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 8);
 
 /**
  * Attached to Connect errors as an error detail so clients can react without parsing text.
@@ -64,5 +403,176 @@ export type ErrorDetail = Message<"buygo.v1.ErrorDetail"> & {
  * Use `create(ErrorDetailSchema)` to create a new message.
  */
 export const ErrorDetailSchema: GenMessage<ErrorDetail> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_common, 0);
+  messageDesc(file_buygo_v1_common, 9);
+
+/**
+ * @generated from enum buygo.v1.ContactPlatform
+ */
+export enum ContactPlatform {
+  /**
+   * @generated from enum value: CONTACT_PLATFORM_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CONTACT_PLATFORM_LINE = 1;
+   */
+  LINE = 1,
+
+  /**
+   * @generated from enum value: CONTACT_PLATFORM_DISCORD = 2;
+   */
+  DISCORD = 2,
+
+  /**
+   * @generated from enum value: CONTACT_PLATFORM_PLURK = 3;
+   */
+  PLURK = 3,
+
+  /**
+   * @generated from enum value: CONTACT_PLATFORM_OTHER = 4;
+   */
+  OTHER = 4,
+}
+
+/**
+ * Describes the enum buygo.v1.ContactPlatform.
+ */
+export const ContactPlatformSchema: GenEnum<ContactPlatform> = /*@__PURE__*/
+  enumDesc(file_buygo_v1_common, 0);
+
+/**
+ * Lifecycle shared by group buys and events.
+ *
+ * @generated from enum buygo.v1.LifecycleStatus
+ */
+export enum LifecycleStatus {
+  /**
+   * @generated from enum value: LIFECYCLE_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: LIFECYCLE_STATUS_DRAFT = 1;
+   */
+  DRAFT = 1,
+
+  /**
+   * @generated from enum value: LIFECYCLE_STATUS_OPEN = 2;
+   */
+  OPEN = 2,
+
+  /**
+   * @generated from enum value: LIFECYCLE_STATUS_CLOSED = 3;
+   */
+  CLOSED = 3,
+
+  /**
+   * @generated from enum value: LIFECYCLE_STATUS_ARCHIVED = 4;
+   */
+  ARCHIVED = 4,
+}
+
+/**
+ * Describes the enum buygo.v1.LifecycleStatus.
+ */
+export const LifecycleStatusSchema: GenEnum<LifecycleStatus> = /*@__PURE__*/
+  enumDesc(file_buygo_v1_common, 1);
+
+/**
+ * @generated from enum buygo.v1.PaymentMethod
+ */
+export enum PaymentMethod {
+  /**
+   * @generated from enum value: PAYMENT_METHOD_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PAYMENT_METHOD_CASH = 1;
+   */
+  CASH = 1,
+
+  /**
+   * @generated from enum value: PAYMENT_METHOD_TRANSFER = 2;
+   */
+  TRANSFER = 2,
+}
+
+/**
+ * Describes the enum buygo.v1.PaymentMethod.
+ */
+export const PaymentMethodSchema: GenEnum<PaymentMethod> = /*@__PURE__*/
+  enumDesc(file_buygo_v1_common, 2);
+
+/**
+ * State of one payment record.
+ *
+ * @generated from enum buygo.v1.PaymentRecordStatus
+ */
+export enum PaymentRecordStatus {
+  /**
+   * @generated from enum value: PAYMENT_RECORD_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PAYMENT_RECORD_STATUS_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: PAYMENT_RECORD_STATUS_CONFIRMED = 2;
+   */
+  CONFIRMED = 2,
+
+  /**
+   * @generated from enum value: PAYMENT_RECORD_STATUS_REJECTED = 3;
+   */
+  REJECTED = 3,
+}
+
+/**
+ * Describes the enum buygo.v1.PaymentRecordStatus.
+ */
+export const PaymentRecordStatusSchema: GenEnum<PaymentRecordStatus> = /*@__PURE__*/
+  enumDesc(file_buygo_v1_common, 3);
+
+/**
+ * Derived state of an order or registration. Never stored.
+ *
+ * @generated from enum buygo.v1.PaymentStatus
+ */
+export enum PaymentStatus {
+  /**
+   * @generated from enum value: PAYMENT_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PAYMENT_STATUS_UNPAID = 1;
+   */
+  UNPAID = 1,
+
+  /**
+   * @generated from enum value: PAYMENT_STATUS_PARTIAL = 2;
+   */
+  PARTIAL = 2,
+
+  /**
+   * @generated from enum value: PAYMENT_STATUS_PAID = 3;
+   */
+  PAID = 3,
+
+  /**
+   * @generated from enum value: PAYMENT_STATUS_OVERPAID = 4;
+   */
+  OVERPAID = 4,
+}
+
+/**
+ * Describes the enum buygo.v1.PaymentStatus.
+ */
+export const PaymentStatusSchema: GenEnum<PaymentStatus> = /*@__PURE__*/
+  enumDesc(file_buygo_v1_common, 4);
 

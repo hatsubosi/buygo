@@ -6,7 +6,6 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // GroupBuyServiceInterface defines the contract for group buy operations.
@@ -59,16 +58,8 @@ type EventServiceInterface interface {
 	ListEventRegistrations(ctx context.Context, eventID string) ([]*event.Registration, error)
 }
 
-// AuthServiceInterface defines the contract for authentication operations.
-type AuthServiceInterface interface {
-	GetMe(ctx context.Context, userID string) (*user.User, error)
-	ListUsers(ctx context.Context, limit, offset int) ([]*user.User, error)
-	UpdateUserRole(ctx context.Context, userID string, role user.Role) (*user.User, error)
-}
-
 // Compile-time interface compliance checks.
 var (
 	_ GroupBuyServiceInterface = (*GroupBuyService)(nil)
 	_ EventServiceInterface    = (*EventService)(nil)
-	_ AuthServiceInterface     = (*AuthService)(nil)
 )

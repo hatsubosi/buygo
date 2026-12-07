@@ -10,39 +10,19 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestToProtoUser_AllRoles(t *testing.T) {
-	tests := []struct {
-		name     string
-		role     user.Role
-		expected v1.UserRole
-	}{
-		{"User", user.RoleUser, v1.UserRole_USER_ROLE_USER},
-		{"Creator", user.RoleOrganizer, v1.UserRole_USER_ROLE_CREATOR},
-		{"SysAdmin", user.RoleSysAdmin, v1.UserRole_USER_ROLE_SYS_ADMIN},
-		{"Unknown", user.Role(""), v1.UserRole_USER_ROLE_UNSPECIFIED},
+func TestToProtoUserRef(t *testing.T) {
+	u := &user.User{
+		ID:          "uid-1",
+		DisplayName: "Test",
+		Email:       "t@example.com",
+		AvatarURL:   "http://photo.jpg",
+		Role:        user.RoleOrganizer,
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			u := &user.User{
-				ID:          "uid-1",
-				DisplayName: "Test",
-				Email:       "t@example.com",
-				AvatarURL:   "http://photo.jpg",
-				Role:        tt.role,
-			}
-			proto := toProtoUser(u)
-			assert.Equal(t, "uid-1", proto.Id)
-			assert.Equal(t, "Test", proto.Name)
-			assert.Equal(t, "t@example.com", proto.Email)
-			assert.Equal(t, "http://photo.jpg", proto.PhotoUrl)
-			assert.Equal(t, tt.expected, proto.Role)
-		})
-	}
-}
-
-func TestToProtoUser_Nil(t *testing.T) {
-	assert.Nil(t, toProtoUser(nil))
+	proto := toProtoUserRef(u)
+	assert.Equal(t, "uid-1", proto.Id)
+	assert.Equal(t, "Test", proto.DisplayName)
+	assert.Equal(t, "http://photo.jpg", proto.AvatarUrl)
+	assert.Nil(t, toProtoUserRef(nil))
 }
 
 func TestToProtoGroupBuy(t *testing.T) {
@@ -132,7 +112,7 @@ func TestToProtoOrder(t *testing.T) {
 	assert.Equal(t, "gb-1", proto.GroupBuyId)
 	assert.Equal(t, "user-1", proto.UserId)
 	assert.Equal(t, int64(5000), proto.TotalAmount)
-	assert.Equal(t, v1.PaymentStatus(2), proto.PaymentStatus)
+	assert.Equal(t, v1.LegacyPaymentStatus(2), proto.PaymentStatus)
 	assert.Equal(t, "John", proto.ContactInfo)
 	assert.Equal(t, "123 Main St", proto.ShippingAddress)
 	assert.Equal(t, "sm-1", proto.ShippingMethodId)

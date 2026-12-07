@@ -75,7 +75,7 @@ func toProtoGroupBuy(gb *groupbuy.GroupBuy) *v1.GroupBuy {
 		Deadline:       deadline,
 		ExchangeRate:   gb.ExchangeRate,
 		RoundingConfig: toProtoRoundingConfig(gb.Rounding),
-		Creator:        toProtoUser(gb.Creator),
+		Creator:        toProtoUserRef(gb.Creator),
 
 		SourceCurrency:  gb.SourceCurrency,
 		ShippingConfigs: toProtoShippingConfigs(gb.ShippingConfigs),

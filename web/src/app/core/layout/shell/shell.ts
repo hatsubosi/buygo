@@ -59,7 +59,7 @@ export class Shell {
   protected readonly user = this.auth.user;
   protected readonly desktopItems = computed(() => navItems(this.user(), 'desktop'));
   protected readonly mobileItems = computed(() => navItems(this.user(), 'mobile'));
-  protected readonly initial = computed(() => avatarInitial(this.user()?.name ?? ''));
+  protected readonly initial = computed(() => avatarInitial(this.user()?.displayName ?? ''));
 
   private readonly url = toSignal(
     this.router.events.pipe(

@@ -51,8 +51,7 @@ src/app/
 │   │   ├── status-dashboard/    # FIFO fulfillment status matrix
 │   │   ├── event-detail/        # Event management
 │   │   ├── event-form/          # Create/edit event
-│   │   ├── event-items/         # Event item management
-│   │   └── user-list/           # User listing
+│   │   └── event-items/         # Event item management
 │   └── admin/                   # Admin panel (categories, price templates)
 └── shared/                      # Shared components & utilities
     ├── pipes/                   # Currency, date pipes

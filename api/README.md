@@ -108,13 +108,17 @@ buf generate --template buf.gen.doc.yaml
 
 Three main services:
 
-### AuthService (`auth.proto`)
+### UserService (`user.proto`)
 
 | RPC | Description | Access |
 |-----|-------------|--------|
-| `GetMe` | Get current user profile | Authenticated |
-| `ListUsers` | List all users | Admin |
-| `UpdateUserRole` | Change user role | Admin |
+| `GetMe` | Get the caller's profile (empty when logged out) | Public |
+| `UpdateMe` | Update display name, avatar and default contact | Authenticated |
+| `UnlinkIdentity` | Unlink a login provider (never the last one) | Authenticated |
+| `CreateAccessToken` | Create an access token for AI agents (not via a token) | Authenticated, manages anything |
+| `ListAccessTokens` | List the caller's access tokens | Authenticated |
+| `RevokeAccessToken` | Revoke one of the caller's tokens | Authenticated |
+| `LookupUser` | Find a user by id | Authenticated, manages anything |
 
 ### GroupBuyService (`groupbuy.proto`)
 

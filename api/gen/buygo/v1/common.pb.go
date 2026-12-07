@@ -9,6 +9,7 @@ package buygov1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -20,6 +21,918 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type ContactPlatform int32
+
+const (
+	ContactPlatform_CONTACT_PLATFORM_UNSPECIFIED ContactPlatform = 0
+	ContactPlatform_CONTACT_PLATFORM_LINE        ContactPlatform = 1
+	ContactPlatform_CONTACT_PLATFORM_DISCORD     ContactPlatform = 2
+	ContactPlatform_CONTACT_PLATFORM_PLURK       ContactPlatform = 3
+	ContactPlatform_CONTACT_PLATFORM_OTHER       ContactPlatform = 4
+)
+
+// Enum value maps for ContactPlatform.
+var (
+	ContactPlatform_name = map[int32]string{
+		0: "CONTACT_PLATFORM_UNSPECIFIED",
+		1: "CONTACT_PLATFORM_LINE",
+		2: "CONTACT_PLATFORM_DISCORD",
+		3: "CONTACT_PLATFORM_PLURK",
+		4: "CONTACT_PLATFORM_OTHER",
+	}
+	ContactPlatform_value = map[string]int32{
+		"CONTACT_PLATFORM_UNSPECIFIED": 0,
+		"CONTACT_PLATFORM_LINE":        1,
+		"CONTACT_PLATFORM_DISCORD":     2,
+		"CONTACT_PLATFORM_PLURK":       3,
+		"CONTACT_PLATFORM_OTHER":       4,
+	}
+)
+
+func (x ContactPlatform) Enum() *ContactPlatform {
+	p := new(ContactPlatform)
+	*p = x
+	return p
+}
+
+func (x ContactPlatform) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContactPlatform) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_common_proto_enumTypes[0].Descriptor()
+}
+
+func (ContactPlatform) Type() protoreflect.EnumType {
+	return &file_buygo_v1_common_proto_enumTypes[0]
+}
+
+func (x ContactPlatform) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContactPlatform.Descriptor instead.
+func (ContactPlatform) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{0}
+}
+
+// Lifecycle shared by group buys and events.
+type LifecycleStatus int32
+
+const (
+	LifecycleStatus_LIFECYCLE_STATUS_UNSPECIFIED LifecycleStatus = 0
+	LifecycleStatus_LIFECYCLE_STATUS_DRAFT       LifecycleStatus = 1
+	LifecycleStatus_LIFECYCLE_STATUS_OPEN        LifecycleStatus = 2
+	LifecycleStatus_LIFECYCLE_STATUS_CLOSED      LifecycleStatus = 3
+	LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED    LifecycleStatus = 4
+)
+
+// Enum value maps for LifecycleStatus.
+var (
+	LifecycleStatus_name = map[int32]string{
+		0: "LIFECYCLE_STATUS_UNSPECIFIED",
+		1: "LIFECYCLE_STATUS_DRAFT",
+		2: "LIFECYCLE_STATUS_OPEN",
+		3: "LIFECYCLE_STATUS_CLOSED",
+		4: "LIFECYCLE_STATUS_ARCHIVED",
+	}
+	LifecycleStatus_value = map[string]int32{
+		"LIFECYCLE_STATUS_UNSPECIFIED": 0,
+		"LIFECYCLE_STATUS_DRAFT":       1,
+		"LIFECYCLE_STATUS_OPEN":        2,
+		"LIFECYCLE_STATUS_CLOSED":      3,
+		"LIFECYCLE_STATUS_ARCHIVED":    4,
+	}
+)
+
+func (x LifecycleStatus) Enum() *LifecycleStatus {
+	p := new(LifecycleStatus)
+	*p = x
+	return p
+}
+
+func (x LifecycleStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LifecycleStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_common_proto_enumTypes[1].Descriptor()
+}
+
+func (LifecycleStatus) Type() protoreflect.EnumType {
+	return &file_buygo_v1_common_proto_enumTypes[1]
+}
+
+func (x LifecycleStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LifecycleStatus.Descriptor instead.
+func (LifecycleStatus) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{1}
+}
+
+type PaymentMethod int32
+
+const (
+	PaymentMethod_PAYMENT_METHOD_UNSPECIFIED PaymentMethod = 0
+	PaymentMethod_PAYMENT_METHOD_CASH        PaymentMethod = 1
+	PaymentMethod_PAYMENT_METHOD_TRANSFER    PaymentMethod = 2
+)
+
+// Enum value maps for PaymentMethod.
+var (
+	PaymentMethod_name = map[int32]string{
+		0: "PAYMENT_METHOD_UNSPECIFIED",
+		1: "PAYMENT_METHOD_CASH",
+		2: "PAYMENT_METHOD_TRANSFER",
+	}
+	PaymentMethod_value = map[string]int32{
+		"PAYMENT_METHOD_UNSPECIFIED": 0,
+		"PAYMENT_METHOD_CASH":        1,
+		"PAYMENT_METHOD_TRANSFER":    2,
+	}
+)
+
+func (x PaymentMethod) Enum() *PaymentMethod {
+	p := new(PaymentMethod)
+	*p = x
+	return p
+}
+
+func (x PaymentMethod) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentMethod) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_common_proto_enumTypes[2].Descriptor()
+}
+
+func (PaymentMethod) Type() protoreflect.EnumType {
+	return &file_buygo_v1_common_proto_enumTypes[2]
+}
+
+func (x PaymentMethod) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentMethod.Descriptor instead.
+func (PaymentMethod) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{2}
+}
+
+// State of one payment record.
+type PaymentRecordStatus int32
+
+const (
+	PaymentRecordStatus_PAYMENT_RECORD_STATUS_UNSPECIFIED PaymentRecordStatus = 0
+	PaymentRecordStatus_PAYMENT_RECORD_STATUS_PENDING     PaymentRecordStatus = 1
+	PaymentRecordStatus_PAYMENT_RECORD_STATUS_CONFIRMED   PaymentRecordStatus = 2
+	PaymentRecordStatus_PAYMENT_RECORD_STATUS_REJECTED    PaymentRecordStatus = 3
+)
+
+// Enum value maps for PaymentRecordStatus.
+var (
+	PaymentRecordStatus_name = map[int32]string{
+		0: "PAYMENT_RECORD_STATUS_UNSPECIFIED",
+		1: "PAYMENT_RECORD_STATUS_PENDING",
+		2: "PAYMENT_RECORD_STATUS_CONFIRMED",
+		3: "PAYMENT_RECORD_STATUS_REJECTED",
+	}
+	PaymentRecordStatus_value = map[string]int32{
+		"PAYMENT_RECORD_STATUS_UNSPECIFIED": 0,
+		"PAYMENT_RECORD_STATUS_PENDING":     1,
+		"PAYMENT_RECORD_STATUS_CONFIRMED":   2,
+		"PAYMENT_RECORD_STATUS_REJECTED":    3,
+	}
+)
+
+func (x PaymentRecordStatus) Enum() *PaymentRecordStatus {
+	p := new(PaymentRecordStatus)
+	*p = x
+	return p
+}
+
+func (x PaymentRecordStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentRecordStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_common_proto_enumTypes[3].Descriptor()
+}
+
+func (PaymentRecordStatus) Type() protoreflect.EnumType {
+	return &file_buygo_v1_common_proto_enumTypes[3]
+}
+
+func (x PaymentRecordStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentRecordStatus.Descriptor instead.
+func (PaymentRecordStatus) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{3}
+}
+
+// Derived state of an order or registration. Never stored.
+type PaymentStatus int32
+
+const (
+	PaymentStatus_PAYMENT_STATUS_UNSPECIFIED PaymentStatus = 0
+	PaymentStatus_PAYMENT_STATUS_UNPAID      PaymentStatus = 1
+	PaymentStatus_PAYMENT_STATUS_PARTIAL     PaymentStatus = 2
+	PaymentStatus_PAYMENT_STATUS_PAID        PaymentStatus = 3
+	PaymentStatus_PAYMENT_STATUS_OVERPAID    PaymentStatus = 4
+)
+
+// Enum value maps for PaymentStatus.
+var (
+	PaymentStatus_name = map[int32]string{
+		0: "PAYMENT_STATUS_UNSPECIFIED",
+		1: "PAYMENT_STATUS_UNPAID",
+		2: "PAYMENT_STATUS_PARTIAL",
+		3: "PAYMENT_STATUS_PAID",
+		4: "PAYMENT_STATUS_OVERPAID",
+	}
+	PaymentStatus_value = map[string]int32{
+		"PAYMENT_STATUS_UNSPECIFIED": 0,
+		"PAYMENT_STATUS_UNPAID":      1,
+		"PAYMENT_STATUS_PARTIAL":     2,
+		"PAYMENT_STATUS_PAID":        3,
+		"PAYMENT_STATUS_OVERPAID":    4,
+	}
+)
+
+func (x PaymentStatus) Enum() *PaymentStatus {
+	p := new(PaymentStatus)
+	*p = x
+	return p
+}
+
+func (x PaymentStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_common_proto_enumTypes[4].Descriptor()
+}
+
+func (PaymentStatus) Type() protoreflect.EnumType {
+	return &file_buygo_v1_common_proto_enumTypes[4]
+}
+
+func (x PaymentStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentStatus.Descriptor instead.
+func (PaymentStatus) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{4}
+}
+
+type Page struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Maximum number of rows to return. 0 means the server default (50). Capped at 200.
+	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	Offset        int32 `protobuf:"varint,2,opt,name=offset,proto3" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Page) Reset() {
+	*x = Page{}
+	mi := &file_buygo_v1_common_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Page) ProtoMessage() {}
+
+func (x *Page) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Page.ProtoReflect.Descriptor instead.
+func (*Page) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Page) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *Page) GetOffset() int32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+type PageInfo struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Total number of rows matching the request, ignoring limit and offset.
+	Total         int32 `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageInfo) Reset() {
+	*x = PageInfo{}
+	mi := &file_buygo_v1_common_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageInfo) ProtoMessage() {}
+
+func (x *PageInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageInfo.ProtoReflect.Descriptor instead.
+func (*PageInfo) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PageInfo) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+// A user as shown to other people.
+type UserRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	AvatarUrl     string                 `protobuf:"bytes,3,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserRef) Reset() {
+	*x = UserRef{}
+	mi := &file_buygo_v1_common_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserRef) ProtoMessage() {}
+
+func (x *UserRef) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserRef.ProtoReflect.Descriptor instead.
+func (*UserRef) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UserRef) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UserRef) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *UserRef) GetAvatarUrl() string {
+	if x != nil {
+		return x.AvatarUrl
+	}
+	return ""
+}
+
+// How the organizer reaches a member. Required on every order and registration.
+type Contact struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Platform ContactPlatform        `protobuf:"varint,1,opt,name=platform,proto3,enum=buygo.v1.ContactPlatform" json:"platform,omitempty"`
+	Handle   string                 `protobuf:"bytes,2,opt,name=handle,proto3" json:"handle,omitempty"`
+	// Optional free-text note from the member.
+	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Contact) Reset() {
+	*x = Contact{}
+	mi := &file_buygo_v1_common_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Contact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Contact) ProtoMessage() {}
+
+func (x *Contact) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Contact.ProtoReflect.Descriptor instead.
+func (*Contact) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Contact) GetPlatform() ContactPlatform {
+	if x != nil {
+		return x.Platform
+	}
+	return ContactPlatform_CONTACT_PLATFORM_UNSPECIFIED
+}
+
+func (x *Contact) GetHandle() string {
+	if x != nil {
+		return x.Handle
+	}
+	return ""
+}
+
+func (x *Contact) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+// Which payment methods a group buy or event accepts.
+type PaymentSettings struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CashEnabled     bool                   `protobuf:"varint,1,opt,name=cash_enabled,json=cashEnabled,proto3" json:"cash_enabled,omitempty"`
+	TransferEnabled bool                   `protobuf:"varint,2,opt,name=transfer_enabled,json=transferEnabled,proto3" json:"transfer_enabled,omitempty"`
+	// Shown to members when they report a transfer. Returned only to the creator, managers,
+	// sysadmins and callers who have an order or registration there; empty for everyone else
+	// and in list responses (rule GB-19).
+	TransferInstructions string `protobuf:"bytes,3,opt,name=transfer_instructions,json=transferInstructions,proto3" json:"transfer_instructions,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PaymentSettings) Reset() {
+	*x = PaymentSettings{}
+	mi := &file_buygo_v1_common_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentSettings) ProtoMessage() {}
+
+func (x *PaymentSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentSettings.ProtoReflect.Descriptor instead.
+func (*PaymentSettings) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PaymentSettings) GetCashEnabled() bool {
+	if x != nil {
+		return x.CashEnabled
+	}
+	return false
+}
+
+func (x *PaymentSettings) GetTransferEnabled() bool {
+	if x != nil {
+		return x.TransferEnabled
+	}
+	return false
+}
+
+func (x *PaymentSettings) GetTransferInstructions() string {
+	if x != nil {
+		return x.TransferInstructions
+	}
+	return ""
+}
+
+// One payment record. An order or registration can have many.
+type Payment struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Method PaymentMethod          `protobuf:"varint,2,opt,name=method,proto3,enum=buygo.v1.PaymentMethod" json:"method,omitempty"`
+	// Last five digits of the paying account. Set for transfers.
+	AccountLast5 string `protobuf:"bytes,3,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
+	// Negative only for refunds recorded by a manager.
+	Amount       int64                  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	PaidAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	Status       PaymentRecordStatus    `protobuf:"varint,6,opt,name=status,proto3,enum=buygo.v1.PaymentRecordStatus" json:"status,omitempty"`
+	RejectReason string                 `protobuf:"bytes,7,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
+	ConfirmedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=confirmed_at,json=confirmedAt,proto3" json:"confirmed_at,omitempty"`
+	// True when a manager recorded this payment on the member's behalf.
+	RecordedByManager bool                   `protobuf:"varint,9,opt,name=recorded_by_manager,json=recordedByManager,proto3" json:"recorded_by_manager,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *Payment) Reset() {
+	*x = Payment{}
+	mi := &file_buygo_v1_common_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Payment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Payment) ProtoMessage() {}
+
+func (x *Payment) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Payment.ProtoReflect.Descriptor instead.
+func (*Payment) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Payment) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Payment) GetMethod() PaymentMethod {
+	if x != nil {
+		return x.Method
+	}
+	return PaymentMethod_PAYMENT_METHOD_UNSPECIFIED
+}
+
+func (x *Payment) GetAccountLast5() string {
+	if x != nil {
+		return x.AccountLast5
+	}
+	return ""
+}
+
+func (x *Payment) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *Payment) GetPaidAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PaidAt
+	}
+	return nil
+}
+
+func (x *Payment) GetStatus() PaymentRecordStatus {
+	if x != nil {
+		return x.Status
+	}
+	return PaymentRecordStatus_PAYMENT_RECORD_STATUS_UNSPECIFIED
+}
+
+func (x *Payment) GetRejectReason() string {
+	if x != nil {
+		return x.RejectReason
+	}
+	return ""
+}
+
+func (x *Payment) GetConfirmedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ConfirmedAt
+	}
+	return nil
+}
+
+func (x *Payment) GetRecordedByManager() bool {
+	if x != nil {
+		return x.RecordedByManager
+	}
+	return false
+}
+
+func (x *Payment) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+// What a member or manager submits to create or edit a payment record.
+type PaymentInput struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Method PaymentMethod          `protobuf:"varint,1,opt,name=method,proto3,enum=buygo.v1.PaymentMethod" json:"method,omitempty"`
+	// Exactly five digits for transfers. Ignored (stored empty) for cash.
+	AccountLast5 string `protobuf:"bytes,2,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
+	// Greater than 0 when a member submits it. Managers may record a negative refund.
+	Amount int64 `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	// Required and not later than now.
+	PaidAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentInput) Reset() {
+	*x = PaymentInput{}
+	mi := &file_buygo_v1_common_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentInput) ProtoMessage() {}
+
+func (x *PaymentInput) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentInput.ProtoReflect.Descriptor instead.
+func (*PaymentInput) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *PaymentInput) GetMethod() PaymentMethod {
+	if x != nil {
+		return x.Method
+	}
+	return PaymentMethod_PAYMENT_METHOD_UNSPECIFIED
+}
+
+func (x *PaymentInput) GetAccountLast5() string {
+	if x != nil {
+		return x.AccountLast5
+	}
+	return ""
+}
+
+func (x *PaymentInput) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *PaymentInput) GetPaidAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PaidAt
+	}
+	return nil
+}
+
+// Server-computed money summary for an order or registration.
+type PaymentSummary struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Payable int64                  `protobuf:"varint,1,opt,name=payable,proto3" json:"payable,omitempty"`
+	// Sum of confirmed payment records.
+	ConfirmedAmount int64 `protobuf:"varint,2,opt,name=confirmed_amount,json=confirmedAmount,proto3" json:"confirmed_amount,omitempty"`
+	// Sum of pending payment records.
+	PendingAmount int64 `protobuf:"varint,3,opt,name=pending_amount,json=pendingAmount,proto3" json:"pending_amount,omitempty"`
+	// payable - confirmed_amount. Positive: member still owes. Negative: organizer owes a refund.
+	Difference    int64         `protobuf:"varint,4,opt,name=difference,proto3" json:"difference,omitempty"`
+	Status        PaymentStatus `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.PaymentStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentSummary) Reset() {
+	*x = PaymentSummary{}
+	mi := &file_buygo_v1_common_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentSummary) ProtoMessage() {}
+
+func (x *PaymentSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentSummary.ProtoReflect.Descriptor instead.
+func (*PaymentSummary) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PaymentSummary) GetPayable() int64 {
+	if x != nil {
+		return x.Payable
+	}
+	return 0
+}
+
+func (x *PaymentSummary) GetConfirmedAmount() int64 {
+	if x != nil {
+		return x.ConfirmedAmount
+	}
+	return 0
+}
+
+func (x *PaymentSummary) GetPendingAmount() int64 {
+	if x != nil {
+		return x.PendingAmount
+	}
+	return 0
+}
+
+func (x *PaymentSummary) GetDifference() int64 {
+	if x != nil {
+		return x.Difference
+	}
+	return 0
+}
+
+func (x *PaymentSummary) GetStatus() PaymentStatus {
+	if x != nil {
+		return x.Status
+	}
+	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
+}
+
+// A manager invite link for a group buy or an event. Each link can be used once.
+type ManagerInvite struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Revoked   bool                   `protobuf:"varint,3,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Set once someone has accepted the invite.
+	UsedAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=used_at,json=usedAt,proto3" json:"used_at,omitempty"`
+	UsedBy        *UserRef               `protobuf:"bytes,6,opt,name=used_by,json=usedBy,proto3" json:"used_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManagerInvite) Reset() {
+	*x = ManagerInvite{}
+	mi := &file_buygo_v1_common_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManagerInvite) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManagerInvite) ProtoMessage() {}
+
+func (x *ManagerInvite) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManagerInvite.ProtoReflect.Descriptor instead.
+func (*ManagerInvite) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ManagerInvite) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ManagerInvite) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *ManagerInvite) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
+func (x *ManagerInvite) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *ManagerInvite) GetUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UsedAt
+	}
+	return nil
+}
+
+func (x *ManagerInvite) GetUsedBy() *UserRef {
+	if x != nil {
+		return x.UsedBy
+	}
+	return nil
+}
 
 // Attached to Connect errors as an error detail so clients can react without parsing text.
 type ErrorDetail struct {
@@ -51,7 +964,7 @@ type ErrorDetail struct {
 
 func (x *ErrorDetail) Reset() {
 	*x = ErrorDetail{}
-	mi := &file_buygo_v1_common_proto_msgTypes[0]
+	mi := &file_buygo_v1_common_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -63,7 +976,7 @@ func (x *ErrorDetail) String() string {
 func (*ErrorDetail) ProtoMessage() {}
 
 func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_common_proto_msgTypes[0]
+	mi := &file_buygo_v1_common_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -76,7 +989,7 @@ func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
 func (*ErrorDetail) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{0}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ErrorDetail) GetReason() string {
@@ -111,12 +1024,92 @@ var File_buygo_v1_common_proto protoreflect.FileDescriptor
 
 const file_buygo_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x15buygo/v1/common.proto\x12\bbuygo.v1\"\x80\x01\n" +
+	"\x15buygo/v1/common.proto\x12\bbuygo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"4\n" +
+	"\x04Page\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06offset\x18\x02 \x01(\x05R\x06offset\" \n" +
+	"\bPageInfo\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x05R\x05total\"[\n" +
+	"\aUserRef\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1d\n" +
+	"\n" +
+	"avatar_url\x18\x03 \x01(\tR\tavatarUrl\"l\n" +
+	"\aContact\x125\n" +
+	"\bplatform\x18\x01 \x01(\x0e2\x19.buygo.v1.ContactPlatformR\bplatform\x12\x16\n" +
+	"\x06handle\x18\x02 \x01(\tR\x06handle\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"\x94\x01\n" +
+	"\x0fPaymentSettings\x12!\n" +
+	"\fcash_enabled\x18\x01 \x01(\bR\vcashEnabled\x12)\n" +
+	"\x10transfer_enabled\x18\x02 \x01(\bR\x0ftransferEnabled\x123\n" +
+	"\x15transfer_instructions\x18\x03 \x01(\tR\x14transferInstructions\"\xc2\x03\n" +
+	"\aPayment\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
+	"\x06method\x18\x02 \x01(\x0e2\x17.buygo.v1.PaymentMethodR\x06method\x12#\n" +
+	"\raccount_last5\x18\x03 \x01(\tR\faccountLast5\x12\x16\n" +
+	"\x06amount\x18\x04 \x01(\x03R\x06amount\x123\n" +
+	"\apaid_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06paidAt\x125\n" +
+	"\x06status\x18\x06 \x01(\x0e2\x1d.buygo.v1.PaymentRecordStatusR\x06status\x12#\n" +
+	"\rreject_reason\x18\a \x01(\tR\frejectReason\x12=\n" +
+	"\fconfirmed_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vconfirmedAt\x12.\n" +
+	"\x13recorded_by_manager\x18\t \x01(\bR\x11recordedByManager\x129\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xb1\x01\n" +
+	"\fPaymentInput\x12/\n" +
+	"\x06method\x18\x01 \x01(\x0e2\x17.buygo.v1.PaymentMethodR\x06method\x12#\n" +
+	"\raccount_last5\x18\x02 \x01(\tR\faccountLast5\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\x03R\x06amount\x123\n" +
+	"\apaid_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06paidAt\"\xcd\x01\n" +
+	"\x0ePaymentSummary\x12\x18\n" +
+	"\apayable\x18\x01 \x01(\x03R\apayable\x12)\n" +
+	"\x10confirmed_amount\x18\x02 \x01(\x03R\x0fconfirmedAmount\x12%\n" +
+	"\x0epending_amount\x18\x03 \x01(\x03R\rpendingAmount\x12\x1e\n" +
+	"\n" +
+	"difference\x18\x04 \x01(\x03R\n" +
+	"difference\x12/\n" +
+	"\x06status\x18\x05 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\x06status\"\x90\x02\n" +
+	"\rManagerInvite\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x18\n" +
+	"\arevoked\x18\x03 \x01(\bR\arevoked\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x123\n" +
+	"\aused_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\x12*\n" +
+	"\aused_by\x18\x06 \x01(\v2\x11.buygo.v1.UserRefR\x06usedBy\"\x80\x01\n" +
 	"\vErrorDetail\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x17\n" +
 	"\aspec_id\x18\x02 \x01(\tR\x06specId\x12\"\n" +
 	"\revent_item_id\x18\x03 \x01(\tR\veventItemId\x12\x1c\n" +
-	"\tremaining\x18\x04 \x01(\x05R\tremainingB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
+	"\tremaining\x18\x04 \x01(\x05R\tremaining*\xa4\x01\n" +
+	"\x0fContactPlatform\x12 \n" +
+	"\x1cCONTACT_PLATFORM_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15CONTACT_PLATFORM_LINE\x10\x01\x12\x1c\n" +
+	"\x18CONTACT_PLATFORM_DISCORD\x10\x02\x12\x1a\n" +
+	"\x16CONTACT_PLATFORM_PLURK\x10\x03\x12\x1a\n" +
+	"\x16CONTACT_PLATFORM_OTHER\x10\x04*\xa6\x01\n" +
+	"\x0fLifecycleStatus\x12 \n" +
+	"\x1cLIFECYCLE_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16LIFECYCLE_STATUS_DRAFT\x10\x01\x12\x19\n" +
+	"\x15LIFECYCLE_STATUS_OPEN\x10\x02\x12\x1b\n" +
+	"\x17LIFECYCLE_STATUS_CLOSED\x10\x03\x12\x1d\n" +
+	"\x19LIFECYCLE_STATUS_ARCHIVED\x10\x04*e\n" +
+	"\rPaymentMethod\x12\x1e\n" +
+	"\x1aPAYMENT_METHOD_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13PAYMENT_METHOD_CASH\x10\x01\x12\x1b\n" +
+	"\x17PAYMENT_METHOD_TRANSFER\x10\x02*\xa8\x01\n" +
+	"\x13PaymentRecordStatus\x12%\n" +
+	"!PAYMENT_RECORD_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dPAYMENT_RECORD_STATUS_PENDING\x10\x01\x12#\n" +
+	"\x1fPAYMENT_RECORD_STATUS_CONFIRMED\x10\x02\x12\"\n" +
+	"\x1ePAYMENT_RECORD_STATUS_REJECTED\x10\x03*\x9c\x01\n" +
+	"\rPaymentStatus\x12\x1e\n" +
+	"\x1aPAYMENT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15PAYMENT_STATUS_UNPAID\x10\x01\x12\x1a\n" +
+	"\x16PAYMENT_STATUS_PARTIAL\x10\x02\x12\x17\n" +
+	"\x13PAYMENT_STATUS_PAID\x10\x03\x12\x1b\n" +
+	"\x17PAYMENT_STATUS_OVERPAID\x10\x04B5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
 	file_buygo_v1_common_proto_rawDescOnce sync.Once
@@ -130,16 +1123,45 @@ func file_buygo_v1_common_proto_rawDescGZIP() []byte {
 	return file_buygo_v1_common_proto_rawDescData
 }
 
-var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_buygo_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_buygo_v1_common_proto_goTypes = []any{
-	(*ErrorDetail)(nil), // 0: buygo.v1.ErrorDetail
+	(ContactPlatform)(0),          // 0: buygo.v1.ContactPlatform
+	(LifecycleStatus)(0),          // 1: buygo.v1.LifecycleStatus
+	(PaymentMethod)(0),            // 2: buygo.v1.PaymentMethod
+	(PaymentRecordStatus)(0),      // 3: buygo.v1.PaymentRecordStatus
+	(PaymentStatus)(0),            // 4: buygo.v1.PaymentStatus
+	(*Page)(nil),                  // 5: buygo.v1.Page
+	(*PageInfo)(nil),              // 6: buygo.v1.PageInfo
+	(*UserRef)(nil),               // 7: buygo.v1.UserRef
+	(*Contact)(nil),               // 8: buygo.v1.Contact
+	(*PaymentSettings)(nil),       // 9: buygo.v1.PaymentSettings
+	(*Payment)(nil),               // 10: buygo.v1.Payment
+	(*PaymentInput)(nil),          // 11: buygo.v1.PaymentInput
+	(*PaymentSummary)(nil),        // 12: buygo.v1.PaymentSummary
+	(*ManagerInvite)(nil),         // 13: buygo.v1.ManagerInvite
+	(*ErrorDetail)(nil),           // 14: buygo.v1.ErrorDetail
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
 }
 var file_buygo_v1_common_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0,  // 0: buygo.v1.Contact.platform:type_name -> buygo.v1.ContactPlatform
+	2,  // 1: buygo.v1.Payment.method:type_name -> buygo.v1.PaymentMethod
+	15, // 2: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
+	3,  // 3: buygo.v1.Payment.status:type_name -> buygo.v1.PaymentRecordStatus
+	15, // 4: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
+	15, // 5: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 6: buygo.v1.PaymentInput.method:type_name -> buygo.v1.PaymentMethod
+	15, // 7: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
+	4,  // 8: buygo.v1.PaymentSummary.status:type_name -> buygo.v1.PaymentStatus
+	15, // 9: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
+	15, // 10: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
+	15, // 11: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
+	7,  // 12: buygo.v1.ManagerInvite.used_by:type_name -> buygo.v1.UserRef
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_common_proto_init() }
@@ -152,13 +1174,14 @@ func file_buygo_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_common_proto_rawDesc), len(file_buygo_v1_common_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   1,
+			NumEnums:      5,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_buygo_v1_common_proto_goTypes,
 		DependencyIndexes: file_buygo_v1_common_proto_depIdxs,
+		EnumInfos:         file_buygo_v1_common_proto_enumTypes,
 		MessageInfos:      file_buygo_v1_common_proto_msgTypes,
 	}.Build()
 	File_buygo_v1_common_proto = out.File

@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package buygo.v1;
+
+import "buygo/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
+
+// Login itself is plain HTTP, not ConnectRPC (the browser must be redirected):
+//   GET  /auth/{provider}/start?redirect=/path   provider = discord | line | google; signs in
+//   POST /auth/{provider}/link                   signed-in only; links another login method
+//   GET  /auth/{provider}/callback
+//   POST /auth/logout
+//   GET  /auth/dev/login?name=...&role=...       only when APP_ENV=development
+//   GET  /auth/providers                         {"providers":["discord","line","google"],"dev_login":false}
+// Whether a flow signs in or links is fixed when it starts, not at the callback.
+
+enum UserRole {
+  USER_ROLE_UNSPECIFIED = 0;
+  USER_ROLE_USER = 1;
+  // May create new group buys and events.
+  USER_ROLE_ORGANIZER = 2;
+  USER_ROLE_SYSADMIN = 3;
+}
+
+enum LoginProvider {
+  LOGIN_PROVIDER_UNSPECIFIED = 0;
+  LOGIN_PROVIDER_DISCORD = 1;
+  LOGIN_PROVIDER_LINE = 2;
+  LOGIN_PROVIDER_GOOGLE = 3;
+  // Development fake login only.
+  LOGIN_PROVIDER_DEV = 4;
+}
+
+// UserService covers the signed-in user's own account, access tokens and looking up users.
+service UserService {
+  // GetMe returns the caller's profile, or an empty response for a guest.
+  // Access: Public
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+
+  // UpdateMe changes the caller's display name and default contact.
+  // Access: Authenticated
+  rpc UpdateMe(UpdateMeRequest) returns (UpdateMeResponse);
+
+  // UnlinkIdentity removes one login method. The last one cannot be removed.
+  // Not callable with an access token.
+  // Access: Authenticated
+  rpc UnlinkIdentity(UnlinkIdentityRequest) returns (UnlinkIdentityResponse);
+
+  // CreateAccessToken creates a token for AI agents. The plaintext is returned only here.
+  // Not callable with an access token.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc CreateAccessToken(CreateAccessTokenRequest) returns (CreateAccessTokenResponse);
+
+  // ListAccessTokens lists the caller's tokens without plaintext.
+  // Access: Authenticated
+  rpc ListAccessTokens(ListAccessTokensRequest) returns (ListAccessTokensResponse);
+
+  // RevokeAccessToken revokes one of the caller's tokens.
+  // Access: Authenticated
+  rpc RevokeAccessToken(RevokeAccessTokenRequest) returns (RevokeAccessTokenResponse);
+
+  // LookupUser returns the display name and avatar of the user with exactly this id, so a
+  // manager can confirm who they are about to create an order for or transfer to.
+  // There is no search by name. Suspended users are returned like anyone else.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc LookupUser(LookupUserRequest) returns (LookupUserResponse);
+}
+
+// The caller's own account.
+message Me {
+  string id = 1;
+  string display_name = 2;
+  string avatar_url = 3;
+  string email = 4;
+  UserRole role = 5;
+  repeated LoginProvider linked_providers = 6;
+  // True for organizers, sysadmins, and anyone who is creator or manager of at least one
+  // group buy or event. The client shows the management entry only when this is true.
+  bool manages_anything = 7;
+  // Default contact prefilled on new orders and registrations. May be unset.
+  Contact default_contact = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  // Unset when the caller is not signed in.
+  Me me = 1;
+}
+
+message UpdateMeRequest {
+  string display_name = 1;
+  // platform = CONTACT_PLATFORM_UNSPECIFIED (or unset) clears the default contact.
+  Contact default_contact = 2;
+}
+
+message UpdateMeResponse {
+  Me me = 1;
+}
+
+message UnlinkIdentityRequest {
+  LoginProvider provider = 1;
+}
+
+message UnlinkIdentityResponse {
+  Me me = 1;
+}
+
+message AccessToken {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  google.protobuf.Timestamp revoked_at = 4;
+  google.protobuf.Timestamp last_used_at = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateAccessTokenRequest {
+  string name = 1;
+  // Must be in the future and at most one year away.
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message CreateAccessTokenResponse {
+  AccessToken token = 1;
+  // Shown once. Send it as "Authorization: Bearer <plaintext>".
+  string plaintext = 2;
+}
+
+message ListAccessTokensRequest {}
+
+message ListAccessTokensResponse {
+  repeated AccessToken tokens = 1;
+}
+
+message RevokeAccessTokenRequest {
+  string id = 1;
+}
+
+message RevokeAccessTokenResponse {}
+
+message LookupUserRequest {
+  string user_id = 1;
+}
+
+message LookupUserResponse {
+  UserRef user = 1;
+}

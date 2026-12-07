@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { adminGuard, managerGuard } from './role.guard';
 import { AuthService } from './auth.service';
-import { UserRole } from '../api/gen/buygo/v1/auth_pb';
+import { UserRole } from '../api/gen/buygo/v1/user_pb';
 
 describe('managerGuard', () => {
   let mockAuthService: { user: ReturnType<typeof vi.fn> };
@@ -21,7 +21,7 @@ describe('managerGuard', () => {
   });
 
   it('should allow access for Creator role', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.CREATOR });
+    mockAuthService.user.mockReturnValue({ role: UserRole.ORGANIZER });
 
     const result = TestBed.runInInjectionContext(() =>
       managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
@@ -31,7 +31,7 @@ describe('managerGuard', () => {
   });
 
   it('should allow access for SysAdmin role', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.SYS_ADMIN });
+    mockAuthService.user.mockReturnValue({ role: UserRole.SYSADMIN });
 
     const result = TestBed.runInInjectionContext(() =>
       managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
@@ -80,7 +80,7 @@ describe('adminGuard', () => {
   });
 
   it('should allow access for SysAdmin role', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.SYS_ADMIN });
+    mockAuthService.user.mockReturnValue({ role: UserRole.SYSADMIN });
 
     const result = TestBed.runInInjectionContext(() =>
       adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
@@ -90,7 +90,7 @@ describe('adminGuard', () => {
   });
 
   it('should redirect Creator role to /', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.CREATOR });
+    mockAuthService.user.mockReturnValue({ role: UserRole.ORGANIZER });
 
     const result = TestBed.runInInjectionContext(() =>
       adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),

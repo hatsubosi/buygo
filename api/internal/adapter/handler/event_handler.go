@@ -367,9 +367,9 @@ func toProtoEvent(e *event.Event) *v1.Event {
 		return nil
 	}
 
-	var managers []*v1.User
+	var managers []*v1.UserRef
 	for _, m := range e.Managers {
-		managers = append(managers, toProtoUser(m))
+		managers = append(managers, toProtoUserRef(m))
 	}
 
 	var items []*v1.EventItem
@@ -387,7 +387,7 @@ func toProtoEvent(e *event.Event) *v1.Event {
 		EndTime:              timestamppb.New(e.EndTime),
 		RegistrationDeadline: timestamppb.New(e.RegistrationDeadline),
 		Location:             e.Location,
-		Creator:              toProtoUser(e.Creator),
+		Creator:              toProtoUserRef(e.Creator),
 		Managers:             managers,
 		PaymentMethods:       e.PaymentMethods,
 		Items:                items,

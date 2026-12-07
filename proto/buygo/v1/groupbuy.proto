@@ -5,7 +5,7 @@ package buygo.v1;
 option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
 import "google/protobuf/timestamp.proto";
-import "buygo/v1/auth.proto";
+import "buygo/v1/common.proto";
 
 // --- Enums ---
 
@@ -38,17 +38,17 @@ enum OrderItemStatus {
   ORDER_ITEM_STATUS_FAILED = 7;
 }
 
-// PaymentStatus tracks the payment verification state of an order.
-enum PaymentStatus {
-  PAYMENT_STATUS_UNSPECIFIED = 0;
+// LegacyPaymentStatus tracks the payment verification state of an order.
+enum LegacyPaymentStatus {
+  LEGACY_PAYMENT_STATUS_UNSPECIFIED = 0;
   // No payment info submitted yet.
-  PAYMENT_STATUS_UNSET = 1;
+  LEGACY_PAYMENT_STATUS_UNSET = 1;
   // User uploaded payment proof.
-  PAYMENT_STATUS_SUBMITTED = 2;
+  LEGACY_PAYMENT_STATUS_SUBMITTED = 2;
   // Manager confirmed the payment.
-  PAYMENT_STATUS_CONFIRMED = 3;
+  LEGACY_PAYMENT_STATUS_CONFIRMED = 3;
   // Manager rejected the payment.
-  PAYMENT_STATUS_REJECTED = 4;
+  LEGACY_PAYMENT_STATUS_REJECTED = 4;
 }
 
 // RoundingMethod defines how currency conversion results are rounded.
@@ -190,8 +190,8 @@ message GroupBuy {
   // Order deadline — no new orders accepted after this time.
   google.protobuf.Timestamp deadline = 7;
 
-  User creator = 8;
-  repeated User managers = 9;
+  UserRef creator = 8;
+  repeated UserRef managers = 9;
 
   reserved 10; // payment_methods
 
@@ -288,7 +288,7 @@ message Order {
   // Total amount in target currency (smallest unit).
   int64 total_amount = 4;
 
-  PaymentStatus payment_status = 5;
+  LegacyPaymentStatus payment_status = 5;
   PaymentInfo payment_info = 6;
 
   // Sensitive fields — only visible to order owner and managers.
@@ -497,12 +497,12 @@ message BatchUpdateStatusResponse {
 message ConfirmPaymentRequest {
   string order_id = 1;
   // Must be CONFIRMED or REJECTED.
-  PaymentStatus status = 2;
+  LegacyPaymentStatus status = 2;
 }
 
 message ConfirmPaymentResponse {
   string order_id = 1;
-  PaymentStatus status = 2;
+  LegacyPaymentStatus status = 2;
 }
 
 // --- Price Template ---

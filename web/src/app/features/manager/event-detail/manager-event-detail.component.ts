@@ -17,12 +17,12 @@ import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { ToastService } from '../../../shared/legacy/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/legacy/ui-dialog/ui-dialog.component';
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
-import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
+import { UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
 import { toEventStatusLabel, toRegistrationStatusLabel } from '../../../shared/utils/status-mapper';
 import { getPaymentStatusLabel } from '../../../shared/utils/status-label.util';
 interface RegistrationView {
   id: string;
-  user?: { name?: string | null; email?: string | null } | null;
+  user?: { displayName?: string | null } | null;
   status: number;
   paymentStatus: number;
   contactInfo: string;
@@ -67,7 +67,7 @@ export class ManagerEventDetailComponent {
       const e = this.event();
       const user = this.auth.user();
       if (e && user) {
-        if (user.role === UserRole.SYS_ADMIN) return;
+        if (user.role === UserRole.SYSADMIN) return;
 
         const isCreator = e.creator?.id === user.id;
         const isManager = e.managers.some((m) => m.id === user.id);
@@ -114,8 +114,8 @@ export class ManagerEventDetailComponent {
       }));
       // Sort by User Name, then by ID for stability
       const sorted = normalized.sort((a, b) => {
-        const nameA = a.user?.name || 'Guest';
-        const nameB = b.user?.name || 'Guest';
+        const nameA = a.user?.displayName || 'Guest';
+        const nameB = b.user?.displayName || 'Guest';
         const nameCompare = nameA.localeCompare(nameB);
         if (nameCompare !== 0) return nameCompare;
         return a.id.localeCompare(b.id);

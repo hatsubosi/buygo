@@ -50,11 +50,6 @@ export const MANAGER_ROUTES: Routes = [
       ),
   },
   {
-    path: 'users',
-    loadComponent: () =>
-      import('./user-list/manager-user-list.component').then((m) => m.ManagerUserListComponent),
-  },
-  {
     path: 'event/create',
     loadComponent: () =>
       import('./event-form/event-form.component').then((m) => m.EventFormComponent),

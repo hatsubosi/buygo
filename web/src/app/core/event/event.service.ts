@@ -12,6 +12,7 @@ import {
   EventItemSchema,
   DiscountRuleSchema,
 } from '../api/gen/buygo/v1/event_pb';
+import { UserRefSchema } from '../api/gen/buygo/v1/common_pb';
 import { Transport } from '@connectrpc/connect';
 import { AuthService } from '../auth/auth.service';
 import { withLoading } from '../utils/with-loading';
@@ -114,7 +115,11 @@ export class EventService {
       // Manually populate creator if missing (backend might not return relation on create)
       const currentUser = this.authService.user();
       if (!newEvent.creator && currentUser) {
-        newEvent.creator = currentUser;
+        newEvent.creator = create(UserRefSchema, {
+          id: currentUser.id,
+          displayName: currentUser.displayName,
+          avatarUrl: currentUser.avatarUrl,
+        });
       }
 
       // Optionally add to list immediately

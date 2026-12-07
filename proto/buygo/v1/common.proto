@@ -2,7 +2,156 @@ syntax = "proto3";
 
 package buygo.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
+
+// Conventions used by every file in this package:
+// - Money in New Taiwan dollars is int64 (whole dollars).
+// - Foreign-currency prices and exchange rates are decimal strings such as "1458.00" or "0.260000".
+//   Never use double for them.
+// - Every list RPC takes Page and returns PageInfo.
+// - Amounts owed (payable, difference, payment status) are computed by the server and returned;
+//   clients never compute them.
+// - The comment line "// Access: ..." above each rpc is parsed by the auth-policy generator.
+//   Only three levels exist at the interceptor: "Public", "Authenticated", "Admin only".
+//   Finer rules (creator, manager, the member themself) are written after the level in
+//   parentheses and are enforced in the service layer.
+// - "Creator or manager" always means: of the group buy or event that the ids in the request
+//   belong to. Every id in a request is loaded together with its parent, and an id that belongs
+//   to another parent, is of the wrong kind, or does not exist is answered with NotFound
+//   (rule AZ-01).
+// - Requests authenticated with an access token may not call "Admin only" RPCs, nor
+//   CreateAccessToken, UnlinkIdentity or AcceptManagerInvite (rule TK-05).
+// - Every URL field accepts https only, at most 2000 characters (rule UR-01).
+// - Never mark an RPC NO_SIDE_EFFECTS: every call must be a POST so the Origin check applies.
+
+message Page {
+  // Maximum number of rows to return. 0 means the server default (50). Capped at 200.
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+message PageInfo {
+  // Total number of rows matching the request, ignoring limit and offset.
+  int32 total = 1;
+}
+
+// A user as shown to other people.
+message UserRef {
+  string id = 1;
+  string display_name = 2;
+  string avatar_url = 3;
+}
+
+enum ContactPlatform {
+  CONTACT_PLATFORM_UNSPECIFIED = 0;
+  CONTACT_PLATFORM_LINE = 1;
+  CONTACT_PLATFORM_DISCORD = 2;
+  CONTACT_PLATFORM_PLURK = 3;
+  CONTACT_PLATFORM_OTHER = 4;
+}
+
+// How the organizer reaches a member. Required on every order and registration.
+message Contact {
+  ContactPlatform platform = 1;
+  string handle = 2;
+  // Optional free-text note from the member.
+  string note = 3;
+}
+
+// Lifecycle shared by group buys and events.
+enum LifecycleStatus {
+  LIFECYCLE_STATUS_UNSPECIFIED = 0;
+  LIFECYCLE_STATUS_DRAFT = 1;
+  LIFECYCLE_STATUS_OPEN = 2;
+  LIFECYCLE_STATUS_CLOSED = 3;
+  LIFECYCLE_STATUS_ARCHIVED = 4;
+}
+
+enum PaymentMethod {
+  PAYMENT_METHOD_UNSPECIFIED = 0;
+  PAYMENT_METHOD_CASH = 1;
+  PAYMENT_METHOD_TRANSFER = 2;
+}
+
+// Which payment methods a group buy or event accepts.
+message PaymentSettings {
+  bool cash_enabled = 1;
+  bool transfer_enabled = 2;
+  // Shown to members when they report a transfer. Returned only to the creator, managers,
+  // sysadmins and callers who have an order or registration there; empty for everyone else
+  // and in list responses (rule GB-19).
+  string transfer_instructions = 3;
+}
+
+// State of one payment record.
+enum PaymentRecordStatus {
+  PAYMENT_RECORD_STATUS_UNSPECIFIED = 0;
+  PAYMENT_RECORD_STATUS_PENDING = 1;
+  PAYMENT_RECORD_STATUS_CONFIRMED = 2;
+  PAYMENT_RECORD_STATUS_REJECTED = 3;
+}
+
+// Derived state of an order or registration. Never stored.
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  PAYMENT_STATUS_UNPAID = 1;
+  PAYMENT_STATUS_PARTIAL = 2;
+  PAYMENT_STATUS_PAID = 3;
+  PAYMENT_STATUS_OVERPAID = 4;
+}
+
+// One payment record. An order or registration can have many.
+message Payment {
+  string id = 1;
+  PaymentMethod method = 2;
+  // Last five digits of the paying account. Set for transfers.
+  string account_last5 = 3;
+  // Negative only for refunds recorded by a manager.
+  int64 amount = 4;
+  google.protobuf.Timestamp paid_at = 5;
+  PaymentRecordStatus status = 6;
+  string reject_reason = 7;
+  google.protobuf.Timestamp confirmed_at = 8;
+  // True when a manager recorded this payment on the member's behalf.
+  bool recorded_by_manager = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// What a member or manager submits to create or edit a payment record.
+message PaymentInput {
+  PaymentMethod method = 1;
+  // Exactly five digits for transfers. Ignored (stored empty) for cash.
+  string account_last5 = 2;
+  // Greater than 0 when a member submits it. Managers may record a negative refund.
+  int64 amount = 3;
+  // Required and not later than now.
+  google.protobuf.Timestamp paid_at = 4;
+}
+
+// Server-computed money summary for an order or registration.
+message PaymentSummary {
+  int64 payable = 1;
+  // Sum of confirmed payment records.
+  int64 confirmed_amount = 2;
+  // Sum of pending payment records.
+  int64 pending_amount = 3;
+  // payable - confirmed_amount. Positive: member still owes. Negative: organizer owes a refund.
+  int64 difference = 4;
+  PaymentStatus status = 5;
+}
+
+// A manager invite link for a group buy or an event. Each link can be used once.
+message ManagerInvite {
+  string id = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  bool revoked = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Set once someone has accepted the invite.
+  google.protobuf.Timestamp used_at = 5;
+  UserRef used_by = 6;
+}
 
 // Attached to Connect errors as an error detail so clients can react without parsing text.
 message ErrorDetail {

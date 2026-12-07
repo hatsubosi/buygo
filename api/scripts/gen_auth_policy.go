@@ -106,8 +106,22 @@ func projectRoot() (string, error) {
 	}
 }
 
+// parenRe matches an innermost parenthesised group.
+var parenRe = regexp.MustCompile(`\([^()]*\)`)
+
+// toAccessLevel maps the text of an "// Access:" comment to one of the three
+// interceptor levels. Text in parentheses describes finer rules that the
+// service layer enforces, so it never changes the level.
 func toAccessLevel(accessComment string) string {
-	access := strings.ToLower(strings.TrimSpace(accessComment))
+	access := accessComment
+	for {
+		stripped := parenRe.ReplaceAllString(access, "")
+		if stripped == access {
+			break
+		}
+		access = stripped
+	}
+	access = strings.ToLower(strings.TrimSpace(access))
 	switch {
 	case strings.Contains(access, "public"):
 		return "accessPublic"

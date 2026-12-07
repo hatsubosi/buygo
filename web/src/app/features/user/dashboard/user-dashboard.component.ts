@@ -14,7 +14,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { UiCardComponent } from '../../../shared/legacy/ui-card/ui-card.component';
-import { PaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { LegacyPaymentStatus } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { RegistrationStatus } from '../../../core/api/gen/buygo/v1/event_pb';
 import {
   getOrderItemStatusLabel,
@@ -43,7 +43,7 @@ export class UserDashboardComponent {
   registrations = signal<RegistrationSummary[]>([]);
 
   pendingPaymentCount = computed(
-    () => this.orders().filter((o) => o.paymentStatus === PaymentStatus.UNSET).length,
+    () => this.orders().filter((o) => o.paymentStatus === LegacyPaymentStatus.UNSET).length,
   );
 
   activeRegistrationCount = computed(
@@ -82,13 +82,13 @@ export class UserDashboardComponent {
 
   getPaymentStatusClass(status: number) {
     switch (status) {
-      case PaymentStatus.CONFIRMED:
+      case LegacyPaymentStatus.CONFIRMED:
         return 'bg-green-900/50 text-green-300';
-      case PaymentStatus.SUBMITTED:
+      case LegacyPaymentStatus.SUBMITTED:
         return 'bg-yellow-900/50 text-yellow-300';
-      case PaymentStatus.UNSET:
+      case LegacyPaymentStatus.UNSET:
         return 'bg-red-900/50 text-red-300';
-      case PaymentStatus.REJECTED:
+      case LegacyPaymentStatus.REJECTED:
         return 'bg-red-900 text-red-100';
       default:
         return 'bg-gray-800 text-gray-400';

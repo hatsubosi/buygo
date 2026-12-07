@@ -103,17 +103,19 @@ func main() {
 	userRepo := postgres.NewUserRepository(database)
 	sessionRepo := postgres.NewSessionRepository(database)
 	accessTokenRepo := postgres.NewAccessTokenRepository(database)
+	identityRepo := postgres.NewIdentityRepository(database)
 	groupBuyRepo := postgres.NewGroupBuyRepository(database)
 	eventRepo := postgres.NewEventRepository(database)
 
 	// 5. Services
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
-	authSvc := service.NewAuthService(userRepo)
+	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
+		postgres.NewManagementRepository(database), sessionSvc, time.Now)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo)
 	eventSvc := service.NewEventService(eventRepo)
 
 	// 6. Handlers
-	authHandler := handler.NewAuthHandler(authSvc)
+	userHandler := handler.NewUserHandler(userSvc)
 	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc)
 	eventHandler := handler.NewEventHandler(eventSvc)
 
@@ -126,7 +128,7 @@ func main() {
 	// 8. Router
 	mux := http.NewServeMux()
 
-	path, handler := buygov1connect.NewAuthServiceHandler(authHandler,
+	path, handler := buygov1connect.NewUserServiceHandler(userHandler,
 		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 

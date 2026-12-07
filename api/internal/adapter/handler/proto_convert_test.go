@@ -89,13 +89,13 @@ func TestProtoEnumMappings_GroupBuy(t *testing.T) {
 
 	paymentCases := []struct {
 		in   groupbuy.PaymentStatus
-		want v1.PaymentStatus
+		want v1.LegacyPaymentStatus
 	}{
-		{groupbuy.PaymentStatusUnset, v1.PaymentStatus_PAYMENT_STATUS_UNSET},
-		{groupbuy.PaymentStatusSubmitted, v1.PaymentStatus_PAYMENT_STATUS_SUBMITTED},
-		{groupbuy.PaymentStatusConfirmed, v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED},
-		{groupbuy.PaymentStatusRejected, v1.PaymentStatus_PAYMENT_STATUS_REJECTED},
-		{groupbuy.PaymentStatusUnspecified, v1.PaymentStatus_PAYMENT_STATUS_UNSPECIFIED},
+		{groupbuy.PaymentStatusUnset, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET},
+		{groupbuy.PaymentStatusSubmitted, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED},
+		{groupbuy.PaymentStatusConfirmed, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED},
+		{groupbuy.PaymentStatusRejected, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED},
+		{groupbuy.PaymentStatusUnspecified, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED},
 	}
 	for _, tc := range paymentCases {
 		if got := toProtoGroupBuyPaymentStatus(tc.in); got != tc.want {
@@ -138,13 +138,13 @@ func TestProtoEnumMappings_Event(t *testing.T) {
 
 	eventPaymentCases := []struct {
 		in   event.PaymentStatus
-		want v1.PaymentStatus
+		want v1.LegacyPaymentStatus
 	}{
-		{event.PaymentStatusUnpaid, v1.PaymentStatus_PAYMENT_STATUS_UNSET},
-		{event.PaymentStatusSubmitted, v1.PaymentStatus_PAYMENT_STATUS_SUBMITTED},
-		{event.PaymentStatusPaid, v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED},
-		{event.PaymentStatusRefunded, v1.PaymentStatus_PAYMENT_STATUS_REJECTED},
-		{event.PaymentStatusUnspecified, v1.PaymentStatus_PAYMENT_STATUS_UNSPECIFIED},
+		{event.PaymentStatusUnpaid, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET},
+		{event.PaymentStatusSubmitted, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED},
+		{event.PaymentStatusPaid, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED},
+		{event.PaymentStatusRefunded, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED},
+		{event.PaymentStatusUnspecified, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED},
 	}
 	for _, tc := range eventPaymentCases {
 		if got := toProtoEventPaymentStatus(tc.in); got != tc.want {

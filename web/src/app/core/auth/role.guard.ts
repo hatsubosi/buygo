@@ -1,14 +1,14 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
-import { UserRole } from '../api/gen/buygo/v1/auth_pb';
+import { UserRole } from '../api/gen/buygo/v1/user_pb';
 
 export const managerGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const user = auth.user();
 
-  if (user && (user.role === UserRole.CREATOR || user.role === UserRole.SYS_ADMIN)) {
+  if (user && (user.role === UserRole.ORGANIZER || user.role === UserRole.SYSADMIN)) {
     return true;
   }
 
@@ -21,7 +21,7 @@ export const adminGuard: CanActivateFn = () => {
   const router = inject(Router);
   const user = auth.user();
 
-  if (user && user.role === UserRole.SYS_ADMIN) {
+  if (user && user.role === UserRole.SYSADMIN) {
     return true;
   }
 

@@ -125,10 +125,9 @@
                 <tr class="hover:bg-white/5 transition-colors">
                   <td class="px-4 py-3 text-white">
                     <div class="flex flex-col">
-                      <span class="font-medium">{{ reg.user?.name || 'Guest' }}</span>
+                      <span class="font-medium">{{ reg.user?.displayName || 'Guest' }}</span>
                       <span class="text-xs text-gray-400">{{
-                        reg.user?.email ||
-                          reg.contactInfo ||
+                        reg.contactInfo ||
                           'No
                                         Contact Info'
                       }}</span>
@@ -256,11 +255,10 @@
               <!-- Top Row: User -->
               <div class="flex justify-between items-start mb-3">
                 <div>
-                  <div class="font-medium text-white">{{ reg.user?.name || 'Guest' }}</div>
+                  <div class="font-medium text-white">{{ reg.user?.displayName || 'Guest' }}</div>
                   <div class="text-xs text-gray-400">
                     {{
-                      reg.user?.email ||
-                        reg.contactInfo ||
+                      reg.contactInfo ||
                         'No Contact
                                 Info'
                     }}

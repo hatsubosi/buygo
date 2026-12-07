@@ -63,6 +63,35 @@ func (r *IdentityRepository) ListByUser(ctx context.Context, userID string) ([]*
 	return res, nil
 }
 
+func (r *IdentityRepository) DeleteUnlessLast(ctx context.Context, userID string, provider user.Provider) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Lock the user row: every unlink of this user waits here, so the
+		// count below cannot be stale.
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM users WHERE id = ? FOR UPDATE`, userID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var count int64
+		if err := tx.Model(&model.UserIdentity{}).Where("user_id = ?", userID).Count(&count).Error; err != nil {
+			return err
+		}
+		var mine int64
+		if err := tx.Model(&model.UserIdentity{}).Where("user_id = ? AND provider = ?", userID, string(provider)).Count(&mine).Error; err != nil {
+			return err
+		}
+		if mine == 0 {
+			return domainerr.ErrNotFound
+		}
+		if count <= 1 {
+			return domainerr.ErrLastIdentity
+		}
+		return tx.Where("user_id = ? AND provider = ?", userID, string(provider)).Delete(&model.UserIdentity{}).Error
+	})
+}
+
 func (r *IdentityRepository) Delete(ctx context.Context, userID string, provider user.Provider) error {
 	res := r.db.WithContext(ctx).Where("user_id = ? AND provider = ?", userID, string(provider)).Delete(&model.UserIdentity{})
 	if res.Error != nil {

@@ -5,7 +5,7 @@ package buygo.v1;
 option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
 import "google/protobuf/timestamp.proto";
-import "buygo/v1/auth.proto";
+import "buygo/v1/common.proto";
 import "buygo/v1/groupbuy.proto";
 
 // EventStatus represents the lifecycle of an event.
@@ -92,13 +92,13 @@ message UpdateRegistrationStatusRequest {
   string registration_id = 1;
   // Must be CONFIRMED or CANCELLED.
   RegistrationStatus status = 2;
-  PaymentStatus payment_status = 3;
+  LegacyPaymentStatus payment_status = 3;
 }
 
 message UpdateRegistrationStatusResponse {
   string registration_id = 1;
   RegistrationStatus status = 2;
-  PaymentStatus payment_status = 3;
+  LegacyPaymentStatus payment_status = 3;
 }
 
 // Event represents a scheduled event with registration and pricing.
@@ -116,8 +116,8 @@ message Event {
 
   string location = 9;
 
-  User creator = 10;
-  repeated User managers = 11;
+  UserRef creator = 10;
+  repeated UserRef managers = 11;
 
   // Accepted payment methods (e.g. "bank transfer", "LINE Pay").
   repeated string payment_methods = 12;
@@ -264,11 +264,11 @@ message Registration {
   string event_id = 2;
   string user_id = 3;
   RegistrationStatus status = 4;
-  PaymentStatus payment_status = 5;
+  LegacyPaymentStatus payment_status = 5;
   string contact_info = 6;
   string notes = 7;
   repeated RegisterItem selected_items = 8;
-  User user = 9;
+  UserRef user = 9;
 
   // Snapshot fields — captured at registration time.
   // Total amount before discount.

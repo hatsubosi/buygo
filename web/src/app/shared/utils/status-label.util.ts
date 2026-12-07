@@ -1,14 +1,14 @@
-import { OrderItemStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { OrderItemStatus, LegacyPaymentStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 
 export function getPaymentStatusLabel(status: number): string {
   switch (status) {
-    case PaymentStatus.CONFIRMED:
+    case LegacyPaymentStatus.CONFIRMED:
       return 'Paid';
-    case PaymentStatus.SUBMITTED:
+    case LegacyPaymentStatus.SUBMITTED:
       return 'Submitted';
-    case PaymentStatus.UNSET:
+    case LegacyPaymentStatus.UNSET:
       return 'Unpaid';
-    case PaymentStatus.REJECTED:
+    case LegacyPaymentStatus.REJECTED:
       return 'Rejected';
     default:
       return 'Unknown';
