@@ -75,6 +75,10 @@ cp .env.example .env
 | `DB_SSLMODE` | SSL mode (`disable` / `require`) | `disable` |
 | `BUYGO_SITE_ORIGIN` | The site's origin; cookie requests with another `Origin` are refused. Required unless `APP_ENV=development` | `http://localhost:<PORT>` in development |
 | `BUYGO_DEV_LOGIN` | `true` turns on the fake login `GET /auth/dev/login`. Only allowed with `APP_ENV=development`; the server refuses to start otherwise | off |
+| `BUYGO_COOKIE_KEY` | Base64 key (≥ 32 bytes) that signs the `buygo_oauth` login cookie. Required unless `APP_ENV=development` | random per start in development |
+| `BUYGO_DISCORD_CLIENT_ID`, `BUYGO_DISCORD_CLIENT_SECRET` | Discord login; enabled when the ID is set, and the secret is then required. Callback: `<BUYGO_SITE_ORIGIN>/auth/discord/callback` | off |
+| `BUYGO_LINE_CLIENT_ID`, `BUYGO_LINE_CLIENT_SECRET` | LINE login (channel ID and channel secret), same rules. Callback: `/auth/line/callback` | off |
+| `BUYGO_GOOGLE_CLIENT_ID`, `BUYGO_GOOGLE_CLIENT_SECRET` | Google login, same rules. Callback: `/auth/google/callback` | off |
 | `RATE_LIMIT_RPS` | Rate limit (requests/sec) | `100` |
 | `RATE_LIMIT_BURST` | Rate limit burst | `200` |
 

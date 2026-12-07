@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/url"
 	"time"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // siteOriginFromEnv returns the site origin from BUYGO_SITE_ORIGIN (A-13).
@@ -57,4 +61,60 @@ func runPeriodic(ctx context.Context, interval time.Duration, fn func(context.Co
 		case <-ticker.C:
 		}
 	}
+}
+
+// cookieKeyFromEnv returns the key that signs buygo_oauth (A-13). Outside
+// development a missing or short key refuses to start. In development a
+// missing key is replaced by a random one, so flows do not survive a
+// restart; a key that is set must still be valid.
+func cookieKeyFromEnv(appEnv, value string) ([]byte, error) {
+	if value == "" {
+		if !isDevelopment(appEnv) {
+			return nil, errors.New("BUYGO_COOKIE_KEY is required outside development")
+		}
+		key := make([]byte, oauth.MinCookieKeyBytes)
+		if _, err := rand.Read(key); err != nil {
+			return nil, err
+		}
+		return key, nil
+	}
+	return oauth.ParseCookieKey(value)
+}
+
+// providerSettings lists the login providers in display order with the
+// environment prefix of their settings and their constructor.
+var providerSettings = []struct {
+	name   user.Provider
+	prefix string
+	newFn  func(oauth.Config) oauth.Provider
+}{
+	{user.ProviderDiscord, "BUYGO_DISCORD", func(c oauth.Config) oauth.Provider { return oauth.NewDiscord(c) }},
+	{user.ProviderLine, "BUYGO_LINE", func(c oauth.Config) oauth.Provider { return oauth.NewLine(c) }},
+	{user.ProviderGoogle, "BUYGO_GOOGLE", func(c oauth.Config) oauth.Provider { return oauth.NewGoogle(c) }},
+}
+
+// providersFromEnv returns the enabled providers and their display order. A
+// provider is enabled by its client ID; an ID without its secret is an
+// error, and the server must not start (A-13).
+func providersFromEnv(getenv func(string) string) (map[user.Provider]oauth.Provider, []string, error) {
+	enabled := map[user.Provider]oauth.Provider{}
+	order := []string{}
+	for _, s := range providerSettings {
+		id := getenv(s.prefix + "_CLIENT_ID")
+		if id == "" {
+			continue
+		}
+		secret := getenv(s.prefix + "_CLIENT_SECRET")
+		if secret == "" {
+			return nil, nil, fmt.Errorf("%s_CLIENT_ID is set but %s_CLIENT_SECRET is not", s.prefix, s.prefix)
+		}
+		endpoints := map[user.Provider]oauth.Endpoints{
+			user.ProviderDiscord: oauth.DiscordEndpoints,
+			user.ProviderLine:    oauth.LineEndpoints,
+			user.ProviderGoogle:  oauth.GoogleEndpoints,
+		}[s.name]
+		enabled[s.name] = s.newFn(oauth.Config{ClientID: id, ClientSecret: secret, Endpoints: endpoints})
+		order = append(order, string(s.name))
+	}
+	return enabled, order, nil
 }

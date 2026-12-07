@@ -39,6 +39,9 @@ type AuthHTTPConfig struct {
 	SecureCookie bool
 	// DevLogin registers GET /auth/dev/login.
 	DevLogin bool
+	// Providers are the enabled login providers, in display order, for
+	// GET /auth/providers.
+	Providers []string
 }
 
 // AuthHTTPHandler serves the auth endpoints that are not Connect RPCs:
@@ -128,7 +131,7 @@ func (h *AuthHTTPHandler) providers(w http.ResponseWriter, _ *http.Request) {
 	body := struct {
 		Providers []string `json:"providers"`
 		DevLogin  bool     `json:"dev_login"`
-	}{Providers: []string{}, DevLogin: h.cfg.DevLogin}
+	}{Providers: append([]string{}, h.cfg.Providers...), DevLogin: h.cfg.DevLogin}
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		slog.Error("Writing the providers response failed", "error", err)

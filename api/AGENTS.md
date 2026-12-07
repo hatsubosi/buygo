@@ -11,7 +11,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 
 - Build: `go build -buildvcs=false ./...`
 - Tests: `go test ./...` · with coverage: `go test -race -coverprofile=coverage.out ./...`
-- Coverage gate: `scripts/check-coverage.sh`
+- Coverage gate: `scripts/check-coverage.sh`. A package's coverage counts only its own
+  tests: code exercised from another package's tests still reads 0%, so test a service
+  in `internal/service/` even when handler tests already cover it.
 - Migrations: `go run ./cmd/migrate up|down|status` (reads the server's `DB_*`
   variables; `DB_PASSWORD` must be set). New ones go in `migrations/` as
   `NNNNN_name.sql`; never edit a committed one. The server does not migrate.

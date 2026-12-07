@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,6 +97,64 @@ func TestDevLoginFromEnv(t *testing.T) {
 		got, err := devLoginFromEnv(c.appEnv, c.value)
 		if got != c.want || (err != nil) != c.wantErr {
 			t.Errorf("devLoginFromEnv(%q, %q) = %v, %v; want %v, error %v", c.appEnv, c.value, got, err, c.want, c.wantErr)
+		}
+	}
+}
+
+// A-13: BUYGO_COOKIE_KEY must be at least 32 bytes of base64 outside
+// development; in development a missing key gets a random one per start.
+func TestCookieKeyFromEnv(t *testing.T) {
+	good := strings.Repeat("A", 43)
+	for _, env := range []string{"", "production", "development"} {
+		key, err := cookieKeyFromEnv(env, good)
+		if err != nil || len(key) != 32 {
+			t.Errorf("cookieKeyFromEnv(%q, good) = %d bytes, %v", env, len(key), err)
+		}
+	}
+	for _, env := range []string{"", "production"} {
+		for _, bad := range []string{"", strings.Repeat("A", 40), "not base64!"} {
+			if _, err := cookieKeyFromEnv(env, bad); err == nil {
+				t.Errorf("cookieKeyFromEnv(%q, %q): want an error (refuse to start)", env, bad)
+			}
+		}
+	}
+	k1, err1 := cookieKeyFromEnv("development", "")
+	k2, err2 := cookieKeyFromEnv("development", "")
+	if err1 != nil || err2 != nil || len(k1) != 32 || string(k1) == string(k2) {
+		t.Errorf("development without a key: want a fresh random 32-byte key, got %d bytes (%v, %v)", len(k1), err1, err2)
+	}
+	if _, err := cookieKeyFromEnv("development", "short"); err == nil {
+		t.Error("a key that is set but invalid is refused in development too")
+	}
+}
+
+// A-13: a provider is enabled by its client ID; an ID without its secret
+// refuses to start.
+func TestProvidersFromEnv(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+	got, order, err := providersFromEnv(env(map[string]string{
+		"BUYGO_GOOGLE_CLIENT_ID": "g-id", "BUYGO_GOOGLE_CLIENT_SECRET": "g-secret",
+		"BUYGO_DISCORD_CLIENT_ID": "d-id", "BUYGO_DISCORD_CLIENT_SECRET": "d-secret",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["discord"] == nil || got["google"] == nil || got["line"] != nil {
+		t.Errorf("enabled providers = %v", got)
+	}
+	if strings.Join(order, ",") != "discord,google" {
+		t.Errorf("order = %v, want discord,google", order)
+	}
+
+	got, order, err = providersFromEnv(env(nil))
+	if err != nil || len(got) != 0 || len(order) != 0 {
+		t.Errorf("no settings: %v %v %v", got, order, err)
+	}
+
+	for _, p := range []string{"DISCORD", "LINE", "GOOGLE"} {
+		if _, _, err := providersFromEnv(env(map[string]string{"BUYGO_" + p + "_CLIENT_ID": "id"})); err == nil {
+			t.Errorf("%s: an ID without a secret must refuse to start", p)
 		}
 	}
 }

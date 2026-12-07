@@ -20,7 +20,9 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"
 	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
+	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -43,6 +45,21 @@ func main() {
 	devLogin, err := devLoginFromEnv(appEnv, os.Getenv("BUYGO_DEV_LOGIN"))
 	if err != nil {
 		slog.Error("Invalid dev login configuration", "error", err)
+		os.Exit(1)
+	}
+
+	cookieKey, err := cookieKeyFromEnv(appEnv, os.Getenv("BUYGO_COOKIE_KEY"))
+	if err != nil {
+		slog.Error("Invalid cookie key", "error", err)
+		os.Exit(1)
+	}
+	if os.Getenv("BUYGO_COOKIE_KEY") == "" {
+		slog.Warn("BUYGO_COOKIE_KEY is not set; using a random key, so logins in progress fail after a restart")
+	}
+
+	providers, providerOrder, err := providersFromEnv(os.Getenv)
+	if err != nil {
+		slog.Error("Invalid login provider configuration", "error", err)
 		os.Exit(1)
 	}
 
@@ -121,7 +138,14 @@ func main() {
 		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
-	registerAuthRoutes(mux, database, siteOrigin, appEnv, devLogin)
+	registerAuthRoutes(mux, database, authConfig{
+		SiteOrigin:    siteOrigin,
+		AppEnv:        appEnv,
+		DevLogin:      devLogin,
+		CookieKey:     cookieKey,
+		Providers:     providers,
+		ProviderOrder: providerOrder,
+	})
 
 	// 9. Health Check
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -201,17 +225,38 @@ func main() {
 	slog.Info("Server stopped")
 }
 
+// authConfig is what the plain HTTP auth endpoints need from the environment.
+type authConfig struct {
+	SiteOrigin string
+	AppEnv     string
+	DevLogin   bool
+	CookieKey  []byte
+	// Providers are the enabled login providers; ProviderOrder lists them
+	// for GET /auth/providers.
+	Providers     map[user.Provider]oauth.Provider
+	ProviderOrder []string
+}
+
 // registerAuthRoutes adds the plain HTTP auth endpoints: logout, the provider
-// list, and the dev login when devLogin is set.
-func registerAuthRoutes(mux *http.ServeMux, database *gorm.DB, siteOrigin, appEnv string, devLogin bool) {
+// list, the dev login when enabled, and start/link/callback per provider.
+func registerAuthRoutes(mux *http.ServeMux, database *gorm.DB, cfg authConfig) {
 	users := postgres.NewUserRepository(database)
+	identities := postgres.NewIdentityRepository(database)
 	sessions := service.NewSessionService(users, postgres.NewSessionRepository(database),
 		postgres.NewAccessTokenRepository(database), time.Now)
-	dev := service.NewDevLoginService(users, postgres.NewIdentityRepository(database), time.Now)
-	handler.NewAuthHTTPHandler(sessions, dev, handler.AuthHTTPConfig{
-		SiteOrigin:   siteOrigin,
-		SecureCookie: !isDevelopment(appEnv),
-		DevLogin:     devLogin,
+	secure := !isDevelopment(cfg.AppEnv)
+	handler.NewAuthHTTPHandler(sessions, service.NewDevLoginService(users, identities, time.Now), handler.AuthHTTPConfig{
+		SiteOrigin:   cfg.SiteOrigin,
+		SecureCookie: secure,
+		DevLogin:     cfg.DevLogin,
+		Providers:    cfg.ProviderOrder,
+	}).Register(mux)
+	handler.NewOAuthHTTPHandler(sessions, service.NewIdentityLoginService(users, identities, time.Now), handler.OAuthHTTPConfig{
+		SiteOrigin:   cfg.SiteOrigin,
+		SecureCookie: secure,
+		CookieKey:    cfg.CookieKey,
+		Providers:    cfg.Providers,
+		Now:          time.Now,
 	}).Register(mux)
 }
 
