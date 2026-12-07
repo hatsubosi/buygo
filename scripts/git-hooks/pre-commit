@@ -1,0 +1,80 @@
+#!/bin/bash
+# Pre-commit: format and lint only, on the staged files (ticket 15「執行時機」).
+# Tests, builds and security scans run in CI, not here.
+#
+# Enable once per clone:  scripts/install-git-hooks.sh
+# Skip once (e.g. a WIP commit):  git commit --no-verify
+#
+# What it checks, mirroring CI:
+#   api/**.go    gofmt, go vet on the touched packages
+#   web/src/**   prettier --check; eslint (errors fail, warnings do not)
+#   proto/**     buf lint (CI keeps buf format off)
+# It checks the files as they are in the working tree, so stage what you check.
+# Bash 3.2 compatible (macOS /bin/bash): no mapfile.
+
+set -u
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
+
+GO_FILES=()
+WEB_FILES=()
+WEB_LINT_FILES=()
+PROTO=0
+while IFS= read -r f; do
+  case "$f" in
+    api/gen/*) ;; # generated
+    api/*.go) GO_FILES+=("$f") ;;
+    web/src/app/core/api/gen/*) ;; # generated
+    web/src/*.ts | web/src/*.html | web/src/*.css | web/src/*.scss)
+      WEB_FILES+=("${f#web/}")
+      case "$f" in
+        *.ts | *.html) WEB_LINT_FILES+=("${f#web/}") ;;
+      esac
+      ;;
+    proto/*.proto) PROTO=1 ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+fail=0
+
+if [ ${#GO_FILES[@]} -gt 0 ]; then
+  bad=$(gofmt -l "${GO_FILES[@]}")
+  if [ -n "$bad" ]; then
+    echo "pre-commit: gofmt would change these files (run: gofmt -w <file>):" >&2
+    echo "$bad" >&2
+    fail=1
+  fi
+  PKGS=()
+  while IFS= read -r d; do PKGS+=("./${d#api/}"); done < <(
+    for f in "${GO_FILES[@]}"; do dirname "$f"; done | sort -u
+  )
+  if ! (cd api && go vet "${PKGS[@]}"); then
+    echo "pre-commit: go vet failed" >&2
+    fail=1
+  fi
+fi
+
+if [ ${#WEB_FILES[@]} -gt 0 ]; then
+  if ! (cd web && npx --no-install prettier --check "${WEB_FILES[@]}"); then
+    echo "pre-commit: prettier — run: (cd web && npx prettier --write <file>)" >&2
+    fail=1
+  fi
+  if [ ${#WEB_LINT_FILES[@]} -gt 0 ]; then
+    if ! (cd web && npx --no-install eslint --quiet "${WEB_LINT_FILES[@]}"); then
+      echo "pre-commit: eslint found errors" >&2
+      fail=1
+    fi
+  fi
+fi
+
+if [ "$PROTO" -eq 1 ]; then
+  if ! buf lint; then
+    echo "pre-commit: buf lint failed" >&2
+    fail=1
+  fi
+fi
+
+if [ "$fail" -ne 0 ]; then
+  echo "pre-commit: commit blocked. Fix the above, or skip once with --no-verify." >&2
+fi
+exit "$fail"
