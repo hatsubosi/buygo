@@ -34,7 +34,7 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 - Handlers live in `internal/adapter/handler/`, each with a compile-time
   assertion `var _ buygov1connect.XServiceHandler = (*XHandler)(nil)`; a new RPC
   breaks the build until the handler implements it.
-- Write the test first, with names from `../wayfinder/impl/domain-rules.md`.
+- Write the test first, with names from `../docs/wayfinder/impl/domain-rules.md`.
   Time comes from `internal/testutil/clock`, data from `internal/testutil/fixtures`
   (both created in work item 0-9).
 - Money and exchange rates never pass through floating point.

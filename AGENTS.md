@@ -5,8 +5,8 @@
 
 Group-buying & event-registration platform, one git repo (monorepo).
 
-**Start at [wayfinder/impl/README.md](wayfinder/impl/README.md)** (will move to
-`docs/wayfinder/impl/`). It is the implementation handoff: how to do one work
+**Start at [docs/wayfinder/impl/README.md](docs/wayfinder/impl/README.md)**. It is the
+implementation handoff: how to do one work
 item, the stage files, the report format, and when to stop and ask. Its sections
 "一定要遵守的事" (hard rules) and "這台機器上" (machine quirks: `/usr/bin/git`,
 `-buildvcs=false`, no `timeout`, zsh quoting) apply to every task here; read them
@@ -19,7 +19,7 @@ there instead of relying on a copy.
 - `proto/buygo/v1/` — the API contract; the only hand-written source of the API.
 - `deploy/` — local production-like stack: compose (PostgreSQL, API, Caddy). See `deploy/README.md`.
 - `scripts/` — repo-wide scripts (`check-generated.sh`).
-- `wayfinder/` — planning and handoff docs: `impl/` (stages, rules, algorithms,
+- `docs/wayfinder/` — planning and handoff docs: `impl/` (stages, rules, algorithms,
   target proto shapes), `spec/`, `tickets/`, `research/`, `design/`.
 - `GLOSSARY.md` — the vocabulary for every user-facing word.
 - `buf.yaml`, `buf.gen.yaml`, `buf.gen.doc.yaml` — codegen config, run from the root.
@@ -42,9 +42,9 @@ there instead of relying on a copy.
 
 ## Where docs live
 
-- `wayfinder/impl/progress.md` — which work item is next; update it when one is done.
-- `wayfinder/impl/domain-rules.md`, `algorithms.md`, `schema.sql`, `frontend.md` — read the parts a work item points to.
-- `wayfinder/spec/` and `wayfinder/tickets/` — decisions; they outrank `impl/`.
+- `docs/wayfinder/impl/progress.md` — which work item is next; update it when one is done.
+- `docs/wayfinder/impl/domain-rules.md`, `algorithms.md`, `schema.sql`, `frontend.md` — read the parts a work item points to.
+- `docs/wayfinder/spec/` and `docs/wayfinder/tickets/` — decisions; they outrank `impl/`.
 - `api/docs/api.md` — generated API reference.
 
 ## Claude Code only

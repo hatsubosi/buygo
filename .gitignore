@@ -3,7 +3,7 @@
 /buygo-api/
 /buygo-web/
 
-# Not part of the new repo (see wayfinder/tickets/12-repo-structure.md).
+# Not part of the new repo (see docs/wayfinder/tickets/12-repo-structure.md).
 /report/
 /report-gpt/
 

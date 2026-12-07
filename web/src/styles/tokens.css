@@ -1,5 +1,5 @@
 /*
- * Design tokens (wayfinder/impl/frontend.md「設計變數」). Components use only
+ * Design tokens (docs/wayfinder/impl/frontend.md「設計變數」). Components use only
  * these variables, never literal colors. First version: one dark theme.
  */
 :root {

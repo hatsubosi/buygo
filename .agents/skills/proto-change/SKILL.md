@@ -15,7 +15,7 @@ side, never hand-edit generated files. Generated code is committed.
 ## Workflow
 
 1. **Edit only `proto/buygo/v1/*.proto`.** The final shapes (field level) are in
-   `wayfinder/impl/proto/buygo/v1/`; copy from there only what the work item
+   `docs/wayfinder/impl/proto/buygo/v1/`; copy from there only what the work item
    that sent you here asks for. Stages move the contract there step by step.
 
 2. **Breaking changes are allowed.** The system is pre-launch; `buf breaking` is
@@ -40,7 +40,7 @@ side, never hand-edit generated files. Generated code is committed.
    to-do list), frontend (`web/src/app/core/<domain>/` wrappers, components) and
    tests. Delete or rewrite old code that used a removed RPC; do not patch it to
    keep it alive. Log features that stop working in `docs/known-gaps.md`
-   (created in work item 0-9; see `wayfinder/impl/README.md`).
+   (created in work item 0-9; see `docs/wayfinder/impl/README.md`).
 
 7. **Check drift and build:**
    ```bash
