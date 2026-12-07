@@ -57,20 +57,23 @@ describe('errorInterceptor', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('asks GetMe again after another PermissionDenied (the role may have changed)', async () => {
+  it('asks GetMe again after another PermissionDenied (the role may have changed), no toast', async () => {
     const { auth, toast, call } = setup();
     const err = new ConnectError('nope', Code.PermissionDenied);
     await expect(call(vi.fn().mockRejectedValue(err))).rejects.toBe(err);
     expect(auth.handleSuspended).not.toHaveBeenCalled();
     expect(auth.refresh).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith('Access denied');
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('toasts other errors as before', async () => {
-    const { toast, call } = setup();
-    const err = new ConnectError('boom', Code.Internal);
-    await expect(call(vi.fn().mockRejectedValue(err))).rejects.toBe(err);
-    expect(toast.error).toHaveBeenCalledWith('Server error, please try again');
+  it('leaves other errors to the page that made the call: no toast', async () => {
+    const { auth, toast, call } = setup();
+    for (const code of [Code.Internal, Code.NotFound, Code.Unavailable, Code.InvalidArgument]) {
+      const err = new ConnectError('boom', code);
+      await expect(call(vi.fn().mockRejectedValue(err))).rejects.toBe(err);
+    }
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(auth.refresh).not.toHaveBeenCalled();
   });
 
   it('rethrows non-Connect errors without handling them', async () => {

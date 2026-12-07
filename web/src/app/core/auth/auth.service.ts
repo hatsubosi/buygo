@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { createClient } from '@connectrpc/connect';
+import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { type Me, UserRole, UserService } from '../api/gen/buygo/v1/user_pb';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
@@ -111,12 +111,23 @@ export class AuthService {
     try {
       const res = await this.client.getMe({});
       this._user.set(res.me ?? null);
-    } catch {
-      // Unreachable server or a suspended user: treat as a guest. The error
-      // interceptor has already shown or handled the failure.
+    } catch (err) {
+      // Treat as a guest. A suspended user was already handled by the error
+      // interceptor; an unreachable server belongs to no button, so say so
+      // here (frontend.md「提示訊息」).
       this._user.set(null);
+      if (isUnreachable(err)) {
+        this.toast.error('連不上伺服器，請稍後再試');
+      }
     }
   }
+}
+
+/** The request never got an answer from the API (rpc-error.ts treats these alike). */
+function isUnreachable(err: unknown): boolean {
+  return (
+    !(err instanceof ConnectError) || err.code === Code.Unavailable || err.code === Code.Unknown
+  );
 }
 
 function isLoginPage(url: string): boolean {

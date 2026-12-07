@@ -66,12 +66,21 @@ describe('AuthService', () => {
     expect(auth.user()).toBeNull();
   });
 
-  it('is a guest when GetMe fails', async () => {
+  it('is a guest, and says the server is unreachable, when GetMe cannot get through', async () => {
     getMe.mockRejectedValue(new ConnectError('down', Code.Unavailable));
     const { auth } = setup();
     await auth.init();
     expect(auth.isLoading()).toBe(false);
     expect(auth.user()).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith('連不上伺服器，請稍後再試');
+  });
+
+  it('is a guest without a toast when GetMe is refused for another reason', async () => {
+    getMe.mockRejectedValue(new ConnectError('account suspended', Code.PermissionDenied));
+    const { auth } = setup();
+    await auth.init();
+    expect(auth.user()).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('calls GetMe once however often init and whenReady are called', async () => {
