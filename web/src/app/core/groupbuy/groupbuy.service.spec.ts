@@ -95,7 +95,7 @@ describe('GroupBuyService', () => {
         undefined,
         [],
         [],
-        5.0,
+        '5',
         create(RoundingConfigSchema, { method: 1, digit: 0 }),
         'USD',
       );
@@ -117,7 +117,7 @@ describe('GroupBuyService', () => {
         undefined,
         [],
         [],
-        1,
+        '1',
         undefined,
         'JPY',
       );
@@ -140,7 +140,7 @@ describe('GroupBuyService', () => {
       const mockProduct = create(ProductSchema, { id: 'p1', name: 'Prod' });
       vi.spyOn(getClient(), 'addProduct').mockResolvedValue({ product: mockProduct });
 
-      await service.addProduct('gb1', 'Prod', 100, 0.23, ['L']);
+      await service.addProduct('gb1', 'Prod', '100', '0.23', ['L']);
 
       expect(service.currentProducts().some((p) => p.id === 'p1')).toBe(true);
     });
@@ -172,7 +172,9 @@ describe('GroupBuyService', () => {
         category: { id: 'c1' },
       });
       await expect(service.listCategories()).resolves.toEqual([{ id: 'c1' }]);
-      await expect(service.createPriceTemplate('tpl', 'JPY', 0.23)).resolves.toEqual({ id: 't1' });
+      await expect(service.createPriceTemplate('tpl', 'JPY', '0.23')).resolves.toEqual({
+        id: 't1',
+      });
       await expect(service.listPriceTemplates()).resolves.toEqual([{ id: 't1' }]);
       await expect(service.getPriceTemplate('t1')).resolves.toEqual({ id: 't1' });
       await expect(service.updatePriceTemplate('t1', 'name')).resolves.toEqual({

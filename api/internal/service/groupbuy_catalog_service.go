@@ -4,13 +4,14 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // AddProduct adds a new product to an existing group buy (manager only).
-func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal int64, exchangeRate float64, specs []string) (*groupbuy.Product, error) {
+func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal decimal.Decimal, exchangeRate *decimal.Decimal, specs []string) (*groupbuy.Product, error) {
 	usrID, role, err := checkLogin(ctx)
 	if err != nil {
 		return nil, err
@@ -23,16 +24,6 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, nam
 
 	if !canManage(role, usrID, p) {
 		return nil, ErrPermissionDenied
-	}
-
-	rounding := &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0}
-
-	rate := exchangeRate
-	if rate == 0 {
-		rate = p.ExchangeRate
-	}
-	if p.Rounding != nil {
-		rounding = p.Rounding
 	}
 
 	productID := uuid.New().String()
@@ -48,18 +39,15 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, nam
 		})
 	}
 
-	priceFinal := s.CalculateFinalPrice(priceOriginal, rate, rounding)
-
 	prod := &groupbuy.Product{
 		ID:            productID,
 		GroupBuyID:    groupBuyID,
 		Name:          name,
 		PriceOriginal: priceOriginal,
-		ExchangeRate:  rate,
-		Rounding:      rounding,
-		PriceFinal:    priceFinal,
+		ExchangeRate:  exchangeRate,
 		Specs:         productSpecs,
 	}
+	prod.PriceFinal = groupbuy.ConvertPrice(prod.PriceOriginal, prod.EffectiveRate(p.ExchangeRate), prod.EffectiveRounding(p.Rounding))
 
 	if err := s.repo.AddProduct(ctx, prod); err != nil {
 		return nil, err

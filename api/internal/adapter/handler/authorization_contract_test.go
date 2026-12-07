@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/shopspring/decimal"
 )
 
 func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
@@ -28,7 +29,7 @@ func TestGroupBuyHandler_UpdateGroupBuy_AccessControl(t *testing.T) {
 	fixtures.User(t, db, "manager-1", user.RoleOrganizer)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ExchangeRate: 0.23, SourceCurrency: "JPY",
+		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
 		ID:         fixtures.ID("gb-1"),
 		Title:      "Old Title",
 		Status:     groupbuy.GroupBuyStatusDraft,

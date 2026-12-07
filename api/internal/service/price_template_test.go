@@ -26,13 +26,13 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 
 	// Create: Admin Only
 	t.Run("Create Access", func(t *testing.T) {
-		_, err := svc.CreatePriceTemplate(anonCtx, "T1", "USD", 1.0, nil)
+		_, err := svc.CreatePriceTemplate(anonCtx, "T1", "USD", dec("1.0"), nil)
 		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
-		_, err = svc.CreatePriceTemplate(creatorCtx, "T1", "USD", 1.0, nil)
+		_, err = svc.CreatePriceTemplate(creatorCtx, "T1", "USD", dec("1.0"), nil)
 		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
-		pt, err := svc.CreatePriceTemplate(adminCtx, "T1", "USD", 1.0, nil)
+		pt, err := svc.CreatePriceTemplate(adminCtx, "T1", "USD", dec("1.0"), nil)
 		require.NoError(t, err)
 		assert.NotEmpty(t, pt.ID)
 	})
@@ -51,7 +51,7 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 	})
 
 	t.Run("Get Access", func(t *testing.T) {
-		pt, err := svc.CreatePriceTemplate(adminCtx, "ReadMe", "JPY", 0.2, nil)
+		pt, err := svc.CreatePriceTemplate(adminCtx, "ReadMe", "JPY", dec("0.2"), nil)
 		require.NoError(t, err)
 
 		_, err = svc.GetPriceTemplate(anonCtx, pt.ID)
@@ -67,23 +67,23 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 
 	// Update: Admin Only
 	t.Run("Update Access", func(t *testing.T) {
-		pt, _ := svc.CreatePriceTemplate(adminCtx, "ToUpdate", "USD", 1.0, nil)
+		pt, _ := svc.CreatePriceTemplate(adminCtx, "ToUpdate", "USD", dec("1.0"), nil)
 
-		_, err := svc.UpdatePriceTemplate(anonCtx, pt.ID, "NewName", "", 0, nil)
+		_, err := svc.UpdatePriceTemplate(anonCtx, pt.ID, "NewName", "", dec("0"), nil)
 		assert.ErrorIs(t, err, service.ErrUnauthorized)
 
-		_, err = svc.UpdatePriceTemplate(creatorCtx, pt.ID, "NewName", "", 0, nil)
+		_, err = svc.UpdatePriceTemplate(creatorCtx, pt.ID, "NewName", "", dec("0"), nil)
 		assert.ErrorIs(t, err, service.ErrPermissionDenied)
 
-		updated, err := svc.UpdatePriceTemplate(adminCtx, pt.ID, "NewName", "", 2.0, nil)
+		updated, err := svc.UpdatePriceTemplate(adminCtx, pt.ID, "NewName", "", dec("2.0"), nil)
 		require.NoError(t, err)
 		assert.Equal(t, "NewName", updated.Name)
-		assert.Equal(t, 2.0, updated.ExchangeRate)
+		assert.True(t, dec("2.0").Equal(updated.ExchangeRate))
 	})
 
 	// Delete: Admin Only
 	t.Run("Delete Access", func(t *testing.T) {
-		pt, _ := svc.CreatePriceTemplate(adminCtx, "ToDelete", "USD", 1.0, nil)
+		pt, _ := svc.CreatePriceTemplate(adminCtx, "ToDelete", "USD", dec("1.0"), nil)
 
 		err := svc.DeletePriceTemplate(anonCtx, pt.ID)
 		assert.ErrorIs(t, err, service.ErrUnauthorized)
@@ -108,11 +108,11 @@ func TestGroupBuyService_PriceTemplate_CRUD(t *testing.T) {
 
 	// 1. Create
 	rounding := &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}
-	pt, err := svc.CreatePriceTemplate(ctx, "Standard JPY", "JPY", 0.25, rounding)
+	pt, err := svc.CreatePriceTemplate(ctx, "Standard JPY", "JPY", dec("0.25"), rounding)
 	require.NoError(t, err)
 	assert.Equal(t, "Standard JPY", pt.Name)
 	assert.Equal(t, "JPY", pt.SourceCurrency)
-	assert.Equal(t, 0.25, pt.ExchangeRate)
+	assert.True(t, dec("0.25").Equal(pt.ExchangeRate))
 	assert.Equal(t, groupbuy.RoundingMethodCeil, pt.Rounding.Method)
 
 	// 2. Get
@@ -122,7 +122,7 @@ func TestGroupBuyService_PriceTemplate_CRUD(t *testing.T) {
 	assert.Equal(t, pt.Name, fetched.Name)
 
 	// 3. List
-	pt2, _ := svc.CreatePriceTemplate(ctx, "Another", "USD", 1.0, nil)
+	pt2, _ := svc.CreatePriceTemplate(ctx, "Another", "USD", dec("1.0"), nil)
 	list, err := svc.ListPriceTemplates(ctx)
 	require.NoError(t, err)
 	assert.Len(t, list, 2)
@@ -130,10 +130,10 @@ func TestGroupBuyService_PriceTemplate_CRUD(t *testing.T) {
 	assert.Contains(t, []string{list[0].ID, list[1].ID}, pt2.ID)
 
 	// 4. Update
-	updated, err := svc.UpdatePriceTemplate(ctx, pt.ID, "Updated JPY", "", 0.26, nil)
+	updated, err := svc.UpdatePriceTemplate(ctx, pt.ID, "Updated JPY", "", dec("0.26"), nil)
 	require.NoError(t, err)
 	assert.Equal(t, "Updated JPY", updated.Name)
-	assert.Equal(t, 0.26, updated.ExchangeRate)
+	assert.True(t, dec("0.26").Equal(updated.ExchangeRate))
 	assert.Equal(t, "JPY", updated.SourceCurrency) // Unchanged
 	// Rounding should remain if nil passed?
 	// The implementation checks `if rounding != nil { pt.Rounding = rounding }`

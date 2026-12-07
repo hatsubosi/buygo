@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/lib/pq"
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
@@ -129,7 +130,7 @@ func seedUsers(ctx context.Context, database *gorm.DB, origin string, stdout io.
 }
 
 // rate returns a pointer to a product's exchange rate.
-func rate(r float64) *float64 { return &r }
+func rate(r string) *decimal.Decimal { d := decimal.RequireFromString(r); return &d }
 
 // seedLegacy keeps the old demo group-buys, products, one order and one event.
 // Since work item 2-1 the group buys have no pickup options and the products
@@ -146,7 +147,7 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			Description:    "精選日本零食，包含各種限定口味。費用以到貨時匯率結算。",
 			Status:         "open",
 			CreatorID:      organizer,
-			ExchangeRate:   0.22,
+			ExchangeRate:   decimal.RequireFromString("0.22"),
 			SourceCurrency: "JPY",
 			RoundingMethod: "floor",
 			RoundingDigit:  0,
@@ -158,7 +159,7 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			Description:    "韓國直送各大品牌泡麵，數量有限。",
 			Status:         "open",
 			CreatorID:      organizer,
-			ExchangeRate:   1,
+			ExchangeRate:   decimal.NewFromInt(1),
 			SourceCurrency: "TWD",
 			RoundingMethod: "floor",
 			Deadline:       &deadline,
@@ -183,8 +184,8 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			GroupBuyID:    seedID("gb-1"),
 			Name:          "北海道白色戀人（白巧克力）",
 			Description:   "北海道限定白巧克力夾心餅乾，12片裝",
-			PriceOriginal: 1500, // JPY
-			ExchangeRate:  rate(0.22),
+			PriceOriginal: decimal.NewFromInt(1500), // JPY
+			ExchangeRate:  rate("0.22"),
 			PriceFinal:    330, // TWD
 			Specs: []*model.ProductSpec{
 				{ID: seedID("ps-1-1"), ProductID: seedID("p-1"), Name: "白巧克力 12片"},
@@ -196,8 +197,8 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			GroupBuyID:    seedID("gb-1"),
 			Name:          "東京香蕉蛋糕",
 			Description:   "東京站限定香蕉夾心蛋糕，8個裝",
-			PriceOriginal: 1200,
-			ExchangeRate:  rate(0.22),
+			PriceOriginal: decimal.NewFromInt(1200),
+			ExchangeRate:  rate("0.22"),
 			PriceFinal:    264,
 		},
 		{
@@ -205,8 +206,8 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			GroupBuyID:    seedID("gb-2"),
 			Name:          "農心辛拉麵（5包裝）",
 			Description:   "韓國最受歡迎拉麵，辛辣口味",
-			PriceOriginal: 0,
-			ExchangeRate:  rate(1),
+			PriceOriginal: decimal.NewFromInt(0),
+			ExchangeRate:  rate("1"),
 			PriceFinal:    80,
 		},
 		{
@@ -214,8 +215,8 @@ func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) er
 			GroupBuyID:    seedID("gb-2"),
 			Name:          "三養火辣雞麵（5包裝）",
 			Description:   "挑戰辣度！韓國超辣炒麵",
-			PriceOriginal: 0,
-			ExchangeRate:  rate(1),
+			PriceOriginal: decimal.NewFromInt(0),
+			ExchangeRate:  rate("1"),
 			PriceFinal:    95,
 			Specs: []*model.ProductSpec{
 				{ID: seedID("ps-4-1"), ProductID: seedID("p-4"), Name: "原味"},

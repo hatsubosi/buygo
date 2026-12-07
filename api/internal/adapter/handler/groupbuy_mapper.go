@@ -1,15 +1,48 @@
 package handler
 
 import (
+	"github.com/shopspring/decimal"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
 )
 
-func fromProtoProduct(p *v1.Product) *groupbuy.Product {
-	if p == nil {
+// fromProtoProducts converts the products of a request; it never returns
+// nil, so an empty list still clears the products.
+func fromProtoProducts(ps []*v1.Product) ([]*groupbuy.Product, error) {
+	products := make([]*groupbuy.Product, 0, len(ps))
+	for _, p := range ps {
+		product, err := fromProtoProduct(p)
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+	return products, nil
+}
+
+// optionalRate parses a rate where empty means "unchanged": it gives zero.
+func optionalRate(s string) (decimal.Decimal, error) {
+	rate, err := money.ParseOptionalRate("exchange_rate", s)
+	if err != nil || rate == nil {
+		return decimal.Decimal{}, err
+	}
+	return *rate, nil
+}
+
+// checkOptionalCurrency checks a source currency that may be left empty.
+func checkOptionalCurrency(s string) error {
+	if s == "" {
 		return nil
+	}
+	return money.CheckCurrency("source_currency", s)
+}
+
+func fromProtoProduct(p *v1.Product) (*groupbuy.Product, error) {
+	if p == nil {
+		return nil, nil
 	}
 
 	var specs []*groupbuy.ProductSpec
@@ -28,19 +61,28 @@ func fromProtoProduct(p *v1.Product) *groupbuy.Product {
 		}
 	}
 
+	price, err := money.ParsePrice("price_original", p.PriceOriginal)
+	if err != nil {
+		return nil, err
+	}
+	rate, err := money.ParseOptionalRate("exchange_rate", p.ExchangeRate)
+	if err != nil {
+		return nil, err
+	}
+
 	return &groupbuy.Product{
 		ID:            p.Id,
 		GroupBuyID:    p.GroupBuyId,
 		Name:          p.Name,
 		Description:   p.Description,
 		ImageURL:      p.ImageUrl,
-		PriceOriginal: p.PriceOriginal,
-		ExchangeRate:  p.ExchangeRate,
+		PriceOriginal: price,
+		ExchangeRate:  rate,
 		Rounding:      rc,
 		PriceFinal:    p.PriceFinal,
 		MaxQuantity:   p.MaxQuantity,
 		Specs:         specs,
-	}
+	}, nil
 }
 
 func fromProtoShippingConfig(c *v1.ShippingConfig) *groupbuy.ShippingConfig {
@@ -73,7 +115,7 @@ func toProtoGroupBuy(gb *groupbuy.GroupBuy) *v1.GroupBuy {
 		Status:         toProtoGroupBuyStatus(gb.Status),
 		CreatedAt:      timestamppb.New(gb.CreatedAt),
 		Deadline:       deadline,
-		ExchangeRate:   gb.ExchangeRate,
+		ExchangeRate:   gb.ExchangeRate.String(),
 		RoundingConfig: toProtoRoundingConfig(gb.Rounding),
 		Creator:        toProtoUserRef(gb.Creator),
 
@@ -141,8 +183,8 @@ func toProtoProduct(p *groupbuy.Product) *v1.Product {
 		Name:           p.Name,
 		Description:    p.Description,
 		ImageUrl:       p.ImageURL,
-		PriceOriginal:  p.PriceOriginal,
-		ExchangeRate:   p.ExchangeRate,
+		PriceOriginal:  p.PriceOriginal.String(),
+		ExchangeRate:   rateString(p.ExchangeRate),
 		RoundingConfig: rc,
 		PriceFinal:     p.PriceFinal,
 		MaxQuantity:    p.MaxQuantity,
@@ -176,7 +218,7 @@ func toProtoPriceTemplate(pt *groupbuy.PriceTemplate) *v1.PriceTemplate {
 		Id:             pt.ID,
 		Name:           pt.Name,
 		SourceCurrency: pt.SourceCurrency,
-		ExchangeRate:   pt.ExchangeRate,
+		ExchangeRate:   pt.ExchangeRate.String(),
 		RoundingConfig: rc,
 	}
 }
@@ -189,4 +231,12 @@ func fromProtoRoundingConfig(rc *v1.RoundingConfig) *groupbuy.RoundingConfig {
 		Method: groupbuy.RoundingMethod(rc.Method),
 		Digit:  int(rc.Digit),
 	}
+}
+
+// rateString writes an optional rate; nil (inherited) is the empty string.
+func rateString(r *decimal.Decimal) string {
+	if r == nil {
+		return ""
+	}
+	return r.String()
 }

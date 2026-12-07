@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // CreatePriceTemplate: Admin Only
-func (s *GroupBuyService) CreatePriceTemplate(ctx context.Context, name, sourceCurrency string, rate float64, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error) {
+func (s *GroupBuyService) CreatePriceTemplate(ctx context.Context, name, sourceCurrency string, rate decimal.Decimal, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error) {
 	if _, _, err := requireRole(ctx, user.RoleSysAdmin); err != nil {
 		return nil, err
 	}
@@ -38,7 +40,7 @@ func (s *GroupBuyService) GetPriceTemplate(ctx context.Context, id string) (*gro
 }
 
 // UpdatePriceTemplate: Admin Only
-func (s *GroupBuyService) UpdatePriceTemplate(ctx context.Context, id, name, sourceCurrency string, rate float64, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error) {
+func (s *GroupBuyService) UpdatePriceTemplate(ctx context.Context, id, name, sourceCurrency string, rate decimal.Decimal, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error) {
 	if _, _, err := requireRole(ctx, user.RoleSysAdmin); err != nil {
 		return nil, err
 	}
@@ -54,7 +56,7 @@ func (s *GroupBuyService) UpdatePriceTemplate(ctx context.Context, id, name, sou
 	if sourceCurrency != "" {
 		pt.SourceCurrency = sourceCurrency
 	}
-	if rate != 0 {
+	if !rate.IsZero() {
 		pt.ExchangeRate = rate
 	}
 	if rounding != nil {

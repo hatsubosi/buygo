@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -21,7 +23,7 @@ type GroupBuy struct {
 	Status         string
 	Deadline       *time.Time
 	SourceCurrency string
-	ExchangeRate   float64
+	ExchangeRate   decimal.Decimal
 	RoundingMethod string
 	RoundingDigit  int
 	Products       []*Product `gorm:"foreignKey:GroupBuyID"`
@@ -37,8 +39,8 @@ type Product struct {
 	Name             string
 	Description      string
 	ExternalImageURL string
-	PriceOriginal    WholeNumeric
-	ExchangeRate     *float64
+	PriceOriginal    decimal.Decimal
+	ExchangeRate     *decimal.Decimal
 	RoundingMethod   *string
 	RoundingDigit    *int
 	PriceFinal       int64
@@ -171,10 +173,6 @@ func (p *Product) ToDomain() *groupbuy.Product {
 	for _, sp := range p.Specs {
 		specs = append(specs, &groupbuy.ProductSpec{ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name})
 	}
-	var rate float64
-	if p.ExchangeRate != nil {
-		rate = *p.ExchangeRate
-	}
 	var rounding *groupbuy.RoundingConfig
 	if p.RoundingMethod != nil && p.RoundingDigit != nil {
 		rounding = &groupbuy.RoundingConfig{Method: roundingMethodFromText(*p.RoundingMethod), Digit: *p.RoundingDigit}
@@ -185,8 +183,8 @@ func (p *Product) ToDomain() *groupbuy.Product {
 		Name:          p.Name,
 		Description:   p.Description,
 		ImageURL:      p.ExternalImageURL,
-		PriceOriginal: int64(p.PriceOriginal),
-		ExchangeRate:  rate,
+		PriceOriginal: p.PriceOriginal,
+		ExchangeRate:  p.ExchangeRate,
 		PriceFinal:    p.PriceFinal,
 		Rounding:      rounding,
 		Specs:         specs,
@@ -198,11 +196,6 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 	var specs []*ProductSpec
 	for i, sp := range p.Specs {
 		specs = append(specs, &ProductSpec{ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "", SortOrder: i})
-	}
-	var rate *float64
-	if p.ExchangeRate > 0 {
-		r := p.ExchangeRate
-		rate = &r
 	}
 	var method *string
 	var digit *int
@@ -217,8 +210,8 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		Name:             p.Name,
 		Description:      p.Description,
 		ExternalImageURL: p.ImageURL,
-		PriceOriginal:    WholeNumeric(p.PriceOriginal),
-		ExchangeRate:     rate,
+		PriceOriginal:    p.PriceOriginal,
+		ExchangeRate:     p.ExchangeRate,
 		RoundingMethod:   method,
 		RoundingDigit:    digit,
 		PriceFinal:       p.PriceFinal,

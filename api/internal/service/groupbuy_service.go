@@ -2,10 +2,10 @@ package service
 
 import (
 	"context"
-	"math"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -22,7 +22,7 @@ func NewGroupBuyService(repo groupbuy.Repository) *GroupBuyService {
 }
 
 // CreateGroupBuy creates a new group buy. Requires Creator or Admin role.
-func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, title, description string, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate float64, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error) {
+func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, title, description string, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate decimal.Decimal, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error) {
 	usrID, _, err := checkLogin(ctx)
 	if err != nil {
 		return nil, err
@@ -36,8 +36,8 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, title, description
 	if rounding == nil {
 		rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0}
 	}
-	if exchangeRate == 0 {
-		exchangeRate = 0.23
+	if exchangeRate.IsZero() {
+		exchangeRate = decimal.RequireFromString("0.23")
 	}
 	if sourceCurrency == "" {
 		sourceCurrency = "JPY"
@@ -66,8 +66,9 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, title, description
 	}
 
 	if len(products) > 0 {
-		gb.Products = s.prepareProducts(gb.ID, gb.ExchangeRate, gb.Rounding, products)
+		gb.Products = s.prepareProducts(gb.ID, products)
 	}
+	gb.RecomputePrices()
 
 	if err := s.repo.Create(ctx, gb); err != nil {
 		return nil, err
@@ -102,7 +103,7 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, limit, offse
 }
 
 // UpdateGroupBuy updates an existing group buy. Requires manager, creator, or admin.
-func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, desc string, status groupbuy.GroupBuyStatus, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate float64, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error) {
+func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, desc string, status groupbuy.GroupBuyStatus, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate decimal.Decimal, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error) {
 	usrID, role, err := checkLogin(ctx)
 	if err != nil {
 		return nil, err
@@ -150,7 +151,7 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, 
 	if sourceCurrency != "" {
 		p.SourceCurrency = sourceCurrency
 	}
-	if exchangeRate > 0 {
+	if exchangeRate.IsPositive() {
 		p.ExchangeRate = exchangeRate
 	}
 	if rounding != nil {
@@ -158,12 +159,15 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, 
 	}
 
 	if len(products) > 0 {
-		p.Products = s.prepareProducts(p.ID, p.ExchangeRate, p.Rounding, products)
+		p.Products = s.prepareProducts(p.ID, products)
 	} else {
 		if products != nil {
 			p.Products = products
 		}
 	}
+	// A new quoted rate or rounding reprices every product that does not
+	// override it, in the same transaction as the update (PR-04).
+	p.RecomputePrices()
 
 	if err := s.repo.Update(ctx, p); err != nil {
 		return nil, err
@@ -171,52 +175,14 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, 
 	return p, nil
 }
 
-// CalculateFinalPrice converts a source price via exchange rate and rounding.
-func (s *GroupBuyService) CalculateFinalPrice(original int64, rate float64, rounding *groupbuy.RoundingConfig) int64 {
-	if original == 0 || rate == 0 {
-		return 0
-	}
-
-	val := float64(original) * rate
-
-	method := groupbuy.RoundingMethodFloor
-	digit := 0
-
-	if rounding != nil {
-		method = rounding.Method
-		digit = rounding.Digit
-	}
-
-	pow := math.Pow(10, float64(digit))
-	val = val / pow
-
-	switch method {
-	case groupbuy.RoundingMethodCeil:
-		val = math.Ceil(val)
-	case groupbuy.RoundingMethodRound:
-		val = math.Round(val)
-	default:
-		val = math.Floor(val)
-	}
-
-	val = val * pow
-	return int64(val)
-}
-
-// prepareProducts ensures all products have IDs, correct exchange rates,
-// rounding configs, calculated final prices, and spec IDs.
-func (s *GroupBuyService) prepareProducts(gbID string, exchangeRate float64, rounding *groupbuy.RoundingConfig, products []*groupbuy.Product) []*groupbuy.Product {
+// prepareProducts gives the products and their specs IDs and links them to
+// the group buy. A product's rate and rounding stay as sent: unset means
+// "the group buy's" (PR-03); the caller prices them with RecomputePrices.
+func (s *GroupBuyService) prepareProducts(gbID string, products []*groupbuy.Product) []*groupbuy.Product {
 	for _, item := range products {
-		if item.ExchangeRate == 0 {
-			item.ExchangeRate = exchangeRate
-		}
-		if item.Rounding == nil {
-			item.Rounding = rounding
-		}
 		if item.ID == "" {
 			item.ID = uuid.New().String()
 		}
-		item.PriceFinal = s.CalculateFinalPrice(item.PriceOriginal, item.ExchangeRate, item.Rounding)
 		item.GroupBuyID = gbID
 
 		for _, spec := range item.Specs {

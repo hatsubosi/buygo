@@ -222,8 +222,8 @@ export class ManagerProductListComponent {
       this.groupBuyService.addProduct(
         projectId,
         val.name,
-        val.priceOriginal,
-        val.exchangeRate,
+        String(val.priceOriginal),
+        String(val.exchangeRate),
         val.specs as string[],
       );
     }

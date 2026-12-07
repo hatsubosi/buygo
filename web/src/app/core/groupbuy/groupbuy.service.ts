@@ -97,7 +97,7 @@ export class GroupBuyService {
     deadline: Date | undefined,
     shippingConfigs: ShippingConfig[],
     managerIds: string[],
-    exchangeRate: number,
+    exchangeRate: string,
     roundingConfig: RoundingConfig | undefined,
     sourceCurrency: string,
   ): Promise<GroupBuy | null> {
@@ -138,7 +138,7 @@ export class GroupBuyService {
     deadline: Date | undefined,
     shippingConfigs: ShippingConfig[],
     managerIds?: string[],
-    exchangeRate?: number,
+    exchangeRate?: string,
     roundingConfig?: RoundingConfig,
     sourceCurrency?: string,
   ): Promise<GroupBuy | null> {
@@ -181,8 +181,8 @@ export class GroupBuyService {
   async addProduct(
     groupBuyId: string,
     name: string,
-    priceOriginal: number,
-    exchangeRate: number,
+    priceOriginal: string,
+    exchangeRate: string,
     specs: string[],
   ): Promise<void> {
     this.isActionLoading.set(true);
@@ -191,7 +191,7 @@ export class GroupBuyService {
       const res = await this.client.addProduct({
         groupBuyId,
         name,
-        priceOriginal: BigInt(priceOriginal),
+        priceOriginal,
         exchangeRate,
         specs,
         roundingConfig: create(RoundingConfigSchema, { method: RoundingMethod.CEIL, digit: 100 }),
@@ -226,7 +226,7 @@ export class GroupBuyService {
   async createPriceTemplate(
     name: string,
     sourceCurrency: string,
-    exchangeRate: number,
+    exchangeRate: string,
     roundingConfig?: RoundingConfig,
   ) {
     const res = await this.client.createPriceTemplate({
@@ -252,7 +252,7 @@ export class GroupBuyService {
     templateId: string,
     name?: string,
     sourceCurrency?: string,
-    exchangeRate?: number,
+    exchangeRate?: string,
     roundingConfig?: RoundingConfig,
   ) {
     const res = await this.client.updatePriceTemplate({

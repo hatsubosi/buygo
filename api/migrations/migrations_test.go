@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -36,13 +37,13 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	manager := &model.User{ID: testid.ID("u-2"), DisplayName: "Bob", Email: ptr("bob@example.com"), Role: "organizer", CreatedAt: at}
 	groupBuy := &model.GroupBuy{
 		ID: testid.ID("gb-1"), Title: "Snacks", Description: "desc", CoverImageKey: "covers/c.png", Status: "open",
-		ExchangeRate: 0.23, SourceCurrency: "JPY", RoundingMethod: "floor", RoundingDigit: 2, CreatorID: user.ID,
+		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY", RoundingMethod: "floor", RoundingDigit: 2, CreatorID: user.ID,
 		CreatedAt: at, UpdatedAt: later, Deadline: &later,
 	}
-	rate, method, digit := 0.23, "ceil", 0
+	rate, method, digit := decimal.RequireFromString("0.23"), "ceil", 0
 	product := &model.Product{
 		ID: testid.ID("p-1"), GroupBuyID: groupBuy.ID, Name: "Pocky", Description: "d", ExternalImageURL: "https://example.com/p.png",
-		PriceOriginal: 300, ExchangeRate: &rate, PriceFinal: 69, RoundingMethod: &method, RoundingDigit: &digit,
+		PriceOriginal: decimal.RequireFromString("300"), ExchangeRate: &rate, PriceFinal: 69, RoundingMethod: &method, RoundingDigit: &digit,
 		SortOrder: 1, CreatedAt: at,
 	}
 	maxQty := 10
@@ -63,7 +64,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	registration := &model.Registration{ID: testid.ID("r-1"), EventID: event.ID, UserID: user.ID, Status: 1, PaymentStatus: 2, ContactInfo: "c", Notes: "n", TotalAmount: 900, DiscountApplied: 100}
 	registrationItem := &model.RegistrationItem{ID: testid.ID("ri-1"), RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2}
 	category := &model.Category{ID: testid.ID("c-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}}
-	template := &model.PriceTemplate{ID: testid.ID("pt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: 0.23, RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
+	template := &model.PriceTemplate{ID: testid.ID("pt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: decimal.RequireFromString("0.23"), RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
 
 	// Parents before children, so the foreign keys are satisfied.
 	for _, row := range []any{user, manager, groupBuy, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, category, template} {
@@ -106,7 +107,8 @@ func roundTrip[T any](t *testing.T, db *gorm.DB, want *T, id string) {
 }
 
 // normalized returns a copy of v (a pointer to struct) with every time.Time
-// and *time.Time field converted to UTC, so values read from the database
+// and *time.Time field converted to UTC and every decimal rebuilt with the
+// canonical exponent (the column scale pads zeros), so values read from the database
 // compare equal to the ones written.
 func normalized[T any](v *T) T {
 	out := *v
@@ -120,6 +122,13 @@ func normalized[T any](v *T) T {
 			if x != nil {
 				u := x.UTC()
 				f.Set(reflect.ValueOf(&u))
+			}
+		case decimal.Decimal:
+			f.Set(reflect.ValueOf(decimal.RequireFromString(x.String())))
+		case *decimal.Decimal:
+			if x != nil {
+				d := decimal.RequireFromString(x.String())
+				f.Set(reflect.ValueOf(&d))
 			}
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/legacyorder"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -31,7 +32,7 @@ func seedUser(t *testing.T, db *gorm.DB, id, name, email string) {
 // and spec, are testid.ID of names derived from it. creatorID is already a uuid.
 func seedGroupBuy(t *testing.T, repo *GroupBuyRepository, ctx context.Context, gbName, creatorID string) *groupbuy.GroupBuy {
 	gb := &groupbuy.GroupBuy{
-		ExchangeRate: 0.23, SourceCurrency: "JPY",
+		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
 		ID:          testid.ID(gbName),
 		Title:       "GB " + gbName,
 		Description: "desc",
@@ -42,7 +43,7 @@ func seedGroupBuy(t *testing.T, repo *GroupBuyRepository, ctx context.Context, g
 				ID:            testid.ID(gbName + "-prod"),
 				GroupBuyID:    testid.ID(gbName),
 				Name:          "Product in " + gbName,
-				PriceOriginal: 100,
+				PriceOriginal: decimal.RequireFromString("100"),
 				Specs: []*groupbuy.ProductSpec{
 					{ID: testid.ID(gbName + "-spec"), ProductID: testid.ID(gbName + "-prod"), Name: "Default"},
 				},
@@ -101,7 +102,7 @@ func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
 		ID:             testid.ID("pt-1"),
 		Name:           "JPY Template",
 		SourceCurrency: "JPY",
-		ExchangeRate:   0.22,
+		ExchangeRate:   decimal.RequireFromString("0.22"),
 		Rounding:       &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 0},
 	}
 
@@ -113,7 +114,7 @@ func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "JPY Template", got.Name)
 	assert.Equal(t, "JPY", got.SourceCurrency)
-	assert.InDelta(t, 0.22, got.ExchangeRate, 0.001)
+	assert.True(t, decimal.RequireFromString("0.22").Equal(got.ExchangeRate))
 	assert.Equal(t, groupbuy.RoundingMethodRound, got.Rounding.Method)
 
 	// --- List ---
@@ -123,13 +124,13 @@ func TestGroupBuyRepository_PriceTemplateCRUD(t *testing.T) {
 
 	// --- Update ---
 	pt.Name = "Updated JPY"
-	pt.ExchangeRate = 0.23
+	pt.ExchangeRate = decimal.RequireFromString("0.23")
 	require.NoError(t, repo.UpdatePriceTemplate(ctx, pt))
 
 	got2, err := repo.GetPriceTemplate(ctx, testid.ID("pt-1"))
 	require.NoError(t, err)
 	assert.Equal(t, "Updated JPY", got2.Name)
-	assert.InDelta(t, 0.23, got2.ExchangeRate, 0.001)
+	assert.True(t, decimal.RequireFromString("0.23").Equal(got2.ExchangeRate))
 
 	// --- Delete ---
 	require.NoError(t, repo.DeletePriceTemplate(ctx, testid.ID("pt-1")))
@@ -156,7 +157,7 @@ func TestGroupBuyRepository_ProductManagement(t *testing.T) {
 		ID:            testid.ID("new-prod"),
 		GroupBuyID:    testid.ID("gb1"),
 		Name:          "New Product",
-		PriceOriginal: 250,
+		PriceOriginal: decimal.RequireFromString("250"),
 		Specs: []*groupbuy.ProductSpec{
 			{ID: testid.ID("new-spec"), ProductID: testid.ID("new-prod"), Name: "Large"},
 		},
@@ -218,7 +219,7 @@ func TestGroupBuyRepository_Pagination(t *testing.T) {
 	for i := 1; i <= 5; i++ {
 		id := testid.ID(fmt.Sprintf("pg-gb-%d", i))
 		gb := &groupbuy.GroupBuy{
-			ExchangeRate: 0.23, SourceCurrency: "JPY",
+			ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY",
 			ID:        id,
 			Title:     fmt.Sprintf("GB %d", i),
 			CreatorID: testid.ID("u1"),

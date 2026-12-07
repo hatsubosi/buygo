@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { UiContainerComponent } from '../../../shared/legacy/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
 import { CurrencySymbolPipe } from '../../../shared/pipes/currency-symbol.pipe';
+import { GroupBuy, Product } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 /**
  * Browse a group buy and its products. Ordering was removed in work item 2-0
@@ -29,6 +30,16 @@ export class GroupBuyDetailComponent implements OnInit {
     if (!user || !project) return false;
     return project.creator?.id === user.id || project.managers.some((m) => m.id === user.id);
   });
+
+  /**
+   * Whether to show the price in the source currency: the product has one
+   * and is converted at a rate other than 1. A product without its own rate
+   * uses the group buy's; rates are decimal strings.
+   */
+  showsOriginalPrice(product: Product, groupBuy: GroupBuy): boolean {
+    const rate = product.exchangeRate || groupBuy.exchangeRate;
+    return Number(product.priceOriginal) > 0 && Number(rate) !== 1;
+  }
 
   ngOnInit() {
     this.route.paramMap.subscribe((params) => {

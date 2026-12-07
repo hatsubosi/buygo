@@ -11,6 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
@@ -27,12 +28,12 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 	products := []*groupbuy.Product{
 		{
 			Name:          "Product A",
-			PriceOriginal: 1000,
-			ExchangeRate:  0.25, // Explicit rate
+			PriceOriginal: dec("1000"),
+			ExchangeRate:  ptr(dec("0.25")), // Explicit rate
 		},
 		{
 			Name:          "Product B",
-			PriceOriginal: 2000,
+			PriceOriginal: dec("2000"),
 			// No rate, should use GB default
 		},
 	}
@@ -45,7 +46,7 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 
 	// CALL SERVICE - This signature will change
 	// Intentionally defining variables to pass to the new signature
-	exchangeRate := 0.23
+	exchangeRate := dec("0.23")
 	coverImage := "http://cover.jpg"
 	sourceCurrency := "USD"
 
@@ -56,7 +57,7 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 	assert.Equal(t, title, gb.Title)
 	assert.Equal(t, desc, gb.Description)
 	assert.Equal(t, groupbuy.GroupBuyStatusDraft, gb.Status)
-	assert.Equal(t, exchangeRate, gb.ExchangeRate)
+	assert.True(t, exchangeRate.Equal(gb.ExchangeRate))
 	assert.Equal(t, sourceCurrency, gb.SourceCurrency)
 	assert.Equal(t, rounding, gb.Rounding)
 	assert.WithinDuration(t, deadline, *gb.Deadline, time.Second)
@@ -75,10 +76,11 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 
 	pA := gb.Products[0]
 	assert.Equal(t, "Product A", pA.Name)
-	assert.Equal(t, 0.25, pA.ExchangeRate)
+	require.NotNil(t, pA.ExchangeRate)
+	assert.True(t, dec("0.25").Equal(*pA.ExchangeRate))
 	// Price calculation check: 1000 * 0.25 = 250. Rounding Ceil, Digit 1 (Tens). 250 -> 250.
 
 	pB := gb.Products[1]
 	assert.Equal(t, "Product B", pB.Name)
-	assert.Equal(t, 0.23, pB.ExchangeRate) // Inherited
+	assert.Nil(t, pB.ExchangeRate) // Inherited: stays nil, effective rate is the group buy's
 }

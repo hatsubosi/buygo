@@ -322,8 +322,9 @@ type GroupBuy struct {
 	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	CoverImageUrl string                 `protobuf:"bytes,4,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
 	Status        GroupBuyStatus         `protobuf:"varint,5,opt,name=status,proto3,enum=buygo.v1.GroupBuyStatus" json:"status,omitempty"`
-	// Exchange rate from source currency to target currency.
-	ExchangeRate   float64         `protobuf:"fixed64,13,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	// Quoted exchange rate from the source currency to TWD.
+	// Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+	ExchangeRate   string          `protobuf:"bytes,13,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
 	RoundingConfig *RoundingConfig `protobuf:"bytes,14,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
 	// Source currency code (e.g. "JPY", "USD").
 	SourceCurrency string                 `protobuf:"bytes,15,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
@@ -402,11 +403,11 @@ func (x *GroupBuy) GetStatus() GroupBuyStatus {
 	return GroupBuyStatus_GROUP_BUY_STATUS_UNSPECIFIED
 }
 
-func (x *GroupBuy) GetExchangeRate() float64 {
+func (x *GroupBuy) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *GroupBuy) GetRoundingConfig() *RoundingConfig {
@@ -466,9 +467,10 @@ type Product struct {
 	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	ImageUrl    string                 `protobuf:"bytes,5,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
-	// Original price in source currency (smallest unit).
-	PriceOriginal  int64           `protobuf:"varint,6,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
-	ExchangeRate   float64         `protobuf:"fixed64,7,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	// Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. "300.50").
+	PriceOriginal string `protobuf:"bytes,6,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
+	// The product's own exchange rate (decimal string); empty: the group buy's.
+	ExchangeRate   string          `protobuf:"bytes,7,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
 	RoundingConfig *RoundingConfig `protobuf:"bytes,8,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
 	// Final price after currency conversion and rounding (calculated server-side).
 	PriceFinal int64 `protobuf:"varint,9,opt,name=price_final,json=priceFinal,proto3" json:"price_final,omitempty"`
@@ -545,18 +547,18 @@ func (x *Product) GetImageUrl() string {
 	return ""
 }
 
-func (x *Product) GetPriceOriginal() int64 {
+func (x *Product) GetPriceOriginal() string {
 	if x != nil {
 		return x.PriceOriginal
 	}
-	return 0
+	return ""
 }
 
-func (x *Product) GetExchangeRate() float64 {
+func (x *Product) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *Product) GetRoundingConfig() *RoundingConfig {
@@ -647,8 +649,9 @@ type PriceTemplate struct {
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	SourceCurrency string                 `protobuf:"bytes,3,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
-	ExchangeRate   float64                `protobuf:"fixed64,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig *RoundingConfig        `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	// Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+	ExchangeRate   string          `protobuf:"bytes,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -704,11 +707,11 @@ func (x *PriceTemplate) GetSourceCurrency() string {
 	return ""
 }
 
-func (x *PriceTemplate) GetExchangeRate() float64 {
+func (x *PriceTemplate) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *PriceTemplate) GetRoundingConfig() *RoundingConfig {
@@ -780,11 +783,12 @@ type CreateGroupBuyRequest struct {
 	Deadline        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=deadline,proto3" json:"deadline,omitempty"`
 	ShippingConfigs []*ShippingConfig      `protobuf:"bytes,7,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"`
 	ManagerIds      []string               `protobuf:"bytes,8,rep,name=manager_ids,json=managerIds,proto3" json:"manager_ids,omitempty"`
-	ExchangeRate    float64                `protobuf:"fixed64,9,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig  *RoundingConfig        `protobuf:"bytes,10,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
-	SourceCurrency  string                 `protobuf:"bytes,11,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+	ExchangeRate   string          `protobuf:"bytes,9,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,10,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	SourceCurrency string          `protobuf:"bytes,11,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateGroupBuyRequest) Reset() {
@@ -866,11 +870,11 @@ func (x *CreateGroupBuyRequest) GetManagerIds() []string {
 	return nil
 }
 
-func (x *CreateGroupBuyRequest) GetExchangeRate() float64 {
+func (x *CreateGroupBuyRequest) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *CreateGroupBuyRequest) GetRoundingConfig() *RoundingConfig {
@@ -1132,19 +1136,20 @@ func (x *GetGroupBuyResponse) GetProducts() []*Product {
 }
 
 type UpdateGroupBuyRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	GroupBuyId      string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
-	Status          GroupBuyStatus         `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.GroupBuyStatus" json:"status,omitempty"`
-	Title           string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	Description     string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	Products        []*Product             `protobuf:"bytes,5,rep,name=products,proto3" json:"products,omitempty"`
-	CoverImageUrl   string                 `protobuf:"bytes,6,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
-	Deadline        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deadline,proto3" json:"deadline,omitempty"`
-	ExchangeRate    float64                `protobuf:"fixed64,12,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig  *RoundingConfig        `protobuf:"bytes,13,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
-	SourceCurrency  string                 `protobuf:"bytes,14,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
-	ShippingConfigs []*ShippingConfig      `protobuf:"bytes,10,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"`
-	ManagerIds      []string               `protobuf:"bytes,11,rep,name=manager_ids,json=managerIds,proto3" json:"manager_ids,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuyId    string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	Status        GroupBuyStatus         `protobuf:"varint,2,opt,name=status,proto3,enum=buygo.v1.GroupBuyStatus" json:"status,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Products      []*Product             `protobuf:"bytes,5,rep,name=products,proto3" json:"products,omitempty"`
+	CoverImageUrl string                 `protobuf:"bytes,6,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
+	Deadline      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=deadline,proto3" json:"deadline,omitempty"`
+	// Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23"); empty: unchanged.
+	ExchangeRate    string            `protobuf:"bytes,12,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig  *RoundingConfig   `protobuf:"bytes,13,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	SourceCurrency  string            `protobuf:"bytes,14,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
+	ShippingConfigs []*ShippingConfig `protobuf:"bytes,10,rep,name=shipping_configs,json=shippingConfigs,proto3" json:"shipping_configs,omitempty"`
+	ManagerIds      []string          `protobuf:"bytes,11,rep,name=manager_ids,json=managerIds,proto3" json:"manager_ids,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1228,11 +1233,11 @@ func (x *UpdateGroupBuyRequest) GetDeadline() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *UpdateGroupBuyRequest) GetExchangeRate() float64 {
+func (x *UpdateGroupBuyRequest) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *UpdateGroupBuyRequest) GetRoundingConfig() *RoundingConfig {
@@ -1308,12 +1313,14 @@ func (x *UpdateGroupBuyResponse) GetGroupBuy() *GroupBuy {
 }
 
 type AddProductRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	GroupBuyId     string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	PriceOriginal  int64                  `protobuf:"varint,3,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
-	ExchangeRate   float64                `protobuf:"fixed64,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig *RoundingConfig        `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuyId string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. "300.50").
+	PriceOriginal string `protobuf:"bytes,3,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
+	// The product's own exchange rate (decimal string); empty: the group buy's.
+	ExchangeRate   string          `protobuf:"bytes,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
 	// Spec name strings to create as ProductSpec entries.
 	Specs         []string `protobuf:"bytes,6,rep,name=specs,proto3" json:"specs,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1364,18 +1371,18 @@ func (x *AddProductRequest) GetName() string {
 	return ""
 }
 
-func (x *AddProductRequest) GetPriceOriginal() int64 {
+func (x *AddProductRequest) GetPriceOriginal() string {
 	if x != nil {
 		return x.PriceOriginal
 	}
-	return 0
+	return ""
 }
 
-func (x *AddProductRequest) GetExchangeRate() float64 {
+func (x *AddProductRequest) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *AddProductRequest) GetRoundingConfig() *RoundingConfig {
@@ -1782,8 +1789,9 @@ type CreatePriceTemplateRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	SourceCurrency string                 `protobuf:"bytes,2,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
-	ExchangeRate   float64                `protobuf:"fixed64,3,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig *RoundingConfig        `protobuf:"bytes,4,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	// Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+	ExchangeRate   string          `protobuf:"bytes,3,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,4,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1832,11 +1840,11 @@ func (x *CreatePriceTemplateRequest) GetSourceCurrency() string {
 	return ""
 }
 
-func (x *CreatePriceTemplateRequest) GetExchangeRate() float64 {
+func (x *CreatePriceTemplateRequest) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *CreatePriceTemplateRequest) GetRoundingConfig() *RoundingConfig {
@@ -2063,8 +2071,9 @@ type UpdatePriceTemplateRequest struct {
 	TemplateId     string                 `protobuf:"bytes,1,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
 	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	SourceCurrency string                 `protobuf:"bytes,3,opt,name=source_currency,json=sourceCurrency,proto3" json:"source_currency,omitempty"`
-	ExchangeRate   float64                `protobuf:"fixed64,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
-	RoundingConfig *RoundingConfig        `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
+	// Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23"); empty: unchanged.
+	ExchangeRate   string          `protobuf:"bytes,4,opt,name=exchange_rate,json=exchangeRate,proto3" json:"exchange_rate,omitempty"`
+	RoundingConfig *RoundingConfig `protobuf:"bytes,5,opt,name=rounding_config,json=roundingConfig,proto3" json:"rounding_config,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -2120,11 +2129,11 @@ func (x *UpdatePriceTemplateRequest) GetSourceCurrency() string {
 	return ""
 }
 
-func (x *UpdatePriceTemplateRequest) GetExchangeRate() float64 {
+func (x *UpdatePriceTemplateRequest) GetExchangeRate() string {
 	if x != nil {
 		return x.ExchangeRate
 	}
-	return 0
+	return ""
 }
 
 func (x *UpdatePriceTemplateRequest) GetRoundingConfig() *RoundingConfig {
@@ -2282,7 +2291,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12&\n" +
 	"\x0fcover_image_url\x18\x04 \x01(\tR\rcoverImageUrl\x120\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x18.buygo.v1.GroupBuyStatusR\x06status\x12#\n" +
-	"\rexchange_rate\x18\r \x01(\x01R\fexchangeRate\x12A\n" +
+	"\rexchange_rate\x18\r \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\x0e \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\x12'\n" +
 	"\x0fsource_currency\x18\x0f \x01(\tR\x0esourceCurrency\x129\n" +
 	"\n" +
@@ -2299,8 +2308,8 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1b\n" +
 	"\timage_url\x18\x05 \x01(\tR\bimageUrl\x12%\n" +
-	"\x0eprice_original\x18\x06 \x01(\x03R\rpriceOriginal\x12#\n" +
-	"\rexchange_rate\x18\a \x01(\x01R\fexchangeRate\x12A\n" +
+	"\x0eprice_original\x18\x06 \x01(\tR\rpriceOriginal\x12#\n" +
+	"\rexchange_rate\x18\a \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\b \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\x12\x1f\n" +
 	"\vprice_final\x18\t \x01(\x03R\n" +
 	"priceFinal\x12!\n" +
@@ -2314,7 +2323,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
 	"\x0fsource_currency\x18\x03 \x01(\tR\x0esourceCurrency\x12#\n" +
-	"\rexchange_rate\x18\x04 \x01(\x01R\fexchangeRate\x12A\n" +
+	"\rexchange_rate\x18\x04 \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\x05 \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\"1\n" +
 	"\vProductSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -2328,7 +2337,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x10shipping_configs\x18\a \x03(\v2\x18.buygo.v1.ShippingConfigR\x0fshippingConfigs\x12\x1f\n" +
 	"\vmanager_ids\x18\b \x03(\tR\n" +
 	"managerIds\x12#\n" +
-	"\rexchange_rate\x18\t \x01(\x01R\fexchangeRate\x12A\n" +
+	"\rexchange_rate\x18\t \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\n" +
 	" \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\x12'\n" +
 	"\x0fsource_currency\x18\v \x01(\tR\x0esourceCurrencyJ\x04\b\x03\x10\x04\"I\n" +
@@ -2357,7 +2366,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\bproducts\x18\x05 \x03(\v2\x11.buygo.v1.ProductR\bproducts\x12&\n" +
 	"\x0fcover_image_url\x18\x06 \x01(\tR\rcoverImageUrl\x126\n" +
 	"\bdeadline\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12#\n" +
-	"\rexchange_rate\x18\f \x01(\x01R\fexchangeRate\x12A\n" +
+	"\rexchange_rate\x18\f \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\r \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\x12'\n" +
 	"\x0fsource_currency\x18\x0e \x01(\tR\x0esourceCurrency\x12C\n" +
 	"\x10shipping_configs\x18\n" +
@@ -2370,8 +2379,8 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
 	"groupBuyId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
-	"\x0eprice_original\x18\x03 \x01(\x03R\rpriceOriginal\x12#\n" +
-	"\rexchange_rate\x18\x04 \x01(\x01R\fexchangeRate\x12A\n" +
+	"\x0eprice_original\x18\x03 \x01(\tR\rpriceOriginal\x12#\n" +
+	"\rexchange_rate\x18\x04 \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\x05 \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\x12\x14\n" +
 	"\x05specs\x18\x06 \x03(\tR\x05specs\"A\n" +
 	"\x12AddProductResponse\x12+\n" +
@@ -2403,7 +2412,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x1aCreatePriceTemplateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12'\n" +
 	"\x0fsource_currency\x18\x02 \x01(\tR\x0esourceCurrency\x12#\n" +
-	"\rexchange_rate\x18\x03 \x01(\x01R\fexchangeRate\x12A\n" +
+	"\rexchange_rate\x18\x03 \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\x04 \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\"R\n" +
 	"\x1bCreatePriceTemplateResponse\x123\n" +
 	"\btemplate\x18\x01 \x01(\v2\x17.buygo.v1.PriceTemplateR\btemplate\"\x1b\n" +
@@ -2420,7 +2429,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"templateId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
 	"\x0fsource_currency\x18\x03 \x01(\tR\x0esourceCurrency\x12#\n" +
-	"\rexchange_rate\x18\x04 \x01(\x01R\fexchangeRate\x12A\n" +
+	"\rexchange_rate\x18\x04 \x01(\tR\fexchangeRate\x12A\n" +
 	"\x0frounding_config\x18\x05 \x01(\v2\x18.buygo.v1.RoundingConfigR\x0eroundingConfig\"R\n" +
 	"\x1bUpdatePriceTemplateResponse\x123\n" +
 	"\btemplate\x18\x01 \x01(\v2\x17.buygo.v1.PriceTemplateR\btemplate\"=\n" +

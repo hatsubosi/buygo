@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"github.com/shopspring/decimal"
 	"strings"
 	"testing"
 	"time"
@@ -127,7 +128,7 @@ func TestRule_TK04_OnlyManagersCanCreateTokens(t *testing.T) {
 	// Creator of a group buy, no longer an organizer.
 	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db))
 	creator := fixtures.User(t, e.db, "creator-1", user.RoleOrganizer)
-	_, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "GB", "d", nil, "", nil, nil, nil, 0, nil, "")
+	_, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "GB", "d", nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	require.NoError(t, err)
 	creator.Role = user.RoleUser
 	require.NoError(t, e.users.Update(context.Background(), creator))
@@ -213,7 +214,7 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	evManager := fixtures.User(t, e.db, "ev-manager", user.RoleUser)
 	evCreator := fixtures.User(t, e.db, "ev-creator", user.RoleOrganizer)
 
-	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "GB", "d", nil, "", nil, nil, []string{gbManager.ID}, 0, nil, "")
+	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "GB", "d", nil, "", nil, nil, []string{gbManager.ID}, decimal.Zero, nil, "")
 	require.NoError(t, err)
 	_, err = evSvc.CreateEvent(fixtures.AuthContext(evCreator), "E1", "d", "", "",
 		userT0, userT0.Add(time.Hour), nil, nil, false, nil, []*event.EventItem{}, nil)
@@ -230,7 +231,7 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	assert.True(t, flag(gbManager), "manager of a group buy")
 	assert.True(t, flag(evManager), "manager of an event")
 
-	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", 0, nil, "", nil, nil, []string{creator.ID}, 0, nil, "")
+	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", 0, nil, "", nil, nil, []string{creator.ID}, decimal.Zero, nil, "")
 	require.NoError(t, err)
 	assert.False(t, flag(gbManager), "a removed manager no longer counts")
 

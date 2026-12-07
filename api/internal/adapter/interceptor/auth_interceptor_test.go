@@ -128,7 +128,7 @@ func (e *testEnv) listGroupBuys(c creds) result {
 }
 
 func (e *testEnv) createGroupBuy(c creds) (*v1.GroupBuy, result) {
-	req := connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "Spring order"})
+	req := connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "Spring order", ExchangeRate: "0.23"})
 	c.apply(req.Header())
 	resp, err := e.gb.CreateGroupBuy(context.Background(), req)
 	if err != nil {

@@ -91,7 +91,7 @@
                     <span class="text-xl font-bold text-blue-400"
                       >NT$ {{ product.priceFinal }}</span
                     >
-                    @if (product.priceOriginal > 0 && product.exchangeRate !== 1) {
+                    @if (showsOriginalPrice(product, project)) {
                       <span class="text-xs text-gray-400">
                         from {{ project.sourceCurrency || 'JPY' | currencySymbol }}
                         {{ product.priceOriginal }}

@@ -81,7 +81,12 @@ export class PriceTemplateComponent {
         digit: Number(roundingDigit),
       });
 
-      await this.groupBuyService.createPriceTemplate(name, sourceCurrency, exchangeRate, rounding);
+      await this.groupBuyService.createPriceTemplate(
+        name,
+        sourceCurrency,
+        String(exchangeRate),
+        rounding,
+      );
 
       this.form.reset({
         name: '',

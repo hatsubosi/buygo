@@ -388,8 +388,9 @@ export class GroupBuyFormComponent {
         description: p.description,
         imageUrl: p.imageUrl,
         maxQuantity: p.maxQuantity,
-        priceOriginal: BigInt(p.priceOriginal),
-        exchangeRate: Number(p.exchangeRate ?? GroupBuyFormComponent.DEFAULT_EXCHANGE_RATE),
+        priceOriginal: String(p.priceOriginal),
+        // Empty: the product uses the group buy's rate.
+        exchangeRate: p.exchangeRate == null ? '' : String(p.exchangeRate),
         specs,
       });
     });
@@ -426,7 +427,7 @@ export class GroupBuyFormComponent {
           deadline,
           shippingConfigsList,
           managerIds,
-          Number(val.exchangeRate ?? GroupBuyFormComponent.DEFAULT_EXCHANGE_RATE),
+          String(val.exchangeRate ?? GroupBuyFormComponent.DEFAULT_EXCHANGE_RATE),
           roundingConfig,
           val.sourceCurrency,
         );
@@ -450,7 +451,7 @@ export class GroupBuyFormComponent {
         deadline,
         shippingConfigsList,
         managerIds,
-        Number(val.exchangeRate ?? GroupBuyFormComponent.DEFAULT_EXCHANGE_RATE),
+        String(val.exchangeRate ?? GroupBuyFormComponent.DEFAULT_EXCHANGE_RATE),
         roundingConfig,
         val.sourceCurrency,
       );

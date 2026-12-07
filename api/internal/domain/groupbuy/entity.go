@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -23,7 +25,7 @@ type GroupBuy struct {
 	Description  string
 	CoverImage   string
 	Status       GroupBuyStatus
-	ExchangeRate float64
+	ExchangeRate decimal.Decimal // the quoted rate
 	Rounding     *RoundingConfig
 	CreatorID    string
 	Creator      *user.User
@@ -44,11 +46,11 @@ type Product struct {
 	Name          string
 	Description   string
 	ImageURL      string
-	PriceOriginal int64
-	ExchangeRate  float64
+	PriceOriginal decimal.Decimal
+	ExchangeRate  *decimal.Decimal // nil: the group buy's rate
 	PriceFinal    int64
 	MaxQuantity   int32
-	Rounding      *RoundingConfig
+	Rounding      *RoundingConfig // nil: the group buy's rounding
 	Specs         []*ProductSpec
 }
 

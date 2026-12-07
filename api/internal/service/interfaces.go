@@ -4,31 +4,31 @@ import (
 	"context"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
 // GroupBuyServiceInterface defines the contract for group buy operations.
 type GroupBuyServiceInterface interface {
-	CreateGroupBuy(ctx context.Context, title, description string, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate float64, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error)
+	CreateGroupBuy(ctx context.Context, title, description string, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate decimal.Decimal, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error)
 	GetGroupBuy(ctx context.Context, id string) (*groupbuy.GroupBuy, error)
 	ListGroupBuys(ctx context.Context, limit, offset int) ([]*groupbuy.GroupBuy, error)
 	ListManagerGroupBuys(ctx context.Context, limit, offset int) ([]*groupbuy.GroupBuy, error)
-	UpdateGroupBuy(ctx context.Context, id string, title, desc string, status groupbuy.GroupBuyStatus, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate float64, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error)
+	UpdateGroupBuy(ctx context.Context, id string, title, desc string, status groupbuy.GroupBuyStatus, products []*groupbuy.Product, coverImage string, deadline *time.Time, shippingConfigs []*groupbuy.ShippingConfig, managerIDs []string, exchangeRate decimal.Decimal, rounding *groupbuy.RoundingConfig, sourceCurrency string) (*groupbuy.GroupBuy, error)
 
-	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal int64, exchangeRate float64, specs []string) (*groupbuy.Product, error)
+	AddProduct(ctx context.Context, groupBuyID string, name string, priceOriginal decimal.Decimal, exchangeRate *decimal.Decimal, specs []string) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, groupBuyID, productID string) error
 
 	CreateCategory(ctx context.Context, name string, specNames []string) (*groupbuy.Category, error)
 	ListCategories(ctx context.Context) ([]*groupbuy.Category, error)
 
-	CreatePriceTemplate(ctx context.Context, name, sourceCurrency string, rate float64, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error)
+	CreatePriceTemplate(ctx context.Context, name, sourceCurrency string, rate decimal.Decimal, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error)
 	ListPriceTemplates(ctx context.Context) ([]*groupbuy.PriceTemplate, error)
 	GetPriceTemplate(ctx context.Context, id string) (*groupbuy.PriceTemplate, error)
-	UpdatePriceTemplate(ctx context.Context, id, name, sourceCurrency string, rate float64, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error)
+	UpdatePriceTemplate(ctx context.Context, id, name, sourceCurrency string, rate decimal.Decimal, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error)
 	DeletePriceTemplate(ctx context.Context, id string) error
-
-	CalculateFinalPrice(original int64, rate float64, rounding *groupbuy.RoundingConfig) int64
 }
 
 // EventServiceInterface defines the contract for event operations.

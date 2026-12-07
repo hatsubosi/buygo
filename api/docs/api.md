@@ -419,8 +419,8 @@ Derived state of an order or registration. Never stored.
 | ----- | ---- | ----- | ----------- |
 | group_buy_id | [string](#string) |  |  |
 | name | [string](#string) |  |  |
-| price_original | [int64](#int64) |  |  |
-| exchange_rate | [double](#double) |  |  |
+| price_original | [string](#string) |  | Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. &#34;300.50&#34;). |
+| exchange_rate | [string](#string) |  | The product&#39;s own exchange rate (decimal string); empty: the group buy&#39;s. |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 | specs | [string](#string) | repeated | Spec name strings to create as ProductSpec entries. |
 
@@ -507,7 +507,7 @@ Category is a product category template with predefined spec names.
 | deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | shipping_configs | [ShippingConfig](#buygo-v1-ShippingConfig) | repeated |  |
 | manager_ids | [string](#string) | repeated |  |
-| exchange_rate | [double](#double) |  |  |
+| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 | source_currency | [string](#string) |  |  |
 
@@ -541,7 +541,7 @@ Category is a product category template with predefined spec names.
 | ----- | ---- | ----- | ----------- |
 | name | [string](#string) |  |  |
 | source_currency | [string](#string) |  |  |
-| exchange_rate | [double](#double) |  |  |
+| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 
 
@@ -668,7 +668,7 @@ GroupBuy represents a group buying project.
 | description | [string](#string) |  |  |
 | cover_image_url | [string](#string) |  |  |
 | status | [GroupBuyStatus](#buygo-v1-GroupBuyStatus) |  |  |
-| exchange_rate | [double](#double) |  | Exchange rate from source currency to target currency. |
+| exchange_rate | [string](#string) |  | Quoted exchange rate from the source currency to TWD. Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 | source_currency | [string](#string) |  | Source currency code (e.g. &#34;JPY&#34;, &#34;USD&#34;). |
 | created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
@@ -807,7 +807,7 @@ PriceTemplate is a reusable pricing configuration for group buys.
 | id | [string](#string) |  |  |
 | name | [string](#string) |  |  |
 | source_currency | [string](#string) |  |  |
-| exchange_rate | [double](#double) |  |  |
+| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;). |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 
 
@@ -828,8 +828,8 @@ Product represents a purchasable item within a group buy.
 | name | [string](#string) |  |  |
 | description | [string](#string) |  |  |
 | image_url | [string](#string) |  |  |
-| price_original | [int64](#int64) |  | Original price in source currency (smallest unit). |
-| exchange_rate | [double](#double) |  |  |
+| price_original | [string](#string) |  | Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. &#34;300.50&#34;). |
+| exchange_rate | [string](#string) |  | The product&#39;s own exchange rate (decimal string); empty: the group buy&#39;s. |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 | price_final | [int64](#int64) |  | Final price after currency conversion and rounding (calculated server-side). |
 | max_quantity | [int32](#int32) |  | Total available quantity (0 = unlimited). |
@@ -905,7 +905,7 @@ ShippingConfig defines a shipping option with its pricing.
 | products | [Product](#buygo-v1-Product) | repeated |  |
 | cover_image_url | [string](#string) |  |  |
 | deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| exchange_rate | [double](#double) |  |  |
+| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;); empty: unchanged. |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 | source_currency | [string](#string) |  |  |
 | shipping_configs | [ShippingConfig](#buygo-v1-ShippingConfig) | repeated |  |
@@ -942,7 +942,7 @@ ShippingConfig defines a shipping option with its pricing.
 | template_id | [string](#string) |  |  |
 | name | [string](#string) |  |  |
 | source_currency | [string](#string) |  |  |
-| exchange_rate | [double](#double) |  |  |
+| exchange_rate | [string](#string) |  | Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. &#34;0.23&#34;); empty: unchanged. |
 | rounding_config | [RoundingConfig](#buygo-v1-RoundingConfig) |  |  |
 
 

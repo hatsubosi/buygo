@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"sync"
 	"testing"
 	"time"
@@ -54,9 +55,9 @@ func TestRule_AU08_SuspendedUserIsRejectedEverywhere(t *testing.T) {
 	other := fixtures.User(t, e.db, "buyer-2", user.RoleUser)
 
 	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db))
-	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "Spring order", "", nil, "", nil, nil, nil, 0, nil, "")
+	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), "Spring order", "", nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	require.NoError(t, err)
-	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", groupbuy.GroupBuyStatusActive, nil, "", nil, nil, nil, 0, nil, "")
+	_, err = gbSvc.UpdateGroupBuy(fixtures.AuthContext(creator), gb.ID, "", "", groupbuy.GroupBuyStatusActive, nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	require.NoError(t, err)
 	orderID := fixtures.Order(t, e.db, "order-1", gb.ID, buyer.ID)
 
@@ -234,8 +235,8 @@ func TestRule_SA01_ListAndSearchUsers(t *testing.T) {
 	// bob lists himself as manager of his own event too (not counted).
 	gbRepo := postgres.NewGroupBuyRepository(e.db)
 	evRepo := postgres.NewEventRepository(e.db)
-	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb-a"), Title: "A", Status: groupbuy.GroupBuyStatusActive, CreatorID: alice.ID, CreatedAt: userT0}))
-	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb-b"), Title: "B", Status: groupbuy.GroupBuyStatusActive, CreatorID: bob.ID, ManagerIDs: []string{alice.ID}, CreatedAt: userT0}))
+	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb-a"), Title: "A", Status: groupbuy.GroupBuyStatusActive, CreatorID: alice.ID, CreatedAt: userT0}))
+	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb-b"), Title: "B", Status: groupbuy.GroupBuyStatusActive, CreatorID: bob.ID, ManagerIDs: []string{alice.ID}, CreatedAt: userT0}))
 	require.NoError(t, evRepo.Create(context.Background(), &event.Event{ID: fixtures.ID("ev-a"), Title: "EA", CreatorID: alice.ID, StartTime: userT0, EndTime: userT0, CreatedAt: userT0}))
 	require.NoError(t, evRepo.Create(context.Background(), &event.Event{ID: fixtures.ID("ev-c"), Title: "EC", CreatorID: carol.ID, ManagerIDs: []string{alice.ID, carol.ID}, StartTime: userT0, EndTime: userT0, CreatedAt: userT0}))
 

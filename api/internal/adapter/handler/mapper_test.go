@@ -7,7 +7,9 @@ import (
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestToProtoUserRef(t *testing.T) {
@@ -37,7 +39,7 @@ func TestToProtoGroupBuy(t *testing.T) {
 		Status:         groupbuy.GroupBuyStatusActive,
 		CreatedAt:      now,
 		Deadline:       &deadline,
-		ExchangeRate:   0.25,
+		ExchangeRate:   decimal.RequireFromString("0.25"),
 		Rounding:       &groupbuy.RoundingConfig{Method: 2, Digit: 1},
 		SourceCurrency: "JPY",
 		ShippingConfigs: []*groupbuy.ShippingConfig{
@@ -51,7 +53,7 @@ func TestToProtoGroupBuy(t *testing.T) {
 	assert.Equal(t, "Desc", proto.Description)
 	assert.Equal(t, "http://cover.jpg", proto.CoverImageUrl)
 	assert.Equal(t, v1.GroupBuyStatus(groupbuy.GroupBuyStatusActive), proto.Status)
-	assert.Equal(t, 0.25, proto.ExchangeRate)
+	assert.Equal(t, "0.25", proto.ExchangeRate)
 	assert.Equal(t, "JPY", proto.SourceCurrency)
 	assert.NotNil(t, proto.Deadline)
 	assert.NotNil(t, proto.RoundingConfig)
@@ -81,8 +83,8 @@ func TestToProtoProduct(t *testing.T) {
 		Name:          "Gadget",
 		Description:   "Cool gadget",
 		ImageURL:      "http://img.jpg",
-		PriceOriginal: 1000,
-		ExchangeRate:  0.25,
+		PriceOriginal: decimal.RequireFromString("1000"),
+		ExchangeRate:  decPtr("0.25"),
 		Rounding:      &groupbuy.RoundingConfig{Method: 1, Digit: 0},
 		PriceFinal:    250,
 		MaxQuantity:   10,
@@ -95,7 +97,7 @@ func TestToProtoProduct(t *testing.T) {
 	proto := toProtoProduct(p)
 	assert.Equal(t, "prod-1", proto.Id)
 	assert.Equal(t, "Gadget", proto.Name)
-	assert.Equal(t, int64(1000), proto.PriceOriginal)
+	assert.Equal(t, "1000", proto.PriceOriginal)
 	assert.Equal(t, int64(250), proto.PriceFinal)
 	assert.Len(t, proto.Specs, 2)
 	assert.Equal(t, "Large", proto.Specs[0].Name)
@@ -129,8 +131,8 @@ func TestFromProtoProduct(t *testing.T) {
 		Id:            "prod-1",
 		GroupBuyId:    "gb-1",
 		Name:          "Widget",
-		PriceOriginal: 500,
-		ExchangeRate:  0.3,
+		PriceOriginal: "500",
+		ExchangeRate:  "0.3",
 		RoundingConfig: &v1.RoundingConfig{
 			Method: v1.RoundingMethod(2),
 			Digit:  1,
@@ -140,17 +142,20 @@ func TestFromProtoProduct(t *testing.T) {
 		},
 	}
 
-	domain := fromProtoProduct(proto)
+	domain, err := fromProtoProduct(proto)
+	require.NoError(t, err)
 	assert.Equal(t, "prod-1", domain.ID)
 	assert.Equal(t, "Widget", domain.Name)
-	assert.Equal(t, int64(500), domain.PriceOriginal)
+	assert.True(t, decimal.NewFromInt(500).Equal(domain.PriceOriginal))
 	assert.NotNil(t, domain.Rounding)
 	assert.Equal(t, groupbuy.RoundingMethodCeil, domain.Rounding.Method)
 	assert.Len(t, domain.Specs, 1)
 }
 
 func TestFromProtoProduct_Nil(t *testing.T) {
-	assert.Nil(t, fromProtoProduct(nil))
+	p, err := fromProtoProduct(nil)
+	require.NoError(t, err)
+	assert.Nil(t, p)
 }
 
 func TestFromProtoShippingConfig(t *testing.T) {
@@ -178,8 +183,8 @@ func TestToProtoProducts_And_Category_PriceTemplate(t *testing.T) {
 			ID:            "p-1",
 			GroupBuyID:    "gb-1",
 			Name:          "P1",
-			PriceOriginal: 100,
-			ExchangeRate:  0.3,
+			PriceOriginal: decimal.RequireFromString("100"),
+			ExchangeRate:  decPtr("0.3"),
 			PriceFinal:    30,
 			Specs:         []*groupbuy.ProductSpec{{ID: "s-1", Name: "S1"}},
 		},
@@ -205,7 +210,7 @@ func TestToProtoProducts_And_Category_PriceTemplate(t *testing.T) {
 		ID:             "tpl-1",
 		Name:           "JP Template",
 		SourceCurrency: "JPY",
-		ExchangeRate:   0.22,
+		ExchangeRate:   decimal.RequireFromString("0.22"),
 		Rounding:       &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0},
 	})
 	assert.Equal(t, "tpl-1", pt.Id)

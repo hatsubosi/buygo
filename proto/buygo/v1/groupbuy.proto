@@ -123,8 +123,9 @@ message GroupBuy {
   string cover_image_url = 4;
   GroupBuyStatus status = 5;
 
-  // Exchange rate from source currency to target currency.
-  double exchange_rate = 13;
+  // Quoted exchange rate from the source currency to TWD.
+  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+  string exchange_rate = 13;
   RoundingConfig rounding_config = 14;
   // Source currency code (e.g. "JPY", "USD").
   string source_currency = 15;
@@ -149,9 +150,10 @@ message Product {
   string description = 4;
   string image_url = 5;
 
-  // Original price in source currency (smallest unit).
-  int64 price_original = 6;
-  double exchange_rate = 7;
+  // Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. "300.50").
+  string price_original = 6;
+  // The product's own exchange rate (decimal string); empty: the group buy's.
+  string exchange_rate = 7;
   RoundingConfig rounding_config = 8;
   // Final price after currency conversion and rounding (calculated server-side).
   int64 price_final = 9;
@@ -174,7 +176,8 @@ message PriceTemplate {
   string id = 1;
   string name = 2;
   string source_currency = 3;
-  double exchange_rate = 4;
+  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+  string exchange_rate = 4;
   RoundingConfig rounding_config = 5;
 }
 
@@ -195,7 +198,8 @@ message CreateGroupBuyRequest {
   google.protobuf.Timestamp deadline = 6;
   repeated ShippingConfig shipping_configs = 7;
   repeated string manager_ids = 8;
-  double exchange_rate = 9;
+  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+  string exchange_rate = 9;
   RoundingConfig rounding_config = 10;
   string source_currency = 11;
 }
@@ -231,7 +235,8 @@ message UpdateGroupBuyRequest {
   repeated Product products = 5;
   string cover_image_url = 6;
   google.protobuf.Timestamp deadline = 7;
-  double exchange_rate = 12;
+  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23"); empty: unchanged.
+  string exchange_rate = 12;
   RoundingConfig rounding_config = 13;
   string source_currency = 14;
   reserved 8; // payment_methods
@@ -247,8 +252,10 @@ message UpdateGroupBuyResponse {
 message AddProductRequest {
   string group_buy_id = 1;
   string name = 2;
-  int64 price_original = 3;
-  double exchange_rate = 4;
+  // Original price in the source currency: decimal string, up to 10 integer digits and 2 decimals (e.g. "300.50").
+  string price_original = 3;
+  // The product's own exchange rate (decimal string); empty: the group buy's.
+  string exchange_rate = 4;
   RoundingConfig rounding_config = 5;
   // Spec name strings to create as ProductSpec entries.
   repeated string specs = 6;
@@ -296,7 +303,8 @@ message ListManagerGroupBuysResponse {
 message CreatePriceTemplateRequest {
   string name = 1;
   string source_currency = 2;
-  double exchange_rate = 3;
+  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23").
+  string exchange_rate = 3;
   RoundingConfig rounding_config = 4;
 }
 
@@ -322,7 +330,8 @@ message UpdatePriceTemplateRequest {
   string template_id = 1;
   string name = 2;
   string source_currency = 3;
-  double exchange_rate = 4;
+  // Decimal string, up to 6 integer digits and 6 decimals, greater than 0 (e.g. "0.23"); empty: unchanged.
+  string exchange_rate = 4;
   RoundingConfig rounding_config = 5;
 }
 

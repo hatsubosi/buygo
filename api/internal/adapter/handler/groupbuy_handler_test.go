@@ -27,14 +27,15 @@ func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {
 	deadline := time.Now().Add(24 * time.Hour)
 
 	req := &v1.CreateGroupBuyRequest{
-		Title:       "Test Group Buy",
-		Description: "A test group buy",
-		Deadline:    timestamppb.New(deadline),
+		Title:        "Test Group Buy",
+		ExchangeRate: "0.23",
+		Description:  "A test group buy",
+		Deadline:     timestamppb.New(deadline),
 		Products: []*v1.Product{
 			{
 				Name:          "Product 1",
 				Description:   "Desc 1",
-				PriceOriginal: 100,
+				PriceOriginal: "100",
 			},
 		},
 		ManagerIds: []string{fixtures.ID("manager-1")},
@@ -58,7 +59,8 @@ func TestGroupBuyHandler_GetGroupBuy(t *testing.T) {
 
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
-		Title: "Test GB",
+		Title:        "Test GB",
+		ExchangeRate: "0.23",
 	}))
 
 	gbID := createResp.Msg.GroupBuy.Id
@@ -83,7 +85,8 @@ func TestGroupBuyHandler_AddProduct(t *testing.T) {
 
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
-		Title: "Test GB",
+		Title:        "Test GB",
+		ExchangeRate: "0.23",
 	}))
 
 	gbID := createResp.Msg.GroupBuy.Id
@@ -91,7 +94,7 @@ func TestGroupBuyHandler_AddProduct(t *testing.T) {
 	_, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{
 		GroupBuyId:    gbID,
 		Name:          "New Product",
-		PriceOriginal: 200,
+		PriceOriginal: "200",
 	}))
 	if err != nil {
 		t.Fatalf("AddProduct error: %v", err)
@@ -121,8 +124,9 @@ func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
 
 	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.RoleOrganizer))
 	h.CreateGroupBuy(managerCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
-		Title:      "GB 1",
-		ManagerIds: []string{fixtures.ID("manager-1")},
+		Title:        "GB 1",
+		ExchangeRate: "0.23",
+		ManagerIds:   []string{fixtures.ID("manager-1")},
 	}))
 
 	resp, err := h.ListManagerGroupBuys(managerCtx, connect.NewRequest(&v1.ListManagerGroupBuysRequest{
@@ -195,7 +199,7 @@ func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 	createResp, err := h.CreatePriceTemplate(ctx, connect.NewRequest(&v1.CreatePriceTemplateRequest{
 		Name:           "JPY Template",
 		SourceCurrency: "JPY",
-		ExchangeRate:   0.22,
+		ExchangeRate:   "0.22",
 		RoundingConfig: &v1.RoundingConfig{
 			Method: v1.RoundingMethod_ROUNDING_METHOD_ROUND,
 			Digit:  0,
@@ -234,7 +238,7 @@ func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 		TemplateId:     ptID,
 		Name:           "USD Template",
 		SourceCurrency: "USD",
-		ExchangeRate:   31.5,
+		ExchangeRate:   "31.5",
 	}))
 	if err != nil {
 		t.Fatalf("UpdatePriceTemplate error: %v", err)
@@ -268,8 +272,8 @@ func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
 	h := NewGroupBuyHandler(svc)
 
 	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
-	resp1, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 1"}))
-	resp2, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 2"}))
+	resp1, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 1", ExchangeRate: "0.23"}))
+	resp2, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 2", ExchangeRate: "0.23"}))
 
 	// Activate both so they appear in public list
 	_, _ = h.UpdateGroupBuy(ctx, connect.NewRequest(&v1.UpdateGroupBuyRequest{

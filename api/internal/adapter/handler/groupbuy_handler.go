@@ -9,6 +9,7 @@ import (
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -56,12 +57,19 @@ func (h *GroupBuyHandler) CreateGroupBuy(ctx context.Context, req *connect.Reque
 	for _, sc := range req.Msg.ShippingConfigs {
 		shippingConfigs = append(shippingConfigs, fromProtoShippingConfig(sc))
 	}
-	products := make([]*groupbuy.Product, 0, len(req.Msg.Products))
-	for _, p := range req.Msg.Products {
-		products = append(products, fromProtoProduct(p))
+	products, err := fromProtoProducts(req.Msg.Products)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	rate, err := money.ParseRate("exchange_rate", req.Msg.ExchangeRate)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	if err := checkOptionalCurrency(req.Msg.SourceCurrency); err != nil {
+		return nil, mapError(err)
 	}
 
-	gb, err := h.svc.CreateGroupBuy(ctx, req.Msg.Title, req.Msg.Description, products, req.Msg.CoverImageUrl, deadline, shippingConfigs, req.Msg.ManagerIds, req.Msg.ExchangeRate, rounding, req.Msg.SourceCurrency)
+	gb, err := h.svc.CreateGroupBuy(ctx, req.Msg.Title, req.Msg.Description, products, req.Msg.CoverImageUrl, deadline, shippingConfigs, req.Msg.ManagerIds, rate, rounding, req.Msg.SourceCurrency)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -173,9 +181,9 @@ func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Reque
 	// Use make to ensure non-nil slices, allowing empty lists to clear data
 	status := groupbuy.GroupBuyStatus(req.Msg.Status)
 
-	products := make([]*groupbuy.Product, 0, len(req.Msg.Products))
-	for _, p := range req.Msg.Products {
-		products = append(products, fromProtoProduct(p))
+	products, err := fromProtoProducts(req.Msg.Products)
+	if err != nil {
+		return nil, mapError(err)
 	}
 
 	var deadline *time.Time
@@ -190,8 +198,15 @@ func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Reque
 	}
 
 	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
+	rate, err := optionalRate(req.Msg.ExchangeRate)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	if err := checkOptionalCurrency(req.Msg.SourceCurrency); err != nil {
+		return nil, mapError(err)
+	}
 
-	gb, err := h.svc.UpdateGroupBuy(ctx, req.Msg.GroupBuyId, req.Msg.Title, req.Msg.Description, status, products, req.Msg.CoverImageUrl, deadline, shippingConfigs, req.Msg.ManagerIds, req.Msg.ExchangeRate, rounding, req.Msg.SourceCurrency)
+	gb, err := h.svc.UpdateGroupBuy(ctx, req.Msg.GroupBuyId, req.Msg.Title, req.Msg.Description, status, products, req.Msg.CoverImageUrl, deadline, shippingConfigs, req.Msg.ManagerIds, rate, rounding, req.Msg.SourceCurrency)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -205,7 +220,15 @@ func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v
 	if err := checkID(req.Msg.GroupBuyId); err != nil {
 		return nil, err
 	}
-	p, err := h.svc.AddProduct(ctx, req.Msg.GroupBuyId, req.Msg.Name, req.Msg.PriceOriginal, req.Msg.ExchangeRate, req.Msg.Specs)
+	price, err := money.ParsePrice("price_original", req.Msg.PriceOriginal)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	rate, err := money.ParseOptionalRate("exchange_rate", req.Msg.ExchangeRate)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	p, err := h.svc.AddProduct(ctx, req.Msg.GroupBuyId, req.Msg.Name, price, rate, req.Msg.Specs)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -257,12 +280,13 @@ func (h *GroupBuyHandler) CreatePriceTemplate(ctx context.Context, req *connect.
 	if err := validateMaxLength(req.Msg.Name, "name", 100); err != nil {
 		return nil, err
 	}
-	if err := validatePositiveFloat64(req.Msg.ExchangeRate, "exchange_rate"); err != nil {
-		return nil, err
+	rate, err := money.ParseRate("exchange_rate", req.Msg.ExchangeRate)
+	if err != nil {
+		return nil, mapError(err)
 	}
 	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
 
-	pt, err := h.svc.CreatePriceTemplate(ctx, req.Msg.Name, req.Msg.SourceCurrency, req.Msg.ExchangeRate, rounding)
+	pt, err := h.svc.CreatePriceTemplate(ctx, req.Msg.Name, req.Msg.SourceCurrency, rate, rounding)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -307,8 +331,12 @@ func (h *GroupBuyHandler) UpdatePriceTemplate(ctx context.Context, req *connect.
 		return nil, err
 	}
 	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
+	rate, err := optionalRate(req.Msg.ExchangeRate)
+	if err != nil {
+		return nil, mapError(err)
+	}
 
-	pt, err := h.svc.UpdatePriceTemplate(ctx, req.Msg.TemplateId, req.Msg.Name, req.Msg.SourceCurrency, req.Msg.ExchangeRate, rounding)
+	pt, err := h.svc.UpdatePriceTemplate(ctx, req.Msg.TemplateId, req.Msg.Name, req.Msg.SourceCurrency, rate, rounding)
 	if err != nil {
 		return nil, mapError(err)
 	}

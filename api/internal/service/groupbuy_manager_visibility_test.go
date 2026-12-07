@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"github.com/shopspring/decimal"
 	"testing"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
@@ -18,7 +19,7 @@ func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.
 	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-2", user.RoleOrganizer))
 
-	gb, err := svc.CreateGroupBuy(creatorCtx, "GB", "desc", nil, "", nil, nil, nil, 0, nil, "")
+	gb, err := svc.CreateGroupBuy(creatorCtx, "GB", "desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	if err != nil {
 		t.Fatalf("CreateGroupBuy error: %v", err)
 	}
@@ -33,7 +34,7 @@ func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.
 	}
 
 	// Creator assigns manager-2.
-	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{fixtures.ID("creator-1"), fixtures.ID("manager-2")}, 0, nil, "")
+	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{fixtures.ID("creator-1"), fixtures.ID("manager-2")}, decimal.Zero, nil, "")
 	if err != nil {
 		t.Fatalf("UpdateGroupBuy assign manager error: %v", err)
 	}
@@ -47,7 +48,7 @@ func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.
 	}
 
 	// Creator removes manager-2 again.
-	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{fixtures.ID("creator-1")}, 0, nil, "")
+	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{fixtures.ID("creator-1")}, decimal.Zero, nil, "")
 	if err != nil {
 		t.Fatalf("UpdateGroupBuy remove manager error: %v", err)
 	}

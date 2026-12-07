@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
@@ -10,7 +12,7 @@ type PriceTemplate struct {
 	ID             string `gorm:"primaryKey"`
 	Name           string
 	SourceCurrency string
-	ExchangeRate   float64
+	ExchangeRate   decimal.Decimal
 	RoundingMethod int
 	RoundingDigit  int
 	CreatedAt      time.Time

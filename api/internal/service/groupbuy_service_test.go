@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"github.com/shopspring/decimal"
 	"testing"
 	"time"
 
@@ -28,33 +29,33 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 
 	// 1. Create GroupBuy
 	// Anon -> Fail
-	_, err := svc.CreateGroupBuy(anonCtx, "Title", "Desc", nil, "", nil, nil, nil, 0, nil, "")
+	_, err := svc.CreateGroupBuy(anonCtx, "Title", "Desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	if !errors.Is(err, service.ErrUnauthorized) {
 		t.Errorf("Anon should not create project, got %v", err)
 	}
 
 	// User -> Fail
-	_, err = svc.CreateGroupBuy(userCtx, "Title", "Desc", nil, "", nil, nil, nil, 0, nil, "")
+	_, err = svc.CreateGroupBuy(userCtx, "Title", "Desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Regular User should not create project, got %v", err)
 	}
 
 	// Creator -> Success
-	gb, err := svc.CreateGroupBuy(creatorCtx, "My GroupBuy", "Desc", nil, "", nil, nil, nil, 0, nil, "")
+	gb, err := svc.CreateGroupBuy(creatorCtx, "My GroupBuy", "Desc", nil, "", nil, nil, nil, decimal.Zero, nil, "")
 	if err != nil {
 		t.Fatalf("Creator should create project, got %v", err)
 	}
 
 	// 2. Update GroupBuy
 	// Non-Manager User -> Fail (retained from original, as the provided snippet didn't explicitly remove it)
-	_, err = svc.UpdateGroupBuy(userCtx, gb.ID, "Updated Title", "Updated Desc", groupbuy.GroupBuyStatusActive, nil, "http://new.jpg", nil, nil, nil, 0, nil, "")
+	_, err = svc.UpdateGroupBuy(userCtx, gb.ID, "Updated Title", "Updated Desc", groupbuy.GroupBuyStatusActive, nil, "http://new.jpg", nil, nil, nil, decimal.Zero, nil, "")
 	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Non-Manager should not update project, got %v", err)
 	}
 
 	// Update (from provided snippet)
 	now := time.Now()
-	gbUpdated, err := svc.UpdateGroupBuy(creatorCtx, gb.ID, "New Title", "New Desc", groupbuy.GroupBuyStatusActive, nil, "http://new.com", &now, nil, nil, 0, nil, "")
+	gbUpdated, err := svc.UpdateGroupBuy(creatorCtx, gb.ID, "New Title", "New Desc", groupbuy.GroupBuyStatusActive, nil, "http://new.com", &now, nil, nil, decimal.Zero, nil, "")
 	assert.NoError(t, err)
 	assert.Equal(t, "New Title", gbUpdated.Title)
 	assert.Equal(t, groupbuy.GroupBuyStatusActive, gbUpdated.Status)
@@ -63,11 +64,11 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 	// Update with products (from provided snippet)
 	prod := &groupbuy.Product{
 		Name:          "Prod 1",
-		PriceOriginal: 100,
-		ExchangeRate:  0.25,
+		PriceOriginal: dec("100"),
+		ExchangeRate:  ptr(dec("0.25")),
 		MaxQuantity:   10,
 	}
-	gbUpdated, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", groupbuy.GroupBuyStatusActive, []*groupbuy.Product{prod}, "", nil, nil, nil, 0, nil, "")
+	gbUpdated, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", groupbuy.GroupBuyStatusActive, []*groupbuy.Product{prod}, "", nil, nil, nil, decimal.Zero, nil, "")
 	if err != nil {
 		t.Errorf("Creator/Manager should update project, got %v", err)
 	}
@@ -93,13 +94,13 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 
 	// Setup Data
 	// P1: User1, Active
-	gb1 := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb1"), Title: "GB1", Status: groupbuy.GroupBuyStatusActive, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
+	gb1 := &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb1"), Title: "GB1", Status: groupbuy.GroupBuyStatusActive, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, gb1)
 	// P2: User1, Draft
-	gb2 := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb2"), Title: "GB2", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
+	gb2 := &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb2"), Title: "GB2", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, gb2)
 	// P3: User2, Draft
-	gb3 := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb3"), Title: "GB3", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-2"), ManagerIDs: []string{fixtures.ID("user-2")}}
+	gb3 := &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb3"), Title: "GB3", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-2"), ManagerIDs: []string{fixtures.ID("user-2")}}
 	repo.Create(adminCtx, gb3)
 
 	// 1. Public List: Should only see Active (GB1)

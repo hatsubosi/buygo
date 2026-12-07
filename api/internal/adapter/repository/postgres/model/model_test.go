@@ -7,6 +7,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -62,7 +63,7 @@ func TestGroupBuyModel_Conversion(t *testing.T) {
 		Description:    "Desc",
 		CoverImage:     "http://cover",
 		Status:         groupbuy.GroupBuyStatusActive,
-		ExchangeRate:   31.5,
+		ExchangeRate:   decimal.RequireFromString("31.5"),
 		SourceCurrency: "USD",
 		CreatedAt:      now,
 		Deadline:       &deadline,
@@ -127,7 +128,7 @@ func TestProductModel_Conversion(t *testing.T) {
 		ID:            "p1",
 		GroupBuyID:    "gb1",
 		Name:          "Product 1",
-		PriceOriginal: 1000,
+		PriceOriginal: decimal.RequireFromString("1000"),
 		PriceFinal:    31500,
 		Specs: []*groupbuy.ProductSpec{
 			{ID: "spec1", Name: "Spec 1"},
@@ -162,16 +163,17 @@ func TestProductModel_InheritedRateAndRoundingAreNull(t *testing.T) {
 	assert.Nil(t, back.Rounding)
 
 	m = FromDomainProduct(&groupbuy.Product{
-		ExchangeRate: 0.25,
+		ExchangeRate: decPtr("0.25"),
 		Rounding:     &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1},
 	})
 	require.NotNil(t, m.ExchangeRate)
-	assert.Equal(t, 0.25, *m.ExchangeRate)
+	assert.True(t, decimal.RequireFromString("0.25").Equal(*m.ExchangeRate))
 	require.NotNil(t, m.RoundingMethod)
 	assert.Equal(t, "ceil", *m.RoundingMethod)
 	assert.Equal(t, 1, *m.RoundingDigit)
 	back = m.ToDomain()
-	assert.Equal(t, 0.25, back.ExchangeRate)
+	require.NotNil(t, back.ExchangeRate)
+	assert.True(t, decimal.RequireFromString("0.25").Equal(*back.ExchangeRate))
 	assert.Equal(t, &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}, back.Rounding)
 }
 
@@ -198,7 +200,7 @@ func TestPriceTemplateModel_Conversion(t *testing.T) {
 		ID:             "pt1",
 		Name:           "JPY Template",
 		SourceCurrency: "JPY",
-		ExchangeRate:   0.22,
+		ExchangeRate:   decimal.RequireFromString("0.22"),
 		Rounding:       &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound, Digit: 0},
 	}
 
@@ -230,7 +232,7 @@ func TestPriceTemplateModel_NilRounding(t *testing.T) {
 		ID:             "pt2",
 		Name:           "No Rounding",
 		SourceCurrency: "USD",
-		ExchangeRate:   31.5,
+		ExchangeRate:   decimal.RequireFromString("31.5"),
 	}
 	m := FromDomainPriceTemplate(pt)
 	assert.Equal(t, 0, m.RoundingMethod)
