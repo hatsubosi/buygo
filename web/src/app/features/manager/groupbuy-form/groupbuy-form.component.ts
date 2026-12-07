@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
 import {
   Component,
   inject,
@@ -25,10 +27,14 @@ import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import {
   Product,
+  ProductSchema,
   ProductSpec,
+  ProductSpecSchema,
   RoundingConfig,
+  RoundingConfigSchema,
   RoundingMethod,
   ShippingConfig,
+  ShippingConfigSchema,
   ShippingType,
   Category,
   PriceTemplate,
@@ -131,7 +137,7 @@ export class GroupBuyFormComponent {
         if (p && p.id === this.id()) {
           let deadlineStr = '';
           if (p.deadline) {
-            const d = p.deadline.toDate();
+            const d = timestampDate(p.deadline);
             // Format for datetime-local: YYYY-MM-DDThh:mm
             d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
             deadlineStr = d.toISOString().slice(0, 16);
@@ -224,7 +230,7 @@ export class GroupBuyFormComponent {
 
     const specsArray = this.currentProductForTemplate.get('specs') as FormArray;
     cat.specNames.forEach((name) => {
-      specsArray.push(this.createSpecGroup(new ProductSpec({ name })));
+      specsArray.push(this.createSpecGroup(create(ProductSpecSchema, { name })));
     });
 
     this.closeTemplateModal();
@@ -388,14 +394,16 @@ export class GroupBuyFormComponent {
 
     // Map Form Products to Proto Products
     const productsList: Product[] = products.map((p) => {
-      const specs = (p.specs ?? []).map((s) => new ProductSpec({ id: s.id, name: s.name }));
+      const specs = (p.specs ?? []).map((s) =>
+        create(ProductSpecSchema, { id: s.id, name: s.name }),
+      );
 
       // Calculate Final Price locally strictly? Or trust backend?
       // Trust backend mostly, but frontend form preview should match.
       // We only send exchangeRate/original, backend does calculation.
       // BUT if we want to display it correctly now, helper is enough.
 
-      return new Product({
+      return create(ProductSchema, {
         id: p.id,
         name: p.name,
         description: p.description,
@@ -407,14 +415,13 @@ export class GroupBuyFormComponent {
       });
     });
 
-    const shippingConfigsList: ShippingConfig[] = shippingConfigs.map(
-      (c) =>
-        new ShippingConfig({
-          id: c.id,
-          name: c.name,
-          type: Number(c.type) as ShippingType,
-          price: BigInt(c.price),
-        }),
+    const shippingConfigsList: ShippingConfig[] = shippingConfigs.map((c) =>
+      create(ShippingConfigSchema, {
+        id: c.id,
+        name: c.name,
+        type: Number(c.type) as ShippingType,
+        price: BigInt(c.price),
+      }),
     );
 
     if (this.isEditMode()) {
@@ -423,7 +430,7 @@ export class GroupBuyFormComponent {
         const deadline = val.deadline ? new Date(val.deadline) : undefined;
         const currentStatus = this.groupBuyService.currentGroupBuy()?.status || 1;
 
-        const roundingConfig = new RoundingConfig({
+        const roundingConfig = create(RoundingConfigSchema, {
           method: Number(
             val.roundingMethod ?? GroupBuyFormComponent.DEFAULT_ROUNDING_METHOD,
           ) as RoundingMethod,
@@ -449,7 +456,7 @@ export class GroupBuyFormComponent {
       // Create Mode
       const deadline = val.deadline ? new Date(val.deadline) : undefined;
 
-      const roundingConfig = new RoundingConfig({
+      const roundingConfig = create(RoundingConfigSchema, {
         method: Number(
           val.roundingMethod ?? GroupBuyFormComponent.DEFAULT_ROUNDING_METHOD,
         ) as RoundingMethod,

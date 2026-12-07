@@ -8,6 +8,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { ManagerSelectorComponent } from '../components/manager-selector/manager-selector.component';
@@ -104,8 +105,8 @@ export class EventFormComponent implements OnInit {
         description: event.description,
         location: event.location,
         coverImageUrl: event.coverImageUrl,
-        startTime: this.formatDate(event.startTime?.toDate()),
-        endTime: this.formatDate(event.endTime?.toDate()),
+        startTime: this.formatDate(event.startTime ? timestampDate(event.startTime) : undefined),
+        endTime: this.formatDate(event.endTime ? timestampDate(event.endTime) : undefined),
         allowModification: event.allowModification,
         managerIds: event.managers ? event.managers.map((u: any) => u.id) : [],
       });
@@ -131,8 +132,8 @@ export class EventFormComponent implements OnInit {
       price: [Number(item?.price) || 0],
       minParticipants: [item?.minParticipants || 0],
       maxParticipants: [item?.maxParticipants || 0],
-      startTime: [item?.startTime ? this.formatDate(item.startTime.toDate()) : ''],
-      endTime: [item?.endTime ? this.formatDate(item.endTime.toDate()) : ''],
+      startTime: [item?.startTime ? this.formatDate(timestampDate(item.startTime)) : ''],
+      endTime: [item?.endTime ? this.formatDate(timestampDate(item.endTime)) : ''],
       allowMultiple: [item?.allowMultiple ?? true],
     });
   }

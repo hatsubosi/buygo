@@ -20,7 +20,7 @@ import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 import { CurrencySymbolPipe } from '../../../shared/pipes/currency-symbol.pipe';
 import { toGroupBuyStatusLabel } from '../../../shared/utils/status-mapper';
-import { Timestamp } from '@bufbuild/protobuf';
+import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 
 @Component({
   selector: 'app-manager-groupbuy-detail',
@@ -142,8 +142,8 @@ export class ManagerGroupBuyDetailComponent {
     return toGroupBuyStatusLabel(status);
   }
 
-  toDate(ts?: Timestamp | { toDate: () => Date } | null): Date | null {
-    return ts ? ts.toDate() : null;
+  toDate(ts?: Timestamp | null): Date | null {
+    return ts ? timestampDate(ts) : null;
   }
 
   async updateStatus(status: number) {
@@ -182,7 +182,7 @@ export class ManagerGroupBuyDetailComponent {
       status,
       this.products(),
       p.coverImageUrl,
-      p.deadline?.toDate(),
+      p.deadline ? timestampDate(p.deadline) : undefined,
       p.shippingConfigs,
     );
 

@@ -16,7 +16,7 @@ import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-contain
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
-import { Timestamp } from '@bufbuild/protobuf';
+import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 import { UserRole } from '../../../core/api/gen/buygo/v1/auth_pb';
 import { toEventStatusLabel, toRegistrationStatusLabel } from '../../../shared/utils/status-mapper';
 import { getPaymentStatusLabel } from '../../../shared/utils/status-label.util';
@@ -163,8 +163,8 @@ export class ManagerEventDetailComponent {
     return getPaymentStatusLabel(status ?? 0);
   }
 
-  toDate(ts?: Timestamp | { toDate: () => Date } | null): Date | null {
-    return ts ? ts.toDate() : null;
+  toDate(ts?: Timestamp | null): Date | null {
+    return ts ? timestampDate(ts) : null;
   }
 
   async changeEventStatus(status: number) {

@@ -12,7 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventService } from '../../../core/event/event.service';
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
-import { Timestamp } from '@bufbuild/protobuf';
+import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 
 @Component({
   selector: 'app-event-list',
@@ -122,8 +122,7 @@ export class EventListComponent implements OnInit {
   }
 
   toDate(ts?: Timestamp): Date | null {
-    if (!ts) return null;
-    return new Date(Number(ts.seconds) * 1000 + ts.nanos / 1000000);
+    return ts ? timestampDate(ts) : null;
   }
 
   nextPage() {

@@ -1,3 +1,4 @@
+import { create } from '@bufbuild/protobuf';
 import { Component, inject, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
@@ -5,6 +6,7 @@ import {
   PriceTemplate,
   RoundingMethod,
   RoundingConfig,
+  RoundingConfigSchema,
 } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 
 import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-container.component';
@@ -74,7 +76,7 @@ export class PriceTemplateComponent {
 
     this.isLoading.set(true);
     try {
-      const rounding = new RoundingConfig({
+      const rounding = create(RoundingConfigSchema, {
         method: Number(roundingMethod),
         digit: Number(roundingDigit),
       });

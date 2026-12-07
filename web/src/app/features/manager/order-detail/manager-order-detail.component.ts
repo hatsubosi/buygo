@@ -1,3 +1,4 @@
+import { create } from '@bufbuild/protobuf';
 import {
   Component,
   inject,
@@ -16,7 +17,7 @@ import { UiContainerComponent } from '../../../shared/ui/ui-container/ui-contain
 import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
-import { CreateOrderItem } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { CreateOrderItem, CreateOrderItemSchema } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   getPaymentStatusLabel as sharedGetPaymentStatusLabel,
   getShippingStatusLabelFromItems,
@@ -124,14 +125,13 @@ export class ManagerOrderDetailComponent {
           // Here "untracked" might be needed if we modify signals inside effect, but we set editableItems.
           // Simple check: if length 0, load.
           if (this.editableItems().length === 0 && o.items.length > 0) {
-            const mapped = o.items.map(
-              (i) =>
-                new CreateOrderItem({
-                  productId: i.productId,
-                  specId: i.specId,
-                  quantity: i.quantity,
-                  status: i.status,
-                }),
+            const mapped = o.items.map((i) =>
+              create(CreateOrderItemSchema, {
+                productId: i.productId,
+                specId: i.specId,
+                quantity: i.quantity,
+                status: i.status,
+              }),
             );
             this.editableItems.set(mapped);
           }
@@ -156,7 +156,7 @@ export class ManagerOrderDetailComponent {
 
     this.editableItems.update((items) => [
       ...items,
-      new CreateOrderItem({ productId, specId, quantity }),
+      create(CreateOrderItemSchema, { productId, specId, quantity }),
     ]);
 
     // Reset form
@@ -259,14 +259,13 @@ export class ManagerOrderDetailComponent {
         return;
       }
       // Map existing items to new state with Status=6
-      const updatedItems = o.items.map(
-        (i) =>
-          new CreateOrderItem({
-            productId: i.productId,
-            specId: i.specId,
-            quantity: i.quantity,
-            status: 6, // SENT
-          }),
+      const updatedItems = o.items.map((i) =>
+        create(CreateOrderItemSchema, {
+          productId: i.productId,
+          specId: i.specId,
+          quantity: i.quantity,
+          status: 6, // SENT
+        }),
       );
 
       await this.groupBuyService.updateOrder(this.orderId(), updatedItems);

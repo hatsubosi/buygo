@@ -208,9 +208,7 @@
                 <div>
                   <span class="text-xs text-gray-400 block">Paid At</span>
                   <span class="text-white">{{
-                    order()!.paymentInfo?.paidAt
-                      ? (order()!.paymentInfo?.paidAt?.toDate() | date: 'medium')
-                      : 'Not Paid'
+                    order()!.paymentInfo?.paidAt ? (paidAtDate() | date: 'medium') : 'Not Paid'
                   }}</span>
                 </div>
               </div>

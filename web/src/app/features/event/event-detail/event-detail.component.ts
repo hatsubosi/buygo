@@ -17,8 +17,14 @@ import { UiBtnComponent } from '../../../shared/ui/ui-btn/ui-btn.component';
 import { ToastService } from '../../../shared/ui/ui-toast/toast.service';
 import { UiDialogComponent } from '../../../shared/ui/ui-dialog/ui-dialog.component';
 import { FormsModule } from '@angular/forms';
-import { Timestamp } from '@bufbuild/protobuf';
-import { RegisterItem, Registration, EventItem } from '../../../core/api/gen/buygo/v1/event_pb';
+import { create } from '@bufbuild/protobuf';
+import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
+import {
+  RegisterItem,
+  RegisterItemSchema,
+  Registration,
+  EventItem,
+} from '../../../core/api/gen/buygo/v1/event_pb';
 import { toRegistrationStatusLabel } from '../../../shared/utils/status-mapper';
 
 @Component({
@@ -200,12 +206,11 @@ export class EventDetailComponent implements OnInit {
     const event = this.eventService.currentEvent();
     if (!event) return;
 
-    const items = Object.entries(this.itemQuantities()).map(
-      ([id, qty]) =>
-        new RegisterItem({
-          eventItemId: id,
-          quantity: qty,
-        }),
+    const items = Object.entries(this.itemQuantities()).map(([id, qty]) =>
+      create(RegisterItemSchema, {
+        eventItemId: id,
+        quantity: qty,
+      }),
     );
 
     if (items.length === 0) {
@@ -265,8 +270,7 @@ export class EventDetailComponent implements OnInit {
   }
 
   toDate(ts?: Timestamp): Date | null {
-    if (!ts) return null;
-    return new Date(Number(ts.seconds) * 1000 + ts.nanos / 1000000);
+    return ts ? timestampDate(ts) : null;
   }
 
   shouldShowTime(item: EventItem): boolean {

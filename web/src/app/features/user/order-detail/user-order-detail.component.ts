@@ -8,6 +8,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { DecimalPipe, DatePipe } from '@angular/common';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
@@ -102,13 +103,9 @@ export class UserOrderDetailComponent {
           this.paymentAmount = Number(o.paymentInfo.amount || 0);
           // Convert Timestamp to ISO for input
           if (o.paymentInfo.paidAt) {
-            // o.paymentInfo.paidAt is a Timestamp (or Date if mapped).
-            // Proto generated types usually have `toDate()`.
-            // Check generated code or assume it behaves like typical connect-es Timestamp
+            // paidAt is a protobuf-es v2 Timestamp (a plain object; convert with timestampDate).
             try {
-              const date = (o.paymentInfo.paidAt as any).toDate
-                ? (o.paymentInfo.paidAt as any).toDate()
-                : new Date(o.paymentInfo.paidAt as any);
+              const date = timestampDate(o.paymentInfo.paidAt);
               // Format to yyyy-MM-ddThh:mm
               this.paymentPaidAt = date.toISOString().slice(0, 16);
             } catch (e) {
@@ -141,6 +138,11 @@ export class UserOrderDetailComponent {
         this.isEditingPayment.set(false);
       }
     });
+  }
+
+  paidAtDate(): Date | null {
+    const paidAt = this.order()?.paymentInfo?.paidAt;
+    return paidAt ? timestampDate(paidAt) : null;
   }
 
   navigateToProject() {
