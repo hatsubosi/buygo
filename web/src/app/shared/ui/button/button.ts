@@ -16,7 +16,8 @@ export type UiButtonVariant = 'primary' | 'secondary' | 'text' | 'danger';
  * `<button uiButton="primary" [submitting]="saving()">儲存</button>` or
  * `<a uiButton="secondary" routerLink="/">回首頁</a>`.
  *
- * - `size="page"`: the page's main button, 48px on phones and 44px on desktop.
+ * - `size="page"`: the page's main button: full width and 48px on phones,
+ *   natural width and 44px on desktop.
  * - `submitting`: keeps the label, adds a spinner before it and disables the
  *   button until the caller sets it back (when the RPC returns).
  */

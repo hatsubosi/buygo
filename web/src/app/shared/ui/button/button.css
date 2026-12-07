@@ -83,6 +83,7 @@
 
 @media (max-width: 767px) {
   .ui-btn--page {
+    width: 100%;
     height: 48px;
   }
 }
