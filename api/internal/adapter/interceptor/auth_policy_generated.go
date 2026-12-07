@@ -18,6 +18,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.EventServiceUpdateRegistrationStatusProcedure:    accessAuthenticated,
 	buygov1connect.GroupBuyServiceAddManagersFromFavoritesProcedure: accessAuthenticated,
 	buygov1connect.GroupBuyServiceAddProductProcedure:               accessAuthenticated,
+	buygov1connect.GroupBuyServiceBatchAddProductsProcedure:         accessAuthenticated,
 	buygov1connect.GroupBuyServiceCreateCategoryProcedure:           accessSysAdmin,
 	buygov1connect.GroupBuyServiceCreateGroupBuyProcedure:           accessAuthenticated,
 	buygov1connect.GroupBuyServiceCreateManagerInviteProcedure:      accessAuthenticated,

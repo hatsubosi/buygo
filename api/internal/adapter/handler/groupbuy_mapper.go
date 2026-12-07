@@ -258,8 +258,21 @@ func fromOptionalInt32(n *int32) *int {
 // checks it (A-1e, A-2, UR-01). A spec ID that is not a uuid is NotFound,
 // like any ID that names nothing.
 func fromProtoProductInput(p *v1.ProductInput) (service.ProductInput, error) {
+	for _, sp := range p.GetSpecs() {
+		if sp.Id != "" {
+			if err := checkID(sp.Id); err != nil {
+				return service.ProductInput{}, err
+			}
+		}
+	}
+	return fromProtoProductItem(p), nil
+}
+
+// fromProtoProductItem converts without looking at spec IDs: a batch reports
+// a spec ID as an error of that item, not of the request.
+func fromProtoProductItem(p *v1.ProductInput) service.ProductInput {
 	if p == nil {
-		return service.ProductInput{}, nil
+		return service.ProductInput{}
 	}
 	in := service.ProductInput{
 		Name:             p.Name,
@@ -274,11 +287,6 @@ func fromProtoProductInput(p *v1.ProductInput) (service.ProductInput, error) {
 		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(p.Rounding.Method), Digit: int(p.Rounding.Digit)}
 	}
 	for _, sp := range p.Specs {
-		if sp.Id != "" {
-			if err := checkID(sp.Id); err != nil {
-				return service.ProductInput{}, err
-			}
-		}
 		in.Specs = append(in.Specs, service.SpecInput{
 			ID:               sp.Id,
 			Name:             sp.Name,
@@ -289,7 +297,7 @@ func fromProtoProductInput(p *v1.ProductInput) (service.ProductInput, error) {
 			SourceURL:        sp.SourceUrl,
 		})
 	}
-	return in, nil
+	return in
 }
 
 func toProtoCategory(c *groupbuy.Category) *v1.Category {

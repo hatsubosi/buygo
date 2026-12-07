@@ -188,6 +188,27 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, userID string, old
 	return p, errs
 }
 
+// MaxBatchProducts is how many products one BatchAddProducts may carry.
+const MaxBatchProducts = 100
+
+// BatchItemError is one problem of one item of a batch (A-16). SpecIndex is
+// -1 when the problem is the product's own.
+type BatchItemError struct {
+	ProductIndex int
+	SpecIndex    int
+	Field        string
+	Message      string
+}
+
+// BatchAddResult is what BatchAddProducts did: with errors nothing is
+// written and Products is empty; a dry run returns the products it would
+// create; Written says whether they were stored.
+type BatchAddResult struct {
+	Products []*groupbuy.Product
+	Errors   []BatchItemError
+	Written  bool
+}
+
 // firstInvalid turns the first problem into an InvalidArgument error, naming
 // the spec it is in.
 func firstInvalid(errs []ProductFieldError) error {
@@ -230,23 +251,86 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 		if len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}
-		p.ID = uuid.NewString()
-		p.GroupBuyID = gb.ID
-		if len(p.Specs) == 0 {
-			p.Specs = []*groupbuy.ProductSpec{{Name: "", IsDefault: true}}
-		}
 		for _, sp := range p.Specs {
 			// A spec ID names a spec of this product, and a new product
 			// has none (AZ-01).
 			if sp.ID != "" {
 				return nil, ErrNotFound
 			}
-			sp.ID = uuid.NewString()
-			sp.ProductID = p.ID
 		}
-		p.PriceFinal = groupbuy.ConvertPrice(p.PriceOriginal, p.EffectiveRate(gb.ExchangeRate), p.EffectiveRounding(gb.Rounding))
-		return p, nil
+		return newProduct(gb, p), nil
 	})
+}
+
+// newProduct gives a checked product its IDs, its default spec when it has
+// none, and its converted price.
+func newProduct(gb *groupbuy.GroupBuy, p *groupbuy.Product) *groupbuy.Product {
+	p.ID = uuid.NewString()
+	p.GroupBuyID = gb.ID
+	if len(p.Specs) == 0 {
+		p.Specs = []*groupbuy.ProductSpec{{Name: "", IsDefault: true}}
+	}
+	for _, sp := range p.Specs {
+		sp.ID = uuid.NewString()
+		sp.ProductID = p.ID
+	}
+	p.PriceFinal = groupbuy.ConvertPrice(p.PriceOriginal, p.EffectiveRate(gb.ExchangeRate), p.EffectiveRounding(gb.Rounding))
+	return p
+}
+
+// BatchAddProducts adds many products at once, all or nothing (PR-08, A-16).
+// Every item is checked and every problem collected; with any, or with
+// dryRun, nothing is written and the result says so. A clean run creates
+// them all, in the request's order, in one transaction. A spec with an ID is
+// an item error (a new product has no specs yet), not an abort. Wrong access
+// or size is an error of the whole request.
+func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID string, in []ProductInput, dryRun bool) (*BatchAddResult, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(in) == 0 {
+		return nil, invalid("products 至少要有一項")
+	}
+	if len(in) > MaxBatchProducts {
+		return nil, invalid("products 一次最多 %d 項", MaxBatchProducts)
+	}
+	c := caller{id: userID, role: role, ok: true}
+	res := &BatchAddResult{}
+	var would []*groupbuy.Product
+	stored, err := s.repo.CreateProducts(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error) {
+		if err := checkProductWrite(c, gb); err != nil {
+			return nil, false, err
+		}
+		for i, item := range in {
+			p, errs := checkProduct(item, gb.PricingMode, userID, nil)
+			for j, sp := range item.Specs {
+				if sp.ID != "" {
+					errs = append(errs, ProductFieldError{SpecIndex: j, Field: "id", Message: "新商品的規格不能帶 id"})
+				}
+			}
+			for _, e := range errs {
+				res.Errors = append(res.Errors, BatchItemError{ProductIndex: i, SpecIndex: e.SpecIndex, Field: e.Field, Message: e.Message})
+			}
+			would = append(would, newProduct(gb, p))
+		}
+		if len(res.Errors) > 0 {
+			return nil, false, nil
+		}
+		return would, !dryRun, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(res.Errors) > 0 {
+		return res, nil
+	}
+	if dryRun {
+		res.Products = would
+		return res, nil
+	}
+	res.Products, res.Written = stored, true
+	return res, nil
 }
 
 // UpdateProduct replaces a product's fields and matches its specs by ID

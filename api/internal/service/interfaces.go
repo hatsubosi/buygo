@@ -28,6 +28,7 @@ type GroupBuyServiceInterface interface {
 	AddManagersFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) ([]*user.User, error)
 
 	AddProduct(ctx context.Context, groupBuyID string, in ProductInput) (*groupbuy.Product, error)
+	BatchAddProducts(ctx context.Context, groupBuyID string, in []ProductInput, dryRun bool) (*BatchAddResult, error)
 	UpdateProduct(ctx context.Context, productID string, in ProductInput, sortOrder *int) (*groupbuy.Product, error)
 	DeleteProduct(ctx context.Context, productID string) error
 

@@ -108,3 +108,49 @@ func TestGroupBuyRepository_ProductWrites(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, stored.Products, 2)
 }
+
+func TestGroupBuyRepository_CreateProducts(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewGroupBuyRepository(db)
+	ctx := context.Background()
+	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
+	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
+	gbID := testid.ID("gb1")
+	product := func(name string) *groupbuy.Product {
+		id := testid.ID(name)
+		return &groupbuy.Product{ID: id, GroupBuyID: gbID, Name: name, PriceOriginal: decimal.RequireFromString("10"),
+			Specs: []*groupbuy.ProductSpec{{ID: testid.ID(name + "/spec"), ProductID: id, IsDefault: true}}}
+	}
+	count := func() int {
+		gb, err := repo.GetByID(ctx, gbID)
+		require.NoError(t, err)
+		return len(gb.Products)
+	}
+
+	_, err := repo.CreateProducts(ctx, testid.ID("no-such-gb"), nil)
+	require.ErrorIs(t, err, domainerr.ErrNotFound)
+
+	got, err := repo.CreateProducts(ctx, gbID, func(gb *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error) {
+		return []*groupbuy.Product{product("dry")}, false, nil
+	})
+	require.NoError(t, err)
+	assert.Empty(t, got)
+	assert.Equal(t, 1, count(), "write = false stores nothing")
+
+	got, err = repo.CreateProducts(ctx, gbID, func(gb *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error) {
+		return []*groupbuy.Product{product("a"), product("b")}, true, nil
+	})
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, []string{"a", "b"}, []string{got[0].Name, got[1].Name})
+	assert.Equal(t, []int{1, 2}, []int{got[0].SortOrder, got[1].SortOrder}, "after the seeded product, in order")
+	assert.Equal(t, 3, count())
+
+	// One bad row rolls back the whole batch.
+	dup := product("c")
+	_, err = repo.CreateProducts(ctx, gbID, func(gb *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error) {
+		return []*groupbuy.Product{dup, product("a")}, true, nil
+	})
+	require.Error(t, err)
+	assert.Equal(t, 3, count(), "c is not stored either")
+}

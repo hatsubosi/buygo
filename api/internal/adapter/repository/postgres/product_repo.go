@@ -168,6 +168,52 @@ func (r *GroupBuyRepository) CreateProduct(ctx context.Context, groupBuyID strin
 	return stored, nil
 }
 
+func (r *GroupBuyRepository) CreateProducts(ctx context.Context, groupBuyID string, build func(current *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error)) ([]*groupbuy.Product, error) {
+	var stored []*groupbuy.Product
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, groupBuyID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		gb, err := getGroupBuy(tx, groupBuyID)
+		if err != nil {
+			return err
+		}
+		ps, write, err := build(gb)
+		if err != nil || !write || len(ps) == 0 {
+			return err
+		}
+		var next int
+		if err := tx.Raw(`SELECT COALESCE(MAX(sort_order) + 1, 0) FROM products WHERE group_buy_id = ?`, groupBuyID).Scan(&next).Error; err != nil {
+			return err
+		}
+		for i, p := range ps {
+			p.SortOrder = next + i
+			if err := tx.Create(model.FromDomainProduct(p)).Error; err != nil {
+				return err
+			}
+		}
+		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
+		for _, p := range ps {
+			sp, err := findProduct(gb, p.ID)
+			if err != nil {
+				return err
+			}
+			stored = append(stored, sp)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return stored, nil
+}
+
 func (r *GroupBuyRepository) UpdateProduct(ctx context.Context, productID string, change func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, current *groupbuy.Product) (*groupbuy.Product, error)) (*groupbuy.Product, error) {
 	var stored *groupbuy.Product
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

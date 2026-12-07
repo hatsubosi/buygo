@@ -435,6 +435,13 @@ type Repository interface {
 	// buy's other products, with the IDs build gave it. It returns the stored
 	// product. domainerr.ErrNotFound if the group buy does not exist.
 	CreateProduct(ctx context.Context, groupBuyID string, build func(current *GroupBuy) (*Product, error)) (*Product, error)
+	// CreateProducts is CreateProduct for many: under the same lock build
+	// returns the products to store and whether to store them at all (false
+	// leaves everything untouched, for a dry run or a failed check). They are
+	// stored in order after the group buy's other products, in one
+	// transaction, and returned as stored. domainerr.ErrNotFound if the group
+	// buy does not exist.
+	CreateProducts(ctx context.Context, groupBuyID string, build func(current *GroupBuy) (products []*Product, write bool, err error)) ([]*Product, error)
 	// UpdateProduct finds the product's group buy, locks its row FOR SHARE,
 	// then the product's spec rows FOR UPDATE in ID order (algorithms.md, lock
 	// order and rule 1), loads both and lets change return the product as it

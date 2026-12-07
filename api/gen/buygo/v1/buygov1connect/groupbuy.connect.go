@@ -75,6 +75,9 @@ const (
 	// GroupBuyServiceAddProductProcedure is the fully-qualified name of the GroupBuyService's
 	// AddProduct RPC.
 	GroupBuyServiceAddProductProcedure = "/buygo.v1.GroupBuyService/AddProduct"
+	// GroupBuyServiceBatchAddProductsProcedure is the fully-qualified name of the GroupBuyService's
+	// BatchAddProducts RPC.
+	GroupBuyServiceBatchAddProductsProcedure = "/buygo.v1.GroupBuyService/BatchAddProducts"
 	// GroupBuyServiceUpdateProductProcedure is the fully-qualified name of the GroupBuyService's
 	// UpdateProduct RPC.
 	GroupBuyServiceUpdateProductProcedure = "/buygo.v1.GroupBuyService/UpdateProduct"
@@ -159,6 +162,10 @@ type GroupBuyServiceClient interface {
 	// is created. A single spec with an empty name becomes the default spec with its limits.
 	// Access: Authenticated (creator or manager)
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
+	// BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
+	// Intended for AI agents.
+	// Access: Authenticated (creator or manager)
+	BatchAddProducts(context.Context, *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error)
 	// UpdateProduct updates a product. Specs are matched by id: with id = update,
 	// without id = add, missing = delete (refused if any order item references it).
 	// An id that is not a spec of this product is rejected.
@@ -288,6 +295,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("AddProduct")),
 			connect.WithClientOptions(opts...),
 		),
+		batchAddProducts: connect.NewClient[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse](
+			httpClient,
+			baseURL+GroupBuyServiceBatchAddProductsProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("BatchAddProducts")),
+			connect.WithClientOptions(opts...),
+		),
 		updateProduct: connect.NewClient[v1.UpdateProductRequest, v1.UpdateProductResponse](
 			httpClient,
 			baseURL+GroupBuyServiceUpdateProductProcedure,
@@ -361,6 +374,7 @@ type groupBuyServiceClient struct {
 	removeManager            *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
 	addManagersFromFavorites *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
 	addProduct               *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
+	batchAddProducts         *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
 	updateProduct            *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
 	deleteProduct            *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
 	createCategory           *connect.Client[v1.CreateCategoryRequest, v1.CreateCategoryResponse]
@@ -440,6 +454,11 @@ func (c *groupBuyServiceClient) AddManagersFromFavorites(ctx context.Context, re
 // AddProduct calls buygo.v1.GroupBuyService.AddProduct.
 func (c *groupBuyServiceClient) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	return c.addProduct.CallUnary(ctx, req)
+}
+
+// BatchAddProducts calls buygo.v1.GroupBuyService.BatchAddProducts.
+func (c *groupBuyServiceClient) BatchAddProducts(ctx context.Context, req *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error) {
+	return c.batchAddProducts.CallUnary(ctx, req)
 }
 
 // UpdateProduct calls buygo.v1.GroupBuyService.UpdateProduct.
@@ -542,6 +561,10 @@ type GroupBuyServiceHandler interface {
 	// is created. A single spec with an empty name becomes the default spec with its limits.
 	// Access: Authenticated (creator or manager)
 	AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error)
+	// BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
+	// Intended for AI agents.
+	// Access: Authenticated (creator or manager)
+	BatchAddProducts(context.Context, *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error)
 	// UpdateProduct updates a product. Specs are matched by id: with id = update,
 	// without id = add, missing = delete (refused if any order item references it).
 	// An id that is not a spec of this product is rejected.
@@ -667,6 +690,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("AddProduct")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceBatchAddProductsHandler := connect.NewUnaryHandler(
+		GroupBuyServiceBatchAddProductsProcedure,
+		svc.BatchAddProducts,
+		connect.WithSchema(groupBuyServiceMethods.ByName("BatchAddProducts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceUpdateProductHandler := connect.NewUnaryHandler(
 		GroupBuyServiceUpdateProductProcedure,
 		svc.UpdateProduct,
@@ -751,6 +780,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceAddManagersFromFavoritesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
 			groupBuyServiceAddProductHandler.ServeHTTP(w, r)
+		case GroupBuyServiceBatchAddProductsProcedure:
+			groupBuyServiceBatchAddProductsHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUpdateProductProcedure:
 			groupBuyServiceUpdateProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteProductProcedure:
@@ -832,6 +863,10 @@ func (UnimplementedGroupBuyServiceHandler) AddManagersFromFavorites(context.Cont
 
 func (UnimplementedGroupBuyServiceHandler) AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddProduct is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) BatchAddProducts(context.Context, *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.BatchAddProducts is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) UpdateProduct(context.Context, *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {

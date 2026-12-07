@@ -145,6 +145,11 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc AddProduct(AddProductRequest) returns (AddProductResponse);
 
+  // BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates.
+  // Intended for AI agents.
+  // Access: Authenticated (creator or manager)
+  rpc BatchAddProducts(BatchAddProductsRequest) returns (BatchAddProductsResponse);
+
   // UpdateProduct updates a product. Specs are matched by id: with id = update,
   // without id = add, missing = delete (refused if any order item references it).
   // An id that is not a spec of this product is rejected.
@@ -495,6 +500,30 @@ message AddProductRequest {
 
 message AddProductResponse {
   Product product = 1;
+}
+
+message BatchItemError {
+  // Zero-based index into the request's products.
+  int32 product_index = 1;
+  // Zero-based index into that product's specs, or -1 when the error is on the product.
+  int32 spec_index = 2;
+  // Proto field name without any index, e.g. "price_original" or (with spec_index) "max_quantity".
+  string field = 3;
+  string message = 4;
+}
+
+message BatchAddProductsRequest {
+  string group_buy_id = 1;
+  repeated ProductInput products = 2;
+  // Validate and return what would be created, without writing.
+  bool dry_run = 3;
+}
+
+message BatchAddProductsResponse {
+  // Empty when there are errors.
+  repeated Product products = 1;
+  repeated BatchItemError errors = 2;
+  bool written = 3;
 }
 
 message UpdateProductRequest {

@@ -26,6 +26,9 @@
     - [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
+    - [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest)
+    - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
+    - [BatchItemError](#buygo-v1-BatchItemError)
     - [Category](#buygo-v1-Category)
     - [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest)
     - [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse)
@@ -501,6 +504,58 @@ Derived state of an order or registration. Never stored.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | product | [Product](#buygo-v1-Product) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-BatchAddProductsRequest"></a>
+
+### BatchAddProductsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| products | [ProductInput](#buygo-v1-ProductInput) | repeated |  |
+| dry_run | [bool](#bool) |  | Validate and return what would be created, without writing. |
+
+
+
+
+
+
+<a name="buygo-v1-BatchAddProductsResponse"></a>
+
+### BatchAddProductsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| products | [Product](#buygo-v1-Product) | repeated | Empty when there are errors. |
+| errors | [BatchItemError](#buygo-v1-BatchItemError) | repeated |  |
+| written | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-BatchItemError"></a>
+
+### BatchItemError
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product_index | [int32](#int32) |  | Zero-based index into the request&#39;s products. |
+| spec_index | [int32](#int32) |  | Zero-based index into that product&#39;s specs, or -1 when the error is on the product. |
+| field | [string](#string) |  | Proto field name without any index, e.g. &#34;price_original&#34; or (with spec_index) &#34;max_quantity&#34;. |
+| message | [string](#string) |  |  |
 
 
 
@@ -1514,6 +1569,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | RemoveManager | [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest) | [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse) | RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
 | AddManagersFromFavorites | [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest) | [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse) | AddManagersFromFavorites makes users from the caller&#39;s favourite-manager list managers right away, with no invite. Every user_id must be on the caller&#39;s own list, otherwise nothing is added. Users who already are the creator or a manager are skipped. Access: Authenticated (creator) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds one product. With no specs given, a default spec (empty name, no limits) is created. A single spec with an empty name becomes the default spec with its limits. Access: Authenticated (creator or manager) |
+| BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. Intended for AI agents. Access: Authenticated (creator or manager) |
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
 | DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
 | CreateCategory | [CreateCategoryRequest](#buygo-v1-CreateCategoryRequest) | [CreateCategoryResponse](#buygo-v1-CreateCategoryResponse) | CreateCategory creates a product category template. Access: Admin |

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -541,4 +542,50 @@ func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 	if len(listResp2.Msg.Templates) != 0 {
 		t.Errorf("got %d templates after delete, want 0", len(listResp2.Msg.Templates))
 	}
+}
+
+func TestGroupBuyHandler_BatchAddProducts(t *testing.T) {
+	db, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+	batch := func(gbID string, dry bool, items ...*v1.ProductInput) (*connect.Response[v1.BatchAddProductsResponse], error) {
+		return h.BatchAddProducts(ctx, connect.NewRequest(&v1.BatchAddProductsRequest{GroupBuyId: gbID, Products: items, DryRun: dry}))
+	}
+	good := &v1.ProductInput{Name: "抹茶", PriceOriginal: "300"}
+
+	bad, err := batch(gb.Id, false, good, &v1.ProductInput{Name: "x", PriceOriginal: "1", Specs: []*v1.SpecInput{{Id: "not-a-uuid", Name: "a"}, {Name: "a"}}}, nil)
+	require.NoError(t, err, "item problems are not request errors")
+	assert.False(t, bad.Msg.Written)
+	assert.Empty(t, bad.Msg.Products)
+	var got []string
+	for _, e := range bad.Msg.Errors {
+		got = append(got, fmt.Sprintf("%d/%d/%s", e.ProductIndex, e.SpecIndex, e.Field))
+		assert.NotEmpty(t, e.Message)
+	}
+	assert.ElementsMatch(t, []string{"1/0/id", "1/1/name", "2/-1/name", "2/-1/price_original"}, got)
+
+	dry, err := batch(gb.Id, true, good)
+	require.NoError(t, err)
+	assert.False(t, dry.Msg.Written)
+	require.Len(t, dry.Msg.Products, 1)
+	assert.Equal(t, int64(60), dry.Msg.Products[0].PriceFinal, "300 × 0.23 floored at the tens")
+
+	done, err := batch(gb.Id, false, good, good)
+	require.NoError(t, err)
+	assert.True(t, done.Msg.Written)
+	require.Len(t, done.Msg.Products, 2)
+	getResp, err := h.GetGroupBuy(ctx, connect.NewRequest(&v1.GetGroupBuyRequest{Id: gb.Id}))
+	require.NoError(t, err)
+	assert.Len(t, getResp.Msg.Products, 2)
+
+	_, err = batch(gb.Id, false)
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "empty")
+	_, err = batch("x", false, good)
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "bad id")
+	_, err = batch(gb.Id, false, make([]*v1.ProductInput, service.MaxBatchProducts+1)...)
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "over the cap")
+	_, err = h.BatchAddProducts(context.Background(), connect.NewRequest(&v1.BatchAddProductsRequest{GroupBuyId: gb.Id, Products: []*v1.ProductInput{good}}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	setGBStatus(t, db, gb.Id, "archived")
+	_, err = batch(gb.Id, true, good)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }

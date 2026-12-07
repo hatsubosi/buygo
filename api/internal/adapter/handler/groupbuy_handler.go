@@ -210,6 +210,30 @@ func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v
 	return connect.NewResponse(&v1.AddProductResponse{Product: toProtoProduct(p)}), nil
 }
 
+func (h *GroupBuyHandler) BatchAddProducts(ctx context.Context, req *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	items := make([]service.ProductInput, len(req.Msg.Products))
+	for i, p := range req.Msg.Products {
+		items[i] = fromProtoProductItem(p)
+	}
+	res, err := h.svc.BatchAddProducts(ctx, req.Msg.GroupBuyId, items, req.Msg.DryRun)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.BatchAddProductsResponse{Written: res.Written}
+	for _, p := range res.Products {
+		out.Products = append(out.Products, toProtoProduct(p))
+	}
+	for _, e := range res.Errors {
+		out.Errors = append(out.Errors, &v1.BatchItemError{
+			ProductIndex: int32(e.ProductIndex), SpecIndex: int32(e.SpecIndex), Field: e.Field, Message: e.Message,
+		})
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *GroupBuyHandler) UpdateProduct(ctx context.Context, req *connect.Request[v1.UpdateProductRequest]) (*connect.Response[v1.UpdateProductResponse], error) {
 	if err := checkID(req.Msg.ProductId); err != nil {
 		return nil, err
