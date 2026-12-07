@@ -15,6 +15,7 @@ export const appConfig: ApplicationConfig = {
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, withComponentInputBinding()),
     provideTransport(),
-    provideAppInitializer(() => inject(AuthService).checkSession()),
+    // Not awaited: the shell shows its frame while GetMe runs; guards wait for it.
+    provideAppInitializer(() => void inject(AuthService).init()),
   ],
 };

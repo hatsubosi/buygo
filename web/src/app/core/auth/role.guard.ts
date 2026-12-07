@@ -3,28 +3,25 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { UserRole } from '../api/gen/buygo/v1/user_pb';
 
-export const managerGuard: CanActivateFn = () => {
+/** Organizers and sysadmins; others go home. Waits for the startup GetMe. */
+export const managerGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const user = auth.user();
-
-  if (user && (user.role === UserRole.ORGANIZER || user.role === UserRole.SYSADMIN)) {
+  await auth.whenReady();
+  const role = auth.user()?.role;
+  if (role === UserRole.ORGANIZER || role === UserRole.SYSADMIN) {
     return true;
   }
-
-  // Redirect to home if not authorized
   return router.createUrlTree(['/']);
 };
 
-export const adminGuard: CanActivateFn = () => {
+/** Sysadmins only; others go home. Waits for the startup GetMe. */
+export const adminGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const user = auth.user();
-
-  if (user && user.role === UserRole.SYSADMIN) {
+  await auth.whenReady();
+  if (auth.user()?.role === UserRole.SYSADMIN) {
     return true;
   }
-
-  // Redirect to home if not authorized
   return router.createUrlTree(['/']);
 };

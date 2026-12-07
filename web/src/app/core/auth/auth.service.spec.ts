@@ -1,104 +1,256 @@
 import { TestBed } from '@angular/core/testing';
-import { AuthService } from './auth.service';
+import { provideRouter, Router } from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { MeSchema, UserRole, UserService, type Me } from '../api/gen/buygo/v1/user_pb';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
-import { vi } from 'vitest';
-import { provideRouter } from '@angular/router';
+import { AuthService } from './auth.service';
+
+const me = (role = UserRole.USER): Me => create(MeSchema, { id: 'u1', displayName: '小明', role });
 
 describe('AuthService', () => {
-  let service: AuthService;
-  const mockTransport = {};
+  let getMe: Mock<(req: unknown) => unknown>;
+  let fetchMock: Mock<typeof fetch>;
+  let toast: { show: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
-  beforeEach(() => {
-    // Reset localStorage to an empty real implementation for each test
-    const store: Record<string, string> = {};
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => store[key] ?? null,
-      setItem: (key: string, val: string) => {
-        store[key] = val;
-      },
-      removeItem: (key: string) => {
-        delete store[key];
-      },
-      clear: () => {
-        Object.keys(store).forEach((k) => delete store[k]);
-      },
+  function setup(): { auth: AuthService; router: Router } {
+    const transport = createRouterTransport((router) => {
+      router.service(UserService, { getMe: (req) => getMe(req) as never });
     });
     TestBed.configureTestingModule({
       providers: [
-        AuthService,
         provideRouter([]),
-        { provide: TransportToken, useValue: mockTransport },
+        { provide: TransportToken, useValue: transport },
+        { provide: UiToastService, useValue: toast },
       ],
     });
-    service = TestBed.inject(AuthService);
+    return { auth: TestBed.inject(AuthService), router: TestBed.inject(Router) };
+  }
+
+  beforeEach(() => {
+    getMe = vi.fn();
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    toast = { show: vi.fn(), error: vi.fn() };
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  describe('Initial state', () => {
-    it('should start with null user and loading=true before checkSession', () => {
-      expect(service.user()).toBeNull();
-      expect(service.token()).toBeNull();
-      expect(service.isAuthenticated()).toBe(false);
-    });
+  it('is loading, and not signed in, until GetMe answers', () => {
+    getMe.mockReturnValue(new Promise(() => undefined));
+    const { auth } = setup();
+    void auth.init();
+    expect(auth.isLoading()).toBe(true);
+    expect(auth.isAuthenticated()).toBe(false);
   });
 
-  describe('checkSession', () => {
-    it('should set loading=false when auth_user JSON is malformed', () => {
-      const fakePayload = { exp: Math.floor(Date.now() / 1000) + 3600 };
-      const encoded = btoa(JSON.stringify(fakePayload));
-      localStorage.setItem('auth_token', `header.${encoded}.sig`);
-      localStorage.setItem('auth_user', 'not-valid-json{{{');
+  it('takes the user from GetMe at startup', async () => {
+    getMe.mockResolvedValue({ me: me(UserRole.ORGANIZER) });
+    const { auth } = setup();
+    await auth.init();
+    expect(auth.isLoading()).toBe(false);
+    expect(auth.user()?.id).toBe('u1');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.isManager()).toBe(true);
+  });
 
-      service.checkSession();
+  it('is a guest when GetMe has no user', async () => {
+    getMe.mockResolvedValue({});
+    const { auth } = setup();
+    await auth.init();
+    expect(auth.isLoading()).toBe(false);
+    expect(auth.user()).toBeNull();
+  });
 
-      expect(service.isLoading()).toBe(false);
-      expect(service.user()).toBeNull();
-      // Bad auth_user JSON should be cleared
-      expect(localStorage.getItem('auth_user')).toBeNull();
-    });
+  it('is a guest when GetMe fails', async () => {
+    getMe.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    const { auth } = setup();
+    await auth.init();
+    expect(auth.isLoading()).toBe(false);
+    expect(auth.user()).toBeNull();
+  });
 
-    it('should set loading=false with null token when no localStorage data', () => {
-      service.checkSession();
-      expect(service.isLoading()).toBe(false);
-      expect(service.user()).toBeNull();
-    });
+  it('calls GetMe once however often init and whenReady are called', async () => {
+    getMe.mockResolvedValue({ me: me() });
+    const { auth } = setup();
+    await Promise.all([auth.init(), auth.whenReady(), auth.init()]);
+    expect(getMe).toHaveBeenCalledTimes(1);
+  });
 
-    it('should clear expired token and set loading=false', () => {
-      const expiredPayload = { exp: Math.floor(Date.now() / 1000) - 10 };
-      const encoded = btoa(JSON.stringify(expiredPayload));
-      localStorage.setItem('auth_token', `header.${encoded}.sig`);
-      localStorage.setItem('auth_user', JSON.stringify({ id: 'u1' }));
+  it('whenReady starts the check if nobody did', async () => {
+    getMe.mockResolvedValue({ me: me() });
+    const { auth } = setup();
+    await auth.whenReady();
+    expect(auth.isAuthenticated()).toBe(true);
+  });
 
-      service.checkSession();
+  it('refresh asks GetMe again (a changed role shows up)', async () => {
+    getMe.mockResolvedValueOnce({ me: me(UserRole.ORGANIZER) });
+    const { auth } = setup();
+    await auth.init();
+    getMe.mockResolvedValueOnce({ me: me(UserRole.USER) });
+    await auth.refresh();
+    expect(auth.isManager()).toBe(false);
+  });
 
-      expect(service.user()).toBeNull();
-      expect(service.isLoading()).toBe(false);
-      expect(localStorage.getItem('auth_token')).toBeNull();
-    });
+  it('clear forgets the user', async () => {
+    getMe.mockResolvedValue({ me: me() });
+    const { auth } = setup();
+    await auth.init();
+    auth.clear();
+    expect(auth.user()).toBeNull();
+    expect(auth.isLoading()).toBe(false);
   });
 
   describe('logout', () => {
-    it('should clear user and token signals', () => {
-      (service as any).user.set({ id: 'u1' });
-      (service as any).token.set('tok');
-      localStorage.setItem('auth_token', 'tok');
-      localStorage.setItem('auth_user', '{}');
+    it('posts /auth/logout with the cookie, forgets the user, goes home and says 已登出', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth, router } = setup();
+      await auth.init();
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
-      // In JSDOM, window.location.reload is non-configurable so we stub the whole object
-      const mockReload = vi.fn();
-      vi.stubGlobal('location', { ...window.location, reload: mockReload, href: '/' });
+      await auth.logout();
 
-      service.logout();
-
-      expect(service.user()).toBeNull();
-      expect(service.token()).toBeNull();
-      expect(localStorage.getItem('auth_token')).toBeNull();
-      expect(localStorage.getItem('auth_user')).toBeNull();
-
-      vi.unstubAllGlobals();
+      expect(fetchMock).toHaveBeenCalledWith('/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      expect(auth.user()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith('/');
+      expect(toast.show).toHaveBeenCalledWith('已登出');
     });
+
+    it('keeps the user and shows an error when the server refuses', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth, router } = setup();
+      await auth.init();
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      fetchMock.mockResolvedValue(new Response(null, { status: 403 }));
+
+      await auth.logout();
+
+      expect(auth.user()?.id).toBe('u1');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('登出失敗，請再試一次');
+    });
+
+    it('keeps the user and shows an error when the network fails', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth } = setup();
+      await auth.init();
+      fetchMock.mockRejectedValue(new TypeError('offline'));
+
+      await auth.logout();
+
+      expect(auth.user()?.id).toBe('u1');
+      expect(toast.error).toHaveBeenCalledWith('登出失敗，請再試一次');
+    });
+  });
+
+  describe('handleUnauthenticated', () => {
+    it('an expired login: forgets the user, goes to /login with the way back, says so once', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth, router } = setup();
+      await auth.init();
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/user/orders');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      auth.handleUnauthenticated();
+      auth.handleUnauthenticated();
+
+      expect(auth.user()).toBeNull();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as never)).toBe(
+        '/login?redirect=%2Fuser%2Forders',
+      );
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith('登入已過期，請重新登入');
+    });
+
+    it('a guest: goes to /login with the way back, no toast', async () => {
+      getMe.mockResolvedValue({});
+      const { auth, router } = setup();
+      await auth.init();
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/groupbuy/1');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      auth.handleUnauthenticated();
+
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as never)).toBe(
+        '/login?redirect=%2Fgroupbuy%2F1',
+      );
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('on /login it only forgets the user', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth, router } = setup();
+      await auth.init();
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/login?redirect=%2Fx');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      auth.handleUnauthenticated();
+
+      expect(auth.user()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('can redirect again after the first redirect finished', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth, router } = setup();
+      await auth.init();
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/user');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      auth.handleUnauthenticated();
+      await Promise.resolve();
+      await Promise.resolve();
+      auth.handleUnauthenticated();
+
+      expect(navigate).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('handleSuspended', () => {
+    it('forgets the user and goes to /login?error=suspended once, with no toast', async () => {
+      getMe.mockResolvedValue({ me: me() });
+      const { auth, router } = setup();
+      await auth.init();
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/user');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      auth.handleSuspended();
+      auth.handleSuspended();
+
+      expect(auth.user()).toBeNull();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(router.serializeUrl(navigate.mock.calls[0][0] as never)).toBe(
+        '/login?error=suspended',
+      );
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('a suspended user at startup ends up a guest', async () => {
+      getMe.mockRejectedValue(new ConnectError('account suspended', Code.PermissionDenied));
+      const { auth } = setup();
+      await auth.init();
+      expect(auth.user()).toBeNull();
+      expect(auth.isLoading()).toBe(false);
+    });
+  });
+
+  it('keeps nothing in browser storage', async () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem');
+    getMe.mockResolvedValue({ me: me() });
+    const { auth } = setup();
+    await auth.init();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

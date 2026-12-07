@@ -34,7 +34,11 @@
 </header>
 
 <main class="content" [class.content--bottom-nav]="showBottomNav()">
-  <router-outlet />
+  @if (loading()) {
+    <ui-skeleton />
+  } @else {
+    <router-outlet />
+  }
 </main>
 
 @if (showBottomNav()) {

@@ -1,76 +1,119 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { fromJson, toJson, type JsonValue } from '@bufbuild/protobuf';
-import { type Me, MeSchema, UserRole } from '../api/gen/buygo/v1/user_pb';
+import { createClient } from '@connectrpc/connect';
+import { type Me, UserRole, UserService } from '../api/gen/buygo/v1/user_pb';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { TransportToken } from '../providers/transport.token';
 
+/** POST here ends the session (A-13); not an RPC. */
+export const LOGOUT_URL = '/auth/logout';
+
+/**
+ * Who is signed in (frontend.md「登入狀態」). The session lives in an
+ * HttpOnly cookie the browser sends by itself; nothing about it is stored
+ * here beyond the in-memory user. At startup `init` asks GetMe; route
+ * guards wait for that answer through `whenReady`.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly toast = inject(UiToastService);
+  private readonly client = createClient(UserService, inject(TransportToken));
 
-  // State
-  readonly user = signal<Me | null>(null);
-  readonly token = signal<string | null>(null);
-  readonly isLoading = signal(true);
-  readonly error = signal<string | null>(null);
+  private readonly _user = signal<Me | null>(null);
+  private readonly _loading = signal(true);
+  private started: Promise<void> | null = null;
+  private redirecting = false;
 
-  // Derived
-  readonly isAuthenticated = computed(() => !!this.user());
+  readonly user = this._user.asReadonly();
+  /** True until the startup GetMe has answered. */
+  readonly isLoading = this._loading.asReadonly();
+  readonly isAuthenticated = computed(() => this._user() !== null);
   readonly isManager = computed(() => {
-    const role = this.user()?.role;
+    const role = this._user()?.role;
     return role === UserRole.ORGANIZER || role === UserRole.SYSADMIN;
   });
 
-  logout(): void {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
-    this.user.set(null);
-    this.token.set(null);
-    this.error.set(null);
-
-    const currentUrl = this.router.url;
-    const isProtected =
-      currentUrl.startsWith('/user') ||
-      currentUrl.startsWith('/manager') ||
-      currentUrl.includes('/checkout') ||
-      currentUrl.includes('/order-confirmation');
-
-    if (isProtected) {
-      this.router.navigate(['/']);
-    } else {
-      window.location.reload();
-    }
+  /** Asks GetMe once; later calls return the same answer. */
+  init(): Promise<void> {
+    this.started ??= this.load().finally(() => this._loading.set(false));
+    return this.started;
   }
 
-  /** Called once at app init to restore session from localStorage. */
-  checkSession(): void {
-    const storedToken = localStorage.getItem('auth_token');
-    const userJson = localStorage.getItem('auth_user');
-
-    if (storedToken && userJson) {
-      try {
-        const payload = JSON.parse(atob(storedToken.split('.')[1]));
-        if (payload.exp && payload.exp * 1000 < Date.now()) {
-          localStorage.removeItem('auth_token');
-          localStorage.removeItem('auth_user');
-          this.isLoading.set(false);
-          return;
-        }
-        const userObj = JSON.parse(userJson) as JsonValue;
-        const user = fromJson(MeSchema, userObj);
-        this._setSession(user, storedToken, /* persist */ false);
-      } catch {
-        localStorage.removeItem('auth_user');
-      }
-    }
-    this.isLoading.set(false);
+  /** Resolves once the startup GetMe has answered (starting it if needed). */
+  whenReady(): Promise<void> {
+    return this.init();
   }
 
-  private _setSession(user: Me, accessToken: string, persist = true): void {
-    this.user.set(user);
-    this.token.set(accessToken);
-    if (persist) {
-      localStorage.setItem('auth_token', accessToken);
-      localStorage.setItem('auth_user', JSON.stringify(toJson(MeSchema, user)));
+  /** Asks GetMe again, e.g. after a refusal that may mean the role changed. */
+  refresh(): Promise<void> {
+    return this.load();
+  }
+
+  /** Forgets the signed-in user (the cookie is the server's business). */
+  clear(): void {
+    this._user.set(null);
+  }
+
+  /** Ends the session, then goes home and says 已登出. */
+  async logout(): Promise<void> {
+    let ok: boolean;
+    try {
+      const res = await fetch(LOGOUT_URL, { method: 'POST', credentials: 'include' });
+      ok = res.ok;
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      this.toast.error('登出失敗，請再試一次');
+      return;
+    }
+    this.clear();
+    await this.router.navigateByUrl('/');
+    this.toast.show('已登出');
+  }
+
+  /**
+   * A request came back Unauthenticated: send the user to /login with the
+   * way back. If they thought they were signed in, their login expired:
+   * forget them and say so. Many failing requests at once redirect once.
+   */
+  handleUnauthenticated(): void {
+    const current = this.router.url;
+    const expired = this.isAuthenticated();
+    this.clear();
+    if (this.redirecting || isLoginPage(current)) return;
+    this.redirectTo(this.router.createUrlTree(['/login'], { queryParams: { redirect: current } }));
+    if (expired) this.toast.error('登入已過期，請重新登入');
+  }
+
+  /**
+   * A request was refused with SUSPENDED: forget the user and stay on
+   * /login, which explains it (no toast, it would vanish).
+   */
+  handleSuspended(): void {
+    this.clear();
+    if (this.redirecting || this.router.url.startsWith('/login?error=suspended')) return;
+    this.redirectTo(this.router.createUrlTree(['/login'], { queryParams: { error: 'suspended' } }));
+  }
+
+  private redirectTo(target: ReturnType<Router['createUrlTree']>): void {
+    this.redirecting = true;
+    void this.router.navigateByUrl(target).finally(() => (this.redirecting = false));
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const res = await this.client.getMe({});
+      this._user.set(res.me ?? null);
+    } catch {
+      // Unreachable server or a suspended user: treat as a guest. The error
+      // interceptor has already shown or handled the failure.
+      this._user.set(null);
     }
   }
+}
+
+function isLoginPage(url: string): boolean {
+  return url === '/login' || url.startsWith('/login?') || url.startsWith('/login#');
 }

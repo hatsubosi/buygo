@@ -1,124 +1,71 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  CanActivateFn,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { describe, expect, it, vi } from 'vitest';
+import { MeSchema, UserRole, type Me } from '../api/gen/buygo/v1/user_pb';
 import { adminGuard, managerGuard } from './role.guard';
 import { AuthService } from './auth.service';
-import { UserRole } from '../api/gen/buygo/v1/user_pb';
+
+function setup(guard: CanActivateFn) {
+  let finish!: () => void;
+  const ready = new Promise<void>((resolve) => (finish = resolve));
+  const auth = { user: signal<Me | null>(null), whenReady: vi.fn(() => ready) };
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+  });
+  const router = TestBed.inject(Router);
+  const run = async () => {
+    const r = (await TestBed.runInInjectionContext(() =>
+      guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    )) as boolean | UrlTree;
+    return r instanceof UrlTree ? router.serializeUrl(r) : r;
+  };
+  const as = (role: UserRole | null) =>
+    auth.user.set(role === null ? null : create(MeSchema, { id: 'u1', role }));
+  return { finish, run, as };
+}
 
 describe('managerGuard', () => {
-  let mockAuthService: { user: ReturnType<typeof vi.fn> };
-  let mockRouter: { createUrlTree: ReturnType<typeof vi.fn> };
-
-  beforeEach(() => {
-    mockAuthService = { user: vi.fn() };
-    mockRouter = { createUrlTree: vi.fn().mockReturnValue('home-url-tree') };
-
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: AuthService, useValue: mockAuthService },
-        { provide: Router, useValue: mockRouter },
-      ],
-    });
+  it('waits for the startup GetMe before deciding', async () => {
+    const { finish, run, as } = setup(managerGuard);
+    let settled = false;
+    const result = run().then((r) => ((settled = true), r));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    as(UserRole.ORGANIZER);
+    finish();
+    expect(await result).toBe(true);
   });
 
-  it('should allow access for Creator role', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.ORGANIZER });
-
-    const result = TestBed.runInInjectionContext(() =>
-      managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(result).toBe(true);
-  });
-
-  it('should allow access for SysAdmin role', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.SYSADMIN });
-
-    const result = TestBed.runInInjectionContext(() =>
-      managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(result).toBe(true);
-  });
-
-  it('should redirect User role to /', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.USER });
-
-    const result = TestBed.runInInjectionContext(() =>
-      managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/']);
-    expect(result).toBe('home-url-tree');
-  });
-
-  it('should redirect when user is null', () => {
-    mockAuthService.user.mockReturnValue(null);
-
-    const result = TestBed.runInInjectionContext(() =>
-      managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/']);
-    expect(result).toBe('home-url-tree');
+  it('lets organizers and sysadmins in and sends others home', async () => {
+    const { finish, run, as } = setup(managerGuard);
+    finish();
+    as(UserRole.SYSADMIN);
+    expect(await run()).toBe(true);
+    as(UserRole.USER);
+    expect(await run()).toBe('/');
+    as(null);
+    expect(await run()).toBe('/');
   });
 });
 
 describe('adminGuard', () => {
-  let mockAuthService: { user: ReturnType<typeof vi.fn> };
-  let mockRouter: { createUrlTree: ReturnType<typeof vi.fn> };
-
-  beforeEach(() => {
-    mockAuthService = { user: vi.fn() };
-    mockRouter = { createUrlTree: vi.fn().mockReturnValue('home-url-tree') };
-
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: AuthService, useValue: mockAuthService },
-        { provide: Router, useValue: mockRouter },
-      ],
-    });
-  });
-
-  it('should allow access for SysAdmin role', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.SYSADMIN });
-
-    const result = TestBed.runInInjectionContext(() =>
-      adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(result).toBe(true);
-  });
-
-  it('should redirect Creator role to /', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.ORGANIZER });
-
-    const result = TestBed.runInInjectionContext(() =>
-      adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/']);
-    expect(result).toBe('home-url-tree');
-  });
-
-  it('should redirect User role to /', () => {
-    mockAuthService.user.mockReturnValue({ role: UserRole.USER });
-
-    const result = TestBed.runInInjectionContext(() =>
-      adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/']);
-    expect(result).toBe('home-url-tree');
-  });
-
-  it('should redirect when user is null', () => {
-    mockAuthService.user.mockReturnValue(null);
-
-    const result = TestBed.runInInjectionContext(() =>
-      adminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
-    );
-
-    expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/']);
-    expect(result).toBe('home-url-tree');
+  it('lets only sysadmins in, after the startup GetMe', async () => {
+    const { finish, run, as } = setup(adminGuard);
+    finish();
+    as(UserRole.SYSADMIN);
+    expect(await run()).toBe(true);
+    as(UserRole.ORGANIZER);
+    expect(await run()).toBe('/');
+    as(null);
+    expect(await run()).toBe('/');
   });
 });

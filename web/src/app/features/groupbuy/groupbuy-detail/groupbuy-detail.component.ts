@@ -111,7 +111,7 @@ export class GroupBuyDetailComponent implements OnInit {
 
     // Redirect to login with return url
     this.router.navigate(['/login'], {
-      queryParams: { returnUrl: this.router.url },
+      queryParams: { redirect: this.router.url },
     });
     return false;
   }

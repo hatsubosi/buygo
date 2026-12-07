@@ -103,6 +103,13 @@ describe('Shell', () => {
     expect(el.textContent).not.toContain('登入');
     expect(el.querySelector('nav[aria-label="主要導覽"]')).not.toBeNull();
     expect(bottomItems()).toEqual([]);
+    expect(el.querySelector('main ui-skeleton')).not.toBeNull();
+    expect(el.querySelector('main router-outlet')).toBeNull();
+  });
+
+  it('shows the page, not the loading state, once GetMe has answered', () => {
+    expect(el.querySelector('main ui-skeleton')).toBeNull();
+    expect(el.querySelector('main router-outlet')).not.toBeNull();
   });
 
   it('gives guests 首頁、我的訂單 and a 登入 button', () => {
@@ -110,7 +117,7 @@ describe('Shell', () => {
     const login = el.querySelector<HTMLAnchorElement>('a.login')!;
     expect(login.textContent?.trim()).toBe('登入');
     expect(login.classList).toContain('ui-btn--secondary');
-    expect(login.getAttribute('href')).toContain('/login?returnUrl=');
+    expect(login.getAttribute('href')).toContain('/login?redirect=');
     expect(el.querySelector('.avatar')).toBeNull();
     expect(bottomItems()).toEqual(['首頁', '我的訂單', '個人']);
   });

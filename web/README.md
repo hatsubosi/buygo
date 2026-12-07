@@ -75,7 +75,10 @@ npm start
 
 The dev server starts at `http://localhost:4200/` with hot reload.
 
-> The frontend expects the API server running at `http://localhost:8080`. See [buygo-api](../buygo-api/) for backend setup.
+> The dev server proxies `/api` and `/auth` to the API at `http://localhost:8080` (see [../api/](../api/)).
+> Login lives in the `buygo_session` cookie, and the API refuses cookie requests whose `Origin`
+> is not `BUYGO_SITE_ORIGIN`: start the API with `BUYGO_SITE_ORIGIN=http://localhost:4200`
+> when you use this dev server.
 
 ## Scripts
 

@@ -21,6 +21,7 @@ import {
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { avatarInitial, navItems } from './nav-items';
 
 /** Route data key: set `{ bottomNav: false }` on sub-pages that have a back link instead. */
@@ -33,7 +34,8 @@ const MENU_POSITION: ConnectedPosition[] = [
 /**
  * The page frame (frontend.md「導覽列」, design README「共用外框」): top nav
  * on desktop, fixed bottom nav on phones. While the session check is still
- * running the nav keeps its place but shows no items (no guest flash).
+ * running the nav keeps its place but shows no items and the content area
+ * shows the loading state (no guest flash).
  */
 @Component({
   selector: 'app-shell',
@@ -46,6 +48,7 @@ const MENU_POSITION: ConnectedPosition[] = [
     CdkMenu,
     CdkMenuItem,
     UiButton,
+    UiSkeleton,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
@@ -87,11 +90,11 @@ export class Shell {
     inject(DestroyRef).onDestroy(() => body.classList.remove('has-bottom-nav'));
   }
 
-  protected loginQuery(): { returnUrl: string } {
-    return { returnUrl: this.url() };
+  protected loginQuery(): { redirect: string } {
+    return { redirect: this.url() };
   }
 
   protected logout(): void {
-    this.auth.logout();
+    void this.auth.logout();
   }
 }

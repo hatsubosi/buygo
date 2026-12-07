@@ -197,7 +197,7 @@ export class EventDetailComponent implements OnInit {
 
   private checkAuth(): boolean {
     if (this.authService.isAuthenticated()) return true;
-    this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+    this.router.navigate(['/login'], { queryParams: { redirect: this.router.url } });
     return false;
   }
 
