@@ -46,6 +46,12 @@ describe('navItems', () => {
     ]);
   });
 
+  it('sends 個人 to /me', () => {
+    expect(navItems(user(UserRole.USER), 'mobile').find((i) => i.label === '個人')?.link).toBe(
+      '/me',
+    );
+  });
+
   it('takes the first character of the name for the avatar', () => {
     expect(avatarInitial('小安')).toBe('小');
     expect(avatarInitial('  Amy')).toBe('A');
@@ -154,6 +160,7 @@ describe('Shell', () => {
       m.textContent?.trim(),
     );
     expect(items).toEqual(['個人', '登出']);
+    expect(menu.querySelector('a[role="menuitem"]')?.getAttribute('href')).toBe('/me');
 
     menu.querySelector<HTMLButtonElement>('.logout')!.click();
     expect(auth.logout).toHaveBeenCalled();

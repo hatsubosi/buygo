@@ -11,7 +11,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it, vi } from 'vitest';
 import { MeSchema, UserRole, type Me } from '../api/gen/buygo/v1/user_pb';
-import { adminGuard, managerGuard } from './role.guard';
+import { adminGuard, managerGuard, managesAnythingGuard } from './role.guard';
 import { AuthService } from './auth.service';
 
 function setup(guard: CanActivateFn) {
@@ -66,6 +66,31 @@ describe('adminGuard', () => {
     as(UserRole.ORGANIZER);
     expect(await run()).toBe('/');
     as(null);
+    expect(await run()).toBe('/');
+  });
+});
+
+describe('managesAnythingGuard', () => {
+  it('lets in only users whose GetMe says manages_anything, after the startup GetMe', async () => {
+    let finish!: () => void;
+    const ready = new Promise<void>((resolve) => (finish = resolve));
+    const auth = { user: signal<Me | null>(null), whenReady: vi.fn(() => ready) };
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+    });
+    const router = TestBed.inject(Router);
+    const run = async () => {
+      const r = (await TestBed.runInInjectionContext(() =>
+        managesAnythingGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      )) as boolean | UrlTree;
+      return r instanceof UrlTree ? router.serializeUrl(r) : r;
+    };
+    finish();
+    auth.user.set(create(MeSchema, { id: 'u1', role: UserRole.USER, managesAnything: true }));
+    expect(await run()).toBe(true);
+    auth.user.set(create(MeSchema, { id: 'u1', role: UserRole.USER, managesAnything: false }));
+    expect(await run()).toBe('/');
+    auth.user.set(null);
     expect(await run()).toBe('/');
   });
 });

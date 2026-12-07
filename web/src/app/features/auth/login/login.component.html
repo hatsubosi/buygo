@@ -1,0 +1,59 @@
+<div class="login">
+  @if (errorMessage) {
+    <ui-alert>{{ errorMessage }}</ui-alert>
+  }
+
+  <header class="intro">
+    <span class="brand">BUYGO</span>
+    <h1>一起團購、一起報名</h1>
+    <p class="lead">登入後可以下單、報名，並查看自己的訂單進度。</p>
+  </header>
+
+  @if (loading()) {
+    <div class="methods" role="status" aria-label="載入中">
+      <div class="method-skeleton"></div>
+      <div class="method-skeleton"></div>
+      <div class="method-skeleton"></div>
+    </div>
+  } @else if (failed()) {
+    <ui-load-error (retry)="load()" />
+  } @else {
+    @if (noMethods()) {
+      <ui-empty message="目前沒有可以使用的登入方式" />
+    }
+    <div class="methods">
+      @for (p of providers; track p.name) {
+        @if (enabled(p.name)) {
+          <a
+            size="login"
+            [uiButton]="p.name === 'google' ? 'secondary' : p.name"
+            [href]="startUrl(p.name)"
+            >用 {{ p.label }} 登入</a
+          >
+        }
+      }
+    </div>
+
+    @if (loaded()?.devLogin) {
+      <section class="dev" aria-labelledby="dev-title">
+        <h2 id="dev-title">開發用假登入</h2>
+        <ui-field label="名稱">
+          <input uiInput [formControl]="devName" maxlength="50" autocomplete="off" />
+        </ui-field>
+        <ui-field label="身分">
+          <select uiInput [formControl]="devRole">
+            @for (r of devRoles; track r.value) {
+              <option [value]="r.value">{{ r.label }}</option>
+            }
+          </select>
+        </ui-field>
+        <a uiButton="secondary" [href]="devUrl()" [disabled]="devUrl() === ''">假登入</a>
+      </section>
+    }
+  }
+
+  <p class="note">
+    第一次登入會自動幫你建立資料。用不同的登入方式會變成不同的使用者；登入後可以在個人頁綁定另一種登入方式。
+  </p>
+  <a class="back" routerLink="/">先不登入，回去逛逛</a>
+</div>

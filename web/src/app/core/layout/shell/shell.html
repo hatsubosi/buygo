@@ -65,7 +65,7 @@
 <ng-template #avatarMenu>
   <div cdkMenu class="avatar-menu" [attr.aria-label]="user()?.displayName">
     <div class="menu-name" role="none">{{ user()?.displayName }}</div>
-    <a cdkMenuItem class="menu-row" routerLink="/user">個人</a>
+    <a cdkMenuItem class="menu-row" routerLink="/me">個人</a>
     <button type="button" cdkMenuItem class="menu-row logout" (cdkMenuItemTriggered)="logout()">
       登出
     </button>

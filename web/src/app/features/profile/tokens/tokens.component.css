@@ -1,0 +1,145 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--accent-hover);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px 6px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.head p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+/* The one-time secret: amber, like the 'warn' states of frontend.md. */
+.fresh {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-card);
+  background: var(--warn-bg);
+}
+
+.fresh-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fresh-title {
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.secret {
+  padding: 10px 12px;
+  border-radius: var(--radius-input);
+  background: var(--bg);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 13px;
+  word-break: break-all;
+  user-select: all;
+}
+
+.token {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.token + .token {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.token-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.token--inactive {
+  color: var(--text-muted);
+}
+
+@media (min-width: 768px) {
+  .head h1 {
+    font-size: 22px;
+  }
+}

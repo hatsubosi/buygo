@@ -3,6 +3,7 @@ import type { FullConfig } from '@playwright/test';
 const START_HINT: Record<string, string> = {
   stack: 'from the repo root run: docker compose -f deploy/docker-compose.yml up --build -d',
   dev: 'in web/ run: npm start',
+  manual: 'start the API with BUYGO_DEV_LOGIN=true, then in web/ run: npm start',
 };
 
 // Fails the whole run before any test starts if a selected project's
@@ -16,7 +17,9 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     try {
       const res = await fetch(new URL('/', url), { signal: AbortSignal.timeout(5000) });
       if (res.status !== 200) {
-        problems.push(`${project.name}: ${url} answered HTTP ${res.status}, expected 200. To start it, ${hint}`);
+        problems.push(
+          `${project.name}: ${url} answered HTTP ${res.status}, expected 200. To start it, ${hint}`,
+        );
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);

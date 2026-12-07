@@ -17,5 +17,7 @@ export default defineConfig({
   projects: [
     { name: 'stack', testMatch: /stack\.spec\.ts/, use: { baseURL: stackURL } },
     { name: 'dev', testMatch: /dev-ui\.spec\.ts/, use: { baseURL: devURL } },
+    // Walkthroughs that save screenshots for a work item; need the API with dev login on.
+    { name: 'manual', testMatch: /manual\/.*\.spec\.ts/, use: { baseURL: devURL } },
   ],
 });

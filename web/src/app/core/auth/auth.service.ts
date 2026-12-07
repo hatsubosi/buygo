@@ -50,6 +50,11 @@ export class AuthService {
     return this.load();
   }
 
+  /** Takes the newer `Me` an RPC returned (UpdateMe, UnlinkIdentity), no extra GetMe. */
+  setUser(me: Me): void {
+    this._user.set(me);
+  }
+
   /** Forgets the signed-in user (the cookie is the server's business). */
   clear(): void {
     this._user.set(null);

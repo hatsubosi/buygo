@@ -29,7 +29,7 @@ export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem
     items.push({ label: '系統管理', link: '/admin/categories', exact: false });
   }
   if (device === 'mobile') {
-    items.push({ label: '個人', link: '/user', exact: true });
+    items.push({ label: '個人', link: '/me', exact: false });
   }
   return items;
 }

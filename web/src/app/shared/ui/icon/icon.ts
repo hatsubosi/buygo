@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-export type UiIconName = 'check' | 'close' | 'minus' | 'plus';
+export type UiIconName = 'check' | 'close' | 'minus' | 'plus' | 'chevron-right' | 'arrow-left';
 
 /**
  * Inline SVG icons from the UiControls / UiFeedback boards. Stroke uses
@@ -34,6 +34,12 @@ export type UiIconName = 'check' | 'close' | 'minus' | 'plus';
         }
         @case ('plus') {
           <path d="M12 5v14M5 12h14" />
+        }
+        @case ('chevron-right') {
+          <path d="m9 6 6 6-6 6" />
+        }
+        @case ('arrow-left') {
+          <path d="M19 12H5M11 6l-6 6 6 6" />
         }
       }
     </svg>

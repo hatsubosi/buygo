@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { Shell } from './core/layout/shell/shell';
 import { authGuard } from './core/auth/auth.guard';
-import { adminGuard, managerGuard } from './core/auth/role.guard';
+import { adminGuard, managerGuard, managesAnythingGuard } from './core/auth/role.guard';
 import { DEV_ROUTES } from './features/dev/dev.routes';
 
 export const routes: Routes = [
@@ -73,6 +73,19 @@ export const routes: Routes = [
             (m) => m.PriceTemplateComponent,
           ),
         canActivate: [authGuard, adminGuard],
+      },
+      {
+        path: 'me',
+        loadComponent: () =>
+          import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+        canActivate: [authGuard],
+      },
+      {
+        path: 'me/tokens',
+        loadComponent: () =>
+          import('./features/profile/tokens/tokens.component').then((m) => m.TokensComponent),
+        canActivate: [authGuard, managesAnythingGuard],
+        data: { bottomNav: false },
       },
       {
         path: 'user',

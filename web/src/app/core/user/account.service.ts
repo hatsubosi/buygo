@@ -1,0 +1,63 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { inject, Injectable } from '@angular/core';
+import { createClient } from '@connectrpc/connect';
+import { ContactPlatform, ContactSchema, type Contact } from '../api/gen/buygo/v1/common_pb';
+import {
+  type AccessToken,
+  type CreateAccessTokenResponse,
+  type LoginProvider,
+  UserService,
+} from '../api/gen/buygo/v1/user_pb';
+import { AuthService } from '../auth/auth.service';
+import { TransportToken } from '../providers/transport.token';
+
+export interface ContactInput {
+  platform: ContactPlatform;
+  handle: string;
+  note?: string;
+}
+
+/**
+ * The signed-in user's own account: profile, login methods and access
+ * tokens (UserService). Profile changes go back into AuthService, which owns
+ * the one copy of `Me`; the token list is the screen's to hold.
+ */
+@Injectable({ providedIn: 'root' })
+export class AccountService {
+  private readonly auth = inject(AuthService);
+  private readonly client = createClient(UserService, inject(TransportToken));
+
+  /** Saves the display name and default contact (platform UNSPECIFIED clears it). */
+  async updateMe(displayName: string, contact: ContactInput): Promise<void> {
+    const defaultContact: Contact | undefined =
+      contact.platform === ContactPlatform.UNSPECIFIED
+        ? undefined
+        : create(ContactSchema, {
+            platform: contact.platform,
+            handle: contact.handle,
+            note: contact.note ?? '',
+          });
+    const res = await this.client.updateMe({ displayName, defaultContact });
+    if (res.me) this.auth.setUser(res.me);
+  }
+
+  /** Removes one login method; the backend refuses the last one (FailedPrecondition). */
+  async unlinkIdentity(provider: LoginProvider): Promise<void> {
+    const res = await this.client.unlinkIdentity({ provider });
+    if (res.me) this.auth.setUser(res.me);
+  }
+
+  async listAccessTokens(): Promise<AccessToken[]> {
+    return (await this.client.listAccessTokens({})).tokens;
+  }
+
+  /** The response carries the plaintext, which exists nowhere else. */
+  createAccessToken(name: string, expiresAt: Date): Promise<CreateAccessTokenResponse> {
+    return this.client.createAccessToken({ name, expiresAt: timestampFromDate(expiresAt) });
+  }
+
+  async revokeAccessToken(id: string): Promise<void> {
+    await this.client.revokeAccessToken({ id });
+  }
+}

@@ -1,69 +1,119 @@
-import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeAuthError } from '../../../core/auth/auth-error';
+import { AuthService } from '../../../core/auth/auth.service';
+import {
+  type LoginOptions,
+  LoginOptionsService,
+  safeRedirect,
+} from '../../../core/auth/login-options.service';
+import { LOGIN_PROVIDERS, type LoginProviderName } from '../../../core/auth/login-providers';
+import { UiAlert } from '../../../shared/ui/alert/alert';
+import { UiButton } from '../../../shared/ui/button/button';
+import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 
-/** Sentences for `?error=` codes (frontend.md「登入狀態」); 1-11 adds the rest of A-13's. */
-const ERROR_MESSAGES: Record<string, string> = {
-  suspended: '這位使用者已被停權，無法登入',
-};
+type DevRole = 'user' | 'organizer' | 'sysadmin';
+
+const DEV_ROLES: readonly { value: DevRole; label: string }[] = [
+  { value: 'user', label: '使用者' },
+  { value: 'organizer', label: '主辦人' },
+  { value: 'sysadmin', label: '系統管理員' },
+];
 
 /**
- * Placeholder while login is rebuilt in stage 1 (1-11 builds the real page).
- * It already shows the suspension explanation: the error interceptor and the
- * login callback both send a suspended user here with `?error=suspended`.
+ * /login (frontend.md「路由」, board `Login`): one link per enabled login
+ * method to /auth/{provider}/start, the `?error=` explanation block on top,
+ * and, only when the backend has the fake login on, a development block.
+ * A user who is already signed in is sent on to `redirect` (unless an
+ * `error` has to be read first).
  */
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @if (errorMessage) {
-      <p class="login-error" role="alert">{{ errorMessage }}</p>
-    }
-    <p class="notice">登入重做中</p>
-  `,
-  styles: [
-    `
-      :host {
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-        max-width: 420px;
-        margin: 0 auto;
-        padding: 48px 24px;
-      }
-      .login-error {
-        margin: 0;
-        padding: 12px 16px;
-        border-radius: 12px;
-        background: var(--danger-bg);
-        color: var(--text);
-        font-size: 15px;
-      }
-      .notice {
-        margin: 0;
-        text-align: center;
-        font-size: 15px;
-        color: var(--text-muted);
-      }
-    `,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    UiAlert,
+    UiButton,
+    UiField,
+    UiInput,
+    UiEmpty,
+    UiLoadError,
   ],
+  templateUrl: './login.component.html',
+  styleUrl: './login.component.css',
 })
 export class LoginComponent {
-  protected readonly errorMessage: string | null;
+  private readonly auth = inject(AuthService);
+  private readonly options = inject(LoginOptionsService);
+  private readonly router = inject(Router);
+
+  protected readonly providers = LOGIN_PROVIDERS;
+  protected readonly devRoles = DEV_ROLES;
+  /** Where to go after login: the `redirect` query, or the home page. */
+  protected readonly redirect = safeRedirect(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('redirect'),
+  );
+  protected readonly errorMessage = takeAuthError();
+
+  protected readonly loaded = signal<LoginOptions | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
+
+  protected readonly devName = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(50)],
+  });
+  protected readonly devRole = new FormControl<DevRole>('user', { nonNullable: true });
+  private readonly devNameValue = toSignal(this.devName.valueChanges, { initialValue: '' });
+  private readonly devRoleValue = toSignal(this.devRole.valueChanges, { initialValue: 'user' });
 
   constructor() {
-    const route = inject(ActivatedRoute);
-    const code = route.snapshot.queryParamMap.get('error');
-    this.errorMessage = code ? (ERROR_MESSAGES[code] ?? null) : null;
-    if (code !== null) {
-      // Shown once: take the code out of the address (A-13).
-      const router = inject(Router);
-      const tree = router.createUrlTree([], {
-        relativeTo: route,
-        queryParams: { error: null },
-        queryParamsHandling: 'merge',
-      });
-      inject(Location).replaceState(router.serializeUrl(tree));
+    void this.load();
+    void this.leaveIfSignedIn();
+  }
+
+  protected startUrl(name: string): string {
+    return `/auth/${name}/start?redirect=${encodeURIComponent(this.redirect)}`;
+  }
+
+  /** The fake-login link; empty while the name is empty (the button is then disabled). */
+  protected devUrl(): string {
+    const name = this.devNameValue().trim();
+    if (name === '') return '';
+    const query = new URLSearchParams({ name, role: this.devRoleValue(), redirect: this.redirect });
+    return `/auth/dev/login?${query.toString()}`;
+  }
+
+  protected enabled(name: LoginProviderName): boolean {
+    return this.loaded()?.providers.includes(name) ?? false;
+  }
+
+  protected noMethods(): boolean {
+    const o = this.loaded();
+    return o !== null && o.providers.length === 0 && !o.devLogin;
+  }
+
+  protected async load(): Promise<void> {
+    this.loading.set(true);
+    this.failed.set(false);
+    try {
+      this.loaded.set(await this.options.load());
+    } catch {
+      this.failed.set(true);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** Someone already signed in has nothing to do here (an error on the way in is read first). */
+  private async leaveIfSignedIn(): Promise<void> {
+    await this.auth.whenReady();
+    if (this.auth.isAuthenticated() && this.errorMessage === null) {
+      await this.router.navigateByUrl(this.redirect, { replaceUrl: true });
     }
   }
 }

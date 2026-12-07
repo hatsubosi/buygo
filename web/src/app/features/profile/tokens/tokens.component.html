@@ -1,0 +1,84 @@
+<div class="page">
+  <a class="back" routerLink="/me"><ui-icon name="arrow-left" />個人</a>
+  <header class="head">
+    <h1>存取權杖</h1>
+    <p class="muted small">
+      給 AI agent 或自己的程式用，經營者可以產生。權杖等同你本人，不要貼到聊天室。
+    </p>
+  </header>
+
+  @if (fresh(); as f) {
+    <section class="fresh" aria-labelledby="fresh-title">
+      <div class="fresh-head">
+        <span id="fresh-title" class="fresh-title">新權杖已產生，只會顯示這一次</span>
+        <span class="strong">{{ f.name }}</span>
+      </div>
+      <div class="secret" data-testid="plaintext">{{ f.plaintext }}</div>
+      <button uiButton="secondary" size="page" type="button" (click)="copy()">複製權杖</button>
+      <span class="small">離開後就看不到了。忘記了就撤銷它，重新產生一個。</span>
+    </section>
+  }
+
+  <section class="card" aria-labelledby="list-title">
+    <h2 id="list-title">現有的權杖</h2>
+    @if (loading()) {
+      <ui-skeleton [rows]="2" />
+    } @else if (loadFailed(); as failed) {
+      <ui-load-error [reason]="failed.reason" (retry)="load()" />
+    } @else if (rows().length === 0) {
+      <ui-empty message="還沒有權杖" />
+    } @else {
+      @for (row of rows(); track row.id) {
+        <div class="token" [class.token--inactive]="row.inactive">
+          <span class="token-text">
+            <span class="strong">{{ row.name }}</span>
+            <span class="detail">{{ row.detail }}</span>
+          </span>
+          @if (row.inactive) {
+            <span class="small">已失效</span>
+          } @else {
+            <button
+              uiButton="danger"
+              type="button"
+              [attr.aria-label]="'撤銷「' + row.name + '」'"
+              (click)="revoke(row)"
+            >
+              撤銷
+            </button>
+          }
+        </div>
+      }
+    }
+  </section>
+
+  <form
+    class="card"
+    [formGroup]="form"
+    (ngSubmit)="create()"
+    novalidate
+    aria-labelledby="new-title"
+  >
+    <h2 id="new-title">產生新的權杖</h2>
+    <ui-field label="名稱（用途）" [error]="nameError()">
+      <input
+        #nameInput
+        uiInput
+        formControlName="name"
+        maxlength="50"
+        autocomplete="off"
+        placeholder="例如：整理商品清單"
+      />
+    </ui-field>
+    <ui-field label="有效期限">
+      <select uiInput formControlName="days">
+        @for (l of lifetimes; track l.days) {
+          <option [ngValue]="l.days">{{ l.label }}</option>
+        }
+      </select>
+    </ui-field>
+    @if (createError()) {
+      <p class="field-error" role="alert">{{ createError() }}</p>
+    }
+    <button uiButton="primary" size="page" type="submit" [submitting]="creating()">產生</button>
+  </form>
+</div>

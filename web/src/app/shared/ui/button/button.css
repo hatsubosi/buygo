@@ -60,6 +60,27 @@
   color: var(--danger-text);
 }
 
+.ui-btn--discord,
+.ui-btn--discord:hover {
+  background: var(--discord);
+  color: var(--on-discord);
+  font-weight: 700;
+}
+
+.ui-btn--line,
+.ui-btn--line:hover {
+  background: var(--line-brand);
+  color: var(--on-line-brand);
+  font-weight: 700;
+}
+
+.ui-btn--login {
+  width: 100%;
+  height: 56px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
 .ui-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -85,6 +106,13 @@
   .ui-btn--page {
     width: 100%;
     height: 48px;
+  }
+}
+
+/* Desktop: natural width even inside a stretching flex column. */
+@media (min-width: 768px) {
+  .ui-btn--page {
+    align-self: flex-start;
   }
 }
 
