@@ -5,12 +5,14 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 func TestContext(t *testing.T) {
 	ctx := context.Background()
 	userID := "user-123"
-	role := 2 // user.UserRoleCreator
+	role := user.RoleOrganizer
 
 	t.Run("NewContext and FromContext", func(t *testing.T) {
 		newCtx := NewContext(ctx, userID, role)

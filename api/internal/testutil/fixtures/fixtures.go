@@ -12,23 +12,28 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
-// User inserts a user with the given ID and role. The email is derived from
-// the ID, so it is unique per ID.
-func User(t testing.TB, db *gorm.DB, id string, role user.UserRole) *user.User {
+// ID returns the fixed uuid for a readable test name such as "creator-1":
+// the same name gives the same ID on every call and every run.
+func ID(name string) string {
+	return testid.ID(name)
+}
+
+// User inserts a user named name with the given role. Its ID is ID(name) and
+// its email is derived from the name, so both are unique per name.
+func User(t testing.TB, db *gorm.DB, name string, role user.Role) *user.User {
 	t.Helper()
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	u := &user.User{
-		ID:        id,
-		Name:      "User " + id,
-		Email:     id + "@example.test",
-		Role:      role,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:          ID(name),
+		DisplayName: "User " + name,
+		Email:       name + "@example.test",
+		Role:        role,
+		CreatedAt:   time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 	}
 	if err := postgres.NewUserRepository(db).Create(context.Background(), u); err != nil {
-		t.Fatalf("fixtures.User(%q): %v", id, err)
+		t.Fatalf("fixtures.User(%q): %v", name, err)
 	}
 	return u
 }
@@ -36,5 +41,5 @@ func User(t testing.TB, db *gorm.DB, id string, role user.UserRole) *user.User {
 // AuthContext returns a context authenticated as u, the way the auth
 // interceptor sets it for a request.
 func AuthContext(u *user.User) context.Context {
-	return auth.NewContext(context.Background(), u.ID, int(u.Role))
+	return auth.NewContext(context.Background(), u.ID, u.Role)
 }

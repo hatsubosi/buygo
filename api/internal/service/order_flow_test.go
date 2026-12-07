@@ -18,8 +18,8 @@ func TestGroupBuyService_OrderFlow(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 
 	// Setup: Creator, GroupBuy, Product
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	gb, err := svc.CreateGroupBuy(creatorCtx, "Test GroupBuy", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 	if err != nil {
 		t.Fatalf("Failed to create project: %v", err)

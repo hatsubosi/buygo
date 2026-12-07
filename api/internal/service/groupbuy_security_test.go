@@ -18,9 +18,9 @@ func TestGroupBuyService_IDOR_Prevention(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-A", user.UserRoleUser))
-	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-B", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-A", user.RoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-B", user.RoleUser))
 
 	// 1. Setup: Create GroupBuy and Order for User A
 	gb, err := svc.CreateGroupBuy(creatorCtx, "IDOR Test GroupBuy", "Desc", nil, "", nil, nil, nil, 0, nil, "")

@@ -19,9 +19,9 @@ func TestGroupBuyService_PriceTemplate_AccessControl(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user", user.UserRoleUser))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user", user.RoleUser))
 	anonCtx := context.Background()
 
 	// Create: Admin Only
@@ -104,7 +104,7 @@ func TestGroupBuyService_PriceTemplate_CRUD(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 
 	// 1. Create
 	rounding := &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}

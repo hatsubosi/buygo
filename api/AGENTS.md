@@ -37,5 +37,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 - Write the test first, with names from `../docs/wayfinder/impl/domain-rules.md`.
   Time comes from `internal/testutil/clock`, data from `internal/testutil/fixtures`
   (both created in work item 0-9).
+- Every `id` / `*_id` column is `uuid`. Tests name rows with `fixtures.ID("creator-1")`
+  (a fixed uuid per name; `fixtures.User` takes the name); the postgres and model
+  packages, which fixtures imports, use `testutil/testid.ID` instead. Handlers reject
+  a non-uuid ID from a request with `checkID` (NotFound) before calling the service.
 - Money and exchange rates never pass through floating point.
 - Searching: exclude `coverage*.out` and other `*.out` files.

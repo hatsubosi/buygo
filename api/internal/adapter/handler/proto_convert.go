@@ -213,11 +213,11 @@ func toProtoUser(u *user.User) *v1.User {
 	}
 	var role v1.UserRole
 	switch u.Role {
-	case user.UserRoleUser:
+	case user.RoleUser:
 		role = v1.UserRole_USER_ROLE_USER
-	case user.UserRoleCreator:
+	case user.RoleOrganizer:
 		role = v1.UserRole_USER_ROLE_CREATOR
-	case user.UserRoleSysAdmin:
+	case user.RoleSysAdmin:
 		role = v1.UserRole_USER_ROLE_SYS_ADMIN
 	default:
 		role = v1.UserRole_USER_ROLE_UNSPECIFIED
@@ -225,10 +225,25 @@ func toProtoUser(u *user.User) *v1.User {
 
 	return &v1.User{
 		Id:       u.ID,
-		Name:     u.Name,
+		Name:     u.DisplayName,
 		Email:    u.Email,
-		PhotoUrl: u.PhotoURL,
+		PhotoUrl: u.AvatarURL,
 		Role:     role,
+	}
+}
+
+// fromProtoUserRole maps the API role to the domain role; ok is false for
+// USER_ROLE_UNSPECIFIED and unknown values.
+func fromProtoUserRole(r v1.UserRole) (user.Role, bool) {
+	switch r {
+	case v1.UserRole_USER_ROLE_USER:
+		return user.RoleUser, true
+	case v1.UserRole_USER_ROLE_CREATOR:
+		return user.RoleOrganizer, true
+	case v1.UserRole_USER_ROLE_SYS_ADMIN:
+		return user.RoleSysAdmin, true
+	default:
+		return "", false
 	}
 }
 

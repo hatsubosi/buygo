@@ -21,9 +21,9 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	// managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.UserRoleUser)) // Managers can be regular users role-wise, just assigned
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	// managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.RoleUser)) // Managers can be regular users role-wise, just assigned
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create GroupBuy
@@ -93,7 +93,7 @@ func TestGroupBuyService_AccessControl(t *testing.T) {
 
 	// 5. Cancel Order
 	// Other User -> Fail
-	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
+	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleUser))
 	err = svc.CancelOrder(otherUserCtx, o.ID)
 	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Other user should not cancel order, got %v", err)
@@ -140,20 +140,20 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
-	u1Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleCreator))
-	u2Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleCreator))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
+	u1Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleOrganizer))
+	u2Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleOrganizer))
 	publicCtx := context.Background()
 
 	// Setup Data
 	// P1: User1, Active
-	gb1 := &groupbuy.GroupBuy{ID: "gb1", Title: "GB1", Status: groupbuy.GroupBuyStatusActive, CreatorID: "user-1", ManagerIDs: []string{"user-1"}}
+	gb1 := &groupbuy.GroupBuy{ID: fixtures.ID("gb1"), Title: "GB1", Status: groupbuy.GroupBuyStatusActive, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, gb1)
 	// P2: User1, Draft
-	gb2 := &groupbuy.GroupBuy{ID: "gb2", Title: "GB2", Status: groupbuy.GroupBuyStatusDraft, CreatorID: "user-1", ManagerIDs: []string{"user-1"}}
+	gb2 := &groupbuy.GroupBuy{ID: fixtures.ID("gb2"), Title: "GB2", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, gb2)
 	// P3: User2, Draft
-	gb3 := &groupbuy.GroupBuy{ID: "gb3", Title: "GB3", Status: groupbuy.GroupBuyStatusDraft, CreatorID: "user-2", ManagerIDs: []string{"user-2"}}
+	gb3 := &groupbuy.GroupBuy{ID: fixtures.ID("gb3"), Title: "GB3", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-2"), ManagerIDs: []string{fixtures.ID("user-2")}}
 	repo.Create(adminCtx, gb3)
 
 	// 1. Public List: Should only see Active (GB1)
@@ -161,7 +161,7 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Public list failed: %v", err)
 	}
-	if len(list) != 1 || list[0].ID != "gb1" {
+	if len(list) != 1 || list[0].ID != fixtures.ID("gb1") {
 		t.Errorf("Public list should return only GB1, got %d items", len(list))
 	}
 
@@ -178,10 +178,10 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 	for _, gb := range list {
 		ids[gb.ID] = true
 	}
-	if !ids["gb1"] || !ids["gb2"] {
+	if !ids[fixtures.ID("gb1")] || !ids[fixtures.ID("gb2")] {
 		t.Errorf("User1 missing expected group buys (GB1, GB2), got %v", list)
 	}
-	if ids["gb3"] {
+	if ids[fixtures.ID("gb3")] {
 		t.Errorf("User1 sees User2's GB3")
 	}
 
@@ -190,7 +190,7 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Manager list (u2) failed: %v", err)
 	}
-	if len(list) != 1 || list[0].ID != "gb3" {
+	if len(list) != 1 || list[0].ID != fixtures.ID("gb3") {
 		t.Errorf("User2 should see P3, got %v", list)
 	}
 

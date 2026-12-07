@@ -63,7 +63,7 @@ type EventServiceInterface interface {
 type AuthServiceInterface interface {
 	GetMe(ctx context.Context, userID string) (*user.User, error)
 	ListUsers(ctx context.Context, limit, offset int) ([]*user.User, error)
-	UpdateUserRole(ctx context.Context, userID string, role user.UserRole) (*user.User, error)
+	UpdateUserRole(ctx context.Context, userID string, role user.Role) (*user.User, error)
 }
 
 // Compile-time interface compliance checks.

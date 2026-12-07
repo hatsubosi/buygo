@@ -22,24 +22,24 @@ func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	creator := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ID:        "gb-1",
+		ID:        fixtures.ID("gb-1"),
 		Title:     "GB-1",
 		CreatorID: creator.ID,
 		Status:    groupbuy.GroupBuyStatusActive,
 		CreatedAt: now.Add(-1 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ID:        "gb-2",
+		ID:        fixtures.ID("gb-2"),
 		Title:     "GB-2",
 		CreatorID: creator.ID,
 		Status:    groupbuy.GroupBuyStatusActive,
 		CreatedAt: now.Add(-2 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
-		ID:        "gb-3",
+		ID:        fixtures.ID("gb-3"),
 		Title:     "GB-3",
 		CreatorID: creator.ID,
 		Status:    groupbuy.GroupBuyStatusActive,
@@ -111,24 +111,24 @@ func TestEventHandler_ListEvents_PaginationContract(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	creator := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &event.Event{
-		ID:        "event-1",
+		ID:        fixtures.ID("event-1"),
 		Title:     "Event-1",
 		CreatorID: creator.ID,
 		Status:    event.EventStatusActive,
 		CreatedAt: now.Add(-1 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &event.Event{
-		ID:        "event-2",
+		ID:        fixtures.ID("event-2"),
 		Title:     "Event-2",
 		CreatorID: creator.ID,
 		Status:    event.EventStatusActive,
 		CreatedAt: now.Add(-2 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &event.Event{
-		ID:        "event-3",
+		ID:        fixtures.ID("event-3"),
 		Title:     "Event-3",
 		CreatorID: creator.ID,
 		Status:    event.EventStatusActive,

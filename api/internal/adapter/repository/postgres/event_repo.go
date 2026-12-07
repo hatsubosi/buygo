@@ -31,7 +31,7 @@ func (r *EventRepository) Create(ctx context.Context, e *event.Event) error {
 
 		// 2. Associate Managers
 		if len(m.Managers) > 0 {
-			if err := tx.Model(m).Association("Managers").Replace(m.Managers); err != nil {
+			if err := tx.Model(m).Omit("Managers.*").Association("Managers").Replace(m.Managers); err != nil {
 				return err
 			}
 		}
@@ -127,7 +127,7 @@ func (r *EventRepository) Update(ctx context.Context, e *event.Event) error {
 		}
 
 		// 4. Replace Managers
-		if err := tx.Model(&model.Event{ID: m.ID}).Association("Managers").Replace(m.Managers); err != nil {
+		if err := tx.Model(&model.Event{ID: m.ID}).Omit("Managers.*").Association("Managers").Replace(m.Managers); err != nil {
 			return err
 		}
 

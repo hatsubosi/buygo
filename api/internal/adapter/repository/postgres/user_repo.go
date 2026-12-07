@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -60,4 +61,23 @@ func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*user.U
 		res = append(res, m.ToDomain())
 	}
 	return res, nil
+}
+
+func (r *UserRepository) Suspend(ctx context.Context, id string, at time.Time) error {
+	return r.setSuspendedAt(ctx, id, &at)
+}
+
+func (r *UserRepository) Unsuspend(ctx context.Context, id string) error {
+	return r.setSuspendedAt(ctx, id, nil)
+}
+
+func (r *UserRepository) setSuspendedAt(ctx context.Context, id string, at *time.Time) error {
+	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", id).Update("suspended_at", at)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return user.ErrNotFound
+	}
+	return nil
 }

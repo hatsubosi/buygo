@@ -23,7 +23,7 @@ func TestUpdateEvent_FieldsUpdate(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	e, _ := svc.CreateEvent(creatorCtx, "Original", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
 
@@ -49,8 +49,8 @@ func TestUpdateEvent_NonManagerDenied(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
@@ -72,25 +72,25 @@ func TestUpdateEvent_OnlyCreatorUpdatesManagers(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
 
 	// Add a manager
-	managerUser := fixtures.User(t, db, "manager-new", user.UserRoleCreator)
+	managerUser := fixtures.User(t, db, "manager-new", user.RoleOrganizer)
 	e, err := svc.UpdateEvent(creatorCtx, e.ID, e.Title, e.Description, "", "",
-		e.StartTime, e.EndTime, false, nil, []string{"creator-1", "manager-new"}, nil)
+		e.StartTime, e.EndTime, false, nil, []string{fixtures.ID("creator-1"), fixtures.ID("manager-new")}, nil)
 	require.NoError(t, err)
-	assert.Contains(t, e.ManagerIDs, "manager-new")
+	assert.Contains(t, e.ManagerIDs, fixtures.ID("manager-new"))
 
 	// Non-creator manager tries to update ManagerIDs → silently ignored
 	managerCtx := fixtures.AuthContext(managerUser)
 	e, err = svc.UpdateEvent(managerCtx, e.ID, e.Title, e.Description, "", "",
-		e.StartTime, e.EndTime, false, nil, []string{"manager-new"}, nil)
+		e.StartTime, e.EndTime, false, nil, []string{fixtures.ID("manager-new")}, nil)
 	require.NoError(t, err)
 	// ManagerIDs should NOT have changed (only creator can update)
-	assert.Contains(t, e.ManagerIDs, "creator-1", "Original creator should still be in managers")
+	assert.Contains(t, e.ManagerIDs, fixtures.ID("creator-1"), "Original creator should still be in managers")
 }
 
 // --- UpdateEventStatus ---
@@ -100,7 +100,7 @@ func TestUpdateEventStatus_Transitions(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
@@ -122,8 +122,8 @@ func TestUpdateEventStatus_NonManagerDenied(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
@@ -143,8 +143,8 @@ func TestUpdateEventStatus_SysAdminAllowed(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)

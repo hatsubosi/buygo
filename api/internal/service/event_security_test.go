@@ -20,9 +20,9 @@ func TestEventService_Security(t *testing.T) {
 	svc := service.NewEventService(repo)
 
 	// Contexts
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-A", user.UserRoleUser))
-	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-B", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-A", user.RoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-B", user.RoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create Event: Creator Only
@@ -42,7 +42,7 @@ func TestEventService_Security(t *testing.T) {
 
 	// 2. Setup Items
 	items := []*event.EventItem{
-		{ID: "item-1", Name: "Ticket", Price: 100, MaxParticipants: 100, AllowMultiple: true},
+		{ID: fixtures.ID("item-1"), Name: "Ticket", Price: 100, MaxParticipants: 100, AllowMultiple: true},
 	}
 	e, err = svc.UpdateEvent(creatorCtx, e.ID, "Secure Event", "Desc", "Loc", "Cover", time.Now(), time.Now().Add(time.Hour), true, items, nil, nil)
 	if err != nil {
@@ -58,7 +58,7 @@ func TestEventService_Security(t *testing.T) {
 	// 3. Register Event
 	// User A
 	regItems := []*event.RegistrationItem{
-		{EventItemID: "item-1", Quantity: 1},
+		{EventItemID: fixtures.ID("item-1"), Quantity: 1},
 	}
 	regA, err := svc.RegisterEvent(userACtx, e.ID, regItems, "Contact A", "Note A")
 	if err != nil {

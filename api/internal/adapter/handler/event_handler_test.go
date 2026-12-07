@@ -22,8 +22,8 @@ func TestEventHandler_CreateEvent(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	fixtures.User(t, db, "manager-1", user.UserRoleCreator)
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	fixtures.User(t, db, "manager-1", user.RoleOrganizer)
 	start := time.Now().Add(1 * time.Hour)
 	end := time.Now().Add(24 * time.Hour)
 
@@ -32,7 +32,7 @@ func TestEventHandler_CreateEvent(t *testing.T) {
 		Description: "A test event",
 		StartTime:   timestamppb.New(start),
 		EndTime:     timestamppb.New(end),
-		ManagerIds:  []string{"manager-1"},
+		ManagerIds:  []string{fixtures.ID("manager-1")},
 	}
 
 	resp, err := h.CreateEvent(ctx, connect.NewRequest(req))
@@ -51,10 +51,10 @@ func TestEventHandler_RegisterEvent(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	resp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -88,10 +88,10 @@ func TestEventHandler_ListManagerEvents(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.RoleOrganizer))
 	createResp, err := h.CreateEvent(managerCtx, connect.NewRequest(&v1.CreateEventRequest{
 		Title:      "Event 1",
-		ManagerIds: []string{"manager-1"},
+		ManagerIds: []string{fixtures.ID("manager-1")},
 	}))
 	if err != nil {
 		t.Fatalf("CreateEvent error: %v", err)
@@ -149,7 +149,7 @@ func TestEventHandler_GetEvent(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateEvent(creatorCtx, connect.NewRequest(&v1.CreateEventRequest{
 		Title:     "Get Event Test",
 		StartTime: timestamppb.New(time.Now().Add(1 * time.Hour)),
@@ -178,7 +178,7 @@ func TestEventHandler_GetEvent_NotFound(t *testing.T) {
 	h := NewEventHandler(svc)
 
 	_, err := h.GetEvent(context.Background(), connect.NewRequest(&v1.GetEventRequest{
-		EventId: "non-existent",
+		EventId: fixtures.ID("non-existent"),
 	}))
 	if err == nil {
 		t.Fatal("expected error for non-existent event")
@@ -197,7 +197,7 @@ func TestEventHandler_UpdateEvent(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	start := time.Now().Add(1 * time.Hour)
 	end := time.Now().Add(24 * time.Hour)
 
@@ -229,10 +229,10 @@ func TestEventHandler_UpdateRegistration(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId:     eventID,
 		ContactInfo: "old contact",
@@ -278,10 +278,10 @@ func TestEventHandler_UpdateRegistrationStatus(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -308,10 +308,10 @@ func TestEventHandler_CancelRegistration(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -336,10 +336,10 @@ func TestEventHandler_GetMyRegistrations(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	_, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -362,10 +362,10 @@ func TestEventHandler_ListEventRegistrations(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	eventID := createActiveEvent(t, h, creatorCtx)
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	regResp, err := h.RegisterEvent(userCtx, connect.NewRequest(&v1.RegisterEventRequest{
 		EventId: eventID,
 	}))
@@ -396,7 +396,7 @@ func TestEventHandler_ListEvents(t *testing.T) {
 	svc := service.NewEventService(repo)
 	h := NewEventHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	_ = createActiveEvent(t, h, creatorCtx)
 
 	resp, err := h.ListEvents(context.Background(), connect.NewRequest(&v1.ListEventsRequest{

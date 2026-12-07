@@ -20,19 +20,19 @@ func TestEventService_Logic_UpdateRegistration(t *testing.T) {
 	svc := service.NewEventService(repo)
 
 	// Contexts
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
-	otherCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
-	// adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
+	otherCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleUser))
+	// adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 
 	// 1. Setup Event (Active, Future Deadline)
-	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	creator := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
 	e := &event.Event{
-		ID:                   "event-1",
+		ID:                   fixtures.ID("event-1"),
 		CreatorID:            creator.ID,
 		Status:               event.EventStatusActive,
 		RegistrationDeadline: time.Now().Add(1 * time.Hour),
 		Items: []*event.EventItem{
-			{ID: "item-1", Price: 100},
+			{ID: fixtures.ID("item-1"), Price: 100},
 		},
 		AllowException: false,
 	}
@@ -40,7 +40,7 @@ func TestEventService_Logic_UpdateRegistration(t *testing.T) {
 
 	// 2. Register
 	// Pass empty notes as per updated signature
-	reg, err := svc.RegisterEvent(userCtx, e.ID, []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 1}}, "Contact", "Initial Note")
+	reg, err := svc.RegisterEvent(userCtx, e.ID, []*event.RegistrationItem{{EventItemID: fixtures.ID("item-1"), Quantity: 1}}, "Contact", "Initial Note")
 	if err != nil {
 		t.Fatalf("Register failed: %v", err)
 	}
@@ -88,24 +88,23 @@ func TestEventService_Logic_UpdateStatus(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorID := "creator-1"
-	managerID := "manager-1"
-	userID := "user-1"
+	creatorID := fixtures.ID("creator-1")
+	managerID := fixtures.ID("manager-1")
 
 	// Contexts
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, creatorID, user.UserRoleCreator))
-	managerCtx := fixtures.AuthContext(fixtures.User(t, db, managerID, user.UserRoleUser)) // even pure user role but in managers list should work? Interface implies role check or list check.
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.RoleUser)) // even pure user role but in managers list should work? Interface implies role check or list check.
 	// Service logic:
 	// if role == SysAdmin -> OK
 	// else check if creator OR in managers list.
 	// We need to ensure logic handles role check properly.
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, userID, user.UserRoleUser))
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 
 	// Setup Event
 	e := &event.Event{
-		ID:         "event-1",
+		ID:         fixtures.ID("event-1"),
 		CreatorID:  creatorID,
 		ManagerIDs: []string{managerID},
 		Status:     event.EventStatusActive,

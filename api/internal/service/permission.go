@@ -9,40 +9,40 @@ import (
 
 // Permission Helpers
 
-func checkLogin(ctx context.Context) (string, int, error) {
+func checkLogin(ctx context.Context) (string, user.Role, error) {
 	userID, role, ok := auth.FromContext(ctx)
 	if !ok {
-		return "", 0, ErrUnauthorized
+		return "", "", ErrUnauthorized
 	}
 	return userID, role, nil
 }
 
-func requireRole(ctx context.Context, allowed ...user.UserRole) (string, int, error) {
+func requireRole(ctx context.Context, allowed ...user.Role) (string, user.Role, error) {
 	userID, role, ok := auth.FromContext(ctx)
 	if !ok {
-		return "", 0, ErrUnauthorized
+		return "", "", ErrUnauthorized
 	}
 
 	for _, r := range allowed {
-		if role == int(r) || role == int(user.UserRoleSysAdmin) {
+		if role == r || role == user.RoleSysAdmin {
 			return userID, role, nil
 		}
 	}
 
-	return "", 0, ErrPermissionDenied
+	return "", "", ErrPermissionDenied
 }
 
 type ManagerChecker interface {
 	IsManager(userID string) bool
 }
 
-func canManage(role int, userID string, entity ManagerChecker) bool {
-	if role == int(user.UserRoleSysAdmin) {
+func canManage(role user.Role, userID string, entity ManagerChecker) bool {
+	if role == user.RoleSysAdmin {
 		return true
 	}
 	return entity.IsManager(userID)
 }
 
-func isSysAdmin(role int) bool {
-	return role == int(user.UserRoleSysAdmin)
+func isSysAdmin(role user.Role) bool {
+	return role == user.RoleSysAdmin
 }

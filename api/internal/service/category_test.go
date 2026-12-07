@@ -19,9 +19,9 @@ func TestGroupBuyService_CategoryAccessControl(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 
 	// Contexts
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create Category

@@ -13,23 +13,23 @@ import (
 func TestToProtoUser_AllRoles(t *testing.T) {
 	tests := []struct {
 		name     string
-		role     user.UserRole
+		role     user.Role
 		expected v1.UserRole
 	}{
-		{"User", user.UserRoleUser, v1.UserRole_USER_ROLE_USER},
-		{"Creator", user.UserRoleCreator, v1.UserRole_USER_ROLE_CREATOR},
-		{"SysAdmin", user.UserRoleSysAdmin, v1.UserRole_USER_ROLE_SYS_ADMIN},
-		{"Unspecified", user.UserRoleUnspecified, v1.UserRole_USER_ROLE_UNSPECIFIED},
+		{"User", user.RoleUser, v1.UserRole_USER_ROLE_USER},
+		{"Creator", user.RoleOrganizer, v1.UserRole_USER_ROLE_CREATOR},
+		{"SysAdmin", user.RoleSysAdmin, v1.UserRole_USER_ROLE_SYS_ADMIN},
+		{"Unknown", user.Role(""), v1.UserRole_USER_ROLE_UNSPECIFIED},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			u := &user.User{
-				ID:       "uid-1",
-				Name:     "Test",
-				Email:    "t@example.com",
-				PhotoURL: "http://photo.jpg",
-				Role:     tt.role,
+				ID:          "uid-1",
+				DisplayName: "Test",
+				Email:       "t@example.com",
+				AvatarURL:   "http://photo.jpg",
+				Role:        tt.role,
 			}
 			proto := toProtoUser(u)
 			assert.Equal(t, "uid-1", proto.Id)

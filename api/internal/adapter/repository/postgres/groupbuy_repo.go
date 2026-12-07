@@ -37,7 +37,7 @@ func (r *GroupBuyRepository) CreateWithTx(ctx context.Context, gb *groupbuy.Grou
 
 		// 2. Associate Managers
 		if len(m.Managers) > 0 {
-			if err := tx.Model(m).Association("Managers").Replace(m.Managers); err != nil {
+			if err := tx.Model(m).Omit("Managers.*").Association("Managers").Replace(m.Managers); err != nil {
 				return err
 			}
 		}
@@ -147,7 +147,7 @@ func (r *GroupBuyRepository) Update(ctx context.Context, gb *groupbuy.GroupBuy) 
 		}
 
 		// 3. Replace Managers
-		if err := tx.Model(&model.GroupBuy{ID: m.ID}).Association("Managers").Replace(m.Managers); err != nil {
+		if err := tx.Model(&model.GroupBuy{ID: m.ID}).Omit("Managers.*").Association("Managers").Replace(m.Managers); err != nil {
 			return err
 		}
 
@@ -251,9 +251,16 @@ func (r *GroupBuyRepository) BatchUpdateOrderItemStatus(ctx context.Context, gro
 		// 1. Find candidates (FIFO: Join Orders order by CreatedAt)
 		// We use Limit(limit) as an optimization, assuming worst case 1 qty per row.
 		// If rows have larger quantity, we might fetch 1 row for a large limit, which is fine.
-		if err := tx.Model(&model.OrderItem{}).
+		q := tx.Model(&model.OrderItem{}).
 			Joins("JOIN orders ON orders.id = order_items.order_id").
-			Where("orders.group_buy_id = ? AND order_items.spec_id = ? AND order_items.status IN ?", groupBuyID, specID, fromStatuses).
+			Where("orders.group_buy_id = ? AND order_items.status IN ?", groupBuyID, fromStatuses)
+		// An empty specID selects the items of products without specs (spec_id NULL).
+		if specID == "" {
+			q = q.Where("order_items.spec_id IS NULL")
+		} else {
+			q = q.Where("order_items.spec_id = ?", specID)
+		}
+		if err := q.
 			Order("orders.created_at ASC").
 			Limit(limit).
 			Find(&items).Error; err != nil {

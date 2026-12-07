@@ -19,15 +19,14 @@ func TestGroupBuyService_DeleteProduct(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorID := "creator-1"
-	otherID := "other-user"
-	gbID := "gb-1"
-	prodID := "prod-1"
+	creatorID := fixtures.ID("creator-1")
+	gbID := fixtures.ID("gb-1")
+	prodID := fixtures.ID("prod-1")
 
 	// Prepare data
 	ctx := context.Background()
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, creatorID, user.UserRoleCreator))
-	otherCtx := fixtures.AuthContext(fixtures.User(t, db, otherID, user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	otherCtx := fixtures.AuthContext(fixtures.User(t, db, "other-user", user.RoleUser))
 	_ = repo.Create(ctx, &groupbuy.GroupBuy{
 		ID:        gbID,
 		CreatorID: creatorID,

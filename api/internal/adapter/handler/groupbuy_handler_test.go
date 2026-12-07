@@ -24,8 +24,8 @@ func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	fixtures.User(t, db, "manager-1", user.UserRoleCreator)
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	fixtures.User(t, db, "manager-1", user.RoleOrganizer)
 	deadline := time.Now().Add(24 * time.Hour)
 
 	req := &v1.CreateGroupBuyRequest{
@@ -39,7 +39,7 @@ func TestGroupBuyHandler_CreateGroupBuy(t *testing.T) {
 				PriceOriginal: 100,
 			},
 		},
-		ManagerIds: []string{"manager-1"},
+		ManagerIds: []string{fixtures.ID("manager-1")},
 	}
 
 	resp, err := h.CreateGroupBuy(ctx, connect.NewRequest(req))
@@ -58,7 +58,7 @@ func TestGroupBuyHandler_GetGroupBuy(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 	}))
@@ -83,7 +83,7 @@ func TestGroupBuyHandler_AddProduct(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 	}))
@@ -121,7 +121,7 @@ func TestGroupBuyHandler_CreateOrder(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateGroupBuy(creatorCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 		Products: []*v1.Product{
@@ -144,7 +144,7 @@ func TestGroupBuyHandler_CreateOrder(t *testing.T) {
 	getResp, _ := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{GroupBuyId: gbID}))
 	prodID := getResp.Msg.Products[0].Id
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	resp, err := h.CreateOrder(userCtx, connect.NewRequest(&v1.CreateOrderRequest{
 		GroupBuyId: gbID,
 		Items: []*v1.CreateOrderItem{
@@ -186,10 +186,10 @@ func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.UserRoleCreator))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-1", user.RoleOrganizer))
 	h.CreateGroupBuy(managerCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title:      "GB 1",
-		ManagerIds: []string{"manager-1"},
+		ManagerIds: []string{fixtures.ID("manager-1")},
 	}))
 
 	resp, err := h.ListManagerGroupBuys(managerCtx, connect.NewRequest(&v1.ListManagerGroupBuysRequest{
@@ -207,7 +207,7 @@ func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
 // createActiveGroupBuyWithOrder is a helper that creates an active group buy with a product and an order.
 func createActiveGroupBuyWithOrder(t *testing.T, db *gorm.DB, h *GroupBuyHandler) (gbID, prodID, orderID string) {
 	t.Helper()
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, err := h.CreateGroupBuy(creatorCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Test GB",
 		Products: []*v1.Product{
@@ -231,7 +231,7 @@ func createActiveGroupBuyWithOrder(t *testing.T, db *gorm.DB, h *GroupBuyHandler
 	getResp, _ := h.GetGroupBuy(context.Background(), connect.NewRequest(&v1.GetGroupBuyRequest{GroupBuyId: gbID}))
 	prodID = getResp.Msg.Products[0].Id
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	orderResp, err := h.CreateOrder(userCtx, connect.NewRequest(&v1.CreateOrderRequest{
 		GroupBuyId: gbID,
 		Items:      []*v1.CreateOrderItem{{ProductId: prodID, Quantity: 2}},
@@ -251,7 +251,7 @@ func TestGroupBuyHandler_ListGroupBuyOrders(t *testing.T) {
 
 	gbID, _, _ := createActiveGroupBuyWithOrder(t, db, h)
 
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := domainAuth.NewContext(context.Background(), fixtures.ID("creator-1"), user.RoleOrganizer)
 	resp, err := h.ListGroupBuyOrders(creatorCtx, connect.NewRequest(&v1.ListGroupBuyOrdersRequest{
 		GroupBuyId: gbID,
 	}))
@@ -271,7 +271,7 @@ func TestGroupBuyHandler_GetMyOrders(t *testing.T) {
 
 	createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
 	resp, err := h.GetMyOrders(userCtx, connect.NewRequest(&v1.GetMyOrdersRequest{}))
 	if err != nil {
 		t.Fatalf("GetMyOrders error: %v", err)
@@ -289,7 +289,7 @@ func TestGroupBuyHandler_GetMyGroupBuyOrder(t *testing.T) {
 
 	gbID, prodID, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
 	resp, err := h.GetMyGroupBuyOrder(userCtx, connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{
 		GroupBuyId: gbID,
 	}))
@@ -319,13 +319,13 @@ func TestGroupBuyHandler_GetMyGroupBuyOrder_NoOrder(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	createResp, _ := h.CreateGroupBuy(creatorCtx, connect.NewRequest(&v1.CreateGroupBuyRequest{
 		Title: "Empty GB",
 	}))
 	gbID := createResp.Msg.GroupBuy.Id
 
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleUser))
 	resp, err := h.GetMyGroupBuyOrder(userCtx, connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{
 		GroupBuyId: gbID,
 	}))
@@ -345,7 +345,7 @@ func TestGroupBuyHandler_UpdateOrder(t *testing.T) {
 
 	_, prodID, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
 	resp, err := h.UpdateOrder(userCtx, connect.NewRequest(&v1.UpdateOrderRequest{
 		OrderId: orderID,
 		Items: []*v1.CreateOrderItem{
@@ -378,7 +378,7 @@ func TestGroupBuyHandler_UpdatePaymentInfo(t *testing.T) {
 
 	_, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
 	paidAt := time.Now()
 	resp, err := h.UpdatePaymentInfo(userCtx, connect.NewRequest(&v1.UpdatePaymentInfoRequest{
 		OrderId:         orderID,
@@ -424,7 +424,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	gbID, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
 	// First submit payment info as user
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
 	_, err := h.UpdatePaymentInfo(userCtx, connect.NewRequest(&v1.UpdatePaymentInfoRequest{
 		OrderId:      orderID,
 		Method:       "bank_transfer",
@@ -436,7 +436,7 @@ func TestGroupBuyHandler_ConfirmPayment(t *testing.T) {
 	}
 
 	// Confirm as creator/manager
-	creatorCtx := domainAuth.NewContext(context.Background(), "creator-1", int(user.UserRoleCreator))
+	creatorCtx := domainAuth.NewContext(context.Background(), fixtures.ID("creator-1"), user.RoleOrganizer)
 	resp, err := h.ConfirmPayment(creatorCtx, connect.NewRequest(&v1.ConfirmPaymentRequest{
 		OrderId: orderID,
 		Status:  v1.PaymentStatus_PAYMENT_STATUS_CONFIRMED,
@@ -471,7 +471,7 @@ func TestGroupBuyHandler_CancelOrder(t *testing.T) {
 
 	gbID, _, orderID := createActiveGroupBuyWithOrder(t, db, h)
 
-	userCtx := domainAuth.NewContext(context.Background(), "user-1", int(user.UserRoleUser))
+	userCtx := domainAuth.NewContext(context.Background(), fixtures.ID("user-1"), user.RoleUser)
 	resp, err := h.CancelOrder(userCtx, connect.NewRequest(&v1.CancelOrderRequest{
 		OrderId: orderID,
 	}))
@@ -503,7 +503,7 @@ func TestGroupBuyHandler_CreateCategory(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
 	resp, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
 		Name:      "Electronics",
 		SpecNames: []string{"Color", "Size"},
@@ -522,7 +522,7 @@ func TestGroupBuyHandler_ListCategories(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
 	if _, err := h.CreateCategory(ctx, connect.NewRequest(&v1.CreateCategoryRequest{
 		Name: "Cat 1",
 	})); err != nil {
@@ -549,7 +549,7 @@ func TestGroupBuyHandler_PriceTemplateCRUD(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.UserRoleSysAdmin))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
 
 	// Create
 	createResp, err := h.CreatePriceTemplate(ctx, connect.NewRequest(&v1.CreatePriceTemplateRequest{
@@ -627,7 +627,7 @@ func TestGroupBuyHandler_ListGroupBuys(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	resp1, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 1"}))
 	resp2, _ := h.CreateGroupBuy(ctx, connect.NewRequest(&v1.CreateGroupBuyRequest{Title: "GB 2"}))
 
@@ -658,11 +658,11 @@ func TestGroupBuyHandler_CreateOrder_Validation(t *testing.T) {
 	svc := service.NewGroupBuyService(repo)
 	h := NewGroupBuyHandler(svc)
 
-	ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 
 	// Empty group_buy_id
 	_, err := h.CreateOrder(ctx, connect.NewRequest(&v1.CreateOrderRequest{
-		Items: []*v1.CreateOrderItem{{ProductId: "p1", Quantity: 1}},
+		Items: []*v1.CreateOrderItem{{ProductId: fixtures.ID("p1"), Quantity: 1}},
 	}))
 	if err == nil {
 		t.Fatal("expected error for empty group_buy_id")
@@ -673,7 +673,7 @@ func TestGroupBuyHandler_CreateOrder_Validation(t *testing.T) {
 
 	// No items
 	_, err = h.CreateOrder(ctx, connect.NewRequest(&v1.CreateOrderRequest{
-		GroupBuyId: "gb1",
+		GroupBuyId: fixtures.ID("gb1"),
 	}))
 	if err == nil {
 		t.Fatal("expected error for empty items")
@@ -684,8 +684,8 @@ func TestGroupBuyHandler_CreateOrder_Validation(t *testing.T) {
 
 	// Zero quantity
 	_, err = h.CreateOrder(ctx, connect.NewRequest(&v1.CreateOrderRequest{
-		GroupBuyId: "gb1",
-		Items:      []*v1.CreateOrderItem{{ProductId: "p1", Quantity: 0}},
+		GroupBuyId: fixtures.ID("gb1"),
+		Items:      []*v1.CreateOrderItem{{ProductId: fixtures.ID("p1"), Quantity: 0}},
 	}))
 	if err == nil {
 		t.Fatal("expected error for zero quantity")

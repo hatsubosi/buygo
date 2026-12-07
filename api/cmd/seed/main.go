@@ -42,14 +42,14 @@ func main() {
 	// Tables must already exist: run `go run ./cmd/migrate up` first.
 
 	// ── Users ────────────────────────────────────────────────
-	//   admin  → role 3 (SYS_ADMIN)
-	//   mgr    → role 2 (CREATOR)
-	//   user1  → role 1 (USER)
+	//   admin  → sysadmin
+	//   mgr    → organizer
+	//   user1  → user
 	// There is no way to log in as them until work item 1-4 adds the dev login.
 	users := []model.User{
-		{ID: "admin", Email: "admin@example.com", Name: "Admin User", Role: 3},
-		{ID: "mgr", Email: "mgr@example.com", Name: "Manager Chan", Role: 2},
-		{ID: "user1", Email: "user1@example.com", Name: "Test User", Role: 1},
+		{ID: seedID("admin"), Email: ptr("admin@example.com"), DisplayName: "Admin User", Role: "sysadmin"},
+		{ID: seedID("mgr"), Email: ptr("mgr@example.com"), DisplayName: "Manager Chan", Role: "organizer"},
+		{ID: seedID("user1"), Email: ptr("user1@example.com"), DisplayName: "Test User", Role: "user"},
 	}
 	for _, u := range users {
 
@@ -58,10 +58,10 @@ func main() {
 			if err := database.Create(&u).Error; err != nil {
 				log.Fatalf("Failed to create user %s: %v", u.ID, err)
 			}
-			log.Printf("Created user: %s (%s)", u.Name, u.Email)
+			log.Printf("Created user: %s (%s)", u.DisplayName, *u.Email)
 		} else {
-			database.Model(&existing).Updates(map[string]any{"role": u.Role, "name": u.Name})
-			log.Printf("Updated user: %s", u.Email)
+			database.Model(&existing).Updates(map[string]any{"role": u.Role, "display_name": u.DisplayName})
+			log.Printf("Updated user: %s", *u.Email)
 		}
 	}
 
@@ -70,11 +70,11 @@ func main() {
 
 	groupBuys := []model.GroupBuy{
 		{
-			ID:             "gb-1",
+			ID:             seedID("gb-1"),
 			Title:          "日本零食団購",
 			Description:    "精選日本零食，包含各種限定口味。費用以到貨時匯率結算。",
 			Status:         2, // Active
-			CreatorID:      "mgr",
+			CreatorID:      seedID("mgr"),
 			ExchangeRate:   0.22,
 			SourceCurrency: "JPY",
 			RoundingMethod: 1, // ROUND_DOWN
@@ -86,11 +86,11 @@ func main() {
 			},
 		},
 		{
-			ID:             "gb-2",
+			ID:             seedID("gb-2"),
 			Title:          "韓國泡麵特賣",
 			Description:    "韓國直送各大品牌泡麵，數量有限。",
 			Status:         2, // Active
-			CreatorID:      "mgr",
+			CreatorID:      seedID("mgr"),
 			ExchangeRate:   1,
 			SourceCurrency: "TWD",
 			Deadline:       &deadline,
@@ -114,8 +114,8 @@ func main() {
 	// ── Products ─────────────────────────────────────────────
 	products := []model.Product{
 		{
-			ID:            "p-1",
-			GroupBuyID:    "gb-1",
+			ID:            seedID("p-1"),
+			GroupBuyID:    seedID("gb-1"),
 			Name:          "北海道白色戀人（白巧克力）",
 			Description:   "北海道限定白巧克力夾心餅乾，12片裝",
 			PriceOriginal: 1500, // JPY
@@ -123,13 +123,13 @@ func main() {
 			PriceFinal:    330, // TWD
 			MaxQuantity:   10,
 			Specs: []*model.ProductSpec{
-				{ID: "ps-1-1", ProductID: "p-1", Name: "白巧克力 12片"},
-				{ID: "ps-1-2", ProductID: "p-1", Name: "黑巧克力 12片"},
+				{ID: seedID("ps-1-1"), ProductID: seedID("p-1"), Name: "白巧克力 12片"},
+				{ID: seedID("ps-1-2"), ProductID: seedID("p-1"), Name: "黑巧克力 12片"},
 			},
 		},
 		{
-			ID:            "p-2",
-			GroupBuyID:    "gb-1",
+			ID:            seedID("p-2"),
+			GroupBuyID:    seedID("gb-1"),
 			Name:          "東京香蕉蛋糕",
 			Description:   "東京站限定香蕉夾心蛋糕，8個裝",
 			PriceOriginal: 1200,
@@ -138,8 +138,8 @@ func main() {
 			MaxQuantity:   5,
 		},
 		{
-			ID:            "p-3",
-			GroupBuyID:    "gb-2",
+			ID:            seedID("p-3"),
+			GroupBuyID:    seedID("gb-2"),
 			Name:          "農心辛拉麵（5包裝）",
 			Description:   "韓國最受歡迎拉麵，辛辣口味",
 			PriceOriginal: 0,
@@ -148,8 +148,8 @@ func main() {
 			MaxQuantity:   20,
 		},
 		{
-			ID:            "p-4",
-			GroupBuyID:    "gb-2",
+			ID:            seedID("p-4"),
+			GroupBuyID:    seedID("gb-2"),
 			Name:          "三養火辣雞麵（5包裝）",
 			Description:   "挑戰辣度！韓國超辣炒麵",
 			PriceOriginal: 0,
@@ -157,9 +157,9 @@ func main() {
 			PriceFinal:    95,
 			MaxQuantity:   20,
 			Specs: []*model.ProductSpec{
-				{ID: "ps-4-1", ProductID: "p-4", Name: "原味"},
-				{ID: "ps-4-2", ProductID: "p-4", Name: "起司口味"},
-				{ID: "ps-4-3", ProductID: "p-4", Name: "奶油口味"},
+				{ID: seedID("ps-4-1"), ProductID: seedID("p-4"), Name: "原味"},
+				{ID: seedID("ps-4-2"), ProductID: seedID("p-4"), Name: "起司口味"},
+				{ID: seedID("ps-4-3"), ProductID: seedID("p-4"), Name: "奶油口味"},
 			},
 		},
 	}
@@ -177,22 +177,22 @@ func main() {
 
 	// ── Sample Order (user1 on gb-1) ─────────────────────────
 	var existingOrder model.Order
-	if database.Where("id = ?", "order-1").First(&existingOrder).Error != nil {
+	if database.Where("id = ?", seedID("order-1")).First(&existingOrder).Error != nil {
 		order := model.Order{
-			ID:               "order-1",
-			GroupBuyID:       "gb-1",
-			UserID:           "user1",
+			ID:               seedID("order-1"),
+			GroupBuyID:       seedID("gb-1"),
+			UserID:           seedID("user1"),
 			TotalAmount:      330,
 			PaymentStatus:    1, // SUBMITTED
 			ContactInfo:      "Line: @testuser",
 			ShippingAddress:  "台北市大安區測試路1號",
-			ShippingMethodID: "",
+			ShippingMethodID: nil,
 			Items: []*model.OrderItem{
 				{
 					ID:          uuid.New().String(),
-					OrderID:     "order-1",
-					ProductID:   "p-1",
-					SpecID:      "ps-1-1",
+					OrderID:     seedID("order-1"),
+					ProductID:   seedID("p-1"),
+					SpecID:      ptr(seedID("ps-1-1")),
 					Quantity:    1,
 					ProductName: "北海道白色戀人（白巧克力）",
 					SpecName:    "白巧克力 12片",
@@ -214,9 +214,9 @@ func main() {
 	regDeadline := time.Now().Add(5 * 24 * time.Hour)
 
 	var existingEvent model.Event
-	if database.Where("id = ?", "ev-1").First(&existingEvent).Error != nil {
+	if database.Where("id = ?", seedID("ev-1")).First(&existingEvent).Error != nil {
 		event := model.Event{
-			ID:                   "ev-1",
+			ID:                   seedID("ev-1"),
 			Title:                "歡迎聚餐 2026 春季",
 			Description:          "春季員工聚餐，請大家準時出席！套餐選項請提早確認。",
 			StartTime:            eventStart,
@@ -224,13 +224,13 @@ func main() {
 			RegistrationDeadline: regDeadline,
 			Location:             "台北市信義區 ATT 4 Fun B1 餐廳",
 			Status:               1, // Open
-			CreatorID:            "mgr",
+			CreatorID:            seedID("mgr"),
 			PaymentMethods:       pq.StringArray{"bank_transfer", "line_pay"},
 			AllowException:       true,
 			Items: []*model.EventItem{
 				{
-					ID:              "ei-1-1",
-					EventID:         "ev-1",
+					ID:              seedID("ei-1-1"),
+					EventID:         seedID("ev-1"),
 					Name:            "全餐（主食 + 甜點 + 飲料）",
 					Price:           880,
 					MinParticipants: 5,
@@ -238,8 +238,8 @@ func main() {
 					AllowMultiple:   false,
 				},
 				{
-					ID:              "ei-1-2",
-					EventID:         "ev-1",
+					ID:              seedID("ei-1-2"),
+					EventID:         seedID("ev-1"),
 					Name:            "素食套餐",
 					Price:           820,
 					MinParticipants: 1,
@@ -250,7 +250,7 @@ func main() {
 			Discounts: []*model.DiscountRule{
 				{
 					ID:               uuid.New().String(),
-					EventID:          "ev-1",
+					EventID:          seedID("ev-1"),
 					MinQuantity:      10,
 					MinDistinctItems: 0,
 					DiscountAmount:   500,
@@ -267,6 +267,16 @@ func main() {
 
 	log.Println("✅ Seed completed successfully!")
 }
+
+// seedID returns a fixed uuid for a seed row's name, so running the seed again
+// finds the rows it created before instead of adding copies.
+func seedID(name string) string {
+	return uuid.NewSHA1(seedNamespace, []byte(name)).String()
+}
+
+var seedNamespace = uuid.MustParse("3d6f2a1e-8b4c-4f0d-a7e2-9c1b5d3e7f20")
+
+func ptr(s string) *string { return &s }
 
 func envOrDefault(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {

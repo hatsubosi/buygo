@@ -22,9 +22,9 @@ func TestEventService_GetEvent(t *testing.T) {
 	ctx := context.Background()
 
 	// Prepare data
-	creator := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	creator := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
 	e := &event.Event{
-		ID:        "evt-1",
+		ID:        fixtures.ID("evt-1"),
 		CreatorID: creator.ID,
 		Title:     "Test Event",
 		Status:    event.EventStatusActive,
@@ -34,7 +34,7 @@ func TestEventService_GetEvent(t *testing.T) {
 	require.NoError(t, repo.Create(ctx, e))
 
 	t.Run("Success", func(t *testing.T) {
-		got, err := svc.GetEvent(ctx, "evt-1")
+		got, err := svc.GetEvent(ctx, fixtures.ID("evt-1"))
 		require.NoError(t, err)
 		assert.Equal(t, "Test Event", got.Title)
 	})

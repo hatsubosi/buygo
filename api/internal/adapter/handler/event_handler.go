@@ -26,6 +26,14 @@ func NewEventHandler(svc service.EventServiceInterface) *EventHandler {
 var _ buygov1connect.EventServiceHandler = (*EventHandler)(nil)
 
 func (h *EventHandler) CreateEvent(ctx context.Context, req *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error) {
+	if err := checkIDs(req.Msg.ManagerIds); err != nil {
+		return nil, err
+	}
+	for _, i := range req.Msg.Items {
+		if err := checkOptionalID(i.Id); err != nil {
+			return nil, err
+		}
+	}
 	if err := validateRequired(req.Msg.Title, "title"); err != nil {
 		return nil, err
 	}
@@ -148,6 +156,9 @@ func (h *EventHandler) ListManagerEvents(ctx context.Context, req *connect.Reque
 }
 
 func (h *EventHandler) GetEvent(ctx context.Context, req *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error) {
+	if err := checkID(req.Msg.EventId); err != nil {
+		return nil, err
+	}
 	e, err := h.svc.GetEvent(ctx, req.Msg.EventId)
 	if err != nil {
 		return nil, mapError(err)
@@ -159,6 +170,14 @@ func (h *EventHandler) GetEvent(ctx context.Context, req *connect.Request[v1.Get
 }
 
 func (h *EventHandler) RegisterEvent(ctx context.Context, req *connect.Request[v1.RegisterEventRequest]) (*connect.Response[v1.RegisterEventResponse], error) {
+	if err := checkID(req.Msg.EventId); err != nil {
+		return nil, err
+	}
+	for _, i := range req.Msg.Items {
+		if err := checkID(i.EventItemId); err != nil {
+			return nil, err
+		}
+	}
 	var items []*event.RegistrationItem
 	for _, i := range req.Msg.Items {
 		items = append(items, &event.RegistrationItem{
@@ -179,6 +198,14 @@ func (h *EventHandler) RegisterEvent(ctx context.Context, req *connect.Request[v
 }
 
 func (h *EventHandler) UpdateRegistration(ctx context.Context, req *connect.Request[v1.UpdateRegistrationRequest]) (*connect.Response[v1.UpdateRegistrationResponse], error) {
+	if err := checkID(req.Msg.RegistrationId); err != nil {
+		return nil, err
+	}
+	for _, i := range req.Msg.Items {
+		if err := checkID(i.EventItemId); err != nil {
+			return nil, err
+		}
+	}
 	var items []*event.RegistrationItem
 	for _, i := range req.Msg.Items {
 		items = append(items, &event.RegistrationItem{
@@ -199,6 +226,9 @@ func (h *EventHandler) UpdateRegistration(ctx context.Context, req *connect.Requ
 }
 
 func (h *EventHandler) UpdateRegistrationStatus(ctx context.Context, req *connect.Request[v1.UpdateRegistrationStatusRequest]) (*connect.Response[v1.UpdateRegistrationStatusResponse], error) {
+	if err := checkID(req.Msg.RegistrationId); err != nil {
+		return nil, err
+	}
 	reg, err := h.svc.UpdateRegistrationStatus(ctx, req.Msg.RegistrationId, event.RegistrationStatus(req.Msg.Status), event.PaymentStatus(req.Msg.PaymentStatus))
 	if err != nil {
 		return nil, mapError(err)
@@ -212,6 +242,9 @@ func (h *EventHandler) UpdateRegistrationStatus(ctx context.Context, req *connec
 }
 
 func (h *EventHandler) CancelRegistration(ctx context.Context, req *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error) {
+	if err := checkID(req.Msg.RegistrationId); err != nil {
+		return nil, err
+	}
 	if err := h.svc.CancelRegistration(ctx, req.Msg.RegistrationId); err != nil {
 		return nil, mapError(err)
 	}
@@ -238,6 +271,9 @@ func (h *EventHandler) GetMyRegistrations(ctx context.Context, req *connect.Requ
 }
 
 func (h *EventHandler) ListEventRegistrations(ctx context.Context, req *connect.Request[v1.ListEventRegistrationsRequest]) (*connect.Response[v1.ListEventRegistrationsResponse], error) {
+	if err := checkID(req.Msg.EventId); err != nil {
+		return nil, err
+	}
 	regs, err := h.svc.ListEventRegistrations(ctx, req.Msg.EventId)
 	if err != nil {
 		return nil, mapError(err)
@@ -254,6 +290,17 @@ func (h *EventHandler) ListEventRegistrations(ctx context.Context, req *connect.
 }
 
 func (h *EventHandler) UpdateEvent(ctx context.Context, req *connect.Request[v1.UpdateEventRequest]) (*connect.Response[v1.UpdateEventResponse], error) {
+	if err := checkID(req.Msg.EventId); err != nil {
+		return nil, err
+	}
+	if err := checkIDs(req.Msg.ManagerIds); err != nil {
+		return nil, err
+	}
+	for _, i := range req.Msg.Items {
+		if err := checkOptionalID(i.Id); err != nil {
+			return nil, err
+		}
+	}
 	// Convert items
 	var items []*event.EventItem
 	for _, i := range req.Msg.Items {
@@ -302,6 +349,9 @@ func (h *EventHandler) UpdateEvent(ctx context.Context, req *connect.Request[v1.
 }
 
 func (h *EventHandler) UpdateEventStatus(ctx context.Context, req *connect.Request[v1.UpdateEventStatusRequest]) (*connect.Response[v1.UpdateEventStatusResponse], error) {
+	if err := checkID(req.Msg.EventId); err != nil {
+		return nil, err
+	}
 	e, err := h.svc.UpdateEventStatus(ctx, req.Msg.EventId, event.EventStatus(req.Msg.Status))
 	if err != nil {
 		return nil, mapError(err)

@@ -19,20 +19,20 @@ func TestEventService_ListPermissions(t *testing.T) {
 	svc := service.NewEventService(repo)
 
 	// Contexts
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
-	u1Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleCreator))
-	u2Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleCreator))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
+	u1Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleOrganizer))
+	u2Ctx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleOrganizer))
 	publicCtx := context.Background()
 
 	// Setup Data
 	// E1: User1, Active
-	e1 := &event.Event{ID: "e1", Title: "E1", Status: event.EventStatusActive, CreatorID: "user-1", ManagerIDs: []string{"user-1"}}
+	e1 := &event.Event{ID: fixtures.ID("e1"), Title: "E1", Status: event.EventStatusActive, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, e1)
 	// E2: User1, Draft
-	e2 := &event.Event{ID: "e2", Title: "E2", Status: event.EventStatusDraft, CreatorID: "user-1", ManagerIDs: []string{"user-1"}}
+	e2 := &event.Event{ID: fixtures.ID("e2"), Title: "E2", Status: event.EventStatusDraft, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, e2)
 	// E3: User2, Draft
-	e3 := &event.Event{ID: "e3", Title: "E3", Status: event.EventStatusDraft, CreatorID: "user-2", ManagerIDs: []string{"user-2"}}
+	e3 := &event.Event{ID: fixtures.ID("e3"), Title: "E3", Status: event.EventStatusDraft, CreatorID: fixtures.ID("user-2"), ManagerIDs: []string{fixtures.ID("user-2")}}
 	repo.Create(adminCtx, e3)
 
 	// 1. Public List: Should only see Active (E1)
@@ -40,7 +40,7 @@ func TestEventService_ListPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Public list failed: %v", err)
 	}
-	if len(list) != 1 || list[0].ID != "e1" {
+	if len(list) != 1 || list[0].ID != fixtures.ID("e1") {
 		t.Errorf("Public list should return only E1, got %d items", len(list))
 	}
 
@@ -56,7 +56,7 @@ func TestEventService_ListPermissions(t *testing.T) {
 	for _, e := range list {
 		ids[e.ID] = true
 	}
-	if !ids["e1"] || !ids["e2"] {
+	if !ids[fixtures.ID("e1")] || !ids[fixtures.ID("e2")] {
 		t.Errorf("User1 missing expected events (E1, E2), got %v", list)
 	}
 
@@ -65,7 +65,7 @@ func TestEventService_ListPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Manager list (u2) failed: %v", err)
 	}
-	if len(list) != 1 || list[0].ID != "e3" {
+	if len(list) != 1 || list[0].ID != fixtures.ID("e3") {
 		t.Errorf("User2 should see E3, got %v", list)
 	}
 

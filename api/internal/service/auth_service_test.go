@@ -14,25 +14,25 @@ import (
 func TestUpdateUserRole(t *testing.T) {
 	db := pgtest.New(t)
 	svc := service.NewAuthService(postgres.NewUserRepository(db))
-	u := fixtures.User(t, db, "user-1", user.UserRoleUser)
+	u := fixtures.User(t, db, "user-1", user.RoleUser)
 
 	// Update to Creator
-	updated, err := svc.UpdateUserRole(context.Background(), u.ID, user.UserRoleCreator)
+	updated, err := svc.UpdateUserRole(context.Background(), u.ID, user.RoleOrganizer)
 	if err != nil {
 		t.Fatalf("UpdateUserRole failed: %v", err)
 	}
-	if updated.Role != user.UserRoleCreator {
-		t.Errorf("expected role Creator, got %d", updated.Role)
+	if updated.Role != user.RoleOrganizer {
+		t.Errorf("expected role Creator, got %s", updated.Role)
 	}
 
 	// Verify persistence
 	fetched, _ := svc.GetMe(context.Background(), u.ID)
-	if fetched.Role != user.UserRoleCreator {
-		t.Errorf("persisted role should be Creator, got %d", fetched.Role)
+	if fetched.Role != user.RoleOrganizer {
+		t.Errorf("persisted role should be Creator, got %s", fetched.Role)
 	}
 
 	// Update non-existent user
-	_, err = svc.UpdateUserRole(context.Background(), "non-existent", user.UserRoleSysAdmin)
+	_, err = svc.UpdateUserRole(context.Background(), fixtures.ID("non-existent"), user.RoleSysAdmin)
 	if err == nil {
 		t.Error("expected error for non-existent user")
 	}
@@ -41,7 +41,7 @@ func TestUpdateUserRole(t *testing.T) {
 func TestListUsers(t *testing.T) {
 	db := pgtest.New(t)
 	svc := service.NewAuthService(postgres.NewUserRepository(db))
-	fixtures.User(t, db, "user-1", user.UserRoleUser)
+	fixtures.User(t, db, "user-1", user.RoleUser)
 
 	// Default limit (0 → 10)
 	users, err := svc.ListUsers(context.Background(), 0, 0)

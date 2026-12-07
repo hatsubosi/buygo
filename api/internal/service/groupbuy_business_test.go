@@ -22,8 +22,8 @@ func TestConfirmPayment_ManagerOnly(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	// Setup
@@ -44,7 +44,7 @@ func TestConfirmPayment_ManagerOnly(t *testing.T) {
 	assert.NoError(t, err)
 
 	// SysAdmin → success
-	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.UserRoleSysAdmin))
+	adminCtx := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 	err = svc.ConfirmPayment(adminCtx, order.ID, 2)
 	assert.NoError(t, err)
 }
@@ -56,8 +56,8 @@ func TestBatchUpdateStatus_AccessControl(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
@@ -81,7 +81,7 @@ func TestBatchUpdateStatus_InvalidTarget(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// Invalid target status (e.g. 99)
@@ -104,13 +104,13 @@ func TestBatchUpdateStatus_ValidTransitions(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// All valid transitions should call repo without error
 	validTargets := []int{2, 3, 4, 5, 6}
 	for _, target := range validTargets {
-		_, _, err := svc.BatchUpdateStatus(creatorCtx, gb.ID, "spec-1", target, 5)
+		_, _, err := svc.BatchUpdateStatus(creatorCtx, gb.ID, fixtures.ID("spec-1"), target, 5)
 		assert.NoError(t, err, "Target %d should be valid", target)
 	}
 }
@@ -122,8 +122,8 @@ func TestAddProduct_AccessControl(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
@@ -148,7 +148,7 @@ func TestAddProduct_DefaultsFromGroupBuy(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	// GroupBuy has default rate 0.23 and rounding Floor/Ones
@@ -166,7 +166,7 @@ func TestAddProduct_SpecGeneration(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 
 	prod, err := svc.AddProduct(creatorCtx, gb.ID, "Item", 100, 1.0, []string{"S", "M", "", "L"})
@@ -190,8 +190,8 @@ func TestGetMyGroupBuyOrder(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
@@ -221,9 +221,9 @@ func TestGetMyOrders(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-a", user.UserRoleUser))
-	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-b", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userACtx := fixtures.AuthContext(fixtures.User(t, db, "user-a", user.RoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-b", user.RoleUser))
 	anonCtx := context.Background()
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")

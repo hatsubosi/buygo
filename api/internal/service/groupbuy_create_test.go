@@ -18,7 +18,8 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	fixtures.User(t, db, "manager-2", user.RoleOrganizer)
 
 	// Define full payload
 	title := "Full Group Buy"
@@ -40,7 +41,7 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 	shippingConfigs := []*groupbuy.ShippingConfig{
 		{Name: "Delivery", Price: 500},
 	}
-	managerIDs := []string{"manager-2"}
+	managerIDs := []string{fixtures.ID("manager-2")}
 
 	// CALL SERVICE - This signature will change
 	// Intentionally defining variables to pass to the new signature
@@ -62,8 +63,8 @@ func TestGroupBuyService_CreateGroupBuy_FullPayload(t *testing.T) {
 	assert.Equal(t, "http://cover.jpg", gb.CoverImage)
 
 	// Check Managers
-	assert.Contains(t, gb.ManagerIDs, "creator-1") // Creator always added
-	assert.Contains(t, gb.ManagerIDs, "manager-2") // Additional manager
+	assert.Contains(t, gb.ManagerIDs, fixtures.ID("creator-1")) // Creator always added
+	assert.Contains(t, gb.ManagerIDs, fixtures.ID("manager-2")) // Additional manager
 
 	// Check Shipping
 	assert.Len(t, gb.ShippingConfigs, 1)

@@ -98,7 +98,7 @@ func (s *GroupBuyService) UpdateOrder(ctx context.Context, orderID string, items
 		return nil, err
 	}
 
-	if role != int(user.UserRoleSysAdmin) && order.UserID != usrID && !gb.IsManager(usrID) {
+	if role != user.RoleSysAdmin && order.UserID != usrID && !gb.IsManager(usrID) {
 		return nil, ErrPermissionDenied
 	}
 
@@ -215,7 +215,7 @@ func (s *GroupBuyService) UpdatePaymentInfo(ctx context.Context, orderID string,
 		return nil, err
 	}
 
-	if role != int(user.UserRoleSysAdmin) && order.UserID != usrID && !p.IsManager(usrID) {
+	if role != user.RoleSysAdmin && order.UserID != usrID && !p.IsManager(usrID) {
 		return nil, ErrPermissionDenied
 	}
 
@@ -318,7 +318,7 @@ func (s *GroupBuyService) CancelOrder(ctx context.Context, orderID string) error
 		return err
 	}
 
-	if role != int(user.UserRoleSysAdmin) && order.UserID != usrID {
+	if role != user.RoleSysAdmin && order.UserID != usrID {
 		return ErrPermissionDenied
 	}
 

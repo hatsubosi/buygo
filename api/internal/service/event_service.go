@@ -28,7 +28,7 @@ func (s *EventService) CreateEvent(ctx context.Context, title, description, loca
 		return nil, err
 	}
 
-	if _, _, err := requireRole(ctx, user.UserRoleCreator); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleOrganizer); err != nil {
 		return nil, err
 	}
 
@@ -89,7 +89,7 @@ func (s *EventService) ListManagerEvents(ctx context.Context, limit, offset int)
 	if err != nil {
 		return nil, err
 	}
-	isSysAdmin := role == int(user.UserRoleSysAdmin)
+	isSysAdmin := role == user.RoleSysAdmin
 	return s.repo.List(ctx, limit, offset, userID, isSysAdmin, true)
 }
 
@@ -317,7 +317,7 @@ func (s *EventService) CancelRegistration(ctx context.Context, regID string) err
 		return err
 	}
 
-	if role != int(user.UserRoleSysAdmin) && reg.UserID != usrID {
+	if role != user.RoleSysAdmin && reg.UserID != usrID {
 		return ErrPermissionDenied
 	}
 
@@ -385,7 +385,7 @@ func (s *EventService) UpdateEvent(ctx context.Context, id string, title, desc, 
 
 	// Update Managers (Security: Only Creator or SysAdmin)
 	if managerIDs != nil {
-		if role == int(user.UserRoleSysAdmin) || e.CreatorID == usrID {
+		if role == user.RoleSysAdmin || e.CreatorID == usrID {
 			e.ManagerIDs = managerIDs
 		}
 	}

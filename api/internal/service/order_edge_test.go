@@ -22,8 +22,8 @@ func setupGroupBuyWithProduct(t *testing.T) (*service.GroupBuyService, *groupbuy
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 
 	gb, err := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 	require.NoError(t, err)
@@ -31,8 +31,8 @@ func setupGroupBuyWithProduct(t *testing.T) (*service.GroupBuyService, *groupbuy
 	// Add a shipping config
 	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", groupbuy.GroupBuyStatusActive, nil, "", nil,
 		[]*groupbuy.ShippingConfig{
-			{ID: "ship-1", Name: "Standard", Price: 60},
-			{ID: "ship-2", Name: "Express", Price: 150},
+			{ID: fixtures.ID("ship-1"), Name: "Standard", Price: 60},
+			{ID: fixtures.ID("ship-2"), Name: "Express", Price: 150},
 		}, nil, 0, nil, "")
 	require.NoError(t, err)
 
@@ -154,14 +154,14 @@ func TestCreateOrder_ShippingFee(t *testing.T) {
 	items := []*groupbuy.OrderItem{{ProductID: prod.ID, SpecID: prod.Specs[0].ID, Quantity: 2}}
 
 	// Valid shipping method
-	order, err := svc.CreateOrder(userCtx, gb.ID, items, "C", "A", "ship-1", "")
+	order, err := svc.CreateOrder(userCtx, gb.ID, items, "C", "A", fixtures.ID("ship-1"), "")
 	require.NoError(t, err)
 	assert.Equal(t, int64(60), order.ShippingFee)
 	expectedTotal := int64(100*2) + 60
 	assert.Equal(t, expectedTotal, order.TotalAmount, "Total should include shipping fee")
 
 	// Invalid shipping method → error
-	_, err = svc.CreateOrder(userCtx, gb.ID, items, "C", "A", "ship-invalid", "")
+	_, err = svc.CreateOrder(userCtx, gb.ID, items, "C", "A", fixtures.ID("ship-invalid"), "")
 	assert.Error(t, err, "Invalid shipping method should error")
 	assert.Contains(t, err.Error(), "invalid shipping method")
 }
@@ -171,7 +171,7 @@ func TestCreateOrder_ShippingFee(t *testing.T) {
 func TestCreateOrder_InvalidProduct(t *testing.T) {
 	svc, gb, _, _, userCtx := setupGroupBuyWithProduct(t)
 
-	items := []*groupbuy.OrderItem{{ProductID: "non-existent", Quantity: 1}}
+	items := []*groupbuy.OrderItem{{ProductID: fixtures.ID("non-existent"), Quantity: 1}}
 	_, err := svc.CreateOrder(userCtx, gb.ID, items, "C", "A", "", "")
 	assert.Error(t, err, "Non-existent product should error")
 	assert.Contains(t, err.Error(), "product not found")
@@ -182,7 +182,7 @@ func TestCreateOrder_InvalidProduct(t *testing.T) {
 func TestCreateOrder_InvalidSpec(t *testing.T) {
 	svc, gb, prod, _, userCtx := setupGroupBuyWithProduct(t)
 
-	items := []*groupbuy.OrderItem{{ProductID: prod.ID, SpecID: "bad-spec", Quantity: 1}}
+	items := []*groupbuy.OrderItem{{ProductID: prod.ID, SpecID: fixtures.ID("bad-spec"), Quantity: 1}}
 	_, err := svc.CreateOrder(userCtx, gb.ID, items, "C", "A", "", "")
 	assert.Error(t, err, "Non-existent spec should error")
 	assert.Contains(t, err.Error(), "spec not found")
@@ -195,8 +195,8 @@ func TestCreateOrder_InactiveGroupBuy(t *testing.T) {
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 
 	gb, _ := svc.CreateGroupBuy(creatorCtx, "GB", "Desc", nil, "", nil, nil, nil, 0, nil, "")
 	// GroupBuy stays in Draft status (not activated)

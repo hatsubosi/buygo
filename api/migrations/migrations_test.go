@@ -12,6 +12,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
 func TestMain(m *testing.M) {
@@ -27,36 +28,40 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC)
 	later := at.Add(time.Hour)
 
-	user := &model.User{ID: "u-1", Name: "Alice", Email: "alice@example.com", PhotoURL: "https://example.com/a.png", Role: 3, CreatedAt: at, UpdatedAt: later}
-	manager := &model.User{ID: "u-2", Name: "Bob", Email: "bob@example.com", Role: 2, CreatedAt: at, UpdatedAt: at}
+	now := at.Add(-time.Minute)
+	user := &model.User{
+		ID: testid.ID("u-1"), DisplayName: "Alice", Email: ptr("alice@example.com"), AvatarURL: ptr("https://example.com/a.png"),
+		Role: "sysadmin", SuspendedAt: &now, DefaultContactPlatform: ptr("line"), DefaultContactHandle: ptr("@alice"), CreatedAt: at,
+	}
+	manager := &model.User{ID: testid.ID("u-2"), DisplayName: "Bob", Email: ptr("bob@example.com"), Role: "organizer", CreatedAt: at}
 	groupBuy := &model.GroupBuy{
-		ID: "gb-1", Title: "Snacks", Description: "desc", CoverImage: "https://example.com/c.png", Status: 2,
+		ID: testid.ID("gb-1"), Title: "Snacks", Description: "desc", CoverImage: "https://example.com/c.png", Status: 2,
 		ExchangeRate: 0.23, SourceCurrency: "JPY", RoundingMethod: 1, RoundingDigit: 2, CreatorID: user.ID,
-		ShippingConfigs: []*model.ShippingConfig{{ID: "s-1", Name: "Pickup", Type: 1, Price: 60}},
+		ShippingConfigs: []*model.ShippingConfig{{ID: testid.ID("s-1"), Name: "Pickup", Type: 1, Price: 60}},
 		CreatedAt:       at, Deadline: &later,
 	}
 	product := &model.Product{
-		ID: "p-1", GroupBuyID: groupBuy.ID, Name: "Pocky", Description: "d", ImageURL: "https://example.com/p.png",
+		ID: testid.ID("p-1"), GroupBuyID: groupBuy.ID, Name: "Pocky", Description: "d", ImageURL: "https://example.com/p.png",
 		PriceOriginal: 300, ExchangeRate: 0.23, PriceFinal: 69, MaxQuantity: 10, RoundingMethod: 1, RoundingDigit: 0,
 	}
-	spec := &model.ProductSpec{ID: "ps-1", ProductID: product.ID, Name: "Chocolate"}
+	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate"}
 	order := &model.Order{
-		ID: "o-1", GroupBuyID: groupBuy.ID, UserID: user.ID, TotalAmount: 138, PaymentStatus: 1, ContactInfo: "line:alice",
+		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, TotalAmount: 138, PaymentStatus: 1, ContactInfo: "line:alice",
 		ShippingAddress: "Taipei", PaymentMethod: "transfer", PaymentAccountLast5: "12345", PaidAt: &later,
-		PaymentAmount: 138, ShippingMethodID: "s-1", ShippingFee: 60, Note: "n", CreatedAt: at,
+		PaymentAmount: 138, ShippingMethodID: ptr(testid.ID("s-1")), ShippingFee: 60, Note: "n", CreatedAt: at,
 	}
-	orderItem := &model.OrderItem{ID: "oi-1", OrderID: order.ID, ProductID: product.ID, SpecID: spec.ID, Quantity: 2, Status: 3, ProductName: "Pocky", SpecName: "Chocolate", Price: 69}
+	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: &spec.ID, Quantity: 2, Status: 3, ProductName: "Pocky", SpecName: "Chocolate", Price: 69}
 	event := &model.Event{
-		ID: "e-1", Title: "Workshop", Description: "d", CoverImage: "https://example.com/e.png", Status: 2,
+		ID: testid.ID("e-1"), Title: "Workshop", Description: "d", CoverImage: "https://example.com/e.png", Status: 2,
 		StartTime: at, EndTime: later, RegistrationDeadline: at, Location: "Taipei", CreatorID: user.ID,
 		PaymentMethods: pq.StringArray{"cash", "transfer"}, AllowException: true,
 	}
-	eventItem := &model.EventItem{ID: "ei-1", EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: 1, MaxParticipants: 20, StartTime: &at, EndTime: &later, AllowMultiple: true}
-	discount := &model.DiscountRule{ID: "d-1", EventID: event.ID, MinQuantity: 2, MinDistinctItems: 1, DiscountAmount: 100}
-	registration := &model.Registration{ID: "r-1", EventID: event.ID, UserID: user.ID, Status: 1, PaymentStatus: 2, ContactInfo: "c", Notes: "n", TotalAmount: 900, DiscountApplied: 100}
-	registrationItem := &model.RegistrationItem{ID: "ri-1", RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2}
-	category := &model.Category{ID: "c-1", Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}}
-	template := &model.PriceTemplate{ID: "pt-1", Name: "JPY", SourceCurrency: "JPY", ExchangeRate: 0.23, RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
+	eventItem := &model.EventItem{ID: testid.ID("ei-1"), EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: 1, MaxParticipants: 20, StartTime: &at, EndTime: &later, AllowMultiple: true}
+	discount := &model.DiscountRule{ID: testid.ID("d-1"), EventID: event.ID, MinQuantity: 2, MinDistinctItems: 1, DiscountAmount: 100}
+	registration := &model.Registration{ID: testid.ID("r-1"), EventID: event.ID, UserID: user.ID, Status: 1, PaymentStatus: 2, ContactInfo: "c", Notes: "n", TotalAmount: 900, DiscountApplied: 100}
+	registrationItem := &model.RegistrationItem{ID: testid.ID("ri-1"), RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2}
+	category := &model.Category{ID: testid.ID("c-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}}
+	template := &model.PriceTemplate{ID: testid.ID("pt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: 0.23, RoundingMethod: 1, RoundingDigit: 0, CreatedAt: at, UpdatedAt: later}
 
 	// Parents before children, so the foreign keys are satisfied.
 	for _, row := range []any{user, manager, groupBuy, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, category, template} {
@@ -118,3 +123,5 @@ func normalized[T any](v *T) T {
 	}
 	return out
 }
+
+func ptr(s string) *string { return &s }

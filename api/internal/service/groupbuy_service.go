@@ -28,7 +28,7 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, title, description
 		return nil, err
 	}
 
-	if _, _, err := requireRole(ctx, user.UserRoleCreator); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleOrganizer); err != nil {
 		return nil, err
 	}
 
@@ -97,7 +97,7 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, limit, offse
 	if err != nil {
 		return nil, err
 	}
-	isSysAdmin := role == int(user.UserRoleSysAdmin)
+	isSysAdmin := role == user.RoleSysAdmin
 	return s.repo.List(ctx, limit, offset, userID, isSysAdmin, true)
 }
 
@@ -142,7 +142,7 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, title, 
 	}
 
 	if managerIDs != nil {
-		if role == int(user.UserRoleSysAdmin) || p.CreatorID == usrID {
+		if role == user.RoleSysAdmin || p.CreatorID == usrID {
 			p.ManagerIDs = managerIDs
 		}
 	}

@@ -13,21 +13,43 @@ import (
 func TestUserModel_Conversion(t *testing.T) {
 	now := time.Now()
 	domainUser := &user.User{
-		ID:        "u1",
-		Name:      "Alice",
-		Email:     "alice@example.com",
-		PhotoURL:  "http://pic",
-		Role:      user.UserRoleCreator,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:                     "u1",
+		DisplayName:            "Alice",
+		Email:                  "alice@example.com",
+		AvatarURL:              "http://pic",
+		Role:                   user.RoleOrganizer,
+		SuspendedAt:            &now,
+		DefaultContactPlatform: "line",
+		DefaultContactHandle:   "@alice",
+		CreatedAt:              now,
 	}
 
 	modelUser := FromDomainUser(domainUser)
 	assert.Equal(t, domainUser.ID, modelUser.ID)
-	assert.Equal(t, int(domainUser.Role), modelUser.Role)
+	assert.Equal(t, "organizer", modelUser.Role)
 
 	convertedBack := modelUser.ToDomain()
 	assert.Equal(t, domainUser, convertedBack)
+}
+
+func TestUserModel_EmptyOptionalFieldsAreNull(t *testing.T) {
+	m := FromDomainUser(&user.User{ID: "u1", DisplayName: "A", Role: user.RoleUser})
+	assert.Nil(t, m.Email)
+	assert.Nil(t, m.AvatarURL)
+	assert.Nil(t, m.DefaultContactPlatform)
+	assert.Nil(t, m.DefaultContactHandle)
+	assert.Equal(t, "", m.ToDomain().Email)
+}
+
+func TestOrderModel_EmptySpecAndShippingMethodAreNull(t *testing.T) {
+	o := &groupbuy.Order{ID: "o1", Items: []*groupbuy.OrderItem{{ID: "i1", ProductID: "p1"}}}
+	m := FromDomainOrder(o)
+	assert.Nil(t, m.ShippingMethodID)
+	assert.Nil(t, m.Items[0].SpecID)
+
+	back := m.ToDomain()
+	assert.Equal(t, "", back.ShippingMethodID)
+	assert.Equal(t, "", back.Items[0].SpecID)
 }
 
 func TestGroupBuyModel_Conversion(t *testing.T) {
@@ -349,11 +371,11 @@ func TestRegistrationModel_WithUser(t *testing.T) {
 		EventID: "e1",
 		UserID:  "u1",
 		Status:  int(event.RegistrationStatusPending),
-		User:    &User{ID: "u1", Name: "Alice", Email: "alice@test.com", CreatedAt: now, UpdatedAt: now},
+		User:    &User{ID: "u1", DisplayName: "Alice", CreatedAt: now},
 	}
 	converted := reg.ToDomain()
 	assert.NotNil(t, converted.User)
-	assert.Equal(t, "Alice", converted.User.Name)
+	assert.Equal(t, "Alice", converted.User.DisplayName)
 }
 
 func TestShippingConfigModel_Conversion(t *testing.T) {

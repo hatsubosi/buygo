@@ -88,7 +88,7 @@ func (s *GroupBuyService) DeleteProduct(ctx context.Context, groupBuyID, product
 
 // CreateCategory creates a new product category (sys admin only).
 func (s *GroupBuyService) CreateCategory(ctx context.Context, name string, specNames []string) (*groupbuy.Category, error) {
-	_, _, err := requireRole(ctx, user.UserRoleSysAdmin)
+	_, _, err := requireRole(ctx, user.RoleSysAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func (s *GroupBuyService) CreateCategory(ctx context.Context, name string, specN
 
 // ListCategories returns all product categories (creator or sys admin).
 func (s *GroupBuyService) ListCategories(ctx context.Context) ([]*groupbuy.Category, error) {
-	_, _, err := requireRole(ctx, user.UserRoleCreator)
+	_, _, err := requireRole(ctx, user.RoleOrganizer)
 	if err != nil {
 		return nil, err
 	}

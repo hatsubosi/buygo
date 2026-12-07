@@ -28,9 +28,9 @@ func TestToProtoEvent(t *testing.T) {
 		RegistrationDeadline: deadline,
 		Location:             "Tokyo",
 		CreatorID:            "creator-1",
-		Creator:              &user.User{ID: "creator-1", Name: "Creator"},
+		Creator:              &user.User{ID: "creator-1", DisplayName: "Creator"},
 		Managers: []*user.User{
-			{ID: "mgr-1", Name: "Manager 1"},
+			{ID: "mgr-1", DisplayName: "Manager 1"},
 		},
 		PaymentMethods: []string{"bank_transfer", "cash"},
 		AllowException: true,
@@ -112,7 +112,7 @@ func TestToProtoRegistration(t *testing.T) {
 			{EventItemID: "item-1", Quantity: 3},
 			{EventItemID: "item-2", Quantity: 1},
 		},
-		User: &user.User{ID: "user-1", Name: "User One"},
+		User: &user.User{ID: "user-1", DisplayName: "User One"},
 	}
 
 	proto := toProtoRegistration(reg)

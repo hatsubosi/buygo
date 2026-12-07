@@ -61,7 +61,7 @@ type Order struct {
 	PaidAt              *time.Time
 	PaymentAmount       int64
 	Items               []*OrderItem `gorm:"foreignKey:OrderID"`
-	ShippingMethodID    string
+	ShippingMethodID    *string      // NULL when no shipping method is chosen
 	ShippingFee         int64
 	Note                string
 	CreatedAt           time.Time
@@ -71,7 +71,7 @@ type OrderItem struct {
 	ID          string `gorm:"primaryKey"`
 	OrderID     string
 	ProductID   string
-	SpecID      string
+	SpecID      *string // NULL for a product without specs
 	Quantity    int
 	Status      int
 	ProductName string
@@ -245,7 +245,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 	var items []*groupbuy.OrderItem
 	for _, i := range o.Items {
 		items = append(items, &groupbuy.OrderItem{
-			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity, Status: groupbuy.OrderItemStatus(i.Status),
+			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: fromNullable(i.SpecID), Quantity: i.Quantity, Status: groupbuy.OrderItemStatus(i.Status),
 			ProductName: i.ProductName, SpecName: i.SpecName, Price: i.Price,
 		})
 	}
@@ -264,7 +264,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 			Amount:       o.PaymentAmount,
 		},
 		Items:            items,
-		ShippingMethodID: o.ShippingMethodID,
+		ShippingMethodID: fromNullable(o.ShippingMethodID),
 		ShippingFee:      o.ShippingFee,
 		Note:             o.Note,
 		CreatedAt:        o.CreatedAt,
@@ -275,7 +275,7 @@ func FromDomainOrder(o *groupbuy.Order) *Order {
 	var items []*OrderItem
 	for _, i := range o.Items {
 		items = append(items, &OrderItem{
-			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity, Status: int(i.Status),
+			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: nullable(i.SpecID), Quantity: i.Quantity, Status: int(i.Status),
 			ProductName: i.ProductName, SpecName: i.SpecName, Price: i.Price,
 		})
 	}
@@ -303,7 +303,7 @@ func FromDomainOrder(o *groupbuy.Order) *Order {
 		PaidAt:              paidAt,
 		PaymentAmount:       amount,
 		Items:               items,
-		ShippingMethodID:    o.ShippingMethodID,
+		ShippingMethodID:    nullable(o.ShippingMethodID),
 		ShippingFee:         o.ShippingFee,
 		Note:                o.Note,
 		CreatedAt:           o.CreatedAt,

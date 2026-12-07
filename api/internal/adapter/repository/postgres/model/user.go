@@ -7,35 +7,57 @@ import (
 )
 
 type User struct {
-	ID        string `gorm:"primaryKey"`
-	Name      string
-	Email     string `gorm:"uniqueIndex"`
-	PhotoURL  string
-	Role      int
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID                     string `gorm:"primaryKey;type:uuid"`
+	DisplayName            string
+	AvatarURL              *string
+	Email                  *string
+	Role                   string
+	SuspendedAt            *time.Time
+	DefaultContactPlatform *string
+	DefaultContactHandle   *string
+	CreatedAt              time.Time
 }
 
 func (u *User) ToDomain() *user.User {
 	return &user.User{
-		ID:        u.ID,
-		Name:      u.Name,
-		Email:     u.Email,
-		PhotoURL:  u.PhotoURL,
-		Role:      user.UserRole(u.Role),
-		CreatedAt: u.CreatedAt,
-		UpdatedAt: u.UpdatedAt,
+		ID:                     u.ID,
+		DisplayName:            u.DisplayName,
+		AvatarURL:              fromNullable(u.AvatarURL),
+		Email:                  fromNullable(u.Email),
+		Role:                   user.Role(u.Role),
+		SuspendedAt:            u.SuspendedAt,
+		DefaultContactPlatform: fromNullable(u.DefaultContactPlatform),
+		DefaultContactHandle:   fromNullable(u.DefaultContactHandle),
+		CreatedAt:              u.CreatedAt,
 	}
 }
 
 func FromDomainUser(u *user.User) *User {
 	return &User{
-		ID:        u.ID,
-		Name:      u.Name,
-		Email:     u.Email,
-		PhotoURL:  u.PhotoURL,
-		Role:      int(u.Role),
-		CreatedAt: u.CreatedAt,
-		UpdatedAt: u.UpdatedAt,
+		ID:                     u.ID,
+		DisplayName:            u.DisplayName,
+		AvatarURL:              nullable(u.AvatarURL),
+		Email:                  nullable(u.Email),
+		Role:                   string(u.Role),
+		SuspendedAt:            u.SuspendedAt,
+		DefaultContactPlatform: nullable(u.DefaultContactPlatform),
+		DefaultContactHandle:   nullable(u.DefaultContactHandle),
+		CreatedAt:              u.CreatedAt,
 	}
+}
+
+// nullable maps the domain's "" (not set) to NULL.
+func nullable(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// fromNullable maps NULL back to "".
+func fromNullable(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
 func TestMain(m *testing.M) {
@@ -17,19 +18,21 @@ func TestMain(m *testing.M) {
 func TestNew_InsertsAndReadsBackUser(t *testing.T) {
 	db := pgtest.New(t)
 
-	in := model.User{ID: "u-1", Name: "Alice", Email: "alice@example.com", Role: 1}
+	email := "alice@example.com"
+	in := model.User{ID: testid.ID("u-1"), DisplayName: "Alice", Email: &email, Role: "user"}
 	require.NoError(t, db.Create(&in).Error)
 
 	var out model.User
-	require.NoError(t, db.First(&out, "id = ?", "u-1").Error)
-	assert.Equal(t, "Alice", out.Name)
-	assert.Equal(t, "alice@example.com", out.Email)
-	assert.Equal(t, 1, out.Role)
+	require.NoError(t, db.First(&out, "id = ?", testid.ID("u-1")).Error)
+	assert.Equal(t, "Alice", out.DisplayName)
+	require.NotNil(t, out.Email)
+	assert.Equal(t, email, *out.Email)
+	assert.Equal(t, "user", out.Role)
 }
 
 func TestNew_StartsEachTestWithEmptyTables(t *testing.T) {
 	db := pgtest.New(t)
-	require.NoError(t, db.Create(&model.User{ID: "u-2", Email: "b@example.com"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: testid.ID("u-2"), DisplayName: "B", Role: "user"}).Error)
 
 	db = pgtest.New(t)
 

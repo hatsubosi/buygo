@@ -24,6 +24,19 @@ func NewGroupBuyHandler(svc service.GroupBuyServiceInterface) *GroupBuyHandler {
 var _ buygov1connect.GroupBuyServiceHandler = (*GroupBuyHandler)(nil)
 
 func (h *GroupBuyHandler) CreateGroupBuy(ctx context.Context, req *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error) {
+	if err := checkIDs(req.Msg.ManagerIds); err != nil {
+		return nil, err
+	}
+	for _, p := range req.Msg.Products {
+		if err := checkOptionalID(p.Id); err != nil {
+			return nil, err
+		}
+		for _, s := range p.Specs {
+			if err := checkOptionalID(s.Id); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := validateRequired(req.Msg.Title, "title"); err != nil {
 		return nil, err
 	}
@@ -117,6 +130,9 @@ func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect
 }
 
 func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
 	gb, err := h.svc.GetGroupBuy(ctx, req.Msg.GroupBuyId)
 	if err != nil {
 		return nil, mapError(err)
@@ -131,6 +147,22 @@ func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[
 func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {
 	if err := validateRequired(req.Msg.GroupBuyId, "group_buy_id"); err != nil {
 		return nil, err
+	}
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	if err := checkIDs(req.Msg.ManagerIds); err != nil {
+		return nil, err
+	}
+	for _, p := range req.Msg.Products {
+		if err := checkOptionalID(p.Id); err != nil {
+			return nil, err
+		}
+		for _, s := range p.Specs {
+			if err := checkOptionalID(s.Id); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := validateMaxLength(req.Msg.Title, "title", 200); err != nil {
 		return nil, err
@@ -170,6 +202,9 @@ func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Reque
 }
 
 func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
 	p, err := h.svc.AddProduct(ctx, req.Msg.GroupBuyId, req.Msg.Name, req.Msg.PriceOriginal, req.Msg.ExchangeRate, req.Msg.Specs)
 	if err != nil {
 		return nil, mapError(err)
@@ -183,6 +218,20 @@ func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v
 func (h *GroupBuyHandler) CreateOrder(ctx context.Context, req *connect.Request[v1.CreateOrderRequest]) (*connect.Response[v1.CreateOrderResponse], error) {
 	if err := validateRequired(req.Msg.GroupBuyId, "group_buy_id"); err != nil {
 		return nil, err
+	}
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	if err := checkOptionalID(req.Msg.ShippingMethodId); err != nil {
+		return nil, err
+	}
+	for _, i := range req.Msg.Items {
+		if err := checkID(i.ProductId); err != nil {
+			return nil, err
+		}
+		if err := checkOptionalID(i.SpecId); err != nil {
+			return nil, err
+		}
 	}
 	if len(req.Msg.Items) == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("at least one item is required"))
@@ -213,6 +262,9 @@ func (h *GroupBuyHandler) CreateOrder(ctx context.Context, req *connect.Request[
 }
 
 func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
 	orders, err := h.svc.ListGroupBuyOrders(ctx, req.Msg.GroupBuyId)
 	if err != nil {
 		return nil, mapError(err)
@@ -246,6 +298,12 @@ func (h *GroupBuyHandler) GetMyOrders(ctx context.Context, req *connect.Request[
 }
 
 func (h *GroupBuyHandler) BatchUpdateStatus(ctx context.Context, req *connect.Request[v1.BatchUpdateStatusRequest]) (*connect.Response[v1.BatchUpdateStatusResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	if err := checkOptionalID(req.Msg.SpecId); err != nil {
+		return nil, err
+	}
 	updatedCount, updatedIds, err := h.svc.BatchUpdateStatus(ctx, req.Msg.GroupBuyId, req.Msg.SpecId, int(req.Msg.TargetStatus), req.Msg.Count)
 	if err != nil {
 		return nil, mapError(err)
@@ -258,6 +316,9 @@ func (h *GroupBuyHandler) BatchUpdateStatus(ctx context.Context, req *connect.Re
 }
 
 func (h *GroupBuyHandler) ConfirmPayment(ctx context.Context, req *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
 	status := groupbuy.PaymentStatus(req.Msg.Status)
 	if err := h.svc.ConfirmPayment(ctx, req.Msg.OrderId, status); err != nil {
 		return nil, mapError(err)
@@ -270,6 +331,9 @@ func (h *GroupBuyHandler) ConfirmPayment(ctx context.Context, req *connect.Reque
 }
 
 func (h *GroupBuyHandler) GetMyGroupBuyOrder(ctx context.Context, req *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
 	order, err := h.svc.GetMyGroupBuyOrder(ctx, req.Msg.GroupBuyId)
 	if err != nil {
 		return nil, mapError(err)
@@ -286,6 +350,17 @@ func (h *GroupBuyHandler) GetMyGroupBuyOrder(ctx context.Context, req *connect.R
 }
 
 func (h *GroupBuyHandler) UpdateOrder(ctx context.Context, req *connect.Request[v1.UpdateOrderRequest]) (*connect.Response[v1.UpdateOrderResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
+	for _, i := range req.Msg.Items {
+		if err := checkID(i.ProductId); err != nil {
+			return nil, err
+		}
+		if err := checkOptionalID(i.SpecId); err != nil {
+			return nil, err
+		}
+	}
 	var items []*groupbuy.OrderItem
 	for _, i := range req.Msg.Items {
 		items = append(items, &groupbuy.OrderItem{
@@ -307,6 +382,9 @@ func (h *GroupBuyHandler) UpdateOrder(ctx context.Context, req *connect.Request[
 }
 
 func (h *GroupBuyHandler) UpdatePaymentInfo(ctx context.Context, req *connect.Request[v1.UpdatePaymentInfoRequest]) (*connect.Response[v1.UpdatePaymentInfoResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
 	var paidAt *time.Time
 	if req.Msg.PaidAt != nil {
 		t := req.Msg.PaidAt.AsTime()
@@ -323,6 +401,9 @@ func (h *GroupBuyHandler) UpdatePaymentInfo(ctx context.Context, req *connect.Re
 }
 
 func (h *GroupBuyHandler) CancelOrder(ctx context.Context, req *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
 	if err := h.svc.CancelOrder(ctx, req.Msg.OrderId); err != nil {
 		return nil, mapError(err)
 	}
@@ -406,6 +487,9 @@ func (h *GroupBuyHandler) ListPriceTemplates(ctx context.Context, req *connect.R
 }
 
 func (h *GroupBuyHandler) GetPriceTemplate(ctx context.Context, req *connect.Request[v1.GetPriceTemplateRequest]) (*connect.Response[v1.GetPriceTemplateResponse], error) {
+	if err := checkID(req.Msg.TemplateId); err != nil {
+		return nil, err
+	}
 	pt, err := h.svc.GetPriceTemplate(ctx, req.Msg.TemplateId)
 	if err != nil {
 		return nil, mapError(err)
@@ -417,6 +501,9 @@ func (h *GroupBuyHandler) GetPriceTemplate(ctx context.Context, req *connect.Req
 }
 
 func (h *GroupBuyHandler) UpdatePriceTemplate(ctx context.Context, req *connect.Request[v1.UpdatePriceTemplateRequest]) (*connect.Response[v1.UpdatePriceTemplateResponse], error) {
+	if err := checkID(req.Msg.TemplateId); err != nil {
+		return nil, err
+	}
 	rounding := fromProtoRoundingConfig(req.Msg.RoundingConfig)
 
 	pt, err := h.svc.UpdatePriceTemplate(ctx, req.Msg.TemplateId, req.Msg.Name, req.Msg.SourceCurrency, req.Msg.ExchangeRate, rounding)
@@ -430,6 +517,9 @@ func (h *GroupBuyHandler) UpdatePriceTemplate(ctx context.Context, req *connect.
 }
 
 func (h *GroupBuyHandler) DeletePriceTemplate(ctx context.Context, req *connect.Request[v1.DeletePriceTemplateRequest]) (*connect.Response[v1.DeletePriceTemplateResponse], error) {
+	if err := checkID(req.Msg.TemplateId); err != nil {
+		return nil, err
+	}
 	if err := h.svc.DeletePriceTemplate(ctx, req.Msg.TemplateId); err != nil {
 		return nil, mapError(err)
 	}

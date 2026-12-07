@@ -8,6 +8,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,16 +18,19 @@ func TestEventRepository_UpdateManagers(t *testing.T) {
 	repo := NewEventRepository(db)
 	ctx := context.Background()
 
-	creatorID := "event-creator"
-	managerA := "event-manager-a"
-	managerB := "event-manager-b"
+	creatorID := testid.ID("event-creator")
+	managerA := testid.ID("event-manager-a")
+	managerB := testid.ID("event-manager-b")
 
-	require.NoError(t, db.Create(&model.User{ID: creatorID, Name: "Creator", Email: "creator@test.com"}).Error)
-	require.NoError(t, db.Create(&model.User{ID: managerA, Name: "Manager A", Email: "manager-a@test.com"}).Error)
-	require.NoError(t, db.Create(&model.User{ID: managerB, Name: "Manager B", Email: "manager-b@test.com"}).Error)
+	creatorEmail := "creator@test.com"
+	managerAEmail := "manager-a@test.com"
+	managerBEmail := "manager-b@test.com"
+	require.NoError(t, db.Create(&model.User{ID: creatorID, DisplayName: "Creator", Email: &creatorEmail, Role: "user"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: managerA, DisplayName: "Manager A", Email: &managerAEmail, Role: "user"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: managerB, DisplayName: "Manager B", Email: &managerBEmail, Role: "user"}).Error)
 
 	e := &event.Event{
-		ID:             "event-update-managers",
+		ID:             testid.ID("event-update-managers"),
 		Title:          "Event Manager Update",
 		Description:    "desc",
 		Status:         event.EventStatusActive,

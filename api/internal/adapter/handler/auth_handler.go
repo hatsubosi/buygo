@@ -48,7 +48,7 @@ func (h *AuthHandler) ListUsers(ctx context.Context, req *connect.Request[v1.Lis
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
 	}
-	if role != int(user.UserRoleSysAdmin) {
+	if role != user.RoleSysAdmin {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("admin access required"))
 	}
 
@@ -87,16 +87,17 @@ func (h *AuthHandler) UpdateUserRole(ctx context.Context, req *connect.Request[v
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
 	}
-	if role != int(user.UserRoleSysAdmin) {
+	if role != user.RoleSysAdmin {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("admin access required"))
 	}
 
 	targetUserID := req.Msg.UserId
-	newRole := user.UserRole(req.Msg.Role) // Proto enum to Domain enum mapping
-
-	// Minimal validation
-	if newRole == user.UserRoleUnspecified {
+	newRole, ok := fromProtoUserRole(req.Msg.Role)
+	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid role"))
+	}
+	if err := checkID(targetUserID); err != nil {
+		return nil, err
 	}
 
 	u, err := h.authService.UpdateUserRole(ctx, targetUserID, newRole)

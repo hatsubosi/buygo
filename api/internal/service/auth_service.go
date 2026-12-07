@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -26,15 +25,13 @@ func (s *AuthService) ListUsers(ctx context.Context, limit, offset int) ([]*user
 	return s.userRepo.List(ctx, limit, offset)
 }
 
-func (s *AuthService) UpdateUserRole(ctx context.Context, userID string, role user.UserRole) (*user.User, error) {
+func (s *AuthService) UpdateUserRole(ctx context.Context, userID string, role user.Role) (*user.User, error) {
 	u, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
 	u.Role = role
-	u.UpdatedAt = time.Now()
-
 	if err := s.userRepo.Update(ctx, u); err != nil {
 		return nil, err
 	}

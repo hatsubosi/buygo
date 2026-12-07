@@ -15,8 +15,8 @@ func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.
 	repo := postgres.NewGroupBuyRepository(db)
 	svc := service.NewGroupBuyService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-2", user.UserRoleCreator))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	managerCtx := fixtures.AuthContext(fixtures.User(t, db, "manager-2", user.RoleOrganizer))
 
 	gb, err := svc.CreateGroupBuy(creatorCtx, "GB", "desc", nil, "", nil, nil, nil, 0, nil, "")
 	if err != nil {
@@ -33,7 +33,7 @@ func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.
 	}
 
 	// Creator assigns manager-2.
-	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{"creator-1", "manager-2"}, 0, nil, "")
+	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{fixtures.ID("creator-1"), fixtures.ID("manager-2")}, 0, nil, "")
 	if err != nil {
 		t.Fatalf("UpdateGroupBuy assign manager error: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestGroupBuyService_ManagerVisibility_ChangesAfterManagerUpdate(t *testing.
 	}
 
 	// Creator removes manager-2 again.
-	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{"creator-1"}, 0, nil, "")
+	_, err = svc.UpdateGroupBuy(creatorCtx, gb.ID, "", "", 0, nil, "", nil, nil, []string{fixtures.ID("creator-1")}, 0, nil, "")
 	if err != nil {
 		t.Fatalf("UpdateGroupBuy remove manager error: %v", err)
 	}

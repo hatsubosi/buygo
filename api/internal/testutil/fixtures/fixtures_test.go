@@ -18,14 +18,15 @@ func TestMain(m *testing.M) { pgtest.Main(m) }
 func TestUser_IsStoredAndAuthenticates(t *testing.T) {
 	db := pgtest.New(t)
 
-	u := fixtures.User(t, db, "creator-1", user.UserRoleCreator)
+	u := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
+	assert.Equal(t, fixtures.ID("creator-1"), u.ID)
 
-	got, err := postgres.NewUserRepository(db).GetByID(t.Context(), "creator-1")
+	got, err := postgres.NewUserRepository(db).GetByID(t.Context(), fixtures.ID("creator-1"))
 	require.NoError(t, err)
-	assert.Equal(t, user.UserRoleCreator, got.Role)
+	assert.Equal(t, user.RoleOrganizer, got.Role)
 
 	id, role, ok := auth.FromContext(fixtures.AuthContext(u))
 	require.True(t, ok)
-	assert.Equal(t, "creator-1", id)
-	assert.Equal(t, int(user.UserRoleCreator), role)
+	assert.Equal(t, fixtures.ID("creator-1"), id)
+	assert.Equal(t, user.RoleOrganizer, role)
 }

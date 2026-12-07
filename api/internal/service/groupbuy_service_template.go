@@ -9,7 +9,7 @@ import (
 
 // CreatePriceTemplate: Admin Only
 func (s *GroupBuyService) CreatePriceTemplate(ctx context.Context, name, sourceCurrency string, rate float64, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error) {
-	if _, _, err := requireRole(ctx, user.UserRoleSysAdmin); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleSysAdmin); err != nil {
 		return nil, err
 	}
 
@@ -23,7 +23,7 @@ func (s *GroupBuyService) CreatePriceTemplate(ctx context.Context, name, sourceC
 
 // ListPriceTemplates: Creator or SysAdmin.
 func (s *GroupBuyService) ListPriceTemplates(ctx context.Context) ([]*groupbuy.PriceTemplate, error) {
-	if _, _, err := requireRole(ctx, user.UserRoleCreator); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleOrganizer); err != nil {
 		return nil, err
 	}
 	return s.repo.ListPriceTemplates(ctx)
@@ -31,7 +31,7 @@ func (s *GroupBuyService) ListPriceTemplates(ctx context.Context) ([]*groupbuy.P
 
 // GetPriceTemplate: Creator or SysAdmin.
 func (s *GroupBuyService) GetPriceTemplate(ctx context.Context, id string) (*groupbuy.PriceTemplate, error) {
-	if _, _, err := requireRole(ctx, user.UserRoleCreator); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleOrganizer); err != nil {
 		return nil, err
 	}
 	return s.repo.GetPriceTemplate(ctx, id)
@@ -39,7 +39,7 @@ func (s *GroupBuyService) GetPriceTemplate(ctx context.Context, id string) (*gro
 
 // UpdatePriceTemplate: Admin Only
 func (s *GroupBuyService) UpdatePriceTemplate(ctx context.Context, id, name, sourceCurrency string, rate float64, rounding *groupbuy.RoundingConfig) (*groupbuy.PriceTemplate, error) {
-	if _, _, err := requireRole(ctx, user.UserRoleSysAdmin); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleSysAdmin); err != nil {
 		return nil, err
 	}
 
@@ -72,7 +72,7 @@ func (s *GroupBuyService) UpdatePriceTemplate(ctx context.Context, id, name, sou
 
 // DeletePriceTemplate: Admin Only
 func (s *GroupBuyService) DeletePriceTemplate(ctx context.Context, id string) error {
-	if _, _, err := requireRole(ctx, user.UserRoleSysAdmin); err != nil {
+	if _, _, err := requireRole(ctx, user.RoleSysAdmin); err != nil {
 		return err
 	}
 

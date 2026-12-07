@@ -20,8 +20,8 @@ func TestEventService_AccessControl(t *testing.T) {
 	svc := service.NewEventService(repo)
 
 	// Contexts
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 	anonCtx := context.Background()
 
 	// 1. Create Event
@@ -66,7 +66,7 @@ func TestEventService_AccessControl(t *testing.T) {
 
 	// 4. Cancel Registration
 	// Other User -> Fail
-	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.UserRoleUser))
+	otherUserCtx := fixtures.AuthContext(fixtures.User(t, db, "user-2", user.RoleUser))
 	err = svc.CancelRegistration(otherUserCtx, r.ID)
 	if !errors.Is(err, service.ErrPermissionDenied) {
 		t.Errorf("Other user should not cancel reg, got %v", err)

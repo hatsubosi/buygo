@@ -23,12 +23,12 @@ func setupActiveEvent(t *testing.T) (*service.EventService, *event.Event, contex
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 
 	items := []*event.EventItem{
-		{ID: "item-1", Name: "Ticket A", Price: 100, MaxParticipants: 50, AllowMultiple: true},
-		{ID: "item-2", Name: "Ticket B", Price: 200, MaxParticipants: 30, AllowMultiple: false},
+		{ID: fixtures.ID("item-1"), Name: "Ticket A", Price: 100, MaxParticipants: 50, AllowMultiple: true},
+		{ID: fixtures.ID("item-2"), Name: "Ticket B", Price: 200, MaxParticipants: 30, AllowMultiple: false},
 	}
 
 	e, err := svc.CreateEvent(creatorCtx, "Test Event", "Desc", "", "",
@@ -54,8 +54,8 @@ func TestRegisterEvent_InactiveEvent(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Draft Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
@@ -73,8 +73,8 @@ func TestRegisterEvent_DeadlinePassed(t *testing.T) {
 	repo := postgres.NewEventRepository(db)
 	svc := service.NewEventService(repo)
 
-	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.UserRoleCreator))
-	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.UserRoleUser))
+	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
+	userCtx := fixtures.AuthContext(fixtures.User(t, db, "user-1", user.RoleUser))
 
 	e, _ := svc.CreateEvent(creatorCtx, "Event", "Desc", "", "",
 		time.Now(), time.Now().Add(time.Hour), nil, nil, false, nil, nil, nil)
@@ -94,7 +94,7 @@ func TestRegisterEvent_DeadlinePassed(t *testing.T) {
 func TestRegisterEvent_Duplicate(t *testing.T) {
 	svc, e, _, userCtx, _ := setupActiveEvent(t)
 
-	regItems := []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 1}}
+	regItems := []*event.RegistrationItem{{EventItemID: fixtures.ID("item-1"), Quantity: 1}}
 
 	// First registration → success
 	_, err := svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
@@ -111,7 +111,7 @@ func TestRegisterEvent_Duplicate(t *testing.T) {
 func TestRegisterEvent_InvalidItem(t *testing.T) {
 	svc, e, _, userCtx, _ := setupActiveEvent(t)
 
-	regItems := []*event.RegistrationItem{{EventItemID: "non-existent", Quantity: 1}}
+	regItems := []*event.RegistrationItem{{EventItemID: fixtures.ID("non-existent"), Quantity: 1}}
 	_, err := svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
 	assert.Error(t, err, "Invalid item ID should error")
 	assert.Contains(t, err.Error(), "invalid event item")
@@ -123,13 +123,13 @@ func TestRegisterEvent_QuantityLimit(t *testing.T) {
 	svc, e, _, userCtx, _ := setupActiveEvent(t)
 
 	// item-2 has AllowMultiple=false
-	regItems := []*event.RegistrationItem{{EventItemID: "item-2", Quantity: 3}}
+	regItems := []*event.RegistrationItem{{EventItemID: fixtures.ID("item-2"), Quantity: 3}}
 	_, err := svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
 	assert.Error(t, err, "Exceeded quantity limit should error")
 	assert.Contains(t, err.Error(), "quantity limit")
 
 	// Quantity 1 should work
-	regItems = []*event.RegistrationItem{{EventItemID: "item-2", Quantity: 1}}
+	regItems = []*event.RegistrationItem{{EventItemID: fixtures.ID("item-2"), Quantity: 1}}
 	_, err = svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
 	assert.NoError(t, err)
 }
@@ -149,7 +149,7 @@ func TestRegisterEvent_AnonDenied(t *testing.T) {
 func TestGetMyRegistrations(t *testing.T) {
 	svc, e, _, userCtx, db := setupActiveEvent(t)
 	anonCtx := context.Background()
-	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-b", user.UserRoleUser))
+	userBCtx := fixtures.AuthContext(fixtures.User(t, db, "user-b", user.RoleUser))
 
 	// Anon → denied
 	_, err := svc.GetMyRegistrations(anonCtx)
@@ -161,7 +161,7 @@ func TestGetMyRegistrations(t *testing.T) {
 	assert.Empty(t, regs)
 
 	// Register → returns own
-	regItems := []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 1}}
+	regItems := []*event.RegistrationItem{{EventItemID: fixtures.ID("item-1"), Quantity: 1}}
 	svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
 
 	regs, err = svc.GetMyRegistrations(userCtx)
@@ -179,7 +179,7 @@ func TestGetMyRegistrations(t *testing.T) {
 func TestUpdateRegistration_ItemsChangedStatusReset(t *testing.T) {
 	svc, e, creatorCtx, userCtx, _ := setupActiveEvent(t)
 
-	regItems := []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 1}}
+	regItems := []*event.RegistrationItem{{EventItemID: fixtures.ID("item-1"), Quantity: 1}}
 	reg, _ := svc.RegisterEvent(userCtx, e.ID, regItems, "C", "N")
 
 	// Manager confirms the registration
@@ -187,7 +187,7 @@ func TestUpdateRegistration_ItemsChangedStatusReset(t *testing.T) {
 	assert.Equal(t, event.RegistrationStatusConfirmed, reg.Status)
 
 	// User changes items → status should reset to Pending
-	newItems := []*event.RegistrationItem{{EventItemID: "item-1", Quantity: 2}}
+	newItems := []*event.RegistrationItem{{EventItemID: fixtures.ID("item-1"), Quantity: 2}}
 	updated, err := svc.UpdateRegistration(userCtx, reg.ID, newItems, "C2", "N2")
 	require.NoError(t, err)
 	assert.Equal(t, event.RegistrationStatusPending, updated.Status, "Status should reset when items change")

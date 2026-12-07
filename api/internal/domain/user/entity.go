@@ -6,29 +6,45 @@ import (
 	"time"
 )
 
-// UserRole Enum
-type UserRole int
+// Role is what a user may do across the system.
+type Role string
 
 const (
-	UserRoleUnspecified UserRole = 0
-	UserRoleUser        UserRole = 1
-	UserRoleCreator     UserRole = 2
-	UserRoleSysAdmin    UserRole = 3
+	// RoleUser can browse, order and register.
+	RoleUser Role = "user"
+	// RoleOrganizer can also create and run group buys and events.
+	RoleOrganizer Role = "organizer"
+	// RoleSysAdmin has full access, including user management.
+	RoleSysAdmin Role = "sysadmin"
 )
+
+// Valid reports whether r is one of the three roles.
+func (r Role) Valid() bool {
+	switch r {
+	case RoleUser, RoleOrganizer, RoleSysAdmin:
+		return true
+	}
+	return false
+}
 
 // User Entity
 type User struct {
-	ID        string
-	Name      string
-	Email     string
-	PhotoURL  string
-	Role      UserRole
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID          string
+	DisplayName string
+	AvatarURL   string
+	Email       string
+	Role        Role
+	// SuspendedAt is set while the user is suspended; nil otherwise.
+	SuspendedAt *time.Time
+	// DefaultContactPlatform and DefaultContactHandle prefill the contact
+	// fields of orders and registrations; both empty when not set.
+	DefaultContactPlatform string
+	DefaultContactHandle   string
+	CreatedAt              time.Time
 }
 
 func (u *User) IsAdmin() bool {
-	return u.Role == UserRoleSysAdmin
+	return u.Role == RoleSysAdmin
 }
 
 var (
@@ -42,4 +58,8 @@ type Repository interface {
 	Create(ctx context.Context, user *User) error
 	Update(ctx context.Context, user *User) error
 	List(ctx context.Context, limit, offset int) ([]*User, error)
+	// Suspend marks the user suspended at the given time.
+	Suspend(ctx context.Context, id string, at time.Time) error
+	// Unsuspend clears the suspension.
+	Unsuspend(ctx context.Context, id string) error
 }
