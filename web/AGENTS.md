@@ -3,8 +3,8 @@
 > Shared by every coding agent (Claude Code, Codex, Gemini, Cursor, Copilot).
 > `CLAUDE.md` is a symlink to this file — edit `AGENTS.md`.
 
-Angular 22 frontend of BuyGo: standalone components, TS 6.0, TailwindCSS + SCSS,
-Signals + RxJS, ConnectRPC TS client, Vitest 4, Node 22. Repo-wide rules and the
+Angular 22 frontend of BuyGo: standalone components, TS 6.0, Tailwind CSS 4 + plain CSS,
+Signals + RxJS, ConnectRPC TS client, Vitest 5, Node 26. Repo-wide rules and the
 starting point are in `../AGENTS.md`; the backend is `../api/`. Commands below
 run from `web/`.
 

@@ -13,7 +13,7 @@
           <div>
             <h1 class="text-3xl font-bold text-white mb-2">Order #{{ order()!.id.slice(0, 8) }}</h1>
             <div class="flex gap-3">
-              <span class="text-sm bg-white/10 px-2 py-1 rounded text-white"
+              <span class="text-sm bg-white/10 px-2 py-1 rounded-sm text-white"
                 >Payment: {{ order()!.paymentStatus }}</span
               >
             </div>
@@ -30,7 +30,7 @@
               </app-ui-btn>
             } @else {
               <span
-                class="bg-gray-800 text-gray-400 px-3 py-1 rounded text-xs border border-gray-700"
+                class="bg-gray-800 text-gray-400 px-3 py-1 rounded-sm text-xs border border-gray-700"
                 >Order Locked</span
               >
             }
@@ -39,7 +39,7 @@
           <div class="space-y-4">
             @for (item of currentItems(); track item.productId + item.specId) {
               <div
-                class="flex items-center justify-between p-4 rounded bg-white/5 border border-white/10"
+                class="flex items-center justify-between p-4 rounded-sm bg-white/5 border border-white/10"
               >
                 <div>
                   <div class="text-white font-medium">{{ item.productName }}</div>
@@ -52,14 +52,14 @@
                     <div class="flex items-center gap-2">
                       <button
                         (click)="updateQuantity(item, -1)"
-                        class="p-1 hover:bg-white/10 rounded text-gray-400"
+                        class="p-1 hover:bg-white/10 rounded-sm text-gray-400"
                       >
                         -
                       </button>
                       <span class="w-8 text-center text-white">{{ item.quantity }}</span>
                       <button
                         (click)="updateQuantity(item, 1)"
-                        class="p-1 hover:bg-white/10 rounded text-gray-400"
+                        class="p-1 hover:bg-white/10 rounded-sm text-gray-400"
                       >
                         +
                       </button>
@@ -74,13 +74,13 @@
         </div>
 
         <!-- Note Section -->
-        <div class="mt-6 bg-white/5 p-4 rounded border border-white/10">
+        <div class="mt-6 bg-white/5 p-4 rounded-sm border border-white/10">
           <div class="text-sm font-semibold text-gray-400 mb-2">Order Notes</div>
           @if (isEditingItems()) {
             <textarea
               [(ngModel)]="note"
               rows="3"
-              class="w-full bg-black/40 border border-white/10 rounded px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+              class="w-full bg-black/40 border border-white/10 rounded-sm px-3 py-2 text-white focus:border-blue-500 focus:outline-hidden"
               placeholder="Add a note..."
             ></textarea>
           } @else {
@@ -116,7 +116,7 @@
                 <label class="block text-sm text-gray-400 mb-1">Payment Method</label>
                 <select
                   [(ngModel)]="paymentMethod"
-                  class="w-full bg-black/20 border border-white/10 rounded px-3 py-2 text-white [color-scheme:dark]"
+                  class="w-full bg-black/20 border border-white/10 rounded-sm px-3 py-2 text-white scheme-dark"
                 >
                   <option value="" class="bg-[#1a1a1a]">Select Method</option>
                   <option value="Cash" class="bg-[#1a1a1a]">Cash</option>
@@ -131,7 +131,7 @@
                     type="text"
                     [(ngModel)]="accountLast5"
                     maxlength="5"
-                    class="w-full bg-black/20 border border-white/10 rounded px-3 py-2 text-white"
+                    class="w-full bg-black/20 border border-white/10 rounded-sm px-3 py-2 text-white"
                     placeholder="12345"
                   />
                 </div>
@@ -142,7 +142,7 @@
                 <input
                   type="number"
                   [(ngModel)]="paymentAmount"
-                  class="w-full bg-black/20 border border-white/10 rounded px-3 py-2 text-white"
+                  class="w-full bg-black/20 border border-white/10 rounded-sm px-3 py-2 text-white"
                   placeholder="0.00"
                 />
               </div>
@@ -152,7 +152,7 @@
                 <input
                   type="datetime-local"
                   [(ngModel)]="paymentPaidAt"
-                  class="w-full bg-black/20 border border-white/10 rounded px-3 py-2 text-white text-gray-400-placeholder [color-scheme:dark]"
+                  class="w-full bg-black/20 border border-white/10 rounded-sm px-3 py-2 text-white text-gray-400-placeholder scheme-dark"
                 />
               </div>
 
@@ -161,7 +161,7 @@
                 <textarea
                   [(ngModel)]="shippingAddress"
                   rows="2"
-                  class="w-full bg-black/20 border border-white/10 rounded px-3 py-2 text-white"
+                  class="w-full bg-black/20 border border-white/10 rounded-sm px-3 py-2 text-white"
                 ></textarea>
               </div>
               <div>
@@ -169,7 +169,7 @@
                 <input
                   type="text"
                   [(ngModel)]="contactInfo"
-                  class="w-full bg-black/20 border border-white/10 rounded px-3 py-2 text-white"
+                  class="w-full bg-black/20 border border-white/10 rounded-sm px-3 py-2 text-white"
                 />
               </div>
               <div class="flex gap-2 pt-2">
@@ -187,7 +187,7 @@
               </div>
             </div>
           } @else {
-            <div class="bg-white/5 p-4 rounded border border-white/10">
+            <div class="bg-white/5 p-4 rounded-sm border border-white/10">
               <div class="grid grid-cols-2 gap-4">
                 <div>
                   <span class="text-xs text-gray-400 block">Method</span>
@@ -226,7 +226,7 @@
         </div>
 
         @if (groupBuyService.updateOrderError()) {
-          <div class="mt-4 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded">
+          <div class="mt-4 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-sm">
             {{ groupBuyService.updateOrderError() }}
           </div>
         }

@@ -9,12 +9,12 @@ import { AuthService } from '../../../core/auth/auth.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-indigo-900 via-purple-900 to-black p-4"
+      class="min-h-screen w-full flex items-center justify-center bg-linear-to-br from-indigo-900 via-purple-900 to-black p-4"
     >
       <app-ui-container customClass="w-full max-w-md p-8 relative z-10">
         <div class="text-center mb-10">
           <h2
-            class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent"
+            class="text-3xl font-bold bg-linear-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent"
           >
             Welcome Back
           </h2>

@@ -155,7 +155,7 @@
                   </td>
                   <td class="px-4 py-3">
                     <span
-                      class="px-2 py-1 rounded text-xs font-medium"
+                      class="px-2 py-1 rounded-sm text-xs font-medium"
                       [class.bg-yellow-500/10]="reg.status === 1"
                       [class.text-yellow-500]="reg.status === 1"
                       [class.bg-green-500/10]="reg.status === 2"
@@ -168,7 +168,7 @@
                   </td>
                   <td class="px-4 py-3">
                     <span
-                      class="px-2 py-1 rounded text-xs font-medium"
+                      class="px-2 py-1 rounded-sm text-xs font-medium"
                       [class.bg-gray-500/10]="reg.paymentStatus === 1"
                       [class.text-gray-500]="reg.paymentStatus === 1"
                       [class.bg-blue-500/10]="reg.paymentStatus === 2"
@@ -190,7 +190,7 @@
                         <ng-container>
                           <button
                             (click)="updateStatus(reg, 1, reg.paymentStatus)"
-                            class="p-1 rounded bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30 transition-colors"
+                            class="p-1 rounded-sm bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30 transition-colors"
                             title="Revive (Restore)"
                           >
                             <span class="material-icons text-lg">restore</span>
@@ -198,7 +198,7 @@
                           @if (reg.paymentStatus === 2 || reg.paymentStatus === 3) {
                             <button
                               (click)="updateStatus(reg, reg.status, 4)"
-                              class="p-1 rounded bg-purple-500/20 text-purple-400 hover:bg-purple-500/30 transition-colors"
+                              class="p-1 rounded-sm bg-purple-500/20 text-purple-400 hover:bg-purple-500/30 transition-colors"
                               title="Confirm Refund"
                             >
                               <span class="material-icons text-lg">money_off</span>
@@ -210,7 +210,7 @@
                       @if (reg.status === 1) {
                         <button
                           (click)="updateStatus(reg, 2, reg.paymentStatus)"
-                          class="p-1 rounded bg-green-500/20 text-green-400 hover:bg-green-500/30 transition-colors"
+                          class="p-1 rounded-sm bg-green-500/20 text-green-400 hover:bg-green-500/30 transition-colors"
                           title="Confirm Registration"
                         >
                           <span class="material-icons text-lg">check</span>
@@ -219,7 +219,7 @@
                       @if (reg.paymentStatus !== 3 && reg.paymentStatus !== 4) {
                         <button
                           (click)="updateStatus(reg, reg.status, 3)"
-                          class="p-1 rounded bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition-colors"
+                          class="p-1 rounded-sm bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition-colors"
                           title="Mark Paid"
                         >
                           <span class="material-icons text-lg">attach_money</span>
@@ -228,7 +228,7 @@
                       @if (reg.status !== 3) {
                         <button
                           (click)="updateStatus(reg, 3, reg.paymentStatus)"
-                          class="p-1 rounded bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors"
+                          class="p-1 rounded-sm bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors"
                           title="Cancel/Reject"
                         >
                           <span class="material-icons text-lg">close</span>
@@ -272,7 +272,7 @@
               </div>
 
               <!-- Items -->
-              <div class="mb-4 p-2.5 bg-black/30 rounded text-xs text-gray-300">
+              <div class="mb-4 p-2.5 bg-black/30 rounded-sm text-xs text-gray-300">
                 @for (item of reg.selectedItems; track item.eventItemId) {
                   <div class="flex justify-between">
                     <span>{{ getItemName(item.eventItemId) }}</span>
@@ -290,7 +290,7 @@
               </div>
 
               <!-- Amount Row -->
-              <div class="flex justify-between items-center bg-black/30 p-2 rounded mb-3">
+              <div class="flex justify-between items-center bg-black/30 p-2 rounded-sm mb-3">
                 <span class="text-xs text-gray-500 uppercase tracking-wider">Total</span>
                 <div class="text-right">
                   <span class="text-white font-mono font-medium">{{
@@ -306,10 +306,10 @@
 
               <!-- Statuses -->
               <div class="flex flex-col gap-3">
-                <div class="flex justify-between items-center bg-black/30 p-2 rounded">
+                <div class="flex justify-between items-center bg-black/30 p-2 rounded-sm">
                   <span class="text-xs text-gray-500 uppercase tracking-wider">Status</span>
                   <span
-                    class="px-2 py-1 rounded text-xs font-medium"
+                    class="px-2 py-1 rounded-sm text-xs font-medium"
                     [class.bg-yellow-500/10]="reg.status === 1"
                     [class.text-yellow-500]="reg.status === 1"
                     [class.bg-green-500/10]="reg.status === 2"
@@ -320,10 +320,10 @@
                     {{ getRegStatus(reg.status) }}
                   </span>
                 </div>
-                <div class="flex justify-between items-center bg-black/30 p-2 rounded">
+                <div class="flex justify-between items-center bg-black/30 p-2 rounded-sm">
                   <span class="text-xs text-gray-500 uppercase tracking-wider">Payment</span>
                   <span
-                    class="px-2 py-1 rounded text-xs font-medium"
+                    class="px-2 py-1 rounded-sm text-xs font-medium"
                     [class.bg-gray-500/10]="reg.paymentStatus === 1"
                     [class.text-gray-500]="reg.paymentStatus === 1"
                     [class.bg-blue-500/10]="reg.paymentStatus === 2"
@@ -341,7 +341,7 @@
                     <ng-container>
                       <button
                         (click)="updateStatus(reg, 1, reg.paymentStatus)"
-                        class="flex-1 p-2 rounded bg-yellow-500/20 text-yellow-400 flex items-center justify-center"
+                        class="flex-1 p-2 rounded-sm bg-yellow-500/20 text-yellow-400 flex items-center justify-center"
                         title="Revive"
                       >
                         <span class="material-icons text-sm mr-1">restore</span> Revive
@@ -349,7 +349,7 @@
                       @if (reg.paymentStatus === 2 || reg.paymentStatus === 3) {
                         <button
                           (click)="updateStatus(reg, reg.status, 4)"
-                          class="flex-1 p-2 rounded bg-purple-500/20 text-purple-400 flex items-center justify-center"
+                          class="flex-1 p-2 rounded-sm bg-purple-500/20 text-purple-400 flex items-center justify-center"
                           title="Refund"
                         >
                           <span class="material-icons text-sm mr-1">money_off</span> Refund
@@ -361,7 +361,7 @@
                   @if (reg.status === 1) {
                     <button
                       (click)="updateStatus(reg, 2, reg.paymentStatus)"
-                      class="flex-1 p-2 rounded bg-green-500/20 text-green-400 flex items-center justify-center"
+                      class="flex-1 p-2 rounded-sm bg-green-500/20 text-green-400 flex items-center justify-center"
                     >
                       <span class="material-icons text-sm mr-1">check</span> Confirm
                     </button>
@@ -369,7 +369,7 @@
                   @if (reg.paymentStatus !== 3 && reg.paymentStatus !== 4) {
                     <button
                       (click)="updateStatus(reg, reg.status, 3)"
-                      class="flex-1 p-2 rounded bg-blue-500/20 text-blue-400 flex items-center justify-center"
+                      class="flex-1 p-2 rounded-sm bg-blue-500/20 text-blue-400 flex items-center justify-center"
                     >
                       <span class="material-icons text-sm mr-1">attach_money</span> Pay
                     </button>
@@ -377,7 +377,7 @@
                   @if (reg.status !== 3) {
                     <button
                       (click)="updateStatus(reg, 3, reg.paymentStatus)"
-                      class="flex-1 p-2 rounded bg-red-500/20 text-red-400 flex items-center justify-center"
+                      class="flex-1 p-2 rounded-sm bg-red-500/20 text-red-400 flex items-center justify-center"
                     >
                       <span class="material-icons text-sm mr-1">close</span> Cancel
                     </button>

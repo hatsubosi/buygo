@@ -1,5 +1,5 @@
 # Builds the web app and serves it with Caddy. Build context: web/.
-FROM node:22-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

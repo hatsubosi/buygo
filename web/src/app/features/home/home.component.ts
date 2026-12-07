@@ -14,13 +14,13 @@ import { UiContainerComponent } from '../../shared/legacy/ui-container/ui-contai
         <!-- Background Elements -->
         <div class="absolute inset-0 bg-[#0a0a0a]"></div>
         <div
-          class="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-blue-600/20 blur-[120px]"
+          class="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-blue-600/20 blur-[120px]"
         ></div>
         <div
-          class="absolute top-[20%] -right-[10%] w-[40%] h-[40%] rounded-full bg-purple-600/20 blur-[120px]"
+          class="absolute top-[20%] right-[-10%] w-[40%] h-[40%] rounded-full bg-purple-600/20 blur-[120px]"
         ></div>
         <div
-          class="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#0a0a0a] to-transparent z-10"
+          class="absolute bottom-0 left-0 right-0 h-32 bg-linear-to-t from-[#0a0a0a] to-transparent z-10"
         ></div>
 
         <div class="relative z-20 container mx-auto px-4 text-center">
@@ -32,10 +32,10 @@ import { UiContainerComponent } from '../../shared/legacy/ui-container/ui-contai
           </div>
 
           <h1
-            class="text-5xl md:text-7xl font-bold mb-6 bg-gradient-to-r from-white via-gray-200 to-gray-400 bg-clip-text text-transparent animate-fade-in-up delay-100"
+            class="text-5xl md:text-7xl font-bold mb-6 bg-linear-to-r from-white via-gray-200 to-gray-400 bg-clip-text text-transparent animate-fade-in-up delay-100"
           >
             Smart Shopping <br />
-            <span class="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent"
+            <span class="bg-linear-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent"
               >Together</span
             >
           </h1>
@@ -49,12 +49,12 @@ import { UiContainerComponent } from '../../shared/legacy/ui-container/ui-contai
             class="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fade-in-up delay-300"
           >
             <a routerLink="/groupbuy">
-              <app-ui-btn variant="primary" customClass="!text-lg !px-8 !py-4">
+              <app-ui-btn variant="primary" customClass="text-lg! px-8! py-4!">
                 Start Exploring
               </app-ui-btn>
             </a>
             <a routerLink="/event">
-              <app-ui-btn variant="secondary" customClass="!text-lg !px-8 !py-4">
+              <app-ui-btn variant="secondary" customClass="text-lg! px-8! py-4!">
                 View Events
               </app-ui-btn>
             </a>

@@ -437,7 +437,9 @@ export class GroupBuyService {
     try {
       await this.client.updateOrder({ orderId, items, note });
     } catch (err: unknown) {
-      throw new Error(GroupBuyService.getErrorMessage(err, 'Failed to update order'));
+      throw new Error(GroupBuyService.getErrorMessage(err, 'Failed to update order'), {
+        cause: err,
+      });
     }
   }
 

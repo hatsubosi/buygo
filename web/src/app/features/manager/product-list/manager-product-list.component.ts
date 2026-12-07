@@ -126,7 +126,7 @@ import { UiBtnComponent } from '../../../shared/legacy/ui-btn/ui-btn.component';
             <div class="rounded-xl border border-white/10 bg-white/5 p-4">
               <div class="mb-2 flex items-start justify-between">
                 <h3 class="font-bold text-white">{{ product.name }}</h3>
-                <span class="rounded bg-gray-700 px-2 py-0.5 text-xs text-gray-300">{{
+                <span class="rounded-sm bg-gray-700 px-2 py-0.5 text-xs text-gray-300">{{
                   product.id.substring(0, 6)
                 }}</span>
               </div>

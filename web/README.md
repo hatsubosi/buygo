@@ -16,12 +16,12 @@ Frontend for BuyGo — a group buying and event registration management platform
 |-----------|-----------|
 | Framework | Angular 22 (Standalone Components) |
 | Language | TypeScript 6.0 |
-| Styling | TailwindCSS 3.4 + SCSS |
+| Styling | Tailwind CSS 4 + plain CSS |
 | API Client | ConnectRPC (Protobuf/TypeScript) |
 | State Management | Angular Signals + RxJS |
-| Testing | Vitest 4.0 |
-| Linting | ESLint 9 + Prettier 3.6 |
-| Runtime | Node 22 LTS |
+| Testing | Vitest 5 |
+| Linting | ESLint 10 + Prettier 3 |
+| Runtime | Node 26 |
 
 ## Project Structure
 
@@ -64,7 +64,7 @@ src/app/
 
 ### Prerequisites
 
-- Node 22 LTS
+- Node 26
 - npm
 
 ### Setup
@@ -107,4 +107,4 @@ npm run test:coverage       # Single run with coverage
 GitHub Actions pipeline (`.github/workflows/ci.yml`) runs on push/PR to `main` and `dev`:
 
 1. **test** — `npm ci` → format check → `npm audit` → unit tests with coverage → coverage gate (70%) → production build
-2. **docker** — Multi-stage Docker image build (Node 22 → nginx Alpine), depends on test passing
+2. **docker** — Multi-stage Docker image build (Node 26 → nginx Alpine), depends on test passing

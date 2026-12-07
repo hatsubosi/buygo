@@ -172,7 +172,7 @@ export class ManagerEventDetailComponent {
     const e = this.event();
     if (!e) return;
 
-    let action = '';
+    let action: string;
     switch (status) {
       case 2:
         action = 'publish';

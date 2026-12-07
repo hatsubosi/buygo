@@ -67,7 +67,7 @@ export class ManagerService {
       // For now, let the component handle reloading.
       return res;
     } catch (err: unknown) {
-      throw new Error(this.errorMessage(err, 'Failed to update status'));
+      throw new Error(this.errorMessage(err, 'Failed to update status'), { cause: err });
     }
   }
 

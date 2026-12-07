@@ -104,7 +104,7 @@
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" formControlName="allowModification" class="sr-only peer" />
             <div
-              class="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
+              class="w-11 h-6 bg-gray-700 peer-focus:outline-hidden peer-focus:ring-4 peer-focus:ring-blue-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
             ></div>
           </label>
         </div>
@@ -171,7 +171,7 @@
                     type="text"
                     formControlName="name"
                     placeholder="e.g. VIP Ticket"
-                    class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
+                    class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
                   />
                 </div>
                 <div class="md:col-span-4">
@@ -180,7 +180,7 @@
                     type="number"
                     formControlName="price"
                     placeholder="0"
-                    class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
+                    class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
                   />
                 </div>
 
@@ -191,7 +191,7 @@
                     type="number"
                     formControlName="minParticipants"
                     placeholder="0"
-                    class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
+                    class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
                   />
                 </div>
                 <div class="md:col-span-3">
@@ -200,7 +200,7 @@
                     type="number"
                     formControlName="maxParticipants"
                     placeholder="0"
-                    class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
+                    class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
                   />
                 </div>
 
@@ -208,7 +208,7 @@
                   <label class="relative inline-flex items-center cursor-pointer">
                     <input type="checkbox" formControlName="allowMultiple" class="sr-only peer" />
                     <div
-                      class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"
+                      class="w-9 h-5 bg-gray-700 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"
                     ></div>
                     <span class="ml-2 text-xs text-gray-400 select-none">Allow Multiple Qty</span>
                   </label>
@@ -219,7 +219,7 @@
                   <input
                     type="datetime-local"
                     formControlName="startTime"
-                    class="block w-full rounded bg-black/20 border-white/10 text-xs text-white focus:border-blue-500"
+                    class="block w-full rounded-sm bg-black/20 border-white/10 text-xs text-white focus:border-blue-500"
                   />
                 </div>
                 <div class="md:col-span-6">
@@ -227,7 +227,7 @@
                   <input
                     type="datetime-local"
                     formControlName="endTime"
-                    class="block w-full rounded bg-black/20 border-white/10 text-xs text-white focus:border-blue-500"
+                    class="block w-full rounded-sm bg-black/20 border-white/10 text-xs text-white focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -270,7 +270,7 @@
                   type="number"
                   formControlName="minQuantity"
                   placeholder="e.g. 2"
-                  class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
+                  class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
                 />
               </div>
               <div class="flex-1">
@@ -279,7 +279,7 @@
                   type="number"
                   formControlName="minDistinctItems"
                   placeholder="e.g. 2"
-                  class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
+                  class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
                 />
               </div>
               <div class="flex-1">
@@ -288,7 +288,7 @@
                   type="number"
                   formControlName="discountAmount"
                   placeholder="e.g. 100"
-                  class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
+                  class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 transition-colors"
                 />
               </div>
               <button
@@ -340,7 +340,7 @@
   <!-- Manager Selection Modal -->
   @if (isManagerModalOpen()) {
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200"
     >
       <div
         class="w-full max-w-lg bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl p-6 relative flex flex-col max-h-[90vh]"

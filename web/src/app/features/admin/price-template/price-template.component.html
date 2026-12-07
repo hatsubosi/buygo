@@ -15,7 +15,7 @@
             <label class="block text-xs text-gray-400 mb-1">Template Name</label>
             <input
               formControlName="name"
-              class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
+              class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
               type="text"
               placeholder="e.g. JPY Standard"
             />
@@ -24,7 +24,7 @@
             <label class="block text-xs text-gray-400 mb-1">Source Currency</label>
             <input
               formControlName="sourceCurrency"
-              class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
+              class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
               type="text"
               placeholder="e.g. JPY, USD"
             />
@@ -37,7 +37,7 @@
             <label class="block text-xs text-gray-400 mb-1">Exchange Rate</label>
             <input
               formControlName="exchangeRate"
-              class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
+              class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500"
               type="number"
               step="0.0001"
               placeholder="1.0"
@@ -48,7 +48,7 @@
             <label class="block text-xs text-gray-400 mb-1">Rounding Method</label>
             <select
               formControlName="roundingMethod"
-              class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 [color-scheme:dark]"
+              class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 scheme-dark"
             >
               @for (method of roundingMethods; track method.value) {
                 <option [value]="method.value">{{ method.label }}</option>
@@ -59,7 +59,7 @@
             <label class="block text-xs text-gray-400 mb-1">Rounding Digit</label>
             <select
               formControlName="roundingDigit"
-              class="block w-full rounded bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 [color-scheme:dark]"
+              class="block w-full rounded-sm bg-black/20 border-white/10 text-sm text-white focus:border-blue-500 scheme-dark"
             >
               <option [ngValue]="0">Ones</option>
               <option [ngValue]="1">Tens</option>

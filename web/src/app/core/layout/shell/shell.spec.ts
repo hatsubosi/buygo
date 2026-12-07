@@ -124,7 +124,8 @@ describe('Shell', () => {
     expect(bottomItems()).toEqual(['首頁', '我的訂單', '我經營的', '系統管理', '個人']);
     const grid =
       el.querySelector<HTMLElement>('nav[aria-label="主要導覽"]')!.style.gridTemplateColumns;
-    expect(grid).toBe('repeat(5, minmax(0, 1fr))');
+    // jsdom 31+ serializes the 0 as 0px.
+    expect(grid).toMatch(/^repeat\(5, minmax\(0(px)?, 1fr\)\)$/);
   });
 
   it('marks the current item active (bold + accent underline via .active)', () => {

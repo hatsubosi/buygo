@@ -40,13 +40,13 @@ import { toGroupBuyStatusLabel } from '../../../shared/utils/status-mapper';
         @for (project of pagedGroupBuys(); track project.id) {
           <app-ui-container customClass="h-full flex flex-col p-0">
             <!-- Image Placeholder -->
-            <div class="h-48 w-full bg-gradient-to-br from-blue-900/50 to-purple-900/50"></div>
+            <div class="h-48 w-full bg-linear-to-br from-blue-900/50 to-purple-900/50"></div>
 
             <div class="flex flex-1 flex-col p-6">
               <!-- Status Badge -->
               <div class="mb-2 flex">
                 <span
-                  class="rounded-full bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-300 backdrop-blur-sm border border-blue-500/30"
+                  class="rounded-full bg-blue-500/20 px-3 py-1 text-xs font-medium text-blue-300 backdrop-blur-xs border border-blue-500/30"
                 >
                   {{ getStatusLabel(project.status) }}
                 </span>

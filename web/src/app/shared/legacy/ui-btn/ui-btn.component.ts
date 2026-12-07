@@ -53,7 +53,7 @@ export class UiBtnComponent {
   getVariantClasses(): string {
     switch (this.variant()) {
       case 'primary':
-        return 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:to-purple-500';
+        return 'bg-linear-to-r from-blue-600 to-purple-600 text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:to-purple-500';
       case 'secondary':
         return 'bg-white/10 text-white backdrop-blur-md hover:bg-white/20 border border-white/10';
       case 'outline':
@@ -61,9 +61,9 @@ export class UiBtnComponent {
       case 'ghost':
         return 'text-gray-400 hover:text-white hover:bg-white/5';
       case 'danger':
-        return 'bg-gradient-to-r from-red-600 to-pink-600 text-white shadow-lg shadow-red-500/30 hover:shadow-red-500/50';
+        return 'bg-linear-to-r from-red-600 to-pink-600 text-white shadow-lg shadow-red-500/30 hover:shadow-red-500/50';
       case 'success':
-        return 'bg-gradient-to-r from-green-600 to-emerald-600 text-white shadow-lg shadow-green-500/30 hover:shadow-green-500/50';
+        return 'bg-linear-to-r from-green-600 to-emerald-600 text-white shadow-lg shadow-green-500/30 hover:shadow-green-500/50';
       default:
         return '';
     }

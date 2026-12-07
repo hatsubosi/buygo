@@ -103,7 +103,7 @@
             <input
               type="text"
               [(ngModel)]="contactInfo"
-              class="w-full rounded-lg bg-black/40 border border-white/10 p-3 text-white focus:border-blue-500 focus:outline-none transition-colors"
+              class="w-full rounded-lg bg-black/40 border border-white/10 p-3 text-white focus:border-blue-500 focus:outline-hidden transition-colors"
               placeholder="e.g. 0912345678"
             />
           </div>
@@ -117,7 +117,7 @@
               <input
                 type="text"
                 [(ngModel)]="shippingAddress"
-                class="w-full rounded-lg bg-black/40 border border-white/10 p-3 text-white focus:border-blue-500 focus:outline-none transition-colors"
+                class="w-full rounded-lg bg-black/40 border border-white/10 p-3 text-white focus:border-blue-500 focus:outline-hidden transition-colors"
                 [placeholder]="addressPlaceholder()"
               />
               @if (isMeetup()) {
@@ -134,7 +134,7 @@
             <textarea
               [(ngModel)]="note"
               rows="3"
-              class="w-full rounded-lg bg-black/40 border border-white/10 p-3 text-white focus:border-blue-500 focus:outline-none transition-colors"
+              class="w-full rounded-lg bg-black/40 border border-white/10 p-3 text-white focus:border-blue-500 focus:outline-hidden transition-colors"
               placeholder="Any special requests or details..."
             ></textarea>
           </div>

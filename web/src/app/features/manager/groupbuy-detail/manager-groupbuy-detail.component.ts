@@ -150,7 +150,7 @@ export class ManagerGroupBuyDetailComponent {
     const p = this.project();
     if (!p) return;
 
-    let action = '';
+    let action: string;
     switch (status) {
       case 2:
         action = 'publish';

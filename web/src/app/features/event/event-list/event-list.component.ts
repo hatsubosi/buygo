@@ -34,7 +34,7 @@ import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
             customClass="h-full flex flex-col p-0 cursor-pointer transition-transform hover:scale-[1.02]"
             [routerLink]="['/event', event.id]"
           >
-            <div class="h-48 w-full bg-gradient-to-br from-indigo-900/50 to-pink-900/50 relative">
+            <div class="h-48 w-full bg-linear-to-br from-indigo-900/50 to-pink-900/50 relative">
               <div class="absolute inset-0 flex items-center justify-center text-white/20">
                 <span class="material-icons text-5xl">event</span>
               </div>

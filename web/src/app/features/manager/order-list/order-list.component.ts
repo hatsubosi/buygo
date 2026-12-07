@@ -47,7 +47,7 @@ import { getPaymentStatusLabel as sharedGetPaymentStatusLabel } from '../../../s
 
           <!-- Error -->
           @if (managerService.error()) {
-            <div class="bg-red-900/40 border border-red-500/50 p-4 rounded text-red-200 mb-6">
+            <div class="bg-red-900/40 border border-red-500/50 p-4 rounded-sm text-red-200 mb-6">
               {{ managerService.error() }}
             </div>
           }
@@ -101,7 +101,7 @@ import { getPaymentStatusLabel as sharedGetPaymentStatusLabel } from '../../../s
                       <td class="p-4 text-white font-bold">\${{ order.totalAmount }}</td>
                       <td class="p-4">
                         <span
-                          class="px-2 py-1 rounded text-xs"
+                          class="px-2 py-1 rounded-sm text-xs"
                           [class.bg-green-900]="order.paymentStatus === paymentStatus.CONFIRMED"
                           [class.text-green-300]="order.paymentStatus === paymentStatus.CONFIRMED"
                           [class.bg-yellow-900]="order.paymentStatus === paymentStatus.SUBMITTED"
@@ -115,14 +115,14 @@ import { getPaymentStatusLabel as sharedGetPaymentStatusLabel } from '../../../s
                         <div>{{ order.items.length }} Items</div>
                         @if (isReadyToShip(order)) {
                           <div
-                            class="mt-1 text-xs text-green-400 font-bold border border-green-500/30 bg-green-500/10 px-1 py-0.5 rounded inline-block"
+                            class="mt-1 text-xs text-green-400 font-bold border border-green-500/30 bg-green-500/10 px-1 py-0.5 rounded-sm inline-block"
                           >
                             READY TO SHIP
                           </div>
                         }
                         @if (isFullyShipped(order)) {
                           <div
-                            class="mt-1 text-xs text-gray-400 font-bold border border-gray-500/30 bg-gray-500/10 px-1 py-0.5 rounded inline-block"
+                            class="mt-1 text-xs text-gray-400 font-bold border border-gray-500/30 bg-gray-500/10 px-1 py-0.5 rounded-sm inline-block"
                           >
                             SHIPPED
                           </div>

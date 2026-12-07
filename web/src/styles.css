@@ -1,8 +1,66 @@
-/* Global entry. Order: CDK overlay, tokens, Tailwind; then angular.json adds
-   styles/base.css and styles/legacy.css after this file. */
-@import '@angular/cdk/overlay-prebuilt.css';
-@import './styles/tokens.css';
+/* Global entry, Tailwind 4. Layer order: theme, base, components, utilities.
+   base.css sits in the base layer after Tailwind's preflight, so utility
+   classes still win over its element rules (as in Tailwind 3, where a class
+   beat an element selector by specificity). legacy.css places its own layers;
+   see its header. Component styles are unlayered and win over all of it. */
+@layer theme, base, components, utilities;
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import '@angular/cdk/overlay-prebuilt.css' layer(base);
+@import './styles/tokens.css' layer(base);
+
+@import 'tailwindcss';
+
+@import './styles/base.css' layer(base);
+@import './styles/legacy.css';
+
+/* Utility names for the design variables in tokens.css (bg-surface,
+   rounded-card, max-w-page, …). `inline` makes each utility use the token
+   directly instead of redefining a variable of the same name. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-disabled: var(--text-disabled);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-selected: var(--selected);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-text: var(--danger-text);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  --radius-tag: var(--radius-tag);
+  --radius-input: var(--radius-input);
+  --radius-button: var(--radius-button);
+  --radius-card: var(--radius-card);
+  --radius-dialog: var(--radius-dialog);
+
+  --font-sans: var(--font-sans);
+
+  --container-page: var(--page-max);
+}
+
+/* Tailwind 3 defaults the old pages rely on, kept until they are rebuilt:
+   borders were gray-200 (Tailwind 4: currentcolor) and buttons had a pointer
+   cursor (Tailwind 4: default). */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}

@@ -109,7 +109,7 @@
                         </div>
                       </div>
                       <span
-                        class="px-2 py-1 rounded text-xs font-bold"
+                        class="px-2 py-1 rounded-sm text-xs font-bold"
                         [class]="getPaymentStatusClass(order.paymentStatus)"
                       >
                         {{ getPaymentStatusLabel(order.paymentStatus) }}
@@ -196,7 +196,7 @@
                       </div>
                       <div class="flex flex-col items-end justify-start gap-2 w-auto">
                         <span
-                          class="px-2 py-1 rounded text-xs font-bold"
+                          class="px-2 py-1 rounded-sm text-xs font-bold"
                           [class]="getPaymentStatusClass(order.paymentStatus)"
                         >
                           {{ getPaymentStatusLabel(order.paymentStatus) }}
@@ -218,7 +218,7 @@
                             <span class="text-gray-500"> x{{ item.quantity }}</span>
                           </div>
                           <div class="flex items-center gap-2">
-                            <span class="text-xs px-1.5 py-0.5 rounded bg-white/5 text-gray-400">
+                            <span class="text-xs px-1.5 py-0.5 rounded-sm bg-white/5 text-gray-400">
                               {{ getItemStatusLabel(item.status) }}
                             </span>
                             <span class="text-gray-400">{{

@@ -7,10 +7,10 @@ import { UiBtnComponent } from '../ui-btn/ui-btn.component';
   imports: [UiBtnComponent],
   template: `
     @if (isOpen()) {
-      <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div class="fixed inset-0 z-100 flex items-center justify-center p-4">
         <!-- Backdrop -->
         <div
-          class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+          class="absolute inset-0 bg-black/80 backdrop-blur-xs transition-opacity"
           (click)="close()"
           (keyup.enter)="close()"
           (keyup.space)="close()"

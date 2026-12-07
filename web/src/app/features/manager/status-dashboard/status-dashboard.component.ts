@@ -147,7 +147,7 @@ interface StatusRow {
         <!-- Move Dialog -->
         @if (selectedAction) {
           <div
-            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fade-in"
           >
             <div
               class="w-full max-w-md bg-[#1a1a1a] border border-white/10 rounded-xl p-6 shadow-2xl animate-scale-in"
@@ -174,7 +174,7 @@ interface StatusRow {
                   [(ngModel)]="moveCount"
                   min="1"
                   [max]="selectedAction!.maxCount"
-                  class="w-full bg-black/40 border border-white/10 rounded px-4 py-3 text-white focus:border-blue-500 outline-none"
+                  class="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-3 text-white focus:border-blue-500 outline-hidden"
                 />
               </div>
 
