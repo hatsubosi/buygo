@@ -12,6 +12,9 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
+// publicStatuses are the group buy statuses anyone may list.
+var publicStatuses = []string{"open", "closed"}
+
 type GroupBuyRepository struct {
 	db *gorm.DB
 }
@@ -81,19 +84,19 @@ func (r *GroupBuyRepository) List(ctx context.Context, limit, offset int, userID
 			// Strict Manager View
 			query = query.Where(
 				r.db.Where("creator_id = ?", userID).
-					Or("id IN (?)", r.db.Table("project_managers").Select("group_buy_id").Where("user_id = ?", userID)),
+					Or("id IN (?)", r.db.Table("group_buy_managers").Select("group_buy_id").Where("user_id = ?", userID)),
 			)
 		} else {
 			// Public + My Items View
 			query = query.Where(
-				r.db.Where("status IN ?", []int{int(groupbuy.GroupBuyStatusActive), int(groupbuy.GroupBuyStatusEnded)}).
+				r.db.Where("status IN ?", publicStatuses).
 					Or("creator_id = ?", userID).
-					Or("id IN (?)", r.db.Table("project_managers").Select("group_buy_id").Where("user_id = ?", userID)),
+					Or("id IN (?)", r.db.Table("group_buy_managers").Select("group_buy_id").Where("user_id = ?", userID)),
 			)
 		}
 	} else {
 		// Public Only
-		query = query.Where("status IN ?", []int{int(groupbuy.GroupBuyStatusActive), int(groupbuy.GroupBuyStatusEnded)})
+		query = query.Where("status IN ?", publicStatuses)
 	}
 
 	if err := query.Find(&models).Error; err != nil {
@@ -112,35 +115,32 @@ func (r *GroupBuyRepository) Update(ctx context.Context, gb *groupbuy.GroupBuy) 
 
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 1. Update basic fields
-		// Use Select + Updates(struct) to ensure GORM serializers (JSON) run and zero values are updated.
+		// Select + Updates(struct) so zero values are written too.
 		if err := tx.Model(&model.GroupBuy{ID: m.ID}).
-			Select("Title", "Description", "Status", "CoverImage", "Deadline", "PaymentMethods", "ShippingConfigs", "ExchangeRate", "RoundingMethod", "RoundingDigit", "SourceCurrency").
+			Select("Title", "Description", "Status", "CoverImageKey", "Deadline", "ExchangeRate", "RoundingMethod", "RoundingDigit", "SourceCurrency", "UpdatedAt").
 			Updates(m).Error; err != nil {
 			return err
 		}
 
-		// 2. Replace Products
+		// 2. Replace Products. products.group_buy_id is NOT NULL, so the
+		// products left out are deleted (their specs go with them by
+		// ON DELETE CASCADE) instead of being detached.
+		keep := make([]string, 0, len(m.Products))
+		for _, p := range m.Products {
+			keep = append(keep, p.ID)
+		}
+		drop := tx.Where("group_buy_id = ?", m.ID)
+		if len(keep) > 0 {
+			drop = drop.Where("id NOT IN ?", keep)
+		}
+		if err := drop.Delete(&model.Product{}).Error; err != nil {
+			return err
+		}
 		if len(m.Products) > 0 {
-			// Using Association.Replace works for relationships, but for updating fields on the child models
-			// (like ExchangeRate on an existing Product), it might depend on GORM configuration (FullSaveAssociations).
-			// To be safe and explicit:
-			// 1. Replace the association (handles FKs and insertions/deletions from the set)
-			if err := tx.Model(&model.GroupBuy{ID: m.ID}).Association("Products").Replace(m.Products); err != nil {
-				return err
-			}
-
-			// 2. Explicitly Save products to ensure all fields are updated (Upsert)
-			// This addresses the issue where "Replace" might just manage the relationship and not sending UPDATE for changed fields of existing records.
-			// Batched Upsert constraint on ID.
 			if err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "id"}},
 				UpdateAll: true,
 			}).Create(m.Products).Error; err != nil {
-				return err
-			}
-		} else {
-			// ... (clear logic)
-			if err := tx.Model(&model.GroupBuy{ID: m.ID}).Association("Products").Clear(); err != nil {
 				return err
 			}
 		}
@@ -175,14 +175,8 @@ func (r *GroupBuyRepository) DeleteProduct(ctx context.Context, groupBuyID, prod
 			return errors.New("cannot delete product: existing orders found")
 		}
 
-		// 2. Delete the specs first: fk_products_specs has no ON DELETE CASCADE.
-		// Only when the product belongs to this group buy.
-		owned := tx.Model(&model.Product{}).Select("id").Where("id = ? AND group_buy_id = ?", productID, groupBuyID)
-		if err := tx.Where("product_id IN (?)", owned).Delete(&model.ProductSpec{}).Error; err != nil {
-			return err
-		}
-
-		// 3. Delete the product
+		// 2. Delete the product, only when it belongs to this group buy.
+		// Its specs go with it (ON DELETE CASCADE).
 		return tx.Where("id = ? AND group_buy_id = ?", productID, groupBuyID).Delete(&model.Product{}).Error
 	})
 }

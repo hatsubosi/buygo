@@ -31,6 +31,7 @@ func seedUser(t *testing.T, db *gorm.DB, id, name, email string) {
 // and spec, are testid.ID of names derived from it. creatorID is already a uuid.
 func seedGroupBuy(t *testing.T, repo *GroupBuyRepository, ctx context.Context, gbName, creatorID string) *groupbuy.GroupBuy {
 	gb := &groupbuy.GroupBuy{
+		ExchangeRate: 0.23, SourceCurrency: "JPY",
 		ID:          testid.ID(gbName),
 		Title:       "GB " + gbName,
 		Description: "desc",
@@ -217,6 +218,7 @@ func TestGroupBuyRepository_Pagination(t *testing.T) {
 	for i := 1; i <= 5; i++ {
 		id := testid.ID(fmt.Sprintf("pg-gb-%d", i))
 		gb := &groupbuy.GroupBuy{
+			ExchangeRate: 0.23, SourceCurrency: "JPY",
 			ID:        id,
 			Title:     fmt.Sprintf("GB %d", i),
 			CreatorID: testid.ID("u1"),

@@ -27,6 +27,7 @@ func TestGroupBuyRepository_UpdateRemovesManagerDroppedFromManagerIDs(t *testing
 	drop := fixtures.User(t, db, "manager-drop", user.RoleUser)
 
 	require.NoError(t, repo.Create(ctx, &groupbuy.GroupBuy{
+		ExchangeRate: 0.23, SourceCurrency: "JPY",
 		ID: testid.ID("gb-1"), Title: "GB", CreatorID: creator.ID,
 		ManagerIDs: []string{keep.ID, drop.ID},
 		Status:     groupbuy.GroupBuyStatusDraft,

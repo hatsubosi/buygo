@@ -35,20 +35,22 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	}
 	manager := &model.User{ID: testid.ID("u-2"), DisplayName: "Bob", Email: ptr("bob@example.com"), Role: "organizer", CreatedAt: at}
 	groupBuy := &model.GroupBuy{
-		ID: testid.ID("gb-1"), Title: "Snacks", Description: "desc", CoverImage: "https://example.com/c.png", Status: 2,
-		ExchangeRate: 0.23, SourceCurrency: "JPY", RoundingMethod: 1, RoundingDigit: 2, CreatorID: user.ID,
-		ShippingConfigs: []*model.ShippingConfig{{ID: testid.ID("s-1"), Name: "Pickup", Type: 1, Price: 60}},
-		CreatedAt:       at, Deadline: &later,
+		ID: testid.ID("gb-1"), Title: "Snacks", Description: "desc", CoverImageKey: "covers/c.png", Status: "open",
+		ExchangeRate: 0.23, SourceCurrency: "JPY", RoundingMethod: "floor", RoundingDigit: 2, CreatorID: user.ID,
+		CreatedAt: at, UpdatedAt: later, Deadline: &later,
 	}
+	rate, method, digit := 0.23, "ceil", 0
 	product := &model.Product{
-		ID: testid.ID("p-1"), GroupBuyID: groupBuy.ID, Name: "Pocky", Description: "d", ImageURL: "https://example.com/p.png",
-		PriceOriginal: 300, ExchangeRate: 0.23, PriceFinal: 69, MaxQuantity: 10, RoundingMethod: 1, RoundingDigit: 0,
+		ID: testid.ID("p-1"), GroupBuyID: groupBuy.ID, Name: "Pocky", Description: "d", ExternalImageURL: "https://example.com/p.png",
+		PriceOriginal: 300, ExchangeRate: &rate, PriceFinal: 69, RoundingMethod: &method, RoundingDigit: &digit,
+		SortOrder: 1, CreatedAt: at,
 	}
-	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate"}
+	maxQty := 10
+	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate", MaxQuantity: &maxQty, SortOrder: 2}
 	order := &model.Order{
 		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, TotalAmount: 138, PaymentStatus: 1, ContactInfo: "line:alice",
 		ShippingAddress: "Taipei", PaymentMethod: "transfer", PaymentAccountLast5: "12345", PaidAt: &later,
-		PaymentAmount: 138, ShippingMethodID: ptr(testid.ID("s-1")), ShippingFee: 60, Note: "n", CreatedAt: at,
+		PaymentAmount: 138, ShippingMethodID: ptr(testid.ID("po-1")), ShippingFee: 60, Note: "n", CreatedAt: at,
 	}
 	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: &spec.ID, Quantity: 2, Status: 3, ProductName: "Pocky", SpecName: "Chocolate", Price: 69}
 	event := &model.Event{

@@ -34,6 +34,7 @@ func TestGroupBuyRepositoryIntegration(t *testing.T) {
 
 	t.Run("Create and Get GroupBuy", func(t *testing.T) {
 		gb := &groupbuy.GroupBuy{
+			ExchangeRate: 0.23, SourceCurrency: "JPY",
 			ID:          testid.ID("gb-1"),
 			Title:       "Test GB",
 			Description: "Dest",
@@ -70,9 +71,9 @@ func TestGroupBuyRepositoryIntegration(t *testing.T) {
 	})
 
 	t.Run("List GroupBuys - Public Flow", func(t *testing.T) {
-		gbPublic := &groupbuy.GroupBuy{ID: testid.ID("gb-2"), Title: "Pub 1", CreatorID: creator.ID, Status: groupbuy.GroupBuyStatusActive}
-		gbPublicEnded := &groupbuy.GroupBuy{ID: testid.ID("gb-3"), Title: "Pub 2", CreatorID: creator.ID, Status: groupbuy.GroupBuyStatusEnded}
-		gbDraft := &groupbuy.GroupBuy{ID: testid.ID("gb-4"), Title: "Draft 1", CreatorID: creator.ID, Status: groupbuy.GroupBuyStatusDraft}
+		gbPublic := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: testid.ID("gb-2"), Title: "Pub 1", CreatorID: creator.ID, Status: groupbuy.GroupBuyStatusActive}
+		gbPublicEnded := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: testid.ID("gb-3"), Title: "Pub 2", CreatorID: creator.ID, Status: groupbuy.GroupBuyStatusEnded}
+		gbDraft := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: testid.ID("gb-4"), Title: "Draft 1", CreatorID: creator.ID, Status: groupbuy.GroupBuyStatusDraft}
 
 		repo.Create(ctx, gbPublic)
 		repo.Create(ctx, gbPublicEnded)

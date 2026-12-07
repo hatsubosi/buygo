@@ -28,7 +28,9 @@ func TestGroupBuyService_DeleteProduct(t *testing.T) {
 	creatorCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	otherCtx := fixtures.AuthContext(fixtures.User(t, db, "other-user", user.RoleUser))
 	_ = repo.Create(ctx, &groupbuy.GroupBuy{
+		ExchangeRate: 0.23, SourceCurrency: "JPY",
 		ID:        gbID,
+		Title:     "Delete test",
 		CreatorID: creatorID,
 		Status:    groupbuy.GroupBuyStatusDraft,
 	})

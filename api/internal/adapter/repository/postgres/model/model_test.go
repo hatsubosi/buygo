@@ -8,6 +8,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUserModel_Conversion(t *testing.T) {
@@ -67,14 +68,12 @@ func TestGroupBuyModel_Conversion(t *testing.T) {
 		Deadline:       &deadline,
 		CreatorID:      "c1",
 		ManagerIDs:     []string{"m1", "m2"},
-		ShippingConfigs: []*groupbuy.ShippingConfig{
-			{ID: "s1", Name: "Ship 1", Type: groupbuy.ShippingTypeDelivery, Price: 100},
-		},
 	}
 
 	m := FromDomainGroupBuy(gb)
 	assert.Equal(t, gb.ID, m.ID)
-	assert.Equal(t, int(gb.Status), m.Status)
+	assert.Equal(t, "open", m.Status)
+	assert.Equal(t, "http://cover", m.CoverImageKey)
 
 	converted := m.ToDomain()
 	assert.Equal(t, gb.ID, converted.ID)
@@ -82,7 +81,45 @@ func TestGroupBuyModel_Conversion(t *testing.T) {
 	assert.Equal(t, gb.ExchangeRate, converted.ExchangeRate)
 	assert.Equal(t, gb.SourceCurrency, converted.SourceCurrency)
 	assert.Len(t, converted.ManagerIDs, 2)
-	assert.Len(t, converted.ShippingConfigs, 1)
+}
+
+// Work item 2-1: the old numeric statuses and rounding methods map to the
+// text columns and back; unspecified is stored as draft and floor.
+func TestGroupBuyModel_StatusAndRoundingText(t *testing.T) {
+	statuses := []struct {
+		in   groupbuy.GroupBuyStatus
+		text string
+		back groupbuy.GroupBuyStatus
+	}{
+		{groupbuy.GroupBuyStatusUnspecified, "draft", groupbuy.GroupBuyStatusDraft},
+		{groupbuy.GroupBuyStatusDraft, "draft", groupbuy.GroupBuyStatusDraft},
+		{groupbuy.GroupBuyStatusActive, "open", groupbuy.GroupBuyStatusActive},
+		{groupbuy.GroupBuyStatusEnded, "closed", groupbuy.GroupBuyStatusEnded},
+		{groupbuy.GroupBuyStatusArchived, "archived", groupbuy.GroupBuyStatusArchived},
+	}
+	for _, c := range statuses {
+		m := FromDomainGroupBuy(&groupbuy.GroupBuy{Status: c.in})
+		assert.Equal(t, c.text, m.Status, "status %d", c.in)
+		assert.Equal(t, c.back, m.ToDomain().Status, "status %q", c.text)
+	}
+
+	methods := []struct {
+		in   groupbuy.RoundingMethod
+		text string
+		back groupbuy.RoundingMethod
+	}{
+		{groupbuy.RoundingMethodUnspecified, "floor", groupbuy.RoundingMethodFloor},
+		{groupbuy.RoundingMethodFloor, "floor", groupbuy.RoundingMethodFloor},
+		{groupbuy.RoundingMethodCeil, "ceil", groupbuy.RoundingMethodCeil},
+		{groupbuy.RoundingMethodRound, "round", groupbuy.RoundingMethodRound},
+	}
+	for _, c := range methods {
+		m := FromDomainGroupBuy(&groupbuy.GroupBuy{Rounding: &groupbuy.RoundingConfig{Method: c.in, Digit: 2}})
+		assert.Equal(t, c.text, m.RoundingMethod, "method %d", c.in)
+		assert.Equal(t, 2, m.RoundingDigit)
+		assert.Equal(t, c.back, m.ToDomain().Rounding.Method, "method %q", c.text)
+	}
+	assert.Equal(t, "floor", FromDomainGroupBuy(&groupbuy.GroupBuy{}).RoundingMethod, "no rounding at all")
 }
 
 func TestProductModel_Conversion(t *testing.T) {
@@ -104,6 +141,38 @@ func TestProductModel_Conversion(t *testing.T) {
 	assert.Equal(t, p.ID, converted.ID)
 	assert.Len(t, converted.Specs, 1)
 	assert.Equal(t, "spec1", converted.Specs[0].ID)
+}
+
+// Work item 2-1: a product's exchange rate and rounding are NULL when they
+// follow the group buy's, and the spec named "" is the default spec.
+func TestProductModel_InheritedRateAndRoundingAreNull(t *testing.T) {
+	m := FromDomainProduct(&groupbuy.Product{
+		ID:    "p1",
+		Specs: []*groupbuy.ProductSpec{{ID: "s0", Name: ""}, {ID: "s1", Name: "Red"}},
+	})
+	assert.Nil(t, m.ExchangeRate)
+	assert.Nil(t, m.RoundingMethod)
+	assert.Nil(t, m.RoundingDigit)
+	assert.True(t, m.Specs[0].IsDefault)
+	assert.False(t, m.Specs[1].IsDefault)
+	assert.Equal(t, 1, m.Specs[1].SortOrder)
+
+	back := m.ToDomain()
+	assert.Zero(t, back.ExchangeRate)
+	assert.Nil(t, back.Rounding)
+
+	m = FromDomainProduct(&groupbuy.Product{
+		ExchangeRate: 0.25,
+		Rounding:     &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1},
+	})
+	require.NotNil(t, m.ExchangeRate)
+	assert.Equal(t, 0.25, *m.ExchangeRate)
+	require.NotNil(t, m.RoundingMethod)
+	assert.Equal(t, "ceil", *m.RoundingMethod)
+	assert.Equal(t, 1, *m.RoundingDigit)
+	back = m.ToDomain()
+	assert.Equal(t, 0.25, back.ExchangeRate)
+	assert.Equal(t, &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}, back.Rounding)
 }
 
 func TestCategoryModel_Conversion(t *testing.T) {
@@ -376,25 +445,6 @@ func TestRegistrationModel_WithUser(t *testing.T) {
 	converted := reg.ToDomain()
 	assert.NotNil(t, converted.User)
 	assert.Equal(t, "Alice", converted.User.DisplayName)
-}
-
-func TestShippingConfigModel_Conversion(t *testing.T) {
-	sc := &groupbuy.ShippingConfig{
-		ID:    "sc1",
-		Name:  "Home Delivery",
-		Type:  groupbuy.ShippingTypeDelivery,
-		Price: 150,
-	}
-
-	m := FromDomainShippingConfig(sc)
-	assert.Equal(t, sc.ID, m.ID)
-	assert.Equal(t, sc.Name, m.Name)
-	assert.Equal(t, sc.Type, m.Type)
-	assert.Equal(t, sc.Price, m.Price)
-
-	converted := m.ToDomain()
-	assert.Equal(t, sc.ID, converted.ID)
-	assert.Equal(t, sc.Type, converted.Type)
 }
 
 func TestUserModel_ToDomainValid_Nil(t *testing.T) {

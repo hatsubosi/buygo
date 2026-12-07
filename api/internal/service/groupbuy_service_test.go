@@ -93,13 +93,13 @@ func TestGroupBuyService_ListPermissions(t *testing.T) {
 
 	// Setup Data
 	// P1: User1, Active
-	gb1 := &groupbuy.GroupBuy{ID: fixtures.ID("gb1"), Title: "GB1", Status: groupbuy.GroupBuyStatusActive, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
+	gb1 := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb1"), Title: "GB1", Status: groupbuy.GroupBuyStatusActive, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, gb1)
 	// P2: User1, Draft
-	gb2 := &groupbuy.GroupBuy{ID: fixtures.ID("gb2"), Title: "GB2", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
+	gb2 := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb2"), Title: "GB2", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-1"), ManagerIDs: []string{fixtures.ID("user-1")}}
 	repo.Create(adminCtx, gb2)
 	// P3: User2, Draft
-	gb3 := &groupbuy.GroupBuy{ID: fixtures.ID("gb3"), Title: "GB3", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-2"), ManagerIDs: []string{fixtures.ID("user-2")}}
+	gb3 := &groupbuy.GroupBuy{ExchangeRate: 0.23, SourceCurrency: "JPY", ID: fixtures.ID("gb3"), Title: "GB3", Status: groupbuy.GroupBuyStatusDraft, CreatorID: fixtures.ID("user-2"), ManagerIDs: []string{fixtures.ID("user-2")}}
 	repo.Create(adminCtx, gb3)
 
 	// 1. Public List: Should only see Active (GB1)

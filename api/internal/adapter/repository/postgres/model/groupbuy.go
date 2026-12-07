@@ -7,45 +7,56 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
+// GroupBuy is a row of group_buys (work item 2-1 shape). Columns the old
+// group buy RPCs have no use for (pricing mode, notice, timings, payment
+// methods...) are left to their database defaults until work item 2-3.
 type GroupBuy struct {
 	ID             string `gorm:"primaryKey"`
-	Title          string
-	Description    string
-	CoverImage     string
-	Status         int
-	ExchangeRate   float64
-	SourceCurrency string
-	RoundingMethod int
-	RoundingDigit  int
 	CreatorID      string
 	Creator        *User   `gorm:"foreignKey:CreatorID"`
-	Managers       []*User `gorm:"many2many:project_managers;"`
-
-	ShippingConfigs []*ShippingConfig `gorm:"serializer:json"` // Store as JSON
-	Products        []*Product        `gorm:"foreignKey:GroupBuyID"`
-	CreatedAt       time.Time
-	Deadline        *time.Time
-}
-
-type Product struct {
-	ID             string `gorm:"primaryKey"`
-	GroupBuyID     string
-	Name           string
+	Managers       []*User `gorm:"many2many:group_buy_managers;"`
+	Title          string
 	Description    string
-	ImageURL       string
-	PriceOriginal  int64
+	CoverImageKey  string
+	Status         string
+	Deadline       *time.Time
+	SourceCurrency string
 	ExchangeRate   float64
-	PriceFinal     int64
-	MaxQuantity    int32
-	RoundingMethod int
+	RoundingMethod string
 	RoundingDigit  int
-	Specs          []*ProductSpec `gorm:"foreignKey:ProductID"`
+	Products       []*Product `gorm:"foreignKey:GroupBuyID"`
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
+// Product is a row of products. A NULL exchange rate or rounding means the
+// group buy's. ExternalImageURL holds the old image URL until work item 2-9.
+type Product struct {
+	ID               string `gorm:"primaryKey"`
+	GroupBuyID       string
+	Name             string
+	Description      string
+	ExternalImageURL string
+	PriceOriginal    WholeNumeric
+	ExchangeRate     *float64
+	RoundingMethod   *string
+	RoundingDigit    *int
+	PriceFinal       int64
+	SortOrder        int
+	Specs            []*ProductSpec `gorm:"foreignKey:ProductID"`
+	CreatedAt        time.Time
+}
+
+// ProductSpec is a row of product_specs. The spec named "" is the product's
+// default spec. MaxQuantity is the per-spec cap (it moved here from
+// products); the old product RPCs neither read nor write it.
 type ProductSpec struct {
-	ID        string `gorm:"primaryKey"`
-	ProductID string
-	Name      string
+	ID          string `gorm:"primaryKey"`
+	ProductID   string
+	Name        string
+	IsDefault   bool
+	MaxQuantity *int
+	SortOrder   int
 }
 
 type Order struct {
@@ -79,78 +90,40 @@ type OrderItem struct {
 	Price       int64
 }
 
-type ShippingConfig struct {
-	ID    string                `json:"id"`
-	Name  string                `json:"name"`
-	Type  groupbuy.ShippingType `json:"type"`
-	Price int64                 `json:"price"`
-}
-
-func (sc *ShippingConfig) ToDomain() *groupbuy.ShippingConfig {
-	return &groupbuy.ShippingConfig{
-		ID: sc.ID, Name: sc.Name, Type: sc.Type, Price: sc.Price,
-	}
-}
-
-func FromDomainShippingConfig(sc *groupbuy.ShippingConfig) *ShippingConfig {
-	return &ShippingConfig{
-		ID: sc.ID, Name: sc.Name, Type: sc.Type, Price: sc.Price,
-	}
-}
-
 // Mappers
 
 func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 	var managers []*user.User
-	for _, m := range gb.Managers {
-		managers = append(managers, m.ToDomain())
-	}
 	var managerIDs []string
 	for _, m := range gb.Managers {
+		managers = append(managers, m.ToDomain())
 		managerIDs = append(managerIDs, m.ID)
 	}
 
-	// Products mapper ...
 	var products []*groupbuy.Product
 	for _, prod := range gb.Products {
 		products = append(products, prod.ToDomain())
 	}
 
 	return &groupbuy.GroupBuy{
-		ID:           gb.ID,
-		Title:        gb.Title,
-		Description:  gb.Description,
-		CoverImage:   gb.CoverImage,
-		Status:       groupbuy.GroupBuyStatus(gb.Status),
-		ExchangeRate: gb.ExchangeRate,
-		Rounding:     &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(gb.RoundingMethod), Digit: gb.RoundingDigit},
-		CreatorID:    gb.CreatorID,
-		Creator:      gb.Creator.ToDomainValid(), // Handle nil
-		ManagerIDs:   managerIDs,
-		Managers:     managers,
-
-		ShippingConfigs: toDomainShippingConfigs(gb.ShippingConfigs),
-		Products:        products,
-		CreatedAt:       gb.CreatedAt,
-		Deadline:        gb.Deadline,
-		SourceCurrency:  gb.SourceCurrency,
+		ID:             gb.ID,
+		Title:          gb.Title,
+		Description:    gb.Description,
+		CoverImage:     gb.CoverImageKey,
+		Status:         groupBuyStatusFromText(gb.Status),
+		ExchangeRate:   gb.ExchangeRate,
+		Rounding:       &groupbuy.RoundingConfig{Method: roundingMethodFromText(gb.RoundingMethod), Digit: gb.RoundingDigit},
+		CreatorID:      gb.CreatorID,
+		Creator:        gb.Creator.ToDomainValid(),
+		ManagerIDs:     managerIDs,
+		Managers:       managers,
+		Products:       products,
+		CreatedAt:      gb.CreatedAt,
+		Deadline:       gb.Deadline,
+		SourceCurrency: gb.SourceCurrency,
+		// ShippingConfigs has no column any more (pickup_options replaces
+		// it in work item 2-3): it reads as empty.
 	}
-}
-
-func toDomainShippingConfigs(configs []*ShippingConfig) []*groupbuy.ShippingConfig {
-	var result []*groupbuy.ShippingConfig
-	for _, sc := range configs {
-		result = append(result, sc.ToDomain())
-	}
-	return result
-}
-
-func fromDomainShippingConfigs(configs []*groupbuy.ShippingConfig) []*ShippingConfig {
-	var result []*ShippingConfig
-	for _, sc := range configs {
-		result = append(result, FromDomainShippingConfig(sc))
-	}
-	return result
 }
 
 func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
@@ -163,80 +136,146 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 	}
 
 	var products []*Product
-	for _, prod := range gb.Products {
-		products = append(products, FromDomainProduct(prod))
+	for i, prod := range gb.Products {
+		m := FromDomainProduct(prod)
+		m.SortOrder = i
+		products = append(products, m)
 	}
 
-	var rm, rd int
+	method, digit := groupbuy.RoundingMethodUnspecified, 0
 	if gb.Rounding != nil {
-		rm, rd = int(gb.Rounding.Method), gb.Rounding.Digit
+		method, digit = gb.Rounding.Method, gb.Rounding.Digit
 	}
 
+	// ShippingConfigs is not stored (see ToDomain).
 	return &GroupBuy{
 		ID:             gb.ID,
 		Title:          gb.Title,
 		Description:    gb.Description,
-		CoverImage:     gb.CoverImage,
-		Status:         int(gb.Status),
+		CoverImageKey:  gb.CoverImage,
+		Status:         groupBuyStatusText(gb.Status),
 		ExchangeRate:   gb.ExchangeRate,
-		RoundingMethod: rm,
-		RoundingDigit:  rd,
+		RoundingMethod: roundingMethodText(method),
+		RoundingDigit:  digit,
 		SourceCurrency: gb.SourceCurrency,
 		CreatorID:      gb.CreatorID,
 		Managers:       managers,
-
-		ShippingConfigs: fromDomainShippingConfigs(gb.ShippingConfigs),
-		Products:        products,
-		CreatedAt:       gb.CreatedAt,
-		Deadline:        gb.Deadline,
+		Products:       products,
+		CreatedAt:      gb.CreatedAt,
+		Deadline:       gb.Deadline,
 	}
 }
 
 func (p *Product) ToDomain() *groupbuy.Product {
 	var specs []*groupbuy.ProductSpec
-	for _, s := range p.Specs {
-		specs = append(specs, &groupbuy.ProductSpec{
-			ID: s.ID, ProductID: s.ProductID, Name: s.Name,
-		})
+	for _, sp := range p.Specs {
+		specs = append(specs, &groupbuy.ProductSpec{ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name})
+	}
+	var rate float64
+	if p.ExchangeRate != nil {
+		rate = *p.ExchangeRate
+	}
+	var rounding *groupbuy.RoundingConfig
+	if p.RoundingMethod != nil && p.RoundingDigit != nil {
+		rounding = &groupbuy.RoundingConfig{Method: roundingMethodFromText(*p.RoundingMethod), Digit: *p.RoundingDigit}
 	}
 	return &groupbuy.Product{
 		ID:            p.ID,
 		GroupBuyID:    p.GroupBuyID,
 		Name:          p.Name,
 		Description:   p.Description,
-		ImageURL:      p.ImageURL,
-		PriceOriginal: p.PriceOriginal,
-		ExchangeRate:  p.ExchangeRate,
+		ImageURL:      p.ExternalImageURL,
+		PriceOriginal: int64(p.PriceOriginal),
+		ExchangeRate:  rate,
 		PriceFinal:    p.PriceFinal,
-		MaxQuantity:   p.MaxQuantity,
-		Rounding:      &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(p.RoundingMethod), Digit: p.RoundingDigit},
+		Rounding:      rounding,
 		Specs:         specs,
+		// MaxQuantity moved to the specs; the old product RPCs read it as 0.
 	}
 }
 
 func FromDomainProduct(p *groupbuy.Product) *Product {
 	var specs []*ProductSpec
-	for _, s := range p.Specs {
-		specs = append(specs, &ProductSpec{ID: s.ID, ProductID: s.ProductID, Name: s.Name})
+	for i, sp := range p.Specs {
+		specs = append(specs, &ProductSpec{ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "", SortOrder: i})
 	}
-	// Handle nil rounding
-	rm, rd := 0, 0
-	if p.Rounding != nil {
-		rm, rd = int(p.Rounding.Method), p.Rounding.Digit
+	var rate *float64
+	if p.ExchangeRate > 0 {
+		r := p.ExchangeRate
+		rate = &r
 	}
+	var method *string
+	var digit *int
+	if p.Rounding != nil && p.Rounding.Method != groupbuy.RoundingMethodUnspecified {
+		m, d := roundingMethodText(p.Rounding.Method), p.Rounding.Digit
+		method, digit = &m, &d
+	}
+	// MaxQuantity is not stored on the product any more (see ToDomain).
 	return &Product{
-		ID:             p.ID,
-		GroupBuyID:     p.GroupBuyID,
-		Name:           p.Name,
-		Description:    p.Description,
-		ImageURL:       p.ImageURL,
-		PriceOriginal:  p.PriceOriginal,
-		ExchangeRate:   p.ExchangeRate,
-		PriceFinal:     p.PriceFinal,
-		MaxQuantity:    p.MaxQuantity,
-		RoundingMethod: rm,
-		RoundingDigit:  rd,
-		Specs:          specs,
+		ID:               p.ID,
+		GroupBuyID:       p.GroupBuyID,
+		Name:             p.Name,
+		Description:      p.Description,
+		ExternalImageURL: p.ImageURL,
+		PriceOriginal:    WholeNumeric(p.PriceOriginal),
+		ExchangeRate:     rate,
+		RoundingMethod:   method,
+		RoundingDigit:    digit,
+		PriceFinal:       p.PriceFinal,
+		Specs:            specs,
+	}
+}
+
+// groupBuyStatusText maps the old numeric status to the status column.
+// Unspecified is stored as draft.
+func groupBuyStatusText(s groupbuy.GroupBuyStatus) string {
+	switch s {
+	case groupbuy.GroupBuyStatusActive:
+		return "open"
+	case groupbuy.GroupBuyStatusEnded:
+		return "closed"
+	case groupbuy.GroupBuyStatusArchived:
+		return "archived"
+	default:
+		return "draft"
+	}
+}
+
+func groupBuyStatusFromText(s string) groupbuy.GroupBuyStatus {
+	switch s {
+	case "open":
+		return groupbuy.GroupBuyStatusActive
+	case "closed":
+		return groupbuy.GroupBuyStatusEnded
+	case "archived":
+		return groupbuy.GroupBuyStatusArchived
+	default:
+		return groupbuy.GroupBuyStatusDraft
+	}
+}
+
+// roundingMethodText maps the old numeric rounding method to the column.
+// Unspecified is stored as floor, the method the old price calculation
+// falls back to.
+func roundingMethodText(m groupbuy.RoundingMethod) string {
+	switch m {
+	case groupbuy.RoundingMethodCeil:
+		return "ceil"
+	case groupbuy.RoundingMethodRound:
+		return "round"
+	default:
+		return "floor"
+	}
+}
+
+func roundingMethodFromText(s string) groupbuy.RoundingMethod {
+	switch s {
+	case "ceil":
+		return groupbuy.RoundingMethodCeil
+	case "round":
+		return groupbuy.RoundingMethodRound
+	default:
+		return groupbuy.RoundingMethodFloor
 	}
 }
 

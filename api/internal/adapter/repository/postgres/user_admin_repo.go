@@ -37,7 +37,7 @@ const adminSelect = `
 SELECT u.*,
   (SELECT count(*) FROM group_buys g WHERE g.creator_id = u.id) AS group_buys_created,
   (SELECT count(*) FROM events e WHERE e.creator_id = u.id) AS events_created,
-  (SELECT count(*) FROM project_managers pm JOIN group_buys g ON g.id = pm.group_buy_id
+  (SELECT count(*) FROM group_buy_managers pm JOIN group_buys g ON g.id = pm.group_buy_id
      WHERE pm.user_id = u.id AND g.creator_id IS DISTINCT FROM u.id)
   + (SELECT count(*) FROM event_managers em JOIN events e ON e.id = em.event_id
      WHERE em.user_id = u.id AND e.creator_id IS DISTINCT FROM u.id) AS managed_count

@@ -25,6 +25,7 @@ func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
 	creator := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
 	now := time.Now()
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
+		ExchangeRate: 0.23, SourceCurrency: "JPY",
 		ID:        fixtures.ID("gb-1"),
 		Title:     "GB-1",
 		CreatorID: creator.ID,
@@ -32,6 +33,7 @@ func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
 		CreatedAt: now.Add(-1 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
+		ExchangeRate: 0.23, SourceCurrency: "JPY",
 		ID:        fixtures.ID("gb-2"),
 		Title:     "GB-2",
 		CreatorID: creator.ID,
@@ -39,6 +41,7 @@ func TestGroupBuyHandler_ListGroupBuys_PaginationContract(t *testing.T) {
 		CreatedAt: now.Add(-2 * time.Hour),
 	})
 	_ = repo.Create(context.Background(), &groupbuy.GroupBuy{
+		ExchangeRate: 0.23, SourceCurrency: "JPY",
 		ID:        fixtures.ID("gb-3"),
 		Title:     "GB-3",
 		CreatorID: creator.ID,

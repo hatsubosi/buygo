@@ -21,7 +21,7 @@ func (r *ManagementRepository) ManagesAnything(ctx context.Context, userID strin
 	var found bool
 	err := r.db.WithContext(ctx).Raw(`
 SELECT EXISTS (SELECT 1 FROM group_buys WHERE creator_id = @id)
-    OR EXISTS (SELECT 1 FROM project_managers WHERE user_id = @id)
+    OR EXISTS (SELECT 1 FROM group_buy_managers WHERE user_id = @id)
     OR EXISTS (SELECT 1 FROM events WHERE creator_id = @id)
     OR EXISTS (SELECT 1 FROM event_managers WHERE user_id = @id)`,
 		map[string]any{"id": userID}).Scan(&found).Error
