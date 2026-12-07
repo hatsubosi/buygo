@@ -1,0 +1,21 @@
+import { defineConfig } from '@playwright/test';
+
+const stackURL = process.env['E2E_STACK_URL'] ?? 'http://localhost:8000';
+const devURL = process.env['E2E_DEV_URL'] ?? 'http://localhost:4200';
+
+export default defineConfig({
+  testDir: './e2e',
+  outputDir: './test-results',
+  globalSetup: './e2e/global-setup.ts',
+  fullyParallel: true,
+  forbidOnly: !!process.env['CI'],
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    channel: 'chrome', // the installed Google Chrome; no browser download
+    trace: 'on-first-retry',
+  },
+  projects: [
+    { name: 'stack', testMatch: /stack\.spec\.ts/, use: { baseURL: stackURL } },
+    { name: 'dev', testMatch: /dev-ui\.spec\.ts/, use: { baseURL: devURL } },
+  ],
+});

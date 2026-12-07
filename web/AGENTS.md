@@ -16,6 +16,7 @@ run from `web/`.
   exits; don't use it in agent runs.
 - Lint: `npm run lint` · Format check: `npm run format:check`
 - Dev server: `npm start`
+- E2E: `npm run e2e` (Playwright, installed Chrome; needs the deploy stack and `npm start` running)
 
 ## Conventions
 
