@@ -106,6 +106,9 @@ services:
     build:
       context: ../web
       dockerfile: ../deploy/proxy.Dockerfile
+      # The API docs the site serves at /docs/api/ (angular.json copies them).
+      additional_contexts:
+        apidocs: ../docs/api
     ports:
       - "8000:80"
     volumes:

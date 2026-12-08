@@ -79,6 +79,13 @@ for (const [width, height] of [
       'href',
       '/me/tokens',
     );
+    // The API docs the site serves for agents (docs/api/, copied by angular.json).
+    const docsLink = page.getByRole('link', { name: '看 API 文件' });
+    await expect(docsLink).toHaveAttribute('href', '/docs/api/README.md');
+    const docs = await page.request.get('/docs/api/README.md');
+    expect(docs.ok()).toBe(true);
+    expect(await docs.text()).toContain('BatchAddProducts');
+    expect((await page.request.get('/docs/api/api.md')).ok()).toBe(true);
 
     // 1. A product without specs, 數量上限 3: no spec name or list anywhere.
     await page.getByRole('button', { name: '新增商品' }).click();

@@ -24,6 +24,9 @@
 
 	handle {
 		root * /srv
+		# The API docs under /docs/api/ are Markdown in UTF-8.
+		@markdown path *.md
+		header @markdown Content-Type "text/markdown; charset=utf-8"
 		try_files {path} /index.html
 		file_server
 	}

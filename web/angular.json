@@ -23,6 +23,12 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "*.md",
+                "input": "api-docs",
+                "output": "docs/api",
+                "followSymlinks": true
               }
             ],
             "styles": ["src/styles.css"]

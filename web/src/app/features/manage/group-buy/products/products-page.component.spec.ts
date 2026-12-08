@@ -133,6 +133,8 @@ describe('ProductsPageComponent', () => {
     expect(t.el.textContent).toContain('¥1,490');
     expect(t.el.textContent).toContain('台幣單價 = 原始價格 × 報價匯率 0.215，四捨五入到十位。');
     expect(t.el.querySelector('a[href="/me/tokens"]')).not.toBeNull();
+    const docs = must(t.el.querySelector<HTMLAnchorElement>('a[href="/docs/api/README.md"]'));
+    expect(docs.textContent?.trim()).toBe('看 API 文件');
   });
 
   it('shows the empty state', async () => {
