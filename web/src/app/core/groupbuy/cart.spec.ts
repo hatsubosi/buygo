@@ -1,0 +1,209 @@
+import { TestBed } from '@angular/core/testing';
+import { create } from '@bufbuild/protobuf';
+import { describe, expect, it } from 'vitest';
+
+import {
+  OrderItemSchema,
+  OrderItemStatus,
+  OrderSchema,
+  ProductSchema,
+  ProductSpecSchema,
+  type Order,
+} from '../api/gen/buygo/v1/groupbuy_pb';
+import {
+  GroupBuyCart,
+  checkQuantity,
+  desiredChanges,
+  estimatedGoods,
+  lockedFromOrder,
+  quantitiesFromOrder,
+  specBounds,
+  totalCount,
+} from './cart';
+
+const spec = (
+  id: string,
+  fields: Partial<{ remaining: number; perPersonLimit: number; priceFinal: bigint }> = {},
+) => create(ProductSpecSchema, { id, priceFinal: 25n, ...fields });
+
+const item = (specId: string, quantity: number, status = OrderItemStatus.UNORDERED) =>
+  create(OrderItemSchema, { specId, quantity, status });
+
+const order = (...items: ReturnType<typeof item>[]): Order => create(OrderSchema, { items });
+
+// Shirt S: 25 each, no limits. Snack: 10 each, 3 left in all, 2 per person.
+// Cap: 40 each, 1 left in all, no per-person limit.
+const products = [
+  create(ProductSchema, { id: 'shirt', specs: [spec('s')] }),
+  create(ProductSchema, {
+    id: 'snack',
+    specs: [spec('snack', { remaining: 3, perPersonLimit: 2, priceFinal: 10n })],
+  }),
+  create(ProductSchema, { id: 'cap', specs: [spec('cap', { remaining: 1, priceFinal: 40n })] }),
+];
+
+describe('quantities from the order', () => {
+  it('sums the non-failed items per spec, and the locked ones apart', () => {
+    const o = order(
+      item('s', 2),
+      item('s', 1, OrderItemStatus.ORDERED),
+      item('s', 4, OrderItemStatus.FAILED),
+      item('cap', 1, OrderItemStatus.DELIVERED),
+    );
+    expect([...quantitiesFromOrder(o)]).toEqual([
+      ['s', 3],
+      ['cap', 1],
+    ]);
+    expect([...lockedFromOrder(o)]).toEqual([
+      ['s', 1],
+      ['cap', 1],
+    ]);
+    expect(quantitiesFromOrder(undefined).size).toBe(0);
+  });
+});
+
+describe('spec bounds', () => {
+  it('is unlimited without a cap or per-person limit', () => {
+    expect(specBounds(spec('s'), 0, 0)).toEqual({ min: 0 });
+  });
+
+  it('gives back the member own units on top of what remains in all', () => {
+    // 1 left after everyone, the member holding 2 of the taken ones: 3 for them.
+    expect(specBounds(spec('x', { remaining: 1 }), 2, 0)).toEqual({
+      min: 0,
+      max: 3,
+      maxReason: 'QUANTITY_EXCEEDED',
+    });
+    // Over-taken (a cap lowered below use): never below what they hold.
+    expect(specBounds(spec('x', { remaining: -2 }), 2, 0).max).toBe(2);
+  });
+
+  it('reports the per-person limit when it is the tighter one or ties', () => {
+    expect(specBounds(spec('x', { remaining: 5, perPersonLimit: 2 }), 0, 0)).toEqual({
+      min: 0,
+      max: 2,
+      maxReason: 'PER_PERSON_LIMIT',
+    });
+    expect(specBounds(spec('x', { remaining: 2, perPersonLimit: 2 }), 0, 0).maxReason).toBe(
+      'PER_PERSON_LIMIT',
+    );
+    expect(specBounds(spec('x', { remaining: 1, perPersonLimit: 2 }), 0, 0)).toEqual({
+      min: 0,
+      max: 1,
+      maxReason: 'QUANTITY_EXCEEDED',
+    });
+  });
+
+  it('cannot go below the locked quantity', () => {
+    const b = specBounds(spec('x', { remaining: 0 }), 3, 2);
+    expect(checkQuantity(b, 1)).toBe('BELOW_LOCKED');
+    expect(checkQuantity(b, 2)).toBeUndefined();
+    expect(checkQuantity(b, 3)).toBeUndefined();
+    expect(checkQuantity(b, 4)).toBe('QUANTITY_EXCEEDED');
+  });
+});
+
+describe('counts, estimate and changes', () => {
+  const q = new Map([
+    ['s', 2],
+    ['snack', 1],
+  ]);
+
+  it('counts units and estimates goods from price_final', () => {
+    expect(totalCount(q)).toBe(3);
+    expect(estimatedGoods(q, products)).toBe(60n);
+    expect(estimatedGoods(new Map([['gone', 3]]), products)).toBe(0n);
+  });
+
+  it('sends only the specs whose total changes, zeros included', () => {
+    const initial = new Map([
+      ['s', 2],
+      ['cap', 1],
+    ]);
+    expect(desiredChanges(initial, q)).toEqual([
+      { specId: 'cap', quantity: 0 },
+      { specId: 'snack', quantity: 1 },
+    ]);
+    expect(desiredChanges(initial, initial)).toEqual([]);
+  });
+});
+
+describe('GroupBuyCart', () => {
+  function cart(o?: Order) {
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', products, o);
+    return c;
+  }
+
+  it('starts from the member order', () => {
+    const c = cart(order(item('s', 2), item('snack', 1, OrderItemStatus.ORDERED)));
+    expect(c.groupBuyId()).toBe('gb');
+    expect(c.quantity('s')).toBe(2);
+    expect(c.count()).toBe(3);
+    expect(c.estimate()).toBe(60n);
+    expect(c.changed()).toBe(false);
+    expect(c.desired()).toEqual([]);
+  });
+
+  it('adds and removes within the bounds', () => {
+    const c = cart();
+    expect(c.canDecrement('s')).toBe(false);
+    expect(c.increment('s')).toBeUndefined();
+    expect(c.increment('s')).toBeUndefined();
+    expect(c.decrement('s')).toBeUndefined();
+    expect(c.quantity('s')).toBe(1);
+    expect(c.changed()).toBe(true);
+    expect(c.desired()).toEqual([{ specId: 's', quantity: 1 }]);
+
+    // Snack: 2 per person stops before the 3 left in all.
+    expect(c.set('snack', 2)).toBeUndefined();
+    expect(c.canIncrement('snack')).toBe(false);
+    expect(c.increment('snack')).toBe('PER_PERSON_LIMIT');
+    expect(c.quantity('snack')).toBe(2);
+
+    // Cap: 1 left in all.
+    expect(c.increment('cap')).toBeUndefined();
+    expect(c.increment('cap')).toBe('QUANTITY_EXCEEDED');
+    expect(c.count()).toBe(4);
+    expect(c.estimate()).toBe(25n + 20n + 40n);
+  });
+
+  it('keeps the units already ordered', () => {
+    const c = cart(order(item('s', 1, OrderItemStatus.ORDERED), item('s', 1)));
+    expect(c.decrement('s')).toBeUndefined();
+    expect(c.canDecrement('s')).toBe(false);
+    expect(c.decrement('s')).toBe('BELOW_LOCKED');
+    expect(c.set('s', 0)).toBe('BELOW_LOCKED');
+    expect(c.quantity('s')).toBe(1);
+  });
+
+  it('drops a spec at 0 and asks the server to remove it', () => {
+    // The member holds the last cap: nothing remains for anyone.
+    const c = TestBed.inject(GroupBuyCart);
+    const soldOut = [
+      create(ProductSchema, { id: 'cap', specs: [spec('cap', { remaining: 0, priceFinal: 40n })] }),
+    ];
+    c.start('gb', soldOut, order(item('cap', 1)));
+    expect(c.canIncrement('cap')).toBe(false);
+    expect(c.set('cap', 0)).toBeUndefined();
+    expect(c.quantities().has('cap')).toBe(false);
+    expect(c.desired()).toEqual([{ specId: 'cap', quantity: 0 }]);
+    // Their own unit comes back: they may take it again.
+    expect(c.canIncrement('cap')).toBe(true);
+  });
+
+  it('refuses negative and fractional quantities', () => {
+    const c = cart();
+    expect(c.set('s', -1)).toBe('BELOW_LOCKED');
+    expect(c.set('s', 1.5)).toBe('BELOW_LOCKED');
+    expect(c.quantity('s')).toBe(0);
+  });
+
+  it('forgets everything on clear', () => {
+    const c = cart(order(item('s', 2)));
+    c.clear();
+    expect(c.groupBuyId()).toBe('');
+    expect(c.count()).toBe(0);
+    expect(c.desired()).toEqual([]);
+  });
+});

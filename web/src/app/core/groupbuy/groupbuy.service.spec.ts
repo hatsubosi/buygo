@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { LifecycleStatus } from '../api/gen/buygo/v1/common_pb';
+import { ContactPlatform, LifecycleStatus, PaymentMethod } from '../api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
   GroupBuyService as GroupBuyServiceDef,
@@ -17,9 +17,18 @@ import {
   type DeleteProductRequest,
   type UpdateGroupBuyStatusRequest,
   type UpdateProductRequest,
+  OrderSchema,
+  PickupType,
+  type AddMyPaymentRequest,
+  type CancelOrderRequest,
+  type DeleteMyPaymentRequest,
+  type GetMyOrdersRequest,
+  type SaveMyOrderRequest,
+  type UpdateMyPaymentRequest,
+  type UpdateMyPickupRequest,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
-import { GroupBuyService, MANAGER_PAGE_SIZE } from './groupbuy.service';
+import { GroupBuyService, MANAGER_PAGE_SIZE, MY_ORDERS_PAGE_SIZE } from './groupbuy.service';
 
 function row(id: string) {
   return create(ManagerGroupBuySchema, {
@@ -215,5 +224,137 @@ describe('GroupBuyService product wrappers', () => {
     const { service } = setup(null);
     await expect(service.addProduct('g1', input)).rejects.toThrow();
     await expect(service.updateProduct('p1', input)).rejects.toThrow();
+  });
+});
+
+describe('GroupBuyService member order', () => {
+  function setup(impl: Record<string, (req: never) => unknown>) {
+    const calls: Record<string, unknown[]> = {};
+    const handlers: Record<string, unknown> = {};
+    for (const [name, fn] of Object.entries(impl)) {
+      calls[name] = [];
+      handlers[name] = (req: never) => {
+        calls[name].push(req);
+        return fn(req);
+      };
+    }
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, handlers as never);
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    return { service: TestBed.inject(GroupBuyService), calls };
+  }
+
+  const order = (id: string) => create(OrderSchema, { id });
+
+  it('reads the order of a group buy, undefined when there is none', async () => {
+    let has = true;
+    const { service } = setup({
+      getMyGroupBuyOrder: () => (has ? { order: order('o1') } : {}),
+    });
+    expect((await service.getMyGroupBuyOrder('gb'))?.id).toBe('o1');
+    has = false;
+    expect(await service.getMyGroupBuyOrder('gb')).toBeUndefined();
+  });
+
+  it('pages my orders and keeps the total', async () => {
+    const { service, calls } = setup({
+      getMyOrders: () => ({ orders: [order('a')], pageInfo: { total: 7 } }),
+    });
+    expect(await service.getMyOrders(200)).toEqual({
+      orders: [expect.objectContaining({ id: 'a' })],
+      total: 7,
+    });
+    const req = calls['getMyOrders'][0] as GetMyOrdersRequest;
+    expect(req.page?.offset).toBe(200);
+    expect(req.page?.limit).toBe(MY_ORDERS_PAGE_SIZE);
+  });
+
+  it('saves the whole selection and reports a cancel', async () => {
+    let cancel = false;
+    const { service, calls } = setup({
+      saveMyOrder: () => (cancel ? { cancelled: true } : { order: order('o1') }),
+    });
+    const saved = await service.saveMyOrder({
+      groupBuyId: 'gb',
+      items: [{ specId: 's', quantity: 2 }],
+      contact: { platform: ContactPlatform.LINE, handle: '@me' },
+      pickup: { type: PickupType.SELF },
+      noticeAgreed: true,
+    });
+    expect(saved.order?.id).toBe('o1');
+    expect(saved.cancelled).toBe(false);
+    const req = calls['saveMyOrder'][0] as SaveMyOrderRequest;
+    expect(req.groupBuyId).toBe('gb');
+    expect(req.items.map((i) => [i.specId, i.quantity])).toEqual([['s', 2]]);
+    expect(req.contact?.handle).toBe('@me');
+    expect(req.pickup?.type).toBe(PickupType.SELF);
+    expect(req.noticeAgreed).toBe(true);
+
+    cancel = true;
+    const gone = await service.saveMyOrder({
+      groupBuyId: 'gb',
+      items: [{ specId: 's', quantity: 0 }],
+      contact: {},
+    });
+    expect(gone).toEqual({ order: undefined, cancelled: true });
+    expect((calls['saveMyOrder'][1] as SaveMyOrderRequest).noticeAgreed).toBe(false);
+  });
+
+  it('sets the pickup or only reports the store system filled in', async () => {
+    const { service, calls } = setup({ updateMyPickup: () => ({ order: order('o1') }) });
+    await service.updateMyPickup('o1', { type: PickupType.HOME, address: '台北' });
+    await service.updateMyPickup('o1', undefined, true);
+    const [first, second] = calls['updateMyPickup'] as UpdateMyPickupRequest[];
+    expect(first.pickup?.address).toBe('台北');
+    expect(first.externalDone).toBe(false);
+    expect(second.pickup).toBeUndefined();
+    expect(second.externalDone).toBe(true);
+  });
+
+  it('sends payments with their time and returns the order', async () => {
+    const respond = () => ({ order: order('o1') });
+    const { service, calls } = setup({
+      addMyPayment: respond,
+      updateMyPayment: respond,
+      deleteMyPayment: respond,
+      cancelOrder: () => ({}),
+    });
+    const paidAt = new Date('2026-12-01T09:00:00Z');
+    const o = await service.addMyPayment('o1', {
+      method: PaymentMethod.TRANSFER,
+      accountLast5: '12345',
+      amount: 250n,
+      paidAt,
+    });
+    expect(o.id).toBe('o1');
+    const add = calls['addMyPayment'][0] as AddMyPaymentRequest;
+    expect(add.orderId).toBe('o1');
+    expect(add.payment?.method).toBe(PaymentMethod.TRANSFER);
+    expect(add.payment?.accountLast5).toBe('12345');
+    expect(add.payment?.amount).toBe(250n);
+    const at = add.payment?.paidAt;
+    expect(at && timestampDate(at)).toEqual(paidAt);
+
+    await service.updateMyPayment('p1', { method: PaymentMethod.CASH, amount: 10n, paidAt });
+    const upd = calls['updateMyPayment'][0] as UpdateMyPaymentRequest;
+    expect(upd.paymentId).toBe('p1');
+    expect(upd.payment?.accountLast5).toBe('');
+
+    await service.deleteMyPayment('p1');
+    expect((calls['deleteMyPayment'][0] as DeleteMyPaymentRequest).paymentId).toBe('p1');
+    await service.cancelOrder('o1');
+    expect((calls['cancelOrder'][0] as CancelOrderRequest).orderId).toBe('o1');
+  });
+
+  it('passes the server refusal on', async () => {
+    const { service } = setup({
+      cancelOrder: () => {
+        throw new ConnectError('團購已經不是開放中，不能取消', Code.FailedPrecondition);
+      },
+    });
+    await expect(service.cancelOrder('o1')).rejects.toThrow('不能取消');
   });
 });

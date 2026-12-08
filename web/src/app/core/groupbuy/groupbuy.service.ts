@@ -1,8 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { createClient, type Transport } from '@connectrpc/connect';
 
-import type { LifecycleStatus, UserRef } from '../api/gen/buygo/v1/common_pb';
+import type {
+  ContactSchema,
+  LifecycleStatus,
+  PaymentMethod,
+  UserRef,
+} from '../api/gen/buygo/v1/common_pb';
 import {
   GroupBuyService as ProjectServiceDef,
   type CreateManagerInviteResponse,
@@ -10,6 +16,8 @@ import {
   type GroupBuy,
   type GroupBuySettings,
   type ManagerGroupBuy,
+  type Order,
+  type PickupSchema,
   type Product,
   type ProductInput,
   type RateRoundingTemplate,
@@ -19,6 +27,34 @@ import { TransportToken } from '../providers/transport.token';
 
 /** Rows asked for per ListManagerGroupBuys request (the server's cap). */
 export const MANAGER_PAGE_SIZE = 200;
+
+/** Rows asked for per GetMyOrders request (the server's cap). */
+export const MY_ORDERS_PAGE_SIZE = 200;
+
+/** Contact and pickup as a SaveMyOrder or UpdateMyPickup request takes them. */
+export type ContactInit = MessageInitShape<typeof ContactSchema>;
+export type PickupInit = MessageInitShape<typeof PickupSchema>;
+
+/** A payment the member reports or edits (PaymentInput, PY-05). */
+export interface MyPayment {
+  method: PaymentMethod;
+  /** Five digits for a transfer; the server drops it for cash. */
+  accountLast5?: string;
+  /** TWD, greater than 0. */
+  amount: bigint;
+  paidAt: Date;
+}
+
+/** One SaveMyOrder call (A-3). `items` come from GroupBuyCart.desired(). */
+export interface SaveMyOrderInput {
+  groupBuyId: string;
+  items: { specId: string; quantity: number }[];
+  contact: ContactInit;
+  /** Required on the first save when the pickup timing is AT_ORDER. */
+  pickup?: PickupInit;
+  /** Required while the group buy has a notice the member has not agreed to. */
+  noticeAgreed?: boolean;
+}
 
 /** How UpdateGroupBuyStatus treats the deadline when reopening (GB-04). */
 export type ReopenDeadline = { newDeadline: Date } | { clearDeadline: true } | undefined;
@@ -157,6 +193,76 @@ export class GroupBuyService {
   async listSpecTemplates(): Promise<SpecTemplate[]> {
     return (await this.client.listSpecTemplates({})).templates;
   }
+
+  // --- The member's own order (3-8). Amounts, payment status, the
+  // difference and what may be changed all come from the server's Order;
+  // nothing here computes them. ---
+
+  /** The caller's order in the group buy; undefined when they have none. */
+  async getMyGroupBuyOrder(groupBuyId: string): Promise<Order | undefined> {
+    return (await this.client.getMyGroupBuyOrder({ groupBuyId })).order;
+  }
+
+  /** The caller's orders, the ones needing action first, then newest (A-15). */
+  async getMyOrders(offset = 0): Promise<{ orders: Order[]; total: number }> {
+    const res = await this.client.getMyOrders({ page: { limit: MY_ORDERS_PAGE_SIZE, offset } });
+    return { orders: res.orders, total: res.pageInfo?.total ?? res.orders.length };
+  }
+
+  /**
+   * Saves the order (A-3). Removing every item cancels it: then `order` is
+   * undefined and `cancelled` true.
+   */
+  async saveMyOrder(input: SaveMyOrderInput): Promise<{ order?: Order; cancelled: boolean }> {
+    const res = await this.client.saveMyOrder({
+      groupBuyId: input.groupBuyId,
+      items: input.items,
+      contact: input.contact,
+      pickup: input.pickup,
+      noticeAgreed: input.noticeAgreed ?? false,
+    });
+    return { order: res.order, cancelled: res.cancelled };
+  }
+
+  /**
+   * Sets or changes the pickup (A-3b), and/or reports the convenience-store
+   * system filled in. Leave `pickup` out to only report.
+   */
+  async updateMyPickup(orderId: string, pickup?: PickupInit, externalDone = false): Promise<Order> {
+    return required((await this.client.updateMyPickup({ orderId, pickup, externalDone })).order);
+  }
+
+  /** Cancels the order (A-3c); the server says why when it may not. */
+  async cancelOrder(orderId: string): Promise<void> {
+    await this.client.cancelOrder({ orderId });
+  }
+
+  async addMyPayment(orderId: string, payment: MyPayment): Promise<Order> {
+    return required(
+      (await this.client.addMyPayment({ orderId, payment: paymentInput(payment) })).order,
+    );
+  }
+
+  /** Edits a pending payment record (PY-04). */
+  async updateMyPayment(paymentId: string, payment: MyPayment): Promise<Order> {
+    return required(
+      (await this.client.updateMyPayment({ paymentId, payment: paymentInput(payment) })).order,
+    );
+  }
+
+  /** Deletes a pending payment record (PY-04). */
+  async deleteMyPayment(paymentId: string): Promise<Order> {
+    return required((await this.client.deleteMyPayment({ paymentId })).order);
+  }
+}
+
+function paymentInput(p: MyPayment) {
+  return {
+    method: p.method,
+    accountLast5: p.accountLast5 ?? '',
+    amount: p.amount,
+    paidAt: timestampFromDate(p.paidAt),
+  };
 }
 
 function required<T>(value: T | undefined): T {

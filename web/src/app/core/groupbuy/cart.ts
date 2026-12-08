@@ -1,0 +1,216 @@
+import { Injectable, computed, signal } from '@angular/core';
+
+import {
+  OrderItemStatus,
+  type Order,
+  type Product,
+  type ProductSpec,
+} from '../api/gen/buygo/v1/groupbuy_pb';
+
+/** What the member wants: spec ID → desired total quantity (frontend.md 購物車). */
+export type Quantities = ReadonlyMap<string, number>;
+
+/** Why a quantity cannot be chosen, matching the server's reasons (A-17). */
+export type QuantityProblem = 'BELOW_LOCKED' | 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED';
+
+/** The bounds of one spec for this member, from the products and their order. */
+export interface SpecBounds {
+  /** Units past unordered that cannot be taken back (OR-06). */
+  min: number;
+  /** The most this member may hold; undefined when unlimited. */
+  max?: number;
+  /** Which limit `max` comes from. */
+  maxReason?: 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED';
+}
+
+/** The member's non-failed quantity per spec on their order (OR-03). */
+export function quantitiesFromOrder(order: Order | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const it of order?.items ?? []) {
+    if (it.status === OrderItemStatus.FAILED) continue;
+    out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
+  }
+  return out;
+}
+
+/** The member's quantity per spec that is past unordered and not failed (OR-06). */
+export function lockedFromOrder(order: Order | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const it of order?.items ?? []) {
+    if (it.status === OrderItemStatus.FAILED || it.status === OrderItemStatus.UNORDERED) continue;
+    out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
+  }
+  return out;
+}
+
+/**
+ * The bounds of spec for a member who held `held` units when the products
+ * were read and has `locked` of them past unordered. `remaining` counts
+ * everyone's units, the member's own included, so their own come back on top
+ * (A-4: used + delta ≤ max). The per-person limit wins when both bind, the
+ * order the server checks them in (A-3).
+ */
+export function specBounds(spec: ProductSpec, held: number, locked: number): SpecBounds {
+  const bounds: SpecBounds = { min: locked };
+  const capMax = spec.remaining === undefined ? undefined : Math.max(spec.remaining, 0) + held;
+  const personMax = spec.perPersonLimit;
+  if (personMax !== undefined && (capMax === undefined || personMax <= capMax)) {
+    bounds.max = personMax;
+    bounds.maxReason = 'PER_PERSON_LIMIT';
+  } else if (capMax !== undefined) {
+    bounds.max = capMax;
+    bounds.maxReason = 'QUANTITY_EXCEEDED';
+  }
+  return bounds;
+}
+
+/** Whether qty fits bounds; the problem when it does not. */
+export function checkQuantity(bounds: SpecBounds, qty: number): QuantityProblem | undefined {
+  if (qty < bounds.min) return 'BELOW_LOCKED';
+  if (bounds.max !== undefined && qty > bounds.max) return bounds.maxReason;
+  return undefined;
+}
+
+/** The number of units wanted in all. */
+export function totalCount(quantities: Quantities): number {
+  let n = 0;
+  for (const q of quantities.values()) n += q;
+  return n;
+}
+
+/**
+ * An estimate of the goods amount in TWD: each spec's price_final (PR-13)
+ * times its quantity. Shown as 估計 before saving; after saving the order's
+ * own amounts from the server are what counts.
+ */
+export function estimatedGoods(quantities: Quantities, products: readonly Product[]): bigint {
+  const price = new Map<string, bigint>();
+  for (const p of products) for (const s of p.specs) price.set(s.id, s.priceFinal);
+  let sum = 0n;
+  for (const [specId, q] of quantities) sum += (price.get(specId) ?? 0n) * BigInt(q);
+  return sum;
+}
+
+/**
+ * The SaveMyOrder items for wanting `quantities` when the order held
+ * `initial`: every spec whose total changes, a spec dropped to 0 included.
+ * Specs left out keep their quantity on the server.
+ */
+export function desiredChanges(
+  initial: Quantities,
+  quantities: Quantities,
+): { specId: string; quantity: number }[] {
+  const out: { specId: string; quantity: number }[] = [];
+  const ids = new Set([...initial.keys(), ...quantities.keys()]);
+  for (const specId of [...ids].sort()) {
+    const want = quantities.get(specId) ?? 0;
+    if (want !== (initial.get(specId) ?? 0)) out.push({ specId, quantity: want });
+  }
+  return out;
+}
+
+/**
+ * The selection while choosing in one group buy, shared by the product list
+ * and the product detail (frontend.md 購物車): a signal of spec ID → desired
+ * total. `start` fills it from the member's order on entering the page.
+ */
+@Injectable({ providedIn: 'root' })
+export class GroupBuyCart {
+  private readonly state = signal<{
+    groupBuyId: string;
+    products: readonly Product[];
+    initial: Quantities;
+    locked: Quantities;
+    quantities: Quantities;
+  }>({
+    groupBuyId: '',
+    products: [],
+    initial: new Map(),
+    locked: new Map(),
+    quantities: new Map(),
+  });
+
+  /** The group buy being chosen in; empty before `start`. */
+  readonly groupBuyId = computed(() => this.state().groupBuyId);
+  /** Spec ID → desired total. Specs at 0 are absent. */
+  readonly quantities = computed(() => this.state().quantities);
+  readonly count = computed(() => totalCount(this.state().quantities));
+  /** Estimated goods in TWD; label it 估計 (see estimatedGoods). */
+  readonly estimate = computed(() =>
+    estimatedGoods(this.state().quantities, this.state().products),
+  );
+  /** Whether anything differs from the order as read. */
+  readonly changed = computed(
+    () => desiredChanges(this.state().initial, this.state().quantities).length > 0,
+  );
+
+  /** Starts choosing in a group buy from its products and the member's order. */
+  start(groupBuyId: string, products: readonly Product[], order: Order | undefined): void {
+    const initial = quantitiesFromOrder(order);
+    this.state.set({
+      groupBuyId,
+      products,
+      initial,
+      locked: lockedFromOrder(order),
+      quantities: new Map(initial),
+    });
+  }
+
+  /** Forgets the selection (on leaving, signing out, or after saving elsewhere). */
+  clear(): void {
+    this.state.set({
+      groupBuyId: '',
+      products: [],
+      initial: new Map(),
+      locked: new Map(),
+      quantities: new Map(),
+    });
+  }
+
+  quantity(specId: string): number {
+    return this.state().quantities.get(specId) ?? 0;
+  }
+
+  /** The bounds of a spec; unlimited when the spec is not in this group buy. */
+  bounds(specId: string): SpecBounds {
+    const s = this.state();
+    const spec = s.products.flatMap((p) => p.specs).find((x) => x.id === specId);
+    const locked = s.locked.get(specId) ?? 0;
+    return spec ? specBounds(spec, s.initial.get(specId) ?? 0, locked) : { min: locked };
+  }
+
+  canIncrement(specId: string): boolean {
+    return checkQuantity(this.bounds(specId), this.quantity(specId) + 1) === undefined;
+  }
+
+  canDecrement(specId: string): boolean {
+    const q = this.quantity(specId);
+    return q > 0 && checkQuantity(this.bounds(specId), q - 1) === undefined;
+  }
+
+  /** Sets a spec's total; refused (returning the problem) when out of bounds. */
+  set(specId: string, qty: number): QuantityProblem | undefined {
+    const problem = checkQuantity(this.bounds(specId), qty);
+    if (problem || qty < 0 || !Number.isInteger(qty)) return problem ?? 'BELOW_LOCKED';
+    this.state.update((s) => {
+      const quantities = new Map(s.quantities);
+      if (qty === 0) quantities.delete(specId);
+      else quantities.set(specId, qty);
+      return { ...s, quantities };
+    });
+    return undefined;
+  }
+
+  increment(specId: string): QuantityProblem | undefined {
+    return this.set(specId, this.quantity(specId) + 1);
+  }
+
+  decrement(specId: string): QuantityProblem | undefined {
+    return this.set(specId, this.quantity(specId) - 1);
+  }
+
+  /** The SaveMyOrder items for the selection (see desiredChanges). */
+  desired(): { specId: string; quantity: number }[] {
+    return desiredChanges(this.state().initial, this.state().quantities);
+  }
+}
