@@ -340,6 +340,8 @@ type ManagedGroupBuy struct {
 	GroupBuy     *GroupBuy
 	OrderCount   int
 	ItemQuantity int // non-failed order item quantities
+	// PendingPaymentCount counts pending payment records over its orders.
+	PendingPaymentCount int
 }
 
 // SettingsTx answers what UpdateSettings' checks need to know, inside its
@@ -423,6 +425,19 @@ type Repository interface {
 	// read after the write. domainerr.ErrNotFound when the order does not
 	// exist; on any error nothing is written.
 	UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *GroupBuy, o *Order) error) (*Order, *GroupBuy, error)
+	// WriteOrderPayment changes a payment record of an order: the order is
+	// orderID, or the one paymentID belongs to (a payment of a registration
+	// is NotFound). It locks the order row, then hands change the group buy
+	// and the order with its payments; a pending-only edit or delete that
+	// touches no row is Aborted with CONFLICT. It returns the order as
+	// stored and the group buy.
+	WriteOrderPayment(ctx context.Context, orderID, paymentID string, change func(gb *GroupBuy, o *Order) (*PaymentWrite, error)) (*Order, *GroupBuy, error)
+	// CancelOrder deletes the order, with its items and payments, if check
+	// passes (A-3c): the group buy row FOR SHARE, the specs its items touch
+	// FOR UPDATE by id, then the order row FOR UPDATE; check gets the group
+	// buy and the order with its items and payments as they are under the
+	// locks.
+	CancelOrder(ctx context.Context, orderID string, check func(gb *GroupBuy, o *Order) error) error
 	// GetUserOrder loads userID's order in the group buy (as GetOrder does,
 	// with its user) and the group buy (as GetByID does) from one snapshot.
 	// The order is nil when there is none; domainerr.ErrNotFound when the

@@ -96,6 +96,18 @@ const (
 	// GroupBuyServiceUpdateMyPickupProcedure is the fully-qualified name of the GroupBuyService's
 	// UpdateMyPickup RPC.
 	GroupBuyServiceUpdateMyPickupProcedure = "/buygo.v1.GroupBuyService/UpdateMyPickup"
+	// GroupBuyServiceCancelOrderProcedure is the fully-qualified name of the GroupBuyService's
+	// CancelOrder RPC.
+	GroupBuyServiceCancelOrderProcedure = "/buygo.v1.GroupBuyService/CancelOrder"
+	// GroupBuyServiceAddMyPaymentProcedure is the fully-qualified name of the GroupBuyService's
+	// AddMyPayment RPC.
+	GroupBuyServiceAddMyPaymentProcedure = "/buygo.v1.GroupBuyService/AddMyPayment"
+	// GroupBuyServiceUpdateMyPaymentProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateMyPayment RPC.
+	GroupBuyServiceUpdateMyPaymentProcedure = "/buygo.v1.GroupBuyService/UpdateMyPayment"
+	// GroupBuyServiceDeleteMyPaymentProcedure is the fully-qualified name of the GroupBuyService's
+	// DeleteMyPayment RPC.
+	GroupBuyServiceDeleteMyPaymentProcedure = "/buygo.v1.GroupBuyService/DeleteMyPayment"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -207,6 +219,20 @@ type GroupBuyServiceClient interface {
 	// the pickup timing is AT_ARRIVAL (PK-04).
 	// Access: Authenticated (order owner)
 	UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error)
+	// CancelOrder removes the caller's order. Allowed only while every non-failed item is
+	// unordered, the group buy is open, no payment record is confirmed and no cost share is
+	// confirmed.
+	// Access: Authenticated (order owner)
+	CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error)
+	// AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order.
+	// Access: Authenticated (order owner)
+	AddMyPayment(context.Context, *connect.Request[v1.AddMyPaymentRequest]) (*connect.Response[v1.AddMyPaymentResponse], error)
+	// UpdateMyPayment edits one of the caller's pending payment records.
+	// Access: Authenticated (order owner)
+	UpdateMyPayment(context.Context, *connect.Request[v1.UpdateMyPaymentRequest]) (*connect.Response[v1.UpdateMyPaymentResponse], error)
+	// DeleteMyPayment deletes one of the caller's pending payment records.
+	// Access: Authenticated (order owner)
+	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -370,6 +396,30 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyPickup")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelOrder: connect.NewClient[v1.CancelOrderRequest, v1.CancelOrderResponse](
+			httpClient,
+			baseURL+GroupBuyServiceCancelOrderProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("CancelOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		addMyPayment: connect.NewClient[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddMyPaymentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddMyPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMyPayment: connect.NewClient[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateMyPaymentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMyPayment: connect.NewClient[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteMyPaymentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -444,6 +494,10 @@ type groupBuyServiceClient struct {
 	getMyGroupBuyOrder         *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
 	getMyOrders                *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
 	updateMyPickup             *connect.Client[v1.UpdateMyPickupRequest, v1.UpdateMyPickupResponse]
+	cancelOrder                *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
+	addMyPayment               *connect.Client[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse]
+	updateMyPayment            *connect.Client[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse]
+	deleteMyPayment            *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -557,6 +611,26 @@ func (c *groupBuyServiceClient) GetMyOrders(ctx context.Context, req *connect.Re
 // UpdateMyPickup calls buygo.v1.GroupBuyService.UpdateMyPickup.
 func (c *groupBuyServiceClient) UpdateMyPickup(ctx context.Context, req *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error) {
 	return c.updateMyPickup.CallUnary(ctx, req)
+}
+
+// CancelOrder calls buygo.v1.GroupBuyService.CancelOrder.
+func (c *groupBuyServiceClient) CancelOrder(ctx context.Context, req *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
+	return c.cancelOrder.CallUnary(ctx, req)
+}
+
+// AddMyPayment calls buygo.v1.GroupBuyService.AddMyPayment.
+func (c *groupBuyServiceClient) AddMyPayment(ctx context.Context, req *connect.Request[v1.AddMyPaymentRequest]) (*connect.Response[v1.AddMyPaymentResponse], error) {
+	return c.addMyPayment.CallUnary(ctx, req)
+}
+
+// UpdateMyPayment calls buygo.v1.GroupBuyService.UpdateMyPayment.
+func (c *groupBuyServiceClient) UpdateMyPayment(ctx context.Context, req *connect.Request[v1.UpdateMyPaymentRequest]) (*connect.Response[v1.UpdateMyPaymentResponse], error) {
+	return c.updateMyPayment.CallUnary(ctx, req)
+}
+
+// DeleteMyPayment calls buygo.v1.GroupBuyService.DeleteMyPayment.
+func (c *groupBuyServiceClient) DeleteMyPayment(ctx context.Context, req *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
+	return c.deleteMyPayment.CallUnary(ctx, req)
 }
 
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
@@ -684,6 +758,20 @@ type GroupBuyServiceHandler interface {
 	// the pickup timing is AT_ARRIVAL (PK-04).
 	// Access: Authenticated (order owner)
 	UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error)
+	// CancelOrder removes the caller's order. Allowed only while every non-failed item is
+	// unordered, the group buy is open, no payment record is confirmed and no cost share is
+	// confirmed.
+	// Access: Authenticated (order owner)
+	CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error)
+	// AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order.
+	// Access: Authenticated (order owner)
+	AddMyPayment(context.Context, *connect.Request[v1.AddMyPaymentRequest]) (*connect.Response[v1.AddMyPaymentResponse], error)
+	// UpdateMyPayment edits one of the caller's pending payment records.
+	// Access: Authenticated (order owner)
+	UpdateMyPayment(context.Context, *connect.Request[v1.UpdateMyPaymentRequest]) (*connect.Response[v1.UpdateMyPaymentResponse], error)
+	// DeleteMyPayment deletes one of the caller's pending payment records.
+	// Access: Authenticated (order owner)
+	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -843,6 +931,30 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyPickup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceCancelOrderHandler := connect.NewUnaryHandler(
+		GroupBuyServiceCancelOrderProcedure,
+		svc.CancelOrder,
+		connect.WithSchema(groupBuyServiceMethods.ByName("CancelOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAddMyPaymentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddMyPaymentProcedure,
+		svc.AddMyPayment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddMyPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceUpdateMyPaymentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateMyPaymentProcedure,
+		svc.UpdateMyPayment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteMyPaymentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteMyPaymentProcedure,
+		svc.DeleteMyPayment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -935,6 +1047,14 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceGetMyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUpdateMyPickupProcedure:
 			groupBuyServiceUpdateMyPickupHandler.ServeHTTP(w, r)
+		case GroupBuyServiceCancelOrderProcedure:
+			groupBuyServiceCancelOrderHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddMyPaymentProcedure:
+			groupBuyServiceAddMyPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateMyPaymentProcedure:
+			groupBuyServiceUpdateMyPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteMyPaymentProcedure:
+			groupBuyServiceDeleteMyPaymentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1042,6 +1162,22 @@ func (UnimplementedGroupBuyServiceHandler) GetMyOrders(context.Context, *connect
 
 func (UnimplementedGroupBuyServiceHandler) UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateMyPickup is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) CancelOrder(context.Context, *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.CancelOrder is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddMyPayment(context.Context, *connect.Request[v1.AddMyPaymentRequest]) (*connect.Response[v1.AddMyPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddMyPayment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateMyPayment(context.Context, *connect.Request[v1.UpdateMyPaymentRequest]) (*connect.Response[v1.UpdateMyPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateMyPayment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteMyPayment is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {

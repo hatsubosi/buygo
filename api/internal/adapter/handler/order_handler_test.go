@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
@@ -247,4 +249,86 @@ func TestOrderHandler_UpdateMyPickup(t *testing.T) {
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 	_, err = h.UpdateMyPickup(t.Context(), connect.NewRequest(&v1.UpdateMyPickupRequest{OrderId: orderID, ExternalDone: true}))
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}
+
+func TestOrderHandler_MyPaymentsAndCancel(t *testing.T) {
+	db, h, orgCtx := newGBHandler(t)
+	svc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clock.New(handlerT0).Now)
+	created, err := svc.CreateGroupBuy(orgCtx, service.GroupBuySettingsInput{
+		Title: "東京代購", SourceCurrency: "JPY", ExchangeRate: "0.25",
+		Rounding:    &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound},
+		PricingMode: groupbuy.PricingModePerItem, PickupTiming: groupbuy.PickupTimingAtArrival, PaymentTiming: groupbuy.PaymentTimingAtOrder,
+		Payment:       &service.PaymentSettingsInput{CashEnabled: true, TransferEnabled: true, TransferInstructions: "郵局"},
+		PickupOptions: []service.PickupOptionInput{{Type: groupbuy.PickupTypeSelf}},
+	})
+	require.NoError(t, err)
+	gbID := created.GroupBuy.ID
+	p, err := svc.AddProduct(orgCtx, gbID, service.ProductInput{Name: "餅乾", PriceOriginal: "100", Specs: []service.SpecInput{{Name: "原味"}}})
+	require.NoError(t, err)
+	_, err = svc.UpdateGroupBuyStatus(orgCtx, gbID, groupbuy.GroupBuyStatusActive, nil, false)
+	require.NoError(t, err)
+
+	buyer := fixtures.User(t, db, "buyer", user.RoleUser)
+	ctx := fixtures.AuthContext(buyer)
+	saved, err := h.SaveMyOrder(ctx, connect.NewRequest(&v1.SaveMyOrderRequest{
+		GroupBuyId: gbID, Items: []*v1.DesiredQuantity{{SpecId: p.Specs[0].ID, Quantity: 1}},
+		Contact: &v1.Contact{Platform: v1.ContactPlatform_CONTACT_PLATFORM_LINE, Handle: "@wang"},
+	}))
+	require.NoError(t, err)
+	orderID := saved.Msg.Order.Id
+
+	paidAt := timestamppb.New(handlerT0.Add(-time.Hour))
+	added, err := h.AddMyPayment(ctx, connect.NewRequest(&v1.AddMyPaymentRequest{OrderId: orderID, Payment: &v1.PaymentInput{
+		Method: v1.PaymentMethod_PAYMENT_METHOD_TRANSFER, AccountLast5: "54321", Amount: 25, PaidAt: paidAt,
+	}}))
+	require.NoError(t, err)
+	require.Len(t, added.Msg.Order.Payments, 1)
+	pay := added.Msg.Order.Payments[0]
+	assert.Equal(t, v1.PaymentMethod_PAYMENT_METHOD_TRANSFER, pay.Method)
+	assert.Equal(t, "54321", pay.AccountLast5)
+	assert.Equal(t, int64(25), pay.Amount)
+	assert.Equal(t, paidAt.AsTime(), pay.PaidAt.AsTime())
+	assert.Equal(t, v1.PaymentRecordStatus_PAYMENT_RECORD_STATUS_PENDING, pay.Status)
+	assert.Equal(t, int64(25), added.Msg.Order.Summary.PendingAmount)
+
+	managed, err := h.ListManagerGroupBuys(orgCtx, connect.NewRequest(&v1.ListManagerGroupBuysRequest{}))
+	require.NoError(t, err)
+	require.Len(t, managed.Msg.GroupBuys, 1)
+	assert.Equal(t, int32(1), managed.Msg.GroupBuys[0].PendingPaymentCount)
+
+	updated, err := h.UpdateMyPayment(ctx, connect.NewRequest(&v1.UpdateMyPaymentRequest{PaymentId: pay.Id, Payment: &v1.PaymentInput{
+		Method: v1.PaymentMethod_PAYMENT_METHOD_CASH, AccountLast5: "54321", Amount: 30, PaidAt: paidAt,
+	}}))
+	require.NoError(t, err)
+	assert.Equal(t, v1.PaymentMethod_PAYMENT_METHOD_CASH, updated.Msg.Order.Payments[0].Method)
+	assert.Empty(t, updated.Msg.Order.Payments[0].AccountLast5)
+	assert.Equal(t, int64(30), updated.Msg.Order.Payments[0].Amount)
+
+	// A missing paid_at is InvalidArgument.
+	_, err = h.AddMyPayment(ctx, connect.NewRequest(&v1.AddMyPaymentRequest{OrderId: orderID, Payment: &v1.PaymentInput{
+		Method: v1.PaymentMethod_PAYMENT_METHOD_CASH, Amount: 1,
+	}}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	deleted, err := h.DeleteMyPayment(ctx, connect.NewRequest(&v1.DeleteMyPaymentRequest{PaymentId: pay.Id}))
+	require.NoError(t, err)
+	assert.Empty(t, deleted.Msg.Order.Payments)
+
+	_, err = h.CancelOrder(ctx, connect.NewRequest(&v1.CancelOrderRequest{OrderId: orderID}))
+	require.NoError(t, err)
+	got, err := h.GetMyGroupBuyOrder(ctx, connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{GroupBuyId: gbID}))
+	require.NoError(t, err)
+	assert.Nil(t, got.Msg.Order)
+	_, err = h.CancelOrder(ctx, connect.NewRequest(&v1.CancelOrderRequest{OrderId: orderID}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+
+	// IDs that are not uuids are NotFound before the service.
+	_, err = h.CancelOrder(ctx, connect.NewRequest(&v1.CancelOrderRequest{OrderId: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.AddMyPayment(ctx, connect.NewRequest(&v1.AddMyPaymentRequest{OrderId: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.UpdateMyPayment(ctx, connect.NewRequest(&v1.UpdateMyPaymentRequest{PaymentId: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.DeleteMyPayment(ctx, connect.NewRequest(&v1.DeleteMyPaymentRequest{PaymentId: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 }

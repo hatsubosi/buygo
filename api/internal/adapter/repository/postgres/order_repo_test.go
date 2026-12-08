@@ -164,3 +164,40 @@ func TestGroupBuyRepository_SaveOrderChangeOnLockedItemConflicts(t *testing.T) {
 	assert.Empty(t, note, "the order write rolled back")
 	assert.Equal(t, 2, qty)
 }
+
+// A member's edit or delete names only pending records: a write aimed at
+// one that is no longer pending touches no row and is Aborted with
+// CONFLICT, leaving the record as it was.
+func TestGroupBuyRepository_WriteOrderPaymentOnlyTouchesPending(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewGroupBuyRepository(db)
+	ctx := context.Background()
+	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
+	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
+	orderrow.Insert(t, db, testid.ID("o1"), testid.ID("gb1"), testid.ID("u1"),
+		orderrow.Line{ProductID: testid.ID("gb1-prod"), SpecID: testid.ID("gb1-spec"), Quantity: 1})
+	payID := testid.ID("pay")
+	orderrow.InsertPayment(t, db, orderrow.Payment{ID: payID, OrderID: testid.ID("o1"), Status: orderrow.PaymentConfirmed,
+		Method: orderrow.MethodTransfer, AccountLast5: "12345", Amount: 50, PaidAt: orderrow.DefaultTime, RecordedBy: testid.ID("u1")})
+
+	writes := map[string]func(o *groupbuy.Order) *groupbuy.PaymentWrite{
+		"update": func(o *groupbuy.Order) *groupbuy.PaymentWrite {
+			p := *o.Payments[0]
+			p.Amount = 1
+			return &groupbuy.PaymentWrite{Update: &p}
+		},
+		"delete": func(*groupbuy.Order) *groupbuy.PaymentWrite { return &groupbuy.PaymentWrite{DeleteID: payID} },
+	}
+	for name, write := range writes {
+		_, _, err := repo.WriteOrderPayment(ctx, "", payID, func(_ *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error) {
+			require.Len(t, o.Payments, 1)
+			return write(o), nil
+		})
+		require.ErrorIs(t, err, domainerr.ErrAborted, name)
+		reason, _ := domainerr.ReasonOf(err)
+		assert.Equal(t, domainerr.ReasonConflict, reason, name)
+	}
+	var amount int64
+	require.NoError(t, db.Raw(`SELECT amount FROM payments WHERE id = ?`, payID).Scan(&amount).Error)
+	assert.Equal(t, int64(50), amount)
+}

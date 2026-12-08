@@ -198,3 +198,66 @@ var orderItemStatuses = map[groupbuy.OrderItemStatus]v1.OrderItemStatus{
 func toProtoOrderItemStatus(s groupbuy.OrderItemStatus) v1.OrderItemStatus {
 	return orderItemStatuses[s]
 }
+
+func (h *GroupBuyHandler) CancelOrder(ctx context.Context, req *connect.Request[v1.CancelOrderRequest]) (*connect.Response[v1.CancelOrderResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.CancelOrder(ctx, req.Msg.OrderId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.CancelOrderResponse{}), nil
+}
+
+func (h *GroupBuyHandler) AddMyPayment(ctx context.Context, req *connect.Request[v1.AddMyPaymentRequest]) (*connect.Response[v1.AddMyPaymentResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.AddMyPayment(ctx, req.Msg.OrderId, fromProtoPaymentInput(req.Msg.Payment))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AddMyPaymentResponse{Order: toProtoOrder(v)}), nil
+}
+
+func (h *GroupBuyHandler) UpdateMyPayment(ctx context.Context, req *connect.Request[v1.UpdateMyPaymentRequest]) (*connect.Response[v1.UpdateMyPaymentResponse], error) {
+	if err := checkID(req.Msg.PaymentId); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.UpdateMyPayment(ctx, req.Msg.PaymentId, fromProtoPaymentInput(req.Msg.Payment))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateMyPaymentResponse{Order: toProtoOrder(v)}), nil
+}
+
+func (h *GroupBuyHandler) DeleteMyPayment(ctx context.Context, req *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
+	if err := checkID(req.Msg.PaymentId); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.DeleteMyPayment(ctx, req.Msg.PaymentId)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.DeleteMyPaymentResponse{Order: toProtoOrder(v)}), nil
+}
+
+// fromProtoPaymentInput maps a PaymentInput; a missing message or paid_at
+// is left for the service to reject.
+func fromProtoPaymentInput(p *v1.PaymentInput) service.PaymentInput {
+	if p == nil {
+		return service.PaymentInput{}
+	}
+	in := service.PaymentInput{AccountLast5: p.AccountLast5, Amount: p.Amount}
+	switch p.Method {
+	case v1.PaymentMethod_PAYMENT_METHOD_CASH:
+		in.Method = payment.MethodCash
+	case v1.PaymentMethod_PAYMENT_METHOD_TRANSFER:
+		in.Method = payment.MethodTransfer
+	}
+	if p.PaidAt != nil {
+		t := p.PaidAt.AsTime()
+		in.PaidAt = &t
+	}
+	return in
+}

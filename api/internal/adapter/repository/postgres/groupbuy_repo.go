@@ -150,15 +150,18 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 		return nil, 0, err
 	}
 	var rows []struct {
-		ID           string
-		OrderCount   int
-		ItemQuantity int
+		ID                  string
+		OrderCount          int
+		ItemQuantity        int
+		PendingPaymentCount int
 	}
 	if err := r.db.WithContext(ctx).Raw(`
 		SELECT g.id,
 			(SELECT count(*) FROM orders o WHERE o.group_buy_id = g.id) AS order_count,
 			(SELECT COALESCE(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
-			 WHERE o.group_buy_id = g.id AND oi.status <> @failed) AS item_quantity
+			 WHERE o.group_buy_id = g.id AND oi.status <> @failed) AS item_quantity,
+			(SELECT count(*) FROM payments p JOIN orders o ON o.id = p.order_id
+			 WHERE o.group_buy_id = g.id AND p.status = 'pending') AS pending_payment_count
 		FROM group_buys g WHERE `+where+`
 		ORDER BY g.created_at DESC, g.id
 		LIMIT @limit OFFSET @offset`, args).Scan(&rows).Error; err != nil {
@@ -174,7 +177,8 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 	}
 	res := make([]*groupbuy.ManagedGroupBuy, 0, len(gbs))
 	for i, gb := range gbs {
-		res = append(res, &groupbuy.ManagedGroupBuy{GroupBuy: gb, OrderCount: rows[i].OrderCount, ItemQuantity: rows[i].ItemQuantity})
+		res = append(res, &groupbuy.ManagedGroupBuy{GroupBuy: gb, OrderCount: rows[i].OrderCount,
+			ItemQuantity: rows[i].ItemQuantity, PendingPaymentCount: rows[i].PendingPaymentCount})
 	}
 	return res, int(total), nil
 }

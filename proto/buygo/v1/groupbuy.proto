@@ -198,6 +198,24 @@ service GroupBuyService {
   // Access: Authenticated (order owner)
   rpc UpdateMyPickup(UpdateMyPickupRequest) returns (UpdateMyPickupResponse);
 
+  // CancelOrder removes the caller's order. Allowed only while every non-failed item is
+  // unordered, the group buy is open, no payment record is confirmed and no cost share is
+  // confirmed.
+  // Access: Authenticated (order owner)
+  rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
+
+  // AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order.
+  // Access: Authenticated (order owner)
+  rpc AddMyPayment(AddMyPaymentRequest) returns (AddMyPaymentResponse);
+
+  // UpdateMyPayment edits one of the caller's pending payment records.
+  // Access: Authenticated (order owner)
+  rpc UpdateMyPayment(UpdateMyPaymentRequest) returns (UpdateMyPaymentResponse);
+
+  // DeleteMyPayment deletes one of the caller's pending payment records.
+  // Access: Authenticated (order owner)
+  rpc DeleteMyPayment(DeleteMyPaymentRequest) returns (DeleteMyPaymentResponse);
+
   // --- Templates ---
 
   // ListRateRoundingTemplates lists site-wide rate and rounding templates.
@@ -706,6 +724,38 @@ message UpdateMyPickupRequest {
 }
 
 message UpdateMyPickupResponse {
+  Order order = 1;
+}
+
+message CancelOrderRequest {
+  string order_id = 1;
+}
+
+message CancelOrderResponse {}
+
+message AddMyPaymentRequest {
+  string order_id = 1;
+  PaymentInput payment = 2;
+}
+
+message AddMyPaymentResponse {
+  Order order = 1;
+}
+
+message UpdateMyPaymentRequest {
+  string payment_id = 1;
+  PaymentInput payment = 2;
+}
+
+message UpdateMyPaymentResponse {
+  Order order = 1;
+}
+
+message DeleteMyPaymentRequest {
+  string payment_id = 1;
+}
+
+message DeleteMyPaymentResponse {
   Order order = 1;
 }
 

@@ -47,7 +47,8 @@ type GroupBuyView struct {
 // ManagedGroupBuyView is a row of "the group buys I run".
 type ManagedGroupBuyView struct {
 	GroupBuyView
-	ItemQuantity int
+	ItemQuantity        int
+	PendingPaymentCount int // pending payment records over its orders
 }
 
 // Page sizes: 0 means the default; larger requests are capped (common.proto Page).
@@ -221,7 +222,7 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, includeArchi
 	for _, row := range rows {
 		v := s.view(row.GroupBuy, c, groupbuy.AccessManage)
 		v.OrderCount = row.OrderCount
-		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity})
+		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity, PendingPaymentCount: row.PendingPaymentCount})
 	}
 	return views, total, nil
 }

@@ -24,11 +24,15 @@
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest)
     - [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse)
+    - [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest)
+    - [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
     - [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest)
     - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
     - [BatchItemError](#buygo-v1-BatchItemError)
+    - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
+    - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
     - [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest)
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
     - [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest)
@@ -39,6 +43,8 @@
     - [CreateSpecTemplateResponse](#buygo-v1-CreateSpecTemplateResponse)
     - [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest)
     - [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse)
+    - [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest)
+    - [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse)
     - [DeleteProductRequest](#buygo-v1-DeleteProductRequest)
     - [DeleteProductResponse](#buygo-v1-DeleteProductResponse)
     - [DeleteRateRoundingTemplateRequest](#buygo-v1-DeleteRateRoundingTemplateRequest)
@@ -90,6 +96,8 @@
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
     - [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest)
     - [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse)
+    - [UpdateMyPaymentRequest](#buygo-v1-UpdateMyPaymentRequest)
+    - [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse)
     - [UpdateMyPickupRequest](#buygo-v1-UpdateMyPickupRequest)
     - [UpdateMyPickupResponse](#buygo-v1-UpdateMyPickupResponse)
     - [UpdateProductRequest](#buygo-v1-UpdateProductRequest)
@@ -506,6 +514,37 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AddMyPaymentRequest"></a>
+
+### AddMyPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| payment | [PaymentInput](#buygo-v1-PaymentInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddMyPaymentResponse"></a>
+
+### AddMyPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-AddProductRequest"></a>
 
 ### AddProductRequest
@@ -583,6 +622,31 @@ Derived state of an order or registration. Never stored.
 | spec_index | [int32](#int32) |  | Zero-based index into that product&#39;s specs, or -1 when the error is on the product. |
 | field | [string](#string) |  | Proto field name without any index, e.g. &#34;price_original&#34; or (with spec_index) &#34;max_quantity&#34;. |
 | message | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CancelOrderRequest"></a>
+
+### CancelOrderRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CancelOrderResponse"></a>
+
+### CancelOrderResponse
+
 
 
 
@@ -730,6 +794,36 @@ Derived state of an order or registration. Never stored.
 
 ### DeleteGroupBuyResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-DeleteMyPaymentRequest"></a>
+
+### DeleteMyPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteMyPaymentResponse"></a>
+
+### DeleteMyPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
 
 
 
@@ -1607,6 +1701,37 @@ sent are cleared without error and nothing is required (PK-05).
 
 
 
+<a name="buygo-v1-UpdateMyPaymentRequest"></a>
+
+### UpdateMyPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+| payment | [PaymentInput](#buygo-v1-PaymentInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateMyPaymentResponse"></a>
+
+### UpdateMyPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateMyPickupRequest"></a>
 
 ### UpdateMyPickupRequest
@@ -1882,6 +2007,10 @@ GroupBuyService manages group buying projects, products, and pricing.
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |
 | UpdateMyPickup | [UpdateMyPickupRequest](#buygo-v1-UpdateMyPickupRequest) | [UpdateMyPickupResponse](#buygo-v1-UpdateMyPickupResponse) | UpdateMyPickup sets or changes how the caller receives the goods, or reports that the convenience-store system has been filled in. Allowed before the goods arrive, also when the pickup timing is AT_ARRIVAL (PK-04). Access: Authenticated (order owner) |
+| CancelOrder | [CancelOrderRequest](#buygo-v1-CancelOrderRequest) | [CancelOrderResponse](#buygo-v1-CancelOrderResponse) | CancelOrder removes the caller&#39;s order. Allowed only while every non-failed item is unordered, the group buy is open, no payment record is confirmed and no cost share is confirmed. Access: Authenticated (order owner) |
+| AddMyPayment | [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest) | [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse) | AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order. Access: Authenticated (order owner) |
+| UpdateMyPayment | [UpdateMyPaymentRequest](#buygo-v1-UpdateMyPaymentRequest) | [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse) | UpdateMyPayment edits one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
+| DeleteMyPayment | [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest) | [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse) | DeleteMyPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |
