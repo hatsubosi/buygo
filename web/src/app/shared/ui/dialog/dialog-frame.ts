@@ -40,6 +40,7 @@ export class UiDialogCancel {
   host: {
     class: 'ui-dialog',
     '[class.ui-dialog--sheet]': 'ref.sheet',
+    '[class.ui-dialog--full]': 'ref.full',
   },
   template: `
     @if (ref.sheet) {

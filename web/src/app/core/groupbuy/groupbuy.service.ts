@@ -10,7 +10,10 @@ import {
   type GroupBuy,
   type GroupBuySettings,
   type ManagerGroupBuy,
+  type Product,
+  type ProductInput,
   type RateRoundingTemplate,
+  type SpecTemplate,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
 
@@ -23,7 +26,8 @@ export type ReopenDeadline = { newDeadline: Date } | { clearDeadline: true } | u
 /**
  * Group buy data for the screens: read-only signals plus methods. Each page
  * brings its wrappers with it (the old ones went with their RPCs in 2-3 and
- * 2-8): the manager's list (2-10) and the settings page (2-11).
+ * 2-8): the manager's list (2-10), the settings page (2-11) and the
+ * products page (2-12).
  */
 @Injectable({ providedIn: 'root' })
 export class GroupBuyService {
@@ -134,9 +138,28 @@ export class GroupBuyService {
   async listRateRoundingTemplates(): Promise<RateRoundingTemplate[]> {
     return (await this.client.listRateRoundingTemplates({})).templates;
   }
+
+  // --- Products (2-12) ---
+
+  async addProduct(groupBuyId: string, product: ProductInput): Promise<Product> {
+    return required((await this.client.addProduct({ groupBuyId, product })).product);
+  }
+
+  /** Send every existing spec's ID back, the default spec's included (A-1e). */
+  async updateProduct(productId: string, product: ProductInput): Promise<Product> {
+    return required((await this.client.updateProduct({ productId, product })).product);
+  }
+
+  async deleteProduct(productId: string): Promise<void> {
+    await this.client.deleteProduct({ productId });
+  }
+
+  async listSpecTemplates(): Promise<SpecTemplate[]> {
+    return (await this.client.listSpecTemplates({})).templates;
+  }
 }
 
 function required<T>(value: T | undefined): T {
-  if (value === undefined) throw new Error('GroupBuyService: the response has no group buy');
+  if (value === undefined) throw new Error('GroupBuyService: the response is missing its message');
   return value;
 }

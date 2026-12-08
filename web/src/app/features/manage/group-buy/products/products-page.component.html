@@ -1,0 +1,95 @@
+<div class="page">
+  @if (groupBuy(); as gb) {
+    <app-group-buy-header [groupBuy]="gb" />
+  }
+
+  @if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else {
+    <div class="bar">
+      <h2>商品 {{ products().length }} 項</h2>
+      @if (!archived()) {
+        <div class="bar__acts">
+          <button uiButton="secondary" type="button" (click)="add(true)">套用規格模板</button>
+          <button uiButton="primary" type="button" (click)="add()">新增商品</button>
+        </div>
+      }
+    </div>
+
+    @if (archived()) {
+      <p class="note" role="status">團購已封存，商品不能再修改。</p>
+    } @else {
+      <section class="agent" aria-label="給 AI agent 的說明">
+        <p>
+          商品很多的時候，可以讓你的 AI agent 用 API 一次建立。先在個人頁產生存取權杖，再把 API
+          文件交給它；它可以先試跑、看過錯誤再正式送出。
+        </p>
+        <div class="agent__links">
+          <a routerLink="/me/tokens">產生存取權杖</a>
+        </div>
+      </section>
+    }
+
+    @if (rows().length === 0) {
+      <ui-empty message="還沒有商品" />
+    } @else {
+      <table class="table" data-testid="products-table">
+        <thead>
+          <tr>
+            <th scope="col">商品 / 規格</th>
+            <th scope="col">原始價格</th>
+            <th scope="col">台幣單價</th>
+            <th scope="col">數量上限</th>
+            <th scope="col">每人限購</th>
+            <th scope="col">訂購</th>
+            <th scope="col">來源連結</th>
+            @if (!archived()) {
+              <th scope="col"><span class="sr-only">動作</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.key) {
+            <tr [class.spec]="row.kind === 'spec'" [attr.data-testid]="row.kind + '-row'">
+              <th scope="row" class="name">{{ row.name }}</th>
+              <td data-label="原始價格" [class.blank]="!row.price">{{ row.price }}</td>
+              <td data-label="台幣單價" [class.blank]="!row.priceFinal">{{ row.priceFinal }}</td>
+              <td data-label="數量上限" [class.blank]="!row.max">{{ row.max }}</td>
+              <td data-label="每人限購" [class.blank]="!row.limit">{{ row.limit }}</td>
+              <td data-label="訂購" [class.sold-out]="row.soldOut">{{ row.ordered }}</td>
+              <td data-label="來源連結" class="source" [class.blank]="!row.source.text">
+                @if (row.source.href) {
+                  <a [href]="row.source.href" target="_blank" rel="noopener noreferrer">{{
+                    row.source.text
+                  }}</a>
+                } @else {
+                  {{ row.source.text }}
+                }
+              </td>
+              @if (!archived()) {
+                <td class="acts">
+                  <button
+                    uiButton="text"
+                    type="button"
+                    [attr.aria-label]="'編輯：' + row.name"
+                    (click)="edit(row.productId)"
+                  >
+                    編輯
+                  </button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    <p class="note">
+      {{ note() }}已有人訂的商品與規格不能刪除，只能把數量上限設成目前已訂的數量來停止接單。
+    </p>
+  }
+</div>

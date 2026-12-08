@@ -38,6 +38,8 @@ export interface UiDialogOptions<D> {
    * above (frontend.md「對話框」). `sheet` wins when both are given.
    */
   sheetOnPhone?: boolean;
+  /** A long form: the whole screen below 768px (「手機上是整頁」), a dialog above. */
+  fullOnPhone?: boolean;
   data?: D;
 }
 
@@ -51,7 +53,11 @@ export class UiDialogRef<R = unknown> {
   readonly dirty = signal(false);
   private cdkRef!: DialogRef<R, unknown>;
 
-  constructor(readonly sheet: boolean) {}
+  constructor(
+    readonly sheet: boolean,
+    /** Fills the phone screen (fullOnPhone). */
+    readonly full = false,
+  ) {}
 
   get closed(): Observable<R | undefined> {
     return this.cdkRef.closed;
@@ -100,17 +106,19 @@ export class UiDialog {
       throw new Error('UiDialog: a dialog is already open');
     }
     const sheet = options.sheet ?? (!!options.sheetOnPhone && isPhoneWidth());
-    const ref = new UiDialogRef<R>(sheet);
+    const full = !sheet && !!options.fullOnPhone && isPhoneWidth();
+    const ref = new UiDialogRef<R>(sheet, full);
     const cdkRef = this.dialog.open<R, D, C>(component, {
       data: options.data,
       disableClose: true, // Esc and scrim are handled by UiDialogRef
       hasBackdrop: true,
       backdropClass: 'ui-dialog-backdrop',
       panelClass: sheet ? 'ui-sheet-panel' : 'ui-dialog-panel',
-      width: sheet ? '100%' : WIDTHS[options.size ?? 'confirm'],
-      // Phones: 16px each side for dialogs; sheets span the screen.
-      maxWidth: sheet ? '100vw' : 'calc(100vw - 32px)',
-      maxHeight: '85vh',
+      width: sheet || full ? '100%' : WIDTHS[options.size ?? 'confirm'],
+      // Phones: 16px each side for dialogs; sheets and full pages span the screen.
+      maxWidth: sheet || full ? '100vw' : 'calc(100vw - 32px)',
+      maxHeight: full ? '100dvh' : '85vh',
+      height: full ? '100dvh' : undefined,
       ariaLabelledBy: ref.titleId,
       autoFocus: AUTO_FOCUS,
       restoreFocus: true,

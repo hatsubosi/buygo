@@ -202,4 +202,21 @@ describe('UiDialog', () => {
       }
     });
   }
+
+  it('fullOnPhone fills a phone screen and stays a dialog on a wide one', async () => {
+    for (const phone of [true, false]) {
+      vi.stubGlobal('matchMedia', (q: string) => ({
+        matches: phone && q === '(max-width: 767px)',
+      }));
+      try {
+        const ref = dialogs.open(ConfirmContent, { fullOnPhone: true });
+        await settle();
+        expect(pane()?.classList.contains('ui-dialog--full')).toBe(phone);
+        ref.close();
+        await settle();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  });
 });

@@ -1,0 +1,307 @@
+<ui-dialog-frame [title]="title()" [error]="error()">
+  @switch (step()) {
+    @case ('templates') {
+      @if (templates(); as list) {
+        @if (list.length === 0) {
+          <p>還沒有規格模板。</p>
+        } @else {
+          <div role="radiogroup" aria-label="規格模板">
+            @for (t of list; track t.id) {
+              <ui-choice
+                ><input
+                  type="radio"
+                  name="spec-template"
+                  [checked]="chosen()?.id === t.id"
+                  (change)="chosen.set(t)"
+                /><span
+                  ><strong>{{ t.name }}</strong
+                  ><br /><small class="muted">{{ t.specNames.join('、') }}</small></span
+                ></ui-choice
+              >
+            }
+          </div>
+        }
+      } @else if (!error()) {
+        <ui-skeleton [rows]="2" />
+      }
+    }
+    @case ('delete') {
+      <p>「{{ c.name.value }}」與它的規格都會刪掉，無法復原。已經有人訂的商品不能刪除。</p>
+    }
+    @default {
+      <form class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <ui-field label="商品名稱" [error]="err(c.name, '商品名稱')">
+          <input uiInput formControlName="name" [maxlength]="limits.name" />
+        </ui-field>
+        <div class="pair">
+          <ui-field
+            [label]="'原始價格（' + data.currency + '）'"
+            [error]="err(c.priceOriginal, '原始價格')"
+          >
+            <input uiInput inputmode="decimal" formControlName="priceOriginal" autocomplete="off" />
+          </ui-field>
+          <ui-field label="來源連結" optional [error]="err(c.sourceUrl, '來源連結')">
+            <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
+          </ui-field>
+        </div>
+
+        <div class="image">
+          @if (c.imageUrl.value) {
+            <img class="thumb" [src]="c.imageUrl.value" alt="商品圖" referrerpolicy="no-referrer" />
+          } @else {
+            <span class="thumb thumb--empty" aria-hidden="true">商品圖</span>
+          }
+          <button
+            uiButton="secondary"
+            type="button"
+            [submitting]="uploading() === 'product'"
+            (click)="productFile.click()"
+          >
+            {{ c.imageUrl.value ? '更換商品圖' : '上傳商品圖' }}
+          </button>
+          <input
+            #productFile
+            class="file"
+            type="file"
+            accept="image/*"
+            tabindex="-1"
+            aria-hidden="true"
+            (change)="upload(productFile)"
+          />
+          @if (c.imageUrl.value) {
+            <button uiButton="text" type="button" (click)="removeImage()">移除</button>
+          }
+        </div>
+
+        <ui-field label="說明" optional [error]="err(c.description, '說明')">
+          <textarea
+            uiInput
+            rows="3"
+            formControlName="description"
+            [maxlength]="limits.description"
+          ></textarea>
+        </ui-field>
+
+        @if (!data.wholeOrder) {
+          <details
+            class="override"
+            [open]="!!c.exchangeRate.value || c.roundingMethod.value !== RoundingMethod.UNSPECIFIED"
+          >
+            <summary>這項商品自己的匯率與進位（選填）</summary>
+            <div class="pair">
+              <ui-field
+                label="匯率"
+                optional
+                hint="留空就用團購的報價匯率。"
+                [error]="err(c.exchangeRate, '匯率')"
+              >
+                <input
+                  uiInput
+                  inputmode="decimal"
+                  formControlName="exchangeRate"
+                  autocomplete="off"
+                />
+              </ui-field>
+              <ui-field label="進位方式">
+                <select uiInput formControlName="roundingMethod">
+                  <option [ngValue]="RoundingMethod.UNSPECIFIED">跟團購一樣</option>
+                  @for (m of roundingMethods; track m.value) {
+                    <option [ngValue]="m.value">{{ m.label }}</option>
+                  }
+                </select>
+              </ui-field>
+              @if (c.roundingMethod.value !== RoundingMethod.UNSPECIFIED) {
+                <ui-field label="進位到">
+                  <select uiInput formControlName="roundingDigit">
+                    @for (d of roundingDigits; track d.value) {
+                      <option [ngValue]="d.value">{{ d.label }}</option>
+                    }
+                  </select>
+                </ui-field>
+              }
+            </div>
+          </details>
+        }
+
+        <section class="specs" aria-labelledby="specs-title">
+          <h4 id="specs-title">{{ specs().length ? '規格' : '數量' }}</h4>
+          @if (specs().length === 0) {
+            <div class="pair" formGroupName="defaultSpec" data-testid="default-spec">
+              <ui-field
+                label="數量上限"
+                optional
+                hint="留空就是不限。"
+                [error]="err(c.defaultSpec.controls.maxQuantity, '數量上限')"
+              >
+                <input
+                  uiInput
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputmode="numeric"
+                  formControlName="maxQuantity"
+                />
+              </ui-field>
+              <ui-field
+                label="每人限購"
+                optional
+                hint="留空就是不限。"
+                [error]="err(c.defaultSpec.controls.perPersonLimit, '每人限購')"
+              >
+                <input
+                  uiInput
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputmode="numeric"
+                  formControlName="perPersonLimit"
+                />
+              </ui-field>
+            </div>
+          } @else {
+            <ol class="spec-list" formArrayName="specs">
+              @for (spec of specs(); track spec; let i = $index) {
+                <li class="spec" [formGroupName]="i" data-testid="spec-row">
+                  <ui-field
+                    class="spec__name"
+                    label="規格名稱"
+                    [error]="err(spec.controls.name, '規格名稱')"
+                  >
+                    <input uiInput formControlName="name" [maxlength]="limits.specName" />
+                  </ui-field>
+                  <ui-field
+                    label="數量上限"
+                    optional
+                    [error]="err(spec.controls.maxQuantity, '數量上限')"
+                  >
+                    <input
+                      uiInput
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      formControlName="maxQuantity"
+                    />
+                  </ui-field>
+                  <ui-field
+                    label="每人限購"
+                    optional
+                    [error]="err(spec.controls.perPersonLimit, '每人限購')"
+                  >
+                    <input
+                      uiInput
+                      type="number"
+                      min="1"
+                      step="1"
+                      inputmode="numeric"
+                      formControlName="perPersonLimit"
+                    />
+                  </ui-field>
+                  <ui-field
+                    class="spec__url"
+                    label="來源連結"
+                    optional
+                    hint="留空就用商品的。"
+                    [error]="err(spec.controls.sourceUrl, '來源連結')"
+                  >
+                    <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
+                  </ui-field>
+                  <div class="spec__acts">
+                    @if (spec.controls.imageUrl.value) {
+                      <img
+                        class="thumb thumb--small"
+                        [src]="spec.controls.imageUrl.value"
+                        alt=""
+                        referrerpolicy="no-referrer"
+                      />
+                    }
+                    <button
+                      uiButton="secondary"
+                      type="button"
+                      [submitting]="uploading() === 'spec:' + i"
+                      [attr.aria-label]="
+                        (spec.controls.imageUrl.value ? '更換' : '上傳') +
+                        '規格圖：' +
+                        (spec.controls.name.value || '第 ' + (i + 1) + ' 個規格')
+                      "
+                      (click)="specFile.click()"
+                    >
+                      {{ spec.controls.imageUrl.value ? '更換規格圖' : '規格圖' }}
+                    </button>
+                    <input
+                      #specFile
+                      class="file"
+                      type="file"
+                      accept="image/*"
+                      tabindex="-1"
+                      aria-hidden="true"
+                      (change)="upload(specFile, spec)"
+                    />
+                    @if (spec.controls.ordered.value > 0) {
+                      <span class="muted">已訂 {{ spec.controls.ordered.value }}，不能移除</span>
+                    } @else {
+                      <button
+                        uiButton="danger"
+                        type="button"
+                        [attr.aria-label]="
+                          '移除規格：' + (spec.controls.name.value || '第 ' + (i + 1) + ' 個')
+                        "
+                        (click)="removeSpec(i)"
+                      >
+                        移除
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+            @if (c.specs.errors?.['duplicate']) {
+              <p class="error" role="alert">規格名稱不能重複</p>
+            }
+          }
+          <div class="spec-buttons">
+            <button uiButton="secondary" type="button" (click)="addSpec()">加規格</button>
+            <button uiButton="secondary" type="button" (click)="showTemplates()">
+              套用規格模板
+            </button>
+          </div>
+        </section>
+
+        @if (!isNew) {
+          <button uiButton="text" type="button" class="delete" (click)="step.set('delete')">
+            刪除這項商品
+          </button>
+        }
+        <button type="submit" hidden></button>
+      </form>
+    }
+  }
+  <ng-container uiDialogFooter>
+    @switch (step()) {
+      @case ('templates') {
+        <button uiButton="secondary" type="button" (click)="backToForm()">返回</button>
+        <button uiButton="primary" type="button" [disabled]="!chosen()" (click)="applyTemplate()">
+          套用
+        </button>
+      }
+      @case ('delete') {
+        <button uiButton="secondary" type="button" (click)="backToForm()">取消</button>
+        <button uiButton="danger" type="button" [submitting]="ref.submitting()" (click)="remove()">
+          刪除
+        </button>
+      }
+      @default {
+        <button uiButton="secondary" type="button" uiDialogCancel>取消</button>
+        <button
+          uiButton="primary"
+          type="button"
+          [submitting]="ref.submitting()"
+          [disabled]="!!uploading()"
+          (click)="save()"
+        >
+          {{ isNew ? '新增' : '儲存' }}
+        </button>
+      }
+    }
+  </ng-container>
+</ui-dialog-frame>

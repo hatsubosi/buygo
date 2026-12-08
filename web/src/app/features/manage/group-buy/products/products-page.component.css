@@ -1,0 +1,152 @@
+:host {
+  display: block;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bar h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.bar__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.agent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--info-bg);
+  font-size: 14px;
+}
+.agent p {
+  flex: 1 1 360px;
+  margin: 0;
+}
+.agent__links {
+  display: flex;
+  gap: 16px;
+}
+.agent__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.table th,
+.table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.table thead th {
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.table tbody th {
+  font-weight: 600;
+}
+.spec th.name {
+  padding-left: 28px;
+  font-weight: 400;
+}
+.sold-out {
+  color: var(--danger-text);
+}
+.source a {
+  overflow-wrap: anywhere;
+}
+.acts {
+  text-align: right;
+}
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .table tr.spec {
+    padding-left: 16px;
+  }
+  .table th,
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+  .table tbody th {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .table .source {
+    grid-column: 1 / -1;
+  }
+  .spec th.name {
+    padding-left: 0;
+  }
+  .table td[data-label]::before {
+    content: attr(data-label) '　';
+    color: var(--text-muted);
+  }
+  .table td.blank {
+    display: none;
+  }
+  .acts {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+}

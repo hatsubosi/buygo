@@ -10,7 +10,13 @@ import {
   GroupBuySettingsSchema,
   type ListManagerGroupBuysRequest,
   ManagerGroupBuySchema,
+  ProductInputSchema,
+  ProductSchema,
+  SpecTemplateSchema,
+  type AddProductRequest,
+  type DeleteProductRequest,
   type UpdateGroupBuyStatusRequest,
+  type UpdateProductRequest,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
 import { GroupBuyService, MANAGER_PAGE_SIZE } from './groupbuy.service';
@@ -152,5 +158,62 @@ describe('GroupBuyService settings page wrappers', () => {
   it('treats an answer without a group buy as an error', async () => {
     const { service } = setup({ updateGroupBuy: () => ({}) });
     await expect(service.updateGroupBuy('g1', create(GroupBuySettingsSchema))).rejects.toThrow();
+  });
+});
+
+describe('GroupBuyService product wrappers', () => {
+  function setup(product: unknown = create(ProductSchema, { id: 'p1', name: '白色戀人' })) {
+    const addProduct = vi.fn<(req: AddProductRequest) => unknown>(() => ({ product }));
+    const updateProduct = vi.fn<(req: UpdateProductRequest) => unknown>(() => ({ product }));
+    const deleteProduct = vi.fn<(req: DeleteProductRequest) => unknown>(() => ({}));
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, {
+        addProduct: addProduct as never,
+        updateProduct: updateProduct as never,
+        deleteProduct: deleteProduct as never,
+        listSpecTemplates: (() => ({
+          templates: [
+            create(SpecTemplateSchema, { id: 't1', name: '尺寸', specNames: ['S', 'M'] }),
+          ],
+        })) as never,
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    return { service: TestBed.inject(GroupBuyService), addProduct, updateProduct, deleteProduct };
+  }
+
+  const input = create(ProductInputSchema, {
+    name: '白色戀人',
+    priceOriginal: '1490',
+    specs: [{ id: 'sp-default', name: '', maxQuantity: 3 }],
+  });
+
+  it('adds, updates and deletes with the IDs and input passed through', async () => {
+    const { service, addProduct, updateProduct, deleteProduct } = setup();
+    expect((await service.addProduct('g1', input)).id).toBe('p1');
+    expect(addProduct.mock.calls[0][0].groupBuyId).toBe('g1');
+    expect(addProduct.mock.calls[0][0].product?.specs[0].maxQuantity).toBe(3);
+
+    await service.updateProduct('p1', input);
+    const upd = updateProduct.mock.calls[0][0];
+    expect(upd.productId).toBe('p1');
+    expect(upd.product?.specs[0].id).toBe('sp-default');
+
+    await service.deleteProduct('p1');
+    expect(deleteProduct.mock.calls[0][0].productId).toBe('p1');
+  });
+
+  it('lists the spec templates', async () => {
+    const { service } = setup();
+    const templates = await service.listSpecTemplates();
+    expect(templates.map((t) => t.specNames)).toEqual([['S', 'M']]);
+  });
+
+  it('treats an answer without a product as an error', async () => {
+    const { service } = setup(null);
+    await expect(service.addProduct('g1', input)).rejects.toThrow();
+    await expect(service.updateProduct('p1', input)).rejects.toThrow();
   });
 });

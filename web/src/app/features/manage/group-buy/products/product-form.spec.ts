@@ -1,0 +1,184 @@
+import { create } from '@bufbuild/protobuf';
+import { describe, expect, it } from 'vitest';
+import {
+  ProductSchema,
+  RoundingMethod,
+  type Product,
+  type ProductSpec,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  addSpec,
+  applySpecNames,
+  hasVariants,
+  productFieldError,
+  productForm,
+  toProductInput,
+} from './product-form';
+
+function spec(extra: Partial<Omit<ProductSpec, '$typeName'>>) {
+  return { id: '', name: '', isDefault: false, orderedQuantity: 0, ...extra };
+}
+
+/** A product without variants: one default spec, no name (A-1e). */
+function plain(extra: Partial<Omit<Product, '$typeName'>> = {}): Product {
+  return create(ProductSchema, {
+    id: 'p1',
+    name: '白色戀人',
+    priceOriginal: '1490',
+    specs: [spec({ id: 'sp-default', isDefault: true, maxQuantity: 3, orderedQuantity: 1 })],
+    ...extra,
+  });
+}
+
+function variants(): Product {
+  return create(ProductSchema, {
+    id: 'p2',
+    name: 'HEATTECH',
+    priceOriginal: '1290',
+    specs: [
+      spec({ id: 'sp-s', name: '黑 S', maxQuantity: 5, orderedQuantity: 3 }),
+      spec({ id: 'sp-m', name: '黑 M' }),
+    ],
+  });
+}
+
+describe('productForm and toProductInput (A-1e)', () => {
+  it('a new product without specs sends one spec with an empty name', () => {
+    const form = productForm();
+    form.patchValue({ name: ' 白色戀人 ', priceOriginal: '1490' });
+    form.controls.defaultSpec.patchValue({ maxQuantity: 3 });
+    expect(form.valid).toBe(true);
+    expect(hasVariants(form)).toBe(false);
+    const input = toProductInput(form);
+    expect(input.name).toBe('白色戀人');
+    expect(input.specs).toHaveLength(1);
+    expect(input.specs[0]).toMatchObject({ id: '', name: '', maxQuantity: 3 });
+    expect(input.specs[0].perPersonLimit).toBeUndefined();
+    expect(input.rounding).toBeUndefined();
+  });
+
+  it('editing a product without variants sends the default spec ID back', () => {
+    const form = productForm(plain());
+    form.patchValue({ priceOriginal: '1590' });
+    const input = toProductInput(form);
+    expect(input.priceOriginal).toBe('1590');
+    expect(input.specs).toEqual([
+      expect.objectContaining({ id: 'sp-default', name: '', maxQuantity: 3 }),
+    ]);
+  });
+
+  it('editing a product with variants sends every spec with its ID', () => {
+    const form = productForm(variants());
+    expect(hasVariants(form)).toBe(true);
+    const input = toProductInput(form);
+    expect(input.specs.map((s) => [s.id, s.name])).toEqual([
+      ['sp-s', '黑 S'],
+      ['sp-m', '黑 M'],
+    ]);
+  });
+
+  it('加規格 on a product without variants: the first keeps the default ID, the rest have none', () => {
+    const form = productForm(plain());
+    addSpec(form);
+    expect(form.controls.specs.length).toBe(2);
+    form.controls.specs.at(0).controls.name.setValue('S');
+    form.controls.specs.at(1).controls.name.setValue('M');
+    const input = toProductInput(form);
+    expect(input.specs.map((s) => [s.id, s.name, s.maxQuantity])).toEqual([
+      ['sp-default', 'S', 3],
+      ['', 'M', undefined],
+    ]);
+    // The ordered count moves along: the converted spec cannot be removed.
+    expect(form.controls.specs.at(0).controls.ordered.value).toBe(1);
+  });
+
+  it('加規格 on a product with variants adds one new row', () => {
+    const form = productForm(variants());
+    addSpec(form, '黑 L');
+    expect(toProductInput(form).specs.map((s) => [s.id, s.name])).toEqual([
+      ['sp-s', '黑 S'],
+      ['sp-m', '黑 M'],
+      ['', '黑 L'],
+    ]);
+  });
+
+  it('a template on a product without variants renames the default spec first', () => {
+    const form = productForm(plain());
+    applySpecNames(form, ['S', 'M', 'L']);
+    expect(toProductInput(form).specs.map((s) => [s.id, s.name])).toEqual([
+      ['sp-default', 'S'],
+      ['', 'M'],
+      ['', 'L'],
+    ]);
+  });
+
+  it('a template skips names already there and fills blank rows first', () => {
+    const form = productForm(variants());
+    addSpec(form);
+    applySpecNames(form, ['黑 M', '灰 M', '灰 L']);
+    expect(toProductInput(form).specs.map((s) => s.name)).toEqual(['黑 S', '黑 M', '灰 M', '灰 L']);
+  });
+
+  it('removing every named spec falls back to the default spec', () => {
+    const form = productForm(plain());
+    addSpec(form);
+    form.controls.specs.clear();
+    expect(toProductInput(form).specs).toEqual([
+      expect.objectContaining({ id: 'sp-default', name: '' }),
+    ]);
+  });
+
+  it('rejects repeated names, compared trimmed', () => {
+    const form = productForm(variants());
+    addSpec(form, ' 黑 S ');
+    expect(form.controls.specs.errors).toEqual({ duplicate: true });
+    expect(form.valid).toBe(false);
+  });
+
+  it('a named spec needs a name; the default spec does not', () => {
+    const form = productForm(plain());
+    expect(form.valid).toBe(true);
+    addSpec(form);
+    expect(form.valid).toBe(false);
+  });
+
+  it('checks price, rate, links and counts', () => {
+    const form = productForm(plain());
+    const c = form.controls;
+    c.priceOriginal.setValue('1,490');
+    expect(productFieldError(c.priceOriginal, '原始價格')).toBe('請填數字，最多 2 位小數');
+    c.priceOriginal.setValue('1490.55');
+    expect(c.priceOriginal.valid).toBe(true);
+    c.exchangeRate.setValue('0');
+    expect(productFieldError(c.exchangeRate, '匯率')).toContain('大於 0');
+    c.sourceUrl.setValue('ishiya.co.jp');
+    expect(productFieldError(c.sourceUrl, '來源連結')).toContain('https://');
+    c.defaultSpec.controls.perPersonLimit.setValue(0);
+    expect(productFieldError(c.defaultSpec.controls.perPersonLimit, '每人限購')).toBe(
+      '請填 1 以上的整數，或留空',
+    );
+    c.defaultSpec.controls.maxQuantity.setValue(2.5);
+    expect(c.defaultSpec.controls.maxQuantity.valid).toBe(false);
+    c.name.setValue('  ');
+    expect(productFieldError(c.name, '商品名稱')).toBe('請填商品名稱');
+  });
+
+  it('sends its own rounding only when one is chosen, and keeps an external image', () => {
+    const form = productForm(
+      plain({ imageKey: '', imageUrl: 'https://cdn.example.com/a.jpg', exchangeRate: '0.22' }),
+    );
+    form.patchValue({ roundingMethod: RoundingMethod.ROUND, roundingDigit: 1 });
+    const input = toProductInput(form);
+    expect(input.rounding).toMatchObject({ method: RoundingMethod.ROUND, digit: 1 });
+    expect(input.exchangeRate).toBe('0.22');
+    expect(input.externalImageUrl).toBe('https://cdn.example.com/a.jpg');
+    expect(input.imageKey).toBe('');
+  });
+
+  it('an uploaded image is sent by key only', () => {
+    const form = productForm(plain({ imageKey: 'k/abc.jpg', imageUrl: 'https://img/abc.jpg' }));
+    const input = toProductInput(form);
+    expect(input.imageKey).toBe('k/abc.jpg');
+    expect(input.externalImageUrl).toBe('');
+  });
+});

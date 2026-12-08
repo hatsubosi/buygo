@@ -118,3 +118,15 @@
   flex: 1;
   height: 48px;
 }
+
+/* Full page on phones (fullOnPhone) */
+.ui-dialog--full {
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  border-radius: 0;
+}
+
+.ui-dialog--full .ui-dialog__footer > .ui-btn {
+  height: 48px;
+}

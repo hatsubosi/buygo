@@ -30,12 +30,11 @@ export const MANAGER_ROUTES: Routes = [
     data: { [BOTTOM_NAV_DATA_KEY]: false },
   },
   { path: 'g/:id/settings', loadComponent: SETTINGS, data: { [BOTTOM_NAV_DATA_KEY]: false } },
-  // Products in 2-12 (work item 2-3 replaced the API the old page used).
   {
     path: 'g/:id/products',
     loadComponent: () =>
-      import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-    data: { message: '團購管理重做中，暫時不能使用' },
+      import('./group-buy/products/products-page.component').then((m) => m.ProductsPageComponent),
+    data: { [BOTTOM_NAV_DATA_KEY]: false },
   },
   // The manager's orders and fulfillment are rebuilt in stage 4 (work item 2-0
   // removed the old pages).
