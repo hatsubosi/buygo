@@ -1,0 +1,337 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { describe, expect, it } from 'vitest';
+
+import {
+  LifecycleStatus,
+  PaymentMethod,
+  PaymentRecordStatus,
+  PaymentStatus,
+} from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  OrderItemStatus,
+  OrderSchema,
+  PaymentTiming,
+  PickupTiming,
+  PickupType,
+  type Order,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  amountRows,
+  balance,
+  headerTags,
+  itemCount,
+  itemRows,
+  lockedNote,
+  orderAlerts,
+  paymentRows,
+  pickupChangeable,
+  pickupView,
+  storeToFill,
+} from './my-order';
+import {
+  acceptedMethods,
+  editPayment,
+  newPayment,
+  paymentErrors,
+  toMyPayment,
+} from './payment-form';
+
+const gb = create(GroupBuySchema, {
+  id: 'g1',
+  effectiveStatus: LifecycleStatus.CLOSED,
+  creator: { displayName: '小安' },
+  settings: {
+    pickupTiming: PickupTiming.AT_ARRIVAL,
+    payment: { cashEnabled: true, transferEnabled: true },
+    pickupOptions: [
+      { type: PickupType.STORE, fee: 60n },
+      { type: PickupType.HOME, fee: 120n },
+    ],
+  },
+});
+
+function order(o: Exclude<MessageInitShape<typeof OrderSchema>, Order> = {}): Order {
+  return create(OrderSchema, { id: 'o1', ...o });
+}
+
+const item = (specId: string, quantity: number, status: OrderItemStatus, unitPrice?: bigint) => ({
+  specId,
+  productName: specId === 'mask' ? '面膜' : 'HEATTECH',
+  specName: specId === 'mask' ? '' : '黑 M',
+  quantity,
+  status,
+  unitPrice,
+});
+
+describe('my order', () => {
+  it('merges items per spec and counts each status', () => {
+    const items = [
+      item('mask', 2, OrderItemStatus.ARRIVED_DOMESTIC, 320n),
+      item('shirt', 1, OrderItemStatus.ARRIVED_OVERSEAS, 280n),
+      item('mask', 1, OrderItemStatus.ARRIVED_OVERSEAS, 320n),
+      item('shirt', 1, OrderItemStatus.FAILED, 280n),
+    ];
+    const rows = itemRows(order({ items }).items);
+    expect(rows.map((r) => [r.name, r.quantity, r.priceLine, r.tags.map((t) => t.label)])).toEqual([
+      ['面膜', 3, 'NT$320 × 3', ['國內抵達 2', '海外抵達 1']],
+      ['HEATTECH・黑 M', 1, 'NT$280 × 1', ['失敗 1', '海外抵達 1']],
+    ]);
+    expect(itemCount(order({ items }).items)).toBe(4);
+    // Whole-order pricing has no unit price, so no price line.
+    expect(
+      itemRows(order({ items: [item('mask', 1, OrderItemStatus.ORDERED)] }).items)[0],
+    ).toMatchObject({
+      priceLine: '',
+      tags: [{ label: '下單完成', tone: 'selected' }],
+    });
+  });
+
+  it('shows the amounts the server sent, with a pickup not chosen yet', () => {
+    const o = order({
+      goodsAmount: 920n,
+      shippingFee: 60n,
+      pickup: { type: PickupType.STORE },
+      costShares: [{ costName: '關稅分攤', amount: 85n }],
+      adjustments: [{ label: '少給一包', amount: -50n }],
+      summary: { payable: 1015n, confirmedAmount: 980n, pendingAmount: 0n, difference: 35n },
+    });
+    expect(amountRows(o)).toEqual([
+      { label: '商品', value: '920' },
+      { label: '店到店運費', value: '60' },
+      { label: '關稅分攤', value: '85' },
+      { label: '少給一包', value: '-50' },
+    ]);
+    expect(amountRows(order({ goodsAmount: 920n }))[1]).toEqual({
+      label: '運費',
+      sub: '選好取貨方式後才會算進來',
+      value: '0',
+    });
+    expect(balance(o)).toEqual({
+      payable: 'NT$1,015',
+      confirmed: 'NT$980',
+      pending: '',
+      difference: { label: '應補', value: 'NT$35', tone: 'warn' },
+    });
+    expect(balance(order({ summary: { difference: -50n } })).difference).toEqual({
+      label: '應退',
+      value: 'NT$50',
+      tone: 'info',
+    });
+    expect(balance(order({ summary: { difference: 0n } })).difference.value).toBe('已付清');
+  });
+
+  it('puts the prompts in order and only when they apply', () => {
+    const kinds = (o: Order) => orderAlerts(o).map((a) => a.kind);
+    expect(kinds(order())).toEqual([]);
+    const arrived = order({
+      needsPickupChoice: true,
+      items: [item('mask', 2, OrderItemStatus.ARRIVED_DOMESTIC)],
+      paymentTiming: PaymentTiming.AT_DELIVERY,
+      summary: { difference: 640n, confirmedAmount: 0n },
+    });
+    expect(kinds(arrived)).toEqual(['pickup', 'due']);
+    expect(orderAlerts(arrived)[0].text).toBe('你有 2 件商品已到國內，選好之後主辦人才能出貨。');
+    expect(orderAlerts(arrived)[1].title).toBe('應付 NT$640');
+    // 出貨時才收款 and nothing arrived: nothing to pay yet.
+    const waiting = order({
+      items: [item('mask', 2, OrderItemStatus.ORDERED)],
+      paymentTiming: PaymentTiming.AT_DELIVERY,
+      summary: { difference: 640n },
+    });
+    expect(kinds(waiting)).toEqual([]);
+    expect(
+      orderAlerts(
+        order({
+          paymentTiming: PaymentTiming.AT_ORDER,
+          summary: { difference: 85n, confirmedAmount: 980n },
+        }),
+      )[0],
+    ).toMatchObject({ eyebrow: '需要補款', title: '應補 NT$85' });
+    expect(kinds(order({ summary: { difference: -20n } }))).toEqual(['refund']);
+    expect(kinds(order({ paymentTimingChanged: true }))).toEqual(['timing']);
+    const storeInit = {
+      pickup: { type: PickupType.STORE },
+      pickupExternalUrl: 'https://emap.7-11.com.tw/x',
+    };
+    const store = order(storeInit);
+    expect(kinds(store)).toEqual(['store']);
+    expect(
+      storeToFill(order({ ...storeInit, pickupExternalDoneAt: timestampFromDate(new Date()) })),
+    ).toBe('');
+    expect(storeToFill(order({ pickup: { type: PickupType.STORE } }))).toBe('');
+  });
+
+  it('describes the pickup with its current note', () => {
+    expect(pickupView(gb, order())).toEqual({
+      line: '還沒選',
+      note: '',
+      recipient: '',
+      storeDone: false,
+    });
+    const home = order({
+      pickup: {
+        type: PickupType.HOME,
+        address: '台北市',
+        recipientName: '王小明',
+        recipientPhone: '0912',
+      },
+      pickupNote: '黑貓宅急便',
+    });
+    expect(pickupView(gb, home)).toEqual({
+      line: '宅配 · 台北市',
+      note: '黑貓宅急便',
+      recipient: '王小明 · 0912',
+      storeDone: false,
+    });
+    expect(pickupChangeable(order({ items: [item('mask', 1, OrderItemStatus.DELIVERED)] }))).toBe(
+      false,
+    );
+    expect(
+      pickupChangeable(order({ items: [item('mask', 1, OrderItemStatus.ARRIVED_DOMESTIC)] })),
+    ).toBe(true);
+  });
+
+  it('lists payments; only own pending ones can be changed', () => {
+    const at = timestampFromDate(new Date('2026-11-08T13:30:00Z'));
+    const rows = paymentRows(
+      order({
+        payments: [
+          {
+            id: 'a',
+            method: PaymentMethod.TRANSFER,
+            accountLast5: '40217',
+            amount: 980n,
+            paidAt: at,
+            status: PaymentRecordStatus.CONFIRMED,
+          },
+          {
+            id: 'b',
+            method: PaymentMethod.CASH,
+            amount: 85n,
+            paidAt: at,
+            status: PaymentRecordStatus.PENDING,
+          },
+          {
+            id: 'c',
+            method: PaymentMethod.CASH,
+            amount: 10n,
+            status: PaymentRecordStatus.REJECTED,
+            rejectReason: '沒收到',
+          },
+          {
+            id: 'd',
+            method: PaymentMethod.CASH,
+            amount: 5n,
+            status: PaymentRecordStatus.PENDING,
+            recordedByManager: true,
+          },
+        ],
+      }).payments,
+      new Date('2026-12-01T00:00:00Z'),
+    );
+    expect(
+      rows.map((r) => [r.title, r.when, r.amount, r.tag.label, r.rejectReason, r.editable]),
+    ).toEqual([
+      ['轉帳 · 後五碼 40217', '11/08 21:30', 'NT$980', '已確認', '', false],
+      ['現金', '11/08 21:30', 'NT$85', '待確認', '', true],
+      ['現金', '', 'NT$10', '已退回', '沒收到', false],
+      ['主辦人代記 · 現金', '', 'NT$5', '待確認', '', false],
+    ]);
+  });
+
+  it('tags the group buy and payment status, and says why nothing can change', () => {
+    expect(headerTags(gb, order({ summary: { status: PaymentStatus.PARTIAL } }))).toEqual([
+      { label: '已截止', tone: 'sunken' },
+      { label: '部分付款', tone: 'warn' },
+    ]);
+    expect(lockedNote(gb)).toBe('已截止，無法修改或取消訂單；要調整請聯絡主辦人（小安）。');
+  });
+});
+
+describe('payment form', () => {
+  const now = new Date('2026-11-15T12:10:00Z');
+
+  it('starts from the last transfer digits and what is due', () => {
+    const o = order({
+      summary: { difference: 85n },
+      payments: [
+        { method: PaymentMethod.TRANSFER, accountLast5: '11111', createdAt: { seconds: 1n } },
+        { method: PaymentMethod.TRANSFER, accountLast5: '40217', createdAt: { seconds: 5n } },
+        { method: PaymentMethod.CASH, createdAt: { seconds: 9n } },
+      ],
+    });
+    expect(newPayment(gb, o, now)).toEqual({
+      method: PaymentMethod.TRANSFER,
+      accountLast5: '40217',
+      amount: '85',
+      paidAt: '2026-11-15T20:10',
+    });
+    expect(newPayment(gb, order({ summary: { difference: -5n } }), now).amount).toBe('');
+    expect(
+      acceptedMethods(create(GroupBuySchema, { settings: { payment: { cashEnabled: true } } })),
+    ).toEqual([PaymentMethod.CASH]);
+  });
+
+  it('checks the fields like the server (PY-05)', () => {
+    const ok = {
+      method: PaymentMethod.TRANSFER,
+      accountLast5: '40217',
+      amount: '85',
+      paidAt: '2026-11-15T20:10',
+    };
+    const all = [PaymentMethod.TRANSFER, PaymentMethod.CASH];
+    expect(paymentErrors(ok, all, now)).toEqual({});
+    expect(paymentErrors({ ...ok, accountLast5: '4021' }, all, now).accountLast5).toBe(
+      '後五碼是五個數字',
+    );
+    expect(paymentErrors({ ...ok, accountLast5: '' }, all, now).accountLast5).toBe('請填寫後五碼');
+    expect(
+      paymentErrors({ ...ok, method: PaymentMethod.CASH, accountLast5: '' }, all, now),
+    ).toEqual({});
+    expect(paymentErrors({ ...ok, amount: '0' }, all, now).amount).toBe('金額要是大於 0 的整數');
+    expect(paymentErrors({ ...ok, amount: '8.5' }, all, now).amount).toBe('金額要是大於 0 的整數');
+    expect(paymentErrors({ ...ok, amount: '1,085' }, all, now)).toEqual({});
+    // One minute after now is too late; now itself is fine.
+    expect(paymentErrors({ ...ok, paidAt: '2026-11-15T20:11' }, all, now).paidAt).toBe(
+      '付款時間不能晚於現在',
+    );
+    expect(paymentErrors({ ...ok, paidAt: '' }, all, now).paidAt).toBe('請填寫付款時間');
+    expect(paymentErrors(ok, [PaymentMethod.CASH], now).method).toBe('請選擇付款方式');
+  });
+
+  it('sends whole dollars without a float, and no digits for cash', () => {
+    const d = {
+      method: PaymentMethod.CASH,
+      accountLast5: '40217',
+      amount: '9,007,199,254,740,993',
+      paidAt: '2026-11-15T20:10',
+    };
+    expect(toMyPayment(d)).toEqual({
+      method: PaymentMethod.CASH,
+      accountLast5: undefined,
+      amount: 9007199254740993n,
+      paidAt: new Date('2026-11-15T12:10:00Z'),
+    });
+    expect(
+      editPayment(
+        order({
+          payments: [
+            {
+              method: PaymentMethod.TRANSFER,
+              accountLast5: '40217',
+              amount: 520n,
+              paidAt: timestampFromDate(now),
+            },
+          ],
+        }).payments[0],
+      ),
+    ).toEqual({
+      method: PaymentMethod.TRANSFER,
+      accountLast5: '40217',
+      amount: '520',
+      paidAt: '2026-11-15T20:10',
+    });
+  });
+});

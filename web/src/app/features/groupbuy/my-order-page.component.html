@@ -1,0 +1,285 @@
+<app-order-step
+  [title]="gb()?.settings?.title ?? '我的訂單'"
+  backLabel="我的訂單"
+  [backLink]="choosing() ? '/g/' + id() + '/order' : '/orders'"
+  [footer]="choosing() && !!order()"
+>
+  @if (ready() && order()) {
+    <span stepTags class="tags">
+      @for (t of tags(); track t.label) {
+        <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+      }
+    </span>
+  }
+
+  @if (shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (shop.loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (!ready()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (!order()) {
+    <ui-empty message="你在這一團還沒有訂單">
+      <a uiButton="secondary" [routerLink]="['/g', id()]">去選商品</a>
+    </ui-empty>
+  } @else if (choosing()) {
+    @if (gb(); as group) {
+      @if (order(); as o) {
+        <app-pickup-choice [groupBuy]="group" [order]="o" (saved)="pickupSaved($event)" />
+      }
+    }
+  } @else {
+    @for (a of alerts(); track a.kind) {
+      <section [class]="'alert alert--' + a.tone" [attr.data-alert]="a.kind">
+        <div class="alert__text">
+          <span class="alert__eyebrow">{{ a.eyebrow }}</span>
+          <strong class="alert__title">{{ a.title }}</strong>
+          @if (a.text) {
+            <span class="alert__body">{{ a.text }}</span>
+          }
+          @if (a.kind === 'store' && failure()?.action === 'store') {
+            <span class="failure" role="alert">{{ failure()?.text }}</span>
+          }
+        </div>
+        @switch (a.kind) {
+          @case ('pickup') {
+            <button uiButton="primary" type="button" class="alert__go" (click)="choosePickup()">
+              選取貨方式
+            </button>
+          }
+          @case ('store') {
+            <span class="alert__actions">
+              @if (storeLink(); as l) {
+                <a uiButton="secondary" [href]="l.href" target="_blank" rel="noopener">
+                  前往超商系統 <ui-icon name="external" />
+                </a>
+              }
+              <button
+                uiButton="primary"
+                type="button"
+                [submitting]="busy() === 'store'"
+                (click)="reportStoreDone()"
+              >
+                我已填好
+              </button>
+            </span>
+          }
+          @case ('due') {
+            @if (canPay()) {
+              <a uiButton="primary" class="alert__go" [routerLink]="['/g', id(), 'order', 'pay']">
+                回報付款
+              </a>
+            }
+          }
+        }
+      </section>
+    }
+
+    <section class="card">
+      <h2 class="h2">商品 · {{ count() }} 件</h2>
+      @if (rows().length === 0) {
+        <p class="muted">這張訂單沒有商品。</p>
+      }
+      <ul class="items">
+        @for (row of rows(); track row.specId) {
+          <li>
+            <span class="item__text">
+              <span>{{ row.name }} ×{{ row.quantity }}</span>
+              @if (row.priceLine) {
+                <span class="muted small">{{ row.priceLine }}</span>
+              }
+            </span>
+            <span class="item__tags">
+              @for (t of row.tags; track t.label) {
+                <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    @if (balance(); as b) {
+      <section class="card">
+        <h2 class="h2">金額</h2>
+        <dl class="amounts">
+          @for (r of amounts(); track $index) {
+            <div class="line">
+              <dt>
+                {{ r.label }}
+                @if (r.sub) {
+                  <span class="muted small sub">{{ r.sub }}</span>
+                }
+              </dt>
+              <dd>{{ r.value }}</dd>
+            </div>
+          }
+        </dl>
+        <dl class="amounts total">
+          <div class="line strong">
+            <dt>應付</dt>
+            <dd>{{ b.payable }}</dd>
+          </div>
+          <div class="line muted">
+            <dt>已付（已確認）</dt>
+            <dd>{{ b.confirmed }}</dd>
+          </div>
+          @if (b.pending) {
+            <div class="line muted">
+              <dt>待確認</dt>
+              <dd>{{ b.pending }}</dd>
+            </div>
+          }
+          <div [class]="'line diff diff--' + b.difference.tone" data-testid="difference">
+            <dt>{{ b.difference.label }}</dt>
+            <dd>{{ b.difference.value }}</dd>
+          </div>
+        </dl>
+        @if (laterNote()) {
+          <p class="muted small">出貨時才收款：先不用付，出貨前這裡會顯示應付多少。</p>
+        }
+      </section>
+    }
+
+    <section class="card">
+      <h2 class="h2">付款紀錄</h2>
+      @if (payments().length === 0) {
+        <p class="muted">還沒有付款紀錄。</p>
+      }
+      <ul class="payments">
+        @for (p of payments(); track p.id) {
+          <li class="payment" data-testid="payment">
+            <div class="payment__main">
+              <span class="payment__text">
+                <span>{{ p.title }}</span>
+                <span class="muted small">{{ p.when }}</span>
+              </span>
+              <span class="payment__right">
+                <strong>{{ p.amount }}</strong>
+                <ui-tag [tone]="p.tag.tone">{{ p.tag.label }}</ui-tag>
+              </span>
+            </div>
+            @if (p.rejectReason) {
+              <p class="reject">退回原因：{{ p.rejectReason }}</p>
+            }
+            @if (p.editable) {
+              <span class="payment__actions">
+                <a
+                  uiButton="text"
+                  [routerLink]="['/g', id(), 'order', 'pay']"
+                  [queryParams]="{ edit: p.id }"
+                  [attr.aria-label]="'修改 ' + p.title + ' ' + p.amount"
+                  >修改</a
+                >
+                <button
+                  uiButton="text"
+                  type="button"
+                  [attr.aria-label]="'刪除 ' + p.title + ' ' + p.amount"
+                  (click)="deletePayment(p.id)"
+                >
+                  刪除
+                </button>
+              </span>
+            }
+          </li>
+        }
+      </ul>
+      @if (transferNote()) {
+        <div class="transfer">
+          <span class="muted small">轉帳說明</span>
+          <p class="transfer__text">{{ transferNote() }}</p>
+        </div>
+      }
+      @if (canPay()) {
+        <a uiButton="secondary" class="wide" [routerLink]="['/g', id(), 'order', 'pay']">
+          新增一筆付款紀錄
+        </a>
+      }
+    </section>
+
+    @if (pickup(); as pk) {
+      <section class="card">
+        <div class="head">
+          <h2 class="h2">取貨與聯絡</h2>
+          @if (pickupAction() === '修改') {
+            <button
+              uiButton="text"
+              type="button"
+              aria-label="修改取貨方式"
+              (click)="choosePickup()"
+            >
+              修改
+            </button>
+          }
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>取貨方式</dt>
+            <dd data-testid="pickup-line">
+              {{ pk.line }}
+              @if (pk.note) {
+                <span class="muted note">（{{ pk.note }}）</span>
+              }
+              @if (pk.storeDone) {
+                <span class="muted small block">已在超商系統填好</span>
+              }
+            </dd>
+          </div>
+          @if (pk.recipient) {
+            <div>
+              <dt>收件人</dt>
+              <dd>{{ pk.recipient }}</dd>
+            </div>
+          }
+          <div>
+            <dt>聯絡方式</dt>
+            <dd>{{ contact() }}</dd>
+          </div>
+          @if (order()?.contact?.note) {
+            <div>
+              <dt>備註</dt>
+              <dd class="pre">{{ order()?.contact?.note }}</dd>
+            </div>
+          }
+        </dl>
+        @if (pickupAction() === '選取貨方式') {
+          <button uiButton="secondary" type="button" class="wide" (click)="choosePickup()">
+            選取貨方式
+          </button>
+        }
+      </section>
+    }
+
+    @if (order()?.canEditItems || order()?.canCancel) {
+      <div class="actions">
+        @if (order()?.canEditItems) {
+          <a uiButton="secondary" [routerLink]="['/g', id()]">修改訂單</a>
+        }
+        @if (order()?.canCancel) {
+          <button uiButton="danger" type="button" (click)="cancelOrder()">取消訂單</button>
+        }
+      </div>
+    }
+    @if (locked()) {
+      <p class="muted small locked">{{ locked() }}</p>
+    }
+  }
+
+  @if (choosing()) {
+    <div stepFooter class="foot">
+      @if (choice()?.failure(); as f) {
+        <p class="failure" role="alert">{{ f }}</p>
+      }
+      <button
+        uiButton="primary"
+        size="page"
+        type="button"
+        class="go"
+        [submitting]="!!choice()?.saving()"
+        (click)="choice()?.save()"
+      >
+        儲存取貨方式
+      </button>
+    </div>
+  }
+</app-order-step>

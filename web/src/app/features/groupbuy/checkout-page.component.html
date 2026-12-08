@@ -12,121 +12,17 @@
   } @else if (ready()) {
     <form class="form" [formGroup]="form" (ngSubmit)="next()" novalidate>
       @if (atOrder()) {
-        <fieldset class="options" data-field="type" tabindex="-1">
-          <legend class="h2">取貨方式</legend>
-          @for (option of options(); track option.type) {
-            <label class="option" [class.option--on]="form.controls.type.value === option.type">
-              <input
-                type="radio"
-                formControlName="type"
-                [value]="option.type"
-                (blur)="leave('type')"
-              />
-              <span class="option__text">
-                <span class="option__name">{{ label(option.type) }}</span>
-                @if (option.note) {
-                  <span class="option__note">{{ option.note }}</span>
-                }
-              </span>
-              <span class="option__fee">{{ fee(option.type) }}</span>
-            </label>
-          }
-          @if (error('type'); as e) {
-            <span class="error" role="alert">{{ e }}</span>
-          }
-        </fieldset>
-
-        @switch (form.controls.type.value) {
-          @case (Type.STORE) {
-            <section class="card">
-              <h2 class="h2">店到店的收件資料</h2>
-              @if (external()) {
-                <p class="note">下單後到超商系統填寫門市與收件人，主辦人會在訂單頁放上連結。</p>
-              } @else {
-                <div class="row">
-                  <ui-field label="超商" [error]="error('storeBrand')">
-                    <select
-                      uiInput
-                      formControlName="storeBrand"
-                      data-field="storeBrand"
-                      (blur)="leave('storeBrand')"
-                    >
-                      <option value="">請選擇</option>
-                      @for (b of brands; track b) {
-                        <option [value]="b">{{ b }}</option>
-                      }
-                    </select>
-                  </ui-field>
-                  <ui-field label="門市名稱" [error]="error('storeName')">
-                    <input
-                      uiInput
-                      type="text"
-                      formControlName="storeName"
-                      data-field="storeName"
-                      autocomplete="off"
-                      (blur)="leave('storeName')"
-                    />
-                  </ui-field>
-                </div>
-                <ui-field label="收件人姓名（要和證件相同）" [error]="error('recipientName')">
-                  <input
-                    uiInput
-                    type="text"
-                    formControlName="recipientName"
-                    data-field="recipientName"
-                    autocomplete="name"
-                    (blur)="leave('recipientName')"
-                  />
-                </ui-field>
-                <ui-field label="手機" [error]="error('recipientPhone')">
-                  <input
-                    uiInput
-                    type="tel"
-                    formControlName="recipientPhone"
-                    data-field="recipientPhone"
-                    autocomplete="tel"
-                    (blur)="leave('recipientPhone')"
-                  />
-                </ui-field>
-              }
-            </section>
-          }
-          @case (Type.HOME) {
-            <section class="card">
-              <h2 class="h2">宅配的收件資料</h2>
-              <ui-field label="地址" [error]="error('address')">
-                <input
-                  uiInput
-                  type="text"
-                  formControlName="address"
-                  data-field="address"
-                  autocomplete="street-address"
-                  (blur)="leave('address')"
-                />
-              </ui-field>
-              <ui-field label="收件人姓名" [error]="error('recipientName')">
-                <input
-                  uiInput
-                  type="text"
-                  formControlName="recipientName"
-                  data-field="recipientName"
-                  autocomplete="name"
-                  (blur)="leave('recipientName')"
-                />
-              </ui-field>
-              <ui-field label="手機" [error]="error('recipientPhone')">
-                <input
-                  uiInput
-                  type="tel"
-                  formControlName="recipientPhone"
-                  data-field="recipientPhone"
-                  autocomplete="tel"
-                  (blur)="leave('recipientPhone')"
-                />
-              </ui-field>
-            </section>
-          }
-        }
+        <app-pickup-fields
+          [group]="form"
+          [options]="options()"
+          [errorOf]="errorOf"
+          (left)="leave($event)"
+        >
+          <section storeExternal class="card">
+            <h2 class="h2">店到店的收件資料</h2>
+            <p class="note">下單後到超商系統填寫門市與收件人，主辦人會在訂單頁放上連結。</p>
+          </section>
+        </app-pickup-fields>
       } @else {
         <p class="note card">
           這一團在貨到國內後才選取貨方式，到時在訂單頁選；現在只要留聯絡方式。

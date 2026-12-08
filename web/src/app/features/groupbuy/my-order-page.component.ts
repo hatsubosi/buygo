@@ -1,0 +1,251 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { combineLatest } from 'rxjs';
+
+import { PaymentTiming, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiButton } from '../../shared/ui/button/button';
+import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
+import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
+import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiTag } from '../../shared/ui/tag/tag';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { platformLabel } from './checkout';
+import {
+  amountRows,
+  balance,
+  choosesLater,
+  headerTags,
+  itemCount,
+  itemRows,
+  lockedNote,
+  orderAlerts,
+  paymentRows,
+  pickupChangeable,
+  pickupView,
+  storeToFill,
+} from './my-order';
+import { OrderStepComponent } from './order-step';
+import { acceptedMethods } from './payment-form';
+import { PickupChoiceComponent } from './pickup-choice';
+import { externalLink } from './shop';
+import { GroupBuyShop } from './shop.store';
+
+/**
+ * /g/:id/order (canvases MyOrder and PickupLater): the member's order in one
+ * group buy. Prompts at the top (choose the pickup, fill in the store
+ * system, what is due, a changed payment timing), the items per spec with
+ * their statuses, the amounts and payment records as the server sent them,
+ * the pickup and contact, and 修改訂單 / 取消訂單 as can_edit_items and
+ * can_cancel allow. `?pickup=choose` swaps in the pickup choice.
+ */
+@Component({
+  selector: 'app-my-order-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    OrderStepComponent,
+    PickupChoiceComponent,
+    UiButton,
+    UiIcon,
+    UiSkeleton,
+    UiEmpty,
+    UiLoadError,
+    UiNotFound,
+    UiTag,
+  ],
+  templateUrl: './my-order-page.component.html',
+  styleUrl: './my-order-page.component.css',
+})
+export class MyOrderPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly dialogs = inject(UiDialog);
+  private readonly toast = inject(UiToastService);
+  private readonly cart = inject(GroupBuyCart);
+  protected readonly shop = inject(GroupBuyShop);
+
+  protected readonly id = signal('');
+  protected readonly ready = signal(false);
+  protected readonly choosing = signal(false);
+  protected readonly choice = viewChild(PickupChoiceComponent);
+  /** The action whose RPC is running, and the reason it failed. */
+  protected readonly busy = signal('');
+  protected readonly failure = signal<{ action: string; text: string } | null>(null);
+
+  protected readonly gb = this.shop.groupBuy;
+  protected readonly order = this.shop.order;
+
+  protected readonly tags = computed(() => {
+    const gb = this.gb();
+    const order = this.order();
+    return gb && order ? headerTags(gb, order) : [];
+  });
+  protected readonly alerts = computed(() => {
+    const order = this.order();
+    return order ? orderAlerts(order) : [];
+  });
+  protected readonly rows = computed(() => itemRows(this.order()?.items ?? []));
+  protected readonly count = computed(() => itemCount(this.order()?.items ?? []));
+  protected readonly amounts = computed(() => {
+    const order = this.order();
+    return order ? amountRows(order) : [];
+  });
+  protected readonly balance = computed(() => {
+    const order = this.order();
+    return order ? balance(order) : null;
+  });
+  /** 出貨時才收款 and nothing is asked for yet. */
+  protected readonly laterNote = computed(() => {
+    const order = this.order();
+    return (
+      !!order &&
+      order.paymentTiming === PaymentTiming.AT_DELIVERY &&
+      (order.summary?.difference ?? 0n) > 0n &&
+      !this.alerts().some((a) => a.kind === 'due')
+    );
+  });
+  protected readonly payments = computed(() =>
+    paymentRows(this.order()?.payments ?? [], new Date()),
+  );
+  protected readonly canPay = computed(() => {
+    const gb = this.gb();
+    return !!gb && acceptedMethods(gb).length > 0;
+  });
+  protected readonly transferNote = computed(() => {
+    const p = this.gb()?.settings?.payment;
+    return p?.transferEnabled ? p.transferInstructions.trim() : '';
+  });
+  protected readonly pickup = computed(() => {
+    const gb = this.gb();
+    const order = this.order();
+    return gb && order ? pickupView(gb, order) : null;
+  });
+  /** 選取貨方式 / 修改: shown for a group buy that chooses later, or to change one. */
+  protected readonly pickupAction = computed(() => {
+    const gb = this.gb();
+    const order = this.order();
+    if (!gb || !order) return '';
+    if (!order.pickup) return choosesLater(gb) || order.needsPickupChoice ? '選取貨方式' : '';
+    return pickupChangeable(order) ? '修改' : '';
+  });
+  protected readonly storeLink = computed(() => {
+    const order = this.order();
+    return order ? externalLink(storeToFill(order)) : undefined;
+  });
+  protected readonly contact = computed(() => {
+    const c = this.order()?.contact;
+    return c ? `${platformLabel(c.platform)} · ${c.handle}` : '';
+  });
+  protected readonly locked = computed(() => {
+    const gb = this.gb();
+    const order = this.order();
+    return gb && order && !order.canEditItems && !order.canCancel ? lockedNote(gb) : '';
+  });
+
+  constructor() {
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
+      .pipe(takeUntilDestroyed())
+      .subscribe(([params, query]) => {
+        this.choosing.set(query.get('pickup') === 'choose');
+        const id = params.get('id') ?? '';
+        if (id !== this.id()) {
+          this.id.set(id);
+          void this.load();
+        }
+      });
+  }
+
+  protected async load(): Promise<void> {
+    this.ready.set(false);
+    await this.shop.load(this.id());
+    if (this.gb()?.id === this.id()) this.ready.set(true);
+  }
+
+  protected choosePickup(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { pickup: 'choose' } });
+  }
+
+  protected pickupSaved(order: Order): void {
+    this.shop.setOrder(order);
+    this.toast.show('已儲存取貨方式');
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+  }
+
+  /** 我已填好: tells the organizer the store system is filled in (PK-05). */
+  protected async reportStoreDone(): Promise<void> {
+    const order = this.order();
+    if (!order || this.busy()) return;
+    this.busy.set('store');
+    this.failure.set(null);
+    try {
+      this.shop.setOrder(await this.groupBuys.updateMyPickup(order.id, undefined, true));
+      this.toast.show('已告訴主辦人填好了');
+    } catch (err) {
+      this.failure.set({ action: 'store', text: orderErrorMessage(err) });
+    } finally {
+      this.busy.set('');
+    }
+  }
+
+  protected deletePayment(paymentId: string): void {
+    this.dialogs
+      .open(UiConfirmDialog, {
+        data: {
+          title: '刪除這筆付款紀錄？',
+          body: '刪除後主辦人就看不到這筆回報，不能復原；之後可以再回報一筆。',
+          action: '刪除',
+          run: async () => {
+            try {
+              this.shop.setOrder(await this.groupBuys.deleteMyPayment(paymentId));
+            } catch (err) {
+              throw new Error(orderErrorMessage(err), { cause: err });
+            }
+          },
+        },
+      })
+      .closed.subscribe((done) => {
+        if (done) this.toast.show('已刪除付款紀錄');
+      });
+  }
+
+  protected cancelOrder(): void {
+    const order = this.order();
+    if (!order) return;
+    this.dialogs
+      .open(UiConfirmDialog, {
+        data: {
+          title: '取消這張訂單？',
+          body: '訂單與還沒確認的付款紀錄會一起刪除，不能復原；之後想買要重新下單。',
+          action: '取消訂單',
+          run: async () => {
+            try {
+              await this.groupBuys.cancelOrder(order.id);
+            } catch (err) {
+              throw new Error(orderErrorMessage(err), { cause: err });
+            }
+          },
+        },
+      })
+      .closed.subscribe((done) => {
+        if (!done) return;
+        this.shop.setOrder(undefined);
+        this.cart.clear();
+        this.toast.show('已取消訂單');
+        void this.router.navigate(['/g', this.id()]);
+      });
+  }
+}

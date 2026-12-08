@@ -4,7 +4,6 @@ import { authGuard } from './core/auth/auth.guard';
 import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './core/auth/role.guard';
 import { DEV_ROUTES } from './features/dev/dev.routes';
 
-const ORDERING_REBUILT = '下單功能重做中，暫時不能下單';
 const MY_ORDERS_REBUILT = '我的訂單重做中，暫時不能查看';
 const GROUP_BUY_REBUILT = '團購頁重做中，暫時不能瀏覽';
 
@@ -59,14 +58,20 @@ export const routes: Routes = [
         canActivate: [authGuard],
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
-      // My order comes in 3-11.
-      ...['order', 'order/pay'].map((step) => ({
-        path: `g/:id/${step}`,
+      {
+        path: 'g/:id/order',
         loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+          import('./features/groupbuy/my-order-page.component').then((m) => m.MyOrderPageComponent),
         canActivate: [authGuard],
-        data: { message: ORDERING_REBUILT, [BOTTOM_NAV_DATA_KEY]: false },
-      })),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'g/:id/order/pay',
+        loadComponent: () =>
+          import('./features/groupbuy/pay-page.component').then((m) => m.PayPageComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
       // Old addresses of the group buy page.
       { path: 'groupbuy/:id', redirectTo: 'g/:id' },
       { path: 'groupbuy/:id/**', redirectTo: 'g/:id' },

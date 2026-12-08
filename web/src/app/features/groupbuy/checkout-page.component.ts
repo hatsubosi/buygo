@@ -23,15 +23,10 @@ import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import {
   CONTACT_PLATFORMS,
-  PICKUP_LABELS,
-  STORE_BRANDS,
   contactErrors,
   defaultContact,
   defaultPickup,
-  feeLabel,
-  isExternalStore,
   needsNotice,
-  optionOf,
   pickupAtOrder,
   pickupErrors,
   shippingEstimate,
@@ -39,6 +34,7 @@ import {
   type PickupField,
 } from './checkout';
 import { OrderStepComponent } from './order-step';
+import { PickupFieldsComponent } from './pickup-fields';
 import { GroupBuyShop } from './shop.store';
 
 type Field = PickupField | ContactField;
@@ -74,6 +70,7 @@ const FIELD_ORDER: Field[] = [
     UiSkeleton,
     UiLoadError,
     UiNotFound,
+    PickupFieldsComponent,
   ],
   templateUrl: './checkout-page.component.html',
   styleUrl: './checkout-page.component.css',
@@ -92,8 +89,6 @@ export class CheckoutPageComponent {
   protected readonly ready = signal(false);
   protected readonly withNotice = signal(false);
   protected readonly platforms = CONTACT_PLATFORMS;
-  protected readonly brands = STORE_BRANDS;
-  protected readonly Type = PickupType;
 
   protected readonly form = new FormGroup({
     type: new FormControl<PickupType>(PickupType.UNSPECIFIED, { nonNullable: true }),
@@ -118,10 +113,6 @@ export class CheckoutPageComponent {
   protected readonly atOrder = computed(() => {
     const gb = this.shop.groupBuy();
     return !!gb && pickupAtOrder(gb);
-  });
-  protected readonly external = computed(() => {
-    const gb = this.shop.groupBuy();
-    return !!gb && isExternalStore(optionOf(gb, this.value().type ?? PickupType.UNSPECIFIED));
   });
   private readonly pickup = computed<PickupDraft>(() => {
     const v = { ...this.form.getRawValue(), ...this.value() };
@@ -199,17 +190,7 @@ export class CheckoutPageComponent {
     }
   }
 
-  protected optionNote(type: PickupType): string {
-    return this.options().find((o) => o.type === type)?.note ?? '';
-  }
-
-  protected label(type: PickupType): string {
-    return PICKUP_LABELS[type] ?? '';
-  }
-
-  protected fee(type: PickupType): string {
-    return feeLabel(this.options().find((o) => o.type === type)?.fee ?? 0n);
-  }
+  protected readonly errorOf = (field: PickupField): string => this.error(field);
 
   protected leave(field: Field): void {
     this.touched.update((s) => new Set(s).add(field));

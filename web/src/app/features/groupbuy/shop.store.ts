@@ -39,6 +39,11 @@ export class GroupBuyShop {
 
   private generation = 0;
 
+  /** Puts the order an RPC answered with (or none, once cancelled) on screen. */
+  setOrder(order: Order | undefined): void {
+    this._order.set(order);
+  }
+
   /**
    * Reads group buy `id`. A group buy already shown keeps its content while
    * the new read runs; a failure then leaves it as it was.

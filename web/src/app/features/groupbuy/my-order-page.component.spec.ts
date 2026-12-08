@@ -1,0 +1,346 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { BehaviorSubject, of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  ContactPlatform,
+  LifecycleStatus,
+  PaymentMethod,
+  PaymentRecordStatus,
+} from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  OrderItemStatus,
+  OrderSchema,
+  PaymentTiming,
+  PickupTiming,
+  PickupType,
+  type GroupBuy,
+  type Order,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { MyOrderPageComponent } from './my-order-page.component';
+import { PayPageComponent } from './pay-page.component';
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
+
+function groupBuy(): GroupBuy {
+  return create(GroupBuySchema, {
+    id: 'g1',
+    status: LifecycleStatus.OPEN,
+    effectiveStatus: LifecycleStatus.OPEN,
+    creator: { id: 'u0', displayName: '小安' },
+    settings: {
+      title: '9 月首爾美妝代購',
+      pickupTiming: PickupTiming.AT_ARRIVAL,
+      paymentTiming: PaymentTiming.AT_ORDER,
+      payment: {
+        cashEnabled: true,
+        transferEnabled: true,
+        transferInstructions: '玉山銀行（808）\n轉帳帳號：0123-456-789',
+      },
+      pickupOptions: [
+        { type: PickupType.SELF, fee: 0n, note: '面交（限雙北）' },
+        { type: PickupType.HOME, fee: 120n, note: '黑貓宅急便' },
+      ],
+    },
+  });
+}
+
+const PAID_AT = timestampFromDate(new Date('2026-11-08T13:30:00Z'));
+
+function order(o: Exclude<MessageInitShape<typeof OrderSchema>, Order> = {}): Order {
+  return create(OrderSchema, {
+    id: 'o1',
+    groupBuyId: 'g1',
+    contact: { platform: ContactPlatform.LINE, handle: 'xiaoming' },
+    items: [
+      {
+        id: 'i1',
+        specId: 'mask',
+        productName: '面膜',
+        quantity: 2,
+        unitPrice: 300n,
+        status: OrderItemStatus.ORDERED,
+      },
+    ],
+    goodsAmount: 600n,
+    paymentTiming: PaymentTiming.AT_ORDER,
+    summary: { payable: 600n, confirmedAmount: 0n, difference: 600n },
+    canEditItems: true,
+    canCancel: true,
+    payments: [
+      {
+        id: 'p1',
+        method: PaymentMethod.TRANSFER,
+        accountLast5: '40217',
+        amount: 500n,
+        paidAt: PAID_AT,
+        status: PaymentRecordStatus.PENDING,
+        createdAt: { seconds: 5n },
+      },
+      {
+        id: 'p2',
+        method: PaymentMethod.CASH,
+        amount: 80n,
+        paidAt: PAID_AT,
+        status: PaymentRecordStatus.REJECTED,
+        rejectReason: '沒收到現金',
+      },
+      {
+        id: 'p3',
+        method: PaymentMethod.CASH,
+        amount: 20n,
+        paidAt: PAID_AT,
+        status: PaymentRecordStatus.CONFIRMED,
+      },
+    ],
+    ...o,
+  });
+}
+
+async function setup<T>(
+  component: new () => T,
+  o: { order?: Order; query?: Record<string, string> } = {},
+) {
+  const current = o.order ?? order();
+  const groupBuys = {
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: groupBuy(), products: [] }),
+    getMyGroupBuyOrder: vi.fn().mockResolvedValue(current),
+    updateMyPickup: vi
+      .fn()
+      .mockResolvedValue(
+        order({ pickup: { type: PickupType.HOME, address: '台北市' }, pickupNote: '黑貓宅急便' }),
+      ),
+    cancelOrder: vi.fn().mockResolvedValue(undefined),
+    addMyPayment: vi.fn().mockResolvedValue(current),
+    updateMyPayment: vi.fn().mockResolvedValue(current),
+    deleteMyPayment: vi.fn().mockResolvedValue(order({ payments: [] })),
+  };
+  const query = new BehaviorSubject(convertToParamMap(o.query ?? {}));
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: GroupBuyService, useValue: groupBuys },
+      {
+        provide: AuthService,
+        useValue: {
+          whenReady: () => Promise.resolve(),
+          isAuthenticated: () => true,
+          user: () => ({ id: 'u1' }),
+        },
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: { paramMap: of(convertToParamMap({ id: 'g1' })), queryParamMap: query },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(component);
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  await settle();
+  const el = fixture.nativeElement as HTMLElement;
+  const button = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
+    );
+  return { el, groupBuys, navigate, settle, button, query };
+}
+
+afterEach(() => {
+  document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+});
+
+describe('MyOrderPageComponent', () => {
+  it('shows the items, the amounts and the payment records as the server sent them', async () => {
+    const t = await setup(MyOrderPageComponent);
+    expect(t.el.textContent).toContain('商品 · 2 件');
+    expect(t.el.textContent).toContain('NT$300 × 2');
+    expect(t.el.querySelector('[data-alert="due"]')?.textContent).toContain('應付 NT$600');
+    expect(t.el.querySelector('[data-testid="difference"]')?.textContent).toContain('NT$600');
+    const rows = [...t.el.querySelectorAll('[data-testid="payment"]')];
+    expect(rows).toHaveLength(3);
+    expect(rows[0].textContent).toContain('待確認');
+    expect(rows[1].textContent).toContain('退回原因：沒收到現金');
+    expect(rows[2].textContent).toContain('已確認');
+    // Only the pending one can be changed.
+    expect(t.el.querySelectorAll('[data-testid="payment"] button')).toHaveLength(1);
+    expect(t.el.textContent).toContain('轉帳帳號：0123-456-789');
+  });
+
+  it('offers choosing the pickup before arrival, without the loud prompt', async () => {
+    const t = await setup(MyOrderPageComponent);
+    expect(t.el.querySelector('[data-testid="pickup-line"]')?.textContent).toContain('還沒選');
+    expect(t.el.querySelector('[data-alert="pickup"]')).toBeNull();
+    must(t.button('選取貨方式')).click();
+    expect(t.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { pickup: 'choose' } }),
+    );
+  });
+
+  it('prompts loudly once something arrived and no pickup is chosen', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({
+        needsPickupChoice: true,
+        items: [
+          {
+            specId: 'mask',
+            productName: '面膜',
+            quantity: 2,
+            status: OrderItemStatus.ARRIVED_DOMESTIC,
+          },
+        ],
+      }),
+    });
+    expect(t.el.querySelector('[data-alert="pickup"]')?.textContent).toContain(
+      '你有 2 件商品已到國內',
+    );
+  });
+
+  it('saves the chosen pickup and shows it with its note', async () => {
+    const t = await setup(MyOrderPageComponent, { query: { pickup: 'choose' } });
+    const options = [...t.el.querySelectorAll('label.option')];
+    expect(options[0].textContent).toContain('面交（限雙北）');
+    expect(options[1].textContent).toContain('黑貓宅急便');
+    options[1].querySelector('input')?.click();
+    await t.settle();
+    const fill = (field: string, value: string) => {
+      const input = must(t.el.querySelector<HTMLInputElement>(`[data-field="${field}"]`));
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    fill('address', '台北市');
+    fill('recipientName', '王小明');
+    fill('recipientPhone', '0912');
+    await t.settle();
+    must(t.button('儲存取貨方式')).click();
+    await t.settle();
+    expect(t.groupBuys.updateMyPickup).toHaveBeenCalledWith(
+      'o1',
+      { type: PickupType.HOME, address: '台北市', recipientName: '王小明', recipientPhone: '0912' },
+      false,
+    );
+    t.query.next(convertToParamMap({}));
+    await t.settle();
+    const line = t.el.querySelector('[data-testid="pickup-line"]')?.textContent ?? '';
+    expect(line.replace(/\s+/g, ' ').trim()).toBe('宅配 · 台北市 （黑貓宅急便）');
+  });
+
+  it('does not save a pickup with empty required fields', async () => {
+    const t = await setup(MyOrderPageComponent, { query: { pickup: 'choose' } });
+    t.el.querySelectorAll<HTMLInputElement>('label.option input')[1].click();
+    await t.settle();
+    must(t.button('儲存取貨方式')).click();
+    await t.settle();
+    expect(t.groupBuys.updateMyPickup).not.toHaveBeenCalled();
+    expect(t.el.textContent).toContain('請填寫地址');
+  });
+
+  it('cancels only after confirming', async () => {
+    const t = await setup(MyOrderPageComponent);
+    must(t.button('取消訂單')).click();
+    await t.settle();
+    expect(document.body.textContent).toContain('取消這張訂單？');
+    expect(t.groupBuys.cancelOrder).not.toHaveBeenCalled();
+    const confirm = [
+      ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+    ].find((b) => b.textContent?.trim() === '取消訂單');
+    must(confirm).click();
+    await t.settle();
+    expect(t.groupBuys.cancelOrder).toHaveBeenCalledWith('o1');
+    expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1']);
+  });
+
+  it('hides 修改訂單 and 取消訂單 when the server says no, and says why', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ canEditItems: false, canCancel: false }),
+    });
+    expect(t.button('取消訂單')).toBeUndefined();
+    expect(t.el.textContent).not.toContain('修改訂單');
+    expect(t.el.textContent).toContain('無法修改或取消訂單；要調整請聯絡主辦人（小安）');
+  });
+
+  it('offers 修改訂單 without 取消訂單 when only editing is allowed', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ canEditItems: true, canCancel: false }),
+    });
+    expect(t.el.textContent).toContain('修改訂單');
+    expect(t.button('取消訂單')).toBeUndefined();
+  });
+
+  it('deletes a pending payment after confirming', async () => {
+    const t = await setup(MyOrderPageComponent);
+    must(t.button('刪除 轉帳 · 後五碼 40217 NT$500')).click();
+    await t.settle();
+    const confirm = [
+      ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+    ].find((b) => b.textContent?.trim() === '刪除');
+    must(confirm).click();
+    await t.settle();
+    expect(t.groupBuys.deleteMyPayment).toHaveBeenCalledWith('p1');
+    expect(t.el.querySelectorAll('[data-testid="payment"]')).toHaveLength(0);
+  });
+});
+
+describe('PayPageComponent', () => {
+  it('starts from the last digits and what is due, and sends a new record', async () => {
+    const t = await setup(PayPageComponent);
+    const value = (f: string) =>
+      must(t.el.querySelector<HTMLInputElement>(`[data-field="${f}"]`)).value;
+    expect(value('accountLast5')).toBe('40217');
+    expect(value('amount')).toBe('600');
+    expect(t.el.textContent).toContain('目前應補 NT$600');
+    must(t.button('送出，等待確認')).click();
+    await t.settle();
+    expect(t.groupBuys.addMyPayment).toHaveBeenCalledWith(
+      'o1',
+      expect.objectContaining({
+        method: PaymentMethod.TRANSFER,
+        accountLast5: '40217',
+        amount: 600n,
+      }),
+    );
+    expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1', 'order']);
+  });
+
+  it('blocks a bad transfer and shows the error under the field', async () => {
+    const t = await setup(PayPageComponent);
+    const last5 = must(t.el.querySelector<HTMLInputElement>('[data-field="accountLast5"]'));
+    last5.value = '123';
+    last5.dispatchEvent(new Event('input'));
+    must(t.button('送出，等待確認')).click();
+    await t.settle();
+    expect(t.groupBuys.addMyPayment).not.toHaveBeenCalled();
+    expect(t.el.textContent).toContain('後五碼是五個數字');
+  });
+
+  it('changes a pending record, and refuses one that is not pending', async () => {
+    const t = await setup(PayPageComponent, { query: { edit: 'p1' } });
+    expect(must(t.el.querySelector<HTMLInputElement>('[data-field="amount"]')).value).toBe('500');
+    must(t.button('儲存修改')).click();
+    await t.settle();
+    expect(t.groupBuys.updateMyPayment).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ amount: 500n }),
+    );
+
+    TestBed.resetTestingModule();
+    const r = await setup(PayPageComponent, { query: { edit: 'p3' } });
+    expect(r.el.textContent).toContain('這筆付款紀錄已經不能修改');
+  });
+});

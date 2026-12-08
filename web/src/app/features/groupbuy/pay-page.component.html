@@ -1,0 +1,121 @@
+<app-order-step
+  [title]="gb()?.settings?.title ?? '回報付款'"
+  backLabel="我的訂單"
+  [backLink]="'/g/' + id() + '/order'"
+  [footer]="ready() && !!order() && !gone()"
+>
+  @if (ready() && order()) {
+    <span stepTags class="tags">
+      @for (t of tags(); track t.label) {
+        <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+      }
+    </span>
+  }
+
+  @if (shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (shop.loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (!ready()) {
+    <ui-skeleton [rows]="3" />
+  } @else if (!order()) {
+    <ui-empty message="你在這一團還沒有訂單">
+      <a uiButton="secondary" [routerLink]="['/g', id()]">去選商品</a>
+    </ui-empty>
+  } @else if (gone()) {
+    <ui-empty message="這筆付款紀錄已經不能修改">
+      <a uiButton="secondary" [routerLink]="['/g', id(), 'order']">回到我的訂單</a>
+    </ui-empty>
+  } @else {
+    <form class="card" [formGroup]="form" (ngSubmit)="send()" novalidate>
+      <div class="title">
+        <h2 class="h2">{{ editId() ? '修改付款紀錄' : '回報付款' }}</h2>
+        @if (due()) {
+          <span class="due">{{ due() }}</span>
+        }
+      </div>
+
+      @if (segments().length > 1) {
+        <div class="group" data-field="method" tabindex="-1">
+          <span class="label">付款方式</span>
+          <ui-segmented
+            label="付款方式"
+            [stretch]="true"
+            [options]="segments()"
+            [value]="methodKey()"
+            (valueChange)="setMethod($event)"
+          />
+        </div>
+      } @else if (segments().length === 1) {
+        <p class="label">付款方式：{{ segments()[0].label }}</p>
+      }
+      @if (error('method'); as e) {
+        <span class="error" role="alert">{{ e }}</span>
+      }
+
+      @if (transfer() && transferNote()) {
+        <div class="transfer">
+          <span class="label">主辦人的轉帳說明</span>
+          <p class="transfer__text">{{ transferNote() }}</p>
+        </div>
+      }
+
+      <div class="row" [class.row--one]="!transfer()">
+        @if (transfer()) {
+          <ui-field label="你的轉帳帳號後五碼" [error]="error('accountLast5')">
+            <input
+              uiInput
+              type="text"
+              inputmode="numeric"
+              maxlength="5"
+              autocomplete="off"
+              formControlName="accountLast5"
+              data-field="accountLast5"
+              (blur)="leave('accountLast5')"
+            />
+          </ui-field>
+        }
+        <ui-field label="金額（NT$）" [error]="error('amount')">
+          <input
+            uiInput
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            formControlName="amount"
+            data-field="amount"
+            (blur)="leave('amount')"
+          />
+        </ui-field>
+      </div>
+      <ui-field label="付款時間" [error]="error('paidAt')">
+        <input
+          uiInput
+          type="datetime-local"
+          [max]="maxTime()"
+          formControlName="paidAt"
+          data-field="paidAt"
+          (blur)="leave('paidAt')"
+        />
+      </ui-field>
+      <p class="hint">
+        後五碼會帶入上一筆用過的。金額預填為目前的應補金額，可修改；分次付款請每次回報一筆。送出後等主辦人確認。
+      </p>
+    </form>
+  }
+
+  <div stepFooter>
+    @if (failure()) {
+      <p class="failure" role="alert">{{ failure() }}</p>
+    }
+    <button
+      uiButton="primary"
+      size="page"
+      type="button"
+      class="go"
+      [submitting]="sending()"
+      (click)="send()"
+    >
+      {{ editId() ? '儲存修改' : '送出，等待確認' }}
+    </button>
+  </div>
+</app-order-step>

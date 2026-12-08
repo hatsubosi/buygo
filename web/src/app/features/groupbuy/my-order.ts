@@ -1,0 +1,385 @@
+import {
+  LifecycleStatus,
+  PaymentMethod,
+  PaymentRecordStatus,
+  PaymentStatus,
+  type Payment,
+} from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  OrderItemStatus,
+  PaymentTiming,
+  PickupTiming,
+  PickupType,
+  type GroupBuy,
+  type Order,
+  type OrderItem,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
+import type { UiTagTone } from '../../shared/ui/tag/tag';
+import { formatTaipeiShortDate } from '../../shared/utils/taipei-time';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { PICKUP_LABELS, optionOf, pickupLine, recipientLine } from './checkout';
+
+// Everything shown here comes from the server's Order: amounts, the payment
+// status, the difference and what may be changed (A-18). Nothing is added up.
+
+const ITEM_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+  [OrderItemStatus.UNORDERED]: { label: '未下單', tone: 'neutral' },
+  [OrderItemStatus.ORDERED]: { label: '下單完成', tone: 'selected' },
+  [OrderItemStatus.ARRIVED_OVERSEAS]: { label: '海外抵達', tone: 'selected' },
+  [OrderItemStatus.SHIPPED_OVERSEAS]: { label: '海外發送', tone: 'selected' },
+  [OrderItemStatus.ARRIVED_DOMESTIC]: { label: '國內抵達', tone: 'warn' },
+  [OrderItemStatus.DELIVERED]: { label: '發送完成', tone: 'sunken' },
+  [OrderItemStatus.FAILED]: { label: '失敗', tone: 'danger' },
+};
+
+const PAYMENT_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+  [PaymentStatus.UNPAID]: { label: '尚未付款', tone: 'neutral' },
+  [PaymentStatus.PARTIAL]: { label: '部分付款', tone: 'warn' },
+  [PaymentStatus.PAID]: { label: '已付清', tone: 'selected' },
+  [PaymentStatus.OVERPAID]: { label: '溢付', tone: 'info' },
+};
+
+const RECORD_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+  [PaymentRecordStatus.PENDING]: { label: '待確認', tone: 'warn' },
+  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'selected' },
+  [PaymentRecordStatus.REJECTED]: { label: '已退回', tone: 'danger' },
+};
+
+const GROUP_BUY_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+  [LifecycleStatus.DRAFT]: { label: '草稿', tone: 'neutral' },
+  [LifecycleStatus.OPEN]: { label: '開放中', tone: 'selected' },
+  [LifecycleStatus.CLOSED]: { label: '已截止', tone: 'sunken' },
+  [LifecycleStatus.ARCHIVED]: { label: '已封存', tone: 'neutral' },
+};
+
+export const PAYMENT_METHOD_LABELS: Record<number, string> = {
+  [PaymentMethod.CASH]: '現金',
+  [PaymentMethod.TRANSFER]: '轉帳',
+};
+
+export interface Tag {
+  label: string;
+  tone: UiTagTone;
+}
+
+/** The tags under the title: the group buy's status and the order's payment status. */
+export function headerTags(gb: GroupBuy, order: Order): Tag[] {
+  const tags: Tag[] = [];
+  const g = GROUP_BUY_STATUS[gb.effectiveStatus];
+  if (g) tags.push(g);
+  const p = PAYMENT_STATUS[order.summary?.status ?? PaymentStatus.UNSPECIFIED];
+  if (p) tags.push(p);
+  return tags;
+}
+
+export interface ItemRow {
+  specId: string;
+  name: string;
+  /** Quantity over the non-failed items. */
+  quantity: number;
+  /** NT$320 × 2, when every item of the spec has the same pinned price. */
+  priceLine: string;
+  /** One tag per status, with its quantity when there are several. */
+  tags: Tag[];
+}
+
+/** The items merged per spec, in order of first appearance (3-11 明細依規格合併). */
+export function itemRows(items: readonly OrderItem[]): ItemRow[] {
+  const bySpec = new Map<string, OrderItem[]>();
+  for (const item of items) {
+    const list = bySpec.get(item.specId);
+    if (list) list.push(item);
+    else bySpec.set(item.specId, [item]);
+  }
+  return [...bySpec.entries()].map(([specId, list]) => {
+    const first = list[0];
+    const live = list.filter((i) => i.status !== OrderItemStatus.FAILED);
+    const quantity = live.reduce((n, i) => n + i.quantity, 0);
+    const counts = new Map<OrderItemStatus, number>();
+    for (const i of list) counts.set(i.status, (counts.get(i.status) ?? 0) + i.quantity);
+    const statuses = [...counts.entries()].sort(([a], [b]) => b - a);
+    const tags = statuses.map(([status, n]) => {
+      const s = ITEM_STATUS[status] ?? { label: '', tone: 'neutral' as const };
+      return { label: statuses.length > 1 ? `${s.label} ${n}` : s.label, tone: s.tone };
+    });
+    const prices = new Set(live.map((i) => i.unitPrice));
+    const price = prices.size === 1 ? [...prices][0] : undefined;
+    const shown = live.length > 0 ? quantity : list.reduce((n, i) => n + i.quantity, 0);
+    return {
+      specId,
+      name: first.specName ? `${first.productName}・${first.specName}` : first.productName,
+      quantity: shown,
+      priceLine: price !== undefined ? `${formatTwd(price)} × ${quantity}` : '',
+      tags,
+    };
+  });
+}
+
+/** Pieces on the order, failed ones left out. */
+export function itemCount(items: readonly OrderItem[]): number {
+  return items
+    .filter((i) => i.status !== OrderItemStatus.FAILED)
+    .reduce((n, i) => n + i.quantity, 0);
+}
+
+/** Pieces that arrived in Taiwan and are waiting to be sent. */
+export function arrivedCount(items: readonly OrderItem[]): number {
+  return items
+    .filter((i) => i.status === OrderItemStatus.ARRIVED_DOMESTIC)
+    .reduce((n, i) => n + i.quantity, 0);
+}
+
+/** Pieces not yet in Taiwan (ordered or on the way), failed ones left out. */
+export function onTheWayCount(items: readonly OrderItem[]): number {
+  return items
+    .filter(
+      (i) =>
+        i.status !== OrderItemStatus.FAILED &&
+        i.status !== OrderItemStatus.ARRIVED_DOMESTIC &&
+        i.status !== OrderItemStatus.DELIVERED,
+    )
+    .reduce((n, i) => n + i.quantity, 0);
+}
+
+export interface AmountRow {
+  label: string;
+  /** A second line under the label, e.g. the pickup not chosen yet. */
+  sub?: string;
+  value: string;
+}
+
+/** A signed amount without the currency: 85, -50. */
+function plain(amount: bigint): string {
+  return amount < 0n ? `-${groupDigits((-amount).toString())}` : groupDigits(amount.toString());
+}
+
+/** The lines that make up what is payable, as the server sent them (PY-01). */
+export function amountRows(order: Order): AmountRow[] {
+  const rows: AmountRow[] = [{ label: '商品', value: plain(order.goodsAmount) }];
+  const type = order.pickup?.type ?? PickupType.UNSPECIFIED;
+  if (type === PickupType.UNSPECIFIED) {
+    rows.push({ label: '運費', sub: '選好取貨方式後才會算進來', value: '0' });
+  } else {
+    rows.push({ label: `${PICKUP_LABELS[type] ?? ''}運費`, value: plain(order.shippingFee) });
+  }
+  for (const c of order.costShares) rows.push({ label: c.costName, value: plain(c.amount) });
+  for (const a of order.adjustments) rows.push({ label: a.label, value: plain(a.amount) });
+  return rows;
+}
+
+export interface Balance {
+  payable: string;
+  confirmed: string;
+  /** Empty when nothing is waiting for the organizer. */
+  pending: string;
+  /** 應補 NT$85 / 應退 NT$50 / 已付清; tone says how loud. */
+  difference: { label: string; value: string; tone: 'warn' | 'info' | 'plain' };
+}
+
+export function balance(order: Order): Balance {
+  const s = order.summary;
+  const diff = s?.difference ?? 0n;
+  const difference =
+    diff > 0n
+      ? { label: '應補', value: formatTwd(diff), tone: 'warn' as const }
+      : diff < 0n
+        ? { label: '應退', value: formatTwd(-diff), tone: 'info' as const }
+        : { label: '差額', value: '已付清', tone: 'plain' as const };
+  return {
+    payable: formatTwd(s?.payable ?? 0n),
+    confirmed: formatTwd(s?.confirmedAmount ?? 0n),
+    pending: s && s.pendingAmount > 0n ? formatTwd(s.pendingAmount) : '',
+    difference,
+  };
+}
+
+export type AlertKind = 'pickup' | 'store' | 'due' | 'refund' | 'timing';
+
+export interface OrderAlert {
+  kind: AlertKind;
+  eyebrow: string;
+  title: string;
+  text: string;
+  tone: 'accent' | 'warn' | 'info';
+}
+
+function anyItem(order: Order, statuses: OrderItemStatus[]): boolean {
+  return order.items.some((i) => statuses.includes(i.status));
+}
+
+/** The convenience-store link that applies, when the member still has to fill it in (A-18). */
+export function storeToFill(order: Order): string {
+  const done = !!order.pickupExternalDoneAt;
+  return order.pickup?.type === PickupType.STORE && order.pickupExternalUrl && !done
+    ? order.pickupExternalUrl
+    : '';
+}
+
+/**
+ * The prompts at the top of the order page (3-11), most urgent first: choose
+ * the pickup, fill in the convenience-store system, pay what is due (A-15:
+ * when the group buy collects at ordering, or something arrived), the
+ * refund owed, and a payment timing changed after ordering.
+ */
+export function orderAlerts(order: Order): OrderAlert[] {
+  const out: OrderAlert[] = [];
+  if (order.needsPickupChoice) {
+    const arrived = arrivedCount(order.items);
+    out.push(
+      arrived > 0
+        ? {
+            kind: 'pickup',
+            eyebrow: '貨到台灣了',
+            title: '請選擇取貨方式',
+            text: `你有 ${arrived} 件商品已到國內，選好之後主辦人才能出貨。`,
+            tone: 'accent',
+          }
+        : {
+            kind: 'pickup',
+            eyebrow: '還沒選取貨方式',
+            title: '請選擇取貨方式',
+            text: '選好之後主辦人才能出貨。',
+            tone: 'accent',
+          },
+    );
+  }
+  if (storeToFill(order)) {
+    out.push({
+      kind: 'store',
+      eyebrow: '店到店',
+      title: '請到超商系統填寫',
+      text: '在超商系統選門市、填收件人，填好後回到這裡告訴主辦人。',
+      tone: 'accent',
+    });
+  }
+  const diff = order.summary?.difference ?? 0n;
+  const collectNow =
+    order.paymentTiming !== PaymentTiming.AT_DELIVERY ||
+    anyItem(order, [OrderItemStatus.ARRIVED_DOMESTIC, OrderItemStatus.DELIVERED]);
+  if (diff > 0n && collectNow) {
+    const none = (order.summary?.confirmedAmount ?? 0n) === 0n;
+    out.push({
+      kind: 'due',
+      eyebrow: none ? '需要付款' : '需要補款',
+      title: `${none ? '應付' : '應補'} ${formatTwd(diff)}`,
+      text: '',
+      tone: 'warn',
+    });
+  }
+  if (diff < 0n) {
+    out.push({
+      kind: 'refund',
+      eyebrow: '溢付',
+      title: `主辦人應退你 ${formatTwd(-diff)}`,
+      text: '主辦人會和你聯絡退款的方式。',
+      tone: 'info',
+    });
+  }
+  if (order.paymentTimingChanged) {
+    out.push({
+      kind: 'timing',
+      eyebrow: '收款時機改了',
+      title:
+        order.paymentTiming === PaymentTiming.AT_DELIVERY ? '改成出貨時才收款' : '改成訂時先收款',
+      text:
+        order.paymentTiming === PaymentTiming.AT_DELIVERY
+          ? '主辦人改了收款時機：出貨前訂單頁會顯示應付多少，到時再付。'
+          : '主辦人改了收款時機：請先付款並回報，主辦人收到款才會向官方下單。',
+      tone: 'warn',
+    });
+  }
+  return out;
+}
+
+/** Whether the group buy lets the member choose the pickup on this page (PK-04). */
+export function choosesLater(gb: GroupBuy): boolean {
+  return gb.settings?.pickupTiming === PickupTiming.AT_ARRIVAL;
+}
+
+/** Whether the pickup may still be changed by the member (PK-06: nothing delivered yet). */
+export function pickupChangeable(order: Order): boolean {
+  return !anyItem(order, [OrderItemStatus.DELIVERED]);
+}
+
+export interface PickupView {
+  /** 店到店 · 7-ELEVEN 松江門市, or 還沒選. */
+  line: string;
+  /** The organizer's current note on that option (Order.pickup_note). */
+  note: string;
+  recipient: string;
+  /** 已在超商系統填好 when reported. */
+  storeDone: boolean;
+}
+
+export function pickupView(gb: GroupBuy, order: Order): PickupView {
+  const p = order.pickup;
+  if (!p || p.type === PickupType.UNSPECIFIED) {
+    return { line: '還沒選', note: '', recipient: '', storeDone: false };
+  }
+  const draft = {
+    type: p.type,
+    storeBrand: p.storeBrand,
+    storeName: p.storeName,
+    recipientName: p.recipientName,
+    recipientPhone: p.recipientPhone,
+    address: p.address,
+  };
+  return {
+    line: optionOf(gb, p.type) ? pickupLine(gb, draft) : (PICKUP_LABELS[p.type] ?? ''),
+    note: order.pickupNote,
+    recipient: recipientLine(gb, draft),
+    storeDone: !!order.pickupExternalDoneAt,
+  };
+}
+
+export interface PaymentRow {
+  id: string;
+  /** 轉帳 · 後五碼 40217 / 現金 / 主辦人代記 · 現金 */
+  title: string;
+  /** 11/08 21:30 */
+  when: string;
+  amount: string;
+  tag: Tag;
+  rejectReason: string;
+  /** The member may edit and delete it (PY-04: own, pending). */
+  editable: boolean;
+}
+
+export function paymentRows(payments: readonly Payment[], now: Date): PaymentRow[] {
+  return payments.map((p) => {
+    const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
+    const base =
+      p.method === PaymentMethod.TRANSFER && p.accountLast5
+        ? `${method} · 後五碼 ${p.accountLast5}`
+        : method;
+    const when = p.paidAt ? timestampDate(p.paidAt) : undefined;
+    return {
+      id: p.id,
+      title: p.recordedByManager ? `主辦人代記 · ${base}` : base,
+      when: when ? `${formatTaipeiShortDate(when, now)} ${taipeiTime(when)}` : '',
+      amount: formatTwd(p.amount),
+      tag: RECORD_STATUS[p.status] ?? { label: '', tone: 'neutral' },
+      rejectReason: p.status === PaymentRecordStatus.REJECTED ? p.rejectReason : '',
+      editable: p.status === PaymentRecordStatus.PENDING && !p.recordedByManager,
+    };
+  });
+}
+
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Taipei',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+function taipeiTime(date: Date): string {
+  return timeFormat.format(date);
+}
+
+/** The sentence under the actions when the member can neither edit nor cancel. */
+export function lockedNote(gb: GroupBuy): string {
+  const who = gb.creator?.displayName ? `（${gb.creator.displayName}）` : '';
+  const why = gb.effectiveStatus === LifecycleStatus.OPEN ? '' : '已截止，';
+  return `${why}無法修改或取消訂單；要調整請聯絡主辦人${who}。`;
+}

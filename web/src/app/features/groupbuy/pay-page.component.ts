@@ -1,0 +1,215 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { combineLatest } from 'rxjs';
+
+import { PaymentMethod, PaymentRecordStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { formatTwd } from '../../core/groupbuy/money-format';
+import { orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiButton } from '../../shared/ui/button/button';
+import { UiField, UiInput } from '../../shared/ui/field/field';
+import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
+import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
+import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiTag } from '../../shared/ui/tag/tag';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { toTaipeiInput } from '../../shared/utils/taipei-time';
+import { PAYMENT_METHOD_LABELS, headerTags } from './my-order';
+import { OrderStepComponent } from './order-step';
+import {
+  acceptedMethods,
+  editPayment,
+  newPayment,
+  paymentErrors,
+  toMyPayment,
+  type PaymentDraft,
+  type PaymentField,
+} from './payment-form';
+import { GroupBuyShop } from './shop.store';
+
+type MethodKey = 'transfer' | 'cash';
+
+const KEY_OF: Record<number, MethodKey> = {
+  [PaymentMethod.TRANSFER]: 'transfer',
+  [PaymentMethod.CASH]: 'cash',
+};
+
+const FIELD_ORDER: PaymentField[] = ['method', 'accountLast5', 'amount', 'paidAt'];
+
+/**
+ * /g/:id/order/pay (canvas AddPayment): reports a payment, or with
+ * `?edit=<paymentId>` changes a pending one (PY-04). The last five digits
+ * come from the member's previous transfer and the amount from what is
+ * still due; the server checks everything again (PY-05).
+ */
+@Component({
+  selector: 'app-pay-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    OrderStepComponent,
+    UiButton,
+    UiField,
+    UiInput,
+    UiSegmented,
+    UiSkeleton,
+    UiEmpty,
+    UiLoadError,
+    UiNotFound,
+    UiTag,
+  ],
+  templateUrl: './pay-page.component.html',
+  styleUrl: './pay-page.component.css',
+})
+export class PayPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly toast = inject(UiToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly shop = inject(GroupBuyShop);
+
+  protected readonly id = signal('');
+  /** The pending record being changed; empty for a new report. */
+  protected readonly editId = signal('');
+  protected readonly ready = signal(false);
+  /** The record asked for cannot be changed any more. */
+  protected readonly gone = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly failure = signal('');
+
+  protected readonly gb = this.shop.groupBuy;
+  protected readonly order = this.shop.order;
+
+  protected readonly form = new FormGroup({
+    method: new FormControl<PaymentMethod>(PaymentMethod.UNSPECIFIED, { nonNullable: true }),
+    accountLast5: new FormControl('', { nonNullable: true }),
+    amount: new FormControl('', { nonNullable: true }),
+    paidAt: new FormControl('', { nonNullable: true }),
+  });
+  private readonly value = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
+  });
+  private readonly draft = computed<PaymentDraft>(() => ({
+    ...this.form.getRawValue(),
+    ...this.value(),
+  }));
+  private readonly touched = signal<ReadonlySet<PaymentField>>(new Set());
+  private readonly submitted = signal(false);
+
+  protected readonly tags = computed(() => {
+    const gb = this.gb();
+    const order = this.order();
+    return gb && order ? headerTags(gb, order) : [];
+  });
+  protected readonly accepted = computed(() => {
+    const gb = this.gb();
+    return gb ? acceptedMethods(gb) : [];
+  });
+  protected readonly segments = computed<UiSegment<MethodKey>[]>(() =>
+    this.accepted().map((m) => ({ value: KEY_OF[m], label: PAYMENT_METHOD_LABELS[m] ?? '' })),
+  );
+  protected readonly methodKey = computed<MethodKey>(
+    () => KEY_OF[this.draft().method] ?? 'transfer',
+  );
+  protected readonly transfer = computed(() => this.draft().method === PaymentMethod.TRANSFER);
+  protected readonly transferNote = computed(() =>
+    (this.gb()?.settings?.payment?.transferInstructions ?? '').trim(),
+  );
+  /** 目前應補 NT$85, from the server's difference. */
+  protected readonly due = computed(() => {
+    const diff = this.order()?.summary?.difference ?? 0n;
+    return diff > 0n ? `目前應補 ${formatTwd(diff)}` : '';
+  });
+  protected readonly maxTime = signal(toTaipeiInput(new Date()));
+  private readonly errors = computed(() =>
+    paymentErrors(this.draft(), this.accepted(), new Date()),
+  );
+
+  constructor() {
+    combineLatest([this.route.paramMap, this.route.queryParamMap])
+      .pipe(takeUntilDestroyed())
+      .subscribe(([params, query]) => {
+        this.id.set(params.get('id') ?? '');
+        this.editId.set(query.get('edit') ?? '');
+        void this.load();
+      });
+  }
+
+  protected async load(): Promise<void> {
+    this.ready.set(false);
+    this.gone.set(false);
+    await this.shop.load(this.id());
+    const gb = this.gb();
+    const order = this.order();
+    if (!gb || gb.id !== this.id()) return;
+    if (order) {
+      const now = new Date();
+      this.maxTime.set(toTaipeiInput(now));
+      if (this.editId()) {
+        const p = order.payments.find((x) => x.id === this.editId());
+        if (p && p.status === PaymentRecordStatus.PENDING && !p.recordedByManager) {
+          this.form.setValue(editPayment(p));
+        } else {
+          this.gone.set(true);
+        }
+      } else {
+        this.form.setValue(newPayment(gb, order, now));
+      }
+    }
+    this.ready.set(true);
+  }
+
+  protected setMethod(key: MethodKey | undefined): void {
+    this.form.controls.method.setValue(
+      key === 'cash' ? PaymentMethod.CASH : PaymentMethod.TRANSFER,
+    );
+  }
+
+  protected leave(field: PaymentField): void {
+    this.touched.update((s) => new Set(s).add(field));
+  }
+
+  protected error(field: PaymentField): string {
+    const shown = this.submitted() || this.touched().has(field);
+    return shown ? (this.errors()[field] ?? '') : '';
+  }
+
+  protected async send(): Promise<void> {
+    const order = this.order();
+    if (!order || this.sending()) return;
+    this.submitted.set(true);
+    this.failure.set('');
+    const first = FIELD_ORDER.find((f) => this.errors()[f]);
+    if (first) {
+      setTimeout(() => {
+        this.host.nativeElement.querySelector<HTMLElement>(`[data-field="${first}"]`)?.focus();
+      });
+      return;
+    }
+    this.sending.set(true);
+    try {
+      const payment = toMyPayment(this.draft());
+      const saved = this.editId()
+        ? await this.groupBuys.updateMyPayment(this.editId(), payment)
+        : await this.groupBuys.addMyPayment(order.id, payment);
+      this.shop.setOrder(saved);
+      this.toast.show(this.editId() ? '已儲存付款紀錄' : '已送出付款紀錄');
+      await this.router.navigate(['/g', this.id(), 'order']);
+    } catch (err) {
+      this.failure.set(orderErrorMessage(err));
+    } finally {
+      this.sending.set(false);
+    }
+  }
+}
