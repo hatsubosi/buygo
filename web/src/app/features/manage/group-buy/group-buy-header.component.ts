@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { GroupBuy } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { UiIcon } from '../../../shared/ui/icon/icon';
@@ -25,6 +38,7 @@ const TABS = [
   selector: 'app-group-buy-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive, UiIcon, UiTag],
+  host: { '(window:resize)': 'updateFade()' },
   template: `
     <a class="back" routerLink="/manage"><ui-icon name="arrow-left" />我經營的</a>
     <div class="head">
@@ -37,7 +51,13 @@ const TABS = [
         <span>{{ deadline() }}</span>
       </p>
     </div>
-    <nav class="tabs" aria-label="團購管理">
+    <nav
+      #tabBar
+      class="tabs"
+      aria-label="團購管理"
+      [class.more-right]="moreRight()"
+      (scroll)="updateFade()"
+    >
       @for (tab of tabs; track tab.path) {
         <a
           [routerLink]="['/manage/g', groupBuy().id, tab.path]"
@@ -107,6 +127,10 @@ const TABS = [
       text-decoration: none;
       white-space: nowrap;
     }
+    .tabs.more-right {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    }
     .tabs a:hover {
       color: var(--text);
     }
@@ -131,6 +155,40 @@ const TABS = [
 export class GroupBuyHeaderComponent {
   readonly groupBuy = input.required<GroupBuy>();
   protected readonly tabs = TABS;
+  private readonly tabBar = viewChild.required<ElementRef<HTMLElement>>('tabBar');
+  private readonly injector = inject(Injector);
+  /** True while tabs are hidden past the right edge of the bar. */
+  protected readonly moreRight = signal(false);
+
+  constructor() {
+    afterNextRender(() => this.revealActive(), { injector: this.injector });
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => afterNextRender(() => this.revealActive(), { injector: this.injector }));
+  }
+
+  /** Scrolls the bar horizontally (never the page) so the active tab is in view. */
+  private revealActive(): void {
+    const nav = this.tabBar().nativeElement;
+    const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (active) {
+      const bar = nav.getBoundingClientRect();
+      const link = active.getBoundingClientRect();
+      if (link.left < bar.left) nav.scrollLeft -= bar.left - link.left;
+      else if (link.right > bar.right) nav.scrollLeft += link.right - bar.right;
+    }
+    this.updateFade();
+  }
+
+  /** Shows the right-edge fade while the bar can still scroll right. */
+  protected updateFade(): void {
+    const nav = this.tabBar().nativeElement;
+    this.moreRight.set(nav.scrollWidth > nav.clientWidth + nav.scrollLeft + 1);
+  }
+
   protected readonly title = computed(() => this.groupBuy().settings?.title ?? '');
   protected readonly status = computed(() => groupBuyStatus(this.groupBuy().effectiveStatus));
   protected readonly deadline = computed(() => {
