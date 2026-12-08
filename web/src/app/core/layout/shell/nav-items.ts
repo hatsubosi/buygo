@@ -22,7 +22,7 @@ export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem
     { label: '我的訂單', link: '/user/dashboard', exact: false },
   ];
   if (user?.managesAnything) {
-    items.push({ label: '我經營的', link: '/manager', exact: false });
+    items.push({ label: '我經營的', link: '/manage', exact: false });
   }
   if (user?.role === UserRole.SYSADMIN) {
     items.push({ label: '系統管理', link: '/admin', exact: false });

@@ -22,7 +22,7 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
-      // The group buy pages are rebuilt from work item 2-10 (work item 2-3
+      // The group buy pages are rebuilt in work item 3-9 (work item 2-3
       // replaced the API they used).
       {
         path: 'groupbuy',
@@ -54,11 +54,21 @@ export const routes: Routes = [
         loadChildren: () => import('./features/event/event.routes').then((m) => m.EVENT_ROUTES),
       },
       {
-        path: 'manager',
-        loadChildren: () =>
-          import('./features/manager/manager.routes').then((m) => m.MANAGER_ROUTES),
+        path: 'manage',
+        loadChildren: () => import('./features/manage/manage.routes').then((m) => m.MANAGER_ROUTES),
         canActivate: [authGuard, managesAnythingGuard],
         ...RECHECK_ON_ROLE_CHANGE,
+      },
+      // The manager area used to live under the old manager path.
+      { path: 'manager', pathMatch: 'full', redirectTo: 'manage' },
+      {
+        path: 'manager/**',
+        redirectTo: ({ url }) =>
+          '/manage/' +
+          url
+            .slice(1)
+            .map((s) => s.path)
+            .join('/'),
       },
       { path: 'admin', pathMatch: 'full', redirectTo: 'admin/users' },
       {

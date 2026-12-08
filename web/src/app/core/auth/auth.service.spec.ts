@@ -271,7 +271,7 @@ describe('AuthService', () => {
     const routes: Routes = [
       { path: '', component: Blank },
       {
-        path: 'manager',
+        path: 'manage',
         component: Blank,
         canActivate: [managesAnythingGuard],
         ...RECHECK_ON_ROLE_CHANGE,
@@ -290,8 +290,8 @@ describe('AuthService', () => {
       getMe.mockResolvedValueOnce({ me: meWith(UserRole.USER, true) });
       const { auth, router } = setup(routes);
       await auth.init();
-      await router.navigateByUrl('/manager');
-      expect(router.url).toBe('/manager');
+      await router.navigateByUrl('/manage');
+      expect(router.url).toBe('/manage');
 
       getMe.mockResolvedValueOnce({ me: meWith(UserRole.USER, false) });
       await auth.refresh();

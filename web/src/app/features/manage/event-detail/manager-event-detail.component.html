@@ -6,7 +6,7 @@
       <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div class="mb-2 flex items-center gap-2">
-            <a routerLink="/manager" class="text-gray-400 hover:text-white">
+            <a routerLink="/manage" class="text-gray-400 hover:text-white">
               <span class="material-icons text-sm">arrow_back</span> Back
             </a>
           </div>
@@ -26,7 +26,7 @@
           <a [routerLink]="['/event', e.id]" target="_blank">
             <app-ui-btn variant="outline" icon="open_in_new">View Public Page</app-ui-btn>
           </a>
-          <a [routerLink]="['/manager/event', e.id, 'edit']">
+          <a [routerLink]="['/manage/event', e.id, 'edit']">
             <app-ui-btn variant="primary" icon="edit">Edit Event</app-ui-btn>
           </a>
           @if (e.status === 1) {
@@ -83,7 +83,7 @@
           <div class="rounded-xl border border-white/10 bg-white/5 p-6 h-full">
             <h2 class="mb-4 text-lg font-bold text-white">Quick Actions</h2>
             <div class="flex flex-col gap-3">
-              <a [routerLink]="['/manager/event', e.id, 'items']" class="w-full">
+              <a [routerLink]="['/manage/event', e.id, 'items']" class="w-full">
                 <app-ui-btn
                   class="w-full"
                   variant="outline"

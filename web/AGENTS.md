@@ -19,7 +19,7 @@ run from `web/`.
 - E2E: `npm run e2e` (Playwright, installed Chrome; needs the deploy stack and `npm start` running)
   - The `stack` project hits the stack on :8000; `dev`, `manual` and `flows` hit `ng serve`
     on :4200, whose proxy sends `/api` and `/auth` to a `go run` API on :8080, not the stack.
-    Start it with `BUYGO_DEV_LOGIN=true`, `BUYGO_SITE_ORIGIN=http://localhost:4200`, and for
+    Start it with `APP_ENV=development`, `BUYGO_DEV_LOGIN=true`, `BUYGO_SITE_ORIGIN=http://localhost:4200`, and for
     `manual/1-11` throwaway `BUYGO_{DISCORD,LINE,GOOGLE}_CLIENT_{ID,SECRET}` + `BUYGO_COOKIE_KEY`.
 
 ## Conventions

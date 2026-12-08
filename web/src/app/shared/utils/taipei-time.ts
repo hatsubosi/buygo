@@ -37,3 +37,22 @@ export function formatTaipeiDateTime(date: Date): string {
   const p = parts(date);
   return `${p.year}/${p.month}/${p.day} ${p.hour}:${p.minute}`;
 }
+
+const weekdayFormat = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'short' });
+const WEEKDAYS: Record<string, string> = {
+  Sun: '日',
+  Mon: '一',
+  Tue: '二',
+  Wed: '三',
+  Thu: '四',
+  Fri: '五',
+  Sat: '六',
+};
+
+/** 11/30（一）23:59, with the year (2027/01/05（二）23:59) when it is not `now`'s (Taipei) year. */
+export function formatTaipeiDeadline(date: Date, now: Date): string {
+  const p = parts(date);
+  const day = formatTaipeiShortDate(date, now);
+  const weekday = WEEKDAYS[weekdayFormat.format(date)] ?? '';
+  return `${day}（${weekday}）${p.hour}:${p.minute}`;
+}

@@ -5,7 +5,7 @@
       <div>
         <div class="mb-2 flex items-center gap-2">
           <a
-            [routerLink]="isEditMode() && eventId() ? ['/manager/event', eventId()] : ['/manager']"
+            [routerLink]="isEditMode() && eventId() ? ['/manage/event', eventId()] : ['/manage']"
             class="text-gray-400 hover:text-white"
           >
             <span class="material-icons text-sm">arrow_back</span> Cancel
@@ -297,7 +297,7 @@
 
       <!-- Actions -->
       <div class="flex justify-end gap-3 pt-6 border-t border-white/10">
-        <a [routerLink]="isEditMode() && eventId() ? ['/manager/event', eventId()] : ['/manager']">
+        <a [routerLink]="isEditMode() && eventId() ? ['/manage/event', eventId()] : ['/manage']">
           <app-ui-btn variant="ghost" type="button">Cancel</app-ui-btn>
         </a>
         <app-ui-btn

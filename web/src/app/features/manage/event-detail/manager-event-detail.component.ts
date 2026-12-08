@@ -73,7 +73,7 @@ export class ManagerEventDetailComponent {
         const isManager = e.managers.some((m) => m.id === user.id);
 
         if (!isCreator && !isManager) {
-          this.router.navigate(['/manager']);
+          this.router.navigate(['/manage']);
         }
       }
     });

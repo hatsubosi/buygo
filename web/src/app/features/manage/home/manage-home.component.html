@@ -1,0 +1,128 @@
+<div class="page">
+  <div class="head">
+    <h1>我經營的</h1>
+    @if (canCreate()) {
+      <div class="actions">
+        <a uiButton="secondary" routerLink="/manage/event/create">開新活動</a>
+        <a uiButton="primary" routerLink="/manage/g/new">開新團購</a>
+      </div>
+    }
+  </div>
+
+  <h2>團購</h2>
+  <section class="card" aria-label="團購列表">
+    @if (loading()) {
+      <ui-skeleton [rows]="2" />
+    } @else if (loadFailed(); as failed) {
+      <ui-load-error [reason]="failed.reason" (retry)="load()" />
+    } @else if (rows().length === 0) {
+      @if (includeArchived()) {
+        <ui-empty message="還沒有經營中的團購" />
+      } @else {
+        <ui-empty message="還沒有經營中的團購">
+          @if (canCreate()) {
+            <a uiButton="primary" routerLink="/manage/g/new">開新團購</a>
+          }
+        </ui-empty>
+      }
+    } @else {
+      <div class="cols" aria-hidden="true">
+        <span>團購</span><span>我的身分</span><span>訂單</span><span>待處理</span><span></span>
+      </div>
+      <ul class="list">
+        @for (row of rows(); track row.id) {
+          <li class="row" data-testid="group-buy-card">
+            <div class="main">
+              <span class="name">{{ row.name }}</span>
+              <span class="meta">
+                <ui-tag [tone]="row.statusTone">{{ row.statusLabel }}</ui-tag>
+                <span>{{ row.deadlineText }}</span>
+              </span>
+            </div>
+            <div class="cell">
+              <span class="label">我的身分</span>
+              <span>{{ row.identity }}</span>
+            </div>
+            <div class="cell">
+              <span class="label">訂單</span>
+              <span>{{ row.orders }}</span>
+            </div>
+            <div class="cell">
+              <span class="label">待處理</span>
+              <span class="tags">
+                @for (tag of row.pending; track tag.text) {
+                  <ui-tag [tone]="tag.tone">{{ tag.text }}</ui-tag>
+                }
+              </span>
+            </div>
+            <div class="go">
+              <a
+                uiButton="secondary"
+                class="enter"
+                [routerLink]="['/manage/g', row.id, 'settings']"
+                [attr.aria-label]="'進入管理：' + row.name"
+                >進入管理</a
+              >
+            </div>
+          </li>
+        }
+      </ul>
+      @if (hasMore()) {
+        <div class="foot">
+          <button
+            uiButton="secondary"
+            type="button"
+            [submitting]="loadingMore()"
+            (click)="loadMore()"
+          >
+            載入更多
+          </button>
+        </div>
+        @if (moreError()) {
+          <p class="error" role="alert">{{ moreError() }}</p>
+        }
+      }
+    }
+  </section>
+  <ui-choice
+    ><input
+      type="checkbox"
+      [checked]="includeArchived()"
+      (change)="toggleArchived($any($event.target).checked)"
+    />顯示已封存的</ui-choice
+  >
+
+  <h2>活動</h2>
+  <section class="card" aria-label="活動列表">
+    @if (eventsLoading() && eventRows().length === 0) {
+      <ui-skeleton [rows]="1" />
+    } @else if (eventsError() && eventRows().length === 0) {
+      <ui-load-error (retry)="reloadEvents()" />
+    } @else if (eventRows().length === 0) {
+      <ui-empty message="還沒有經營中的活動" />
+    } @else {
+      <ul class="list">
+        @for (event of eventRows(); track event.id) {
+          <li class="row event-row" data-testid="event-row">
+            <div class="main">
+              <span class="name">{{ event.title }}</span>
+              <span class="meta">
+                <ui-tag [tone]="event.statusTone">{{ event.statusLabel }}</ui-tag>
+                <span>{{ event.start }}</span>
+              </span>
+            </div>
+            <div class="go">
+              <a
+                uiButton="secondary"
+                class="enter"
+                [routerLink]="['/manage/event', event.id]"
+                [attr.aria-label]="'進入管理：' + event.title"
+                >進入管理</a
+              >
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

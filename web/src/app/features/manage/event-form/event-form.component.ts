@@ -214,9 +214,9 @@ export class EventFormComponent implements OnInit {
       }
       // Redirect to detail page after update/create
       if (this.isEditMode() && this.eventId()) {
-        this.router.navigate(['/manager/event', this.eventId()]);
+        this.router.navigate(['/manage/event', this.eventId()]);
       } else {
-        this.router.navigate(['/manager']);
+        this.router.navigate(['/manage']);
       }
     } catch (err) {
       // Error handled by service signal

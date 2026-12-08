@@ -69,7 +69,7 @@ test('flow 5 (second half): a suspended user is blocked and told why', async ({
   await expect(bottom.getByRole('link')).toHaveText(['首頁', '我的訂單', '個人']);
   await plain.page.setViewportSize({ width: 1360, height: 900 });
   // The route guards also keep them out: refused signed-in users go home, no error page.
-  await plain.page.goto('/manager');
+  await plain.page.goto('/manage');
   await expect(plain.page).toHaveURL(/\/$/);
   await plain.page.goto('/admin/users');
   await expect(plain.page).toHaveURL(/\/$/);
