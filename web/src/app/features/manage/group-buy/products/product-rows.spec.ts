@@ -82,6 +82,7 @@ describe('product rows', () => {
       ['spec', '黑 L', '2', '2（已售完）', '同商品'],
       ['spec', '灰 M', '不限', '1', 'uniqlo.com'],
     ]);
+    expect(rows.map((r) => r.specId)).toEqual([undefined, 'a', 'b', 'c']);
     expect(rows.map((r) => [r.price, r.priceFinal])).toEqual([
       ['¥1,290', 'NT$280'],
       ['', ''],

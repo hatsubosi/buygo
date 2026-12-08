@@ -123,17 +123,22 @@ export class ProductsPageComponent implements OnInit {
     this.open(undefined, startWithTemplate);
   }
 
-  protected edit(productId: string): void {
+  protected edit(productId: string, focusSpecId?: string): void {
     const product = this.products().find((p) => p.id === productId);
-    if (product) this.open(product);
+    if (product) this.open(product, false, focusSpecId);
   }
 
-  private open(product: Product | undefined, startWithTemplate = false): void {
+  private open(
+    product: Product | undefined,
+    startWithTemplate = false,
+    focusSpecId?: string,
+  ): void {
     const data: ProductEditorData = {
       product,
       currency: this.currency(),
       wholeOrder: this.groupBuy()?.settings?.pricingMode === PricingMode.WHOLE_ORDER,
       startWithTemplate,
+      focusSpecId,
       save: (input) => this.guard(() => this.saveProduct(product, input)),
       remove: () => this.guard(() => this.groupBuys.deleteProduct(product?.id ?? '')),
       loadTemplates: () => this.groupBuys.listSpecTemplates(),

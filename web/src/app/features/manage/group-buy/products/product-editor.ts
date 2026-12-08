@@ -44,6 +44,8 @@ export interface ProductEditorData {
   wholeOrder: boolean;
   /** Open on the template list (the page's 套用規格模板). */
   startWithTemplate?: boolean;
+  /** Open scrolled to this spec, its name selected (the page's 編輯 on a spec line). */
+  focusSpecId?: string;
   /** Each rejects with an Error whose message is the sentence to show. */
   save: (input: ProductInput) => Promise<void>;
   remove: () => Promise<void>;
@@ -116,6 +118,27 @@ export class ProductEditorComponent {
 
   constructor() {
     if (this.data.startWithTemplate) void this.showTemplates();
+    else if (this.data.focusSpecId) this.focusSpec(this.data.focusSpecId);
+  }
+
+  private focusSpec(specId: string): void {
+    const index = this.c.specs.controls.findIndex((s) => s.controls.id.value === specId);
+    if (index < 0) return;
+    // The dialog puts focus on its first field once it has rendered; move it
+    // after that, on the next task, or the product name would win.
+    afterNextRender(
+      () =>
+        setTimeout(() => {
+          const input = this.host.nativeElement.querySelectorAll<HTMLInputElement>(
+            '.spec__name input',
+          )[index] as HTMLInputElement | undefined;
+          if (!input) return;
+          input.closest('li')?.scrollIntoView({ block: 'center' });
+          input.focus();
+          input.select();
+        }),
+      { injector: this.injector },
+    );
   }
 
   protected err(control: AbstractControl, label: string): string {

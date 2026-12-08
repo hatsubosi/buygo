@@ -5,6 +5,8 @@ import { formatPrice, formatTwd } from '../../../../core/groupbuy/money-format';
 export interface ProductRow {
   kind: 'product' | 'spec';
   productId: string;
+  /** A spec line's spec; unset on product lines. */
+  specId?: string;
   /** Unique for @for tracking. */
   key: string;
   name: string;
@@ -91,6 +93,7 @@ export function productRows(products: readonly Product[], currency: string): Pro
       rows.push({
         kind: 'spec',
         productId: p.id,
+        specId: s.id,
         key: `${p.id}/${s.id}`,
         name: s.name,
         price: varied ? formatPrice(currency, ownPrice(s)) : '',

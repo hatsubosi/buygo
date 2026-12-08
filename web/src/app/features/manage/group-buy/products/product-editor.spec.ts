@@ -1,7 +1,7 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   ProductSchema,
   SpecTemplateSchema,
@@ -43,6 +43,7 @@ interface Options {
   product?: Product;
   wholeOrder?: boolean;
   startWithTemplate?: boolean;
+  focusSpecId?: string;
   save?: (input: ProductInput) => Promise<void>;
 }
 
@@ -54,6 +55,7 @@ async function setup(o: Options = {}) {
     currency: 'JPY',
     wholeOrder: o.wholeOrder ?? false,
     startWithTemplate: o.startWithTemplate,
+    focusSpecId: o.focusSpecId,
     save: vi.fn(o.save ?? (async () => undefined)),
     remove: vi.fn(async () => undefined),
     loadTemplates: vi.fn(async () => [
@@ -145,6 +147,31 @@ describe('ProductEditorComponent', () => {
       ['sp-default', 'S'],
       ['', 'M'],
     ]);
+  });
+
+  it('focusSpecId scrolls to that spec and selects its name', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    Element.prototype.scrollIntoView = scroll;
+    const t = await setup({ product: withSpecs(), focusSpecId: 'sp-m' });
+    const name = t.input('規格名稱', 1);
+    expect(document.activeElement).toBe(name);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, name.value.length]);
+    expect(name.value).toBe('黑 M');
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it('without a known focusSpecId no spec name is focused', async () => {
+    const t = await setup({ product: withSpecs() });
+    expect(document.activeElement).not.toBe(t.input('規格名稱', 1));
+  });
+
+  it('an unknown focusSpecId focuses nothing', async () => {
+    const t = await setup({ product: withSpecs(), focusSpecId: 'nope' });
+    expect(t.el.contains(document.activeElement)).toBe(false);
   });
 
   it('a spec somebody ordered cannot be removed; one nobody ordered can', async () => {

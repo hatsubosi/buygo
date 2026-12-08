@@ -181,10 +181,18 @@ describe('ProductsPageComponent', () => {
     expect(t.data().startWithTemplate).toBe(true);
   });
 
+  it('編輯 on a product line passes no spec to focus', async () => {
+    const t = await setup();
+    must(t.el.querySelector<HTMLButtonElement>('[aria-label^="編輯：HEATTECH"]')).click();
+    expect(t.data().product?.id).toBe('p2');
+    expect(t.data().focusSpecId).toBeUndefined();
+  });
+
   it('編輯 on a spec line edits its product; delete goes to DeleteProduct', async () => {
     const t = await setup({ result: 'deleted' });
     must(t.el.querySelector<HTMLButtonElement>('[aria-label="編輯：黑 M"]')).click();
     expect(t.data().product?.id).toBe('p2');
+    expect(t.data().focusSpecId).toBe('b');
     const input = create(ProductInputSchema, { name: 'x' });
     await t.data().save(input);
     expect(t.groupBuys.updateProduct).toHaveBeenCalledWith('p2', input);
