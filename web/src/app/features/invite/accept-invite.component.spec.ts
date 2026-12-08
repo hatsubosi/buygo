@@ -45,10 +45,10 @@ async function setup({ accept = vi.fn(), get }: Options = {}) {
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const buttons = () =>
-    Array.from(el.querySelectorAll('button, a')).map((b) => b.textContent?.trim());
+    Array.from(el.querySelectorAll('.card button, .card a')).map((b) => b.textContent?.trim());
   const click = async (text: string) => {
     const target = must(
-      Array.from(el.querySelectorAll<HTMLElement>('button, a')).find(
+      Array.from(el.querySelectorAll<HTMLElement>('.card button, .card a')).find(
         (b) => b.textContent?.trim() === text,
       ),
     );
@@ -70,6 +70,13 @@ describe('AcceptInviteComponent', () => {
     );
     expect(buttons()).toEqual(['接受', '取消']);
     expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('starts with a link home, since phones show no bottom navigation here', async () => {
+    const { el } = await setup();
+    const back = must(el.querySelector<HTMLAnchorElement>('a.back'));
+    expect(back.textContent?.trim()).toBe('首頁');
+    expect(back.getAttribute('href')).toBe('/');
   });
 
   it('says 活動 for an event invite', async () => {

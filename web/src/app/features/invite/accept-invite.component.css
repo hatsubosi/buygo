@@ -3,9 +3,32 @@
 }
 .page {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   box-sizing: border-box;
-  padding: clamp(24px, 10vh, 96px) 16px 24px;
+  /* A little above the middle: the card's top sits about a fifth down the screen. */
+  padding: clamp(24px, 20vh, 220px) 16px 24px;
+}
+/* Phones have no bottom navigation here (frontend.md); a link back home comes first. */
+.back {
+  display: none;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+@media (max-width: 767px) {
+  .page {
+    padding-top: 8px;
+  }
+  .back {
+    display: inline-flex;
+  }
+  .card {
+    margin-top: clamp(16px, 14vh, 140px);
+  }
 }
 .card {
   display: flex;
