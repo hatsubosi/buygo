@@ -9,6 +9,7 @@ import {
 import {
   addSpec,
   applySpecNames,
+  clearSpecPrices,
   hasVariants,
   productFieldError,
   productForm,
@@ -180,5 +181,42 @@ describe('productForm and toProductInput (A-1e)', () => {
     const input = toProductInput(form);
     expect(input.imageKey).toBe('k/abc.jpg');
     expect(input.externalImageUrl).toBe('');
+  });
+
+  describe('spec prices (PR-13)', () => {
+    it('starts on 所有規格同價 unless a spec has its own price, and loads it', () => {
+      expect(productForm(variants()).controls.perSpecPrice.value).toBe(false);
+      const p = variants();
+      p.specs[1].priceOriginal = '1590';
+      const form = productForm(p);
+      expect(form.controls.perSpecPrice.value).toBe(true);
+      expect(form.controls.specs.at(1).controls.priceOriginal.value).toBe('1590');
+    });
+
+    it('sends spec prices only with 各規格自訂價格; blank means the product price', () => {
+      const form = productForm(variants());
+      form.controls.specs.at(0).controls.priceOriginal.setValue(' 1590 ');
+      expect(toProductInput(form).specs.map((s) => s.priceOriginal)).toEqual(['', '']);
+      form.controls.perSpecPrice.setValue(true);
+      expect(toProductInput(form).specs.map((s) => s.priceOriginal)).toEqual(['1590', '']);
+    });
+
+    it('the default spec never sends a price', () => {
+      const form = productForm(plain());
+      form.controls.perSpecPrice.setValue(true);
+      form.controls.defaultSpec.controls.priceOriginal.setValue('9');
+      expect(toProductInput(form).specs[0].priceOriginal).toBe('');
+    });
+
+    it('checks a spec price like any price, and 同價 clears them', () => {
+      const form = productForm(variants());
+      form.controls.perSpecPrice.setValue(true);
+      const price = form.controls.specs.at(0).controls.priceOriginal;
+      price.setValue('1,590');
+      expect(price.errors).toEqual({ price: true });
+      clearSpecPrices(form);
+      expect(price.value).toBe('');
+      expect(form.valid).toBe(true);
+    });
   });
 });

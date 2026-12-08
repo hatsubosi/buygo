@@ -83,6 +83,20 @@ func TestParseOptionalRate(t *testing.T) {
 	require.ErrorIs(t, err, domainerr.ErrInvalidArgument)
 }
 
+func TestParseOptionalPrice(t *testing.T) {
+	got, err := money.ParseOptionalPrice("price_original", "")
+	require.NoError(t, err)
+	assert.Nil(t, got, "empty means none")
+
+	got, err = money.ParseOptionalPrice("price_original", "0")
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, "0", got.String())
+
+	_, err = money.ParseOptionalPrice("price_original", "1.234")
+	require.ErrorIs(t, err, domainerr.ErrInvalidArgument)
+}
+
 func TestParseDecimal_Limits(t *testing.T) {
 	_, err := money.ParseDecimal("x", "123.456", 3, 3)
 	require.NoError(t, err)

@@ -291,6 +291,14 @@ message ProductSpec {
   int32 ordered_quantity = 10;
   // max_quantity - ordered_quantity. Unset when unlimited.
   optional int32 remaining = 11;
+  // This spec's own original price in the group buy's source currency (decimal string, at most
+  // 2 decimals). Empty means it uses the product's price_original. Always empty for the default
+  // spec (PR-13).
+  string price_original = 12;
+  // What one unit of this spec costs in TWD: the spec's own price_original (or the product's)
+  // converted with the product's effective rate and rounding (A-2). Equals the product's
+  // price_final when price_original is empty. Order unit prices come from this value.
+  int64 price_final = 13;
 }
 
 message Product {
@@ -478,6 +486,9 @@ message SpecInput {
   // External image address. Used by agents that cannot upload. Ignored when image_key is set.
   string external_image_url = 6;
   string source_url = 7;
+  // This spec's own original price (decimal string, at most 2 decimals). Empty means it uses the
+  // product's price_original. Must be empty for the default spec (PR-13).
+  string price_original = 8;
 }
 
 message AddProductRequest {

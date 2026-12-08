@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -333,9 +334,9 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 			return nil, failed("團購已經開放過，取貨方式與付款方式都至少要留一種")
 		}
 
-		before := make(map[string]int64, len(gb.Products))
+		before := make(map[string][]int64, len(gb.Products))
 		for _, p := range gb.Products {
-			before[p.ID] = p.PriceFinal
+			before[p.ID] = prices(p)
 		}
 		if settings.paymentTiming != gb.PaymentTiming {
 			gb.PaymentTimingChangedAt = &now
@@ -344,7 +345,7 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		gb.UpdatedAt = now
 		gb.RecomputePrices()
 		for _, p := range gb.Products {
-			if p.PriceFinal != before[p.ID] {
+			if !slices.Equal(prices(p), before[p.ID]) {
 				repriced = append(repriced, p)
 			}
 		}
@@ -366,4 +367,14 @@ func listNames(names []string, max int) string {
 		return strings.Join(names, "、")
 	}
 	return strings.Join(names[:max], "、") + fmt.Sprintf(" 等 %d 項", len(names))
+}
+
+// prices is a product's TWD price followed by its specs', so a change to
+// any of them counts as the product being repriced (PR-04, PR-13).
+func prices(p *groupbuy.Product) []int64 {
+	out := []int64{p.PriceFinal}
+	for _, s := range p.Specs {
+		out = append(out, s.PriceFinal)
+	}
+	return out
 }

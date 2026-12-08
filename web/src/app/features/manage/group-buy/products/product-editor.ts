@@ -28,6 +28,7 @@ import { ROUNDING_DIGITS, ROUNDING_METHODS } from '../settings/settings-form';
 import {
   addSpec,
   applySpecNames,
+  clearSpecPrices,
   PRODUCT_LIMITS,
   productFieldError,
   productForm,
@@ -132,6 +133,10 @@ export class ProductEditorComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  protected samePrice(): void {
+    clearSpecPrices(this.form);
   }
 
   protected removeSpec(index: number): void {

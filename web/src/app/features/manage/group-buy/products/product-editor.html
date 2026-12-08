@@ -159,9 +159,36 @@
               </ui-field>
             </div>
           } @else {
+            <div class="price-mode" role="radiogroup" aria-label="規格的價格">
+              <ui-choice
+                ><input
+                  type="radio"
+                  formControlName="perSpecPrice"
+                  [value]="false"
+                  (change)="samePrice()"
+                />所有規格同價</ui-choice
+              >
+              <ui-choice
+                ><input
+                  type="radio"
+                  formControlName="perSpecPrice"
+                  [value]="true"
+                />各規格自訂價格</ui-choice
+              >
+            </div>
+            @if (c.perSpecPrice.value) {
+              <p class="muted price-note">
+                留空的規格和商品同價（{{ data.currency }} {{ c.priceOriginal.value || '—' }}）。
+              </p>
+            }
             <ol class="spec-list" formArrayName="specs">
               @for (spec of specs(); track spec; let i = $index) {
-                <li class="spec" [formGroupName]="i" data-testid="spec-row">
+                <li
+                  class="spec"
+                  [class.spec--priced]="c.perSpecPrice.value"
+                  [formGroupName]="i"
+                  data-testid="spec-row"
+                >
                   <ui-field
                     class="spec__name"
                     label="規格名稱"
@@ -169,6 +196,21 @@
                   >
                     <input uiInput formControlName="name" [maxlength]="limits.specName" />
                   </ui-field>
+                  @if (c.perSpecPrice.value) {
+                    <ui-field
+                      [label]="'價格（' + data.currency + '）'"
+                      optional
+                      [error]="err(spec.controls.priceOriginal, '價格')"
+                    >
+                      <input
+                        uiInput
+                        inputmode="decimal"
+                        formControlName="priceOriginal"
+                        autocomplete="off"
+                        [placeholder]="c.priceOriginal.value"
+                      />
+                    </ui-field>
+                  }
                   <ui-field
                     label="數量上限"
                     optional

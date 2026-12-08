@@ -1132,6 +1132,8 @@ Settings a creator or manager can edit. Used by create and update.
 | sort_order | [int32](#int32) |  |  |
 | ordered_quantity | [int32](#int32) |  | Sum of non-failed quantities across all orders. |
 | remaining | [int32](#int32) | optional | max_quantity - ordered_quantity. Unset when unlimited. |
+| price_original | [string](#string) |  | This spec&#39;s own original price in the group buy&#39;s source currency (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Always empty for the default spec (PR-13). |
+| price_final | [int64](#int64) |  | What one unit of this spec costs in TWD: the spec&#39;s own price_original (or the product&#39;s) converted with the product&#39;s effective rate and rounding (A-2). Equals the product&#39;s price_final when price_original is empty. Order unit prices come from this value. |
 
 
 
@@ -1239,6 +1241,7 @@ Settings a creator or manager can edit. Used by create and update.
 | image_key | [string](#string) |  |  |
 | external_image_url | [string](#string) |  | External image address. Used by agents that cannot upload. Ignored when image_key is set. |
 | source_url | [string](#string) |  |  |
+| price_original | [string](#string) |  | This spec&#39;s own original price (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Must be empty for the default spec (PR-13). |
 
 
 

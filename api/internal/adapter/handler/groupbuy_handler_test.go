@@ -618,3 +618,25 @@ func TestGroupBuyHandler_BatchAddProducts(t *testing.T) {
 	_, err = batch(gb.Id, true, good)
 	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }
+
+func TestGroupBuyHandler_AddProduct_SpecPrices(t *testing.T) {
+	_, h, ctx := newGBHandler(t)
+	gb := createGBProto(t, h, ctx, settingsProto())
+
+	resp, err := h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Product: &v1.ProductInput{
+		Name: "化妝水", PriceOriginal: "1000",
+		Specs: []*v1.SpecInput{{Name: "150ml"}, {Name: "300ml", PriceOriginal: "2000"}},
+	}}))
+	require.NoError(t, err)
+	specs := resp.Msg.Product.Specs
+	require.Len(t, specs, 2)
+	assert.Empty(t, specs[0].PriceOriginal)
+	assert.Equal(t, resp.Msg.Product.PriceFinal, specs[0].PriceFinal, "uses the product's price")
+	assert.Equal(t, "2000", specs[1].PriceOriginal)
+	assert.Greater(t, specs[1].PriceFinal, specs[0].PriceFinal)
+
+	_, err = h.AddProduct(ctx, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gb.Id, Product: &v1.ProductInput{
+		Name: "x", PriceOriginal: "1", Specs: []*v1.SpecInput{{PriceOriginal: "2"}},
+	}}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "the default spec has no price of its own")
+}

@@ -58,3 +58,37 @@ func TestConvertPrice(t *testing.T) {
 		})
 	}
 }
+
+func TestProductReprice_SpecsUseOwnPriceOrTheProducts(t *testing.T) {
+	own := decimal.RequireFromString("2000")
+	p := &groupbuy.Product{
+		PriceOriginal: decimal.RequireFromString("1000"),
+		Specs: []*groupbuy.ProductSpec{
+			{Name: "150ml"},
+			{Name: "300ml", PriceOriginal: &own},
+		},
+	}
+	rounding := &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}
+
+	p.Reprice(decimal.RequireFromString("0.213"), rounding)
+
+	assert.Equal(t, int64(220), p.PriceFinal, "1000 × 0.213 = 213, up to tens")
+	assert.Equal(t, int64(220), p.Specs[0].PriceFinal, "no own price: the product's")
+	assert.Equal(t, int64(430), p.Specs[1].PriceFinal, "2000 × 0.213 = 426, up to tens")
+}
+
+func TestProductReprice_SpecsFollowTheProductsOverride(t *testing.T) {
+	own := decimal.RequireFromString("2000")
+	rate := decimal.RequireFromString("0.2")
+	p := &groupbuy.Product{
+		PriceOriginal: decimal.RequireFromString("1000"),
+		ExchangeRate:  &rate,
+		Rounding:      &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 0},
+		Specs:         []*groupbuy.ProductSpec{{Name: "300ml", PriceOriginal: &own}},
+	}
+
+	p.Reprice(decimal.RequireFromString("0.3"), &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 2})
+
+	assert.Equal(t, int64(200), p.PriceFinal)
+	assert.Equal(t, int64(400), p.Specs[0].PriceFinal, "the product's rate and rounding, not the group buy's")
+}

@@ -46,6 +46,7 @@ type SpecInput struct {
 	ImageKey         string
 	ExternalImageURL string
 	SourceURL        string
+	PriceOriginal    string // empty: the product's price (PR-13)
 }
 
 // ProductFieldError is one problem in a ProductInput. SpecIndex is the
@@ -144,6 +145,11 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 			SortOrder:        i,
 		}
 		sp.IsDefault = sp.Name == ""
+		if sp.PriceOriginal, err = money.ParseOptionalPrice("price_original", sin.PriceOriginal); err != nil {
+			add(i, "price_original", err)
+		} else if sp.IsDefault && sp.PriceOriginal != nil {
+			addf(i, "price_original", "沒有變體的商品不能另設規格價格，請改商品的價格")
+		}
 		switch {
 		case sp.Name == "" && len(in.Specs) > 1:
 			addf(i, "name", "有多個規格時每個都要有名稱")
@@ -269,7 +275,7 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 }
 
 // newProduct gives a checked product its IDs, its default spec when it has
-// none, and its converted price.
+// none, and its converted prices (PR-13: the specs' too).
 func newProduct(gb *groupbuy.GroupBuy, p *groupbuy.Product) *groupbuy.Product {
 	p.ID = uuid.NewString()
 	p.GroupBuyID = gb.ID
@@ -280,7 +286,7 @@ func newProduct(gb *groupbuy.GroupBuy, p *groupbuy.Product) *groupbuy.Product {
 		sp.ID = uuid.NewString()
 		sp.ProductID = p.ID
 	}
-	p.PriceFinal = groupbuy.ConvertPrice(p.PriceOriginal, p.EffectiveRate(gb.ExchangeRate), p.EffectiveRounding(gb.Rounding))
+	p.Reprice(gb.ExchangeRate, gb.Rounding)
 	return p
 }
 
@@ -441,7 +447,7 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 			}
 		}
 
-		p.PriceFinal = groupbuy.ConvertPrice(p.PriceOriginal, p.EffectiveRate(gb.ExchangeRate), p.EffectiveRounding(gb.Rounding))
+		p.Reprice(gb.ExchangeRate, gb.Rounding)
 		return p, nil
 	})
 }

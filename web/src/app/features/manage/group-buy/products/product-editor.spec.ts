@@ -227,4 +227,27 @@ describe('ProductEditorComponent', () => {
     })();
     expect(other.el.querySelector('details.override')).not.toBeNull();
   });
+
+  it('各規格自訂價格 shows a price per spec and sends it; 所有規格同價 hides and clears them', async () => {
+    const t = await setup({ product: withSpecs() });
+    expect(t.fields('價格（JPY）')).toHaveLength(0);
+    const radio = (text: string) =>
+      must(
+        Array.from(t.el.querySelectorAll('ui-choice')).find((c) => c.textContent?.trim() === text),
+      ).querySelector('input') as HTMLInputElement;
+    radio('各規格自訂價格').click();
+    await t.settle();
+    expect(t.fields('價格（JPY）')).toHaveLength(2);
+    expect(t.input('價格（JPY）', 0).placeholder).toBe('1290');
+    t.type(t.input('價格（JPY）', 1), '1590');
+    await t.click('儲存');
+    expect(t.sent().specs.map((s) => [s.id, s.priceOriginal])).toEqual([
+      ['sp-s', ''],
+      ['sp-m', '1590'],
+    ]);
+
+    radio('所有規格同價').click();
+    await t.settle();
+    expect(t.fields('價格（JPY）')).toHaveLength(0);
+  });
 });

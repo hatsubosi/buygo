@@ -70,8 +70,15 @@ export function productRows(products: readonly Product[], currency: string): Pro
       continue;
     }
     const total = named.reduce((sum, s) => sum + s.orderedQuantity, 0);
+    // PR-13: buyers pay a spec's price; when they differ, the product line
+    // shows the lowest with 起 and each spec line its own.
+    const varied = new Set(named.map((s) => s.priceFinal)).size > 1;
+    const lowest = named.reduce((lo, s) => (s.priceFinal < lo.priceFinal ? s : lo));
+    const ownPrice = (s: ProductSpec) => s.priceOriginal || p.priceOriginal;
     rows.push({
       ...base,
+      price: formatPrice(currency, ownPrice(lowest)) + (varied ? ' 起' : ''),
+      priceFinal: formatTwd(lowest.priceFinal) + (varied ? ' 起' : ''),
       kind: 'product',
       key: p.id,
       name: `${p.name}（${named.length} 種規格）`,
@@ -86,8 +93,8 @@ export function productRows(products: readonly Product[], currency: string): Pro
         productId: p.id,
         key: `${p.id}/${s.id}`,
         name: s.name,
-        price: '',
-        priceFinal: '',
+        price: varied ? formatPrice(currency, ownPrice(s)) : '',
+        priceFinal: varied ? formatTwd(s.priceFinal) : '',
         max: limitText(s.maxQuantity),
         limit: limitText(s.perPersonLimit),
         ...orderedText(s),

@@ -217,7 +217,8 @@ func closedGroupBuyInput() service.GroupBuySettingsInput {
 }
 
 // openProducts are six products: 白色戀人 and 杯麵禮盒 have named specs (one
-// of them capped), 保養面膜 has no variants but caps its default spec.
+// of them capped, one of 杯麵禮盒's with its own price, PR-13), 保養面膜 has
+// no variants but caps its default spec.
 func openProducts() []service.ProductInput {
 	return []service.ProductInput{
 		{Name: "北海道白色戀人", Description: "白巧克力夾心餅乾，12 片裝", PriceOriginal: "1500", Specs: []service.SpecInput{
@@ -225,7 +226,7 @@ func openProducts() []service.ProductInput {
 		}},
 		{Name: "東京香蕉蛋糕", Description: "東京站限定，8 個裝", PriceOriginal: "1200"},
 		{Name: "合味道杯麵禮盒", PriceOriginal: "980", Specs: []service.SpecInput{
-			{Name: "海鮮"}, {Name: "咖哩"}, {Name: "原味"},
+			{Name: "海鮮"}, {Name: "咖哩"}, {Name: "原味"}, {Name: "綜合 6 入", PriceOriginal: "1680"},
 		}},
 		{Name: "保養面膜 30 片", PriceOriginal: "2200", Specs: []service.SpecInput{{MaxQuantity: intp(5)}}},
 		{Name: "蒸氣眼罩", PriceOriginal: "480"},

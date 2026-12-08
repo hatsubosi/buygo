@@ -29,7 +29,8 @@ func TestMigrations_GroupBuyTables(t *testing.T) {
 			"price_original", "exchange_rate", "rounding_method", "rounding_digit", "price_final",
 			"source_url", "sort_order", "created_at"},
 		"product_specs": {"id", "product_id", "name", "is_default", "max_quantity", "per_person_limit",
-			"image_key", "external_image_url", "source_url", "sort_order"},
+			"image_key", "external_image_url", "source_url", "sort_order",
+			"price_original", "price_final"}, // the last two from 00005 (PR-13)
 		"manager_invites": {"id", "token_hash", "group_buy_id", "event_id", "created_by", "expires_at",
 			"revoked_at", "used_at", "used_by", "created_at"},
 	}
@@ -133,14 +134,14 @@ func TestMigrations_GroupBuyConstraints(t *testing.T) {
 		testid.ID("inv-1"), ev, u1)
 
 	mustExec(t, db, `INSERT INTO products (id, group_buy_id, name, price_original, price_final) VALUES (?, ?, 'Pocky', 300.50, 70)`, p, gb)
-	mustExec(t, db, `INSERT INTO product_specs (id, product_id, name, is_default, max_quantity) VALUES (?, ?, '', true, 10)`, testid.ID("ps-0"), p)
-	assert.Error(t, db.Exec(`INSERT INTO product_specs (id, product_id, name, is_default) VALUES (?, ?, 'Red', true)`, testid.ID("ps-x"), p).Error,
+	mustExec(t, db, `INSERT INTO product_specs (id, product_id, name, is_default, max_quantity, price_final) VALUES (?, ?, '', true, 10, 70)`, testid.ID("ps-0"), p)
+	assert.Error(t, db.Exec(`INSERT INTO product_specs (id, product_id, name, is_default, price_final) VALUES (?, ?, 'Red', true, 70)`, testid.ID("ps-x"), p).Error,
 		"a named spec is not the default spec")
-	assert.Error(t, db.Exec(`INSERT INTO product_specs (id, product_id, name) VALUES (?, ?, '')`, testid.ID("ps-y"), p).Error,
+	assert.Error(t, db.Exec(`INSERT INTO product_specs (id, product_id, name, price_final) VALUES (?, ?, '', 70)`, testid.ID("ps-y"), p).Error,
 		"an unnamed spec must be the default spec")
 
 	// Two specs can swap names inside one transaction (the unique check is deferred).
-	mustExec(t, db, `INSERT INTO product_specs (id, product_id, name) VALUES (?, ?, 'Red'), (?, ?, 'Blue')`,
+	mustExec(t, db, `INSERT INTO product_specs (id, product_id, name, price_final) VALUES (?, ?, 'Red', 70), (?, ?, 'Blue', 70)`,
 		testid.ID("ps-1"), p, testid.ID("ps-2"), p)
 	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(`UPDATE product_specs SET name = 'Blue' WHERE id = ?`, testid.ID("ps-1")).Error; err != nil {

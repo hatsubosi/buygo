@@ -93,7 +93,7 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 			Deadline:            deadline,
 			SourceCurrency:      gb.SourceCurrency,
 			ExchangeRate:        gb.ExchangeRate.String(),
-			ActualExchangeRate:  rateString(gb.ActualExchangeRate),
+			ActualExchangeRate:  decimalString(gb.ActualExchangeRate),
 			Rounding:            toProtoRounding(gb.Rounding),
 			PricingMode:         v1.PricingMode(gb.PricingMode),
 			NoticeText:          gb.NoticeText,
@@ -210,6 +210,8 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 			SortOrder:       safeIntToInt32(sp.SortOrder),
 			OrderedQuantity: safeIntToInt32(sp.OrderedQuantity),
 			Remaining:       optionalInt32(sp.Remaining()),
+			PriceOriginal:   decimalString(sp.PriceOriginal),
+			PriceFinal:      sp.PriceFinal,
 		})
 	}
 	return &v1.Product{
@@ -219,7 +221,7 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 		ImageKey:      p.ImageKey,
 		ImageUrl:      img.URL(p.ImageKey, p.ExternalImageURL),
 		PriceOriginal: p.PriceOriginal.String(),
-		ExchangeRate:  rateString(p.ExchangeRate),
+		ExchangeRate:  decimalString(p.ExchangeRate),
 		Rounding:      toProtoRounding(p.Rounding),
 		PriceFinal:    p.PriceFinal,
 		SourceUrl:     p.SourceURL,
@@ -285,6 +287,7 @@ func fromProtoProductItem(p *v1.ProductInput) service.ProductInput {
 			ImageKey:         sp.ImageKey,
 			ExternalImageURL: sp.ExternalImageUrl,
 			SourceURL:        sp.SourceUrl,
+			PriceOriginal:    sp.PriceOriginal,
 		})
 	}
 	return in
@@ -324,8 +327,9 @@ func fromProtoSpecTemplate(t *v1.SpecTemplate) service.SpecTemplateInput {
 	return service.SpecTemplateInput{Name: t.Name, SpecNames: t.SpecNames}
 }
 
-// rateString writes an optional rate; nil (inherited) is the empty string.
-func rateString(r *decimal.Decimal) string {
+// decimalString writes an optional rate or price; nil (inherited, none) is
+// the empty string.
+func decimalString(r *decimal.Decimal) string {
 	if r == nil {
 		return ""
 	}

@@ -289,6 +289,12 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 				p.PriceFinal, p.ID, id).Error; err != nil {
 				return err
 			}
+			for _, s := range p.Specs {
+				if err := tx.Exec(`UPDATE product_specs SET price_final = ? WHERE id = ? AND product_id = ?`,
+					s.PriceFinal, s.ID, p.ID).Error; err != nil {
+					return err
+				}
+			}
 		}
 
 		updated, err = getGroupBuy(tx, id)

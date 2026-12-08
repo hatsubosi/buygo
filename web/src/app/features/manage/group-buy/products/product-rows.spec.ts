@@ -48,9 +48,29 @@ describe('product rows', () => {
           priceOriginal: '1290',
           priceFinal: 280n,
           specs: [
-            { id: 'a', name: '黑 S', maxQuantity: 5, orderedQuantity: 3, remaining: 2 },
-            { id: 'b', name: '黑 L', maxQuantity: 2, orderedQuantity: 2, remaining: 0 },
-            { id: 'c', name: '灰 M', sourceUrl: 'https://uniqlo.com/g', orderedQuantity: 1 },
+            {
+              id: 'a',
+              name: '黑 S',
+              maxQuantity: 5,
+              orderedQuantity: 3,
+              remaining: 2,
+              priceFinal: 280n,
+            },
+            {
+              id: 'b',
+              name: '黑 L',
+              maxQuantity: 2,
+              orderedQuantity: 2,
+              remaining: 0,
+              priceFinal: 280n,
+            },
+            {
+              id: 'c',
+              name: '灰 M',
+              sourceUrl: 'https://uniqlo.com/g',
+              orderedQuantity: 1,
+              priceFinal: 280n,
+            },
           ],
         }),
       ],
@@ -62,8 +82,39 @@ describe('product rows', () => {
       ['spec', '黑 L', '2', '2（已售完）', '同商品'],
       ['spec', '灰 M', '不限', '1', 'uniqlo.com'],
     ]);
+    expect(rows.map((r) => [r.price, r.priceFinal])).toEqual([
+      ['¥1,290', 'NT$280'],
+      ['', ''],
+      ['', ''],
+      ['', ''],
+    ]);
     expect(rows[2].soldOut).toBe(true);
     expect(new Set(rows.map((r) => r.key)).size).toBe(4);
     expect(rows.every((r) => r.productId === 'p2')).toBe(true);
+  });
+
+  it('specs with their own prices: the product line shows the lowest with 起', () => {
+    const rows = productRows(
+      [
+        create(ProductSchema, {
+          id: 'p3',
+          name: '化妝水',
+          priceOriginal: '1000',
+          priceFinal: 220n,
+          specs: [
+            { id: 'a', name: '300ml', priceOriginal: '2000', priceFinal: 430n },
+            { id: 'b', name: '150ml', priceFinal: 220n },
+            { id: 'c', name: '50ml', priceOriginal: '600', priceFinal: 130n },
+          ],
+        }),
+      ],
+      'JPY',
+    );
+    expect(rows.map((r) => [r.name, r.price, r.priceFinal])).toEqual([
+      ['化妝水（3 種規格）', '¥600 起', 'NT$130 起'],
+      ['300ml', '¥2,000', 'NT$430'],
+      ['150ml', '¥1,000', 'NT$220'],
+      ['50ml', '¥600', 'NT$130'],
+    ]);
   });
 });

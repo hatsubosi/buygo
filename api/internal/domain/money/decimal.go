@@ -50,6 +50,19 @@ func ParsePrice(field, s string) (decimal.Decimal, error) {
 	return ParseDecimal(field, s, PriceFracDigits, PriceIntDigits)
 }
 
+// ParseOptionalPrice parses a price that may be left out: the empty string
+// means "none" and gives nil (a spec's own price, PR-13).
+func ParseOptionalPrice(field, s string) (*decimal.Decimal, error) {
+	if s == "" {
+		return nil, nil
+	}
+	d, err := ParsePrice(field, s)
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
 // ParseRate parses a required exchange rate: up to 6 integer digits and 6
 // decimals, greater than 0.
 func ParseRate(field, s string) (decimal.Decimal, error) {

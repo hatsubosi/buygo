@@ -264,7 +264,7 @@ func (r *GroupBuyRepository) UpdateProduct(ctx context.Context, productID string
 			}
 			res := tx.Model(&model.ProductSpec{}).Where("id = ? AND product_id = ?", sp.ID, cur.ID).
 				Select("name", "is_default", "max_quantity", "per_person_limit", "image_key",
-					"external_image_url", "source_url", "sort_order").
+					"external_image_url", "source_url", "price_original", "price_final", "sort_order").
 				UpdateColumns(row)
 			if err := exactlyOne(res, 1); err != nil {
 				return err

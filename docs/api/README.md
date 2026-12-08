@@ -61,6 +61,7 @@ Authorization: Bearer <TOKEN>
 - 沒有規格選項的商品，送**一個名稱是空字串的規格**（可以順便設數量上限），或乾脆不送 `specs`。
 - 有多個規格的商品，每個規格都要有不重複的名稱。
 - `maxQuantity` 是這個規格的數量上限，`perPersonLimit` 是每人限購；不送就是不限。
+- 規格的 `priceOriginal` 是這個規格自己的外幣價格；不送就和商品同價。沒有規格選項的商品（名稱是空字串的那個規格）不能另外設價格。
 - 新商品的規格不能帶 `id`。
 
 ### 1. 試跑
@@ -85,7 +86,7 @@ Authorization: Bearer <TOKEN>
       "specs": [
         { "name": "白巧克力 12 片" },
         { "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2 },
-        { "name": "綜合 24 片", "maxQuantity": 10 }
+        { "name": "綜合 24 片", "priceOriginal": "2800", "maxQuantity": 10 }
       ]
     }
   ]
@@ -115,7 +116,7 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
       "priceFinal": "264",
       "sourceUrl": "https://example.com/tokyo-banana",
       "specs": [
-        { "id": "4d830b33-50d3-4bbe-b018-d09431047faa", "isDefault": true, "maxQuantity": 30, "remaining": 30 }
+        { "id": "4d830b33-50d3-4bbe-b018-d09431047faa", "isDefault": true, "maxQuantity": 30, "remaining": 30, "priceFinal": "264" }
       ]
     },
     {
@@ -124,9 +125,9 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
       "priceOriginal": "1500",
       "priceFinal": "330",
       "specs": [
-        { "id": "39211c44-817b-4571-ab0a-f189f4bc9bcd", "name": "白巧克力 12 片" },
-        { "id": "55d42287-9aab-4a47-bb4b-2ef5aa9670a7", "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2, "sortOrder": 1, "remaining": 20 },
-        { "id": "65a4f698-a526-4fb9-9c5c-9386c9e098e2", "name": "綜合 24 片", "maxQuantity": 10, "sortOrder": 2, "remaining": 10 }
+        { "id": "39211c44-817b-4571-ab0a-f189f4bc9bcd", "name": "白巧克力 12 片", "priceFinal": "330" },
+        { "id": "55d42287-9aab-4a47-bb4b-2ef5aa9670a7", "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2, "sortOrder": 1, "remaining": 20, "priceFinal": "330" },
+        { "id": "65a4f698-a526-4fb9-9c5c-9386c9e098e2", "name": "綜合 24 片", "maxQuantity": 10, "sortOrder": 2, "remaining": 10, "priceOriginal": "2800", "priceFinal": "616" }
       ]
     }
   ]
@@ -135,6 +136,7 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
 
 - `priceFinal` 是依團購的匯率與進位方式換算出的新台幣單價（這個團購是日圓、匯率 `0.22`、無條件捨去：1200 日圓是 264 元）。
 - 沒有規格的商品，唯一的規格有 `"isDefault": true` 而且沒有名稱。
+- 每個規格的 `priceFinal` 是買這個規格實際的新台幣單價：有自己的 `priceOriginal` 就用它換算（2800 日圓是 616 元），沒有就等於商品的 `priceFinal`。
 
 ### 2. 有欄位錯誤時
 
@@ -180,7 +182,7 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
       "priceFinal": "264",
       "sourceUrl": "https://example.com/tokyo-banana",
       "specs": [
-        { "id": "22142b14-beeb-4997-81e4-a5a70ff46429", "isDefault": true, "maxQuantity": 30, "remaining": 30 }
+        { "id": "22142b14-beeb-4997-81e4-a5a70ff46429", "isDefault": true, "maxQuantity": 30, "remaining": 30, "priceFinal": "264" }
       ]
     },
     {
@@ -190,9 +192,9 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
       "priceFinal": "330",
       "sortOrder": 1,
       "specs": [
-        { "id": "f8e007a7-1139-42d7-bb59-f7baedc7cfc3", "name": "白巧克力 12 片" },
-        { "id": "65ce1b21-fde3-4003-accd-e2ff3c081558", "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2, "sortOrder": 1, "remaining": 20 },
-        { "id": "0160bb25-8612-4a8a-86c4-e44251ec1a5c", "name": "綜合 24 片", "maxQuantity": 10, "sortOrder": 2, "remaining": 10 }
+        { "id": "f8e007a7-1139-42d7-bb59-f7baedc7cfc3", "name": "白巧克力 12 片", "priceFinal": "330" },
+        { "id": "65ce1b21-fde3-4003-accd-e2ff3c081558", "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2, "sortOrder": 1, "remaining": 20, "priceFinal": "330" },
+        { "id": "0160bb25-8612-4a8a-86c4-e44251ec1a5c", "name": "綜合 24 片", "maxQuantity": 10, "sortOrder": 2, "remaining": 10, "priceOriginal": "2800", "priceFinal": "616" }
       ]
     }
   ],

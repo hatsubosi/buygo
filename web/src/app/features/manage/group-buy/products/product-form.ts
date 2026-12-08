@@ -70,6 +70,11 @@ export function specGroup(s?: Partial<SpecValue>) {
       nonNullable: true,
       validators: [Validators.required, notBlank, Validators.maxLength(PRODUCT_LIMITS.specName)],
     }),
+    /** Empty: the product's price (PR-13). */
+    priceOriginal: new FormControl(s?.priceOriginal ?? '', {
+      nonNullable: true,
+      validators: [price],
+    }),
     maxQuantity: new FormControl<number | null>(s?.maxQuantity ?? null, [count(0)]),
     perPersonLimit: new FormControl<number | null>(s?.perPersonLimit ?? null, [count(1)]),
     imageKey: new FormControl(s?.imageKey ?? '', { nonNullable: true }),
@@ -84,6 +89,7 @@ export type SpecGroup = ReturnType<typeof specGroup>;
 export interface SpecValue {
   id: string;
   name: string;
+  priceOriginal: string;
   maxQuantity: number | null;
   perPersonLimit: number | null;
   imageKey: string;
@@ -125,6 +131,13 @@ export function productForm(p?: Product) {
       },
     ),
     roundingDigit: new FormControl(p?.rounding?.digit ?? 0, { nonNullable: true }),
+    /** 各規格自訂價格 (PR-13); off: every spec costs the product's price. */
+    perSpecPrice: new FormControl(
+      named.some((s) => s.priceOriginal !== ''),
+      {
+        nonNullable: true,
+      },
+    ),
     defaultSpec: unnamedSpec,
     specs: new FormArray(
       named.map((s) => specGroup(specValue(s))),
@@ -149,6 +162,7 @@ function specValue(s: ProductSpec): SpecValue {
   return {
     id: s.id,
     name: s.name,
+    priceOriginal: s.priceOriginal,
     maxQuantity: s.maxQuantity ?? null,
     perPersonLimit: s.perPersonLimit ?? null,
     imageKey: s.imageKey,
@@ -157,6 +171,11 @@ function specValue(s: ProductSpec): SpecValue {
     sourceUrl: s.sourceUrl,
     ordered: s.orderedQuantity,
   };
+}
+
+/** 所有規格同價: drop the specs' own prices so none blocks the form or gets sent. */
+export function clearSpecPrices(form: ProductForm): void {
+  for (const g of form.controls.specs.controls) g.controls.priceOriginal.setValue('');
 }
 
 /** True once the product has named specs (the table and editor then show the spec list). */
@@ -210,6 +229,7 @@ export function toProductInput(form: ProductForm): ProductInput {
   const spec = (s: SpecValue, name: string) => ({
     id: s.id,
     name,
+    priceOriginal: name !== '' && v.perSpecPrice ? s.priceOriginal.trim() : '',
     maxQuantity: num(s.maxQuantity),
     perPersonLimit: num(s.perPersonLimit),
     imageKey: s.imageKey,

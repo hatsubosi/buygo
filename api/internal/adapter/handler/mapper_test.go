@@ -200,9 +200,10 @@ func TestToProtoProduct(t *testing.T) {
 		Specs: []*groupbuy.ProductSpec{
 			{ID: "s1", Name: "Large", IsDefault: false, MaxQuantity: &maxQty, SortOrder: 0, OrderedQuantity: 2,
 				PerPersonLimit: &maxQty, ExternalImageURL: "https://img.example.jp/s.jpg", SourceURL: "https://shop.example.jp/s"},
-			{ID: "s2", Name: "Small", SortOrder: 1, OrderedQuantity: 7},
+			{ID: "s2", Name: "Small", SortOrder: 1, OrderedQuantity: 7, PriceOriginal: decPtr("1500.5"), PriceFinal: 375},
 		},
 	}
+	p.Specs[0].PriceFinal = 250
 
 	proto := toProtoProduct(p, testImages)
 	assert.Equal(t, "prod-1", proto.Id)
@@ -230,6 +231,10 @@ func TestToProtoProduct(t *testing.T) {
 	assert.Nil(t, proto.Specs[1].PerPersonLimit)
 	assert.Equal(t, int32(7), proto.Specs[1].OrderedQuantity)
 	assert.Equal(t, int32(1), proto.Specs[1].SortOrder)
+	assert.Empty(t, proto.Specs[0].PriceOriginal, "uses the product's price")
+	assert.Equal(t, int64(250), proto.Specs[0].PriceFinal)
+	assert.Equal(t, "1500.5", proto.Specs[1].PriceOriginal)
+	assert.Equal(t, int64(375), proto.Specs[1].PriceFinal)
 
 	inheriting := toProtoProduct(&groupbuy.Product{ID: "p-2", PriceOriginal: decimal.RequireFromString("1")}, testImages)
 	assert.Empty(t, inheriting.ExchangeRate, "inherits the group buy's rate")

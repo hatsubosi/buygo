@@ -43,11 +43,25 @@ func (p *Product) EffectiveRounding(groupBuyRounding *RoundingConfig) RoundingCo
 	return RoundingConfig{Method: RoundingMethodFloor}
 }
 
-// RecomputePrices sets every product's PriceFinal from its effective rate
-// and rounding (PR-03, PR-04). Call it whenever the group buy's quoted rate
-// or rounding, or a product's price, rate or rounding changes.
+// Reprice sets the product's PriceFinal and every spec's from the
+// product's effective rate and rounding (A-2, PR-03, PR-13): a spec with
+// its own original price converts that, the others the product's.
+func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *RoundingConfig) {
+	rate, rounding := p.EffectiveRate(groupBuyRate), p.EffectiveRounding(groupBuyRounding)
+	p.PriceFinal = ConvertPrice(p.PriceOriginal, rate, rounding)
+	for _, s := range p.Specs {
+		if s.PriceOriginal == nil {
+			s.PriceFinal = p.PriceFinal
+			continue
+		}
+		s.PriceFinal = ConvertPrice(*s.PriceOriginal, rate, rounding)
+	}
+}
+
+// RecomputePrices reprices every product and its specs (PR-04, PR-13).
+// Call it whenever the group buy's quoted rate or rounding changes.
 func (g *GroupBuy) RecomputePrices() {
 	for _, p := range g.Products {
-		p.PriceFinal = ConvertPrice(p.PriceOriginal, p.EffectiveRate(g.ExchangeRate), p.EffectiveRounding(g.Rounding))
+		p.Reprice(g.ExchangeRate, g.Rounding)
 	}
 }

@@ -121,7 +121,7 @@ func TestMigrations_TemplatesDownUp(t *testing.T) {
 		VALUES (?, 'JPY', 'JPY', 0.23, 'ceil', 0)`, testid.ID("rt-1"))
 
 	before := publicTables(t, db)
-	_, err = p.Down(ctx)
+	_, err = p.DownTo(ctx, 3)
 	require.NoError(t, err, "down")
 	// Down takes away the two template tables and brings back price_templates
 	// and the dropped table of spec-name groups (id, name, spec_names).
@@ -150,4 +150,47 @@ func TestMigrations_TemplatesDownUp(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT count(*) FROM rate_rounding_templates`).Scan(&rows).Error)
 	assert.Zero(t, rows, "the old rows are not carried over")
 	mustExec(t, db, `INSERT INTO spec_templates (id, name, spec_names) VALUES (?, 'x', '{a}')`, testid.ID("st-2"))
+}
+
+// TestMigrations_SpecPrices checks the PR-13 columns: a spec's own price may
+// be left out but not on the default spec, and existing specs take their
+// product's price_final when the migration runs.
+func TestMigrations_SpecPrices(t *testing.T) {
+	db := pgtest.New(t)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	ctx := context.Background()
+	p, err := migrations.NewProvider(sqlDB)
+	require.NoError(t, err)
+	t.Cleanup(func() { _, _ = p.Up(ctx) })
+
+	assert.Equal(t, "numeric(12,2)", columnType(t, db, "product_specs.price_original"))
+	assert.Equal(t, "bigint", columnType(t, db, "product_specs.price_final"))
+
+	_, err = p.DownTo(ctx, 4)
+	require.NoError(t, err, "down")
+	assert.NotContains(t, tableColumns(t, db, "product_specs"), "price_final")
+
+	org, gb, prod := testid.ID("sp-org"), testid.ID("sp-gb"), testid.ID("sp-product")
+	mustExec(t, db, `INSERT INTO users (id, display_name) VALUES (?, 'org')`, org)
+	mustExec(t, db, `INSERT INTO group_buys (id, title, creator_id, source_currency, exchange_rate) VALUES (?, 'gb', ?, 'JPY', 0.2)`, gb, org)
+	mustExec(t, db, `INSERT INTO products (id, group_buy_id, name, price_original, price_final) VALUES (?, ?, 'p', 1000, 200)`, prod, gb)
+	mustExec(t, db, `INSERT INTO product_specs (id, product_id, name, is_default) VALUES (?, ?, 'a', false)`, testid.ID("sp-a"), prod)
+
+	_, err = p.Up(ctx)
+	require.NoError(t, err, "up again")
+	var final int64
+	require.NoError(t, db.Raw(`SELECT price_final FROM product_specs WHERE id = ?`, testid.ID("sp-a")).Scan(&final).Error)
+	assert.EqualValues(t, 200, final, "an existing spec takes its product's price")
+
+	mustExec(t, db, `UPDATE product_specs SET price_original = 1500 WHERE id = ?`, testid.ID("sp-a"))
+	mustExec(t, db, `INSERT INTO product_specs (id, product_id, name, is_default, price_final) VALUES (?, ?, '', true, 200)`, testid.ID("sp-def"), prod)
+	rejected := map[string]string{
+		"default spec with its own price": `UPDATE product_specs SET price_original = 1 WHERE is_default`,
+		"negative price":                  `UPDATE product_specs SET price_original = -1 WHERE NOT is_default`,
+		"null price_final":                `UPDATE product_specs SET price_final = NULL`,
+	}
+	for name, sql := range rejected {
+		assert.Error(t, db.Exec(sql).Error, name)
+	}
 }

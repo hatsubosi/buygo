@@ -86,6 +86,8 @@ type ProductSpec struct {
 	ImageKey         string
 	ExternalImageURL string
 	SourceURL        string
+	PriceOriginal    *decimal.Decimal
+	PriceFinal       int64
 	SortOrder        int
 	OrderedQuantity  int `gorm:"-"`
 }
@@ -251,6 +253,7 @@ func (p *Product) ToDomain() *groupbuy.Product {
 			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.IsDefault,
 			MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
 			ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
+			PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal,
 			SortOrder: sp.SortOrder, OrderedQuantity: sp.OrderedQuantity,
 		})
 	}
@@ -312,6 +315,7 @@ func FromDomainProductSpec(sp *groupbuy.ProductSpec) *ProductSpec {
 		ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "",
 		MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
 		ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
+		PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal,
 		SortOrder: sp.SortOrder,
 	}
 }

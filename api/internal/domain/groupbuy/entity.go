@@ -226,6 +226,12 @@ type ProductSpec struct {
 	ExternalImageURL string
 	SourceURL        string
 	SortOrder        int
+	// PriceOriginal is the spec's own original price; nil means the
+	// product's. Always nil for the default spec (PR-13).
+	PriceOriginal *decimal.Decimal
+	// PriceFinal is what one unit of the spec costs in TWD, set by
+	// Product.Reprice.
+	PriceFinal int64
 	// OrderedQuantity is the quantity of the non-failed order items of this
 	// spec, read with the spec; it is never written.
 	OrderedQuantity int

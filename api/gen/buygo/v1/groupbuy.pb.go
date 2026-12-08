@@ -865,7 +865,15 @@ type ProductSpec struct {
 	// Sum of non-failed quantities across all orders.
 	OrderedQuantity int32 `protobuf:"varint,10,opt,name=ordered_quantity,json=orderedQuantity,proto3" json:"ordered_quantity,omitempty"`
 	// max_quantity - ordered_quantity. Unset when unlimited.
-	Remaining     *int32 `protobuf:"varint,11,opt,name=remaining,proto3,oneof" json:"remaining,omitempty"`
+	Remaining *int32 `protobuf:"varint,11,opt,name=remaining,proto3,oneof" json:"remaining,omitempty"`
+	// This spec's own original price in the group buy's source currency (decimal string, at most
+	// 2 decimals). Empty means it uses the product's price_original. Always empty for the default
+	// spec (PR-13).
+	PriceOriginal string `protobuf:"bytes,12,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
+	// What one unit of this spec costs in TWD: the spec's own price_original (or the product's)
+	// converted with the product's effective rate and rounding (A-2). Equals the product's
+	// price_final when price_original is empty. Order unit prices come from this value.
+	PriceFinal    int64 `protobuf:"varint,13,opt,name=price_final,json=priceFinal,proto3" json:"price_final,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -973,6 +981,20 @@ func (x *ProductSpec) GetOrderedQuantity() int32 {
 func (x *ProductSpec) GetRemaining() int32 {
 	if x != nil && x.Remaining != nil {
 		return *x.Remaining
+	}
+	return 0
+}
+
+func (x *ProductSpec) GetPriceOriginal() string {
+	if x != nil {
+		return x.PriceOriginal
+	}
+	return ""
+}
+
+func (x *ProductSpec) GetPriceFinal() int64 {
+	if x != nil {
+		return x.PriceFinal
 	}
 	return 0
 }
@@ -2576,8 +2598,11 @@ type SpecInput struct {
 	// External image address. Used by agents that cannot upload. Ignored when image_key is set.
 	ExternalImageUrl string `protobuf:"bytes,6,opt,name=external_image_url,json=externalImageUrl,proto3" json:"external_image_url,omitempty"`
 	SourceUrl        string `protobuf:"bytes,7,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// This spec's own original price (decimal string, at most 2 decimals). Empty means it uses the
+	// product's price_original. Must be empty for the default spec (PR-13).
+	PriceOriginal string `protobuf:"bytes,8,opt,name=price_original,json=priceOriginal,proto3" json:"price_original,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SpecInput) Reset() {
@@ -2655,6 +2680,13 @@ func (x *SpecInput) GetExternalImageUrl() string {
 func (x *SpecInput) GetSourceUrl() string {
 	if x != nil {
 		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *SpecInput) GetPriceOriginal() string {
+	if x != nil {
+		return x.PriceOriginal
 	}
 	return ""
 }
@@ -3992,7 +4024,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\bmanagers\x18\f \x03(\v2\x11.buygo.v1.UserRefR\bmanagers\x121\n" +
 	"\ainvites\x18\r \x03(\v2\x17.buygo.v1.ManagerInviteR\ainvites\x12\x1f\n" +
 	"\vorder_count\x18\x0e \x01(\x05R\n" +
-	"orderCount\"\xa1\x03\n" +
+	"orderCount\"\xe9\x03\n" +
 	"\vProductSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -4008,7 +4040,10 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"sort_order\x18\t \x01(\x05R\tsortOrder\x12)\n" +
 	"\x10ordered_quantity\x18\n" +
 	" \x01(\x05R\x0forderedQuantity\x12!\n" +
-	"\tremaining\x18\v \x01(\x05H\x02R\tremaining\x88\x01\x01B\x0f\n" +
+	"\tremaining\x18\v \x01(\x05H\x02R\tremaining\x88\x01\x01\x12%\n" +
+	"\x0eprice_original\x18\f \x01(\tR\rpriceOriginal\x12\x1f\n" +
+	"\vprice_final\x18\r \x01(\x03R\n" +
+	"priceFinalB\x0f\n" +
 	"\r_max_quantityB\x13\n" +
 	"\x11_per_person_limitB\f\n" +
 	"\n" +
@@ -4119,7 +4154,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\brounding\x18\a \x01(\v2\x12.buygo.v1.RoundingR\brounding\x12\x1d\n" +
 	"\n" +
 	"source_url\x18\b \x01(\tR\tsourceUrl\x12)\n" +
-	"\x05specs\x18\t \x03(\v2\x13.buygo.v1.SpecInputR\x05specs\"\x96\x02\n" +
+	"\x05specs\x18\t \x03(\v2\x13.buygo.v1.SpecInputR\x05specs\"\xbd\x02\n" +
 	"\tSpecInput\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12&\n" +
@@ -4128,7 +4163,8 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\timage_key\x18\x05 \x01(\tR\bimageKey\x12,\n" +
 	"\x12external_image_url\x18\x06 \x01(\tR\x10externalImageUrl\x12\x1d\n" +
 	"\n" +
-	"source_url\x18\a \x01(\tR\tsourceUrlB\x0f\n" +
+	"source_url\x18\a \x01(\tR\tsourceUrl\x12%\n" +
+	"\x0eprice_original\x18\b \x01(\tR\rpriceOriginalB\x0f\n" +
 	"\r_max_quantityB\x13\n" +
 	"\x11_per_person_limit\"g\n" +
 	"\x11AddProductRequest\x12 \n" +
