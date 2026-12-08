@@ -93,34 +93,54 @@ type ProductSpec struct {
 }
 
 type Order struct {
-	ID                  string `gorm:"primaryKey"`
-	GroupBuyID          string
-	UserID              string
-	TotalAmount         int64
-	PaymentStatus       int
-	ContactInfo         string
-	ShippingAddress     string
-	PaymentMethod       string
-	PaymentAccountLast5 string
-	PaidAt              *time.Time
-	PaymentAmount       int64
-	Items               []*OrderItem `gorm:"foreignKey:OrderID"`
-	ShippingMethodID    *string      // NULL when no shipping method is chosen
-	ShippingFee         int64
-	Note                string
-	CreatedAt           time.Time
+	ID                   string `gorm:"primaryKey"`
+	GroupBuyID           string
+	UserID               string
+	ContactPlatform      string
+	ContactHandle        string
+	Note                 *string
+	PickupType           *string // NULL until a pickup type is chosen
+	ShippingFee          int64
+	RecipientName        *string
+	RecipientPhone       *string
+	Address              *string
+	StoreBrand           *string
+	StoreName            *string
+	PickupExternalURL    *string
+	PickupExternalDoneAt *time.Time
+	NoticeAgreedAt       *time.Time
+	Items                []*OrderItem `gorm:"foreignKey:OrderID"`
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }
 
 type OrderItem struct {
-	ID          string `gorm:"primaryKey"`
-	OrderID     string
-	ProductID   string
-	SpecID      *string // NULL for a product without specs
-	Quantity    int
-	Status      int
-	ProductName string
-	SpecName    string
-	Price       int64
+	ID        string `gorm:"primaryKey"`
+	OrderID   string
+	ProductID string
+	SpecID    string
+	Quantity  int
+	UnitPrice *int64 // NULL until the price is fixed
+	Status    string
+	OrderedAt time.Time
+}
+
+// Payment is a row of payments: a member's record that they paid an order
+// (stage 3) or a registration (stage 5), exactly one of the two.
+type Payment struct {
+	ID             string `gorm:"primaryKey"`
+	OrderID        *string
+	RegistrationID *string
+	Method         string
+	AccountLast5   *string
+	Amount         int64
+	PaidAt         time.Time
+	Status         string
+	RejectReason   *string
+	ConfirmedAt    *time.Time
+	ConfirmedBy    *string
+	RecordedBy     string
+	CreatedAt      time.Time
 }
 
 // Mappers
@@ -458,29 +478,34 @@ func (o *Order) ToDomain() *groupbuy.Order {
 	var items []*groupbuy.OrderItem
 	for _, i := range o.Items {
 		items = append(items, &groupbuy.OrderItem{
-			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: fromNullable(i.SpecID), Quantity: i.Quantity, Status: groupbuy.OrderItemStatus(i.Status),
-			ProductName: i.ProductName, SpecName: i.SpecName, Price: i.Price,
+			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
+			UnitPrice: i.UnitPrice, Status: groupbuy.OrderItemStatus(i.Status), OrderedAt: i.OrderedAt,
 		})
 	}
+	pickup := groupbuy.PickupTypeUnspecified
+	if o.PickupType != nil {
+		pickup = pickupTypeFromText(*o.PickupType)
+	}
 	return &groupbuy.Order{
-		ID:              o.ID,
-		GroupBuyID:      o.GroupBuyID,
-		UserID:          o.UserID,
-		TotalAmount:     o.TotalAmount,
-		PaymentStatus:   groupbuy.PaymentStatus(o.PaymentStatus),
-		ContactInfo:     o.ContactInfo,
-		ShippingAddress: o.ShippingAddress,
-		PaymentInfo: &groupbuy.PaymentInfo{
-			Method:       o.PaymentMethod,
-			AccountLast5: o.PaymentAccountLast5,
-			PaidAt:       o.PaidAt,
-			Amount:       o.PaymentAmount,
-		},
-		Items:            items,
-		ShippingMethodID: fromNullable(o.ShippingMethodID),
-		ShippingFee:      o.ShippingFee,
-		Note:             o.Note,
-		CreatedAt:        o.CreatedAt,
+		ID:                   o.ID,
+		GroupBuyID:           o.GroupBuyID,
+		UserID:               o.UserID,
+		ContactPlatform:      o.ContactPlatform,
+		ContactHandle:        o.ContactHandle,
+		Note:                 fromNullable(o.Note),
+		PickupType:           pickup,
+		ShippingFee:          o.ShippingFee,
+		RecipientName:        fromNullable(o.RecipientName),
+		RecipientPhone:       fromNullable(o.RecipientPhone),
+		Address:              fromNullable(o.Address),
+		StoreBrand:           fromNullable(o.StoreBrand),
+		StoreName:            fromNullable(o.StoreName),
+		PickupExternalURL:    fromNullable(o.PickupExternalURL),
+		PickupExternalDoneAt: o.PickupExternalDoneAt,
+		NoticeAgreedAt:       o.NoticeAgreedAt,
+		Items:                items,
+		CreatedAt:            o.CreatedAt,
+		UpdatedAt:            o.UpdatedAt,
 	}
 }
 
@@ -488,38 +513,35 @@ func FromDomainOrder(o *groupbuy.Order) *Order {
 	var items []*OrderItem
 	for _, i := range o.Items {
 		items = append(items, &OrderItem{
-			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: nullable(i.SpecID), Quantity: i.Quantity, Status: int(i.Status),
-			ProductName: i.ProductName, SpecName: i.SpecName, Price: i.Price,
+			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
+			UnitPrice: i.UnitPrice, Status: string(i.Status), OrderedAt: i.OrderedAt,
 		})
 	}
-
-	var method, account string
-	var paidAt *time.Time
-	var amount int64
-	if o.PaymentInfo != nil {
-		method = o.PaymentInfo.Method
-		account = o.PaymentInfo.AccountLast5
-		paidAt = o.PaymentInfo.PaidAt
-		amount = o.PaymentInfo.Amount
+	var pickup *string
+	if o.PickupType != groupbuy.PickupTypeUnspecified {
+		text := PickupTypeText(o.PickupType)
+		pickup = &text
 	}
-
 	return &Order{
-		ID:                  o.ID,
-		GroupBuyID:          o.GroupBuyID,
-		UserID:              o.UserID,
-		TotalAmount:         o.TotalAmount,
-		PaymentStatus:       int(o.PaymentStatus),
-		ContactInfo:         o.ContactInfo,
-		ShippingAddress:     o.ShippingAddress,
-		PaymentMethod:       method,
-		PaymentAccountLast5: account,
-		PaidAt:              paidAt,
-		PaymentAmount:       amount,
-		Items:               items,
-		ShippingMethodID:    nullable(o.ShippingMethodID),
-		ShippingFee:         o.ShippingFee,
-		Note:                o.Note,
-		CreatedAt:           o.CreatedAt,
+		ID:                   o.ID,
+		GroupBuyID:           o.GroupBuyID,
+		UserID:               o.UserID,
+		ContactPlatform:      o.ContactPlatform,
+		ContactHandle:        o.ContactHandle,
+		Note:                 nullable(o.Note),
+		PickupType:           pickup,
+		ShippingFee:          o.ShippingFee,
+		RecipientName:        nullable(o.RecipientName),
+		RecipientPhone:       nullable(o.RecipientPhone),
+		Address:              nullable(o.Address),
+		StoreBrand:           nullable(o.StoreBrand),
+		StoreName:            nullable(o.StoreName),
+		PickupExternalURL:    nullable(o.PickupExternalURL),
+		PickupExternalDoneAt: o.PickupExternalDoneAt,
+		NoticeAgreedAt:       o.NoticeAgreedAt,
+		Items:                items,
+		CreatedAt:            o.CreatedAt,
+		UpdatedAt:            o.UpdatedAt,
 	}
 }
 

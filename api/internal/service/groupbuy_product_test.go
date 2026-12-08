@@ -436,10 +436,10 @@ func TestRule_PR07_CapWaitsForOrdersOnTheSpec(t *testing.T) {
 	case <-time.After(300 * time.Millisecond):
 	}
 	orderID := fixtures.ID("race-order")
-	require.NoError(t, tx.Exec(`INSERT INTO orders (id, group_buy_id, user_id, total_amount, payment_status, created_at) VALUES (?, ?, ?, 0, 0, now())`,
+	require.NoError(t, tx.Exec(`INSERT INTO orders (id, group_buy_id, user_id, contact_platform, contact_handle, created_at) VALUES (?, ?, ?, 'line', 'race-handle', now())`,
 		orderID, id, buyer.ID).Error)
-	require.NoError(t, tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, status, price) VALUES (?, ?, ?, ?, 2, ?, 0)`,
-		fixtures.ID("race-item"), orderID, p.ID, def.ID, int(groupbuy.OrderItemStatusOrdered)).Error)
+	require.NoError(t, tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, status, ordered_at) VALUES (?, ?, ?, ?, 2, ?, now())`,
+		fixtures.ID("race-item"), orderID, p.ID, def.ID, string(groupbuy.OrderItemStatusOrdered)).Error)
 	require.NoError(t, tx.Commit().Error)
 
 	require.ErrorIs(t, <-done, service.ErrFailedPrecondition, "2 were ordered while it waited")

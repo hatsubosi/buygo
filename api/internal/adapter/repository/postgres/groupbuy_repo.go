@@ -23,10 +23,6 @@ func NewGroupBuyRepository(db *gorm.DB) *GroupBuyRepository {
 	return &GroupBuyRepository{db: db}
 }
 
-// legacyFailedItemStatus is order_items.status for a failed item in the
-// pre-stage-3 shape of the table (groupbuy.OrderItemStatusFailed).
-const legacyFailedItemStatus = int(groupbuy.OrderItemStatusFailed)
-
 // GroupBuy Core
 
 // Create stores the group buy, its pickup options and its managers.
@@ -148,7 +144,7 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 	if !includeArchived {
 		where += ` AND g.status <> 'archived'`
 	}
-	args := map[string]any{"user": userID, "limit": limit, "offset": offset, "failed": legacyFailedItemStatus}
+	args := map[string]any{"user": userID, "limit": limit, "offset": offset, "failed": string(groupbuy.OrderItemStatusFailed)}
 	var total int64
 	if err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM group_buys g WHERE `+where, args).Scan(&total).Error; err != nil {
 		return nil, 0, err
@@ -220,13 +216,11 @@ func (s settingsTx) HasOrderItems() (bool, error) {
 	return exists, err
 }
 
-// CountOrdersWithPickup counts the orders that chose the pickup type. Until
-// work item 3-1 gives orders a pickup_type column, an order's choice is its
-// shipping_method_id, the ID of one of the group buy's pickup options.
+// CountOrdersWithPickup counts the orders of the group buy that chose the
+// pickup type.
 func (s settingsTx) CountOrdersWithPickup(t groupbuy.PickupType) (int, error) {
 	var n int64
-	err := s.tx.Raw(`SELECT count(*) FROM orders o JOIN pickup_options p ON p.id = o.shipping_method_id
-		WHERE o.group_buy_id = ? AND p.group_buy_id = ? AND p.type = ?`, s.id, s.id, model.PickupTypeText(t)).Scan(&n).Error
+	err := s.tx.Raw(`SELECT count(*) FROM orders WHERE group_buy_id = ? AND pickup_type = ?`, s.id, model.PickupTypeText(t)).Scan(&n).Error
 	return int(n), err
 }
 

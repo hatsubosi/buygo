@@ -1,6 +1,6 @@
 // Package fixtures creates the rows tests build on, through the real
 // repositories, so foreign keys hold the same way they do in production.
-// Orders are the exception: Order writes them in SQL (package legacyorder).
+// Orders and payments are the exception: they are written in SQL (package orderrow).
 package fixtures
 
 import (
@@ -12,8 +12,9 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
-	"github.com/hatsubosi/buygo/api/internal/testutil/legacyorder"
+	"github.com/hatsubosi/buygo/api/internal/testutil/orderrow"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
@@ -46,24 +47,46 @@ func AuthContext(u *user.User) context.Context {
 	return auth.NewContext(context.Background(), auth.Identity{UserID: u.ID, Role: u.Role})
 }
 
-// OrderLine is one order item for Order. A zero Status means unordered.
-type OrderLine = legacyorder.Line
+// OrderLine is one order item for Order. A zero Status means unordered, an
+// empty SpecID the product's default spec, a zero OrderedAt the order's
+// created_at.
+type OrderLine = orderrow.Line
 
 // Order inserts an order named name (its ID is ID(name)) placed by userID in
-// groupBuyID, with one order item per line, and returns the order ID. The
-// rows are written in SQL by package legacyorder; see there why.
+// groupBuyID at orderrow.DefaultTime, with one order item per line, and
+// returns the order ID. The rows are written in SQL by package orderrow.
 func Order(t testing.TB, db *gorm.DB, name, groupBuyID, userID string, lines ...OrderLine) string {
 	t.Helper()
+	return OrderAt(t, db, name, groupBuyID, userID, orderrow.DefaultTime, lines...)
+}
+
+// OrderAt is Order with the order's created_at given (pass the test clock's
+// Now), and the items' ordered_at defaulting to it.
+func OrderAt(t testing.TB, db *gorm.DB, name, groupBuyID, userID string, createdAt time.Time, lines ...OrderLine) string {
+	t.Helper()
 	orderID := ID(name)
-	legacyorder.Insert(t, db, orderID, groupBuyID, userID, lines...)
+	orderrow.InsertAt(t, db, orderID, groupBuyID, userID, createdAt, lines...)
 	return orderID
 }
 
-// OrderPickup records that the order chose the pickup option pickupOptionID
-// (see legacyorder.ChoosePickup).
-func OrderPickup(t testing.TB, db *gorm.DB, orderID, pickupOptionID string) {
+// OrderPickup records that the order chose the pickup type.
+func OrderPickup(t testing.TB, db *gorm.DB, orderID string, pickupType groupbuy.PickupType) {
 	t.Helper()
-	legacyorder.ChoosePickup(t, db, orderID, pickupOptionID)
+	orderrow.ChoosePickup(t, db, orderID, pickupType)
+}
+
+// PaymentRow describes a payment for Payment; see orderrow.Payment for the
+// defaults (the ID is set by Payment).
+type PaymentRow = orderrow.Payment
+
+// Payment inserts a payment named name (its ID is ID(name)) on p.OrderID, in
+// the status, method, amount, paid_at and recorded_by p gives, and returns
+// the payment ID.
+func Payment(t testing.TB, db *gorm.DB, name string, p PaymentRow) string {
+	t.Helper()
+	p.ID = ID(name)
+	orderrow.InsertPayment(t, db, p)
+	return p.ID
 }
 
 // FavoriteManager puts userID on ownerID's favourite-manager list, straight in

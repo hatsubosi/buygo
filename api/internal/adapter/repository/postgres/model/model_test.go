@@ -43,15 +43,18 @@ func TestUserModel_EmptyOptionalFieldsAreNull(t *testing.T) {
 	assert.Equal(t, "", m.ToDomain().Email)
 }
 
-func TestOrderModel_EmptySpecAndShippingMethodAreNull(t *testing.T) {
+func TestOrderModel_EmptyTextAndPickupAreNull(t *testing.T) {
 	o := &groupbuy.Order{ID: "o1", Items: []*groupbuy.OrderItem{{ID: "i1", ProductID: "p1"}}}
 	m := FromDomainOrder(o)
-	assert.Nil(t, m.ShippingMethodID)
-	assert.Nil(t, m.Items[0].SpecID)
+	assert.Nil(t, m.PickupType)
+	assert.Nil(t, m.Note)
+	assert.Nil(t, m.Address)
+	assert.Nil(t, m.Items[0].UnitPrice)
 
 	back := m.ToDomain()
-	assert.Equal(t, "", back.ShippingMethodID)
-	assert.Equal(t, "", back.Items[0].SpecID)
+	assert.Equal(t, groupbuy.PickupTypeUnspecified, back.PickupType)
+	assert.Equal(t, "", back.Note)
+	assert.Equal(t, "", back.Address)
 }
 
 func TestGroupBuyModel_Conversion(t *testing.T) {
@@ -211,64 +214,46 @@ func TestSpecTemplateModel_Conversion(t *testing.T) {
 
 func TestOrderModel_Conversion(t *testing.T) {
 	now := time.Now()
-	paidAt := now.Add(-1 * time.Hour)
+	done := now.Add(-1 * time.Hour)
+	price := int64(2500)
 	order := &groupbuy.Order{
-		ID:              "o1",
-		GroupBuyID:      "gb1",
-		UserID:          "u1",
-		TotalAmount:     5000,
-		PaymentStatus:   groupbuy.PaymentStatusConfirmed,
-		ContactInfo:     "John",
-		ShippingAddress: "123 Main St",
-		PaymentInfo: &groupbuy.PaymentInfo{
-			Method:       "transfer",
-			AccountLast5: "12345",
-			PaidAt:       &paidAt,
-			Amount:       5000,
-		},
+		ID:                   "o1",
+		GroupBuyID:           "gb1",
+		UserID:               "u1",
+		ContactPlatform:      "line",
+		ContactHandle:        "@john",
+		Note:                 "Please hurry",
+		PickupType:           groupbuy.PickupTypeStore,
+		ShippingFee:          100,
+		RecipientName:        "John",
+		RecipientPhone:       "0912345678",
+		StoreBrand:           "7-11",
+		StoreName:            "Main",
+		PickupExternalURL:    "https://example.com/form",
+		PickupExternalDoneAt: &done,
+		NoticeAgreedAt:       &done,
 		Items: []*groupbuy.OrderItem{
-			{ID: "oi1", OrderID: "o1", ProductID: "p1", SpecID: "s1", Quantity: 2, Status: groupbuy.OrderItemStatusOrdered, ProductName: "Product 1", SpecName: "Red", Price: 2500},
+			{ID: "oi1", OrderID: "o1", ProductID: "p1", SpecID: "s1", Quantity: 2, UnitPrice: &price, Status: groupbuy.OrderItemStatusOrdered, OrderedAt: now},
 		},
-		ShippingMethodID: "ship1",
-		ShippingFee:      100,
-		Note:             "Please hurry",
-		CreatedAt:        now,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
 
 	m := FromDomainOrder(order)
 	assert.Equal(t, order.ID, m.ID)
 	assert.Equal(t, order.GroupBuyID, m.GroupBuyID)
 	assert.Equal(t, order.UserID, m.UserID)
-	assert.Equal(t, int(order.PaymentStatus), m.PaymentStatus)
-	assert.Equal(t, "transfer", m.PaymentMethod)
-	assert.Equal(t, "12345", m.PaymentAccountLast5)
-	assert.Equal(t, int64(5000), m.PaymentAmount)
-	assert.NotNil(t, m.PaidAt)
-	assert.Len(t, m.Items, 1)
+	require.NotNil(t, m.PickupType)
+	assert.Equal(t, "store", *m.PickupType)
+	assert.Equal(t, "line", m.ContactPlatform)
+	require.NotNil(t, m.StoreBrand)
+	assert.Equal(t, "7-11", *m.StoreBrand)
+	assert.NotNil(t, m.NoticeAgreedAt)
+	require.Len(t, m.Items, 1)
 	assert.Equal(t, 2, m.Items[0].Quantity)
+	assert.Equal(t, "ordered", m.Items[0].Status)
 
-	converted := m.ToDomain()
-	assert.Equal(t, order.ID, converted.ID)
-	assert.Equal(t, order.GroupBuyID, converted.GroupBuyID)
-	assert.Equal(t, order.PaymentStatus, converted.PaymentStatus)
-	assert.Equal(t, "transfer", converted.PaymentInfo.Method)
-	assert.Equal(t, "12345", converted.PaymentInfo.AccountLast5)
-	assert.Equal(t, int64(5000), converted.PaymentInfo.Amount)
-	assert.Len(t, converted.Items, 1)
-	assert.Equal(t, groupbuy.OrderItemStatusOrdered, converted.Items[0].Status)
-}
-
-func TestOrderModel_NilPaymentInfo(t *testing.T) {
-	order := &groupbuy.Order{
-		ID:         "o2",
-		GroupBuyID: "gb1",
-		UserID:     "u1",
-	}
-	m := FromDomainOrder(order)
-	assert.Empty(t, m.PaymentMethod)
-	assert.Empty(t, m.PaymentAccountLast5)
-	assert.Nil(t, m.PaidAt)
-	assert.Equal(t, int64(0), m.PaymentAmount)
+	assert.Equal(t, order, m.ToDomain())
 }
 
 func TestEventModel_Conversion(t *testing.T) {

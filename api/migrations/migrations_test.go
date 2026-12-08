@@ -56,11 +56,17 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	maxQty := 10
 	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate", MaxQuantity: &maxQty, SortOrder: 2}
 	order := &model.Order{
-		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, TotalAmount: 138, PaymentStatus: 1, ContactInfo: "line:alice",
-		ShippingAddress: "Taipei", PaymentMethod: "transfer", PaymentAccountLast5: "12345", PaidAt: &later,
-		PaymentAmount: 138, ShippingMethodID: ptr(testid.ID("po-1")), ShippingFee: 60, Note: "n", CreatedAt: at,
+		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, ContactPlatform: "line", ContactHandle: "@alice",
+		Note: ptr("n"), PickupType: ptr("store"), ShippingFee: 60, RecipientName: ptr("Alice"), RecipientPhone: ptr("0912345678"),
+		Address: ptr("Taipei"), StoreBrand: ptr("7-11"), StoreName: ptr("Main"), PickupExternalURL: ptr("https://example.com/f"),
+		PickupExternalDoneAt: &later, NoticeAgreedAt: &at, CreatedAt: at, UpdatedAt: later,
 	}
-	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: &spec.ID, Quantity: 2, Status: 3, ProductName: "Pocky", SpecName: "Chocolate", Price: 69}
+	price := int64(69)
+	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: spec.ID, Quantity: 2, UnitPrice: &price, Status: "arrived_overseas", OrderedAt: at}
+	payment := &model.Payment{
+		ID: testid.ID("pay-1"), OrderID: &order.ID, Method: "transfer", AccountLast5: ptr("12345"), Amount: 138, PaidAt: later,
+		Status: "rejected", RejectReason: ptr("wrong amount"), RecordedBy: user.ID, CreatedAt: at,
+	}
 	event := &model.Event{
 		ID: testid.ID("e-1"), Title: "Workshop", Description: "d", CoverImage: "https://example.com/e.png", Status: 2,
 		StartTime: at, EndTime: later, RegistrationDeadline: at, Location: "Taipei", CreatorID: user.ID,
@@ -74,7 +80,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	specTemplate := &model.SpecTemplate{ID: testid.ID("st-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}, CreatedAt: at}
 
 	// Parents before children, so the foreign keys are satisfied.
-	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, order, orderItem, event, eventItem, discount, registration, registrationItem, rateTemplate, specTemplate} {
+	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, order, orderItem, payment, event, eventItem, discount, registration, registrationItem, rateTemplate, specTemplate} {
 		require.NoError(t, db.Create(row).Error, "insert %T", row)
 	}
 
@@ -85,6 +91,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	roundTrip(t, db, spec, spec.ID)
 	roundTrip(t, db, order, order.ID)
 	roundTrip(t, db, orderItem, orderItem.ID)
+	roundTrip(t, db, payment, payment.ID)
 	roundTrip(t, db, event, event.ID)
 	roundTrip(t, db, eventItem, eventItem.ID)
 	roundTrip(t, db, discount, discount.ID)

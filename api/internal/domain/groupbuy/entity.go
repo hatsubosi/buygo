@@ -279,63 +279,52 @@ type ManagerInvite struct {
 	UsedBy    *user.User
 }
 
-type OrderItemStatus int
+// OrderItemStatus is where an order item is on its way to the buyer
+// (order_items.status).
+type OrderItemStatus string
 
 const (
-	OrderItemStatusUnspecified     OrderItemStatus = 0
-	OrderItemStatusUnordered       OrderItemStatus = 1
-	OrderItemStatusOrdered         OrderItemStatus = 2
-	OrderItemStatusArrivedOverseas OrderItemStatus = 3
-	OrderItemStatusArrivedDomestic OrderItemStatus = 4
-	OrderItemStatusReadyForPickup  OrderItemStatus = 5
-	OrderItemStatusSent            OrderItemStatus = 6
-	OrderItemStatusFailed          OrderItemStatus = 7
+	OrderItemStatusUnordered       OrderItemStatus = "unordered"
+	OrderItemStatusOrdered         OrderItemStatus = "ordered"
+	OrderItemStatusArrivedOverseas OrderItemStatus = "arrived_overseas"
+	OrderItemStatusShippedOverseas OrderItemStatus = "shipped_overseas"
+	OrderItemStatusArrivedDomestic OrderItemStatus = "arrived_domestic"
+	OrderItemStatusDelivered       OrderItemStatus = "delivered"
+	OrderItemStatusFailed          OrderItemStatus = "failed"
 )
 
-type PaymentStatus int
-
-const (
-	PaymentStatusUnspecified PaymentStatus = 0
-	PaymentStatusUnset       PaymentStatus = 1
-	PaymentStatusSubmitted   PaymentStatus = 2
-	PaymentStatusConfirmed   PaymentStatus = 3
-	PaymentStatusRejected    PaymentStatus = 4
-)
-
-// Order Entity
+// Order Entity. The order logic arrives in stage 3; this is the row's shape.
 type Order struct {
-	ID               string
-	GroupBuyID       string
-	UserID           string
-	TotalAmount      int64
-	PaymentStatus    PaymentStatus
-	ContactInfo      string
-	ShippingAddress  string
-	PaymentInfo      *PaymentInfo
-	Items            []*OrderItem
-	ShippingMethodID string
-	ShippingFee      int64
-	Note             string
-	CreatedAt        time.Time
-}
-
-type PaymentInfo struct {
-	Method       string
-	AccountLast5 string
-	PaidAt       *time.Time
-	Amount       int64
+	ID                   string
+	GroupBuyID           string
+	UserID               string
+	ContactPlatform      string
+	ContactHandle        string
+	Note                 string
+	PickupType           PickupType // PickupTypeUnspecified until one is chosen
+	ShippingFee          int64
+	RecipientName        string
+	RecipientPhone       string
+	Address              string
+	StoreBrand           string
+	StoreName            string
+	PickupExternalURL    string
+	PickupExternalDoneAt *time.Time
+	NoticeAgreedAt       *time.Time
+	Items                []*OrderItem
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }
 
 type OrderItem struct {
-	ID          string
-	OrderID     string
-	ProductID   string
-	SpecID      string
-	Quantity    int
-	Status      OrderItemStatus
-	ProductName string
-	SpecName    string
-	Price       int64
+	ID        string
+	OrderID   string
+	ProductID string
+	SpecID    string
+	Quantity  int
+	UnitPrice *int64 // nil until the price is fixed
+	Status    OrderItemStatus
+	OrderedAt time.Time
 }
 
 // IsManager checks if the given user is the creator or a manager of this group buy.

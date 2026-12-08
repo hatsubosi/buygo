@@ -10,7 +10,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo/api/internal/testutil/legacyorder"
+	"github.com/hatsubosi/buygo/api/internal/testutil/orderrow"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
@@ -48,10 +48,10 @@ func TestGroupBuyRepository_ProductWrites(t *testing.T) {
 	assert.Equal(t, []string{"S", "M", "L"}, []string{p.Specs[0].Name, p.Specs[1].Name, p.Specs[2].Name})
 
 	s, m, l := p.Specs[0].ID, p.Specs[1].ID, p.Specs[2].ID
-	legacyorder.Insert(t, db, testid.ID("ord-1"), gbID, testid.ID("u1"),
-		legacyorder.Line{ProductID: p.ID, SpecID: s, Quantity: 2, Status: groupbuy.OrderItemStatusOrdered},
-		legacyorder.Line{ProductID: p.ID, SpecID: s, Quantity: 1},
-		legacyorder.Line{ProductID: p.ID, SpecID: m, Quantity: 9, Status: groupbuy.OrderItemStatusFailed})
+	orderrow.Insert(t, db, testid.ID("ord-1"), gbID, testid.ID("u1"),
+		orderrow.Line{ProductID: p.ID, SpecID: s, Quantity: 2, Status: groupbuy.OrderItemStatusOrdered},
+		orderrow.Line{ProductID: p.ID, SpecID: s, Quantity: 1},
+		orderrow.Line{ProductID: p.ID, SpecID: m, Quantity: 9, Status: groupbuy.OrderItemStatusFailed})
 
 	got, err := repo.UpdateProduct(ctx, p.ID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
 		assert.Equal(t, 3, cur.Specs[0].OrderedQuantity, "S: 2 + 1")

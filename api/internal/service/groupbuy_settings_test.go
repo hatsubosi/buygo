@@ -343,7 +343,9 @@ func TestRule_GB17_PricingModeAndCurrencyLockedOnceOrdered(t *testing.T) {
 	_, _, err = e.update(id, nil)
 	require.NoError(t, err)
 
-	fixtures.Order(t, e.db, "order", id, member.ID, fixtures.OrderLine{ProductID: p.ID, Quantity: 1})
+	// One order per member and group buy (orders_group_buy_id_user_id_key).
+	buyer := fixtures.User(t, e.db, "buyer", user.RoleUser)
+	fixtures.Order(t, e.db, "order", id, buyer.ID, fixtures.OrderLine{ProductID: p.ID, Quantity: 1})
 	before := e.snapshot(t, id)
 	for name, change := range map[string]func(*service.GroupBuySettingsInput){
 		"currency":     func(in *service.GroupBuySettingsInput) { in.SourceCurrency = "KRW" },
@@ -441,7 +443,7 @@ func TestRule_GB20_CannotRemovePickupOptionInUse(t *testing.T) {
 	home := pickupOptionID(t, e.db, id, groupbuy.PickupTypeHome)
 	for _, name := range []string{"a", "b"} {
 		u := fixtures.User(t, e.db, "member-"+name, user.RoleUser)
-		fixtures.OrderPickup(t, e.db, fixtures.Order(t, e.db, "order-"+name, id, u.ID), home)
+		fixtures.OrderPickup(t, e.db, fixtures.Order(t, e.db, "order-"+name, id, u.ID), groupbuy.PickupTypeHome)
 	}
 	before := e.snapshot(t, id)
 
@@ -751,7 +753,8 @@ func TestListManagerGroupBuys_NewestFirstWithCounts(t *testing.T) {
 	fixtures.Order(t, e.db, "o1", older, m.ID,
 		fixtures.OrderLine{ProductID: p.ID, Quantity: 2},
 		fixtures.OrderLine{ProductID: p.ID, Quantity: 5, Status: groupbuy.OrderItemStatusFailed})
-	fixtures.Order(t, e.db, "o2", older, m.ID)
+	m2 := fixtures.User(t, e.db, "member-2", user.RoleUser)
+	fixtures.Order(t, e.db, "o2", older, m2.ID)
 
 	list, total, err := e.svc.ListManagerGroupBuys(e.orgCtx, false, 0, 0)
 	require.NoError(t, err)

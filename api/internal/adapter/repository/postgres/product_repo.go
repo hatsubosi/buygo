@@ -18,12 +18,10 @@ func fillOrderedQuantities(db *gorm.DB, gb *groupbuy.GroupBuy) error {
 		SpecID string
 		Total  int
 	}
-	// Until work item 3-1 reshapes order_items, status is the number of
-	// groupbuy.OrderItemStatus.
 	err := db.Raw(`SELECT oi.spec_id, SUM(oi.quantity) AS total
 		FROM order_items oi JOIN product_specs s ON s.id = oi.spec_id JOIN products p ON p.id = s.product_id
 		WHERE p.group_buy_id = ? AND oi.status <> ?
-		GROUP BY oi.spec_id`, gb.ID, int(groupbuy.OrderItemStatusFailed)).Scan(&rows).Error
+		GROUP BY oi.spec_id`, gb.ID, string(groupbuy.OrderItemStatusFailed)).Scan(&rows).Error
 	if err != nil {
 		return err
 	}

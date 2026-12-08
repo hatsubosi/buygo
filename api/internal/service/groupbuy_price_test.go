@@ -108,7 +108,7 @@ func TestRule_PR04_RateChangeRecomputesProductsNotOrders(t *testing.T) {
 	// An order bought "inherits" at 69 before the changes.
 	buyer := fixtures.User(t, db, "buyer", user.RoleUser)
 	orderID := fixtures.Order(t, db, "order-1", gb.ID, buyer.ID, fixtures.OrderLine{ProductID: product("inherits").ID, Quantity: 2})
-	require.NoError(t, db.Exec(`UPDATE order_items SET price = 69 WHERE order_id = ?`, orderID).Error)
+	require.NoError(t, db.Exec(`UPDATE order_items SET unit_price = 69 WHERE order_id = ?`, orderID).Error)
 
 	// Rate 0.23 -> 0.3; the products are not sent again.
 	_, repriced, err := svc.UpdateGroupBuy(ctx, gb.ID, snackSettings("0.3", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil}))
@@ -132,7 +132,7 @@ func TestRule_PR04_RateChangeRecomputesProductsNotOrders(t *testing.T) {
 	assert.Equal(t, int64(90), product("own rounding").PriceFinal, "keeps its own rounding")
 
 	var unitPrice int64
-	require.NoError(t, db.Raw(`SELECT price FROM order_items WHERE order_id = ?`, orderID).Scan(&unitPrice).Error)
+	require.NoError(t, db.Raw(`SELECT unit_price FROM order_items WHERE order_id = ?`, orderID).Scan(&unitPrice).Error)
 	assert.Equal(t, int64(69), unitPrice, "an order item keeps the unit price it was bought at")
 }
 
