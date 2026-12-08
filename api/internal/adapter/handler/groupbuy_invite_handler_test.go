@@ -112,3 +112,62 @@ func TestInviteHandlers_CodesAndReason(t *testing.T) {
 	require.NoError(t, remove(plainCtx, gb.Id, plain.ID))
 	assert.Equal(t, connect.CodeNotFound, code(remove(ownerCtx, gb.Id, plain.ID)))
 }
+
+func TestGetManagerInviteHandler_CodesAndShape(t *testing.T) {
+	db := pgtest.New(t)
+	clk := clock.New(handlerT0)
+	gbh := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now), testImages)
+	users := postgres.NewUserRepository(db)
+	tokens := postgres.NewAccessTokenRepository(db)
+	sessions := service.NewSessionService(users, postgres.NewSessionRepository(db), tokens, clk.Now)
+	uh := NewUserHandler(service.NewUserService(users, postgres.NewIdentityRepository(db), tokens,
+		postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), sessions, clk.Now))
+
+	owner := fixtures.User(t, db, "creator-1", user.RoleOrganizer)
+	plain := fixtures.User(t, db, "plain-1", user.RoleUser)
+	ownerCtx, plainCtx := fixtures.AuthContext(owner), fixtures.AuthContext(plain)
+	gb := createGBProto(t, gbh, ownerCtx, settingsProto())
+	created, err := gbh.CreateManagerInvite(ownerCtx, connect.NewRequest(&v1.CreateManagerInviteRequest{GroupBuyId: gb.Id}))
+	require.NoError(t, err)
+	get := func(ctx context.Context, token string) (*connect.Response[v1.GetManagerInviteResponse], error) {
+		return uh.GetManagerInvite(ctx, connect.NewRequest(&v1.GetManagerInviteRequest{Token: token}))
+	}
+
+	_, err = get(context.Background(), created.Msg.Token)
+	assert.Equal(t, connect.CodeUnauthenticated, code(err))
+
+	resp, err := get(plainCtx, created.Msg.Token)
+	require.NoError(t, err)
+	assert.Equal(t, v1.ManagerInviteKind_MANAGER_INVITE_KIND_GROUP_BUY, resp.Msg.Kind)
+	assert.Equal(t, "東京代購", resp.Msg.Title)
+	assert.Equal(t, owner.ID, resp.Msg.Inviter.Id)
+	assert.Equal(t, owner.DisplayName, resp.Msg.Inviter.DisplayName)
+
+	require.NoError(t, db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, '聚餐', ?)`, fixtures.ID("ev"), owner.ID).Error)
+	require.NoError(t, db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, fixtures.ID("ev-inv"), auth.HashSecret("event-token"), fixtures.ID("ev"), owner.ID, handlerT0.Add(time.Hour), handlerT0).Error)
+	resp, err = get(plainCtx, "event-token")
+	require.NoError(t, err)
+	assert.Equal(t, v1.ManagerInviteKind_MANAGER_INVITE_KIND_EVENT, resp.Msg.Kind)
+	assert.Equal(t, "聚餐", resp.Msg.Title)
+
+	// Unknown, empty, used and revoked links answer one and the same NotFound.
+	_, err = uh.AcceptManagerInvite(plainCtx, connect.NewRequest(&v1.AcceptManagerInviteRequest{Token: created.Msg.Token}))
+	require.NoError(t, err)
+	revoked, err := gbh.CreateManagerInvite(ownerCtx, connect.NewRequest(&v1.CreateManagerInviteRequest{GroupBuyId: gb.Id}))
+	require.NoError(t, err)
+	_, err = gbh.RevokeManagerInvite(ownerCtx, connect.NewRequest(&v1.RevokeManagerInviteRequest{InviteId: revoked.Msg.Invite.Id}))
+	require.NoError(t, err)
+	var messages []string
+	for _, token := range []string{"unknown", "", created.Msg.Token, revoked.Msg.Token} {
+		_, err := get(plainCtx, token)
+		require.Equal(t, connect.CodeNotFound, code(err), token)
+		messages = append(messages, err.Error())
+		var ce *connect.Error
+		require.ErrorAs(t, err, &ce)
+		assert.Empty(t, ce.Details(), "no reason that tells the cases apart")
+	}
+	for _, m := range messages {
+		assert.Equal(t, messages[0], m)
+	}
+}

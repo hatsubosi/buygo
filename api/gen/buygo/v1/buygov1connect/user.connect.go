@@ -49,6 +49,9 @@ const (
 	// UserServiceRevokeAccessTokenProcedure is the fully-qualified name of the UserService's
 	// RevokeAccessToken RPC.
 	UserServiceRevokeAccessTokenProcedure = "/buygo.v1.UserService/RevokeAccessToken"
+	// UserServiceGetManagerInviteProcedure is the fully-qualified name of the UserService's
+	// GetManagerInvite RPC.
+	UserServiceGetManagerInviteProcedure = "/buygo.v1.UserService/GetManagerInvite"
 	// UserServiceAcceptManagerInviteProcedure is the fully-qualified name of the UserService's
 	// AcceptManagerInvite RPC.
 	UserServiceAcceptManagerInviteProcedure = "/buygo.v1.UserService/AcceptManagerInvite"
@@ -95,6 +98,11 @@ type UserServiceClient interface {
 	// RevokeAccessToken revokes one of the caller's tokens.
 	// Access: Authenticated
 	RevokeAccessToken(context.Context, *connect.Request[v1.RevokeAccessTokenRequest]) (*connect.Response[v1.RevokeAccessTokenResponse], error)
+	// GetManagerInvite shows what an invite link is for, so the invitee can decide before
+	// accepting. An unknown, used, revoked or expired token (or an empty one) all answer the
+	// same NotFound, so the answer never tells which. It does not use the invite up.
+	// Access: Authenticated
+	GetManagerInvite(context.Context, *connect.Request[v1.GetManagerInviteRequest]) (*connect.Response[v1.GetManagerInviteResponse], error)
 	// AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for.
 	// An invite works once. A caller who already manages it gets the id back without using it up.
 	// Not callable with an access token.
@@ -176,6 +184,12 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("RevokeAccessToken")),
 			connect.WithClientOptions(opts...),
 		),
+		getManagerInvite: connect.NewClient[v1.GetManagerInviteRequest, v1.GetManagerInviteResponse](
+			httpClient,
+			baseURL+UserServiceGetManagerInviteProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetManagerInvite")),
+			connect.WithClientOptions(opts...),
+		),
 		acceptManagerInvite: connect.NewClient[v1.AcceptManagerInviteRequest, v1.AcceptManagerInviteResponse](
 			httpClient,
 			baseURL+UserServiceAcceptManagerInviteProcedure,
@@ -235,6 +249,7 @@ type userServiceClient struct {
 	createAccessToken     *connect.Client[v1.CreateAccessTokenRequest, v1.CreateAccessTokenResponse]
 	listAccessTokens      *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
 	revokeAccessToken     *connect.Client[v1.RevokeAccessTokenRequest, v1.RevokeAccessTokenResponse]
+	getManagerInvite      *connect.Client[v1.GetManagerInviteRequest, v1.GetManagerInviteResponse]
 	acceptManagerInvite   *connect.Client[v1.AcceptManagerInviteRequest, v1.AcceptManagerInviteResponse]
 	listFavoriteManagers  *connect.Client[v1.ListFavoriteManagersRequest, v1.ListFavoriteManagersResponse]
 	addFavoriteManager    *connect.Client[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse]
@@ -273,6 +288,11 @@ func (c *userServiceClient) ListAccessTokens(ctx context.Context, req *connect.R
 // RevokeAccessToken calls buygo.v1.UserService.RevokeAccessToken.
 func (c *userServiceClient) RevokeAccessToken(ctx context.Context, req *connect.Request[v1.RevokeAccessTokenRequest]) (*connect.Response[v1.RevokeAccessTokenResponse], error) {
 	return c.revokeAccessToken.CallUnary(ctx, req)
+}
+
+// GetManagerInvite calls buygo.v1.UserService.GetManagerInvite.
+func (c *userServiceClient) GetManagerInvite(ctx context.Context, req *connect.Request[v1.GetManagerInviteRequest]) (*connect.Response[v1.GetManagerInviteResponse], error) {
+	return c.getManagerInvite.CallUnary(ctx, req)
 }
 
 // AcceptManagerInvite calls buygo.v1.UserService.AcceptManagerInvite.
@@ -337,6 +357,11 @@ type UserServiceHandler interface {
 	// RevokeAccessToken revokes one of the caller's tokens.
 	// Access: Authenticated
 	RevokeAccessToken(context.Context, *connect.Request[v1.RevokeAccessTokenRequest]) (*connect.Response[v1.RevokeAccessTokenResponse], error)
+	// GetManagerInvite shows what an invite link is for, so the invitee can decide before
+	// accepting. An unknown, used, revoked or expired token (or an empty one) all answer the
+	// same NotFound, so the answer never tells which. It does not use the invite up.
+	// Access: Authenticated
+	GetManagerInvite(context.Context, *connect.Request[v1.GetManagerInviteRequest]) (*connect.Response[v1.GetManagerInviteResponse], error)
 	// AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for.
 	// An invite works once. A caller who already manages it gets the id back without using it up.
 	// Not callable with an access token.
@@ -414,6 +439,12 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("RevokeAccessToken")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceGetManagerInviteHandler := connect.NewUnaryHandler(
+		UserServiceGetManagerInviteProcedure,
+		svc.GetManagerInvite,
+		connect.WithSchema(userServiceMethods.ByName("GetManagerInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceAcceptManagerInviteHandler := connect.NewUnaryHandler(
 		UserServiceAcceptManagerInviteProcedure,
 		svc.AcceptManagerInvite,
@@ -476,6 +507,8 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceListAccessTokensHandler.ServeHTTP(w, r)
 		case UserServiceRevokeAccessTokenProcedure:
 			userServiceRevokeAccessTokenHandler.ServeHTTP(w, r)
+		case UserServiceGetManagerInviteProcedure:
+			userServiceGetManagerInviteHandler.ServeHTTP(w, r)
 		case UserServiceAcceptManagerInviteProcedure:
 			userServiceAcceptManagerInviteHandler.ServeHTTP(w, r)
 		case UserServiceListFavoriteManagersProcedure:
@@ -523,6 +556,10 @@ func (UnimplementedUserServiceHandler) ListAccessTokens(context.Context, *connec
 
 func (UnimplementedUserServiceHandler) RevokeAccessToken(context.Context, *connect.Request[v1.RevokeAccessTokenRequest]) (*connect.Response[v1.RevokeAccessTokenResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.RevokeAccessToken is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetManagerInvite(context.Context, *connect.Request[v1.GetManagerInviteRequest]) (*connect.Response[v1.GetManagerInviteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.GetManagerInvite is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) AcceptManagerInvite(context.Context, *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error) {

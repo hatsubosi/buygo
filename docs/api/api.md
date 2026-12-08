@@ -148,6 +148,8 @@
     - [AdminUser](#buygo-v1-AdminUser)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
     - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
+    - [GetManagerInviteRequest](#buygo-v1-GetManagerInviteRequest)
+    - [GetManagerInviteResponse](#buygo-v1-GetManagerInviteResponse)
     - [GetMeRequest](#buygo-v1-GetMeRequest)
     - [GetMeResponse](#buygo-v1-GetMeResponse)
     - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
@@ -173,6 +175,7 @@
     - [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse)
   
     - [LoginProvider](#buygo-v1-LoginProvider)
+    - [ManagerInviteKind](#buygo-v1-ManagerInviteKind)
     - [UserRole](#buygo-v1-UserRole)
   
     - [UserService](#buygo-v1-UserService)
@@ -2376,6 +2379,38 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-GetManagerInviteRequest"></a>
+
+### GetManagerInviteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| token | [string](#string) |  | The secret from the invite link. |
+
+
+
+
+
+
+<a name="buygo-v1-GetManagerInviteResponse"></a>
+
+### GetManagerInviteResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| kind | [ManagerInviteKind](#buygo-v1-ManagerInviteKind) |  | Whether the invite is for a group buy or an event. |
+| title | [string](#string) |  | The title of that group buy or event. May be empty if it has none yet. |
+| inviter | [UserRef](#buygo-v1-UserRef) |  | The user who created the invite. |
+
+
+
+
+
+
 <a name="buygo-v1-GetMeRequest"></a>
 
 ### GetMeRequest
@@ -2728,6 +2763,19 @@ The caller&#39;s own account.
 
 
 
+<a name="buygo-v1-ManagerInviteKind"></a>
+
+### ManagerInviteKind
+What an invite link is for.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| MANAGER_INVITE_KIND_UNSPECIFIED | 0 |  |
+| MANAGER_INVITE_KIND_GROUP_BUY | 1 | The invite is for a group buy. |
+| MANAGER_INVITE_KIND_EVENT | 2 | The invite is for an event. |
+
+
+
 <a name="buygo-v1-UserRole"></a>
 
 ### UserRole
@@ -2759,6 +2807,7 @@ UserService covers the signed-in user&#39;s own account, access tokens and looki
 | CreateAccessToken | [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest) | [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse) | CreateAccessToken creates a token for AI agents. The plaintext is returned only here. Not callable with an access token. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | ListAccessTokens | [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest) | [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse) | ListAccessTokens lists the caller&#39;s tokens without plaintext. Access: Authenticated |
 | RevokeAccessToken | [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest) | [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse) | RevokeAccessToken revokes one of the caller&#39;s tokens. Access: Authenticated |
+| GetManagerInvite | [GetManagerInviteRequest](#buygo-v1-GetManagerInviteRequest) | [GetManagerInviteResponse](#buygo-v1-GetManagerInviteResponse) | GetManagerInvite shows what an invite link is for, so the invitee can decide before accepting. An unknown, used, revoked or expired token (or an empty one) all answer the same NotFound, so the answer never tells which. It does not use the invite up. Access: Authenticated |
 | AcceptManagerInvite | [AcceptManagerInviteRequest](#buygo-v1-AcceptManagerInviteRequest) | [AcceptManagerInviteResponse](#buygo-v1-AcceptManagerInviteResponse) | AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for. An invite works once. A caller who already manages it gets the id back without using it up. Not callable with an access token. Access: Authenticated |
 | ListFavoriteManagers | [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest) | [ListFavoriteManagersResponse](#buygo-v1-ListFavoriteManagersResponse) | ListFavoriteManagers lists the caller&#39;s favourite managers, shared by group buys and events. Access: Authenticated |
 | AddFavoriteManager | [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest) | [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse) | AddFavoriteManager puts a user on the caller&#39;s list. The user must currently be a manager of a group buy or event the caller created. At most 50. Adding twice is not an error. Access: Authenticated |

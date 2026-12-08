@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -92,6 +93,41 @@ func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHas
 		return nil, err
 	}
 	return target, nil
+}
+
+// GetManagerInvite reads what a usable invite is for, without locking or
+// changing anything. Every reason it is not usable is domainerr.ErrNotFound.
+func (r *ManagementRepository) GetManagerInvite(ctx context.Context, tokenHash []byte, now time.Time) (*user.ManagerInviteInfo, error) {
+	var rows []struct {
+		GroupBuyID *string
+		Title      string
+		CreatedBy  string
+	}
+	err := r.db.WithContext(ctx).Raw(`
+SELECT i.group_buy_id, COALESCE(g.title, e.title, '') AS title, i.created_by
+FROM manager_invites i
+LEFT JOIN group_buys g ON g.id = i.group_buy_id
+LEFT JOIN events e ON e.id = i.event_id
+WHERE i.token_hash = @hash AND i.revoked_at IS NULL AND i.used_at IS NULL AND i.expires_at > @now`,
+		map[string]any{"hash": tokenHash, "now": now}).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, domainerr.ErrNotFound
+	}
+	var inviter model.User
+	if err := r.db.WithContext(ctx).Where("id = ?", rows[0].CreatedBy).Take(&inviter).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, domainerr.ErrNotFound
+		}
+		return nil, err
+	}
+	info := &user.ManagerInviteInfo{Kind: user.ManagerInviteKindEvent, Title: rows[0].Title, Inviter: inviter.ToDomain()}
+	if rows[0].GroupBuyID != nil {
+		info.Kind = user.ManagerInviteKindGroupBuy
+	}
+	return info, nil
 }
 
 // managesSomethingOf reports whether userID currently manages a group buy

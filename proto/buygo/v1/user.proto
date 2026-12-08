@@ -61,6 +61,12 @@ service UserService {
   // Access: Authenticated
   rpc RevokeAccessToken(RevokeAccessTokenRequest) returns (RevokeAccessTokenResponse);
 
+  // GetManagerInvite shows what an invite link is for, so the invitee can decide before
+  // accepting. An unknown, used, revoked or expired token (or an empty one) all answer the
+  // same NotFound, so the answer never tells which. It does not use the invite up.
+  // Access: Authenticated
+  rpc GetManagerInvite(GetManagerInviteRequest) returns (GetManagerInviteResponse);
+
   // AcceptManagerInvite makes the caller a manager of the group buy or event the invite is for.
   // An invite works once. A caller who already manages it gets the id back without using it up.
   // Not callable with an access token.
@@ -175,6 +181,29 @@ message RevokeAccessTokenRequest {
 }
 
 message RevokeAccessTokenResponse {}
+
+// What an invite link is for.
+enum ManagerInviteKind {
+  MANAGER_INVITE_KIND_UNSPECIFIED = 0;
+  // The invite is for a group buy.
+  MANAGER_INVITE_KIND_GROUP_BUY = 1;
+  // The invite is for an event.
+  MANAGER_INVITE_KIND_EVENT = 2;
+}
+
+message GetManagerInviteRequest {
+  // The secret from the invite link.
+  string token = 1;
+}
+
+message GetManagerInviteResponse {
+  // Whether the invite is for a group buy or an event.
+  ManagerInviteKind kind = 1;
+  // The title of that group buy or event. May be empty if it has none yet.
+  string title = 2;
+  // The user who created the invite.
+  UserRef inviter = 3;
+}
 
 message AcceptManagerInviteRequest {
   // The secret part of the invite link.

@@ -97,6 +97,18 @@ func (h *UserHandler) RevokeAccessToken(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&v1.RevokeAccessTokenResponse{}), nil
 }
 
+func (h *UserHandler) GetManagerInvite(ctx context.Context, req *connect.Request[v1.GetManagerInviteRequest]) (*connect.Response[v1.GetManagerInviteResponse], error) {
+	info, err := h.svc.GetManagerInvite(ctx, req.Msg.Token)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	kind := v1.ManagerInviteKind_MANAGER_INVITE_KIND_GROUP_BUY
+	if info.Kind == user.ManagerInviteKindEvent {
+		kind = v1.ManagerInviteKind_MANAGER_INVITE_KIND_EVENT
+	}
+	return connect.NewResponse(&v1.GetManagerInviteResponse{Kind: kind, Title: info.Title, Inviter: toProtoUserRef(info.Inviter)}), nil
+}
+
 func (h *UserHandler) AcceptManagerInvite(ctx context.Context, req *connect.Request[v1.AcceptManagerInviteRequest]) (*connect.Response[v1.AcceptManagerInviteResponse], error) {
 	target, err := h.svc.AcceptManagerInvite(ctx, req.Msg.Token)
 	if err != nil {

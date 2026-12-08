@@ -45,6 +45,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.UserServiceAcceptManagerInviteProcedure:            accessAuthenticated,
 	buygov1connect.UserServiceAddFavoriteManagerProcedure:             accessAuthenticated,
 	buygov1connect.UserServiceCreateAccessTokenProcedure:              accessAuthenticated,
+	buygov1connect.UserServiceGetManagerInviteProcedure:               accessAuthenticated,
 	buygov1connect.UserServiceGetMeProcedure:                          accessPublic,
 	buygov1connect.UserServiceListAccessTokensProcedure:               accessAuthenticated,
 	buygov1connect.UserServiceListFavoriteManagersProcedure:           accessAuthenticated,

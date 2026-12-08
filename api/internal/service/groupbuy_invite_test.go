@@ -392,3 +392,96 @@ func TestAcceptManagerInvite_OnlyOneOfTwoSimultaneousCallsWins(t *testing.T) {
 	assert.True(t, (e1 == nil) != (e2 == nil), "exactly one succeeds: %v / %v", e1, e2)
 	assert.Len(t, e.managerIDs(t, id), 1)
 }
+
+// insertEventInvite stores an invite for a new event, which no service
+// creates yet, and returns its token.
+func (e *invEnv) insertEventInvite(t *testing.T, title string) string {
+	t.Helper()
+	ev := fixtures.ID("event-" + title)
+	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, ev, title, e.org.ID).Error)
+	token := "event-token-" + title
+	require.NoError(t, e.db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, fixtures.ID("inv-"+title), auth.HashSecret(token), ev, e.org.ID, e.clk.Now().Add(inviteDay), e.clk.Now()).Error)
+	return token
+}
+
+func TestGetManagerInvite_GroupBuyShowsTitleKindAndInviter(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	_, token := e.invite(t, id)
+
+	info, err := e.users.GetManagerInvite(fixtures.AuthContext(e.plain), token)
+	require.NoError(t, err)
+	assert.Equal(t, user.ManagerInviteKindGroupBuy, info.Kind)
+	assert.Equal(t, e.snapshot(t, id).Title, info.Title)
+	assert.NotEmpty(t, info.Title)
+	require.NotNil(t, info.Inviter)
+	assert.Equal(t, e.org.ID, info.Inviter.ID)
+	assert.Equal(t, e.org.DisplayName, info.Inviter.DisplayName)
+}
+
+func TestGetManagerInvite_EventShowsTitleKindAndInviter(t *testing.T) {
+	e := newInvEnv(t)
+	token := e.insertEventInvite(t, "聚餐")
+
+	info, err := e.users.GetManagerInvite(fixtures.AuthContext(e.plain), token)
+	require.NoError(t, err)
+	assert.Equal(t, user.ManagerInviteKindEvent, info.Kind)
+	assert.Equal(t, "聚餐", info.Title)
+	assert.Equal(t, e.org.ID, info.Inviter.ID)
+}
+
+func TestGetManagerInvite_DeadLinksAllAnswerTheSameNotFound(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	ctx := fixtures.AuthContext(e.plain)
+
+	usedID, usedToken := e.invite(t, id)
+	_ = usedID
+	_, err := e.accept(e.manager, usedToken)
+	require.NoError(t, err)
+	revokedID, revokedToken := e.invite(t, id)
+	require.NoError(t, e.svc.RevokeManagerInvite(e.orgCtx, revokedID))
+	_, expiredToken := e.invite(t, id)
+	e.clk.Advance(8 * inviteDay)
+
+	var messages []string
+	for name, token := range map[string]string{"unknown": "no-such-token", "empty": "", "used": usedToken, "revoked": revokedToken, "expired": expiredToken} {
+		info, err := e.users.GetManagerInvite(ctx, token)
+		require.ErrorIs(t, err, service.ErrNotFound, name)
+		assert.Nil(t, info, name)
+		assert.Empty(t, reasonOf(err), name)
+		messages = append(messages, err.Error())
+	}
+	for _, m := range messages {
+		assert.Equal(t, messages[0], m, "the message never tells which case it was")
+	}
+}
+
+func TestGetManagerInvite_NeedsLogin(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	_, token := e.invite(t, id)
+
+	_, err := e.users.GetManagerInvite(context.Background(), token)
+	require.ErrorIs(t, err, service.ErrUnauthorized)
+}
+
+func TestGetManagerInvite_LookingUpDoesNotUseTheInviteUp(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	inviteID, token := e.invite(t, id)
+	ctx := fixtures.AuthContext(e.plain)
+
+	for range 2 {
+		_, err := e.users.GetManagerInvite(ctx, token)
+		require.NoError(t, err)
+	}
+	row := e.row(t, inviteID)
+	assert.Nil(t, row.UsedAt)
+	assert.Nil(t, row.RevokedAt)
+
+	_, err := e.accept(e.plain, token)
+	require.NoError(t, err, "accepting still works after two lookups")
+	assert.Equal(t, []string{e.plain.ID}, e.managerIDs(t, id))
+}

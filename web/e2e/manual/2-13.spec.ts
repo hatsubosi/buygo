@@ -3,9 +3,10 @@ import { seriousViolations } from '../a11y';
 
 // Work item 2-13: the manager-invite page. 甲 (organizer) makes a group buy and
 // an invite through the RPCs. 乙 (a plain user, in his own browser context)
-// opens the link: the page only asks 「接受這個管理員邀請？」 and names nothing.
-// After 接受 he lands on the group buy's settings page, where the title shows,
-// and the same link now says it is no longer valid. A signed-out visitor is
+// opens the link: the page asks 「接受管理員邀請？」, names the group buy and
+// 甲 as the inviter, and sits centered in a card. After 接受 he lands on the
+// group buy's settings page, where the title shows, and the same link now
+// says it is no longer valid, with only 回首頁 left to press. A signed-out visitor is
 // sent to the login page with a way back, and a user who is not an organizer
 // has no 開新團購 entry and is turned away from /manage/g/new.
 // Needs the API started with APP_ENV=development and BUYGO_DEV_LOGIN=true, and `npm start`.
@@ -64,12 +65,11 @@ test('2-13 accepting a manager invite', async ({ page, browser, baseURL }) => {
   await other.setViewportSize({ width: 390, height: 844 });
   await signIn(other, `乙-${stamp}`, 'user');
   await other.goto(link);
-  await expect(
-    other.getByRole('heading', { name: '接受這個管理員邀請？', level: 1 }),
-  ).toBeVisible();
+  await expect(other.getByRole('heading', { name: '接受管理員邀請？', level: 1 })).toBeVisible();
+  await expect(other.getByText(`甲-${stamp} 邀請你成為「${TITLE}」的管理員。`)).toBeVisible();
+  await expect(other.getByText('接受後你會成為這個團購的管理員')).toBeVisible();
   await expect(other.getByRole('button', { name: '接受' })).toBeVisible();
   await expect(other.getByRole('link', { name: '取消' })).toBeVisible();
-  await expect(other.locator('body')).not.toContainText(TITLE);
   expect(await seriousViolations(other)).toEqual([]);
   await other.screenshot({ path: 'e2e/screenshots/2-13-invite.png' });
 
@@ -78,10 +78,13 @@ test('2-13 accepting a manager invite', async ({ page, browser, baseURL }) => {
   await expect(other).toHaveURL(new RegExp(`/manage/g/${groupBuyId}/settings$`));
   await expect(other.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
 
-  // The same link no longer works, and says so beside the buttons.
+  // The same link no longer works: the page says so from the start, with
+  // no 接受 button and a single 回首頁 link.
   await other.goto(link);
-  await other.getByRole('button', { name: '接受' }).click();
   await expect(other.locator('p[role="alert"]')).toHaveText(EXPIRED);
+  await expect(other.getByRole('button', { name: '接受' })).toHaveCount(0);
+  await expect(other.getByRole('link', { name: '回首頁' })).toHaveAttribute('href', '/');
+  await expect(other.getByRole('link', { name: '取消' })).toHaveCount(0);
   await expect(other).toHaveURL(new RegExp(`${link}$`));
   expect(await seriousViolations(other)).toEqual([]);
   await other.screenshot({ path: 'e2e/screenshots/2-13-expired.png' });

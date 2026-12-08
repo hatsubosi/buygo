@@ -334,6 +334,19 @@ func (s *UserService) SetUserSuspended(ctx context.Context, userID string, suspe
 	return s.admin.SetSuspended(ctx, actor.UserID, userID, at)
 }
 
+// GetManagerInvite tells a signed-in user what an invite link is for before
+// they accept it. It does not use the invite up. A link that is unknown,
+// used, revoked, expired or empty is one and the same ErrNotFound.
+func (s *UserService) GetManagerInvite(ctx context.Context, token string) (*user.ManagerInviteInfo, error) {
+	if _, ok := auth.FromContext(ctx); !ok {
+		return nil, ErrUnauthorized
+	}
+	if token == "" {
+		return nil, ErrNotFound
+	}
+	return s.management.GetManagerInvite(ctx, auth.HashSecret(token), s.now())
+}
+
 // AcceptManagerInvite makes the caller a manager of the group buy or event
 // the invite is for, and uses the invite up (GB-07, GB-08). Any signed-in
 // user may; an access token may not (TK-05). A caller who already manages it

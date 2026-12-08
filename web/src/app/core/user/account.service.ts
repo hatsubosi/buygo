@@ -7,6 +7,7 @@ import {
   type AcceptManagerInviteResponse,
   type AccessToken,
   type CreateAccessTokenResponse,
+  type GetManagerInviteResponse,
   type LoginProvider,
   UserService,
 } from '../api/gen/buygo/v1/user_pb';
@@ -60,6 +61,11 @@ export class AccountService {
 
   async revokeAccessToken(id: string): Promise<void> {
     await this.client.revokeAccessToken({ id });
+  }
+
+  /** What an invite is for and who sent it, without using it up; any dead link is NotFound. */
+  getManagerInvite(token: string): Promise<GetManagerInviteResponse> {
+    return this.client.getManagerInvite({ token });
   }
 
   /** Makes me a manager of what the invite is for; a used or revoked invite is FailedPrecondition or NotFound. */

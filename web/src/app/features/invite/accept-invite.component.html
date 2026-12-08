@@ -1,12 +1,31 @@
 <div class="page">
-  <h1>接受這個管理員邀請？</h1>
-  <div class="actions">
-    <button uiButton="primary" type="button" [submitting]="accepting()" (click)="accept()">
-      接受
-    </button>
-    <a uiButton="secondary" routerLink="/">取消</a>
-  </div>
-  @if (error(); as text) {
-    <p class="error" role="alert">{{ text }}</p>
-  }
+  <section class="card">
+    @if (loading()) {
+      <ui-skeleton [rows]="1" />
+    } @else if (loadFailed(); as failed) {
+      <ui-load-error [reason]="failed.reason" (retry)="load()" />
+    } @else {
+      @if (invite()) {
+        <h1>接受管理員邀請？</h1>
+        <p class="invitation">{{ invitation() }}</p>
+        <p class="explanation">{{ explanation() }}</p>
+      }
+      @if (dead()) {
+        <p class="error" role="alert">{{ deadText }}</p>
+        <div class="actions">
+          <a uiButton="secondary" routerLink="/">回首頁</a>
+        </div>
+      } @else {
+        <div class="actions">
+          <button uiButton="primary" type="button" [submitting]="accepting()" (click)="accept()">
+            接受
+          </button>
+          <a uiButton="secondary" routerLink="/">取消</a>
+        </div>
+        @if (error(); as text) {
+          <p class="error" role="alert">{{ text }}</p>
+        }
+      }
+    }
+  </section>
 </div>

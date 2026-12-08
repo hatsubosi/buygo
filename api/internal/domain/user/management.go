@@ -17,6 +17,11 @@ type ManagementRepository interface {
 	// if no invite has the hash; an unusable invite is
 	// domainerr.ErrFailedPrecondition with reason ReasonInviteUnusable.
 	AcceptManagerInvite(ctx context.Context, tokenHash []byte, userID string, now time.Time) (*ManagerInviteTarget, error)
+	// GetManagerInvite is the read-only half of AcceptManagerInvite: what the
+	// invite with this token hash is for. It changes nothing.
+	// domainerr.ErrNotFound for an unknown, used, revoked or expired invite,
+	// the same error for every case, so the answer never tells which.
+	GetManagerInvite(ctx context.Context, tokenHash []byte, now time.Time) (*ManagerInviteInfo, error)
 	// ListFavoriteManagers returns ownerID's favourite managers ordered by
 	// display name, then user ID.
 	ListFavoriteManagers(ctx context.Context, ownerID string) ([]*User, error)
@@ -40,6 +45,22 @@ const MaxFavoriteManagers = 50
 type ManagerInviteTarget struct {
 	GroupBuyID string
 	EventID    string
+}
+
+// ManagerInviteKind says what an invite is for.
+type ManagerInviteKind int
+
+const (
+	ManagerInviteKindGroupBuy ManagerInviteKind = 1
+	ManagerInviteKindEvent    ManagerInviteKind = 2
+)
+
+// ManagerInviteInfo is what an invitee sees before accepting: what the invite
+// is for and who sent it. It carries no IDs of the group buy or event.
+type ManagerInviteInfo struct {
+	Kind    ManagerInviteKind
+	Title   string
+	Inviter *User
 }
 
 // CanManageAnything reports whether role alone grants the management entry:
