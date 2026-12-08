@@ -65,6 +65,25 @@ func (h *GroupBuyHandler) GetMyOrders(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&v1.GetMyOrdersResponse{Orders: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
+func (h *GroupBuyHandler) UpdateMyPickup(ctx context.Context, req *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error) {
+	m := req.Msg
+	if err := checkID(m.OrderId); err != nil {
+		return nil, err
+	}
+	in := service.UpdateMyPickupInput{OrderID: m.OrderId, ExternalDone: m.ExternalDone}
+	if p := m.Pickup; p != nil {
+		in.Pickup = &service.PickupInput{
+			Type: groupbuy.PickupType(p.Type), RecipientName: p.RecipientName, RecipientPhone: p.RecipientPhone,
+			Address: p.Address, StoreBrand: p.StoreBrand, StoreName: p.StoreName,
+		}
+	}
+	v, err := h.svc.UpdateMyPickup(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateMyPickupResponse{Order: toProtoOrder(v)}), nil
+}
+
 // toProtoOrder maps an order view; nil stays nil.
 func toProtoOrder(v *service.OrderView) *v1.Order {
 	if v == nil {

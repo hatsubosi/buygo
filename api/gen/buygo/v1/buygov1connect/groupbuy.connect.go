@@ -93,6 +93,9 @@ const (
 	// GroupBuyServiceGetMyOrdersProcedure is the fully-qualified name of the GroupBuyService's
 	// GetMyOrders RPC.
 	GroupBuyServiceGetMyOrdersProcedure = "/buygo.v1.GroupBuyService/GetMyOrders"
+	// GroupBuyServiceUpdateMyPickupProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateMyPickup RPC.
+	GroupBuyServiceUpdateMyPickupProcedure = "/buygo.v1.GroupBuyService/UpdateMyPickup"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -199,6 +202,11 @@ type GroupBuyServiceClient interface {
 	// GetMyOrders lists the caller's orders across group buys.
 	// Access: Authenticated
 	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
+	// UpdateMyPickup sets or changes how the caller receives the goods, or reports that the
+	// convenience-store system has been filled in. Allowed before the goods arrive, also when
+	// the pickup timing is AT_ARRIVAL (PK-04).
+	// Access: Authenticated (order owner)
+	UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -356,6 +364,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("GetMyOrders")),
 			connect.WithClientOptions(opts...),
 		),
+		updateMyPickup: connect.NewClient[v1.UpdateMyPickupRequest, v1.UpdateMyPickupResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateMyPickupProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyPickup")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -429,6 +443,7 @@ type groupBuyServiceClient struct {
 	saveMyOrder                *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
 	getMyGroupBuyOrder         *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
 	getMyOrders                *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
+	updateMyPickup             *connect.Client[v1.UpdateMyPickupRequest, v1.UpdateMyPickupResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -537,6 +552,11 @@ func (c *groupBuyServiceClient) GetMyGroupBuyOrder(ctx context.Context, req *con
 // GetMyOrders calls buygo.v1.GroupBuyService.GetMyOrders.
 func (c *groupBuyServiceClient) GetMyOrders(ctx context.Context, req *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
 	return c.getMyOrders.CallUnary(ctx, req)
+}
+
+// UpdateMyPickup calls buygo.v1.GroupBuyService.UpdateMyPickup.
+func (c *groupBuyServiceClient) UpdateMyPickup(ctx context.Context, req *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error) {
+	return c.updateMyPickup.CallUnary(ctx, req)
 }
 
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
@@ -659,6 +679,11 @@ type GroupBuyServiceHandler interface {
 	// GetMyOrders lists the caller's orders across group buys.
 	// Access: Authenticated
 	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
+	// UpdateMyPickup sets or changes how the caller receives the goods, or reports that the
+	// convenience-store system has been filled in. Allowed before the goods arrive, also when
+	// the pickup timing is AT_ARRIVAL (PK-04).
+	// Access: Authenticated (order owner)
+	UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -812,6 +837,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("GetMyOrders")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceUpdateMyPickupHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateMyPickupProcedure,
+		svc.UpdateMyPickup,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyPickup")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -902,6 +933,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceGetMyGroupBuyOrderHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetMyOrdersProcedure:
 			groupBuyServiceGetMyOrdersHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateMyPickupProcedure:
+			groupBuyServiceUpdateMyPickupHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1005,6 +1038,10 @@ func (UnimplementedGroupBuyServiceHandler) GetMyGroupBuyOrder(context.Context, *
 
 func (UnimplementedGroupBuyServiceHandler) GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetMyOrders is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateMyPickup is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {

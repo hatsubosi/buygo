@@ -234,7 +234,7 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 
 			o.ContactPlatform, o.ContactHandle, o.Note = contact.Platform, contact.Handle, contact.Note
 			if in.Pickup != nil {
-				if o.PickupType != groupbuy.PickupTypeUnspecified && o.HasDeliveredItem() {
+				if o.HasDeliveredItem() {
 					return nil, fmt.Errorf("%w: 已有商品發送完成，不能再改取貨方式", ErrFailedPrecondition)
 				}
 				if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
@@ -260,6 +260,57 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 	}
 	v, err := s.orderView(gb, stored)
 	return v, false, err
+}
+
+// UpdateMyPickupInput is an UpdateMyPickup request. Pickup nil leaves the
+// pickup unchanged; ExternalDone reports that the store's system is filled in.
+type UpdateMyPickupInput struct {
+	OrderID      string
+	Pickup       *PickupInput
+	ExternalDone bool
+}
+
+// UpdateMyPickup sets or changes the pickup of the caller's order, or
+// reports that the convenience-store system is filled in (A-3b, PK-04..06).
+// It does not check whether goods arrived or the group buy is open. Another
+// user's order is NotFound (AZ-01).
+func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupInput) (*OrderView, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, ErrUnauthorized
+	}
+	if in.Pickup == nil && !in.ExternalDone {
+		return nil, fmt.Errorf("%w: 請選擇取貨方式或回報已填好", ErrInvalidArgument)
+	}
+	now := s.now()
+	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error {
+		if o.UserID != c.id {
+			return ErrNotFound
+		}
+		if in.Pickup != nil {
+			if o.HasDeliveredItem() {
+				return fmt.Errorf("%w: 已有商品發送完成，不能再改取貨方式", ErrFailedPrecondition)
+			}
+			if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
+				return err
+			}
+			if o.PickupType != groupbuy.PickupTypeStore {
+				o.PickupExternalDoneAt = nil // only a store pickup has a store system to fill in
+			}
+		}
+		if in.ExternalDone {
+			if gb.StoreLink(o) == "" {
+				return fmt.Errorf("%w: 這張訂單還沒有可以填寫的超商連結", ErrFailedPrecondition)
+			}
+			o.PickupExternalDoneAt = &now
+		}
+		o.UpdatedAt = now
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.orderView(gb, o)
 }
 
 // GetMyGroupBuyOrder returns the caller's order in the group buy, or nil

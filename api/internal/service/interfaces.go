@@ -33,6 +33,7 @@ type GroupBuyServiceInterface interface {
 	SaveMyOrder(ctx context.Context, in SaveMyOrderInput) (*OrderView, bool, error)
 	GetMyGroupBuyOrder(ctx context.Context, groupBuyID string) (*OrderView, error)
 	GetMyOrders(ctx context.Context, limit, offset int) ([]*OrderView, int, error)
+	UpdateMyPickup(ctx context.Context, in UpdateMyPickupInput) (*OrderView, error)
 
 	ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error)
 	CreateRateRoundingTemplate(ctx context.Context, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)

@@ -414,6 +414,15 @@ type Repository interface {
 		prepare func(gb *GroupBuy) (*Order, error),
 		change func(tx OrderTx, gb *GroupBuy, specs map[string]*LockedSpec, o *Order, isNew bool) (*OrderWrite, error),
 	) (*Order, *GroupBuy, error)
+	// UpdateOrderPickup runs a pickup change in one transaction, in the lock
+	// order of algorithms.md A-3b: the group buy row of the order FOR SHARE,
+	// then the order row FOR UPDATE, loaded as GetOrder does. change gets
+	// both and edits the order's pickup fields in place (pickup type, fee,
+	// recipient, address, store, the external-done time); they are written
+	// with updated_at. It returns the order as stored and the group buy as
+	// read after the write. domainerr.ErrNotFound when the order does not
+	// exist; on any error nothing is written.
+	UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *GroupBuy, o *Order) error) (*Order, *GroupBuy, error)
 	// GetUserOrder loads userID's order in the group buy (as GetOrder does,
 	// with its user) and the group buy (as GetByID does) from one snapshot.
 	// The order is nil when there is none; domainerr.ErrNotFound when the

@@ -192,6 +192,12 @@ service GroupBuyService {
   // Access: Authenticated
   rpc GetMyOrders(GetMyOrdersRequest) returns (GetMyOrdersResponse);
 
+  // UpdateMyPickup sets or changes how the caller receives the goods, or reports that the
+  // convenience-store system has been filled in. Allowed before the goods arrive, also when
+  // the pickup timing is AT_ARRIVAL (PK-04).
+  // Access: Authenticated (order owner)
+  rpc UpdateMyPickup(UpdateMyPickupRequest) returns (UpdateMyPickupResponse);
+
   // --- Templates ---
 
   // ListRateRoundingTemplates lists site-wide rate and rounding templates.
@@ -689,6 +695,18 @@ message GetMyOrdersResponse {
   // Orders with something to act on (the conditions of GetMyTodos) first, then newest first.
   repeated Order orders = 1;
   PageInfo page_info = 2;
+}
+
+message UpdateMyPickupRequest {
+  string order_id = 1;
+  // Unset leaves the pickup unchanged (use with external_done).
+  Pickup pickup = 2;
+  // Report that the convenience-store system has been filled in. Requires a link to exist.
+  bool external_done = 3;
+}
+
+message UpdateMyPickupResponse {
+  Order order = 1;
 }
 
 // --- Template messages ---

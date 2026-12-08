@@ -185,3 +185,66 @@ func TestOrderHandler_MyOrderRPCs(t *testing.T) {
 	_, err = h.GetMyOrders(t.Context(), connect.NewRequest(&v1.GetMyOrdersRequest{}))
 	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
+
+func TestOrderHandler_UpdateMyPickup(t *testing.T) {
+	db, h, orgCtx := newGBHandler(t)
+	svc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clock.New(handlerT0).Now)
+	created, err := svc.CreateGroupBuy(orgCtx, service.GroupBuySettingsInput{
+		Title: "東京代購", SourceCurrency: "JPY", ExchangeRate: "0.25",
+		Rounding:    &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound},
+		PricingMode: groupbuy.PricingModePerItem, PickupTiming: groupbuy.PickupTimingAtArrival, PaymentTiming: groupbuy.PaymentTimingAtOrder,
+		Payment: &service.PaymentSettingsInput{CashEnabled: true},
+		PickupOptions: []service.PickupOptionInput{
+			{Type: groupbuy.PickupTypeHome, Fee: 80, Note: "週末出貨"},
+			{Type: groupbuy.PickupTypeStore, Fee: 60, InfoMode: groupbuy.PickupInfoModeExternalLink, ExternalURL: "https://store.example/fill"},
+		},
+	})
+	require.NoError(t, err)
+	gbID := created.GroupBuy.ID
+	p, err := svc.AddProduct(orgCtx, gbID, service.ProductInput{Name: "餅乾", PriceOriginal: "100", Specs: []service.SpecInput{{Name: "原味"}}})
+	require.NoError(t, err)
+	_, err = svc.UpdateGroupBuyStatus(orgCtx, gbID, groupbuy.GroupBuyStatusActive, nil, false)
+	require.NoError(t, err)
+
+	buyer := fixtures.User(t, db, "buyer", user.RoleUser)
+	ctx := fixtures.AuthContext(buyer)
+	saved, err := h.SaveMyOrder(ctx, connect.NewRequest(&v1.SaveMyOrderRequest{
+		GroupBuyId: gbID, Items: []*v1.DesiredQuantity{{SpecId: p.Specs[0].ID, Quantity: 1}},
+		Contact: &v1.Contact{Platform: v1.ContactPlatform_CONTACT_PLATFORM_LINE, Handle: "@wang"},
+	}))
+	require.NoError(t, err)
+	orderID := saved.Msg.Order.Id
+	assert.False(t, saved.Msg.Order.NeedsPickupChoice)
+
+	resp, err := h.UpdateMyPickup(ctx, connect.NewRequest(&v1.UpdateMyPickupRequest{
+		OrderId: orderID,
+		Pickup:  &v1.Pickup{Type: v1.PickupType_PICKUP_TYPE_HOME, Address: "台北市", RecipientName: "王", RecipientPhone: "0912"},
+	}))
+	require.NoError(t, err)
+	o := resp.Msg.Order
+	assert.Equal(t, v1.PickupType_PICKUP_TYPE_HOME, o.Pickup.Type)
+	assert.Equal(t, "台北市", o.Pickup.Address)
+	assert.Equal(t, int64(80), o.ShippingFee)
+	assert.Equal(t, "週末出貨", o.PickupNote)
+	assert.Equal(t, int64(25+80), o.Summary.Payable)
+
+	resp, err = h.UpdateMyPickup(ctx, connect.NewRequest(&v1.UpdateMyPickupRequest{
+		OrderId: orderID, Pickup: &v1.Pickup{Type: v1.PickupType_PICKUP_TYPE_STORE, StoreBrand: "7"}, ExternalDone: true,
+	}))
+	require.NoError(t, err)
+	o = resp.Msg.Order
+	assert.Equal(t, v1.PickupType_PICKUP_TYPE_STORE, o.Pickup.Type)
+	assert.Empty(t, o.Pickup.StoreBrand)
+	assert.Equal(t, "https://store.example/fill", o.PickupExternalUrl)
+	assert.NotNil(t, o.PickupExternalDoneAt)
+	assert.Empty(t, o.PickupNote)
+
+	// Another user's order is NotFound; so is an ID that is not a uuid.
+	other := fixtures.AuthContext(fixtures.User(t, db, "other", user.RoleUser))
+	_, err = h.UpdateMyPickup(other, connect.NewRequest(&v1.UpdateMyPickupRequest{OrderId: orderID, ExternalDone: true}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.UpdateMyPickup(ctx, connect.NewRequest(&v1.UpdateMyPickupRequest{OrderId: "nope", ExternalDone: true}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.UpdateMyPickup(t.Context(), connect.NewRequest(&v1.UpdateMyPickupRequest{OrderId: orderID, ExternalDone: true}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+}

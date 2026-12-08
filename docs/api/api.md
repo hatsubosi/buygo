@@ -90,6 +90,8 @@
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
     - [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest)
     - [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse)
+    - [UpdateMyPickupRequest](#buygo-v1-UpdateMyPickupRequest)
+    - [UpdateMyPickupResponse](#buygo-v1-UpdateMyPickupResponse)
     - [UpdateProductRequest](#buygo-v1-UpdateProductRequest)
     - [UpdateProductResponse](#buygo-v1-UpdateProductResponse)
     - [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest)
@@ -1605,6 +1607,38 @@ sent are cleared without error and nothing is required (PK-05).
 
 
 
+<a name="buygo-v1-UpdateMyPickupRequest"></a>
+
+### UpdateMyPickupRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| pickup | [Pickup](#buygo-v1-Pickup) |  | Unset leaves the pickup unchanged (use with external_done). |
+| external_done | [bool](#bool) |  | Report that the convenience-store system has been filled in. Requires a link to exist. |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateMyPickupResponse"></a>
+
+### UpdateMyPickupResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateProductRequest"></a>
 
 ### UpdateProductRequest
@@ -1847,6 +1881,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |
+| UpdateMyPickup | [UpdateMyPickupRequest](#buygo-v1-UpdateMyPickupRequest) | [UpdateMyPickupResponse](#buygo-v1-UpdateMyPickupResponse) | UpdateMyPickup sets or changes how the caller receives the goods, or reports that the convenience-store system has been filled in. Allowed before the goods arrive, also when the pickup timing is AT_ARRIVAL (PK-04). Access: Authenticated (order owner) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

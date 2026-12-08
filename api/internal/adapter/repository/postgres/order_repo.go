@@ -313,6 +313,59 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 	return stored, gb, nil
 }
 
+// UpdateOrderPickup runs a pickup change; see groupbuy.Repository.
+func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
+	var stored *groupbuy.Order
+	var gb *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var gbIDs []string
+		if err := tx.Raw(`SELECT group_buy_id FROM orders WHERE id = ?`, orderID).Scan(&gbIDs).Error; err != nil {
+			return err
+		}
+		if len(gbIDs) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, gbIDs[0]).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var err error
+		if gb, err = getGroupBuy(tx, gbIDs[0]); err != nil {
+			return err
+		}
+		var ids []string
+		if err := tx.Raw(`SELECT id FROM orders WHERE id = ? FOR UPDATE`, orderID).Scan(&ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return domainerr.ErrNotFound // cancelled while waiting for the lock
+		}
+		o, err := getOrder(tx, orderID)
+		if err != nil {
+			return err
+		}
+		if err := change(gb, o); err != nil {
+			return err
+		}
+		m := model.FromDomainOrder(o)
+		if err := tx.Model(&model.Order{ID: orderID}).
+			Select("pickup_type", "shipping_fee", "recipient_name", "recipient_phone", "address",
+				"store_brand", "store_name", "pickup_external_done_at", "updated_at").
+			Updates(m).Error; err != nil {
+			return err
+		}
+		stored, err = getOrder(tx, orderID)
+		return err
+	})
+	if err != nil {
+		return nil, nil, txError(err)
+	}
+	return stored, gb, nil
+}
+
 // writeOrder writes w's order fields, item changes and new items.
 func writeOrder(tx *gorm.DB, orderID string, w *groupbuy.OrderWrite) error {
 	m := model.FromDomainOrder(w.Order)
