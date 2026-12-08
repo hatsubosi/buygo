@@ -123,11 +123,11 @@ func TestMigrations_TemplatesDownUp(t *testing.T) {
 	before := publicTables(t, db)
 	_, err = p.DownTo(ctx, 3)
 	require.NoError(t, err, "down")
-	// Down takes away the two template tables (and payments, which 3-1 added
-	// after them) and brings back price_templates and the dropped table of
+	// Down takes away the two template tables (and the tables 3-1 and 4-1
+	// added after them) and brings back price_templates and the dropped table of
 	// spec-name groups (id, name, spec_names).
 	down := publicTables(t, db)
-	assert.ElementsMatch(t, []string{"payments", "rate_rounding_templates", "spec_templates"}, minus(before, down))
+	assert.ElementsMatch(t, []string{"cost_shares", "group_buy_costs", "order_adjustments", "payments", "rate_rounding_templates", "spec_templates"}, minus(before, down))
 	restored := minus(down, before)
 	require.Len(t, restored, 2)
 	require.Contains(t, restored, "price_templates")
