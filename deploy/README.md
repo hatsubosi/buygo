@@ -33,6 +33,20 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 ## 設定
 
 - 密碼與金鑰只放在 `deploy/.env`，不進版控（根目錄 `.gitignore` 忽略 `.env`）。
+- 對外的連接埠與設定檔都能換，預設值照上面：`BUYGO_SITE_PORT`（網站，8000）、`BUYGO_STORAGE_PORT`（物件儲存，8333）、
+  `DB_PUBLISH_PORT`（給本機 `go run` 用的資料庫，5432）、`BUYGO_ENV_FILE`（`migrate`、`api` 讀的設定檔，`.env`）。
+  改了網站連接埠，`BUYGO_SITE_ORIGIN` 要跟著改（跨來源規則與登入回呼都用它）。物件儲存在容器裡外用同一個連接埠，
+  因為上傳網址的簽章包含主機與連接埠。
+- 同一台機器再起一組獨立的組合（不碰 `deploy/.env`、不和預設那組搶連接埠與 volume）：另寫一份設定檔，
+  裡面除了 `.env` 的項目再設上面四個變數（`BUYGO_ENV_FILE` 填這份檔案的絕對路徑），然後
+
+  ```bash
+  export BUYGO_ENV_FILE=/絕對路徑/other.env
+  docker compose -p buygo-other --env-file "$BUYGO_ENV_FILE" -f deploy/docker-compose.yml up --build -d
+  ```
+
+  `-p` 讓容器與 volume 用另一個名字；`--env-file` 只決定 compose 檔裡 `${...}` 的值，`env_file` 讀哪份檔要靠 `BUYGO_ENV_FILE`。
+  e2e 對它跑時把 `E2E_STACK_URL`、`E2E_DEV_URL` 都設成它的網址（例如 `http://localhost:18000`）。
 - compose 會替 `migrate` 與 `api` 設 `DB_HOST=db`、`DB_PORT=5432`（compose 網路裡的主機名稱），`.env` 裡不用寫。
 - `api` 有設 `BUYGO_TRUSTED_PROXY=true`：前面剛好一層 Caddy，流量限制器取 `X-Forwarded-For` 最右邊的位址。
 - 請求大小上限 1 MiB（OR-18）：Caddy 對 `/api/*`、`/auth/*` 的請求本文超過 1048576 位元組回 413；
@@ -40,7 +54,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 
 ## 圖片儲存（SeaweedFS）
 
-- `storage` 是 S3 相容的 SeaweedFS（映像與 `api/internal/testutil/s3test` 相同），只在 `127.0.0.1:8333` 開放。
+- `storage` 是 S3 相容的 SeaweedFS（映像與 `api/internal/testutil/s3test` 相同），只在 `127.0.0.1:8333`（或 `BUYGO_STORAGE_PORT`）開放。
   它用 `.env` 的 `BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` 當自己的金鑰，本機填什麼都可以。
 - 瀏覽器與 API 都用 `storage.localhost:8333` 連它：瀏覽器把 `*.localhost` 送到本機，compose 網路裡則有同名的別名指到 `storage`。
   上傳網址的簽章包含主機名稱，兩邊用同一個名稱，API 簽的網址瀏覽器才能直接用。Chrome、Firefox 會解析 `*.localhost`；

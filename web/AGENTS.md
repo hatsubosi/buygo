@@ -23,6 +23,8 @@ run from `web/`.
     `manual/1-11` throwaway `BUYGO_{DISCORD,LINE,GOOGLE}_CLIENT_{ID,SECRET}` + `BUYGO_COOKIE_KEY`.
   - Global setup checks every project's baseURL, so `--project=manual` or `flows` without the
     stack on :8000 fails before testing; add `E2E_STACK_URL=http://localhost:4200`.
+  - To run `manual`/`flows` against a compose stack (any port), set both `E2E_STACK_URL` and
+    `E2E_DEV_URL` to its origin; a second stack beside the default one: `../deploy/README.md`「設定」.
 
 ## Conventions
 
