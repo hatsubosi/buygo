@@ -1,0 +1,200 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { describe, expect, it } from 'vitest';
+
+import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import { GroupBuySchema, OrderSchema } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  GetHomeFeaturedResponseSchema,
+  TodoKind,
+  TodoSchema,
+} from '../../core/api/gen/buygo/v1/user_pb';
+import { card, emptyText, greeting, hero, homeCase, isOpenNow, mineText, todoRows } from './home';
+
+const NOW = new Date('2026-12-08T04:00:00Z'); // 12:00 Taipei
+const HOUR = 60 * 60 * 1000;
+const at = (ms: number) => timestampFromDate(new Date(+NOW + ms));
+
+function gb(status: LifecycleStatus, deadlineIn?: number) {
+  return create(GroupBuySchema, {
+    id: 'g1',
+    status,
+    effectiveStatus: status,
+    productCount: 3,
+    creator: { displayName: '小安' },
+    settings: {
+      title: '大阪藥妝',
+      deadline: deadlineIn === undefined ? undefined : at(deadlineIn),
+    },
+  });
+}
+
+function order(status: PaymentStatus, difference: bigint, quantity = 3) {
+  return create(OrderSchema, {
+    groupBuyId: 'g1',
+    items: [{ quantity }],
+    summary: { status, difference },
+  });
+}
+
+describe('greeting', () => {
+  // Taipei is UTC+8.
+  it.each([
+    ['2026-12-07T20:59:00Z', '晚安'],
+    ['2026-12-07T21:00:00Z', '早安'],
+    ['2026-12-08T02:59:00Z', '早安'],
+    ['2026-12-08T03:00:00Z', '午安'],
+    ['2026-12-08T09:59:00Z', '午安'],
+    ['2026-12-08T10:00:00Z', '晚安'],
+  ])('at %s says %s', (iso, word) => {
+    expect(greeting('', new Date(iso))).toBe(word);
+    expect(greeting('小明', new Date(iso))).toBe(`小明，${word}`);
+  });
+});
+
+describe('isOpenNow', () => {
+  it('needs an open status and a deadline still ahead', () => {
+    expect(isOpenNow(gb(LifecycleStatus.OPEN, HOUR), NOW)).toBe(true);
+    expect(isOpenNow(gb(LifecycleStatus.OPEN), NOW)).toBe(true);
+    expect(isOpenNow(gb(LifecycleStatus.OPEN, 0), NOW)).toBe(false);
+    expect(isOpenNow(gb(LifecycleStatus.CLOSED, HOUR), NOW)).toBe(false);
+  });
+});
+
+describe('homeCase', () => {
+  const none = create(GetHomeFeaturedResponseSchema);
+  it('features a group buy or an event, else tells empty from fresh', () => {
+    expect(homeCase(create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1' }), [])).toBe(
+      'featured',
+    );
+    expect(homeCase(create(GetHomeFeaturedResponseSchema, { eventId: 'e1' }), [])).toBe('featured');
+    expect(homeCase(none, [gb(LifecycleStatus.CLOSED)])).toBe('empty');
+    expect(homeCase(none, [])).toBe('fresh');
+    expect(homeCase(undefined, [])).toBe('fresh');
+  });
+});
+
+describe('hero', () => {
+  it('counts down a group buy and turns closing inside 24 hours', () => {
+    const h = hero(
+      create(GetHomeFeaturedResponseSchema, {
+        groupBuyId: 'g1',
+        title: '零食團',
+        creatorDisplayName: '浩子',
+        itemCount: 403,
+        coverImageUrl: '/c.jpg',
+        deadline: at(5 * HOUR + 12 * 60_000),
+      }),
+      NOW,
+    );
+    expect(h).toEqual({
+      link: '/g/g1',
+      title: '零食團',
+      meta: '浩子 主辦 · 403 項商品 · 今天 17:12 截止',
+      cover: '/c.jpg',
+      countdown: '剩 5 小時 12 分',
+      closing: true,
+    });
+  });
+
+  it('shows days and no closing beyond 24 hours', () => {
+    const h = hero(
+      create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1', deadline: at(24 * HOUR + 1) }),
+      NOW,
+    );
+    expect(h.countdown).toBe('還有 1 天');
+    expect(h.closing).toBe(false);
+  });
+
+  it('links an event and has no countdown without a deadline', () => {
+    const h = hero(
+      create(GetHomeFeaturedResponseSchema, {
+        eventId: 'e1',
+        creatorDisplayName: '小安',
+        itemCount: 2,
+      }),
+      NOW,
+    );
+    expect(h.link).toBe('/e/e1');
+    expect(h.meta).toBe('小安 主辦 · 2 個項目');
+    expect(h.countdown).toBe('不限時間');
+    expect(h.closing).toBe(false);
+  });
+});
+
+describe('mineText', () => {
+  it('reads the server summary', () => {
+    expect(mineText(undefined)).toBe('');
+    expect(mineText(order(PaymentStatus.UNPAID, 900n, 4))).toBe('我訂了 4 件 · 尚未付款');
+    expect(mineText(order(PaymentStatus.PARTIAL, 85n))).toBe('我訂了 3 件 · 部分付款，應補 NT$85');
+    expect(mineText(order(PaymentStatus.OVERPAID, -20n))).toBe('我訂了 3 件 · 溢付，應退 NT$20');
+    expect(mineText(order(PaymentStatus.PAID, 0n))).toBe('我訂了 3 件 · 已付清');
+  });
+});
+
+describe('card', () => {
+  it('tags an open group buy by its time left', () => {
+    expect(card(gb(LifecycleStatus.OPEN, 3 * 24 * HOUR), undefined, NOW).status).toEqual({
+      label: '開放中 · 還有 3 天',
+      tone: 'selected',
+    });
+    expect(card(gb(LifecycleStatus.OPEN, 2 * HOUR), undefined, NOW).status).toEqual({
+      label: '開放中 · 剩 2 小時 0 分',
+      tone: 'warn',
+    });
+    expect(card(gb(LifecycleStatus.OPEN), undefined, NOW).status).toEqual({
+      label: '開放中',
+      tone: 'selected',
+    });
+  });
+
+  it('marks a closed one and carries the member order', () => {
+    const c = card(gb(LifecycleStatus.CLOSED, -HOUR), order(PaymentStatus.UNPAID, 1n), NOW);
+    expect(c).toMatchObject({
+      id: 'g1',
+      link: '/g/g1',
+      title: '大阪藥妝',
+      meta: '小安 主辦 · 3 項商品',
+      status: { label: '已截止', tone: 'sunken' },
+      mine: '我訂了 3 件 · 尚未付款',
+      open: false,
+    });
+  });
+});
+
+describe('todoRows and emptyText', () => {
+  const pay = (groupBuyId: string, amount: bigint) =>
+    create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, groupBuyId, title: 't', amount });
+
+  it('words each kind and links the order or the event', () => {
+    const rows = todoRows(
+      [
+        pay('g1', 1300n),
+        pay('g2', 85n),
+        create(TodoSchema, { kind: TodoKind.CHOOSE_PICKUP, groupBuyId: 'g3' }),
+        create(TodoSchema, { kind: TodoKind.FILL_STORE_SYSTEM, groupBuyId: 'g4' }),
+        create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, eventId: 'e1', amount: 200n }),
+      ],
+      [
+        order(PaymentStatus.UNPAID, 1300n),
+        { ...order(PaymentStatus.PARTIAL, 85n), groupBuyId: 'g2' },
+      ],
+    );
+    expect(rows.map((r) => [r.text, r.link])).toEqual([
+      ['尚未付款 NT$1,300', '/g/g1/order'],
+      ['應補 NT$85', '/g/g2/order'],
+      ['要選取貨方式', '/g/g3/order'],
+      ['要到超商系統填寫', '/g/g4/order'],
+      ['應補 NT$200', '/e/e1'],
+    ]);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(5);
+  });
+
+  it('adds what is due under the empty message', () => {
+    const base = '有新的團購開放時會出現在這裡。';
+    expect(emptyText([])).toBe(base);
+    expect(emptyText([create(TodoSchema, { kind: TodoKind.CHOOSE_PICKUP })])).toBe(base);
+    expect(emptyText([pay('g1', 85n)])).toBe(`${base}你有 1 張訂單要補款 NT$85。`);
+    expect(emptyText([pay('g1', 85n), pay('g2', 10n)])).toBe(`${base}你有 2 張訂單要補款。`);
+  });
+});

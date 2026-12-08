@@ -1,0 +1,180 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt';
+
+import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  TodoKind,
+  type GetHomeFeaturedResponse,
+  type Todo,
+} from '../../core/api/gen/buygo/v1/user_pb';
+import { formatTwd } from '../../core/groupbuy/money-format';
+import type { UiTagTone } from '../../shared/ui/tag/tag';
+import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { itemCount } from '../groupbuy/my-order';
+import { closingDeadline, timeLeft } from '../groupbuy/shop';
+
+const hourFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Taipei',
+  hour: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** 小明，晚安 (Taipei time: 早安 5–11, 午安 11–18, else 晚安); no name for a guest. */
+export function greeting(name: string, now: Date): string {
+  const hour = Number(hourFormat.format(now));
+  const word = hour >= 5 && hour < 11 ? '早安' : hour >= 11 && hour < 18 ? '午安' : '晚安';
+  return name ? `${name}，${word}` : word;
+}
+
+export function isOpenNow(gb: GroupBuy, now: Date): boolean {
+  if (gb.effectiveStatus !== LifecycleStatus.OPEN) return false;
+  const d = gb.settings?.deadline;
+  return !d || timestampDate(d).getTime() > now.getTime();
+}
+
+/** Which of the three home pages to show (ticket 19). */
+export type HomeCase = 'featured' | 'empty' | 'fresh';
+
+export function homeCase(
+  featured: GetHomeFeaturedResponse | undefined,
+  list: readonly GroupBuy[],
+): HomeCase {
+  if (featured && (featured.groupBuyId || featured.eventId)) return 'featured';
+  return list.length > 0 ? 'empty' : 'fresh';
+}
+
+export interface Hero {
+  link: string;
+  title: string;
+  /** 浩子 主辦 · 403 項商品 · 今天 23:59 截止 */
+  meta: string;
+  cover: string;
+  /** 剩 5 小時 12 分 / 還有 15 天 / 不限時間 */
+  countdown: string;
+  /** The last 24 hours: amber, with 即將截止. */
+  closing: boolean;
+}
+
+/** The featured group buy (or event, when no group buy is open). */
+export function hero(f: GetHomeFeaturedResponse, now: Date): Hero {
+  const isEvent = !f.groupBuyId;
+  const parts = [`${f.creatorDisplayName} 主辦`];
+  parts.push(isEvent ? `${f.itemCount} 個項目` : `${f.itemCount} 項商品`);
+  let countdown = '不限時間';
+  let closing = false;
+  if (f.deadline) {
+    const deadline = timestampDate(f.deadline);
+    const left = timeLeft(deadline, now);
+    countdown = left.text;
+    closing = left.closing;
+    parts.push(
+      `${closing ? closingDeadline(deadline, now) : formatTaipeiDeadline(deadline, now)} 截止`,
+    );
+  }
+  return {
+    link: isEvent ? `/e/${f.eventId}` : `/g/${f.groupBuyId}`,
+    title: f.title,
+    meta: parts.join(' · '),
+    cover: f.coverImageUrl,
+    countdown,
+    closing,
+  };
+}
+
+export interface Tag {
+  label: string;
+  tone: UiTagTone;
+}
+
+export interface Card {
+  id: string;
+  link: string;
+  title: string;
+  meta: string;
+  cover: string;
+  status: Tag;
+  /** 我訂了 4 件 · 尚未付款; empty without an order. */
+  mine: string;
+  open: boolean;
+}
+
+const PAYMENT_WORDS: Record<number, string> = {
+  [PaymentStatus.UNPAID]: '尚未付款',
+  [PaymentStatus.PARTIAL]: '部分付款',
+  [PaymentStatus.PAID]: '已付清',
+  [PaymentStatus.OVERPAID]: '溢付',
+};
+
+/** 我訂了 3 件 · 部分付款，應補 NT$85, from the server's summary. */
+export function mineText(order: Order | undefined): string {
+  if (!order) return '';
+  const s = order.summary;
+  let pay = PAYMENT_WORDS[s?.status ?? PaymentStatus.UNSPECIFIED] ?? '';
+  const diff = s?.difference ?? 0n;
+  if (s?.status === PaymentStatus.PARTIAL && diff > 0n) pay += `，應補 ${formatTwd(diff)}`;
+  if (s?.status === PaymentStatus.OVERPAID && diff < 0n) pay += `，應退 ${formatTwd(-diff)}`;
+  return [`我訂了 ${itemCount(order.items)} 件`, pay].filter(Boolean).join(' · ');
+}
+
+export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {
+  const open = isOpenNow(gb, now);
+  let status: Tag = { label: '已截止', tone: 'sunken' };
+  if (open) {
+    const d = gb.settings?.deadline;
+    const left = d ? timeLeft(timestampDate(d), now) : undefined;
+    status = {
+      label: left ? `開放中 · ${left.text}` : '開放中',
+      tone: left?.closing ? 'warn' : 'selected',
+    };
+  }
+  return {
+    id: gb.id,
+    link: `/g/${gb.id}`,
+    title: gb.settings?.title ?? '',
+    meta: `${gb.creator?.displayName ?? ''} 主辦 · ${gb.productCount} 項商品`,
+    cover: gb.coverImageUrl,
+    status,
+    mine: mineText(order),
+    open,
+  };
+}
+
+export interface TodoRow {
+  key: string;
+  title: string;
+  /** 應補 NT$85 / 尚未付款 NT$1,300 / 要選取貨方式 / 要到超商系統填寫 */
+  text: string;
+  link: string;
+}
+
+/** The member's todos; a payment with nothing confirmed yet reads 尚未付款. */
+export function todoRows(todos: readonly Todo[], orders: readonly Order[]): TodoRow[] {
+  return todos.map((t, i) => {
+    const link = t.groupBuyId ? `/g/${t.groupBuyId}/order` : `/e/${t.eventId}`;
+    let text = '';
+    switch (t.kind) {
+      case TodoKind.CHOOSE_PICKUP:
+        text = '要選取貨方式';
+        break;
+      case TodoKind.FILL_STORE_SYSTEM:
+        text = '要到超商系統填寫';
+        break;
+      case TodoKind.PAY_DIFFERENCE: {
+        const order = t.groupBuyId ? orders.find((o) => o.groupBuyId === t.groupBuyId) : undefined;
+        const none = order?.summary?.status === PaymentStatus.UNPAID;
+        text = `${none ? '尚未付款' : '應補'} ${formatTwd(t.amount)}`;
+        break;
+      }
+    }
+    return { key: `${t.kind}-${t.groupBuyId || t.eventId}-${i}`, title: t.title, text, link };
+  });
+}
+
+/** The line under 目前沒有開放中的團購或活動. */
+export function emptyText(todos: readonly Todo[]): string {
+  const base = '有新的團購開放時會出現在這裡。';
+  const due = todos.filter((t) => t.kind === TodoKind.PAY_DIFFERENCE);
+  if (due.length === 1) return `${base}你有 1 張訂單要補款 ${formatTwd(due[0].amount)}。`;
+  if (due.length > 1) return `${base}你有 ${due.length} 張訂單要補款。`;
+  return base;
+}

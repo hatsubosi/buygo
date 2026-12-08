@@ -112,22 +112,29 @@ export function stripView(gb: GroupBuy, now: Date): StripView {
     return { state: 'closed', headline, deadline: deadlineText };
   }
   if (!deadline) return { state: 'open', headline: '不限時間', deadline: deadlineText };
+  const left = timeLeft(deadline, now);
+  return left.closing
+    ? { state: 'closing', headline: left.text, deadline: closingDeadline(deadline, now) }
+    : { state: 'open', headline: left.text, deadline: deadlineText };
+}
+
+/**
+ * Time to a deadline still ahead: 還有 15 天, or within the last 24 hours
+ * (closing, shown amber) 剩 5 小時 12 分 / 不到 1 分鐘.
+ */
+export function timeLeft(deadline: Date, now: Date): { closing: boolean; text: string } {
   const left = deadline.getTime() - now.getTime();
   if (left <= CLOSING_WINDOW_MS) {
     const minutes = Math.floor(left / 60000);
-    const headline =
+    const text =
       minutes < 1 ? '不到 1 分鐘' : `剩 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
-    return { state: 'closing', headline, deadline: closingDeadline(deadline, now) };
+    return { closing: true, text };
   }
-  return {
-    state: 'open',
-    headline: `還有 ${Math.floor(left / DAY_MS)} 天`,
-    deadline: deadlineText,
-  };
+  return { closing: false, text: `還有 ${Math.floor(left / DAY_MS)} 天` };
 }
 
 /** 今天 23:59 or 明天 01:00 (Taipei days). */
-function closingDeadline(deadline: Date, now: Date): string {
+export function closingDeadline(deadline: Date, now: Date): string {
   const hm = formatTaipeiDeadline(deadline, now).slice(-5);
   const day = (d: Date) => Math.floor((d.getTime() + 8 * 60 * 60 * 1000) / DAY_MS);
   return `${day(deadline) === day(now) ? '今天' : '明天'} ${hm}`;

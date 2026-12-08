@@ -1,0 +1,102 @@
+<div class="page" [class]="'page page--' + case()">
+  @if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (failed(); as f) {
+    <ui-load-error [reason]="f.reason" (retry)="load()" />
+  } @else {
+    @if (case() === 'featured') {
+      <section class="side">
+        <div class="hello">
+          <span class="hello__name">{{ greeting() }}</span>
+          <h1 class="hello__title">{{ headline() }}</h1>
+        </div>
+        @if (todoRows().length > 0) {
+          <section class="todos" aria-labelledby="todos-title">
+            <h2 id="todos-title" class="todos__title">你有 {{ todoRows().length }} 件事要處理</h2>
+            <ul>
+              @for (t of todoRows(); track t.key) {
+                <li>
+                  <a class="todo" [routerLink]="t.link">
+                    <span class="todo__text">
+                      <span>{{ t.title }}</span>
+                      <strong>{{ t.text }}</strong>
+                    </span>
+                    <ui-icon name="arrow-right" />
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </section>
+
+      @if (hero(); as h) {
+        <a class="hero" [class.hero--closing]="h.closing" [routerLink]="h.link" data-testid="hero">
+          <app-product-image class="hero__cover" [url]="h.cover" />
+          <span class="hero__shade"></span>
+          <span class="hero__body">
+            @if (h.closing) {
+              <ui-tag tone="warn">即將截止</ui-tag>
+            }
+            <span class="hero__count" data-testid="countdown">{{ h.countdown }}</span>
+            <span class="hero__foot">
+              <span class="hero__text">
+                <strong class="hero__title">{{ h.title }}</strong>
+                <span class="hero__meta">{{ h.meta }}</span>
+              </span>
+              <span class="hero__go">去看看 <ui-icon name="arrow-right" /></span>
+            </span>
+          </span>
+        </a>
+      }
+    } @else {
+      <section class="empty">
+        <span class="hello__name">{{ greeting() }}</span>
+        <h1 class="empty__title">目前沒有開放中的團購或活動</h1>
+        <p class="empty__text">{{ signedIn() ? emptyText() : '有新的團購開放時會出現在這裡。' }}</p>
+        @if ((signedIn() && hasOrders()) || canCreate()) {
+          <span class="empty__actions">
+            @if (signedIn() && hasOrders()) {
+              <a uiButton="primary" routerLink="/orders"
+                >看我的訂單進度 <ui-icon name="arrow-right"
+              /></a>
+            }
+            @if (canCreate()) {
+              <a uiButton="secondary" routerLink="/manage/g/new">開新團購</a>
+            }
+          </span>
+        }
+      </section>
+    }
+
+    @if (cards().length > 0) {
+      <section class="list" aria-labelledby="list-title">
+        <h2 id="list-title" class="list__title">
+          {{ case() === 'featured' ? '團購' : '之前的團購' }}
+          @if (case() === 'featured') {
+            <span class="list__count">其餘 {{ cards().length }} 個</span>
+          }
+        </h2>
+        <ul class="cards">
+          @for (c of cards(); track c.id) {
+            <li>
+              <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
+                <app-product-image class="card__cover" [url]="c.cover" />
+                <span class="card__body">
+                  <strong class="card__title">{{ c.title }}</strong>
+                  <span class="card__meta">{{ c.meta }}</span>
+                  <span class="card__tags">
+                    <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+                  </span>
+                  @if (c.mine) {
+                    <span class="card__mine">{{ c.mine }}</span>
+                  }
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>

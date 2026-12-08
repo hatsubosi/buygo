@@ -1,0 +1,105 @@
+.list {
+  grid-area: list;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.list__title {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.page--empty .list__title {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.list__count {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.cards {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card--closed .card__cover {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.card__cover {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
+}
+
+.card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.card__title {
+  overflow-wrap: anywhere;
+}
+
+.card__meta {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.card__mine {
+  padding: 1px 9px;
+  border-radius: var(--radius-tag);
+  background: var(--line);
+  font-size: 13px;
+}
+
+@media (min-width: 900px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    flex-direction: column;
+    padding: 0 0 14px;
+    overflow: hidden;
+  }
+
+  .card__cover {
+    width: 100%;
+    height: 160px;
+    border-radius: 0;
+  }
+
+  .card__body {
+    padding: 0 14px;
+  }
+}
