@@ -79,8 +79,8 @@ func (s *GroupBuyService) RevokeManagerInvite(ctx context.Context, inviteID stri
 	return s.repo.RevokeInvite(ctx, inviteID, s.now(), func(gb *groupbuy.GroupBuy) error {
 		// An invite ID does not say which group buy it belongs to, so
 		// someone who does not run that group buy learns nothing about it:
-		// NotFound even when the group buy itself is public (AZ-01, as
-		// RemoveManager in A-1d).
+		// NotFound even when the group buy itself is public (AZ-01: only
+		// those who run a group buy can see its invites).
 		if !c.canManage(gb) {
 			return ErrNotFound
 		}
@@ -92,7 +92,8 @@ func (s *GroupBuyService) RevokeManagerInvite(ctx context.Context, inviteID stri
 }
 
 // RemoveManager removes a manager (A-1d). Someone who is not the creator, a
-// manager or a sysadmin gets NotFound; the creator and sysadmins remove
+// manager or a sysadmin gets NotFound for a group buy they cannot see and
+// PermissionDenied for one they can (AZ-01); the creator and sysadmins remove
 // anyone, a manager only themself (FM-04). The favourite-manager lists are
 // not touched.
 func (s *GroupBuyService) RemoveManager(ctx context.Context, groupBuyID, targetID string) error {
@@ -102,8 +103,11 @@ func (s *GroupBuyService) RemoveManager(ctx context.Context, groupBuyID, targetI
 	}
 	c := caller{id: userID, role: role, ok: true}
 	return s.repo.RemoveManager(ctx, groupBuyID, targetID, func(gb *groupbuy.GroupBuy) error {
-		if !c.canManage(gb) {
+		if !c.visible(gb) {
 			return ErrNotFound
+		}
+		if !c.canManage(gb) {
+			return ErrPermissionDenied
 		}
 		if !c.isCreator(gb) && targetID != userID {
 			return ErrPermissionDenied

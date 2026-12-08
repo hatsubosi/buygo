@@ -18,9 +18,12 @@ option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 //   Finer rules (creator, manager, the member themself) are written after the level in
 //   parentheses and are enforced in the service layer.
 // - "Creator or manager" always means: of the group buy or event that the ids in the request
-//   belong to. Every id in a request is loaded together with its parent, and an id that belongs
-//   to another parent, is of the wrong kind, or does not exist is answered with NotFound
-//   (rule AZ-01).
+//   belong to. Every id in a request is loaded together with its parent. An id that does not
+//   exist, is of the wrong kind, does not belong to the parent named in the request, or belongs
+//   to a group buy or event the caller cannot see is answered with NotFound; one that belongs to
+//   a group buy or event the caller can see but does not manage is answered with
+//   PermissionDenied (rule AZ-01). Records that only their owner and those who run the group
+//   buy or event can see, such as invites and payments, are NotFound to everyone else.
 // - Requests authenticated with an access token may not call "Admin only" RPCs, nor
 //   CreateAccessToken, UnlinkIdentity or AcceptManagerInvite (rule TK-05).
 // - Every URL field accepts https only, at most 2000 characters (rule UR-01).

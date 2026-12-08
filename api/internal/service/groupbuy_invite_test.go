@@ -305,7 +305,7 @@ func TestRule_FM04_ManagerCanLeave(t *testing.T) {
 	require.ErrorIs(t, e.svc.RemoveManager(context.Background(), id, m1.ID), service.ErrUnauthorized)
 	require.ErrorIs(t, e.svc.RemoveManager(e.strangerCtx, id, m1.ID), service.ErrNotFound, "outsider, draft")
 	e.setStatus(t, id, groupbuy.GroupBuyStatusActive)
-	require.ErrorIs(t, e.svc.RemoveManager(e.strangerCtx, id, m1.ID), service.ErrNotFound, "outsider, visible group buy")
+	require.ErrorIs(t, e.svc.RemoveManager(e.strangerCtx, id, m1.ID), service.ErrPermissionDenied, "outsider, visible group buy (AZ-01)")
 	require.ErrorIs(t, e.svc.RemoveManager(e.orgCtx, fixtures.ID("nope"), m1.ID), service.ErrNotFound)
 
 	require.ErrorIs(t, e.svc.RemoveManager(m1Ctx, id, m2.ID), service.ErrPermissionDenied, "a manager removes only themself")
@@ -314,7 +314,7 @@ func TestRule_FM04_ManagerCanLeave(t *testing.T) {
 
 	require.NoError(t, e.svc.RemoveManager(m1Ctx, id, m1.ID), "leaving")
 	assert.Equal(t, []string{m2.ID}, e.managerIDs(t, id))
-	require.ErrorIs(t, e.svc.RemoveManager(m1Ctx, id, m1.ID), service.ErrNotFound, "no longer a manager: an outsider")
+	require.ErrorIs(t, e.svc.RemoveManager(m1Ctx, id, m1.ID), service.ErrPermissionDenied, "no longer a manager: an outsider")
 
 	// Creator and sysadmin remove any manager; the creator is not a manager.
 	require.ErrorIs(t, e.svc.RemoveManager(e.orgCtx, id, e.stranger.ID), service.ErrNotFound, "target is not a manager")
