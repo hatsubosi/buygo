@@ -442,6 +442,13 @@ type Repository interface {
 	// buy and the order with its items and payments as they are under the
 	// locks.
 	CancelOrder(ctx context.Context, orderID string, check func(gb *GroupBuy, o *Order) error) error
+	// GetSpecSummary loads the group buy, calls check with it, and returns
+	// the A-18 overview of every spec, all from one snapshot.
+	// domainerr.ErrNotFound if the group buy does not exist.
+	GetSpecSummary(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*SpecSummary, error)
+	// AllocateItems runs A-7 (or A-8 with LatestFirst) for req.Lines; see
+	// AllocateRequest.
+	AllocateItems(ctx context.Context, req AllocateRequest, check func(gb *GroupBuy) error) ([]*Allocation, error)
 	// GetUserOrder loads userID's order in the group buy (as GetOrder does,
 	// with its user) and the group buy (as GetByID does) from one snapshot.
 	// The order is nil when there is none; domainerr.ErrNotFound when the

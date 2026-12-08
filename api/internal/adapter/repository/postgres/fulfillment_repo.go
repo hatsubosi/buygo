@@ -1,0 +1,290 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+)
+
+// specSummarySQL sums every spec of a group buy per item status in one
+// aggregate query. A spec nobody ordered gives one row with a NULL status.
+const specSummarySQL = `
+SELECT p.id AS product_id, p.name AS product_name, p.sort_order AS product_sort_order,
+	s.id AS spec_id, s.name AS spec_name, s.max_quantity, s.is_default, s.sort_order AS spec_sort_order,
+	oi.status, COALESCE(sum(oi.quantity), 0) AS quantity
+FROM product_specs s
+JOIN products p ON p.id = s.product_id
+LEFT JOIN order_items oi ON oi.spec_id = s.id
+WHERE p.group_buy_id = ?
+GROUP BY p.id, s.id, oi.status
+ORDER BY p.sort_order, p.id, s.sort_order, s.id, oi.status`
+
+// specSummaryCountsSQL counts the orders with a non-failed item and the
+// pending payment records of a group buy.
+const specSummaryCountsSQL = `
+SELECT
+	(SELECT count(DISTINCT oi.order_id) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+	 WHERE o.group_buy_id = ? AND oi.status <> 'failed') AS buyers,
+	(SELECT count(*) FROM payments pm JOIN orders o ON o.id = pm.order_id
+	 WHERE o.group_buy_id = ? AND pm.status = 'pending') AS pending`
+
+// GetSpecSummary returns the overview of every spec; see groupbuy.Repository.
+func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID string, check func(gb *groupbuy.GroupBuy) error) (*groupbuy.SpecSummary, error) {
+	var rows []struct {
+		ProductID        string
+		ProductName      string
+		ProductSortOrder int
+		SpecID           string
+		SpecName         string
+		MaxQuantity      *int
+		IsDefault        bool
+		SpecSortOrder    int
+		Status           *string
+		Quantity         int
+	}
+	var counts struct {
+		Buyers  int
+		Pending int
+	}
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		gb, err := getGroupBuy(tx, groupBuyID)
+		if err != nil {
+			return err
+		}
+		if err := check(gb); err != nil {
+			return err
+		}
+		if err := tx.Raw(specSummarySQL, groupBuyID).Scan(&rows).Error; err != nil {
+			return err
+		}
+		return tx.Raw(specSummaryCountsSQL, groupBuyID, groupBuyID).Scan(&counts).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &groupbuy.SpecSummary{BuyerCount: counts.Buyers, PendingPaymentCount: counts.Pending}
+	var last *groupbuy.SpecSummaryRow
+	for _, row := range rows {
+		if last == nil || last.SpecID != row.SpecID {
+			last = &groupbuy.SpecSummaryRow{
+				ProductID:        row.ProductID,
+				ProductName:      row.ProductName,
+				SpecID:           row.SpecID,
+				SpecName:         row.SpecName,
+				MaxQuantity:      row.MaxQuantity,
+				IsDefault:        row.IsDefault,
+				ProductSortOrder: row.ProductSortOrder,
+				SpecSortOrder:    row.SpecSortOrder,
+				Quantities:       map[groupbuy.OrderItemStatus]int{},
+			}
+			out.Rows = append(out.Rows, last)
+		}
+		if row.Status != nil && row.Quantity > 0 {
+			last.Quantities[groupbuy.OrderItemStatus(*row.Status)] = row.Quantity
+		}
+	}
+	return out, nil
+}
+
+// specsOfGroupBuySQL returns the listed specs that belong to the group buy,
+// by ID; AllocateItems adds the row lock when it writes.
+const specsOfGroupBuySQL = `
+SELECT s.id
+FROM product_specs s JOIN products p ON p.id = s.product_id
+WHERE s.id IN ? AND p.group_buy_id = ?
+ORDER BY s.id`
+
+// allocItemsSQL reads a spec's items in a status with their members,
+// earliest order first; AllocateItems flips the order for A-8 and adds the
+// row lock when it writes.
+const allocItemsSQL = `
+SELECT oi.id, oi.order_id, oi.quantity, oi.ordered_at, o.user_id
+FROM order_items oi JOIN orders o ON o.id = oi.order_id
+WHERE oi.spec_id = ? AND oi.status = ?`
+
+// AllocateItems runs a batch allocation; see groupbuy.AllocateRequest.
+func (r *GroupBuyRepository) AllocateItems(ctx context.Context, req groupbuy.AllocateRequest, check func(gb *groupbuy.GroupBuy) error) ([]*groupbuy.Allocation, error) {
+	var out []*groupbuy.Allocation
+	run := func(tx *gorm.DB) error {
+		var err error
+		out, err = allocate(tx, req, check)
+		return err
+	}
+	if !req.Write {
+		err := r.snapshot(ctx, run)
+		return out, err
+	}
+	if err := r.db.WithContext(ctx).Transaction(run); err != nil {
+		return nil, txError(err)
+	}
+	return out, nil
+}
+
+// allocRow is an order item as allocate reads it.
+type allocRow struct {
+	ID        string
+	OrderID   string
+	Quantity  int
+	OrderedAt time.Time
+	UserID    string
+}
+
+func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy.GroupBuy) error) ([]*groupbuy.Allocation, error) {
+	lock := ""
+	if req.Write {
+		lock = " FOR SHARE"
+	}
+	var locked []string
+	if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ?`+lock, req.GroupBuyID).Scan(&locked).Error; err != nil {
+		return nil, err
+	}
+	if len(locked) == 0 {
+		return nil, domainerr.ErrNotFound
+	}
+	gb, err := getGroupBuy(tx, req.GroupBuyID)
+	if err != nil {
+		return nil, err
+	}
+	if err := check(gb); err != nil {
+		return nil, err
+	}
+
+	lines := slices.Clone(req.Lines)
+	slices.SortFunc(lines, func(a, b groupbuy.SpecLine) int { return strings.Compare(a.SpecID, b.SpecID) })
+	specIDs := make([]string, len(lines))
+	for i, l := range lines {
+		specIDs[i] = l.SpecID
+	}
+	specLock := ""
+	if req.Write {
+		specLock = " FOR UPDATE OF s"
+	}
+	var found []string
+	if err := tx.Raw(specsOfGroupBuySQL+specLock, specIDs, req.GroupBuyID).Scan(&found).Error; err != nil {
+		return nil, err
+	}
+	if len(found) != len(specIDs) {
+		return nil, domainerr.ErrNotFound
+	}
+
+	itemsSQL := allocItemsSQL + ` ORDER BY oi.ordered_at, oi.id`
+	if req.LatestFirst {
+		itemsSQL = allocItemsSQL + ` ORDER BY oi.ordered_at DESC, oi.id DESC`
+	}
+	if req.Write {
+		itemsSQL += ` FOR UPDATE OF oi`
+	}
+	type planned struct {
+		rows   []allocRow
+		allocs []*groupbuy.Allocation
+	}
+	plans := make([]planned, 0, len(lines))
+	users := map[string]*user.User{}
+	for _, l := range lines {
+		var rows []allocRow
+		if err := tx.Raw(itemsSQL, l.SpecID, string(req.From)).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		items := make([]*groupbuy.AllocItem, len(rows))
+		for i, row := range rows {
+			items[i] = &groupbuy.AllocItem{ID: row.ID, OrderID: row.OrderID, SpecID: l.SpecID, Quantity: row.Quantity, OrderedAt: row.OrderedAt}
+			users[row.UserID] = nil
+		}
+		allocs, err := groupbuy.Allocate(l.SpecID, items, l.Quantity)
+		if err != nil {
+			return nil, err
+		}
+		plans = append(plans, planned{rows: rows, allocs: allocs})
+	}
+
+	if err := loadUsers(tx, users); err != nil {
+		return nil, err
+	}
+	var out []*groupbuy.Allocation
+	for _, p := range plans {
+		for i, a := range p.allocs {
+			row := p.rows[i]
+			a.User = users[row.UserID]
+			if !req.Write {
+				out = append(out, a)
+				continue
+			}
+			if a.Quantity == 0 {
+				continue
+			}
+			if err := moveItem(tx, req, row, a.Quantity); err != nil {
+				return nil, err
+			}
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+// moveItem moves qty units of the item from req.From to req.To: the whole
+// item, or a new item split off it. Each statement is conditional on what
+// allocate read under the lock.
+func moveItem(tx *gorm.DB, req groupbuy.AllocateRequest, row allocRow, qty int) error {
+	if qty == row.Quantity {
+		res := tx.Exec(`UPDATE order_items SET status = ? WHERE id = ? AND status = ? AND quantity = ?`,
+			string(req.To), row.ID, string(req.From), row.Quantity)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return conflict()
+		}
+		return nil
+	}
+	res := tx.Exec(`UPDATE order_items SET quantity = quantity - ? WHERE id = ? AND status = ? AND quantity = ?`,
+		qty, row.ID, string(req.From), row.Quantity)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return conflict()
+	}
+	res = tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, status, ordered_at)
+		SELECT ?, order_id, product_id, spec_id, ?, unit_price, ?, ordered_at FROM order_items WHERE id = ?`,
+		req.NewID(), qty, string(req.To), row.ID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return conflict()
+	}
+	return nil
+}
+
+// loadUsers fills users (keyed by ID) with the users stored under those IDs.
+func loadUsers(tx *gorm.DB, users map[string]*user.User) error {
+	if len(users) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(users))
+	for id := range users {
+		ids = append(ids, id)
+	}
+	var models []*model.User
+	if err := tx.Where("id IN ?", ids).Find(&models).Error; err != nil {
+		return err
+	}
+	for _, m := range models {
+		users[m.ID] = m.ToDomain()
+	}
+	for id, u := range users {
+		if u == nil {
+			return errors.New("order user " + id + " not found")
+		}
+	}
+	return nil
+}

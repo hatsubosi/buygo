@@ -1,0 +1,97 @@
+package service
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+)
+
+// SpecLine asks for Quantity units of one spec.
+type SpecLine = groupbuy.SpecLine
+
+// AdvanceInput is a batch advance or its preview (algorithms.md A-7).
+type AdvanceInput struct {
+	GroupBuyID string
+	From, To   groupbuy.OrderItemStatus
+	Lines      []SpecLine
+}
+
+// checkFulfillmentRead is who may see a group buy's fulfillment: creator,
+// managers and sysadmins (AZ-01: NotFound for a group buy the caller cannot
+// see, PermissionDenied for one they can but do not run).
+func checkFulfillmentRead(c caller, gb *groupbuy.GroupBuy) error {
+	if !c.visible(gb) {
+		return ErrNotFound
+	}
+	if !c.canManage(gb) {
+		return ErrPermissionDenied
+	}
+	return nil
+}
+
+// GetSpecSummary returns every spec of the group buy with its quantity in
+// each item status, the buyers and the pending payment records (A-18).
+func (s *GroupBuyService) GetSpecSummary(ctx context.Context, groupBuyID string) (*groupbuy.SpecSummary, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	return s.repo.GetSpecSummary(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) error {
+		return checkFulfillmentRead(c, gb)
+	})
+}
+
+// PreviewAdvance shows who would receive each quantity, without writing:
+// every item of the listed specs in the source status, in allocation
+// order, the ones not reached with quantity 0. With To = failed it
+// previews FailSpecItems (A-8: any source but delivered and failed, latest
+// order first).
+func (s *GroupBuyService) PreviewAdvance(ctx context.Context, in AdvanceInput) ([]*groupbuy.Allocation, error) {
+	return s.allocate(ctx, in, in.To == groupbuy.OrderItemStatusFailed, false)
+}
+
+// AdvanceStatus moves the lines' quantities from one status to a later one,
+// earliest order first, splitting an item when only part of it moves; all
+// lines or nothing (A-7). It returns the items that moved.
+func (s *GroupBuyService) AdvanceStatus(ctx context.Context, in AdvanceInput) ([]*groupbuy.Allocation, error) {
+	return s.allocate(ctx, in, false, true)
+}
+
+func (s *GroupBuyService) allocate(ctx context.Context, in AdvanceInput, latestFirst, write bool) ([]*groupbuy.Allocation, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	check := groupbuy.CheckAdvance(in.From, in.To)
+	if latestFirst {
+		check = groupbuy.CheckFailFrom(in.From)
+	}
+	if check != nil {
+		return nil, check
+	}
+	if err := groupbuy.CheckSpecLines(in.Lines); err != nil {
+		return nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	return s.repo.AllocateItems(ctx, groupbuy.AllocateRequest{
+		GroupBuyID:  in.GroupBuyID,
+		From:        in.From,
+		To:          in.To,
+		Lines:       in.Lines,
+		LatestFirst: latestFirst,
+		Write:       write,
+		NewID:       func() string { return uuid.New().String() },
+	}, func(gb *groupbuy.GroupBuy) error {
+		if err := checkFulfillmentRead(c, gb); err != nil {
+			return err
+		}
+		// A-7: an archived group buy does not move; looking is fine.
+		if write && gb.Status == groupbuy.GroupBuyStatusArchived {
+			return failed("團購已封存，不能推進狀態")
+		}
+		return nil
+	})
+}

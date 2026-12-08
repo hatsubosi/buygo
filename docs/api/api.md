@@ -28,6 +28,9 @@
     - [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
+    - [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest)
+    - [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse)
+    - [Allocation](#buygo-v1-Allocation)
     - [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest)
     - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
     - [BatchItemError](#buygo-v1-BatchItemError)
@@ -58,6 +61,8 @@
     - [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse)
     - [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest)
     - [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse)
+    - [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest)
+    - [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
     - [GroupBuySettings](#buygo-v1-GroupBuySettings)
     - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
@@ -77,6 +82,8 @@
     - [OrderItem](#buygo-v1-OrderItem)
     - [Pickup](#buygo-v1-Pickup)
     - [PickupOption](#buygo-v1-PickupOption)
+    - [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest)
+    - [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse)
     - [Product](#buygo-v1-Product)
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
@@ -89,7 +96,10 @@
     - [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest)
     - [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse)
     - [SpecInput](#buygo-v1-SpecInput)
+    - [SpecQuantity](#buygo-v1-SpecQuantity)
+    - [SpecSummaryRow](#buygo-v1-SpecSummaryRow)
     - [SpecTemplate](#buygo-v1-SpecTemplate)
+    - [StatusQuantity](#buygo-v1-StatusQuantity)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
     - [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
@@ -582,6 +592,61 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AdvanceStatusRequest"></a>
+
+### AdvanceStatusRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| from_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | One of UNORDERED, ORDERED, ARRIVED_OVERSEAS, SHIPPED_OVERSEAS. |
+| to_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | One of ORDERED, ARRIVED_OVERSEAS, SHIPPED_OVERSEAS, ARRIVED_DOMESTIC, and later than from_status. |
+| lines | [SpecQuantity](#buygo-v1-SpecQuantity) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-AdvanceStatusResponse"></a>
+
+### AdvanceStatusResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| allocations | [Allocation](#buygo-v1-Allocation) | repeated | Only the items that moved (quantity &gt; 0). |
+
+
+
+
+
+
+<a name="buygo-v1-Allocation"></a>
+
+### Allocation
+One order item&#39;s part of an allocation.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| spec_id | [string](#string) |  |  |
+| order_id | [string](#string) |  |  |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
+| quantity | [int32](#int32) |  | How many of this item move. 0 in a preview means &#34;not reached yet&#34;. |
+| split | [bool](#bool) |  | True when only part of the item moves and the rest stays behind. |
+| left_behind | [int32](#int32) |  | item_quantity - quantity. |
+| ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | When this item was ordered. Allocation goes in this order. |
+| item_quantity | [int32](#int32) |  | The item&#39;s quantity before this operation. |
+
+
+
+
+
+
 <a name="buygo-v1-BatchAddProductsRequest"></a>
 
 ### BatchAddProductsRequest
@@ -1019,6 +1084,38 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-GetSpecSummaryRequest"></a>
+
+### GetSpecSummaryRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetSpecSummaryResponse"></a>
+
+### GetSpecSummaryResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| rows | [SpecSummaryRow](#buygo-v1-SpecSummaryRow) | repeated | Every spec of the group buy, including specs nobody ordered (empty quantities). |
+| buyer_count | [int32](#int32) |  | Orders that have at least one non-failed item. |
+| pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation, for the badge on the payments tab. |
+
+
+
+
+
+
 <a name="buygo-v1-GroupBuy"></a>
 
 ### GroupBuy
@@ -1375,6 +1472,39 @@ sent are cleared without error and nothing is required (PK-05).
 
 
 
+<a name="buygo-v1-PreviewAdvanceRequest"></a>
+
+### PreviewAdvanceRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| from_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
+| to_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | A later status as in AdvanceStatus, or FAILED to preview FailSpecItems (latest order first). |
+| lines | [SpecQuantity](#buygo-v1-SpecQuantity) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-PreviewAdvanceResponse"></a>
+
+### PreviewAdvanceResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| allocations | [Allocation](#buygo-v1-Allocation) | repeated | One row for every item of the listed specs that is in from_status, in allocation order, including the ones that would get nothing (quantity 0). |
+
+
+
+
+
+
 <a name="buygo-v1-Product"></a>
 
 ### Product
@@ -1594,6 +1724,45 @@ sent are cleared without error and nothing is required (PK-05).
 
 
 
+<a name="buygo-v1-SpecQuantity"></a>
+
+### SpecQuantity
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| spec_id | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-SpecSummaryRow"></a>
+
+### SpecSummaryRow
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product_id | [string](#string) |  |  |
+| product_name | [string](#string) |  |  |
+| spec_id | [string](#string) |  |  |
+| spec_name | [string](#string) |  |  |
+| max_quantity | [int32](#int32) | optional |  |
+| quantities | [StatusQuantity](#buygo-v1-StatusQuantity) | repeated | Only statuses with a non-zero quantity. Failed items are included as their own status. |
+| is_default | [bool](#bool) |  | True for the automatic single spec of a product without variants; show only the product name. |
+| product_sort_order | [int32](#int32) |  | Rows are returned ordered by these two. |
+| spec_sort_order | [int32](#int32) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-SpecTemplate"></a>
 
 ### SpecTemplate
@@ -1605,6 +1774,22 @@ sent are cleared without error and nothing is required (PK-05).
 | id | [string](#string) |  |  |
 | name | [string](#string) |  |  |
 | spec_names | [string](#string) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-StatusQuantity"></a>
+
+### StatusQuantity
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
+| quantity | [int32](#int32) |  |  |
 
 
 
@@ -2017,6 +2202,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | AddMyPayment | [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest) | [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse) | AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order. Access: Authenticated (order owner) |
 | UpdateMyPayment | [UpdateMyPaymentRequest](#buygo-v1-UpdateMyPaymentRequest) | [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse) | UpdateMyPayment edits one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
 | DeleteMyPayment | [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest) | [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse) | DeleteMyPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
+| GetSpecSummary | [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest) | [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse) | GetSpecSummary returns, for every spec, the quantity in each item status. Access: Authenticated (creator or manager) |
+| PreviewAdvance | [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest) | [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse) | PreviewAdvance returns who would receive each quantity, earliest order time first, without changing anything. Access: Authenticated (creator or manager) |
+| AdvanceStatus | [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest) | [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse) | AdvanceStatus moves quantities of several specs from one status to a later one. This is the primary manager operation. All lines succeed or nothing changes. Access: Authenticated (creator or manager) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

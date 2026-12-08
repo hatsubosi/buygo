@@ -216,6 +216,22 @@ service GroupBuyService {
   // Access: Authenticated (order owner)
   rpc DeleteMyPayment(DeleteMyPaymentRequest) returns (DeleteMyPaymentResponse);
 
+  // --- Fulfillment ---
+
+  // GetSpecSummary returns, for every spec, the quantity in each item status.
+  // Access: Authenticated (creator or manager)
+  rpc GetSpecSummary(GetSpecSummaryRequest) returns (GetSpecSummaryResponse);
+
+  // PreviewAdvance returns who would receive each quantity, earliest order time first,
+  // without changing anything.
+  // Access: Authenticated (creator or manager)
+  rpc PreviewAdvance(PreviewAdvanceRequest) returns (PreviewAdvanceResponse);
+
+  // AdvanceStatus moves quantities of several specs from one status to a later one.
+  // This is the primary manager operation. All lines succeed or nothing changes.
+  // Access: Authenticated (creator or manager)
+  rpc AdvanceStatus(AdvanceStatusRequest) returns (AdvanceStatusResponse);
+
   // --- Templates ---
 
   // ListRateRoundingTemplates lists site-wide rate and rounding templates.
@@ -757,6 +773,91 @@ message DeleteMyPaymentRequest {
 
 message DeleteMyPaymentResponse {
   Order order = 1;
+}
+
+// --- Fulfillment messages ---
+
+message StatusQuantity {
+  OrderItemStatus status = 1;
+  int32 quantity = 2;
+}
+
+message SpecSummaryRow {
+  string product_id = 1;
+  string product_name = 2;
+  string spec_id = 3;
+  string spec_name = 4;
+  optional int32 max_quantity = 5;
+  // Only statuses with a non-zero quantity. Failed items are included as their own status.
+  repeated StatusQuantity quantities = 6;
+  // True for the automatic single spec of a product without variants; show only the product name.
+  bool is_default = 7;
+  // Rows are returned ordered by these two.
+  int32 product_sort_order = 8;
+  int32 spec_sort_order = 9;
+}
+
+message GetSpecSummaryRequest {
+  string group_buy_id = 1;
+}
+
+message GetSpecSummaryResponse {
+  // Every spec of the group buy, including specs nobody ordered (empty quantities).
+  repeated SpecSummaryRow rows = 1;
+  // Orders that have at least one non-failed item.
+  int32 buyer_count = 2;
+  // Payment records waiting for confirmation, for the badge on the payments tab.
+  int32 pending_payment_count = 3;
+}
+
+message SpecQuantity {
+  string spec_id = 1;
+  int32 quantity = 2;
+}
+
+// One order item's part of an allocation.
+message Allocation {
+  string spec_id = 1;
+  string order_id = 2;
+  UserRef user = 3;
+  // How many of this item move. 0 in a preview means "not reached yet".
+  int32 quantity = 4;
+  // True when only part of the item moves and the rest stays behind.
+  bool split = 5;
+  // item_quantity - quantity.
+  int32 left_behind = 6;
+  // When this item was ordered. Allocation goes in this order.
+  google.protobuf.Timestamp ordered_at = 7;
+  // The item's quantity before this operation.
+  int32 item_quantity = 8;
+}
+
+message PreviewAdvanceRequest {
+  string group_buy_id = 1;
+  OrderItemStatus from_status = 2;
+  // A later status as in AdvanceStatus, or FAILED to preview FailSpecItems (latest order first).
+  OrderItemStatus to_status = 3;
+  repeated SpecQuantity lines = 4;
+}
+
+message PreviewAdvanceResponse {
+  // One row for every item of the listed specs that is in from_status, in allocation order,
+  // including the ones that would get nothing (quantity 0).
+  repeated Allocation allocations = 1;
+}
+
+message AdvanceStatusRequest {
+  string group_buy_id = 1;
+  // One of UNORDERED, ORDERED, ARRIVED_OVERSEAS, SHIPPED_OVERSEAS.
+  OrderItemStatus from_status = 2;
+  // One of ORDERED, ARRIVED_OVERSEAS, SHIPPED_OVERSEAS, ARRIVED_DOMESTIC, and later than from_status.
+  OrderItemStatus to_status = 3;
+  repeated SpecQuantity lines = 4;
+}
+
+message AdvanceStatusResponse {
+  // Only the items that moved (quantity > 0).
+  repeated Allocation allocations = 1;
 }
 
 // --- Template messages ---

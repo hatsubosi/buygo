@@ -108,6 +108,15 @@ const (
 	// GroupBuyServiceDeleteMyPaymentProcedure is the fully-qualified name of the GroupBuyService's
 	// DeleteMyPayment RPC.
 	GroupBuyServiceDeleteMyPaymentProcedure = "/buygo.v1.GroupBuyService/DeleteMyPayment"
+	// GroupBuyServiceGetSpecSummaryProcedure is the fully-qualified name of the GroupBuyService's
+	// GetSpecSummary RPC.
+	GroupBuyServiceGetSpecSummaryProcedure = "/buygo.v1.GroupBuyService/GetSpecSummary"
+	// GroupBuyServicePreviewAdvanceProcedure is the fully-qualified name of the GroupBuyService's
+	// PreviewAdvance RPC.
+	GroupBuyServicePreviewAdvanceProcedure = "/buygo.v1.GroupBuyService/PreviewAdvance"
+	// GroupBuyServiceAdvanceStatusProcedure is the fully-qualified name of the GroupBuyService's
+	// AdvanceStatus RPC.
+	GroupBuyServiceAdvanceStatusProcedure = "/buygo.v1.GroupBuyService/AdvanceStatus"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -233,6 +242,17 @@ type GroupBuyServiceClient interface {
 	// DeleteMyPayment deletes one of the caller's pending payment records.
 	// Access: Authenticated (order owner)
 	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
+	// GetSpecSummary returns, for every spec, the quantity in each item status.
+	// Access: Authenticated (creator or manager)
+	GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error)
+	// PreviewAdvance returns who would receive each quantity, earliest order time first,
+	// without changing anything.
+	// Access: Authenticated (creator or manager)
+	PreviewAdvance(context.Context, *connect.Request[v1.PreviewAdvanceRequest]) (*connect.Response[v1.PreviewAdvanceResponse], error)
+	// AdvanceStatus moves quantities of several specs from one status to a later one.
+	// This is the primary manager operation. All lines succeed or nothing changes.
+	// Access: Authenticated (creator or manager)
+	AdvanceStatus(context.Context, *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -420,6 +440,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
 			connect.WithClientOptions(opts...),
 		),
+		getSpecSummary: connect.NewClient[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetSpecSummaryProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetSpecSummary")),
+			connect.WithClientOptions(opts...),
+		),
+		previewAdvance: connect.NewClient[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse](
+			httpClient,
+			baseURL+GroupBuyServicePreviewAdvanceProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("PreviewAdvance")),
+			connect.WithClientOptions(opts...),
+		),
+		advanceStatus: connect.NewClient[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAdvanceStatusProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AdvanceStatus")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -498,6 +536,9 @@ type groupBuyServiceClient struct {
 	addMyPayment               *connect.Client[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse]
 	updateMyPayment            *connect.Client[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse]
 	deleteMyPayment            *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
+	getSpecSummary             *connect.Client[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse]
+	previewAdvance             *connect.Client[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse]
+	advanceStatus              *connect.Client[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -631,6 +672,21 @@ func (c *groupBuyServiceClient) UpdateMyPayment(ctx context.Context, req *connec
 // DeleteMyPayment calls buygo.v1.GroupBuyService.DeleteMyPayment.
 func (c *groupBuyServiceClient) DeleteMyPayment(ctx context.Context, req *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
 	return c.deleteMyPayment.CallUnary(ctx, req)
+}
+
+// GetSpecSummary calls buygo.v1.GroupBuyService.GetSpecSummary.
+func (c *groupBuyServiceClient) GetSpecSummary(ctx context.Context, req *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error) {
+	return c.getSpecSummary.CallUnary(ctx, req)
+}
+
+// PreviewAdvance calls buygo.v1.GroupBuyService.PreviewAdvance.
+func (c *groupBuyServiceClient) PreviewAdvance(ctx context.Context, req *connect.Request[v1.PreviewAdvanceRequest]) (*connect.Response[v1.PreviewAdvanceResponse], error) {
+	return c.previewAdvance.CallUnary(ctx, req)
+}
+
+// AdvanceStatus calls buygo.v1.GroupBuyService.AdvanceStatus.
+func (c *groupBuyServiceClient) AdvanceStatus(ctx context.Context, req *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error) {
+	return c.advanceStatus.CallUnary(ctx, req)
 }
 
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
@@ -772,6 +828,17 @@ type GroupBuyServiceHandler interface {
 	// DeleteMyPayment deletes one of the caller's pending payment records.
 	// Access: Authenticated (order owner)
 	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
+	// GetSpecSummary returns, for every spec, the quantity in each item status.
+	// Access: Authenticated (creator or manager)
+	GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error)
+	// PreviewAdvance returns who would receive each quantity, earliest order time first,
+	// without changing anything.
+	// Access: Authenticated (creator or manager)
+	PreviewAdvance(context.Context, *connect.Request[v1.PreviewAdvanceRequest]) (*connect.Response[v1.PreviewAdvanceResponse], error)
+	// AdvanceStatus moves quantities of several specs from one status to a later one.
+	// This is the primary manager operation. All lines succeed or nothing changes.
+	// Access: Authenticated (creator or manager)
+	AdvanceStatus(context.Context, *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -955,6 +1022,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceGetSpecSummaryHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetSpecSummaryProcedure,
+		svc.GetSpecSummary,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetSpecSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServicePreviewAdvanceHandler := connect.NewUnaryHandler(
+		GroupBuyServicePreviewAdvanceProcedure,
+		svc.PreviewAdvance,
+		connect.WithSchema(groupBuyServiceMethods.ByName("PreviewAdvance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAdvanceStatusHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAdvanceStatusProcedure,
+		svc.AdvanceStatus,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AdvanceStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -1055,6 +1140,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateMyPaymentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteMyPaymentProcedure:
 			groupBuyServiceDeleteMyPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetSpecSummaryProcedure:
+			groupBuyServiceGetSpecSummaryHandler.ServeHTTP(w, r)
+		case GroupBuyServicePreviewAdvanceProcedure:
+			groupBuyServicePreviewAdvanceHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAdvanceStatusProcedure:
+			groupBuyServiceAdvanceStatusHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1178,6 +1269,18 @@ func (UnimplementedGroupBuyServiceHandler) UpdateMyPayment(context.Context, *con
 
 func (UnimplementedGroupBuyServiceHandler) DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteMyPayment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetSpecSummary is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) PreviewAdvance(context.Context, *connect.Request[v1.PreviewAdvanceRequest]) (*connect.Response[v1.PreviewAdvanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.PreviewAdvance is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AdvanceStatus(context.Context, *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AdvanceStatus is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {

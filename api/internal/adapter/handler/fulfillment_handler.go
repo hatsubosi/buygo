@@ -1,0 +1,132 @@
+package handler
+
+import (
+	"context"
+	"strings"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/service"
+)
+
+// fromProtoOrderItemStatus maps the API enum to the stored status; an
+// unknown or unspecified value gives "", which the service rejects.
+func fromProtoOrderItemStatus(s v1.OrderItemStatus) groupbuy.OrderItemStatus {
+	for d, p := range orderItemStatuses {
+		if p == s {
+			return d
+		}
+	}
+	return ""
+}
+
+// summaryStatusOrder is the order of a summary row's quantities: the item
+// statuses as the API enum lists them.
+var summaryStatusOrder = []groupbuy.OrderItemStatus{
+	groupbuy.OrderItemStatusUnordered,
+	groupbuy.OrderItemStatusOrdered,
+	groupbuy.OrderItemStatusArrivedOverseas,
+	groupbuy.OrderItemStatusShippedOverseas,
+	groupbuy.OrderItemStatusArrivedDomestic,
+	groupbuy.OrderItemStatusDelivered,
+	groupbuy.OrderItemStatusFailed,
+}
+
+func (h *GroupBuyHandler) GetSpecSummary(ctx context.Context, req *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	sum, err := h.svc.GetSpecSummary(ctx, req.Msg.GroupBuyId)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	resp := &v1.GetSpecSummaryResponse{
+		BuyerCount:          int32(sum.BuyerCount),
+		PendingPaymentCount: int32(sum.PendingPaymentCount),
+		Rows:                make([]*v1.SpecSummaryRow, 0, len(sum.Rows)),
+	}
+	for _, r := range sum.Rows {
+		row := &v1.SpecSummaryRow{
+			ProductId:        r.ProductID,
+			ProductName:      r.ProductName,
+			SpecId:           r.SpecID,
+			SpecName:         r.SpecName,
+			IsDefault:        r.IsDefault,
+			ProductSortOrder: int32(r.ProductSortOrder),
+			SpecSortOrder:    int32(r.SpecSortOrder),
+		}
+		if r.MaxQuantity != nil {
+			n := int32(*r.MaxQuantity)
+			row.MaxQuantity = &n
+		}
+		for _, st := range summaryStatusOrder {
+			if q := r.Quantities[st]; q > 0 {
+				row.Quantities = append(row.Quantities, &v1.StatusQuantity{Status: toProtoOrderItemStatus(st), Quantity: int32(q)})
+			}
+		}
+		resp.Rows = append(resp.Rows, row)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (h *GroupBuyHandler) PreviewAdvance(ctx context.Context, req *connect.Request[v1.PreviewAdvanceRequest]) (*connect.Response[v1.PreviewAdvanceResponse], error) {
+	m := req.Msg
+	in, err := advanceInput(m.GroupBuyId, m.FromStatus, m.ToStatus, m.Lines)
+	if err != nil {
+		return nil, err
+	}
+	got, err := h.svc.PreviewAdvance(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.PreviewAdvanceResponse{Allocations: toProtoAllocations(got)}), nil
+}
+
+func (h *GroupBuyHandler) AdvanceStatus(ctx context.Context, req *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error) {
+	m := req.Msg
+	in, err := advanceInput(m.GroupBuyId, m.FromStatus, m.ToStatus, m.Lines)
+	if err != nil {
+		return nil, err
+	}
+	got, err := h.svc.AdvanceStatus(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AdvanceStatusResponse{Allocations: toProtoAllocations(got)}), nil
+}
+
+func advanceInput(groupBuyID string, from, to v1.OrderItemStatus, lines []*v1.SpecQuantity) (service.AdvanceInput, error) {
+	if err := checkID(groupBuyID); err != nil {
+		return service.AdvanceInput{}, err
+	}
+	// IDs are compared and echoed back as stored (lowercase): the same
+	// spec in two casings is a duplicate, not two specs.
+	in := service.AdvanceInput{GroupBuyID: strings.ToLower(groupBuyID), From: fromProtoOrderItemStatus(from), To: fromProtoOrderItemStatus(to)}
+	for _, l := range lines {
+		if err := checkID(l.SpecId); err != nil {
+			return service.AdvanceInput{}, err
+		}
+		in.Lines = append(in.Lines, service.SpecLine{SpecID: strings.ToLower(l.SpecId), Quantity: int(l.Quantity)})
+	}
+	return in, nil
+}
+
+func toProtoAllocations(as []*groupbuy.Allocation) []*v1.Allocation {
+	out := make([]*v1.Allocation, 0, len(as))
+	for _, a := range as {
+		out = append(out, &v1.Allocation{
+			SpecId:       a.SpecID,
+			OrderId:      a.OrderID,
+			User:         toProtoUserRef(a.User),
+			Quantity:     int32(a.Quantity),
+			Split:        a.Split,
+			LeftBehind:   int32(a.LeftBehind),
+			OrderedAt:    timestamppb.New(a.OrderedAt),
+			ItemQuantity: int32(a.ItemQuantity),
+		})
+	}
+	return out
+}

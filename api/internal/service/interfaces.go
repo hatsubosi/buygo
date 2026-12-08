@@ -39,6 +39,10 @@ type GroupBuyServiceInterface interface {
 	UpdateMyPayment(ctx context.Context, paymentID string, in PaymentInput) (*OrderView, error)
 	DeleteMyPayment(ctx context.Context, paymentID string) (*OrderView, error)
 
+	GetSpecSummary(ctx context.Context, groupBuyID string) (*groupbuy.SpecSummary, error)
+	PreviewAdvance(ctx context.Context, in AdvanceInput) ([]*groupbuy.Allocation, error)
+	AdvanceStatus(ctx context.Context, in AdvanceInput) ([]*groupbuy.Allocation, error)
+
 	ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error)
 	CreateRateRoundingTemplate(ctx context.Context, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)
 	UpdateRateRoundingTemplate(ctx context.Context, id string, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)
