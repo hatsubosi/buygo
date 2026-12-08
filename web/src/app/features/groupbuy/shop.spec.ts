@@ -1,0 +1,147 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { describe, expect, it } from 'vitest';
+
+import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  OrderSchema,
+  PaymentTiming,
+  ProductSchema,
+  ProductSpecSchema,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  SPEC_NAME_COLUMN_MAX,
+  availabilityText,
+  externalLink,
+  groupBuyMeta,
+  isPlainProduct,
+  maxReasonText,
+  nextStepPath,
+  priceLabel,
+  specsInColumns,
+  stripView,
+  summaryLines,
+} from './shop';
+
+// 2026-11-30 12:00 Taipei.
+const NOW = new Date('2026-11-30T04:00:00Z');
+
+function gb(deadline: Date | undefined, status = LifecycleStatus.OPEN) {
+  return create(GroupBuySchema, {
+    id: 'g1',
+    effectiveStatus: status,
+    settings: { deadline: deadline ? timestampFromDate(deadline) : undefined },
+  });
+}
+
+const product = (names: string[], prices: bigint[] = names.map(() => 280n)) =>
+  create(ProductSchema, {
+    id: 'p',
+    name: '長袖',
+    specs: names.map((name, i) => ({ id: `s${i}`, name, priceFinal: prices[i] })),
+  });
+
+describe('specs in columns', () => {
+  it('keeps columns up to the threshold and goes to rows past it', () => {
+    expect(SPEC_NAME_COLUMN_MAX).toBe(6);
+    expect(specsInColumns(product(['黑 S', '一二三四五六']))).toBe(true);
+    expect(specsInColumns(product(['黑 S', '一二三四五六七']))).toBe(false);
+  });
+
+  it('knows a product without variants', () => {
+    const plain = create(ProductSchema, { specs: [{ id: 'd', isDefault: true }] });
+    expect(isPlainProduct(plain)).toBe(true);
+    expect(isPlainProduct(product(['黑 S']))).toBe(false);
+  });
+});
+
+describe('labels', () => {
+  it('prices a product from its specs, with 起 when they differ', () => {
+    expect(priceLabel(product(['a', 'b']))).toBe('NT$280');
+    expect(priceLabel(product(['a', 'b'], [1320n, 280n]))).toBe('NT$280 起');
+  });
+
+  it('says what is left', () => {
+    expect(availabilityText(create(ProductSpecSchema, {}))).toBe('不限量');
+    expect(availabilityText(create(ProductSpecSchema, { remaining: 3 }))).toBe('剩 3');
+    expect(availabilityText(create(ProductSpecSchema, { remaining: 0 }))).toBe('已額滿');
+  });
+
+  it('explains why plus stopped', () => {
+    expect(maxReasonText({ min: 0 })).toBe('');
+    expect(maxReasonText({ min: 0, max: 2, maxReason: 'PER_PERSON_LIMIT' })).toBe('每人限購 2');
+    expect(maxReasonText({ min: 0, max: 3, maxReason: 'QUANTITY_EXCEEDED' })).toBe('只剩 3');
+    expect(maxReasonText({ min: 0, max: 0, maxReason: 'QUANTITY_EXCEEDED' })).toBe('');
+  });
+
+  it('writes the organizer line', () => {
+    const g = create(GroupBuySchema, {
+      creator: { displayName: '小安' },
+      settings: {
+        sourceCurrency: 'JPY',
+        exchangeRate: '0.215',
+        paymentTiming: PaymentTiming.AT_DELIVERY,
+      },
+    });
+    expect(groupBuyMeta(g)).toBe('小安 主辦 · ¥1 = NT$0.215 · 出貨時收');
+    const twd = create(GroupBuySchema, { settings: { sourceCurrency: 'TWD', exchangeRate: '1' } });
+    expect(groupBuyMeta(twd)).toBe('');
+  });
+
+  it('lists the chosen specs with their estimated amounts', () => {
+    const p = product(['黑 S', '黑 M'], [280n, 300n]);
+    const lines = summaryLines([p], new Map([['s1', 2]]));
+    expect(lines).toEqual([{ specId: 's1', name: '長袖・黑 M', quantity: 2, amount: 600n }]);
+  });
+});
+
+describe('the status strip', () => {
+  it('counts days while open', () => {
+    const v = stripView(gb(new Date(NOW.getTime() + 15.5 * 86_400_000)), NOW);
+    expect(v).toEqual({ state: 'open', headline: '還有 15 天', deadline: '12/16（三）00:00' });
+  });
+
+  it('turns amber in the last 24 hours, with hours and minutes', () => {
+    const v = stripView(gb(new Date('2026-11-30T15:59:00Z')), NOW);
+    expect(v).toEqual({ state: 'closing', headline: '剩 11 小時 59 分', deadline: '今天 23:59' });
+    const tomorrow = stripView(gb(new Date('2026-11-30T17:00:00Z')), NOW);
+    expect(tomorrow.deadline).toBe('明天 01:00');
+    expect(stripView(gb(new Date(NOW.getTime() + 30_000)), NOW).headline).toBe('不到 1 分鐘');
+  });
+
+  it('is grey once the deadline passed or the group buy closed', () => {
+    expect(stripView(gb(new Date(NOW.getTime() - 1)), NOW).state).toBe('closed');
+    const closed = stripView(gb(undefined, LifecycleStatus.CLOSED), NOW);
+    expect(closed).toEqual({ state: 'closed', headline: '無法再下單', deadline: '沒有設定' });
+    expect(stripView(gb(undefined, LifecycleStatus.DRAFT), NOW).headline).toBe('還沒開放');
+  });
+
+  it('has no countdown without a deadline', () => {
+    expect(stripView(gb(undefined), NOW)).toEqual({
+      state: 'open',
+      headline: '不限時間',
+      deadline: '沒有設定',
+    });
+  });
+});
+
+describe('next step and outside links', () => {
+  it('goes to the notice only while it is not agreed', () => {
+    const withNotice = create(GroupBuySchema, { id: 'g1', settings: { noticeText: '請讀' } });
+    expect(nextStepPath(withNotice, undefined)).toBe('/g/g1/notice');
+    const agreed = create(OrderSchema, { noticeAgreedAt: timestampFromDate(NOW) });
+    expect(nextStepPath(withNotice, agreed)).toBe('/g/g1/checkout');
+    expect(nextStepPath(gb(undefined), undefined)).toBe('/g/g1/checkout');
+  });
+
+  it('opens only http(s) links and names their domain', () => {
+    expect(externalLink('https://www.muji.com/jp/x')).toEqual({
+      href: 'https://www.muji.com/jp/x',
+      domain: 'muji.com',
+    });
+    expect(externalLink('javascript:alert(1)')).toBeUndefined();
+    expect(externalLink('not a url')).toBeUndefined();
+    expect(externalLink('')).toBeUndefined();
+  });
+});

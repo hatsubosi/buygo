@@ -11,6 +11,7 @@ import {
   type Order,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import {
+  CART_STASH_KEY,
   GroupBuyCart,
   checkQuantity,
   desiredChanges,
@@ -205,5 +206,55 @@ describe('GroupBuyCart', () => {
     expect(c.groupBuyId()).toBe('');
     expect(c.count()).toBe(0);
     expect(c.desired()).toEqual([]);
+  });
+
+  it('keeps the selection across the login redirect, once', () => {
+    sessionStorage.clear();
+    const c = cart();
+    c.set('s', 2);
+    c.set('snack', 1);
+    c.stash();
+    c.clear();
+
+    // Back from login: a fresh start from the order, then the stash on top.
+    c.start('gb', products, order(item('snack', 2)));
+    expect(c.restore()).toBe(true);
+    expect(c.quantity('s')).toBe(2);
+    expect(c.quantity('snack')).toBe(1);
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
+    expect(c.restore()).toBe(false);
+  });
+
+  it('restores only into the same group buy and within the bounds', () => {
+    sessionStorage.clear();
+    const c = cart();
+    c.set('cap', 1);
+    c.stash();
+    c.start('other', products, undefined);
+    expect(c.restore()).toBe(false);
+    expect(c.quantity('cap')).toBe(0);
+
+    sessionStorage.setItem(
+      CART_STASH_KEY,
+      JSON.stringify({ groupBuyId: 'gb', quantities: [['cap', 5], ['s', 1], ['bad']] }),
+    );
+    c.start('gb', products, undefined);
+    expect(c.restore()).toBe(true);
+    expect(c.quantity('cap')).toBe(0);
+    expect(c.quantity('s')).toBe(1);
+
+    sessionStorage.setItem(CART_STASH_KEY, '{not json');
+    expect(c.restore()).toBe(false);
+  });
+
+  it('takes newer products without losing the selection', () => {
+    const c = cart(order(item('cap', 1)));
+    expect(c.canIncrement('cap')).toBe(true);
+    c.updateProducts([
+      create(ProductSchema, { id: 'cap', specs: [spec('cap', { remaining: 0, priceFinal: 40n })] }),
+    ]);
+    expect(c.quantity('cap')).toBe(1);
+    expect(c.canIncrement('cap')).toBe(false);
+    expect(c.estimate()).toBe(40n);
   });
 });

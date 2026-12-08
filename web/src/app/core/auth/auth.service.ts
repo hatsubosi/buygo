@@ -4,6 +4,7 @@ import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { type Me, UserService } from '../api/gen/buygo/v1/user_pb';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
+import { GroupBuyCart } from '../groupbuy/cart';
 
 /** POST here ends the session (A-13); not an RPC. */
 export const LOGOUT_URL = '/auth/logout';
@@ -18,6 +19,7 @@ export const LOGOUT_URL = '/auth/logout';
 export class AuthService {
   private readonly router = inject(Router);
   private readonly toast = inject(UiToastService);
+  private readonly cart = inject(GroupBuyCart);
   private readonly client = createClient(UserService, inject(TransportToken));
 
   private readonly _user = signal<Me | null>(null);
@@ -86,6 +88,7 @@ export class AuthService {
       return;
     }
     this.clear();
+    this.cart.clear();
     await this.router.navigateByUrl('/');
     this.toast.show('已登出');
   }
@@ -100,6 +103,9 @@ export class AuthService {
     const expired = this.isAuthenticated();
     this.clear();
     if (this.redirecting || isLoginPage(current)) return;
+    // The way back goes through a full-page login, which empties memory:
+    // keep the selection being chosen (frontend.md 登入狀態, 3-9).
+    this.cart.stash();
     this.redirectTo(this.router.createUrlTree(['/login'], { queryParams: { redirect: current } }));
     if (expired) this.toast.error('登入已過期，請重新登入');
   }

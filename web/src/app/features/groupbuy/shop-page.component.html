@@ -1,0 +1,55 @@
+<div class="page" [class.page--bar]="showSummary()">
+  <a class="back" routerLink="/"><ui-icon name="chevron-left" />首頁</a>
+
+  @if (shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (shop.loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="retry()" />
+  } @else if (groupBuy(); as gb) {
+    @if (strip(); as s) {
+      <ui-status-strip [state]="s.state" [headline]="s.headline" [deadline]="s.deadline" />
+    }
+    <section class="intro">
+      <div class="intro__text">
+        <h1>{{ gb.settings?.title }}</h1>
+        @if (meta()) {
+          <p class="meta">{{ meta() }}</p>
+        }
+      </div>
+      <div class="intro__acts">
+        @if (shop.order()) {
+          <a uiButton="text" [routerLink]="['/g', gb.id, 'order']">查看我的訂單</a>
+        }
+        @if (gb.canManage) {
+          <a uiButton="secondary" [routerLink]="['/manage/g', gb.id, 'settings']">管理</a>
+        }
+      </div>
+    </section>
+    @if (gb.settings?.description) {
+      <p class="description">{{ gb.settings?.description }}</p>
+    }
+
+    <div class="layout">
+      <div class="products">
+        @for (product of shop.products(); track product.id) {
+          <app-product-card [groupBuyId]="gb.id" [product]="product" [closed]="!open()" />
+        } @empty {
+          <ui-empty message="這個團購還沒有商品" />
+        }
+      </div>
+      @if (showSummary()) {
+        <app-cart-summary
+          [lines]="lines()"
+          [count]="cart.count()"
+          [estimate]="cart.estimate()"
+          [actionLabel]="actionLabel()"
+          [actionDisabled]="actionDisabled()"
+          [closed]="!open()"
+          (action)="go()"
+        />
+      }
+    </div>
+  } @else {
+    <ui-skeleton [rows]="4" />
+  }
+</div>

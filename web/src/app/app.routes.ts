@@ -22,32 +22,35 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
-      // The group buy pages are rebuilt in work item 3-9 (work item 2-3
-      // replaced the API they used).
+      // The group buy page and product detail (3-9) share one selection.
+      {
+        path: 'g/:id',
+        loadComponent: () =>
+          import('./features/groupbuy/shop-page.component').then((m) => m.ShopPageComponent),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'g/:id/p/:productId',
+        loadComponent: () =>
+          import('./features/groupbuy/product-page.component').then((m) => m.ProductPageComponent),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      // The ordering steps and my order come in 3-10 and 3-11.
+      ...['notice', 'checkout', 'confirm', 'order', 'order/pay'].map((step) => ({
+        path: `g/:id/${step}`,
+        loadComponent: () =>
+          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        canActivate: [authGuard],
+        data: { message: ORDERING_REBUILT, [BOTTOM_NAV_DATA_KEY]: false },
+      })),
+      // Old addresses of the group buy page.
+      { path: 'groupbuy/:id', redirectTo: 'g/:id' },
+      { path: 'groupbuy/:id/**', redirectTo: 'g/:id' },
       {
         path: 'groupbuy',
         loadComponent: () =>
           import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
         data: { message: GROUP_BUY_REBUILT },
-      },
-      {
-        path: 'groupbuy/:id',
-        loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: GROUP_BUY_REBUILT },
-      },
-      // Ordering is rebuilt in stage 3 (work item 2-0 removed the old pages).
-      {
-        path: 'groupbuy/:id/checkout',
-        loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: ORDERING_REBUILT },
-      },
-      {
-        path: 'groupbuy/:id/order-confirmation/:orderId',
-        loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: ORDERING_REBUILT },
       },
       {
         path: 'event',

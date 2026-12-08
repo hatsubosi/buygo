@@ -1,0 +1,288 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  GroupBuySettingsSchema,
+  OrderItemSchema,
+  OrderSchema,
+  ProductSchema,
+  type GroupBuy,
+  type Order,
+  type Product,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { CART_STASH_KEY, GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { ProductPageComponent } from './product-page.component';
+import { ShopPageComponent } from './shop-page.component';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function groupBuy(
+  o: { status?: LifecycleStatus; settings?: MessageInitShape<typeof GroupBuySettingsSchema> } = {},
+): GroupBuy {
+  const status = o.status ?? LifecycleStatus.OPEN;
+  return create(GroupBuySchema, {
+    id: 'g1',
+    status,
+    effectiveStatus: status,
+    creator: { id: 'u0', displayName: '小安' },
+    settings: o.settings ?? {
+      title: '2026 冬季東京藥妝零食代購',
+      sourceCurrency: 'JPY',
+      exchangeRate: '0.215',
+      deadline: timestampFromDate(new Date(Date.now() + 15 * DAY + 60_000)),
+    },
+  });
+}
+
+// A product without variants (2 per person), one with short spec names, one
+// with a long one.
+const PRODUCTS: Product[] = [
+  create(ProductSchema, {
+    id: 'snack',
+    name: '白色戀人',
+    priceFinal: 320n,
+    specs: [
+      { id: 's-default', isDefault: true, perPersonLimit: 2, remaining: 10, priceFinal: 320n },
+    ],
+  }),
+  create(ProductSchema, {
+    id: 'shirt',
+    name: 'HEATTECH',
+    priceFinal: 280n,
+    specs: [
+      { id: 'black-s', name: '黑 S', remaining: 2, priceFinal: 280n },
+      { id: 'black-m', name: '黑 M', remaining: 1, priceFinal: 280n },
+    ],
+  }),
+  create(ProductSchema, {
+    id: 'lotion',
+    name: '化妝水',
+    priceFinal: 280n,
+    specs: [
+      { id: 'refill', name: '清爽型 400ml 大容量補充瓶', priceFinal: 280n },
+      { id: 'small', name: '滋潤型', remaining: 8, priceFinal: 300n },
+    ],
+  }),
+];
+
+interface Options {
+  gb?: GroupBuy;
+  order?: Order;
+  signedIn?: boolean;
+  productId?: string;
+}
+
+async function setup<T>(component: new () => T, o: Options = {}) {
+  const groupBuys = {
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: o.gb ?? groupBuy(), products: PRODUCTS }),
+    getMyGroupBuyOrder: vi.fn().mockResolvedValue(o.order),
+  };
+  const signedIn = signal(o.signedIn ?? false);
+  const auth = {
+    whenReady: () => Promise.resolve(),
+    isAuthenticated: signedIn,
+    user: () => (signedIn() ? { id: 'u1' } : null),
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: GroupBuyService, useValue: groupBuys },
+      { provide: AuthService, useValue: auth },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: of(convertToParamMap({ id: 'g1', productId: o.productId ?? 'shirt' })),
+        },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(component);
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  await settle();
+  const el = fixture.nativeElement as HTMLElement;
+  const byLabel = (label: string) =>
+    el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const field = (label: string) =>
+    el.querySelector<HTMLInputElement>(`input[aria-label="${label} 數量"]`);
+  const click = async (label: string) => {
+    byLabel(label)?.click();
+    await settle();
+  };
+  return { el, groupBuys, navigate, navigateByUrl, byLabel, field, click, settle, fixture };
+}
+
+afterEach(() => {
+  sessionStorage.clear();
+});
+
+describe('ShopPageComponent', () => {
+  it('shows the strip, the organizer line and the products', async () => {
+    const t = await setup(ShopPageComponent);
+    expect(t.el.querySelector('h1')?.textContent).toContain('2026 冬季東京藥妝零食代購');
+    expect(t.el.textContent).toContain('開放中');
+    expect(t.el.textContent).toContain('還有 15 天');
+    expect(t.el.textContent).toContain('小安 主辦 · ¥1 = NT$0.215');
+    expect(t.el.querySelectorAll('app-product-card')).toHaveLength(3);
+    expect(t.groupBuys.getMyGroupBuyOrder).not.toHaveBeenCalled();
+  });
+
+  it('disables plus at the limit and says why', async () => {
+    const t = await setup(ShopPageComponent);
+    await t.click('增加 黑 M');
+    expect(t.field('黑 M')?.value).toBe('1');
+    expect(t.byLabel('增加 黑 M')?.disabled).toBe(true);
+    expect(t.el.textContent).toContain('只剩 1');
+
+    // The per-person limit of a product without variants.
+    await t.click('增加 白色戀人');
+    await t.click('增加 白色戀人');
+    expect(t.byLabel('增加 白色戀人')?.disabled).toBe(true);
+    expect(t.el.textContent).toContain('每人限購 2');
+    expect(t.el.textContent).toContain('3 件');
+  });
+
+  it('puts every spec of a product on its own row when one name is long', async () => {
+    const t = await setup(ShopPageComponent);
+    const specs = (id: string) =>
+      t.el.querySelector(`[data-testid="product-${id}"] [data-testid="specs"]`);
+    expect(specs('shirt')?.classList.contains('specs--rows')).toBe(false);
+    expect(specs('lotion')?.classList.contains('specs--rows')).toBe(true);
+  });
+
+  it('shows no spec choice for a product without variants', async () => {
+    const t = await setup(ShopPageComponent);
+    const card = t.el.querySelector('[data-testid="product-snack"]');
+    expect(card?.querySelector('[data-testid="specs"]')).toBeNull();
+    expect(card?.querySelectorAll('app-spec-choice')).toHaveLength(1);
+    expect(card?.querySelector('.name')).toBeNull();
+    expect(card?.textContent).toContain('剩 10 · 每人限購 2');
+    expect(card?.querySelector('input[aria-label="白色戀人 數量"]')).not.toBeNull();
+  });
+
+  it('allows no change once closed and offers the member their order', async () => {
+    const order = create(OrderSchema, {
+      id: 'o1',
+      items: [create(OrderItemSchema, { specId: 'black-s', quantity: 1 })],
+    });
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      order,
+      signedIn: true,
+    });
+    expect(t.el.textContent).toContain('已截止');
+    expect(t.el.textContent).toContain('無法再下單');
+    expect(t.field('黑 S')?.value).toBe('1');
+    const steps = Array.from(t.el.querySelectorAll<HTMLButtonElement>('ui-stepper button'));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((b) => b.disabled)).toBe(true);
+    expect(
+      Array.from(t.el.querySelectorAll<HTMLInputElement>('ui-stepper input')).every(
+        (i) => i.disabled,
+      ),
+    ).toBe(true);
+    expect(t.el.querySelector('a[href="/g/g1/order"]')?.textContent).toContain('查看我的訂單');
+  });
+
+  it('treats a deadline passed while open as closed', async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({
+        settings: { title: '過期', deadline: timestampFromDate(new Date(Date.now() - 1000)) },
+      }),
+    });
+    expect(t.el.textContent).toContain('無法再下單');
+    expect(t.byLabel('增加 黑 S')?.disabled).toBe(true);
+  });
+
+  it('sends a guest to sign in and keeps the selection for the way back', async () => {
+    const t = await setup(ShopPageComponent);
+    await t.click('增加 黑 S');
+    const next = Array.from(t.el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('下一步'),
+    );
+    next?.click();
+    expect(t.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { redirect: '/g/g1' } });
+    expect(JSON.parse(sessionStorage.getItem(CART_STASH_KEY) ?? '{}')).toEqual({
+      groupBuyId: 'g1',
+      quantities: [['black-s', 1]],
+    });
+  });
+
+  it('restores the kept selection after signing in', async () => {
+    sessionStorage.setItem(
+      CART_STASH_KEY,
+      JSON.stringify({ groupBuyId: 'g1', quantities: [['black-s', 2]] }),
+    );
+    const t = await setup(ShopPageComponent, { signedIn: true });
+    expect(t.field('黑 S')?.value).toBe('2');
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
+  });
+
+  it('goes on to the notice while it is not agreed, else to pickup and contact', async () => {
+    const t = await setup(ShopPageComponent, {
+      signedIn: true,
+      gb: groupBuy({
+        settings: {
+          title: '有注意事項',
+          noticeText: '請先讀',
+          deadline: timestampFromDate(new Date(Date.now() + DAY * 3)),
+        },
+      }),
+    });
+    await t.click('增加 黑 S');
+    const next = () =>
+      Array.from(t.el.querySelectorAll('button')).find((b) => b.textContent?.includes('下一步'));
+    next()?.click();
+    expect(t.navigateByUrl).toHaveBeenCalledWith('/g/g1/notice');
+  });
+
+  it('cannot go on with nothing chosen', async () => {
+    const t = await setup(ShopPageComponent, { signedIn: true });
+    const next = Array.from(t.el.querySelectorAll<HTMLButtonElement>('button')).filter((b) =>
+      b.textContent?.includes('下一步'),
+    );
+    expect(next.length).toBeGreaterThan(0);
+    expect(next.every((b) => b.disabled)).toBe(true);
+  });
+});
+
+describe('ProductPageComponent', () => {
+  it('shares the selection with the list', async () => {
+    const t = await setup(ProductPageComponent, { productId: 'shirt' });
+    expect(t.el.querySelector('h1')?.textContent).toContain('HEATTECH');
+    await t.click('增加 黑 S');
+    expect(TestBed.inject(GroupBuyCart).quantity('black-s')).toBe(1);
+    expect(t.el.textContent).toContain('這項商品已選 1 件 · NT$280');
+    expect(t.el.textContent).toContain('共 1 件 NT$280');
+
+    const list = TestBed.createComponent(ShopPageComponent);
+    list.detectChanges();
+    await list.whenStable();
+    list.detectChanges();
+    const field = (list.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[aria-label="黑 S 數量"]',
+    );
+    expect(field?.value).toBe('1');
+  });
+
+  it('says so when the product is not in the group buy', async () => {
+    const t = await setup(ProductPageComponent, { productId: 'gone' });
+    expect(t.el.textContent).toContain('找不到這項商品');
+  });
+});

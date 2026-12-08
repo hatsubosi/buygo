@@ -17,7 +17,7 @@ let nextStepperId = 0;
       <button
         type="button"
         class="step"
-        aria-label="減少"
+        [attr.aria-label]="minusLabel()"
         [disabled]="disabled() || atMin()"
         (click)="set(value() - 1)"
       >
@@ -36,7 +36,7 @@ let nextStepperId = 0;
       <button
         type="button"
         class="step"
-        aria-label="增加"
+        [attr.aria-label]="plusLabel()"
         [disabled]="disabled() || atMax()"
         (click)="set(value() + 1)"
       >
@@ -117,8 +117,12 @@ export class UiStepper {
   readonly max = input<number | null>(null);
   readonly maxReason = input('');
   readonly label = input('數量');
+  /** What is counted, for the buttons' names (「增加 黑 S」) when a page has many steppers. */
+  readonly itemName = input('');
   readonly disabled = input(false);
 
+  protected readonly minusLabel = computed(() => `減少 ${this.itemName()}`.trim());
+  protected readonly plusLabel = computed(() => `增加 ${this.itemName()}`.trim());
   protected readonly reasonId = `ui-stepper-reason-${nextStepperId++}`;
   protected readonly atMin = computed(() => this.value() <= this.min());
   protected readonly atMax = computed(() => {

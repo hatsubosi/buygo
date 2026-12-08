@@ -7,6 +7,14 @@ import {
   type ProductSpec,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 
+/** The sessionStorage key of a selection kept across the login redirect. */
+export const CART_STASH_KEY = 'buygo.cart';
+
+interface StashedCart {
+  groupBuyId: string;
+  quantities: [string, number][];
+}
+
 /** What the member wants: spec ID → desired total quantity (frontend.md 購物車). */
 export type Quantities = ReadonlyMap<string, number>;
 
@@ -165,6 +173,53 @@ export class GroupBuyCart {
       locked: new Map(),
       quantities: new Map(),
     });
+  }
+
+  /**
+   * Takes a newer read of the products (coming back from the detail page)
+   * without touching the selection or what the order held.
+   */
+  updateProducts(products: readonly Product[]): void {
+    this.state.update((s) => ({ ...s, products }));
+  }
+
+  /**
+   * Keeps the selection in sessionStorage before leaving for the login page
+   * (a full-page redirect empties memory; 3-9).
+   */
+  stash(): void {
+    const s = this.state();
+    if (!s.groupBuyId) return;
+    const saved: StashedCart = { groupBuyId: s.groupBuyId, quantities: [...s.quantities] };
+    try {
+      sessionStorage.setItem(CART_STASH_KEY, JSON.stringify(saved));
+    } catch {
+      // Storage full or blocked: the selection is lost, as without the stash.
+    }
+  }
+
+  /**
+   * Puts back a stashed selection for the group buy started last, then forgets
+   * it. Each quantity goes through `set`, so one the bounds no longer allow is
+   * left as it was. Returns whether anything was stashed for this group buy.
+   */
+  restore(): boolean {
+    const id = this.state().groupBuyId;
+    let saved: StashedCart | undefined;
+    try {
+      const raw = sessionStorage.getItem(CART_STASH_KEY);
+      sessionStorage.removeItem(CART_STASH_KEY);
+      saved = raw ? (JSON.parse(raw) as StashedCart) : undefined;
+    } catch {
+      saved = undefined;
+    }
+    if (!id || saved?.groupBuyId !== id || !Array.isArray(saved.quantities)) return false;
+    for (const entry of saved.quantities) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'number') {
+        this.set(entry[0], entry[1]);
+      }
+    }
+    return true;
   }
 
   quantity(specId: string): number {

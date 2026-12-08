@@ -84,4 +84,17 @@ describe('UiStepper', () => {
     fixture.detectChanges();
     expect(plus.disabled).toBe(false);
   });
+
+  it('names its buttons after the item when given one', () => {
+    @Component({
+      imports: [UiStepper],
+      template: `<ui-stepper [value]="1" itemName="黑 S" label="黑 S 數量" />`,
+    })
+    class NamedHostComponent {}
+    const fixture = TestBed.createComponent(NamedHostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('button[aria-label="減少 黑 S"]')).not.toBeNull();
+    expect(el.querySelector('button[aria-label="增加 黑 S"]')).not.toBeNull();
+  });
 });

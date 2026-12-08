@@ -1,0 +1,86 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { Code, ConnectError } from '@connectrpc/connect';
+
+import type { GroupBuy, Order, Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+
+/**
+ * What the group-buy page and the product detail page read (GetGroupBuy and,
+ * for a signed-in member, GetMyGroupBuyOrder), kept so that moving between
+ * the two does not show a skeleton again. The selection itself lives in
+ * GroupBuyCart: it starts from the order on the first read of a group buy,
+ * and later reads only refresh the products under it.
+ */
+@Injectable({ providedIn: 'root' })
+export class GroupBuyShop {
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly auth = inject(AuthService);
+  private readonly cart = inject(GroupBuyCart);
+
+  /** The group buy and the user the content on screen was read for. */
+  private readonly _loadedFor = signal('');
+  private readonly _groupBuy = signal<GroupBuy | null>(null);
+  private readonly _products = signal<readonly Product[]>([]);
+  private readonly _order = signal<Order | undefined>(undefined);
+  private readonly _loading = signal(false);
+  private readonly _notFound = signal(false);
+  private readonly _loadFailed = signal<{ reason: string } | null>(null);
+
+  readonly groupBuy = this._groupBuy.asReadonly();
+  readonly products = this._products.asReadonly();
+  /** The member's order here; undefined for a guest or without one. */
+  readonly order = this._order.asReadonly();
+  /** True only while nothing of this group buy is on screen yet. */
+  readonly loading = this._loading.asReadonly();
+  readonly notFound = this._notFound.asReadonly();
+  readonly loadFailed = this._loadFailed.asReadonly();
+
+  private generation = 0;
+
+  /**
+   * Reads group buy `id`. A group buy already shown keeps its content while
+   * the new read runs; a failure then leaves it as it was.
+   */
+  async load(id: string): Promise<void> {
+    const generation = ++this.generation;
+    await this.auth.whenReady();
+    if (generation !== this.generation) return;
+    // Another user (signed out, or in as someone else) gets a fresh start.
+    const key = `${id}|${this.auth.user()?.id ?? ''}`;
+    const fresh = this._loadedFor() !== key || this._groupBuy() === null;
+    if (fresh) {
+      this._loadedFor.set(key);
+      this._groupBuy.set(null);
+      this._products.set([]);
+      this._order.set(undefined);
+      this._loading.set(true);
+    }
+    this._notFound.set(false);
+    this._loadFailed.set(null);
+    try {
+      const [res, order] = await Promise.all([
+        this.groupBuys.getGroupBuy(id),
+        this.auth.isAuthenticated() ? this.groupBuys.getMyGroupBuyOrder(id) : undefined,
+      ]);
+      if (generation !== this.generation) return;
+      if (!res.groupBuy) throw new ConnectError('', Code.NotFound);
+      this._groupBuy.set(res.groupBuy);
+      this._products.set(res.products);
+      this._order.set(order);
+      if (!fresh && this.cart.groupBuyId() === id) {
+        this.cart.updateProducts(res.products);
+      } else {
+        this.cart.start(id, res.products, order);
+        this.cart.restore();
+      }
+    } catch (err) {
+      if (generation !== this.generation || !fresh) return;
+      if (err instanceof ConnectError && err.code === Code.NotFound) this._notFound.set(true);
+      else this._loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+    } finally {
+      if (generation === this.generation) this._loading.set(false);
+    }
+  }
+}
