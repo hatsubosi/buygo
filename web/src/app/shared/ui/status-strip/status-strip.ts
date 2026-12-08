@@ -92,5 +92,7 @@ export class UiStatusStrip {
   readonly headline = input.required<string>();
   /** Already formatted in Asia/Taipei by the caller. */
   readonly deadline = input.required<string>();
-  protected readonly stateLabel = computed(() => LABELS[this.state()]);
+  /** Replaces the state's label, e.g. 草稿 or 已封存 on a closed strip. */
+  readonly label = input('');
+  protected readonly stateLabel = computed(() => this.label() || LABELS[this.state()]);
 }

@@ -65,7 +65,7 @@ describe('labels', () => {
   it('says what is left', () => {
     expect(availabilityText(create(ProductSpecSchema, {}))).toBe('不限量');
     expect(availabilityText(create(ProductSpecSchema, { remaining: 3 }))).toBe('剩 3');
-    expect(availabilityText(create(ProductSpecSchema, { remaining: 0 }))).toBe('已額滿');
+    expect(availabilityText(create(ProductSpecSchema, { remaining: 0 }))).toBe('已售完');
   });
 
   it('explains why plus stopped', () => {
@@ -99,12 +99,22 @@ describe('labels', () => {
 describe('the status strip', () => {
   it('counts days while open', () => {
     const v = stripView(gb(new Date(NOW.getTime() + 15.5 * 86_400_000)), NOW);
-    expect(v).toEqual({ state: 'open', headline: '還有 15 天', deadline: '12/16（三）00:00' });
+    expect(v).toEqual({
+      state: 'open',
+      label: '開放中',
+      headline: '還有 15 天',
+      deadline: '12/16（三）00:00',
+    });
   });
 
   it('turns amber in the last 24 hours, with hours and minutes', () => {
     const v = stripView(gb(new Date('2026-11-30T15:59:00Z')), NOW);
-    expect(v).toEqual({ state: 'closing', headline: '剩 11 小時 59 分', deadline: '今天 23:59' });
+    expect(v).toEqual({
+      state: 'closing',
+      label: '最後 24 小時',
+      headline: '剩 11 小時 59 分',
+      deadline: '今天 23:59',
+    });
     const tomorrow = stripView(gb(new Date('2026-11-30T17:00:00Z')), NOW);
     expect(tomorrow.deadline).toBe('明天 01:00');
     expect(stripView(gb(new Date(NOW.getTime() + 30_000)), NOW).headline).toBe('不到 1 分鐘');
@@ -113,13 +123,29 @@ describe('the status strip', () => {
   it('is grey once the deadline passed or the group buy closed', () => {
     expect(stripView(gb(new Date(NOW.getTime() - 1)), NOW).state).toBe('closed');
     const closed = stripView(gb(undefined, LifecycleStatus.CLOSED), NOW);
-    expect(closed).toEqual({ state: 'closed', headline: '無法再下單', deadline: '沒有設定' });
-    expect(stripView(gb(undefined, LifecycleStatus.DRAFT), NOW).headline).toBe('還沒開放');
+    expect(closed).toEqual({
+      state: 'closed',
+      label: '已截止',
+      headline: '無法再下單',
+      deadline: '沒有設定',
+    });
+  });
+
+  it('names a draft and an archived group buy on the grey strip', () => {
+    const draft = stripView(gb(undefined, LifecycleStatus.DRAFT), NOW);
+    expect([draft.state, draft.label, draft.headline]).toEqual(['closed', '草稿', '還沒開放']);
+    const archived = stripView(gb(undefined, LifecycleStatus.ARCHIVED), NOW);
+    expect([archived.state, archived.label, archived.headline]).toEqual([
+      'closed',
+      '已封存',
+      '無法再下單',
+    ]);
   });
 
   it('has no countdown without a deadline', () => {
     expect(stripView(gb(undefined), NOW)).toEqual({
       state: 'open',
+      label: '開放中',
       headline: '不限時間',
       deadline: '沒有設定',
     });

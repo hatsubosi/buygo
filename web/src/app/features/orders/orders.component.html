@@ -10,7 +10,7 @@
     </ui-empty>
   } @else {
     <section class="section" aria-labelledby="orders-group-buys">
-      <h2 id="orders-group-buys" class="section__title">團購 {{ cards().length }}</h2>
+      <h2 id="orders-group-buys" class="section__title">團購 {{ total() }}</h2>
       <ul class="cards">
         @for (c of cards(); track c.id) {
           <li>
@@ -44,6 +44,21 @@
           </li>
         }
       </ul>
+      @if (hasMore()) {
+        <div class="foot">
+          <button
+            uiButton="secondary"
+            type="button"
+            [submitting]="loadingMore()"
+            (click)="loadMore()"
+          >
+            載入更多
+          </button>
+        </div>
+        @if (moreError()) {
+          <p class="error" role="alert">{{ moreError() }}</p>
+        }
+      }
     </section>
     <section class="section" aria-labelledby="orders-events">
       <h2 id="orders-events" class="section__title">活動 0</h2>

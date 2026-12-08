@@ -126,8 +126,7 @@ export class NoticePageComponent {
     const gb = this.shop.groupBuy();
     if (!gb) return '';
     const v = stripView(gb, new Date());
-    const label = { open: '開放中', closing: '最後 24 小時', closed: '已截止' }[v.state];
-    return `${label} · ${v.headline}`;
+    return `${v.label} · ${v.headline}`;
   });
   /** 小安 主辦 · 11/30（一）23:59 截止 */
   protected readonly organizer = computed(() => {

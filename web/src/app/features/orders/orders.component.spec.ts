@@ -39,7 +39,11 @@ const quiet = create(OrderSchema, {
 async function setup(o: {
   orders?: Order[];
   fail?: boolean;
+  /** Pages after the first, by offset; total is then the whole count. */
+  more?: Order[];
 }): Promise<ComponentFixture<OrdersComponent>> {
+  const first = o.orders ?? [];
+  const total = first.length + (o.more?.length ?? 0);
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -59,10 +63,13 @@ async function setup(o: {
       {
         provide: GroupBuyService,
         useValue: {
-          getMyOrders: () =>
+          getMyOrders: (offset = 0) =>
             o.fail
               ? Promise.reject(new Error('boom'))
-              : Promise.resolve({ orders: o.orders ?? [], total: o.orders?.length ?? 0 }),
+              : Promise.resolve({
+                  orders: offset === 0 ? first : (o.more ?? []),
+                  total,
+                }),
         },
       },
       { provide: AuthService, useValue: { whenReady: () => Promise.resolve() } },
@@ -105,5 +112,26 @@ describe('OrdersComponent', () => {
   it('offers a retry when loading fails', async () => {
     const f = await setup({ fail: true });
     expect(root(f).querySelector('ui-load-error')?.textContent).toContain('讀取失敗');
+  });
+
+  it('loads the next page after the first and counts all of them', async () => {
+    const f = await setup({ orders: [due], more: [quiet] });
+    expect(root(f).querySelector('#orders-group-buys')?.textContent?.trim()).toBe('團購 2');
+    expect(root(f).querySelectorAll('a.card')).toHaveLength(1);
+    const more = [...root(f).querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === '載入更多',
+    );
+    if (!more) throw new Error('missing 載入更多');
+    more.click();
+    await f.whenStable();
+    f.detectChanges();
+    const titles = [...root(f).querySelectorAll('.card__title')].map((t) => t.textContent);
+    expect(titles).toEqual(['大阪藥妝', '韓國文具']);
+    expect(root(f).textContent).not.toContain('載入更多');
+  });
+
+  it('has no 載入更多 when one page holds every order', async () => {
+    const f = await setup({ orders: [due, quiet] });
+    expect(root(f).textContent).not.toContain('載入更多');
   });
 });

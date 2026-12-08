@@ -7,7 +7,12 @@
     <ui-load-error [reason]="failed.reason" (retry)="retry()" />
   } @else if (groupBuy(); as gb) {
     @if (strip(); as s) {
-      <ui-status-strip [state]="s.state" [headline]="s.headline" [deadline]="s.deadline" />
+      <ui-status-strip
+        [state]="s.state"
+        [label]="s.label"
+        [headline]="s.headline"
+        [deadline]="s.deadline"
+      />
     }
     <section class="intro">
       <div class="intro__text">

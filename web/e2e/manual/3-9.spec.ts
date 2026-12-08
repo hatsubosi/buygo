@@ -156,7 +156,7 @@ for (const [width, height] of [
       '2026 秋季大阪藥妝代購',
       new Date(Date.now() + 2 * DAY),
     );
-    // Someone else bought the last 黑 L of the open one: 已額滿 for everyone else.
+    // Someone else bought the last 黑 L of the open one: 已售完 for everyone else.
     await rpc(page.request, origin, 'SaveMyOrder', {
       groupBuyId: open.id,
       items: [{ specId: specId(open.products, 'HEATTECH 圓領長袖', '黑 L'), quantity: 1 }],
@@ -204,11 +204,11 @@ for (const [width, height] of [
     await snack.getByRole('button', { name: '增加 白色戀人 18 枚入' }).click();
     await expect(qty(guest, '白色戀人 18 枚入')).toHaveValue('2');
 
-    // 黑 M: one left; at it, plus stops and says why. 黑 L is 已額滿.
+    // 黑 M: one left; at it, plus stops and says why. 黑 L is 已售完.
     await guest.getByRole('button', { name: '增加 黑 M' }).click();
     await expect(guest.getByRole('button', { name: '增加 黑 M' })).toBeDisabled();
     await expect(guest.getByText('只剩 1')).toBeVisible();
-    await expect(guest.getByText('已額滿')).toBeVisible();
+    await expect(guest.getByText('已售完')).toBeVisible();
     await expect(guest.getByRole('button', { name: '增加 黑 L' })).toBeDisabled();
 
     // The product detail shares the selection.

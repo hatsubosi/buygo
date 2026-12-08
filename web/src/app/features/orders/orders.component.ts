@@ -11,6 +11,7 @@ import { UiButton } from '../../shared/ui/button/button';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
+import { rpcErrorText } from '../../shared/utils/rpc-error';
 import { orderCards } from './my-orders';
 
 /**
@@ -33,6 +34,10 @@ export class OrdersComponent {
   protected readonly loading = signal(true);
   protected readonly failed = signal<{ reason: string } | null>(null);
   private readonly orders = signal<Order[]>([]);
+  /** The server's count of the member's orders, past the pages read so far. */
+  protected readonly total = signal(0);
+  protected readonly loadingMore = signal(false);
+  protected readonly moreError = signal('');
   private readonly todos = signal<Todo[]>([]);
   private readonly groupBuys = signal<GroupBuy[]>([]);
   private readonly now = signal(new Date());
@@ -40,6 +45,7 @@ export class OrdersComponent {
   protected readonly cards = computed(() =>
     orderCards(this.orders(), this.todos(), this.groupBuys(), this.now()),
   );
+  protected readonly hasMore = computed(() => this.orders().length < this.total());
 
   constructor() {
     void this.load();
@@ -49,12 +55,13 @@ export class OrdersComponent {
     this.failed.set(null);
     await this.auth.whenReady();
     try {
-      const [orders, todos, groupBuys] = await Promise.all([
-        this.groupBuyService.getMyOrders().then((r) => r.orders),
+      const [page, todos, groupBuys] = await Promise.all([
+        this.groupBuyService.getMyOrders(),
         this.home.todos().catch(() => []),
         this.home.groupBuys().catch(() => []),
       ]);
-      this.orders.set(orders);
+      this.orders.set(page.orders);
+      this.total.set(page.total);
       this.todos.set(todos);
       this.groupBuys.set(groupBuys);
       this.now.set(new Date());
@@ -62,6 +69,21 @@ export class OrdersComponent {
       this.failed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** The next page, after the orders read so far (the server keeps the order). */
+  protected async loadMore(): Promise<void> {
+    this.moreError.set('');
+    this.loadingMore.set(true);
+    try {
+      const page = await this.groupBuyService.getMyOrders(this.orders().length);
+      this.orders.update((orders) => [...orders, ...page.orders]);
+      this.total.set(page.total);
+    } catch (err) {
+      this.moreError.set(rpcErrorText(err));
+    } finally {
+      this.loadingMore.set(false);
     }
   }
 }

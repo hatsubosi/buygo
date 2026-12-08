@@ -48,10 +48,10 @@ export function priceLabel(product: Product): string {
   return min === max ? formatTwd(min) : `${formatTwd(min)} 起`;
 }
 
-/** 剩 3, 已額滿, or 不限量 (the spec's cap over everyone). */
+/** 剩 3, 已售完, or 不限量 (the spec's cap over everyone). */
 export function availabilityText(spec: ProductSpec): string {
   if (spec.remaining === undefined) return '不限量';
-  return spec.remaining > 0 ? `剩 ${spec.remaining}` : '已額滿';
+  return spec.remaining > 0 ? `剩 ${spec.remaining}` : '已售完';
 }
 
 /** 剩 3 · 每人限購 2: availability, plus the per-person limit when one is set. */
@@ -62,7 +62,7 @@ export function specNote(spec: ProductSpec): string {
 
 /**
  * Why plus stopped (UiStepper maxReason): 每人限購 2 or 只剩 3. Nothing when
- * none at all may be added: the spec's note already says 已額滿.
+ * none at all may be added: the spec's note already says 已售完.
  */
 export function maxReasonText(bounds: SpecBounds): string {
   if (bounds.max === undefined || bounds.max === 0) return '';
@@ -91,9 +91,17 @@ export function groupBuyMeta(gb: GroupBuy): string {
 
 export interface StripView {
   state: UiStripState;
+  /** The strip's small label: 草稿 or 已封存 when not merely closed, else the state's. */
+  label: string;
   headline: string;
   deadline: string;
 }
+
+const STRIP_LABELS: Record<UiStripState, string> = {
+  open: '開放中',
+  closing: '最後 24 小時',
+  closed: '已截止',
+};
 
 /** Whether members can still change quantities, as of `now`. */
 export function isOpen(gb: GroupBuy, now: Date): boolean {
@@ -108,14 +116,32 @@ export function stripView(gb: GroupBuy, now: Date): StripView {
   const deadline = ts ? timestampDate(ts) : undefined;
   const deadlineText = deadline ? formatTaipeiDeadline(deadline, now) : '沒有設定';
   if (!isOpen(gb, now)) {
-    const headline = gb.effectiveStatus === LifecycleStatus.DRAFT ? '還沒開放' : '無法再下單';
-    return { state: 'closed', headline, deadline: deadlineText };
+    const draft = gb.effectiveStatus === LifecycleStatus.DRAFT;
+    const archived = gb.effectiveStatus === LifecycleStatus.ARCHIVED;
+    return {
+      state: 'closed',
+      label: draft ? '草稿' : archived ? '已封存' : STRIP_LABELS.closed,
+      headline: draft ? '還沒開放' : '無法再下單',
+      deadline: deadlineText,
+    };
   }
-  if (!deadline) return { state: 'open', headline: '不限時間', deadline: deadlineText };
+  if (!deadline) {
+    return {
+      state: 'open',
+      label: STRIP_LABELS.open,
+      headline: '不限時間',
+      deadline: deadlineText,
+    };
+  }
   const left = timeLeft(deadline, now);
   return left.closing
-    ? { state: 'closing', headline: left.text, deadline: closingDeadline(deadline, now) }
-    : { state: 'open', headline: left.text, deadline: deadlineText };
+    ? {
+        state: 'closing',
+        label: STRIP_LABELS.closing,
+        headline: left.text,
+        deadline: closingDeadline(deadline, now),
+      }
+    : { state: 'open', label: STRIP_LABELS.open, headline: left.text, deadline: deadlineText };
 }
 
 /**

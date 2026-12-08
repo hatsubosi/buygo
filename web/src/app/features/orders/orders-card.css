@@ -25,10 +25,6 @@
   outline-offset: 2px;
 }
 
-.card--todo {
-  box-shadow: inset 0 0 0 1px var(--warn);
-}
-
 .card__head,
 .card__pay {
   display: flex;

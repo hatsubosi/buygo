@@ -78,7 +78,7 @@ export class SpecChoiceComponent {
       ? `${formatTwd(this.spec().priceFinal)} · ${specNote(this.spec())}`
       : specNote(this.spec()),
   );
-  /** Nobody may add any: 已額滿 and none of it is the member's. */
+  /** Nobody may add any: 已售完 and none of it is the member's. */
   protected readonly dimmed = computed(() => this.max() === 0);
   protected readonly source = computed(() => externalLink(this.spec().sourceUrl));
 
