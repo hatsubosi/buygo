@@ -23,6 +23,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 `seed` 用假登入的方式建立一位系統管理員（`admin`）、兩位主辦人（`organizer1`、`organizer2`）、五位使用者（`user1`–`user5`），
 並印出各自的登入網址 `<BUYGO_SITE_ORIGIN>/auth/dev/login?name=<名稱>&role=<角色>`（網址一定要帶 `role`，假登入每次都會設定角色）。
 這些網址只在 `APP_ENV=development` 且 `BUYGO_DEV_LOGIN=true` 時有用。重複執行不會重複建立資料。
+團購另外放了三張訂單：「日本零食團購」裡 `user2`、`user3`、`user4` 各一張，數量與下單時間都不同，其中 `user2` 已回報一筆待確認的轉帳付款。
 
 啟動順序：`db` 健康檢查通過 → `migrate`（`migrate up`，跑完就結束）；`storage` 健康檢查通過 → `storage-init`（跑完就結束）；
 兩個都成功 → `api` → `proxy`。

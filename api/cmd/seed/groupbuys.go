@@ -31,9 +31,12 @@ func intp(n int) *int { return &n }
 // uses, acting as the seeded users: two rate templates and two spec
 // templates (by the sysadmin), then an open, a draft and a closed group buy
 // of organizer1. The open one has six products and a manager, user1, who is
-// on organizer1's favourite-manager list.
+// on organizer1's favourite-manager list, and three orders (seedOrders).
 func seedGroupBuys(ctx context.Context, database *gorm.DB, users *seededUsers, stdout io.Writer) error {
-	groupBuys := service.NewGroupBuyService(postgres.NewGroupBuyRepository(database), time.Now)
+	// The group buys read a day ago, so they predate the orders seedOrders
+	// staggers over the last few hours.
+	dayAgo := func() time.Time { return time.Now().Add(-24 * time.Hour) }
+	groupBuys := service.NewGroupBuyService(postgres.NewGroupBuyRepository(database), dayAgo)
 	accounts := service.NewUserService(
 		postgres.NewUserRepository(database), postgres.NewIdentityRepository(database),
 		postgres.NewAccessTokenRepository(database), postgres.NewManagementRepository(database),
@@ -73,7 +76,10 @@ func seedGroupBuys(ctx context.Context, database *gorm.DB, users *seededUsers, s
 		}
 	}
 
-	return seedManager(organizer, as(users.buyers[0], user.RoleUser), database, groupBuys, accounts, open, users.buyers[0], stdout)
+	if err := seedManager(organizer, as(users.buyers[0], user.RoleUser), database, groupBuys, accounts, open, users.buyers[0], stdout); err != nil {
+		return err
+	}
+	return seedOrders(ctx, database, users, open, stdout)
 }
 
 // seedManager makes user1 a manager of the open group buy through an invite,
