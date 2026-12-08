@@ -1,0 +1,198 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
+import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
+import { orderErrorDetail, orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiButton } from '../../shared/ui/button/button';
+import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
+import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import {
+  PICKUP_LABELS,
+  isExternalStore,
+  needsNotice,
+  optionOf,
+  paymentTimingNote,
+  pickupAtOrder,
+  pickupLine,
+  platformLabel,
+  recipientLine,
+  shippingEstimate,
+} from './checkout';
+import { OrderStepComponent } from './order-step';
+import { isOpen, lineName, paymentTimingLabel, summaryLines } from './shop';
+import { GroupBuyShop } from './shop.store';
+
+/** Errors about one spec's quantity: the way out is to adjust it on the list. */
+const QUANTITY_REASONS = ['QUANTITY_EXCEEDED', 'PER_PERSON_LIMIT', 'BELOW_LOCKED'];
+
+/**
+ * /g/:id/confirm (canvas Confirm): everything from the steps before, the
+ * estimated amounts and the payment timing, then 送出訂單 (SaveMyOrder,
+ * the only call of the three steps). A failure stays here with the reason
+ * and keeps every input; a quantity error names the spec and offers
+ * 回去調整. Success goes to /g/:id/order.
+ */
+@Component({
+  selector: 'app-confirm-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, OrderStepComponent, UiButton, UiSkeleton, UiLoadError, UiNotFound],
+  templateUrl: './confirm-page.component.html',
+  styleUrl: './confirm-page.component.css',
+})
+export class ConfirmPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly toast = inject(UiToastService);
+  protected readonly shop = inject(GroupBuyShop);
+  protected readonly cart = inject(GroupBuyCart);
+  protected readonly draft = inject(OrderDraft);
+
+  protected readonly id = signal('');
+  protected readonly ready = signal(false);
+  protected readonly sending = signal(false);
+  protected readonly failure = signal<{ text: string; adjust: boolean } | null>(null);
+
+  protected readonly withNotice = computed(() => {
+    const gb = this.shop.groupBuy();
+    return !!gb && needsNotice(gb, this.shop.order());
+  });
+  protected readonly open = computed(() => {
+    const gb = this.shop.groupBuy();
+    return !!gb && isOpen(gb, new Date());
+  });
+  protected readonly lines = computed(() =>
+    summaryLines(this.shop.products(), this.cart.quantities()),
+  );
+  protected readonly atOrder = computed(() => {
+    const gb = this.shop.groupBuy();
+    return !!gb && pickupAtOrder(gb);
+  });
+  protected readonly pickupText = computed(() => {
+    const gb = this.shop.groupBuy();
+    if (!gb) return '';
+    return this.atOrder() ? pickupLine(gb, this.draft.pickup()) : '貨到國內後再選';
+  });
+  /** The organizer's note on the chosen option (PK-08). */
+  protected readonly pickupNote = computed(() => {
+    const gb = this.shop.groupBuy();
+    return gb && this.atOrder() ? (optionOf(gb, this.draft.pickup().type)?.note ?? '') : '';
+  });
+  protected readonly recipient = computed(() => {
+    const gb = this.shop.groupBuy();
+    return gb && this.atOrder() ? recipientLine(gb, this.draft.pickup()) : '';
+  });
+  protected readonly contactText = computed(() => {
+    const c = this.draft.contact();
+    return `${platformLabel(c.platform)} · ${c.handle.trim()}`;
+  });
+  protected readonly shipping = computed(() => {
+    const gb = this.shop.groupBuy();
+    return gb ? shippingEstimate(gb, this.shop.order(), this.draft.pickup()) : 0n;
+  });
+  protected readonly shippingLabel = computed(
+    () => `${this.atOrder() ? (PICKUP_LABELS[this.draft.pickup().type] ?? '') : ''}運費`,
+  );
+  protected readonly goods = computed(() => groupDigits(this.cart.estimate().toString()));
+  protected readonly total = computed(() => this.cart.estimate() + this.shipping());
+  protected readonly totalText = computed(() => formatTwd(this.total()));
+  protected readonly timingLabel = computed(() =>
+    paymentTimingLabel(this.shop.groupBuy()?.settings?.paymentTiming),
+  );
+  protected readonly timingNote = computed(() =>
+    paymentTimingNote(this.shop.groupBuy()?.settings?.paymentTiming, this.total()),
+  );
+  /** 11/30（一）23:59 截止前都可以回來修改 */
+  protected readonly editUntil = computed(() => {
+    const ts = this.shop.groupBuy()?.settings?.deadline;
+    if (!ts) return '截止前都可以回來修改';
+    const at = formatTaipeiDeadline(new Date(Number(ts.seconds) * 1000), new Date());
+    return `${at} 截止前都可以回來修改`;
+  });
+  /** Nothing to save: no order yet and nothing chosen. */
+  protected readonly empty = computed(() => !this.shop.order() && this.cart.count() === 0);
+
+  constructor() {
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.id.set(params.get('id') ?? '');
+      this.draft.use(this.id());
+      void this.load();
+    });
+  }
+
+  protected digits(amount: bigint): string {
+    return groupDigits(amount.toString());
+  }
+
+  protected async load(): Promise<void> {
+    this.ready.set(false);
+    await this.shop.load(this.id());
+    const gb = this.shop.groupBuy();
+    if (!gb || gb.id !== this.id()) return;
+    // Arrived without the steps before (a reload empties the draft): go back to them.
+    if (this.withNotice() && !this.draft.noticeAgreed()) {
+      void this.router.navigate(['/g', this.id(), 'notice'], { replaceUrl: true });
+      return;
+    }
+    if (!this.draft.filled()) {
+      void this.router.navigate(['/g', this.id(), 'checkout'], { replaceUrl: true });
+      return;
+    }
+    this.ready.set(true);
+  }
+
+  protected async send(): Promise<void> {
+    const gb = this.shop.groupBuy();
+    if (!gb || this.sending()) return;
+    this.failure.set(null);
+    this.sending.set(true);
+    try {
+      const external = isExternalStore(optionOf(gb, this.draft.pickup().type));
+      const res = await this.groupBuys.saveMyOrder({
+        groupBuyId: gb.id,
+        items: this.cart.desired(),
+        contact: contactInit(this.draft.contact()),
+        pickup: this.atOrder() ? pickupInit(this.draft.pickup(), external) : undefined,
+        noticeAgreed: this.withNotice() ? this.draft.noticeAgreed() : undefined,
+      });
+      this.cart.clear();
+      this.draft.clear();
+      if (res.cancelled) {
+        this.toast.show('已取消訂單');
+        await this.router.navigate(['/g', gb.id]);
+      } else {
+        this.toast.show('已送出訂單');
+        await this.router.navigate(['/g', gb.id, 'order']);
+      }
+    } catch (err) {
+      this.failure.set(this.describe(err));
+    } finally {
+      this.sending.set(false);
+    }
+  }
+
+  /** The reason to show; a quantity error names its spec and offers 回去調整. */
+  private describe(err: unknown): { text: string; adjust: boolean } {
+    const d = orderErrorDetail(err);
+    const text = orderErrorMessage(err);
+    if (d && QUANTITY_REASONS.includes(d.reason)) {
+      const name = this.specName(d.specId);
+      return { text: name ? `「${name}」${text}` : text, adjust: true };
+    }
+    return { text, adjust: false };
+  }
+
+  private specName(specId: string): string {
+    for (const p of this.shop.products()) {
+      const s = p.specs.find((x) => x.id === specId);
+      if (s) return lineName(p, s);
+    }
+    return '';
+  }
+}

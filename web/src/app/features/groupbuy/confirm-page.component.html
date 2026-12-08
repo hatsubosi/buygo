@@ -1,0 +1,118 @@
+<app-order-step
+  title="確認送出"
+  step="confirm"
+  [withNotice]="withNotice()"
+  backLabel="取貨與聯絡"
+  [backLink]="'/g/' + id() + '/checkout'"
+>
+  @if (shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (shop.loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (ready()) {
+    @if (!open()) {
+      <p class="banner" role="alert">這個團購已經截止，不能再送出或修改訂單。</p>
+    }
+    <section class="card">
+      <div class="head">
+        <h2>訂購內容 · {{ cart.count() }} 件</h2>
+        <a [routerLink]="['/g', id()]">修改</a>
+      </div>
+      @for (line of lines(); track line.specId) {
+        <div class="line">
+          <span>{{ line.name }} ×{{ line.quantity }}</span>
+          <span class="num">{{ digits(line.amount) }}</span>
+        </div>
+      } @empty {
+        <p class="muted">沒有選任何商品{{ shop.order() ? '，送出會取消這張訂單' : '' }}</p>
+      }
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2>取貨與聯絡</h2>
+        <a [routerLink]="['/g', id(), 'checkout']">修改</a>
+      </div>
+      <dl class="pairs">
+        <dt>取貨方式</dt>
+        <dd>
+          {{ pickupText() }}
+          @if (pickupNote()) {
+            <span class="muted">（{{ pickupNote() }}）</span>
+          }
+        </dd>
+        @if (recipient()) {
+          <dt>收件人</dt>
+          <dd>{{ recipient() }}</dd>
+        }
+        <dt>聯絡</dt>
+        <dd>{{ contactText() }}</dd>
+        @if (draft.contact().note.trim()) {
+          <dt>備註</dt>
+          <dd class="pre">{{ draft.contact().note.trim() }}</dd>
+        }
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>金額（估計）</h2>
+      <div class="line">
+        <span>商品小計</span>
+        <span class="num">{{ goods() }}</span>
+      </div>
+      @if (atOrder()) {
+        <div class="line">
+          <span>{{ shippingLabel() }}</span>
+          <span class="num">{{ digits(shipping()) }}</span>
+        </div>
+      } @else {
+        <div class="line">
+          <span>運費</span>
+          <span class="muted">選好取貨方式後加上</span>
+        </div>
+      }
+      <div class="line total">
+        <span>應付金額</span>
+        <span class="big">{{ totalText() }}</span>
+      </div>
+      <span class="muted small"
+        >送出後以訂單頁的金額為準。若之後主辦人決定分攤關稅等費用，金額會增加，訂單頁會顯示應補多少。</span
+      >
+    </section>
+
+    <section class="card timing">
+      <span class="muted small">這一團的收款時機</span>
+      <span class="strong">{{ timingLabel() }}</span>
+      <span class="small">{{ timingNote() }}</span>
+    </section>
+
+    @if (withNotice()) {
+      <p class="agreed">你已同意注意事項（<a [routerLink]="['/g', id(), 'notice']">查看</a>）</p>
+    }
+  } @else {
+    <ui-skeleton [rows]="3" />
+  }
+
+  <div stepFooter class="foot">
+    @if (failure(); as f) {
+      <p class="failure" role="alert">
+        <span>{{ f.text }}</span>
+        @if (f.adjust) {
+          <a [routerLink]="['/g', id()]">回去調整</a>
+        }
+      </p>
+    }
+    <button
+      uiButton="primary"
+      size="page"
+      type="button"
+      class="go"
+      [submitting]="sending()"
+      [disabled]="!ready() || !open() || empty()"
+      (click)="send()"
+    >
+      送出訂單
+    </button>
+    <span class="muted small until">{{ editUntil() }}</span>
+  </div>
+</app-order-step>

@@ -35,8 +35,32 @@ export const routes: Routes = [
           import('./features/groupbuy/product-page.component').then((m) => m.ProductPageComponent),
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
-      // The ordering steps and my order come in 3-10 and 3-11.
-      ...['notice', 'checkout', 'confirm', 'order', 'order/pay'].map((step) => ({
+      // The ordering steps (3-10): one draft over three pages, sent on the last.
+      {
+        path: 'g/:id/notice',
+        loadComponent: () =>
+          import('./features/groupbuy/notice-page.component').then((m) => m.NoticePageComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'g/:id/checkout',
+        loadComponent: () =>
+          import('./features/groupbuy/checkout-page.component').then(
+            (m) => m.CheckoutPageComponent,
+          ),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'g/:id/confirm',
+        loadComponent: () =>
+          import('./features/groupbuy/confirm-page.component').then((m) => m.ConfirmPageComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      // My order comes in 3-11.
+      ...['order', 'order/pay'].map((step) => ({
         path: `g/:id/${step}`,
         loadComponent: () =>
           import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),

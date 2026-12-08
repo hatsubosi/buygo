@@ -5,6 +5,7 @@ import { type Me, UserService } from '../api/gen/buygo/v1/user_pb';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
 import { GroupBuyCart } from '../groupbuy/cart';
+import { OrderDraft } from '../groupbuy/order-draft';
 
 /** POST here ends the session (A-13); not an RPC. */
 export const LOGOUT_URL = '/auth/logout';
@@ -20,6 +21,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly toast = inject(UiToastService);
   private readonly cart = inject(GroupBuyCart);
+  private readonly draft = inject(OrderDraft);
   private readonly client = createClient(UserService, inject(TransportToken));
 
   private readonly _user = signal<Me | null>(null);
@@ -89,6 +91,7 @@ export class AuthService {
     }
     this.clear();
     this.cart.clear();
+    this.draft.clear();
     await this.router.navigateByUrl('/');
     this.toast.show('已登出');
   }

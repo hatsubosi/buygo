@@ -1,0 +1,62 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { UiIcon } from '../../shared/ui/icon/icon';
+
+export type OrderStepKey = 'items' | 'notice' | 'checkout' | 'confirm';
+
+const STEP_LABELS: Record<OrderStepKey, string> = {
+  items: '選商品',
+  notice: '注意事項',
+  checkout: '取貨與聯絡',
+  confirm: '確認送出',
+};
+
+/**
+ * The frame of the ordering steps (canvases Notice, Checkout, Confirm): the
+ * link back one step, the title, the numbered steps, the content, and a bar
+ * fixed at the bottom (`[stepFooter]`). A single centred column, at most 640
+ * wide on a computer (frontend.md 團購頁的規則).
+ */
+@Component({
+  selector: 'app-order-step',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, UiIcon],
+  template: `
+    <div class="page">
+      <a class="back" [routerLink]="backLink()"><ui-icon name="chevron-left" />{{ backLabel() }}</a>
+      <header>
+        <h1>{{ title() }}</h1>
+        <ol class="steps" aria-label="下單步驟">
+          @for (s of steps(); track s.key; let i = $index) {
+            <li
+              [class.current]="s.key === step()"
+              [attr.aria-current]="s.key === step() ? 'step' : null"
+            >
+              {{ i + 1 }} {{ s.label }}
+            </li>
+          }
+        </ol>
+      </header>
+      <ng-content />
+    </div>
+    <div class="bar">
+      <div class="bar__inner"><ng-content select="[stepFooter]" /></div>
+    </div>
+  `,
+  styleUrl: './order-step.css',
+})
+export class OrderStepComponent {
+  readonly title = input.required<string>();
+  readonly step = input.required<OrderStepKey>();
+  readonly backLabel = input.required<string>();
+  readonly backLink = input.required<string>();
+  /** Whether this order goes through the notice page. */
+  readonly withNotice = input(false);
+
+  protected readonly steps = computed(() =>
+    (['items', 'notice', 'checkout', 'confirm'] as const)
+      .filter((k) => k !== 'notice' || this.withNotice())
+      .map((key) => ({ key, label: STEP_LABELS[key] })),
+  );
+}

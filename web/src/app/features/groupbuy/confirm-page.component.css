@@ -1,0 +1,139 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+.head a {
+  padding: 0 4px;
+  text-decoration: none;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.num {
+  flex: none;
+}
+
+.total {
+  align-items: baseline;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.big {
+  font-size: 20px;
+}
+
+.pairs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.pairs dt {
+  color: var(--text-muted);
+}
+
+.pairs dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pre {
+  white-space: pre-line;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.timing {
+  gap: 2px;
+}
+
+.banner,
+.failure {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-input);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 14px;
+}
+
+.failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.failure a {
+  color: var(--danger-text);
+  font-weight: 700;
+}
+
+.agreed {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.go {
+  width: 100%;
+}
+
+.until {
+  text-align: center;
+}
