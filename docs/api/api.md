@@ -55,6 +55,10 @@
     - [DeleteSpecTemplateRequest](#buygo-v1-DeleteSpecTemplateRequest)
     - [DeleteSpecTemplateResponse](#buygo-v1-DeleteSpecTemplateResponse)
     - [DesiredQuantity](#buygo-v1-DesiredQuantity)
+    - [FailOrderItemRequest](#buygo-v1-FailOrderItemRequest)
+    - [FailOrderItemResponse](#buygo-v1-FailOrderItemResponse)
+    - [FailSpecItemsRequest](#buygo-v1-FailSpecItemsRequest)
+    - [FailSpecItemsResponse](#buygo-v1-FailSpecItemsResponse)
     - [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest)
     - [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse)
     - [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest)
@@ -986,6 +990,69 @@ One order item&#39;s part of an allocation.
 | ----- | ---- | ----- | ----------- |
 | spec_id | [string](#string) |  |  |
 | quantity | [int32](#int32) |  | Total non-failed quantity the member wants for this spec, including items already ordered. |
+
+
+
+
+
+
+<a name="buygo-v1-FailOrderItemRequest"></a>
+
+### FailOrderItemRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_item_id | [string](#string) |  |  |
+| quantity | [int32](#int32) | optional | Unset fails the whole item. |
+
+
+
+
+
+
+<a name="buygo-v1-FailOrderItemResponse"></a>
+
+### FailOrderItemResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-FailSpecItemsRequest"></a>
+
+### FailSpecItemsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| from_status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  | Any status except DELIVERED and FAILED. |
+| lines | [SpecQuantity](#buygo-v1-SpecQuantity) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-FailSpecItemsResponse"></a>
+
+### FailSpecItemsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| allocations | [Allocation](#buygo-v1-Allocation) | repeated |  |
 
 
 
@@ -2205,6 +2272,8 @@ GroupBuyService manages group buying projects, products, and pricing.
 | GetSpecSummary | [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest) | [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse) | GetSpecSummary returns, for every spec, the quantity in each item status. Access: Authenticated (creator or manager) |
 | PreviewAdvance | [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest) | [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse) | PreviewAdvance returns who would receive each quantity, earliest order time first, without changing anything. Access: Authenticated (creator or manager) |
 | AdvanceStatus | [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest) | [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse) | AdvanceStatus moves quantities of several specs from one status to a later one. This is the primary manager operation. All lines succeed or nothing changes. Access: Authenticated (creator or manager) |
+| FailSpecItems | [FailSpecItemsRequest](#buygo-v1-FailSpecItemsRequest) | [FailSpecItemsResponse](#buygo-v1-FailSpecItemsResponse) | FailSpecItems marks quantities of several specs as failed, latest order time first. In the batch screen this is what choosing &#34;failed&#34; as the target status calls. Access: Authenticated (creator or manager) |
+| FailOrderItem | [FailOrderItemRequest](#buygo-v1-FailOrderItemRequest) | [FailOrderItemResponse](#buygo-v1-FailOrderItemResponse) | FailOrderItem marks one order item, or part of it, as failed. Access: Authenticated (creator or manager) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

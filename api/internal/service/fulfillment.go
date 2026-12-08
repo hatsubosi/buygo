@@ -83,15 +83,52 @@ func (s *GroupBuyService) allocate(ctx context.Context, in AdvanceInput, latestF
 		Lines:       in.Lines,
 		LatestFirst: latestFirst,
 		Write:       write,
-		NewID:       func() string { return uuid.New().String() },
+		NewID:       newItemID,
 	}, func(gb *groupbuy.GroupBuy) error {
-		if err := checkFulfillmentRead(c, gb); err != nil {
-			return err
+		// A-7: an archived group buy does not change; looking is fine.
+		if write {
+			return checkFulfillmentWrite(c, gb)
 		}
-		// A-7: an archived group buy does not move; looking is fine.
-		if write && gb.Status == groupbuy.GroupBuyStatusArchived {
-			return failed("團購已封存，不能推進狀態")
-		}
-		return nil
+		return checkFulfillmentRead(c, gb)
 	})
 }
+
+// checkFulfillmentWrite is checkFulfillmentRead plus A-7's rule that an
+// archived group buy does not change.
+func checkFulfillmentWrite(c caller, gb *groupbuy.GroupBuy) error {
+	if err := checkFulfillmentRead(c, gb); err != nil {
+		return err
+	}
+	if gb.Status == groupbuy.GroupBuyStatusArchived {
+		return failed("團購已封存，不能改商品狀態")
+	}
+	return nil
+}
+
+// FailSpecItems marks the lines' quantities failed, latest order first,
+// splitting an item when only part of it fails; all lines or nothing
+// (A-8). from is any status but delivered and failed. It returns the items
+// that changed.
+func (s *GroupBuyService) FailSpecItems(ctx context.Context, groupBuyID string, from groupbuy.OrderItemStatus, lines []SpecLine) ([]*groupbuy.Allocation, error) {
+	return s.allocate(ctx, AdvanceInput{GroupBuyID: groupBuyID, From: from, To: groupbuy.OrderItemStatusFailed, Lines: lines}, true, true)
+}
+
+// FailOrderItem marks one item failed: the whole item when quantity is nil,
+// else that many units split off it (A-8, IT-09). The permission is checked
+// on the item's own group buy (AZ-01). It returns the order.
+func (s *GroupBuyService) FailOrderItem(ctx context.Context, itemID string, quantity *int) (*OrderView, error) {
+	userID, role, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := caller{id: userID, role: role, ok: true}
+	o, gb, err := s.repo.FailOrderItem(ctx, itemID, newItemID,
+		func(gb *groupbuy.GroupBuy) error { return checkFulfillmentWrite(c, gb) },
+		func(it *groupbuy.OrderItem) (int, error) { return groupbuy.CheckFailItem(it, quantity) })
+	if err != nil {
+		return nil, err
+	}
+	return s.orderView(gb, o)
+}
+
+func newItemID() string { return uuid.New().String() }

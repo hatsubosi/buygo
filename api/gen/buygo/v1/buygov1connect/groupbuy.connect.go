@@ -117,6 +117,12 @@ const (
 	// GroupBuyServiceAdvanceStatusProcedure is the fully-qualified name of the GroupBuyService's
 	// AdvanceStatus RPC.
 	GroupBuyServiceAdvanceStatusProcedure = "/buygo.v1.GroupBuyService/AdvanceStatus"
+	// GroupBuyServiceFailSpecItemsProcedure is the fully-qualified name of the GroupBuyService's
+	// FailSpecItems RPC.
+	GroupBuyServiceFailSpecItemsProcedure = "/buygo.v1.GroupBuyService/FailSpecItems"
+	// GroupBuyServiceFailOrderItemProcedure is the fully-qualified name of the GroupBuyService's
+	// FailOrderItem RPC.
+	GroupBuyServiceFailOrderItemProcedure = "/buygo.v1.GroupBuyService/FailOrderItem"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -253,6 +259,13 @@ type GroupBuyServiceClient interface {
 	// This is the primary manager operation. All lines succeed or nothing changes.
 	// Access: Authenticated (creator or manager)
 	AdvanceStatus(context.Context, *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error)
+	// FailSpecItems marks quantities of several specs as failed, latest order time first.
+	// In the batch screen this is what choosing "failed" as the target status calls.
+	// Access: Authenticated (creator or manager)
+	FailSpecItems(context.Context, *connect.Request[v1.FailSpecItemsRequest]) (*connect.Response[v1.FailSpecItemsResponse], error)
+	// FailOrderItem marks one order item, or part of it, as failed.
+	// Access: Authenticated (creator or manager)
+	FailOrderItem(context.Context, *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -458,6 +471,18 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("AdvanceStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		failSpecItems: connect.NewClient[v1.FailSpecItemsRequest, v1.FailSpecItemsResponse](
+			httpClient,
+			baseURL+GroupBuyServiceFailSpecItemsProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("FailSpecItems")),
+			connect.WithClientOptions(opts...),
+		),
+		failOrderItem: connect.NewClient[v1.FailOrderItemRequest, v1.FailOrderItemResponse](
+			httpClient,
+			baseURL+GroupBuyServiceFailOrderItemProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("FailOrderItem")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -539,6 +564,8 @@ type groupBuyServiceClient struct {
 	getSpecSummary             *connect.Client[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse]
 	previewAdvance             *connect.Client[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse]
 	advanceStatus              *connect.Client[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse]
+	failSpecItems              *connect.Client[v1.FailSpecItemsRequest, v1.FailSpecItemsResponse]
+	failOrderItem              *connect.Client[v1.FailOrderItemRequest, v1.FailOrderItemResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -687,6 +714,16 @@ func (c *groupBuyServiceClient) PreviewAdvance(ctx context.Context, req *connect
 // AdvanceStatus calls buygo.v1.GroupBuyService.AdvanceStatus.
 func (c *groupBuyServiceClient) AdvanceStatus(ctx context.Context, req *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error) {
 	return c.advanceStatus.CallUnary(ctx, req)
+}
+
+// FailSpecItems calls buygo.v1.GroupBuyService.FailSpecItems.
+func (c *groupBuyServiceClient) FailSpecItems(ctx context.Context, req *connect.Request[v1.FailSpecItemsRequest]) (*connect.Response[v1.FailSpecItemsResponse], error) {
+	return c.failSpecItems.CallUnary(ctx, req)
+}
+
+// FailOrderItem calls buygo.v1.GroupBuyService.FailOrderItem.
+func (c *groupBuyServiceClient) FailOrderItem(ctx context.Context, req *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error) {
+	return c.failOrderItem.CallUnary(ctx, req)
 }
 
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
@@ -839,6 +876,13 @@ type GroupBuyServiceHandler interface {
 	// This is the primary manager operation. All lines succeed or nothing changes.
 	// Access: Authenticated (creator or manager)
 	AdvanceStatus(context.Context, *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error)
+	// FailSpecItems marks quantities of several specs as failed, latest order time first.
+	// In the batch screen this is what choosing "failed" as the target status calls.
+	// Access: Authenticated (creator or manager)
+	FailSpecItems(context.Context, *connect.Request[v1.FailSpecItemsRequest]) (*connect.Response[v1.FailSpecItemsResponse], error)
+	// FailOrderItem marks one order item, or part of it, as failed.
+	// Access: Authenticated (creator or manager)
+	FailOrderItem(context.Context, *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -1040,6 +1084,18 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("AdvanceStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceFailSpecItemsHandler := connect.NewUnaryHandler(
+		GroupBuyServiceFailSpecItemsProcedure,
+		svc.FailSpecItems,
+		connect.WithSchema(groupBuyServiceMethods.ByName("FailSpecItems")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceFailOrderItemHandler := connect.NewUnaryHandler(
+		GroupBuyServiceFailOrderItemProcedure,
+		svc.FailOrderItem,
+		connect.WithSchema(groupBuyServiceMethods.ByName("FailOrderItem")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -1146,6 +1202,10 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServicePreviewAdvanceHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAdvanceStatusProcedure:
 			groupBuyServiceAdvanceStatusHandler.ServeHTTP(w, r)
+		case GroupBuyServiceFailSpecItemsProcedure:
+			groupBuyServiceFailSpecItemsHandler.ServeHTTP(w, r)
+		case GroupBuyServiceFailOrderItemProcedure:
+			groupBuyServiceFailOrderItemHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1281,6 +1341,14 @@ func (UnimplementedGroupBuyServiceHandler) PreviewAdvance(context.Context, *conn
 
 func (UnimplementedGroupBuyServiceHandler) AdvanceStatus(context.Context, *connect.Request[v1.AdvanceStatusRequest]) (*connect.Response[v1.AdvanceStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AdvanceStatus is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) FailSpecItems(context.Context, *connect.Request[v1.FailSpecItemsRequest]) (*connect.Response[v1.FailSpecItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.FailSpecItems is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) FailOrderItem(context.Context, *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.FailOrderItem is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {

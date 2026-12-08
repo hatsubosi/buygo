@@ -232,6 +232,15 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc AdvanceStatus(AdvanceStatusRequest) returns (AdvanceStatusResponse);
 
+  // FailSpecItems marks quantities of several specs as failed, latest order time first.
+  // In the batch screen this is what choosing "failed" as the target status calls.
+  // Access: Authenticated (creator or manager)
+  rpc FailSpecItems(FailSpecItemsRequest) returns (FailSpecItemsResponse);
+
+  // FailOrderItem marks one order item, or part of it, as failed.
+  // Access: Authenticated (creator or manager)
+  rpc FailOrderItem(FailOrderItemRequest) returns (FailOrderItemResponse);
+
   // --- Templates ---
 
   // ListRateRoundingTemplates lists site-wide rate and rounding templates.
@@ -858,6 +867,27 @@ message AdvanceStatusRequest {
 message AdvanceStatusResponse {
   // Only the items that moved (quantity > 0).
   repeated Allocation allocations = 1;
+}
+
+message FailSpecItemsRequest {
+  string group_buy_id = 1;
+  // Any status except DELIVERED and FAILED.
+  OrderItemStatus from_status = 2;
+  repeated SpecQuantity lines = 3;
+}
+
+message FailSpecItemsResponse {
+  repeated Allocation allocations = 1;
+}
+
+message FailOrderItemRequest {
+  string order_item_id = 1;
+  // Unset fails the whole item.
+  optional int32 quantity = 2;
+}
+
+message FailOrderItemResponse {
+  Order order = 1;
 }
 
 // --- Template messages ---

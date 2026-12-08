@@ -127,6 +127,32 @@ func TestFulfillmentHandler_SummaryPreviewAdvance(t *testing.T) {
 		Lines: []*v1.SpecQuantity{{SpecId: plain.ID, Quantity: 1}, {SpecId: strings.ToUpper(plain.ID), Quantity: 1}}}))
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 
+	// Failing: by spec (latest first) and one item in part.
+	failed, err := h.FailSpecItems(orgCtx, connect.NewRequest(&v1.FailSpecItemsRequest{GroupBuyId: gbID,
+		FromStatus: v1.OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED, Lines: []*v1.SpecQuantity{{SpecId: plain.ID, Quantity: 1}}}))
+	require.NoError(t, err)
+	require.Len(t, failed.Msg.Allocations, 1)
+	assert.Equal(t, buyers[1].ID, failed.Msg.Allocations[0].User.Id, "the latest order first")
+	var itemID string
+	require.NoError(t, db.Raw(`SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id
+		WHERE o.user_id = ? AND oi.status = 'arrived_domestic'`, buyers[0].ID).Scan(&itemID).Error)
+	one := int32(1)
+	fo, err := h.FailOrderItem(orgCtx, connect.NewRequest(&v1.FailOrderItemRequest{OrderItemId: itemID, Quantity: &one}))
+	require.NoError(t, err)
+	statuses := map[v1.OrderItemStatus]int32{}
+	for _, it := range fo.Msg.Order.Items {
+		statuses[it.Status] += it.Quantity
+	}
+	assert.Equal(t, map[v1.OrderItemStatus]int32{
+		v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC: 1,
+		v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED:           1,
+	}, statuses)
+	_, err = h.FailOrderItem(orgCtx, connect.NewRequest(&v1.FailOrderItemRequest{OrderItemId: "nope"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = h.FailSpecItems(orgCtx, connect.NewRequest(&v1.FailSpecItemsRequest{GroupBuyId: gbID,
+		FromStatus: v1.OrderItemStatus_ORDER_ITEM_STATUS_DELIVERED, Lines: []*v1.SpecQuantity{{SpecId: plain.ID, Quantity: 1}}}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
 	// A buyer is no manager.
 	_, err = h.GetSpecSummary(fixtures.AuthContext(buyers[0]), connect.NewRequest(&v1.GetSpecSummaryRequest{GroupBuyId: gbID}))
 	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))

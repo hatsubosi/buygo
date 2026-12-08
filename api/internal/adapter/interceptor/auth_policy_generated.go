@@ -31,6 +31,8 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.GroupBuyServiceDeleteProductProcedure:              accessAuthenticated,
 	buygov1connect.GroupBuyServiceDeleteRateRoundingTemplateProcedure: accessSysAdmin,
 	buygov1connect.GroupBuyServiceDeleteSpecTemplateProcedure:         accessSysAdmin,
+	buygov1connect.GroupBuyServiceFailOrderItemProcedure:              accessAuthenticated,
+	buygov1connect.GroupBuyServiceFailSpecItemsProcedure:              accessAuthenticated,
 	buygov1connect.GroupBuyServiceGetGroupBuyProcedure:                accessPublic,
 	buygov1connect.GroupBuyServiceGetMyGroupBuyOrderProcedure:         accessAuthenticated,
 	buygov1connect.GroupBuyServiceGetMyOrdersProcedure:                accessAuthenticated,

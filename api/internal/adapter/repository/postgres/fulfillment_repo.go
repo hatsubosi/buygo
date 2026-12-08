@@ -265,6 +265,70 @@ func moveItem(tx *gorm.DB, req groupbuy.AllocateRequest, row allocRow, qty int) 
 	return nil
 }
 
+// FailOrderItem marks one item failed; see groupbuy.Repository.
+func (r *GroupBuyRepository) FailOrderItem(ctx context.Context, itemID string, newID func() string,
+	check func(gb *groupbuy.GroupBuy) error, plan func(it *groupbuy.OrderItem) (int, error),
+) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
+	var stored *groupbuy.Order
+	var gb *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var refs []struct {
+			GroupBuyID string
+			SpecID     string
+			OrderID    string
+		}
+		if err := tx.Raw(`SELECT o.group_buy_id, oi.spec_id, oi.order_id
+			FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.id = ?`, itemID).Scan(&refs).Error; err != nil {
+			return err
+		}
+		if len(refs) == 0 {
+			return domainerr.ErrNotFound
+		}
+		ref := refs[0]
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, ref.GroupBuyID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var err error
+		if gb, err = getGroupBuy(tx, ref.GroupBuyID); err != nil {
+			return err
+		}
+		if err := check(gb); err != nil {
+			return err
+		}
+		if err := tx.Raw(`SELECT id FROM product_specs WHERE id = ? FOR UPDATE`, ref.SpecID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		var items []*model.OrderItem
+		if err := tx.Raw(`SELECT * FROM order_items WHERE id = ? FOR UPDATE`, itemID).Scan(&items).Error; err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return domainerr.ErrNotFound // removed while waiting for the locks
+		}
+		m := items[0]
+		it := &groupbuy.OrderItem{ID: m.ID, OrderID: m.OrderID, ProductID: m.ProductID, SpecID: m.SpecID,
+			Quantity: m.Quantity, UnitPrice: m.UnitPrice, Status: groupbuy.OrderItemStatus(m.Status), OrderedAt: m.OrderedAt}
+		qty, err := plan(it)
+		if err != nil {
+			return err
+		}
+		req := groupbuy.AllocateRequest{From: it.Status, To: groupbuy.OrderItemStatusFailed, NewID: newID}
+		if err := moveItem(tx, req, allocRow{ID: it.ID, Quantity: it.Quantity}, qty); err != nil {
+			return err
+		}
+		stored, err = getOrder(tx, ref.OrderID)
+		return err
+	})
+	if err != nil {
+		return nil, nil, txError(err)
+	}
+	return stored, gb, nil
+}
+
 // loadUsers fills users (keyed by ID) with the users stored under those IDs.
 func loadUsers(tx *gorm.DB, users map[string]*user.User) error {
 	if len(users) == 0 {

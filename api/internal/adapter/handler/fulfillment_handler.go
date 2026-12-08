@@ -130,3 +130,33 @@ func toProtoAllocations(as []*groupbuy.Allocation) []*v1.Allocation {
 	}
 	return out
 }
+
+func (h *GroupBuyHandler) FailSpecItems(ctx context.Context, req *connect.Request[v1.FailSpecItemsRequest]) (*connect.Response[v1.FailSpecItemsResponse], error) {
+	m := req.Msg
+	in, err := advanceInput(m.GroupBuyId, m.FromStatus, v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED, m.Lines)
+	if err != nil {
+		return nil, err
+	}
+	got, err := h.svc.FailSpecItems(ctx, in.GroupBuyID, in.From, in.Lines)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.FailSpecItemsResponse{Allocations: toProtoAllocations(got)}), nil
+}
+
+func (h *GroupBuyHandler) FailOrderItem(ctx context.Context, req *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error) {
+	m := req.Msg
+	if err := checkID(m.OrderItemId); err != nil {
+		return nil, err
+	}
+	var quantity *int
+	if m.Quantity != nil {
+		n := int(*m.Quantity)
+		quantity = &n
+	}
+	v, err := h.svc.FailOrderItem(ctx, strings.ToLower(m.OrderItemId), quantity)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.FailOrderItemResponse{Order: toProtoOrder(v)}), nil
+}

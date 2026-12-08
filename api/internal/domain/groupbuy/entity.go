@@ -449,6 +449,16 @@ type Repository interface {
 	// AllocateItems runs A-7 (or A-8 with LatestFirst) for req.Lines; see
 	// AllocateRequest.
 	AllocateItems(ctx context.Context, req AllocateRequest, check func(gb *GroupBuy) error) ([]*Allocation, error)
+	// FailOrderItem marks one item, or part of it, failed (A-8) in one
+	// transaction: it finds the item's group buy, locks that row FOR SHARE,
+	// loads it and calls check; then locks the item's spec FOR UPDATE and the
+	// item FOR UPDATE and asks plan how many units fail. The whole item gets
+	// status failed, or that many split off into a new item with newID() as
+	// AllocateRequest describes. It returns the order as stored (as GetOrder
+	// loads it) and the group buy. domainerr.ErrNotFound when the item does
+	// not exist.
+	FailOrderItem(ctx context.Context, itemID string, newID func() string,
+		check func(gb *GroupBuy) error, plan func(it *OrderItem) (int, error)) (*Order, *GroupBuy, error)
 	// GetUserOrder loads userID's order in the group buy (as GetOrder does,
 	// with its user) and the group buy (as GetByID does) from one snapshot.
 	// The order is nil when there is none; domainerr.ErrNotFound when the

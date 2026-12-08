@@ -49,6 +49,24 @@ func CheckFailFrom(from OrderItemStatus) error {
 	return nil
 }
 
+// CheckFailItem applies A-8's rules on marking one item failed: the item is
+// not delivered or failed (domainerr.ErrFailedPrecondition), and quantity,
+// when given, is between 1 and the item's quantity
+// (domainerr.ErrInvalidArgument). It returns how many units fail: the
+// whole item when quantity is nil.
+func CheckFailItem(it *OrderItem, quantity *int) (int, error) {
+	if it.Status == OrderItemStatusDelivered || it.Status == OrderItemStatusFailed {
+		return 0, fmt.Errorf("%w: 發送完成或失敗的商品不能標記失敗", domainerr.ErrFailedPrecondition)
+	}
+	if quantity == nil {
+		return it.Quantity, nil
+	}
+	if *quantity < 1 || *quantity > it.Quantity {
+		return 0, fmt.Errorf("%w: 數量必須在 1 到 %d 之間", domainerr.ErrInvalidArgument, it.Quantity)
+	}
+	return *quantity, nil
+}
+
 // SpecLine asks for Quantity units of one spec (A-7's lines).
 type SpecLine struct {
 	SpecID   string
