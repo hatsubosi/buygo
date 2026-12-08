@@ -14,12 +14,12 @@ export interface NavItem {
  * GetMe.manages_anything, not the role; 系統管理 is for sysadmins and links to
  * /admin, which redirects to /admin/users.
  *
- * 我的訂單 and 我經營的 still point at the pre-rewrite pages until their stages.
+ * 我的訂單 goes to /orders (3-13).
  */
 export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem[] {
   const items: NavItem[] = [
     { label: '首頁', link: '/', exact: true },
-    { label: '我的訂單', link: '/user/dashboard', exact: false },
+    { label: '我的訂單', link: '/orders', exact: false },
   ];
   if (user?.managesAnything) {
     items.push({ label: '我經營的', link: '/manage', exact: false });

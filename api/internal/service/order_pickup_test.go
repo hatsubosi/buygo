@@ -121,7 +121,7 @@ func TestUpdateMyPickup_FourCombinations(t *testing.T) {
 	}
 }
 
-func TestRule_PK01_PickupMustBeOfferedAndFeeSnapshotted_UpdateMyPickup(t *testing.T) {
+func TestRule_PK01_PickupMustBeOfferedAndFeeSnapshotted(t *testing.T) {
 	sh := newShop(t)
 	_, ctx := sh.buyer(t)
 	o := sh.save(t, ctx, sh.order(want(sh.s, 1)))
@@ -142,7 +142,7 @@ func TestRule_PK01_PickupMustBeOfferedAndFeeSnapshotted_UpdateMyPickup(t *testin
 	assert.Equal(t, int64(25+80), v.Amounts.Summary.Payable)
 }
 
-func TestRule_PK02_RequiredFieldsPerPickupType_UpdateMyPickup(t *testing.T) {
+func TestRule_PK02_RequiredFieldsPerPickupType(t *testing.T) {
 	sh := newShop(t)
 	_, ctx := sh.buyer(t)
 	o := sh.save(t, ctx, sh.order(want(sh.s, 1)))

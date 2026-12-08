@@ -63,6 +63,10 @@ describe('navItems', () => {
     expect(labels(user(UserRole.USER), 'mobile')).not.toContain('系統管理');
   });
 
+  it('links 我的訂單 to /orders', () => {
+    expect(navItems(null, 'mobile').find((i) => i.label === '我的訂單')?.link).toBe('/orders');
+  });
+
   it('links 系統管理 to /admin', () => {
     expect(
       navItems(user(UserRole.SYSADMIN), 'desktop').find((i) => i.label === '系統管理')?.link,

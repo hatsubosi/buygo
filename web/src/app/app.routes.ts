@@ -4,9 +4,6 @@ import { authGuard } from './core/auth/auth.guard';
 import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './core/auth/role.guard';
 import { DEV_ROUTES } from './features/dev/dev.routes';
 
-const MY_ORDERS_REBUILT = '我的訂單重做中，暫時不能查看';
-const GROUP_BUY_REBUILT = '團購頁重做中，暫時不能瀏覽';
-
 export const routes: Routes = [
   {
     path: 'login',
@@ -75,12 +72,8 @@ export const routes: Routes = [
       // Old addresses of the group buy page.
       { path: 'groupbuy/:id', redirectTo: 'g/:id' },
       { path: 'groupbuy/:id/**', redirectTo: 'g/:id' },
-      {
-        path: 'groupbuy',
-        loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: GROUP_BUY_REBUILT },
-      },
+      // The old group-buy list is the home page now.
+      { path: 'groupbuy', pathMatch: 'full', redirectTo: '' },
       {
         path: 'event',
         loadChildren: () => import('./features/event/event.routes').then((m) => m.EVENT_ROUTES),
@@ -137,18 +130,9 @@ export const routes: Routes = [
         ...RECHECK_ON_ROLE_CHANGE,
         data: { bottomNav: false },
       },
-      {
-        path: 'user',
-        loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: MY_ORDERS_REBUILT },
-      },
-      {
-        path: 'user/**',
-        loadComponent: () =>
-          import('./features/rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: MY_ORDERS_REBUILT },
-      },
+      // The old 我的訂單 pages (/user/dashboard and the rest) are /orders now.
+      { path: 'user', pathMatch: 'full', redirectTo: 'orders' },
+      { path: 'user/**', redirectTo: 'orders' },
       // /dev/ui and other development pages; empty in production builds.
       ...DEV_ROUTES,
     ],
