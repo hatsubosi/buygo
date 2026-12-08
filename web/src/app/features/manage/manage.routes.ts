@@ -1,18 +1,42 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes, type CanActivateFn } from '@angular/router';
+import { UserRole } from '../../core/api/gen/buygo/v1/user_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { BOTTOM_NAV_DATA_KEY } from '../../core/layout/shell/shell';
+
+/** GB-01: only organizers and sysadmins open new group buys; others go back to /manage. */
+const canCreateGroupBuy: CanActivateFn = () => {
+  const role = inject(AuthService).user()?.role;
+  return role === UserRole.ORGANIZER || role === UserRole.SYSADMIN
+    ? true
+    : inject(Router).createUrlTree(['/manage']);
+};
+
+const SETTINGS = () =>
+  import('./group-buy/settings/group-buy-settings.component').then(
+    (m) => m.GroupBuySettingsComponent,
+  );
 
 export const MANAGER_ROUTES: Routes = [
   {
     path: '',
     loadComponent: () => import('./home/manage-home.component').then((m) => m.ManageHomeComponent),
   },
-  // Running a group buy: settings in 2-11, products in 2-12 (work item 2-3
-  // replaced the API the old pages used).
-  ...['g/new', 'g/:id/settings', 'g/:id/products'].map((path) => ({
-    path,
+  // Sub-pages: a back link on phones instead of the bottom navigation.
+  {
+    path: 'g/new',
+    loadComponent: SETTINGS,
+    canActivate: [canCreateGroupBuy],
+    data: { [BOTTOM_NAV_DATA_KEY]: false },
+  },
+  { path: 'g/:id/settings', loadComponent: SETTINGS, data: { [BOTTOM_NAV_DATA_KEY]: false } },
+  // Products in 2-12 (work item 2-3 replaced the API the old page used).
+  {
+    path: 'g/:id/products',
     loadComponent: () =>
       import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
     data: { message: '團購管理重做中，暫時不能使用' },
-  })),
+  },
   // The manager's orders and fulfillment are rebuilt in stage 4 (work item 2-0
   // removed the old pages).
   ...[

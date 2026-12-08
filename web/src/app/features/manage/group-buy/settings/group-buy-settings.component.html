@@ -1,0 +1,349 @@
+<div class="page">
+  @if (isNew) {
+    <a class="back" routerLink="/manage">我經營的</a>
+    <h1>開新團購</h1>
+  } @else if (groupBuy(); as gb) {
+    <app-group-buy-header [groupBuy]="gb" />
+  }
+
+  @if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else {
+    @if (managersFailed()) {
+      <ui-alert>團購已建立，管理員沒有加入成功</ui-alert>
+    }
+    <div class="bar">
+      <h2>團購設定</h2>
+      <div class="save">
+        @if (saveError()) {
+          <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
+        }
+        <button
+          uiButton="primary"
+          type="button"
+          [submitting]="saving()"
+          [disabled]="uploadingCover()"
+          (click)="save()"
+        >
+          {{ isNew ? '建立團購' : '儲存' }}
+        </button>
+      </div>
+    </div>
+
+    <form class="grid" (ngSubmit)="save()" [formGroup]="form" novalidate>
+      <div class="col">
+        <section class="card" aria-labelledby="basic-title">
+          <h3 id="basic-title">基本資料</h3>
+          <ui-field label="標題" [error]="fieldError(c.title, '標題')">
+            <input uiInput formControlName="title" [maxlength]="limits.title" />
+          </ui-field>
+          <div class="cover">
+            @if (coverUrl()) {
+              <img class="cover__img" [src]="coverUrl()" alt="封面圖" />
+            } @else {
+              <span class="cover__img cover__img--empty" aria-hidden="true">封面圖</span>
+            }
+            <div class="cover__acts">
+              <button
+                uiButton="secondary"
+                type="button"
+                [submitting]="uploadingCover()"
+                (click)="file.click()"
+              >
+                {{ coverUrl() ? '更換封面圖' : '上傳封面圖' }}
+              </button>
+              <input
+                #file
+                class="file"
+                type="file"
+                accept="image/*"
+                tabindex="-1"
+                aria-hidden="true"
+                (change)="onCoverPicked(file)"
+              />
+              @if (coverUrl() && !uploadingCover()) {
+                <button uiButton="text" type="button" (click)="removeCover()">移除封面圖</button>
+              }
+            </div>
+          </div>
+          @if (coverError()) {
+            <p class="error" role="alert">{{ coverError() }}</p>
+          }
+          <ui-field label="說明" optional [error]="fieldError(c.description, '說明')">
+            <textarea
+              uiInput
+              rows="3"
+              formControlName="description"
+              [maxlength]="limits.description"
+            ></textarea>
+          </ui-field>
+          <ui-field
+            label="預定到貨說明"
+            optional
+            [error]="fieldError(c.expectedArrivalText, '預定到貨說明')"
+          >
+            <input
+              uiInput
+              formControlName="expectedArrivalText"
+              [maxlength]="limits.expectedArrival"
+            />
+          </ui-field>
+          <ui-field
+            label="注意事項（選填；有填的話成員要同意才能下單）"
+            [error]="fieldError(c.noticeText, '注意事項')"
+          >
+            <textarea
+              uiInput
+              rows="4"
+              formControlName="noticeText"
+              [maxlength]="limits.notice"
+            ></textarea>
+          </ui-field>
+        </section>
+
+        <section class="card" aria-labelledby="status-title">
+          <h3 id="status-title">{{ isNew ? '截止' : '狀態與截止' }}</h3>
+          @if (!isNew) {
+            <ui-segmented
+              label="狀態"
+              [stretch]="true"
+              [options]="statusSegments()"
+              [value]="shownStatus()"
+              [disabled]="statusLocked()"
+              (valueChange)="askStatus($event)"
+            />
+          }
+          <ui-field
+            label="截止時間（選填；時間到自動截止）"
+            hint="台北時間。已截止後仍可改回開放中。"
+            [error]="fieldError(c.deadline, '截止時間')"
+          >
+            <input uiInput type="datetime-local" formControlName="deadline" />
+          </ui-field>
+        </section>
+
+        <section class="card" aria-labelledby="pay-title">
+          <h3 id="pay-title">收款</h3>
+          <fieldset>
+            <legend>收款時機（成員下單時會看到）</legend>
+            <ui-choice
+              ><input
+                type="radio"
+                formControlName="paymentTiming"
+                [value]="PaymentTiming.AT_ORDER"
+              />訂時先收</ui-choice
+            >
+            <ui-choice
+              ><input
+                type="radio"
+                formControlName="paymentTiming"
+                [value]="PaymentTiming.AT_DELIVERY"
+              />出貨時收</ui-choice
+            >
+            <p class="hint">
+              之後可以改。改成「訂時先收」時，還沒付清的成員會在訂單頁看到提示；系統不會主動通知，請另外告知。
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend>付款方式</legend>
+            <ui-choice><input type="checkbox" formControlName="cash" />現金</ui-choice>
+            <ui-choice><input type="checkbox" formControlName="transfer" />轉帳</ui-choice>
+          </fieldset>
+          <ui-field
+            label="轉帳說明（成員回報付款時會看到）"
+            [error]="fieldError(c.transferInstructions, '轉帳說明')"
+          >
+            <textarea
+              uiInput
+              rows="2"
+              formControlName="transferInstructions"
+              [maxlength]="limits.transfer"
+            ></textarea>
+          </ui-field>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card" aria-labelledby="price-title">
+          <div class="card__head">
+            <h3 id="price-title">價格換算</h3>
+            <button uiButton="secondary" type="button" (click)="openTemplates()">
+              套用匯率進位模板
+            </button>
+          </div>
+          <div class="pair">
+            <ui-field label="來源幣別">
+              <select uiInput formControlName="sourceCurrency">
+                @for (cur of currencies(); track cur.code) {
+                  <option [value]="cur.code">{{ cur.label }}</option>
+                }
+              </select>
+            </ui-field>
+            <ui-field label="報價匯率" [error]="fieldError(c.exchangeRate, '報價匯率')">
+              <input
+                uiInput
+                inputmode="decimal"
+                formControlName="exchangeRate"
+                autocomplete="off"
+              />
+            </ui-field>
+            <ui-field label="進位方式">
+              <select uiInput formControlName="roundingMethod">
+                @for (m of roundingMethods; track m.value) {
+                  <option [ngValue]="m.value">{{ m.label }}</option>
+                }
+              </select>
+            </ui-field>
+            <ui-field label="進位到">
+              <select uiInput formControlName="roundingDigit">
+                @for (d of roundingDigits; track d.value) {
+                  <option [ngValue]="d.value">{{ d.label }}</option>
+                }
+              </select>
+            </ui-field>
+          </div>
+          <p class="hint">計價方式、實際結匯匯率與重新計價在「費用與獲利」分頁。</p>
+        </section>
+
+        <section class="card" aria-labelledby="pickup-title">
+          <h3 id="pickup-title">取貨方式與國內運費</h3>
+          <ui-field label="成員什麼時候選取貨方式">
+            <select uiInput formControlName="pickupTiming">
+              <option [ngValue]="PickupTiming.AT_ORDER">下單時就選</option>
+              <option [ngValue]="PickupTiming.AT_ARRIVAL">貨到國內後再選</option>
+            </select>
+          </ui-field>
+          @for (p of pickupTypes; track p.key) {
+            <div class="pickup" [formGroupName]="p.key" [attr.data-testid]="'pickup-' + p.key">
+              <div class="pickup__top">
+                <ui-choice
+                  ><input type="checkbox" formControlName="enabled" />{{ p.label }}</ui-choice
+                >
+                <ui-field
+                  class="pickup__fee"
+                  label="運費"
+                  [error]="fieldError(c[p.key].controls.fee, '運費')"
+                >
+                  <input
+                    uiInput
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    formControlName="fee"
+                    [attr.aria-label]="p.label + '的運費'"
+                  />
+                </ui-field>
+              </div>
+              <div class="note">
+                <ui-field label="備註（選填，給成員看）">
+                  <input
+                    uiInput
+                    formControlName="note"
+                    [maxlength]="limits.pickupNote"
+                    [attr.aria-label]="p.label + '的備註'"
+                  />
+                </ui-field>
+                <span class="note__count" aria-live="polite"
+                  >{{ c[p.key].controls.note.value.length }} / {{ limits.pickupNote }}</span
+                >
+              </div>
+            </div>
+          }
+          <fieldset>
+            <legend>店到店的收件資料怎麼收</legend>
+            <ui-choice
+              ><input
+                type="radio"
+                formControlName="storeInfoMode"
+                [value]="PickupInfoMode.COLLECT"
+              />在這裡填門市與收件人</ui-choice
+            >
+            <ui-choice
+              ><input
+                type="radio"
+                formControlName="storeInfoMode"
+                [value]="PickupInfoMode.EXTERNAL_LINK"
+              />給連結，讓成員到超商系統自己填</ui-choice
+            >
+            @if (c.storeInfoMode.value === PickupInfoMode.EXTERNAL_LINK) {
+              <ui-field
+                label="超商系統的連結（可以先留空，寄出前再補；也可以出貨時給每個人各自的連結）"
+                [error]="fieldError(c.storeExternalUrl, '連結')"
+              >
+                <input uiInput type="url" formControlName="storeExternalUrl" autocomplete="off" />
+              </ui-field>
+            }
+          </fieldset>
+          <p class="hint">
+            國內運費由成員依自己選的取貨方式負擔。用超商系統時運費通常在那邊付，這裡的運費可以填 0。
+          </p>
+        </section>
+
+        @if (isNew) {
+          @if (favorites().length > 0) {
+            <section class="card" aria-labelledby="fav-title">
+              <h3 id="fav-title">常用管理員</h3>
+              <p class="hint">
+                預設都不勾。勾選的人在團購建立後直接成為管理員，之後也可以在設定頁增減。
+              </p>
+              <ul class="favs">
+                @for (user of favorites(); track user.id) {
+                  <li>
+                    <ui-choice
+                      ><input
+                        type="checkbox"
+                        [checked]="picked().has(user.id)"
+                        (change)="togglePicked(user.id, $any($event.target).checked)"
+                      />{{ user.displayName }}</ui-choice
+                    >
+                  </li>
+                }
+              </ul>
+              <p class="warn-line">管理員看得到所有成員的收件資料與付款紀錄</p>
+            </section>
+          }
+        } @else if (groupBuy(); as gb) {
+          <app-managers-section
+            [groupBuy]="gb"
+            [favorites]="favorites()"
+            (changed)="refresh()"
+            (favoritesChanged)="loadFavorites()"
+          />
+          @if (isCreator()) {
+            <section class="card card--danger" aria-labelledby="danger-title">
+              <h3 id="danger-title">危險操作</h3>
+              @if (gb.orderCount === 0) {
+                <div class="danger-row">
+                  <button uiButton="danger" type="button" (click)="deleteGroupBuy()">
+                    刪除這個團購
+                  </button>
+                  <p class="hint">還沒有人下單，可以刪除。刪除後無法復原。</p>
+                </div>
+              }
+              @if (currentStatus() !== 'archived') {
+                <div class="danger-row">
+                  <button uiButton="danger" type="button" (click)="askStatus('archived')">
+                    封存這個團購
+                  </button>
+                  <p class="hint">
+                    @if (gb.orderCount > 0) {
+                      已有人下單，所以不能刪除，只能封存。
+                    }
+                    封存後成員看不到這個團購，也不能下單。
+                  </p>
+                </div>
+              } @else {
+                <p class="hint">已封存。要再修改就先在「狀態與截止」還原成已截止。</p>
+              }
+            </section>
+          }
+        }
+      </div>
+    </form>
+  }
+</div>

@@ -32,10 +32,18 @@ export interface GroupBuyRow {
   pending: PendingTag[];
 }
 
+/** The tag for a group buy's effective_status, which already counts the deadline (GB-03). */
+export function groupBuyStatus(status: LifecycleStatus | undefined): {
+  label: keyof typeof STATUS_TONES.groupBuy;
+  tone: UiTagTone;
+} {
+  const label = STATUS_LABELS[status ?? LifecycleStatus.UNSPECIFIED] ?? '草稿';
+  return { label, tone: STATUS_TONES.groupBuy[label] };
+}
+
 export function toGroupBuyRow(item: ManagerGroupBuy, now: Date): GroupBuyRow {
   const gb = item.groupBuy;
-  // effective_status already takes the deadline into account (GB-03).
-  const label = STATUS_LABELS[gb?.effectiveStatus ?? LifecycleStatus.UNSPECIFIED] ?? '草稿';
+  const { label } = groupBuyStatus(gb?.effectiveStatus);
   const pending: PendingTag[] = [];
   if (item.pendingPaymentCount > 0) {
     pending.push({ text: `${item.pendingPaymentCount} 筆付款待確認`, tone: 'warn' });

@@ -1,19 +1,29 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { createClient, type Transport } from '@connectrpc/connect';
 
+import type { LifecycleStatus, UserRef } from '../api/gen/buygo/v1/common_pb';
 import {
   GroupBuyService as ProjectServiceDef,
+  type CreateManagerInviteResponse,
+  type GetGroupBuyResponse,
+  type GroupBuy,
+  type GroupBuySettings,
   type ManagerGroupBuy,
+  type RateRoundingTemplate,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
 
 /** Rows asked for per ListManagerGroupBuys request (the server's cap). */
 export const MANAGER_PAGE_SIZE = 200;
 
+/** How UpdateGroupBuyStatus treats the deadline when reopening (GB-04). */
+export type ReopenDeadline = { newDeadline: Date } | { clearDeadline: true } | undefined;
+
 /**
  * Group buy data for the screens: read-only signals plus methods. Each page
  * brings its wrappers with it (the old ones went with their RPCs in 2-3 and
- * 2-8); this one has the manager's list (2-10).
+ * 2-8): the manager's list (2-10) and the settings page (2-11).
  */
 @Injectable({ providedIn: 'root' })
 export class GroupBuyService {
@@ -63,4 +73,70 @@ export class GroupBuyService {
     this.managerRows.set([]);
     this.managerTotalCount.set(0);
   }
+
+  // --- One group buy (2-11 settings page); the page holds the answers. ---
+
+  getGroupBuy(id: string): Promise<GetGroupBuyResponse> {
+    return this.client.getGroupBuy({ id });
+  }
+
+  async createGroupBuy(settings: GroupBuySettings): Promise<GroupBuy> {
+    return required((await this.client.createGroupBuy({ settings })).groupBuy);
+  }
+
+  /** Replaces every setting; send the full message (UpdateGroupBuy). */
+  async updateGroupBuy(id: string, settings: GroupBuySettings): Promise<GroupBuy> {
+    return required((await this.client.updateGroupBuy({ id, settings })).groupBuy);
+  }
+
+  async updateStatus(
+    id: string,
+    status: LifecycleStatus,
+    reopen?: ReopenDeadline,
+  ): Promise<GroupBuy> {
+    const res = await this.client.updateGroupBuyStatus({
+      id,
+      status,
+      newDeadline:
+        reopen && 'newDeadline' in reopen ? timestampFromDate(reopen.newDeadline) : undefined,
+      clearDeadline: !!reopen && 'clearDeadline' in reopen,
+    });
+    return required(res.groupBuy);
+  }
+
+  async deleteGroupBuy(id: string): Promise<void> {
+    await this.client.deleteGroupBuy({ id });
+  }
+
+  async transferGroupBuy(id: string, newCreatorUserId: string): Promise<GroupBuy> {
+    return required((await this.client.transferGroupBuy({ id, newCreatorUserId })).groupBuy);
+  }
+
+  /** The response carries the link's secret, which exists nowhere else. */
+  createManagerInvite(groupBuyId: string): Promise<CreateManagerInviteResponse> {
+    return this.client.createManagerInvite({ groupBuyId });
+  }
+
+  async revokeManagerInvite(inviteId: string): Promise<void> {
+    await this.client.revokeManagerInvite({ inviteId });
+  }
+
+  /** Removes a manager; a manager may remove themself (FM-04). */
+  async removeManager(groupBuyId: string, userId: string): Promise<void> {
+    await this.client.removeManager({ groupBuyId, userId });
+  }
+
+  /** Makes favourites managers right away (FM-02); returns every manager after it. */
+  async addManagersFromFavorites(groupBuyId: string, userIds: string[]): Promise<UserRef[]> {
+    return (await this.client.addManagersFromFavorites({ groupBuyId, userIds })).managers;
+  }
+
+  async listRateRoundingTemplates(): Promise<RateRoundingTemplate[]> {
+    return (await this.client.listRateRoundingTemplates({})).templates;
+  }
+}
+
+function required<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('GroupBuyService: the response has no group buy');
+  return value;
 }

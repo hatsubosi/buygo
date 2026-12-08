@@ -1,0 +1,388 @@
+import { Location } from '@angular/common';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  LifecycleStatus,
+  UserRefSchema,
+  type UserRef,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  GroupBuySettingsSchema,
+  PickupType,
+  RoundingMethod,
+  type GroupBuy,
+  type GroupBuySettings,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
+import { MeSchema } from '../../../../core/api/gen/buygo/v1/user_pb';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { ImageUploadService } from '../../../../core/upload/image-upload.service';
+import { ImageError } from '../../../../core/upload/shrink-image';
+import { FavoritesService } from '../../../../core/user/favorites.service';
+import type { UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { GroupBuySettingsComponent, statusTexts } from './group-buy-settings.component';
+import type { StatusDialogData } from './status-dialog';
+
+/** The value, or a failed test when it is missing. */
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
+
+const MIA = create(UserRefSchema, { id: 'u-mia', displayName: 'Mia' });
+
+function groupBuy(extra: Partial<Omit<GroupBuy, '$typeName'>> = {}): GroupBuy {
+  return create(GroupBuySchema, {
+    id: 'g1',
+    canManage: true,
+    isCreator: true,
+    creator: { id: 'u-an', displayName: '小安' },
+    status: LifecycleStatus.DRAFT,
+    effectiveStatus: LifecycleStatus.DRAFT,
+    coverImageUrl: '',
+    settings: create(GroupBuySettingsSchema, {
+      title: '冬季代購',
+      sourceCurrency: 'JPY',
+      exchangeRate: '0.215',
+      rounding: { method: RoundingMethod.CEIL, digit: 0 },
+      payment: { cashEnabled: true },
+      pickupOptions: [{ type: PickupType.SELF, fee: 0n, note: '面交（限雙北）' }],
+    }),
+    ...extra,
+  });
+}
+
+interface Options {
+  id?: string | null;
+  gb?: GroupBuy;
+  favorites?: UserRef[];
+  state?: unknown;
+  dialogResult?: unknown;
+}
+
+async function setup(o: Options = {}) {
+  const gb = o.gb ?? groupBuy();
+  const groupBuys = {
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: [] }),
+    updateGroupBuy: vi
+      .fn()
+      .mockImplementation(async (_id: string, s: GroupBuySettings) => groupBuy({ settings: s })),
+    createGroupBuy: vi.fn().mockResolvedValue(groupBuy({ id: 'g-new' })),
+    addManagersFromFavorites: vi.fn().mockResolvedValue([]),
+    updateStatus: vi.fn(),
+    deleteGroupBuy: vi.fn().mockResolvedValue(undefined),
+    listRateRoundingTemplates: vi.fn().mockResolvedValue([]),
+  };
+  const uploads = { upload: vi.fn() };
+  const opened: { component: unknown; data: unknown }[] = [];
+  const dialog = {
+    open: vi.fn((component: unknown, options: { data: unknown }) => {
+      opened.push({ component, data: options.data });
+      return { closed: of('dialogResult' in o ? o.dialogResult : true) };
+    }),
+  };
+  const toast = { show: vi.fn(), error: vi.fn() };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: GroupBuyService, useValue: groupBuys },
+      {
+        provide: FavoritesService,
+        useValue: { list: vi.fn().mockResolvedValue(o.favorites ?? []) },
+      },
+      { provide: ImageUploadService, useValue: uploads },
+      {
+        provide: AuthService,
+        useValue: { user: signal(create(MeSchema, { id: 'u-an' })), refresh: vi.fn() },
+      },
+      { provide: UiDialog, useValue: dialog },
+      { provide: UiToastService, useValue: toast },
+      { provide: Location, useValue: { getState: () => o.state ?? null } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { paramMap: convertToParamMap(o.id === null ? {} : { id: o.id ?? 'g1' }) },
+        },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(GroupBuySettingsComponent);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const button = (text: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
+  const input = (label: string) =>
+    must(
+      Array.from(el.querySelectorAll<HTMLInputElement>('input, textarea')).find(
+        (i) =>
+          i.getAttribute('aria-label') === label ||
+          i.closest('label')?.querySelector('.ui-field__name')?.textContent?.trim() === label,
+      ),
+    );
+  const type = (i: HTMLInputElement, value: string) => {
+    i.value = value;
+    i.dispatchEvent(new Event('input'));
+    i.dispatchEvent(new Event('blur'));
+  };
+  const click = (text: string) => {
+    const b = button(text);
+    if (!b) throw new Error(`no button: ${text}`);
+    b.click();
+  };
+  const settle = async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  return {
+    fixture,
+    el,
+    button,
+    click,
+    input,
+    type,
+    settle,
+    groupBuys,
+    uploads,
+    opened,
+    toast,
+    navigate,
+    navigateByUrl,
+  };
+}
+
+describe('GroupBuySettingsComponent', () => {
+  it('fills the form and saves every setting', async () => {
+    const ctx = await setup();
+    expect(ctx.el.querySelector('h1')?.textContent).toContain('冬季代購');
+    expect(ctx.input('標題').value).toBe('冬季代購');
+    expect(ctx.input('自取的備註').value).toBe('面交（限雙北）');
+    expect(ctx.el.textContent).toContain('7 / 30');
+    ctx.type(ctx.input('標題'), '冬季東京代購');
+    ctx.click('儲存');
+    await ctx.settle();
+    const [id, sent] = ctx.groupBuys.updateGroupBuy.mock.calls[0] as [string, GroupBuySettings];
+    expect(id).toBe('g1');
+    expect(sent.title).toBe('冬季東京代購');
+    expect(sent.pickupOptions[0].note).toBe('面交（限雙北）');
+    expect(ctx.toast.show).toHaveBeenCalledWith('已儲存');
+  });
+
+  it('shows the refusal beside 儲存 and keeps what was typed', async () => {
+    const ctx = await setup();
+    ctx.groupBuys.updateGroupBuy.mockRejectedValue(
+      new ConnectError('有 3 張訂單選了自取，不能拿掉', Code.FailedPrecondition),
+    );
+    ctx.type(ctx.input('標題'), '改過的標題');
+    ctx.click('儲存');
+    await ctx.settle();
+    expect(ctx.el.querySelector('[data-testid="save-error"]')?.textContent).toBe(
+      '有 3 張訂單選了自取，不能拿掉',
+    );
+    expect(ctx.input('標題').value).toBe('改過的標題');
+  });
+
+  it('does not send a form with a wrong field', async () => {
+    const ctx = await setup();
+    ctx.type(ctx.input('標題'), '');
+    ctx.type(ctx.input('報價匯率'), '0');
+    ctx.click('儲存');
+    await ctx.settle();
+    expect(ctx.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    expect(ctx.el.textContent).toContain('請填標題');
+    expect(ctx.el.textContent).toContain('請填大於 0 的數字');
+  });
+
+  it('says not found for a group buy the caller cannot manage', async () => {
+    const ctx = await setup({ gb: groupBuy({ canManage: false }) });
+    expect(ctx.el.textContent).toContain('找不到這個團購');
+    TestBed.resetTestingModule();
+    const ctx2 = await setup();
+    ctx2.groupBuys.getGroupBuy.mockRejectedValue(new ConnectError('', Code.NotFound));
+    await ctx2.fixture.componentInstance['load']();
+    ctx2.fixture.detectChanges();
+    expect(ctx2.el.textContent).toContain('找不到這個團購');
+  });
+
+  it('creates a group buy, adds the ticked favourites, then opens its settings', async () => {
+    const ctx = await setup({ id: null, favorites: [MIA] });
+    expect(ctx.el.querySelector('h1')?.textContent).toBe('開新團購');
+    expect(ctx.el.textContent).toContain('管理員看得到所有成員的收件資料與付款紀錄');
+    const box = Array.from(ctx.el.querySelectorAll<HTMLInputElement>('.favs input'))[0];
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    ctx.type(ctx.input('標題'), '春季代購');
+    ctx.type(ctx.input('報價匯率'), '0.22');
+    ctx.click('建立團購');
+    await ctx.settle();
+    expect(ctx.groupBuys.createGroupBuy).toHaveBeenCalled();
+    expect(ctx.groupBuys.addManagersFromFavorites).toHaveBeenCalledWith('g-new', ['u-mia']);
+    expect(ctx.navigate).toHaveBeenCalledWith(['/manage/g', 'g-new', 'settings'], {
+      state: undefined,
+    });
+  });
+
+  it('still opens the settings when adding the managers fails, and says so there', async () => {
+    const ctx = await setup({ id: null, favorites: [MIA] });
+    ctx.groupBuys.addManagersFromFavorites.mockRejectedValue(new ConnectError('', Code.Internal));
+    const box = must(ctx.el.querySelector<HTMLInputElement>('.favs input'));
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    ctx.type(ctx.input('標題'), '春季代購');
+    ctx.type(ctx.input('報價匯率'), '0.22');
+    ctx.click('建立團購');
+    await ctx.settle();
+    expect(ctx.navigate).toHaveBeenCalledWith(['/manage/g', 'g-new', 'settings'], {
+      state: { managersFailed: true },
+    });
+    TestBed.resetTestingModule();
+    const after = await setup({ state: { managersFailed: true } });
+    expect(after.el.textContent).toContain('團購已建立，管理員沒有加入成功');
+  });
+
+  it('confirms a status change and reports the server reason', async () => {
+    const ctx = await setup();
+    const open = Array.from(ctx.el.querySelectorAll('ui-segmented button')).find(
+      (b) => b.textContent?.trim() === '開放中',
+    ) as HTMLButtonElement;
+    open.click();
+    const data = ctx.opened[0].data as StatusDialogData;
+    expect(data.title).toBe('改成開放中？');
+    expect(data.askDeadline).toBe(false);
+    ctx.groupBuys.updateStatus.mockRejectedValueOnce(
+      new ConnectError('至少要開一種取貨方式', Code.FailedPrecondition),
+    );
+    await expect(data.run(undefined)).rejects.toThrow('至少要開一種取貨方式');
+    ctx.groupBuys.updateStatus.mockResolvedValueOnce(
+      groupBuy({ status: LifecycleStatus.OPEN, effectiveStatus: LifecycleStatus.OPEN }),
+    );
+    await data.run(undefined);
+    expect(ctx.groupBuys.updateStatus).toHaveBeenLastCalledWith(
+      'g1',
+      LifecycleStatus.OPEN,
+      undefined,
+    );
+  });
+
+  it('asks for a new deadline when reopening after the old one passed', async () => {
+    const past = timestampFromDate(new Date(Date.now() - 3600e3));
+    const gb = groupBuy({ status: LifecycleStatus.OPEN, effectiveStatus: LifecycleStatus.CLOSED });
+    must(gb.settings).deadline = past;
+    const ctx = await setup({ gb });
+    const open = Array.from(ctx.el.querySelectorAll('ui-segmented button')).find(
+      (b) => b.textContent?.trim() === '開放中',
+    ) as HTMLButtonElement;
+    open.click();
+    const data = ctx.opened[0].data as StatusDialogData;
+    expect(data.title).toBe('重新開放？');
+    expect(data.askDeadline).toBe(true);
+    ctx.groupBuys.updateStatus.mockResolvedValueOnce(
+      groupBuy({ status: LifecycleStatus.OPEN, effectiveStatus: LifecycleStatus.OPEN }),
+    );
+    await data.run({ clearDeadline: true });
+    ctx.fixture.detectChanges();
+    expect(ctx.input('截止時間（選填；時間到自動截止）').value).toBe('');
+  });
+
+  it('keeps archiving and deleting from a manager', async () => {
+    const ctx = await setup({ gb: groupBuy({ isCreator: false }) });
+    const segments = Array.from(ctx.el.querySelectorAll('ui-segmented button')).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(segments).toEqual(['草稿', '開放中', '已截止']);
+    expect(ctx.el.textContent).not.toContain('危險操作');
+  });
+
+  it('lets the creator delete a group buy without orders', async () => {
+    const ctx = await setup();
+    expect(ctx.el.textContent).toContain('危險操作');
+    ctx.click('刪除這個團購');
+    const data = ctx.opened[0].data as UiConfirmData;
+    await data.run();
+    expect(ctx.groupBuys.deleteGroupBuy).toHaveBeenCalledWith('g1');
+    expect(ctx.navigateByUrl).toHaveBeenCalledWith('/manage');
+  });
+
+  it('offers only archiving once someone has ordered', async () => {
+    const ctx = await setup({ gb: groupBuy({ orderCount: 2 }) });
+    expect(ctx.button('刪除這個團購')).toBeUndefined();
+    expect(ctx.el.textContent).toContain('已有人下單，所以不能刪除，只能封存。');
+    ctx.click('封存這個團購');
+    expect((ctx.opened[0].data as StatusDialogData).danger).toBe(true);
+  });
+
+  it('uploads a cover and sends its key on save', async () => {
+    const ctx = await setup();
+    ctx.uploads.upload.mockResolvedValue({
+      key: 'cover/u-an/k.jpg',
+      publicUrl: 'https://img/k.jpg',
+    });
+    const file = must(ctx.el.querySelector<HTMLInputElement>('input[type="file"]'));
+    Object.defineProperty(file, 'files', { value: [new Blob(['x'], { type: 'image/jpeg' })] });
+    file.dispatchEvent(new Event('change'));
+    await ctx.settle();
+    expect(ctx.uploads.upload).toHaveBeenCalledWith(expect.any(Blob), ImagePurpose.COVER);
+    expect(ctx.el.querySelector<HTMLImageElement>('img.cover__img')?.src).toBe('https://img/k.jpg');
+    ctx.click('儲存');
+    await ctx.settle();
+    expect((ctx.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings).coverImageKey).toBe(
+      'cover/u-an/k.jpg',
+    );
+  });
+
+  it('shows why a cover could not be uploaded', async () => {
+    const ctx = await setup();
+    ctx.uploads.upload.mockRejectedValue(new ImageError('圖片縮小後仍超過 2 MiB，請換一張'));
+    const file = must(ctx.el.querySelector<HTMLInputElement>('input[type="file"]'));
+    Object.defineProperty(file, 'files', { value: [new Blob(['x'])] });
+    file.dispatchEvent(new Event('change'));
+    await ctx.settle();
+    expect(ctx.el.textContent).toContain('圖片縮小後仍超過 2 MiB，請換一張');
+  });
+
+  it('fills rate and rounding from a template', async () => {
+    const ctx = await setup({
+      dialogResult: {
+        id: 't1',
+        name: '韓國',
+        sourceCurrency: 'KRW',
+        exchangeRate: '0.0235',
+        rounding: { method: RoundingMethod.ROUND, digit: 1 },
+      },
+    });
+    ctx.click('套用匯率進位模板');
+    await ctx.settle();
+    expect(ctx.input('報價匯率').value).toBe('0.0235');
+    ctx.click('儲存');
+    await ctx.settle();
+    const sent = ctx.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings;
+    expect([sent.sourceCurrency, sent.rounding?.method, sent.rounding?.digit]).toEqual([
+      'KRW',
+      RoundingMethod.ROUND,
+      1,
+    ]);
+  });
+
+  it('words every status change', () => {
+    expect(statusTexts('closed', 'open').action).toBe('重新開放');
+    expect(statusTexts('archived', 'closed').action).toBe('還原');
+    expect(statusTexts('open', 'closed').action).toBe('改成已截止');
+    expect(statusTexts('open', 'draft').action).toBe('改回草稿');
+    expect(statusTexts('closed', 'archived').action).toBe('封存');
+  });
+});

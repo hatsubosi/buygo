@@ -33,6 +33,11 @@ export interface UiDialogOptions<D> {
   size?: UiDialogSize;
   /** Bottom sheet: same service, glued to the bottom. Phone widths only. */
   sheet?: boolean;
+  /**
+   * A dialog with options or a form: a bottom sheet below 768px, a dialog
+   * above (frontend.md「對話框」). `sheet` wins when both are given.
+   */
+  sheetOnPhone?: boolean;
   data?: D;
 }
 
@@ -94,7 +99,7 @@ export class UiDialog {
       // One dialog at a time; a second step changes the content of the open one.
       throw new Error('UiDialog: a dialog is already open');
     }
-    const sheet = options.sheet ?? false;
+    const sheet = options.sheet ?? (!!options.sheetOnPhone && isPhoneWidth());
     const ref = new UiDialogRef<R>(sheet);
     const cdkRef = this.dialog.open<R, D, C>(component, {
       data: options.data,
@@ -117,4 +122,8 @@ export class UiDialog {
     ref.attach(cdkRef as DialogRef<R, unknown>);
     return ref;
   }
+}
+
+function isPhoneWidth(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
 }

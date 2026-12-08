@@ -56,3 +56,21 @@ export function formatTaipeiDeadline(date: Date, now: Date): string {
   const weekday = WEEKDAYS[weekdayFormat.format(date)] ?? '';
   return `${day}（${weekday}）${p.hour}:${p.minute}`;
 }
+
+/** 2026-11-30T23:59: the value of an `<input type="datetime-local">` showing `date` in Taipei time. */
+export function toTaipeiInput(date: Date): string {
+  const p = parts(date);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/**
+ * The instant a datetime-local value names when read as Taipei time (UTC+8,
+ * no daylight saving); undefined when it is not a real date and time.
+ */
+export function fromTaipeiInput(value: string): Date | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}:00+08:00`);
+  // 2026-02-30 either fails or rolls over; both come back as not the same text.
+  if (Number.isNaN(date.getTime()) || toTaipeiInput(date) !== value) return undefined;
+  return date;
+}

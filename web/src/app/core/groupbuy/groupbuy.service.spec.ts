@@ -2,11 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { LifecycleStatus } from '../api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
   GroupBuyService as GroupBuyServiceDef,
+  GroupBuySettingsSchema,
   type ListManagerGroupBuysRequest,
   ManagerGroupBuySchema,
+  type UpdateGroupBuyStatusRequest,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
 import { GroupBuyService, MANAGER_PAGE_SIZE } from './groupbuy.service';
@@ -75,5 +79,78 @@ describe('GroupBuyService manager list', () => {
     service.clearManagerGroupBuys();
     expect(service.managerGroupBuys()).toEqual([]);
     expect(service.managerTotal()).toBe(0);
+  });
+});
+
+describe('GroupBuyService settings page wrappers', () => {
+  function setup(impl: Record<string, (req: never) => unknown>) {
+    const spies = Object.fromEntries(Object.entries(impl).map(([k, f]) => [k, vi.fn(f)]));
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, spies as never);
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    return { service: TestBed.inject(GroupBuyService), spies };
+  }
+  const gb = { groupBuy: create(GroupBuySchema, { id: 'g1' }) };
+
+  it('reopens with a new deadline, with none, or leaves the deadline alone', async () => {
+    const { service, spies } = setup({ updateGroupBuyStatus: () => gb });
+    const when = new Date('2026-12-31T15:59:00Z');
+    await service.updateStatus('g1', LifecycleStatus.OPEN, { newDeadline: when });
+    await service.updateStatus('g1', LifecycleStatus.OPEN, { clearDeadline: true });
+    await service.updateStatus('g1', LifecycleStatus.CLOSED);
+    const reqs = spies['updateGroupBuyStatus'].mock.calls.map(
+      (c) => c[0] as unknown as UpdateGroupBuyStatusRequest,
+    );
+    expect(reqs[0].newDeadline && timestampDate(reqs[0].newDeadline).toISOString()).toBe(
+      when.toISOString(),
+    );
+    expect(reqs[0].clearDeadline).toBe(false);
+    expect(reqs[1].newDeadline).toBeUndefined();
+    expect(reqs[1].clearDeadline).toBe(true);
+    expect([reqs[2].status, reqs[2].newDeadline, reqs[2].clearDeadline]).toEqual([
+      LifecycleStatus.CLOSED,
+      undefined,
+      false,
+    ]);
+  });
+
+  it('passes the IDs through and returns the answers', async () => {
+    const { service, spies } = setup({
+      createGroupBuy: () => gb,
+      updateGroupBuy: () => gb,
+      transferGroupBuy: () => gb,
+      deleteGroupBuy: () => ({}),
+      createManagerInvite: () => ({ token: 'secret', invite: { id: 'i1' } }),
+      revokeManagerInvite: () => ({}),
+      removeManager: () => ({}),
+      addManagersFromFavorites: () => ({ managers: [{ id: 'u2' }] }),
+      listRateRoundingTemplates: () => ({ templates: [{ id: 't1' }] }),
+    });
+    const settings = create(GroupBuySettingsSchema, { title: 'x' });
+    expect((await service.createGroupBuy(settings)).id).toBe('g1');
+    expect((await service.updateGroupBuy('g1', settings)).id).toBe('g1');
+    expect((await service.transferGroupBuy('g1', 'u9')).id).toBe('g1');
+    await service.deleteGroupBuy('g1');
+    expect((await service.createManagerInvite('g1')).token).toBe('secret');
+    await service.revokeManagerInvite('i1');
+    await service.removeManager('g1', 'u2');
+    expect((await service.addManagersFromFavorites('g1', ['u2'])).map((u) => u.id)).toEqual(['u2']);
+    expect((await service.listRateRoundingTemplates()).map((t) => t.id)).toEqual(['t1']);
+    const arg = (name: string) => spies[name].mock.calls[0][0] as Record<string, unknown>;
+    expect(arg('updateGroupBuy')).toMatchObject({ id: 'g1' });
+    expect(arg('transferGroupBuy')).toMatchObject({ id: 'g1', newCreatorUserId: 'u9' });
+    expect(arg('deleteGroupBuy')).toMatchObject({ id: 'g1' });
+    expect(arg('createManagerInvite')).toMatchObject({ groupBuyId: 'g1' });
+    expect(arg('revokeManagerInvite')).toMatchObject({ inviteId: 'i1' });
+    expect(arg('removeManager')).toMatchObject({ groupBuyId: 'g1', userId: 'u2' });
+    expect(arg('addManagersFromFavorites')).toMatchObject({ groupBuyId: 'g1', userIds: ['u2'] });
+  });
+
+  it('treats an answer without a group buy as an error', async () => {
+    const { service } = setup({ updateGroupBuy: () => ({}) });
+    await expect(service.updateGroupBuy('g1', create(GroupBuySettingsSchema))).rejects.toThrow();
   });
 });

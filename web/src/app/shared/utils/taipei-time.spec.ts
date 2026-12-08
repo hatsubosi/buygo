@@ -3,6 +3,8 @@ import {
   formatTaipeiDateTime,
   formatTaipeiDeadline,
   formatTaipeiShortDate,
+  fromTaipeiInput,
+  toTaipeiInput,
 } from './taipei-time';
 
 describe('taipei-time', () => {
@@ -28,5 +30,18 @@ describe('taipei-time', () => {
     expect(formatTaipeiDeadline(deadline, new Date('2027-01-05T00:00:00Z'))).toBe(
       '2026/11/30（一）23:59',
     );
+  });
+
+  it('writes a datetime-local value in Taipei time and reads it back', () => {
+    const date = new Date('2026-11-30T15:59:00Z');
+    expect(toTaipeiInput(date)).toBe('2026-11-30T23:59');
+    expect(fromTaipeiInput('2026-11-30T23:59')?.toISOString()).toBe('2026-11-30T15:59:00.000Z');
+  });
+
+  it('refuses a datetime-local value that is not a real date and time', () => {
+    expect(fromTaipeiInput('')).toBeUndefined();
+    expect(fromTaipeiInput('2026-02-30T10:00')).toBeUndefined();
+    expect(fromTaipeiInput('2026-11-30T24:00')).toBeUndefined();
+    expect(fromTaipeiInput('2026-11-30 23:59')).toBeUndefined();
   });
 });

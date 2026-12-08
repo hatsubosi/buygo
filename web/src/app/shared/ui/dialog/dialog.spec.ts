@@ -184,4 +184,22 @@ describe('UiDialog', () => {
     expect(pane()!.querySelector('.ui-dialog__handle')).not.toBeNull();
     expect(overlay().querySelector('.ui-sheet-panel')).not.toBeNull();
   });
+
+  for (const [phone, sheet] of [
+    [true, true],
+    [false, false],
+  ]) {
+    it(`sheetOnPhone opens ${sheet ? 'a sheet' : 'a dialog'} when the width ${phone ? 'is' : 'is not'} a phone's`, async () => {
+      vi.stubGlobal('matchMedia', (q: string) => ({
+        matches: phone && q === '(max-width: 767px)',
+      }));
+      try {
+        dialogs.open(ConfirmContent, { sheetOnPhone: true });
+        await settle();
+        expect(pane()?.classList.contains('ui-dialog--sheet')).toBe(sheet);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  }
 });

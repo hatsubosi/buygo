@@ -12,7 +12,7 @@ export interface UiSegment<T extends string> {
 @Component({
   selector: 'ui-segmented',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'group', '[attr.aria-label]': 'label()' },
+  host: { role: 'group', '[attr.aria-label]': 'label()', '[class.stretch]': 'stretch()' },
   template: `
     @for (option of options(); track option.value) {
       <button
@@ -47,6 +47,14 @@ export interface UiSegment<T extends string> {
       font-size: 15px;
       cursor: pointer;
     }
+    :host(.stretch) {
+      display: flex;
+    }
+    :host(.stretch) .segment {
+      flex: 1;
+      min-width: 0;
+      padding: 0 8px;
+    }
     .segment--on {
       background: var(--accent);
       color: var(--on-accent);
@@ -69,5 +77,7 @@ export class UiSegmented<T extends string = string> {
   readonly options = input.required<readonly UiSegment<T>[]>();
   readonly label = input.required<string>();
   readonly disabled = input(false);
+  /** Fill the width, the segments sharing it equally (狀態與截止). */
+  readonly stretch = input(false);
   readonly value = model<T>();
 }

@@ -1,0 +1,101 @@
+<section class="card" aria-labelledby="managers-title">
+  <h2 id="managers-title">創建者與管理員</h2>
+  @if (isCreator()) {
+    <div class="adds">
+      @if (favorites().length > 0) {
+        <button uiButton="secondary" type="button" (click)="addFromFavorites()">
+          從常用管理員加入
+        </button>
+      }
+      <button
+        uiButton="secondary"
+        type="button"
+        [submitting]="creatingInvite()"
+        (click)="createInvite()"
+      >
+        產生邀請連結
+      </button>
+    </div>
+  }
+
+  <ul class="people" aria-label="創建者與管理員">
+    @if (groupBuy().creator; as creator) {
+      <li class="person" data-testid="creator-row">
+        <span class="who"
+          ><strong>{{ nameOf(creator) }}</strong> <span class="role">創建者</span></span
+        >
+        @if (isCreator()) {
+          <button uiButton="secondary" type="button" (click)="transfer()">轉移給別人</button>
+        }
+      </li>
+    }
+    @for (manager of groupBuy().managers; track manager.id) {
+      <li class="person" data-testid="manager-row">
+        <span class="who"
+          ><strong>{{ nameOf(manager) }}</strong> <span class="role">管理員</span></span
+        >
+        <span class="acts">
+          @if (isRealCreator()) {
+            <button
+              type="button"
+              class="star"
+              [class.star--on]="favoriteIds().has(manager.id)"
+              [attr.aria-pressed]="favoriteIds().has(manager.id)"
+              [attr.aria-label]="'把 ' + manager.displayName + ' 記進常用管理員'"
+              [disabled]="busy() === 'star:' + manager.id"
+              (click)="toggleFavorite(manager)"
+            >
+              <ui-icon
+                [name]="favoriteIds().has(manager.id) ? 'star-filled' : 'star'"
+                [size]="22"
+              />
+            </button>
+          }
+          @if (isCreator()) {
+            <button uiButton="danger" type="button" (click)="removeManager(manager)">移除</button>
+          } @else if (manager.id === meId()) {
+            <button uiButton="danger" type="button" (click)="leave()">退出管理</button>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+
+  @if (isCreator()) {
+    @for (invite of invites(); track invite.id) {
+      <div class="invite" data-testid="invite-row">
+        <div class="invite__text">
+          <span class="invite__meta">{{ invite.text }}</span>
+          @if (newInvite()?.id === invite.id) {
+            <span class="invite__url" data-testid="invite-url">{{ newInvite()?.url }}</span>
+          }
+        </div>
+        <span class="acts">
+          @if (newInvite(); as made) {
+            @if (made.id === invite.id) {
+              <button uiButton="secondary" type="button" (click)="copy(made.url)">複製</button>
+            }
+          }
+          @if (invite.usable) {
+            <button
+              uiButton="danger"
+              type="button"
+              [submitting]="busy() === 'revoke:' + invite.id"
+              (click)="revoke(invite)"
+            >
+              撤銷
+            </button>
+          }
+        </span>
+      </div>
+      @if (newInvite()?.id === invite.id) {
+        <p class="remind">管理員看得到所有成員的收件資料與付款紀錄。一個連結只能給一個人用。</p>
+      }
+    }
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <p class="hint">{{ explanation() }}</p>
+</section>
