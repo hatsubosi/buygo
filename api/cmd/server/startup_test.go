@@ -158,3 +158,70 @@ func TestProvidersFromEnv(t *testing.T) {
 		}
 	}
 }
+
+func TestImageStorageFromEnv(t *testing.T) {
+	full := map[string]string{
+		"BUYGO_S3_ENDPOINT":           "https://acct.r2.cloudflarestorage.com",
+		"BUYGO_S3_BUCKET":             "images",
+		"BUYGO_S3_ACCESS_KEY_ID":      "id",
+		"BUYGO_S3_SECRET_ACCESS_KEY":  "secret",
+		"BUYGO_IMAGE_PUBLIC_BASE_URL": "https://img.example.com/",
+	}
+	env := func(m map[string]string, drop string, set map[string]string) func(string) string {
+		return func(k string) string {
+			if k == drop {
+				return ""
+			}
+			if v, ok := set[k]; ok {
+				return v
+			}
+			return m[k]
+		}
+	}
+
+	cfg, base, on, err := imageStorageFromEnv("production", env(full, "", nil))
+	if err != nil || !on {
+		t.Fatalf("all set: on=%v err=%v", on, err)
+	}
+	if cfg.Endpoint != full["BUYGO_S3_ENDPOINT"] || cfg.Bucket != "images" || cfg.AccessKeyID != "id" || cfg.SecretAccessKey != "secret" || cfg.Region != "" {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+	if base != "https://img.example.com" {
+		t.Fatalf("base = %q, want the trailing slash trimmed", base)
+	}
+	cfg, _, _, _ = imageStorageFromEnv("production", env(full, "", map[string]string{"BUYGO_S3_REGION": "us-east-1"}))
+	if cfg.Region != "us-east-1" {
+		t.Fatalf("region = %q", cfg.Region)
+	}
+
+	for _, name := range imageSettings {
+		if _, _, _, err := imageStorageFromEnv("production", env(full, name, nil)); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("production without %s: err = %v, want it named", name, err)
+		}
+		if _, _, _, err := imageStorageFromEnv("", env(full, name, nil)); err == nil {
+			t.Errorf("unset APP_ENV counts as production: without %s no error", name)
+		}
+		_, base, on, err := imageStorageFromEnv("development", env(full, name, nil))
+		if err != nil || on || base != "" {
+			t.Errorf("development without %s: on=%v base=%q err=%v, want uploads off", name, on, base, err)
+		}
+	}
+
+	if _, _, _, err := imageStorageFromEnv("production", env(full, "", map[string]string{"BUYGO_IMAGE_PUBLIC_BASE_URL": "http://img.example.com"})); err == nil {
+		t.Error("production with an http image base: no error")
+	}
+	if _, _, on, err := imageStorageFromEnv("development", env(full, "", map[string]string{"BUYGO_IMAGE_PUBLIC_BASE_URL": "http://storage.localhost:8333/b"})); err != nil || !on {
+		t.Errorf("development with an http image base: on=%v err=%v", on, err)
+	}
+
+	for _, bad := range []map[string]string{
+		{"BUYGO_S3_ENDPOINT": "acct.r2.cloudflarestorage.com"},
+		{"BUYGO_S3_ENDPOINT": "ftp://x"},
+		{"BUYGO_IMAGE_PUBLIC_BASE_URL": "/images"},
+		{"BUYGO_IMAGE_PUBLIC_BASE_URL": "https://img.example.com/?a=1"},
+	} {
+		if _, _, _, err := imageStorageFromEnv("development", env(full, "", bad)); err == nil {
+			t.Errorf("%v: no error", bad)
+		}
+	}
+}

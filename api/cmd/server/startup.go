@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -117,4 +120,49 @@ func providersFromEnv(getenv func(string) string) (map[user.Provider]oauth.Provi
 		order = append(order, string(s.name))
 	}
 	return enabled, order, nil
+}
+
+// imageSettings are the storage settings of A-13; every one is needed for
+// uploads. BUYGO_S3_REGION is optional.
+var imageSettings = []string{
+	"BUYGO_S3_ENDPOINT", "BUYGO_S3_BUCKET", "BUYGO_S3_ACCESS_KEY_ID", "BUYGO_S3_SECRET_ACCESS_KEY", "BUYGO_IMAGE_PUBLIC_BASE_URL",
+}
+
+// imageStorageFromEnv returns the image storage settings and whether
+// uploads are on. With any setting missing, development turns uploads off
+// (the caller warns; CreateImageUpload then answers FailedPrecondition)
+// and any other environment refuses to start (A-13). The endpoint and the
+// public base must be absolute http(s) URLs, the base https outside
+// development (images on an https site).
+func imageStorageFromEnv(appEnv string, getenv func(string) string) (cfg s3store.Config, base image.PublicBase, enabled bool, err error) {
+	var missing []string
+	for _, name := range imageSettings {
+		if getenv(name) == "" {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		if isDevelopment(appEnv) {
+			return s3store.Config{}, "", false, nil
+		}
+		return s3store.Config{}, "", false, fmt.Errorf("image storage settings missing outside development: %s", strings.Join(missing, ", "))
+	}
+	for _, name := range []string{"BUYGO_S3_ENDPOINT", "BUYGO_IMAGE_PUBLIC_BASE_URL"} {
+		u, perr := url.Parse(getenv(name))
+		if perr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+			return s3store.Config{}, "", false, fmt.Errorf("%s must be an absolute http(s) URL without query", name)
+		}
+	}
+	// Images on an https site must come from https too (mixed content).
+	if !isDevelopment(appEnv) && !strings.HasPrefix(getenv("BUYGO_IMAGE_PUBLIC_BASE_URL"), "https://") {
+		return s3store.Config{}, "", false, errors.New("BUYGO_IMAGE_PUBLIC_BASE_URL must be https outside development")
+	}
+	cfg = s3store.Config{
+		Endpoint:        getenv("BUYGO_S3_ENDPOINT"),
+		Region:          getenv("BUYGO_S3_REGION"),
+		Bucket:          getenv("BUYGO_S3_BUCKET"),
+		AccessKeyID:     getenv("BUYGO_S3_ACCESS_KEY_ID"),
+		SecretAccessKey: getenv("BUYGO_S3_SECRET_ACCESS_KEY"),
+	}
+	return cfg, image.PublicBase(strings.TrimRight(getenv("BUYGO_IMAGE_PUBLIC_BASE_URL"), "/")), true, nil
 }

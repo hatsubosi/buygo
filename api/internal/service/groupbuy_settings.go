@@ -2,7 +2,6 @@ package service
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -268,26 +267,4 @@ func checkURL(field, s string) error {
 		return invalid("%s 必須是 https:// 開頭的網址", field)
 	}
 	return nil
-}
-
-// imageKeyPattern is an uploaded image's object key (A-16b):
-// {purpose}/{user ID}/{uuid}.{extension}.
-var imageKeyPattern = regexp.MustCompile(`^(cover|product|spec)/([0-9a-f-]{36})/[0-9a-f-]{36}\.(jpg|png|webp)$`)
-
-// checkImageKey checks an image key that changed (A-16b): its format, that
-// it was uploaded for purpose, and by the caller. Whether the object exists
-// is checked from work item 2-9 on.
-func checkImageKey(field, purpose, key, old, userID string) error {
-	if key == "" || key == old {
-		return nil
-	}
-	m := imageKeyPattern.FindStringSubmatch(key)
-	if m == nil || m[1] != purpose || m[2] != userID {
-		return invalid("%s 不是你上傳的圖片", field)
-	}
-	return nil
-}
-
-func checkCoverKey(key, old, userID string) error {
-	return checkImageKey("cover_image_key", "cover", key, old, userID)
 }

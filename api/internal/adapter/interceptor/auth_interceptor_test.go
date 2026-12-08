@@ -67,7 +67,7 @@ func newEnv(t *testing.T) *testEnv {
 	opts := connect.WithInterceptors(ai.NewUnaryInterceptor())
 	mux := http.NewServeMux()
 	mux.Handle(buygov1connect.NewGroupBuyServiceHandler(
-		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now)), opts))
+		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now), ""), opts))
 	mux.Handle(buygov1connect.NewUserServiceHandler(
 		handler.NewUserHandler(service.NewUserService(e.users, postgres.NewIdentityRepository(db), e.tokens,
 			postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), e.svc, clk.Now)), opts))

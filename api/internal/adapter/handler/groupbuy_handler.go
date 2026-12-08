@@ -7,15 +7,19 @@ import (
 	"connectrpc.com/connect"
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 type GroupBuyHandler struct {
-	svc service.GroupBuyServiceInterface
+	svc    service.GroupBuyServiceInterface
+	images image.PublicBase
 }
 
-func NewGroupBuyHandler(svc service.GroupBuyServiceInterface) *GroupBuyHandler {
-	return &GroupBuyHandler{svc: svc}
+// NewGroupBuyHandler serves the group buy RPCs; images is where uploaded
+// images are shown from (BUYGO_IMAGE_PUBLIC_BASE_URL).
+func NewGroupBuyHandler(svc service.GroupBuyServiceInterface, images image.PublicBase) *GroupBuyHandler {
+	return &GroupBuyHandler{svc: svc, images: images}
 }
 
 // Ensure implementation
@@ -26,7 +30,7 @@ func (h *GroupBuyHandler) CreateGroupBuy(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.CreateGroupBuyResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+	return connect.NewResponse(&v1.CreateGroupBuyResponse{GroupBuy: toProtoGroupBuy(v, h.images)}), nil
 }
 
 func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error) {
@@ -38,8 +42,8 @@ func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[
 		return nil, mapError(err)
 	}
 	return connect.NewResponse(&v1.GetGroupBuyResponse{
-		GroupBuy: toProtoGroupBuy(v),
-		Products: toProtoProducts(v.GroupBuy.Products),
+		GroupBuy: toProtoGroupBuy(v, h.images),
+		Products: toProtoProducts(v.GroupBuy.Products, h.images),
 	}), nil
 }
 
@@ -51,7 +55,7 @@ func (h *GroupBuyHandler) ListGroupBuys(ctx context.Context, req *connect.Reques
 	}
 	out := make([]*v1.GroupBuy, 0, len(views))
 	for _, v := range views {
-		out = append(out, toProtoGroupBuy(v))
+		out = append(out, toProtoGroupBuy(v, h.images))
 	}
 	return connect.NewResponse(&v1.ListGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
@@ -65,7 +69,7 @@ func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect
 	out := make([]*v1.ManagerGroupBuy, 0, len(views))
 	for _, v := range views {
 		out = append(out, &v1.ManagerGroupBuy{
-			GroupBuy:     toProtoGroupBuy(&v.GroupBuyView),
+			GroupBuy:     toProtoGroupBuy(&v.GroupBuyView, h.images),
 			OrderCount:   safeIntToInt32(v.OrderCount),
 			ItemQuantity: safeIntToInt32(v.ItemQuantity),
 			// PendingPaymentCount and DeliverableOrderCount stay 0 until 3-6 and 4-4.
@@ -82,7 +86,7 @@ func (h *GroupBuyHandler) ListAllGroupBuys(ctx context.Context, req *connect.Req
 	}
 	out := make([]*v1.GroupBuy, 0, len(views))
 	for _, v := range views {
-		out = append(out, toProtoGroupBuy(v))
+		out = append(out, toProtoGroupBuy(v, h.images))
 	}
 	return connect.NewResponse(&v1.ListAllGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
@@ -96,8 +100,8 @@ func (h *GroupBuyHandler) UpdateGroupBuy(ctx context.Context, req *connect.Reque
 		return nil, mapError(err)
 	}
 	return connect.NewResponse(&v1.UpdateGroupBuyResponse{
-		GroupBuy:         toProtoGroupBuy(v),
-		RepricedProducts: toProtoProducts(repriced),
+		GroupBuy:         toProtoGroupBuy(v, h.images),
+		RepricedProducts: toProtoProducts(repriced, h.images),
 	}), nil
 }
 
@@ -109,7 +113,7 @@ func (h *GroupBuyHandler) UpdateGroupBuyStatus(ctx context.Context, req *connect
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateGroupBuyStatusResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+	return connect.NewResponse(&v1.UpdateGroupBuyStatusResponse{GroupBuy: toProtoGroupBuy(v, h.images)}), nil
 }
 
 func (h *GroupBuyHandler) DeleteGroupBuy(ctx context.Context, req *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error) {
@@ -133,7 +137,7 @@ func (h *GroupBuyHandler) TransferGroupBuy(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.TransferGroupBuyResponse{GroupBuy: toProtoGroupBuy(v)}), nil
+	return connect.NewResponse(&v1.TransferGroupBuyResponse{GroupBuy: toProtoGroupBuy(v, h.images)}), nil
 }
 
 func (h *GroupBuyHandler) CreateManagerInvite(ctx context.Context, req *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error) {
@@ -206,7 +210,7 @@ func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AddProductResponse{Product: toProtoProduct(p)}), nil
+	return connect.NewResponse(&v1.AddProductResponse{Product: toProtoProduct(p, h.images)}), nil
 }
 
 func (h *GroupBuyHandler) BatchAddProducts(ctx context.Context, req *connect.Request[v1.BatchAddProductsRequest]) (*connect.Response[v1.BatchAddProductsResponse], error) {
@@ -223,7 +227,7 @@ func (h *GroupBuyHandler) BatchAddProducts(ctx context.Context, req *connect.Req
 	}
 	out := &v1.BatchAddProductsResponse{Written: res.Written}
 	for _, p := range res.Products {
-		out.Products = append(out.Products, toProtoProduct(p))
+		out.Products = append(out.Products, toProtoProduct(p, h.images))
 	}
 	for _, e := range res.Errors {
 		out.Errors = append(out.Errors, &v1.BatchItemError{
@@ -250,7 +254,7 @@ func (h *GroupBuyHandler) UpdateProduct(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateProductResponse{Product: toProtoProduct(p)}), nil
+	return connect.NewResponse(&v1.UpdateProductResponse{Product: toProtoProduct(p, h.images)}), nil
 }
 
 func (h *GroupBuyHandler) DeleteProduct(ctx context.Context, req *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {

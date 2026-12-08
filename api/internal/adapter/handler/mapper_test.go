@@ -67,11 +67,12 @@ func TestToProtoGroupBuy(t *testing.T) {
 		OrderCount:      4,
 	}
 
-	proto := toProtoGroupBuy(view)
+	proto := toProtoGroupBuy(view, testImages)
 	assert.Equal(t, "gb-1", proto.Id)
 	s := proto.Settings
 	assert.Equal(t, "My GroupBuy", s.Title)
 	assert.Equal(t, "cover/c-1/x.jpg", s.CoverImageKey)
+	assert.Equal(t, "https://img.test/cover/c-1/x.jpg", proto.CoverImageUrl)
 	assert.True(t, s.Deadline.AsTime().Equal(deadline))
 	assert.Equal(t, "0.25", s.ExchangeRate)
 	assert.Equal(t, "0.24", s.ActualExchangeRate)
@@ -101,22 +102,22 @@ func TestToProtoGroupBuy(t *testing.T) {
 
 	// Without CanManage the manager-only fields stay empty.
 	view.CanManage = false
-	proto = toProtoGroupBuy(view)
+	proto = toProtoGroupBuy(view, testImages)
 	assert.Nil(t, proto.Managers)
 	assert.Nil(t, proto.Invites)
 	assert.Zero(t, proto.OrderCount)
 }
 
 func TestToProtoGroupBuy_Nil(t *testing.T) {
-	assert.Nil(t, toProtoGroupBuy(nil))
-	assert.Nil(t, toProtoGroupBuy(&service.GroupBuyView{}))
+	assert.Nil(t, toProtoGroupBuy(nil, testImages))
+	assert.Nil(t, toProtoGroupBuy(&service.GroupBuyView{}, testImages))
 }
 
 func TestToProtoGroupBuy_NoDeadlineNoActualRate(t *testing.T) {
 	proto := toProtoGroupBuy(&service.GroupBuyView{GroupBuy: &groupbuy.GroupBuy{
 		ID:       "gb-2",
 		Rounding: &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor},
-	}})
+	}}, testImages)
 	assert.Nil(t, proto.Settings.Deadline)
 	assert.Empty(t, proto.Settings.ActualExchangeRate)
 	assert.Nil(t, proto.PaymentTimingChangedAt)
@@ -203,11 +204,11 @@ func TestToProtoProduct(t *testing.T) {
 		},
 	}
 
-	proto := toProtoProduct(p)
+	proto := toProtoProduct(p, testImages)
 	assert.Equal(t, "prod-1", proto.Id)
 	assert.Equal(t, "Gadget", proto.Name)
 	assert.Equal(t, "product/u/k.jpg", proto.ImageKey)
-	assert.Empty(t, proto.ImageUrl, "an uploaded image has no address until work item 2-9")
+	assert.Equal(t, "https://img.test/product/u/k.jpg", proto.ImageUrl, "an uploaded image is shown from the public base, ahead of an external one")
 	assert.Equal(t, "https://shop.example.jp/g", proto.SourceUrl)
 	assert.Equal(t, "1000", proto.PriceOriginal)
 	assert.Equal(t, "0.25", proto.ExchangeRate)
@@ -230,13 +231,13 @@ func TestToProtoProduct(t *testing.T) {
 	assert.Equal(t, int32(7), proto.Specs[1].OrderedQuantity)
 	assert.Equal(t, int32(1), proto.Specs[1].SortOrder)
 
-	inheriting := toProtoProduct(&groupbuy.Product{ID: "p-2", PriceOriginal: decimal.RequireFromString("1")})
+	inheriting := toProtoProduct(&groupbuy.Product{ID: "p-2", PriceOriginal: decimal.RequireFromString("1")}, testImages)
 	assert.Empty(t, inheriting.ExchangeRate, "inherits the group buy's rate")
 	assert.Nil(t, inheriting.Rounding, "inherits the group buy's rounding")
 }
 
 func TestToProtoProduct_Nil(t *testing.T) {
-	assert.Nil(t, toProtoProduct(nil))
+	assert.Nil(t, toProtoProduct(nil, testImages))
 }
 
 func TestToProtoProducts(t *testing.T) {
@@ -253,7 +254,7 @@ func TestToProtoProducts(t *testing.T) {
 		nil,
 	}
 
-	result := toProtoProducts(products)
+	result := toProtoProducts(products, testImages)
 	assert.Len(t, result, 2)
 	assert.Equal(t, "p-1", result[0].Id)
 	assert.Nil(t, result[1])

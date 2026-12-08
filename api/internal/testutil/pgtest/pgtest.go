@@ -47,10 +47,12 @@ var shared *gorm.DB
 // (for example Docker is not running), it prints why and exits non-zero, so
 // the package fails instead of panicking or silently skipping.
 func Main(m *testing.M) {
-	os.Exit(run(m))
+	os.Exit(Run(m))
 }
 
-func run(m *testing.M) int {
+// Run is Main without the exit, for a TestMain that starts other
+// containers too (see s3test.Wrap). It returns the exit code.
+func Run(m *testing.M) int {
 	ctx := context.Background()
 
 	ctr, db, err := start(ctx)
@@ -80,7 +82,7 @@ func start(ctx context.Context) (ctr *tcpostgres.PostgresContainer, db *gorm.DB,
 		}
 	}()
 
-	if err := checkExplicitDockerHost(ctx); err != nil {
+	if err := CheckDockerHost(ctx); err != nil {
 		return nil, nil, err
 	}
 
@@ -118,10 +120,10 @@ func start(ctx context.Context) (ctr *tcpostgres.PostgresContainer, db *gorm.DB,
 	return ctr, db, nil
 }
 
-// checkExplicitDockerHost fails when DOCKER_HOST is set but nothing answers
+// CheckDockerHost fails when DOCKER_HOST is set but nothing answers
 // there. testcontainers would otherwise fall back to the default socket and
 // quietly use a different daemon than the one asked for.
-func checkExplicitDockerHost(ctx context.Context) error {
+func CheckDockerHost(ctx context.Context) error {
 	host := os.Getenv("DOCKER_HOST")
 	if host == "" {
 		return nil

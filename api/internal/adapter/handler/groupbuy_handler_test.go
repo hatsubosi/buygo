@@ -28,7 +28,7 @@ var handlerT0 = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 func newGBHandler(t *testing.T) (*gorm.DB, *GroupBuyHandler, context.Context) {
 	t.Helper()
 	db := pgtest.New(t)
-	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clock.New(handlerT0).Now))
+	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clock.New(handlerT0).Now), testImages)
 	return db, h, fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 }
 
@@ -103,7 +103,7 @@ func TestGroupBuyHandler_CreateGroupBuy_SettingsRoundTrip(t *testing.T) {
 	assert.Equal(t, fixtures.ID("creator-1"), gb.Creator.GetId())
 	assert.True(t, gb.CreatedAt.AsTime().Equal(handlerT0))
 	assert.Nil(t, gb.PaymentTimingChangedAt)
-	assert.Empty(t, gb.CoverImageUrl, "served from work item 2-9")
+	assert.Empty(t, gb.CoverImageUrl, "no cover, no address")
 }
 
 func TestGroupBuyHandler_CreateGroupBuy_ErrorCodes(t *testing.T) {
@@ -425,7 +425,7 @@ func codeOf(err error) connect.Code { return connect.CodeOf(err) }
 func TestGroupBuyHandler_RateRoundingTemplates(t *testing.T) {
 	db := pgtest.New(t)
 	clk := clock.New(handlerT0)
-	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now))
+	h := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now), testImages)
 	orgCtx := fixtures.AuthContext(fixtures.User(t, db, "creator-1", user.RoleOrganizer))
 	admin := fixtures.AuthContext(fixtures.User(t, db, "admin-1", user.RoleSysAdmin))
 	plain := fixtures.AuthContext(fixtures.User(t, db, "plain-1", user.RoleUser))

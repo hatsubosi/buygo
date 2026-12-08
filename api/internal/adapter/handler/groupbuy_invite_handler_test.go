@@ -25,7 +25,7 @@ func code(err error) connect.Code { return connect.CodeOf(err) }
 func TestInviteHandlers_CodesAndReason(t *testing.T) {
 	db := pgtest.New(t)
 	clk := clock.New(handlerT0)
-	gbh := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now))
+	gbh := NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now), testImages)
 	users := postgres.NewUserRepository(db)
 	tokens := postgres.NewAccessTokenRepository(db)
 	sessions := service.NewSessionService(users, postgres.NewSessionRepository(db), tokens, clk.Now)

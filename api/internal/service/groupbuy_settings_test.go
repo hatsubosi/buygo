@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -13,11 +14,13 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/hatsubosi/buygo/api/internal/testutil/s3test"
 )
 
 var gbStart = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
@@ -27,20 +30,33 @@ var gbStart = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 type gbEnv struct {
 	db     *gorm.DB
 	clk    *clock.Fake
+	bucket *s3test.Bucket
 	svc    *service.GroupBuyService
 	org    *user.User
 	orgCtx context.Context
+}
+
+// upload stores a small image as if the organizer had uploaded it, and
+// returns its key.
+func (e *gbEnv) upload(t *testing.T, purpose image.Purpose, ext string) string {
+	t.Helper()
+	types := map[string]string{"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+	key := image.NewKey(purpose, e.org.ID, uuid.NewString(), ext)
+	e.bucket.Put(t, key, types[ext], []byte("image"))
+	return key
 }
 
 func newGBEnv(t *testing.T) *gbEnv {
 	t.Helper()
 	db := pgtest.New(t)
 	clk := clock.New(gbStart)
+	bucket := s3test.New(t)
 	org := fixtures.User(t, db, "organizer", user.RoleOrganizer)
 	return &gbEnv{
 		db:     db,
 		clk:    clk,
-		svc:    service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now),
+		bucket: bucket,
+		svc:    service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now, service.WithImageStore(bucket.Store)),
 		org:    org,
 		orgCtx: fixtures.AuthContext(org),
 	}
@@ -614,7 +630,7 @@ func TestUpdateGroupBuy_OnlyManagersMayEdit(t *testing.T) {
 func TestGroupBuy_CoverImageKeyMustBeTheCallersUpload(t *testing.T) {
 	e := newGBEnv(t)
 	other := fixtures.ID("someone-else")
-	mine := "cover/" + e.org.ID + "/" + fixtures.ID("img-1") + ".jpg"
+	mine := e.upload(t, image.PurposeCover, "jpg")
 	for name, key := range map[string]string{
 		"another user's":  "cover/" + other + "/" + fixtures.ID("img-1") + ".jpg",
 		"wrong purpose":   "product/" + e.org.ID + "/" + fixtures.ID("img-1") + ".jpg",

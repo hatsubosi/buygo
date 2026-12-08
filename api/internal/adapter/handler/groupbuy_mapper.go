@@ -6,6 +6,7 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -61,7 +62,7 @@ func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {
 
 // toProtoGroupBuy writes a group buy as the service prepared it for the
 // caller; what the caller may not see is already blank.
-func toProtoGroupBuy(v *service.GroupBuyView) *v1.GroupBuy {
+func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy {
 	if v == nil || v.GroupBuy == nil {
 		return nil
 	}
@@ -106,10 +107,10 @@ func toProtoGroupBuy(v *service.GroupBuyView) *v1.GroupBuy {
 			},
 			PickupOptions: options,
 		},
-		Status:          toProtoLifecycleStatus(gb.Status),
-		EffectiveStatus: toProtoLifecycleStatus(v.EffectiveStatus),
-		Creator:         toProtoUserRef(gb.Creator),
-		// CoverImageUrl stays empty until work item 2-9 serves uploaded images.
+		Status:                 toProtoLifecycleStatus(gb.Status),
+		EffectiveStatus:        toProtoLifecycleStatus(v.EffectiveStatus),
+		Creator:                toProtoUserRef(gb.Creator),
+		CoverImageUrl:          img.URL(gb.CoverImageKey, ""),
 		PaymentTimingChangedAt: changedAt,
 		CreatedAt:              timestamppb.New(gb.CreatedAt),
 		CanManage:              v.CanManage,
@@ -181,17 +182,17 @@ func toProtoRounding(r *groupbuy.RoundingConfig) *v1.Rounding {
 	return &v1.Rounding{Method: toProtoRoundingMethod(r.Method), Digit: safeIntToInt32(r.Digit)}
 }
 
-func toProtoProducts(products []*groupbuy.Product) []*v1.Product {
+func toProtoProducts(products []*groupbuy.Product, img image.PublicBase) []*v1.Product {
 	res := make([]*v1.Product, 0, len(products))
 	for _, p := range products {
-		res = append(res, toProtoProduct(p))
+		res = append(res, toProtoProduct(p, img))
 	}
 	return res
 }
 
 // toProtoProduct writes a product with its specs' ordered and remaining
-// quantities.
-func toProtoProduct(p *groupbuy.Product) *v1.Product {
+// quantities; image addresses come from img.
+func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 	if p == nil {
 		return nil
 	}
@@ -204,7 +205,7 @@ func toProtoProduct(p *groupbuy.Product) *v1.Product {
 			MaxQuantity:     optionalInt32(sp.MaxQuantity),
 			PerPersonLimit:  optionalInt32(sp.PerPersonLimit),
 			ImageKey:        sp.ImageKey,
-			ImageUrl:        imageURL(sp.ImageKey, sp.ExternalImageURL),
+			ImageUrl:        img.URL(sp.ImageKey, sp.ExternalImageURL),
 			SourceUrl:       sp.SourceURL,
 			SortOrder:       safeIntToInt32(sp.SortOrder),
 			OrderedQuantity: safeIntToInt32(sp.OrderedQuantity),
@@ -216,7 +217,7 @@ func toProtoProduct(p *groupbuy.Product) *v1.Product {
 		Name:          p.Name,
 		Description:   p.Description,
 		ImageKey:      p.ImageKey,
-		ImageUrl:      imageURL(p.ImageKey, p.ExternalImageURL),
+		ImageUrl:      img.URL(p.ImageKey, p.ExternalImageURL),
 		PriceOriginal: p.PriceOriginal.String(),
 		ExchangeRate:  rateString(p.ExchangeRate),
 		Rounding:      toProtoRounding(p.Rounding),
@@ -225,16 +226,6 @@ func toProtoProduct(p *groupbuy.Product) *v1.Product {
 		SortOrder:     safeIntToInt32(p.SortOrder),
 		Specs:         specs,
 	}
-}
-
-// imageURL is the address an image is shown from. An uploaded image (key)
-// gets its address in work item 2-9; until then only an external image has
-// one, and an uploaded image none.
-func imageURL(key, external string) string {
-	if key != "" {
-		return ""
-	}
-	return external
 }
 
 func optionalInt32(n *int) *int32 {

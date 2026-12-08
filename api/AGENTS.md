@@ -41,6 +41,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 - Write the test first, with names from `../docs/wayfinder/impl/domain-rules.md`.
   Time comes from `internal/testutil/clock`, data from `internal/testutil/fixtures`
   (both created in work item 0-9).
+- Image storage in tests is `internal/testutil/s3test` (the compose SeaweedFS image,
+  one container per package, a bucket per `s3test.New`); with pgtest in the same package:
+  `func TestMain(m *testing.M) { os.Exit(s3test.Wrap(func() int { return pgtest.Run(m) })) }`.
 - Every `id` / `*_id` column is `uuid`. Tests name rows with `fixtures.ID("creator-1")`
   (a fixed uuid per name; `fixtures.User` takes the name); the postgres and model
   packages, which fixtures imports, use `testutil/testid.ID` instead. Handlers reject

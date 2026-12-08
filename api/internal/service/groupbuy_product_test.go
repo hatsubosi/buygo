@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
@@ -195,11 +196,11 @@ func TestAddProduct_FieldsAreChecked(t *testing.T) {
 
 	p := e.addProduct(t, id, withProduct(func(in *service.ProductInput) {
 		in.Description = "宇治抹茶"
-		in.ImageKey = "product/" + e.org.ID + "/" + uuid.NewString() + ".webp"
+		in.ImageKey = e.upload(t, image.PurposeProduct, "webp")
 		in.ExchangeRate = "0.25"
 		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 1}
 		in.SourceURL = "https://shop.example.jp/matcha"
-		in.Specs = []service.SpecInput{{Name: "", ImageKey: "spec/" + e.org.ID + "/" + uuid.NewString() + ".png",
+		in.Specs = []service.SpecInput{{Name: "", ImageKey: e.upload(t, image.PurposeSpec, "png"),
 			ExternalImageURL: "https://img.example.jp/a.png", SourceURL: "https://shop.example.jp/matcha?s=1"}}
 	}))
 	assert.EqualValues(t, 70, p.PriceFinal, "300 × 0.25 = 75, floored to tens")

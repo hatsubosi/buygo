@@ -22,6 +22,8 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
@@ -61,6 +63,18 @@ func main() {
 	if err != nil {
 		slog.Error("Invalid login provider configuration", "error", err)
 		os.Exit(1)
+	}
+
+	s3Config, imageBase, uploadsOn, err := imageStorageFromEnv(appEnv, os.Getenv)
+	if err != nil {
+		slog.Error("Invalid image storage configuration", "error", err)
+		os.Exit(1)
+	}
+	var imageStore image.Store
+	if uploadsOn {
+		imageStore = s3store.New(s3Config)
+	} else {
+		slog.Warn("Image uploads are disabled: set every BUYGO_S3_* setting and BUYGO_IMAGE_PUBLIC_BASE_URL to enable them")
 	}
 
 	dbPassword := os.Getenv("DB_PASSWORD")
@@ -111,12 +125,14 @@ func main() {
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
-	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now)
+	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, service.WithImageStore(imageStore))
+	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo, time.Now)
 	eventSvc := service.NewEventService(eventRepo)
 
 	// 6. Handlers
 	userHandler := handler.NewUserHandler(userSvc)
-	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc)
+	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc, imageBase)
+	uploadHandler := handler.NewUploadHandler(uploadSvc)
 	eventHandler := handler.NewEventHandler(eventSvc)
 
 	// 7. Interceptors
@@ -137,6 +153,10 @@ func main() {
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewEventServiceHandler(eventHandler,
+		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
+	mux.Handle(path, handler)
+
+	path, handler = buygov1connect.NewUploadServiceHandler(uploadHandler,
 		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 

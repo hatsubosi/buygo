@@ -10,19 +10,25 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // GroupBuyService manages the group buy lifecycle.
 type GroupBuyService struct {
-	repo groupbuy.Repository
-	now  func() time.Time
+	repo   groupbuy.Repository
+	now    func() time.Time
+	images image.Store // nil: uploads disabled
 }
 
 // NewGroupBuyService creates a GroupBuyService backed by the repository;
 // now is the clock (algorithms.md: never time.Now directly).
-func NewGroupBuyService(repo groupbuy.Repository, now func() time.Time) *GroupBuyService {
-	return &GroupBuyService{repo: repo, now: now}
+func NewGroupBuyService(repo groupbuy.Repository, now func() time.Time, opts ...GroupBuyOption) *GroupBuyService {
+	s := &GroupBuyService{repo: repo, now: now}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 // GroupBuyView is a group buy as one caller may see it: settings already
@@ -114,7 +120,12 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, in GroupBuySetting
 	if err != nil {
 		return nil, err
 	}
-	if err := checkCoverKey(in.CoverImageKey, "", userID); err != nil {
+	imgs, err := s.checkImages(ctx, userID, role, []imageKeyUse{{in.CoverImageKey, image.PurposeCover}})
+	if err != nil {
+		return nil, err
+	}
+	defer s.dropBad(ctx, imgs)
+	if err := imgs.check("cover_image_key", image.PurposeCover, in.CoverImageKey, ""); err != nil {
 		return nil, err
 	}
 
@@ -250,6 +261,11 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		return nil, nil, err
 	}
 	c := caller{id: userID, role: role, ok: true}
+	imgs, err := s.checkImages(ctx, userID, role, []imageKeyUse{{settings.coverImageKey, image.PurposeCover}})
+	if err != nil {
+		return nil, nil, err
+	}
+	defer s.dropBad(ctx, imgs)
 
 	var repriced []*groupbuy.Product
 	updated, err := s.repo.UpdateSettings(ctx, id, func(tx groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {
@@ -269,7 +285,7 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 			(settings.deadline == nil || settings.deadline.After(now)) {
 			return nil, failed("這個截止時間會讓團購重新開放；要重新開放請用改狀態")
 		}
-		if err := checkCoverKey(settings.coverImageKey, gb.CoverImageKey, userID); err != nil {
+		if err := imgs.check("cover_image_key", image.PurposeCover, settings.coverImageKey, gb.CoverImageKey); err != nil {
 			return nil, err
 		}
 		// GB-17: pricing mode and source currency are fixed once any order item exists.

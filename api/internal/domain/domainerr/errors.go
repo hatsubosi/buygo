@@ -40,4 +40,12 @@ var (
 	// ErrFailedPrecondition is a state check without a sentinel of its own;
 	// wrap it with the message the user sees.
 	ErrFailedPrecondition = errors.New("failed precondition")
+
+	// ErrResourceExhausted is a limit reached, such as the daily upload
+	// count (A-16b); wrap it with the message the user sees.
+	ErrResourceExhausted = errors.New("resource exhausted")
+
+	// ErrUnavailable is a service the request needs not answering, such as
+	// image storage; wrap it with the message the user sees and log the cause.
+	ErrUnavailable = errors.New("unavailable")
 )

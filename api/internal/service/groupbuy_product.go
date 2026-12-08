@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
 )
 
@@ -61,7 +62,7 @@ type ProductFieldError struct {
 // reports them all, A-16). old is the stored product on update, nil on add:
 // an image key that did not change is not checked again (A-16b). The specs
 // of the result carry the IDs of the input, unchecked.
-func checkProduct(in ProductInput, mode groupbuy.PricingMode, userID string, old *groupbuy.Product) (*groupbuy.Product, []ProductFieldError) {
+func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, old *groupbuy.Product) (*groupbuy.Product, []ProductFieldError) {
 	var errs []ProductFieldError
 	add := func(spec int, field string, err error) {
 		msg := strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")
@@ -115,7 +116,7 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, userID string, old
 	if old != nil {
 		oldKey = old.ImageKey
 	}
-	if err := checkImageKey("image_key", "product", in.ImageKey, oldKey, userID); err != nil {
+	if err := imgs.check("image_key", image.PurposeProduct, in.ImageKey, oldKey); err != nil {
 		add(-1, "image_key", err)
 	}
 	for _, f := range [][2]string{{"external_image_url", in.ExternalImageURL}, {"source_url", in.SourceURL}} {
@@ -172,7 +173,7 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, userID string, old
 				}
 			}
 		}
-		if err := checkImageKey("specs.image_key", "spec", sin.ImageKey, oldSpecKey, userID); err != nil {
+		if err := imgs.check("specs.image_key", image.PurposeSpec, sin.ImageKey, oldSpecKey); err != nil {
 			add(i, "image_key", err)
 		}
 		for _, f := range [][2]string{{"external_image_url", sin.ExternalImageURL}, {"source_url", sin.SourceURL}} {
@@ -243,11 +244,16 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 		return nil, err
 	}
 	c := caller{id: userID, role: role, ok: true}
+	imgs, err := s.checkImages(ctx, userID, role, productImageKeys(in))
+	if err != nil {
+		return nil, err
+	}
+	defer s.dropBad(ctx, imgs)
 	return s.repo.CreateProduct(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) (*groupbuy.Product, error) {
 		if err := checkProductWrite(c, gb); err != nil {
 			return nil, err
 		}
-		p, errs := checkProduct(in, gb.PricingMode, userID, nil)
+		p, errs := checkProduct(in, gb.PricingMode, imgs, nil)
 		if len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}
@@ -296,6 +302,15 @@ func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID strin
 		return nil, invalid("products 一次最多 %d 項", MaxBatchProducts)
 	}
 	c := caller{id: userID, role: role, ok: true}
+	var keys []imageKeyUse
+	for _, item := range in {
+		keys = append(keys, productImageKeys(item)...)
+	}
+	imgs, err := s.checkImages(ctx, userID, role, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer s.dropBad(ctx, imgs)
 	res := &BatchAddResult{}
 	var would []*groupbuy.Product
 	stored, err := s.repo.CreateProducts(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error) {
@@ -303,7 +318,7 @@ func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID strin
 			return nil, false, err
 		}
 		for i, item := range in {
-			p, errs := checkProduct(item, gb.PricingMode, userID, nil)
+			p, errs := checkProduct(item, gb.PricingMode, imgs, nil)
 			for j, sp := range item.Specs {
 				if sp.ID != "" {
 					errs = append(errs, ProductFieldError{SpecIndex: j, Field: "id", Message: "新商品的規格不能帶 id"})
@@ -345,11 +360,16 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 		return nil, err
 	}
 	c := caller{id: userID, role: role, ok: true}
+	imgs, err := s.checkImages(ctx, userID, role, productImageKeys(in))
+	if err != nil {
+		return nil, err
+	}
+	defer s.dropBad(ctx, imgs)
 	return s.repo.UpdateProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
 		if err := checkProductWrite(c, gb); err != nil {
 			return nil, err
 		}
-		p, errs := checkProduct(in, gb.PricingMode, userID, cur)
+		p, errs := checkProduct(in, gb.PricingMode, imgs, cur)
 		if len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}

@@ -1,7 +1,7 @@
 # deploy — 本機的「與正式相同的組合」
 
-`docker-compose.yml` 一個指令跑起 PostgreSQL 19、API 與反向代理（Caddy）。瀏覽器只開一個來源
-`http://localhost:8000`：
+`docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
+瀏覽器開的網站只有一個來源 `http://localhost:8000`：
 
 | 路徑 | 去哪裡 |
 |---|---|
@@ -15,7 +15,7 @@
 ## 啟動
 
 ```bash
-cp deploy/.env.example deploy/.env      # 填 DB_PASSWORD
+cp deploy/.env.example deploy/.env      # 填 DB_PASSWORD 與 BUYGO_S3_SECRET_ACCESS_KEY
 docker compose -f deploy/docker-compose.yml up --build -d
 docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範資料時
 ```
@@ -24,7 +24,8 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 並印出各自的登入網址 `<BUYGO_SITE_ORIGIN>/auth/dev/login?name=<名稱>&role=<角色>`（網址一定要帶 `role`，假登入每次都會設定角色）。
 這些網址只在 `APP_ENV=development` 且 `BUYGO_DEV_LOGIN=true` 時有用。重複執行不會重複建立資料。
 
-啟動順序：`db` 健康檢查通過 → `migrate`（`migrate up`，跑完就結束）→ `api` → `proxy`。
+啟動順序：`db` 健康檢查通過 → `migrate`（`migrate up`，跑完就結束）；`storage` 健康檢查通過 → `storage-init`（跑完就結束）；
+兩個都成功 → `api` → `proxy`。
 `migrate` 失敗時 `api` 不會啟動，用 `docker compose -f deploy/docker-compose.yml logs migrate` 看原因。
 
 停止：`docker compose -f deploy/docker-compose.yml down`（資料留在 volume `buygo_db_data`；加 `-v` 會刪掉資料）。
@@ -36,6 +37,19 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 - `api` 有設 `BUYGO_TRUSTED_PROXY=true`：前面剛好一層 Caddy，流量限制器取 `X-Forwarded-For` 最右邊的位址。
 - 請求大小上限 1 MiB（OR-18）：Caddy 對 `/api/*`、`/auth/*` 的請求本文超過 1048576 位元組回 413；
   API 在每個 Connect handler 上也設 `connect.WithReadMaxBytes(1 << 20)`，超過回 `resource_exhausted`。
+
+## 圖片儲存（SeaweedFS）
+
+- `storage` 是 S3 相容的 SeaweedFS（映像與 `api/internal/testutil/s3test` 相同），只在 `127.0.0.1:8333` 開放。
+  它用 `.env` 的 `BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` 當自己的金鑰，本機填什麼都可以。
+- 瀏覽器與 API 都用 `storage.localhost:8333` 連它：瀏覽器把 `*.localhost` 送到本機，compose 網路裡則有同名的別名指到 `storage`。
+  上傳網址的簽章包含主機名稱，兩邊用同一個名稱，API 簽的網址瀏覽器才能直接用。Chrome、Firefox 會解析 `*.localhost`；
+  Safari 不一定，本機測上傳請用前兩者。
+- `storage-init` 每次啟動都會（重複執行也安全）：建立 `BUYGO_S3_BUCKET`、開放任何人讀取物件（圖片的公開網址就是
+  `http://storage.localhost:8333/<桶名>/<物件鍵>`）、設跨來源規則只允許 `BUYGO_SITE_ORIGIN` 用 `PUT` 上傳（請求標頭 `Content-Type`、`If-None-Match`）。
+  其他來源的預檢請求會被拒絕（403）。用 `ng serve`（`http://localhost:4200`）測上傳時，先跑一次
+  `docker compose -f deploy/docker-compose.yml run --rm -e BUYGO_SITE_ORIGIN=http://localhost:4200 storage-init`（規則只留最後一次的來源）。
+- 圖片留在 volume `buygo_storage_data`。正式環境在階段 7 換成 R2，設定名稱照 A-13 的表。
 
 ## 前端開發（`ng serve`）
 

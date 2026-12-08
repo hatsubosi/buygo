@@ -60,6 +60,14 @@ func mapCode(err error) *connect.Error {
 		errors.Is(err, service.ErrFailedPrecondition):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 
+	// Limits
+	case errors.Is(err, service.ErrResourceExhausted):
+		return connect.NewError(connect.CodeResourceExhausted, err)
+
+	// Dependencies
+	case errors.Is(err, service.ErrUnavailable):
+		return connect.NewError(connect.CodeUnavailable, err)
+
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}
