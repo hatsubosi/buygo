@@ -1,0 +1,95 @@
+package service
+
+import (
+	"context"
+	"time"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+)
+
+// Featured is the one item the home page features (A-15). Exactly one of
+// GroupBuyID and EventID is set.
+type Featured struct {
+	GroupBuyID         string
+	EventID            string
+	Title              string
+	CoverImageKey      string
+	CreatorDisplayName string
+	Deadline           *time.Time
+	// ItemCount is the number of products (group buy) or items (event).
+	ItemCount int
+}
+
+// FeaturedEventSource is where stage 5 plugs events in: the registration
+// -open event to feature when no group buy is open, in the same order as
+// group buys (A-15), or nil when there is none.
+type FeaturedEventSource interface {
+	FeaturedEvent(ctx context.Context, now time.Time) (*Featured, error)
+}
+
+// Todo is one thing the caller must do (A-15 GetMyTodos). Exactly one of
+// GroupBuyID and EventID is set; Amount is the difference to pay for
+// groupbuy.TodoPayDifference.
+type Todo struct {
+	Kind       groupbuy.TodoKind
+	GroupBuyID string
+	EventID    string
+	Title      string
+	Amount     int64
+}
+
+// HomeService serves the home page (A-15): the featured item and the
+// caller's to-do list. Only group buys for now.
+type HomeService struct {
+	groupBuys *GroupBuyService
+	events    FeaturedEventSource
+}
+
+// NewHomeService builds the service; events may be nil until stage 5.
+func NewHomeService(groupBuys *GroupBuyService, events FeaturedEventSource) *HomeService {
+	return &HomeService{groupBuys: groupBuys, events: events}
+}
+
+// GetHomeFeatured returns the effectively open group buy with the nearest
+// deadline, else the newest without a deadline; failing that the event
+// source's pick; nil when nothing is open.
+func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
+	now := s.groupBuys.now()
+	gb, err := s.groupBuys.repo.GetFeatured(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	if gb != nil {
+		f := &Featured{GroupBuyID: gb.ID, Title: gb.Title, CoverImageKey: gb.CoverImageKey,
+			Deadline: gb.Deadline, ItemCount: len(gb.Products)}
+		if gb.Creator != nil {
+			f.CreatorDisplayName = gb.Creator.DisplayName
+		}
+		return f, nil
+	}
+	if s.events == nil {
+		return nil, nil
+	}
+	return s.events.FeaturedEvent(ctx, now)
+}
+
+// GetMyTodos lists what the caller must do on their own orders, newest
+// order first, then by order ID, and within an order in the order choose
+// pickup, pay, fill in the store system. Archived group buys give none.
+func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
+	views, err := s.groupBuys.myOrderViews(ctx)
+	if err != nil {
+		return nil, err
+	}
+	todos := []*Todo{}
+	for _, v := range views {
+		for _, kind := range v.GroupBuy.Todos(v.Order, v.Amounts) {
+			t := &Todo{Kind: kind, GroupBuyID: v.GroupBuy.ID, Title: v.GroupBuy.Title}
+			if kind == groupbuy.TodoPayDifference {
+				t.Amount = v.Amounts.Summary.Difference
+			}
+			todos = append(todos, t)
+		}
+	}
+	return todos, nil
+}

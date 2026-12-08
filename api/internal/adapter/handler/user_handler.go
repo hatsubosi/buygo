@@ -9,17 +9,35 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 // UserHandler serves UserService.
 type UserHandler struct {
-	svc *service.UserService
+	svc    *service.UserService
+	home   *service.HomeService
+	images image.PublicBase
 }
 
-func NewUserHandler(svc *service.UserService) *UserHandler {
-	return &UserHandler{svc: svc}
+// UserHandlerOption configures a UserHandler.
+type UserHandlerOption func(*UserHandler)
+
+// WithHome serves the home page RPCs (GetHomeFeatured, GetMyTodos) from home;
+// images is where cover images are shown from. Without it they answer
+// Unimplemented.
+func WithHome(home *service.HomeService, images image.PublicBase) UserHandlerOption {
+	return func(h *UserHandler) { h.home, h.images = home, images }
+}
+
+func NewUserHandler(svc *service.UserService, opts ...UserHandlerOption) *UserHandler {
+	h := &UserHandler{svc: svc}
+	for _, o := range opts {
+		o(h)
+	}
+	return h
 }
 
 var _ buygov1connect.UserServiceHandler = (*UserHandler)(nil)
@@ -358,4 +376,49 @@ func fromProtoContactPlatform(p v1.ContactPlatform) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func (h *UserHandler) GetHomeFeatured(ctx context.Context, _ *connect.Request[v1.GetHomeFeaturedRequest]) (*connect.Response[v1.GetHomeFeaturedResponse], error) {
+	if h.home == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("home is not configured"))
+	}
+	f, err := h.home.GetHomeFeatured(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.GetHomeFeaturedResponse{}
+	if f != nil {
+		out.GroupBuyId, out.EventId, out.Title = f.GroupBuyID, f.EventID, f.Title
+		out.CoverImageUrl = h.images.URL(f.CoverImageKey, "")
+		out.CreatorDisplayName = f.CreatorDisplayName
+		if f.Deadline != nil {
+			out.Deadline = timestamppb.New(*f.Deadline)
+		}
+		out.ItemCount = safeIntToInt32(f.ItemCount)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *UserHandler) GetMyTodos(ctx context.Context, _ *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error) {
+	if h.home == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("home is not configured"))
+	}
+	todos, err := h.home.GetMyTodos(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]*v1.Todo, 0, len(todos))
+	for _, t := range todos {
+		kind := v1.TodoKind_TODO_KIND_UNSPECIFIED
+		switch t.Kind {
+		case groupbuy.TodoChoosePickup:
+			kind = v1.TodoKind_TODO_KIND_CHOOSE_PICKUP
+		case groupbuy.TodoPayDifference:
+			kind = v1.TodoKind_TODO_KIND_PAY_DIFFERENCE
+		case groupbuy.TodoFillStoreSystem:
+			kind = v1.TodoKind_TODO_KIND_FILL_STORE_SYSTEM
+		}
+		out = append(out, &v1.Todo{Kind: kind, GroupBuyId: t.GroupBuyID, EventId: t.EventID, Title: t.Title, Amount: t.Amount})
+	}
+	return connect.NewResponse(&v1.GetMyTodosResponse{Todos: out}), nil
 }

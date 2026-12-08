@@ -214,20 +214,43 @@ func (g *GroupBuy) StoreLink(o *Order) string {
 	return opt.ExternalURL
 }
 
-// NeedsAction is A-15's "something to do" for the owner of o (GetMyTodos):
-// choose a pickup; pay what is owed once it is due (payment at order, or an
-// item arrived or delivered); fill in the store system. Orders of archived
-// group buys never count.
-func (g *GroupBuy) NeedsAction(o *Order, a OrderAmounts) bool {
+// TodoKind is a thing a member must do on an order (A-15, GetMyTodos).
+type TodoKind int
+
+const (
+	// TodoChoosePickup: choose how to get the order.
+	TodoChoosePickup TodoKind = iota + 1
+	// TodoPayDifference: pay what is owed (A-6 diff > 0).
+	TodoPayDifference
+	// TodoFillStoreSystem: fill in the store pickup in the convenience
+	// store's own system, through the group buy's link.
+	TodoFillStoreSystem
+)
+
+// Todos returns which of A-15's three things the owner of o has to do, in
+// the order choose pickup, pay, fill in the store system; none for a group
+// buy that is archived. Payment is due once it is asked at order time, or an
+// item arrived domestically or was delivered.
+func (g *GroupBuy) Todos(o *Order, a OrderAmounts) []TodoKind {
 	if g.Status == GroupBuyStatusArchived {
-		return false
+		return nil
 	}
+	var out []TodoKind
 	if g.NeedsPickupChoice(o) {
-		return true
+		out = append(out, TodoChoosePickup)
 	}
 	if a.Summary.Difference > 0 && (g.PaymentTiming == PaymentTimingAtOrder ||
 		o.hasItemIn(OrderItemStatusArrivedDomestic, OrderItemStatusDelivered)) {
-		return true
+		out = append(out, TodoPayDifference)
 	}
-	return g.StoreLink(o) != "" && o.PickupExternalDoneAt == nil
+	if g.StoreLink(o) != "" && o.PickupExternalDoneAt == nil {
+		out = append(out, TodoFillStoreSystem)
+	}
+	return out
+}
+
+// NeedsAction is whether o has any of A-15's things to do (GetMyOrders sorts
+// by it; GetMyTodos lists them with Todos).
+func (g *GroupBuy) NeedsAction(o *Order, a OrderAmounts) bool {
+	return len(g.Todos(o, a)) > 0
 }

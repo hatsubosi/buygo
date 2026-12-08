@@ -171,10 +171,14 @@
     - [AdminUser](#buygo-v1-AdminUser)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
     - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
+    - [GetHomeFeaturedRequest](#buygo-v1-GetHomeFeaturedRequest)
+    - [GetHomeFeaturedResponse](#buygo-v1-GetHomeFeaturedResponse)
     - [GetManagerInviteRequest](#buygo-v1-GetManagerInviteRequest)
     - [GetManagerInviteResponse](#buygo-v1-GetManagerInviteResponse)
     - [GetMeRequest](#buygo-v1-GetMeRequest)
     - [GetMeResponse](#buygo-v1-GetMeResponse)
+    - [GetMyTodosRequest](#buygo-v1-GetMyTodosRequest)
+    - [GetMyTodosResponse](#buygo-v1-GetMyTodosResponse)
     - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
     - [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse)
     - [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest)
@@ -190,6 +194,7 @@
     - [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse)
     - [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest)
     - [SetUserSuspendedResponse](#buygo-v1-SetUserSuspendedResponse)
+    - [Todo](#buygo-v1-Todo)
     - [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest)
     - [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse)
     - [UpdateMeRequest](#buygo-v1-UpdateMeRequest)
@@ -199,6 +204,7 @@
   
     - [LoginProvider](#buygo-v1-LoginProvider)
     - [ManagerInviteKind](#buygo-v1-ManagerInviteKind)
+    - [TodoKind](#buygo-v1-TodoKind)
     - [UserRole](#buygo-v1-UserRole)
   
     - [UserService](#buygo-v1-UserService)
@@ -2807,6 +2813,37 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-GetHomeFeaturedRequest"></a>
+
+### GetHomeFeaturedRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-GetHomeFeaturedResponse"></a>
+
+### GetHomeFeaturedResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  | At most one is set. Both unset means there is nothing open. |
+| event_id | [string](#string) |  |  |
+| title | [string](#string) |  |  |
+| cover_image_url | [string](#string) |  |  |
+| creator_display_name | [string](#string) |  |  |
+| deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| item_count | [int32](#int32) |  | Number of products (group buy) or items (event). |
+
+
+
+
+
+
 <a name="buygo-v1-GetManagerInviteRequest"></a>
 
 ### GetManagerInviteRequest
@@ -2858,6 +2895,31 @@ A user as seen by a sysadmin.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | me | [Me](#buygo-v1-Me) |  | Unset when the caller is not signed in. |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyTodosRequest"></a>
+
+### GetMyTodosRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-GetMyTodosResponse"></a>
+
+### GetMyTodosResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| todos | [Todo](#buygo-v1-Todo) | repeated |  |
 
 
 
@@ -3082,6 +3144,25 @@ The caller&#39;s own account.
 
 
 
+<a name="buygo-v1-Todo"></a>
+
+### Todo
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| kind | [TodoKind](#buygo-v1-TodoKind) |  |  |
+| group_buy_id | [string](#string) |  | Exactly one is set. |
+| event_id | [string](#string) |  |  |
+| title | [string](#string) |  |  |
+| amount | [int64](#int64) |  | Set for TODO_KIND_PAY_DIFFERENCE. |
+
+
+
+
+
+
 <a name="buygo-v1-UnlinkIdentityRequest"></a>
 
 ### UnlinkIdentityRequest
@@ -3204,6 +3285,20 @@ What an invite link is for.
 
 
 
+<a name="buygo-v1-TodoKind"></a>
+
+### TodoKind
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| TODO_KIND_UNSPECIFIED | 0 |  |
+| TODO_KIND_CHOOSE_PICKUP | 1 |  |
+| TODO_KIND_PAY_DIFFERENCE | 2 |  |
+| TODO_KIND_FILL_STORE_SYSTEM | 3 |  |
+
+
+
 <a name="buygo-v1-UserRole"></a>
 
 ### UserRole
@@ -3241,6 +3336,8 @@ UserService covers the signed-in user&#39;s own account, access tokens and looki
 | AddFavoriteManager | [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest) | [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse) | AddFavoriteManager puts a user on the caller&#39;s list. The user must currently be a manager of a group buy or event the caller created. At most 50. Adding twice is not an error. Access: Authenticated |
 | RemoveFavoriteManager | [RemoveFavoriteManagerRequest](#buygo-v1-RemoveFavoriteManagerRequest) | [RemoveFavoriteManagerResponse](#buygo-v1-RemoveFavoriteManagerResponse) | RemoveFavoriteManager takes a user off the caller&#39;s list. It does not change where that user already is a manager. Access: Authenticated |
 | LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| GetHomeFeatured | [GetHomeFeaturedRequest](#buygo-v1-GetHomeFeaturedRequest) | [GetHomeFeaturedResponse](#buygo-v1-GetHomeFeaturedResponse) | GetHomeFeatured returns the one item to feature on the home page, if any. Access: Public |
+| GetMyTodos | [GetMyTodosRequest](#buygo-v1-GetMyTodosRequest) | [GetMyTodosResponse](#buygo-v1-GetMyTodosResponse) | GetMyTodos returns things the caller must act on across their orders and registrations. Access: Authenticated |
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers lists and searches all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change their own role. Access: Admin only |
 | SetUserSuspended | [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest) | [SetUserSuspendedResponse](#buygo-v1-SetUserSuspendedResponse) | SetUserSuspended suspends or restores a user. Suspending deletes all their sessions. Callers cannot suspend themselves. Access: Admin only |

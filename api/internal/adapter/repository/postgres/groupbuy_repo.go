@@ -137,6 +137,23 @@ func (r *GroupBuyRepository) ListPublic(ctx context.Context, now time.Time, limi
 	return gbs, int(total), err
 }
 
+// GetFeatured returns the first effectively open group buy in ListPublic's
+// order (A-15), picked by one query with LIMIT 1; nil when none is open.
+func (r *GroupBuyRepository) GetFeatured(ctx context.Context, now time.Time) (*groupbuy.GroupBuy, error) {
+	var ids []string
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT id FROM group_buys WHERE `+effectivelyOpen+`
+		ORDER BY (deadline IS NULL), deadline ASC, created_at DESC, id
+		LIMIT 1`, map[string]any{"now": now}).Scan(&ids).Error; err != nil {
+		return nil, err
+	}
+	gbs, err := r.loadInOrder(ctx, ids)
+	if err != nil || len(gbs) == 0 {
+		return nil, err
+	}
+	return gbs[0], nil
+}
+
 // ListManaged lists the group buys userID created or manages, newest first,
 // with their order counts (A-15).
 func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, includeArchived bool, limit, offset int) ([]*groupbuy.ManagedGroupBuy, int, error) {

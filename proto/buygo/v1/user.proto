@@ -93,6 +93,14 @@ service UserService {
   // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
   rpc LookupUser(LookupUserRequest) returns (LookupUserResponse);
 
+  // GetHomeFeatured returns the one item to feature on the home page, if any.
+  // Access: Public
+  rpc GetHomeFeatured(GetHomeFeaturedRequest) returns (GetHomeFeaturedResponse);
+
+  // GetMyTodos returns things the caller must act on across their orders and registrations.
+  // Access: Authenticated
+  rpc GetMyTodos(GetMyTodosRequest) returns (GetMyTodosResponse);
+
   // ListUsers lists and searches all users.
   // Access: Admin only
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
@@ -241,6 +249,43 @@ message LookupUserRequest {
 
 message LookupUserResponse {
   UserRef user = 1;
+}
+
+message GetHomeFeaturedRequest {}
+
+message GetHomeFeaturedResponse {
+  // At most one is set. Both unset means there is nothing open.
+  string group_buy_id = 1;
+  string event_id = 2;
+  string title = 3;
+  string cover_image_url = 4;
+  string creator_display_name = 5;
+  google.protobuf.Timestamp deadline = 6;
+  // Number of products (group buy) or items (event).
+  int32 item_count = 7;
+}
+
+enum TodoKind {
+  TODO_KIND_UNSPECIFIED = 0;
+  TODO_KIND_CHOOSE_PICKUP = 1;
+  TODO_KIND_PAY_DIFFERENCE = 2;
+  TODO_KIND_FILL_STORE_SYSTEM = 3;
+}
+
+message Todo {
+  TodoKind kind = 1;
+  // Exactly one is set.
+  string group_buy_id = 2;
+  string event_id = 3;
+  string title = 4;
+  // Set for TODO_KIND_PAY_DIFFERENCE.
+  int64 amount = 5;
+}
+
+message GetMyTodosRequest {}
+
+message GetMyTodosResponse {
+  repeated Todo todos = 1;
 }
 
 // A user as seen by a sysadmin.

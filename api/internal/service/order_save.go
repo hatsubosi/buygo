@@ -334,15 +334,33 @@ func (s *GroupBuyService) GetMyGroupBuyOrder(ctx context.Context, groupBuyID str
 	return s.orderView(gb, o)
 }
 
+// myOrderViews loads every order of the caller with its group buy, newest
+// first, then by ID.
+func (s *GroupBuyService) myOrderViews(ctx context.Context) ([]*OrderView, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, ErrUnauthorized
+	}
+	orders, gbs, err := s.repo.ListUserOrders(ctx, c.id)
+	if err != nil {
+		return nil, err
+	}
+	views := make([]*OrderView, 0, len(orders))
+	for _, o := range orders {
+		v, err := s.orderView(gbs[o.GroupBuyID], o)
+		if err != nil {
+			return nil, err
+		}
+		views = append(views, v)
+	}
+	return views, nil
+}
+
 // GetMyOrders lists the caller's orders: those with something to do
 // (A-15's GetMyTodos conditions) first, then newest first, then by ID.
 func (s *GroupBuyService) GetMyOrders(ctx context.Context, limit, offset int) ([]*OrderView, int, error) {
-	c := callerOf(ctx)
-	if !c.ok {
-		return nil, 0, ErrUnauthorized
-	}
 	limit, offset = pageBounds(limit, offset)
-	orders, gbs, err := s.repo.ListUserOrders(ctx, c.id)
+	views, err := s.myOrderViews(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -350,14 +368,9 @@ func (s *GroupBuyService) GetMyOrders(ctx context.Context, limit, offset int) ([
 		view   *OrderView
 		action bool
 	}
-	entries := make([]entry, 0, len(orders))
-	for _, o := range orders {
-		gb := gbs[o.GroupBuyID]
-		v, err := s.orderView(gb, o)
-		if err != nil {
-			return nil, 0, err
-		}
-		entries = append(entries, entry{view: v, action: gb.NeedsAction(o, v.Amounts)})
+	entries := make([]entry, 0, len(views))
+	for _, v := range views {
+		entries = append(entries, entry{view: v, action: v.GroupBuy.NeedsAction(v.Order, v.Amounts)})
 	}
 	slices.SortStableFunc(entries, func(a, b entry) int {
 		if a.action != b.action {

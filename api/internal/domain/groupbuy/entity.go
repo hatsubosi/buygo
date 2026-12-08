@@ -370,6 +370,10 @@ type Repository interface {
 	// ListPublic lists the group buys that are effectively open or closed at
 	// now, in the order of A-15, and the total count.
 	ListPublic(ctx context.Context, now time.Time, limit, offset int) ([]*GroupBuy, int, error)
+	// GetFeatured returns the group buy to feature on the home page (A-15):
+	// the first effectively open one in ListPublic's order, or nil when none
+	// is open.
+	GetFeatured(ctx context.Context, now time.Time) (*GroupBuy, error)
 	// ListManaged lists the group buys userID created or manages, newest
 	// first, with their order counts.
 	ListManaged(ctx context.Context, userID string, includeArchived bool, limit, offset int) ([]*ManagedGroupBuy, int, error)

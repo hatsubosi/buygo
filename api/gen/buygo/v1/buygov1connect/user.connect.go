@@ -66,6 +66,11 @@ const (
 	UserServiceRemoveFavoriteManagerProcedure = "/buygo.v1.UserService/RemoveFavoriteManager"
 	// UserServiceLookupUserProcedure is the fully-qualified name of the UserService's LookupUser RPC.
 	UserServiceLookupUserProcedure = "/buygo.v1.UserService/LookupUser"
+	// UserServiceGetHomeFeaturedProcedure is the fully-qualified name of the UserService's
+	// GetHomeFeatured RPC.
+	UserServiceGetHomeFeaturedProcedure = "/buygo.v1.UserService/GetHomeFeatured"
+	// UserServiceGetMyTodosProcedure is the fully-qualified name of the UserService's GetMyTodos RPC.
+	UserServiceGetMyTodosProcedure = "/buygo.v1.UserService/GetMyTodos"
 	// UserServiceListUsersProcedure is the fully-qualified name of the UserService's ListUsers RPC.
 	UserServiceListUsersProcedure = "/buygo.v1.UserService/ListUsers"
 	// UserServiceUpdateUserRoleProcedure is the fully-qualified name of the UserService's
@@ -124,6 +129,12 @@ type UserServiceClient interface {
 	// There is no search by name. Suspended users are returned like anyone else.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error)
+	// GetHomeFeatured returns the one item to feature on the home page, if any.
+	// Access: Public
+	GetHomeFeatured(context.Context, *connect.Request[v1.GetHomeFeaturedRequest]) (*connect.Response[v1.GetHomeFeaturedResponse], error)
+	// GetMyTodos returns things the caller must act on across their orders and registrations.
+	// Access: Authenticated
+	GetMyTodos(context.Context, *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error)
 	// ListUsers lists and searches all users.
 	// Access: Admin only
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -220,6 +231,18 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("LookupUser")),
 			connect.WithClientOptions(opts...),
 		),
+		getHomeFeatured: connect.NewClient[v1.GetHomeFeaturedRequest, v1.GetHomeFeaturedResponse](
+			httpClient,
+			baseURL+UserServiceGetHomeFeaturedProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetHomeFeatured")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyTodos: connect.NewClient[v1.GetMyTodosRequest, v1.GetMyTodosResponse](
+			httpClient,
+			baseURL+UserServiceGetMyTodosProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetMyTodos")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsers: connect.NewClient[v1.ListUsersRequest, v1.ListUsersResponse](
 			httpClient,
 			baseURL+UserServiceListUsersProcedure,
@@ -255,6 +278,8 @@ type userServiceClient struct {
 	addFavoriteManager    *connect.Client[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse]
 	removeFavoriteManager *connect.Client[v1.RemoveFavoriteManagerRequest, v1.RemoveFavoriteManagerResponse]
 	lookupUser            *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
+	getHomeFeatured       *connect.Client[v1.GetHomeFeaturedRequest, v1.GetHomeFeaturedResponse]
+	getMyTodos            *connect.Client[v1.GetMyTodosRequest, v1.GetMyTodosResponse]
 	listUsers             *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
 	updateUserRole        *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
 	setUserSuspended      *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
@@ -320,6 +345,16 @@ func (c *userServiceClient) LookupUser(ctx context.Context, req *connect.Request
 	return c.lookupUser.CallUnary(ctx, req)
 }
 
+// GetHomeFeatured calls buygo.v1.UserService.GetHomeFeatured.
+func (c *userServiceClient) GetHomeFeatured(ctx context.Context, req *connect.Request[v1.GetHomeFeaturedRequest]) (*connect.Response[v1.GetHomeFeaturedResponse], error) {
+	return c.getHomeFeatured.CallUnary(ctx, req)
+}
+
+// GetMyTodos calls buygo.v1.UserService.GetMyTodos.
+func (c *userServiceClient) GetMyTodos(ctx context.Context, req *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error) {
+	return c.getMyTodos.CallUnary(ctx, req)
+}
+
 // ListUsers calls buygo.v1.UserService.ListUsers.
 func (c *userServiceClient) ListUsers(ctx context.Context, req *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
 	return c.listUsers.CallUnary(ctx, req)
@@ -383,6 +418,12 @@ type UserServiceHandler interface {
 	// There is no search by name. Suspended users are returned like anyone else.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error)
+	// GetHomeFeatured returns the one item to feature on the home page, if any.
+	// Access: Public
+	GetHomeFeatured(context.Context, *connect.Request[v1.GetHomeFeaturedRequest]) (*connect.Response[v1.GetHomeFeaturedResponse], error)
+	// GetMyTodos returns things the caller must act on across their orders and registrations.
+	// Access: Authenticated
+	GetMyTodos(context.Context, *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error)
 	// ListUsers lists and searches all users.
 	// Access: Admin only
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -475,6 +516,18 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("LookupUser")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceGetHomeFeaturedHandler := connect.NewUnaryHandler(
+		UserServiceGetHomeFeaturedProcedure,
+		svc.GetHomeFeatured,
+		connect.WithSchema(userServiceMethods.ByName("GetHomeFeatured")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceGetMyTodosHandler := connect.NewUnaryHandler(
+		UserServiceGetMyTodosProcedure,
+		svc.GetMyTodos,
+		connect.WithSchema(userServiceMethods.ByName("GetMyTodos")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceListUsersHandler := connect.NewUnaryHandler(
 		UserServiceListUsersProcedure,
 		svc.ListUsers,
@@ -519,6 +572,10 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceRemoveFavoriteManagerHandler.ServeHTTP(w, r)
 		case UserServiceLookupUserProcedure:
 			userServiceLookupUserHandler.ServeHTTP(w, r)
+		case UserServiceGetHomeFeaturedProcedure:
+			userServiceGetHomeFeaturedHandler.ServeHTTP(w, r)
+		case UserServiceGetMyTodosProcedure:
+			userServiceGetMyTodosHandler.ServeHTTP(w, r)
 		case UserServiceListUsersProcedure:
 			userServiceListUsersHandler.ServeHTTP(w, r)
 		case UserServiceUpdateUserRoleProcedure:
@@ -580,6 +637,14 @@ func (UnimplementedUserServiceHandler) RemoveFavoriteManager(context.Context, *c
 
 func (UnimplementedUserServiceHandler) LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.LookupUser is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetHomeFeatured(context.Context, *connect.Request[v1.GetHomeFeaturedRequest]) (*connect.Response[v1.GetHomeFeaturedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.GetHomeFeatured is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetMyTodos(context.Context, *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.GetMyTodos is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {

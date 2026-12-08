@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
@@ -264,4 +265,74 @@ func TestUserHandler_AdminRPCs(t *testing.T) {
 			assert.Equal(t, tc.want, code(err), name)
 		}
 	})
+}
+
+func TestUserHandler_HomeRPCs(t *testing.T) {
+	db := pgtest.New(t)
+	clk := clock.New(userHandlerT0)
+	repo := postgres.NewGroupBuyRepository(db)
+	gbSvc := service.NewGroupBuyService(repo, clk.Now)
+	users := postgres.NewUserRepository(db)
+	tokens := postgres.NewAccessTokenRepository(db)
+	sessions := service.NewSessionService(users, postgres.NewSessionRepository(db), tokens, clk.Now)
+	h := NewUserHandler(service.NewUserService(users, postgres.NewIdentityRepository(db), tokens,
+		postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), sessions, clk.Now),
+		WithHome(service.NewHomeService(gbSvc, nil), testImages))
+
+	// Nothing open: an anonymous caller gets an empty answer.
+	resp, err := h.GetHomeFeatured(context.Background(), connect.NewRequest(&v1.GetHomeFeaturedRequest{}))
+	require.NoError(t, err)
+	assert.Empty(t, resp.Msg.GroupBuyId)
+	assert.Empty(t, resp.Msg.EventId)
+
+	org := fixtures.User(t, db, "home-organizer", user.RoleOrganizer)
+	orgCtx := fixtures.AuthContext(org)
+	deadline := userHandlerT0.Add(48 * time.Hour)
+	created, err := gbSvc.CreateGroupBuy(orgCtx, service.GroupBuySettingsInput{
+		Title: "東京代購", SourceCurrency: "JPY", ExchangeRate: "0.25", Deadline: &deadline,
+		Rounding:    &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound},
+		PricingMode: groupbuy.PricingModePerItem, PickupTiming: groupbuy.PickupTimingAtOrder, PaymentTiming: groupbuy.PaymentTimingAtOrder,
+		Payment:       &service.PaymentSettingsInput{CashEnabled: true},
+		PickupOptions: []service.PickupOptionInput{{Type: groupbuy.PickupTypeSelf}},
+	})
+	require.NoError(t, err)
+	gbID := created.GroupBuy.ID
+	require.NoError(t, db.Exec(`UPDATE group_buys SET cover_image_key = 'cover/tokyo.jpg' WHERE id = ?`, gbID).Error)
+	p, err := gbSvc.AddProduct(orgCtx, gbID, service.ProductInput{Name: "餅乾", PriceOriginal: "100", Specs: []service.SpecInput{{Name: "原味"}}})
+	require.NoError(t, err)
+	_, err = gbSvc.UpdateGroupBuyStatus(orgCtx, gbID, groupbuy.GroupBuyStatusActive, nil, false)
+	require.NoError(t, err)
+
+	resp, err = h.GetHomeFeatured(context.Background(), connect.NewRequest(&v1.GetHomeFeaturedRequest{}))
+	require.NoError(t, err)
+	assert.Equal(t, gbID, resp.Msg.GroupBuyId)
+	assert.Equal(t, "東京代購", resp.Msg.Title)
+	assert.Equal(t, "https://img.test/cover/tokyo.jpg", resp.Msg.CoverImageUrl)
+	assert.Equal(t, "User home-organizer", resp.Msg.CreatorDisplayName)
+	assert.True(t, resp.Msg.Deadline.AsTime().Equal(deadline))
+	assert.Equal(t, int32(1), resp.Msg.ItemCount)
+
+	// A guest has no to-do list.
+	_, err = h.GetMyTodos(context.Background(), connect.NewRequest(&v1.GetMyTodosRequest{}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	// A buyer who ordered 100 yen at 0.25 owes 25.
+	buyer := fixtures.User(t, db, "home-buyer", user.RoleUser)
+	ctx := fixtures.AuthContext(buyer)
+	_, err = h.GetMyTodos(ctx, connect.NewRequest(&v1.GetMyTodosRequest{}))
+	require.NoError(t, err)
+	_, _, err = gbSvc.SaveMyOrder(ctx, service.SaveMyOrderInput{
+		GroupBuyID: gbID, Items: []service.DesiredQuantity{{SpecID: p.Specs[0].ID, Quantity: 1}},
+		Contact: service.ContactInput{Platform: "line", Handle: "@b"}, Pickup: &service.PickupInput{Type: groupbuy.PickupTypeSelf},
+	})
+	require.NoError(t, err)
+	todos, err := h.GetMyTodos(ctx, connect.NewRequest(&v1.GetMyTodosRequest{}))
+	require.NoError(t, err)
+	require.Len(t, todos.Msg.Todos, 1)
+	td := todos.Msg.Todos[0]
+	assert.Equal(t, v1.TodoKind_TODO_KIND_PAY_DIFFERENCE, td.Kind)
+	assert.Equal(t, gbID, td.GroupBuyId)
+	assert.Empty(t, td.EventId)
+	assert.Equal(t, "東京代購", td.Title)
+	assert.Equal(t, int64(25), td.Amount)
 }
