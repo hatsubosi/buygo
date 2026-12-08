@@ -206,6 +206,13 @@
               </select>
             </ui-field>
           </div>
+          <div class="preview">
+            <ui-field label="試算">
+              <input uiInput inputmode="decimal" [formControl]="previewAmount" autocomplete="off" />
+            </ui-field>
+            <p class="preview__result" aria-live="polite">{{ preview() ?? '—' }}</p>
+          </div>
+          <p class="hint">試算，實際價格以儲存後商品頁顯示的為準。</p>
           <p class="hint">計價方式、實際結匯匯率與重新計價在「費用與獲利」分頁。</p>
         </section>
 

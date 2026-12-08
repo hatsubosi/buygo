@@ -1,15 +1,10 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import { ProductSchema } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { formatPrice, formatTwd, hostOf, productRows } from './product-rows';
+import { hostOf, productRows } from './product-rows';
 
 describe('product rows', () => {
-  it('formats prices with symbols or the currency code', () => {
-    expect(formatPrice('JPY', '1490')).toBe('¥1,490');
-    expect(formatPrice('USD', '1234567.5')).toBe('US$1,234,567.5');
-    expect(formatPrice('EUR', '12.30')).toBe('EUR 12.30');
-    expect(formatPrice('JPY', '')).toBe('');
-    expect(formatTwd(12800n)).toBe('NT$12,800');
+  it('shows the site of a link', () => {
     expect(hostOf('https://www.uniqlo.com/tw/x')).toBe('uniqlo.com');
     expect(hostOf('not a url')).toBe('not a url');
   });

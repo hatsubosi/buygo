@@ -355,6 +355,39 @@ describe('GroupBuySettingsComponent', () => {
     expect(ctx.el.textContent).toContain('圖片縮小後仍超過 2 MiB，請換一張');
   });
 
+  it('previews the price conversion without saving it', async () => {
+    const ctx = await setup({ id: null });
+    const preview = () => ctx.el.querySelector('.preview__result')?.textContent?.trim();
+    expect(preview()).toBe('—');
+    ctx.type(ctx.input('報價匯率'), '0.26');
+    await ctx.settle();
+    expect(preview()).toBe('¥1,000 → NT$260');
+    ctx.type(ctx.input('試算'), '1458');
+    await ctx.settle();
+    expect(preview()).toBe('¥1,458 → NT$380');
+    const select = must(
+      Array.from(ctx.el.querySelectorAll('select')).find((s) =>
+        s.closest('label')?.textContent?.includes('進位方式'),
+      ),
+    );
+    select.selectedIndex = 2;
+    select.dispatchEvent(new Event('change'));
+    await ctx.settle();
+    expect(preview()).toBe('¥1,458 → NT$379');
+    ctx.type(ctx.input('報價匯率'), '0');
+    await ctx.settle();
+    expect(preview()).toBe('—');
+    ctx.type(ctx.input('報價匯率'), '0.26');
+    ctx.type(ctx.input('標題'), '東京');
+    ctx.click('建立團購');
+    await ctx.settle();
+    const sent = ctx.groupBuys.createGroupBuy.mock.calls[0][0] as GroupBuySettings;
+    expect(
+      JSON.stringify(sent, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
+    ).not.toContain('1458');
+    expect(Object.keys(sent)).not.toContain('previewAmount');
+  });
+
   it('fills rate and rounding from a template', async () => {
     const ctx = await setup({
       dialogResult: {

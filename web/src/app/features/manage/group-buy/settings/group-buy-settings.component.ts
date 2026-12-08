@@ -10,10 +10,12 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { ReactiveFormsModule, type AbstractControl } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
+import { startWith } from 'rxjs';
 import { LifecycleStatus, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   type GroupBuy,
@@ -24,6 +26,8 @@ import {
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
+import { formatPrice, formatTwd } from '../../../../core/groupbuy/money-format';
+import { convertPrice, type RoundMode } from '../../../../core/groupbuy/price-convert';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
@@ -57,6 +61,12 @@ import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
 import { TemplateDialogComponent, type TemplateDialogData } from './template-dialog';
 
 type StatusKey = 'draft' | 'open' | 'closed' | 'archived';
+
+const ROUND_MODES: Partial<Record<RoundingMethod, RoundMode>> = {
+  [RoundingMethod.FLOOR]: 'floor',
+  [RoundingMethod.CEIL]: 'ceil',
+  [RoundingMethod.ROUND]: 'round',
+};
 
 const STATUS: Record<StatusKey, LifecycleStatus> = {
   draft: LifecycleStatus.DRAFT,
@@ -159,6 +169,24 @@ export class GroupBuySettingsComponent implements OnInit {
     return extra && !CURRENCIES.some((c) => c.code === extra)
       ? [...CURRENCIES, { code: extra, label: extra }]
       : CURRENCIES;
+  });
+  /** The 試算 amount: not part of the form group, so never saved. */
+  protected readonly previewAmount = new FormControl('1000', { nonNullable: true });
+  private readonly formValue = toSignal(this.form.valueChanges.pipe(startWith(null)));
+  private readonly amountValue = toSignal(
+    this.previewAmount.valueChanges.pipe(startWith(this.previewAmount.value)),
+    { requireSync: true },
+  );
+  /** Algorithm A-2 run in the browser; null (shown as nothing) while an input is invalid. */
+  protected readonly preview = computed(() => {
+    this.formValue();
+    const v = this.form.getRawValue();
+    const amount = this.amountValue().trim();
+    const mode = ROUND_MODES[v.roundingMethod];
+    if (!mode) return null;
+    const twd = convertPrice(amount, v.exchangeRate.trim(), mode, v.roundingDigit);
+    if (twd === null) return null;
+    return `${formatPrice(v.sourceCurrency, amount)} → ${formatTwd(twd)}`;
   });
   protected readonly isCreator = computed(() => this.groupBuy()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.groupBuy()?.effectiveStatus));
