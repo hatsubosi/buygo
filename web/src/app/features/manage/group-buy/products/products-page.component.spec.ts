@@ -175,9 +175,9 @@ describe('ProductsPageComponent', () => {
     expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
   });
 
-  it('套用規格模板 opens a new product on the template list', async () => {
+  it('用規格模板新增 opens a new product on the template list', async () => {
     const t = await setup();
-    must(t.button('套用規格模板')).click();
+    must(t.button('用規格模板新增')).click();
     expect(t.data().startWithTemplate).toBe(true);
   });
 
