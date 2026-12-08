@@ -45,8 +45,13 @@
     - [DeleteRateRoundingTemplateResponse](#buygo-v1-DeleteRateRoundingTemplateResponse)
     - [DeleteSpecTemplateRequest](#buygo-v1-DeleteSpecTemplateRequest)
     - [DeleteSpecTemplateResponse](#buygo-v1-DeleteSpecTemplateResponse)
+    - [DesiredQuantity](#buygo-v1-DesiredQuantity)
     - [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest)
     - [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse)
+    - [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest)
+    - [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse)
+    - [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest)
+    - [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
     - [GroupBuySettings](#buygo-v1-GroupBuySettings)
     - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
@@ -60,6 +65,11 @@
     - [ListSpecTemplatesRequest](#buygo-v1-ListSpecTemplatesRequest)
     - [ListSpecTemplatesResponse](#buygo-v1-ListSpecTemplatesResponse)
     - [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy)
+    - [Order](#buygo-v1-Order)
+    - [OrderAdjustment](#buygo-v1-OrderAdjustment)
+    - [OrderCostShare](#buygo-v1-OrderCostShare)
+    - [OrderItem](#buygo-v1-OrderItem)
+    - [Pickup](#buygo-v1-Pickup)
     - [PickupOption](#buygo-v1-PickupOption)
     - [Product](#buygo-v1-Product)
     - [ProductInput](#buygo-v1-ProductInput)
@@ -70,6 +80,8 @@
     - [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest)
     - [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse)
     - [Rounding](#buygo-v1-Rounding)
+    - [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest)
+    - [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse)
     - [SpecInput](#buygo-v1-SpecInput)
     - [SpecTemplate](#buygo-v1-SpecTemplate)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
@@ -86,6 +98,7 @@
     - [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse)
   
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
+    - [OrderItemStatus](#buygo-v1-OrderItemStatus)
     - [PaymentTiming](#buygo-v1-PaymentTiming)
     - [PickupInfoMode](#buygo-v1-PickupInfoMode)
     - [PickupTiming](#buygo-v1-PickupTiming)
@@ -796,6 +809,22 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-DesiredQuantity"></a>
+
+### DesiredQuantity
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| spec_id | [string](#string) |  |  |
+| quantity | [int32](#int32) |  | Total non-failed quantity the member wants for this spec, including items already ordered. |
+
+
+
+
+
+
 <a name="buygo-v1-GetGroupBuyRequest"></a>
 
 ### GetGroupBuyRequest
@@ -821,6 +850,67 @@ Derived state of an order or registration. Never stored.
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
 | products | [Product](#buygo-v1-Product) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyGroupBuyOrderRequest"></a>
+
+### GetMyGroupBuyOrderRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyGroupBuyOrderResponse"></a>
+
+### GetMyGroupBuyOrderResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  | Unset when the caller has no order here. |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyOrdersRequest"></a>
+
+### GetMyOrdersRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyOrdersResponse"></a>
+
+### GetMyOrdersResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| orders | [Order](#buygo-v1-Order) | repeated | Orders with something to act on (the conditions of GetMyTodos) first, then newest first. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -1048,6 +1138,122 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-Order"></a>
+
+### Order
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| group_buy_id | [string](#string) |  |  |
+| group_buy_title | [string](#string) |  |  |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
+| contact | [Contact](#buygo-v1-Contact) |  |  |
+| pickup | [Pickup](#buygo-v1-Pickup) |  | Unset until the member chooses. |
+| shipping_fee | [int64](#int64) |  |  |
+| pickup_external_url | [string](#string) |  | The convenience-store link that applies to this order: the individual one if set, otherwise the group-wide one. Empty when none is available yet. |
+| pickup_external_done_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| items | [OrderItem](#buygo-v1-OrderItem) | repeated |  |
+| adjustments | [OrderAdjustment](#buygo-v1-OrderAdjustment) | repeated |  |
+| cost_shares | [OrderCostShare](#buygo-v1-OrderCostShare) | repeated |  |
+| payments | [Payment](#buygo-v1-Payment) | repeated |  |
+| goods_amount | [int64](#int64) |  | Goods subtotal over non-failed items. |
+| summary | [PaymentSummary](#buygo-v1-PaymentSummary) |  |  |
+| notice_agreed_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| can_edit_items | [bool](#bool) |  | Hints for the member screen, computed by the server. Exact conditions: algorithms A-18. The group buy is effectively open, so the member can still change quantities. |
+| can_cancel | [bool](#bool) |  | All conditions of CancelOrder hold right now. |
+| needs_pickup_choice | [bool](#bool) |  | No pickup chosen yet and it is time to choose (timing AT_ORDER, or an item arrived domestically). |
+| payment_timing | [PaymentTiming](#buygo-v1-PaymentTiming) |  |  |
+| payment_timing_changed | [bool](#bool) |  | The organizer changed the payment timing after this order was created. |
+| pickup_note | [string](#string) |  | Current note of the chosen pickup option (PK-08). Empty when none is chosen or no note. |
+
+
+
+
+
+
+<a name="buygo-v1-OrderAdjustment"></a>
+
+### OrderAdjustment
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| label | [string](#string) |  |  |
+| amount | [int64](#int64) |  | Positive adds to what the member owes, negative reduces it. Never zero. |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-OrderCostShare"></a>
+
+### OrderCostShare
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost_id | [string](#string) |  |  |
+| cost_name | [string](#string) |  |  |
+| amount | [int64](#int64) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-OrderItem"></a>
+
+### OrderItem
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| product_id | [string](#string) |  |  |
+| spec_id | [string](#string) |  |  |
+| product_name | [string](#string) |  |  |
+| spec_name | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
+| unit_price | [int64](#int64) | optional | Pinned unit price. Unset under whole-order pricing. |
+| status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
+| ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-Pickup"></a>
+
+### Pickup
+In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
+sent are cleared without error and nothing is required (PK-05).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| type | [PickupType](#buygo-v1-PickupType) |  |  |
+| recipient_name | [string](#string) |  |  |
+| recipient_phone | [string](#string) |  |  |
+| address | [string](#string) |  | Home delivery. |
+| store_brand | [string](#string) |  | Store pickup in COLLECT mode. |
+| store_name | [string](#string) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-PickupOption"></a>
 
 ### PickupOption
@@ -1223,6 +1429,41 @@ Settings a creator or manager can edit. Used by create and update.
 | ----- | ---- | ----- | ----------- |
 | method | [RoundingMethod](#buygo-v1-RoundingMethod) |  |  |
 | digit | [int32](#int32) |  | Round to 10^digit: 0 = ones, 1 = tens, 2 = hundreds. |
+
+
+
+
+
+
+<a name="buygo-v1-SaveMyOrderRequest"></a>
+
+### SaveMyOrderRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| items | [DesiredQuantity](#buygo-v1-DesiredQuantity) | repeated | Specs not listed keep their current quantity. |
+| contact | [Contact](#buygo-v1-Contact) |  |  |
+| pickup | [Pickup](#buygo-v1-Pickup) |  | Required while the order has no pickup yet and the group buy&#39;s pickup timing is AT_ORDER. |
+| notice_agreed | [bool](#bool) |  | Required while the group buy has a notice and this order has no agreement time yet (the first save, or the first save by the member after a manager created the order). |
+
+
+
+
+
+
+<a name="buygo-v1-SaveMyOrderResponse"></a>
+
+### SaveMyOrderResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  | Unset when the save removed the last item and the order was cancelled. |
+| cancelled | [bool](#bool) |  |  |
 
 
 
@@ -1473,6 +1714,26 @@ LegacyPaymentStatus tracks the payment verification state of an order.
 
 
 
+<a name="buygo-v1-OrderItemStatus"></a>
+
+### OrderItemStatus
+Fulfillment progress of one order item. Moves forward only; steps may be skipped.
+Order: UNORDERED &lt; ORDERED &lt; ARRIVED_OVERSEAS &lt; SHIPPED_OVERSEAS &lt; ARRIVED_DOMESTIC &lt; DELIVERED.
+FAILED can be entered from any state except DELIVERED and is final.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| ORDER_ITEM_STATUS_UNSPECIFIED | 0 |  |
+| ORDER_ITEM_STATUS_UNORDERED | 1 |  |
+| ORDER_ITEM_STATUS_ORDERED | 2 |  |
+| ORDER_ITEM_STATUS_ARRIVED_OVERSEAS | 3 |  |
+| ORDER_ITEM_STATUS_SHIPPED_OVERSEAS | 4 |  |
+| ORDER_ITEM_STATUS_ARRIVED_DOMESTIC | 5 |  |
+| ORDER_ITEM_STATUS_DELIVERED | 6 |  |
+| ORDER_ITEM_STATUS_FAILED | 7 |  |
+
+
+
 <a name="buygo-v1-PaymentTiming"></a>
 
 ### PaymentTiming
@@ -1583,6 +1844,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. Intended for AI agents. Access: Authenticated (creator or manager) |
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
 | DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
+| SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
+| GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
+| GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

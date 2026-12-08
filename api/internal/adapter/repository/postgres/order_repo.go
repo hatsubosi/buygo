@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
@@ -53,23 +56,49 @@ func (r *GroupBuyRepository) GetOrderForAmounts(ctx context.Context, orderID str
 
 func getOrder(db *gorm.DB, orderID string) (*groupbuy.Order, error) {
 	var m model.Order
-	err := db.Preload("Items", func(q *gorm.DB) *gorm.DB { return q.Order("ordered_at, id") }).
-		First(&m, "id = ?", orderID).Error
+	err := withOrderDetails(db).First(&m, "id = ?", orderID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, domainerr.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	var payments []*model.Payment
-	if err := db.Where("order_id = ?", orderID).Order("created_at, id").Find(&payments).Error; err != nil {
+	orders, err := withPayments(db, []*model.Order{&m})
+	if err != nil {
 		return nil, err
 	}
-	o := m.ToDomain()
+	return orders[0], nil
+}
+
+// withOrderDetails preloads an order's items (by ordered_at, then id) and user.
+func withOrderDetails(db *gorm.DB) *gorm.DB {
+	return db.Preload("User").Preload("Items", func(q *gorm.DB) *gorm.DB { return q.Order("ordered_at, id") })
+}
+
+// withPayments maps the orders to the domain and loads their payment
+// records, by created_at then id.
+func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error) {
+	out := make([]*groupbuy.Order, 0, len(models))
+	if len(models) == 0 {
+		return out, nil
+	}
+	ids := make([]string, len(models))
+	byID := make(map[string]*groupbuy.Order, len(models))
+	for i, m := range models {
+		ids[i] = m.ID
+		o := m.ToDomain()
+		byID[m.ID] = o
+		out = append(out, o)
+	}
+	var payments []*model.Payment
+	if err := db.Where("order_id IN ?", ids).Order("created_at, id").Find(&payments).Error; err != nil {
+		return nil, err
+	}
 	for _, p := range payments {
+		o := byID[*p.OrderID]
 		o.Payments = append(o.Payments, p.ToDomain())
 	}
-	return o, nil
+	return out, nil
 }
 
 // orderTotalsSQL sums, per order of a group buy, what
@@ -131,4 +160,221 @@ func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID str
 		}
 	}
 	return gb.ToDomain().Pricing(), out, nil
+}
+
+// GetUserOrder loads userID's order in the group buy and the group buy from
+// one snapshot; the order is nil when there is none.
+func (r *GroupBuyRepository) GetUserOrder(ctx context.Context, groupBuyID, userID string) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
+	var o *groupbuy.Order
+	var gb *groupbuy.GroupBuy
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		var err error
+		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
+		var ids []string
+		if err := tx.Raw(`SELECT id FROM orders WHERE group_buy_id = ? AND user_id = ?`, groupBuyID, userID).Scan(&ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		o, err = getOrder(tx, ids[0])
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return o, gb, nil
+}
+
+// ListUserOrders loads every order of userID with its group buy, from one
+// snapshot.
+func (r *GroupBuyRepository) ListUserOrders(ctx context.Context, userID string) ([]*groupbuy.Order, map[string]*groupbuy.GroupBuy, error) {
+	var orders []*groupbuy.Order
+	gbs := make(map[string]*groupbuy.GroupBuy)
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		var models []*model.Order
+		if err := withOrderDetails(tx).Where("user_id = ?", userID).Order("created_at DESC, id").Find(&models).Error; err != nil {
+			return err
+		}
+		var err error
+		if orders, err = withPayments(tx, models); err != nil {
+			return err
+		}
+		for _, o := range orders {
+			if gbs[o.GroupBuyID] != nil {
+				continue
+			}
+			if gbs[o.GroupBuyID], err = getGroupBuy(tx, o.GroupBuyID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return orders, gbs, nil
+}
+
+// lockSpecsSQL locks the requested specs that belong to the group buy, by
+// ID (algorithms.md: specs before orders, each kind by ID).
+const lockSpecsSQL = `
+SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final
+FROM product_specs s JOIN products p ON p.id = s.product_id
+WHERE s.id IN ? AND p.group_buy_id = ?
+ORDER BY s.id
+FOR UPDATE OF s`
+
+// SaveOrder runs a member's order save; see groupbuy.Repository.
+func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
+	prepare func(gb *groupbuy.GroupBuy) (*groupbuy.Order, error),
+	change func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error),
+) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
+	var stored *groupbuy.Order
+	var gb *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, groupBuyID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var err error
+		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
+		row, err := prepare(gb)
+		if err != nil {
+			return err
+		}
+
+		specs := make(map[string]*groupbuy.LockedSpec, len(specIDs))
+		if len(specIDs) > 0 {
+			var rows []*groupbuy.LockedSpec
+			if err := tx.Raw(lockSpecsSQL, specIDs, groupBuyID).Scan(&rows).Error; err != nil {
+				return err
+			}
+			for _, s := range rows {
+				specs[s.ID] = s
+			}
+			for _, id := range specIDs {
+				if specs[id] == nil {
+					return domainerr.ErrNotFound
+				}
+			}
+		}
+
+		m := model.FromDomainOrder(row)
+		m.Items = nil
+		res := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "group_buy_id"}, {Name: "user_id"}},
+			DoNothing: true,
+		}).Omit("User", "Items").Create(m)
+		if res.Error != nil {
+			return res.Error
+		}
+		isNew := res.RowsAffected == 1
+		var ids []string
+		if err := tx.Raw(`SELECT id FROM orders WHERE group_buy_id = ? AND user_id = ? FOR UPDATE`, groupBuyID, userID).Scan(&ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return conflict()
+		}
+		o, err := getOrder(tx, ids[0])
+		if err != nil {
+			return err
+		}
+
+		w, err := change(orderTx{tx: tx}, gb, specs, o, isNew)
+		if err != nil {
+			return err
+		}
+		if w.Delete {
+			return tx.Exec(`DELETE FROM orders WHERE id = ?`, o.ID).Error
+		}
+		if err := writeOrder(tx, o.ID, w); err != nil {
+			return err
+		}
+		if stored, err = getOrder(tx, o.ID); err != nil {
+			return err
+		}
+		// Products and prices may have changed after the first read, before
+		// the spec locks; the response is computed from what holds now.
+		gb, err = getGroupBuy(tx, groupBuyID)
+		return err
+	})
+	if err != nil {
+		return nil, nil, txError(err)
+	}
+	return stored, gb, nil
+}
+
+// writeOrder writes w's order fields, item changes and new items.
+func writeOrder(tx *gorm.DB, orderID string, w *groupbuy.OrderWrite) error {
+	m := model.FromDomainOrder(w.Order)
+	if err := tx.Model(&model.Order{ID: orderID}).
+		Select("contact_platform", "contact_handle", "note", "pickup_type", "shipping_fee",
+			"recipient_name", "recipient_phone", "address", "store_brand", "store_name",
+			"notice_agreed_at", "updated_at").
+		Updates(m).Error; err != nil {
+		return err
+	}
+	for _, c := range w.Changes {
+		var res *gorm.DB
+		if c.Quantity == 0 {
+			res = tx.Exec(`DELETE FROM order_items WHERE id = ? AND order_id = ? AND status = 'unordered'`, c.ID, orderID)
+		} else {
+			res = tx.Exec(`UPDATE order_items SET quantity = ? WHERE id = ? AND order_id = ? AND status = 'unordered'`, c.Quantity, c.ID, orderID)
+		}
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return conflict()
+		}
+	}
+	for _, it := range w.Insert {
+		if err := tx.Create(model.FromDomainOrderItem(it)).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func conflict() error {
+	return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, "資料剛被別人改過，請重新整理後再試一次")
+}
+
+type orderTx struct{ tx *gorm.DB }
+
+func (o orderTx) UsedQuantity(specID string) (int, error) {
+	var n int64
+	err := o.tx.Raw(`SELECT COALESCE(sum(quantity), 0) FROM order_items WHERE spec_id = ? AND status <> 'failed'`, specID).Scan(&n).Error
+	return int(n), err
+}
+
+// PostgreSQL error codes a transaction may end with under concurrency.
+const (
+	pgDeadlockDetected     = "40P01"
+	pgSerializationFailure = "40001"
+)
+
+// txError turns what concurrency does to a transaction into domain errors:
+// a deadlock or serialization failure is a conflict to retry (A-17), a
+// foreign key pointing at a row deleted meanwhile a failed precondition.
+func txError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case pgDeadlockDetected, pgSerializationFailure:
+			return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, "資料剛被別人改過，請重新整理後再試一次")
+		case pgForeignKeyViolation:
+			return fmt.Errorf("%w: 相關的資料已被刪除", domainerr.ErrFailedPrecondition)
+		}
+	}
+	return err
 }

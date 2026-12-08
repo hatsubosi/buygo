@@ -1,0 +1,181 @@
+package handler
+
+import (
+	"context"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
+	"github.com/hatsubosi/buygo/api/internal/service"
+)
+
+func (h *GroupBuyHandler) SaveMyOrder(ctx context.Context, req *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error) {
+	m := req.Msg
+	if err := checkID(m.GroupBuyId); err != nil {
+		return nil, err
+	}
+	in := service.SaveMyOrderInput{GroupBuyID: m.GroupBuyId, NoticeAgreed: m.NoticeAgreed}
+	for _, it := range m.Items {
+		if err := checkID(it.SpecId); err != nil {
+			return nil, err
+		}
+		in.Items = append(in.Items, service.DesiredQuantity{SpecID: it.SpecId, Quantity: int(it.Quantity)})
+	}
+	if c := m.Contact; c != nil {
+		platform, _ := fromProtoContactPlatform(c.Platform)
+		in.Contact = service.ContactInput{Platform: platform, Handle: c.Handle, Note: c.Note}
+	}
+	if p := m.Pickup; p != nil {
+		in.Pickup = &service.PickupInput{
+			Type: groupbuy.PickupType(p.Type), RecipientName: p.RecipientName, RecipientPhone: p.RecipientPhone,
+			Address: p.Address, StoreBrand: p.StoreBrand, StoreName: p.StoreName,
+		}
+	}
+	v, cancelled, err := h.svc.SaveMyOrder(ctx, in)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.SaveMyOrderResponse{Order: toProtoOrder(v), Cancelled: cancelled}), nil
+}
+
+func (h *GroupBuyHandler) GetMyGroupBuyOrder(ctx context.Context, req *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.GetMyGroupBuyOrder(ctx, req.Msg.GroupBuyId)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.GetMyGroupBuyOrderResponse{Order: toProtoOrder(v)}), nil
+}
+
+func (h *GroupBuyHandler) GetMyOrders(ctx context.Context, req *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
+	limit, offset := pageOf(req.Msg.Page)
+	views, total, err := h.svc.GetMyOrders(ctx, limit, offset)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]*v1.Order, 0, len(views))
+	for _, v := range views {
+		out = append(out, toProtoOrder(v))
+	}
+	return connect.NewResponse(&v1.GetMyOrdersResponse{Orders: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
+}
+
+// toProtoOrder maps an order view; nil stays nil.
+func toProtoOrder(v *service.OrderView) *v1.Order {
+	if v == nil {
+		return nil
+	}
+	o := v.Order
+	platform, _ := toProtoContactPlatform(o.ContactPlatform)
+	out := &v1.Order{
+		Id:                   o.ID,
+		GroupBuyId:           o.GroupBuyID,
+		GroupBuyTitle:        v.GroupBuy.Title,
+		User:                 toProtoUserRef(o.User),
+		Contact:              &v1.Contact{Platform: platform, Handle: o.ContactHandle, Note: o.Note},
+		ShippingFee:          o.ShippingFee,
+		PickupExternalUrl:    v.PickupExternalURL,
+		GoodsAmount:          v.Amounts.Goods,
+		Summary:              toProtoPaymentSummary(v.Amounts.Summary),
+		CreatedAt:            timestamppb.New(o.CreatedAt),
+		CanEditItems:         v.CanEditItems,
+		CanCancel:            v.CanCancel,
+		NeedsPickupChoice:    v.NeedsPickupChoice,
+		PaymentTiming:        v1.PaymentTiming(v.GroupBuy.PaymentTiming),
+		PaymentTimingChanged: v.PaymentTimingChanged,
+		PickupNote:           v.PickupNote,
+	}
+	if o.PickupType != groupbuy.PickupTypeUnspecified {
+		out.Pickup = &v1.Pickup{
+			Type: v1.PickupType(o.PickupType), RecipientName: o.RecipientName, RecipientPhone: o.RecipientPhone,
+			Address: o.Address, StoreBrand: o.StoreBrand, StoreName: o.StoreName,
+		}
+	}
+	if o.PickupExternalDoneAt != nil {
+		out.PickupExternalDoneAt = timestamppb.New(*o.PickupExternalDoneAt)
+	}
+	if o.NoticeAgreedAt != nil {
+		out.NoticeAgreedAt = timestamppb.New(*o.NoticeAgreedAt)
+	}
+	for _, it := range o.Items {
+		product, spec := v.ItemNames(it)
+		out.Items = append(out.Items, &v1.OrderItem{
+			Id: it.ID, ProductId: it.ProductID, SpecId: it.SpecID, ProductName: product, SpecName: spec,
+			Quantity: safeIntToInt32(it.Quantity), UnitPrice: it.UnitPrice,
+			Status: toProtoOrderItemStatus(it.Status), OrderedAt: timestamppb.New(it.OrderedAt),
+		})
+	}
+	for _, p := range o.Payments {
+		out.Payments = append(out.Payments, toProtoPayment(p, o.UserID))
+	}
+	return out
+}
+
+func toProtoPaymentSummary(s payment.Summary) *v1.PaymentSummary {
+	return &v1.PaymentSummary{
+		Payable: s.Payable, ConfirmedAmount: s.Confirmed, PendingAmount: s.Pending,
+		Difference: s.Difference, Status: v1.PaymentStatus(s.Status),
+	}
+}
+
+// toProtoPayment maps a payment record of an order or registration owned
+// by ownerID.
+func toProtoPayment(p *payment.Record, ownerID string) *v1.Payment {
+	out := &v1.Payment{
+		Id:                p.ID,
+		Method:            toProtoPaymentMethod(p.Method),
+		AccountLast5:      p.AccountLast5,
+		Amount:            p.Amount,
+		PaidAt:            timestamppb.New(p.PaidAt),
+		Status:            toProtoPaymentRecordStatus(p.Status),
+		RejectReason:      p.RejectReason,
+		RecordedByManager: p.RecordedBy != ownerID,
+		CreatedAt:         timestamppb.New(p.CreatedAt),
+	}
+	if p.ConfirmedAt != nil {
+		out.ConfirmedAt = timestamppb.New(*p.ConfirmedAt)
+	}
+	return out
+}
+
+func toProtoPaymentMethod(m payment.Method) v1.PaymentMethod {
+	switch m {
+	case payment.MethodCash:
+		return v1.PaymentMethod_PAYMENT_METHOD_CASH
+	case payment.MethodTransfer:
+		return v1.PaymentMethod_PAYMENT_METHOD_TRANSFER
+	}
+	return v1.PaymentMethod_PAYMENT_METHOD_UNSPECIFIED
+}
+
+func toProtoPaymentRecordStatus(s payment.RecordStatus) v1.PaymentRecordStatus {
+	switch s {
+	case payment.RecordPending:
+		return v1.PaymentRecordStatus_PAYMENT_RECORD_STATUS_PENDING
+	case payment.RecordConfirmed:
+		return v1.PaymentRecordStatus_PAYMENT_RECORD_STATUS_CONFIRMED
+	case payment.RecordRejected:
+		return v1.PaymentRecordStatus_PAYMENT_RECORD_STATUS_REJECTED
+	}
+	return v1.PaymentRecordStatus_PAYMENT_RECORD_STATUS_UNSPECIFIED
+}
+
+// orderItemStatuses pairs the stored item status with the API enum.
+var orderItemStatuses = map[groupbuy.OrderItemStatus]v1.OrderItemStatus{
+	groupbuy.OrderItemStatusUnordered:       v1.OrderItemStatus_ORDER_ITEM_STATUS_UNORDERED,
+	groupbuy.OrderItemStatusOrdered:         v1.OrderItemStatus_ORDER_ITEM_STATUS_ORDERED,
+	groupbuy.OrderItemStatusArrivedOverseas: v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_OVERSEAS,
+	groupbuy.OrderItemStatusShippedOverseas: v1.OrderItemStatus_ORDER_ITEM_STATUS_SHIPPED_OVERSEAS,
+	groupbuy.OrderItemStatusArrivedDomestic: v1.OrderItemStatus_ORDER_ITEM_STATUS_ARRIVED_DOMESTIC,
+	groupbuy.OrderItemStatusDelivered:       v1.OrderItemStatus_ORDER_ITEM_STATUS_DELIVERED,
+	groupbuy.OrderItemStatusFailed:          v1.OrderItemStatus_ORDER_ITEM_STATUS_FAILED,
+}
+
+func toProtoOrderItemStatus(s groupbuy.OrderItemStatus) v1.OrderItemStatus {
+	return orderItemStatuses[s]
+}

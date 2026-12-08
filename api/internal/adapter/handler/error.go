@@ -17,8 +17,12 @@ func mapError(err error) error {
 		return nil
 	}
 	cerr := mapCode(err)
-	if reason, ok := domainerr.ReasonOf(err); ok {
-		if d, derr := connect.NewErrorDetail(&v1.ErrorDetail{Reason: reason}); derr == nil {
+	if detail, ok := domainerr.DetailOf(err); ok {
+		if d, derr := connect.NewErrorDetail(&v1.ErrorDetail{
+			Reason:    detail.Reason,
+			SpecId:    detail.SpecID,
+			Remaining: int32(detail.Remaining),
+		}); derr == nil {
 			cerr.AddDetail(d)
 		}
 	}
@@ -63,6 +67,10 @@ func mapCode(err error) *connect.Error {
 	// Limits
 	case errors.Is(err, service.ErrResourceExhausted):
 		return connect.NewError(connect.CodeResourceExhausted, err)
+
+	// Concurrency
+	case errors.Is(err, service.ErrAborted):
+		return connect.NewError(connect.CodeAborted, err)
 
 	// Dependencies
 	case errors.Is(err, service.ErrUnavailable):

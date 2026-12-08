@@ -9,6 +9,20 @@ import "buygo/v1/common.proto";
 
 // --- Enums ---
 
+// Fulfillment progress of one order item. Moves forward only; steps may be skipped.
+// Order: UNORDERED < ORDERED < ARRIVED_OVERSEAS < SHIPPED_OVERSEAS < ARRIVED_DOMESTIC < DELIVERED.
+// FAILED can be entered from any state except DELIVERED and is final.
+enum OrderItemStatus {
+  ORDER_ITEM_STATUS_UNSPECIFIED = 0;
+  ORDER_ITEM_STATUS_UNORDERED = 1;
+  ORDER_ITEM_STATUS_ORDERED = 2;
+  ORDER_ITEM_STATUS_ARRIVED_OVERSEAS = 3;
+  ORDER_ITEM_STATUS_SHIPPED_OVERSEAS = 4;
+  ORDER_ITEM_STATUS_ARRIVED_DOMESTIC = 5;
+  ORDER_ITEM_STATUS_DELIVERED = 6;
+  ORDER_ITEM_STATUS_FAILED = 7;
+}
+
 // LegacyPaymentStatus tracks the payment verification state of an order.
 enum LegacyPaymentStatus {
   LEGACY_PAYMENT_STATUS_UNSPECIFIED = 0;
@@ -162,6 +176,21 @@ service GroupBuyService {
   // DeleteProduct deletes a product that no order item references.
   // Access: Authenticated (creator or manager)
   rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
+
+  // --- My order ---
+
+  // SaveMyOrder creates or changes the caller's single order in a group buy.
+  // Send the total quantity wanted per spec; the server works out what to add or remove.
+  // Access: Authenticated
+  rpc SaveMyOrder(SaveMyOrderRequest) returns (SaveMyOrderResponse);
+
+  // GetMyGroupBuyOrder returns the caller's order in one group buy, if any.
+  // Access: Authenticated
+  rpc GetMyGroupBuyOrder(GetMyGroupBuyOrderRequest) returns (GetMyGroupBuyOrderResponse);
+
+  // GetMyOrders lists the caller's orders across group buys.
+  // Access: Authenticated
+  rpc GetMyOrders(GetMyOrdersRequest) returns (GetMyOrdersResponse);
 
   // --- Templates ---
 
@@ -540,6 +569,127 @@ message DeleteProductRequest {
 }
 
 message DeleteProductResponse {}
+
+// ───────────── Order messages ─────────────
+
+message OrderItem {
+  string id = 1;
+  string product_id = 2;
+  string spec_id = 3;
+  string product_name = 4;
+  string spec_name = 5;
+  int32 quantity = 6;
+  // Pinned unit price. Unset under whole-order pricing.
+  optional int64 unit_price = 7;
+  OrderItemStatus status = 8;
+  google.protobuf.Timestamp ordered_at = 9;
+}
+
+// In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
+// sent are cleared without error and nothing is required (PK-05).
+message Pickup {
+  PickupType type = 1;
+  string recipient_name = 2;
+  string recipient_phone = 3;
+  // Home delivery.
+  string address = 4;
+  // Store pickup in COLLECT mode.
+  string store_brand = 5;
+  string store_name = 6;
+}
+
+message OrderAdjustment {
+  string id = 1;
+  string label = 2;
+  // Positive adds to what the member owes, negative reduces it. Never zero.
+  int64 amount = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message OrderCostShare {
+  string cost_id = 1;
+  string cost_name = 2;
+  int64 amount = 3;
+}
+
+message Order {
+  string id = 1;
+  string group_buy_id = 2;
+  string group_buy_title = 3;
+  UserRef user = 4;
+  Contact contact = 5;
+  // Unset until the member chooses.
+  Pickup pickup = 6;
+  int64 shipping_fee = 7;
+  // The convenience-store link that applies to this order: the individual one if set,
+  // otherwise the group-wide one. Empty when none is available yet.
+  string pickup_external_url = 8;
+  google.protobuf.Timestamp pickup_external_done_at = 9;
+  repeated OrderItem items = 10;
+  repeated OrderAdjustment adjustments = 11;
+  repeated OrderCostShare cost_shares = 12;
+  repeated Payment payments = 13;
+  // Goods subtotal over non-failed items.
+  int64 goods_amount = 14;
+  PaymentSummary summary = 15;
+  google.protobuf.Timestamp notice_agreed_at = 16;
+  google.protobuf.Timestamp created_at = 17;
+  // Hints for the member screen, computed by the server. Exact conditions: algorithms A-18.
+  // The group buy is effectively open, so the member can still change quantities.
+  bool can_edit_items = 18;
+  // All conditions of CancelOrder hold right now.
+  bool can_cancel = 19;
+  // No pickup chosen yet and it is time to choose (timing AT_ORDER, or an item arrived domestically).
+  bool needs_pickup_choice = 20;
+  PaymentTiming payment_timing = 21;
+  // The organizer changed the payment timing after this order was created.
+  bool payment_timing_changed = 22;
+  // Current note of the chosen pickup option (PK-08). Empty when none is chosen or no note.
+  string pickup_note = 23;
+}
+
+message DesiredQuantity {
+  string spec_id = 1;
+  // Total non-failed quantity the member wants for this spec, including items already ordered.
+  int32 quantity = 2;
+}
+
+message SaveMyOrderRequest {
+  string group_buy_id = 1;
+  // Specs not listed keep their current quantity.
+  repeated DesiredQuantity items = 2;
+  Contact contact = 3;
+  // Required while the order has no pickup yet and the group buy's pickup timing is AT_ORDER.
+  Pickup pickup = 4;
+  // Required while the group buy has a notice and this order has no agreement time yet
+  // (the first save, or the first save by the member after a manager created the order).
+  bool notice_agreed = 5;
+}
+
+message SaveMyOrderResponse {
+  // Unset when the save removed the last item and the order was cancelled.
+  Order order = 1;
+  bool cancelled = 2;
+}
+
+message GetMyGroupBuyOrderRequest {
+  string group_buy_id = 1;
+}
+
+message GetMyGroupBuyOrderResponse {
+  // Unset when the caller has no order here.
+  Order order = 1;
+}
+
+message GetMyOrdersRequest {
+  Page page = 1;
+}
+
+message GetMyOrdersResponse {
+  // Orders with something to act on (the conditions of GetMyTodos) first, then newest first.
+  repeated Order orders = 1;
+  PageInfo page_info = 2;
+}
 
 // --- Template messages ---
 

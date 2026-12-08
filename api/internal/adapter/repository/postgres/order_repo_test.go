@@ -126,3 +126,41 @@ func TestGroupBuyRepository_OrderAmountReads(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+// A change aimed at an item that is no longer unordered (a manager moved it
+// between the read and the write) touches no row: the save is Aborted with
+// CONFLICT and nothing is written.
+func TestGroupBuyRepository_SaveOrderChangeOnLockedItemConflicts(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewGroupBuyRepository(db)
+	ctx := context.Background()
+	seedUser(t, db, testid.ID("u1"), "User 1", "u1@test.com")
+	seedGroupBuy(t, repo, ctx, "gb1", testid.ID("u1"))
+	gbID, spec := testid.ID("gb1"), testid.ID("gb1-spec")
+	orderrow.Insert(t, db, testid.ID("o1"), gbID, testid.ID("u1"),
+		orderrow.Line{ProductID: testid.ID("gb1-prod"), SpecID: spec, Quantity: 2, Status: groupbuy.OrderItemStatusOrdered})
+
+	for _, qty := range []int{0, 1} {
+		_, _, err := repo.SaveOrder(ctx, gbID, testid.ID("u1"), []string{spec},
+			func(*groupbuy.GroupBuy) (*groupbuy.Order, error) {
+				// CHECK constraints apply before ON CONFLICT DO NOTHING does.
+				return &groupbuy.Order{ID: testid.ID("o-new"), GroupBuyID: gbID, UserID: testid.ID("u1"),
+					ContactPlatform: "line", ContactHandle: "h", CreatedAt: orderrow.DefaultTime, UpdatedAt: orderrow.DefaultTime}, nil
+			},
+			func(_ groupbuy.OrderTx, _ *groupbuy.GroupBuy, _ map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error) {
+				require.False(t, isNew)
+				require.Len(t, o.Items, 1)
+				o.Note = "changed"
+				return &groupbuy.OrderWrite{Order: o, Changes: []groupbuy.ItemChange{{ID: o.Items[0].ID, Quantity: qty}}}, nil
+			})
+		require.ErrorIs(t, err, domainerr.ErrAborted, "quantity %d", qty)
+		reason, _ := domainerr.ReasonOf(err)
+		assert.Equal(t, domainerr.ReasonConflict, reason)
+	}
+	var note string
+	var qty int
+	require.NoError(t, db.Raw(`SELECT COALESCE(note, '') FROM orders WHERE id = ?`, testid.ID("o1")).Scan(&note).Error)
+	require.NoError(t, db.Raw(`SELECT quantity FROM order_items WHERE order_id = ?`, testid.ID("o1")).Scan(&qty).Error)
+	assert.Empty(t, note, "the order write rolled back")
+	assert.Equal(t, 2, qty)
+}

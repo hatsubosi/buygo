@@ -18,6 +18,7 @@ var (
 	ErrInvalidArgument       = domainerr.ErrInvalidArgument
 	ErrResourceExhausted     = domainerr.ErrResourceExhausted
 	ErrUnavailable           = domainerr.ErrUnavailable
+	ErrAborted               = domainerr.ErrAborted
 	ErrNotActive             = domainerr.ErrNotActive
 	ErrDeadlinePassed        = domainerr.ErrDeadlinePassed
 	ErrAlreadyRegistered     = domainerr.ErrAlreadyRegistered

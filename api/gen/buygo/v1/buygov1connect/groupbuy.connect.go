@@ -84,6 +84,15 @@ const (
 	// GroupBuyServiceDeleteProductProcedure is the fully-qualified name of the GroupBuyService's
 	// DeleteProduct RPC.
 	GroupBuyServiceDeleteProductProcedure = "/buygo.v1.GroupBuyService/DeleteProduct"
+	// GroupBuyServiceSaveMyOrderProcedure is the fully-qualified name of the GroupBuyService's
+	// SaveMyOrder RPC.
+	GroupBuyServiceSaveMyOrderProcedure = "/buygo.v1.GroupBuyService/SaveMyOrder"
+	// GroupBuyServiceGetMyGroupBuyOrderProcedure is the fully-qualified name of the GroupBuyService's
+	// GetMyGroupBuyOrder RPC.
+	GroupBuyServiceGetMyGroupBuyOrderProcedure = "/buygo.v1.GroupBuyService/GetMyGroupBuyOrder"
+	// GroupBuyServiceGetMyOrdersProcedure is the fully-qualified name of the GroupBuyService's
+	// GetMyOrders RPC.
+	GroupBuyServiceGetMyOrdersProcedure = "/buygo.v1.GroupBuyService/GetMyOrders"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -180,6 +189,16 @@ type GroupBuyServiceClient interface {
 	// DeleteProduct deletes a product that no order item references.
 	// Access: Authenticated (creator or manager)
 	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
+	// SaveMyOrder creates or changes the caller's single order in a group buy.
+	// Send the total quantity wanted per spec; the server works out what to add or remove.
+	// Access: Authenticated
+	SaveMyOrder(context.Context, *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error)
+	// GetMyGroupBuyOrder returns the caller's order in one group buy, if any.
+	// Access: Authenticated
+	GetMyGroupBuyOrder(context.Context, *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error)
+	// GetMyOrders lists the caller's orders across group buys.
+	// Access: Authenticated
+	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -319,6 +338,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
 			connect.WithClientOptions(opts...),
 		),
+		saveMyOrder: connect.NewClient[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse](
+			httpClient,
+			baseURL+GroupBuyServiceSaveMyOrderProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("SaveMyOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyGroupBuyOrder: connect.NewClient[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetMyGroupBuyOrderProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetMyGroupBuyOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyOrders: connect.NewClient[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetMyOrdersProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetMyOrders")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -389,6 +426,9 @@ type groupBuyServiceClient struct {
 	batchAddProducts           *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
 	updateProduct              *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
 	deleteProduct              *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
+	saveMyOrder                *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
+	getMyGroupBuyOrder         *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
+	getMyOrders                *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -482,6 +522,21 @@ func (c *groupBuyServiceClient) UpdateProduct(ctx context.Context, req *connect.
 // DeleteProduct calls buygo.v1.GroupBuyService.DeleteProduct.
 func (c *groupBuyServiceClient) DeleteProduct(ctx context.Context, req *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
 	return c.deleteProduct.CallUnary(ctx, req)
+}
+
+// SaveMyOrder calls buygo.v1.GroupBuyService.SaveMyOrder.
+func (c *groupBuyServiceClient) SaveMyOrder(ctx context.Context, req *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error) {
+	return c.saveMyOrder.CallUnary(ctx, req)
+}
+
+// GetMyGroupBuyOrder calls buygo.v1.GroupBuyService.GetMyGroupBuyOrder.
+func (c *groupBuyServiceClient) GetMyGroupBuyOrder(ctx context.Context, req *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
+	return c.getMyGroupBuyOrder.CallUnary(ctx, req)
+}
+
+// GetMyOrders calls buygo.v1.GroupBuyService.GetMyOrders.
+func (c *groupBuyServiceClient) GetMyOrders(ctx context.Context, req *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
+	return c.getMyOrders.CallUnary(ctx, req)
 }
 
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
@@ -594,6 +649,16 @@ type GroupBuyServiceHandler interface {
 	// DeleteProduct deletes a product that no order item references.
 	// Access: Authenticated (creator or manager)
 	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
+	// SaveMyOrder creates or changes the caller's single order in a group buy.
+	// Send the total quantity wanted per spec; the server works out what to add or remove.
+	// Access: Authenticated
+	SaveMyOrder(context.Context, *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error)
+	// GetMyGroupBuyOrder returns the caller's order in one group buy, if any.
+	// Access: Authenticated
+	GetMyGroupBuyOrder(context.Context, *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error)
+	// GetMyOrders lists the caller's orders across group buys.
+	// Access: Authenticated
+	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -729,6 +794,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceSaveMyOrderHandler := connect.NewUnaryHandler(
+		GroupBuyServiceSaveMyOrderProcedure,
+		svc.SaveMyOrder,
+		connect.WithSchema(groupBuyServiceMethods.ByName("SaveMyOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceGetMyGroupBuyOrderHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetMyGroupBuyOrderProcedure,
+		svc.GetMyGroupBuyOrder,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetMyGroupBuyOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceGetMyOrdersHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetMyOrdersProcedure,
+		svc.GetMyOrders,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetMyOrders")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -813,6 +896,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteProductProcedure:
 			groupBuyServiceDeleteProductHandler.ServeHTTP(w, r)
+		case GroupBuyServiceSaveMyOrderProcedure:
+			groupBuyServiceSaveMyOrderHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetMyGroupBuyOrderProcedure:
+			groupBuyServiceGetMyGroupBuyOrderHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetMyOrdersProcedure:
+			groupBuyServiceGetMyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -904,6 +993,18 @@ func (UnimplementedGroupBuyServiceHandler) UpdateProduct(context.Context, *conne
 
 func (UnimplementedGroupBuyServiceHandler) DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteProduct is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) SaveMyOrder(context.Context, *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.SaveMyOrder is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) GetMyGroupBuyOrder(context.Context, *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetMyGroupBuyOrder is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetMyOrders is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {

@@ -97,6 +97,7 @@ type Order struct {
 	ID                   string `gorm:"primaryKey"`
 	GroupBuyID           string
 	UserID               string
+	User                 *User `gorm:"foreignKey:UserID"`
 	ContactPlatform      string
 	ContactHandle        string
 	Note                 *string
@@ -491,6 +492,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 		ID:                   o.ID,
 		GroupBuyID:           o.GroupBuyID,
 		UserID:               o.UserID,
+		User:                 o.User.ToDomainValid(),
 		ContactPlatform:      o.ContactPlatform,
 		ContactHandle:        o.ContactHandle,
 		Note:                 fromNullable(o.Note),
@@ -510,13 +512,18 @@ func (o *Order) ToDomain() *groupbuy.Order {
 	}
 }
 
+// FromDomainOrderItem maps an order item to an order_items row.
+func FromDomainOrderItem(i *groupbuy.OrderItem) *OrderItem {
+	return &OrderItem{
+		ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
+		UnitPrice: i.UnitPrice, Status: string(i.Status), OrderedAt: i.OrderedAt,
+	}
+}
+
 func FromDomainOrder(o *groupbuy.Order) *Order {
 	var items []*OrderItem
 	for _, i := range o.Items {
-		items = append(items, &OrderItem{
-			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
-			UnitPrice: i.UnitPrice, Status: string(i.Status), OrderedAt: i.OrderedAt,
-		})
+		items = append(items, FromDomainOrderItem(i))
 	}
 	var pickup *string
 	if o.PickupType != groupbuy.PickupTypeUnspecified {

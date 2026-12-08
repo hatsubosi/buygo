@@ -45,6 +45,11 @@ var (
 	// count (A-16b); wrap it with the message the user sees.
 	ErrResourceExhausted = errors.New("resource exhausted")
 
+	// ErrAborted is a write that found the data changed underneath it (a
+	// conditional UPDATE or DELETE that hit no row, a deadlock, a
+	// serialization failure); safe to retry once (A-17).
+	ErrAborted = errors.New("aborted")
+
 	// ErrUnavailable is a service the request needs not answering, such as
 	// image storage; wrap it with the message the user sees and log the cause.
 	ErrUnavailable = errors.New("unavailable")

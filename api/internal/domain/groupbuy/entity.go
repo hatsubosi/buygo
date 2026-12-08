@@ -299,6 +299,7 @@ type Order struct {
 	ID                   string
 	GroupBuyID           string
 	UserID               string
+	User                 *user.User // loaded with the order where shown
 	ContactPlatform      string
 	ContactHandle        string
 	Note                 string
@@ -398,6 +399,29 @@ type Repository interface {
 	// GetOrder loads an order with its items (by ordered_at) and its payment
 	// records (by created_at). domainerr.ErrNotFound if it does not exist.
 	GetOrder(ctx context.Context, orderID string) (*Order, error)
+	// SaveOrder runs a member's order save in one transaction, in the lock
+	// order of algorithms.md: the group buy row FOR SHARE (loaded and passed
+	// to prepare, which checks it and returns the order row to create if
+	// userID has none); then the specs in specIDs FOR UPDATE by ID, each of
+	// which must belong to the group buy (else domainerr.ErrNotFound); then
+	// INSERT ... ON CONFLICT DO NOTHING of that order row and the caller's
+	// order row FOR UPDATE, loaded with its items and payments. change gets
+	// all of it, whether the order was just created, and returns what to
+	// write. It returns the order as stored (nil when deleted) and the group
+	// buy; on any error nothing is written. A conditional write that hits no
+	// row, a deadlock or a serialization failure is domainerr.ErrAborted.
+	SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
+		prepare func(gb *GroupBuy) (*Order, error),
+		change func(tx OrderTx, gb *GroupBuy, specs map[string]*LockedSpec, o *Order, isNew bool) (*OrderWrite, error),
+	) (*Order, *GroupBuy, error)
+	// GetUserOrder loads userID's order in the group buy (as GetOrder does,
+	// with its user) and the group buy (as GetByID does) from one snapshot.
+	// The order is nil when there is none; domainerr.ErrNotFound when the
+	// group buy does not exist.
+	GetUserOrder(ctx context.Context, groupBuyID, userID string) (*Order, *GroupBuy, error)
+	// ListUserOrders loads every order of userID, with items, payments and
+	// user, and the group buys they belong to (keyed by ID), from one snapshot.
+	ListUserOrders(ctx context.Context, userID string) ([]*Order, map[string]*GroupBuy, error)
 	// GetOrderForAmounts loads the order as GetOrder does and its group buy
 	// as GetByID does, both from one snapshot.
 	GetOrderForAmounts(ctx context.Context, orderID string) (*Order, *GroupBuy, error)
@@ -480,4 +504,33 @@ type Repository interface {
 	// manager of any group buy or event (the same answer as
 	// user.ManagementRepository).
 	ManagesAnything(ctx context.Context, userID string) (bool, error)
+}
+
+// LockedSpec is a spec row as SaveOrder read it after locking it: the
+// values the quantity checks and the pinned price use.
+type LockedSpec struct {
+	ID             string
+	ProductID      string
+	MaxQuantity    *int
+	PerPersonLimit *int
+	PriceFinal     int64
+}
+
+// OrderTx answers what an order save needs to know inside its transaction,
+// after the specs are locked.
+type OrderTx interface {
+	// UsedQuantity sums the non-failed quantity of the spec over every
+	// order (A-4).
+	UsedQuantity(specID string) (int, error)
+}
+
+// OrderWrite is what SaveOrder writes: the order row's fields from Order
+// (contact, note, pickup, shipping fee, notice agreement, updated_at), the
+// new items, and changes to unordered items, each conditional on the item
+// still being unordered. Delete removes the whole order instead.
+type OrderWrite struct {
+	Order   *Order
+	Insert  []*OrderItem
+	Changes []ItemChange
+	Delete  bool
 }

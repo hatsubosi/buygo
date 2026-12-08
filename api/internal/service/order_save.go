@@ -1,0 +1,331 @@
+package service
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+)
+
+// DesiredQuantity is the total non-failed quantity the member wants of a
+// spec, including what is already ordered (A-3, OR-03).
+type DesiredQuantity struct {
+	SpecID   string
+	Quantity int
+}
+
+// ContactInput is how the organizer reaches the member (common Contact);
+// Platform is one of groupbuy.ContactPlatforms.
+type ContactInput struct {
+	Platform string
+	Handle   string
+	Note     string
+}
+
+// PickupInput is a pickup choice; see groupbuy.PickupInput.
+type PickupInput = groupbuy.PickupInput
+
+// SaveMyOrderInput is a SaveMyOrder request. Pickup nil means not sent.
+type SaveMyOrderInput struct {
+	GroupBuyID   string
+	Items        []DesiredQuantity
+	Contact      ContactInput
+	Pickup       *PickupInput
+	NoticeAgreed bool
+}
+
+// OrderView is an order as its owner sees it: the order with items,
+// payments and user, its group buy, and what the server computes for the
+// screen (A-5, A-6, A-18).
+type OrderView struct {
+	Order    *groupbuy.Order
+	GroupBuy *groupbuy.GroupBuy
+	Amounts  groupbuy.OrderAmounts
+
+	CanEditItems         bool
+	CanCancel            bool
+	NeedsPickupChoice    bool
+	PaymentTimingChanged bool
+	// PickupNote is the current note of the chosen pickup option (PK-08).
+	PickupNote string
+	// PickupExternalURL is the store link that applies (A-18).
+	PickupExternalURL string
+}
+
+// ItemNames returns the product and spec names of an item of the order;
+// the default spec's name is empty.
+func (v *OrderView) ItemNames(it *groupbuy.OrderItem) (product, spec string) {
+	for _, p := range v.GroupBuy.Products {
+		for _, s := range p.Specs {
+			if s.ID == it.SpecID {
+				return p.Name, s.Name
+			}
+		}
+	}
+	return "", ""
+}
+
+// orderView computes the view of o in gb at now.
+func (s *GroupBuyService) orderView(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*OrderView, error) {
+	totals, err := gb.OrderTotals(o)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	v := &OrderView{
+		Order:                o,
+		GroupBuy:             gb,
+		Amounts:              gb.Pricing().Amounts(totals),
+		CanEditItems:         gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusActive,
+		CanCancel:            gb.CancelBlocker(o, now) == nil,
+		NeedsPickupChoice:    gb.NeedsPickupChoice(o),
+		PaymentTimingChanged: gb.PaymentTimingChanged(o),
+		PickupExternalURL:    gb.StoreLink(o),
+	}
+	if opt := gb.PickupOption(o.PickupType); opt != nil {
+		v.PickupNote = opt.Note
+	}
+	return v, nil
+}
+
+// checkContact validates and trims a contact (OR-11, OR-18).
+func checkContact(c ContactInput) (ContactInput, error) {
+	c.Handle = strings.TrimSpace(c.Handle)
+	if !slices.Contains(groupbuy.ContactPlatforms, c.Platform) || c.Handle == "" {
+		return c, fmt.Errorf("%w: 請填聯絡方式（平台與帳號）", ErrInvalidArgument)
+	}
+	if err := groupbuy.CheckRunes("聯絡帳號", c.Handle, groupbuy.MaxContactHandleRunes); err != nil {
+		return c, err
+	}
+	if err := groupbuy.CheckRunes("備註", c.Note, groupbuy.MaxOrderNoteRunes); err != nil {
+		return c, err
+	}
+	return c, nil
+}
+
+// SaveMyOrder creates or changes the caller's order in the group buy
+// (algorithms.md A-3). It returns the order as stored, or cancelled when the
+// save removed the last item (OR-13).
+func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) (*OrderView, bool, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, false, ErrUnauthorized
+	}
+	contact, contactErr := checkContact(in.Contact)
+	specIDs := make([]string, 0, len(in.Items))
+	seen := make(map[string]bool, len(in.Items))
+	var inputErr error
+	for _, w := range in.Items {
+		if seen[w.SpecID] {
+			inputErr = fmt.Errorf("%w: 同一個規格出現兩次", ErrInvalidArgument)
+			break
+		}
+		seen[w.SpecID] = true
+		if w.Quantity < 0 {
+			inputErr = fmt.Errorf("%w: 數量不能小於 0", ErrInvalidArgument)
+			break
+		}
+		specIDs = append(specIDs, w.SpecID)
+	}
+	slices.Sort(specIDs)
+	wants := slices.Clone(in.Items)
+	slices.SortFunc(wants, func(a, b DesiredQuantity) int { return cmp.Compare(a.SpecID, b.SpecID) })
+
+	now := s.now()
+	var cancelled bool
+	stored, gb, err := s.repo.SaveOrder(ctx, in.GroupBuyID, c.id, specIDs,
+		func(gb *groupbuy.GroupBuy) (*groupbuy.Order, error) {
+			if !c.visible(gb) {
+				return nil, ErrNotFound
+			}
+			if gb.EffectiveStatus(now) != groupbuy.GroupBuyStatusActive {
+				return nil, domainerr.WithReason(ErrFailedPrecondition, domainerr.ReasonNotOpen, "團購目前沒有開放下單")
+			}
+			if contactErr != nil {
+				return nil, contactErr
+			}
+			if inputErr != nil {
+				return nil, inputErr
+			}
+			return &groupbuy.Order{
+				ID: uuid.NewString(), GroupBuyID: gb.ID, UserID: c.id,
+				ContactPlatform: contact.Platform, ContactHandle: contact.Handle, Note: contact.Note,
+				CreatedAt: now, UpdatedAt: now,
+			}, nil
+		},
+		func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error) {
+			if isNew && !slices.ContainsFunc(wants, func(w DesiredQuantity) bool { return w.Quantity > 0 }) {
+				return nil, fmt.Errorf("%w: 請至少選一項商品", ErrInvalidArgument)
+			}
+			if gb.NoticeText != "" && o.NoticeAgreedAt == nil {
+				if !in.NoticeAgreed {
+					return nil, domainerr.WithReason(ErrInvalidArgument, domainerr.ReasonNoticeRequired, "請先閱讀並同意注意事項")
+				}
+				o.NoticeAgreedAt = &now
+			}
+			if in.Pickup != nil && gb.PickupTiming == groupbuy.PickupTimingAtArrival {
+				return nil, fmt.Errorf("%w: 這個團購在貨到國內後才選取貨方式", ErrInvalidArgument)
+			}
+			if gb.PickupTiming == groupbuy.PickupTimingAtOrder && o.PickupType == groupbuy.PickupTypeUnspecified && in.Pickup == nil {
+				return nil, domainerr.WithReason(ErrInvalidArgument, domainerr.ReasonPickupRequired, "請選擇取貨方式")
+			}
+
+			w := &groupbuy.OrderWrite{Order: o}
+			remaining := len(o.Items)
+			for _, want := range wants {
+				spec := specs[want.SpecID]
+				mine := o.LiveItems(spec.ID)
+				cur, locked := 0, 0
+				for _, it := range mine {
+					cur += it.Quantity
+					if it.Status != groupbuy.OrderItemStatusUnordered {
+						locked += it.Quantity
+					}
+				}
+				if want.Quantity < locked {
+					return nil, domainerr.WithDetail(ErrFailedPrecondition,
+						domainerr.Detail{Reason: domainerr.ReasonBelowLocked, SpecID: spec.ID},
+						fmt.Sprintf("已經下單完成 %d 個，數量不能少於 %d", locked, locked))
+				}
+				switch delta := want.Quantity - cur; {
+				case delta > 0:
+					if spec.PerPersonLimit != nil && want.Quantity > *spec.PerPersonLimit {
+						return nil, domainerr.WithDetail(ErrResourceExhausted,
+							domainerr.Detail{Reason: domainerr.ReasonPerPersonLimit, SpecID: spec.ID},
+							fmt.Sprintf("每人最多 %d 個", *spec.PerPersonLimit))
+					}
+					if spec.MaxQuantity != nil {
+						used, err := tx.UsedQuantity(spec.ID)
+						if err != nil {
+							return nil, err
+						}
+						if used+delta > *spec.MaxQuantity {
+							left := max(*spec.MaxQuantity-used, 0)
+							return nil, domainerr.WithDetail(ErrResourceExhausted,
+								domainerr.Detail{Reason: domainerr.ReasonQuantityExceeded, SpecID: spec.ID, Remaining: left},
+								fmt.Sprintf("數量不足，只剩 %d 個", left))
+						}
+					}
+					item := &groupbuy.OrderItem{
+						ID: uuid.NewString(), OrderID: o.ID, ProductID: spec.ProductID, SpecID: spec.ID,
+						Quantity: delta, Status: groupbuy.OrderItemStatusUnordered, OrderedAt: now,
+					}
+					if gb.PricingMode != groupbuy.PricingModeWholeOrder {
+						price := spec.PriceFinal
+						item.UnitPrice = &price
+					}
+					w.Insert = append(w.Insert, item)
+					remaining++
+				case delta < 0:
+					for _, ch := range groupbuy.PlanReduction(mine, -delta) {
+						w.Changes = append(w.Changes, ch)
+						if ch.Quantity == 0 {
+							remaining--
+						}
+					}
+				}
+			}
+
+			o.ContactPlatform, o.ContactHandle, o.Note = contact.Platform, contact.Handle, contact.Note
+			if in.Pickup != nil {
+				if o.PickupType != groupbuy.PickupTypeUnspecified && o.HasDeliveredItem() {
+					return nil, fmt.Errorf("%w: 已有商品發送完成，不能再改取貨方式", ErrFailedPrecondition)
+				}
+				if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
+					return nil, err
+				}
+			}
+			o.UpdatedAt = now
+
+			if len(wants) > 0 && remaining == 0 {
+				if err := gb.CancelBlocker(o, now); err != nil {
+					return nil, err
+				}
+				cancelled = true
+				return &groupbuy.OrderWrite{Delete: true}, nil
+			}
+			return w, nil
+		})
+	if err != nil {
+		return nil, false, err
+	}
+	if cancelled {
+		return nil, true, nil
+	}
+	v, err := s.orderView(gb, stored)
+	return v, false, err
+}
+
+// GetMyGroupBuyOrder returns the caller's order in the group buy, or nil
+// when there is none. The group buy must be visible to the caller, except
+// that the owner of an order always sees it (OR-14; e.g. after archiving).
+func (s *GroupBuyService) GetMyGroupBuyOrder(ctx context.Context, groupBuyID string) (*OrderView, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, ErrUnauthorized
+	}
+	o, gb, err := s.repo.GetUserOrder(ctx, groupBuyID, c.id)
+	if err != nil {
+		return nil, err
+	}
+	if o == nil {
+		if !c.visible(gb) {
+			return nil, ErrNotFound
+		}
+		return nil, nil
+	}
+	return s.orderView(gb, o)
+}
+
+// GetMyOrders lists the caller's orders: those with something to do
+// (A-15's GetMyTodos conditions) first, then newest first, then by ID.
+func (s *GroupBuyService) GetMyOrders(ctx context.Context, limit, offset int) ([]*OrderView, int, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, 0, ErrUnauthorized
+	}
+	limit, offset = pageBounds(limit, offset)
+	orders, gbs, err := s.repo.ListUserOrders(ctx, c.id)
+	if err != nil {
+		return nil, 0, err
+	}
+	type entry struct {
+		view   *OrderView
+		action bool
+	}
+	entries := make([]entry, 0, len(orders))
+	for _, o := range orders {
+		gb := gbs[o.GroupBuyID]
+		v, err := s.orderView(gb, o)
+		if err != nil {
+			return nil, 0, err
+		}
+		entries = append(entries, entry{view: v, action: gb.NeedsAction(o, v.Amounts)})
+	}
+	slices.SortStableFunc(entries, func(a, b entry) int {
+		if a.action != b.action {
+			if a.action {
+				return -1
+			}
+			return 1
+		}
+		if c := b.view.Order.CreatedAt.Compare(a.view.Order.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.view.Order.ID, b.view.Order.ID)
+	})
+	total := len(entries)
+	start := min(offset, total)
+	end := min(start+limit, total)
+	out := make([]*OrderView, 0, end-start)
+	for _, e := range entries[start:end] {
+		out = append(out, e.view)
+	}
+	return out, total, nil
+}

@@ -3,17 +3,36 @@ package domainerr
 import "errors"
 
 // Reasons are the stable machine-readable reasons of common.proto's
-// ErrorDetail. The handler layer attaches the reason of an error to the
-// Connect error.
+// ErrorDetail (algorithms.md A-17). Each goes with one sentinel, which
+// fixes its Connect code. The handler layer attaches the detail of an
+// error to the Connect error.
 const (
-	ReasonInviteUnusable = "INVITE_UNUSABLE"
+	ReasonQuantityExceeded    = "QUANTITY_EXCEEDED"     // ErrResourceExhausted
+	ReasonPerPersonLimit      = "PER_PERSON_LIMIT"      // ErrResourceExhausted
+	ReasonBelowLocked         = "BELOW_LOCKED"          // ErrFailedPrecondition
+	ReasonNotOpen             = "NOT_OPEN"              // ErrFailedPrecondition
+	ReasonHasConfirmedPayment = "HAS_CONFIRMED_PAYMENT" // ErrFailedPrecondition
+	ReasonNoticeRequired      = "NOTICE_REQUIRED"       // ErrInvalidArgument
+	ReasonPickupRequired      = "PICKUP_REQUIRED"       // ErrInvalidArgument
+	ReasonInviteUnusable      = "INVITE_UNUSABLE"       // ErrFailedPrecondition
+	ReasonConflict            = "CONFLICT"              // ErrAborted
 )
 
-// reasonError is a sentinel error with a message and a reason.
+// Detail is what an error tells clients besides its message: common.proto's
+// ErrorDetail.
+type Detail struct {
+	Reason string
+	// SpecID is set when the error is about one spec.
+	SpecID string
+	// Remaining is how many are still available, for QUANTITY_EXCEEDED.
+	Remaining int
+}
+
+// reasonError is a sentinel error with a message and a detail.
 type reasonError struct {
 	err    error
 	msg    string
-	reason string
+	detail Detail
 }
 
 func (e *reasonError) Error() string { return e.err.Error() + ": " + e.msg }
@@ -23,14 +42,25 @@ func (e *reasonError) Unwrap() error { return e.err }
 // message the user sees and a reason clients can react to. errors.Is still
 // matches sentinel.
 func WithReason(sentinel error, reason, msg string) error {
-	return &reasonError{err: sentinel, msg: msg, reason: reason}
+	return WithDetail(sentinel, Detail{Reason: reason}, msg)
+}
+
+// WithDetail is WithReason with the whole detail.
+func WithDetail(sentinel error, d Detail, msg string) error {
+	return &reasonError{err: sentinel, msg: msg, detail: d}
 }
 
 // ReasonOf returns the reason carried by err or by an error it wraps.
 func ReasonOf(err error) (string, bool) {
+	d, ok := DetailOf(err)
+	return d.Reason, ok
+}
+
+// DetailOf returns the detail carried by err or by an error it wraps.
+func DetailOf(err error) (Detail, bool) {
 	var re *reasonError
 	if errors.As(err, &re) {
-		return re.reason, true
+		return re.detail, true
 	}
-	return "", false
+	return Detail{}, false
 }
