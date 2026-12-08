@@ -1,10 +1,10 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { seriousViolations } from '../a11y';
 
 // End-to-end flow 5 (ticket 15): a plain user cannot open group buys, and a
-// suspended person is blocked. Work item 1-12 covers the second half, plus the
-// stage 1 condition that the dev login signs in and out as each role. Needs
-// the API started with BUYGO_DEV_LOGIN=true and `npm start` running.
+// suspended person is blocked. The first half is stage 2 (work item 2-13),
+// the second half and the dev login for each role work item 1-12. Needs the
+// API started with BUYGO_DEV_LOGIN=true and `npm start` running.
 
 type Role = '使用者' | '主辦人' | '系統管理員';
 
@@ -48,6 +48,73 @@ test('the dev login signs in and out as a user, an organizer and a sysadmin', as
     await signOut(page, name);
   }
   await context.close();
+});
+
+/** Calls an RPC as the page's signed-in user; returns the HTTP status and body. */
+async function rpc(request: APIRequestContext, origin: string, path: string, body: unknown) {
+  const res = await request.post(`/api/buygo.v1.${path}`, {
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    data: body,
+  });
+  return { status: res.status(), body: await res.json() };
+}
+
+const SETTINGS = {
+  title: '流程 5 測試團購',
+  sourceCurrency: 'JPY',
+  exchangeRate: '0.22',
+  payment: { cashEnabled: true },
+  pickupOptions: [{ type: 'PICKUP_TYPE_SELF', fee: 0 }],
+};
+
+test('flow 5 (first half): a plain user cannot open a group buy', async ({ browser, baseURL }) => {
+  const origin = new URL(baseURL ?? 'http://localhost:4200').origin;
+  const run = Date.now().toString(36);
+
+  // A user who manages nothing: no 我經營的, /manage/g/new sends them home,
+  // and the API refuses CreateGroupBuy.
+  const plain = await newPage(browser, baseURL);
+  await signIn(plain.page, `plain5-${run}`, '使用者');
+  await expect(topNav(plain.page).getByRole('link', { name: '我經營的' })).toHaveCount(0);
+  await plain.page.goto('/manage/g/new');
+  await expect(plain.page).toHaveURL(/\/$/);
+  const refused = await rpc(plain.page.request, origin, 'GroupBuyService/CreateGroupBuy', {
+    settings: SETTINGS,
+  });
+  expect(refused.status).toBe(403);
+  expect(refused.body.code).toBe('permission_denied');
+
+  // A plain user who manages someone else's group buy sees 我經營的, but
+  // still no 開新團購, and /manage/g/new sends them back to /manage.
+  const organizer = await newPage(browser, baseURL);
+  await signIn(organizer.page, `organizer5-${run}`, '主辦人');
+  const created = await rpc(organizer.page.request, origin, 'GroupBuyService/CreateGroupBuy', {
+    settings: SETTINGS,
+  });
+  expect(created.status).toBe(200);
+  const invite = await rpc(organizer.page.request, origin, 'GroupBuyService/CreateManagerInvite', {
+    groupBuyId: created.body.groupBuy.id,
+  });
+  expect(invite.status).toBe(200);
+  await organizer.context.close();
+
+  const accepted = await rpc(plain.page.request, origin, 'UserService/AcceptManagerInvite', {
+    token: invite.body.token,
+  });
+  expect(accepted.status).toBe(200);
+  await plain.page.goto('/manage');
+  await expect(plain.page.getByText(SETTINGS.title)).toBeVisible();
+  await expect(plain.page.getByRole('link', { name: '開新團購' })).toHaveCount(0);
+  await plain.page.goto('/manage/g/new');
+  await expect(plain.page).toHaveURL(/\/manage$/);
+  expect(
+    (
+      await rpc(plain.page.request, origin, 'GroupBuyService/CreateGroupBuy', {
+        settings: SETTINGS,
+      })
+    ).status,
+  ).toBe(403);
+  await plain.context.close();
 });
 
 test('flow 5 (second half): a suspended user is blocked and told why', async ({
