@@ -23,7 +23,7 @@ import { PICKUP_LABELS, optionOf, pickupLine, recipientLine } from './checkout';
 // Everything shown here comes from the server's Order: amounts, the payment
 // status, the difference and what may be changed (A-18). Nothing is added up.
 
-const ITEM_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+export const ITEM_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [OrderItemStatus.UNORDERED]: { label: '未下單', tone: 'neutral' },
   [OrderItemStatus.ORDERED]: { label: '下單完成', tone: 'selected' },
   [OrderItemStatus.ARRIVED_OVERSEAS]: { label: '海外抵達', tone: 'selected' },
@@ -33,7 +33,7 @@ const ITEM_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [OrderItemStatus.FAILED]: { label: '失敗', tone: 'danger' },
 };
 
-const PAYMENT_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+export const PAYMENT_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [PaymentStatus.UNPAID]: { label: '尚未付款', tone: 'neutral' },
   [PaymentStatus.PARTIAL]: { label: '部分付款', tone: 'warn' },
   [PaymentStatus.PAID]: { label: '已付清', tone: 'selected' },

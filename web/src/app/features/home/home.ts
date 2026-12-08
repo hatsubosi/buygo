@@ -116,17 +116,20 @@ export function mineText(order: Order | undefined): string {
   return [`我訂了 ${itemCount(order.items)} 件`, pay].filter(Boolean).join(' · ');
 }
 
+/** 已截止, or 開放中 with the time left (amber in the last 24 hours). */
+export function statusTag(gb: GroupBuy, now: Date): Tag {
+  if (!isOpenNow(gb, now)) return { label: '已截止', tone: 'sunken' };
+  const d = gb.settings?.deadline;
+  const left = d ? timeLeft(timestampDate(d), now) : undefined;
+  return {
+    label: left ? `開放中 · ${left.text}` : '開放中',
+    tone: left?.closing ? 'warn' : 'selected',
+  };
+}
+
 export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {
   const open = isOpenNow(gb, now);
-  let status: Tag = { label: '已截止', tone: 'sunken' };
-  if (open) {
-    const d = gb.settings?.deadline;
-    const left = d ? timeLeft(timestampDate(d), now) : undefined;
-    status = {
-      label: left ? `開放中 · ${left.text}` : '開放中',
-      tone: left?.closing ? 'warn' : 'selected',
-    };
-  }
+  const status = statusTag(gb, now);
   return {
     id: gb.id,
     link: `/g/${gb.id}`,

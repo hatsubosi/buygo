@@ -1,0 +1,156 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { describe, expect, it } from 'vitest';
+
+import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  OrderItemStatus,
+  OrderSchema,
+  PaymentTiming,
+  PickupType,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { TodoKind, TodoSchema } from '../../core/api/gen/buygo/v1/user_pb';
+import { actionText, amountText, orderCards, orderMeta, paidText } from './my-orders';
+
+const NOW = new Date('2026-12-08T04:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
+
+const partial = create(OrderSchema, {
+  id: 'o1',
+  groupBuyId: 'g1',
+  groupBuyTitle: '2026 秋季大阪藥妝代購',
+  paymentTiming: PaymentTiming.AT_ORDER,
+  pickup: { type: PickupType.STORE },
+  items: [
+    { quantity: 2, status: OrderItemStatus.ARRIVED_DOMESTIC },
+    { quantity: 1, status: OrderItemStatus.ARRIVED_OVERSEAS },
+    { quantity: 5, status: OrderItemStatus.FAILED },
+  ],
+  summary: {
+    status: PaymentStatus.PARTIAL,
+    payable: 1065n,
+    confirmedAmount: 980n,
+    difference: 85n,
+  },
+});
+const unpaid = create(OrderSchema, {
+  id: 'o2',
+  groupBuyId: 'g2',
+  groupBuyTitle: '冬季東京',
+  paymentTiming: PaymentTiming.AT_ORDER,
+  canEditItems: true,
+  items: [{ quantity: 4, status: OrderItemStatus.UNORDERED }],
+  summary: { status: PaymentStatus.UNPAID, payable: 1300n, difference: 1300n },
+});
+const later = create(OrderSchema, {
+  id: 'o3',
+  groupBuyId: 'g3',
+  groupBuyTitle: '韓國文具',
+  paymentTiming: PaymentTiming.AT_DELIVERY,
+  items: [{ quantity: 2, status: OrderItemStatus.UNORDERED }],
+  summary: { status: PaymentStatus.UNPAID, payable: 460n, difference: 460n },
+});
+const paid = create(OrderSchema, {
+  id: 'o4',
+  groupBuyId: 'g4',
+  items: [{ quantity: 5, status: OrderItemStatus.DELIVERED }],
+  summary: { status: PaymentStatus.PAID, payable: 1840n, confirmedAmount: 1840n },
+});
+
+const pay = (groupBuyId: string, amount: bigint) =>
+  create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, groupBuyId, amount });
+
+describe('orderMeta', () => {
+  it('counts the pieces, then the statuses, then the pickup', () => {
+    expect(orderMeta(partial)).toBe('3 件 · 國內抵達 2、海外抵達 1 · 店到店');
+  });
+  it('says nothing was ordered yet, and whether it can still change', () => {
+    expect(orderMeta(unpaid)).toBe('4 件 · 還沒向官方下單，可以修改');
+    expect(orderMeta(later)).toBe('2 件 · 還沒向官方下單');
+  });
+  it('says everything was delivered', () => {
+    expect(orderMeta(paid)).toBe('5 件 · 全部發送完成');
+  });
+});
+
+describe('amounts', () => {
+  it('shows the server difference, payable and paid', () => {
+    expect(amountText(partial)).toBe('應補 NT$85');
+    expect(paidText(partial)).toBe('應付 NT$1,065 · 已付 NT$980');
+    expect(amountText(unpaid)).toBe('應付 NT$1,300');
+    expect(paidText(unpaid)).toBe('');
+    expect(amountText(paid)).toBe('NT$1,840');
+    const over = create(OrderSchema, {
+      summary: {
+        status: PaymentStatus.OVERPAID,
+        payable: 100n,
+        confirmedAmount: 150n,
+        difference: -50n,
+      },
+    });
+    expect(amountText(over)).toBe('應退 NT$50');
+  });
+});
+
+describe('actionText', () => {
+  it('words each todo of an order', () => {
+    expect(actionText(pay('g1', 85n), partial)).toBe('請補款 NT$85');
+    expect(actionText(pay('g2', 1300n), unpaid)).toBe('訂時先收：請付款 NT$1,300');
+    expect(actionText(create(TodoSchema, { kind: TodoKind.CHOOSE_PICKUP }), unpaid)).toBe(
+      '請選擇取貨方式',
+    );
+    expect(actionText(create(TodoSchema, { kind: TodoKind.FILL_STORE_SYSTEM }), unpaid)).toBe(
+      '請到超商系統填寫',
+    );
+  });
+});
+
+describe('orderCards', () => {
+  const open = create(GroupBuySchema, {
+    id: 'g2',
+    effectiveStatus: LifecycleStatus.OPEN,
+    settings: { deadline: timestampFromDate(new Date(+NOW + 15 * DAY)) },
+  });
+  const closed = create(GroupBuySchema, {
+    id: 'g1',
+    effectiveStatus: LifecycleStatus.CLOSED,
+  });
+  const cards = orderCards(
+    [partial, unpaid, later, paid],
+    [pay('g1', 85n), pay('g2', 1300n)],
+    [open, closed],
+    NOW,
+  );
+
+  it('keeps the server order', () => {
+    expect(cards.map((c) => c.id)).toEqual(['o1', 'o2', 'o3', 'o4']);
+  });
+  it('marks the orders with a todo and words their action', () => {
+    expect(cards.map((c) => c.actions)).toEqual([
+      ['請補款 NT$85'],
+      ['訂時先收：請付款 NT$1,300'],
+      [],
+      [],
+    ]);
+  });
+  it('explains an order that is paid at delivery', () => {
+    expect(cards[2].note).toBe('出貨時收款，現在不用付');
+    expect(cards[3].note).toBe('');
+  });
+  it('tags the group buy; leaving out one the list does not carry', () => {
+    expect(cards[0].groupBuyTag).toEqual({ label: '已截止', tone: 'sunken' });
+    expect(cards[1].groupBuyTag).toEqual({ label: '開放中 · 還有 15 天', tone: 'selected' });
+    expect(cards[3].groupBuyTag).toBeNull();
+  });
+  it('links to the order and shows the payment tag', () => {
+    expect(cards[0].link).toBe('/g/g1/order');
+    expect(must(cards[0].payTag).label).toBe('部分付款');
+    expect(cards[0].title).toBe('2026 秋季大阪藥妝代購');
+  });
+});

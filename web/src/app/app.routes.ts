@@ -118,6 +118,12 @@ export const routes: Routes = [
         ...RECHECK_ON_ROLE_CHANGE,
       },
       {
+        path: 'orders',
+        loadComponent: () =>
+          import('./features/orders/orders.component').then((m) => m.OrdersComponent),
+        canActivate: [authGuard],
+      },
+      {
         path: 'me',
         loadComponent: () =>
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),
