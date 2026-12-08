@@ -108,7 +108,7 @@ http://localhost:8000): see [../deploy/README.md](../deploy/README.md).
 
 ## API Documentation
 
-The API is defined in Protocol Buffers (`../proto/buygo/v1/*.proto`, generated with `buf generate` from the repo root). Full generated documentation is available at [`docs/api.md`](docs/api.md).
+The API is defined in Protocol Buffers (`../proto/buygo/v1/*.proto`, generated with `buf generate` from the repo root). Full generated documentation is available at [`../docs/api/api.md`](../docs/api/api.md).
 
 To regenerate after modifying `.proto` files:
 

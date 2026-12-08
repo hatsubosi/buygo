@@ -1,6 +1,7 @@
 // Command seed fills an empty, migrated database with demo data. It runs one
-// function per stage (seedUsers, then the legacy group-buy data until stage 2
-// replaces it) and can be run again: every step reuses what it made before.
+// function per stage (seedUsers, seedGroupBuys, then the legacy event data
+// until stage 5 replaces it) and can be run again: every step reuses what it
+// made before.
 //
 // Users come only from seedUsers, through the dev login service, so each one
 // can be logged in with the fake login (A-13).
@@ -18,7 +19,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"github.com/lib/pq"
-	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
@@ -73,10 +73,12 @@ func run(ctx context.Context, database *gorm.DB, origin string, stdout io.Writer
 	if err != nil {
 		return fmt.Errorf("seed users: %w", err)
 	}
-	// Legacy group-buy, product, order and event rows, written straight to
-	// the tables until stage 2 replaces them with seedGroupBuys.
-	if err := seedLegacy(database, users.organizers[0], users.buyers[0], stdout); err != nil {
-		return fmt.Errorf("seed legacy data: %w", err)
+	if err := seedGroupBuys(ctx, database, users, stdout); err != nil {
+		return fmt.Errorf("seed group buys: %w", err)
+	}
+	// Event rows are written straight to the tables until stage 5.
+	if err := seedEvents(database, users.organizers[0], stdout); err != nil {
+		return fmt.Errorf("seed events: %w", err)
 	}
 	_, err = fmt.Fprintln(stdout, "Seed completed.")
 	return err
@@ -129,157 +131,10 @@ func seedUsers(ctx context.Context, database *gorm.DB, origin string, stdout io.
 	return out, nil
 }
 
-// rate returns a pointer to a product's exchange rate.
-func rate(r string) *decimal.Decimal { d := decimal.RequireFromString(r); return &d }
-
-// seedLegacy keeps the old demo group-buys, products, one order and one event.
-// Since work item 2-1 the group buys have no pickup options and the products
-// no quantity caps (both now live in other tables); 2-13 rewrites this part.
-// organizer and buyer are the IDs of users made by seedUsers.
-func seedLegacy(database *gorm.DB, organizer, buyer string, stdout io.Writer) error {
-	// ── GroupBuys ────────────────────────────────────────────
-	deadline := time.Now().Add(30 * 24 * time.Hour)
-
-	groupBuys := []model.GroupBuy{
-		{
-			ID:             seedID("gb-1"),
-			Title:          "日本零食団購",
-			Description:    "精選日本零食，包含各種限定口味。費用以到貨時匯率結算。",
-			Status:         "open",
-			CreatorID:      organizer,
-			ExchangeRate:   decimal.RequireFromString("0.22"),
-			SourceCurrency: "JPY",
-			RoundingMethod: "floor",
-			RoundingDigit:  0,
-			Deadline:       &deadline,
-			// Work item 2-13 rewrites this seed; until then, the table defaults.
-			PricingMode:        "per_item",
-			PickupTiming:       "at_order",
-			PaymentTiming:      "at_order",
-			PaymentCashEnabled: true,
-		},
-		{
-			ID:             seedID("gb-2"),
-			Title:          "韓國泡麵特賣",
-			Description:    "韓國直送各大品牌泡麵，數量有限。",
-			Status:         "open",
-			CreatorID:      organizer,
-			ExchangeRate:   decimal.NewFromInt(1),
-			SourceCurrency: "TWD",
-			RoundingMethod: "floor",
-			Deadline:       &deadline,
-			// Work item 2-13 rewrites this seed; until then, the table defaults.
-			PricingMode:        "per_item",
-			PickupTiming:       "at_order",
-			PaymentTiming:      "at_order",
-			PaymentCashEnabled: true,
-		},
-	}
-	for _, gb := range groupBuys {
-		var existing model.GroupBuy
-		if database.Where("id = ?", gb.ID).First(&existing).Error != nil {
-			if err := database.Create(&gb).Error; err != nil {
-				return fmt.Errorf("create groupBuy %s: %w", gb.ID, err)
-			}
-			fmt.Fprintf(stdout, "Created groupBuy: %s\n", gb.Title)
-		} else {
-			fmt.Fprintf(stdout, "GroupBuy already exists: %s\n", gb.Title)
-		}
-	}
-
-	// ── Products ─────────────────────────────────────────────
-	products := []model.Product{
-		{
-			ID:            seedID("p-1"),
-			GroupBuyID:    seedID("gb-1"),
-			Name:          "北海道白色戀人（白巧克力）",
-			Description:   "北海道限定白巧克力夾心餅乾，12片裝",
-			PriceOriginal: decimal.NewFromInt(1500), // JPY
-			ExchangeRate:  rate("0.22"),
-			PriceFinal:    330, // TWD
-			Specs: []*model.ProductSpec{
-				{ID: seedID("ps-1-1"), ProductID: seedID("p-1"), Name: "白巧克力 12片"},
-				{ID: seedID("ps-1-2"), ProductID: seedID("p-1"), Name: "黑巧克力 12片"},
-			},
-		},
-		{
-			ID:            seedID("p-2"),
-			GroupBuyID:    seedID("gb-1"),
-			Name:          "東京香蕉蛋糕",
-			Description:   "東京站限定香蕉夾心蛋糕，8個裝",
-			PriceOriginal: decimal.NewFromInt(1200),
-			ExchangeRate:  rate("0.22"),
-			PriceFinal:    264,
-		},
-		{
-			ID:            seedID("p-3"),
-			GroupBuyID:    seedID("gb-2"),
-			Name:          "農心辛拉麵（5包裝）",
-			Description:   "韓國最受歡迎拉麵，辛辣口味",
-			PriceOriginal: decimal.NewFromInt(0),
-			ExchangeRate:  rate("1"),
-			PriceFinal:    80,
-		},
-		{
-			ID:            seedID("p-4"),
-			GroupBuyID:    seedID("gb-2"),
-			Name:          "三養火辣雞麵（5包裝）",
-			Description:   "挑戰辣度！韓國超辣炒麵",
-			PriceOriginal: decimal.NewFromInt(0),
-			ExchangeRate:  rate("1"),
-			PriceFinal:    95,
-			Specs: []*model.ProductSpec{
-				{ID: seedID("ps-4-1"), ProductID: seedID("p-4"), Name: "原味"},
-				{ID: seedID("ps-4-2"), ProductID: seedID("p-4"), Name: "起司口味"},
-				{ID: seedID("ps-4-3"), ProductID: seedID("p-4"), Name: "奶油口味"},
-			},
-		},
-	}
-	for _, p := range products {
-		var existing model.Product
-		if database.Where("id = ?", p.ID).First(&existing).Error != nil {
-			if err := database.Create(&p).Error; err != nil {
-				return fmt.Errorf("create product %s: %w", p.ID, err)
-			}
-			fmt.Fprintf(stdout, "Created product: %s\n", p.Name)
-		} else {
-			fmt.Fprintf(stdout, "Product already exists: %s\n", p.Name)
-		}
-	}
-
-	// ── Sample Order (user1 on gb-1) ─────────────────────────
-	var existingOrder model.Order
-	if database.Where("id = ?", seedID("order-1")).First(&existingOrder).Error != nil {
-		order := model.Order{
-			ID:               seedID("order-1"),
-			GroupBuyID:       seedID("gb-1"),
-			UserID:           buyer,
-			TotalAmount:      330,
-			PaymentStatus:    1, // SUBMITTED
-			ContactInfo:      "Line: @testuser",
-			ShippingAddress:  "台北市大安區測試路1號",
-			ShippingMethodID: nil,
-			Items: []*model.OrderItem{
-				{
-					ID:          uuid.New().String(),
-					OrderID:     seedID("order-1"),
-					ProductID:   seedID("p-1"),
-					SpecID:      ptr(seedID("ps-1-1")),
-					Quantity:    1,
-					ProductName: "北海道白色戀人（白巧克力）",
-					SpecName:    "白巧克力 12片",
-					Price:       330,
-				},
-			},
-		}
-		if err := database.Create(&order).Error; err != nil {
-			return fmt.Errorf("create order: %w", err)
-		}
-		fmt.Fprintf(stdout, "Created sample order: %s\n", order.ID)
-	} else {
-		fmt.Fprintln(stdout, "Sample order already exists")
-	}
-
+// seedEvents keeps the one demo event, written straight to the tables until
+// stage 5 replaces the legacy event code. organizer is the ID of a user made
+// by seedUsers.
+func seedEvents(database *gorm.DB, organizer string, stdout io.Writer) error {
 	// ── Events ───────────────────────────────────────────────
 	eventStart := time.Now().Add(7 * 24 * time.Hour)
 	eventEnd := time.Now().Add(10 * 24 * time.Hour)
@@ -346,8 +201,6 @@ func seedID(name string) string {
 }
 
 var seedNamespace = uuid.MustParse("3d6f2a1e-8b4c-4f0d-a7e2-9c1b5d3e7f20")
-
-func ptr(s string) *string { return &s }
 
 func envOrDefault(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {

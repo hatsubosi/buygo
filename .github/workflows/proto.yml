@@ -12,7 +12,7 @@ on:
       - '.github/workflows/proto.yml'
       # Generated outputs: a hand edit without a proto change must fail the drift check.
       - 'api/gen/**'
-      - 'api/docs/api.md'
+      - 'docs/api/api.md'
       - 'api/internal/adapter/interceptor/auth_policy_generated.go'
       - 'api/scripts/gen_auth_policy.go'
       - 'web/src/app/core/api/gen/**'
@@ -25,7 +25,7 @@ on:
       - 'scripts/check-generated.sh'
       - '.github/workflows/proto.yml'
       - 'api/gen/**'
-      - 'api/docs/api.md'
+      - 'docs/api/api.md'
       - 'api/internal/adapter/interceptor/auth_policy_generated.go'
       - 'api/scripts/gen_auth_policy.go'
       - 'web/src/app/core/api/gen/**'

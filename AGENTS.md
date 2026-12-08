@@ -29,7 +29,7 @@ there instead of relying on a copy.
 
 - API changes start in `proto/` and follow `.agents/skills/proto-change/SKILL.md`.
   One `buf generate` rewrites both `api/gen/` and `web/src/app/core/api/gen/`.
-- Generated code (`api/gen/`, `api/docs/api.md`,
+- Generated code (`api/gen/`, `docs/api/api.md`,
   `api/internal/adapter/interceptor/auth_policy_generated.go`,
   `web/src/app/core/api/gen/`) is never hand-edited; regenerate it.
 - `GIT=/usr/bin/git scripts/check-generated.sh` regenerates everything and fails
@@ -48,7 +48,7 @@ there instead of relying on a copy.
 - `docs/wayfinder/impl/progress.md` — which work item is next; update it when one is done.
 - `docs/wayfinder/impl/domain-rules.md`, `algorithms.md`, `schema.sql`, `frontend.md` — read the parts a work item points to.
 - `docs/wayfinder/spec/` and `docs/wayfinder/tickets/` — decisions; they outrank `impl/`.
-- `api/docs/api.md` — generated API reference.
+- `docs/api/api.md` — generated API reference.
 
 ## Claude Code only
 

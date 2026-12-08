@@ -1,0 +1,12 @@
+<div class="page">
+  <h1>接受這個管理員邀請？</h1>
+  <div class="actions">
+    <button uiButton="primary" type="button" [submitting]="accepting()" (click)="accept()">
+      接受
+    </button>
+    <a uiButton="secondary" routerLink="/">取消</a>
+  </div>
+  @if (error(); as text) {
+    <p class="error" role="alert">{{ text }}</p>
+  }
+</div>

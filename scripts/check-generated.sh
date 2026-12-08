@@ -9,7 +9,7 @@ GIT="${GIT:-git}"
 
 GENERATED=(
   api/gen
-  api/docs/api.md
+  docs/api/api.md
   api/internal/adapter/interceptor/auth_policy_generated.go
   web/src/app/core/api/gen
 )

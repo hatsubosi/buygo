@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { Shell } from './core/layout/shell/shell';
+import { BOTTOM_NAV_DATA_KEY, Shell } from './core/layout/shell/shell';
 import { authGuard } from './core/auth/auth.guard';
 import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './core/auth/role.guard';
 import { DEV_ROUTES } from './features/dev/dev.routes';
@@ -69,6 +69,13 @@ export const routes: Routes = [
             .slice(1)
             .map((s) => s.path)
             .join('/'),
+      },
+      {
+        path: 'invite/:token',
+        loadComponent: () =>
+          import('./features/invite/accept-invite.component').then((m) => m.AcceptInviteComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
       { path: 'admin', pathMatch: 'full', redirectTo: 'admin/users' },
       {

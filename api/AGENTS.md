@@ -33,7 +33,7 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 
 - `internal/domain/` is pure Go: no imports of GORM, ConnectRPC or any external
   service. Check imports before adding code there.
-- Never hand-edit `gen/`, `docs/api.md` or `*_generated.go`; change the proto
+- Never hand-edit `gen/`, `../docs/api/api.md` or `*_generated.go`; change the proto
   and regenerate.
 - Handlers live in `internal/adapter/handler/`, each with a compile-time
   assertion `var _ buygov1connect.XServiceHandler = (*XHandler)(nil)`; a new RPC

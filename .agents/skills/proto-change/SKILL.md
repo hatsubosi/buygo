@@ -59,7 +59,7 @@ side, never hand-edit generated files. Generated code is committed.
 
 - [ ] `buf lint` is clean and `scripts/check-generated.sh` exits 0
 - [ ] `go build`, `go test ./...`, `npm run build` and `npm run test:coverage` pass, output quoted
-- [ ] No hand edits in generated paths (`api/gen/`, `api/docs/api.md`,
+- [ ] No hand edits in generated paths (`api/gen/`, `docs/api/api.md`,
       `auth_policy_generated.go`, `web/src/app/core/api/gen/`)
 - [ ] No old caller of a changed or removed RPC is left behind
 - [ ] A fresh-context checker confirmed the above

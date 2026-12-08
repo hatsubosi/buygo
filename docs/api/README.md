@@ -1,0 +1,204 @@
+# BuyGo API：給主辦人的 AI agent
+
+這一頁說明怎麼用存取權杖呼叫 BuyGo 的 API。每個 RPC、訊息與欄位的完整說明在同資料夾的
+[api.md](api.md)（由 `proto/buygo/v1/*.proto` 的註解產生，欄位以它為準）。
+
+## 呼叫方式
+
+API 是 Connect 協定，用 JSON 傳送：
+
+```
+POST {網站網址}/api/buygo.v1.<服務>/<方法>
+Content-Type: application/json
+```
+
+- 一律用 `POST`，內容是 JSON 物件，沒有參數時送 `{}`。
+- 網站網址就是你在瀏覽器開 BuyGo 的網址，路徑一定要有 `/api` 前綴。
+  本機開發時也可以直接打 API 的 `http://localhost:8080`，那時沒有 `/api` 前綴。
+- 服務有 `UserService`、`GroupBuyService`、`UploadService` 等，方法名稱與欄位見 [api.md](api.md)。
+- JSON 的欄位名稱用小駝峰（`groupBuyId`、`priceOriginal`），列舉用完整名稱（`PICKUP_TYPE_SELF`）。
+  值是預設值（0、空字串、`false`）的欄位不會出現在回應裡，沒出現就是預設值。
+- 金額與匯率是字串（`"1200"`、`"0.22"`），不要送數字。
+
+## 取得並使用存取權杖
+
+1. 以主辦人（或任何經營團購、活動的人）登入網站，打開 `/me/tokens`，
+   填一個名稱與有效天數，按產生。權杖長得像 `bgo_…`，**只會顯示一次**，請立刻複製。
+2. 每個請求帶 `Authorization` 標頭，格式是 `Bearer ` 加權杖：
+
+```
+Authorization: Bearer <TOKEN>
+```
+
+- 帶了 `Authorization` 就只看權杖（不會再看 cookie），所以不需要 `Origin` 標頭。
+- 權杖等同你本人：你能做的事它都能做，只有下面幾種例外。權杖到期或被撤銷後會被拒絕，請回到 `/me/tokens` 重新產生。
+- **權杖不能呼叫**：系統管理員專用的方法、`UserService/CreateAccessToken`（不能用權杖再產生權杖）、
+  `UserService/UnlinkIdentity`、`UserService/AcceptManagerInvite`。這些方法的說明裡有「Not callable with an access token」。
+- 每個方法的存取等級寫在 [api.md](api.md) 的 `Access:` 一行，例如 `Authenticated (creator or manager)` 表示只有那個團購的創建者或管理員能呼叫。
+
+## 錯誤長什麼樣子
+
+失敗時 HTTP 狀態碼不是 200，內容是 JSON：
+
+```json
+{"code":"unauthenticated","message":"invalid access token"}
+```
+
+- `code` 是 Connect 的錯誤碼：`unauthenticated`（沒帶權杖或權杖無效）、`permission_denied`（沒有權限）、
+  `not_found`、`invalid_argument`（欄位不合法，`message` 說明哪一個）、`failed_precondition`（現在的狀態不允許）等。
+- 有些錯誤還帶 `details`，裡面的 `reason` 是固定的代碼（例如 `NOT_OPEN`），欄位見 [api.md](api.md) 的 `ErrorDetail`。
+- 批次新增商品的欄位錯誤**不是**這種錯誤：請求本身是成功的（HTTP 200），錯誤放在回應的 `errors` 裡，見下面。
+
+## 範例：用 `BatchAddProducts` 一次新增商品
+
+`BatchAddProducts` 一次新增最多 100 項商品，**全部成功或全部不寫入**。
+建議先用 `"dryRun": true` 試跑：只檢查、不寫入，回應裡是「如果寫入會長什麼樣子」；沒有問題再把 `dryRun` 拿掉重送。
+
+前提：團購已經存在（`GroupBuyService/CreateGroupBuy`），你是它的創建者或管理員。下面的 `<GROUP_BUY_ID>` 換成它的 ID。
+
+商品與規格的規則：
+
+- 沒有規格選項的商品，送**一個名稱是空字串的規格**（可以順便設數量上限），或乾脆不送 `specs`。
+- 有多個規格的商品，每個規格都要有不重複的名稱。
+- `maxQuantity` 是這個規格的數量上限，`perPersonLimit` 是每人限購；不送就是不限。
+- 新商品的規格不能帶 `id`。
+
+### 1. 試跑
+
+請求（`request.json`）：
+
+```json
+{
+  "groupBuyId": "<GROUP_BUY_ID>",
+  "dryRun": true,
+  "products": [
+    {
+      "name": "東京香蕉蛋糕",
+      "description": "東京站限定，8 個裝",
+      "priceOriginal": "1200",
+      "sourceUrl": "https://example.com/tokyo-banana",
+      "specs": [{ "name": "", "maxQuantity": 30 }]
+    },
+    {
+      "name": "北海道白色戀人",
+      "priceOriginal": "1500",
+      "specs": [
+        { "name": "白巧克力 12 片" },
+        { "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2 },
+        { "name": "綜合 24 片", "maxQuantity": 10 }
+      ]
+    }
+  ]
+}
+```
+
+指令：
+
+```sh
+curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProducts \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d @request.json
+```
+
+回應（沒有 `errors`，`products` 是試算結果，`written` 沒出現表示沒有寫入；
+這時的 `id` 只是預覽，不是真的）：
+
+```json
+{
+  "products": [
+    {
+      "id": "5362f567-b12b-4198-9427-e965ac1e81cc",
+      "name": "東京香蕉蛋糕",
+      "description": "東京站限定，8 個裝",
+      "priceOriginal": "1200",
+      "priceFinal": "264",
+      "sourceUrl": "https://example.com/tokyo-banana",
+      "specs": [
+        { "id": "4d830b33-50d3-4bbe-b018-d09431047faa", "isDefault": true, "maxQuantity": 30, "remaining": 30 }
+      ]
+    },
+    {
+      "id": "53b44758-6d8f-41f6-bb70-484cfbc6bbdb",
+      "name": "北海道白色戀人",
+      "priceOriginal": "1500",
+      "priceFinal": "330",
+      "specs": [
+        { "id": "39211c44-817b-4571-ab0a-f189f4bc9bcd", "name": "白巧克力 12 片" },
+        { "id": "55d42287-9aab-4a47-bb4b-2ef5aa9670a7", "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2, "sortOrder": 1, "remaining": 20 },
+        { "id": "65a4f698-a526-4fb9-9c5c-9386c9e098e2", "name": "綜合 24 片", "maxQuantity": 10, "sortOrder": 2, "remaining": 10 }
+      ]
+    }
+  ]
+}
+```
+
+- `priceFinal` 是依團購的匯率與進位方式換算出的新台幣單價（這個團購是日圓、匯率 `0.22`、無條件捨去：1200 日圓是 264 元）。
+- 沒有規格的商品，唯一的規格有 `"isDefault": true` 而且沒有名稱。
+
+### 2. 有欄位錯誤時
+
+同樣的請求若有不合法的欄位，**HTTP 仍是 200**，但回應沒有 `products`，而是 `errors`（`BatchItemError`）：
+
+```json
+{
+  "errors": [
+    { "specIndex": -1, "field": "price_original", "message": "price_original 必須是數字，最多 10 位整數、2 位小數" },
+    { "productIndex": 1, "specIndex": 1, "field": "max_quantity", "message": "數量上限不能小於 0" }
+  ]
+}
+```
+
+- `productIndex`：出錯的商品在 `products` 裡的位置，從 0 開始（0 不會出現在 JSON，所以第一個錯誤是第 0 項商品）。
+- `specIndex`：出錯的規格在該商品 `specs` 裡的位置，從 0 開始；`-1` 表示錯在商品本身（不是規格）。
+- `field`：欄位名稱，用 proto 的底線寫法（`price_original`、`max_quantity`），不含位置。
+- `message`：給人看的說明。
+- 有任何一個錯誤就不會寫入任何商品。把每個錯誤改好再試跑一次，直到沒有 `errors`。
+
+### 3. 正式送出
+
+把 `"dryRun": true` 改成 `false`（或整行拿掉），其餘不變，再送一次：
+
+```sh
+sed 's/"dryRun": true/"dryRun": false/' request.json > real.json
+curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProducts \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d @real.json
+```
+
+回應多了 `"written": true`，`id` 是真正建立的商品與規格的 ID：
+
+```json
+{
+  "products": [
+    {
+      "id": "ab2f7dc8-d50f-4b76-89d0-2805c5315da3",
+      "name": "東京香蕉蛋糕",
+      "description": "東京站限定，8 個裝",
+      "priceOriginal": "1200",
+      "priceFinal": "264",
+      "sourceUrl": "https://example.com/tokyo-banana",
+      "specs": [
+        { "id": "22142b14-beeb-4997-81e4-a5a70ff46429", "isDefault": true, "maxQuantity": 30, "remaining": 30 }
+      ]
+    },
+    {
+      "id": "66a57936-a634-4293-b55c-14ba74c3830c",
+      "name": "北海道白色戀人",
+      "priceOriginal": "1500",
+      "priceFinal": "330",
+      "sortOrder": 1,
+      "specs": [
+        { "id": "f8e007a7-1139-42d7-bb59-f7baedc7cfc3", "name": "白巧克力 12 片" },
+        { "id": "65ce1b21-fde3-4003-accd-e2ff3c081558", "name": "黑巧克力 12 片", "maxQuantity": 20, "perPersonLimit": 2, "sortOrder": 1, "remaining": 20 },
+        { "id": "0160bb25-8612-4a8a-86c4-e44251ec1a5c", "name": "綜合 24 片", "maxQuantity": 10, "sortOrder": 2, "remaining": 10 }
+      ]
+    }
+  ],
+  "written": true
+}
+```
+
+之後要改某項商品，用 `GroupBuyService/UpdateProduct`：更新時要把既有規格的 `id` 帶回去（包含沒有名稱的預設規格），
+沒帶 `id` 的規格會被當成新規格，漏掉的規格會被刪除。

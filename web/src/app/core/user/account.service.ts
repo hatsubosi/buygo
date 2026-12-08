@@ -4,6 +4,7 @@ import { inject, Injectable } from '@angular/core';
 import { createClient } from '@connectrpc/connect';
 import { ContactPlatform, ContactSchema, type Contact } from '../api/gen/buygo/v1/common_pb';
 import {
+  type AcceptManagerInviteResponse,
   type AccessToken,
   type CreateAccessTokenResponse,
   type LoginProvider,
@@ -59,5 +60,10 @@ export class AccountService {
 
   async revokeAccessToken(id: string): Promise<void> {
     await this.client.revokeAccessToken({ id });
+  }
+
+  /** Makes me a manager of what the invite is for; a used or revoked invite is FailedPrecondition or NotFound. */
+  acceptManagerInvite(token: string): Promise<AcceptManagerInviteResponse> {
+    return this.client.acceptManagerInvite({ token });
   }
 }
