@@ -6,6 +6,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
@@ -407,4 +408,29 @@ func TestRegistrationModel_WithUser(t *testing.T) {
 func TestUserModel_ToDomainValid_Nil(t *testing.T) {
 	var u *User
 	assert.Nil(t, u.ToDomainValid())
+}
+
+func TestPaymentModel_RoundTrip(t *testing.T) {
+	at := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	confirmed := at.Add(time.Hour)
+	transfer := &payment.Record{
+		ID: "p1", OrderID: "o1", Method: payment.MethodTransfer, AccountLast5: "01234", Amount: 500,
+		PaidAt: at, Status: payment.RecordConfirmed, ConfirmedAt: &confirmed, ConfirmedBy: "m1",
+		RecordedBy: "u1", CreatedAt: at,
+	}
+	m := FromDomainPayment(transfer)
+	require.NotNil(t, m.OrderID)
+	assert.Nil(t, m.RegistrationID, "empty stored as NULL")
+	assert.Nil(t, m.RejectReason)
+	assert.Equal(t, transfer, m.ToDomain())
+
+	cash := &payment.Record{
+		ID: "p2", RegistrationID: "r1", Method: payment.MethodCash, Amount: -30, PaidAt: at,
+		Status: payment.RecordRejected, RejectReason: "no such transfer", RecordedBy: "m1", CreatedAt: at,
+	}
+	m = FromDomainPayment(cash)
+	assert.Nil(t, m.OrderID)
+	assert.Nil(t, m.AccountLast5)
+	assert.Nil(t, m.ConfirmedBy)
+	assert.Equal(t, cash, m.ToDomain())
 }

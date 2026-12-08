@@ -6,6 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -312,6 +313,7 @@ type Order struct {
 	PickupExternalDoneAt *time.Time
 	NoticeAgreedAt       *time.Time
 	Items                []*OrderItem
+	Payments             []*payment.Record // loaded only where the amounts are needed
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 }
@@ -393,6 +395,17 @@ type Repository interface {
 	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *GroupBuy) error) (*GroupBuy, error)
 	// CountOrders counts the orders of the group buy.
 	CountOrders(ctx context.Context, groupBuyID string) (int, error)
+	// GetOrder loads an order with its items (by ordered_at) and its payment
+	// records (by created_at). domainerr.ErrNotFound if it does not exist.
+	GetOrder(ctx context.Context, orderID string) (*Order, error)
+	// GetOrderForAmounts loads the order as GetOrder does and its group buy
+	// as GetByID does, both from one snapshot.
+	GetOrderForAmounts(ctx context.Context, orderID string) (*Order, *GroupBuy, error)
+	// ListOrderTotals reads the group buy's pricing and sums every order of
+	// it in one aggregate query, keyed by order ID, from one snapshot; the
+	// sums equal GroupBuy.OrderTotals of each loaded order.
+	// domainerr.ErrNotFound if the group buy does not exist.
+	ListOrderTotals(ctx context.Context, groupBuyID string) (Pricing, map[string]OrderTotals, error)
 	// HasOrder reports whether userID has an order in the group buy.
 	HasOrder(ctx context.Context, groupBuyID, userID string) (bool, error)
 	// ListInvites lists the invites that are not revoked and are unexpired at

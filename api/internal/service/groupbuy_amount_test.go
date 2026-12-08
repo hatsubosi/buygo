@@ -1,0 +1,249 @@
+package service_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+)
+
+// amountSetup is a JPY group buy at 0.25, rounded to whole dollars, in the
+// given pricing mode, with:
+//   - "plain": 10 yen, its default spec (2.5 → 3 per unit per item);
+//   - "colors": 100 yen, spec "red" at the product's price (25) and spec
+//     "gold" at its own 1458 yen (364.5 → 365).
+type amountSetup struct {
+	db    *gorm.DB
+	svc   *service.GroupBuyService
+	gb    *groupbuy.GroupBuy
+	org   *user.User
+	plain *groupbuy.ProductSpec
+	red   *groupbuy.ProductSpec
+	gold  *groupbuy.ProductSpec
+}
+
+func newAmountSetup(t *testing.T, db *gorm.DB, title string, mode groupbuy.PricingMode) *amountSetup {
+	t.Helper()
+	svc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), time.Now)
+	org := fixtures.User(t, db, "organizer-"+title, user.RoleOrganizer)
+	ctx := fixtures.AuthContext(org)
+
+	in := snackSettings("0.25", groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodRound})
+	in.Title = title
+	in.PricingMode = mode
+	created, err := svc.CreateGroupBuy(ctx, in)
+	require.NoError(t, err)
+
+	plain, err := svc.AddProduct(ctx, created.GroupBuy.ID, service.ProductInput{Name: "plain", PriceOriginal: "10"})
+	require.NoError(t, err)
+	colors, err := svc.AddProduct(ctx, created.GroupBuy.ID, service.ProductInput{Name: "colors", PriceOriginal: "100",
+		Specs: []service.SpecInput{{Name: "red"}, {Name: "gold", PriceOriginal: "1458"}}})
+	require.NoError(t, err)
+	s := &amountSetup{db: db, svc: svc, gb: created.GroupBuy, org: org, plain: plain.Specs[0]}
+	for _, sp := range colors.Specs {
+		switch sp.Name {
+		case "red":
+			s.red = sp
+		case "gold":
+			s.gold = sp
+		}
+	}
+	require.NotNil(t, s.red)
+	require.NotNil(t, s.gold)
+	return s
+}
+
+// line is an order item of spec in the group buy's pricing mode: per item
+// it carries the spec's current price, whole-order none (A-3).
+func (s *amountSetup) line(spec *groupbuy.ProductSpec, qty int, status groupbuy.OrderItemStatus) fixtures.OrderLine {
+	l := fixtures.OrderLine{ProductID: spec.ProductID, SpecID: spec.ID, Quantity: qty, Status: status}
+	if s.gb.PricingMode == groupbuy.PricingModePerItem {
+		p := spec.PriceFinal
+		l.UnitPrice = &p
+	}
+	return l
+}
+
+func (s *amountSetup) pay(t *testing.T, name, orderID, status string, amount int64, by string) {
+	t.Helper()
+	fixtures.Payment(t, s.db, name, fixtures.PaymentRow{OrderID: orderID, Status: status, Amount: amount, RecordedBy: by})
+}
+
+func setShippingFee(t *testing.T, db *gorm.DB, orderID string, fee int64) {
+	t.Helper()
+	require.NoError(t, db.Exec(`UPDATE orders SET shipping_fee = ? WHERE id = ?`, fee, orderID).Error)
+}
+
+func TestRule_PY10_PayableChangeRecomputesStatusAndDifference(t *testing.T) {
+	db := pgtest.New(t)
+	s := newAmountSetup(t, db, "py10", groupbuy.PricingModePerItem)
+	buyer := fixtures.User(t, db, "buyer", user.RoleUser)
+	orderID := fixtures.Order(t, db, "order", s.gb.ID, buyer.ID,
+		s.line(s.gold, 1, groupbuy.OrderItemStatusOrdered),
+		s.line(s.red, 2, groupbuy.OrderItemStatusOrdered))
+	// 365 + 2 × 25 = 415, paid in full.
+	s.pay(t, "paid", orderID, "confirmed", 415, buyer.ID)
+
+	got, err := s.svc.OrderAmounts(context.Background(), orderID)
+	require.NoError(t, err)
+	assert.Equal(t, payment.Summary{Payable: 415, Confirmed: 415, Status: payment.StatusPaid}, got.Summary)
+
+	// The gold item fails: 50 is payable, 365 is to be refunded.
+	require.NoError(t, db.Exec(`UPDATE order_items SET status = 'failed' WHERE spec_id = ?`, s.gold.ID).Error)
+	got, err = s.svc.OrderAmounts(context.Background(), orderID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(50), got.Goods)
+	assert.Equal(t, payment.Summary{Payable: 50, Confirmed: 415, Difference: -365, Status: payment.StatusOverpaid}, got.Summary)
+
+	// A shipping fee raises it past what was paid: 50 + 400 = 450.
+	setShippingFee(t, db, orderID, 400)
+	got, err = s.svc.OrderAmounts(context.Background(), orderID)
+	require.NoError(t, err)
+	assert.Equal(t, payment.Summary{Payable: 450, Confirmed: 415, Difference: 35, Status: payment.StatusPartial}, got.Summary)
+
+	// The payment record itself was never touched.
+	var rows []struct {
+		Amount int64
+		Status string
+	}
+	require.NoError(t, db.Raw(`SELECT amount, status FROM payments WHERE order_id = ?`, orderID).Scan(&rows).Error)
+	assert.Equal(t, []struct {
+		Amount int64
+		Status string
+	}{{415, "confirmed"}}, rows)
+}
+
+func TestRule_PY11_PaymentTimingDoesNotAffectAmounts(t *testing.T) {
+	db := pgtest.New(t)
+	s := newAmountSetup(t, db, "py11", groupbuy.PricingModePerItem)
+	buyer := fixtures.User(t, db, "buyer", user.RoleUser)
+	orderID := fixtures.Order(t, db, "order", s.gb.ID, buyer.ID, s.line(s.red, 4, groupbuy.OrderItemStatusUnordered))
+	s.pay(t, "part", orderID, "confirmed", 60, buyer.ID)
+	s.pay(t, "waiting", orderID, "pending", 40, buyer.ID)
+
+	amounts := func() (groupbuy.OrderAmounts, groupbuy.OrderAmounts) {
+		single, err := s.svc.OrderAmounts(context.Background(), orderID)
+		require.NoError(t, err)
+		list, err := s.svc.ListOrderAmounts(context.Background(), s.gb.ID)
+		require.NoError(t, err)
+		return single, list[orderID]
+	}
+	atOrder, atOrderList := amounts()
+	require.NoError(t, db.Exec(`UPDATE group_buys SET payment_timing = 'at_delivery', payment_timing_changed_at = now() WHERE id = ?`, s.gb.ID).Error)
+	atDelivery, atDeliveryList := amounts()
+
+	want := groupbuy.OrderAmounts{Goods: 100, Summary: payment.Summary{
+		Payable: 100, Confirmed: 60, Pending: 40, Difference: 40, Status: payment.StatusPartial}}
+	assert.Equal(t, want, atOrder)
+	assert.Equal(t, want, atDelivery)
+	assert.Equal(t, want, atOrderList)
+	assert.Equal(t, want, atDeliveryList)
+}
+
+func TestAmounts_ListMatchesSingle(t *testing.T) {
+	db := pgtest.New(t)
+	for _, mode := range []groupbuy.PricingMode{groupbuy.PricingModePerItem, groupbuy.PricingModeWholeOrder} {
+		t.Run(fmt.Sprintf("mode %d", mode), func(t *testing.T) {
+			s := newAmountSetup(t, db, fmt.Sprintf("list-%d", mode), mode)
+			other := newAmountSetup(t, db, fmt.Sprintf("other-%d", mode), mode)
+			buyer := func(n int) *user.User {
+				return fixtures.User(t, db, fmt.Sprintf("buyer-%d-%d", mode, n), user.RoleUser)
+			}
+			order := func(n int, lines ...fixtures.OrderLine) (string, *user.User) {
+				b := buyer(n)
+				return fixtures.Order(t, db, fmt.Sprintf("order-%d-%d", mode, n), s.gb.ID, b.ID, lines...), b
+			}
+			ordered, failed := groupbuy.OrderItemStatusOrdered, groupbuy.OrderItemStatusFailed
+
+			// 1: items in every state, a shipping fee, all four kinds of payment.
+			o1, b1 := order(1,
+				s.line(s.plain, 4, groupbuy.OrderItemStatusUnordered),
+				s.line(s.red, 2, ordered),
+				s.line(s.gold, 1, groupbuy.OrderItemStatusArrivedDomestic),
+				s.line(s.gold, 2, failed),
+				s.line(s.plain, 1, groupbuy.OrderItemStatusDelivered))
+			setShippingFee(t, db, o1, 60)
+			s.pay(t, fmt.Sprintf("p-%d-1a", mode), o1, "confirmed", 200, b1.ID)
+			s.pay(t, fmt.Sprintf("p-%d-1b", mode), o1, "pending", 150, b1.ID)
+			s.pay(t, fmt.Sprintf("p-%d-1c", mode), o1, "rejected", 999, b1.ID)
+			s.pay(t, fmt.Sprintf("p-%d-1d", mode), o1, "confirmed", -30, s.org.ID)
+			// 2: only failed items, overpaid.
+			o2, b2 := order(2, s.line(s.red, 5, failed))
+			s.pay(t, fmt.Sprintf("p-%d-2", mode), o2, "confirmed", 125, b2.ID)
+			// 3: no items at all, no payments.
+			o3, _ := order(3)
+			// 4: paid exactly.
+			o4, b4 := order(4, s.line(s.plain, 3, ordered))
+			single4, err := s.svc.OrderAmounts(context.Background(), o4)
+			require.NoError(t, err)
+			s.pay(t, fmt.Sprintf("p-%d-4", mode), o4, "confirmed", single4.Summary.Payable, b4.ID)
+			// An order of another group buy stays out of the list.
+			ob := buyer(99)
+			otherOrder := fixtures.Order(t, db, fmt.Sprintf("other-order-%d", mode), other.gb.ID, ob.ID, other.line(other.gold, 1, ordered))
+			fixtures.Payment(t, db, fmt.Sprintf("p-%d-other", mode), fixtures.PaymentRow{OrderID: otherOrder, Status: "confirmed", Amount: 7, RecordedBy: ob.ID})
+
+			list, err := s.svc.ListOrderAmounts(context.Background(), s.gb.ID)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, []string{o1, o2, o3, o4}, keys(list))
+			for _, id := range []string{o1, o2, o3, o4} {
+				single, err := s.svc.OrderAmounts(context.Background(), id)
+				require.NoError(t, err)
+				assert.Equal(t, single, list[id], "order %s", id)
+			}
+
+			// The amounts themselves, so that "both agree" is not "both wrong".
+			single1, err := s.svc.OrderAmounts(context.Background(), o1)
+			require.NoError(t, err)
+			if mode == groupbuy.PricingModePerItem {
+				// 4 × 3 + 2 × 25 + 365 + 1 × 3 = 430.
+				assert.Equal(t, int64(430), single1.Goods)
+			} else {
+				// (5 × 10 + 2 × 100 + 1458) × 0.25 = 427, rounded once. Rounding
+				// each spec would give 12.5 → 13, 50, 364.5 → 365 = 428; each
+				// line 10 + 50 + 365 + 2.5 → 3 = 428; each unit 430.
+				assert.Equal(t, int64(427), single1.Goods)
+			}
+			assert.Equal(t, single1.Goods+60, single1.Summary.Payable)
+			assert.Equal(t, int64(170), single1.Summary.Confirmed)
+			assert.Equal(t, int64(150), single1.Summary.Pending)
+			assert.Equal(t, single1.Summary.Payable-170, single1.Summary.Difference)
+			assert.Equal(t, payment.StatusPartial, single1.Summary.Status)
+
+			assert.Equal(t, groupbuy.OrderAmounts{Summary: payment.Summary{Confirmed: 125, Difference: -125, Status: payment.StatusOverpaid}}, list[o2])
+			assert.Equal(t, groupbuy.OrderAmounts{Summary: payment.Summary{Status: payment.StatusPaid}}, list[o3])
+			assert.Equal(t, payment.StatusPaid, list[o4].Summary.Status)
+		})
+	}
+}
+
+func TestOrderAmounts_NotFound(t *testing.T) {
+	db := pgtest.New(t)
+	svc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), time.Now)
+	_, err := svc.OrderAmounts(context.Background(), fixtures.ID("no-such-order"))
+	assert.ErrorIs(t, err, domainerr.ErrNotFound)
+
+	list, err := svc.ListOrderAmounts(context.Background(), fixtures.ID("no-such-group-buy"))
+	assert.ErrorIs(t, err, domainerr.ErrNotFound)
+	assert.Nil(t, list)
+}
+
+func keys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}

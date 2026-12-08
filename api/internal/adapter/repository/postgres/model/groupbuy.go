@@ -6,6 +6,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -551,4 +552,43 @@ func (u *User) ToDomainValid() *user.User {
 		return nil
 	}
 	return u.ToDomain()
+}
+
+// ToDomain maps a payments row to a payment record.
+func (p *Payment) ToDomain() *payment.Record {
+	return &payment.Record{
+		ID:             p.ID,
+		OrderID:        fromNullable(p.OrderID),
+		RegistrationID: fromNullable(p.RegistrationID),
+		Method:         payment.Method(p.Method),
+		AccountLast5:   fromNullable(p.AccountLast5),
+		Amount:         p.Amount,
+		PaidAt:         p.PaidAt,
+		Status:         payment.RecordStatus(p.Status),
+		RejectReason:   fromNullable(p.RejectReason),
+		ConfirmedAt:    p.ConfirmedAt,
+		ConfirmedBy:    fromNullable(p.ConfirmedBy),
+		RecordedBy:     p.RecordedBy,
+		CreatedAt:      p.CreatedAt,
+	}
+}
+
+// FromDomainPayment maps a payment record to a payments row; empty strings
+// are stored as NULL.
+func FromDomainPayment(r *payment.Record) *Payment {
+	return &Payment{
+		ID:             r.ID,
+		OrderID:        nullable(r.OrderID),
+		RegistrationID: nullable(r.RegistrationID),
+		Method:         string(r.Method),
+		AccountLast5:   nullable(r.AccountLast5),
+		Amount:         r.Amount,
+		PaidAt:         r.PaidAt,
+		Status:         string(r.Status),
+		RejectReason:   nullable(r.RejectReason),
+		ConfirmedAt:    r.ConfirmedAt,
+		ConfirmedBy:    nullable(r.ConfirmedBy),
+		RecordedBy:     r.RecordedBy,
+		CreatedAt:      r.CreatedAt,
+	}
 }
