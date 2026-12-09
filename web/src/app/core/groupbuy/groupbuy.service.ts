@@ -256,7 +256,8 @@ export class GroupBuyService {
   }
 }
 
-function paymentInput(p: MyPayment) {
+/** A payment as a PaymentInput request field takes it (shared with the event service). */
+export function paymentInput(p: MyPayment) {
   return {
     method: p.method,
     accountLast5: p.accountLast5 ?? '',
