@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -75,25 +74,7 @@ type GroupBuyServiceInterface interface {
 	DeleteSpecTemplate(ctx context.Context, id string) error
 }
 
-// EventServiceInterface defines the contract for event operations.
-type EventServiceInterface interface {
-	CreateEvent(ctx context.Context, title, description, location, coverImage string, start, end time.Time, registrationDeadline *time.Time, paymentMethods []string, allowModification bool, managerIDs []string, items []*event.EventItem, discounts []*event.DiscountRule) (*event.Event, error)
-	ListEvents(ctx context.Context, limit, offset int) ([]*event.Event, error)
-	ListManagerEvents(ctx context.Context, limit, offset int) ([]*event.Event, error)
-	GetEvent(ctx context.Context, id string) (*event.Event, error)
-	UpdateEvent(ctx context.Context, id string, title, desc, location, cover string, start, end time.Time, allowMod bool, items []*event.EventItem, managerIDs []string, discounts []*event.DiscountRule) (*event.Event, error)
-	UpdateEventStatus(ctx context.Context, id string, status event.EventStatus) (*event.Event, error)
-
-	RegisterEvent(ctx context.Context, eventID string, items []*event.RegistrationItem, contactInfo, notes string) (*event.Registration, error)
-	UpdateRegistration(ctx context.Context, regID string, items []*event.RegistrationItem, contactInfo, notes string) (*event.Registration, error)
-	UpdateRegistrationStatus(ctx context.Context, regID string, status event.RegistrationStatus, paymentStatus event.PaymentStatus) (*event.Registration, error)
-	CancelRegistration(ctx context.Context, regID string) error
-	GetMyRegistrations(ctx context.Context) ([]*event.Registration, error)
-	ListEventRegistrations(ctx context.Context, eventID string) ([]*event.Registration, error)
-}
-
 // Compile-time interface compliance checks.
 var (
 	_ GroupBuyServiceInterface = (*GroupBuyService)(nil)
-	_ EventServiceInterface    = (*EventService)(nil)
 )

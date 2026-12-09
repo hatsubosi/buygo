@@ -99,28 +99,4 @@ export const MANAGER_ROUTES: Routes = [
       },
     ],
   },
-  {
-    path: 'event/create',
-    loadComponent: () =>
-      import('./event-form/event-form.component').then((m) => m.EventFormComponent),
-  },
-  {
-    path: 'event/:id',
-    loadComponent: () =>
-      import('./event-detail/manager-event-detail.component').then(
-        (m) => m.ManagerEventDetailComponent,
-      ),
-  },
-  {
-    path: 'event/:id/edit',
-    loadComponent: () =>
-      import('./event-form/event-form.component').then((m) => m.EventFormComponent),
-  },
-  {
-    path: 'event/:id/items',
-    loadComponent: () =>
-      import('./event-items/manager-event-items.component').then(
-        (m) => m.ManagerEventItemsComponent,
-      ),
-  },
 ];

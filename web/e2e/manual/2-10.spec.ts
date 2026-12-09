@@ -118,8 +118,6 @@ for (const [width, height] of [
     // The old /manager address leads here, with the rest of the path.
     await page.goto('/manager');
     await expect(page).toHaveURL(/\/manage$/);
-    await page.goto('/manager/event/create');
-    await expect(page).toHaveURL(/\/manage\/event\/create$/);
     await page.goto('/manage');
     await expect(cards).toHaveCount(2);
 

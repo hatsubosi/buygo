@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
-	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
@@ -34,55 +33,6 @@ func TestProtoEnumMappings_GroupBuy(t *testing.T) {
 	for _, tc := range roundCases {
 		if got := toProtoRoundingMethod(tc.in); got != tc.want {
 			t.Fatalf("toProtoRoundingMethod(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
-}
-
-func TestProtoEnumMappings_Event(t *testing.T) {
-	eventStatusCases := []struct {
-		in   event.EventStatus
-		want v1.EventStatus
-	}{
-		{event.EventStatusDraft, v1.EventStatus_EVENT_STATUS_DRAFT},
-		{event.EventStatusActive, v1.EventStatus_EVENT_STATUS_ACTIVE},
-		{event.EventStatusEnded, v1.EventStatus_EVENT_STATUS_ENDED},
-		{event.EventStatusArchived, v1.EventStatus_EVENT_STATUS_ARCHIVED},
-		{event.EventStatusUnspecified, v1.EventStatus_EVENT_STATUS_UNSPECIFIED},
-	}
-	for _, tc := range eventStatusCases {
-		if got := toProtoEventStatus(tc.in); got != tc.want {
-			t.Fatalf("toProtoEventStatus(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
-
-	regStatusCases := []struct {
-		in   event.RegistrationStatus
-		want v1.RegistrationStatus
-	}{
-		{event.RegistrationStatusPending, v1.RegistrationStatus_REGISTRATION_STATUS_PENDING},
-		{event.RegistrationStatusConfirmed, v1.RegistrationStatus_REGISTRATION_STATUS_CONFIRMED},
-		{event.RegistrationStatusCancelled, v1.RegistrationStatus_REGISTRATION_STATUS_CANCELLED},
-		{event.RegistrationStatusUnspecified, v1.RegistrationStatus_REGISTRATION_STATUS_UNSPECIFIED},
-	}
-	for _, tc := range regStatusCases {
-		if got := toProtoRegistrationStatus(tc.in); got != tc.want {
-			t.Fatalf("toProtoRegistrationStatus(%v) = %v, want %v", tc.in, got, tc.want)
-		}
-	}
-
-	eventPaymentCases := []struct {
-		in   event.PaymentStatus
-		want v1.LegacyPaymentStatus
-	}{
-		{event.PaymentStatusUnpaid, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSET},
-		{event.PaymentStatusSubmitted, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_SUBMITTED},
-		{event.PaymentStatusPaid, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_CONFIRMED},
-		{event.PaymentStatusRefunded, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_REJECTED},
-		{event.PaymentStatusUnspecified, v1.LegacyPaymentStatus_LEGACY_PAYMENT_STATUS_UNSPECIFIED},
-	}
-	for _, tc := range eventPaymentCases {
-		if got := toProtoEventPaymentStatus(tc.in); got != tc.want {
-			t.Fatalf("toProtoEventPaymentStatus(%v) = %v, want %v", tc.in, got, tc.want)
 		}
 	}
 }

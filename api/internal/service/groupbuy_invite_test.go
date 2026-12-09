@@ -11,7 +11,6 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
-	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
@@ -226,12 +225,11 @@ func TestRule_AZ01_ForeignIdsRejected(t *testing.T) {
 	assert.Nil(t, e.row(t, inviteB.ID).RevokedAt)
 
 	// An event invite is not a group buy invite.
-	evSvc := service.NewEventService(postgres.NewEventRepository(e.db))
-	ev, err := evSvc.CreateEvent(e.orgCtx, "E", "d", "", "", gbStart, gbStart.Add(time.Hour), nil, nil, false, nil, []*event.EventItem{}, nil)
-	require.NoError(t, err)
+	ev := fixtures.ID("event")
+	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, ev, "E", e.org.ID).Error)
 	evInvite := fixtures.ID("event-invite")
 	require.NoError(t, e.db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, evInvite, auth.HashSecret("ev"), ev.ID, e.org.ID, gbStart.Add(inviteDay), gbStart).Error)
+		VALUES (?, ?, ?, ?, ?, ?)`, evInvite, auth.HashSecret("ev"), ev, e.org.ID, gbStart.Add(inviteDay), gbStart).Error)
 	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.orgCtx, evInvite), service.ErrNotFound)
 	require.ErrorIs(t, e.svc.RevokeManagerInvite(e.adminCtx, evInvite), service.ErrNotFound)
 	assert.Nil(t, e.row(t, evInvite).RevokedAt)

@@ -144,15 +144,14 @@ h2 {
     font-size: 22px;
   }
 
-  .card:has(.cols),
-  .card:has(.event-row) {
+  .card:has(.cols) {
     overflow: hidden;
     border: 1px solid var(--line);
     background: var(--surface);
   }
 
   .cols,
-  .row:not(.event-row) {
+  .row {
     display: grid;
     grid-template-columns: minmax(0, 2.4fr) 100px minmax(0, 1fr) minmax(0, 1.6fr) 120px;
     align-items: center;
@@ -174,12 +173,6 @@ h2 {
     border-top: 1px solid var(--line);
     border-radius: 0;
     background: none;
-  }
-
-  .event-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
   }
 
   .cell {

@@ -4,18 +4,6 @@ package interceptor
 import "github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 
 var procedureAccessPolicy = map[string]accessLevel{
-	buygov1connect.EventServiceCancelRegistrationProcedure:            accessAuthenticated,
-	buygov1connect.EventServiceCreateEventProcedure:                   accessAuthenticated,
-	buygov1connect.EventServiceGetEventProcedure:                      accessPublic,
-	buygov1connect.EventServiceGetMyRegistrationsProcedure:            accessAuthenticated,
-	buygov1connect.EventServiceListEventRegistrationsProcedure:        accessAuthenticated,
-	buygov1connect.EventServiceListEventsProcedure:                    accessPublic,
-	buygov1connect.EventServiceListManagerEventsProcedure:             accessAuthenticated,
-	buygov1connect.EventServiceRegisterEventProcedure:                 accessAuthenticated,
-	buygov1connect.EventServiceUpdateEventProcedure:                   accessAuthenticated,
-	buygov1connect.EventServiceUpdateEventStatusProcedure:             accessAuthenticated,
-	buygov1connect.EventServiceUpdateRegistrationProcedure:            accessAuthenticated,
-	buygov1connect.EventServiceUpdateRegistrationStatusProcedure:      accessAuthenticated,
 	buygov1connect.GroupBuyServiceAddCostProcedure:                    accessAuthenticated,
 	buygov1connect.GroupBuyServiceAddManagersFromFavoritesProcedure:   accessAuthenticated,
 	buygov1connect.GroupBuyServiceAddMyPaymentProcedure:               accessAuthenticated,

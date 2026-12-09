@@ -12,7 +12,6 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
-	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
@@ -135,11 +134,9 @@ func TestRule_TK04_OnlyManagersCanCreateTokens(t *testing.T) {
 
 	// Manager of someone else's event.
 	manager := fixtures.User(t, e.db, "manager-1", user.RoleUser)
-	evSvc := service.NewEventService(postgres.NewEventRepository(e.db))
 	host := fixtures.User(t, e.db, "host-1", user.RoleOrganizer)
-	_, err = evSvc.CreateEvent(fixtures.AuthContext(host), "E", "d", "", "",
-		userT0, userT0.Add(time.Hour), nil, nil, false, []string{manager.ID}, []*event.EventItem{}, nil)
-	require.NoError(t, err)
+	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, fixtures.ID("ev"), "E", host.ID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO event_managers (event_id, user_id) VALUES (?, ?)`, fixtures.ID("ev"), manager.ID).Error)
 	require.NoError(t, create(manager))
 
 	_, _, err = e.svc.CreateAccessToken(context.Background(), "t", expires)
@@ -206,7 +203,6 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	assert.True(t, flag(fixtures.User(t, e.db, "admin-1", user.RoleSysAdmin)))
 
 	gbSvc := service.NewGroupBuyService(postgres.NewGroupBuyRepository(e.db), time.Now)
-	evSvc := service.NewEventService(postgres.NewEventRepository(e.db))
 	creator := fixtures.User(t, e.db, "creator-1", user.RoleOrganizer)
 	host := fixtures.User(t, e.db, "host-1", user.RoleOrganizer)
 	gbManager := fixtures.User(t, e.db, "gb-manager", user.RoleUser)
@@ -216,12 +212,9 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "GB", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
 	fixtures.GroupBuyManager(t, e.db, gb.GroupBuy.ID, gbManager.ID)
-	_, err = evSvc.CreateEvent(fixtures.AuthContext(evCreator), "E1", "d", "", "",
-		userT0, userT0.Add(time.Hour), nil, nil, false, nil, []*event.EventItem{}, nil)
-	require.NoError(t, err)
-	_, err = evSvc.CreateEvent(fixtures.AuthContext(host), "E2", "d", "", "",
-		userT0, userT0.Add(time.Hour), nil, nil, false, []string{evManager.ID}, []*event.EventItem{}, nil)
-	require.NoError(t, err)
+	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, fixtures.ID("ev-1"), "E1", evCreator.ID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, fixtures.ID("ev-2"), "E2", host.ID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO event_managers (event_id, user_id) VALUES (?, ?)`, fixtures.ID("ev-2"), evManager.ID).Error)
 
 	creator.Role, evCreator.Role = user.RoleUser, user.RoleUser
 	require.NoError(t, e.users.Update(context.Background(), creator))

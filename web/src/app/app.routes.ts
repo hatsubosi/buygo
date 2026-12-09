@@ -75,10 +75,6 @@ export const routes: Routes = [
       // The old group-buy list is the home page now.
       { path: 'groupbuy', pathMatch: 'full', redirectTo: '' },
       {
-        path: 'event',
-        loadChildren: () => import('./features/event/event.routes').then((m) => m.EVENT_ROUTES),
-      },
-      {
         path: 'manage',
         loadChildren: () => import('./features/manage/manage.routes').then((m) => m.MANAGER_ROUTES),
         canActivate: [authGuard, managesAnythingGuard],

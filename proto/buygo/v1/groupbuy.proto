@@ -23,19 +23,6 @@ enum OrderItemStatus {
   ORDER_ITEM_STATUS_FAILED = 7;
 }
 
-// LegacyPaymentStatus tracks the payment verification state of an order.
-enum LegacyPaymentStatus {
-  LEGACY_PAYMENT_STATUS_UNSPECIFIED = 0;
-  // No payment info submitted yet.
-  LEGACY_PAYMENT_STATUS_UNSET = 1;
-  // User uploaded payment proof.
-  LEGACY_PAYMENT_STATUS_SUBMITTED = 2;
-  // Manager confirmed the payment.
-  LEGACY_PAYMENT_STATUS_CONFIRMED = 3;
-  // Manager rejected the payment.
-  LEGACY_PAYMENT_STATUS_REJECTED = 4;
-}
-
 enum RoundingMethod {
   ROUNDING_METHOD_UNSPECIFIED = 0;
   ROUNDING_METHOD_FLOOR = 1;

@@ -12,7 +12,6 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
-	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
@@ -234,11 +233,10 @@ func TestRule_SA01_ListAndSearchUsers(t *testing.T) {
 	// alice creates a group buy and an event, manages bob's group buy and carol's event;
 	// bob lists himself as manager of his own event too (not counted).
 	gbRepo := postgres.NewGroupBuyRepository(e.db)
-	evRepo := postgres.NewEventRepository(e.db)
 	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb-a"), Title: "A", Status: groupbuy.GroupBuyStatusActive, CreatorID: alice.ID, CreatedAt: userT0}))
 	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb-b"), Title: "B", Status: groupbuy.GroupBuyStatusActive, CreatorID: bob.ID, ManagerIDs: []string{alice.ID}, CreatedAt: userT0}))
-	require.NoError(t, evRepo.Create(context.Background(), &event.Event{ID: fixtures.ID("ev-a"), Title: "EA", CreatorID: alice.ID, StartTime: userT0, EndTime: userT0, CreatedAt: userT0}))
-	require.NoError(t, evRepo.Create(context.Background(), &event.Event{ID: fixtures.ID("ev-c"), Title: "EC", CreatorID: carol.ID, ManagerIDs: []string{alice.ID, carol.ID}, StartTime: userT0, EndTime: userT0, CreatedAt: userT0}))
+	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, 'EA', ?), (?, 'EC', ?)`, fixtures.ID("ev-a"), alice.ID, fixtures.ID("ev-c"), carol.ID).Error)
+	require.NoError(t, e.db.Exec(`INSERT INTO event_managers (event_id, user_id) VALUES (?, ?), (?, ?)`, fixtures.ID("ev-c"), alice.ID, fixtures.ID("ev-c"), carol.ID).Error)
 
 	names := func(us []*user.AdminUser) []string {
 		out := []string{}
