@@ -108,10 +108,10 @@
   color: var(--accent-hover);
 }
 .is-selected {
-  background: var(--surface-sunken);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--selected);
 }
 .is-selected .row-btn {
+  color: var(--text);
   font-weight: 700;
 }
 .strong {
@@ -125,6 +125,10 @@ tfoot th,
 tfoot td {
   font-weight: 700;
   border-bottom: 0;
+}
+tfoot th,
+tfoot td {
+  border-top: 1px solid var(--accent);
 }
 .panel {
   padding: 16px;

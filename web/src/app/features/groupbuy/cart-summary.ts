@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
+import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../shared/ui/button/button';
 import type { SummaryLine } from './shop';
 
@@ -12,7 +13,7 @@ import type { SummaryLine } from './shop';
 @Component({
   selector: 'app-cart-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiButton],
+  imports: [UiBottomBar, UiButton],
   template: `
     <aside class="side" aria-label="已選商品">
       <h2>已選 {{ count() }} 件</h2>
@@ -39,7 +40,7 @@ import type { SummaryLine } from './shop';
         {{ actionLabel() }}
       </button>
     </aside>
-    <div class="bar" role="region" aria-label="已選商品">
+    <div class="bar" uiBottomBar role="region" aria-label="已選商品">
       <span class="sum">
         <span class="hint">{{ count() }} 件 · {{ closed() ? '估計' : '估計，未含運費' }}</span>
         <span class="big">{{ amount() }}</span>

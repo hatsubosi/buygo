@@ -26,28 +26,6 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-.search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-input);
-  background: var(--surface);
-  color: var(--text-muted);
-}
-.search input {
-  width: 220px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  outline: none;
-}
-.search:focus-within {
-  border-color: var(--accent);
-}
 .chips {
   display: flex;
   flex-wrap: wrap;

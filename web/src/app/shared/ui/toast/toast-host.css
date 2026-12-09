@@ -21,6 +21,11 @@
   }
 }
 
+/* A fixed bottom bar (UiBottomBar) wins on every width: 12px above it. */
+body.has-bottom-bar .ui-toast-host {
+  bottom: calc(var(--bottom-bar-height) + 12px);
+}
+
 .ui-toast {
   display: flex;
   align-items: center;

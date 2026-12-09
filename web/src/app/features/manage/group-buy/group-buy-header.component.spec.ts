@@ -84,7 +84,7 @@ describe('GroupBuyHeaderComponent tab bar', () => {
 
     fixture.componentRef.setInput('pendingPayments', 3);
     fixture.detectChanges();
-    expect(payments().textContent?.replace(/\s+/g, '')).toBe('付款3筆待確認');
+    expect(payments().textContent?.replace(/\s+/g, '')).toBe('付款3待確認');
     expect(nav.querySelectorAll('.count').length).toBe(1);
 
     fixture.componentRef.setInput('pendingPayments', 0);

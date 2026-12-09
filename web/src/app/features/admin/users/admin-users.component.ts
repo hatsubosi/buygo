@@ -16,6 +16,7 @@ import { UiButton } from '../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
@@ -52,7 +53,17 @@ export function changeErrorText(err: unknown): string {
 @Component({
   selector: 'app-admin-users',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiField, UiInput, UiSkeleton, UiEmpty, UiLoadError, UiTag],
+  imports: [
+    RouterLink,
+    UiButton,
+    UiField,
+    UiIcon,
+    UiInput,
+    UiSkeleton,
+    UiEmpty,
+    UiLoadError,
+    UiTag,
+  ],
   templateUrl: './admin-users.component.html',
   styleUrl: './admin-users.component.css',
 })

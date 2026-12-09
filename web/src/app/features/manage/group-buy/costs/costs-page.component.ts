@@ -313,6 +313,7 @@ export class CostsPageComponent implements OnInit {
 
   protected openReprice(): void {
     const data: RepriceDialogData = {
+      groupBuyTitle: this.groupBuy()?.settings?.title ?? '',
       rate: this.groupBuy()?.settings?.exchangeRate ?? '',
       preview: () => this.say(this.manager.repriceOrders(this.id, true)),
       apply: async () => {

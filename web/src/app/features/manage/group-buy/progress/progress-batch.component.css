@@ -16,6 +16,8 @@
   gap: 6px;
   align-self: flex-start;
   min-height: 44px;
+  color: var(--text-muted);
+  text-decoration: none;
 }
 h2 {
   margin: 0;

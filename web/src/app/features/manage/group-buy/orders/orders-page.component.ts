@@ -13,6 +13,7 @@ import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/group
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
@@ -35,7 +36,7 @@ export const SEARCH_DELAY_MS = 300;
 @Component({
   selector: 'app-orders-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  imports: [RouterLink, UiButton, UiEmpty, UiIcon, UiLoadError, UiNotFound, UiSkeleton, UiTag],
   templateUrl: './orders-page.component.html',
   styleUrl: './orders-page.component.css',
 })

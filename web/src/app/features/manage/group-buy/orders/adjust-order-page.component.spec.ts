@@ -11,6 +11,7 @@ import {
   PaymentMethod,
   PaymentRecordStatus,
   PaymentSchema,
+  PaymentStatus,
   PaymentSummarySchema,
   UserRefSchema,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
@@ -107,6 +108,7 @@ function makeOrder(extra = {}) {
       payable: 1370n,
       confirmedAmount: 980n,
       difference: 390n,
+      status: PaymentStatus.PARTIAL,
     }),
     ...extra,
   });
@@ -207,13 +209,51 @@ describe('AdjustOrderPageComponent', () => {
     expect(el.querySelector('[data-item="i2"]')).toBeNull();
     expect(text(el.querySelector('[data-spec="m"] .line__name'))).toContain('HEATTECH・黑 M');
     expect(text(el.querySelector('[data-testid="payable"]'))).toBe('NT$1,370');
-    expect(text(el.querySelector('[data-testid="difference"]'))).toBe('NT$390');
+    expect(text(el.querySelector('[data-testid="difference"]'))).toBe('應補 NT$390');
+    expect(text(el.querySelector('.diff'))).toBe('部分付款應補 NT$390');
+    // Every amount carries NT$ (goods 1,350, shipping, the 包材 share).
+    const amounts = Array.from(el.querySelectorAll('dl.amounts:not(.total) dd')).map(text);
+    expect(amounts.length).toBeGreaterThan(2);
+    for (const a of amounts) expect(a).toMatch(/^-?NT\$[\d,]+$/);
+    // A placed row: 「NT$320 × 2」 and the subtotal on the right.
+    expect(text(el.querySelector('[data-item="i1"] .line__sub'))).toContain('NT$320 × 2');
+    expect(text(el.querySelector('[data-item="i1"] [data-testid="subtotal"]'))).toBe('NT$640');
+    // 50: the adjustments section's subtitle and placeholders.
+    expect(text(el.querySelector('#adj-h'))).toBe('加減項 只針對這個人的追加或折讓');
+    expect(el.querySelector('[data-testid="adj-label"]')?.getAttribute('placeholder')).toBe(
+      '例如：加購防撞包裝',
+    );
+    expect(el.querySelector('[data-testid="adj-amount"]')?.getAttribute('placeholder')).toBe('0');
+    // 53: owes money, so 記一筆收款 leads.
+    expect(button(el, '記一筆收款').classList).toContain('ui-btn--primary');
     // PY-07: pending → 確認/退回, confirmed → 退回, rejected → 確認.
     const acts = (id: string) =>
       Array.from(el.querySelectorAll(`[data-payment="${id}"] .pay__acts button`)).map(text);
     expect(acts('p-pend')).toEqual(['確認', '退回']);
     expect(acts('p-conf')).toEqual(['退回']);
     expect(acts('p-rej')).toEqual(['確認']);
+  });
+
+  it('names the store in the header, and leads with 記一筆收款 only while money is owed', async () => {
+    const settled = makeOrder({
+      pickup: create(PickupSchema, {
+        type: PickupType.STORE,
+        storeBrand: '7-ELEVEN',
+        storeName: '松江門市',
+      }),
+      adjustments: [],
+      summary: create(PaymentSummarySchema, {
+        payable: 1370n,
+        confirmedAmount: 1370n,
+        difference: 0n,
+        status: PaymentStatus.PAID,
+      }),
+    });
+    const { el } = await setup({ order: settled });
+    expect(text(el.querySelector('.head'))).toContain('LINE・ming・店到店・7-ELEVEN 松江門市');
+    expect(text(el.querySelector('.diff'))).toBe('差額已付清');
+    expect(button(el, '記一筆收款').classList).toContain('ui-btn--secondary');
+    expect(text(el.querySelector('#adj-h')?.parentElement)).toContain('還沒有加減項。');
   });
 
   it('saves only changed specs as totals and leaves the unchanged contact out', async () => {

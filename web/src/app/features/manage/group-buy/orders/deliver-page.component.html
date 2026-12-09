@@ -114,7 +114,7 @@
         </div>
         <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
         <button
-          uiButton="secondary"
+          uiButton="primary"
           type="button"
           class="due__btn"
           [disabled]="archived()"
@@ -125,7 +125,7 @@
       </section>
     }
 
-    <footer class="bar">
+    <footer class="bar" uiBottomBar>
       @if (error()) {
         <p class="error" role="alert" data-testid="deliver-error">{{ error() }}</p>
       }

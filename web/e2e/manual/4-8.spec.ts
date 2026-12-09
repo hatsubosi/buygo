@@ -81,7 +81,11 @@ for (const [width, height] of [
     ).order;
     await rpc(ming.request, origin, 'AddMyPayment', {
       orderId: order.id,
-      payment: { method: 'PAYMENT_METHOD_CASH', amount: '640', paidAt: new Date().toISOString() },
+      payment: {
+        method: 'PAYMENT_METHOD_CASH',
+        amount: '640',
+        paidAt: new Date(Date.now() - 60_000).toISOString(),
+      },
     });
     await context.close();
 
@@ -94,7 +98,7 @@ for (const [width, height] of [
     await expect(links).toHaveText([
       TABS[0],
       TABS[1],
-      /^付款\s*1\s*筆待確認$/,
+      /^付款\s*1\s*待確認$/,
       TABS[3],
       TABS[4],
       TABS[5],

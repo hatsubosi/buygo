@@ -385,6 +385,9 @@ describe('CostsPageComponent', () => {
     expect(manager.repriceOrders).toHaveBeenCalledWith('g1', true);
     expect(text(overlay().querySelector('[data-testid="reprice-totals"]'))).toBe('21,100 → 20,150');
     expect(text(overlay())).toContain('把所有訂單改用報價匯率 0.205');
+    expect(text(overlay().querySelector('[data-testid="reprice-eyebrow"]'))).toBe(
+      '大阪・重新計價預覽',
+    );
     expect(text(overlay())).toContain('另有 860 待確認');
     overlay().querySelector<HTMLButtonElement>('[data-testid="reprice-apply"]')?.click();
     await settle();

@@ -50,21 +50,28 @@
               <div class="line" [attr.data-item]="r.item.id">
                 <span class="line__name">
                   {{ r.name }} ×{{ r.item.quantity }}
-                  @if (r.price) {
-                    <span class="muted small">{{ r.price }}</span>
+                  <span class="line__sub">
+                    @if (r.unit) {
+                      <span class="muted small">{{ r.unit }}</span>
+                    }
+                    <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
+                  </span>
+                </span>
+                <span class="line__end">
+                  @if (r.subtotal) {
+                    <span class="strong num" data-testid="subtotal">{{ r.subtotal }}</span>
+                  }
+                  @if (r.canFail) {
+                    <button
+                      uiButton="secondary"
+                      type="button"
+                      class="small-btn"
+                      (click)="openFail(r.item)"
+                    >
+                      標為失敗
+                    </button>
                   }
                 </span>
-                <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
-                @if (r.canFail) {
-                  <button
-                    uiButton="secondary"
-                    type="button"
-                    class="small-btn"
-                    (click)="openFail(r.item)"
-                  >
-                    標為失敗
-                  </button>
-                }
               </div>
             } @empty {
               <p class="muted">還沒有已下單的明細。</p>
@@ -214,16 +221,25 @@
                     <dd>{{ b.pending }}</dd>
                   </div>
                 }
-                <div class="diff" [class]="'diff--' + b.difference.tone">
-                  <dt>{{ b.difference.label }}</dt>
-                  <dd data-testid="difference">{{ b.difference.value }}</dd>
-                </div>
+                @if (bar(); as pb) {
+                  <div class="diff" [class]="'diff--' + pb.tone">
+                    <dt>{{ pb.label }}</dt>
+                    <dd data-testid="difference">{{ pb.amount || b.difference.value }}</dd>
+                  </div>
+                } @else {
+                  <div class="diff" [class]="'diff--' + b.difference.tone">
+                    <dt>{{ b.difference.label }}</dt>
+                    <dd data-testid="difference">{{ b.difference.value }}</dd>
+                  </div>
+                }
               </dl>
             }
           </section>
 
           <section class="card" aria-labelledby="adj-h">
-            <h3 id="adj-h">加減項</h3>
+            <h3 id="adj-h">
+              加減項 <span class="muted small normal">只針對這個人的追加或折讓</span>
+            </h3>
             @for (a of order()?.adjustments ?? []; track a.id) {
               <div class="line" [attr.data-adjustment]="a.id">
                 <span class="line__name">{{ a.label }}</span>
@@ -235,17 +251,25 @@
                   </button>
                 }
               </div>
+            } @empty {
+              <p class="muted empty">還沒有加減項。</p>
             }
             @if (!archived()) {
               <form class="adj-form" [formGroup]="adjustmentForm" (ngSubmit)="saveAdjustment()">
                 <ui-field label="說明（成員看得到）" [error]="adjustmentErrorOf('label')">
-                  <input uiInput formControlName="label" data-testid="adj-label" />
+                  <input
+                    uiInput
+                    formControlName="label"
+                    placeholder="例如：加購防撞包裝"
+                    data-testid="adj-label"
+                  />
                 </ui-field>
                 <ui-field label="金額（折讓填負數）" [error]="adjustmentErrorOf('amount')">
                   <input
                     uiInput
                     inputmode="numeric"
                     formControlName="amount"
+                    placeholder="0"
                     data-testid="adj-amount"
                   />
                 </ui-field>
@@ -270,7 +294,7 @@
             <div class="card__head">
               <h3 id="pay-h">付款紀錄</h3>
               <button
-                uiButton="secondary"
+                [uiButton]="owes() ? 'primary' : 'secondary'"
                 type="button"
                 [disabled]="archived()"
                 (click)="openRecordPayment()"

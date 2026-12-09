@@ -18,6 +18,7 @@ import {
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
@@ -55,7 +56,7 @@ const LIST_PAGE = 100;
 @Component({
   selector: 'app-deliver-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiIcon, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  imports: [RouterLink, UiBottomBar, UiButton, UiIcon, UiLoadError, UiNotFound, UiSkeleton, UiTag],
   templateUrl: './deliver-page.component.html',
   styleUrl: './deliver-page.component.css',
 })

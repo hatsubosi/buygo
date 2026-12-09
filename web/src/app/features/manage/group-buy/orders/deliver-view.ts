@@ -35,18 +35,20 @@ export interface DeliverRow {
 }
 
 /**
- * The items on the page, in the order's order. Unordered, failed and
- * delivered items are left out: they can never be handed over.
+ * The items on the page: the ones that can be handed over now come first,
+ * the rest after them, each group in the order's order. Unordered, failed
+ * and delivered items are left out: they can never be handed over.
  */
 export function deliverRows(order: Order | null, overseas: boolean): DeliverRow[] {
-  return (order?.items ?? [])
+  const rows = (order?.items ?? [])
     .filter((i) => SHOWN.includes(i.status))
-    .map((item) => {
+    .map((item): DeliverRow => {
       if (!isOverseas(item)) return { item, checkable: true, note: '' };
       return overseas
         ? { item, checkable: true, note: '海外交付' }
         : { item, checkable: false, note: '還沒到台灣，現在不能交給他' };
     });
+  return [...rows.filter((r) => r.checkable), ...rows.filter((r) => !r.checkable)];
 }
 
 /** What starts ticked: every item that arrived in Taiwan. */
@@ -64,7 +66,7 @@ export function withoutOverseas(order: Order | null, selected: ReadonlySet<strin
   return new Set([...selected].filter((id) => keep.has(id)));
 }
 
-/** The IDs to send: ticked items that are checkable now, in the order's order. Never empty-by-accident. */
+/** The IDs to send: ticked items that are checkable now, in page order. Never empty-by-accident. */
 export function selectedIds(
   order: Order | null,
   selected: ReadonlySet<string>,

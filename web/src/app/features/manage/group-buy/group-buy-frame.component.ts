@@ -1,8 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { ManagerService } from '../../../core/manager/manager.service';
+import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { GroupBuyHeaderComponent } from './group-buy-header.component';
 
 /**
@@ -14,12 +22,14 @@ import { GroupBuyHeaderComponent } from './group-buy-header.component';
 @Component({
   selector: 'app-group-buy-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, GroupBuyHeaderComponent],
+  imports: [RouterOutlet, GroupBuyHeaderComponent, UiSkeleton],
   template: `
     @if (groupBuy(); as gb) {
       <div class="frame">
         <app-group-buy-header [groupBuy]="gb" [pendingPayments]="pendingPayments()" />
       </div>
+    } @else if (!failed()) {
+      <div class="frame"><ui-skeleton [rows]="1" /></div>
     }
     <router-outlet />
   `,
@@ -45,6 +55,8 @@ export class GroupBuyFrameComponent {
     return gb && gb.id === this.id() ? gb : null;
   });
   protected readonly pendingPayments = this.manager.pendingPaymentCount;
+  /** True when opening this URL's group buy failed: no head, no skeleton either. */
+  protected readonly failed = signal(false);
 
   constructor() {
     inject(ActivatedRoute)
@@ -53,8 +65,10 @@ export class GroupBuyFrameComponent {
         takeUntilDestroyed(),
       )
       .subscribe((id) => {
+        this.failed.set(false);
         this.manager.openGroupBuy(id).catch(() => {
           // The tab page reports what went wrong; the frame just has no head.
+          this.failed.set(true);
         });
       });
     inject(DestroyRef).onDestroy(() => this.manager.closeGroupBuy());

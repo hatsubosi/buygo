@@ -22,7 +22,12 @@ import type { ContactDraft } from '../../../../core/groupbuy/order-draft';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
 import { isExternalStore, optionOf, PICKUP_LABELS } from '../../../groupbuy/checkout';
 import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
-import { ITEM_STATUS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
+import {
+  amountRows,
+  ITEM_STATUS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS,
+} from '../../../groupbuy/my-order';
 import { ALL_STATUSES } from '../progress/progress.store';
 
 /**
@@ -97,6 +102,17 @@ export function pickupCell(gb: GroupBuy | null, order: Order): PickupCell {
     return { text: `${label}・待填超商資料`, note: order.pickupNote, warn: true };
   }
   return { text: label, note: order.pickupNote, warn: false };
+}
+
+/**
+ * The pickup in the page header: 「店到店・7-ELEVEN 松江門市」 once a store is
+ * chosen, otherwise the same words as the list (pickupCell).
+ */
+export function pickupHeadline(gb: GroupBuy | null, order: Order): string {
+  const cell = pickupCell(gb, order);
+  const p = order.pickup;
+  const store = p?.type === PickupType.STORE ? `${p.storeBrand} ${p.storeName}`.trim() : '';
+  return store ? `${PICKUP_LABELS[PickupType.STORE]}・${store}` : cell.text;
 }
 
 /** Items past unordered (failed and delivered included), shown with 標為失敗. */
@@ -248,6 +264,60 @@ export function paymentRows(order: Order | null): PaymentRow[] {
         canReject: p.status !== PaymentRecordStatus.REJECTED,
       };
     });
+}
+
+export interface AmountLine {
+  label: string;
+  sub?: string;
+  /** Always with NT$: 「NT$640」, a discount 「-NT$50」. */
+  value: string;
+}
+
+/** The amount card's lines (my-order's amountRows) with NT$ on every amount. */
+export function amountLines(order: Order): AmountLine[] {
+  return amountRows(order).map((r) => ({
+    ...r,
+    value: r.value.startsWith('-') ? `-NT$${r.value.slice(1)}` : `NT$${r.value}`,
+  }));
+}
+
+export interface PaymentBar {
+  /** 部分付款 / 尚未付款 / 溢付 */
+  label: string;
+  /** 應補 NT$85 / 應退 NT$60; empty when nothing is owed either way. */
+  amount: string;
+  tone: 'warn' | 'info';
+}
+
+/**
+ * The bar under the amount card (canvas AdjustOrder): the payment state and
+ * what is owed. Null when the order is settled (已付清), where 差額 already says so.
+ */
+export function paymentBar(order: Order): PaymentBar | null {
+  const s = order.summary;
+  const status = s?.status ?? PaymentStatus.UNPAID;
+  if (status === PaymentStatus.PAID) return null;
+  const view = PAYMENT_STATUS[status] ?? PAYMENT_STATUS[PaymentStatus.UNPAID];
+  const diff = s?.difference ?? 0n;
+  return {
+    label: view.label,
+    amount: diff > 0n ? `應補 ${formatTwd(diff)}` : diff < 0n ? `應退 ${formatTwd(-diff)}` : '',
+    tone: diff < 0n ? 'info' : 'warn',
+  };
+}
+
+/** Whether the person owes money (應補 > 0): 「記一筆收款」 then leads the page. */
+export function owesMoney(order: Order | null): boolean {
+  return (order?.summary?.difference ?? 0n) > 0n;
+}
+
+/** 「NT$320 × 2」 and the subtotal 「NT$640」 of a placed row; empty without a unit price. */
+export function itemPriceLines(item: OrderItem): { unit: string; subtotal: string } {
+  if (item.unitPrice === undefined) return { unit: '', subtotal: '' };
+  return {
+    unit: `${formatTwd(item.unitPrice)} × ${item.quantity}`,
+    subtotal: formatTwd(item.unitPrice * BigInt(item.quantity)),
+  };
 }
 
 /** The longest adjustment label (schema: 1–100). */

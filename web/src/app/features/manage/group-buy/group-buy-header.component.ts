@@ -41,7 +41,7 @@ const TABS = [
   imports: [RouterLink, RouterLinkActive, UiIcon, UiTag],
   host: { '(window:resize)': 'updateFade()' },
   template: `
-    <a class="back" routerLink="/manage"><ui-icon name="arrow-left" />我經營的</a>
+    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
     <div class="head">
       <div class="names">
         <nav class="path" aria-label="路徑"><a routerLink="/manage">我經營的</a> / 團購</nav>
@@ -67,7 +67,7 @@ const TABS = [
           ariaCurrentWhenActive="page"
           >{{ tab.label }}
           @if (tab.path === 'payments' && pendingCount()) {
-            <span class="count">{{ pendingCount() }}<span class="sr-only">筆待確認</span></span>
+            <span class="count">{{ pendingCount() }} 待確認</span>
           }
         </a>
       }
@@ -134,8 +134,8 @@ const TABS = [
       margin-left: 6px;
       padding: 0 7px;
       border-radius: 999px;
-      background: var(--accent);
-      color: var(--on-accent);
+      background: var(--warn-bg);
+      color: var(--warn);
       font-size: 12px;
       font-weight: 700;
       line-height: 20px;

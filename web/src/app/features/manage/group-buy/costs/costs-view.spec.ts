@@ -17,6 +17,7 @@ import {
   costDraft,
   costErrors,
   costInput,
+  costLabel,
   costState,
   profitView,
   rateError,
@@ -155,6 +156,27 @@ describe('costs view', () => {
     expect(ahua.pending).toBe('');
     expect(ahua.difference).toEqual({ label: '應退 60', tone: 'info' });
     expect(even.difference).toEqual({ label: '已付清', tone: 'plain' });
+  });
+
+  it('shows the formula of a foreign-currency cost in the profit list', () => {
+    const jpy = create(CostSchema, {
+      name: '海外運送',
+      currency: 'JPY',
+      amount: '1800',
+      amountTwd: 360n,
+    });
+    const twdCost = create(CostSchema, {
+      name: '關稅',
+      currency: 'TWD',
+      amount: '1950',
+      amountTwd: 1950n,
+    });
+    expect(costLabel(jpy, '0.200')).toBe('海外運送 ¥1,800 × 0.200');
+    expect(costLabel(twdCost, '0.200')).toBe('關稅');
+    expect(costLabel(jpy, '')).toBe('海外運送');
+    expect(costLabel({ ...jpy, shared: true } as typeof jpy, '0.200')).toBe(
+      '海外運送 ¥1,800 × 0.200（預估中）',
+    );
   });
 
   it('lays out the profit from GetProfitSummary only', () => {

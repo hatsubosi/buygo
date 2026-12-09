@@ -55,6 +55,15 @@ export function costAmount(c: Cost): string {
   return formatPrice(c.currency, c.amount);
 }
 
+/**
+ * A cost's name in the profit list. A foreign-currency cost shows how its TWD
+ * amount came about: 「海外運送 ¥1,800 × 0.200」; an estimated share adds （預估中）.
+ */
+export function costLabel(c: Cost, rate: string): string {
+  const formula = c.currency && c.currency !== 'TWD' && rate ? ` ${costAmount(c)} × ${rate}` : '';
+  return c.name + formula + (costState(c) === 'preview' ? '（預估中）' : '');
+}
+
 export type CostState = 'absorbed' | 'preview' | 'confirmed';
 
 export function costState(c: Cost): CostState {
@@ -238,7 +247,7 @@ export function profitView(p: GetProfitSummaryResponse): ProfitView {
   const cost: ProfitLine[] = [
     { label: `商品（依 ${p.rateUsed}）`, value: plain(p.goodsCost) },
     ...p.costs.map((c) => ({
-      label: c.name + (costState(c) === 'preview' ? '（預估中）' : ''),
+      label: costLabel(c, p.rateUsed),
       value: plain(c.amountTwd),
     })),
     { label: '成本合計', value: plain(p.cost), strong: true },

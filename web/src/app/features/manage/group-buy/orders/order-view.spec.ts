@@ -24,14 +24,19 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   canDeliver,
+  amountLines,
   canFail,
   contactChanged,
   desiredItems,
+  itemPriceLines,
   lockedBySpec,
   orderedItems,
   overLimitText,
+  owesMoney,
+  paymentBar,
   paymentCell,
   pickupCell,
+  pickupHeadline,
   progressText,
   specIndex,
   specLabel,
@@ -51,6 +56,59 @@ const ITEMS = [
 ];
 
 describe('order view', () => {
+  it('puts the store in the pickup headline', () => {
+    const store = create(OrderSchema, {
+      pickup: create(PickupSchema, {
+        type: PickupType.STORE,
+        storeBrand: '7-ELEVEN',
+        storeName: '松江門市',
+      }),
+    });
+    expect(pickupHeadline(null, store)).toBe('店到店・7-ELEVEN 松江門市');
+    expect(pickupHeadline(null, create(OrderSchema, {}))).toBe('還沒選取貨方式');
+    const self = create(OrderSchema, { pickup: create(PickupSchema, { type: PickupType.SELF }) });
+    expect(pickupHeadline(null, self)).toBe('自取');
+  });
+
+  it('writes each placed row as unit × quantity with a subtotal', () => {
+    const row = create(OrderItemSchema, { quantity: 2, unitPrice: 320n });
+    expect(itemPriceLines(row)).toEqual({ unit: 'NT$320 × 2', subtotal: 'NT$640' });
+    expect(itemPriceLines(create(OrderItemSchema, { quantity: 2 }))).toEqual({
+      unit: '',
+      subtotal: '',
+    });
+  });
+
+  it('gives every amount line NT$, a discount as -NT$', () => {
+    const order = create(OrderSchema, {
+      goodsAmount: 1350n,
+      shippingFee: 60n,
+      pickup: create(PickupSchema, { type: PickupType.STORE }),
+      adjustments: [{ id: 'a', label: '老客戶折讓', amount: -50n } as never],
+    });
+    expect(amountLines(order).map((l) => l.value)).toEqual(['NT$1,350', 'NT$60', '-NT$50']);
+  });
+
+  it('shows the payment state and what is owed, nothing when settled', () => {
+    const o = (status: PaymentStatus, difference: bigint) =>
+      create(OrderSchema, { summary: create(PaymentSummarySchema, { status, difference }) });
+    expect(paymentBar(o(PaymentStatus.PARTIAL, 85n))).toEqual({
+      label: '部分付款',
+      amount: '應補 NT$85',
+      tone: 'warn',
+    });
+    expect(paymentBar(o(PaymentStatus.UNPAID, 500n))?.label).toBe('尚未付款');
+    expect(paymentBar(o(PaymentStatus.OVERPAID, -60n))).toEqual({
+      label: '溢付',
+      amount: '應退 NT$60',
+      tone: 'info',
+    });
+    expect(paymentBar(o(PaymentStatus.PAID, 0n))).toBeNull();
+    expect(owesMoney(o(PaymentStatus.PARTIAL, 85n))).toBe(true);
+    expect(owesMoney(o(PaymentStatus.OVERPAID, -60n))).toBe(false);
+    expect(owesMoney(null)).toBe(false);
+  });
+
   it('writes the progress and says when 出貨 applies', () => {
     expect(progressText(ITEMS)).toBe('未下單 4・海外抵達 1・國內抵達 2・發送完成 1・失敗 1');
     const order = create(OrderSchema, { items: ITEMS });

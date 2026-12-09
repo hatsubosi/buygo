@@ -10,6 +10,7 @@ export type UiIconName =
   | 'arrow-left'
   | 'arrow-right'
   | 'external'
+  | 'search'
   | 'star'
   | 'star-filled';
 
@@ -51,6 +52,10 @@ export type UiIconName =
         }
         @case ('external') {
           <path d="M14 5h5v5M19 5l-8 8M11 6H6v12h12v-5" />
+        }
+        @case ('search') {
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
         }
         @case ('chevron-right') {
           <path d="m9 6 6 6-6 6" />

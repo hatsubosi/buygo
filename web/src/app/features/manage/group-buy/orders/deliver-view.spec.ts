@@ -59,6 +59,23 @@ describe('deliverRows', () => {
   });
 });
 
+describe('deliverRows order', () => {
+  const MIX = order('m', 0, [
+    item('ovs', 1, S.ARRIVED_OVERSEAS),
+    item('dom1', 1, S.ARRIVED_DOMESTIC),
+    item('shp', 1, S.SHIPPED_OVERSEAS),
+    item('dom2', 1, S.ARRIVED_DOMESTIC),
+  ]);
+
+  it('lists the items that can be handed over now first, keeping the order inside each group', () => {
+    expect(deliverRows(MIX, false).map((r) => r.item.id)).toEqual(['dom1', 'dom2', 'ovs', 'shp']);
+  });
+
+  it('puts everything in the original order when 海外交付 makes all of them handable', () => {
+    expect(deliverRows(MIX, true).map((r) => r.item.id)).toEqual(['ovs', 'dom1', 'shp', 'dom2']);
+  });
+});
+
 describe('selection', () => {
   it('starts with the items in Taiwan ticked', () => {
     expect([...defaultSelection(MIXED)]).toEqual(['dom']);

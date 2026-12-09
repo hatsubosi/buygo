@@ -100,13 +100,25 @@ describe('OrdersPageComponent', () => {
 
   it('enables 出貨 only for orders with goods arrived in Taiwan', async () => {
     const { el } = await setup();
-    const o1 = el.querySelector('tr[data-order="o1"] .deliver');
+    const o1 = el.querySelector('tr[data-order="o1"] a[href$="/deliver"]');
     expect(o1?.tagName).toBe('A');
+    expect(o1?.classList).toContain('ui-btn--primary');
     expect(o1?.getAttribute('href')).toBe('/manage/g/g1/orders/o1/deliver');
     const o2 = el.querySelector<HTMLButtonElement>('tr[data-order="o2"] button[disabled]');
     expect(text(o2)).toBe('出貨');
+    expect(o2?.classList).toContain('ui-btn--secondary');
     expect(o2?.title).toBe('沒有已到國內的商品');
     expect(text(el.querySelector('#why-o2'))).toBe('沒有已到國內的商品');
+  });
+
+  it('puts a decorative magnifier in the search field, keeping the label', async () => {
+    const { el } = await setup();
+    const field = el.querySelector('label.ui-search');
+    expect(field?.querySelector('ui-icon[aria-hidden="true"]')).toBeTruthy();
+    expect(text(field?.querySelector('.sr-only'))).toBe('搜尋成員或聯絡方式');
+    expect(el.querySelector('[data-testid="orders-search"]')?.getAttribute('placeholder')).toBe(
+      '搜尋成員或聯絡方式',
+    );
   });
 
   it('reads again with the chosen filter and, after a pause, the search', async () => {

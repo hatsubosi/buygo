@@ -1,0 +1,29 @@
+/* A search box: a leading ui-icon (name="search"), a visually hidden label
+   text and an <input type="search"> in one <label class="ui-search">.
+   Reuse it on any list with a search field (the orders list, /admin/users). */
+.ui-search {
+  /* a bare <label> gets a bottom margin from the legacy styles */
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.ui-search input {
+  width: 220px;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.ui-search:focus-within {
+  border-color: var(--accent);
+}

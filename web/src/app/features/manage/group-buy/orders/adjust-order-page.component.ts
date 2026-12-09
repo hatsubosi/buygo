@@ -46,21 +46,26 @@ import {
   platformLabel,
   type ContactField,
 } from '../../../groupbuy/checkout';
-import { amountRows, balance, ITEM_STATUS } from '../../../groupbuy/my-order';
+import { balance, ITEM_STATUS } from '../../../groupbuy/my-order';
 import { groupBuyIdOf } from '../progress/group-buy-id';
 import { AddProductsDialogComponent, type AddProductsData } from './add-products-dialog';
 import { FailItemDialogComponent, type FailItemData } from './fail-item-dialog';
 import {
   adjustmentErrors,
+  amountLines,
   canFail,
   contactChanged,
   contactDraft,
   desiredItems,
   lockedBySpec,
   orderedItems,
+  itemPriceLines,
   overLimitText,
+  owesMoney,
+  paymentBar,
   paymentRows,
   pickupCell,
+  pickupHeadline,
   specIndex,
   specLabel,
   unorderedBySpec,
@@ -174,10 +179,14 @@ export class AdjustOrderPageComponent implements OnInit {
   protected readonly ready = computed(() => !!this.order() || (this.isNew && !!this.user()));
 
   protected readonly title = computed(() => `調整${this.user()?.displayName ?? ''}的訂單`);
-  /** 「LINE・ming・自取」 under the title. */
+  /** 「LINE・ming・店到店・7-ELEVEN 松江門市」 under the title. */
   protected readonly headLine = computed(() => {
     const c = this.order()?.contact;
-    return [c ? `${platformLabel(c.platform)}・${c.handle}` : '', this.pickup()?.text ?? '']
+    const o = this.order();
+    return [
+      c ? `${platformLabel(c.platform)}・${c.handle}` : '',
+      o ? pickupHeadline(this.groupBuy(), o) : '',
+    ]
       .filter(Boolean)
       .join('・');
   });
@@ -193,7 +202,7 @@ export class AdjustOrderPageComponent implements OnInit {
     orderedItems(this.order()).map((item) => ({
       item,
       name: this.itemName(item),
-      price: this.showPrice() && item.unitPrice !== undefined ? formatTwd(item.unitPrice) : '',
+      ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
       status: ITEM_STATUS[item.status],
       canFail: canFail(item) && !this.archived(),
     })),
@@ -235,12 +244,18 @@ export class AdjustOrderPageComponent implements OnInit {
 
   protected readonly amounts = computed(() => {
     const o = this.order();
-    return o ? amountRows(o) : [];
+    return o ? amountLines(o) : [];
   });
   protected readonly balance = computed(() => {
     const o = this.order();
     return o ? balance(o) : null;
   });
+  protected readonly bar = computed(() => {
+    const o = this.order();
+    return o ? paymentBar(o) : null;
+  });
+  /** 「記一筆收款」 is the primary button while the person owes money. */
+  protected readonly owes = computed(() => owesMoney(this.order()));
   protected readonly payments = computed(() => paymentRows(this.order()));
   private readonly adjustmentErrs = computed(() => {
     const v = this.adjustmentValue();

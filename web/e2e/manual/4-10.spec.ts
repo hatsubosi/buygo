@@ -189,7 +189,7 @@ test('4-10 orders, adjusting an order and creating one for someone', async ({
   await expect(cash500).toContainText('已退回');
   await expect(cash500).toContainText('退回原因：記錯金額');
   await expect(cash500.getByRole('button', { name: '確認' })).toBeVisible();
-  await expect(page.getByTestId('difference')).toHaveText('NT$680');
+  await expect(page.getByTestId('difference')).toHaveText('應補 NT$680');
   const payable = (await page.getByTestId('payable').textContent())?.trim();
   expect(payable).toBe('NT$980');
   expect(await seriousViolations(page)).toEqual([]);
