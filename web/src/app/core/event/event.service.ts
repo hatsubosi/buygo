@@ -52,6 +52,8 @@ export interface RegistrationFilter {
   paymentPendingOnly?: boolean;
   overpaidOnly?: boolean;
   offset?: number;
+  /** Rows per page; 1 when only the counts are wanted. */
+  limit?: number;
 }
 
 /** A page of events or registrations and how many there are in all. */
@@ -279,7 +281,7 @@ export class EventService {
   ): Promise<ListEventRegistrationsResponse> {
     return this.client.listEventRegistrations({
       eventId,
-      page: { limit: REGISTRATIONS_PAGE_SIZE, offset: filter.offset ?? 0 },
+      page: { limit: filter.limit ?? REGISTRATIONS_PAGE_SIZE, offset: filter.offset ?? 0 },
       eventItemId: filter.eventItemId ?? '',
       query: filter.query ?? '',
       notFullyPaidOnly: filter.notFullyPaidOnly ?? false,

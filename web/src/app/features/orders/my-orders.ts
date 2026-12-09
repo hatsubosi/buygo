@@ -40,7 +40,7 @@ export function orderMeta(order: Order): string {
 }
 
 /** The right-hand amount: 應補 NT$85 / 應付 NT$1,300 / 應退 NT$50 / NT$1,840. */
-export function amountText(order: Order): string {
+export function amountText(order: Pick<Order, 'summary'>): string {
   const s = order.summary;
   const diff = s?.difference ?? 0n;
   switch (s?.status) {
@@ -56,7 +56,7 @@ export function amountText(order: Order): string {
 }
 
 /** 應付 NT$1,065 · 已付 NT$980, only when something was paid. */
-export function paidText(order: Order): string {
+export function paidText(order: Pick<Order, 'summary'>): string {
   const s = order.summary;
   if (s?.status !== PaymentStatus.PARTIAL && s?.status !== PaymentStatus.OVERPAID) return '';
   return `應付 ${formatTwd(s.payable)} · 已付 ${formatTwd(s.confirmedAmount)}`;

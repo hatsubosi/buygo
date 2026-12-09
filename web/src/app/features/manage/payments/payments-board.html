@@ -1,0 +1,101 @@
+<div class="page">
+  <div class="chips" role="group" aria-label="篩選付款">
+    @for (f of chips(); track f.key) {
+      <button
+        type="button"
+        class="chip"
+        [class.is-on]="f.key === current()"
+        [attr.aria-pressed]="f.key === current()"
+        (click)="pick.emit(f.key)"
+      >
+        {{ f.label }} {{ f.count }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (notFound()) {
+    <ui-not-found [message]="notFoundText()" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="retry.emit()" />
+  } @else if (cards().length === 0) {
+    <ui-empty [message]="emptyText()" />
+  } @else {
+    @if (archivedText()) {
+      <p class="muted">{{ archivedText() }}</p>
+    }
+    <div class="cards" data-testid="payment-cards">
+      @for (c of cards(); track c.id) {
+        <article class="card" [attr.data-order]="c.id">
+          <header class="card__head">
+            <div class="card__row">
+              <h3 class="name">{{ c.name }}</h3>
+              <ui-tag [tone]="c.tone">{{ c.statusText }}</ui-tag>
+            </div>
+            <p class="sum">{{ c.summary }}</p>
+          </header>
+          @for (r of c.records; track r.id) {
+            <div class="rec" [attr.data-payment]="r.id">
+              <div class="rec__row">
+                <span class="amt"
+                  >{{ r.amountText }} <span class="method">{{ r.method }}</span></span
+                >
+                @if (r.last5) {
+                  <span class="last5"
+                    >後五碼 <b>{{ r.last5 }}</b></span
+                  >
+                }
+              </div>
+              <p class="when">{{ r.when }}</p>
+              <div class="rec__acts">
+                <button
+                  uiButton="danger"
+                  type="button"
+                  [attr.aria-label]="r.rejectLabel"
+                  [disabled]="!!archivedText() || busy().has(r.id)"
+                  (click)="rejected.emit({ card: c, record: r })"
+                >
+                  退回
+                </button>
+                <button
+                  uiButton="primary"
+                  type="button"
+                  [attr.aria-label]="r.confirmLabel"
+                  [submitting]="busy().has(r.id)"
+                  [disabled]="!!archivedText()"
+                  (click)="confirmed.emit({ card: c, record: r })"
+                >
+                  確認
+                </button>
+              </div>
+            </div>
+          } @empty {
+            @let to = link()(c);
+            <div class="rec rec--none">
+              <a uiButton="secondary" [routerLink]="to.commands" [queryParams]="to.queryParams"
+                >{{ to.text }}<span class="sr-only">：{{ c.name }}</span></a
+              >
+            </div>
+          }
+          @if (errors()[c.id]; as message) {
+            <p class="err" role="alert">{{ message }}</p>
+          }
+        </article>
+      }
+    </div>
+    <div class="foot">
+      <span class="muted">顯示 {{ cards().length }} / {{ total() }} 人</span>
+      @if (cards().length < total()) {
+        <button
+          uiButton="secondary"
+          type="button"
+          [submitting]="loadingMore()"
+          (click)="more.emit()"
+        >
+          載入更多
+        </button>
+      }
+    </div>
+  }
+</div>

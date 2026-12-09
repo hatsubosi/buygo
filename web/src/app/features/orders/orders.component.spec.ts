@@ -10,8 +10,14 @@ import {
   OrderSchema,
   type Order,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  EventSchema,
+  RegistrationSchema,
+  type Registration,
+} from '../../core/api/gen/buygo/v1/event_pb';
 import { TodoKind, TodoSchema } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
+import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { OrdersComponent } from './orders.component';
@@ -36,7 +42,20 @@ const quiet = create(OrderSchema, {
   summary: { status: PaymentStatus.PAID, payable: 100n, confirmedAmount: 100n },
 });
 
+const reg = create(RegistrationSchema, {
+  id: 'r1',
+  eventId: 'e1',
+  eventTitle: '12/20 桌遊聚會',
+  items: [
+    { itemName: '入場', quantity: 1 },
+    { itemName: '午餐便當', quantity: 1 },
+  ],
+  discount: 50n,
+  summary: { status: PaymentStatus.UNPAID, payable: 400n, difference: 400n },
+});
+
 async function setup(o: {
+  registrations?: Registration[];
   orders?: Order[];
   fail?: boolean;
   /** Pages after the first, by offset; total is then the whole count. */
@@ -53,6 +72,7 @@ async function setup(o: {
           todos: () =>
             Promise.resolve([
               create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, groupBuyId: 'g1', amount: 85n }),
+              create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, eventId: 'e1', amount: 400n }),
             ]),
           groupBuys: () =>
             Promise.resolve([
@@ -70,6 +90,26 @@ async function setup(o: {
                   orders: offset === 0 ? first : (o.more ?? []),
                   total,
                 }),
+        },
+      },
+      {
+        provide: EventService,
+        useValue: {
+          getMyRegistrations: () =>
+            Promise.resolve({
+              rows: o.registrations ?? [],
+              total: o.registrations?.length ?? 0,
+            }),
+          listEvents: () =>
+            Promise.resolve({
+              rows: [
+                create(EventSchema, {
+                  id: 'e1',
+                  effectiveStatus: LifecycleStatus.OPEN,
+                }),
+              ],
+              total: 1,
+            }),
         },
       },
       { provide: AuthService, useValue: { whenReady: () => Promise.resolve() } },
@@ -101,6 +141,27 @@ describe('OrdersComponent', () => {
     const f = await setup({ orders: [quiet] });
     expect(root(f).querySelector('#orders-events')?.textContent).toContain('活動 0');
     expect(root(f).querySelector('.events-empty')?.textContent).toContain('還沒有');
+  });
+
+  it('lists the registrations under 活動, with what to pay in the colour block', async () => {
+    const f = await setup({ orders: [quiet], registrations: [reg] });
+    expect(root(f).querySelector('#orders-events')?.textContent).toContain('活動 1');
+    const card = root(f).querySelector('[data-testid="event-cards"] a.card');
+    expect(card?.getAttribute('href')).toBe('/e/e1');
+    expect(card?.textContent).toContain('12/20 桌遊聚會');
+    expect(card?.textContent).toContain('開放中');
+    expect(card?.textContent).toContain('入場 ×1、午餐便當 ×1 · 2 個項目折 NT$50');
+    expect(card?.textContent).toContain('應付 NT$400');
+    expect(card?.querySelector('[data-testid="todo-block"]')?.textContent).toContain(
+      '請付款 NT$400',
+    );
+  });
+
+  it('shows the registrations even without any order', async () => {
+    const f = await setup({ orders: [], registrations: [reg] });
+    expect(root(f).querySelector('ui-empty')).toBeNull();
+    expect(root(f).querySelector('#orders-group-buys')?.textContent).toContain('團購 0');
+    expect(root(f).querySelectorAll('a.card')).toHaveLength(1);
   });
 
   it('explains an empty list instead of a blank page', async () => {

@@ -26,6 +26,16 @@ export class EventFrameState {
     if (!ev?.canManage) throw new Error('not managed');
   }
 
+  /** Reads the event again (after a payment decision, for the 付款 tab's count). */
+  async refresh(): Promise<void> {
+    const ev = this.shown();
+    if (!ev) return;
+    const generation = this.generation;
+    const next = (await this.events.getEvent(ev.id)).event;
+    if (generation !== this.generation || !next?.canManage) return;
+    this.show(next);
+  }
+
   /** A page read or saved the event: the head shows it from now on. */
   show(ev: Event): void {
     if (this.shown() && this.shown()?.id !== ev.id) return;

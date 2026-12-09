@@ -6,24 +6,31 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { ManagerService } from '../../../../core/manager/manager.service';
-import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
-import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
-import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
-import { UiTag } from '../../../../shared/ui/tag/tag';
 import { rpcErrorText } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from '../progress/group-buy-id';
 import {
   PaymentDecisionDialogComponent,
   type PaymentDecisionData,
 } from '../orders/payment-decision-dialog';
-import { EMPTY_TEXT, PAYMENT_FILTERS, paymentCard, type PendingRecord } from './payments-view';
+import {
+  PaymentsBoardComponent,
+  type PaymentCardLink,
+  type PaymentChip,
+} from '../../payments/payments-board';
+import {
+  EMPTY_TEXT,
+  PAYMENT_FILTERS,
+  paymentCard,
+  type PaymentCard,
+  type PendingRecord,
+} from './payments-view';
 
 /** Orders read per page; the server caps it at 100. */
 export const PAGE_SIZE = 50;
@@ -35,7 +42,7 @@ export const PAGE_SIZE = 50;
 @Component({
   selector: 'app-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  imports: [PaymentsBoardComponent],
   templateUrl: './payments-page.component.html',
   styleUrl: './payments-page.component.css',
 })
@@ -64,6 +71,14 @@ export class PaymentsPageComponent implements OnInit {
   );
   protected readonly cards = computed(() => this.orders().map(paymentCard));
   protected readonly emptyText = computed(() => EMPTY_TEXT[this.filter()] ?? '');
+  protected readonly chips = computed<PaymentChip[]>(() =>
+    this.filters.map((f) => ({ key: `${f.filter}`, label: f.label, count: this.count(f.filter) })),
+  );
+  /** A card with nothing pending opens its order. */
+  protected readonly link = (card: PaymentCard): PaymentCardLink => ({
+    text: '開啟訂單',
+    commands: ['/manage/g', this.id, 'orders', card.id],
+  });
 
   private generation = 0;
 
@@ -73,6 +88,10 @@ export class PaymentsPageComponent implements OnInit {
 
   protected count(filter: OrderFilter): number {
     return this.counts()[filter] ?? 0;
+  }
+
+  protected pickKey(key: string): void {
+    this.pick(Number(key) as OrderFilter);
   }
 
   /** Choosing the chosen chip again reads the list again. */

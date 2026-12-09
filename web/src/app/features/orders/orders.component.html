@@ -4,13 +4,16 @@
     <ui-skeleton [rows]="4" />
   } @else if (failed(); as f) {
     <ui-load-error [reason]="f.reason" (retry)="load()" />
-  } @else if (cards().length === 0) {
+  } @else if (cards().length === 0 && eventCards().length === 0) {
     <ui-empty message="還沒有訂單。在開放中的團購選好商品、送出訂單後，會出現在這裡。">
       <a uiButton="primary" routerLink="/">去看開放中的團購</a>
     </ui-empty>
   } @else {
     <section class="section" aria-labelledby="orders-group-buys">
       <h2 id="orders-group-buys" class="section__title">團購 {{ total() }}</h2>
+      @if (cards().length === 0) {
+        <p class="events-empty">還沒有</p>
+      }
       <ul class="cards">
         @for (c of cards(); track c.id) {
           <li>
@@ -61,8 +64,59 @@
       }
     </section>
     <section class="section" aria-labelledby="orders-events">
-      <h2 id="orders-events" class="section__title">活動 0</h2>
-      <p class="events-empty">還沒有</p>
+      <h2 id="orders-events" class="section__title">活動 {{ registrationTotal() }}</h2>
+      @if (eventCards().length === 0) {
+        <p class="events-empty">還沒有</p>
+      } @else {
+        <ul class="cards" data-testid="event-cards">
+          @for (c of eventCards(); track c.id) {
+            <li>
+              <a class="card" [class.card--todo]="c.actions.length > 0" [routerLink]="c.link">
+                <span class="card__head">
+                  <strong class="card__title">{{ c.title }}</strong>
+                  @if (c.groupBuyTag; as g) {
+                    <ui-tag [tone]="g.tone">{{ g.label }}</ui-tag>
+                  }
+                </span>
+                <span class="card__meta">{{ c.meta }}</span>
+                <span class="card__pay">
+                  @if (c.payTag; as t) {
+                    <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+                  }
+                  <strong>{{ c.amount }}</strong>
+                </span>
+                @if (c.paid) {
+                  <span class="card__meta">{{ c.paid }}</span>
+                }
+                @if (c.actions.length > 0) {
+                  <span class="card__block card__block--warn" data-testid="todo-block">
+                    @for (a of c.actions; track a) {
+                      <span>{{ a }}</span>
+                    }
+                  </span>
+                } @else if (c.note) {
+                  <span class="card__block">{{ c.note }}</span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+        @if (hasMoreEvents()) {
+          <div class="foot">
+            <button
+              uiButton="secondary"
+              type="button"
+              [submitting]="loadingMoreEvents()"
+              (click)="loadMoreEvents()"
+            >
+              載入更多
+            </button>
+          </div>
+          @if (moreEventsError()) {
+            <p class="error" role="alert">{{ moreEventsError() }}</p>
+          }
+        }
+      }
     </section>
   }
 </div>

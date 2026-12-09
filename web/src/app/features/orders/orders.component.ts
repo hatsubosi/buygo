@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { ConnectError } from '@connectrpc/connect';
 
+import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
+import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
@@ -13,11 +15,12 @@ import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { rpcErrorText } from '../../shared/utils/rpc-error';
 import { orderCards } from './my-orders';
+import { registrationCards } from './my-registrations';
 
 /**
  * /orders (canvas MyOrders; 3-13): the member's orders in the server's
- * order, the ones with something to act on first and in a colour block.
- * The 活動 section says 還沒有 until events arrive (stage 5).
+ * order, the ones with something to act on first and in a colour block;
+ * then the 活動 section, one card per registration (5-9).
  */
 @Component({
   selector: 'app-orders',
@@ -29,6 +32,7 @@ import { orderCards } from './my-orders';
 export class OrdersComponent {
   private readonly groupBuyService = inject(GroupBuyService);
   private readonly home = inject(HomeService);
+  private readonly events = inject(EventService);
   private readonly auth = inject(AuthService);
 
   protected readonly loading = signal(true);
@@ -40,12 +44,23 @@ export class OrdersComponent {
   protected readonly moreError = signal('');
   private readonly todos = signal<Todo[]>([]);
   private readonly groupBuys = signal<GroupBuy[]>([]);
+  private readonly registrations = signal<Registration[]>([]);
+  protected readonly registrationTotal = signal(0);
+  private readonly eventList = signal<Event[]>([]);
+  protected readonly loadingMoreEvents = signal(false);
+  protected readonly moreEventsError = signal('');
   private readonly now = signal(new Date());
 
   protected readonly cards = computed(() =>
     orderCards(this.orders(), this.todos(), this.groupBuys(), this.now()),
   );
   protected readonly hasMore = computed(() => this.orders().length < this.total());
+  protected readonly eventCards = computed(() =>
+    registrationCards(this.registrations(), this.todos(), this.eventList(), this.now()),
+  );
+  protected readonly hasMoreEvents = computed(
+    () => this.registrations().length < this.registrationTotal(),
+  );
 
   constructor() {
     void this.load();
@@ -55,11 +70,19 @@ export class OrdersComponent {
     this.failed.set(null);
     await this.auth.whenReady();
     try {
-      const [page, todos, groupBuys] = await Promise.all([
+      const [page, regs, todos, groupBuys, events] = await Promise.all([
         this.groupBuyService.getMyOrders(),
+        this.events.getMyRegistrations(),
         this.home.todos().catch(() => []),
         this.home.groupBuys().catch(() => []),
+        this.events.listEvents().then(
+          (p) => p.rows,
+          () => [],
+        ),
       ]);
+      this.registrations.set(regs.rows);
+      this.registrationTotal.set(regs.total);
+      this.eventList.set(events);
       this.orders.set(page.orders);
       this.total.set(page.total);
       this.todos.set(todos);
@@ -84,6 +107,20 @@ export class OrdersComponent {
       this.moreError.set(rpcErrorText(err));
     } finally {
       this.loadingMore.set(false);
+    }
+  }
+
+  protected async loadMoreEvents(): Promise<void> {
+    this.moreEventsError.set('');
+    this.loadingMoreEvents.set(true);
+    try {
+      const page = await this.events.getMyRegistrations(this.registrations().length);
+      this.registrations.update((list) => [...list, ...page.rows]);
+      this.registrationTotal.set(page.total);
+    } catch (err) {
+      this.moreEventsError.set(rpcErrorText(err));
+    } finally {
+      this.loadingMoreEvents.set(false);
     }
   }
 }

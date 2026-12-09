@@ -48,6 +48,8 @@ export interface ItemLine {
   tags: Tag[];
   /** Seats arrived on this member's registration: the stepper's floor. */
   attended: number;
+  /** Seats this registration holds (saved), for 「已到 n」's colour. */
+  held: number;
   min: number;
   /** null when unlimited. */
   max: number | null;
@@ -85,6 +87,7 @@ export function itemLine(item: EventItem, r: Registration | undefined): ItemLine
     capacity: `${cap === undefined ? '不限' : `上限 ${cap}`} · 已報 ${item.registeredQuantity}`,
     tags,
     attended,
+    held: own,
     min: attended,
     max,
     single: !item.allowMultiple,

@@ -9,6 +9,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { ConnectError } from '@connectrpc/connect';
 
+import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   UserRole,
@@ -16,6 +17,7 @@ import {
   type Todo,
 } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
+import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
@@ -23,8 +25,9 @@ import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
+import { isOpen as isEventOpen } from '../event/event-page';
 import { ProductImageComponent } from '../groupbuy/product-image';
-import { card, emptyText, greeting, hero, homeCase, isOpenNow, todoRows } from './home';
+import { card, emptyText, eventCard, greeting, hero, homeCase, isOpenNow, todoRows } from './home';
 
 /** How often the countdowns move on. */
 export const HOME_TICK_MS = 60_000;
@@ -35,7 +38,7 @@ export const HOME_TICK_MS = 60_000;
  * countdown, then the other group buys. Without anything open: an
  * explanation and the closed group buys, faded; on a fresh site only the
  * explanation. Countdowns move every minute and turn amber in the last 24
- * hours. Announcements (stage 6) and the events list (5-9) come later.
+ * hours. Then the events, the same way (5-9). Announcements come in stage 6.
  */
 @Component({
   selector: 'app-home',
@@ -47,6 +50,7 @@ export const HOME_TICK_MS = 60_000;
 export class HomeComponent {
   private readonly home = inject(HomeService);
   private readonly groupBuyService = inject(GroupBuyService);
+  private readonly eventService = inject(EventService);
   private readonly auth = inject(AuthService);
 
   protected readonly now = signal(new Date());
@@ -56,18 +60,29 @@ export class HomeComponent {
   private readonly list = signal<GroupBuy[]>([]);
   private readonly todos = signal<Todo[]>([]);
   private readonly orders = signal<Order[]>([]);
+  private readonly events = signal<Event[]>([]);
+  private readonly registrations = signal<Registration[]>([]);
 
   protected readonly signedIn = computed(() => !!this.auth.user());
   protected readonly greeting = computed(() =>
     greeting(this.auth.user()?.displayName ?? '', this.now()),
   );
-  protected readonly case = computed(() => homeCase(this.featured(), this.list()));
+  protected readonly case = computed(() =>
+    homeCase(this.featured(), [...this.list(), ...this.events()]),
+  );
   protected readonly openCount = computed(
     () => this.list().filter((gb) => isOpenNow(gb, this.now())).length,
   );
-  protected readonly headline = computed(() =>
-    this.openCount() > 0 ? `現在有 ${this.openCount()} 個團購開放中` : '目前沒有開放中的團購',
+  protected readonly openEvents = computed(
+    () => this.events().filter((ev) => isEventOpen(ev, this.now())).length,
   );
+  protected readonly headline = computed(() => {
+    const parts = [
+      this.openCount() > 0 ? `${this.openCount()} 個團購` : '',
+      this.openEvents() > 0 ? `${this.openEvents()} 個活動` : '',
+    ].filter(Boolean);
+    return parts.length > 0 ? `現在有 ${parts.join('、')}開放中` : '目前沒有開放中的團購';
+  });
   protected readonly hero = computed(() => {
     const f = this.featured();
     return f && this.case() === 'featured' ? hero(f, this.now()) : null;
@@ -79,7 +94,16 @@ export class HomeComponent {
       .filter((gb) => gb.id !== featuredId)
       .map((gb) => card(gb, byGroupBuy.get(gb.id), this.now()));
   });
-  protected readonly todoRows = computed(() => todoRows(this.todos(), this.orders()));
+  protected readonly eventCards = computed(() => {
+    const featuredId = this.featured()?.eventId ?? '';
+    const byEvent = new Map(this.registrations().map((r) => [r.eventId, r]));
+    return this.events()
+      .filter((ev) => ev.id !== featuredId)
+      .map((ev) => eventCard(ev, byEvent.get(ev.id), this.now()));
+  });
+  protected readonly todoRows = computed(() =>
+    todoRows(this.todos(), this.orders(), this.registrations()),
+  );
   protected readonly emptyText = computed(() => emptyText(this.todos()));
   protected readonly hasOrders = computed(() => this.orders().length > 0);
   protected readonly canCreate = computed(() => {
@@ -98,7 +122,7 @@ export class HomeComponent {
     await this.auth.whenReady();
     try {
       const signedIn = this.auth.isAuthenticated();
-      const [featured, list, todos, orders] = await Promise.all([
+      const [featured, list, todos, orders, events, registrations] = await Promise.all([
         this.home.featured(),
         this.home.groupBuys(),
         signedIn ? this.home.todos().catch(() => []) : [],
@@ -108,7 +132,19 @@ export class HomeComponent {
               () => [],
             )
           : [],
+        this.eventService.listEvents().then(
+          (p) => p.rows,
+          () => [],
+        ),
+        signedIn
+          ? this.eventService.getMyRegistrations().then(
+              (p) => p.rows,
+              () => [],
+            )
+          : [],
       ]);
+      this.events.set(events);
+      this.registrations.set(registrations);
       this.featured.set(featured);
       this.list.set(list);
       this.todos.set(todos);

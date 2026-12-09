@@ -104,59 +104,6 @@ h1 {
   white-space: pre-wrap;
 }
 
-.items {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 10px 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.item--on {
-  border-color: var(--accent);
-  background: var(--selected);
-}
-
-.item--off {
-  opacity: 0.6;
-}
-
-.item__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.item__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.item__check,
-.item__count {
-  flex: none;
-}
-
-.item__count {
-  padding: 0 8px;
-  color: var(--accent);
-  font-weight: 700;
-}
-
 .hint {
   margin: 0;
   padding: 10px 12px;

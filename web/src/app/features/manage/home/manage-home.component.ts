@@ -11,6 +11,7 @@ import { RouterLink } from '@angular/router';
 import { ConnectError } from '@connectrpc/connect';
 import { UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../core/auth/auth.service';
+import { EventService } from '../../../core/event/event.service';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChoice } from '../../../shared/ui/choice/choice';
@@ -18,13 +19,14 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
 import { rpcErrorText } from '../../../shared/utils/rpc-error';
+import { toEventRow } from './event-row';
 import { toGroupBuyRow } from './group-buy-row';
 
 /**
  * /manage (board `ManagerHome`): the group buys I manage, with what is waiting
  * on each. Only the fields ManagerGroupBuy has; the board's 到貨進度 column is
- * not built (the contract has no per-status counts). The 活動 section is hidden
- * until stage 5 rebuilds events.
+ * not built (the contract has no per-status counts). Then the events
+ * (ManagerEvent, 5-9); the board's 名額 column is not built either.
  */
 @Component({
   selector: 'app-manage-home',
@@ -36,6 +38,7 @@ import { toGroupBuyRow } from './group-buy-row';
 export class ManageHomeComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly groupBuys = inject(GroupBuyService);
+  private readonly events = inject(EventService);
 
   /** GB-01: organizers and sysadmins open new group buys. */
   protected readonly canCreate = computed(() => {
@@ -57,13 +60,53 @@ export class ManageHomeComponent implements OnInit {
     () => this.groupBuys.managerGroupBuys().length < this.groupBuys.managerTotal(),
   );
 
+  protected readonly eventsLoading = signal(true);
+  protected readonly eventsFailed = signal<{ reason: string } | null>(null);
+  protected readonly loadingMoreEvents = signal(false);
+  protected readonly moreEventsError = signal('');
+  protected readonly eventRows = computed(() => {
+    const now = new Date();
+    return this.events.managerEvents().map((item) => toEventRow(item, now));
+  });
+  protected readonly hasMoreEvents = computed(
+    () => this.events.managerEvents().length < this.events.managerTotal(),
+  );
+
   constructor() {
     // Do not leave this user's list for the next one who signs in.
-    inject(DestroyRef).onDestroy(() => this.groupBuys.clearManagerGroupBuys());
+    inject(DestroyRef).onDestroy(() => {
+      this.groupBuys.clearManagerGroupBuys();
+      this.events.clearManagerEvents();
+    });
   }
 
   ngOnInit(): void {
     void this.load();
+    void this.loadEvents();
+  }
+
+  protected async loadEvents(): Promise<void> {
+    this.eventsFailed.set(null);
+    this.moreEventsError.set('');
+    try {
+      await this.events.loadManagerEvents(this.includeArchived());
+    } catch (err) {
+      this.eventsFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+    } finally {
+      this.eventsLoading.set(false);
+    }
+  }
+
+  protected async loadMoreEvents(): Promise<void> {
+    this.moreEventsError.set('');
+    this.loadingMoreEvents.set(true);
+    try {
+      await this.events.loadMoreManagerEvents(this.includeArchived());
+    } catch (err) {
+      this.moreEventsError.set(rpcErrorText(err));
+    } finally {
+      this.loadingMoreEvents.set(false);
+    }
   }
 
   protected async load(): Promise<void> {
@@ -93,5 +136,6 @@ export class ManageHomeComponent implements OnInit {
   protected toggleArchived(checked: boolean): void {
     this.includeArchived.set(checked);
     void this.load();
+    void this.loadEvents();
   }
 }

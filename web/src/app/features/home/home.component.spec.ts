@@ -5,6 +5,12 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  EventSchema,
+  RegistrationSchema,
+  type Event,
+  type Registration,
+} from '../../core/api/gen/buygo/v1/event_pb';
 import { GroupBuySchema, OrderSchema, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   GetHomeFeaturedResponseSchema,
@@ -14,6 +20,7 @@ import {
   type GetHomeFeaturedResponse,
 } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
+import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { HOME_TICK_MS, HomeComponent } from './home.component';
@@ -58,6 +65,8 @@ async function setup(o: {
   signedIn?: boolean;
   role?: UserRole;
   orders?: Order[];
+  events?: Event[];
+  registrations?: Registration[];
 }): Promise<ComponentFixture<HomeComponent>> {
   const signedIn = o.signedIn ?? true;
   TestBed.configureTestingModule({
@@ -82,6 +91,13 @@ async function setup(o: {
       {
         provide: GroupBuyService,
         useValue: { getMyOrders: () => Promise.resolve({ orders: o.orders ?? [] }) },
+      },
+      {
+        provide: EventService,
+        useValue: {
+          listEvents: () => Promise.resolve({ rows: o.events ?? [], total: 0 }),
+          getMyRegistrations: () => Promise.resolve({ rows: o.registrations ?? [], total: 0 }),
+        },
       },
       {
         provide: AuthService,
@@ -184,5 +200,48 @@ describe('HomeComponent', () => {
     expect(text(f, '.empty__actions')).not.toContain('看我的訂單進度');
     expect(text(f, '.empty__text')).toContain('你有 1 張訂單要補款 NT$85。');
     expect((f.nativeElement as HTMLElement).querySelector('.card--closed')).not.toBeNull();
+  });
+
+  it('lists the events below the group buys, with my registration on its card', async () => {
+    const party = create(EventSchema, {
+      id: 'e1',
+      effectiveStatus: LifecycleStatus.OPEN,
+      itemCount: 3,
+      creator: { displayName: '小安' },
+      settings: {
+        title: '12/20 桌遊聚會',
+        registrationDeadline: timestampFromDate(new Date(+NOW + 10 * DAY)),
+      },
+    });
+    const f = await setup({
+      featured: featured(new Date(+NOW + 2 * DAY)),
+      list: [OPEN],
+      events: [party],
+      registrations: [
+        create(RegistrationSchema, {
+          eventId: 'e1',
+          items: [{ quantity: 1 }, { quantity: 1 }],
+          summary: { status: PaymentStatus.UNPAID, payable: 400n, difference: 400n },
+        }),
+      ],
+    });
+    expect(text(f, 'h1')).toBe('現在有 1 個團購、1 個活動開放中');
+    expect(text(f, '#events-title')).toContain('活動');
+    const card = must(
+      (f.nativeElement as HTMLElement).querySelector('[data-testid="event-list"] .card'),
+    );
+    expect(card.getAttribute('href')).toBe('/e/e1');
+    expect(card.textContent).toContain('小安 主辦 · 3 個項目');
+    expect(card.textContent).toContain('開放中 · 還有 10 天');
+    expect(card.textContent).toContain('我報了 2 個項目 · 尚未付款 NT$400');
+  });
+
+  it('does not repeat the featured event in the list', async () => {
+    const f = await setup({
+      featured: create(GetHomeFeaturedResponseSchema, { eventId: 'e1', title: '桌遊' }),
+      events: [create(EventSchema, { id: 'e1', effectiveStatus: LifecycleStatus.OPEN })],
+    });
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="hero"]')).not.toBeNull();
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="event-list"]')).toBeNull();
   });
 });

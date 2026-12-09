@@ -114,7 +114,21 @@ export const MANAGER_ROUTES: Routes = [
     loadComponent: () => import('./event/event-frame.component').then((m) => m.EventFrameComponent),
     data: { [BOTTOM_NAV_DATA_KEY]: false },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'settings' },
+      { path: '', pathMatch: 'full', redirectTo: 'registrations' },
+      {
+        path: 'registrations',
+        loadComponent: () =>
+          import('./event/registrations/registrations-page.component').then(
+            (m) => m.RegistrationsPageComponent,
+          ),
+      },
+      {
+        path: 'payments',
+        loadComponent: () =>
+          import('./event/payments/event-payments-page.component').then(
+            (m) => m.EventPaymentsPageComponent,
+          ),
+      },
       { path: 'settings', loadComponent: EVENT_SETTINGS },
     ],
   },

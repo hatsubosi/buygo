@@ -239,7 +239,7 @@ const RECORD_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
 };
 
 /** Payment records, newest first, with what each may still become (PY-07). */
-export function paymentRows(order: Order | null): PaymentRow[] {
+export function paymentRows(order: { payments: readonly Payment[] } | null): PaymentRow[] {
   return [...(order?.payments ?? [])]
     .sort((a, b) => Number((b.paidAt?.seconds ?? 0n) - (a.paidAt?.seconds ?? 0n)))
     .map((p) => {

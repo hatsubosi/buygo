@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   TodoKind,
@@ -10,6 +11,7 @@ import {
 import { formatTwd } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { isOpen as isEventOpen, statusTag as eventStatusTag } from '../event/event-page';
 import { itemCount } from '../groupbuy/my-order';
 import { closingDeadline, timeLeft } from '../groupbuy/shop';
 
@@ -37,7 +39,8 @@ export type HomeCase = 'featured' | 'empty' | 'fresh';
 
 export function homeCase(
   featured: GetHomeFeaturedResponse | undefined,
-  list: readonly GroupBuy[],
+  /** The group buys and events listed below. */
+  list: readonly unknown[],
 ): HomeCase {
   if (featured && (featured.groupBuyId || featured.eventId)) return 'featured';
   return list.length > 0 ? 'empty' : 'fresh';
@@ -105,14 +108,43 @@ const PAYMENT_WORDS: Record<number, string> = {
   [PaymentStatus.OVERPAID]: '溢付',
 };
 
-/** 我訂了 3 件 · 部分付款，應補 NT$85, from the server's summary. */
-export function mineText(order: Order | undefined): string {
-  if (!order) return '';
-  const s = order.summary;
+/** 尚未付款 / 部分付款，應補 NT$85 / 溢付，應退 NT$50 / 已付清. */
+function payWords(s: Order['summary']): string {
   let pay = PAYMENT_WORDS[s?.status ?? PaymentStatus.UNSPECIFIED] ?? '';
   const diff = s?.difference ?? 0n;
   if (s?.status === PaymentStatus.PARTIAL && diff > 0n) pay += `，應補 ${formatTwd(diff)}`;
   if (s?.status === PaymentStatus.OVERPAID && diff < 0n) pay += `，應退 ${formatTwd(-diff)}`;
+  return pay;
+}
+
+/** 我報了 2 個項目 · 尚未付款 NT$400 (canvas HomeDesktop), from the server's summary. */
+export function eventMineText(r: Registration | undefined): string {
+  if (!r) return '';
+  const s = r.summary;
+  let pay = payWords(s);
+  if (s?.status === PaymentStatus.UNPAID && s.payable > 0n) pay += ` ${formatTwd(s.payable)}`;
+  return [`我報了 ${r.items.length} 個項目`, pay].filter(Boolean).join(' · ');
+}
+
+/** One event of the home list: like a group buy's card, with items for products. */
+export function eventCard(ev: Event, r: Registration | undefined, now: Date): Card {
+  const status = eventStatusTag(ev, now);
+  return {
+    id: ev.id,
+    link: `/e/${ev.id}`,
+    title: ev.settings?.title ?? '',
+    meta: `${ev.creator?.displayName ?? ''} 主辦 · ${ev.itemCount} 個項目`,
+    cover: ev.coverImageUrl,
+    status,
+    mine: eventMineText(r),
+    open: isEventOpen(ev, now),
+  };
+}
+
+/** 我訂了 3 件 · 部分付款，應補 NT$85, from the server's summary. */
+export function mineText(order: Order | undefined): string {
+  if (!order) return '';
+  const pay = payWords(order.summary);
   return [`我訂了 ${itemCount(order.items)} 件`, pay].filter(Boolean).join(' · ');
 }
 
@@ -151,7 +183,11 @@ export interface TodoRow {
 }
 
 /** The member's todos; a payment with nothing confirmed yet reads 尚未付款. */
-export function todoRows(todos: readonly Todo[], orders: readonly Order[]): TodoRow[] {
+export function todoRows(
+  todos: readonly Todo[],
+  orders: readonly Order[],
+  registrations: readonly Registration[] = [],
+): TodoRow[] {
   return todos.map((t, i) => {
     const link = t.groupBuyId ? `/g/${t.groupBuyId}/order` : `/e/${t.eventId}`;
     let text = '';
@@ -163,8 +199,10 @@ export function todoRows(todos: readonly Todo[], orders: readonly Order[]): Todo
         text = '要到超商系統填寫';
         break;
       case TodoKind.PAY_DIFFERENCE: {
-        const order = t.groupBuyId ? orders.find((o) => o.groupBuyId === t.groupBuyId) : undefined;
-        const none = order?.summary?.status === PaymentStatus.UNPAID;
+        const paid = t.groupBuyId
+          ? orders.find((o) => o.groupBuyId === t.groupBuyId)
+          : registrations.find((r) => r.eventId === t.eventId);
+        const none = paid?.summary?.status === PaymentStatus.UNPAID;
         text = `${none ? '尚未付款' : '應補'} ${formatTwd(t.amount)}`;
         break;
       }

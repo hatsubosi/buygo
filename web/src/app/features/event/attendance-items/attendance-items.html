@@ -1,0 +1,81 @@
+<ul class="items">
+  @for (c of cards(); track c.view.itemId; let i = $index) {
+    <li class="card" [class.card--full]="c.view.full" data-testid="attendance-card">
+      <button
+        type="button"
+        class="main"
+        [attr.aria-pressed]="c.view.full"
+        [attr.aria-label]="c.view.label"
+        [disabled]="off()"
+        (click)="toggle(i)"
+      >
+        <!-- The count is drawn by CSS: as text it would not match the button's name (WCAG 2.5.3). -->
+        <span
+          class="box"
+          aria-hidden="true"
+          [attr.data-count]="c.view.single ? null : c.view.attended"
+        >
+          @if (c.view.single && c.view.full) {
+            <ui-icon name="check" [size]="18" />
+          }
+        </span>
+        <span class="title">{{ c.view.title }}</span>
+      </button>
+      @if (!c.view.single) {
+        <span class="steps">
+          <button
+            type="button"
+            class="step"
+            [attr.aria-label]="c.view.minusLabel"
+            [disabled]="off() || c.view.attended <= 0"
+            (click)="step(i, -1)"
+          >
+            <ui-icon name="minus" [size]="18" />
+          </button>
+          <button
+            type="button"
+            class="step"
+            [attr.aria-label]="c.view.plusLabel"
+            [disabled]="off() || c.view.attended >= c.view.quantity"
+            (click)="step(i, 1)"
+          >
+            <ui-icon name="plus" [size]="18" />
+          </button>
+        </span>
+      }
+      @if (c.view.attended > 0 && c.view.recorded) {
+        <span class="status-wrap">
+          <button
+            type="button"
+            class="status status--note"
+            [attr.aria-expanded]="noteOpen() === c.view.itemId"
+            [attr.aria-label]="c.view.status + '，' + c.view.recorded"
+            (click)="toggleNote(c.view.itemId)"
+          >
+            {{ c.view.status }}
+          </button>
+          <span class="note" role="tooltip" [class.note--open]="noteOpen() === c.view.itemId">{{
+            c.view.recorded
+          }}</span>
+        </span>
+      } @else {
+        <span class="status">{{ c.view.status }}</span>
+      }
+    </li>
+  }
+</ul>
+<div class="all">
+  @if (allIn()) {
+    <ui-tag tone="selected">已到齊</ui-tag>
+  } @else {
+    <button
+      type="button"
+      class="all__btn"
+      [attr.aria-label]="name() + ' 全部到齊'"
+      [disabled]="off()"
+      (click)="all()"
+    >
+      全部到齊
+    </button>
+  }
+</div>

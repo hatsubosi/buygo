@@ -98,5 +98,32 @@
         </ul>
       </section>
     }
+    @if (eventCards().length > 0) {
+      <section class="list" aria-labelledby="events-title">
+        <h2 id="events-title" class="list__title">
+          {{ case() === 'featured' ? '活動' : '之前的活動' }}
+          <span class="list__count">{{ eventCards().length }} 個</span>
+        </h2>
+        <ul class="cards" data-testid="event-list">
+          @for (c of eventCards(); track c.id) {
+            <li>
+              <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
+                <app-product-image class="card__cover" [url]="c.cover" />
+                <span class="card__body">
+                  <strong class="card__title">{{ c.title }}</strong>
+                  <span class="card__meta">{{ c.meta }}</span>
+                  <span class="card__tags">
+                    <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+                  </span>
+                  @if (c.mine) {
+                    <span class="card__mine">{{ c.mine }}</span>
+                  }
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   }
 </div>

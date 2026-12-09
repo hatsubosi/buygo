@@ -32,7 +32,6 @@ import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
-import { UiStepper } from '../../shared/ui/stepper/stepper';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import {
@@ -58,6 +57,7 @@ import {
   statusTag,
   whenWhere,
 } from './event-page';
+import { ItemsPickerComponent } from './items-picker';
 import { EventPageStore } from './event.store';
 
 /** What the page lets the member do (5-7's three looks, plus closed to newcomers). */
@@ -88,7 +88,7 @@ export const LOCKED_TEXT = '報名已截止或主辦人不開放自行修改，�
     UiSkeleton,
     UiLoadError,
     UiNotFound,
-    UiStepper,
+    ItemsPickerComponent,
     UiTag,
   ],
   templateUrl: './event-page.component.html',
@@ -250,10 +250,6 @@ export class EventPageComponent {
 
   protected setSeats(itemId: string, quantity: number): void {
     this.seats.update((m) => new Map(m).set(itemId, quantity));
-  }
-
-  protected toggle(itemId: string, event: globalThis.Event): void {
-    this.setSeats(itemId, (event.target as HTMLInputElement).checked ? 1 : 0);
   }
 
   protected toggleAgreed(event: globalThis.Event): void {

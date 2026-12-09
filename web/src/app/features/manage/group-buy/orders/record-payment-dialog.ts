@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { PaymentMethod } from '../../../../core/api/gen/buygo/v1/common_pb';
-import type { GroupBuy, Order } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
@@ -14,7 +13,9 @@ import {
   newPayment,
   paymentErrors,
   toMyPayment,
+  type PaidRecord,
   type PaymentField,
+  type PaymentOwner,
 } from '../../../groupbuy/payment-form';
 
 /** A manager may record either method, whatever the group buy offers members. */
@@ -29,8 +30,10 @@ export interface RecordedPayment {
 }
 
 export interface RecordPaymentData {
-  groupBuy: GroupBuy;
-  order: Order;
+  /** The group buy or the event. */
+  groupBuy: PaymentOwner;
+  /** The order or the registration. */
+  order: PaidRecord;
   now: () => Date;
   /** Rejects with an Error whose message is the sentence to show. */
   run: (payment: RecordedPayment) => Promise<void>;

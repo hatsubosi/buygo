@@ -7,9 +7,12 @@ import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
 
 /**
- * Pure helpers of 付款 (stage-4 4-12). Every amount comes from the server's
- * Order; nothing is predicted.
+ * Pure helpers of 付款 (stage-4 4-12; events reuse them in 5-9). Every
+ * amount comes from the server's order or registration; nothing is predicted.
  */
+
+/** What a payment card is made of: an order, or an event registration. */
+export type Payable = Pick<Order, 'id' | 'user' | 'summary' | 'payments'>;
 
 /** The filter chips, in order; 「全部」 is key 0 of filter_counts. */
 export const PAYMENT_FILTERS: { filter: OrderFilter; label: string }[] = [
@@ -45,7 +48,6 @@ export interface PendingRecord {
 }
 
 export interface PaymentCard {
-  order: Order;
   id: string;
   name: string;
   /** 「部分付款・應補 NT$980」 */
@@ -57,7 +59,7 @@ export interface PaymentCard {
 }
 
 /** 「部分付款・應補 NT$980」; an overpaid order shows 「溢付・應退 NT$60」. */
-export function statusText(order: Order): { text: string; tone: UiTagTone } {
+export function statusText(order: Payable): { text: string; tone: UiTagTone } {
   const s = order.summary;
   const status = s?.status ?? PaymentStatus.UNPAID;
   const view = PAYMENT_STATUS[status] ?? PAYMENT_STATUS[PaymentStatus.UNPAID];
@@ -68,8 +70,8 @@ export function statusText(order: Order): { text: string; tone: UiTagTone } {
   return { text, tone: view.tone };
 }
 
-/** One card per order; only its PENDING records are listed, in the server's order. */
-export function paymentCard(order: Order): PaymentCard {
+/** One card per order or registration; only its PENDING records are listed, in the server's order. */
+export function paymentCard(order: Payable): PaymentCard {
   const name = order.user?.displayName ?? '';
   const s = order.summary;
   const status = statusText(order);
@@ -93,7 +95,6 @@ export function paymentCard(order: Order): PaymentCard {
       };
     });
   return {
-    order,
     id: order.id,
     name,
     statusText: status.text,

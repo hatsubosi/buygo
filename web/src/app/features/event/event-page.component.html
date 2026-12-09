@@ -46,52 +46,12 @@
       <p class="description">{{ e.settings?.description }}</p>
     }
 
-    <ul class="items" aria-label="報名項目">
-      @for (l of lines(); track l.id) {
-        <li
-          class="item"
-          [class.item--on]="(seats().get(l.id) ?? 0) > 0"
-          [class.item--off]="l.full"
-          data-testid="event-item"
-        >
-          <div class="item__text">
-            <span class="strong">{{ l.name }}</span>
-            <span class="muted small">{{ l.price }}</span>
-            <span class="item__tags">
-              <ui-tag tone="neutral">{{ l.capacity }}</ui-tag>
-              @for (t of l.tags; track t.label) {
-                <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
-              }
-            </span>
-          </div>
-          @if (editing() && signedIn()) {
-            @if (l.single) {
-              <ui-choice class="item__check">
-                <input
-                  type="checkbox"
-                  [attr.aria-label]="'報名 ' + l.name"
-                  [checked]="(seats().get(l.id) ?? 0) > 0"
-                  [disabled]="l.full || l.attended > 0"
-                  (change)="toggle(l.id, $event)"
-                />
-              </ui-choice>
-            } @else {
-              <ui-stepper
-                [itemName]="l.name"
-                [label]="l.name + ' 名額數'"
-                [value]="seats().get(l.id) ?? 0"
-                [min]="l.min"
-                [max]="l.max"
-                [disabled]="l.full"
-                (valueChange)="setSeats(l.id, $event)"
-              />
-            }
-          } @else if ((seats().get(l.id) ?? 0) > 0) {
-            <span class="item__count">×{{ seats().get(l.id) }}</span>
-          }
-        </li>
-      }
-    </ul>
+    <app-items-picker
+      [lines]="lines()"
+      [seats]="seats()"
+      [editing]="editing() && signedIn()"
+      (seatsChange)="setSeats($event.id, $event.quantity)"
+    />
     @if (hint()) {
       <p class="hint" data-testid="discount-hint">{{ hint() }}</p>
     }

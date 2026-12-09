@@ -1,0 +1,354 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnDestroy,
+  type OnInit,
+  signal,
+} from '@angular/core';
+import { create } from '@bufbuild/protobuf';
+import { ActivatedRoute } from '@angular/router';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { ContactSchema, LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  RegistrationItemInputSchema,
+  type EventItem,
+  type ListEventRegistrationsResponse,
+  type Registration,
+} from '../../../../core/api/gen/buygo/v1/event_pb';
+import { EventService } from '../../../../core/event/event.service';
+import { registrationErrorMessage } from '../../../../core/event/registration-error';
+import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiButton } from '../../../../shared/ui/button/button';
+import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
+import { UiTag } from '../../../../shared/ui/tag/tag';
+import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { AttendanceItemsComponent } from '../../../event/attendance-items/attendance-items';
+import type { AttendanceEntry } from '../../../event/attendance-items/attendance-view';
+import { groupBuyIdOf } from '../../group-buy/progress/group-buy-id';
+import { EventFrameState } from '../event-frame.state';
+import { PaymentRecordsDialogComponent, type PaymentRecordsData } from './payment-records-dialog';
+import { RegistrationDialogComponent, type RegistrationDialogData } from './registration-dialog';
+import {
+  chipFilter,
+  itemTotals,
+  registrationChips,
+  registrationRow,
+  type ChipKey,
+} from './registrations-view';
+
+/** How long a typed search waits before it is sent. */
+export const SEARCH_DELAY_MS = 300;
+/** Registrations read per page while looking for one user's (替別人報名). */
+const LOOKUP_PAGE = 200;
+
+export const ARCHIVED_TEXT = '活動已封存，出席紀錄不能再改';
+export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
+
+/**
+ * /manage/e/:id/registrations (canvas EventAttendance and
+ * EventAttendanceMobile): each item's arrived and registered seats, a
+ * search, filter chips, and one row per registration with its attendance
+ * (app-attendance-items), what it owes and its actions.
+ */
+@Component({
+  selector: 'app-registrations-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AttendanceItemsComponent,
+    UiButton,
+    UiEmpty,
+    UiIcon,
+    UiLoadError,
+    UiNotFound,
+    UiSkeleton,
+    UiTag,
+  ],
+  templateUrl: './registrations-page.component.html',
+  styleUrl: './registrations-page.component.css',
+})
+export class RegistrationsPageComponent implements OnInit, OnDestroy {
+  private readonly events = inject(EventService);
+  private readonly favorites = inject(FavoritesService);
+  private readonly frame = inject(EventFrameState, { optional: true });
+  private readonly dialog = inject(UiDialog);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly id = groupBuyIdOf(this.route);
+  protected readonly archivedText = ARCHIVED_TEXT;
+
+  protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
+  protected readonly loadFailed = signal<{ reason: string } | null>(null);
+  protected readonly notFound = signal(false);
+  protected readonly items = signal<readonly EventItem[]>([]);
+  protected readonly chip = signal<ChipKey>('all');
+  protected readonly query = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
+  protected readonly registrations = signal<Registration[]>([]);
+  protected readonly total = signal(0);
+  private readonly counts = signal<ListEventRegistrationsResponse | null>(null);
+  /** Registrations whose SetAttendance call is running. */
+  protected readonly busy = signal<ReadonlySet<string>>(new Set());
+  protected readonly errors = signal<Readonly<Record<string, string>>>({});
+
+  protected readonly archived = computed(
+    () => this.frame?.event()?.effectiveStatus === LifecycleStatus.ARCHIVED,
+  );
+  protected readonly chips = computed(() => registrationChips(this.counts(), this.items()));
+  protected readonly totals = computed(() => {
+    const chip = this.chip();
+    const chosen = chip.startsWith('item:') ? chip.slice(5) : '';
+    return itemTotals(this.counts()?.attendance ?? [], this.items(), chosen);
+  });
+  protected readonly rows = computed(() => this.registrations().map(registrationRow));
+  protected readonly filtered = computed(() => this.chip() !== 'all' || !!this.query().trim());
+
+  private generation = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.timer);
+  }
+
+  /** Choosing a chip applies it again, even the chosen one (rows kept under 還沒到齊 go). */
+  protected pick(key: ChipKey): void {
+    this.chip.set(key);
+    void this.load();
+  }
+
+  protected search(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.load(), SEARCH_DELAY_MS);
+  }
+
+  /** Reads the items and the first page for the current chip and search. */
+  async load(): Promise<void> {
+    const generation = ++this.generation;
+    this.loading.set(this.registrations().length === 0 && !this.counts());
+    this.loadFailed.set(null);
+    try {
+      const [event, res] = await Promise.all([this.events.getEvent(this.id), this.read(0)]);
+      if (generation !== this.generation) return;
+      this.items.set(event.items);
+      this.registrations.set(res.registrations);
+      this.total.set(res.pageInfo?.total ?? res.registrations.length);
+      this.counts.set(res);
+      this.errors.set({});
+    } catch (err) {
+      if (generation !== this.generation) return;
+      if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
+      else this.loadFailed.set({ reason: rpcErrorText(err) });
+    } finally {
+      if (generation === this.generation) this.loading.set(false);
+    }
+  }
+
+  protected async more(): Promise<void> {
+    if (this.loadingMore()) return;
+    const generation = this.generation;
+    this.loadingMore.set(true);
+    try {
+      const res = await this.read(this.registrations().length);
+      if (generation !== this.generation) return;
+      this.registrations.update((list) => [...list, ...res.registrations]);
+      this.total.set(res.pageInfo?.total ?? this.total());
+    } catch (err) {
+      this.loadFailed.set({ reason: rpcErrorText(err) });
+    } finally {
+      this.loadingMore.set(false);
+    }
+  }
+
+  /** SetAttendance with the values on screen as expected; that registration waits meanwhile. */
+  protected async attend(r: Registration, entries: AttendanceEntry[]): Promise<void> {
+    if (this.busy().has(r.id) || this.archived()) return;
+    this.busy.update((s) => new Set(s).add(r.id));
+    this.setError(r.id, '');
+    try {
+      this.put(await this.events.setAttendance(r.id, entries));
+      void this.refreshCounts();
+    } catch (err) {
+      if (err instanceof ConnectError && err.code === Code.Aborted) {
+        await this.reread(r.id);
+        this.setError(r.id, STALE_TEXT);
+      } else {
+        this.setError(r.id, registrationErrorMessage(err));
+      }
+    } finally {
+      this.busy.update((s) => {
+        const next = new Set(s);
+        next.delete(r.id);
+        return next;
+      });
+    }
+  }
+
+  protected adjust(r?: Registration): void {
+    const data: RegistrationDialogData = {
+      items: this.items(),
+      registration: r,
+      lookup: (userId) => this.lookup(userId),
+      find: (userId) => this.find(userId),
+      run: async (userId, seats, contact) => {
+        try {
+          return await this.events.adjustRegistration(
+            this.id,
+            userId,
+            [...seats]
+              .filter(([, q]) => q > 0)
+              .map(([eventItemId, quantity]) =>
+                create(RegistrationItemInputSchema, { eventItemId, quantity }),
+              ),
+            create(ContactSchema, {
+              platform: contact.platform,
+              handle: contact.handle.trim(),
+              note: contact.note.trim(),
+            }),
+          );
+        } catch (err) {
+          throw new Error(registrationErrorMessage(err), { cause: err });
+        }
+      },
+    };
+    this.dialog
+      .open<RegistrationDialogComponent, RegistrationDialogData, Registration>(
+        RegistrationDialogComponent,
+        { data },
+      )
+      .closed.subscribe((saved) => {
+        if (!saved) return;
+        void this.load();
+        void this.frame?.refresh().catch(() => undefined);
+      });
+  }
+
+  protected payments(r: Registration): void {
+    const ev = this.frame?.event();
+    if (!ev) return;
+    const data: PaymentRecordsData = {
+      event: ev,
+      registration: r,
+      archived: this.archived(),
+      now: () => new Date(),
+      add: async (payment) => {
+        try {
+          return await this.events.addRegistrationPayment(r.id, payment);
+        } catch (err) {
+          throw new Error(registrationErrorMessage(err), { cause: err });
+        }
+      },
+      changed: (next) => {
+        this.put(next);
+        void this.refreshCounts();
+        void this.frame?.refresh().catch(() => undefined);
+      },
+    };
+    this.dialog.open(PaymentRecordsDialogComponent, { data });
+  }
+
+  protected remove(r: Registration): void {
+    const data: UiConfirmData = {
+      title: `移除 ${r.user?.displayName ?? ''} 的報名？`,
+      body: '報名與付款紀錄會一起刪除；收過錢的要先記一筆退款。',
+      action: '移除報名',
+      run: async () => {
+        try {
+          await this.events.removeRegistration(r.id);
+        } catch (err) {
+          throw new Error(registrationErrorMessage(err), { cause: err });
+        }
+      },
+    };
+    this.dialog.open(UiConfirmDialog, { data }).closed.subscribe((done) => {
+      if (!done) return;
+      void this.load();
+      void this.frame?.refresh().catch(() => undefined);
+    });
+  }
+
+  private async lookup(userId: string) {
+    try {
+      const user = await this.favorites.lookupUser(userId);
+      if (!user) throw new ConnectError('', Code.NotFound);
+      return user;
+    } catch (err) {
+      const missing = '找不到這位使用者，請確認 ID 是否完整';
+      throw new Error(
+        rpcErrorText(err, { [Code.NotFound]: missing, [Code.InvalidArgument]: missing }),
+        { cause: err },
+      );
+    }
+  }
+
+  /** Reads every registration of the event (no search), looking for this user's. */
+  private async find(userId: string): Promise<Registration | undefined> {
+    for (let offset = 0; ; offset += LOOKUP_PAGE) {
+      const res = await this.events.listRegistrations(this.id, { offset, limit: LOOKUP_PAGE });
+      const hit = res.registrations.find((r) => r.user?.id === userId);
+      if (hit) return hit;
+      const total = res.pageInfo?.total ?? 0;
+      if (res.registrations.length === 0 || offset + res.registrations.length >= total) {
+        return undefined;
+      }
+    }
+  }
+
+  /** Puts the server's registration in place; it stays even if it no longer matches the chip. */
+  private put(next: Registration): void {
+    this.registrations.update((list) => list.map((r) => (r.id === next.id ? next : r)));
+  }
+
+  /**
+   * After 剛剛有別人改過: reads the rows on screen again (there is no
+   * single-registration read for managers) and takes this one's numbers.
+   */
+  private async reread(id: string): Promise<void> {
+    try {
+      const res = await this.events.listRegistrations(this.id, {
+        ...this.filter(),
+        limit: Math.max(this.registrations().length, 1),
+      });
+      const fresh = res.registrations.find((r) => r.id === id);
+      if (fresh) this.put(fresh);
+      this.counts.set(res);
+    } catch {
+      // The message says to look again; the old numbers stay.
+    }
+  }
+
+  /** Only the head's totals and the chips' numbers: one row is enough. */
+  private async refreshCounts(): Promise<void> {
+    try {
+      this.counts.set(await this.events.listRegistrations(this.id, { ...this.filter(), limit: 1 }));
+    } catch {
+      // Stale numbers until the next load.
+    }
+  }
+
+  private setError(id: string, message: string): void {
+    this.errors.update((e) => {
+      const next = { ...e };
+      if (message) next[id] = message;
+      else delete next[id];
+      return next;
+    });
+  }
+
+  private filter() {
+    return { ...chipFilter(this.chip()), query: this.query().trim() };
+  }
+
+  private read(offset: number) {
+    return this.events.listRegistrations(this.id, { ...this.filter(), offset });
+  }
+}

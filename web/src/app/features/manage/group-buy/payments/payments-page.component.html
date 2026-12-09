@@ -1,95 +1,21 @@
-<div class="page">
-  <div class="chips" role="group" aria-label="篩選付款">
-    @for (f of filters; track f.filter) {
-      <button
-        type="button"
-        class="chip"
-        [class.is-on]="f.filter === filter()"
-        [attr.aria-pressed]="f.filter === filter()"
-        (click)="pick(f.filter)"
-      >
-        {{ f.label }} {{ count(f.filter) }}
-      </button>
-    }
-  </div>
-
-  @if (loading()) {
-    <ui-skeleton [rows]="4" />
-  } @else if (notFound()) {
-    <ui-not-found message="找不到這個團購" />
-  } @else if (loadFailed(); as failed) {
-    <ui-load-error [reason]="failed.reason" (retry)="load()" />
-  } @else if (cards().length === 0) {
-    <ui-empty [message]="emptyText()" />
-  } @else {
-    @if (archived()) {
-      <p class="muted">團購已封存，付款只能查看。</p>
-    }
-    <div class="cards" data-testid="payment-cards">
-      @for (c of cards(); track c.id) {
-        <article class="card" [attr.data-order]="c.id">
-          <header class="card__head">
-            <div class="card__row">
-              <h3 class="name">{{ c.name }}</h3>
-              <ui-tag [tone]="c.tone">{{ c.statusText }}</ui-tag>
-            </div>
-            <p class="sum">{{ c.summary }}</p>
-          </header>
-          @for (r of c.records; track r.id) {
-            <div class="rec" [attr.data-payment]="r.id">
-              <div class="rec__row">
-                <span class="amt"
-                  >{{ r.amountText }} <span class="method">{{ r.method }}</span></span
-                >
-                @if (r.last5) {
-                  <span class="last5"
-                    >後五碼 <b>{{ r.last5 }}</b></span
-                  >
-                }
-              </div>
-              <p class="when">{{ r.when }}</p>
-              <div class="rec__acts">
-                <button
-                  uiButton="danger"
-                  type="button"
-                  [attr.aria-label]="r.rejectLabel"
-                  [disabled]="archived() || busy().has(r.id)"
-                  (click)="reject(c, r)"
-                >
-                  退回
-                </button>
-                <button
-                  uiButton="primary"
-                  type="button"
-                  [attr.aria-label]="r.confirmLabel"
-                  [submitting]="busy().has(r.id)"
-                  [disabled]="archived()"
-                  (click)="confirm(c, r)"
-                >
-                  確認
-                </button>
-              </div>
-            </div>
-          } @empty {
-            <div class="rec rec--none">
-              <a uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', c.id]"
-                >開啟訂單<span class="sr-only">：{{ c.name }}</span></a
-              >
-            </div>
-          }
-          @if (errors()[c.id]; as message) {
-            <p class="err" role="alert">{{ message }}</p>
-          }
-        </article>
-      }
-    </div>
-    <div class="foot">
-      <span class="muted">顯示 {{ cards().length }} / {{ total() }} 人</span>
-      @if (cards().length < total()) {
-        <button uiButton="secondary" type="button" [submitting]="loadingMore()" (click)="more()">
-          載入更多
-        </button>
-      }
-    </div>
-  }
-</div>
+<app-payments-board
+  notFoundText="找不到這個團購"
+  [chips]="chips()"
+  [current]="'' + filter()"
+  [loading]="loading()"
+  [notFound]="notFound()"
+  [loadFailed]="loadFailed()"
+  [cards]="cards()"
+  [emptyText]="emptyText()"
+  [archivedText]="archived() ? '團購已封存，付款只能查看。' : ''"
+  [busy]="busy()"
+  [errors]="errors()"
+  [total]="total()"
+  [loadingMore]="loadingMore()"
+  [link]="link"
+  (pick)="pickKey($event)"
+  (retry)="load()"
+  (more)="more()"
+  (confirmed)="confirm($event.card, $event.record)"
+  (rejected)="reject($event.card, $event.record)"
+/>

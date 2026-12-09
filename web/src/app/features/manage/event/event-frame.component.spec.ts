@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { LifecycleStatus } from '../../../core/api/gen/buygo/v1/common_pb';
 import { EventSchema, EventSettingsSchema } from '../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../core/event/event.service';
-import { EventFrameComponent, eventDeadlineText } from './event-frame.component';
+import { eventDeadlineText } from '../home/event-row';
+import { EventFrameComponent } from './event-frame.component';
 
 @Component({ template: '' })
 class BlankPageComponent {}
@@ -54,14 +55,18 @@ async function setup(canManage = true) {
 }
 
 describe('EventFrameComponent', () => {
-  it('heads the page with the event, its status and the 設定 tab', async () => {
+  it('heads the page with the event, its status and its three tabs', async () => {
     const { el, events } = await setup();
     expect(events.getEvent).toHaveBeenCalledWith('e1');
     expect(el.querySelector('h1')?.textContent).toBe('12/20 桌遊聚會');
     expect(el.querySelector('.path')?.textContent).toContain('/ 活動');
     expect(el.querySelector('nav.tabs')?.getAttribute('aria-label')).toBe('活動管理');
     const tabs = Array.from(el.querySelectorAll('nav.tabs a'));
-    expect(tabs.map((a) => a.getAttribute('href'))).toEqual(['/manage/e/e1/settings']);
+    expect(tabs.map((a) => a.getAttribute('href'))).toEqual([
+      '/manage/e/e1/registrations',
+      '/manage/e/e1/payments',
+      '/manage/e/e1/settings',
+    ]);
     expect(el.textContent).toContain('沒有報名截止時間');
   });
 

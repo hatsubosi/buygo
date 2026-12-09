@@ -1,0 +1,153 @@
+<div class="page">
+  @if (loading()) {
+    <ui-skeleton [rows]="5" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個活動" />
+  } @else if (loadFailed() && registrations().length === 0) {
+    <ui-load-error [reason]="loadFailed()?.reason ?? ''" (retry)="load()" />
+  } @else {
+    <div class="totals" role="group" aria-label="各項目名額" data-testid="item-totals">
+      @for (t of totals(); track t.id) {
+        <div class="total" [attr.data-item]="t.id">
+          <span class="total__name">{{ t.name }}</span>
+          <span class="total__num">
+            <strong class="big" data-testid="attended">{{ t.attended }}</strong>
+            <span class="muted">/ {{ t.registered }} 名額</span>
+          </span>
+          <span class="muted small">已到 / 已報</span>
+          <span class="muted small">{{ t.cap }}</span>
+          <span class="small" [class.warn]="t.short" [class.muted]="!t.short">{{ t.min }}</span>
+        </div>
+      }
+    </div>
+
+    <div class="bar">
+      <label class="ui-search">
+        <ui-icon name="search" />
+        <span class="sr-only">搜尋姓名或聯絡方式</span>
+        <input
+          type="search"
+          placeholder="搜尋姓名或聯絡方式"
+          [value]="query()"
+          (input)="search($event)"
+          data-testid="registrations-search"
+        />
+      </label>
+      <button uiButton="secondary" type="button" [disabled]="archived()" (click)="adjust()">
+        替別人報名
+      </button>
+    </div>
+
+    <div class="chips" role="group" aria-label="篩選報名">
+      @for (c of chips(); track c.key) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-on]="c.key === chip()"
+          [attr.aria-pressed]="c.key === chip()"
+          (click)="pick(c.key)"
+        >
+          {{ c.label }} {{ c.count }}
+        </button>
+      }
+    </div>
+
+    @if (archived()) {
+      <p class="banner" role="note">{{ archivedText }}</p>
+    }
+    @if (loadFailed(); as failed) {
+      <p class="banner banner--error" role="alert">{{ failed.reason }}</p>
+    }
+
+    @if (rows().length === 0) {
+      <ui-empty [message]="filtered() ? '沒有符合的報名' : '還沒有人報名'" />
+    } @else {
+      <div class="table-wrap">
+        <table class="table ui-card-table" data-testid="registrations-table">
+          <thead>
+            <tr>
+              <th scope="col">成員</th>
+              <th scope="col">項目與出席（名額）</th>
+              <th scope="col" class="num">應付</th>
+              <th scope="col" class="num">多項目優惠</th>
+              <th scope="col">付款</th>
+              <th scope="col"><span class="sr-only">動作</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.registration.id) {
+              <tr [attr.data-registration]="r.registration.id">
+                <th scope="row">
+                  <span class="name">{{ r.name }}</span>
+                  @if (r.contact) {
+                    <span class="sub">{{ r.contact }}</span>
+                  }
+                </th>
+                <td data-label="項目與出席" class="attend">
+                  <app-attendance-items
+                    [registration]="r.registration"
+                    [name]="r.name"
+                    [busy]="busy().has(r.registration.id)"
+                    [disabled]="archived()"
+                    (changed)="attend(r.registration, $event)"
+                  />
+                  @if (errors()[r.registration.id]; as e) {
+                    <p class="row-error" role="alert">{{ e }}</p>
+                  }
+                </td>
+                <td class="num strong" data-label="應付">{{ r.payable }}</td>
+                <td class="num" data-label="多項目優惠">{{ r.discount }}</td>
+                <td data-label="付款">
+                  <ui-tag [tone]="r.payment.tone">{{ r.payment.label }}</ui-tag>
+                  <span class="sub">{{ r.payment.detail }}</span>
+                </td>
+                <td class="acts">
+                  <span class="acts__row">
+                    <button
+                      uiButton="secondary"
+                      type="button"
+                      [disabled]="archived()"
+                      [attr.aria-label]="'修改報名 ' + r.name"
+                      (click)="adjust(r.registration)"
+                    >
+                      修改報名
+                    </button>
+                    <button
+                      uiButton="secondary"
+                      type="button"
+                      [attr.aria-label]="'付款紀錄 ' + r.name"
+                      (click)="payments(r.registration)"
+                    >
+                      付款紀錄
+                    </button>
+                    <button
+                      uiButton="danger"
+                      type="button"
+                      [disabled]="archived() || r.attended"
+                      [attr.aria-label]="'移除報名 ' + r.name"
+                      [attr.aria-describedby]="r.attended ? 'why-' + r.registration.id : null"
+                      (click)="remove(r.registration)"
+                    >
+                      移除報名
+                    </button>
+                  </span>
+                  @if (r.attended) {
+                    <span class="sub" [id]="'why-' + r.registration.id">有已到名額，不能移除</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="foot">
+        <span class="muted">顯示 {{ rows().length }} / {{ total() }} 筆</span>
+        @if (rows().length < total()) {
+          <button uiButton="secondary" type="button" [submitting]="loadingMore()" (click)="more()">
+            載入更多
+          </button>
+        }
+      </div>
+    }
+  }
+</div>

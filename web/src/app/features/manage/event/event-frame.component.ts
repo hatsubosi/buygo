@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
-import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { map } from 'rxjs';
 import type { Event } from '../../../core/api/gen/buygo/v1/event_pb';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
-import { deadlineText, groupBuyStatus } from '../home/group-buy-row';
+import { eventDeadlineText } from '../home/event-row';
+import { groupBuyStatus } from '../home/group-buy-row';
 import { ManageHeaderComponent, type ManageTab } from '../manage-header.component';
 import { EventFrameState } from './event-frame.state';
 
@@ -13,14 +13,11 @@ import { EventFrameState } from './event-frame.state';
  * The event-management tabs (frontend.md「導覽」: 報名與出席、付款、設定).
  * 報名與出席 and 付款 come with their pages in 5-9.
  */
-export const EVENT_TABS: readonly ManageTab[] = [{ path: 'settings', label: '設定' }];
-
-/** 「還有 2 天 · 12/18（五）23:59 截止報名」, or 「沒有報名截止時間」. */
-export function eventDeadlineText(ev: Event, now: Date): string {
-  const d = ev.settings?.registrationDeadline;
-  if (!d) return '沒有報名截止時間';
-  return `${deadlineText(groupBuyStatus(ev.effectiveStatus).label, timestampDate(d), now)}報名`;
-}
+export const EVENT_TABS: readonly ManageTab[] = [
+  { path: 'registrations', label: '報名與出席' },
+  { path: 'payments', label: '付款' },
+  { path: 'settings', label: '設定' },
+];
 
 /**
  * The frame of every event-management page: the head and the tab bar above
