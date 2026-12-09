@@ -23,6 +23,7 @@ import {
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { MeSchema } from '../../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ManagerService } from '../../../../core/manager/manager.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
@@ -92,10 +93,12 @@ async function setup(o: Options = {}) {
     }),
   };
   const toast = { show: vi.fn(), error: vi.fn() };
+  const manager = { showGroupBuy: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: GroupBuyService, useValue: groupBuys },
+      { provide: ManagerService, useValue: manager },
       {
         provide: FavoritesService,
         useValue: { list: vi.fn().mockResolvedValue(o.favorites ?? []) },
@@ -151,6 +154,7 @@ async function setup(o: Options = {}) {
   return {
     fixture,
     el,
+    manager,
     button,
     click,
     input,
@@ -168,7 +172,8 @@ async function setup(o: Options = {}) {
 describe('GroupBuySettingsComponent', () => {
   it('fills the form and saves every setting', async () => {
     const ctx = await setup();
-    expect(ctx.el.querySelector('h1')?.textContent).toContain('冬季代購');
+    // The frame's head shows the group buy the page read, then what it saved.
+    expect(ctx.manager.showGroupBuy.mock.calls[0][0].settings?.title).toBe('冬季代購');
     expect(ctx.input('標題').value).toBe('冬季代購');
     expect(ctx.input('自取的備註').value).toBe('面交（限雙北）');
     expect(ctx.el.textContent).toContain('7 / 30');
@@ -180,6 +185,9 @@ describe('GroupBuySettingsComponent', () => {
     expect(sent.title).toBe('冬季東京代購');
     expect(sent.pickupOptions[0].note).toBe('面交（限雙北）');
     expect(ctx.toast.show).toHaveBeenCalledWith('已儲存');
+    expect(ctx.manager.showGroupBuy).toHaveBeenLastCalledWith(
+      await ctx.groupBuys.updateGroupBuy.mock.results[0].value,
+    );
   });
 
   it('shows the refusal beside 儲存 and keeps what was typed', async () => {

@@ -44,7 +44,7 @@ import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { rpcServerText } from '../../../../shared/utils/rpc-error';
 import { toTaipeiInput } from '../../../../shared/utils/taipei-time';
-import { GroupBuyHeaderComponent } from '../group-buy-header.component';
+import { ManagerService } from '../../../../core/manager/manager.service';
 import { ManagersSectionComponent } from './managers-section';
 import {
   CURRENCIES,
@@ -101,7 +101,6 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    GroupBuyHeaderComponent,
     ManagersSectionComponent,
     UiAlert,
     UiButton,
@@ -120,6 +119,7 @@ export class GroupBuySettingsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly groupBuys = inject(GroupBuyService);
+  private readonly manager = inject(ManagerService);
   private readonly favoritesApi = inject(FavoritesService);
   private readonly uploads = inject(ImageUploadService);
   private readonly dialog = inject(UiDialog);
@@ -249,6 +249,7 @@ export class GroupBuySettingsComponent implements OnInit {
 
   private show(gb: GroupBuy): void {
     this.groupBuy.set(gb);
+    this.manager.showGroupBuy(gb);
     this.shownStatus.set(statusKey(gb.effectiveStatus));
   }
 

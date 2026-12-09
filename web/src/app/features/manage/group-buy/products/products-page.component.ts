@@ -26,7 +26,7 @@ import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-ca
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { rpcServerText } from '../../../../shared/utils/rpc-error';
 import { ROUNDING_DIGITS, ROUNDING_METHODS } from '../settings/settings-form';
-import { GroupBuyHeaderComponent } from '../group-buy-header.component';
+import { ManagerService } from '../../../../core/manager/manager.service';
 import {
   type EditorResult,
   ProductEditorComponent,
@@ -57,21 +57,14 @@ export function pricingNote(gb: GroupBuy | null): string {
 @Component({
   selector: 'app-products-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    RouterLink,
-    GroupBuyHeaderComponent,
-    UiButton,
-    UiEmpty,
-    UiLoadError,
-    UiNotFound,
-    UiSkeleton,
-  ],
+  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiNotFound, UiSkeleton],
   templateUrl: './products-page.component.html',
   styleUrl: './products-page.component.css',
 })
 export class ProductsPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly groupBuys = inject(GroupBuyService);
+  private readonly manager = inject(ManagerService);
   private readonly uploads = inject(ImageUploadService);
   private readonly dialog = inject(UiDialog);
   private readonly toast = inject(UiToastService);
@@ -116,6 +109,7 @@ export class ProductsPageComponent implements OnInit {
       return;
     }
     this.groupBuy.set(res.groupBuy);
+    this.manager.showGroupBuy(res.groupBuy);
     this.products.set(res.products);
   }
 

@@ -62,6 +62,36 @@ async function setup() {
 }
 
 describe('GroupBuyHeaderComponent tab bar', () => {
+  it('lists the six tabs in order in a bar that scrolls sideways', async () => {
+    const { nav } = await setup();
+    expect(nav.classList.contains('overflow-x-auto')).toBe(true);
+    const links = [...nav.querySelectorAll<HTMLElement>('a')];
+    expect(links.map((a) => a.textContent?.trim())).toEqual([
+      '到貨進度',
+      '訂單',
+      '付款',
+      '商品',
+      '費用與獲利',
+      '設定',
+    ]);
+    expect(links.every((a) => a.classList.contains('whitespace-nowrap'))).toBe(true);
+  });
+
+  it('shows the pending payment count on 付款 only, and only above 0', async () => {
+    const { nav, fixture } = await setup();
+    const payments = () => [...nav.querySelectorAll<HTMLElement>('a')][2];
+    expect(payments().querySelector('.count')).toBeNull();
+
+    fixture.componentRef.setInput('pendingPayments', 3);
+    fixture.detectChanges();
+    expect(payments().textContent?.replace(/\s+/g, '')).toBe('付款3筆待確認');
+    expect(nav.querySelectorAll('.count').length).toBe(1);
+
+    fixture.componentRef.setInput('pendingPayments', 0);
+    fixture.detectChanges();
+    expect(nav.querySelector('.count')).toBeNull();
+  });
+
   it('scrolls the active settings tab into view when it starts off-screen', async () => {
     const { el, nav, fixture } = await setup();
     const active = el.querySelector<HTMLElement>('a[aria-current="page"]');

@@ -2,8 +2,6 @@
   @if (isNew) {
     <a class="back" routerLink="/manage">我經營的</a>
     <h1>開新團購</h1>
-  } @else if (groupBuy(); as gb) {
-    <app-group-buy-header [groupBuy]="gb" />
   }
 
   @if (loading()) {

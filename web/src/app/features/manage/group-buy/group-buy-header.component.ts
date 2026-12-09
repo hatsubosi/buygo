@@ -30,8 +30,9 @@ const TABS = [
 ] as const;
 
 /**
- * Head of every group-buy management page: the path, name, status tag and
- * deadline, then the tab bar. Phones get a link back to 我經營的 on top
+ * Head of every group-buy management page (shown by GroupBuyFrameComponent):
+ * the path, name, status tag and deadline, then the tab bar; on narrow
+ * screens the bar scrolls sideways and the tabs never wrap. Phones get a link back to 我經營的 on top
  * instead of the path (only top-level pages have the bottom navigation).
  */
 @Component({
@@ -53,18 +54,22 @@ const TABS = [
     </div>
     <nav
       #tabBar
-      class="tabs"
+      class="tabs overflow-x-auto"
       aria-label="團購管理"
       [class.more-right]="moreRight()"
       (scroll)="updateFade()"
     >
       @for (tab of tabs; track tab.path) {
         <a
+          class="whitespace-nowrap"
           [routerLink]="['/manage/g', groupBuy().id, tab.path]"
           routerLinkActive="on"
           ariaCurrentWhenActive="page"
-          >{{ tab.label }}</a
-        >
+          >{{ tab.label }}
+          @if (tab.path === 'payments' && pendingCount()) {
+            <span class="count">{{ pendingCount() }}<span class="sr-only">筆待確認</span></span>
+          }
+        </a>
       }
     </nav>
   `,
@@ -113,7 +118,6 @@ const TABS = [
     .tabs {
       display: flex;
       gap: 4px;
-      overflow-x: auto;
       border-bottom: 1px solid var(--line);
     }
     .tabs a {
@@ -125,7 +129,16 @@ const TABS = [
       border-bottom: 2px solid transparent;
       color: var(--text-muted);
       text-decoration: none;
-      white-space: nowrap;
+    }
+    .count {
+      margin-left: 6px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 20px;
     }
     .tabs.more-right {
       -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
@@ -154,6 +167,9 @@ const TABS = [
 })
 export class GroupBuyHeaderComponent {
   readonly groupBuy = input.required<GroupBuy>();
+  /** Pending payment records, shown on the 付款 tab when above 0 (GetSpecSummary). */
+  readonly pendingPayments = input<number | null>(null);
+  protected readonly pendingCount = computed(() => this.pendingPayments() ?? 0);
   protected readonly tabs = TABS;
   private readonly tabBar = viewChild.required<ElementRef<HTMLElement>>('tabBar');
   private readonly injector = inject(Injector);

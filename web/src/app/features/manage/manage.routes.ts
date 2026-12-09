@@ -29,27 +29,32 @@ export const MANAGER_ROUTES: Routes = [
     canActivate: [canCreateGroupBuy],
     data: { [BOTTOM_NAV_DATA_KEY]: false },
   },
-  { path: 'g/:id/settings', loadComponent: SETTINGS, data: { [BOTTOM_NAV_DATA_KEY]: false } },
+  // One group buy's management: the head and the tab bar around each tab
+  // (frontend.md「導覽」); no bottom navigation on any of them.
   {
-    path: 'g/:id/products',
+    path: 'g/:id',
     loadComponent: () =>
-      import('./group-buy/products/products-page.component').then((m) => m.ProductsPageComponent),
+      import('./group-buy/group-buy-frame.component').then((m) => m.GroupBuyFrameComponent),
     data: { [BOTTOM_NAV_DATA_KEY]: false },
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'progress' },
+      { path: 'settings', loadComponent: SETTINGS },
+      {
+        path: 'products',
+        loadComponent: () =>
+          import('./group-buy/products/products-page.component').then(
+            (m) => m.ProductsPageComponent,
+          ),
+      },
+      // The rest of stage 4 fills these in (4-9 to 4-12).
+      ...['progress', 'orders', 'orders/:orderId', 'payments', 'costs'].map((path) => ({
+        path,
+        loadComponent: () =>
+          import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
+        data: { message: '訂單管理與到貨重做中，暫時不能使用' },
+      })),
+    ],
   },
-  // The manager's orders and fulfillment are rebuilt in stage 4 (work item 2-0
-  // removed the old pages).
-  ...[
-    'g/:id/progress',
-    'g/:id/orders',
-    'g/:id/orders/:orderId',
-    'g/:id/payments',
-    'g/:id/costs',
-  ].map((path) => ({
-    path,
-    loadComponent: () =>
-      import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-    data: { message: '訂單管理與到貨重做中，暫時不能使用' },
-  })),
   {
     path: 'event/create',
     loadComponent: () =>

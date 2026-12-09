@@ -39,6 +39,8 @@ run from `web/`.
   `<Message>Schema` come from `gen/.../*_pb.ts`, build messages with `create()`); copy
   `core/groupbuy/groupbuy.service.ts`. Transport and interceptors are in
   `core/providers/transport.provider.ts`.
+- Playwright `toBeInViewport({ ratio: 1 })` fails on elements with fractional widths (ratio 0.9987 for a
+  fully visible tab); compare `getBoundingClientRect()` with a 0.5px tolerance instead (`e2e/manual/4-8.spec.ts`).
 - Searching: exclude `node_modules/`, `dist/`, `coverage/`.
 
 ## Angular style

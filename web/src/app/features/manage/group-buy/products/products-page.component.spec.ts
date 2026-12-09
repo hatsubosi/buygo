@@ -16,6 +16,7 @@ import {
   type Product,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
+import { ManagerService } from '../../../../core/manager/manager.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
@@ -95,10 +96,12 @@ async function setup(o: Options = {}) {
     }),
   };
   const toast = { show: vi.fn(), error: vi.fn() };
+  const manager = { showGroupBuy: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: GroupBuyService, useValue: groupBuys },
+      { provide: ManagerService, useValue: manager },
       { provide: ImageUploadService, useValue: uploads },
       { provide: UiDialog, useValue: dialog },
       { provide: UiToastService, useValue: toast },
@@ -120,12 +123,14 @@ async function setup(o: Options = {}) {
   const button = (text: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
   const data = () => must(opened.at(-1)).options.data;
-  return { el, groupBuys, uploads, dialog, toast, opened, data, settle, button };
+  return { el, groupBuys, manager, uploads, dialog, toast, opened, data, settle, button };
 }
 
 describe('ProductsPageComponent', () => {
   it('lists products and specs; a product without variants shows no spec line', async () => {
     const t = await setup();
+    // The frame's head shows the group buy the page read.
+    expect(t.manager.showGroupBuy.mock.calls[0][0].id).toBe('g1');
     expect(t.el.querySelector('h2')?.textContent).toContain('商品 2 項');
     const names = Array.from(t.el.querySelectorAll('tbody th')).map((th) => th.textContent?.trim());
     expect(names).toEqual(['白色戀人', 'HEATTECH（2 種規格）', '黑 S', '黑 M']);

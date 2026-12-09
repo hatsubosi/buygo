@@ -1,8 +1,4 @@
 <div class="page">
-  @if (groupBuy(); as gb) {
-    <app-group-buy-header [groupBuy]="gb" />
-  }
-
   @if (loading()) {
     <ui-skeleton [rows]="4" />
   } @else if (notFound()) {
