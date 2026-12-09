@@ -431,23 +431,7 @@ func (r *GroupBuyRepository) Transfer(ctx context.Context, id, newCreatorID stri
 		if err := check(current); err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)`, newCreatorID).Scan(&exists).Error; err != nil {
-			return err
-		}
-		if !exists {
-			return domainerr.ErrNotFound
-		}
-		if err := tx.Exec(`UPDATE group_buys SET creator_id = ?, updated_at = ? WHERE id = ?`,
-			newCreatorID, now, id).Error; err != nil {
-			return err
-		}
-		if err := tx.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)
-			ON CONFLICT DO NOTHING`, id, current.CreatorID).Error; err != nil {
-			return err
-		}
-		if err := tx.Exec(`DELETE FROM group_buy_managers WHERE group_buy_id = ? AND user_id = ?`,
-			id, newCreatorID).Error; err != nil {
+		if err := transferCreator(tx, groupBuyKind, id, current.CreatorID, newCreatorID, now); err != nil {
 			return err
 		}
 		updated, err = getGroupBuy(tx, id)
@@ -475,30 +459,5 @@ func (r *GroupBuyRepository) HasOrder(ctx context.Context, groupBuyID, userID st
 // ListInvites lists the group buy's invites that are not revoked and are
 // unexpired or already used, newest first (A-1b).
 func (r *GroupBuyRepository) ListInvites(ctx context.Context, groupBuyID string, now time.Time) ([]*groupbuy.ManagerInvite, error) {
-	var rows []struct {
-		ID        string
-		ExpiresAt time.Time
-		CreatedAt time.Time
-		UsedAt    *time.Time
-		UsedBy    *string
-	}
-	if err := r.db.WithContext(ctx).Raw(`
-		SELECT id, expires_at, created_at, used_at, used_by FROM manager_invites
-		WHERE group_buy_id = ? AND revoked_at IS NULL AND (expires_at > ? OR used_at IS NOT NULL)
-		ORDER BY created_at DESC, id`, groupBuyID, now).Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	res := make([]*groupbuy.ManagerInvite, 0, len(rows))
-	for _, row := range rows {
-		inv := &groupbuy.ManagerInvite{ID: row.ID, ExpiresAt: row.ExpiresAt, CreatedAt: row.CreatedAt, UsedAt: row.UsedAt}
-		if row.UsedBy != nil {
-			var u model.User
-			if err := r.db.WithContext(ctx).First(&u, "id = ?", *row.UsedBy).Error; err != nil {
-				return nil, err
-			}
-			inv.UsedBy = u.ToDomain()
-		}
-		res = append(res, inv)
-	}
-	return res, nil
+	return listInvites(r.db.WithContext(ctx), groupBuyKind, groupBuyID, now)
 }

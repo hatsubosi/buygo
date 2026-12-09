@@ -2,6 +2,9 @@ package model
 
 import (
 	"time"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 )
 
 // Event is a row of events, in the shape of docs/wayfinder/impl/schema.sql.
@@ -77,4 +80,92 @@ type RegistrationItem struct {
 	AttendedQuantity int32
 	AttendedAt       *time.Time
 	AttendedBy       *string
+}
+
+// ToDomain converts the row with what was preloaded; registered quantities
+// are filled in by the repository.
+func (m *Event) ToDomain() *event.Event {
+	ev := &event.Event{
+		ID: m.ID, CreatorID: m.CreatorID, Title: m.Title, Description: deref(m.Description),
+		CoverImageKey: deref(m.CoverImageKey), Status: lifecycle.FromText(m.Status),
+		StartTime: m.StartTime, EndTime: m.EndTime, Location: m.Location,
+		RegistrationDeadline: m.RegistrationDeadline, AllowModification: m.AllowModification,
+		NoticeText: deref(m.NoticeText), CashEnabled: m.PaymentCashEnabled,
+		TransferEnabled: m.PaymentTransferEnabled, TransferInstructions: deref(m.TransferInstructions),
+		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+	}
+	if m.Creator != nil {
+		ev.Creator = m.Creator.ToDomain()
+	}
+	for _, u := range m.Managers {
+		ev.ManagerIDs = append(ev.ManagerIDs, u.ID)
+		ev.Managers = append(ev.Managers, u.ToDomain())
+	}
+	for _, it := range m.Items {
+		ev.Items = append(ev.Items, it.ToDomain())
+	}
+	for _, d := range m.Discounts {
+		ev.Discounts = append(ev.Discounts, &event.Discount{ID: d.ID, MinDistinctItems: int(d.MinDistinctItems), DiscountAmount: d.DiscountAmount})
+	}
+	return ev
+}
+
+// FromDomainEvent is the events row of ev, without its children.
+func FromDomainEvent(ev *event.Event) *Event {
+	return &Event{
+		ID: ev.ID, CreatorID: ev.CreatorID, Title: ev.Title, Description: nonEmpty(ev.Description),
+		CoverImageKey: nonEmpty(ev.CoverImageKey), Status: ev.Status.Text(),
+		StartTime: ev.StartTime, EndTime: ev.EndTime, Location: ev.Location,
+		RegistrationDeadline: ev.RegistrationDeadline, AllowModification: ev.AllowModification,
+		NoticeText: nonEmpty(ev.NoticeText), PaymentCashEnabled: ev.CashEnabled,
+		PaymentTransferEnabled: ev.TransferEnabled, TransferInstructions: nonEmpty(ev.TransferInstructions),
+		CreatedAt: ev.CreatedAt, UpdatedAt: ev.UpdatedAt,
+	}
+}
+
+func (m *EventItem) ToDomain() *event.Item {
+	return &event.Item{
+		ID: m.ID, EventID: m.EventID, Name: m.Name, Price: m.Price, StartTime: m.StartTime, EndTime: m.EndTime,
+		MinParticipants: intPtr(m.MinParticipants), MaxParticipants: intPtr(m.MaxParticipants),
+		AllowMultiple: m.AllowMultiple, SortOrder: int(m.SortOrder),
+	}
+}
+
+func FromDomainEventItem(it *event.Item) *EventItem {
+	return &EventItem{
+		ID: it.ID, EventID: it.EventID, Name: it.Name, Price: it.Price, StartTime: it.StartTime, EndTime: it.EndTime,
+		MinParticipants: int32Ptr(it.MinParticipants), MaxParticipants: int32Ptr(it.MaxParticipants),
+		AllowMultiple: it.AllowMultiple, SortOrder: int32(it.SortOrder),
+	}
+}
+
+func intPtr(v *int32) *int {
+	if v == nil {
+		return nil
+	}
+	n := int(*v)
+	return &n
+}
+
+func int32Ptr(v *int) *int32 {
+	if v == nil {
+		return nil
+	}
+	n := int32(*v)
+	return &n
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// nonEmpty stores "" as NULL.
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

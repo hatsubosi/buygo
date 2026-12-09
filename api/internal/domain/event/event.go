@@ -1,0 +1,213 @@
+// Package event is an event people register for: its settings, items and
+// multi-item discounts. Its lifecycle, visibility, managers and invites
+// follow the group buy's (EV-01).
+package event
+
+import (
+	"context"
+	"time"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+)
+
+type Event struct {
+	ID         string
+	CreatorID  string
+	Creator    *user.User
+	ManagerIDs []string // the managers besides the creator
+	Managers   []*user.User
+
+	Title                string
+	Description          string
+	CoverImageKey        string
+	StartTime            time.Time
+	EndTime              time.Time
+	Location             string
+	RegistrationDeadline *time.Time
+	// Whether registrants may change their own registration while open.
+	AllowModification bool
+	NoticeText        string
+	Status            lifecycle.Status
+
+	CashEnabled          bool
+	TransferEnabled      bool
+	TransferInstructions string
+
+	Items     []*Item     // by sort order
+	Discounts []*Discount // by min_distinct_items
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Item is one thing of an event people take seats of.
+type Item struct {
+	ID              string
+	EventID         string
+	Name            string
+	Price           int64
+	StartTime       *time.Time
+	EndTime         *time.Time
+	MinParticipants *int // informational; nil: none
+	MaxParticipants *int // hard capacity; nil: unlimited
+	AllowMultiple   bool // false: at most one seat a person
+	SortOrder       int
+	// Seats taken across all registrations, as loaded.
+	RegisteredQuantity int
+}
+
+// Remaining is the seats left; nil when unlimited. Never below 0.
+func (i *Item) Remaining() *int {
+	if i.MaxParticipants == nil {
+		return nil
+	}
+	n := max(*i.MaxParticipants-i.RegisteredQuantity, 0)
+	return &n
+}
+
+// BelowMinimum: a minimum is set and not reached yet.
+func (i *Item) BelowMinimum() bool {
+	return i.MinParticipants != nil && i.RegisteredQuantity < *i.MinParticipants
+}
+
+// Discount: registering for at least MinDistinctItems different items takes
+// DiscountAmount off (RG-06).
+type Discount struct {
+	ID               string
+	MinDistinctItems int
+	DiscountAmount   int64
+}
+
+// EffectiveStatus applies the registration deadline (A-1, GB-03).
+func (e *Event) EffectiveStatus(now time.Time) lifecycle.Status {
+	return lifecycle.Effective(e.Status, e.RegistrationDeadline, now)
+}
+
+// IsManager: the creator or one of the managers.
+func (e *Event) IsManager(userID string) bool {
+	return user.CheckIsManager(e.CreatorID, e.ManagerIDs, userID)
+}
+
+// Owner is the creator's user ID.
+func (e *Event) Owner() string { return e.CreatorID }
+
+// Lifecycle is the stored status.
+func (e *Event) Lifecycle() lifecycle.Status { return e.Status }
+
+// ItemsBelowMinimum names the items below their minimum, in order.
+func (e *Event) ItemsBelowMinimum() []string {
+	var names []string
+	for _, it := range e.Items {
+		if it.BelowMinimum() {
+			names = append(names, it.Name)
+		}
+	}
+	return names
+}
+
+// Access is what a caller may see of an event's settings (A-1b, GB-19).
+type Access int
+
+const (
+	// AccessPublic: guests, members without a registration, and every list.
+	AccessPublic Access = iota
+	// AccessRegistered: a member who has a registration for this event.
+	AccessRegistered
+	// AccessManage: the creator, its managers and sysadmins.
+	AccessManage
+)
+
+// Redact blanks what the access level may not see (A-1b): the managers for
+// everyone but managers, the transfer instructions for everyone without a
+// registration.
+func (e *Event) Redact(a Access) {
+	if a >= AccessManage {
+		return
+	}
+	e.ManagerIDs = nil
+	e.Managers = nil
+	if a >= AccessRegistered {
+		return
+	}
+	e.TransferInstructions = ""
+}
+
+// ManagedEvent is a row of "the events I run" (A-15).
+type ManagedEvent struct {
+	Event             *Event
+	RegistrationCount int
+	// PendingPaymentCount counts pending payment records of its
+	// registrations.
+	PendingPaymentCount int
+}
+
+// NewManagerInvite is an event invite to store; TokenHash is the hash of the
+// secret, never the secret.
+type NewManagerInvite struct {
+	ID        string
+	EventID   string
+	TokenHash []byte
+	CreatedBy string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
+// LifecycleTx answers what a status change or a delete needs, inside its
+// transaction, after the event row is locked.
+type LifecycleTx interface {
+	// CountRegistrations counts the registrations of the event.
+	CountRegistrations() (int, error)
+}
+
+// Repository Port
+type Repository interface {
+	// Create stores a new event with its items and discounts.
+	Create(ctx context.Context, e *Event) error
+	// GetByID loads an event with its creator, managers, items (with
+	// their registered quantities) and discounts. ErrNotFound if missing.
+	GetByID(ctx context.Context, id string) (*Event, error)
+	// ListPublic lists the events that are effectively open or closed at
+	// now, in the order of A-15 (by registration deadline), and the total.
+	ListPublic(ctx context.Context, now time.Time, limit, offset int) ([]*Event, int, error)
+	// ListManaged lists the events userID created or manages, newest first.
+	ListManaged(ctx context.Context, userID string, includeArchived bool, limit, offset int) ([]*ManagedEvent, int, error)
+	// ListAll lists every event whose title contains query (all when
+	// empty), newest first.
+	ListAll(ctx context.Context, query string, limit, offset int) ([]*Event, int, error)
+	// Update locks the event row (FOR UPDATE), then its items FOR UPDATE
+	// by ID, loads it with the registered quantities read after those
+	// locks, and calls change in the same transaction. When change returns
+	// an event, its settings are written, its items matched by ID (current
+	// items missing from it deleted, items with an ID not current inserted,
+	// the rest updated) and its discounts replaced; on an error nothing is.
+	Update(ctx context.Context, id string, change func(current *Event) (*Event, error)) (*Event, error)
+	// UpdateStatus locks the event row (FOR UPDATE), loads it, and calls
+	// change; the status, deadline and updated_at it returns are written.
+	UpdateStatus(ctx context.Context, id string, change func(tx LifecycleTx, current *Event) (*Event, error)) (*Event, error)
+	// Delete locks the event row (FOR UPDATE), loads it, calls check and
+	// deletes the event with its items, discounts, managers and invites.
+	Delete(ctx context.Context, id string, check func(tx LifecycleTx, current *Event) error) error
+	// Transfer locks the event row, calls check, then makes newCreatorID
+	// the creator, the old creator a manager, and removes newCreatorID
+	// from the managers. ErrNotFound if the new creator does not exist.
+	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *Event) error) (*Event, error)
+	// HasRegistration reports whether userID has a registration for it.
+	HasRegistration(ctx context.Context, eventID, userID string) (bool, error)
+	// CountRegistrations counts its registrations.
+	CountRegistrations(ctx context.Context, eventID string) (int, error)
+	// ListInvites lists the event's invites as A-1b returns them.
+	ListInvites(ctx context.Context, eventID string, now time.Time) ([]*user.ManagerInvite, error)
+	// CreateInvite locks the event row, calls check and stores the invite.
+	CreateInvite(ctx context.Context, in NewManagerInvite, check func(current *Event) error) (*user.ManagerInvite, error)
+	// RevokeInvite sets revoked_at on an event invite (a group buy invite
+	// is ErrNotFound): the event row FOR SHARE, then the invite FOR UPDATE.
+	RevokeInvite(ctx context.Context, inviteID string, now time.Time, check func(current *Event) error) error
+	// RemoveManager locks the event row, calls check and removes the
+	// manager; ErrNotFound when userID is not one.
+	RemoveManager(ctx context.Context, eventID, userID string, check func(current *Event) error) error
+	// AddManagersFromFavorites is A-1d for an event.
+	AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *Event) error) (*Event, error)
+	// ManagesAnything reports whether the user is the creator or a current
+	// manager of any group buy or event.
+	ManagesAnything(ctx context.Context, userID string) (bool, error)
+}

@@ -2,12 +2,10 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"gorm.io/gorm"
 
-	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
@@ -26,8 +24,7 @@ func (r *GroupBuyRepository) CreateInvite(ctx context.Context, in groupbuy.NewMa
 		if err := check(current); err != nil {
 			return err
 		}
-		return tx.Exec(`INSERT INTO manager_invites (id, token_hash, group_buy_id, created_by, expires_at, created_at)
-			VALUES (?, ?, ?, ?, ?, ?)`, in.ID, in.TokenHash, in.GroupBuyID, in.CreatedBy, in.ExpiresAt, in.CreatedAt).Error
+		return insertInvite(tx, groupBuyKind, in.ID, in.GroupBuyID, in.TokenHash, in.CreatedBy, in.ExpiresAt, in.CreatedAt)
 	})
 	if err != nil {
 		return nil, err
@@ -38,46 +35,13 @@ func (r *GroupBuyRepository) CreateInvite(ctx context.Context, in groupbuy.NewMa
 // RevokeInvite sets revoked_at on a group buy invite.
 func (r *GroupBuyRepository) RevokeInvite(ctx context.Context, inviteID string, now time.Time, check func(current *groupbuy.GroupBuy) error) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Find the group buy first, so the group buy row is locked before the
-		// invite row (the order AcceptManagerInvite and Delete use too).
-		var owners []string
-		if err := tx.Raw(`SELECT group_buy_id FROM manager_invites WHERE id = ? AND group_buy_id IS NOT NULL`, inviteID).Scan(&owners).Error; err != nil {
-			return err
-		}
-		if len(owners) == 0 {
-			return domainerr.ErrNotFound
-		}
-		var locked []string
-		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, owners[0]).Scan(&locked).Error; err != nil {
-			return err
-		}
-		if len(locked) == 0 {
-			return domainerr.ErrNotFound
-		}
-		var rows []struct {
-			RevokedAt *time.Time
-			UsedAt    *time.Time
-		}
-		if err := tx.Raw(`SELECT revoked_at, used_at FROM manager_invites WHERE id = ? FOR UPDATE`, inviteID).Scan(&rows).Error; err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return domainerr.ErrNotFound
-		}
-		current, err := getGroupBuy(tx, owners[0])
-		if err != nil {
-			return err
-		}
-		if err := check(current); err != nil {
-			return err
-		}
-		if rows[0].RevokedAt != nil {
-			return nil
-		}
-		if rows[0].UsedAt != nil {
-			return fmt.Errorf("%w: 這個連結已經有人用了，要讓他退出請改為移除管理員", domainerr.ErrFailedPrecondition)
-		}
-		return tx.Exec(`UPDATE manager_invites SET revoked_at = ? WHERE id = ?`, now, inviteID).Error
+		return revokeInvite(tx, groupBuyKind, inviteID, now, func(ownerID string) error {
+			current, err := getGroupBuy(tx, ownerID)
+			if err != nil {
+				return err
+			}
+			return check(current)
+		})
 	})
 }
 
@@ -91,14 +55,7 @@ func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, user
 		if err := check(current); err != nil {
 			return err
 		}
-		res := tx.Exec(`DELETE FROM group_buy_managers WHERE group_buy_id = ? AND user_id = ?`, groupBuyID, userID)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return domainerr.ErrNotFound
-		}
-		return nil
+		return deleteManager(tx, groupBuyKind, groupBuyID, userID)
 	})
 }
 
@@ -115,24 +72,8 @@ func (r *GroupBuyRepository) AddManagersFromFavorites(ctx context.Context, group
 		if err := check(current); err != nil {
 			return err
 		}
-		var listed []string
-		if err := tx.Raw(`SELECT user_id FROM favorite_managers WHERE owner_id = ? AND user_id IN ? FOR SHARE`, ownerID, userIDs).Scan(&listed).Error; err != nil {
+		if err := insertFavoritesAsManagers(tx, groupBuyKind, groupBuyID, current.CreatorID, ownerID, userIDs); err != nil {
 			return err
-		}
-		if len(listed) != len(userIDs) {
-			return domainerr.ErrNotFound
-		}
-		for _, id := range userIDs {
-			if id == current.CreatorID {
-				continue
-			}
-			err := tx.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, groupBuyID, id).Error
-			if isForeignKeyViolation(err) {
-				return domainerr.ErrNotFound
-			}
-			if err != nil {
-				return err
-			}
 		}
 		result, err = getGroupBuy(tx, groupBuyID)
 		return err

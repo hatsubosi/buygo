@@ -59,6 +59,12 @@ func unavailableStorage(cause error) error {
 // maxImageChecks keys, maxParallelChecks at a time. Storage failing to
 // answer (not "no such object") fails the request with ErrUnavailable.
 func (s *GroupBuyService) checkImages(ctx context.Context, userID string, role user.Role, keys []imageKeyUse) (*imageCheck, error) {
+	return checkImageKeys(ctx, s.images, s.repo, userID, role, keys)
+}
+
+// checkImageKeys is checkImages for any service: store may be nil (uploads
+// disabled); m answers whether the caller runs anything.
+func checkImageKeys(ctx context.Context, store image.Store, m managesAnythingChecker, userID string, role user.Role, keys []imageKeyUse) (*imageCheck, error) {
 	c := &imageCheck{userID: userID, stat: map[string]error{}, bad: map[string]bool{}}
 	var todo []string
 	for _, k := range keys {
@@ -77,7 +83,7 @@ func (s *GroupBuyService) checkImages(ctx context.Context, userID string, role u
 	if len(todo) > maxImageChecks {
 		return nil, invalid("一次最多掛 %d 張新圖片", maxImageChecks)
 	}
-	manages, err := canManageAnything(ctx, s.repo, userID, role)
+	manages, err := canManageAnything(ctx, m, userID, role)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +103,7 @@ func (s *GroupBuyService) checkImages(ctx context.Context, userID string, role u
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			answers[i] = s.statImage(ctx, key)
+			answers[i] = statImage(ctx, store, key)
 		}()
 	}
 	wg.Wait()
@@ -115,11 +121,11 @@ func (s *GroupBuyService) checkImages(ctx context.Context, userID string, role u
 // image; any other error from storage is passed on as it is.
 var errBadImage = errors.New("bad image")
 
-func (s *GroupBuyService) statImage(ctx context.Context, key string) error {
-	if s.images == nil {
+func statImage(ctx context.Context, store image.Store, key string) error {
+	if store == nil {
 		return errUploadsDisabled
 	}
-	obj, err := s.images.Stat(ctx, key)
+	obj, err := store.Stat(ctx, key)
 	switch {
 	case errors.Is(err, image.ErrNotFound):
 		return errBadImage
@@ -167,11 +173,15 @@ func (c *imageCheck) check(field string, purpose image.Purpose, key, old string)
 // of the wrong type. A failed delete is only logged: the request's answer
 // does not change.
 func (s *GroupBuyService) dropBad(ctx context.Context, c *imageCheck) {
-	if s.images == nil {
+	dropBadImages(ctx, s.images, c)
+}
+
+func dropBadImages(ctx context.Context, store image.Store, c *imageCheck) {
+	if store == nil {
 		return
 	}
 	for key := range c.bad {
-		if err := s.images.Delete(context.WithoutCancel(ctx), key); err != nil {
+		if err := store.Delete(context.WithoutCancel(ctx), key); err != nil {
 			slog.Warn("Deleting a refused image failed", "key", key, "error", err)
 		}
 	}

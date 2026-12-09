@@ -35,24 +35,35 @@ SELECT EXISTS (SELECT 1 FROM group_buys WHERE creator_id = @id)
 	return found, err
 }
 
-// AcceptManagerInvite is A-1c. The group buy row is locked FOR SHARE before
-// the invite row (the lock order of algorithms.md: group_buys first), so a
-// delete of the group buy and an accept cannot wait on each other.
+// AcceptManagerInvite is A-1c. The group buy or event row is locked FOR
+// SHARE before the invite row (the lock order of algorithms.md: those rows
+// first), so a delete and an accept cannot wait on each other.
 func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHash []byte, userID string, now time.Time) (*user.ManagerInviteTarget, error) {
 	var target *user.ManagerInviteTarget
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var peek []struct{ GroupBuyID *string }
-		if err := tx.Raw(`SELECT group_buy_id FROM manager_invites WHERE token_hash = ?`, tokenHash).Scan(&peek).Error; err != nil {
+		var peek []struct {
+			GroupBuyID *string
+			EventID    *string
+		}
+		if err := tx.Raw(`SELECT group_buy_id, event_id FROM manager_invites WHERE token_hash = ?`, tokenHash).Scan(&peek).Error; err != nil {
 			return err
 		}
-		// Event invites are accepted from work item 5-2 on; until then no
-		// event invite can exist, so one found here is treated as unknown.
-		if len(peek) == 0 || peek[0].GroupBuyID == nil {
+		if len(peek) == 0 {
 			return domainerr.ErrNotFound
 		}
-		groupBuyID := *peek[0].GroupBuyID
+		k, ownerID := groupBuyKind, ""
+		switch {
+		case peek[0].GroupBuyID != nil:
+			ownerID = *peek[0].GroupBuyID
+			target = &user.ManagerInviteTarget{GroupBuyID: ownerID}
+		case peek[0].EventID != nil:
+			k, ownerID = eventKind, *peek[0].EventID
+			target = &user.ManagerInviteTarget{EventID: ownerID}
+		default:
+			return domainerr.ErrNotFound
+		}
 		var locked []string
-		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, groupBuyID).Scan(&locked).Error; err != nil {
+		if err := tx.Raw(`SELECT id FROM `+k.table+` WHERE id = ? FOR SHARE`, ownerID).Scan(&locked).Error; err != nil {
 			return err
 		}
 		if len(locked) == 0 {
@@ -74,17 +85,16 @@ func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHas
 		if inv.RevokedAt != nil || inv.UsedAt != nil || !inv.ExpiresAt.After(now) {
 			return domainerr.WithReason(domainerr.ErrFailedPrecondition, domainerr.ReasonInviteUnusable, "這個邀請連結已過期、已撤銷或已被使用")
 		}
-		target = &user.ManagerInviteTarget{GroupBuyID: groupBuyID}
 		var already bool
-		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM group_buys WHERE id = @gb AND creator_id = @u)
-			OR EXISTS (SELECT 1 FROM group_buy_managers WHERE group_buy_id = @gb AND user_id = @u)`,
-			map[string]any{"gb": groupBuyID, "u": userID}).Scan(&already).Error; err != nil {
+		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM `+k.table+` WHERE id = @id AND creator_id = @u)
+			OR EXISTS (SELECT 1 FROM `+k.managersTable+` WHERE `+k.inviteColumn+` = @id AND user_id = @u)`,
+			map[string]any{"id": ownerID, "u": userID}).Scan(&already).Error; err != nil {
 			return err
 		}
 		if already {
 			return nil
 		}
-		if err := tx.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, groupBuyID, userID).Error; err != nil {
+		if err := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, ownerID, userID).Error; err != nil {
 			return err
 		}
 		return tx.Exec(`UPDATE manager_invites SET used_at = ?, used_by = ? WHERE id = ?`, now, userID, inv.ID).Error
@@ -131,15 +141,16 @@ WHERE i.token_hash = @hash AND i.revoked_at IS NULL AND i.used_at IS NULL AND i.
 }
 
 // managesSomethingOf reports whether userID currently manages a group buy
-// whose creator_id is ownerID. Only creator_id counts: a sysadmin is not the
-// creator of everyone's group buys here (FM-01).
-// Work item 5-2 adds the event half (event_managers of events created by
-// ownerID) to this one query; keep the rule in this one place.
+// or an event whose creator_id is ownerID. Only creator_id counts: a
+// sysadmin is not the creator of everyone's group buys here (FM-01).
 func managesSomethingOf(tx *gorm.DB, ownerID, userID string) (bool, error) {
 	var found bool
 	err := tx.Raw(`SELECT EXISTS (
 		SELECT 1 FROM group_buy_managers m JOIN group_buys g ON g.id = m.group_buy_id
-		WHERE g.creator_id = @owner AND m.user_id = @user)`,
+		WHERE g.creator_id = @owner AND m.user_id = @user)
+	OR EXISTS (
+		SELECT 1 FROM event_managers m JOIN events e ON e.id = m.event_id
+		WHERE e.creator_id = @owner AND m.user_id = @user)`,
 		map[string]any{"owner": ownerID, "user": userID}).Scan(&found).Error
 	return found, err
 }

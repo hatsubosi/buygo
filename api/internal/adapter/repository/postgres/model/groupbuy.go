@@ -6,6 +6,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -369,31 +370,9 @@ func FromDomainProductSpec(sp *groupbuy.ProductSpec) *ProductSpec {
 // stored as draft.
 func GroupBuyStatusText(s groupbuy.GroupBuyStatus) string { return groupBuyStatusText(s) }
 
-func groupBuyStatusText(s groupbuy.GroupBuyStatus) string {
-	switch s {
-	case groupbuy.GroupBuyStatusActive:
-		return "open"
-	case groupbuy.GroupBuyStatusEnded:
-		return "closed"
-	case groupbuy.GroupBuyStatusArchived:
-		return "archived"
-	default:
-		return "draft"
-	}
-}
+func groupBuyStatusText(s groupbuy.GroupBuyStatus) string { return s.Text() }
 
-func groupBuyStatusFromText(s string) groupbuy.GroupBuyStatus {
-	switch s {
-	case "open":
-		return groupbuy.GroupBuyStatusActive
-	case "closed":
-		return groupbuy.GroupBuyStatusEnded
-	case "archived":
-		return groupbuy.GroupBuyStatusArchived
-	default:
-		return groupbuy.GroupBuyStatusDraft
-	}
-}
+func groupBuyStatusFromText(s string) groupbuy.GroupBuyStatus { return lifecycle.FromText(s) }
 
 // roundingMethodText maps a rounding method to the column. Unspecified is
 // stored as floor, the method price conversion falls back to.

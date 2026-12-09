@@ -85,24 +85,6 @@ func callerOf(ctx context.Context) caller {
 	return caller{id: id.UserID, role: id.Role, ok: ok}
 }
 
-func (c caller) canManage(gb *groupbuy.GroupBuy) bool {
-	return c.ok && canManage(c.role, c.id, gb)
-}
-
-func (c caller) isCreator(gb *groupbuy.GroupBuy) bool {
-	return c.ok && (c.role == user.RoleSysAdmin || gb.CreatorID == c.id)
-}
-
-// visible applies GB-05 and GB-06: drafts and archived group buys are seen
-// only by the people who manage them.
-func (c caller) visible(gb *groupbuy.GroupBuy) bool {
-	switch gb.Status {
-	case groupbuy.GroupBuyStatusActive, groupbuy.GroupBuyStatusEnded:
-		return true
-	}
-	return c.canManage(gb)
-}
-
 func (s *GroupBuyService) view(gb *groupbuy.GroupBuy, c caller, access groupbuy.Access) *GroupBuyView {
 	v := &GroupBuyView{
 		EffectiveStatus: gb.EffectiveStatus(s.now()),

@@ -21,6 +21,42 @@
     - [PaymentRecordStatus](#buygo-v1-PaymentRecordStatus)
     - [PaymentStatus](#buygo-v1-PaymentStatus)
   
+- [buygo/v1/event.proto](#buygo_v1_event-proto)
+    - [AddEventManagersFromFavoritesRequest](#buygo-v1-AddEventManagersFromFavoritesRequest)
+    - [AddEventManagersFromFavoritesResponse](#buygo-v1-AddEventManagersFromFavoritesResponse)
+    - [CreateEventManagerInviteRequest](#buygo-v1-CreateEventManagerInviteRequest)
+    - [CreateEventManagerInviteResponse](#buygo-v1-CreateEventManagerInviteResponse)
+    - [CreateEventRequest](#buygo-v1-CreateEventRequest)
+    - [CreateEventResponse](#buygo-v1-CreateEventResponse)
+    - [DeleteEventRequest](#buygo-v1-DeleteEventRequest)
+    - [DeleteEventResponse](#buygo-v1-DeleteEventResponse)
+    - [Event](#buygo-v1-Event)
+    - [EventDiscount](#buygo-v1-EventDiscount)
+    - [EventItem](#buygo-v1-EventItem)
+    - [EventItemInput](#buygo-v1-EventItemInput)
+    - [EventSettings](#buygo-v1-EventSettings)
+    - [GetEventRequest](#buygo-v1-GetEventRequest)
+    - [GetEventResponse](#buygo-v1-GetEventResponse)
+    - [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest)
+    - [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse)
+    - [ListEventsRequest](#buygo-v1-ListEventsRequest)
+    - [ListEventsResponse](#buygo-v1-ListEventsResponse)
+    - [ListManagerEventsRequest](#buygo-v1-ListManagerEventsRequest)
+    - [ListManagerEventsResponse](#buygo-v1-ListManagerEventsResponse)
+    - [ManagerEvent](#buygo-v1-ManagerEvent)
+    - [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest)
+    - [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse)
+    - [RevokeEventManagerInviteRequest](#buygo-v1-RevokeEventManagerInviteRequest)
+    - [RevokeEventManagerInviteResponse](#buygo-v1-RevokeEventManagerInviteResponse)
+    - [TransferEventRequest](#buygo-v1-TransferEventRequest)
+    - [TransferEventResponse](#buygo-v1-TransferEventResponse)
+    - [UpdateEventRequest](#buygo-v1-UpdateEventRequest)
+    - [UpdateEventResponse](#buygo-v1-UpdateEventResponse)
+    - [UpdateEventStatusRequest](#buygo-v1-UpdateEventStatusRequest)
+    - [UpdateEventStatusResponse](#buygo-v1-UpdateEventStatusResponse)
+  
+    - [EventService](#buygo-v1-EventService)
+  
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddCostRequest](#buygo-v1-AddCostRequest)
     - [AddCostResponse](#buygo-v1-AddCostResponse)
@@ -502,6 +538,581 @@ Derived state of an order or registration. Never stored.
  
 
  
+
+ 
+
+
+
+<a name="buygo_v1_event-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## buygo/v1/event.proto
+
+
+
+<a name="buygo-v1-AddEventManagersFromFavoritesRequest"></a>
+
+### AddEventManagersFromFavoritesRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| user_ids | [string](#string) | repeated | 1 to 50 ids. |
+
+
+
+
+
+
+<a name="buygo-v1-AddEventManagersFromFavoritesResponse"></a>
+
+### AddEventManagersFromFavoritesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| managers | [UserRef](#buygo-v1-UserRef) | repeated | All managers after the change. |
+
+
+
+
+
+
+<a name="buygo-v1-CreateEventManagerInviteRequest"></a>
+
+### CreateEventManagerInviteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| expires_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateEventManagerInviteResponse"></a>
+
+### CreateEventManagerInviteResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| invite | [ManagerInvite](#buygo-v1-ManagerInvite) |  |  |
+| token | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateEventRequest"></a>
+
+### CreateEventRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| settings | [EventSettings](#buygo-v1-EventSettings) |  |  |
+| items | [EventItemInput](#buygo-v1-EventItemInput) | repeated |  |
+| discounts | [EventDiscount](#buygo-v1-EventDiscount) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateEventResponse"></a>
+
+### CreateEventResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+| items | [EventItem](#buygo-v1-EventItem) | repeated |  |
+| discounts | [EventDiscount](#buygo-v1-EventDiscount) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteEventRequest"></a>
+
+### DeleteEventRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteEventResponse"></a>
+
+### DeleteEventResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-Event"></a>
+
+### Event
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| settings | [EventSettings](#buygo-v1-EventSettings) |  |  |
+| status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  |  |
+| effective_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | Status after applying the registration deadline. Clients should use this one. |
+| creator | [UserRef](#buygo-v1-UserRef) |  |  |
+| cover_image_url | [string](#string) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| can_manage | [bool](#bool) |  |  |
+| is_creator | [bool](#bool) |  |  |
+| item_count | [int32](#int32) |  |  |
+| managers | [UserRef](#buygo-v1-UserRef) | repeated | The next three are returned only when can_manage is true. |
+| invites | [ManagerInvite](#buygo-v1-ManagerInvite) | repeated |  |
+| registration_count | [int32](#int32) |  |  |
+| pending_payment_count | [int32](#int32) |  | Pending payment records of this event, for the payments-tab badge. Only when can_manage. |
+
+
+
+
+
+
+<a name="buygo-v1-EventDiscount"></a>
+
+### EventDiscount
+Registering for at least min_distinct_items different items takes discount_amount off.
+With several rules the largest applicable discount wins.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| min_distinct_items | [int32](#int32) |  |  |
+| discount_amount | [int64](#int64) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-EventItem"></a>
+
+### EventItem
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| name | [string](#string) |  |  |
+| price | [int64](#int64) |  |  |
+| start_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| end_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| min_participants | [int32](#int32) | optional |  |
+| max_participants | [int32](#int32) | optional |  |
+| allow_multiple | [bool](#bool) |  |  |
+| sort_order | [int32](#int32) |  |  |
+| registered_quantity | [int32](#int32) |  | Seats taken across all registrations. |
+| remaining | [int32](#int32) | optional | max_participants - registered_quantity. Unset when unlimited. |
+| below_minimum | [bool](#bool) |  | True when min_participants is set and not yet reached. |
+
+
+
+
+
+
+<a name="buygo-v1-EventItemInput"></a>
+
+### EventItemInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  | Empty for a new item. |
+| name | [string](#string) |  |  |
+| price | [int64](#int64) |  |  |
+| start_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| end_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| min_participants | [int32](#int32) | optional | Informational minimum. Unset means none. |
+| max_participants | [int32](#int32) | optional | Hard capacity in seats. Unset means unlimited. |
+| allow_multiple | [bool](#bool) |  | When false each member may take at most one seat. |
+
+
+
+
+
+
+<a name="buygo-v1-EventSettings"></a>
+
+### EventSettings
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| title | [string](#string) |  |  |
+| description | [string](#string) |  |  |
+| cover_image_key | [string](#string) |  |  |
+| start_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| end_time | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| location | [string](#string) |  |  |
+| registration_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Unset means no deadline. |
+| allow_modification | [bool](#bool) |  | Whether registrants may change their own registration while the event is open. |
+| notice_text | [string](#string) |  |  |
+| payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetEventRequest"></a>
+
+### GetEventRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetEventResponse"></a>
+
+### GetEventResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+| items | [EventItem](#buygo-v1-EventItem) | repeated |  |
+| discounts | [EventDiscount](#buygo-v1-EventDiscount) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListAllEventsRequest"></a>
+
+### ListAllEventsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+| query | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListAllEventsResponse"></a>
+
+### ListAllEventsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| events | [Event](#buygo-v1-Event) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListEventsRequest"></a>
+
+### ListEventsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListEventsResponse"></a>
+
+### ListEventsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| events | [Event](#buygo-v1-Event) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListManagerEventsRequest"></a>
+
+### ListManagerEventsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+| include_archived | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListManagerEventsResponse"></a>
+
+### ListManagerEventsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| events | [ManagerEvent](#buygo-v1-ManagerEvent) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ManagerEvent"></a>
+
+### ManagerEvent
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+| registration_count | [int32](#int32) |  |  |
+| pending_payment_count | [int32](#int32) |  |  |
+| items_below_minimum | [string](#string) | repeated | Names of items that are below their minimum. |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveEventManagerRequest"></a>
+
+### RemoveEventManagerRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveEventManagerResponse"></a>
+
+### RemoveEventManagerResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-RevokeEventManagerInviteRequest"></a>
+
+### RevokeEventManagerInviteRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| invite_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RevokeEventManagerInviteResponse"></a>
+
+### RevokeEventManagerInviteResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-TransferEventRequest"></a>
+
+### TransferEventRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| new_creator_user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-TransferEventResponse"></a>
+
+### TransferEventResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateEventRequest"></a>
+
+### UpdateEventRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| settings | [EventSettings](#buygo-v1-EventSettings) |  | Replaces all settings. |
+| items | [EventItemInput](#buygo-v1-EventItemInput) | repeated | The complete list of items, in display order. |
+| discounts | [EventDiscount](#buygo-v1-EventDiscount) | repeated | The complete list of discount rules. |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateEventResponse"></a>
+
+### UpdateEventResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+| items | [EventItem](#buygo-v1-EventItem) | repeated |  |
+| discounts | [EventDiscount](#buygo-v1-EventDiscount) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateEventStatusRequest"></a>
+
+### UpdateEventStatusRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  |  |
+| new_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| clear_deadline | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateEventStatusResponse"></a>
+
+### UpdateEventStatusResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+
+
+
+
+
+ 
+
+ 
+
+ 
+
+
+<a name="buygo-v1-EventService"></a>
+
+### EventService
+EventService manages events and their items, discounts and managers.
+Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
+
+--- Event ---
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| CreateEvent | [CreateEventRequest](#buygo-v1-CreateEventRequest) | [CreateEventResponse](#buygo-v1-CreateEventResponse) | CreateEvent creates a draft event. Access: Authenticated (organizer or sysadmin) |
+| GetEvent | [GetEventRequest](#buygo-v1-GetEventRequest) | [GetEventResponse](#buygo-v1-GetEventResponse) | GetEvent returns one event with its items and discounts. Drafts and archived ones are returned only to the creator, managers and sysadmins. The transfer instructions are blanked for callers who neither manage the event nor have a registration (rule GB-19). Access: Public |
+| ListEvents | [ListEventsRequest](#buygo-v1-ListEventsRequest) | [ListEventsResponse](#buygo-v1-ListEventsResponse) | ListEvents lists open and closed events for everyone. Access: Public |
+| ListManagerEvents | [ListManagerEventsRequest](#buygo-v1-ListManagerEventsRequest) | [ListManagerEventsResponse](#buygo-v1-ListManagerEventsResponse) | ListManagerEvents lists events the caller created or manages. Access: Authenticated |
+| ListAllEvents | [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest) | [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse) | ListAllEvents lists every event including drafts and archived ones. Access: Admin only |
+| UpdateEvent | [UpdateEventRequest](#buygo-v1-UpdateEventRequest) | [UpdateEventResponse](#buygo-v1-UpdateEventResponse) | UpdateEvent changes settings, items and discounts. Items are matched by id: with id = update, without id = add, missing = delete (refused if anyone registered for it). An id that is not an item of this event is rejected. Changing discounts does not change registrations that are already saved. Access: Authenticated (creator or manager) |
+| UpdateEventStatus | [UpdateEventStatusRequest](#buygo-v1-UpdateEventStatusRequest) | [UpdateEventStatusResponse](#buygo-v1-UpdateEventStatusResponse) | UpdateEventStatus opens, closes, reopens, archives or restores an event. Access: Authenticated (creator or manager; archive and restore: creator only) |
+| DeleteEvent | [DeleteEventRequest](#buygo-v1-DeleteEventRequest) | [DeleteEventResponse](#buygo-v1-DeleteEventResponse) | DeleteEvent deletes an event that has no registrations. Access: Authenticated (creator) |
+| TransferEvent | [TransferEventRequest](#buygo-v1-TransferEventRequest) | [TransferEventResponse](#buygo-v1-TransferEventResponse) | TransferEvent makes another user the creator. The old creator becomes a manager. Access: Authenticated (creator) |
+| CreateEventManagerInvite | [CreateEventManagerInviteRequest](#buygo-v1-CreateEventManagerInviteRequest) | [CreateEventManagerInviteResponse](#buygo-v1-CreateEventManagerInviteResponse) | CreateEventManagerInvite creates an invite link. The secret is returned only here. Accepting it uses UserService.AcceptManagerInvite. Access: Authenticated (creator) |
+| RevokeEventManagerInvite | [RevokeEventManagerInviteRequest](#buygo-v1-RevokeEventManagerInviteRequest) | [RevokeEventManagerInviteResponse](#buygo-v1-RevokeEventManagerInviteResponse) | RevokeEventManagerInvite makes an invite link unusable. The invite must belong to an event. Access: Authenticated (creator) |
+| RemoveEventManager | [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest) | [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse) | RemoveEventManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
+| AddEventManagersFromFavorites | [AddEventManagersFromFavoritesRequest](#buygo-v1-AddEventManagersFromFavoritesRequest) | [AddEventManagersFromFavoritesResponse](#buygo-v1-AddEventManagersFromFavoritesResponse) | AddEventManagersFromFavorites makes users from the caller&#39;s favourite-manager list managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites. Access: Authenticated (creator) |
 
  
 

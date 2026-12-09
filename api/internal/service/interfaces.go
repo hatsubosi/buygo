@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -74,7 +75,25 @@ type GroupBuyServiceInterface interface {
 	DeleteSpecTemplate(ctx context.Context, id string) error
 }
 
+// EventServiceInterface defines the contract for event operations.
+type EventServiceInterface interface {
+	CreateEvent(ctx context.Context, in EventInput) (*EventView, error)
+	GetEvent(ctx context.Context, id string) (*EventView, error)
+	ListEvents(ctx context.Context, limit, offset int) ([]*EventView, int, error)
+	ListManagerEvents(ctx context.Context, includeArchived bool, limit, offset int) ([]*ManagedEventView, int, error)
+	ListAllEvents(ctx context.Context, query string, limit, offset int) ([]*EventView, int, error)
+	UpdateEvent(ctx context.Context, id string, in EventInput) (*EventView, error)
+	UpdateEventStatus(ctx context.Context, id string, to lifecycle.Status, newDeadline *time.Time, clearDeadline bool) (*EventView, error)
+	DeleteEvent(ctx context.Context, id string) error
+	TransferEvent(ctx context.Context, id, newCreatorID string) (*EventView, error)
+	CreateEventManagerInvite(ctx context.Context, eventID string, expiresAt *time.Time) (*user.ManagerInvite, string, error)
+	RevokeEventManagerInvite(ctx context.Context, inviteID string) error
+	RemoveEventManager(ctx context.Context, eventID, userID string) error
+	AddEventManagersFromFavorites(ctx context.Context, eventID string, userIDs []string) ([]*user.User, error)
+}
+
 // Compile-time interface compliance checks.
 var (
 	_ GroupBuyServiceInterface = (*GroupBuyService)(nil)
+	_ EventServiceInterface    = (*EventService)(nil)
 )

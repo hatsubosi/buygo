@@ -119,17 +119,20 @@ func main() {
 	accessTokenRepo := postgres.NewAccessTokenRepository(database)
 	identityRepo := postgres.NewIdentityRepository(database)
 	groupBuyRepo := postgres.NewGroupBuyRepository(database)
+	eventRepo := postgres.NewEventRepository(database)
 
 	// 5. Services
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, service.WithImageStore(imageStore))
+	eventSvc := service.NewEventService(eventRepo, time.Now, service.WithEventImageStore(imageStore))
 	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo, time.Now)
 
 	// 6. Handlers
 	userHandler := handler.NewUserHandler(userSvc, handler.WithHome(service.NewHomeService(groupBuySvc, nil), imageBase))
 	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc, imageBase)
+	eventHandler := handler.NewEventHandler(eventSvc, imageBase)
 	uploadHandler := handler.NewUploadHandler(uploadSvc)
 
 	// 7. Interceptors
@@ -146,6 +149,10 @@ func main() {
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewGroupBuyServiceHandler(groupBuyHandler,
+		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
+	mux.Handle(path, handler)
+
+	path, handler = buygov1connect.NewEventServiceHandler(eventHandler,
 		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 

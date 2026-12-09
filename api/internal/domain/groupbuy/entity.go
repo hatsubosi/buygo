@@ -6,19 +6,21 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
-type GroupBuyStatus int
+// GroupBuyStatus is the lifecycle status shared with events.
+type GroupBuyStatus = lifecycle.Status
 
 // The stored status. The proto calls them draft, open, closed, archived.
 const (
-	GroupBuyStatusUnspecified GroupBuyStatus = 0
-	GroupBuyStatusDraft       GroupBuyStatus = 1
-	GroupBuyStatusActive      GroupBuyStatus = 2 // open
-	GroupBuyStatusEnded       GroupBuyStatus = 3 // closed
-	GroupBuyStatusArchived    GroupBuyStatus = 4
+	GroupBuyStatusUnspecified = lifecycle.Unspecified
+	GroupBuyStatusDraft       = lifecycle.Draft
+	GroupBuyStatusActive      = lifecycle.Open   // open
+	GroupBuyStatusEnded       = lifecycle.Closed // closed
+	GroupBuyStatusArchived    = lifecycle.Archived
 )
 
 // PricingMode says how order amounts are converted (PR-11).
@@ -129,11 +131,14 @@ type GroupBuy struct {
 // EffectiveStatus applies the deadline to the stored status (A-1, GB-03): an
 // open group buy whose deadline has passed counts as closed.
 func (g *GroupBuy) EffectiveStatus(now time.Time) GroupBuyStatus {
-	if g.Status == GroupBuyStatusActive && g.Deadline != nil && !now.Before(*g.Deadline) {
-		return GroupBuyStatusEnded
-	}
-	return g.Status
+	return lifecycle.Effective(g.Status, g.Deadline, now)
 }
+
+// Owner is the creator's user ID.
+func (g *GroupBuy) Owner() string { return g.CreatorID }
+
+// Lifecycle is the stored status.
+func (g *GroupBuy) Lifecycle() lifecycle.Status { return g.Status }
 
 // PickupOption returns the offered option of the type, or nil.
 func (g *GroupBuy) PickupOption(t PickupType) *PickupOption {
@@ -269,16 +274,8 @@ type NewManagerInvite struct {
 	CreatedAt  time.Time
 }
 
-// ManagerInvite is an invite link to become a manager (A-1c); only its
-// state, never the secret.
-type ManagerInvite struct {
-	ID        string
-	ExpiresAt time.Time
-	Revoked   bool
-	CreatedAt time.Time
-	UsedAt    *time.Time
-	UsedBy    *user.User
-}
+// ManagerInvite is an invite link's state, shared with events.
+type ManagerInvite = user.ManagerInvite
 
 // OrderItemStatus is where an order item is on its way to the buyer
 // (order_items.status).

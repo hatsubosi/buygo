@@ -1,0 +1,288 @@
+syntax = "proto3";
+
+package buygo.v1;
+
+import "buygo/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
+
+// EventService manages events and their items, discounts and managers.
+// Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
+service EventService {
+  // --- Event ---
+
+  // CreateEvent creates a draft event.
+  // Access: Authenticated (organizer or sysadmin)
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
+
+  // GetEvent returns one event with its items and discounts. Drafts and archived ones are
+  // returned only to the creator, managers and sysadmins. The transfer instructions are
+  // blanked for callers who neither manage the event nor have a registration (rule GB-19).
+  // Access: Public
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse);
+
+  // ListEvents lists open and closed events for everyone.
+  // Access: Public
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+
+  // ListManagerEvents lists events the caller created or manages.
+  // Access: Authenticated
+  rpc ListManagerEvents(ListManagerEventsRequest) returns (ListManagerEventsResponse);
+
+  // ListAllEvents lists every event including drafts and archived ones.
+  // Access: Admin only
+  rpc ListAllEvents(ListAllEventsRequest) returns (ListAllEventsResponse);
+
+  // UpdateEvent changes settings, items and discounts. Items are matched by id:
+  // with id = update, without id = add, missing = delete (refused if anyone registered for it).
+  // An id that is not an item of this event is rejected. Changing discounts does not change
+  // registrations that are already saved.
+  // Access: Authenticated (creator or manager)
+  rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
+
+  // UpdateEventStatus opens, closes, reopens, archives or restores an event.
+  // Access: Authenticated (creator or manager; archive and restore: creator only)
+  rpc UpdateEventStatus(UpdateEventStatusRequest) returns (UpdateEventStatusResponse);
+
+  // DeleteEvent deletes an event that has no registrations.
+  // Access: Authenticated (creator)
+  rpc DeleteEvent(DeleteEventRequest) returns (DeleteEventResponse);
+
+  // TransferEvent makes another user the creator. The old creator becomes a manager.
+  // Access: Authenticated (creator)
+  rpc TransferEvent(TransferEventRequest) returns (TransferEventResponse);
+
+  // --- Managers ---
+
+  // CreateEventManagerInvite creates an invite link. The secret is returned only here.
+  // Accepting it uses UserService.AcceptManagerInvite.
+  // Access: Authenticated (creator)
+  rpc CreateEventManagerInvite(CreateEventManagerInviteRequest) returns (CreateEventManagerInviteResponse);
+
+  // RevokeEventManagerInvite makes an invite link unusable. The invite must belong to an event.
+  // Access: Authenticated (creator)
+  rpc RevokeEventManagerInvite(RevokeEventManagerInviteRequest) returns (RevokeEventManagerInviteResponse);
+
+  // RemoveEventManager removes a manager. A manager may remove themself; favourite-manager lists are
+  // not changed.
+  // Access: Authenticated (creator; or a manager when user_id is the caller)
+  rpc RemoveEventManager(RemoveEventManagerRequest) returns (RemoveEventManagerResponse);
+
+  // AddEventManagersFromFavorites makes users from the caller's favourite-manager list
+  // managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
+  // Access: Authenticated (creator)
+  rpc AddEventManagersFromFavorites(AddEventManagersFromFavoritesRequest) returns (AddEventManagersFromFavoritesResponse);
+}
+
+// ───────────── Event messages ─────────────
+
+message EventItemInput {
+  // Empty for a new item.
+  string id = 1;
+  string name = 2;
+  int64 price = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  // Informational minimum. Unset means none.
+  optional int32 min_participants = 6;
+  // Hard capacity in seats. Unset means unlimited.
+  optional int32 max_participants = 7;
+  // When false each member may take at most one seat.
+  bool allow_multiple = 8;
+}
+
+message EventItem {
+  string id = 1;
+  string name = 2;
+  int64 price = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  optional int32 min_participants = 6;
+  optional int32 max_participants = 7;
+  bool allow_multiple = 8;
+  int32 sort_order = 9;
+  // Seats taken across all registrations.
+  int32 registered_quantity = 10;
+  // max_participants - registered_quantity. Unset when unlimited.
+  optional int32 remaining = 11;
+  // True when min_participants is set and not yet reached.
+  bool below_minimum = 12;
+}
+
+// Registering for at least min_distinct_items different items takes discount_amount off.
+// With several rules the largest applicable discount wins.
+message EventDiscount {
+  int32 min_distinct_items = 1;
+  int64 discount_amount = 2;
+}
+
+message EventSettings {
+  string title = 1;
+  string description = 2;
+  string cover_image_key = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  string location = 6;
+  // Unset means no deadline.
+  google.protobuf.Timestamp registration_deadline = 7;
+  // Whether registrants may change their own registration while the event is open.
+  bool allow_modification = 8;
+  string notice_text = 9;
+  PaymentSettings payment = 10;
+}
+
+message Event {
+  string id = 1;
+  EventSettings settings = 2;
+  LifecycleStatus status = 3;
+  // Status after applying the registration deadline. Clients should use this one.
+  LifecycleStatus effective_status = 4;
+  UserRef creator = 5;
+  string cover_image_url = 6;
+  google.protobuf.Timestamp created_at = 7;
+  bool can_manage = 8;
+  bool is_creator = 9;
+  int32 item_count = 10;
+  // The next three are returned only when can_manage is true.
+  repeated UserRef managers = 11;
+  repeated ManagerInvite invites = 12;
+  int32 registration_count = 13;
+  // Pending payment records of this event, for the payments-tab badge. Only when can_manage.
+  int32 pending_payment_count = 14;
+}
+
+message CreateEventRequest {
+  EventSettings settings = 1;
+  repeated EventItemInput items = 2;
+  repeated EventDiscount discounts = 3;
+}
+
+message CreateEventResponse {
+  Event event = 1;
+  repeated EventItem items = 2;
+  repeated EventDiscount discounts = 3;
+}
+
+message GetEventRequest {
+  string id = 1;
+}
+
+message GetEventResponse {
+  Event event = 1;
+  repeated EventItem items = 2;
+  repeated EventDiscount discounts = 3;
+}
+
+message ListEventsRequest {
+  Page page = 1;
+}
+
+message ListEventsResponse {
+  repeated Event events = 1;
+  PageInfo page_info = 2;
+}
+
+message ManagerEvent {
+  Event event = 1;
+  int32 registration_count = 2;
+  int32 pending_payment_count = 3;
+  // Names of items that are below their minimum.
+  repeated string items_below_minimum = 4;
+}
+
+message ListManagerEventsRequest {
+  Page page = 1;
+  bool include_archived = 2;
+}
+
+message ListManagerEventsResponse {
+  repeated ManagerEvent events = 1;
+  PageInfo page_info = 2;
+}
+
+message ListAllEventsRequest {
+  Page page = 1;
+  string query = 2;
+}
+
+message ListAllEventsResponse {
+  repeated Event events = 1;
+  PageInfo page_info = 2;
+}
+
+message UpdateEventRequest {
+  string id = 1;
+  // Replaces all settings.
+  EventSettings settings = 2;
+  // The complete list of items, in display order.
+  repeated EventItemInput items = 3;
+  // The complete list of discount rules.
+  repeated EventDiscount discounts = 4;
+}
+
+message UpdateEventResponse {
+  Event event = 1;
+  repeated EventItem items = 2;
+  repeated EventDiscount discounts = 3;
+}
+
+message UpdateEventStatusRequest {
+  string id = 1;
+  LifecycleStatus status = 2;
+  google.protobuf.Timestamp new_deadline = 3;
+  bool clear_deadline = 4;
+}
+
+message UpdateEventStatusResponse {
+  Event event = 1;
+}
+
+message DeleteEventRequest {
+  string id = 1;
+}
+
+message DeleteEventResponse {}
+
+message TransferEventRequest {
+  string id = 1;
+  string new_creator_user_id = 2;
+}
+
+message TransferEventResponse {
+  Event event = 1;
+}
+
+message CreateEventManagerInviteRequest {
+  string event_id = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message CreateEventManagerInviteResponse {
+  ManagerInvite invite = 1;
+  string token = 2;
+}
+
+message RevokeEventManagerInviteRequest {
+  string invite_id = 1;
+}
+
+message RevokeEventManagerInviteResponse {}
+
+message RemoveEventManagerRequest {
+  string event_id = 1;
+  string user_id = 2;
+}
+
+message RemoveEventManagerResponse {}
+
+message AddEventManagersFromFavoritesRequest {
+  string event_id = 1;
+  // 1 to 50 ids.
+  repeated string user_ids = 2;
+}
+
+message AddEventManagersFromFavoritesResponse {
+  // All managers after the change.
+  repeated UserRef managers = 1;
+}

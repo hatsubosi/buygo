@@ -30,15 +30,9 @@ func (s *GroupBuyService) CreateManagerInvite(ctx context.Context, groupBuyID st
 		return nil, "", err
 	}
 	now := s.now()
-	expires := now.Add(defaultInviteTTL)
-	if expiresAt != nil {
-		expires = *expiresAt
-		if !expires.After(now) {
-			return nil, "", invalid("到期時間必須在現在之後")
-		}
-		if expires.After(now.Add(maxInviteTTL)) {
-			return nil, "", invalid("邀請連結最長只能 30 天")
-		}
+	expires, err := inviteExpiry(now, expiresAt)
+	if err != nil {
+		return nil, "", err
 	}
 	token, hash, err := auth.NewSecret()
 	if err != nil {
@@ -53,13 +47,7 @@ func (s *GroupBuyService) CreateManagerInvite(ctx context.Context, groupBuyID st
 		ExpiresAt:  expires,
 		CreatedAt:  now,
 	}, func(gb *groupbuy.GroupBuy) error {
-		if !c.visible(gb) {
-			return ErrNotFound
-		}
-		if !c.isCreator(gb) {
-			return ErrPermissionDenied
-		}
-		return nil
+		return creatorOnlyCheck(c, gb)
 	})
 	if err != nil {
 		return nil, "", err
@@ -78,16 +66,8 @@ func (s *GroupBuyService) RevokeManagerInvite(ctx context.Context, inviteID stri
 	c := caller{id: userID, role: role, ok: true}
 	return s.repo.RevokeInvite(ctx, inviteID, s.now(), func(gb *groupbuy.GroupBuy) error {
 		// An invite ID does not say which group buy it belongs to, so
-		// someone who does not run that group buy learns nothing about it:
-		// NotFound even when the group buy itself is public (AZ-01: only
-		// those who run a group buy can see its invites).
-		if !c.canManage(gb) {
-			return ErrNotFound
-		}
-		if !c.isCreator(gb) {
-			return ErrPermissionDenied
-		}
-		return nil
+		// someone who does not run that group buy learns nothing about it.
+		return revokeInviteCheck(c, gb)
 	})
 }
 
@@ -103,16 +83,7 @@ func (s *GroupBuyService) RemoveManager(ctx context.Context, groupBuyID, targetI
 	}
 	c := caller{id: userID, role: role, ok: true}
 	return s.repo.RemoveManager(ctx, groupBuyID, targetID, func(gb *groupbuy.GroupBuy) error {
-		if !c.visible(gb) {
-			return ErrNotFound
-		}
-		if !c.canManage(gb) {
-			return ErrPermissionDenied
-		}
-		if !c.isCreator(gb) && targetID != userID {
-			return ErrPermissionDenied
-		}
-		return nil
+		return removeManagerCheck(c, gb, targetID)
 	})
 }
 
@@ -126,25 +97,11 @@ func (s *GroupBuyService) AddManagersFromFavorites(ctx context.Context, groupBuy
 		return nil, err
 	}
 	c := caller{id: userID, role: role, ok: true}
-	unique := make([]string, 0, len(userIDs))
-	seen := make(map[string]bool, len(userIDs))
-	for _, id := range userIDs {
-		if !seen[id] {
-			seen[id] = true
-			unique = append(unique, id)
+	gb, err := s.repo.AddManagersFromFavorites(ctx, groupBuyID, userID, uniqueIDs(userIDs), func(gb *groupbuy.GroupBuy) error {
+		if err := creatorOnlyCheck(c, gb); err != nil {
+			return err
 		}
-	}
-	gb, err := s.repo.AddManagersFromFavorites(ctx, groupBuyID, userID, unique, func(gb *groupbuy.GroupBuy) error {
-		if !c.visible(gb) {
-			return ErrNotFound
-		}
-		if !c.isCreator(gb) {
-			return ErrPermissionDenied
-		}
-		if len(userIDs) < 1 || len(userIDs) > maxFavoriteBatch {
-			return invalid("一次要加 1 到 %d 位管理員", maxFavoriteBatch)
-		}
-		return nil
+		return checkFavoriteBatch(userIDs)
 	})
 	if err != nil {
 		return nil, err
