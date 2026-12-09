@@ -408,6 +408,10 @@ func TestRule_CO05_ConfirmedCostLockedUntilUnconfirmed(t *testing.T) {
 
 	_, err := sh.svc.UpdateCost(sh.orgCtx, c.ID, costInput("100", groupbuy.SplitByAmount))
 	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
+	// Changing only the split method is refused too, and nothing changes.
+	_, err = sh.svc.UpdateCost(sh.orgCtx, c.ID, costInput("1950", groupbuy.SplitPerHead))
+	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition, "split method of a confirmed cost")
+	assert.Equal(t, groupbuy.SplitByAmount, sh.listedCost(t, c.ID).Cost.SplitMethod)
 	assert.ErrorIs(t, sh.svc.DeleteCost(sh.orgCtx, c.ID), domainerr.ErrFailedPrecondition)
 	_, err = sh.svc.ConfirmCostShare(sh.orgCtx, c.ID)
 	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition, "confirmed twice")
@@ -490,6 +494,17 @@ func TestRule_CO09_CostsVisibleToManagersOnly(t *testing.T) {
 	require.Len(t, v.Order.CostShares, 1)
 	assert.Equal(t, groupbuy.OrderCostShare{CostID: c.ID, CostName: "國際運費", Amount: 325}, *v.Order.CostShares[0])
 
+	// A sysadmin who does not manage the group buy reads costs, confirmed
+	// shares and the profit summary.
+	admin := fixtures.AuthContext(fixtures.User(t, sh.db, "shop-sysadmin", user.RoleSysAdmin))
+	adminCosts, err := sh.svc.ListCosts(admin, sh.gb.ID)
+	require.NoError(t, err)
+	require.Len(t, adminCosts, 1)
+	assert.Equal(t, c.ID, adminCosts[0].Cost.ID)
+	assert.Equal(t, int64(1950), groupbuy.SharesTotal(adminCosts[0].Cost.ConfirmedShares), "confirmed shares")
+	_, err = sh.svc.GetProfitSummary(admin, sh.gb.ID)
+	assert.NoError(t, err, "profit summary")
+
 	// A manager the creator added manages costs too.
 	mgr := fixtures.User(t, sh.db, "shop-manager", user.RoleUser)
 	require.NoError(t, sh.db.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)`, sh.gb.ID, mgr.ID).Error)
@@ -505,10 +520,10 @@ func TestRule_AZ01_ForeignIdsRejected_Costs(t *testing.T) {
 	// An order, so that a confirmation that got through would write shares.
 	sh.buyerOrder(t, want(sh.s, 1))
 
-	// A draft of another organizer: invisible, so NotFound.
+	// Another organizer's group buy: a draft is invisible (NotFound), an
+	// active one is visible but not theirs (PermissionDenied).
 	other := newShopIn(t, db, "az-other")
 	otherCost := other.addCost(t, costInput("100", groupbuy.SplitPerHead))
-	other.setStatus(t, "draft")
 	// A member who can see the open group buy but does not manage it.
 	_, member := sh.buyer(t)
 	before, otherBefore := sh.costState(t), other.costState(t)
@@ -534,16 +549,27 @@ func TestRule_AZ01_ForeignIdsRejected_Costs(t *testing.T) {
 	}
 	for name, call := range calls {
 		assert.ErrorIs(t, call(sh.orgCtx, fixtures.ID("no-such-cost")), domainerr.ErrNotFound, name)
-		assert.ErrorIs(t, call(sh.orgCtx, otherCost.ID), domainerr.ErrNotFound, "%s: another organizer's draft", name)
 		assert.ErrorIs(t, call(member, c.ID), domainerr.ErrPermissionDenied, "%s: a member", name)
 		assert.ErrorIs(t, call(context.Background(), c.ID), domainerr.ErrUnauthorized, "%s: logged out", name)
 	}
-	_, err := sh.svc.ListCosts(sh.orgCtx, other.gb.ID)
-	assert.ErrorIs(t, err, domainerr.ErrNotFound)
-	_, err = sh.svc.AddCost(sh.orgCtx, other.gb.ID, costInput("1", groupbuy.SplitPerHead))
-	assert.ErrorIs(t, err, domainerr.ErrNotFound)
-	assert.Len(t, other.costRows(t), 1, "nothing written to the other group buy")
-	assert.Equal(t, otherBefore, other.costState(t), "the other group buy's costs and shares are unchanged")
+	for _, phase := range []struct {
+		status string
+		want   error
+	}{
+		{"draft", domainerr.ErrNotFound},
+		{"open", domainerr.ErrPermissionDenied},
+	} {
+		other.setStatus(t, phase.status)
+		for name, call := range calls {
+			assert.ErrorIs(t, call(sh.orgCtx, otherCost.ID), phase.want, "%s: another organizer's group buy while %s", name, phase.status)
+		}
+		_, err := sh.svc.ListCosts(sh.orgCtx, other.gb.ID)
+		assert.ErrorIs(t, err, phase.want, "ListCosts while %s", phase.status)
+		_, err = sh.svc.AddCost(sh.orgCtx, other.gb.ID, costInput("1", groupbuy.SplitPerHead))
+		assert.ErrorIs(t, err, phase.want, "AddCost while %s", phase.status)
+		assert.Len(t, other.costRows(t), 1, "nothing written to the other group buy while %s", phase.status)
+		assert.Equal(t, otherBefore, other.costState(t), "the other group buy's costs and shares are unchanged while %s", phase.status)
+	}
 	assert.Equal(t, before, sh.costState(t), "refused callers changed nothing")
 }
 

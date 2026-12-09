@@ -244,7 +244,6 @@ func TestRule_AZ01_ForeignIdsRejected_RepriceAndProfit(t *testing.T) {
 		s.buyerOrder(t, want(s.s, 2))
 		s.setPriceFinal(t, s.s, 30)
 	}
-	other.setStatus(t, "draft")
 	_, member := sh.buyer(t)
 	before, otherBefore := sh.itemPrices(t), other.itemPrices(t)
 
@@ -264,11 +263,24 @@ func TestRule_AZ01_ForeignIdsRejected_RepriceAndProfit(t *testing.T) {
 	}
 	for name, call := range calls {
 		assert.ErrorIs(t, call(sh.orgCtx, fixtures.ID("no-such-group-buy")), domainerr.ErrNotFound, name)
-		assert.ErrorIs(t, call(sh.orgCtx, other.gb.ID), domainerr.ErrNotFound, "%s: another organizer's draft", name)
 		assert.ErrorIs(t, call(member, sh.gb.ID), domainerr.ErrPermissionDenied, "%s: a member (CO-09)", name)
 		assert.ErrorIs(t, call(context.Background(), sh.gb.ID), domainerr.ErrUnauthorized, "%s: logged out", name)
 	}
-	assert.Equal(t, otherBefore, other.itemPrices(t), "the other group buy's prices are unchanged")
+	// Another organizer's group buy: a draft is invisible (NotFound), an
+	// active one is visible but not theirs (PermissionDenied).
+	for _, phase := range []struct {
+		status string
+		want   error
+	}{
+		{"draft", domainerr.ErrNotFound},
+		{"open", domainerr.ErrPermissionDenied},
+	} {
+		other.setStatus(t, phase.status)
+		for name, call := range calls {
+			assert.ErrorIs(t, call(sh.orgCtx, other.gb.ID), phase.want, "%s: another organizer's group buy while %s", name, phase.status)
+		}
+		assert.Equal(t, otherBefore, other.itemPrices(t), "the other group buy's prices are unchanged while %s", phase.status)
+	}
 	assert.Equal(t, before, sh.itemPrices(t), "refused callers changed no price")
 }
 

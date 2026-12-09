@@ -69,6 +69,10 @@ test('4-10 orders, adjusting an order and creating one for someone', async ({
   browser,
   baseURL,
 }) => {
+  // Four browser contexts each load the whole app before signing in; alone this
+  // takes 10-15 s, but one run on a busy machine hit the 30 s default while a
+  // member's dev login was still loading (2026-12-09).
+  test.setTimeout(90_000);
   const origin = new URL(baseURL ?? 'http://localhost:4200').origin;
   const stamp = `${Date.now()}`;
   await page.setViewportSize({ width: 1360, height: 900 });

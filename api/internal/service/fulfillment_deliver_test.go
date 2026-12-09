@@ -148,6 +148,31 @@ func TestRule_IT16_OverseasHandoverManagerOnly(t *testing.T) {
 	// The unordered shirt M stays as it was; nothing is recorded on the order.
 	assert.Equal(t, string(stUnordered), sh.itemStatus(t, sh.itemID(t, o, sh.m, stUnordered)))
 	// The per-head cost share includes this order too: tested in 4-6.
+
+	// Overseas handover works from every status before domestic arrival,
+	// and a delivered order still counts as a head in a per-head share.
+	t.Run("from every overseas status", func(t *testing.T) {
+		sh := newShop(t)
+		orders := map[groupbuy.OrderItemStatus]string{}
+		for _, st := range []groupbuy.OrderItemStatus{stOrdered, stShippedOS, stArrivedOS} {
+			_, id := sh.buyerOrder(t, want(sh.s, 1))
+			sh.advance(t, stUnordered, st, line(sh.s, 1))
+			orders[st] = id
+		}
+		_, waiting := sh.buyerOrder(t, want(sh.s, 1)) // never delivered
+		for st, id := range orders {
+			item := sh.itemID(t, id, sh.s, st)
+			v := sh.deliver(t, id, item)
+			assert.Equal(t, stDelivered, itemByID(v.Order, item).Status, "delivered from %v", st)
+			assert.Equal(t, string(stDelivered), sh.itemStatus(t, item), "delivered from %v", st)
+		}
+
+		c := sh.addCost(t, costInput("400", groupbuy.SplitPerHead))
+		shares := byOrder(sh.confirmShare(t, c.ID).Cost.ConfirmedShares)
+		assert.Equal(t, map[string]int64{
+			orders[stOrdered]: 100, orders[stShippedOS]: 100, orders[stArrivedOS]: 100, waiting: 100,
+		}, shares, "every head pays, the overseas-delivered ones included")
+	})
 }
 
 func itemByID(o *groupbuy.Order, id string) *groupbuy.OrderItem {
