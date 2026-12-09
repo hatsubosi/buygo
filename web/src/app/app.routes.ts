@@ -69,6 +69,20 @@ export const routes: Routes = [
         canActivate: [authGuard],
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
+      // The event page and registration (5-7), and reporting a payment on it.
+      {
+        path: 'e/:id',
+        loadComponent: () =>
+          import('./features/event/event-page.component').then((m) => m.EventPageComponent),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'e/:id/pay',
+        loadComponent: () =>
+          import('./features/event/event-pay-page.component').then((m) => m.EventPayPageComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
       // Old addresses of the group buy page.
       { path: 'groupbuy/:id', redirectTo: 'g/:id' },
       { path: 'groupbuy/:id/**', redirectTo: 'g/:id' },

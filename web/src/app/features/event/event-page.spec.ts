@@ -1,0 +1,290 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { describe, expect, it } from 'vitest';
+
+import {
+  ContactPlatform,
+  LifecycleStatus,
+  PaymentStatus,
+} from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  EventDiscountSchema,
+  EventItemSchema,
+  EventSchema,
+  RegistrationSchema,
+  type EventItem,
+} from '../../core/api/gen/buygo/v1/event_pb';
+import { MeSchema } from '../../core/api/gen/buygo/v1/user_pb';
+import {
+  discountFor,
+  discountHint,
+  estimate,
+  eventMeta,
+  isOpen,
+  itemLine,
+  needsNotice,
+  registeredCard,
+  sameSeats,
+  savedSeats,
+  startContact,
+  statusTag,
+  whenWhere,
+} from './event-page';
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
+
+// 2026-11-17 12:00 Taipei.
+const now = new Date('2026-11-17T04:00:00Z');
+const at = (iso: string) => timestampFromDate(new Date(iso));
+
+const entry = create(EventItemSchema, {
+  id: 'entry',
+  name: '入場',
+  price: 300n,
+  maxParticipants: 24,
+  registeredQuantity: 18,
+  remaining: 6,
+  allowMultiple: true,
+});
+const lunch = create(EventItemSchema, {
+  id: 'lunch',
+  name: '午餐便當',
+  price: 150n,
+  registeredQuantity: 11,
+  allowMultiple: true,
+});
+const dice = create(EventItemSchema, {
+  id: 'dice',
+  name: '紀念骰子',
+  price: 80n,
+  minParticipants: 8,
+  maxParticipants: 10,
+  registeredQuantity: 6,
+  remaining: 4,
+  belowMinimum: true,
+});
+const rules = [
+  create(EventDiscountSchema, { minDistinctItems: 2, discountAmount: 50n }),
+  create(EventDiscountSchema, { minDistinctItems: 3, discountAmount: 120n }),
+];
+
+function event(effectiveStatus = LifecycleStatus.OPEN) {
+  return create(EventSchema, {
+    id: 'ev',
+    effectiveStatus,
+    creator: { id: 'u', displayName: '小安' },
+    settings: {
+      title: '12/20 桌遊聚會',
+      startTime: at('2026-12-20T05:00:00Z'),
+      endTime: at('2026-12-20T10:00:00Z'),
+      location: '台北市中山區 骰子工坊',
+      registrationDeadline: at('2026-12-18T15:59:00Z'),
+      payment: { cashEnabled: true, transferEnabled: true },
+    },
+  });
+}
+
+const registration = create(RegistrationSchema, {
+  id: 'r',
+  items: [
+    { eventItemId: 'entry', itemName: '入場', quantity: 1, unitPrice: 280n, attendedQuantity: 1 },
+    { eventItemId: 'lunch', itemName: '午餐便當', quantity: 1, unitPrice: 150n },
+  ],
+  subtotal: 430n,
+  discount: 50n,
+  summary: { payable: 380n, confirmedAmount: 0n, difference: 380n, status: PaymentStatus.UNPAID },
+  contact: { platform: ContactPlatform.LINE, handle: 'xiaoming', note: '晚到' },
+});
+
+describe('event page', () => {
+  it('is open only while open and before the deadline', () => {
+    expect(isOpen(event(), now)).toBe(true);
+    expect(isOpen(event(), new Date('2026-12-19T00:00:00Z'))).toBe(false);
+    expect(isOpen(event(LifecycleStatus.CLOSED), now)).toBe(false);
+    const noDeadline = event();
+    must(noDeadline.settings).registrationDeadline = undefined;
+    expect(isOpen(noDeadline, new Date('2030-01-01T00:00:00Z'))).toBe(true);
+  });
+
+  it('shows each item with its cap, seats taken, minimum and full', () => {
+    expect(itemLine(entry, undefined)).toMatchObject({
+      price: 'NT$300',
+      capacity: '上限 24 · 已報 18',
+      tags: [],
+      min: 0,
+      max: 6,
+      single: false,
+      full: false,
+    });
+    expect(itemLine(lunch, undefined)).toMatchObject({ capacity: '不限 · 已報 11', max: null });
+    expect(itemLine(dice, undefined)).toMatchObject({
+      single: true,
+      max: 1,
+      tags: [{ label: '下限 8，還差 2', tone: 'warn' }],
+    });
+    const full = create(EventItemSchema, { ...entry, remaining: 0, registeredQuantity: 24 });
+    expect(itemLine(full, undefined)).toMatchObject({
+      full: true,
+      max: 0,
+      tags: [{ label: '已額滿', tone: 'danger' }],
+    });
+  });
+
+  it('counts the seats held as free and floors at the seats arrived', () => {
+    const full = create(EventItemSchema, { ...entry, remaining: 0, registeredQuantity: 24 });
+    // Held 1 of a full item: still changeable down to the one arrived.
+    expect(itemLine(full, registration)).toMatchObject({
+      full: false,
+      min: 1,
+      max: 1,
+      attended: 1,
+    });
+    expect(itemLine(entry, registration)).toMatchObject({ min: 1, max: 7 });
+  });
+
+  it('takes the largest reached discount, at most the subtotal', () => {
+    expect(discountFor(rules, 1, 1000n)).toBe(0n);
+    expect(discountFor(rules, 2, 1000n)).toBe(50n);
+    expect(discountFor(rules, 3, 1000n)).toBe(120n);
+    expect(discountFor(rules, 3, 100n)).toBe(100n);
+  });
+
+  it('estimates new seats and keeps the server numbers for the saved ones', () => {
+    const items: EventItem[] = [entry, lunch, dice];
+    const fresh = estimate(
+      items,
+      rules,
+      new Map([
+        ['entry', 1],
+        ['lunch', 1],
+      ]),
+      undefined,
+    );
+    expect(fresh).toEqual({
+      lines: '入場 ×1、午餐便當 ×1',
+      distinct: 2,
+      subtotal: 450n,
+      discount: 50n,
+      payable: 400n,
+      estimated: true,
+    });
+    const saved = estimate(items, rules, savedSeats(registration), registration);
+    expect(saved).toMatchObject({ subtotal: 430n, discount: 50n, payable: 380n, estimated: false });
+    // A change: the pinned 280 for 入場, the current 80 for the new 紀念骰子.
+    const changed = estimate(
+      items,
+      rules,
+      new Map([
+        ['entry', 2],
+        ['lunch', 1],
+        ['dice', 1],
+      ]),
+      registration,
+    );
+    expect(changed).toMatchObject({
+      subtotal: 790n,
+      discount: 120n,
+      payable: 670n,
+      estimated: true,
+    });
+  });
+
+  it('says what the discount is, or how many more items reach one', () => {
+    const items = [entry, lunch, dice];
+    const two = estimate(
+      items,
+      rules,
+      new Map([
+        ['entry', 1],
+        ['lunch', 1],
+      ]),
+      undefined,
+    );
+    expect(discountHint(rules, two)).toBe('多項目優惠：已選 2 個項目，折 NT$50（估計）。');
+    const one = estimate(items, rules, new Map([['entry', 1]]), undefined);
+    expect(discountHint(rules, one)).toBe('多項目優惠：再選 1 個項目，折 NT$50。');
+    const saved = estimate(items, rules, savedSeats(registration), registration);
+    expect(discountHint(rules, saved)).toBe('多項目優惠：已選 2 個項目，折 NT$50。');
+    expect(discountHint([], one)).toBe('');
+    const three = estimate(
+      items,
+      [rules[0]],
+      new Map([
+        ['entry', 1],
+        ['lunch', 1],
+        ['dice', 1],
+      ]),
+      undefined,
+    );
+    expect(discountHint([rules[0]], { ...three, discount: 0n })).toBe('');
+  });
+
+  it('compares seat choices ignoring zeros', () => {
+    expect(
+      sameSeats(
+        new Map([
+          ['a', 1],
+          ['b', 0],
+        ]),
+        new Map([['a', 1]]),
+      ),
+    ).toBe(true);
+    expect(sameSeats(new Map([['a', 2]]), new Map([['a', 1]]))).toBe(false);
+  });
+
+  it('writes the status, time, place and meta lines', () => {
+    expect(statusTag(event(), now)).toEqual({ label: '開放中 · 還有 31 天', tone: 'selected' });
+    expect(statusTag(event(), new Date('2026-12-18T10:00:00Z')).tone).toBe('warn');
+    expect(statusTag(event(LifecycleStatus.CLOSED), now).label).toBe('已截止');
+    expect(statusTag(event(LifecycleStatus.DRAFT), now).label).toBe('草稿');
+    expect(statusTag(event(LifecycleStatus.ARCHIVED), now).label).toBe('已封存');
+    const noDeadline = event();
+    must(noDeadline.settings).registrationDeadline = undefined;
+    expect(statusTag(noDeadline, now).label).toBe('開放中');
+
+    expect(whenWhere(event(), now)).toBe('12/20（日）13:00–18:00 · 台北市中山區 骰子工坊');
+    const twoDays = event();
+    must(twoDays.settings).endTime = at('2026-12-21T10:00:00Z');
+    must(twoDays.settings).location = '';
+    expect(whenWhere(twoDays, now)).toBe('12/20（日）13:00–12/21（一）18:00');
+    expect(eventMeta(event(), now)).toBe('小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59');
+  });
+
+  it('shows the registration amounts as the server sent them', () => {
+    expect(registeredCard(registration)).toEqual({
+      amounts: '應付 NT$380 · 已付 NT$0',
+      status: { label: '尚未付款', tone: 'neutral' },
+      due: 380n,
+    });
+  });
+
+  it('starts the contact from the registration, else the profile default', () => {
+    expect(startContact(registration, null)).toEqual({
+      platform: ContactPlatform.LINE,
+      handle: 'xiaoming',
+      note: '晚到',
+    });
+    const me = create(MeSchema, {
+      defaultContact: { platform: ContactPlatform.DISCORD, handle: 'ming', note: '不帶' },
+    });
+    expect(startContact(undefined, me)).toEqual({
+      platform: ContactPlatform.DISCORD,
+      handle: 'ming',
+      note: '',
+    });
+    expect(startContact(undefined, null).handle).toBe('');
+  });
+
+  it('asks for the notice until it is agreed', () => {
+    const withNotice = event();
+    must(withNotice.settings).noticeText = '活動前五天起不退費。';
+    expect(needsNotice(withNotice, undefined)).toBe(true);
+    expect(needsNotice(withNotice, registration)).toBe(true);
+    const agreed = create(RegistrationSchema, { noticeAgreedAt: at('2026-11-10T00:00:00Z') });
+    expect(needsNotice(withNotice, agreed)).toBe(false);
+    expect(needsNotice(event(), undefined)).toBe(false);
+  });
+});

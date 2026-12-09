@@ -1,0 +1,255 @@
+<div class="page" [class.page--bar]="ready() && editing()">
+  <a class="back" routerLink="/"><ui-icon name="chevron-left" />首頁</a>
+
+  @if (store.notFound()) {
+    <ui-not-found message="找不到這個活動" />
+  } @else if (store.loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (!ready()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (ev(); as e) {
+    @if (card(); as c) {
+      <section class="mine" data-testid="registered">
+        <div class="mine__head">
+          <span class="mine__text">
+            <strong>你已報名</strong>
+            <span class="muted small">{{ c.amounts }}</span>
+          </span>
+          <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+        </div>
+        @if (canPay()) {
+          <a uiButton="primary" class="mine__pay" [routerLink]="['/e', e.id, 'pay']">回報付款</a>
+        }
+      </section>
+    }
+
+    <section class="intro">
+      <div class="intro__text">
+        <h1>{{ e.settings?.title }}</h1>
+        @if (whenWhere()) {
+          <span class="muted small">{{ whenWhere() }}</span>
+        }
+        @if (meta()) {
+          <span class="muted small">{{ meta() }}</span>
+        }
+        @if (tag(); as t) {
+          <span
+            ><ui-tag [tone]="t.tone">{{ t.label }}</ui-tag></span
+          >
+        }
+      </div>
+      @if (e.canManage) {
+        <a uiButton="secondary" [routerLink]="['/manage/e', e.id, 'settings']">管理</a>
+      }
+    </section>
+    @if (e.settings?.description) {
+      <p class="description">{{ e.settings?.description }}</p>
+    }
+
+    <ul class="items" aria-label="報名項目">
+      @for (l of lines(); track l.id) {
+        <li
+          class="item"
+          [class.item--on]="(seats().get(l.id) ?? 0) > 0"
+          [class.item--off]="l.full"
+          data-testid="event-item"
+        >
+          <div class="item__text">
+            <span class="strong">{{ l.name }}</span>
+            <span class="muted small">{{ l.price }}</span>
+            <span class="item__tags">
+              <ui-tag tone="neutral">{{ l.capacity }}</ui-tag>
+              @for (t of l.tags; track t.label) {
+                <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+              }
+            </span>
+          </div>
+          @if (editing() && signedIn()) {
+            @if (l.single) {
+              <ui-choice class="item__check">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'報名 ' + l.name"
+                  [checked]="(seats().get(l.id) ?? 0) > 0"
+                  [disabled]="l.full || l.attended > 0"
+                  (change)="toggle(l.id, $event)"
+                />
+              </ui-choice>
+            } @else {
+              <ui-stepper
+                [itemName]="l.name"
+                [label]="l.name + ' 名額數'"
+                [value]="seats().get(l.id) ?? 0"
+                [min]="l.min"
+                [max]="l.max"
+                [disabled]="l.full"
+                (valueChange)="setSeats(l.id, $event)"
+              />
+            }
+          } @else if ((seats().get(l.id) ?? 0) > 0) {
+            <span class="item__count">×{{ seats().get(l.id) }}</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (hint()) {
+      <p class="hint" data-testid="discount-hint">{{ hint() }}</p>
+    }
+
+    @if (payments().length > 0) {
+      <section class="card">
+        <h2 class="h2">付款紀錄</h2>
+        <ul class="payments">
+          @for (p of payments(); track p.id) {
+            <li class="payment" data-testid="payment">
+              <div class="payment__main">
+                <span class="payment__text">
+                  <span>{{ p.title }}</span>
+                  <span class="muted small">{{ p.when }}</span>
+                </span>
+                <span class="payment__right">
+                  <strong>{{ p.amount }}</strong>
+                  <ui-tag [tone]="p.tag.tone">{{ p.tag.label }}</ui-tag>
+                </span>
+              </div>
+              @if (p.rejectReason) {
+                <p class="reject">退回原因：{{ p.rejectReason }}</p>
+              }
+              @if (p.editable) {
+                <span class="payment__actions">
+                  <a
+                    uiButton="text"
+                    [routerLink]="['/e', e.id, 'pay']"
+                    [queryParams]="{ edit: p.id }"
+                    [attr.aria-label]="'修改 ' + p.title + ' ' + p.amount"
+                    >修改</a
+                  >
+                  <button
+                    uiButton="text"
+                    type="button"
+                    [attr.aria-label]="'刪除 ' + p.title + ' ' + p.amount"
+                    (click)="deletePayment(p.id)"
+                  >
+                    刪除
+                  </button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (editing() && signedIn()) {
+      <form class="card" [formGroup]="form" novalidate (ngSubmit)="save()">
+        <h2 class="h2">主辦人怎麼聯絡你</h2>
+        <div class="row">
+          <ui-field label="聯絡方式" [error]="error('platform')">
+            <select
+              uiInput
+              formControlName="platform"
+              data-field="platform"
+              (blur)="leave('platform')"
+            >
+              <option [ngValue]="0">請選擇</option>
+              @for (p of platforms; track p.value) {
+                <option [ngValue]="p.value">{{ p.label }}</option>
+              }
+            </select>
+          </ui-field>
+          <ui-field label="ID" [error]="error('handle')">
+            <input
+              uiInput
+              type="text"
+              formControlName="handle"
+              data-field="handle"
+              autocomplete="off"
+              (blur)="leave('handle')"
+            />
+          </ui-field>
+        </div>
+        <ui-field label="備註" optional [error]="error('note')">
+          <textarea
+            uiInput
+            rows="2"
+            formControlName="note"
+            data-field="note"
+            (blur)="leave('note')"
+          ></textarea>
+        </ui-field>
+      </form>
+    } @else if (reg() && contactLine()) {
+      <section class="card">
+        <h2 class="h2">主辦人怎麼聯絡你</h2>
+        <dl class="facts">
+          <div>
+            <dt>聯絡方式</dt>
+            <dd>{{ contactLine() }}</dd>
+          </div>
+          @if (reg()?.contact?.note) {
+            <div>
+              <dt>備註</dt>
+              <dd class="pre">{{ reg()?.contact?.note }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+    }
+
+    @if (noticeText() && (askNotice() || reg())) {
+      <section class="card">
+        <h2 class="h2">注意事項</h2>
+        <p class="pre notice">{{ noticeText() }}</p>
+        @if (askNotice()) {
+          <ui-choice>
+            <input type="checkbox" [checked]="agreed()" (change)="toggleAgreed($event)" />
+            我已閱讀並同意
+          </ui-choice>
+        } @else if (reg()?.noticeAgreedAt) {
+          <span class="muted small">你已同意注意事項</span>
+        }
+      </section>
+    }
+
+    @if (mode() === 'edit' && reg()?.canCancel) {
+      <button uiButton="danger" type="button" class="cancel" (click)="cancel()">取消報名</button>
+    }
+    @if (mode() === 'locked') {
+      <p class="locked" role="note">{{ lockedText }}</p>
+    }
+    @if (mode() === 'closed') {
+      <p class="locked" role="note">{{ closedText() }}</p>
+    }
+  }
+</div>
+
+@if (ready() && editing()) {
+  <footer class="bar" uiBottomBar role="region" aria-label="報名">
+    <div class="bar__inner">
+      @if (failure()) {
+        <p class="failure" role="alert">{{ failure() }}</p>
+      }
+      <div class="bar__row">
+        <span class="bar__sum">
+          <span class="small">{{ estimate().lines || '還沒選項目' }}</span>
+          <span class="muted small">{{ amounts() }}</span>
+        </span>
+        <span class="bar__go">
+          <span class="bar__pay">
+            <span class="muted small">應付金額{{ estimate().estimated ? '（估計）' : '' }}</span>
+            <strong class="big" data-testid="payable">{{ payable() }}</strong>
+          </span>
+          <button
+            uiButton="primary"
+            type="button"
+            [disabled]="submitDisabled()"
+            [submitting]="sending()"
+            (click)="save()"
+          >
+            {{ submitLabel() }}
+          </button>
+        </span>
+      </div>
+    </div>
+  </footer>
+}

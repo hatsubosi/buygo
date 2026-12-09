@@ -1,7 +1,11 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 
-import { PaymentMethod, type Payment } from '../../core/api/gen/buygo/v1/common_pb';
-import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  PaymentMethod,
+  type Payment,
+  type PaymentSettings,
+  type PaymentSummary,
+} from '../../core/api/gen/buygo/v1/common_pb';
 import type { MyPayment } from '../../core/groupbuy/groupbuy.service';
 import { fromTaipeiInput, toTaipeiInput } from '../../shared/utils/taipei-time';
 
@@ -17,8 +21,19 @@ export interface PaymentDraft {
 
 export type PaymentField = keyof PaymentDraft;
 
-/** The methods this group buy accepts, transfer first (PY-05). */
-export function acceptedMethods(gb: GroupBuy): PaymentMethod[] {
+/** What takes payments: a group buy or an event, both with PaymentSettings. */
+export interface PaymentOwner {
+  settings?: { payment?: PaymentSettings };
+}
+
+/** What is paid for: an order or a registration, with the server's summary. */
+export interface PaidRecord {
+  summary?: PaymentSummary;
+  payments: readonly Payment[];
+}
+
+/** The methods this group buy (or event) accepts, transfer first (PY-05). */
+export function acceptedMethods(gb: PaymentOwner): PaymentMethod[] {
   const p = gb.settings?.payment;
   const out: PaymentMethod[] = [];
   if (p?.transferEnabled) out.push(PaymentMethod.TRANSFER);
@@ -41,7 +56,7 @@ function lastTransfer(payments: readonly Payment[]): Payment | undefined {
  * A new report: the first accepted method, the last five digits used
  * before, what is still due (the server's difference) and now.
  */
-export function newPayment(gb: GroupBuy, order: Order, now: Date): PaymentDraft {
+export function newPayment(gb: PaymentOwner, order: PaidRecord, now: Date): PaymentDraft {
   const diff = order.summary?.difference ?? 0n;
   return {
     method: acceptedMethods(gb)[0] ?? PaymentMethod.UNSPECIFIED,

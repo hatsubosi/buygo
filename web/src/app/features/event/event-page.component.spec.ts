@@ -1,0 +1,340 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { BehaviorSubject, of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  ContactPlatform,
+  ErrorDetailSchema,
+  LifecycleStatus,
+  PaymentMethod,
+  PaymentRecordStatus,
+  PaymentStatus,
+} from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  EventSchema,
+  RegistrationSchema,
+  type Registration,
+} from '../../core/api/gen/buygo/v1/event_pb';
+import { AuthService } from '../../core/auth/auth.service';
+import { EventService } from '../../core/event/event.service';
+import { EventPageComponent, LOCKED_TEXT } from './event-page.component';
+import { EventPayPageComponent } from './event-pay-page.component';
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('missing');
+  return value;
+}
+
+const DEADLINE = timestampFromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
+
+function event(o: { allowModification?: boolean; notice?: string; status?: LifecycleStatus } = {}) {
+  return create(EventSchema, {
+    id: 'e1',
+    effectiveStatus: o.status ?? LifecycleStatus.OPEN,
+    creator: { id: 'u0', displayName: '小安' },
+    settings: {
+      title: '12/20 桌遊聚會',
+      registrationDeadline: DEADLINE,
+      allowModification: o.allowModification ?? true,
+      noticeText: o.notice ?? '',
+      payment: { cashEnabled: true, transferEnabled: true },
+    },
+  });
+}
+
+const items = [
+  {
+    id: 'entry',
+    name: '入場',
+    price: 300n,
+    maxParticipants: 24,
+    registeredQuantity: 18,
+    remaining: 6,
+    allowMultiple: true,
+  },
+  { id: 'lunch', name: '午餐便當', price: 150n, registeredQuantity: 11, allowMultiple: true },
+  {
+    id: 'dice',
+    name: '紀念骰子',
+    price: 80n,
+    maxParticipants: 10,
+    registeredQuantity: 10,
+    remaining: 0,
+  },
+];
+const discounts = [{ minDistinctItems: 2, discountAmount: 50n }];
+
+function registration(
+  o: { canModify?: boolean; canCancel?: boolean; attended?: number } = {},
+): Registration {
+  return create(RegistrationSchema, {
+    id: 'r1',
+    eventId: 'e1',
+    items: [
+      {
+        eventItemId: 'entry',
+        itemName: '入場',
+        quantity: 2,
+        unitPrice: 300n,
+        attendedQuantity: o.attended ?? 0,
+      },
+      { eventItemId: 'lunch', itemName: '午餐便當', quantity: 1, unitPrice: 150n },
+    ],
+    subtotal: 750n,
+    discount: 50n,
+    summary: { payable: 700n, confirmedAmount: 0n, difference: 700n, status: PaymentStatus.UNPAID },
+    contact: { platform: ContactPlatform.LINE, handle: 'xiaoming' },
+    noticeAgreedAt: timestampFromDate(new Date('2026-11-01T00:00:00Z')),
+    canModify: o.canModify ?? true,
+    canCancel: o.canCancel ?? true,
+    payments: [
+      {
+        id: 'p1',
+        method: PaymentMethod.TRANSFER,
+        accountLast5: '40217',
+        amount: 300n,
+        paidAt: timestampFromDate(new Date('2026-11-08T13:30:00Z')),
+        status: PaymentRecordStatus.PENDING,
+      },
+    ],
+  });
+}
+
+async function setup<T>(
+  component: new () => T,
+  o: {
+    reg?: Registration;
+    ev?: ReturnType<typeof event>;
+    signedIn?: boolean;
+    query?: Record<string, string>;
+  } = {},
+) {
+  const events = {
+    getEvent: vi.fn().mockResolvedValue({ event: o.ev ?? event(), items, discounts }),
+    getMyEventRegistration: vi.fn().mockResolvedValue(o.reg),
+    saveMyRegistration: vi
+      .fn()
+      .mockResolvedValue({ registration: registration(), cancelled: false }),
+    cancelRegistration: vi.fn().mockResolvedValue(undefined),
+    addMyPayment: vi.fn().mockResolvedValue(registration()),
+    updateMyPayment: vi.fn().mockResolvedValue(registration()),
+    deleteMyPayment: vi
+      .fn()
+      .mockResolvedValue(create(RegistrationSchema, { ...registration(), payments: [] })),
+  };
+  const signedIn = o.signedIn ?? true;
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: EventService, useValue: events },
+      {
+        provide: AuthService,
+        useValue: {
+          whenReady: () => Promise.resolve(),
+          isAuthenticated: () => signedIn,
+          user: () =>
+            signedIn
+              ? {
+                  id: 'u1',
+                  defaultContact: { platform: ContactPlatform.DISCORD, handle: 'ming', note: '' },
+                }
+              : null,
+        },
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: of(convertToParamMap({ id: 'e1' })),
+          queryParamMap: new BehaviorSubject(convertToParamMap(o.query ?? {})),
+        },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(component);
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  await settle();
+  const el = fixture.nativeElement as HTMLElement;
+  const button = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text,
+    );
+  return { el, events, navigate, settle, button };
+}
+
+afterEach(() => {
+  document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+});
+
+describe('EventPageComponent', () => {
+  it('registers: steppers, a checkbox for one-seat items, the estimate and the notice', async () => {
+    const t = await setup(EventPageComponent, { ev: event({ notice: '活動前五天起不退費。' }) });
+    expect(t.el.textContent).toContain('上限 24 · 已報 18');
+    expect(t.el.textContent).toContain('不限 · 已報 11');
+    expect(t.el.textContent).toContain('已額滿');
+    const dice = must(t.el.querySelector<HTMLInputElement>('input[aria-label="報名 紀念骰子"]'));
+    expect(dice.disabled).toBe(true);
+    // The profile's default contact is filled in.
+    expect(must(t.el.querySelector<HTMLInputElement>('[data-field="handle"]')).value).toBe('ming');
+    expect(must(t.button('報名')).disabled).toBe(true);
+
+    must(t.button('增加 入場')).click();
+    must(t.button('增加 午餐便當')).click();
+    await t.settle();
+    expect(t.el.querySelector('[data-testid="discount-hint"]')?.textContent).toContain(
+      '已選 2 個項目，折 NT$50（估計）',
+    );
+    expect(t.el.querySelector('[data-testid="payable"]')?.textContent).toContain('NT$400');
+    expect(t.el.textContent).toContain('應付金額（估計）');
+    // The notice must be agreed first.
+    expect(must(t.button('報名')).disabled).toBe(true);
+    const agree = [...t.el.querySelectorAll<HTMLInputElement>('ui-choice input')].at(-1);
+    must(agree).click();
+    await t.settle();
+    // From now on the server has the registration.
+    t.events.getMyEventRegistration.mockResolvedValue(registration());
+    must(t.button('報名')).click();
+    await t.settle();
+    expect(t.events.saveMyRegistration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: 'e1',
+        items: [
+          expect.objectContaining({ eventItemId: 'entry', quantity: 1 }),
+          expect.objectContaining({ eventItemId: 'lunch', quantity: 1 }),
+        ],
+        contact: expect.objectContaining({ platform: ContactPlatform.DISCORD, handle: 'ming' }),
+        noticeAgreed: true,
+      }),
+    );
+    // Now the saved registration shows, with the server's amounts.
+    expect(t.el.querySelector('[data-testid="registered"]')?.textContent).toContain('應付 NT$700');
+  });
+
+  it('asks for a contact before sending', async () => {
+    const t = await setup(EventPageComponent);
+    const handle = must(t.el.querySelector<HTMLInputElement>('[data-field="handle"]'));
+    handle.value = '';
+    handle.dispatchEvent(new Event('input'));
+    must(t.button('增加 入場')).click();
+    await t.settle();
+    // From now on the server has the registration.
+    t.events.getMyEventRegistration.mockResolvedValue(registration());
+    must(t.button('報名')).click();
+    await t.settle();
+    expect(t.el.textContent).toContain('請填寫 ID');
+    expect(t.events.saveMyRegistration).not.toHaveBeenCalled();
+  });
+
+  it('edits a registration: floors at the seats arrived, saves changes, cancels', async () => {
+    const t = await setup(EventPageComponent, { reg: registration({ attended: 1 }) });
+    expect(must(t.button('儲存修改')).disabled).toBe(true);
+    must(t.button('減少 入場')).click();
+    await t.settle();
+    // One seat arrived: minus stops at 1.
+    expect(must(t.button('減少 入場')).disabled).toBe(true);
+    expect(must(t.button('儲存修改')).disabled).toBe(false);
+    must(t.button('儲存修改')).click();
+    await t.settle();
+    expect(t.events.saveMyRegistration).toHaveBeenCalledWith(
+      expect.objectContaining({ noticeAgreed: false }),
+    );
+
+    must(t.button('取消報名')).click();
+    await t.settle();
+    const confirm = [
+      ...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container button'),
+    ].find((b) => b.textContent?.trim() === '取消報名');
+    must(confirm).click();
+    await t.settle();
+    expect(t.events.cancelRegistration).toHaveBeenCalledWith('r1');
+  });
+
+  it('explains BELOW_ATTENDED as the page must', async () => {
+    const t = await setup(EventPageComponent, { reg: registration() });
+    const err = new ConnectError('', Code.FailedPrecondition, undefined, [
+      { desc: ErrorDetailSchema, value: { reason: 'BELOW_ATTENDED' } },
+    ]);
+    t.events.saveMyRegistration.mockRejectedValueOnce(err);
+    must(t.button('減少 入場')).click();
+    await t.settle();
+    must(t.button('儲存修改')).click();
+    await t.settle();
+    expect(t.el.querySelector('[role="alert"]')?.textContent).toContain(
+      '已經有人到場，這個項目不能減到比已到的少，也不能取消報名',
+    );
+  });
+
+  it('locks a registration that cannot be changed: counts only, no controls, no bar', async () => {
+    const t = await setup(EventPageComponent, {
+      reg: registration({ canModify: false, canCancel: false }),
+      ev: event({ allowModification: false }),
+    });
+    expect(t.el.textContent).toContain(LOCKED_TEXT);
+    expect(t.el.textContent).toContain('×2');
+    expect(t.button('增加 入場')).toBeUndefined();
+    expect(t.button('取消報名')).toBeUndefined();
+    expect(t.el.querySelector('footer')).toBeNull();
+    expect(t.el.querySelector('[data-field="handle"]')).toBeNull();
+    expect(t.el.textContent).toContain('LINE · xiaoming');
+    expect(t.el.querySelectorAll('[data-testid="event-item"]')).toHaveLength(2);
+  });
+
+  it('deletes a pending payment record', async () => {
+    const t = await setup(EventPageComponent, { reg: registration() });
+    must(t.button('刪除 轉帳 · 後五碼 40217 NT$300')).click();
+    await t.settle();
+    const confirm = [
+      ...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container button'),
+    ].find((b) => b.textContent?.trim() === '刪除');
+    must(confirm).click();
+    await t.settle();
+    expect(t.events.deleteMyPayment).toHaveBeenCalledWith('p1');
+  });
+
+  it('sends a guest to sign in, and tells newcomers when it is closed', async () => {
+    const t = await setup(EventPageComponent, { signedIn: false });
+    expect(t.button('增加 入場')).toBeUndefined();
+    must(t.button('登入後報名')).click();
+    expect(t.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { redirect: '/e/e1' } });
+  });
+
+  it('tells a newcomer registration is closed', async () => {
+    const t = await setup(EventPageComponent, { ev: event({ status: LifecycleStatus.CLOSED }) });
+    expect(t.el.textContent).toContain('報名已截止');
+    expect(t.el.querySelector('footer')).toBeNull();
+  });
+});
+
+describe('EventPayPageComponent', () => {
+  it('reports a payment on the registration and goes back to the event', async () => {
+    const t = await setup(EventPayPageComponent, { reg: registration() });
+    expect(t.el.textContent).toContain('目前應補 NT$700');
+    must(t.button('送出，等待確認')).click();
+    await t.settle();
+    expect(t.events.addMyPayment).toHaveBeenCalledWith(
+      'r1',
+      expect.objectContaining({ amount: 700n, accountLast5: '40217' }),
+    );
+    expect(t.navigate).toHaveBeenCalledWith(['/e', 'e1']);
+  });
+
+  it('changes a pending record', async () => {
+    const t = await setup(EventPayPageComponent, { reg: registration(), query: { edit: 'p1' } });
+    must(t.button('儲存修改')).click();
+    await t.settle();
+    expect(t.events.updateMyPayment).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ amount: 300n }),
+    );
+  });
+});
