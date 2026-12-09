@@ -1,0 +1,348 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { ConnectError, Code } from '@connectrpc/connect';
+import { BehaviorSubject } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ContactPlatform,
+  ContactSchema,
+  LifecycleStatus,
+  PaymentStatus,
+  PaymentSummarySchema,
+  UserRefSchema,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  OrderFilter,
+  OrderItemSchema,
+  OrderItemStatus as S,
+  OrderSchema,
+  PickupSchema,
+  PickupType,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { DeliverPageComponent } from './deliver-page.component';
+
+const GB = create(GroupBuySchema, { id: 'g1', effectiveStatus: LifecycleStatus.CLOSED });
+
+const item = (id: string, name: string, quantity: number, status: S) =>
+  create(OrderItemSchema, { id, quantity, status, productName: name, unitPrice: 320n });
+
+function makeOrder(id: string, minute: number, name = id, items?: ReturnType<typeof item>[]) {
+  return create(OrderSchema, {
+    id,
+    user: create(UserRefSchema, { id: `u-${id}`, displayName: name }),
+    contact: create(ContactSchema, {
+      platform: ContactPlatform.LINE,
+      handle: 'xiaoming',
+      note: '缺貨可換 12 枚入',
+    }),
+    pickup: create(PickupSchema, {
+      type: PickupType.STORE,
+      storeBrand: '7-ELEVEN',
+      storeName: '松江門市',
+      recipientName: '王小明',
+      recipientPhone: '0912-345-678',
+    }),
+    pickupNote: '週末取貨',
+    items: items ?? [
+      item(`${id}-dom`, '白色戀人', 2, S.ARRIVED_DOMESTIC),
+      item(`${id}-ovs`, 'HEATTECH', 1, S.ARRIVED_OVERSEAS),
+      item(`${id}-un`, '未下單的', 1, S.UNORDERED),
+    ],
+    summary: create(PaymentSummarySchema, {
+      status: PaymentStatus.PARTIAL,
+      payable: 640n,
+      difference: 85n,
+    }),
+    createdAt: timestampFromDate(new Date(Date.UTC(2026, 10, 1, 0, minute))),
+  });
+}
+
+interface Setup {
+  pages?: { orders: ReturnType<typeof makeOrder>[]; total: number }[];
+  status?: LifecycleStatus;
+}
+
+async function setup({ pages, status }: Setup = {}) {
+  const orders: Record<string, ReturnType<typeof makeOrder>> = {
+    a: makeOrder('a', 1, '小明'),
+    b: makeOrder('b', 2, 'Mia', [item('b-dom', '白色戀人', 1, S.ARRIVED_DOMESTIC)]),
+  };
+  const params = new BehaviorSubject(convertToParamMap({ orderId: 'a' }));
+  const manager = {
+    groupBuy: signal(status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB),
+    getOrder: vi.fn((orderId: string) =>
+      orderId in orders
+        ? Promise.resolve({ order: orders[orderId] })
+        : Promise.reject(new ConnectError('no', Code.NotFound)),
+    ),
+    markOrderDelivered: vi.fn().mockResolvedValue({}),
+    addOrderPayment: vi.fn().mockResolvedValue({}),
+    listGroupBuyOrders: vi.fn(),
+  };
+  const defaultPages = [{ orders: [orders['a'], orders['b']], total: 2 }];
+  const queue = pages ?? defaultPages;
+  manager.listGroupBuyOrders.mockImplementation((req: { page: { offset: number } }) => {
+    const hit = queue.find((_, i) => i * 100 === req.page.offset) ?? queue[queue.length - 1];
+    return Promise.resolve({ orders: hit.orders, pageInfo: { total: hit.total } });
+  });
+  const toast = { show: vi.fn() };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: ManagerService, useValue: manager },
+      { provide: UiToastService, useValue: toast },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: params.asObservable(),
+          snapshot: { pathFromRoot: [{ paramMap: convertToParamMap({ id: 'g1' }) }] },
+        },
+      },
+    ],
+  });
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(DeliverPageComponent);
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  await settle();
+  return { fixture, el, manager, toast, navigate, settle, params, orders };
+}
+
+const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const box = (el: HTMLElement, id: string) =>
+  el.querySelector<HTMLInputElement>(`[data-item="${id}"] input`) as HTMLInputElement;
+const submitButton = (el: HTMLElement) =>
+  el.querySelector<HTMLButtonElement>('[data-testid="deliver-submit"]') as HTMLButtonElement;
+const toggle = (el: HTMLElement) =>
+  el.querySelector<HTMLButtonElement>('[data-testid="overseas-switch"]') as HTMLButtonElement;
+
+afterEach(() => {
+  document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
+});
+
+describe('DeliverPageComponent', () => {
+  it('shows the person, the items with the ones in Taiwan ticked, the amount due and the next person', async () => {
+    const { el } = await setup();
+    expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給小明');
+    const info = text(el.querySelector('[data-testid="deliver-info"]'));
+    expect(info).toContain('店到店・7-ELEVEN 松江門市');
+    expect(info).toContain('週末取貨');
+    expect(info).toContain('王小明・0912-345-678');
+    expect(info).toContain('LINE・xiaoming');
+    expect(info).toContain('部分付款・應補 NT$85');
+    expect(info).toContain('缺貨可換 12 枚入');
+    expect(box(el, 'a-dom').checked).toBe(true);
+    expect(box(el, 'a-ovs').checked).toBe(false);
+    expect(box(el, 'a-ovs').disabled).toBe(true);
+    expect(text(el.querySelector('[data-item="a-ovs"]'))).toContain('還沒到台灣，現在不能交給他');
+    expect(el.querySelector('[data-item="a-un"]')).toBeNull();
+    expect(text(el.querySelector('[data-testid="deliver-due"]'))).toBe('NT$85');
+    expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
+    expect(text(el.querySelector('[data-testid="deliver-next"]'))).toBe(
+      '下一位：Mia（1 件已到國內）',
+    );
+  });
+
+  it('hides the amount due when nothing is owed', async () => {
+    const { el, orders, params, settle } = await setup();
+    orders['a'] = create(OrderSchema, {
+      ...orders['a'],
+      summary: create(PaymentSummarySchema, { difference: 0n }),
+    });
+    params.next(convertToParamMap({ orderId: 'a' }));
+    await settle();
+    expect(el.querySelector('[data-testid="deliver-due"]')).toBeNull();
+  });
+
+  it('sends only the ticked item IDs', async () => {
+    const { el, manager, settle } = await setup();
+    submitButton(el).click();
+    await settle();
+    expect(manager.markOrderDelivered).toHaveBeenCalledWith('a', ['a-dom']);
+  });
+
+  it('disables the button with nothing ticked and never calls the server', async () => {
+    const { el, fixture, manager, settle } = await setup();
+    box(el, 'a-dom').click();
+    await settle();
+    expect(submitButton(el).disabled).toBe(true);
+    expect(text(submitButton(el))).toBe('標記這 0 件為發送完成');
+    submitButton(el).click();
+    // Even called directly, an empty list (「every item in Taiwan」 to the server) is never sent.
+    await fixture.componentInstance['submit']();
+    await settle();
+    expect(manager.markOrderDelivered).not.toHaveBeenCalled();
+  });
+
+  it('lets overseas items be ticked with 海外交付 and unticks them when it goes off', async () => {
+    const { el, manager, settle } = await setup();
+    expect(toggle(el).getAttribute('aria-checked')).toBe('false');
+    toggle(el).click();
+    await settle();
+    expect(toggle(el).getAttribute('aria-checked')).toBe('true');
+    expect(box(el, 'a-ovs').disabled).toBe(false);
+    expect(box(el, 'a-ovs').checked).toBe(false);
+    expect(text(el.querySelector('[data-item="a-ovs"]'))).toContain('海外交付');
+    box(el, 'a-ovs').click();
+    await settle();
+    expect(text(submitButton(el))).toBe('標記這 3 件為發送完成');
+    submitButton(el).click();
+    await settle();
+    expect(manager.markOrderDelivered).toHaveBeenCalledWith('a', ['a-dom', 'a-ovs']);
+  });
+
+  it('unticks the overseas items when 海外交付 goes off again', async () => {
+    const { el, settle } = await setup();
+    toggle(el).click();
+    await settle();
+    box(el, 'a-ovs').click();
+    await settle();
+    toggle(el).click();
+    await settle();
+    toggle(el).click();
+    await settle();
+    expect(box(el, 'a-ovs').checked).toBe(false);
+    expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
+  });
+
+  it('jumps to the next person after delivering', async () => {
+    const { el, manager, toast, navigate, settle } = await setup();
+    submitButton(el).click();
+    await settle();
+    expect(manager.listGroupBuyOrders).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: OrderFilter.DELIVERABLE, query: '' }),
+    );
+    expect(toast.show).toHaveBeenCalledWith('已出貨給小明');
+    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'b', 'deliver'], {
+      replaceUrl: true,
+    });
+  });
+
+  it('takes the first person created later when the current order left the list', async () => {
+    const { el, manager, navigate, orders, settle } = await setup();
+    manager.listGroupBuyOrders.mockResolvedValue({
+      orders: [makeOrder('z', 0, '更早'), orders['b']],
+      pageInfo: { total: 2 },
+    });
+    submitButton(el).click();
+    await settle();
+    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'b', 'deliver'], {
+      replaceUrl: true,
+    });
+  });
+
+  it('goes back to the list with a toast when nobody is left', async () => {
+    const { el, manager, toast, navigate, settle } = await setup();
+    manager.listGroupBuyOrders.mockResolvedValue({ orders: [], pageInfo: { total: 0 } });
+    submitButton(el).click();
+    await settle();
+    expect(toast.show).toHaveBeenCalledWith('沒有其他有貨可出的人');
+    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders'], { replaceUrl: true });
+  });
+
+  it('reads every page of the list', async () => {
+    const first = Array.from({ length: 100 }, (_, i) => makeOrder(`p${i}`, i + 2));
+    const { manager, el, navigate, settle } = await setup({
+      pages: [
+        { orders: first, total: 101 },
+        { orders: [makeOrder('last', 200, 'Zed')], total: 101 },
+      ],
+    });
+    // The current order a (minute 1) is not in the list: the first later one is p0.
+    manager.listGroupBuyOrders.mockClear();
+    submitButton(el).click();
+    await settle();
+    const offsets = manager.listGroupBuyOrders.mock.calls.map(
+      (c: { page: { offset: number; limit: number } }[]) => [c[0].page.offset, c[0].page.limit],
+    );
+    expect(offsets).toEqual([
+      [0, 100],
+      [100, 100],
+    ]);
+    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'p0', 'deliver'], {
+      replaceUrl: true,
+    });
+  });
+
+  it('shows the error and stays when delivering fails, and guards double clicks', async () => {
+    const { el, manager, navigate, settle } = await setup();
+    manager.markOrderDelivered.mockRejectedValueOnce(new ConnectError('不能出貨', Code.Aborted));
+    submitButton(el).click();
+    submitButton(el).click();
+    await settle();
+    expect(manager.markOrderDelivered).toHaveBeenCalledTimes(1);
+    expect(text(el.querySelector('[data-testid="deliver-error"]'))).toBe('不能出貨');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(submitButton(el).disabled).toBe(false);
+  });
+
+  it('resets the toggle and the ticks when the route moves to the next person', async () => {
+    const { el, params, settle } = await setup();
+    toggle(el).click();
+    await settle();
+    box(el, 'a-ovs').click();
+    await settle();
+    params.next(convertToParamMap({ orderId: 'b' }));
+    await settle();
+    expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給Mia');
+    expect(toggle(el).getAttribute('aria-checked')).toBe('false');
+    expect(box(el, 'b-dom').checked).toBe(true);
+    expect(text(submitButton(el))).toBe('標記這 1 件為發送完成');
+  });
+
+  it('opens 記一筆收款 and shows the order it returns', async () => {
+    const { el, manager, orders, settle } = await setup();
+    manager.addOrderPayment.mockResolvedValue({
+      order: create(OrderSchema, {
+        ...orders['a'],
+        summary: create(PaymentSummarySchema, { difference: 0n }),
+      }),
+    });
+    el.querySelector<HTMLButtonElement>('.due__btn')?.click();
+    await settle();
+    const dialog = document.querySelector('.cdk-overlay-container') as HTMLElement;
+    expect(text(dialog)).toContain('記一筆收款');
+    const amount = dialog.querySelector<HTMLInputElement>(
+      '[data-testid="pay-amount"]',
+    ) as HTMLInputElement;
+    amount.value = '85';
+    amount.dispatchEvent(new Event('input'));
+    const record = Array.from(dialog.querySelectorAll('button')).find(
+      (b) => text(b) === '記下收款',
+    );
+    record?.click();
+    await settle();
+    await settle();
+    expect(manager.addOrderPayment).toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="deliver-due"]')).toBeNull();
+  });
+
+  it('is read-only on an archived group buy', async () => {
+    const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
+    expect(submitButton(el).disabled).toBe(true);
+    expect(toggle(el).disabled).toBe(true);
+    expect(box(el, 'a-dom').disabled).toBe(true);
+  });
+
+  it('shows 找不到這筆訂單 and load errors', async () => {
+    const { el, params, manager, settle } = await setup();
+    params.next(convertToParamMap({ orderId: 'nope' }));
+    await settle();
+    expect(text(el)).toContain('找不到這筆訂單');
+    manager.getOrder.mockRejectedValueOnce(new ConnectError('壞了', Code.Internal));
+    params.next(convertToParamMap({ orderId: 'a' }));
+    await settle();
+    expect(el.querySelector('ui-load-error')).not.toBeNull();
+  });
+});

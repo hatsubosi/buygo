@@ -80,8 +80,13 @@ export const MANAGER_ROUTES: Routes = [
             (m) => m.AdjustOrderPageComponent,
           ),
       },
-      // The rest of stage 4 fills these in (4-11 and 4-12).
-      ...['orders/:orderId/deliver', 'payments', 'costs'].map((path) => ({
+      {
+        path: 'orders/:orderId/deliver',
+        loadComponent: () =>
+          import('./group-buy/orders/deliver-page.component').then((m) => m.DeliverPageComponent),
+      },
+      // The rest of stage 4 fills these in (4-12).
+      ...['payments', 'costs'].map((path) => ({
         path,
         loadComponent: () =>
           import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),

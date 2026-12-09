@@ -1,0 +1,148 @@
+<div class="page">
+  <a class="back" routerLink="/manage/g/{{ id }}/orders"><ui-icon name="chevron-left" />訂單</a>
+
+  @if (loading()) {
+    <ui-skeleton [rows]="6" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這筆訂單" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (order()) {
+    <h2 class="title" data-testid="deliver-title">交給{{ name() }}</h2>
+
+    @if (archived()) {
+      <p class="banner">團購已封存，訂單只能查看。</p>
+    }
+
+    <dl class="card info" data-testid="deliver-info">
+      <div>
+        <dt>取貨方式</dt>
+        <dd>
+          {{ pickup() }}
+          @if (pickupNote()) {
+            <span class="muted small block">{{ pickupNote() }}</span>
+          }
+        </dd>
+      </div>
+      @if (recipient()) {
+        <div>
+          <dt>收件人</dt>
+          <dd>{{ recipient() }}</dd>
+        </div>
+      }
+      <div>
+        <dt>聯絡</dt>
+        <dd>{{ contact() }}</dd>
+      </div>
+      @if (payment(); as pay) {
+        <div>
+          <dt>付款</dt>
+          <dd>
+            <ui-tag [tone]="pay.tone">{{ pay.text }}</ui-tag>
+          </dd>
+        </div>
+      }
+      @if (contactNote()) {
+        <div>
+          <dt>備註</dt>
+          <dd>{{ contactNote() }}</dd>
+        </div>
+      }
+    </dl>
+
+    <section class="card switch">
+      <div>
+        <span id="overseas-label" class="switch__label">海外交付</span>
+        <span id="overseas-hint" class="muted small block">這個人在海外直接拿貨</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        class="toggle"
+        data-testid="overseas-switch"
+        aria-labelledby="overseas-label"
+        aria-describedby="overseas-hint"
+        [attr.aria-checked]="overseas()"
+        [disabled]="archived() || submitting()"
+        (click)="toggleOverseas()"
+      >
+        <span class="toggle__knob"></span>
+      </button>
+    </section>
+
+    <section class="card" aria-labelledby="items-h">
+      <div class="card__head">
+        <h3 id="items-h">這次要交給他的</h3>
+        <span class="muted small">國內抵達的已預設勾選</span>
+      </div>
+      @for (r of rows(); track r.item.id) {
+        <label
+          class="item"
+          [class.is-ticked]="r.ticked"
+          [class.is-off]="!r.checkable"
+          [attr.data-item]="r.item.id"
+        >
+          <input
+            type="checkbox"
+            [checked]="r.ticked"
+            [disabled]="!r.checkable || archived() || submitting()"
+            (change)="tick(r.item.id, $any($event.target).checked)"
+          />
+          <span class="item__body">
+            <span class="item__name">{{ r.name }} ×{{ r.item.quantity }}</span>
+            <span class="item__meta">
+              <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
+              @if (r.note) {
+                <span class="muted small">{{ r.note }}</span>
+              }
+              @if (r.price) {
+                <span class="muted small">{{ r.price }}</span>
+              }
+            </span>
+          </span>
+        </label>
+      } @empty {
+        <p class="muted">沒有可以交給他的商品。</p>
+      }
+    </section>
+
+    @if (due(); as amount) {
+      <section class="due" aria-labelledby="due-h">
+        <div class="due__head">
+          <h3 id="due-h">應補（向{{ name() }}收）</h3>
+          <strong data-testid="deliver-due">{{ amount }}</strong>
+        </div>
+        <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
+        <button
+          uiButton="secondary"
+          type="button"
+          class="due__btn"
+          [disabled]="archived()"
+          (click)="openRecordPayment()"
+        >
+          記一筆收款
+        </button>
+      </section>
+    }
+
+    <footer class="bar">
+      @if (error()) {
+        <p class="error" role="alert" data-testid="deliver-error">{{ error() }}</p>
+      }
+      <button
+        uiButton="primary"
+        type="button"
+        class="bar__btn"
+        data-testid="deliver-submit"
+        [submitting]="submitting()"
+        [disabled]="pieces() === 0 || archived()"
+        (click)="submit()"
+      >
+        標記這 {{ pieces() }} 件為發送完成
+      </button>
+      @if (next()) {
+        <p class="muted small bar__next" data-testid="deliver-next">{{ next() }}</p>
+      }
+    </footer>
+  }
+</div>

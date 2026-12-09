@@ -1,0 +1,277 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  type Order,
+  OrderFilter,
+  PricingMode,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { formatTwd } from '../../../../core/groupbuy/money-format';
+import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
+import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiButton } from '../../../../shared/ui/button/button';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
+import { UiTag } from '../../../../shared/ui/tag/tag';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { platformLabel } from '../../../groupbuy/checkout';
+import { ITEM_STATUS } from '../../../groupbuy/my-order';
+import { groupBuyIdOf } from '../progress/group-buy-id';
+import {
+  defaultSelection,
+  deliverRows,
+  nextLine,
+  nextOrder,
+  pickupDetail,
+  recipientText,
+  selectedIds,
+  tickedPieces,
+  withoutOverseas,
+} from './deliver-view';
+import { paymentCell } from './order-view';
+import { RecordPaymentDialogComponent, type RecordPaymentData } from './record-payment-dialog';
+
+/** Orders read per page while looking for the next person; the server caps it at 100. */
+const LIST_PAGE = 100;
+
+/**
+ * /manage/g/:id/orders/:orderId/deliver (canvas `Deliver`, `DeliverOverseas`):
+ * hand one person their items. Items in Taiwan start ticked; 海外交付 lets
+ * the manager tick items that are still overseas too. Delivering jumps to the
+ * next person with something to give, or back to the list.
+ */
+@Component({
+  selector: 'app-deliver-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, UiButton, UiIcon, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  templateUrl: './deliver-page.component.html',
+  styleUrl: './deliver-page.component.css',
+})
+export class DeliverPageComponent {
+  private readonly manager = inject(ManagerService);
+  private readonly dialog = inject(UiDialog);
+  private readonly toast = inject(UiToastService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly id = groupBuyIdOf(this.route);
+
+  protected readonly loading = signal(true);
+  protected readonly loadFailed = signal<{ reason: string } | null>(null);
+  protected readonly notFound = signal(false);
+  protected readonly order = signal<Order | null>(null);
+  /** 海外交付: never saved, off again for the next person and after a reload. */
+  protected readonly overseas = signal(false);
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly submitting = signal(false);
+  protected readonly error = signal('');
+  /** Everyone with something in Taiwan, oldest first; null until read. */
+  private readonly deliverable = signal<readonly Order[] | null>(null);
+
+  protected readonly archived = computed(
+    () => this.manager.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
+  );
+  private readonly showPrice = computed(
+    () => this.manager.groupBuy()?.settings?.pricingMode !== PricingMode.WHOLE_ORDER,
+  );
+  protected readonly name = computed(() => this.order()?.user?.displayName ?? '');
+  protected readonly pickup = computed(() => pickupDetail(this.order()));
+  protected readonly pickupNote = computed(() => this.order()?.pickupNote ?? '');
+  protected readonly recipient = computed(() => recipientText(this.order()));
+  protected readonly contact = computed(() => {
+    const c = this.order()?.contact;
+    return c ? `${platformLabel(c.platform)}・${c.handle}` : '';
+  });
+  protected readonly contactNote = computed(() => this.order()?.contact?.note ?? '');
+  protected readonly payment = computed(() => {
+    const o = this.order();
+    if (!o) return null;
+    const cell = paymentCell(o);
+    return { ...cell, text: cell.amount ? `${cell.label}・${cell.amount}` : cell.label };
+  });
+  /** 應補, only when the person still owes something. */
+  protected readonly due = computed(() => {
+    const diff = this.order()?.summary?.difference ?? 0n;
+    return diff > 0n ? formatTwd(diff) : '';
+  });
+
+  protected readonly rows = computed(() =>
+    deliverRows(this.order(), this.overseas()).map((r) => ({
+      ...r,
+      name: r.item.specName ? `${r.item.productName}・${r.item.specName}` : r.item.productName,
+      status: ITEM_STATUS[r.item.status],
+      price:
+        this.showPrice() && r.item.unitPrice !== undefined
+          ? formatTwd(r.item.unitPrice * BigInt(r.item.quantity))
+          : '',
+      ticked: r.checkable && this.selected().has(r.item.id),
+    })),
+  );
+  protected readonly pieces = computed(() =>
+    tickedPieces(this.order(), this.selected(), this.overseas()),
+  );
+  protected readonly next = computed(() => {
+    const list = this.deliverable();
+    const o = this.order();
+    return list && o ? nextLine(nextOrder(list, o)) : '';
+  });
+
+  private generation = 0;
+  private orderId = '';
+
+  constructor() {
+    this.route.paramMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((params) => {
+      void this.load(params.get('orderId') ?? '');
+    });
+  }
+
+  /** Reads the order (and the people after it) and starts the page from it. */
+  async load(orderId = this.orderId): Promise<void> {
+    this.orderId = orderId;
+    const generation = ++this.generation;
+    this.loading.set(true);
+    this.loadFailed.set(null);
+    this.notFound.set(false);
+    this.error.set('');
+    this.order.set(null);
+    this.deliverable.set(null);
+    this.overseas.set(false);
+    this.selected.set(new Set());
+    try {
+      const res = await this.manager.getOrder(orderId);
+      if (generation !== this.generation) return;
+      this.order.set(res.order ?? null);
+      this.selected.set(defaultSelection(res.order ?? null));
+      this.notFound.set(!res.order);
+    } catch (err) {
+      if (generation !== this.generation) return;
+      if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
+      else this.loadFailed.set({ reason: rpcErrorText(err) });
+    } finally {
+      if (generation === this.generation) this.loading.set(false);
+    }
+    if (generation === this.generation && this.order()) {
+      // The preview is a nicety: when it fails, the delivery still works.
+      const list = await this.readDeliverable().catch(() => null);
+      if (generation === this.generation) this.deliverable.set(list);
+    }
+  }
+
+  protected setOverseas(on: boolean): void {
+    if (this.archived() || this.submitting()) return;
+    this.overseas.set(on);
+    // Turning it off again unticks what only 海外交付 allowed.
+    if (!on) this.selected.update((s) => withoutOverseas(this.order(), s));
+  }
+
+  protected toggleOverseas(): void {
+    this.setOverseas(!this.overseas());
+  }
+
+  protected tick(itemId: string, on: boolean): void {
+    this.selected.update((s) => {
+      const next = new Set(s);
+      if (on) next.add(itemId);
+      else next.delete(itemId);
+      return next;
+    });
+  }
+
+  protected openRecordPayment(): void {
+    const gb = this.manager.groupBuy();
+    const order = this.order();
+    if (!gb || !order || this.archived()) return;
+    const data: RecordPaymentData = {
+      groupBuy: gb,
+      order,
+      now: () => new Date(),
+      run: async (p) => {
+        try {
+          const res = await this.manager.addOrderPayment({
+            orderId: order.id,
+            payment: {
+              method: p.method,
+              accountLast5: p.accountLast5 ?? '',
+              amount: p.amount,
+              paidAt: { seconds: BigInt(Math.floor(p.paidAt.getTime() / 1000)), nanos: 0 },
+            },
+          });
+          if (res.order) this.order.set(res.order);
+        } catch (err) {
+          throw new Error(orderErrorMessage(err), { cause: err });
+        }
+      },
+    };
+    this.dialog.open(RecordPaymentDialogComponent, { data, sheetOnPhone: true });
+  }
+
+  protected async submit(): Promise<void> {
+    const order = this.order();
+    if (!order || this.submitting() || this.archived()) return;
+    // An empty list means "every item in Taiwan" to the server: never send it.
+    const ids = selectedIds(order, this.selected(), this.overseas());
+    if (ids.length === 0) return;
+    this.error.set('');
+    this.submitting.set(true);
+    try {
+      await this.manager.markOrderDelivered(order.id, ids);
+    } catch (err) {
+      this.error.set(
+        err instanceof ConnectError && err.code === Code.FailedPrecondition && this.archived()
+          ? '團購已封存，不能再修改'
+          : orderErrorMessage(err),
+      );
+      this.submitting.set(false);
+      return;
+    }
+    this.toast.show(`已出貨給${this.name()}`);
+    // Delivered: whatever happens to the next-person lookup, stay away from this page.
+    let target: Order | undefined;
+    try {
+      target = nextOrder(await this.readDeliverable(), order);
+    } catch {
+      target = undefined;
+    }
+    try {
+      if (target) {
+        await this.router.navigate(['/manage/g', this.id, 'orders', target.id, 'deliver'], {
+          replaceUrl: true,
+        });
+      } else {
+        this.toast.show('沒有其他有貨可出的人');
+        await this.router.navigate(['/manage/g', this.id, 'orders'], { replaceUrl: true });
+      }
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  /** Every order with something in Taiwan, all pages, oldest first. */
+  private async readDeliverable(): Promise<Order[]> {
+    const out: Order[] = [];
+    for (let offset = 0; ; offset += LIST_PAGE) {
+      const res = await this.manager.listGroupBuyOrders({
+        groupBuyId: this.id,
+        filter: OrderFilter.DELIVERABLE,
+        query: '',
+        page: { limit: LIST_PAGE, offset },
+      });
+      out.push(...res.orders);
+      if (res.orders.length === 0 || offset + res.orders.length >= (res.pageInfo?.total ?? 0)) {
+        return out;
+      }
+    }
+  }
+}
