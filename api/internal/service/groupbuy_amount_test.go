@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -204,7 +205,7 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			o2, b2 := order(2, s.line(s.red, 5, failed))
 			s.pay(t, fmt.Sprintf("p-%d-2", mode), o2, "confirmed", 125, b2.ID)
 			// 3: no items at all, no payments; a discount cannot make it negative.
-			o3, _ := order(3)
+			o3, b3 := order(3)
 			addAdjustment(t, db, fmt.Sprintf("adj-%d-3", mode), o3, -50, s.org.ID)
 			// 4: paid exactly.
 			o4, b4 := order(4, s.line(s.plain, 3, ordered))
@@ -226,6 +227,24 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, single, list[id], "order %s", id)
 			}
+			// The sums themselves agree too, the ones no amount above uses
+			// (re-pricing's ItemsAtFinal) included.
+			repo := postgres.NewGroupBuyRepository(db)
+			_, totals, err := repo.ListOrderTotals(context.Background(), s.gb.ID)
+			require.NoError(t, err)
+			for id, u := range map[string]*user.User{o1: b1, o2: b2, o3: b3, o4: b4} {
+				o, gb, err := repo.GetUserOrder(context.Background(), s.gb.ID, u.ID)
+				require.NoError(t, err)
+				single, err := gb.OrderTotals(o)
+				require.NoError(t, err)
+				listed := totals[id]
+				assert.True(t, single.ItemsAtOriginal.Equal(listed.ItemsAtOriginal), "order %s: %s vs %s", id, single.ItemsAtOriginal, listed.ItemsAtOriginal)
+				single.ItemsAtOriginal, listed.ItemsAtOriginal = decimal.Zero, decimal.Zero
+				assert.Equal(t, single, listed, "order %s", id)
+			}
+			// 4 plain at 3 + 2 red at 25 + 1 gold at 365 + 1 plain at 3 (the
+			// failed golds out); whole-order items have current prices too.
+			assert.Equal(t, int64(4*3+2*25+365+3), totals[o1].ItemsAtFinal)
 
 			// The amounts themselves, so that "both agree" is not "both wrong".
 			single1, err := s.svc.OrderAmounts(context.Background(), o1)

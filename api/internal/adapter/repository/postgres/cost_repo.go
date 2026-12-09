@@ -103,9 +103,9 @@ func usersByID(tx *gorm.DB, ids []string) (map[string]*user.User, error) {
 	return out, nil
 }
 
-// shareBasis reads every order of the group buy as a cost split sees it:
+// orderBasis reads every order of the group buy as a cost split sees it:
 // the sums from one statement, then the members' names.
-func shareBasis(tx *gorm.DB, groupBuyID string) ([]groupbuy.ShareBasis, error) {
+func orderBasis(tx *gorm.DB, groupBuyID string) ([]groupbuy.OrderBasis, error) {
 	rows, err := queryOrderTotals(tx, groupBuyID)
 	if err != nil {
 		return nil, err
@@ -118,9 +118,9 @@ func shareBasis(tx *gorm.DB, groupBuyID string) ([]groupbuy.ShareBasis, error) {
 	if err != nil {
 		return nil, err
 	}
-	basis := make([]groupbuy.ShareBasis, len(rows))
+	basis := make([]groupbuy.OrderBasis, len(rows))
 	for i, row := range rows {
-		basis[i] = groupbuy.ShareBasis{OrderID: row.OrderID, User: users[row.UserID], Totals: row.totals()}
+		basis[i] = groupbuy.OrderBasis{OrderID: row.OrderID, User: users[row.UserID], Totals: row.totals()}
 	}
 	return basis, nil
 }
@@ -179,10 +179,10 @@ func lockCost(tx *gorm.DB, costID string) (*groupbuy.GroupBuy, *groupbuy.Cost, e
 }
 
 // CostShareBasis reads what a split preview needs; see groupbuy.Repository.
-func (r *GroupBuyRepository) CostShareBasis(ctx context.Context, costID string, check func(gb *groupbuy.GroupBuy, c *groupbuy.Cost) error) (*groupbuy.GroupBuy, *groupbuy.Cost, []groupbuy.ShareBasis, error) {
+func (r *GroupBuyRepository) CostShareBasis(ctx context.Context, costID string, check func(gb *groupbuy.GroupBuy, c *groupbuy.Cost) error) (*groupbuy.GroupBuy, *groupbuy.Cost, []groupbuy.OrderBasis, error) {
 	var gb *groupbuy.GroupBuy
 	var c *groupbuy.Cost
-	var basis []groupbuy.ShareBasis
+	var basis []groupbuy.OrderBasis
 	err := r.snapshot(ctx, func(tx *gorm.DB) error {
 		var err error
 		if gb, err = costGroupBuy(tx, costID, false); err != nil {
@@ -194,7 +194,7 @@ func (r *GroupBuyRepository) CostShareBasis(ctx context.Context, costID string, 
 		if err := check(gb, c); err != nil {
 			return err
 		}
-		basis, err = shareBasis(tx, gb.ID)
+		basis, err = orderBasis(tx, gb.ID)
 		return err
 	})
 	if err != nil {
@@ -277,7 +277,7 @@ func (r *GroupBuyRepository) WriteCost(ctx context.Context, costID string, chang
 // ConfirmCostShare freezes a cost's shares; see groupbuy.Repository.
 func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string, now time.Time,
 	check func(gb *groupbuy.GroupBuy, c *groupbuy.Cost) error,
-	split func(gb *groupbuy.GroupBuy, c *groupbuy.Cost, basis []groupbuy.ShareBasis) ([]*groupbuy.CostShare, error),
+	split func(gb *groupbuy.GroupBuy, c *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, error),
 ) (*groupbuy.Cost, *groupbuy.GroupBuy, error) {
 	var stored *groupbuy.Cost
 	var gb *groupbuy.GroupBuy
@@ -296,7 +296,7 @@ func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string
 		if err := tx.Raw(`SELECT id FROM orders WHERE group_buy_id = ? ORDER BY id FOR UPDATE`, gb.ID).Scan(&orderIDs).Error; err != nil {
 			return err
 		}
-		basis, err := shareBasis(tx, gb.ID)
+		basis, err := orderBasis(tx, gb.ID)
 		if err != nil {
 			return err
 		}
@@ -306,7 +306,7 @@ func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string
 		for _, id := range orderIDs {
 			locked[id] = true
 		}
-		basis = slices.DeleteFunc(basis, func(b groupbuy.ShareBasis) bool { return !locked[b.OrderID] })
+		basis = slices.DeleteFunc(basis, func(b groupbuy.OrderBasis) bool { return !locked[b.OrderID] })
 		shares, err := split(gb, c, basis)
 		if err != nil {
 			return err

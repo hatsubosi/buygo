@@ -60,6 +60,8 @@ type GroupBuyServiceInterface interface {
 	PreviewCostShare(ctx context.Context, costID string) (*CostSharePreview, error)
 	ConfirmCostShare(ctx context.Context, costID string) (*CostView, error)
 	UnconfirmCostShare(ctx context.Context, costID string) (*CostView, error)
+	RepriceOrders(ctx context.Context, groupBuyID string, dryRun bool) (*RepriceResult, error)
+	GetProfitSummary(ctx context.Context, groupBuyID string) (*ProfitView, error)
 	ConfirmPayment(ctx context.Context, paymentID string, expectedAmount int64) (*OrderView, error)
 	RejectPayment(ctx context.Context, paymentID, reason string) (*OrderView, error)
 

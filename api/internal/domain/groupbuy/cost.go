@@ -139,9 +139,9 @@ func (g *GroupBuy) CostTWD(c *Cost) int64 {
 	return amount.Round(0).IntPart()
 }
 
-// ShareBasis is one order of a group buy as a cost split sees it: its
+// OrderBasis is one order of a group buy as a cost split sees it: its
 // member and its sums, all orders read by one query (A-9).
-type ShareBasis struct {
+type OrderBasis struct {
 	OrderID string
 	User    *user.User
 	Totals  OrderTotals
@@ -152,7 +152,7 @@ type ShareBasis struct {
 // each takes T × weight / W rounded half up, so the shares may sum to a
 // few dollars more or less than T. It returns T and the shares in basis
 // order; no shares when nobody takes part (W == 0).
-func (g *GroupBuy) SplitCost(c *Cost, basis []ShareBasis) (int64, []*CostShare, error) {
+func (g *GroupBuy) SplitCost(c *Cost, basis []OrderBasis) (int64, []*CostShare, error) {
 	total := g.CostTWD(c)
 	// The rate may have changed since the cost was checked.
 	if err := money.CheckAmount("換成台幣後的費用", total); err != nil {
@@ -202,11 +202,16 @@ func (g *GroupBuy) SplitCost(c *Cost, basis []ShareBasis) (int64, []*CostShare, 
 // order ID (A-9).
 func SortShares(shares []*CostShare) {
 	slices.SortFunc(shares, func(a, b *CostShare) int {
-		if c := strings.Compare(a.User.DisplayName, b.User.DisplayName); c != 0 {
-			return c
-		}
-		return strings.Compare(a.OrderID, b.OrderID)
+		return byMember(a.User, a.OrderID, b.User, b.OrderID)
 	})
+}
+
+// byMember orders rows by member display name, then by order ID.
+func byMember(ua *user.User, a string, ub *user.User, b string) int {
+	if c := strings.Compare(ua.DisplayName, ub.DisplayName); c != 0 {
+		return c
+	}
+	return strings.Compare(a, b)
 }
 
 // SharesTotal sums shares.

@@ -29,6 +29,9 @@ type OrderTotals struct {
 	// Σ unit_price × quantity over the non-failed items; an item without a
 	// unit price (whole-order pricing) adds 0.
 	ItemsAtUnitPrice int64
+	// Σ the spec's current TWD price × quantity over the non-failed items:
+	// ItemsAtUnitPrice after re-pricing (A-10).
+	ItemsAtFinal int64
 	// Σ the spec's effective original price × quantity over the non-failed
 	// items (A-2, PR-13): the spec's own price, else the product's.
 	ItemsAtOriginal decimal.Decimal
@@ -81,8 +84,10 @@ func (p Pricing) Amounts(t OrderTotals) OrderAmounts {
 // error.
 func (g *GroupBuy) OrderTotals(o *Order) (OrderTotals, error) {
 	originals := make(map[string]decimal.Decimal)
+	finals := make(map[string]int64)
 	for _, p := range g.Products {
 		for _, s := range p.Specs {
+			finals[s.ID] = s.PriceFinal
 			if s.PriceOriginal != nil {
 				originals[s.ID] = *s.PriceOriginal
 			} else {
@@ -102,6 +107,7 @@ func (g *GroupBuy) OrderTotals(o *Order) (OrderTotals, error) {
 		if it.UnitPrice != nil {
 			t.ItemsAtUnitPrice += *it.UnitPrice * int64(it.Quantity)
 		}
+		t.ItemsAtFinal += finals[it.SpecID] * int64(it.Quantity)
 		t.ItemsAtOriginal = t.ItemsAtOriginal.Add(original.Mul(decimal.NewFromInt(int64(it.Quantity))))
 		t.Quantity += it.Quantity
 	}

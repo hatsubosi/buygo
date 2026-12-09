@@ -142,6 +142,10 @@ SELECT o.id AS order_id,
 	COALESCE((SELECT sum(COALESCE(oi.unit_price, 0) * oi.quantity)
 		FROM order_items oi
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS items_at_unit_price,
+	COALESCE((SELECT sum(s.price_final * oi.quantity)
+		FROM order_items oi
+		JOIN product_specs s ON s.id = oi.spec_id
+		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS items_at_final,
 	COALESCE((SELECT sum(COALESCE(s.price_original, p.price_original) * oi.quantity)
 		FROM order_items oi
 		JOIN product_specs s ON s.id = oi.spec_id
@@ -186,6 +190,7 @@ type orderTotalsRow struct {
 	ShippingFee      int64
 	Quantity         int
 	ItemsAtUnitPrice int64
+	ItemsAtFinal     int64
 	ItemsAtOriginal  decimal.Decimal
 	Adjustments      int64
 	CostShares       int64
@@ -196,6 +201,7 @@ type orderTotalsRow struct {
 func (row orderTotalsRow) totals() groupbuy.OrderTotals {
 	return groupbuy.OrderTotals{
 		ItemsAtUnitPrice: row.ItemsAtUnitPrice,
+		ItemsAtFinal:     row.ItemsAtFinal,
 		ItemsAtOriginal:  row.ItemsAtOriginal,
 		ShippingFee:      row.ShippingFee,
 		CostShares:       row.CostShares,

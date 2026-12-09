@@ -86,6 +86,8 @@
     - [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse)
     - [GetOrderRequest](#buygo-v1-GetOrderRequest)
     - [GetOrderResponse](#buygo-v1-GetOrderResponse)
+    - [GetProfitSummaryRequest](#buygo-v1-GetProfitSummaryRequest)
+    - [GetProfitSummaryResponse](#buygo-v1-GetProfitSummaryResponse)
     - [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest)
     - [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
@@ -126,6 +128,9 @@
     - [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse)
     - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
     - [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse)
+    - [RepriceOrdersRequest](#buygo-v1-RepriceOrdersRequest)
+    - [RepriceOrdersResponse](#buygo-v1-RepriceOrdersResponse)
+    - [RepriceRow](#buygo-v1-RepriceRow)
     - [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest)
     - [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse)
     - [Rounding](#buygo-v1-Rounding)
@@ -1531,6 +1536,48 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-GetProfitSummaryRequest"></a>
+
+### GetProfitSummaryRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetProfitSummaryResponse"></a>
+
+### GetProfitSummaryResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| goods_revenue | [int64](#int64) |  |  |
+| share_revenue | [int64](#int64) |  |  |
+| adjustments | [int64](#int64) |  |  |
+| revenue | [int64](#int64) |  |  |
+| goods_cost | [int64](#int64) |  |  |
+| other_costs | [int64](#int64) |  | Every recorded cost in TWD, shared or not. |
+| costs | [Cost](#buygo-v1-Cost) | repeated |  |
+| cost | [int64](#int64) |  |  |
+| profit | [int64](#int64) |  |  |
+| shipping_collected | [int64](#int64) |  | Not part of profit: domestic shipping collected from members. |
+| confirmed_payments | [int64](#int64) |  |  |
+| rate_used | [string](#string) |  | The rate used for goods_cost, and whether it fell back to the quote rate. |
+| used_quote_rate | [bool](#bool) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-GetSpecSummaryRequest"></a>
 
 ### GetSpecSummaryRequest
@@ -2242,6 +2289,62 @@ sent are cleared without error and nothing is required (PK-05).
 
 ### RemoveManagerResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-RepriceOrdersRequest"></a>
+
+### RepriceOrdersRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| dry_run | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RepriceOrdersResponse"></a>
+
+### RepriceOrdersResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| rows | [RepriceRow](#buygo-v1-RepriceRow) | repeated | Ordered by member name, then order id. |
+| written | [bool](#bool) |  |  |
+| old_goods_total | [int64](#int64) |  | Goods subtotal of all orders before and after re-pricing. |
+| new_goods_total | [int64](#int64) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RepriceRow"></a>
+
+### RepriceRow
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
+| old_payable | [int64](#int64) |  |  |
+| new_payable | [int64](#int64) |  |  |
+| confirmed_amount | [int64](#int64) |  |  |
+| new_difference | [int64](#int64) |  | new_payable - confirmed_amount. |
+| pending_amount | [int64](#int64) |  | Sum of this order&#39;s pending payment records. |
+| payable_change | [int64](#int64) |  | new_payable - old_payable. |
 
 
 
@@ -3018,6 +3121,8 @@ GroupBuyService manages group buying projects, products, and pricing.
 | PreviewCostShare | [PreviewCostShareRequest](#buygo-v1-PreviewCostShareRequest) | [PreviewCostShareResponse](#buygo-v1-PreviewCostShareResponse) | PreviewCostShare returns how a cost would be split right now, without changing anything. Never use it to show confirmed shares: those come from Cost.confirmed_shares in ListCosts. Access: Authenticated (creator or manager) |
 | ConfirmCostShare | [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest) | [ConfirmCostShareResponse](#buygo-v1-ConfirmCostShareResponse) | ConfirmCostShare freezes each member&#39;s share and adds it to what they owe. Access: Authenticated (creator or manager) |
 | UnconfirmCostShare | [UnconfirmCostShareRequest](#buygo-v1-UnconfirmCostShareRequest) | [UnconfirmCostShareResponse](#buygo-v1-UnconfirmCostShareResponse) | UnconfirmCostShare removes the frozen shares so the cost can be edited again. Access: Authenticated (creator or manager) |
+| RepriceOrders | [RepriceOrdersRequest](#buygo-v1-RepriceOrdersRequest) | [RepriceOrdersResponse](#buygo-v1-RepriceOrdersResponse) | RepriceOrders re-prices every non-failed item at the products&#39; current TWD price. Per-item pricing only. With dry_run it only returns the changes. Access: Authenticated (creator or manager) |
+| GetProfitSummary | [GetProfitSummaryRequest](#buygo-v1-GetProfitSummaryRequest) | [GetProfitSummaryResponse](#buygo-v1-GetProfitSummaryResponse) | GetProfitSummary returns revenue, costs and profit. Access: Authenticated (creator or manager) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

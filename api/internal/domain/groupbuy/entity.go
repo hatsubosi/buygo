@@ -475,7 +475,19 @@ type Repository interface {
 	// to (domainerr.ErrNotFound if none), the cost, and every order of the
 	// group buy as a split sees it, from one query (A-9); check runs on the
 	// group buy and the cost before the orders are read.
-	CostShareBasis(ctx context.Context, costID string, check func(gb *GroupBuy, c *Cost) error) (*GroupBuy, *Cost, []ShareBasis, error)
+	CostShareBasis(ctx context.Context, costID string, check func(gb *GroupBuy, c *Cost) error) (*GroupBuy, *Cost, []OrderBasis, error)
+	// OrderBasis reads, from one snapshot, the group buy and every order
+	// of it with its totals, by order ID; check runs on the group buy
+	// before the orders are read.
+	OrderBasis(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*GroupBuy, []OrderBasis, error)
+	// RepriceOrders re-prices every non-failed item of the group buy at
+	// its spec's current price (A-10): the group buy FOR SHARE, check,
+	// every spec FOR UPDATE by ID, the orders before, the UPDATE, the
+	// orders after.
+	RepriceOrders(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (gb *GroupBuy, before, after []OrderBasis, err error)
+	// ProfitBasis reads, from one snapshot, the group buy, every order of
+	// it with its totals and every cost with its confirmed shares (A-11).
+	ProfitBasis(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*GroupBuy, []OrderBasis, []*Cost, error)
 	// CreateCost locks the group buy row FOR SHARE, hands build the group
 	// buy and inserts the cost it returns.
 	CreateCost(ctx context.Context, groupBuyID string, build func(gb *GroupBuy) (*Cost, error)) (*Cost, error)
@@ -491,7 +503,7 @@ type Repository interface {
 	// share_confirmed_at to now. It returns the cost with its confirmed
 	// shares, and the group buy.
 	ConfirmCostShare(ctx context.Context, costID string, now time.Time, check func(gb *GroupBuy, c *Cost) error,
-		split func(gb *GroupBuy, c *Cost, basis []ShareBasis) ([]*CostShare, error)) (*Cost, *GroupBuy, error)
+		split func(gb *GroupBuy, c *Cost, basis []OrderBasis) ([]*CostShare, error)) (*Cost, *GroupBuy, error)
 	// UnconfirmCostShare locks like WriteCost and, if check passes, deletes
 	// the cost's shares and clears share_confirmed_at.
 	UnconfirmCostShare(ctx context.Context, costID string, now time.Time, check func(gb *GroupBuy, c *Cost) error) (*Cost, *GroupBuy, error)

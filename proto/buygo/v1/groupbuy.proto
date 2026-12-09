@@ -339,6 +339,15 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc UnconfirmCostShare(UnconfirmCostShareRequest) returns (UnconfirmCostShareResponse);
 
+  // RepriceOrders re-prices every non-failed item at the products' current TWD price.
+  // Per-item pricing only. With dry_run it only returns the changes.
+  // Access: Authenticated (creator or manager)
+  rpc RepriceOrders(RepriceOrdersRequest) returns (RepriceOrdersResponse);
+
+  // GetProfitSummary returns revenue, costs and profit.
+  // Access: Authenticated (creator or manager)
+  rpc GetProfitSummary(GetProfitSummaryRequest) returns (GetProfitSummaryResponse);
+
   // --- Templates ---
 
   // ListRateRoundingTemplates lists site-wide rate and rounding templates.
@@ -1222,6 +1231,57 @@ message UnconfirmCostShareRequest {
 
 message UnconfirmCostShareResponse {
   Cost cost = 1;
+}
+
+message RepriceRow {
+  string order_id = 1;
+  UserRef user = 2;
+  int64 old_payable = 3;
+  int64 new_payable = 4;
+  int64 confirmed_amount = 5;
+  // new_payable - confirmed_amount.
+  int64 new_difference = 6;
+  // Sum of this order's pending payment records.
+  int64 pending_amount = 7;
+  // new_payable - old_payable.
+  int64 payable_change = 8;
+}
+
+message RepriceOrdersRequest {
+  string group_buy_id = 1;
+  bool dry_run = 2;
+}
+
+message RepriceOrdersResponse {
+  // Ordered by member name, then order id.
+  repeated RepriceRow rows = 1;
+  bool written = 2;
+  // Goods subtotal of all orders before and after re-pricing.
+  int64 old_goods_total = 3;
+  int64 new_goods_total = 4;
+}
+
+message GetProfitSummaryRequest {
+  string group_buy_id = 1;
+}
+
+message GetProfitSummaryResponse {
+  int64 goods_revenue = 1;
+  int64 share_revenue = 2;
+  int64 adjustments = 3;
+  int64 revenue = 4;
+  int64 goods_cost = 5;
+  // Every recorded cost in TWD, shared or not.
+  int64 other_costs = 6;
+  repeated Cost costs = 7;
+  int64 cost = 8;
+  int64 profit = 9;
+  // Not part of profit: domestic shipping collected from members.
+  int64 shipping_collected = 10;
+  int64 confirmed_payments = 11;
+  // The rate used for goods_cost, and whether it fell back to the quote rate.
+  string rate_used = 12;
+  bool used_quote_rate = 13;
 }
 
 // --- Template messages ---

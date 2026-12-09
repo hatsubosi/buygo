@@ -163,7 +163,7 @@ func (s *GroupBuyService) ConfirmCostShare(ctx context.Context, costID string) (
 			}
 			return groupbuy.CheckCostConfirmable(cost)
 		},
-		func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost, basis []groupbuy.ShareBasis) ([]*groupbuy.CostShare, error) {
+		func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, error) {
 			_, shares, err := gb.SplitCost(cost, basis)
 			if err != nil {
 				return nil, err

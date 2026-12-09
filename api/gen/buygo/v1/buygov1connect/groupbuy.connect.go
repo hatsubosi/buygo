@@ -176,6 +176,12 @@ const (
 	// GroupBuyServiceUnconfirmCostShareProcedure is the fully-qualified name of the GroupBuyService's
 	// UnconfirmCostShare RPC.
 	GroupBuyServiceUnconfirmCostShareProcedure = "/buygo.v1.GroupBuyService/UnconfirmCostShare"
+	// GroupBuyServiceRepriceOrdersProcedure is the fully-qualified name of the GroupBuyService's
+	// RepriceOrders RPC.
+	GroupBuyServiceRepriceOrdersProcedure = "/buygo.v1.GroupBuyService/RepriceOrders"
+	// GroupBuyServiceGetProfitSummaryProcedure is the fully-qualified name of the GroupBuyService's
+	// GetProfitSummary RPC.
+	GroupBuyServiceGetProfitSummaryProcedure = "/buygo.v1.GroupBuyService/GetProfitSummary"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -380,6 +386,13 @@ type GroupBuyServiceClient interface {
 	// UnconfirmCostShare removes the frozen shares so the cost can be edited again.
 	// Access: Authenticated (creator or manager)
 	UnconfirmCostShare(context.Context, *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error)
+	// RepriceOrders re-prices every non-failed item at the products' current TWD price.
+	// Per-item pricing only. With dry_run it only returns the changes.
+	// Access: Authenticated (creator or manager)
+	RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error)
+	// GetProfitSummary returns revenue, costs and profit.
+	// Access: Authenticated (creator or manager)
+	GetProfitSummary(context.Context, *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -705,6 +718,18 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("UnconfirmCostShare")),
 			connect.WithClientOptions(opts...),
 		),
+		repriceOrders: connect.NewClient[v1.RepriceOrdersRequest, v1.RepriceOrdersResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRepriceOrdersProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RepriceOrders")),
+			connect.WithClientOptions(opts...),
+		),
+		getProfitSummary: connect.NewClient[v1.GetProfitSummaryRequest, v1.GetProfitSummaryResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetProfitSummaryProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetProfitSummary")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -806,6 +831,8 @@ type groupBuyServiceClient struct {
 	previewCostShare           *connect.Client[v1.PreviewCostShareRequest, v1.PreviewCostShareResponse]
 	confirmCostShare           *connect.Client[v1.ConfirmCostShareRequest, v1.ConfirmCostShareResponse]
 	unconfirmCostShare         *connect.Client[v1.UnconfirmCostShareRequest, v1.UnconfirmCostShareResponse]
+	repriceOrders              *connect.Client[v1.RepriceOrdersRequest, v1.RepriceOrdersResponse]
+	getProfitSummary           *connect.Client[v1.GetProfitSummaryRequest, v1.GetProfitSummaryResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -1056,6 +1083,16 @@ func (c *groupBuyServiceClient) UnconfirmCostShare(ctx context.Context, req *con
 	return c.unconfirmCostShare.CallUnary(ctx, req)
 }
 
+// RepriceOrders calls buygo.v1.GroupBuyService.RepriceOrders.
+func (c *groupBuyServiceClient) RepriceOrders(ctx context.Context, req *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error) {
+	return c.repriceOrders.CallUnary(ctx, req)
+}
+
+// GetProfitSummary calls buygo.v1.GroupBuyService.GetProfitSummary.
+func (c *groupBuyServiceClient) GetProfitSummary(ctx context.Context, req *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error) {
+	return c.getProfitSummary.CallUnary(ctx, req)
+}
+
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
 func (c *groupBuyServiceClient) ListRateRoundingTemplates(ctx context.Context, req *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
 	return c.listRateRoundingTemplates.CallUnary(ctx, req)
@@ -1274,6 +1311,13 @@ type GroupBuyServiceHandler interface {
 	// UnconfirmCostShare removes the frozen shares so the cost can be edited again.
 	// Access: Authenticated (creator or manager)
 	UnconfirmCostShare(context.Context, *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error)
+	// RepriceOrders re-prices every non-failed item at the products' current TWD price.
+	// Per-item pricing only. With dry_run it only returns the changes.
+	// Access: Authenticated (creator or manager)
+	RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error)
+	// GetProfitSummary returns revenue, costs and profit.
+	// Access: Authenticated (creator or manager)
+	GetProfitSummary(context.Context, *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -1595,6 +1639,18 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("UnconfirmCostShare")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceRepriceOrdersHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRepriceOrdersProcedure,
+		svc.RepriceOrders,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RepriceOrders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceGetProfitSummaryHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetProfitSummaryProcedure,
+		svc.GetProfitSummary,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetProfitSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -1741,6 +1797,10 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceConfirmCostShareHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUnconfirmCostShareProcedure:
 			groupBuyServiceUnconfirmCostShareHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRepriceOrdersProcedure:
+			groupBuyServiceRepriceOrdersHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetProfitSummaryProcedure:
+			groupBuyServiceGetProfitSummaryHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1956,6 +2016,14 @@ func (UnimplementedGroupBuyServiceHandler) ConfirmCostShare(context.Context, *co
 
 func (UnimplementedGroupBuyServiceHandler) UnconfirmCostShare(context.Context, *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UnconfirmCostShare is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RepriceOrders is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) GetProfitSummary(context.Context, *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetProfitSummary is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
