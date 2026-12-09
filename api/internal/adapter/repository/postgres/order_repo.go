@@ -128,14 +128,7 @@ WHERE o.group_buy_id = ?`
 // without orders gives an empty map; domainerr.ErrNotFound if the group
 // buy does not exist.
 func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID string) (groupbuy.Pricing, map[string]groupbuy.OrderTotals, error) {
-	var rows []struct {
-		OrderID          string
-		ShippingFee      int64
-		ItemsAtUnitPrice int64
-		ItemsAtOriginal  decimal.Decimal
-		Confirmed        int64
-		Pending          int64
-	}
+	var totals map[string]groupbuy.OrderTotals
 	var gb model.GroupBuy
 	err := r.snapshot(ctx, func(tx *gorm.DB) error {
 		if err := tx.First(&gb, "id = ?", groupBuyID).Error; err != nil {
@@ -144,10 +137,28 @@ func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID str
 			}
 			return err
 		}
-		return tx.Raw(orderTotalsSQL, groupBuyID).Scan(&rows).Error
+		var err error
+		totals, err = scanOrderTotals(tx, groupBuyID)
+		return err
 	})
 	if err != nil {
 		return groupbuy.Pricing{}, nil, err
+	}
+	return gb.ToDomain().Pricing(), totals, nil
+}
+
+// scanOrderTotals runs orderTotalsSQL for the group buy, keyed by order ID.
+func scanOrderTotals(tx *gorm.DB, groupBuyID string) (map[string]groupbuy.OrderTotals, error) {
+	var rows []struct {
+		OrderID          string
+		ShippingFee      int64
+		ItemsAtUnitPrice int64
+		ItemsAtOriginal  decimal.Decimal
+		Confirmed        int64
+		Pending          int64
+	}
+	if err := tx.Raw(orderTotalsSQL, groupBuyID).Scan(&rows).Error; err != nil {
+		return nil, err
 	}
 	out := make(map[string]groupbuy.OrderTotals, len(rows))
 	for _, row := range rows {
@@ -159,7 +170,37 @@ func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID str
 			Pending:          row.Pending,
 		}
 	}
-	return gb.ToDomain().Pricing(), out, nil
+	return out, nil
+}
+
+// ListOrdersForManager lists every order of the group buy for its
+// managers; see groupbuy.Repository.
+func (r *GroupBuyRepository) ListOrdersForManager(ctx context.Context, groupBuyID string, check func(gb *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, []*groupbuy.Order, map[string]groupbuy.OrderTotals, error) {
+	var gb *groupbuy.GroupBuy
+	var orders []*groupbuy.Order
+	var totals map[string]groupbuy.OrderTotals
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		var err error
+		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
+		if err := check(gb); err != nil {
+			return err
+		}
+		var models []*model.Order
+		if err := withOrderDetails(tx).Where("group_buy_id = ?", groupBuyID).Order("created_at, id").Find(&models).Error; err != nil {
+			return err
+		}
+		if orders, err = withPayments(tx, models); err != nil {
+			return err
+		}
+		totals, err = scanOrderTotals(tx, groupBuyID)
+		return err
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return gb, orders, totals, nil
 }
 
 // GetUserOrder loads userID's order in the group buy and the group buy from

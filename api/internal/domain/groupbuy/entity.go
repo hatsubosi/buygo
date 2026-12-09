@@ -342,6 +342,9 @@ type ManagedGroupBuy struct {
 	ItemQuantity int // non-failed order item quantities
 	// PendingPaymentCount counts pending payment records over its orders.
 	PendingPaymentCount int
+	// DeliverableOrderCount counts the orders with an item that arrived
+	// domestically and is not delivered yet (A-18).
+	DeliverableOrderCount int
 }
 
 // SettingsTx answers what UpdateSettings' checks need to know, inside its
@@ -459,6 +462,22 @@ type Repository interface {
 	// not exist.
 	FailOrderItem(ctx context.Context, itemID string, newID func() string,
 		check func(gb *GroupBuy) error, plan func(it *OrderItem) (int, error)) (*Order, *GroupBuy, error)
+	// MarkDelivered hands items of one order over (A-8b, IT-11): it finds the
+	// order's group buy, locks it FOR SHARE, loads it and calls check; locks
+	// the specs the order's items touch FOR UPDATE by id, then the order row
+	// FOR UPDATE; reads the order (as GetOrder does) after the locks and
+	// sets the items PlanDelivery picks to delivered, each UPDATE conditional
+	// on the status read (no row: domainerr.ErrAborted). It returns the order
+	// as stored and the group buy. domainerr.ErrNotFound when the order does
+	// not exist.
+	MarkDelivered(ctx context.Context, orderID string, itemIDs []string,
+		check func(gb *GroupBuy) error) (*Order, *GroupBuy, error)
+	// ListOrdersForManager loads, from one snapshot, the group buy, calls
+	// check with it, then returns every order of it (items, payments and
+	// user loaded as GetOrder does), oldest created first then by id, and
+	// the per-order sums of ListOrderTotals, in a fixed number of statements.
+	// domainerr.ErrNotFound if the group buy does not exist.
+	ListOrdersForManager(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*GroupBuy, []*Order, map[string]OrderTotals, error)
 	// GetUserOrder loads userID's order in the group buy (as GetOrder does,
 	// with its user) and the group buy (as GetByID does) from one snapshot.
 	// The order is nil when there is none; domainerr.ErrNotFound when the

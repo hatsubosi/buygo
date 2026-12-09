@@ -69,11 +69,11 @@ func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect
 	out := make([]*v1.ManagerGroupBuy, 0, len(views))
 	for _, v := range views {
 		out = append(out, &v1.ManagerGroupBuy{
-			GroupBuy:            toProtoGroupBuy(&v.GroupBuyView, h.images),
-			OrderCount:          safeIntToInt32(v.OrderCount),
-			ItemQuantity:        safeIntToInt32(v.ItemQuantity),
-			PendingPaymentCount: safeIntToInt32(v.PendingPaymentCount),
-			// DeliverableOrderCount stays 0 until 4-4.
+			GroupBuy:              toProtoGroupBuy(&v.GroupBuyView, h.images),
+			OrderCount:            safeIntToInt32(v.OrderCount),
+			ItemQuantity:          safeIntToInt32(v.ItemQuantity),
+			PendingPaymentCount:   safeIntToInt32(v.PendingPaymentCount),
+			DeliverableOrderCount: safeIntToInt32(v.DeliverableOrderCount),
 		})
 	}
 	return connect.NewResponse(&v1.ListManagerGroupBuysResponse{GroupBuys: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil

@@ -65,12 +65,17 @@
     - [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse)
     - [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest)
     - [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse)
+    - [GetOrderRequest](#buygo-v1-GetOrderRequest)
+    - [GetOrderResponse](#buygo-v1-GetOrderResponse)
     - [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest)
     - [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse)
     - [GroupBuy](#buygo-v1-GroupBuy)
     - [GroupBuySettings](#buygo-v1-GroupBuySettings)
     - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
     - [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse)
+    - [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest)
+    - [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse)
+    - [ListGroupBuyOrdersResponse.FilterCountsEntry](#buygo-v1-ListGroupBuyOrdersResponse-FilterCountsEntry)
     - [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest)
     - [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse)
     - [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest)
@@ -80,6 +85,8 @@
     - [ListSpecTemplatesRequest](#buygo-v1-ListSpecTemplatesRequest)
     - [ListSpecTemplatesResponse](#buygo-v1-ListSpecTemplatesResponse)
     - [ManagerGroupBuy](#buygo-v1-ManagerGroupBuy)
+    - [MarkOrderDeliveredRequest](#buygo-v1-MarkOrderDeliveredRequest)
+    - [MarkOrderDeliveredResponse](#buygo-v1-MarkOrderDeliveredResponse)
     - [Order](#buygo-v1-Order)
     - [OrderAdjustment](#buygo-v1-OrderAdjustment)
     - [OrderCostShare](#buygo-v1-OrderCostShare)
@@ -122,6 +129,7 @@
     - [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse)
   
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
+    - [OrderFilter](#buygo-v1-OrderFilter)
     - [OrderItemStatus](#buygo-v1-OrderItemStatus)
     - [PaymentTiming](#buygo-v1-PaymentTiming)
     - [PickupInfoMode](#buygo-v1-PickupInfoMode)
@@ -1151,6 +1159,36 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-GetOrderRequest"></a>
+
+### GetOrderRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetOrderResponse"></a>
+
+### GetOrderResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-GetSpecSummaryRequest"></a>
 
 ### GetSpecSummaryRequest
@@ -1266,6 +1304,57 @@ Settings a creator or manager can edit. Used by create and update.
 | ----- | ---- | ----- | ----------- |
 | group_buys | [GroupBuy](#buygo-v1-GroupBuy) | repeated |  |
 | page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListGroupBuyOrdersRequest"></a>
+
+### ListGroupBuyOrdersRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
+| filter | [OrderFilter](#buygo-v1-OrderFilter) |  |  |
+| query | [string](#string) |  | Matches member display name or contact handle. |
+
+
+
+
+
+
+<a name="buygo-v1-ListGroupBuyOrdersResponse"></a>
+
+### ListGroupBuyOrdersResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| orders | [Order](#buygo-v1-Order) | repeated | Oldest created first, ties by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+| filter_counts | [ListGroupBuyOrdersResponse.FilterCountsEntry](#buygo-v1-ListGroupBuyOrdersResponse-FilterCountsEntry) | repeated | Row counts per filter for the filter chips, keyed by OrderFilter number; key 0 is &#34;all&#34;. Every filter has a key. Counts cover the whole group buy, ignoring query and paging. |
+
+
+
+
+
+
+<a name="buygo-v1-ListGroupBuyOrdersResponse-FilterCountsEntry"></a>
+
+### ListGroupBuyOrdersResponse.FilterCountsEntry
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| key | [int32](#int32) |  |  |
+| value | [int32](#int32) |  |  |
 
 
 
@@ -1398,6 +1487,37 @@ Settings a creator or manager can edit. Used by create and update.
 | item_quantity | [int32](#int32) |  | Sum of quantities of non-failed order items. |
 | pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation. (0 until build stage 3.) |
 | deliverable_order_count | [int32](#int32) |  | Orders that have at least one item arrived domestically and not yet delivered. (0 until build stage 4.) |
+
+
+
+
+
+
+<a name="buygo-v1-MarkOrderDeliveredRequest"></a>
+
+### MarkOrderDeliveredRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| order_item_ids | [string](#string) | repeated | Empty means every item of this order in ARRIVED_DOMESTIC. Listed items must be ORDERED or later and not delivered or failed. |
+
+
+
+
+
+
+<a name="buygo-v1-MarkOrderDeliveredResponse"></a>
+
+### MarkOrderDeliveredResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
 
 
 
@@ -2131,6 +2251,23 @@ LegacyPaymentStatus tracks the payment verification state of an order.
 
 
 
+<a name="buygo-v1-OrderFilter"></a>
+
+### OrderFilter
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| ORDER_FILTER_UNSPECIFIED | 0 |  |
+| ORDER_FILTER_DELIVERABLE | 1 | Has items arrived domestically and not delivered. |
+| ORDER_FILTER_NOT_FULLY_PAID | 2 | Payment status is unpaid or partial. |
+| ORDER_FILTER_NO_PICKUP_CHOSEN | 3 |  |
+| ORDER_FILTER_STORE_SYSTEM_PENDING | 4 | Store pickup via external link, not yet reported as filled in. |
+| ORDER_FILTER_PAYMENT_PENDING | 5 | Has a pending payment record. |
+| ORDER_FILTER_OVERPAID | 6 | Payment status is overpaid (shown as 應退). |
+
+
+
 <a name="buygo-v1-OrderItemStatus"></a>
 
 ### OrderItemStatus
@@ -2269,11 +2406,14 @@ GroupBuyService manages group buying projects, products, and pricing.
 | AddMyPayment | [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest) | [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse) | AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order. Access: Authenticated (order owner) |
 | UpdateMyPayment | [UpdateMyPaymentRequest](#buygo-v1-UpdateMyPaymentRequest) | [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse) | UpdateMyPayment edits one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
 | DeleteMyPayment | [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest) | [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse) | DeleteMyPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
+| ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders lists orders of a group buy with member names and money summaries. Access: Authenticated (creator or manager) |
+| GetOrder | [GetOrderRequest](#buygo-v1-GetOrderRequest) | [GetOrderResponse](#buygo-v1-GetOrderResponse) | GetOrder returns one order in full for the manager screens. Access: Authenticated (creator or manager) |
 | GetSpecSummary | [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest) | [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse) | GetSpecSummary returns, for every spec, the quantity in each item status. Access: Authenticated (creator or manager) |
 | PreviewAdvance | [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest) | [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse) | PreviewAdvance returns who would receive each quantity, earliest order time first, without changing anything. Access: Authenticated (creator or manager) |
 | AdvanceStatus | [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest) | [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse) | AdvanceStatus moves quantities of several specs from one status to a later one. This is the primary manager operation. All lines succeed or nothing changes. Access: Authenticated (creator or manager) |
 | FailSpecItems | [FailSpecItemsRequest](#buygo-v1-FailSpecItemsRequest) | [FailSpecItemsResponse](#buygo-v1-FailSpecItemsResponse) | FailSpecItems marks quantities of several specs as failed, latest order time first. In the batch screen this is what choosing &#34;failed&#34; as the target status calls. Access: Authenticated (creator or manager) |
 | FailOrderItem | [FailOrderItemRequest](#buygo-v1-FailOrderItemRequest) | [FailOrderItemResponse](#buygo-v1-FailOrderItemResponse) | FailOrderItem marks one order item, or part of it, as failed. Access: Authenticated (creator or manager) |
+| MarkOrderDelivered | [MarkOrderDeliveredRequest](#buygo-v1-MarkOrderDeliveredRequest) | [MarkOrderDeliveredResponse](#buygo-v1-MarkOrderDeliveredResponse) | MarkOrderDelivered hands goods to one member: marks items of one order as delivered. By default all items that arrived domestically. Listing earlier items (ORDERED or later) is the overseas handover (IT-16): managers only, nothing extra is recorded on the order. Access: Authenticated (creator or manager) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

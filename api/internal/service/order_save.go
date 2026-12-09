@@ -77,11 +77,17 @@ func (s *GroupBuyService) orderView(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*
 	if err != nil {
 		return nil, err
 	}
+	return s.orderViewWith(gb, o, gb.Pricing().Amounts(totals)), nil
+}
+
+// orderViewWith is orderView with the amounts already computed (the list
+// takes them from one aggregate query).
+func (s *GroupBuyService) orderViewWith(gb *groupbuy.GroupBuy, o *groupbuy.Order, amounts groupbuy.OrderAmounts) *OrderView {
 	now := s.now()
 	v := &OrderView{
 		Order:                o,
 		GroupBuy:             gb,
-		Amounts:              gb.Pricing().Amounts(totals),
+		Amounts:              amounts,
 		CanEditItems:         gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusActive,
 		CanCancel:            gb.CancelBlocker(o, now) == nil,
 		NeedsPickupChoice:    gb.NeedsPickupChoice(o),
@@ -91,7 +97,7 @@ func (s *GroupBuyService) orderView(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*
 	if opt := gb.PickupOption(o.PickupType); opt != nil {
 		v.PickupNote = opt.Note
 	}
-	return v, nil
+	return v
 }
 
 // checkContact validates and trims a contact (OR-11, OR-18).

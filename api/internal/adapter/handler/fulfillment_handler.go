@@ -160,3 +160,59 @@ func (h *GroupBuyHandler) FailOrderItem(ctx context.Context, req *connect.Reques
 	}
 	return connect.NewResponse(&v1.FailOrderItemResponse{Order: toProtoOrder(v)}), nil
 }
+
+func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
+	m := req.Msg
+	if err := checkID(m.GroupBuyId); err != nil {
+		return nil, err
+	}
+	limit, offset := pageOf(m.Page)
+	got, err := h.svc.ListGroupBuyOrders(ctx, service.ListOrdersInput{
+		GroupBuyID: strings.ToLower(m.GroupBuyId), Filter: groupbuy.OrderFilter(m.Filter),
+		Query: m.Query, Limit: limit, Offset: offset,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	orders := make([]*v1.Order, 0, len(got.Orders))
+	for _, v := range got.Orders {
+		orders = append(orders, toProtoOrder(v))
+	}
+	counts := make(map[int32]int32, len(got.FilterCounts))
+	for f, n := range got.FilterCounts {
+		counts[int32(f)] = safeIntToInt32(n)
+	}
+	return connect.NewResponse(&v1.ListGroupBuyOrdersResponse{
+		Orders: orders, PageInfo: &v1.PageInfo{Total: safeIntToInt32(got.Total)}, FilterCounts: counts,
+	}), nil
+}
+
+func (h *GroupBuyHandler) GetOrder(ctx context.Context, req *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
+	if err := checkID(req.Msg.OrderId); err != nil {
+		return nil, err
+	}
+	v, err := h.svc.GetOrder(ctx, strings.ToLower(req.Msg.OrderId))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.GetOrderResponse{Order: toProtoOrder(v)}), nil
+}
+
+func (h *GroupBuyHandler) MarkOrderDelivered(ctx context.Context, req *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error) {
+	m := req.Msg
+	if err := checkID(m.OrderId); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(m.OrderItemIds))
+	for _, id := range m.OrderItemIds {
+		if err := checkID(id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, strings.ToLower(id))
+	}
+	v, err := h.svc.MarkOrderDelivered(ctx, strings.ToLower(m.OrderId), ids)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.MarkOrderDeliveredResponse{Order: toProtoOrder(v)}), nil
+}

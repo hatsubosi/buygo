@@ -49,6 +49,8 @@ type ManagedGroupBuyView struct {
 	GroupBuyView
 	ItemQuantity        int
 	PendingPaymentCount int // pending payment records over its orders
+	// DeliverableOrderCount: orders with an item in arrived_domestic.
+	DeliverableOrderCount int
 }
 
 // Page sizes: 0 means the default; larger requests are capped (common.proto Page).
@@ -222,7 +224,7 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, includeArchi
 	for _, row := range rows {
 		v := s.view(row.GroupBuy, c, groupbuy.AccessManage)
 		v.OrderCount = row.OrderCount
-		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity, PendingPaymentCount: row.PendingPaymentCount})
+		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity, PendingPaymentCount: row.PendingPaymentCount, DeliverableOrderCount: row.DeliverableOrderCount})
 	}
 	return views, total, nil
 }

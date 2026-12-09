@@ -171,6 +171,7 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 		OrderCount          int
 		ItemQuantity        int
 		PendingPaymentCount int
+		DeliverableCount    int
 	}
 	if err := r.db.WithContext(ctx).Raw(`
 		SELECT g.id,
@@ -178,7 +179,9 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 			(SELECT COALESCE(sum(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
 			 WHERE o.group_buy_id = g.id AND oi.status <> @failed) AS item_quantity,
 			(SELECT count(*) FROM payments p JOIN orders o ON o.id = p.order_id
-			 WHERE o.group_buy_id = g.id AND p.status = 'pending') AS pending_payment_count
+			 WHERE o.group_buy_id = g.id AND p.status = 'pending') AS pending_payment_count,
+			(SELECT count(*) FROM orders o WHERE o.group_buy_id = g.id AND EXISTS
+				(SELECT 1 FROM order_items oi WHERE oi.order_id = o.id AND oi.status = 'arrived_domestic')) AS deliverable_count
 		FROM group_buys g WHERE `+where+`
 		ORDER BY g.created_at DESC, g.id
 		LIMIT @limit OFFSET @offset`, args).Scan(&rows).Error; err != nil {
@@ -195,7 +198,7 @@ func (r *GroupBuyRepository) ListManaged(ctx context.Context, userID string, inc
 	res := make([]*groupbuy.ManagedGroupBuy, 0, len(gbs))
 	for i, gb := range gbs {
 		res = append(res, &groupbuy.ManagedGroupBuy{GroupBuy: gb, OrderCount: rows[i].OrderCount,
-			ItemQuantity: rows[i].ItemQuantity, PendingPaymentCount: rows[i].PendingPaymentCount})
+			ItemQuantity: rows[i].ItemQuantity, PendingPaymentCount: rows[i].PendingPaymentCount, DeliverableOrderCount: rows[i].DeliverableCount})
 	}
 	return res, int(total), nil
 }

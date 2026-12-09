@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -204,4 +205,107 @@ type SpecSummary struct {
 	Rows                []*SpecSummaryRow
 	BuyerCount          int
 	PendingPaymentCount int
+}
+
+// OrderFilter is a filter of the manager's order list (A-18). The numbers
+// are the API's OrderFilter; 0 is "all".
+type OrderFilter int
+
+const (
+	OrderFilterAll OrderFilter = iota
+	// OrderFilterDeliverable: some item arrived domestically.
+	OrderFilterDeliverable
+	// OrderFilterNotFullyPaid: payment status unpaid or partial.
+	OrderFilterNotFullyPaid
+	// OrderFilterNoPickupChosen: pickup type empty.
+	OrderFilterNoPickupChosen
+	// OrderFilterStoreSystemPending: store pickup through the store's own
+	// system, not yet reported as filled in (the link need not exist).
+	OrderFilterStoreSystemPending
+	// OrderFilterPaymentPending: some payment record is pending.
+	OrderFilterPaymentPending
+	// OrderFilterOverpaid: payment status overpaid.
+	OrderFilterOverpaid
+)
+
+// OrderFilters lists the filters, "all" first.
+var OrderFilters = []OrderFilter{
+	OrderFilterAll, OrderFilterDeliverable, OrderFilterNotFullyPaid, OrderFilterNoPickupChosen,
+	OrderFilterStoreSystemPending, OrderFilterPaymentPending, OrderFilterOverpaid,
+}
+
+// MatchesOrderFilter reports whether o, with its amounts a, passes f.
+// o must be loaded with its items and payments.
+func (g *GroupBuy) MatchesOrderFilter(f OrderFilter, o *Order, a OrderAmounts) bool {
+	switch f {
+	case OrderFilterAll:
+		return true
+	case OrderFilterDeliverable:
+		return o.hasItemIn(OrderItemStatusArrivedDomestic)
+	case OrderFilterNotFullyPaid:
+		return a.Summary.Status == payment.StatusUnpaid || a.Summary.Status == payment.StatusPartial
+	case OrderFilterNoPickupChosen:
+		return o.PickupType == PickupTypeUnspecified
+	case OrderFilterStoreSystemPending:
+		opt := g.PickupOption(PickupTypeStore)
+		return o.PickupType == PickupTypeStore && opt != nil &&
+			opt.InfoMode == PickupInfoModeExternalLink && o.PickupExternalDoneAt == nil
+	case OrderFilterPaymentPending:
+		for _, p := range o.Payments {
+			if p.Status == payment.RecordPending {
+				return true
+			}
+		}
+		return false
+	case OrderFilterOverpaid:
+		return a.Summary.Status == payment.StatusOverpaid
+	}
+	return false
+}
+
+// PlanDelivery picks the items MarkOrderDelivered hands over (A-8b, IT-11,
+// IT-12): the listed ones, each of which must belong to o (else
+// domainerr.ErrNotFound for the whole request; a repeated ID is
+// domainerr.ErrInvalidArgument), or every item in arrived_domestic when none
+// is listed. No target, or one that is not ordered, arrived overseas,
+// shipped overseas or arrived domestically, is domainerr.ErrFailedPrecondition.
+func PlanDelivery(o *Order, itemIDs []string) ([]*OrderItem, error) {
+	var targets []*OrderItem
+	if len(itemIDs) == 0 {
+		for _, it := range o.Items {
+			if it.Status == OrderItemStatusArrivedDomestic {
+				targets = append(targets, it)
+			}
+		}
+		if len(targets) == 0 {
+			return nil, fmt.Errorf("%w: 這張訂單沒有可出貨的商品", domainerr.ErrFailedPrecondition)
+		}
+		return targets, nil
+	}
+	seen := make(map[string]bool, len(itemIDs))
+	for _, id := range itemIDs {
+		if seen[id] {
+			return nil, fmt.Errorf("%w: 同一筆商品重複出現", domainerr.ErrInvalidArgument)
+		}
+		seen[id] = true
+	}
+	byID := make(map[string]*OrderItem, len(o.Items))
+	for _, it := range o.Items {
+		byID[it.ID] = it
+	}
+	for _, id := range itemIDs {
+		it := byID[id]
+		if it == nil {
+			return nil, domainerr.ErrNotFound
+		}
+		targets = append(targets, it)
+	}
+	for _, it := range targets {
+		switch it.Status {
+		case OrderItemStatusOrdered, OrderItemStatusArrivedOverseas, OrderItemStatusShippedOverseas, OrderItemStatusArrivedDomestic:
+		default:
+			return nil, fmt.Errorf("%w: 未下單、已失敗或已發送完成的商品不能出貨", domainerr.ErrFailedPrecondition)
+		}
+	}
+	return targets, nil
 }

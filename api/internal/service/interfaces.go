@@ -44,6 +44,9 @@ type GroupBuyServiceInterface interface {
 	AdvanceStatus(ctx context.Context, in AdvanceInput) ([]*groupbuy.Allocation, error)
 	FailSpecItems(ctx context.Context, groupBuyID string, from groupbuy.OrderItemStatus, lines []SpecLine) ([]*groupbuy.Allocation, error)
 	FailOrderItem(ctx context.Context, itemID string, quantity *int) (*OrderView, error)
+	ListGroupBuyOrders(ctx context.Context, in ListOrdersInput) (*OrderList, error)
+	GetOrder(ctx context.Context, orderID string) (*OrderView, error)
+	MarkOrderDelivered(ctx context.Context, orderID string, itemIDs []string) (*OrderView, error)
 
 	ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error)
 	CreateRateRoundingTemplate(ctx context.Context, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)

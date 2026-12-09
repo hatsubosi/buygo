@@ -108,6 +108,12 @@ const (
 	// GroupBuyServiceDeleteMyPaymentProcedure is the fully-qualified name of the GroupBuyService's
 	// DeleteMyPayment RPC.
 	GroupBuyServiceDeleteMyPaymentProcedure = "/buygo.v1.GroupBuyService/DeleteMyPayment"
+	// GroupBuyServiceListGroupBuyOrdersProcedure is the fully-qualified name of the GroupBuyService's
+	// ListGroupBuyOrders RPC.
+	GroupBuyServiceListGroupBuyOrdersProcedure = "/buygo.v1.GroupBuyService/ListGroupBuyOrders"
+	// GroupBuyServiceGetOrderProcedure is the fully-qualified name of the GroupBuyService's GetOrder
+	// RPC.
+	GroupBuyServiceGetOrderProcedure = "/buygo.v1.GroupBuyService/GetOrder"
 	// GroupBuyServiceGetSpecSummaryProcedure is the fully-qualified name of the GroupBuyService's
 	// GetSpecSummary RPC.
 	GroupBuyServiceGetSpecSummaryProcedure = "/buygo.v1.GroupBuyService/GetSpecSummary"
@@ -123,6 +129,9 @@ const (
 	// GroupBuyServiceFailOrderItemProcedure is the fully-qualified name of the GroupBuyService's
 	// FailOrderItem RPC.
 	GroupBuyServiceFailOrderItemProcedure = "/buygo.v1.GroupBuyService/FailOrderItem"
+	// GroupBuyServiceMarkOrderDeliveredProcedure is the fully-qualified name of the GroupBuyService's
+	// MarkOrderDelivered RPC.
+	GroupBuyServiceMarkOrderDeliveredProcedure = "/buygo.v1.GroupBuyService/MarkOrderDelivered"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -248,6 +257,12 @@ type GroupBuyServiceClient interface {
 	// DeleteMyPayment deletes one of the caller's pending payment records.
 	// Access: Authenticated (order owner)
 	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
+	// ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
+	// Access: Authenticated (creator or manager)
+	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
+	// GetOrder returns one order in full for the manager screens.
+	// Access: Authenticated (creator or manager)
+	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
 	// GetSpecSummary returns, for every spec, the quantity in each item status.
 	// Access: Authenticated (creator or manager)
 	GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error)
@@ -266,6 +281,11 @@ type GroupBuyServiceClient interface {
 	// FailOrderItem marks one order item, or part of it, as failed.
 	// Access: Authenticated (creator or manager)
 	FailOrderItem(context.Context, *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error)
+	// MarkOrderDelivered hands goods to one member: marks items of one order as delivered.
+	// By default all items that arrived domestically. Listing earlier items (ORDERED or later)
+	// is the overseas handover (IT-16): managers only, nothing extra is recorded on the order.
+	// Access: Authenticated (creator or manager)
+	MarkOrderDelivered(context.Context, *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -453,6 +473,18 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
 			connect.WithClientOptions(opts...),
 		),
+		listGroupBuyOrders: connect.NewClient[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListGroupBuyOrdersProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListGroupBuyOrders")),
+			connect.WithClientOptions(opts...),
+		),
+		getOrder: connect.NewClient[v1.GetOrderRequest, v1.GetOrderResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetOrderProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetOrder")),
+			connect.WithClientOptions(opts...),
+		),
 		getSpecSummary: connect.NewClient[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse](
 			httpClient,
 			baseURL+GroupBuyServiceGetSpecSummaryProcedure,
@@ -481,6 +513,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+GroupBuyServiceFailOrderItemProcedure,
 			connect.WithSchema(groupBuyServiceMethods.ByName("FailOrderItem")),
+			connect.WithClientOptions(opts...),
+		),
+		markOrderDelivered: connect.NewClient[v1.MarkOrderDeliveredRequest, v1.MarkOrderDeliveredResponse](
+			httpClient,
+			baseURL+GroupBuyServiceMarkOrderDeliveredProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("MarkOrderDelivered")),
 			connect.WithClientOptions(opts...),
 		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
@@ -561,11 +599,14 @@ type groupBuyServiceClient struct {
 	addMyPayment               *connect.Client[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse]
 	updateMyPayment            *connect.Client[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse]
 	deleteMyPayment            *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
+	listGroupBuyOrders         *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
+	getOrder                   *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
 	getSpecSummary             *connect.Client[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse]
 	previewAdvance             *connect.Client[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse]
 	advanceStatus              *connect.Client[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse]
 	failSpecItems              *connect.Client[v1.FailSpecItemsRequest, v1.FailSpecItemsResponse]
 	failOrderItem              *connect.Client[v1.FailOrderItemRequest, v1.FailOrderItemResponse]
+	markOrderDelivered         *connect.Client[v1.MarkOrderDeliveredRequest, v1.MarkOrderDeliveredResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -701,6 +742,16 @@ func (c *groupBuyServiceClient) DeleteMyPayment(ctx context.Context, req *connec
 	return c.deleteMyPayment.CallUnary(ctx, req)
 }
 
+// ListGroupBuyOrders calls buygo.v1.GroupBuyService.ListGroupBuyOrders.
+func (c *groupBuyServiceClient) ListGroupBuyOrders(ctx context.Context, req *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
+	return c.listGroupBuyOrders.CallUnary(ctx, req)
+}
+
+// GetOrder calls buygo.v1.GroupBuyService.GetOrder.
+func (c *groupBuyServiceClient) GetOrder(ctx context.Context, req *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
+	return c.getOrder.CallUnary(ctx, req)
+}
+
 // GetSpecSummary calls buygo.v1.GroupBuyService.GetSpecSummary.
 func (c *groupBuyServiceClient) GetSpecSummary(ctx context.Context, req *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error) {
 	return c.getSpecSummary.CallUnary(ctx, req)
@@ -724,6 +775,11 @@ func (c *groupBuyServiceClient) FailSpecItems(ctx context.Context, req *connect.
 // FailOrderItem calls buygo.v1.GroupBuyService.FailOrderItem.
 func (c *groupBuyServiceClient) FailOrderItem(ctx context.Context, req *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error) {
 	return c.failOrderItem.CallUnary(ctx, req)
+}
+
+// MarkOrderDelivered calls buygo.v1.GroupBuyService.MarkOrderDelivered.
+func (c *groupBuyServiceClient) MarkOrderDelivered(ctx context.Context, req *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error) {
+	return c.markOrderDelivered.CallUnary(ctx, req)
 }
 
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
@@ -865,6 +921,12 @@ type GroupBuyServiceHandler interface {
 	// DeleteMyPayment deletes one of the caller's pending payment records.
 	// Access: Authenticated (order owner)
 	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
+	// ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
+	// Access: Authenticated (creator or manager)
+	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
+	// GetOrder returns one order in full for the manager screens.
+	// Access: Authenticated (creator or manager)
+	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
 	// GetSpecSummary returns, for every spec, the quantity in each item status.
 	// Access: Authenticated (creator or manager)
 	GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error)
@@ -883,6 +945,11 @@ type GroupBuyServiceHandler interface {
 	// FailOrderItem marks one order item, or part of it, as failed.
 	// Access: Authenticated (creator or manager)
 	FailOrderItem(context.Context, *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error)
+	// MarkOrderDelivered hands goods to one member: marks items of one order as delivered.
+	// By default all items that arrived domestically. Listing earlier items (ORDERED or later)
+	// is the overseas handover (IT-16): managers only, nothing extra is recorded on the order.
+	// Access: Authenticated (creator or manager)
+	MarkOrderDelivered(context.Context, *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -1066,6 +1133,18 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceListGroupBuyOrdersHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListGroupBuyOrdersProcedure,
+		svc.ListGroupBuyOrders,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListGroupBuyOrders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceGetOrderHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetOrderProcedure,
+		svc.GetOrder,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceGetSpecSummaryHandler := connect.NewUnaryHandler(
 		GroupBuyServiceGetSpecSummaryProcedure,
 		svc.GetSpecSummary,
@@ -1094,6 +1173,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceFailOrderItemProcedure,
 		svc.FailOrderItem,
 		connect.WithSchema(groupBuyServiceMethods.ByName("FailOrderItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceMarkOrderDeliveredHandler := connect.NewUnaryHandler(
+		GroupBuyServiceMarkOrderDeliveredProcedure,
+		svc.MarkOrderDelivered,
+		connect.WithSchema(groupBuyServiceMethods.ByName("MarkOrderDelivered")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
@@ -1196,6 +1281,10 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateMyPaymentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteMyPaymentProcedure:
 			groupBuyServiceDeleteMyPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListGroupBuyOrdersProcedure:
+			groupBuyServiceListGroupBuyOrdersHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetOrderProcedure:
+			groupBuyServiceGetOrderHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetSpecSummaryProcedure:
 			groupBuyServiceGetSpecSummaryHandler.ServeHTTP(w, r)
 		case GroupBuyServicePreviewAdvanceProcedure:
@@ -1206,6 +1295,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceFailSpecItemsHandler.ServeHTTP(w, r)
 		case GroupBuyServiceFailOrderItemProcedure:
 			groupBuyServiceFailOrderItemHandler.ServeHTTP(w, r)
+		case GroupBuyServiceMarkOrderDeliveredProcedure:
+			groupBuyServiceMarkOrderDeliveredHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1331,6 +1422,14 @@ func (UnimplementedGroupBuyServiceHandler) DeleteMyPayment(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteMyPayment is not implemented"))
 }
 
+func (UnimplementedGroupBuyServiceHandler) ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListGroupBuyOrders is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetOrder is not implemented"))
+}
+
 func (UnimplementedGroupBuyServiceHandler) GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetSpecSummary is not implemented"))
 }
@@ -1349,6 +1448,10 @@ func (UnimplementedGroupBuyServiceHandler) FailSpecItems(context.Context, *conne
 
 func (UnimplementedGroupBuyServiceHandler) FailOrderItem(context.Context, *connect.Request[v1.FailOrderItemRequest]) (*connect.Response[v1.FailOrderItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.FailOrderItem is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) MarkOrderDelivered(context.Context, *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.MarkOrderDelivered is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {

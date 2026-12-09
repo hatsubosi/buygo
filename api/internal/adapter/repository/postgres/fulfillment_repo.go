@@ -329,6 +329,79 @@ func (r *GroupBuyRepository) FailOrderItem(ctx context.Context, itemID string, n
 	return stored, gb, nil
 }
 
+// MarkDelivered hands items of one order over; see groupbuy.Repository.
+func (r *GroupBuyRepository) MarkDelivered(ctx context.Context, orderID string, itemIDs []string,
+	check func(gb *groupbuy.GroupBuy) error,
+) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
+	var stored *groupbuy.Order
+	var gb *groupbuy.GroupBuy
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var gbIDs []string
+		if err := tx.Raw(`SELECT group_buy_id FROM orders WHERE id = ?`, orderID).Scan(&gbIDs).Error; err != nil {
+			return err
+		}
+		if len(gbIDs) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR SHARE`, gbIDs[0]).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var err error
+		if gb, err = getGroupBuy(tx, gbIDs[0]); err != nil {
+			return err
+		}
+		if err := check(gb); err != nil {
+			return err
+		}
+		// The specs of every item of the order: an item that arrives while
+		// we wait must already be covered. Items never change spec.
+		var specIDs []string
+		if err := tx.Raw(`SELECT DISTINCT spec_id FROM order_items WHERE order_id = ?`, orderID).Scan(&specIDs).Error; err != nil {
+			return err
+		}
+		if len(specIDs) > 0 {
+			if err := tx.Raw(`SELECT id FROM product_specs WHERE id IN ? ORDER BY id FOR UPDATE`, specIDs).Scan(&locked).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Raw(`SELECT id FROM orders WHERE id = ? FOR UPDATE`, orderID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound // cancelled while waiting for the locks
+		}
+		// Read the items only now, under the locks.
+		o, err := getOrder(tx, orderID)
+		if err != nil {
+			return err
+		}
+		targets, err := groupbuy.PlanDelivery(o, itemIDs)
+		if err != nil {
+			return err
+		}
+		for _, it := range targets {
+			res := tx.Exec(`UPDATE order_items SET status = 'delivered' WHERE id = ? AND order_id = ? AND status = ?`,
+				it.ID, orderID, string(it.Status))
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return conflict()
+			}
+		}
+		stored, err = getOrder(tx, orderID)
+		return err
+	})
+	if err != nil {
+		return nil, nil, txError(err)
+	}
+	return stored, gb, nil
+}
+
 // loadUsers fills users (keyed by ID) with the users stored under those IDs.
 func loadUsers(tx *gorm.DB, users map[string]*user.User) error {
 	if len(users) == 0 {

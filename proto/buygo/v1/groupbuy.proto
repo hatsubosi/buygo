@@ -216,6 +216,17 @@ service GroupBuyService {
   // Access: Authenticated (order owner)
   rpc DeleteMyPayment(DeleteMyPaymentRequest) returns (DeleteMyPaymentResponse);
 
+  // --- Orders, manager side ---
+
+  // ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
+  // Access: Authenticated (creator or manager)
+  rpc ListGroupBuyOrders(ListGroupBuyOrdersRequest) returns (ListGroupBuyOrdersResponse);
+
+  // GetOrder returns one order in full for the manager screens.
+  // Access: Authenticated (creator or manager)
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+
+
   // --- Fulfillment ---
 
   // GetSpecSummary returns, for every spec, the quantity in each item status.
@@ -240,6 +251,12 @@ service GroupBuyService {
   // FailOrderItem marks one order item, or part of it, as failed.
   // Access: Authenticated (creator or manager)
   rpc FailOrderItem(FailOrderItemRequest) returns (FailOrderItemResponse);
+
+  // MarkOrderDelivered hands goods to one member: marks items of one order as delivered.
+  // By default all items that arrived domestically. Listing earlier items (ORDERED or later)
+  // is the overseas handover (IT-16): managers only, nothing extra is recorded on the order.
+  // Access: Authenticated (creator or manager)
+  rpc MarkOrderDelivered(MarkOrderDeliveredRequest) returns (MarkOrderDeliveredResponse);
 
   // --- Templates ---
 
@@ -784,6 +801,48 @@ message DeleteMyPaymentResponse {
   Order order = 1;
 }
 
+// ───────────── Manager-side order messages ─────────────
+
+enum OrderFilter {
+  ORDER_FILTER_UNSPECIFIED = 0;
+  // Has items arrived domestically and not delivered.
+  ORDER_FILTER_DELIVERABLE = 1;
+  // Payment status is unpaid or partial.
+  ORDER_FILTER_NOT_FULLY_PAID = 2;
+  ORDER_FILTER_NO_PICKUP_CHOSEN = 3;
+  // Store pickup via external link, not yet reported as filled in.
+  ORDER_FILTER_STORE_SYSTEM_PENDING = 4;
+  // Has a pending payment record.
+  ORDER_FILTER_PAYMENT_PENDING = 5;
+  // Payment status is overpaid (shown as 應退).
+  ORDER_FILTER_OVERPAID = 6;
+}
+
+message ListGroupBuyOrdersRequest {
+  string group_buy_id = 1;
+  Page page = 2;
+  OrderFilter filter = 3;
+  // Matches member display name or contact handle.
+  string query = 4;
+}
+
+message ListGroupBuyOrdersResponse {
+  // Oldest created first, ties by id.
+  repeated Order orders = 1;
+  PageInfo page_info = 2;
+  // Row counts per filter for the filter chips, keyed by OrderFilter number; key 0 is "all".
+  // Every filter has a key. Counts cover the whole group buy, ignoring query and paging.
+  map<int32, int32> filter_counts = 3;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message GetOrderResponse {
+  Order order = 1;
+}
+
 // --- Fulfillment messages ---
 
 message StatusQuantity {
@@ -887,6 +946,17 @@ message FailOrderItemRequest {
 }
 
 message FailOrderItemResponse {
+  Order order = 1;
+}
+
+message MarkOrderDeliveredRequest {
+  string order_id = 1;
+  // Empty means every item of this order in ARRIVED_DOMESTIC.
+  // Listed items must be ORDERED or later and not delivered or failed.
+  repeated string order_item_ids = 2;
+}
+
+message MarkOrderDeliveredResponse {
   Order order = 1;
 }
 
