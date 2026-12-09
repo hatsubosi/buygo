@@ -6,7 +6,8 @@
   flex-direction: column;
   gap: 14px;
   box-sizing: border-box;
-  max-width: var(--page-max);
+  /* Phone-only canvas: one centred column on a computer (stage-4.md). */
+  max-width: 640px;
   margin: 0 auto;
   padding: 0 10px 24px;
 }
@@ -36,11 +37,6 @@
   grid-template-columns: 1fr;
   gap: 12px;
   align-items: start;
-}
-@media (min-width: 900px) {
-  .cards {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 .card {
   overflow: hidden;

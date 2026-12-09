@@ -88,7 +88,7 @@
             </p>
           } @else {
             <div class="table-wrap">
-              <table class="table" data-testid="costs-table">
+              <table class="table ui-card-table" data-testid="costs-table">
                 <thead>
                   <tr>
                     <th scope="col">名稱</th>
@@ -108,8 +108,8 @@
                           <span class="sub">{{ r.kind }}</span>
                         }
                       </th>
-                      <td class="num">{{ r.amount }}</td>
-                      <td>
+                      <td class="num" data-label="金額">{{ r.amount }}</td>
+                      <td data-label="向成員分攤">
                         <label class="switch">
                           <input
                             type="checkbox"
@@ -121,7 +121,7 @@
                           {{ r.cost.shared ? '分攤' : '不分攤' }}
                         </label>
                       </td>
-                      <td>
+                      <td data-label="分攤方式">
                         @if (r.cost.shared) {
                           <select
                             class="split"
@@ -140,7 +140,7 @@
                           <span class="muted">—</span>
                         }
                       </td>
-                      <td>
+                      <td data-label="狀態">
                         @if (r.view.tone) {
                           <ui-tag [tone]="r.view.tone">{{ r.view.label }}</ui-tag>
                         } @else {

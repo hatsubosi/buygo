@@ -56,8 +56,9 @@ export interface RepriceDialogData {
           </div>
         </div>
         @if (lines().length > 0) {
-          <div class="table-wrap">
-            <table class="table" data-testid="reprice-table">
+          <!-- A scrolling region must take keyboard focus (axe scrollable-region-focusable). -->
+          <div class="table-wrap" tabindex="0" role="region" aria-label="每個人的變化">
+            <table class="table ui-card-table" data-testid="reprice-table">
               <thead>
                 <tr>
                   <th scope="col">成員</th>
@@ -72,16 +73,20 @@ export interface RepriceDialogData {
                 @for (l of lines(); track l.orderId) {
                   <tr>
                     <th scope="row">{{ l.name }}</th>
-                    <td class="num muted">{{ l.oldPayable }}</td>
-                    <td class="num">{{ l.change }}</td>
-                    <td class="num strong">{{ l.newPayable }}</td>
-                    <td class="num">
+                    <td class="num muted" data-label="原應付">{{ l.oldPayable }}</td>
+                    <td class="num" data-label="商品金額變動">{{ l.change }}</td>
+                    <td class="num strong" data-label="新應付">{{ l.newPayable }}</td>
+                    <td class="num" data-label="已確認的付款">
                       {{ l.confirmed }}
                       @if (l.pending) {
                         <span class="sub">{{ l.pending }}</span>
                       }
                     </td>
-                    <td class="num strong" [class]="'diff--' + l.difference.tone">
+                    <td
+                      class="num strong"
+                      [class]="'diff--' + l.difference.tone"
+                      data-label="新的差額"
+                    >
                       {{ l.difference.label }}
                     </td>
                   </tr>
@@ -140,6 +145,17 @@ export interface RepriceDialogData {
       overflow-x: auto;
       border: 1px solid var(--line);
       border-radius: var(--radius-card);
+    }
+    .table-wrap:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    /* Below 768 the rows are cards (ui-card-table); no frame around them. */
+    @media (max-width: 767px) {
+      .table-wrap {
+        overflow: visible;
+        border: 0;
+      }
     }
     .table {
       width: 100%;

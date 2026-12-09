@@ -502,6 +502,8 @@ func TestRule_AZ01_ForeignIdsRejected_Costs(t *testing.T) {
 	db := newShop(t).db
 	sh := newShopIn(t, db, "az-shop")
 	c := sh.addCost(t, costInput("100", groupbuy.SplitPerHead))
+	// An order, so that a confirmation that got through would write shares.
+	sh.buyerOrder(t, want(sh.s, 1))
 
 	// A draft of another organizer: invisible, so NotFound.
 	other := newShopIn(t, db, "az-other")
@@ -509,6 +511,7 @@ func TestRule_AZ01_ForeignIdsRejected_Costs(t *testing.T) {
 	other.setStatus(t, "draft")
 	// A member who can see the open group buy but does not manage it.
 	_, member := sh.buyer(t)
+	before, otherBefore := sh.costState(t), other.costState(t)
 
 	calls := map[string]func(ctx context.Context, id string) error{
 		"UpdateCost": func(ctx context.Context, id string) error {
@@ -540,6 +543,23 @@ func TestRule_AZ01_ForeignIdsRejected_Costs(t *testing.T) {
 	_, err = sh.svc.AddCost(sh.orgCtx, other.gb.ID, costInput("1", groupbuy.SplitPerHead))
 	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 	assert.Len(t, other.costRows(t), 1, "nothing written to the other group buy")
+	assert.Equal(t, otherBefore, other.costState(t), "the other group buy's costs and shares are unchanged")
+	assert.Equal(t, before, sh.costState(t), "refused callers changed nothing")
+}
+
+// costState is every cost of the group buy with its amount, sharing,
+// confirmation and number of shares, to compare before and after.
+func (sh *shop) costState(t *testing.T) string {
+	t.Helper()
+	var s string
+	require.NoError(t, sh.db.Raw(`
+		SELECT coalesce(string_agg(
+			c.id::text || '|' || c.amount::text || '|' || c.shared::text || '|' || c.split_method || '|' ||
+			(c.share_confirmed_at IS NOT NULL)::text || '|' ||
+			(SELECT count(*) FROM cost_shares s WHERE s.cost_id = c.id)::text,
+			',' ORDER BY c.id), '')
+		FROM group_buy_costs c WHERE c.group_buy_id = ?`, sh.gb.ID).Scan(&s).Error)
+	return s
 }
 
 func (sh *shop) costRows(t *testing.T) []string {

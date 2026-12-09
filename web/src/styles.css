@@ -12,6 +12,7 @@
 
 @import './styles/base.css' layer(base);
 @import './styles/legacy.css';
+@import './styles/card-table.css' layer(components);
 
 /* Utility names for the design variables in tokens.css (bg-surface,
    rounded-card, max-w-page, …). `inline` makes each utility use the token

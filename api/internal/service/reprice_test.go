@@ -239,8 +239,14 @@ func TestRule_AZ01_ForeignIdsRejected_RepriceAndProfit(t *testing.T) {
 	db := newShop(t).db
 	sh := newShopIn(t, db, "az-shop")
 	other := newShopIn(t, db, "az-other")
+	// Both have an order whose prices a re-pricing that got through would change.
+	for _, s := range []*shop{sh, other} {
+		s.buyerOrder(t, want(s.s, 2))
+		s.setPriceFinal(t, s.s, 30)
+	}
 	other.setStatus(t, "draft")
 	_, member := sh.buyer(t)
+	before, otherBefore := sh.itemPrices(t), other.itemPrices(t)
 
 	calls := map[string]func(ctx context.Context, id string) error{
 		"RepriceOrders dry run": func(ctx context.Context, id string) error {
@@ -262,6 +268,19 @@ func TestRule_AZ01_ForeignIdsRejected_RepriceAndProfit(t *testing.T) {
 		assert.ErrorIs(t, call(member, sh.gb.ID), domainerr.ErrPermissionDenied, "%s: a member (CO-09)", name)
 		assert.ErrorIs(t, call(context.Background(), sh.gb.ID), domainerr.ErrUnauthorized, "%s: logged out", name)
 	}
+	assert.Equal(t, otherBefore, other.itemPrices(t), "the other group buy's prices are unchanged")
+	assert.Equal(t, before, sh.itemPrices(t), "refused callers changed no price")
+}
+
+// itemPrices is every order item of the group buy with its unit price and
+// status, to compare before and after.
+func (sh *shop) itemPrices(t *testing.T) string {
+	t.Helper()
+	var s string
+	require.NoError(t, sh.db.Raw(`
+		SELECT coalesce(string_agg(i.id::text || '|' || coalesce(i.unit_price::text, '-') || '|' || i.status, ',' ORDER BY i.id), '')
+		FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.group_buy_id = ?`, sh.gb.ID).Scan(&s).Error)
+	return s
 }
 
 // Applying locks every spec, then every order of the group buy before it
