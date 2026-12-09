@@ -70,6 +70,18 @@ const (
 	// EventServiceAddEventManagersFromFavoritesProcedure is the fully-qualified name of the
 	// EventService's AddEventManagersFromFavorites RPC.
 	EventServiceAddEventManagersFromFavoritesProcedure = "/buygo.v1.EventService/AddEventManagersFromFavorites"
+	// EventServiceSaveMyRegistrationProcedure is the fully-qualified name of the EventService's
+	// SaveMyRegistration RPC.
+	EventServiceSaveMyRegistrationProcedure = "/buygo.v1.EventService/SaveMyRegistration"
+	// EventServiceGetMyEventRegistrationProcedure is the fully-qualified name of the EventService's
+	// GetMyEventRegistration RPC.
+	EventServiceGetMyEventRegistrationProcedure = "/buygo.v1.EventService/GetMyEventRegistration"
+	// EventServiceGetMyRegistrationsProcedure is the fully-qualified name of the EventService's
+	// GetMyRegistrations RPC.
+	EventServiceGetMyRegistrationsProcedure = "/buygo.v1.EventService/GetMyRegistrations"
+	// EventServiceCancelRegistrationProcedure is the fully-qualified name of the EventService's
+	// CancelRegistration RPC.
+	EventServiceCancelRegistrationProcedure = "/buygo.v1.EventService/CancelRegistration"
 )
 
 // EventServiceClient is a client for the buygo.v1.EventService service.
@@ -121,6 +133,21 @@ type EventServiceClient interface {
 	// managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
 	// Access: Authenticated (creator)
 	AddEventManagersFromFavorites(context.Context, *connect.Request[v1.AddEventManagersFromFavoritesRequest]) (*connect.Response[v1.AddEventManagersFromFavoritesResponse], error)
+	// SaveMyRegistration creates or changes the caller's single registration for an event.
+	// Send the complete list of items wanted; items not listed are dropped.
+	// Access: Authenticated
+	SaveMyRegistration(context.Context, *connect.Request[v1.SaveMyRegistrationRequest]) (*connect.Response[v1.SaveMyRegistrationResponse], error)
+	// GetMyEventRegistration returns the caller's registration for one event, if any.
+	// Access: Authenticated
+	GetMyEventRegistration(context.Context, *connect.Request[v1.GetMyEventRegistrationRequest]) (*connect.Response[v1.GetMyEventRegistrationResponse], error)
+	// GetMyRegistrations lists the caller's registrations across events.
+	// Access: Authenticated
+	GetMyRegistrations(context.Context, *connect.Request[v1.GetMyRegistrationsRequest]) (*connect.Response[v1.GetMyRegistrationsResponse], error)
+	// CancelRegistration removes the caller's registration. Allowed only while the event is
+	// open, modification is allowed and no payment record is confirmed.
+	// Access: Authenticated (registrant)
+	// Also refused while any seat has arrived (BELOW_ATTENDED).
+	CancelRegistration(context.Context, *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buygo.v1.EventService service. By default, it
@@ -212,6 +239,30 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("AddEventManagersFromFavorites")),
 			connect.WithClientOptions(opts...),
 		),
+		saveMyRegistration: connect.NewClient[v1.SaveMyRegistrationRequest, v1.SaveMyRegistrationResponse](
+			httpClient,
+			baseURL+EventServiceSaveMyRegistrationProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("SaveMyRegistration")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyEventRegistration: connect.NewClient[v1.GetMyEventRegistrationRequest, v1.GetMyEventRegistrationResponse](
+			httpClient,
+			baseURL+EventServiceGetMyEventRegistrationProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("GetMyEventRegistration")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyRegistrations: connect.NewClient[v1.GetMyRegistrationsRequest, v1.GetMyRegistrationsResponse](
+			httpClient,
+			baseURL+EventServiceGetMyRegistrationsProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("GetMyRegistrations")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelRegistration: connect.NewClient[v1.CancelRegistrationRequest, v1.CancelRegistrationResponse](
+			httpClient,
+			baseURL+EventServiceCancelRegistrationProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("CancelRegistration")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -230,6 +281,10 @@ type eventServiceClient struct {
 	revokeEventManagerInvite      *connect.Client[v1.RevokeEventManagerInviteRequest, v1.RevokeEventManagerInviteResponse]
 	removeEventManager            *connect.Client[v1.RemoveEventManagerRequest, v1.RemoveEventManagerResponse]
 	addEventManagersFromFavorites *connect.Client[v1.AddEventManagersFromFavoritesRequest, v1.AddEventManagersFromFavoritesResponse]
+	saveMyRegistration            *connect.Client[v1.SaveMyRegistrationRequest, v1.SaveMyRegistrationResponse]
+	getMyEventRegistration        *connect.Client[v1.GetMyEventRegistrationRequest, v1.GetMyEventRegistrationResponse]
+	getMyRegistrations            *connect.Client[v1.GetMyRegistrationsRequest, v1.GetMyRegistrationsResponse]
+	cancelRegistration            *connect.Client[v1.CancelRegistrationRequest, v1.CancelRegistrationResponse]
 }
 
 // CreateEvent calls buygo.v1.EventService.CreateEvent.
@@ -297,6 +352,26 @@ func (c *eventServiceClient) AddEventManagersFromFavorites(ctx context.Context, 
 	return c.addEventManagersFromFavorites.CallUnary(ctx, req)
 }
 
+// SaveMyRegistration calls buygo.v1.EventService.SaveMyRegistration.
+func (c *eventServiceClient) SaveMyRegistration(ctx context.Context, req *connect.Request[v1.SaveMyRegistrationRequest]) (*connect.Response[v1.SaveMyRegistrationResponse], error) {
+	return c.saveMyRegistration.CallUnary(ctx, req)
+}
+
+// GetMyEventRegistration calls buygo.v1.EventService.GetMyEventRegistration.
+func (c *eventServiceClient) GetMyEventRegistration(ctx context.Context, req *connect.Request[v1.GetMyEventRegistrationRequest]) (*connect.Response[v1.GetMyEventRegistrationResponse], error) {
+	return c.getMyEventRegistration.CallUnary(ctx, req)
+}
+
+// GetMyRegistrations calls buygo.v1.EventService.GetMyRegistrations.
+func (c *eventServiceClient) GetMyRegistrations(ctx context.Context, req *connect.Request[v1.GetMyRegistrationsRequest]) (*connect.Response[v1.GetMyRegistrationsResponse], error) {
+	return c.getMyRegistrations.CallUnary(ctx, req)
+}
+
+// CancelRegistration calls buygo.v1.EventService.CancelRegistration.
+func (c *eventServiceClient) CancelRegistration(ctx context.Context, req *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error) {
+	return c.cancelRegistration.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buygo.v1.EventService service.
 type EventServiceHandler interface {
 	// CreateEvent creates a draft event.
@@ -346,6 +421,21 @@ type EventServiceHandler interface {
 	// managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
 	// Access: Authenticated (creator)
 	AddEventManagersFromFavorites(context.Context, *connect.Request[v1.AddEventManagersFromFavoritesRequest]) (*connect.Response[v1.AddEventManagersFromFavoritesResponse], error)
+	// SaveMyRegistration creates or changes the caller's single registration for an event.
+	// Send the complete list of items wanted; items not listed are dropped.
+	// Access: Authenticated
+	SaveMyRegistration(context.Context, *connect.Request[v1.SaveMyRegistrationRequest]) (*connect.Response[v1.SaveMyRegistrationResponse], error)
+	// GetMyEventRegistration returns the caller's registration for one event, if any.
+	// Access: Authenticated
+	GetMyEventRegistration(context.Context, *connect.Request[v1.GetMyEventRegistrationRequest]) (*connect.Response[v1.GetMyEventRegistrationResponse], error)
+	// GetMyRegistrations lists the caller's registrations across events.
+	// Access: Authenticated
+	GetMyRegistrations(context.Context, *connect.Request[v1.GetMyRegistrationsRequest]) (*connect.Response[v1.GetMyRegistrationsResponse], error)
+	// CancelRegistration removes the caller's registration. Allowed only while the event is
+	// open, modification is allowed and no payment record is confirmed.
+	// Access: Authenticated (registrant)
+	// Also refused while any seat has arrived (BELOW_ATTENDED).
+	CancelRegistration(context.Context, *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -433,6 +523,30 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("AddEventManagersFromFavorites")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceSaveMyRegistrationHandler := connect.NewUnaryHandler(
+		EventServiceSaveMyRegistrationProcedure,
+		svc.SaveMyRegistration,
+		connect.WithSchema(eventServiceMethods.ByName("SaveMyRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceGetMyEventRegistrationHandler := connect.NewUnaryHandler(
+		EventServiceGetMyEventRegistrationProcedure,
+		svc.GetMyEventRegistration,
+		connect.WithSchema(eventServiceMethods.ByName("GetMyEventRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceGetMyRegistrationsHandler := connect.NewUnaryHandler(
+		EventServiceGetMyRegistrationsProcedure,
+		svc.GetMyRegistrations,
+		connect.WithSchema(eventServiceMethods.ByName("GetMyRegistrations")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceCancelRegistrationHandler := connect.NewUnaryHandler(
+		EventServiceCancelRegistrationProcedure,
+		svc.CancelRegistration,
+		connect.WithSchema(eventServiceMethods.ByName("CancelRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buygo.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceCreateEventProcedure:
@@ -461,6 +575,14 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceRemoveEventManagerHandler.ServeHTTP(w, r)
 		case EventServiceAddEventManagersFromFavoritesProcedure:
 			eventServiceAddEventManagersFromFavoritesHandler.ServeHTTP(w, r)
+		case EventServiceSaveMyRegistrationProcedure:
+			eventServiceSaveMyRegistrationHandler.ServeHTTP(w, r)
+		case EventServiceGetMyEventRegistrationProcedure:
+			eventServiceGetMyEventRegistrationHandler.ServeHTTP(w, r)
+		case EventServiceGetMyRegistrationsProcedure:
+			eventServiceGetMyRegistrationsHandler.ServeHTTP(w, r)
+		case EventServiceCancelRegistrationProcedure:
+			eventServiceCancelRegistrationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -520,4 +642,20 @@ func (UnimplementedEventServiceHandler) RemoveEventManager(context.Context, *con
 
 func (UnimplementedEventServiceHandler) AddEventManagersFromFavorites(context.Context, *connect.Request[v1.AddEventManagersFromFavoritesRequest]) (*connect.Response[v1.AddEventManagersFromFavoritesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.AddEventManagersFromFavorites is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) SaveMyRegistration(context.Context, *connect.Request[v1.SaveMyRegistrationRequest]) (*connect.Response[v1.SaveMyRegistrationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.SaveMyRegistration is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) GetMyEventRegistration(context.Context, *connect.Request[v1.GetMyEventRegistrationRequest]) (*connect.Response[v1.GetMyEventRegistrationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.GetMyEventRegistration is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) GetMyRegistrations(context.Context, *connect.Request[v1.GetMyRegistrationsRequest]) (*connect.Response[v1.GetMyRegistrationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.GetMyRegistrations is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) CancelRegistration(context.Context, *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.CancelRegistration is not implemented"))
 }

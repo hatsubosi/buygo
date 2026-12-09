@@ -709,3 +709,11 @@ func TestEventLists(t *testing.T) {
 	_, _, err = e.events.ListManagerEvents(context.Background(), false, 0, 0)
 	require.ErrorIs(t, err, service.ErrUnauthorized)
 }
+
+func TestEventDiscountRulesOnePerCount(t *testing.T) {
+	e := newEvEnv(t)
+	_, err := e.events.CreateEvent(e.orgCtx, withEvent(func(in *service.EventInput) {
+		in.Discounts = []service.EventDiscountInput{{MinDistinctItems: 2, DiscountAmount: 100}, {MinDistinctItems: 2, DiscountAmount: 150}}
+	}))
+	assert.ErrorIs(t, err, service.ErrInvalidArgument)
+}

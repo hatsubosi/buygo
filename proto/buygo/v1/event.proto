@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
-// EventService manages events and their items, discounts and managers.
+// EventService manages events, their items, discounts, managers and registrations.
 // Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
 service EventService {
   // --- Event ---
@@ -73,6 +73,27 @@ service EventService {
   // managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
   // Access: Authenticated (creator)
   rpc AddEventManagersFromFavorites(AddEventManagersFromFavoritesRequest) returns (AddEventManagersFromFavoritesResponse);
+
+  // --- My registration ---
+
+  // SaveMyRegistration creates or changes the caller's single registration for an event.
+  // Send the complete list of items wanted; items not listed are dropped.
+  // Access: Authenticated
+  rpc SaveMyRegistration(SaveMyRegistrationRequest) returns (SaveMyRegistrationResponse);
+
+  // GetMyEventRegistration returns the caller's registration for one event, if any.
+  // Access: Authenticated
+  rpc GetMyEventRegistration(GetMyEventRegistrationRequest) returns (GetMyEventRegistrationResponse);
+
+  // GetMyRegistrations lists the caller's registrations across events.
+  // Access: Authenticated
+  rpc GetMyRegistrations(GetMyRegistrationsRequest) returns (GetMyRegistrationsResponse);
+
+  // CancelRegistration removes the caller's registration. Allowed only while the event is
+  // open, modification is allowed and no payment record is confirmed.
+  // Access: Authenticated (registrant)
+  // Also refused while any seat has arrived (BELOW_ATTENDED).
+  rpc CancelRegistration(CancelRegistrationRequest) returns (CancelRegistrationResponse);
 }
 
 // ───────────── Event messages ─────────────
@@ -286,3 +307,90 @@ message AddEventManagersFromFavoritesResponse {
   // All managers after the change.
   repeated UserRef managers = 1;
 }
+
+// ───────────── Registration messages ─────────────
+
+message RegistrationItem {
+  string event_item_id = 1;
+  string item_name = 2;
+  int32 quantity = 3;
+  // Price pinned when the item was first added.
+  int64 unit_price = 4;
+  // Seats that have arrived, 0 to quantity. Set by managers only.
+  int32 attended_quantity = 5;
+  // When attendance was last recorded. Unset if never.
+  google.protobuf.Timestamp attended_at = 6;
+  // Who last recorded it. Filled only in manager-side responses.
+  UserRef attended_by = 7;
+}
+
+message Registration {
+  string id = 1;
+  string event_id = 2;
+  string event_title = 3;
+  UserRef user = 4;
+  Contact contact = 5;
+  repeated RegistrationItem items = 6;
+  int64 subtotal = 7;
+  // Multi-item discount, computed with the rules in force when this registration was last
+  // saved and stored with it.
+  int64 discount = 8;
+  repeated Payment payments = 9;
+  PaymentSummary summary = 10;
+  google.protobuf.Timestamp notice_agreed_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  // Hints for the member screen. Exact conditions: algorithms A-18.
+  // The event is effectively open and allows registrants to modify.
+  bool can_modify = 13;
+  // can_modify, no payment record is confirmed and no seat has arrived.
+  bool can_cancel = 14;
+  // Check-in code for the QR the registrant shows at the door. Filled only by the RPCs that
+  // only the registrant can call (SaveMyRegistration, GetMyEventRegistration,
+  // GetMyRegistrations and the three ...MyRegistrationPayment RPCs); empty in every
+  // manager-side response, even when the caller is the registrant.
+  string checkin_code = 15;
+}
+
+message RegistrationItemInput {
+  string event_item_id = 1;
+  int32 quantity = 2;
+}
+
+message SaveMyRegistrationRequest {
+  string event_id = 1;
+  // The complete list. An empty list cancels an existing registration; on a first
+  // registration it is rejected.
+  repeated RegistrationItemInput items = 2;
+  Contact contact = 3;
+  // Required while the event has a notice and this registration has no agreement time yet.
+  bool notice_agreed = 4;
+}
+
+message SaveMyRegistrationResponse {
+  // Unset when the registration was cancelled.
+  Registration registration = 1;
+  bool cancelled = 2;
+}
+
+message GetMyEventRegistrationRequest {
+  string event_id = 1;
+}
+
+message GetMyEventRegistrationResponse {
+  Registration registration = 1;
+}
+
+message GetMyRegistrationsRequest {
+  Page page = 1;
+}
+
+message GetMyRegistrationsResponse {
+  repeated Registration registrations = 1;
+  PageInfo page_info = 2;
+}
+
+message CancelRegistrationRequest {
+  string registration_id = 1;
+}
+
+message CancelRegistrationResponse {}

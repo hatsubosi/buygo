@@ -24,6 +24,8 @@
 - [buygo/v1/event.proto](#buygo_v1_event-proto)
     - [AddEventManagersFromFavoritesRequest](#buygo-v1-AddEventManagersFromFavoritesRequest)
     - [AddEventManagersFromFavoritesResponse](#buygo-v1-AddEventManagersFromFavoritesResponse)
+    - [CancelRegistrationRequest](#buygo-v1-CancelRegistrationRequest)
+    - [CancelRegistrationResponse](#buygo-v1-CancelRegistrationResponse)
     - [CreateEventManagerInviteRequest](#buygo-v1-CreateEventManagerInviteRequest)
     - [CreateEventManagerInviteResponse](#buygo-v1-CreateEventManagerInviteResponse)
     - [CreateEventRequest](#buygo-v1-CreateEventRequest)
@@ -37,6 +39,10 @@
     - [EventSettings](#buygo-v1-EventSettings)
     - [GetEventRequest](#buygo-v1-GetEventRequest)
     - [GetEventResponse](#buygo-v1-GetEventResponse)
+    - [GetMyEventRegistrationRequest](#buygo-v1-GetMyEventRegistrationRequest)
+    - [GetMyEventRegistrationResponse](#buygo-v1-GetMyEventRegistrationResponse)
+    - [GetMyRegistrationsRequest](#buygo-v1-GetMyRegistrationsRequest)
+    - [GetMyRegistrationsResponse](#buygo-v1-GetMyRegistrationsResponse)
     - [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest)
     - [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse)
     - [ListEventsRequest](#buygo-v1-ListEventsRequest)
@@ -44,10 +50,15 @@
     - [ListManagerEventsRequest](#buygo-v1-ListManagerEventsRequest)
     - [ListManagerEventsResponse](#buygo-v1-ListManagerEventsResponse)
     - [ManagerEvent](#buygo-v1-ManagerEvent)
+    - [Registration](#buygo-v1-Registration)
+    - [RegistrationItem](#buygo-v1-RegistrationItem)
+    - [RegistrationItemInput](#buygo-v1-RegistrationItemInput)
     - [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest)
     - [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse)
     - [RevokeEventManagerInviteRequest](#buygo-v1-RevokeEventManagerInviteRequest)
     - [RevokeEventManagerInviteResponse](#buygo-v1-RevokeEventManagerInviteResponse)
+    - [SaveMyRegistrationRequest](#buygo-v1-SaveMyRegistrationRequest)
+    - [SaveMyRegistrationResponse](#buygo-v1-SaveMyRegistrationResponse)
     - [TransferEventRequest](#buygo-v1-TransferEventRequest)
     - [TransferEventResponse](#buygo-v1-TransferEventResponse)
     - [UpdateEventRequest](#buygo-v1-UpdateEventRequest)
@@ -581,6 +592,31 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-CancelRegistrationRequest"></a>
+
+### CancelRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CancelRegistrationResponse"></a>
+
+### CancelRegistrationResponse
+
+
+
+
+
+
+
 <a name="buygo-v1-CreateEventManagerInviteRequest"></a>
 
 ### CreateEventManagerInviteRequest
@@ -821,6 +857,67 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-GetMyEventRegistrationRequest"></a>
+
+### GetMyEventRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyEventRegistrationResponse"></a>
+
+### GetMyEventRegistrationResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyRegistrationsRequest"></a>
+
+### GetMyRegistrationsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyRegistrationsResponse"></a>
+
+### GetMyRegistrationsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registrations | [Registration](#buygo-v1-Registration) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-ListAllEventsRequest"></a>
 
 ### ListAllEventsRequest
@@ -934,6 +1031,72 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-Registration"></a>
+
+### Registration
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| event_id | [string](#string) |  |  |
+| event_title | [string](#string) |  |  |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
+| contact | [Contact](#buygo-v1-Contact) |  |  |
+| items | [RegistrationItem](#buygo-v1-RegistrationItem) | repeated |  |
+| subtotal | [int64](#int64) |  |  |
+| discount | [int64](#int64) |  | Multi-item discount, computed with the rules in force when this registration was last saved and stored with it. |
+| payments | [Payment](#buygo-v1-Payment) | repeated |  |
+| summary | [PaymentSummary](#buygo-v1-PaymentSummary) |  |  |
+| notice_agreed_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| can_modify | [bool](#bool) |  | Hints for the member screen. Exact conditions: algorithms A-18. The event is effectively open and allows registrants to modify. |
+| can_cancel | [bool](#bool) |  | can_modify, no payment record is confirmed and no seat has arrived. |
+| checkin_code | [string](#string) |  | Check-in code for the QR the registrant shows at the door. Filled only by the RPCs that only the registrant can call (SaveMyRegistration, GetMyEventRegistration, GetMyRegistrations and the three ...MyRegistrationPayment RPCs); empty in every manager-side response, even when the caller is the registrant. |
+
+
+
+
+
+
+<a name="buygo-v1-RegistrationItem"></a>
+
+### RegistrationItem
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_item_id | [string](#string) |  |  |
+| item_name | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
+| unit_price | [int64](#int64) |  | Price pinned when the item was first added. |
+| attended_quantity | [int32](#int32) |  | Seats that have arrived, 0 to quantity. Set by managers only. |
+| attended_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | When attendance was last recorded. Unset if never. |
+| attended_by | [UserRef](#buygo-v1-UserRef) |  | Who last recorded it. Filled only in manager-side responses. |
+
+
+
+
+
+
+<a name="buygo-v1-RegistrationItemInput"></a>
+
+### RegistrationItemInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_item_id | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-RemoveEventManagerRequest"></a>
 
 ### RemoveEventManagerRequest
@@ -979,6 +1142,40 @@ With several rules the largest applicable discount wins.
 
 ### RevokeEventManagerInviteResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-SaveMyRegistrationRequest"></a>
+
+### SaveMyRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| items | [RegistrationItemInput](#buygo-v1-RegistrationItemInput) | repeated | The complete list. An empty list cancels an existing registration; on a first registration it is rejected. |
+| contact | [Contact](#buygo-v1-Contact) |  |  |
+| notice_agreed | [bool](#bool) |  | Required while the event has a notice and this registration has no agreement time yet. |
+
+
+
+
+
+
+<a name="buygo-v1-SaveMyRegistrationResponse"></a>
+
+### SaveMyRegistrationResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  | Unset when the registration was cancelled. |
+| cancelled | [bool](#bool) |  |  |
 
 
 
@@ -1093,7 +1290,7 @@ With several rules the largest applicable discount wins.
 <a name="buygo-v1-EventService"></a>
 
 ### EventService
-EventService manages events and their items, discounts and managers.
+EventService manages events, their items, discounts, managers and registrations.
 Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
 
 --- Event ---
@@ -1113,6 +1310,10 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | RevokeEventManagerInvite | [RevokeEventManagerInviteRequest](#buygo-v1-RevokeEventManagerInviteRequest) | [RevokeEventManagerInviteResponse](#buygo-v1-RevokeEventManagerInviteResponse) | RevokeEventManagerInvite makes an invite link unusable. The invite must belong to an event. Access: Authenticated (creator) |
 | RemoveEventManager | [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest) | [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse) | RemoveEventManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
 | AddEventManagersFromFavorites | [AddEventManagersFromFavoritesRequest](#buygo-v1-AddEventManagersFromFavoritesRequest) | [AddEventManagersFromFavoritesResponse](#buygo-v1-AddEventManagersFromFavoritesResponse) | AddEventManagersFromFavorites makes users from the caller&#39;s favourite-manager list managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites. Access: Authenticated (creator) |
+| SaveMyRegistration | [SaveMyRegistrationRequest](#buygo-v1-SaveMyRegistrationRequest) | [SaveMyRegistrationResponse](#buygo-v1-SaveMyRegistrationResponse) | SaveMyRegistration creates or changes the caller&#39;s single registration for an event. Send the complete list of items wanted; items not listed are dropped. Access: Authenticated |
+| GetMyEventRegistration | [GetMyEventRegistrationRequest](#buygo-v1-GetMyEventRegistrationRequest) | [GetMyEventRegistrationResponse](#buygo-v1-GetMyEventRegistrationResponse) | GetMyEventRegistration returns the caller&#39;s registration for one event, if any. Access: Authenticated |
+| GetMyRegistrations | [GetMyRegistrationsRequest](#buygo-v1-GetMyRegistrationsRequest) | [GetMyRegistrationsResponse](#buygo-v1-GetMyRegistrationsResponse) | GetMyRegistrations lists the caller&#39;s registrations across events. Access: Authenticated |
+| CancelRegistration | [CancelRegistrationRequest](#buygo-v1-CancelRegistrationRequest) | [CancelRegistrationResponse](#buygo-v1-CancelRegistrationResponse) | CancelRegistration removes the caller&#39;s registration. Allowed only while the event is open, modification is allowed and no payment record is confirmed. Access: Authenticated (registrant) Also refused while any seat has arrived (BELOW_ATTENDED). |
 
  
 

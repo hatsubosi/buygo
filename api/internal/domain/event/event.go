@@ -210,4 +210,32 @@ type Repository interface {
 	// ManagesAnything reports whether the user is the creator or a current
 	// manager of any group buy or event.
 	ManagesAnything(ctx context.Context, userID string) (bool, error)
+
+	// SaveRegistration runs a registration save (A-14) in one transaction:
+	// the event row FOR SHARE and loaded, then prepare, which returns the
+	// row to insert when there is none (nil: insert nothing); then the
+	// event items in itemIDs and those the registration has now, FOR
+	// UPDATE by ID (an ID in itemIDs that is not an item of the event is
+	// ErrNotFound); the insert with ON CONFLICT DO NOTHING; the
+	// registration FOR UPDATE, reloaded. When its items are no longer those
+	// read before locking, the transaction is run once more, and a second
+	// mismatch is Aborted. change then sets reg.Items (and the other
+	// fields) to what is to be stored, or returns remove to delete the
+	// registration; isNew is whether this save inserted it. With no
+	// registration and nothing inserted, change gets a nil registration
+	// and decides the error (nil is ErrNotFound). It returns the
+	// registration as stored (nil when removed) and the event.
+	SaveRegistration(ctx context.Context, eventID, userID string, itemIDs []string,
+		prepare func(ev *Event) (*Registration, error),
+		change func(tx RegistrationTx, ev *Event, items map[string]*LockedItem, reg *Registration, isNew bool) (remove bool, err error),
+	) (*Registration, *Event, error)
+	// GetUserRegistration returns userID's registration for the event, or
+	// nil, and the event (ErrNotFound when there is no event).
+	GetUserRegistration(ctx context.Context, eventID, userID string) (*Registration, *Event, error)
+	// ListUserRegistrations lists userID's registrations, newest first,
+	// then by ID, with their events by ID and the total.
+	ListUserRegistrations(ctx context.Context, userID string, limit, offset int) ([]*Registration, map[string]*Event, int, error)
+	// RegistrationOwner returns the event and user of a registration;
+	// ErrNotFound when there is none.
+	RegistrationOwner(ctx context.Context, registrationID string) (eventID, userID string, err error)
 }

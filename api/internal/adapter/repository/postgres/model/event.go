@@ -80,6 +80,40 @@ type RegistrationItem struct {
 	AttendedQuantity int32
 	AttendedAt       *time.Time
 	AttendedBy       *string
+	AttendedByUser   *User `gorm:"foreignKey:AttendedBy"`
+}
+
+// ToDomain converts the row with its preloaded items and user; payments
+// are added by the repository.
+func (m *Registration) ToDomain() *event.Registration {
+	r := &event.Registration{
+		ID: m.ID, EventID: m.EventID, UserID: m.UserID,
+		ContactPlatform: m.ContactPlatform, ContactHandle: m.ContactHandle, Note: deref(m.Note),
+		DiscountAmount: m.DiscountAmount, NoticeAgreedAt: m.NoticeAgreedAt, CheckinCode: m.CheckinCode,
+		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+	}
+	if m.User != nil {
+		r.User = m.User.ToDomain()
+	}
+	for _, it := range m.Items {
+		line := &event.RegistrationItem{EventItemID: it.EventItemID, Quantity: int(it.Quantity), UnitPrice: it.UnitPrice,
+			AttendedQuantity: int(it.AttendedQuantity), AttendedAt: it.AttendedAt}
+		if it.AttendedByUser != nil {
+			line.AttendedBy = it.AttendedByUser.ToDomain()
+		}
+		r.Items = append(r.Items, line)
+	}
+	return r
+}
+
+// FromDomainRegistration is the registrations row of r, without items.
+func FromDomainRegistration(r *event.Registration) *Registration {
+	return &Registration{
+		ID: r.ID, EventID: r.EventID, UserID: r.UserID,
+		ContactPlatform: r.ContactPlatform, ContactHandle: r.ContactHandle, Note: nonEmpty(r.Note),
+		DiscountAmount: r.DiscountAmount, NoticeAgreedAt: r.NoticeAgreedAt, CheckinCode: r.CheckinCode,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
 }
 
 // ToDomain converts the row with what was preloaded; registered quantities

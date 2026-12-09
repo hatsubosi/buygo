@@ -187,7 +187,12 @@ func parseEvent(in EventInput, create bool) (*event.Event, error) {
 			AllowMultiple: it.AllowMultiple, SortOrder: i,
 		})
 	}
+	seenMin := make(map[int]bool, len(in.Discounts))
 	for _, d := range in.Discounts {
+		if seenMin[d.MinDistinctItems] {
+			return nil, invalid("同一個項目數只能有一條優惠")
+		}
+		seenMin[d.MinDistinctItems] = true
 		if d.MinDistinctItems < 2 {
 			return nil, invalid("優惠至少要報 2 個不同的項目")
 		}

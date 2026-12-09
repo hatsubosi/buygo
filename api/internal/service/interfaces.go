@@ -90,6 +90,11 @@ type EventServiceInterface interface {
 	RevokeEventManagerInvite(ctx context.Context, inviteID string) error
 	RemoveEventManager(ctx context.Context, eventID, userID string) error
 	AddEventManagersFromFavorites(ctx context.Context, eventID string, userIDs []string) ([]*user.User, error)
+
+	SaveMyRegistration(ctx context.Context, in SaveMyRegistrationInput) (*RegistrationView, bool, error)
+	GetMyEventRegistration(ctx context.Context, eventID string) (*RegistrationView, error)
+	GetMyRegistrations(ctx context.Context, limit, offset int) ([]*RegistrationView, int, error)
+	CancelRegistration(ctx context.Context, registrationID string) error
 }
 
 // Compile-time interface compliance checks.

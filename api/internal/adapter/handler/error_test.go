@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -85,5 +87,24 @@ func TestMapError_WrappedErrors(t *testing.T) {
 			require.True(t, errors.As(err, &connectErr))
 			assert.Equal(t, tt.wantCode, connectErr.Code())
 		})
+	}
+}
+
+// A-17: the detail travels with the Connect error, an event item's ID in
+// event_item_id.
+func TestMapError_DetailCarriesEventItemID(t *testing.T) {
+	err := mapError(domainerr.WithDetail(domainerr.ErrResourceExhausted,
+		domainerr.Detail{Reason: domainerr.ReasonQuantityExceeded, EventItemID: "item-1", Remaining: 2}, "名額不足"))
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) || cerr.Code() != connect.CodeResourceExhausted || len(cerr.Details()) != 1 {
+		t.Fatalf("mapped = %v", err)
+	}
+	msg, derr := cerr.Details()[0].Value()
+	if derr != nil {
+		t.Fatal(derr)
+	}
+	d := msg.(*v1.ErrorDetail)
+	if d.Reason != domainerr.ReasonQuantityExceeded || d.EventItemId != "item-1" || d.SpecId != "" || d.Remaining != 2 {
+		t.Fatalf("detail = %v", d)
 	}
 }

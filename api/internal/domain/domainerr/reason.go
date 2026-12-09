@@ -13,6 +13,8 @@ const (
 	ReasonNotOpen             = "NOT_OPEN"              // ErrFailedPrecondition
 	ReasonHasConfirmedPayment = "HAS_CONFIRMED_PAYMENT" // ErrFailedPrecondition
 	ReasonHasConfirmedShare   = "HAS_CONFIRMED_SHARE"   // ErrFailedPrecondition
+	ReasonNotModifiable       = "NOT_MODIFIABLE"        // ErrFailedPrecondition
+	ReasonBelowAttended       = "BELOW_ATTENDED"        // ErrFailedPrecondition
 	ReasonNoticeRequired      = "NOTICE_REQUIRED"       // ErrInvalidArgument
 	ReasonPickupRequired      = "PICKUP_REQUIRED"       // ErrInvalidArgument
 	ReasonInviteUnusable      = "INVITE_UNUSABLE"       // ErrFailedPrecondition
@@ -25,6 +27,8 @@ type Detail struct {
 	Reason string
 	// SpecID is set when the error is about one spec.
 	SpecID string
+	// EventItemID is set when the error is about one event item.
+	EventItemID string
 	// Remaining is how many are still available, for QUANTITY_EXCEEDED.
 	Remaining int
 }

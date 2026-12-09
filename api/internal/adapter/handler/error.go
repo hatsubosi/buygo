@@ -19,9 +19,10 @@ func mapError(err error) error {
 	cerr := mapCode(err)
 	if detail, ok := domainerr.DetailOf(err); ok {
 		if d, derr := connect.NewErrorDetail(&v1.ErrorDetail{
-			Reason:    detail.Reason,
-			SpecId:    detail.SpecID,
-			Remaining: int32(detail.Remaining),
+			Reason:      detail.Reason,
+			SpecId:      detail.SpecID,
+			EventItemId: detail.EventItemID,
+			Remaining:   int32(detail.Remaining),
 		}); derr == nil {
 			cerr.AddDetail(d)
 		}

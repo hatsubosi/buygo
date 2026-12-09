@@ -76,6 +76,29 @@ type Summary struct {
 	Status     Status
 }
 
+// Charges is what an order or a registration owes before payments (A-5):
+// an order has goods, a shipping fee, cost shares and adjustments; a
+// registration has goods (its items) and a multi-item discount.
+type Charges struct {
+	Goods       int64
+	ShippingFee int64
+	CostShares  int64
+	Adjustments int64
+	Discount    int64
+}
+
+// Payable is goods + shipping fee + cost shares + adjustments - discount.
+func (c Charges) Payable() int64 {
+	return c.Goods + c.ShippingFee + c.CostShares + c.Adjustments - c.Discount
+}
+
+// Amounts is the one amount function of the system (A-5, A-6, PY-01), for
+// orders and registrations alike: the payment summary of what c makes
+// payable against the confirmed and pending totals.
+func Amounts(c Charges, confirmed, pending int64) Summary {
+	return Summarize(c.Payable(), confirmed, pending)
+}
+
 // Summarize derives the summary from what is payable and the confirmed and
 // pending totals (A-6). A payable below zero counts as zero (PY-13), so the
 // four statuses cover every case.

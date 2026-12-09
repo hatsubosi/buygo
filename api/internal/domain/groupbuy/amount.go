@@ -68,14 +68,13 @@ func (p Pricing) Goods(t OrderTotals) int64 {
 	return ConvertPrice(t.ItemsAtOriginal, p.Rate, rounding)
 }
 
-// Amounts is the one amount function of the system (A-5, A-6, PY-01):
-// payable = goods + shipping fee + cost shares + adjustments, never below
-// zero (PY-13), and the payment summary against it. The payment timing
-// plays no part (PY-11).
+// Amounts is an order's goods and its summary from payment.Amounts (A-5,
+// A-6, PY-01): payable = goods + shipping fee + cost shares + adjustments,
+// never below zero (PY-13). The payment timing plays no part (PY-11).
 func (p Pricing) Amounts(t OrderTotals) OrderAmounts {
 	goods := p.Goods(t)
-	payable := goods + t.ShippingFee + t.CostShares + t.Adjustments
-	return OrderAmounts{Goods: goods, Summary: payment.Summarize(payable, t.Confirmed, t.Pending)}
+	c := payment.Charges{Goods: goods, ShippingFee: t.ShippingFee, CostShares: t.CostShares, Adjustments: t.Adjustments}
+	return OrderAmounts{Goods: goods, Summary: payment.Amounts(c, t.Confirmed, t.Pending)}
 }
 
 // OrderTotals sums o (its items and payments) for Amounts. The specs'
