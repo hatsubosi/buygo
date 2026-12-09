@@ -85,8 +85,15 @@ export const MANAGER_ROUTES: Routes = [
         loadComponent: () =>
           import('./group-buy/orders/deliver-page.component').then((m) => m.DeliverPageComponent),
       },
-      // The rest of stage 4 fills these in (4-12).
-      ...['payments', 'costs'].map((path) => ({
+      {
+        path: 'payments',
+        loadComponent: () =>
+          import('./group-buy/payments/payments-page.component').then(
+            (m) => m.PaymentsPageComponent,
+          ),
+      },
+      // The rest of stage 4 fills this in.
+      ...['costs'].map((path) => ({
         path,
         loadComponent: () =>
           import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),

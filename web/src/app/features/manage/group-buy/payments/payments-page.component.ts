@@ -1,0 +1,208 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
+import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
+import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiButton } from '../../../../shared/ui/button/button';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
+import { UiTag } from '../../../../shared/ui/tag/tag';
+import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { groupBuyIdOf } from '../progress/group-buy-id';
+import {
+  PaymentDecisionDialogComponent,
+  type PaymentDecisionData,
+} from '../orders/payment-decision-dialog';
+import { EMPTY_TEXT, PAYMENT_FILTERS, paymentCard, type PendingRecord } from './payments-view';
+
+/** Orders read per page; the server caps it at 100. */
+export const PAGE_SIZE = 50;
+
+/**
+ * /manage/g/:id/payments (canvas `ManagerPayments`): one card per order with
+ * its pending payment records, each confirmed or rejected on its own (PY-07).
+ */
+@Component({
+  selector: 'app-payments-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  templateUrl: './payments-page.component.html',
+  styleUrl: './payments-page.component.css',
+})
+export class PaymentsPageComponent implements OnInit {
+  private readonly manager = inject(ManagerService);
+  private readonly dialog = inject(UiDialog);
+
+  protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
+  protected readonly filters = PAYMENT_FILTERS;
+
+  protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
+  protected readonly loadFailed = signal<{ reason: string } | null>(null);
+  protected readonly notFound = signal(false);
+  protected readonly filter = signal(OrderFilter.PAYMENT_PENDING);
+  protected readonly orders = signal<Order[]>([]);
+  protected readonly total = signal(0);
+  protected readonly counts = signal<Record<number, number>>({});
+  /** Payment IDs with a ConfirmPayment in flight. */
+  protected readonly busy = signal<ReadonlySet<string>>(new Set());
+  /** Order ID → the server's message for the last failed decision. */
+  protected readonly errors = signal<Readonly<Record<string, string>>>({});
+
+  protected readonly archived = computed(
+    () => this.manager.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
+  );
+  protected readonly cards = computed(() => this.orders().map(paymentCard));
+  protected readonly emptyText = computed(() => EMPTY_TEXT[this.filter()] ?? '');
+
+  private generation = 0;
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  protected count(filter: OrderFilter): number {
+    return this.counts()[filter] ?? 0;
+  }
+
+  /** Choosing the chosen chip again reads the list again. */
+  protected pick(filter: OrderFilter): void {
+    this.filter.set(filter);
+    void this.load();
+  }
+
+  /** Reads the first page again for the current filter. */
+  async load(): Promise<void> {
+    const generation = ++this.generation;
+    this.loading.set(this.orders().length === 0 && !this.loadFailed());
+    this.loadFailed.set(null);
+    try {
+      const res = await this.read(0);
+      if (generation !== this.generation) return;
+      this.orders.set(res.orders);
+      this.total.set(res.pageInfo?.total ?? res.orders.length);
+      this.counts.set({ ...res.filterCounts });
+      this.errors.set({});
+    } catch (err) {
+      if (generation !== this.generation) return;
+      if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
+      else this.loadFailed.set({ reason: rpcErrorText(err) });
+    } finally {
+      if (generation === this.generation) this.loading.set(false);
+    }
+  }
+
+  protected async more(): Promise<void> {
+    if (this.loadingMore()) return;
+    const generation = this.generation;
+    this.loadingMore.set(true);
+    try {
+      const res = await this.read(this.orders().length);
+      if (generation !== this.generation) return;
+      this.orders.update((list) => [...list, ...res.orders]);
+      this.total.set(res.pageInfo?.total ?? this.total());
+    } catch (err) {
+      this.loadFailed.set({ reason: rpcErrorText(err) });
+    } finally {
+      this.loadingMore.set(false);
+    }
+  }
+
+  /** 確認: one click, with the amount on screen as expected_amount. */
+  protected async confirm(card: { id: string }, record: PendingRecord): Promise<void> {
+    if (this.busy().has(record.id) || this.archived()) return;
+    this.busy.update((s) => new Set(s).add(record.id));
+    this.setError(card.id, '');
+    try {
+      const res = await this.manager.confirmPayment(record.id, record.amount);
+      this.take(card.id, res.order);
+    } catch (err) {
+      this.setError(card.id, orderErrorMessage(err));
+      void this.reread(card.id);
+    } finally {
+      this.busy.update((s) => {
+        const next = new Set(s);
+        next.delete(record.id);
+        return next;
+      });
+    }
+  }
+
+  /** 退回: asks for an optional reason first. */
+  protected reject(card: { id: string }, record: PendingRecord): void {
+    if (this.archived()) return;
+    this.setError(card.id, '');
+    const data: PaymentDecisionData = {
+      mode: 'reject',
+      payment: record.summary,
+      run: async (reason) => {
+        try {
+          const res = await this.manager.rejectPayment(record.id, reason);
+          this.take(card.id, res.order);
+        } catch (err) {
+          void this.reread(card.id);
+          throw new Error(orderErrorMessage(err), { cause: err });
+        }
+      },
+    };
+    this.dialog.open(PaymentDecisionDialogComponent, { data });
+  }
+
+  /** Puts the server's order in place of the card and refreshes the counts and the tab badge. */
+  private take(orderId: string, order: Order | undefined): void {
+    if (order) this.orders.update((list) => list.map((o) => (o.id === orderId ? order : o)));
+    void this.manager.refreshPendingPayments(this.id).catch(() => undefined);
+    void this.refreshCounts();
+  }
+
+  /** After a failed decision: shows the order as it is now. */
+  private async reread(orderId: string): Promise<void> {
+    try {
+      const res = await this.manager.getOrder(orderId);
+      if (res.order) this.take(orderId, res.order);
+    } catch {
+      // The message already on the card stays.
+    }
+  }
+
+  /** A quiet read for the chips' numbers; the list is left as it is. */
+  private async refreshCounts(): Promise<void> {
+    try {
+      const res = await this.manager.listGroupBuyOrders({
+        groupBuyId: this.id,
+        filter: OrderFilter.UNSPECIFIED,
+        page: { limit: 1, offset: 0 },
+      });
+      this.counts.set({ ...res.filterCounts });
+    } catch {
+      // Stale numbers until the next load.
+    }
+  }
+
+  private setError(orderId: string, message: string): void {
+    this.errors.update((e) => {
+      const next = { ...e };
+      if (message) next[orderId] = message;
+      else delete next[orderId];
+      return next;
+    });
+  }
+
+  private read(offset: number) {
+    return this.manager.listGroupBuyOrders({
+      groupBuyId: this.id,
+      filter: this.filter(),
+      page: { limit: PAGE_SIZE, offset },
+    });
+  }
+}

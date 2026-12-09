@@ -1,0 +1,104 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { PaymentRecordStatus, PaymentStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
+import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { formatTwd } from '../../../../core/groupbuy/money-format';
+import type { UiTagTone } from '../../../../shared/ui/tag/tag';
+import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
+
+/**
+ * Pure helpers of 付款 (stage-4 4-12). Every amount comes from the server's
+ * Order; nothing is predicted.
+ */
+
+/** The filter chips, in order; 「全部」 is key 0 of filter_counts. */
+export const PAYMENT_FILTERS: { filter: OrderFilter; label: string }[] = [
+  { filter: OrderFilter.PAYMENT_PENDING, label: '待確認' },
+  { filter: OrderFilter.NOT_FULLY_PAID, label: '未付清' },
+  { filter: OrderFilter.OVERPAID, label: '應退' },
+  { filter: OrderFilter.UNSPECIFIED, label: '全部' },
+];
+
+/** What an empty list says per filter. */
+export const EMPTY_TEXT: Record<number, string> = {
+  [OrderFilter.PAYMENT_PENDING]: '沒有待確認的付款',
+  [OrderFilter.NOT_FULLY_PAID]: '沒有未付清的訂單',
+  [OrderFilter.OVERPAID]: '沒有需要退款的訂單',
+  [OrderFilter.UNSPECIFIED]: '還沒有人下單',
+};
+
+export interface PendingRecord {
+  id: string;
+  /** The amount on screen; it is what ConfirmPayment is asked to match. */
+  amount: bigint;
+  amountText: string;
+  /** 轉帳 / 現金 */
+  method: string;
+  last5: string;
+  /** 「2026/11/14 20:14 回報」 or 「… 主辦人記錄」 */
+  when: string;
+  /** 「轉帳 NT$860・2026/11/14 20:14 回報」, for the reject dialog. */
+  summary: string;
+  /** 「確認 Mia 的 NT$860」 */
+  confirmLabel: string;
+  rejectLabel: string;
+}
+
+export interface PaymentCard {
+  order: Order;
+  id: string;
+  name: string;
+  /** 「部分付款・應補 NT$980」 */
+  statusText: string;
+  tone: UiTagTone;
+  /** 「應付 NT$860・已付 NT$0」 */
+  summary: string;
+  records: PendingRecord[];
+}
+
+/** 「部分付款・應補 NT$980」; an overpaid order shows 「溢付・應退 NT$60」. */
+export function statusText(order: Order): { text: string; tone: UiTagTone } {
+  const s = order.summary;
+  const status = s?.status ?? PaymentStatus.UNPAID;
+  const view = PAYMENT_STATUS[status] ?? PAYMENT_STATUS[PaymentStatus.UNPAID];
+  const diff = s?.difference ?? 0n;
+  let text = view.label;
+  if (status === PaymentStatus.PARTIAL && diff > 0n) text += `・應補 ${formatTwd(diff)}`;
+  if (status === PaymentStatus.OVERPAID && diff < 0n) text += `・應退 ${formatTwd(-diff)}`;
+  return { text, tone: view.tone };
+}
+
+/** One card per order; only its PENDING records are listed, in the server's order. */
+export function paymentCard(order: Order): PaymentCard {
+  const name = order.user?.displayName ?? '';
+  const s = order.summary;
+  const status = statusText(order);
+  const records = order.payments
+    .filter((p) => p.status === PaymentRecordStatus.PENDING)
+    .map((p): PendingRecord => {
+      const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
+      const amountText = p.amount < 0n ? `退款 ${formatTwd(-p.amount)}` : formatTwd(p.amount);
+      const time = p.paidAt ? formatTaipeiDateTime(timestampDate(p.paidAt)) : '';
+      const when = [time, p.recordedByManager ? '主辦人記錄' : '回報'].filter(Boolean).join(' ');
+      return {
+        id: p.id,
+        amount: p.amount,
+        amountText,
+        method,
+        last5: p.accountLast5 ?? '',
+        when,
+        summary: `${method} ${amountText}・${when}`,
+        confirmLabel: `確認 ${name} 的 ${amountText}`,
+        rejectLabel: `退回 ${name} 的 ${amountText}`,
+      };
+    });
+  return {
+    order,
+    id: order.id,
+    name,
+    statusText: status.text,
+    tone: status.tone,
+    summary: `應付 ${formatTwd(s?.payable ?? 0n)}・已付 ${formatTwd(s?.confirmedAmount ?? 0n)}`,
+    records,
+  };
+}
