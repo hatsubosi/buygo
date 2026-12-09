@@ -4,8 +4,8 @@ import { UserRole } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { BOTTOM_NAV_DATA_KEY } from '../../core/layout/shell/shell';
 
-/** GB-01: only organizers and sysadmins open new group buys; others go back to /manage. */
-const canCreateGroupBuy: CanActivateFn = () => {
+/** GB-01, EV-01: only organizers and sysadmins open new group buys and events; others go back to /manage. */
+const canCreate: CanActivateFn = () => {
   const role = inject(AuthService).user()?.role;
   return role === UserRole.ORGANIZER || role === UserRole.SYSADMIN
     ? true
@@ -17,6 +17,9 @@ const SETTINGS = () =>
     (m) => m.GroupBuySettingsComponent,
   );
 
+const EVENT_SETTINGS = () =>
+  import('./event/settings/event-settings.component').then((m) => m.EventSettingsComponent);
+
 export const MANAGER_ROUTES: Routes = [
   {
     path: '',
@@ -26,7 +29,7 @@ export const MANAGER_ROUTES: Routes = [
   {
     path: 'g/new',
     loadComponent: SETTINGS,
-    canActivate: [canCreateGroupBuy],
+    canActivate: [canCreate],
     data: { [BOTTOM_NAV_DATA_KEY]: false },
   },
   // One group buy's management: the head and the tab bar around each tab
@@ -97,6 +100,22 @@ export const MANAGER_ROUTES: Routes = [
         loadComponent: () =>
           import('./group-buy/costs/costs-page.component').then((m) => m.CostsPageComponent),
       },
+    ],
+  },
+  {
+    path: 'e/new',
+    loadComponent: EVENT_SETTINGS,
+    canActivate: [canCreate],
+    data: { [BOTTOM_NAV_DATA_KEY]: false },
+  },
+  // One event's management: the head and the tab bar around each tab.
+  {
+    path: 'e/:id',
+    loadComponent: () => import('./event/event-frame.component').then((m) => m.EventFrameComponent),
+    data: { [BOTTOM_NAV_DATA_KEY]: false },
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'settings' },
+      { path: 'settings', loadComponent: EVENT_SETTINGS },
     ],
   },
 ];

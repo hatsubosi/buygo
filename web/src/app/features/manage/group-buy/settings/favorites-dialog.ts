@@ -10,6 +10,8 @@ export interface FavoritesDialogData {
   favorites: UserRef[];
   /** The creator and current managers: shown ticked and locked. */
   alreadyIn: ReadonlySet<string>;
+  /** 「這一團」 or 「這個活動」. */
+  noun: string;
   /** AddManagersFromFavorites; rejects with an Error whose message is the reason. */
   add: (userIds: string[]) => Promise<unknown>;
   /** RemoveFavoriteManager; the only way to take someone who left off the list. */
@@ -38,7 +40,7 @@ export interface FavoritesDialogData {
                 /><span class="who"
                   ><strong>{{ user.displayName }}</strong>
                   @if (isIn(user.id)) {
-                    <small>已經是這一團的管理員</small>
+                    <small>已經是{{ data.noun }}的管理員</small>
                   }
                 </span>
               </ui-choice>
@@ -106,7 +108,7 @@ export interface FavoritesDialogData {
 })
 export class FavoritesDialogComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
-  private readonly data = inject<FavoritesDialogData>(DIALOG_DATA);
+  protected readonly data = inject<FavoritesDialogData>(DIALOG_DATA);
   protected readonly people = signal(this.data.favorites);
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly removing = signal('');

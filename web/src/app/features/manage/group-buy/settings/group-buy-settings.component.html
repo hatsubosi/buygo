@@ -105,23 +105,17 @@
 
         <section class="card" aria-labelledby="status-title">
           <h3 id="status-title">{{ isNew ? '截止' : '狀態與截止' }}</h3>
-          @if (!isNew) {
-            <ui-segmented
-              label="狀態"
-              [stretch]="true"
-              [options]="statusSegments()"
-              [value]="shownStatus()"
-              [disabled]="statusLocked()"
-              (valueChange)="askStatus($event)"
-            />
-          }
-          <ui-field
-            label="截止時間（選填；時間到自動截止）"
-            hint="台北時間。已截止後仍可改回開放中。"
-            [error]="fieldError(c.deadline, '截止時間')"
-          >
-            <input uiInput type="datetime-local" formControlName="deadline" />
-          </ui-field>
+          <app-status-deadline
+            [showStatus]="!isNew"
+            [isCreator]="isCreator()"
+            [current]="currentStatus()"
+            [shown]="shownStatus()"
+            [deadline]="c.deadline"
+            deadlineLabel="截止時間（選填；時間到自動截止）"
+            deadlineHint="台北時間。已截止後仍可改回開放中。"
+            [deadlineError]="fieldError(c.deadline, '截止時間')"
+            (pick)="askStatus($event)"
+          />
         </section>
 
         <section class="card" aria-labelledby="pay-title">
@@ -146,22 +140,13 @@
               之後可以改。改成「訂時先收」時，還沒付清的成員會在訂單頁看到提示；系統不會主動通知，請另外告知。
             </p>
           </fieldset>
-          <fieldset>
-            <legend>付款方式</legend>
-            <ui-choice><input type="checkbox" formControlName="cash" />現金</ui-choice>
-            <ui-choice><input type="checkbox" formControlName="transfer" />轉帳</ui-choice>
-          </fieldset>
-          <ui-field
-            label="轉帳說明（成員回報付款時會看到）"
-            [error]="fieldError(c.transferInstructions, '轉帳說明')"
-          >
-            <textarea
-              uiInput
-              rows="2"
-              formControlName="transferInstructions"
-              [maxlength]="limits.transfer"
-            ></textarea>
-          </ui-field>
+          <app-payment-methods
+            [cash]="c.cash"
+            [transfer]="c.transfer"
+            [instructions]="c.transferInstructions"
+            [instructionsMax]="limits.transfer"
+            [instructionsError]="fieldError(c.transferInstructions, '轉帳說明')"
+          />
         </section>
       </div>
 

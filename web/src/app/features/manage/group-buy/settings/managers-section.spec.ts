@@ -7,9 +7,11 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserRefSchema, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
+import { EventSchema, type Event } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { GroupBuySchema, type GroupBuy } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { MeSchema, type Me } from '../../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { EventService } from '../../../../core/event/event.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
@@ -40,7 +42,25 @@ function groupBuy(extra: MessageInitShape<typeof GroupBuySchema> = {}): GroupBuy
   });
 }
 
-async function setup(gb: GroupBuy, meId: string, favorites: UserRef[] = []) {
+function event(extra: MessageInitShape<typeof EventSchema> = {}): Event {
+  return create(EventSchema, {
+    id: 'e1',
+    creator: AN,
+    managers: [MIA],
+    isCreator: true,
+    canManage: true,
+    ...extra,
+  });
+}
+
+async function setup(gb: GroupBuy | Event, meId: string, favorites: UserRef[] = []) {
+  const events = {
+    createManagerInvite: vi.fn().mockResolvedValue({ token: 'tok456', invite: { id: 'inv-ev' } }),
+    revokeManagerInvite: vi.fn().mockResolvedValue(undefined),
+    removeManager: vi.fn().mockResolvedValue(undefined),
+    addManagersFromFavorites: vi.fn().mockResolvedValue([]),
+    transferEvent: vi.fn().mockResolvedValue(gb),
+  };
   const groupBuys = {
     createManagerInvite: vi.fn().mockResolvedValue({ token: 'tok123', invite: { id: 'inv-new' } }),
     revokeManagerInvite: vi.fn().mockResolvedValue(undefined),
@@ -67,6 +87,7 @@ async function setup(gb: GroupBuy, meId: string, favorites: UserRef[] = []) {
     providers: [
       provideRouter([]),
       { provide: GroupBuyService, useValue: groupBuys },
+      { provide: EventService, useValue: events },
       { provide: FavoritesService, useValue: favoritesApi },
       { provide: AuthService, useValue: auth },
       { provide: UiDialog, useValue: dialog },
@@ -74,7 +95,7 @@ async function setup(gb: GroupBuy, meId: string, favorites: UserRef[] = []) {
     ],
   });
   const fixture = TestBed.createComponent(ManagersSectionComponent);
-  fixture.componentRef.setInput('groupBuy', gb);
+  fixture.componentRef.setInput(gb.$typeName === 'buygo.v1.Event' ? 'event' : 'groupBuy', gb);
   fixture.componentRef.setInput('favorites', favorites);
   const changed = vi.fn();
   const favoritesChanged = vi.fn();
@@ -102,6 +123,7 @@ async function setup(gb: GroupBuy, meId: string, favorites: UserRef[] = []) {
     click,
     settle,
     groupBuys,
+    events,
     favoritesApi,
     auth,
     opened,
@@ -249,6 +271,43 @@ describe('ManagersSectionComponent', () => {
     await data.run('u-hua');
     expect(ctx.groupBuys.transferGroupBuy).toHaveBeenCalledWith('g1', 'u-hua');
     expect(ctx.toast.show).toHaveBeenCalledWith('已轉移');
+  });
+
+  it("changes an event's managers through the event RPCs, in its own words", async () => {
+    const ctx = await setup(event(), 'u-an', [MIA, HUA]);
+    ctx.click('產生邀請連結');
+    await ctx.settle();
+    expect(ctx.events.createManagerInvite).toHaveBeenCalledWith('e1');
+    expect(ctx.groupBuys.createManagerInvite).not.toHaveBeenCalled();
+    ctx.fixture.componentRef.setInput('event', event({ invites: [{ id: 'inv-ev' }] }));
+    ctx.fixture.detectChanges();
+    expect(ctx.el.querySelector('[data-testid="invite-url"]')?.textContent).toBe(
+      `${location.origin}/invite/tok456`,
+    );
+    ctx.click('撤銷');
+    await ctx.settle();
+    expect(ctx.events.revokeManagerInvite).toHaveBeenCalledWith('inv-ev');
+
+    ctx.click('移除');
+    const remove = ctx.opened[0].data as UiConfirmData;
+    expect(remove.body).toContain('這個活動的管理頁');
+    await remove.run();
+    expect(ctx.events.removeManager).toHaveBeenCalledWith('e1', 'u-mia');
+
+    ctx.click('從常用管理員加入');
+    const favs = ctx.opened[1].data as FavoritesDialogData;
+    expect(favs.noun).toBe('這個活動');
+    await favs.add(['u-hua']);
+    expect(ctx.events.addManagersFromFavorites).toHaveBeenCalledWith('e1', ['u-hua']);
+
+    ctx.click('轉移給別人');
+    await (ctx.opened[2].data as TransferDialogData).run('u-hua');
+    expect(ctx.events.transferEvent).toHaveBeenCalledWith('e1', 'u-hua');
+  });
+
+  it('tells an event manager they can leave this event', async () => {
+    const ctx = await setup(event({ isCreator: false }), 'u-mia');
+    expect(ctx.el.textContent).toContain('退出後就看不到這個活動的管理頁');
   });
 
   it('writes an invite row with its expiry or who used it', () => {

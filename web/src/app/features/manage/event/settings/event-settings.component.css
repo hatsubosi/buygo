@@ -1,0 +1,314 @@
+:host {
+  display: block;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bar h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.save__error {
+  max-width: 520px;
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 16px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.card--danger {
+  border-color: var(--danger);
+}
+.card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cover {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cover__img {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.cover__img--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(120% 90% at 85% 10%, #6d4fd6 0%, #3a2a78 38%, #191622 100%);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.cover__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.file {
+  display: none;
+}
+.favs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.favs li {
+  border-top: 1px solid var(--line);
+}
+.warn-line {
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+}
+.danger-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+}
+.choice small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.cell-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger-text);
+  font-size: 12px;
+}
+.items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.items th {
+  padding: 0 6px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+}
+.items td {
+  padding: 6px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+.items .row-error td {
+  padding-top: 0;
+  border-top: 0;
+}
+.items .ui-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.items td[data-label='名稱'] {
+  min-width: 140px;
+}
+.items .num {
+  text-align: right;
+}
+.items .tick,
+.items .taken {
+  text-align: center;
+  vertical-align: middle;
+}
+.items .tick input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.items .acts {
+  vertical-align: middle;
+}
+.items .acts .hint {
+  display: block;
+  font-size: 12px;
+}
+.level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.level .ui-input {
+  box-sizing: border-box;
+  text-align: right;
+}
+.level__n {
+  width: 64px;
+}
+.level__amount {
+  width: 110px;
+}
+.level__error {
+  flex-basis: 100%;
+}
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 1279px) {
+  .items td[data-label^='開始'] .ui-input,
+  .items td[data-label^='結束'] .ui-input {
+    min-width: 170px;
+  }
+  .items-wrap {
+    overflow-x: auto;
+  }
+}
+@media (max-width: 767px) {
+  /* Phones: each item is a card of labelled fields. */
+  .items thead {
+    display: none;
+  }
+  .items,
+  .items tbody,
+  .items tr,
+  .items td {
+    display: block;
+  }
+  .items tr[data-testid='item-row'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .items td {
+    padding: 0;
+    border-top: 0;
+    text-align: left;
+  }
+  .items td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  .items td[data-label='名稱'],
+  .items td[data-label^='開始'],
+  .items td[data-label^='結束'],
+  .items .acts {
+    grid-column: 1 / -1;
+  }
+  .items .tick,
+  .items .taken {
+    text-align: left;
+  }
+  .items .acts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h1 {
+    font-size: 19px;
+  }
+  .bar .save {
+    width: 100%;
+  }
+  .bar .save button {
+    width: 100%;
+    height: 48px;
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .danger-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .card__head {
+    flex-wrap: wrap;
+  }
+}

@@ -16,7 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { startWith } from 'rxjs';
-import { LifecycleStatus, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
+import type { UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   type GroupBuy,
   PaymentTiming,
@@ -38,13 +38,19 @@ import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiSegmented, type UiSegment } from '../../../../shared/ui/segmented/segmented';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { rpcServerText } from '../../../../shared/utils/rpc-error';
 import { toTaipeiInput } from '../../../../shared/utils/taipei-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
+import {
+  STATUS,
+  StatusDeadlineBlockComponent,
+  statusKey,
+  type StatusKey,
+} from '../../settings-blocks/status-deadline-block';
 import { ManagersSectionComponent } from './managers-section';
 import {
   CURRENCIES,
@@ -60,31 +66,11 @@ import {
 import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
 import { TemplateDialogComponent, type TemplateDialogData } from './template-dialog';
 
-type StatusKey = 'draft' | 'open' | 'closed' | 'archived';
-
 const ROUND_MODES: Partial<Record<RoundingMethod, RoundMode>> = {
   [RoundingMethod.FLOOR]: 'floor',
   [RoundingMethod.CEIL]: 'ceil',
   [RoundingMethod.ROUND]: 'round',
 };
-
-const STATUS: Record<StatusKey, LifecycleStatus> = {
-  draft: LifecycleStatus.DRAFT,
-  open: LifecycleStatus.OPEN,
-  closed: LifecycleStatus.CLOSED,
-  archived: LifecycleStatus.ARCHIVED,
-};
-const STATUS_SEGMENTS: UiSegment<StatusKey>[] = [
-  { value: 'draft', label: '草稿' },
-  { value: 'open', label: '開放中' },
-  { value: 'closed', label: '已截止' },
-  { value: 'archived', label: '已封存' },
-];
-
-function statusKey(status: LifecycleStatus | undefined): StatusKey {
-  const found = (Object.keys(STATUS) as StatusKey[]).find((k) => STATUS[k] === status);
-  return found ?? 'draft';
-}
 
 /** Server messages written for the organizer (A-1's checks, field limits). */
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
@@ -102,6 +88,8 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     ReactiveFormsModule,
     RouterLink,
     ManagersSectionComponent,
+    PaymentMethodsBlockComponent,
+    StatusDeadlineBlockComponent,
     UiAlert,
     UiButton,
     UiChoice,
@@ -109,7 +97,6 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     UiInput,
     UiLoadError,
     UiNotFound,
-    UiSegmented,
     UiSkeleton,
   ],
   templateUrl: './group-buy-settings.component.html',
@@ -190,15 +177,6 @@ export class GroupBuySettingsComponent implements OnInit {
   });
   protected readonly isCreator = computed(() => this.groupBuy()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.groupBuy()?.effectiveStatus));
-  /** Archiving is the creator's (GB-09); a manager sees 已封存 only while it is archived. */
-  protected readonly statusSegments = computed(() =>
-    this.isCreator() || this.currentStatus() === 'archived'
-      ? STATUS_SEGMENTS
-      : STATUS_SEGMENTS.filter((s) => s.value !== 'archived'),
-  );
-  protected readonly statusLocked = computed(
-    () => !this.isCreator() && this.currentStatus() === 'archived',
-  );
 
   ngOnInit(): void {
     void this.loadFavorites();

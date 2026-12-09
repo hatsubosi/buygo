@@ -19,7 +19,7 @@
   }
 
   <ul class="people" aria-label="創建者與管理員">
-    @if (groupBuy().creator; as creator) {
+    @if (thing().creator; as creator) {
       <li class="person" data-testid="creator-row">
         <span class="who"
           ><strong>{{ nameOf(creator) }}</strong> <span class="role">創建者</span></span
@@ -29,7 +29,7 @@
         }
       </li>
     }
-    @for (manager of groupBuy().managers; track manager.id) {
+    @for (manager of thing().managers; track manager.id) {
       <li class="person" data-testid="manager-row">
         <span class="who"
           ><strong>{{ nameOf(manager) }}</strong> <span class="role">管理員</span></span

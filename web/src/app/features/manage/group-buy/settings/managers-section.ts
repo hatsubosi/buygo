@@ -12,8 +12,10 @@ import { Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code } from '@connectrpc/connect';
 import type { ManagerInvite, UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
+import type { Event } from '../../../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { EventService } from '../../../../core/event/event.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiButton } from '../../../../shared/ui/button/button';
@@ -29,6 +31,22 @@ import { TransferDialogComponent, type TransferDialogData } from './transfer-dia
 /** Codes whose server messages are meant for the person at the screen. */
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument, Code.NotFound, Code.ResourceExhausted];
 
+/** The managers of a group buy or of an event, and the RPCs that change them. */
+interface Managed {
+  id: string;
+  isCreator: boolean;
+  creator?: UserRef;
+  managers: UserRef[];
+  invites: ManagerInvite[];
+  /** 「這一團」 or 「這個活動」. */
+  noun: string;
+  createInvite: () => Promise<{ invite?: ManagerInvite; token: string }>;
+  revokeInvite: (inviteId: string) => Promise<void>;
+  removeManager: (userId: string) => Promise<void>;
+  addFromFavorites: (userIds: string[]) => Promise<unknown>;
+  transfer: (userId: string) => Promise<unknown>;
+}
+
 interface InviteRow {
   id: string;
   text: string;
@@ -36,8 +54,9 @@ interface InviteRow {
 }
 
 /**
- * 創建者與管理員 on the settings page (canvas `Settings`, `FavoriteManagers`,
- * `NewGroupFavorites` lower half). Adding and removing managers, invites and
+ * 創建者與管理員 on the settings page of a group buy or an event (canvas
+ * `Settings`, `EventSettings`, `FavoriteManagers`, `NewGroupFavorites` lower
+ * half); give it exactly one of `groupBuy` and `event`. Adding and removing managers, invites and
  * transfer are the creator's (GB-09); a manager may only leave (FM-04). The
  * star is shown only to the real creator, not to a sysadmin standing in.
  */
@@ -50,6 +69,7 @@ interface InviteRow {
 })
 export class ManagersSectionComponent {
   private readonly groupBuys = inject(GroupBuyService);
+  private readonly events = inject(EventService);
   private readonly favoritesApi = inject(FavoritesService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(UiDialog);
@@ -57,17 +77,43 @@ export class ManagersSectionComponent {
   private readonly router = inject(Router);
   private readonly origin = inject(DOCUMENT).location.origin;
 
-  readonly groupBuy = input.required<GroupBuy>();
+  readonly groupBuy = input<GroupBuy>();
+  readonly event = input<Event>();
   readonly favorites = input.required<UserRef[]>();
   /** Read GetGroupBuy again (managers or invites changed). */
   readonly changed = output<void>();
   /** Read ListFavoriteManagers again. */
   readonly favoritesChanged = output<void>();
 
+  protected readonly thing = computed<Managed>(() => {
+    const gb = this.groupBuy();
+    if (gb) {
+      return {
+        ...gb,
+        noun: '這一團',
+        createInvite: () => this.groupBuys.createManagerInvite(gb.id),
+        revokeInvite: (inviteId) => this.groupBuys.revokeManagerInvite(inviteId),
+        removeManager: (userId) => this.groupBuys.removeManager(gb.id, userId),
+        addFromFavorites: (ids) => this.groupBuys.addManagersFromFavorites(gb.id, ids),
+        transfer: (userId) => this.groupBuys.transferGroupBuy(gb.id, userId),
+      };
+    }
+    const ev = this.event();
+    if (!ev) throw new Error('app-managers-section needs a group buy or an event');
+    return {
+      ...ev,
+      noun: '這個活動',
+      createInvite: () => this.events.createManagerInvite(ev.id),
+      revokeInvite: (inviteId) => this.events.revokeManagerInvite(inviteId),
+      removeManager: (userId) => this.events.removeManager(ev.id, userId),
+      addFromFavorites: (ids) => this.events.addManagersFromFavorites(ev.id, ids),
+      transfer: (userId) => this.events.transferEvent(ev.id, userId),
+    };
+  });
   protected readonly meId = computed(() => this.auth.user()?.id ?? '');
-  protected readonly isCreator = computed(() => this.groupBuy().isCreator);
+  protected readonly isCreator = computed(() => this.thing().isCreator);
   protected readonly isRealCreator = computed(
-    () => !!this.meId() && this.groupBuy().creator?.id === this.meId(),
+    () => !!this.meId() && this.thing().creator?.id === this.meId(),
   );
   protected readonly favoriteIds = computed(() => new Set(this.favorites().map((u) => u.id)));
   protected readonly creatingInvite = signal(false);
@@ -78,12 +124,12 @@ export class ManagersSectionComponent {
 
   protected readonly invites = computed<InviteRow[]>(() => {
     const now = new Date();
-    return this.groupBuy().invites.map((inv) => inviteRow(inv, now));
+    return this.thing().invites.map((inv) => inviteRow(inv, now));
   });
 
   protected readonly explanation = computed(() => {
     if (!this.isCreator()) {
-      return '管理員不能增減別的管理員，但可以自己退出。退出後就看不到這一團的管理頁。';
+      return `管理員不能增減別的管理員，但可以自己退出。退出後就看不到${this.thing().noun}的管理頁。`;
     }
     const rest =
       '把邀請連結傳給對方，他登入後打開、按接受，就成為管理員。管理員不能增減管理員、封存、刪除或轉移，但可以自己退出。';
@@ -101,7 +147,7 @@ export class ManagersSectionComponent {
     this.error.set('');
     this.creatingInvite.set(true);
     try {
-      const res = await this.groupBuys.createManagerInvite(this.groupBuy().id);
+      const res = await this.thing().createInvite();
       this.newInvite.set({ id: res.invite?.id ?? '', url: `${this.origin}/invite/${res.token}` });
       this.changed.emit();
     } catch (err) {
@@ -124,7 +170,7 @@ export class ManagersSectionComponent {
     this.error.set('');
     this.busy.set(`revoke:${invite.id}`);
     try {
-      await this.groupBuys.revokeManagerInvite(invite.id);
+      await this.thing().revokeInvite(invite.id);
       if (this.newInvite()?.id === invite.id) this.newInvite.set(null);
       this.changed.emit();
     } catch (err) {
@@ -151,9 +197,9 @@ export class ManagersSectionComponent {
   protected removeManager(user: UserRef): void {
     const data: UiConfirmData = {
       title: `移除 ${user.displayName}？`,
-      body: '移除後他就看不到這一團的管理頁；要再加回來得重新邀請，或從常用管理員加入。',
+      body: `移除後他就看不到${this.thing().noun}的管理頁；要再加回來得重新邀請，或從常用管理員加入。`,
       action: '移除',
-      run: () => this.say(this.groupBuys.removeManager(this.groupBuy().id, user.id)),
+      run: () => this.say(this.thing().removeManager(user.id)),
     };
     this.dialog
       .open(UiConfirmDialog, { data })
@@ -163,9 +209,9 @@ export class ManagersSectionComponent {
   protected leave(): void {
     const data: UiConfirmData = {
       title: '退出管理？',
-      body: '退出後就看不到這一團的管理頁。要回來得請創建者再加你。',
+      body: `退出後就看不到${this.thing().noun}的管理頁。要回來得請創建者再加你。`,
       action: '退出管理',
-      run: () => this.say(this.groupBuys.removeManager(this.groupBuy().id, this.meId())),
+      run: () => this.say(this.thing().removeManager(this.meId())),
     };
     this.dialog.open(UiConfirmDialog, { data }).closed.subscribe((done) => {
       if (done) void this.afterLeaving();
@@ -180,11 +226,12 @@ export class ManagersSectionComponent {
   }
 
   protected addFromFavorites(): void {
-    const gb = this.groupBuy();
+    const gb = this.thing();
     const data: FavoritesDialogData = {
       favorites: this.favorites(),
       alreadyIn: new Set([gb.creator?.id ?? '', ...gb.managers.map((m) => m.id)]),
-      add: (ids) => this.say(this.groupBuys.addManagersFromFavorites(gb.id, ids)),
+      noun: gb.noun,
+      add: (ids) => this.say(gb.addFromFavorites(ids)),
       removeFavorite: async (id) => {
         await this.say(this.favoritesApi.remove(id));
         this.favoritesChanged.emit();
@@ -205,7 +252,7 @@ export class ManagersSectionComponent {
         if (!user) throw new Error('找不到這位使用者');
         return user;
       },
-      run: (id) => this.say(this.groupBuys.transferGroupBuy(this.groupBuy().id, id)),
+      run: (id) => this.say(this.thing().transfer(id)),
     };
     this.dialog
       .open(TransferDialogComponent, { data, size: 'form', sheetOnPhone: true })

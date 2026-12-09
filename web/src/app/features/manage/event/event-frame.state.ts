@@ -1,0 +1,34 @@
+import { Injectable, inject, signal } from '@angular/core';
+import type { Event } from '../../../core/api/gen/buygo/v1/event_pb';
+import { EventService } from '../../../core/event/event.service';
+
+/**
+ * What the event-management frame shows (provided by EventFrameComponent,
+ * so it lives as long as one event's management pages). The tab pages
+ * read what they need themselves and hand the event back with `show`, so
+ * the head follows their saves.
+ */
+@Injectable()
+export class EventFrameState {
+  private readonly events = inject(EventService);
+  private readonly shown = signal<Event | null>(null);
+  /** The event the head shows; null until read, or when it cannot be managed. */
+  readonly event = this.shown.asReadonly();
+  /** Drops the answer of a read that a newer one has replaced. */
+  private generation = 0;
+
+  async open(id: string): Promise<void> {
+    const generation = ++this.generation;
+    if (this.shown()?.id !== id) this.shown.set(null);
+    const ev = (await this.events.getEvent(id)).event;
+    if (generation !== this.generation) return;
+    this.shown.set(ev?.canManage ? ev : null);
+    if (!ev?.canManage) throw new Error('not managed');
+  }
+
+  /** A page read or saved the event: the head shows it from now on. */
+  show(ev: Event): void {
+    if (this.shown() && this.shown()?.id !== ev.id) return;
+    this.shown.set(ev);
+  }
+}

@@ -121,7 +121,8 @@ describe('GroupBuyHeaderComponent tab bar', () => {
     stubProperty(nav, 'scrollWidth', 600);
     stubProperty(nav, 'scrollLeft', 0);
 
-    fixture.componentInstance['updateFade']();
+    // The bar's own scroll handler re-measures it.
+    nav.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();
     expect(nav.classList.contains('more-right')).toBe(true);
 

@@ -24,6 +24,7 @@ import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { MeSchema } from '../../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { EventService } from '../../../../core/event/event.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
@@ -98,6 +99,7 @@ async function setup(o: Options = {}) {
     providers: [
       provideRouter([]),
       { provide: GroupBuyService, useValue: groupBuys },
+      { provide: EventService, useValue: {} },
       { provide: ManagerService, useValue: manager },
       {
         provide: FavoritesService,
