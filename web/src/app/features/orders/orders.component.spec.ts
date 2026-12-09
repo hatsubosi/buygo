@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import {
@@ -20,6 +20,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
+import { QrDrawer } from '../event/checkin-qr/checkin-qr-dialog';
 import { OrdersComponent } from './orders.component';
 
 const due = create(OrderSchema, {
@@ -113,6 +114,7 @@ async function setup(o: {
         },
       },
       { provide: AuthService, useValue: { whenReady: () => Promise.resolve() } },
+      { provide: QrDrawer, useValue: { draw: vi.fn().mockResolvedValue(undefined) } },
     ],
   });
   const fixture = TestBed.createComponent(OrdersComponent);
@@ -124,6 +126,10 @@ async function setup(o: {
 const root = (f: ComponentFixture<OrdersComponent>) => f.nativeElement as HTMLElement;
 
 describe('OrdersComponent', () => {
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((c) => c.replaceChildren());
+  });
+
   it('lists the orders in the server order with the todo one in a colour block', async () => {
     const f = await setup({ orders: [due, quiet] });
     const cards = root(f).querySelectorAll('a.card');
@@ -155,6 +161,33 @@ describe('OrdersComponent', () => {
     expect(card?.querySelector('[data-testid="todo-block"]')?.textContent).toContain(
       '請付款 NT$400',
     );
+  });
+
+  it('gives a registration with a check-in code its 報到 QR, beside the card link', async () => {
+    const withCode = create(RegistrationSchema, {
+      id: reg.id,
+      eventId: reg.eventId,
+      eventTitle: reg.eventTitle,
+      items: reg.items,
+      summary: reg.summary,
+      checkinCode: 'code-7',
+      user: { displayName: '小明' },
+    });
+    const f = await setup({ registrations: [withCode] });
+    const li = root(f).querySelector('[data-testid="event-cards"] li');
+    const qr = li?.querySelector<HTMLButtonElement>('button.card__qr');
+    expect(qr?.getAttribute('aria-label')).toBe('報到 QR：12/20 桌遊聚會');
+    expect(qr?.closest('a')).toBeNull();
+    qr?.click();
+    await f.whenStable();
+    f.detectChanges();
+    const shown = document.querySelector('.cdk-overlay-container [data-testid="checkin-qr"]');
+    expect(shown?.getAttribute('data-checkin-url')).toBe(`${location.origin}/checkin/code-7`);
+  });
+
+  it('has no 報到 QR on a registration without a code', async () => {
+    const f = await setup({ registrations: [reg] });
+    expect(root(f).querySelector('button.card__qr')).toBeNull();
   });
 
   it('shows the registrations even without any order', async () => {

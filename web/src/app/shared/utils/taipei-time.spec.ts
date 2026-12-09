@@ -3,6 +3,7 @@ import {
   formatTaipeiDateTime,
   formatTaipeiDeadline,
   formatTaipeiShortDate,
+  formatTaipeiTime,
   fromTaipeiInput,
   toTaipeiInput,
 } from './taipei-time';
@@ -14,6 +15,7 @@ describe('taipei-time', () => {
   it('formats in Asia/Taipei', () => {
     expect(formatTaipeiDate(at)).toBe('2026/10/02');
     expect(formatTaipeiDateTime(at)).toBe('2026/10/02 01:30');
+    expect(formatTaipeiTime(at)).toBe('01:30');
   });
 
   it('drops the year only when it is the current one', () => {

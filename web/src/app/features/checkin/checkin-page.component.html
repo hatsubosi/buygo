@@ -1,0 +1,84 @@
+<div class="page">
+  @if (notFound()) {
+    <ui-not-found [message]="notFoundText" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (registration(); as r) {
+    <header class="head">
+      <a class="back" [routerLink]="['/manage/e', r.eventId, 'registrations']"
+        ><ui-icon name="chevron-left" />回報名名單</a
+      >
+      <span class="muted small">{{ title() }}</span>
+      <h1>{{ name() }}</h1>
+      @if (contact()) {
+        <span class="muted">{{ contact() }}</span>
+      }
+    </header>
+
+    @if (last()) {
+      <div class="last" role="status" data-testid="last-recorded">{{ last() }}</div>
+    }
+    @if (archived()) {
+      <p class="notice" role="status">{{ archivedText }}</p>
+    }
+
+    <section class="box" aria-labelledby="checkin-att">
+      <h2 id="checkin-att">出席</h2>
+      <app-attendance-items
+        [registration]="r"
+        [name]="name()"
+        [busy]="busy()"
+        [disabled]="archived()"
+        (changed)="attend($event)"
+      />
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+    </section>
+
+    @if (money(); as m) {
+      <section class="box" aria-labelledby="checkin-pay" data-testid="checkin-pay">
+        <div class="box__head">
+          <h2 id="checkin-pay">付款</h2>
+          <ui-tag [tone]="m.status.tone">{{ m.status.label }}</ui-tag>
+        </div>
+        <dl class="money">
+          <div>
+            <dt>{{ m.payableLabel }}</dt>
+            <dd>{{ m.payable }}</dd>
+          </div>
+          <div>
+            <dt>已付（已確認）</dt>
+            <dd>{{ m.paid }}</dd>
+          </div>
+          @if (m.balance; as b) {
+            <div>
+              <dt>{{ b.label }}</dt>
+              <dd class="strong">{{ b.amount }}</dd>
+            </div>
+          }
+          @if (m.pending) {
+            <div>
+              <dt>待確認的付款</dt>
+              <dd>{{ m.pending }}</dd>
+            </div>
+          }
+        </dl>
+        @if (m.owes) {
+          <button uiButton="primary" type="button" [disabled]="archived()" (click)="record()">
+            記一筆現場收款
+          </button>
+        }
+      </section>
+    }
+
+    @if (note()) {
+      <section class="box" aria-labelledby="checkin-note">
+        <h2 id="checkin-note">備註</h2>
+        <p class="note">{{ note() }}</p>
+      </section>
+    }
+  }
+</div>

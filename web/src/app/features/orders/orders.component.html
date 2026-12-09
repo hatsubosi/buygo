@@ -70,8 +70,13 @@
       } @else {
         <ul class="cards" data-testid="event-cards">
           @for (c of eventCards(); track c.id) {
-            <li>
-              <a class="card" [class.card--todo]="c.actions.length > 0" [routerLink]="c.link">
+            <li [class.has-qr]="qrIds().has(c.id)">
+              <a
+                class="card"
+                [class.card--todo]="c.actions.length > 0"
+                [class.card--qr]="qrIds().has(c.id)"
+                [routerLink]="c.link"
+              >
                 <span class="card__head">
                   <strong class="card__title">{{ c.title }}</strong>
                   @if (c.groupBuyTag; as g) {
@@ -98,6 +103,17 @@
                   <span class="card__block">{{ c.note }}</span>
                 }
               </a>
+              @if (qrIds().has(c.id)) {
+                <button
+                  uiButton="secondary"
+                  type="button"
+                  class="card__qr"
+                  [attr.aria-label]="'報到 QR：' + c.title"
+                  (click)="showQr(c.id)"
+                >
+                  報到 QR
+                </button>
+              }
             </li>
           }
         </ul>

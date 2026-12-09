@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { create } from '@bufbuild/protobuf';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -57,6 +58,7 @@ import {
   statusTag,
   whenWhere,
 } from './event-page';
+import { CheckinQrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
 import { ItemsPickerComponent } from './items-picker';
 import { EventPageStore } from './event.store';
 
@@ -102,6 +104,7 @@ export class EventPageComponent {
   private readonly dialogs = inject(UiDialog);
   private readonly toast = inject(UiToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly origin = inject(DOCUMENT).location.origin;
   protected readonly store = inject(EventPageStore);
 
   protected readonly id = signal('');
@@ -318,6 +321,15 @@ export class EventPageComponent {
     const seats = this.seats();
     await this.store.load(this.id());
     this.seats.set(seats);
+  }
+
+  /** 報到 QR: the member's own registration carries its check-in code. */
+  protected showQr(): void {
+    const r = this.reg();
+    if (!r?.checkinCode || this.dialogs.isOpen) return;
+    const data = checkinQrData(this.origin, r, this.ev()?.settings?.title || r.eventTitle);
+    if (!data.name) data.name = this.auth.user()?.displayName ?? '';
+    this.dialogs.open(CheckinQrDialogComponent, { data });
   }
 
   protected cancel(): void {

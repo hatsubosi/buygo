@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ConnectError } from '@connectrpc/connect';
 
@@ -10,11 +11,13 @@ import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { rpcErrorText } from '../../shared/utils/rpc-error';
 import { orderCards } from './my-orders';
+import { CheckinQrDialogComponent, checkinQrData } from '../event/checkin-qr/checkin-qr-dialog';
 import { registrationCards } from './my-registrations';
 
 /**
@@ -34,6 +37,8 @@ export class OrdersComponent {
   private readonly home = inject(HomeService);
   private readonly events = inject(EventService);
   private readonly auth = inject(AuthService);
+  private readonly dialog = inject(UiDialog);
+  private readonly origin = inject(DOCUMENT).location.origin;
 
   protected readonly loading = signal(true);
   protected readonly failed = signal<{ reason: string } | null>(null);
@@ -61,9 +66,26 @@ export class OrdersComponent {
   protected readonly hasMoreEvents = computed(
     () => this.registrations().length < this.registrationTotal(),
   );
+  /** Registrations that carry a check-in code: their cards get 報到 QR. */
+  protected readonly qrIds = computed(
+    () =>
+      new Set(
+        this.registrations()
+          .filter((r) => r.checkinCode)
+          .map((r) => r.id),
+      ),
+  );
 
   constructor() {
     void this.load();
+  }
+
+  protected showQr(id: string): void {
+    const r = this.registrations().find((x) => x.id === id);
+    if (!r?.checkinCode || this.dialog.isOpen) return;
+    const data = checkinQrData(this.origin, r);
+    if (!data.name) data.name = this.auth.user()?.displayName ?? '';
+    this.dialog.open(CheckinQrDialogComponent, { data });
   }
 
   protected async load(): Promise<void> {

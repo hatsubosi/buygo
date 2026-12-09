@@ -1,0 +1,116 @@
+:host {
+  display: block;
+}
+
+/* Phones first; on a computer one centred column, at most 640 wide. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.last {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.notice {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.box h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.money {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.money div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.money dt {
+  color: var(--text-muted);
+}
+
+.money dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.note {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 13px;
+}

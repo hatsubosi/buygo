@@ -21,6 +21,7 @@ import {
 } from '../../core/api/gen/buygo/v1/event_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
+import { QrDrawer } from './checkin-qr/checkin-qr-dialog';
 import { EventPageComponent, LOCKED_TEXT } from './event-page.component';
 import { EventPayPageComponent } from './event-pay-page.component';
 
@@ -69,11 +70,13 @@ const items = [
 const discounts = [{ minDistinctItems: 2, discountAmount: 50n }];
 
 function registration(
-  o: { canModify?: boolean; canCancel?: boolean; attended?: number } = {},
+  o: { canModify?: boolean; canCancel?: boolean; attended?: number; code?: string } = {},
 ): Registration {
   return create(RegistrationSchema, {
     id: 'r1',
     eventId: 'e1',
+    checkinCode: o.code ?? '',
+    user: { id: 'u1', displayName: '小明' },
     items: [
       {
         eventItemId: 'entry',
@@ -131,6 +134,7 @@ async function setup<T>(
     providers: [
       provideRouter([]),
       { provide: EventService, useValue: events },
+      { provide: QrDrawer, useValue: { draw: vi.fn().mockResolvedValue(undefined) } },
       {
         provide: AuthService,
         useValue: {
@@ -257,6 +261,20 @@ describe('EventPageComponent', () => {
     must(confirm).click();
     await t.settle();
     expect(t.events.cancelRegistration).toHaveBeenCalledWith('r1');
+  });
+
+  it('shows the member their 報到 QR, holding the check-in link', async () => {
+    const t = await setup(EventPageComponent, { reg: registration({ code: 'code-9' }) });
+    must(t.button('報到 QR')).click();
+    await t.settle();
+    const qr = must(document.querySelector('.cdk-overlay-container [data-testid="checkin-qr"]'));
+    expect(qr.getAttribute('data-checkin-url')).toBe(`${location.origin}/checkin/code-9`);
+    expect(qr.closest('.cdk-overlay-container')?.textContent).toContain('小明');
+  });
+
+  it('has no 報到 QR without a check-in code', async () => {
+    const t = await setup(EventPageComponent, { reg: registration() });
+    expect(t.button('報到 QR')).toBeUndefined();
   });
 
   it('explains BELOW_ATTENDED as the page must', async () => {

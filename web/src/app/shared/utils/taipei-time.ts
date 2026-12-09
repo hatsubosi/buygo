@@ -32,6 +32,12 @@ export function formatTaipeiShortDate(date: Date, now: Date): string {
   return p.year === parts(now).year ? `${p.month}/${p.day}` : `${p.year}/${p.month}/${p.day}`;
 }
 
+/** 14:30 */
+export function formatTaipeiTime(date: Date): string {
+  const p = parts(date);
+  return `${p.hour}:${p.minute}`;
+}
+
 /** 2026/10/02 14:30 */
 export function formatTaipeiDateTime(date: Date): string {
   const p = parts(date);

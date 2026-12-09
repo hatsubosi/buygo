@@ -112,6 +112,14 @@ export const routes: Routes = [
         canActivate: [authGuard],
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
+      {
+        // Opened by scanning a registrant's 報到 QR (5-12); the API decides who may see it.
+        path: 'checkin/:code',
+        loadComponent: () =>
+          import('./features/checkin/checkin-page.component').then((m) => m.CheckinPageComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
       { path: 'admin', pathMatch: 'full', redirectTo: 'admin/users' },
       {
         path: 'admin/users',
