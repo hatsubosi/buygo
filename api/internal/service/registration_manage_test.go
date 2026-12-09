@@ -1,0 +1,407 @@
+package service_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+)
+
+func (e *regEnv) list(t *testing.T, ctx context.Context, in service.ListRegistrationsInput) *service.RegistrationList {
+	t.Helper()
+	in.EventID = e.evID
+	got, err := e.events.ListEventRegistrations(ctx, in)
+	require.NoError(t, err)
+	return got
+}
+
+func ids(views []*service.RegistrationView) []string {
+	out := []string{}
+	for _, v := range views {
+		out = append(out, v.Registration.ID)
+	}
+	return out
+}
+
+func (e *regEnv) adjust(userID string, items ...service.RegistrationItemInput) service.AdjustRegistrationInput {
+	return service.AdjustRegistrationInput{EventID: e.evID, UserID: userID, Items: items}
+}
+
+func attend(itemID string, to, expected int) service.AttendanceInput {
+	return service.AttendanceInput{EventItemID: itemID, Attended: to, Expected: expected}
+}
+
+// RG-09: the people who run an event change anyone's registration at any
+// time, still within the caps; creating one for a member needs a contact
+// and skips the notice.
+func TestRule_RG09_ManagerAdjustsAnytimeWithinCap(t *testing.T) {
+	e := newRegEnv(t, func(in *service.EventInput) {
+		in.Items[0].MaxParticipants = new(int)
+		*in.Items[0].MaxParticipants = 2
+		in.Settings.AllowModification = false
+	})
+	e.manage(t)
+	ctx := t.Context()
+	u, mctx := e.member(t)
+	mine := e.register(t, mctx, seat(e.items[0], 1))
+	e.putEvent(t, e.evID, lifecycle.Closed, nil)
+
+	// Closed and not modifiable for members: a manager still adds an item.
+	v, err := e.events.AdjustRegistration(e.mgrCtx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[1], 3)))
+	require.NoError(t, err)
+	assert.Equal(t, mine.Registration.ID, v.Registration.ID)
+	assert.Equal(t, map[string]int{e.items[0].ID: 1, e.items[1].ID: 3}, quantities(v.Registration))
+	assert.Equal(t, int64(100), v.Registration.DiscountAmount, "recomputed on the manager's save")
+	assert.Equal(t, mine.Registration.ContactHandle, v.Registration.ContactHandle, "kept without a contact")
+	assert.Equal(t, mine.Registration.CheckinCode, v.Registration.CheckinCode)
+
+	// Creating one for someone else: a contact is required, the notice is not.
+	other := fixtures.User(t, e.db, "walk-in", user.RoleUser)
+	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(other.ID, seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrInvalidArgument, "no contact for a new one")
+	in := e.adjust(other.ID, seat(e.items[0], 1))
+	in.Contact = &lineContact
+	v, err = e.events.AdjustRegistration(e.orgCtx, in)
+	require.NoError(t, err)
+	assert.Equal(t, other.ID, v.Registration.UserID)
+	assert.NotEmpty(t, v.Registration.CheckinCode, "a check-in code like a member's own")
+	assert.NotEqual(t, mine.Registration.CheckinCode, v.Registration.CheckinCode)
+	assert.Nil(t, v.Registration.NoticeAgreedAt)
+
+	// The cap (2) is full now: a third seat is refused, and nothing changed.
+	third := fixtures.User(t, e.db, "third", user.RoleUser)
+	in = e.adjust(third.ID, seat(e.items[0], 1))
+	in.Contact = &lineContact
+	_, err = e.events.AdjustRegistration(e.orgCtx, in)
+	requireReason(t, err, service.ErrResourceExhausted, domainerr.ReasonQuantityExceeded)
+	assert.Equal(t, 2, e.seats(t, e.items[0].ID))
+	assert.Equal(t, 2, e.registrationCount(t, e.evID))
+
+	// An empty list does not remove: that is RemoveRegistration.
+	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(u.ID))
+	assert.ErrorIs(t, err, service.ErrInvalidArgument)
+	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrInvalidArgument, "the same item twice")
+	in = e.adjust(fixtures.ID("nobody"), seat(e.items[0], 1))
+	in.Contact = &lineContact
+	_, err = e.events.AdjustRegistration(e.orgCtx, in)
+	assert.ErrorIs(t, err, service.ErrNotFound, "no such user")
+
+	// Only the people who run it; anonymous callers are not even asked.
+	_, err = e.events.AdjustRegistration(e.strangerCtx, e.adjust(u.ID, seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrPermissionDenied)
+	_, err = e.events.AdjustRegistration(mctx, e.adjust(u.ID, seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrPermissionDenied, "a member adjusting themself")
+	_, err = e.events.AdjustRegistration(ctx, e.adjust(u.ID, seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrUnauthorized)
+}
+
+// RG-10, the manager's half: RemoveRegistration ignores RG-08 but needs the
+// confirmed payments to sum to 0, then no seat arrived; items and payments
+// go with it.
+func TestRule_RG10_CancelConditions_ManagerRemove(t *testing.T) {
+	e := newRegEnv(t, func(in *service.EventInput) { in.Settings.AllowModification = false })
+	e.manage(t)
+	ctx, r := e.registered(t)
+	id := r.Registration.ID
+	e.putEvent(t, e.evID, lifecycle.Closed, nil)
+
+	pay := e.pay(t, ctx, id, e.regCash(300)).Registration.Payments[0]
+	_, err := e.events.ConfirmRegistrationPayment(e.orgCtx, pay.ID, 300)
+	require.NoError(t, err)
+	e.setAttended(t, id, e.items[0].ID, 1)
+
+	err = e.events.RemoveRegistration(e.mgrCtx, id)
+	requireReason(t, err, service.ErrFailedPrecondition, domainerr.ReasonHasConfirmedPayment)
+	_, err = e.events.AddRegistrationPayment(e.orgCtx, id, e.regCash(-300))
+	require.NoError(t, err)
+	err = e.events.RemoveRegistration(e.mgrCtx, id)
+	requireReason(t, err, service.ErrFailedPrecondition, domainerr.ReasonBelowAttended)
+	assert.Equal(t, 1, e.registrationCount(t, e.evID))
+
+	_, err = e.events.SetAttendance(e.mgrCtx, id, []service.AttendanceInput{attend(e.items[0].ID, 0, 1)})
+	require.NoError(t, err)
+	assert.ErrorIs(t, e.events.RemoveRegistration(e.strangerCtx, id), service.ErrPermissionDenied)
+	assert.ErrorIs(t, e.events.RemoveRegistration(ctx, id), service.ErrPermissionDenied, "the member uses CancelRegistration")
+	require.NoError(t, e.events.RemoveRegistration(e.mgrCtx, id), "a refund that sums to 0 is enough")
+	assert.Zero(t, e.registrationCount(t, e.evID))
+	var left int
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM payments WHERE registration_id = ?`, id).Scan(&left).Error)
+	assert.Zero(t, left, "payments removed with it")
+	assert.Zero(t, e.seats(t, e.items[0].ID))
+	assert.ErrorIs(t, e.events.RemoveRegistration(e.mgrCtx, id), service.ErrNotFound, "already gone")
+}
+
+// RG-13: filtering by item lists only those who registered for it.
+func TestRule_RG13_FilterRegistrationsByItem(t *testing.T) {
+	e := newRegEnv(t, nil)
+	_, c1 := e.member(t)
+	a := e.register(t, c1, seat(e.items[0], 1))
+	e.clk.Advance(time.Minute)
+	_, c2 := e.member(t)
+	b := e.register(t, c2, seat(e.items[1], 2))
+	e.clk.Advance(time.Minute)
+	_, c3 := e.member(t)
+	c := e.register(t, c3, seat(e.items[0], 1), seat(e.items[1], 1))
+
+	got := e.list(t, e.orgCtx, service.ListRegistrationsInput{EventItemID: e.items[0].ID})
+	assert.Equal(t, []string{a.Registration.ID, c.Registration.ID}, ids(got.Registrations))
+	assert.Equal(t, 2, got.Total)
+	assert.Equal(t, 3, got.TotalCount, "counts are for the whole event")
+	got = e.list(t, e.orgCtx, service.ListRegistrationsInput{EventItemID: e.items[1].ID})
+	assert.Equal(t, []string{b.Registration.ID, c.Registration.ID}, ids(got.Registrations))
+	got = e.list(t, e.orgCtx, service.ListRegistrationsInput{})
+	assert.Equal(t, []string{a.Registration.ID, b.Registration.ID, c.Registration.ID}, ids(got.Registrations), "oldest first")
+	got = e.list(t, e.orgCtx, service.ListRegistrationsInput{Limit: 1, Offset: 1})
+	assert.Equal(t, []string{b.Registration.ID}, ids(got.Registrations))
+	assert.Equal(t, 3, got.Total)
+
+	// The query matches display names and contact handles, any case.
+	got = e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: "MEMBER-2"})
+	assert.Equal(t, []string{b.Registration.ID}, ids(got.Registrations))
+	got = e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: lineContact.Handle})
+	assert.Len(t, got.Registrations, 3)
+
+	_, err := e.events.ListEventRegistrations(e.orgCtx, service.ListRegistrationsInput{EventID: e.evID, EventItemID: fixtures.ID("no-such-item")})
+	assert.ErrorIs(t, err, service.ErrNotFound, "an item of no event, or of another")
+}
+
+// The payments page's filters (A-14b): one registration with a pending
+// record, one overpaid, one with neither; each filter returns its one,
+// the counts are the whole event's.
+func TestListEventRegistrations_PaymentFilters(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	pctx, pending := e.registered(t)
+	e.pay(t, pctx, pending.Registration.ID, e.regCash(100))
+	_, over := e.registered(t)
+	_, err := e.events.AddRegistrationPayment(e.orgCtx, over.Registration.ID, e.regCash(400))
+	require.NoError(t, err)
+	e.clk.Advance(time.Minute)
+	_, none := e.registered(t)
+
+	got := e.list(t, e.mgrCtx, service.ListRegistrationsInput{PaymentPendingOnly: true})
+	assert.Equal(t, []string{pending.Registration.ID}, ids(got.Registrations))
+	got = e.list(t, e.mgrCtx, service.ListRegistrationsInput{OverpaidOnly: true})
+	assert.Equal(t, []string{over.Registration.ID}, ids(got.Registrations))
+	assert.Equal(t, payment.StatusOverpaid, got.Registrations[0].Summary.Status)
+	got = e.list(t, e.mgrCtx, service.ListRegistrationsInput{NotFullyPaidOnly: true})
+	assert.Equal(t, []string{pending.Registration.ID, none.Registration.ID}, ids(got.Registrations), "oldest first")
+	got = e.list(t, e.mgrCtx, service.ListRegistrationsInput{PaymentPendingOnly: true, OverpaidOnly: true})
+	assert.Empty(t, got.Registrations, "filters combine as an intersection")
+	assert.Equal(t, 3, got.TotalCount)
+	assert.Equal(t, 1, got.PaymentPendingCount)
+	assert.Equal(t, 1, got.OverpaidCount)
+	assert.Equal(t, 2, got.NotFullyPaidCount)
+
+	// The event's own pending count: right for those who run it, 0 for others.
+	v, err := e.events.GetEvent(e.mgrCtx, e.evID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, v.PendingPaymentCount)
+	v, err = e.events.GetEvent(pctx, e.evID)
+	require.NoError(t, err)
+	assert.Zero(t, v.PendingPaymentCount)
+	managed, _, err := e.events.ListManagerEvents(e.mgrCtx, false, 0, 0)
+	require.NoError(t, err)
+	require.Len(t, managed, 1)
+	assert.Equal(t, 1, managed[0].PendingPaymentCount)
+}
+
+// AT-01: the people who run the event record arrived seats, 0 up to the
+// quantity, with when and by whom; a stale expected value is Aborted; an
+// archived event is closed to it.
+func TestRule_AT01_AttendanceWithinQuantity(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	_, ctx := e.member(t)
+	r := e.register(t, ctx, seat(e.items[0], 1), seat(e.items[1], 3))
+	id := r.Registration.ID
+	e.putEvent(t, e.evID, lifecycle.Closed, nil)
+	e.clk.Advance(time.Hour)
+
+	v, err := e.events.SetAttendance(e.mgrCtx, id, []service.AttendanceInput{attend(e.items[1].ID, 2, 0)})
+	require.NoError(t, err)
+	line := v.Registration.Item(e.items[1].ID)
+	assert.Equal(t, 2, line.AttendedQuantity)
+	require.NotNil(t, line.AttendedAt)
+	assert.True(t, line.AttendedAt.Equal(e.clk.Now()))
+	require.NotNil(t, line.AttendedBy)
+	assert.Equal(t, e.manager.ID, line.AttendedBy.ID)
+	assert.Zero(t, v.Registration.Item(e.items[0].ID).AttendedQuantity, "items not listed are left alone")
+
+	// Another helper saw 0: refused, nothing written.
+	_, err = e.events.SetAttendance(e.orgCtx, id, []service.AttendanceInput{attend(e.items[0].ID, 1, 0), attend(e.items[1].ID, 3, 0)})
+	requireReason(t, err, service.ErrAborted, domainerr.ReasonConflict)
+	v, err = e.events.GetMyEventRegistration(ctx, e.evID)
+	require.NoError(t, err)
+	assert.Zero(t, v.Registration.Item(e.items[0].ID).AttendedQuantity, "the whole request rolled back")
+
+	for name, entries := range map[string][]service.AttendanceInput{
+		"none":           nil,
+		"the same twice": {attend(e.items[0].ID, 1, 0), attend(e.items[0].ID, 1, 0)},
+		"over quantity":  {attend(e.items[1].ID, 4, 2)},
+		"negative":       {attend(e.items[1].ID, -1, 2)},
+		"over one seat":  {attend(e.items[0].ID, 2, 0)},
+	} {
+		_, err := e.events.SetAttendance(e.orgCtx, id, entries)
+		assert.ErrorIs(t, err, service.ErrInvalidArgument, name)
+	}
+	_, err = e.events.SetAttendance(e.orgCtx, id, []service.AttendanceInput{attend(fixtures.ID("no-item"), 1, 0)})
+	assert.ErrorIs(t, err, service.ErrNotFound, "an item the registration does not have")
+
+	// Unchanged values are not rewritten: who and when stay.
+	e.clk.Advance(time.Hour)
+	v, err = e.events.SetAttendance(e.orgCtx, id, []service.AttendanceInput{attend(e.items[1].ID, 2, 2), attend(e.items[0].ID, 1, 0)})
+	require.NoError(t, err)
+	assert.Equal(t, e.manager.ID, v.Registration.Item(e.items[1].ID).AttendedBy.ID)
+	assert.Equal(t, e.org.ID, v.Registration.Item(e.items[0].ID).AttendedBy.ID)
+
+	_, err = e.events.SetAttendance(ctx, id, []service.AttendanceInput{attend(e.items[0].ID, 0, 1)})
+	assert.ErrorIs(t, err, service.ErrPermissionDenied, "the member only sees it")
+	e.putEvent(t, e.evID, lifecycle.Archived, nil)
+	_, err = e.events.SetAttendance(e.orgCtx, id, []service.AttendanceInput{attend(e.items[0].ID, 0, 1)})
+	assert.ErrorIs(t, err, service.ErrFailedPrecondition, "archived")
+}
+
+// AT-01: two helpers add one at the same moment, both having seen 0: one
+// succeeds, the other is Aborted, and the count is 1.
+func TestRule_AT01_ConcurrentAttendance(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	_, ctx := e.member(t)
+	r := e.register(t, ctx, seat(e.items[1], 3))
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i, c := range []context.Context{e.orgCtx, e.mgrCtx} {
+		wg.Go(func() {
+			<-start
+			_, errs[i] = e.events.SetAttendance(c, r.Registration.ID, []service.AttendanceInput{attend(e.items[1].ID, 1, 0)})
+		})
+	}
+	close(start)
+	wg.Wait()
+	ok := 0
+	for _, err := range errs {
+		if err == nil {
+			ok++
+			continue
+		}
+		requireReason(t, err, service.ErrAborted, domainerr.ReasonConflict)
+	}
+	assert.Equal(t, 1, ok)
+	v, err := e.events.GetMyEventRegistration(ctx, e.evID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, v.Registration.Item(e.items[1].ID).AttendedQuantity)
+}
+
+// AT-02, the manager's half: a manager's change cannot go below the seats
+// arrived either.
+func TestRule_AT02_CannotReduceBelowAttended_Manager(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	u, ctx := e.member(t)
+	e.register(t, ctx, seat(e.items[0], 1), seat(e.items[1], 3))
+	r, err := e.events.GetMyEventRegistration(ctx, e.evID)
+	require.NoError(t, err)
+	_, err = e.events.SetAttendance(e.mgrCtx, r.Registration.ID, []service.AttendanceInput{attend(e.items[1].ID, 2, 0), attend(e.items[0].ID, 1, 0)})
+	require.NoError(t, err)
+
+	_, err = e.events.AdjustRegistration(e.mgrCtx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[1], 1)))
+	requireReason(t, err, service.ErrFailedPrecondition, domainerr.ReasonBelowAttended)
+	_, err = e.events.AdjustRegistration(e.mgrCtx, e.adjust(u.ID, seat(e.items[1], 3)))
+	requireReason(t, err, service.ErrFailedPrecondition, domainerr.ReasonBelowAttended)
+	v, err := e.events.AdjustRegistration(e.mgrCtx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[1], 2)))
+	require.NoError(t, err, "down to exactly what arrived")
+	assert.Equal(t, 2, v.Registration.Item(e.items[1].ID).Quantity)
+}
+
+// AT-03: members see their arrived seats; the list can show only those not
+// fully arrived, with per-item totals for the whole event, an item nobody
+// registered included as 0.
+func TestRule_AT03_AttendanceVisibleAndFilterable(t *testing.T) {
+	e := newRegEnv(t, func(in *service.EventInput) {
+		in.Items = append(in.Items, service.EventItemInput{Name: "晚場", Price: 200})
+	})
+	_, c1 := e.member(t)
+	a := e.register(t, c1, seat(e.items[0], 1), seat(e.items[1], 2))
+	e.clk.Advance(time.Minute)
+	_, c2 := e.member(t)
+	b := e.register(t, c2, seat(e.items[1], 1))
+	_, err := e.events.SetAttendance(e.orgCtx, a.Registration.ID, []service.AttendanceInput{attend(e.items[0].ID, 1, 0), attend(e.items[1].ID, 2, 0)})
+	require.NoError(t, err)
+
+	mine, err := e.events.GetMyEventRegistration(c1, e.evID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, mine.Registration.Item(e.items[1].ID).AttendedQuantity)
+
+	got := e.list(t, e.orgCtx, service.ListRegistrationsInput{NotFullyAttendedOnly: true})
+	assert.Equal(t, []string{b.Registration.ID}, ids(got.Registrations))
+	assert.Equal(t, 1, got.NotFullyAttendedCount)
+	assert.Equal(t, 2, got.TotalCount)
+	got = e.list(t, e.orgCtx, service.ListRegistrationsInput{NotFullyAttendedOnly: true, EventItemID: e.items[0].ID})
+	assert.Empty(t, got.Registrations, "only that item is looked at")
+	assert.Equal(t, []service.ItemAttendance{
+		{EventItemID: e.items[0].ID, ItemName: "上午場", RegistrationCount: 1, RegisteredQuantity: 1, AttendedQuantity: 1},
+		{EventItemID: e.items[1].ID, ItemName: "下午場", RegistrationCount: 2, RegisteredQuantity: 3, AttendedQuantity: 2},
+		{EventItemID: e.items[2].ID, ItemName: "晚場"},
+	}, got.Attendance, "the whole event, whatever the filters")
+}
+
+// AZ-01 on the manager RPCs: another event's registration is not found when
+// that event is hidden from the caller, and refused when it is visible but
+// not theirs to run.
+func TestRule_AZ01_ForeignIdsRejected_ManagedRegistrations(t *testing.T) {
+	e := newRegEnv(t, nil)
+	_, ctx := e.member(t)
+	r := e.register(t, ctx, seat(e.items[0], 1))
+	id := r.Registration.ID
+	entries := []service.AttendanceInput{attend(e.items[0].ID, 1, 0)}
+	in := service.ListRegistrationsInput{EventID: e.evID}
+
+	// Visible (open), not the stranger's to run.
+	_, err := e.events.ListEventRegistrations(e.strangerCtx, in)
+	assert.ErrorIs(t, err, service.ErrPermissionDenied)
+	_, err = e.events.AdjustRegistration(e.strangerCtx, e.adjust(r.Registration.UserID, seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrPermissionDenied)
+	assert.ErrorIs(t, e.events.RemoveRegistration(e.strangerCtx, id), service.ErrPermissionDenied)
+	_, err = e.events.SetAttendance(e.strangerCtx, id, entries)
+	assert.ErrorIs(t, err, service.ErrPermissionDenied)
+
+	// Hidden (draft).
+	e.putEvent(t, e.evID, lifecycle.Draft, nil)
+	_, err = e.events.ListEventRegistrations(e.strangerCtx, in)
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	_, err = e.events.AdjustRegistration(e.strangerCtx, e.adjust(r.Registration.UserID, seat(e.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.ErrorIs(t, e.events.RemoveRegistration(e.strangerCtx, id), service.ErrNotFound)
+	_, err = e.events.SetAttendance(e.strangerCtx, id, entries)
+	assert.ErrorIs(t, err, service.ErrNotFound)
+
+	// Unknown IDs, and nothing changed by any of the refusals.
+	_, err = e.events.ListEventRegistrations(e.orgCtx, service.ListRegistrationsInput{EventID: fixtures.ID("no-such-event")})
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.ErrorIs(t, e.events.RemoveRegistration(e.orgCtx, fixtures.ID("no-such-registration")), service.ErrNotFound)
+	_, err = e.events.SetAttendance(e.orgCtx, fixtures.ID("no-such-registration"), entries)
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	_, err = e.events.AdjustRegistration(e.orgCtx, service.AdjustRegistrationInput{EventID: fixtures.ID("no-such-event"), UserID: r.Registration.UserID,
+		Items: []service.RegistrationItemInput{seat(e.items[0], 1)}})
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.Equal(t, 1, e.registrationCount(t, e.evID))
+	assert.Equal(t, 1, e.seats(t, e.items[0].ID))
+
+	// An item of another event in an adjustment.
+	other := newRegEnvIn(t, e.evEnv)
+	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(r.Registration.UserID, seat(other.items[0], 1)))
+	assert.ErrorIs(t, err, service.ErrNotFound)
+}

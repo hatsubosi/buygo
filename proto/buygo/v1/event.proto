@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
-// EventService manages events, their items, discounts, managers, registrations and their payments.
+// EventService manages events, their items, discounts, managers, registrations, their payments and attendance.
 // Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
 service EventService {
   // --- Event ---
@@ -109,6 +109,22 @@ service EventService {
 
   // --- Registrations, manager side ---
 
+  // ListEventRegistrations lists registrations, optionally only those including one item.
+  // Access: Authenticated (creator or manager)
+  rpc ListEventRegistrations(ListEventRegistrationsRequest) returns (ListEventRegistrationsResponse);
+
+  // AdjustRegistration changes a member's registration on their behalf, at any time.
+  // Still bound by item capacity. Creates the registration if the member has none.
+  // Access: Authenticated (creator or manager)
+  rpc AdjustRegistration(AdjustRegistrationRequest) returns (AdjustRegistrationResponse);
+
+  // RemoveRegistration removes a member's registration, for cancellations the member can no
+  // longer do themself. Refused while the confirmed payments do not sum to zero: record the
+  // refund first as a negative AddRegistrationPayment. Then refused while any seat has
+  // arrived (BELOW_ATTENDED): set attendance back to 0 first.
+  // Access: Authenticated (creator or manager)
+  rpc RemoveRegistration(RemoveRegistrationRequest) returns (RemoveRegistrationResponse);
+
   // AddRegistrationPayment records a payment on the member's behalf, already confirmed.
   // A negative amount records a refund.
   // Access: Authenticated (creator or manager)
@@ -121,6 +137,13 @@ service EventService {
   // RejectRegistrationPayment rejects one payment record, with an optional reason.
   // Access: Authenticated (creator or manager)
   rpc RejectRegistrationPayment(RejectRegistrationPaymentRequest) returns (RejectRegistrationPaymentResponse);
+
+  // --- Attendance and check-in ---
+
+  // SetAttendance records how many seats of each listed item have arrived, 0 up to the
+  // registered quantity. Items not listed are left as they are. Refused on an archived event.
+  // Access: Authenticated (creator or manager)
+  rpc SetAttendance(SetAttendanceRequest) returns (SetAttendanceResponse);
 }
 
 // ───────────── Event messages ─────────────
@@ -473,5 +496,84 @@ message RejectRegistrationPaymentRequest {
 }
 
 message RejectRegistrationPaymentResponse {
+  Registration registration = 1;
+}
+
+message ListEventRegistrationsRequest {
+  string event_id = 1;
+  Page page = 2;
+  // Only registrations that include this item. Empty means all.
+  string event_item_id = 3;
+  // Only registrations whose payment status is unpaid or partial.
+  bool not_fully_paid_only = 4;
+  // Case-insensitive substring match on display name and contact handle.
+  string query = 5;
+  // Only registrations with at least one item whose attended_quantity is below its quantity.
+  // With event_item_id set, only that item is looked at.
+  bool not_fully_attended_only = 6;
+  // Only registrations with at least one pending payment record (payments page).
+  bool payment_pending_only = 7;
+  // Only registrations whose payment status is overpaid (shown as 應退).
+  bool overpaid_only = 8;
+}
+
+message ListEventRegistrationsResponse {
+  // Oldest created first, ties by id.
+  repeated Registration registrations = 1;
+  PageInfo page_info = 2;
+  // One row per event item, for the whole event regardless of filters and paging.
+  repeated ItemAttendance attendance = 3;
+  // Counts for the filter buttons, for the whole event regardless of filters and paging.
+  int32 total_count = 4;
+  int32 not_fully_paid_count = 5;
+  int32 not_fully_attended_count = 6;
+  int32 payment_pending_count = 7;
+  int32 overpaid_count = 8;
+}
+
+message ItemAttendance {
+  string event_item_id = 1;
+  string item_name = 4;
+  // Registrations that include this item.
+  int32 registration_count = 5;
+  // Seats registered for this item across the whole event.
+  int32 registered_quantity = 2;
+  // Seats of this item that have arrived across the whole event.
+  int32 attended_quantity = 3;
+}
+
+message AdjustRegistrationRequest {
+  string event_id = 1;
+  string user_id = 2;
+  repeated RegistrationItemInput items = 3;
+  // Required only when this creates the registration.
+  Contact contact = 4;
+}
+
+message AdjustRegistrationResponse {
+  Registration registration = 1;
+}
+
+message RemoveRegistrationRequest {
+  string registration_id = 1;
+}
+
+message RemoveRegistrationResponse {}
+
+message AttendanceInput {
+  string event_item_id = 1;
+  int32 attended_quantity = 2;
+  // The value the caller last saw. If it no longer matches, nothing is written and the
+  // call fails with Aborted (CONFLICT): another manager changed it in the meantime.
+  int32 expected_attended_quantity = 3;
+}
+
+message SetAttendanceRequest {
+  string registration_id = 1;
+  // At least one. An item the registration does not include is NotFound.
+  repeated AttendanceInput entries = 2;
+}
+
+message SetAttendanceResponse {
   Registration registration = 1;
 }

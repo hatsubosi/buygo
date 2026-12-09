@@ -36,10 +36,12 @@ func (e fakeEvents) FeaturedEvent(context.Context, time.Time) (*service.Featured
 	return e.f, nil
 }
 
+func (fakeEvents) RegistrationTodos(context.Context) ([]*service.Todo, error) { return nil, nil }
+
 func TestRule_HM01_FeaturedSelection(t *testing.T) {
 	db := pgtest.New(t)
 	newGB := func(name string) *shop { return newShopIn(t, db, name) }
-	home := func(sh *shop, events service.FeaturedEventSource) *service.HomeService {
+	home := func(sh *shop, events service.EventHomeSource) *service.HomeService {
 		return service.NewHomeService(sh.svc, events)
 	}
 

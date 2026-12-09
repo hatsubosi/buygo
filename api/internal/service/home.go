@@ -20,11 +20,13 @@ type Featured struct {
 	ItemCount int
 }
 
-// FeaturedEventSource is where stage 5 plugs events in: the registration
-// -open event to feature when no group buy is open, in the same order as
-// group buys (A-15), or nil when there is none.
-type FeaturedEventSource interface {
+// EventHomeSource is what the home page takes from events (A-15): the
+// registration-open event to feature when no group buy is open, in the same
+// order as group buys (nil when there is none), and the caller's
+// registrations with something left to pay.
+type EventHomeSource interface {
 	FeaturedEvent(ctx context.Context, now time.Time) (*Featured, error)
+	RegistrationTodos(ctx context.Context) ([]*Todo, error)
 }
 
 // Todo is one thing the caller must do (A-15 GetMyTodos). Exactly one of
@@ -39,14 +41,14 @@ type Todo struct {
 }
 
 // HomeService serves the home page (A-15): the featured item and the
-// caller's to-do list. Only group buys for now.
+// caller's to-do list, from group buys and events.
 type HomeService struct {
 	groupBuys *GroupBuyService
-	events    FeaturedEventSource
+	events    EventHomeSource
 }
 
-// NewHomeService builds the service; events may be nil until stage 5.
-func NewHomeService(groupBuys *GroupBuyService, events FeaturedEventSource) *HomeService {
+// NewHomeService builds the service; with events nil only group buys count.
+func NewHomeService(groupBuys *GroupBuyService, events EventHomeSource) *HomeService {
 	return &HomeService{groupBuys: groupBuys, events: events}
 }
 
@@ -75,7 +77,8 @@ func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
 
 // GetMyTodos lists what the caller must do on their own orders, newest
 // order first, then by order ID, and within an order in the order choose
-// pickup, pay, fill in the store system. Archived group buys give none.
+// pickup, pay, fill in the store system (archived group buys give none);
+// then the registrations with a difference to pay, newest first.
 func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 	views, err := s.groupBuys.myOrderViews(ctx)
 	if err != nil {
@@ -91,5 +94,12 @@ func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 			todos = append(todos, t)
 		}
 	}
-	return todos, nil
+	if s.events == nil {
+		return todos, nil
+	}
+	regs, err := s.events.RegistrationTodos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append(todos, regs...), nil
 }

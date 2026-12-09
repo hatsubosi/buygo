@@ -130,7 +130,7 @@ func main() {
 	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo, time.Now)
 
 	// 6. Handlers
-	userHandler := handler.NewUserHandler(userSvc, handler.WithHome(service.NewHomeService(groupBuySvc, nil), imageBase))
+	userHandler := handler.NewUserHandler(userSvc, handler.WithHome(service.NewHomeService(groupBuySvc, eventSvc), imageBase))
 	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc, imageBase)
 	eventHandler := handler.NewEventHandler(eventSvc, imageBase)
 	uploadHandler := handler.NewUploadHandler(uploadSvc)

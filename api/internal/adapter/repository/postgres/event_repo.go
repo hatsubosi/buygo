@@ -497,3 +497,20 @@ func oneEventItem(res *gorm.DB) error {
 	}
 	return nil
 }
+
+// GetFeatured returns the event to feature on the home page; see
+// event.Repository.
+func (r *EventRepository) GetFeatured(ctx context.Context, now time.Time) (*event.Event, error) {
+	var ids []string
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT id FROM events WHERE `+eventOpen+`
+		ORDER BY (registration_deadline IS NULL), registration_deadline ASC, created_at DESC, id
+		LIMIT 1`, map[string]any{"now": now}).Scan(&ids).Error; err != nil {
+		return nil, err
+	}
+	evs, err := r.loadInOrder(ctx, ids)
+	if err != nil || len(evs) == 0 {
+		return nil, err
+	}
+	return evs[0], nil
+}

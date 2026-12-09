@@ -231,6 +231,22 @@ type Repository interface {
 		change func(tx RegistrationTx, ev *Event, items map[string]*LockedItem, reg *Registration, isNew bool) (remove bool, err error),
 	) (*Registration, *Event, error)
 	// GetUserRegistration returns userID's registration for the event, or
+	// ListRegistrations loads the event and every registration of it,
+	// oldest first then by ID, with users, items and payments, from one
+	// snapshot. check runs on the event before anything else is read.
+	ListRegistrations(ctx context.Context, eventID string, check func(ev *Event) error) (*Event, []*Registration, error)
+	// SetAttendance holds the event row FOR SHARE and the registration FOR
+	// UPDATE, then writes the changes change returns: each only while the
+	// item's attended quantity is still From and To is within its
+	// quantity (else CONFLICT). It returns the registration as stored.
+	SetAttendance(ctx context.Context, registrationID string,
+		change func(ev *Event, r *Registration) ([]AttendanceChange, error)) (*Registration, *Event, error)
+	// CountPendingPayments counts the event's pending payment records.
+	CountPendingPayments(ctx context.Context, eventID string) (int, error)
+	// GetFeatured returns the registration-open event to feature (A-15):
+	// open with no deadline or one after now; the nearest deadline first,
+	// then the newest without one. nil when there is none.
+	GetFeatured(ctx context.Context, now time.Time) (*Event, error)
 	// WriteRegistrationPayment runs change on one registration's payment
 	// records (A-6b). With paymentID set the registration is the one that
 	// record belongs to; a record of an order, or none, is ErrNotFound

@@ -124,3 +124,30 @@ type RegistrationTx interface {
 func (e *Event) PaymentMethods() payment.Methods {
 	return payment.Methods{Cash: e.CashEnabled, Transfer: e.TransferEnabled}
 }
+
+// AttendanceChange is one item's attended seats going From → To, recorded
+// at At by By (A-14b).
+type AttendanceChange struct {
+	EventItemID string
+	From, To    int
+	At          time.Time
+	By          string
+}
+
+// ConfirmedTotal sums r's confirmed payment records, refunds included
+// (RemoveRegistration requires 0).
+func (r *Registration) ConfirmedTotal() int64 {
+	confirmed, _ := payment.Totals(r.Payments)
+	return confirmed
+}
+
+// FullyAttended: every item (or only the one given) has all its seats
+// arrived (AT-03).
+func (r *Registration) FullyAttended(eventItemID string) bool {
+	for _, it := range r.Items {
+		if (eventItemID == "" || it.EventItemID == eventItemID) && it.AttendedQuantity < it.Quantity {
+			return false
+		}
+	}
+	return true
+}

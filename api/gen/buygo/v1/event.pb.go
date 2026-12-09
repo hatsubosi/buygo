@@ -3240,6 +3240,647 @@ func (x *RejectRegistrationPaymentResponse) GetRegistration() *Registration {
 	return nil
 }
 
+type ListEventRegistrationsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	EventId string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Page    *Page                  `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	// Only registrations that include this item. Empty means all.
+	EventItemId string `protobuf:"bytes,3,opt,name=event_item_id,json=eventItemId,proto3" json:"event_item_id,omitempty"`
+	// Only registrations whose payment status is unpaid or partial.
+	NotFullyPaidOnly bool `protobuf:"varint,4,opt,name=not_fully_paid_only,json=notFullyPaidOnly,proto3" json:"not_fully_paid_only,omitempty"`
+	// Case-insensitive substring match on display name and contact handle.
+	Query string `protobuf:"bytes,5,opt,name=query,proto3" json:"query,omitempty"`
+	// Only registrations with at least one item whose attended_quantity is below its quantity.
+	// With event_item_id set, only that item is looked at.
+	NotFullyAttendedOnly bool `protobuf:"varint,6,opt,name=not_fully_attended_only,json=notFullyAttendedOnly,proto3" json:"not_fully_attended_only,omitempty"`
+	// Only registrations with at least one pending payment record (payments page).
+	PaymentPendingOnly bool `protobuf:"varint,7,opt,name=payment_pending_only,json=paymentPendingOnly,proto3" json:"payment_pending_only,omitempty"`
+	// Only registrations whose payment status is overpaid (shown as 應退).
+	OverpaidOnly  bool `protobuf:"varint,8,opt,name=overpaid_only,json=overpaidOnly,proto3" json:"overpaid_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEventRegistrationsRequest) Reset() {
+	*x = ListEventRegistrationsRequest{}
+	mi := &file_buygo_v1_event_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEventRegistrationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEventRegistrationsRequest) ProtoMessage() {}
+
+func (x *ListEventRegistrationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEventRegistrationsRequest.ProtoReflect.Descriptor instead.
+func (*ListEventRegistrationsRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ListEventRegistrationsRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *ListEventRegistrationsRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListEventRegistrationsRequest) GetEventItemId() string {
+	if x != nil {
+		return x.EventItemId
+	}
+	return ""
+}
+
+func (x *ListEventRegistrationsRequest) GetNotFullyPaidOnly() bool {
+	if x != nil {
+		return x.NotFullyPaidOnly
+	}
+	return false
+}
+
+func (x *ListEventRegistrationsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ListEventRegistrationsRequest) GetNotFullyAttendedOnly() bool {
+	if x != nil {
+		return x.NotFullyAttendedOnly
+	}
+	return false
+}
+
+func (x *ListEventRegistrationsRequest) GetPaymentPendingOnly() bool {
+	if x != nil {
+		return x.PaymentPendingOnly
+	}
+	return false
+}
+
+func (x *ListEventRegistrationsRequest) GetOverpaidOnly() bool {
+	if x != nil {
+		return x.OverpaidOnly
+	}
+	return false
+}
+
+type ListEventRegistrationsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Oldest created first, ties by id.
+	Registrations []*Registration `protobuf:"bytes,1,rep,name=registrations,proto3" json:"registrations,omitempty"`
+	PageInfo      *PageInfo       `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	// One row per event item, for the whole event regardless of filters and paging.
+	Attendance []*ItemAttendance `protobuf:"bytes,3,rep,name=attendance,proto3" json:"attendance,omitempty"`
+	// Counts for the filter buttons, for the whole event regardless of filters and paging.
+	TotalCount            int32 `protobuf:"varint,4,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
+	NotFullyPaidCount     int32 `protobuf:"varint,5,opt,name=not_fully_paid_count,json=notFullyPaidCount,proto3" json:"not_fully_paid_count,omitempty"`
+	NotFullyAttendedCount int32 `protobuf:"varint,6,opt,name=not_fully_attended_count,json=notFullyAttendedCount,proto3" json:"not_fully_attended_count,omitempty"`
+	PaymentPendingCount   int32 `protobuf:"varint,7,opt,name=payment_pending_count,json=paymentPendingCount,proto3" json:"payment_pending_count,omitempty"`
+	OverpaidCount         int32 `protobuf:"varint,8,opt,name=overpaid_count,json=overpaidCount,proto3" json:"overpaid_count,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ListEventRegistrationsResponse) Reset() {
+	*x = ListEventRegistrationsResponse{}
+	mi := &file_buygo_v1_event_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEventRegistrationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEventRegistrationsResponse) ProtoMessage() {}
+
+func (x *ListEventRegistrationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEventRegistrationsResponse.ProtoReflect.Descriptor instead.
+func (*ListEventRegistrationsResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *ListEventRegistrationsResponse) GetRegistrations() []*Registration {
+	if x != nil {
+		return x.Registrations
+	}
+	return nil
+}
+
+func (x *ListEventRegistrationsResponse) GetPageInfo() *PageInfo {
+	if x != nil {
+		return x.PageInfo
+	}
+	return nil
+}
+
+func (x *ListEventRegistrationsResponse) GetAttendance() []*ItemAttendance {
+	if x != nil {
+		return x.Attendance
+	}
+	return nil
+}
+
+func (x *ListEventRegistrationsResponse) GetTotalCount() int32 {
+	if x != nil {
+		return x.TotalCount
+	}
+	return 0
+}
+
+func (x *ListEventRegistrationsResponse) GetNotFullyPaidCount() int32 {
+	if x != nil {
+		return x.NotFullyPaidCount
+	}
+	return 0
+}
+
+func (x *ListEventRegistrationsResponse) GetNotFullyAttendedCount() int32 {
+	if x != nil {
+		return x.NotFullyAttendedCount
+	}
+	return 0
+}
+
+func (x *ListEventRegistrationsResponse) GetPaymentPendingCount() int32 {
+	if x != nil {
+		return x.PaymentPendingCount
+	}
+	return 0
+}
+
+func (x *ListEventRegistrationsResponse) GetOverpaidCount() int32 {
+	if x != nil {
+		return x.OverpaidCount
+	}
+	return 0
+}
+
+type ItemAttendance struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	EventItemId string                 `protobuf:"bytes,1,opt,name=event_item_id,json=eventItemId,proto3" json:"event_item_id,omitempty"`
+	ItemName    string                 `protobuf:"bytes,4,opt,name=item_name,json=itemName,proto3" json:"item_name,omitempty"`
+	// Registrations that include this item.
+	RegistrationCount int32 `protobuf:"varint,5,opt,name=registration_count,json=registrationCount,proto3" json:"registration_count,omitempty"`
+	// Seats registered for this item across the whole event.
+	RegisteredQuantity int32 `protobuf:"varint,2,opt,name=registered_quantity,json=registeredQuantity,proto3" json:"registered_quantity,omitempty"`
+	// Seats of this item that have arrived across the whole event.
+	AttendedQuantity int32 `protobuf:"varint,3,opt,name=attended_quantity,json=attendedQuantity,proto3" json:"attended_quantity,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ItemAttendance) Reset() {
+	*x = ItemAttendance{}
+	mi := &file_buygo_v1_event_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ItemAttendance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ItemAttendance) ProtoMessage() {}
+
+func (x *ItemAttendance) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ItemAttendance.ProtoReflect.Descriptor instead.
+func (*ItemAttendance) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *ItemAttendance) GetEventItemId() string {
+	if x != nil {
+		return x.EventItemId
+	}
+	return ""
+}
+
+func (x *ItemAttendance) GetItemName() string {
+	if x != nil {
+		return x.ItemName
+	}
+	return ""
+}
+
+func (x *ItemAttendance) GetRegistrationCount() int32 {
+	if x != nil {
+		return x.RegistrationCount
+	}
+	return 0
+}
+
+func (x *ItemAttendance) GetRegisteredQuantity() int32 {
+	if x != nil {
+		return x.RegisteredQuantity
+	}
+	return 0
+}
+
+func (x *ItemAttendance) GetAttendedQuantity() int32 {
+	if x != nil {
+		return x.AttendedQuantity
+	}
+	return 0
+}
+
+type AdjustRegistrationRequest struct {
+	state   protoimpl.MessageState   `protogen:"open.v1"`
+	EventId string                   `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	UserId  string                   `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Items   []*RegistrationItemInput `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	// Required only when this creates the registration.
+	Contact       *Contact `protobuf:"bytes,4,opt,name=contact,proto3" json:"contact,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdjustRegistrationRequest) Reset() {
+	*x = AdjustRegistrationRequest{}
+	mi := &file_buygo_v1_event_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdjustRegistrationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdjustRegistrationRequest) ProtoMessage() {}
+
+func (x *AdjustRegistrationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdjustRegistrationRequest.ProtoReflect.Descriptor instead.
+func (*AdjustRegistrationRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *AdjustRegistrationRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *AdjustRegistrationRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *AdjustRegistrationRequest) GetItems() []*RegistrationItemInput {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *AdjustRegistrationRequest) GetContact() *Contact {
+	if x != nil {
+		return x.Contact
+	}
+	return nil
+}
+
+type AdjustRegistrationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Registration  *Registration          `protobuf:"bytes,1,opt,name=registration,proto3" json:"registration,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdjustRegistrationResponse) Reset() {
+	*x = AdjustRegistrationResponse{}
+	mi := &file_buygo_v1_event_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdjustRegistrationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdjustRegistrationResponse) ProtoMessage() {}
+
+func (x *AdjustRegistrationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdjustRegistrationResponse.ProtoReflect.Descriptor instead.
+func (*AdjustRegistrationResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *AdjustRegistrationResponse) GetRegistration() *Registration {
+	if x != nil {
+		return x.Registration
+	}
+	return nil
+}
+
+type RemoveRegistrationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RemoveRegistrationRequest) Reset() {
+	*x = RemoveRegistrationRequest{}
+	mi := &file_buygo_v1_event_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveRegistrationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveRegistrationRequest) ProtoMessage() {}
+
+func (x *RemoveRegistrationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveRegistrationRequest.ProtoReflect.Descriptor instead.
+func (*RemoveRegistrationRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *RemoveRegistrationRequest) GetRegistrationId() string {
+	if x != nil {
+		return x.RegistrationId
+	}
+	return ""
+}
+
+type RemoveRegistrationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveRegistrationResponse) Reset() {
+	*x = RemoveRegistrationResponse{}
+	mi := &file_buygo_v1_event_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveRegistrationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveRegistrationResponse) ProtoMessage() {}
+
+func (x *RemoveRegistrationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveRegistrationResponse.ProtoReflect.Descriptor instead.
+func (*RemoveRegistrationResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{61}
+}
+
+type AttendanceInput struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	EventItemId      string                 `protobuf:"bytes,1,opt,name=event_item_id,json=eventItemId,proto3" json:"event_item_id,omitempty"`
+	AttendedQuantity int32                  `protobuf:"varint,2,opt,name=attended_quantity,json=attendedQuantity,proto3" json:"attended_quantity,omitempty"`
+	// The value the caller last saw. If it no longer matches, nothing is written and the
+	// call fails with Aborted (CONFLICT): another manager changed it in the meantime.
+	ExpectedAttendedQuantity int32 `protobuf:"varint,3,opt,name=expected_attended_quantity,json=expectedAttendedQuantity,proto3" json:"expected_attended_quantity,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *AttendanceInput) Reset() {
+	*x = AttendanceInput{}
+	mi := &file_buygo_v1_event_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttendanceInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttendanceInput) ProtoMessage() {}
+
+func (x *AttendanceInput) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttendanceInput.ProtoReflect.Descriptor instead.
+func (*AttendanceInput) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *AttendanceInput) GetEventItemId() string {
+	if x != nil {
+		return x.EventItemId
+	}
+	return ""
+}
+
+func (x *AttendanceInput) GetAttendedQuantity() int32 {
+	if x != nil {
+		return x.AttendedQuantity
+	}
+	return 0
+}
+
+func (x *AttendanceInput) GetExpectedAttendedQuantity() int32 {
+	if x != nil {
+		return x.ExpectedAttendedQuantity
+	}
+	return 0
+}
+
+type SetAttendanceRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
+	// At least one. An item the registration does not include is NotFound.
+	Entries       []*AttendanceInput `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAttendanceRequest) Reset() {
+	*x = SetAttendanceRequest{}
+	mi := &file_buygo_v1_event_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAttendanceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAttendanceRequest) ProtoMessage() {}
+
+func (x *SetAttendanceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAttendanceRequest.ProtoReflect.Descriptor instead.
+func (*SetAttendanceRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *SetAttendanceRequest) GetRegistrationId() string {
+	if x != nil {
+		return x.RegistrationId
+	}
+	return ""
+}
+
+func (x *SetAttendanceRequest) GetEntries() []*AttendanceInput {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+type SetAttendanceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Registration  *Registration          `protobuf:"bytes,1,opt,name=registration,proto3" json:"registration,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAttendanceResponse) Reset() {
+	*x = SetAttendanceResponse{}
+	mi := &file_buygo_v1_event_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAttendanceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAttendanceResponse) ProtoMessage() {}
+
+func (x *SetAttendanceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAttendanceResponse.ProtoReflect.Descriptor instead.
+func (*SetAttendanceResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *SetAttendanceResponse) GetRegistration() *Registration {
+	if x != nil {
+		return x.Registration
+	}
+	return nil
+}
+
 var File_buygo_v1_event_proto protoreflect.FileDescriptor
 
 const file_buygo_v1_event_proto_rawDesc = "" +
@@ -3480,7 +4121,53 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"_\n" +
 	"!RejectRegistrationPaymentResponse\x12:\n" +
-	"\fregistration\x18\x01 \x01(\v2\x16.buygo.v1.RegistrationR\fregistration2\xff\x11\n" +
+	"\fregistration\x18\x01 \x01(\v2\x16.buygo.v1.RegistrationR\fregistration\"\xd5\x02\n" +
+	"\x1dListEventRegistrationsRequest\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\"\n" +
+	"\x04page\x18\x02 \x01(\v2\x0e.buygo.v1.PageR\x04page\x12\"\n" +
+	"\revent_item_id\x18\x03 \x01(\tR\veventItemId\x12-\n" +
+	"\x13not_fully_paid_only\x18\x04 \x01(\bR\x10notFullyPaidOnly\x12\x14\n" +
+	"\x05query\x18\x05 \x01(\tR\x05query\x125\n" +
+	"\x17not_fully_attended_only\x18\x06 \x01(\bR\x14notFullyAttendedOnly\x120\n" +
+	"\x14payment_pending_only\x18\a \x01(\bR\x12paymentPendingOnly\x12#\n" +
+	"\roverpaid_only\x18\b \x01(\bR\foverpaidOnly\"\xaf\x03\n" +
+	"\x1eListEventRegistrationsResponse\x12<\n" +
+	"\rregistrations\x18\x01 \x03(\v2\x16.buygo.v1.RegistrationR\rregistrations\x12/\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\x128\n" +
+	"\n" +
+	"attendance\x18\x03 \x03(\v2\x18.buygo.v1.ItemAttendanceR\n" +
+	"attendance\x12\x1f\n" +
+	"\vtotal_count\x18\x04 \x01(\x05R\n" +
+	"totalCount\x12/\n" +
+	"\x14not_fully_paid_count\x18\x05 \x01(\x05R\x11notFullyPaidCount\x127\n" +
+	"\x18not_fully_attended_count\x18\x06 \x01(\x05R\x15notFullyAttendedCount\x122\n" +
+	"\x15payment_pending_count\x18\a \x01(\x05R\x13paymentPendingCount\x12%\n" +
+	"\x0eoverpaid_count\x18\b \x01(\x05R\roverpaidCount\"\xde\x01\n" +
+	"\x0eItemAttendance\x12\"\n" +
+	"\revent_item_id\x18\x01 \x01(\tR\veventItemId\x12\x1b\n" +
+	"\titem_name\x18\x04 \x01(\tR\bitemName\x12-\n" +
+	"\x12registration_count\x18\x05 \x01(\x05R\x11registrationCount\x12/\n" +
+	"\x13registered_quantity\x18\x02 \x01(\x05R\x12registeredQuantity\x12+\n" +
+	"\x11attended_quantity\x18\x03 \x01(\x05R\x10attendedQuantity\"\xb3\x01\n" +
+	"\x19AdjustRegistrationRequest\x12\x19\n" +
+	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x125\n" +
+	"\x05items\x18\x03 \x03(\v2\x1f.buygo.v1.RegistrationItemInputR\x05items\x12+\n" +
+	"\acontact\x18\x04 \x01(\v2\x11.buygo.v1.ContactR\acontact\"X\n" +
+	"\x1aAdjustRegistrationResponse\x12:\n" +
+	"\fregistration\x18\x01 \x01(\v2\x16.buygo.v1.RegistrationR\fregistration\"D\n" +
+	"\x19RemoveRegistrationRequest\x12'\n" +
+	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\"\x1c\n" +
+	"\x1aRemoveRegistrationResponse\"\xa0\x01\n" +
+	"\x0fAttendanceInput\x12\"\n" +
+	"\revent_item_id\x18\x01 \x01(\tR\veventItemId\x12+\n" +
+	"\x11attended_quantity\x18\x02 \x01(\x05R\x10attendedQuantity\x12<\n" +
+	"\x1aexpected_attended_quantity\x18\x03 \x01(\x05R\x18expectedAttendedQuantity\"t\n" +
+	"\x14SetAttendanceRequest\x12'\n" +
+	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x123\n" +
+	"\aentries\x18\x02 \x03(\v2\x19.buygo.v1.AttendanceInputR\aentries\"S\n" +
+	"\x15SetAttendanceResponse\x12:\n" +
+	"\fregistration\x18\x01 \x01(\v2\x16.buygo.v1.RegistrationR\fregistration2\x80\x15\n" +
 	"\fEventService\x12J\n" +
 	"\vCreateEvent\x12\x1c.buygo.v1.CreateEventRequest\x1a\x1d.buygo.v1.CreateEventResponse\x12A\n" +
 	"\bGetEvent\x12\x19.buygo.v1.GetEventRequest\x1a\x1a.buygo.v1.GetEventResponse\x12G\n" +
@@ -3503,9 +4190,13 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\x18AddMyRegistrationPayment\x12).buygo.v1.AddMyRegistrationPaymentRequest\x1a*.buygo.v1.AddMyRegistrationPaymentResponse\x12z\n" +
 	"\x1bUpdateMyRegistrationPayment\x12,.buygo.v1.UpdateMyRegistrationPaymentRequest\x1a-.buygo.v1.UpdateMyRegistrationPaymentResponse\x12z\n" +
 	"\x1bDeleteMyRegistrationPayment\x12,.buygo.v1.DeleteMyRegistrationPaymentRequest\x1a-.buygo.v1.DeleteMyRegistrationPaymentResponse\x12k\n" +
+	"\x16ListEventRegistrations\x12'.buygo.v1.ListEventRegistrationsRequest\x1a(.buygo.v1.ListEventRegistrationsResponse\x12_\n" +
+	"\x12AdjustRegistration\x12#.buygo.v1.AdjustRegistrationRequest\x1a$.buygo.v1.AdjustRegistrationResponse\x12_\n" +
+	"\x12RemoveRegistration\x12#.buygo.v1.RemoveRegistrationRequest\x1a$.buygo.v1.RemoveRegistrationResponse\x12k\n" +
 	"\x16AddRegistrationPayment\x12'.buygo.v1.AddRegistrationPaymentRequest\x1a(.buygo.v1.AddRegistrationPaymentResponse\x12w\n" +
 	"\x1aConfirmRegistrationPayment\x12+.buygo.v1.ConfirmRegistrationPaymentRequest\x1a,.buygo.v1.ConfirmRegistrationPaymentResponse\x12t\n" +
-	"\x19RejectRegistrationPayment\x12*.buygo.v1.RejectRegistrationPaymentRequest\x1a+.buygo.v1.RejectRegistrationPaymentResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
+	"\x19RejectRegistrationPayment\x12*.buygo.v1.RejectRegistrationPaymentRequest\x1a+.buygo.v1.RejectRegistrationPaymentResponse\x12P\n" +
+	"\rSetAttendance\x12\x1e.buygo.v1.SetAttendanceRequest\x1a\x1f.buygo.v1.SetAttendanceResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
 	file_buygo_v1_event_proto_rawDescOnce sync.Once
@@ -3519,7 +4210,7 @@ func file_buygo_v1_event_proto_rawDescGZIP() []byte {
 	return file_buygo_v1_event_proto_rawDescData
 }
 
-var file_buygo_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_buygo_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_buygo_v1_event_proto_goTypes = []any{
 	(*EventItemInput)(nil),                        // 0: buygo.v1.EventItemInput
 	(*EventItem)(nil),                             // 1: buygo.v1.EventItem
@@ -3576,142 +4267,169 @@ var file_buygo_v1_event_proto_goTypes = []any{
 	(*ConfirmRegistrationPaymentResponse)(nil),    // 52: buygo.v1.ConfirmRegistrationPaymentResponse
 	(*RejectRegistrationPaymentRequest)(nil),      // 53: buygo.v1.RejectRegistrationPaymentRequest
 	(*RejectRegistrationPaymentResponse)(nil),     // 54: buygo.v1.RejectRegistrationPaymentResponse
-	(*timestamppb.Timestamp)(nil),                 // 55: google.protobuf.Timestamp
-	(*PaymentSettings)(nil),                       // 56: buygo.v1.PaymentSettings
-	(LifecycleStatus)(0),                          // 57: buygo.v1.LifecycleStatus
-	(*UserRef)(nil),                               // 58: buygo.v1.UserRef
-	(*ManagerInvite)(nil),                         // 59: buygo.v1.ManagerInvite
-	(*Page)(nil),                                  // 60: buygo.v1.Page
-	(*PageInfo)(nil),                              // 61: buygo.v1.PageInfo
-	(*Contact)(nil),                               // 62: buygo.v1.Contact
-	(*Payment)(nil),                               // 63: buygo.v1.Payment
-	(*PaymentSummary)(nil),                        // 64: buygo.v1.PaymentSummary
-	(*PaymentInput)(nil),                          // 65: buygo.v1.PaymentInput
+	(*ListEventRegistrationsRequest)(nil),         // 55: buygo.v1.ListEventRegistrationsRequest
+	(*ListEventRegistrationsResponse)(nil),        // 56: buygo.v1.ListEventRegistrationsResponse
+	(*ItemAttendance)(nil),                        // 57: buygo.v1.ItemAttendance
+	(*AdjustRegistrationRequest)(nil),             // 58: buygo.v1.AdjustRegistrationRequest
+	(*AdjustRegistrationResponse)(nil),            // 59: buygo.v1.AdjustRegistrationResponse
+	(*RemoveRegistrationRequest)(nil),             // 60: buygo.v1.RemoveRegistrationRequest
+	(*RemoveRegistrationResponse)(nil),            // 61: buygo.v1.RemoveRegistrationResponse
+	(*AttendanceInput)(nil),                       // 62: buygo.v1.AttendanceInput
+	(*SetAttendanceRequest)(nil),                  // 63: buygo.v1.SetAttendanceRequest
+	(*SetAttendanceResponse)(nil),                 // 64: buygo.v1.SetAttendanceResponse
+	(*timestamppb.Timestamp)(nil),                 // 65: google.protobuf.Timestamp
+	(*PaymentSettings)(nil),                       // 66: buygo.v1.PaymentSettings
+	(LifecycleStatus)(0),                          // 67: buygo.v1.LifecycleStatus
+	(*UserRef)(nil),                               // 68: buygo.v1.UserRef
+	(*ManagerInvite)(nil),                         // 69: buygo.v1.ManagerInvite
+	(*Page)(nil),                                  // 70: buygo.v1.Page
+	(*PageInfo)(nil),                              // 71: buygo.v1.PageInfo
+	(*Contact)(nil),                               // 72: buygo.v1.Contact
+	(*Payment)(nil),                               // 73: buygo.v1.Payment
+	(*PaymentSummary)(nil),                        // 74: buygo.v1.PaymentSummary
+	(*PaymentInput)(nil),                          // 75: buygo.v1.PaymentInput
 }
 var file_buygo_v1_event_proto_depIdxs = []int32{
-	55, // 0: buygo.v1.EventItemInput.start_time:type_name -> google.protobuf.Timestamp
-	55, // 1: buygo.v1.EventItemInput.end_time:type_name -> google.protobuf.Timestamp
-	55, // 2: buygo.v1.EventItem.start_time:type_name -> google.protobuf.Timestamp
-	55, // 3: buygo.v1.EventItem.end_time:type_name -> google.protobuf.Timestamp
-	55, // 4: buygo.v1.EventSettings.start_time:type_name -> google.protobuf.Timestamp
-	55, // 5: buygo.v1.EventSettings.end_time:type_name -> google.protobuf.Timestamp
-	55, // 6: buygo.v1.EventSettings.registration_deadline:type_name -> google.protobuf.Timestamp
-	56, // 7: buygo.v1.EventSettings.payment:type_name -> buygo.v1.PaymentSettings
-	3,  // 8: buygo.v1.Event.settings:type_name -> buygo.v1.EventSettings
-	57, // 9: buygo.v1.Event.status:type_name -> buygo.v1.LifecycleStatus
-	57, // 10: buygo.v1.Event.effective_status:type_name -> buygo.v1.LifecycleStatus
-	58, // 11: buygo.v1.Event.creator:type_name -> buygo.v1.UserRef
-	55, // 12: buygo.v1.Event.created_at:type_name -> google.protobuf.Timestamp
-	58, // 13: buygo.v1.Event.managers:type_name -> buygo.v1.UserRef
-	59, // 14: buygo.v1.Event.invites:type_name -> buygo.v1.ManagerInvite
-	3,  // 15: buygo.v1.CreateEventRequest.settings:type_name -> buygo.v1.EventSettings
-	0,  // 16: buygo.v1.CreateEventRequest.items:type_name -> buygo.v1.EventItemInput
-	2,  // 17: buygo.v1.CreateEventRequest.discounts:type_name -> buygo.v1.EventDiscount
-	4,  // 18: buygo.v1.CreateEventResponse.event:type_name -> buygo.v1.Event
-	1,  // 19: buygo.v1.CreateEventResponse.items:type_name -> buygo.v1.EventItem
-	2,  // 20: buygo.v1.CreateEventResponse.discounts:type_name -> buygo.v1.EventDiscount
-	4,  // 21: buygo.v1.GetEventResponse.event:type_name -> buygo.v1.Event
-	1,  // 22: buygo.v1.GetEventResponse.items:type_name -> buygo.v1.EventItem
-	2,  // 23: buygo.v1.GetEventResponse.discounts:type_name -> buygo.v1.EventDiscount
-	60, // 24: buygo.v1.ListEventsRequest.page:type_name -> buygo.v1.Page
-	4,  // 25: buygo.v1.ListEventsResponse.events:type_name -> buygo.v1.Event
-	61, // 26: buygo.v1.ListEventsResponse.page_info:type_name -> buygo.v1.PageInfo
-	4,  // 27: buygo.v1.ManagerEvent.event:type_name -> buygo.v1.Event
-	60, // 28: buygo.v1.ListManagerEventsRequest.page:type_name -> buygo.v1.Page
-	11, // 29: buygo.v1.ListManagerEventsResponse.events:type_name -> buygo.v1.ManagerEvent
-	61, // 30: buygo.v1.ListManagerEventsResponse.page_info:type_name -> buygo.v1.PageInfo
-	60, // 31: buygo.v1.ListAllEventsRequest.page:type_name -> buygo.v1.Page
-	4,  // 32: buygo.v1.ListAllEventsResponse.events:type_name -> buygo.v1.Event
-	61, // 33: buygo.v1.ListAllEventsResponse.page_info:type_name -> buygo.v1.PageInfo
-	3,  // 34: buygo.v1.UpdateEventRequest.settings:type_name -> buygo.v1.EventSettings
-	0,  // 35: buygo.v1.UpdateEventRequest.items:type_name -> buygo.v1.EventItemInput
-	2,  // 36: buygo.v1.UpdateEventRequest.discounts:type_name -> buygo.v1.EventDiscount
-	4,  // 37: buygo.v1.UpdateEventResponse.event:type_name -> buygo.v1.Event
-	1,  // 38: buygo.v1.UpdateEventResponse.items:type_name -> buygo.v1.EventItem
-	2,  // 39: buygo.v1.UpdateEventResponse.discounts:type_name -> buygo.v1.EventDiscount
-	57, // 40: buygo.v1.UpdateEventStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
-	55, // 41: buygo.v1.UpdateEventStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
-	4,  // 42: buygo.v1.UpdateEventStatusResponse.event:type_name -> buygo.v1.Event
-	4,  // 43: buygo.v1.TransferEventResponse.event:type_name -> buygo.v1.Event
-	55, // 44: buygo.v1.CreateEventManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
-	59, // 45: buygo.v1.CreateEventManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
-	58, // 46: buygo.v1.AddEventManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
-	55, // 47: buygo.v1.RegistrationItem.attended_at:type_name -> google.protobuf.Timestamp
-	58, // 48: buygo.v1.RegistrationItem.attended_by:type_name -> buygo.v1.UserRef
-	58, // 49: buygo.v1.Registration.user:type_name -> buygo.v1.UserRef
-	62, // 50: buygo.v1.Registration.contact:type_name -> buygo.v1.Contact
-	32, // 51: buygo.v1.Registration.items:type_name -> buygo.v1.RegistrationItem
-	63, // 52: buygo.v1.Registration.payments:type_name -> buygo.v1.Payment
-	64, // 53: buygo.v1.Registration.summary:type_name -> buygo.v1.PaymentSummary
-	55, // 54: buygo.v1.Registration.notice_agreed_at:type_name -> google.protobuf.Timestamp
-	55, // 55: buygo.v1.Registration.created_at:type_name -> google.protobuf.Timestamp
-	34, // 56: buygo.v1.SaveMyRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
-	62, // 57: buygo.v1.SaveMyRegistrationRequest.contact:type_name -> buygo.v1.Contact
-	33, // 58: buygo.v1.SaveMyRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	33, // 59: buygo.v1.GetMyEventRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	60, // 60: buygo.v1.GetMyRegistrationsRequest.page:type_name -> buygo.v1.Page
-	33, // 61: buygo.v1.GetMyRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
-	61, // 62: buygo.v1.GetMyRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
-	65, // 63: buygo.v1.AddMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	33, // 64: buygo.v1.AddMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	65, // 65: buygo.v1.UpdateMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	33, // 66: buygo.v1.UpdateMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	33, // 67: buygo.v1.DeleteMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	65, // 68: buygo.v1.AddRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	33, // 69: buygo.v1.AddRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	33, // 70: buygo.v1.ConfirmRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	33, // 71: buygo.v1.RejectRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	5,  // 72: buygo.v1.EventService.CreateEvent:input_type -> buygo.v1.CreateEventRequest
-	7,  // 73: buygo.v1.EventService.GetEvent:input_type -> buygo.v1.GetEventRequest
-	9,  // 74: buygo.v1.EventService.ListEvents:input_type -> buygo.v1.ListEventsRequest
-	12, // 75: buygo.v1.EventService.ListManagerEvents:input_type -> buygo.v1.ListManagerEventsRequest
-	14, // 76: buygo.v1.EventService.ListAllEvents:input_type -> buygo.v1.ListAllEventsRequest
-	16, // 77: buygo.v1.EventService.UpdateEvent:input_type -> buygo.v1.UpdateEventRequest
-	18, // 78: buygo.v1.EventService.UpdateEventStatus:input_type -> buygo.v1.UpdateEventStatusRequest
-	20, // 79: buygo.v1.EventService.DeleteEvent:input_type -> buygo.v1.DeleteEventRequest
-	22, // 80: buygo.v1.EventService.TransferEvent:input_type -> buygo.v1.TransferEventRequest
-	24, // 81: buygo.v1.EventService.CreateEventManagerInvite:input_type -> buygo.v1.CreateEventManagerInviteRequest
-	26, // 82: buygo.v1.EventService.RevokeEventManagerInvite:input_type -> buygo.v1.RevokeEventManagerInviteRequest
-	28, // 83: buygo.v1.EventService.RemoveEventManager:input_type -> buygo.v1.RemoveEventManagerRequest
-	30, // 84: buygo.v1.EventService.AddEventManagersFromFavorites:input_type -> buygo.v1.AddEventManagersFromFavoritesRequest
-	35, // 85: buygo.v1.EventService.SaveMyRegistration:input_type -> buygo.v1.SaveMyRegistrationRequest
-	37, // 86: buygo.v1.EventService.GetMyEventRegistration:input_type -> buygo.v1.GetMyEventRegistrationRequest
-	39, // 87: buygo.v1.EventService.GetMyRegistrations:input_type -> buygo.v1.GetMyRegistrationsRequest
-	41, // 88: buygo.v1.EventService.CancelRegistration:input_type -> buygo.v1.CancelRegistrationRequest
-	43, // 89: buygo.v1.EventService.AddMyRegistrationPayment:input_type -> buygo.v1.AddMyRegistrationPaymentRequest
-	45, // 90: buygo.v1.EventService.UpdateMyRegistrationPayment:input_type -> buygo.v1.UpdateMyRegistrationPaymentRequest
-	47, // 91: buygo.v1.EventService.DeleteMyRegistrationPayment:input_type -> buygo.v1.DeleteMyRegistrationPaymentRequest
-	49, // 92: buygo.v1.EventService.AddRegistrationPayment:input_type -> buygo.v1.AddRegistrationPaymentRequest
-	51, // 93: buygo.v1.EventService.ConfirmRegistrationPayment:input_type -> buygo.v1.ConfirmRegistrationPaymentRequest
-	53, // 94: buygo.v1.EventService.RejectRegistrationPayment:input_type -> buygo.v1.RejectRegistrationPaymentRequest
-	6,  // 95: buygo.v1.EventService.CreateEvent:output_type -> buygo.v1.CreateEventResponse
-	8,  // 96: buygo.v1.EventService.GetEvent:output_type -> buygo.v1.GetEventResponse
-	10, // 97: buygo.v1.EventService.ListEvents:output_type -> buygo.v1.ListEventsResponse
-	13, // 98: buygo.v1.EventService.ListManagerEvents:output_type -> buygo.v1.ListManagerEventsResponse
-	15, // 99: buygo.v1.EventService.ListAllEvents:output_type -> buygo.v1.ListAllEventsResponse
-	17, // 100: buygo.v1.EventService.UpdateEvent:output_type -> buygo.v1.UpdateEventResponse
-	19, // 101: buygo.v1.EventService.UpdateEventStatus:output_type -> buygo.v1.UpdateEventStatusResponse
-	21, // 102: buygo.v1.EventService.DeleteEvent:output_type -> buygo.v1.DeleteEventResponse
-	23, // 103: buygo.v1.EventService.TransferEvent:output_type -> buygo.v1.TransferEventResponse
-	25, // 104: buygo.v1.EventService.CreateEventManagerInvite:output_type -> buygo.v1.CreateEventManagerInviteResponse
-	27, // 105: buygo.v1.EventService.RevokeEventManagerInvite:output_type -> buygo.v1.RevokeEventManagerInviteResponse
-	29, // 106: buygo.v1.EventService.RemoveEventManager:output_type -> buygo.v1.RemoveEventManagerResponse
-	31, // 107: buygo.v1.EventService.AddEventManagersFromFavorites:output_type -> buygo.v1.AddEventManagersFromFavoritesResponse
-	36, // 108: buygo.v1.EventService.SaveMyRegistration:output_type -> buygo.v1.SaveMyRegistrationResponse
-	38, // 109: buygo.v1.EventService.GetMyEventRegistration:output_type -> buygo.v1.GetMyEventRegistrationResponse
-	40, // 110: buygo.v1.EventService.GetMyRegistrations:output_type -> buygo.v1.GetMyRegistrationsResponse
-	42, // 111: buygo.v1.EventService.CancelRegistration:output_type -> buygo.v1.CancelRegistrationResponse
-	44, // 112: buygo.v1.EventService.AddMyRegistrationPayment:output_type -> buygo.v1.AddMyRegistrationPaymentResponse
-	46, // 113: buygo.v1.EventService.UpdateMyRegistrationPayment:output_type -> buygo.v1.UpdateMyRegistrationPaymentResponse
-	48, // 114: buygo.v1.EventService.DeleteMyRegistrationPayment:output_type -> buygo.v1.DeleteMyRegistrationPaymentResponse
-	50, // 115: buygo.v1.EventService.AddRegistrationPayment:output_type -> buygo.v1.AddRegistrationPaymentResponse
-	52, // 116: buygo.v1.EventService.ConfirmRegistrationPayment:output_type -> buygo.v1.ConfirmRegistrationPaymentResponse
-	54, // 117: buygo.v1.EventService.RejectRegistrationPayment:output_type -> buygo.v1.RejectRegistrationPaymentResponse
-	95, // [95:118] is the sub-list for method output_type
-	72, // [72:95] is the sub-list for method input_type
-	72, // [72:72] is the sub-list for extension type_name
-	72, // [72:72] is the sub-list for extension extendee
-	0,  // [0:72] is the sub-list for field type_name
+	65,  // 0: buygo.v1.EventItemInput.start_time:type_name -> google.protobuf.Timestamp
+	65,  // 1: buygo.v1.EventItemInput.end_time:type_name -> google.protobuf.Timestamp
+	65,  // 2: buygo.v1.EventItem.start_time:type_name -> google.protobuf.Timestamp
+	65,  // 3: buygo.v1.EventItem.end_time:type_name -> google.protobuf.Timestamp
+	65,  // 4: buygo.v1.EventSettings.start_time:type_name -> google.protobuf.Timestamp
+	65,  // 5: buygo.v1.EventSettings.end_time:type_name -> google.protobuf.Timestamp
+	65,  // 6: buygo.v1.EventSettings.registration_deadline:type_name -> google.protobuf.Timestamp
+	66,  // 7: buygo.v1.EventSettings.payment:type_name -> buygo.v1.PaymentSettings
+	3,   // 8: buygo.v1.Event.settings:type_name -> buygo.v1.EventSettings
+	67,  // 9: buygo.v1.Event.status:type_name -> buygo.v1.LifecycleStatus
+	67,  // 10: buygo.v1.Event.effective_status:type_name -> buygo.v1.LifecycleStatus
+	68,  // 11: buygo.v1.Event.creator:type_name -> buygo.v1.UserRef
+	65,  // 12: buygo.v1.Event.created_at:type_name -> google.protobuf.Timestamp
+	68,  // 13: buygo.v1.Event.managers:type_name -> buygo.v1.UserRef
+	69,  // 14: buygo.v1.Event.invites:type_name -> buygo.v1.ManagerInvite
+	3,   // 15: buygo.v1.CreateEventRequest.settings:type_name -> buygo.v1.EventSettings
+	0,   // 16: buygo.v1.CreateEventRequest.items:type_name -> buygo.v1.EventItemInput
+	2,   // 17: buygo.v1.CreateEventRequest.discounts:type_name -> buygo.v1.EventDiscount
+	4,   // 18: buygo.v1.CreateEventResponse.event:type_name -> buygo.v1.Event
+	1,   // 19: buygo.v1.CreateEventResponse.items:type_name -> buygo.v1.EventItem
+	2,   // 20: buygo.v1.CreateEventResponse.discounts:type_name -> buygo.v1.EventDiscount
+	4,   // 21: buygo.v1.GetEventResponse.event:type_name -> buygo.v1.Event
+	1,   // 22: buygo.v1.GetEventResponse.items:type_name -> buygo.v1.EventItem
+	2,   // 23: buygo.v1.GetEventResponse.discounts:type_name -> buygo.v1.EventDiscount
+	70,  // 24: buygo.v1.ListEventsRequest.page:type_name -> buygo.v1.Page
+	4,   // 25: buygo.v1.ListEventsResponse.events:type_name -> buygo.v1.Event
+	71,  // 26: buygo.v1.ListEventsResponse.page_info:type_name -> buygo.v1.PageInfo
+	4,   // 27: buygo.v1.ManagerEvent.event:type_name -> buygo.v1.Event
+	70,  // 28: buygo.v1.ListManagerEventsRequest.page:type_name -> buygo.v1.Page
+	11,  // 29: buygo.v1.ListManagerEventsResponse.events:type_name -> buygo.v1.ManagerEvent
+	71,  // 30: buygo.v1.ListManagerEventsResponse.page_info:type_name -> buygo.v1.PageInfo
+	70,  // 31: buygo.v1.ListAllEventsRequest.page:type_name -> buygo.v1.Page
+	4,   // 32: buygo.v1.ListAllEventsResponse.events:type_name -> buygo.v1.Event
+	71,  // 33: buygo.v1.ListAllEventsResponse.page_info:type_name -> buygo.v1.PageInfo
+	3,   // 34: buygo.v1.UpdateEventRequest.settings:type_name -> buygo.v1.EventSettings
+	0,   // 35: buygo.v1.UpdateEventRequest.items:type_name -> buygo.v1.EventItemInput
+	2,   // 36: buygo.v1.UpdateEventRequest.discounts:type_name -> buygo.v1.EventDiscount
+	4,   // 37: buygo.v1.UpdateEventResponse.event:type_name -> buygo.v1.Event
+	1,   // 38: buygo.v1.UpdateEventResponse.items:type_name -> buygo.v1.EventItem
+	2,   // 39: buygo.v1.UpdateEventResponse.discounts:type_name -> buygo.v1.EventDiscount
+	67,  // 40: buygo.v1.UpdateEventStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
+	65,  // 41: buygo.v1.UpdateEventStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
+	4,   // 42: buygo.v1.UpdateEventStatusResponse.event:type_name -> buygo.v1.Event
+	4,   // 43: buygo.v1.TransferEventResponse.event:type_name -> buygo.v1.Event
+	65,  // 44: buygo.v1.CreateEventManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
+	69,  // 45: buygo.v1.CreateEventManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
+	68,  // 46: buygo.v1.AddEventManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
+	65,  // 47: buygo.v1.RegistrationItem.attended_at:type_name -> google.protobuf.Timestamp
+	68,  // 48: buygo.v1.RegistrationItem.attended_by:type_name -> buygo.v1.UserRef
+	68,  // 49: buygo.v1.Registration.user:type_name -> buygo.v1.UserRef
+	72,  // 50: buygo.v1.Registration.contact:type_name -> buygo.v1.Contact
+	32,  // 51: buygo.v1.Registration.items:type_name -> buygo.v1.RegistrationItem
+	73,  // 52: buygo.v1.Registration.payments:type_name -> buygo.v1.Payment
+	74,  // 53: buygo.v1.Registration.summary:type_name -> buygo.v1.PaymentSummary
+	65,  // 54: buygo.v1.Registration.notice_agreed_at:type_name -> google.protobuf.Timestamp
+	65,  // 55: buygo.v1.Registration.created_at:type_name -> google.protobuf.Timestamp
+	34,  // 56: buygo.v1.SaveMyRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
+	72,  // 57: buygo.v1.SaveMyRegistrationRequest.contact:type_name -> buygo.v1.Contact
+	33,  // 58: buygo.v1.SaveMyRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	33,  // 59: buygo.v1.GetMyEventRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	70,  // 60: buygo.v1.GetMyRegistrationsRequest.page:type_name -> buygo.v1.Page
+	33,  // 61: buygo.v1.GetMyRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
+	71,  // 62: buygo.v1.GetMyRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
+	75,  // 63: buygo.v1.AddMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	33,  // 64: buygo.v1.AddMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	75,  // 65: buygo.v1.UpdateMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	33,  // 66: buygo.v1.UpdateMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	33,  // 67: buygo.v1.DeleteMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	75,  // 68: buygo.v1.AddRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	33,  // 69: buygo.v1.AddRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	33,  // 70: buygo.v1.ConfirmRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	33,  // 71: buygo.v1.RejectRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	70,  // 72: buygo.v1.ListEventRegistrationsRequest.page:type_name -> buygo.v1.Page
+	33,  // 73: buygo.v1.ListEventRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
+	71,  // 74: buygo.v1.ListEventRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
+	57,  // 75: buygo.v1.ListEventRegistrationsResponse.attendance:type_name -> buygo.v1.ItemAttendance
+	34,  // 76: buygo.v1.AdjustRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
+	72,  // 77: buygo.v1.AdjustRegistrationRequest.contact:type_name -> buygo.v1.Contact
+	33,  // 78: buygo.v1.AdjustRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	62,  // 79: buygo.v1.SetAttendanceRequest.entries:type_name -> buygo.v1.AttendanceInput
+	33,  // 80: buygo.v1.SetAttendanceResponse.registration:type_name -> buygo.v1.Registration
+	5,   // 81: buygo.v1.EventService.CreateEvent:input_type -> buygo.v1.CreateEventRequest
+	7,   // 82: buygo.v1.EventService.GetEvent:input_type -> buygo.v1.GetEventRequest
+	9,   // 83: buygo.v1.EventService.ListEvents:input_type -> buygo.v1.ListEventsRequest
+	12,  // 84: buygo.v1.EventService.ListManagerEvents:input_type -> buygo.v1.ListManagerEventsRequest
+	14,  // 85: buygo.v1.EventService.ListAllEvents:input_type -> buygo.v1.ListAllEventsRequest
+	16,  // 86: buygo.v1.EventService.UpdateEvent:input_type -> buygo.v1.UpdateEventRequest
+	18,  // 87: buygo.v1.EventService.UpdateEventStatus:input_type -> buygo.v1.UpdateEventStatusRequest
+	20,  // 88: buygo.v1.EventService.DeleteEvent:input_type -> buygo.v1.DeleteEventRequest
+	22,  // 89: buygo.v1.EventService.TransferEvent:input_type -> buygo.v1.TransferEventRequest
+	24,  // 90: buygo.v1.EventService.CreateEventManagerInvite:input_type -> buygo.v1.CreateEventManagerInviteRequest
+	26,  // 91: buygo.v1.EventService.RevokeEventManagerInvite:input_type -> buygo.v1.RevokeEventManagerInviteRequest
+	28,  // 92: buygo.v1.EventService.RemoveEventManager:input_type -> buygo.v1.RemoveEventManagerRequest
+	30,  // 93: buygo.v1.EventService.AddEventManagersFromFavorites:input_type -> buygo.v1.AddEventManagersFromFavoritesRequest
+	35,  // 94: buygo.v1.EventService.SaveMyRegistration:input_type -> buygo.v1.SaveMyRegistrationRequest
+	37,  // 95: buygo.v1.EventService.GetMyEventRegistration:input_type -> buygo.v1.GetMyEventRegistrationRequest
+	39,  // 96: buygo.v1.EventService.GetMyRegistrations:input_type -> buygo.v1.GetMyRegistrationsRequest
+	41,  // 97: buygo.v1.EventService.CancelRegistration:input_type -> buygo.v1.CancelRegistrationRequest
+	43,  // 98: buygo.v1.EventService.AddMyRegistrationPayment:input_type -> buygo.v1.AddMyRegistrationPaymentRequest
+	45,  // 99: buygo.v1.EventService.UpdateMyRegistrationPayment:input_type -> buygo.v1.UpdateMyRegistrationPaymentRequest
+	47,  // 100: buygo.v1.EventService.DeleteMyRegistrationPayment:input_type -> buygo.v1.DeleteMyRegistrationPaymentRequest
+	55,  // 101: buygo.v1.EventService.ListEventRegistrations:input_type -> buygo.v1.ListEventRegistrationsRequest
+	58,  // 102: buygo.v1.EventService.AdjustRegistration:input_type -> buygo.v1.AdjustRegistrationRequest
+	60,  // 103: buygo.v1.EventService.RemoveRegistration:input_type -> buygo.v1.RemoveRegistrationRequest
+	49,  // 104: buygo.v1.EventService.AddRegistrationPayment:input_type -> buygo.v1.AddRegistrationPaymentRequest
+	51,  // 105: buygo.v1.EventService.ConfirmRegistrationPayment:input_type -> buygo.v1.ConfirmRegistrationPaymentRequest
+	53,  // 106: buygo.v1.EventService.RejectRegistrationPayment:input_type -> buygo.v1.RejectRegistrationPaymentRequest
+	63,  // 107: buygo.v1.EventService.SetAttendance:input_type -> buygo.v1.SetAttendanceRequest
+	6,   // 108: buygo.v1.EventService.CreateEvent:output_type -> buygo.v1.CreateEventResponse
+	8,   // 109: buygo.v1.EventService.GetEvent:output_type -> buygo.v1.GetEventResponse
+	10,  // 110: buygo.v1.EventService.ListEvents:output_type -> buygo.v1.ListEventsResponse
+	13,  // 111: buygo.v1.EventService.ListManagerEvents:output_type -> buygo.v1.ListManagerEventsResponse
+	15,  // 112: buygo.v1.EventService.ListAllEvents:output_type -> buygo.v1.ListAllEventsResponse
+	17,  // 113: buygo.v1.EventService.UpdateEvent:output_type -> buygo.v1.UpdateEventResponse
+	19,  // 114: buygo.v1.EventService.UpdateEventStatus:output_type -> buygo.v1.UpdateEventStatusResponse
+	21,  // 115: buygo.v1.EventService.DeleteEvent:output_type -> buygo.v1.DeleteEventResponse
+	23,  // 116: buygo.v1.EventService.TransferEvent:output_type -> buygo.v1.TransferEventResponse
+	25,  // 117: buygo.v1.EventService.CreateEventManagerInvite:output_type -> buygo.v1.CreateEventManagerInviteResponse
+	27,  // 118: buygo.v1.EventService.RevokeEventManagerInvite:output_type -> buygo.v1.RevokeEventManagerInviteResponse
+	29,  // 119: buygo.v1.EventService.RemoveEventManager:output_type -> buygo.v1.RemoveEventManagerResponse
+	31,  // 120: buygo.v1.EventService.AddEventManagersFromFavorites:output_type -> buygo.v1.AddEventManagersFromFavoritesResponse
+	36,  // 121: buygo.v1.EventService.SaveMyRegistration:output_type -> buygo.v1.SaveMyRegistrationResponse
+	38,  // 122: buygo.v1.EventService.GetMyEventRegistration:output_type -> buygo.v1.GetMyEventRegistrationResponse
+	40,  // 123: buygo.v1.EventService.GetMyRegistrations:output_type -> buygo.v1.GetMyRegistrationsResponse
+	42,  // 124: buygo.v1.EventService.CancelRegistration:output_type -> buygo.v1.CancelRegistrationResponse
+	44,  // 125: buygo.v1.EventService.AddMyRegistrationPayment:output_type -> buygo.v1.AddMyRegistrationPaymentResponse
+	46,  // 126: buygo.v1.EventService.UpdateMyRegistrationPayment:output_type -> buygo.v1.UpdateMyRegistrationPaymentResponse
+	48,  // 127: buygo.v1.EventService.DeleteMyRegistrationPayment:output_type -> buygo.v1.DeleteMyRegistrationPaymentResponse
+	56,  // 128: buygo.v1.EventService.ListEventRegistrations:output_type -> buygo.v1.ListEventRegistrationsResponse
+	59,  // 129: buygo.v1.EventService.AdjustRegistration:output_type -> buygo.v1.AdjustRegistrationResponse
+	61,  // 130: buygo.v1.EventService.RemoveRegistration:output_type -> buygo.v1.RemoveRegistrationResponse
+	50,  // 131: buygo.v1.EventService.AddRegistrationPayment:output_type -> buygo.v1.AddRegistrationPaymentResponse
+	52,  // 132: buygo.v1.EventService.ConfirmRegistrationPayment:output_type -> buygo.v1.ConfirmRegistrationPaymentResponse
+	54,  // 133: buygo.v1.EventService.RejectRegistrationPayment:output_type -> buygo.v1.RejectRegistrationPaymentResponse
+	64,  // 134: buygo.v1.EventService.SetAttendance:output_type -> buygo.v1.SetAttendanceResponse
+	108, // [108:135] is the sub-list for method output_type
+	81,  // [81:108] is the sub-list for method input_type
+	81,  // [81:81] is the sub-list for extension type_name
+	81,  // [81:81] is the sub-list for extension extendee
+	0,   // [0:81] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_event_proto_init() }
@@ -3728,7 +4446,7 @@ func file_buygo_v1_event_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_event_proto_rawDesc), len(file_buygo_v1_event_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   55,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

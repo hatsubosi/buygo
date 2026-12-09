@@ -124,7 +124,7 @@ func (s *EventService) SaveMyRegistration(ctx context.Context, in SaveMyRegistra
 	itemIDs, wants, inputErr := checkRegistrationItems(in.Items)
 	cancel := len(in.Items) == 0
 	var visible bool
-	return s.saveRegistration(ctx, c, in.EventID, itemIDs, func(ev *event.Event) (*event.Registration, error) {
+	return s.saveRegistration(ctx, c.id, in.EventID, itemIDs, func(ev *event.Event) (*event.Registration, error) {
 		visible = c.visible(ev)
 		if cancel {
 			// The same path as CancelRegistration (A-14): change decides,
@@ -238,12 +238,12 @@ func applySeats(tx event.RegistrationTx, items map[string]*event.LockedItem, r *
 }
 
 // saveRegistration runs the repository save and makes the view.
-func (s *EventService) saveRegistration(ctx context.Context, c caller, eventID string, itemIDs []string,
+func (s *EventService) saveRegistration(ctx context.Context, userID, eventID string, itemIDs []string,
 	prepare func(ev *event.Event) (*event.Registration, error),
 	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error),
 ) (*RegistrationView, bool, error) {
 	var removed bool
-	stored, ev, err := s.repo.SaveRegistration(ctx, eventID, c.id, itemIDs, prepare,
+	stored, ev, err := s.repo.SaveRegistration(ctx, eventID, userID, itemIDs, prepare,
 		func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error) {
 			remove, err := change(tx, ev, items, r, isNew)
 			removed = remove
@@ -272,7 +272,7 @@ func (s *EventService) CancelRegistration(ctx context.Context, registrationID st
 	if userID != c.id {
 		return ErrNotFound
 	}
-	_, _, err = s.saveRegistration(ctx, c, eventID, nil,
+	_, _, err = s.saveRegistration(ctx, c.id, eventID, nil,
 		func(*event.Event) (*event.Registration, error) { return nil, nil },
 		func(_ event.RegistrationTx, ev *event.Event, _ map[string]*event.LockedItem, r *event.Registration, _ bool) (bool, error) {
 			if r == nil || r.ID != registrationID {

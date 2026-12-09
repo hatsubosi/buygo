@@ -90,7 +90,7 @@ type EventView struct {
 	// Only when CanManage.
 	Invites             []*user.ManagerInvite
 	RegistrationCount   int
-	PendingPaymentCount int // always 0 until work item 5-5
+	PendingPaymentCount int
 }
 
 // ManagedEventView is a row of "the events I run".
@@ -295,6 +295,9 @@ func (s *EventService) GetEvent(ctx context.Context, id string) (*EventView, err
 			return nil, err
 		}
 		if v.RegistrationCount, err = s.repo.CountRegistrations(ctx, ev.ID); err != nil {
+			return nil, err
+		}
+		if v.PendingPaymentCount, err = s.repo.CountPendingPayments(ctx, ev.ID); err != nil {
 			return nil, err
 		}
 	}

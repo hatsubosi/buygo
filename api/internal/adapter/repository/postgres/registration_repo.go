@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -175,6 +176,9 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 			Columns:   []clause.Column{{Name: "event_id"}, {Name: "user_id"}},
 			DoNothing: true,
 		}).Omit("User", "Items").Create(model.FromDomainRegistration(row))
+		if isForeignKeyViolation(res.Error) {
+			return nil, nil, domainerr.ErrNotFound // no such user (AdjustRegistration)
+		}
 		if res.Error != nil {
 			return nil, nil, res.Error
 		}
@@ -217,9 +221,12 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 		return nil, nil, err
 	}
 	if remove {
+		// What every removal requires (A-14): no seat arrived and the
+		// confirmed payments summing to 0. A member's cancel is stricter
+		// (no confirmed record at all); change has checked that.
 		res := tx.Exec(`DELETE FROM registrations WHERE id = ?
 			AND NOT EXISTS (SELECT 1 FROM registration_items WHERE registration_id = ? AND attended_quantity > 0)
-			AND NOT EXISTS (SELECT 1 FROM payments WHERE registration_id = ? AND status = 'confirmed')`,
+			AND (SELECT COALESCE(sum(amount), 0) FROM payments WHERE registration_id = ? AND status = 'confirmed') = 0`,
 			current.ID, current.ID, current.ID)
 		return nil, ev, oneRow(res)
 	}
@@ -341,4 +348,38 @@ func (r *EventRepository) RegistrationOwner(ctx context.Context, registrationID 
 		return "", "", fmt.Errorf("%w: 找不到這筆報名", domainerr.ErrNotFound)
 	}
 	return rows[0].EventID, rows[0].UserID, nil
+}
+
+// ListRegistrations loads an event and all its registrations; see
+// event.Repository.
+func (r *EventRepository) ListRegistrations(ctx context.Context, eventID string, check func(ev *event.Event) error) (*event.Event, []*event.Registration, error) {
+	var ev *event.Event
+	var regs []*event.Registration
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		if ev, err = getEvent(tx, eventID); err != nil {
+			return err
+		}
+		if err := check(ev); err != nil {
+			return err
+		}
+		var models []*model.Registration
+		if err := withRegistrationDetails(tx).Where("event_id = ?", eventID).Order("created_at, id").Find(&models).Error; err != nil {
+			return err
+		}
+		regs, err = registrationsOf(tx, models, map[string]*event.Event{ev.ID: ev})
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, nil, err
+	}
+	return ev, regs, nil
+}
+
+// CountPendingPayments counts the event's pending payment records.
+func (r *EventRepository) CountPendingPayments(ctx context.Context, eventID string) (int, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM payments p JOIN registrations g ON g.id = p.registration_id
+		WHERE g.event_id = ? AND p.status = 'pending'`, eventID).Scan(&n).Error
+	return int(n), err
 }

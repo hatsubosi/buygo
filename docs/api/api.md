@@ -28,6 +28,9 @@
     - [AddMyRegistrationPaymentResponse](#buygo-v1-AddMyRegistrationPaymentResponse)
     - [AddRegistrationPaymentRequest](#buygo-v1-AddRegistrationPaymentRequest)
     - [AddRegistrationPaymentResponse](#buygo-v1-AddRegistrationPaymentResponse)
+    - [AdjustRegistrationRequest](#buygo-v1-AdjustRegistrationRequest)
+    - [AdjustRegistrationResponse](#buygo-v1-AdjustRegistrationResponse)
+    - [AttendanceInput](#buygo-v1-AttendanceInput)
     - [CancelRegistrationRequest](#buygo-v1-CancelRegistrationRequest)
     - [CancelRegistrationResponse](#buygo-v1-CancelRegistrationResponse)
     - [ConfirmRegistrationPaymentRequest](#buygo-v1-ConfirmRegistrationPaymentRequest)
@@ -51,8 +54,11 @@
     - [GetMyEventRegistrationResponse](#buygo-v1-GetMyEventRegistrationResponse)
     - [GetMyRegistrationsRequest](#buygo-v1-GetMyRegistrationsRequest)
     - [GetMyRegistrationsResponse](#buygo-v1-GetMyRegistrationsResponse)
+    - [ItemAttendance](#buygo-v1-ItemAttendance)
     - [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest)
     - [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse)
+    - [ListEventRegistrationsRequest](#buygo-v1-ListEventRegistrationsRequest)
+    - [ListEventRegistrationsResponse](#buygo-v1-ListEventRegistrationsResponse)
     - [ListEventsRequest](#buygo-v1-ListEventsRequest)
     - [ListEventsResponse](#buygo-v1-ListEventsResponse)
     - [ListManagerEventsRequest](#buygo-v1-ListManagerEventsRequest)
@@ -65,10 +71,14 @@
     - [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse)
     - [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest)
     - [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse)
+    - [RemoveRegistrationRequest](#buygo-v1-RemoveRegistrationRequest)
+    - [RemoveRegistrationResponse](#buygo-v1-RemoveRegistrationResponse)
     - [RevokeEventManagerInviteRequest](#buygo-v1-RevokeEventManagerInviteRequest)
     - [RevokeEventManagerInviteResponse](#buygo-v1-RevokeEventManagerInviteResponse)
     - [SaveMyRegistrationRequest](#buygo-v1-SaveMyRegistrationRequest)
     - [SaveMyRegistrationResponse](#buygo-v1-SaveMyRegistrationResponse)
+    - [SetAttendanceRequest](#buygo-v1-SetAttendanceRequest)
+    - [SetAttendanceResponse](#buygo-v1-SetAttendanceResponse)
     - [TransferEventRequest](#buygo-v1-TransferEventRequest)
     - [TransferEventResponse](#buygo-v1-TransferEventResponse)
     - [UpdateEventRequest](#buygo-v1-UpdateEventRequest)
@@ -666,6 +676,56 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AdjustRegistrationRequest"></a>
+
+### AdjustRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+| items | [RegistrationItemInput](#buygo-v1-RegistrationItemInput) | repeated |  |
+| contact | [Contact](#buygo-v1-Contact) |  | Required only when this creates the registration. |
+
+
+
+
+
+
+<a name="buygo-v1-AdjustRegistrationResponse"></a>
+
+### AdjustRegistrationResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AttendanceInput"></a>
+
+### AttendanceInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_item_id | [string](#string) |  |  |
+| attended_quantity | [int32](#int32) |  |  |
+| expected_attended_quantity | [int32](#int32) |  | The value the caller last saw. If it no longer matches, nothing is written and the call fails with Aborted (CONFLICT): another manager changed it in the meantime. |
+
+
+
+
+
+
 <a name="buygo-v1-CancelRegistrationRequest"></a>
 
 ### CancelRegistrationRequest
@@ -1053,6 +1113,25 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-ItemAttendance"></a>
+
+### ItemAttendance
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_item_id | [string](#string) |  |  |
+| item_name | [string](#string) |  |  |
+| registration_count | [int32](#int32) |  | Registrations that include this item. |
+| registered_quantity | [int32](#int32) |  | Seats registered for this item across the whole event. |
+| attended_quantity | [int32](#int32) |  | Seats of this item that have arrived across the whole event. |
+
+
+
+
+
+
 <a name="buygo-v1-ListAllEventsRequest"></a>
 
 ### ListAllEventsRequest
@@ -1079,6 +1158,50 @@ With several rules the largest applicable discount wins.
 | ----- | ---- | ----- | ----------- |
 | events | [Event](#buygo-v1-Event) | repeated |  |
 | page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListEventRegistrationsRequest"></a>
+
+### ListEventRegistrationsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
+| event_item_id | [string](#string) |  | Only registrations that include this item. Empty means all. |
+| not_fully_paid_only | [bool](#bool) |  | Only registrations whose payment status is unpaid or partial. |
+| query | [string](#string) |  | Case-insensitive substring match on display name and contact handle. |
+| not_fully_attended_only | [bool](#bool) |  | Only registrations with at least one item whose attended_quantity is below its quantity. With event_item_id set, only that item is looked at. |
+| payment_pending_only | [bool](#bool) |  | Only registrations with at least one pending payment record (payments page). |
+| overpaid_only | [bool](#bool) |  | Only registrations whose payment status is overpaid (shown as 應退). |
+
+
+
+
+
+
+<a name="buygo-v1-ListEventRegistrationsResponse"></a>
+
+### ListEventRegistrationsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registrations | [Registration](#buygo-v1-Registration) | repeated | Oldest created first, ties by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+| attendance | [ItemAttendance](#buygo-v1-ItemAttendance) | repeated | One row per event item, for the whole event regardless of filters and paging. |
+| total_count | [int32](#int32) |  | Counts for the filter buttons, for the whole event regardless of filters and paging. |
+| not_fully_paid_count | [int32](#int32) |  |  |
+| not_fully_attended_count | [int32](#int32) |  |  |
+| payment_pending_count | [int32](#int32) |  |  |
+| overpaid_count | [int32](#int32) |  |  |
 
 
 
@@ -1289,6 +1412,31 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-RemoveRegistrationRequest"></a>
+
+### RemoveRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveRegistrationResponse"></a>
+
+### RemoveRegistrationResponse
+
+
+
+
+
+
+
 <a name="buygo-v1-RevokeEventManagerInviteRequest"></a>
 
 ### RevokeEventManagerInviteRequest
@@ -1342,6 +1490,37 @@ With several rules the largest applicable discount wins.
 | ----- | ---- | ----- | ----------- |
 | registration | [Registration](#buygo-v1-Registration) |  | Unset when the registration was cancelled. |
 | cancelled | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-SetAttendanceRequest"></a>
+
+### SetAttendanceRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration_id | [string](#string) |  |  |
+| entries | [AttendanceInput](#buygo-v1-AttendanceInput) | repeated | At least one. An item the registration does not include is NotFound. |
+
+
+
+
+
+
+<a name="buygo-v1-SetAttendanceResponse"></a>
+
+### SetAttendanceResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
 
 
 
@@ -1487,7 +1666,7 @@ With several rules the largest applicable discount wins.
 <a name="buygo-v1-EventService"></a>
 
 ### EventService
-EventService manages events, their items, discounts, managers, registrations and their payments.
+EventService manages events, their items, discounts, managers, registrations, their payments and attendance.
 Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
 
 --- Event ---
@@ -1514,9 +1693,13 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | AddMyRegistrationPayment | [AddMyRegistrationPaymentRequest](#buygo-v1-AddMyRegistrationPaymentRequest) | [AddMyRegistrationPaymentResponse](#buygo-v1-AddMyRegistrationPaymentResponse) | AddMyRegistrationPayment reports a payment. It starts as pending. Access: Authenticated (registrant) |
 | UpdateMyRegistrationPayment | [UpdateMyRegistrationPaymentRequest](#buygo-v1-UpdateMyRegistrationPaymentRequest) | [UpdateMyRegistrationPaymentResponse](#buygo-v1-UpdateMyRegistrationPaymentResponse) | UpdateMyRegistrationPayment edits one of the caller&#39;s pending payment records. Access: Authenticated (registrant) |
 | DeleteMyRegistrationPayment | [DeleteMyRegistrationPaymentRequest](#buygo-v1-DeleteMyRegistrationPaymentRequest) | [DeleteMyRegistrationPaymentResponse](#buygo-v1-DeleteMyRegistrationPaymentResponse) | DeleteMyRegistrationPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (registrant) |
+| ListEventRegistrations | [ListEventRegistrationsRequest](#buygo-v1-ListEventRegistrationsRequest) | [ListEventRegistrationsResponse](#buygo-v1-ListEventRegistrationsResponse) | ListEventRegistrations lists registrations, optionally only those including one item. Access: Authenticated (creator or manager) |
+| AdjustRegistration | [AdjustRegistrationRequest](#buygo-v1-AdjustRegistrationRequest) | [AdjustRegistrationResponse](#buygo-v1-AdjustRegistrationResponse) | AdjustRegistration changes a member&#39;s registration on their behalf, at any time. Still bound by item capacity. Creates the registration if the member has none. Access: Authenticated (creator or manager) |
+| RemoveRegistration | [RemoveRegistrationRequest](#buygo-v1-RemoveRegistrationRequest) | [RemoveRegistrationResponse](#buygo-v1-RemoveRegistrationResponse) | RemoveRegistration removes a member&#39;s registration, for cancellations the member can no longer do themself. Refused while the confirmed payments do not sum to zero: record the refund first as a negative AddRegistrationPayment. Then refused while any seat has arrived (BELOW_ATTENDED): set attendance back to 0 first. Access: Authenticated (creator or manager) |
 | AddRegistrationPayment | [AddRegistrationPaymentRequest](#buygo-v1-AddRegistrationPaymentRequest) | [AddRegistrationPaymentResponse](#buygo-v1-AddRegistrationPaymentResponse) | AddRegistrationPayment records a payment on the member&#39;s behalf, already confirmed. A negative amount records a refund. Access: Authenticated (creator or manager) |
 | ConfirmRegistrationPayment | [ConfirmRegistrationPaymentRequest](#buygo-v1-ConfirmRegistrationPaymentRequest) | [ConfirmRegistrationPaymentResponse](#buygo-v1-ConfirmRegistrationPaymentResponse) | ConfirmRegistrationPayment confirms one payment record. Access: Authenticated (creator or manager) |
 | RejectRegistrationPayment | [RejectRegistrationPaymentRequest](#buygo-v1-RejectRegistrationPaymentRequest) | [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse) | RejectRegistrationPayment rejects one payment record, with an optional reason. Access: Authenticated (creator or manager) |
+| SetAttendance | [SetAttendanceRequest](#buygo-v1-SetAttendanceRequest) | [SetAttendanceResponse](#buygo-v1-SetAttendanceResponse) | SetAttendance records how many seats of each listed item have arrived, 0 up to the registered quantity. Items not listed are left as they are. Refused on an archived event. Access: Authenticated (creator or manager) |
 
  
 

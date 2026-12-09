@@ -27,48 +27,19 @@ func (r *EventRepository) WriteRegistrationPayment(ctx context.Context, registra
 			}
 			registrationID = *owners[0].RegistrationID
 		}
-		var regs []struct{ EventID, UserID string }
-		if err := tx.Raw(`SELECT event_id, user_id FROM registrations WHERE id = ?`, registrationID).Scan(&regs).Error; err != nil {
+		var err error
+		var reg *event.Registration
+		if ev, reg, err = lockRegistration(tx, registrationID); err != nil {
 			return err
-		}
-		if len(regs) == 0 {
-			return domainerr.ErrNotFound
-		}
-		eventID, userID := regs[0].EventID, regs[0].UserID
-		// The lock order of every registration write: the event row shared
-		// (its payment methods and managers stay as read), the registration,
-		// then the payment record.
-		var locked []string
-		if err := tx.Raw(`SELECT id FROM events WHERE id = ? FOR SHARE`, eventID).Scan(&locked).Error; err != nil {
-			return err
-		}
-		if len(locked) == 0 {
-			return domainerr.ErrNotFound
-		}
-		if err := tx.Raw(`SELECT id FROM registrations WHERE id = ? FOR UPDATE`, registrationID).Scan(&locked).Error; err != nil {
-			return err
-		}
-		if len(locked) == 0 {
-			return domainerr.ErrNotFound // cancelled while waiting
 		}
 		if paymentID != "" {
+			var locked []string
 			if err := tx.Raw(`SELECT id FROM payments WHERE id = ? AND registration_id = ? FOR UPDATE`, paymentID, registrationID).Scan(&locked).Error; err != nil {
 				return err
 			}
 			if len(locked) == 0 {
 				return domainerr.ErrNotFound // deleted while waiting for the registration lock
 			}
-		}
-		var err error
-		if ev, err = getEvent(tx, eventID); err != nil {
-			return err
-		}
-		reg, err := getRegistration(tx, ev, userID)
-		if err != nil {
-			return err
-		}
-		if reg == nil || reg.ID != registrationID {
-			return domainerr.ErrNotFound
 		}
 		w, err := change(ev, reg)
 		if err != nil {
@@ -77,7 +48,81 @@ func (r *EventRepository) WriteRegistrationPayment(ctx context.Context, registra
 		if err := writePayment(tx, w, "registration_id", registrationID); err != nil {
 			return err
 		}
-		stored, err = getRegistration(tx, ev, userID)
+		stored, err = getRegistration(tx, ev, reg.UserID)
+		return err
+	})
+	if err != nil {
+		return nil, nil, txError(err)
+	}
+	return stored, ev, nil
+}
+
+// lockRegistration takes the locks of every write to one registration's
+// payments or attendance, in the order of A-14: the event row FOR SHARE
+// (its settings, status and managers stay as read), then the registration
+// FOR UPDATE. It returns both as they are under the locks; a missing or
+// just-removed registration is ErrNotFound.
+func lockRegistration(tx *gorm.DB, registrationID string) (*event.Event, *event.Registration, error) {
+	var regs []struct{ EventID, UserID string }
+	if err := tx.Raw(`SELECT event_id, user_id FROM registrations WHERE id = ?`, registrationID).Scan(&regs).Error; err != nil {
+		return nil, nil, err
+	}
+	if len(regs) == 0 {
+		return nil, nil, domainerr.ErrNotFound
+	}
+	eventID, userID := regs[0].EventID, regs[0].UserID
+	var locked []string
+	if err := tx.Raw(`SELECT id FROM events WHERE id = ? FOR SHARE`, eventID).Scan(&locked).Error; err != nil {
+		return nil, nil, err
+	}
+	if len(locked) == 0 {
+		return nil, nil, domainerr.ErrNotFound
+	}
+	if err := tx.Raw(`SELECT id FROM registrations WHERE id = ? FOR UPDATE`, registrationID).Scan(&locked).Error; err != nil {
+		return nil, nil, err
+	}
+	if len(locked) == 0 {
+		return nil, nil, domainerr.ErrNotFound // removed while waiting
+	}
+	ev, err := getEvent(tx, eventID)
+	if err != nil {
+		return nil, nil, err
+	}
+	reg, err := getRegistration(tx, ev, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if reg == nil || reg.ID != registrationID {
+		return nil, nil, domainerr.ErrNotFound
+	}
+	return ev, reg, nil
+}
+
+// SetAttendance runs an attendance change; see event.Repository.
+func (r *EventRepository) SetAttendance(ctx context.Context, registrationID string,
+	change func(ev *event.Event, reg *event.Registration) ([]event.AttendanceChange, error),
+) (*event.Registration, *event.Event, error) {
+	var stored *event.Registration
+	var ev *event.Event
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var reg *event.Registration
+		var err error
+		if ev, reg, err = lockRegistration(tx, registrationID); err != nil {
+			return err
+		}
+		changes, err := change(ev, reg)
+		if err != nil {
+			return err
+		}
+		for _, c := range changes {
+			res := tx.Exec(`UPDATE registration_items SET attended_quantity = ?, attended_at = ?, attended_by = ?
+				WHERE registration_id = ? AND event_item_id = ? AND attended_quantity = ? AND ? BETWEEN 0 AND quantity`,
+				c.To, c.At, c.By, registrationID, c.EventItemID, c.From, c.To)
+			if err := oneRow(res); err != nil {
+				return err
+			}
+		}
+		stored, err = getRegistration(tx, ev, reg.UserID)
 		return err
 	})
 	if err != nil {
