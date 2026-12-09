@@ -40,6 +40,12 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 			"draft":      `SELECT count(*) FROM group_buys WHERE status = 'draft'`,
 			"closed":     `SELECT count(*) FROM group_buys WHERE status = 'closed'`,
 			"events":     `SELECT count(*) FROM events`,
+			"open_ev":    `SELECT count(*) FROM events WHERE status = 'open'`,
+			"ev_items":   `SELECT count(*) FROM event_items`,
+			"ev_disc":    `SELECT count(*) FROM event_discounts`,
+			"regs":       `SELECT count(*) FROM registrations`,
+			"reg_items":  `SELECT count(*) FROM registration_items`,
+			"attended":   `SELECT coalesce(sum(attended_quantity),0) FROM registration_items`,
 			"costs":      `SELECT count(*) FROM group_buy_costs`,
 			"adjust":     `SELECT count(*) FROM order_adjustments`,
 			"confirmed":  `SELECT count(*) FROM payments WHERE status = 'confirmed'`,
@@ -76,6 +82,12 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	assert.Equal(t, int64(2), after1["payments"], "one pending, one confirmed")
 	assert.Equal(t, int64(1), after1["pending"])
 	assert.Equal(t, int64(1), after1["events"])
+	assert.Equal(t, int64(1), after1["open_ev"])
+	assert.Equal(t, int64(3), after1["ev_items"])
+	assert.Equal(t, int64(2), after1["ev_disc"], "two discount levels")
+	assert.Equal(t, int64(3), after1["regs"])
+	assert.Equal(t, int64(6), after1["reg_items"])
+	assert.Positive(t, after1["attended"], "one registration has an attendance record")
 	assert.Equal(t, int64(1), after1["costs"])
 	assert.Equal(t, int64(1), after1["adjust"])
 	assert.Equal(t, int64(1), after1["confirmed"])
@@ -117,6 +129,27 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	var paid int64
 	require.NoError(t, db.Raw(`SELECT p.amount FROM payments p WHERE p.status = 'pending'`).Scan(&paid).Error)
 	assert.Positive(t, paid)
+
+	// The event is open for registration, owned by organizer1, and one of its
+	// three items has no seats left; the three registrations belong to three
+	// different members.
+	var fullItems, deadlineAhead, owned, registrants, attendedRegs, noRegistration int64
+	require.NoError(t, db.Raw(`SELECT count(*) FROM events e JOIN users u ON u.id = e.creator_id
+		WHERE e.status = 'open' AND u.display_name = 'organizer1'`).Scan(&owned).Error)
+	assert.Equal(t, int64(1), owned)
+	require.NoError(t, db.Raw(`SELECT count(*) FROM events WHERE status = 'open' AND registration_deadline > now()`).Scan(&deadlineAhead).Error)
+	assert.Equal(t, int64(1), deadlineAhead)
+	require.NoError(t, db.Raw(`SELECT count(*) FROM event_items i
+		WHERE i.max_participants IS NOT NULL AND i.max_participants - coalesce(
+			(SELECT sum(r.quantity) FROM registration_items r WHERE r.event_item_id = i.id), 0) = 0`).Scan(&fullItems).Error)
+	assert.Equal(t, int64(1), fullItems, "exactly one item is full: remaining 0")
+	require.NoError(t, db.Raw(`SELECT count(DISTINCT user_id) FROM registrations`).Scan(&registrants).Error)
+	assert.Equal(t, int64(3), registrants)
+	require.NoError(t, db.Raw(`SELECT count(DISTINCT registration_id) FROM registration_items WHERE attended_quantity > 0`).Scan(&attendedRegs).Error)
+	assert.Equal(t, int64(1), attendedRegs)
+	require.NoError(t, db.Raw(`SELECT count(*) FROM users WHERE display_name IN ('user4', 'user5')
+		AND id NOT IN (SELECT user_id FROM registrations)`).Scan(&noRegistration).Error)
+	assert.Equal(t, int64(2), noRegistration, "user4 and user5 are free to register")
 
 	var second bytes.Buffer
 	require.NoError(t, run(ctx, db, "http://localhost:8080", &second))

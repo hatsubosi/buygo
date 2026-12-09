@@ -26,8 +26,10 @@
   background: var(--selected);
 }
 
-.item--off {
-  opacity: 0.6;
+/* A full item is dimmed by its name's colour, not by opacity: fading the whole
+   row (tags included) takes the text below the contrast minimum. */
+.item--off .strong {
+  color: var(--text-muted);
 }
 
 .item__text {

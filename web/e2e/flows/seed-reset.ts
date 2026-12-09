@@ -42,3 +42,16 @@ export async function openGroupBuyId(request: APIRequestContext, origin: string)
   if (!found) throw new Error('日本零食團購 is not in the organizer1 list; did the seed run?');
   return found.groupBuy.id;
 }
+
+/** The ID of the seeded 「週末桌遊聚會」, found through the public event list. */
+export async function openEventId(request: APIRequestContext, origin: string): Promise<string> {
+  const res = await request.post('/api/buygo.v1.EventService/ListEvents', {
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    data: { page: { limit: 100, offset: 0 } },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  const listed = (await res.json()).events as { id: string; settings: { title: string } }[];
+  const found = listed.find((e) => e.settings.title === '週末桌遊聚會');
+  if (!found) throw new Error('週末桌遊聚會 is not in the event list; did the seed run?');
+  return found.id;
+}

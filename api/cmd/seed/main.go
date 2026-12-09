@@ -1,7 +1,6 @@
 // Command seed fills an empty, migrated database with demo data. It runs one
-// function per stage (seedUsers, seedGroupBuys, then the legacy event data
-// until stage 5 replaces it) and can be run again: every step reuses what it
-// made before.
+// function per stage (seedUsers, seedGroupBuys, seedEvents) and can be run
+// again: every step reuses what it made before.
 //
 // Users come only from seedUsers, through the dev login service, so each one
 // can be logged in with the fake login (A-13).
@@ -19,13 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
@@ -119,8 +116,7 @@ func run(ctx context.Context, database *gorm.DB, origin string, stdout io.Writer
 	if err := seedGroupBuys(ctx, database, users, stdout); err != nil {
 		return fmt.Errorf("seed group buys: %w", err)
 	}
-	// Event rows are written straight to the tables until stage 5.
-	if err := seedEvents(database, users.organizers[0], stdout); err != nil {
+	if err := seedEvents(ctx, database, users, stdout); err != nil {
 		return fmt.Errorf("seed events: %w", err)
 	}
 	_, err = fmt.Fprintln(stdout, "Seed completed.")
@@ -173,77 +169,6 @@ func seedUsers(ctx context.Context, database *gorm.DB, origin string, stdout io.
 	fmt.Fprintln(stdout, "The server needs APP_ENV=development and BUYGO_DEV_LOGIN=true for these URLs to work.")
 	return out, nil
 }
-
-// seedEvents keeps the one demo event, written straight to the tables. organizer is the ID of a user made
-// by seedUsers.
-func seedEvents(database *gorm.DB, organizer string, stdout io.Writer) error {
-	// ── Events ───────────────────────────────────────────────
-	eventStart := time.Now().Add(7 * 24 * time.Hour)
-	eventEnd := time.Now().Add(10 * 24 * time.Hour)
-	regDeadline := time.Now().Add(5 * 24 * time.Hour)
-
-	description := "春季員工聚餐，請大家準時出席！套餐選項請提早確認。"
-	minFull, maxFull, minVeg, maxVeg := int32(5), int32(30), int32(1), int32(10)
-	var existingEvent model.Event
-	if database.Where("id = ?", seedID("ev-1")).First(&existingEvent).Error != nil {
-		event := model.Event{
-			ID:                   seedID("ev-1"),
-			Title:                "歡迎聚餐 2026 春季",
-			Description:          &description,
-			StartTime:            eventStart,
-			EndTime:              eventEnd,
-			RegistrationDeadline: &regDeadline,
-			Location:             "台北市信義區 ATT 4 Fun B1 餐廳",
-			Status:               "open",
-			CreatorID:            organizer,
-			AllowModification:    true,
-			PaymentCashEnabled:   true,
-			Items: []*model.EventItem{
-				{
-					ID:              seedID("ei-1-1"),
-					EventID:         seedID("ev-1"),
-					Name:            "全餐（主食 + 甜點 + 飲料）",
-					Price:           880,
-					MinParticipants: &minFull,
-					MaxParticipants: &maxFull,
-					AllowMultiple:   false,
-				},
-				{
-					ID:              seedID("ei-1-2"),
-					EventID:         seedID("ev-1"),
-					Name:            "素食套餐",
-					Price:           820,
-					MinParticipants: &minVeg,
-					MaxParticipants: &maxVeg,
-					AllowMultiple:   false,
-				},
-			},
-			Discounts: []*model.EventDiscount{
-				{
-					ID:               seedID("ed-1-1"),
-					EventID:          seedID("ev-1"),
-					MinDistinctItems: 2,
-					DiscountAmount:   50,
-				},
-			},
-		}
-		if err := database.Create(&event).Error; err != nil {
-			return fmt.Errorf("create event: %w", err)
-		}
-		fmt.Fprintf(stdout, "Created event: %s\n", event.Title)
-	} else {
-		fmt.Fprintln(stdout, "Event already exists")
-	}
-	return nil
-}
-
-// seedID returns a fixed uuid for a seed row's name, so running the seed again
-// finds the rows it created before instead of adding copies.
-func seedID(name string) string {
-	return uuid.NewSHA1(seedNamespace, []byte(name)).String()
-}
-
-var seedNamespace = uuid.MustParse("3d6f2a1e-8b4c-4f0d-a7e2-9c1b5d3e7f20")
 
 func envOrDefault(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
