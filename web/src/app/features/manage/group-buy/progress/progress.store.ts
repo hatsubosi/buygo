@@ -1,0 +1,228 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt';
+import {
+  type Allocation,
+  OrderItemStatus as S,
+  type SpecSummaryRow,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
+
+/**
+ * Pure logic of 到貨進度 and 整批推進 (stage-4 4-9): which statuses can be
+ * moved from and to, the rows and quantities of a selection, and its summary.
+ * Screens hold the state in signals and call these.
+ */
+
+export const STATUS_LABELS: Record<S, string> = {
+  [S.UNSPECIFIED]: '',
+  [S.UNORDERED]: '未下單',
+  [S.ORDERED]: '下單完成',
+  [S.ARRIVED_OVERSEAS]: '海外抵達',
+  [S.SHIPPED_OVERSEAS]: '海外發送',
+  [S.ARRIVED_DOMESTIC]: '國內抵達',
+  [S.DELIVERED]: '發送完成',
+  [S.FAILED]: '失敗',
+};
+
+/** Every status in order, for the overview table's columns. */
+export const ALL_STATUSES = [
+  S.UNORDERED,
+  S.ORDERED,
+  S.ARRIVED_OVERSEAS,
+  S.SHIPPED_OVERSEAS,
+  S.ARRIVED_DOMESTIC,
+  S.DELIVERED,
+  S.FAILED,
+] as const;
+
+/** Statuses goods can be moved or failed from; 發送完成 and 失敗 never are. */
+const SOURCES = [
+  S.UNORDERED,
+  S.ORDERED,
+  S.ARRIVED_OVERSEAS,
+  S.SHIPPED_OVERSEAS,
+  S.ARRIVED_DOMESTIC,
+] as const;
+
+export interface StatusOption {
+  status: S;
+  label: string;
+}
+
+export interface FromOption extends StatusOption {
+  /** Items of every spec in this status. */
+  count: number;
+}
+
+/** One row's state on the batch page or in the single-spec panel. */
+export interface LineState {
+  checked: boolean;
+  quantity: number;
+  /** The spec's quantity in the source status: the input's upper bound. */
+  max: number;
+}
+
+export type Selection = Map<string, LineState>;
+
+export interface SelectionSummary {
+  specs: number;
+  moved: number;
+  left: number;
+  /** Distinct orders that get something in the preview. */
+  people: number;
+}
+
+/** The spec's quantity in one status (0 when it has none). */
+export function quantityIn(row: SpecSummaryRow, status: S): number {
+  return row.quantities.find((q) => q.status === status)?.quantity ?? 0;
+}
+
+/** The spec's quantity over every status, failures included. */
+export function totalOf(row: SpecSummaryRow): number {
+  return row.quantities.reduce((sum, q) => sum + q.quantity, 0);
+}
+
+/** Specs that have goods in `from`, in the response's order. */
+export function rowsIn(rows: readonly SpecSummaryRow[], from: S): SpecSummaryRow[] {
+  return rows.filter((r) => quantityIn(r, from) > 0);
+}
+
+/** Every source status that has goods, in status order. */
+export function fromOptions(rows: readonly SpecSummaryRow[]): FromOption[] {
+  return SOURCES.map((status) => ({
+    status,
+    label: STATUS_LABELS[status],
+    count: rows.reduce((sum, r) => sum + quantityIn(r, status), 0),
+  })).filter((o) => o.count > 0);
+}
+
+/**
+ * Later statuses up to 國內抵達, then 失敗. 發送完成 is never offered: it is
+ * marked per person on the shipping page (IT-13).
+ */
+export function toOptions(from: S): StatusOption[] {
+  const later = SOURCES.filter((s) => s > from).map((status) => ({
+    status,
+    label: STATUS_LABELS[status],
+  }));
+  return [...later, { status: S.FAILED, label: STATUS_LABELS[S.FAILED] }];
+}
+
+/**
+ * The latest status with goods, 國內抵達 aside, and the one after it; null
+ * when nothing can be moved. Goods only in 國內抵達 count as nothing to move
+ * (decided 2026-12-09): the batch page turns its menus off, and failures
+ * there are marked one spec at a time in the panel.
+ */
+export function defaultFromTo(rows: readonly SpecSummaryRow[]): { from: S; to: S } | null {
+  const movable = fromOptions(rows).filter((o) => o.status !== S.ARRIVED_DOMESTIC);
+  const from = movable.at(-1)?.status;
+  return from === undefined ? null : { from, to: toOptions(from)[0].status };
+}
+
+/** Each spec in `from` with all of its goods there. */
+export function prefill(rows: readonly SpecSummaryRow[], from: S): Map<string, number> {
+  return new Map(rowsIn(rows, from).map((r) => [r.specId, quantityIn(r, from)]));
+}
+
+/** A fresh selection for `from`: every row ticked, quantities prefilled. */
+export function buildSelection(rows: readonly SpecSummaryRow[], from: S): Selection {
+  return new Map(
+    [...prefill(rows, from)].map(([specId, max]) => [
+      specId,
+      { checked: true, quantity: max, max },
+    ]),
+  );
+}
+
+/**
+ * A re-read's fresh selection with the user's ticks and quantities carried
+ * over (clamped to the new amounts). `reset` is the spec the server said ran
+ * short: it starts again with all of what it really has.
+ */
+export function carrySelection(fresh: Selection, old: Selection, reset = ''): Selection {
+  return new Map(
+    [...fresh].map(([specId, f]) => {
+      const o = old.get(specId);
+      if (!o || specId === reset) return [specId, f];
+      return [specId, { checked: o.checked, quantity: Math.min(o.quantity, f.max), max: f.max }];
+    }),
+  );
+}
+
+/** Rows whose quantity is not the whole source quantity (shown in amber). */
+export function changedSpecs(selection: Selection): Set<string> {
+  return new Set([...selection].filter(([, s]) => s.quantity !== s.max).map(([id]) => id));
+}
+
+/** What to send: ticked rows with a quantity above 0, in row order. */
+export function linesToSend(
+  rows: readonly SpecSummaryRow[],
+  selection: Selection,
+): { specId: string; quantity: number }[] {
+  return rows
+    .map((r) => ({ specId: r.specId, state: selection.get(r.specId) }))
+    .filter((l) => l.state?.checked && l.state.quantity > 0)
+    .map((l) => ({ specId: l.specId, quantity: l.state?.quantity ?? 0 }));
+}
+
+/** The four figures of the confirm card. Counts only; amounts are never summed here. */
+export function summarise(
+  rows: readonly SpecSummaryRow[],
+  selection: Selection,
+  allocations: readonly Allocation[],
+): SelectionSummary {
+  const lines = linesToSend(rows, selection);
+  const sent = new Set(lines.map((l) => l.specId));
+  const moved = lines.reduce((sum, l) => sum + l.quantity, 0);
+  // Every ticked row's goods that stay, a row set to 0 included.
+  const left = rows.reduce((sum, r) => {
+    const s = selection.get(r.specId);
+    return s?.checked ? sum + s.max - s.quantity : sum;
+  }, 0);
+  const people = new Set(
+    allocations.filter((a) => a.quantity > 0 && sent.has(a.specId)).map((a) => a.orderId),
+  ).size;
+  return { specs: lines.length, moved, left, people };
+}
+
+/** A spec without variants shows only the product name. */
+export function rowName(row: SpecSummaryRow): { product: string; spec: string } {
+  return { product: row.productName, spec: row.isDefault ? '' : row.specName };
+}
+
+/** The figures above the overview. */
+export function overviewCards(
+  rows: readonly SpecSummaryRow[],
+  buyerCount: number,
+): { buyers: number; ordered: number; unordered: number; domestic: number } {
+  const sum = (f: (r: SpecSummaryRow) => number) => rows.reduce((t, r) => t + f(r), 0);
+  return {
+    buyers: buyerCount,
+    ordered: sum(totalOf),
+    unordered: sum((r) => quantityIn(r, S.UNORDERED)),
+    domestic: sum((r) => quantityIn(r, S.ARRIVED_DOMESTIC)),
+  };
+}
+
+/** 「10/02 10:21 下單，訂 2 件」 plus how much of it this time brings. */
+export function allocationNote(
+  a: Allocation,
+  failing = false,
+): { text: string; tone: 'plain' | 'warn' | 'muted' } {
+  const at = a.orderedAt
+    ? `${formatTaipeiDateTime(timestampDate(a.orderedAt)).slice(5)} 下單，`
+    : '';
+  const base = `${at}訂 ${a.itemQuantity} 件`;
+  if (a.quantity === 0) {
+    return { text: failing ? `${base}，不受影響` : `${base}，還沒輪到`, tone: 'muted' };
+  }
+  if (a.split) {
+    return {
+      text: failing
+        ? `${base}，其中 ${a.quantity} 件標記失敗`
+        : `${base}，這次只到 ${a.quantity} 件`,
+      tone: 'warn',
+    };
+  }
+  return { text: base, tone: 'plain' };
+}

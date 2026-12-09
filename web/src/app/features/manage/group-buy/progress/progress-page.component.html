@@ -1,0 +1,142 @@
+<div class="page">
+  <div class="bar">
+    <h2>到貨進度</h2>
+    @if (!archived() && canMove()) {
+      <a uiButton="primary" routerLink="batch" data-testid="batch-link">整批推進</a>
+    }
+  </div>
+
+  @if (loading()) {
+    <ui-skeleton [rows]="4" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (rows().length === 0) {
+    <ui-empty message="還沒有商品" />
+  } @else {
+    <dl class="cards">
+      <div class="card">
+        <dt>訂購人數</dt>
+        <dd>{{ cards().buyers }} 人</dd>
+      </div>
+      <div class="card">
+        <dt>訂購總數</dt>
+        <dd>{{ cards().ordered }} 件</dd>
+      </div>
+      <div class="card">
+        <dt>尚未下單</dt>
+        <dd>{{ cards().unordered }} 件</dd>
+      </div>
+      <div class="card">
+        <dt>已到國內、待發送</dt>
+        <dd>{{ cards().domestic }} 件</dd>
+      </div>
+    </dl>
+
+    @if (archived()) {
+      <p class="note" role="status">團購已封存，不能再推進。</p>
+    } @else if (!canMove()) {
+      <p class="note" role="status">目前沒有可以推進的商品</p>
+    }
+
+    <div class="split">
+      <div class="desk table-wrap">
+        <table class="table" data-testid="progress-table">
+          <thead>
+            <tr>
+              <th scope="col">商品 / 規格</th>
+              <th scope="col" class="num">訂購</th>
+              @for (s of statuses; track s.status) {
+                <th scope="col" class="num">{{ s.label }}</th>
+              }
+            </tr>
+          </thead>
+          @for (g of groups(); track g.productId) {
+            <tbody>
+              <tr class="group">
+                <th scope="colgroup" [attr.colspan]="statuses.length + 2">
+                  {{ g.product }}<span class="group__total">共 {{ g.total }} 件</span>
+                </th>
+              </tr>
+              @for (r of g.rows; track r.row.specId) {
+                <tr [class.is-selected]="r.row.specId === selectedId()">
+                  <th scope="row" class="name">
+                    <button
+                      type="button"
+                      class="row-btn"
+                      [attr.aria-pressed]="r.row.specId === selectedId()"
+                      (click)="open(r.row)"
+                    >
+                      {{ r.spec }}
+                    </button>
+                  </th>
+                  <td class="num strong">{{ r.total }}</td>
+                  @for (c of r.cells; track c.status) {
+                    <td class="num">
+                      @if (c.quantity > 0) {
+                        <ui-tag [tone]="tone(c.status)">{{ c.quantity }}</ui-tag>
+                      } @else {
+                        <span class="dot" aria-hidden="true">·</span><span class="sr-only">0</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          }
+          <tfoot>
+            <tr>
+              <th scope="row">合計</th>
+              <td class="num">{{ cards().ordered }}</td>
+              @for (t of totals(); track $index) {
+                <td class="num">{{ t }}</td>
+              }
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <aside class="desk panel" aria-label="推進單一規格">
+        @if (selected(); as row) {
+          <app-spec-panel
+            [groupBuyId]="id"
+            [row]="row"
+            [disabled]="archived()"
+            (moved)="afterMove()"
+            (stale)="load()"
+          />
+        } @else {
+          <p class="hint">點表格裡的一個規格，在這裡推進它的狀態。</p>
+        }
+      </aside>
+
+      <div class="phone" data-testid="progress-cards">
+        @for (g of groups(); track g.productId) {
+          <section class="pgroup">
+            <h3>
+              <span>{{ g.product }}</span><span class="muted">共 {{ g.total }} 件</span>
+            </h3>
+            @for (r of g.rows; track r.row.specId) {
+              <button type="button" class="spec-card" (click)="open(r.row)">
+                <span class="spec-card__top">
+                  <span class="spec-card__name">{{ r.spec }}</span>
+                  <span class="muted">訂購 {{ r.total }}</span>
+                </span>
+                <span class="spec-card__tags">
+                  @for (c of r.cells; track c.status) {
+                    @if (c.quantity > 0) {
+                      <ui-tag [tone]="tone(c.status)"
+                        >{{ label(c.status) }} {{ c.quantity }}</ui-tag
+                      >
+                    }
+                  }
+                </span>
+              </button>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  }
+</div>

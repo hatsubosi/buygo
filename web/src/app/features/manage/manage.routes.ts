@@ -46,8 +46,22 @@ export const MANAGER_ROUTES: Routes = [
             (m) => m.ProductsPageComponent,
           ),
       },
-      // The rest of stage 4 fills these in (4-9 to 4-12).
-      ...['progress', 'orders', 'orders/:orderId', 'payments', 'costs'].map((path) => ({
+      {
+        path: 'progress',
+        loadComponent: () =>
+          import('./group-buy/progress/progress-page.component').then(
+            (m) => m.ProgressPageComponent,
+          ),
+      },
+      {
+        path: 'progress/batch',
+        loadComponent: () =>
+          import('./group-buy/progress/progress-batch.component').then(
+            (m) => m.ProgressBatchComponent,
+          ),
+      },
+      // The rest of stage 4 fills these in (4-10 to 4-12).
+      ...['orders', 'orders/:orderId', 'payments', 'costs'].map((path) => ({
         path,
         loadComponent: () =>
           import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),

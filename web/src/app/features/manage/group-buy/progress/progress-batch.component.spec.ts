@@ -1,0 +1,328 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Code, ConnectError } from '@connectrpc/connect';
+import {
+  ErrorDetailSchema,
+  LifecycleStatus,
+  UserRefSchema,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  AllocationSchema,
+  GroupBuySchema,
+  OrderItemStatus as S,
+  SpecSummaryRowSchema,
+  StatusQuantitySchema,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { ManagerService } from '../../../../core/manager/manager.service';
+import { ProgressBatchComponent } from './progress-batch.component';
+import { PREVIEW_DELAY_MS } from './spec-panel.component';
+
+/** The element, or a failed test when it is missing. */
+function must<T>(value: T | null | undefined): T {
+  if (value == null) throw new Error('missing element');
+  return value;
+}
+
+function row(
+  specId: string,
+  spec: string,
+  quantities: Partial<Record<S, number>>,
+  isDefault = false,
+) {
+  return create(SpecSummaryRowSchema, {
+    productId: isDefault ? 'p-' + specId : 'p-heat',
+    productName: isDefault ? '白色戀人' : 'HEATTECH',
+    specId,
+    specName: spec,
+    isDefault,
+    quantities: Object.entries(quantities).map(([status, quantity]) =>
+      create(StatusQuantitySchema, { status: Number(status) as S, quantity }),
+    ),
+  });
+}
+
+const ROWS = [
+  row('cookie', '預設', { [S.SHIPPED_OVERSEAS]: 5 }, true),
+  row('m', '灰 M', { [S.SHIPPED_OVERSEAS]: 8, [S.ORDERED]: 2 }),
+  row('l', '灰 L', { [S.SHIPPED_OVERSEAS]: 6 }),
+  row('s', '灰 S', { [S.ARRIVED_DOMESTIC]: 3 }),
+];
+
+const user = (name: string) => create(UserRefSchema, { id: name, displayName: name });
+
+function managerStub(rows = ROWS) {
+  return {
+    groupBuy: signal(null),
+    getSpecSummary: vi.fn().mockResolvedValue({ rows, buyerCount: 3 }),
+    previewAdvance: vi.fn().mockResolvedValue({
+      allocations: [
+        create(AllocationSchema, {
+          specId: 'm',
+          orderId: 'o1',
+          user: user('小明'),
+          quantity: 2,
+          itemQuantity: 2,
+        }),
+        create(AllocationSchema, {
+          specId: 'm',
+          orderId: 'o2',
+          user: user('阿華'),
+          quantity: 0,
+          itemQuantity: 6,
+        }),
+        create(AllocationSchema, {
+          specId: 'l',
+          orderId: 'o1',
+          user: user('小明'),
+          quantity: 6,
+          itemQuantity: 6,
+        }),
+      ],
+    }),
+    advanceStatus: vi.fn().mockResolvedValue({ allocations: [] }),
+    failSpecItems: vi.fn().mockResolvedValue({ allocations: [] }),
+  };
+}
+
+async function setup(manager = managerStub()) {
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), { provide: ManagerService, useValue: manager }],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(ProgressBatchComponent);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return { fixture, el: fixture.nativeElement as HTMLElement, manager, navigate };
+}
+
+const select = (el: HTMLElement, id: string) =>
+  must(el.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`));
+const item = (el: HTMLElement, spec: string) =>
+  must(el.querySelector<HTMLElement>(`tbody[data-spec="${spec}"]`));
+const qty = (el: HTMLElement, spec: string) =>
+  must(item(el, spec).querySelector<HTMLInputElement>('input.qty'));
+const button = (root: ParentNode, text: string) =>
+  Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
+const confirmButton = (el: HTMLElement) =>
+  must(el.querySelector<HTMLButtonElement>('[data-testid="batch-confirm"]'));
+
+function change(el: HTMLElement, sel: string, value: S) {
+  const s = select(el, sel);
+  s.value = String(value);
+  s.dispatchEvent(new Event('change'));
+}
+
+function typeQty(el: HTMLElement, spec: string, value: string) {
+  const i = qty(el, spec);
+  i.value = value;
+  i.dispatchEvent(new Event('input'));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
+});
+
+describe('ProgressBatchComponent', () => {
+  it('starts on the latest status with every spec ticked and full', async () => {
+    const { el, manager } = await setup();
+    expect(select(el, 'batch-from').value).toBe(String(S.SHIPPED_OVERSEAS));
+    expect(select(el, 'batch-to').value).toBe(String(S.ARRIVED_DOMESTIC));
+    // 國內抵達 has goods (灰 S) but is not the default source.
+    expect(Array.from(select(el, 'batch-to').options).map((o) => o.text.trim())).toEqual([
+      '國內抵達',
+      '失敗',
+    ]);
+    expect(
+      Array.from(el.querySelectorAll('tbody[data-spec]')).map((t) => t.getAttribute('data-spec')),
+    ).toEqual(['cookie', 'm', 'l']);
+    // A product without variants shows only its name, controls included.
+    expect(item(el, 'cookie').querySelector('.spec')).toBeNull();
+    expect(
+      item(el, 'cookie').querySelector('input[type="checkbox"]')?.getAttribute('aria-label'),
+    ).toBe('選取 白色戀人');
+    expect(qty(el, 'cookie').getAttribute('aria-label')).toBe('推進件數 白色戀人');
+    expect(qty(el, 'm').getAttribute('aria-label')).toBe('推進件數 HEATTECH・灰 M');
+    expect(qty(el, 'm').value).toBe('8');
+    expect(manager.previewAdvance).toHaveBeenCalledTimes(1);
+    expect(manager.previewAdvance.mock.calls[0][0].lines).toEqual([
+      { specId: 'cookie', quantity: 5 },
+      { specId: 'm', quantity: 8 },
+      { specId: 'l', quantity: 6 },
+    ]);
+    expect(confirmButton(el).textContent?.trim()).toBe('確認：19 件改為國內抵達');
+  });
+
+  it('確認時只送出勾選而且數量大於 0 的列', async () => {
+    const { el, fixture, manager, navigate } = await setup();
+    vi.useFakeTimers();
+    must(item(el, 'cookie').querySelector<HTMLInputElement>('input[type="checkbox"]')).click();
+    typeQty(el, 'm', '2');
+    typeQty(el, 'l', '0');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(PREVIEW_DELAY_MS);
+    fixture.detectChanges();
+    // One preview for the burst of changes, with only what will be sent.
+    expect(manager.previewAdvance).toHaveBeenCalledTimes(2);
+    expect(manager.previewAdvance.mock.calls[1][0].lines).toEqual([{ specId: 'm', quantity: 2 }]);
+    // The changed row is amber with its allocation list underneath.
+    expect(item(el, 'm').classList).toContain('is-changed');
+    expect(item(el, 'm').querySelector('app-allocation-list')?.textContent).toContain('還沒輪到');
+    expect(must(el.querySelector('aside')).textContent).toContain('2 件');
+    confirmButton(el).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(manager.advanceStatus).toHaveBeenCalledWith({
+      groupBuyId: '',
+      fromStatus: S.SHIPPED_OVERSEAS,
+      toStatus: S.ARRIVED_DOMESTIC,
+      lines: [{ specId: 'm', quantity: 2 }],
+    });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('turns off confirm when every row is 0', async () => {
+    const { el, fixture } = await setup();
+    for (const s of ['cookie', 'm', 'l']) typeQty(el, s, '0');
+    fixture.detectChanges();
+    expect(confirmButton(el).disabled).toBe(true);
+  });
+
+  it('keeps quantities within what the spec has', async () => {
+    const { el, fixture } = await setup();
+    typeQty(el, 'l', '99');
+    fixture.detectChanges();
+    expect(qty(el, 'l').value).toBe('6');
+  });
+
+  it('選失敗時呼叫 FailSpecItems', async () => {
+    const { el, fixture, manager, navigate } = await setup();
+    change(el, 'batch-to', S.FAILED);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(manager.previewAdvance).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fromStatus: S.SHIPPED_OVERSEAS, toStatus: S.FAILED }),
+    );
+    const go = confirmButton(el);
+    expect(go.textContent?.trim()).toBe('確認：19 件標記為失敗');
+    expect(go.classList).toContain('ui-btn--danger');
+    go.click();
+    fixture.detectChanges();
+    expect(manager.failSpecItems).not.toHaveBeenCalled();
+    const dialog = must(document.querySelector('ui-confirm-dialog'));
+    expect(dialog.textContent).toContain('不能復原');
+    must(button(dialog, '標記 19 件失敗')).click();
+    await fixture.whenStable();
+    expect(manager.advanceStatus).not.toHaveBeenCalled();
+    expect(manager.failSpecItems).toHaveBeenCalledWith({
+      groupBuyId: '',
+      fromStatus: S.SHIPPED_OVERSEAS,
+      lines: [
+        { specId: 'cookie', quantity: 5 },
+        { specId: 'm', quantity: 8 },
+        { specId: 'l', quantity: 6 },
+      ],
+    });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('from 國內抵達 offers only 失敗, and a new source refills the rows', async () => {
+    const { el, fixture } = await setup();
+    change(el, 'batch-from', S.ARRIVED_DOMESTIC);
+    fixture.detectChanges();
+    expect(Array.from(select(el, 'batch-to').options).map((o) => o.text.trim())).toEqual(['失敗']);
+    expect(
+      Array.from(el.querySelectorAll('tbody[data-spec]')).map((t) => t.getAttribute('data-spec')),
+    ).toEqual(['s']);
+    expect(qty(el, 's').value).toBe('3');
+  });
+
+  it('turns both menus off when goods are only in 國內抵達', async () => {
+    const { el, manager } = await setup(
+      managerStub([row('x', '黑', { [S.ARRIVED_DOMESTIC]: 4, [S.DELIVERED]: 1 })]),
+    );
+    expect(select(el, 'batch-from').disabled).toBe(true);
+    expect(select(el, 'batch-to').disabled).toBe(true);
+    expect(el.textContent).toContain('目前沒有可以推進的商品');
+    expect(el.querySelector('[data-testid="batch-table"]')).toBeNull();
+    expect(manager.previewAdvance).not.toHaveBeenCalled();
+  });
+
+  it('turns both menus off when nothing can move', async () => {
+    const { el } = await setup(managerStub([row('x', '黑', { [S.DELIVERED]: 4, [S.FAILED]: 1 })]));
+    expect(select(el, 'batch-from').disabled).toBe(true);
+    expect(select(el, 'batch-to').disabled).toBe(true);
+    expect(el.textContent).toContain('目前沒有可以推進的商品');
+  });
+
+  it('keeps the other rows’ cuts when one spec ran short', async () => {
+    const manager = managerStub();
+    const short = new ConnectError('short', Code.ResourceExhausted, undefined, [
+      {
+        desc: ErrorDetailSchema,
+        value: { reason: 'QUANTITY_EXCEEDED', specId: 'l', remaining: 4 },
+      },
+    ]);
+    manager.advanceStatus.mockRejectedValue(short);
+    const { el, fixture } = await setup(manager);
+    typeQty(el, 'm', '3');
+    fixture.detectChanges();
+    manager.getSpecSummary.mockResolvedValue({
+      rows: [ROWS[0], ROWS[1], row('l', '灰 L', { [S.SHIPPED_OVERSEAS]: 4 }), ROWS[3]],
+      buyerCount: 3,
+    });
+    confirmButton(el).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(qty(el, 'm').value).toBe('3');
+    expect(qty(el, 'l').value).toBe('4');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      '「HEATTECH・灰 L」的數量已經變了，現在只有 4 件',
+    );
+    expect(confirmButton(el).textContent?.trim()).toBe('確認：12 件改為國內抵達');
+  });
+
+  it('closes the 失敗 dialog on QUANTITY_EXCEEDED and shows why on the page', async () => {
+    const manager = managerStub();
+    manager.failSpecItems.mockRejectedValue(
+      new ConnectError('short', Code.ResourceExhausted, undefined, [
+        {
+          desc: ErrorDetailSchema,
+          value: { reason: 'QUANTITY_EXCEEDED', specId: 'l', remaining: 4 },
+        },
+      ]),
+    );
+    const { el, fixture, navigate } = await setup(manager);
+    change(el, 'batch-to', S.FAILED);
+    fixture.detectChanges();
+    confirmButton(el).click();
+    fixture.detectChanges();
+    must(button(must(document.querySelector('ui-confirm-dialog')), '標記 19 件失敗')).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(document.querySelector('ui-confirm-dialog')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('現在只有 4 件');
+  });
+
+  it('locks every control of an archived group buy and previews nothing', async () => {
+    const manager = managerStub();
+    manager.groupBuy = signal(
+      create(GroupBuySchema, { id: 'g1', effectiveStatus: LifecycleStatus.ARCHIVED }),
+    ) as never;
+    const { el } = await setup(manager);
+    expect(select(el, 'batch-from').disabled).toBe(true);
+    expect(select(el, 'batch-to').disabled).toBe(true);
+    const boxes = Array.from(el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    expect(boxes.length).toBe(4);
+    expect(boxes.every((b) => b.disabled)).toBe(true);
+    expect(qty(el, 'm').disabled).toBe(true);
+    expect(el.querySelector('[data-testid="batch-confirm"]')).toBeNull();
+    expect(manager.previewAdvance).not.toHaveBeenCalled();
+  });
+});
