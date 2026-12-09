@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -115,6 +118,69 @@ func TestEventHandler_ManagedRegistrations(t *testing.T) {
 	} {
 		if code := connect.CodeOf(err); code != connect.CodeNotFound {
 			t.Errorf("%s: code = %v", name, code)
+		}
+	}
+}
+
+// QR-02 at the handler: a manager finds the registration by its code, with
+// no check-in code in the answer; a stranger, an unknown code and text that
+// is not even a uuid all get one NotFound, same message.
+func TestEventHandler_GetRegistrationByCheckinCode(t *testing.T) {
+	db, h, org := newEventHandler(t)
+	created, err := h.CreateEvent(org, connect.NewRequest(&v1.CreateEventRequest{
+		Settings: eventSettingsProto(),
+		Items:    []*v1.EventItemInput{{Name: "上午場", Price: 300}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateEvent: %v", err)
+	}
+	id, items := created.Msg.Event.Id, created.Msg.Items
+	if _, err := h.UpdateEventStatus(org, connect.NewRequest(&v1.UpdateEventStatusRequest{Id: id, Status: v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN})); err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	member := fixtures.User(t, db, "qr-member", user.RoleUser)
+	adjusted, err := h.AdjustRegistration(org, connect.NewRequest(&v1.AdjustRegistrationRequest{EventId: id, UserId: member.ID,
+		Contact: &v1.Contact{Platform: v1.ContactPlatform_CONTACT_PLATFORM_LINE, Handle: "@qr"},
+		Items:   []*v1.RegistrationItemInput{{EventItemId: items[0].Id, Quantity: 1}}}))
+	if err != nil {
+		t.Fatalf("AdjustRegistration: %v", err)
+	}
+	regID := adjusted.Msg.Registration.Id
+	var code string
+	if err := db.Raw(`SELECT checkin_code FROM registrations WHERE id = ?`, regID).Scan(&code).Error; err != nil || code == "" {
+		t.Fatalf("reading the code: %q, %v", code, err)
+	}
+
+	got, err := h.GetRegistrationByCheckinCode(org, connect.NewRequest(&v1.GetRegistrationByCheckinCodeRequest{Code: code}))
+	if err != nil {
+		t.Fatalf("GetRegistrationByCheckinCode: %v", err)
+	}
+	if r := got.Msg.Registration; r.Id != regID || r.CheckinCode != "" || r.Subtotal != 300 || len(r.Items) != 1 {
+		t.Fatalf("registration = %v", r)
+	}
+
+	var want *connect.Error
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		code string
+	}{
+		"the registrant":  {fixtures.AuthContext(member), code},
+		"unknown code":    {org, "AAAAAAAAAAAAAAAAAAAAAA"},
+		"not a uuid":      {org, "bad"},
+		"empty":           {org, ""},
+		"upper-cased":     {org, strings.ToUpper(code)},
+		"sql-looking one": {org, "' OR 1=1 --"},
+	} {
+		_, err := h.GetRegistrationByCheckinCode(c.ctx, connect.NewRequest(&v1.GetRegistrationByCheckinCodeRequest{Code: c.code}))
+		var cerr *connect.Error
+		if !errors.As(err, &cerr) || cerr.Code() != connect.CodeNotFound {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+		if want == nil {
+			want = cerr
+		}
+		if cerr.Message() != want.Message() {
+			t.Errorf("%s: message %q differs from %q", name, cerr.Message(), want.Message())
 		}
 	}
 }

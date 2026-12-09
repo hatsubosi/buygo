@@ -405,3 +405,53 @@ func TestRule_AZ01_ForeignIdsRejected_ManagedRegistrations(t *testing.T) {
 	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(r.Registration.UserID, seat(other.items[0], 1)))
 	assert.ErrorIs(t, err, service.ErrNotFound)
 }
+
+// QR-02: only the people who run the registration's event find it by its
+// code; an unknown code and a caller who does not run the event get the very
+// same NotFound, so a code says nothing to someone who guesses it.
+func TestRule_QR02_LookupByCodeManagersOnly(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	owner, ownerCtx := e.member(t)
+	_, otherCtx := e.member(t)
+	v := e.register(t, ownerCtx, seat(e.items[0], 1))
+	code := v.Registration.CheckinCode
+
+	// Another event's manager: runs an event of their own, not this one.
+	elsewhere := e.createEvent(t, nil).Event.ID
+	otherMgr := fixtures.User(t, e.db, "other-event-mgr", user.RoleUser)
+	fixtures.EventManager(t, e.db, elsewhere, otherMgr.ID)
+
+	// The creator and an added manager find it, with the payments and totals.
+	for name, ctx := range map[string]context.Context{"creator": e.orgCtx, "manager": e.mgrCtx} {
+		got, err := e.events.GetRegistrationByCheckinCode(ctx, code)
+		require.NoError(t, err, name)
+		assert.Equal(t, v.Registration.ID, got.Registration.ID, name)
+		assert.Equal(t, owner.ID, got.Registration.UserID, name)
+		assert.Equal(t, v.Subtotal, got.Subtotal, name)
+	}
+
+	// Everyone else, and a code nobody has: one error, same text.
+	_, want := e.events.GetRegistrationByCheckinCode(e.orgCtx, "no-such-code-no-such-code")
+	require.ErrorIs(t, want, service.ErrNotFound)
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		code string
+	}{
+		"other event's manager": {fixtures.AuthContext(otherMgr), code},
+		"ordinary member":       {otherCtx, code},
+		"stranger":              {e.strangerCtx, code},
+		"the registrant":        {ownerCtx, code},
+		"random code":           {e.mgrCtx, "AAAAAAAAAAAAAAAAAAAAAA"},
+		"empty code":            {e.mgrCtx, ""},
+	} {
+		_, err := e.events.GetRegistrationByCheckinCode(c.ctx, c.code)
+		require.ErrorIs(t, err, service.ErrNotFound, name)
+		assert.Equal(t, want.Error(), err.Error(), name)
+		assert.Equal(t, want, err, name, "one shared error value")
+	}
+
+	// Not signed in is a different question, answered before any lookup.
+	_, err := e.events.GetRegistrationByCheckinCode(context.Background(), code)
+	assert.ErrorIs(t, err, service.ErrUnauthorized)
+}

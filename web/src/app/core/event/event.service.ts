@@ -342,6 +342,14 @@ export class EventService {
   ): Promise<Registration> {
     return required((await this.client.setAttendance({ registrationId, entries })).registration);
   }
+
+  /**
+   * Finds the registration a scanned check-in code belongs to. An unknown code and a caller
+   * who does not manage that event get the same NotFound.
+   */
+  async registrationByCheckinCode(code: string): Promise<Registration> {
+    return required((await this.client.getRegistrationByCheckinCode({ code })).registration);
+  }
 }
 
 function required<T>(value: T | undefined): T {

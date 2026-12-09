@@ -54,6 +54,8 @@
     - [GetMyEventRegistrationResponse](#buygo-v1-GetMyEventRegistrationResponse)
     - [GetMyRegistrationsRequest](#buygo-v1-GetMyRegistrationsRequest)
     - [GetMyRegistrationsResponse](#buygo-v1-GetMyRegistrationsResponse)
+    - [GetRegistrationByCheckinCodeRequest](#buygo-v1-GetRegistrationByCheckinCodeRequest)
+    - [GetRegistrationByCheckinCodeResponse](#buygo-v1-GetRegistrationByCheckinCodeResponse)
     - [ItemAttendance](#buygo-v1-ItemAttendance)
     - [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest)
     - [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse)
@@ -1113,6 +1115,36 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-GetRegistrationByCheckinCodeRequest"></a>
+
+### GetRegistrationByCheckinCodeRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| code | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetRegistrationByCheckinCodeResponse"></a>
+
+### GetRegistrationByCheckinCodeResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-ItemAttendance"></a>
 
 ### ItemAttendance
@@ -1700,6 +1732,7 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | ConfirmRegistrationPayment | [ConfirmRegistrationPaymentRequest](#buygo-v1-ConfirmRegistrationPaymentRequest) | [ConfirmRegistrationPaymentResponse](#buygo-v1-ConfirmRegistrationPaymentResponse) | ConfirmRegistrationPayment confirms one payment record. Access: Authenticated (creator or manager) |
 | RejectRegistrationPayment | [RejectRegistrationPaymentRequest](#buygo-v1-RejectRegistrationPaymentRequest) | [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse) | RejectRegistrationPayment rejects one payment record, with an optional reason. Access: Authenticated (creator or manager) |
 | SetAttendance | [SetAttendanceRequest](#buygo-v1-SetAttendanceRequest) | [SetAttendanceResponse](#buygo-v1-SetAttendanceResponse) | SetAttendance records how many seats of each listed item have arrived, 0 up to the registered quantity. Items not listed are left as they are. Refused on an archived event. Access: Authenticated (creator or manager) |
+| GetRegistrationByCheckinCode | [GetRegistrationByCheckinCodeRequest](#buygo-v1-GetRegistrationByCheckinCodeRequest) | [GetRegistrationByCheckinCodeResponse](#buygo-v1-GetRegistrationByCheckinCodeResponse) | GetRegistrationByCheckinCode finds the registration a scanned check-in code belongs to. An unknown code and a caller who does not manage that event get the same NotFound. Access: Authenticated (creator or manager of the registration&#39;s event) |
 
  
 

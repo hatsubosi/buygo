@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -313,3 +314,30 @@ func (s *EventService) SetAttendance(ctx context.Context, registrationID string,
 	}
 	return s.registrationView(ev, r), nil
 }
+
+// GetRegistrationByCheckinCode finds the registration a scanned check-in
+// code belongs to (A-14b, QR-02), for the people who run its event. An
+// unknown code and a caller who does not run that event get the same error
+// value, so a code tells a guesser nothing; the check-in code in the result
+// is cleared by the handler like every manager response (QR-01).
+func (s *EventService) GetRegistrationByCheckinCode(ctx context.Context, code string) (*RegistrationView, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, ErrUnauthorized
+	}
+	r, ev, err := s.repo.GetRegistrationByCheckinCode(ctx, code)
+	if errors.Is(err, ErrNotFound) {
+		return nil, errCheckinNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !c.canManage(ev) {
+		return nil, errCheckinNotFound
+	}
+	return s.registrationView(ev, r), nil
+}
+
+// errCheckinNotFound is the one answer to an unknown code and to a caller
+// who does not run the event (QR-02).
+var errCheckinNotFound = fmt.Errorf("%w: 找不到這筆報名", ErrNotFound)

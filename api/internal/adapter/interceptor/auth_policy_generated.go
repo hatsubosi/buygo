@@ -17,6 +17,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.EventServiceGetEventProcedure:                      accessPublic,
 	buygov1connect.EventServiceGetMyEventRegistrationProcedure:        accessAuthenticated,
 	buygov1connect.EventServiceGetMyRegistrationsProcedure:            accessAuthenticated,
+	buygov1connect.EventServiceGetRegistrationByCheckinCodeProcedure:  accessAuthenticated,
 	buygov1connect.EventServiceListAllEventsProcedure:                 accessSysAdmin,
 	buygov1connect.EventServiceListEventRegistrationsProcedure:        accessAuthenticated,
 	buygov1connect.EventServiceListEventsProcedure:                    accessPublic,

@@ -105,6 +105,7 @@ type EventServiceInterface interface {
 	AdjustRegistration(ctx context.Context, in AdjustRegistrationInput) (*RegistrationView, error)
 	RemoveRegistration(ctx context.Context, registrationID string) error
 	SetAttendance(ctx context.Context, registrationID string, entries []AttendanceInput) (*RegistrationView, error)
+	GetRegistrationByCheckinCode(ctx context.Context, code string) (*RegistrationView, error)
 }
 
 // Compile-time interface compliance checks.

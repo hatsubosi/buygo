@@ -312,6 +312,15 @@ describe('EventService member registration', () => {
     expect(calls['deleteMyRegistrationPayment'][0]).toMatchObject({ paymentId: 'p1' });
   });
 
+  it('looks a registration up by the scanned check-in code', async () => {
+    const { service, calls } = setup({
+      getRegistrationByCheckinCode: () => ({ registration: reg('r1') }),
+    });
+    const got = await service.registrationByCheckinCode('code-1');
+    expect(got.id).toBe('r1');
+    expect((calls['getRegistrationByCheckinCode'][0] as { code: string }).code).toBe('code-1');
+  });
+
   it('treats an answer without a registration as an error', async () => {
     const { service } = setup({
       addMyRegistrationPayment: () => ({}),
@@ -441,6 +450,7 @@ describe('EventService manager side', () => {
       confirmRegistrationPayment: () => ({}),
       rejectRegistrationPayment: () => ({}),
       setAttendance: () => ({}),
+      getRegistrationByCheckinCode: () => ({}),
     });
     const p = { method: PaymentMethod.CASH, amount: 1n, paidAt };
     await expect(service.adjustRegistration('e', 'u', [], {} as never)).rejects.toThrow();
@@ -448,6 +458,7 @@ describe('EventService manager side', () => {
     await expect(service.confirmPayment('p', 1n)).rejects.toThrow();
     await expect(service.rejectPayment('p')).rejects.toThrow();
     await expect(service.setAttendance('r', [])).rejects.toThrow();
+    await expect(service.registrationByCheckinCode('c')).rejects.toThrow();
   });
 
   it('passes the server refusal on, where the error helper can read it', async () => {

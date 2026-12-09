@@ -89,3 +89,28 @@ func TestEventRepository_ManagedRegistrations(t *testing.T) {
 	})
 	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 }
+
+// The lookup by check-in code loads the registration with its event; an
+// unknown code is ErrNotFound.
+func TestEventRepository_GetRegistrationByCheckinCode(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewEventRepository(db)
+	ctx := context.Background()
+	creator, member := testid.ID("bc-creator"), testid.ID("bc-member")
+	seedUser(t, db, creator, "Creator", "c@example.com")
+	seedUser(t, db, member, "Member", "m@example.com")
+	ev := seedEvent(t, repo, "bc1", creator, lifecycle.Open, evT0)
+	regID := testid.ID("bc-reg")
+	require.NoError(t, db.Exec(`INSERT INTO registrations (id, event_id, user_id, contact_platform, contact_handle, checkin_code, created_at, updated_at)
+		VALUES (?, ?, ?, 'line', '@m', ?, ?, ?)`, regID, ev.ID, member, "bc-checkin-code-0123456789", evT0, evT0).Error)
+	require.NoError(t, db.Exec(`INSERT INTO registration_items (registration_id, event_item_id, quantity, unit_price) VALUES (?, ?, 1, 100)`,
+		regID, ev.Items[0].ID).Error)
+
+	reg, got, err := repo.GetRegistrationByCheckinCode(ctx, "bc-checkin-code-0123456789")
+	require.NoError(t, err)
+	assert.Equal(t, regID, reg.ID)
+	assert.Equal(t, ev.ID, got.ID)
+	assert.Equal(t, "Member", reg.User.DisplayName)
+	_, _, err = repo.GetRegistrationByCheckinCode(ctx, "bc-checkin-code-9999999999")
+	assert.ErrorIs(t, err, domainerr.ErrNotFound)
+}

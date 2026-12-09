@@ -376,6 +376,37 @@ func (r *EventRepository) ListRegistrations(ctx context.Context, eventID string,
 	return ev, regs, nil
 }
 
+// GetRegistrationByCheckinCode finds a registration by its check-in code;
+// see event.Repository.
+func (r *EventRepository) GetRegistrationByCheckinCode(ctx context.Context, code string) (*event.Registration, *event.Event, error) {
+	var reg *event.Registration
+	var ev *event.Event
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var owners []struct{ EventID, UserID string }
+		if err := tx.Raw(`SELECT event_id, user_id FROM registrations WHERE checkin_code = ?`, code).Scan(&owners).Error; err != nil {
+			return err
+		}
+		if len(owners) == 0 {
+			return domainerr.ErrNotFound
+		}
+		var err error
+		if ev, err = getEvent(tx, owners[0].EventID); err != nil {
+			return err
+		}
+		if reg, err = getRegistration(tx, ev, owners[0].UserID); err != nil {
+			return err
+		}
+		if reg == nil {
+			return domainerr.ErrNotFound
+		}
+		return nil
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, nil, err
+	}
+	return reg, ev, nil
+}
+
 // CountPendingPayments counts the event's pending payment records.
 func (r *EventRepository) CountPendingPayments(ctx context.Context, eventID string) (int, error) {
 	var n int64

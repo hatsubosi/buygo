@@ -112,3 +112,12 @@ func (h *EventHandler) SetAttendance(ctx context.Context, req *connect.Request[v
 	}
 	return connect.NewResponse(&v1.SetAttendanceResponse{Registration: toProtoRegistration(v, forManager)}), nil
 }
+
+func (h *EventHandler) GetRegistrationByCheckinCode(ctx context.Context, req *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error) {
+	// The code is a secret string, not an ID: any text is looked up as it is.
+	v, err := h.svc.GetRegistrationByCheckinCode(ctx, req.Msg.Code)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.GetRegistrationByCheckinCodeResponse{Registration: toProtoRegistration(v, forManager)}), nil
+}

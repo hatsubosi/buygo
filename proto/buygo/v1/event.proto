@@ -144,6 +144,11 @@ service EventService {
   // registered quantity. Items not listed are left as they are. Refused on an archived event.
   // Access: Authenticated (creator or manager)
   rpc SetAttendance(SetAttendanceRequest) returns (SetAttendanceResponse);
+
+  // GetRegistrationByCheckinCode finds the registration a scanned check-in code belongs to.
+  // An unknown code and a caller who does not manage that event get the same NotFound.
+  // Access: Authenticated (creator or manager of the registration's event)
+  rpc GetRegistrationByCheckinCode(GetRegistrationByCheckinCodeRequest) returns (GetRegistrationByCheckinCodeResponse);
 }
 
 // ───────────── Event messages ─────────────
@@ -575,5 +580,13 @@ message SetAttendanceRequest {
 }
 
 message SetAttendanceResponse {
+  Registration registration = 1;
+}
+
+message GetRegistrationByCheckinCodeRequest {
+  string code = 1;
+}
+
+message GetRegistrationByCheckinCodeResponse {
   Registration registration = 1;
 }

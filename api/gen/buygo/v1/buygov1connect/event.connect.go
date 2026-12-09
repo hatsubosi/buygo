@@ -112,6 +112,9 @@ const (
 	// EventServiceSetAttendanceProcedure is the fully-qualified name of the EventService's
 	// SetAttendance RPC.
 	EventServiceSetAttendanceProcedure = "/buygo.v1.EventService/SetAttendance"
+	// EventServiceGetRegistrationByCheckinCodeProcedure is the fully-qualified name of the
+	// EventService's GetRegistrationByCheckinCode RPC.
+	EventServiceGetRegistrationByCheckinCodeProcedure = "/buygo.v1.EventService/GetRegistrationByCheckinCode"
 )
 
 // EventServiceClient is a client for the buygo.v1.EventService service.
@@ -214,6 +217,10 @@ type EventServiceClient interface {
 	// registered quantity. Items not listed are left as they are. Refused on an archived event.
 	// Access: Authenticated (creator or manager)
 	SetAttendance(context.Context, *connect.Request[v1.SetAttendanceRequest]) (*connect.Response[v1.SetAttendanceResponse], error)
+	// GetRegistrationByCheckinCode finds the registration a scanned check-in code belongs to.
+	// An unknown code and a caller who does not manage that event get the same NotFound.
+	// Access: Authenticated (creator or manager of the registration's event)
+	GetRegistrationByCheckinCode(context.Context, *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buygo.v1.EventService service. By default, it
@@ -389,6 +396,12 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("SetAttendance")),
 			connect.WithClientOptions(opts...),
 		),
+		getRegistrationByCheckinCode: connect.NewClient[v1.GetRegistrationByCheckinCodeRequest, v1.GetRegistrationByCheckinCodeResponse](
+			httpClient,
+			baseURL+EventServiceGetRegistrationByCheckinCodeProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("GetRegistrationByCheckinCode")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -421,6 +434,7 @@ type eventServiceClient struct {
 	confirmRegistrationPayment    *connect.Client[v1.ConfirmRegistrationPaymentRequest, v1.ConfirmRegistrationPaymentResponse]
 	rejectRegistrationPayment     *connect.Client[v1.RejectRegistrationPaymentRequest, v1.RejectRegistrationPaymentResponse]
 	setAttendance                 *connect.Client[v1.SetAttendanceRequest, v1.SetAttendanceResponse]
+	getRegistrationByCheckinCode  *connect.Client[v1.GetRegistrationByCheckinCodeRequest, v1.GetRegistrationByCheckinCodeResponse]
 }
 
 // CreateEvent calls buygo.v1.EventService.CreateEvent.
@@ -558,6 +572,11 @@ func (c *eventServiceClient) SetAttendance(ctx context.Context, req *connect.Req
 	return c.setAttendance.CallUnary(ctx, req)
 }
 
+// GetRegistrationByCheckinCode calls buygo.v1.EventService.GetRegistrationByCheckinCode.
+func (c *eventServiceClient) GetRegistrationByCheckinCode(ctx context.Context, req *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error) {
+	return c.getRegistrationByCheckinCode.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buygo.v1.EventService service.
 type EventServiceHandler interface {
 	// CreateEvent creates a draft event.
@@ -658,6 +677,10 @@ type EventServiceHandler interface {
 	// registered quantity. Items not listed are left as they are. Refused on an archived event.
 	// Access: Authenticated (creator or manager)
 	SetAttendance(context.Context, *connect.Request[v1.SetAttendanceRequest]) (*connect.Response[v1.SetAttendanceResponse], error)
+	// GetRegistrationByCheckinCode finds the registration a scanned check-in code belongs to.
+	// An unknown code and a caller who does not manage that event get the same NotFound.
+	// Access: Authenticated (creator or manager of the registration's event)
+	GetRegistrationByCheckinCode(context.Context, *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -829,6 +852,12 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("SetAttendance")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceGetRegistrationByCheckinCodeHandler := connect.NewUnaryHandler(
+		EventServiceGetRegistrationByCheckinCodeProcedure,
+		svc.GetRegistrationByCheckinCode,
+		connect.WithSchema(eventServiceMethods.ByName("GetRegistrationByCheckinCode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buygo.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceCreateEventProcedure:
@@ -885,6 +914,8 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceRejectRegistrationPaymentHandler.ServeHTTP(w, r)
 		case EventServiceSetAttendanceProcedure:
 			eventServiceSetAttendanceHandler.ServeHTTP(w, r)
+		case EventServiceGetRegistrationByCheckinCodeProcedure:
+			eventServiceGetRegistrationByCheckinCodeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1000,4 +1031,8 @@ func (UnimplementedEventServiceHandler) RejectRegistrationPayment(context.Contex
 
 func (UnimplementedEventServiceHandler) SetAttendance(context.Context, *connect.Request[v1.SetAttendanceRequest]) (*connect.Response[v1.SetAttendanceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.SetAttendance is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) GetRegistrationByCheckinCode(context.Context, *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.GetRegistrationByCheckinCode is not implemented"))
 }

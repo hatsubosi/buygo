@@ -241,6 +241,9 @@ type Repository interface {
 	// quantity (else CONFLICT). It returns the registration as stored.
 	SetAttendance(ctx context.Context, registrationID string,
 		change func(ev *Event, r *Registration) ([]AttendanceChange, error)) (*Registration, *Event, error)
+	// GetRegistrationByCheckinCode loads the registration with that check-in
+	// code and its event from one snapshot; ErrNotFound when no one has it.
+	GetRegistrationByCheckinCode(ctx context.Context, code string) (*Registration, *Event, error)
 	// CountPendingPayments counts the event's pending payment records.
 	CountPendingPayments(ctx context.Context, eventID string) (int, error)
 	// GetFeatured returns the registration-open event to feature (A-15):
