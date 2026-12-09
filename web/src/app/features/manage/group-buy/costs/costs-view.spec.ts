@@ -1,0 +1,206 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampNow } from '@bufbuild/protobuf/wkt';
+import { describe, expect, it } from 'vitest';
+import { UserRefSchema } from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  CostKind,
+  CostSchema,
+  CostShareSchema,
+  GetProfitSummaryResponseSchema,
+  PickupOptionSchema,
+  PickupType,
+  RepriceRowSchema,
+  SplitMethod,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  costAmount,
+  costDraft,
+  costErrors,
+  costInput,
+  costState,
+  profitView,
+  rateError,
+  repriceLines,
+  repriceSummary,
+  shareRows,
+  shippingNote,
+  twd,
+} from './costs-view';
+
+const user = (displayName: string) => create(UserRefSchema, { displayName });
+
+describe('costs view', () => {
+  it('names a cost state from sharing and confirmation', () => {
+    expect(costState(create(CostSchema, { shared: false }))).toBe('absorbed');
+    expect(costState(create(CostSchema, { shared: true }))).toBe('preview');
+    expect(costState(create(CostSchema, { shared: true, shareConfirmedAt: timestampNow() }))).toBe(
+      'confirmed',
+    );
+  });
+
+  it('writes amounts as entered and signed TWD', () => {
+    expect(costAmount(create(CostSchema, { currency: 'JPY', amount: '1800' }))).toBe('¥1,800');
+    expect(costAmount(create(CostSchema, { currency: 'TWD', amount: '3200.5' }))).toBe(
+      'NT$3,200.5',
+    );
+    expect(twd(1950n)).toBe('NT$1,950');
+    expect(twd(-40n)).toBe('-NT$40');
+  });
+
+  it('checks the cost fields like the server (CO-06)', () => {
+    const ok = {
+      kind: CostKind.CUSTOMS,
+      name: ' 關稅 ',
+      amount: '1,950',
+      currency: 'TWD',
+      shared: true,
+      split: SplitMethod.BY_AMOUNT,
+    };
+    expect(costErrors(ok)).toEqual({});
+    expect(costInput(ok)).toEqual({
+      kind: CostKind.CUSTOMS,
+      name: '關稅',
+      amount: '1950',
+      currency: 'TWD',
+      shared: true,
+      splitMethod: SplitMethod.BY_AMOUNT,
+    });
+    expect(costErrors({ ...ok, kind: CostKind.UNSPECIFIED, name: '', amount: '' })).toEqual({
+      kind: '請選擇費用類別',
+      name: '請填費用名稱',
+      amount: '請填金額',
+    });
+    expect(costErrors({ ...ok, amount: '1.234' }).amount).toBe('金額最多兩位小數');
+    expect(costErrors({ ...ok, amount: '0' }).amount).toBe('金額要大於 0');
+    expect(costErrors({ ...ok, name: 'x'.repeat(101) }).name).toBe('名稱最多 100 個字');
+  });
+
+  it('defaults an unset split method to 按商品金額比例 when editing', () => {
+    expect(costDraft(create(CostSchema, { splitMethod: SplitMethod.UNSPECIFIED })).split).toBe(
+      SplitMethod.BY_AMOUNT,
+    );
+  });
+
+  it('checks rates: the quote rate is required, the actual one is not', () => {
+    expect(rateError('', true)).toBe('請填報價匯率');
+    expect(rateError('', false)).toBe('');
+    expect(rateError('0.205', true)).toBe('');
+    expect(rateError('0', false)).toBe('匯率最多六位小數，要大於 0');
+    expect(rateError('0.1234567', true)).toBe('匯率最多六位小數，要大於 0');
+  });
+
+  it('lists shares as sent, approximate for estimates', () => {
+    const shares = [create(CostShareSchema, { user: user('小明'), amount: 85n })];
+    expect(shareRows(shares)).toEqual([{ name: '小明', amount: '85' }]);
+    expect(shareRows(shares, true)).toEqual([{ name: '小明', amount: '約 85' }]);
+  });
+
+  it('writes the domestic shipping fees from the pickup options', () => {
+    expect(
+      shippingNote([
+        create(PickupOptionSchema, { type: PickupType.HOME, fee: 120n }),
+        create(PickupOptionSchema, { type: PickupType.SELF, fee: 0n }),
+        create(PickupOptionSchema, { type: PickupType.STORE, fee: 60n }),
+      ]),
+    ).toBe('自取 0、店到店 60、宅配 120');
+  });
+
+  it('counts refunds and dues by the sign of the new difference', () => {
+    const rows = [
+      create(RepriceRowSchema, { newDifference: 45n }),
+      create(RepriceRowSchema, { newDifference: -60n }),
+      create(RepriceRowSchema, { newDifference: 0n }),
+      create(RepriceRowSchema, { newDifference: 820n }),
+    ];
+    expect(repriceSummary({ rows, oldGoodsTotal: 21100n, newGoodsTotal: 20150n })).toEqual({
+      people: 4,
+      oldTotal: '21,100',
+      newTotal: '20,150',
+      refunds: 1,
+      due: 2,
+    });
+  });
+
+  it('writes each re-price row with pending payments and the new difference', () => {
+    const [mia, ahua, even] = repriceLines([
+      create(RepriceRowSchema, {
+        orderId: 'o1',
+        user: user('Mia'),
+        oldPayable: 860n,
+        payableChange: -40n,
+        newPayable: 820n,
+        confirmedAmount: 0n,
+        pendingAmount: 860n,
+        newDifference: 820n,
+      }),
+      create(RepriceRowSchema, {
+        orderId: 'o2',
+        user: user('阿華'),
+        payableChange: 15n,
+        newDifference: -60n,
+      }),
+      create(RepriceRowSchema, { orderId: 'o3', newDifference: 0n }),
+    ]);
+    expect(mia).toEqual({
+      orderId: 'o1',
+      name: 'Mia',
+      oldPayable: '860',
+      change: '-40',
+      newPayable: '820',
+      confirmed: '0',
+      pending: '另有 860 待確認',
+      difference: { label: '應補 820', tone: 'warn' },
+    });
+    expect(ahua.change).toBe('+15');
+    expect(ahua.pending).toBe('');
+    expect(ahua.difference).toEqual({ label: '應退 60', tone: 'info' });
+    expect(even.difference).toEqual({ label: '已付清', tone: 'plain' });
+  });
+
+  it('lays out the profit from GetProfitSummary only', () => {
+    const p = create(GetProfitSummaryResponseSchema, {
+      goodsRevenue: 21100n,
+      shareRevenue: 1950n,
+      adjustments: 0n,
+      revenue: 23050n,
+      confirmedPayments: 18460n,
+      shippingCollected: 1260n,
+      goodsCost: 17200n,
+      costs: [
+        create(CostSchema, { name: '國際運費', shared: true, amountTwd: 3200n }),
+        create(CostSchema, {
+          name: '關稅',
+          shared: true,
+          shareConfirmedAt: timestampNow(),
+          amountTwd: 1950n,
+        }),
+      ],
+      cost: 22350n,
+      profit: 700n,
+      rateUsed: '0.205',
+      usedQuoteRate: true,
+    });
+    const v = profitView(p);
+    expect(v.revenue.map((l) => [l.label, l.value])).toEqual([
+      ['商品', '21,100'],
+      ['已確定的分攤', '1,950'],
+      ['收入合計', '23,050'],
+      ['其中已確認收款', '18,460'],
+      ['另代收國內運費（不計入獲利）', '1,260'],
+    ]);
+    expect(v.cost.map((l) => [l.label, l.value])).toEqual([
+      ['商品（依 0.205）', '17,200'],
+      ['國際運費（預估中）', '3,200'],
+      ['關稅', '1,950'],
+      ['成本合計', '22,350'],
+    ]);
+    expect(v.profit).toBe('NT$700');
+    expect(v.rateNote).toBe('還沒填實際結匯匯率，暫用報價匯率');
+    const loss = profitView(
+      create(GetProfitSummaryResponseSchema, { profit: -5n, adjustments: -50n }),
+    );
+    expect(loss.negative).toBe(true);
+    expect(loss.rateNote).toBe('');
+    expect(loss.revenue.map((l) => l.label)).toContain('加減項');
+  });
+});

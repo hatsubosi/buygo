@@ -92,13 +92,11 @@ export const MANAGER_ROUTES: Routes = [
             (m) => m.PaymentsPageComponent,
           ),
       },
-      // The rest of stage 4 fills this in.
-      ...['costs'].map((path) => ({
-        path,
+      {
+        path: 'costs',
         loadComponent: () =>
-          import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),
-        data: { message: '訂單管理與到貨重做中，暫時不能使用' },
-      })),
+          import('./group-buy/costs/costs-page.component').then((m) => m.CostsPageComponent),
+      },
     ],
   },
   {

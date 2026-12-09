@@ -1,0 +1,325 @@
+<div class="page">
+  @if (loading()) {
+    <ui-skeleton [rows]="6" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else {
+    @if (archived()) {
+      <p class="banner">團購已封存，費用與計價只能查看。</p>
+    }
+    <div class="cols">
+      <div class="col">
+        <section class="card" aria-labelledby="pricing-h">
+          <h2 id="pricing-h">計價與匯率</h2>
+          <form class="pricing" [formGroup]="pricingForm" (ngSubmit)="savePricing()">
+            <ui-field label="計價方式" [hint]="modeLocked() ? '已經有人下單，計價方式不能改' : ''">
+              <select uiInput formControlName="mode" data-testid="pricing-mode">
+                @for (m of modes; track m.value) {
+                  <option [ngValue]="m.value">{{ m.label }}</option>
+                }
+              </select>
+            </ui-field>
+            <ui-field label="報價匯率（對成員）" [error]="rateErrorOf('rate')">
+              <input
+                uiInput
+                inputmode="decimal"
+                formControlName="rate"
+                data-testid="pricing-rate"
+              />
+            </ui-field>
+            <ui-field
+              label="實際結匯匯率（只算獲利用）"
+              optional
+              [error]="rateErrorOf('actualRate')"
+            >
+              <input
+                uiInput
+                inputmode="decimal"
+                formControlName="actualRate"
+                data-testid="pricing-actual"
+              />
+            </ui-field>
+            <div class="pricing__save">
+              @if (pricingError()) {
+                <p class="error" role="alert">{{ pricingError() }}</p>
+              }
+              <button
+                uiButton="primary"
+                type="submit"
+                [disabled]="!pricingDirty() || archived()"
+                [submitting]="pricingSaving()"
+              >
+                儲存
+              </button>
+            </div>
+          </form>
+          @if (canReprice()) {
+            <div class="reprice">
+              <button
+                uiButton="secondary"
+                type="button"
+                [disabled]="archived()"
+                (click)="openReprice()"
+              >
+                以目前匯率重新計價所有訂單
+              </button>
+              <p class="muted small">
+                現有訂單的單價是下單當時定住的，可能不是依目前的匯率算的。按這個按鈕會先給你看每個人的變化，確認前不會改任何東西。
+              </p>
+            </div>
+          }
+        </section>
+
+        <section class="card" aria-labelledby="costs-h">
+          <div class="card__head">
+            <h2 id="costs-h">費用</h2>
+            <button uiButton="primary" type="button" [disabled]="archived()" (click)="openCost()">
+              新增費用
+            </button>
+          </div>
+          @if (costError()) {
+            <p class="error" role="alert">{{ costError() }}</p>
+          }
+          @if (rows().length === 0) {
+            <p class="muted">
+              還沒有費用。海外運送、國際運費、關稅等記在這裡，可以選擇向成員分攤。
+            </p>
+          } @else {
+            <div class="table-wrap">
+              <table class="table" data-testid="costs-table">
+                <thead>
+                  <tr>
+                    <th scope="col">名稱</th>
+                    <th scope="col" class="num">金額</th>
+                    <th scope="col">向成員分攤</th>
+                    <th scope="col">分攤方式</th>
+                    <th scope="col">狀態</th>
+                    <th scope="col"><span class="sr-only">動作</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of rows(); track r.cost.id) {
+                    <tr [attr.data-cost]="r.cost.id">
+                      <th scope="row">
+                        <span class="name">{{ r.cost.name }}</span>
+                        @if (r.kind) {
+                          <span class="sub">{{ r.kind }}</span>
+                        }
+                      </th>
+                      <td class="num">{{ r.amount }}</td>
+                      <td>
+                        <label class="switch">
+                          <input
+                            type="checkbox"
+                            [checked]="r.cost.shared"
+                            [disabled]="r.confirmed || r.busy || archived()"
+                            (change)="onShared(r.cost, $event)"
+                            [attr.aria-label]="r.cost.name + ' 向成員分攤'"
+                          />
+                          {{ r.cost.shared ? '分攤' : '不分攤' }}
+                        </label>
+                      </td>
+                      <td>
+                        @if (r.cost.shared) {
+                          <select
+                            class="split"
+                            [value]="r.cost.splitMethod"
+                            [disabled]="r.confirmed || r.busy || archived()"
+                            (change)="onSplit(r.cost, $event)"
+                            [attr.aria-label]="r.cost.name + ' 分攤方式'"
+                          >
+                            @for (s of splits; track s) {
+                              <option [value]="s" [selected]="s === r.cost.splitMethod">
+                                {{ splitLabels[s] }}
+                              </option>
+                            }
+                          </select>
+                        } @else {
+                          <span class="muted">—</span>
+                        }
+                      </td>
+                      <td>
+                        @if (r.view.tone) {
+                          <ui-tag [tone]="r.view.tone">{{ r.view.label }}</ui-tag>
+                        } @else {
+                          <span class="muted">{{ r.view.label }}</span>
+                        }
+                      </td>
+                      <td class="acts">
+                        @if (!archived()) {
+                          @if (r.confirmed) {
+                            <button
+                              uiButton="secondary"
+                              type="button"
+                              (click)="unconfirmShare(r.cost)"
+                            >
+                              取消分攤
+                            </button>
+                          } @else {
+                            <button
+                              uiButton="secondary"
+                              type="button"
+                              [attr.aria-label]="'編輯 ' + r.cost.name"
+                              (click)="openCost(r.cost)"
+                            >
+                              編輯
+                            </button>
+                            <button
+                              uiButton="danger"
+                              type="button"
+                              [attr.aria-label]="'刪除 ' + r.cost.name"
+                              (click)="deleteCost(r.cost)"
+                            >
+                              刪除
+                            </button>
+                          }
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (shippingNote()) {
+            <p class="muted small">
+              國內運費不記在這裡：寄給成員的運費由每個人依自己選的取貨方式負擔，金額在「設定」的取貨方式裡訂（{{
+                shippingNote()
+              }}）。
+            </p>
+          }
+        </section>
+
+        @for (t of confirmedTables(); track t.cost.id) {
+          <section class="card" [attr.aria-label]="t.title" [attr.data-confirmed]="t.cost.id">
+            <div class="card__head">
+              <h2>{{ t.title }}</h2>
+              <span class="meta"><ui-tag tone="selected">已確定分攤</ui-tag> {{ t.meta }}</span>
+            </div>
+            <table class="shares">
+              <thead>
+                <tr>
+                  <th scope="col">成員</th>
+                  <th scope="col" class="num">分攤</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of t.rows; track $index) {
+                  <tr>
+                    <th scope="row">{{ s.name }}</th>
+                    <td class="num">{{ s.amount }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">合計</th>
+                  <td class="num" data-testid="confirmed-total">{{ t.total }}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <p class="muted small">金額已定住，已算進每個人的應付金額。</p>
+          </section>
+        }
+
+        @for (t of previewTables(); track t.cost.id) {
+          <section
+            class="card card--preview"
+            [attr.aria-label]="t.title"
+            [attr.data-preview]="t.cost.id"
+          >
+            <div class="card__head">
+              <h2>{{ t.title }}</h2>
+              <span class="meta"><ui-tag tone="warn">預估中</ui-tag> {{ t.meta }}</span>
+            </div>
+            @if (t.rows) {
+              <table class="shares">
+                <thead>
+                  <tr>
+                    <th scope="col">成員</th>
+                    <th scope="col" class="num">預估分攤</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of t.rows; track $index) {
+                    <tr>
+                      <th scope="row">{{ s.name }}</th>
+                      <td class="num">{{ s.amount }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="2" class="muted">還沒有可以分攤的訂單。</td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">合計</th>
+                    <td class="num" data-testid="preview-total">{{ t.total }}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            } @else {
+              <ui-skeleton [rows]="2" />
+            }
+            <div class="confirm">
+              <button
+                uiButton="primary"
+                type="button"
+                [disabled]="archived() || t.busy || !t.rows?.length"
+                (click)="confirmShare(t.cost)"
+              >
+                確定分攤
+              </button>
+              <p class="muted small">
+                確定前這筆不計入任何人的應付金額。確定後金額定住並算進每個人的應付金額，已付清的人會出現「應補」。
+              </p>
+            </div>
+          </section>
+        }
+      </div>
+
+      <aside class="col col--side">
+        <section class="card" aria-labelledby="profit-h">
+          <h2 id="profit-h">獲利試算</h2>
+          @if (profitView(); as p) {
+            <h3>收入</h3>
+            <dl class="lines">
+              @for (l of p.revenue; track l.label) {
+                <div [class.muted]="l.muted" [class.strong]="l.strong">
+                  <dt>{{ l.label }}</dt>
+                  <dd>{{ l.value }}</dd>
+                </div>
+              }
+            </dl>
+            <h3>成本</h3>
+            <dl class="lines">
+              @for (l of p.cost; track $index) {
+                <div [class.strong]="l.strong">
+                  <dt>{{ l.label }}</dt>
+                  <dd>{{ l.value }}</dd>
+                </div>
+              }
+            </dl>
+            @if (p.rateNote) {
+              <p class="warn small" data-testid="rate-note">{{ p.rateNote }}</p>
+            }
+            <div class="profit" [class.is-negative]="p.negative">
+              <span>獲利</span>
+              <strong data-testid="profit">{{ p.profit }}</strong>
+            </div>
+            <p class="muted small">
+              商品成本只算未失敗的明細。還沒確定分攤的費用只算成本、不算收入；確定後收入會增加。國內運費是代收代付，兩邊都不算。
+            </p>
+          } @else if (profitFailed()) {
+            <p class="muted">獲利試算暫時讀不到，請重新整理再試。</p>
+          } @else {
+            <ui-skeleton [rows]="5" />
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</div>
