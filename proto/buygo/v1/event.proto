@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 
-// EventService manages events, their items, discounts, managers and registrations.
+// EventService manages events, their items, discounts, managers, registrations and their payments.
 // Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
 service EventService {
   // --- Event ---
@@ -94,6 +94,33 @@ service EventService {
   // Access: Authenticated (registrant)
   // Also refused while any seat has arrived (BELOW_ATTENDED).
   rpc CancelRegistration(CancelRegistrationRequest) returns (CancelRegistrationResponse);
+
+  // AddMyRegistrationPayment reports a payment. It starts as pending.
+  // Access: Authenticated (registrant)
+  rpc AddMyRegistrationPayment(AddMyRegistrationPaymentRequest) returns (AddMyRegistrationPaymentResponse);
+
+  // UpdateMyRegistrationPayment edits one of the caller's pending payment records.
+  // Access: Authenticated (registrant)
+  rpc UpdateMyRegistrationPayment(UpdateMyRegistrationPaymentRequest) returns (UpdateMyRegistrationPaymentResponse);
+
+  // DeleteMyRegistrationPayment deletes one of the caller's pending payment records.
+  // Access: Authenticated (registrant)
+  rpc DeleteMyRegistrationPayment(DeleteMyRegistrationPaymentRequest) returns (DeleteMyRegistrationPaymentResponse);
+
+  // --- Registrations, manager side ---
+
+  // AddRegistrationPayment records a payment on the member's behalf, already confirmed.
+  // A negative amount records a refund.
+  // Access: Authenticated (creator or manager)
+  rpc AddRegistrationPayment(AddRegistrationPaymentRequest) returns (AddRegistrationPaymentResponse);
+
+  // ConfirmRegistrationPayment confirms one payment record.
+  // Access: Authenticated (creator or manager)
+  rpc ConfirmRegistrationPayment(ConfirmRegistrationPaymentRequest) returns (ConfirmRegistrationPaymentResponse);
+
+  // RejectRegistrationPayment rejects one payment record, with an optional reason.
+  // Access: Authenticated (creator or manager)
+  rpc RejectRegistrationPayment(RejectRegistrationPaymentRequest) returns (RejectRegistrationPaymentResponse);
 }
 
 // ───────────── Event messages ─────────────
@@ -394,3 +421,57 @@ message CancelRegistrationRequest {
 }
 
 message CancelRegistrationResponse {}
+
+message AddMyRegistrationPaymentRequest {
+  string registration_id = 1;
+  PaymentInput payment = 2;
+}
+
+message AddMyRegistrationPaymentResponse {
+  Registration registration = 1;
+}
+
+message UpdateMyRegistrationPaymentRequest {
+  string payment_id = 1;
+  PaymentInput payment = 2;
+}
+
+message UpdateMyRegistrationPaymentResponse {
+  Registration registration = 1;
+}
+
+message DeleteMyRegistrationPaymentRequest {
+  string payment_id = 1;
+}
+
+message DeleteMyRegistrationPaymentResponse {
+  Registration registration = 1;
+}
+
+message AddRegistrationPaymentRequest {
+  string registration_id = 1;
+  PaymentInput payment = 2;
+}
+
+message AddRegistrationPaymentResponse {
+  Registration registration = 1;
+}
+
+message ConfirmRegistrationPaymentRequest {
+  string payment_id = 1;
+  // The amount the manager saw. Rejected if the record's amount no longer matches.
+  int64 expected_amount = 2;
+}
+
+message ConfirmRegistrationPaymentResponse {
+  Registration registration = 1;
+}
+
+message RejectRegistrationPaymentRequest {
+  string payment_id = 1;
+  string reason = 2;
+}
+
+message RejectRegistrationPaymentResponse {
+  Registration registration = 1;
+}

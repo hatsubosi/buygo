@@ -229,13 +229,13 @@ func (s *GroupBuyService) writeAdjustment(ctx context.Context, orderID, adjustme
 // AddOrderPayment records a payment on a member's behalf, already confirmed
 // (PY-08); a negative amount records a refund (PY-09).
 func (s *GroupBuyService) AddOrderPayment(ctx context.Context, orderID string, in PaymentInput) (*OrderView, error) {
-	return s.writeManagedPayment(ctx, orderID, "", func(c caller, gb *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error) {
+	return s.writeManagedPayment(ctx, orderID, "", func(c caller, gb *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
 		now := s.now()
-		p, err := gb.CheckManagerPayment(in, now)
+		p, err := gb.PaymentMethods().CheckManager(in, now)
 		if err != nil {
 			return nil, err
 		}
-		return &groupbuy.PaymentWrite{Insert: &payment.Record{
+		return &payment.Write{Insert: &payment.Record{
 			ID: uuid.NewString(), OrderID: o.ID, Method: p.Method, AccountLast5: p.AccountLast5,
 			Amount: p.Amount, PaidAt: *p.PaidAt, Status: payment.RecordConfirmed,
 			ConfirmedAt: &now, ConfirmedBy: c.id, RecordedBy: c.id, CreatedAt: now,
@@ -246,36 +246,36 @@ func (s *GroupBuyService) AddOrderPayment(ctx context.Context, orderID string, i
 // ConfirmPayment confirms one payment record, pending or rejected, whose
 // amount is still expectedAmount (A-6b, PY-07).
 func (s *GroupBuyService) ConfirmPayment(ctx context.Context, paymentID string, expectedAmount int64) (*OrderView, error) {
-	return s.writeManagedPayment(ctx, "", paymentID, func(c caller, _ *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error) {
-		review, err := groupbuy.ConfirmRecord(o.FindPayment(paymentID), expectedAmount, c.id, s.now())
+	return s.writeManagedPayment(ctx, "", paymentID, func(c caller, _ *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
+		review, err := payment.Confirm(payment.Find(o.Payments, paymentID), expectedAmount, c.id, s.now())
 		if err != nil {
 			return nil, err
 		}
-		return &groupbuy.PaymentWrite{Review: review}, nil
+		return &payment.Write{Review: review}, nil
 	})
 }
 
 // RejectPayment rejects one payment record, pending or confirmed, with an
 // optional reason (A-6b, PY-07).
 func (s *GroupBuyService) RejectPayment(ctx context.Context, paymentID, reason string) (*OrderView, error) {
-	return s.writeManagedPayment(ctx, "", paymentID, func(_ caller, _ *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error) {
-		review, err := groupbuy.RejectRecord(o.FindPayment(paymentID), reason)
+	return s.writeManagedPayment(ctx, "", paymentID, func(_ caller, _ *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
+		review, err := payment.Reject(payment.Find(o.Payments, paymentID), reason)
 		if err != nil {
 			return nil, err
 		}
-		return &groupbuy.PaymentWrite{Review: review}, nil
+		return &payment.Write{Review: review}, nil
 	})
 }
 
 func (s *GroupBuyService) writeManagedPayment(ctx context.Context, orderID, paymentID string,
-	change func(c caller, gb *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error),
+	change func(c caller, gb *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error),
 ) (*OrderView, error) {
 	userID, role, err := checkLogin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	c := caller{id: userID, role: role, ok: true}
-	o, gb, err := s.repo.WriteOrderPayment(ctx, orderID, paymentID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error) {
+	o, gb, err := s.repo.WriteOrderPayment(ctx, orderID, paymentID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
 		if err := checkFulfillmentRead(c, gb); err != nil {
 			return nil, err
 		}

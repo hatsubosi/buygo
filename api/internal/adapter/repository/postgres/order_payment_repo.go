@@ -8,11 +8,12 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
 // WriteOrderPayment runs a member's payment change; see groupbuy.Repository.
 func (r *GroupBuyRepository) WriteOrderPayment(ctx context.Context, orderID, paymentID string,
-	change func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error),
+	change func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error),
 ) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
 	var stored *groupbuy.Order
 	var gb *groupbuy.GroupBuy
@@ -55,31 +56,8 @@ func (r *GroupBuyRepository) WriteOrderPayment(ctx context.Context, orderID, pay
 		if err != nil {
 			return err
 		}
-		var res *gorm.DB
-		switch {
-		case w.Insert != nil:
-			res = tx.Create(model.FromDomainPayment(w.Insert))
-		case w.Update != nil:
-			m := model.FromDomainPayment(w.Update)
-			res = tx.Exec(`UPDATE payments SET method = ?, account_last5 = ?, amount = ?, paid_at = ?
-				WHERE id = ? AND order_id = ? AND status = 'pending'`,
-				m.Method, m.AccountLast5, m.Amount, m.PaidAt, m.ID, orderID)
-		case w.DeleteID != "":
-			res = tx.Exec(`DELETE FROM payments WHERE id = ? AND order_id = ? AND status = 'pending'`, w.DeleteID, orderID)
-		case w.Review != nil:
-			m := model.FromDomainPayment(w.Review.Record)
-			res = tx.Exec(`UPDATE payments SET status = ?, reject_reason = ?, confirmed_at = ?, confirmed_by = ?
-				WHERE id = ? AND order_id = ? AND status = ? AND amount = ?`,
-				m.Status, m.RejectReason, m.ConfirmedAt, m.ConfirmedBy,
-				m.ID, orderID, string(w.Review.FromStatus), w.Review.FromAmount)
-		default:
-			return nil
-		}
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected != 1 {
-			return conflict()
+		if err := writePayment(tx, w, "order_id", orderID); err != nil {
+			return err
 		}
 		stored, err = getOrder(tx, orderID)
 		return err
@@ -154,4 +132,41 @@ func (r *GroupBuyRepository) CancelOrder(ctx context.Context, orderID string, ch
 		return nil
 	})
 	return txError(err)
+}
+
+// writePayment applies w to the payments of one order or registration
+// (owner is "order_id" or "registration_id"): every UPDATE and DELETE states
+// the status it expects, and anything but one row changed is a conflict.
+// A nil w writes nothing.
+func writePayment(tx *gorm.DB, w *payment.Write, owner, ownerID string) error {
+	if w == nil {
+		return nil
+	}
+	var res *gorm.DB
+	switch {
+	case w.Insert != nil:
+		res = tx.Create(model.FromDomainPayment(w.Insert))
+	case w.Update != nil:
+		m := model.FromDomainPayment(w.Update)
+		res = tx.Exec(`UPDATE payments SET method = ?, account_last5 = ?, amount = ?, paid_at = ?
+			WHERE id = ? AND `+owner+` = ? AND status = 'pending'`,
+			m.Method, m.AccountLast5, m.Amount, m.PaidAt, m.ID, ownerID)
+	case w.DeleteID != "":
+		res = tx.Exec(`DELETE FROM payments WHERE id = ? AND `+owner+` = ? AND status = 'pending'`, w.DeleteID, ownerID)
+	case w.Review != nil:
+		m := model.FromDomainPayment(w.Review.Record)
+		res = tx.Exec(`UPDATE payments SET status = ?, reject_reason = ?, confirmed_at = ?, confirmed_by = ?
+			WHERE id = ? AND `+owner+` = ? AND status = ? AND amount = ?`,
+			m.Status, m.RejectReason, m.ConfirmedAt, m.ConfirmedBy,
+			m.ID, ownerID, string(w.Review.FromStatus), w.Review.FromAmount)
+	default:
+		return nil
+	}
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return conflict()
+	}
+	return nil
 }

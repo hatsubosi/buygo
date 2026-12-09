@@ -24,14 +24,22 @@
 - [buygo/v1/event.proto](#buygo_v1_event-proto)
     - [AddEventManagersFromFavoritesRequest](#buygo-v1-AddEventManagersFromFavoritesRequest)
     - [AddEventManagersFromFavoritesResponse](#buygo-v1-AddEventManagersFromFavoritesResponse)
+    - [AddMyRegistrationPaymentRequest](#buygo-v1-AddMyRegistrationPaymentRequest)
+    - [AddMyRegistrationPaymentResponse](#buygo-v1-AddMyRegistrationPaymentResponse)
+    - [AddRegistrationPaymentRequest](#buygo-v1-AddRegistrationPaymentRequest)
+    - [AddRegistrationPaymentResponse](#buygo-v1-AddRegistrationPaymentResponse)
     - [CancelRegistrationRequest](#buygo-v1-CancelRegistrationRequest)
     - [CancelRegistrationResponse](#buygo-v1-CancelRegistrationResponse)
+    - [ConfirmRegistrationPaymentRequest](#buygo-v1-ConfirmRegistrationPaymentRequest)
+    - [ConfirmRegistrationPaymentResponse](#buygo-v1-ConfirmRegistrationPaymentResponse)
     - [CreateEventManagerInviteRequest](#buygo-v1-CreateEventManagerInviteRequest)
     - [CreateEventManagerInviteResponse](#buygo-v1-CreateEventManagerInviteResponse)
     - [CreateEventRequest](#buygo-v1-CreateEventRequest)
     - [CreateEventResponse](#buygo-v1-CreateEventResponse)
     - [DeleteEventRequest](#buygo-v1-DeleteEventRequest)
     - [DeleteEventResponse](#buygo-v1-DeleteEventResponse)
+    - [DeleteMyRegistrationPaymentRequest](#buygo-v1-DeleteMyRegistrationPaymentRequest)
+    - [DeleteMyRegistrationPaymentResponse](#buygo-v1-DeleteMyRegistrationPaymentResponse)
     - [Event](#buygo-v1-Event)
     - [EventDiscount](#buygo-v1-EventDiscount)
     - [EventItem](#buygo-v1-EventItem)
@@ -53,6 +61,8 @@
     - [Registration](#buygo-v1-Registration)
     - [RegistrationItem](#buygo-v1-RegistrationItem)
     - [RegistrationItemInput](#buygo-v1-RegistrationItemInput)
+    - [RejectRegistrationPaymentRequest](#buygo-v1-RejectRegistrationPaymentRequest)
+    - [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse)
     - [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest)
     - [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse)
     - [RevokeEventManagerInviteRequest](#buygo-v1-RevokeEventManagerInviteRequest)
@@ -65,6 +75,8 @@
     - [UpdateEventResponse](#buygo-v1-UpdateEventResponse)
     - [UpdateEventStatusRequest](#buygo-v1-UpdateEventStatusRequest)
     - [UpdateEventStatusResponse](#buygo-v1-UpdateEventStatusResponse)
+    - [UpdateMyRegistrationPaymentRequest](#buygo-v1-UpdateMyRegistrationPaymentRequest)
+    - [UpdateMyRegistrationPaymentResponse](#buygo-v1-UpdateMyRegistrationPaymentResponse)
   
     - [EventService](#buygo-v1-EventService)
   
@@ -592,6 +604,68 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AddMyRegistrationPaymentRequest"></a>
+
+### AddMyRegistrationPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration_id | [string](#string) |  |  |
+| payment | [PaymentInput](#buygo-v1-PaymentInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddMyRegistrationPaymentResponse"></a>
+
+### AddMyRegistrationPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddRegistrationPaymentRequest"></a>
+
+### AddRegistrationPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration_id | [string](#string) |  |  |
+| payment | [PaymentInput](#buygo-v1-PaymentInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddRegistrationPaymentResponse"></a>
+
+### AddRegistrationPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-CancelRegistrationRequest"></a>
 
 ### CancelRegistrationRequest
@@ -611,6 +685,37 @@ Derived state of an order or registration. Never stored.
 
 ### CancelRegistrationResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-ConfirmRegistrationPaymentRequest"></a>
+
+### ConfirmRegistrationPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+| expected_amount | [int64](#int64) |  | The amount the manager saw. Rejected if the record&#39;s amount no longer matches. |
+
+
+
+
+
+
+<a name="buygo-v1-ConfirmRegistrationPaymentResponse"></a>
+
+### ConfirmRegistrationPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
 
 
 
@@ -702,6 +807,36 @@ Derived state of an order or registration. Never stored.
 
 ### DeleteEventResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-DeleteMyRegistrationPaymentRequest"></a>
+
+### DeleteMyRegistrationPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteMyRegistrationPaymentResponse"></a>
+
+### DeleteMyRegistrationPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
 
 
 
@@ -1097,6 +1232,37 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-RejectRegistrationPaymentRequest"></a>
+
+### RejectRegistrationPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+| reason | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RejectRegistrationPaymentResponse"></a>
+
+### RejectRegistrationPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-RemoveEventManagerRequest"></a>
 
 ### RemoveEventManagerRequest
@@ -1280,6 +1446,37 @@ With several rules the largest applicable discount wins.
 
 
 
+
+<a name="buygo-v1-UpdateMyRegistrationPaymentRequest"></a>
+
+### UpdateMyRegistrationPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+| payment | [PaymentInput](#buygo-v1-PaymentInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateMyRegistrationPaymentResponse"></a>
+
+### UpdateMyRegistrationPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
  
 
  
@@ -1290,7 +1487,7 @@ With several rules the largest applicable discount wins.
 <a name="buygo-v1-EventService"></a>
 
 ### EventService
-EventService manages events, their items, discounts, managers and registrations.
+EventService manages events, their items, discounts, managers, registrations and their payments.
 Lifecycle, visibility, managers, invites and payments follow the same rules as group buys.
 
 --- Event ---
@@ -1314,6 +1511,12 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | GetMyEventRegistration | [GetMyEventRegistrationRequest](#buygo-v1-GetMyEventRegistrationRequest) | [GetMyEventRegistrationResponse](#buygo-v1-GetMyEventRegistrationResponse) | GetMyEventRegistration returns the caller&#39;s registration for one event, if any. Access: Authenticated |
 | GetMyRegistrations | [GetMyRegistrationsRequest](#buygo-v1-GetMyRegistrationsRequest) | [GetMyRegistrationsResponse](#buygo-v1-GetMyRegistrationsResponse) | GetMyRegistrations lists the caller&#39;s registrations across events. Access: Authenticated |
 | CancelRegistration | [CancelRegistrationRequest](#buygo-v1-CancelRegistrationRequest) | [CancelRegistrationResponse](#buygo-v1-CancelRegistrationResponse) | CancelRegistration removes the caller&#39;s registration. Allowed only while the event is open, modification is allowed and no payment record is confirmed. Access: Authenticated (registrant) Also refused while any seat has arrived (BELOW_ATTENDED). |
+| AddMyRegistrationPayment | [AddMyRegistrationPaymentRequest](#buygo-v1-AddMyRegistrationPaymentRequest) | [AddMyRegistrationPaymentResponse](#buygo-v1-AddMyRegistrationPaymentResponse) | AddMyRegistrationPayment reports a payment. It starts as pending. Access: Authenticated (registrant) |
+| UpdateMyRegistrationPayment | [UpdateMyRegistrationPaymentRequest](#buygo-v1-UpdateMyRegistrationPaymentRequest) | [UpdateMyRegistrationPaymentResponse](#buygo-v1-UpdateMyRegistrationPaymentResponse) | UpdateMyRegistrationPayment edits one of the caller&#39;s pending payment records. Access: Authenticated (registrant) |
+| DeleteMyRegistrationPayment | [DeleteMyRegistrationPaymentRequest](#buygo-v1-DeleteMyRegistrationPaymentRequest) | [DeleteMyRegistrationPaymentResponse](#buygo-v1-DeleteMyRegistrationPaymentResponse) | DeleteMyRegistrationPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (registrant) |
+| AddRegistrationPayment | [AddRegistrationPaymentRequest](#buygo-v1-AddRegistrationPaymentRequest) | [AddRegistrationPaymentResponse](#buygo-v1-AddRegistrationPaymentResponse) | AddRegistrationPayment records a payment on the member&#39;s behalf, already confirmed. A negative amount records a refund. Access: Authenticated (creator or manager) |
+| ConfirmRegistrationPayment | [ConfirmRegistrationPaymentRequest](#buygo-v1-ConfirmRegistrationPaymentRequest) | [ConfirmRegistrationPaymentResponse](#buygo-v1-ConfirmRegistrationPaymentResponse) | ConfirmRegistrationPayment confirms one payment record. Access: Authenticated (creator or manager) |
+| RejectRegistrationPayment | [RejectRegistrationPaymentRequest](#buygo-v1-RejectRegistrationPaymentRequest) | [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse) | RejectRegistrationPayment rejects one payment record, with an optional reason. Access: Authenticated (creator or manager) |
 
  
 

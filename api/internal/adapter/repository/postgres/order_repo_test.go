@@ -180,16 +180,16 @@ func TestGroupBuyRepository_WriteOrderPaymentOnlyTouchesPending(t *testing.T) {
 	orderrow.InsertPayment(t, db, orderrow.Payment{ID: payID, OrderID: testid.ID("o1"), Status: orderrow.PaymentConfirmed,
 		Method: orderrow.MethodTransfer, AccountLast5: "12345", Amount: 50, PaidAt: orderrow.DefaultTime, RecordedBy: testid.ID("u1")})
 
-	writes := map[string]func(o *groupbuy.Order) *groupbuy.PaymentWrite{
-		"update": func(o *groupbuy.Order) *groupbuy.PaymentWrite {
+	writes := map[string]func(o *groupbuy.Order) *payment.Write{
+		"update": func(o *groupbuy.Order) *payment.Write {
 			p := *o.Payments[0]
 			p.Amount = 1
-			return &groupbuy.PaymentWrite{Update: &p}
+			return &payment.Write{Update: &p}
 		},
-		"delete": func(*groupbuy.Order) *groupbuy.PaymentWrite { return &groupbuy.PaymentWrite{DeleteID: payID} },
+		"delete": func(*groupbuy.Order) *payment.Write { return &payment.Write{DeleteID: payID} },
 	}
 	for name, write := range writes {
-		_, _, err := repo.WriteOrderPayment(ctx, "", payID, func(_ *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.PaymentWrite, error) {
+		_, _, err := repo.WriteOrderPayment(ctx, "", payID, func(_ *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
 			require.Len(t, o.Payments, 1)
 			return write(o), nil
 		})

@@ -95,6 +95,12 @@ type EventServiceInterface interface {
 	GetMyEventRegistration(ctx context.Context, eventID string) (*RegistrationView, error)
 	GetMyRegistrations(ctx context.Context, limit, offset int) ([]*RegistrationView, int, error)
 	CancelRegistration(ctx context.Context, registrationID string) error
+	AddMyRegistrationPayment(ctx context.Context, registrationID string, in PaymentInput) (*RegistrationView, error)
+	UpdateMyRegistrationPayment(ctx context.Context, paymentID string, in PaymentInput) (*RegistrationView, error)
+	DeleteMyRegistrationPayment(ctx context.Context, paymentID string) (*RegistrationView, error)
+	AddRegistrationPayment(ctx context.Context, registrationID string, in PaymentInput) (*RegistrationView, error)
+	ConfirmRegistrationPayment(ctx context.Context, paymentID string, expectedAmount int64) (*RegistrationView, error)
+	RejectRegistrationPayment(ctx context.Context, paymentID, reason string) (*RegistrationView, error)
 }
 
 // Compile-time interface compliance checks.

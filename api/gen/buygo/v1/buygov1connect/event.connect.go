@@ -82,6 +82,24 @@ const (
 	// EventServiceCancelRegistrationProcedure is the fully-qualified name of the EventService's
 	// CancelRegistration RPC.
 	EventServiceCancelRegistrationProcedure = "/buygo.v1.EventService/CancelRegistration"
+	// EventServiceAddMyRegistrationPaymentProcedure is the fully-qualified name of the EventService's
+	// AddMyRegistrationPayment RPC.
+	EventServiceAddMyRegistrationPaymentProcedure = "/buygo.v1.EventService/AddMyRegistrationPayment"
+	// EventServiceUpdateMyRegistrationPaymentProcedure is the fully-qualified name of the
+	// EventService's UpdateMyRegistrationPayment RPC.
+	EventServiceUpdateMyRegistrationPaymentProcedure = "/buygo.v1.EventService/UpdateMyRegistrationPayment"
+	// EventServiceDeleteMyRegistrationPaymentProcedure is the fully-qualified name of the
+	// EventService's DeleteMyRegistrationPayment RPC.
+	EventServiceDeleteMyRegistrationPaymentProcedure = "/buygo.v1.EventService/DeleteMyRegistrationPayment"
+	// EventServiceAddRegistrationPaymentProcedure is the fully-qualified name of the EventService's
+	// AddRegistrationPayment RPC.
+	EventServiceAddRegistrationPaymentProcedure = "/buygo.v1.EventService/AddRegistrationPayment"
+	// EventServiceConfirmRegistrationPaymentProcedure is the fully-qualified name of the EventService's
+	// ConfirmRegistrationPayment RPC.
+	EventServiceConfirmRegistrationPaymentProcedure = "/buygo.v1.EventService/ConfirmRegistrationPayment"
+	// EventServiceRejectRegistrationPaymentProcedure is the fully-qualified name of the EventService's
+	// RejectRegistrationPayment RPC.
+	EventServiceRejectRegistrationPaymentProcedure = "/buygo.v1.EventService/RejectRegistrationPayment"
 )
 
 // EventServiceClient is a client for the buygo.v1.EventService service.
@@ -148,6 +166,25 @@ type EventServiceClient interface {
 	// Access: Authenticated (registrant)
 	// Also refused while any seat has arrived (BELOW_ATTENDED).
 	CancelRegistration(context.Context, *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error)
+	// AddMyRegistrationPayment reports a payment. It starts as pending.
+	// Access: Authenticated (registrant)
+	AddMyRegistrationPayment(context.Context, *connect.Request[v1.AddMyRegistrationPaymentRequest]) (*connect.Response[v1.AddMyRegistrationPaymentResponse], error)
+	// UpdateMyRegistrationPayment edits one of the caller's pending payment records.
+	// Access: Authenticated (registrant)
+	UpdateMyRegistrationPayment(context.Context, *connect.Request[v1.UpdateMyRegistrationPaymentRequest]) (*connect.Response[v1.UpdateMyRegistrationPaymentResponse], error)
+	// DeleteMyRegistrationPayment deletes one of the caller's pending payment records.
+	// Access: Authenticated (registrant)
+	DeleteMyRegistrationPayment(context.Context, *connect.Request[v1.DeleteMyRegistrationPaymentRequest]) (*connect.Response[v1.DeleteMyRegistrationPaymentResponse], error)
+	// AddRegistrationPayment records a payment on the member's behalf, already confirmed.
+	// A negative amount records a refund.
+	// Access: Authenticated (creator or manager)
+	AddRegistrationPayment(context.Context, *connect.Request[v1.AddRegistrationPaymentRequest]) (*connect.Response[v1.AddRegistrationPaymentResponse], error)
+	// ConfirmRegistrationPayment confirms one payment record.
+	// Access: Authenticated (creator or manager)
+	ConfirmRegistrationPayment(context.Context, *connect.Request[v1.ConfirmRegistrationPaymentRequest]) (*connect.Response[v1.ConfirmRegistrationPaymentResponse], error)
+	// RejectRegistrationPayment rejects one payment record, with an optional reason.
+	// Access: Authenticated (creator or manager)
+	RejectRegistrationPayment(context.Context, *connect.Request[v1.RejectRegistrationPaymentRequest]) (*connect.Response[v1.RejectRegistrationPaymentResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buygo.v1.EventService service. By default, it
@@ -263,6 +300,42 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("CancelRegistration")),
 			connect.WithClientOptions(opts...),
 		),
+		addMyRegistrationPayment: connect.NewClient[v1.AddMyRegistrationPaymentRequest, v1.AddMyRegistrationPaymentResponse](
+			httpClient,
+			baseURL+EventServiceAddMyRegistrationPaymentProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("AddMyRegistrationPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMyRegistrationPayment: connect.NewClient[v1.UpdateMyRegistrationPaymentRequest, v1.UpdateMyRegistrationPaymentResponse](
+			httpClient,
+			baseURL+EventServiceUpdateMyRegistrationPaymentProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("UpdateMyRegistrationPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMyRegistrationPayment: connect.NewClient[v1.DeleteMyRegistrationPaymentRequest, v1.DeleteMyRegistrationPaymentResponse](
+			httpClient,
+			baseURL+EventServiceDeleteMyRegistrationPaymentProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("DeleteMyRegistrationPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		addRegistrationPayment: connect.NewClient[v1.AddRegistrationPaymentRequest, v1.AddRegistrationPaymentResponse](
+			httpClient,
+			baseURL+EventServiceAddRegistrationPaymentProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("AddRegistrationPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmRegistrationPayment: connect.NewClient[v1.ConfirmRegistrationPaymentRequest, v1.ConfirmRegistrationPaymentResponse](
+			httpClient,
+			baseURL+EventServiceConfirmRegistrationPaymentProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("ConfirmRegistrationPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		rejectRegistrationPayment: connect.NewClient[v1.RejectRegistrationPaymentRequest, v1.RejectRegistrationPaymentResponse](
+			httpClient,
+			baseURL+EventServiceRejectRegistrationPaymentProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("RejectRegistrationPayment")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -285,6 +358,12 @@ type eventServiceClient struct {
 	getMyEventRegistration        *connect.Client[v1.GetMyEventRegistrationRequest, v1.GetMyEventRegistrationResponse]
 	getMyRegistrations            *connect.Client[v1.GetMyRegistrationsRequest, v1.GetMyRegistrationsResponse]
 	cancelRegistration            *connect.Client[v1.CancelRegistrationRequest, v1.CancelRegistrationResponse]
+	addMyRegistrationPayment      *connect.Client[v1.AddMyRegistrationPaymentRequest, v1.AddMyRegistrationPaymentResponse]
+	updateMyRegistrationPayment   *connect.Client[v1.UpdateMyRegistrationPaymentRequest, v1.UpdateMyRegistrationPaymentResponse]
+	deleteMyRegistrationPayment   *connect.Client[v1.DeleteMyRegistrationPaymentRequest, v1.DeleteMyRegistrationPaymentResponse]
+	addRegistrationPayment        *connect.Client[v1.AddRegistrationPaymentRequest, v1.AddRegistrationPaymentResponse]
+	confirmRegistrationPayment    *connect.Client[v1.ConfirmRegistrationPaymentRequest, v1.ConfirmRegistrationPaymentResponse]
+	rejectRegistrationPayment     *connect.Client[v1.RejectRegistrationPaymentRequest, v1.RejectRegistrationPaymentResponse]
 }
 
 // CreateEvent calls buygo.v1.EventService.CreateEvent.
@@ -372,6 +451,36 @@ func (c *eventServiceClient) CancelRegistration(ctx context.Context, req *connec
 	return c.cancelRegistration.CallUnary(ctx, req)
 }
 
+// AddMyRegistrationPayment calls buygo.v1.EventService.AddMyRegistrationPayment.
+func (c *eventServiceClient) AddMyRegistrationPayment(ctx context.Context, req *connect.Request[v1.AddMyRegistrationPaymentRequest]) (*connect.Response[v1.AddMyRegistrationPaymentResponse], error) {
+	return c.addMyRegistrationPayment.CallUnary(ctx, req)
+}
+
+// UpdateMyRegistrationPayment calls buygo.v1.EventService.UpdateMyRegistrationPayment.
+func (c *eventServiceClient) UpdateMyRegistrationPayment(ctx context.Context, req *connect.Request[v1.UpdateMyRegistrationPaymentRequest]) (*connect.Response[v1.UpdateMyRegistrationPaymentResponse], error) {
+	return c.updateMyRegistrationPayment.CallUnary(ctx, req)
+}
+
+// DeleteMyRegistrationPayment calls buygo.v1.EventService.DeleteMyRegistrationPayment.
+func (c *eventServiceClient) DeleteMyRegistrationPayment(ctx context.Context, req *connect.Request[v1.DeleteMyRegistrationPaymentRequest]) (*connect.Response[v1.DeleteMyRegistrationPaymentResponse], error) {
+	return c.deleteMyRegistrationPayment.CallUnary(ctx, req)
+}
+
+// AddRegistrationPayment calls buygo.v1.EventService.AddRegistrationPayment.
+func (c *eventServiceClient) AddRegistrationPayment(ctx context.Context, req *connect.Request[v1.AddRegistrationPaymentRequest]) (*connect.Response[v1.AddRegistrationPaymentResponse], error) {
+	return c.addRegistrationPayment.CallUnary(ctx, req)
+}
+
+// ConfirmRegistrationPayment calls buygo.v1.EventService.ConfirmRegistrationPayment.
+func (c *eventServiceClient) ConfirmRegistrationPayment(ctx context.Context, req *connect.Request[v1.ConfirmRegistrationPaymentRequest]) (*connect.Response[v1.ConfirmRegistrationPaymentResponse], error) {
+	return c.confirmRegistrationPayment.CallUnary(ctx, req)
+}
+
+// RejectRegistrationPayment calls buygo.v1.EventService.RejectRegistrationPayment.
+func (c *eventServiceClient) RejectRegistrationPayment(ctx context.Context, req *connect.Request[v1.RejectRegistrationPaymentRequest]) (*connect.Response[v1.RejectRegistrationPaymentResponse], error) {
+	return c.rejectRegistrationPayment.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buygo.v1.EventService service.
 type EventServiceHandler interface {
 	// CreateEvent creates a draft event.
@@ -436,6 +545,25 @@ type EventServiceHandler interface {
 	// Access: Authenticated (registrant)
 	// Also refused while any seat has arrived (BELOW_ATTENDED).
 	CancelRegistration(context.Context, *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error)
+	// AddMyRegistrationPayment reports a payment. It starts as pending.
+	// Access: Authenticated (registrant)
+	AddMyRegistrationPayment(context.Context, *connect.Request[v1.AddMyRegistrationPaymentRequest]) (*connect.Response[v1.AddMyRegistrationPaymentResponse], error)
+	// UpdateMyRegistrationPayment edits one of the caller's pending payment records.
+	// Access: Authenticated (registrant)
+	UpdateMyRegistrationPayment(context.Context, *connect.Request[v1.UpdateMyRegistrationPaymentRequest]) (*connect.Response[v1.UpdateMyRegistrationPaymentResponse], error)
+	// DeleteMyRegistrationPayment deletes one of the caller's pending payment records.
+	// Access: Authenticated (registrant)
+	DeleteMyRegistrationPayment(context.Context, *connect.Request[v1.DeleteMyRegistrationPaymentRequest]) (*connect.Response[v1.DeleteMyRegistrationPaymentResponse], error)
+	// AddRegistrationPayment records a payment on the member's behalf, already confirmed.
+	// A negative amount records a refund.
+	// Access: Authenticated (creator or manager)
+	AddRegistrationPayment(context.Context, *connect.Request[v1.AddRegistrationPaymentRequest]) (*connect.Response[v1.AddRegistrationPaymentResponse], error)
+	// ConfirmRegistrationPayment confirms one payment record.
+	// Access: Authenticated (creator or manager)
+	ConfirmRegistrationPayment(context.Context, *connect.Request[v1.ConfirmRegistrationPaymentRequest]) (*connect.Response[v1.ConfirmRegistrationPaymentResponse], error)
+	// RejectRegistrationPayment rejects one payment record, with an optional reason.
+	// Access: Authenticated (creator or manager)
+	RejectRegistrationPayment(context.Context, *connect.Request[v1.RejectRegistrationPaymentRequest]) (*connect.Response[v1.RejectRegistrationPaymentResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -547,6 +675,42 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("CancelRegistration")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceAddMyRegistrationPaymentHandler := connect.NewUnaryHandler(
+		EventServiceAddMyRegistrationPaymentProcedure,
+		svc.AddMyRegistrationPayment,
+		connect.WithSchema(eventServiceMethods.ByName("AddMyRegistrationPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceUpdateMyRegistrationPaymentHandler := connect.NewUnaryHandler(
+		EventServiceUpdateMyRegistrationPaymentProcedure,
+		svc.UpdateMyRegistrationPayment,
+		connect.WithSchema(eventServiceMethods.ByName("UpdateMyRegistrationPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceDeleteMyRegistrationPaymentHandler := connect.NewUnaryHandler(
+		EventServiceDeleteMyRegistrationPaymentProcedure,
+		svc.DeleteMyRegistrationPayment,
+		connect.WithSchema(eventServiceMethods.ByName("DeleteMyRegistrationPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceAddRegistrationPaymentHandler := connect.NewUnaryHandler(
+		EventServiceAddRegistrationPaymentProcedure,
+		svc.AddRegistrationPayment,
+		connect.WithSchema(eventServiceMethods.ByName("AddRegistrationPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceConfirmRegistrationPaymentHandler := connect.NewUnaryHandler(
+		EventServiceConfirmRegistrationPaymentProcedure,
+		svc.ConfirmRegistrationPayment,
+		connect.WithSchema(eventServiceMethods.ByName("ConfirmRegistrationPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceRejectRegistrationPaymentHandler := connect.NewUnaryHandler(
+		EventServiceRejectRegistrationPaymentProcedure,
+		svc.RejectRegistrationPayment,
+		connect.WithSchema(eventServiceMethods.ByName("RejectRegistrationPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buygo.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceCreateEventProcedure:
@@ -583,6 +747,18 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceGetMyRegistrationsHandler.ServeHTTP(w, r)
 		case EventServiceCancelRegistrationProcedure:
 			eventServiceCancelRegistrationHandler.ServeHTTP(w, r)
+		case EventServiceAddMyRegistrationPaymentProcedure:
+			eventServiceAddMyRegistrationPaymentHandler.ServeHTTP(w, r)
+		case EventServiceUpdateMyRegistrationPaymentProcedure:
+			eventServiceUpdateMyRegistrationPaymentHandler.ServeHTTP(w, r)
+		case EventServiceDeleteMyRegistrationPaymentProcedure:
+			eventServiceDeleteMyRegistrationPaymentHandler.ServeHTTP(w, r)
+		case EventServiceAddRegistrationPaymentProcedure:
+			eventServiceAddRegistrationPaymentHandler.ServeHTTP(w, r)
+		case EventServiceConfirmRegistrationPaymentProcedure:
+			eventServiceConfirmRegistrationPaymentHandler.ServeHTTP(w, r)
+		case EventServiceRejectRegistrationPaymentProcedure:
+			eventServiceRejectRegistrationPaymentHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -658,4 +834,28 @@ func (UnimplementedEventServiceHandler) GetMyRegistrations(context.Context, *con
 
 func (UnimplementedEventServiceHandler) CancelRegistration(context.Context, *connect.Request[v1.CancelRegistrationRequest]) (*connect.Response[v1.CancelRegistrationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.CancelRegistration is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) AddMyRegistrationPayment(context.Context, *connect.Request[v1.AddMyRegistrationPaymentRequest]) (*connect.Response[v1.AddMyRegistrationPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.AddMyRegistrationPayment is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) UpdateMyRegistrationPayment(context.Context, *connect.Request[v1.UpdateMyRegistrationPaymentRequest]) (*connect.Response[v1.UpdateMyRegistrationPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.UpdateMyRegistrationPayment is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) DeleteMyRegistrationPayment(context.Context, *connect.Request[v1.DeleteMyRegistrationPaymentRequest]) (*connect.Response[v1.DeleteMyRegistrationPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.DeleteMyRegistrationPayment is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) AddRegistrationPayment(context.Context, *connect.Request[v1.AddRegistrationPaymentRequest]) (*connect.Response[v1.AddRegistrationPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.AddRegistrationPayment is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) ConfirmRegistrationPayment(context.Context, *connect.Request[v1.ConfirmRegistrationPaymentRequest]) (*connect.Response[v1.ConfirmRegistrationPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.ConfirmRegistrationPayment is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) RejectRegistrationPayment(context.Context, *connect.Request[v1.RejectRegistrationPaymentRequest]) (*connect.Response[v1.RejectRegistrationPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.RejectRegistrationPayment is not implemented"))
 }

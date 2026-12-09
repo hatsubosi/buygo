@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -230,6 +231,15 @@ type Repository interface {
 		change func(tx RegistrationTx, ev *Event, items map[string]*LockedItem, reg *Registration, isNew bool) (remove bool, err error),
 	) (*Registration, *Event, error)
 	// GetUserRegistration returns userID's registration for the event, or
+	// WriteRegistrationPayment runs change on one registration's payment
+	// records (A-6b). With paymentID set the registration is the one that
+	// record belongs to; a record of an order, or none, is ErrNotFound
+	// (AZ-01). It holds the event row FOR SHARE, the registration FOR
+	// UPDATE and the record FOR UPDATE, applies change's write, and
+	// returns the registration as stored and its event.
+	WriteRegistrationPayment(ctx context.Context, registrationID, paymentID string,
+		change func(ev *Event, r *Registration) (*payment.Write, error)) (*Registration, *Event, error)
+
 	// nil, and the event (ErrNotFound when there is no event).
 	GetUserRegistration(ctx context.Context, eventID, userID string) (*Registration, *Event, error)
 	// ListUserRegistrations lists userID's registrations, newest first,

@@ -456,7 +456,7 @@ type Repository interface {
 	// conditional write (pending-only edit or delete, a review from the
 	// status and amount read) that touches no row is Aborted with CONFLICT. It returns the order as
 	// stored and the group buy.
-	WriteOrderPayment(ctx context.Context, orderID, paymentID string, change func(gb *GroupBuy, o *Order) (*PaymentWrite, error)) (*Order, *GroupBuy, error)
+	WriteOrderPayment(ctx context.Context, orderID, paymentID string, change func(gb *GroupBuy, o *Order) (*payment.Write, error)) (*Order, *GroupBuy, error)
 	// WriteOrderAdjustment changes an adjustment of an order: the order is
 	// orderID, or the one adjustmentID belongs to (domainerr.ErrNotFound if
 	// none). It locks the order row, then hands change the group buy and the

@@ -118,3 +118,9 @@ type RegistrationTx interface {
 	// UsedSeats is Σ quantity of the item over every registration.
 	UsedSeats(eventItemID string) (int, error)
 }
+
+// PaymentMethods are the payment methods e accepts (A-6b, shared with group
+// buys).
+func (e *Event) PaymentMethods() payment.Methods {
+	return payment.Methods{Cash: e.CashEnabled, Transfer: e.TransferEnabled}
+}
