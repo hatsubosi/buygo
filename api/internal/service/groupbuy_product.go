@@ -270,8 +270,32 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 				return nil, ErrNotFound
 			}
 		}
-		return newProduct(gb, p), nil
+		np := newProduct(gb, p)
+		if errs := priceLimitErrors(np); len(errs) > 0 {
+			return nil, firstInvalid(errs)
+		}
+		return np, nil
 	})
+}
+
+// priceLimitErrors reports a converted price beyond money.MaxAmount: the
+// product's, and each spec's that has its own original price (a spec
+// without one carries the product's). p.Specs are in request order.
+func priceLimitErrors(p *groupbuy.Product) []ProductFieldError {
+	var errs []ProductFieldError
+	check := func(spec int, v int64) {
+		if err := money.CheckAmount("換算後的價格", v); err != nil {
+			errs = append(errs, ProductFieldError{SpecIndex: spec, Field: "price_original",
+				Message: strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")})
+		}
+	}
+	check(-1, p.PriceFinal)
+	for i, sp := range p.Specs {
+		if sp.PriceOriginal != nil {
+			check(i, sp.PriceFinal)
+		}
+	}
+	return errs
 }
 
 // newProduct gives a checked product its IDs, its default spec when it has
@@ -325,6 +349,8 @@ func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID strin
 		}
 		for i, item := range in {
 			p, errs := checkProduct(item, gb.PricingMode, imgs, nil)
+			np := newProduct(gb, p)
+			errs = append(errs, priceLimitErrors(np)...)
 			for j, sp := range item.Specs {
 				if sp.ID != "" {
 					errs = append(errs, ProductFieldError{SpecIndex: j, Field: "id", Message: "新商品的規格不能帶 id"})
@@ -333,7 +359,7 @@ func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID strin
 			for _, e := range errs {
 				res.Errors = append(res.Errors, BatchItemError{ProductIndex: i, SpecIndex: e.SpecIndex, Field: e.Field, Message: e.Message})
 			}
-			would = append(would, newProduct(gb, p))
+			would = append(would, np)
 		}
 		if len(res.Errors) > 0 {
 			return nil, false, nil
@@ -448,6 +474,9 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 		}
 
 		p.Reprice(gb.ExchangeRate, gb.Rounding)
+		if errs := priceLimitErrors(p); len(errs) > 0 {
+			return nil, firstInvalid(errs)
+		}
 		return p, nil
 	})
 }

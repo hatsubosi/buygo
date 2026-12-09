@@ -348,6 +348,11 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		gb.UpdatedAt = now
 		gb.RecomputePrices()
 		for _, p := range gb.Products {
+			if errs := priceLimitErrors(p); len(errs) > 0 {
+				return nil, invalid("商品「%s」%s", p.Name, errs[0].Message)
+			}
+		}
+		for _, p := range gb.Products {
 			if !slices.Equal(prices(p), before[p.ID]) {
 				repriced = append(repriced, p)
 			}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
@@ -56,6 +57,9 @@ func (g *GroupBuy) checkPayment(p MemberPayment, now time.Time, refundAllowed bo
 		return p, fmt.Errorf("%w: 金額必須大於 0", domainerr.ErrInvalidArgument)
 	case p.Amount == 0:
 		return p, fmt.Errorf("%w: 金額不能是 0", domainerr.ErrInvalidArgument)
+	}
+	if err := money.CheckAmount("金額", p.Amount); err != nil {
+		return p, err
 	}
 	if p.PaidAt == nil {
 		return p, fmt.Errorf("%w: 請填付款時間", domainerr.ErrInvalidArgument)

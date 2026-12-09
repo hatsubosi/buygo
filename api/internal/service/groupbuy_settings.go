@@ -168,6 +168,9 @@ func parseSettings(in GroupBuySettingsInput, create bool) (*groupBuySettings, er
 		if o.Fee < 0 {
 			return nil, invalid("pickup_options.fee 不能是負數")
 		}
+		if err := money.CheckAmount("pickup_options.fee ", o.Fee); err != nil {
+			return nil, err
+		}
 		mode := o.InfoMode
 		switch mode {
 		case groupbuy.PickupInfoModeUnspecified:

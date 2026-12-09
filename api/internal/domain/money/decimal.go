@@ -104,3 +104,17 @@ func invalid(field string, maxInt, maxFrac int) error {
 	}
 	return fmt.Errorf("%w: %s 必須是數字，最多 %d 位整數、%d 位小數", domainerr.ErrInvalidArgument, field, maxInt, maxFrac)
 }
+
+// MaxAmount bounds every amount in whole currency units, either way: a
+// price after conversion, a fee, a payment, an adjustment. Sums over an
+// order or a group buy then stay far inside int64 and bigint.
+const MaxAmount int64 = 1_000_000_000
+
+// CheckAmount rejects v when it is beyond ±MaxAmount (InvalidArgument,
+// naming what).
+func CheckAmount(what string, v int64) error {
+	if v > MaxAmount || v < -MaxAmount {
+		return fmt.Errorf("%w: %s不能超過 1,000,000,000 元", domainerr.ErrInvalidArgument, what)
+	}
+	return nil
+}

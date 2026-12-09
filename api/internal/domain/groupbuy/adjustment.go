@@ -2,6 +2,8 @@ package groupbuy
 
 import (
 	"strings"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
 )
 
 // MaxAdjustmentLabelRunes is the longest label an adjustment may have, as
@@ -21,6 +23,9 @@ func CheckAdjustment(label string, amount int64) (string, error) {
 	}
 	if amount == 0 {
 		return "", invalid("加減項的金額不能是 0")
+	}
+	if err := money.CheckAmount("加減項的金額", amount); err != nil {
+		return "", err
 	}
 	return label, nil
 }
