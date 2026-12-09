@@ -25,6 +25,9 @@ run from `web/`.
     stack on :8000 fails before testing; add `E2E_STACK_URL=http://localhost:4200`.
   - To run `manual`/`flows` against a compose stack (any port), set both `E2E_STACK_URL` and
     `E2E_DEV_URL` to its origin; a second stack beside the default one: `../deploy/README.md`「設定」.
+  - `flows/flow-2` and `flow-3` first reset the DB by running the shell command in `E2E_SEED_RESET` from the repo
+    root (e.g. `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`);
+    unset, they fail. `playwright.config.ts` runs one worker so no test overlaps a reset.
 
 ## Conventions
 

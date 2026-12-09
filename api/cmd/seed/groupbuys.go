@@ -79,7 +79,10 @@ func seedGroupBuys(ctx context.Context, database *gorm.DB, users *seededUsers, s
 	if err := seedManager(organizer, as(users.buyers[0], user.RoleUser), database, groupBuys, accounts, open, users.buyers[0], stdout); err != nil {
 		return err
 	}
-	return seedOrders(ctx, database, users, open, stdout)
+	if err := seedOrders(ctx, database, users, open, stdout); err != nil {
+		return err
+	}
+	return seedFulfillment(ctx, database, users, open, stdout)
 }
 
 // seedManager makes user1 a manager of the open group buy through an invite,

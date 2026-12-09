@@ -40,6 +40,13 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 			"draft":      `SELECT count(*) FROM group_buys WHERE status = 'draft'`,
 			"closed":     `SELECT count(*) FROM group_buys WHERE status = 'closed'`,
 			"events":     `SELECT count(*) FROM events`,
+			"costs":      `SELECT count(*) FROM group_buy_costs`,
+			"adjust":     `SELECT count(*) FROM order_adjustments`,
+			"confirmed":  `SELECT count(*) FROM payments WHERE status = 'confirmed'`,
+			"item_rows":  `SELECT count(*) FROM order_items`,
+			"ordered":    `SELECT coalesce(sum(quantity),0) FROM order_items WHERE status = 'ordered'`,
+			"overseas":   `SELECT coalesce(sum(quantity),0) FROM order_items WHERE status = 'arrived_overseas'`,
+			"domestic":   `SELECT coalesce(sum(quantity),0) FROM order_items WHERE status = 'arrived_domestic'`,
 		} {
 			var n int64
 			require.NoError(t, db.Raw(sql).Scan(&n).Error, name)
@@ -66,9 +73,20 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	assert.Equal(t, int64(2), after1["rate_tmpl"])
 	assert.Equal(t, int64(2), after1["spec_tmpl"])
 	assert.Equal(t, int64(3), after1["orders"])
-	assert.Equal(t, int64(1), after1["payments"])
+	assert.Equal(t, int64(2), after1["payments"], "one pending, one confirmed")
 	assert.Equal(t, int64(1), after1["pending"])
 	assert.Equal(t, int64(1), after1["events"])
+	assert.Equal(t, int64(1), after1["costs"])
+	assert.Equal(t, int64(1), after1["adjust"])
+	assert.Equal(t, int64(1), after1["confirmed"])
+	assert.Equal(t, int64(5), after1["ordered"], "白巧克力 2, 香蕉蛋糕 1, 海鮮 1, 眼罩 1 wait at 下單完成")
+	assert.Equal(t, int64(2), after1["overseas"])
+	assert.Equal(t, int64(3), after1["domestic"])
+	// 合味道 海鮮 arrived short: part of it is further along than the rest.
+	var kinds int64
+	require.NoError(t, db.Raw(`SELECT count(DISTINCT i.status) FROM order_items i
+		JOIN product_specs s ON s.id = i.spec_id WHERE s.name = '海鮮'`).Scan(&kinds).Error)
+	assert.Equal(t, int64(2), kinds)
 
 	var note string
 	require.NoError(t, db.Raw(`SELECT note FROM pickup_options po JOIN group_buys g ON g.id = po.group_buy_id
@@ -97,7 +115,7 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 		WHERE o.created_at <= g.created_at`).Scan(&early).Error)
 	assert.Zero(t, early, "an order comes after its group buy")
 	var paid int64
-	require.NoError(t, db.Raw(`SELECT p.amount FROM payments p`).Scan(&paid).Error)
+	require.NoError(t, db.Raw(`SELECT p.amount FROM payments p WHERE p.status = 'pending'`).Scan(&paid).Error)
 	assert.Positive(t, paid)
 
 	var second bytes.Buffer
@@ -110,4 +128,43 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 		assert.Contains(t, out, "/auth/dev/login?name=user5&role=user")
 		assert.Contains(t, out, "BUYGO_DEV_LOGIN=true")
 	}
+}
+
+func TestSeed_ResetRefusesOutsideDevelopment(t *testing.T) {
+	for _, env := range []string{"", "production", "staging", "Development"} {
+		assert.Error(t, checkResetAllowed(env), env)
+	}
+	assert.NoError(t, checkResetAllowed("development"))
+}
+
+func TestSeed_ResetThenSeedGivesTheSameCounts(t *testing.T) {
+	db := pgtest.New(t)
+	ctx := context.Background()
+	tables := func() map[string]int64 {
+		var names []string
+		require.NoError(t, db.Raw(`SELECT tablename FROM pg_tables WHERE schemaname = current_schema()
+			AND tablename <> 'goose_db_version' ORDER BY tablename`).Scan(&names).Error)
+		c := map[string]int64{}
+		for _, n := range names {
+			var k int64
+			require.NoError(t, db.Raw(`SELECT count(*) FROM "`+n+`"`).Scan(&k).Error, n)
+			c[n] = k
+		}
+		return c
+	}
+	var out bytes.Buffer
+	require.NoError(t, run(ctx, db, "http://localhost:8080", &out))
+	first := tables()
+	require.NoError(t, resetData(db))
+	for n, k := range tables() {
+		assert.Zero(t, k, n)
+	}
+	var versions int64
+	require.NoError(t, db.Raw(`SELECT count(*) FROM goose_db_version`).Scan(&versions).Error)
+	assert.Positive(t, versions, "the migration history stays")
+	require.NoError(t, run(ctx, db, "http://localhost:8080", &out))
+	assert.Equal(t, first, tables())
+	require.NoError(t, resetData(db))
+	require.NoError(t, run(ctx, db, "http://localhost:8080", &out))
+	assert.Equal(t, first, tables(), "reset and seed twice gives the same counts")
 }

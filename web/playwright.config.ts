@@ -8,6 +8,8 @@ export default defineConfig({
   outputDir: './test-results',
   globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
+  // Flows 2 and 3 reset the database, which must not happen under another test.
+  workers: 1,
   forbidOnly: !!process.env['CI'],
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {

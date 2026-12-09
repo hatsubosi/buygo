@@ -9,11 +9,14 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +34,14 @@ import (
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	_ = godotenv.Load()
+
+	reset := flag.Bool("reset", false, "empty every data table first (only with APP_ENV=development)")
+	flag.Parse()
+	if *reset {
+		if err := checkResetAllowed(os.Getenv("APP_ENV")); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	password := os.Getenv("DB_PASSWORD")
 	if password == "" {
@@ -53,9 +64,42 @@ func main() {
 		log.Fatalf("Failed to connect: %v", err)
 	}
 	// Tables must already exist: run `go run ./cmd/migrate up` first.
+	if *reset {
+		if err := resetData(database); err != nil {
+			log.Fatalf("reset failed: %v", err)
+		}
+		fmt.Println("Emptied every data table.")
+	}
 	if err := run(context.Background(), database, siteOrigin(), os.Stdout); err != nil {
 		log.Fatalf("seed failed: %v", err)
 	}
+}
+
+// checkResetAllowed refuses -reset unless APP_ENV is development.
+func checkResetAllowed(appEnv string) error {
+	if appEnv != "development" {
+		return errors.New("seed -reset deletes all data and is only allowed with APP_ENV=development")
+	}
+	return nil
+}
+
+// resetData empties every table except goose's bookkeeping table, so the
+// schema and the migration history stay.
+func resetData(database *gorm.DB) error {
+	var tables []string
+	if err := database.Raw(`SELECT tablename FROM pg_tables
+		WHERE schemaname = current_schema() AND tablename <> 'goose_db_version'
+		ORDER BY tablename`).Scan(&tables).Error; err != nil {
+		return err
+	}
+	if len(tables) == 0 {
+		return nil
+	}
+	quoted := make([]string, len(tables))
+	for i, t := range tables {
+		quoted[i] = `"` + strings.ReplaceAll(t, `"`, `""`) + `"`
+	}
+	return database.Exec("TRUNCATE TABLE " + strings.Join(quoted, ", ") + " RESTART IDENTITY CASCADE").Error
 }
 
 // siteOrigin is where the browser reaches the site: BUYGO_SITE_ORIGIN, else
