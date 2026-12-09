@@ -1,0 +1,473 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ContactPlatform,
+  ContactSchema,
+  LifecycleStatus,
+  PaymentMethod,
+  PaymentRecordStatus,
+  PaymentSchema,
+  PaymentSummarySchema,
+  UserRefSchema,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  GroupBuySchema,
+  GroupBuySettingsSchema,
+  OrderAdjustmentSchema,
+  OrderItemSchema,
+  OrderItemStatus as S,
+  OrderSchema,
+  PickupInfoMode,
+  PickupOptionSchema,
+  PickupSchema,
+  PickupType,
+  ProductSchema,
+  ProductSpecSchema,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { ManagerService } from '../../../../core/manager/manager.service';
+import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { AdjustOrderPageComponent } from './adjust-order-page.component';
+
+const GB = create(GroupBuySchema, {
+  id: 'g1',
+  effectiveStatus: LifecycleStatus.CLOSED,
+  settings: create(GroupBuySettingsSchema, {
+    noticeText: '請先閱讀',
+    pickupOptions: [
+      create(PickupOptionSchema, { type: PickupType.SELF, note: '面交' }),
+      create(PickupOptionSchema, {
+        type: PickupType.STORE,
+        infoMode: PickupInfoMode.EXTERNAL_LINK,
+        externalUrl: 'https://store.example/all',
+      }),
+    ],
+  }),
+});
+
+const PRODUCTS = [
+  create(ProductSchema, {
+    id: 'p1',
+    name: '白色戀人',
+    specs: [create(ProductSpecSchema, { id: 'c', isDefault: true, priceFinal: 320n })],
+  }),
+  create(ProductSchema, {
+    id: 'p2',
+    name: 'HEATTECH',
+    specs: [
+      create(ProductSpecSchema, { id: 'm', name: '黑 M', priceFinal: 390n, perPersonLimit: 2 }),
+    ],
+  }),
+];
+
+const item = (id: string, specId: string, quantity: number, status: S) =>
+  create(OrderItemSchema, {
+    id,
+    specId,
+    quantity,
+    status,
+    unitPrice: 320n,
+    productName: specId === 'c' ? '白色戀人' : 'HEATTECH',
+  });
+
+const pay = (id: string, status: PaymentRecordStatus, amount = 980n) =>
+  create(PaymentSchema, {
+    id,
+    method: PaymentMethod.TRANSFER,
+    accountLast5: '48213',
+    amount,
+    status,
+    paidAt: timestampFromDate(new Date('2026-11-05T13:14:00Z')),
+  });
+
+function makeOrder(extra = {}) {
+  return create(OrderSchema, {
+    id: 'o1',
+    user: create(UserRefSchema, { id: 'u1', displayName: '小明' }),
+    contact: create(ContactSchema, { platform: ContactPlatform.LINE, handle: 'ming' }),
+    pickup: create(PickupSchema, { type: PickupType.SELF }),
+    items: [
+      item('i1', 'c', 2, S.ARRIVED_DOMESTIC),
+      item('i2', 'm', 1, S.UNORDERED),
+      item('i3', 'c', 1, S.DELIVERED),
+    ],
+    adjustments: [create(OrderAdjustmentSchema, { id: 'a1', label: '包材', amount: 20n })],
+    payments: [
+      pay('p-pend', PaymentRecordStatus.PENDING),
+      pay('p-conf', PaymentRecordStatus.CONFIRMED),
+      pay('p-rej', PaymentRecordStatus.REJECTED),
+    ],
+    goodsAmount: 1350n,
+    summary: create(PaymentSummarySchema, {
+      payable: 1370n,
+      confirmedAmount: 980n,
+      difference: 390n,
+    }),
+    ...extra,
+  });
+}
+
+interface Setup {
+  orderId?: string | null;
+  order?: ReturnType<typeof makeOrder>;
+  status?: LifecycleStatus;
+}
+
+async function setup({ orderId = 'o1', order = makeOrder(), status }: Setup = {}) {
+  const gb = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
+  const reply = { order };
+  const manager = {
+    groupBuy: signal(gb),
+    getOrder: vi.fn().mockResolvedValue(reply),
+    adjustOrder: vi.fn().mockResolvedValue({ order, overLimitSpecIds: [] }),
+    failOrderItem: vi.fn().mockResolvedValue(reply),
+    setOrderPickup: vi.fn().mockResolvedValue(reply),
+    addOrderAdjustment: vi.fn().mockResolvedValue(reply),
+    updateOrderAdjustment: vi.fn().mockResolvedValue(reply),
+    deleteOrderAdjustment: vi.fn().mockResolvedValue(reply),
+    addOrderPayment: vi.fn().mockResolvedValue(reply),
+    confirmPayment: vi.fn().mockResolvedValue(reply),
+    rejectPayment: vi.fn().mockResolvedValue(reply),
+    refreshPendingPayments: vi.fn().mockResolvedValue(undefined),
+    listGroupBuyOrders: vi.fn().mockResolvedValue({ orders: [], pageInfo: { total: 0 } }),
+  };
+  const groupBuys = {
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: PRODUCTS }),
+  };
+  const favorites = { lookupUser: vi.fn() };
+  const toast = { show: vi.fn() };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: ManagerService, useValue: manager },
+      { provide: GroupBuyService, useValue: groupBuys },
+      { provide: FavoritesService, useValue: favorites },
+      { provide: UiToastService, useValue: toast },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap(orderId ? { orderId } : {}),
+            pathFromRoot: [{ paramMap: convertToParamMap({ id: 'g1' }) }],
+          },
+        },
+      },
+    ],
+  });
+  const router = TestBed.inject(Router);
+  const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  const fixture = TestBed.createComponent(AdjustOrderPageComponent);
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  await settle();
+  return { fixture, el, manager, favorites, toast, navigate, settle };
+}
+
+const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
+
+function button(root: ParentNode, label: string): HTMLButtonElement {
+  const b = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+    (x) => text(x) === label,
+  );
+  if (!b) throw new Error(`no button 「${label}」`);
+  return b;
+}
+
+function type(root: ParentNode, selector: string, value: string): void {
+  const input = root.querySelector<HTMLInputElement | HTMLSelectElement>(selector);
+  if (!input) throw new Error(`no ${selector}`);
+  input.value = value;
+  input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
+}
+
+afterEach(() => {
+  document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
+});
+
+describe('AdjustOrderPageComponent', () => {
+  it('shows ordered items with 標為失敗, the unordered ones, the amounts and payments', async () => {
+    const { el } = await setup();
+    expect(text(el.querySelector('[data-testid="order-title"]'))).toBe('調整小明的訂單');
+    expect(text(el.querySelector('.head'))).toContain('LINE・ming・自取');
+    expect(text(el.querySelector('.head'))).toContain('對方尚未同意注意事項');
+    // Delivered items cannot fail; unordered ones are in the draft, not here.
+    expect(el.querySelector('[data-item="i1"]')?.textContent).toContain('標為失敗');
+    expect(el.querySelector('[data-item="i3"]')?.textContent).not.toContain('標為失敗');
+    expect(el.querySelector('[data-item="i2"]')).toBeNull();
+    expect(text(el.querySelector('[data-spec="m"] .line__name'))).toContain('HEATTECH・黑 M');
+    expect(text(el.querySelector('[data-testid="payable"]'))).toBe('NT$1,370');
+    expect(text(el.querySelector('[data-testid="difference"]'))).toBe('NT$390');
+    // PY-07: pending → 確認/退回, confirmed → 退回, rejected → 確認.
+    const acts = (id: string) =>
+      Array.from(el.querySelectorAll(`[data-payment="${id}"] .pay__acts button`)).map(text);
+    expect(acts('p-pend')).toEqual(['確認', '退回']);
+    expect(acts('p-conf')).toEqual(['退回']);
+    expect(acts('p-rej')).toEqual(['確認']);
+  });
+
+  it('saves only changed specs as totals and leaves the unchanged contact out', async () => {
+    const { el, manager, settle } = await setup();
+    const save = el.querySelector<HTMLButtonElement>('[data-testid="save-order"]');
+    expect(save?.disabled).toBe(true);
+    // m: 1 unordered → 3; 3 is past the limit of 2, which warns but still saves.
+    const plus = el.querySelectorAll<HTMLButtonElement>('[data-spec="m"] ui-stepper button');
+    plus[plus.length - 1].click();
+    plus[plus.length - 1].click();
+    await settle();
+    expect(text(el.querySelector('[data-spec="m"]'))).toContain(
+      '每人限購 2，這次會超過（仍可儲存）',
+    );
+    save?.click();
+    await settle();
+    expect(manager.adjustOrder).toHaveBeenCalledWith({
+      groupBuyId: 'g1',
+      userId: 'u1',
+      items: [expect.objectContaining({ specId: 'm', quantity: 3 })],
+      contact: undefined,
+    });
+  });
+
+  it('sends the contact when it changed', async () => {
+    const { el, manager, settle } = await setup();
+    type(el, '[data-testid="contact-handle"]', 'ming2');
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.click();
+    await settle();
+    expect(manager.adjustOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [],
+        contact: { platform: ContactPlatform.LINE, handle: 'ming2', note: '' },
+      }),
+    );
+  });
+
+  it('adds products from 加入其他商品 to the unordered items until 儲存', async () => {
+    const { el, manager, settle } = await setup();
+    button(el, '加入其他商品').click();
+    await settle();
+    const spec = overlay().querySelector('[data-spec="c"]');
+    expect(text(spec)).toContain('已有 3');
+    const plus = spec?.querySelectorAll<HTMLButtonElement>('ui-stepper button');
+    plus?.[plus.length - 1].click();
+    await settle();
+    button(overlay(), '加入 1 件').click();
+    await settle();
+    expect(text(el.querySelector('[data-spec="c"] .line__name'))).toContain('白色戀人');
+    expect(manager.adjustOrder).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.click();
+    await settle();
+    // c: 2 arrived + 1 delivered are kept, plus 1 new = 4.
+    expect(manager.adjustOrder.mock.calls[0][0].items).toEqual([
+      expect.objectContaining({ specId: 'c', quantity: 4 }),
+    ]);
+  });
+
+  it('fails all of an item by default, or fewer', async () => {
+    const { el, manager, settle } = await setup();
+    button(el.querySelector('[data-item="i1"]') as HTMLElement, '標為失敗').click();
+    await settle();
+    expect(text(overlay())).toContain('失敗不能復原，這些數量不再算錢');
+    const confirm = button(overlay(), '標記 2 件失敗');
+    expect(confirm.classList).toContain('ui-btn--danger');
+    overlay().querySelector<HTMLButtonElement>('ui-stepper button')?.click();
+    await settle();
+    button(overlay(), '標記 1 件失敗').click();
+    await settle();
+    expect(manager.failOrderItem).toHaveBeenCalledWith('i1', 1);
+  });
+
+  it('adds a negative adjustment, then edits one with the same form', async () => {
+    const { el, manager, settle } = await setup();
+    type(el, '[data-testid="adj-label"]', '老客戶折讓');
+    type(el, '[data-testid="adj-amount"]', '-50');
+    await settle();
+    button(el, '新增').click();
+    await settle();
+    expect(manager.addOrderAdjustment).toHaveBeenCalledWith({
+      orderId: 'o1',
+      label: '老客戶折讓',
+      amount: -50n,
+    });
+    button(el.querySelector('[data-adjustment="a1"]') as HTMLElement, '編輯').click();
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('[data-testid="adj-amount"]')?.value).toBe('20');
+    type(el, '[data-testid="adj-amount"]', '30');
+    await settle();
+    button(el, '儲存修改').click();
+    await settle();
+    expect(manager.updateOrderAdjustment).toHaveBeenCalledWith('a1', '包材', 30n);
+  });
+
+  it('refuses an adjustment of 0', async () => {
+    const { el, manager, settle } = await setup();
+    type(el, '[data-testid="adj-label"]', '包材');
+    type(el, '[data-testid="adj-amount"]', '0');
+    await settle();
+    button(el, '新增').click();
+    await settle();
+    expect(text(el.querySelector('.adj-form'))).toContain('金額不能是 0');
+    expect(manager.addOrderAdjustment).not.toHaveBeenCalled();
+  });
+
+  it('asks once more before rejecting a confirmed payment, with a reason', async () => {
+    const { el, manager, settle } = await setup();
+    button(el.querySelector('[data-payment="p-conf"]') as HTMLElement, '退回').click();
+    await settle();
+    expect(text(overlay())).toContain('退回這筆付款？');
+    const reason = overlay().querySelector<HTMLTextAreaElement>('textarea');
+    if (!reason) throw new Error('no reason');
+    reason.value = '帳號對不上';
+    reason.dispatchEvent(new Event('input'));
+    button(overlay(), '退回').click();
+    await settle();
+    expect(manager.rejectPayment).toHaveBeenCalledWith('p-conf', '帳號對不上');
+    expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
+  });
+
+  it('confirms a rejected payment with its amount', async () => {
+    const { el, manager, settle } = await setup();
+    button(el.querySelector('[data-payment="p-rej"]') as HTMLElement, '確認').click();
+    await settle();
+    button(overlay(), '確認付款').click();
+    await settle();
+    expect(manager.confirmPayment).toHaveBeenCalledWith('p-rej', 980n);
+  });
+
+  it('records a refund as a negative amount', async () => {
+    const { el, manager, settle } = await setup();
+    button(el, '記一筆收款').click();
+    await settle();
+    type(overlay(), '[data-testid="pay-amount"]', '100');
+    const refund = overlay().querySelector<HTMLInputElement>('[data-testid="pay-refund"]');
+    refund?.click();
+    await settle();
+    button(overlay(), '記下退款').click();
+    await settle();
+    expect(manager.addOrderPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'o1',
+        payment: expect.objectContaining({ method: PaymentMethod.CASH, amount: -100n }),
+      }),
+    );
+  });
+
+  it('sends an empty individual store link to clear it', async () => {
+    const order = makeOrder({
+      pickup: create(PickupSchema, { type: PickupType.STORE }),
+      pickupExternalUrl: 'https://store.example/ming',
+    });
+    const { el, manager, settle } = await setup({ order });
+    button(el, '改取貨方式').click();
+    await settle();
+    const url = overlay().querySelector<HTMLInputElement>('[data-testid="pickup-url"]');
+    expect(url?.value).toBe('https://store.example/ming');
+    type(overlay(), '[data-testid="pickup-url"]', '');
+    await settle();
+    button(
+      overlay().querySelector('ui-dialog-frame [uiDialogFooter], .ui-dialog__footer') ?? overlay(),
+      '改取貨方式',
+    ).click();
+    await settle();
+    expect(manager.setOrderPickup).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: 'o1', pickupExternalUrl: '' }),
+    );
+  });
+
+  it('only shows the order when the group buy is archived', async () => {
+    const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
+    expect(text(el)).toContain('團購已封存，訂單只能查看。');
+    expect(button(el, '加入其他商品').disabled).toBe(true);
+    expect(button(el, '記一筆收款').disabled).toBe(true);
+    expect(el.querySelector('[data-item="i1"]')?.textContent).not.toContain('標為失敗');
+    expect(el.querySelector('.adj-form')).toBeNull();
+  });
+
+  describe('/orders/new', () => {
+    it('opens the order of someone who already has one', async () => {
+      const { el, manager, favorites, toast, navigate, settle } = await setup({ orderId: null });
+      expect(text(el)).toContain('請對方在個人頁複製使用者 ID 給你');
+      favorites.lookupUser.mockResolvedValue(
+        create(UserRefSchema, { id: 'u1', displayName: '小明' }),
+      );
+      // The order is on the second page.
+      manager.listGroupBuyOrders
+        .mockResolvedValueOnce({
+          orders: [makeOrder({ id: 'x', user: { id: 'u9' } })],
+          pageInfo: { total: 2 },
+        })
+        .mockResolvedValueOnce({ orders: [makeOrder()], pageInfo: { total: 2 } });
+      type(el, '[data-testid="lookup-id"]', ' U1 ');
+      button(el, '查詢').click();
+      await settle();
+      expect(favorites.lookupUser).toHaveBeenCalledWith('u1');
+      expect(manager.listGroupBuyOrders).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ query: '', page: { limit: 100, offset: 100 } }),
+      );
+      expect(toast.show).toHaveBeenCalledWith('他已經有訂單，已幫你打開');
+      expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'o1'], {
+        replaceUrl: true,
+      });
+    });
+
+    it('creates an order for someone without one, with the contact required', async () => {
+      const { el, manager, favorites, navigate, settle } = await setup({ orderId: null });
+      favorites.lookupUser.mockResolvedValue(
+        create(UserRefSchema, {
+          id: 'u2',
+          displayName: '阿華',
+          avatarUrl: 'https://img.example/a.png',
+        }),
+      );
+      type(el, '[data-testid="lookup-id"]', 'u2');
+      button(el, '查詢').click();
+      await settle();
+      expect(text(el.querySelector('[data-testid="order-title"]'))).toBe('替阿華建單');
+      expect(el.querySelector('img.avatar')?.getAttribute('src')).toBe('https://img.example/a.png');
+      expect(text(el.querySelector('.head'))).toContain('對方尚未同意注意事項');
+      const save = el.querySelector<HTMLButtonElement>('[data-testid="save-order"]');
+      save?.click();
+      await settle();
+      expect(manager.adjustOrder).not.toHaveBeenCalled();
+      expect(text(el)).toContain('請先填好聯絡方式');
+      type(el, '[data-testid="contact-platform"]', '1: 1');
+      type(el, '[data-testid="contact-handle"]', 'hua');
+      manager.adjustOrder.mockResolvedValue({
+        order: makeOrder({ id: 'o9' }),
+        overLimitSpecIds: [],
+      });
+      await settle();
+      save?.click();
+      await settle();
+      expect(manager.adjustOrder).toHaveBeenCalledWith({
+        groupBuyId: 'g1',
+        userId: 'u2',
+        items: [],
+        contact: { platform: ContactPlatform.LINE, handle: 'hua', note: '' },
+      });
+      expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'o9'], {
+        replaceUrl: true,
+      });
+    });
+
+    it('says when the user ID is not found', async () => {
+      const { el, favorites, settle } = await setup({ orderId: null });
+      favorites.lookupUser.mockResolvedValue(undefined);
+      type(el, '[data-testid="lookup-id"]', 'nobody');
+      button(el, '查詢').click();
+      await settle();
+      expect(text(el)).toContain('找不到這位使用者，請確認 ID 是否完整');
+    });
+  });
+});

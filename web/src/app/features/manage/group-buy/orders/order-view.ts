@@ -1,0 +1,273 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
+import {
+  ContactPlatform,
+  type Payment,
+  PaymentRecordStatus,
+  PaymentStatus,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  type GroupBuy,
+  type Order,
+  type OrderItem,
+  OrderFilter,
+  OrderItemStatus,
+  PickupType,
+  type Product,
+  DesiredQuantitySchema,
+  type DesiredQuantity,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { formatTwd } from '../../../../core/groupbuy/money-format';
+import type { ContactDraft } from '../../../../core/groupbuy/order-draft';
+import type { UiTagTone } from '../../../../shared/ui/tag/tag';
+import { isExternalStore, optionOf, PICKUP_LABELS } from '../../../groupbuy/checkout';
+import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
+import { ITEM_STATUS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
+import { ALL_STATUSES } from '../progress/progress.store';
+
+/**
+ * Pure helpers of 訂單 and 調整訂單 (stage-4 4-10). Every amount comes from
+ * the server's Order; only piece counts are added up here.
+ */
+
+/** The filter chips, in order; 「全部」 is key 0 of filter_counts. */
+export const FILTERS: { filter: OrderFilter; label: string }[] = [
+  { filter: OrderFilter.UNSPECIFIED, label: '全部' },
+  { filter: OrderFilter.DELIVERABLE, label: '有貨可出' },
+  { filter: OrderFilter.NOT_FULLY_PAID, label: '未付清' },
+  { filter: OrderFilter.NO_PICKUP_CHOSEN, label: '還沒選取貨方式' },
+  { filter: OrderFilter.STORE_SYSTEM_PENDING, label: '待填超商資料' },
+];
+
+/** 「國內抵達 2・海外抵達 1」: pieces per status in status order, failures included. */
+export function progressText(items: readonly OrderItem[]): string {
+  return ALL_STATUSES.map((status) => ({
+    status,
+    n: items.filter((i) => i.status === status).reduce((t, i) => t + i.quantity, 0),
+  }))
+    .filter((x) => x.n > 0)
+    .map((x) => `${ITEM_STATUS[x.status].label} ${x.n}`)
+    .join('・');
+}
+
+/** 出貨 needs an item that arrived in Taiwan. */
+export function canDeliver(order: Order): boolean {
+  return order.items.some((i) => i.status === OrderItemStatus.ARRIVED_DOMESTIC);
+}
+
+export interface PaymentCell {
+  label: string;
+  tone: UiTagTone;
+  /** 應補 NT$85 / 溢付 NT$60; empty when settled or nothing paid. */
+  amount: string;
+  /** 有 1 筆 NT$860 待確認; empty when nothing waits. */
+  pending: string;
+}
+
+export function paymentCell(order: Order): PaymentCell {
+  const s = order.summary;
+  const status = s?.status ?? PaymentStatus.UNPAID;
+  const view = PAYMENT_STATUS[status] ?? PAYMENT_STATUS[PaymentStatus.UNPAID];
+  const diff = s?.difference ?? 0n;
+  let amount = '';
+  if (status === PaymentStatus.PARTIAL && diff > 0n) amount = `應補 ${formatTwd(diff)}`;
+  if (status === PaymentStatus.OVERPAID && diff < 0n) amount = formatTwd(-diff);
+  const waiting = order.payments.filter((p) => p.status === PaymentRecordStatus.PENDING).length;
+  const pending = waiting > 0 && s ? `有 ${waiting} 筆 ${formatTwd(s.pendingAmount)} 待確認` : '';
+  return { label: view.label, tone: view.tone, amount, pending };
+}
+
+export interface PickupCell {
+  text: string;
+  /** The chosen option's note (pickup_note), shown smaller. */
+  note: string;
+  warn: boolean;
+}
+
+export function pickupCell(gb: GroupBuy | null, order: Order): PickupCell {
+  const type = order.pickup?.type ?? PickupType.UNSPECIFIED;
+  if (type === PickupType.UNSPECIFIED) return { text: '還沒選取貨方式', note: '', warn: true };
+  const label = PICKUP_LABELS[type] ?? '';
+  if (
+    type === PickupType.STORE &&
+    gb &&
+    isExternalStore(optionOf(gb, type)) &&
+    !order.pickupExternalDoneAt
+  ) {
+    return { text: `${label}・待填超商資料`, note: order.pickupNote, warn: true };
+  }
+  return { text: label, note: order.pickupNote, warn: false };
+}
+
+/** Items past unordered (failed and delivered included), shown with 標為失敗. */
+export function orderedItems(order: Order | null): OrderItem[] {
+  return (order?.items ?? []).filter((i) => i.status !== OrderItemStatus.UNORDERED);
+}
+
+/** Whether 標為失敗 applies: not delivered and not failed already. */
+export function canFail(item: OrderItem): boolean {
+  return item.status !== OrderItemStatus.DELIVERED && item.status !== OrderItemStatus.FAILED;
+}
+
+/** Unordered pieces per spec: what the manager may still change. */
+export function unorderedBySpec(order: Order | null): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const i of order?.items ?? []) {
+    if (i.status === OrderItemStatus.UNORDERED)
+      out.set(i.specId, (out.get(i.specId) ?? 0) + i.quantity);
+  }
+  return out;
+}
+
+/** Non-failed pieces per spec that are past unordered (they stay as they are). */
+export function lockedBySpec(order: Order | null): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const i of order?.items ?? []) {
+    if (i.status === OrderItemStatus.UNORDERED || i.status === OrderItemStatus.FAILED) continue;
+    out.set(i.specId, (out.get(i.specId) ?? 0) + i.quantity);
+  }
+  return out;
+}
+
+/**
+ * The AdjustOrder items: for each spec whose unordered quantity changed, the
+ * desired non-failed total (locked + unordered, A-3). Unchanged specs are left
+ * out, which the server reads as "keep".
+ */
+export function desiredItems(
+  order: Order | null,
+  draft: ReadonlyMap<string, number>,
+): DesiredQuantity[] {
+  const before = unorderedBySpec(order);
+  const locked = lockedBySpec(order);
+  const specs = new Set([...before.keys(), ...draft.keys()]);
+  return [...specs]
+    .filter((id) => (draft.get(id) ?? 0) !== (before.get(id) ?? 0))
+    .sort()
+    .map((specId) =>
+      create(DesiredQuantitySchema, {
+        specId,
+        quantity: (locked.get(specId) ?? 0) + (draft.get(specId) ?? 0),
+      }),
+    );
+}
+
+export interface SpecInfo {
+  productName: string;
+  specName: string;
+  /** Unset under whole-order pricing. */
+  price?: bigint;
+  perPersonLimit?: number;
+}
+
+/** Spec ID → names, price and limit, from GetGroupBuy's products. */
+export function specIndex(products: readonly Product[]): Map<string, SpecInfo> {
+  const out = new Map<string, SpecInfo>();
+  for (const p of products) {
+    for (const s of p.specs) {
+      out.set(s.id, {
+        productName: p.name,
+        specName: s.isDefault ? '' : s.name,
+        price: s.priceFinal,
+        perPersonLimit: s.perPersonLimit,
+      });
+    }
+  }
+  return out;
+}
+
+/** 「每人限購 2，這次會超過」 when locked + unordered passes the limit; allowed for managers (A-3). */
+export function overLimitText(info: SpecInfo | undefined, total: number): string {
+  const limit = info?.perPersonLimit;
+  return limit !== undefined && total > limit ? `每人限購 ${limit}，這次會超過（仍可儲存）` : '';
+}
+
+/** 「HEATTECH・黑 M」, or the product alone. */
+export function specLabel(info: SpecInfo | undefined, fallback = ''): string {
+  if (!info) return fallback;
+  return info.specName ? `${info.productName}・${info.specName}` : info.productName;
+}
+
+/** Whether the contact differs from the order's (only then is `contact` sent, A-3 point 6). */
+export function contactChanged(order: Order | null, c: ContactDraft): boolean {
+  const cur = order?.contact;
+  if (!cur) return true;
+  return (
+    cur.platform !== c.platform || cur.handle !== c.handle.trim() || cur.note !== c.note.trim()
+  );
+}
+
+/** The order's contact as a draft, or empty for a new order. */
+export function contactDraft(order: Order | null): ContactDraft {
+  const c = order?.contact;
+  return c
+    ? { platform: c.platform, handle: c.handle, note: c.note }
+    : { platform: ContactPlatform.UNSPECIFIED, handle: '', note: '' };
+}
+
+export interface PaymentRow {
+  payment: Payment;
+  /** 「轉帳 NT$980」, a refund as 「退款 NT$100」. */
+  title: string;
+  /** 「2026/11/05 21:14・後五碼 48213・成員回報」 */
+  detail: string;
+  status: { label: string; tone: UiTagTone };
+  canConfirm: boolean;
+  canReject: boolean;
+}
+
+const RECORD_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
+  [PaymentRecordStatus.PENDING]: { label: '待確認', tone: 'warn' },
+  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'selected' },
+  [PaymentRecordStatus.REJECTED]: { label: '已退回', tone: 'danger' },
+};
+
+/** Payment records, newest first, with what each may still become (PY-07). */
+export function paymentRows(order: Order | null): PaymentRow[] {
+  return [...(order?.payments ?? [])]
+    .sort((a, b) => Number((b.paidAt?.seconds ?? 0n) - (a.paidAt?.seconds ?? 0n)))
+    .map((p) => {
+      const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
+      const title =
+        p.amount < 0n
+          ? `退款 ${formatTwd(-p.amount)}（${method}）`
+          : `${method} ${formatTwd(p.amount)}`;
+      const detail = [
+        p.paidAt ? formatTaipeiDateTime(timestampDate(p.paidAt)) : '',
+        p.accountLast5 ? `後五碼 ${p.accountLast5}` : '',
+        p.recordedByManager ? '主辦人記錄' : '成員回報',
+      ]
+        .filter(Boolean)
+        .join('・');
+      return {
+        payment: p,
+        title,
+        detail,
+        status: RECORD_STATUS[p.status] ?? RECORD_STATUS[PaymentRecordStatus.PENDING],
+        canConfirm: p.status !== PaymentRecordStatus.CONFIRMED,
+        canReject: p.status !== PaymentRecordStatus.REJECTED,
+      };
+    });
+}
+
+/** The longest adjustment label (schema: 1–100). */
+export const MAX_LABEL = 100;
+/** The largest money amount, either sign. */
+export const MAX_AMOUNT = 1_000_000_000n;
+
+/** What is wrong with an adjustment; empty when it can be sent. Negative amounts are discounts. */
+export function adjustmentErrors(
+  label: string,
+  amount: string,
+): { label?: string; amount?: string } {
+  const out: { label?: string; amount?: string } = {};
+  const l = label.trim();
+  if (!l) out.label = '請填寫說明';
+  else if ([...l].length > MAX_LABEL) out.label = `說明最多 ${MAX_LABEL} 個字`;
+  const a = amount.trim().replace(/,/g, '');
+  if (!a) out.amount = '請填寫金額';
+  else if (!/^-?\d+$/.test(a)) out.amount = '金額要是整數，折讓填負數';
+  else if (BigInt(a) === 0n) out.amount = '金額不能是 0';
+  else if ((BigInt(a) < 0n ? -BigInt(a) : BigInt(a)) > MAX_AMOUNT) out.amount = '金額太大了';
+  return out;
+}

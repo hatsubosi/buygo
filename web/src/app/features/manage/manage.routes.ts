@@ -60,8 +60,28 @@ export const MANAGER_ROUTES: Routes = [
             (m) => m.ProgressBatchComponent,
           ),
       },
-      // The rest of stage 4 fills these in (4-10 to 4-12).
-      ...['orders', 'orders/:orderId', 'payments', 'costs'].map((path) => ({
+      {
+        path: 'orders',
+        loadComponent: () =>
+          import('./group-buy/orders/orders-page.component').then((m) => m.OrdersPageComponent),
+      },
+      // Before orders/:orderId, so 「new」 is not read as an order ID.
+      {
+        path: 'orders/new',
+        loadComponent: () =>
+          import('./group-buy/orders/adjust-order-page.component').then(
+            (m) => m.AdjustOrderPageComponent,
+          ),
+      },
+      {
+        path: 'orders/:orderId',
+        loadComponent: () =>
+          import('./group-buy/orders/adjust-order-page.component').then(
+            (m) => m.AdjustOrderPageComponent,
+          ),
+      },
+      // The rest of stage 4 fills these in (4-11 and 4-12).
+      ...['orders/:orderId/deliver', 'payments', 'costs'].map((path) => ({
         path,
         loadComponent: () =>
           import('../rebuilding/rebuilding.component').then((m) => m.RebuildingComponent),

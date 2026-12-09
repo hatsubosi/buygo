@@ -1,0 +1,586 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Code, ConnectError } from '@connectrpc/connect';
+import {
+  ContactPlatform,
+  LifecycleStatus,
+  type UserRef,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  type GroupBuy,
+  type Order,
+  type OrderAdjustment,
+  type OrderItem,
+  PricingMode,
+  type Product,
+} from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { formatTwd } from '../../../../core/groupbuy/money-format';
+import { contactInit } from '../../../../core/groupbuy/order-draft';
+import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
+import { ManagerService } from '../../../../core/manager/manager.service';
+import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiButton } from '../../../../shared/ui/button/button';
+import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiField, UiInput } from '../../../../shared/ui/field/field';
+import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
+import { UiStepper } from '../../../../shared/ui/stepper/stepper';
+import { UiTag } from '../../../../shared/ui/tag/tag';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import {
+  CONTACT_PLATFORMS,
+  contactErrors,
+  platformLabel,
+  type ContactField,
+} from '../../../groupbuy/checkout';
+import { amountRows, balance, ITEM_STATUS } from '../../../groupbuy/my-order';
+import { groupBuyIdOf } from '../progress/group-buy-id';
+import { AddProductsDialogComponent, type AddProductsData } from './add-products-dialog';
+import { FailItemDialogComponent, type FailItemData } from './fail-item-dialog';
+import {
+  adjustmentErrors,
+  canFail,
+  contactChanged,
+  contactDraft,
+  desiredItems,
+  lockedBySpec,
+  orderedItems,
+  overLimitText,
+  paymentRows,
+  pickupCell,
+  specIndex,
+  specLabel,
+  unorderedBySpec,
+  type PaymentRow,
+} from './order-view';
+import {
+  PaymentDecisionDialogComponent,
+  type PaymentDecisionData,
+} from './payment-decision-dialog';
+import { PickupDialogComponent, type PickupDialogData } from './pickup-dialog';
+import { RecordPaymentDialogComponent, type RecordPaymentData } from './record-payment-dialog';
+
+/** Orders read per page while looking for someone's order. */
+const LOOKUP_PAGE = 100;
+
+/**
+ * /manage/g/:id/orders/:orderId and /orders/new (canvas `AdjustOrder`):
+ * the manager's view of one member's order. Ordered items stay as they are
+ * (only 標為失敗); unordered pieces, the contact and new products are saved
+ * together with AdjustOrder; the pickup, adjustments and payments save on
+ * their own. On /new, a user ID is looked up first; someone who already has
+ * an order is sent to it.
+ */
+@Component({
+  selector: 'app-adjust-order-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    UiButton,
+    UiField,
+    UiIcon,
+    UiInput,
+    UiLoadError,
+    UiNotFound,
+    UiSkeleton,
+    UiStepper,
+    UiTag,
+  ],
+  templateUrl: './adjust-order-page.component.html',
+  styleUrl: './adjust-order-page.component.css',
+})
+export class AdjustOrderPageComponent implements OnInit {
+  private readonly manager = inject(ManagerService);
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly favorites = inject(FavoritesService);
+  private readonly dialog = inject(UiDialog);
+  private readonly toast = inject(UiToastService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly id = groupBuyIdOf(this.route);
+  private readonly orderId = this.route.snapshot.paramMap.get('orderId');
+  /** /orders/new: no order until the user is looked up and the first save. */
+  protected readonly isNew = !this.orderId;
+  protected readonly platforms = CONTACT_PLATFORMS;
+
+  protected readonly loading = signal(true);
+  protected readonly loadFailed = signal<{ reason: string } | null>(null);
+  protected readonly notFound = signal(false);
+  protected readonly groupBuy = signal<GroupBuy | null>(null);
+  protected readonly products = signal<readonly Product[]>([]);
+  protected readonly order = signal<Order | null>(null);
+  /** The member: the order's user, or the one looked up on /new. */
+  protected readonly user = signal<UserRef | null>(null);
+
+  // --- /new: looking someone up. ---
+  protected readonly userIdControl = new FormControl('', { nonNullable: true });
+  protected readonly looking = signal(false);
+  protected readonly lookupError = signal('');
+
+  // --- The AdjustOrder draft. ---
+  /** Unordered pieces per spec as they will be saved. */
+  protected readonly draft = signal<ReadonlyMap<string, number>>(new Map());
+  protected readonly contactForm = new FormGroup({
+    platform: new FormControl(ContactPlatform.UNSPECIFIED, { nonNullable: true }),
+    handle: new FormControl('', { nonNullable: true }),
+    note: new FormControl('', { nonNullable: true }),
+  });
+  private readonly contactValue = toSignal(this.contactForm.valueChanges, {
+    initialValue: this.contactForm.getRawValue(),
+  });
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal('');
+  private readonly saveTried = signal(false);
+  /** Specs past the per-person limit after the last save. */
+  protected readonly overLimitNote = signal('');
+
+  // --- Adjustments. ---
+  protected readonly adjustmentForm = new FormGroup({
+    label: new FormControl('', { nonNullable: true }),
+    amount: new FormControl('', { nonNullable: true }),
+  });
+  private readonly adjustmentValue = toSignal(this.adjustmentForm.valueChanges, {
+    initialValue: this.adjustmentForm.getRawValue(),
+  });
+  /** The adjustment being edited in the form; null adds a new one. */
+  protected readonly editing = signal<OrderAdjustment | null>(null);
+  protected readonly adjustmentTried = signal(false);
+  protected readonly adjustmentSaving = signal(false);
+  protected readonly adjustmentError = signal('');
+
+  protected readonly archived = computed(
+    () => this.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
+  );
+  private readonly index = computed(() => specIndex(this.products()));
+  private readonly showPrice = computed(
+    () => this.groupBuy()?.settings?.pricingMode !== PricingMode.WHOLE_ORDER,
+  );
+  /** The adjust screen shows once there is an order, or someone looked up on /new. */
+  protected readonly ready = computed(() => !!this.order() || (this.isNew && !!this.user()));
+
+  protected readonly title = computed(() => `調整${this.user()?.displayName ?? ''}的訂單`);
+  /** 「LINE・ming・自取」 under the title. */
+  protected readonly headLine = computed(() => {
+    const c = this.order()?.contact;
+    return [c ? `${platformLabel(c.platform)}・${c.handle}` : '', this.pickup()?.text ?? '']
+      .filter(Boolean)
+      .join('・');
+  });
+  protected readonly pickup = computed(() => {
+    const o = this.order();
+    return o ? pickupCell(this.groupBuy(), o) : null;
+  });
+  protected readonly noNotice = computed(
+    () => !!this.groupBuy()?.settings?.noticeText.trim() && !this.order()?.noticeAgreedAt,
+  );
+
+  protected readonly orderedRows = computed(() =>
+    orderedItems(this.order()).map((item) => ({
+      item,
+      name: this.itemName(item),
+      price: this.showPrice() && item.unitPrice !== undefined ? formatTwd(item.unitPrice) : '',
+      status: ITEM_STATUS[item.status],
+      canFail: canFail(item) && !this.archived(),
+    })),
+  );
+
+  protected readonly unorderedRows = computed(() => {
+    const before = unorderedBySpec(this.order());
+    const locked = lockedBySpec(this.order());
+    const draft = this.draft();
+    const specs = [...new Set([...before.keys(), ...draft.keys()])];
+    return specs.map((specId) => {
+      const info = this.index().get(specId);
+      const quantity = draft.get(specId) ?? 0;
+      const was = before.get(specId) ?? 0;
+      return {
+        specId,
+        name: specLabel(info, this.nameFromOrder(specId)),
+        price: this.showPrice() && info?.price !== undefined ? formatTwd(info.price) : '',
+        quantity,
+        changed: quantity !== was,
+        warning: overLimitText(info, (locked.get(specId) ?? 0) + quantity),
+      };
+    });
+  });
+
+  private readonly changes = computed(() => desiredItems(this.order(), this.draft()));
+  private readonly contactErrors = computed(() => {
+    this.contactValue();
+    return contactErrors(this.contactForm.getRawValue());
+  });
+  private readonly contactDirty = computed(() => {
+    this.contactValue();
+    return !!this.order() && contactChanged(this.order(), this.contactForm.getRawValue());
+  });
+  /** Something to save: a quantity, the contact, or a new order at all. */
+  protected readonly dirty = computed(
+    () => this.isNew || this.changes().length > 0 || this.contactDirty(),
+  );
+
+  protected readonly amounts = computed(() => {
+    const o = this.order();
+    return o ? amountRows(o) : [];
+  });
+  protected readonly balance = computed(() => {
+    const o = this.order();
+    return o ? balance(o) : null;
+  });
+  protected readonly payments = computed(() => paymentRows(this.order()));
+  private readonly adjustmentErrs = computed(() => {
+    const v = this.adjustmentValue();
+    return adjustmentErrors(v.label ?? '', v.amount ?? '');
+  });
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  protected contactError(field: ContactField): string {
+    return this.saveTried() ? (this.contactErrors()[field] ?? '') : '';
+  }
+
+  protected adjustmentErrorOf(field: 'label' | 'amount'): string {
+    return this.adjustmentTried() ? (this.adjustmentErrs()[field] ?? '') : '';
+  }
+
+  /** Reads the group buy (for its products) and, unless on /new, the order. */
+  async load(): Promise<void> {
+    this.loading.set(!this.groupBuy());
+    this.loadFailed.set(null);
+    try {
+      const [gb, order] = await Promise.all([
+        this.groupBuys.getGroupBuy(this.id),
+        this.orderId ? this.manager.getOrder(this.orderId) : Promise.resolve(undefined),
+      ]);
+      this.groupBuy.set(gb.groupBuy ?? null);
+      this.products.set(gb.products);
+      if (order) this.take(order.order ?? null, true);
+    } catch (err) {
+      if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
+      else this.loadFailed.set({ reason: rpcErrorText(err) });
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** Shows an order the server sent; `reset` also starts the draft from it. */
+  private take(order: Order | null, reset: boolean): void {
+    this.order.set(order);
+    if (order?.user) this.user.set(order.user);
+    if (reset) {
+      this.draft.set(unorderedBySpec(order));
+      this.contactForm.reset(contactDraft(order));
+      this.saveTried.set(false);
+    }
+  }
+
+  private itemName(item: OrderItem): string {
+    return specLabel(
+      this.index().get(item.specId),
+      item.specName ? `${item.productName}・${item.specName}` : item.productName,
+    );
+  }
+
+  private nameFromOrder(specId: string): string {
+    const item = this.order()?.items.find((i) => i.specId === specId);
+    return item ? this.itemName(item) : specId;
+  }
+
+  // --- /new ---
+
+  protected async lookup(event?: Event): Promise<void> {
+    event?.preventDefault();
+    const userId = this.userIdControl.value.trim().toLowerCase();
+    if (!userId) {
+      this.lookupError.set('請貼上使用者 ID');
+      return;
+    }
+    if (this.looking()) return;
+    this.lookupError.set('');
+    this.looking.set(true);
+    try {
+      const user = await this.favorites.lookupUser(userId);
+      if (!user) throw new ConnectError('', Code.NotFound);
+      const existing = await this.findOrder(user.id);
+      if (existing) {
+        this.toast.show('他已經有訂單，已幫你打開');
+        await this.router.navigate(['/manage/g', this.id, 'orders', existing.id], {
+          replaceUrl: true,
+        });
+        return;
+      }
+      this.user.set(user);
+      this.draft.set(new Map());
+      this.contactForm.reset(contactDraft(null));
+    } catch (err) {
+      this.lookupError.set(
+        rpcErrorText(err, {
+          [Code.NotFound]: '找不到這位使用者，請確認 ID 是否完整',
+          [Code.InvalidArgument]: '找不到這位使用者，請確認 ID 是否完整',
+        }),
+      );
+    } finally {
+      this.looking.set(false);
+    }
+  }
+
+  /** Reads every order of the group buy, looking for this user's. */
+  private async findOrder(userId: string): Promise<Order | undefined> {
+    for (let offset = 0; ; offset += LOOKUP_PAGE) {
+      const res = await this.manager.listGroupBuyOrders({
+        groupBuyId: this.id,
+        query: '',
+        page: { limit: LOOKUP_PAGE, offset },
+      });
+      const hit = res.orders.find((o) => o.user?.id === userId);
+      if (hit) return hit;
+      const total = res.pageInfo?.total ?? 0;
+      if (res.orders.length === 0 || offset + res.orders.length >= total) return undefined;
+    }
+  }
+
+  protected restartLookup(): void {
+    this.user.set(null);
+    this.saveError.set('');
+  }
+
+  // --- The draft ---
+
+  protected setQuantity(specId: string, quantity: number): void {
+    this.draft.update((d) => new Map(d).set(specId, Math.max(0, Math.trunc(quantity) || 0)));
+  }
+
+  protected openAddProducts(): void {
+    const held = lockedBySpec(this.order());
+    for (const [specId, n] of this.draft()) held.set(specId, (held.get(specId) ?? 0) + n);
+    const data: AddProductsData = {
+      products: this.products(),
+      held,
+      showPrice: this.showPrice(),
+    };
+    const ref = this.dialog.open<
+      AddProductsDialogComponent,
+      AddProductsData,
+      ReadonlyMap<string, number>
+    >(AddProductsDialogComponent, {
+      data,
+      sheetOnPhone: true,
+    });
+    ref.closed.subscribe((added) => {
+      if (!added || added.size === 0) return;
+      this.draft.update((d) => {
+        const next = new Map(d);
+        for (const [specId, n] of added) next.set(specId, (next.get(specId) ?? 0) + n);
+        return next;
+      });
+    });
+  }
+
+  protected discard(): void {
+    this.take(this.order(), true);
+    this.saveError.set('');
+  }
+
+  protected async save(): Promise<void> {
+    if (this.saving() || this.archived()) return;
+    const user = this.user();
+    if (!user) return;
+    this.saveTried.set(true);
+    this.saveError.set('');
+    const sendContact = this.isNew || this.contactDirty();
+    if (sendContact && Object.keys(this.contactErrors()).length > 0) {
+      this.saveError.set('請先填好聯絡方式');
+      return;
+    }
+    this.saving.set(true);
+    try {
+      const res = await this.manager.adjustOrder({
+        groupBuyId: this.id,
+        userId: user.id,
+        items: this.changes(),
+        contact: sendContact ? contactInit(this.contactForm.getRawValue()) : undefined,
+      });
+      const over = res.overLimitSpecIds.map((id) => specLabel(this.index().get(id), id));
+      this.overLimitNote.set(over.length ? `已超過每人限購：${over.join('、')}` : '');
+      if (this.isNew && res.order) {
+        this.toast.show('已建立訂單');
+        await this.router.navigate(['/manage/g', this.id, 'orders', res.order.id], {
+          replaceUrl: true,
+        });
+        return;
+      }
+      this.take(res.order ?? null, true);
+      this.toast.show('已儲存');
+    } catch (err) {
+      this.saveError.set(this.errorText(err));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  // --- One-off changes, each saved on its own ---
+
+  protected openFail(item: OrderItem): void {
+    const data: FailItemData = {
+      label: `${this.itemName(item)} ×${item.quantity}`,
+      max: item.quantity,
+      run: async (quantity) => {
+        const res = await this.say(this.manager.failOrderItem(item.id, quantity));
+        this.take(res.order ?? null, false);
+      },
+    };
+    this.dialog.open(FailItemDialogComponent, { data });
+  }
+
+  protected openPickup(): void {
+    const gb = this.groupBuy();
+    const order = this.order();
+    if (!gb || !order) return;
+    const data: PickupDialogData = {
+      groupBuy: gb,
+      order,
+      run: async (change) => {
+        const res = await this.say(
+          this.manager.setOrderPickup({
+            orderId: order.id,
+            pickup: change.pickup,
+            pickupExternalUrl: change.externalUrl,
+          }),
+        );
+        this.take(res.order ?? null, false);
+      },
+    };
+    this.dialog.open(PickupDialogComponent, { data, sheetOnPhone: true });
+  }
+
+  protected editAdjustment(a: OrderAdjustment): void {
+    this.editing.set(a);
+    this.adjustmentTried.set(false);
+    this.adjustmentError.set('');
+    this.adjustmentForm.setValue({ label: a.label, amount: a.amount.toString() });
+  }
+
+  protected cancelAdjustment(): void {
+    this.editing.set(null);
+    this.adjustmentTried.set(false);
+    this.adjustmentError.set('');
+    this.adjustmentForm.reset();
+  }
+
+  protected async saveAdjustment(): Promise<void> {
+    const order = this.order();
+    if (!order || this.adjustmentSaving()) return;
+    this.adjustmentTried.set(true);
+    if (Object.keys(this.adjustmentErrs()).length > 0) return;
+    const label = this.adjustmentForm.getRawValue().label.trim();
+    const amount = BigInt(this.adjustmentForm.getRawValue().amount.trim().replace(/,/g, ''));
+    const editing = this.editing();
+    this.adjustmentError.set('');
+    this.adjustmentSaving.set(true);
+    try {
+      const res = editing
+        ? await this.manager.updateOrderAdjustment(editing.id, label, amount)
+        : await this.manager.addOrderAdjustment({ orderId: order.id, label, amount });
+      this.take(res.order ?? null, false);
+      this.cancelAdjustment();
+    } catch (err) {
+      this.adjustmentError.set(this.errorText(err));
+    } finally {
+      this.adjustmentSaving.set(false);
+    }
+  }
+
+  protected deleteAdjustment(a: OrderAdjustment): void {
+    this.dialog.open(UiConfirmDialog, {
+      data: {
+        title: '刪除這個加減項？',
+        body: `「${a.label}」${formatTwd(a.amount)} 會從應付金額拿掉。`,
+        action: '刪除',
+        run: async () => {
+          const res = await this.say(this.manager.deleteOrderAdjustment(a.id));
+          if (this.editing()?.id === a.id) this.cancelAdjustment();
+          this.take(res.order ?? null, false);
+        },
+      },
+    });
+  }
+
+  protected adjustmentAmount(a: OrderAdjustment): string {
+    return a.amount < 0n ? `-${formatTwd(-a.amount)}` : formatTwd(a.amount);
+  }
+
+  protected openRecordPayment(): void {
+    const gb = this.groupBuy();
+    const order = this.order();
+    if (!gb || !order) return;
+    const data: RecordPaymentData = {
+      groupBuy: gb,
+      order,
+      now: () => new Date(),
+      run: async (p) => {
+        const res = await this.say(
+          this.manager.addOrderPayment({
+            orderId: order.id,
+            payment: {
+              method: p.method,
+              accountLast5: p.accountLast5 ?? '',
+              amount: p.amount,
+              paidAt: { seconds: BigInt(Math.floor(p.paidAt.getTime() / 1000)), nanos: 0 },
+            },
+          }),
+        );
+        this.take(res.order ?? null, false);
+      },
+    };
+    this.dialog.open(RecordPaymentDialogComponent, { data, sheetOnPhone: true });
+  }
+
+  protected decide(row: PaymentRow, mode: 'confirm' | 'reject'): void {
+    const data: PaymentDecisionData = {
+      mode,
+      payment: `${row.title}・${row.detail}`,
+      run: async (reason) => {
+        const res = await this.say<{ order?: Order }>(
+          mode === 'confirm'
+            ? this.manager.confirmPayment(row.payment.id, row.payment.amount)
+            : this.manager.rejectPayment(row.payment.id, reason),
+        );
+        this.take(res.order ?? null, false);
+        void this.manager.refreshPendingPayments(this.id).catch(() => undefined);
+      },
+    };
+    this.dialog.open(PaymentDecisionDialogComponent, { data });
+  }
+
+  /** Runs a call; a failure becomes an Error whose message the dialog shows. */
+  private async say<T>(call: Promise<T>): Promise<T> {
+    try {
+      return await call;
+    } catch (err) {
+      throw new Error(this.errorText(err), { cause: err });
+    }
+  }
+
+  private errorText(err: unknown): string {
+    if (err instanceof ConnectError && err.code === Code.FailedPrecondition && this.archived()) {
+      return '團購已封存，不能再修改';
+    }
+    return orderErrorMessage(err);
+  }
+}

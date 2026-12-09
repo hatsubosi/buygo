@@ -1,0 +1,122 @@
+<div class="page">
+  <div class="bar">
+    <h2>
+      訂單 <span class="muted">{{ count(0) }} 人</span>
+    </h2>
+    <div class="bar__acts">
+      <label class="search">
+        <span class="sr-only">搜尋成員或聯絡方式</span>
+        <input
+          type="search"
+          placeholder="搜尋成員或聯絡方式"
+          [value]="query()"
+          (input)="search($event)"
+          data-testid="orders-search"
+        />
+      </label>
+      <a uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', 'new']">替別人建單</a>
+    </div>
+  </div>
+
+  <div class="chips" role="group" aria-label="篩選訂單">
+    @for (f of filters; track f.filter) {
+      <button
+        type="button"
+        class="chip"
+        [class.is-on]="f.filter === filter()"
+        [attr.aria-pressed]="f.filter === filter()"
+        (click)="pick(f.filter)"
+      >
+        {{ f.label }} {{ count(f.filter) }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <ui-skeleton [rows]="5" />
+  } @else if (notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (rows().length === 0) {
+    <ui-empty [message]="query() || filter() ? '沒有符合的訂單' : '還沒有人下單'" />
+  } @else {
+    <div class="table-wrap">
+      <table class="table" data-testid="orders-table">
+        <thead>
+          <tr>
+            <th scope="col">成員</th>
+            <th scope="col" class="num">件數</th>
+            <th scope="col" class="num">應付</th>
+            <th scope="col">付款</th>
+            <th scope="col">取貨</th>
+            <th scope="col">進度</th>
+            <th scope="col"><span class="sr-only">動作</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.order.id) {
+            <tr [attr.data-order]="r.order.id">
+              <th scope="row">
+                <span class="name">{{ r.name }}</span>
+                <span class="sub">{{ r.contact }}</span>
+              </th>
+              <td class="num">{{ r.pieces }}</td>
+              <td class="num strong">{{ r.payable }}</td>
+              <td>
+                <ui-tag [tone]="r.payment.tone"
+                  >{{ r.payment.label }}
+                  @if (r.payment.amount) {
+                    ・{{ r.payment.amount }}
+                  }
+                </ui-tag>
+                @if (r.payment.pending) {
+                  <span class="sub warn">{{ r.payment.pending }}</span>
+                }
+              </td>
+              <td>
+                <span [class.warn]="r.pickup.warn">{{ r.pickup.text }}</span>
+                @if (r.pickup.note) {
+                  <span class="sub">{{ r.pickup.note }}</span>
+                }
+              </td>
+              <td class="muted">{{ r.progress }}</td>
+              <td class="acts">
+                <a uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', r.order.id]"
+                  >調整訂單</a
+                >
+                @if (r.deliverable) {
+                  <a
+                    uiButton="secondary"
+                    class="deliver"
+                    [routerLink]="['/manage/g', id, 'orders', r.order.id, 'deliver']"
+                    >出貨</a
+                  >
+                } @else {
+                  <button
+                    uiButton="secondary"
+                    type="button"
+                    disabled
+                    title="沒有已到國內的商品"
+                    [attr.aria-describedby]="'why-' + r.order.id"
+                  >
+                    出貨
+                  </button>
+                  <span class="sr-only" [id]="'why-' + r.order.id">沒有已到國內的商品</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <span class="muted">顯示 {{ rows().length }} / {{ total() }} 人</span>
+      @if (rows().length < total()) {
+        <button uiButton="secondary" type="button" [submitting]="loadingMore()" (click)="more()">
+          載入更多
+        </button>
+      }
+    </div>
+  }
+</div>
