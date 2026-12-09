@@ -12,6 +12,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -350,6 +351,20 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		for _, p := range gb.Products {
 			if errs := priceLimitErrors(p); len(errs) > 0 {
 				return nil, invalid("商品「%s」%s", p.Name, errs[0].Message)
+			}
+		}
+		// A-9, CO-06: a cost is in TWD or the source currency, and stays
+		// within the limit at the new rates.
+		costs, err := tx.Costs()
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range costs {
+			if c.Currency != "TWD" && c.Currency != gb.SourceCurrency {
+				return nil, failed(fmt.Sprintf("費用「%s」是以 %s 記的，來源幣別不能改；請先修改或刪除這筆費用", c.Name, c.Currency))
+			}
+			if err := money.CheckAmount(fmt.Sprintf("費用「%s」換成台幣後", c.Name), gb.CostTWD(c)); err != nil {
+				return nil, err
 			}
 		}
 		for _, p := range gb.Products {

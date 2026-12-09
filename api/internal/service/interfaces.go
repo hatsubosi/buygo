@@ -53,6 +53,13 @@ type GroupBuyServiceInterface interface {
 	UpdateOrderAdjustment(ctx context.Context, adjustmentID, label string, amount int64) (*OrderView, error)
 	DeleteOrderAdjustment(ctx context.Context, adjustmentID string) (*OrderView, error)
 	AddOrderPayment(ctx context.Context, orderID string, in PaymentInput) (*OrderView, error)
+	ListCosts(ctx context.Context, groupBuyID string) ([]*CostView, error)
+	AddCost(ctx context.Context, groupBuyID string, in groupbuy.CostInput) (*CostView, error)
+	UpdateCost(ctx context.Context, costID string, in groupbuy.CostInput) (*CostView, error)
+	DeleteCost(ctx context.Context, costID string) error
+	PreviewCostShare(ctx context.Context, costID string) (*CostSharePreview, error)
+	ConfirmCostShare(ctx context.Context, costID string) (*CostView, error)
+	UnconfirmCostShare(ctx context.Context, costID string) (*CostView, error)
 	ConfirmPayment(ctx context.Context, paymentID string, expectedAmount int64) (*OrderView, error)
 	RejectPayment(ctx context.Context, paymentID, reason string) (*OrderView, error)
 

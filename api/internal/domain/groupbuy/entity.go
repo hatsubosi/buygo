@@ -316,6 +316,7 @@ type Order struct {
 	Items                []*OrderItem
 	Payments             []*payment.Record // loaded only where the amounts are needed
 	Adjustments          []*Adjustment     // loaded with Payments
+	CostShares           []*OrderCostShare // the confirmed ones, loaded with Payments
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 }
@@ -367,6 +368,9 @@ type SettingsTx interface {
 	HasOrderItems() (bool, error)
 	// CountOrdersWithPickup counts the orders that chose the pickup type (GB-20).
 	CountOrdersWithPickup(t PickupType) (int, error)
+	// Costs lists the group buy's costs, without their shares. The group
+	// buy row is held FOR UPDATE, so no cost write runs meanwhile.
+	Costs() ([]*Cost, error)
 }
 
 // LifecycleTx answers what a status change or a delete needs to know, inside
@@ -462,6 +466,35 @@ type Repository interface {
 	// order with its adjustments; an edit or delete that touches no row is
 	// Aborted with CONFLICT. It returns the order as stored and the group buy.
 	WriteOrderAdjustment(ctx context.Context, orderID, adjustmentID string, change func(gb *GroupBuy, o *Order) (*AdjustmentWrite, error)) (*Order, *GroupBuy, error)
+
+	// ListCosts reads the group buy and its costs, oldest first, each with
+	// its confirmed shares (ordered by member name, then order ID), from one
+	// snapshot; check runs on the group buy before the costs are read.
+	ListCosts(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*GroupBuy, []*Cost, error)
+	// CostShareBasis reads, from one snapshot, the group buy costID belongs
+	// to (domainerr.ErrNotFound if none), the cost, and every order of the
+	// group buy as a split sees it, from one query (A-9); check runs on the
+	// group buy and the cost before the orders are read.
+	CostShareBasis(ctx context.Context, costID string, check func(gb *GroupBuy, c *Cost) error) (*GroupBuy, *Cost, []ShareBasis, error)
+	// CreateCost locks the group buy row FOR SHARE, hands build the group
+	// buy and inserts the cost it returns.
+	CreateCost(ctx context.Context, groupBuyID string, build func(gb *GroupBuy) (*Cost, error)) (*Cost, error)
+	// WriteCost locks the group buy row FOR SHARE, then the cost row FOR
+	// UPDATE (A-9), and hands change both; change returns the edited cost,
+	// or nil to delete it. It returns the cost as stored (nil once deleted)
+	// and the group buy.
+	WriteCost(ctx context.Context, costID string, change func(gb *GroupBuy, c *Cost) (*Cost, error)) (*Cost, *GroupBuy, error)
+	// ConfirmCostShare confirms a cost's sharing (A-9): the group buy row FOR
+	// SHARE, the cost row FOR UPDATE, check, then every order of the group
+	// buy FOR UPDATE by ID, then the orders as a split sees them, in one
+	// query, for split; it writes the shares split returns and sets
+	// share_confirmed_at to now. It returns the cost with its confirmed
+	// shares, and the group buy.
+	ConfirmCostShare(ctx context.Context, costID string, now time.Time, check func(gb *GroupBuy, c *Cost) error,
+		split func(gb *GroupBuy, c *Cost, basis []ShareBasis) ([]*CostShare, error)) (*Cost, *GroupBuy, error)
+	// UnconfirmCostShare locks like WriteCost and, if check passes, deletes
+	// the cost's shares and clears share_confirmed_at.
+	UnconfirmCostShare(ctx context.Context, costID string, now time.Time, check func(gb *GroupBuy, c *Cost) error) (*Cost, *GroupBuy, error)
 	// CancelOrder deletes the order, with its items and payments, if check
 	// passes (A-3c): the group buy row FOR SHARE, the specs its items touch
 	// FOR UPDATE by id, then the order row FOR UPDATE; check gets the group

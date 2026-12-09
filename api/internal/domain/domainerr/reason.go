@@ -12,6 +12,7 @@ const (
 	ReasonBelowLocked         = "BELOW_LOCKED"          // ErrFailedPrecondition
 	ReasonNotOpen             = "NOT_OPEN"              // ErrFailedPrecondition
 	ReasonHasConfirmedPayment = "HAS_CONFIRMED_PAYMENT" // ErrFailedPrecondition
+	ReasonHasConfirmedShare   = "HAS_CONFIRMED_SHARE"   // ErrFailedPrecondition
 	ReasonNoticeRequired      = "NOTICE_REQUIRED"       // ErrInvalidArgument
 	ReasonPickupRequired      = "PICKUP_REQUIRED"       // ErrInvalidArgument
 	ReasonInviteUnusable      = "INVITE_UNUSABLE"       // ErrFailedPrecondition

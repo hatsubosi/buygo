@@ -77,7 +77,8 @@ func withOrderDetails(db *gorm.DB) *gorm.DB {
 }
 
 // withPayments maps the orders to the domain and loads their payment
-// records and adjustments, each by created_at then id.
+// records and adjustments, each by created_at then id, and their confirmed
+// cost shares, by the cost's created_at then id.
 func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error) {
 	out := make([]*groupbuy.Order, 0, len(models))
 	if len(models) == 0 {
@@ -107,6 +108,22 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 		o := byID[a.OrderID]
 		o.Adjustments = append(o.Adjustments, a.ToDomain())
 	}
+	var shares []struct {
+		OrderID  string
+		CostID   string
+		CostName string
+		Amount   int64
+	}
+	if err := db.Raw(`SELECT cs.order_id, cs.cost_id, c.name AS cost_name, cs.amount
+		FROM cost_shares cs JOIN group_buy_costs c ON c.id = cs.cost_id
+		WHERE cs.order_id IN ?
+		ORDER BY c.created_at, c.id`, ids).Scan(&shares).Error; err != nil {
+		return nil, err
+	}
+	for _, s := range shares {
+		o := byID[s.OrderID]
+		o.CostShares = append(o.CostShares, &groupbuy.OrderCostShare{CostID: s.CostID, CostName: s.CostName, Amount: s.Amount})
+	}
 	return out, nil
 }
 
@@ -117,7 +134,11 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 // item is its spec's own, else its product's (A-2, PR-13).
 const orderTotalsSQL = `
 SELECT o.id AS order_id,
+	o.user_id,
 	o.shipping_fee,
+	COALESCE((SELECT sum(oi.quantity)
+		FROM order_items oi
+		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS quantity,
 	COALESCE((SELECT sum(COALESCE(oi.unit_price, 0) * oi.quantity)
 		FROM order_items oi
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS items_at_unit_price,
@@ -128,13 +149,14 @@ SELECT o.id AS order_id,
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0) AS items_at_original,
 	COALESCE((SELECT sum(amount) FROM payments WHERE order_id = o.id AND status = 'confirmed'), 0)::bigint AS confirmed,
 	COALESCE((SELECT sum(amount) FROM order_adjustments WHERE order_id = o.id), 0)::bigint AS adjustments,
+	COALESCE((SELECT sum(amount) FROM cost_shares WHERE order_id = o.id), 0)::bigint AS cost_shares,
 	COALESCE((SELECT sum(amount) FROM payments WHERE order_id = o.id AND status = 'pending'), 0)::bigint AS pending
 FROM orders o
-WHERE o.group_buy_id = ?`
+WHERE o.group_buy_id = ?
+ORDER BY o.id`
 
 // ListOrderTotals reads the group buy's pricing and sums every order of it
-// in one aggregate query, keyed by order ID, from one snapshot. Cost shares
-// are 0 until 4-6 fills them. A group buy
+// in one aggregate query, keyed by order ID, from one snapshot. A group buy
 // without orders gives an empty map; domainerr.ErrNotFound if the group
 // buy does not exist.
 func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID string) (groupbuy.Pricing, map[string]groupbuy.OrderTotals, error) {
@@ -157,30 +179,50 @@ func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID str
 	return gb.ToDomain().Pricing(), totals, nil
 }
 
+// orderTotalsRow is one row of orderTotalsSQL.
+type orderTotalsRow struct {
+	OrderID          string
+	UserID           string
+	ShippingFee      int64
+	Quantity         int
+	ItemsAtUnitPrice int64
+	ItemsAtOriginal  decimal.Decimal
+	Adjustments      int64
+	CostShares       int64
+	Confirmed        int64
+	Pending          int64
+}
+
+func (row orderTotalsRow) totals() groupbuy.OrderTotals {
+	return groupbuy.OrderTotals{
+		ItemsAtUnitPrice: row.ItemsAtUnitPrice,
+		ItemsAtOriginal:  row.ItemsAtOriginal,
+		ShippingFee:      row.ShippingFee,
+		CostShares:       row.CostShares,
+		Adjustments:      row.Adjustments,
+		Confirmed:        row.Confirmed,
+		Pending:          row.Pending,
+		Quantity:         row.Quantity,
+	}
+}
+
+// queryOrderTotals runs orderTotalsSQL for the group buy: one statement,
+// so every row is from the same moment. Rows are by order ID.
+func queryOrderTotals(tx *gorm.DB, groupBuyID string) ([]orderTotalsRow, error) {
+	var rows []orderTotalsRow
+	err := tx.Raw(orderTotalsSQL, groupBuyID).Scan(&rows).Error
+	return rows, err
+}
+
 // scanOrderTotals runs orderTotalsSQL for the group buy, keyed by order ID.
 func scanOrderTotals(tx *gorm.DB, groupBuyID string) (map[string]groupbuy.OrderTotals, error) {
-	var rows []struct {
-		OrderID          string
-		ShippingFee      int64
-		ItemsAtUnitPrice int64
-		ItemsAtOriginal  decimal.Decimal
-		Adjustments      int64
-		Confirmed        int64
-		Pending          int64
-	}
-	if err := tx.Raw(orderTotalsSQL, groupBuyID).Scan(&rows).Error; err != nil {
+	rows, err := queryOrderTotals(tx, groupBuyID)
+	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]groupbuy.OrderTotals, len(rows))
 	for _, row := range rows {
-		out[row.OrderID] = groupbuy.OrderTotals{
-			ItemsAtUnitPrice: row.ItemsAtUnitPrice,
-			ItemsAtOriginal:  row.ItemsAtOriginal,
-			ShippingFee:      row.ShippingFee,
-			Adjustments:      row.Adjustments,
-			Confirmed:        row.Confirmed,
-			Pending:          row.Pending,
-		}
+		out[row.OrderID] = row.totals()
 	}
 	return out, nil
 }

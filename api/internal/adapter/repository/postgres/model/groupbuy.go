@@ -622,3 +622,39 @@ func FromDomainPayment(r *payment.Record) *Payment {
 		CreatedAt:      r.CreatedAt,
 	}
 }
+
+// GroupBuyCost is a group_buy_costs row (A-9).
+type GroupBuyCost struct {
+	ID               string `gorm:"primaryKey"`
+	GroupBuyID       string
+	Kind             string
+	Name             string
+	Amount           decimal.Decimal
+	Currency         string
+	Shared           bool
+	SplitMethod      string
+	ShareConfirmedAt *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+// ToDomain maps a group_buy_costs row, without its shares.
+func (c *GroupBuyCost) ToDomain() *groupbuy.Cost {
+	return &groupbuy.Cost{ID: c.ID, GroupBuyID: c.GroupBuyID, Kind: groupbuy.CostKind(c.Kind), Name: c.Name,
+		Amount: c.Amount, Currency: c.Currency, Shared: c.Shared, SplitMethod: groupbuy.SplitMethod(c.SplitMethod),
+		ShareConfirmedAt: c.ShareConfirmedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+}
+
+// FromDomainCost maps a cost to its row.
+func FromDomainCost(c *groupbuy.Cost) *GroupBuyCost {
+	return &GroupBuyCost{ID: c.ID, GroupBuyID: c.GroupBuyID, Kind: string(c.Kind), Name: c.Name,
+		Amount: c.Amount, Currency: c.Currency, Shared: c.Shared, SplitMethod: string(c.SplitMethod),
+		ShareConfirmedAt: c.ShareConfirmedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+}
+
+// CostShare is a cost_shares row.
+type CostShare struct {
+	CostID  string `gorm:"primaryKey"`
+	OrderID string `gorm:"primaryKey"`
+	Amount  int64
+}

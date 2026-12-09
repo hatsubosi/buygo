@@ -444,7 +444,7 @@ func TestListGroupBuyOrders_StatementCountDoesNotGrowWithOrders(t *testing.T) {
 	assert.Equal(t, 50, got.Total)
 	assert.Equal(t, small, large, "the same number of statements for 5 and for 50 orders")
 	assert.Positive(t, small)
-	assert.LessOrEqual(t, large, int64(13))
+	assert.LessOrEqual(t, large, int64(14))
 	for _, v := range got.Orders {
 		assert.Equal(t, int64(5), v.Amounts.Summary.Pending, "the amounts come from the aggregate")
 		assert.Len(t, v.Order.Payments, 1)

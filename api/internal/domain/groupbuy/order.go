@@ -178,8 +178,8 @@ func (g *GroupBuy) PaymentTimingChanged(o *Order) bool {
 // CancelBlocker returns why o cannot be cancelled at now, or nil (A-3c,
 // OR-12), checking in A-3c's order: the group buy is effectively open
 // (NOT_OPEN), every non-failed item is unordered, no payment record is
-// confirmed (HAS_CONFIRMED_PAYMENT). Cost shares join in stage 4. o must
-// be loaded with its payments.
+// confirmed (HAS_CONFIRMED_PAYMENT), no cost share is confirmed
+// (HAS_CONFIRMED_SHARE). o must be loaded with its payments.
 func (g *GroupBuy) CancelBlocker(o *Order, now time.Time) error {
 	if g.EffectiveStatus(now) != GroupBuyStatusActive {
 		return domainerr.WithReason(domainerr.ErrFailedPrecondition, domainerr.ReasonNotOpen, "團購已經不是開放中，不能取消")
@@ -194,7 +194,21 @@ func (g *GroupBuy) CancelBlocker(o *Order, now time.Time) error {
 			return domainerr.WithReason(domainerr.ErrFailedPrecondition, domainerr.ReasonHasConfirmedPayment, "已有確認的付款，請聯絡主辦人")
 		}
 	}
+	if o.HasConfirmedShare() {
+		return domainerr.WithReason(domainerr.ErrFailedPrecondition, domainerr.ReasonHasConfirmedShare, "已有確定的費用分攤，請聯絡主辦人")
+	}
 	return nil
+}
+
+// HasConfirmedShare: o owes a confirmed cost share (A-3c). A share that
+// rounded to 0 owes nothing and does not count.
+func (o *Order) HasConfirmedShare() bool {
+	for _, s := range o.CostShares {
+		if s.Amount > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // StoreLink is the convenience-store link that applies to o: its own, else

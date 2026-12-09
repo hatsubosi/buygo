@@ -240,6 +240,19 @@ func (s settingsTx) HasOrderItems() (bool, error) {
 	return exists, err
 }
 
+// Costs lists the group buy's costs, oldest first, without their shares.
+func (s settingsTx) Costs() ([]*groupbuy.Cost, error) {
+	var models []*model.GroupBuyCost
+	if err := s.tx.Where("group_buy_id = ?", s.id).Order("created_at, id").Find(&models).Error; err != nil {
+		return nil, err
+	}
+	out := make([]*groupbuy.Cost, len(models))
+	for i, m := range models {
+		out[i] = m.ToDomain()
+	}
+	return out, nil
+}
+
 // CountOrdersWithPickup counts the orders of the group buy that chose the
 // pickup type.
 func (s settingsTx) CountOrdersWithPickup(t groupbuy.PickupType) (int, error) {

@@ -82,6 +82,21 @@ enum PaymentTiming {
   PAYMENT_TIMING_AT_DELIVERY = 2;
 }
 
+enum CostKind {
+  COST_KIND_UNSPECIFIED = 0;
+  COST_KIND_OVERSEAS_SHIPPING = 1;
+  COST_KIND_INTERNATIONAL_SHIPPING = 2;
+  COST_KIND_CUSTOMS = 3;
+  COST_KIND_OTHER = 4;
+}
+
+enum SplitMethod {
+  SPLIT_METHOD_UNSPECIFIED = 0;
+  SPLIT_METHOD_BY_AMOUNT = 1;
+  SPLIT_METHOD_PER_HEAD = 2;
+  SPLIT_METHOD_BY_QUANTITY = 3;
+}
+
 // --- Service ---
 
 // GroupBuyService manages group buying projects, products, and pricing.
@@ -292,6 +307,37 @@ service GroupBuyService {
   // is the overseas handover (IT-16): managers only, nothing extra is recorded on the order.
   // Access: Authenticated (creator or manager)
   rpc MarkOrderDelivered(MarkOrderDeliveredRequest) returns (MarkOrderDeliveredResponse);
+
+  // --- Costs ---
+
+  // ListCosts lists the costs recorded on a group buy.
+  // Access: Authenticated (creator or manager)
+  rpc ListCosts(ListCostsRequest) returns (ListCostsResponse);
+
+  // AddCost records an expense. Not shared with members unless shared is set.
+  // Access: Authenticated (creator or manager)
+  rpc AddCost(AddCostRequest) returns (AddCostResponse);
+
+  // UpdateCost edits a cost whose sharing is not confirmed.
+  // Access: Authenticated (creator or manager)
+  rpc UpdateCost(UpdateCostRequest) returns (UpdateCostResponse);
+
+  // DeleteCost deletes a cost whose sharing is not confirmed.
+  // Access: Authenticated (creator or manager)
+  rpc DeleteCost(DeleteCostRequest) returns (DeleteCostResponse);
+
+  // PreviewCostShare returns how a cost would be split right now, without changing anything.
+  // Never use it to show confirmed shares: those come from Cost.confirmed_shares in ListCosts.
+  // Access: Authenticated (creator or manager)
+  rpc PreviewCostShare(PreviewCostShareRequest) returns (PreviewCostShareResponse);
+
+  // ConfirmCostShare freezes each member's share and adds it to what they owe.
+  // Access: Authenticated (creator or manager)
+  rpc ConfirmCostShare(ConfirmCostShareRequest) returns (ConfirmCostShareResponse);
+
+  // UnconfirmCostShare removes the frozen shares so the cost can be edited again.
+  // Access: Authenticated (creator or manager)
+  rpc UnconfirmCostShare(UnconfirmCostShareRequest) returns (UnconfirmCostShareResponse);
 
   // --- Templates ---
 
@@ -1078,6 +1124,104 @@ message MarkOrderDeliveredRequest {
 
 message MarkOrderDeliveredResponse {
   Order order = 1;
+}
+
+// ───────────── Cost messages ─────────────
+
+message Cost {
+  string id = 1;
+  CostKind kind = 2;
+  string name = 3;
+  // Decimal string.
+  string amount = 4;
+  // "TWD" or the group buy's source currency.
+  string currency = 5;
+  bool shared = 6;
+  SplitMethod split_method = 7;
+  // Unset until sharing is confirmed.
+  google.protobuf.Timestamp share_confirmed_at = 8;
+  // Amount converted to TWD.
+  int64 amount_twd = 9;
+  // Frozen shares, filled only when share_confirmed_at is set. Ordered by member name, then
+  // order id. This is where confirmed amounts are read after a reload.
+  repeated CostShare confirmed_shares = 10;
+  // Sum of confirmed_shares amounts; 0 when not confirmed.
+  int64 confirmed_shares_total = 11;
+}
+
+message CostInput {
+  CostKind kind = 1;
+  string name = 2;
+  string amount = 3;
+  string currency = 4;
+  bool shared = 5;
+  SplitMethod split_method = 6;
+}
+
+message ListCostsRequest {
+  string group_buy_id = 1;
+}
+
+message ListCostsResponse {
+  repeated Cost costs = 1;
+}
+
+message AddCostRequest {
+  string group_buy_id = 1;
+  CostInput cost = 2;
+}
+
+message AddCostResponse {
+  Cost cost = 1;
+}
+
+message UpdateCostRequest {
+  string cost_id = 1;
+  CostInput cost = 2;
+}
+
+message UpdateCostResponse {
+  Cost cost = 1;
+}
+
+message DeleteCostRequest {
+  string cost_id = 1;
+}
+
+message DeleteCostResponse {}
+
+message CostShare {
+  string order_id = 1;
+  UserRef user = 2;
+  int64 amount = 3;
+}
+
+message PreviewCostShareRequest {
+  string cost_id = 1;
+}
+
+message PreviewCostShareResponse {
+  int64 amount_twd = 1;
+  repeated CostShare shares = 2;
+  // Sum of shares. May differ from amount_twd by a few dollars because each share is rounded.
+  int64 shares_total = 3;
+}
+
+message ConfirmCostShareRequest {
+  string cost_id = 1;
+}
+
+message ConfirmCostShareResponse {
+  Cost cost = 1;
+  repeated CostShare shares = 2;
+}
+
+message UnconfirmCostShareRequest {
+  string cost_id = 1;
+}
+
+message UnconfirmCostShareResponse {
+  Cost cost = 1;
 }
 
 // --- Template messages ---

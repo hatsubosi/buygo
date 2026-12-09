@@ -457,6 +457,113 @@ func (PaymentTiming) EnumDescriptor() ([]byte, []int) {
 	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{7}
 }
 
+type CostKind int32
+
+const (
+	CostKind_COST_KIND_UNSPECIFIED            CostKind = 0
+	CostKind_COST_KIND_OVERSEAS_SHIPPING      CostKind = 1
+	CostKind_COST_KIND_INTERNATIONAL_SHIPPING CostKind = 2
+	CostKind_COST_KIND_CUSTOMS                CostKind = 3
+	CostKind_COST_KIND_OTHER                  CostKind = 4
+)
+
+// Enum value maps for CostKind.
+var (
+	CostKind_name = map[int32]string{
+		0: "COST_KIND_UNSPECIFIED",
+		1: "COST_KIND_OVERSEAS_SHIPPING",
+		2: "COST_KIND_INTERNATIONAL_SHIPPING",
+		3: "COST_KIND_CUSTOMS",
+		4: "COST_KIND_OTHER",
+	}
+	CostKind_value = map[string]int32{
+		"COST_KIND_UNSPECIFIED":            0,
+		"COST_KIND_OVERSEAS_SHIPPING":      1,
+		"COST_KIND_INTERNATIONAL_SHIPPING": 2,
+		"COST_KIND_CUSTOMS":                3,
+		"COST_KIND_OTHER":                  4,
+	}
+)
+
+func (x CostKind) Enum() *CostKind {
+	p := new(CostKind)
+	*p = x
+	return p
+}
+
+func (x CostKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CostKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_groupbuy_proto_enumTypes[8].Descriptor()
+}
+
+func (CostKind) Type() protoreflect.EnumType {
+	return &file_buygo_v1_groupbuy_proto_enumTypes[8]
+}
+
+func (x CostKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CostKind.Descriptor instead.
+func (CostKind) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{8}
+}
+
+type SplitMethod int32
+
+const (
+	SplitMethod_SPLIT_METHOD_UNSPECIFIED SplitMethod = 0
+	SplitMethod_SPLIT_METHOD_BY_AMOUNT   SplitMethod = 1
+	SplitMethod_SPLIT_METHOD_PER_HEAD    SplitMethod = 2
+	SplitMethod_SPLIT_METHOD_BY_QUANTITY SplitMethod = 3
+)
+
+// Enum value maps for SplitMethod.
+var (
+	SplitMethod_name = map[int32]string{
+		0: "SPLIT_METHOD_UNSPECIFIED",
+		1: "SPLIT_METHOD_BY_AMOUNT",
+		2: "SPLIT_METHOD_PER_HEAD",
+		3: "SPLIT_METHOD_BY_QUANTITY",
+	}
+	SplitMethod_value = map[string]int32{
+		"SPLIT_METHOD_UNSPECIFIED": 0,
+		"SPLIT_METHOD_BY_AMOUNT":   1,
+		"SPLIT_METHOD_PER_HEAD":    2,
+		"SPLIT_METHOD_BY_QUANTITY": 3,
+	}
+)
+
+func (x SplitMethod) Enum() *SplitMethod {
+	p := new(SplitMethod)
+	*p = x
+	return p
+}
+
+func (x SplitMethod) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SplitMethod) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_groupbuy_proto_enumTypes[9].Descriptor()
+}
+
+func (SplitMethod) Type() protoreflect.EnumType {
+	return &file_buygo_v1_groupbuy_proto_enumTypes[9]
+}
+
+func (x SplitMethod) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SplitMethod.Descriptor instead.
+func (SplitMethod) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{9}
+}
+
 type OrderFilter int32
 
 const (
@@ -507,11 +614,11 @@ func (x OrderFilter) String() string {
 }
 
 func (OrderFilter) Descriptor() protoreflect.EnumDescriptor {
-	return file_buygo_v1_groupbuy_proto_enumTypes[8].Descriptor()
+	return file_buygo_v1_groupbuy_proto_enumTypes[10].Descriptor()
 }
 
 func (OrderFilter) Type() protoreflect.EnumType {
-	return &file_buygo_v1_groupbuy_proto_enumTypes[8]
+	return &file_buygo_v1_groupbuy_proto_enumTypes[10]
 }
 
 func (x OrderFilter) Number() protoreflect.EnumNumber {
@@ -520,7 +627,7 @@ func (x OrderFilter) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderFilter.Descriptor instead.
 func (OrderFilter) EnumDescriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{8}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{10}
 }
 
 type Rounding struct {
@@ -6686,6 +6793,930 @@ func (x *MarkOrderDeliveredResponse) GetOrder() *Order {
 	return nil
 }
 
+type Cost struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  CostKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=buygo.v1.CostKind" json:"kind,omitempty"`
+	Name  string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Decimal string.
+	Amount string `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	// "TWD" or the group buy's source currency.
+	Currency    string      `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	Shared      bool        `protobuf:"varint,6,opt,name=shared,proto3" json:"shared,omitempty"`
+	SplitMethod SplitMethod `protobuf:"varint,7,opt,name=split_method,json=splitMethod,proto3,enum=buygo.v1.SplitMethod" json:"split_method,omitempty"`
+	// Unset until sharing is confirmed.
+	ShareConfirmedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=share_confirmed_at,json=shareConfirmedAt,proto3" json:"share_confirmed_at,omitempty"`
+	// Amount converted to TWD.
+	AmountTwd int64 `protobuf:"varint,9,opt,name=amount_twd,json=amountTwd,proto3" json:"amount_twd,omitempty"`
+	// Frozen shares, filled only when share_confirmed_at is set. Ordered by member name, then
+	// order id. This is where confirmed amounts are read after a reload.
+	ConfirmedShares []*CostShare `protobuf:"bytes,10,rep,name=confirmed_shares,json=confirmedShares,proto3" json:"confirmed_shares,omitempty"`
+	// Sum of confirmed_shares amounts; 0 when not confirmed.
+	ConfirmedSharesTotal int64 `protobuf:"varint,11,opt,name=confirmed_shares_total,json=confirmedSharesTotal,proto3" json:"confirmed_shares_total,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *Cost) Reset() {
+	*x = Cost{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Cost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Cost) ProtoMessage() {}
+
+func (x *Cost) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Cost.ProtoReflect.Descriptor instead.
+func (*Cost) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *Cost) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Cost) GetKind() CostKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CostKind_COST_KIND_UNSPECIFIED
+}
+
+func (x *Cost) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Cost) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *Cost) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *Cost) GetShared() bool {
+	if x != nil {
+		return x.Shared
+	}
+	return false
+}
+
+func (x *Cost) GetSplitMethod() SplitMethod {
+	if x != nil {
+		return x.SplitMethod
+	}
+	return SplitMethod_SPLIT_METHOD_UNSPECIFIED
+}
+
+func (x *Cost) GetShareConfirmedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ShareConfirmedAt
+	}
+	return nil
+}
+
+func (x *Cost) GetAmountTwd() int64 {
+	if x != nil {
+		return x.AmountTwd
+	}
+	return 0
+}
+
+func (x *Cost) GetConfirmedShares() []*CostShare {
+	if x != nil {
+		return x.ConfirmedShares
+	}
+	return nil
+}
+
+func (x *Cost) GetConfirmedSharesTotal() int64 {
+	if x != nil {
+		return x.ConfirmedSharesTotal
+	}
+	return 0
+}
+
+type CostInput struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          CostKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=buygo.v1.CostKind" json:"kind,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Amount        string                 `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
+	Shared        bool                   `protobuf:"varint,5,opt,name=shared,proto3" json:"shared,omitempty"`
+	SplitMethod   SplitMethod            `protobuf:"varint,6,opt,name=split_method,json=splitMethod,proto3,enum=buygo.v1.SplitMethod" json:"split_method,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CostInput) Reset() {
+	*x = CostInput{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CostInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CostInput) ProtoMessage() {}
+
+func (x *CostInput) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CostInput.ProtoReflect.Descriptor instead.
+func (*CostInput) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{103}
+}
+
+func (x *CostInput) GetKind() CostKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CostKind_COST_KIND_UNSPECIFIED
+}
+
+func (x *CostInput) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CostInput) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *CostInput) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
+func (x *CostInput) GetShared() bool {
+	if x != nil {
+		return x.Shared
+	}
+	return false
+}
+
+func (x *CostInput) GetSplitMethod() SplitMethod {
+	if x != nil {
+		return x.SplitMethod
+	}
+	return SplitMethod_SPLIT_METHOD_UNSPECIFIED
+}
+
+type ListCostsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuyId    string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCostsRequest) Reset() {
+	*x = ListCostsRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[104]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCostsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCostsRequest) ProtoMessage() {}
+
+func (x *ListCostsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[104]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCostsRequest.ProtoReflect.Descriptor instead.
+func (*ListCostsRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{104}
+}
+
+func (x *ListCostsRequest) GetGroupBuyId() string {
+	if x != nil {
+		return x.GroupBuyId
+	}
+	return ""
+}
+
+type ListCostsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Costs         []*Cost                `protobuf:"bytes,1,rep,name=costs,proto3" json:"costs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCostsResponse) Reset() {
+	*x = ListCostsResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCostsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCostsResponse) ProtoMessage() {}
+
+func (x *ListCostsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCostsResponse.ProtoReflect.Descriptor instead.
+func (*ListCostsResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *ListCostsResponse) GetCosts() []*Cost {
+	if x != nil {
+		return x.Costs
+	}
+	return nil
+}
+
+type AddCostRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuyId    string                 `protobuf:"bytes,1,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
+	Cost          *CostInput             `protobuf:"bytes,2,opt,name=cost,proto3" json:"cost,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddCostRequest) Reset() {
+	*x = AddCostRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddCostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddCostRequest) ProtoMessage() {}
+
+func (x *AddCostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddCostRequest.ProtoReflect.Descriptor instead.
+func (*AddCostRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{106}
+}
+
+func (x *AddCostRequest) GetGroupBuyId() string {
+	if x != nil {
+		return x.GroupBuyId
+	}
+	return ""
+}
+
+func (x *AddCostRequest) GetCost() *CostInput {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+type AddCostResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cost          *Cost                  `protobuf:"bytes,1,opt,name=cost,proto3" json:"cost,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddCostResponse) Reset() {
+	*x = AddCostResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[107]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddCostResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddCostResponse) ProtoMessage() {}
+
+func (x *AddCostResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[107]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddCostResponse.ProtoReflect.Descriptor instead.
+func (*AddCostResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{107}
+}
+
+func (x *AddCostResponse) GetCost() *Cost {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+type UpdateCostRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CostId        string                 `protobuf:"bytes,1,opt,name=cost_id,json=costId,proto3" json:"cost_id,omitempty"`
+	Cost          *CostInput             `protobuf:"bytes,2,opt,name=cost,proto3" json:"cost,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateCostRequest) Reset() {
+	*x = UpdateCostRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateCostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateCostRequest) ProtoMessage() {}
+
+func (x *UpdateCostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateCostRequest.ProtoReflect.Descriptor instead.
+func (*UpdateCostRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *UpdateCostRequest) GetCostId() string {
+	if x != nil {
+		return x.CostId
+	}
+	return ""
+}
+
+func (x *UpdateCostRequest) GetCost() *CostInput {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+type UpdateCostResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cost          *Cost                  `protobuf:"bytes,1,opt,name=cost,proto3" json:"cost,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateCostResponse) Reset() {
+	*x = UpdateCostResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateCostResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateCostResponse) ProtoMessage() {}
+
+func (x *UpdateCostResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateCostResponse.ProtoReflect.Descriptor instead.
+func (*UpdateCostResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *UpdateCostResponse) GetCost() *Cost {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+type DeleteCostRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CostId        string                 `protobuf:"bytes,1,opt,name=cost_id,json=costId,proto3" json:"cost_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCostRequest) Reset() {
+	*x = DeleteCostRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCostRequest) ProtoMessage() {}
+
+func (x *DeleteCostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCostRequest.ProtoReflect.Descriptor instead.
+func (*DeleteCostRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *DeleteCostRequest) GetCostId() string {
+	if x != nil {
+		return x.CostId
+	}
+	return ""
+}
+
+type DeleteCostResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteCostResponse) Reset() {
+	*x = DeleteCostResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteCostResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteCostResponse) ProtoMessage() {}
+
+func (x *DeleteCostResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteCostResponse.ProtoReflect.Descriptor instead.
+func (*DeleteCostResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{111}
+}
+
+type CostShare struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderId       string                 `protobuf:"bytes,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	User          *UserRef               `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	Amount        int64                  `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CostShare) Reset() {
+	*x = CostShare{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[112]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CostShare) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CostShare) ProtoMessage() {}
+
+func (x *CostShare) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[112]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CostShare.ProtoReflect.Descriptor instead.
+func (*CostShare) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{112}
+}
+
+func (x *CostShare) GetOrderId() string {
+	if x != nil {
+		return x.OrderId
+	}
+	return ""
+}
+
+func (x *CostShare) GetUser() *UserRef {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *CostShare) GetAmount() int64 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+type PreviewCostShareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CostId        string                 `protobuf:"bytes,1,opt,name=cost_id,json=costId,proto3" json:"cost_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewCostShareRequest) Reset() {
+	*x = PreviewCostShareRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[113]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewCostShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewCostShareRequest) ProtoMessage() {}
+
+func (x *PreviewCostShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[113]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewCostShareRequest.ProtoReflect.Descriptor instead.
+func (*PreviewCostShareRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{113}
+}
+
+func (x *PreviewCostShareRequest) GetCostId() string {
+	if x != nil {
+		return x.CostId
+	}
+	return ""
+}
+
+type PreviewCostShareResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AmountTwd int64                  `protobuf:"varint,1,opt,name=amount_twd,json=amountTwd,proto3" json:"amount_twd,omitempty"`
+	Shares    []*CostShare           `protobuf:"bytes,2,rep,name=shares,proto3" json:"shares,omitempty"`
+	// Sum of shares. May differ from amount_twd by a few dollars because each share is rounded.
+	SharesTotal   int64 `protobuf:"varint,3,opt,name=shares_total,json=sharesTotal,proto3" json:"shares_total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewCostShareResponse) Reset() {
+	*x = PreviewCostShareResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[114]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewCostShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewCostShareResponse) ProtoMessage() {}
+
+func (x *PreviewCostShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[114]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewCostShareResponse.ProtoReflect.Descriptor instead.
+func (*PreviewCostShareResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{114}
+}
+
+func (x *PreviewCostShareResponse) GetAmountTwd() int64 {
+	if x != nil {
+		return x.AmountTwd
+	}
+	return 0
+}
+
+func (x *PreviewCostShareResponse) GetShares() []*CostShare {
+	if x != nil {
+		return x.Shares
+	}
+	return nil
+}
+
+func (x *PreviewCostShareResponse) GetSharesTotal() int64 {
+	if x != nil {
+		return x.SharesTotal
+	}
+	return 0
+}
+
+type ConfirmCostShareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CostId        string                 `protobuf:"bytes,1,opt,name=cost_id,json=costId,proto3" json:"cost_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmCostShareRequest) Reset() {
+	*x = ConfirmCostShareRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[115]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmCostShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmCostShareRequest) ProtoMessage() {}
+
+func (x *ConfirmCostShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[115]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmCostShareRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmCostShareRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{115}
+}
+
+func (x *ConfirmCostShareRequest) GetCostId() string {
+	if x != nil {
+		return x.CostId
+	}
+	return ""
+}
+
+type ConfirmCostShareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cost          *Cost                  `protobuf:"bytes,1,opt,name=cost,proto3" json:"cost,omitempty"`
+	Shares        []*CostShare           `protobuf:"bytes,2,rep,name=shares,proto3" json:"shares,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmCostShareResponse) Reset() {
+	*x = ConfirmCostShareResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[116]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmCostShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmCostShareResponse) ProtoMessage() {}
+
+func (x *ConfirmCostShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[116]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmCostShareResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmCostShareResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{116}
+}
+
+func (x *ConfirmCostShareResponse) GetCost() *Cost {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+func (x *ConfirmCostShareResponse) GetShares() []*CostShare {
+	if x != nil {
+		return x.Shares
+	}
+	return nil
+}
+
+type UnconfirmCostShareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CostId        string                 `protobuf:"bytes,1,opt,name=cost_id,json=costId,proto3" json:"cost_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnconfirmCostShareRequest) Reset() {
+	*x = UnconfirmCostShareRequest{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[117]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnconfirmCostShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnconfirmCostShareRequest) ProtoMessage() {}
+
+func (x *UnconfirmCostShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[117]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnconfirmCostShareRequest.ProtoReflect.Descriptor instead.
+func (*UnconfirmCostShareRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{117}
+}
+
+func (x *UnconfirmCostShareRequest) GetCostId() string {
+	if x != nil {
+		return x.CostId
+	}
+	return ""
+}
+
+type UnconfirmCostShareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cost          *Cost                  `protobuf:"bytes,1,opt,name=cost,proto3" json:"cost,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnconfirmCostShareResponse) Reset() {
+	*x = UnconfirmCostShareResponse{}
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[118]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnconfirmCostShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnconfirmCostShareResponse) ProtoMessage() {}
+
+func (x *UnconfirmCostShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[118]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnconfirmCostShareResponse.ProtoReflect.Descriptor instead.
+func (*UnconfirmCostShareResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{118}
+}
+
+func (x *UnconfirmCostShareResponse) GetCost() *Cost {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
 type RateRoundingTemplate struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -6699,7 +7730,7 @@ type RateRoundingTemplate struct {
 
 func (x *RateRoundingTemplate) Reset() {
 	*x = RateRoundingTemplate{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[102]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6711,7 +7742,7 @@ func (x *RateRoundingTemplate) String() string {
 func (*RateRoundingTemplate) ProtoMessage() {}
 
 func (x *RateRoundingTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[102]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6724,7 +7755,7 @@ func (x *RateRoundingTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateRoundingTemplate.ProtoReflect.Descriptor instead.
 func (*RateRoundingTemplate) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{102}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *RateRoundingTemplate) GetId() string {
@@ -6770,7 +7801,7 @@ type ListRateRoundingTemplatesRequest struct {
 
 func (x *ListRateRoundingTemplatesRequest) Reset() {
 	*x = ListRateRoundingTemplatesRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[103]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6782,7 +7813,7 @@ func (x *ListRateRoundingTemplatesRequest) String() string {
 func (*ListRateRoundingTemplatesRequest) ProtoMessage() {}
 
 func (x *ListRateRoundingTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[103]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6795,7 +7826,7 @@ func (x *ListRateRoundingTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRateRoundingTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListRateRoundingTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{103}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{120}
 }
 
 type ListRateRoundingTemplatesResponse struct {
@@ -6807,7 +7838,7 @@ type ListRateRoundingTemplatesResponse struct {
 
 func (x *ListRateRoundingTemplatesResponse) Reset() {
 	*x = ListRateRoundingTemplatesResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[104]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6819,7 +7850,7 @@ func (x *ListRateRoundingTemplatesResponse) String() string {
 func (*ListRateRoundingTemplatesResponse) ProtoMessage() {}
 
 func (x *ListRateRoundingTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[104]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6832,7 +7863,7 @@ func (x *ListRateRoundingTemplatesResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListRateRoundingTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListRateRoundingTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{104}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *ListRateRoundingTemplatesResponse) GetTemplates() []*RateRoundingTemplate {
@@ -6851,7 +7882,7 @@ type CreateRateRoundingTemplateRequest struct {
 
 func (x *CreateRateRoundingTemplateRequest) Reset() {
 	*x = CreateRateRoundingTemplateRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[105]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6863,7 +7894,7 @@ func (x *CreateRateRoundingTemplateRequest) String() string {
 func (*CreateRateRoundingTemplateRequest) ProtoMessage() {}
 
 func (x *CreateRateRoundingTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[105]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6876,7 +7907,7 @@ func (x *CreateRateRoundingTemplateRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreateRateRoundingTemplateRequest.ProtoReflect.Descriptor instead.
 func (*CreateRateRoundingTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{105}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *CreateRateRoundingTemplateRequest) GetTemplate() *RateRoundingTemplate {
@@ -6895,7 +7926,7 @@ type CreateRateRoundingTemplateResponse struct {
 
 func (x *CreateRateRoundingTemplateResponse) Reset() {
 	*x = CreateRateRoundingTemplateResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[106]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6907,7 +7938,7 @@ func (x *CreateRateRoundingTemplateResponse) String() string {
 func (*CreateRateRoundingTemplateResponse) ProtoMessage() {}
 
 func (x *CreateRateRoundingTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[106]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6920,7 +7951,7 @@ func (x *CreateRateRoundingTemplateResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use CreateRateRoundingTemplateResponse.ProtoReflect.Descriptor instead.
 func (*CreateRateRoundingTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{106}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *CreateRateRoundingTemplateResponse) GetTemplate() *RateRoundingTemplate {
@@ -6939,7 +7970,7 @@ type UpdateRateRoundingTemplateRequest struct {
 
 func (x *UpdateRateRoundingTemplateRequest) Reset() {
 	*x = UpdateRateRoundingTemplateRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[107]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6951,7 +7982,7 @@ func (x *UpdateRateRoundingTemplateRequest) String() string {
 func (*UpdateRateRoundingTemplateRequest) ProtoMessage() {}
 
 func (x *UpdateRateRoundingTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[107]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6964,7 +7995,7 @@ func (x *UpdateRateRoundingTemplateRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateRateRoundingTemplateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRateRoundingTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{107}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *UpdateRateRoundingTemplateRequest) GetTemplate() *RateRoundingTemplate {
@@ -6983,7 +8014,7 @@ type UpdateRateRoundingTemplateResponse struct {
 
 func (x *UpdateRateRoundingTemplateResponse) Reset() {
 	*x = UpdateRateRoundingTemplateResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[108]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6995,7 +8026,7 @@ func (x *UpdateRateRoundingTemplateResponse) String() string {
 func (*UpdateRateRoundingTemplateResponse) ProtoMessage() {}
 
 func (x *UpdateRateRoundingTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[108]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7008,7 +8039,7 @@ func (x *UpdateRateRoundingTemplateResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateRateRoundingTemplateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRateRoundingTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{108}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *UpdateRateRoundingTemplateResponse) GetTemplate() *RateRoundingTemplate {
@@ -7027,7 +8058,7 @@ type DeleteRateRoundingTemplateRequest struct {
 
 func (x *DeleteRateRoundingTemplateRequest) Reset() {
 	*x = DeleteRateRoundingTemplateRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[109]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7039,7 +8070,7 @@ func (x *DeleteRateRoundingTemplateRequest) String() string {
 func (*DeleteRateRoundingTemplateRequest) ProtoMessage() {}
 
 func (x *DeleteRateRoundingTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[109]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7052,7 +8083,7 @@ func (x *DeleteRateRoundingTemplateRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use DeleteRateRoundingTemplateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRateRoundingTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{109}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *DeleteRateRoundingTemplateRequest) GetId() string {
@@ -7070,7 +8101,7 @@ type DeleteRateRoundingTemplateResponse struct {
 
 func (x *DeleteRateRoundingTemplateResponse) Reset() {
 	*x = DeleteRateRoundingTemplateResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[110]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7082,7 +8113,7 @@ func (x *DeleteRateRoundingTemplateResponse) String() string {
 func (*DeleteRateRoundingTemplateResponse) ProtoMessage() {}
 
 func (x *DeleteRateRoundingTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[110]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7095,7 +8126,7 @@ func (x *DeleteRateRoundingTemplateResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use DeleteRateRoundingTemplateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRateRoundingTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{110}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{127}
 }
 
 type SpecTemplate struct {
@@ -7109,7 +8140,7 @@ type SpecTemplate struct {
 
 func (x *SpecTemplate) Reset() {
 	*x = SpecTemplate{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[111]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7121,7 +8152,7 @@ func (x *SpecTemplate) String() string {
 func (*SpecTemplate) ProtoMessage() {}
 
 func (x *SpecTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[111]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7134,7 +8165,7 @@ func (x *SpecTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpecTemplate.ProtoReflect.Descriptor instead.
 func (*SpecTemplate) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{111}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *SpecTemplate) GetId() string {
@@ -7166,7 +8197,7 @@ type ListSpecTemplatesRequest struct {
 
 func (x *ListSpecTemplatesRequest) Reset() {
 	*x = ListSpecTemplatesRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[112]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7178,7 +8209,7 @@ func (x *ListSpecTemplatesRequest) String() string {
 func (*ListSpecTemplatesRequest) ProtoMessage() {}
 
 func (x *ListSpecTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[112]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7191,7 +8222,7 @@ func (x *ListSpecTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpecTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListSpecTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{112}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{129}
 }
 
 type ListSpecTemplatesResponse struct {
@@ -7203,7 +8234,7 @@ type ListSpecTemplatesResponse struct {
 
 func (x *ListSpecTemplatesResponse) Reset() {
 	*x = ListSpecTemplatesResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[113]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7215,7 +8246,7 @@ func (x *ListSpecTemplatesResponse) String() string {
 func (*ListSpecTemplatesResponse) ProtoMessage() {}
 
 func (x *ListSpecTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[113]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7228,7 +8259,7 @@ func (x *ListSpecTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpecTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListSpecTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{113}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ListSpecTemplatesResponse) GetTemplates() []*SpecTemplate {
@@ -7247,7 +8278,7 @@ type CreateSpecTemplateRequest struct {
 
 func (x *CreateSpecTemplateRequest) Reset() {
 	*x = CreateSpecTemplateRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[114]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7259,7 +8290,7 @@ func (x *CreateSpecTemplateRequest) String() string {
 func (*CreateSpecTemplateRequest) ProtoMessage() {}
 
 func (x *CreateSpecTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[114]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7272,7 +8303,7 @@ func (x *CreateSpecTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSpecTemplateRequest.ProtoReflect.Descriptor instead.
 func (*CreateSpecTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{114}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *CreateSpecTemplateRequest) GetTemplate() *SpecTemplate {
@@ -7291,7 +8322,7 @@ type CreateSpecTemplateResponse struct {
 
 func (x *CreateSpecTemplateResponse) Reset() {
 	*x = CreateSpecTemplateResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[115]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7303,7 +8334,7 @@ func (x *CreateSpecTemplateResponse) String() string {
 func (*CreateSpecTemplateResponse) ProtoMessage() {}
 
 func (x *CreateSpecTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[115]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7316,7 +8347,7 @@ func (x *CreateSpecTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSpecTemplateResponse.ProtoReflect.Descriptor instead.
 func (*CreateSpecTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{115}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *CreateSpecTemplateResponse) GetTemplate() *SpecTemplate {
@@ -7335,7 +8366,7 @@ type UpdateSpecTemplateRequest struct {
 
 func (x *UpdateSpecTemplateRequest) Reset() {
 	*x = UpdateSpecTemplateRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[116]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7347,7 +8378,7 @@ func (x *UpdateSpecTemplateRequest) String() string {
 func (*UpdateSpecTemplateRequest) ProtoMessage() {}
 
 func (x *UpdateSpecTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[116]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7360,7 +8391,7 @@ func (x *UpdateSpecTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSpecTemplateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSpecTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{116}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *UpdateSpecTemplateRequest) GetTemplate() *SpecTemplate {
@@ -7379,7 +8410,7 @@ type UpdateSpecTemplateResponse struct {
 
 func (x *UpdateSpecTemplateResponse) Reset() {
 	*x = UpdateSpecTemplateResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[117]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7391,7 +8422,7 @@ func (x *UpdateSpecTemplateResponse) String() string {
 func (*UpdateSpecTemplateResponse) ProtoMessage() {}
 
 func (x *UpdateSpecTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[117]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7404,7 +8435,7 @@ func (x *UpdateSpecTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSpecTemplateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSpecTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{117}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *UpdateSpecTemplateResponse) GetTemplate() *SpecTemplate {
@@ -7423,7 +8454,7 @@ type DeleteSpecTemplateRequest struct {
 
 func (x *DeleteSpecTemplateRequest) Reset() {
 	*x = DeleteSpecTemplateRequest{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[118]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7435,7 +8466,7 @@ func (x *DeleteSpecTemplateRequest) String() string {
 func (*DeleteSpecTemplateRequest) ProtoMessage() {}
 
 func (x *DeleteSpecTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[118]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7448,7 +8479,7 @@ func (x *DeleteSpecTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpecTemplateRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSpecTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{118}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *DeleteSpecTemplateRequest) GetId() string {
@@ -7466,7 +8497,7 @@ type DeleteSpecTemplateResponse struct {
 
 func (x *DeleteSpecTemplateResponse) Reset() {
 	*x = DeleteSpecTemplateResponse{}
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[119]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7478,7 +8509,7 @@ func (x *DeleteSpecTemplateResponse) String() string {
 func (*DeleteSpecTemplateResponse) ProtoMessage() {}
 
 func (x *DeleteSpecTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_groupbuy_proto_msgTypes[119]
+	mi := &file_buygo_v1_groupbuy_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7491,7 +8522,7 @@ func (x *DeleteSpecTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSpecTemplateResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSpecTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{119}
+	return file_buygo_v1_groupbuy_proto_rawDescGZIP(), []int{136}
 }
 
 var File_buygo_v1_groupbuy_proto protoreflect.FileDescriptor
@@ -7976,7 +9007,67 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\border_id\x18\x01 \x01(\tR\aorderId\x12$\n" +
 	"\x0eorder_item_ids\x18\x02 \x03(\tR\forderItemIds\"C\n" +
 	"\x1aMarkOrderDeliveredResponse\x12%\n" +
-	"\x05order\x18\x01 \x01(\v2\x0f.buygo.v1.OrderR\x05order\"\xb8\x01\n" +
+	"\x05order\x18\x01 \x01(\v2\x0f.buygo.v1.OrderR\x05order\"\xb7\x03\n" +
+	"\x04Cost\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x12.buygo.v1.CostKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x16\n" +
+	"\x06amount\x18\x04 \x01(\tR\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\x12\x16\n" +
+	"\x06shared\x18\x06 \x01(\bR\x06shared\x128\n" +
+	"\fsplit_method\x18\a \x01(\x0e2\x15.buygo.v1.SplitMethodR\vsplitMethod\x12H\n" +
+	"\x12share_confirmed_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x10shareConfirmedAt\x12\x1d\n" +
+	"\n" +
+	"amount_twd\x18\t \x01(\x03R\tamountTwd\x12>\n" +
+	"\x10confirmed_shares\x18\n" +
+	" \x03(\v2\x13.buygo.v1.CostShareR\x0fconfirmedShares\x124\n" +
+	"\x16confirmed_shares_total\x18\v \x01(\x03R\x14confirmedSharesTotal\"\xcd\x01\n" +
+	"\tCostInput\x12&\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x12.buygo.v1.CostKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\tR\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\x04 \x01(\tR\bcurrency\x12\x16\n" +
+	"\x06shared\x18\x05 \x01(\bR\x06shared\x128\n" +
+	"\fsplit_method\x18\x06 \x01(\x0e2\x15.buygo.v1.SplitMethodR\vsplitMethod\"4\n" +
+	"\x10ListCostsRequest\x12 \n" +
+	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
+	"groupBuyId\"9\n" +
+	"\x11ListCostsResponse\x12$\n" +
+	"\x05costs\x18\x01 \x03(\v2\x0e.buygo.v1.CostR\x05costs\"[\n" +
+	"\x0eAddCostRequest\x12 \n" +
+	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
+	"groupBuyId\x12'\n" +
+	"\x04cost\x18\x02 \x01(\v2\x13.buygo.v1.CostInputR\x04cost\"5\n" +
+	"\x0fAddCostResponse\x12\"\n" +
+	"\x04cost\x18\x01 \x01(\v2\x0e.buygo.v1.CostR\x04cost\"U\n" +
+	"\x11UpdateCostRequest\x12\x17\n" +
+	"\acost_id\x18\x01 \x01(\tR\x06costId\x12'\n" +
+	"\x04cost\x18\x02 \x01(\v2\x13.buygo.v1.CostInputR\x04cost\"8\n" +
+	"\x12UpdateCostResponse\x12\"\n" +
+	"\x04cost\x18\x01 \x01(\v2\x0e.buygo.v1.CostR\x04cost\",\n" +
+	"\x11DeleteCostRequest\x12\x17\n" +
+	"\acost_id\x18\x01 \x01(\tR\x06costId\"\x14\n" +
+	"\x12DeleteCostResponse\"e\n" +
+	"\tCostShare\x12\x19\n" +
+	"\border_id\x18\x01 \x01(\tR\aorderId\x12%\n" +
+	"\x04user\x18\x02 \x01(\v2\x11.buygo.v1.UserRefR\x04user\x12\x16\n" +
+	"\x06amount\x18\x03 \x01(\x03R\x06amount\"2\n" +
+	"\x17PreviewCostShareRequest\x12\x17\n" +
+	"\acost_id\x18\x01 \x01(\tR\x06costId\"\x89\x01\n" +
+	"\x18PreviewCostShareResponse\x12\x1d\n" +
+	"\n" +
+	"amount_twd\x18\x01 \x01(\x03R\tamountTwd\x12+\n" +
+	"\x06shares\x18\x02 \x03(\v2\x13.buygo.v1.CostShareR\x06shares\x12!\n" +
+	"\fshares_total\x18\x03 \x01(\x03R\vsharesTotal\"2\n" +
+	"\x17ConfirmCostShareRequest\x12\x17\n" +
+	"\acost_id\x18\x01 \x01(\tR\x06costId\"k\n" +
+	"\x18ConfirmCostShareResponse\x12\"\n" +
+	"\x04cost\x18\x01 \x01(\v2\x0e.buygo.v1.CostR\x04cost\x12+\n" +
+	"\x06shares\x18\x02 \x03(\v2\x13.buygo.v1.CostShareR\x06shares\"4\n" +
+	"\x19UnconfirmCostShareRequest\x12\x17\n" +
+	"\acost_id\x18\x01 \x01(\tR\x06costId\"@\n" +
+	"\x1aUnconfirmCostShareResponse\x12\"\n" +
+	"\x04cost\x18\x01 \x01(\v2\x0e.buygo.v1.CostR\x04cost\"\xb8\x01\n" +
 	"\x14RateRoundingTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -8057,7 +9148,18 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\rPaymentTiming\x12\x1e\n" +
 	"\x1aPAYMENT_TIMING_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAYMENT_TIMING_AT_ORDER\x10\x01\x12\x1e\n" +
-	"\x1aPAYMENT_TIMING_AT_DELIVERY\x10\x02*\xf1\x01\n" +
+	"\x1aPAYMENT_TIMING_AT_DELIVERY\x10\x02*\x98\x01\n" +
+	"\bCostKind\x12\x19\n" +
+	"\x15COST_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCOST_KIND_OVERSEAS_SHIPPING\x10\x01\x12$\n" +
+	" COST_KIND_INTERNATIONAL_SHIPPING\x10\x02\x12\x15\n" +
+	"\x11COST_KIND_CUSTOMS\x10\x03\x12\x13\n" +
+	"\x0fCOST_KIND_OTHER\x10\x04*\x80\x01\n" +
+	"\vSplitMethod\x12\x1c\n" +
+	"\x18SPLIT_METHOD_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16SPLIT_METHOD_BY_AMOUNT\x10\x01\x12\x19\n" +
+	"\x15SPLIT_METHOD_PER_HEAD\x10\x02\x12\x1c\n" +
+	"\x18SPLIT_METHOD_BY_QUANTITY\x10\x03*\xf1\x01\n" +
 	"\vOrderFilter\x12\x1c\n" +
 	"\x18ORDER_FILTER_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ORDER_FILTER_DELIVERABLE\x10\x01\x12\x1f\n" +
@@ -8065,7 +9167,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x1dORDER_FILTER_NO_PICKUP_CHOSEN\x10\x03\x12%\n" +
 	"!ORDER_FILTER_STORE_SYSTEM_PENDING\x10\x04\x12 \n" +
 	"\x1cORDER_FILTER_PAYMENT_PENDING\x10\x05\x12\x19\n" +
-	"\x15ORDER_FILTER_OVERPAID\x10\x062\xfc\"\n" +
+	"\x15ORDER_FILTER_OVERPAID\x10\x062\xab'\n" +
 	"\x0fGroupBuyService\x12S\n" +
 	"\x0eCreateGroupBuy\x12\x1f.buygo.v1.CreateGroupBuyRequest\x1a .buygo.v1.CreateGroupBuyResponse\x12J\n" +
 	"\vGetGroupBuy\x12\x1c.buygo.v1.GetGroupBuyRequest\x1a\x1d.buygo.v1.GetGroupBuyResponse\x12P\n" +
@@ -8108,7 +9210,16 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\rAdvanceStatus\x12\x1e.buygo.v1.AdvanceStatusRequest\x1a\x1f.buygo.v1.AdvanceStatusResponse\x12P\n" +
 	"\rFailSpecItems\x12\x1e.buygo.v1.FailSpecItemsRequest\x1a\x1f.buygo.v1.FailSpecItemsResponse\x12P\n" +
 	"\rFailOrderItem\x12\x1e.buygo.v1.FailOrderItemRequest\x1a\x1f.buygo.v1.FailOrderItemResponse\x12_\n" +
-	"\x12MarkOrderDelivered\x12#.buygo.v1.MarkOrderDeliveredRequest\x1a$.buygo.v1.MarkOrderDeliveredResponse\x12t\n" +
+	"\x12MarkOrderDelivered\x12#.buygo.v1.MarkOrderDeliveredRequest\x1a$.buygo.v1.MarkOrderDeliveredResponse\x12D\n" +
+	"\tListCosts\x12\x1a.buygo.v1.ListCostsRequest\x1a\x1b.buygo.v1.ListCostsResponse\x12>\n" +
+	"\aAddCost\x12\x18.buygo.v1.AddCostRequest\x1a\x19.buygo.v1.AddCostResponse\x12G\n" +
+	"\n" +
+	"UpdateCost\x12\x1b.buygo.v1.UpdateCostRequest\x1a\x1c.buygo.v1.UpdateCostResponse\x12G\n" +
+	"\n" +
+	"DeleteCost\x12\x1b.buygo.v1.DeleteCostRequest\x1a\x1c.buygo.v1.DeleteCostResponse\x12Y\n" +
+	"\x10PreviewCostShare\x12!.buygo.v1.PreviewCostShareRequest\x1a\".buygo.v1.PreviewCostShareResponse\x12Y\n" +
+	"\x10ConfirmCostShare\x12!.buygo.v1.ConfirmCostShareRequest\x1a\".buygo.v1.ConfirmCostShareResponse\x12_\n" +
+	"\x12UnconfirmCostShare\x12#.buygo.v1.UnconfirmCostShareRequest\x1a$.buygo.v1.UnconfirmCostShareResponse\x12t\n" +
 	"\x19ListRateRoundingTemplates\x12*.buygo.v1.ListRateRoundingTemplatesRequest\x1a+.buygo.v1.ListRateRoundingTemplatesResponse\x12w\n" +
 	"\x1aCreateRateRoundingTemplate\x12+.buygo.v1.CreateRateRoundingTemplateRequest\x1a,.buygo.v1.CreateRateRoundingTemplateResponse\x12w\n" +
 	"\x1aUpdateRateRoundingTemplate\x12+.buygo.v1.UpdateRateRoundingTemplateRequest\x1a,.buygo.v1.UpdateRateRoundingTemplateResponse\x12w\n" +
@@ -8130,8 +9241,8 @@ func file_buygo_v1_groupbuy_proto_rawDescGZIP() []byte {
 	return file_buygo_v1_groupbuy_proto_rawDescData
 }
 
-var file_buygo_v1_groupbuy_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_buygo_v1_groupbuy_proto_msgTypes = make([]protoimpl.MessageInfo, 121)
+var file_buygo_v1_groupbuy_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_buygo_v1_groupbuy_proto_msgTypes = make([]protoimpl.MessageInfo, 138)
 var file_buygo_v1_groupbuy_proto_goTypes = []any{
 	(OrderItemStatus)(0),                       // 0: buygo.v1.OrderItemStatus
 	(LegacyPaymentStatus)(0),                   // 1: buygo.v1.LegacyPaymentStatus
@@ -8141,375 +9252,424 @@ var file_buygo_v1_groupbuy_proto_goTypes = []any{
 	(PickupTiming)(0),                          // 5: buygo.v1.PickupTiming
 	(PickupInfoMode)(0),                        // 6: buygo.v1.PickupInfoMode
 	(PaymentTiming)(0),                         // 7: buygo.v1.PaymentTiming
-	(OrderFilter)(0),                           // 8: buygo.v1.OrderFilter
-	(*Rounding)(nil),                           // 9: buygo.v1.Rounding
-	(*PickupOption)(nil),                       // 10: buygo.v1.PickupOption
-	(*GroupBuySettings)(nil),                   // 11: buygo.v1.GroupBuySettings
-	(*GroupBuy)(nil),                           // 12: buygo.v1.GroupBuy
-	(*ProductSpec)(nil),                        // 13: buygo.v1.ProductSpec
-	(*Product)(nil),                            // 14: buygo.v1.Product
-	(*CreateGroupBuyRequest)(nil),              // 15: buygo.v1.CreateGroupBuyRequest
-	(*CreateGroupBuyResponse)(nil),             // 16: buygo.v1.CreateGroupBuyResponse
-	(*GetGroupBuyRequest)(nil),                 // 17: buygo.v1.GetGroupBuyRequest
-	(*GetGroupBuyResponse)(nil),                // 18: buygo.v1.GetGroupBuyResponse
-	(*ListGroupBuysRequest)(nil),               // 19: buygo.v1.ListGroupBuysRequest
-	(*ListGroupBuysResponse)(nil),              // 20: buygo.v1.ListGroupBuysResponse
-	(*ManagerGroupBuy)(nil),                    // 21: buygo.v1.ManagerGroupBuy
-	(*ListManagerGroupBuysRequest)(nil),        // 22: buygo.v1.ListManagerGroupBuysRequest
-	(*ListManagerGroupBuysResponse)(nil),       // 23: buygo.v1.ListManagerGroupBuysResponse
-	(*ListAllGroupBuysRequest)(nil),            // 24: buygo.v1.ListAllGroupBuysRequest
-	(*ListAllGroupBuysResponse)(nil),           // 25: buygo.v1.ListAllGroupBuysResponse
-	(*UpdateGroupBuyRequest)(nil),              // 26: buygo.v1.UpdateGroupBuyRequest
-	(*UpdateGroupBuyResponse)(nil),             // 27: buygo.v1.UpdateGroupBuyResponse
-	(*UpdateGroupBuyStatusRequest)(nil),        // 28: buygo.v1.UpdateGroupBuyStatusRequest
-	(*UpdateGroupBuyStatusResponse)(nil),       // 29: buygo.v1.UpdateGroupBuyStatusResponse
-	(*DeleteGroupBuyRequest)(nil),              // 30: buygo.v1.DeleteGroupBuyRequest
-	(*DeleteGroupBuyResponse)(nil),             // 31: buygo.v1.DeleteGroupBuyResponse
-	(*TransferGroupBuyRequest)(nil),            // 32: buygo.v1.TransferGroupBuyRequest
-	(*TransferGroupBuyResponse)(nil),           // 33: buygo.v1.TransferGroupBuyResponse
-	(*CreateManagerInviteRequest)(nil),         // 34: buygo.v1.CreateManagerInviteRequest
-	(*CreateManagerInviteResponse)(nil),        // 35: buygo.v1.CreateManagerInviteResponse
-	(*RevokeManagerInviteRequest)(nil),         // 36: buygo.v1.RevokeManagerInviteRequest
-	(*RevokeManagerInviteResponse)(nil),        // 37: buygo.v1.RevokeManagerInviteResponse
-	(*RemoveManagerRequest)(nil),               // 38: buygo.v1.RemoveManagerRequest
-	(*RemoveManagerResponse)(nil),              // 39: buygo.v1.RemoveManagerResponse
-	(*AddManagersFromFavoritesRequest)(nil),    // 40: buygo.v1.AddManagersFromFavoritesRequest
-	(*AddManagersFromFavoritesResponse)(nil),   // 41: buygo.v1.AddManagersFromFavoritesResponse
-	(*ProductInput)(nil),                       // 42: buygo.v1.ProductInput
-	(*SpecInput)(nil),                          // 43: buygo.v1.SpecInput
-	(*AddProductRequest)(nil),                  // 44: buygo.v1.AddProductRequest
-	(*AddProductResponse)(nil),                 // 45: buygo.v1.AddProductResponse
-	(*BatchItemError)(nil),                     // 46: buygo.v1.BatchItemError
-	(*BatchAddProductsRequest)(nil),            // 47: buygo.v1.BatchAddProductsRequest
-	(*BatchAddProductsResponse)(nil),           // 48: buygo.v1.BatchAddProductsResponse
-	(*UpdateProductRequest)(nil),               // 49: buygo.v1.UpdateProductRequest
-	(*UpdateProductResponse)(nil),              // 50: buygo.v1.UpdateProductResponse
-	(*DeleteProductRequest)(nil),               // 51: buygo.v1.DeleteProductRequest
-	(*DeleteProductResponse)(nil),              // 52: buygo.v1.DeleteProductResponse
-	(*OrderItem)(nil),                          // 53: buygo.v1.OrderItem
-	(*Pickup)(nil),                             // 54: buygo.v1.Pickup
-	(*OrderAdjustment)(nil),                    // 55: buygo.v1.OrderAdjustment
-	(*OrderCostShare)(nil),                     // 56: buygo.v1.OrderCostShare
-	(*Order)(nil),                              // 57: buygo.v1.Order
-	(*DesiredQuantity)(nil),                    // 58: buygo.v1.DesiredQuantity
-	(*SaveMyOrderRequest)(nil),                 // 59: buygo.v1.SaveMyOrderRequest
-	(*SaveMyOrderResponse)(nil),                // 60: buygo.v1.SaveMyOrderResponse
-	(*GetMyGroupBuyOrderRequest)(nil),          // 61: buygo.v1.GetMyGroupBuyOrderRequest
-	(*GetMyGroupBuyOrderResponse)(nil),         // 62: buygo.v1.GetMyGroupBuyOrderResponse
-	(*GetMyOrdersRequest)(nil),                 // 63: buygo.v1.GetMyOrdersRequest
-	(*GetMyOrdersResponse)(nil),                // 64: buygo.v1.GetMyOrdersResponse
-	(*UpdateMyPickupRequest)(nil),              // 65: buygo.v1.UpdateMyPickupRequest
-	(*UpdateMyPickupResponse)(nil),             // 66: buygo.v1.UpdateMyPickupResponse
-	(*CancelOrderRequest)(nil),                 // 67: buygo.v1.CancelOrderRequest
-	(*CancelOrderResponse)(nil),                // 68: buygo.v1.CancelOrderResponse
-	(*AddMyPaymentRequest)(nil),                // 69: buygo.v1.AddMyPaymentRequest
-	(*AddMyPaymentResponse)(nil),               // 70: buygo.v1.AddMyPaymentResponse
-	(*UpdateMyPaymentRequest)(nil),             // 71: buygo.v1.UpdateMyPaymentRequest
-	(*UpdateMyPaymentResponse)(nil),            // 72: buygo.v1.UpdateMyPaymentResponse
-	(*DeleteMyPaymentRequest)(nil),             // 73: buygo.v1.DeleteMyPaymentRequest
-	(*DeleteMyPaymentResponse)(nil),            // 74: buygo.v1.DeleteMyPaymentResponse
-	(*ListGroupBuyOrdersRequest)(nil),          // 75: buygo.v1.ListGroupBuyOrdersRequest
-	(*ListGroupBuyOrdersResponse)(nil),         // 76: buygo.v1.ListGroupBuyOrdersResponse
-	(*GetOrderRequest)(nil),                    // 77: buygo.v1.GetOrderRequest
-	(*GetOrderResponse)(nil),                   // 78: buygo.v1.GetOrderResponse
-	(*AdjustOrderRequest)(nil),                 // 79: buygo.v1.AdjustOrderRequest
-	(*AdjustOrderResponse)(nil),                // 80: buygo.v1.AdjustOrderResponse
-	(*SetOrderPickupRequest)(nil),              // 81: buygo.v1.SetOrderPickupRequest
-	(*SetOrderPickupResponse)(nil),             // 82: buygo.v1.SetOrderPickupResponse
-	(*AddOrderAdjustmentRequest)(nil),          // 83: buygo.v1.AddOrderAdjustmentRequest
-	(*AddOrderAdjustmentResponse)(nil),         // 84: buygo.v1.AddOrderAdjustmentResponse
-	(*UpdateOrderAdjustmentRequest)(nil),       // 85: buygo.v1.UpdateOrderAdjustmentRequest
-	(*UpdateOrderAdjustmentResponse)(nil),      // 86: buygo.v1.UpdateOrderAdjustmentResponse
-	(*DeleteOrderAdjustmentRequest)(nil),       // 87: buygo.v1.DeleteOrderAdjustmentRequest
-	(*DeleteOrderAdjustmentResponse)(nil),      // 88: buygo.v1.DeleteOrderAdjustmentResponse
-	(*AddOrderPaymentRequest)(nil),             // 89: buygo.v1.AddOrderPaymentRequest
-	(*AddOrderPaymentResponse)(nil),            // 90: buygo.v1.AddOrderPaymentResponse
-	(*ConfirmPaymentRequest)(nil),              // 91: buygo.v1.ConfirmPaymentRequest
-	(*ConfirmPaymentResponse)(nil),             // 92: buygo.v1.ConfirmPaymentResponse
-	(*RejectPaymentRequest)(nil),               // 93: buygo.v1.RejectPaymentRequest
-	(*RejectPaymentResponse)(nil),              // 94: buygo.v1.RejectPaymentResponse
-	(*StatusQuantity)(nil),                     // 95: buygo.v1.StatusQuantity
-	(*SpecSummaryRow)(nil),                     // 96: buygo.v1.SpecSummaryRow
-	(*GetSpecSummaryRequest)(nil),              // 97: buygo.v1.GetSpecSummaryRequest
-	(*GetSpecSummaryResponse)(nil),             // 98: buygo.v1.GetSpecSummaryResponse
-	(*SpecQuantity)(nil),                       // 99: buygo.v1.SpecQuantity
-	(*Allocation)(nil),                         // 100: buygo.v1.Allocation
-	(*PreviewAdvanceRequest)(nil),              // 101: buygo.v1.PreviewAdvanceRequest
-	(*PreviewAdvanceResponse)(nil),             // 102: buygo.v1.PreviewAdvanceResponse
-	(*AdvanceStatusRequest)(nil),               // 103: buygo.v1.AdvanceStatusRequest
-	(*AdvanceStatusResponse)(nil),              // 104: buygo.v1.AdvanceStatusResponse
-	(*FailSpecItemsRequest)(nil),               // 105: buygo.v1.FailSpecItemsRequest
-	(*FailSpecItemsResponse)(nil),              // 106: buygo.v1.FailSpecItemsResponse
-	(*FailOrderItemRequest)(nil),               // 107: buygo.v1.FailOrderItemRequest
-	(*FailOrderItemResponse)(nil),              // 108: buygo.v1.FailOrderItemResponse
-	(*MarkOrderDeliveredRequest)(nil),          // 109: buygo.v1.MarkOrderDeliveredRequest
-	(*MarkOrderDeliveredResponse)(nil),         // 110: buygo.v1.MarkOrderDeliveredResponse
-	(*RateRoundingTemplate)(nil),               // 111: buygo.v1.RateRoundingTemplate
-	(*ListRateRoundingTemplatesRequest)(nil),   // 112: buygo.v1.ListRateRoundingTemplatesRequest
-	(*ListRateRoundingTemplatesResponse)(nil),  // 113: buygo.v1.ListRateRoundingTemplatesResponse
-	(*CreateRateRoundingTemplateRequest)(nil),  // 114: buygo.v1.CreateRateRoundingTemplateRequest
-	(*CreateRateRoundingTemplateResponse)(nil), // 115: buygo.v1.CreateRateRoundingTemplateResponse
-	(*UpdateRateRoundingTemplateRequest)(nil),  // 116: buygo.v1.UpdateRateRoundingTemplateRequest
-	(*UpdateRateRoundingTemplateResponse)(nil), // 117: buygo.v1.UpdateRateRoundingTemplateResponse
-	(*DeleteRateRoundingTemplateRequest)(nil),  // 118: buygo.v1.DeleteRateRoundingTemplateRequest
-	(*DeleteRateRoundingTemplateResponse)(nil), // 119: buygo.v1.DeleteRateRoundingTemplateResponse
-	(*SpecTemplate)(nil),                       // 120: buygo.v1.SpecTemplate
-	(*ListSpecTemplatesRequest)(nil),           // 121: buygo.v1.ListSpecTemplatesRequest
-	(*ListSpecTemplatesResponse)(nil),          // 122: buygo.v1.ListSpecTemplatesResponse
-	(*CreateSpecTemplateRequest)(nil),          // 123: buygo.v1.CreateSpecTemplateRequest
-	(*CreateSpecTemplateResponse)(nil),         // 124: buygo.v1.CreateSpecTemplateResponse
-	(*UpdateSpecTemplateRequest)(nil),          // 125: buygo.v1.UpdateSpecTemplateRequest
-	(*UpdateSpecTemplateResponse)(nil),         // 126: buygo.v1.UpdateSpecTemplateResponse
-	(*DeleteSpecTemplateRequest)(nil),          // 127: buygo.v1.DeleteSpecTemplateRequest
-	(*DeleteSpecTemplateResponse)(nil),         // 128: buygo.v1.DeleteSpecTemplateResponse
-	nil,                                        // 129: buygo.v1.ListGroupBuyOrdersResponse.FilterCountsEntry
-	(*timestamppb.Timestamp)(nil),              // 130: google.protobuf.Timestamp
-	(*PaymentSettings)(nil),                    // 131: buygo.v1.PaymentSettings
-	(LifecycleStatus)(0),                       // 132: buygo.v1.LifecycleStatus
-	(*UserRef)(nil),                            // 133: buygo.v1.UserRef
-	(*ManagerInvite)(nil),                      // 134: buygo.v1.ManagerInvite
-	(*Page)(nil),                               // 135: buygo.v1.Page
-	(*PageInfo)(nil),                           // 136: buygo.v1.PageInfo
-	(*Contact)(nil),                            // 137: buygo.v1.Contact
-	(*Payment)(nil),                            // 138: buygo.v1.Payment
-	(*PaymentSummary)(nil),                     // 139: buygo.v1.PaymentSummary
-	(*PaymentInput)(nil),                       // 140: buygo.v1.PaymentInput
+	(CostKind)(0),                              // 8: buygo.v1.CostKind
+	(SplitMethod)(0),                           // 9: buygo.v1.SplitMethod
+	(OrderFilter)(0),                           // 10: buygo.v1.OrderFilter
+	(*Rounding)(nil),                           // 11: buygo.v1.Rounding
+	(*PickupOption)(nil),                       // 12: buygo.v1.PickupOption
+	(*GroupBuySettings)(nil),                   // 13: buygo.v1.GroupBuySettings
+	(*GroupBuy)(nil),                           // 14: buygo.v1.GroupBuy
+	(*ProductSpec)(nil),                        // 15: buygo.v1.ProductSpec
+	(*Product)(nil),                            // 16: buygo.v1.Product
+	(*CreateGroupBuyRequest)(nil),              // 17: buygo.v1.CreateGroupBuyRequest
+	(*CreateGroupBuyResponse)(nil),             // 18: buygo.v1.CreateGroupBuyResponse
+	(*GetGroupBuyRequest)(nil),                 // 19: buygo.v1.GetGroupBuyRequest
+	(*GetGroupBuyResponse)(nil),                // 20: buygo.v1.GetGroupBuyResponse
+	(*ListGroupBuysRequest)(nil),               // 21: buygo.v1.ListGroupBuysRequest
+	(*ListGroupBuysResponse)(nil),              // 22: buygo.v1.ListGroupBuysResponse
+	(*ManagerGroupBuy)(nil),                    // 23: buygo.v1.ManagerGroupBuy
+	(*ListManagerGroupBuysRequest)(nil),        // 24: buygo.v1.ListManagerGroupBuysRequest
+	(*ListManagerGroupBuysResponse)(nil),       // 25: buygo.v1.ListManagerGroupBuysResponse
+	(*ListAllGroupBuysRequest)(nil),            // 26: buygo.v1.ListAllGroupBuysRequest
+	(*ListAllGroupBuysResponse)(nil),           // 27: buygo.v1.ListAllGroupBuysResponse
+	(*UpdateGroupBuyRequest)(nil),              // 28: buygo.v1.UpdateGroupBuyRequest
+	(*UpdateGroupBuyResponse)(nil),             // 29: buygo.v1.UpdateGroupBuyResponse
+	(*UpdateGroupBuyStatusRequest)(nil),        // 30: buygo.v1.UpdateGroupBuyStatusRequest
+	(*UpdateGroupBuyStatusResponse)(nil),       // 31: buygo.v1.UpdateGroupBuyStatusResponse
+	(*DeleteGroupBuyRequest)(nil),              // 32: buygo.v1.DeleteGroupBuyRequest
+	(*DeleteGroupBuyResponse)(nil),             // 33: buygo.v1.DeleteGroupBuyResponse
+	(*TransferGroupBuyRequest)(nil),            // 34: buygo.v1.TransferGroupBuyRequest
+	(*TransferGroupBuyResponse)(nil),           // 35: buygo.v1.TransferGroupBuyResponse
+	(*CreateManagerInviteRequest)(nil),         // 36: buygo.v1.CreateManagerInviteRequest
+	(*CreateManagerInviteResponse)(nil),        // 37: buygo.v1.CreateManagerInviteResponse
+	(*RevokeManagerInviteRequest)(nil),         // 38: buygo.v1.RevokeManagerInviteRequest
+	(*RevokeManagerInviteResponse)(nil),        // 39: buygo.v1.RevokeManagerInviteResponse
+	(*RemoveManagerRequest)(nil),               // 40: buygo.v1.RemoveManagerRequest
+	(*RemoveManagerResponse)(nil),              // 41: buygo.v1.RemoveManagerResponse
+	(*AddManagersFromFavoritesRequest)(nil),    // 42: buygo.v1.AddManagersFromFavoritesRequest
+	(*AddManagersFromFavoritesResponse)(nil),   // 43: buygo.v1.AddManagersFromFavoritesResponse
+	(*ProductInput)(nil),                       // 44: buygo.v1.ProductInput
+	(*SpecInput)(nil),                          // 45: buygo.v1.SpecInput
+	(*AddProductRequest)(nil),                  // 46: buygo.v1.AddProductRequest
+	(*AddProductResponse)(nil),                 // 47: buygo.v1.AddProductResponse
+	(*BatchItemError)(nil),                     // 48: buygo.v1.BatchItemError
+	(*BatchAddProductsRequest)(nil),            // 49: buygo.v1.BatchAddProductsRequest
+	(*BatchAddProductsResponse)(nil),           // 50: buygo.v1.BatchAddProductsResponse
+	(*UpdateProductRequest)(nil),               // 51: buygo.v1.UpdateProductRequest
+	(*UpdateProductResponse)(nil),              // 52: buygo.v1.UpdateProductResponse
+	(*DeleteProductRequest)(nil),               // 53: buygo.v1.DeleteProductRequest
+	(*DeleteProductResponse)(nil),              // 54: buygo.v1.DeleteProductResponse
+	(*OrderItem)(nil),                          // 55: buygo.v1.OrderItem
+	(*Pickup)(nil),                             // 56: buygo.v1.Pickup
+	(*OrderAdjustment)(nil),                    // 57: buygo.v1.OrderAdjustment
+	(*OrderCostShare)(nil),                     // 58: buygo.v1.OrderCostShare
+	(*Order)(nil),                              // 59: buygo.v1.Order
+	(*DesiredQuantity)(nil),                    // 60: buygo.v1.DesiredQuantity
+	(*SaveMyOrderRequest)(nil),                 // 61: buygo.v1.SaveMyOrderRequest
+	(*SaveMyOrderResponse)(nil),                // 62: buygo.v1.SaveMyOrderResponse
+	(*GetMyGroupBuyOrderRequest)(nil),          // 63: buygo.v1.GetMyGroupBuyOrderRequest
+	(*GetMyGroupBuyOrderResponse)(nil),         // 64: buygo.v1.GetMyGroupBuyOrderResponse
+	(*GetMyOrdersRequest)(nil),                 // 65: buygo.v1.GetMyOrdersRequest
+	(*GetMyOrdersResponse)(nil),                // 66: buygo.v1.GetMyOrdersResponse
+	(*UpdateMyPickupRequest)(nil),              // 67: buygo.v1.UpdateMyPickupRequest
+	(*UpdateMyPickupResponse)(nil),             // 68: buygo.v1.UpdateMyPickupResponse
+	(*CancelOrderRequest)(nil),                 // 69: buygo.v1.CancelOrderRequest
+	(*CancelOrderResponse)(nil),                // 70: buygo.v1.CancelOrderResponse
+	(*AddMyPaymentRequest)(nil),                // 71: buygo.v1.AddMyPaymentRequest
+	(*AddMyPaymentResponse)(nil),               // 72: buygo.v1.AddMyPaymentResponse
+	(*UpdateMyPaymentRequest)(nil),             // 73: buygo.v1.UpdateMyPaymentRequest
+	(*UpdateMyPaymentResponse)(nil),            // 74: buygo.v1.UpdateMyPaymentResponse
+	(*DeleteMyPaymentRequest)(nil),             // 75: buygo.v1.DeleteMyPaymentRequest
+	(*DeleteMyPaymentResponse)(nil),            // 76: buygo.v1.DeleteMyPaymentResponse
+	(*ListGroupBuyOrdersRequest)(nil),          // 77: buygo.v1.ListGroupBuyOrdersRequest
+	(*ListGroupBuyOrdersResponse)(nil),         // 78: buygo.v1.ListGroupBuyOrdersResponse
+	(*GetOrderRequest)(nil),                    // 79: buygo.v1.GetOrderRequest
+	(*GetOrderResponse)(nil),                   // 80: buygo.v1.GetOrderResponse
+	(*AdjustOrderRequest)(nil),                 // 81: buygo.v1.AdjustOrderRequest
+	(*AdjustOrderResponse)(nil),                // 82: buygo.v1.AdjustOrderResponse
+	(*SetOrderPickupRequest)(nil),              // 83: buygo.v1.SetOrderPickupRequest
+	(*SetOrderPickupResponse)(nil),             // 84: buygo.v1.SetOrderPickupResponse
+	(*AddOrderAdjustmentRequest)(nil),          // 85: buygo.v1.AddOrderAdjustmentRequest
+	(*AddOrderAdjustmentResponse)(nil),         // 86: buygo.v1.AddOrderAdjustmentResponse
+	(*UpdateOrderAdjustmentRequest)(nil),       // 87: buygo.v1.UpdateOrderAdjustmentRequest
+	(*UpdateOrderAdjustmentResponse)(nil),      // 88: buygo.v1.UpdateOrderAdjustmentResponse
+	(*DeleteOrderAdjustmentRequest)(nil),       // 89: buygo.v1.DeleteOrderAdjustmentRequest
+	(*DeleteOrderAdjustmentResponse)(nil),      // 90: buygo.v1.DeleteOrderAdjustmentResponse
+	(*AddOrderPaymentRequest)(nil),             // 91: buygo.v1.AddOrderPaymentRequest
+	(*AddOrderPaymentResponse)(nil),            // 92: buygo.v1.AddOrderPaymentResponse
+	(*ConfirmPaymentRequest)(nil),              // 93: buygo.v1.ConfirmPaymentRequest
+	(*ConfirmPaymentResponse)(nil),             // 94: buygo.v1.ConfirmPaymentResponse
+	(*RejectPaymentRequest)(nil),               // 95: buygo.v1.RejectPaymentRequest
+	(*RejectPaymentResponse)(nil),              // 96: buygo.v1.RejectPaymentResponse
+	(*StatusQuantity)(nil),                     // 97: buygo.v1.StatusQuantity
+	(*SpecSummaryRow)(nil),                     // 98: buygo.v1.SpecSummaryRow
+	(*GetSpecSummaryRequest)(nil),              // 99: buygo.v1.GetSpecSummaryRequest
+	(*GetSpecSummaryResponse)(nil),             // 100: buygo.v1.GetSpecSummaryResponse
+	(*SpecQuantity)(nil),                       // 101: buygo.v1.SpecQuantity
+	(*Allocation)(nil),                         // 102: buygo.v1.Allocation
+	(*PreviewAdvanceRequest)(nil),              // 103: buygo.v1.PreviewAdvanceRequest
+	(*PreviewAdvanceResponse)(nil),             // 104: buygo.v1.PreviewAdvanceResponse
+	(*AdvanceStatusRequest)(nil),               // 105: buygo.v1.AdvanceStatusRequest
+	(*AdvanceStatusResponse)(nil),              // 106: buygo.v1.AdvanceStatusResponse
+	(*FailSpecItemsRequest)(nil),               // 107: buygo.v1.FailSpecItemsRequest
+	(*FailSpecItemsResponse)(nil),              // 108: buygo.v1.FailSpecItemsResponse
+	(*FailOrderItemRequest)(nil),               // 109: buygo.v1.FailOrderItemRequest
+	(*FailOrderItemResponse)(nil),              // 110: buygo.v1.FailOrderItemResponse
+	(*MarkOrderDeliveredRequest)(nil),          // 111: buygo.v1.MarkOrderDeliveredRequest
+	(*MarkOrderDeliveredResponse)(nil),         // 112: buygo.v1.MarkOrderDeliveredResponse
+	(*Cost)(nil),                               // 113: buygo.v1.Cost
+	(*CostInput)(nil),                          // 114: buygo.v1.CostInput
+	(*ListCostsRequest)(nil),                   // 115: buygo.v1.ListCostsRequest
+	(*ListCostsResponse)(nil),                  // 116: buygo.v1.ListCostsResponse
+	(*AddCostRequest)(nil),                     // 117: buygo.v1.AddCostRequest
+	(*AddCostResponse)(nil),                    // 118: buygo.v1.AddCostResponse
+	(*UpdateCostRequest)(nil),                  // 119: buygo.v1.UpdateCostRequest
+	(*UpdateCostResponse)(nil),                 // 120: buygo.v1.UpdateCostResponse
+	(*DeleteCostRequest)(nil),                  // 121: buygo.v1.DeleteCostRequest
+	(*DeleteCostResponse)(nil),                 // 122: buygo.v1.DeleteCostResponse
+	(*CostShare)(nil),                          // 123: buygo.v1.CostShare
+	(*PreviewCostShareRequest)(nil),            // 124: buygo.v1.PreviewCostShareRequest
+	(*PreviewCostShareResponse)(nil),           // 125: buygo.v1.PreviewCostShareResponse
+	(*ConfirmCostShareRequest)(nil),            // 126: buygo.v1.ConfirmCostShareRequest
+	(*ConfirmCostShareResponse)(nil),           // 127: buygo.v1.ConfirmCostShareResponse
+	(*UnconfirmCostShareRequest)(nil),          // 128: buygo.v1.UnconfirmCostShareRequest
+	(*UnconfirmCostShareResponse)(nil),         // 129: buygo.v1.UnconfirmCostShareResponse
+	(*RateRoundingTemplate)(nil),               // 130: buygo.v1.RateRoundingTemplate
+	(*ListRateRoundingTemplatesRequest)(nil),   // 131: buygo.v1.ListRateRoundingTemplatesRequest
+	(*ListRateRoundingTemplatesResponse)(nil),  // 132: buygo.v1.ListRateRoundingTemplatesResponse
+	(*CreateRateRoundingTemplateRequest)(nil),  // 133: buygo.v1.CreateRateRoundingTemplateRequest
+	(*CreateRateRoundingTemplateResponse)(nil), // 134: buygo.v1.CreateRateRoundingTemplateResponse
+	(*UpdateRateRoundingTemplateRequest)(nil),  // 135: buygo.v1.UpdateRateRoundingTemplateRequest
+	(*UpdateRateRoundingTemplateResponse)(nil), // 136: buygo.v1.UpdateRateRoundingTemplateResponse
+	(*DeleteRateRoundingTemplateRequest)(nil),  // 137: buygo.v1.DeleteRateRoundingTemplateRequest
+	(*DeleteRateRoundingTemplateResponse)(nil), // 138: buygo.v1.DeleteRateRoundingTemplateResponse
+	(*SpecTemplate)(nil),                       // 139: buygo.v1.SpecTemplate
+	(*ListSpecTemplatesRequest)(nil),           // 140: buygo.v1.ListSpecTemplatesRequest
+	(*ListSpecTemplatesResponse)(nil),          // 141: buygo.v1.ListSpecTemplatesResponse
+	(*CreateSpecTemplateRequest)(nil),          // 142: buygo.v1.CreateSpecTemplateRequest
+	(*CreateSpecTemplateResponse)(nil),         // 143: buygo.v1.CreateSpecTemplateResponse
+	(*UpdateSpecTemplateRequest)(nil),          // 144: buygo.v1.UpdateSpecTemplateRequest
+	(*UpdateSpecTemplateResponse)(nil),         // 145: buygo.v1.UpdateSpecTemplateResponse
+	(*DeleteSpecTemplateRequest)(nil),          // 146: buygo.v1.DeleteSpecTemplateRequest
+	(*DeleteSpecTemplateResponse)(nil),         // 147: buygo.v1.DeleteSpecTemplateResponse
+	nil,                                        // 148: buygo.v1.ListGroupBuyOrdersResponse.FilterCountsEntry
+	(*timestamppb.Timestamp)(nil),              // 149: google.protobuf.Timestamp
+	(*PaymentSettings)(nil),                    // 150: buygo.v1.PaymentSettings
+	(LifecycleStatus)(0),                       // 151: buygo.v1.LifecycleStatus
+	(*UserRef)(nil),                            // 152: buygo.v1.UserRef
+	(*ManagerInvite)(nil),                      // 153: buygo.v1.ManagerInvite
+	(*Page)(nil),                               // 154: buygo.v1.Page
+	(*PageInfo)(nil),                           // 155: buygo.v1.PageInfo
+	(*Contact)(nil),                            // 156: buygo.v1.Contact
+	(*Payment)(nil),                            // 157: buygo.v1.Payment
+	(*PaymentSummary)(nil),                     // 158: buygo.v1.PaymentSummary
+	(*PaymentInput)(nil),                       // 159: buygo.v1.PaymentInput
 }
 var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	2,   // 0: buygo.v1.Rounding.method:type_name -> buygo.v1.RoundingMethod
 	4,   // 1: buygo.v1.PickupOption.type:type_name -> buygo.v1.PickupType
 	6,   // 2: buygo.v1.PickupOption.info_mode:type_name -> buygo.v1.PickupInfoMode
-	130, // 3: buygo.v1.GroupBuySettings.deadline:type_name -> google.protobuf.Timestamp
-	9,   // 4: buygo.v1.GroupBuySettings.rounding:type_name -> buygo.v1.Rounding
+	149, // 3: buygo.v1.GroupBuySettings.deadline:type_name -> google.protobuf.Timestamp
+	11,  // 4: buygo.v1.GroupBuySettings.rounding:type_name -> buygo.v1.Rounding
 	3,   // 5: buygo.v1.GroupBuySettings.pricing_mode:type_name -> buygo.v1.PricingMode
 	5,   // 6: buygo.v1.GroupBuySettings.pickup_timing:type_name -> buygo.v1.PickupTiming
 	7,   // 7: buygo.v1.GroupBuySettings.payment_timing:type_name -> buygo.v1.PaymentTiming
-	131, // 8: buygo.v1.GroupBuySettings.payment:type_name -> buygo.v1.PaymentSettings
-	10,  // 9: buygo.v1.GroupBuySettings.pickup_options:type_name -> buygo.v1.PickupOption
-	11,  // 10: buygo.v1.GroupBuy.settings:type_name -> buygo.v1.GroupBuySettings
-	132, // 11: buygo.v1.GroupBuy.status:type_name -> buygo.v1.LifecycleStatus
-	132, // 12: buygo.v1.GroupBuy.effective_status:type_name -> buygo.v1.LifecycleStatus
-	133, // 13: buygo.v1.GroupBuy.creator:type_name -> buygo.v1.UserRef
-	130, // 14: buygo.v1.GroupBuy.payment_timing_changed_at:type_name -> google.protobuf.Timestamp
-	130, // 15: buygo.v1.GroupBuy.created_at:type_name -> google.protobuf.Timestamp
-	133, // 16: buygo.v1.GroupBuy.managers:type_name -> buygo.v1.UserRef
-	134, // 17: buygo.v1.GroupBuy.invites:type_name -> buygo.v1.ManagerInvite
-	9,   // 18: buygo.v1.Product.rounding:type_name -> buygo.v1.Rounding
-	13,  // 19: buygo.v1.Product.specs:type_name -> buygo.v1.ProductSpec
-	11,  // 20: buygo.v1.CreateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
-	12,  // 21: buygo.v1.CreateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	12,  // 22: buygo.v1.GetGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	14,  // 23: buygo.v1.GetGroupBuyResponse.products:type_name -> buygo.v1.Product
-	135, // 24: buygo.v1.ListGroupBuysRequest.page:type_name -> buygo.v1.Page
-	12,  // 25: buygo.v1.ListGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
-	136, // 26: buygo.v1.ListGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
-	12,  // 27: buygo.v1.ManagerGroupBuy.group_buy:type_name -> buygo.v1.GroupBuy
-	135, // 28: buygo.v1.ListManagerGroupBuysRequest.page:type_name -> buygo.v1.Page
-	21,  // 29: buygo.v1.ListManagerGroupBuysResponse.group_buys:type_name -> buygo.v1.ManagerGroupBuy
-	136, // 30: buygo.v1.ListManagerGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
-	135, // 31: buygo.v1.ListAllGroupBuysRequest.page:type_name -> buygo.v1.Page
-	12,  // 32: buygo.v1.ListAllGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
-	136, // 33: buygo.v1.ListAllGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
-	11,  // 34: buygo.v1.UpdateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
-	12,  // 35: buygo.v1.UpdateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	14,  // 36: buygo.v1.UpdateGroupBuyResponse.repriced_products:type_name -> buygo.v1.Product
-	132, // 37: buygo.v1.UpdateGroupBuyStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
-	130, // 38: buygo.v1.UpdateGroupBuyStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
-	12,  // 39: buygo.v1.UpdateGroupBuyStatusResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	12,  // 40: buygo.v1.TransferGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	130, // 41: buygo.v1.CreateManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
-	134, // 42: buygo.v1.CreateManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
-	133, // 43: buygo.v1.AddManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
-	9,   // 44: buygo.v1.ProductInput.rounding:type_name -> buygo.v1.Rounding
-	43,  // 45: buygo.v1.ProductInput.specs:type_name -> buygo.v1.SpecInput
-	42,  // 46: buygo.v1.AddProductRequest.product:type_name -> buygo.v1.ProductInput
-	14,  // 47: buygo.v1.AddProductResponse.product:type_name -> buygo.v1.Product
-	42,  // 48: buygo.v1.BatchAddProductsRequest.products:type_name -> buygo.v1.ProductInput
-	14,  // 49: buygo.v1.BatchAddProductsResponse.products:type_name -> buygo.v1.Product
-	46,  // 50: buygo.v1.BatchAddProductsResponse.errors:type_name -> buygo.v1.BatchItemError
-	42,  // 51: buygo.v1.UpdateProductRequest.product:type_name -> buygo.v1.ProductInput
-	14,  // 52: buygo.v1.UpdateProductResponse.product:type_name -> buygo.v1.Product
+	150, // 8: buygo.v1.GroupBuySettings.payment:type_name -> buygo.v1.PaymentSettings
+	12,  // 9: buygo.v1.GroupBuySettings.pickup_options:type_name -> buygo.v1.PickupOption
+	13,  // 10: buygo.v1.GroupBuy.settings:type_name -> buygo.v1.GroupBuySettings
+	151, // 11: buygo.v1.GroupBuy.status:type_name -> buygo.v1.LifecycleStatus
+	151, // 12: buygo.v1.GroupBuy.effective_status:type_name -> buygo.v1.LifecycleStatus
+	152, // 13: buygo.v1.GroupBuy.creator:type_name -> buygo.v1.UserRef
+	149, // 14: buygo.v1.GroupBuy.payment_timing_changed_at:type_name -> google.protobuf.Timestamp
+	149, // 15: buygo.v1.GroupBuy.created_at:type_name -> google.protobuf.Timestamp
+	152, // 16: buygo.v1.GroupBuy.managers:type_name -> buygo.v1.UserRef
+	153, // 17: buygo.v1.GroupBuy.invites:type_name -> buygo.v1.ManagerInvite
+	11,  // 18: buygo.v1.Product.rounding:type_name -> buygo.v1.Rounding
+	15,  // 19: buygo.v1.Product.specs:type_name -> buygo.v1.ProductSpec
+	13,  // 20: buygo.v1.CreateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
+	14,  // 21: buygo.v1.CreateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	14,  // 22: buygo.v1.GetGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	16,  // 23: buygo.v1.GetGroupBuyResponse.products:type_name -> buygo.v1.Product
+	154, // 24: buygo.v1.ListGroupBuysRequest.page:type_name -> buygo.v1.Page
+	14,  // 25: buygo.v1.ListGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
+	155, // 26: buygo.v1.ListGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
+	14,  // 27: buygo.v1.ManagerGroupBuy.group_buy:type_name -> buygo.v1.GroupBuy
+	154, // 28: buygo.v1.ListManagerGroupBuysRequest.page:type_name -> buygo.v1.Page
+	23,  // 29: buygo.v1.ListManagerGroupBuysResponse.group_buys:type_name -> buygo.v1.ManagerGroupBuy
+	155, // 30: buygo.v1.ListManagerGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
+	154, // 31: buygo.v1.ListAllGroupBuysRequest.page:type_name -> buygo.v1.Page
+	14,  // 32: buygo.v1.ListAllGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
+	155, // 33: buygo.v1.ListAllGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
+	13,  // 34: buygo.v1.UpdateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
+	14,  // 35: buygo.v1.UpdateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	16,  // 36: buygo.v1.UpdateGroupBuyResponse.repriced_products:type_name -> buygo.v1.Product
+	151, // 37: buygo.v1.UpdateGroupBuyStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
+	149, // 38: buygo.v1.UpdateGroupBuyStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
+	14,  // 39: buygo.v1.UpdateGroupBuyStatusResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	14,  // 40: buygo.v1.TransferGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	149, // 41: buygo.v1.CreateManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
+	153, // 42: buygo.v1.CreateManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
+	152, // 43: buygo.v1.AddManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
+	11,  // 44: buygo.v1.ProductInput.rounding:type_name -> buygo.v1.Rounding
+	45,  // 45: buygo.v1.ProductInput.specs:type_name -> buygo.v1.SpecInput
+	44,  // 46: buygo.v1.AddProductRequest.product:type_name -> buygo.v1.ProductInput
+	16,  // 47: buygo.v1.AddProductResponse.product:type_name -> buygo.v1.Product
+	44,  // 48: buygo.v1.BatchAddProductsRequest.products:type_name -> buygo.v1.ProductInput
+	16,  // 49: buygo.v1.BatchAddProductsResponse.products:type_name -> buygo.v1.Product
+	48,  // 50: buygo.v1.BatchAddProductsResponse.errors:type_name -> buygo.v1.BatchItemError
+	44,  // 51: buygo.v1.UpdateProductRequest.product:type_name -> buygo.v1.ProductInput
+	16,  // 52: buygo.v1.UpdateProductResponse.product:type_name -> buygo.v1.Product
 	0,   // 53: buygo.v1.OrderItem.status:type_name -> buygo.v1.OrderItemStatus
-	130, // 54: buygo.v1.OrderItem.ordered_at:type_name -> google.protobuf.Timestamp
+	149, // 54: buygo.v1.OrderItem.ordered_at:type_name -> google.protobuf.Timestamp
 	4,   // 55: buygo.v1.Pickup.type:type_name -> buygo.v1.PickupType
-	130, // 56: buygo.v1.OrderAdjustment.created_at:type_name -> google.protobuf.Timestamp
-	133, // 57: buygo.v1.Order.user:type_name -> buygo.v1.UserRef
-	137, // 58: buygo.v1.Order.contact:type_name -> buygo.v1.Contact
-	54,  // 59: buygo.v1.Order.pickup:type_name -> buygo.v1.Pickup
-	130, // 60: buygo.v1.Order.pickup_external_done_at:type_name -> google.protobuf.Timestamp
-	53,  // 61: buygo.v1.Order.items:type_name -> buygo.v1.OrderItem
-	55,  // 62: buygo.v1.Order.adjustments:type_name -> buygo.v1.OrderAdjustment
-	56,  // 63: buygo.v1.Order.cost_shares:type_name -> buygo.v1.OrderCostShare
-	138, // 64: buygo.v1.Order.payments:type_name -> buygo.v1.Payment
-	139, // 65: buygo.v1.Order.summary:type_name -> buygo.v1.PaymentSummary
-	130, // 66: buygo.v1.Order.notice_agreed_at:type_name -> google.protobuf.Timestamp
-	130, // 67: buygo.v1.Order.created_at:type_name -> google.protobuf.Timestamp
+	149, // 56: buygo.v1.OrderAdjustment.created_at:type_name -> google.protobuf.Timestamp
+	152, // 57: buygo.v1.Order.user:type_name -> buygo.v1.UserRef
+	156, // 58: buygo.v1.Order.contact:type_name -> buygo.v1.Contact
+	56,  // 59: buygo.v1.Order.pickup:type_name -> buygo.v1.Pickup
+	149, // 60: buygo.v1.Order.pickup_external_done_at:type_name -> google.protobuf.Timestamp
+	55,  // 61: buygo.v1.Order.items:type_name -> buygo.v1.OrderItem
+	57,  // 62: buygo.v1.Order.adjustments:type_name -> buygo.v1.OrderAdjustment
+	58,  // 63: buygo.v1.Order.cost_shares:type_name -> buygo.v1.OrderCostShare
+	157, // 64: buygo.v1.Order.payments:type_name -> buygo.v1.Payment
+	158, // 65: buygo.v1.Order.summary:type_name -> buygo.v1.PaymentSummary
+	149, // 66: buygo.v1.Order.notice_agreed_at:type_name -> google.protobuf.Timestamp
+	149, // 67: buygo.v1.Order.created_at:type_name -> google.protobuf.Timestamp
 	7,   // 68: buygo.v1.Order.payment_timing:type_name -> buygo.v1.PaymentTiming
-	58,  // 69: buygo.v1.SaveMyOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
-	137, // 70: buygo.v1.SaveMyOrderRequest.contact:type_name -> buygo.v1.Contact
-	54,  // 71: buygo.v1.SaveMyOrderRequest.pickup:type_name -> buygo.v1.Pickup
-	57,  // 72: buygo.v1.SaveMyOrderResponse.order:type_name -> buygo.v1.Order
-	57,  // 73: buygo.v1.GetMyGroupBuyOrderResponse.order:type_name -> buygo.v1.Order
-	135, // 74: buygo.v1.GetMyOrdersRequest.page:type_name -> buygo.v1.Page
-	57,  // 75: buygo.v1.GetMyOrdersResponse.orders:type_name -> buygo.v1.Order
-	136, // 76: buygo.v1.GetMyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
-	54,  // 77: buygo.v1.UpdateMyPickupRequest.pickup:type_name -> buygo.v1.Pickup
-	57,  // 78: buygo.v1.UpdateMyPickupResponse.order:type_name -> buygo.v1.Order
-	140, // 79: buygo.v1.AddMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	57,  // 80: buygo.v1.AddMyPaymentResponse.order:type_name -> buygo.v1.Order
-	140, // 81: buygo.v1.UpdateMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	57,  // 82: buygo.v1.UpdateMyPaymentResponse.order:type_name -> buygo.v1.Order
-	57,  // 83: buygo.v1.DeleteMyPaymentResponse.order:type_name -> buygo.v1.Order
-	135, // 84: buygo.v1.ListGroupBuyOrdersRequest.page:type_name -> buygo.v1.Page
-	8,   // 85: buygo.v1.ListGroupBuyOrdersRequest.filter:type_name -> buygo.v1.OrderFilter
-	57,  // 86: buygo.v1.ListGroupBuyOrdersResponse.orders:type_name -> buygo.v1.Order
-	136, // 87: buygo.v1.ListGroupBuyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
-	129, // 88: buygo.v1.ListGroupBuyOrdersResponse.filter_counts:type_name -> buygo.v1.ListGroupBuyOrdersResponse.FilterCountsEntry
-	57,  // 89: buygo.v1.GetOrderResponse.order:type_name -> buygo.v1.Order
-	58,  // 90: buygo.v1.AdjustOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
-	137, // 91: buygo.v1.AdjustOrderRequest.contact:type_name -> buygo.v1.Contact
-	57,  // 92: buygo.v1.AdjustOrderResponse.order:type_name -> buygo.v1.Order
-	54,  // 93: buygo.v1.SetOrderPickupRequest.pickup:type_name -> buygo.v1.Pickup
-	57,  // 94: buygo.v1.SetOrderPickupResponse.order:type_name -> buygo.v1.Order
-	57,  // 95: buygo.v1.AddOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
-	57,  // 96: buygo.v1.UpdateOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
-	57,  // 97: buygo.v1.DeleteOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
-	140, // 98: buygo.v1.AddOrderPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	57,  // 99: buygo.v1.AddOrderPaymentResponse.order:type_name -> buygo.v1.Order
-	57,  // 100: buygo.v1.ConfirmPaymentResponse.order:type_name -> buygo.v1.Order
-	57,  // 101: buygo.v1.RejectPaymentResponse.order:type_name -> buygo.v1.Order
+	60,  // 69: buygo.v1.SaveMyOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
+	156, // 70: buygo.v1.SaveMyOrderRequest.contact:type_name -> buygo.v1.Contact
+	56,  // 71: buygo.v1.SaveMyOrderRequest.pickup:type_name -> buygo.v1.Pickup
+	59,  // 72: buygo.v1.SaveMyOrderResponse.order:type_name -> buygo.v1.Order
+	59,  // 73: buygo.v1.GetMyGroupBuyOrderResponse.order:type_name -> buygo.v1.Order
+	154, // 74: buygo.v1.GetMyOrdersRequest.page:type_name -> buygo.v1.Page
+	59,  // 75: buygo.v1.GetMyOrdersResponse.orders:type_name -> buygo.v1.Order
+	155, // 76: buygo.v1.GetMyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
+	56,  // 77: buygo.v1.UpdateMyPickupRequest.pickup:type_name -> buygo.v1.Pickup
+	59,  // 78: buygo.v1.UpdateMyPickupResponse.order:type_name -> buygo.v1.Order
+	159, // 79: buygo.v1.AddMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	59,  // 80: buygo.v1.AddMyPaymentResponse.order:type_name -> buygo.v1.Order
+	159, // 81: buygo.v1.UpdateMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	59,  // 82: buygo.v1.UpdateMyPaymentResponse.order:type_name -> buygo.v1.Order
+	59,  // 83: buygo.v1.DeleteMyPaymentResponse.order:type_name -> buygo.v1.Order
+	154, // 84: buygo.v1.ListGroupBuyOrdersRequest.page:type_name -> buygo.v1.Page
+	10,  // 85: buygo.v1.ListGroupBuyOrdersRequest.filter:type_name -> buygo.v1.OrderFilter
+	59,  // 86: buygo.v1.ListGroupBuyOrdersResponse.orders:type_name -> buygo.v1.Order
+	155, // 87: buygo.v1.ListGroupBuyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
+	148, // 88: buygo.v1.ListGroupBuyOrdersResponse.filter_counts:type_name -> buygo.v1.ListGroupBuyOrdersResponse.FilterCountsEntry
+	59,  // 89: buygo.v1.GetOrderResponse.order:type_name -> buygo.v1.Order
+	60,  // 90: buygo.v1.AdjustOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
+	156, // 91: buygo.v1.AdjustOrderRequest.contact:type_name -> buygo.v1.Contact
+	59,  // 92: buygo.v1.AdjustOrderResponse.order:type_name -> buygo.v1.Order
+	56,  // 93: buygo.v1.SetOrderPickupRequest.pickup:type_name -> buygo.v1.Pickup
+	59,  // 94: buygo.v1.SetOrderPickupResponse.order:type_name -> buygo.v1.Order
+	59,  // 95: buygo.v1.AddOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
+	59,  // 96: buygo.v1.UpdateOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
+	59,  // 97: buygo.v1.DeleteOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
+	159, // 98: buygo.v1.AddOrderPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	59,  // 99: buygo.v1.AddOrderPaymentResponse.order:type_name -> buygo.v1.Order
+	59,  // 100: buygo.v1.ConfirmPaymentResponse.order:type_name -> buygo.v1.Order
+	59,  // 101: buygo.v1.RejectPaymentResponse.order:type_name -> buygo.v1.Order
 	0,   // 102: buygo.v1.StatusQuantity.status:type_name -> buygo.v1.OrderItemStatus
-	95,  // 103: buygo.v1.SpecSummaryRow.quantities:type_name -> buygo.v1.StatusQuantity
-	96,  // 104: buygo.v1.GetSpecSummaryResponse.rows:type_name -> buygo.v1.SpecSummaryRow
-	133, // 105: buygo.v1.Allocation.user:type_name -> buygo.v1.UserRef
-	130, // 106: buygo.v1.Allocation.ordered_at:type_name -> google.protobuf.Timestamp
+	97,  // 103: buygo.v1.SpecSummaryRow.quantities:type_name -> buygo.v1.StatusQuantity
+	98,  // 104: buygo.v1.GetSpecSummaryResponse.rows:type_name -> buygo.v1.SpecSummaryRow
+	152, // 105: buygo.v1.Allocation.user:type_name -> buygo.v1.UserRef
+	149, // 106: buygo.v1.Allocation.ordered_at:type_name -> google.protobuf.Timestamp
 	0,   // 107: buygo.v1.PreviewAdvanceRequest.from_status:type_name -> buygo.v1.OrderItemStatus
 	0,   // 108: buygo.v1.PreviewAdvanceRequest.to_status:type_name -> buygo.v1.OrderItemStatus
-	99,  // 109: buygo.v1.PreviewAdvanceRequest.lines:type_name -> buygo.v1.SpecQuantity
-	100, // 110: buygo.v1.PreviewAdvanceResponse.allocations:type_name -> buygo.v1.Allocation
+	101, // 109: buygo.v1.PreviewAdvanceRequest.lines:type_name -> buygo.v1.SpecQuantity
+	102, // 110: buygo.v1.PreviewAdvanceResponse.allocations:type_name -> buygo.v1.Allocation
 	0,   // 111: buygo.v1.AdvanceStatusRequest.from_status:type_name -> buygo.v1.OrderItemStatus
 	0,   // 112: buygo.v1.AdvanceStatusRequest.to_status:type_name -> buygo.v1.OrderItemStatus
-	99,  // 113: buygo.v1.AdvanceStatusRequest.lines:type_name -> buygo.v1.SpecQuantity
-	100, // 114: buygo.v1.AdvanceStatusResponse.allocations:type_name -> buygo.v1.Allocation
+	101, // 113: buygo.v1.AdvanceStatusRequest.lines:type_name -> buygo.v1.SpecQuantity
+	102, // 114: buygo.v1.AdvanceStatusResponse.allocations:type_name -> buygo.v1.Allocation
 	0,   // 115: buygo.v1.FailSpecItemsRequest.from_status:type_name -> buygo.v1.OrderItemStatus
-	99,  // 116: buygo.v1.FailSpecItemsRequest.lines:type_name -> buygo.v1.SpecQuantity
-	100, // 117: buygo.v1.FailSpecItemsResponse.allocations:type_name -> buygo.v1.Allocation
-	57,  // 118: buygo.v1.FailOrderItemResponse.order:type_name -> buygo.v1.Order
-	57,  // 119: buygo.v1.MarkOrderDeliveredResponse.order:type_name -> buygo.v1.Order
-	9,   // 120: buygo.v1.RateRoundingTemplate.rounding:type_name -> buygo.v1.Rounding
-	111, // 121: buygo.v1.ListRateRoundingTemplatesResponse.templates:type_name -> buygo.v1.RateRoundingTemplate
-	111, // 122: buygo.v1.CreateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
-	111, // 123: buygo.v1.CreateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
-	111, // 124: buygo.v1.UpdateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
-	111, // 125: buygo.v1.UpdateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
-	120, // 126: buygo.v1.ListSpecTemplatesResponse.templates:type_name -> buygo.v1.SpecTemplate
-	120, // 127: buygo.v1.CreateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
-	120, // 128: buygo.v1.CreateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
-	120, // 129: buygo.v1.UpdateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
-	120, // 130: buygo.v1.UpdateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
-	15,  // 131: buygo.v1.GroupBuyService.CreateGroupBuy:input_type -> buygo.v1.CreateGroupBuyRequest
-	17,  // 132: buygo.v1.GroupBuyService.GetGroupBuy:input_type -> buygo.v1.GetGroupBuyRequest
-	19,  // 133: buygo.v1.GroupBuyService.ListGroupBuys:input_type -> buygo.v1.ListGroupBuysRequest
-	22,  // 134: buygo.v1.GroupBuyService.ListManagerGroupBuys:input_type -> buygo.v1.ListManagerGroupBuysRequest
-	24,  // 135: buygo.v1.GroupBuyService.ListAllGroupBuys:input_type -> buygo.v1.ListAllGroupBuysRequest
-	26,  // 136: buygo.v1.GroupBuyService.UpdateGroupBuy:input_type -> buygo.v1.UpdateGroupBuyRequest
-	28,  // 137: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:input_type -> buygo.v1.UpdateGroupBuyStatusRequest
-	30,  // 138: buygo.v1.GroupBuyService.DeleteGroupBuy:input_type -> buygo.v1.DeleteGroupBuyRequest
-	32,  // 139: buygo.v1.GroupBuyService.TransferGroupBuy:input_type -> buygo.v1.TransferGroupBuyRequest
-	34,  // 140: buygo.v1.GroupBuyService.CreateManagerInvite:input_type -> buygo.v1.CreateManagerInviteRequest
-	36,  // 141: buygo.v1.GroupBuyService.RevokeManagerInvite:input_type -> buygo.v1.RevokeManagerInviteRequest
-	38,  // 142: buygo.v1.GroupBuyService.RemoveManager:input_type -> buygo.v1.RemoveManagerRequest
-	40,  // 143: buygo.v1.GroupBuyService.AddManagersFromFavorites:input_type -> buygo.v1.AddManagersFromFavoritesRequest
-	44,  // 144: buygo.v1.GroupBuyService.AddProduct:input_type -> buygo.v1.AddProductRequest
-	47,  // 145: buygo.v1.GroupBuyService.BatchAddProducts:input_type -> buygo.v1.BatchAddProductsRequest
-	49,  // 146: buygo.v1.GroupBuyService.UpdateProduct:input_type -> buygo.v1.UpdateProductRequest
-	51,  // 147: buygo.v1.GroupBuyService.DeleteProduct:input_type -> buygo.v1.DeleteProductRequest
-	59,  // 148: buygo.v1.GroupBuyService.SaveMyOrder:input_type -> buygo.v1.SaveMyOrderRequest
-	61,  // 149: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:input_type -> buygo.v1.GetMyGroupBuyOrderRequest
-	63,  // 150: buygo.v1.GroupBuyService.GetMyOrders:input_type -> buygo.v1.GetMyOrdersRequest
-	65,  // 151: buygo.v1.GroupBuyService.UpdateMyPickup:input_type -> buygo.v1.UpdateMyPickupRequest
-	67,  // 152: buygo.v1.GroupBuyService.CancelOrder:input_type -> buygo.v1.CancelOrderRequest
-	69,  // 153: buygo.v1.GroupBuyService.AddMyPayment:input_type -> buygo.v1.AddMyPaymentRequest
-	71,  // 154: buygo.v1.GroupBuyService.UpdateMyPayment:input_type -> buygo.v1.UpdateMyPaymentRequest
-	73,  // 155: buygo.v1.GroupBuyService.DeleteMyPayment:input_type -> buygo.v1.DeleteMyPaymentRequest
-	75,  // 156: buygo.v1.GroupBuyService.ListGroupBuyOrders:input_type -> buygo.v1.ListGroupBuyOrdersRequest
-	77,  // 157: buygo.v1.GroupBuyService.GetOrder:input_type -> buygo.v1.GetOrderRequest
-	79,  // 158: buygo.v1.GroupBuyService.AdjustOrder:input_type -> buygo.v1.AdjustOrderRequest
-	81,  // 159: buygo.v1.GroupBuyService.SetOrderPickup:input_type -> buygo.v1.SetOrderPickupRequest
-	83,  // 160: buygo.v1.GroupBuyService.AddOrderAdjustment:input_type -> buygo.v1.AddOrderAdjustmentRequest
-	85,  // 161: buygo.v1.GroupBuyService.UpdateOrderAdjustment:input_type -> buygo.v1.UpdateOrderAdjustmentRequest
-	87,  // 162: buygo.v1.GroupBuyService.DeleteOrderAdjustment:input_type -> buygo.v1.DeleteOrderAdjustmentRequest
-	89,  // 163: buygo.v1.GroupBuyService.AddOrderPayment:input_type -> buygo.v1.AddOrderPaymentRequest
-	91,  // 164: buygo.v1.GroupBuyService.ConfirmPayment:input_type -> buygo.v1.ConfirmPaymentRequest
-	93,  // 165: buygo.v1.GroupBuyService.RejectPayment:input_type -> buygo.v1.RejectPaymentRequest
-	97,  // 166: buygo.v1.GroupBuyService.GetSpecSummary:input_type -> buygo.v1.GetSpecSummaryRequest
-	101, // 167: buygo.v1.GroupBuyService.PreviewAdvance:input_type -> buygo.v1.PreviewAdvanceRequest
-	103, // 168: buygo.v1.GroupBuyService.AdvanceStatus:input_type -> buygo.v1.AdvanceStatusRequest
-	105, // 169: buygo.v1.GroupBuyService.FailSpecItems:input_type -> buygo.v1.FailSpecItemsRequest
-	107, // 170: buygo.v1.GroupBuyService.FailOrderItem:input_type -> buygo.v1.FailOrderItemRequest
-	109, // 171: buygo.v1.GroupBuyService.MarkOrderDelivered:input_type -> buygo.v1.MarkOrderDeliveredRequest
-	112, // 172: buygo.v1.GroupBuyService.ListRateRoundingTemplates:input_type -> buygo.v1.ListRateRoundingTemplatesRequest
-	114, // 173: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:input_type -> buygo.v1.CreateRateRoundingTemplateRequest
-	116, // 174: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:input_type -> buygo.v1.UpdateRateRoundingTemplateRequest
-	118, // 175: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:input_type -> buygo.v1.DeleteRateRoundingTemplateRequest
-	121, // 176: buygo.v1.GroupBuyService.ListSpecTemplates:input_type -> buygo.v1.ListSpecTemplatesRequest
-	123, // 177: buygo.v1.GroupBuyService.CreateSpecTemplate:input_type -> buygo.v1.CreateSpecTemplateRequest
-	125, // 178: buygo.v1.GroupBuyService.UpdateSpecTemplate:input_type -> buygo.v1.UpdateSpecTemplateRequest
-	127, // 179: buygo.v1.GroupBuyService.DeleteSpecTemplate:input_type -> buygo.v1.DeleteSpecTemplateRequest
-	16,  // 180: buygo.v1.GroupBuyService.CreateGroupBuy:output_type -> buygo.v1.CreateGroupBuyResponse
-	18,  // 181: buygo.v1.GroupBuyService.GetGroupBuy:output_type -> buygo.v1.GetGroupBuyResponse
-	20,  // 182: buygo.v1.GroupBuyService.ListGroupBuys:output_type -> buygo.v1.ListGroupBuysResponse
-	23,  // 183: buygo.v1.GroupBuyService.ListManagerGroupBuys:output_type -> buygo.v1.ListManagerGroupBuysResponse
-	25,  // 184: buygo.v1.GroupBuyService.ListAllGroupBuys:output_type -> buygo.v1.ListAllGroupBuysResponse
-	27,  // 185: buygo.v1.GroupBuyService.UpdateGroupBuy:output_type -> buygo.v1.UpdateGroupBuyResponse
-	29,  // 186: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:output_type -> buygo.v1.UpdateGroupBuyStatusResponse
-	31,  // 187: buygo.v1.GroupBuyService.DeleteGroupBuy:output_type -> buygo.v1.DeleteGroupBuyResponse
-	33,  // 188: buygo.v1.GroupBuyService.TransferGroupBuy:output_type -> buygo.v1.TransferGroupBuyResponse
-	35,  // 189: buygo.v1.GroupBuyService.CreateManagerInvite:output_type -> buygo.v1.CreateManagerInviteResponse
-	37,  // 190: buygo.v1.GroupBuyService.RevokeManagerInvite:output_type -> buygo.v1.RevokeManagerInviteResponse
-	39,  // 191: buygo.v1.GroupBuyService.RemoveManager:output_type -> buygo.v1.RemoveManagerResponse
-	41,  // 192: buygo.v1.GroupBuyService.AddManagersFromFavorites:output_type -> buygo.v1.AddManagersFromFavoritesResponse
-	45,  // 193: buygo.v1.GroupBuyService.AddProduct:output_type -> buygo.v1.AddProductResponse
-	48,  // 194: buygo.v1.GroupBuyService.BatchAddProducts:output_type -> buygo.v1.BatchAddProductsResponse
-	50,  // 195: buygo.v1.GroupBuyService.UpdateProduct:output_type -> buygo.v1.UpdateProductResponse
-	52,  // 196: buygo.v1.GroupBuyService.DeleteProduct:output_type -> buygo.v1.DeleteProductResponse
-	60,  // 197: buygo.v1.GroupBuyService.SaveMyOrder:output_type -> buygo.v1.SaveMyOrderResponse
-	62,  // 198: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:output_type -> buygo.v1.GetMyGroupBuyOrderResponse
-	64,  // 199: buygo.v1.GroupBuyService.GetMyOrders:output_type -> buygo.v1.GetMyOrdersResponse
-	66,  // 200: buygo.v1.GroupBuyService.UpdateMyPickup:output_type -> buygo.v1.UpdateMyPickupResponse
-	68,  // 201: buygo.v1.GroupBuyService.CancelOrder:output_type -> buygo.v1.CancelOrderResponse
-	70,  // 202: buygo.v1.GroupBuyService.AddMyPayment:output_type -> buygo.v1.AddMyPaymentResponse
-	72,  // 203: buygo.v1.GroupBuyService.UpdateMyPayment:output_type -> buygo.v1.UpdateMyPaymentResponse
-	74,  // 204: buygo.v1.GroupBuyService.DeleteMyPayment:output_type -> buygo.v1.DeleteMyPaymentResponse
-	76,  // 205: buygo.v1.GroupBuyService.ListGroupBuyOrders:output_type -> buygo.v1.ListGroupBuyOrdersResponse
-	78,  // 206: buygo.v1.GroupBuyService.GetOrder:output_type -> buygo.v1.GetOrderResponse
-	80,  // 207: buygo.v1.GroupBuyService.AdjustOrder:output_type -> buygo.v1.AdjustOrderResponse
-	82,  // 208: buygo.v1.GroupBuyService.SetOrderPickup:output_type -> buygo.v1.SetOrderPickupResponse
-	84,  // 209: buygo.v1.GroupBuyService.AddOrderAdjustment:output_type -> buygo.v1.AddOrderAdjustmentResponse
-	86,  // 210: buygo.v1.GroupBuyService.UpdateOrderAdjustment:output_type -> buygo.v1.UpdateOrderAdjustmentResponse
-	88,  // 211: buygo.v1.GroupBuyService.DeleteOrderAdjustment:output_type -> buygo.v1.DeleteOrderAdjustmentResponse
-	90,  // 212: buygo.v1.GroupBuyService.AddOrderPayment:output_type -> buygo.v1.AddOrderPaymentResponse
-	92,  // 213: buygo.v1.GroupBuyService.ConfirmPayment:output_type -> buygo.v1.ConfirmPaymentResponse
-	94,  // 214: buygo.v1.GroupBuyService.RejectPayment:output_type -> buygo.v1.RejectPaymentResponse
-	98,  // 215: buygo.v1.GroupBuyService.GetSpecSummary:output_type -> buygo.v1.GetSpecSummaryResponse
-	102, // 216: buygo.v1.GroupBuyService.PreviewAdvance:output_type -> buygo.v1.PreviewAdvanceResponse
-	104, // 217: buygo.v1.GroupBuyService.AdvanceStatus:output_type -> buygo.v1.AdvanceStatusResponse
-	106, // 218: buygo.v1.GroupBuyService.FailSpecItems:output_type -> buygo.v1.FailSpecItemsResponse
-	108, // 219: buygo.v1.GroupBuyService.FailOrderItem:output_type -> buygo.v1.FailOrderItemResponse
-	110, // 220: buygo.v1.GroupBuyService.MarkOrderDelivered:output_type -> buygo.v1.MarkOrderDeliveredResponse
-	113, // 221: buygo.v1.GroupBuyService.ListRateRoundingTemplates:output_type -> buygo.v1.ListRateRoundingTemplatesResponse
-	115, // 222: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:output_type -> buygo.v1.CreateRateRoundingTemplateResponse
-	117, // 223: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:output_type -> buygo.v1.UpdateRateRoundingTemplateResponse
-	119, // 224: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:output_type -> buygo.v1.DeleteRateRoundingTemplateResponse
-	122, // 225: buygo.v1.GroupBuyService.ListSpecTemplates:output_type -> buygo.v1.ListSpecTemplatesResponse
-	124, // 226: buygo.v1.GroupBuyService.CreateSpecTemplate:output_type -> buygo.v1.CreateSpecTemplateResponse
-	126, // 227: buygo.v1.GroupBuyService.UpdateSpecTemplate:output_type -> buygo.v1.UpdateSpecTemplateResponse
-	128, // 228: buygo.v1.GroupBuyService.DeleteSpecTemplate:output_type -> buygo.v1.DeleteSpecTemplateResponse
-	180, // [180:229] is the sub-list for method output_type
-	131, // [131:180] is the sub-list for method input_type
-	131, // [131:131] is the sub-list for extension type_name
-	131, // [131:131] is the sub-list for extension extendee
-	0,   // [0:131] is the sub-list for field type_name
+	101, // 116: buygo.v1.FailSpecItemsRequest.lines:type_name -> buygo.v1.SpecQuantity
+	102, // 117: buygo.v1.FailSpecItemsResponse.allocations:type_name -> buygo.v1.Allocation
+	59,  // 118: buygo.v1.FailOrderItemResponse.order:type_name -> buygo.v1.Order
+	59,  // 119: buygo.v1.MarkOrderDeliveredResponse.order:type_name -> buygo.v1.Order
+	8,   // 120: buygo.v1.Cost.kind:type_name -> buygo.v1.CostKind
+	9,   // 121: buygo.v1.Cost.split_method:type_name -> buygo.v1.SplitMethod
+	149, // 122: buygo.v1.Cost.share_confirmed_at:type_name -> google.protobuf.Timestamp
+	123, // 123: buygo.v1.Cost.confirmed_shares:type_name -> buygo.v1.CostShare
+	8,   // 124: buygo.v1.CostInput.kind:type_name -> buygo.v1.CostKind
+	9,   // 125: buygo.v1.CostInput.split_method:type_name -> buygo.v1.SplitMethod
+	113, // 126: buygo.v1.ListCostsResponse.costs:type_name -> buygo.v1.Cost
+	114, // 127: buygo.v1.AddCostRequest.cost:type_name -> buygo.v1.CostInput
+	113, // 128: buygo.v1.AddCostResponse.cost:type_name -> buygo.v1.Cost
+	114, // 129: buygo.v1.UpdateCostRequest.cost:type_name -> buygo.v1.CostInput
+	113, // 130: buygo.v1.UpdateCostResponse.cost:type_name -> buygo.v1.Cost
+	152, // 131: buygo.v1.CostShare.user:type_name -> buygo.v1.UserRef
+	123, // 132: buygo.v1.PreviewCostShareResponse.shares:type_name -> buygo.v1.CostShare
+	113, // 133: buygo.v1.ConfirmCostShareResponse.cost:type_name -> buygo.v1.Cost
+	123, // 134: buygo.v1.ConfirmCostShareResponse.shares:type_name -> buygo.v1.CostShare
+	113, // 135: buygo.v1.UnconfirmCostShareResponse.cost:type_name -> buygo.v1.Cost
+	11,  // 136: buygo.v1.RateRoundingTemplate.rounding:type_name -> buygo.v1.Rounding
+	130, // 137: buygo.v1.ListRateRoundingTemplatesResponse.templates:type_name -> buygo.v1.RateRoundingTemplate
+	130, // 138: buygo.v1.CreateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
+	130, // 139: buygo.v1.CreateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
+	130, // 140: buygo.v1.UpdateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
+	130, // 141: buygo.v1.UpdateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
+	139, // 142: buygo.v1.ListSpecTemplatesResponse.templates:type_name -> buygo.v1.SpecTemplate
+	139, // 143: buygo.v1.CreateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
+	139, // 144: buygo.v1.CreateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
+	139, // 145: buygo.v1.UpdateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
+	139, // 146: buygo.v1.UpdateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
+	17,  // 147: buygo.v1.GroupBuyService.CreateGroupBuy:input_type -> buygo.v1.CreateGroupBuyRequest
+	19,  // 148: buygo.v1.GroupBuyService.GetGroupBuy:input_type -> buygo.v1.GetGroupBuyRequest
+	21,  // 149: buygo.v1.GroupBuyService.ListGroupBuys:input_type -> buygo.v1.ListGroupBuysRequest
+	24,  // 150: buygo.v1.GroupBuyService.ListManagerGroupBuys:input_type -> buygo.v1.ListManagerGroupBuysRequest
+	26,  // 151: buygo.v1.GroupBuyService.ListAllGroupBuys:input_type -> buygo.v1.ListAllGroupBuysRequest
+	28,  // 152: buygo.v1.GroupBuyService.UpdateGroupBuy:input_type -> buygo.v1.UpdateGroupBuyRequest
+	30,  // 153: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:input_type -> buygo.v1.UpdateGroupBuyStatusRequest
+	32,  // 154: buygo.v1.GroupBuyService.DeleteGroupBuy:input_type -> buygo.v1.DeleteGroupBuyRequest
+	34,  // 155: buygo.v1.GroupBuyService.TransferGroupBuy:input_type -> buygo.v1.TransferGroupBuyRequest
+	36,  // 156: buygo.v1.GroupBuyService.CreateManagerInvite:input_type -> buygo.v1.CreateManagerInviteRequest
+	38,  // 157: buygo.v1.GroupBuyService.RevokeManagerInvite:input_type -> buygo.v1.RevokeManagerInviteRequest
+	40,  // 158: buygo.v1.GroupBuyService.RemoveManager:input_type -> buygo.v1.RemoveManagerRequest
+	42,  // 159: buygo.v1.GroupBuyService.AddManagersFromFavorites:input_type -> buygo.v1.AddManagersFromFavoritesRequest
+	46,  // 160: buygo.v1.GroupBuyService.AddProduct:input_type -> buygo.v1.AddProductRequest
+	49,  // 161: buygo.v1.GroupBuyService.BatchAddProducts:input_type -> buygo.v1.BatchAddProductsRequest
+	51,  // 162: buygo.v1.GroupBuyService.UpdateProduct:input_type -> buygo.v1.UpdateProductRequest
+	53,  // 163: buygo.v1.GroupBuyService.DeleteProduct:input_type -> buygo.v1.DeleteProductRequest
+	61,  // 164: buygo.v1.GroupBuyService.SaveMyOrder:input_type -> buygo.v1.SaveMyOrderRequest
+	63,  // 165: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:input_type -> buygo.v1.GetMyGroupBuyOrderRequest
+	65,  // 166: buygo.v1.GroupBuyService.GetMyOrders:input_type -> buygo.v1.GetMyOrdersRequest
+	67,  // 167: buygo.v1.GroupBuyService.UpdateMyPickup:input_type -> buygo.v1.UpdateMyPickupRequest
+	69,  // 168: buygo.v1.GroupBuyService.CancelOrder:input_type -> buygo.v1.CancelOrderRequest
+	71,  // 169: buygo.v1.GroupBuyService.AddMyPayment:input_type -> buygo.v1.AddMyPaymentRequest
+	73,  // 170: buygo.v1.GroupBuyService.UpdateMyPayment:input_type -> buygo.v1.UpdateMyPaymentRequest
+	75,  // 171: buygo.v1.GroupBuyService.DeleteMyPayment:input_type -> buygo.v1.DeleteMyPaymentRequest
+	77,  // 172: buygo.v1.GroupBuyService.ListGroupBuyOrders:input_type -> buygo.v1.ListGroupBuyOrdersRequest
+	79,  // 173: buygo.v1.GroupBuyService.GetOrder:input_type -> buygo.v1.GetOrderRequest
+	81,  // 174: buygo.v1.GroupBuyService.AdjustOrder:input_type -> buygo.v1.AdjustOrderRequest
+	83,  // 175: buygo.v1.GroupBuyService.SetOrderPickup:input_type -> buygo.v1.SetOrderPickupRequest
+	85,  // 176: buygo.v1.GroupBuyService.AddOrderAdjustment:input_type -> buygo.v1.AddOrderAdjustmentRequest
+	87,  // 177: buygo.v1.GroupBuyService.UpdateOrderAdjustment:input_type -> buygo.v1.UpdateOrderAdjustmentRequest
+	89,  // 178: buygo.v1.GroupBuyService.DeleteOrderAdjustment:input_type -> buygo.v1.DeleteOrderAdjustmentRequest
+	91,  // 179: buygo.v1.GroupBuyService.AddOrderPayment:input_type -> buygo.v1.AddOrderPaymentRequest
+	93,  // 180: buygo.v1.GroupBuyService.ConfirmPayment:input_type -> buygo.v1.ConfirmPaymentRequest
+	95,  // 181: buygo.v1.GroupBuyService.RejectPayment:input_type -> buygo.v1.RejectPaymentRequest
+	99,  // 182: buygo.v1.GroupBuyService.GetSpecSummary:input_type -> buygo.v1.GetSpecSummaryRequest
+	103, // 183: buygo.v1.GroupBuyService.PreviewAdvance:input_type -> buygo.v1.PreviewAdvanceRequest
+	105, // 184: buygo.v1.GroupBuyService.AdvanceStatus:input_type -> buygo.v1.AdvanceStatusRequest
+	107, // 185: buygo.v1.GroupBuyService.FailSpecItems:input_type -> buygo.v1.FailSpecItemsRequest
+	109, // 186: buygo.v1.GroupBuyService.FailOrderItem:input_type -> buygo.v1.FailOrderItemRequest
+	111, // 187: buygo.v1.GroupBuyService.MarkOrderDelivered:input_type -> buygo.v1.MarkOrderDeliveredRequest
+	115, // 188: buygo.v1.GroupBuyService.ListCosts:input_type -> buygo.v1.ListCostsRequest
+	117, // 189: buygo.v1.GroupBuyService.AddCost:input_type -> buygo.v1.AddCostRequest
+	119, // 190: buygo.v1.GroupBuyService.UpdateCost:input_type -> buygo.v1.UpdateCostRequest
+	121, // 191: buygo.v1.GroupBuyService.DeleteCost:input_type -> buygo.v1.DeleteCostRequest
+	124, // 192: buygo.v1.GroupBuyService.PreviewCostShare:input_type -> buygo.v1.PreviewCostShareRequest
+	126, // 193: buygo.v1.GroupBuyService.ConfirmCostShare:input_type -> buygo.v1.ConfirmCostShareRequest
+	128, // 194: buygo.v1.GroupBuyService.UnconfirmCostShare:input_type -> buygo.v1.UnconfirmCostShareRequest
+	131, // 195: buygo.v1.GroupBuyService.ListRateRoundingTemplates:input_type -> buygo.v1.ListRateRoundingTemplatesRequest
+	133, // 196: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:input_type -> buygo.v1.CreateRateRoundingTemplateRequest
+	135, // 197: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:input_type -> buygo.v1.UpdateRateRoundingTemplateRequest
+	137, // 198: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:input_type -> buygo.v1.DeleteRateRoundingTemplateRequest
+	140, // 199: buygo.v1.GroupBuyService.ListSpecTemplates:input_type -> buygo.v1.ListSpecTemplatesRequest
+	142, // 200: buygo.v1.GroupBuyService.CreateSpecTemplate:input_type -> buygo.v1.CreateSpecTemplateRequest
+	144, // 201: buygo.v1.GroupBuyService.UpdateSpecTemplate:input_type -> buygo.v1.UpdateSpecTemplateRequest
+	146, // 202: buygo.v1.GroupBuyService.DeleteSpecTemplate:input_type -> buygo.v1.DeleteSpecTemplateRequest
+	18,  // 203: buygo.v1.GroupBuyService.CreateGroupBuy:output_type -> buygo.v1.CreateGroupBuyResponse
+	20,  // 204: buygo.v1.GroupBuyService.GetGroupBuy:output_type -> buygo.v1.GetGroupBuyResponse
+	22,  // 205: buygo.v1.GroupBuyService.ListGroupBuys:output_type -> buygo.v1.ListGroupBuysResponse
+	25,  // 206: buygo.v1.GroupBuyService.ListManagerGroupBuys:output_type -> buygo.v1.ListManagerGroupBuysResponse
+	27,  // 207: buygo.v1.GroupBuyService.ListAllGroupBuys:output_type -> buygo.v1.ListAllGroupBuysResponse
+	29,  // 208: buygo.v1.GroupBuyService.UpdateGroupBuy:output_type -> buygo.v1.UpdateGroupBuyResponse
+	31,  // 209: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:output_type -> buygo.v1.UpdateGroupBuyStatusResponse
+	33,  // 210: buygo.v1.GroupBuyService.DeleteGroupBuy:output_type -> buygo.v1.DeleteGroupBuyResponse
+	35,  // 211: buygo.v1.GroupBuyService.TransferGroupBuy:output_type -> buygo.v1.TransferGroupBuyResponse
+	37,  // 212: buygo.v1.GroupBuyService.CreateManagerInvite:output_type -> buygo.v1.CreateManagerInviteResponse
+	39,  // 213: buygo.v1.GroupBuyService.RevokeManagerInvite:output_type -> buygo.v1.RevokeManagerInviteResponse
+	41,  // 214: buygo.v1.GroupBuyService.RemoveManager:output_type -> buygo.v1.RemoveManagerResponse
+	43,  // 215: buygo.v1.GroupBuyService.AddManagersFromFavorites:output_type -> buygo.v1.AddManagersFromFavoritesResponse
+	47,  // 216: buygo.v1.GroupBuyService.AddProduct:output_type -> buygo.v1.AddProductResponse
+	50,  // 217: buygo.v1.GroupBuyService.BatchAddProducts:output_type -> buygo.v1.BatchAddProductsResponse
+	52,  // 218: buygo.v1.GroupBuyService.UpdateProduct:output_type -> buygo.v1.UpdateProductResponse
+	54,  // 219: buygo.v1.GroupBuyService.DeleteProduct:output_type -> buygo.v1.DeleteProductResponse
+	62,  // 220: buygo.v1.GroupBuyService.SaveMyOrder:output_type -> buygo.v1.SaveMyOrderResponse
+	64,  // 221: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:output_type -> buygo.v1.GetMyGroupBuyOrderResponse
+	66,  // 222: buygo.v1.GroupBuyService.GetMyOrders:output_type -> buygo.v1.GetMyOrdersResponse
+	68,  // 223: buygo.v1.GroupBuyService.UpdateMyPickup:output_type -> buygo.v1.UpdateMyPickupResponse
+	70,  // 224: buygo.v1.GroupBuyService.CancelOrder:output_type -> buygo.v1.CancelOrderResponse
+	72,  // 225: buygo.v1.GroupBuyService.AddMyPayment:output_type -> buygo.v1.AddMyPaymentResponse
+	74,  // 226: buygo.v1.GroupBuyService.UpdateMyPayment:output_type -> buygo.v1.UpdateMyPaymentResponse
+	76,  // 227: buygo.v1.GroupBuyService.DeleteMyPayment:output_type -> buygo.v1.DeleteMyPaymentResponse
+	78,  // 228: buygo.v1.GroupBuyService.ListGroupBuyOrders:output_type -> buygo.v1.ListGroupBuyOrdersResponse
+	80,  // 229: buygo.v1.GroupBuyService.GetOrder:output_type -> buygo.v1.GetOrderResponse
+	82,  // 230: buygo.v1.GroupBuyService.AdjustOrder:output_type -> buygo.v1.AdjustOrderResponse
+	84,  // 231: buygo.v1.GroupBuyService.SetOrderPickup:output_type -> buygo.v1.SetOrderPickupResponse
+	86,  // 232: buygo.v1.GroupBuyService.AddOrderAdjustment:output_type -> buygo.v1.AddOrderAdjustmentResponse
+	88,  // 233: buygo.v1.GroupBuyService.UpdateOrderAdjustment:output_type -> buygo.v1.UpdateOrderAdjustmentResponse
+	90,  // 234: buygo.v1.GroupBuyService.DeleteOrderAdjustment:output_type -> buygo.v1.DeleteOrderAdjustmentResponse
+	92,  // 235: buygo.v1.GroupBuyService.AddOrderPayment:output_type -> buygo.v1.AddOrderPaymentResponse
+	94,  // 236: buygo.v1.GroupBuyService.ConfirmPayment:output_type -> buygo.v1.ConfirmPaymentResponse
+	96,  // 237: buygo.v1.GroupBuyService.RejectPayment:output_type -> buygo.v1.RejectPaymentResponse
+	100, // 238: buygo.v1.GroupBuyService.GetSpecSummary:output_type -> buygo.v1.GetSpecSummaryResponse
+	104, // 239: buygo.v1.GroupBuyService.PreviewAdvance:output_type -> buygo.v1.PreviewAdvanceResponse
+	106, // 240: buygo.v1.GroupBuyService.AdvanceStatus:output_type -> buygo.v1.AdvanceStatusResponse
+	108, // 241: buygo.v1.GroupBuyService.FailSpecItems:output_type -> buygo.v1.FailSpecItemsResponse
+	110, // 242: buygo.v1.GroupBuyService.FailOrderItem:output_type -> buygo.v1.FailOrderItemResponse
+	112, // 243: buygo.v1.GroupBuyService.MarkOrderDelivered:output_type -> buygo.v1.MarkOrderDeliveredResponse
+	116, // 244: buygo.v1.GroupBuyService.ListCosts:output_type -> buygo.v1.ListCostsResponse
+	118, // 245: buygo.v1.GroupBuyService.AddCost:output_type -> buygo.v1.AddCostResponse
+	120, // 246: buygo.v1.GroupBuyService.UpdateCost:output_type -> buygo.v1.UpdateCostResponse
+	122, // 247: buygo.v1.GroupBuyService.DeleteCost:output_type -> buygo.v1.DeleteCostResponse
+	125, // 248: buygo.v1.GroupBuyService.PreviewCostShare:output_type -> buygo.v1.PreviewCostShareResponse
+	127, // 249: buygo.v1.GroupBuyService.ConfirmCostShare:output_type -> buygo.v1.ConfirmCostShareResponse
+	129, // 250: buygo.v1.GroupBuyService.UnconfirmCostShare:output_type -> buygo.v1.UnconfirmCostShareResponse
+	132, // 251: buygo.v1.GroupBuyService.ListRateRoundingTemplates:output_type -> buygo.v1.ListRateRoundingTemplatesResponse
+	134, // 252: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:output_type -> buygo.v1.CreateRateRoundingTemplateResponse
+	136, // 253: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:output_type -> buygo.v1.UpdateRateRoundingTemplateResponse
+	138, // 254: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:output_type -> buygo.v1.DeleteRateRoundingTemplateResponse
+	141, // 255: buygo.v1.GroupBuyService.ListSpecTemplates:output_type -> buygo.v1.ListSpecTemplatesResponse
+	143, // 256: buygo.v1.GroupBuyService.CreateSpecTemplate:output_type -> buygo.v1.CreateSpecTemplateResponse
+	145, // 257: buygo.v1.GroupBuyService.UpdateSpecTemplate:output_type -> buygo.v1.UpdateSpecTemplateResponse
+	147, // 258: buygo.v1.GroupBuyService.DeleteSpecTemplate:output_type -> buygo.v1.DeleteSpecTemplateResponse
+	203, // [203:259] is the sub-list for method output_type
+	147, // [147:203] is the sub-list for method input_type
+	147, // [147:147] is the sub-list for extension type_name
+	147, // [147:147] is the sub-list for extension extendee
+	0,   // [0:147] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_groupbuy_proto_init() }
@@ -8530,8 +9690,8 @@ func file_buygo_v1_groupbuy_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_groupbuy_proto_rawDesc), len(file_buygo_v1_groupbuy_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   121,
+			NumEnums:      11,
+			NumMessages:   138,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

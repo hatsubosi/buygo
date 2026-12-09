@@ -22,6 +22,8 @@
     - [PaymentStatus](#buygo-v1-PaymentStatus)
   
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
+    - [AddCostRequest](#buygo-v1-AddCostRequest)
+    - [AddCostResponse](#buygo-v1-AddCostResponse)
     - [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest)
     - [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse)
     - [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest)
@@ -42,8 +44,13 @@
     - [BatchItemError](#buygo-v1-BatchItemError)
     - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
     - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
+    - [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest)
+    - [ConfirmCostShareResponse](#buygo-v1-ConfirmCostShareResponse)
     - [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest)
     - [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse)
+    - [Cost](#buygo-v1-Cost)
+    - [CostInput](#buygo-v1-CostInput)
+    - [CostShare](#buygo-v1-CostShare)
     - [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest)
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
     - [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest)
@@ -52,6 +59,8 @@
     - [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse)
     - [CreateSpecTemplateRequest](#buygo-v1-CreateSpecTemplateRequest)
     - [CreateSpecTemplateResponse](#buygo-v1-CreateSpecTemplateResponse)
+    - [DeleteCostRequest](#buygo-v1-DeleteCostRequest)
+    - [DeleteCostResponse](#buygo-v1-DeleteCostResponse)
     - [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest)
     - [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse)
     - [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest)
@@ -83,6 +92,8 @@
     - [GroupBuySettings](#buygo-v1-GroupBuySettings)
     - [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest)
     - [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse)
+    - [ListCostsRequest](#buygo-v1-ListCostsRequest)
+    - [ListCostsResponse](#buygo-v1-ListCostsResponse)
     - [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest)
     - [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse)
     - [ListGroupBuyOrdersResponse.FilterCountsEntry](#buygo-v1-ListGroupBuyOrdersResponse-FilterCountsEntry)
@@ -105,6 +116,8 @@
     - [PickupOption](#buygo-v1-PickupOption)
     - [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest)
     - [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse)
+    - [PreviewCostShareRequest](#buygo-v1-PreviewCostShareRequest)
+    - [PreviewCostShareResponse](#buygo-v1-PreviewCostShareResponse)
     - [Product](#buygo-v1-Product)
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
@@ -127,6 +140,10 @@
     - [StatusQuantity](#buygo-v1-StatusQuantity)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
     - [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse)
+    - [UnconfirmCostShareRequest](#buygo-v1-UnconfirmCostShareRequest)
+    - [UnconfirmCostShareResponse](#buygo-v1-UnconfirmCostShareResponse)
+    - [UpdateCostRequest](#buygo-v1-UpdateCostRequest)
+    - [UpdateCostResponse](#buygo-v1-UpdateCostResponse)
     - [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest)
     - [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse)
     - [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest)
@@ -144,6 +161,7 @@
     - [UpdateSpecTemplateRequest](#buygo-v1-UpdateSpecTemplateRequest)
     - [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse)
   
+    - [CostKind](#buygo-v1-CostKind)
     - [LegacyPaymentStatus](#buygo-v1-LegacyPaymentStatus)
     - [OrderFilter](#buygo-v1-OrderFilter)
     - [OrderItemStatus](#buygo-v1-OrderItemStatus)
@@ -153,6 +171,7 @@
     - [PickupType](#buygo-v1-PickupType)
     - [PricingMode](#buygo-v1-PricingMode)
     - [RoundingMethod](#buygo-v1-RoundingMethod)
+    - [SplitMethod](#buygo-v1-SplitMethod)
   
     - [GroupBuyService](#buygo-v1-GroupBuyService)
   
@@ -527,6 +546,37 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AddCostRequest"></a>
+
+### AddCostRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| cost | [CostInput](#buygo-v1-CostInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddCostResponse"></a>
+
+### AddCostResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost | [Cost](#buygo-v1-Cost) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-AddManagersFromFavoritesRequest"></a>
 
 ### AddManagersFromFavoritesRequest
@@ -849,6 +899,37 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-ConfirmCostShareRequest"></a>
+
+### ConfirmCostShareRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ConfirmCostShareResponse"></a>
+
+### ConfirmCostShareResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost | [Cost](#buygo-v1-Cost) |  |  |
+| shares | [CostShare](#buygo-v1-CostShare) | repeated |  |
+
+
+
+
+
+
 <a name="buygo-v1-ConfirmPaymentRequest"></a>
 
 ### ConfirmPaymentRequest
@@ -874,6 +955,68 @@ One order item&#39;s part of an allocation.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-Cost"></a>
+
+### Cost
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| kind | [CostKind](#buygo-v1-CostKind) |  |  |
+| name | [string](#string) |  |  |
+| amount | [string](#string) |  | Decimal string. |
+| currency | [string](#string) |  | &#34;TWD&#34; or the group buy&#39;s source currency. |
+| shared | [bool](#bool) |  |  |
+| split_method | [SplitMethod](#buygo-v1-SplitMethod) |  |  |
+| share_confirmed_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Unset until sharing is confirmed. |
+| amount_twd | [int64](#int64) |  | Amount converted to TWD. |
+| confirmed_shares | [CostShare](#buygo-v1-CostShare) | repeated | Frozen shares, filled only when share_confirmed_at is set. Ordered by member name, then order id. This is where confirmed amounts are read after a reload. |
+| confirmed_shares_total | [int64](#int64) |  | Sum of confirmed_shares amounts; 0 when not confirmed. |
+
+
+
+
+
+
+<a name="buygo-v1-CostInput"></a>
+
+### CostInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| kind | [CostKind](#buygo-v1-CostKind) |  |  |
+| name | [string](#string) |  |  |
+| amount | [string](#string) |  |  |
+| currency | [string](#string) |  |  |
+| shared | [bool](#bool) |  |  |
+| split_method | [SplitMethod](#buygo-v1-SplitMethod) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CostShare"></a>
+
+### CostShare
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| user | [UserRef](#buygo-v1-UserRef) |  |  |
+| amount | [int64](#int64) |  |  |
 
 
 
@@ -996,6 +1139,31 @@ One order item&#39;s part of an allocation.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | template | [SpecTemplate](#buygo-v1-SpecTemplate) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteCostRequest"></a>
+
+### DeleteCostRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteCostResponse"></a>
+
+### DeleteCostResponse
+
 
 
 
@@ -1484,6 +1652,36 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-ListCostsRequest"></a>
+
+### ListCostsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListCostsResponse"></a>
+
+### ListCostsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| costs | [Cost](#buygo-v1-Cost) | repeated |  |
+
+
+
+
+
+
 <a name="buygo-v1-ListGroupBuyOrdersRequest"></a>
 
 ### ListGroupBuyOrdersRequest
@@ -1860,6 +2058,38 @@ sent are cleared without error and nothing is required (PK-05).
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | allocations | [Allocation](#buygo-v1-Allocation) | repeated | One row for every item of the listed specs that is in from_status, in allocation order, including the ones that would get nothing (quantity 0). |
+
+
+
+
+
+
+<a name="buygo-v1-PreviewCostShareRequest"></a>
+
+### PreviewCostShareRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-PreviewCostShareResponse"></a>
+
+### PreviewCostShareResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| amount_twd | [int64](#int64) |  |  |
+| shares | [CostShare](#buygo-v1-CostShare) | repeated |  |
+| shares_total | [int64](#int64) |  | Sum of shares. May differ from amount_twd by a few dollars because each share is rounded. |
 
 
 
@@ -2251,6 +2481,67 @@ sent are cleared without error and nothing is required (PK-05).
 
 
 
+<a name="buygo-v1-UnconfirmCostShareRequest"></a>
+
+### UnconfirmCostShareRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UnconfirmCostShareResponse"></a>
+
+### UnconfirmCostShareResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost | [Cost](#buygo-v1-Cost) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateCostRequest"></a>
+
+### UpdateCostRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost_id | [string](#string) |  |  |
+| cost | [CostInput](#buygo-v1-CostInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateCostResponse"></a>
+
+### UpdateCostResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| cost | [Cost](#buygo-v1-Cost) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateGroupBuyRequest"></a>
 
 ### UpdateGroupBuyRequest
@@ -2505,6 +2796,21 @@ sent are cleared without error and nothing is required (PK-05).
  
 
 
+<a name="buygo-v1-CostKind"></a>
+
+### CostKind
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| COST_KIND_UNSPECIFIED | 0 |  |
+| COST_KIND_OVERSEAS_SHIPPING | 1 |  |
+| COST_KIND_INTERNATIONAL_SHIPPING | 2 |  |
+| COST_KIND_CUSTOMS | 3 |  |
+| COST_KIND_OTHER | 4 |  |
+
+
+
 <a name="buygo-v1-LegacyPaymentStatus"></a>
 
 ### LegacyPaymentStatus
@@ -2636,6 +2942,20 @@ When members choose how to receive their goods.
 | ROUNDING_METHOD_ROUND | 3 | Half rounds up. |
 
 
+
+<a name="buygo-v1-SplitMethod"></a>
+
+### SplitMethod
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| SPLIT_METHOD_UNSPECIFIED | 0 |  |
+| SPLIT_METHOD_BY_AMOUNT | 1 |  |
+| SPLIT_METHOD_PER_HEAD | 2 |  |
+| SPLIT_METHOD_BY_QUANTITY | 3 |  |
+
+
  
 
  
@@ -2691,6 +3011,13 @@ GroupBuyService manages group buying projects, products, and pricing.
 | FailSpecItems | [FailSpecItemsRequest](#buygo-v1-FailSpecItemsRequest) | [FailSpecItemsResponse](#buygo-v1-FailSpecItemsResponse) | FailSpecItems marks quantities of several specs as failed, latest order time first. In the batch screen this is what choosing &#34;failed&#34; as the target status calls. Access: Authenticated (creator or manager) |
 | FailOrderItem | [FailOrderItemRequest](#buygo-v1-FailOrderItemRequest) | [FailOrderItemResponse](#buygo-v1-FailOrderItemResponse) | FailOrderItem marks one order item, or part of it, as failed. Access: Authenticated (creator or manager) |
 | MarkOrderDelivered | [MarkOrderDeliveredRequest](#buygo-v1-MarkOrderDeliveredRequest) | [MarkOrderDeliveredResponse](#buygo-v1-MarkOrderDeliveredResponse) | MarkOrderDelivered hands goods to one member: marks items of one order as delivered. By default all items that arrived domestically. Listing earlier items (ORDERED or later) is the overseas handover (IT-16): managers only, nothing extra is recorded on the order. Access: Authenticated (creator or manager) |
+| ListCosts | [ListCostsRequest](#buygo-v1-ListCostsRequest) | [ListCostsResponse](#buygo-v1-ListCostsResponse) | ListCosts lists the costs recorded on a group buy. Access: Authenticated (creator or manager) |
+| AddCost | [AddCostRequest](#buygo-v1-AddCostRequest) | [AddCostResponse](#buygo-v1-AddCostResponse) | AddCost records an expense. Not shared with members unless shared is set. Access: Authenticated (creator or manager) |
+| UpdateCost | [UpdateCostRequest](#buygo-v1-UpdateCostRequest) | [UpdateCostResponse](#buygo-v1-UpdateCostResponse) | UpdateCost edits a cost whose sharing is not confirmed. Access: Authenticated (creator or manager) |
+| DeleteCost | [DeleteCostRequest](#buygo-v1-DeleteCostRequest) | [DeleteCostResponse](#buygo-v1-DeleteCostResponse) | DeleteCost deletes a cost whose sharing is not confirmed. Access: Authenticated (creator or manager) |
+| PreviewCostShare | [PreviewCostShareRequest](#buygo-v1-PreviewCostShareRequest) | [PreviewCostShareResponse](#buygo-v1-PreviewCostShareResponse) | PreviewCostShare returns how a cost would be split right now, without changing anything. Never use it to show confirmed shares: those come from Cost.confirmed_shares in ListCosts. Access: Authenticated (creator or manager) |
+| ConfirmCostShare | [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest) | [ConfirmCostShareResponse](#buygo-v1-ConfirmCostShareResponse) | ConfirmCostShare freezes each member&#39;s share and adds it to what they owe. Access: Authenticated (creator or manager) |
+| UnconfirmCostShare | [UnconfirmCostShareRequest](#buygo-v1-UnconfirmCostShareRequest) | [UnconfirmCostShareResponse](#buygo-v1-UnconfirmCostShareResponse) | UnconfirmCostShare removes the frozen shares so the cost can be edited again. Access: Authenticated (creator or manager) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |
 | UpdateRateRoundingTemplate | [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest) | [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse) | UpdateRateRoundingTemplate edits a template. Group buys that copied it are unaffected. Access: Admin only |

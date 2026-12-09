@@ -93,6 +93,18 @@ func addAdjustment(t *testing.T, db *gorm.DB, name, orderID string, amount int64
 		fixtures.ID(name), orderID, name, amount, by).Error)
 }
 
+// addCostShares records a confirmed shared cost of the group buy with the
+// given share per order.
+func addCostShares(t *testing.T, db *gorm.DB, name, groupBuyID string, shares map[string]int64) {
+	t.Helper()
+	require.NoError(t, db.Exec(`INSERT INTO group_buy_costs (id, group_buy_id, kind, name, amount, currency, shared, share_confirmed_at)
+		VALUES (?, ?, 'other', ?, 100, 'TWD', true, now())`, fixtures.ID(name), groupBuyID, name).Error)
+	for orderID, amount := range shares {
+		require.NoError(t, db.Exec(`INSERT INTO cost_shares (cost_id, order_id, amount) VALUES (?, ?, ?)`,
+			fixtures.ID(name), orderID, amount).Error)
+	}
+}
+
 func TestRule_PY10_PayableChangeRecomputesStatusAndDifference(t *testing.T) {
 	db := pgtest.New(t)
 	s := newAmountSetup(t, db, "py10", groupbuy.PricingModePerItem)
@@ -199,6 +211,8 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			single4, err := s.svc.OrderAmounts(context.Background(), o4)
 			require.NoError(t, err)
 			s.pay(t, fmt.Sprintf("p-%d-4", mode), o4, "confirmed", single4.Summary.Payable, b4.ID)
+			// Confirmed cost shares: o3's cannot lift it above 0 (-50 + 20).
+			addCostShares(t, db, fmt.Sprintf("cost-%d", mode), s.gb.ID, map[string]int64{o1: 33, o2: 10, o3: 20})
 			// An order of another group buy stays out of the list.
 			ob := buyer(99)
 			otherOrder := fixtures.Order(t, db, fmt.Sprintf("other-order-%d", mode), other.gb.ID, ob.ID, other.line(other.gold, 1, ordered))
@@ -225,13 +239,13 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 				// line 10 + 50 + 365 + 2.5 → 3 = 428; each unit 430.
 				assert.Equal(t, int64(427), single1.Goods)
 			}
-			assert.Equal(t, single1.Goods+60+40-15, single1.Summary.Payable)
+			assert.Equal(t, single1.Goods+60+40-15+33, single1.Summary.Payable)
 			assert.Equal(t, int64(170), single1.Summary.Confirmed)
 			assert.Equal(t, int64(150), single1.Summary.Pending)
 			assert.Equal(t, single1.Summary.Payable-170, single1.Summary.Difference)
 			assert.Equal(t, payment.StatusPartial, single1.Summary.Status)
 
-			assert.Equal(t, groupbuy.OrderAmounts{Summary: payment.Summary{Confirmed: 125, Difference: -125, Status: payment.StatusOverpaid}}, list[o2])
+			assert.Equal(t, groupbuy.OrderAmounts{Summary: payment.Summary{Payable: 10, Confirmed: 125, Difference: -115, Status: payment.StatusOverpaid}}, list[o2])
 			assert.Equal(t, groupbuy.OrderAmounts{Summary: payment.Summary{Status: payment.StatusPaid}}, list[o3])
 			assert.Equal(t, payment.StatusPaid, list[o4].Summary.Status)
 		})

@@ -156,6 +156,26 @@ const (
 	// GroupBuyServiceMarkOrderDeliveredProcedure is the fully-qualified name of the GroupBuyService's
 	// MarkOrderDelivered RPC.
 	GroupBuyServiceMarkOrderDeliveredProcedure = "/buygo.v1.GroupBuyService/MarkOrderDelivered"
+	// GroupBuyServiceListCostsProcedure is the fully-qualified name of the GroupBuyService's ListCosts
+	// RPC.
+	GroupBuyServiceListCostsProcedure = "/buygo.v1.GroupBuyService/ListCosts"
+	// GroupBuyServiceAddCostProcedure is the fully-qualified name of the GroupBuyService's AddCost RPC.
+	GroupBuyServiceAddCostProcedure = "/buygo.v1.GroupBuyService/AddCost"
+	// GroupBuyServiceUpdateCostProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateCost RPC.
+	GroupBuyServiceUpdateCostProcedure = "/buygo.v1.GroupBuyService/UpdateCost"
+	// GroupBuyServiceDeleteCostProcedure is the fully-qualified name of the GroupBuyService's
+	// DeleteCost RPC.
+	GroupBuyServiceDeleteCostProcedure = "/buygo.v1.GroupBuyService/DeleteCost"
+	// GroupBuyServicePreviewCostShareProcedure is the fully-qualified name of the GroupBuyService's
+	// PreviewCostShare RPC.
+	GroupBuyServicePreviewCostShareProcedure = "/buygo.v1.GroupBuyService/PreviewCostShare"
+	// GroupBuyServiceConfirmCostShareProcedure is the fully-qualified name of the GroupBuyService's
+	// ConfirmCostShare RPC.
+	GroupBuyServiceConfirmCostShareProcedure = "/buygo.v1.GroupBuyService/ConfirmCostShare"
+	// GroupBuyServiceUnconfirmCostShareProcedure is the fully-qualified name of the GroupBuyService's
+	// UnconfirmCostShare RPC.
+	GroupBuyServiceUnconfirmCostShareProcedure = "/buygo.v1.GroupBuyService/UnconfirmCostShare"
 	// GroupBuyServiceListRateRoundingTemplatesProcedure is the fully-qualified name of the
 	// GroupBuyService's ListRateRoundingTemplates RPC.
 	GroupBuyServiceListRateRoundingTemplatesProcedure = "/buygo.v1.GroupBuyService/ListRateRoundingTemplates"
@@ -338,6 +358,28 @@ type GroupBuyServiceClient interface {
 	// is the overseas handover (IT-16): managers only, nothing extra is recorded on the order.
 	// Access: Authenticated (creator or manager)
 	MarkOrderDelivered(context.Context, *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error)
+	// ListCosts lists the costs recorded on a group buy.
+	// Access: Authenticated (creator or manager)
+	ListCosts(context.Context, *connect.Request[v1.ListCostsRequest]) (*connect.Response[v1.ListCostsResponse], error)
+	// AddCost records an expense. Not shared with members unless shared is set.
+	// Access: Authenticated (creator or manager)
+	AddCost(context.Context, *connect.Request[v1.AddCostRequest]) (*connect.Response[v1.AddCostResponse], error)
+	// UpdateCost edits a cost whose sharing is not confirmed.
+	// Access: Authenticated (creator or manager)
+	UpdateCost(context.Context, *connect.Request[v1.UpdateCostRequest]) (*connect.Response[v1.UpdateCostResponse], error)
+	// DeleteCost deletes a cost whose sharing is not confirmed.
+	// Access: Authenticated (creator or manager)
+	DeleteCost(context.Context, *connect.Request[v1.DeleteCostRequest]) (*connect.Response[v1.DeleteCostResponse], error)
+	// PreviewCostShare returns how a cost would be split right now, without changing anything.
+	// Never use it to show confirmed shares: those come from Cost.confirmed_shares in ListCosts.
+	// Access: Authenticated (creator or manager)
+	PreviewCostShare(context.Context, *connect.Request[v1.PreviewCostShareRequest]) (*connect.Response[v1.PreviewCostShareResponse], error)
+	// ConfirmCostShare freezes each member's share and adds it to what they owe.
+	// Access: Authenticated (creator or manager)
+	ConfirmCostShare(context.Context, *connect.Request[v1.ConfirmCostShareRequest]) (*connect.Response[v1.ConfirmCostShareResponse], error)
+	// UnconfirmCostShare removes the frozen shares so the cost can be edited again.
+	// Access: Authenticated (creator or manager)
+	UnconfirmCostShare(context.Context, *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -621,6 +663,48 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("MarkOrderDelivered")),
 			connect.WithClientOptions(opts...),
 		),
+		listCosts: connect.NewClient[v1.ListCostsRequest, v1.ListCostsResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListCostsProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListCosts")),
+			connect.WithClientOptions(opts...),
+		),
+		addCost: connect.NewClient[v1.AddCostRequest, v1.AddCostResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddCostProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddCost")),
+			connect.WithClientOptions(opts...),
+		),
+		updateCost: connect.NewClient[v1.UpdateCostRequest, v1.UpdateCostResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateCostProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateCost")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteCost: connect.NewClient[v1.DeleteCostRequest, v1.DeleteCostResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteCostProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteCost")),
+			connect.WithClientOptions(opts...),
+		),
+		previewCostShare: connect.NewClient[v1.PreviewCostShareRequest, v1.PreviewCostShareResponse](
+			httpClient,
+			baseURL+GroupBuyServicePreviewCostShareProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("PreviewCostShare")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmCostShare: connect.NewClient[v1.ConfirmCostShareRequest, v1.ConfirmCostShareResponse](
+			httpClient,
+			baseURL+GroupBuyServiceConfirmCostShareProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ConfirmCostShare")),
+			connect.WithClientOptions(opts...),
+		),
+		unconfirmCostShare: connect.NewClient[v1.UnconfirmCostShareRequest, v1.UnconfirmCostShareResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUnconfirmCostShareProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UnconfirmCostShare")),
+			connect.WithClientOptions(opts...),
+		),
 		listRateRoundingTemplates: connect.NewClient[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListRateRoundingTemplatesProcedure,
@@ -715,6 +799,13 @@ type groupBuyServiceClient struct {
 	failSpecItems              *connect.Client[v1.FailSpecItemsRequest, v1.FailSpecItemsResponse]
 	failOrderItem              *connect.Client[v1.FailOrderItemRequest, v1.FailOrderItemResponse]
 	markOrderDelivered         *connect.Client[v1.MarkOrderDeliveredRequest, v1.MarkOrderDeliveredResponse]
+	listCosts                  *connect.Client[v1.ListCostsRequest, v1.ListCostsResponse]
+	addCost                    *connect.Client[v1.AddCostRequest, v1.AddCostResponse]
+	updateCost                 *connect.Client[v1.UpdateCostRequest, v1.UpdateCostResponse]
+	deleteCost                 *connect.Client[v1.DeleteCostRequest, v1.DeleteCostResponse]
+	previewCostShare           *connect.Client[v1.PreviewCostShareRequest, v1.PreviewCostShareResponse]
+	confirmCostShare           *connect.Client[v1.ConfirmCostShareRequest, v1.ConfirmCostShareResponse]
+	unconfirmCostShare         *connect.Client[v1.UnconfirmCostShareRequest, v1.UnconfirmCostShareResponse]
 	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
 	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
@@ -930,6 +1021,41 @@ func (c *groupBuyServiceClient) MarkOrderDelivered(ctx context.Context, req *con
 	return c.markOrderDelivered.CallUnary(ctx, req)
 }
 
+// ListCosts calls buygo.v1.GroupBuyService.ListCosts.
+func (c *groupBuyServiceClient) ListCosts(ctx context.Context, req *connect.Request[v1.ListCostsRequest]) (*connect.Response[v1.ListCostsResponse], error) {
+	return c.listCosts.CallUnary(ctx, req)
+}
+
+// AddCost calls buygo.v1.GroupBuyService.AddCost.
+func (c *groupBuyServiceClient) AddCost(ctx context.Context, req *connect.Request[v1.AddCostRequest]) (*connect.Response[v1.AddCostResponse], error) {
+	return c.addCost.CallUnary(ctx, req)
+}
+
+// UpdateCost calls buygo.v1.GroupBuyService.UpdateCost.
+func (c *groupBuyServiceClient) UpdateCost(ctx context.Context, req *connect.Request[v1.UpdateCostRequest]) (*connect.Response[v1.UpdateCostResponse], error) {
+	return c.updateCost.CallUnary(ctx, req)
+}
+
+// DeleteCost calls buygo.v1.GroupBuyService.DeleteCost.
+func (c *groupBuyServiceClient) DeleteCost(ctx context.Context, req *connect.Request[v1.DeleteCostRequest]) (*connect.Response[v1.DeleteCostResponse], error) {
+	return c.deleteCost.CallUnary(ctx, req)
+}
+
+// PreviewCostShare calls buygo.v1.GroupBuyService.PreviewCostShare.
+func (c *groupBuyServiceClient) PreviewCostShare(ctx context.Context, req *connect.Request[v1.PreviewCostShareRequest]) (*connect.Response[v1.PreviewCostShareResponse], error) {
+	return c.previewCostShare.CallUnary(ctx, req)
+}
+
+// ConfirmCostShare calls buygo.v1.GroupBuyService.ConfirmCostShare.
+func (c *groupBuyServiceClient) ConfirmCostShare(ctx context.Context, req *connect.Request[v1.ConfirmCostShareRequest]) (*connect.Response[v1.ConfirmCostShareResponse], error) {
+	return c.confirmCostShare.CallUnary(ctx, req)
+}
+
+// UnconfirmCostShare calls buygo.v1.GroupBuyService.UnconfirmCostShare.
+func (c *groupBuyServiceClient) UnconfirmCostShare(ctx context.Context, req *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error) {
+	return c.unconfirmCostShare.CallUnary(ctx, req)
+}
+
 // ListRateRoundingTemplates calls buygo.v1.GroupBuyService.ListRateRoundingTemplates.
 func (c *groupBuyServiceClient) ListRateRoundingTemplates(ctx context.Context, req *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
 	return c.listRateRoundingTemplates.CallUnary(ctx, req)
@@ -1126,6 +1252,28 @@ type GroupBuyServiceHandler interface {
 	// is the overseas handover (IT-16): managers only, nothing extra is recorded on the order.
 	// Access: Authenticated (creator or manager)
 	MarkOrderDelivered(context.Context, *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error)
+	// ListCosts lists the costs recorded on a group buy.
+	// Access: Authenticated (creator or manager)
+	ListCosts(context.Context, *connect.Request[v1.ListCostsRequest]) (*connect.Response[v1.ListCostsResponse], error)
+	// AddCost records an expense. Not shared with members unless shared is set.
+	// Access: Authenticated (creator or manager)
+	AddCost(context.Context, *connect.Request[v1.AddCostRequest]) (*connect.Response[v1.AddCostResponse], error)
+	// UpdateCost edits a cost whose sharing is not confirmed.
+	// Access: Authenticated (creator or manager)
+	UpdateCost(context.Context, *connect.Request[v1.UpdateCostRequest]) (*connect.Response[v1.UpdateCostResponse], error)
+	// DeleteCost deletes a cost whose sharing is not confirmed.
+	// Access: Authenticated (creator or manager)
+	DeleteCost(context.Context, *connect.Request[v1.DeleteCostRequest]) (*connect.Response[v1.DeleteCostResponse], error)
+	// PreviewCostShare returns how a cost would be split right now, without changing anything.
+	// Never use it to show confirmed shares: those come from Cost.confirmed_shares in ListCosts.
+	// Access: Authenticated (creator or manager)
+	PreviewCostShare(context.Context, *connect.Request[v1.PreviewCostShareRequest]) (*connect.Response[v1.PreviewCostShareResponse], error)
+	// ConfirmCostShare freezes each member's share and adds it to what they owe.
+	// Access: Authenticated (creator or manager)
+	ConfirmCostShare(context.Context, *connect.Request[v1.ConfirmCostShareRequest]) (*connect.Response[v1.ConfirmCostShareResponse], error)
+	// UnconfirmCostShare removes the frozen shares so the cost can be edited again.
+	// Access: Authenticated (creator or manager)
+	UnconfirmCostShare(context.Context, *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error)
 	// ListRateRoundingTemplates lists site-wide rate and rounding templates.
 	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
 	ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error)
@@ -1405,6 +1553,48 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("MarkOrderDelivered")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceListCostsHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListCostsProcedure,
+		svc.ListCosts,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListCosts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAddCostHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddCostProcedure,
+		svc.AddCost,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddCost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceUpdateCostHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateCostProcedure,
+		svc.UpdateCost,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateCost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteCostHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteCostProcedure,
+		svc.DeleteCost,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteCost")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServicePreviewCostShareHandler := connect.NewUnaryHandler(
+		GroupBuyServicePreviewCostShareProcedure,
+		svc.PreviewCostShare,
+		connect.WithSchema(groupBuyServiceMethods.ByName("PreviewCostShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceConfirmCostShareHandler := connect.NewUnaryHandler(
+		GroupBuyServiceConfirmCostShareProcedure,
+		svc.ConfirmCostShare,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ConfirmCostShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceUnconfirmCostShareHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUnconfirmCostShareProcedure,
+		svc.UnconfirmCostShare,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UnconfirmCostShare")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListRateRoundingTemplatesHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListRateRoundingTemplatesProcedure,
 		svc.ListRateRoundingTemplates,
@@ -1537,6 +1727,20 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceFailOrderItemHandler.ServeHTTP(w, r)
 		case GroupBuyServiceMarkOrderDeliveredProcedure:
 			groupBuyServiceMarkOrderDeliveredHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListCostsProcedure:
+			groupBuyServiceListCostsHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddCostProcedure:
+			groupBuyServiceAddCostHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateCostProcedure:
+			groupBuyServiceUpdateCostHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteCostProcedure:
+			groupBuyServiceDeleteCostHandler.ServeHTTP(w, r)
+		case GroupBuyServicePreviewCostShareProcedure:
+			groupBuyServicePreviewCostShareHandler.ServeHTTP(w, r)
+		case GroupBuyServiceConfirmCostShareProcedure:
+			groupBuyServiceConfirmCostShareHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUnconfirmCostShareProcedure:
+			groupBuyServiceUnconfirmCostShareHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
 			groupBuyServiceListRateRoundingTemplatesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceCreateRateRoundingTemplateProcedure:
@@ -1724,6 +1928,34 @@ func (UnimplementedGroupBuyServiceHandler) FailOrderItem(context.Context, *conne
 
 func (UnimplementedGroupBuyServiceHandler) MarkOrderDelivered(context.Context, *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.MarkOrderDelivered is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ListCosts(context.Context, *connect.Request[v1.ListCostsRequest]) (*connect.Response[v1.ListCostsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListCosts is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddCost(context.Context, *connect.Request[v1.AddCostRequest]) (*connect.Response[v1.AddCostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddCost is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateCost(context.Context, *connect.Request[v1.UpdateCostRequest]) (*connect.Response[v1.UpdateCostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateCost is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteCost(context.Context, *connect.Request[v1.DeleteCostRequest]) (*connect.Response[v1.DeleteCostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteCost is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) PreviewCostShare(context.Context, *connect.Request[v1.PreviewCostShareRequest]) (*connect.Response[v1.PreviewCostShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.PreviewCostShare is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ConfirmCostShare(context.Context, *connect.Request[v1.ConfirmCostShareRequest]) (*connect.Response[v1.ConfirmCostShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ConfirmCostShare is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UnconfirmCostShare(context.Context, *connect.Request[v1.UnconfirmCostShareRequest]) (*connect.Response[v1.UnconfirmCostShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UnconfirmCostShare is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListRateRoundingTemplates(context.Context, *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
