@@ -96,13 +96,7 @@ func (s *GroupBuyService) allocate(ctx context.Context, in AdvanceInput, latestF
 // checkFulfillmentWrite is checkFulfillmentRead plus A-7's rule that an
 // archived group buy does not change.
 func checkFulfillmentWrite(c caller, gb *groupbuy.GroupBuy) error {
-	if err := checkFulfillmentRead(c, gb); err != nil {
-		return err
-	}
-	if gb.Status == groupbuy.GroupBuyStatusArchived {
-		return failed("團購已封存，不能改商品狀態")
-	}
-	return nil
+	return checkItemsWrite(c, gb, "團購已封存，不能改商品狀態")
 }
 
 // FailSpecItems marks the lines' quantities failed, latest order first,

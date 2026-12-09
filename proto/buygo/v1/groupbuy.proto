@@ -226,6 +226,41 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
 
+  // AdjustOrder changes a member's unordered items on their behalf. Works after the deadline.
+  // Bound by the spec's max quantity, not by the per-person limit. Creates the order if the
+  // member has none.
+  // Access: Authenticated (creator or manager)
+  rpc AdjustOrder(AdjustOrderRequest) returns (AdjustOrderResponse);
+
+  // SetOrderPickup sets a member's pickup details on their behalf, or gives them an
+  // individual convenience-store link.
+  // Access: Authenticated (creator or manager)
+  rpc SetOrderPickup(SetOrderPickupRequest) returns (SetOrderPickupResponse);
+
+  // AddOrderAdjustment adds a per-order extra charge or discount.
+  // Access: Authenticated (creator or manager)
+  rpc AddOrderAdjustment(AddOrderAdjustmentRequest) returns (AddOrderAdjustmentResponse);
+
+  // UpdateOrderAdjustment edits an adjustment.
+  // Access: Authenticated (creator or manager)
+  rpc UpdateOrderAdjustment(UpdateOrderAdjustmentRequest) returns (UpdateOrderAdjustmentResponse);
+
+  // DeleteOrderAdjustment removes an adjustment.
+  // Access: Authenticated (creator or manager)
+  rpc DeleteOrderAdjustment(DeleteOrderAdjustmentRequest) returns (DeleteOrderAdjustmentResponse);
+
+  // AddOrderPayment records a payment on the member's behalf, already confirmed.
+  // A negative amount records a refund.
+  // Access: Authenticated (creator or manager)
+  rpc AddOrderPayment(AddOrderPaymentRequest) returns (AddOrderPaymentResponse);
+
+  // ConfirmPayment confirms one payment record.
+  // Access: Authenticated (creator or manager)
+  rpc ConfirmPayment(ConfirmPaymentRequest) returns (ConfirmPaymentResponse);
+
+  // RejectPayment rejects one payment record, with an optional reason.
+  // Access: Authenticated (creator or manager)
+  rpc RejectPayment(RejectPaymentRequest) returns (RejectPaymentResponse);
 
   // --- Fulfillment ---
 
@@ -840,6 +875,91 @@ message GetOrderRequest {
 }
 
 message GetOrderResponse {
+  Order order = 1;
+}
+
+message AdjustOrderRequest {
+  string group_buy_id = 1;
+  // The member whose order is adjusted.
+  string user_id = 2;
+  // Same meaning as in SaveMyOrder.
+  repeated DesiredQuantity items = 3;
+  // Required only when this creates the order. Unset on an existing order keeps its contact.
+  Contact contact = 4;
+}
+
+message AdjustOrderResponse {
+  Order order = 1;
+  // Specs where the member now exceeds the per-person limit. Informational.
+  repeated string over_limit_spec_ids = 2;
+}
+
+message SetOrderPickupRequest {
+  string order_id = 1;
+  // Unset leaves the pickup unchanged.
+  Pickup pickup = 2;
+  // Individual convenience-store link for this member. Unset leaves it unchanged;
+  // set to an empty string to clear it.
+  optional string pickup_external_url = 3;
+}
+
+message SetOrderPickupResponse {
+  Order order = 1;
+}
+
+message AddOrderAdjustmentRequest {
+  string order_id = 1;
+  string label = 2;
+  int64 amount = 3;
+}
+
+message AddOrderAdjustmentResponse {
+  Order order = 1;
+}
+
+message UpdateOrderAdjustmentRequest {
+  string adjustment_id = 1;
+  string label = 2;
+  int64 amount = 3;
+}
+
+message UpdateOrderAdjustmentResponse {
+  Order order = 1;
+}
+
+message DeleteOrderAdjustmentRequest {
+  string adjustment_id = 1;
+}
+
+message DeleteOrderAdjustmentResponse {
+  Order order = 1;
+}
+
+message AddOrderPaymentRequest {
+  string order_id = 1;
+  PaymentInput payment = 2;
+}
+
+message AddOrderPaymentResponse {
+  Order order = 1;
+}
+
+message ConfirmPaymentRequest {
+  string payment_id = 1;
+  // The amount the manager saw. Rejected if the record's amount no longer matches.
+  int64 expected_amount = 2;
+}
+
+message ConfirmPaymentResponse {
+  Order order = 1;
+}
+
+message RejectPaymentRequest {
+  string payment_id = 1;
+  string reason = 2;
+}
+
+message RejectPaymentResponse {
   Order order = 1;
 }
 

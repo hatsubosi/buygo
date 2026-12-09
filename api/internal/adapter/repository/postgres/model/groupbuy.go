@@ -145,6 +145,29 @@ type Payment struct {
 	CreatedAt      time.Time
 }
 
+// OrderAdjustment is an order_adjustments row (AJ-05).
+type OrderAdjustment struct {
+	ID        string `gorm:"primaryKey"`
+	OrderID   string
+	Label     string
+	Amount    int64
+	CreatedBy string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// ToDomain maps an order_adjustments row.
+func (a *OrderAdjustment) ToDomain() *groupbuy.Adjustment {
+	return &groupbuy.Adjustment{ID: a.ID, OrderID: a.OrderID, Label: a.Label, Amount: a.Amount,
+		CreatedBy: a.CreatedBy, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+}
+
+// FromDomainAdjustment maps an adjustment to its row.
+func FromDomainAdjustment(a *groupbuy.Adjustment) *OrderAdjustment {
+	return &OrderAdjustment{ID: a.ID, OrderID: a.OrderID, Label: a.Label, Amount: a.Amount,
+		CreatedBy: a.CreatedBy, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+}
+
 // Mappers
 
 func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {

@@ -26,8 +26,14 @@
     - [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse)
     - [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest)
     - [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse)
+    - [AddOrderAdjustmentRequest](#buygo-v1-AddOrderAdjustmentRequest)
+    - [AddOrderAdjustmentResponse](#buygo-v1-AddOrderAdjustmentResponse)
+    - [AddOrderPaymentRequest](#buygo-v1-AddOrderPaymentRequest)
+    - [AddOrderPaymentResponse](#buygo-v1-AddOrderPaymentResponse)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
+    - [AdjustOrderRequest](#buygo-v1-AdjustOrderRequest)
+    - [AdjustOrderResponse](#buygo-v1-AdjustOrderResponse)
     - [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest)
     - [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse)
     - [Allocation](#buygo-v1-Allocation)
@@ -36,6 +42,8 @@
     - [BatchItemError](#buygo-v1-BatchItemError)
     - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
     - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
+    - [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest)
+    - [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse)
     - [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest)
     - [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse)
     - [CreateManagerInviteRequest](#buygo-v1-CreateManagerInviteRequest)
@@ -48,6 +56,8 @@
     - [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse)
     - [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest)
     - [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse)
+    - [DeleteOrderAdjustmentRequest](#buygo-v1-DeleteOrderAdjustmentRequest)
+    - [DeleteOrderAdjustmentResponse](#buygo-v1-DeleteOrderAdjustmentResponse)
     - [DeleteProductRequest](#buygo-v1-DeleteProductRequest)
     - [DeleteProductResponse](#buygo-v1-DeleteProductResponse)
     - [DeleteRateRoundingTemplateRequest](#buygo-v1-DeleteRateRoundingTemplateRequest)
@@ -99,6 +109,8 @@
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
     - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
+    - [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest)
+    - [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse)
     - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
     - [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse)
     - [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest)
@@ -106,6 +118,8 @@
     - [Rounding](#buygo-v1-Rounding)
     - [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest)
     - [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse)
+    - [SetOrderPickupRequest](#buygo-v1-SetOrderPickupRequest)
+    - [SetOrderPickupResponse](#buygo-v1-SetOrderPickupResponse)
     - [SpecInput](#buygo-v1-SpecInput)
     - [SpecQuantity](#buygo-v1-SpecQuantity)
     - [SpecSummaryRow](#buygo-v1-SpecSummaryRow)
@@ -121,6 +135,8 @@
     - [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse)
     - [UpdateMyPickupRequest](#buygo-v1-UpdateMyPickupRequest)
     - [UpdateMyPickupResponse](#buygo-v1-UpdateMyPickupResponse)
+    - [UpdateOrderAdjustmentRequest](#buygo-v1-UpdateOrderAdjustmentRequest)
+    - [UpdateOrderAdjustmentResponse](#buygo-v1-UpdateOrderAdjustmentResponse)
     - [UpdateProductRequest](#buygo-v1-UpdateProductRequest)
     - [UpdateProductResponse](#buygo-v1-UpdateProductResponse)
     - [UpdateRateRoundingTemplateRequest](#buygo-v1-UpdateRateRoundingTemplateRequest)
@@ -573,6 +589,69 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AddOrderAdjustmentRequest"></a>
+
+### AddOrderAdjustmentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| label | [string](#string) |  |  |
+| amount | [int64](#int64) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddOrderAdjustmentResponse"></a>
+
+### AddOrderAdjustmentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddOrderPaymentRequest"></a>
+
+### AddOrderPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| payment | [PaymentInput](#buygo-v1-PaymentInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddOrderPaymentResponse"></a>
+
+### AddOrderPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-AddProductRequest"></a>
 
 ### AddProductRequest
@@ -598,6 +677,40 @@ Derived state of an order or registration. Never stored.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | product | [Product](#buygo-v1-Product) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AdjustOrderRequest"></a>
+
+### AdjustOrderRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| user_id | [string](#string) |  | The member whose order is adjusted. |
+| items | [DesiredQuantity](#buygo-v1-DesiredQuantity) | repeated | Same meaning as in SaveMyOrder. |
+| contact | [Contact](#buygo-v1-Contact) |  | Required only when this creates the order. Unset on an existing order keeps its contact. |
+
+
+
+
+
+
+<a name="buygo-v1-AdjustOrderResponse"></a>
+
+### AdjustOrderResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+| over_limit_spec_ids | [string](#string) | repeated | Specs where the member now exceeds the per-person limit. Informational. |
 
 
 
@@ -730,6 +843,37 @@ One order item&#39;s part of an allocation.
 
 ### CancelOrderResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-ConfirmPaymentRequest"></a>
+
+### ConfirmPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+| expected_amount | [int64](#int64) |  | The amount the manager saw. Rejected if the record&#39;s amount no longer matches. |
+
+
+
+
+
+
+<a name="buygo-v1-ConfirmPaymentResponse"></a>
+
+### ConfirmPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
 
 
 
@@ -901,6 +1045,36 @@ One order item&#39;s part of an allocation.
 <a name="buygo-v1-DeleteMyPaymentResponse"></a>
 
 ### DeleteMyPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteOrderAdjustmentRequest"></a>
+
+### DeleteOrderAdjustmentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| adjustment_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteOrderAdjustmentResponse"></a>
+
+### DeleteOrderAdjustmentResponse
 
 
 
@@ -1787,6 +1961,37 @@ sent are cleared without error and nothing is required (PK-05).
 
 
 
+<a name="buygo-v1-RejectPaymentRequest"></a>
+
+### RejectPaymentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| payment_id | [string](#string) |  |  |
+| reason | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RejectPaymentResponse"></a>
+
+### RejectPaymentResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-RemoveManagerRequest"></a>
 
 ### RemoveManagerRequest
@@ -1883,6 +2088,38 @@ sent are cleared without error and nothing is required (PK-05).
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  | Unset when the save removed the last item and the order was cancelled. |
 | cancelled | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-SetOrderPickupRequest"></a>
+
+### SetOrderPickupRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order_id | [string](#string) |  |  |
+| pickup | [Pickup](#buygo-v1-Pickup) |  | Unset leaves the pickup unchanged. |
+| pickup_external_url | [string](#string) | optional | Individual convenience-store link for this member. Unset leaves it unchanged; set to an empty string to clear it. |
+
+
+
+
+
+
+<a name="buygo-v1-SetOrderPickupResponse"></a>
+
+### SetOrderPickupResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
 
 
 
@@ -2130,6 +2367,38 @@ sent are cleared without error and nothing is required (PK-05).
 <a name="buygo-v1-UpdateMyPickupResponse"></a>
 
 ### UpdateMyPickupResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateOrderAdjustmentRequest"></a>
+
+### UpdateOrderAdjustmentRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| adjustment_id | [string](#string) |  |  |
+| label | [string](#string) |  |  |
+| amount | [int64](#int64) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateOrderAdjustmentResponse"></a>
+
+### UpdateOrderAdjustmentResponse
 
 
 
@@ -2408,6 +2677,14 @@ GroupBuyService manages group buying projects, products, and pricing.
 | DeleteMyPayment | [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest) | [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse) | DeleteMyPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
 | ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders lists orders of a group buy with member names and money summaries. Access: Authenticated (creator or manager) |
 | GetOrder | [GetOrderRequest](#buygo-v1-GetOrderRequest) | [GetOrderResponse](#buygo-v1-GetOrderResponse) | GetOrder returns one order in full for the manager screens. Access: Authenticated (creator or manager) |
+| AdjustOrder | [AdjustOrderRequest](#buygo-v1-AdjustOrderRequest) | [AdjustOrderResponse](#buygo-v1-AdjustOrderResponse) | AdjustOrder changes a member&#39;s unordered items on their behalf. Works after the deadline. Bound by the spec&#39;s max quantity, not by the per-person limit. Creates the order if the member has none. Access: Authenticated (creator or manager) |
+| SetOrderPickup | [SetOrderPickupRequest](#buygo-v1-SetOrderPickupRequest) | [SetOrderPickupResponse](#buygo-v1-SetOrderPickupResponse) | SetOrderPickup sets a member&#39;s pickup details on their behalf, or gives them an individual convenience-store link. Access: Authenticated (creator or manager) |
+| AddOrderAdjustment | [AddOrderAdjustmentRequest](#buygo-v1-AddOrderAdjustmentRequest) | [AddOrderAdjustmentResponse](#buygo-v1-AddOrderAdjustmentResponse) | AddOrderAdjustment adds a per-order extra charge or discount. Access: Authenticated (creator or manager) |
+| UpdateOrderAdjustment | [UpdateOrderAdjustmentRequest](#buygo-v1-UpdateOrderAdjustmentRequest) | [UpdateOrderAdjustmentResponse](#buygo-v1-UpdateOrderAdjustmentResponse) | UpdateOrderAdjustment edits an adjustment. Access: Authenticated (creator or manager) |
+| DeleteOrderAdjustment | [DeleteOrderAdjustmentRequest](#buygo-v1-DeleteOrderAdjustmentRequest) | [DeleteOrderAdjustmentResponse](#buygo-v1-DeleteOrderAdjustmentResponse) | DeleteOrderAdjustment removes an adjustment. Access: Authenticated (creator or manager) |
+| AddOrderPayment | [AddOrderPaymentRequest](#buygo-v1-AddOrderPaymentRequest) | [AddOrderPaymentResponse](#buygo-v1-AddOrderPaymentResponse) | AddOrderPayment records a payment on the member&#39;s behalf, already confirmed. A negative amount records a refund. Access: Authenticated (creator or manager) |
+| ConfirmPayment | [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest) | [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse) | ConfirmPayment confirms one payment record. Access: Authenticated (creator or manager) |
+| RejectPayment | [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest) | [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse) | RejectPayment rejects one payment record, with an optional reason. Access: Authenticated (creator or manager) |
 | GetSpecSummary | [GetSpecSummaryRequest](#buygo-v1-GetSpecSummaryRequest) | [GetSpecSummaryResponse](#buygo-v1-GetSpecSummaryResponse) | GetSpecSummary returns, for every spec, the quantity in each item status. Access: Authenticated (creator or manager) |
 | PreviewAdvance | [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest) | [PreviewAdvanceResponse](#buygo-v1-PreviewAdvanceResponse) | PreviewAdvance returns who would receive each quantity, earliest order time first, without changing anything. Access: Authenticated (creator or manager) |
 | AdvanceStatus | [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest) | [AdvanceStatusResponse](#buygo-v1-AdvanceStatusResponse) | AdvanceStatus moves quantities of several specs from one status to a later one. This is the primary manager operation. All lines succeed or nothing changes. Access: Authenticated (creator or manager) |

@@ -315,8 +315,21 @@ type Order struct {
 	NoticeAgreedAt       *time.Time
 	Items                []*OrderItem
 	Payments             []*payment.Record // loaded only where the amounts are needed
+	Adjustments          []*Adjustment     // loaded with Payments
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
+}
+
+// Adjustment is an extra charge (positive) or discount (negative) a
+// manager puts on one order (AJ-05). Its amount is never 0.
+type Adjustment struct {
+	ID        string
+	OrderID   string
+	Label     string
+	Amount    int64
+	CreatedBy string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type OrderItem struct {
@@ -408,37 +421,47 @@ type Repository interface {
 	// GetOrder loads an order with its items (by ordered_at) and its payment
 	// records (by created_at). domainerr.ErrNotFound if it does not exist.
 	GetOrder(ctx context.Context, orderID string) (*Order, error)
-	// SaveOrder runs a member's order save in one transaction, in the lock
-	// order of algorithms.md: the group buy row FOR SHARE (loaded and passed
-	// to prepare, which checks it and returns the order row to create if
-	// userID has none); then the specs in specIDs FOR UPDATE by ID, each of
-	// which must belong to the group buy (else domainerr.ErrNotFound); then
-	// INSERT ... ON CONFLICT DO NOTHING of that order row and the caller's
-	// order row FOR UPDATE, loaded with its items and payments. change gets
-	// all of it, whether the order was just created, and returns what to
-	// write. It returns the order as stored (nil when deleted) and the group
+	// SaveOrder runs an order save (a member's SaveMyOrder, a manager's
+	// AdjustOrder for userID) in one transaction, in the lock order of
+	// algorithms.md: the group buy row FOR SHARE (loaded and passed to
+	// prepare, which checks it and returns the order row to create if userID
+	// has none, or nil to create none); then the specs in specIDs FOR UPDATE
+	// by ID, each of which must belong to the group buy (else
+	// domainerr.ErrNotFound); then INSERT ... ON CONFLICT DO NOTHING of that
+	// order row and userID's order row FOR UPDATE, loaded with its items,
+	// payments and adjustments. change gets all of it, whether the order was
+	// just created, and returns what to write; o is nil when userID has no
+	// order and prepare asked for none. It returns the order as stored (nil when deleted) and the group
 	// buy; on any error nothing is written. A conditional write that hits no
 	// row, a deadlock or a serialization failure is domainerr.ErrAborted.
 	SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
-		prepare func(gb *GroupBuy) (*Order, error),
+		prepare func(tx OrderTx, gb *GroupBuy) (*Order, error),
 		change func(tx OrderTx, gb *GroupBuy, specs map[string]*LockedSpec, o *Order, isNew bool) (*OrderWrite, error),
 	) (*Order, *GroupBuy, error)
 	// UpdateOrderPickup runs a pickup change in one transaction, in the lock
 	// order of algorithms.md A-3b: the group buy row of the order FOR SHARE,
 	// then the order row FOR UPDATE, loaded as GetOrder does. change gets
 	// both and edits the order's pickup fields in place (pickup type, fee,
-	// recipient, address, store, the external-done time); they are written
+	// recipient, address, store, the individual store link, the external-done
+	// time); they are written
 	// with updated_at. It returns the order as stored and the group buy as
 	// read after the write. domainerr.ErrNotFound when the order does not
 	// exist; on any error nothing is written.
 	UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *GroupBuy, o *Order) error) (*Order, *GroupBuy, error)
 	// WriteOrderPayment changes a payment record of an order: the order is
 	// orderID, or the one paymentID belongs to (a payment of a registration
-	// is NotFound). It locks the order row, then hands change the group buy
-	// and the order with its payments; a pending-only edit or delete that
-	// touches no row is Aborted with CONFLICT. It returns the order as
+	// is NotFound). It locks the order row, then the payment row (A-6b), then
+	// hands change the group buy and the order with its payments; a
+	// conditional write (pending-only edit or delete, a review from the
+	// status and amount read) that touches no row is Aborted with CONFLICT. It returns the order as
 	// stored and the group buy.
 	WriteOrderPayment(ctx context.Context, orderID, paymentID string, change func(gb *GroupBuy, o *Order) (*PaymentWrite, error)) (*Order, *GroupBuy, error)
+	// WriteOrderAdjustment changes an adjustment of an order: the order is
+	// orderID, or the one adjustmentID belongs to (domainerr.ErrNotFound if
+	// none). It locks the order row, then hands change the group buy and the
+	// order with its adjustments; an edit or delete that touches no row is
+	// Aborted with CONFLICT. It returns the order as stored and the group buy.
+	WriteOrderAdjustment(ctx context.Context, orderID, adjustmentID string, change func(gb *GroupBuy, o *Order) (*AdjustmentWrite, error)) (*Order, *GroupBuy, error)
 	// CancelOrder deletes the order, with its items and payments, if check
 	// passes (A-3c): the group buy row FOR SHARE, the specs its items touch
 	// FOR UPDATE by id, then the order row FOR UPDATE; check gets the group
@@ -586,6 +609,8 @@ type OrderTx interface {
 	// UsedQuantity sums the non-failed quantity of the spec over every
 	// order (A-4).
 	UsedQuantity(specID string) (int, error)
+	// User loads a user by ID; nil when there is none.
+	User(id string) (*user.User, error)
 }
 
 // OrderWrite is what SaveOrder writes: the order row's fields from Order

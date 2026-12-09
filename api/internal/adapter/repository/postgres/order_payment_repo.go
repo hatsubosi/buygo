@@ -34,6 +34,15 @@ func (r *GroupBuyRepository) WriteOrderPayment(ctx context.Context, orderID, pay
 		if len(gbIDs) == 0 {
 			return domainerr.ErrNotFound
 		}
+		if paymentID != "" {
+			var ids []string
+			if err := tx.Raw(`SELECT id FROM payments WHERE id = ? AND order_id = ? FOR UPDATE`, paymentID, orderID).Scan(&ids).Error; err != nil {
+				return err
+			}
+			if len(ids) == 0 {
+				return domainerr.ErrNotFound // deleted while waiting for the order lock
+			}
+		}
 		var err error
 		if gb, err = getGroupBuy(tx, gbIDs[0]); err != nil {
 			return err
@@ -57,6 +66,12 @@ func (r *GroupBuyRepository) WriteOrderPayment(ctx context.Context, orderID, pay
 				m.Method, m.AccountLast5, m.Amount, m.PaidAt, m.ID, orderID)
 		case w.DeleteID != "":
 			res = tx.Exec(`DELETE FROM payments WHERE id = ? AND order_id = ? AND status = 'pending'`, w.DeleteID, orderID)
+		case w.Review != nil:
+			m := model.FromDomainPayment(w.Review.Record)
+			res = tx.Exec(`UPDATE payments SET status = ?, reject_reason = ?, confirmed_at = ?, confirmed_by = ?
+				WHERE id = ? AND order_id = ? AND status = ? AND amount = ?`,
+				m.Status, m.RejectReason, m.ConfirmedAt, m.ConfirmedBy,
+				m.ID, orderID, string(w.Review.FromStatus), w.Review.FromAmount)
 		default:
 			return nil
 		}

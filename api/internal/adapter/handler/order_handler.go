@@ -129,6 +129,11 @@ func toProtoOrder(v *service.OrderView) *v1.Order {
 			Status: toProtoOrderItemStatus(it.Status), OrderedAt: timestamppb.New(it.OrderedAt),
 		})
 	}
+	for _, a := range o.Adjustments {
+		out.Adjustments = append(out.Adjustments, &v1.OrderAdjustment{
+			Id: a.ID, Label: a.Label, Amount: a.Amount, CreatedAt: timestamppb.New(a.CreatedAt),
+		})
+	}
 	for _, p := range o.Payments {
 		out.Payments = append(out.Payments, toProtoPayment(p, o.UserID))
 	}

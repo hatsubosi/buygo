@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -124,29 +125,12 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 		return nil, false, ErrUnauthorized
 	}
 	contact, contactErr := checkContact(in.Contact)
-	specIDs := make([]string, 0, len(in.Items))
-	seen := make(map[string]bool, len(in.Items))
-	var inputErr error
-	for _, w := range in.Items {
-		if seen[w.SpecID] {
-			inputErr = fmt.Errorf("%w: 同一個規格出現兩次", ErrInvalidArgument)
-			break
-		}
-		seen[w.SpecID] = true
-		if w.Quantity < 0 {
-			inputErr = fmt.Errorf("%w: 數量不能小於 0", ErrInvalidArgument)
-			break
-		}
-		specIDs = append(specIDs, w.SpecID)
-	}
-	slices.Sort(specIDs)
-	wants := slices.Clone(in.Items)
-	slices.SortFunc(wants, func(a, b DesiredQuantity) int { return cmp.Compare(a.SpecID, b.SpecID) })
+	specIDs, wants, inputErr := checkWants(in.Items)
 
 	now := s.now()
 	var cancelled bool
 	stored, gb, err := s.repo.SaveOrder(ctx, in.GroupBuyID, c.id, specIDs,
-		func(gb *groupbuy.GroupBuy) (*groupbuy.Order, error) {
+		func(_ groupbuy.OrderTx, gb *groupbuy.GroupBuy) (*groupbuy.Order, error) {
 			if !c.visible(gb) {
 				return nil, ErrNotFound
 			}
@@ -166,8 +150,8 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 			}, nil
 		},
 		func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error) {
-			if isNew && !slices.ContainsFunc(wants, func(w DesiredQuantity) bool { return w.Quantity > 0 }) {
-				return nil, fmt.Errorf("%w: 請至少選一項商品", ErrInvalidArgument)
+			if err := checkNewOrderHasItems(isNew, wants); err != nil {
+				return nil, err
 			}
 			if gb.NoticeText != "" && o.NoticeAgreedAt == nil {
 				if !in.NoticeAgreed {
@@ -182,60 +166,9 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 				return nil, domainerr.WithReason(ErrInvalidArgument, domainerr.ReasonPickupRequired, "請選擇取貨方式")
 			}
 
-			w := &groupbuy.OrderWrite{Order: o}
-			remaining := len(o.Items)
-			for _, want := range wants {
-				spec := specs[want.SpecID]
-				mine := o.LiveItems(spec.ID)
-				cur, locked := 0, 0
-				for _, it := range mine {
-					cur += it.Quantity
-					if it.Status != groupbuy.OrderItemStatusUnordered {
-						locked += it.Quantity
-					}
-				}
-				if want.Quantity < locked {
-					return nil, domainerr.WithDetail(ErrFailedPrecondition,
-						domainerr.Detail{Reason: domainerr.ReasonBelowLocked, SpecID: spec.ID},
-						fmt.Sprintf("已經下單完成 %d 個，數量不能少於 %d", locked, locked))
-				}
-				switch delta := want.Quantity - cur; {
-				case delta > 0:
-					if spec.PerPersonLimit != nil && want.Quantity > *spec.PerPersonLimit {
-						return nil, domainerr.WithDetail(ErrResourceExhausted,
-							domainerr.Detail{Reason: domainerr.ReasonPerPersonLimit, SpecID: spec.ID},
-							fmt.Sprintf("每人最多 %d 個", *spec.PerPersonLimit))
-					}
-					if spec.MaxQuantity != nil {
-						used, err := tx.UsedQuantity(spec.ID)
-						if err != nil {
-							return nil, err
-						}
-						if used+delta > *spec.MaxQuantity {
-							left := max(*spec.MaxQuantity-used, 0)
-							return nil, domainerr.WithDetail(ErrResourceExhausted,
-								domainerr.Detail{Reason: domainerr.ReasonQuantityExceeded, SpecID: spec.ID, Remaining: left},
-								fmt.Sprintf("數量不足，只剩 %d 個", left))
-						}
-					}
-					item := &groupbuy.OrderItem{
-						ID: uuid.NewString(), OrderID: o.ID, ProductID: spec.ProductID, SpecID: spec.ID,
-						Quantity: delta, Status: groupbuy.OrderItemStatusUnordered, OrderedAt: now,
-					}
-					if gb.PricingMode != groupbuy.PricingModeWholeOrder {
-						price := spec.PriceFinal
-						item.UnitPrice = &price
-					}
-					w.Insert = append(w.Insert, item)
-					remaining++
-				case delta < 0:
-					for _, ch := range groupbuy.PlanReduction(mine, -delta) {
-						w.Changes = append(w.Changes, ch)
-						if ch.Quantity == 0 {
-							remaining--
-						}
-					}
-				}
+			w, remaining, _, err := applyWants(tx, gb, specs, o, wants, now, true)
+			if err != nil {
+				return nil, err
 			}
 
 			o.ContactPlatform, o.ContactHandle, o.Note = contact.Platform, contact.Handle, contact.Note
@@ -266,6 +199,112 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 	}
 	v, err := s.orderView(gb, stored)
 	return v, false, err
+}
+
+// checkWants validates a request's wants (A-3: no spec twice, no negative
+// quantity) and returns their spec IDs and the wants, both by spec ID; the
+// error, if any, is reported after the group buy checks.
+func checkWants(items []DesiredQuantity) (specIDs []string, wants []DesiredQuantity, err error) {
+	specIDs = make([]string, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for _, w := range items {
+		if seen[w.SpecID] {
+			err = fmt.Errorf("%w: 同一個規格出現兩次", ErrInvalidArgument)
+			break
+		}
+		seen[w.SpecID] = true
+		if w.Quantity < 0 {
+			err = fmt.Errorf("%w: 數量不能小於 0", ErrInvalidArgument)
+			break
+		}
+		specIDs = append(specIDs, w.SpecID)
+	}
+	slices.Sort(specIDs)
+	wants = slices.Clone(items)
+	slices.SortFunc(wants, func(a, b DesiredQuantity) int { return cmp.Compare(a.SpecID, b.SpecID) })
+	return specIDs, wants, err
+}
+
+// checkNewOrderHasItems rejects creating an order with nothing in it (A-3).
+func checkNewOrderHasItems(isNew bool, wants []DesiredQuantity) error {
+	if isNew && !slices.ContainsFunc(wants, func(w DesiredQuantity) bool { return w.Quantity > 0 }) {
+		return fmt.Errorf("%w: 請至少選一項商品", ErrInvalidArgument)
+	}
+	return nil
+}
+
+// applyWants turns the wants into changes of o's items (A-3, shared by
+// SaveMyOrder and AdjustOrder), with the specs locked: never below the
+// quantity no longer unordered (OR-06, AJ-04); more adds a new unordered
+// item within the cap (A-4) and, when enforcePerPerson, the per-person
+// limit (OR-08); less takes from the latest unordered items first. It
+// returns the write (with o as the order), how many items o keeps, and the
+// specs whose wanted quantity is over the per-person limit (AJ-02), in
+// wants' order.
+func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order,
+	wants []DesiredQuantity, now time.Time, enforcePerPerson bool,
+) (*groupbuy.OrderWrite, int, []string, error) {
+	w := &groupbuy.OrderWrite{Order: o}
+	remaining := len(o.Items)
+	var overLimit []string
+	for _, want := range wants {
+		spec := specs[want.SpecID]
+		mine := o.LiveItems(spec.ID)
+		cur, locked := 0, 0
+		for _, it := range mine {
+			cur += it.Quantity
+			if it.Status != groupbuy.OrderItemStatusUnordered {
+				locked += it.Quantity
+			}
+		}
+		if want.Quantity < locked {
+			return nil, 0, nil, domainerr.WithDetail(ErrFailedPrecondition,
+				domainerr.Detail{Reason: domainerr.ReasonBelowLocked, SpecID: spec.ID},
+				fmt.Sprintf("已經下單完成 %d 個，數量不能少於 %d", locked, locked))
+		}
+		overPerPerson := spec.PerPersonLimit != nil && want.Quantity > *spec.PerPersonLimit
+		if overPerPerson {
+			overLimit = append(overLimit, spec.ID)
+		}
+		switch delta := want.Quantity - cur; {
+		case delta > 0:
+			if enforcePerPerson && overPerPerson {
+				return nil, 0, nil, domainerr.WithDetail(ErrResourceExhausted,
+					domainerr.Detail{Reason: domainerr.ReasonPerPersonLimit, SpecID: spec.ID},
+					fmt.Sprintf("每人最多 %d 個", *spec.PerPersonLimit))
+			}
+			if spec.MaxQuantity != nil {
+				used, err := tx.UsedQuantity(spec.ID)
+				if err != nil {
+					return nil, 0, nil, err
+				}
+				if used+delta > *spec.MaxQuantity {
+					left := max(*spec.MaxQuantity-used, 0)
+					return nil, 0, nil, domainerr.WithDetail(ErrResourceExhausted,
+						domainerr.Detail{Reason: domainerr.ReasonQuantityExceeded, SpecID: spec.ID, Remaining: left},
+						fmt.Sprintf("數量不足，只剩 %d 個", left))
+				}
+			}
+			item := &groupbuy.OrderItem{
+				ID: uuid.NewString(), OrderID: o.ID, ProductID: spec.ProductID, SpecID: spec.ID,
+				Quantity: delta, Status: groupbuy.OrderItemStatusUnordered, OrderedAt: now,
+			}
+			if gb.PricingMode != groupbuy.PricingModeWholeOrder {
+				price := spec.PriceFinal
+				item.UnitPrice = &price
+			}
+			w.Insert = append(w.Insert, item)
+			remaining++
+		case delta < 0:
+			for _, ch := range groupbuy.PlanReduction(mine, -delta) {
+				w.Changes = append(w.Changes, ch)
+				if ch.Quantity == 0 {
+					remaining--
+				}
+			}
+		}
+	}
+	return w, remaining, overLimit, nil
 }
 
 // UpdateMyPickupInput is an UpdateMyPickup request. Pickup nil leaves the

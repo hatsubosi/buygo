@@ -87,6 +87,12 @@ func setShippingFee(t *testing.T, db *gorm.DB, orderID string, fee int64) {
 	require.NoError(t, db.Exec(`UPDATE orders SET shipping_fee = ? WHERE id = ?`, fee, orderID).Error)
 }
 
+func addAdjustment(t *testing.T, db *gorm.DB, name, orderID string, amount int64, by string) {
+	t.Helper()
+	require.NoError(t, db.Exec(`INSERT INTO order_adjustments (id, order_id, label, amount, created_by) VALUES (?, ?, ?, ?, ?)`,
+		fixtures.ID(name), orderID, name, amount, by).Error)
+}
+
 func TestRule_PY10_PayableChangeRecomputesStatusAndDifference(t *testing.T) {
 	db := pgtest.New(t)
 	s := newAmountSetup(t, db, "py10", groupbuy.PricingModePerItem)
@@ -180,11 +186,14 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			s.pay(t, fmt.Sprintf("p-%d-1b", mode), o1, "pending", 150, b1.ID)
 			s.pay(t, fmt.Sprintf("p-%d-1c", mode), o1, "rejected", 999, b1.ID)
 			s.pay(t, fmt.Sprintf("p-%d-1d", mode), o1, "confirmed", -30, s.org.ID)
+			addAdjustment(t, db, fmt.Sprintf("adj-%d-1a", mode), o1, 40, s.org.ID)
+			addAdjustment(t, db, fmt.Sprintf("adj-%d-1b", mode), o1, -15, s.org.ID)
 			// 2: only failed items, overpaid.
 			o2, b2 := order(2, s.line(s.red, 5, failed))
 			s.pay(t, fmt.Sprintf("p-%d-2", mode), o2, "confirmed", 125, b2.ID)
-			// 3: no items at all, no payments.
+			// 3: no items at all, no payments; a discount cannot make it negative.
 			o3, _ := order(3)
+			addAdjustment(t, db, fmt.Sprintf("adj-%d-3", mode), o3, -50, s.org.ID)
 			// 4: paid exactly.
 			o4, b4 := order(4, s.line(s.plain, 3, ordered))
 			single4, err := s.svc.OrderAmounts(context.Background(), o4)
@@ -216,7 +225,7 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 				// line 10 + 50 + 365 + 2.5 → 3 = 428; each unit 430.
 				assert.Equal(t, int64(427), single1.Goods)
 			}
-			assert.Equal(t, single1.Goods+60, single1.Summary.Payable)
+			assert.Equal(t, single1.Goods+60+40-15, single1.Summary.Payable)
 			assert.Equal(t, int64(170), single1.Summary.Confirmed)
 			assert.Equal(t, int64(150), single1.Summary.Pending)
 			assert.Equal(t, single1.Summary.Payable-170, single1.Summary.Difference)

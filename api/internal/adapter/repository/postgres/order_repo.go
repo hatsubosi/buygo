@@ -14,6 +14,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // snapshot runs read in one read-only REPEATABLE READ transaction, so every
@@ -76,7 +77,7 @@ func withOrderDetails(db *gorm.DB) *gorm.DB {
 }
 
 // withPayments maps the orders to the domain and loads their payment
-// records, by created_at then id.
+// records and adjustments, each by created_at then id.
 func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error) {
 	out := make([]*groupbuy.Order, 0, len(models))
 	if len(models) == 0 {
@@ -98,6 +99,14 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 		o := byID[*p.OrderID]
 		o.Payments = append(o.Payments, p.ToDomain())
 	}
+	var adjustments []*model.OrderAdjustment
+	if err := db.Where("order_id IN ?", ids).Order("created_at, id").Find(&adjustments).Error; err != nil {
+		return nil, err
+	}
+	for _, a := range adjustments {
+		o := byID[a.OrderID]
+		o.Adjustments = append(o.Adjustments, a.ToDomain())
+	}
 	return out, nil
 }
 
@@ -118,13 +127,14 @@ SELECT o.id AS order_id,
 		JOIN products p ON p.id = s.product_id
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0) AS items_at_original,
 	COALESCE((SELECT sum(amount) FROM payments WHERE order_id = o.id AND status = 'confirmed'), 0)::bigint AS confirmed,
+	COALESCE((SELECT sum(amount) FROM order_adjustments WHERE order_id = o.id), 0)::bigint AS adjustments,
 	COALESCE((SELECT sum(amount) FROM payments WHERE order_id = o.id AND status = 'pending'), 0)::bigint AS pending
 FROM orders o
 WHERE o.group_buy_id = ?`
 
 // ListOrderTotals reads the group buy's pricing and sums every order of it
 // in one aggregate query, keyed by order ID, from one snapshot. Cost shares
-// and adjustments are 0 until their tables exist (stage 4). A group buy
+// are 0 until 4-6 fills them. A group buy
 // without orders gives an empty map; domainerr.ErrNotFound if the group
 // buy does not exist.
 func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID string) (groupbuy.Pricing, map[string]groupbuy.OrderTotals, error) {
@@ -154,6 +164,7 @@ func scanOrderTotals(tx *gorm.DB, groupBuyID string) (map[string]groupbuy.OrderT
 		ShippingFee      int64
 		ItemsAtUnitPrice int64
 		ItemsAtOriginal  decimal.Decimal
+		Adjustments      int64
 		Confirmed        int64
 		Pending          int64
 	}
@@ -166,6 +177,7 @@ func scanOrderTotals(tx *gorm.DB, groupBuyID string) (map[string]groupbuy.OrderT
 			ItemsAtUnitPrice: row.ItemsAtUnitPrice,
 			ItemsAtOriginal:  row.ItemsAtOriginal,
 			ShippingFee:      row.ShippingFee,
+			Adjustments:      row.Adjustments,
 			Confirmed:        row.Confirmed,
 			Pending:          row.Pending,
 		}
@@ -270,7 +282,7 @@ FOR UPDATE OF s`
 
 // SaveOrder runs a member's order save; see groupbuy.Repository.
 func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
-	prepare func(gb *groupbuy.GroupBuy) (*groupbuy.Order, error),
+	prepare func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy) (*groupbuy.Order, error),
 	change func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error),
 ) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
 	var stored *groupbuy.Order
@@ -287,7 +299,7 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
 			return err
 		}
-		row, err := prepare(gb)
+		row, err := prepare(orderTx{tx: tx}, gb)
 		if err != nil {
 			return err
 		}
@@ -308,31 +320,39 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 			}
 		}
 
-		m := model.FromDomainOrder(row)
-		m.Items = nil
-		res := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "group_buy_id"}, {Name: "user_id"}},
-			DoNothing: true,
-		}).Omit("User", "Items").Create(m)
-		if res.Error != nil {
-			return res.Error
+		isNew := false
+		if row != nil {
+			m := model.FromDomainOrder(row)
+			m.Items = nil
+			res := tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "group_buy_id"}, {Name: "user_id"}},
+				DoNothing: true,
+			}).Omit("User", "Items").Create(m)
+			if res.Error != nil {
+				return res.Error
+			}
+			isNew = res.RowsAffected == 1
 		}
-		isNew := res.RowsAffected == 1
 		var ids []string
 		if err := tx.Raw(`SELECT id FROM orders WHERE group_buy_id = ? AND user_id = ? FOR UPDATE`, groupBuyID, userID).Scan(&ids).Error; err != nil {
 			return err
 		}
-		if len(ids) == 0 {
+		var o *groupbuy.Order
+		switch {
+		case len(ids) > 0:
+			if o, err = getOrder(tx, ids[0]); err != nil {
+				return err
+			}
+		case row != nil:
 			return conflict()
-		}
-		o, err := getOrder(tx, ids[0])
-		if err != nil {
-			return err
 		}
 
 		w, err := change(orderTx{tx: tx}, gb, specs, o, isNew)
 		if err != nil {
 			return err
+		}
+		if o == nil {
+			return errors.New("SaveOrder: change wrote to an order that does not exist")
 		}
 		if w.Delete {
 			return tx.Exec(`DELETE FROM orders WHERE id = ?`, o.ID).Error
@@ -394,7 +414,7 @@ func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID stri
 		m := model.FromDomainOrder(o)
 		if err := tx.Model(&model.Order{ID: orderID}).
 			Select("pickup_type", "shipping_fee", "recipient_name", "recipient_phone", "address",
-				"store_brand", "store_name", "pickup_external_done_at", "updated_at").
+				"store_brand", "store_name", "pickup_external_url", "pickup_external_done_at", "updated_at").
 			Updates(m).Error; err != nil {
 			return err
 		}
@@ -449,6 +469,17 @@ func (o orderTx) UsedQuantity(specID string) (int, error) {
 	var n int64
 	err := o.tx.Raw(`SELECT COALESCE(sum(quantity), 0) FROM order_items WHERE spec_id = ? AND status <> 'failed'`, specID).Scan(&n).Error
 	return int(n), err
+}
+
+func (o orderTx) User(id string) (*user.User, error) {
+	var models []*model.User
+	if err := o.tx.Where("id = ?", id).Limit(1).Find(&models).Error; err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, nil
+	}
+	return models[0].ToDomain(), nil
 }
 
 // PostgreSQL error codes a transaction may end with under concurrency.

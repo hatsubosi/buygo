@@ -114,6 +114,30 @@ const (
 	// GroupBuyServiceGetOrderProcedure is the fully-qualified name of the GroupBuyService's GetOrder
 	// RPC.
 	GroupBuyServiceGetOrderProcedure = "/buygo.v1.GroupBuyService/GetOrder"
+	// GroupBuyServiceAdjustOrderProcedure is the fully-qualified name of the GroupBuyService's
+	// AdjustOrder RPC.
+	GroupBuyServiceAdjustOrderProcedure = "/buygo.v1.GroupBuyService/AdjustOrder"
+	// GroupBuyServiceSetOrderPickupProcedure is the fully-qualified name of the GroupBuyService's
+	// SetOrderPickup RPC.
+	GroupBuyServiceSetOrderPickupProcedure = "/buygo.v1.GroupBuyService/SetOrderPickup"
+	// GroupBuyServiceAddOrderAdjustmentProcedure is the fully-qualified name of the GroupBuyService's
+	// AddOrderAdjustment RPC.
+	GroupBuyServiceAddOrderAdjustmentProcedure = "/buygo.v1.GroupBuyService/AddOrderAdjustment"
+	// GroupBuyServiceUpdateOrderAdjustmentProcedure is the fully-qualified name of the
+	// GroupBuyService's UpdateOrderAdjustment RPC.
+	GroupBuyServiceUpdateOrderAdjustmentProcedure = "/buygo.v1.GroupBuyService/UpdateOrderAdjustment"
+	// GroupBuyServiceDeleteOrderAdjustmentProcedure is the fully-qualified name of the
+	// GroupBuyService's DeleteOrderAdjustment RPC.
+	GroupBuyServiceDeleteOrderAdjustmentProcedure = "/buygo.v1.GroupBuyService/DeleteOrderAdjustment"
+	// GroupBuyServiceAddOrderPaymentProcedure is the fully-qualified name of the GroupBuyService's
+	// AddOrderPayment RPC.
+	GroupBuyServiceAddOrderPaymentProcedure = "/buygo.v1.GroupBuyService/AddOrderPayment"
+	// GroupBuyServiceConfirmPaymentProcedure is the fully-qualified name of the GroupBuyService's
+	// ConfirmPayment RPC.
+	GroupBuyServiceConfirmPaymentProcedure = "/buygo.v1.GroupBuyService/ConfirmPayment"
+	// GroupBuyServiceRejectPaymentProcedure is the fully-qualified name of the GroupBuyService's
+	// RejectPayment RPC.
+	GroupBuyServiceRejectPaymentProcedure = "/buygo.v1.GroupBuyService/RejectPayment"
 	// GroupBuyServiceGetSpecSummaryProcedure is the fully-qualified name of the GroupBuyService's
 	// GetSpecSummary RPC.
 	GroupBuyServiceGetSpecSummaryProcedure = "/buygo.v1.GroupBuyService/GetSpecSummary"
@@ -263,6 +287,34 @@ type GroupBuyServiceClient interface {
 	// GetOrder returns one order in full for the manager screens.
 	// Access: Authenticated (creator or manager)
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
+	// AdjustOrder changes a member's unordered items on their behalf. Works after the deadline.
+	// Bound by the spec's max quantity, not by the per-person limit. Creates the order if the
+	// member has none.
+	// Access: Authenticated (creator or manager)
+	AdjustOrder(context.Context, *connect.Request[v1.AdjustOrderRequest]) (*connect.Response[v1.AdjustOrderResponse], error)
+	// SetOrderPickup sets a member's pickup details on their behalf, or gives them an
+	// individual convenience-store link.
+	// Access: Authenticated (creator or manager)
+	SetOrderPickup(context.Context, *connect.Request[v1.SetOrderPickupRequest]) (*connect.Response[v1.SetOrderPickupResponse], error)
+	// AddOrderAdjustment adds a per-order extra charge or discount.
+	// Access: Authenticated (creator or manager)
+	AddOrderAdjustment(context.Context, *connect.Request[v1.AddOrderAdjustmentRequest]) (*connect.Response[v1.AddOrderAdjustmentResponse], error)
+	// UpdateOrderAdjustment edits an adjustment.
+	// Access: Authenticated (creator or manager)
+	UpdateOrderAdjustment(context.Context, *connect.Request[v1.UpdateOrderAdjustmentRequest]) (*connect.Response[v1.UpdateOrderAdjustmentResponse], error)
+	// DeleteOrderAdjustment removes an adjustment.
+	// Access: Authenticated (creator or manager)
+	DeleteOrderAdjustment(context.Context, *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error)
+	// AddOrderPayment records a payment on the member's behalf, already confirmed.
+	// A negative amount records a refund.
+	// Access: Authenticated (creator or manager)
+	AddOrderPayment(context.Context, *connect.Request[v1.AddOrderPaymentRequest]) (*connect.Response[v1.AddOrderPaymentResponse], error)
+	// ConfirmPayment confirms one payment record.
+	// Access: Authenticated (creator or manager)
+	ConfirmPayment(context.Context, *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error)
+	// RejectPayment rejects one payment record, with an optional reason.
+	// Access: Authenticated (creator or manager)
+	RejectPayment(context.Context, *connect.Request[v1.RejectPaymentRequest]) (*connect.Response[v1.RejectPaymentResponse], error)
 	// GetSpecSummary returns, for every spec, the quantity in each item status.
 	// Access: Authenticated (creator or manager)
 	GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error)
@@ -485,6 +537,54 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("GetOrder")),
 			connect.WithClientOptions(opts...),
 		),
+		adjustOrder: connect.NewClient[v1.AdjustOrderRequest, v1.AdjustOrderResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAdjustOrderProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AdjustOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		setOrderPickup: connect.NewClient[v1.SetOrderPickupRequest, v1.SetOrderPickupResponse](
+			httpClient,
+			baseURL+GroupBuyServiceSetOrderPickupProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("SetOrderPickup")),
+			connect.WithClientOptions(opts...),
+		),
+		addOrderAdjustment: connect.NewClient[v1.AddOrderAdjustmentRequest, v1.AddOrderAdjustmentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddOrderAdjustmentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddOrderAdjustment")),
+			connect.WithClientOptions(opts...),
+		),
+		updateOrderAdjustment: connect.NewClient[v1.UpdateOrderAdjustmentRequest, v1.UpdateOrderAdjustmentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateOrderAdjustmentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateOrderAdjustment")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteOrderAdjustment: connect.NewClient[v1.DeleteOrderAdjustmentRequest, v1.DeleteOrderAdjustmentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteOrderAdjustmentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteOrderAdjustment")),
+			connect.WithClientOptions(opts...),
+		),
+		addOrderPayment: connect.NewClient[v1.AddOrderPaymentRequest, v1.AddOrderPaymentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddOrderPaymentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddOrderPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmPayment: connect.NewClient[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceConfirmPaymentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ConfirmPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		rejectPayment: connect.NewClient[v1.RejectPaymentRequest, v1.RejectPaymentResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRejectPaymentProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RejectPayment")),
+			connect.WithClientOptions(opts...),
+		),
 		getSpecSummary: connect.NewClient[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse](
 			httpClient,
 			baseURL+GroupBuyServiceGetSpecSummaryProcedure,
@@ -601,6 +701,14 @@ type groupBuyServiceClient struct {
 	deleteMyPayment            *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
 	listGroupBuyOrders         *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
 	getOrder                   *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
+	adjustOrder                *connect.Client[v1.AdjustOrderRequest, v1.AdjustOrderResponse]
+	setOrderPickup             *connect.Client[v1.SetOrderPickupRequest, v1.SetOrderPickupResponse]
+	addOrderAdjustment         *connect.Client[v1.AddOrderAdjustmentRequest, v1.AddOrderAdjustmentResponse]
+	updateOrderAdjustment      *connect.Client[v1.UpdateOrderAdjustmentRequest, v1.UpdateOrderAdjustmentResponse]
+	deleteOrderAdjustment      *connect.Client[v1.DeleteOrderAdjustmentRequest, v1.DeleteOrderAdjustmentResponse]
+	addOrderPayment            *connect.Client[v1.AddOrderPaymentRequest, v1.AddOrderPaymentResponse]
+	confirmPayment             *connect.Client[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse]
+	rejectPayment              *connect.Client[v1.RejectPaymentRequest, v1.RejectPaymentResponse]
 	getSpecSummary             *connect.Client[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse]
 	previewAdvance             *connect.Client[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse]
 	advanceStatus              *connect.Client[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse]
@@ -750,6 +858,46 @@ func (c *groupBuyServiceClient) ListGroupBuyOrders(ctx context.Context, req *con
 // GetOrder calls buygo.v1.GroupBuyService.GetOrder.
 func (c *groupBuyServiceClient) GetOrder(ctx context.Context, req *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
 	return c.getOrder.CallUnary(ctx, req)
+}
+
+// AdjustOrder calls buygo.v1.GroupBuyService.AdjustOrder.
+func (c *groupBuyServiceClient) AdjustOrder(ctx context.Context, req *connect.Request[v1.AdjustOrderRequest]) (*connect.Response[v1.AdjustOrderResponse], error) {
+	return c.adjustOrder.CallUnary(ctx, req)
+}
+
+// SetOrderPickup calls buygo.v1.GroupBuyService.SetOrderPickup.
+func (c *groupBuyServiceClient) SetOrderPickup(ctx context.Context, req *connect.Request[v1.SetOrderPickupRequest]) (*connect.Response[v1.SetOrderPickupResponse], error) {
+	return c.setOrderPickup.CallUnary(ctx, req)
+}
+
+// AddOrderAdjustment calls buygo.v1.GroupBuyService.AddOrderAdjustment.
+func (c *groupBuyServiceClient) AddOrderAdjustment(ctx context.Context, req *connect.Request[v1.AddOrderAdjustmentRequest]) (*connect.Response[v1.AddOrderAdjustmentResponse], error) {
+	return c.addOrderAdjustment.CallUnary(ctx, req)
+}
+
+// UpdateOrderAdjustment calls buygo.v1.GroupBuyService.UpdateOrderAdjustment.
+func (c *groupBuyServiceClient) UpdateOrderAdjustment(ctx context.Context, req *connect.Request[v1.UpdateOrderAdjustmentRequest]) (*connect.Response[v1.UpdateOrderAdjustmentResponse], error) {
+	return c.updateOrderAdjustment.CallUnary(ctx, req)
+}
+
+// DeleteOrderAdjustment calls buygo.v1.GroupBuyService.DeleteOrderAdjustment.
+func (c *groupBuyServiceClient) DeleteOrderAdjustment(ctx context.Context, req *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error) {
+	return c.deleteOrderAdjustment.CallUnary(ctx, req)
+}
+
+// AddOrderPayment calls buygo.v1.GroupBuyService.AddOrderPayment.
+func (c *groupBuyServiceClient) AddOrderPayment(ctx context.Context, req *connect.Request[v1.AddOrderPaymentRequest]) (*connect.Response[v1.AddOrderPaymentResponse], error) {
+	return c.addOrderPayment.CallUnary(ctx, req)
+}
+
+// ConfirmPayment calls buygo.v1.GroupBuyService.ConfirmPayment.
+func (c *groupBuyServiceClient) ConfirmPayment(ctx context.Context, req *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error) {
+	return c.confirmPayment.CallUnary(ctx, req)
+}
+
+// RejectPayment calls buygo.v1.GroupBuyService.RejectPayment.
+func (c *groupBuyServiceClient) RejectPayment(ctx context.Context, req *connect.Request[v1.RejectPaymentRequest]) (*connect.Response[v1.RejectPaymentResponse], error) {
+	return c.rejectPayment.CallUnary(ctx, req)
 }
 
 // GetSpecSummary calls buygo.v1.GroupBuyService.GetSpecSummary.
@@ -927,6 +1075,34 @@ type GroupBuyServiceHandler interface {
 	// GetOrder returns one order in full for the manager screens.
 	// Access: Authenticated (creator or manager)
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
+	// AdjustOrder changes a member's unordered items on their behalf. Works after the deadline.
+	// Bound by the spec's max quantity, not by the per-person limit. Creates the order if the
+	// member has none.
+	// Access: Authenticated (creator or manager)
+	AdjustOrder(context.Context, *connect.Request[v1.AdjustOrderRequest]) (*connect.Response[v1.AdjustOrderResponse], error)
+	// SetOrderPickup sets a member's pickup details on their behalf, or gives them an
+	// individual convenience-store link.
+	// Access: Authenticated (creator or manager)
+	SetOrderPickup(context.Context, *connect.Request[v1.SetOrderPickupRequest]) (*connect.Response[v1.SetOrderPickupResponse], error)
+	// AddOrderAdjustment adds a per-order extra charge or discount.
+	// Access: Authenticated (creator or manager)
+	AddOrderAdjustment(context.Context, *connect.Request[v1.AddOrderAdjustmentRequest]) (*connect.Response[v1.AddOrderAdjustmentResponse], error)
+	// UpdateOrderAdjustment edits an adjustment.
+	// Access: Authenticated (creator or manager)
+	UpdateOrderAdjustment(context.Context, *connect.Request[v1.UpdateOrderAdjustmentRequest]) (*connect.Response[v1.UpdateOrderAdjustmentResponse], error)
+	// DeleteOrderAdjustment removes an adjustment.
+	// Access: Authenticated (creator or manager)
+	DeleteOrderAdjustment(context.Context, *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error)
+	// AddOrderPayment records a payment on the member's behalf, already confirmed.
+	// A negative amount records a refund.
+	// Access: Authenticated (creator or manager)
+	AddOrderPayment(context.Context, *connect.Request[v1.AddOrderPaymentRequest]) (*connect.Response[v1.AddOrderPaymentResponse], error)
+	// ConfirmPayment confirms one payment record.
+	// Access: Authenticated (creator or manager)
+	ConfirmPayment(context.Context, *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error)
+	// RejectPayment rejects one payment record, with an optional reason.
+	// Access: Authenticated (creator or manager)
+	RejectPayment(context.Context, *connect.Request[v1.RejectPaymentRequest]) (*connect.Response[v1.RejectPaymentResponse], error)
 	// GetSpecSummary returns, for every spec, the quantity in each item status.
 	// Access: Authenticated (creator or manager)
 	GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error)
@@ -1145,6 +1321,54 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("GetOrder")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceAdjustOrderHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAdjustOrderProcedure,
+		svc.AdjustOrder,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AdjustOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceSetOrderPickupHandler := connect.NewUnaryHandler(
+		GroupBuyServiceSetOrderPickupProcedure,
+		svc.SetOrderPickup,
+		connect.WithSchema(groupBuyServiceMethods.ByName("SetOrderPickup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAddOrderAdjustmentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddOrderAdjustmentProcedure,
+		svc.AddOrderAdjustment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddOrderAdjustment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceUpdateOrderAdjustmentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateOrderAdjustmentProcedure,
+		svc.UpdateOrderAdjustment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateOrderAdjustment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteOrderAdjustmentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteOrderAdjustmentProcedure,
+		svc.DeleteOrderAdjustment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteOrderAdjustment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAddOrderPaymentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddOrderPaymentProcedure,
+		svc.AddOrderPayment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddOrderPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceConfirmPaymentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceConfirmPaymentProcedure,
+		svc.ConfirmPayment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ConfirmPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceRejectPaymentHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRejectPaymentProcedure,
+		svc.RejectPayment,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RejectPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceGetSpecSummaryHandler := connect.NewUnaryHandler(
 		GroupBuyServiceGetSpecSummaryProcedure,
 		svc.GetSpecSummary,
@@ -1285,6 +1509,22 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceListGroupBuyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetOrderProcedure:
 			groupBuyServiceGetOrderHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAdjustOrderProcedure:
+			groupBuyServiceAdjustOrderHandler.ServeHTTP(w, r)
+		case GroupBuyServiceSetOrderPickupProcedure:
+			groupBuyServiceSetOrderPickupHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddOrderAdjustmentProcedure:
+			groupBuyServiceAddOrderAdjustmentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateOrderAdjustmentProcedure:
+			groupBuyServiceUpdateOrderAdjustmentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteOrderAdjustmentProcedure:
+			groupBuyServiceDeleteOrderAdjustmentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddOrderPaymentProcedure:
+			groupBuyServiceAddOrderPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceConfirmPaymentProcedure:
+			groupBuyServiceConfirmPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRejectPaymentProcedure:
+			groupBuyServiceRejectPaymentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetSpecSummaryProcedure:
 			groupBuyServiceGetSpecSummaryHandler.ServeHTTP(w, r)
 		case GroupBuyServicePreviewAdvanceProcedure:
@@ -1428,6 +1668,38 @@ func (UnimplementedGroupBuyServiceHandler) ListGroupBuyOrders(context.Context, *
 
 func (UnimplementedGroupBuyServiceHandler) GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetOrder is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AdjustOrder(context.Context, *connect.Request[v1.AdjustOrderRequest]) (*connect.Response[v1.AdjustOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AdjustOrder is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) SetOrderPickup(context.Context, *connect.Request[v1.SetOrderPickupRequest]) (*connect.Response[v1.SetOrderPickupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.SetOrderPickup is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddOrderAdjustment(context.Context, *connect.Request[v1.AddOrderAdjustmentRequest]) (*connect.Response[v1.AddOrderAdjustmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddOrderAdjustment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateOrderAdjustment(context.Context, *connect.Request[v1.UpdateOrderAdjustmentRequest]) (*connect.Response[v1.UpdateOrderAdjustmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateOrderAdjustment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteOrderAdjustment(context.Context, *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteOrderAdjustment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddOrderPayment(context.Context, *connect.Request[v1.AddOrderPaymentRequest]) (*connect.Response[v1.AddOrderPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddOrderPayment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ConfirmPayment(context.Context, *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ConfirmPayment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RejectPayment(context.Context, *connect.Request[v1.RejectPaymentRequest]) (*connect.Response[v1.RejectPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RejectPayment is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) GetSpecSummary(context.Context, *connect.Request[v1.GetSpecSummaryRequest]) (*connect.Response[v1.GetSpecSummaryResponse], error) {

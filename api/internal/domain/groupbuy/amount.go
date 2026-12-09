@@ -33,8 +33,8 @@ type OrderTotals struct {
 	// items (A-2, PR-13): the spec's own price, else the product's.
 	ItemsAtOriginal decimal.Decimal
 	ShippingFee     int64
-	// Σ the order's confirmed cost shares and Σ its adjustments. Their
-	// tables arrive in stage 4; until then both are 0.
+	// Σ the order's confirmed cost shares (0 until 4-6 fills them) and Σ
+	// its adjustments.
 	CostShares  int64
 	Adjustments int64
 	// Σ confirmed payment records (refunds included) and Σ pending ones.
@@ -103,5 +103,8 @@ func (g *GroupBuy) OrderTotals(o *Order) (OrderTotals, error) {
 		t.ItemsAtOriginal = t.ItemsAtOriginal.Add(original.Mul(decimal.NewFromInt(int64(it.Quantity))))
 	}
 	t.Confirmed, t.Pending = payment.Totals(o.Payments)
+	for _, a := range o.Adjustments {
+		t.Adjustments += a.Amount
+	}
 	return t, nil
 }
