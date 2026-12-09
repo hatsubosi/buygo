@@ -122,16 +122,17 @@ const (
 // confirmed_at = PaidAt and confirmed_by = ConfirmedBy, or RecordedBy when
 // that is empty; a rejected one gets RejectReason.
 type Payment struct {
-	ID           string
-	OrderID      string
-	Status       string
-	Method       string
-	AccountLast5 string
-	Amount       int64
-	PaidAt       time.Time
-	RecordedBy   string
-	ConfirmedBy  string
-	RejectReason string
+	ID             string
+	OrderID        string
+	RegistrationID string // set instead of OrderID for a registration's payment
+	Status         string
+	Method         string
+	AccountLast5   string
+	Amount         int64
+	PaidAt         time.Time
+	RecordedBy     string
+	ConfirmedBy    string
+	RejectReason   string
 }
 
 // InsertPayment writes the payment row.
@@ -146,8 +147,14 @@ func InsertPayment(t testing.TB, db *gorm.DB, p Payment) {
 	if p.PaidAt.IsZero() {
 		p.PaidAt = DefaultTime
 	}
-	var last5, rejectReason, confirmedBy any
+	var last5, rejectReason, confirmedBy, orderID, registrationID any
 	var confirmedAt any
+	if p.OrderID != "" {
+		orderID = p.OrderID
+	}
+	if p.RegistrationID != "" {
+		registrationID = p.RegistrationID
+	}
 	if p.AccountLast5 != "" {
 		last5 = p.AccountLast5
 	}
@@ -165,10 +172,10 @@ func InsertPayment(t testing.TB, db *gorm.DB, p Payment) {
 		}
 	}
 	err := db.Exec(
-		`INSERT INTO payments (id, order_id, method, account_last5, amount, paid_at, status, reject_reason,
+		`INSERT INTO payments (id, order_id, registration_id, method, account_last5, amount, paid_at, status, reject_reason,
 			confirmed_at, confirmed_by, recorded_by, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.OrderID, p.Method, last5, p.Amount, p.PaidAt, p.Status, rejectReason,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, orderID, registrationID, p.Method, last5, p.Amount, p.PaidAt, p.Status, rejectReason,
 		confirmedAt, confirmedBy, p.RecordedBy, p.PaidAt,
 	).Error
 	if err != nil {

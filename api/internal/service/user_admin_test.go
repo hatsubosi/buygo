@@ -235,8 +235,10 @@ func TestRule_SA01_ListAndSearchUsers(t *testing.T) {
 	gbRepo := postgres.NewGroupBuyRepository(e.db)
 	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb-a"), Title: "A", Status: groupbuy.GroupBuyStatusActive, CreatorID: alice.ID, CreatedAt: userT0}))
 	require.NoError(t, gbRepo.Create(context.Background(), &groupbuy.GroupBuy{ExchangeRate: dec("0.23"), SourceCurrency: "JPY", ID: fixtures.ID("gb-b"), Title: "B", Status: groupbuy.GroupBuyStatusActive, CreatorID: bob.ID, ManagerIDs: []string{alice.ID}, CreatedAt: userT0}))
-	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, 'EA', ?), (?, 'EC', ?)`, fixtures.ID("ev-a"), alice.ID, fixtures.ID("ev-c"), carol.ID).Error)
-	require.NoError(t, e.db.Exec(`INSERT INTO event_managers (event_id, user_id) VALUES (?, ?), (?, ?)`, fixtures.ID("ev-c"), alice.ID, fixtures.ID("ev-c"), carol.ID).Error)
+	fixtures.Event(t, e.db, "ev-a", alice.ID)
+	evC := fixtures.Event(t, e.db, "ev-c", carol.ID)
+	fixtures.EventManager(t, e.db, evC, alice.ID)
+	fixtures.EventManager(t, e.db, evC, carol.ID)
 
 	names := func(us []*user.AdminUser) []string {
 		out := []string{}

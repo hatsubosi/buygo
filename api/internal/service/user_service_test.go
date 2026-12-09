@@ -135,8 +135,7 @@ func TestRule_TK04_OnlyManagersCanCreateTokens(t *testing.T) {
 	// Manager of someone else's event.
 	manager := fixtures.User(t, e.db, "manager-1", user.RoleUser)
 	host := fixtures.User(t, e.db, "host-1", user.RoleOrganizer)
-	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, fixtures.ID("ev"), "E", host.ID).Error)
-	require.NoError(t, e.db.Exec(`INSERT INTO event_managers (event_id, user_id) VALUES (?, ?)`, fixtures.ID("ev"), manager.ID).Error)
+	fixtures.EventManager(t, e.db, fixtures.Event(t, e.db, "ev", host.ID), manager.ID)
 	require.NoError(t, create(manager))
 
 	_, _, err = e.svc.CreateAccessToken(context.Background(), "t", expires)
@@ -212,9 +211,8 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	gb, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "GB", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
 	fixtures.GroupBuyManager(t, e.db, gb.GroupBuy.ID, gbManager.ID)
-	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, fixtures.ID("ev-1"), "E1", evCreator.ID).Error)
-	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, fixtures.ID("ev-2"), "E2", host.ID).Error)
-	require.NoError(t, e.db.Exec(`INSERT INTO event_managers (event_id, user_id) VALUES (?, ?)`, fixtures.ID("ev-2"), evManager.ID).Error)
+	fixtures.Event(t, e.db, "ev-1", evCreator.ID)
+	fixtures.EventManager(t, e.db, fixtures.Event(t, e.db, "ev-2", host.ID), evManager.ID)
 
 	creator.Role, evCreator.Role = user.RoleUser, user.RoleUser
 	require.NoError(t, e.users.Update(context.Background(), creator))

@@ -67,15 +67,20 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		ID: testid.ID("pay-1"), OrderID: &order.ID, Method: "transfer", AccountLast5: ptr("12345"), Amount: 138, PaidAt: later,
 		Status: "rejected", RejectReason: ptr("wrong amount"), RecordedBy: user.ID, CreatedAt: at,
 	}
+	deadline := at
 	event := &model.Event{
-		ID: testid.ID("e-1"), Title: "Workshop", Description: "d", CoverImage: "https://example.com/e.png", Status: 2,
-		StartTime: at, EndTime: later, RegistrationDeadline: at, Location: "Taipei", CreatorID: user.ID,
-		PaymentMethods: pq.StringArray{"cash", "transfer"}, AllowException: true,
+		ID: testid.ID("e-1"), Title: "Workshop", Description: ptr("d"), CoverImageKey: ptr("events/e.png"), Status: "open",
+		StartTime: at, EndTime: later, RegistrationDeadline: &deadline, Location: "Taipei", CreatorID: user.ID,
+		AllowModification: true, NoticeText: ptr("n"), PaymentCashEnabled: true, PaymentTransferEnabled: true,
+		TransferInstructions: ptr("bank 123"), CreatedAt: at, UpdatedAt: later,
 	}
-	eventItem := &model.EventItem{ID: testid.ID("ei-1"), EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: 1, MaxParticipants: 20, StartTime: &at, EndTime: &later, AllowMultiple: true}
-	discount := &model.DiscountRule{ID: testid.ID("d-1"), EventID: event.ID, MinQuantity: 2, MinDistinctItems: 1, DiscountAmount: 100}
-	registration := &model.Registration{ID: testid.ID("r-1"), EventID: event.ID, UserID: user.ID, Status: 1, PaymentStatus: 2, ContactInfo: "c", Notes: "n", TotalAmount: 900, DiscountApplied: 100}
-	registrationItem := &model.RegistrationItem{ID: testid.ID("ri-1"), RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2}
+	eventItem := &model.EventItem{ID: testid.ID("ei-1"), EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: ptr(int32(1)), MaxParticipants: ptr(int32(20)), StartTime: &at, EndTime: &later, AllowMultiple: true, SortOrder: 3}
+	discount := &model.EventDiscount{ID: testid.ID("d-1"), EventID: event.ID, MinDistinctItems: 2, DiscountAmount: 100}
+	registration := &model.Registration{
+		ID: testid.ID("r-1"), EventID: event.ID, UserID: user.ID, ContactPlatform: "line", ContactHandle: "@c", Note: ptr("n"),
+		DiscountAmount: 100, NoticeAgreedAt: &at, CheckinCode: "abcdefghijklmnopqrstuv", CreatedAt: at, UpdatedAt: later,
+	}
+	registrationItem := &model.RegistrationItem{RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2, UnitPrice: 500, AttendedQuantity: 1, AttendedAt: &later, AttendedBy: &user.ID}
 	rateTemplate := &model.RateRoundingTemplate{ID: testid.ID("rt-1"), Name: "JPY", SourceCurrency: "JPY", ExchangeRate: decimal.RequireFromString("0.23"), RoundingMethod: "floor", RoundingDigit: 0, CreatedAt: at}
 	specTemplate := &model.SpecTemplate{ID: testid.ID("st-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}, CreatedAt: at}
 
@@ -96,7 +101,14 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	roundTrip(t, db, eventItem, eventItem.ID)
 	roundTrip(t, db, discount, discount.ID)
 	roundTrip(t, db, registration, registration.ID)
-	roundTrip(t, db, registrationItem, registrationItem.ID)
+	got := new(model.RegistrationItem)
+	require.NoError(t, db.First(got, "registration_id = ? AND event_item_id = ?", registrationItem.RegistrationID, registrationItem.EventItemID).Error)
+	assert.Equal(t, registrationItem.Quantity, got.Quantity)
+	assert.Equal(t, registrationItem.UnitPrice, got.UnitPrice)
+	assert.Equal(t, registrationItem.AttendedQuantity, got.AttendedQuantity)
+	assert.Equal(t, *registrationItem.AttendedBy, *got.AttendedBy)
+	require.NotNil(t, got.AttendedAt)
+	assert.True(t, registrationItem.AttendedAt.Equal(*got.AttendedAt))
 	roundTrip(t, db, rateTemplate, rateTemplate.ID)
 	roundTrip(t, db, specTemplate, specTemplate.ID)
 

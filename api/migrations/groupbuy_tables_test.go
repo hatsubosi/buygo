@@ -87,7 +87,7 @@ func TestMigrations_GroupBuyConstraints(t *testing.T) {
 	mustExec(t, db, `INSERT INTO users (id, display_name) VALUES (?, 'A'), (?, 'B')`, u1, u2)
 	mustExec(t, db, `INSERT INTO group_buys (id, creator_id, title, source_currency, exchange_rate)
 		VALUES (?, ?, 'Snacks', 'JPY', 0.23)`, gb, u1)
-	mustExec(t, db, `INSERT INTO events (id, creator_id) VALUES (?, ?)`, ev, u1)
+	mustExec(t, db, `INSERT INTO events (id, creator_id, title, start_time, end_time) VALUES (?, ?, 'E', now(), now())`, ev, u1)
 
 	var status, method string
 	var digit int

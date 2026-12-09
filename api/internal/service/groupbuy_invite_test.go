@@ -225,8 +225,7 @@ func TestRule_AZ01_ForeignIdsRejected(t *testing.T) {
 	assert.Nil(t, e.row(t, inviteB.ID).RevokedAt)
 
 	// An event invite is not a group buy invite.
-	ev := fixtures.ID("event")
-	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, ev, "E", e.org.ID).Error)
+	ev := fixtures.Event(t, e.db, "event", e.org.ID)
 	evInvite := fixtures.ID("event-invite")
 	require.NoError(t, e.db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`, evInvite, auth.HashSecret("ev"), ev, e.org.ID, gbStart.Add(inviteDay), gbStart).Error)
@@ -395,8 +394,7 @@ func TestAcceptManagerInvite_OnlyOneOfTwoSimultaneousCallsWins(t *testing.T) {
 // creates yet, and returns its token.
 func (e *invEnv) insertEventInvite(t *testing.T, title string) string {
 	t.Helper()
-	ev := fixtures.ID("event-" + title)
-	require.NoError(t, e.db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, ?, ?)`, ev, title, e.org.ID).Error)
+	ev := fixtures.Event(t, e.db, "event-"+title, e.org.ID, fixtures.EventRow{Title: title})
 	token := "event-token-" + title
 	require.NoError(t, e.db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`, fixtures.ID("inv-"+title), auth.HashSecret(token), ev, e.org.ID, e.clk.Now().Add(inviteDay), e.clk.Now()).Error)

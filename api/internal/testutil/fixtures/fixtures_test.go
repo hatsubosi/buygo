@@ -163,3 +163,70 @@ func TestPayment_InsertsInTheGivenStatus(t *testing.T) {
 	assert.Equal(t, "rejected", r.Status)
 	assert.NotNil(t, r.RejectReason)
 }
+
+func TestEvent_InsertsTheEventItsItemsAndARegistration(t *testing.T) {
+	db := pgtest.New(t)
+	host := fixtures.User(t, db, "host-1", user.RoleOrganizer)
+	guest := fixtures.User(t, db, "guest-1", user.RoleUser)
+
+	ev := fixtures.Event(t, db, "ev-1", host.ID)
+	closed := fixtures.Event(t, db, "ev-2", host.ID, fixtures.EventRow{Title: "Closed one", Status: "closed"})
+	assert.Equal(t, fixtures.ID("ev-1"), ev)
+	fixtures.EventManager(t, db, ev, guest.ID)
+
+	type eventRow struct {
+		Title             string
+		Status            string
+		AllowModification bool
+		CreatedAt         time.Time
+		Managers          int
+	}
+	get := func(id string) eventRow {
+		var r eventRow
+		require.NoError(t, db.Raw(`SELECT title, status, allow_modification, created_at,
+			(SELECT count(*) FROM event_managers WHERE event_id = events.id) AS managers FROM events WHERE id = ?`, id).Scan(&r).Error)
+		return r
+	}
+	r := get(ev)
+	assert.Equal(t, "Event ev-1", r.Title)
+	assert.Equal(t, "open", r.Status)
+	assert.True(t, r.AllowModification)
+	assert.False(t, r.CreatedAt.IsZero())
+	assert.Equal(t, 1, r.Managers)
+	r = get(closed)
+	assert.Equal(t, "Closed one", r.Title)
+	assert.Equal(t, "closed", r.Status)
+
+	item := fixtures.EventItem(t, db, "item-1", ev, 500)
+	reg := fixtures.Registration(t, db, "reg-1", ev, guest.ID)
+	fixtures.RegistrationItem(t, db, reg, item, 2, 500)
+	pay := fixtures.RegistrationPayment(t, db, "pay-1", reg, fixtures.PaymentRow{
+		OrderID: "ignored", Status: orderrow.PaymentConfirmed, Amount: 1000, RecordedBy: guest.ID,
+	})
+	assert.Equal(t, fixtures.ID("pay-1"), pay)
+
+	var price int64
+	require.NoError(t, db.Raw(`SELECT price FROM event_items WHERE id = ? AND event_id = ?`, item, ev).Scan(&price).Error)
+	assert.Equal(t, int64(500), price)
+	var code string
+	require.NoError(t, db.Raw(`SELECT checkin_code FROM registrations WHERE id = ? AND event_id = ? AND user_id = ?`, reg, ev, guest.ID).Scan(&code).Error)
+	assert.GreaterOrEqual(t, len(code), 22)
+	var qty int
+	var unit, attended int64
+	require.NoError(t, db.Raw(`SELECT quantity FROM registration_items WHERE registration_id = ? AND event_item_id = ?`, reg, item).Scan(&qty).Error)
+	require.NoError(t, db.Raw(`SELECT unit_price FROM registration_items WHERE registration_id = ?`, reg).Scan(&unit).Error)
+	require.NoError(t, db.Raw(`SELECT attended_quantity FROM registration_items WHERE registration_id = ?`, reg).Scan(&attended).Error)
+	assert.Equal(t, 2, qty)
+	assert.Equal(t, int64(500), unit)
+	assert.Zero(t, attended)
+	var payRegistration *string
+	var payOrder *string
+	var payAmount int64
+	require.NoError(t, db.Raw(`SELECT registration_id FROM payments WHERE id = ?`, pay).Scan(&payRegistration).Error)
+	require.NoError(t, db.Raw(`SELECT order_id FROM payments WHERE id = ?`, pay).Scan(&payOrder).Error)
+	require.NoError(t, db.Raw(`SELECT amount FROM payments WHERE id = ?`, pay).Scan(&payAmount).Error)
+	require.NotNil(t, payRegistration)
+	assert.Equal(t, reg, *payRegistration)
+	assert.Nil(t, payOrder)
+	assert.Equal(t, int64(1000), payAmount)
+}

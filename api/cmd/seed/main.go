@@ -21,7 +21,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
-	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
@@ -175,8 +174,7 @@ func seedUsers(ctx context.Context, database *gorm.DB, origin string, stdout io.
 	return out, nil
 }
 
-// seedEvents keeps the one demo event, written straight to the tables until
-// stage 5 replaces the legacy event code. organizer is the ID of a user made
+// seedEvents keeps the one demo event, written straight to the tables. organizer is the ID of a user made
 // by seedUsers.
 func seedEvents(database *gorm.DB, organizer string, stdout io.Writer) error {
 	// ── Events ───────────────────────────────────────────────
@@ -184,28 +182,30 @@ func seedEvents(database *gorm.DB, organizer string, stdout io.Writer) error {
 	eventEnd := time.Now().Add(10 * 24 * time.Hour)
 	regDeadline := time.Now().Add(5 * 24 * time.Hour)
 
+	description := "春季員工聚餐，請大家準時出席！套餐選項請提早確認。"
+	minFull, maxFull, minVeg, maxVeg := int32(5), int32(30), int32(1), int32(10)
 	var existingEvent model.Event
 	if database.Where("id = ?", seedID("ev-1")).First(&existingEvent).Error != nil {
 		event := model.Event{
 			ID:                   seedID("ev-1"),
 			Title:                "歡迎聚餐 2026 春季",
-			Description:          "春季員工聚餐，請大家準時出席！套餐選項請提早確認。",
+			Description:          &description,
 			StartTime:            eventStart,
 			EndTime:              eventEnd,
-			RegistrationDeadline: regDeadline,
+			RegistrationDeadline: &regDeadline,
 			Location:             "台北市信義區 ATT 4 Fun B1 餐廳",
-			Status:               1, // Open
+			Status:               "open",
 			CreatorID:            organizer,
-			PaymentMethods:       pq.StringArray{"bank_transfer", "line_pay"},
-			AllowException:       true,
+			AllowModification:    true,
+			PaymentCashEnabled:   true,
 			Items: []*model.EventItem{
 				{
 					ID:              seedID("ei-1-1"),
 					EventID:         seedID("ev-1"),
 					Name:            "全餐（主食 + 甜點 + 飲料）",
 					Price:           880,
-					MinParticipants: 5,
-					MaxParticipants: 30,
+					MinParticipants: &minFull,
+					MaxParticipants: &maxFull,
 					AllowMultiple:   false,
 				},
 				{
@@ -213,18 +213,17 @@ func seedEvents(database *gorm.DB, organizer string, stdout io.Writer) error {
 					EventID:         seedID("ev-1"),
 					Name:            "素食套餐",
 					Price:           820,
-					MinParticipants: 1,
-					MaxParticipants: 10,
+					MinParticipants: &minVeg,
+					MaxParticipants: &maxVeg,
 					AllowMultiple:   false,
 				},
 			},
-			Discounts: []*model.DiscountRule{
+			Discounts: []*model.EventDiscount{
 				{
-					ID:               uuid.New().String(),
+					ID:               seedID("ed-1-1"),
 					EventID:          seedID("ev-1"),
-					MinQuantity:      10,
-					MinDistinctItems: 0,
-					DiscountAmount:   500,
+					MinDistinctItems: 2,
+					DiscountAmount:   50,
 				},
 			},
 		}

@@ -272,10 +272,8 @@ func TestRule_AZ01_ForeignIdsRejected_ManagerPayments(t *testing.T) {
 	assert.Equal(t, int64(1), n, "nothing recorded on B")
 
 	// A registration's payment record, and IDs that do not exist.
-	regID, regPay := fixtures.ID("reg-1"), fixtures.ID("reg-pay-1")
-	require.NoError(t, sh.db.Exec(`INSERT INTO registrations (id) VALUES (?)`, regID).Error)
-	require.NoError(t, sh.db.Exec(`INSERT INTO payments (id, registration_id, method, amount, paid_at, status, recorded_by, created_at)
-		VALUES (?, ?, 'cash', 25, ?, 'pending', ?, ?)`, regPay, regID, orderT0, sh.org.ID, orderT0).Error)
+	regID := fixtures.Registration(t, sh.db, "reg-1", fixtures.Event(t, sh.db, "reg-event", sh.org.ID), sh.org.ID)
+	regPay := fixtures.RegistrationPayment(t, sh.db, "reg-pay-1", regID, fixtures.PaymentRow{Amount: 25, PaidAt: orderT0, RecordedBy: sh.org.ID})
 	for _, c := range calls(fixtures.ID("no-order"), regPay) {
 		assert.ErrorIs(t, c.run(sh.orgCtx), domainerr.ErrNotFound, c.name)
 	}

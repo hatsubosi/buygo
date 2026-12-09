@@ -2,33 +2,38 @@ package model
 
 import (
 	"time"
-
-	"github.com/lib/pq"
 )
 
+// Event is a row of events, in the shape of docs/wayfinder/impl/schema.sql.
 type Event struct {
-	ID                   string `gorm:"primaryKey"`
-	Title                string
-	Description          string
-	CoverImage           string `gorm:"column:cover_image_url"`
-	Status               int
-	StartTime            time.Time
-	EndTime              time.Time
-	RegistrationDeadline time.Time
-	Location             string
-	CreatorID            string
-	Creator              *User           `gorm:"foreignKey:CreatorID"`
-	Managers             []*User         `gorm:"many2many:event_managers;"`
-	PaymentMethods       pq.StringArray  `gorm:"type:text[]"`
-	Items                []*EventItem    `gorm:"foreignKey:EventID"`
-	Discounts            []*DiscountRule `gorm:"foreignKey:EventID"`
-	AllowException       bool            `gorm:"column:allow_modification"`
+	ID                     string `gorm:"primaryKey"`
+	CreatorID              string
+	Creator                *User `gorm:"foreignKey:CreatorID"`
+	Title                  string
+	Description            *string
+	CoverImageKey          *string
+	Status                 string
+	StartTime              time.Time
+	EndTime                time.Time
+	Location               string
+	RegistrationDeadline   *time.Time
+	AllowModification      bool
+	NoticeText             *string
+	PaymentCashEnabled     bool
+	PaymentTransferEnabled bool
+	TransferInstructions   *string
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	Managers               []*User          `gorm:"many2many:event_managers;"`
+	Items                  []*EventItem     `gorm:"foreignKey:EventID"`
+	Discounts              []*EventDiscount `gorm:"foreignKey:EventID"`
 }
 
-type DiscountRule struct {
+// EventDiscount is a row of event_discounts: pick at least MinDistinctItems
+// different items and the registration gets DiscountAmount off.
+type EventDiscount struct {
 	ID               string `gorm:"primaryKey"`
 	EventID          string
-	MinQuantity      int32
 	MinDistinctItems int32
 	DiscountAmount   int64
 }
@@ -38,30 +43,38 @@ type EventItem struct {
 	EventID         string
 	Name            string
 	Price           int64
-	MinParticipants int32
-	MaxParticipants int32
 	StartTime       *time.Time
 	EndTime         *time.Time
-	AllowMultiple   bool `gorm:"column:allow_multiple"`
+	MinParticipants *int32
+	MaxParticipants *int32
+	AllowMultiple   bool
+	SortOrder       int32
 }
 
 type Registration struct {
 	ID              string `gorm:"primaryKey"`
 	EventID         string
 	UserID          string
-	Status          int
-	PaymentStatus   int
-	ContactInfo     string
-	Notes           string
-	TotalAmount     int64
-	DiscountApplied int64
-	SelectedItems   []*RegistrationItem `gorm:"foreignKey:RegistrationID"`
+	ContactPlatform string
+	ContactHandle   string
+	Note            *string
+	DiscountAmount  int64
+	NoticeAgreedAt  *time.Time
+	CheckinCode     string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Items           []*RegistrationItem `gorm:"foreignKey:RegistrationID"`
 	User            *User               `gorm:"foreignKey:UserID"`
 }
 
+// RegistrationItem is a row of registration_items; its key is the pair
+// (registration, event item).
 type RegistrationItem struct {
-	ID             string `gorm:"primaryKey"` // Need ID for DB even if not in Domain explicitly? Domain uses value object style?
-	RegistrationID string
-	EventItemID    string
-	Quantity       int
+	RegistrationID   string `gorm:"primaryKey"`
+	EventItemID      string `gorm:"primaryKey"`
+	Quantity         int32
+	UnitPrice        int64
+	AttendedQuantity int32
+	AttendedAt       *time.Time
+	AttendedBy       *string
 }

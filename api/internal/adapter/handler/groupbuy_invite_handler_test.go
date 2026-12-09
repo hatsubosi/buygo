@@ -143,7 +143,7 @@ func TestGetManagerInviteHandler_CodesAndShape(t *testing.T) {
 	assert.Equal(t, owner.ID, resp.Msg.Inviter.Id)
 	assert.Equal(t, owner.DisplayName, resp.Msg.Inviter.DisplayName)
 
-	require.NoError(t, db.Exec(`INSERT INTO events (id, title, creator_id) VALUES (?, '聚餐', ?)`, fixtures.ID("ev"), owner.ID).Error)
+	fixtures.Event(t, db, "ev", owner.ID, fixtures.EventRow{Title: "聚餐"})
 	require.NoError(t, db.Exec(`INSERT INTO manager_invites (id, token_hash, event_id, created_by, expires_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`, fixtures.ID("ev-inv"), auth.HashSecret("event-token"), fixtures.ID("ev"), owner.ID, handlerT0.Add(time.Hour), handlerT0).Error)
 	resp, err = get(plainCtx, "event-token")

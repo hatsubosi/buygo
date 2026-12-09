@@ -219,10 +219,8 @@ func TestRule_AZ01_ForeignIdsRejected_MyPayments(t *testing.T) {
 	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 
 	// A registration's payment record through the group-buy RPCs.
-	regID, payID := fixtures.ID("reg-1"), fixtures.ID("reg-pay-1")
-	require.NoError(t, sh.db.Exec(`INSERT INTO registrations (id) VALUES (?)`, regID).Error)
-	require.NoError(t, sh.db.Exec(`INSERT INTO payments (id, registration_id, method, amount, paid_at, status, recorded_by, created_at)
-		VALUES (?, ?, 'cash', 10, ?, 'pending', ?, ?)`, payID, regID, orderT0, o.UserID, orderT0).Error)
+	regID := fixtures.Registration(t, sh.db, "reg-1", fixtures.Event(t, sh.db, "reg-event", o.UserID), o.UserID)
+	payID := fixtures.RegistrationPayment(t, sh.db, "reg-pay-1", regID, fixtures.PaymentRow{Amount: 10, PaidAt: orderT0, RecordedBy: o.UserID})
 	_, err = sh.svc.UpdateMyPayment(ctx, payID, cash(5))
 	assert.ErrorIs(t, err, domainerr.ErrNotFound)
 	_, err = sh.svc.DeleteMyPayment(ctx, payID)
