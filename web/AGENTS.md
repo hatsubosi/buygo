@@ -25,6 +25,9 @@ run from `web/`.
     stack on :8000 fails before testing; add `E2E_STACK_URL=http://localhost:4200`.
   - To run `manual`/`flows` against a compose stack (any port), set both `E2E_STACK_URL` and
     `E2E_DEV_URL` to its origin; a second stack beside the default one: `../deploy/README.md`「設定」.
+  - Beside an API already on :8080 (possibly built from older code): `createdb` a scratch database,
+    `go run ./cmd/migrate up` into it, run the API with `PORT=8081 BUYGO_SITE_ORIGIN=http://localhost:4201`,
+    `ng serve --port 4201 --proxy-config <copy of proxy.conf.json pointing at 8081>`, and set both E2E URLs to :4201.
   - `flows/flow-2` and `flow-3` first reset the DB by running the shell command in `E2E_SEED_RESET` from the repo
     root (e.g. `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`);
     unset, they fail. `playwright.config.ts` runs one worker so no test overlaps a reset.
