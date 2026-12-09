@@ -21,6 +21,8 @@ run from `web/`.
     on :4200, whose proxy sends `/api` and `/auth` to a `go run` API on :8080, not the stack.
     Start it with `APP_ENV=development`, `BUYGO_DEV_LOGIN=true`, `BUYGO_SITE_ORIGIN=http://localhost:4200`, and for
     `manual/1-11` throwaway `BUYGO_{DISCORD,LINE,GOOGLE}_CLIENT_{ID,SECRET}` + `BUYGO_COOKIE_KEY`.
+  - `ng serve` reloads open pages after any source edit, failing a test that is running; let
+    "Page reload sent" appear in its log before starting a run.
   - Global setup checks every project's baseURL, so `--project=manual` or `flows` without the
     stack on :8000 fails before testing; add `E2E_STACK_URL=http://localhost:4200`.
   - To run `manual`/`flows` against a compose stack (any port), set both `E2E_STACK_URL` and
@@ -34,6 +36,9 @@ run from `web/`.
 
 ## Conventions
 
+- `UiDialog` opens one dialog at a time (a second `open` throws); a second step replaces the
+  content, e.g. another dialog component through `NgComponentOutlet` with its own `UiDialogRef`
+  (see `manage/event/registrations/payment-records-dialog.ts`).
 - `UiDialog` focuses the dialog's first field after it renders, which overrides a `focus()` done in
   the content's `afterNextRender`; defer such focus with `setTimeout` (see `product-editor.ts`).
 - `api-docs` is a symlink to `../docs/api`; `angular.json` copies its `*.md` to `/docs/api/`
