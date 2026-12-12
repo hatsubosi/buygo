@@ -223,7 +223,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     this.dialog
       .open<RegistrationDialogComponent, RegistrationDialogData, Registration>(
         RegistrationDialogComponent,
-        { data },
+        { data, size: 'form', sheetOnPhone: true },
       )
       .closed.subscribe((saved) => {
         if (!saved) return;
@@ -253,7 +253,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
         void this.frame?.refresh().catch(() => undefined);
       },
     };
-    this.dialog.open(PaymentRecordsDialogComponent, { data });
+    this.dialog.open(PaymentRecordsDialogComponent, { data, size: 'form', sheetOnPhone: true });
   }
 
   protected remove(r: Registration): void {

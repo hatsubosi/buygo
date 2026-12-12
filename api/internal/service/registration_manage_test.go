@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -358,6 +359,52 @@ func TestRule_AT03_AttendanceVisibleAndFilterable(t *testing.T) {
 	}, got.Attendance, "the whole event, whatever the filters")
 }
 
+// registrationState is every registration of the event with its items
+// (quantity, attended) and payment records (status, amount), to compare
+// before and after a refused call.
+func (e *regEnv) registrationState(t *testing.T, eventID string) string {
+	t.Helper()
+	var s string
+	require.NoError(t, e.db.Raw(`
+		SELECT coalesce(string_agg(
+			r.id::text || '|' || r.user_id::text || '|' || r.discount_amount::text || '|' || r.updated_at::text ||
+			'|items:' || coalesce((SELECT string_agg(i.event_item_id::text || ':' || i.quantity::text || ':' || i.attended_quantity::text, ','
+				ORDER BY i.event_item_id) FROM registration_items i WHERE i.registration_id = r.id), '') ||
+			'|payments:' || coalesce((SELECT string_agg(p.id::text || ':' || p.status || ':' || p.amount::text, ','
+				ORDER BY p.id) FROM payments p WHERE p.registration_id = r.id), ''),
+			';' ORDER BY r.id), '')
+		FROM registrations r WHERE r.event_id = ?`, eventID).Scan(&s).Error)
+	return s
+}
+
+// foreign is an open event of another organizer, with a member's
+// registration for one seat and a pending payment record of 300 on it.
+type foreign struct {
+	evID, regID, userID, payID string
+	items                      []*event.Item
+	ownerCtx                   context.Context
+}
+
+func (e *regEnv) foreignEvent(t *testing.T) *foreign {
+	t.Helper()
+	creator := fixtures.User(t, e.db, "foreign-creator", user.RoleOrganizer)
+	v, err := e.events.CreateEvent(fixtures.AuthContext(creator), evInput())
+	require.NoError(t, err)
+	f := &foreign{evID: v.Event.ID}
+	e.putEvent(t, f.evID, lifecycle.Open, nil)
+	f.items = e.eventRow(t, f.evID).Items
+	owner, ownerCtx := e.member(t)
+	f.ownerCtx, f.userID = ownerCtx, owner.ID
+	in := e.registration(seat(f.items[0], 1))
+	in.EventID = f.evID
+	r, _, err := e.events.SaveMyRegistration(ownerCtx, in)
+	require.NoError(t, err)
+	f.regID = r.Registration.ID
+	f.payID = fixtures.RegistrationPayment(t, e.db, "foreign-pay", f.regID, fixtures.PaymentRow{Status: "pending", Method: "cash",
+		Amount: 300, PaidAt: gbStart, RecordedBy: owner.ID})
+	return f
+}
+
 // AZ-01 on the manager RPCs: another event's registration is not found when
 // that event is hidden from the caller, and refused when it is visible but
 // not theirs to run.
@@ -368,25 +415,30 @@ func TestRule_AZ01_ForeignIdsRejected_ManagedRegistrations(t *testing.T) {
 	id := r.Registration.ID
 	entries := []service.AttendanceInput{attend(e.items[0].ID, 1, 0)}
 	in := service.ListRegistrationsInput{EventID: e.evID}
+	before := e.registrationState(t, e.evID)
+	// A change that would show: another seat on the second item.
+	change := e.adjust(r.Registration.UserID, seat(e.items[0], 1), seat(e.items[1], 2))
 
 	// Visible (open), not the stranger's to run.
 	_, err := e.events.ListEventRegistrations(e.strangerCtx, in)
 	assert.ErrorIs(t, err, service.ErrPermissionDenied)
-	_, err = e.events.AdjustRegistration(e.strangerCtx, e.adjust(r.Registration.UserID, seat(e.items[0], 1)))
+	_, err = e.events.AdjustRegistration(e.strangerCtx, change)
 	assert.ErrorIs(t, err, service.ErrPermissionDenied)
 	assert.ErrorIs(t, e.events.RemoveRegistration(e.strangerCtx, id), service.ErrPermissionDenied)
 	_, err = e.events.SetAttendance(e.strangerCtx, id, entries)
 	assert.ErrorIs(t, err, service.ErrPermissionDenied)
+	assert.Equal(t, before, e.registrationState(t, e.evID), "the stranger changed nothing while open")
 
 	// Hidden (draft).
 	e.putEvent(t, e.evID, lifecycle.Draft, nil)
 	_, err = e.events.ListEventRegistrations(e.strangerCtx, in)
 	assert.ErrorIs(t, err, service.ErrNotFound)
-	_, err = e.events.AdjustRegistration(e.strangerCtx, e.adjust(r.Registration.UserID, seat(e.items[0], 1)))
+	_, err = e.events.AdjustRegistration(e.strangerCtx, change)
 	assert.ErrorIs(t, err, service.ErrNotFound)
 	assert.ErrorIs(t, e.events.RemoveRegistration(e.strangerCtx, id), service.ErrNotFound)
 	_, err = e.events.SetAttendance(e.strangerCtx, id, entries)
 	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.Equal(t, before, e.registrationState(t, e.evID), "the stranger changed nothing while a draft")
 
 	// Unknown IDs, and nothing changed by any of the refusals.
 	_, err = e.events.ListEventRegistrations(e.orgCtx, service.ListRegistrationsInput{EventID: fixtures.ID("no-such-event")})
@@ -399,11 +451,50 @@ func TestRule_AZ01_ForeignIdsRejected_ManagedRegistrations(t *testing.T) {
 	assert.ErrorIs(t, err, service.ErrNotFound)
 	assert.Equal(t, 1, e.registrationCount(t, e.evID))
 	assert.Equal(t, 1, e.seats(t, e.items[0].ID))
+	assert.Equal(t, before, e.registrationState(t, e.evID), "unknown IDs changed nothing")
 
 	// An item of another event in an adjustment.
 	other := newRegEnvIn(t, e.evEnv)
+	otherBefore := other.registrationState(t, other.evID)
 	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(r.Registration.UserID, seat(other.items[0], 1)))
 	assert.ErrorIs(t, err, service.ErrNotFound)
+	_, err = e.events.AdjustRegistration(e.orgCtx, e.adjust(r.Registration.UserID, seat(e.items[0], 1), seat(other.items[1], 1)))
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.Equal(t, before, e.registrationState(t, e.evID), "the registration's items are unchanged")
+	assert.Equal(t, otherBefore, other.registrationState(t, other.evID), "the other event is unchanged")
+	assert.Zero(t, other.seats(t, other.items[0].ID))
+
+	// Event A's organizer with the registration of event B, an organizer's
+	// event of their own: hidden while a draft, visible but not theirs once open.
+	f := e.foreignEvent(t)
+	fEntries := []service.AttendanceInput{attend(f.items[0].ID, 1, 0)}
+	fChange := service.AdjustRegistrationInput{EventID: f.evID, UserID: f.userID,
+		Items: []service.RegistrationItemInput{seat(f.items[0], 1), seat(f.items[1], 2)}}
+	e.putEvent(t, e.evID, lifecycle.Open, nil)
+	e.manage(t)
+	for _, phase := range []struct {
+		status lifecycle.Status
+		want   error
+	}{{lifecycle.Draft, service.ErrNotFound}, {lifecycle.Open, service.ErrPermissionDenied}} {
+		e.putEvent(t, f.evID, phase.status, nil)
+		fBefore, aBefore := e.registrationState(t, f.evID), e.registrationState(t, e.evID)
+		for _, caller := range []struct {
+			who string
+			ctx context.Context
+		}{{"creator of A", e.orgCtx}, {"manager of A", e.mgrCtx}} {
+			who, c := caller.who, caller.ctx
+			msg := who + " while B is " + phase.status.Text()
+			assert.ErrorIs(t, e.events.RemoveRegistration(c, f.regID), phase.want, "RemoveRegistration: "+msg)
+			_, err = e.events.SetAttendance(c, f.regID, fEntries)
+			assert.ErrorIs(t, err, phase.want, "SetAttendance: "+msg)
+			_, err = e.events.AdjustRegistration(c, fChange)
+			assert.ErrorIs(t, err, phase.want, "AdjustRegistration: "+msg)
+			_, err = e.events.ListEventRegistrations(c, service.ListRegistrationsInput{EventID: f.evID})
+			assert.ErrorIs(t, err, phase.want, "ListEventRegistrations: "+msg)
+		}
+		assert.Equal(t, fBefore, e.registrationState(t, f.evID), "B's registrations, items, attendance and payments are unchanged while %s", phase.status.Text())
+		assert.Equal(t, aBefore, e.registrationState(t, e.evID), "A is unchanged while B is %s", phase.status.Text())
+	}
 }
 
 // QR-02: only the people who run the registration's event find it by its

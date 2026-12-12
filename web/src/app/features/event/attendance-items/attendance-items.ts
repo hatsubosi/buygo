@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import type { Registration } from '../../../core/api/gen/buygo/v1/event_pb';
+import { UiButton } from '../../../shared/ui/button/button';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiTag } from '../../../shared/ui/tag/tag';
 import {
@@ -35,7 +36,7 @@ import {
 @Component({
   selector: 'app-attendance-items',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiIcon, UiTag],
+  imports: [UiButton, UiIcon, UiTag],
   templateUrl: './attendance-items.html',
   styleUrl: './attendance-items.css',
 })

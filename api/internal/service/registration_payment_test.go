@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
@@ -315,6 +316,48 @@ func TestRule_AZ01_ForeignIdsRejected_RegistrationPayments(t *testing.T) {
 	require.NoError(t, e.db.Exec(`UPDATE events SET status = 'draft' WHERE id = ?`, e.evID).Error)
 	_, err = e.events.AddRegistrationPayment(e.strangerCtx, r.Registration.ID, e.regCash(5))
 	assert.ErrorIs(t, err, service.ErrNotFound)
+
+	// Another organizer's event B, with a member's registration and a pending
+	// payment record: A's organizer and A's manager run neither. B is hidden
+	// while a draft (NotFound) and visible but not theirs once open
+	// (PermissionDenied), as for group buys.
+	e.putEvent(t, e.evID, lifecycle.Open, nil)
+	f := e.foreignEvent(t)
+	type call struct {
+		name string
+		run  func(ctx context.Context) error
+	}
+	calls := []call{
+		{"ConfirmRegistrationPayment", func(ctx context.Context) error {
+			_, err := e.events.ConfirmRegistrationPayment(ctx, f.payID, 300)
+			return err
+		}},
+		{"RejectRegistrationPayment", func(ctx context.Context) error {
+			_, err := e.events.RejectRegistrationPayment(ctx, f.payID, "")
+			return err
+		}},
+		{"AddRegistrationPayment", func(ctx context.Context) error {
+			_, err := e.events.AddRegistrationPayment(ctx, f.regID, e.regCash(5))
+			return err
+		}},
+	}
+	for _, phase := range []struct {
+		status lifecycle.Status
+		want   error
+	}{{lifecycle.Draft, service.ErrNotFound}, {lifecycle.Open, service.ErrPermissionDenied}} {
+		e.putEvent(t, f.evID, phase.status, nil)
+		before := e.registrationState(t, f.evID)
+		for _, who := range []struct {
+			name string
+			ctx  context.Context
+		}{{"creator of A", e.orgCtx}, {"manager of A", e.mgrCtx}} {
+			for _, c := range calls {
+				assert.ErrorIs(t, c.run(who.ctx), phase.want, "%s by the %s while B is %s", c.name, who.name, phase.status.Text())
+			}
+		}
+		assert.Equal(t, before, e.registrationState(t, f.evID), "B's payment status, amount and count are unchanged while %s", phase.status.Text())
+		assert.Equal(t, "pending", e.paymentStatus(t, f.payID))
+	}
 }
 
 // manage makes the env's manager a manager of its event.

@@ -40,11 +40,15 @@
   text-align: left;
   cursor: pointer;
 }
-.main:disabled,
-.step:disabled,
-.all__btn:disabled {
+.main:disabled {
   cursor: default;
-  opacity: 0.55;
+  color: var(--text-disabled);
+}
+.step:disabled {
+  border-color: transparent;
+  background: var(--line);
+  color: var(--text-disabled);
+  cursor: default;
 }
 .box {
   display: inline-flex;
@@ -77,8 +81,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-sunken);
@@ -99,7 +103,7 @@
   font-weight: 700;
 }
 .status--note {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 4px;
   border: 0;
   background: transparent;
@@ -125,14 +129,4 @@
 .status-wrap:hover .note,
 .note--open {
   display: block;
-}
-.all__btn {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
 }

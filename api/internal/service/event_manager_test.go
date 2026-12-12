@@ -21,6 +21,24 @@ func (e *evEnv) inviteHash(t *testing.T, id string) []byte {
 	return row.TokenHash
 }
 
+// eventState is the event's status, creator, managers, invites (revoked and
+// used) and the number of its items and registrations, with updated_at, to
+// compare before and after a refused call.
+func (e *evEnv) eventState(t *testing.T, id string) string {
+	t.Helper()
+	var s string
+	require.NoError(t, e.db.Raw(`
+		SELECT ev.status || '|' || ev.creator_id::text || '|' || ev.updated_at::text ||
+			'|managers:' || coalesce((SELECT string_agg(m.user_id::text, ',' ORDER BY m.user_id) FROM event_managers m WHERE m.event_id = ev.id), '') ||
+			'|invites:' || coalesce((SELECT string_agg(i.id::text || '/' || (i.revoked_at IS NOT NULL)::text || '/' || (i.used_at IS NOT NULL)::text, ',' ORDER BY i.id)
+				FROM manager_invites i WHERE i.event_id = ev.id), '') ||
+			'|items:' || (SELECT count(*) FROM event_items x WHERE x.event_id = ev.id)::text ||
+			'|registrations:' || (SELECT count(*) FROM registrations r WHERE r.event_id = ev.id)::text
+		FROM events ev WHERE ev.id = ?`, id).Scan(&s).Error)
+	require.NotEmpty(t, s, "event %s exists", id)
+	return s
+}
+
 func TestRule_FM01_FavoriteMustBeManagerOfMine_Events(t *testing.T) {
 	e := newEvEnv(t)
 	id := e.createEvent(t, nil).Event.ID
@@ -127,9 +145,12 @@ func TestRule_AZ01_ForeignIdsRejected_Events(t *testing.T) {
 
 	t.Run("event B itself", func(t *testing.T) {
 		in := inputOf(e.eventRow(t, b))
+		draft := e.eventState(t, b)
 		_, err := e.events.UpdateEvent(e.mgrCtx, b, in)
 		require.ErrorIs(t, err, service.ErrNotFound, "B is a draft the manager cannot see")
+		assert.Equal(t, draft, e.eventState(t, b), "B is unchanged")
 		e.putEvent(t, b, lifecycle.Open, nil)
+		open := e.eventState(t, b)
 		_, err = e.events.UpdateEvent(e.mgrCtx, b, in)
 		require.ErrorIs(t, err, service.ErrPermissionDenied, "B is public but not theirs")
 		_, err = e.events.UpdateEventStatus(e.mgrCtx, b, lifecycle.Closed, nil, false)
@@ -138,6 +159,69 @@ func TestRule_AZ01_ForeignIdsRejected_Events(t *testing.T) {
 		require.ErrorIs(t, err, service.ErrPermissionDenied)
 		require.ErrorIs(t, e.events.RemoveEventManager(e.orgCtx, b, otherOrg.ID), service.ErrPermissionDenied)
 		assert.Equal(t, lifecycle.Open, e.eventRow(t, b).Status)
+		assert.Equal(t, open, e.eventState(t, b), "B is unchanged")
+	})
+
+	// The creator-only RPCs with event B's ID: a manager of A and A's creator
+	// run neither. B is hidden while it is a draft, visible once open; its
+	// invites are NotFound either way (only its people see them).
+	t.Run("the creator-only RPCs on event B", func(t *testing.T) {
+		bMgr := fixtures.User(t, e.db, "az01-b-manager", user.RoleUser)
+		fixtures.EventManager(t, e.db, b, bMgr.ID)
+		bInvite, _, err := e.events.CreateEventManagerInvite(otherCtx, b, nil)
+		require.NoError(t, err)
+		for _, owner := range []string{e.org.ID, e.manager.ID} {
+			fixtures.FavoriteManager(t, e.db, owner, e.plain.ID)
+		}
+		type call struct {
+			name       string
+			draft, got error
+			run        func(ctx context.Context) error
+		}
+		calls := []call{
+			{"DeleteEvent", service.ErrNotFound, service.ErrPermissionDenied, func(ctx context.Context) error {
+				return e.events.DeleteEvent(ctx, b)
+			}},
+			{"TransferEvent", service.ErrNotFound, service.ErrPermissionDenied, func(ctx context.Context) error {
+				_, err := e.events.TransferEvent(ctx, b, e.manager.ID)
+				return err
+			}},
+			{"AddEventManagersFromFavorites", service.ErrNotFound, service.ErrPermissionDenied, func(ctx context.Context) error {
+				_, err := e.events.AddEventManagersFromFavorites(ctx, b, []string{e.plain.ID})
+				return err
+			}},
+			{"CreateEventManagerInvite", service.ErrNotFound, service.ErrPermissionDenied, func(ctx context.Context) error {
+				_, _, err := e.events.CreateEventManagerInvite(ctx, b, nil)
+				return err
+			}},
+			{"RemoveEventManager", service.ErrNotFound, service.ErrPermissionDenied, func(ctx context.Context) error {
+				return e.events.RemoveEventManager(ctx, b, bMgr.ID)
+			}},
+			{"RevokeEventManagerInvite", service.ErrNotFound, service.ErrNotFound, func(ctx context.Context) error {
+				return e.events.RevokeEventManagerInvite(ctx, bInvite.ID)
+			}},
+		}
+		for _, phase := range []lifecycle.Status{lifecycle.Draft, lifecycle.Open} {
+			e.putEvent(t, b, phase, nil)
+			before := e.eventState(t, b)
+			for _, caller := range []struct {
+				who string
+				ctx context.Context
+			}{{"creator of A", e.orgCtx}, {"manager of A", e.mgrCtx}} {
+				who, ctx := caller.who, caller.ctx
+				for _, c := range calls {
+					want := c.got
+					if phase == lifecycle.Draft {
+						want = c.draft
+					}
+					assert.ErrorIs(t, c.run(ctx), want, "%s by the %s while B is %s", c.name, who, phase.Text())
+				}
+			}
+			assert.Equal(t, before, e.eventState(t, b), "B, its creator, managers and invites are unchanged while %s", phase.Text())
+			assert.Equal(t, []string{bMgr.ID}, eventManagerIDs(t, e, b))
+			assert.Nil(t, e.row(t, bInvite.ID).RevokedAt)
+		}
+		assert.Equal(t, otherOrg.ID, e.eventRow(t, b).CreatorID, "still B's creator")
 	})
 
 	t.Run("a group buy invite in RevokeEventManagerInvite and the other way", func(t *testing.T) {

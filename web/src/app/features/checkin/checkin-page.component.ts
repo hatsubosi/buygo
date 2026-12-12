@@ -150,7 +150,7 @@ export class CheckinPageComponent implements OnInit {
         }
       },
     };
-    this.dialog.open(RecordPaymentDialogComponent, { data });
+    this.dialog.open(RecordPaymentDialogComponent, { data, sheetOnPhone: true });
   }
 
   private async reread(): Promise<void> {

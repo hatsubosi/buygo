@@ -64,7 +64,7 @@
               </button>
               <input
                 #file
-                class="file"
+                hidden
                 type="file"
                 accept="image/*"
                 tabindex="-1"
@@ -200,11 +200,13 @@
                       }
                     </td>
                     <td data-label="允許多名額" class="tick">
-                      <input
-                        type="checkbox"
-                        formControlName="allowMultiple"
-                        [attr.aria-label]="itemName(g) + '允許多名額'"
-                      />
+                      <label class="tick__hit">
+                        <input
+                          type="checkbox"
+                          formControlName="allowMultiple"
+                          [attr.aria-label]="itemName(g) + '允許多名額'"
+                        />
+                      </label>
                     </td>
                     <td data-label="上限（空白不限）">
                       <input

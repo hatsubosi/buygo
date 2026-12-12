@@ -20,7 +20,7 @@
         @if (canPay() || reg()?.checkinCode) {
           <div class="mine__actions">
             @if (canPay()) {
-              <a uiButton="primary" [routerLink]="['/e', e.id, 'pay']">回報付款</a>
+              <a uiButton="secondary" [routerLink]="['/e', e.id, 'pay']">回報付款</a>
             }
             @if (reg()?.checkinCode) {
               <button uiButton="secondary" type="button" (click)="showQr()">報到 QR</button>
