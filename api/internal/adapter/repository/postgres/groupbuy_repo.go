@@ -449,6 +449,30 @@ func (r *GroupBuyRepository) CountOrders(ctx context.Context, groupBuyID string)
 	return int(n), err
 }
 
+func (r *GroupBuyRepository) CountOrdersOf(ctx context.Context, groupBuyIDs []string) (map[string]int, error) {
+	return countsByID(r.db.WithContext(ctx), `SELECT group_buy_id AS id, count(*) AS n FROM orders
+		WHERE group_buy_id IN ? GROUP BY group_buy_id`, groupBuyIDs)
+}
+
+// countsByID runs a query that takes the IDs and gives rows of id and n.
+func countsByID(db *gorm.DB, sql string, ids []string) (map[string]int, error) {
+	counts := map[string]int{}
+	if len(ids) == 0 {
+		return counts, nil
+	}
+	var rows []struct {
+		ID string
+		N  int
+	}
+	if err := db.Raw(sql, ids).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		counts[row.ID] = row.N
+	}
+	return counts, nil
+}
+
 func (r *GroupBuyRepository) HasOrder(ctx context.Context, groupBuyID, userID string) (bool, error) {
 	var exists bool
 	err := r.db.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM orders WHERE group_buy_id = ? AND user_id = ?)`,

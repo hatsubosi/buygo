@@ -131,13 +131,14 @@ export class EventService {
     return { rows: res.events, total: res.pageInfo?.total ?? res.events.length };
   }
 
-  /** Every event, drafts and archived ones included (admin). */
-  async listAllEvents(query = '', offset = 0): Promise<Paged<Event>> {
-    const res = await this.client.listAllEvents({
-      page: { limit: EVENTS_PAGE_SIZE, offset },
-      query,
-    });
-    return { rows: res.events, total: res.pageInfo?.total ?? res.events.length };
+  /** Every event, drafts and archived ones included, matching `query` by name (sysadmin, SA-02). */
+  async listAllEvents(
+    query: string,
+    limit: number,
+    offset: number,
+  ): Promise<{ events: Event[]; total: number }> {
+    const res = await this.client.listAllEvents({ page: { limit, offset }, query });
+    return { events: res.events, total: res.pageInfo?.total ?? res.events.length };
   }
 
   createEvent(

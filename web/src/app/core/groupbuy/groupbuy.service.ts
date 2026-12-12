@@ -129,6 +129,16 @@ export class GroupBuyService {
     this.managerTotalCount.set(0);
   }
 
+  /** Every group buy, drafts and archived ones included, matching `query` by name (sysadmin, SA-02). */
+  async listAllGroupBuys(
+    query: string,
+    limit: number,
+    offset: number,
+  ): Promise<{ groupBuys: GroupBuy[]; total: number }> {
+    const res = await this.client.listAllGroupBuys({ page: { limit, offset }, query });
+    return { groupBuys: res.groupBuys, total: res.pageInfo?.total ?? res.groupBuys.length };
+  }
+
   // --- One group buy (2-11 settings page); the page holds the answers. ---
 
   getGroupBuy(id: string): Promise<GetGroupBuyResponse> {

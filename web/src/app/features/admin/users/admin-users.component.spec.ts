@@ -64,7 +64,13 @@ describe('AdminUsersComponent', () => {
     const { el } = await setup([person('u1', '小明')]);
     expect(el.querySelector('h1')?.textContent).toBe('系統管理');
     const tabs = Array.from(el.querySelectorAll('nav[aria-label="系統管理分頁"] a'));
-    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['使用者', '模板', '公告']);
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual([
+      '使用者',
+      '所有團購',
+      '所有活動',
+      '模板',
+      '公告',
+    ]);
     expect(el.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('使用者');
   });
 

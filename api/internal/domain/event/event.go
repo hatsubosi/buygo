@@ -196,6 +196,9 @@ type Repository interface {
 	HasRegistration(ctx context.Context, eventID, userID string) (bool, error)
 	// CountRegistrations counts its registrations.
 	CountRegistrations(ctx context.Context, eventID string) (int, error)
+	// CountRegistrationsOf counts the registrations of each of the events,
+	// by event ID; one without registrations is left out.
+	CountRegistrationsOf(ctx context.Context, eventIDs []string) (map[string]int, error)
 	// ListInvites lists the event's invites as A-1b returns them.
 	ListInvites(ctx context.Context, eventID string, now time.Time) ([]*user.ManagerInvite, error)
 	// CreateInvite locks the event row, calls check and stores the invite.

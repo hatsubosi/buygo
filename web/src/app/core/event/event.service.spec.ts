@@ -146,9 +146,13 @@ describe('EventService events', () => {
     expect(pub.rows.map((e) => e.id)).toEqual(['a']);
     const req = calls['listEvents'][0] as { page?: { limit: number; offset: number } };
     expect([req.page?.offset, req.page?.limit]).toEqual([200, EVENTS_PAGE_SIZE]);
-    const all = await service.listAllEvents('春酒', 5);
+    const all = await service.listAllEvents('春酒', 20, 5);
     expect(all.total).toBe(1);
-    expect(calls['listAllEvents'][0]).toMatchObject({ query: '春酒', page: { offset: 5 } });
+    expect(all.events.map((e) => e.id)).toEqual(['b']);
+    expect(calls['listAllEvents'][0]).toMatchObject({
+      query: '春酒',
+      page: { limit: 20, offset: 5 },
+    });
   });
 
   it('sends the full settings, items and discounts on create and update', async () => {

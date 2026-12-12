@@ -213,7 +213,7 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, includeArchi
 }
 
 // ListAllGroupBuys lists every group buy for a sysadmin, newest first,
-// filtered by title when query is not empty.
+// filtered by title when query is not empty, with their order counts (SA-02).
 func (s *GroupBuyService) ListAllGroupBuys(ctx context.Context, query string, limit, offset int) ([]*GroupBuyView, int, error) {
 	userID, role, err := requireRole(ctx, user.RoleSysAdmin)
 	if err != nil {
@@ -224,10 +224,20 @@ func (s *GroupBuyService) ListAllGroupBuys(ctx context.Context, query string, li
 	if err != nil {
 		return nil, 0, err
 	}
+	ids := make([]string, 0, len(gbs))
+	for _, gb := range gbs {
+		ids = append(ids, gb.ID)
+	}
+	orders, err := s.repo.CountOrdersOf(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
 	c := caller{id: userID, role: role, ok: true}
 	views := make([]*GroupBuyView, 0, len(gbs))
 	for _, gb := range gbs {
-		views = append(views, s.view(gb, c, groupbuy.AccessManage))
+		v := s.view(gb, c, groupbuy.AccessManage)
+		v.OrderCount = orders[gb.ID]
+		views = append(views, v)
 	}
 	return views, total, nil
 }

@@ -129,6 +129,24 @@ export const routes: Routes = [
         ...RECHECK_ON_ROLE_CHANGE,
       },
       {
+        path: 'admin/group-buys',
+        loadComponent: () =>
+          import('./features/admin/all-items/all-group-buys.component').then(
+            (m) => m.AllGroupBuysComponent,
+          ),
+        canActivate: [authGuard, adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
+      },
+      {
+        path: 'admin/events',
+        loadComponent: () =>
+          import('./features/admin/all-items/all-events.component').then(
+            (m) => m.AllEventsComponent,
+          ),
+        canActivate: [authGuard, adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
+      },
+      {
         path: 'admin/templates',
         loadComponent: () =>
           import('./features/admin/templates/admin-templates.component').then(

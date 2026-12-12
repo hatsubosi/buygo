@@ -105,6 +105,39 @@ describe('GroupBuyService manager list', () => {
   });
 });
 
+describe('GroupBuyService sysadmin list', () => {
+  function setup(respond: (req: unknown) => unknown) {
+    const listAllGroupBuys = vi.fn(respond);
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, { listAllGroupBuys: listAllGroupBuys as never });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    return { service: TestBed.inject(GroupBuyService), listAllGroupBuys };
+  }
+
+  it('passes the query, limit and offset through and returns the rows and total', async () => {
+    const { service, listAllGroupBuys } = setup(() => ({
+      groupBuys: [create(GroupBuySchema, { id: 'a' }), create(GroupBuySchema, { id: 'b' })],
+      pageInfo: { total: 7 },
+    }));
+    const page = await service.listAllGroupBuys('春酒', 20, 40);
+    expect(page.groupBuys.map((g) => g.id)).toEqual(['a', 'b']);
+    expect(page.total).toBe(7);
+    expect(listAllGroupBuys.mock.calls[0][0]).toMatchObject({
+      query: '春酒',
+      page: { limit: 20, offset: 40 },
+    });
+  });
+
+  it('falls back to the row count when the answer has no page info', async () => {
+    const { service } = setup(() => ({ groupBuys: [create(GroupBuySchema, { id: 'a' })] }));
+    const page = await service.listAllGroupBuys('', 20, 0);
+    expect(page.total).toBe(1);
+  });
+});
+
 describe('GroupBuyService settings page wrappers', () => {
   function setup(impl: Record<string, (req: never) => unknown>) {
     const spies = Object.fromEntries(Object.entries(impl).map(([k, f]) => [k, vi.fn(f)]));

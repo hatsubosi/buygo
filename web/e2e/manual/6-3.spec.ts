@@ -149,7 +149,13 @@ test('6-3 announcement management', async ({ page, browser, baseURL }) => {
       await page.goto('/admin/announcements');
       await expect(page.getByRole('heading', { level: 1, name: '系統管理' })).toBeVisible();
       const tabs = page.getByRole('navigation', { name: '系統管理分頁' });
-      await expect(tabs.getByRole('link')).toHaveText(['使用者', '模板', '公告']);
+      await expect(tabs.getByRole('link')).toHaveText([
+        '使用者',
+        '所有團購',
+        '所有活動',
+        '模板',
+        '公告',
+      ]);
       await expect(tabs.getByRole('link', { name: '公告' })).toHaveAttribute(
         'aria-current',
         'page',

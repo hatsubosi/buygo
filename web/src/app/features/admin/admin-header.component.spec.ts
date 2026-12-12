@@ -12,13 +12,21 @@ function render(current: AdminTabId) {
 }
 
 describe('AdminHeaderComponent', () => {
-  it('has the heading and only the tabs whose pages exist, in the fixed order', () => {
+  it('has the heading and all five tabs, in the fixed order', () => {
     const el = render('users');
     expect(el.querySelector('h1')?.textContent).toBe('系統管理');
     const links = Array.from(el.querySelectorAll('nav[aria-label="系統管理分頁"] a'));
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['使用者', '模板', '公告']);
+    expect(links.map((a) => a.textContent?.trim())).toEqual([
+      '使用者',
+      '所有團購',
+      '所有活動',
+      '模板',
+      '公告',
+    ]);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/admin/users',
+      '/admin/group-buys',
+      '/admin/events',
       '/admin/templates',
       '/admin/announcements',
     ]);

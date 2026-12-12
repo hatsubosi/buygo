@@ -343,7 +343,8 @@ func (s *EventService) ListManagerEvents(ctx context.Context, includeArchived bo
 	return views, total, nil
 }
 
-// ListAllEvents lists every event for a sysadmin, newest first.
+// ListAllEvents lists every event for a sysadmin, newest first, filtered by
+// title when query is not empty, with their registration counts (SA-02).
 func (s *EventService) ListAllEvents(ctx context.Context, query string, limit, offset int) ([]*EventView, int, error) {
 	userID, role, err := requireRole(ctx, user.RoleSysAdmin)
 	if err != nil {
@@ -354,10 +355,20 @@ func (s *EventService) ListAllEvents(ctx context.Context, query string, limit, o
 	if err != nil {
 		return nil, 0, err
 	}
+	ids := make([]string, 0, len(evs))
+	for _, ev := range evs {
+		ids = append(ids, ev.ID)
+	}
+	registrations, err := s.repo.CountRegistrationsOf(ctx, ids)
+	if err != nil {
+		return nil, 0, err
+	}
 	c := caller{id: userID, role: role, ok: true}
 	views := make([]*EventView, 0, len(evs))
 	for _, ev := range evs {
-		views = append(views, s.view(ev, c, event.AccessManage))
+		v := s.view(ev, c, event.AccessManage)
+		v.RegistrationCount = registrations[ev.ID]
+		views = append(views, v)
 	}
 	return views, total, nil
 }

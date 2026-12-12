@@ -414,6 +414,11 @@ func (r *EventRepository) CountRegistrations(ctx context.Context, eventID string
 	return eventLifecycleTx{tx: r.db.WithContext(ctx), id: eventID}.CountRegistrations()
 }
 
+func (r *EventRepository) CountRegistrationsOf(ctx context.Context, eventIDs []string) (map[string]int, error) {
+	return countsByID(r.db.WithContext(ctx), `SELECT event_id AS id, count(*) AS n FROM registrations
+		WHERE event_id IN ? GROUP BY event_id`, eventIDs)
+}
+
 func (r *EventRepository) ListInvites(ctx context.Context, eventID string, now time.Time) ([]*user.ManagerInvite, error) {
 	return listInvites(r.db.WithContext(ctx), eventKind, eventID, now)
 }

@@ -419,6 +419,9 @@ type Repository interface {
 	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *GroupBuy) error) (*GroupBuy, error)
 	// CountOrders counts the orders of the group buy.
 	CountOrders(ctx context.Context, groupBuyID string) (int, error)
+	// CountOrdersOf counts the orders of each of the group buys, by group
+	// buy ID; one without orders is left out.
+	CountOrdersOf(ctx context.Context, groupBuyIDs []string) (map[string]int, error)
 	// GetOrder loads an order with its items (by ordered_at) and its payment
 	// records (by created_at). domainerr.ErrNotFound if it does not exist.
 	GetOrder(ctx context.Context, orderID string) (*Order, error)
