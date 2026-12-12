@@ -9,7 +9,7 @@
   box-sizing: border-box;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 0 10px 24px;
+  padding: 0 var(--page-gutter) 24px;
 }
 
 /* One column on phones; from 768px the two sections sit side by side. */
@@ -85,6 +85,14 @@ h2 {
 .rates th:last-child,
 .rates td:last-child {
   padding-right: 0;
+}
+
+.rates .rate {
+  text-align: right;
+}
+
+.rates td.rate {
+  font-weight: 700;
 }
 
 .rates thead th {
@@ -192,6 +200,7 @@ h2 {
 
   .rates td[data-label]::before {
     content: attr(data-label);
+    text-align: left;
     flex: none;
     width: 3em;
     color: var(--text-muted);

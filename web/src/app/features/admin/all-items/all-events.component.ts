@@ -49,7 +49,7 @@ export function toEventRow(ev: Event): AllItemsRow {
       box-sizing: border-box;
       max-width: var(--page-max);
       margin: 0 auto;
-      padding: 0 10px 24px;
+      padding: 0 var(--page-gutter) 24px;
     }
   `,
 })

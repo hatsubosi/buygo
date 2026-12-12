@@ -11,7 +11,7 @@ import { seriousViolations } from '../a11y';
 //   five  -> three expanded, the pinned one (older than the rest) first, 全部公告（5）,
 //            which opens a dialog listing all five in the server's order; a body
 //            with <b> and line breaks shows literally, no element is made from it.
-// A long body must not stretch the desktop hero, and a long unbroken string
+// A long body must not stretch the desktop hero past 640px, and a long unbroken string
 // must not widen the page. seriousViolations runs on the page and on the open
 // dialog. Screenshots go to e2e/screenshots/6-2-*.png.
 // Needs the stack seeded (a featured group buy), APP_ENV=development, BUYGO_DEV_LOGIN=true.
@@ -185,13 +185,15 @@ test('6-2 announcements on the home page', async ({ page, browser, baseURL }) =>
         if (!Number.isNaN(pos.todos)) expect(pos.ann).toBeLessThan(pos.todos);
       }
 
-      // A tall column does not stretch the hero.
+      // The hero follows the side column up to 640 (stage-6-review.md, item 6), no further.
       const hero = page.getByTestId('hero');
       if ((await hero.count()) > 0) {
         const heroBox = await hero.boundingBox();
         const annBox = await section(page).boundingBox();
-        expect(heroBox?.height ?? 0).toBeLessThan(width >= 900 ? 600 : 400);
-        if (width >= 900) {
+        if (width < 900) {
+          expect(heroBox?.height ?? 0).toBeLessThan(400);
+        } else {
+          expect(heroBox?.height ?? 0).toBeCloseTo(640, 0);
           expect(annBox?.height ?? 0).toBeGreaterThan(heroBox?.height ?? 0);
         }
       }

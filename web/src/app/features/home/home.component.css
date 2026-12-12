@@ -9,7 +9,7 @@
   box-sizing: border-box;
   max-width: 1320px;
   margin: 0 auto;
-  padding: 12px 10px 24px;
+  padding: 12px var(--page-gutter) 24px;
   font-size: 15px;
 }
 
@@ -44,6 +44,10 @@
   font-size: 24px;
   font-weight: 700;
   line-height: 1.3;
+  /* Two lines break between phrases (after 、), not inside 開放中. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .ann {
@@ -271,10 +275,11 @@
     gap: 16px;
   }
 
-  /* A tall announcement column makes the row taller; the hero keeps its own height. */
+  /* The hero fills the row next to the side column, up to a limit: a very long
+     announcement leaves a gap below it rather than a huge cover. */
   .hero {
-    align-self: start;
     min-height: 436px;
+    max-height: 640px;
   }
 
   .hero__body {

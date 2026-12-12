@@ -21,7 +21,7 @@
             <tr>
               <th scope="col">名稱</th>
               <th scope="col">幣別</th>
-              <th scope="col">匯率</th>
+              <th scope="col" class="rate">匯率</th>
               <th scope="col">進位</th>
               <th scope="col"><span class="sr-only">動作</span></th>
             </tr>
@@ -31,7 +31,7 @@
               <tr [attr.data-template]="v.t.id">
                 <th scope="row" class="name">{{ v.t.name }}</th>
                 <td data-label="幣別">{{ v.t.sourceCurrency }}</td>
-                <td data-label="匯率">{{ v.t.exchangeRate }}</td>
+                <td data-label="匯率" class="rate">{{ v.t.exchangeRate }}</td>
                 <td data-label="進位">{{ v.rounding }}</td>
                 <td class="actions">
                   <button

@@ -43,6 +43,14 @@
 
   --touch-min: 44px;
   --page-max: 1320px;
+  /* Left and right of a full-width page: 10px on phones, 24px from 768px. */
+  --page-gutter: 10px;
   /* Phone bottom nav, without the safe-area inset (core/layout/shell). */
   --bottom-nav-height: 66px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-gutter: 24px;
+  }
 }

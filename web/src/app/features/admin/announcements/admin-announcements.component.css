@@ -9,7 +9,7 @@
   box-sizing: border-box;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 0 10px 24px;
+  padding: 0 var(--page-gutter) 24px;
 }
 
 .cols {
@@ -88,7 +88,7 @@
     padding-left: 16px;
   }
 
-  .actions {
+  .table .actions {
     padding-right: 16px;
     text-align: right;
   }

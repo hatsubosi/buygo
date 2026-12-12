@@ -54,7 +54,7 @@ import {
           (blur)="touch('title')"
         />
       </ui-field>
-      <ui-field label="內文（純文字，可換行）" optional [error]="errorOf('body')">
+      <ui-field label="內文" optional hint="純文字，可換行" [error]="errorOf('body')">
         <textarea
           uiInput
           data-field="body"

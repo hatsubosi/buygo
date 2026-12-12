@@ -52,7 +52,7 @@ export const EVENT_TABS: readonly ManageTab[] = [
       box-sizing: border-box;
       max-width: var(--page-max);
       margin: 0 auto 16px;
-      padding: 0 10px;
+      padding: 0 var(--page-gutter);
     }
   `,
 })
