@@ -128,10 +128,27 @@ afterEach(() => {
 });
 
 describe('RegistrationsPageComponent', () => {
+  it('has 替別人報名 as the only primary button, beside the search field', async () => {
+    const { el } = await setup();
+    const primary = Array.from(el.querySelectorAll('.ui-btn--primary'));
+    expect(primary.map(text)).toEqual(['替別人報名']);
+    expect(primary[0].parentElement?.classList).toContain('bar');
+    expect(primary[0].previousElementSibling?.classList).toContain('ui-search');
+  });
+
+  it('gives each total a short phone line next to the long one', async () => {
+    const { el } = await setup();
+    const first = el.querySelector('.total') as HTMLElement;
+    const min = first.lastElementChild as HTMLElement;
+    expect(text(min.querySelector('.short'))).toBe('下限 10 已達到');
+    expect(text(min.querySelector('.long'))).toBe('下限 10 名額，已達到');
+    expect(text(first)).toContain('上限 24');
+  });
+
   it('heads with every item, then the chips with their counts', async () => {
     const { el } = await setup();
     const totals = Array.from(el.querySelectorAll('.total')).map(text);
-    expect(totals[0]).toMatch(/入場\s*7\s*\/ 18 名額\s*已到 \/ 已報/);
+    expect(totals[0]).toMatch(/入場\s*7\s*\/ 18 名額\s*（已到 \/ 已報）/);
     expect(totals[0]).toContain('下限 10 名額，已達到');
     expect(totals[1]).toContain('不限上限');
     expect(Array.from(el.querySelectorAll('.chip')).map(text)).toEqual([

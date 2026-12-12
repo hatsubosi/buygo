@@ -21,7 +21,7 @@
       } @else {
         <ui-empty message="還沒有經營中的團購">
           @if (canCreate()) {
-            <a uiButton="primary" routerLink="/manage/g/new">開新團購</a>
+            <a uiButton="secondary" routerLink="/manage/g/new">開新團購</a>
           }
         </ui-empty>
       }
@@ -96,7 +96,7 @@
         <ui-empty message="還沒有經營中的活動" />
       } @else {
         <ui-empty message="還沒有經營中的活動">
-          <a uiButton="primary" routerLink="/manage/e/new">開新活動</a>
+          <a uiButton="secondary" routerLink="/manage/e/new">開新活動</a>
         </ui-empty>
       }
     } @else {

@@ -53,16 +53,18 @@
             <dt>已付（已確認）</dt>
             <dd>{{ m.paid }}</dd>
           </div>
-          @if (m.balance; as b) {
-            <div>
-              <dt>{{ b.label }}</dt>
-              <dd class="strong">{{ b.amount }}</dd>
-            </div>
-          }
           @if (m.pending) {
             <div>
               <dt>待確認的付款</dt>
-              <dd>{{ m.pending }}</dd>
+              <dd>
+                <ui-tag tone="warn" data-testid="checkin-pending">{{ m.pending }}</ui-tag>
+              </dd>
+            </div>
+          }
+          @if (m.balance; as b) {
+            <div class="money__balance" [class.money__balance--owes]="m.owes">
+              <dt>{{ b.label }}</dt>
+              <dd data-testid="checkin-balance">{{ b.amount }}</dd>
             </div>
           }
         </dl>

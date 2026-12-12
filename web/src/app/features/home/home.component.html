@@ -69,61 +69,80 @@
       </section>
     }
 
-    @if (cards().length > 0) {
-      <section class="list" aria-labelledby="list-title">
-        <h2 id="list-title" class="list__title">
-          {{ case() === 'featured' ? '團購' : '之前的團購' }}
-          @if (case() === 'featured') {
-            <span class="list__count">其餘 {{ cards().length }} 個</span>
-          }
-        </h2>
-        <ul class="cards">
-          @for (c of cards(); track c.id) {
-            <li>
-              <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
-                <app-product-image class="card__cover" [url]="c.cover" />
-                <span class="card__body">
-                  <strong class="card__title">{{ c.title }}</strong>
-                  <span class="card__meta">{{ c.meta }}</span>
-                  <span class="card__tags">
-                    <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+    <div class="lists">
+      @if (showSwitch()) {
+        <ui-segmented
+          class="pane-switch"
+          label="列表"
+          [stretch]="true"
+          [options]="paneOptions()"
+          [(value)]="pane"
+        />
+      }
+      @if (cards().length > 0) {
+        <section
+          class="list"
+          [class.pane-off]="showSwitch() && pane() !== 'groupbuy'"
+          aria-labelledby="list-title"
+        >
+          <h2 id="list-title" class="list__title">
+            {{ case() === 'featured' ? '團購' : '之前的團購' }}
+            @if (case() === 'featured') {
+              <span class="list__count">其餘 {{ cards().length }} 個</span>
+            }
+          </h2>
+          <ul class="cards">
+            @for (c of cards(); track c.id) {
+              <li>
+                <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
+                  <app-product-image class="card__cover" [url]="c.cover" />
+                  <span class="card__body">
+                    <strong class="card__title">{{ c.title }}</strong>
+                    <span class="card__meta">{{ c.meta }}</span>
+                    <span class="card__tags">
+                      <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+                    </span>
+                    @if (c.mine) {
+                      <span class="card__mine">{{ c.mine }}</span>
+                    }
                   </span>
-                  @if (c.mine) {
-                    <span class="card__mine">{{ c.mine }}</span>
-                  }
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
-      </section>
-    }
-    @if (eventCards().length > 0) {
-      <section class="list" aria-labelledby="events-title">
-        <h2 id="events-title" class="list__title">
-          {{ case() === 'featured' ? '活動' : '之前的活動' }}
-          <span class="list__count">{{ eventCards().length }} 個</span>
-        </h2>
-        <ul class="cards" data-testid="event-list">
-          @for (c of eventCards(); track c.id) {
-            <li>
-              <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
-                <app-product-image class="card__cover" [url]="c.cover" />
-                <span class="card__body">
-                  <strong class="card__title">{{ c.title }}</strong>
-                  <span class="card__meta">{{ c.meta }}</span>
-                  <span class="card__tags">
-                    <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (eventCards().length > 0) {
+        <section
+          class="list"
+          [class.pane-off]="showSwitch() && pane() !== 'event'"
+          aria-labelledby="events-title"
+        >
+          <h2 id="events-title" class="list__title">
+            {{ case() === 'featured' ? '活動' : '之前的活動' }}
+            <span class="list__count">{{ eventCards().length }} 個</span>
+          </h2>
+          <ul class="cards" data-testid="event-list">
+            @for (c of eventCards(); track c.id) {
+              <li>
+                <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
+                  <app-product-image class="card__cover" [url]="c.cover" />
+                  <span class="card__body">
+                    <strong class="card__title">{{ c.title }}</strong>
+                    <span class="card__meta">{{ c.meta }}</span>
+                    <span class="card__tags">
+                      <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+                    </span>
+                    @if (c.mine) {
+                      <span class="card__mine">{{ c.mine }}</span>
+                    }
                   </span>
-                  @if (c.mine) {
-                    <span class="card__mine">{{ c.mine }}</span>
-                  }
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
-      </section>
-    }
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
   }
 </div>

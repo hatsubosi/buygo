@@ -1,5 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,11 +68,13 @@ async function setup(o: {
   orders?: Order[];
   events?: Event[];
   registrations?: Registration[];
-}): Promise<ComponentFixture<HomeComponent>> {
+  /** Load the page through a route, as the app does. */
+  routed?: boolean;
+}): Promise<ComponentFixture<unknown>> {
   const signedIn = o.signedIn ?? true;
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([]),
+      provideRouter([{ path: '', component: HomeComponent }], withComponentInputBinding()),
       {
         provide: HomeService,
         useValue: {
@@ -110,18 +113,25 @@ async function setup(o: {
       },
     ],
   });
-  const fixture = TestBed.createComponent(HomeComponent);
+  let fixture: ComponentFixture<unknown>;
+  if (o.routed) {
+    const opening = RouterTestingHarness.create('/');
+    await vi.advanceTimersByTimeAsync(0);
+    fixture = (await opening).fixture;
+  } else {
+    fixture = TestBed.createComponent(HomeComponent);
+  }
   await vi.advanceTimersByTimeAsync(0);
   fixture.detectChanges();
   return fixture;
 }
 
-async function tick(fixture: ComponentFixture<HomeComponent>, ms = HOME_TICK_MS) {
+async function tick(fixture: ComponentFixture<unknown>, ms = HOME_TICK_MS) {
   await vi.advanceTimersByTimeAsync(ms);
   fixture.detectChanges();
 }
 
-const text = (f: ComponentFixture<HomeComponent>, selector: string) =>
+const text = (f: ComponentFixture<unknown>, selector: string) =>
   (f.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim() ?? '';
 
 describe('HomeComponent', () => {
@@ -243,5 +253,54 @@ describe('HomeComponent', () => {
     });
     expect((f.nativeElement as HTMLElement).querySelector('[data-testid="hero"]')).not.toBeNull();
     expect((f.nativeElement as HTMLElement).querySelector('[data-testid="event-list"]')).toBeNull();
+  });
+
+  describe('the 團購 / 活動 switch (phones)', () => {
+    const party = create(EventSchema, {
+      id: 'e1',
+      effectiveStatus: LifecycleStatus.OPEN,
+      settings: { title: '12/20 桌遊聚會' },
+    });
+    const root = (f: ComponentFixture<unknown>) => f.nativeElement as HTMLElement;
+    const off = (f: ComponentFixture<unknown>, id: string) =>
+      must(root(f).querySelector(`#${id}`)?.closest('section')).classList.contains('pane-off');
+
+    it('counts both lists, starts on 團購 and shows only the chosen one', async () => {
+      const f = await setup({
+        featured: featured(new Date(+NOW + 2 * DAY)),
+        list: [OPEN, OTHER],
+        events: [party],
+      });
+      const buttons = Array.from(root(f).querySelectorAll('ui-segmented button'));
+      expect(buttons.map((b) => b.textContent?.trim())).toEqual(['團購 1', '活動 1']);
+      expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+      expect(off(f, 'list-title')).toBe(false);
+      expect(off(f, 'events-title')).toBe(true);
+
+      (buttons[1] as HTMLButtonElement).click();
+      f.detectChanges();
+      expect(off(f, 'list-title')).toBe(true);
+      expect(off(f, 'events-title')).toBe(false);
+    });
+
+    it('starts on 團購 when the router loads the page', async () => {
+      // The router binds route data to inputs and sets the unmatched ones to undefined.
+      const f = await setup({
+        featured: featured(new Date(+NOW + 2 * DAY)),
+        list: [OPEN, OTHER],
+        events: [party],
+        routed: true,
+      });
+      expect(root(f).querySelector('ui-segmented button')?.getAttribute('aria-pressed')).toBe(
+        'true',
+      );
+      expect(off(f, 'list-title')).toBe(false);
+    });
+
+    it('is not offered when there are no events', async () => {
+      const f = await setup({ featured: featured(new Date(+NOW + 2 * DAY)), list: [OPEN, OTHER] });
+      expect(root(f).querySelector('ui-segmented')).toBeNull();
+      expect(off(f, 'list-title')).toBe(false);
+    });
   });
 });

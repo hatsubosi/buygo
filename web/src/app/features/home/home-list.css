@@ -1,5 +1,28 @@
-.list {
+.lists {
   grid-area: list;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pane-switch {
+  margin-top: 8px;
+}
+
+/* Below 768px the switch picks one list; from 768px both stay stacked. */
+@media (min-width: 768px) {
+  .pane-switch {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .pane-off {
+    display: none !important;
+  }
+}
+
+.list {
   display: flex;
   flex-direction: column;
   gap: 10px;

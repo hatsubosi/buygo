@@ -50,6 +50,10 @@ async function person(
 /** A member finds the event on the home page and registers through the event page. */
 async function register(page: Page, title: string, items: string[], handle: string) {
   await page.goto('/');
+  // Phones show one list at a time, 團購 first.
+  const events = page.getByRole('group', { name: '列表' }).getByRole('button', { name: /^活動/ });
+  await expect(page.getByText(title).first()).toBeAttached();
+  if (await events.isVisible()) await events.click();
   await page
     .getByRole('link', { name: new RegExp(title) })
     .first()

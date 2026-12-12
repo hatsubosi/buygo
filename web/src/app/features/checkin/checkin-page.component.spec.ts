@@ -8,6 +8,8 @@ import {
   ContactPlatform,
   ContactSchema,
   LifecycleStatus,
+  PaymentRecordStatus,
+  PaymentSchema,
   PaymentStatus,
   PaymentSummarySchema,
   UserRefSchema,
@@ -28,7 +30,9 @@ function must<T>(value: T | null | undefined): T {
   return value;
 }
 
-function registration(o: { arrived?: boolean; owes?: boolean } = {}): Registration {
+function registration(
+  o: { arrived?: boolean; owes?: boolean; pending?: boolean } = {},
+): Registration {
   return create(RegistrationSchema, {
     id: 'r1',
     eventId: 'e1',
@@ -55,7 +59,9 @@ function registration(o: { arrived?: boolean; owes?: boolean } = {}): Registrati
       confirmedAmount: o.owes === false ? 450n : 0n,
       difference: o.owes === false ? 0n : 450n,
       status: o.owes === false ? PaymentStatus.PAID : PaymentStatus.UNPAID,
+      pendingAmount: o.pending ? 180n : 0n,
     }),
+    payments: o.pending ? [create(PaymentSchema, { status: PaymentRecordStatus.PENDING })] : [],
   });
 }
 
@@ -130,11 +136,33 @@ describe('CheckinPageComponent', () => {
     const pay = must(el.querySelector('[data-testid="checkin-pay"]'));
     expect(pay.textContent).toContain('尚未付款');
     expect(pay.textContent).toMatch(/應補\s*NT\$450/);
+    // 應補 sits below a divider, large and in the warn colour; no pending record, no tag.
+    const balance = must(pay.querySelector('.money__balance'));
+    expect(balance.classList.contains('money__balance--owes')).toBe(true);
+    expect(balance.querySelector('[data-testid="checkin-balance"]')?.textContent).toBe('NT$450');
+    expect(pay.querySelector('[data-testid="checkin-pending"]')).toBeNull();
     expect(el.textContent).toContain('便當要素食');
     const back = must(el.querySelector<HTMLAnchorElement>('a.back'));
     expect(back.textContent?.trim()).toBe('回報名名單');
     expect(back.getAttribute('href')).toBe('/manage/e/e1/registrations');
     expect(button(el, 'Mia 全部到齊')).toBeTruthy();
+  });
+
+  it('shows pending payments as a warn tag, and 應退 in plain colour', async () => {
+    const owing = await setup({
+      lookup: vi.fn().mockResolvedValue(registration({ pending: true })),
+    });
+    const tag = must(owing.el.querySelector('[data-testid="checkin-pending"]'));
+    expect(tag.tagName).toBe('UI-TAG');
+    expect(tag.classList.contains('tone-warn')).toBe(true);
+    expect(tag.textContent?.trim()).toBe('1 筆 · NT$180');
+    TestBed.resetTestingModule();
+    const refund = registration({ owes: false });
+    refund.summary = create(PaymentSummarySchema, { payable: 450n, difference: -50n });
+    const over = await setup({ lookup: vi.fn().mockResolvedValue(refund) });
+    const balance = must(over.el.querySelector('.money__balance'));
+    expect(balance.textContent).toMatch(/應退\s*NT\$50/);
+    expect(balance.classList.contains('money__balance--owes')).toBe(false);
   });
 
   it('says the same thing for an unknown code and for someone who does not run the event', async () => {

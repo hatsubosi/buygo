@@ -13,10 +13,16 @@
           <span class="total__num">
             <strong class="big" data-testid="attended">{{ t.attended }}</strong>
             <span class="muted">/ {{ t.registered }} 名額</span>
+            <span class="muted small legend">（已到 / 已報）</span>
           </span>
-          <span class="muted small">已到 / 已報</span>
-          <span class="muted small">{{ t.cap }}</span>
-          <span class="small" [class.warn]="t.short" [class.muted]="!t.short">{{ t.min }}</span>
+          <span class="muted small">
+            <span class="long">{{ t.cap }}</span>
+            <span class="short">{{ t.capShort }}</span>
+          </span>
+          <span class="small" [class.warn]="t.short" [class.muted]="!t.short">
+            <span class="long">{{ t.min }}</span>
+            <span class="short">{{ t.minShort }}</span>
+          </span>
         </div>
       }
     </div>
@@ -33,7 +39,7 @@
           data-testid="registrations-search"
         />
       </label>
-      <button uiButton="secondary" type="button" [disabled]="archived()" (click)="adjust()">
+      <button uiButton="primary" type="button" [disabled]="archived()" (click)="adjust()">
         替別人報名
       </button>
     </div>

@@ -113,3 +113,13 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Phone: the table turns into one card per order; no frame around all of them. */
+@media (max-width: 767px) {
+  .table-wrap {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+}

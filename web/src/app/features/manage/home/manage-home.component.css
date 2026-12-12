@@ -12,11 +12,10 @@
   padding: 0 10px 24px;
 }
 
+/* Phone: the title on its own line, the two buttons on the next. */
 .head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 12px;
   padding: 8px 4px 0;
 }
@@ -35,7 +34,6 @@ h2 {
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -140,6 +138,12 @@ h2 {
 }
 
 @media (min-width: 768px) {
+  .head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
   h1 {
     font-size: 22px;
   }

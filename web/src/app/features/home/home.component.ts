@@ -23,6 +23,7 @@ import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
+import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
 import { UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { isOpen as isEventOpen } from '../event/event-page';
@@ -43,7 +44,16 @@ export const HOME_TICK_MS = 60_000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiIcon, UiSkeleton, UiLoadError, UiTag, ProductImageComponent],
+  imports: [
+    RouterLink,
+    UiButton,
+    UiIcon,
+    UiSegmented,
+    UiSkeleton,
+    UiLoadError,
+    UiTag,
+    ProductImageComponent,
+  ],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.css', './home-list.css'],
 })
@@ -101,6 +111,19 @@ export class HomeComponent {
       .filter((ev) => ev.id !== featuredId)
       .map((ev) => eventCard(ev, byEvent.get(ev.id), this.now()));
   });
+  /**
+   * Phone only: which list the 團購 / 活動 switch shows. Desktop stacks both.
+   * Not a model(): that is an input, and the router sets unmatched inputs to undefined.
+   */
+  protected readonly pane = signal<'groupbuy' | 'event'>('groupbuy');
+  /** The switch needs two lists to choose between. */
+  protected readonly showSwitch = computed(
+    () => this.cards().length > 0 && this.eventCards().length > 0,
+  );
+  protected readonly paneOptions = computed<UiSegment<'groupbuy' | 'event'>[]>(() => [
+    { value: 'groupbuy', label: `團購 ${this.cards().length}` },
+    { value: 'event', label: `活動 ${this.eventCards().length}` },
+  ]);
   protected readonly todoRows = computed(() =>
     todoRows(this.todos(), this.orders(), this.registrations()),
   );

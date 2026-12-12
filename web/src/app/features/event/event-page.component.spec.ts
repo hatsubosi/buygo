@@ -200,6 +200,13 @@ describe('EventPageComponent', () => {
     );
     expect(t.el.querySelector('[data-testid="payable"]')?.textContent).toContain('NT$400');
     expect(t.el.textContent).toContain('應付金額（估計）');
+    // The bar: items and payable on the left, 小計 · 優惠 above the button on the right.
+    const left = must(t.el.querySelector('.bar__left'));
+    expect(left.textContent).toContain('應付金額（估計）');
+    expect(left.querySelector('[data-testid="payable"]')).not.toBeNull();
+    const right = must(t.el.querySelector('.bar__right'));
+    expect(right.querySelector('[data-testid="bar-amounts"]')?.textContent).toMatch(/小計.*優惠/);
+    expect(right.querySelector('button')).not.toBeNull();
     // The notice must be agreed first.
     expect(must(t.button('報名')).disabled).toBe(true);
     const agree = [...t.el.querySelectorAll<HTMLInputElement>('ui-choice input')].at(-1);

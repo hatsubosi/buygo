@@ -55,6 +55,9 @@ export interface ItemTotal {
   cap: string;
   /** 「下限 10 名額，已達到」「下限 8 名額，未達下限（少 2 名額）」「沒有設下限」 */
   min: string;
+  /** The phone's shorter lines: 「上限 24」「下限 8 未達」. */
+  capShort: string;
+  minShort: string;
   short: boolean;
 }
 
@@ -84,6 +87,9 @@ export function itemTotals(
             : short
               ? `下限 ${min} 名額，未達下限（少 ${min - registered} 名額）`
               : `下限 ${min} 名額，已達到`,
+        capShort: i.maxParticipants === undefined ? '不限上限' : `上限 ${i.maxParticipants}`,
+        minShort:
+          min === undefined ? '沒有下限' : short ? `下限 ${min} 未達` : `下限 ${min} 已達到`,
         short,
       };
     });

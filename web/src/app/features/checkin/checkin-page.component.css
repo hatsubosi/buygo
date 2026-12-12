@@ -92,8 +92,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-.strong {
+.money__balance {
+  align-items: baseline;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.money__balance dd {
+  font-size: 22px;
   font-weight: 700;
+}
+
+.money__balance--owes dd {
+  color: var(--warn);
 }
 
 .muted {

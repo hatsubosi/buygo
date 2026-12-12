@@ -197,15 +197,15 @@
         <p class="failure" role="alert">{{ failure() }}</p>
       }
       <div class="bar__row">
-        <span class="bar__sum">
-          <span class="small">{{ estimate().lines || '還沒選項目' }}</span>
-          <span class="muted small">{{ amounts() }}</span>
-        </span>
-        <span class="bar__go">
+        <span class="bar__left">
+          <span class="small bar__lines">{{ estimate().lines || '還沒選項目' }}</span>
           <span class="bar__pay">
             <span class="muted small">應付金額{{ estimate().estimated ? '（估計）' : '' }}</span>
             <strong class="big" data-testid="payable">{{ payable() }}</strong>
           </span>
+        </span>
+        <span class="bar__right">
+          <span class="muted small bar__amounts" data-testid="bar-amounts">{{ amounts() }}</span>
           <button
             uiButton="primary"
             type="button"
