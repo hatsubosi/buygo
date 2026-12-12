@@ -7,11 +7,11 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { AuthService } from '../../../core/auth/auth.service';
 import { type AdminUser, UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AdminUsersService } from '../../../core/user/admin-users.service';
+import { AdminHeaderComponent } from '../admin-header.component';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
@@ -54,7 +54,7 @@ export function changeErrorText(err: unknown): string {
   selector: 'app-admin-users',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink,
+    AdminHeaderComponent,
     UiButton,
     UiField,
     UiIcon,

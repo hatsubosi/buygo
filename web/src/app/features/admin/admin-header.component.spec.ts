@@ -1,0 +1,42 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { describe, expect, it } from 'vitest';
+import { ADMIN_TABS, AdminHeaderComponent, type AdminTabId } from './admin-header.component';
+
+function render(current: AdminTabId) {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const fixture = TestBed.createComponent(AdminHeaderComponent);
+  fixture.componentRef.setInput('current', current);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+describe('AdminHeaderComponent', () => {
+  it('has the heading and only the tabs whose pages exist, in the fixed order', () => {
+    const el = render('users');
+    expect(el.querySelector('h1')?.textContent).toBe('系統管理');
+    const links = Array.from(el.querySelectorAll('nav[aria-label="系統管理分頁"] a'));
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['使用者', '公告']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/admin/users',
+      '/admin/announcements',
+    ]);
+  });
+
+  it('marks the current page, and only it', () => {
+    const el = render('announcements');
+    const current = el.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent?.trim()).toBe('公告');
+  });
+
+  it('lists the five tabs in the order 使用者、所有團購、所有活動、模板、公告', () => {
+    expect(ADMIN_TABS.map((t) => t.label)).toEqual([
+      '使用者',
+      '所有團購',
+      '所有活動',
+      '模板',
+      '公告',
+    ]);
+  });
+});

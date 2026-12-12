@@ -54,6 +54,14 @@ afterEach(() => {
 });
 
 describe('AdminUsersComponent', () => {
+  it('has the heading and the tab bar of 系統管理 with 使用者 current', async () => {
+    const { el } = await setup([person('u1', '小明')]);
+    expect(el.querySelector('h1')?.textContent).toBe('系統管理');
+    const tabs = Array.from(el.querySelectorAll('nav[aria-label="系統管理分頁"] a'));
+    expect(tabs.map((a) => a.textContent?.trim())).toEqual(['使用者', '公告']);
+    expect(el.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('使用者');
+  });
+
   it('lists each user with role and suspended state', async () => {
     const { el } = await setup([
       person('u1', '小明'),

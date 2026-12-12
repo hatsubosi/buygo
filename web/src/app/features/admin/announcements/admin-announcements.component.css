@@ -1,0 +1,121 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.list,
+.panel {
+  min-width: 0;
+}
+
+.panel {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.period {
+  color: var(--text-muted);
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.actions > * + * {
+  margin-left: 8px;
+}
+
+@media (min-width: 768px) {
+  .list {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+
+  .table thead th,
+  .period {
+    white-space: nowrap;
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 16px;
+  }
+
+  .actions {
+    padding-right: 16px;
+    text-align: right;
+  }
+
+  .table tbody tr.editing {
+    background: var(--selected);
+  }
+}
+
+@media (min-width: 1100px) {
+  .cols {
+    grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr);
+  }
+
+  .panel {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+/* Phone: one card per row (styles/card-table.css); the cards hold the page's gutters. */
+@media (max-width: 767px) {
+  .actions > * {
+    flex: 1 1 0;
+  }
+
+  .actions > * + * {
+    margin-left: 0;
+  }
+}

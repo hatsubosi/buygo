@@ -129,6 +129,15 @@ export const routes: Routes = [
         ...RECHECK_ON_ROLE_CHANGE,
       },
       {
+        path: 'admin/announcements',
+        loadComponent: () =>
+          import('./features/admin/announcements/admin-announcements.component').then(
+            (m) => m.AdminAnnouncementsComponent,
+          ),
+        canActivate: [authGuard, adminGuard],
+        ...RECHECK_ON_ROLE_CHANGE,
+      },
+      {
         path: 'orders',
         loadComponent: () =>
           import('./features/orders/orders.component').then((m) => m.OrdersComponent),

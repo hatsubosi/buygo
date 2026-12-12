@@ -1,0 +1,71 @@
+<div class="page">
+  <app-admin-header current="announcements" />
+
+  @if (phone()) {
+    <button uiButton="primary" size="page" type="button" (click)="openCreate()">新增公告</button>
+  }
+
+  <div class="cols">
+    <section class="list" aria-label="公告列表">
+      @if (loading()) {
+        <ui-skeleton [rows]="3" />
+      } @else if (loadFailed(); as failed) {
+        <ui-load-error [reason]="failed.reason" (retry)="load()" />
+      } @else if (rows().length === 0) {
+        <ui-empty message="還沒有公告" />
+      } @else {
+        <table class="table ui-card-table">
+          <thead>
+            <tr>
+              <th scope="col">標題</th>
+              <th scope="col">顯示期間</th>
+              <th scope="col">置頂</th>
+              <th scope="col">狀態</th>
+              <th scope="col"><span class="sr-only">動作</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of views(); track v.a.id) {
+              <tr [attr.data-announcement]="v.a.id" [class.editing]="editing()?.id === v.a.id">
+                <th scope="row" class="title">{{ v.a.title }}</th>
+                <td class="period" data-label="顯示期間">{{ v.period }}</td>
+                <td data-label="置頂">{{ v.a.pinned ? '是' : '否' }}</td>
+                <td data-label="狀態">
+                  <ui-tag [tone]="v.tone">{{ v.status }}</ui-tag>
+                </td>
+                <td class="actions">
+                  <button
+                    uiButton="secondary"
+                    type="button"
+                    [attr.aria-label]="'編輯：' + v.a.title"
+                    (click)="edit(v.a)"
+                  >
+                    編輯
+                  </button>
+                  <button
+                    uiButton="danger"
+                    type="button"
+                    [attr.aria-label]="'刪除：' + v.a.title"
+                    (click)="remove(v.a)"
+                  >
+                    刪除
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    @if (!phone()) {
+      <section class="panel" aria-label="新增或編輯公告">
+        <app-announcement-form
+          [announcement]="editing()"
+          [run]="save"
+          (cancelled)="stopEditing()"
+        />
+      </section>
+    }
+  </div>
+</div>

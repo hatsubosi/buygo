@@ -12,37 +12,6 @@
   padding: 0 10px 24px;
 }
 
-h1 {
-  margin: 0;
-  padding: 8px 4px 0;
-  font-size: 19px;
-  font-weight: 700;
-}
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
-.tab {
-  flex: none;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  color: var(--text-muted);
-  text-decoration: none;
-}
-
-.tab.active {
-  border-bottom: 2px solid var(--accent);
-  color: var(--text);
-  font-weight: 700;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -141,10 +110,6 @@ h1 {
 }
 
 @media (min-width: 768px) {
-  h1 {
-    font-size: 22px;
-  }
-
   .row {
     grid-template-columns: minmax(0, 1fr) 96px 180px 120px;
     padding: 8px 16px;
