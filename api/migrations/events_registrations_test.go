@@ -135,7 +135,7 @@ func TestMigrations_EventsRegistrations(t *testing.T) {
 	_, err = p.DownTo(ctx, 7)
 	require.NoError(t, err, "down")
 	down := publicTables(t, db)
-	assert.ElementsMatch(t, []string{"event_discounts"}, minus(before, down))
+	assert.ElementsMatch(t, []string{"announcements", "event_discounts"}, minus(before, down))
 	assert.ElementsMatch(t, []string{"discount_rules"}, minus(down, before))
 	assert.Contains(t, tableColumns(t, db, "registrations"), "total_amount", "old shape is back")
 

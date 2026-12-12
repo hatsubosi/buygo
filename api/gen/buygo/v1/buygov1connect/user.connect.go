@@ -71,6 +71,18 @@ const (
 	UserServiceGetHomeFeaturedProcedure = "/buygo.v1.UserService/GetHomeFeatured"
 	// UserServiceGetMyTodosProcedure is the fully-qualified name of the UserService's GetMyTodos RPC.
 	UserServiceGetMyTodosProcedure = "/buygo.v1.UserService/GetMyTodos"
+	// UserServiceListAnnouncementsProcedure is the fully-qualified name of the UserService's
+	// ListAnnouncements RPC.
+	UserServiceListAnnouncementsProcedure = "/buygo.v1.UserService/ListAnnouncements"
+	// UserServiceCreateAnnouncementProcedure is the fully-qualified name of the UserService's
+	// CreateAnnouncement RPC.
+	UserServiceCreateAnnouncementProcedure = "/buygo.v1.UserService/CreateAnnouncement"
+	// UserServiceUpdateAnnouncementProcedure is the fully-qualified name of the UserService's
+	// UpdateAnnouncement RPC.
+	UserServiceUpdateAnnouncementProcedure = "/buygo.v1.UserService/UpdateAnnouncement"
+	// UserServiceDeleteAnnouncementProcedure is the fully-qualified name of the UserService's
+	// DeleteAnnouncement RPC.
+	UserServiceDeleteAnnouncementProcedure = "/buygo.v1.UserService/DeleteAnnouncement"
 	// UserServiceListUsersProcedure is the fully-qualified name of the UserService's ListUsers RPC.
 	UserServiceListUsersProcedure = "/buygo.v1.UserService/ListUsers"
 	// UserServiceUpdateUserRoleProcedure is the fully-qualified name of the UserService's
@@ -135,6 +147,18 @@ type UserServiceClient interface {
 	// GetMyTodos returns things the caller must act on across their orders and registrations.
 	// Access: Authenticated
 	GetMyTodos(context.Context, *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error)
+	// ListAnnouncements returns announcements. Guests and members get only active ones.
+	// Access: Public
+	ListAnnouncements(context.Context, *connect.Request[v1.ListAnnouncementsRequest]) (*connect.Response[v1.ListAnnouncementsResponse], error)
+	// CreateAnnouncement publishes a site-wide announcement.
+	// Access: Admin only
+	CreateAnnouncement(context.Context, *connect.Request[v1.CreateAnnouncementRequest]) (*connect.Response[v1.CreateAnnouncementResponse], error)
+	// UpdateAnnouncement edits an announcement.
+	// Access: Admin only
+	UpdateAnnouncement(context.Context, *connect.Request[v1.UpdateAnnouncementRequest]) (*connect.Response[v1.UpdateAnnouncementResponse], error)
+	// DeleteAnnouncement removes an announcement.
+	// Access: Admin only
+	DeleteAnnouncement(context.Context, *connect.Request[v1.DeleteAnnouncementRequest]) (*connect.Response[v1.DeleteAnnouncementResponse], error)
 	// ListUsers lists and searches all users.
 	// Access: Admin only
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -243,6 +267,30 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("GetMyTodos")),
 			connect.WithClientOptions(opts...),
 		),
+		listAnnouncements: connect.NewClient[v1.ListAnnouncementsRequest, v1.ListAnnouncementsResponse](
+			httpClient,
+			baseURL+UserServiceListAnnouncementsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListAnnouncements")),
+			connect.WithClientOptions(opts...),
+		),
+		createAnnouncement: connect.NewClient[v1.CreateAnnouncementRequest, v1.CreateAnnouncementResponse](
+			httpClient,
+			baseURL+UserServiceCreateAnnouncementProcedure,
+			connect.WithSchema(userServiceMethods.ByName("CreateAnnouncement")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAnnouncement: connect.NewClient[v1.UpdateAnnouncementRequest, v1.UpdateAnnouncementResponse](
+			httpClient,
+			baseURL+UserServiceUpdateAnnouncementProcedure,
+			connect.WithSchema(userServiceMethods.ByName("UpdateAnnouncement")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteAnnouncement: connect.NewClient[v1.DeleteAnnouncementRequest, v1.DeleteAnnouncementResponse](
+			httpClient,
+			baseURL+UserServiceDeleteAnnouncementProcedure,
+			connect.WithSchema(userServiceMethods.ByName("DeleteAnnouncement")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsers: connect.NewClient[v1.ListUsersRequest, v1.ListUsersResponse](
 			httpClient,
 			baseURL+UserServiceListUsersProcedure,
@@ -280,6 +328,10 @@ type userServiceClient struct {
 	lookupUser            *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
 	getHomeFeatured       *connect.Client[v1.GetHomeFeaturedRequest, v1.GetHomeFeaturedResponse]
 	getMyTodos            *connect.Client[v1.GetMyTodosRequest, v1.GetMyTodosResponse]
+	listAnnouncements     *connect.Client[v1.ListAnnouncementsRequest, v1.ListAnnouncementsResponse]
+	createAnnouncement    *connect.Client[v1.CreateAnnouncementRequest, v1.CreateAnnouncementResponse]
+	updateAnnouncement    *connect.Client[v1.UpdateAnnouncementRequest, v1.UpdateAnnouncementResponse]
+	deleteAnnouncement    *connect.Client[v1.DeleteAnnouncementRequest, v1.DeleteAnnouncementResponse]
 	listUsers             *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
 	updateUserRole        *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
 	setUserSuspended      *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
@@ -355,6 +407,26 @@ func (c *userServiceClient) GetMyTodos(ctx context.Context, req *connect.Request
 	return c.getMyTodos.CallUnary(ctx, req)
 }
 
+// ListAnnouncements calls buygo.v1.UserService.ListAnnouncements.
+func (c *userServiceClient) ListAnnouncements(ctx context.Context, req *connect.Request[v1.ListAnnouncementsRequest]) (*connect.Response[v1.ListAnnouncementsResponse], error) {
+	return c.listAnnouncements.CallUnary(ctx, req)
+}
+
+// CreateAnnouncement calls buygo.v1.UserService.CreateAnnouncement.
+func (c *userServiceClient) CreateAnnouncement(ctx context.Context, req *connect.Request[v1.CreateAnnouncementRequest]) (*connect.Response[v1.CreateAnnouncementResponse], error) {
+	return c.createAnnouncement.CallUnary(ctx, req)
+}
+
+// UpdateAnnouncement calls buygo.v1.UserService.UpdateAnnouncement.
+func (c *userServiceClient) UpdateAnnouncement(ctx context.Context, req *connect.Request[v1.UpdateAnnouncementRequest]) (*connect.Response[v1.UpdateAnnouncementResponse], error) {
+	return c.updateAnnouncement.CallUnary(ctx, req)
+}
+
+// DeleteAnnouncement calls buygo.v1.UserService.DeleteAnnouncement.
+func (c *userServiceClient) DeleteAnnouncement(ctx context.Context, req *connect.Request[v1.DeleteAnnouncementRequest]) (*connect.Response[v1.DeleteAnnouncementResponse], error) {
+	return c.deleteAnnouncement.CallUnary(ctx, req)
+}
+
 // ListUsers calls buygo.v1.UserService.ListUsers.
 func (c *userServiceClient) ListUsers(ctx context.Context, req *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
 	return c.listUsers.CallUnary(ctx, req)
@@ -424,6 +496,18 @@ type UserServiceHandler interface {
 	// GetMyTodos returns things the caller must act on across their orders and registrations.
 	// Access: Authenticated
 	GetMyTodos(context.Context, *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error)
+	// ListAnnouncements returns announcements. Guests and members get only active ones.
+	// Access: Public
+	ListAnnouncements(context.Context, *connect.Request[v1.ListAnnouncementsRequest]) (*connect.Response[v1.ListAnnouncementsResponse], error)
+	// CreateAnnouncement publishes a site-wide announcement.
+	// Access: Admin only
+	CreateAnnouncement(context.Context, *connect.Request[v1.CreateAnnouncementRequest]) (*connect.Response[v1.CreateAnnouncementResponse], error)
+	// UpdateAnnouncement edits an announcement.
+	// Access: Admin only
+	UpdateAnnouncement(context.Context, *connect.Request[v1.UpdateAnnouncementRequest]) (*connect.Response[v1.UpdateAnnouncementResponse], error)
+	// DeleteAnnouncement removes an announcement.
+	// Access: Admin only
+	DeleteAnnouncement(context.Context, *connect.Request[v1.DeleteAnnouncementRequest]) (*connect.Response[v1.DeleteAnnouncementResponse], error)
 	// ListUsers lists and searches all users.
 	// Access: Admin only
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
@@ -528,6 +612,30 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("GetMyTodos")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceListAnnouncementsHandler := connect.NewUnaryHandler(
+		UserServiceListAnnouncementsProcedure,
+		svc.ListAnnouncements,
+		connect.WithSchema(userServiceMethods.ByName("ListAnnouncements")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceCreateAnnouncementHandler := connect.NewUnaryHandler(
+		UserServiceCreateAnnouncementProcedure,
+		svc.CreateAnnouncement,
+		connect.WithSchema(userServiceMethods.ByName("CreateAnnouncement")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceUpdateAnnouncementHandler := connect.NewUnaryHandler(
+		UserServiceUpdateAnnouncementProcedure,
+		svc.UpdateAnnouncement,
+		connect.WithSchema(userServiceMethods.ByName("UpdateAnnouncement")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceDeleteAnnouncementHandler := connect.NewUnaryHandler(
+		UserServiceDeleteAnnouncementProcedure,
+		svc.DeleteAnnouncement,
+		connect.WithSchema(userServiceMethods.ByName("DeleteAnnouncement")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceListUsersHandler := connect.NewUnaryHandler(
 		UserServiceListUsersProcedure,
 		svc.ListUsers,
@@ -576,6 +684,14 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceGetHomeFeaturedHandler.ServeHTTP(w, r)
 		case UserServiceGetMyTodosProcedure:
 			userServiceGetMyTodosHandler.ServeHTTP(w, r)
+		case UserServiceListAnnouncementsProcedure:
+			userServiceListAnnouncementsHandler.ServeHTTP(w, r)
+		case UserServiceCreateAnnouncementProcedure:
+			userServiceCreateAnnouncementHandler.ServeHTTP(w, r)
+		case UserServiceUpdateAnnouncementProcedure:
+			userServiceUpdateAnnouncementHandler.ServeHTTP(w, r)
+		case UserServiceDeleteAnnouncementProcedure:
+			userServiceDeleteAnnouncementHandler.ServeHTTP(w, r)
 		case UserServiceListUsersProcedure:
 			userServiceListUsersHandler.ServeHTTP(w, r)
 		case UserServiceUpdateUserRoleProcedure:
@@ -645,6 +761,22 @@ func (UnimplementedUserServiceHandler) GetHomeFeatured(context.Context, *connect
 
 func (UnimplementedUserServiceHandler) GetMyTodos(context.Context, *connect.Request[v1.GetMyTodosRequest]) (*connect.Response[v1.GetMyTodosResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.GetMyTodos is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListAnnouncements(context.Context, *connect.Request[v1.ListAnnouncementsRequest]) (*connect.Response[v1.ListAnnouncementsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.ListAnnouncements is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) CreateAnnouncement(context.Context, *connect.Request[v1.CreateAnnouncementRequest]) (*connect.Response[v1.CreateAnnouncementResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.CreateAnnouncement is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) UpdateAnnouncement(context.Context, *connect.Request[v1.UpdateAnnouncementRequest]) (*connect.Response[v1.UpdateAnnouncementResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.UpdateAnnouncement is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) DeleteAnnouncement(context.Context, *connect.Request[v1.DeleteAnnouncementRequest]) (*connect.Response[v1.DeleteAnnouncementResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.DeleteAnnouncement is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {

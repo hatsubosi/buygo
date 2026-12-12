@@ -77,8 +77,8 @@ func TestMigrations_CostsAdjustments(t *testing.T) {
 	_, err = p.DownTo(ctx, 6)
 	require.NoError(t, err, "down")
 	down := publicTables(t, db)
-	// Rolling back to 6 also rolls back 5-1, which renames discount_rules to event_discounts.
-	assert.ElementsMatch(t, []string{"cost_shares", "event_discounts", "group_buy_costs", "order_adjustments"}, minus(before, down))
+	// Rolling back to 6 also rolls back 5-1, which renames discount_rules to event_discounts, and 6-1 (announcements).
+	assert.ElementsMatch(t, []string{"announcements", "cost_shares", "event_discounts", "group_buy_costs", "order_adjustments"}, minus(before, down))
 	assert.ElementsMatch(t, []string{"discount_rules"}, minus(down, before))
 
 	_, err = p.Up(ctx)

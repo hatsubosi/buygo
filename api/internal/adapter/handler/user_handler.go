@@ -20,6 +20,8 @@ type UserHandler struct {
 	svc    *service.UserService
 	home   *service.HomeService
 	images image.PublicBase
+
+	announcements *service.AnnouncementService
 }
 
 // UserHandlerOption configures a UserHandler.
@@ -30,6 +32,12 @@ type UserHandlerOption func(*UserHandler)
 // Unimplemented.
 func WithHome(home *service.HomeService, images image.PublicBase) UserHandlerOption {
 	return func(h *UserHandler) { h.home, h.images = home, images }
+}
+
+// WithAnnouncements serves the announcement RPCs from announcements. Without
+// it they answer Unimplemented.
+func WithAnnouncements(announcements *service.AnnouncementService) UserHandlerOption {
+	return func(h *UserHandler) { h.announcements = announcements }
 }
 
 func NewUserHandler(svc *service.UserService, opts ...UserHandlerOption) *UserHandler {

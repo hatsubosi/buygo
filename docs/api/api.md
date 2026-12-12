@@ -265,8 +265,13 @@
     - [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest)
     - [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse)
     - [AdminUser](#buygo-v1-AdminUser)
+    - [Announcement](#buygo-v1-Announcement)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
     - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
+    - [CreateAnnouncementRequest](#buygo-v1-CreateAnnouncementRequest)
+    - [CreateAnnouncementResponse](#buygo-v1-CreateAnnouncementResponse)
+    - [DeleteAnnouncementRequest](#buygo-v1-DeleteAnnouncementRequest)
+    - [DeleteAnnouncementResponse](#buygo-v1-DeleteAnnouncementResponse)
     - [GetHomeFeaturedRequest](#buygo-v1-GetHomeFeaturedRequest)
     - [GetHomeFeaturedResponse](#buygo-v1-GetHomeFeaturedResponse)
     - [GetManagerInviteRequest](#buygo-v1-GetManagerInviteRequest)
@@ -277,6 +282,8 @@
     - [GetMyTodosResponse](#buygo-v1-GetMyTodosResponse)
     - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
     - [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse)
+    - [ListAnnouncementsRequest](#buygo-v1-ListAnnouncementsRequest)
+    - [ListAnnouncementsResponse](#buygo-v1-ListAnnouncementsResponse)
     - [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest)
     - [ListFavoriteManagersResponse](#buygo-v1-ListFavoriteManagersResponse)
     - [ListUsersRequest](#buygo-v1-ListUsersRequest)
@@ -293,6 +300,8 @@
     - [Todo](#buygo-v1-Todo)
     - [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest)
     - [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse)
+    - [UpdateAnnouncementRequest](#buygo-v1-UpdateAnnouncementRequest)
+    - [UpdateAnnouncementResponse](#buygo-v1-UpdateAnnouncementResponse)
     - [UpdateMeRequest](#buygo-v1-UpdateMeRequest)
     - [UpdateMeResponse](#buygo-v1-UpdateMeResponse)
     - [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest)
@@ -4497,6 +4506,27 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-Announcement"></a>
+
+### Announcement
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| title | [string](#string) |  |  |
+| body | [string](#string) |  | Plain text. Line breaks are kept. |
+| pinned | [bool](#bool) |  |  |
+| starts_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| ends_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | Unset means it never ends. |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-CreateAccessTokenRequest"></a>
 
 ### CreateAccessTokenRequest
@@ -4523,6 +4553,65 @@ A user as seen by a sysadmin.
 | ----- | ---- | ----- | ----------- |
 | token | [AccessToken](#buygo-v1-AccessToken) |  |  |
 | plaintext | [string](#string) |  | Shown once. Send it as &#34;Authorization: Bearer &lt;plaintext&gt;&#34;. |
+
+
+
+
+
+
+<a name="buygo-v1-CreateAnnouncementRequest"></a>
+
+### CreateAnnouncementRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| title | [string](#string) |  |  |
+| body | [string](#string) |  |  |
+| pinned | [bool](#bool) |  |  |
+| starts_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| ends_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-CreateAnnouncementResponse"></a>
+
+### CreateAnnouncementResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| announcement | [Announcement](#buygo-v1-Announcement) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteAnnouncementRequest"></a>
+
+### DeleteAnnouncementRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteAnnouncementResponse"></a>
+
+### DeleteAnnouncementResponse
+
 
 
 
@@ -4661,6 +4750,38 @@ A user as seen by a sysadmin.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | tokens | [AccessToken](#buygo-v1-AccessToken) | repeated |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListAnnouncementsRequest"></a>
+
+### ListAnnouncementsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+| include_inactive | [bool](#bool) |  | Sysadmin only: also return scheduled and ended announcements. |
+
+
+
+
+
+
+<a name="buygo-v1-ListAnnouncementsResponse"></a>
+
+### ListAnnouncementsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| announcements | [Announcement](#buygo-v1-Announcement) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -4909,6 +5030,41 @@ The caller&#39;s own account.
 
 
 
+<a name="buygo-v1-UpdateAnnouncementRequest"></a>
+
+### UpdateAnnouncementRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| title | [string](#string) |  |  |
+| body | [string](#string) |  |  |
+| pinned | [bool](#bool) |  |  |
+| starts_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| ends_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateAnnouncementResponse"></a>
+
+### UpdateAnnouncementResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| announcement | [Announcement](#buygo-v1-Announcement) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateMeRequest"></a>
 
 ### UpdateMeRequest
@@ -5036,7 +5192,8 @@ What an invite link is for.
 <a name="buygo-v1-UserService"></a>
 
 ### UserService
-UserService covers the signed-in user&#39;s own account, access tokens and looking up users.
+UserService covers the signed-in user&#39;s own account, the home page, site-wide
+announcements and system administration of users.
 
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
@@ -5054,6 +5211,10 @@ UserService covers the signed-in user&#39;s own account, access tokens and looki
 | LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | GetHomeFeatured | [GetHomeFeaturedRequest](#buygo-v1-GetHomeFeaturedRequest) | [GetHomeFeaturedResponse](#buygo-v1-GetHomeFeaturedResponse) | GetHomeFeatured returns the one item to feature on the home page, if any. Access: Public |
 | GetMyTodos | [GetMyTodosRequest](#buygo-v1-GetMyTodosRequest) | [GetMyTodosResponse](#buygo-v1-GetMyTodosResponse) | GetMyTodos returns things the caller must act on across their orders and registrations. Access: Authenticated |
+| ListAnnouncements | [ListAnnouncementsRequest](#buygo-v1-ListAnnouncementsRequest) | [ListAnnouncementsResponse](#buygo-v1-ListAnnouncementsResponse) | ListAnnouncements returns announcements. Guests and members get only active ones. Access: Public |
+| CreateAnnouncement | [CreateAnnouncementRequest](#buygo-v1-CreateAnnouncementRequest) | [CreateAnnouncementResponse](#buygo-v1-CreateAnnouncementResponse) | CreateAnnouncement publishes a site-wide announcement. Access: Admin only |
+| UpdateAnnouncement | [UpdateAnnouncementRequest](#buygo-v1-UpdateAnnouncementRequest) | [UpdateAnnouncementResponse](#buygo-v1-UpdateAnnouncementResponse) | UpdateAnnouncement edits an announcement. Access: Admin only |
+| DeleteAnnouncement | [DeleteAnnouncementRequest](#buygo-v1-DeleteAnnouncementRequest) | [DeleteAnnouncementResponse](#buygo-v1-DeleteAnnouncementResponse) | DeleteAnnouncement removes an announcement. Access: Admin only |
 | ListUsers | [ListUsersRequest](#buygo-v1-ListUsersRequest) | [ListUsersResponse](#buygo-v1-ListUsersResponse) | ListUsers lists and searches all users. Access: Admin only |
 | UpdateUserRole | [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest) | [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse) | UpdateUserRole grants or removes the organizer or sysadmin role. Callers cannot change their own role. Access: Admin only |
 | SetUserSuspended | [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest) | [SetUserSuspendedResponse](#buygo-v1-SetUserSuspendedResponse) | SetUserSuspended suspends or restores a user. Suspending deletes all their sessions. Callers cannot suspend themselves. Access: Admin only |

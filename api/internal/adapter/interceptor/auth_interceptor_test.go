@@ -70,7 +70,8 @@ func newEnv(t *testing.T) *testEnv {
 		handler.NewGroupBuyHandler(service.NewGroupBuyService(postgres.NewGroupBuyRepository(db), clk.Now), ""), opts))
 	mux.Handle(buygov1connect.NewUserServiceHandler(
 		handler.NewUserHandler(service.NewUserService(e.users, postgres.NewIdentityRepository(db), e.tokens,
-			postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), e.svc, clk.Now)), opts))
+			postgres.NewManagementRepository(db), postgres.NewUserAdminRepository(db), e.svc, clk.Now),
+			handler.WithAnnouncements(service.NewAnnouncementService(postgres.NewAnnouncementRepository(db), clk.Now))), opts))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -602,6 +603,50 @@ func TestRule_TK05_TokenCannotMintTokensOrAdminister(t *testing.T) {
 	session(p).apply(mint.Header())
 	_, err = e.userc.CreateAccessToken(context.Background(), mint)
 	assert.NoError(t, err, "the same call works with a session")
+}
+
+// TestRule_TK05_TokenCannotWriteAnnouncements: the three announcement writes
+// are admin-only RPCs, so a token is refused before the handler runs, while
+// the public list still answers a token request.
+func TestRule_TK05_TokenCannotWriteAnnouncements(t *testing.T) {
+	e := newEnv(t)
+	admin := fixtures.User(t, e.db, "admin-1", user.RoleSysAdmin)
+	p := e.newSession(t, admin)
+	tok := e.newToken(t, admin, t0.Add(30*day))
+	start := timestamppb.New(t0)
+
+	calls := map[string]func(c creds) error{
+		"CreateAnnouncement": func(c creds) error {
+			r := connect.NewRequest(&v1.CreateAnnouncementRequest{Title: "x", StartsAt: start})
+			c.apply(r.Header())
+			_, err := e.userc.CreateAnnouncement(context.Background(), r)
+			return err
+		},
+		"UpdateAnnouncement": func(c creds) error {
+			r := connect.NewRequest(&v1.UpdateAnnouncementRequest{Id: fixtures.ID("none"), Title: "x", StartsAt: start})
+			c.apply(r.Header())
+			_, err := e.userc.UpdateAnnouncement(context.Background(), r)
+			return err
+		},
+		"DeleteAnnouncement": func(c creds) error {
+			r := connect.NewRequest(&v1.DeleteAnnouncementRequest{Id: fixtures.ID("none")})
+			c.apply(r.Header())
+			_, err := e.userc.DeleteAnnouncement(context.Background(), r)
+			return err
+		},
+	}
+	for name, call := range calls {
+		assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(call(token(tok))), name+" with a token")
+		assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(call(creds{})), name+" as a guest")
+	}
+	assert.NoError(t, calls["CreateAnnouncement"](session(p)), "a session works")
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(calls["UpdateAnnouncement"](session(p))), "it reaches the handler")
+
+	list := connect.NewRequest(&v1.ListAnnouncementsRequest{IncludeInactive: true})
+	token(tok).apply(list.Header())
+	resp, err := e.userc.ListAnnouncements(context.Background(), list)
+	require.NoError(t, err, "the public list accepts a token")
+	assert.Len(t, resp.Msg.Announcements, 1, "and a token's include_inactive shows only active ones")
 }
 
 func TestAuthInterceptor_InvalidTokenDoesNotFallBackToCookie(t *testing.T) {

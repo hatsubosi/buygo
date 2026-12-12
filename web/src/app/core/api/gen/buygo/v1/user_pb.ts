@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/user.proto.
  */
 export const file_buygo_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChNidXlnby92MS91c2VyLnByb3RvEghidXlnby52MSKUAgoCTWUSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkSDQoFZW1haWwYBCABKAkSIAoEcm9sZRgFIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBiADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEhgKEG1hbmFnZXNfYW55dGhpbmcYByABKAgSKgoPZGVmYXVsdF9jb250YWN0GAggASgLMhEuYnV5Z28udjEuQ29udGFjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxHZXRNZVJlcXVlc3QiKQoNR2V0TWVSZXNwb25zZRIYCgJtZRgBIAEoCzIMLmJ1eWdvLnYxLk1lIlMKD1VwZGF0ZU1lUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSKgoPZGVmYXVsdF9jb250YWN0GAIgASgLMhEuYnV5Z28udjEuQ29udGFjdCIsChBVcGRhdGVNZVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUiQgoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EikKCHByb3ZpZGVyGAEgASgOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlciIyChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUi6QEKC0FjY2Vzc1Rva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEiQKBXRva2VuGAEgASgLMhUuYnV5Z28udjEuQWNjZXNzVG9rZW4SEQoJcGxhaW50ZXh0GAIgASgJIhkKF0xpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0IkEKGExpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRIlCgZ0b2tlbnMYASADKAsyFS5idXlnby52MS5BY2Nlc3NUb2tlbiImChhSZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QSCgoCaWQYASABKAkiGwoZUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZSIoChdHZXRNYW5hZ2VySW52aXRlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJ4ChhHZXRNYW5hZ2VySW52aXRlUmVzcG9uc2USKQoEa2luZBgBIAEoDjIbLmJ1eWdvLnYxLk1hbmFnZXJJbnZpdGVLaW5kEg0KBXRpdGxlGAIgASgJEiIKB2ludml0ZXIYAyABKAsyES5idXlnby52MS5Vc2VyUmVmIisKGkFjY2VwdE1hbmFnZXJJbnZpdGVSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIkUKG0FjY2VwdE1hbmFnZXJJbnZpdGVSZXNwb25zZRIUCgxncm91cF9idXlfaWQYASABKAkSEAoIZXZlbnRfaWQYAiABKAkiHQobTGlzdEZhdm9yaXRlTWFuYWdlcnNSZXF1ZXN0IkAKHExpc3RGYXZvcml0ZU1hbmFnZXJzUmVzcG9uc2USIAoFdXNlcnMYASADKAsyES5idXlnby52MS5Vc2VyUmVmIiwKGUFkZEZhdm9yaXRlTWFuYWdlclJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSIcChpBZGRGYXZvcml0ZU1hbmFnZXJSZXNwb25zZSIvChxSZW1vdmVGYXZvcml0ZU1hbmFnZXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiHwodUmVtb3ZlRmF2b3JpdGVNYW5hZ2VyUmVzcG9uc2UiJAoRTG9va3VwVXNlclJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSI1ChJMb29rdXBVc2VyUmVzcG9uc2USHwoEdXNlchgBIAEoCzIRLmJ1eWdvLnYxLlVzZXJSZWYiGAoWR2V0SG9tZUZlYXR1cmVkUmVxdWVzdCLJAQoXR2V0SG9tZUZlYXR1cmVkUmVzcG9uc2USFAoMZ3JvdXBfYnV5X2lkGAEgASgJEhAKCGV2ZW50X2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEhcKD2NvdmVyX2ltYWdlX3VybBgEIAEoCRIcChRjcmVhdG9yX2Rpc3BsYXlfbmFtZRgFIAEoCRIsCghkZWFkbGluZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKaXRlbV9jb3VudBgHIAEoBSJvCgRUb2RvEiAKBGtpbmQYASABKA4yEi5idXlnby52MS5Ub2RvS2luZBIUCgxncm91cF9idXlfaWQYAiABKAkSEAoIZXZlbnRfaWQYAyABKAkSDQoFdGl0bGUYBCABKAkSDgoGYW1vdW50GAUgASgDIhMKEUdldE15VG9kb3NSZXF1ZXN0IjMKEkdldE15VG9kb3NSZXNwb25zZRIdCgV0b2RvcxgBIAMoCzIOLmJ1eWdvLnYxLlRvZG8ivgIKCUFkbWluVXNlchIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSIAoEcm9sZRgEIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBSADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEjAKDHN1c3BlbmRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSZ3JvdXBfYnV5c19jcmVhdGVkGAggASgFEhYKDmV2ZW50c19jcmVhdGVkGAkgASgFEhUKDW1hbmFnZWRfY291bnQYCiABKAUieQoQTGlzdFVzZXJzUmVxdWVzdBIcCgRwYWdlGAEgASgLMg4uYnV5Z28udjEuUGFnZRINCgVxdWVyeRgCIAEoCRIgCgRyb2xlGAMgASgOMhIuYnV5Z28udjEuVXNlclJvbGUSFgoOc3VzcGVuZGVkX29ubHkYBCABKAgiXgoRTGlzdFVzZXJzUmVzcG9uc2USIgoFdXNlcnMYASADKAsyEy5idXlnby52MS5BZG1pblVzZXISJQoJcGFnZV9pbmZvGAIgASgLMhIuYnV5Z28udjEuUGFnZUluZm8iSgoVVXBkYXRlVXNlclJvbGVSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSIAoEcm9sZRgCIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlIjsKFlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USIQoEdXNlchgBIAEoCzITLmJ1eWdvLnYxLkFkbWluVXNlciI9ChdTZXRVc2VyU3VzcGVuZGVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEhEKCXN1c3BlbmRlZBgCIAEoCCI9ChhTZXRVc2VyU3VzcGVuZGVkUmVzcG9uc2USIQoEdXNlchgBIAEoCzITLmJ1eWdvLnYxLkFkbWluVXNlcipqCghVc2VyUm9sZRIZChVVU0VSX1JPTEVfVU5TUEVDSUZJRUQQABISCg5VU0VSX1JPTEVfVVNFUhABEhcKE1VTRVJfUk9MRV9PUkdBTklaRVIQAhIWChJVU0VSX1JPTEVfU1lTQURNSU4QAyqXAQoNTG9naW5Qcm92aWRlchIeChpMT0dJTl9QUk9WSURFUl9VTlNQRUNJRklFRBAAEhoKFkxPR0lOX1BST1ZJREVSX0RJU0NPUkQQARIXChNMT0dJTl9QUk9WSURFUl9MSU5FEAISGQoVTE9HSU5fUFJPVklERVJfR09PR0xFEAMSFgoSTE9HSU5fUFJPVklERVJfREVWEAQqegoRTWFuYWdlckludml0ZUtpbmQSIwofTUFOQUdFUl9JTlZJVEVfS0lORF9VTlNQRUNJRklFRBAAEiEKHU1BTkFHRVJfSU5WSVRFX0tJTkRfR1JPVVBfQlVZEAESHQoZTUFOQUdFUl9JTlZJVEVfS0lORF9FVkVOVBACKoEBCghUb2RvS2luZBIZChVUT0RPX0tJTkRfVU5TUEVDSUZJRUQQABIbChdUT0RPX0tJTkRfQ0hPT1NFX1BJQ0tVUBABEhwKGFRPRE9fS0lORF9QQVlfRElGRkVSRU5DRRACEh8KG1RPRE9fS0lORF9GSUxMX1NUT1JFX1NZU1RFTRADMscLCgtVc2VyU2VydmljZRI4CgVHZXRNZRIWLmJ1eWdvLnYxLkdldE1lUmVxdWVzdBoXLmJ1eWdvLnYxLkdldE1lUmVzcG9uc2USQQoIVXBkYXRlTWUSGS5idXlnby52MS5VcGRhdGVNZVJlcXVlc3QaGi5idXlnby52MS5VcGRhdGVNZVJlc3BvbnNlElMKDlVubGlua0lkZW50aXR5Eh8uYnV5Z28udjEuVW5saW5rSWRlbnRpdHlSZXF1ZXN0GiAuYnV5Z28udjEuVW5saW5rSWRlbnRpdHlSZXNwb25zZRJcChFDcmVhdGVBY2Nlc3NUb2tlbhIiLmJ1eWdvLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBojLmJ1eWdvLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2USWQoQTGlzdEFjY2Vzc1Rva2VucxIhLmJ1eWdvLnYxLkxpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0GiIuYnV5Z28udjEuTGlzdEFjY2Vzc1Rva2Vuc1Jlc3BvbnNlElwKEVJldm9rZUFjY2Vzc1Rva2VuEiIuYnV5Z28udjEuUmV2b2tlQWNjZXNzVG9rZW5SZXF1ZXN0GiMuYnV5Z28udjEuUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZRJZChBHZXRNYW5hZ2VySW52aXRlEiEuYnV5Z28udjEuR2V0TWFuYWdlckludml0ZVJlcXVlc3QaIi5idXlnby52MS5HZXRNYW5hZ2VySW52aXRlUmVzcG9uc2USYgoTQWNjZXB0TWFuYWdlckludml0ZRIkLmJ1eWdvLnYxLkFjY2VwdE1hbmFnZXJJbnZpdGVSZXF1ZXN0GiUuYnV5Z28udjEuQWNjZXB0TWFuYWdlckludml0ZVJlc3BvbnNlEmUKFExpc3RGYXZvcml0ZU1hbmFnZXJzEiUuYnV5Z28udjEuTGlzdEZhdm9yaXRlTWFuYWdlcnNSZXF1ZXN0GiYuYnV5Z28udjEuTGlzdEZhdm9yaXRlTWFuYWdlcnNSZXNwb25zZRJfChJBZGRGYXZvcml0ZU1hbmFnZXISIy5idXlnby52MS5BZGRGYXZvcml0ZU1hbmFnZXJSZXF1ZXN0GiQuYnV5Z28udjEuQWRkRmF2b3JpdGVNYW5hZ2VyUmVzcG9uc2USaAoVUmVtb3ZlRmF2b3JpdGVNYW5hZ2VyEiYuYnV5Z28udjEuUmVtb3ZlRmF2b3JpdGVNYW5hZ2VyUmVxdWVzdBonLmJ1eWdvLnYxLlJlbW92ZUZhdm9yaXRlTWFuYWdlclJlc3BvbnNlEkcKCkxvb2t1cFVzZXISGy5idXlnby52MS5Mb29rdXBVc2VyUmVxdWVzdBocLmJ1eWdvLnYxLkxvb2t1cFVzZXJSZXNwb25zZRJWCg9HZXRIb21lRmVhdHVyZWQSIC5idXlnby52MS5HZXRIb21lRmVhdHVyZWRSZXF1ZXN0GiEuYnV5Z28udjEuR2V0SG9tZUZlYXR1cmVkUmVzcG9uc2USRwoKR2V0TXlUb2RvcxIbLmJ1eWdvLnYxLkdldE15VG9kb3NSZXF1ZXN0GhwuYnV5Z28udjEuR2V0TXlUb2Rvc1Jlc3BvbnNlEkQKCUxpc3RVc2VycxIaLmJ1eWdvLnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5idXlnby52MS5MaXN0VXNlcnNSZXNwb25zZRJTCg5VcGRhdGVVc2VyUm9sZRIfLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVxdWVzdBogLmJ1eWdvLnYxLlVwZGF0ZVVzZXJSb2xlUmVzcG9uc2USWQoQU2V0VXNlclN1c3BlbmRlZBIhLmJ1eWdvLnYxLlNldFVzZXJTdXNwZW5kZWRSZXF1ZXN0GiIuYnV5Z28udjEuU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlQjVaM2dpdGh1Yi5jb20vaGF0c3Vib3NpL2J1eWdvL2FwaS9nZW4vYnV5Z28vdjE7YnV5Z292MWIGcHJvdG8z", [file_buygo_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChNidXlnby92MS91c2VyLnByb3RvEghidXlnby52MSKUAgoCTWUSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkSDQoFZW1haWwYBCABKAkSIAoEcm9sZRgFIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEjEKEGxpbmtlZF9wcm92aWRlcnMYBiADKA4yFy5idXlnby52MS5Mb2dpblByb3ZpZGVyEhgKEG1hbmFnZXNfYW55dGhpbmcYByABKAgSKgoPZGVmYXVsdF9jb250YWN0GAggASgLMhEuYnV5Z28udjEuQ29udGFjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxHZXRNZVJlcXVlc3QiKQoNR2V0TWVSZXNwb25zZRIYCgJtZRgBIAEoCzIMLmJ1eWdvLnYxLk1lIlMKD1VwZGF0ZU1lUmVxdWVzdBIUCgxkaXNwbGF5X25hbWUYASABKAkSKgoPZGVmYXVsdF9jb250YWN0GAIgASgLMhEuYnV5Z28udjEuQ29udGFjdCIsChBVcGRhdGVNZVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUiQgoVVW5saW5rSWRlbnRpdHlSZXF1ZXN0EikKCHByb3ZpZGVyGAEgASgOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlciIyChZVbmxpbmtJZGVudGl0eVJlc3BvbnNlEhgKAm1lGAEgASgLMgwuYnV5Z28udjEuTWUi6QEKC0FjY2Vzc1Rva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJYChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJUChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEiQKBXRva2VuGAEgASgLMhUuYnV5Z28udjEuQWNjZXNzVG9rZW4SEQoJcGxhaW50ZXh0GAIgASgJIhkKF0xpc3RBY2Nlc3NUb2tlbnNSZXF1ZXN0IkEKGExpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRIlCgZ0b2tlbnMYASADKAsyFS5idXlnby52MS5BY2Nlc3NUb2tlbiImChhSZXZva2VBY2Nlc3NUb2tlblJlcXVlc3QSCgoCaWQYASABKAkiGwoZUmV2b2tlQWNjZXNzVG9rZW5SZXNwb25zZSIoChdHZXRNYW5hZ2VySW52aXRlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJ4ChhHZXRNYW5hZ2VySW52aXRlUmVzcG9uc2USKQoEa2luZBgBIAEoDjIbLmJ1eWdvLnYxLk1hbmFnZXJJbnZpdGVLaW5kEg0KBXRpdGxlGAIgASgJEiIKB2ludml0ZXIYAyABKAsyES5idXlnby52MS5Vc2VyUmVmIisKGkFjY2VwdE1hbmFnZXJJbnZpdGVSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIkUKG0FjY2VwdE1hbmFnZXJJbnZpdGVSZXNwb25zZRIUCgxncm91cF9idXlfaWQYASABKAkSEAoIZXZlbnRfaWQYAiABKAkiHQobTGlzdEZhdm9yaXRlTWFuYWdlcnNSZXF1ZXN0IkAKHExpc3RGYXZvcml0ZU1hbmFnZXJzUmVzcG9uc2USIAoFdXNlcnMYASADKAsyES5idXlnby52MS5Vc2VyUmVmIiwKGUFkZEZhdm9yaXRlTWFuYWdlclJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSIcChpBZGRGYXZvcml0ZU1hbmFnZXJSZXNwb25zZSIvChxSZW1vdmVGYXZvcml0ZU1hbmFnZXJSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiHwodUmVtb3ZlRmF2b3JpdGVNYW5hZ2VyUmVzcG9uc2UiJAoRTG9va3VwVXNlclJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSI1ChJMb29rdXBVc2VyUmVzcG9uc2USHwoEdXNlchgBIAEoCzIRLmJ1eWdvLnYxLlVzZXJSZWYiGAoWR2V0SG9tZUZlYXR1cmVkUmVxdWVzdCLJAQoXR2V0SG9tZUZlYXR1cmVkUmVzcG9uc2USFAoMZ3JvdXBfYnV5X2lkGAEgASgJEhAKCGV2ZW50X2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEhcKD2NvdmVyX2ltYWdlX3VybBgEIAEoCRIcChRjcmVhdG9yX2Rpc3BsYXlfbmFtZRgFIAEoCRIsCghkZWFkbGluZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKaXRlbV9jb3VudBgHIAEoBSJvCgRUb2RvEiAKBGtpbmQYASABKA4yEi5idXlnby52MS5Ub2RvS2luZBIUCgxncm91cF9idXlfaWQYAiABKAkSEAoIZXZlbnRfaWQYAyABKAkSDQoFdGl0bGUYBCABKAkSDgoGYW1vdW50GAUgASgDIhMKEUdldE15VG9kb3NSZXF1ZXN0IjMKEkdldE15VG9kb3NSZXNwb25zZRIdCgV0b2RvcxgBIAMoCzIOLmJ1eWdvLnYxLlRvZG8i0wEKDEFubm91bmNlbWVudBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBnBpbm5lZBgEIAEoCBItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlIKGExpc3RBbm5vdW5jZW1lbnRzUmVxdWVzdBIcCgRwYWdlGAEgASgLMg4uYnV5Z28udjEuUGFnZRIYChBpbmNsdWRlX2luYWN0aXZlGAIgASgIInEKGUxpc3RBbm5vdW5jZW1lbnRzUmVzcG9uc2USLQoNYW5ub3VuY2VtZW50cxgBIAMoCzIWLmJ1eWdvLnYxLkFubm91bmNlbWVudBIlCglwYWdlX2luZm8YAiABKAsyEi5idXlnby52MS5QYWdlSW5mbyKkAQoZQ3JlYXRlQW5ub3VuY2VtZW50UmVxdWVzdBINCgV0aXRsZRgBIAEoCRIMCgRib2R5GAIgASgJEg4KBnBpbm5lZBgDIAEoCBItCglzdGFydHNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkoKGkNyZWF0ZUFubm91bmNlbWVudFJlc3BvbnNlEiwKDGFubm91bmNlbWVudBgBIAEoCzIWLmJ1eWdvLnYxLkFubm91bmNlbWVudCKwAQoZVXBkYXRlQW5ub3VuY2VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBnBpbm5lZBgEIAEoCBItCglzdGFydHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkoKGlVwZGF0ZUFubm91bmNlbWVudFJlc3BvbnNlEiwKDGFubm91bmNlbWVudBgBIAEoCzIWLmJ1eWdvLnYxLkFubm91bmNlbWVudCInChlEZWxldGVBbm5vdW5jZW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJIhwKGkRlbGV0ZUFubm91bmNlbWVudFJlc3BvbnNlIr4CCglBZG1pblVzZXISCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEiAKBHJvbGUYBCABKA4yEi5idXlnby52MS5Vc2VyUm9sZRIxChBsaW5rZWRfcHJvdmlkZXJzGAUgAygOMhcuYnV5Z28udjEuTG9naW5Qcm92aWRlchIwCgxzdXNwZW5kZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmdyb3VwX2J1eXNfY3JlYXRlZBgIIAEoBRIWCg5ldmVudHNfY3JlYXRlZBgJIAEoBRIVCg1tYW5hZ2VkX2NvdW50GAogASgFInkKEExpc3RVc2Vyc1JlcXVlc3QSHAoEcGFnZRgBIAEoCzIOLmJ1eWdvLnYxLlBhZ2USDQoFcXVlcnkYAiABKAkSIAoEcm9sZRgDIAEoDjISLmJ1eWdvLnYxLlVzZXJSb2xlEhYKDnN1c3BlbmRlZF9vbmx5GAQgASgIIl4KEUxpc3RVc2Vyc1Jlc3BvbnNlEiIKBXVzZXJzGAEgAygLMhMuYnV5Z28udjEuQWRtaW5Vc2VyEiUKCXBhZ2VfaW5mbxgCIAEoCzISLmJ1eWdvLnYxLlBhZ2VJbmZvIkoKFVVwZGF0ZVVzZXJSb2xlUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEiAKBHJvbGUYAiABKA4yEi5idXlnby52MS5Vc2VyUm9sZSI7ChZVcGRhdGVVc2VyUm9sZVJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5idXlnby52MS5BZG1pblVzZXIiPQoXU2V0VXNlclN1c3BlbmRlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIRCglzdXNwZW5kZWQYAiABKAgiPQoYU2V0VXNlclN1c3BlbmRlZFJlc3BvbnNlEiEKBHVzZXIYASABKAsyEy5idXlnby52MS5BZG1pblVzZXIqagoIVXNlclJvbGUSGQoVVVNFUl9ST0xFX1VOU1BFQ0lGSUVEEAASEgoOVVNFUl9ST0xFX1VTRVIQARIXChNVU0VSX1JPTEVfT1JHQU5JWkVSEAISFgoSVVNFUl9ST0xFX1NZU0FETUlOEAMqlwEKDUxvZ2luUHJvdmlkZXISHgoaTE9HSU5fUFJPVklERVJfVU5TUEVDSUZJRUQQABIaChZMT0dJTl9QUk9WSURFUl9ESVNDT1JEEAESFwoTTE9HSU5fUFJPVklERVJfTElORRACEhkKFUxPR0lOX1BST1ZJREVSX0dPT0dMRRADEhYKEkxPR0lOX1BST1ZJREVSX0RFVhAEKnoKEU1hbmFnZXJJbnZpdGVLaW5kEiMKH01BTkFHRVJfSU5WSVRFX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1NQU5BR0VSX0lOVklURV9LSU5EX0dST1VQX0JVWRABEh0KGU1BTkFHRVJfSU5WSVRFX0tJTkRfRVZFTlQQAiqBAQoIVG9kb0tpbmQSGQoVVE9ET19LSU5EX1VOU1BFQ0lGSUVEEAASGwoXVE9ET19LSU5EX0NIT09TRV9QSUNLVVAQARIcChhUT0RPX0tJTkRfUEFZX0RJRkZFUkVOQ0UQAhIfChtUT0RPX0tJTkRfRklMTF9TVE9SRV9TWVNURU0QAzLIDgoLVXNlclNlcnZpY2USOAoFR2V0TWUSFi5idXlnby52MS5HZXRNZVJlcXVlc3QaFy5idXlnby52MS5HZXRNZVJlc3BvbnNlEkEKCFVwZGF0ZU1lEhkuYnV5Z28udjEuVXBkYXRlTWVSZXF1ZXN0GhouYnV5Z28udjEuVXBkYXRlTWVSZXNwb25zZRJTCg5VbmxpbmtJZGVudGl0eRIfLmJ1eWdvLnYxLlVubGlua0lkZW50aXR5UmVxdWVzdBogLmJ1eWdvLnYxLlVubGlua0lkZW50aXR5UmVzcG9uc2USXAoRQ3JlYXRlQWNjZXNzVG9rZW4SIi5idXlnby52MS5DcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QaIy5idXlnby52MS5DcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlElkKEExpc3RBY2Nlc3NUb2tlbnMSIS5idXlnby52MS5MaXN0QWNjZXNzVG9rZW5zUmVxdWVzdBoiLmJ1eWdvLnYxLkxpc3RBY2Nlc3NUb2tlbnNSZXNwb25zZRJcChFSZXZva2VBY2Nlc3NUb2tlbhIiLmJ1eWdvLnYxLlJldm9rZUFjY2Vzc1Rva2VuUmVxdWVzdBojLmJ1eWdvLnYxLlJldm9rZUFjY2Vzc1Rva2VuUmVzcG9uc2USWQoQR2V0TWFuYWdlckludml0ZRIhLmJ1eWdvLnYxLkdldE1hbmFnZXJJbnZpdGVSZXF1ZXN0GiIuYnV5Z28udjEuR2V0TWFuYWdlckludml0ZVJlc3BvbnNlEmIKE0FjY2VwdE1hbmFnZXJJbnZpdGUSJC5idXlnby52MS5BY2NlcHRNYW5hZ2VySW52aXRlUmVxdWVzdBolLmJ1eWdvLnYxLkFjY2VwdE1hbmFnZXJJbnZpdGVSZXNwb25zZRJlChRMaXN0RmF2b3JpdGVNYW5hZ2VycxIlLmJ1eWdvLnYxLkxpc3RGYXZvcml0ZU1hbmFnZXJzUmVxdWVzdBomLmJ1eWdvLnYxLkxpc3RGYXZvcml0ZU1hbmFnZXJzUmVzcG9uc2USXwoSQWRkRmF2b3JpdGVNYW5hZ2VyEiMuYnV5Z28udjEuQWRkRmF2b3JpdGVNYW5hZ2VyUmVxdWVzdBokLmJ1eWdvLnYxLkFkZEZhdm9yaXRlTWFuYWdlclJlc3BvbnNlEmgKFVJlbW92ZUZhdm9yaXRlTWFuYWdlchImLmJ1eWdvLnYxLlJlbW92ZUZhdm9yaXRlTWFuYWdlclJlcXVlc3QaJy5idXlnby52MS5SZW1vdmVGYXZvcml0ZU1hbmFnZXJSZXNwb25zZRJHCgpMb29rdXBVc2VyEhsuYnV5Z28udjEuTG9va3VwVXNlclJlcXVlc3QaHC5idXlnby52MS5Mb29rdXBVc2VyUmVzcG9uc2USVgoPR2V0SG9tZUZlYXR1cmVkEiAuYnV5Z28udjEuR2V0SG9tZUZlYXR1cmVkUmVxdWVzdBohLmJ1eWdvLnYxLkdldEhvbWVGZWF0dXJlZFJlc3BvbnNlEkcKCkdldE15VG9kb3MSGy5idXlnby52MS5HZXRNeVRvZG9zUmVxdWVzdBocLmJ1eWdvLnYxLkdldE15VG9kb3NSZXNwb25zZRJcChFMaXN0QW5ub3VuY2VtZW50cxIiLmJ1eWdvLnYxLkxpc3RBbm5vdW5jZW1lbnRzUmVxdWVzdBojLmJ1eWdvLnYxLkxpc3RBbm5vdW5jZW1lbnRzUmVzcG9uc2USXwoSQ3JlYXRlQW5ub3VuY2VtZW50EiMuYnV5Z28udjEuQ3JlYXRlQW5ub3VuY2VtZW50UmVxdWVzdBokLmJ1eWdvLnYxLkNyZWF0ZUFubm91bmNlbWVudFJlc3BvbnNlEl8KElVwZGF0ZUFubm91bmNlbWVudBIjLmJ1eWdvLnYxLlVwZGF0ZUFubm91bmNlbWVudFJlcXVlc3QaJC5idXlnby52MS5VcGRhdGVBbm5vdW5jZW1lbnRSZXNwb25zZRJfChJEZWxldGVBbm5vdW5jZW1lbnQSIy5idXlnby52MS5EZWxldGVBbm5vdW5jZW1lbnRSZXF1ZXN0GiQuYnV5Z28udjEuRGVsZXRlQW5ub3VuY2VtZW50UmVzcG9uc2USRAoJTGlzdFVzZXJzEhouYnV5Z28udjEuTGlzdFVzZXJzUmVxdWVzdBobLmJ1eWdvLnYxLkxpc3RVc2Vyc1Jlc3BvbnNlElMKDlVwZGF0ZVVzZXJSb2xlEh8uYnV5Z28udjEuVXBkYXRlVXNlclJvbGVSZXF1ZXN0GiAuYnV5Z28udjEuVXBkYXRlVXNlclJvbGVSZXNwb25zZRJZChBTZXRVc2VyU3VzcGVuZGVkEiEuYnV5Z28udjEuU2V0VXNlclN1c3BlbmRlZFJlcXVlc3QaIi5idXlnby52MS5TZXRVc2VyU3VzcGVuZGVkUmVzcG9uc2VCNVozZ2l0aHViLmNvbS9oYXRzdWJvc2kvYnV5Z28vYXBpL2dlbi9idXlnby92MTtidXlnb3YxYgZwcm90bzM", [file_buygo_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * The caller's own account.
@@ -694,6 +694,246 @@ export const GetMyTodosResponseSchema: GenMessage<GetMyTodosResponse> = /*@__PUR
   messageDesc(file_buygo_v1_user, 30);
 
 /**
+ * @generated from message buygo.v1.Announcement
+ */
+export type Announcement = Message<"buygo.v1.Announcement"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * Plain text. Line breaks are kept.
+   *
+   * @generated from field: string body = 3;
+   */
+  body: string;
+
+  /**
+   * @generated from field: bool pinned = 4;
+   */
+  pinned: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * Unset means it never ends.
+   *
+   * @generated from field: google.protobuf.Timestamp ends_at = 6;
+   */
+  endsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 7;
+   */
+  createdAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.Announcement.
+ * Use `create(AnnouncementSchema)` to create a new message.
+ */
+export const AnnouncementSchema: GenMessage<Announcement> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 31);
+
+/**
+ * @generated from message buygo.v1.ListAnnouncementsRequest
+ */
+export type ListAnnouncementsRequest = Message<"buygo.v1.ListAnnouncementsRequest"> & {
+  /**
+   * @generated from field: buygo.v1.Page page = 1;
+   */
+  page?: Page | undefined;
+
+  /**
+   * Sysadmin only: also return scheduled and ended announcements.
+   *
+   * @generated from field: bool include_inactive = 2;
+   */
+  includeInactive: boolean;
+};
+
+/**
+ * Describes the message buygo.v1.ListAnnouncementsRequest.
+ * Use `create(ListAnnouncementsRequestSchema)` to create a new message.
+ */
+export const ListAnnouncementsRequestSchema: GenMessage<ListAnnouncementsRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 32);
+
+/**
+ * @generated from message buygo.v1.ListAnnouncementsResponse
+ */
+export type ListAnnouncementsResponse = Message<"buygo.v1.ListAnnouncementsResponse"> & {
+  /**
+   * @generated from field: repeated buygo.v1.Announcement announcements = 1;
+   */
+  announcements: Announcement[];
+
+  /**
+   * @generated from field: buygo.v1.PageInfo page_info = 2;
+   */
+  pageInfo?: PageInfo | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.ListAnnouncementsResponse.
+ * Use `create(ListAnnouncementsResponseSchema)` to create a new message.
+ */
+export const ListAnnouncementsResponseSchema: GenMessage<ListAnnouncementsResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 33);
+
+/**
+ * @generated from message buygo.v1.CreateAnnouncementRequest
+ */
+export type CreateAnnouncementRequest = Message<"buygo.v1.CreateAnnouncementRequest"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string body = 2;
+   */
+  body: string;
+
+  /**
+   * @generated from field: bool pinned = 3;
+   */
+  pinned: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 4;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 5;
+   */
+  endsAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.CreateAnnouncementRequest.
+ * Use `create(CreateAnnouncementRequestSchema)` to create a new message.
+ */
+export const CreateAnnouncementRequestSchema: GenMessage<CreateAnnouncementRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 34);
+
+/**
+ * @generated from message buygo.v1.CreateAnnouncementResponse
+ */
+export type CreateAnnouncementResponse = Message<"buygo.v1.CreateAnnouncementResponse"> & {
+  /**
+   * @generated from field: buygo.v1.Announcement announcement = 1;
+   */
+  announcement?: Announcement | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.CreateAnnouncementResponse.
+ * Use `create(CreateAnnouncementResponseSchema)` to create a new message.
+ */
+export const CreateAnnouncementResponseSchema: GenMessage<CreateAnnouncementResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 35);
+
+/**
+ * @generated from message buygo.v1.UpdateAnnouncementRequest
+ */
+export type UpdateAnnouncementRequest = Message<"buygo.v1.UpdateAnnouncementRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string body = 3;
+   */
+  body: string;
+
+  /**
+   * @generated from field: bool pinned = 4;
+   */
+  pinned: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 6;
+   */
+  endsAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.UpdateAnnouncementRequest.
+ * Use `create(UpdateAnnouncementRequestSchema)` to create a new message.
+ */
+export const UpdateAnnouncementRequestSchema: GenMessage<UpdateAnnouncementRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 36);
+
+/**
+ * @generated from message buygo.v1.UpdateAnnouncementResponse
+ */
+export type UpdateAnnouncementResponse = Message<"buygo.v1.UpdateAnnouncementResponse"> & {
+  /**
+   * @generated from field: buygo.v1.Announcement announcement = 1;
+   */
+  announcement?: Announcement | undefined;
+};
+
+/**
+ * Describes the message buygo.v1.UpdateAnnouncementResponse.
+ * Use `create(UpdateAnnouncementResponseSchema)` to create a new message.
+ */
+export const UpdateAnnouncementResponseSchema: GenMessage<UpdateAnnouncementResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 37);
+
+/**
+ * @generated from message buygo.v1.DeleteAnnouncementRequest
+ */
+export type DeleteAnnouncementRequest = Message<"buygo.v1.DeleteAnnouncementRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message buygo.v1.DeleteAnnouncementRequest.
+ * Use `create(DeleteAnnouncementRequestSchema)` to create a new message.
+ */
+export const DeleteAnnouncementRequestSchema: GenMessage<DeleteAnnouncementRequest> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 38);
+
+/**
+ * @generated from message buygo.v1.DeleteAnnouncementResponse
+ */
+export type DeleteAnnouncementResponse = Message<"buygo.v1.DeleteAnnouncementResponse"> & {
+};
+
+/**
+ * Describes the message buygo.v1.DeleteAnnouncementResponse.
+ * Use `create(DeleteAnnouncementResponseSchema)` to create a new message.
+ */
+export const DeleteAnnouncementResponseSchema: GenMessage<DeleteAnnouncementResponse> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_user, 39);
+
+/**
  * A user as seen by a sysadmin.
  *
  * @generated from message buygo.v1.AdminUser
@@ -757,7 +997,7 @@ export type AdminUser = Message<"buygo.v1.AdminUser"> & {
  * Use `create(AdminUserSchema)` to create a new message.
  */
 export const AdminUserSchema: GenMessage<AdminUser> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 31);
+  messageDesc(file_buygo_v1_user, 40);
 
 /**
  * @generated from message buygo.v1.ListUsersRequest
@@ -793,7 +1033,7 @@ export type ListUsersRequest = Message<"buygo.v1.ListUsersRequest"> & {
  * Use `create(ListUsersRequestSchema)` to create a new message.
  */
 export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 32);
+  messageDesc(file_buygo_v1_user, 41);
 
 /**
  * @generated from message buygo.v1.ListUsersResponse
@@ -815,7 +1055,7 @@ export type ListUsersResponse = Message<"buygo.v1.ListUsersResponse"> & {
  * Use `create(ListUsersResponseSchema)` to create a new message.
  */
 export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 33);
+  messageDesc(file_buygo_v1_user, 42);
 
 /**
  * @generated from message buygo.v1.UpdateUserRoleRequest
@@ -837,7 +1077,7 @@ export type UpdateUserRoleRequest = Message<"buygo.v1.UpdateUserRoleRequest"> & 
  * Use `create(UpdateUserRoleRequestSchema)` to create a new message.
  */
 export const UpdateUserRoleRequestSchema: GenMessage<UpdateUserRoleRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 34);
+  messageDesc(file_buygo_v1_user, 43);
 
 /**
  * @generated from message buygo.v1.UpdateUserRoleResponse
@@ -854,7 +1094,7 @@ export type UpdateUserRoleResponse = Message<"buygo.v1.UpdateUserRoleResponse"> 
  * Use `create(UpdateUserRoleResponseSchema)` to create a new message.
  */
 export const UpdateUserRoleResponseSchema: GenMessage<UpdateUserRoleResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 35);
+  messageDesc(file_buygo_v1_user, 44);
 
 /**
  * @generated from message buygo.v1.SetUserSuspendedRequest
@@ -876,7 +1116,7 @@ export type SetUserSuspendedRequest = Message<"buygo.v1.SetUserSuspendedRequest"
  * Use `create(SetUserSuspendedRequestSchema)` to create a new message.
  */
 export const SetUserSuspendedRequestSchema: GenMessage<SetUserSuspendedRequest> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 36);
+  messageDesc(file_buygo_v1_user, 45);
 
 /**
  * @generated from message buygo.v1.SetUserSuspendedResponse
@@ -893,7 +1133,7 @@ export type SetUserSuspendedResponse = Message<"buygo.v1.SetUserSuspendedRespons
  * Use `create(SetUserSuspendedResponseSchema)` to create a new message.
  */
 export const SetUserSuspendedResponseSchema: GenMessage<SetUserSuspendedResponse> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_user, 37);
+  messageDesc(file_buygo_v1_user, 46);
 
 /**
  * @generated from enum buygo.v1.UserRole
@@ -1030,7 +1270,8 @@ export const TodoKindSchema: GenEnum<TodoKind> = /*@__PURE__*/
   enumDesc(file_buygo_v1_user, 3);
 
 /**
- * UserService covers the signed-in user's own account, access tokens and looking up users.
+ * UserService covers the signed-in user's own account, the home page, site-wide
+ * announcements and system administration of users.
  *
  * @generated from service buygo.v1.UserService
  */
@@ -1198,6 +1439,50 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof GetMyTodosRequestSchema;
     output: typeof GetMyTodosResponseSchema;
+  },
+  /**
+   * ListAnnouncements returns announcements. Guests and members get only active ones.
+   * Access: Public
+   *
+   * @generated from rpc buygo.v1.UserService.ListAnnouncements
+   */
+  listAnnouncements: {
+    methodKind: "unary";
+    input: typeof ListAnnouncementsRequestSchema;
+    output: typeof ListAnnouncementsResponseSchema;
+  },
+  /**
+   * CreateAnnouncement publishes a site-wide announcement.
+   * Access: Admin only
+   *
+   * @generated from rpc buygo.v1.UserService.CreateAnnouncement
+   */
+  createAnnouncement: {
+    methodKind: "unary";
+    input: typeof CreateAnnouncementRequestSchema;
+    output: typeof CreateAnnouncementResponseSchema;
+  },
+  /**
+   * UpdateAnnouncement edits an announcement.
+   * Access: Admin only
+   *
+   * @generated from rpc buygo.v1.UserService.UpdateAnnouncement
+   */
+  updateAnnouncement: {
+    methodKind: "unary";
+    input: typeof UpdateAnnouncementRequestSchema;
+    output: typeof UpdateAnnouncementResponseSchema;
+  },
+  /**
+   * DeleteAnnouncement removes an announcement.
+   * Access: Admin only
+   *
+   * @generated from rpc buygo.v1.UserService.DeleteAnnouncement
+   */
+  deleteAnnouncement: {
+    methodKind: "unary";
+    input: typeof DeleteAnnouncementRequestSchema;
+    output: typeof DeleteAnnouncementResponseSchema;
   },
   /**
    * ListUsers lists and searches all users.
