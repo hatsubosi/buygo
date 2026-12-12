@@ -15,6 +15,8 @@ run from `web/`.
 - Tests: `npm run test:coverage` — plain `ng test` is watch mode and never
   exits; don't use it in agent runs.
 - Lint: `npm run lint` · Format check: `npm run format:check`
+- Unused files: `node scripts/find-orphans.mjs` lists components and other `src/` files nothing
+  reachable from `main.ts` imports (exit 1 if any); delete or wire up what it prints.
 - Dev server: `npm start`
 - E2E: `npm run e2e` (Playwright, installed Chrome; needs the deploy stack and `npm start` running)
   - The `stack` project hits the stack on :8000; `dev`, `manual` and `flows` hit `ng serve`

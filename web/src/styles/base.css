@@ -50,3 +50,47 @@ a:hover {
 .ui-dialog-backdrop {
   background: var(--scrim);
 }
+
+/* Element defaults for headings and form controls. They lose to every utility
+   class and to the rules in shared/ui and component styles. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+input:where(:not([type='checkbox'], [type='radio'])),
+select,
+textarea {
+  width: 100%;
+  padding: 0.75rem;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+}
+
+input:where(:focus),
+select:where(:focus),
+textarea:where(:focus) {
+  outline: none;
+  border-color: var(--accent);
+}
+
+button:not(:disabled),
+[role='button']:not(:disabled) {
+  cursor: pointer; /* Tailwind 4's preflight leaves the default arrow */
+}

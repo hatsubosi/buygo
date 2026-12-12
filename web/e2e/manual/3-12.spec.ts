@@ -135,7 +135,9 @@ for (const [width, height] of [
     });
     await ming.goto('/');
 
-    await expect(ming.getByRole('heading', { level: 1 })).toHaveText(/現在有 \d+ 個團購開放中/);
+    await expect(ming.getByRole('heading', { level: 1 })).toHaveText(
+      /現在有 \d+ 個團購(、\d+ 個活動)?開放中/,
+    );
     await expect(ming.getByText(`小明-${stamp}，`)).toBeVisible();
     // His todo: nothing paid yet on an order that collects at ordering.
     const todo = ming.locator(`a.todo[href="/g/${id}/order"]`);

@@ -44,6 +44,8 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 			"ev_items":   `SELECT count(*) FROM event_items`,
 			"ev_disc":    `SELECT count(*) FROM event_discounts`,
 			"regs":       `SELECT count(*) FROM registrations`,
+			"announce":   `SELECT count(*) FROM announcements`,
+			"announced":  `SELECT count(*) FROM announcements WHERE starts_at <= now() AND (ends_at IS NULL OR ends_at > now())`,
 			"reg_items":  `SELECT count(*) FROM registration_items`,
 			"attended":   `SELECT coalesce(sum(attended_quantity),0) FROM registration_items`,
 			"costs":      `SELECT count(*) FROM group_buy_costs`,
@@ -86,6 +88,8 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	assert.Equal(t, int64(3), after1["ev_items"])
 	assert.Equal(t, int64(2), after1["ev_disc"], "two discount levels")
 	assert.Equal(t, int64(3), after1["regs"])
+	assert.Equal(t, int64(3), after1["announce"])
+	assert.Equal(t, int64(2), after1["announced"], "the third has not started yet")
 	assert.Equal(t, int64(6), after1["reg_items"])
 	assert.Positive(t, after1["attended"], "one registration has an attendance record")
 	assert.Equal(t, int64(1), after1["costs"])

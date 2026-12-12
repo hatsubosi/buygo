@@ -1,8 +1,8 @@
 /* Global entry, Tailwind 4. Layer order: theme, base, components, utilities.
    base.css sits in the base layer after Tailwind's preflight, so utility
    classes still win over its element rules (as in Tailwind 3, where a class
-   beat an element selector by specificity). legacy.css places its own layers;
-   see its header. Component styles are unlayered and win over all of it. */
+   beat an element selector by specificity). Component styles are unlayered and
+   win over all of it. */
 @layer theme, base, components, utilities;
 
 @import '@angular/cdk/overlay-prebuilt.css' layer(base);
@@ -11,7 +11,6 @@
 @import 'tailwindcss';
 
 @import './styles/base.css' layer(base);
-@import './styles/legacy.css';
 @import './styles/card-table.css' layer(components);
 @import './styles/search-field.css' layer(components);
 
@@ -47,22 +46,4 @@
   --font-sans: var(--font-sans);
 
   --container-page: var(--page-max);
-}
-
-/* Tailwind 3 defaults the old pages rely on, kept until they are rebuilt:
-   borders were gray-200 (Tailwind 4: currentcolor) and buttons had a pointer
-   cursor (Tailwind 4: default). */
-@layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
-  }
-
-  button:not(:disabled),
-  [role='button']:not(:disabled) {
-    cursor: pointer;
-  }
 }

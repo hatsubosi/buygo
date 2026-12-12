@@ -119,6 +119,9 @@ func run(ctx context.Context, database *gorm.DB, origin string, stdout io.Writer
 	if err := seedEvents(ctx, database, users, stdout); err != nil {
 		return fmt.Errorf("seed events: %w", err)
 	}
+	if err := seedAnnouncements(ctx, database, users, stdout); err != nil {
+		return fmt.Errorf("seed announcements: %w", err)
+	}
 	_, err = fmt.Fprintln(stdout, "Seed completed.")
 	return err
 }
