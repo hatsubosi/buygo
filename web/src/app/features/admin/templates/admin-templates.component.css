@@ -1,0 +1,218 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 10px 24px;
+}
+
+/* One column on phones; from 768px the two sections sit side by side. */
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The section is the container: what it holds fits its own width, not the viewport's. */
+.card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+/* ---- the rate table ---- */
+.rates {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rates th,
+.rates td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.rates th:first-child,
+.rates td:first-child {
+  padding-left: 0;
+}
+
+.rates th:last-child,
+.rates td:last-child {
+  padding-right: 0;
+}
+
+.rates thead th {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rates tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.rates td.actions {
+  display: table-cell;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rates td.actions > * + * {
+  margin-left: 8px;
+}
+
+.rates td[data-label='進位'] {
+  white-space: nowrap;
+}
+
+/* ---- the spec list ---- */
+.specs,
+.chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.info {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.chip {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tag);
+  overflow-wrap: anywhere;
+}
+
+/* ---- a section too narrow for the table (phones, and the halves just above 768px) ---- */
+@container (max-width: 579px) {
+  .rates,
+  .rates tbody,
+  .rates tr,
+  .rates th,
+  .rates td {
+    display: block;
+  }
+
+  .rates thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .rates tbody tr {
+    padding: 10px 0;
+  }
+
+  .rates th,
+  .rates td,
+  .rates th:first-child,
+  .rates td:first-child,
+  .rates th:last-child,
+  .rates td:last-child {
+    padding: 2px 0;
+  }
+
+  .rates td[data-label] {
+    display: flex;
+    gap: 12px;
+  }
+
+  .rates td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    width: 3em;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .rates td.actions {
+    display: flex;
+    margin-top: 6px;
+    padding-top: 8px;
+  }
+
+  .rates td.actions > * + * {
+    margin-left: 0;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    flex: 1 1 0;
+  }
+}

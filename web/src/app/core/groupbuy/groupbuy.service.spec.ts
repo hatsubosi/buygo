@@ -13,6 +13,14 @@ import {
   ProductInputSchema,
   ProductSchema,
   SpecTemplateSchema,
+  RateRoundingTemplateSchema,
+  RoundingMethod,
+  type CreateRateRoundingTemplateRequest,
+  type CreateSpecTemplateRequest,
+  type DeleteRateRoundingTemplateRequest,
+  type DeleteSpecTemplateRequest,
+  type UpdateRateRoundingTemplateRequest,
+  type UpdateSpecTemplateRequest,
   type AddProductRequest,
   type DeleteProductRequest,
   type UpdateGroupBuyStatusRequest,
@@ -356,5 +364,118 @@ describe('GroupBuyService member order', () => {
       },
     });
     await expect(service.cancelOrder('o1')).rejects.toThrow('不能取消');
+  });
+});
+
+describe('GroupBuyService template wrappers (the sysadmin page)', () => {
+  function setup() {
+    const createRate = vi.fn<(req: CreateRateRoundingTemplateRequest) => unknown>((req) => ({
+      template: create(RateRoundingTemplateSchema, {
+        name: req.template?.name,
+        id: 'new-rate',
+      }),
+    }));
+    const updateRate = vi.fn<(req: UpdateRateRoundingTemplateRequest) => unknown>((req) => ({
+      template: req.template,
+    }));
+    const deleteRate = vi.fn<(req: DeleteRateRoundingTemplateRequest) => unknown>(() => ({}));
+    const createSpec = vi.fn<(req: CreateSpecTemplateRequest) => unknown>((req) => ({
+      template: create(SpecTemplateSchema, { name: req.template?.name, id: 'new-spec' }),
+    }));
+    const updateSpec = vi.fn<(req: UpdateSpecTemplateRequest) => unknown>((req) => ({
+      template: req.template,
+    }));
+    const deleteSpec = vi.fn<(req: DeleteSpecTemplateRequest) => unknown>(() => ({}));
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, {
+        createRateRoundingTemplate: createRate as never,
+        updateRateRoundingTemplate: updateRate as never,
+        deleteRateRoundingTemplate: deleteRate as never,
+        createSpecTemplate: createSpec as never,
+        updateSpecTemplate: updateSpec as never,
+        deleteSpecTemplate: deleteSpec as never,
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    return {
+      service: TestBed.inject(GroupBuyService),
+      createRate,
+      updateRate,
+      deleteRate,
+      createSpec,
+      updateSpec,
+      deleteSpec,
+    };
+  }
+
+  const rate = {
+    name: '日本代購',
+    sourceCurrency: 'JPY',
+    exchangeRate: '0.2150',
+    rounding: { method: RoundingMethod.CEIL, digit: 1 },
+  };
+
+  it('creates a rate template with the rate as the string it was given', async () => {
+    const { service, createRate } = setup();
+    const made = await service.createRateRoundingTemplate(rate);
+    expect(made.id).toBe('new-rate');
+    const sent = createRate.mock.calls[0][0].template;
+    expect(sent).toMatchObject({
+      name: '日本代購',
+      sourceCurrency: 'JPY',
+      exchangeRate: '0.2150',
+      rounding: { method: RoundingMethod.CEIL, digit: 1 },
+    });
+    expect(sent?.id).toBe('');
+  });
+
+  it('updates a rate template under its id, every field again', async () => {
+    const { service, updateRate } = setup();
+    await service.updateRateRoundingTemplate('r1', rate);
+    const sent = updateRate.mock.calls[0][0].template;
+    expect(sent?.id).toBe('r1');
+    expect(sent?.exchangeRate).toBe('0.2150');
+    expect(sent?.rounding?.digit).toBe(1);
+  });
+
+  it('deletes a rate template by id', async () => {
+    const { service, deleteRate } = setup();
+    await service.deleteRateRoundingTemplate('r1');
+    expect(deleteRate.mock.calls[0][0].id).toBe('r1');
+  });
+
+  it('creates, updates and deletes a spec template with the names in order', async () => {
+    const { service, createSpec, updateSpec, deleteSpec } = setup();
+    expect(
+      (await service.createSpecTemplate({ name: '尺寸', specNames: ['XL', 'S', 'M'] })).id,
+    ).toBe('new-spec');
+    expect(createSpec.mock.calls[0][0].template).toMatchObject({
+      name: '尺寸',
+      specNames: ['XL', 'S', 'M'],
+    });
+    await service.updateSpecTemplate('s1', { name: '尺寸', specNames: ['M', 'S'] });
+    expect(updateSpec.mock.calls[0][0].template).toMatchObject({
+      id: 's1',
+      specNames: ['M', 'S'],
+    });
+    await service.deleteSpecTemplate('s1');
+    expect(deleteSpec.mock.calls[0][0].id).toBe('s1');
+  });
+
+  it('treats an answer without a template as an error', async () => {
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, {
+        createRateRoundingTemplate: (() => ({})) as never,
+        createSpecTemplate: (() => ({})) as never,
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    const service = TestBed.inject(GroupBuyService);
+    await expect(service.createRateRoundingTemplate(rate)).rejects.toThrow();
+    await expect(service.createSpecTemplate({ name: 'a', specNames: ['b'] })).rejects.toThrow();
   });
 });

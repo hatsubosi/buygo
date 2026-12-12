@@ -21,6 +21,7 @@ import {
   type Product,
   type ProductInput,
   type RateRoundingTemplate,
+  type RoundingMethod,
   type SpecTemplate,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
@@ -34,6 +35,20 @@ export const MY_ORDERS_PAGE_SIZE = 200;
 /** Contact and pickup as a SaveMyOrder or UpdateMyPickup request takes them. */
 export type ContactInit = MessageInitShape<typeof ContactSchema>;
 export type PickupInit = MessageInitShape<typeof PickupSchema>;
+
+/** What a create or an update of a rate and rounding template sends; the rate stays a string. */
+export interface RateTemplateWrite {
+  name: string;
+  sourceCurrency: string;
+  exchangeRate: string;
+  rounding: { method: RoundingMethod; digit: number };
+}
+
+/** What a create or an update of a spec template sends; the names keep their order. */
+export interface SpecTemplateWrite {
+  name: string;
+  specNames: string[];
+}
 
 /** A payment the member reports or edits (PaymentInput, PY-05). */
 export interface MyPayment {
@@ -173,6 +188,39 @@ export class GroupBuyService {
 
   async listRateRoundingTemplates(): Promise<RateRoundingTemplate[]> {
     return (await this.client.listRateRoundingTemplates({})).templates;
+  }
+
+  // Writing templates is for sysadmins only (PR-10); an update replaces every field.
+
+  async createRateRoundingTemplate(input: RateTemplateWrite): Promise<RateRoundingTemplate> {
+    return required((await this.client.createRateRoundingTemplate({ template: input })).template);
+  }
+
+  async updateRateRoundingTemplate(
+    id: string,
+    input: RateTemplateWrite,
+  ): Promise<RateRoundingTemplate> {
+    return required(
+      (await this.client.updateRateRoundingTemplate({ template: { ...input, id } })).template,
+    );
+  }
+
+  async deleteRateRoundingTemplate(id: string): Promise<void> {
+    await this.client.deleteRateRoundingTemplate({ id });
+  }
+
+  async createSpecTemplate(input: SpecTemplateWrite): Promise<SpecTemplate> {
+    return required((await this.client.createSpecTemplate({ template: input })).template);
+  }
+
+  async updateSpecTemplate(id: string, input: SpecTemplateWrite): Promise<SpecTemplate> {
+    return required(
+      (await this.client.updateSpecTemplate({ template: { ...input, id } })).template,
+    );
+  }
+
+  async deleteSpecTemplate(id: string): Promise<void> {
+    await this.client.deleteSpecTemplate({ id });
   }
 
   // --- Products (2-12) ---

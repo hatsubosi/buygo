@@ -1,0 +1,108 @@
+<div class="page">
+  <app-admin-header current="templates" />
+
+  <div class="sections">
+    <section class="card" data-section="rate" aria-labelledby="rate-title">
+      <div class="head">
+        <h2 id="rate-title">匯率進位模板</h2>
+        <button uiButton="secondary" type="button" (click)="openRate(null)">
+          新增匯率進位模板
+        </button>
+      </div>
+      @if (rateLoading()) {
+        <ui-skeleton [rows]="2" />
+      } @else if (rateFailed(); as failed) {
+        <ui-load-error [reason]="failed.reason" (retry)="loadRates()" />
+      } @else if (rates().length === 0) {
+        <ui-empty message="還沒有匯率進位模板" />
+      } @else {
+        <table class="rates">
+          <thead>
+            <tr>
+              <th scope="col">名稱</th>
+              <th scope="col">幣別</th>
+              <th scope="col">匯率</th>
+              <th scope="col">進位</th>
+              <th scope="col"><span class="sr-only">動作</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of rateRows(); track v.t.id) {
+              <tr [attr.data-template]="v.t.id">
+                <th scope="row" class="name">{{ v.t.name }}</th>
+                <td data-label="幣別">{{ v.t.sourceCurrency }}</td>
+                <td data-label="匯率">{{ v.t.exchangeRate }}</td>
+                <td data-label="進位">{{ v.rounding }}</td>
+                <td class="actions">
+                  <button
+                    uiButton="secondary"
+                    type="button"
+                    [attr.aria-label]="'編輯：' + v.t.name"
+                    (click)="openRate(v.t)"
+                  >
+                    編輯
+                  </button>
+                  <button
+                    uiButton="danger"
+                    type="button"
+                    [attr.aria-label]="'刪除：' + v.t.name"
+                    (click)="removeRate(v.t)"
+                  >
+                    刪除
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    <section class="card" data-section="spec" aria-labelledby="spec-title">
+      <div class="head">
+        <h2 id="spec-title">規格模板</h2>
+        <button uiButton="secondary" type="button" (click)="openSpec(null)">新增規格模板</button>
+      </div>
+      @if (specLoading()) {
+        <ui-skeleton [rows]="2" />
+      } @else if (specFailed(); as failed) {
+        <ui-load-error [reason]="failed.reason" (retry)="loadSpecs()" />
+      } @else if (specs().length === 0) {
+        <ui-empty message="還沒有規格模板" />
+      } @else {
+        <ul class="specs">
+          @for (t of specs(); track t.id) {
+            <li class="spec" [attr.data-template]="t.id">
+              <div class="info">
+                <span class="name">{{ t.name }}</span>
+                <ul class="chips" aria-label="規格名稱">
+                  @for (n of t.specNames; track $index) {
+                    <li class="chip">{{ n }}</li>
+                  }
+                </ul>
+              </div>
+              <div class="actions">
+                <button
+                  uiButton="secondary"
+                  type="button"
+                  [attr.aria-label]="'編輯：' + t.name"
+                  (click)="openSpec(t)"
+                >
+                  編輯
+                </button>
+                <button
+                  uiButton="danger"
+                  type="button"
+                  [attr.aria-label]="'刪除：' + t.name"
+                  (click)="removeSpec(t)"
+                >
+                  刪除
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+</div>

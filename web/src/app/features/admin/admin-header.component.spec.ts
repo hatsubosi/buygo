@@ -16,9 +16,10 @@ describe('AdminHeaderComponent', () => {
     const el = render('users');
     expect(el.querySelector('h1')?.textContent).toBe('系統管理');
     const links = Array.from(el.querySelectorAll('nav[aria-label="系統管理分頁"] a'));
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['使用者', '公告']);
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['使用者', '模板', '公告']);
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/admin/users',
+      '/admin/templates',
       '/admin/announcements',
     ]);
   });

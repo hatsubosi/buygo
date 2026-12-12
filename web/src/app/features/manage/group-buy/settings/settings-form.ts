@@ -50,8 +50,26 @@ export const ROUNDING_DIGITS = [
   { value: 2, label: '百位' },
 ] as const;
 
+/** Words for the digits beyond the ones the select offers (a template made through the API). */
+const FAR_DIGIT_LABELS: Record<number, string> = { 3: '千位', 4: '萬位' };
+
+/** 「個位」「十位」「百位」; the same words wherever a rounding digit is shown. */
+export function digitLabel(digit: number): string {
+  return (
+    ROUNDING_DIGITS.find((d) => d.value === digit)?.label ??
+    FAR_DIGIT_LABELS[digit] ??
+    `10 的 ${digit} 次方位`
+  );
+}
+
+/** 「無條件進位到個位」: the rounding of a rate template or of the settings, in words. */
+export function describeRounding(method: RoundingMethod | undefined, digit = 0): string {
+  const m = ROUNDING_METHODS.find((x) => x.value === method)?.label ?? '';
+  return `${m}到${digitLabel(digit)}`;
+}
+
 /** Up to 6 integer digits and 6 decimals, like money.ParseRate; > 0 is checked apart. */
-const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
+export const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
 const URL_PATTERN = /^https?:\/\/\S+$/i;
 
 function pickupGroup() {

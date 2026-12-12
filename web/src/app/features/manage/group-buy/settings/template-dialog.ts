@@ -6,7 +6,7 @@ import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
-import { ROUNDING_DIGITS, ROUNDING_METHODS } from './settings-form';
+import { describeRounding } from './settings-form';
 
 export interface TemplateDialogData {
   load: () => Promise<RateRoundingTemplate[]>;
@@ -83,9 +83,7 @@ export class TemplateDialogComponent implements OnInit {
 
   /** JPY · 匯率 0.215 · 四捨五入到十位 */
   protected describe(t: RateRoundingTemplate): string {
-    const method = ROUNDING_METHODS.find((m) => m.value === t.rounding?.method)?.label ?? '';
-    const digit = ROUNDING_DIGITS.find((d) => d.value === (t.rounding?.digit ?? 0))?.label ?? '';
-    return `${t.sourceCurrency} · 匯率 ${t.exchangeRate} · ${method}到${digit}`;
+    return `${t.sourceCurrency} · 匯率 ${t.exchangeRate} · ${describeRounding(t.rounding?.method, t.rounding?.digit)}`;
   }
 
   protected apply(): void {
