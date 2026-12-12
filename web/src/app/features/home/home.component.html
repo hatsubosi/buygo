@@ -1,3 +1,26 @@
+<ng-template #announcementList>
+  @if (shownAnnouncements().length > 0) {
+    <section class="ann" aria-label="公告" data-testid="announcements">
+      <ul class="ann__list">
+        @for (a of shownAnnouncements(); track a.id) {
+          <li><app-announcement-card [announcement]="a" /></li>
+        }
+      </ul>
+      @if (moreAnnouncements() > 0) {
+        <button
+          uiButton="secondary"
+          type="button"
+          class="ann__all"
+          data-testid="all-announcements"
+          (click)="openAnnouncements()"
+        >
+          全部公告（{{ moreAnnouncements() }}）
+        </button>
+      }
+    </section>
+  }
+</ng-template>
+
 <div class="page" [class]="'page page--' + case()">
   @if (loading()) {
     <ui-skeleton [rows]="4" />
@@ -10,6 +33,7 @@
           <span class="hello__name">{{ greeting() }}</span>
           <h1 class="hello__title">{{ headline() }}</h1>
         </div>
+        <ng-container [ngTemplateOutlet]="announcementList" />
         @if (todoRows().length > 0) {
           <section class="todos" aria-labelledby="todos-title">
             <h2 id="todos-title" class="todos__title">你有 {{ todoRows().length }} 件事要處理</h2>
@@ -50,23 +74,28 @@
         </a>
       }
     } @else {
-      <section class="empty">
-        <span class="hello__name">{{ greeting() }}</span>
-        <h1 class="empty__title">目前沒有開放中的團購或活動</h1>
-        <p class="empty__text">{{ signedIn() ? emptyText() : '有新的團購開放時會出現在這裡。' }}</p>
-        @if ((signedIn() && hasOrders()) || canCreate()) {
-          <span class="empty__actions">
-            @if (signedIn() && hasOrders()) {
-              <a uiButton="primary" routerLink="/orders"
-                >看我的訂單進度 <ui-icon name="arrow-right"
-              /></a>
-            }
-            @if (canCreate()) {
-              <a uiButton="secondary" routerLink="/manage/g/new">開新團購</a>
-            }
-          </span>
-        }
-      </section>
+      <div class="top">
+        <ng-container [ngTemplateOutlet]="announcementList" />
+        <section class="empty">
+          <span class="hello__name">{{ greeting() }}</span>
+          <h1 class="empty__title">目前沒有開放中的團購或活動</h1>
+          <p class="empty__text">
+            {{ signedIn() ? emptyText() : '有新的團購開放時會出現在這裡。' }}
+          </p>
+          @if ((signedIn() && hasOrders()) || canCreate()) {
+            <span class="empty__actions">
+              @if (signedIn() && hasOrders()) {
+                <a uiButton="primary" routerLink="/orders"
+                  >看我的訂單進度 <ui-icon name="arrow-right"
+                /></a>
+              }
+              @if (canCreate()) {
+                <a uiButton="secondary" routerLink="/manage/g/new">開新團購</a>
+              }
+            </span>
+          }
+        </section>
+      </div>
     }
 
     <div class="lists">

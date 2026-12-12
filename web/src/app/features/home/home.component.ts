@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ConnectError } from '@connectrpc/connect';
 
@@ -13,6 +14,7 @@ import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   UserRole,
+  type Announcement,
   type GetHomeFeaturedResponse,
   type Todo,
 } from '../../core/api/gen/buygo/v1/user_pb';
@@ -21,6 +23,7 @@ import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
@@ -28,7 +31,12 @@ import { UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { isOpen as isEventOpen } from '../event/event-page';
 import { ProductImageComponent } from '../groupbuy/product-image';
+import { AnnouncementCardComponent } from './announcement-card';
+import { AnnouncementsDialogComponent } from './announcements-dialog';
 import { card, emptyText, eventCard, greeting, hero, homeCase, isOpenNow, todoRows } from './home';
+
+/** How many announcements show expanded; the rest wait behind 「全部公告」. */
+export const ANNOUNCEMENTS_SHOWN = 3;
 
 /** How often the countdowns move on. */
 export const HOME_TICK_MS = 60_000;
@@ -39,12 +47,15 @@ export const HOME_TICK_MS = 60_000;
  * countdown, then the other group buys. Without anything open: an
  * explanation and the closed group buys, faded; on a fresh site only the
  * explanation. Countdowns move every minute and turn amber in the last 24
- * hours. Then the events, the same way (5-9). Announcements come in stage 6.
+ * hours. Then the events, the same way (5-9). The site's announcements come
+ * right after the greeting, before the todos, the first three expanded and the
+ * rest in a dialog (6-2); the order is the server's.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     UiButton,
     UiIcon,
@@ -52,6 +63,7 @@ export const HOME_TICK_MS = 60_000;
     UiSkeleton,
     UiLoadError,
     UiTag,
+    AnnouncementCardComponent,
     ProductImageComponent,
   ],
   templateUrl: './home.component.html',
@@ -62,6 +74,7 @@ export class HomeComponent {
   private readonly groupBuyService = inject(GroupBuyService);
   private readonly eventService = inject(EventService);
   private readonly auth = inject(AuthService);
+  private readonly dialog = inject(UiDialog);
 
   protected readonly now = signal(new Date());
   protected readonly loading = signal(true);
@@ -72,6 +85,17 @@ export class HomeComponent {
   private readonly orders = signal<Order[]>([]);
   private readonly events = signal<Event[]>([]);
   private readonly registrations = signal<Registration[]>([]);
+  private readonly announcements = signal<Announcement[]>([]);
+  private readonly announcementTotal = signal(0);
+
+  protected readonly shownAnnouncements = computed(() =>
+    this.announcements().slice(0, ANNOUNCEMENTS_SHOWN),
+  );
+  /** N of 「全部公告（N）」; 0 hides the button (three or fewer need none). */
+  protected readonly moreAnnouncements = computed(() => {
+    const n = Math.max(this.announcementTotal(), this.announcements().length);
+    return n > ANNOUNCEMENTS_SHOWN ? n : 0;
+  });
 
   protected readonly signedIn = computed(() => !!this.auth.user());
   protected readonly greeting = computed(() =>
@@ -140,36 +164,47 @@ export class HomeComponent {
     void this.load();
   }
 
+  protected openAnnouncements(): void {
+    this.dialog.open(AnnouncementsDialogComponent, {
+      size: 'form',
+      data: { announcements: this.announcements() },
+    });
+  }
+
   protected async load(): Promise<void> {
     this.failed.set(null);
     await this.auth.whenReady();
     try {
       const signedIn = this.auth.isAuthenticated();
-      const [featured, list, todos, orders, events, registrations] = await Promise.all([
-        this.home.featured(),
-        this.home.groupBuys(),
-        signedIn ? this.home.todos().catch(() => []) : [],
-        signedIn
-          ? this.groupBuyService.getMyOrders().then(
-              (r) => r.orders,
-              () => [],
-            )
-          : [],
-        this.eventService.listEvents().then(
-          (p) => p.rows,
-          () => [],
-        ),
-        signedIn
-          ? this.eventService.getMyRegistrations().then(
-              (p) => p.rows,
-              () => [],
-            )
-          : [],
-      ]);
+      const [featured, list, announcements, todos, orders, events, registrations] =
+        await Promise.all([
+          this.home.featured(),
+          this.home.groupBuys(),
+          this.home.announcements().catch(() => ({ rows: [] as Announcement[], total: 0 })),
+          signedIn ? this.home.todos().catch(() => []) : [],
+          signedIn
+            ? this.groupBuyService.getMyOrders().then(
+                (r) => r.orders,
+                () => [],
+              )
+            : [],
+          this.eventService.listEvents().then(
+            (p) => p.rows,
+            () => [],
+          ),
+          signedIn
+            ? this.eventService.getMyRegistrations().then(
+                (p) => p.rows,
+                () => [],
+              )
+            : [],
+        ]);
       this.events.set(events);
       this.registrations.set(registrations);
       this.featured.set(featured);
       this.list.set(list);
+      this.announcements.set(announcements.rows);
+      this.announcementTotal.set(announcements.total);
       this.todos.set(todos);
       this.orders.set(orders);
       this.now.set(new Date());

@@ -46,6 +46,35 @@
   line-height: 1.3;
 }
 
+.ann {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ann__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ann__all {
+  align-self: flex-start;
+}
+
+/* Announcements and the explanation share the hero's grid area. */
+.top {
+  grid-area: hero;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
 .todos {
   padding: 12px 14px 4px;
   border-radius: var(--radius-card);
@@ -187,7 +216,6 @@
 }
 
 .empty {
-  grid-area: hero;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -239,7 +267,13 @@
       'list';
   }
 
+  .top {
+    gap: 16px;
+  }
+
+  /* A tall announcement column makes the row taller; the hero keeps its own height. */
   .hero {
+    align-self: start;
     min-height: 436px;
   }
 

@@ -7,6 +7,7 @@ import {
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import {
   UserService as UserServiceDef,
+  type Announcement,
   type GetHomeFeaturedResponse,
   type Todo,
 } from '../api/gen/buygo/v1/user_pb';
@@ -35,5 +36,14 @@ export class HomeService {
   /** What the signed-in member has to act on. */
   async todos(): Promise<Todo[]> {
     return (await this.users.getMyTodos({})).todos;
+  }
+
+  /**
+   * The announcements in force, in the server's order (pinned first, then newest
+   * start); `total` counts all of them, also those beyond the page.
+   */
+  async announcements(): Promise<{ rows: Announcement[]; total: number }> {
+    const res = await this.users.listAnnouncements({ page: { limit: HOME_LIST_SIZE } });
+    return { rows: res.announcements, total: res.pageInfo?.total ?? res.announcements.length };
   }
 }

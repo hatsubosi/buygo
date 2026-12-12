@@ -14,10 +14,12 @@ import {
 } from '../../core/api/gen/buygo/v1/event_pb';
 import { GroupBuySchema, OrderSchema, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
+  AnnouncementSchema,
   GetHomeFeaturedResponseSchema,
   TodoKind,
   TodoSchema,
   UserRole,
+  type Announcement,
   type GetHomeFeaturedResponse,
 } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
@@ -68,6 +70,11 @@ async function setup(o: {
   orders?: Order[];
   events?: Event[];
   registrations?: Registration[];
+  /** ListAnnouncements rows, in the server's order; `total` defaults to their count. */
+  announcements?: Announcement[];
+  announcementTotal?: number;
+  /** ListAnnouncements fails. */
+  announcementsFail?: boolean;
   /** Load the page through a route, as the app does. */
   routed?: boolean;
 }): Promise<ComponentFixture<unknown>> {
@@ -80,6 +87,13 @@ async function setup(o: {
         useValue: {
           featured: () => Promise.resolve(o.featured ?? create(GetHomeFeaturedResponseSchema)),
           groupBuys: () => Promise.resolve(o.list ?? []),
+          announcements: () =>
+            o.announcementsFail
+              ? Promise.reject(new Error('boom'))
+              : Promise.resolve({
+                  rows: o.announcements ?? [],
+                  total: o.announcementTotal ?? (o.announcements ?? []).length,
+                }),
           todos: () =>
             Promise.resolve([
               create(TodoSchema, {
@@ -301,6 +315,181 @@ describe('HomeComponent', () => {
       const f = await setup({ featured: featured(new Date(+NOW + 2 * DAY)), list: [OPEN, OTHER] });
       expect(root(f).querySelector('ui-segmented')).toBeNull();
       expect(off(f, 'list-title')).toBe(false);
+    });
+  });
+
+  describe('announcements (6-2)', () => {
+    const root = (f: ComponentFixture<unknown>) => f.nativeElement as HTMLElement;
+    // 2026-12-07 17:00 UTC is 12/08 01:00 in Taipei.
+    const startsAt = timestampFromDate(new Date('2026-12-07T17:00:00Z'));
+    const ann = (n: number, extra: Omit<Partial<Announcement>, '$typeName' | '$unknown'> = {}) =>
+      create(AnnouncementSchema, {
+        id: `a${n}`,
+        title: `公告標題 ${n}`,
+        body: `公告內文 ${n}`,
+        startsAt,
+        ...extra,
+      });
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ann(i + 1));
+    const section = (f: ComponentFixture<unknown>) =>
+      root(f).querySelector('[data-testid="announcements"]');
+    const cards = (f: ComponentFixture<unknown>) =>
+      Array.from(section(f)?.querySelectorAll('app-announcement-card') ?? []);
+    const allButton = (f: ComponentFixture<unknown>) =>
+      root(f).querySelector<HTMLButtonElement>('[data-testid="all-announcements"]');
+    const dialog = () => document.querySelector('[role="dialog"]');
+    const featuredOne = () => ({
+      featured: featured(new Date(+NOW + 2 * DAY)),
+      list: [OPEN],
+    });
+
+    afterEach(() => {
+      document.querySelector<HTMLButtonElement>('[data-dialog-close]')?.click();
+    });
+
+    it('shows no announcement section when there are none', async () => {
+      const f = await setup({ ...featuredOne(), announcements: [] });
+      expect(section(f)).toBeNull();
+      expect(allButton(f)).toBeNull();
+    });
+
+    it('shows one announcement and no 全部公告', async () => {
+      const f = await setup({ ...featuredOne(), announcements: many(1) });
+      expect(cards(f)).toHaveLength(1);
+      expect(allButton(f)).toBeNull();
+    });
+
+    it('shows three expanded and no 全部公告', async () => {
+      const f = await setup({ ...featuredOne(), announcements: many(3) });
+      expect(cards(f)).toHaveLength(3);
+      expect(allButton(f)).toBeNull();
+    });
+
+    it('shows the first three of four and offers 全部公告（4）', async () => {
+      const f = await setup({ ...featuredOne(), announcements: many(4) });
+      expect(cards(f).map((c) => c.querySelector('[role="heading"]')?.textContent?.trim())).toEqual(
+        ['公告標題 1', '公告標題 2', '公告標題 3'],
+      );
+      expect(allButton(f)?.textContent?.trim()).toBe('全部公告（4）');
+    });
+
+    it('takes N from the total the server reports', async () => {
+      const f = await setup({ ...featuredOne(), announcements: many(5), announcementTotal: 5 });
+      expect(cards(f)).toHaveLength(3);
+      expect(allButton(f)?.textContent?.trim()).toBe('全部公告（5）');
+    });
+
+    it('opens a dialog with all five, in the server order, and returns focus on close', async () => {
+      const f = await setup({ ...featuredOne(), announcements: many(5) });
+      const button = must(allButton(f));
+      button.focus();
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+      f.detectChanges();
+      const d = must(dialog());
+      expect(d.getAttribute('aria-labelledby')).not.toBeNull();
+      expect(d.querySelector('.ui-dialog__title')?.textContent?.trim()).toBe('全部公告');
+      const titles = Array.from(d.querySelectorAll('app-announcement-card [role="heading"]')).map(
+        (h) => h.textContent?.trim(),
+      );
+      expect(titles).toEqual([1, 2, 3, 4, 5].map((n) => `公告標題 ${n}`));
+      expect(d.querySelector('a')).toBeNull();
+      expect(document.activeElement?.getAttribute('data-dialog-close')).toBe('');
+
+      must(d.querySelector<HTMLButtonElement>('[data-dialog-close]')).click();
+      await vi.advanceTimersByTimeAsync(0);
+      f.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('keeps the server order, never sorting by date or pin', async () => {
+      const f = await setup({
+        ...featuredOne(),
+        announcements: [
+          ann(1, {
+            title: '舊的置頂',
+            pinned: true,
+            startsAt: timestampFromDate(new Date('2026-01-01T00:00:00Z')),
+          }),
+          ann(2, { title: '新的' }),
+          ann(3, {
+            title: '較舊的',
+            startsAt: timestampFromDate(new Date('2026-02-01T00:00:00Z')),
+          }),
+        ],
+      });
+      expect(cards(f).map((c) => c.querySelector('[role="heading"]')?.textContent?.trim())).toEqual(
+        ['舊的置頂', '新的', '較舊的'],
+      );
+    });
+
+    it('shows a card as 公告 · M/D in Taipei time, with the pin, the title and the full body', async () => {
+      const long = '很長的內文。'.repeat(300);
+      const f = await setup({
+        ...featuredOne(),
+        announcements: [ann(1, { pinned: true, body: long }), ann(2)],
+      });
+      const [first, second] = cards(f);
+      expect(first.querySelector('.ann-card__meta')?.textContent).toContain('公告 · 12/08');
+      expect(first.querySelector('ui-tag')?.textContent?.trim()).toBe('置頂');
+      expect(second.querySelector('ui-tag')).toBeNull();
+      expect(first.querySelector('.ann-card__body')?.textContent?.trim()).toBe(long);
+      expect(first.querySelector('a')).toBeNull();
+    });
+
+    it('renders no body element for an empty body', async () => {
+      const f = await setup({ ...featuredOne(), announcements: [ann(1, { body: '' })] });
+      expect(cards(f)[0].querySelector('.ann-card__body')).toBeNull();
+    });
+
+    it('shows markup as literal text and creates no elements from it', async () => {
+      const f = await setup({
+        ...featuredOne(),
+        announcements: [
+          ann(1, { title: '<i>斜體</i>標題', body: '<b>粗體</b>\n第二行<img src=x>' }),
+        ],
+      });
+      const card = cards(f)[0];
+      expect(card.textContent).toContain('<i>斜體</i>標題');
+      expect(card.querySelector('.ann-card__body')?.textContent).toBe(
+        '<b>粗體</b>\n第二行<img src=x>',
+      );
+      expect(section(f)?.querySelector('b, i, img')).toBeNull();
+    });
+
+    it('is shown before 你有 N 件事要處理 for a member', async () => {
+      const f = await setup({ ...featuredOne(), announcements: many(1) });
+      const a = must(section(f));
+      const todos = must(root(f).querySelector('.todos'));
+      const hello = must(root(f).querySelector('.hello'));
+      expect(hello.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(a.compareDocumentPosition(todos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('is shown to a guest', async () => {
+      const f = await setup({ ...featuredOne(), signedIn: false, announcements: many(4) });
+      expect(cards(f)).toHaveLength(3);
+      expect(allButton(f)).not.toBeNull();
+    });
+
+    it('is shown above the explanation on the empty and the fresh layout', async () => {
+      for (const list of [[], [OPEN]]) {
+        TestBed.resetTestingModule();
+        const f = await setup({ list, announcements: many(2) });
+        const a = must(section(f));
+        const empty = must(root(f).querySelector('.empty'));
+        expect(a.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(cards(f)).toHaveLength(2);
+      }
+    });
+
+    it('leaves the rest of the page usable when ListAnnouncements fails', async () => {
+      const f = await setup({ ...featuredOne(), announcementsFail: true });
+      expect(section(f)).toBeNull();
+      expect(text(f, 'h1')).toBe('現在有 1 個團購開放中');
+      expect(text(f, '.todos__title')).toBe('你有 1 件事要處理');
+      expect(root(f).querySelector('ui-load-error')).toBeNull();
     });
   });
 });
