@@ -276,7 +276,11 @@ func (s *GroupBuyService) writeManagedPayment(ctx context.Context, orderID, paym
 	}
 	c := caller{id: userID, role: role, ok: true}
 	o, gb, err := s.repo.WriteOrderPayment(ctx, orderID, paymentID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
-		if err := checkFulfillmentRead(c, gb); err != nil {
+		owner := ""
+		if paymentID != "" {
+			owner = o.UserID
+		}
+		if err := managedPaymentCheck(c, gb, owner); err != nil {
 			return nil, err
 		}
 		return change(c, gb, o)

@@ -120,8 +120,7 @@ func (s *EventService) writeMyRegistrationPayment(ctx context.Context, registrat
 }
 
 // writeManagedRegistrationPayment is writeMyRegistrationPayment for the
-// people who run the event: an event the caller cannot see is NotFound,
-// one they see but do not run PermissionDenied (as group buys).
+// people who run the event, checked by managedPaymentCheck (as group buys).
 func (s *EventService) writeManagedRegistrationPayment(ctx context.Context, registrationID, paymentID string,
 	change func(c caller, ev *event.Event, r *event.Registration) (*payment.Write, error),
 ) (*RegistrationView, error) {
@@ -130,11 +129,12 @@ func (s *EventService) writeManagedRegistrationPayment(ctx context.Context, regi
 		return nil, ErrUnauthorized
 	}
 	return s.writeRegistrationPayment(ctx, registrationID, paymentID, func(ev *event.Event, r *event.Registration) (*payment.Write, error) {
-		if !c.visible(ev) {
-			return nil, ErrNotFound
+		owner := ""
+		if paymentID != "" {
+			owner = r.UserID
 		}
-		if !c.canManage(ev) {
-			return nil, ErrPermissionDenied
+		if err := managedPaymentCheck(c, ev, owner); err != nil {
+			return nil, err
 		}
 		return change(c, ev, r)
 	})

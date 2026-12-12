@@ -204,7 +204,7 @@ func TestRule_RG11_PayableAndSharedPaymentRules(t *testing.T) {
 
 			// Only the people who run the event.
 			_, err = e.events.ConfirmRegistrationPayment(e.strangerCtx, p2.ID, 60)
-			assert.ErrorIs(t, err, service.ErrPermissionDenied)
+			assert.ErrorIs(t, err, service.ErrNotFound, "someone else's payment record (AZ-01)")
 			_, err = e.events.RejectRegistrationPayment(ctx, p1.ID, "")
 			assert.ErrorIs(t, err, service.ErrPermissionDenied, "not the registrant either")
 			v, err = e.events.ConfirmRegistrationPayment(e.adminCtx, p2.ID, 60)
@@ -320,23 +320,25 @@ func TestRule_AZ01_ForeignIdsRejected_RegistrationPayments(t *testing.T) {
 	// Another organizer's event B, with a member's registration and a pending
 	// payment record: A's organizer and A's manager run neither. B is hidden
 	// while a draft (NotFound) and visible but not theirs once open
-	// (PermissionDenied), as for group buys.
+	// (PermissionDenied), as for group buys; B's payment record is someone
+	// else's, so its ID is NotFound either way (AZ-01).
 	e.putEvent(t, e.evID, lifecycle.Open, nil)
 	f := e.foreignEvent(t)
 	type call struct {
-		name string
-		run  func(ctx context.Context) error
+		name   string
+		record bool // the request carries a payment record ID
+		run    func(ctx context.Context) error
 	}
 	calls := []call{
-		{"ConfirmRegistrationPayment", func(ctx context.Context) error {
+		{"ConfirmRegistrationPayment", true, func(ctx context.Context) error {
 			_, err := e.events.ConfirmRegistrationPayment(ctx, f.payID, 300)
 			return err
 		}},
-		{"RejectRegistrationPayment", func(ctx context.Context) error {
+		{"RejectRegistrationPayment", true, func(ctx context.Context) error {
 			_, err := e.events.RejectRegistrationPayment(ctx, f.payID, "")
 			return err
 		}},
-		{"AddRegistrationPayment", func(ctx context.Context) error {
+		{"AddRegistrationPayment", false, func(ctx context.Context) error {
 			_, err := e.events.AddRegistrationPayment(ctx, f.regID, e.regCash(5))
 			return err
 		}},
@@ -352,7 +354,11 @@ func TestRule_AZ01_ForeignIdsRejected_RegistrationPayments(t *testing.T) {
 			ctx  context.Context
 		}{{"creator of A", e.orgCtx}, {"manager of A", e.mgrCtx}} {
 			for _, c := range calls {
-				assert.ErrorIs(t, c.run(who.ctx), phase.want, "%s by the %s while B is %s", c.name, who.name, phase.status.Text())
+				want := phase.want
+				if c.record {
+					want = service.ErrNotFound
+				}
+				assert.ErrorIs(t, c.run(who.ctx), want, "%s by the %s while B is %s", c.name, who.name, phase.status.Text())
 			}
 		}
 		assert.Equal(t, before, e.registrationState(t, f.evID), "B's payment status, amount and count are unchanged while %s", phase.status.Text())

@@ -36,6 +36,22 @@ func (c caller) visible(m managed) bool {
 	return c.canManage(m)
 }
 
+// managedPaymentCheck lets the people who run m record, confirm or reject
+// payments (AZ-01). A request naming someone else's payment record is
+// NotFound, as invites are: only those who run m and the record's owner see
+// it. Otherwise m hidden is NotFound and m visible PermissionDenied.
+// recordOwner is the owner of the order or registration the record is on,
+// "" when the request names the order or registration instead.
+func managedPaymentCheck(c caller, m managed, recordOwner string) error {
+	switch {
+	case c.canManage(m):
+		return nil
+	case recordOwner != "" && recordOwner != c.id, !c.visible(m):
+		return ErrNotFound
+	}
+	return ErrPermissionDenied
+}
+
 // checkStatusRequest checks a status change request before anything is
 // loaded: a known target, and a deadline change only when opening.
 func checkStatusRequest(to lifecycle.Status, newDeadline *time.Time, clearDeadline bool, now time.Time) error {

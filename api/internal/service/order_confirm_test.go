@@ -253,8 +253,15 @@ func TestRule_AZ01_ForeignIdsRejected_ManagerPayments(t *testing.T) {
 		}
 	}
 	// B is open: visible, not managed by A's organizer nor by its own buyer.
+	// A payment record is someone else's to A's organizer, so its ID is
+	// NotFound (AZ-01); the order ID of AddOrderPayment is visible, so
+	// PermissionDenied. The buyer owns the record: PermissionDenied.
 	for _, c := range calls(theirs.ID, theirPay.ID) {
-		assert.ErrorIs(t, c.run(sh.orgCtx), domainerr.ErrPermissionDenied, c.name)
+		want := domainerr.ErrPermissionDenied
+		if c.name != "AddOrderPayment" {
+			want = domainerr.ErrNotFound
+		}
+		assert.ErrorIs(t, c.run(sh.orgCtx), want, c.name)
 		assert.ErrorIs(t, c.run(theirCtx), domainerr.ErrPermissionDenied, c.name+" by the buyer")
 		assert.ErrorIs(t, c.run(context.Background()), domainerr.ErrUnauthorized, c.name+" without login")
 	}
