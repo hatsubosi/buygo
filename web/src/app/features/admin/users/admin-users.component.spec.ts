@@ -7,13 +7,19 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AdminUserSchema,
+  LoginProvider,
   MeSchema,
   UserRole,
   type AdminUser,
 } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../core/auth/auth.service';
-import { AdminUsersService } from '../../../core/user/admin-users.service';
-import { changeErrorText, AdminUsersComponent } from './admin-users.component';
+import { AdminUsersService, type UserListQuery } from '../../../core/user/admin-users.service';
+import {
+  activityText,
+  AdminUsersComponent,
+  changeErrorText,
+  providersText,
+} from './admin-users.component';
 
 const person = (
   id: string,
@@ -23,7 +29,7 @@ const person = (
 
 async function setup(list: AdminUser[] | Error, total = list instanceof Error ? 0 : list.length) {
   const service = {
-    list: vi.fn(() =>
+    list: vi.fn((_query: UserListQuery) =>
       list instanceof Error ? Promise.reject(list) : Promise.resolve({ users: list, total }),
     ),
     updateRole: vi.fn(),
@@ -67,7 +73,7 @@ describe('AdminUsersComponent', () => {
       person('u1', '小明'),
       person('u2', '路人甲', { suspendedAt: timestampFromDate(new Date()) }),
     ]);
-    const rows = el.querySelectorAll('li.row');
+    const rows = el.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('正常');
     expect(rows[1].textContent).toContain('已停權');
@@ -92,16 +98,17 @@ describe('AdminUsersComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 2 }));
-    expect(el.querySelectorAll('li.row')).toHaveLength(3);
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(button(el, '載入更多')).toBeUndefined();
   });
 
   it('disables the role and suspend controls on your own row', async () => {
     const { el } = await setup([person('me', '我自己'), person('u2', '小明')]);
-    const rows = el.querySelectorAll('li.row');
+    const rows = el.querySelectorAll('tbody tr');
     expect(rows[0].querySelector<HTMLSelectElement>('select')!.disabled).toBe(true);
     expect(rows[0].querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
     expect(rows[1].querySelector<HTMLButtonElement>('button')!.disabled).toBe(false);
+    expect(rows[1].querySelector<HTMLSelectElement>('select')!.disabled).toBe(false);
   });
 
   it('suspends only after the confirm dialog, then shows the saved state', async () => {
@@ -109,7 +116,7 @@ describe('AdminUsersComponent', () => {
     service.setSuspended.mockResolvedValue(
       person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) }),
     );
-    el.querySelector<HTMLButtonElement>('li.row button')!.click();
+    el.querySelector<HTMLButtonElement>('tbody tr button')!.click();
     await fixture.whenStable();
     expect(service.setSuspended).not.toHaveBeenCalled();
     expect(dialog()?.textContent).toContain('停權「小明」？');
@@ -118,23 +125,23 @@ describe('AdminUsersComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(service.setSuspended).toHaveBeenCalledWith('u2', true);
-    expect(el.querySelector('li.row')!.textContent).toContain('已停權');
+    expect(el.querySelector('tbody tr')!.textContent).toContain('已停權');
   });
 
   it('says you cannot change yourself when the backend refuses', async () => {
     const { el, fixture, service } = await setup([person('u2', '小明')]);
     service.setSuspended.mockRejectedValue(new ConnectError('self', Code.FailedPrecondition));
-    el.querySelector<HTMLButtonElement>('li.row button')!.click();
+    el.querySelector<HTMLButtonElement>('tbody tr button')!.click();
     await fixture.whenStable();
     button(dialog()!, '停權')!.click();
     await fixture.whenStable();
     expect(dialog()?.textContent).toContain('不能變更自己');
-    expect(el.querySelector('li.row')!.textContent).toContain('正常');
+    expect(el.querySelector('tbody tr')!.textContent).toContain('正常');
   });
 
   it('puts the old role back when the role change is cancelled', async () => {
     const { el, fixture, service } = await setup([person('u2', '小明')]);
-    const select = el.querySelector<HTMLSelectElement>('li.row select')!;
+    const select = el.querySelector<HTMLSelectElement>('tbody tr select')!;
     select.value = String(UserRole.ORGANIZER);
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
@@ -144,6 +151,280 @@ describe('AdminUsersComponent', () => {
     await fixture.whenStable();
     expect(service.updateRole).not.toHaveBeenCalled();
     expect(select.value).toBe(String(UserRole.USER));
+  });
+});
+
+const select = (el: HTMLElement, name: string) =>
+  el.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!;
+const rowOf = (el: HTMLElement, name: string) =>
+  el.querySelector<HTMLElement>(`[data-testid="user-${name}"]`)!;
+const settle = async (fixture: { whenStable(): Promise<unknown>; detectChanges(): void }) => {
+  await fixture.whenStable();
+  fixture.detectChanges();
+};
+const typeSearch = async (el: HTMLElement, value: string) => {
+  const input = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+  await new Promise((r) => setTimeout(r, 400));
+};
+const choose = (select: HTMLSelectElement, value: string | number) => {
+  select.value = String(value);
+  select.dispatchEvent(new Event('change'));
+};
+
+describe('AdminUsersComponent table', () => {
+  it('has the seven columns of the board and a card per row on phones', async () => {
+    const { el } = await setup([person('u1', '小明')]);
+    const heads = Array.from(el.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
+    expect(heads).toEqual(['使用者', '登入方式', '加入日期', '經營中', '角色', '狀態', '動作']);
+    expect(el.querySelector('table')!.classList).toContain('ui-card-table');
+  });
+
+  it('shows the email under the name, and no line when there is none', async () => {
+    const { el } = await setup([
+      person('u1', '小明', { email: 'ming@example.com' }),
+      person('u2', '阿華'),
+    ]);
+    expect(rowOf(el, '小明').querySelector('.email')?.textContent?.trim()).toBe('ming@example.com');
+    expect(rowOf(el, '阿華').querySelector('.email')).toBeNull();
+  });
+
+  it('lists providers in the order Discord, LINE, Google whatever the server sends', async () => {
+    expect(providersText([LoginProvider.GOOGLE, LoginProvider.LINE, LoginProvider.DISCORD])).toBe(
+      'Discord、LINE、Google',
+    );
+    expect(providersText([LoginProvider.LINE, LoginProvider.DISCORD])).toBe('Discord、LINE');
+    expect(providersText([LoginProvider.GOOGLE])).toBe('Google');
+    expect(providersText([LoginProvider.DEV, LoginProvider.GOOGLE])).toBe('Google、假登入');
+    expect(providersText([LoginProvider.DEV])).toBe('假登入');
+    expect(providersText([])).toBe('—');
+    const { el } = await setup([
+      person('u1', '小明', { linkedProviders: [LoginProvider.LINE, LoginProvider.DISCORD] }),
+    ]);
+    expect(rowOf(el, '小明').querySelector('[data-label="登入方式"]')?.textContent?.trim()).toBe(
+      'Discord、LINE',
+    );
+  });
+
+  it('shows the join date as Taipei time', async () => {
+    // 2026-08-31 17:30 UTC is already 09/01 in Taipei.
+    const { el } = await setup([
+      person('u1', '小明', { createdAt: timestampFromDate(new Date('2026-08-31T17:30:00Z')) }),
+      person('u2', '阿華'),
+    ]);
+    expect(rowOf(el, '小明').querySelector('[data-label="加入日期"]')?.textContent?.trim()).toBe(
+      '2026/09/01',
+    );
+    expect(rowOf(el, '阿華').querySelector('[data-label="加入日期"]')?.textContent?.trim()).toBe(
+      '—',
+    );
+  });
+
+  it('writes 經營中 for every combination of the three counts', () => {
+    const a = (g: number, e: number, m: number) =>
+      activityText(person('x', 'x', { groupBuysCreated: g, eventsCreated: e, managedCount: m }));
+    expect(a(3, 1, 0)).toBe('創建 團購 3 · 活動 1');
+    expect(a(3, 1, 2)).toBe('創建 團購 3 · 活動 1 · 管理 2');
+    expect(a(0, 1, 0)).toBe('創建 團購 0 · 活動 1');
+    expect(a(2, 0, 4)).toBe('創建 團購 2 · 活動 0 · 管理 4');
+    expect(a(0, 0, 2)).toBe('管理 2');
+    expect(a(0, 0, 0)).toBe('—');
+  });
+
+  it('tones the state and keeps the labels 正常 and 已停權', async () => {
+    const { el } = await setup([
+      person('u1', '小明'),
+      person('u2', '路人甲', { suspendedAt: timestampFromDate(new Date()) }),
+    ]);
+    expect(rowOf(el, '小明').querySelector('ui-tag')?.className).toContain('tone-selected');
+    expect(rowOf(el, '路人甲').querySelector('ui-tag')?.className).toContain('tone-danger');
+  });
+});
+
+describe('AdminUsersComponent filters', () => {
+  const lastCall = (service: { list: { mock: { calls: unknown[][] } } }) =>
+    service.list.mock.calls.at(-1)![0];
+
+  it('has the board placeholder, accessible names and options', async () => {
+    const { el } = await setup([person('u1', '小明')]);
+    expect(el.querySelector('input[type="search"]')!.getAttribute('placeholder')).toBe(
+      '搜尋顯示名稱或 Email',
+    );
+    const role = select(el, '依角色篩選');
+    expect(Array.from(role.options).map((o) => o.textContent?.trim())).toEqual([
+      '所有角色',
+      '使用者',
+      '主辦人',
+      '系統管理員',
+    ]);
+    const status = select(el, '依狀態篩選');
+    expect(Array.from(status.options).map((o) => o.textContent?.trim())).toEqual([
+      '所有狀態',
+      '已停權',
+    ]);
+  });
+
+  it('asks for every state first, then suspended only, and keeps it for 載入更多', async () => {
+    const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
+    expect(lastCall(service)).toMatchObject({ suspendedOnly: false, offset: 0 });
+    choose(select(el, '依狀態篩選'), 'suspended');
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({ suspendedOnly: true, offset: 0 });
+    service.list.mockResolvedValueOnce({ users: [person('u3', 'C')], total: 3 });
+    button(el, '載入更多')!.click();
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({ suspendedOnly: true, offset: 2 });
+  });
+
+  it('combines search, role and status, and 載入更多 sends all three', async () => {
+    const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
+    await typeSearch(el, ' 小 ');
+    choose(select(el, '依角色篩選'), UserRole.ORGANIZER);
+    await settle(fixture);
+    choose(select(el, '依狀態篩選'), 'suspended');
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({
+      query: '小',
+      role: UserRole.ORGANIZER,
+      suspendedOnly: true,
+      offset: 0,
+    });
+    service.list.mockResolvedValueOnce({ users: [person('u3', 'C')], total: 3 });
+    button(el, '載入更多')!.click();
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({
+      query: '小',
+      role: UserRole.ORGANIZER,
+      suspendedOnly: true,
+      offset: 2,
+    });
+  });
+
+  it('clears all three filters with 清除篩選', async () => {
+    const { el, fixture, service } = await setup([person('u1', 'A')]);
+    await typeSearch(el, 'zzz');
+    choose(select(el, '依角色篩選'), UserRole.SYSADMIN);
+    choose(select(el, '依狀態篩選'), 'suspended');
+    await settle(fixture);
+    service.list.mockResolvedValue({ users: [], total: 0 });
+    await typeSearch(el, 'zzz');
+    await settle(fixture);
+    expect(el.textContent).toContain('沒有符合條件的使用者');
+    service.list.mockResolvedValue({ users: [person('u1', 'A')], total: 1 });
+    button(el, '清除篩選')!.click();
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({
+      query: '',
+      role: UserRole.UNSPECIFIED,
+      suspendedOnly: false,
+    });
+    expect(el.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
+    expect(select(el, '依角色篩選').value).toBe('0');
+    expect(select(el, '依狀態篩選').value).toBe('');
+  });
+});
+
+describe('AdminUsersComponent after a change', () => {
+  it('keeps the row and does not reload while no filter is active', async () => {
+    const { el, fixture, service } = await setup([person('u2', '小明')]);
+    service.setSuspended.mockResolvedValue(
+      person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) }),
+    );
+    button(rowOf(el, '小明'), '停權')!.click();
+    await settle(fixture);
+    button(dialog()!, '停權')!.click();
+    await settle(fixture);
+    expect(service.list).toHaveBeenCalledTimes(1);
+    expect(rowOf(el, '小明').textContent).toContain('已停權');
+  });
+
+  it('reloads when a restored user no longer matches 已停權', async () => {
+    const suspended = person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) });
+    const { el, fixture, service } = await setup([suspended], 1);
+    choose(select(el, '依狀態篩選'), 'suspended');
+    await settle(fixture);
+    service.setSuspended.mockResolvedValue(person('u2', '小明'));
+    service.list.mockResolvedValue({ users: [], total: 0 });
+    const before = service.list.mock.calls.length;
+    button(rowOf(el, '小明'), '解除停權')!.click();
+    await settle(fixture);
+    button(dialog()!, '解除停權')!.click();
+    await settle(fixture);
+    expect(service.list.mock.calls.length).toBe(before + 1);
+    expect(service.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ suspendedOnly: true, offset: 0 }),
+    );
+    expect(el.textContent).toContain('沒有符合條件的使用者');
+  });
+
+  it('reloads when a changed role no longer matches the role filter, and the count follows', async () => {
+    const { el, fixture, service } = await setup([person('u2', '小明'), person('u3', '阿華')], 2);
+    choose(select(el, '依角色篩選'), UserRole.USER);
+    await settle(fixture);
+    service.updateRole.mockResolvedValue(person('u2', '小明', { role: UserRole.ORGANIZER }));
+    service.list.mockResolvedValue({ users: [person('u3', '阿華')], total: 1 });
+    choose(select(el, '小明的角色'), UserRole.ORGANIZER);
+    await settle(fixture);
+    button(dialog()!, '改為主辦人')!.click();
+    await settle(fixture);
+    expect(service.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ role: UserRole.USER, offset: 0 }),
+    );
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(el.textContent).toContain('顯示 1 位，共 1 位');
+  });
+
+  it('does not reload when the changed row still matches the filter', async () => {
+    const { el, fixture, service } = await setup([person('u2', '小明')]);
+    choose(select(el, '依角色篩選'), UserRole.USER);
+    await settle(fixture);
+    const before = service.list.mock.calls.length;
+    service.setSuspended.mockResolvedValue(
+      person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) }),
+    );
+    button(rowOf(el, '小明'), '停權')!.click();
+    await settle(fixture);
+    button(dialog()!, '停權')!.click();
+    await settle(fixture);
+    expect(service.list.mock.calls.length).toBe(before);
+  });
+
+  it('pages from the reloaded list: 載入更多 after a row left skips and doubles no one', async () => {
+    const all = ['A', 'B', 'C', 'D'].map((n, i) =>
+      person(`u${i}`, n, { suspendedAt: timestampFromDate(new Date()) }),
+    );
+    const { el, fixture, service } = await setup(all.slice(0, 2), 4);
+    choose(select(el, '依狀態篩選'), 'suspended');
+    await settle(fixture);
+    // B is restored; the server now has A, C, D suspended.
+    service.setSuspended.mockResolvedValue(person('u1', 'B'));
+    service.list.mockImplementation(async (q: { offset: number }) => {
+      const now = [all[0], all[2], all[3]];
+      return { users: now.slice(q.offset, q.offset + 2), total: now.length };
+    });
+    button(rowOf(el, 'B'), '解除停權')!.click();
+    await settle(fixture);
+    button(dialog()!, '解除停權')!.click();
+    await settle(fixture);
+    expect(
+      Array.from(el.querySelectorAll('tbody tr')).map((r) => r.getAttribute('data-testid')),
+    ).toEqual(['user-A', 'user-C']);
+    expect(el.textContent).toContain('顯示 2 位，共 3 位');
+    button(el, '載入更多')!.click();
+    await settle(fixture);
+    expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 2 }));
+    expect(
+      Array.from(el.querySelectorAll('tbody tr')).map((r) => r.getAttribute('data-testid')),
+    ).toEqual(['user-A', 'user-C', 'user-D']);
+  });
+
+  it('never lists a user twice if a page overlaps what is already shown', async () => {
+    const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
+    service.list.mockResolvedValueOnce({ users: [person('u2', 'B'), person('u3', 'C')], total: 3 });
+    button(el, '載入更多')!.click();
+    await settle(fixture);
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
   });
 });
 

@@ -8,17 +8,33 @@
       <input
         type="search"
         autocomplete="off"
-        placeholder="顯示名稱或 Email"
+        placeholder="搜尋顯示名稱或 Email"
         [value]="query()"
         (input)="onSearch($any($event.target).value)"
       />
     </label>
-    <ui-field class="role-filter" label="角色">
-      <select uiInput [value]="roleFilter()" (change)="onRoleFilter($any($event.target).value)">
+    <ui-field class="filter" label="角色">
+      <select
+        uiInput
+        aria-label="依角色篩選"
+        [value]="roleFilter()"
+        (change)="onRoleFilter($any($event.target).value)"
+      >
         <option [value]="0">所有角色</option>
         @for (o of roleOptions; track o.value) {
           <option [value]="o.value" [selected]="roleFilter() === o.value">{{ o.label }}</option>
         }
+      </select>
+    </ui-field>
+    <ui-field class="filter" label="狀態">
+      <select
+        uiInput
+        aria-label="依狀態篩選"
+        [value]="suspendedOnly() ? 'suspended' : ''"
+        (change)="onStatusFilter($any($event.target).value)"
+      >
+        <option value="">所有狀態</option>
+        <option value="suspended" [selected]="suspendedOnly()">已停權</option>
       </select>
     </ui-field>
   </div>
@@ -37,40 +53,65 @@
         <ui-empty message="還沒有使用者" />
       }
     } @else {
-      <ul class="list">
-        @for (user of rows(); track user.id) {
-          <li class="row" [attr.data-testid]="'user-' + user.displayName">
-            <div class="who">
-              <span class="name">{{ user.displayName }}</span>
-              <span class="email">{{ user.email }}</span>
-            </div>
-            <ui-tag class="state" [tone]="suspended(user) ? 'danger' : 'selected'">{{
-              suspended(user) ? '已停權' : '正常'
-            }}</ui-tag>
-            <select
-              uiInput
-              class="role"
-              [attr.aria-label]="user.displayName + '的角色'"
-              [disabled]="isSelf(user)"
-              (change)="changeRole(user, $any($event.target))"
-            >
-              @for (o of roleOptions; track o.value) {
-                <option [value]="o.value" [selected]="user.role === o.value">{{ o.label }}</option>
-              }
-            </select>
-            <button
-              class="action"
-              [uiButton]="suspended(user) ? 'secondary' : 'danger'"
-              type="button"
-              [disabled]="isSelf(user)"
-              [attr.aria-label]="(suspended(user) ? '解除停權：' : '停權：') + user.displayName"
-              (click)="toggleSuspended(user)"
-            >
-              {{ suspended(user) ? '解除停權' : '停權' }}
-            </button>
-          </li>
-        }
-      </ul>
+      <table class="table ui-card-table">
+        <thead>
+          <tr>
+            <th scope="col">使用者</th>
+            <th scope="col">登入方式</th>
+            <th scope="col">加入日期</th>
+            <th scope="col">經營中</th>
+            <th scope="col">角色</th>
+            <th scope="col">狀態</th>
+            <th scope="col"><span class="sr-only">動作</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of rows(); track user.id) {
+            <tr [attr.data-testid]="'user-' + user.displayName">
+              <th scope="row" class="who">
+                <span class="name">{{ user.displayName }}</span>
+                @if (user.email) {
+                  <span class="email">{{ user.email }}</span>
+                }
+              </th>
+              <td class="muted" data-label="登入方式">{{ providers(user) }}</td>
+              <td class="muted" data-label="加入日期">{{ joined(user) }}</td>
+              <td class="muted" data-label="經營中">{{ activity(user) }}</td>
+              <td data-label="角色">
+                <select
+                  uiInput
+                  class="role"
+                  [attr.aria-label]="user.displayName + '的角色'"
+                  [disabled]="isSelf(user)"
+                  (change)="changeRole(user, $any($event.target))"
+                >
+                  @for (o of roleOptions; track o.value) {
+                    <option [value]="o.value" [selected]="user.role === o.value">
+                      {{ o.label }}
+                    </option>
+                  }
+                </select>
+              </td>
+              <td data-label="狀態">
+                <ui-tag [tone]="suspended(user) ? 'danger' : 'selected'">{{
+                  suspended(user) ? '已停權' : '正常'
+                }}</ui-tag>
+              </td>
+              <td class="actions">
+                <button
+                  [uiButton]="suspended(user) ? 'secondary' : 'danger'"
+                  type="button"
+                  [disabled]="isSelf(user)"
+                  [attr.aria-label]="(suspended(user) ? '解除停權：' : '停權：') + user.displayName"
+                  (click)="toggleSuspended(user)"
+                >
+                  {{ suspended(user) ? '解除停權' : '停權' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
       <div class="foot">
         <span class="count">顯示 {{ rows().length }} 位，共 {{ total() }} 位</span>
         @if (hasMore()) {
@@ -78,6 +119,7 @@
             uiButton="secondary"
             type="button"
             [submitting]="loadingMore()"
+            [disabled]="refreshing()"
             (click)="loadMore()"
           >
             載入更多

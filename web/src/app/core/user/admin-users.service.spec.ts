@@ -42,6 +42,7 @@ describe('AdminUsersService', () => {
     const page = await users.list({
       query: '小',
       role: UserRole.ORGANIZER,
+      suspendedOnly: true,
       limit: 20,
       offset: 40,
     });
@@ -49,8 +50,21 @@ describe('AdminUsersService', () => {
     expect(req.page).toMatchObject({ limit: 20, offset: 40 });
     expect(req.query).toBe('小');
     expect(req.role).toBe(UserRole.ORGANIZER);
+    expect(req.suspendedOnly).toBe(true);
     expect(page.total).toBe(41);
     expect(page.users).toHaveLength(1);
+  });
+
+  it('does not ask for suspended users only unless told to', async () => {
+    const { users, listUsers } = setup();
+    await users.list({
+      query: '',
+      role: UserRole.UNSPECIFIED,
+      suspendedOnly: false,
+      limit: 20,
+      offset: 0,
+    });
+    expect(listUsers.mock.calls[0][0].suspendedOnly).toBe(false);
   });
 
   it('returns the user as saved after a role change or suspension', async () => {

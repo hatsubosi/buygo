@@ -28,7 +28,7 @@
   width: auto;
 }
 
-.role-filter {
+.filter {
   flex: 1 1 140px;
 }
 
@@ -37,55 +37,56 @@
   background: var(--surface);
 }
 
-.list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.table {
+  width: 100%;
+  border-collapse: collapse;
 }
 
-/* Phone: name and state on the first line, role and action below. */
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 10px;
-  align-items: center;
-  padding: 12px 14px;
+.table th,
+.table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: middle;
 }
 
-.row + .row {
+.table thead th {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.table tbody tr {
   border-top: 1px solid var(--line);
 }
 
 .who {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
+  font-weight: 400;
 }
 
 .name {
-  overflow: hidden;
+  display: block;
   font-weight: 700;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .email {
-  overflow: hidden;
+  display: block;
   color: var(--text-muted);
   font-size: 12px;
-  text-overflow: ellipsis;
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
-.state {
-  justify-self: end;
+.muted {
+  color: var(--text-muted);
 }
 
 .role {
   height: 44px;
 }
 
-.action {
-  justify-self: end;
+.table .actions {
+  text-align: right;
 }
 
 .foot {
@@ -110,8 +111,43 @@
 }
 
 @media (min-width: 768px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) 96px 180px 120px;
-    padding: 8px 16px;
+  .card {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 16px;
+  }
+
+  .table th:last-child,
+  .table td:last-child {
+    padding-right: 16px;
+  }
+
+  .table thead th,
+  .table .muted,
+  .actions {
+    white-space: nowrap;
+  }
+
+  .table .role {
+    width: auto;
+  }
+}
+
+/* Phone: one card per row (styles/card-table.css); the cards hold the page's gutters. */
+@media (max-width: 767px) {
+  .card {
+    background: none;
+  }
+
+  .actions > * {
+    flex: 1 1 0;
+  }
+
+  .foot {
+    border-top: 0;
   }
 }

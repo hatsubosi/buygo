@@ -21,3 +21,14 @@ export function providerLabel(provider: LoginProvider): string {
   if (provider === LoginProvider.DEV) return '假登入';
   return LOGIN_PROVIDERS.find((p) => p.provider === provider)?.label ?? '未知';
 }
+
+/**
+ * Labels of the login methods linked to an account, always Discord、LINE、Google
+ * (the login page's order) whatever order they come in, then the development
+ * fake login. Each shows once; unknown values are left out.
+ */
+export function linkedProviderLabels(linked: readonly LoginProvider[]): string[] {
+  const labels = LOGIN_PROVIDERS.filter((p) => linked.includes(p.provider)).map((p) => p.label);
+  if (linked.includes(LoginProvider.DEV)) labels.push(providerLabel(LoginProvider.DEV));
+  return labels;
+}

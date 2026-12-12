@@ -7,6 +7,8 @@ export interface UserListQuery {
   query: string;
   /** UNSPECIFIED = every role. */
   role: UserRole;
+  /** Only suspended users (the 已停權 filter). */
+  suspendedOnly: boolean;
   limit: number;
   offset: number;
 }
@@ -26,6 +28,7 @@ export class AdminUsersService {
       page: { limit: q.limit, offset: q.offset },
       query: q.query,
       role: q.role,
+      suspendedOnly: q.suspendedOnly,
     });
     return { users: res.users, total: res.pageInfo?.total ?? res.users.length };
   }
