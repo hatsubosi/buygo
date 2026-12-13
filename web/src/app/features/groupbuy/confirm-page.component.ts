@@ -66,7 +66,7 @@ export class ConfirmPageComponent {
 
   protected readonly withNotice = computed(() => {
     const gb = this.shop.groupBuy();
-    return !!gb && needsNotice(gb, this.shop.order());
+    return gb ? needsNotice(gb, this.shop.order()) : null;
   });
   protected readonly open = computed(() => {
     const gb = this.shop.groupBuy();

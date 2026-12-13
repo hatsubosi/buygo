@@ -96,7 +96,7 @@ async function setup(o: Options = {}) {
     }),
   };
   const toast = { show: vi.fn(), error: vi.fn() };
-  const manager = { showGroupBuy: vi.fn() };
+  const manager = { showGroupBuy: vi.fn(), reopenFrame: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -156,9 +156,9 @@ describe('ProductsPageComponent', () => {
   });
 
   it('shows a load error with the reason and retries', async () => {
-    const t = await setup({ getError: new ConnectError('db down', Code.Internal) });
+    const t = await setup({ getError: new ConnectError('資料庫維護中', Code.Internal) });
     expect(t.el.textContent).toContain('讀取失敗');
-    expect(t.el.textContent).toContain('db down');
+    expect(t.el.textContent).toContain('資料庫維護中');
     t.groupBuys.getGroupBuy.mockResolvedValue({ groupBuy: groupBuy(), products: PRODUCTS });
     must(t.button('再試一次')).click();
     await t.settle();

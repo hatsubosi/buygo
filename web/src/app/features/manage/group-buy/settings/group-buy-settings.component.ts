@@ -41,7 +41,7 @@ import { UiField, UiInput } from '../../../../shared/ui/field/field';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcServerText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { toTaipeiInput } from '../../../../shared/utils/taipei-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
@@ -137,6 +137,7 @@ export class GroupBuySettingsComponent implements OnInit {
   protected readonly notFound = signal(false);
   protected readonly groupBuy = signal<GroupBuy | null>(null);
   protected readonly favorites = signal<UserRef[]>([]);
+  protected readonly favoritesFailed = signal(false);
   /** /manage/g/new: favourites ticked to become managers after CreateGroupBuy. */
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
@@ -188,6 +189,7 @@ export class GroupBuySettingsComponent implements OnInit {
 
   protected async load(): Promise<void> {
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id ?? '');
     this.loading.set(true);
     try {
       const gb = (await this.groupBuys.getGroupBuy(this.id ?? '')).groupBuy;
@@ -201,7 +203,7 @@ export class GroupBuySettingsComponent implements OnInit {
       this.coverUrl.set(gb.coverImageUrl);
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }
@@ -220,8 +222,9 @@ export class GroupBuySettingsComponent implements OnInit {
   protected async loadFavorites(): Promise<void> {
     try {
       this.favorites.set(await this.favoritesApi.list());
+      this.favoritesFailed.set(false);
     } catch {
-      // Without the list the page simply offers no favourites.
+      this.favoritesFailed.set(true);
     }
   }
 

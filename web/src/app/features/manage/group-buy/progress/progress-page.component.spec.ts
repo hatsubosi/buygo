@@ -41,6 +41,7 @@ const ROWS = [
 
 async function setup(rows = ROWS, status = LifecycleStatus.CLOSED) {
   const manager = {
+    reopenFrame: vi.fn(),
     groupBuy: signal(create(GroupBuySchema, { id: 'g1', effectiveStatus: status })),
     getSpecSummary: vi.fn().mockResolvedValue({ rows, buyerCount: 23 }),
     previewAdvance: vi.fn().mockResolvedValue({ allocations: [] }),

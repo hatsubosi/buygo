@@ -1,4 +1,7 @@
 <div class="page">
+  @if (!product()) {
+    <a class="back" [routerLink]="['/g', id()]"><ui-icon name="chevron-left" />回到商品清單</a>
+  }
   @if (shop.notFound()) {
     <ui-not-found message="找不到這個團購" />
   } @else if (shop.loadFailed(); as failed) {

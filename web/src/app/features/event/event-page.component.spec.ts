@@ -114,10 +114,13 @@ async function setup<T>(
     ev?: ReturnType<typeof event>;
     signedIn?: boolean;
     query?: Record<string, string>;
+    noItems?: boolean;
   } = {},
 ) {
   const events = {
-    getEvent: vi.fn().mockResolvedValue({ event: o.ev ?? event(), items, discounts }),
+    getEvent: vi
+      .fn()
+      .mockResolvedValue({ event: o.ev ?? event(), items: o.noItems ? [] : items, discounts }),
     getMyEventRegistration: vi.fn().mockResolvedValue(o.reg),
     saveMyRegistration: vi
       .fn()
@@ -229,6 +232,11 @@ describe('EventPageComponent', () => {
     );
     // Now the saved registration shows, with the server's amounts.
     expect(t.el.querySelector('[data-testid="registered"]')?.textContent).toContain('應付 NT$700');
+  });
+
+  it('says when the event has no items yet', async () => {
+    const { el } = await setup(EventPageComponent, { noItems: true });
+    expect(el.querySelector('ul.items')?.textContent).toContain('這個活動還沒有項目');
   });
 
   it('asks for a contact before sending', async () => {

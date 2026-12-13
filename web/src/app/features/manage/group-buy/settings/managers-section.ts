@@ -80,6 +80,8 @@ export class ManagersSectionComponent {
   readonly groupBuy = input<GroupBuy>();
   readonly event = input<Event>();
   readonly favorites = input.required<UserRef[]>();
+  /** The list could not be read: who is on it is unknown. */
+  readonly favoritesFailed = input(false);
   /** Read GetGroupBuy again (managers or invites changed). */
   readonly changed = output<void>();
   /** Read ListFavoriteManagers again. */

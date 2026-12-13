@@ -18,7 +18,7 @@ import { UiButton } from '../../shared/ui/button/button';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError } from '../../shared/ui/state-card/state-card';
-import { rpcErrorText } from '../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../shared/utils/rpc-error';
 
 export const INVITE_EXPIRED_TEXT = '這個邀請連結已經失效，請向主辦人要一個新的';
 
@@ -79,7 +79,7 @@ export class AcceptInviteComponent implements OnInit {
       if (err instanceof ConnectError && err.code === Code.NotFound) {
         this.dead.set(true);
       } else {
-        this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+        this.loadFailed.set({ reason: loadErrorReason(err) });
       }
     } finally {
       this.loading.set(false);

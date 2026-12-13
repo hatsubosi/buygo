@@ -25,7 +25,7 @@ import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from './group-buy-id';
 import {
   AllocationListComponent,
@@ -147,6 +147,7 @@ export class ProgressBatchComponent implements OnInit {
   async load(short = ''): Promise<void> {
     this.loading.set(this.summary().length === 0);
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     try {
       const res = await this.manager.getSpecSummary(this.id);
       this.summary.set(res.rows);
@@ -164,7 +165,7 @@ export class ProgressBatchComponent implements OnInit {
       if (err instanceof ConnectError && err.code === Code.NotFound) {
         this.notFound.set(true);
       } else {
-        this.loadFailed.set({ reason: rpcErrorText(err) });
+        this.loadFailed.set({ reason: loadErrorReason(err) });
       }
     } finally {
       this.loading.set(false);

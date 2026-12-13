@@ -8,7 +8,6 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ConnectError } from '@connectrpc/connect';
 import { UserRole } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../core/auth/auth.service';
 import { EventService } from '../../../core/event/event.service';
@@ -18,7 +17,7 @@ import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
 import { toEventRow } from './event-row';
 import { toGroupBuyRow } from './group-buy-row';
 
@@ -91,7 +90,7 @@ export class ManageHomeComponent implements OnInit {
     try {
       await this.events.loadManagerEvents(this.includeArchived());
     } catch (err) {
-      this.eventsFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.eventsFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.eventsLoading.set(false);
     }
@@ -115,7 +114,7 @@ export class ManageHomeComponent implements OnInit {
     try {
       await this.groupBuys.loadManagerGroupBuys(this.includeArchived());
     } catch (err) {
-      this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

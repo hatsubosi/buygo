@@ -31,7 +31,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcErrorText, rpcServerText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from '../progress/group-buy-id';
 import { ActionConfirmDialogComponent, type ActionConfirmData } from './action-confirm-dialog';
 import { CostDialogComponent, type CostDialogData } from './cost-dialog';
@@ -209,6 +209,7 @@ export class CostsPageComponent implements OnInit {
   async load(): Promise<void> {
     this.loading.set(!this.groupBuy());
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     try {
       const [gb, costs] = await Promise.all([
         this.groupBuys.getGroupBuy(this.id),
@@ -223,7 +224,7 @@ export class CostsPageComponent implements OnInit {
       void this.refreshProfit();
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

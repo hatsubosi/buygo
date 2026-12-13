@@ -22,7 +22,7 @@ import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
-import { rpcErrorText, rpcServerText } from '../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText, rpcServerText } from '../../../shared/utils/rpc-error';
 import { describeRounding } from '../../manage/group-buy/settings/settings-form';
 import { AdminHeaderComponent } from '../admin-header.component';
 import { RateTemplateDialogComponent, type RateTemplateDialogData } from './rate-template-dialog';
@@ -40,10 +40,6 @@ function failureText(err: unknown): string {
 
 function isNotFound(err: unknown): boolean {
   return err instanceof ConnectError && err.code === Code.NotFound;
-}
-
-function reasonOf(err: unknown): string {
-  return err instanceof ConnectError ? err.rawMessage : '';
 }
 
 /**
@@ -95,7 +91,7 @@ export class AdminTemplatesComponent implements OnInit {
       const rows = await this.groupBuys.listRateRoundingTemplates();
       if (generation === this.rateGeneration) this.rates.set(rows);
     } catch (err) {
-      if (generation === this.rateGeneration) this.rateFailed.set({ reason: reasonOf(err) });
+      if (generation === this.rateGeneration) this.rateFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.rateGeneration) this.rateLoading.set(false);
     }
@@ -108,7 +104,7 @@ export class AdminTemplatesComponent implements OnInit {
       const rows = await this.groupBuys.listSpecTemplates();
       if (generation === this.specGeneration) this.specs.set(rows);
     } catch (err) {
-      if (generation === this.specGeneration) this.specFailed.set({ reason: reasonOf(err) });
+      if (generation === this.specGeneration) this.specFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.specGeneration) this.specLoading.set(false);
     }

@@ -39,7 +39,7 @@ import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
 import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../../../shared/utils/rpc-error';
 import {
   CONTACT_PLATFORMS,
   contactErrors,
@@ -278,6 +278,7 @@ export class AdjustOrderPageComponent implements OnInit {
   async load(): Promise<void> {
     this.loading.set(!this.groupBuy());
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     try {
       const [gb, order] = await Promise.all([
         this.groupBuys.getGroupBuy(this.id),
@@ -288,7 +289,7 @@ export class AdjustOrderPageComponent implements OnInit {
       if (order) this.take(order.order ?? null, true);
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

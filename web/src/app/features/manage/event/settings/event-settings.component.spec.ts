@@ -82,6 +82,8 @@ interface Options {
   id?: string | null;
   ev?: Event;
   favorites?: UserRef[];
+  /** The first ListFavoriteManagers fails. */
+  favoritesFail?: boolean;
   state?: unknown;
 }
 
@@ -119,7 +121,9 @@ async function setup(o: Options = {}) {
     }),
   };
   const toast = { show: vi.fn(), error: vi.fn() };
-  const frame = { show: vi.fn() };
+  const listFavorites = vi.fn().mockResolvedValue(o.favorites ?? []);
+  if (o.favoritesFail) listFavorites.mockRejectedValueOnce(new Error('down'));
+  const frame = { show: vi.fn(), reopen: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -128,7 +132,7 @@ async function setup(o: Options = {}) {
       { provide: EventFrameState, useValue: frame },
       {
         provide: FavoritesService,
-        useValue: { list: vi.fn().mockResolvedValue(o.favorites ?? []) },
+        useValue: { list: listFavorites },
       },
       { provide: ImageUploadService, useValue: { upload: vi.fn() } },
       {
@@ -333,4 +337,20 @@ describe('EventSettingsComponent', () => {
     const ctx = await setup({ ev: event({ canManage: false }) });
     expect(ctx.el.textContent).toContain('找不到這個活動');
   });
+
+  it.each([null, 'e1'])(
+    'says when the favourites cannot be read, and reads again (%s)',
+    async (id) => {
+      const me = create(UserRefSchema, { id: 'u-mei', displayName: '小美' });
+      const ctx = await setup({ id, favorites: [me], favoritesFail: true });
+      await ctx.settle();
+      const failed = () => ctx.el.querySelector('[data-testid="favorites-failed"]');
+      expect(failed()?.textContent).toContain('常用管理員讀取失敗');
+      ctx.click('再試一次');
+      await ctx.settle();
+      expect(failed()).toBeNull();
+      if (id) expect(ctx.button('從常用管理員加入')).toBeDefined();
+      else expect(ctx.el.querySelector('.favs')?.textContent).toContain('小美');
+    },
+  );
 });

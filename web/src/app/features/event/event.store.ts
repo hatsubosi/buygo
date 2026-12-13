@@ -9,6 +9,7 @@ import type {
 } from '../../core/api/gen/buygo/v1/event_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
+import { loadErrorReason } from '../../shared/utils/rpc-error';
 
 /**
  * What the event page and its payment page read (GetEvent and, for a
@@ -76,7 +77,7 @@ export class EventPageStore {
     } catch (err) {
       if (generation !== this.generation || !fresh) return;
       if (err instanceof ConnectError && err.code === Code.NotFound) this._notFound.set(true);
-      else this._loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      else this._loadFailed.set({ reason: loadErrorReason(err) });
     }
   }
 }

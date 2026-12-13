@@ -18,6 +18,13 @@
     </div>
   }
 
+  @if (isCreator() && favoritesFailed()) {
+    <div class="favs-failed" role="alert" data-testid="favorites-failed">
+      <span>常用管理員讀取失敗</span>
+      <button uiButton="secondary" type="button" (click)="favoritesChanged.emit()">再試一次</button>
+    </div>
+  }
+
   <ul class="people" aria-label="創建者與管理員">
     @if (thing().creator; as creator) {
       <li class="person" data-testid="creator-row">

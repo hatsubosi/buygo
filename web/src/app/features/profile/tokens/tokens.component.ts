@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Code, ConnectError } from '@connectrpc/connect';
+import { Code } from '@connectrpc/connect';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { type AccessToken } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AccountService } from '../../../core/user/account.service';
@@ -22,7 +22,7 @@ import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
-import { rpcErrorText } from '../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
 import { formatTaipeiShortDate } from '../../../shared/utils/taipei-time';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -108,7 +108,7 @@ export class TokensComponent implements OnInit {
       this.tokens.set(await this.account.listAccessTokens());
       this.readAt.set(new Date());
     } catch (err) {
-      this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

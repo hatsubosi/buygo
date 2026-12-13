@@ -329,7 +329,17 @@
         </section>
 
         @if (isNew) {
-          @if (favorites().length > 0) {
+          @if (favoritesFailed()) {
+            <section class="card" aria-labelledby="fav-title" data-testid="favorites-failed">
+              <h3 id="fav-title">常用管理員</h3>
+              <div class="favs-failed" role="alert">
+                <span>常用管理員讀取失敗</span>
+                <button uiButton="secondary" type="button" (click)="loadFavorites()">
+                  再試一次
+                </button>
+              </div>
+            </section>
+          } @else if (favorites().length > 0) {
             <section class="card" aria-labelledby="fav-title">
               <h3 id="fav-title">常用管理員</h3>
               <p class="hint">
@@ -355,6 +365,7 @@
           <app-managers-section
             [event]="ev"
             [favorites]="favorites()"
+            [favoritesFailed]="favoritesFailed()"
             (changed)="refresh()"
             (favoritesChanged)="loadFavorites()"
           />

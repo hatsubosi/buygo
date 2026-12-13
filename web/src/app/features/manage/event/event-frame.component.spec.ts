@@ -1,14 +1,17 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { LifecycleStatus } from '../../../core/api/gen/buygo/v1/common_pb';
 import { EventSchema, EventSettingsSchema } from '../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../core/event/event.service';
 import { eventDeadlineText } from '../home/event-row';
 import { EventFrameComponent } from './event-frame.component';
+import { EventFrameState } from './event-frame.state';
 
 @Component({ template: '' })
 class BlankPageComponent {}
@@ -29,8 +32,9 @@ function event(deadline?: Date, canManage = true) {
   });
 }
 
-async function setup(canManage = true) {
+async function setup(canManage = true, firstError?: ConnectError) {
   const events = { getEvent: vi.fn().mockResolvedValue({ event: event(undefined, canManage) }) };
+  if (firstError) events.getEvent.mockRejectedValueOnce(firstError);
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -51,7 +55,7 @@ async function setup(canManage = true) {
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { el: fixture.nativeElement as HTMLElement, events };
+  return { el: fixture.nativeElement as HTMLElement, events, fixture };
 }
 
 describe('EventFrameComponent', () => {
@@ -73,7 +77,34 @@ describe('EventFrameComponent', () => {
   it('shows no head for an event the caller cannot manage', async () => {
     const { el } = await setup(false);
     expect(el.querySelector('h1')).toBeNull();
-    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('a.back--only')?.textContent).toContain('我經營的');
+  });
+
+  it('keeps the way back and the tabs after a failure, and the name once read again', async () => {
+    const { el, events, fixture } = await setup(
+      true,
+      new ConnectError('internal error', Code.Internal),
+    );
+    expect(el.querySelector('h1')).toBeNull();
+    expect(el.querySelector('a.back')).not.toBeNull();
+    expect(el.querySelectorAll('nav.tabs a').length).toBe(3);
+
+    const state = fixture.debugElement
+      .query(By.directive(EventFrameComponent))
+      .injector.get(EventFrameState);
+    state.reopen('e1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('h1')?.textContent).toBe('12/20 桌遊聚會');
+    state.reopen('e1');
+    expect(events.getEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves only the link to 我經營的 for an event that is not there', async () => {
+    const { el } = await setup(true, new ConnectError('not found', Code.NotFound));
+    expect(el.querySelector('a.back--only')).not.toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
   });
 
   it('says when registration closes', () => {

@@ -78,6 +78,7 @@ async function setup({ pages, status }: Setup = {}) {
   };
   const params = new BehaviorSubject(convertToParamMap({ orderId: 'a' }));
   const manager = {
+    reopenFrame: vi.fn(),
     groupBuy: signal(status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB),
     getOrder: vi.fn((orderId: string) =>
       orderId in orders

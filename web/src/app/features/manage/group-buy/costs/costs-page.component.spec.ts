@@ -83,6 +83,7 @@ function groupBuy(
 
 async function setup(gb = groupBuy(), costs = [ABSORBED, PREVIEW, CONFIRMED]) {
   const manager = {
+    reopenFrame: vi.fn(),
     groupBuy: signal(gb),
     showGroupBuy: vi.fn(),
     listCosts: vi.fn().mockResolvedValue({ costs }),

@@ -4,7 +4,7 @@
   @if (loading()) {
     <ui-skeleton [rows]="6" />
   } @else if (notFound()) {
-    <ui-not-found message="找不到這筆訂單" />
+    <ui-not-found [message]="isNew ? '找不到這個團購' : '找不到這筆訂單'" />
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (isNew && !user()) {

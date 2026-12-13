@@ -27,7 +27,7 @@ import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../../../shared/utils/rpc-error';
 import { AttendanceItemsComponent } from '../../../event/attendance-items/attendance-items';
 import type { AttendanceEntry } from '../../../event/attendance-items/attendance-view';
 import { groupBuyIdOf } from '../../group-buy/progress/group-buy-id';
@@ -136,6 +136,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     const generation = ++this.generation;
     this.loading.set(this.registrations().length === 0 && !this.counts());
     this.loadFailed.set(null);
+    this.frame?.reopen(this.id);
     try {
       const [event, res] = await Promise.all([this.events.getEvent(this.id), this.read(0)]);
       if (generation !== this.generation) return;
@@ -147,7 +148,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     } catch (err) {
       if (generation !== this.generation) return;
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) this.loading.set(false);
     }
@@ -163,7 +164,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
       this.registrations.update((list) => [...list, ...res.registrations]);
       this.total.set(res.pageInfo?.total ?? this.total());
     } catch (err) {
-      this.loadFailed.set({ reason: rpcErrorText(err) });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loadingMore.set(false);
     }

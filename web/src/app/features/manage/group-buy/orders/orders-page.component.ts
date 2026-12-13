@@ -17,7 +17,7 @@ import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { platformLabel } from '../../../groupbuy/checkout';
 import { itemCount } from '../../../groupbuy/my-order';
 import { groupBuyIdOf } from '../progress/group-buy-id';
@@ -54,7 +54,7 @@ export class OrdersPageComponent implements OnInit {
   protected readonly query = signal('');
   protected readonly orders = signal<Order[]>([]);
   protected readonly total = signal(0);
-  protected readonly counts = signal<Record<number, number>>({});
+  protected readonly counts = signal<Record<number, number> | null>(null);
 
   protected readonly rows = computed(() => {
     const gb = this.manager.groupBuy();
@@ -82,8 +82,10 @@ export class OrdersPageComponent implements OnInit {
     void this.load();
   }
 
-  protected count(filter: OrderFilter): number {
-    return this.counts()[filter] ?? 0;
+  /** Null while unknown: not read yet, or the last read failed. */
+  protected count(filter: OrderFilter): number | null {
+    const counts = this.counts();
+    return counts && (counts[filter] ?? 0);
   }
 
   protected pick(filter: OrderFilter): void {
@@ -104,6 +106,7 @@ export class OrdersPageComponent implements OnInit {
     const generation = ++this.generation;
     this.loading.set(this.orders().length === 0 && !this.loadFailed());
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     try {
       const res = await this.read(0);
       if (generation !== this.generation) return;
@@ -112,8 +115,9 @@ export class OrdersPageComponent implements OnInit {
       this.counts.set({ ...res.filterCounts });
     } catch (err) {
       if (generation !== this.generation) return;
+      this.counts.set(null);
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) this.loading.set(false);
     }
@@ -129,7 +133,7 @@ export class OrdersPageComponent implements OnInit {
       this.orders.update((list) => [...list, ...res.orders]);
       this.total.set(res.pageInfo?.total ?? this.total());
     } catch (err) {
-      this.loadFailed.set({ reason: rpcErrorText(err) });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loadingMore.set(false);
     }

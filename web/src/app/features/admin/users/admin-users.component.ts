@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { Code, ConnectError } from '@connectrpc/connect';
+import { Code } from '@connectrpc/connect';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   type AdminUser,
@@ -26,7 +26,7 @@ import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
 import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
 
 export const PAGE_SIZE = 20;
@@ -146,7 +146,7 @@ export class AdminUsersComponent implements OnInit {
       this.total.set(page.total);
     } catch (err) {
       if (generation !== this.generation) return;
-      this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) {
         this.loading.set(false);

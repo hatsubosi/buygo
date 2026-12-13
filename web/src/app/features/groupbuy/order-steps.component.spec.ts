@@ -334,3 +334,21 @@ describe('ConfirmPageComponent', () => {
     expect(t.button('送出訂單')?.disabled).toBe(true);
   });
 });
+
+describe('the steps before the group buy is read', () => {
+  it.each([CheckoutPageComponent, ConfirmPageComponent])(
+    'shows none until it is known whether there is a notice',
+    async (page: new () => unknown) => {
+      const t = await setup(page);
+      filled(t);
+      t.groupBuys.getGroupBuy.mockRejectedValueOnce(new ConnectError('x', Code.Internal));
+      const r = await render(t);
+      expect(r.el.querySelector('.steps')).toBeNull();
+      expect(r.el.querySelector('a.back')).not.toBeNull();
+      expect(r.el.textContent).not.toContain('NT$0');
+      must(r.button('再試一次')).click();
+      await r.settle();
+      expect(r.el.querySelectorAll('.steps li').length).toBe(4);
+    },
+  );
+});

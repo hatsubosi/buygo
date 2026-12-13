@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { rpcErrorText, rpcServerText } from './rpc-error';
+import { loadErrorReason, rpcErrorText, rpcServerText, serverText } from './rpc-error';
 
 describe('rpc-error', () => {
   it('gives the shared sentence for an unreachable server', () => {
@@ -16,5 +16,23 @@ describe('rpc-error', () => {
         [Code.NotFound]: '找不到這位使用者',
       }),
     ).toBe('找不到這位使用者');
+  });
+
+  it('gives a failed read the reason written for people, and no other', () => {
+    expect(loadErrorReason(new ConnectError('只有主辦人可以看', Code.PermissionDenied))).toBe(
+      '只有主辦人可以看',
+    );
+    expect(loadErrorReason(new ConnectError('internal error', Code.Internal))).toBe('');
+    const unreachable = '連不上伺服器，請再試一次';
+    expect(loadErrorReason(new ConnectError('HTTP 502', Code.Unavailable))).toBe(unreachable);
+    expect(loadErrorReason(new TypeError('fetch failed'))).toBe(unreachable);
+  });
+
+  it('drops the kind of error before the sentence', () => {
+    const text = '至少要有一個項目才能開放';
+    const err = new ConnectError(`failed precondition: ${text}`, Code.FailedPrecondition);
+    expect(rpcServerText(err, [Code.FailedPrecondition])).toBe(text);
+    expect(loadErrorReason(err)).toBe(text);
+    expect(serverText(new ConnectError('A4: 太大', Code.InvalidArgument))).toBe('A4: 太大');
   });
 });

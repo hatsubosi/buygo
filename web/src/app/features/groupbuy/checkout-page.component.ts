@@ -87,7 +87,7 @@ export class CheckoutPageComponent {
 
   protected readonly id = signal('');
   protected readonly ready = signal(false);
-  protected readonly withNotice = signal(false);
+  protected readonly withNotice = signal<boolean | null>(null);
   protected readonly platforms = CONTACT_PLATFORMS;
 
   protected readonly form = new FormGroup({

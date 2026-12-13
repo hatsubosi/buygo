@@ -9,7 +9,8 @@ import type { PaymentCard, PendingRecord } from '../group-buy/payments/payments-
 export interface PaymentChip {
   key: string;
   label: string;
-  count: number;
+  /** Null while unknown. */
+  count: number | null;
 }
 
 /** Where a card without pending records links to (開啟訂單, 開啟報名). */

@@ -67,6 +67,7 @@ interface Setup {
 
 async function setup({ first = res(), status }: Setup = {}) {
   const manager = {
+    reopenFrame: vi.fn(),
     groupBuy: signal(create(GroupBuySchema, { id: 'g1', effectiveStatus: status })),
     listGroupBuyOrders: vi.fn().mockResolvedValue(first),
     getOrder: vi.fn().mockResolvedValue({ order: paid }),

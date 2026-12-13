@@ -18,7 +18,7 @@ import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../shared/utils/rpc-error';
+import { loadErrorReason } from '../../shared/utils/rpc-error';
 import { AttendanceItemsComponent } from '../event/attendance-items/attendance-items';
 import type { AttendanceEntry } from '../event/attendance-items/attendance-view';
 import { platformLabel } from '../groupbuy/checkout';
@@ -107,7 +107,7 @@ export class CheckinPageComponent implements OnInit {
       this.event.set((await this.events.getEvent(r.eventId)).event ?? null);
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

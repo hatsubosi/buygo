@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import type { Event } from '../../../core/api/gen/buygo/v1/event_pb';
-import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { eventDeadlineText } from '../home/event-row';
 import { groupBuyStatus } from '../home/group-buy-row';
 import { ManageHeaderComponent, type ManageTab } from '../manage-header.component';
@@ -26,25 +25,22 @@ export const EVENT_TABS: readonly ManageTab[] = [
 @Component({
   selector: 'app-event-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, ManageHeaderComponent, UiSkeleton],
+  imports: [RouterOutlet, ManageHeaderComponent],
   providers: [EventFrameState],
   template: `
-    @if (event(); as ev) {
-      <div class="frame">
-        <app-manage-header
-          kind="活動"
-          [title]="ev.settings?.title ?? ''"
-          [statusLabel]="status().label"
-          [statusTone]="status().tone"
-          [deadline]="deadline()"
-          [tabs]="tabs"
-          [base]="'/manage/e/' + ev.id"
-          [pendingPayments]="ev.pendingPaymentCount"
-        />
-      </div>
-    } @else if (!failed()) {
-      <div class="frame"><ui-skeleton [rows]="1" /></div>
-    }
+    <div class="frame">
+      <app-manage-header
+        kind="活動"
+        [title]="event()?.settings?.title ?? ''"
+        [statusLabel]="status().label"
+        [statusTone]="status().tone"
+        [deadline]="deadline()"
+        [tabs]="tabs"
+        [base]="'/manage/e/' + id()"
+        [missing]="missing()"
+        [pendingPayments]="event()?.pendingPaymentCount ?? null"
+      />
+    </div>
     <router-outlet />
   `,
   styles: `
@@ -58,7 +54,7 @@ export const EVENT_TABS: readonly ManageTab[] = [
 })
 export class EventFrameComponent {
   private readonly state = inject(EventFrameState);
-  private readonly id = toSignal(
+  protected readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id') ?? '')),
     { initialValue: '' },
   );
@@ -68,13 +64,16 @@ export class EventFrameComponent {
     const ev = this.state.event();
     return ev && ev.id === this.id() ? ev : null;
   });
-  protected readonly status = computed(() => groupBuyStatus(this.event()?.effectiveStatus));
+  protected readonly status = computed(() => {
+    const ev = this.event();
+    return ev ? groupBuyStatus(ev.effectiveStatus) : { label: '', tone: 'neutral' as const };
+  });
   protected readonly deadline = computed(() => {
     const ev = this.event();
     return ev ? eventDeadlineText(ev, new Date()) : '';
   });
-  /** Opening this URL's event failed: no head, no skeleton (the page says why). */
-  protected readonly failed = signal(false);
+  /** No such event (the tab page says so): only the way back is left. */
+  protected readonly missing = computed(() => this.state.failure() === 'missing');
 
   constructor() {
     inject(ActivatedRoute)
@@ -82,9 +81,6 @@ export class EventFrameComponent {
         map((p) => p.get('id') ?? ''),
         takeUntilDestroyed(),
       )
-      .subscribe((id) => {
-        this.failed.set(false);
-        this.state.open(id).catch(() => this.failed.set(true));
-      });
+      .subscribe((id) => void this.state.open(id));
   }
 }

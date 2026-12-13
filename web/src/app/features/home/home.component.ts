@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ConnectError } from '@connectrpc/connect';
 
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
@@ -34,6 +33,7 @@ import { ProductImageComponent } from '../groupbuy/product-image';
 import { AnnouncementCardComponent } from './announcement-card';
 import { AnnouncementsDialogComponent } from './announcements-dialog';
 import { card, emptyText, eventCard, greeting, hero, homeCase, isOpenNow, todoRows } from './home';
+import { loadErrorReason } from '../../shared/utils/rpc-error';
 
 /** How many announcements show expanded; the rest wait behind 「全部公告」. */
 export const ANNOUNCEMENTS_SHOWN = 3;
@@ -209,7 +209,7 @@ export class HomeComponent {
       this.orders.set(orders);
       this.now.set(new Date());
     } catch (err) {
-      this.failed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.failed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

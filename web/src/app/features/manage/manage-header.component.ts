@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -27,6 +28,8 @@ export interface ManageTab {
  * the path, name, status tag and deadline, then the tab bar; on narrow
  * screens the bar scrolls sideways and the tabs never wrap. Phones get a link back to 我經營的 on top
  * instead of the path (only top-level pages have the bottom navigation).
+ * The name and status stay blank until they are read, so the way back and the
+ * tabs are there while loading and after a failure.
  */
 @Component({
   selector: 'app-manage-header',
@@ -34,39 +37,49 @@ export interface ManageTab {
   imports: [RouterLink, RouterLinkActive, UiIcon, UiTag],
   host: { '(window:resize)': 'updateFade()' },
   template: `
-    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
-    <div class="head">
-      <div class="names">
-        <nav class="path" aria-label="路徑">
-          <a routerLink="/manage">我經營的</a> / {{ kind() }}
-        </nav>
-        <h1>{{ title() }}</h1>
-      </div>
-      <p class="status">
-        <ui-tag [tone]="statusTone()">{{ statusLabel() }}</ui-tag>
-        <span>{{ deadline() }}</span>
-      </p>
-    </div>
-    <nav
-      #tabBar
-      class="tabs overflow-x-auto"
-      [attr.aria-label]="kind() + '管理'"
-      [class.more-right]="moreRight()"
-      (scroll)="updateFade()"
+    <a class="back" [class.back--only]="missing()" routerLink="/manage"
+      ><ui-icon name="chevron-left" />我經營的</a
     >
-      @for (tab of tabs(); track tab.path) {
-        <a
-          class="whitespace-nowrap"
-          [routerLink]="[base(), tab.path]"
-          routerLinkActive="on"
-          ariaCurrentWhenActive="page"
-          >{{ tab.label }}
-          @if (tab.path === 'payments' && pendingCount()) {
-            <span class="count">{{ pendingCount() }} 待確認</span>
+    @if (!missing()) {
+      <div class="head">
+        <div class="names">
+          <nav class="path" aria-label="路徑">
+            <a routerLink="/manage">我經營的</a> / {{ kind() }}
+          </nav>
+          @if (title()) {
+            <h1>{{ title() }}</h1>
+          } @else {
+            <div class="blank" aria-hidden="true">&nbsp;</div>
           }
-        </a>
-      }
-    </nav>
+        </div>
+        <p class="status">
+          @if (statusLabel()) {
+            <ui-tag [tone]="statusTone()">{{ statusLabel() }}</ui-tag>
+          }
+          <span>{{ deadline() }}</span>
+        </p>
+      </div>
+      <nav
+        #tabBar
+        class="tabs overflow-x-auto"
+        [attr.aria-label]="kind() + '管理'"
+        [class.more-right]="moreRight()"
+        (scroll)="updateFade()"
+      >
+        @for (tab of tabs(); track tab.path) {
+          <a
+            class="whitespace-nowrap"
+            [routerLink]="[base(), tab.path]"
+            routerLinkActive="on"
+            ariaCurrentWhenActive="page"
+            >{{ tab.label }}
+            @if (tab.path === 'payments' && pendingCount()) {
+              <span class="count">{{ pendingCount() }} 待確認</span>
+            }
+          </a>
+        }
+      </nav>
+    }
   `,
   styles: `
     :host {
@@ -82,6 +95,10 @@ export interface ManageTab {
       color: var(--text-muted);
       text-decoration: none;
     }
+    .back--only {
+      display: inline-flex;
+      align-self: flex-start;
+    }
     .head {
       display: flex;
       flex-wrap: wrap;
@@ -96,9 +113,11 @@ export interface ManageTab {
     .path a {
       color: inherit;
     }
-    h1 {
+    h1,
+    .blank {
       margin: 2px 0 0;
       font-size: 22px;
+      line-height: 1.3;
       overflow-wrap: anywhere;
     }
     .status {
@@ -106,6 +125,7 @@ export interface ManageTab {
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+      min-height: 24px;
       margin: 0;
       color: var(--text-muted);
       font-size: 13px;
@@ -148,13 +168,17 @@ export interface ManageTab {
       font-weight: 700;
     }
     @media (max-width: 767px) {
+      .status {
+        width: 100%;
+      }
       .back {
         display: inline-flex;
       }
       .path {
         display: none;
       }
-      h1 {
+      h1,
+      .blank {
         font-size: 19px;
       }
     }
@@ -163,7 +187,10 @@ export interface ManageTab {
 export class ManageHeaderComponent {
   /** 「團購」 or 「活動」: the path's last step and the tab bar's name. */
   readonly kind = input.required<string>();
+  /** Empty until read. */
   readonly title = input.required<string>();
+  /** The thing is not there: only the link back to 我經營的 shows. */
+  readonly missing = input(false);
   readonly statusLabel = input.required<string>();
   readonly statusTone = input.required<UiTagTone>();
   /** 「還有 3 天 · 12/18（五）23:59 截止」 and the like. */
@@ -174,13 +201,17 @@ export class ManageHeaderComponent {
   /** Pending payment records, shown on the 付款 tab when above 0. */
   readonly pendingPayments = input<number | null>(null);
   protected readonly pendingCount = computed(() => this.pendingPayments() ?? 0);
-  private readonly tabBar = viewChild.required<ElementRef<HTMLElement>>('tabBar');
+  private readonly tabBar = viewChild<ElementRef<HTMLElement>>('tabBar');
   private readonly injector = inject(Injector);
   /** True while tabs are hidden past the right edge of the bar. */
   protected readonly moreRight = signal(false);
 
   constructor() {
-    afterNextRender(() => this.revealActive(), { injector: this.injector });
+    // Once at the start, and again when the pending count changes the tabs' widths.
+    effect(() => {
+      this.pendingCount();
+      afterNextRender(() => this.revealActive(), { injector: this.injector });
+    });
     inject(Router)
       .events.pipe(
         filter((e) => e instanceof NavigationEnd),
@@ -191,7 +222,8 @@ export class ManageHeaderComponent {
 
   /** Scrolls the bar horizontally (never the page) so the active tab is in view. */
   private revealActive(): void {
-    const nav = this.tabBar().nativeElement;
+    const nav = this.tabBar()?.nativeElement;
+    if (!nav) return;
     const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
     if (active) {
       const bar = nav.getBoundingClientRect();
@@ -204,7 +236,8 @@ export class ManageHeaderComponent {
 
   /** Shows the right-edge fade while the bar can still scroll right. */
   protected updateFade(): void {
-    const nav = this.tabBar().nativeElement;
+    const nav = this.tabBar()?.nativeElement;
+    if (!nav) return;
     this.moreRight.set(nav.scrollWidth > nav.clientWidth + nav.scrollLeft + 1);
   }
 }

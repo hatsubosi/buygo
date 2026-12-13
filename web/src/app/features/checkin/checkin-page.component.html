@@ -1,4 +1,11 @@
 <div class="page">
+  @if (registration(); as r) {
+    <a class="back" [routerLink]="['/manage/e', r.eventId, 'registrations']"
+      ><ui-icon name="chevron-left" />回報名名單</a
+    >
+  } @else {
+    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
+  }
   @if (notFound()) {
     <ui-not-found [message]="notFoundText" />
   } @else if (loadFailed(); as failed) {
@@ -7,9 +14,6 @@
     <ui-skeleton [rows]="4" />
   } @else if (registration(); as r) {
     <header class="head">
-      <a class="back" [routerLink]="['/manage/e', r.eventId, 'registrations']"
-        ><ui-icon name="chevron-left" />回報名名單</a
-      >
       <span class="muted small">{{ title() }}</span>
       <h1>{{ name() }}</h1>
       @if (contact()) {

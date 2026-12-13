@@ -20,7 +20,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { STATUS_TONES, UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from './group-buy-id';
 import {
   ALL_STATUSES,
@@ -130,6 +130,7 @@ export class ProgressPageComponent implements OnInit {
   async load(): Promise<void> {
     this.loading.set(this.rows().length === 0);
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     try {
       const res = await this.manager.getSpecSummary(this.id);
       this.rows.set(res.rows);
@@ -138,7 +139,7 @@ export class ProgressPageComponent implements OnInit {
       if (err instanceof ConnectError && err.code === Code.NotFound) {
         this.notFound.set(true);
       } else {
-        this.loadFailed.set({ reason: rpcErrorText(err) });
+        this.loadFailed.set({ reason: loadErrorReason(err) });
       }
     } finally {
       this.loading.set(false);

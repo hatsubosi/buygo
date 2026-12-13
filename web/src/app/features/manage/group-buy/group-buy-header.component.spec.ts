@@ -42,6 +42,7 @@ async function setup() {
     providers: [provideRouter([{ path: 'manage/g/:id/:tab', component: BlankPageComponent }])],
   });
   const fixture = TestBed.createComponent(GroupBuyHeaderComponent);
+  fixture.componentRef.setInput('id', 'g1');
   fixture.componentRef.setInput(
     'groupBuy',
     create(GroupBuySchema, {

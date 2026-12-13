@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { ConnectError } from '@connectrpc/connect';
 
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
@@ -15,7 +14,7 @@ import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../shared/utils/rpc-error';
 import { orderCards } from './my-orders';
 import { CheckinQrDialogComponent, checkinQrData } from '../event/checkin-qr/checkin-qr-dialog';
 import { registrationCards } from './my-registrations';
@@ -111,7 +110,7 @@ export class OrdersComponent {
       this.groupBuys.set(groupBuys);
       this.now.set(new Date());
     } catch (err) {
-      this.failed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.failed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

@@ -80,6 +80,7 @@ async function setup(o: { status?: LifecycleStatus; regs?: Registration[] } = {}
   };
   const favorites = { lookupUser: vi.fn() };
   const frame = {
+    reopen: vi.fn(),
     event: signal(
       create(EventSchema, { id: 'e1', effectiveStatus: o.status ?? LifecycleStatus.OPEN }),
     ),

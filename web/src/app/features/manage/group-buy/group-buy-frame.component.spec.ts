@@ -8,6 +8,7 @@ import {
   GroupBuySettingsSchema,
   type GroupBuy,
 } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
+import type { FrameFailure } from '../../../shared/utils/frame-failure';
 import { ManagerService } from '../../../core/manager/manager.service';
 import { GroupBuyFrameComponent } from './group-buy-frame.component';
 
@@ -24,7 +25,9 @@ function gb(id: string, title: string) {
 async function setup() {
   const shown = signal<GroupBuy | null>(null);
   const pending = signal<number | null>(null);
+  const failure = signal<FrameFailure>('');
   const manager = {
+    frameFailure: failure.asReadonly(),
     groupBuy: shown.asReadonly(),
     pendingPaymentCount: pending.asReadonly(),
     openGroupBuy: vi.fn().mockResolvedValue(undefined),
@@ -51,7 +54,15 @@ async function setup() {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  return { fixture, el: fixture.nativeElement as HTMLElement, manager, shown, pending, go };
+  return {
+    fixture,
+    el: fixture.nativeElement as HTMLElement,
+    manager,
+    shown,
+    pending,
+    failure,
+    go,
+  };
 }
 
 describe('GroupBuyFrameComponent', () => {
@@ -59,14 +70,16 @@ describe('GroupBuyFrameComponent', () => {
     const t = await setup();
     await t.go('/manage/g/g1/settings');
     expect(t.manager.openGroupBuy).toHaveBeenCalledWith('g1');
-    expect(t.el.querySelector('app-group-buy-header')).toBeNull();
-    expect(t.el.querySelector('ui-skeleton')).not.toBeNull();
+    // The way back and the tabs are there before the name is.
+    expect(t.el.querySelector('h1')).toBeNull();
+    expect(t.el.querySelector('ui-tag')).toBeNull();
+    expect(t.el.querySelector('a.back')?.getAttribute('href')).toBe('/manage');
+    expect(t.el.querySelectorAll('nav.tabs a').length).toBe(6);
     expect(t.el.querySelector('.tab-page')).not.toBeNull();
 
     t.shown.set(gb('g1', '冬季代購'));
     t.pending.set(2);
     t.fixture.detectChanges();
-    expect(t.el.querySelector('ui-skeleton')).toBeNull();
     expect(t.el.querySelector('h1')?.textContent).toBe('冬季代購');
     expect(t.el.querySelector('nav.tabs .count')?.textContent).toContain('2');
     // The head comes first, the tab page after it.
@@ -81,16 +94,27 @@ describe('GroupBuyFrameComponent', () => {
     t.shown.set(gb('g1', '冬季代購'));
     await t.go('/manage/g/g2/products');
     expect(t.manager.openGroupBuy).toHaveBeenLastCalledWith('g2');
-    expect(t.el.querySelector('app-group-buy-header')).toBeNull();
-    expect(t.el.querySelector('ui-skeleton')).not.toBeNull();
+    expect(t.el.querySelector('h1')).toBeNull();
+    expect(t.el.querySelector('nav.tabs a')?.getAttribute('href')).toBe('/manage/g/g2/progress');
   });
 
-  it('shows no skeleton when opening the group buy failed', async () => {
+  it('keeps the way back and the tabs when the group buy cannot be read', async () => {
     const t = await setup();
-    t.manager.openGroupBuy.mockRejectedValueOnce(new Error('boom'));
-    await t.go('/manage/g/g1/settings');
-    expect(t.el.querySelector('ui-skeleton')).toBeNull();
-    expect(t.el.querySelector('app-group-buy-header')).toBeNull();
+    await t.go('/manage/g/g1/orders');
+    t.failure.set('failed');
+    t.fixture.detectChanges();
+    expect(t.el.querySelector('a.back')).not.toBeNull();
+    expect(t.el.querySelectorAll('nav.tabs a').length).toBe(6);
+    expect(t.el.querySelector('h1')).toBeNull();
+  });
+
+  it('leaves only the link to 我經營的 when there is no such group buy', async () => {
+    const t = await setup();
+    await t.go('/manage/g/g1/orders');
+    t.failure.set('missing');
+    t.fixture.detectChanges();
+    expect(t.el.querySelector('a.back--only')?.textContent).toContain('我經營的');
+    expect(t.el.querySelector('nav')).toBeNull();
   });
 
   it('forgets the group buy when management is left', async () => {

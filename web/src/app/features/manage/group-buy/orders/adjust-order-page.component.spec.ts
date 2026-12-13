@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
@@ -118,12 +119,14 @@ interface Setup {
   orderId?: string | null;
   order?: ReturnType<typeof makeOrder>;
   status?: LifecycleStatus;
+  readError?: ConnectError;
 }
 
-async function setup({ orderId = 'o1', order = makeOrder(), status }: Setup = {}) {
+async function setup({ orderId = 'o1', order = makeOrder(), status, readError }: Setup = {}) {
   const gb = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
   const reply = { order };
   const manager = {
+    reopenFrame: vi.fn(),
     groupBuy: signal(gb),
     getOrder: vi.fn().mockResolvedValue(reply),
     adjustOrder: vi.fn().mockResolvedValue({ order, overLimitSpecIds: [] }),
@@ -141,6 +144,7 @@ async function setup({ orderId = 'o1', order = makeOrder(), status }: Setup = {}
   const groupBuys = {
     getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: PRODUCTS }),
   };
+  if (readError) groupBuys.getGroupBuy.mockRejectedValue(readError);
   const favorites = { lookupUser: vi.fn() };
   const toast = { show: vi.fn() };
   TestBed.configureTestingModule({
@@ -499,6 +503,14 @@ describe('AdjustOrderPageComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'o9'], {
         replaceUrl: true,
       });
+    });
+
+    it('says the group buy is not there, as there is no order yet', async () => {
+      const { el } = await setup({
+        orderId: null,
+        readError: new ConnectError('not found', Code.NotFound),
+      });
+      expect(el.querySelector('ui-not-found')?.textContent).toContain('找不到這個團購');
     });
 
     it('says when the user ID is not found', async () => {

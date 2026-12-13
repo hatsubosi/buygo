@@ -68,6 +68,8 @@ interface Options {
   id?: string | null;
   gb?: GroupBuy;
   favorites?: UserRef[];
+  /** The first ListFavoriteManagers fails. */
+  favoritesFail?: boolean;
   state?: unknown;
   dialogResult?: unknown;
 }
@@ -94,7 +96,9 @@ async function setup(o: Options = {}) {
     }),
   };
   const toast = { show: vi.fn(), error: vi.fn() };
-  const manager = { showGroupBuy: vi.fn() };
+  const listFavorites = vi.fn().mockResolvedValue(o.favorites ?? []);
+  if (o.favoritesFail) listFavorites.mockRejectedValueOnce(new Error('down'));
+  const manager = { showGroupBuy: vi.fn(), reopenFrame: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -103,7 +107,7 @@ async function setup(o: Options = {}) {
       { provide: ManagerService, useValue: manager },
       {
         provide: FavoritesService,
-        useValue: { list: vi.fn().mockResolvedValue(o.favorites ?? []) },
+        useValue: { list: listFavorites },
       },
       { provide: ImageUploadService, useValue: uploads },
       {
@@ -428,4 +432,20 @@ describe('GroupBuySettingsComponent', () => {
     expect(statusTexts('open', 'draft').action).toBe('改回草稿');
     expect(statusTexts('closed', 'archived').action).toBe('封存');
   });
+
+  it.each([null, 'g1'])(
+    'says when the favourites cannot be read, and reads again (%s)',
+    async (id) => {
+      const me = create(UserRefSchema, { id: 'u-mei', displayName: '小美' });
+      const ctx = await setup({ id, favorites: [me], favoritesFail: true });
+      await ctx.settle();
+      const failed = () => ctx.el.querySelector('[data-testid="favorites-failed"]');
+      expect(failed()?.textContent).toContain('常用管理員讀取失敗');
+      ctx.click('再試一次');
+      await ctx.settle();
+      expect(failed()).toBeNull();
+      if (id) expect(ctx.button('從常用管理員加入')).toBeDefined();
+      else expect(ctx.el.querySelector('.favs')?.textContent).toContain('小美');
+    },
+  );
 });

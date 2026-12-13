@@ -17,6 +17,8 @@ import {
   type SetOrderPickupRequestSchema,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 import { TransportToken } from '../providers/transport.token';
+import type { FrameFailure } from '../../shared/utils/frame-failure';
+import { isNotFound } from '../../shared/utils/rpc-error';
 
 /** What a request takes, as `create()` would: plain fields, nested messages as objects. */
 type Init<S extends DescMessage> = MessageInitShape<S>;
@@ -38,13 +40,18 @@ export class ManagerService {
   /** Pending payment records of that group buy (GetSpecSummary); null when unknown. */
   readonly pendingPaymentCount = this.pending.asReadonly();
 
+  private readonly unread = signal<FrameFailure>('');
+  /** Why the frame has no group buy: 'failed' (read again may help) or 'missing'. */
+  readonly frameFailure = this.unread.asReadonly();
+
   /** Drops the answer of a read that a newer one has replaced. */
   private generation = 0;
 
   /**
    * Reads what the frame shows for the group buy: the group buy itself and
    * the pending payment count. A group buy the caller cannot manage, or one
-   * that cannot be read, leaves the frame without it (the page says why).
+   * that cannot be read, leaves the frame without it and sets `frameFailure`
+   * (the page says why).
    * The count is optional: when only it fails, the frame shows no number.
    */
   async openGroupBuy(id: string): Promise<void> {
@@ -53,6 +60,7 @@ export class ManagerService {
       this.shown.set(null);
       this.pending.set(null);
     }
+    this.unread.set('');
     const [gb, summary] = await Promise.allSettled([
       this.client.getGroupBuy({ id }),
       this.client.getSpecSummary({ groupBuyId: id }),
@@ -65,6 +73,13 @@ export class ManagerService {
         ? summary.value.pendingPaymentCount
         : null,
     );
+    if (gb.status === 'rejected' && !isNotFound(gb.reason)) this.unread.set('failed');
+    else if (!groupBuy?.canManage) this.unread.set('missing');
+  }
+
+  /** A page reads again after a failure: so does the frame, if it failed too. */
+  reopenFrame(id: string): void {
+    if (this.unread() === 'failed') void this.openGroupBuy(id);
   }
 
   /** A page read or saved the group buy: the frame shows it from now on. */
@@ -86,6 +101,7 @@ export class ManagerService {
     this.generation++;
     this.shown.set(null);
     this.pending.set(null);
+    this.unread.set('');
   }
 
   // --- Arrival progress (4-9): A-7, A-18. ---

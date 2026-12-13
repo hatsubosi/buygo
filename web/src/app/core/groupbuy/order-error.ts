@@ -1,6 +1,7 @@
 import { ConnectError } from '@connectrpc/connect';
 
 import { ErrorDetailSchema } from '../api/gen/buygo/v1/common_pb';
+import { serverText } from '../../shared/utils/rpc-error';
 
 /** The machine-readable part of an order error (A-17 ErrorDetail). */
 export interface OrderErrorDetail {
@@ -28,6 +29,6 @@ export function orderErrorMessage(err: unknown): string {
   if (d?.reason === 'QUANTITY_EXCEEDED') {
     return d.remaining > 0 ? `數量不足，還剩 ${d.remaining} 個` : '數量不足，已經沒有了';
   }
-  if (err instanceof ConnectError) return err.rawMessage;
+  if (err instanceof ConnectError) return serverText(err);
   return '發生錯誤，請稍後再試';
 }

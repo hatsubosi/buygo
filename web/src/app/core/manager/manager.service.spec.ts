@@ -56,6 +56,7 @@ describe('ManagerService frame', () => {
     });
     await service.openGroupBuy('g1');
     expect(service.groupBuy()).toBeNull();
+    expect(service.frameFailure()).toBe('missing');
     expect(service.pendingPaymentCount()).toBeNull();
   });
 
@@ -68,6 +69,30 @@ describe('ManagerService frame', () => {
     await service.openGroupBuy('g1');
     expect(service.groupBuy()?.id).toBe('g1');
     expect(service.pendingPaymentCount()).toBeNull();
+  });
+
+  it('reads again after a failure only, and says when the group buy is missing', async () => {
+    let answer: unknown = new ConnectError('internal error', Code.Internal);
+    const { service, getGroupBuy } = setup({
+      getGroupBuy: (req) => {
+        if (answer) throw answer;
+        return { groupBuy: groupBuy(req.id) };
+      },
+    });
+    await service.openGroupBuy('g1');
+    expect(service.frameFailure()).toBe('failed');
+    answer = undefined;
+    service.reopenFrame('g1');
+    await vi.waitFor(() => expect(service.groupBuy()?.id).toBe('g1'));
+    expect(service.frameFailure()).toBe('');
+    service.reopenFrame('g1');
+    expect(getGroupBuy).toHaveBeenCalledTimes(2);
+
+    answer = new ConnectError('not found', Code.NotFound);
+    await service.openGroupBuy('g2');
+    expect(service.frameFailure()).toBe('missing');
+    service.reopenFrame('g2');
+    expect(getGroupBuy).toHaveBeenCalledTimes(3);
   });
 
   it('drops the answer of a read that a newer one replaced', async () => {

@@ -26,7 +26,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { platformLabel } from '../../../groupbuy/checkout';
 import { ITEM_STATUS } from '../../../groupbuy/my-order';
 import { groupBuyIdOf } from '../progress/group-buy-id';
@@ -157,6 +157,7 @@ export class DeliverPageComponent {
     const generation = ++this.generation;
     this.loading.set(true);
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     this.notFound.set(false);
     this.error.set('');
     this.confirming.set('');
@@ -174,7 +175,7 @@ export class DeliverPageComponent {
     } catch (err) {
       if (generation !== this.generation) return;
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) this.loading.set(false);
     }

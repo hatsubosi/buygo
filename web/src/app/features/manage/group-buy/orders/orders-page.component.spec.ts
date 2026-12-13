@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -50,6 +51,7 @@ function res(orders = ORDERS, total = orders.length) {
 
 async function setup(first = res()) {
   const manager = {
+    reopenFrame: vi.fn(),
     groupBuy: signal(create(GroupBuySchema, { id: 'g1' })),
     listGroupBuyOrders: vi.fn().mockResolvedValue(first),
   };
@@ -156,5 +158,28 @@ describe('OrdersPageComponent', () => {
     );
     expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(text(el.querySelector('.foot'))).toBe('顯示 3 / 3 人');
+  });
+
+  it('shows no numbers when the list cannot be read, says why, and reads the head again too', async () => {
+    const { el, manager, fixture } = await setup();
+    const chips = () => Array.from(el.querySelectorAll('.chip')).map(text);
+    const pick = async (n: number) => {
+      el.querySelectorAll<HTMLButtonElement>('.chip')[n].click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    manager.listGroupBuyOrders.mockRejectedValueOnce(
+      new ConnectError('資料庫維護中', Code.ResourceExhausted),
+    );
+    await pick(1);
+    expect(chips()).toEqual(['全部', '有貨可出', '未付清', '還沒選取貨方式', '待填超商資料']);
+    expect(text(el.querySelector('h2'))).toBe('訂單');
+    expect(text(el.querySelector('ui-load-error'))).toBe('讀取失敗資料庫維護中再試一次');
+
+    el.querySelector<HTMLButtonElement>('ui-load-error button')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(manager.reopenFrame).toHaveBeenLastCalledWith('g1');
+    expect(chips()[0]).toBe('全部 23');
   });
 });

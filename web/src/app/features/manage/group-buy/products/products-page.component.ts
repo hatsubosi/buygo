@@ -24,7 +24,7 @@ import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { rpcServerText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { ROUNDING_DIGITS, ROUNDING_METHODS } from '../settings/settings-form';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import {
@@ -91,12 +91,13 @@ export class ProductsPageComponent implements OnInit {
 
   protected async load(): Promise<void> {
     this.loadFailed.set(null);
+    this.manager.reopenFrame(this.id);
     this.loading.set(true);
     try {
       await this.read();
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loading.set(false);
     }

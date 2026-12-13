@@ -1,16 +1,8 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { ManagerService } from '../../../core/manager/manager.service';
-import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { GroupBuyHeaderComponent } from './group-buy-header.component';
 
 /**
@@ -22,15 +14,16 @@ import { GroupBuyHeaderComponent } from './group-buy-header.component';
 @Component({
   selector: 'app-group-buy-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, GroupBuyHeaderComponent, UiSkeleton],
+  imports: [RouterOutlet, GroupBuyHeaderComponent],
   template: `
-    @if (groupBuy(); as gb) {
-      <div class="frame">
-        <app-group-buy-header [groupBuy]="gb" [pendingPayments]="pendingPayments()" />
-      </div>
-    } @else if (!failed()) {
-      <div class="frame"><ui-skeleton [rows]="1" /></div>
-    }
+    <div class="frame">
+      <app-group-buy-header
+        [id]="id()"
+        [groupBuy]="groupBuy()"
+        [missing]="missing()"
+        [pendingPayments]="pendingPayments()"
+      />
+    </div>
     <router-outlet />
   `,
   styles: `
@@ -44,7 +37,7 @@ import { GroupBuyHeaderComponent } from './group-buy-header.component';
 })
 export class GroupBuyFrameComponent {
   private readonly manager = inject(ManagerService);
-  private readonly id = toSignal(
+  protected readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id') ?? '')),
     { initialValue: '' },
   );
@@ -55,8 +48,8 @@ export class GroupBuyFrameComponent {
     return gb && gb.id === this.id() ? gb : null;
   });
   protected readonly pendingPayments = this.manager.pendingPaymentCount;
-  /** True when opening this URL's group buy failed: no head, no skeleton either. */
-  protected readonly failed = signal(false);
+  /** No such group buy (the tab page says so): only the way back is left. */
+  protected readonly missing = computed(() => this.manager.frameFailure() === 'missing');
 
   constructor() {
     inject(ActivatedRoute)
@@ -64,13 +57,7 @@ export class GroupBuyFrameComponent {
         map((p) => p.get('id') ?? ''),
         takeUntilDestroyed(),
       )
-      .subscribe((id) => {
-        this.failed.set(false);
-        this.manager.openGroupBuy(id).catch(() => {
-          // The tab page reports what went wrong; the frame just has no head.
-          this.failed.set(true);
-        });
-      });
+      .subscribe((id) => void this.manager.openGroupBuy(id));
     inject(DestroyRef).onDestroy(() => this.manager.closeGroupBuy());
   }
 }

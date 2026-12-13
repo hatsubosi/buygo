@@ -229,4 +229,17 @@ describe('CheckinPageComponent', () => {
     expect(button(el, 'Mia 全部到齊').disabled).toBe(true);
     expect(button(el, '記一筆現場收款').disabled).toBe(true);
   });
+
+  it('has a way back while loading and after a failure', async () => {
+    const lookup = vi
+      .fn()
+      .mockRejectedValueOnce(new ConnectError('x', Code.Internal))
+      .mockResolvedValue(registration({ arrived: true }));
+    const { el, settle } = await setup({ lookup });
+    const back = () => el.querySelector('a.back');
+    expect(back()?.getAttribute('href')).toBe('/manage');
+    button(el, '再試一次').click();
+    await settle();
+    expect(back()?.getAttribute('href')).toBe('/manage/e/e1/registrations');
+  });
 });

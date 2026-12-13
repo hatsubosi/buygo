@@ -53,6 +53,7 @@ async function setup(status = LifecycleStatus.OPEN) {
     rejectPayment: vi.fn(),
   };
   const frame = {
+    reopen: vi.fn(),
     event: signal(create(EventSchema, { id: 'e1', effectiveStatus: status })),
     refresh: vi.fn().mockResolvedValue(undefined),
   };
@@ -134,5 +135,19 @@ describe('EventPaymentsPageComponent', () => {
   it('only shows the payments of an archived event', async () => {
     const { el } = await setup(LifecycleStatus.ARCHIVED);
     expect(text(el)).toContain('活動已封存，付款只能查看。');
+  });
+
+  it('shows no numbers when the list cannot be read, and reads the head again on retry', async () => {
+    const { el, events, frame, settle } = await setup();
+    events.listRegistrations.mockRejectedValueOnce(new ConnectError('x', Code.Internal));
+    const chips = () => Array.from(el.querySelectorAll('.chip')).map(text);
+    el.querySelectorAll<HTMLButtonElement>('.chip')[1].click();
+    await settle();
+    expect(chips()).toEqual(['待確認', '未付清', '應退', '全部']);
+    expect(text(el.querySelector('ui-load-error'))).toBe('讀取失敗再試一次');
+    el.querySelector<HTMLButtonElement>('ui-load-error button')?.click();
+    await settle();
+    expect(frame.reopen).toHaveBeenLastCalledWith('e1');
+    expect(chips()[3]).toBe('全部 11');
   });
 });

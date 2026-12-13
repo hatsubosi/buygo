@@ -9,13 +9,12 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ConnectError } from '@connectrpc/connect';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
-import { rpcErrorText } from '../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
 
 export const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
@@ -190,7 +189,7 @@ export class AllItemsListComponent implements OnInit {
       this.total.set(page.total);
     } catch (err) {
       if (generation !== this.generation) return;
-      this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) {
         this.loading.set(false);

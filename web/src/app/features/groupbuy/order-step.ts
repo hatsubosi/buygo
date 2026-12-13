@@ -30,7 +30,7 @@ const STEP_LABELS: Record<OrderStepKey, string> = {
       <header>
         <h1>{{ title() }}</h1>
         <ng-content select="[stepTags]" />
-        @if (step()) {
+        @if (step() && withNotice() !== null) {
           <ol class="steps" aria-label="下單步驟">
             @for (s of steps(); track s.key; let i = $index) {
               <li
@@ -59,8 +59,8 @@ export class OrderStepComponent {
   readonly step = input<OrderStepKey | ''>('');
   readonly backLabel = input.required<string>();
   readonly backLink = input.required<string>();
-  /** Whether this order goes through the notice page. */
-  readonly withNotice = input(false);
+  /** Whether this order goes through the notice page; null until known, with no steps shown. */
+  readonly withNotice = input<boolean | null>(null);
   /** Whether the bar fixed at the bottom shows. */
   readonly footer = input(true);
 

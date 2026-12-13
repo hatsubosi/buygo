@@ -27,21 +27,30 @@ const TABS: readonly ManageTab[] = [
       [statusTone]="status().tone"
       [deadline]="deadline()"
       [tabs]="tabs"
-      [base]="'/manage/g/' + groupBuy().id"
+      [base]="'/manage/g/' + id()"
+      [missing]="missing()"
       [pendingPayments]="pendingPayments()"
     />
   `,
 })
 export class GroupBuyHeaderComponent {
-  readonly groupBuy = input.required<GroupBuy>();
+  readonly id = input.required<string>();
+  /** Null until read, and when it cannot be. */
+  readonly groupBuy = input.required<GroupBuy | null>();
+  readonly missing = input(false);
   /** Pending payment records, shown on the 付款 tab when above 0 (GetSpecSummary). */
   readonly pendingPayments = input<number | null>(null);
   protected readonly tabs = TABS;
 
-  protected readonly title = computed(() => this.groupBuy().settings?.title ?? '');
-  protected readonly status = computed(() => groupBuyStatus(this.groupBuy().effectiveStatus));
+  protected readonly title = computed(() => this.groupBuy()?.settings?.title ?? '');
+  protected readonly status = computed(() => {
+    const gb = this.groupBuy();
+    return gb ? groupBuyStatus(gb.effectiveStatus) : { label: '', tone: 'neutral' as const };
+  });
   protected readonly deadline = computed(() => {
-    const d = this.groupBuy().settings?.deadline;
+    const gb = this.groupBuy();
+    if (!gb) return '';
+    const d = gb.settings?.deadline;
     return deadlineText(this.status().label, d ? timestampDate(d) : undefined, new Date());
   });
 }

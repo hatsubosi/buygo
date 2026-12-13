@@ -18,7 +18,7 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { STATUS_TONES, UiTag } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
-import { rpcErrorText, rpcServerText } from '../../../shared/utils/rpc-error';
+import { loadErrorReason, rpcErrorText, rpcServerText } from '../../../shared/utils/rpc-error';
 import { AdminHeaderComponent } from '../admin-header.component';
 import { AnnouncementFormComponent } from './announcement-form';
 import { AnnouncementSheetComponent, type AnnouncementSheetData } from './announcement-sheet';
@@ -123,7 +123,7 @@ export class AdminAnnouncementsComponent implements OnInit {
       this.rows.set(rows);
     } catch (err) {
       if (generation !== this.generation) return;
-      this.loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) this.loading.set(false);
     }

@@ -47,5 +47,7 @@
         <span class="item__count">×{{ seats().get(l.id) }}</span>
       }
     </li>
+  } @empty {
+    <li class="item muted">這個活動還沒有項目</li>
   }
 </ul>

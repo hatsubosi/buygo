@@ -5,6 +5,7 @@ import type { GroupBuy, Order, Product } from '../../core/api/gen/buygo/v1/group
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { loadErrorReason } from '../../shared/utils/rpc-error';
 
 /**
  * What the group-buy page and the product detail page read (GetGroupBuy and,
@@ -83,7 +84,7 @@ export class GroupBuyShop {
     } catch (err) {
       if (generation !== this.generation || !fresh) return;
       if (err instanceof ConnectError && err.code === Code.NotFound) this._notFound.set(true);
-      else this._loadFailed.set({ reason: err instanceof ConnectError ? err.rawMessage : '' });
+      else this._loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) this._loading.set(false);
     }

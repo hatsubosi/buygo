@@ -16,7 +16,7 @@ import type {
 import { EventService, type RegistrationFilter } from '../../../../core/event/event.service';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
-import { rpcErrorText } from '../../../../shared/utils/rpc-error';
+import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import {
   PaymentDecisionDialogComponent,
   type PaymentDecisionData,
@@ -133,7 +133,7 @@ export class EventPaymentsPageComponent implements OnInit {
     return EVENT_PAYMENT_FILTERS.map((f) => ({
       key: f.key,
       label: f.label,
-      count: res ? f.count(res) : 0,
+      count: res && f.count(res),
     }));
   });
   protected readonly emptyText = computed(
@@ -163,6 +163,7 @@ export class EventPaymentsPageComponent implements OnInit {
     const generation = ++this.generation;
     this.loading.set(this.registrations().length === 0 && !this.loadFailed());
     this.loadFailed.set(null);
+    this.frame?.reopen(this.id);
     try {
       const res = await this.read(0);
       if (generation !== this.generation) return;
@@ -170,8 +171,9 @@ export class EventPaymentsPageComponent implements OnInit {
       this.errors.set({});
     } catch (err) {
       if (generation !== this.generation) return;
+      this.counts.set(null);
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
-      else this.loadFailed.set({ reason: rpcErrorText(err) });
+      else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       if (generation === this.generation) this.loading.set(false);
     }
@@ -187,7 +189,7 @@ export class EventPaymentsPageComponent implements OnInit {
       this.registrations.update((list) => [...list, ...res.registrations]);
       this.total.set(res.pageInfo?.total ?? this.total());
     } catch (err) {
-      this.loadFailed.set({ reason: rpcErrorText(err) });
+      this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
       this.loadingMore.set(false);
     }
