@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -34,6 +35,9 @@ type Event struct {
 	CashEnabled          bool
 	TransferEnabled      bool
 	TransferInstructions string
+
+	// How to reach the organizer (EV-05).
+	OrganizerContacts organizer.Contacts
 
 	Items     []*Item     // by sort order
 	Discounts []*Discount // by min_distinct_items
@@ -112,18 +116,34 @@ func (e *Event) ItemsBelowMinimum() []string {
 type Access int
 
 const (
-	// AccessPublic: guests, members without a registration, and every list.
-	AccessPublic Access = iota
+	// AccessList: every list a guest or member reads (ListEvents): the public
+	// settings only, and never the organizer contacts.
+	AccessList Access = iota
+	// AccessPublic: guests and members without a registration.
+	AccessPublic
 	// AccessRegistered: a member who has a registration for this event.
 	AccessRegistered
 	// AccessManage: the creator, its managers and sysadmins.
 	AccessManage
+	// AccessManageList: AccessManage in a list (the managers' own lists, the
+	// sysadmin's list of all): everything but the organizer contacts.
+	AccessManageList
 )
 
 // Redact blanks what the access level may not see (A-1b): the managers for
 // everyone but managers, the transfer instructions for everyone without a
-// registration.
+// registration. The organizer contacts (EV-05) go to everyone with a
+// registration, and to everyone when the creator chose so; no list carries
+// them.
 func (e *Event) Redact(a Access) {
+	switch a {
+	case AccessManage:
+		return
+	case AccessList, AccessManageList:
+		e.OrganizerContacts = organizer.Contacts{}
+	default:
+		e.OrganizerContacts = e.OrganizerContacts.Redacted(a >= AccessRegistered)
+	}
 	if a >= AccessManage {
 		return
 	}

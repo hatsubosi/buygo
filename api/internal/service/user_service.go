@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -47,9 +49,6 @@ const (
 	maxTokenNameLen     = 50
 	maxContactHandleLen = 100
 )
-
-// contactPlatforms are the values users.default_contact_platform accepts.
-var contactPlatforms = map[string]bool{"line": true, "discord": true, "plurk": true, "other": true}
 
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidArgument, fmt.Sprintf(format, args...))
@@ -148,7 +147,7 @@ func (s *UserService) UpdateMe(ctx context.Context, displayName, platform, handl
 		handle = ""
 	} else {
 		handle = strings.TrimSpace(handle)
-		if !contactPlatforms[platform] {
+		if !slices.Contains(organizer.Platforms, platform) {
 			return nil, invalid("unknown contact platform")
 		}
 		if n := utf8.RuneCountInString(handle); n < 1 || n > maxContactHandleLen {

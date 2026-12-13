@@ -42,6 +42,7 @@ import {
   type ContactField,
 } from '../groupbuy/checkout';
 import { paymentRows } from '../groupbuy/my-order';
+import { isPublic, OrganizerContactsComponent } from '../groupbuy/organizer-contacts';
 import { acceptedMethods } from '../groupbuy/payment-form';
 import { CLOCK_TICK_MS } from '../groupbuy/shop-page.component';
 import {
@@ -93,6 +94,7 @@ const CONTACT_ORDER: ContactField[] = ['platform', 'handle', 'note'];
     UiLoadError,
     UiNotFound,
     ItemsPickerComponent,
+    OrganizerContactsComponent,
     UiTag,
   ],
   templateUrl: './event-page.component.html',
@@ -122,6 +124,15 @@ export class EventPageComponent {
   protected readonly ev = this.store.event;
   protected readonly reg = this.store.registration;
   protected readonly signedIn = this.auth.isAuthenticated;
+  /**
+   * The organizer contacts for this viewer: those set to everyone, or any
+   * when the viewer has registered. A manager who has not registered is sent
+   * the participants-only ones too, but is not one of the participants.
+   */
+  protected readonly contacts = computed(() => {
+    const contacts = this.ev()?.settings?.organizerContacts;
+    return isPublic(contacts) || !!this.reg() ? contacts : undefined;
+  });
 
   protected readonly form = new FormGroup({
     platform: new FormControl<ContactPlatform>(ContactPlatform.UNSPECIFIED, { nonNullable: true }),

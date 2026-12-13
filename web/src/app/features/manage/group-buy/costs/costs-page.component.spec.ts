@@ -5,7 +5,13 @@ import { create } from '@bufbuild/protobuf';
 import { timestampNow } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LifecycleStatus, UserRefSchema } from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  ContactPlatform,
+  LifecycleStatus,
+  OrganizerContactVisibility,
+  OrganizerContactsSchema,
+  UserRefSchema,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   CostKind,
   CostSchema,
@@ -73,6 +79,10 @@ function groupBuy(
       actualExchangeRate: '',
       pricingMode: extra.mode ?? PricingMode.PER_ITEM,
       noticeText: '注意',
+      organizerContacts: create(OrganizerContactsSchema, {
+        visibility: OrganizerContactVisibility.EVERYONE,
+        contacts: [{ label: '小安', platform: ContactPlatform.LINE, handle: 'an_buygo' }],
+      }),
       pickupOptions: [
         create(PickupOptionSchema, { type: PickupType.SELF, fee: 0n }),
         create(PickupOptionSchema, { type: PickupType.STORE, fee: 60n }),
@@ -233,6 +243,25 @@ describe('CostsPageComponent', () => {
       actualExchangeRate: '0.2',
     });
     expect(settings.pickupOptions).toHaveLength(2);
+  });
+
+  it('sends the organizer contacts back as they were, so saving the pricing keeps them', async () => {
+    const { el, groupBuys, settle } = await setup();
+    type(el, '[data-testid="pricing-rate"]', '0.21');
+    await settle();
+    button(el, '儲存').click();
+    await settle();
+    const settings = groupBuys.updateGroupBuy.mock.calls[0][1];
+    expect(settings.organizerContacts?.visibility).toBe(OrganizerContactVisibility.EVERYONE);
+    expect(
+      settings.organizerContacts?.contacts.map(
+        (c: { label: string; platform: ContactPlatform; handle: string }) => [
+          c.label,
+          c.platform,
+          c.handle,
+        ],
+      ),
+    ).toEqual([['小安', ContactPlatform.LINE, 'an_buygo']]);
   });
 
   it('locks the pricing mode once anyone has ordered (GB-17)', async () => {

@@ -42,6 +42,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		ActualExchangeRate: ptr(decimal.RequireFromString("0.225")), PricingMode: "whole_order", NoticeText: "notice",
 		ExpectedArrivalText: "March", PickupTiming: "at_arrival", PaymentTiming: "at_delivery", PaymentTimingChangedAt: &at,
 		PaymentCashEnabled: true, PaymentTransferEnabled: true, TransferInstructions: "bank",
+		OrganizerContacts:          []model.OrganizerContact{{Label: "小安", Platform: "line", Handle: "an"}, {Label: "客服", Platform: "other", Handle: "help"}},
+		OrganizerContactVisibility: "everyone",
 	}
 	pickup := &model.PickupOption{
 		ID: testid.ID("po-1"), GroupBuyID: groupBuy.ID, Type: "store", Fee: 60, InfoMode: "external_link",
@@ -73,6 +75,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		StartTime: at, EndTime: later, RegistrationDeadline: &deadline, Location: "Taipei", CreatorID: user.ID,
 		AllowModification: true, NoticeText: ptr("n"), PaymentCashEnabled: true, PaymentTransferEnabled: true,
 		TransferInstructions: ptr("bank 123"), CreatedAt: at, UpdatedAt: later,
+		OrganizerContacts:          []model.OrganizerContact{{Label: "小安", Platform: "discord", Handle: "an"}},
+		OrganizerContactVisibility: "participants",
 	}
 	eventItem := &model.EventItem{ID: testid.ID("ei-1"), EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: ptr(int32(1)), MaxParticipants: ptr(int32(20)), StartTime: &at, EndTime: &later, AllowMultiple: true, SortOrder: 3}
 	discount := &model.EventDiscount{ID: testid.ID("d-1"), EventID: event.ID, MinDistinctItems: 2, DiscountAmount: 100}

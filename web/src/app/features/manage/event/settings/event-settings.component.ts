@@ -38,6 +38,7 @@ import {
   StatusDialogComponent,
   type StatusDialogData,
 } from '../../group-buy/settings/status-dialog';
+import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
 import {
   STATUS,
@@ -77,6 +78,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     ReactiveFormsModule,
     RouterLink,
     ManagersSectionComponent,
+    OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
     UiAlert,

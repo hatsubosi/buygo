@@ -13,6 +13,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
@@ -41,6 +42,8 @@ func eventInput(now time.Time) service.EventInput {
 			RegistrationDeadline: &deadline,
 			AllowModification:    true,
 			Payment:              &service.PaymentSettingsInput{CashEnabled: true, TransferEnabled: true, TransferInstructions: "玉山銀行（808） 戶名 小安"},
+			OrganizerContacts:    []organizer.Contact{{Label: "小安", Platform: "line", Handle: "an_buygo"}},
+			OrganizerVisibility:  organizer.Participants,
 		},
 		Items: []service.EventItemInput{
 			{Name: itemEntry, Price: 300, MaxParticipants: &thirty, AllowMultiple: true},

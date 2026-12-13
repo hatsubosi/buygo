@@ -20,6 +20,7 @@ import { CartSummaryComponent } from './cart-summary';
 import { ProductCardComponent } from './product-card';
 import { groupBuyMeta, isOpen, nextStepLabel, nextStepPath, stripView, summaryLines } from './shop';
 import { GroupBuyShop } from './shop.store';
+import { isPublic, OrganizerContactsComponent } from './organizer-contacts';
 import { pageSubject } from '../../core/layout/page-title';
 
 /** How often the strip's countdown is worked out again. */
@@ -43,6 +44,7 @@ export const CLOCK_TICK_MS = 30_000;
     UiNotFound,
     UiStatusStrip,
     CartSummaryComponent,
+    OrganizerContactsComponent,
     ProductCardComponent,
   ],
   templateUrl: './shop-page.component.html',
@@ -70,6 +72,15 @@ export class ShopPageComponent {
   protected readonly meta = computed(() => {
     const gb = this.groupBuy();
     return gb ? groupBuyMeta(gb) : '';
+  });
+  /**
+   * The organizer contacts set to everyone. A manager or a member with an
+   * order is also sent the participants-only ones: those belong to the order
+   * page, not here.
+   */
+  protected readonly publicContacts = computed(() => {
+    const contacts = this.groupBuy()?.settings?.organizerContacts;
+    return isPublic(contacts) ? contacts : undefined;
   });
   protected readonly lines = computed(() =>
     summaryLines(this.shop.products(), this.cart.quantities()),

@@ -288,7 +288,8 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 			Select("Title", "Description", "CoverImageKey", "Deadline", "SourceCurrency", "ExchangeRate",
 				"ActualExchangeRate", "RoundingMethod", "RoundingDigit", "PricingMode", "NoticeText",
 				"ExpectedArrivalText", "PickupTiming", "PaymentTiming", "PaymentTimingChangedAt",
-				"PaymentCashEnabled", "PaymentTransferEnabled", "TransferInstructions", "UpdatedAt").
+				"PaymentCashEnabled", "PaymentTransferEnabled", "TransferInstructions", "OrganizerContacts",
+				"OrganizerContactVisibility", "UpdatedAt").
 			// UpdateColumns, not Updates: Updates stamps updated_at with the
 			// wall clock instead of the service's clock.
 			UpdateColumns(m).Error; err != nil {

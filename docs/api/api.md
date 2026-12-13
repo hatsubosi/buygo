@@ -7,6 +7,8 @@
     - [Contact](#buygo-v1-Contact)
     - [ErrorDetail](#buygo-v1-ErrorDetail)
     - [ManagerInvite](#buygo-v1-ManagerInvite)
+    - [OrganizerContact](#buygo-v1-OrganizerContact)
+    - [OrganizerContacts](#buygo-v1-OrganizerContacts)
     - [Page](#buygo-v1-Page)
     - [PageInfo](#buygo-v1-PageInfo)
     - [Payment](#buygo-v1-Payment)
@@ -17,6 +19,7 @@
   
     - [ContactPlatform](#buygo-v1-ContactPlatform)
     - [LifecycleStatus](#buygo-v1-LifecycleStatus)
+    - [OrganizerContactVisibility](#buygo-v1-OrganizerContactVisibility)
     - [PaymentMethod](#buygo-v1-PaymentMethod)
     - [PaymentRecordStatus](#buygo-v1-PaymentRecordStatus)
     - [PaymentStatus](#buygo-v1-PaymentStatus)
@@ -380,6 +383,40 @@ A manager invite link for a group buy or an event. Each link can be used once.
 
 
 
+<a name="buygo-v1-OrganizerContact"></a>
+
+### OrganizerContact
+One way to reach the people who run a group buy or an event.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| label | [string](#string) |  | Whom or what this reaches, for example &#34;小安&#34;. Required, at most 50 characters. |
+| platform | [ContactPlatform](#buygo-v1-ContactPlatform) |  | Required. |
+| handle | [string](#string) |  | Required, at most 100 characters. |
+
+
+
+
+
+
+<a name="buygo-v1-OrganizerContacts"></a>
+
+### OrganizerContacts
+How to reach the organizer (GB-23, EV-05). Returned to the creator, managers, sysadmins and
+whoever the visibility includes; unset for everyone else and in list responses.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| contacts | [OrganizerContact](#buygo-v1-OrganizerContact) | repeated | At most 5, in display order. |
+| visibility | [OrganizerContactVisibility](#buygo-v1-OrganizerContactVisibility) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-Page"></a>
 
 ### Page
@@ -535,6 +572,19 @@ Lifecycle shared by group buys and events.
 | LIFECYCLE_STATUS_OPEN | 2 |  |
 | LIFECYCLE_STATUS_CLOSED | 3 |  |
 | LIFECYCLE_STATUS_ARCHIVED | 4 |  |
+
+
+
+<a name="buygo-v1-OrganizerContactVisibility"></a>
+
+### OrganizerContactVisibility
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| ORGANIZER_CONTACT_VISIBILITY_UNSPECIFIED | 0 | Saved as PARTICIPANTS. |
+| ORGANIZER_CONTACT_VISIBILITY_PARTICIPANTS | 1 | Only those who have an order or registration there, besides the managers. |
+| ORGANIZER_CONTACT_VISIBILITY_EVERYONE | 2 | Everyone who can open the group buy or event, guests included. |
 
 
 
@@ -1025,6 +1075,7 @@ With several rules the largest applicable discount wins.
 | allow_modification | [bool](#bool) |  | Whether registrants may change their own registration while the event is open. |
 | notice_text | [string](#string) |  |  |
 | payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
+| organizer_contacts | [OrganizerContacts](#buygo-v1-OrganizerContacts) |  | Unset means none (EV-05). |
 
 
 
@@ -2864,6 +2915,7 @@ Settings a creator or manager can edit. Used by create and update.
 | payment_timing | [PaymentTiming](#buygo-v1-PaymentTiming) |  |  |
 | payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
 | pickup_options | [PickupOption](#buygo-v1-PickupOption) | repeated | The full set of offered pickup options. At most one per type. |
+| organizer_contacts | [OrganizerContacts](#buygo-v1-OrganizerContacts) |  | Unset means none (GB-23). |
 
 
 

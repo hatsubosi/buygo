@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
@@ -21,7 +22,7 @@ const (
 )
 
 // ContactPlatforms are the values orders.contact_platform accepts.
-var ContactPlatforms = []string{"line", "discord", "plurk", "other"}
+var ContactPlatforms = organizer.Platforms
 
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", domainerr.ErrInvalidArgument, fmt.Sprintf(format, args...))

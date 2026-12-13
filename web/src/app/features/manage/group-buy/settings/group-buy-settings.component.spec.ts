@@ -8,7 +8,10 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ContactPlatform,
   LifecycleStatus,
+  OrganizerContactVisibility,
+  OrganizerContactsSchema,
   UserRefSchema,
   type UserRef,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
@@ -72,6 +75,8 @@ interface Options {
   favoritesFail?: boolean;
   state?: unknown;
   dialogResult?: unknown;
+  /** The signed-in user's display name. */
+  displayName?: string;
 }
 
 async function setup(o: Options = {}) {
@@ -112,7 +117,10 @@ async function setup(o: Options = {}) {
       { provide: ImageUploadService, useValue: uploads },
       {
         provide: AuthService,
-        useValue: { user: signal(create(MeSchema, { id: 'u-an' })), refresh: vi.fn() },
+        useValue: {
+          user: signal(create(MeSchema, { id: 'u-an', displayName: o.displayName ?? '' })),
+          refresh: vi.fn(),
+        },
       },
       { provide: UiDialog, useValue: dialog },
       { provide: UiToastService, useValue: toast },
@@ -479,4 +487,129 @@ describe('GroupBuySettingsComponent', () => {
       else expect(ctx.el.querySelector('.favs')?.textContent).toContain('小美');
     },
   );
+});
+
+describe('organizer contacts on the group buy settings page (GB-23)', () => {
+  const stored = create(OrganizerContactsSchema, {
+    visibility: OrganizerContactVisibility.EVERYONE,
+    contacts: [{ label: '小安', platform: ContactPlatform.LINE, handle: 'an_buygo' }],
+  });
+  const withContacts = () =>
+    groupBuy({
+      settings: create(GroupBuySettingsSchema, {
+        ...must(groupBuy().settings),
+        organizerContacts: stored,
+      }),
+    });
+  const rowsIn = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLElement>('[data-testid="contact-row"]'));
+  const choosePlatform = (row: HTMLElement, index: number) => {
+    const select = must(row.querySelector('select'));
+    select.selectedIndex = index;
+    select.dispatchEvent(new Event('change'));
+  };
+  const sentSettings = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings;
+
+  it('shows the stored contacts and who sees them', async () => {
+    const t = await setup({ gb: withContacts() });
+    const [row] = rowsIn(t.el);
+    const [label, handle] = Array.from(row.querySelectorAll('input'));
+    expect([label.value, handle.value]).toEqual(['小安', 'an_buygo']);
+    expect(must(row.querySelector('select')).selectedOptions[0].textContent?.trim()).toBe('LINE');
+    const radios = Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input'));
+    expect(radios.map((r) => r.checked)).toEqual([false, true]);
+    expect(t.el.textContent).toContain('已下單的人');
+    expect(t.el.textContent).toContain('等於公開');
+  });
+
+  it('shows no rows and no audience choice when there are none', async () => {
+    const t = await setup();
+    expect(rowsIn(t.el).length).toBe(0);
+    expect(t.el.querySelector('.audience')).toBeNull();
+    expect(t.el.textContent).toContain('主辦人聯絡方式（選填）');
+  });
+
+  it('saves a new row that starts with the display name, and the chosen audience', async () => {
+    const t = await setup({ displayName: '小安' });
+    const page = t.fixture.componentInstance;
+    t.click('新增聯絡方式');
+    t.fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(true);
+    const [row] = rowsIn(t.el);
+    expect(row.querySelector('input')?.value).toBe('小安');
+    choosePlatform(row, 2);
+    t.type(row.querySelectorAll('input')[1], '  buygo#1  ');
+    t.fixture.detectChanges();
+    must(t.el.querySelectorAll<HTMLInputElement>('.audience input')[1]).click();
+    t.click('儲存');
+    await t.settle();
+    const sent = sentSettings(t);
+    expect(sent.organizerContacts?.visibility).toBe(OrganizerContactVisibility.EVERYONE);
+    expect(sent.organizerContacts?.contacts.map((c) => [c.label, c.platform, c.handle])).toEqual([
+      ['小安', ContactPlatform.DISCORD, 'buygo#1'],
+    ]);
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(rowsIn(t.el).length).toBe(1);
+  });
+
+  it('does not send a row that is missing something, and says what', async () => {
+    const t = await setup();
+    t.click('新增聯絡方式');
+    t.fixture.detectChanges();
+    t.click('儲存');
+    await t.settle();
+    expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    const errors = Array.from(t.el.querySelectorAll('.ui-field__error')).map((e) => e.textContent);
+    expect(errors).toEqual(['請填稱呼', '請選擇平台', '請填帳號']);
+  });
+
+  it('allows five rows and no sixth', async () => {
+    const t = await setup();
+    for (let i = 0; i < 6; i++) {
+      const add = must(t.button('新增聯絡方式'));
+      if (!add.disabled) add.click();
+      t.fixture.detectChanges();
+    }
+    expect(rowsIn(t.el).length).toBe(5);
+    expect(must(t.button('新增聯絡方式')).disabled).toBe(true);
+    expect(t.el.textContent).toContain('最多 5 個');
+  });
+
+  it('saves none when every row is removed, which clears them', async () => {
+    const t = await setup({ gb: withContacts() });
+    t.click('移除');
+    t.fixture.detectChanges();
+    expect(rowsIn(t.el).length).toBe(0);
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    t.click('儲存');
+    await t.settle();
+    expect(sentSettings(t).organizerContacts).toBeUndefined();
+  });
+
+  it('sends the stored contacts unchanged when something else is saved', async () => {
+    const t = await setup({ gb: withContacts() });
+    t.type(t.input('標題'), '新的名稱');
+    t.click('儲存');
+    await t.settle();
+    const sent = sentSettings(t);
+    expect(sent.organizerContacts?.visibility).toBe(OrganizerContactVisibility.EVERYONE);
+    expect(sent.organizerContacts?.contacts.map((c) => c.handle)).toEqual(['an_buygo']);
+  });
+
+  it('puts contacts into a new group buy too', async () => {
+    const t = await setup({ id: null, displayName: '小安' });
+    t.click('新增聯絡方式');
+    t.fixture.detectChanges();
+    const [row] = rowsIn(t.el);
+    choosePlatform(row, 1);
+    t.type(row.querySelectorAll('input')[1], 'an');
+    t.type(t.input('標題'), '新團');
+    t.type(t.input('報價匯率'), '0.22');
+    t.click('建立團購');
+    await t.settle();
+    const [sent] = t.groupBuys.createGroupBuy.mock.calls[0] as [GroupBuySettings];
+    expect(sent.organizerContacts?.visibility).toBe(OrganizerContactVisibility.PARTICIPANTS);
+    expect(sent.organizerContacts?.contacts.map((c) => c.handle)).toEqual(['an']);
+  });
 });

@@ -7,6 +7,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -124,6 +125,8 @@ type GroupBuy struct {
 
 	PickupOptions []*PickupOption
 	Products      []*Product
+	// How to reach the organizer (GB-23).
+	OrganizerContacts organizer.Contacts
 	// When it was archived; nil unless it is (GB-22).
 	ArchivedAt *time.Time
 	CreatedAt  time.Time
@@ -156,19 +159,35 @@ func (g *GroupBuy) PickupOption(t PickupType) *PickupOption {
 type Access int
 
 const (
-	// AccessPublic: guests, members without an order, and every list.
-	AccessPublic Access = iota
+	// AccessList: every list a guest or member reads (ListGroupBuys): the
+	// public settings only, and never the organizer contacts.
+	AccessList Access = iota
+	// AccessPublic: guests and members without an order.
+	AccessPublic
 	// AccessOrdered: a member who has an order in this group buy.
 	AccessOrdered
 	// AccessManage: the creator, its managers and sysadmins.
 	AccessManage
+	// AccessManageList: AccessManage in a list (the managers' own lists, the
+	// sysadmin's list of all): everything but the organizer contacts.
+	AccessManageList
 )
 
 // Redact blanks the settings the access level may not see (A-1b, GB-19):
 // the actual exchange rate for everyone but managers; the transfer
 // instructions and the shared store links for everyone without an order.
-// The managers are cleared for everyone but managers.
+// The managers are cleared for everyone but managers. The organizer contacts
+// (GB-23) go to everyone with an order, and to everyone when the creator chose
+// so; no list carries them.
 func (g *GroupBuy) Redact(a Access) {
+	switch a {
+	case AccessManage:
+		return
+	case AccessList, AccessManageList:
+		g.OrganizerContacts = organizer.Contacts{}
+	default:
+		g.OrganizerContacts = g.OrganizerContacts.Redacted(a >= AccessOrdered)
+	}
 	if a >= AccessManage {
 		return
 	}

@@ -263,6 +263,7 @@
     @if (locked()) {
       <p class="muted small locked" data-testid="locked">{{ locked() }}</p>
     }
+    <app-organizer-contacts [contacts]="gb()?.settings?.organizerContacts" />
   }
 
   @if (choosing()) {

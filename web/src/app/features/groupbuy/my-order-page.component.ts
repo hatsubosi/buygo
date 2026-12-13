@@ -24,6 +24,7 @@ import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { confirmCancelOrder } from './cancel-order-dialog';
 import { platformLabel } from './checkout';
+import { OrganizerContactsComponent } from './organizer-contacts';
 import {
   amountRows,
   balance,
@@ -61,6 +62,7 @@ import { PageArrival } from '../../core/layout/page-arrival';
   imports: [
     RouterLink,
     OrderStepComponent,
+    OrganizerContactsComponent,
     PickupChoiceComponent,
     UiButton,
     UiIcon,

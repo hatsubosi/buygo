@@ -185,7 +185,7 @@ func (s *GroupBuyService) ListGroupBuys(ctx context.Context, limit, offset int) 
 	c := callerOf(ctx)
 	views := make([]*GroupBuyView, 0, len(gbs))
 	for _, gb := range gbs {
-		views = append(views, s.view(gb, c, groupbuy.AccessPublic))
+		views = append(views, s.view(gb, c, groupbuy.AccessList))
 	}
 	return views, total, nil
 }
@@ -205,7 +205,7 @@ func (s *GroupBuyService) ListManagerGroupBuys(ctx context.Context, includeArchi
 	c := caller{id: userID, role: role, ok: true}
 	views := make([]*ManagedGroupBuyView, 0, len(rows))
 	for _, row := range rows {
-		v := s.view(row.GroupBuy, c, groupbuy.AccessManage)
+		v := s.view(row.GroupBuy, c, groupbuy.AccessManageList)
 		v.OrderCount = row.OrderCount
 		views = append(views, &ManagedGroupBuyView{GroupBuyView: *v, ItemQuantity: row.ItemQuantity, PendingPaymentCount: row.PendingPaymentCount, DeliverableOrderCount: row.DeliverableOrderCount})
 	}
@@ -235,7 +235,7 @@ func (s *GroupBuyService) ListAllGroupBuys(ctx context.Context, query string, li
 	c := caller{id: userID, role: role, ok: true}
 	views := make([]*GroupBuyView, 0, len(gbs))
 	for _, gb := range gbs {
-		v := s.view(gb, c, groupbuy.AccessManage)
+		v := s.view(gb, c, groupbuy.AccessManageList)
 		v.OrderCount = orders[gb.ID]
 		views = append(views, v)
 	}

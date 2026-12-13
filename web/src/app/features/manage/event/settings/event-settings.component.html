@@ -149,6 +149,13 @@
               [instructionsError]="fieldError(c.transferInstructions, '轉帳說明')"
             />
           </section>
+
+          <app-organizer-contacts-block
+            class="card"
+            participantsLabel="已報名的人"
+            [rows]="c.organizerContacts"
+            [visibility]="c.organizerVisibility"
+          />
         </div>
       </div>
 

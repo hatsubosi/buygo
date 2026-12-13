@@ -48,6 +48,7 @@ func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {
 			TransferInstructions: s.Payment.TransferInstructions,
 		}
 	}
+	in.OrganizerContacts, in.OrganizerVisibility = fromProtoOrganizerContacts(s.OrganizerContacts)
 	for _, o := range s.PickupOptions {
 		in.PickupOptions = append(in.PickupOptions, service.PickupOptionInput{
 			Type:        groupbuy.PickupType(o.Type),
@@ -105,7 +106,8 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 				TransferEnabled:      gb.TransferEnabled,
 				TransferInstructions: gb.TransferInstructions,
 			},
-			PickupOptions: options,
+			PickupOptions:     options,
+			OrganizerContacts: toProtoOrganizerContacts(gb.OrganizerContacts),
 		},
 		Status:                 toProtoLifecycleStatus(gb.Status),
 		EffectiveStatus:        toProtoLifecycleStatus(v.EffectiveStatus),

@@ -9,28 +9,30 @@ import (
 
 // Event is a row of events, in the shape of docs/wayfinder/impl/schema.sql.
 type Event struct {
-	ID                     string `gorm:"primaryKey"`
-	CreatorID              string
-	Creator                *User `gorm:"foreignKey:CreatorID"`
-	Title                  string
-	Description            *string
-	CoverImageKey          *string
-	Status                 string
-	StartTime              time.Time
-	EndTime                time.Time
-	Location               string
-	RegistrationDeadline   *time.Time
-	ArchivedAt             *time.Time
-	AllowModification      bool
-	NoticeText             *string
-	PaymentCashEnabled     bool
-	PaymentTransferEnabled bool
-	TransferInstructions   *string
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
-	Managers               []*User          `gorm:"many2many:event_managers;"`
-	Items                  []*EventItem     `gorm:"foreignKey:EventID"`
-	Discounts              []*EventDiscount `gorm:"foreignKey:EventID"`
+	ID                         string `gorm:"primaryKey"`
+	CreatorID                  string
+	Creator                    *User `gorm:"foreignKey:CreatorID"`
+	Title                      string
+	Description                *string
+	CoverImageKey              *string
+	Status                     string
+	StartTime                  time.Time
+	EndTime                    time.Time
+	Location                   string
+	RegistrationDeadline       *time.Time
+	ArchivedAt                 *time.Time
+	AllowModification          bool
+	NoticeText                 *string
+	PaymentCashEnabled         bool
+	PaymentTransferEnabled     bool
+	TransferInstructions       *string
+	OrganizerContacts          []OrganizerContact `gorm:"serializer:json"`
+	OrganizerContactVisibility string
+	CreatedAt                  time.Time
+	UpdatedAt                  time.Time
+	Managers                   []*User          `gorm:"many2many:event_managers;"`
+	Items                      []*EventItem     `gorm:"foreignKey:EventID"`
+	Discounts                  []*EventDiscount `gorm:"foreignKey:EventID"`
 }
 
 // EventDiscount is a row of event_discounts: pick at least MinDistinctItems
@@ -127,7 +129,8 @@ func (m *Event) ToDomain() *event.Event {
 		RegistrationDeadline: m.RegistrationDeadline, AllowModification: m.AllowModification,
 		NoticeText: deref(m.NoticeText), CashEnabled: m.PaymentCashEnabled,
 		TransferEnabled: m.PaymentTransferEnabled, TransferInstructions: deref(m.TransferInstructions),
-		ArchivedAt: m.ArchivedAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		OrganizerContacts: organizerContactsToDomain(m.OrganizerContacts, m.OrganizerContactVisibility),
+		ArchivedAt:        m.ArchivedAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if m.Creator != nil {
 		ev.Creator = m.Creator.ToDomain()
@@ -154,6 +157,7 @@ func FromDomainEvent(ev *event.Event) *Event {
 		RegistrationDeadline: ev.RegistrationDeadline, AllowModification: ev.AllowModification,
 		NoticeText: nonEmpty(ev.NoticeText), PaymentCashEnabled: ev.CashEnabled,
 		PaymentTransferEnabled: ev.TransferEnabled, TransferInstructions: nonEmpty(ev.TransferInstructions),
+		OrganizerContacts: organizerContactsFromDomain(ev.OrganizerContacts), OrganizerContactVisibility: organizerVisibilityFromDomain(ev.OrganizerContacts),
 		ArchivedAt: ev.ArchivedAt, CreatedAt: ev.CreatedAt, UpdatedAt: ev.UpdatedAt,
 	}
 }

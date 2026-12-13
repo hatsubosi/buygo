@@ -12,6 +12,13 @@ import {
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { fromTaipeiInput, toTaipeiInput } from '../../../../shared/utils/taipei-time';
+import {
+  contactsArray,
+  contactsVisibility,
+  fillContacts,
+  storedVisibility,
+  toOrganizerContacts,
+} from '../../settings-blocks/organizer-contacts-form';
 
 /** Backend limits (service/groupbuy_settings.go), kept in the inputs' maxlength. */
 export const LIMITS = {
@@ -152,6 +159,8 @@ export function settingsForm() {
     cash: new FormControl(true, { nonNullable: true }),
     transfer: new FormControl(false, { nonNullable: true }),
     transferInstructions: text(LIMITS.transfer),
+    organizerContacts: contactsArray(),
+    organizerVisibility: contactsVisibility(),
   });
   for (const { key } of PICKUP_TYPES) form.controls[key].controls.fee.addValidators(fee);
   return form;
@@ -187,7 +196,22 @@ export function settingsValue(s?: GroupBuySettings): SettingsValue {
     cash: s.payment?.cashEnabled ?? false,
     transfer: s.payment?.transferEnabled ?? false,
     transferInstructions: s.payment?.transferInstructions ?? '',
+    organizerContacts: (s.organizerContacts?.contacts ?? []).map((c) => ({
+      label: c.label,
+      platform: c.platform,
+      handle: c.handle,
+    })),
+    organizerVisibility: storedVisibility(s.organizerContacts),
   };
+}
+
+/**
+ * Fills the form from stored settings: the contact rows first (the form
+ * array has to have a row for each), then everything else; nothing is dirty.
+ */
+export function resetSettingsForm(form: SettingsForm, s?: GroupBuySettings): void {
+  fillContacts(form.controls.organizerContacts, s?.organizerContacts);
+  form.reset(settingsValue(s));
 }
 
 function pickupValue(o: { fee: bigint; note: string } | undefined) {
@@ -231,6 +255,7 @@ export function toSettings(v: SettingsValue, base?: GroupBuySettings): GroupBuyS
       transferInstructions: v.transferInstructions,
     },
     pickupOptions,
+    organizerContacts: toOrganizerContacts(v.organizerContacts, v.organizerVisibility),
   });
 }
 

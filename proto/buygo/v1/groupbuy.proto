@@ -417,6 +417,8 @@ message GroupBuySettings {
   PaymentSettings payment = 14;
   // The full set of offered pickup options. At most one per type.
   repeated PickupOption pickup_options = 15;
+  // Unset means none (GB-23).
+  OrganizerContacts organizer_contacts = 16;
 }
 
 message GroupBuy {

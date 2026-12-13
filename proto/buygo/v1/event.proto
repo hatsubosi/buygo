@@ -206,6 +206,8 @@ message EventSettings {
   bool allow_modification = 8;
   string notice_text = 9;
   PaymentSettings payment = 10;
+  // Unset means none (EV-05).
+  OrganizerContacts organizer_contacts = 11;
 }
 
 message Event {

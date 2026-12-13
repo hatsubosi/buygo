@@ -11,6 +11,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 )
 
 // GroupBuySettingsInput is the settings part of CreateGroupBuy and
@@ -31,6 +32,9 @@ type GroupBuySettingsInput struct {
 	PaymentTiming       groupbuy.PaymentTiming
 	Payment             *PaymentSettingsInput // nil: not sent
 	PickupOptions       []PickupOptionInput
+	// Organizer contacts (GB-23); none sent means none.
+	OrganizerContacts   []organizer.Contact
+	OrganizerVisibility organizer.Visibility
 }
 
 type PaymentSettingsInput struct {
@@ -74,6 +78,7 @@ type groupBuySettings struct {
 	cashEnabled, transferEnabled      bool
 	transferInstructions              string
 	pickupOptions                     []*groupbuy.PickupOption
+	organizerContacts                 organizer.Contacts
 }
 
 // parseSettings checks the input. On create, enum settings left
@@ -197,6 +202,9 @@ func parseSettings(in GroupBuySettingsInput, create bool) (*groupBuySettings, er
 			Type: o.Type, Fee: o.Fee, InfoMode: mode, ExternalURL: o.ExternalURL, Note: note,
 		})
 	}
+	if s.organizerContacts, err = organizer.Parse(in.OrganizerContacts, in.OrganizerVisibility); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -244,6 +252,7 @@ func (s *groupBuySettings) applyTo(gb *groupbuy.GroupBuy, existing []*groupbuy.P
 	gb.CashEnabled = s.cashEnabled
 	gb.TransferEnabled = s.transferEnabled
 	gb.TransferInstructions = s.transferInstructions
+	gb.OrganizerContacts = s.organizerContacts
 
 	ids := map[groupbuy.PickupType]string{}
 	for _, o := range existing {

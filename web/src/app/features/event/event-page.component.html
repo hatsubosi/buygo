@@ -214,6 +214,7 @@
     @if (mode() === 'closed') {
       <p class="locked" role="note">{{ closedText() }}</p>
     }
+    <app-organizer-contacts [contacts]="contacts()" />
   }
 </div>
 

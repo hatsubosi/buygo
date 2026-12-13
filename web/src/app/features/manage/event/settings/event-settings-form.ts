@@ -20,6 +20,13 @@ import {
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { fromTaipeiInput, toTaipeiInput } from '../../../../shared/utils/taipei-time';
 import { fieldError } from '../../group-buy/settings/settings-form';
+import {
+  contactsArray,
+  contactsVisibility,
+  fillContacts,
+  storedVisibility,
+  toOrganizerContacts,
+} from '../../settings-blocks/organizer-contacts-form';
 
 /** Backend limits (service/event_service.go), kept in the inputs' maxlength. */
 export const EVENT_LIMITS = {
@@ -165,6 +172,8 @@ export function eventForm() {
       cash: new FormControl(true, { nonNullable: true }),
       transfer: new FormControl(false, { nonNullable: true }),
       transferInstructions: text(EVENT_LIMITS.transfer),
+      organizerContacts: contactsArray(),
+      organizerVisibility: contactsVisibility(),
       items: new FormArray<ItemGroup>([]),
       discounts: new FormArray<DiscountGroup>([], { validators: [distinctLevels] }),
     },
@@ -188,6 +197,7 @@ export function fillEventForm(
   form.controls.items.clear({ emitEvent: false });
   const rows = ev ? items : [undefined];
   for (const item of rows) form.controls.items.push(fillItem(itemGroup(item), item));
+  fillContacts(form.controls.organizerContacts, s?.organizerContacts);
   form.controls.discounts.clear({ emitEvent: false });
   for (const d of discounts) form.controls.discounts.push(discountGroup(d));
   form.reset(
@@ -205,6 +215,8 @@ export function fillEventForm(
           cash: s.payment?.cashEnabled ?? false,
           transfer: s.payment?.transferEnabled ?? false,
           transferInstructions: s.payment?.transferInstructions ?? '',
+          organizerContacts: form.controls.organizerContacts.getRawValue(),
+          organizerVisibility: storedVisibility(s.organizerContacts),
           items: form.controls.items.getRawValue(),
           discounts: form.controls.discounts.getRawValue(),
         }
@@ -253,6 +265,7 @@ export function toEventInput(form: EventForm): {
         transferEnabled: v.transfer,
         transferInstructions: v.transferInstructions,
       },
+      organizerContacts: toOrganizerContacts(v.organizerContacts, v.organizerVisibility),
     }),
     items: v.items.map((it) =>
       create(EventItemInputSchema, {

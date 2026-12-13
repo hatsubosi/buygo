@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ContactPlatform,
   LifecycleStatus,
+  OrganizerContactVisibility,
   PaymentMethod,
   PaymentRecordStatus,
 } from '../../core/api/gen/buygo/v1/common_pb';
@@ -19,6 +20,7 @@ import {
   PickupTiming,
   PickupType,
   type GroupBuy,
+  type GroupBuySettings,
   type Order,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
@@ -31,7 +33,7 @@ function must<T>(value: T | null | undefined): T {
   return value;
 }
 
-function groupBuy(): GroupBuy {
+function groupBuy(contacts?: GroupBuySettings['organizerContacts']): GroupBuy {
   return create(GroupBuySchema, {
     id: 'g1',
     status: LifecycleStatus.OPEN,
@@ -50,6 +52,7 @@ function groupBuy(): GroupBuy {
         { type: PickupType.SELF, fee: 0n, note: '面交（限雙北）' },
         { type: PickupType.HOME, fee: 120n, note: '黑貓宅急便' },
       ],
+      organizerContacts: contacts,
     },
   });
 }
@@ -108,11 +111,15 @@ function order(o: Exclude<MessageInitShape<typeof OrderSchema>, Order> = {}): Or
 
 async function setup<T>(
   component: new () => T,
-  o: { order?: Order; query?: Record<string, string> } = {},
+  o: {
+    order?: Order;
+    query?: Record<string, string>;
+    contacts?: GroupBuySettings['organizerContacts'];
+  } = {},
 ) {
   const current = o.order ?? order();
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: groupBuy(), products: [] }),
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: groupBuy(o.contacts), products: [] }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(current),
     updateMyPickup: vi
       .fn()
@@ -273,6 +280,49 @@ describe('MyOrderPageComponent', () => {
     expect(t.button('取消訂單')).toBeUndefined();
     expect(t.el.textContent).not.toContain('修改訂單');
     expect(t.el.textContent).toContain('無法修改或取消訂單；要調整請聯絡主辦人（小安）');
+  });
+
+  describe('the organizer contacts', () => {
+    const contacts = {
+      visibility: OrganizerContactVisibility.PARTICIPANTS,
+      contacts: [
+        { label: '小安', platform: ContactPlatform.LINE, handle: 'an_buygo' },
+        { label: '客服', platform: ContactPlatform.DISCORD, handle: 'help#1' },
+      ],
+    } as unknown as GroupBuySettings['organizerContacts'];
+    const shown = (el: HTMLElement) =>
+      [...el.querySelectorAll('[data-testid="organizer-contacts"] li')].map((li) =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    it('are shown on a locked order, beside the sentence that says to contact the organizer', async () => {
+      const t = await setup(MyOrderPageComponent, {
+        order: order({ canEditItems: false, canCancel: false }),
+        contacts,
+      });
+      expect(t.el.querySelector('[data-testid="locked"]')?.textContent).toContain(
+        '請聯絡主辦人（小安）',
+      );
+      expect(t.el.querySelector('[data-testid="organizer-contacts"] h2')?.textContent).toBe(
+        '主辦人聯絡方式',
+      );
+      expect(shown(t.el)).toEqual(['小安 LINE · an_buygo', '客服 Discord · help#1']);
+    });
+
+    it('are shown on an order that is not locked too', async () => {
+      const t = await setup(MyOrderPageComponent, { contacts });
+      expect(t.el.querySelector('[data-testid="locked"]')).toBeNull();
+      expect(shown(t.el)).toHaveLength(2);
+    });
+
+    it('leave nothing on the page when the server sent none', async () => {
+      const t = await setup(MyOrderPageComponent, {
+        order: order({ canEditItems: false, canCancel: false }),
+      });
+      expect(t.el.querySelector('[data-testid="organizer-contacts"]')).toBeNull();
+      expect(t.el.textContent).not.toContain('主辦人聯絡方式');
+      expect(t.el.textContent).toContain('請聯絡主辦人（小安）');
+    });
   });
 
   it('offers 修改訂單 without 取消訂單 when only editing is allowed', async () => {

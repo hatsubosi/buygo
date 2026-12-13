@@ -14,34 +14,36 @@ import (
 // GroupBuy is a row of group_buys. Optional text columns hold "" rather
 // than NULL; the CHECKs allow both.
 type GroupBuy struct {
-	ID                     string `gorm:"primaryKey"`
-	CreatorID              string
-	Creator                *User   `gorm:"foreignKey:CreatorID"`
-	Managers               []*User `gorm:"many2many:group_buy_managers;"`
-	Title                  string
-	Description            string
-	CoverImageKey          string
-	Status                 string
-	Deadline               *time.Time
-	ArchivedAt             *time.Time
-	SourceCurrency         string
-	ExchangeRate           decimal.Decimal
-	ActualExchangeRate     *decimal.Decimal
-	RoundingMethod         string
-	RoundingDigit          int
-	PricingMode            string
-	NoticeText             string
-	ExpectedArrivalText    string
-	PickupTiming           string
-	PaymentTiming          string
-	PaymentTimingChangedAt *time.Time
-	PaymentCashEnabled     bool
-	PaymentTransferEnabled bool
-	TransferInstructions   string
-	PickupOptions          []*PickupOption `gorm:"foreignKey:GroupBuyID"`
-	Products               []*Product      `gorm:"foreignKey:GroupBuyID"`
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
+	ID                         string `gorm:"primaryKey"`
+	CreatorID                  string
+	Creator                    *User   `gorm:"foreignKey:CreatorID"`
+	Managers                   []*User `gorm:"many2many:group_buy_managers;"`
+	Title                      string
+	Description                string
+	CoverImageKey              string
+	Status                     string
+	Deadline                   *time.Time
+	ArchivedAt                 *time.Time
+	SourceCurrency             string
+	ExchangeRate               decimal.Decimal
+	ActualExchangeRate         *decimal.Decimal
+	RoundingMethod             string
+	RoundingDigit              int
+	PricingMode                string
+	NoticeText                 string
+	ExpectedArrivalText        string
+	PickupTiming               string
+	PaymentTiming              string
+	PaymentTimingChangedAt     *time.Time
+	PaymentCashEnabled         bool
+	PaymentTransferEnabled     bool
+	TransferInstructions       string
+	OrganizerContacts          []OrganizerContact `gorm:"serializer:json"`
+	OrganizerContactVisibility string
+	PickupOptions              []*PickupOption `gorm:"foreignKey:GroupBuyID"`
+	Products                   []*Product      `gorm:"foreignKey:GroupBuyID"`
+	CreatedAt                  time.Time
+	UpdatedAt                  time.Time
 }
 
 // PickupOption is a row of pickup_options. An empty note is NULL (the
@@ -215,6 +217,7 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		CashEnabled:            gb.PaymentCashEnabled,
 		TransferEnabled:        gb.PaymentTransferEnabled,
 		TransferInstructions:   gb.TransferInstructions,
+		OrganizerContacts:      organizerContactsToDomain(gb.OrganizerContacts, gb.OrganizerContactVisibility),
 		PickupOptions:          options,
 		Products:               products,
 		CreatedAt:              gb.CreatedAt,
@@ -236,31 +239,33 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 		options = append(options, m)
 	}
 	return &GroupBuy{
-		ID:                     gb.ID,
-		CreatorID:              gb.CreatorID,
-		Title:                  gb.Title,
-		Description:            gb.Description,
-		CoverImageKey:          gb.CoverImageKey,
-		Status:                 groupBuyStatusText(gb.Status),
-		Deadline:               gb.Deadline,
-		ArchivedAt:             gb.ArchivedAt,
-		SourceCurrency:         gb.SourceCurrency,
-		ExchangeRate:           gb.ExchangeRate,
-		ActualExchangeRate:     gb.ActualExchangeRate,
-		RoundingMethod:         roundingMethodText(method),
-		RoundingDigit:          digit,
-		PricingMode:            pricingModeText(gb.PricingMode),
-		NoticeText:             gb.NoticeText,
-		ExpectedArrivalText:    gb.ExpectedArrivalText,
-		PickupTiming:           pickupTimingText(gb.PickupTiming),
-		PaymentTiming:          paymentTimingText(gb.PaymentTiming),
-		PaymentTimingChangedAt: gb.PaymentTimingChangedAt,
-		PaymentCashEnabled:     gb.CashEnabled,
-		PaymentTransferEnabled: gb.TransferEnabled,
-		TransferInstructions:   gb.TransferInstructions,
-		PickupOptions:          options,
-		CreatedAt:              gb.CreatedAt,
-		UpdatedAt:              gb.UpdatedAt,
+		ID:                         gb.ID,
+		CreatorID:                  gb.CreatorID,
+		Title:                      gb.Title,
+		Description:                gb.Description,
+		CoverImageKey:              gb.CoverImageKey,
+		Status:                     groupBuyStatusText(gb.Status),
+		Deadline:                   gb.Deadline,
+		ArchivedAt:                 gb.ArchivedAt,
+		SourceCurrency:             gb.SourceCurrency,
+		ExchangeRate:               gb.ExchangeRate,
+		ActualExchangeRate:         gb.ActualExchangeRate,
+		RoundingMethod:             roundingMethodText(method),
+		RoundingDigit:              digit,
+		PricingMode:                pricingModeText(gb.PricingMode),
+		NoticeText:                 gb.NoticeText,
+		ExpectedArrivalText:        gb.ExpectedArrivalText,
+		PickupTiming:               pickupTimingText(gb.PickupTiming),
+		PaymentTiming:              paymentTimingText(gb.PaymentTiming),
+		PaymentTimingChangedAt:     gb.PaymentTimingChangedAt,
+		PaymentCashEnabled:         gb.CashEnabled,
+		PaymentTransferEnabled:     gb.TransferEnabled,
+		TransferInstructions:       gb.TransferInstructions,
+		OrganizerContacts:          organizerContactsFromDomain(gb.OrganizerContacts),
+		OrganizerContactVisibility: organizerVisibilityFromDomain(gb.OrganizerContacts),
+		PickupOptions:              options,
+		CreatedAt:                  gb.CreatedAt,
+		UpdatedAt:                  gb.UpdatedAt,
 	}
 }
 

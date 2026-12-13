@@ -6,7 +6,11 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  ContactPlatform,
+  LifecycleStatus,
+  OrganizerContactVisibility,
+} from '../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
   GroupBuySettingsSchema,
@@ -298,5 +302,45 @@ describe('ProductPageComponent', () => {
   it('says so when the product is not in the group buy', async () => {
     const t = await setup(ProductPageComponent, { productId: 'gone' });
     expect(t.el.textContent).toContain('找不到這項商品');
+  });
+});
+
+describe('the organizer contacts on the group buy page (GB-23)', () => {
+  const settings = (visibility: OrganizerContactVisibility) => ({
+    title: '2026 冬季東京藥妝零食代購',
+    sourceCurrency: 'JPY',
+    exchangeRate: '0.215',
+    organizerContacts: {
+      visibility,
+      contacts: [{ label: '小安', platform: ContactPlatform.LINE, handle: 'an_buygo' }],
+    },
+  });
+  const contactsOn = (el: HTMLElement) => el.querySelector('[data-testid="organizer-contacts"]');
+
+  it('shows them to a guest when they are set to everyone', async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ settings: settings(OrganizerContactVisibility.EVERYONE) }),
+    });
+    expect(contactsOn(t.el)?.querySelector('h2')?.textContent).toBe('主辦人聯絡方式');
+    expect(contactsOn(t.el)?.querySelector('li')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '小安 LINE · an_buygo',
+    );
+  });
+
+  it('does not show participants-only contacts, even to someone the server sent them to', async () => {
+    // A manager or a member with an order is sent them; they belong to the order page.
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ settings: settings(OrganizerContactVisibility.PARTICIPANTS) }),
+      signedIn: true,
+    });
+    expect(contactsOn(t.el)).toBeNull();
+    expect(t.el.textContent).not.toContain('an_buygo');
+    expect(t.el.textContent).not.toContain('主辦人聯絡方式');
+  });
+
+  it('shows nothing when there are none', async () => {
+    const t = await setup(ShopPageComponent);
+    expect(contactsOn(t.el)).toBeNull();
+    expect(t.el.textContent).not.toContain('主辦人聯絡方式');
   });
 });

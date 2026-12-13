@@ -45,6 +45,7 @@ import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { toTaipeiInput } from '../../../../shared/utils/taipei-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
 import {
   STATUS,
@@ -60,8 +61,8 @@ import {
   PICKUP_TYPES,
   ROUNDING_DIGITS,
   ROUNDING_METHODS,
+  resetSettingsForm,
   settingsForm,
-  settingsValue,
   toSettings,
 } from './settings-form';
 import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
@@ -91,6 +92,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     ReactiveFormsModule,
     RouterLink,
     ManagersSectionComponent,
+    OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
     UiAlert,
@@ -208,7 +210,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
         return;
       }
       this.show(gb);
-      this.form.reset(settingsValue(gb.settings));
+      resetSettingsForm(this.form, gb.settings);
       this.extraCurrency.set(gb.settings?.sourceCurrency ?? '');
       this.coverUrl.set(gb.coverImageUrl);
     } catch (err) {
@@ -341,7 +343,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       }
       const updated = await this.groupBuys.updateGroupBuy(this.id ?? '', settings);
       this.show(updated);
-      this.form.reset(settingsValue(updated.settings));
+      resetSettingsForm(this.form, updated.settings);
       this.coverUrl.set(updated.coverImageUrl);
       this.toast.show('已儲存');
     } catch (err) {

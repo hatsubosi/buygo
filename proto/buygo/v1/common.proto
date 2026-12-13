@@ -63,6 +63,33 @@ message Contact {
   string note = 3;
 }
 
+// One way to reach the people who run a group buy or an event.
+message OrganizerContact {
+  // Whom or what this reaches, for example "小安". Required, at most 50 characters.
+  string label = 1;
+  // Required.
+  ContactPlatform platform = 2;
+  // Required, at most 100 characters.
+  string handle = 3;
+}
+
+enum OrganizerContactVisibility {
+  // Saved as PARTICIPANTS.
+  ORGANIZER_CONTACT_VISIBILITY_UNSPECIFIED = 0;
+  // Only those who have an order or registration there, besides the managers.
+  ORGANIZER_CONTACT_VISIBILITY_PARTICIPANTS = 1;
+  // Everyone who can open the group buy or event, guests included.
+  ORGANIZER_CONTACT_VISIBILITY_EVERYONE = 2;
+}
+
+// How to reach the organizer (GB-23, EV-05). Returned to the creator, managers, sysadmins and
+// whoever the visibility includes; unset for everyone else and in list responses.
+message OrganizerContacts {
+  // At most 5, in display order.
+  repeated OrganizerContact contacts = 1;
+  OrganizerContactVisibility visibility = 2;
+}
+
 // Lifecycle shared by group buys and events.
 enum LifecycleStatus {
   LIFECYCLE_STATUS_UNSPECIFIED = 0;

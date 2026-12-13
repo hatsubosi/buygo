@@ -33,6 +33,9 @@
     @if (gb.settings?.description) {
       <p class="description">{{ gb.settings?.description }}</p>
     }
+    @if (publicContacts(); as contacts) {
+      <app-organizer-contacts [contacts]="contacts" />
+    }
 
     <div class="layout">
       <div class="products">

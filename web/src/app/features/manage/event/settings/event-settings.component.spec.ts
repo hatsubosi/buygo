@@ -8,7 +8,10 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ContactPlatform,
   LifecycleStatus,
+  OrganizerContactVisibility,
+  OrganizerContactsSchema,
   UserRefSchema,
   type UserRef,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
@@ -85,6 +88,7 @@ interface Options {
   /** The first ListFavoriteManagers fails. */
   favoritesFail?: boolean;
   state?: unknown;
+  displayName?: string;
 }
 
 async function setup(o: Options = {}) {
@@ -137,7 +141,10 @@ async function setup(o: Options = {}) {
       { provide: ImageUploadService, useValue: { upload: vi.fn() } },
       {
         provide: AuthService,
-        useValue: { user: signal(create(MeSchema, { id: 'u-an' })), refresh: vi.fn() },
+        useValue: {
+          user: signal(create(MeSchema, { id: 'u-an', displayName: o.displayName ?? '' })),
+          refresh: vi.fn(),
+        },
       },
       { provide: UiDialog, useValue: dialog },
       { provide: UiToastService, useValue: toast },
@@ -386,4 +393,89 @@ describe('EventSettingsComponent', () => {
       else expect(ctx.el.querySelector('.favs')?.textContent).toContain('小美');
     },
   );
+});
+
+describe('organizer contacts on the event settings page (EV-05)', () => {
+  const withContacts = () =>
+    event({
+      settings: create(EventSettingsSchema, {
+        ...must(event().settings),
+        organizerContacts: create(OrganizerContactsSchema, {
+          visibility: OrganizerContactVisibility.EVERYONE,
+          contacts: [{ label: '小安', platform: ContactPlatform.LINE, handle: 'an_buygo' }],
+        }),
+      }),
+    });
+  const rowsIn = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLElement>('[data-testid="contact-row"]'));
+  const sent = (t: Awaited<ReturnType<typeof setup>>) =>
+    (t.events.updateEvent.mock.calls[0] as [string, EventSettings])[1];
+
+  it('shows the stored contacts and who sees them, in the words of registrations', async () => {
+    const t = await setup({ ev: withContacts() });
+    const [row] = rowsIn(t.el);
+    expect(Array.from(row.querySelectorAll('input')).map((i) => i.value)).toEqual([
+      '小安',
+      'an_buygo',
+    ]);
+    expect(t.el.querySelector('.audience')?.textContent).toContain('已報名的人');
+    expect(t.el.querySelector('.audience')?.textContent).not.toContain('已下單的人');
+    expect(
+      Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input')).map((r) => r.checked),
+    ).toEqual([false, true]);
+  });
+
+  it('saves a row added here, starting with the display name, and counts it as unsaved', async () => {
+    const t = await setup({ displayName: '小安' });
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    t.click('新增聯絡方式');
+    t.fixture.detectChanges();
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    const [row] = rowsIn(t.el);
+    expect(row.querySelector('input')?.value).toBe('小安');
+    const select = must(row.querySelector('select'));
+    select.selectedIndex = 3;
+    select.dispatchEvent(new Event('change'));
+    t.type(row.querySelectorAll('input')[1], 'plurk_an');
+    t.click('儲存');
+    await t.settle();
+    expect(sent(t).organizerContacts?.contacts.map((c) => [c.label, c.platform, c.handle])).toEqual(
+      [['小安', ContactPlatform.PLURK, 'plurk_an']],
+    );
+    expect(sent(t).organizerContacts?.visibility).toBe(OrganizerContactVisibility.PARTICIPANTS);
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('does not send an incomplete row, and stops at five', async () => {
+    const t = await setup();
+    for (let i = 0; i < 6; i++) {
+      const add = must(t.button('新增聯絡方式'));
+      if (!add.disabled) add.click();
+      t.fixture.detectChanges();
+    }
+    expect(rowsIn(t.el).length).toBe(5);
+    expect(must(t.button('新增聯絡方式')).disabled).toBe(true);
+    t.click('儲存');
+    await t.settle();
+    expect(t.events.updateEvent).not.toHaveBeenCalled();
+    expect(t.el.textContent).toContain('請選擇平台');
+  });
+
+  it('saves none after the last row is removed', async () => {
+    const t = await setup({ ev: withContacts() });
+    t.click('移除');
+    t.fixture.detectChanges();
+    t.click('儲存');
+    await t.settle();
+    expect(sent(t).organizerContacts).toBeUndefined();
+  });
+
+  it('keeps the stored contacts when only something else changes', async () => {
+    const t = await setup({ ev: withContacts() });
+    t.type(t.input('活動名稱'), '改過的名稱');
+    t.click('儲存');
+    await t.settle();
+    expect(sent(t).organizerContacts?.contacts.map((c) => c.handle)).toEqual(['an_buygo']);
+    expect(sent(t).organizerContacts?.visibility).toBe(OrganizerContactVisibility.EVERYONE);
+  });
 });

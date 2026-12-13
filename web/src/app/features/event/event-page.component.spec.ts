@@ -10,6 +10,7 @@ import {
   ContactPlatform,
   ErrorDetailSchema,
   LifecycleStatus,
+  OrganizerContactVisibility,
   PaymentMethod,
   PaymentRecordStatus,
   PaymentStatus,
@@ -32,12 +33,27 @@ function must<T>(value: T | null | undefined): T {
 
 const DEADLINE = timestampFromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
 
-function event(o: { allowModification?: boolean; notice?: string; status?: LifecycleStatus } = {}) {
+function event(
+  o: {
+    allowModification?: boolean;
+    notice?: string;
+    status?: LifecycleStatus;
+    contacts?: OrganizerContactVisibility;
+    canManage?: boolean;
+  } = {},
+) {
   return create(EventSchema, {
     id: 'e1',
     effectiveStatus: o.status ?? LifecycleStatus.OPEN,
+    canManage: o.canManage ?? false,
     creator: { id: 'u0', displayName: '小安' },
     settings: {
+      organizerContacts: o.contacts
+        ? {
+            visibility: o.contacts,
+            contacts: [{ label: '小安', platform: ContactPlatform.LINE, handle: 'an_buygo' }],
+          }
+        : undefined,
       title: '12/20 桌遊聚會',
       registrationDeadline: DEADLINE,
       allowModification: o.allowModification ?? true,
@@ -426,5 +442,49 @@ describe('EventPayPageComponent', () => {
       'p1',
       expect.objectContaining({ amount: 300n }),
     );
+  });
+});
+
+describe('the organizer contacts on the event page (EV-05)', () => {
+  const contactsOn = (el: HTMLElement) =>
+    el.querySelector('[data-testid="organizer-contacts"]')?.textContent?.replace(/\s+/g, ' ');
+
+  it('shows them to a guest when they are set to everyone', async () => {
+    const t = await setup(EventPageComponent, {
+      signedIn: false,
+      ev: event({ contacts: OrganizerContactVisibility.EVERYONE }),
+    });
+    expect(contactsOn(t.el)).toContain('主辦人聯絡方式');
+    expect(contactsOn(t.el)).toContain('小安 LINE · an_buygo');
+  });
+
+  it('shows participants-only contacts to someone who registered', async () => {
+    const t = await setup(EventPageComponent, {
+      reg: registration(),
+      ev: event({ contacts: OrganizerContactVisibility.PARTICIPANTS }),
+    });
+    expect(contactsOn(t.el)).toContain('小安 LINE · an_buygo');
+  });
+
+  it('does not show participants-only contacts to a manager who has not registered', async () => {
+    // The server sends managers every contact; here they are not the participants.
+    const t = await setup(EventPageComponent, {
+      ev: event({ contacts: OrganizerContactVisibility.PARTICIPANTS, canManage: true }),
+    });
+    expect(contactsOn(t.el)).toBeUndefined();
+    expect(t.el.textContent).not.toContain('an_buygo');
+  });
+
+  it('shows everyone-contacts to a manager who has not registered', async () => {
+    const t = await setup(EventPageComponent, {
+      ev: event({ contacts: OrganizerContactVisibility.EVERYONE, canManage: true }),
+    });
+    expect(contactsOn(t.el)).toContain('小安 LINE · an_buygo');
+  });
+
+  it('shows nothing when there are none', async () => {
+    const t = await setup(EventPageComponent, { reg: registration() });
+    expect(contactsOn(t.el)).toBeUndefined();
+    expect(t.el.textContent).not.toContain('主辦人聯絡方式');
   });
 });

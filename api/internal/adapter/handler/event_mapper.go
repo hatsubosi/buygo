@@ -29,6 +29,7 @@ func fromProtoEventInput(s *v1.EventSettings, items []*v1.EventItemInput, discou
 		if s.EndTime != nil {
 			in.Settings.EndTime = s.EndTime.AsTime()
 		}
+		in.Settings.OrganizerContacts, in.Settings.OrganizerVisibility = fromProtoOrganizerContacts(s.OrganizerContacts)
 		if s.Payment != nil {
 			in.Settings.Payment = &service.PaymentSettingsInput{
 				CashEnabled:          s.Payment.CashEnabled,
@@ -105,6 +106,7 @@ func toProtoEvent(v *service.EventView, img image.PublicBase) *v1.Event {
 				TransferEnabled:      ev.TransferEnabled,
 				TransferInstructions: ev.TransferInstructions,
 			},
+			OrganizerContacts: toProtoOrganizerContacts(ev.OrganizerContacts),
 		},
 		Status:          toProtoLifecycleStatus(ev.Status),
 		EffectiveStatus: toProtoLifecycleStatus(v.EffectiveStatus),

@@ -270,7 +270,8 @@ func (r *EventRepository) Update(ctx context.Context, id string, change func(cur
 		if err := tx.Model(&model.Event{ID: id}).
 			Select("Title", "Description", "CoverImageKey", "StartTime", "EndTime", "Location",
 				"RegistrationDeadline", "AllowModification", "NoticeText", "PaymentCashEnabled",
-				"PaymentTransferEnabled", "TransferInstructions", "UpdatedAt").
+				"PaymentTransferEnabled", "TransferInstructions", "OrganizerContacts", "OrganizerContactVisibility",
+				"UpdatedAt").
 			UpdateColumns(model.FromDomainEvent(next)).Error; err != nil {
 			return err
 		}

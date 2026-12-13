@@ -14,6 +14,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -55,6 +56,9 @@ type EventSettingsInput struct {
 	AllowModification    bool
 	NoticeText           string
 	Payment              *PaymentSettingsInput // nil: not sent
+	// Organizer contacts (EV-05); none sent means none.
+	OrganizerContacts   []organizer.Contact
+	OrganizerVisibility organizer.Visibility
 }
 
 // EventItemInput is one item; an empty ID adds a new one.
@@ -153,6 +157,11 @@ func parseEvent(in EventInput, create bool) (*event.Event, error) {
 	}
 	if utf8.RuneCountInString(ev.TransferInstructions) > maxTransferRunes {
 		return nil, invalid("payment.transfer_instructions 最多 %d 字", maxTransferRunes)
+	}
+
+	var err error
+	if ev.OrganizerContacts, err = organizer.Parse(st.OrganizerContacts, st.OrganizerVisibility); err != nil {
+		return nil, err
 	}
 
 	seen := map[string]bool{}
@@ -315,7 +324,7 @@ func (s *EventService) ListEvents(ctx context.Context, limit, offset int) ([]*Ev
 	c := callerOf(ctx)
 	views := make([]*EventView, 0, len(evs))
 	for _, ev := range evs {
-		views = append(views, s.view(ev, c, event.AccessPublic))
+		views = append(views, s.view(ev, c, event.AccessList))
 	}
 	return views, total, nil
 }
@@ -335,7 +344,7 @@ func (s *EventService) ListManagerEvents(ctx context.Context, includeArchived bo
 	c := caller{id: userID, role: role, ok: true}
 	views := make([]*ManagedEventView, 0, len(rows))
 	for _, row := range rows {
-		v := s.view(row.Event, c, event.AccessManage)
+		v := s.view(row.Event, c, event.AccessManageList)
 		v.RegistrationCount = row.RegistrationCount
 		v.PendingPaymentCount = row.PendingPaymentCount
 		views = append(views, &ManagedEventView{EventView: *v, ItemsBelowMinimum: row.Event.ItemsBelowMinimum()})
@@ -366,7 +375,7 @@ func (s *EventService) ListAllEvents(ctx context.Context, query string, limit, o
 	c := caller{id: userID, role: role, ok: true}
 	views := make([]*EventView, 0, len(evs))
 	for _, ev := range evs {
-		v := s.view(ev, c, event.AccessManage)
+		v := s.view(ev, c, event.AccessManageList)
 		v.RegistrationCount = registrations[ev.ID]
 		views = append(views, v)
 	}

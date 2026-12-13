@@ -13,6 +13,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
@@ -197,6 +198,11 @@ func openGroupBuyInput() service.GroupBuySettingsInput {
 			{Type: groupbuy.PickupTypeSelf, Fee: 0, Note: "面交（限雙北）"},
 			{Type: groupbuy.PickupTypeStore, Fee: 60},
 		},
+		OrganizerContacts: []organizer.Contact{
+			{Label: "小安", Platform: "line", Handle: "an_buygo"},
+			{Label: "客服", Platform: "discord", Handle: "buygo_help"},
+		},
+		OrganizerVisibility: organizer.Everyone,
 	}
 }
 
