@@ -48,15 +48,16 @@ import {
   discountHint,
   estimate,
   eventMeta,
+  eventTime,
   isOpen,
   itemLine,
+  lockedNote,
   needsNotice,
   registeredCard,
   sameSeats,
   savedSeats,
   startContact,
   statusTag,
-  whenWhere,
 } from './event-page';
 import { CheckinQrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
 import { ItemsPickerComponent } from './items-picker';
@@ -69,13 +70,12 @@ export type EventPageMode = 'new' | 'edit' | 'locked' | 'closed';
 
 const CONTACT_ORDER: ContactField[] = ['platform', 'handle', 'note'];
 
-export const LOCKED_TEXT = '報名已截止或主辦人不開放自行修改，要調整請聯絡主辦人';
-
 /**
  * /e/:id (canvases EventDetail, EventDetailLocked): the event, its items with
  * price and seats left, the seats chosen (a stepper, or a checkbox for an item
  * with one seat each), the multi-item discount, the contact and the notice on
- * one page, and 報名 / 儲存修改 / 取消報名 as the registration allows.
+ * one page. Someone registered sees what they registered for; 修改報名 turns
+ * the page into the form, and 取消報名 shows as the registration allows.
  */
 @Component({
   selector: 'app-event-page',
@@ -118,7 +118,6 @@ export class EventPageComponent {
   protected readonly sending = signal(false);
   protected readonly failure = signal('');
   protected readonly platforms = CONTACT_PLATFORMS;
-  protected readonly lockedText = LOCKED_TEXT;
 
   protected readonly ev = this.store.event;
   protected readonly reg = this.store.registration;
@@ -149,14 +148,31 @@ export class EventPageComponent {
     if (r) return r.canModify ? 'edit' : 'locked';
     return this.open() ? 'new' : 'closed';
   });
-  protected readonly editing = computed(() => this.mode() === 'new' || this.mode() === 'edit');
+  /** 修改報名 was pressed: the form instead of the registration. */
+  private readonly changing = signal(false);
+  protected readonly revising = computed(() => this.mode() === 'edit' && this.changing());
+  protected readonly editing = computed(() => this.mode() === 'new' || this.revising());
+  /** While changing a registration its contact stays one line until 修改 is pressed. */
+  private readonly contactOpen = signal(false);
+  protected readonly contactForm = computed(
+    () =>
+      this.editing() &&
+      this.signedIn() &&
+      (this.mode() === 'new' || this.contactOpen() || !this.contactLine()),
+  );
   protected readonly tag = computed(() => {
     const ev = this.ev();
     return ev ? statusTag(ev, this.now()) : null;
   });
-  protected readonly whenWhere = computed(() => {
+  protected readonly time = computed(() => {
     const ev = this.ev();
-    return ev ? whenWhere(ev, this.now()) : '';
+    return ev ? eventTime(ev, this.now()) : '';
+  });
+  protected readonly place = computed(() => this.ev()?.settings?.location.trim() ?? '');
+  protected readonly locked = computed(() => {
+    const ev = this.ev();
+    const r = this.reg();
+    return ev && r && !this.revising() ? lockedNote(ev, r, this.now()) : '';
   });
   protected readonly meta = computed(() => {
     const ev = this.ev();
@@ -165,13 +181,18 @@ export class EventPageComponent {
   protected readonly lines = computed(() => {
     const r = this.reg();
     const all = this.store.items().map((i) => itemLine(i, r));
-    // Locked: only what the registration holds, as a count.
-    return this.mode() === 'locked' ? all.filter((l) => (this.seats().get(l.id) ?? 0) > 0) : all;
+    // Registered: only what the registration holds, as a count.
+    return r && !this.editing() ? all.filter((l) => (this.seats().get(l.id) ?? 0) > 0) : all;
   });
   protected readonly estimate = computed(() =>
     estimate(this.store.items(), this.store.discounts(), this.seats(), this.reg()),
   );
-  protected readonly hint = computed(() => discountHint(this.store.discounts(), this.estimate()));
+  /** With nothing to choose, only the discount already reached is worth a line. */
+  protected readonly hint = computed(() =>
+    this.editing() || this.mode() === 'closed' || this.estimate().discount > 0n
+      ? discountHint(this.store.discounts(), this.estimate())
+      : '',
+  );
   protected readonly card = computed(() => {
     const r = this.reg();
     return r ? registeredCard(r) : null;
@@ -188,7 +209,7 @@ export class EventPageComponent {
   protected readonly noticeText = computed(() => (this.ev()?.settings?.noticeText ?? '').trim());
   protected readonly contactLine = computed(() => {
     const c = this.reg()?.contact;
-    return c ? `${platformLabel(c.platform)} · ${c.handle}` : '';
+    return c?.handle ? `${platformLabel(c.platform)} · ${c.handle}` : '';
   });
   protected readonly count = computed(() => [...this.seats().values()].filter((q) => q > 0).length);
   /** Anything to save: seats on a new registration, or a change to an existing one. */
@@ -253,6 +274,27 @@ export class EventPageComponent {
     this.agreed.set(false);
     this.touched.set(new Set());
     this.submitted.set(false);
+    this.failure.set('');
+    this.changing.set(false);
+    this.contactOpen.set(false);
+  }
+
+  /** 修改報名: the registration gives way to the form, the same as opening another page. */
+  protected revise(): void {
+    this.restart();
+    this.changing.set(true);
+    this.arrival.arrive();
+  }
+
+  /** 取消 in the form: back to the registration as it was. */
+  protected stopRevising(): void {
+    this.restart();
+    this.arrival.arrive();
+  }
+
+  protected openContact(): void {
+    this.contactOpen.set(true);
+    this.focusField('platform');
   }
 
   protected setSeats(itemId: string, quantity: number): void {
@@ -284,9 +326,8 @@ export class EventPageComponent {
     this.failure.set('');
     const first = CONTACT_ORDER.find((f) => this.contactErrs()[f]);
     if (first) {
-      setTimeout(() => {
-        this.host.nativeElement.querySelector<HTMLElement>(`[data-field="${first}"]`)?.focus();
-      });
+      this.contactOpen.set(true);
+      this.focusField(first);
       return;
     }
     const firstTime = !this.reg();
@@ -320,6 +361,12 @@ export class EventPageComponent {
     } finally {
       this.sending.set(false);
     }
+  }
+
+  private focusField(field: ContactField): void {
+    setTimeout(() => {
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-field="${field}"]`)?.focus();
+    });
   }
 
   /** Reads the seat counts again after a change, keeping what is on screen. */

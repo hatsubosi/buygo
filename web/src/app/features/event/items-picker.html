@@ -4,6 +4,7 @@
       class="item"
       [class.item--on]="(seats().get(l.id) ?? 0) > 0"
       [class.item--off]="l.full"
+      [class.item--pick]="editing() && l.single && !l.full && l.attended === 0"
       data-testid="event-item"
     >
       <div class="item__text">
@@ -23,7 +24,8 @@
       </div>
       @if (editing()) {
         @if (l.single) {
-          <ui-choice class="item__check">
+          <!-- The label reaches over the whole card. -->
+          <label class="item__check">
             <input
               type="checkbox"
               [attr.aria-label]="'報名 ' + l.name"
@@ -31,7 +33,7 @@
               [disabled]="l.full || l.attended > 0"
               (change)="toggle(l.id, $event)"
             />
-          </ui-choice>
+          </label>
         } @else {
           <ui-stepper
             [itemName]="l.name"

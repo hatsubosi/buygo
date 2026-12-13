@@ -40,6 +40,32 @@ h1 {
   color: var(--text-muted);
 }
 
+/* The group buy or event the visitor came from. */
+.going {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.going__label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.going__title {
+  overflow-wrap: anywhere;
+}
+
+.going__wait {
+  width: 60%;
+  height: 1.5em;
+  border-radius: var(--radius-tag);
+  background: var(--surface-sunken);
+}
+
 .methods {
   display: flex;
   flex-direction: column;
@@ -79,7 +105,8 @@ h1 {
   min-height: 44px;
   color: var(--text-muted);
   font-size: 14px;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .back:hover {

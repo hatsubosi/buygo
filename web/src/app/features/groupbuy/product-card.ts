@@ -16,7 +16,11 @@ import { SpecChoiceComponent } from './spec-choice';
   selector: 'app-product-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, ProductImageComponent, SpecChoiceComponent],
-  host: { class: 'card', '[attr.data-testid]': '"product-" + product().id' },
+  host: {
+    class: 'card',
+    '[class.card--chosen]': 'plain() && chosen() > 0',
+    '[attr.data-testid]': '"product-" + product().id',
+  },
   template: `
     <a class="thumb" [routerLink]="detailLink()" [attr.aria-label]="product().name + ' 的詳情'">
       <app-product-image [url]="product().imageUrl" />
@@ -26,7 +30,7 @@ import { SpecChoiceComponent } from './spec-choice';
         <h2>{{ product().name }}</h2>
         <span class="sub">
           <span class="price">{{ price() }}</span>
-          · {{ subNote() }} ·
+          · {{ subNote() }}
           <a class="ui-hit" [routerLink]="detailLink()">詳情</a>
         </span>
       </div>

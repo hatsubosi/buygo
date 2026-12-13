@@ -17,6 +17,7 @@ import {
   groupBuyMeta,
   isPlainProduct,
   maxReasonText,
+  nextStepLabel,
   nextStepPath,
   priceLabel,
   specsInColumns,
@@ -156,8 +157,10 @@ describe('next step and outside links', () => {
   it('goes to the notice only while it is not agreed', () => {
     const withNotice = create(GroupBuySchema, { id: 'g1', settings: { noticeText: '請讀' } });
     expect(nextStepPath(withNotice, undefined)).toBe('/g/g1/notice');
+    expect(nextStepLabel(withNotice, undefined)).toBe('下一步：注意事項');
     const agreed = create(OrderSchema, { noticeAgreedAt: timestampFromDate(NOW) });
     expect(nextStepPath(withNotice, agreed)).toBe('/g/g1/checkout');
+    expect(nextStepLabel(withNotice, agreed)).toBe('下一步：取貨與聯絡');
     expect(nextStepPath(gb(undefined), undefined)).toBe('/g/g1/checkout');
   });
 

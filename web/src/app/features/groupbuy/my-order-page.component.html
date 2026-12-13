@@ -218,7 +218,7 @@
             <dd data-testid="pickup-line">
               {{ pk.line }}
               @if (pk.note) {
-                <span class="muted note">（{{ pk.note }}）</span>
+                <span class="muted small block">{{ pk.note }}</span>
               }
               @if (pk.storeDone) {
                 <span class="muted small block">已在超商系統填好</span>
@@ -261,7 +261,7 @@
       </div>
     }
     @if (locked()) {
-      <p class="muted small locked">{{ locked() }}</p>
+      <p class="muted small locked" data-testid="locked">{{ locked() }}</p>
     }
   }
 

@@ -394,9 +394,25 @@ function taipeiTime(date: Date): string {
   return timeFormat.format(date);
 }
 
-/** The sentence under the actions when the member can neither edit nor cancel. */
-export function lockedNote(gb: GroupBuy): string {
+/** The sentence under the actions: why the member cannot cancel, or neither edit nor cancel. */
+export function lockedNote(gb: GroupBuy, order: Order): string {
+  if (order.canCancel) return '';
   const who = gb.creator?.displayName ? `（${gb.creator.displayName}）` : '';
+  if (order.canEditItems) {
+    return `${cancelBlocker(order)}不能自己取消訂單；要取消請聯絡主辦人${who}。`;
+  }
   const why = gb.effectiveStatus === LifecycleStatus.OPEN ? '' : '已截止，';
   return `${why}無法修改或取消訂單；要調整請聯絡主辦人${who}。`;
+}
+
+/** The first condition of A-3c, after the group buy being open, that fails. */
+function cancelBlocker(order: Order): string {
+  const ordered = order.items.some(
+    (i) => i.status !== OrderItemStatus.UNORDERED && i.status !== OrderItemStatus.FAILED,
+  );
+  if (ordered) return '已有商品下單完成，';
+  if (order.payments.some((p) => p.status === PaymentRecordStatus.CONFIRMED)) {
+    return '主辦人已經確認收到付款，';
+  }
+  return order.costShares.length > 0 ? '費用已經確定分攤，' : '';
 }

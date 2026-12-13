@@ -279,7 +279,22 @@ describe('my order', () => {
       { label: '已截止', tone: 'sunken' },
       { label: '部分付款', tone: 'warn' },
     ]);
-    expect(lockedNote(gb)).toBe('已截止，無法修改或取消訂單；要調整請聯絡主辦人（小安）。');
+    expect(lockedNote(gb, order())).toBe(
+      '已截止，無法修改或取消訂單；要調整請聯絡主辦人（小安）。',
+    );
+    expect(lockedNote(gb, order({ canEditItems: true, canCancel: true }))).toBe('');
+    const blocked = (o: Parameters<typeof order>[0]) =>
+      lockedNote(gb, order({ canEditItems: true, ...o }));
+    const rest = '不能自己取消訂單；要取消請聯絡主辦人（小安）。';
+    const paid = { status: PaymentRecordStatus.CONFIRMED };
+    // The order the server checks them in (A-3c); failed items do not count.
+    expect(blocked({ items: [item('mask', 1, OrderItemStatus.ORDERED)], payments: [paid] })).toBe(
+      `已有商品下單完成，${rest}`,
+    );
+    expect(blocked({ items: [item('mask', 1, OrderItemStatus.FAILED)], payments: [paid] })).toBe(
+      `主辦人已經確認收到付款，${rest}`,
+    );
+    expect(blocked({ costShares: [{ amount: 5n }] })).toBe(`費用已經確定分攤，${rest}`);
   });
 });
 

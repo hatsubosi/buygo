@@ -251,8 +251,10 @@ p.muted {
   color: var(--text-muted);
 }
 
+/* Right edge, in line with the amounts above. */
 .facts dd {
   margin: 0;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 

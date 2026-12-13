@@ -55,7 +55,7 @@ async function memberOrders(
       await page.getByRole('button', { name: `增加 ${label}`, exact: true }).click();
     }
   }
-  await page.getByRole('button', { name: '下一步：取貨與聯絡' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: '下一步：注意事項' }).filter({ visible: true }).click();
   await expect(page).toHaveURL(new RegExp(`/g/${groupBuyId}/notice$`));
   await page.getByRole('checkbox', { name: '我已閱讀並同意以上注意事項' }).check();
   await page.getByRole('button', { name: '同意並繼續' }).click();

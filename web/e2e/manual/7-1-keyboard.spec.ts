@@ -185,7 +185,7 @@ test('flow 1 by keyboard', async ({ page, browser, baseURL }) => {
   await page.keyboard.press('Space');
   await expect(page.getByRole('textbox', { name: '黑巧克力 數量', exact: true })).toHaveValue('2');
   await kb.press(
-    page.getByRole('button', { name: '下一步：取貨與聯絡' }).filter({ visible: true }),
+    page.getByRole('button', { name: '下一步：注意事項' }).filter({ visible: true }),
     '下一步',
   );
   await expect(page).toHaveURL(/\/notice$/);

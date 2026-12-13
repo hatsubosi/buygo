@@ -18,7 +18,7 @@ import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/sta
 import { UiStatusStrip } from '../../shared/ui/status-strip/status-strip';
 import { CartSummaryComponent } from './cart-summary';
 import { ProductCardComponent } from './product-card';
-import { groupBuyMeta, isOpen, nextStepPath, stripView, summaryLines } from './shop';
+import { groupBuyMeta, isOpen, nextStepLabel, nextStepPath, stripView, summaryLines } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
 
@@ -76,9 +76,10 @@ export class ShopPageComponent {
   );
   /** The summary shows while one can order, or to reach an existing order. */
   protected readonly showSummary = computed(() => this.open() || !!this.shop.order());
-  protected readonly actionLabel = computed(() =>
-    this.open() ? '下一步：取貨與聯絡' : '查看我的訂單',
-  );
+  protected readonly actionLabel = computed(() => {
+    const gb = this.groupBuy();
+    return gb && this.open() ? nextStepLabel(gb, this.shop.order()) : '查看我的訂單';
+  });
   /** Nothing to go on with: no units and no change to an order. */
   protected readonly actionDisabled = computed(
     () => this.open() && this.cart.count() === 0 && !this.cart.changed(),

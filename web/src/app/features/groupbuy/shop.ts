@@ -175,6 +175,11 @@ export function nextStepPath(gb: GroupBuy, order: Order | undefined): string {
   return `/g/${gb.id}/${needsNotice ? 'notice' : 'checkout'}`;
 }
 
+/** The button to that step, named after the page it opens. */
+export function nextStepLabel(gb: GroupBuy, order: Order | undefined): string {
+  return nextStepPath(gb, order).endsWith('/notice') ? '下一步：注意事項' : '下一步：取貨與聯絡';
+}
+
 /**
  * An outside link that is safe to open: http(s) only, with the domain to
  * show beside it (frontend.md 外部內容). Undefined for anything else.

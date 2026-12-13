@@ -119,10 +119,7 @@ for (const [width, height] of [
     await ming
       .getByRole('button', { name: '增加 高保濕型 400ml（敏感肌用・無香料・無酒精）' })
       .click();
-    await ming
-      .getByRole('button', { name: '下一步：取貨與聯絡' })
-      .filter({ visible: true })
-      .click();
+    await ming.getByRole('button', { name: '下一步：注意事項' }).filter({ visible: true }).click();
 
     // The notice: 下一步 stays off until it is agreed.
     await expect(ming).toHaveURL(new RegExp(`/g/${id}/notice$`));
@@ -173,7 +170,7 @@ for (const [width, height] of [
     await expect(ming).toHaveURL(new RegExp(`/g/${id}/confirm$`));
     await expect(ming.getByText('訂購內容 · 4 件')).toBeVisible();
     await expect(ming.getByText('店到店 · 7-ELEVEN 松江門市')).toBeVisible();
-    await expect(ming.getByText('（7-11 或全家）')).toBeVisible();
+    await expect(ming.getByText('7-11 或全家', { exact: true })).toBeVisible();
     await expect(ming.getByText('王小明 · 0912-345-678')).toBeVisible();
     await expect(ming.getByText('LINE · xiaoming')).toBeVisible();
     await expect(ming.getByText('NT$1,300', { exact: true })).toBeVisible();

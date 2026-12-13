@@ -5,26 +5,40 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
 import { type LoginOptions, LoginOptionsService } from '../../../core/auth/login-options.service';
+import { EventService } from '../../../core/event/event.service';
+import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { LoginComponent } from './login.component';
 
 async function setup(opts: {
   options: LoginOptions | Error;
   query?: Record<string, string>;
   signedIn?: boolean;
+  /** The title behind the redirect; an Error when it cannot be read. */
+  title?: string | Error;
 }): Promise<{
   fixture: ComponentFixture<LoginComponent>;
   el: HTMLElement;
   location: { replaceState: ReturnType<typeof vi.fn> };
   navigate: ReturnType<typeof vi.spyOn>;
+  getGroupBuy: ReturnType<typeof vi.fn>;
+  getEvent: ReturnType<typeof vi.fn>;
 }> {
   const location = { replaceState: vi.fn() };
   const auth = {
     whenReady: () => Promise.resolve(),
     isAuthenticated: signal(opts.signedIn ?? false),
   };
+  const read = () =>
+    typeof opts.title === 'string'
+      ? Promise.resolve({ settings: { title: opts.title } })
+      : Promise.reject(opts.title ?? new Error('unreadable'));
+  const getGroupBuy = vi.fn(async () => ({ groupBuy: await read() }));
+  const getEvent = vi.fn(async () => ({ event: await read() }));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      { provide: GroupBuyService, useValue: { getGroupBuy } },
+      { provide: EventService, useValue: { getEvent } },
       { provide: Location, useValue: location },
       { provide: AuthService, useValue: auth },
       {
@@ -46,8 +60,9 @@ async function setup(opts: {
   const fixture = TestBed.createComponent(LoginComponent);
   fixture.detectChanges();
   await fixture.whenStable();
+  await new Promise((r) => setTimeout(r));
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement, location, navigate };
+  return { fixture, el: fixture.nativeElement, location, navigate, getGroupBuy, getEvent };
 }
 
 const links = (el: HTMLElement) =>
@@ -57,6 +72,28 @@ const links = (el: HTMLElement) =>
   ]);
 
 describe('LoginComponent', () => {
+  const options: LoginOptions = { providers: ['line'], devLogin: false };
+
+  it('names the group buy or event the visitor came from', async () => {
+    const g = await setup({ options, query: { redirect: '/g/g-7/order?x=1' }, title: '冬季代購' });
+    expect(g.el.querySelector('[data-testid="destination"]')?.textContent).toContain('冬季代購');
+    expect(g.getGroupBuy).toHaveBeenCalledWith('g-7');
+    TestBed.resetTestingModule();
+    const e = await setup({ options, query: { redirect: '/e/e-7' }, title: '桌遊聚會' });
+    expect(e.el.querySelector('[data-testid="destination"]')?.textContent).toContain('桌遊聚會');
+    expect(e.getEvent).toHaveBeenCalledWith('e-7');
+  });
+
+  it('shows no destination for other pages, or when its name cannot be read', async () => {
+    const home = await setup({ options, query: { redirect: '/orders' } });
+    expect(home.el.querySelector('[data-testid="destination"]')).toBeNull();
+    expect(home.getGroupBuy).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    const gone = await setup({ options, query: { redirect: '/g/gone' } });
+    expect(gone.el.querySelector('[data-testid="destination"]')).toBeNull();
+    expect(gone.el.querySelector('.methods a')).not.toBeNull();
+  });
+
   it('lists only the enabled providers, Discord then LINE then Google, as links with the redirect', async () => {
     const { el } = await setup({
       options: { providers: ['discord', 'line', 'google'], devLogin: false },

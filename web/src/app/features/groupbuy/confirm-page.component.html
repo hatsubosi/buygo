@@ -38,7 +38,7 @@
         <dd>
           {{ pickupText() }}
           @if (pickupNote()) {
-            <span class="muted">（{{ pickupNote() }}）</span>
+            <span class="muted small note">{{ pickupNote() }}</span>
           }
         </dd>
         @if (recipient()) {
@@ -82,7 +82,7 @@
       </section>
 
       <section class="card timing">
-        <span class="muted small">這一團的收款時機</span>
+        <span class="timing__label">這一團的收款時機</span>
         <span class="strong">{{ timingLabel() }}</span>
         <span class="small">{{ timingNote() }}</span>
       </section>

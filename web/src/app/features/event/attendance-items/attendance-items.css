@@ -71,6 +71,7 @@
   color: var(--on-accent);
 }
 .title {
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .steps {

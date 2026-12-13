@@ -14,12 +14,20 @@ import { UiButton } from '../../shared/ui/button/button';
 import { UiChoice } from '../../shared/ui/choice/choice';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiTag, type UiTagTone } from '../../shared/ui/tag/tag';
 import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
 import { needsNotice } from './checkout';
 import { OrderStepComponent } from './order-step';
-import { stripView } from './shop';
+import { stripView, type StripView } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
+
+/** The same colours as the event page's status tag. */
+const STATUS_TAG_TONES: Record<StripView['state'], UiTagTone> = {
+  open: 'selected',
+  closing: 'warn',
+  closed: 'sunken',
+};
 
 /**
  * /g/:id/notice (canvas Notice): the organizer's notice and 我已閱讀並同意,
@@ -30,7 +38,7 @@ import { pageSubject } from '../../core/layout/page-title';
 @Component({
   selector: 'app-notice-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OrderStepComponent, UiButton, UiChoice, UiSkeleton, UiLoadError, UiNotFound],
+  imports: [OrderStepComponent, UiButton, UiChoice, UiSkeleton, UiLoadError, UiNotFound, UiTag],
   template: `
     <app-order-step
       title="下單前的注意事項"
@@ -44,15 +52,17 @@ import { pageSubject } from '../../core/layout/page-title';
       } @else if (shop.loadFailed(); as failed) {
         <ui-load-error [reason]="failed.reason" (retry)="load()" />
       } @else if (shop.groupBuy(); as gb) {
+        <div class="meta">
+          @if (status(); as s) {
+            <ui-tag [tone]="s.tone">{{ s.label }}</ui-tag>
+          }
+          <span>{{ organizer() }}</span>
+        </div>
         <section class="card">
-          <div class="meta">
-            <span>{{ status() }}</span>
-            <span class="muted">{{ organizer() }}</span>
-          </div>
           <h2>下單前請先看注意事項</h2>
           <p class="text">{{ gb.settings?.noticeText }}</p>
         </section>
-        <ui-choice class="agree">
+        <ui-choice [boxed]="true">
           <input type="checkbox" [checked]="agreed()" (change)="toggle($event)" />
           我已閱讀並同意以上注意事項
         </ui-choice>
@@ -85,12 +95,11 @@ import { pageSubject } from '../../core/layout/page-title';
     .meta {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 12px;
-      font-size: 13px;
-    }
-    .muted {
+      align-items: center;
+      gap: 6px 8px;
+      padding: 0 4px;
       color: var(--text-muted);
+      font-size: 13px;
     }
     h2 {
       margin: 0;
@@ -104,9 +113,6 @@ import { pageSubject } from '../../core/layout/page-title';
       line-height: 1.7;
       white-space: pre-line;
       overflow-wrap: anywhere;
-    }
-    .agree {
-      padding: 0 4px;
     }
     .go {
       width: 100%;
@@ -125,9 +131,9 @@ export class NoticePageComponent {
   /** 開放中 · 還有 15 天 */
   protected readonly status = computed(() => {
     const gb = this.shop.groupBuy();
-    if (!gb) return '';
+    if (!gb) return null;
     const v = stripView(gb, new Date());
-    return `${v.label} · ${v.headline}`;
+    return { label: `${v.label} · ${v.headline}`, tone: STATUS_TAG_TONES[v.state] };
   });
   /** 小安 主辦 · 11/30（一）23:59 截止 */
   protected readonly organizer = computed(() => {

@@ -238,7 +238,7 @@ describe('MyOrderPageComponent', () => {
     t.query.next(convertToParamMap({}));
     await t.settle();
     const line = t.el.querySelector('[data-testid="pickup-line"]')?.textContent ?? '';
-    expect(line.replace(/\s+/g, ' ').trim()).toBe('宅配 · 台北市 （黑貓宅急便）');
+    expect(line.replace(/\s+/g, ' ').trim()).toBe('宅配 · 台北市 黑貓宅急便');
   });
 
   it('does not save a pickup with empty required fields', async () => {
@@ -281,6 +281,9 @@ describe('MyOrderPageComponent', () => {
     });
     expect(t.el.textContent).toContain('修改訂單');
     expect(t.button('取消訂單')).toBeUndefined();
+    expect(t.el.querySelector('[data-testid="locked"]')?.textContent).toContain(
+      '已有商品下單完成，不能自己取消訂單',
+    );
   });
 
   it('deletes a pending payment after confirming', async () => {

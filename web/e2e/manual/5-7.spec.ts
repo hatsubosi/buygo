@@ -124,6 +124,8 @@ for (const [width, height] of [
 
     // Change it: one more 入場.
     const save = ming.getByRole('button', { name: '儲存修改' });
+    await expect(save).toHaveCount(0);
+    await ming.getByRole('button', { name: '修改報名' }).click();
     await expect(save).toBeDisabled();
     await ming.getByRole('button', { name: '增加 入場' }).click();
     await expect(ming.getByTestId('payable')).toHaveText('NT$700');
@@ -179,7 +181,7 @@ for (const [width, height] of [
     await ming.goto(`/e/${locked}`);
     await expect(ming.getByRole('heading', { name: '1/10 讀書會' })).toBeVisible();
     await expect(
-      ming.getByText('報名已截止或主辦人不開放自行修改，要調整請聯絡主辦人'),
+      ming.getByText(`主辦人不開放自行修改或取消報名；要調整請聯絡主辦人（甲-${stamp}）。`),
     ).toBeVisible();
     await expect(ming.getByRole('button', { name: '增加 入場' })).toHaveCount(0);
     await expect(ming.getByRole('button', { name: '減少 入場' })).toHaveCount(0);

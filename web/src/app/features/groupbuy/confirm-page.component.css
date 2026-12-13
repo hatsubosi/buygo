@@ -37,7 +37,8 @@ a:hover {
   min-width: 44px;
   box-sizing: border-box;
   padding: 0 4px;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .line {
@@ -93,8 +94,22 @@ a:hover {
   font-weight: 700;
 }
 
+.note {
+  display: block;
+}
+
+/* When to pay: the line of this page not to miss. */
 .timing {
   gap: 2px;
+  padding: 13px;
+  border: 1px solid var(--accent);
+  background: var(--selected);
+}
+
+.timing__label {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .banner,

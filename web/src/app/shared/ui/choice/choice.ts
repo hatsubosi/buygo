@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, ViewEncapsulation } from '@angular/core';
 
 /**
  * Checkbox or radio row: a native input plus its text, the whole row
  * clickable and at least 44px high.
  * `<ui-choice><input type="checkbox" [formControl]="agree" />我已閱讀注意事項</ui-choice>`
+ * `[boxed]="true"` frames the row and lights it up when ticked, for a choice a step waits on.
  */
 @Component({
   selector: 'ui-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
+  host: { '[class.ui-choice-box]': 'boxed()' },
   template: `
     <label class="ui-choice">
       <ng-content select="input" />
@@ -45,9 +47,22 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
       margin: 0;
       accent-color: var(--accent);
     }
+    .ui-choice-box .ui-choice {
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      background: var(--surface);
+    }
+    .ui-choice-box .ui-choice:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--selected);
+      font-weight: 700;
+    }
     .ui-choice input:disabled + span {
       color: var(--text-disabled);
     }
   `,
 })
-export class UiChoice {}
+export class UiChoice {
+  readonly boxed = input(false);
+}

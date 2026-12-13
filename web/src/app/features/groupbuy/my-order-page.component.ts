@@ -160,7 +160,7 @@ export class MyOrderPageComponent {
   protected readonly locked = computed(() => {
     const gb = this.gb();
     const order = this.order();
-    return gb && order && !order.canEditItems && !order.canCancel ? lockedNote(gb) : '';
+    return gb && order ? lockedNote(gb, order) : '';
   });
 
   constructor() {

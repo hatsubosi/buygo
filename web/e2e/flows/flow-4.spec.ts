@@ -62,6 +62,9 @@ test('flow 4: registering while one item is full', async ({ page, baseURL }) => 
   await page.getByRole('textbox', { name: 'ID', exact: true }).fill('user4_line');
   await page.getByRole('button', { name: '報名', exact: true }).click();
   await expect(page.getByTestId('registered')).toContainText('你已報名');
+  // The registration shows what was chosen; changing it still cannot take the full item.
+  await expect(dice).toHaveCount(0);
+  await page.getByRole('button', { name: '修改報名' }).click();
   await expect(dice.getByRole('checkbox', { name: '報名 紀念骰子' })).toBeDisabled();
   expect(await seriousViolations(page)).toEqual([]);
 

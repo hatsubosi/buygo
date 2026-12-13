@@ -165,7 +165,14 @@ h1 {
 }
 
 .facts dd {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts .facts__act {
+  flex: none;
+  margin: -10px 0 -10px auto;
 }
 
 .payments {
@@ -212,13 +219,30 @@ h1 {
   font-size: 13px;
 }
 
-.cancel {
-  align-self: flex-start;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions > * {
+  flex: 1 1 140px;
+}
+
+.revise {
+  padding: 0 4px;
+}
+
+/* An address breaks at its spaces, not inside a name. */
+.place {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .locked {
   margin: 0;
-  padding: 12px 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface-sunken);
   color: var(--text-muted);
@@ -264,6 +288,12 @@ h1 {
 .bar__right {
   align-items: flex-end;
   flex-shrink: 0;
+  gap: 12px;
+}
+
+.bar__acts {
+  display: flex;
+  gap: 8px;
 }
 
 .bar__lines {

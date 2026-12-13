@@ -3,6 +3,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import {
   ContactPlatform,
   LifecycleStatus,
+  PaymentRecordStatus,
   PaymentStatus,
   type Contact,
 } from '../../core/api/gen/buygo/v1/common_pb';
@@ -202,19 +203,15 @@ export function statusTag(ev: Event, now: Date): Tag {
 
 const hm = (d: Date) => formatTaipeiDeadline(d, d).slice(-5);
 
-/** 12/20（日）13:00–18:00 · 台北市中山區 骰子工坊 */
-export function whenWhere(ev: Event, now: Date): string {
+/** 12/20（日）13:00–18:00 */
+export function eventTime(ev: Event, now: Date): string {
   const s = ev.settings;
-  const parts: string[] = [];
-  if (s?.startTime) {
-    const start = timestampDate(s.startTime);
-    const end = s.endTime ? timestampDate(s.endTime) : undefined;
-    const sameDay = end && formatTaipeiShortDate(start, now) === formatTaipeiShortDate(end, now);
-    const endText = !end ? '' : sameDay ? `–${hm(end)}` : `–${formatTaipeiDeadline(end, now)}`;
-    parts.push(`${formatTaipeiDeadline(start, now)}${endText}`);
-  }
-  if (s?.location.trim()) parts.push(s.location.trim());
-  return parts.join(' · ');
+  if (!s?.startTime) return '';
+  const start = timestampDate(s.startTime);
+  const end = s.endTime ? timestampDate(s.endTime) : undefined;
+  const sameDay = end && formatTaipeiShortDate(start, now) === formatTaipeiShortDate(end, now);
+  const endText = !end ? '' : sameDay ? `–${hm(end)}` : `–${formatTaipeiDeadline(end, now)}`;
+  return `${formatTaipeiDeadline(start, now)}${endText}`;
 }
 
 /** 小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59 */
@@ -276,4 +273,24 @@ export function startContact(r: Registration | undefined, me: Me | null): Contac
 /** The notice block shows while the event has one this registration has not agreed to. */
 export function needsNotice(ev: Event, r: Registration | undefined): boolean {
   return !!ev.settings?.noticeText.trim() && !r?.noticeAgreedAt;
+}
+
+/**
+ * Why the member cannot change the registration, or only cannot cancel it
+ * (A-18), and whom to ask. Empty while both are possible.
+ */
+export function lockedNote(ev: Event, r: Registration, now: Date): string {
+  if (r.canModify && r.canCancel) return '';
+  const who = ev.creator?.displayName ? `（${ev.creator.displayName}）` : '';
+  if (!r.canModify) {
+    return isOpen(ev, now)
+      ? `主辦人不開放自行修改或取消報名；要調整請聯絡主辦人${who}。`
+      : `報名已截止，無法修改或取消報名；要調整請聯絡主辦人${who}。`;
+  }
+  const why = r.payments.some((p) => p.status === PaymentRecordStatus.CONFIRMED)
+    ? '主辦人已經確認收到付款，'
+    : r.items.some((i) => i.attendedQuantity > 0)
+      ? '已經有人到場，'
+      : '';
+  return `${why}不能自己取消報名；要取消請聯絡主辦人${who}。`;
 }

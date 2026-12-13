@@ -1,4 +1,4 @@
-<div class="login">
+<main class="login">
   @if (errorMessage) {
     <ui-alert>{{ errorMessage }}</ui-alert>
   }
@@ -8,6 +8,17 @@
     <h1>一起團購、一起報名</h1>
     <p class="lead">登入後可以下單、報名，並查看自己的訂單進度。</p>
   </header>
+
+  @if (destination() !== '') {
+    <section class="going" data-testid="destination">
+      <span class="going__label">你正要前往</span>
+      @if (destination(); as title) {
+        <strong class="going__title">{{ title }}</strong>
+      } @else {
+        <span class="going__wait" role="status" aria-label="載入中"></span>
+      }
+    </section>
+  }
 
   @if (loading()) {
     <div class="methods" role="status" aria-label="載入中">
@@ -56,4 +67,4 @@
     第一次登入會自動幫你建立資料。用不同的登入方式會變成不同的使用者；登入後可以在個人頁綁定另一種登入方式。
   </p>
   <a class="back" routerLink="/">先不登入，回去逛逛</a>
-</div>
+</main>

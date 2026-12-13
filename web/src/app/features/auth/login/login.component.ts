@@ -10,6 +10,8 @@ import {
   safeRedirect,
 } from '../../../core/auth/login-options.service';
 import { LOGIN_PROVIDERS, type LoginProviderName } from '../../../core/auth/login-providers';
+import { EventService } from '../../../core/event/event.service';
+import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
@@ -50,6 +52,8 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly options = inject(LoginOptionsService);
   private readonly router = inject(Router);
+  private readonly groupBuys = inject(GroupBuyService);
+  private readonly events = inject(EventService);
 
   protected readonly providers = LOGIN_PROVIDERS;
   protected readonly devRoles = DEV_ROLES;
@@ -58,6 +62,9 @@ export class LoginComponent {
     inject(ActivatedRoute).snapshot.queryParamMap.get('redirect'),
   );
   protected readonly errorMessage = takeAuthError();
+
+  /** Where the visitor was heading: undefined while its name loads, '' for nothing to show. */
+  protected readonly destination = signal<string | undefined>('');
 
   protected readonly loaded = signal<LoginOptions | null>(null);
   protected readonly loading = signal(true);
@@ -73,6 +80,7 @@ export class LoginComponent {
 
   constructor() {
     void this.load();
+    void this.nameDestination();
     void this.leaveIfSignedIn();
   }
 
@@ -106,6 +114,22 @@ export class LoginComponent {
       this.failed.set(true);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** A group buy's or event's name; nothing to sign in for is lost when it cannot be read. */
+  private async nameDestination(): Promise<void> {
+    const [, kind, id] = /^\/(g|e)\/([^/?#]+)/.exec(this.redirect) ?? [];
+    if (!id) return;
+    this.destination.set(undefined);
+    try {
+      const settings =
+        kind === 'g'
+          ? (await this.groupBuys.getGroupBuy(id)).groupBuy?.settings
+          : (await this.events.getEvent(id)).event?.settings;
+      this.destination.set(settings?.title ?? '');
+    } catch {
+      this.destination.set('');
     }
   }
 

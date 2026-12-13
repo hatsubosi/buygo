@@ -22,7 +22,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
 import { QrDrawer } from './checkin-qr/checkin-qr-dialog';
-import { EventPageComponent, LOCKED_TEXT } from './event-page.component';
+import { EventPageComponent } from './event-page.component';
 import { EventPayPageComponent } from './event-pay-page.component';
 
 function must<T>(value: T | null | undefined): T {
@@ -256,6 +256,8 @@ describe('EventPageComponent', () => {
 
   it('edits a registration: floors at the seats arrived, saves changes, cancels', async () => {
     const t = await setup(EventPageComponent, { reg: registration({ attended: 1 }) });
+    must(t.button('修改報名')).click();
+    await t.settle();
     expect(must(t.button('儲存修改')).disabled).toBe(true);
     must(t.button('減少 入場')).click();
     await t.settle();
@@ -267,6 +269,8 @@ describe('EventPageComponent', () => {
     expect(t.events.saveMyRegistration).toHaveBeenCalledWith(
       expect.objectContaining({ noticeAgreed: false }),
     );
+    // Saved: back to the registration.
+    expect(t.el.querySelector('footer')).toBeNull();
 
     must(t.button('取消報名')).click();
     await t.settle();
@@ -276,6 +280,54 @@ describe('EventPageComponent', () => {
     must(confirm).click();
     await t.settle();
     expect(t.events.cancelRegistration).toHaveBeenCalledWith('r1');
+  });
+
+  it('shows what was registered first; 修改報名 opens the form and 取消 throws its changes away', async () => {
+    const t = await setup(EventPageComponent, { reg: registration() });
+    // Only the items held, as counts; the contact on one line; no form.
+    expect(t.el.querySelectorAll('[data-testid="event-item"]')).toHaveLength(2);
+    expect(t.el.textContent).toContain('×2');
+    expect(t.el.textContent).toContain('LINE · xiaoming');
+    expect(t.button('增加 入場')).toBeUndefined();
+    expect(t.el.querySelector('form')).toBeNull();
+    expect(t.el.querySelector('footer')).toBeNull();
+
+    must(t.button('修改報名')).click();
+    await t.settle();
+    expect(t.el.querySelectorAll('[data-testid="event-item"]')).toHaveLength(3);
+    // Payments and 取消報名 wait until the form is done with.
+    expect(t.el.querySelector('[data-testid="registered"]')).toBeNull();
+    expect(t.el.querySelector('[data-testid="payment"]')).toBeNull();
+    expect(t.button('取消報名')).toBeUndefined();
+    // The contact stays one line until asked for.
+    expect(t.el.querySelector('[data-field="handle"]')).toBeNull();
+    must(t.button('修改聯絡方式')).click();
+    await t.settle();
+    expect(must(t.el.querySelector<HTMLInputElement>('[data-field="handle"]')).value).toBe(
+      'xiaoming',
+    );
+    must(t.button('增加 入場')).click();
+    await t.settle();
+
+    must(t.button('取消修改')).click();
+    await t.settle();
+    expect(t.events.saveMyRegistration).not.toHaveBeenCalled();
+    expect(t.el.querySelector('footer')).toBeNull();
+    expect(t.el.textContent).toContain('×2');
+    expect(t.el.textContent).not.toContain('×3');
+    must(t.button('修改報名')).click();
+    await t.settle();
+    expect(must(t.button('儲存修改')).disabled).toBe(true);
+    expect(t.el.querySelector('[data-field="handle"]')).toBeNull();
+  });
+
+  it('says why 取消報名 is missing while 修改報名 is there', async () => {
+    const t = await setup(EventPageComponent, {
+      reg: registration({ canCancel: false, attended: 1 }),
+    });
+    expect(t.button('修改報名')).toBeDefined();
+    expect(t.button('取消報名')).toBeUndefined();
+    expect(t.el.querySelector('.locked')?.textContent).toContain('已經有人到場，不能自己取消報名');
   });
 
   it('shows the member their 報到 QR, holding the check-in link', async () => {
@@ -298,6 +350,8 @@ describe('EventPageComponent', () => {
       { desc: ErrorDetailSchema, value: { reason: 'BELOW_ATTENDED' } },
     ]);
     t.events.saveMyRegistration.mockRejectedValueOnce(err);
+    must(t.button('修改報名')).click();
+    await t.settle();
     must(t.button('減少 入場')).click();
     await t.settle();
     must(t.button('儲存修改')).click();
@@ -312,7 +366,10 @@ describe('EventPageComponent', () => {
       reg: registration({ canModify: false, canCancel: false }),
       ev: event({ allowModification: false }),
     });
-    expect(t.el.textContent).toContain(LOCKED_TEXT);
+    expect(t.el.querySelector('.locked')?.textContent).toBe(
+      '主辦人不開放自行修改或取消報名；要調整請聯絡主辦人（小安）。',
+    );
+    expect(t.button('修改報名')).toBeUndefined();
     expect(t.el.textContent).toContain('×2');
     expect(t.button('增加 入場')).toBeUndefined();
     expect(t.button('取消報名')).toBeUndefined();

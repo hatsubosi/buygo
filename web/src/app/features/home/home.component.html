@@ -114,7 +114,7 @@
           [class.pane-off]="showSwitch() && pane() !== 'groupbuy'"
           aria-labelledby="list-title"
         >
-          <h2 id="list-title" class="list__title">
+          <h2 id="list-title" class="list__title" [class.list__title--switched]="showSwitch()">
             {{ case() === 'featured' ? '團購' : '之前的團購' }}
             @if (case() === 'featured') {
               <span class="list__count">其餘 {{ cards().length }} 個</span>
@@ -147,7 +147,7 @@
           [class.pane-off]="showSwitch() && pane() !== 'event'"
           aria-labelledby="events-title"
         >
-          <h2 id="events-title" class="list__title">
+          <h2 id="events-title" class="list__title" [class.list__title--switched]="showSwitch()">
             {{ case() === 'featured' ? '活動' : '之前的活動' }}
             <span class="list__count">{{ eventCards().length }} 個</span>
           </h2>

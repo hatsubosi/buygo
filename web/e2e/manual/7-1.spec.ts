@@ -73,7 +73,7 @@ async function walkDraft(page: Page, stop: 'notice' | 'checkout' | 'confirm') {
   await page.goto(`/g/${ids.shop}`);
   await page.getByRole('button', { name: '增加 白巧克力' }).click();
   await page.getByRole('button', { name: '增加 黑巧克力' }).click();
-  await page.getByRole('button', { name: '下一步：取貨與聯絡' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: '下一步：注意事項' }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/notice$/);
   if (stop === 'notice') return;
   await page.getByRole('checkbox', { name: '我已閱讀並同意以上注意事項' }).check();

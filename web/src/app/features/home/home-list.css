@@ -20,6 +20,16 @@
   .pane-off {
     display: none !important;
   }
+
+  /* The switch already names the list and its count; the heading stays for screen readers. */
+  .list__title--switched {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .list {

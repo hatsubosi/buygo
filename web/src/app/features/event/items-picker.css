@@ -12,6 +12,8 @@
 }
 
 .item {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -24,6 +26,15 @@
 .item--on {
   border-color: var(--accent);
   background: var(--selected);
+}
+
+.item--pick,
+.item--pick .item__check {
+  cursor: pointer;
+}
+
+.item--pick:hover {
+  border-color: var(--accent);
 }
 
 /* A full item is dimmed by its name's colour, not by opacity: fading the whole
@@ -49,6 +60,28 @@
 .item__check,
 .item__count {
   flex: none;
+}
+
+/* The box ends where a stepper ends; clicks land anywhere on the card. */
+.item__check {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.item__check::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.item__check input {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .item__count {

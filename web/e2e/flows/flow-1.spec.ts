@@ -101,7 +101,7 @@ for (const [width, height] of [
     );
     expect(await seriousViolations(member)).toEqual([]);
     await member
-      .getByRole('button', { name: '下一步：取貨與聯絡' })
+      .getByRole('button', { name: '下一步：注意事項' })
       .filter({ visible: true })
       .click();
 

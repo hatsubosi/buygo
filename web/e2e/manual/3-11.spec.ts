@@ -128,7 +128,7 @@ for (const [width, height] of [
     await ming.getByRole('button', { name: '儲存取貨方式' }).click();
     await expect(ming).toHaveURL(new RegExp(`/g/${id}/order$`));
     await expect(ming.getByTestId('pickup-line')).toContainText('宅配 · 台北市中山區松江路 1 號');
-    await expect(ming.getByTestId('pickup-line')).toContainText('（黑貓宅急便）');
+    await expect(ming.getByTestId('pickup-line')).toContainText('黑貓宅急便');
     await expect(ming.getByText('宅配運費')).toBeVisible();
 
     // Report a transfer: the instructions show, the amount starts at what is due.

@@ -176,6 +176,19 @@ describe('ShopPageComponent', () => {
     expect(card?.querySelector('input[aria-label="白色戀人 數量"]')).not.toBeNull();
   });
 
+  it('lights up the card of a product without variants, and only the spec of one with', async () => {
+    const t = await setup(ShopPageComponent);
+    const lit = () =>
+      [...t.el.querySelectorAll('.card--chosen')].map((c) => c.getAttribute('data-testid'));
+    expect(lit()).toEqual([]);
+    await t.click('增加 黑 S');
+    expect(lit()).toEqual([]);
+    await t.click('增加 白色戀人');
+    expect(lit()).toEqual(['product-snack']);
+    await t.click('減少 白色戀人');
+    expect(lit()).toEqual([]);
+  });
+
   it('allows no change once closed and offers the member their order', async () => {
     const order = create(OrderSchema, {
       id: 'o1',
@@ -248,6 +261,7 @@ describe('ShopPageComponent', () => {
     await t.click('增加 黑 S');
     const next = () =>
       Array.from(t.el.querySelectorAll('button')).find((b) => b.textContent?.includes('下一步'));
+    expect(next()?.textContent).toContain('下一步：注意事項');
     next()?.click();
     expect(t.navigateByUrl).toHaveBeenCalledWith('/g/g1/notice');
   });

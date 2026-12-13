@@ -21,15 +21,16 @@ import {
   discountHint,
   estimate,
   eventMeta,
+  eventTime,
   isOpen,
   itemLine,
+  lockedNote,
   needsNotice,
   registeredCard,
   sameSeats,
   savedSeats,
   startContact,
   statusTag,
-  whenWhere,
 } from './event-page';
 
 function must<T>(value: T | null | undefined): T {
@@ -246,12 +247,34 @@ describe('event page', () => {
     must(noDeadline.settings).registrationDeadline = undefined;
     expect(statusTag(noDeadline, now).label).toBe('開放中');
 
-    expect(whenWhere(event(), now)).toBe('12/20（日）13:00–18:00 · 台北市中山區 骰子工坊');
+    expect(eventTime(event(), now)).toBe('12/20（日）13:00–18:00');
     const twoDays = event();
     must(twoDays.settings).endTime = at('2026-12-21T10:00:00Z');
-    must(twoDays.settings).location = '';
-    expect(whenWhere(twoDays, now)).toBe('12/20（日）13:00–12/21（一）18:00');
+    expect(eventTime(twoDays, now)).toBe('12/20（日）13:00–12/21（一）18:00');
     expect(eventMeta(event(), now)).toBe('小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59');
+  });
+
+  it('says why a registration cannot be changed or cancelled, and whom to ask', () => {
+    const r = (o: Parameters<typeof create<typeof RegistrationSchema>>[1]) =>
+      create(RegistrationSchema, o);
+    expect(lockedNote(event(), r({ canModify: true, canCancel: true }), now)).toBe('');
+    expect(lockedNote(event(), r({}), now)).toBe(
+      '主辦人不開放自行修改或取消報名；要調整請聯絡主辦人（小安）。',
+    );
+    const closed = '報名已截止，無法修改或取消報名；要調整請聯絡主辦人（小安）。';
+    expect(lockedNote(event(LifecycleStatus.CLOSED), r({}), now)).toBe(closed);
+    // Past the deadline while still marked open.
+    expect(lockedNote(event(), r({}), new Date('2026-12-19T00:00:00Z'))).toBe(closed);
+    expect(
+      lockedNote(
+        event(),
+        r({ canModify: true, payments: [{ status: PaymentRecordStatus.CONFIRMED }] }),
+        now,
+      ),
+    ).toBe('主辦人已經確認收到付款，不能自己取消報名；要取消請聯絡主辦人（小安）。');
+    expect(lockedNote(event(), r({ canModify: true, items: [{ attendedQuantity: 1 }] }), now)).toBe(
+      '已經有人到場，不能自己取消報名；要取消請聯絡主辦人（小安）。',
+    );
   });
 
   it('shows the registration amounts as the server sent them', () => {

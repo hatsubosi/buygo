@@ -86,7 +86,7 @@ describe('TokensComponent', () => {
     expect(account.createAccessToken.mock.calls[0][0]).toBe('整理商品');
     expect(el.querySelector('[data-testid="plaintext"]')?.textContent).toBe('bg_pat_SECRET');
     expect(el.textContent).toContain('離開後就看不到了');
-    expect(el.textContent).toContain('權杖等同你本人，不要貼到聊天室');
+    expect(el.textContent).toContain('請當成密碼保管，不要貼到聊天室');
 
     const copy = Array.from(el.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('複製權杖'),
