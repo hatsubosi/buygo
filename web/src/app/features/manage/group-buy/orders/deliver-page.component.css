@@ -199,6 +199,34 @@
 .due .due__pending {
   margin-bottom: 0;
 }
+.recs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.rec__text {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+}
+.rec__acts {
+  display: grid;
+  flex: 1 1 180px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 .due__btn {
   width: 100%;
 }

@@ -41,7 +41,12 @@ import {
   tickedPieces,
   withoutOverseas,
 } from './deliver-view';
+import { paymentCard, type PendingRecord } from '../payments/payments-view';
 import { paymentCell } from './order-view';
+import {
+  PaymentDecisionDialogComponent,
+  type PaymentDecisionData,
+} from './payment-decision-dialog';
 import { RecordPaymentDialogComponent, type RecordPaymentData } from './record-payment-dialog';
 
 /** Orders read per page while looking for the next person; the server caps it at 100. */
@@ -102,6 +107,14 @@ export class DeliverPageComponent {
     const cell = paymentCell(o);
     return { ...cell, text: cell.amount ? `${cell.label}・${cell.amount}` : cell.label };
   });
+  /** Reports waiting for the organizer, decided here without leaving the page (PY-07). */
+  protected readonly records = computed(() => {
+    const o = this.order();
+    return o ? paymentCard(o).records : [];
+  });
+  /** The payment ID with a ConfirmPayment in flight, and why the last one failed. */
+  protected readonly confirming = signal('');
+  protected readonly paymentError = signal('');
   /** 應補, only when the person still owes something. */
   protected readonly due = computed(() => {
     const diff = this.order()?.summary?.difference ?? 0n;
@@ -146,6 +159,8 @@ export class DeliverPageComponent {
     this.loadFailed.set(null);
     this.notFound.set(false);
     this.error.set('');
+    this.confirming.set('');
+    this.paymentError.set('');
     this.order.set(null);
     this.deliverable.set(null);
     this.overseas.set(false);
@@ -188,6 +203,60 @@ export class DeliverPageComponent {
       else next.delete(itemId);
       return next;
     });
+  }
+
+  /** 確認: one click, with the amount on screen as expected_amount (as on 付款). */
+  protected async confirmPayment(record: PendingRecord): Promise<void> {
+    if (this.confirming() || this.archived()) return;
+    const orderId = this.orderId;
+    this.paymentError.set('');
+    this.confirming.set(record.id);
+    try {
+      const res = await this.manager.confirmPayment(record.id, record.amount);
+      this.takeOrder(orderId, res.order);
+      this.toast.show(`已確認 ${record.amountText}`);
+    } catch (err) {
+      if (orderId === this.orderId) this.paymentError.set(orderErrorMessage(err));
+      void this.reread(orderId);
+    } finally {
+      if (this.confirming() === record.id) this.confirming.set('');
+    }
+  }
+
+  /** 退回: asks for an optional reason first. */
+  protected rejectPayment(record: PendingRecord): void {
+    if (this.archived()) return;
+    const orderId = this.orderId;
+    this.paymentError.set('');
+    const data: PaymentDecisionData = {
+      mode: 'reject',
+      payment: record.summary,
+      run: async (reason) => {
+        try {
+          const res = await this.manager.rejectPayment(record.id, reason);
+          this.takeOrder(orderId, res.order);
+        } catch (err) {
+          void this.reread(orderId);
+          throw new Error(orderErrorMessage(err), { cause: err });
+        }
+      },
+    };
+    this.dialog.open(PaymentDecisionDialogComponent, { data });
+  }
+
+  /** The order after a payment decision; the ticks stay as they are. */
+  private takeOrder(orderId: string, order: Order | undefined): void {
+    if (order && orderId === this.orderId) this.order.set(order);
+    void this.manager.refreshPendingPayments(this.id).catch(() => undefined);
+  }
+
+  /** After a failed decision: the order as it is now (the member may have changed it). */
+  private async reread(orderId: string): Promise<void> {
+    try {
+      this.takeOrder(orderId, (await this.manager.getOrder(orderId)).order);
+    } catch {
+      // The message already shown stays.
+    }
   }
 
   protected openRecordPayment(): void {

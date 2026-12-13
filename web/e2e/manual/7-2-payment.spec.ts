@@ -173,8 +173,20 @@ for (const [width, height] of [
     await expect(page.getByTestId('pay-amount')).toHaveValue('');
     await shot(page, 'C19-record', width, height);
 
-    // C18: both sent back; the order asks for the money again and says why.
-    for (const p of order.payments) {
+    // The organizer decides a report on the same page; here one is sent back.
+    await page.getByRole('button', { name: '取消', exact: true }).click();
+    await page.getByRole('button', { name: /^退回 .* 的 NT\$300$/ }).click();
+    const back = page.getByRole('dialog');
+    await back.getByRole('textbox').fill('還沒收到這筆款');
+    await back.getByRole('button', { name: '退回', exact: true }).click();
+    await expect(page.getByTestId('deliver-pending')).toContainText('有 1 筆 NT$460 待確認');
+    await page.getByRole('button', { name: /^確認 .* 的 NT\$460$/ }).click();
+    await expect(page.getByText('已確認 NT$460')).toBeVisible();
+    await expect(page.getByTestId('deliver-due')).toHaveText('NT$300');
+    await expect(page.getByTestId('deliver-pending')).toHaveCount(0);
+
+    // C18: the other too, which a confirmed record allows; the order asks for the money again and says why.
+    for (const p of order.payments.filter((x) => Number(x.amount) === 460)) {
       await rpc(page.request, origin, `${g}RejectPayment`, {
         paymentId: p.id,
         reason: '還沒收到這筆款',

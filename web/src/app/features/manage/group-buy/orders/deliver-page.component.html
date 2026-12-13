@@ -39,9 +39,6 @@
           <dt>付款</dt>
           <dd>
             <ui-tag [tone]="pay.tone">{{ pay.text }}</ui-tag>
-            @if (pay.pending && !due()) {
-              <span class="muted small">{{ pay.pending }}</span>
-            }
           </dd>
         </div>
       }
@@ -109,27 +106,69 @@
       }
     </section>
 
-    @if (due(); as amount) {
+    @if (due() || records().length > 0) {
       <section class="due" aria-labelledby="due-h">
         <div class="due__head">
-          <h3 id="due-h">應補（向{{ name() }}收）</h3>
-          <strong data-testid="deliver-due">{{ amount }}</strong>
+          @if (due(); as amount) {
+            <h3 id="due-h">應補（向{{ name() }}收）</h3>
+            <strong data-testid="deliver-due">{{ amount }}</strong>
+          } @else {
+            <h3 id="due-h">待確認的付款</h3>
+          }
         </div>
-        @if (payment()?.pending; as pending) {
+        @if (records().length > 0) {
           <p class="due__pending" data-testid="deliver-pending">
-            <strong>{{ pending }}</strong>：已經回報付款，先確認有沒有收到，再決定要不要收錢。
+            <strong>{{ payment()?.pending }}</strong>：收到了就按確認，沒收到就退回。
           </p>
+          <ul class="recs">
+            @for (r of records(); track r.id) {
+              <li class="rec" [attr.data-payment]="r.id">
+                <span class="rec__text">
+                  <strong>{{ r.method }} {{ r.amountText }}</strong>
+                  <span class="muted small"
+                    >{{ r.last5 ? '後五碼 ' + r.last5 + '・' : '' }}{{ r.when }}</span
+                  >
+                </span>
+                <span class="rec__acts">
+                  <button
+                    uiButton="danger"
+                    type="button"
+                    [attr.aria-label]="r.rejectLabel"
+                    [disabled]="archived() || confirming() !== ''"
+                    (click)="rejectPayment(r)"
+                  >
+                    退回
+                  </button>
+                  <button
+                    uiButton="primary"
+                    type="button"
+                    [attr.aria-label]="r.confirmLabel"
+                    [submitting]="confirming() === r.id"
+                    [disabled]="archived() || (confirming() !== '' && confirming() !== r.id)"
+                    (click)="confirmPayment(r)"
+                  >
+                    確認
+                  </button>
+                </span>
+              </li>
+            }
+          </ul>
         }
-        <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
-        <button
-          uiButton="primary"
-          type="button"
-          class="due__btn"
-          [disabled]="archived()"
-          (click)="openRecordPayment()"
-        >
-          記一筆收款
-        </button>
+        @if (paymentError()) {
+          <p class="error" role="alert" data-testid="payment-error">{{ paymentError() }}</p>
+        }
+        @if (due()) {
+          <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
+          <button
+            [uiButton]="records().length > 0 ? 'secondary' : 'primary'"
+            type="button"
+            class="due__btn"
+            [disabled]="archived()"
+            (click)="openRecordPayment()"
+          >
+            記一筆收款
+          </button>
+        }
       </section>
     }
 

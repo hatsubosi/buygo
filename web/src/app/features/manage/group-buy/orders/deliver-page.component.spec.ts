@@ -10,6 +10,7 @@ import {
   ContactPlatform,
   ContactSchema,
   LifecycleStatus,
+  PaymentMethod,
   PaymentRecordStatus,
   PaymentSchema,
   PaymentStatus,
@@ -85,6 +86,9 @@ async function setup({ pages, status }: Setup = {}) {
     ),
     markOrderDelivered: vi.fn().mockResolvedValue({}),
     addOrderPayment: vi.fn().mockResolvedValue({}),
+    confirmPayment: vi.fn(),
+    rejectPayment: vi.fn(),
+    refreshPendingPayments: vi.fn().mockResolvedValue(undefined),
     listGroupBuyOrders: vi.fn(),
   };
   const defaultPages = [{ orders: [orders['a'], orders['b']], total: 2 }];
@@ -175,6 +179,97 @@ describe('DeliverPageComponent', () => {
     expect((document.querySelector('[data-testid="pay-amount"]') as HTMLInputElement).value).toBe(
       '',
     );
+  });
+
+  describe('deciding a report that waits', () => {
+    async function waiting(difference = 85n) {
+      const t = await setup();
+      const before = create(OrderSchema, {
+        ...t.orders['a'],
+        summary: create(PaymentSummarySchema, { difference, pendingAmount: 85n }),
+        payments: [
+          create(PaymentSchema, {
+            id: 'p1',
+            method: PaymentMethod.TRANSFER,
+            accountLast5: '40217',
+            amount: 85n,
+            paidAt: timestampFromDate(new Date('2026-11-14T12:14:00Z')),
+            status: PaymentRecordStatus.PENDING,
+          }),
+        ],
+      });
+      t.orders['a'] = before;
+      t.params.next(convertToParamMap({ orderId: 'a' }));
+      await t.settle();
+      const after = create(OrderSchema, {
+        ...before,
+        summary: create(PaymentSummarySchema, { difference: difference - 85n }),
+        payments: [],
+      });
+      const button = (label: string) =>
+        [...t.el.querySelectorAll<HTMLButtonElement>('[data-payment="p1"] button')].find(
+          (b) => text(b) === label,
+        ) as HTMLButtonElement;
+      return { ...t, after, button };
+    }
+
+    it('confirms it with the amount on screen and keeps the ticks', async () => {
+      const { el, manager, toast, settle, after, button } = await waiting();
+      box(el, 'a-dom').click();
+      await settle();
+      const ticked = box(el, 'a-dom').checked;
+      manager.confirmPayment.mockResolvedValue({ order: after });
+      button('確認').click();
+      await settle();
+      expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 85n);
+      expect(el.querySelector('.due')).toBeNull();
+      expect(box(el, 'a-dom').checked).toBe(ticked);
+      expect(toast.show).toHaveBeenCalledWith('已確認 NT$85');
+      expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
+    });
+
+    it('sends it back with the reason, after asking, and keeps the ticks', async () => {
+      const { el, manager, settle, after, button } = await waiting();
+      box(el, 'a-dom').click();
+      await settle();
+      const ticked = box(el, 'a-dom').checked;
+      manager.rejectPayment.mockResolvedValue({ order: after });
+      button('退回').click();
+      await settle();
+      expect(manager.rejectPayment).not.toHaveBeenCalled();
+      const reason = document.querySelector('[role="dialog"] textarea') as HTMLTextAreaElement;
+      reason.value = '沒收到';
+      reason.dispatchEvent(new Event('input'));
+      const send = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (b) => text(b) === '退回',
+      );
+      send?.click();
+      await settle();
+      expect(manager.rejectPayment).toHaveBeenCalledExactlyOnceWith('p1', '沒收到');
+      expect(el.querySelector('[data-payment="p1"]')).toBeNull();
+      expect(box(el, 'a-dom').checked).toBe(ticked);
+      expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
+    });
+
+    it('says why confirming failed and reads the order again', async () => {
+      const { el, manager, settle, button } = await waiting();
+      manager.confirmPayment.mockRejectedValue(new ConnectError('金額改過了', Code.Aborted));
+      const reads = manager.getOrder.mock.calls.length;
+      button('確認').click();
+      await settle();
+      expect(text(el.querySelector('[data-testid="payment-error"]'))).not.toBe('');
+      expect(manager.getOrder.mock.calls.length).toBe(reads + 1);
+    });
+
+    it('lists it even when nothing is owed any more', async () => {
+      const { el, button } = await waiting(0n);
+      const row = text(el.querySelector('[data-payment="p1"]'));
+      expect(row).toContain('轉帳 NT$85');
+      expect(row).toContain('後五碼 40217・2026/11/14 20:14 回報');
+      expect(text(el.querySelector('#due-h'))).toBe('待確認的付款');
+      expect(button('確認')).toBeDefined();
+      expect(el.querySelector('.due__btn')).toBeNull();
+    });
   });
 
   it('hides the amount due when nothing is owed', async () => {
