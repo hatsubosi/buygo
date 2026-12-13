@@ -1,9 +1,9 @@
 import { PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
-import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
+import type { Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { TodoKind, type Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
-import { statusTag } from '../event/event-page';
-import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
+import { statusTagAt } from '../event/event-page';
+import { PAYMENT_STATUS } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { amountText, paidText, type OrderCard } from './my-orders';
 
@@ -27,25 +27,22 @@ export function registrationAction(todo: Todo, r: Registration): string {
 }
 
 /**
- * One card per registration, in the server's order. `events` is the public
- * list, for the event's status; an event not in it shows no tag.
+ * One card per registration, in the server's order. The tag comes from the
+ * event's status and deadline the registration carries (RG-15), archived
+ * events included.
  */
 export function registrationCards(
   registrations: readonly Registration[],
   todos: readonly Todo[],
-  events: readonly Event[],
   now: Date,
 ): OrderCard[] {
-  const byId = new Map(events.map((e) => [e.id, e]));
   return registrations.map((r) => {
-    const ev = byId.get(r.eventId);
-    const tag: Tag | null = ev ? statusTag(ev, now) : null;
     const progress = paymentProgress(r.summary);
     return {
       id: r.id,
       link: `/e/${r.eventId}`,
       title: r.eventTitle,
-      groupBuyTag: tag,
+      groupBuyTag: statusTagAt(r.eventStatus, r.eventRegistrationDeadline, now),
       meta: registrationMeta(r),
       payTag: PAYMENT_STATUS[r.summary?.status ?? PaymentStatus.UNSPECIFIED] ?? null,
       amount: amountText(r),

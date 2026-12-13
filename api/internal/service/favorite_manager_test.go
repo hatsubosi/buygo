@@ -18,7 +18,7 @@ import (
 // favIDs is the caller's favourite-manager list, as user IDs in list order.
 func (e *invEnv) favIDs(t *testing.T, ctx context.Context) []string {
 	t.Helper()
-	list, err := e.users.ListFavoriteManagers(ctx)
+	list, _, err := e.users.ListFavoriteManagers(ctx, 50, 0)
 	require.NoError(t, err)
 	ids := make([]string, 0, len(list))
 	for _, u := range list {
@@ -54,7 +54,7 @@ func TestRule_FM01_FavoriteMustBeManagerOfMine(t *testing.T) {
 	fixtures.GroupBuyManager(t, e.db, gb, e.manager.ID)
 
 	require.ErrorIs(t, e.users.AddFavoriteManager(context.Background(), e.manager.ID), service.ErrUnauthorized)
-	_, err := e.users.ListFavoriteManagers(context.Background())
+	_, _, err := e.users.ListFavoriteManagers(context.Background(), 50, 0)
 	require.ErrorIs(t, err, service.ErrUnauthorized)
 
 	// Someone who manages my group buy goes on the list; adding twice is fine.

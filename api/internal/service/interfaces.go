@@ -53,7 +53,7 @@ type GroupBuyServiceInterface interface {
 	UpdateOrderAdjustment(ctx context.Context, adjustmentID, label string, amount int64) (*OrderView, error)
 	DeleteOrderAdjustment(ctx context.Context, adjustmentID string) (*OrderView, error)
 	AddOrderPayment(ctx context.Context, orderID string, in PaymentInput) (*OrderView, error)
-	ListCosts(ctx context.Context, groupBuyID string) ([]*CostView, error)
+	ListCosts(ctx context.Context, groupBuyID string, limit, offset int) ([]*CostView, int, error)
 	AddCost(ctx context.Context, groupBuyID string, in groupbuy.CostInput) (*CostView, error)
 	UpdateCost(ctx context.Context, costID string, in groupbuy.CostInput) (*CostView, error)
 	DeleteCost(ctx context.Context, costID string) error
@@ -65,11 +65,11 @@ type GroupBuyServiceInterface interface {
 	ConfirmPayment(ctx context.Context, paymentID string, expectedAmount int64) (*OrderView, error)
 	RejectPayment(ctx context.Context, paymentID, reason string) (*OrderView, error)
 
-	ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error)
+	ListRateRoundingTemplates(ctx context.Context, limit, offset int) ([]*groupbuy.RateRoundingTemplate, int, error)
 	CreateRateRoundingTemplate(ctx context.Context, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)
 	UpdateRateRoundingTemplate(ctx context.Context, id string, in RateRoundingTemplateInput) (*groupbuy.RateRoundingTemplate, error)
 	DeleteRateRoundingTemplate(ctx context.Context, id string) error
-	ListSpecTemplates(ctx context.Context) ([]*groupbuy.SpecTemplate, error)
+	ListSpecTemplates(ctx context.Context, limit, offset int) ([]*groupbuy.SpecTemplate, int, error)
 	CreateSpecTemplate(ctx context.Context, in SpecTemplateInput) (*groupbuy.SpecTemplate, error)
 	UpdateSpecTemplate(ctx context.Context, id string, in SpecTemplateInput) (*groupbuy.SpecTemplate, error)
 	DeleteSpecTemplate(ctx context.Context, id string) error

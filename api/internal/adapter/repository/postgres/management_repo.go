@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -155,20 +156,26 @@ func managesSomethingOf(tx *gorm.DB, ownerID, userID string) (bool, error) {
 	return found, err
 }
 
-// ListFavoriteManagers lists ownerID's favourite managers by display name,
-// then user ID.
-func (r *ManagementRepository) ListFavoriteManagers(ctx context.Context, ownerID string) ([]*user.User, error) {
+// ListFavoriteManagers lists one page of ownerID's favourite managers by
+// display name, then user ID, with the total (PG-01).
+func (r *ManagementRepository) ListFavoriteManagers(ctx context.Context, ownerID string, limit, offset int) ([]*user.User, int, error) {
 	var models []*model.User
-	err := r.db.WithContext(ctx).Raw(`SELECT u.* FROM favorite_managers f JOIN users u ON u.id = f.user_id
-		WHERE f.owner_id = ? ORDER BY u.display_name, u.id`, ownerID).Scan(&models).Error
+	var total int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Raw(`SELECT count(*) FROM favorite_managers WHERE owner_id = ?`, ownerID).Scan(&total).Error; err != nil {
+			return err
+		}
+		return tx.Raw(`SELECT u.* FROM favorite_managers f JOIN users u ON u.id = f.user_id
+			WHERE f.owner_id = ? ORDER BY u.display_name, u.id LIMIT ? OFFSET ?`, ownerID, limit, offset).Scan(&models).Error
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]*user.User, 0, len(models))
 	for _, m := range models {
 		out = append(out, m.ToDomain())
 	}
-	return out, nil
+	return out, int(total), nil
 }
 
 // AddFavoriteManager is A-1d. The owner's users row is locked first so two

@@ -47,7 +47,7 @@ func (sh *shop) confirmShare(t *testing.T, costID string) *service.CostView {
 
 func (sh *shop) listedCost(t *testing.T, costID string) *service.CostView {
 	t.Helper()
-	costs, err := sh.svc.ListCosts(sh.orgCtx, sh.gb.ID)
+	costs, _, err := sh.svc.ListCosts(sh.orgCtx, sh.gb.ID, 50, 0)
 	require.NoError(t, err)
 	for _, c := range costs {
 		if c.Cost.ID == costID {
@@ -435,7 +435,7 @@ func TestRule_CO05_ConfirmedCostLockedUntilUnconfirmed(t *testing.T) {
 	_, err = sh.svc.UnconfirmCostShare(sh.orgCtx, c.ID)
 	require.NoError(t, err)
 	require.NoError(t, sh.svc.DeleteCost(sh.orgCtx, c.ID))
-	costs, err := sh.svc.ListCosts(sh.orgCtx, sh.gb.ID)
+	costs, _, err := sh.svc.ListCosts(sh.orgCtx, sh.gb.ID, 50, 0)
 	require.NoError(t, err)
 	assert.Empty(t, costs)
 }
@@ -483,7 +483,7 @@ func TestRule_CO09_CostsVisibleToManagersOnly(t *testing.T) {
 	sh.confirmShare(t, c.ID)
 	member := fixtures.AuthContext(so.users[0])
 
-	_, err := sh.svc.ListCosts(member, sh.gb.ID)
+	_, _, err := sh.svc.ListCosts(member, sh.gb.ID, 50, 0)
 	assert.ErrorIs(t, err, domainerr.ErrPermissionDenied)
 	_, err = sh.svc.AddCost(member, sh.gb.ID, costInput("1", groupbuy.SplitByAmount))
 	assert.ErrorIs(t, err, domainerr.ErrPermissionDenied)
@@ -497,7 +497,7 @@ func TestRule_CO09_CostsVisibleToManagersOnly(t *testing.T) {
 	// A sysadmin who does not manage the group buy reads costs, confirmed
 	// shares and the profit summary.
 	admin := fixtures.AuthContext(fixtures.User(t, sh.db, "shop-sysadmin", user.RoleSysAdmin))
-	adminCosts, err := sh.svc.ListCosts(admin, sh.gb.ID)
+	adminCosts, _, err := sh.svc.ListCosts(admin, sh.gb.ID, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, adminCosts, 1)
 	assert.Equal(t, c.ID, adminCosts[0].Cost.ID)
@@ -508,7 +508,7 @@ func TestRule_CO09_CostsVisibleToManagersOnly(t *testing.T) {
 	// A manager the creator added manages costs too.
 	mgr := fixtures.User(t, sh.db, "shop-manager", user.RoleUser)
 	require.NoError(t, sh.db.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)`, sh.gb.ID, mgr.ID).Error)
-	costs, err := sh.svc.ListCosts(fixtures.AuthContext(mgr), sh.gb.ID)
+	costs, _, err := sh.svc.ListCosts(fixtures.AuthContext(mgr), sh.gb.ID, 50, 0)
 	require.NoError(t, err)
 	assert.Len(t, costs, 1)
 }
@@ -563,7 +563,7 @@ func TestRule_AZ01_ForeignIdsRejected_Costs(t *testing.T) {
 		for name, call := range calls {
 			assert.ErrorIs(t, call(sh.orgCtx, otherCost.ID), phase.want, "%s: another organizer's group buy while %s", name, phase.status)
 		}
-		_, err := sh.svc.ListCosts(sh.orgCtx, other.gb.ID)
+		_, _, err := sh.svc.ListCosts(sh.orgCtx, other.gb.ID, 50, 0)
 		assert.ErrorIs(t, err, phase.want, "ListCosts while %s", phase.status)
 		_, err = sh.svc.AddCost(sh.orgCtx, other.gb.ID, costInput("1", groupbuy.SplitPerHead))
 		assert.ErrorIs(t, err, phase.want, "AddCost while %s", phase.status)

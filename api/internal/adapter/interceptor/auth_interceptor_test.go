@@ -517,7 +517,7 @@ func TestRule_TK03_ExpiredOrRevokedTokenRejected(t *testing.T) {
 	_, r = e.createGroupBuy(token(revoked))
 	assertOK(t, r)
 
-	list, err := e.tokens.ListByUser(context.Background(), u.ID)
+	list, _, err := e.tokens.ListByUser(context.Background(), u.ID, 50, 0)
 	require.NoError(t, err)
 	for _, tk := range list {
 		if tk.ExpiresAt.Equal(t0.Add(30 * day)) {

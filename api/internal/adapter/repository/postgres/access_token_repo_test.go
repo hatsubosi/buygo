@@ -88,13 +88,13 @@ func TestAccessTokenRepository(t *testing.T) {
 	})
 
 	t.Run("list a user's tokens newest first", func(t *testing.T) {
-		list, err := repo.ListByUser(ctx, u1)
+		list, _, err := repo.ListByUser(ctx, u1, 50, 0)
 		require.NoError(t, err)
 		require.Len(t, list, 4)
 		for i := 1; i < len(list); i++ {
 			assert.False(t, list[i].CreatedAt.After(list[i-1].CreatedAt))
 		}
-		none, err := repo.ListByUser(ctx, u2)
+		none, _, err := repo.ListByUser(ctx, u2, 50, 0)
 		require.NoError(t, err)
 		assert.Empty(t, none)
 	})
@@ -104,7 +104,7 @@ func TestAccessTokenRepository(t *testing.T) {
 		newer := newToken(t, "t-newer", u2, now.Add(time.Hour))
 		require.NoError(t, repo.Create(ctx, older))
 		require.NoError(t, repo.Create(ctx, newer))
-		list, err := repo.ListByUser(ctx, u2)
+		list, _, err := repo.ListByUser(ctx, u2, 50, 0)
 		require.NoError(t, err)
 		require.Len(t, list, 2)
 		assert.Equal(t, newer.ID, list[0].ID)

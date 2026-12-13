@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -62,14 +63,21 @@ func (r *AccessTokenRepository) Revoke(ctx context.Context, userID, id string, a
 	return nil
 }
 
-func (r *AccessTokenRepository) ListByUser(ctx context.Context, userID string) ([]*user.AccessToken, error) {
+func (r *AccessTokenRepository) ListByUser(ctx context.Context, userID string, limit, offset int) ([]*user.AccessToken, int, error) {
 	var ms []model.AccessToken
-	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC, id").Find(&ms).Error; err != nil {
-		return nil, err
+	var total int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.AccessToken{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
+			return err
+		}
+		return tx.Where("user_id = ?", userID).Order("created_at DESC, id").Limit(limit).Offset(offset).Find(&ms).Error
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, 0, err
 	}
 	res := make([]*user.AccessToken, 0, len(ms))
 	for i := range ms {
 		res = append(res, ms[i].ToDomain())
 	}
-	return res, nil
+	return res, int(total), nil
 }

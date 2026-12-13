@@ -48,7 +48,10 @@ func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[
 }
 
 func (h *GroupBuyHandler) ListGroupBuys(ctx context.Context, req *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.ListGroupBuys(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
@@ -61,7 +64,10 @@ func (h *GroupBuyHandler) ListGroupBuys(ctx context.Context, req *connect.Reques
 }
 
 func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect.Request[v1.ListManagerGroupBuysRequest]) (*connect.Response[v1.ListManagerGroupBuysResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.ListManagerGroupBuys(ctx, req.Msg.IncludeArchived, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
@@ -80,7 +86,10 @@ func (h *GroupBuyHandler) ListManagerGroupBuys(ctx context.Context, req *connect
 }
 
 func (h *GroupBuyHandler) ListAllGroupBuys(ctx context.Context, req *connect.Request[v1.ListAllGroupBuysRequest]) (*connect.Response[v1.ListAllGroupBuysResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.ListAllGroupBuys(ctx, req.Msg.Query, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
@@ -269,7 +278,11 @@ func (h *GroupBuyHandler) DeleteProduct(ctx context.Context, req *connect.Reques
 }
 
 func (h *GroupBuyHandler) ListRateRoundingTemplates(ctx context.Context, req *connect.Request[v1.ListRateRoundingTemplatesRequest]) (*connect.Response[v1.ListRateRoundingTemplatesResponse], error) {
-	templates, err := h.svc.ListRateRoundingTemplates(ctx)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	templates, total, err := h.svc.ListRateRoundingTemplates(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -277,7 +290,7 @@ func (h *GroupBuyHandler) ListRateRoundingTemplates(ctx context.Context, req *co
 	for _, t := range templates {
 		out = append(out, toProtoRateRoundingTemplate(t))
 	}
-	return connect.NewResponse(&v1.ListRateRoundingTemplatesResponse{Templates: out}), nil
+	return connect.NewResponse(&v1.ListRateRoundingTemplatesResponse{Templates: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
 func (h *GroupBuyHandler) CreateRateRoundingTemplate(ctx context.Context, req *connect.Request[v1.CreateRateRoundingTemplateRequest]) (*connect.Response[v1.CreateRateRoundingTemplateResponse], error) {
@@ -310,7 +323,11 @@ func (h *GroupBuyHandler) DeleteRateRoundingTemplate(ctx context.Context, req *c
 }
 
 func (h *GroupBuyHandler) ListSpecTemplates(ctx context.Context, req *connect.Request[v1.ListSpecTemplatesRequest]) (*connect.Response[v1.ListSpecTemplatesResponse], error) {
-	templates, err := h.svc.ListSpecTemplates(ctx)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	templates, total, err := h.svc.ListSpecTemplates(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -318,7 +335,7 @@ func (h *GroupBuyHandler) ListSpecTemplates(ctx context.Context, req *connect.Re
 	for _, t := range templates {
 		out = append(out, toProtoSpecTemplate(t))
 	}
-	return connect.NewResponse(&v1.ListSpecTemplatesResponse{Templates: out}), nil
+	return connect.NewResponse(&v1.ListSpecTemplatesResponse{Templates: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
 func (h *GroupBuyHandler) CreateSpecTemplate(ctx context.Context, req *connect.Request[v1.CreateSpecTemplateRequest]) (*connect.Response[v1.CreateSpecTemplateResponse], error) {

@@ -1,15 +1,12 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { OrderItemStatus, OrderSchema, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import {
-  EventSchema,
-  RegistrationSchema,
-  type Registration,
-} from '../../core/api/gen/buygo/v1/event_pb';
+import { RegistrationSchema, type Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { TodoKind, TodoSchema } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
@@ -49,11 +46,14 @@ const reg = create(RegistrationSchema, {
     { itemName: '午餐便當', quantity: 1 },
   ],
   discount: 50n,
+  eventStatus: LifecycleStatus.OPEN,
   summary: { status: PaymentStatus.UNPAID, payable: 400n, difference: 400n },
 });
 
 /** HomeService.groupBuys is ListGroupBuys; the page must not call it. */
 const groupBuys = vi.fn(() => Promise.resolve([]));
+/** EventService.listEvents is ListEvents; the page must not call it either. */
+const listEvents = vi.fn(() => Promise.resolve({ rows: [], total: 0 }));
 
 async function setup(o: {
   registrations?: Registration[];
@@ -98,16 +98,7 @@ async function setup(o: {
               rows: o.registrations ?? [],
               total: o.registrations?.length ?? 0,
             }),
-          listEvents: () =>
-            Promise.resolve({
-              rows: [
-                create(EventSchema, {
-                  id: 'e1',
-                  effectiveStatus: LifecycleStatus.OPEN,
-                }),
-              ],
-              total: 1,
-            }),
+          listEvents,
         },
       },
       { provide: AuthService, useValue: { whenReady: () => Promise.resolve() } },
@@ -148,6 +139,38 @@ describe('OrdersComponent', () => {
     );
     expect(tags).toEqual(['已截止', '已封存']);
     expect(groupBuys).not.toHaveBeenCalled();
+  });
+
+  it('tags each registration with its event status from the registration, archived included', async () => {
+    listEvents.mockClear();
+    groupBuys.mockClear();
+    const withStatus = (id: string, status: LifecycleStatus, deadlineMs?: number) =>
+      create(RegistrationSchema, {
+        id,
+        eventId: id,
+        eventTitle: id,
+        eventStatus: status,
+        eventRegistrationDeadline: deadlineMs ? timestampFromDate(new Date(deadlineMs)) : undefined,
+      });
+    const f = await setup({
+      registrations: [
+        withStatus('open', LifecycleStatus.OPEN, Date.now() + 33 * 24 * 60 * 60 * 1000 + 60_000),
+        withStatus('closed', LifecycleStatus.CLOSED),
+        withStatus('archived', LifecycleStatus.ARCHIVED),
+      ],
+    });
+    const tags = [...root(f).querySelectorAll('[data-testid="event-cards"] a.card')].map((c) =>
+      c.querySelector('ui-tag')?.textContent?.trim(),
+    );
+    expect(tags).toEqual(['開放中 · 還有 33 天', '已截止', '已封存']);
+    expect(listEvents).not.toHaveBeenCalled();
+    expect(groupBuys).not.toHaveBeenCalled();
+  });
+
+  it('never asks for the public event list', async () => {
+    listEvents.mockClear();
+    await setup({ orders: [due], registrations: [reg] });
+    expect(listEvents).not.toHaveBeenCalled();
   });
 
   it('says 還沒有 in the events section', async () => {

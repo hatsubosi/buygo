@@ -10,14 +10,6 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-// pageOf reads a request's Page; the service applies defaults and caps.
-func pageOf(p *v1.Page) (limit, offset int) {
-	if p == nil {
-		return 0, 0
-	}
-	return int(p.Limit), int(p.Offset)
-}
-
 // fromProtoSettings passes the settings to the service as sent; the service
 // checks them (A-2, PK-08, UR-01).
 func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {

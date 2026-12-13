@@ -110,8 +110,12 @@ func (h *UserHandler) CreateAccessToken(ctx context.Context, req *connect.Reques
 	}), nil
 }
 
-func (h *UserHandler) ListAccessTokens(ctx context.Context, _ *connect.Request[v1.ListAccessTokensRequest]) (*connect.Response[v1.ListAccessTokensResponse], error) {
-	tokens, err := h.svc.ListAccessTokens(ctx)
+func (h *UserHandler) ListAccessTokens(ctx context.Context, req *connect.Request[v1.ListAccessTokensRequest]) (*connect.Response[v1.ListAccessTokensResponse], error) {
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	tokens, total, err := h.svc.ListAccessTokens(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -119,7 +123,7 @@ func (h *UserHandler) ListAccessTokens(ctx context.Context, _ *connect.Request[v
 	for _, t := range tokens {
 		out = append(out, toProtoAccessToken(t))
 	}
-	return connect.NewResponse(&v1.ListAccessTokensResponse{Tokens: out}), nil
+	return connect.NewResponse(&v1.ListAccessTokensResponse{Tokens: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
 func (h *UserHandler) RevokeAccessToken(ctx context.Context, req *connect.Request[v1.RevokeAccessTokenRequest]) (*connect.Response[v1.RevokeAccessTokenResponse], error) {
@@ -152,12 +156,16 @@ func (h *UserHandler) AcceptManagerInvite(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(&v1.AcceptManagerInviteResponse{GroupBuyId: target.GroupBuyID, EventId: target.EventID}), nil
 }
 
-func (h *UserHandler) ListFavoriteManagers(ctx context.Context, _ *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error) {
-	users, err := h.svc.ListFavoriteManagers(ctx)
+func (h *UserHandler) ListFavoriteManagers(ctx context.Context, req *connect.Request[v1.ListFavoriteManagersRequest]) (*connect.Response[v1.ListFavoriteManagersResponse], error) {
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	users, total, err := h.svc.ListFavoriteManagers(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	out := &v1.ListFavoriteManagersResponse{}
+	out := &v1.ListFavoriteManagersResponse{PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}
 	for _, u := range users {
 		out.Users = append(out.Users, toProtoUserRef(u))
 	}

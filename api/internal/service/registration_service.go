@@ -35,10 +35,13 @@ type SaveMyRegistrationInput struct {
 type RegistrationView struct {
 	Registration *event.Registration
 	Event        *event.Event
-	Subtotal     int64
-	Summary      payment.Summary
-	CanModify    bool
-	CanCancel    bool
+	// EventStatus is the event's status at the service's clock, archived
+	// included (RG-15).
+	EventStatus lifecycle.Status
+	Subtotal    int64
+	Summary     payment.Summary
+	CanModify   bool
+	CanCancel   bool
 }
 
 // ItemName returns the name of the event item, or "".
@@ -54,14 +57,23 @@ func (v *RegistrationView) ItemName(eventItemID string) string {
 // modifiable is RG-08's change condition: effectively open and letting
 // registrants change.
 func (s *EventService) modifiable(ev *event.Event) bool {
-	return ev.EffectiveStatus(s.now()) == lifecycle.Open && ev.AllowModification
+	return modifiableAt(ev, ev.EffectiveStatus(s.now()))
 }
 
+// modifiableAt is modifiable for the effective status already read.
+func modifiableAt(ev *event.Event, status lifecycle.Status) bool {
+	return status == lifecycle.Open && ev.AllowModification
+}
+
+// registrationView reads the clock once: the status the view carries and
+// what a registrant may do are the same moment's (RG-15).
 func (s *EventService) registrationView(ev *event.Event, r *event.Registration) *RegistrationView {
-	canModify := s.modifiable(ev)
+	status := ev.EffectiveStatus(s.now())
+	canModify := modifiableAt(ev, status)
 	return &RegistrationView{
 		Registration: r,
 		Event:        ev,
+		EventStatus:  status,
 		Subtotal:     r.Subtotal(),
 		Summary:      r.Summary(),
 		CanModify:    canModify,

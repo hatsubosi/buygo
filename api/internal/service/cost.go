@@ -40,22 +40,23 @@ func managerCaller(ctx context.Context) (caller, error) {
 
 // ListCosts lists the group buy's costs, each with its confirmed shares
 // (A-9). Managers only (CO-09).
-func (s *GroupBuyService) ListCosts(ctx context.Context, groupBuyID string) ([]*CostView, error) {
+func (s *GroupBuyService) ListCosts(ctx context.Context, groupBuyID string, limit, offset int) ([]*CostView, int, error) {
 	c, err := managerCaller(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	gb, costs, err := s.repo.ListCosts(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) error {
+	limit, offset = pageBounds(limit, offset)
+	gb, costs, total, err := s.repo.ListCosts(ctx, groupBuyID, limit, offset, func(gb *groupbuy.GroupBuy) error {
 		return checkFulfillmentRead(c, gb)
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]*CostView, len(costs))
 	for i, cost := range costs {
 		out[i] = costView(gb, cost)
 	}
-	return out, nil
+	return out, total, nil
 }
 
 // AddCost records a cost (A-9, CO-01, CO-06). Any status of the group buy

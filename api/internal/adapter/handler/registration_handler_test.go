@@ -3,11 +3,13 @@ package handler
 import (
 	"context"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
@@ -100,5 +102,30 @@ func TestEventHandler_MyRegistration(t *testing.T) {
 	cancelled, err := save()
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || cancelled != nil {
 		t.Fatalf("an empty first registration = %v, %v", cancelled, err)
+	}
+}
+
+// RG-15: both event fields reach the proto; no deadline stays unset.
+func TestRule_RG15_RegistrationCarriesEventStatus_Converter(t *testing.T) {
+	deadline := handlerT0.Add(time.Hour)
+	view := func(status lifecycle.Status, d *time.Time) *service.RegistrationView {
+		return &service.RegistrationView{
+			Event:        &event.Event{Title: "x", RegistrationDeadline: d},
+			Registration: &event.Registration{ID: "r", UserID: "u"},
+			EventStatus:  status,
+		}
+	}
+	for status, want := range map[lifecycle.Status]v1.LifecycleStatus{
+		lifecycle.Open:     v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN,
+		lifecycle.Closed:   v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED,
+		lifecycle.Archived: v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED,
+	} {
+		got := toProtoRegistration(view(status, &deadline), forRegistrant)
+		if got.EventStatus != want || !got.EventRegistrationDeadline.AsTime().Equal(deadline) {
+			t.Errorf("status %v: got %v, deadline %v", status, got.EventStatus, got.EventRegistrationDeadline)
+		}
+	}
+	if got := toProtoRegistration(view(lifecycle.Open, nil), forRegistrant); got.EventRegistrationDeadline != nil {
+		t.Errorf("no deadline: got %v", got.EventRegistrationDeadline)
 	}
 }

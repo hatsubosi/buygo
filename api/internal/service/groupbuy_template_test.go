@@ -57,10 +57,10 @@ func TestRule_PR09_ApplyingTemplateCopiesValues(t *testing.T) {
 	require.NoError(t, err)
 
 	// The organizer reads the templates and copies the values.
-	rates, err := svc.ListRateRoundingTemplates(org)
+	rates, _, err := svc.ListRateRoundingTemplates(org, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, rates, 1)
-	specTemplates, err := svc.ListSpecTemplates(org)
+	specTemplates, _, err := svc.ListSpecTemplates(org, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, specTemplates, 1)
 
@@ -131,8 +131,8 @@ func TestRule_PR10_TemplatesWritableBySysadminOnly(t *testing.T) {
 	require.NoError(t, err)
 
 	reads := map[string]func(context.Context) error{
-		"ListRateRoundingTemplates": func(c context.Context) error { _, err := svc.ListRateRoundingTemplates(c); return err },
-		"ListSpecTemplates":         func(c context.Context) error { _, err := svc.ListSpecTemplates(c); return err },
+		"ListRateRoundingTemplates": func(c context.Context) error { _, _, err := svc.ListRateRoundingTemplates(c, 50, 0); return err },
+		"ListSpecTemplates":         func(c context.Context) error { _, _, err := svc.ListSpecTemplates(c, 50, 0); return err },
 	}
 	writes := map[string]func(context.Context) error{
 		"CreateRateRoundingTemplate": func(c context.Context) error {
@@ -170,11 +170,11 @@ func TestRule_PR10_TemplatesWritableBySysadminOnly(t *testing.T) {
 	}
 
 	// Nothing the refused calls tried reached the tables.
-	rates, err := svc.ListRateRoundingTemplates(admin)
+	rates, _, err := svc.ListRateRoundingTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, rates, 1)
 	assert.Equal(t, "日圓", rates[0].Name)
-	specs, err := svc.ListSpecTemplates(admin)
+	specs, _, err := svc.ListSpecTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	assert.Len(t, specs, 1)
 
@@ -193,7 +193,7 @@ func TestRateRoundingTemplate_CRUD(t *testing.T) {
 	db, svc := newTemplateSvc(t)
 	admin := fixtures.AuthContext(fixtures.User(t, db, "admin", user.RoleSysAdmin))
 
-	empty, err := svc.ListRateRoundingTemplates(admin)
+	empty, _, err := svc.ListRateRoundingTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	assert.Empty(t, empty)
 
@@ -208,7 +208,7 @@ func TestRateRoundingTemplate_CRUD(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	list, err := svc.ListRateRoundingTemplates(admin)
+	list, _, err := svc.ListRateRoundingTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 2)
 	assert.Equal(t, []string{first.ID, second.ID}, []string{list[0].ID, list[1].ID}, "oldest first")
@@ -221,7 +221,7 @@ func TestRateRoundingTemplate_CRUD(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, first.ID, updated.ID)
 	assert.Equal(t, "新日圓", updated.Name)
-	list, err = svc.ListRateRoundingTemplates(admin)
+	list, _, err = svc.ListRateRoundingTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	assert.Equal(t, "TWD", list[0].SourceCurrency)
 	assert.Equal(t, groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 4}, list[0].Rounding)
@@ -234,7 +234,7 @@ func TestRateRoundingTemplate_CRUD(t *testing.T) {
 	assert.ErrorIs(t, svc.DeleteRateRoundingTemplate(admin, missing), service.ErrNotFound)
 
 	require.NoError(t, svc.DeleteRateRoundingTemplate(admin, first.ID))
-	list, err = svc.ListRateRoundingTemplates(admin)
+	list, _, err = svc.ListRateRoundingTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	assert.Equal(t, second.ID, list[0].ID)
@@ -250,7 +250,7 @@ func TestSpecTemplate_CRUD(t *testing.T) {
 	second, err := svc.CreateSpecTemplate(admin, service.SpecTemplateInput{Name: "鞋", SpecNames: []string{"39", "40"}})
 	require.NoError(t, err)
 
-	list, err := svc.ListSpecTemplates(admin)
+	list, _, err := svc.ListSpecTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 2)
 	assert.Equal(t, []string{first.ID, second.ID}, []string{list[0].ID, list[1].ID}, "oldest first")
@@ -259,7 +259,7 @@ func TestSpecTemplate_CRUD(t *testing.T) {
 	updated, err := svc.UpdateSpecTemplate(admin, first.ID, service.SpecTemplateInput{Name: "褲", SpecNames: []string{"XL", "XS"}})
 	require.NoError(t, err)
 	assert.Equal(t, "褲", updated.Name)
-	list, err = svc.ListSpecTemplates(admin)
+	list, _, err = svc.ListSpecTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"XL", "XS"}, list[0].SpecNames)
 	assert.True(t, list[0].CreatedAt.Equal(first.CreatedAt))
@@ -270,7 +270,7 @@ func TestSpecTemplate_CRUD(t *testing.T) {
 	assert.ErrorIs(t, svc.DeleteSpecTemplate(admin, missing), service.ErrNotFound)
 
 	require.NoError(t, svc.DeleteSpecTemplate(admin, second.ID))
-	list, err = svc.ListSpecTemplates(admin)
+	list, _, err = svc.ListSpecTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 }
@@ -333,7 +333,7 @@ func TestRateRoundingTemplate_Validation(t *testing.T) {
 		assert.NoError(t, err)
 	}
 
-	list, err := svc.ListRateRoundingTemplates(admin)
+	list, _, err := svc.ListRateRoundingTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	assert.Equal(t, "日圓", list[0].Name, "no refused update changed the existing template")
 	assert.Equal(t, "0.23", list[0].ExchangeRate.String())
@@ -380,7 +380,7 @@ func TestSpecTemplate_Validation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"S", "M"}, trimmed.SpecNames)
 
-	list, err := svc.ListSpecTemplates(admin)
+	list, _, err := svc.ListSpecTemplates(admin, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 3, "no refused call wrote a row")
 	assert.Equal(t, []string{"S", "M", "L"}, list[0].SpecNames)

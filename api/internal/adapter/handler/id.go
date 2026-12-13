@@ -36,12 +36,3 @@ func checkIDs(ids []string) error {
 	}
 	return nil
 }
-
-// checkOptionalID is checkID for a field where empty has a meaning (a new
-// row, or nothing chosen): empty passes, anything else must be a uuid.
-func checkOptionalID(id string) error {
-	if id == "" {
-		return nil
-	}
-	return checkID(id)
-}

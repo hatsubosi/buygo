@@ -91,10 +91,15 @@ func lockEvent(tx *gorm.DB, id string) (*event.Event, error) {
 }
 
 func (r *EventRepository) loadInOrder(ctx context.Context, ids []string) ([]*event.Event, error) {
+	return loadEventsInOrder(r.db.WithContext(ctx), ids)
+}
+
+// loadEventsInOrder loads the events with these IDs in the order given, on db
+// (a transaction when the caller needs one snapshot).
+func loadEventsInOrder(db *gorm.DB, ids []string) ([]*event.Event, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	db := r.db.WithContext(ctx)
 	var models []*model.Event
 	if err := withEventDetails(db).Where("id IN ?", ids).Find(&models).Error; err != nil {
 		return nil, err

@@ -306,30 +306,37 @@ func (r *EventRepository) GetUserRegistration(ctx context.Context, eventID, user
 	return reg, ev, err
 }
 
+// ListUserRegistrations reads one page of the user's registrations, newest
+// first, with their events and the total, from one snapshot: an event deleted
+// meanwhile cannot leave a registration without its event.
 func (r *EventRepository) ListUserRegistrations(ctx context.Context, userID string, limit, offset int) ([]*event.Registration, map[string]*event.Event, int, error) {
-	db := r.db.WithContext(ctx)
+	var regs []*event.Registration
+	var events map[string]*event.Event
 	var total int64
-	if err := db.Model(&model.Registration{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
-		return nil, nil, 0, err
-	}
-	var models []*model.Registration
-	if err := withRegistrationDetails(db).Where("user_id = ?", userID).
-		Order("created_at DESC, id").Limit(limit).Offset(offset).Find(&models).Error; err != nil {
-		return nil, nil, 0, err
-	}
-	eventIDs := make([]string, 0, len(models))
-	for _, m := range models {
-		eventIDs = append(eventIDs, m.EventID)
-	}
-	evs, err := r.loadInOrder(ctx, slices.Compact(slices.Sorted(slices.Values(eventIDs))))
-	if err != nil {
-		return nil, nil, 0, err
-	}
-	events := make(map[string]*event.Event, len(evs))
-	for _, ev := range evs {
-		events[ev.ID] = ev
-	}
-	regs, err := registrationsOf(db, models, events)
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.Registration{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
+			return err
+		}
+		var models []*model.Registration
+		if err := withRegistrationDetails(tx).Where("user_id = ?", userID).
+			Order("created_at DESC, id").Limit(limit).Offset(offset).Find(&models).Error; err != nil {
+			return err
+		}
+		eventIDs := make([]string, 0, len(models))
+		for _, m := range models {
+			eventIDs = append(eventIDs, m.EventID)
+		}
+		evs, err := loadEventsInOrder(tx, slices.Compact(slices.Sorted(slices.Values(eventIDs))))
+		if err != nil {
+			return err
+		}
+		events = make(map[string]*event.Event, len(evs))
+		for _, ev := range evs {
+			events[ev.ID] = ev
+		}
+		regs, err = registrationsOf(tx, models, events)
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, nil, 0, err
 	}

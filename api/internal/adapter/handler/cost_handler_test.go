@@ -98,6 +98,28 @@ func TestGroupBuyHandler_Costs(t *testing.T) {
 	assert.Equal(t, int64(300), list.Msg.Costs[0].ConfirmedSharesTotal)
 	require.Len(t, list.Msg.Costs[0].ConfirmedShares, 1)
 
+	// Paged, each row still carries its own confirmed shares, and the total
+	// counts every cost (PG-01).
+	_, err = h.AddCost(orgCtx, connect.NewRequest(&v1.AddCostRequest{GroupBuyId: gbID, Cost: &v1.CostInput{
+		Kind: v1.CostKind_COST_KIND_OTHER, Name: "別的", Amount: "50", Currency: "TWD",
+	}}))
+	require.NoError(t, err)
+	seenConfirmed := 0
+	for offset := int32(0); offset < 2; offset++ {
+		page, err := h.ListCosts(orgCtx, connect.NewRequest(&v1.ListCostsRequest{GroupBuyId: gbID, Page: &v1.Page{Limit: 1, Offset: offset}}))
+		require.NoError(t, err)
+		require.Len(t, page.Msg.Costs, 1)
+		assert.Equal(t, int32(2), page.Msg.PageInfo.Total)
+		if got := page.Msg.Costs[0]; got.Id == c.Id {
+			seenConfirmed++
+			assert.Equal(t, int64(300), got.ConfirmedSharesTotal)
+			assert.Len(t, got.ConfirmedShares, 1)
+		} else {
+			assert.Empty(t, got.ConfirmedShares)
+		}
+	}
+	assert.Equal(t, 1, seenConfirmed)
+
 	// The member's order shows the share and owes it.
 	mine, err := h.GetMyGroupBuyOrder(fixtures.AuthContext(member), connect.NewRequest(&v1.GetMyGroupBuyOrderRequest{GroupBuyId: gbID}))
 	require.NoError(t, err)

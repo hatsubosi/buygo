@@ -410,6 +410,11 @@ message Registration {
   // GetMyRegistrations and the three ...MyRegistrationPayment RPCs); empty in every
   // manager-side response, even when the caller is the registrant.
   string checkin_code = 15;
+  // The event's status after applying the registration deadline, archived included, so a list
+  // of registrations needs no second lookup.
+  LifecycleStatus event_status = 16;
+  // The event's registration deadline. Unset means none.
+  google.protobuf.Timestamp event_registration_deadline = 17;
 }
 
 message RegistrationItemInput {

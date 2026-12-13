@@ -425,8 +425,8 @@ whoever the visibility includes; unset for everyone else and in list responses.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| limit | [int32](#int32) |  | Maximum number of rows to return. 0 means the server default (50). Capped at 200. |
-| offset | [int32](#int32) |  |  |
+| limit | [int32](#int32) |  | Maximum number of rows to return. 0 means the server default (50). Capped at 200. A negative limit is rejected with InvalidArgument. |
+| offset | [int32](#int32) |  | Rows to skip. A negative offset is rejected with InvalidArgument. |
 
 
 
@@ -1405,6 +1405,8 @@ With several rules the largest applicable discount wins.
 | can_modify | [bool](#bool) |  | Hints for the member screen. Exact conditions: algorithms A-18. The event is effectively open and allows registrants to modify. |
 | can_cancel | [bool](#bool) |  | can_modify, no payment record is confirmed and no seat has arrived. |
 | checkin_code | [string](#string) |  | Check-in code for the QR the registrant shows at the door. Filled only by the RPCs that only the registrant can call (SaveMyRegistration, GetMyEventRegistration, GetMyRegistrations and the three ...MyRegistrationPayment RPCs); empty in every manager-side response, even when the caller is the registrant. |
+| event_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | The event&#39;s status after applying the registration deadline, archived included, so a list of registrations needs no second lookup. |
+| event_registration_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The event&#39;s registration deadline. Unset means none. |
 
 
 
@@ -2964,6 +2966,7 @@ Settings a creator or manager can edit. Used by create and update.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | group_buy_id | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
 
 
 
@@ -2978,7 +2981,8 @@ Settings a creator or manager can edit. Used by create and update.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| costs | [Cost](#buygo-v1-Cost) | repeated |  |
+| costs | [Cost](#buygo-v1-Cost) | repeated | Oldest first, then by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -3105,6 +3109,11 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
 
 
 
@@ -3117,7 +3126,8 @@ Settings a creator or manager can edit. Used by create and update.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| templates | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) | repeated |  |
+| templates | [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate) | repeated | Oldest first, then by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -3128,6 +3138,11 @@ Settings a creator or manager can edit. Used by create and update.
 
 ### ListSpecTemplatesRequest
 
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
 
 
 
@@ -3142,7 +3157,8 @@ Settings a creator or manager can edit. Used by create and update.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| templates | [SpecTemplate](#buygo-v1-SpecTemplate) | repeated |  |
+| templates | [SpecTemplate](#buygo-v1-SpecTemplate) | repeated | Oldest first, then by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -4795,6 +4811,11 @@ A user as seen by a sysadmin.
 
 
 
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
 
 
 
@@ -4807,7 +4828,8 @@ A user as seen by a sysadmin.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| tokens | [AccessToken](#buygo-v1-AccessToken) | repeated |  |
+| tokens | [AccessToken](#buygo-v1-AccessToken) | repeated | Newest first, then by id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -4852,6 +4874,11 @@ A user as seen by a sysadmin.
 
 
 
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
 
 
 
@@ -4865,6 +4892,7 @@ A user as seen by a sysadmin.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | users | [UserRef](#buygo-v1-UserRef) | repeated | Ordered by display name, then by user id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 

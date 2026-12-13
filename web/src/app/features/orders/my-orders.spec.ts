@@ -167,7 +167,7 @@ describe('orderCards', () => {
       expect(cards[1].groupBuyTag).toEqual({ label: '開放中 · 還有 15 天', tone: 'selected' });
     });
     it('turns amber in the last 24 hours', () => {
-      expect(tagOf(LifecycleStatus.OPEN, +NOW + 5 * 60 * 60 * 1000)?.tone).toBe('warn');
+      expect(tagOf(LifecycleStatus.OPEN, +NOW + 5 * 60 * 60 * 1000).tone).toBe('warn');
     });
     it('says plain 開放中 with no deadline', () => {
       expect(cards[3].groupBuyTag).toEqual({ label: '開放中', tone: 'selected' });

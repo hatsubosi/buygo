@@ -1,4 +1,4 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 
 import {
   ContactPlatform,
@@ -187,17 +187,32 @@ export function discountHint(rules: readonly EventDiscount[], e: Estimate): stri
 
 /** The status tag under the title: 開放中 · 還有 33 天, 已截止, 草稿, 已封存. */
 export function statusTag(ev: Event, now: Date): Tag {
-  if (isOpen(ev, now)) {
-    const ts = ev.settings?.registrationDeadline;
-    const left = ts ? timeLeft(timestampDate(ts), now) : undefined;
+  return statusTagAt(ev.effectiveStatus, ev.settings?.registrationDeadline, now);
+}
+
+/**
+ * statusTag from the event's status and registration deadline alone, which is
+ * what a registration carries (RG-15). Not home.ts's statusTagAt: that one
+ * has no draft or archived tag.
+ */
+export function statusTagAt(
+  status: LifecycleStatus,
+  deadline: Timestamp | undefined,
+  now: Date,
+): Tag {
+  if (
+    status === LifecycleStatus.OPEN &&
+    (!deadline || now.getTime() < timestampDate(deadline).getTime())
+  ) {
+    const left = deadline ? timeLeft(timestampDate(deadline), now) : undefined;
     return {
       label: left ? `開放中 · ${left.text}` : '開放中',
       tone: left?.closing ? 'warn' : 'selected',
     };
   }
   const tone: UiTagTone = 'neutral';
-  if (ev.effectiveStatus === LifecycleStatus.DRAFT) return { label: '草稿', tone };
-  if (ev.effectiveStatus === LifecycleStatus.ARCHIVED) return { label: '已封存', tone };
+  if (status === LifecycleStatus.DRAFT) return { label: '草稿', tone };
+  if (status === LifecycleStatus.ARCHIVED) return { label: '已封存', tone };
   return { label: '已截止', tone: 'sunken' };
 }
 

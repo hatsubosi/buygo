@@ -23,7 +23,10 @@ func (h *EventHandler) ListEventRegistrations(ctx context.Context, req *connect.
 			return nil, err
 		}
 	}
-	limit, offset := pageOf(m.Page)
+	limit, offset, err := pageOf(m.Page)
+	if err != nil {
+		return nil, err
+	}
 	list, err := h.svc.ListEventRegistrations(ctx, service.ListRegistrationsInput{
 		EventID: strings.ToLower(m.EventId), EventItemID: strings.ToLower(m.EventItemId), Query: m.Query,
 		NotFullyPaidOnly: m.NotFullyPaidOnly, NotFullyAttendedOnly: m.NotFullyAttendedOnly,

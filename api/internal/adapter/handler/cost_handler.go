@@ -79,11 +79,15 @@ func (h *GroupBuyHandler) ListCosts(ctx context.Context, req *connect.Request[v1
 	if err := checkID(req.Msg.GroupBuyId); err != nil {
 		return nil, err
 	}
-	costs, err := h.svc.ListCosts(ctx, strings.ToLower(req.Msg.GroupBuyId))
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	costs, total, err := h.svc.ListCosts(ctx, strings.ToLower(req.Msg.GroupBuyId), limit, offset)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	out := &v1.ListCostsResponse{Costs: make([]*v1.Cost, 0, len(costs))}
+	out := &v1.ListCostsResponse{Costs: make([]*v1.Cost, 0, len(costs)), PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}
 	for _, c := range costs {
 		out.Costs = append(out.Costs, toProtoCost(c))
 	}

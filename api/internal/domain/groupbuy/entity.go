@@ -488,10 +488,11 @@ type Repository interface {
 	// Aborted with CONFLICT. It returns the order as stored and the group buy.
 	WriteOrderAdjustment(ctx context.Context, orderID, adjustmentID string, change func(gb *GroupBuy, o *Order) (*AdjustmentWrite, error)) (*Order, *GroupBuy, error)
 
-	// ListCosts reads the group buy and its costs, oldest first, each with
-	// its confirmed shares (ordered by member name, then order ID), from one
-	// snapshot; check runs on the group buy before the costs are read.
-	ListCosts(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*GroupBuy, []*Cost, error)
+	// ListCosts reads the group buy and one page of its costs, oldest first,
+	// then by ID, each with its confirmed shares (ordered by member name, then
+	// order ID), and the total number of costs, from one snapshot; check runs
+	// on the group buy before the costs are read.
+	ListCosts(ctx context.Context, groupBuyID string, limit, offset int, check func(gb *GroupBuy) error) (*GroupBuy, []*Cost, int, error)
 	// CostShareBasis reads, from one snapshot, the group buy costID belongs
 	// to (domainerr.ErrNotFound if none), the cost, and every order of the
 	// group buy as a split sees it, from one query (A-9); check runs on the
@@ -647,13 +648,14 @@ type Repository interface {
 	// does not exist.
 	DeleteProduct(ctx context.Context, productID string, check func(tx ProductTx, gb *GroupBuy, current *Product) error) error
 
-	// Templates (PR-09, PR-10). Lists are oldest first. Update and Delete
-	// give domainerr.ErrNotFound when the template does not exist.
-	ListRateRoundingTemplates(ctx context.Context) ([]*RateRoundingTemplate, error)
+	// Templates (PR-09, PR-10). Lists are oldest first, then by ID, one page
+	// with the total (PG-01). Update and Delete give domainerr.ErrNotFound
+	// when the template does not exist.
+	ListRateRoundingTemplates(ctx context.Context, limit, offset int) ([]*RateRoundingTemplate, int, error)
 	CreateRateRoundingTemplate(ctx context.Context, t *RateRoundingTemplate) error
 	UpdateRateRoundingTemplate(ctx context.Context, t *RateRoundingTemplate) error
 	DeleteRateRoundingTemplate(ctx context.Context, id string) error
-	ListSpecTemplates(ctx context.Context) ([]*SpecTemplate, error)
+	ListSpecTemplates(ctx context.Context, limit, offset int) ([]*SpecTemplate, int, error)
 	CreateSpecTemplate(ctx context.Context, t *SpecTemplate) error
 	UpdateSpecTemplate(ctx context.Context, t *SpecTemplate) error
 	DeleteSpecTemplate(ctx context.Context, id string) error

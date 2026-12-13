@@ -39,6 +39,11 @@ func toProtoRegistration(v *service.RegistrationView, to registrationAudience) *
 		CreatedAt:  timestamppb.New(r.CreatedAt),
 		CanModify:  v.CanModify,
 		CanCancel:  v.CanCancel,
+
+		EventStatus: toProtoLifecycleStatus(v.EventStatus),
+	}
+	if d := v.Event.RegistrationDeadline; d != nil {
+		out.EventRegistrationDeadline = timestamppb.New(*d)
 	}
 	if to == forRegistrant {
 		out.CheckinCode = r.CheckinCode
@@ -104,7 +109,10 @@ func (h *EventHandler) GetMyEventRegistration(ctx context.Context, req *connect.
 }
 
 func (h *EventHandler) GetMyRegistrations(ctx context.Context, req *connect.Request[v1.GetMyRegistrationsRequest]) (*connect.Response[v1.GetMyRegistrationsResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.GetMyRegistrations(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)

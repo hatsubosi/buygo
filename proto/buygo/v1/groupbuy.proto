@@ -1165,10 +1165,13 @@ message CostInput {
 
 message ListCostsRequest {
   string group_buy_id = 1;
+  Page page = 2;
 }
 
 message ListCostsResponse {
+  // Oldest first, then by id.
   repeated Cost costs = 1;
+  PageInfo page_info = 2;
 }
 
 message AddCostRequest {
@@ -1290,10 +1293,14 @@ message RateRoundingTemplate {
   Rounding rounding = 5;
 }
 
-message ListRateRoundingTemplatesRequest {}
+message ListRateRoundingTemplatesRequest {
+  Page page = 1;
+}
 
 message ListRateRoundingTemplatesResponse {
+  // Oldest first, then by id.
   repeated RateRoundingTemplate templates = 1;
+  PageInfo page_info = 2;
 }
 
 message CreateRateRoundingTemplateRequest {
@@ -1324,10 +1331,14 @@ message SpecTemplate {
   repeated string spec_names = 3;
 }
 
-message ListSpecTemplatesRequest {}
+message ListSpecTemplatesRequest {
+  Page page = 1;
+}
 
 message ListSpecTemplatesResponse {
+  // Oldest first, then by id.
   repeated SpecTemplate templates = 1;
+  PageInfo page_info = 2;
 }
 
 message CreateSpecTemplateRequest {

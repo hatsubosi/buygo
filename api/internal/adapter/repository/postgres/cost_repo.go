@@ -15,9 +15,10 @@ import (
 )
 
 // ListCosts lists a group buy's costs; see groupbuy.Repository.
-func (r *GroupBuyRepository) ListCosts(ctx context.Context, groupBuyID string, check func(gb *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, []*groupbuy.Cost, error) {
+func (r *GroupBuyRepository) ListCosts(ctx context.Context, groupBuyID string, limit, offset int, check func(gb *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, []*groupbuy.Cost, int, error) {
 	var gb *groupbuy.GroupBuy
 	var costs []*groupbuy.Cost
+	var total int64
 	err := r.snapshot(ctx, func(tx *gorm.DB) error {
 		var err error
 		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
@@ -27,7 +28,11 @@ func (r *GroupBuyRepository) ListCosts(ctx context.Context, groupBuyID string, c
 			return err
 		}
 		var models []*model.GroupBuyCost
-		if err := tx.Where("group_buy_id = ?", groupBuyID).Order("created_at, id").Find(&models).Error; err != nil {
+		if err := tx.Model(&model.GroupBuyCost{}).Where("group_buy_id = ?", groupBuyID).Count(&total).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("group_buy_id = ?", groupBuyID).Order("created_at, id").
+			Limit(limit).Offset(offset).Find(&models).Error; err != nil {
 			return err
 		}
 		for _, m := range models {
@@ -36,9 +41,9 @@ func (r *GroupBuyRepository) ListCosts(ctx context.Context, groupBuyID string, c
 		return withConfirmedShares(tx, costs...)
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
-	return gb, costs, nil
+	return gb, costs, int(total), nil
 }
 
 // withConfirmedShares loads the cost_shares rows of the costs, each with

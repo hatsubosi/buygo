@@ -51,18 +51,6 @@ func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 	return r.db.WithContext(ctx).Save(m).Error
 }
 
-func (r *UserRepository) List(ctx context.Context, limit, offset int) ([]*user.User, error) {
-	var models []*model.User
-	if err := r.db.WithContext(ctx).Limit(limit).Offset(offset).Find(&models).Error; err != nil {
-		return nil, err
-	}
-	var res []*user.User
-	for _, m := range models {
-		res = append(res, m.ToDomain())
-	}
-	return res, nil
-}
-
 func (r *UserRepository) Suspend(ctx context.Context, id string, at time.Time) error {
 	return r.setSuspendedAt(ctx, id, &at)
 }

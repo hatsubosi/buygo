@@ -42,7 +42,3 @@ func canManage(role user.Role, userID string, entity ManagerChecker) bool {
 	}
 	return entity.IsManager(userID)
 }
-
-func isSysAdmin(role user.Role) bool {
-	return role == user.RoleSysAdmin
-}

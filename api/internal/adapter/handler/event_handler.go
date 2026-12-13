@@ -56,7 +56,10 @@ func (h *EventHandler) eventsOf(views []*service.EventView) []*v1.Event {
 }
 
 func (h *EventHandler) ListEvents(ctx context.Context, req *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.ListEvents(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
@@ -65,7 +68,10 @@ func (h *EventHandler) ListEvents(ctx context.Context, req *connect.Request[v1.L
 }
 
 func (h *EventHandler) ListManagerEvents(ctx context.Context, req *connect.Request[v1.ListManagerEventsRequest]) (*connect.Response[v1.ListManagerEventsResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.ListManagerEvents(ctx, req.Msg.IncludeArchived, limit, offset)
 	if err != nil {
 		return nil, mapError(err)
@@ -83,7 +89,10 @@ func (h *EventHandler) ListManagerEvents(ctx context.Context, req *connect.Reque
 }
 
 func (h *EventHandler) ListAllEvents(ctx context.Context, req *connect.Request[v1.ListAllEventsRequest]) (*connect.Response[v1.ListAllEventsResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.ListAllEvents(ctx, req.Msg.Query, limit, offset)
 	if err != nil {
 		return nil, mapError(err)

@@ -57,7 +57,6 @@ type Repository interface {
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	Create(ctx context.Context, user *User) error
 	Update(ctx context.Context, user *User) error
-	List(ctx context.Context, limit, offset int) ([]*User, error)
 	// Suspend marks the user suspended at the given time.
 	Suspend(ctx context.Context, id string, at time.Time) error
 	// Unsuspend clears the suspension.

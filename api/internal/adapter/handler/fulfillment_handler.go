@@ -166,7 +166,10 @@ func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.R
 	if err := checkID(m.GroupBuyId); err != nil {
 		return nil, err
 	}
-	limit, offset := pageOf(m.Page)
+	limit, offset, err := pageOf(m.Page)
+	if err != nil {
+		return nil, err
+	}
 	got, err := h.svc.ListGroupBuyOrders(ctx, service.ListOrdersInput{
 		GroupBuyID: strings.ToLower(m.GroupBuyId), Filter: groupbuy.OrderFilter(m.Filter),
 		Query: m.Query, Limit: limit, Offset: offset,

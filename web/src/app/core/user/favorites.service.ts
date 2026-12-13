@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { createClient } from '@connectrpc/connect';
 import type { UserRef } from '../api/gen/buygo/v1/common_pb';
 import { UserService } from '../api/gen/buygo/v1/user_pb';
+import { readAllPages } from '../api/read-all-pages';
 import { TransportToken } from '../providers/transport.token';
 
 /**
@@ -15,7 +16,10 @@ export class FavoritesService {
 
   /** Ordered by display name, then by user ID. */
   async list(): Promise<UserRef[]> {
-    return (await this.client.listFavoriteManagers({})).users;
+    return readAllPages(async (page) => {
+      const res = await this.client.listFavoriteManagers({ page });
+      return { rows: res.users, total: res.pageInfo?.total };
+    });
   }
 
   /** Adding twice is not an error; the user must be a manager of something I created. */

@@ -189,3 +189,20 @@ func TestEventRepository(t *testing.T) {
 		assert.True(t, manages)
 	})
 }
+
+// An event stores the CreatedAt it is given and reads it back; lists order by it.
+func TestEventRepository_PersistsCreatedAt(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewEventRepository(db)
+	creator := testid.ID("ev-creator-created")
+	seedUser(t, db, creator, "Creator", "created@example.com")
+	created := evT0.Add(-36 * time.Hour)
+	ev := seedEvent(t, repo, "created", creator, lifecycle.Open, created)
+
+	got, err := repo.GetByID(context.Background(), ev.ID)
+	require.NoError(t, err)
+	require.True(t, got.CreatedAt.Equal(created), "read back %v, stored %v", got.CreatedAt, created)
+	var stored time.Time
+	require.NoError(t, db.Raw(`SELECT created_at FROM events WHERE id = ?`, ev.ID).Scan(&stored).Error)
+	require.True(t, stored.Equal(created), "column %v", stored)
+}

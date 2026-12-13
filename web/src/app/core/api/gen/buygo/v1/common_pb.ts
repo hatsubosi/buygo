@@ -20,12 +20,15 @@ export const file_buygo_v1_common: GenFile = /*@__PURE__*/
 export type Page = Message<"buygo.v1.Page"> & {
   /**
    * Maximum number of rows to return. 0 means the server default (50). Capped at 200.
+   * A negative limit is rejected with InvalidArgument.
    *
    * @generated from field: int32 limit = 1;
    */
   limit: number;
 
   /**
+   * Rows to skip. A negative offset is rejected with InvalidArgument.
+   *
    * @generated from field: int32 offset = 2;
    */
   offset: number;

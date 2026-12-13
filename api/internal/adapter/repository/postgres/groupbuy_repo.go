@@ -37,7 +37,7 @@ func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) 
 			for _, id := range gb.ManagerIDs {
 				managers = append(managers, &model.User{ID: id})
 			}
-			if err := tx.Model(m).Omit("Managers.*").Association("Managers").Replace(managers); err != nil {
+			if err := tx.Model(m).Omit("Managers.*").Association("Managers").Append(managers); err != nil {
 				return err
 			}
 		}

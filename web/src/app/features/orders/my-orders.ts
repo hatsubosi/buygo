@@ -86,8 +86,8 @@ export interface OrderCard {
   /** /g/:id/order */
   link: string;
   title: string;
-  /** Always set for an order; null for a registration whose event is not listed. */
-  groupBuyTag: Tag | null;
+  /** The group buy's or event's status, always set (OR-19, RG-15). */
+  groupBuyTag: Tag;
   meta: string;
   payTag: Tag | null;
   amount: string;

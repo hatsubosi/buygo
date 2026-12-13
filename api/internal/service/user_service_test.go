@@ -102,7 +102,7 @@ func TestRule_TK01_TokenPlaintextReturnedOnce(t *testing.T) {
 	require.NoError(t, e.db.Raw(`SELECT token_hash FROM access_tokens WHERE id = ?`, tok.ID).Scan(&row).Error)
 	assert.Equal(t, auth.HashSecret(plaintext), row.TokenHash, "only the hash is stored")
 
-	list, err := e.svc.ListAccessTokens(ctx)
+	list, _, err := e.svc.ListAccessTokens(ctx, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	assert.Equal(t, tok.ID, list[0].ID)
@@ -182,7 +182,7 @@ func TestRule_TK05_TokenCannotMintTokensOrAdminister(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, ids, 2, "nothing was unlinked")
 
-	toks, err := e.tokens.ListByUser(context.Background(), u.ID)
+	toks, _, err := e.tokens.ListByUser(context.Background(), u.ID, 50, 0)
 	require.NoError(t, err)
 	assert.Empty(t, toks, "nothing was minted")
 }
@@ -321,7 +321,7 @@ func TestRevokeAccessToken_OwnOnly(t *testing.T) {
 	_, _, err = e.svc.CreateAccessToken(fixtures.AuthContext(b), "b", expires)
 	require.NoError(t, err)
 
-	listB, err := e.svc.ListAccessTokens(fixtures.AuthContext(b))
+	listB, _, err := e.svc.ListAccessTokens(fixtures.AuthContext(b), 50, 0)
 	require.NoError(t, err)
 	require.Len(t, listB, 1)
 	assert.Equal(t, "b", listB[0].Name, "only your own tokens are listed")
@@ -333,13 +333,13 @@ func TestRevokeAccessToken_OwnOnly(t *testing.T) {
 
 	e.clk.Advance(time.Minute)
 	require.NoError(t, e.svc.RevokeAccessToken(fixtures.AuthContext(a), tokA.ID))
-	listA, err := e.svc.ListAccessTokens(fixtures.AuthContext(a))
+	listA, _, err := e.svc.ListAccessTokens(fixtures.AuthContext(a), 50, 0)
 	require.NoError(t, err)
 	require.Len(t, listA, 1)
 	require.NotNil(t, listA[0].RevokedAt)
 	assert.True(t, listA[0].RevokedAt.Equal(userT0.Add(time.Minute)), "revoked_at comes from the injected clock")
 
-	_, err = e.svc.ListAccessTokens(context.Background())
+	_, _, err = e.svc.ListAccessTokens(context.Background(), 50, 0)
 	require.ErrorIs(t, err, service.ErrUnauthorized)
 	require.ErrorIs(t, e.svc.RevokeAccessToken(context.Background(), tokA.ID), service.ErrUnauthorized)
 }

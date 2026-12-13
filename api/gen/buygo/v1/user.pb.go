@@ -815,6 +815,7 @@ func (x *CreateAccessTokenResponse) GetPlaintext() string {
 
 type ListAccessTokensRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -849,9 +850,18 @@ func (*ListAccessTokensRequest) Descriptor() ([]byte, []int) {
 	return file_buygo_v1_user_proto_rawDescGZIP(), []int{10}
 }
 
+func (x *ListAccessTokensRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type ListAccessTokensResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tokens        []*AccessToken         `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first, then by id.
+	Tokens        []*AccessToken `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty"`
+	PageInfo      *PageInfo      `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -889,6 +899,13 @@ func (*ListAccessTokensResponse) Descriptor() ([]byte, []int) {
 func (x *ListAccessTokensResponse) GetTokens() []*AccessToken {
 	if x != nil {
 		return x.Tokens
+	}
+	return nil
+}
+
+func (x *ListAccessTokensResponse) GetPageInfo() *PageInfo {
+	if x != nil {
+		return x.PageInfo
 	}
 	return nil
 }
@@ -1181,6 +1198,7 @@ func (x *AcceptManagerInviteResponse) GetEventId() string {
 
 type ListFavoriteManagersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1215,10 +1233,18 @@ func (*ListFavoriteManagersRequest) Descriptor() ([]byte, []int) {
 	return file_buygo_v1_user_proto_rawDescGZIP(), []int{18}
 }
 
+func (x *ListFavoriteManagersRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type ListFavoriteManagersResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ordered by display name, then by user id.
 	Users         []*UserRef `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	PageInfo      *PageInfo  `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1256,6 +1282,13 @@ func (*ListFavoriteManagersResponse) Descriptor() ([]byte, []int) {
 func (x *ListFavoriteManagersResponse) GetUsers() []*UserRef {
 	if x != nil {
 		return x.Users
+	}
+	return nil
+}
+
+func (x *ListFavoriteManagersResponse) GetPageInfo() *PageInfo {
+	if x != nil {
+		return x.PageInfo
 	}
 	return nil
 }
@@ -2803,10 +2836,12 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"f\n" +
 	"\x19CreateAccessTokenResponse\x12+\n" +
 	"\x05token\x18\x01 \x01(\v2\x15.buygo.v1.AccessTokenR\x05token\x12\x1c\n" +
-	"\tplaintext\x18\x02 \x01(\tR\tplaintext\"\x19\n" +
-	"\x17ListAccessTokensRequest\"I\n" +
+	"\tplaintext\x18\x02 \x01(\tR\tplaintext\"=\n" +
+	"\x17ListAccessTokensRequest\x12\"\n" +
+	"\x04page\x18\x01 \x01(\v2\x0e.buygo.v1.PageR\x04page\"z\n" +
 	"\x18ListAccessTokensResponse\x12-\n" +
-	"\x06tokens\x18\x01 \x03(\v2\x15.buygo.v1.AccessTokenR\x06tokens\"*\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x15.buygo.v1.AccessTokenR\x06tokens\x12/\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\"*\n" +
 	"\x18RevokeAccessTokenRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
 	"\x19RevokeAccessTokenResponse\"/\n" +
@@ -2821,10 +2856,12 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x1bAcceptManagerInviteResponse\x12 \n" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
 	"groupBuyId\x12\x19\n" +
-	"\bevent_id\x18\x02 \x01(\tR\aeventId\"\x1d\n" +
-	"\x1bListFavoriteManagersRequest\"G\n" +
+	"\bevent_id\x18\x02 \x01(\tR\aeventId\"A\n" +
+	"\x1bListFavoriteManagersRequest\x12\"\n" +
+	"\x04page\x18\x01 \x01(\v2\x0e.buygo.v1.PageR\x04page\"x\n" +
 	"\x1cListFavoriteManagersResponse\x12'\n" +
-	"\x05users\x18\x01 \x03(\v2\x11.buygo.v1.UserRefR\x05users\"4\n" +
+	"\x05users\x18\x01 \x03(\v2\x11.buygo.v1.UserRefR\x05users\x12/\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\"4\n" +
 	"\x19AddFavoriteManagerRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x1c\n" +
 	"\x1aAddFavoriteManagerResponse\"7\n" +
@@ -3035,9 +3072,9 @@ var file_buygo_v1_user_proto_goTypes = []any{
 	(*SetUserSuspendedResponse)(nil),      // 50: buygo.v1.SetUserSuspendedResponse
 	(*Contact)(nil),                       // 51: buygo.v1.Contact
 	(*timestamppb.Timestamp)(nil),         // 52: google.protobuf.Timestamp
-	(*UserRef)(nil),                       // 53: buygo.v1.UserRef
-	(*Page)(nil),                          // 54: buygo.v1.Page
-	(*PageInfo)(nil),                      // 55: buygo.v1.PageInfo
+	(*Page)(nil),                          // 53: buygo.v1.Page
+	(*PageInfo)(nil),                      // 54: buygo.v1.PageInfo
+	(*UserRef)(nil),                       // 55: buygo.v1.UserRef
 }
 var file_buygo_v1_user_proto_depIdxs = []int32{
 	0,  // 0: buygo.v1.Me.role:type_name -> buygo.v1.UserRole
@@ -3055,84 +3092,88 @@ var file_buygo_v1_user_proto_depIdxs = []int32{
 	52, // 12: buygo.v1.AccessToken.created_at:type_name -> google.protobuf.Timestamp
 	52, // 13: buygo.v1.CreateAccessTokenRequest.expires_at:type_name -> google.protobuf.Timestamp
 	11, // 14: buygo.v1.CreateAccessTokenResponse.token:type_name -> buygo.v1.AccessToken
-	11, // 15: buygo.v1.ListAccessTokensResponse.tokens:type_name -> buygo.v1.AccessToken
-	2,  // 16: buygo.v1.GetManagerInviteResponse.kind:type_name -> buygo.v1.ManagerInviteKind
-	53, // 17: buygo.v1.GetManagerInviteResponse.inviter:type_name -> buygo.v1.UserRef
-	53, // 18: buygo.v1.ListFavoriteManagersResponse.users:type_name -> buygo.v1.UserRef
-	53, // 19: buygo.v1.LookupUserResponse.user:type_name -> buygo.v1.UserRef
-	52, // 20: buygo.v1.GetHomeFeaturedResponse.deadline:type_name -> google.protobuf.Timestamp
-	3,  // 21: buygo.v1.Todo.kind:type_name -> buygo.v1.TodoKind
-	32, // 22: buygo.v1.GetMyTodosResponse.todos:type_name -> buygo.v1.Todo
-	52, // 23: buygo.v1.Announcement.starts_at:type_name -> google.protobuf.Timestamp
-	52, // 24: buygo.v1.Announcement.ends_at:type_name -> google.protobuf.Timestamp
-	52, // 25: buygo.v1.Announcement.created_at:type_name -> google.protobuf.Timestamp
-	54, // 26: buygo.v1.ListAnnouncementsRequest.page:type_name -> buygo.v1.Page
-	35, // 27: buygo.v1.ListAnnouncementsResponse.announcements:type_name -> buygo.v1.Announcement
-	55, // 28: buygo.v1.ListAnnouncementsResponse.page_info:type_name -> buygo.v1.PageInfo
-	52, // 29: buygo.v1.CreateAnnouncementRequest.starts_at:type_name -> google.protobuf.Timestamp
-	52, // 30: buygo.v1.CreateAnnouncementRequest.ends_at:type_name -> google.protobuf.Timestamp
-	35, // 31: buygo.v1.CreateAnnouncementResponse.announcement:type_name -> buygo.v1.Announcement
-	52, // 32: buygo.v1.UpdateAnnouncementRequest.starts_at:type_name -> google.protobuf.Timestamp
-	52, // 33: buygo.v1.UpdateAnnouncementRequest.ends_at:type_name -> google.protobuf.Timestamp
-	35, // 34: buygo.v1.UpdateAnnouncementResponse.announcement:type_name -> buygo.v1.Announcement
-	0,  // 35: buygo.v1.AdminUser.role:type_name -> buygo.v1.UserRole
-	1,  // 36: buygo.v1.AdminUser.linked_providers:type_name -> buygo.v1.LoginProvider
-	52, // 37: buygo.v1.AdminUser.suspended_at:type_name -> google.protobuf.Timestamp
-	52, // 38: buygo.v1.AdminUser.created_at:type_name -> google.protobuf.Timestamp
-	54, // 39: buygo.v1.ListUsersRequest.page:type_name -> buygo.v1.Page
-	0,  // 40: buygo.v1.ListUsersRequest.role:type_name -> buygo.v1.UserRole
-	44, // 41: buygo.v1.ListUsersResponse.users:type_name -> buygo.v1.AdminUser
-	55, // 42: buygo.v1.ListUsersResponse.page_info:type_name -> buygo.v1.PageInfo
-	0,  // 43: buygo.v1.UpdateUserRoleRequest.role:type_name -> buygo.v1.UserRole
-	44, // 44: buygo.v1.UpdateUserRoleResponse.user:type_name -> buygo.v1.AdminUser
-	44, // 45: buygo.v1.SetUserSuspendedResponse.user:type_name -> buygo.v1.AdminUser
-	5,  // 46: buygo.v1.UserService.GetMe:input_type -> buygo.v1.GetMeRequest
-	7,  // 47: buygo.v1.UserService.UpdateMe:input_type -> buygo.v1.UpdateMeRequest
-	9,  // 48: buygo.v1.UserService.UnlinkIdentity:input_type -> buygo.v1.UnlinkIdentityRequest
-	12, // 49: buygo.v1.UserService.CreateAccessToken:input_type -> buygo.v1.CreateAccessTokenRequest
-	14, // 50: buygo.v1.UserService.ListAccessTokens:input_type -> buygo.v1.ListAccessTokensRequest
-	16, // 51: buygo.v1.UserService.RevokeAccessToken:input_type -> buygo.v1.RevokeAccessTokenRequest
-	18, // 52: buygo.v1.UserService.GetManagerInvite:input_type -> buygo.v1.GetManagerInviteRequest
-	20, // 53: buygo.v1.UserService.AcceptManagerInvite:input_type -> buygo.v1.AcceptManagerInviteRequest
-	22, // 54: buygo.v1.UserService.ListFavoriteManagers:input_type -> buygo.v1.ListFavoriteManagersRequest
-	24, // 55: buygo.v1.UserService.AddFavoriteManager:input_type -> buygo.v1.AddFavoriteManagerRequest
-	26, // 56: buygo.v1.UserService.RemoveFavoriteManager:input_type -> buygo.v1.RemoveFavoriteManagerRequest
-	28, // 57: buygo.v1.UserService.LookupUser:input_type -> buygo.v1.LookupUserRequest
-	30, // 58: buygo.v1.UserService.GetHomeFeatured:input_type -> buygo.v1.GetHomeFeaturedRequest
-	33, // 59: buygo.v1.UserService.GetMyTodos:input_type -> buygo.v1.GetMyTodosRequest
-	36, // 60: buygo.v1.UserService.ListAnnouncements:input_type -> buygo.v1.ListAnnouncementsRequest
-	38, // 61: buygo.v1.UserService.CreateAnnouncement:input_type -> buygo.v1.CreateAnnouncementRequest
-	40, // 62: buygo.v1.UserService.UpdateAnnouncement:input_type -> buygo.v1.UpdateAnnouncementRequest
-	42, // 63: buygo.v1.UserService.DeleteAnnouncement:input_type -> buygo.v1.DeleteAnnouncementRequest
-	45, // 64: buygo.v1.UserService.ListUsers:input_type -> buygo.v1.ListUsersRequest
-	47, // 65: buygo.v1.UserService.UpdateUserRole:input_type -> buygo.v1.UpdateUserRoleRequest
-	49, // 66: buygo.v1.UserService.SetUserSuspended:input_type -> buygo.v1.SetUserSuspendedRequest
-	6,  // 67: buygo.v1.UserService.GetMe:output_type -> buygo.v1.GetMeResponse
-	8,  // 68: buygo.v1.UserService.UpdateMe:output_type -> buygo.v1.UpdateMeResponse
-	10, // 69: buygo.v1.UserService.UnlinkIdentity:output_type -> buygo.v1.UnlinkIdentityResponse
-	13, // 70: buygo.v1.UserService.CreateAccessToken:output_type -> buygo.v1.CreateAccessTokenResponse
-	15, // 71: buygo.v1.UserService.ListAccessTokens:output_type -> buygo.v1.ListAccessTokensResponse
-	17, // 72: buygo.v1.UserService.RevokeAccessToken:output_type -> buygo.v1.RevokeAccessTokenResponse
-	19, // 73: buygo.v1.UserService.GetManagerInvite:output_type -> buygo.v1.GetManagerInviteResponse
-	21, // 74: buygo.v1.UserService.AcceptManagerInvite:output_type -> buygo.v1.AcceptManagerInviteResponse
-	23, // 75: buygo.v1.UserService.ListFavoriteManagers:output_type -> buygo.v1.ListFavoriteManagersResponse
-	25, // 76: buygo.v1.UserService.AddFavoriteManager:output_type -> buygo.v1.AddFavoriteManagerResponse
-	27, // 77: buygo.v1.UserService.RemoveFavoriteManager:output_type -> buygo.v1.RemoveFavoriteManagerResponse
-	29, // 78: buygo.v1.UserService.LookupUser:output_type -> buygo.v1.LookupUserResponse
-	31, // 79: buygo.v1.UserService.GetHomeFeatured:output_type -> buygo.v1.GetHomeFeaturedResponse
-	34, // 80: buygo.v1.UserService.GetMyTodos:output_type -> buygo.v1.GetMyTodosResponse
-	37, // 81: buygo.v1.UserService.ListAnnouncements:output_type -> buygo.v1.ListAnnouncementsResponse
-	39, // 82: buygo.v1.UserService.CreateAnnouncement:output_type -> buygo.v1.CreateAnnouncementResponse
-	41, // 83: buygo.v1.UserService.UpdateAnnouncement:output_type -> buygo.v1.UpdateAnnouncementResponse
-	43, // 84: buygo.v1.UserService.DeleteAnnouncement:output_type -> buygo.v1.DeleteAnnouncementResponse
-	46, // 85: buygo.v1.UserService.ListUsers:output_type -> buygo.v1.ListUsersResponse
-	48, // 86: buygo.v1.UserService.UpdateUserRole:output_type -> buygo.v1.UpdateUserRoleResponse
-	50, // 87: buygo.v1.UserService.SetUserSuspended:output_type -> buygo.v1.SetUserSuspendedResponse
-	67, // [67:88] is the sub-list for method output_type
-	46, // [46:67] is the sub-list for method input_type
-	46, // [46:46] is the sub-list for extension type_name
-	46, // [46:46] is the sub-list for extension extendee
-	0,  // [0:46] is the sub-list for field type_name
+	53, // 15: buygo.v1.ListAccessTokensRequest.page:type_name -> buygo.v1.Page
+	11, // 16: buygo.v1.ListAccessTokensResponse.tokens:type_name -> buygo.v1.AccessToken
+	54, // 17: buygo.v1.ListAccessTokensResponse.page_info:type_name -> buygo.v1.PageInfo
+	2,  // 18: buygo.v1.GetManagerInviteResponse.kind:type_name -> buygo.v1.ManagerInviteKind
+	55, // 19: buygo.v1.GetManagerInviteResponse.inviter:type_name -> buygo.v1.UserRef
+	53, // 20: buygo.v1.ListFavoriteManagersRequest.page:type_name -> buygo.v1.Page
+	55, // 21: buygo.v1.ListFavoriteManagersResponse.users:type_name -> buygo.v1.UserRef
+	54, // 22: buygo.v1.ListFavoriteManagersResponse.page_info:type_name -> buygo.v1.PageInfo
+	55, // 23: buygo.v1.LookupUserResponse.user:type_name -> buygo.v1.UserRef
+	52, // 24: buygo.v1.GetHomeFeaturedResponse.deadline:type_name -> google.protobuf.Timestamp
+	3,  // 25: buygo.v1.Todo.kind:type_name -> buygo.v1.TodoKind
+	32, // 26: buygo.v1.GetMyTodosResponse.todos:type_name -> buygo.v1.Todo
+	52, // 27: buygo.v1.Announcement.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 28: buygo.v1.Announcement.ends_at:type_name -> google.protobuf.Timestamp
+	52, // 29: buygo.v1.Announcement.created_at:type_name -> google.protobuf.Timestamp
+	53, // 30: buygo.v1.ListAnnouncementsRequest.page:type_name -> buygo.v1.Page
+	35, // 31: buygo.v1.ListAnnouncementsResponse.announcements:type_name -> buygo.v1.Announcement
+	54, // 32: buygo.v1.ListAnnouncementsResponse.page_info:type_name -> buygo.v1.PageInfo
+	52, // 33: buygo.v1.CreateAnnouncementRequest.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 34: buygo.v1.CreateAnnouncementRequest.ends_at:type_name -> google.protobuf.Timestamp
+	35, // 35: buygo.v1.CreateAnnouncementResponse.announcement:type_name -> buygo.v1.Announcement
+	52, // 36: buygo.v1.UpdateAnnouncementRequest.starts_at:type_name -> google.protobuf.Timestamp
+	52, // 37: buygo.v1.UpdateAnnouncementRequest.ends_at:type_name -> google.protobuf.Timestamp
+	35, // 38: buygo.v1.UpdateAnnouncementResponse.announcement:type_name -> buygo.v1.Announcement
+	0,  // 39: buygo.v1.AdminUser.role:type_name -> buygo.v1.UserRole
+	1,  // 40: buygo.v1.AdminUser.linked_providers:type_name -> buygo.v1.LoginProvider
+	52, // 41: buygo.v1.AdminUser.suspended_at:type_name -> google.protobuf.Timestamp
+	52, // 42: buygo.v1.AdminUser.created_at:type_name -> google.protobuf.Timestamp
+	53, // 43: buygo.v1.ListUsersRequest.page:type_name -> buygo.v1.Page
+	0,  // 44: buygo.v1.ListUsersRequest.role:type_name -> buygo.v1.UserRole
+	44, // 45: buygo.v1.ListUsersResponse.users:type_name -> buygo.v1.AdminUser
+	54, // 46: buygo.v1.ListUsersResponse.page_info:type_name -> buygo.v1.PageInfo
+	0,  // 47: buygo.v1.UpdateUserRoleRequest.role:type_name -> buygo.v1.UserRole
+	44, // 48: buygo.v1.UpdateUserRoleResponse.user:type_name -> buygo.v1.AdminUser
+	44, // 49: buygo.v1.SetUserSuspendedResponse.user:type_name -> buygo.v1.AdminUser
+	5,  // 50: buygo.v1.UserService.GetMe:input_type -> buygo.v1.GetMeRequest
+	7,  // 51: buygo.v1.UserService.UpdateMe:input_type -> buygo.v1.UpdateMeRequest
+	9,  // 52: buygo.v1.UserService.UnlinkIdentity:input_type -> buygo.v1.UnlinkIdentityRequest
+	12, // 53: buygo.v1.UserService.CreateAccessToken:input_type -> buygo.v1.CreateAccessTokenRequest
+	14, // 54: buygo.v1.UserService.ListAccessTokens:input_type -> buygo.v1.ListAccessTokensRequest
+	16, // 55: buygo.v1.UserService.RevokeAccessToken:input_type -> buygo.v1.RevokeAccessTokenRequest
+	18, // 56: buygo.v1.UserService.GetManagerInvite:input_type -> buygo.v1.GetManagerInviteRequest
+	20, // 57: buygo.v1.UserService.AcceptManagerInvite:input_type -> buygo.v1.AcceptManagerInviteRequest
+	22, // 58: buygo.v1.UserService.ListFavoriteManagers:input_type -> buygo.v1.ListFavoriteManagersRequest
+	24, // 59: buygo.v1.UserService.AddFavoriteManager:input_type -> buygo.v1.AddFavoriteManagerRequest
+	26, // 60: buygo.v1.UserService.RemoveFavoriteManager:input_type -> buygo.v1.RemoveFavoriteManagerRequest
+	28, // 61: buygo.v1.UserService.LookupUser:input_type -> buygo.v1.LookupUserRequest
+	30, // 62: buygo.v1.UserService.GetHomeFeatured:input_type -> buygo.v1.GetHomeFeaturedRequest
+	33, // 63: buygo.v1.UserService.GetMyTodos:input_type -> buygo.v1.GetMyTodosRequest
+	36, // 64: buygo.v1.UserService.ListAnnouncements:input_type -> buygo.v1.ListAnnouncementsRequest
+	38, // 65: buygo.v1.UserService.CreateAnnouncement:input_type -> buygo.v1.CreateAnnouncementRequest
+	40, // 66: buygo.v1.UserService.UpdateAnnouncement:input_type -> buygo.v1.UpdateAnnouncementRequest
+	42, // 67: buygo.v1.UserService.DeleteAnnouncement:input_type -> buygo.v1.DeleteAnnouncementRequest
+	45, // 68: buygo.v1.UserService.ListUsers:input_type -> buygo.v1.ListUsersRequest
+	47, // 69: buygo.v1.UserService.UpdateUserRole:input_type -> buygo.v1.UpdateUserRoleRequest
+	49, // 70: buygo.v1.UserService.SetUserSuspended:input_type -> buygo.v1.SetUserSuspendedRequest
+	6,  // 71: buygo.v1.UserService.GetMe:output_type -> buygo.v1.GetMeResponse
+	8,  // 72: buygo.v1.UserService.UpdateMe:output_type -> buygo.v1.UpdateMeResponse
+	10, // 73: buygo.v1.UserService.UnlinkIdentity:output_type -> buygo.v1.UnlinkIdentityResponse
+	13, // 74: buygo.v1.UserService.CreateAccessToken:output_type -> buygo.v1.CreateAccessTokenResponse
+	15, // 75: buygo.v1.UserService.ListAccessTokens:output_type -> buygo.v1.ListAccessTokensResponse
+	17, // 76: buygo.v1.UserService.RevokeAccessToken:output_type -> buygo.v1.RevokeAccessTokenResponse
+	19, // 77: buygo.v1.UserService.GetManagerInvite:output_type -> buygo.v1.GetManagerInviteResponse
+	21, // 78: buygo.v1.UserService.AcceptManagerInvite:output_type -> buygo.v1.AcceptManagerInviteResponse
+	23, // 79: buygo.v1.UserService.ListFavoriteManagers:output_type -> buygo.v1.ListFavoriteManagersResponse
+	25, // 80: buygo.v1.UserService.AddFavoriteManager:output_type -> buygo.v1.AddFavoriteManagerResponse
+	27, // 81: buygo.v1.UserService.RemoveFavoriteManager:output_type -> buygo.v1.RemoveFavoriteManagerResponse
+	29, // 82: buygo.v1.UserService.LookupUser:output_type -> buygo.v1.LookupUserResponse
+	31, // 83: buygo.v1.UserService.GetHomeFeatured:output_type -> buygo.v1.GetHomeFeaturedResponse
+	34, // 84: buygo.v1.UserService.GetMyTodos:output_type -> buygo.v1.GetMyTodosResponse
+	37, // 85: buygo.v1.UserService.ListAnnouncements:output_type -> buygo.v1.ListAnnouncementsResponse
+	39, // 86: buygo.v1.UserService.CreateAnnouncement:output_type -> buygo.v1.CreateAnnouncementResponse
+	41, // 87: buygo.v1.UserService.UpdateAnnouncement:output_type -> buygo.v1.UpdateAnnouncementResponse
+	43, // 88: buygo.v1.UserService.DeleteAnnouncement:output_type -> buygo.v1.DeleteAnnouncementResponse
+	46, // 89: buygo.v1.UserService.ListUsers:output_type -> buygo.v1.ListUsersResponse
+	48, // 90: buygo.v1.UserService.UpdateUserRole:output_type -> buygo.v1.UpdateUserRoleResponse
+	50, // 91: buygo.v1.UserService.SetUserSuspended:output_type -> buygo.v1.SetUserSuspendedResponse
+	71, // [71:92] is the sub-list for method output_type
+	50, // [50:71] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_user_proto_init() }

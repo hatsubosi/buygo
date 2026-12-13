@@ -12,6 +12,7 @@ import {
   UserService,
 } from '../api/gen/buygo/v1/user_pb';
 import { AuthService } from '../auth/auth.service';
+import { readAllPages } from '../api/read-all-pages';
 import { TransportToken } from '../providers/transport.token';
 
 export interface ContactInput {
@@ -51,7 +52,10 @@ export class AccountService {
   }
 
   async listAccessTokens(): Promise<AccessToken[]> {
-    return (await this.client.listAccessTokens({})).tokens;
+    return readAllPages(async (page) => {
+      const res = await this.client.listAccessTokens({ page });
+      return { rows: res.tokens, total: res.pageInfo?.total };
+    });
   }
 
   /** The response carries the plaintext, which exists nowhere else. */

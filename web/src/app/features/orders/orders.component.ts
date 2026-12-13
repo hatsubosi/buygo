@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
-import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
+import type { Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
@@ -49,7 +49,6 @@ export class OrdersComponent {
   private readonly todos = signal<Todo[]>([]);
   private readonly registrations = signal<Registration[]>([]);
   protected readonly registrationTotal = signal(0);
-  private readonly eventList = signal<Event[]>([]);
   protected readonly loadingMoreEvents = signal(false);
   protected readonly moreEventsError = signal('');
   private readonly now = signal(new Date());
@@ -57,7 +56,7 @@ export class OrdersComponent {
   protected readonly cards = computed(() => orderCards(this.orders(), this.todos(), this.now()));
   protected readonly hasMore = computed(() => this.orders().length < this.total());
   protected readonly eventCards = computed(() =>
-    registrationCards(this.registrations(), this.todos(), this.eventList(), this.now()),
+    registrationCards(this.registrations(), this.todos(), this.now()),
   );
   protected readonly hasMoreEvents = computed(
     () => this.registrations().length < this.registrationTotal(),
@@ -88,18 +87,13 @@ export class OrdersComponent {
     this.failed.set(null);
     await this.auth.whenReady();
     try {
-      const [page, regs, todos, events] = await Promise.all([
+      const [page, regs, todos] = await Promise.all([
         this.groupBuyService.getMyOrders(),
         this.events.getMyRegistrations(),
         this.home.todos().catch(() => []),
-        this.events.listEvents().then(
-          (p) => p.rows,
-          () => [],
-        ),
       ]);
       this.registrations.set(regs.rows);
       this.registrationTotal.set(regs.total);
-      this.eventList.set(events);
       this.orders.set(page.orders);
       this.total.set(page.total);
       this.todos.set(todos);

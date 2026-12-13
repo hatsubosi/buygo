@@ -10,17 +10,25 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
 
-// ListRateRoundingTemplates returns every template, oldest first.
-func (r *GroupBuyRepository) ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error) {
+// ListRateRoundingTemplates returns one page of the templates, oldest first,
+// then by ID, and the total (PG-01).
+func (r *GroupBuyRepository) ListRateRoundingTemplates(ctx context.Context, limit, offset int) ([]*groupbuy.RateRoundingTemplate, int, error) {
 	var rows []*model.RateRoundingTemplate
-	if err := r.db.WithContext(ctx).Order("created_at, id").Find(&rows).Error; err != nil {
-		return nil, err
+	var total int64
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		if err := tx.Model(&model.RateRoundingTemplate{}).Count(&total).Error; err != nil {
+			return err
+		}
+		return tx.Order("created_at, id").Limit(limit).Offset(offset).Find(&rows).Error
+	})
+	if err != nil {
+		return nil, 0, err
 	}
 	res := make([]*groupbuy.RateRoundingTemplate, 0, len(rows))
 	for _, m := range rows {
 		res = append(res, m.ToDomain())
 	}
-	return res, nil
+	return res, int(total), nil
 }
 
 func (r *GroupBuyRepository) CreateRateRoundingTemplate(ctx context.Context, t *groupbuy.RateRoundingTemplate) error {
@@ -40,17 +48,25 @@ func (r *GroupBuyRepository) DeleteRateRoundingTemplate(ctx context.Context, id 
 	return rowsOrNotFound(r.db.WithContext(ctx).Delete(&model.RateRoundingTemplate{}, "id = ?", id))
 }
 
-// ListSpecTemplates returns every template, oldest first.
-func (r *GroupBuyRepository) ListSpecTemplates(ctx context.Context) ([]*groupbuy.SpecTemplate, error) {
+// ListSpecTemplates returns one page of the templates, oldest first, then by
+// ID, and the total (PG-01).
+func (r *GroupBuyRepository) ListSpecTemplates(ctx context.Context, limit, offset int) ([]*groupbuy.SpecTemplate, int, error) {
 	var rows []*model.SpecTemplate
-	if err := r.db.WithContext(ctx).Order("created_at, id").Find(&rows).Error; err != nil {
-		return nil, err
+	var total int64
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		if err := tx.Model(&model.SpecTemplate{}).Count(&total).Error; err != nil {
+			return err
+		}
+		return tx.Order("created_at, id").Limit(limit).Offset(offset).Find(&rows).Error
+	})
+	if err != nil {
+		return nil, 0, err
 	}
 	res := make([]*groupbuy.SpecTemplate, 0, len(rows))
 	for _, m := range rows {
 		res = append(res, m.ToDomain())
 	}
-	return res, nil
+	return res, int(total), nil
 }
 
 func (r *GroupBuyRepository) CreateSpecTemplate(ctx context.Context, t *groupbuy.SpecTemplate) error {

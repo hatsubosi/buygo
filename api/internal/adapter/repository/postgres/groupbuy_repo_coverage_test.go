@@ -68,7 +68,7 @@ func TestGroupBuyRepository_RateRoundingTemplateCRUD(t *testing.T) {
 	ctx := context.Background()
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
-	empty, err := repo.ListRateRoundingTemplates(ctx)
+	empty, _, err := repo.ListRateRoundingTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	assert.Empty(t, empty)
 
@@ -83,7 +83,7 @@ func TestGroupBuyRepository_RateRoundingTemplateCRUD(t *testing.T) {
 	later.ID, later.Name, later.CreatedAt = testid.ID("rt-2"), "Later", at.Add(time.Hour)
 	require.NoError(t, repo.CreateRateRoundingTemplate(ctx, &later))
 
-	list, err := repo.ListRateRoundingTemplates(ctx)
+	list, _, err := repo.ListRateRoundingTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 2)
 	assert.Equal(t, "JPY Template", list[0].Name)
@@ -96,7 +96,7 @@ func TestGroupBuyRepository_RateRoundingTemplateCRUD(t *testing.T) {
 	changed.Rounding = groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil}
 	changed.CreatedAt = at.Add(24 * time.Hour) // an update does not move it
 	require.NoError(t, repo.UpdateRateRoundingTemplate(ctx, &changed))
-	list, err = repo.ListRateRoundingTemplates(ctx)
+	list, _, err = repo.ListRateRoundingTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	assert.Equal(t, "Updated", list[0].Name)
 	assert.True(t, decimal.RequireFromString("0.23").Equal(list[0].ExchangeRate))
@@ -108,7 +108,7 @@ func TestGroupBuyRepository_RateRoundingTemplateCRUD(t *testing.T) {
 	assert.ErrorIs(t, repo.DeleteRateRoundingTemplate(ctx, testid.ID("none")), domainerr.ErrNotFound)
 
 	require.NoError(t, repo.DeleteRateRoundingTemplate(ctx, tpl.ID))
-	list, err = repo.ListRateRoundingTemplates(ctx)
+	list, _, err = repo.ListRateRoundingTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 }
@@ -123,7 +123,7 @@ func TestGroupBuyRepository_SpecTemplateCRUD(t *testing.T) {
 	require.NoError(t, repo.CreateSpecTemplate(ctx, tpl))
 	require.NoError(t, repo.CreateSpecTemplate(ctx, &groupbuy.SpecTemplate{ID: testid.ID("st-2"), Name: "Tops", SpecNames: []string{"S"}, CreatedAt: at.Add(time.Hour)}))
 
-	list, err := repo.ListSpecTemplates(ctx)
+	list, _, err := repo.ListSpecTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	require.Len(t, list, 2)
 	assert.Equal(t, []string{"39", "40"}, list[0].SpecNames)
@@ -132,7 +132,7 @@ func TestGroupBuyRepository_SpecTemplateCRUD(t *testing.T) {
 	changed := *tpl
 	changed.Name, changed.SpecNames = "Boots", []string{"41"}
 	require.NoError(t, repo.UpdateSpecTemplate(ctx, &changed))
-	list, err = repo.ListSpecTemplates(ctx)
+	list, _, err = repo.ListSpecTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	assert.Equal(t, "Boots", list[0].Name)
 	assert.Equal(t, []string{"41"}, list[0].SpecNames)
@@ -140,7 +140,7 @@ func TestGroupBuyRepository_SpecTemplateCRUD(t *testing.T) {
 	assert.ErrorIs(t, repo.UpdateSpecTemplate(ctx, &groupbuy.SpecTemplate{ID: testid.ID("none"), Name: "x"}), domainerr.ErrNotFound)
 	assert.ErrorIs(t, repo.DeleteSpecTemplate(ctx, testid.ID("none")), domainerr.ErrNotFound)
 	require.NoError(t, repo.DeleteSpecTemplate(ctx, tpl.ID))
-	list, err = repo.ListSpecTemplates(ctx)
+	list, _, err = repo.ListSpecTemplates(ctx, 50, 0)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 }

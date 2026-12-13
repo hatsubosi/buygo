@@ -22,9 +22,9 @@ type ManagementRepository interface {
 	// domainerr.ErrNotFound for an unknown, used, revoked or expired invite,
 	// the same error for every case, so the answer never tells which.
 	GetManagerInvite(ctx context.Context, tokenHash []byte, now time.Time) (*ManagerInviteInfo, error)
-	// ListFavoriteManagers returns ownerID's favourite managers ordered by
-	// display name, then user ID.
-	ListFavoriteManagers(ctx context.Context, ownerID string) ([]*User, error)
+	// ListFavoriteManagers returns one page of ownerID's favourite managers
+	// ordered by display name, then user ID, and the total (PG-01).
+	ListFavoriteManagers(ctx context.Context, ownerID string, limit, offset int) ([]*User, int, error)
 	// AddFavoriteManager is the repository half of A-1d AddFavoriteManager: in
 	// one transaction it locks the owner's users row, checks that userID
 	// currently manages a group buy or an event that ownerID

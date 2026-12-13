@@ -110,8 +110,26 @@ func seedManager(organizer, manager context.Context, database *gorm.DB, groupBuy
 	return nil
 }
 
+// allPages reads a paged list to the end, 200 rows at a time, so the seed sees
+// every row and not only the first page.
+func allPages[T any](read func(limit, offset int) ([]T, int, error)) ([]T, error) {
+	var all []T
+	for {
+		page, total, err := read(200, len(all))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		if len(page) == 0 || len(all) >= total {
+			return all, nil
+		}
+	}
+}
+
 func seedTemplates(admin context.Context, groupBuys *service.GroupBuyService, stdout io.Writer) error {
-	rates, err := groupBuys.ListRateRoundingTemplates(admin)
+	rates, err := allPages(func(limit, offset int) ([]*groupbuy.RateRoundingTemplate, int, error) {
+		return groupBuys.ListRateRoundingTemplates(admin, limit, offset)
+	})
 	if err != nil {
 		return err
 	}
@@ -132,7 +150,9 @@ func seedTemplates(admin context.Context, groupBuys *service.GroupBuyService, st
 		fmt.Fprintln(stdout, "Created rate template:", in.Name)
 	}
 
-	specs, err := groupBuys.ListSpecTemplates(admin)
+	specs, err := allPages(func(limit, offset int) ([]*groupbuy.SpecTemplate, int, error) {
+		return groupBuys.ListSpecTemplates(admin, limit, offset)
+	})
 	if err != nil {
 		return err
 	}

@@ -20,9 +20,7 @@
             <a class="card" [class.card--todo]="c.actions.length > 0" [routerLink]="c.link">
               <span class="card__head">
                 <strong class="card__title">{{ c.title }}</strong>
-                @if (c.groupBuyTag; as g) {
-                  <ui-tag [tone]="g.tone">{{ g.label }}</ui-tag>
-                }
+                <ui-tag [tone]="c.groupBuyTag.tone">{{ c.groupBuyTag.label }}</ui-tag>
               </span>
               <span class="card__meta">{{ c.meta }}</span>
               <span class="card__pay">
@@ -79,9 +77,7 @@
               >
                 <span class="card__head">
                   <strong class="card__title">{{ c.title }}</strong>
-                  @if (c.groupBuyTag; as g) {
-                    <ui-tag [tone]="g.tone">{{ g.label }}</ui-tag>
-                  }
+                  <ui-tag [tone]="c.groupBuyTag.tone">{{ c.groupBuyTag.label }}</ui-tag>
                 </span>
                 <span class="card__meta">{{ c.meta }}</span>
                 <span class="card__pay">

@@ -119,12 +119,13 @@ func parseSpecTemplate(in SpecTemplateInput) (*groupbuy.SpecTemplate, error) {
 	return &groupbuy.SpecTemplate{Name: in.Name, SpecNames: names}, nil
 }
 
-// ListRateRoundingTemplates returns every rate and rounding template, oldest first.
-func (s *GroupBuyService) ListRateRoundingTemplates(ctx context.Context) ([]*groupbuy.RateRoundingTemplate, error) {
+// ListRateRoundingTemplates returns one page of the rate and rounding templates, oldest first (PG-01).
+func (s *GroupBuyService) ListRateRoundingTemplates(ctx context.Context, limit, offset int) ([]*groupbuy.RateRoundingTemplate, int, error) {
 	if err := s.requireTemplateReader(ctx); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return s.repo.ListRateRoundingTemplates(ctx)
+	limit, offset = pageBounds(limit, offset)
+	return s.repo.ListRateRoundingTemplates(ctx, limit, offset)
 }
 
 // CreateRateRoundingTemplate creates a template (sysadmin only).
@@ -168,12 +169,13 @@ func (s *GroupBuyService) DeleteRateRoundingTemplate(ctx context.Context, id str
 	return s.repo.DeleteRateRoundingTemplate(ctx, id)
 }
 
-// ListSpecTemplates returns every spec template, oldest first.
-func (s *GroupBuyService) ListSpecTemplates(ctx context.Context) ([]*groupbuy.SpecTemplate, error) {
+// ListSpecTemplates returns one page of the spec templates, oldest first (PG-01).
+func (s *GroupBuyService) ListSpecTemplates(ctx context.Context, limit, offset int) ([]*groupbuy.SpecTemplate, int, error) {
 	if err := s.requireTemplateReader(ctx); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return s.repo.ListSpecTemplates(ctx)
+	limit, offset = pageBounds(limit, offset)
+	return s.repo.ListSpecTemplates(ctx, limit, offset)
 }
 
 // CreateSpecTemplate creates a template (sysadmin only).

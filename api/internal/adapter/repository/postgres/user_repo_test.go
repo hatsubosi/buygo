@@ -70,19 +70,6 @@ func TestUserRepositoryIntegration(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
-	t.Run("List Users", func(t *testing.T) {
-		require.NoError(t, repo.Create(ctx, &user.User{ID: testid.ID("user-2"), DisplayName: "Two", Role: user.RoleUser}))
-		require.NoError(t, repo.Create(ctx, &user.User{ID: testid.ID("user-3"), DisplayName: "Three", Role: user.RoleOrganizer}))
-
-		list, err := repo.List(ctx, 10, 0)
-		assert.NoError(t, err)
-		assert.Len(t, list, 4)
-
-		paged, err := repo.List(ctx, 2, 1)
-		assert.NoError(t, err)
-		assert.Len(t, paged, 2)
-	})
-
 	t.Run("Errors handling", func(t *testing.T) {
 		_, err := repo.GetByID(ctx, testid.ID("non-existent"))
 		assert.ErrorIs(t, err, user.ErrNotFound)

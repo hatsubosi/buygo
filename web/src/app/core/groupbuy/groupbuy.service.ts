@@ -24,6 +24,7 @@ import {
   type RoundingMethod,
   type SpecTemplate,
 } from '../api/gen/buygo/v1/groupbuy_pb';
+import { readAllPages } from '../api/read-all-pages';
 import { TransportToken } from '../providers/transport.token';
 
 /** Rows asked for per ListManagerGroupBuys request (the server's cap). */
@@ -197,7 +198,10 @@ export class GroupBuyService {
   }
 
   async listRateRoundingTemplates(): Promise<RateRoundingTemplate[]> {
-    return (await this.client.listRateRoundingTemplates({})).templates;
+    return readAllPages(async (page) => {
+      const res = await this.client.listRateRoundingTemplates({ page });
+      return { rows: res.templates, total: res.pageInfo?.total };
+    });
   }
 
   // Writing templates is for sysadmins only (PR-10); an update replaces every field.
@@ -249,7 +253,10 @@ export class GroupBuyService {
   }
 
   async listSpecTemplates(): Promise<SpecTemplate[]> {
-    return (await this.client.listSpecTemplates({})).templates;
+    return readAllPages(async (page) => {
+      const res = await this.client.listSpecTemplates({ page });
+      return { rows: res.templates, total: res.pageInfo?.total };
+    });
   }
 
   // --- The member's own order (3-8). Amounts, payment status, the

@@ -30,6 +30,7 @@ type AccessTokenRepository interface {
 	// kept if it is already revoked); domainerr.ErrNotFound if the token does
 	// not exist or belongs to another user.
 	Revoke(ctx context.Context, userID, id string, at time.Time) error
-	// ListByUser returns the user's tokens, newest first, revoked ones included.
-	ListByUser(ctx context.Context, userID string) ([]*AccessToken, error)
+	// ListByUser returns one page of the user's tokens, newest first, then by
+	// ID, revoked ones included, and the total (PG-01).
+	ListByUser(ctx context.Context, userID string, limit, offset int) ([]*AccessToken, int, error)
 }

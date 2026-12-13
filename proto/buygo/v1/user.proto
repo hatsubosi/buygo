@@ -198,10 +198,14 @@ message CreateAccessTokenResponse {
   string plaintext = 2;
 }
 
-message ListAccessTokensRequest {}
+message ListAccessTokensRequest {
+  Page page = 1;
+}
 
 message ListAccessTokensResponse {
+  // Newest first, then by id.
   repeated AccessToken tokens = 1;
+  PageInfo page_info = 2;
 }
 
 message RevokeAccessTokenRequest {
@@ -244,11 +248,14 @@ message AcceptManagerInviteResponse {
   string event_id = 2;
 }
 
-message ListFavoriteManagersRequest {}
+message ListFavoriteManagersRequest {
+  Page page = 1;
+}
 
 message ListFavoriteManagersResponse {
   // Ordered by display name, then by user id.
   repeated UserRef users = 1;
+  PageInfo page_info = 2;
 }
 
 message AddFavoriteManagerRequest {

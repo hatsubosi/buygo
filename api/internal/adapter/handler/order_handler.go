@@ -53,7 +53,10 @@ func (h *GroupBuyHandler) GetMyGroupBuyOrder(ctx context.Context, req *connect.R
 }
 
 func (h *GroupBuyHandler) GetMyOrders(ctx context.Context, req *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
-	limit, offset := pageOf(req.Msg.Page)
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
 	views, total, err := h.svc.GetMyOrders(ctx, limit, offset)
 	if err != nil {
 		return nil, mapError(err)

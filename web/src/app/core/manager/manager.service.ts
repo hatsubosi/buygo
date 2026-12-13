@@ -9,6 +9,7 @@ import {
   type AddOrderPaymentRequestSchema,
   type AdjustOrderRequestSchema,
   type AdvanceStatusRequestSchema,
+  type Cost,
   type CostInputSchema,
   type FailSpecItemsRequestSchema,
   type GroupBuy,
@@ -16,6 +17,7 @@ import {
   type PreviewAdvanceRequestSchema,
   type SetOrderPickupRequestSchema,
 } from '../api/gen/buygo/v1/groupbuy_pb';
+import { readAllPages } from '../api/read-all-pages';
 import { TransportToken } from '../providers/transport.token';
 import type { FrameFailure } from '../../shared/utils/frame-failure';
 import { isNotFound } from '../../shared/utils/rpc-error';
@@ -177,8 +179,13 @@ export class ManagerService {
 
   // --- Costs, re-pricing and profit (4-12): A-9, A-10, A-11. ---
 
-  listCosts(groupBuyId: string) {
-    return this.client.listCosts({ groupBuyId });
+  /** Every cost of the group buy, read page by page (PG-01). */
+  async listCosts(groupBuyId: string): Promise<{ costs: Cost[] }> {
+    const costs = await readAllPages(async (page) => {
+      const res = await this.client.listCosts({ groupBuyId, page });
+      return { rows: res.costs, total: res.pageInfo?.total };
+    });
+    return { costs };
   }
 
   addCost(req: Init<typeof AddCostRequestSchema>) {

@@ -346,7 +346,9 @@ func (PaymentStatus) EnumDescriptor() ([]byte, []int) {
 type Page struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Maximum number of rows to return. 0 means the server default (50). Capped at 200.
-	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// A negative limit is rejected with InvalidArgument.
+	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Rows to skip. A negative offset is rejected with InvalidArgument.
 	Offset        int32 `protobuf:"varint,2,opt,name=offset,proto3" json:"offset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

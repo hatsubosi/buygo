@@ -209,21 +209,22 @@ func (s *UserService) CreateAccessToken(ctx context.Context, name string, expire
 	return tok, plaintext, nil
 }
 
-// ListAccessTokens returns the caller's tokens, newest first. They carry no
-// plaintext, and TokenHash is cleared.
-func (s *UserService) ListAccessTokens(ctx context.Context) ([]*user.AccessToken, error) {
+// ListAccessTokens returns one page of the caller's tokens, newest first, and
+// the total (PG-01). They carry no plaintext, and TokenHash is cleared.
+func (s *UserService) ListAccessTokens(ctx context.Context, limit, offset int) ([]*user.AccessToken, int, error) {
 	id, ok := auth.FromContext(ctx)
 	if !ok {
-		return nil, ErrUnauthorized
+		return nil, 0, ErrUnauthorized
 	}
-	tokens, err := s.tokens.ListByUser(ctx, id.UserID)
+	limit, offset = pageBounds(limit, offset)
+	tokens, total, err := s.tokens.ListByUser(ctx, id.UserID, limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	for _, t := range tokens {
 		t.TokenHash = nil
 	}
-	return tokens, nil
+	return tokens, total, nil
 }
 
 // RevokeAccessToken revokes one of the caller's tokens; someone else's, or a
@@ -362,13 +363,14 @@ func (s *UserService) AcceptManagerInvite(ctx context.Context, token string) (*u
 }
 
 // ListFavoriteManagers returns the caller's own favourite managers (FM-01),
-// ordered by display name, then user ID.
-func (s *UserService) ListFavoriteManagers(ctx context.Context) ([]*user.User, error) {
+// ordered by display name, then user ID, one page with the total (PG-01).
+func (s *UserService) ListFavoriteManagers(ctx context.Context, limit, offset int) ([]*user.User, int, error) {
 	id, ok := auth.FromContext(ctx)
 	if !ok {
-		return nil, ErrUnauthorized
+		return nil, 0, ErrUnauthorized
 	}
-	return s.management.ListFavoriteManagers(ctx, id.UserID)
+	limit, offset = pageBounds(limit, offset)
+	return s.management.ListFavoriteManagers(ctx, id.UserID, limit, offset)
 }
 
 // AddFavoriteManager puts a user on the caller's list (A-1d, FM-01). The
