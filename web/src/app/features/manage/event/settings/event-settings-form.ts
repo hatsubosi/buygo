@@ -18,7 +18,7 @@ import {
   type EventSettings,
   EventSettingsSchema,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
-import { fromTaipeiInput, toTaipeiInput } from '../../../../shared/utils/taipei-time';
+import { defaultTimeZone, fromInput, toInput } from '../../../../shared/utils/local-time';
 import { fieldError } from '../../group-buy/settings/settings-form';
 import {
   contactsArray,
@@ -66,18 +66,45 @@ function whole(min: number, max = MAX_AMOUNT, key = 'whole') {
   };
 }
 
+/** The zone the form's event takes place in; the default's until the form has one. */
+function eventZone(c: AbstractControl): string {
+  return String(c.root.get('timeZone')?.value ?? '') || defaultTimeZone();
+}
+
+/** A time in the event's zone (the event's and its items' start and end). */
 function dateTime(c: AbstractControl): ValidationErrors | null {
   const v = String(c.value ?? '');
-  return v === '' || fromTaipeiInput(v) ? null : { dateTime: true };
+  return v === '' || fromInput(v, eventZone(c)) ? null : { dateTime: true };
+}
+
+/** A time in the device's zone (the registration deadline). */
+function deviceDateTime(c: AbstractControl): ValidationErrors | null {
+  const v = String(c.value ?? '');
+  return v === '' || fromInput(v) ? null : { dateTime: true };
 }
 
 /** `end` not before `start` when both are filled; the error goes on the group. */
 function inOrder(start: string, end: string) {
   return (g: AbstractControl): ValidationErrors | null => {
-    const from = fromTaipeiInput(String(g.get(start)?.value ?? ''));
-    const to = fromTaipeiInput(String(g.get(end)?.value ?? ''));
+    const zone = eventZone(g);
+    const from = fromInput(String(g.get(start)?.value ?? ''), zone);
+    const to = fromInput(String(g.get(end)?.value ?? ''), zone);
     return from && to && to < from ? { endBeforeStart: true } : null;
   };
+}
+
+/**
+ * The event's zone changed: the typed times stay as they are, so each one
+ * names another instant (or none, in a zone where the clocks skip it), and
+ * the checks run again.
+ */
+export function revalidateTimes(form: EventForm): void {
+  form.controls.startTime.updateValueAndValidity();
+  form.controls.endTime.updateValueAndValidity();
+  for (const g of form.controls.items.controls) {
+    g.controls.start.updateValueAndValidity();
+    g.controls.end.updateValueAndValidity();
+  }
 }
 
 /** EV-03: a cap may not drop below the seats already taken. */
@@ -101,8 +128,8 @@ function distinctLevels(a: AbstractControl): ValidationErrors | null {
   return null;
 }
 
-export function itemGroup(item?: EventItem) {
-  const at = (t?: Timestamp) => (t ? toTaipeiInput(timestampDate(t)) : '');
+export function itemGroup(item?: EventItem, zone?: string) {
+  const at = (t?: Timestamp) => (t ? toInput(timestampDate(t), zone) : '');
   return new FormGroup(
     {
       id: new FormControl(item?.id ?? '', { nonNullable: true }),
@@ -158,6 +185,12 @@ export function eventForm() {
       description: text(EVENT_LIMITS.description),
       location: text(EVENT_LIMITS.location),
       noticeText: text(EVENT_LIMITS.notice),
+      // Before the times: a reset sets them in this order, and they are read in this zone.
+      /** IANA name of the zone the start and end times are in (EV-06). */
+      timeZone: new FormControl(defaultTimeZone(), {
+        nonNullable: true,
+        validators: [Validators.required],
+      }),
       startTime: new FormControl('', {
         nonNullable: true,
         validators: [Validators.required, dateTime],
@@ -166,7 +199,7 @@ export function eventForm() {
         nonNullable: true,
         validators: [Validators.required, dateTime],
       }),
-      deadline: new FormControl('', { nonNullable: true, validators: [dateTime] }),
+      deadline: new FormControl('', { nonNullable: true, validators: [deviceDateTime] }),
       allowModification: new FormControl(true, { nonNullable: true }),
       // A new event takes cash only, like the table's default.
       cash: new FormControl(true, { nonNullable: true }),
@@ -192,11 +225,13 @@ export function fillEventForm(
   items: readonly EventItem[] = [],
   discounts: readonly EventDiscount[] = [],
 ): void {
-  const at = (t?: Timestamp) => (t ? toTaipeiInput(timestampDate(t)) : '');
   const s = ev?.settings;
+  const zone = s?.timeZone || defaultTimeZone();
+  // The event's times are in its zone, the registration deadline in the device's.
+  const at = (t?: Timestamp) => (t ? toInput(timestampDate(t), zone) : '');
   form.controls.items.clear({ emitEvent: false });
   const rows = ev ? items : [undefined];
-  for (const item of rows) form.controls.items.push(fillItem(itemGroup(item), item));
+  for (const item of rows) form.controls.items.push(fillItem(itemGroup(item, zone), item));
   fillContacts(form.controls.organizerContacts, s?.organizerContacts);
   form.controls.discounts.clear({ emitEvent: false });
   for (const d of discounts) form.controls.discounts.push(discountGroup(d));
@@ -210,7 +245,8 @@ export function fillEventForm(
           noticeText: s.noticeText,
           startTime: at(s.startTime),
           endTime: at(s.endTime),
-          deadline: at(s.registrationDeadline),
+          deadline: s.registrationDeadline ? toInput(timestampDate(s.registrationDeadline)) : '',
+          timeZone: zone,
           allowModification: s.allowModification,
           cash: s.payment?.cashEnabled ?? false,
           transfer: s.payment?.transferEnabled ?? false,
@@ -221,6 +257,7 @@ export function fillEventForm(
           discounts: form.controls.discounts.getRawValue(),
         }
       : {
+          timeZone: zone,
           items: form.controls.items.getRawValue(),
           discounts: [],
         },
@@ -233,8 +270,9 @@ export function nextLevel(form: EventForm): number {
   return Math.max(1, ...levels.filter((n) => Number.isFinite(n))) + 1;
 }
 
-function stamp(v: string): Timestamp | undefined {
-  const d = v ? fromTaipeiInput(v) : undefined;
+/** A typed time as a timestamp; `stored` is what the server had, kept while the text still reads the same. */
+function stamp(v: string, zone?: string, stored?: Timestamp): Timestamp | undefined {
+  const d = v ? fromInput(v, zone, stored ? timestampDate(stored) : undefined) : undefined;
   return d ? timestampFromDate(d) : undefined;
 }
 
@@ -242,22 +280,34 @@ function optionalCount(v: string): number | undefined {
   return v.trim() === '' ? undefined : Number(v);
 }
 
+/** The event as the server has it, for the times the form must not re-read from text. */
+export interface StoredEvent {
+  settings?: EventSettings;
+  items?: readonly EventItem[];
+}
+
 /** What CreateEvent and UpdateEvent take: the full settings, items and discounts. */
-export function toEventInput(form: EventForm): {
+export function toEventInput(
+  form: EventForm,
+  stored: StoredEvent = {},
+): {
   settings: EventSettings;
   items: EventItemInput[];
   discounts: EventDiscount[];
 } {
   const v = form.getRawValue();
+  const old = stored.settings;
+  const oldItem = (id: string) => (id ? stored.items?.find((i) => i.id === id) : undefined);
   return {
     settings: create(EventSettingsSchema, {
       title: v.title.trim(),
       description: v.description,
       coverImageKey: v.coverImageKey,
-      startTime: stamp(v.startTime),
-      endTime: stamp(v.endTime),
+      startTime: stamp(v.startTime, v.timeZone, old?.startTime),
+      endTime: stamp(v.endTime, v.timeZone, old?.endTime),
+      timeZone: v.timeZone,
       location: v.location.trim(),
-      registrationDeadline: stamp(v.deadline),
+      registrationDeadline: stamp(v.deadline, undefined, old?.registrationDeadline),
       allowModification: v.allowModification,
       noticeText: v.noticeText,
       payment: {
@@ -275,8 +325,8 @@ export function toEventInput(form: EventForm): {
         allowMultiple: it.allowMultiple,
         maxParticipants: optionalCount(it.max),
         minParticipants: optionalCount(it.min),
-        startTime: stamp(it.start),
-        endTime: stamp(it.end),
+        startTime: stamp(it.start, v.timeZone, oldItem(it.id)?.startTime),
+        endTime: stamp(it.end, v.timeZone, oldItem(it.id)?.endTime),
       }),
     ),
     discounts: v.discounts.map((d) =>

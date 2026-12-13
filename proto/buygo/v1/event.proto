@@ -208,6 +208,10 @@ message EventSettings {
   PaymentSettings payment = 10;
   // Unset means none (EV-05).
   OrganizerContacts organizer_contacts = 11;
+  // IANA name of the time zone where the event takes place, for example "Asia/Taipei". The
+  // start and end times of the event and its items are shown in it. Empty on create means the
+  // default time zone (GetMeResponse.default_time_zone); empty on update is rejected (EV-06).
+  string time_zone = 12;
 }
 
 message Event {

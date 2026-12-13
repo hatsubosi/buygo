@@ -44,6 +44,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	defaultTimeZone, err := defaultTimeZoneFromEnv(os.Getenv("BUYGO_DEFAULT_TIME_ZONE"))
+	if err != nil {
+		slog.Error("Invalid default time zone", "error", err)
+		os.Exit(1)
+	}
+
 	devLogin, err := devLoginFromEnv(appEnv, os.Getenv("BUYGO_DEV_LOGIN"))
 	if err != nil {
 		slog.Error("Invalid dev login configuration", "error", err)
@@ -126,11 +132,12 @@ func main() {
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, service.WithImageStore(imageStore))
-	eventSvc := service.NewEventService(eventRepo, time.Now, service.WithEventImageStore(imageStore))
+	eventSvc := service.NewEventService(eventRepo, time.Now, service.WithEventImageStore(imageStore), service.WithDefaultTimeZone(defaultTimeZone))
 	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo, time.Now)
 
 	// 6. Handlers
 	userHandler := handler.NewUserHandler(userSvc,
+		handler.WithDefaultTimeZone(defaultTimeZone),
 		handler.WithHome(service.NewHomeService(groupBuySvc, eventSvc), imageBase),
 		handler.WithAnnouncements(service.NewAnnouncementService(postgres.NewAnnouncementRepository(database), time.Now)))
 	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc, imageBase)

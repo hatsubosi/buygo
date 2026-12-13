@@ -10,6 +10,7 @@ import {
   PricingMode,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { overrideDeviceTimeZone } from '../../../../shared/utils/local-time';
 import { fieldError, settingsForm, settingsValue, toSettings } from './settings-form';
 
 const STORED = create(GroupBuySettingsSchema, {
@@ -36,6 +37,30 @@ const STORED = create(GroupBuySettingsSchema, {
       externalUrl: 'https://emap.pcsc.com.tw/',
     },
   ],
+});
+
+describe('settings form in other zones', () => {
+  it('reads the deadline in the device zone and keeps the stored time while the text is the same', () => {
+    overrideDeviceTimeZone('America/New_York');
+    const stored = timestampFromDate(new Date('2026-11-01T06:30:20Z')); // the second 01:30
+    const base = create(GroupBuySettingsSchema, { ...STORED, deadline: stored });
+    const v = settingsValue(base);
+    expect(v.deadline).toBe('2026-11-01T01:30');
+    expect(toSettings(v, base).deadline).toEqual(stored);
+    // Typed again: read afresh, as the earlier one.
+    expect(toSettings({ ...v, deadline: '2026-11-01T01:45' }, base).deadline).toEqual(
+      timestampFromDate(new Date('2026-11-01T05:45:00Z')),
+    );
+  });
+
+  it('refuses a deadline in the hour the clocks skip', () => {
+    overrideDeviceTimeZone('America/New_York');
+    const c = settingsForm().controls;
+    c.deadline.setValue('2026-03-08T02:30');
+    expect(fieldError(c.deadline, '截止時間')).toBe('請填完整的日期與時間');
+    c.deadline.setValue('2026-03-08T03:30');
+    expect(fieldError(c.deadline, '截止時間')).toBe('');
+  });
 });
 
 describe('settings form', () => {

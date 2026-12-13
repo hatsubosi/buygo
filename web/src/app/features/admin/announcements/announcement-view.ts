@@ -1,10 +1,6 @@
 import { timestampDate, timestampFromDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 import type { Announcement } from '../../../core/api/gen/buygo/v1/user_pb';
-import {
-  formatTaipeiShortDate,
-  fromTaipeiInput,
-  toTaipeiInput,
-} from '../../../shared/utils/taipei-time';
+import { formatShortDate, fromInput, toInput } from '../../../shared/utils/local-time';
 
 /** The same limits as the backend, counted in Unicode code points. */
 export const TITLE_MAX = 100;
@@ -34,19 +30,17 @@ export function announcementStatus(
   return '顯示中';
 }
 
-/** 「11/14 起 · 到 12/15」 or 「11/10 起 · 沒有結束時間」, in Taipei time. */
+/** 「11/14 起 · 到 12/15」 or 「11/10 起 · 沒有結束時間」, in the device's zone. */
 export function announcementPeriod(
   a: Pick<Announcement, 'startsAt' | 'endsAt'>,
   now: Date,
 ): string {
-  const start = a.startsAt ? `${formatTaipeiShortDate(timestampDate(a.startsAt), now)} 起` : '';
-  const end = a.endsAt
-    ? `到 ${formatTaipeiShortDate(timestampDate(a.endsAt), now)}`
-    : '沒有結束時間';
+  const start = a.startsAt ? `${formatShortDate(timestampDate(a.startsAt), now)} 起` : '';
+  const end = a.endsAt ? `到 ${formatShortDate(timestampDate(a.endsAt), now)}` : '沒有結束時間';
   return `${start} · ${end}`;
 }
 
-/** What the form holds; the two times are datetime-local texts read as Taipei time. */
+/** What the form holds; the two times are datetime-local texts read in the device's zone. */
 export interface AnnouncementValue {
   title: string;
   body: string;
@@ -72,7 +66,7 @@ export interface AnnouncementPayload {
 
 /** A new announcement: starts at the current minute, so it shows at once. */
 export function blankValue(now: Date): AnnouncementValue {
-  return { title: '', body: '', pinned: false, startsAt: toTaipeiInput(now), endsAt: '' };
+  return { title: '', body: '', pinned: false, startsAt: toInput(now), endsAt: '' };
 }
 
 /** The form's value for an announcement being edited. */
@@ -81,8 +75,8 @@ export function valueOf(a: Announcement): AnnouncementValue {
     title: a.title,
     body: a.body,
     pinned: a.pinned,
-    startsAt: a.startsAt ? toTaipeiInput(timestampDate(a.startsAt)) : '',
-    endsAt: a.endsAt ? toTaipeiInput(timestampDate(a.endsAt)) : '',
+    startsAt: a.startsAt ? toInput(timestampDate(a.startsAt)) : '',
+    endsAt: a.endsAt ? toInput(timestampDate(a.endsAt)) : '',
   };
 }
 
@@ -91,8 +85,8 @@ export function valueOf(a: Announcement): AnnouncementValue {
  * original is not read again: the original, with its seconds, goes back.
  */
 function resolve(text: string, original: Timestamp | undefined): Timestamp | undefined {
-  if (original && text === toTaipeiInput(timestampDate(original))) return original;
-  const date = fromTaipeiInput(text);
+  if (original && text === toInput(timestampDate(original))) return original;
+  const date = fromInput(text);
   return date ? timestampFromDate(date) : undefined;
 }
 

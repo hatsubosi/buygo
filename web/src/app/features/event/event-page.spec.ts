@@ -16,6 +16,7 @@ import {
   type EventItem,
 } from '../../core/api/gen/buygo/v1/event_pb';
 import { MeSchema } from '../../core/api/gen/buygo/v1/user_pb';
+import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 import {
   discountFor,
   discountHint,
@@ -252,6 +253,55 @@ describe('event page', () => {
     must(twoDays.settings).endTime = at('2026-12-21T10:00:00Z');
     expect(eventTime(twoDays, now)).toBe('12/20（日）13:00–12/21（一）18:00');
     expect(eventMeta(event(), now)).toBe('小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59');
+  });
+
+  it('writes the event time in the zone of the event, with one suffix at the end', () => {
+    const inZone = (zone: string, start: string, end: string) => {
+      const ev = event();
+      must(ev.settings).timeZone = zone;
+      must(ev.settings).startTime = at(start);
+      must(ev.settings).endTime = at(end);
+      return ev;
+    };
+    // A Tokyo event on a Taipei device (default Taipei): 14:00 to 18:00 Tokyo time.
+    expect(
+      eventTime(inZone('Asia/Tokyo', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'), now),
+    ).toBe('12/20（日）14:00–18:00（GMT+9）');
+    // Over midnight in the zone shown (Tokyo), though it is the same day in Taipei.
+    expect(
+      eventTime(inZone('Asia/Tokyo', '2026-12-20T14:30:00Z', '2026-12-20T15:30:00Z'), now),
+    ).toBe('12/20（日）23:30–12/21（一）00:30（GMT+9）');
+    // The year is judged in the zone shown: 2026-12-31 23:30 in Tokyo is still 2026,
+    // while `now` in Tokyo is already 2027 (2026-12-31T15:30Z).
+    const newYear = new Date('2026-12-31T15:30:00Z');
+    expect(
+      eventTime(inZone('Asia/Tokyo', '2026-12-31T14:30:00Z', '2026-12-31T14:50:00Z'), newYear),
+    ).toBe('2026/12/31（四）23:30–23:50（GMT+9）');
+    // A Hong Kong event shows no suffix on a Taipei device: the same offset.
+    expect(
+      eventTime(inZone('Asia/Hong_Kong', '2026-12-20T05:00:00Z', '2026-12-20T10:00:00Z'), now),
+    ).toBe('12/20（日）13:00–18:00');
+    // New York: winter and summer are different offsets.
+    expect(
+      eventTime(inZone('America/New_York', '2026-07-04T16:00:00Z', '2026-07-04T20:00:00Z'), now),
+    ).toBe('07/04（六）12:00–16:00（GMT-4）');
+  });
+
+  it('writes a Taipei event with the suffix on a Tokyo device, and the deadline in device time', () => {
+    overrideDeviceTimeZone('Asia/Tokyo');
+    const ev = event();
+    must(ev.settings).timeZone = 'Asia/Taipei';
+    expect(eventTime(ev, now)).toBe('12/20（日）13:00–18:00（GMT+8）');
+    // Deadline 23:59 Taipei is 00:59 in Tokyo: the device's zone, not the default's.
+    expect(eventMeta(ev, now)).toBe('小安 主辦 · 現金或轉帳 · 報名截止 12/19（六）00:59（GMT+9）');
+  });
+
+  it('an event without a zone is shown in the default zone', () => {
+    const ev = event();
+    must(ev.settings).timeZone = '';
+    expect(eventTime(ev, now)).toBe('12/20（日）13:00–18:00');
+    must(ev.settings).timeZone = 'Mars/Base';
+    expect(eventTime(ev, now)).toBe('12/20（日）13:00–18:00');
   });
 
   it('says why a registration cannot be changed or cancelled, and whom to ask', () => {

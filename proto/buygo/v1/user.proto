@@ -154,6 +154,9 @@ message GetMeRequest {}
 message GetMeResponse {
   // Unset when the caller is not signed in.
   Me me = 1;
+  // IANA name of this deployment's default time zone, for guests too. Clients show times in the
+  // device's zone and add the offset when it differs from this one.
+  string default_time_zone = 2;
 }
 
 message UpdateMeRequest {

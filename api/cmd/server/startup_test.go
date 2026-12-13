@@ -43,6 +43,21 @@ func TestSiteOriginFromEnv(t *testing.T) {
 	}
 }
 
+func TestDefaultTimeZoneFromEnv(t *testing.T) {
+	for value, want := range map[string]string{
+		"": "Asia/Taipei", "Asia/Taipei": "Asia/Taipei", "America/New_York": "America/New_York", "UTC": "UTC",
+	} {
+		if got, err := defaultTimeZoneFromEnv(value); err != nil || got != want {
+			t.Errorf("defaultTimeZoneFromEnv(%q) = %q, %v; want %q", value, got, err, want)
+		}
+	}
+	for _, value := range []string{"Local", "Mars/Base", " Asia/Tokyo", "taipei time"} {
+		if got, err := defaultTimeZoneFromEnv(value); err == nil {
+			t.Errorf("defaultTimeZoneFromEnv(%q) = %q, want an error", value, got)
+		}
+	}
+}
+
 // The session purge runs once at startup, then on every tick, and stops with
 // its context.
 func TestRunPeriodic(t *testing.T) {

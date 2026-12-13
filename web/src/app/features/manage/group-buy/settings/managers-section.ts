@@ -24,7 +24,7 @@ import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { rpcServerText } from '../../../../shared/utils/rpc-error';
-import { formatTaipeiShortDate } from '../../../../shared/utils/taipei-time';
+import { formatShortDate } from '../../../../shared/utils/local-time';
 import { FavoritesDialogComponent, type FavoritesDialogData } from './favorites-dialog';
 import { TransferDialogComponent, type TransferDialogData } from './transfer-dialog';
 
@@ -286,14 +286,14 @@ export function inviteRow(inv: ManagerInvite, now: Date): InviteRow {
     const who = inv.usedBy?.displayName || '有人';
     return {
       id: inv.id,
-      text: `邀請連結 · ${who} 在 ${formatTaipeiShortDate(timestampDate(inv.usedAt), now)} 用過了`,
+      text: `邀請連結 · ${who} 在 ${formatShortDate(timestampDate(inv.usedAt), now)} 用過了`,
       usable: false,
     };
   }
   const expires = inv.expiresAt ? timestampDate(inv.expiresAt) : undefined;
   return {
     id: inv.id,
-    text: `邀請連結 · ${expires ? `${formatTaipeiShortDate(expires, now)} 到期` : '沒有期限'} · 尚未被使用`,
+    text: `邀請連結 · ${expires ? `${formatShortDate(expires, now)} 到期` : '沒有期限'} · 尚未被使用`,
     usable: true,
   };
 }

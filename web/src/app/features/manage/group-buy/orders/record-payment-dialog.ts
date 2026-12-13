@@ -17,6 +17,7 @@ import {
   type PaymentField,
   type PaymentOwner,
 } from '../../../groupbuy/payment-form';
+import { otherZoneHint } from '../../../../shared/utils/local-time';
 
 /** A manager may record either method, whatever the group buy offers members. */
 const METHODS = [PaymentMethod.CASH, PaymentMethod.TRANSFER];
@@ -77,7 +78,7 @@ export interface RecordPaymentData {
         >
           <input uiInput inputmode="numeric" formControlName="amount" data-testid="pay-amount" />
         </ui-field>
-        <ui-field label="收款時間" [error]="errorOf('paidAt')">
+        <ui-field label="收款時間" [hint]="zoneHint()" [error]="errorOf('paidAt')">
           <input uiInput type="datetime-local" formControlName="paidAt" />
         </ui-field>
         <ui-choice>
@@ -113,6 +114,7 @@ export class RecordPaymentDialogComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
   protected readonly data = inject<RecordPaymentData>(DIALOG_DATA);
   protected readonly methods = METHODS;
+  protected readonly zoneHint = otherZoneHint;
 
   private readonly start = newPayment(this.data.groupBuy, this.data.order, this.data.now());
   protected readonly form = new FormGroup({

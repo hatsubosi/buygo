@@ -3,6 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { describe, expect, it } from 'vitest';
 
 import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 import {
   GroupBuySchema,
   OrderSchema,
@@ -119,6 +120,18 @@ describe('the status strip', () => {
     const tomorrow = stripView(gb(new Date('2026-11-30T17:00:00Z')), NOW);
     expect(tomorrow.deadline).toBe('明天 01:00');
     expect(stripView(gb(new Date(NOW.getTime() + 30_000)), NOW).headline).toBe('不到 1 分鐘');
+  });
+
+  it('counts today and tomorrow in the device zone, and names its offset', () => {
+    overrideDeviceTimeZone('Asia/Tokyo');
+    // 15:59Z is 00:59 on 12/01 in Tokyo, while it is 13:00 on 11/30 there: tomorrow.
+    const v = stripView(gb(new Date('2026-11-30T15:59:00Z')), NOW);
+    expect(v.deadline).toBe('明天 00:59（GMT+9）');
+    overrideDeviceTimeZone('America/New_York');
+    // 10:59 on 11/30 in New York, now 23:00 on 11/29: tomorrow.
+    expect(stripView(gb(new Date('2026-11-30T15:59:00Z')), NOW).deadline).toBe(
+      '明天 10:59（GMT-5）',
+    );
   });
 
   it('is grey once the deadline passed or the group buy closed', () => {

@@ -1,6 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { describe, expect, it } from 'vitest';
+import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 
 import {
   LifecycleStatus,
@@ -396,5 +397,32 @@ describe('payment form', () => {
       amount: '520',
       paidAt: '2026-11-15T20:10',
     });
+  });
+
+  it('reads the time in the device zone, and keeps the stored one while the text is the same', () => {
+    overrideDeviceTimeZone('America/New_York');
+    const stored = new Date('2026-11-01T06:30:20Z'); // the second 01:30 in New York
+    const d = {
+      method: PaymentMethod.CASH,
+      accountLast5: '',
+      amount: '85',
+      paidAt: '2026-11-01T01:30',
+    };
+    const later = new Date('2026-11-02T00:00:00Z');
+    expect(paymentErrors(d, [PaymentMethod.CASH], later, stored)).toEqual({});
+    expect(toMyPayment(d, stored).paidAt).toBe(stored);
+    // Without the stored one the same text is the earlier 01:30.
+    expect(toMyPayment(d).paidAt).toEqual(new Date('2026-11-01T05:30:00Z'));
+    // A time the clocks skip is not a time.
+    const skipped = { ...d, paidAt: '2026-03-08T02:30' };
+    expect(paymentErrors(skipped, [PaymentMethod.CASH], later).paidAt).toBe('請填寫付款時間');
+    // And "not later than now" is judged on the instant, whatever the zone.
+    expect(
+      paymentErrors(
+        { ...d, paidAt: '2026-11-15T20:10' },
+        [PaymentMethod.CASH],
+        new Date('2026-11-15T12:10:00Z'),
+      ).paidAt,
+    ).toBe('付款時間不能晚於現在');
   });
 });

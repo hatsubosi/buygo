@@ -41,6 +41,7 @@ func TestUserHandler_GetMe(t *testing.T) {
 	resp, err := h.GetMe(context.Background(), connect.NewRequest(&v1.GetMeRequest{}))
 	require.NoError(t, err)
 	assert.Nil(t, resp.Msg.Me, "a guest gets an empty response")
+	assert.Equal(t, "Asia/Taipei", resp.Msg.DefaultTimeZone, "guests get the default zone, Taipei unless configured")
 
 	u := fixtures.User(t, db, "organizer-1", user.RoleOrganizer)
 	require.NoError(t, postgres.NewIdentityRepository(db).Create(context.Background(), &user.Identity{
@@ -56,6 +57,14 @@ func TestUserHandler_GetMe(t *testing.T) {
 	assert.True(t, me.ManagesAnything)
 	assert.Equal(t, []v1.LoginProvider{v1.LoginProvider_LOGIN_PROVIDER_DISCORD}, me.LinkedProviders)
 	assert.Nil(t, me.DefaultContact)
+	assert.Equal(t, "Asia/Taipei", resp.Msg.DefaultTimeZone)
+
+	configured := NewUserHandler(h.svc, WithDefaultTimeZone("Europe/London"))
+	for name, ctx := range map[string]context.Context{"guest": context.Background(), "member": fixtures.AuthContext(u)} {
+		resp, err := configured.GetMe(ctx, connect.NewRequest(&v1.GetMeRequest{}))
+		require.NoError(t, err, name)
+		assert.Equal(t, "Europe/London", resp.Msg.DefaultTimeZone, name)
+	}
 }
 
 func TestUserHandler_UpdateMe_Contact(t *testing.T) {

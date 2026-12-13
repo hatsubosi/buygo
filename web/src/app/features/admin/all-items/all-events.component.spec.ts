@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LifecycleStatus } from '../../../core/api/gen/buygo/v1/common_pb';
 import { EventSchema } from '../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../core/event/event.service';
-import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
+import { formatDate } from '../../../shared/utils/local-time';
 import { AllEventsComponent, toEventRow } from './all-events.component';
 
 const created = new Date('2026-12-10T03:00:00Z');
@@ -41,7 +41,7 @@ describe('toEventRow', () => {
       name: '春酒派對',
       creator: '主辦小華',
       count: 9,
-      created: formatTaipeiDate(created),
+      created: formatDate(created),
       link: ['/manage/e', 'e1'],
     });
   });

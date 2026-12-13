@@ -9,6 +9,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { combineLatest } from 'rxjs';
 
 import { PaymentMethod, PaymentRecordStatus } from '../../core/api/gen/buygo/v1/common_pb';
@@ -21,7 +22,7 @@ import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
-import { toTaipeiInput } from '../../shared/utils/taipei-time';
+import { otherZoneHint, toInput } from '../../shared/utils/local-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
 import { OrderStepComponent } from '../groupbuy/order-step';
 import {
@@ -137,9 +138,13 @@ export class EventPayPageComponent {
   protected readonly waiting = computed(
     () => !this.editId() && paymentProgress(this.reg()?.summary).waiting,
   );
-  protected readonly maxTime = signal(toTaipeiInput(new Date()));
+  /** 「日本時間（Asia/Tokyo）」 when the device is not in the default zone. */
+  protected readonly zoneHint = otherZoneHint;
+  protected readonly maxTime = signal(toInput(new Date()));
+  /** The time of the record being edited, as the server has it. */
+  private readonly storedPaidAt = signal<Date | undefined>(undefined);
   private readonly errors = computed(() =>
-    paymentErrors(this.draft(), this.accepted(), new Date()),
+    paymentErrors(this.draft(), this.accepted(), new Date(), this.storedPaidAt()),
   );
 
   constructor() {
@@ -162,15 +167,17 @@ export class EventPayPageComponent {
     if (!ev || ev.id !== this.id()) return;
     if (reg) {
       const now = new Date();
-      this.maxTime.set(toTaipeiInput(now));
+      this.maxTime.set(toInput(now));
       if (this.editId()) {
         const p = reg.payments.find((x) => x.id === this.editId());
         if (p && p.status === PaymentRecordStatus.PENDING && !p.recordedByManager) {
+          this.storedPaidAt.set(p.paidAt ? timestampDate(p.paidAt) : undefined);
           this.form.setValue(editPayment(p));
         } else {
           this.gone.set(true);
         }
       } else {
+        this.storedPaidAt.set(undefined);
         this.form.setValue(newPayment(ev, reg, now));
       }
     }
@@ -206,7 +213,7 @@ export class EventPayPageComponent {
     }
     this.sending.set(true);
     try {
-      const payment = toMyPayment(this.draft());
+      const payment = toMyPayment(this.draft(), this.storedPaidAt());
       const saved = this.editId()
         ? await this.events.updateMyPayment(this.editId(), payment)
         : await this.events.addMyPayment(reg.id, payment);

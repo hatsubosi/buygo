@@ -57,7 +57,7 @@ function groupBuy(contacts?: GroupBuySettings['organizerContacts']): GroupBuy {
   });
 }
 
-const PAID_AT = timestampFromDate(new Date('2026-11-08T13:30:00Z'));
+const PAID_AT = timestampFromDate(new Date('2026-11-08T13:30:07Z'));
 
 function order(o: Exclude<MessageInitShape<typeof OrderSchema>, Order> = {}): Order {
   return create(OrderSchema, {
@@ -413,7 +413,8 @@ describe('PayPageComponent', () => {
     await t.settle();
     expect(t.groupBuys.updateMyPayment).toHaveBeenCalledWith(
       'p1',
-      expect.objectContaining({ amount: 500n }),
+      // The seconds the input cannot show are still there: nothing was typed.
+      expect.objectContaining({ amount: 500n, paidAt: new Date('2026-11-08T13:30:07Z') }),
     );
 
     TestBed.resetTestingModule();

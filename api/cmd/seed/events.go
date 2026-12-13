@@ -39,6 +39,7 @@ func eventInput(now time.Time) service.EventInput {
 			StartTime:            start,
 			EndTime:              start.Add(5 * time.Hour),
 			Location:             "台北市中山區 骰子工坊",
+			TimeZone:             "Asia/Taipei",
 			RegistrationDeadline: &deadline,
 			AllowModification:    true,
 			Payment:              &service.PaymentSettingsInput{CashEnabled: true, TransferEnabled: true, TransferInstructions: "玉山銀行（808） 戶名 小安"},

@@ -1076,6 +1076,7 @@ With several rules the largest applicable discount wins.
 | notice_text | [string](#string) |  |  |
 | payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
 | organizer_contacts | [OrganizerContacts](#buygo-v1-OrganizerContacts) |  | Unset means none (EV-05). |
+| time_zone | [string](#string) |  | IANA name of the time zone where the event takes place, for example &#34;Asia/Taipei&#34;. The start and end times of the event and its items are shown in it. Empty on create means the default time zone (GetMeResponse.default_time_zone); empty on update is rejected (EV-06). |
 
 
 
@@ -4754,6 +4755,7 @@ A user as seen by a sysadmin.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | me | [Me](#buygo-v1-Me) |  | Unset when the caller is not signed in. |
+| default_time_zone | [string](#string) |  | IANA name of this deployment&#39;s default time zone, for guests too. Clients show times in the device&#39;s zone and add the offset when it differs from this one. |
 
 
 

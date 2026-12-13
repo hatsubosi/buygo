@@ -28,7 +28,7 @@ import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
-import { formatTaipeiDate } from '../../shared/utils/taipei-time';
+import { formatDate } from '../../shared/utils/local-time';
 import { rpcErrorText } from '../../shared/utils/rpc-error';
 
 const ROLE_LABELS: Partial<Record<UserRole, string>> = {
@@ -108,7 +108,7 @@ export class ProfileComponent {
   protected readonly roleLabel = computed(() => ROLE_LABELS[this.me()?.role ?? 0] ?? '使用者');
   protected readonly joined = computed(() => {
     const at = this.me()?.createdAt;
-    return at ? formatTaipeiDate(new Date(Number(at.seconds) * 1000)) : '';
+    return at ? formatDate(new Date(Number(at.seconds) * 1000)) : '';
   });
 
   protected readonly rows = computed<LoginMethodRow[]>(() => {

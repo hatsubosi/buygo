@@ -10,21 +10,15 @@ import {
 } from '../../core/api/gen/buygo/v1/user_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
-import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { formatDeadline, hourOf } from '../../shared/utils/local-time';
 import { isOpen as isEventOpen, statusTag as eventStatusTag } from '../event/event-page';
 import { itemCount } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { closingDeadline, timeLeft } from '../groupbuy/shop';
 
-const hourFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Taipei',
-  hour: '2-digit',
-  hourCycle: 'h23',
-});
-
-/** 小明，晚安 (Taipei time: 早安 5–11, 午安 11–18, else 晚安); no name for a guest. */
+/** 小明，晚安 (the device's time: 早安 5–11, 午安 11–18, else 晚安); no name for a guest. */
 export function greeting(name: string, now: Date): string {
-  const hour = Number(hourFormat.format(now));
+  const hour = hourOf(now);
   const word = hour >= 5 && hour < 11 ? '早安' : hour >= 11 && hour < 18 ? '午安' : '晚安';
   return name ? `${name}，${word}` : word;
 }
@@ -71,9 +65,7 @@ export function hero(f: GetHomeFeaturedResponse, now: Date): Hero {
     const left = timeLeft(deadline, now);
     countdown = left.text;
     closing = left.closing;
-    parts.push(
-      `${closing ? closingDeadline(deadline, now) : formatTaipeiDeadline(deadline, now)} 截止`,
-    );
+    parts.push(`${closing ? closingDeadline(deadline, now) : formatDeadline(deadline, now)} 截止`);
   }
   return {
     link: isEvent ? `/e/${f.eventId}` : `/g/${f.groupBuyId}`,

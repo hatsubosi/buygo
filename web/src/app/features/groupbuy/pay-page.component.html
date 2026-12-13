@@ -90,7 +90,7 @@
           />
         </ui-field>
       </div>
-      <ui-field label="付款時間" [error]="error('paidAt')">
+      <ui-field label="付款時間" [hint]="zoneHint()" [error]="error('paidAt')">
         <input
           uiInput
           type="datetime-local"

@@ -82,6 +82,25 @@ describe('event settings form', () => {
     expect(out.discounts.map((d) => [d.minDistinctItems, d.discountAmount])).toEqual([[2, 50n]]);
   });
 
+  it('keeps every stored instant to the second when no time was typed', () => {
+    const { ev, items } = stored();
+    const settings = ev.settings!;
+    settings.startTime = at('2026-12-20T05:00:07Z');
+    settings.endTime = at('2026-12-20T10:00:08Z');
+    settings.registrationDeadline = at('2026-12-18T15:59:09Z');
+    items[1].startTime = at('2026-12-20T04:00:10Z');
+    items[1].endTime = at('2026-12-20T05:00:11Z');
+    const form = eventForm();
+    fillEventForm(form, ev, items, []);
+
+    const out = toEventInput(form, { settings, items });
+    expect(out.settings.startTime).toEqual(settings.startTime);
+    expect(out.settings.endTime).toEqual(settings.endTime);
+    expect(out.settings.registrationDeadline).toEqual(settings.registrationDeadline);
+    expect(out.items[1].startTime).toEqual(items[1].startTime);
+    expect(out.items[1].endTime).toEqual(items[1].endTime);
+  });
+
   it('starts a new event with one empty item, cash only and changes allowed', () => {
     const form = eventForm();
     fillEventForm(form);

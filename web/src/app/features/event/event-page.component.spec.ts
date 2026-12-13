@@ -5,6 +5,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 
 import {
   ContactPlatform,
@@ -32,6 +33,8 @@ function must<T>(value: T | null | undefined): T {
 }
 
 const DEADLINE = timestampFromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
+/** Midnight UTC, a week from now. */
+const EVENT_DAY = Math.floor((Date.now() + 7 * 24 * 3_600_000) / 86_400_000) * 86_400_000;
 
 function event(
   o: {
@@ -40,6 +43,8 @@ function event(
     status?: LifecycleStatus;
     contacts?: OrganizerContactVisibility;
     canManage?: boolean;
+    /** The event's own zone, with a start and end at 05:00Z and 09:00Z a week from now. */
+    zone?: string;
   } = {},
 ) {
   return create(EventSchema, {
@@ -55,6 +60,9 @@ function event(
           }
         : undefined,
       title: '12/20 桌遊聚會',
+      timeZone: o.zone ?? '',
+      startTime: o.zone ? timestampFromDate(new Date(EVENT_DAY + 5 * 3_600_000)) : undefined,
+      endTime: o.zone ? timestampFromDate(new Date(EVENT_DAY + 9 * 3_600_000)) : undefined,
       registrationDeadline: DEADLINE,
       allowModification: o.allowModification ?? true,
       noticeText: o.notice ?? '',
@@ -116,7 +124,7 @@ function registration(
         method: PaymentMethod.TRANSFER,
         accountLast5: '40217',
         amount: 300n,
-        paidAt: timestampFromDate(new Date('2026-11-08T13:30:00Z')),
+        paidAt: timestampFromDate(new Date('2026-11-08T13:30:07Z')),
         status: PaymentRecordStatus.PENDING,
       },
     ],
@@ -200,6 +208,27 @@ afterEach(() => {
 });
 
 describe('EventPageComponent', () => {
+  it('shows a Tokyo event in Tokyo time with the suffix, and the deadline in the device time without', async () => {
+    const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Tokyo' }) });
+    // 05:00Z to 09:00Z is 14:00 to 18:00 in Tokyo, on a Taipei device (default Taipei).
+    expect(t.el.textContent).toMatch(/14:00–18:00（GMT\+9）/);
+    expect(t.el.textContent).toMatch(/報名截止 \d\d\/\d\d（.）\d\d:\d\d(?!（GMT)/);
+  });
+
+  it('shows a Taipei event in Taipei time with the suffix on a Tokyo device', async () => {
+    overrideDeviceTimeZone('Asia/Tokyo');
+    const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Taipei' }) });
+    expect(t.el.textContent).toMatch(/13:00–17:00（GMT\+8）/);
+    // The deadline is in the device's time, which is not the default's.
+    expect(t.el.textContent).toMatch(/報名截止 \d\d\/\d\d（.）\d\d:\d\d（GMT\+9）/);
+  });
+
+  it('shows an event in the zone of the default, a Taipei one on a Taipei device, with no suffix at all', async () => {
+    const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Taipei' }) });
+    expect(t.el.textContent).toMatch(/13:00–17:00/);
+    expect(t.el.textContent).not.toContain('GMT');
+  });
+
   it('registers: steppers, a checkbox for one-seat items, the estimate and the notice', async () => {
     const t = await setup(EventPageComponent, { ev: event({ notice: '活動前五天起不退費。' }) });
     expect(t.el.textContent).toContain('上限 24 · 已報 18');
@@ -440,7 +469,10 @@ describe('EventPayPageComponent', () => {
     await t.settle();
     expect(t.events.updateMyPayment).toHaveBeenCalledWith(
       'p1',
-      expect.objectContaining({ amount: 300n }),
+      expect.objectContaining({
+        amount: 300n,
+        paidAt: new Date('2026-11-08T13:30:07Z'),
+      }),
     );
   });
 });

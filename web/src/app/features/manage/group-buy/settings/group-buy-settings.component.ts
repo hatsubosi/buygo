@@ -43,7 +43,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
-import { toTaipeiInput } from '../../../../shared/utils/taipei-time';
+import { toInput, withDeviceZone } from '../../../../shared/utils/local-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
@@ -130,6 +130,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly form = settingsForm();
   protected readonly c = this.form.controls;
   protected readonly limits = LIMITS;
+  /** 「台北時間。已截止後仍可改回開放中。」: the deadline's zone is always written. */
+  protected readonly deadlineHint = () => withDeviceZone('已截止後仍可改回開放中。');
   protected readonly pickupTypes = PICKUP_TYPES;
   protected readonly roundingMethods = ROUNDING_METHODS;
   protected readonly roundingDigits = ROUNDING_DIGITS;
@@ -389,7 +391,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
           this.show(updated);
           if (reopen) {
             const d = updated.settings?.deadline;
-            this.c.deadline.setValue(d ? toTaipeiInput(timestampDate(d)) : '');
+            this.c.deadline.setValue(d ? toInput(timestampDate(d)) : '');
           }
         } catch (err) {
           throw new Error(rpcServerText(err, SAY), { cause: err });

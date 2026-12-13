@@ -14,6 +14,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     channel: 'chrome', // the installed Google Chrome; no browser download
+    // The pages show times in the device's zone; the specs type and read Taipei time.
+    timezoneId: 'Asia/Taipei',
     trace: 'on-first-retry',
   },
   projects: [

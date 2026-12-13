@@ -28,6 +28,7 @@ type Event struct {
 	TransferInstructions       *string
 	OrganizerContacts          []OrganizerContact `gorm:"serializer:json"`
 	OrganizerContactVisibility string
+	TimeZone                   string
 	CreatedAt                  time.Time
 	UpdatedAt                  time.Time
 	Managers                   []*User          `gorm:"many2many:event_managers;"`
@@ -125,7 +126,7 @@ func (m *Event) ToDomain() *event.Event {
 	ev := &event.Event{
 		ID: m.ID, CreatorID: m.CreatorID, Title: m.Title, Description: deref(m.Description),
 		CoverImageKey: deref(m.CoverImageKey), Status: lifecycle.FromText(m.Status),
-		StartTime: m.StartTime, EndTime: m.EndTime, Location: m.Location,
+		StartTime: m.StartTime, EndTime: m.EndTime, Location: m.Location, TimeZone: m.TimeZone,
 		RegistrationDeadline: m.RegistrationDeadline, AllowModification: m.AllowModification,
 		NoticeText: deref(m.NoticeText), CashEnabled: m.PaymentCashEnabled,
 		TransferEnabled: m.PaymentTransferEnabled, TransferInstructions: deref(m.TransferInstructions),
@@ -153,7 +154,7 @@ func FromDomainEvent(ev *event.Event) *Event {
 	return &Event{
 		ID: ev.ID, CreatorID: ev.CreatorID, Title: ev.Title, Description: nonEmpty(ev.Description),
 		CoverImageKey: nonEmpty(ev.CoverImageKey), Status: ev.Status.Text(),
-		StartTime: ev.StartTime, EndTime: ev.EndTime, Location: ev.Location,
+		StartTime: ev.StartTime, EndTime: ev.EndTime, Location: ev.Location, TimeZone: ev.TimeZone,
 		RegistrationDeadline: ev.RegistrationDeadline, AllowModification: ev.AllowModification,
 		NoticeText: nonEmpty(ev.NoticeText), PaymentCashEnabled: ev.CashEnabled,
 		PaymentTransferEnabled: ev.TransferEnabled, TransferInstructions: nonEmpty(ev.TransferInstructions),

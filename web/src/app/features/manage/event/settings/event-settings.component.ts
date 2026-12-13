@@ -10,6 +10,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
@@ -32,7 +33,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
-import { toTaipeiInput } from '../../../../shared/utils/taipei-time';
+import { toInput, withDeviceZone, zoneLabel } from '../../../../shared/utils/local-time';
 import { ManagersSectionComponent } from '../../group-buy/settings/managers-section';
 import {
   StatusDialogComponent,
@@ -56,8 +57,10 @@ import {
   itemGroup,
   type ItemGroup,
   nextLevel,
+  revalidateTimes,
   toEventInput,
 } from './event-settings-form';
+import { zoneOptions } from './time-zone-options';
 import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/utils/unsaved-changes';
 
@@ -127,6 +130,17 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
     () => !this.loading() && !this.loadFailed() && !this.notFound(),
   );
   protected readonly event = signal<Event | null>(null);
+  /** The items as the server has them: a time left as it was is sent back as it was. */
+  private readonly storedItems = signal<readonly EventItem[]>([]);
+  /** The zone chosen for the start and end times. */
+  private readonly zone = toSignal(this.c.timeZone.valueChanges, {
+    initialValue: this.c.timeZone.value,
+  });
+  /** 「日本時間（Asia/Tokyo）」: what the start and end times are in. */
+  protected readonly zoneNote = computed(() => zoneLabel(this.zone()));
+  protected readonly zones = computed(() => zoneOptions(this.event()?.settings?.timeZone));
+  /** 「台北時間。已截止後仍可改回開放中。」: the deadline's zone is always written. */
+  protected readonly deadlineHint = () => withDeviceZone('已截止後仍可改回開放中。');
   protected readonly favorites = signal<UserRef[]>([]);
   protected readonly favoritesFailed = signal(false);
   /** /manage/e/new: favourites ticked to become managers after CreateEvent. */
@@ -143,6 +157,13 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
 
   protected readonly isCreator = computed(() => this.event()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.event()?.effectiveStatus));
+
+  constructor() {
+    // Typed times stay when the zone changes; whether each one is a real time there does not.
+    this.c.timeZone.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      revalidateTimes(this.form);
+    });
+  }
 
   ngOnInit(): void {
     void this.loadFavorites();
@@ -195,6 +216,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
 
   private fill(ev: Event, items: readonly EventItem[], discounts: readonly EventDiscount[]): void {
     this.show(ev);
+    this.storedItems.set(items);
     fillEventForm(this.form, ev, items, discounts);
     this.coverUrl.set(ev.coverImageUrl);
   }
@@ -340,7 +362,10 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
     }
     this.saving.set(true);
     try {
-      const { settings, items, discounts } = toEventInput(this.form);
+      const { settings, items, discounts } = toEventInput(this.form, {
+        settings: this.event()?.settings,
+        items: this.storedItems(),
+      });
       if (this.isNew) {
         const created = await this.events.createEvent(settings, items, discounts);
         const id = created.event?.id ?? '';
@@ -401,7 +426,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
           this.show(updated);
           if (reopen) {
             const next = updated.settings?.registrationDeadline;
-            this.c.deadline.setValue(next ? toTaipeiInput(timestampDate(next)) : '');
+            this.c.deadline.setValue(next ? toInput(timestampDate(next)) : '');
           }
         } catch (err) {
           throw new Error(rpcServerText(err, SAY), { cause: err });

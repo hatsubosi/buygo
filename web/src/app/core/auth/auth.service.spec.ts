@@ -5,6 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { MeSchema, UserRole, UserService, type Me } from '../api/gen/buygo/v1/user_pb';
+import { defaultTimeZone } from '../../shared/utils/local-time';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
 import { AuthService } from './auth.service';
@@ -60,6 +61,22 @@ describe('AuthService', () => {
     expect(auth.isLoading()).toBe(false);
     expect(auth.user()?.id).toBe('u1');
     expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('takes the default time zone from GetMe, guests too', async () => {
+    expect(defaultTimeZone()).toBe('Asia/Taipei');
+    getMe.mockResolvedValue({ defaultTimeZone: 'Asia/Tokyo' });
+    const { auth } = setup();
+    await auth.init();
+    expect(auth.user()).toBeNull();
+    expect(defaultTimeZone()).toBe('Asia/Tokyo');
+  });
+
+  it('keeps the default time zone when GetMe sends none or a name the browser rejects', async () => {
+    getMe.mockResolvedValue({ me: me(), defaultTimeZone: 'Mars/Base' });
+    const { auth } = setup();
+    await auth.init();
+    expect(defaultTimeZone()).toBe('Asia/Taipei');
   });
 
   it('is a guest when GetMe has no user', async () => {

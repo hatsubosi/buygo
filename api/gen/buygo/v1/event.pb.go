@@ -331,8 +331,12 @@ type EventSettings struct {
 	Payment           *PaymentSettings `protobuf:"bytes,10,opt,name=payment,proto3" json:"payment,omitempty"`
 	// Unset means none (EV-05).
 	OrganizerContacts *OrganizerContacts `protobuf:"bytes,11,opt,name=organizer_contacts,json=organizerContacts,proto3" json:"organizer_contacts,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// IANA name of the time zone where the event takes place, for example "Asia/Taipei". The
+	// start and end times of the event and its items are shown in it. Empty on create means the
+	// default time zone (GetMeResponse.default_time_zone); empty on update is rejected (EV-06).
+	TimeZone      string `protobuf:"bytes,12,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EventSettings) Reset() {
@@ -440,6 +444,13 @@ func (x *EventSettings) GetOrganizerContacts() *OrganizerContacts {
 		return x.OrganizerContacts
 	}
 	return nil
+}
+
+func (x *EventSettings) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
 }
 
 type Event struct {
@@ -4017,7 +4028,7 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"_remaining\"f\n" +
 	"\rEventDiscount\x12,\n" +
 	"\x12min_distinct_items\x18\x01 \x01(\x05R\x10minDistinctItems\x12'\n" +
-	"\x0fdiscount_amount\x18\x02 \x01(\x03R\x0ediscountAmount\"\x9f\x04\n" +
+	"\x0fdiscount_amount\x18\x02 \x01(\x03R\x0ediscountAmount\"\xbc\x04\n" +
 	"\rEventSettings\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12&\n" +
@@ -4032,7 +4043,8 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"noticeText\x123\n" +
 	"\apayment\x18\n" +
 	" \x01(\v2\x19.buygo.v1.PaymentSettingsR\apayment\x12J\n" +
-	"\x12organizer_contacts\x18\v \x01(\v2\x1b.buygo.v1.OrganizerContactsR\x11organizerContacts\"\xf7\x04\n" +
+	"\x12organizer_contacts\x18\v \x01(\v2\x1b.buygo.v1.OrganizerContactsR\x11organizerContacts\x12\x1b\n" +
+	"\ttime_zone\x18\f \x01(\tR\btimeZone\"\xf7\x04\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\bsettings\x18\x02 \x01(\v2\x17.buygo.v1.EventSettingsR\bsettings\x121\n" +

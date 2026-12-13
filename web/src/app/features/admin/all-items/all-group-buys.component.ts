@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { GroupBuy } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
-import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
+import { formatDate } from '../../../shared/utils/local-time';
 import { groupBuyStatus } from '../../manage/home/group-buy-row';
 import { AdminHeaderComponent } from '../admin-header.component';
 import {
@@ -21,7 +21,7 @@ export function toGroupBuyRow(gb: GroupBuy): AllItemsRow {
     statusTone: status.tone,
     creator: gb.creator?.displayName || '—',
     count: gb.orderCount,
-    created: gb.createdAt ? formatTaipeiDate(timestampDate(gb.createdAt)) : '—',
+    created: gb.createdAt ? formatDate(timestampDate(gb.createdAt)) : '—',
     link: ['/manage/g', gb.id],
   };
 }

@@ -4,7 +4,7 @@ import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/group
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { accountDigits } from '../../../groupbuy/checkout';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
-import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
+import { formatDateTime } from '../../../../shared/utils/local-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
 
 /**
@@ -81,7 +81,7 @@ export function paymentCard(order: Payable): PaymentCard {
     .map((p): PendingRecord => {
       const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
       const amountText = p.amount < 0n ? `退款 ${formatTwd(-p.amount)}` : formatTwd(p.amount);
-      const time = p.paidAt ? formatTaipeiDateTime(timestampDate(p.paidAt)) : '';
+      const time = p.paidAt ? formatDateTime(timestampDate(p.paidAt)) : '';
       const when = [time, p.recordedByManager ? '主辦人記錄' : '回報'].filter(Boolean).join(' ');
       return {
         id: p.id,

@@ -4,6 +4,7 @@ import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { type Me, UserService } from '../api/gen/buygo/v1/user_pb';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { TransportToken } from '../providers/transport.token';
+import { setDefaultTimeZone } from '../../shared/utils/local-time';
 import { GroupBuyCart } from '../groupbuy/cart';
 import { OrderDraft } from '../groupbuy/order-draft';
 
@@ -132,6 +133,7 @@ export class AuthService {
     try {
       const res = await this.client.getMe({});
       this._user.set(res.me ?? null);
+      if (res.defaultTimeZone) setDefaultTimeZone(res.defaultTimeZone);
     } catch (err) {
       // Treat as a guest. A suspended user was already handled by the error
       // interceptor; an unreachable server belongs to no button, so say so

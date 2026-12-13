@@ -20,12 +20,14 @@ type Event struct {
 	ManagerIDs []string // the managers besides the creator
 	Managers   []*user.User
 
-	Title                string
-	Description          string
-	CoverImageKey        string
-	StartTime            time.Time
-	EndTime              time.Time
-	Location             string
+	Title         string
+	Description   string
+	CoverImageKey string
+	StartTime     time.Time
+	EndTime       time.Time
+	Location      string
+	// IANA name of the zone the event takes place in (EV-06).
+	TimeZone             string
 	RegistrationDeadline *time.Time
 	// Whether registrants may change their own registration while open.
 	AllowModification bool

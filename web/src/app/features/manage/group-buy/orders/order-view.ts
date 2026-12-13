@@ -26,7 +26,7 @@ import {
   optionOf,
   PICKUP_LABELS,
 } from '../../../groupbuy/checkout';
-import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
+import { formatDateTime } from '../../../../shared/utils/local-time';
 import {
   amountRows,
   ITEM_STATUS,
@@ -255,7 +255,7 @@ export function paymentRows(order: { payments: readonly Payment[] } | null): Pay
           ? `退款 ${formatTwd(-p.amount)}（${method}）`
           : `${method} ${formatTwd(p.amount)}`;
       const detail = [
-        p.paidAt ? formatTaipeiDateTime(timestampDate(p.paidAt)) : '',
+        p.paidAt ? formatDateTime(timestampDate(p.paidAt)) : '',
         digits ? `後五碼 ${digits}` : '',
         p.recordedByManager ? '主辦人記錄' : '成員回報',
       ]

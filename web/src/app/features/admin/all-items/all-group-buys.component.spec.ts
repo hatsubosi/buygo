@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LifecycleStatus } from '../../../core/api/gen/buygo/v1/common_pb';
 import { GroupBuySchema } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
-import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
+import { formatDate } from '../../../shared/utils/local-time';
 import { AllGroupBuysComponent, toGroupBuyRow } from './all-group-buys.component';
 
 const created = new Date('2026-12-10T03:00:00Z');
@@ -53,7 +53,7 @@ describe('toGroupBuyRow', () => {
       name: '春酒團購',
       creator: '主辦小華',
       count: 4,
-      created: formatTaipeiDate(created),
+      created: formatDate(created),
       link: ['/manage/g', 'g1'],
     });
   });

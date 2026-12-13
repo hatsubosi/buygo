@@ -4,7 +4,7 @@ import {
   OrderItemStatus as S,
   type SpecSummaryRow,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
+import { formatShortDate, formatTime } from '../../../../shared/utils/local-time';
 
 /**
  * Pure logic of 到貨進度 and 整批推進 (stage-4 4-9): which statuses can be
@@ -204,8 +204,9 @@ export function allocationNote(
   a: Allocation,
   failing = false,
 ): { text: string; tone: 'plain' | 'warn' | 'muted' } {
-  const at = a.orderedAt
-    ? `${formatTaipeiDateTime(timestampDate(a.orderedAt)).slice(5)} 下單，`
+  const orderedAt = a.orderedAt ? timestampDate(a.orderedAt) : undefined;
+  const at = orderedAt
+    ? `${formatShortDate(orderedAt, orderedAt)} ${formatTime(orderedAt)} 下單，`
     : '';
   const base = `${at}訂 ${a.itemQuantity} 件`;
   if (a.quantity === 0) {

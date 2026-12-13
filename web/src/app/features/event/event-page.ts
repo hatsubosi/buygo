@@ -16,7 +16,7 @@ import type {
 import type { Me } from '../../core/api/gen/buygo/v1/user_pb';
 import { EMPTY_CONTACT, type ContactDraft } from '../../core/groupbuy/order-draft';
 import { formatTwd } from '../../core/groupbuy/money-format';
-import { formatTaipeiDeadline, formatTaipeiShortDate } from '../../shared/utils/taipei-time';
+import { formatDeadline, formatTime, isSameDay, zoneSuffix } from '../../shared/utils/local-time';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
@@ -201,17 +201,23 @@ export function statusTag(ev: Event, now: Date): Tag {
   return { label: '已截止', tone: 'sunken' };
 }
 
-const hm = (d: Date) => formatTaipeiDeadline(d, d).slice(-5);
-
-/** 12/20（日）13:00–18:00 */
+/**
+ * 12/20（日）13:00–18:00 in the event's own zone (EV-06), with one suffix at the
+ * end (12/20（日）13:00–18:00（GMT+9）) when that zone's offset is not the
+ * default's or the device's. A year, and "same day", are the zone's.
+ */
 export function eventTime(ev: Event, now: Date): string {
   const s = ev.settings;
   if (!s?.startTime) return '';
+  const zone = s.timeZone;
   const start = timestampDate(s.startTime);
   const end = s.endTime ? timestampDate(s.endTime) : undefined;
-  const sameDay = end && formatTaipeiShortDate(start, now) === formatTaipeiShortDate(end, now);
-  const endText = !end ? '' : sameDay ? `–${hm(end)}` : `–${formatTaipeiDeadline(end, now)}`;
-  return `${formatTaipeiDeadline(start, now)}${endText}`;
+  const endText = !end
+    ? ''
+    : isSameDay(start, end, zone)
+      ? `–${formatTime(end, zone, false)}`
+      : `–${formatDeadline(end, now, zone, false)}`;
+  return `${formatDeadline(start, now, zone, false)}${endText}${zoneSuffix(end ?? start, zone)}`;
 }
 
 /** 小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59 */
@@ -224,7 +230,7 @@ export function eventMeta(ev: Event, now: Date): string {
   );
   if (methods.length) parts.push(methods.join('或'));
   if (s?.registrationDeadline) {
-    parts.push(`報名截止 ${formatTaipeiDeadline(timestampDate(s.registrationDeadline), now)}`);
+    parts.push(`報名截止 ${formatDeadline(timestampDate(s.registrationDeadline), now)}`);
   }
   return parts.join(' · ');
 }

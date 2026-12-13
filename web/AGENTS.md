@@ -61,6 +61,10 @@ run from `web/`.
   `core/providers/transport.provider.ts`.
 - Playwright `toBeInViewport({ ratio: 1 })` fails on elements with fractional widths (ratio 0.9987 for a
   fully visible tab); compare `getBoundingClientRect()` with a 0.5px tolerance instead (`e2e/manual/4-8.spec.ts`).
+- Times on screen come only from `shared/utils/local-time.ts` (frontend.md「時間」). Unit tests run with the device
+  pinned to `Asia/Taipei` and the default zone `Asia/Taipei` (`src/testing/pin-time-zone.ts`, `setupFiles` in
+  `angular.json`, so the machine's `TZ` does not matter); a test that needs another device calls
+  `overrideDeviceTimeZone('Asia/Tokyo')`, and `setDefaultTimeZone` changes the default.
 - Searching: exclude `node_modules/`, `dist/`, `coverage/`.
 
 ## Angular style

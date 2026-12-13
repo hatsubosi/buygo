@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { Event } from '../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../core/event/event.service';
-import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
+import { formatDate } from '../../../shared/utils/local-time';
 import { groupBuyStatus } from '../../manage/home/group-buy-row';
 import { AdminHeaderComponent } from '../admin-header.component';
 import {
@@ -21,7 +21,7 @@ export function toEventRow(ev: Event): AllItemsRow {
     statusTone: status.tone,
     creator: ev.creator?.displayName || '—',
     count: ev.registrationCount,
-    created: ev.createdAt ? formatTaipeiDate(timestampDate(ev.createdAt)) : '—',
+    created: ev.createdAt ? formatDate(timestampDate(ev.createdAt)) : '—',
     link: ['/manage/e', ev.id],
   };
 }

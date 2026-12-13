@@ -4,7 +4,7 @@ import type {
   Registration,
   RegistrationItem,
 } from '../../../core/api/gen/buygo/v1/event_pb';
-import { formatTaipeiDateTime } from '../../../shared/utils/taipei-time';
+import { formatDateTime } from '../../../shared/utils/local-time';
 
 /** What SetAttendance takes for one item. */
 export type AttendanceEntry = Pick<
@@ -50,7 +50,7 @@ export function attendanceCard(
   const status = attendanceStatus(attended, quantity);
   const title = `${item.itemName} ×${quantity}`;
   const by = item.attendedBy?.displayName;
-  const at = item.attendedAt ? formatTaipeiDateTime(timestampDate(item.attendedAt)) : '';
+  const at = item.attendedAt ? formatDateTime(timestampDate(item.attendedAt)) : '';
   return {
     itemId: item.eventItemId,
     title,

@@ -17,6 +17,7 @@ import { UiButton } from '../../../shared/ui/button/button';
 import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiDialogRef } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { withZoneHint } from '../../../shared/utils/local-time';
 import {
   type AnnouncementField,
   announcementErrors,
@@ -64,7 +65,7 @@ import {
         ></textarea>
       </ui-field>
       <div class="times">
-        <ui-field label="開始顯示" hint="到這個時間才會出現" [error]="errorOf('startsAt')">
+        <ui-field label="開始顯示" [hint]="startsHint()" [error]="errorOf('startsAt')">
           <input
             uiInput
             data-field="startsAt"
@@ -73,7 +74,7 @@ import {
             (blur)="touch('startsAt')"
           />
         </ui-field>
-        <ui-field label="結束顯示" optional hint="不填就一直顯示" [error]="errorOf('endsAt')">
+        <ui-field label="結束顯示" optional [hint]="endsHint()" [error]="errorOf('endsAt')">
           <input
             uiInput
             data-field="endsAt"
@@ -169,6 +170,8 @@ import {
   `,
 })
 export class AnnouncementFormComponent {
+  protected readonly startsHint = () => withZoneHint('到這個時間才會出現');
+  protected readonly endsHint = () => withZoneHint('不填就一直顯示');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Set when the form sits in a bottom sheet: closing is refused while saving. */
   private readonly dialogRef = inject(UiDialogRef, { optional: true });

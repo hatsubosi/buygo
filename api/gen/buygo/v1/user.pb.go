@@ -386,9 +386,12 @@ func (*GetMeRequest) Descriptor() ([]byte, []int) {
 type GetMeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset when the caller is not signed in.
-	Me            *Me `protobuf:"bytes,1,opt,name=me,proto3" json:"me,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Me *Me `protobuf:"bytes,1,opt,name=me,proto3" json:"me,omitempty"`
+	// IANA name of this deployment's default time zone, for guests too. Clients show times in the
+	// device's zone and add the offset when it differs from this one.
+	DefaultTimeZone string `protobuf:"bytes,2,opt,name=default_time_zone,json=defaultTimeZone,proto3" json:"default_time_zone,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetMeResponse) Reset() {
@@ -426,6 +429,13 @@ func (x *GetMeResponse) GetMe() *Me {
 		return x.Me
 	}
 	return nil
+}
+
+func (x *GetMeResponse) GetDefaultTimeZone() string {
+	if x != nil {
+		return x.DefaultTimeZone
+	}
+	return ""
 }
 
 type UpdateMeRequest struct {
@@ -2763,9 +2773,10 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x0fdefault_contact\x18\b \x01(\v2\x11.buygo.v1.ContactR\x0edefaultContact\x129\n" +
 	"\n" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x0e\n" +
-	"\fGetMeRequest\"-\n" +
+	"\fGetMeRequest\"Y\n" +
 	"\rGetMeResponse\x12\x1c\n" +
-	"\x02me\x18\x01 \x01(\v2\f.buygo.v1.MeR\x02me\"p\n" +
+	"\x02me\x18\x01 \x01(\v2\f.buygo.v1.MeR\x02me\x12*\n" +
+	"\x11default_time_zone\x18\x02 \x01(\tR\x0fdefaultTimeZone\"p\n" +
 	"\x0fUpdateMeRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12:\n" +
 	"\x0fdefault_contact\x18\x02 \x01(\v2\x11.buygo.v1.ContactR\x0edefaultContact\"0\n" +

@@ -3,11 +3,11 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 
 import type { Announcement } from '../../core/api/gen/buygo/v1/user_pb';
 import { UiTag } from '../../shared/ui/tag/tag';
-import { formatTaipeiShortDate } from '../../shared/utils/taipei-time';
+import { formatShortDate } from '../../shared/utils/local-time';
 
 /**
  * One announcement (canvases Home, HomeDesktop, HomeEmpty): accent left border,
- * 「公告 · M/D」 (the start date in Taipei time), 「置頂」 when pinned, the title and
+ * 「公告 · M/D」 (the start date in the device's zone), 「置頂」 when pinned, the title and
  * the whole body. Not a link. The text is the user's own: interpolation only,
  * line breaks kept by `white-space: pre-line`, never HTML.
  */
@@ -71,6 +71,6 @@ export class AnnouncementCardComponent {
   readonly level = input(2);
   protected readonly date = computed(() => {
     const at = this.announcement().startsAt;
-    return at ? formatTaipeiShortDate(timestampDate(at), timestampDate(at)) : '';
+    return at ? formatShortDate(timestampDate(at), timestampDate(at)) : '';
   });
 }

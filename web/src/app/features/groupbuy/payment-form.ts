@@ -7,7 +7,7 @@ import {
   type PaymentSummary,
 } from '../../core/api/gen/buygo/v1/common_pb';
 import type { MyPayment } from '../../core/groupbuy/groupbuy.service';
-import { fromTaipeiInput, toTaipeiInput } from '../../shared/utils/taipei-time';
+import { fromInput, toInput } from '../../shared/utils/local-time';
 import { paymentProgress } from './payment-progress';
 
 /** What the 回報付款 form holds; the amount and time stay text until sent. */
@@ -16,7 +16,7 @@ export interface PaymentDraft {
   accountLast5: string;
   /** Whole NT dollars, digits only. */
   amount: string;
-  /** datetime-local value in Taipei time. */
+  /** datetime-local value in the device's time zone. */
   paidAt: string;
 }
 
@@ -63,7 +63,7 @@ export function newPayment(gb: PaymentOwner, order: PaidRecord, now: Date): Paym
     method: acceptedMethods(gb)[0] ?? PaymentMethod.UNSPECIFIED,
     accountLast5: lastTransfer(order.payments)?.accountLast5 ?? '',
     amount: left > 0n ? left.toString() : '',
-    paidAt: toTaipeiInput(now),
+    paidAt: toInput(now),
   };
 }
 
@@ -73,7 +73,7 @@ export function editPayment(p: Payment): PaymentDraft {
     method: p.method,
     accountLast5: p.accountLast5,
     amount: p.amount.toString(),
-    paidAt: p.paidAt ? toTaipeiInput(timestampDate(p.paidAt)) : '',
+    paidAt: p.paidAt ? toInput(timestampDate(p.paidAt)) : '',
   };
 }
 
@@ -82,6 +82,8 @@ export function paymentErrors(
   d: PaymentDraft,
   accepted: readonly PaymentMethod[],
   now: Date,
+  /** The time the record being edited was stored with; kept when the field is untouched. */
+  stored?: Date,
 ): Partial<Record<PaymentField, string>> {
   const out: Partial<Record<PaymentField, string>> = {};
   if (!accepted.includes(d.method)) out.method = '請選擇付款方式';
@@ -91,15 +93,15 @@ export function paymentErrors(
   const amount = d.amount.trim().replace(/,/g, '');
   if (!amount) out.amount = '請填寫金額';
   else if (!/^\d+$/.test(amount) || BigInt(amount) === 0n) out.amount = '金額要是大於 0 的整數';
-  const at = fromTaipeiInput(d.paidAt);
+  const at = fromInput(d.paidAt, undefined, stored);
   if (!at) out.paidAt = '請填寫付款時間';
   else if (at.getTime() > now.getTime()) out.paidAt = '付款時間不能晚於現在';
   return out;
 }
 
 /** The record to send; call only when paymentErrors is empty. */
-export function toMyPayment(d: PaymentDraft): MyPayment {
-  const paidAt = fromTaipeiInput(d.paidAt);
+export function toMyPayment(d: PaymentDraft, stored?: Date): MyPayment {
+  const paidAt = fromInput(d.paidAt, undefined, stored);
   if (!paidAt) throw new Error('toMyPayment: the payment time is not valid');
   return {
     method: d.method,

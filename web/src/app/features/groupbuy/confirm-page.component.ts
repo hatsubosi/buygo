@@ -13,7 +13,7 @@ import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
-import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { formatDeadline } from '../../shared/utils/local-time';
 import { confirmCancelOrder } from './cancel-order-dialog';
 import {
   PICKUP_LABELS,
@@ -122,7 +122,7 @@ export class ConfirmPageComponent {
   protected readonly editUntil = computed(() => {
     const ts = this.shop.groupBuy()?.settings?.deadline;
     if (!ts) return '截止前都可以回來修改';
-    const at = formatTaipeiDeadline(new Date(Number(ts.seconds) * 1000), new Date());
+    const at = formatDeadline(new Date(Number(ts.seconds) * 1000), new Date());
     return `${at} 截止前都可以回來修改`;
   });
   /** Nothing to save: no order yet and nothing chosen. */

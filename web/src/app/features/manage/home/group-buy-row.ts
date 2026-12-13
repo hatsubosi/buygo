@@ -2,7 +2,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { LifecycleStatus } from '../../../core/api/gen/buygo/v1/common_pb';
 import type { ManagerGroupBuy } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { STATUS_TONES, type UiTagTone } from '../../../shared/ui/tag/tag';
-import { formatTaipeiDeadline } from '../../../shared/utils/taipei-time';
+import { formatDeadline } from '../../../shared/utils/local-time';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -68,7 +68,7 @@ export function toGroupBuyRow(item: ManagerGroupBuy, now: Date): GroupBuyRow {
 /** 「還有 15 天 · 11/30（一）23:59 截止」 while open, otherwise just the deadline. */
 export function deadlineText(statusLabel: string, deadline: Date | undefined, now: Date): string {
   if (!deadline) return '沒有截止時間';
-  const text = `${formatTaipeiDeadline(deadline, now)} 截止`;
+  const text = `${formatDeadline(deadline, now)} 截止`;
   const left = deadline.getTime() - now.getTime();
   if (statusLabel !== '開放中' || left <= 0) return text;
   const remaining =

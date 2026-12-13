@@ -28,6 +28,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { MeSchema } from '../../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { overrideDeviceTimeZone, setDefaultTimeZone } from '../../../../shared/utils/local-time';
 import { EventService } from '../../../../core/event/event.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
@@ -89,12 +90,15 @@ interface Options {
   favoritesFail?: boolean;
   state?: unknown;
   displayName?: string;
+  items?: EventItem[];
 }
 
 async function setup(o: Options = {}) {
   const ev = o.ev ?? event();
   const events = {
-    getEvent: vi.fn().mockResolvedValue({ event: ev, items: ITEMS, discounts: DISCOUNTS }),
+    getEvent: vi
+      .fn()
+      .mockResolvedValue({ event: ev, items: o.items ?? ITEMS, discounts: DISCOUNTS }),
     updateEvent: vi
       .fn()
       .mockImplementation(
@@ -170,7 +174,7 @@ async function setup(o: Options = {}) {
   const button = (text: string) => buttons(text)[0];
   const input = (label: string) =>
     must(
-      Array.from(el.querySelectorAll<HTMLInputElement>('input, textarea')).find(
+      Array.from(el.querySelectorAll<HTMLInputElement>('input, textarea, select')).find(
         (i) =>
           i.getAttribute('aria-label') === label ||
           i.closest('label')?.querySelector('.ui-field__name')?.textContent?.trim() === label,
@@ -477,5 +481,213 @@ describe('organizer contacts on the event settings page (EV-05)', () => {
     await t.settle();
     expect(sent(t).organizerContacts?.contacts.map((c) => c.handle)).toEqual(['an_buygo']);
     expect(sent(t).organizerContacts?.visibility).toBe(OrganizerContactVisibility.EVERYONE);
+  });
+
+  describe('time zones (EV-06)', () => {
+    /** An event in `zone` from 14:00 to 18:00 there on 2026-12-20 (Tokyo: 05:00Z to 09:00Z). */
+    const inZone = (timeZone: string, start: string, end: string, extra = {}) =>
+      event({
+        settings: create(EventSettingsSchema, {
+          title: '活動',
+          timeZone,
+          startTime: at(start),
+          endTime: at(end),
+          registrationDeadline: at('2026-12-18T15:59:00Z'),
+          allowModification: true,
+          payment: { cashEnabled: true },
+          ...extra,
+        }),
+      });
+    const zoneSelect = (el: HTMLElement) => must(el.querySelector<HTMLSelectElement>('select'));
+    const choose = (el: HTMLElement, zone: string) => {
+      const select = zoneSelect(el);
+      select.value = zone;
+      select.dispatchEvent(new Event('change'));
+    };
+    const saved = (ctx: Awaited<ReturnType<typeof setup>>) =>
+      ctx.events.updateEvent.mock.calls[0] as [string, EventSettings, EventItemInput[]];
+
+    it('shows the times in the zone of the event, and sends them back as they were when untouched', async () => {
+      const ctx = await setup({
+        ev: inZone('Asia/Tokyo', '2026-12-20T05:00:30Z', '2026-12-20T09:00:00Z'),
+        items: [
+          create(EventItemSchema, {
+            id: 'i1',
+            name: '入場',
+            price: 300n,
+            startTime: at('2026-12-20T05:00:45Z'),
+          }),
+        ],
+      });
+      expect(zoneSelect(ctx.el).value).toBe('Asia/Tokyo');
+      expect(ctx.input('開始時間').value).toBe('2026-12-20T14:00');
+      expect(ctx.input('結束時間').value).toBe('2026-12-20T18:00');
+      expect(ctx.input('入場的開始時間').value).toBe('2026-12-20T14:00');
+      // The deadline is the device's (Taipei): 15:59Z is 23:59 there.
+      expect(ctx.input('報名截止時間（選填；時間到自動截止）').value).toBe('2026-12-18T23:59');
+      ctx.click('儲存');
+      await ctx.settle();
+      const [, settings, items] = saved(ctx);
+      expect(settings.timeZone).toBe('Asia/Tokyo');
+      // The stored seconds survive: nothing was typed.
+      expect(settings.startTime).toEqual(at('2026-12-20T05:00:30Z'));
+      expect(items[0].startTime).toEqual(at('2026-12-20T05:00:45Z'));
+      expect(settings.registrationDeadline).toEqual(at('2026-12-18T15:59:00Z'));
+    });
+
+    it('keeps the stored one of two equal wall times when untouched, and reads a typed one as the earlier', async () => {
+      // 2026-11-01 01:30 in New York happens twice; the stored one is the second.
+      const second = '2026-11-01T06:30:00Z';
+      const ctx = await setup({ ev: inZone('America/New_York', second, '2026-11-01T08:00:00Z') });
+      expect(ctx.input('開始時間').value).toBe('2026-11-01T01:30');
+      ctx.click('儲存');
+      await ctx.settle();
+      expect(saved(ctx)[1].startTime).toEqual(at(second));
+
+      ctx.events.updateEvent.mockClear();
+      ctx.type(ctx.input('開始時間'), '2026-11-01T01:45');
+      ctx.click('儲存');
+      await ctx.settle();
+      // Typed anew, so it is read as the earlier of the two 01:45.
+      expect(saved(ctx)[1].startTime).toEqual(at('2026-11-01T05:45:00Z'));
+    });
+
+    it('changing the zone keeps the typed times and changes the instants, items too', async () => {
+      const ctx = await setup({
+        ev: inZone('Asia/Tokyo', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'),
+        items: [
+          create(EventItemSchema, {
+            id: 'i1',
+            name: '入場',
+            price: 300n,
+            startTime: at('2026-12-20T05:00:00Z'),
+            endTime: at('2026-12-20T06:00:00Z'),
+          }),
+        ],
+      });
+      choose(ctx.el, 'America/New_York');
+      await ctx.settle();
+      expect(ctx.input('開始時間').value).toBe('2026-12-20T14:00');
+      expect(ctx.input('入場的結束時間').value).toBe('2026-12-20T15:00');
+      expect(ctx.el.textContent).toContain('東部時間（America/New_York）');
+      ctx.click('儲存');
+      await ctx.settle();
+      const [, settings, items] = saved(ctx);
+      expect(settings.timeZone).toBe('America/New_York');
+      expect(settings.startTime).toEqual(at('2026-12-20T19:00:00Z'));
+      expect(settings.endTime).toEqual(at('2026-12-20T23:00:00Z'));
+      expect(items[0].startTime).toEqual(at('2026-12-20T19:00:00Z'));
+      expect(items[0].endTime).toEqual(at('2026-12-20T20:00:00Z'));
+      // The deadline is not the event's: it did not move.
+      expect(settings.registrationDeadline).toEqual(at('2026-12-18T15:59:00Z'));
+      expect(ctx.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('marks the page changed when only the zone is chosen', async () => {
+      const ctx = await setup({
+        ev: inZone('Asia/Tokyo', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'),
+      });
+      choose(ctx.el, 'Asia/Seoul');
+      expect(ctx.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('a time the clocks skip is not saved, until another zone makes it real', async () => {
+      const ctx = await setup({
+        ev: inZone('America/New_York', '2026-03-08T15:00:00Z', '2026-03-08T17:00:00Z'),
+      });
+      ctx.type(ctx.input('開始時間'), '2026-03-08T02:30');
+      ctx.click('儲存');
+      await ctx.settle();
+      expect(ctx.events.updateEvent).not.toHaveBeenCalled();
+      expect(ctx.el.textContent).toContain('請填完整的日期與時間');
+      choose(ctx.el, 'Asia/Tokyo');
+      await ctx.settle();
+      expect(ctx.el.textContent).not.toContain('請填完整的日期與時間');
+      ctx.click('儲存');
+      await ctx.settle();
+      expect(saved(ctx)[1].startTime).toEqual(at('2026-03-07T17:30:00Z'));
+    });
+
+    it('checks the order of start and end in the event zone', async () => {
+      const ctx = await setup({
+        ev: inZone('Asia/Tokyo', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'),
+      });
+      ctx.type(ctx.input('結束時間'), '2026-12-20T13:00');
+      ctx.click('儲存');
+      await ctx.settle();
+      expect(ctx.events.updateEvent).not.toHaveBeenCalled();
+      expect(ctx.el.textContent).toContain('結束時間不能早於開始時間');
+    });
+
+    it('starts a new event in the default zone and lists it first, once', async () => {
+      setDefaultTimeZone('Asia/Tokyo');
+      const ctx = await setup({ id: null });
+      expect(zoneSelect(ctx.el).value).toBe('Asia/Tokyo');
+      const groups = Array.from(zoneSelect(ctx.el).querySelectorAll('optgroup'));
+      expect(groups.map((g) => g.label)).toEqual(['常用', '全部']);
+      const common = Array.from(groups[0].querySelectorAll('option')).map((o) => o.value);
+      expect(common).toEqual([
+        'Asia/Tokyo',
+        'Asia/Taipei',
+        'Asia/Seoul',
+        'Asia/Hong_Kong',
+        'Asia/Singapore',
+        'Asia/Bangkok',
+        'America/Los_Angeles',
+        'America/New_York',
+        'Europe/London',
+        'Europe/Paris',
+      ]);
+      expect(groups[0].querySelector('option')?.textContent).toBe('日本時間（Asia/Tokyo）');
+      const all = Array.from(groups[1].querySelectorAll('option')).map((o) => o.value);
+      expect(all.length).toBeGreaterThan(300);
+      expect(all).toEqual([...all].sort());
+
+      ctx.type(ctx.input('活動名稱'), '讀書會');
+      ctx.type(ctx.input('開始時間'), '2027-01-10T14:00');
+      ctx.type(ctx.input('結束時間'), '2027-01-10T16:00');
+      ctx.type(ctx.input('項目名稱'), '入場');
+      ctx.fixture.detectChanges();
+      ctx.type(ctx.input('入場的價格'), '100');
+      ctx.click('建立活動');
+      await ctx.settle();
+      const [settings] = ctx.events.createEvent.mock.calls[0] as [EventSettings];
+      expect(settings.timeZone).toBe('Asia/Tokyo');
+      expect(settings.startTime).toEqual(at('2027-01-10T05:00:00Z'));
+    });
+
+    it('keeps a stored zone the browser does not list, in 常用', async () => {
+      const ctx = await setup({
+        ev: inZone('UTC', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'),
+      });
+      expect(zoneSelect(ctx.el).value).toBe('UTC');
+      const common = Array.from(zoneSelect(ctx.el).querySelectorAll('optgroup')[0].children);
+      expect(common.at(-1)?.textContent).toBe('UTC');
+    });
+
+    it('says which zone each time is in, and always names the deadline zone', async () => {
+      const ctx = await setup({
+        ev: inZone('Asia/Tokyo', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'),
+      });
+      const hints = Array.from(ctx.el.querySelectorAll('.ui-field__hint')).map(
+        (h) => h.textContent,
+      );
+      expect(hints).toContain('台北時間。已截止後仍可改回開放中。');
+      expect(hints.filter((h) => h === '日本時間（Asia/Tokyo）')).toHaveLength(2);
+      expect(ctx.el.textContent).toContain('項目的開始與結束時間是日本時間（Asia/Tokyo）。');
+    });
+
+    it('writes the deadline zone of a device that is not in the default zone', async () => {
+      overrideDeviceTimeZone('Asia/Tokyo');
+      const ctx = await setup({
+        ev: inZone('Asia/Tokyo', '2026-12-20T05:00:00Z', '2026-12-20T09:00:00Z'),
+      });
+      const hints = Array.from(ctx.el.querySelectorAll('.ui-field__hint')).map(
+        (h) => h.textContent,
+      );
+      expect(hints).toContain('日本時間（Asia/Tokyo）。已截止後仍可改回開放中。');
+      // The device is in Tokyo: the deadline (15:59Z) reads 00:59 on the 19th.
+      expect(ctx.input('報名截止時間（選填；時間到自動截止）').value).toBe('2026-12-19T00:59');
+    });
   });
 });

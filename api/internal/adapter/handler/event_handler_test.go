@@ -33,6 +33,7 @@ func eventSettingsProto() *v1.EventSettings {
 		StartTime:            timestamppb.New(handlerT0.Add(240 * time.Hour)),
 		EndTime:              timestamppb.New(handlerT0.Add(248 * time.Hour)),
 		Location:             "台北",
+		TimeZone:             "Asia/Tokyo",
 		RegistrationDeadline: timestamppb.New(handlerT0.Add(48 * time.Hour)),
 		AllowModification:    true,
 		NoticeText:           "請準時",

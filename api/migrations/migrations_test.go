@@ -75,6 +75,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		StartTime: at, EndTime: later, RegistrationDeadline: &deadline, Location: "Taipei", CreatorID: user.ID,
 		AllowModification: true, NoticeText: ptr("n"), PaymentCashEnabled: true, PaymentTransferEnabled: true,
 		TransferInstructions: ptr("bank 123"), CreatedAt: at, UpdatedAt: later,
+		TimeZone:                   "Asia/Tokyo",
 		OrganizerContacts:          []model.OrganizerContact{{Label: "小安", Platform: "discord", Handle: "an"}},
 		OrganizerContactVisibility: "participants",
 	}

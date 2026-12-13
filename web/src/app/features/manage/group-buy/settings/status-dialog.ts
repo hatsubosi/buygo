@@ -6,7 +6,7 @@ import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { fromTaipeiInput } from '../../../../shared/utils/taipei-time';
+import { fromInput, withDeviceZone } from '../../../../shared/utils/local-time';
 
 export interface StatusDialogData {
   title: string;
@@ -29,12 +29,7 @@ export interface StatusDialogData {
     <ui-dialog-frame [title]="data.title" [error]="error()">
       <p>{{ data.body }}</p>
       @if (data.askDeadline) {
-        <ui-field
-          label="新的截止時間"
-          optional
-          hint="原本的截止時間已經過了。留空就是不設截止時間。"
-          [error]="deadlineError()"
-        >
+        <ui-field label="新的截止時間" optional [hint]="hint" [error]="deadlineError()">
           <input uiInput type="datetime-local" [formControl]="deadline" />
         </ui-field>
       }
@@ -56,6 +51,7 @@ export class StatusDialogComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
   protected readonly data = inject<StatusDialogData>(DIALOG_DATA);
   protected readonly deadline = new FormControl('', { nonNullable: true });
+  protected readonly hint = withDeviceZone('原本的截止時間已經過了。留空就是不設截止時間。');
   protected readonly error = signal('');
   protected readonly deadlineError = signal('');
 
@@ -65,7 +61,7 @@ export class StatusDialogComponent {
     let reopen: ReopenDeadline;
     if (this.data.askDeadline) {
       const value = this.deadline.value;
-      const when = value ? fromTaipeiInput(value) : undefined;
+      const when = value ? fromInput(value) : undefined;
       if (value && !when) {
         this.deadlineError.set('請填完整的日期與時間');
         return;

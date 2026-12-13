@@ -28,7 +28,7 @@ import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
 import { UserSheetComponent, type UserSheetData, type UserSheetResult } from './user-sheet';
-import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
+import { formatDate } from '../../../shared/utils/local-time';
 
 export const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
@@ -221,7 +221,7 @@ export class AdminUsersComponent implements OnInit {
   }
 
   protected joined(user: AdminUser): string {
-    return user.createdAt ? formatTaipeiDate(timestampDate(user.createdAt)) : '—';
+    return user.createdAt ? formatDate(timestampDate(user.createdAt)) : '—';
   }
 
   protected readonly activity = activityText;

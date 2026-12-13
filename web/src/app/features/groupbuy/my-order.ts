@@ -16,7 +16,7 @@ import {
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
-import { formatTaipeiShortDate } from '../../shared/utils/taipei-time';
+import { formatShortDate, formatTime } from '../../shared/utils/local-time';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import {
   PICKUP_LABELS,
@@ -384,24 +384,13 @@ export function paymentRows(payments: readonly Payment[], now: Date): PaymentRow
     return {
       id: p.id,
       title: p.recordedByManager ? `主辦人代記 · ${base}` : base,
-      when: when ? `${formatTaipeiShortDate(when, now)} ${taipeiTime(when)}` : '',
+      when: when ? `${formatShortDate(when, now)} ${formatTime(when)}` : '',
       amount: formatTwd(p.amount),
       tag: RECORD_STATUS[p.status] ?? { label: '', tone: 'neutral' },
       rejectReason: p.status === PaymentRecordStatus.REJECTED ? p.rejectReason : '',
       editable: p.status === PaymentRecordStatus.PENDING && !p.recordedByManager,
     };
   });
-}
-
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Taipei',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-function taipeiTime(date: Date): string {
-  return timeFormat.format(date);
 }
 
 /** The sentence under the actions: why the member cannot cancel, or neither edit nor cancel. */

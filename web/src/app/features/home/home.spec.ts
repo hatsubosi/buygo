@@ -13,6 +13,7 @@ import {
   TodoKind,
   TodoSchema,
 } from '../../core/api/gen/buygo/v1/user_pb';
+import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 import { card, emptyText, greeting, hero, homeCase, isOpenNow, mineText, todoRows } from './home';
 
 const NOW = new Date('2026-12-08T04:00:00Z'); // 12:00 Taipei
@@ -53,6 +54,18 @@ describe('greeting', () => {
   ])('at %s says %s', (iso, word) => {
     expect(greeting('', new Date(iso))).toBe(word);
     expect(greeting('小明', new Date(iso))).toBe(`小明，${word}`);
+  });
+});
+
+describe('greeting on other devices', () => {
+  it('goes by the time of the device, not of Taipei', () => {
+    const at = new Date('2026-12-08T00:30:00Z'); // 08:30 Taipei, 09:30 Tokyo, 19:30 the evening before in New York
+    expect(greeting('', at)).toBe('早安');
+    overrideDeviceTimeZone('America/New_York');
+    expect(greeting('', at)).toBe('晚安');
+    overrideDeviceTimeZone('Asia/Tokyo');
+    expect(greeting('小明', new Date('2026-12-08T01:30:00Z'))).toBe('小明，早安');
+    expect(greeting('小明', new Date('2026-12-08T02:00:00Z'))).toBe('小明，午安');
   });
 });
 

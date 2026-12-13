@@ -3,7 +3,7 @@ import { PaymentRecordStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/
 import type { Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
-import { formatTaipeiTime } from '../../shared/utils/taipei-time';
+import { formatTime } from '../../shared/utils/local-time';
 import { PAYMENT_STATUS } from '../groupbuy/my-order';
 
 // 5-12: the check-in QR a registrant shows, and the page a manager opens by
@@ -26,7 +26,7 @@ export function lastRecorded(r: Registration): string {
     if (!latest || at > latest.at) latest = { at, by: item.attendedBy?.displayName ?? '' };
   }
   if (!latest) return '';
-  return `最後登記 ${formatTaipeiTime(latest.at)}${latest.by ? ` · ${latest.by}` : ''}`;
+  return `最後登記 ${formatTime(latest.at)}${latest.by ? ` · ${latest.by}` : ''}`;
 }
 
 export interface CheckinMoney {

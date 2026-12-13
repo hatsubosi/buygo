@@ -7,6 +7,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { overrideDeviceTimeZone } from '../../../../shared/utils/local-time';
 import {
   ContactPlatform,
   LifecycleStatus,
@@ -347,6 +348,27 @@ describe('GroupBuySettingsComponent', () => {
     await data.run({ clearDeadline: true });
     ctx.fixture.detectChanges();
     expect(ctx.input('截止時間（選填；時間到自動截止）').value).toBe('');
+  });
+
+  it('names the deadline zone: Taipei on a Taipei device, the device zone elsewhere', async () => {
+    const stored = timestampFromDate(new Date('2026-11-30T15:59:30Z'));
+    const withDeadline = () => {
+      const gb = groupBuy();
+      must(gb.settings).deadline = stored;
+      return gb;
+    };
+    const taipei = await setup({ gb: withDeadline() });
+    expect(taipei.el.textContent).toContain('台北時間。已截止後仍可改回開放中。');
+    TestBed.resetTestingModule();
+    overrideDeviceTimeZone('Asia/Tokyo');
+    const tokyo = await setup({ gb: withDeadline() });
+    expect(tokyo.el.textContent).toContain('日本時間（Asia/Tokyo）。已截止後仍可改回開放中。');
+    // The field reads the stored instant in the device's zone, and saves it unchanged.
+    expect(tokyo.input('截止時間（選填；時間到自動截止）').value).toBe('2026-12-01T00:59');
+    tokyo.click('儲存');
+    await tokyo.settle();
+    const [, sent] = tokyo.groupBuys.updateGroupBuy.mock.calls[0] as [string, GroupBuySettings];
+    expect(sent.deadline).toEqual(stored);
   });
 
   it('keeps archiving and deleting from a manager', async () => {

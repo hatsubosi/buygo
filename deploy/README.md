@@ -52,6 +52,9 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 
   `-p` 讓容器與 volume 用另一個名字；`--env-file` 只決定 compose 檔裡 `${...}` 的值，`env_file` 讀哪份檔要靠 `BUYGO_ENV_FILE`。
   e2e 對它跑時把 `E2E_STACK_URL`、`E2E_DEV_URL` 都設成它的網址（例如 `http://localhost:18000`）。
+- 預設時區：`.env` 裡設 `BUYGO_DEFAULT_TIME_ZONE`（IANA 名稱，例如 `Asia/Tokyo`），沒設是 `Asia/Taipei`。
+  新活動一開始用這個時區；訪客的裝置時區和它不同時，畫面上的時間後面會加註「（GMT+9）」這類時差。
+  名稱不存在（或寫 `Local`）時 API 不啟動。已經建好的活動不受影響，各自記著自己的時區。改了要重啟 `api`（`up -d api`）。
 - compose 會替 `migrate` 與 `api` 設 `DB_HOST=db`、`DB_PORT=5432`（compose 網路裡的主機名稱），`.env` 裡不用寫。
 - `api` 有設 `BUYGO_TRUSTED_PROXY=true`：前面剛好一層 Caddy，流量限制器取 `X-Forwarded-For` 最右邊的位址。
 - 請求大小上限 1 MiB（OR-18）：Caddy 對 `/api/*`、`/auth/*` 的請求本文超過 1048576 位元組回 413；

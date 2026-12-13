@@ -3,7 +3,7 @@
 // that cannot be reached from src/main.ts. Angular's build does not report
 // these. Spec files do not count as users; `import type` does not count as a
 // use of a component. The files angular.json swaps in (fileReplacements) count
-// as used. Prints one path per line and exits 1 when there are any.
+// as used, and so do the test setup files. Prints one path per line and exits 1 when there are any.
 //
 // Run from web/: node scripts/find-orphans.mjs
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -75,6 +75,7 @@ if (files.length === 0) throw new Error(`no .ts files under ${src}`);
 const roots = [join(src, 'main.ts')];
 JSON.parse(readFileSync(join(web, 'angular.json'), 'utf8'), (key, value) => {
   if (key === 'fileReplacements') roots.push(...value.map((r) => join(web, r.with)));
+  if (key === 'setupFiles') roots.push(...value.map((f) => join(web, f)));
   return value;
 });
 

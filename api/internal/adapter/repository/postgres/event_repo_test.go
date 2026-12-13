@@ -26,7 +26,7 @@ func seedEvent(t *testing.T, repo *EventRepository, name, creatorID string, stat
 	max := 10
 	id := testid.ID(name)
 	ev := &event.Event{
-		ID: id, CreatorID: creatorID, Title: "Event " + name,
+		ID: id, CreatorID: creatorID, Title: "Event " + name, TimeZone: "Asia/Tokyo",
 		StartTime: evT0.Add(240 * time.Hour), EndTime: evT0.Add(244 * time.Hour),
 		Status: status, CashEnabled: true, CreatedAt: createdAt, UpdatedAt: createdAt,
 		Items: []*event.Item{
@@ -69,6 +69,7 @@ func TestEventRepository(t *testing.T) {
 		assert.Equal(t, 3, got.Items[0].RegisteredQuantity)
 		assert.Equal(t, 0, got.Items[1].RegisteredQuantity)
 		assert.Equal(t, "Creator", got.Creator.DisplayName)
+		assert.Equal(t, "Asia/Tokyo", got.TimeZone)
 		require.Len(t, got.Discounts, 1)
 		_, err = repo.GetByID(ctx, testid.ID("missing"))
 		assert.ErrorIs(t, err, domainerr.ErrNotFound)

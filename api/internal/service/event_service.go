@@ -25,6 +25,8 @@ type EventService struct {
 	repo   event.Repository
 	now    func() time.Time
 	images image.Store // nil: uploads disabled
+	// The zone a new event gets when none is given (EV-06).
+	defaultZone string
 }
 
 // EventOption configures an EventService.
@@ -35,9 +37,15 @@ func WithEventImageStore(store image.Store) EventOption {
 	return func(s *EventService) { s.images = store }
 }
 
+// WithDefaultTimeZone sets the zone a new event gets when none is given
+// (EV-06, BUYGO_DEFAULT_TIME_ZONE). Without it, Asia/Taipei.
+func WithDefaultTimeZone(name string) EventOption {
+	return func(s *EventService) { s.defaultZone = name }
+}
+
 // NewEventService creates an EventService; now is the clock.
 func NewEventService(repo event.Repository, now func() time.Time, opts ...EventOption) *EventService {
-	s := &EventService{repo: repo, now: now}
+	s := &EventService{repo: repo, now: now, defaultZone: event.FallbackTimeZone}
 	for _, o := range opts {
 		o(s)
 	}
@@ -46,12 +54,14 @@ func NewEventService(repo event.Repository, now func() time.Time, opts ...EventO
 
 // EventSettingsInput is the settings part of CreateEvent and UpdateEvent.
 type EventSettingsInput struct {
-	Title                string
-	Description          string
-	CoverImageKey        string
-	StartTime            time.Time
-	EndTime              time.Time
-	Location             string
+	Title         string
+	Description   string
+	CoverImageKey string
+	StartTime     time.Time
+	EndTime       time.Time
+	Location      string
+	// IANA name; empty on create means the default zone, on update it is rejected (EV-06).
+	TimeZone             string
 	RegistrationDeadline *time.Time
 	AllowModification    bool
 	NoticeText           string
@@ -119,7 +129,7 @@ func (s *EventService) view(ev *event.Event, c caller, access event.Access) *Eve
 // parseEvent checks the input and builds the event's settings, items (new
 // ones without an ID yet) and discounts. On create a missing payment
 // section is cash only (the table default); on update it is both off.
-func parseEvent(in EventInput, create bool) (*event.Event, error) {
+func (s *EventService) parseEvent(in EventInput, create bool) (*event.Event, error) {
 	st := in.Settings
 	if strings.TrimSpace(st.Title) == "" || utf8.RuneCountInString(st.Title) > maxTitleRunes {
 		return nil, invalid("title 必填，最多 %d 字", maxTitleRunes)
@@ -142,8 +152,15 @@ func parseEvent(in EventInput, create bool) (*event.Event, error) {
 	if st.EndTime.Before(st.StartTime) {
 		return nil, invalid("end_time 不能早於 start_time")
 	}
+	zone := st.TimeZone
+	if zone == "" && create {
+		zone = s.defaultZone
+	}
+	if err := event.CheckTimeZone(zone); err != nil {
+		return nil, invalid("time_zone 必須是 IANA 時區名稱，例如 Asia/Taipei")
+	}
 	ev := &event.Event{
-		Title: st.Title, Description: st.Description, CoverImageKey: st.CoverImageKey,
+		TimeZone: zone, Title: st.Title, Description: st.Description, CoverImageKey: st.CoverImageKey,
 		StartTime: st.StartTime, EndTime: st.EndTime, Location: st.Location,
 		RegistrationDeadline: st.RegistrationDeadline, AllowModification: st.AllowModification,
 		NoticeText: st.NoticeText,
@@ -239,7 +256,7 @@ func (s *EventService) CreateEvent(ctx context.Context, in EventInput) (*EventVi
 	if err != nil {
 		return nil, err
 	}
-	ev, err := parseEvent(in, true)
+	ev, err := s.parseEvent(in, true)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +408,7 @@ func (s *EventService) UpdateEvent(ctx context.Context, id string, in EventInput
 	if err != nil {
 		return nil, err
 	}
-	next, err := parseEvent(in, false)
+	next, err := s.parseEvent(in, false)
 	if err != nil {
 		return nil, err
 	}

@@ -11,7 +11,7 @@ import {
   PricingMode,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { fromTaipeiInput, toTaipeiInput } from '../../../../shared/utils/taipei-time';
+import { fromInput, toInput } from '../../../../shared/utils/local-time';
 import {
   contactsArray,
   contactsVisibility,
@@ -113,7 +113,7 @@ function rate(c: AbstractControl): { rate: true } | null {
 
 function deadline(c: AbstractControl): { deadline: true } | null {
   const v = String(c.value ?? '');
-  return v === '' || fromTaipeiInput(v) ? null : { deadline: true };
+  return v === '' || fromInput(v) ? null : { deadline: true };
 }
 
 function url(c: AbstractControl): { url: true } | null {
@@ -181,7 +181,7 @@ export function settingsValue(s?: GroupBuySettings): SettingsValue {
     description: s.description,
     expectedArrivalText: s.expectedArrivalText,
     noticeText: s.noticeText,
-    deadline: s.deadline ? toTaipeiInput(timestampDate(s.deadline)) : '',
+    deadline: s.deadline ? toInput(timestampDate(s.deadline)) : '',
     sourceCurrency: s.sourceCurrency || value.sourceCurrency,
     exchangeRate: s.exchangeRate,
     roundingMethod: s.rounding?.method || value.roundingMethod,
@@ -223,7 +223,9 @@ function pickupValue(o: { fee: bigint; note: string } | undefined) {
  * mode, the actual exchange rate: the 費用與獲利 tab's) comes from `base`.
  */
 export function toSettings(v: SettingsValue, base?: GroupBuySettings): GroupBuySettings {
-  const when = v.deadline ? fromTaipeiInput(v.deadline) : undefined;
+  const when = v.deadline
+    ? fromInput(v.deadline, undefined, base?.deadline ? timestampDate(base.deadline) : undefined)
+    : undefined;
   const pickupOptions = PICKUP_TYPES.filter(({ key }) => v[key].enabled).map(({ type, key }) => {
     const store = type === PickupType.STORE;
     const external = store && v.storeInfoMode === PickupInfoMode.EXTERNAL_LINK;

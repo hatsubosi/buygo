@@ -44,6 +44,7 @@ func evInput() service.EventInput {
 			StartTime:         evDay,
 			EndTime:           evDay.Add(8 * time.Hour),
 			Location:          "台北",
+			TimeZone:          "Asia/Taipei",
 			AllowModification: true,
 			NoticeText:        "請準時",
 			Payment:           &service.PaymentSettingsInput{CashEnabled: true, TransferEnabled: true, TransferInstructions: "郵局 12345"},
@@ -97,7 +98,7 @@ func (e *evEnv) eventRow(t *testing.T, id string) *event.Event {
 func inputOf(ev *event.Event) service.EventInput {
 	in := service.EventInput{Settings: service.EventSettingsInput{
 		Title: ev.Title, Description: ev.Description, CoverImageKey: ev.CoverImageKey,
-		StartTime: ev.StartTime, EndTime: ev.EndTime, Location: ev.Location,
+		StartTime: ev.StartTime, EndTime: ev.EndTime, Location: ev.Location, TimeZone: ev.TimeZone,
 		RegistrationDeadline: ev.RegistrationDeadline, AllowModification: ev.AllowModification,
 		NoticeText: ev.NoticeText,
 		Payment: &service.PaymentSettingsInput{CashEnabled: ev.CashEnabled, TransferEnabled: ev.TransferEnabled,
@@ -487,7 +488,7 @@ func TestRule_EV02_AllEventSettingsEditable(t *testing.T) {
 	in := inputOf(e.eventRow(t, id))
 	in.Settings = service.EventSettingsInput{
 		Title: "改過的講座", Description: "新的說明", StartTime: evDay.Add(time.Hour), EndTime: evDay.Add(10 * time.Hour),
-		Location: "台中", RegistrationDeadline: &deadline, AllowModification: false, NoticeText: "新的注意事項",
+		Location: "台中", TimeZone: "Europe/London", RegistrationDeadline: &deadline, AllowModification: false, NoticeText: "新的注意事項",
 		Payment: &service.PaymentSettingsInput{CashEnabled: false, TransferEnabled: true, TransferInstructions: "新帳號"},
 	}
 	e.clk.Advance(time.Minute)
@@ -499,6 +500,7 @@ func TestRule_EV02_AllEventSettingsEditable(t *testing.T) {
 		assert.Equal(t, "改過的講座", ev.Title)
 		assert.Equal(t, "新的說明", ev.Description)
 		assert.Equal(t, "台中", ev.Location)
+		assert.Equal(t, "Europe/London", ev.TimeZone)
 		assert.True(t, ev.StartTime.Equal(evDay.Add(time.Hour)))
 		assert.True(t, ev.EndTime.Equal(evDay.Add(10*time.Hour)))
 		require.NotNil(t, ev.RegistrationDeadline)

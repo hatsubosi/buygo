@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -20,6 +21,8 @@ type UserHandler struct {
 	svc    *service.UserService
 	home   *service.HomeService
 	images image.PublicBase
+	// The deployment's default time zone, sent by GetMe (EV-06).
+	defaultZone string
 
 	announcements *service.AnnouncementService
 }
@@ -40,8 +43,14 @@ func WithAnnouncements(announcements *service.AnnouncementService) UserHandlerOp
 	return func(h *UserHandler) { h.announcements = announcements }
 }
 
+// WithDefaultTimeZone sets the zone GetMe reports as the deployment's default
+// (BUYGO_DEFAULT_TIME_ZONE). Without it, Asia/Taipei.
+func WithDefaultTimeZone(name string) UserHandlerOption {
+	return func(h *UserHandler) { h.defaultZone = name }
+}
+
 func NewUserHandler(svc *service.UserService, opts ...UserHandlerOption) *UserHandler {
-	h := &UserHandler{svc: svc}
+	h := &UserHandler{svc: svc, defaultZone: event.FallbackTimeZone}
 	for _, o := range opts {
 		o(h)
 	}
@@ -55,7 +64,7 @@ func (h *UserHandler) GetMe(ctx context.Context, _ *connect.Request[v1.GetMeRequ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetMeResponse{Me: toProtoMe(me)}), nil
+	return connect.NewResponse(&v1.GetMeResponse{Me: toProtoMe(me), DefaultTimeZone: h.defaultZone}), nil
 }
 
 func (h *UserHandler) UpdateMe(ctx context.Context, req *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {

@@ -11,7 +11,7 @@ import {
 import type { SpecBounds } from '../../core/groupbuy/cart';
 import { formatPrice, formatTwd } from '../../core/groupbuy/money-format';
 import type { UiStripState } from '../../shared/ui/status-strip/status-strip';
-import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { formatDeadline, formatTime, isSameDay } from '../../shared/utils/local-time';
 
 /**
  * The longest spec name (in characters) that still lays a product's specs out
@@ -114,7 +114,7 @@ export function isOpen(gb: GroupBuy, now: Date): boolean {
 export function stripView(gb: GroupBuy, now: Date): StripView {
   const ts = gb.settings?.deadline;
   const deadline = ts ? timestampDate(ts) : undefined;
-  const deadlineText = deadline ? formatTaipeiDeadline(deadline, now) : '沒有設定';
+  const deadlineText = deadline ? formatDeadline(deadline, now) : '沒有設定';
   if (!isOpen(gb, now)) {
     const draft = gb.effectiveStatus === LifecycleStatus.DRAFT;
     const archived = gb.effectiveStatus === LifecycleStatus.ARCHIVED;
@@ -159,11 +159,9 @@ export function timeLeft(deadline: Date, now: Date): { closing: boolean; text: s
   return { closing: false, text: `還有 ${Math.floor(left / DAY_MS)} 天` };
 }
 
-/** 今天 23:59 or 明天 01:00 (Taipei days). */
+/** 今天 23:59 or 明天 01:00 (the device's days and time). */
 export function closingDeadline(deadline: Date, now: Date): string {
-  const hm = formatTaipeiDeadline(deadline, now).slice(-5);
-  const day = (d: Date) => Math.floor((d.getTime() + 8 * 60 * 60 * 1000) / DAY_MS);
-  return `${day(deadline) === day(now) ? '今天' : '明天'} ${hm}`;
+  return `${isSameDay(deadline, now) ? '今天' : '明天'} ${formatTime(deadline)}`;
 }
 
 /**

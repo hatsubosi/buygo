@@ -23,7 +23,7 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
-import { formatTaipeiShortDate } from '../../../shared/utils/taipei-time';
+import { formatShortDate } from '../../../shared/utils/local-time';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_NAME = 50;
@@ -177,7 +177,7 @@ export class TokensComponent implements OnInit {
 
   private toRow(t: AccessToken, now: Date): TokenRow {
     const day = (ts: AccessToken['createdAt']): string =>
-      ts ? formatTaipeiShortDate(timestampDate(ts), now) : '';
+      ts ? formatShortDate(timestampDate(ts), now) : '';
     const created = `${day(t.createdAt)} 建立`;
     if (t.revokedAt) {
       return {

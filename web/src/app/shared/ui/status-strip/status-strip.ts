@@ -90,7 +90,7 @@ export class UiStatusStrip {
   readonly state = input.required<UiStripState>();
   /** 「還有 15 天」「剩 5 小時 12 分」「無法再下單」 */
   readonly headline = input.required<string>();
-  /** Already formatted in Asia/Taipei by the caller. */
+  /** Already formatted by the caller (local-time.ts). */
   readonly deadline = input.required<string>();
   /** Replaces the state's label, e.g. 草稿 or 已封存 on a closed strip. */
   readonly label = input('');

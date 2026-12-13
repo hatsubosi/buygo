@@ -11,6 +11,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -32,6 +33,19 @@ func siteOriginFromEnv(appEnv, port, value string) (string, error) {
 		u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" ||
 		value != u.Scheme+"://"+u.Host {
 		return "", fmt.Errorf("BUYGO_SITE_ORIGIN %q is not an origin such as https://example.com", value)
+	}
+	return value, nil
+}
+
+// defaultTimeZoneFromEnv returns the deployment's default time zone from
+// BUYGO_DEFAULT_TIME_ZONE (EV-06): unset is Asia/Taipei; a set value must be
+// an IANA name, or the server must not start.
+func defaultTimeZoneFromEnv(value string) (string, error) {
+	if value == "" {
+		return event.FallbackTimeZone, nil
+	}
+	if err := event.CheckTimeZone(value); err != nil {
+		return "", fmt.Errorf("BUYGO_DEFAULT_TIME_ZONE: %w", err)
 	}
 	return value, nil
 }

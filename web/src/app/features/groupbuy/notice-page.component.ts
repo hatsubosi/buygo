@@ -15,7 +15,7 @@ import { UiChoice } from '../../shared/ui/choice/choice';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag, type UiTagTone } from '../../shared/ui/tag/tag';
-import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { formatDeadline } from '../../shared/utils/local-time';
 import { needsNotice } from './checkout';
 import { OrderStepComponent } from './order-step';
 import { stripView, type StripView } from './shop';
@@ -143,7 +143,7 @@ export class NoticePageComponent {
     const parts = name ? [`${name} 主辦`] : [];
     if (deadline) {
       const d = new Date(Number(deadline.seconds) * 1000);
-      parts.push(`${formatTaipeiDeadline(d, new Date())} 截止`);
+      parts.push(`${formatDeadline(d, new Date())} 截止`);
     }
     return parts.join(' · ');
   });

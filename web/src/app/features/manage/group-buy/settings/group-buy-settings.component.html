@@ -119,7 +119,7 @@
             [shown]="shownStatus()"
             [deadline]="c.deadline"
             deadlineLabel="截止時間（選填；時間到自動截止）"
-            deadlineHint="台北時間。已截止後仍可改回開放中。"
+            [deadlineHint]="deadlineHint()"
             [deadlineError]="fieldError(c.deadline, '截止時間')"
             (pick)="askStatus($event)"
           />

@@ -112,16 +112,35 @@
               [shown]="shownStatus()"
               [deadline]="c.deadline"
               deadlineLabel="報名截止時間（選填；時間到自動截止）"
-              deadlineHint="台北時間。已截止後仍可改回開放中。"
+              [deadlineHint]="deadlineHint()"
               [deadlineError]="fieldError(c.deadline, '報名截止時間')"
               (pick)="askStatus($event)"
             >
+              <ui-field label="時區" before>
+                <select uiInput formControlName="timeZone">
+                  <optgroup label="常用">
+                    @for (z of zones().common; track z.value) {
+                      <option [value]="z.value">{{ z.label }}</option>
+                    }
+                  </optgroup>
+                  <optgroup label="全部">
+                    @for (z of zones().all; track z.value) {
+                      <option [value]="z.value">{{ z.label }}</option>
+                    }
+                  </optgroup>
+                </select>
+              </ui-field>
               <div class="pair" before>
-                <ui-field label="開始時間" [error]="fieldError(c.startTime, '開始時間')">
+                <ui-field
+                  label="開始時間"
+                  [hint]="zoneNote()"
+                  [error]="fieldError(c.startTime, '開始時間')"
+                >
                   <input uiInput type="datetime-local" formControlName="startTime" />
                 </ui-field>
                 <ui-field
                   label="結束時間"
+                  [hint]="zoneNote()"
                   [error]="fieldError(c.endTime, '結束時間') || timesError()"
                 >
                   <input uiInput type="datetime-local" formControlName="endTime" />
@@ -167,6 +186,7 @@
         @if (c.items.length === 0) {
           <p class="hint">還沒有項目。成員要選了項目才能報名。</p>
         } @else {
+          <p class="hint">項目的開始與結束時間是{{ zoneNote() }}。</p>
           <div class="items-wrap">
             <table class="items">
               <thead>
