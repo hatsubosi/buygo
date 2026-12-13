@@ -102,13 +102,21 @@ describe('nextOrder', () => {
   it('takes the first order after the current one in the list', () => {
     expect(nextOrder(list, order('a', 1))?.id).toBe('b');
     expect(nextOrder(list, order('b', 2))?.id).toBe('c');
-    expect(nextOrder(list, order('c', 3))).toBeUndefined();
   });
 
   it('takes the first one created later when the current one left the list', () => {
     expect(nextOrder(list, order('x', 2))?.id).toBe('c');
     expect(nextOrder(list, order('x', 0))?.id).toBe('a');
-    expect(nextOrder(list, order('x', 9))).toBeUndefined();
+  });
+
+  it('goes back to the oldest order when nobody comes later', () => {
+    expect(nextOrder(list, order('c', 3))?.id).toBe('a');
+    expect(nextOrder(list, order('x', 9))?.id).toBe('a');
+  });
+
+  it('never names the current order itself', () => {
+    expect(nextOrder([order('a', 1)], order('a', 1))).toBeUndefined();
+    expect(nextOrder([], order('x', 9))).toBeUndefined();
   });
 
   it('breaks a created_at tie by ID', () => {

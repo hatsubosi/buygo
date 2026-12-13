@@ -251,6 +251,19 @@ for (const [width, height] of [
       await shot(page, 'H3-done', width);
       await done.getByRole('link', { name: `下一位：kai-${stamp}（2 件）` }).click();
       await expect(page.getByTestId('deliver-title')).toHaveText(`交給kai-${stamp}`);
+
+      // lin ordered last: what comes next is kai, who was passed over.
+      await page.goto(`/manage/g/${g}/orders`);
+      await page
+        .locator('tbody tr', { hasText: `lin-${stamp}` })
+        .getByRole('link', { name: '出貨' })
+        .click();
+      await expect(page.getByTestId('deliver-next')).toContainText(`下一位：kai-${stamp}（2 件`);
+      await page.getByTestId('deliver-submit').click();
+      await done.getByRole('link', { name: `下一位：kai-${stamp}（2 件）` }).click();
+      await page.getByTestId('deliver-submit').click();
+      await expect(done.getByRole('heading')).toHaveText(`已出貨給kai-${stamp}`);
+      await expect(done).toContainText('沒有其他有貨可出的人');
     });
 
     await test.step('24-2, 24-3 ordering for somebody: a narrow card', async () => {

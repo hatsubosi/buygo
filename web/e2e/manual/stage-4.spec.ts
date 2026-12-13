@@ -130,6 +130,7 @@ const orderRow = (page: Page, name: string) =>
 async function adjustOrder(page: Page, name: string) {
   const row = orderRow(page, name);
   const opener = row.getByRole('button', { name: `${name}的其他資料` });
+  await expect(row).toBeVisible();
   if (await opener.isVisible()) await opener.click();
   await row.getByRole('link', { name: '調整訂單' }).click();
 }

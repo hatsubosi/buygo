@@ -87,24 +87,26 @@ export function tickedPieces(
   return (order?.items ?? []).filter((i) => ids.has(i.id)).reduce((n, i) => n + i.quantity, 0);
 }
 
-function createdMs(order: Order): number {
+function createdMs(order: Pick<Order, 'createdAt'>): number {
   return order.createdAt ? timestampDate(order.createdAt).getTime() : 0;
 }
 
 /**
  * 下一位 (A-18): from the DELIVERABLE list, oldest first, the first order
- * after the current one. When the current one is not in the list (it was just
- * delivered), the first one created after it (then by ID).
+ * created after the current one (then by ID), whether or not the current one
+ * is still in the list. With none later, back to the oldest of the others.
  */
 export function nextOrder(
   list: readonly Order[],
   current: { id: string; createdAt?: Order['createdAt'] } | null,
 ): Order | undefined {
   if (!current) return list[0];
-  const at = list.findIndex((o) => o.id === current.id);
-  if (at >= 0) return list[at + 1];
-  const mine = current.createdAt ? timestampDate(current.createdAt).getTime() : 0;
-  return list.find((o) => createdMs(o) > mine || (createdMs(o) === mine && o.id > current.id));
+  const others = list.filter((o) => o.id !== current.id);
+  const mine = createdMs(current);
+  const later = others.find(
+    (o) => createdMs(o) > mine || (createdMs(o) === mine && o.id > current.id),
+  );
+  return later ?? others[0];
 }
 
 /** 「下一位：Mia（1 件已到國內）」. */
