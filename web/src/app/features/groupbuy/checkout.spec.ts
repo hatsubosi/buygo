@@ -198,8 +198,13 @@ describe('checkout helpers', () => {
   });
 
   it('tells when to pay', () => {
-    expect(paymentTimingNote(PaymentTiming.AT_ORDER, 1300n)).toContain('送出後請付款 NT$1,300');
-    expect(paymentTimingNote(PaymentTiming.AT_DELIVERY, 1300n)).toContain('出貨時才收款');
+    expect(paymentTimingNote(PaymentTiming.AT_ORDER, 1300n, false)).toContain(
+      '送出後請付款 NT$1,300',
+    );
+    expect(paymentTimingNote(PaymentTiming.AT_ORDER, 1300n, true)).toBe(
+      '送出後，訂單頁會顯示還要付多少。',
+    );
+    expect(paymentTimingNote(PaymentTiming.AT_DELIVERY, 1300n, true)).toContain('出貨時才收款');
   });
 
   it('sends only the fields the pickup type uses, trimmed', () => {

@@ -2,7 +2,11 @@ import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { describe, expect, it } from 'vitest';
 
-import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  LifecycleStatus,
+  PaymentStatus,
+  PaymentSummarySchema,
+} from '../../core/api/gen/buygo/v1/common_pb';
 import { GroupBuySchema, OrderSchema } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   GetHomeFeaturedResponseSchema,
@@ -188,6 +192,17 @@ describe('todoRows and emptyText', () => {
       ['應補 NT$200', '/e/e1'],
     ]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(5);
+  });
+
+  it('asks for the rest of a partial report', () => {
+    const part = order(PaymentStatus.UNPAID, 924n);
+    part.summary = create(PaymentSummarySchema, {
+      status: PaymentStatus.UNPAID,
+      difference: 924n,
+      pendingAmount: 300n,
+    });
+    expect(todoRows([pay('g1', 624n)], [part])[0].text).toBe('還要付 NT$624');
+    expect(mineText(part)).toContain('還要付 NT$624，已回報 NT$300，等主辦人確認');
   });
 
   it('adds what is due under the empty message', () => {

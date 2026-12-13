@@ -139,9 +139,14 @@ export class CheckoutPageComponent {
     const gb = this.shop.groupBuy();
     return gb ? shippingEstimate(gb, this.shop.order(), this.pickup()) : 0n;
   });
-  /** 商品 1,240 + 運費 60 */
+  /** The shipping is in the total: the pickup is asked for here and chosen. */
+  protected readonly withShipping = computed(
+    () => this.atOrder() && this.pickup().type !== PickupType.UNSPECIFIED,
+  );
+  /** 商品 1,240 + 運費 60（估計）/ 商品 640 + 運費（選取貨方式後計算） */
   protected readonly breakdown = computed(() => {
     const goods = groupDigits(this.cart.estimate().toString());
+    if (this.atOrder() && !this.withShipping()) return `商品 ${goods} + 運費（選取貨方式後計算）`;
     return this.atOrder()
       ? `商品 ${goods} + 運費 ${groupDigits(this.shipping().toString())}（估計）`
       : `商品 ${goods}（估計），運費選好取貨方式後加上`;

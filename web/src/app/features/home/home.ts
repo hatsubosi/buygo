@@ -13,6 +13,7 @@ import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
 import { isOpen as isEventOpen, statusTag as eventStatusTag } from '../event/event-page';
 import { itemCount } from '../groupbuy/my-order';
+import { paymentProgress } from '../groupbuy/payment-progress';
 import { closingDeadline, timeLeft } from '../groupbuy/shop';
 
 const hourFormat = new Intl.DateTimeFormat('en-GB', {
@@ -108,8 +109,11 @@ const PAYMENT_WORDS: Record<number, string> = {
   [PaymentStatus.OVERPAID]: '溢付',
 };
 
-/** 尚未付款 / 部分付款，應補 NT$85 / 溢付，應退 NT$50 / 已付清. */
+/** 尚未付款 / 部分付款，應補 NT$85 / 溢付，應退 NT$50 / 已付清 / 已回報 NT$85，等主辦人確認. */
 function payWords(s: Order['summary']): string {
+  const p = paymentProgress(s);
+  if (p.waiting) return p.reported;
+  if (p.reported) return `還要付 ${formatTwd(p.left)}，${p.reported}`;
   let pay = PAYMENT_WORDS[s?.status ?? PaymentStatus.UNSPECIFIED] ?? '';
   const diff = s?.difference ?? 0n;
   if (s?.status === PaymentStatus.PARTIAL && diff > 0n) pay += `，應補 ${formatTwd(diff)}`;
@@ -122,7 +126,8 @@ export function eventMineText(r: Registration | undefined): string {
   if (!r) return '';
   const s = r.summary;
   let pay = payWords(s);
-  if (s?.status === PaymentStatus.UNPAID && s.payable > 0n) pay += ` ${formatTwd(s.payable)}`;
+  if (s?.status === PaymentStatus.UNPAID && s.payable > 0n && !paymentProgress(s).reported)
+    pay += ` ${formatTwd(s.payable)}`;
   return [`我報了 ${r.items.length} 個項目`, pay].filter(Boolean).join(' · ');
 }
 
@@ -177,12 +182,13 @@ export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {
 export interface TodoRow {
   key: string;
   title: string;
-  /** 應補 NT$85 / 尚未付款 NT$1,300 / 要選取貨方式 / 要到超商系統填寫 */
+  /** 應補 NT$85 / 尚未付款 NT$1,300 / 還要付 NT$60 / 要選取貨方式 / 要到超商系統填寫 */
   text: string;
   link: string;
 }
 
-/** The member's todos; a payment with nothing confirmed yet reads 尚未付款. */
+/** The member's todos; a payment with nothing confirmed yet reads 尚未付款,
+ * one reported in part 還要付. */
 export function todoRows(
   todos: readonly Todo[],
   orders: readonly Order[],
@@ -203,7 +209,8 @@ export function todoRows(
           ? orders.find((o) => o.groupBuyId === t.groupBuyId)
           : registrations.find((r) => r.eventId === t.eventId);
         const none = paid?.summary?.status === PaymentStatus.UNPAID;
-        text = `${none ? '尚未付款' : '應補'} ${formatTwd(t.amount)}`;
+        const part = !!paymentProgress(paid?.summary).reported;
+        text = `${part ? '還要付' : none ? '尚未付款' : '應補'} ${formatTwd(t.amount)}`;
         break;
       }
     }

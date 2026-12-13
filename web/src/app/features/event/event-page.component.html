@@ -14,13 +14,18 @@
           <span class="mine__text">
             <strong>你已報名</strong>
             <span class="muted small">{{ c.amounts }}</span>
+            @if (c.note) {
+              <span class="small" data-testid="pay-note">{{ c.note }}</span>
+            }
           </span>
           <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
         </div>
         @if (canPay() || reg()?.checkinCode) {
           <div class="mine__actions">
             @if (canPay()) {
-              <a uiButton="secondary" [routerLink]="['/e', e.id, 'pay']">回報付款</a>
+              <a uiButton="secondary" [routerLink]="['/e', e.id, 'pay']">{{
+                c.waiting ? '再回報一筆' : '回報付款'
+              }}</a>
             }
             @if (reg()?.checkinCode) {
               <button uiButton="secondary" type="button" (click)="showQr()">報到 QR</button>

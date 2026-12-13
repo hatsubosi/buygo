@@ -39,6 +39,9 @@
           <dt>付款</dt>
           <dd>
             <ui-tag [tone]="pay.tone">{{ pay.text }}</ui-tag>
+            @if (pay.pending && !due()) {
+              <span class="muted small">{{ pay.pending }}</span>
+            }
           </dd>
         </div>
       }
@@ -112,6 +115,11 @@
           <h3 id="due-h">應補（向{{ name() }}收）</h3>
           <strong data-testid="deliver-due">{{ amount }}</strong>
         </div>
+        @if (payment()?.pending; as pending) {
+          <p class="due__pending" data-testid="deliver-pending">
+            <strong>{{ pending }}</strong>：已經回報付款，先確認有沒有收到，再決定要不要收錢。
+          </p>
+        }
         <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
         <button
           uiButton="primary"

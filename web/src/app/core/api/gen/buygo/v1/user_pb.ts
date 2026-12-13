@@ -649,7 +649,8 @@ export type Todo = Message<"buygo.v1.Todo"> & {
   title: string;
 
   /**
-   * Set for TODO_KIND_PAY_DIFFERENCE.
+   * Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report,
+   * PaymentSummary.difference - pending_amount.
    *
    * @generated from field: int64 amount = 5;
    */

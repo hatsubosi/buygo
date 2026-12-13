@@ -87,12 +87,30 @@ func TestRule_HM02_TodosOnlyOwnAndActionable_Registrations(t *testing.T) {
 	assert.Equal(t, int64(300), got[0].Amount)
 	assert.Equal(t, "春季講座", got[0].Title)
 
-	// A pending report does not settle it, a partial confirmed one lowers it,
-	// paying in full ends it.
+	// What was reported is not asked for again: a partial report leaves the
+	// rest, a full one ends the todo, a rejected one brings it back.
 	p := e.pay(t, ctx, r.Registration.ID, e.regCash(100)).Registration.Payments[0]
 	got, err = home.GetMyTodos(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, int64(300), got[0].Amount)
+	require.Len(t, got, 1)
+	assert.Equal(t, int64(200), got[0].Amount)
+	var rest string
+	for _, q := range e.pay(t, ctx, r.Registration.ID, e.regCash(200)).Registration.Payments {
+		if q.ID != p.ID {
+			rest = q.ID
+		}
+	}
+	got, err = home.GetMyTodos(ctx)
+	require.NoError(t, err)
+	assert.Empty(t, got, "all reported")
+	_, err = e.events.RejectRegistrationPayment(e.orgCtx, rest, "沒收到")
+	require.NoError(t, err)
+	got, err = home.GetMyTodos(ctx)
+	require.NoError(t, err)
+	require.Len(t, got, 1, "rejected")
+	assert.Equal(t, int64(200), got[0].Amount)
+
+	// Confirming the first changes nothing; paying in full ends it.
 	_, err = e.events.ConfirmRegistrationPayment(e.orgCtx, p.ID, 100)
 	require.NoError(t, err)
 	got, err = home.GetMyTodos(ctx)

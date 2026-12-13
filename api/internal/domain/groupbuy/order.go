@@ -234,7 +234,7 @@ type TodoKind int
 const (
 	// TodoChoosePickup: choose how to get the order.
 	TodoChoosePickup TodoKind = iota + 1
-	// TodoPayDifference: pay what is owed (A-6 diff > 0).
+	// TodoPayDifference: pay what is owed and not reported yet (A-15).
 	TodoPayDifference
 	// TodoFillStoreSystem: fill in the store pickup in the convenience
 	// store's own system, through the group buy's link.
@@ -244,7 +244,8 @@ const (
 // Todos returns which of A-15's three things the owner of o has to do, in
 // the order choose pickup, pay, fill in the store system; none for a group
 // buy that is archived. Payment is due once it is asked at order time, or an
-// item arrived domestically or was delivered.
+// item arrived domestically or was delivered; what the member reported and
+// nobody has confirmed yet is not asked for again.
 func (g *GroupBuy) Todos(o *Order, a OrderAmounts) []TodoKind {
 	if g.Status == GroupBuyStatusArchived {
 		return nil
@@ -253,7 +254,7 @@ func (g *GroupBuy) Todos(o *Order, a OrderAmounts) []TodoKind {
 	if g.NeedsPickupChoice(o) {
 		out = append(out, TodoChoosePickup)
 	}
-	if a.Summary.Difference > 0 && (g.PaymentTiming == PaymentTimingAtOrder ||
+	if a.Summary.Unreported() > 0 && (g.PaymentTiming == PaymentTimingAtOrder ||
 		o.hasItemIn(OrderItemStatusArrivedDomestic, OrderItemStatusDelivered)) {
 		out = append(out, TodoPayDifference)
 	}

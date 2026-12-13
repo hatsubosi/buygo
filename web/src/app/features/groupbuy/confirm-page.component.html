@@ -24,7 +24,7 @@
           <span class="num">{{ digits(line.amount) }}</span>
         </div>
       } @empty {
-        <p class="muted">沒有選任何商品{{ shop.order() ? '，送出會取消這張訂單' : '' }}</p>
+        <p class="muted">沒有選任何商品{{ cancels() ? '，這張訂單會整張取消' : '' }}</p>
       }
     </section>
 
@@ -54,37 +54,39 @@
       </dl>
     </section>
 
-    <section class="card">
-      <h2>金額（估計）</h2>
-      <div class="line">
-        <span>商品小計</span>
-        <span class="num">{{ goods() }}</span>
-      </div>
-      @if (atOrder()) {
+    @if (!cancels()) {
+      <section class="card">
+        <h2>金額（估計）</h2>
         <div class="line">
-          <span>{{ shippingLabel() }}</span>
-          <span class="num">{{ digits(shipping()) }}</span>
+          <span>商品小計</span>
+          <span class="num">{{ goods() }}</span>
         </div>
-      } @else {
-        <div class="line">
-          <span>運費</span>
-          <span class="muted">選好取貨方式後加上</span>
+        @if (atOrder()) {
+          <div class="line">
+            <span>{{ shippingLabel() }}</span>
+            <span class="num">{{ digits(shipping()) }}</span>
+          </div>
+        } @else {
+          <div class="line">
+            <span>運費</span>
+            <span class="muted">選好取貨方式後加上</span>
+          </div>
+        }
+        <div class="line total">
+          <span>應付金額</span>
+          <span class="big">{{ totalText() }}</span>
         </div>
-      }
-      <div class="line total">
-        <span>應付金額</span>
-        <span class="big">{{ totalText() }}</span>
-      </div>
-      <span class="muted small"
-        >送出後以訂單頁的金額為準。若之後主辦人決定分攤關稅等費用，金額會增加，訂單頁會顯示應補多少。</span
-      >
-    </section>
+        <span class="muted small"
+          >送出後以訂單頁的金額為準。若之後主辦人決定分攤關稅等費用，金額會增加，訂單頁會顯示應補多少。</span
+        >
+      </section>
 
-    <section class="card timing">
-      <span class="muted small">這一團的收款時機</span>
-      <span class="strong">{{ timingLabel() }}</span>
-      <span class="small">{{ timingNote() }}</span>
-    </section>
+      <section class="card timing">
+        <span class="muted small">這一團的收款時機</span>
+        <span class="strong">{{ timingLabel() }}</span>
+        <span class="small">{{ timingNote() }}</span>
+      </section>
+    }
 
     @if (withNotice()) {
       <p class="agreed">你已同意注意事項（<a [routerLink]="['/g', id(), 'notice']">查看</a>）</p>
@@ -102,17 +104,31 @@
         }
       </p>
     }
-    <button
-      uiButton="primary"
-      size="page"
-      type="button"
-      class="go"
-      [submitting]="sending()"
-      [disabled]="!ready() || !open() || empty()"
-      (click)="send()"
-    >
-      送出訂單
-    </button>
-    <span class="muted small until">{{ editUntil() }}</span>
+    @if (cancels()) {
+      <button
+        uiButton="danger"
+        size="page"
+        type="button"
+        class="go"
+        [disabled]="!ready() || !open()"
+        (click)="cancelOrder()"
+      >
+        取消訂單
+      </button>
+      <a class="small until" [routerLink]="['/g', id()]">回去選商品</a>
+    } @else {
+      <button
+        uiButton="primary"
+        size="page"
+        type="button"
+        class="go"
+        [submitting]="sending()"
+        [disabled]="!ready() || !open() || empty()"
+        (click)="send()"
+      >
+        送出訂單
+      </button>
+      <span class="muted small until">{{ editUntil() }}</span>
+    }
   </div>
 </app-order-step>

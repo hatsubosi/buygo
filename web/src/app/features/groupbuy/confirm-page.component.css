@@ -135,5 +135,6 @@ a:hover {
 }
 
 .until {
+  align-self: center;
   text-align: center;
 }

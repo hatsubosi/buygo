@@ -30,6 +30,10 @@
   font-weight: 700;
 }
 
+.due--info {
+  color: var(--info);
+}
+
 .group {
   display: flex;
   flex-direction: column;

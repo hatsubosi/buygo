@@ -13,7 +13,6 @@ import { combineLatest } from 'rxjs';
 
 import { PaymentMethod, PaymentRecordStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
-import { formatTwd } from '../../core/groupbuy/money-format';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiField, UiInput } from '../../shared/ui/field/field';
@@ -34,6 +33,7 @@ import {
   type PaymentDraft,
   type PaymentField,
 } from './payment-form';
+import { payFormLine, paymentProgress } from './payment-progress';
 import { GroupBuyShop } from './shop.store';
 
 type MethodKey = 'transfer' | 'cash';
@@ -126,11 +126,12 @@ export class PayPageComponent {
   protected readonly transferNote = computed(() =>
     (this.gb()?.settings?.payment?.transferInstructions ?? '').trim(),
   );
-  /** 目前應補 NT$85, from the server's difference. */
-  protected readonly due = computed(() => {
-    const diff = this.order()?.summary?.difference ?? 0n;
-    return diff > 0n ? `目前應補 ${formatTwd(diff)}` : '';
-  });
+  /** 目前應補 NT$85 / 還要付 NT$60（已回報…）/ 已回報 NT$85，等主辦人確認. */
+  protected readonly due = computed(() => payFormLine(this.order()?.summary, this.editId() !== ''));
+  /** Everything owed is reported already: a new report is for another payment. */
+  protected readonly waiting = computed(
+    () => !this.editId() && paymentProgress(this.order()?.summary).waiting,
+  );
   protected readonly maxTime = signal(toTaipeiInput(new Date()));
   private readonly errors = computed(() =>
     paymentErrors(this.draft(), this.accepted(), new Date()),

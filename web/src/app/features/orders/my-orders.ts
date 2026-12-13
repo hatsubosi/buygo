@@ -10,6 +10,7 @@ import { TodoKind, type Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { PICKUP_LABELS } from '../groupbuy/checkout';
 import { ITEM_STATUS, PAYMENT_STATUS, itemCount, type Tag } from '../groupbuy/my-order';
+import { paymentProgress } from '../groupbuy/payment-progress';
 import { statusTag } from '../home/home';
 
 // The list's text comes from the server's Order and GetMyTodos; amounts,
@@ -70,6 +71,8 @@ export function actionText(todo: Todo, order: Order): string {
     case TodoKind.FILL_STORE_SYSTEM:
       return '請到超商系統填寫';
     case TodoKind.PAY_DIFFERENCE: {
+      const { reported } = paymentProgress(order.summary);
+      if (reported) return `還要付 ${formatTwd(todo.amount)}（${reported}）`;
       if (order.summary?.status !== PaymentStatus.UNPAID) return `請補款 ${formatTwd(todo.amount)}`;
       const lead = order.paymentTiming === PaymentTiming.AT_ORDER ? '訂時先收：' : '';
       return `${lead}請付款 ${formatTwd(todo.amount)}`;
@@ -92,7 +95,7 @@ export interface OrderCard {
   paid: string;
   /** What the member has to do; non-empty puts the card in the colour block. */
   actions: string[];
-  /** Said when there is nothing to do yet but the member may wonder (收款時機). */
+  /** Said when there is nothing to do yet but the member may wonder (已回報, 收款時機). */
   note: string;
 }
 
@@ -119,6 +122,7 @@ export function orderCards(
       .filter((t) => t.groupBuyId === order.groupBuyId)
       .map((t) => actionText(t, order))
       .filter(Boolean);
+    const progress = paymentProgress(order.summary);
     const waitsForDelivery =
       actions.length === 0 &&
       order.paymentTiming === PaymentTiming.AT_DELIVERY &&
@@ -133,7 +137,7 @@ export function orderCards(
       amount: amountText(order),
       paid: paidText(order),
       actions,
-      note: waitsForDelivery ? '出貨時收款，現在不用付' : '',
+      note: progress.waiting ? progress.reported : waitsForDelivery ? '出貨時收款，現在不用付' : '',
     };
   });
 }

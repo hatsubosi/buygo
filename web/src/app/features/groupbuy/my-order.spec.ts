@@ -163,6 +163,39 @@ describe('my order', () => {
     expect(storeToFill(order({ pickup: { type: PickupType.STORE } }))).toBe('');
   });
 
+  it('stops asking for what was reported and waits for the organizer', () => {
+    const owed = (pendingAmount: bigint, payments: Order['payments'] = []) =>
+      order({
+        paymentTiming: PaymentTiming.AT_ORDER,
+        summary: { difference: 924n, pendingAmount },
+        payments,
+      });
+    expect(orderAlerts(owed(924n))).toEqual([
+      {
+        kind: 'reported',
+        eyebrow: '已回報付款',
+        title: '已回報 NT$924，等主辦人確認',
+        text: '現在不用再付款。',
+        tone: 'info',
+      },
+    ]);
+    expect(balance(owed(924n)).difference.tone).toBe('plain');
+    expect(orderAlerts(owed(300n))).toMatchObject([
+      {
+        kind: 'due',
+        eyebrow: '需要付款',
+        title: '還要付 NT$624',
+        text: '已回報 NT$300，等主辦人確認',
+      },
+    ]);
+    const rejected = order({
+      payments: [{ amount: 924n, status: PaymentRecordStatus.REJECTED, rejectReason: '沒收到' }],
+    });
+    expect(orderAlerts(owed(0n, rejected.payments))).toMatchObject([
+      { kind: 'due', title: '應付 NT$924', text: '上一筆 NT$924 被退回：沒收到' },
+    ]);
+  });
+
   it('describes the pickup with its current note', () => {
     expect(pickupView(gb, order())).toEqual({
       line: '還沒選',
@@ -269,6 +302,11 @@ describe('payment form', () => {
       paidAt: '2026-11-15T20:10',
     });
     expect(newPayment(gb, order({ summary: { difference: -5n } }), now).amount).toBe('');
+    // What was reported already is not filled in again.
+    const reported = (pendingAmount: bigint) =>
+      newPayment(gb, order({ summary: { difference: 85n, pendingAmount } }), now).amount;
+    expect(reported(25n)).toBe('60');
+    expect(reported(85n)).toBe('');
     expect(
       acceptedMethods(create(GroupBuySchema, { settings: { payment: { cashEnabled: true } } })),
     ).toEqual([PaymentMethod.CASH]);

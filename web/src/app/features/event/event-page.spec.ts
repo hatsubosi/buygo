@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ContactPlatform,
   LifecycleStatus,
+  PaymentRecordStatus,
   PaymentStatus,
 } from '../../core/api/gen/buygo/v1/common_pb';
 import {
@@ -257,8 +258,23 @@ describe('event page', () => {
     expect(registeredCard(registration)).toEqual({
       amounts: '應付 NT$380 · 已付 NT$0',
       status: { label: '尚未付款', tone: 'neutral' },
-      due: 380n,
+      note: '',
+      waiting: false,
     });
+    const reported = (pendingAmount: bigint) =>
+      registeredCard(
+        create(RegistrationSchema, { summary: { payable: 380n, difference: 380n, pendingAmount } }),
+      );
+    expect(reported(380n)).toMatchObject({ note: '已回報 NT$380，等主辦人確認', waiting: true });
+    expect(reported(100n)).toMatchObject({
+      note: '還要付 NT$280，已回報 NT$100，等主辦人確認',
+      waiting: false,
+    });
+    const back = create(RegistrationSchema, {
+      summary: { payable: 380n, difference: 380n },
+      payments: [{ amount: 380n, status: PaymentRecordStatus.REJECTED, rejectReason: '沒收到' }],
+    });
+    expect(registeredCard(back).note).toBe('上一筆 NT$380 被退回：沒收到');
   });
 
   it('starts the contact from the registration, else the profile default', () => {

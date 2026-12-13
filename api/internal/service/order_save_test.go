@@ -878,6 +878,16 @@ func TestGetMyOrders_ActionableFirstThenNewest(t *testing.T) {
 	assert.Equal(t, fixtures.ID("oa"), page[0].Order.ID)
 	assert.Equal(t, fixtures.ID("od"), page[1].Order.ID)
 
+	// Once all of a's amount is reported there is nothing to do on it.
+	fixtures.Payment(t, db, "pa", fixtures.PaymentRow{OrderID: fixtures.ID("oa"), Status: "pending", Amount: 25, RecordedBy: me.ID})
+	list, _, err = a.svc.GetMyOrders(ctx, 0, 0)
+	require.NoError(t, err)
+	ids = nil
+	for _, v := range list {
+		ids = append(ids, v.Order.ID)
+	}
+	assert.Equal(t, []string{fixtures.ID("oc"), fixtures.ID("od"), fixtures.ID("ob"), fixtures.ID("oa")}, ids)
+
 	_, _, err = a.svc.GetMyOrders(context.Background(), 0, 0)
 	assert.ErrorIs(t, err, domainerr.ErrUnauthorized)
 }

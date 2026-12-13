@@ -24,8 +24,9 @@ func (s *EventService) FeaturedEvent(ctx context.Context, now time.Time) (*Featu
 	return f, nil
 }
 
-// RegistrationTodos lists the caller's registrations with a difference to
-// pay (A-15: the one kind for registrations, diff > 0), newest first.
+// RegistrationTodos lists the caller's registrations with something to
+// pay and not reported yet (A-15: the one kind for registrations), newest
+// first.
 func (s *EventService) RegistrationTodos(ctx context.Context) ([]*Todo, error) {
 	c := callerOf(ctx)
 	if !c.ok {
@@ -37,9 +38,9 @@ func (s *EventService) RegistrationTodos(ctx context.Context) ([]*Todo, error) {
 	}
 	var todos []*Todo
 	for _, r := range regs {
-		if diff := r.Summary().Difference; diff > 0 {
+		if due := r.Summary().Unreported(); due > 0 {
 			todos = append(todos, &Todo{Kind: groupbuy.TodoPayDifference, EventID: r.EventID,
-				Title: events[r.EventID].Title, Amount: diff})
+				Title: events[r.EventID].Title, Amount: due})
 		}
 	}
 	return todos, nil

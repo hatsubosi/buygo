@@ -2,16 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { OrderItemStatus } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
 import { orderErrorDetail, orderErrorMessage } from '../../core/groupbuy/order-error';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { formatTaipeiDeadline } from '../../shared/utils/taipei-time';
+import { confirmCancelOrder } from './cancel-order-dialog';
 import {
   PICKUP_LABELS,
   isExternalStore,
@@ -36,7 +39,8 @@ const QUANTITY_REASONS = ['QUANTITY_EXCEEDED', 'PER_PERSON_LIMIT', 'BELOW_LOCKED
  * estimated amounts and the payment timing, then 送出訂單 (SaveMyOrder,
  * the only call of the three steps). A failure stays here with the reason
  * and keeps every input; a quantity error names the spec and offers
- * 回去調整. Success goes to /g/:id/order.
+ * 回去調整. Success goes to /g/:id/order. With every quantity of an existing
+ * order at zero the step is 取消訂單 instead, asked first (OR-13).
  */
 @Component({
   selector: 'app-confirm-page',
@@ -49,6 +53,7 @@ export class ConfirmPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly groupBuys = inject(GroupBuyService);
+  private readonly dialogs = inject(UiDialog);
   private readonly toast = inject(UiToastService);
   protected readonly shop = inject(GroupBuyShop);
   protected readonly cart = inject(GroupBuyCart);
@@ -106,7 +111,11 @@ export class ConfirmPageComponent {
     paymentTimingLabel(this.shop.groupBuy()?.settings?.paymentTiming),
   );
   protected readonly timingNote = computed(() =>
-    paymentTimingNote(this.shop.groupBuy()?.settings?.paymentTiming, this.total()),
+    paymentTimingNote(
+      this.shop.groupBuy()?.settings?.paymentTiming,
+      this.total(),
+      !!this.shop.order(),
+    ),
   );
   /** 11/30（一）23:59 截止前都可以回來修改 */
   protected readonly editUntil = computed(() => {
@@ -117,6 +126,20 @@ export class ConfirmPageComponent {
   });
   /** Nothing to save: no order yet and nothing chosen. */
   protected readonly empty = computed(() => !this.shop.order() && this.cart.count() === 0);
+
+  /**
+   * Every quantity of the order was taken away: saving would leave it without
+   * a single item, which cancels it (OR-13). A failed item stays on the order.
+   */
+  protected readonly cancels = computed(() => {
+    const order = this.shop.order();
+    return (
+      !!order &&
+      this.cart.count() === 0 &&
+      this.cart.changed() &&
+      order.items.every((i) => i.status !== OrderItemStatus.FAILED)
+    );
+  });
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -145,6 +168,19 @@ export class ConfirmPageComponent {
       return;
     }
     this.ready.set(true);
+  }
+
+  protected cancelOrder(): void {
+    const order = this.shop.order();
+    if (!order) return;
+    confirmCancelOrder(this.dialogs, this.groupBuys, order.id).subscribe((done) => {
+      if (!done) return;
+      this.shop.setOrder(undefined);
+      this.cart.clear();
+      this.draft.clear();
+      this.toast.show('已取消訂單');
+      void this.router.navigate(['/g', this.id()]);
+    });
   }
 
   protected async send(): Promise<void> {

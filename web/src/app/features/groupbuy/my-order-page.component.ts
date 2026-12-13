@@ -22,6 +22,7 @@ import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
+import { confirmCancelOrder } from './cancel-order-dialog';
 import { platformLabel } from './checkout';
 import {
   amountRows,
@@ -39,6 +40,7 @@ import {
 } from './my-order';
 import { OrderStepComponent } from './order-step';
 import { acceptedMethods } from './payment-form';
+import { paymentProgress } from './payment-progress';
 import { PickupChoiceComponent } from './pickup-choice';
 import { externalLink } from './shop';
 import { GroupBuyShop } from './shop.store';
@@ -115,12 +117,14 @@ export class MyOrderPageComponent {
       !!order &&
       order.paymentTiming === PaymentTiming.AT_DELIVERY &&
       (order.summary?.difference ?? 0n) > 0n &&
-      !this.alerts().some((a) => a.kind === 'due')
+      !this.alerts().some((a) => a.kind === 'due' || a.kind === 'reported')
     );
   });
   protected readonly payments = computed(() =>
     paymentRows(this.order()?.payments ?? [], new Date()),
   );
+  /** Everything owed is reported: another report is the exception. */
+  protected readonly waiting = computed(() => paymentProgress(this.order()?.summary).waiting);
   protected readonly canPay = computed(() => {
     const gb = this.gb();
     return !!gb && acceptedMethods(gb).length > 0;
@@ -225,27 +229,12 @@ export class MyOrderPageComponent {
   protected cancelOrder(): void {
     const order = this.order();
     if (!order) return;
-    this.dialogs
-      .open(UiConfirmDialog, {
-        data: {
-          title: '取消這張訂單？',
-          body: '訂單與還沒確認的付款紀錄會一起刪除，不能復原；之後想買要重新下單。',
-          action: '取消訂單',
-          run: async () => {
-            try {
-              await this.groupBuys.cancelOrder(order.id);
-            } catch (err) {
-              throw new Error(orderErrorMessage(err), { cause: err });
-            }
-          },
-        },
-      })
-      .closed.subscribe((done) => {
-        if (!done) return;
-        this.shop.setOrder(undefined);
-        this.cart.clear();
-        this.toast.show('已取消訂單');
-        void this.router.navigate(['/g', this.id()]);
-      });
+    confirmCancelOrder(this.dialogs, this.groupBuys, order.id).subscribe((done) => {
+      if (!done) return;
+      this.shop.setOrder(undefined);
+      this.cart.clear();
+      this.toast.show('已取消訂單');
+      void this.router.navigate(['/g', this.id()]);
+    });
   }
 }

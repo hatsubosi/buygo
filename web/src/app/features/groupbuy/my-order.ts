@@ -19,6 +19,7 @@ import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatTaipeiShortDate } from '../../shared/utils/taipei-time';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { PICKUP_LABELS, optionOf, pickupLine, recipientLine } from './checkout';
+import { paymentProgress } from './payment-progress';
 
 // Everything shown here comes from the server's Order: amounts, the payment
 // status, the difference and what may be changed (A-18). Nothing is added up.
@@ -182,7 +183,12 @@ export function balance(order: Order): Balance {
   const diff = s?.difference ?? 0n;
   const difference =
     diff > 0n
-      ? { label: '應補', value: formatTwd(diff), tone: 'warn' as const }
+      ? {
+          label: '應補',
+          value: formatTwd(diff),
+          // Reported in full: nothing to press the member for.
+          tone: paymentProgress(s).waiting ? ('plain' as const) : ('warn' as const),
+        }
       : diff < 0n
         ? { label: '應退', value: formatTwd(-diff), tone: 'info' as const }
         : { label: '差額', value: '已付清', tone: 'plain' as const };
@@ -194,7 +200,7 @@ export function balance(order: Order): Balance {
   };
 }
 
-export type AlertKind = 'pickup' | 'store' | 'due' | 'refund' | 'timing';
+export type AlertKind = 'pickup' | 'store' | 'due' | 'reported' | 'refund' | 'timing';
 
 export interface OrderAlert {
   kind: AlertKind;
@@ -219,8 +225,9 @@ export function storeToFill(order: Order): string {
 /**
  * The prompts at the top of the order page (3-11), most urgent first: choose
  * the pickup, fill in the convenience-store system, pay what is due (A-15:
- * when the group buy collects at ordering, or something arrived), the
- * refund owed, and a payment timing changed after ordering.
+ * when the group buy collects at ordering, or something arrived; what was
+ * reported and waits for the organizer is not asked for again), the refund
+ * owed, and a payment timing changed after ordering.
  */
 export function orderAlerts(order: Order): OrderAlert[] {
   const out: OrderAlert[] = [];
@@ -257,13 +264,23 @@ export function orderAlerts(order: Order): OrderAlert[] {
   const collectNow =
     order.paymentTiming !== PaymentTiming.AT_DELIVERY ||
     anyItem(order, [OrderItemStatus.ARRIVED_DOMESTIC, OrderItemStatus.DELIVERED]);
-  if (diff > 0n && collectNow) {
+  const progress = paymentProgress(order.summary, order.payments);
+  if (progress.waiting) {
+    out.push({
+      kind: 'reported',
+      eyebrow: '已回報付款',
+      title: progress.reported,
+      text: '現在不用再付款。',
+      tone: 'info',
+    });
+  } else if (progress.left > 0n && collectNow) {
     const none = (order.summary?.confirmedAmount ?? 0n) === 0n;
+    const lead = progress.reported ? '還要付' : none ? '應付' : '應補';
     out.push({
       kind: 'due',
       eyebrow: none ? '需要付款' : '需要補款',
-      title: `${none ? '應付' : '應補'} ${formatTwd(diff)}`,
-      text: '',
+      title: `${lead} ${formatTwd(progress.left)}`,
+      text: [progress.rejected, progress.reported].filter(Boolean).join('；'),
       tone: 'warn',
     });
   }

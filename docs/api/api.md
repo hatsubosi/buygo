@@ -4993,7 +4993,7 @@ The caller&#39;s own account.
 | group_buy_id | [string](#string) |  | Exactly one is set. |
 | event_id | [string](#string) |  |  |
 | title | [string](#string) |  |  |
-| amount | [int64](#int64) |  | Set for TODO_KIND_PAY_DIFFERENCE. |
+| amount | [int64](#int64) |  | Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report, PaymentSummary.difference - pending_amount. |
 
 
 

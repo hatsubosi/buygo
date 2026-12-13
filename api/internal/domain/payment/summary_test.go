@@ -68,3 +68,12 @@ func TestTotals_SumsConfirmedAndPendingOnly(t *testing.T) {
 	assert.Zero(t, confirmed)
 	assert.Zero(t, pending)
 }
+
+// A-15: what the member reported is not asked for again.
+func TestSummary_Unreported(t *testing.T) {
+	assert.Equal(t, int64(100), payment.Summarize(100, 0, 0).Unreported())
+	assert.Equal(t, int64(30), payment.Summarize(100, 20, 50).Unreported())
+	assert.Equal(t, int64(0), payment.Summarize(100, 0, 100).Unreported())
+	assert.Equal(t, int64(0), payment.Summarize(100, 50, 80).Unreported(), "reported too much")
+	assert.Equal(t, int64(0), payment.Summarize(100, 150, 0).Unreported(), "overpaid")
+}

@@ -157,9 +157,22 @@ func TestRule_HM02_TodosOnlyOwnAndActionable(t *testing.T) {
 		assert.Equal(t, groupbuy.TodoPayDifference, got[0].Kind)
 		assert.Equal(t, int64(25), got[0].Amount)
 		assert.Equal(t, sh.gb.ID, got[0].GroupBuyID)
-		// A pending report does not settle it; a confirmed payment does.
-		sh.addPayment(t, ctx, o.Order.ID, cash(25))
-		assert.Len(t, todos(sh, ctx), 1, "pending is not confirmed")
+		// What was reported and waits to be confirmed is not asked for again:
+		// a partial report leaves the rest, a full one ends the todo, and a
+		// rejected one brings it back.
+		sh.addPayment(t, ctx, o.Order.ID, cash(10))
+		got = todos(sh, ctx)
+		require.Len(t, got, 1)
+		assert.Equal(t, int64(15), got[0].Amount, "10 reported")
+		sh.addPayment(t, ctx, o.Order.ID, cash(15))
+		assert.Equal(t, none, todoKinds(todos(sh, ctx)), "all reported")
+		require.NoError(t, db.Exec(`UPDATE payments SET status = 'rejected', reject_reason = 'x' WHERE order_id = ? AND amount = 15`, o.Order.ID).Error)
+		got = todos(sh, ctx)
+		require.Len(t, got, 1, "rejected")
+		assert.Equal(t, int64(15), got[0].Amount)
+		// Reporting more than is owed does not go below nothing.
+		sh.addPayment(t, ctx, o.Order.ID, cash(40))
+		assert.Equal(t, none, todoKinds(todos(sh, ctx)), "reported too much")
 		fixtures.Payment(t, db, "pay-confirmed", fixtures.PaymentRow{OrderID: o.Order.ID, Status: "confirmed", Amount: 25, RecordedBy: o.Order.UserID})
 		require.NoError(t, db.Exec(`UPDATE payments SET status = 'rejected' WHERE order_id = ? AND id <> ?`, o.Order.ID, fixtures.ID("pay-confirmed")).Error)
 		assert.Equal(t, none, todoKinds(todos(sh, ctx)), "paid in full")

@@ -18,6 +18,7 @@ import { formatTwd } from '../../core/groupbuy/money-format';
 import { formatTaipeiDeadline, formatTaipeiShortDate } from '../../shared/utils/taipei-time';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
+import { paymentProgress } from '../groupbuy/payment-progress';
 import { timeLeft } from '../groupbuy/shop';
 
 // The event page (/e/:id, canvas EventDetail): what each item shows, the
@@ -235,8 +236,10 @@ export interface RegisteredCard {
   /** 應付 NT$400 · 已付 NT$0 */
   amounts: string;
   status: Tag;
-  /** What is still due, when something is. */
-  due: bigint;
+  /** What was reported and waits, or why the last report came back. */
+  note: string;
+  /** Everything owed is reported. */
+  waiting: boolean;
 }
 
 /** The card at the top of a member's registration: amounts as the server sent them. */
@@ -246,10 +249,17 @@ export function registeredCard(r: Registration): RegisteredCard {
     label: '',
     tone: 'neutral',
   };
+  const p = paymentProgress(s, r.payments);
+  const note = p.waiting
+    ? p.reported
+    : [p.rejected, p.reported && `還要付 ${formatTwd(p.left)}，${p.reported}`]
+        .filter(Boolean)
+        .join('；');
   return {
     amounts: `應付 ${formatTwd(s?.payable ?? 0n)} · 已付 ${formatTwd(s?.confirmedAmount ?? 0n)}`,
     status,
-    due: s && s.difference > 0n ? s.difference : 0n,
+    note,
+    waiting: p.waiting,
   };
 }
 

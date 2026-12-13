@@ -29,9 +29,12 @@
   } @else {
     <form class="card" [formGroup]="form" (ngSubmit)="send()" novalidate>
       <div class="title">
-        <h2 class="h2">{{ editId() ? '修改付款紀錄' : '回報付款' }}</h2>
-        @if (due()) {
-          <span class="due">{{ due() }}</span>
+        <h2 class="h2">{{ editId() ? '修改付款紀錄' : waiting() ? '再回報一筆' : '回報付款' }}</h2>
+        @if (due(); as d) {
+          <span [class]="'due due--' + d.tone">{{ d.text }}</span>
+        }
+        @if (waiting()) {
+          <span class="hint">現在不用再付款；如果你另外又付了一筆，再回報一筆。</span>
         }
       </div>
 
@@ -98,7 +101,7 @@
         />
       </ui-field>
       <p class="hint">
-        後五碼會帶入上一筆用過的。金額預填為目前的應補金額，可修改；分次付款請每次回報一筆。送出後等主辦人確認。
+        後五碼會帶入上一筆用過的。金額預填為還沒回報的金額，可修改；分次付款請每次回報一筆。送出後等主辦人確認。
       </p>
     </form>
   }

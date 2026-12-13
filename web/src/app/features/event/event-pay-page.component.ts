@@ -14,7 +14,6 @@ import { combineLatest } from 'rxjs';
 import { PaymentMethod, PaymentRecordStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { EventService } from '../../core/event/event.service';
 import { registrationErrorMessage } from '../../core/event/registration-error';
-import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
@@ -34,6 +33,7 @@ import {
   type PaymentDraft,
   type PaymentField,
 } from '../groupbuy/payment-form';
+import { payFormLine, paymentProgress } from '../groupbuy/payment-progress';
 import { statusTag } from './event-page';
 import { EventPageStore } from './event.store';
 
@@ -130,11 +130,12 @@ export class EventPayPageComponent {
   protected readonly transferNote = computed(() =>
     (this.ev()?.settings?.payment?.transferInstructions ?? '').trim(),
   );
-  /** 目前應補 NT$85, from the server's difference. */
-  protected readonly due = computed(() => {
-    const diff = this.reg()?.summary?.difference ?? 0n;
-    return diff > 0n ? `目前應補 ${formatTwd(diff)}` : '';
-  });
+  /** 目前應補 NT$85 / 還要付 NT$60（已回報…）/ 已回報 NT$85，等主辦人確認. */
+  protected readonly due = computed(() => payFormLine(this.reg()?.summary, this.editId() !== ''));
+  /** Everything owed is reported already: a new report is for another payment. */
+  protected readonly waiting = computed(
+    () => !this.editId() && paymentProgress(this.reg()?.summary).waiting,
+  );
   protected readonly maxTime = signal(toTaipeiInput(new Date()));
   private readonly errors = computed(() =>
     paymentErrors(this.draft(), this.accepted(), new Date()),

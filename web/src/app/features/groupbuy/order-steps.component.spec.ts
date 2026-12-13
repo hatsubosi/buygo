@@ -13,6 +13,8 @@ import {
 } from '../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
+  OrderItemStatus,
+  OrderSchema,
   PaymentTiming,
   PickupType,
   ProductSchema,
@@ -69,6 +71,7 @@ async function setup<T>(component: new () => T, gb = groupBuy()) {
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(undefined),
     getMyOrders: vi.fn().mockResolvedValue({ orders: [] }),
     saveMyOrder: vi.fn().mockResolvedValue({ cancelled: false }),
+    cancelOrder: vi.fn().mockResolvedValue(undefined),
   };
   const auth = {
     whenReady: () => Promise.resolve(),
@@ -188,6 +191,20 @@ describe('CheckoutPageComponent', () => {
     expect(document.activeElement?.getAttribute('data-field')).toBe('storeBrand');
   });
 
+  it('does not look free of shipping before a pickup is chosen', async () => {
+    const t = await setup(CheckoutPageComponent);
+    t.draft.use('g1');
+    t.draft.setNoticeAgreed(true);
+    const r = await render(t);
+    t.cart.set('s1', 2);
+    await r.settle();
+    const sum = () => must(r.el.querySelector('.sum')).textContent?.replace(/\s+/g, ' ').trim();
+    expect(sum()).toBe('商品 640 + 運費（選取貨方式後計算）商品小計NT$640');
+    [...r.el.querySelectorAll<HTMLInputElement>('input[type="radio"]')][1].click();
+    await r.settle();
+    expect(sum()).toBe('商品 640 + 運費 60（估計）NT$700');
+  });
+
   it('goes on to confirm once the fields are filled', async () => {
     const t = await setup(CheckoutPageComponent);
     filled(t);
@@ -257,6 +274,59 @@ describe('ConfirmPageComponent', () => {
     expect(failure?.querySelector('a')?.textContent).toContain('回去調整');
     expect(t.navigate).not.toHaveBeenCalledWith(['/g', 'g1', 'order']);
     expect(t.draft.filled()).toBe(true);
+  });
+
+  describe('changing an order', () => {
+    async function changing(statuses: OrderItemStatus[]) {
+      const t = await setup(ConfirmPageComponent);
+      const items = statuses.map((status, i) => ({
+        id: `i${i}`,
+        specId: 's1',
+        quantity: 1,
+        status,
+      }));
+      t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(
+        create(OrderSchema, { id: 'o1', groupBuyId: 'g1', items }),
+      );
+      filled(t);
+      const r = await render(t);
+      return { ...t, ...r };
+    }
+
+    it('names no amount to pay: part of it may be paid', async () => {
+      const t = await changing([OrderItemStatus.UNORDERED]);
+      expect(t.el.textContent).toContain('送出後，訂單頁會顯示還要付多少。');
+      expect(t.el.textContent).not.toContain('送出後請付款');
+      expect(t.button('送出訂單')).toBeDefined();
+    });
+
+    it('turns into 取消訂單, asked first, when every quantity is zero', async () => {
+      const t = await changing([OrderItemStatus.UNORDERED]);
+      t.cart.set('s1', 0);
+      await t.settle();
+      expect(t.button('送出訂單')).toBeUndefined();
+      expect(t.el.textContent).not.toContain('金額（估計）');
+      must(t.button('取消訂單')).click();
+      await t.settle();
+      expect(document.body.textContent).toContain('取消這張訂單？');
+      expect(t.groupBuys.cancelOrder).not.toHaveBeenCalled();
+      const confirm = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ].find((b) => b.textContent?.trim() === '取消訂單');
+      must(confirm).click();
+      await t.settle();
+      expect(t.groupBuys.cancelOrder).toHaveBeenCalledWith('o1');
+      expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+      expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1']);
+    });
+
+    it('still saves when a failed item stays on the order', async () => {
+      const t = await changing([OrderItemStatus.UNORDERED, OrderItemStatus.FAILED]);
+      t.cart.set('s1', 0);
+      await t.settle();
+      expect(t.button('取消訂單')).toBeUndefined();
+      expect(t.button('送出訂單')).toBeDefined();
+    });
   });
 
   it('cannot send once the group buy is closed', async () => {

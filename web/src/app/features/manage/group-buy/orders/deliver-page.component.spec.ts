@@ -10,6 +10,8 @@ import {
   ContactPlatform,
   ContactSchema,
   LifecycleStatus,
+  PaymentRecordStatus,
+  PaymentSchema,
   PaymentStatus,
   PaymentSummarySchema,
   UserRefSchema,
@@ -151,6 +153,27 @@ describe('DeliverPageComponent', () => {
     expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
     expect(text(el.querySelector('[data-testid="deliver-next"]'))).toBe(
       '下一位：Mia（1 件已到國內）',
+    );
+  });
+
+  it('warns about a report that waits, and does not fill it in again', async () => {
+    const { el, orders, params, settle } = await setup();
+    orders['a'] = create(OrderSchema, {
+      ...orders['a'],
+      summary: create(PaymentSummarySchema, { difference: 85n, pendingAmount: 85n }),
+      payments: [
+        create(PaymentSchema, { id: 'p1', amount: 85n, status: PaymentRecordStatus.PENDING }),
+      ],
+    });
+    params.next(convertToParamMap({ orderId: 'a' }));
+    await settle();
+    expect(text(el.querySelector('[data-testid="deliver-pending"]'))).toContain(
+      '有 1 筆 NT$85 待確認',
+    );
+    (el.querySelector('.due__btn') as HTMLButtonElement).click();
+    await settle();
+    expect((document.querySelector('[data-testid="pay-amount"]') as HTMLInputElement).value).toBe(
+      '',
     );
   });
 

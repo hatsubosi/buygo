@@ -55,6 +55,12 @@ p.note {
   font-size: 12px;
 }
 
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
 .big {
   font-size: 20px;
   font-weight: 700;

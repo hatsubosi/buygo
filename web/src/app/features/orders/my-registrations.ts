@@ -4,6 +4,7 @@ import { TodoKind, type Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { statusTag } from '../event/event-page';
 import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
+import { paymentProgress } from '../groupbuy/payment-progress';
 import { amountText, paidText, type OrderCard } from './my-orders';
 
 // The 活動 section of /orders (5-9): one card per registration, built like
@@ -19,6 +20,8 @@ export function registrationMeta(r: Registration): string {
 /** The action line of one todo of this registration. */
 export function registrationAction(todo: Todo, r: Registration): string {
   if (todo.kind !== TodoKind.PAY_DIFFERENCE) return '';
+  const { reported } = paymentProgress(r.summary);
+  if (reported) return `還要付 ${formatTwd(todo.amount)}（${reported}）`;
   const none = r.summary?.status === PaymentStatus.UNPAID;
   return `${none ? '請付款' : '請補款'} ${formatTwd(todo.amount)}`;
 }
@@ -37,6 +40,7 @@ export function registrationCards(
   return registrations.map((r) => {
     const ev = byId.get(r.eventId);
     const tag: Tag | null = ev ? statusTag(ev, now) : null;
+    const progress = paymentProgress(r.summary);
     return {
       id: r.id,
       link: `/e/${r.eventId}`,
@@ -50,7 +54,7 @@ export function registrationCards(
         .filter((t) => t.eventId === r.eventId)
         .map((t) => registrationAction(t, r))
         .filter(Boolean),
-      note: '',
+      note: progress.waiting ? progress.reported : '',
     };
   });
 }

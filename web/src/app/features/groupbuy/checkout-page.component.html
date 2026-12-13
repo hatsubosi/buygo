@@ -75,7 +75,12 @@
   <div stepFooter class="foot">
     <span class="sum">
       <span class="hint">{{ breakdown() }}</span>
-      <span class="big">{{ total() }}</span>
+      <span class="total">
+        @if (!withShipping()) {
+          <span class="hint">商品小計</span>
+        }
+        <span class="big">{{ total() }}</span>
+      </span>
     </span>
     <button uiButton="primary" type="button" class="go" [disabled]="!ready()" (click)="next()">
       確認訂單內容

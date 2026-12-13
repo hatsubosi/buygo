@@ -102,6 +102,8 @@ describe('actionText', () => {
   it('words each todo of an order', () => {
     expect(actionText(pay('g1', 85n), partial)).toBe('請補款 NT$85');
     expect(actionText(pay('g2', 1300n), unpaid)).toBe('訂時先收：請付款 NT$1,300');
+    const part = create(OrderSchema, { summary: { difference: 924n, pendingAmount: 300n } });
+    expect(actionText(pay('g1', 624n), part)).toBe('還要付 NT$624（已回報 NT$300，等主辦人確認）');
     expect(actionText(create(TodoSchema, { kind: TodoKind.CHOOSE_PICKUP }), unpaid)).toBe(
       '請選擇取貨方式',
     );
@@ -142,6 +144,12 @@ describe('orderCards', () => {
   it('explains an order that is paid at delivery', () => {
     expect(cards[2].note).toBe('出貨時收款，現在不用付');
     expect(cards[3].note).toBe('');
+  });
+  it('says a full report waits for the organizer', () => {
+    const waiting = create(OrderSchema, { summary: { difference: 924n, pendingAmount: 924n } });
+    const [c] = orderCards([waiting], [], [], NOW);
+    expect(c.note).toBe('已回報 NT$924，等主辦人確認');
+    expect(c.actions).toEqual([]);
   });
   it('tags the group buy; leaving out one the list does not carry', () => {
     expect(cards[0].groupBuyTag).toEqual({ label: '已截止', tone: 'sunken' });

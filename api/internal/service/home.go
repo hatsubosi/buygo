@@ -30,8 +30,8 @@ type EventHomeSource interface {
 }
 
 // Todo is one thing the caller must do (A-15 GetMyTodos). Exactly one of
-// GroupBuyID and EventID is set; Amount is the difference to pay for
-// groupbuy.TodoPayDifference.
+// GroupBuyID and EventID is set; Amount is what is still to pay and report
+// for groupbuy.TodoPayDifference.
 type Todo struct {
 	Kind       groupbuy.TodoKind
 	GroupBuyID string
@@ -78,7 +78,7 @@ func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
 // GetMyTodos lists what the caller must do on their own orders, newest
 // order first, then by order ID, and within an order in the order choose
 // pickup, pay, fill in the store system (archived group buys give none);
-// then the registrations with a difference to pay, newest first.
+// then the registrations with something to pay, newest first.
 func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 	views, err := s.groupBuys.myOrderViews(ctx)
 	if err != nil {
@@ -89,7 +89,7 @@ func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 		for _, kind := range v.GroupBuy.Todos(v.Order, v.Amounts) {
 			t := &Todo{Kind: kind, GroupBuyID: v.GroupBuy.ID, Title: v.GroupBuy.Title}
 			if kind == groupbuy.TodoPayDifference {
-				t.Amount = v.Amounts.Summary.Difference
+				t.Amount = v.Amounts.Summary.Unreported()
 			}
 			todos = append(todos, t)
 		}

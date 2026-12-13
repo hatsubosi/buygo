@@ -76,6 +76,12 @@ type Summary struct {
 	Status     Status
 }
 
+// Unreported is what the member still has to pay and report (A-15): what is
+// owed less what they reported and nobody has confirmed yet, never negative.
+func (s Summary) Unreported() int64 {
+	return max(s.Difference-s.Pending, 0)
+}
+
 // Charges is what an order or a registration owes before payments (A-5):
 // an order has goods, a shipping fee, cost shares and adjustments; a
 // registration has goods (its items) and a multi-item discount.

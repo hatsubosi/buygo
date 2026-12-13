@@ -8,6 +8,7 @@ import {
 } from '../../core/api/gen/buygo/v1/common_pb';
 import type { MyPayment } from '../../core/groupbuy/groupbuy.service';
 import { fromTaipeiInput, toTaipeiInput } from '../../shared/utils/taipei-time';
+import { paymentProgress } from './payment-progress';
 
 /** What the 回報付款 form holds; the amount and time stay text until sent. */
 export interface PaymentDraft {
@@ -54,14 +55,14 @@ function lastTransfer(payments: readonly Payment[]): Payment | undefined {
 
 /**
  * A new report: the first accepted method, the last five digits used
- * before, what is still due (the server's difference) and now.
+ * before, what is still to pay (due and not reported yet) and now.
  */
 export function newPayment(gb: PaymentOwner, order: PaidRecord, now: Date): PaymentDraft {
-  const diff = order.summary?.difference ?? 0n;
+  const { left } = paymentProgress(order.summary);
   return {
     method: acceptedMethods(gb)[0] ?? PaymentMethod.UNSPECIFIED,
     accountLast5: lastTransfer(order.payments)?.accountLast5 ?? '',
-    amount: diff > 0n ? diff.toString() : '',
+    amount: left > 0n ? left.toString() : '',
     paidAt: toTaipeiInput(now),
   };
 }

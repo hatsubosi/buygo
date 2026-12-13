@@ -297,6 +297,30 @@ describe('MyOrderPageComponent', () => {
   });
 });
 
+describe('a payment that waits for the organizer', () => {
+  const waiting = order({
+    summary: { payable: 600n, confirmedAmount: 0n, pendingAmount: 600n, difference: 600n },
+  });
+
+  it('does not ask to pay again on the order page', async () => {
+    const t = await setup(MyOrderPageComponent, { order: waiting });
+    expect(t.el.querySelector('[data-alert="due"]')).toBeNull();
+    expect(must(t.el.querySelector('[data-alert="reported"]')).textContent).toContain(
+      '已回報 NT$600，等主辦人確認',
+    );
+    const links = [...t.el.querySelectorAll('a')].map((a) => a.textContent?.trim());
+    expect(links).toContain('再回報一筆');
+    expect(links).not.toContain('回報付款');
+  });
+
+  it('leaves the amount of another report empty', async () => {
+    const t = await setup(PayPageComponent, { order: waiting });
+    expect(t.el.textContent).toContain('已回報 NT$600，等主辦人確認');
+    expect(t.el.textContent).toContain('現在不用再付款');
+    expect(must(t.el.querySelector<HTMLInputElement>('[data-field="amount"]')).value).toBe('');
+  });
+});
+
 describe('PayPageComponent', () => {
   it('starts from the last digits and what is due, and sends a new record', async () => {
     const t = await setup(PayPageComponent);

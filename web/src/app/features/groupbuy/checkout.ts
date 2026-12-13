@@ -209,10 +209,18 @@ export function recipientLine(gb: GroupBuy, p: PickupDraft): string {
   return takes ? `${p.recipientName.trim()} · ${p.recipientPhone.trim()}` : '';
 }
 
-/** What the member is told about paying, by the group buy's payment timing. */
-export function paymentTimingNote(timing: PaymentTiming | undefined, total: bigint): string {
+/**
+ * What the member is told about paying, by the group buy's payment timing.
+ * Changing an order names no amount: part of it may be paid or reported.
+ */
+export function paymentTimingNote(
+  timing: PaymentTiming | undefined,
+  total: bigint,
+  changing: boolean,
+): string {
   if (timing === PaymentTiming.AT_DELIVERY) {
     return '出貨時才收款：送出後先不用付，出貨前訂單頁會顯示應付多少。';
   }
+  if (changing) return '送出後，訂單頁會顯示還要付多少。';
   return `送出後請付款 ${formatTwd(total)} 並回報，主辦人收到款才會向官方下單。`;
 }

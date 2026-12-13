@@ -196,6 +196,9 @@
   margin: 8px 0 12px;
   font-size: 14px;
 }
+.due .due__pending {
+  margin-bottom: 0;
+}
 .due__btn {
   width: 100%;
 }

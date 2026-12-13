@@ -1635,7 +1635,8 @@ type Todo struct {
 	GroupBuyId string `protobuf:"bytes,2,opt,name=group_buy_id,json=groupBuyId,proto3" json:"group_buy_id,omitempty"`
 	EventId    string `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	Title      string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	// Set for TODO_KIND_PAY_DIFFERENCE.
+	// Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report,
+	// PaymentSummary.difference - pending_amount.
 	Amount        int64 `protobuf:"varint,5,opt,name=amount,proto3" json:"amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
