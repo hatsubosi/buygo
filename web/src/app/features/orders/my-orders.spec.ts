@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import {
-  GroupBuySchema,
   OrderItemStatus,
   OrderSchema,
   PaymentTiming,
@@ -25,6 +24,7 @@ const partial = create(OrderSchema, {
   id: 'o1',
   groupBuyId: 'g1',
   groupBuyTitle: '2026 秋季大阪藥妝代購',
+  groupBuyStatus: LifecycleStatus.CLOSED,
   paymentTiming: PaymentTiming.AT_ORDER,
   pickup: { type: PickupType.STORE },
   items: [
@@ -43,6 +43,8 @@ const unpaid = create(OrderSchema, {
   id: 'o2',
   groupBuyId: 'g2',
   groupBuyTitle: '冬季東京',
+  groupBuyStatus: LifecycleStatus.OPEN,
+  groupBuyDeadline: timestampFromDate(new Date(+NOW + 15 * DAY)),
   paymentTiming: PaymentTiming.AT_ORDER,
   canEditItems: true,
   items: [{ quantity: 4, status: OrderItemStatus.UNORDERED }],
@@ -52,6 +54,7 @@ const later = create(OrderSchema, {
   id: 'o3',
   groupBuyId: 'g3',
   groupBuyTitle: '韓國文具',
+  groupBuyStatus: LifecycleStatus.ARCHIVED,
   paymentTiming: PaymentTiming.AT_DELIVERY,
   items: [{ quantity: 2, status: OrderItemStatus.UNORDERED }],
   summary: { status: PaymentStatus.UNPAID, payable: 460n, difference: 460n },
@@ -59,6 +62,7 @@ const later = create(OrderSchema, {
 const paid = create(OrderSchema, {
   id: 'o4',
   groupBuyId: 'g4',
+  groupBuyStatus: LifecycleStatus.OPEN,
   items: [{ quantity: 5, status: OrderItemStatus.DELIVERED }],
   summary: { status: PaymentStatus.PAID, payable: 1840n, confirmedAmount: 1840n },
 });
@@ -114,21 +118,7 @@ describe('actionText', () => {
 });
 
 describe('orderCards', () => {
-  const open = create(GroupBuySchema, {
-    id: 'g2',
-    effectiveStatus: LifecycleStatus.OPEN,
-    settings: { deadline: timestampFromDate(new Date(+NOW + 15 * DAY)) },
-  });
-  const closed = create(GroupBuySchema, {
-    id: 'g1',
-    effectiveStatus: LifecycleStatus.CLOSED,
-  });
-  const cards = orderCards(
-    [partial, unpaid, later, paid],
-    [pay('g1', 85n), pay('g2', 1300n)],
-    [open, closed],
-    NOW,
-  );
+  const cards = orderCards([partial, unpaid, later, paid], [pay('g1', 85n), pay('g2', 1300n)], NOW);
 
   it('keeps the server order', () => {
     expect(cards.map((c) => c.id)).toEqual(['o1', 'o2', 'o3', 'o4']);
@@ -147,14 +137,41 @@ describe('orderCards', () => {
   });
   it('says a full report waits for the organizer', () => {
     const waiting = create(OrderSchema, { summary: { difference: 924n, pendingAmount: 924n } });
-    const [c] = orderCards([waiting], [], [], NOW);
+    const [c] = orderCards([waiting], [], NOW);
     expect(c.note).toBe('已回報 NT$924，等主辦人確認');
     expect(c.actions).toEqual([]);
   });
-  it('tags the group buy; leaving out one the list does not carry', () => {
-    expect(cards[0].groupBuyTag).toEqual({ label: '已截止', tone: 'sunken' });
-    expect(cards[1].groupBuyTag).toEqual({ label: '開放中 · 還有 15 天', tone: 'selected' });
-    expect(cards[3].groupBuyTag).toBeNull();
+  describe('the group buy tag, from the order itself', () => {
+    const tagOf = (status: LifecycleStatus, deadlineMs?: number) =>
+      orderCards(
+        [
+          create(OrderSchema, {
+            groupBuyStatus: status,
+            groupBuyDeadline: deadlineMs ? timestampFromDate(new Date(deadlineMs)) : undefined,
+          }),
+        ],
+        [],
+        NOW,
+      )[0].groupBuyTag;
+
+    it('says 已封存, neutral, for an archived group buy', () => {
+      expect(cards[2].groupBuyTag).toEqual({ label: '已封存', tone: 'neutral' });
+    });
+    it('says 已截止 for a closed one', () => {
+      expect(cards[0].groupBuyTag).toEqual({ label: '已截止', tone: 'sunken' });
+    });
+    it('says 已截止 for an open one whose deadline passed on this device', () => {
+      expect(tagOf(LifecycleStatus.OPEN, +NOW - 1000)).toEqual({ label: '已截止', tone: 'sunken' });
+    });
+    it('shows the time left of an open one', () => {
+      expect(cards[1].groupBuyTag).toEqual({ label: '開放中 · 還有 15 天', tone: 'selected' });
+    });
+    it('turns amber in the last 24 hours', () => {
+      expect(tagOf(LifecycleStatus.OPEN, +NOW + 5 * 60 * 60 * 1000)?.tone).toBe('warn');
+    });
+    it('says plain 開放中 with no deadline', () => {
+      expect(cards[3].groupBuyTag).toEqual({ label: '開放中', tone: 'selected' });
+    });
   });
   it('links to the order and shows the payment tag', () => {
     expect(cards[0].link).toBe('/g/g1/order');

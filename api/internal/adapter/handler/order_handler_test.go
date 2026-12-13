@@ -332,3 +332,29 @@ func TestOrderHandler_MyPaymentsAndCancel(t *testing.T) {
 	_, err = h.DeleteMyPayment(ctx, connect.NewRequest(&v1.DeleteMyPaymentRequest{PaymentId: "nope"}))
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 }
+
+// An order carries its group buy's status and deadline (OR-19); no deadline
+// stays unset rather than becoming the zero time.
+func TestToProtoOrder_GroupBuyStatusAndDeadline(t *testing.T) {
+	deadline := handlerT0.Add(48 * time.Hour)
+	order := &groupbuy.Order{ID: "o1", GroupBuyID: "g1", CreatedAt: handlerT0}
+	view := func(status groupbuy.GroupBuyStatus, d *time.Time) *service.OrderView {
+		return &service.OrderView{
+			Order:          order,
+			GroupBuy:       &groupbuy.GroupBuy{ID: "g1", Title: "東京代購", Deadline: d},
+			GroupBuyStatus: status,
+		}
+	}
+
+	got := toProtoOrder(view(groupbuy.GroupBuyStatusEnded, &deadline))
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED, got.GroupBuyStatus)
+	require.NotNil(t, got.GroupBuyDeadline)
+	assert.True(t, deadline.Equal(got.GroupBuyDeadline.AsTime()))
+
+	got = toProtoOrder(view(groupbuy.GroupBuyStatusArchived, nil))
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED, got.GroupBuyStatus)
+	assert.Nil(t, got.GroupBuyDeadline, "no deadline stays unset")
+
+	got = toProtoOrder(view(groupbuy.GroupBuyStatusActive, nil))
+	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, got.GroupBuyStatus)
+}

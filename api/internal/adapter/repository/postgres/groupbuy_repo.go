@@ -83,6 +83,29 @@ func getGroupBuy(db *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
 	return gb, nil
 }
 
+// getGroupBuys loads the group buys with these IDs, with the same content as
+// getGroupBuy, in a fixed number of queries; an ID with no row is left out.
+func getGroupBuys(db *gorm.DB, ids []string) (map[string]*groupbuy.GroupBuy, error) {
+	out := make(map[string]*groupbuy.GroupBuy, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var models []*model.GroupBuy
+	if err := withDetails(db).Where("id IN ?", ids).Find(&models).Error; err != nil {
+		return nil, err
+	}
+	gbs := make([]*groupbuy.GroupBuy, 0, len(models))
+	for _, m := range models {
+		gb := m.ToDomain()
+		out[gb.ID] = gb
+		gbs = append(gbs, gb)
+	}
+	if err := fillOrderedQuantities(db, gbs...); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // loadInOrder loads the group buys with these IDs, keeping the order of ids.
 func (r *GroupBuyRepository) loadInOrder(ctx context.Context, ids []string) ([]*groupbuy.GroupBuy, error) {
 	if len(ids) == 0 {

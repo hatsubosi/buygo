@@ -12,16 +12,24 @@ import (
 )
 
 // fillOrderedQuantities sets every spec's OrderedQuantity from the group
-// buy's order items that have not failed, in one query (A-4's sum).
-func fillOrderedQuantities(db *gorm.DB, gb *groupbuy.GroupBuy) error {
+// buys' order items that have not failed, in one query for all of them
+// (A-4's sum).
+func fillOrderedQuantities(db *gorm.DB, gbs ...*groupbuy.GroupBuy) error {
+	if len(gbs) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(gbs))
+	for _, gb := range gbs {
+		ids = append(ids, gb.ID)
+	}
 	var rows []struct {
 		SpecID string
 		Total  int
 	}
 	err := db.Raw(`SELECT oi.spec_id, SUM(oi.quantity) AS total
 		FROM order_items oi JOIN product_specs s ON s.id = oi.spec_id JOIN products p ON p.id = s.product_id
-		WHERE p.group_buy_id = ? AND oi.status <> ?
-		GROUP BY oi.spec_id`, gb.ID, string(groupbuy.OrderItemStatusFailed)).Scan(&rows).Error
+		WHERE p.group_buy_id IN ? AND oi.status <> ?
+		GROUP BY oi.spec_id`, ids, string(groupbuy.OrderItemStatusFailed)).Scan(&rows).Error
 	if err != nil {
 		return err
 	}
@@ -29,9 +37,11 @@ func fillOrderedQuantities(db *gorm.DB, gb *groupbuy.GroupBuy) error {
 	for _, r := range rows {
 		ordered[r.SpecID] = r.Total
 	}
-	for _, p := range gb.Products {
-		for _, sp := range p.Specs {
-			sp.OrderedQuantity = ordered[sp.ID]
+	for _, gb := range gbs {
+		for _, p := range gb.Products {
+			for _, sp := range p.Specs {
+				sp.OrderedQuantity = ordered[sp.ID]
+			}
 		}
 	}
 	return nil

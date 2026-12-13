@@ -3,7 +3,6 @@ import {
   OrderItemStatus,
   PaymentTiming,
   PickupType,
-  type GroupBuy,
   type Order,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { TodoKind, type Todo } from '../../core/api/gen/buygo/v1/user_pb';
@@ -11,7 +10,7 @@ import { formatTwd } from '../../core/groupbuy/money-format';
 import { PICKUP_LABELS } from '../groupbuy/checkout';
 import { ITEM_STATUS, PAYMENT_STATUS, itemCount, type Tag } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
-import { statusTag } from '../home/home';
+import { statusTagAt } from '../home/home';
 
 // The list's text comes from the server's Order and GetMyTodos; amounts,
 // payment status and differences are shown as sent, never added up here.
@@ -87,7 +86,7 @@ export interface OrderCard {
   /** /g/:id/order */
   link: string;
   title: string;
-  /** Null when the group buy is not in the home list (it holds at most 200). */
+  /** Always set for an order; null for a registration whose event is not listed. */
   groupBuyTag: Tag | null;
   meta: string;
   payTag: Tag | null;
@@ -99,11 +98,10 @@ export interface OrderCard {
   note: string;
 }
 
-/** The group buy's status; unknown (no tag) when the list does not carry it. */
-function groupBuyTag(gb: GroupBuy | undefined, now: Date): Tag | null {
-  if (!gb) return null;
-  if (gb.effectiveStatus === LifecycleStatus.ARCHIVED) return ARCHIVED_TAG;
-  return statusTag(gb, now);
+/** The group buy's status as the order carries it (archived ones included). */
+function groupBuyTag(order: Order, now: Date): Tag {
+  if (order.groupBuyStatus === LifecycleStatus.ARCHIVED) return ARCHIVED_TAG;
+  return statusTagAt(order.groupBuyStatus, order.groupBuyDeadline, now);
 }
 
 /**
@@ -113,10 +111,8 @@ function groupBuyTag(gb: GroupBuy | undefined, now: Date): Tag | null {
 export function orderCards(
   orders: readonly Order[],
   todos: readonly Todo[],
-  groupBuys: readonly GroupBuy[],
   now: Date,
 ): OrderCard[] {
-  const byId = new Map(groupBuys.map((g) => [g.id, g]));
   return orders.map((order) => {
     const actions = todos
       .filter((t) => t.groupBuyId === order.groupBuyId)
@@ -131,7 +127,7 @@ export function orderCards(
       id: order.id,
       link: `/g/${order.groupBuyId}/order`,
       title: order.groupBuyTitle,
-      groupBuyTag: groupBuyTag(byId.get(order.groupBuyId), now),
+      groupBuyTag: groupBuyTag(order, now),
       meta: orderMeta(order),
       payTag: PAYMENT_STATUS[order.summary?.status ?? PaymentStatus.UNSPECIFIED] ?? null,
       amount: amountText(order),

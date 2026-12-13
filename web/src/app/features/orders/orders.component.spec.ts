@@ -4,12 +4,7 @@ import { create } from '@bufbuild/protobuf';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
-import {
-  GroupBuySchema,
-  OrderItemStatus,
-  OrderSchema,
-  type Order,
-} from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { OrderItemStatus, OrderSchema, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import {
   EventSchema,
   RegistrationSchema,
@@ -27,6 +22,7 @@ const due = create(OrderSchema, {
   id: 'o1',
   groupBuyId: 'g1',
   groupBuyTitle: '大阪藥妝',
+  groupBuyStatus: LifecycleStatus.CLOSED,
   items: [{ quantity: 3, status: OrderItemStatus.ORDERED }],
   summary: {
     status: PaymentStatus.PARTIAL,
@@ -39,6 +35,7 @@ const quiet = create(OrderSchema, {
   id: 'o2',
   groupBuyId: 'g2',
   groupBuyTitle: '韓國文具',
+  groupBuyStatus: LifecycleStatus.ARCHIVED,
   items: [{ quantity: 1, status: OrderItemStatus.DELIVERED }],
   summary: { status: PaymentStatus.PAID, payable: 100n, confirmedAmount: 100n },
 });
@@ -54,6 +51,9 @@ const reg = create(RegistrationSchema, {
   discount: 50n,
   summary: { status: PaymentStatus.UNPAID, payable: 400n, difference: 400n },
 });
+
+/** HomeService.groupBuys is ListGroupBuys; the page must not call it. */
+const groupBuys = vi.fn(() => Promise.resolve([]));
 
 async function setup(o: {
   registrations?: Registration[];
@@ -75,10 +75,7 @@ async function setup(o: {
               create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, groupBuyId: 'g1', amount: 85n }),
               create(TodoSchema, { kind: TodoKind.PAY_DIFFERENCE, eventId: 'e1', amount: 400n }),
             ]),
-          groupBuys: () =>
-            Promise.resolve([
-              create(GroupBuySchema, { id: 'g1', effectiveStatus: LifecycleStatus.CLOSED }),
-            ]),
+          groupBuys,
         },
       },
       {
@@ -141,6 +138,16 @@ describe('OrdersComponent', () => {
     );
     expect(cards[1].classList).not.toContain('card--todo');
     expect(root(f).querySelector('#orders-group-buys')?.textContent).toContain('團購 2');
+  });
+
+  it('tags each order with its group buy status from the order, archived included', async () => {
+    groupBuys.mockClear();
+    const f = await setup({ orders: [due, quiet] });
+    const tags = [...root(f).querySelectorAll('a.card')].map((c) =>
+      c.querySelector('ui-tag')?.textContent?.trim(),
+    );
+    expect(tags).toEqual(['已截止', '已封存']);
+    expect(groupBuys).not.toHaveBeenCalled();
   });
 
   it('says 還沒有 in the events section', async () => {

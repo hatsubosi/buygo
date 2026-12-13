@@ -108,6 +108,10 @@ func toProtoOrder(v *service.OrderView) *v1.Order {
 		PaymentTiming:        v1.PaymentTiming(v.GroupBuy.PaymentTiming),
 		PaymentTimingChanged: v.PaymentTimingChanged,
 		PickupNote:           v.PickupNote,
+		GroupBuyStatus:       toProtoLifecycleStatus(v.GroupBuyStatus),
+	}
+	if d := v.GroupBuy.Deadline; d != nil {
+		out.GroupBuyDeadline = timestamppb.New(*d)
 	}
 	if o.PickupType != groupbuy.PickupTypeUnspecified {
 		out.Pickup = &v1.Pickup{

@@ -48,6 +48,9 @@ type OrderView struct {
 	Order    *groupbuy.Order
 	GroupBuy *groupbuy.GroupBuy
 	Amounts  groupbuy.OrderAmounts
+	// GroupBuyStatus is the group buy's status at the service's clock
+	// (A-1, archived included; OR-19).
+	GroupBuyStatus groupbuy.GroupBuyStatus
 
 	CanEditItems         bool
 	CanCancel            bool
@@ -85,11 +88,13 @@ func (s *GroupBuyService) orderView(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*
 // takes them from one aggregate query).
 func (s *GroupBuyService) orderViewWith(gb *groupbuy.GroupBuy, o *groupbuy.Order, amounts groupbuy.OrderAmounts) *OrderView {
 	now := s.now()
+	status := gb.EffectiveStatus(now)
 	v := &OrderView{
 		Order:                o,
 		GroupBuy:             gb,
 		Amounts:              amounts,
-		CanEditItems:         gb.EffectiveStatus(now) == groupbuy.GroupBuyStatusActive,
+		GroupBuyStatus:       status,
+		CanEditItems:         status == groupbuy.GroupBuyStatusActive,
 		CanCancel:            gb.CancelBlocker(o, now) == nil,
 		NeedsPickupChoice:    gb.NeedsPickupChoice(o),
 		PaymentTimingChanged: gb.PaymentTimingChanged(o),

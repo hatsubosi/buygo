@@ -1,4 +1,4 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 
 import { LifecycleStatus, PaymentStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
@@ -23,10 +23,18 @@ export function greeting(name: string, now: Date): string {
   return name ? `${name}，${word}` : word;
 }
 
+/** Open at `now`: the status is open and the deadline, if any, is still ahead. */
+export function isOpenAt(
+  status: LifecycleStatus,
+  deadline: Timestamp | undefined,
+  now: Date,
+): boolean {
+  if (status !== LifecycleStatus.OPEN) return false;
+  return !deadline || timestampDate(deadline).getTime() > now.getTime();
+}
+
 export function isOpenNow(gb: GroupBuy, now: Date): boolean {
-  if (gb.effectiveStatus !== LifecycleStatus.OPEN) return false;
-  const d = gb.settings?.deadline;
-  return !d || timestampDate(d).getTime() > now.getTime();
+  return isOpenAt(gb.effectiveStatus, gb.settings?.deadline, now);
 }
 
 /** Which of the three home pages to show (ticket 19). */
@@ -146,14 +154,21 @@ export function mineText(order: Order | undefined): string {
 }
 
 /** 已截止, or 開放中 with the time left (amber in the last 24 hours). */
-export function statusTag(gb: GroupBuy, now: Date): Tag {
-  if (!isOpenNow(gb, now)) return { label: '已截止', tone: 'sunken' };
-  const d = gb.settings?.deadline;
-  const left = d ? timeLeft(timestampDate(d), now) : undefined;
+export function statusTagAt(
+  status: LifecycleStatus,
+  deadline: Timestamp | undefined,
+  now: Date,
+): Tag {
+  if (!isOpenAt(status, deadline, now)) return { label: '已截止', tone: 'sunken' };
+  const left = deadline ? timeLeft(timestampDate(deadline), now) : undefined;
   return {
     label: left ? `開放中 · ${left.text}` : '開放中',
     tone: left?.closing ? 'warn' : 'selected',
   };
+}
+
+export function statusTag(gb: GroupBuy, now: Date): Tag {
+  return statusTagAt(gb.effectiveStatus, gb.settings?.deadline, now);
 }
 
 export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {

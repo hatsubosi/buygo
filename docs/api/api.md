@@ -3230,6 +3230,8 @@ Settings a creator or manager can edit. Used by create and update.
 | payment_timing | [PaymentTiming](#buygo-v1-PaymentTiming) |  |  |
 | payment_timing_changed | [bool](#bool) |  | The organizer changed the payment timing after this order was created. |
 | pickup_note | [string](#string) |  | Current note of the chosen pickup option (PK-08). Empty when none is chosen or no note. |
+| group_buy_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | The group buy&#39;s status after applying the deadline, archived included, so a list of orders needs no second lookup. |
+| group_buy_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The group buy&#39;s deadline. Unset means none. |
 
 
 

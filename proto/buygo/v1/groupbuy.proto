@@ -793,6 +793,11 @@ message Order {
   bool payment_timing_changed = 22;
   // Current note of the chosen pickup option (PK-08). Empty when none is chosen or no note.
   string pickup_note = 23;
+  // The group buy's status after applying the deadline, archived included, so a list of orders
+  // needs no second lookup.
+  LifecycleStatus group_buy_status = 24;
+  // The group buy's deadline. Unset means none.
+  google.protobuf.Timestamp group_buy_deadline = 25;
 }
 
 message DesiredQuantity {

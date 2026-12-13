@@ -3,7 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
-import type { GroupBuy, Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import type { Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
@@ -47,7 +47,6 @@ export class OrdersComponent {
   protected readonly loadingMore = signal(false);
   protected readonly moreError = signal('');
   private readonly todos = signal<Todo[]>([]);
-  private readonly groupBuys = signal<GroupBuy[]>([]);
   private readonly registrations = signal<Registration[]>([]);
   protected readonly registrationTotal = signal(0);
   private readonly eventList = signal<Event[]>([]);
@@ -55,9 +54,7 @@ export class OrdersComponent {
   protected readonly moreEventsError = signal('');
   private readonly now = signal(new Date());
 
-  protected readonly cards = computed(() =>
-    orderCards(this.orders(), this.todos(), this.groupBuys(), this.now()),
-  );
+  protected readonly cards = computed(() => orderCards(this.orders(), this.todos(), this.now()));
   protected readonly hasMore = computed(() => this.orders().length < this.total());
   protected readonly eventCards = computed(() =>
     registrationCards(this.registrations(), this.todos(), this.eventList(), this.now()),
@@ -91,11 +88,10 @@ export class OrdersComponent {
     this.failed.set(null);
     await this.auth.whenReady();
     try {
-      const [page, regs, todos, groupBuys, events] = await Promise.all([
+      const [page, regs, todos, events] = await Promise.all([
         this.groupBuyService.getMyOrders(),
         this.events.getMyRegistrations(),
         this.home.todos().catch(() => []),
-        this.home.groupBuys().catch(() => []),
         this.events.listEvents().then(
           (p) => p.rows,
           () => [],
@@ -107,7 +103,6 @@ export class OrdersComponent {
       this.orders.set(page.orders);
       this.total.set(page.total);
       this.todos.set(todos);
-      this.groupBuys.set(groupBuys);
       this.now.set(new Date());
     } catch (err) {
       this.failed.set({ reason: loadErrorReason(err) });

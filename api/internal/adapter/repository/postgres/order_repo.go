@@ -293,7 +293,7 @@ func (r *GroupBuyRepository) GetUserOrder(ctx context.Context, groupBuyID, userI
 // snapshot.
 func (r *GroupBuyRepository) ListUserOrders(ctx context.Context, userID string) ([]*groupbuy.Order, map[string]*groupbuy.GroupBuy, error) {
 	var orders []*groupbuy.Order
-	gbs := make(map[string]*groupbuy.GroupBuy)
+	var gbs map[string]*groupbuy.GroupBuy
 	err := r.snapshot(ctx, func(tx *gorm.DB) error {
 		var models []*model.Order
 		if err := withOrderDetails(tx).Where("user_id = ?", userID).Order("created_at DESC, id").Find(&models).Error; err != nil {
@@ -303,15 +303,16 @@ func (r *GroupBuyRepository) ListUserOrders(ctx context.Context, userID string) 
 		if orders, err = withPayments(tx, models); err != nil {
 			return err
 		}
+		ids := make([]string, 0, len(orders))
+		seen := make(map[string]bool, len(orders))
 		for _, o := range orders {
-			if gbs[o.GroupBuyID] != nil {
-				continue
-			}
-			if gbs[o.GroupBuyID], err = getGroupBuy(tx, o.GroupBuyID); err != nil {
-				return err
+			if !seen[o.GroupBuyID] {
+				seen[o.GroupBuyID] = true
+				ids = append(ids, o.GroupBuyID)
 			}
 		}
-		return nil
+		gbs, err = getGroupBuys(tx, ids)
+		return err
 	})
 	if err != nil {
 		return nil, nil, err
