@@ -1,0 +1,107 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// archiveClear is the SQL that clears one kind (group buys or events) of
+// its personal data (A-13b). due finds those with something left to clear;
+// lock takes the row again under the same condition, so one restored in the
+// meantime is skipped; lockChildren keeps the lock order (orders or
+// registrations by ID, then payments); clear writes only rows that still
+// hold something. updated_at stays: nobody edited the order.
+type archiveClear struct {
+	noun         string
+	due          string
+	lock         string
+	lockChildren string
+	clear        []string
+}
+
+var archiveClears = []archiveClear{
+	{
+		noun: "group buy",
+		due: `SELECT g.id FROM group_buys g WHERE g.archived_at <= ? AND (
+			EXISTS (SELECT 1 FROM orders o WHERE o.group_buy_id = g.id
+				AND (o.recipient_name IS NOT NULL OR o.recipient_phone IS NOT NULL OR o.address IS NOT NULL))
+			OR EXISTS (SELECT 1 FROM orders o JOIN payments p ON p.order_id = o.id
+				WHERE o.group_buy_id = g.id AND p.account_last5 IS NOT NULL))
+			ORDER BY g.id`,
+		lock:         `SELECT id FROM group_buys WHERE id = ? AND archived_at <= ? FOR UPDATE`,
+		lockChildren: `SELECT id FROM orders WHERE group_buy_id = ? ORDER BY id FOR UPDATE`,
+		clear: []string{
+			`UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL WHERE group_buy_id = ?
+				AND (recipient_name IS NOT NULL OR recipient_phone IS NOT NULL OR address IS NOT NULL)`,
+			`UPDATE payments SET account_last5 = NULL WHERE account_last5 IS NOT NULL
+				AND order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)`,
+		},
+	},
+	{
+		noun: "event",
+		due: `SELECT e.id FROM events e WHERE e.archived_at <= ?
+			AND EXISTS (SELECT 1 FROM registrations r JOIN payments p ON p.registration_id = r.id
+				WHERE r.event_id = e.id AND p.account_last5 IS NOT NULL)
+			ORDER BY e.id`,
+		lock:         `SELECT id FROM events WHERE id = ? AND archived_at <= ? FOR UPDATE`,
+		lockChildren: `SELECT id FROM registrations WHERE event_id = ? ORDER BY id FOR UPDATE`,
+		clear: []string{
+			`UPDATE payments SET account_last5 = NULL WHERE account_last5 IS NOT NULL
+				AND registration_id IN (SELECT id FROM registrations WHERE event_id = ?)`,
+		},
+	},
+}
+
+// ClearArchivedPersonalData clears what A-13b lists of the group buys and
+// events archived at before or earlier.
+func (r *GroupBuyRepository) ClearArchivedPersonalData(ctx context.Context, before time.Time) (int64, error) {
+	db := r.db.WithContext(ctx)
+	var cleared int64
+	var failed []error
+	for _, kind := range archiveClears {
+		var ids []string
+		if err := db.Raw(kind.due, before).Scan(&ids).Error; err != nil {
+			failed = append(failed, fmt.Errorf("finding archived %ss: %w", kind.noun, err))
+			continue
+		}
+		for _, id := range ids {
+			changed, err := clearArchived(db, kind, id, before)
+			if err != nil {
+				failed = append(failed, fmt.Errorf("clearing %s %s: %w", kind.noun, id, err))
+				continue
+			}
+			if changed {
+				cleared++
+			}
+		}
+	}
+	return cleared, errors.Join(failed...)
+}
+
+// clearArchived clears one group buy or event; false when there was nothing
+// left to clear or it is no longer archived.
+func clearArchived(db *gorm.DB, kind archiveClear, id string, before time.Time) (bool, error) {
+	var rows int64
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var locked, children []string
+		if err := tx.Raw(kind.lock, id, before).Scan(&locked).Error; err != nil || len(locked) == 0 {
+			return err
+		}
+		if err := tx.Raw(kind.lockChildren, id).Scan(&children).Error; err != nil {
+			return err
+		}
+		for _, sql := range kind.clear {
+			res := tx.Exec(sql, id)
+			if res.Error != nil {
+				return res.Error
+			}
+			rows += res.RowsAffected
+		}
+		return nil
+	})
+	return err == nil && rows > 0, err
+}

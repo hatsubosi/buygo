@@ -130,7 +130,7 @@ func TestRule_IT09_FailSingleItemOptionallyPartial(t *testing.T) {
 	assert.Equal(t, 2, sh.items(t, o3)[0].Quantity)
 
 	// An archived group buy does not change.
-	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, sh.gb.ID).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, sh.gb.ID).Error)
 	_, err = sh.svc.FailOrderItem(sh.orgCtx, item, nil)
 	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
 	_, err = sh.svc.FailSpecItems(sh.orgCtx, sh.gb.ID, stUnordered, []service.SpecLine{line(sh.m, 1)})

@@ -124,8 +124,10 @@ type GroupBuy struct {
 
 	PickupOptions []*PickupOption
 	Products      []*Product
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// When it was archived; nil unless it is (GB-22).
+	ArchivedAt *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // EffectiveStatus applies the deadline to the stored status (A-1, GB-03): an
@@ -593,6 +595,11 @@ type Repository interface {
 	// PurgeExpiredInvites deletes the invites (group buy and event) with
 	// expires_at <= now - 30 days and returns how many.
 	PurgeExpiredInvites(ctx context.Context, now time.Time) (int64, error)
+	// ClearArchivedPersonalData clears the recipient fields and account digits
+	// of every group buy and event with archived_at <= before, each in its own
+	// transaction, and returns how many it cleared something of. One that
+	// fails does not stop the others; their errors come back joined.
+	ClearArchivedPersonalData(ctx context.Context, before time.Time) (int64, error)
 
 	// CreateProduct locks the group buy row FOR SHARE, loads it, and lets
 	// build make the product from it; the product is stored after the group

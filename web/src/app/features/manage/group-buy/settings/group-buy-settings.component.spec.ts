@@ -459,6 +459,9 @@ describe('GroupBuySettingsComponent', () => {
     expect(statusTexts('open', 'closed').action).toBe('改成已截止');
     expect(statusTexts('open', 'draft').action).toBe('改回草稿');
     expect(statusTexts('closed', 'archived').action).toBe('封存');
+    expect(statusTexts('closed', 'archived').body).toContain(
+      '封存 90 天後會清掉收件資料與帳號後五碼',
+    );
   });
 
   it.each([null, 'g1'])(

@@ -496,6 +496,7 @@ func (s *EventService) UpdateEventStatus(ctx context.Context, id string, to life
 			}
 		}
 		ev.Status = to
+		ev.ArchivedAt = lifecycle.ArchivedAt(to, now)
 		ev.UpdatedAt = now
 		return ev, nil
 	})

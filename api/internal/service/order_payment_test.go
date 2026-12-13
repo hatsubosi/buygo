@@ -201,7 +201,7 @@ func TestAddMyPayment_AnyGroupBuyStatus(t *testing.T) {
 	sh := newShop(t)
 	ctx, o := sh.ordered(t)
 	for _, st := range []string{"closed", "archived"} {
-		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = ? WHERE id = ?`, st, sh.gb.ID).Error)
+		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, st, sh.gb.ID).Error)
 		v := sh.addPayment(t, ctx, o.ID, cash(5))
 		assert.NotEmpty(t, v.Order.Payments, st)
 	}

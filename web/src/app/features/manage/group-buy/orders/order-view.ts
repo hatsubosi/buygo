@@ -20,7 +20,12 @@ import {
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import type { ContactDraft } from '../../../../core/groupbuy/order-draft';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
-import { isExternalStore, optionOf, PICKUP_LABELS } from '../../../groupbuy/checkout';
+import {
+  accountDigits,
+  isExternalStore,
+  optionOf,
+  PICKUP_LABELS,
+} from '../../../groupbuy/checkout';
 import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
 import {
   amountRows,
@@ -244,13 +249,14 @@ export function paymentRows(order: { payments: readonly Payment[] } | null): Pay
     .sort((a, b) => Number((b.paidAt?.seconds ?? 0n) - (a.paidAt?.seconds ?? 0n)))
     .map((p) => {
       const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
+      const digits = accountDigits(p);
       const title =
         p.amount < 0n
           ? `退款 ${formatTwd(-p.amount)}（${method}）`
           : `${method} ${formatTwd(p.amount)}`;
       const detail = [
         p.paidAt ? formatTaipeiDateTime(timestampDate(p.paidAt)) : '',
-        p.accountLast5 ? `後五碼 ${p.accountLast5}` : '',
+        digits ? `後五碼 ${digits}` : '',
         p.recordedByManager ? '主辦人記錄' : '成員回報',
       ]
         .filter(Boolean)

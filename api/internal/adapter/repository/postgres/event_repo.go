@@ -351,7 +351,7 @@ func (r *EventRepository) UpdateStatus(ctx context.Context, id string, change fu
 			return err
 		}
 		if err := tx.Model(&model.Event{ID: id}).
-			Select("Status", "RegistrationDeadline", "UpdatedAt").
+			Select("Status", "RegistrationDeadline", "ArchivedAt", "UpdatedAt").
 			UpdateColumns(model.FromDomainEvent(next)).Error; err != nil {
 			return err
 		}

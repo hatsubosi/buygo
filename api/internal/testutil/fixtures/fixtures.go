@@ -79,6 +79,11 @@ func OrderPickup(t testing.TB, db *gorm.DB, orderID string, pickupType groupbuy.
 // defaults (the ID is set by Payment).
 type PaymentRow = orderrow.Payment
 
+// StatusTo is the SET list that puts a group buy or event in the status of
+// its one argument: UPDATE group_buys SET `+StatusTo+` WHERE id = ?. An
+// archived one needs its archived_at (GB-22), the others must have none.
+const StatusTo = `(status, archived_at) = (SELECT s, CASE WHEN s = 'archived' THEN now() END FROM (VALUES (?::text)) AS v (s))`
+
 // Payment inserts a payment named name (its ID is ID(name)) on p.OrderID, in
 // the status, method, amount, paid_at and recorded_by p gives, and returns
 // the payment ID.

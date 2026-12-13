@@ -2,6 +2,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { PaymentRecordStatus, PaymentStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
+import { accountDigits } from '../../../groupbuy/checkout';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
 import { formatTaipeiDateTime } from '../../../../shared/utils/taipei-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
@@ -87,7 +88,7 @@ export function paymentCard(order: Payable): PaymentCard {
         amount: p.amount,
         amountText,
         method,
-        last5: p.accountLast5 ?? '',
+        last5: accountDigits(p),
         when,
         summary: `${method} ${amountText}・${when}`,
         confirmLabel: `確認 ${name} 的 ${amountText}`,

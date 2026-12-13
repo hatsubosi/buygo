@@ -259,7 +259,7 @@ func TestRule_OR02_SaveRejectedWhenNotOpen(t *testing.T) {
 	_, ctx := sh.buyer(t)
 
 	setStatus := func(status string, deadline *time.Time) {
-		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = ?, deadline = ? WHERE id = ?`, status, deadline, sh.gb.ID).Error)
+		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+`, deadline = ? WHERE id = ?`, status, deadline, sh.gb.ID).Error)
 	}
 
 	setStatus("closed", nil)
@@ -857,7 +857,7 @@ func TestGetMyOrders_ActionableFirstThenNewest(t *testing.T) {
 	// d: owes, but archived → listed, not first.
 	fixtures.OrderAt(t, db, "od", d.gb.ID, me.ID, orderT0.Add(3*time.Hour), fixtures.OrderLine{ProductID: d.s.ProductID, SpecID: d.s.ID, Quantity: 1, UnitPrice: ptr(int64(25))})
 	fixtures.OrderPickup(t, db, fixtures.ID("od"), groupbuy.PickupTypeSelf)
-	require.NoError(t, db.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, d.gb.ID).Error)
+	require.NoError(t, db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, d.gb.ID).Error)
 
 	list, total, err := a.svc.GetMyOrders(ctx, 0, 0)
 	require.NoError(t, err)
@@ -901,7 +901,7 @@ func TestGetMyGroupBuyOrder_Visibility(t *testing.T) {
 	v := sh.save(t, ctx, sh.order(want(sh.s, 1)))
 
 	// The owner still sees the order after the group buy is archived.
-	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, sh.gb.ID).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, sh.gb.ID).Error)
 	got, err = sh.svc.GetMyGroupBuyOrder(ctx, sh.gb.ID)
 	require.NoError(t, err)
 	require.NotNil(t, got)

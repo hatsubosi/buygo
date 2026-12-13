@@ -3456,6 +3456,8 @@ func (x *OrderItem) GetOrderedAt() *timestamppb.Timestamp {
 
 // In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
 // sent are cleared without error and nothing is required (PK-05).
+// The recipient and the address are cleared 90 days after the group buy was archived (GB-22):
+// HOME, or STORE with a store_name, then comes without a recipient_name.
 type Pickup struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Type           PickupType             `protobuf:"varint,1,opt,name=type,proto3,enum=buygo.v1.PickupType" json:"type,omitempty"`

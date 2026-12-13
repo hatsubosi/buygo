@@ -1,4 +1,9 @@
-import { ContactPlatform, type Contact } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  ContactPlatform,
+  PaymentMethod,
+  type Contact,
+  type Payment,
+} from '../../core/api/gen/buygo/v1/common_pb';
 import type { Me } from '../../core/api/gen/buygo/v1/user_pb';
 import {
   PaymentTiming,
@@ -68,6 +73,24 @@ export function needsNotice(gb: GroupBuy, order: Order | undefined): boolean {
   return !!gb.settings?.noticeText.trim() && !order?.noticeAgreedAt;
 }
 
+/**
+ * The recipient's data was cleared, 90 days after the group buy was archived
+ * (GB-22): neither pickup can be saved without a recipient (PK-02). A store
+ * chosen in the convenience-store system has no store name here either.
+ */
+export function recipientCleared(p: Pickup | undefined): boolean {
+  if (!p || p.recipientName) return false;
+  return p.type === PickupType.HOME ? !p.address : p.type === PickupType.STORE && !!p.storeName;
+}
+
+/** What stands where the recipient was. */
+export const RECIPIENT_CLEARED = '收件資料已清掉（封存滿 90 天）';
+
+/** 40217, 已清掉 on a transfer whose digits were cleared (GB-22, EV-04), or empty for cash. */
+export function accountDigits(p: Payment): string {
+  return p.method === PaymentMethod.TRANSFER ? p.accountLast5 || '已清掉' : '';
+}
+
 /** The newest of the member's other orders that has a contact. */
 function latest(orders: readonly Order[], groupBuyId: string, has: (o: Order) => boolean) {
   let best: Order | undefined;
@@ -120,7 +143,8 @@ function fromPickup(p: Pickup | undefined): PickupDraft | undefined {
 
 /**
  * The pickup to start from: this order's, else the latest other order's when
- * this group buy offers that type, else the only option when there is one.
+ * this group buy offers that type and its recipient was not cleared, else the
+ * only option when there is one.
  */
 export function defaultPickup(
   gb: GroupBuy,
@@ -129,7 +153,8 @@ export function defaultPickup(
 ): PickupDraft {
   const own = fromPickup(order?.pickup);
   if (own && optionOf(gb, own.type)) return own;
-  const offered = (o: Order) => !!o.pickup && !!optionOf(gb, o.pickup.type);
+  const offered = (o: Order) =>
+    !!o.pickup && !!optionOf(gb, o.pickup.type) && !recipientCleared(o.pickup);
   const past = fromPickup(latest(orders, gb.id, offered)?.pickup);
   if (past) return past;
   const options = gb.settings?.pickupOptions ?? [];

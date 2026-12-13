@@ -18,7 +18,15 @@ import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatTaipeiShortDate } from '../../shared/utils/taipei-time';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { PICKUP_LABELS, optionOf, pickupLine, recipientLine } from './checkout';
+import {
+  PICKUP_LABELS,
+  RECIPIENT_CLEARED,
+  accountDigits,
+  optionOf,
+  pickupLine,
+  recipientCleared,
+  recipientLine,
+} from './checkout';
 import { paymentProgress } from './payment-progress';
 
 // Everything shown here comes from the server's Order: amounts, the payment
@@ -334,6 +342,7 @@ export function pickupView(gb: GroupBuy, order: Order): PickupView {
   if (!p || p.type === PickupType.UNSPECIFIED) {
     return { line: '還沒選', note: '', recipient: '', storeDone: false };
   }
+  const cleared = recipientCleared(p);
   const draft = {
     type: p.type,
     storeBrand: p.storeBrand,
@@ -343,9 +352,12 @@ export function pickupView(gb: GroupBuy, order: Order): PickupView {
     address: p.address,
   };
   return {
-    line: optionOf(gb, p.type) ? pickupLine(gb, draft) : (PICKUP_LABELS[p.type] ?? ''),
+    line:
+      optionOf(gb, p.type) && !(cleared && p.type === PickupType.HOME)
+        ? pickupLine(gb, draft)
+        : (PICKUP_LABELS[p.type] ?? ''),
     note: order.pickupNote,
-    recipient: recipientLine(gb, draft),
+    recipient: cleared ? RECIPIENT_CLEARED : recipientLine(gb, draft),
     storeDone: !!order.pickupExternalDoneAt,
   };
 }
@@ -366,10 +378,8 @@ export interface PaymentRow {
 export function paymentRows(payments: readonly Payment[], now: Date): PaymentRow[] {
   return payments.map((p) => {
     const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
-    const base =
-      p.method === PaymentMethod.TRANSFER && p.accountLast5
-        ? `${method} · 後五碼 ${p.accountLast5}`
-        : method;
+    const digits = accountDigits(p);
+    const base = digits ? `${method} · 後五碼 ${digits}` : method;
     const when = p.paidAt ? timestampDate(p.paidAt) : undefined;
     return {
       id: p.id,

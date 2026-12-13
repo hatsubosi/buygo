@@ -29,7 +29,7 @@ func TestMigrations_EventsRegistrations(t *testing.T) {
 
 	assert.Equal(t, []string{"id", "creator_id", "title", "description", "cover_image_key", "status", "start_time", "end_time",
 		"location", "registration_deadline", "allow_modification", "notice_text", "payment_cash_enabled",
-		"payment_transfer_enabled", "transfer_instructions", "created_at", "updated_at"}, tableColumns(t, db, "events"))
+		"payment_transfer_enabled", "transfer_instructions", "created_at", "updated_at", "archived_at"}, tableColumns(t, db, "events"))
 	assert.Equal(t, []string{"event_id", "user_id", "created_at"}, tableColumns(t, db, "event_managers"))
 	assert.Equal(t, []string{"id", "event_id", "name", "price", "start_time", "end_time", "min_participants",
 		"max_participants", "allow_multiple", "sort_order"}, tableColumns(t, db, "event_items"))

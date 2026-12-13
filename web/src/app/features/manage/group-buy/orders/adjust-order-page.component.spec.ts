@@ -258,6 +258,10 @@ describe('AdjustOrderPageComponent', () => {
     const { el } = await setup({ order: settled });
     expect(text(el.querySelector('.head'))).toContain('LINE・ming・店到店・7-ELEVEN 松江門市');
     expect(text(el.querySelector('.diff'))).toBe('差額已付清');
+    // A store without its recipient: GB-22 cleared it.
+    expect(text(el.querySelector('[data-testid="recipient-cleared"]'))).toBe(
+      '收件資料已清掉（封存滿 90 天）',
+    );
     expect(text(el.querySelector('#adj-h')?.parentElement)).toContain('還沒有加減項。');
   });
 

@@ -454,7 +454,7 @@ export function statusTexts(
     case 'archived':
       return {
         title: '封存這個團購？',
-        body: '封存後成員看不到這個團購，也不能下單；之後可以還原成已截止。',
+        body: '封存後成員看不到這個團購，也不能下單；之後可以還原成已截止。封存 90 天後會清掉收件資料與帳號後五碼，清掉就找不回來。',
         action: '封存',
       };
   }

@@ -109,7 +109,7 @@ func TestRule_IT12_CannotDeliverUnorderedItems(t *testing.T) {
 	assert.Equal(t, string(stOrdered), sh.itemStatus(t, valid))
 
 	// An archived group buy does not change.
-	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, sh.gb.ID).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, sh.gb.ID).Error)
 	_, err = sh.svc.MarkOrderDelivered(sh.orgCtx, o, []string{valid})
 	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
 	assert.Equal(t, string(stOrdered), sh.itemStatus(t, valid))

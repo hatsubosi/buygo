@@ -17,6 +17,19 @@ const (
 	Archived    Status = 4
 )
 
+// PersonalDataRetention is how long an archived one keeps recipient data and
+// account digits (GB-22, EV-04), counted from when it was archived.
+const PersonalDataRetention = 90 * 24 * time.Hour
+
+// ArchivedAt is the archived_at of one whose status becomes to at now: the
+// count starts when it is archived and ends when it is restored (A-1).
+func ArchivedAt(to Status, now time.Time) *time.Time {
+	if to != Archived {
+		return nil
+	}
+	return &now
+}
+
 // Effective applies the deadline to the stored status (A-1, GB-03): an open
 // one whose deadline has passed counts as closed.
 func Effective(s Status, deadline *time.Time, now time.Time) Status {

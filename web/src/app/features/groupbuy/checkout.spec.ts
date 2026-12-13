@@ -1,7 +1,11 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { ContactPlatform } from '../../core/api/gen/buygo/v1/common_pb';
+import {
+  ContactPlatform,
+  PaymentMethod,
+  PaymentSchema,
+} from '../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
   OrderSchema,
@@ -21,6 +25,7 @@ import {
   type PickupDraft,
 } from '../../core/groupbuy/order-draft';
 import {
+  accountDigits,
   contactErrors,
   defaultContact,
   defaultPickup,
@@ -29,6 +34,7 @@ import {
   paymentTimingNote,
   pickupErrors,
   pickupLine,
+  recipientCleared,
   recipientLine,
   shippingEstimate,
 } from './checkout';
@@ -145,6 +151,42 @@ describe('checkout helpers', () => {
       type: PickupType.STORE,
     });
     expect(defaultPickup(gb(), undefined, [])).toEqual(EMPTY_PICKUP);
+  });
+
+  it('skips past orders whose recipient was cleared (GB-22)', () => {
+    const cleared = [
+      { type: PickupType.HOME },
+      { type: PickupType.STORE, storeBrand: '7-ELEVEN', storeName: '松江門市' },
+    ];
+    const older = order({
+      groupBuyId: 'g2',
+      createdAt: { seconds: 5n },
+      pickup: {
+        type: PickupType.HOME,
+        address: '台北市',
+        recipientName: '王',
+        recipientPhone: '1',
+      },
+    });
+    for (const pickup of cleared) {
+      const past = order({ groupBuyId: 'g0', createdAt: { seconds: 9n }, pickup });
+      expect(recipientCleared(past.pickup)).toBe(true);
+      expect(defaultPickup(gb(), undefined, [past, older]).address).toBe('台北市');
+      expect(defaultPickup(gb(), undefined, [past])).toEqual(EMPTY_PICKUP);
+    }
+    expect(recipientCleared(older.pickup)).toBe(false);
+    // Nothing was ever kept for these: not chosen, self pickup, the store's own system.
+    expect(recipientCleared(undefined)).toBe(false);
+    expect(recipientCleared(order({ pickup: { type: PickupType.SELF } }).pickup)).toBe(false);
+    expect(recipientCleared(order({ pickup: { type: PickupType.STORE } }).pickup)).toBe(false);
+  });
+
+  it('says when the digits of a transfer were cleared', () => {
+    const pay = (method: PaymentMethod, accountLast5: string) =>
+      accountDigits(create(PaymentSchema, { method, accountLast5 }));
+    expect(pay(PaymentMethod.TRANSFER, '40217')).toBe('40217');
+    expect(pay(PaymentMethod.TRANSFER, '')).toBe('已清掉');
+    expect(pay(PaymentMethod.CASH, '')).toBe('');
   });
 
   it('requires the fields the pickup type uses', () => {

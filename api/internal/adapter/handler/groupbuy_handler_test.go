@@ -64,7 +64,7 @@ func createGBProto(t *testing.T, h *GroupBuyHandler, ctx context.Context, s *v1.
 // setGBStatus sets a group buy's status straight in SQL; the status RPC is work item 2-4.
 func setGBStatus(t *testing.T, db *gorm.DB, id string, status string) {
 	t.Helper()
-	require.NoError(t, db.Exec(`UPDATE group_buys SET status = ? WHERE id = ?`, status, id).Error)
+	require.NoError(t, db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, status, id).Error)
 }
 
 func TestGroupBuyHandler_CreateGroupBuy_SettingsRoundTrip(t *testing.T) {

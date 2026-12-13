@@ -37,8 +37,10 @@ type Event struct {
 
 	Items     []*Item     // by sort order
 	Discounts []*Discount // by min_distinct_items
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// When it was archived; nil unless it is (EV-04).
+	ArchivedAt *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // Item is one thing of an event people take seats of.

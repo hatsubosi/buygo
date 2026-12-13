@@ -421,7 +421,7 @@ One payment record. An order or registration can have many.
 | ----- | ---- | ----- | ----------- |
 | id | [string](#string) |  |  |
 | method | [PaymentMethod](#buygo-v1-PaymentMethod) |  |  |
-| account_last5 | [string](#string) |  | Last five digits of the paying account. Set for transfers. |
+| account_last5 | [string](#string) |  | Last five digits of the paying account. Set for transfers; empty on a transfer once it was cleared, 90 days after the group buy or event was archived (GB-22, EV-04). |
 | amount | [int64](#int64) |  | Negative only for refunds recorded by a manager. |
 | paid_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | status | [PaymentRecordStatus](#buygo-v1-PaymentRecordStatus) |  |  |
@@ -3246,6 +3246,8 @@ Settings a creator or manager can edit. Used by create and update.
 ### Pickup
 In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
 sent are cleared without error and nothing is required (PK-05).
+The recipient and the address are cleared 90 days after the group buy was archived (GB-22):
+HOME, or STORE with a store_name, then comes without a recipient_name.
 
 
 | Field | Type | Label | Description |

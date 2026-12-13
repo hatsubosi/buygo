@@ -32,7 +32,7 @@ func (sh *shop) mustAdjust(t *testing.T, u *user.User, contact *service.ContactI
 
 func (sh *shop) setStatus(t *testing.T, st string) {
 	t.Helper()
-	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = ? WHERE id = ?`, st, sh.gb.ID).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, st, sh.gb.ID).Error)
 }
 
 func (sh *shop) addAdjustment(t *testing.T, orderID, label string, amount int64) *service.OrderView {

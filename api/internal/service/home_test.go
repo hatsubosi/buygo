@@ -21,7 +21,7 @@ import (
 // into the table.
 func setGroupBuy(t *testing.T, db *gorm.DB, gb *groupbuy.GroupBuy, status string, deadline *time.Time, createdAt time.Time) {
 	t.Helper()
-	require.NoError(t, db.Exec(`UPDATE group_buys SET status = ?, deadline = ?, created_at = ? WHERE id = ?`,
+	require.NoError(t, db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+`, deadline = ?, created_at = ? WHERE id = ?`,
 		status, deadline, createdAt, gb.ID).Error)
 }
 
@@ -252,7 +252,7 @@ func TestRule_HM02_TodosOnlyOwnAndActionable(t *testing.T) {
 		_, ctx := sh.buyer(t)
 		sh.save(t, ctx, sh.order(want(sh.s, 1)))
 		assert.Equal(t, pay, todoKinds(todos(sh, ctx)))
-		require.NoError(t, db.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, sh.gb.ID).Error)
+		require.NoError(t, db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, sh.gb.ID).Error)
 		assert.Equal(t, none, todoKinds(todos(sh, ctx)))
 	})
 

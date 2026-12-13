@@ -45,6 +45,8 @@ import {
   contactErrors,
   platformLabel,
   type ContactField,
+  RECIPIENT_CLEARED,
+  recipientCleared,
 } from '../../../groupbuy/checkout';
 import { balance, ITEM_STATUS } from '../../../groupbuy/my-order';
 import { groupBuyIdOf } from '../progress/group-buy-id';
@@ -196,6 +198,10 @@ export class AdjustOrderPageComponent implements OnInit {
     const o = this.order();
     return o ? pickupCell(this.groupBuy(), o) : null;
   });
+  /** Says so when the recipient was cleared (GB-22), else empty. */
+  protected readonly cleared = computed(() =>
+    recipientCleared(this.order()?.pickup) ? RECIPIENT_CLEARED : '',
+  );
   protected readonly noNotice = computed(
     () => !!this.groupBuy()?.settings?.noticeText.trim() && !this.order()?.noticeAgreedAt,
   );

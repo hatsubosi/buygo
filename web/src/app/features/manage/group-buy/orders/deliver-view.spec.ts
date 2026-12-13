@@ -153,5 +153,10 @@ describe('texts', () => {
     expect(pickupDetail(self)).toBe('自取');
     expect(recipientText(self)).toBe('');
     expect(pickupDetail(create(OrderSchema))).toBe('還沒選取貨方式');
+    const cleared = create(OrderSchema, {
+      pickup: create(PickupSchema, { type: PickupType.HOME }),
+    });
+    expect(pickupDetail(cleared)).toBe('宅配');
+    expect(recipientText(cleared)).toBe('收件資料已清掉（封存滿 90 天）');
   });
 });

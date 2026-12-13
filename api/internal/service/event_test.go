@@ -82,7 +82,7 @@ func (e *evEnv) readyEvent(t *testing.T) string {
 
 func (e *evEnv) putEvent(t *testing.T, id string, status lifecycle.Status, deadline *time.Time) {
 	t.Helper()
-	require.NoError(t, e.db.Exec(`UPDATE events SET status = ?, registration_deadline = ?, updated_at = ? WHERE id = ?`,
+	require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+`, registration_deadline = ?, updated_at = ? WHERE id = ?`,
 		status.Text(), deadline, gbStart.Add(-24*time.Hour), id).Error)
 }
 

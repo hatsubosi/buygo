@@ -90,6 +90,11 @@
               @if (pickup()?.note) {
                 <span class="muted small block">{{ pickup()?.note }}</span>
               }
+              @if (cleared()) {
+                <span class="muted small block" data-testid="recipient-cleared">{{
+                  cleared()
+                }}</span>
+              }
             </p>
             <button
               uiButton="secondary"

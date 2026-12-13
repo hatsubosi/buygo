@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 )
 
 // UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group
@@ -52,6 +53,7 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 		}
 
 		gb.Status = to
+		gb.ArchivedAt = lifecycle.ArchivedAt(to, now)
 		gb.UpdatedAt = now
 		return gb, nil
 	})
@@ -128,4 +130,12 @@ func (s *GroupBuyService) TransferGroupBuy(ctx context.Context, id, newCreatorID
 		return nil, err
 	}
 	return s.view(updated, c, groupbuy.AccessManage), nil
+}
+
+// ClearArchivedPersonalData clears the recipient's name, phone and address and
+// the account digits of every group buy and event archived 90 days before now
+// or earlier (GB-22, EV-04), and returns how many group buys and events it
+// cleared something of.
+func (s *GroupBuyService) ClearArchivedPersonalData(ctx context.Context, now time.Time) (int64, error) {
+	return s.repo.ClearArchivedPersonalData(ctx, now.Add(-lifecycle.PersonalDataRetention))
 }

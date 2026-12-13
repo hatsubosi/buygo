@@ -5,7 +5,7 @@ import {
   OrderItemStatus,
   PickupType,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { PICKUP_LABELS } from '../../../groupbuy/checkout';
+import { PICKUP_LABELS, RECIPIENT_CLEARED, recipientCleared } from '../../../groupbuy/checkout';
 import { arrivedCount } from '../../../groupbuy/my-order';
 
 /**
@@ -131,5 +131,6 @@ export function pickupDetail(order: Order | null): string {
 /** 「王小明・0912-345-678」, empty when the pickup has no recipient. */
 export function recipientText(order: Order | null): string {
   const p = order?.pickup;
+  if (recipientCleared(p)) return RECIPIENT_CLEARED;
   return p && p.recipientName ? [p.recipientName, p.recipientPhone].filter(Boolean).join('・') : '';
 }

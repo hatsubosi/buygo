@@ -218,6 +218,16 @@ describe('my order', () => {
       recipient: '王小明 · 0912',
       storeDone: false,
     });
+    const cleared = '收件資料已清掉（封存滿 90 天）';
+    expect(pickupView(gb, order({ pickup: { type: PickupType.HOME } }))).toMatchObject({
+      line: '宅配',
+      recipient: cleared,
+    });
+    const store = { type: PickupType.STORE, storeBrand: '7-ELEVEN', storeName: '松江門市' };
+    expect(pickupView(gb, order({ pickup: store }))).toMatchObject({
+      line: '店到店 · 7-ELEVEN 松江門市',
+      recipient: cleared,
+    });
     expect(pickupChangeable(order({ items: [item('mask', 1, OrderItemStatus.DELIVERED)] }))).toBe(
       false,
     );

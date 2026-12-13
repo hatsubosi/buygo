@@ -9,6 +9,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 )
 
 // HM-01 with events: when no group buy is open, the registration-open event
@@ -26,7 +27,7 @@ func TestRule_HM01_FeaturedSelection_Events(t *testing.T) {
 	now := e.clk.Now()
 	put := func(id, status string, deadline *time.Time, created time.Time) {
 		t.Helper()
-		require.NoError(t, e.db.Exec(`UPDATE events SET status = ?, registration_deadline = ?, created_at = ? WHERE id = ?`,
+		require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+`, registration_deadline = ?, created_at = ? WHERE id = ?`,
 			status, deadline, created, id).Error)
 	}
 	in := func(d time.Duration) *time.Time {

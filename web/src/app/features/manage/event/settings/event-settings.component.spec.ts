@@ -349,6 +349,7 @@ describe('EventSettingsComponent', () => {
     const withRegs = await setup();
     expect(withRegs.button('刪除這個活動')).toBeUndefined();
     expect(withRegs.el.textContent).toContain('已有 11 筆報名，所以不能刪除，只能封存');
+    expect(withRegs.el.textContent).toContain('封存 90 天後會清掉帳號後五碼');
     TestBed.resetTestingModule();
 
     const ctx = await setup({ ev: event({ registrationCount: 0 }) });

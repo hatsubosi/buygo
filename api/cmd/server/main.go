@@ -188,7 +188,8 @@ func main() {
 		}
 	})
 
-	// 10. Expired sessions and invites are purged at startup and then every 24 hours.
+	// 10. Expired sessions and invites, and the personal data of what was
+	// archived 90 days ago, are purged at startup and then every 24 hours.
 	purgeCtx, stopPurge := context.WithCancel(context.Background())
 	purgeDone := make(chan struct{})
 	go func() {
@@ -209,6 +210,11 @@ func main() {
 			} else {
 				slog.Info("Purged expired invites", "count", n)
 			}
+			n, err := groupBuySvc.ClearArchivedPersonalData(ctx, now)
+			if err != nil && ctx.Err() == nil {
+				slog.Error("Clearing archived personal data failed", "error", err)
+			}
+			slog.Info("Cleared archived personal data", "count", n)
 		})
 	}()
 

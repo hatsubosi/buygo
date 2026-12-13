@@ -372,7 +372,7 @@ func lockGroupBuy(tx *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
 }
 
 // UpdateStatus locks the group buy row, lets change decide, and writes the
-// status, the deadline and updated_at.
+// status, the deadline, archived_at and updated_at.
 func (r *GroupBuyRepository) UpdateStatus(ctx context.Context, id string, change func(tx groupbuy.LifecycleTx, current *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error)) (*groupbuy.GroupBuy, error) {
 	var updated *groupbuy.GroupBuy
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -385,7 +385,7 @@ func (r *GroupBuyRepository) UpdateStatus(ctx context.Context, id string, change
 			return err
 		}
 		if err := tx.Model(&model.GroupBuy{ID: id}).
-			Select("Status", "Deadline", "UpdatedAt").
+			Select("Status", "Deadline", "ArchivedAt", "UpdatedAt").
 			// UpdateColumns keeps GORM from stamping updated_at with the real
 			// clock; the service passes the clock's now.
 			UpdateColumns(model.FromDomainGroupBuy(next)).Error; err != nil {

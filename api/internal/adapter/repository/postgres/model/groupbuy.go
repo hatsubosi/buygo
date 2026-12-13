@@ -23,6 +23,7 @@ type GroupBuy struct {
 	CoverImageKey          string
 	Status                 string
 	Deadline               *time.Time
+	ArchivedAt             *time.Time
 	SourceCurrency         string
 	ExchangeRate           decimal.Decimal
 	ActualExchangeRate     *decimal.Decimal
@@ -200,6 +201,7 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		CoverImageKey:          gb.CoverImageKey,
 		Status:                 groupBuyStatusFromText(gb.Status),
 		Deadline:               gb.Deadline,
+		ArchivedAt:             gb.ArchivedAt,
 		SourceCurrency:         gb.SourceCurrency,
 		ExchangeRate:           gb.ExchangeRate,
 		ActualExchangeRate:     gb.ActualExchangeRate,
@@ -241,6 +243,7 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 		CoverImageKey:          gb.CoverImageKey,
 		Status:                 groupBuyStatusText(gb.Status),
 		Deadline:               gb.Deadline,
+		ArchivedAt:             gb.ArchivedAt,
 		SourceCurrency:         gb.SourceCurrency,
 		ExchangeRate:           gb.ExchangeRate,
 		ActualExchangeRate:     gb.ActualExchangeRate,

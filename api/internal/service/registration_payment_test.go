@@ -268,7 +268,7 @@ func TestAddMyRegistrationPayment_AnyEventStatus(t *testing.T) {
 	e := newRegEnv(t, nil)
 	ctx, r := e.registered(t)
 	for _, st := range []string{"closed", "archived"} {
-		require.NoError(t, e.db.Exec(`UPDATE events SET status = ? WHERE id = ?`, st, e.evID).Error)
+		require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+` WHERE id = ?`, st, e.evID).Error)
 		v := e.pay(t, ctx, r.Registration.ID, e.regCash(5))
 		assert.NotEmpty(t, v.Registration.Payments, st)
 	}

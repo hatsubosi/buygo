@@ -466,7 +466,7 @@ export function eventStatusTexts(
     case 'archived':
       return {
         title: '封存這個活動？',
-        body: '封存後成員看不到這個活動，也不能報名；之後可以還原成已截止。',
+        body: '封存後成員看不到這個活動，也不能報名；之後可以還原成已截止。封存 90 天後會清掉帳號後五碼，清掉就找不回來。',
         action: '封存',
       };
   }

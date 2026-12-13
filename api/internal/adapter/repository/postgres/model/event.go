@@ -20,6 +20,7 @@ type Event struct {
 	EndTime                time.Time
 	Location               string
 	RegistrationDeadline   *time.Time
+	ArchivedAt             *time.Time
 	AllowModification      bool
 	NoticeText             *string
 	PaymentCashEnabled     bool
@@ -126,7 +127,7 @@ func (m *Event) ToDomain() *event.Event {
 		RegistrationDeadline: m.RegistrationDeadline, AllowModification: m.AllowModification,
 		NoticeText: deref(m.NoticeText), CashEnabled: m.PaymentCashEnabled,
 		TransferEnabled: m.PaymentTransferEnabled, TransferInstructions: deref(m.TransferInstructions),
-		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		ArchivedAt: m.ArchivedAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if m.Creator != nil {
 		ev.Creator = m.Creator.ToDomain()
@@ -153,7 +154,7 @@ func FromDomainEvent(ev *event.Event) *Event {
 		RegistrationDeadline: ev.RegistrationDeadline, AllowModification: ev.AllowModification,
 		NoticeText: nonEmpty(ev.NoticeText), PaymentCashEnabled: ev.CashEnabled,
 		PaymentTransferEnabled: ev.TransferEnabled, TransferInstructions: nonEmpty(ev.TransferInstructions),
-		CreatedAt: ev.CreatedAt, UpdatedAt: ev.UpdatedAt,
+		ArchivedAt: ev.ArchivedAt, CreatedAt: ev.CreatedAt, UpdatedAt: ev.UpdatedAt,
 	}
 }
 

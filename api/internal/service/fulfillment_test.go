@@ -481,7 +481,7 @@ func TestRule_OR16_SaveCannotRemoveItemsAdvancedConcurrently(t *testing.T) {
 func TestAdvance_ArchivedGroupBuyRejected(t *testing.T) {
 	sh := newShop(t)
 	sh.buyerOrder(t, want(sh.s, 1))
-	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, sh.gb.ID).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, sh.gb.ID).Error)
 	before := sh.allItems(t)
 
 	_, err := sh.svc.AdvanceStatus(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, line(sh.s, 1)))
@@ -602,7 +602,7 @@ func TestAdvance_WaitsForArchive(t *testing.T) {
 	tx := sh.db.Begin()
 	require.NoError(t, tx.Error)
 	require.NoError(t, tx.Exec(`SELECT id FROM group_buys WHERE id = ? FOR UPDATE`, sh.gb.ID).Error)
-	require.NoError(t, tx.Exec(`UPDATE group_buys SET status = 'archived' WHERE id = ?`, sh.gb.ID).Error)
+	require.NoError(t, tx.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, sh.gb.ID).Error)
 
 	done := make(chan error, 1)
 	go func() {
@@ -647,7 +647,7 @@ func TestFulfillment_StatusAndRoleAccess(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, status := range []string{"closed", "draft"} {
-		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = ? WHERE id = ?`, status, sh.gb.ID).Error)
+		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, status, sh.gb.ID).Error)
 		_, err = sh.svc.AdvanceStatus(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, line(sh.s, 1)))
 		require.NoError(t, err, status)
 	}

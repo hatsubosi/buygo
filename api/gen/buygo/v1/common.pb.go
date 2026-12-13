@@ -581,7 +581,8 @@ type Payment struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Method PaymentMethod          `protobuf:"varint,2,opt,name=method,proto3,enum=buygo.v1.PaymentMethod" json:"method,omitempty"`
-	// Last five digits of the paying account. Set for transfers.
+	// Last five digits of the paying account. Set for transfers; empty on a transfer once it was
+	// cleared, 90 days after the group buy or event was archived (GB-22, EV-04).
 	AccountLast5 string `protobuf:"bytes,3,opt,name=account_last5,json=accountLast5,proto3" json:"account_last5,omitempty"`
 	// Negative only for refunds recorded by a manager.
 	Amount       int64                  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`

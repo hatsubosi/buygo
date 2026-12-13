@@ -62,7 +62,7 @@ type lcState struct {
 
 func (e *lcEnv) put(t *testing.T, id string, s lcState) {
 	t.Helper()
-	require.NoError(t, e.db.Exec(`UPDATE group_buys SET status = ?, deadline = ?, updated_at = ? WHERE id = ?`,
+	require.NoError(t, e.db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+`, deadline = ?, updated_at = ? WHERE id = ?`,
 		model.GroupBuyStatusText(s.status), s.deadline, gbStart.Add(-24*time.Hour), id).Error)
 }
 

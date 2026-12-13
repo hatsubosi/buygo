@@ -109,7 +109,8 @@ enum PaymentStatus {
 message Payment {
   string id = 1;
   PaymentMethod method = 2;
-  // Last five digits of the paying account. Set for transfers.
+  // Last five digits of the paying account. Set for transfers; empty on a transfer once it was
+  // cleared, 90 days after the group buy or event was archived (GB-22, EV-04).
   string account_last5 = 3;
   // Negative only for refunds recorded by a manager.
   int64 amount = 4;
