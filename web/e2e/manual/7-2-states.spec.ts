@@ -165,6 +165,8 @@ for (const [width, height] of [
         await expect(page.locator('ui-not-found')).toBeVisible();
         await expect(tabs).toHaveCount(0);
         await expect(page.locator('a.back--only')).toBeVisible();
+        // Nothing to search or filter in a thing that is not there.
+        await expect(page.locator('.chips, .ui-search')).toHaveCount(0);
         if (url.endsWith('/orders/new')) {
           await expect(page.getByText('找不到這個團購')).toBeVisible();
         }

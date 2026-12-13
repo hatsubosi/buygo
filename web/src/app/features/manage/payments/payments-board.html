@@ -1,17 +1,19 @@
 <div class="page">
-  <div class="chips" role="group" aria-label="篩選付款">
-    @for (f of chips(); track f.key) {
-      <button
-        type="button"
-        class="chip"
-        [class.is-on]="f.key === current()"
-        [attr.aria-pressed]="f.key === current()"
-        (click)="pick.emit(f.key)"
-      >
-        {{ f.label }} {{ f.count }}
-      </button>
-    }
-  </div>
+  @if (!notFound()) {
+    <div class="chips" role="group" aria-label="篩選付款">
+      @for (f of chips(); track f.key) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-on]="f.key === current()"
+          [attr.aria-pressed]="f.key === current()"
+          (click)="pick.emit(f.key)"
+        >
+          {{ f.label }} {{ f.count }}
+        </button>
+      }
+    </div>
+  }
 
   @if (loading()) {
     <ui-skeleton [rows]="4" />

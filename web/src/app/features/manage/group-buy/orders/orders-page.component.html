@@ -1,40 +1,42 @@
 <div class="page">
-  <div class="bar">
-    <h2>
-      訂單
-      @if (count(0) !== null) {
-        <span class="muted">{{ count(0) }} 人</span>
-      }
-    </h2>
-    <div class="bar__acts">
-      <label class="ui-search">
-        <ui-icon name="search" />
-        <span class="sr-only">搜尋成員或聯絡方式</span>
-        <input
-          type="search"
-          placeholder="搜尋成員或聯絡方式"
-          [value]="query()"
-          (input)="search($event)"
-          data-testid="orders-search"
-        />
-      </label>
-      <a uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', 'new']">替別人建單</a>
+  @if (!notFound()) {
+    <div class="bar">
+      <h2>
+        訂單
+        @if (count(0) !== null) {
+          <span class="muted">{{ count(0) }} 人</span>
+        }
+      </h2>
+      <div class="bar__acts">
+        <label class="ui-search">
+          <ui-icon name="search" />
+          <span class="sr-only">搜尋成員或聯絡方式</span>
+          <input
+            type="search"
+            placeholder="搜尋成員或聯絡方式"
+            [value]="query()"
+            (input)="search($event)"
+            data-testid="orders-search"
+          />
+        </label>
+        <a uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', 'new']">替別人建單</a>
+      </div>
     </div>
-  </div>
 
-  <div class="chips" role="group" aria-label="篩選訂單">
-    @for (f of filters; track f.filter) {
-      <button
-        type="button"
-        class="chip"
-        [class.is-on]="f.filter === filter()"
-        [attr.aria-pressed]="f.filter === filter()"
-        (click)="pick(f.filter)"
-      >
-        {{ f.label }} {{ count(f.filter) }}
-      </button>
-    }
-  </div>
+    <div class="chips" role="group" aria-label="篩選訂單">
+      @for (f of filters; track f.filter) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-on]="f.filter === filter()"
+          [attr.aria-pressed]="f.filter === filter()"
+          (click)="pick(f.filter)"
+        >
+          {{ f.label }} {{ count(f.filter) }}
+        </button>
+      }
+    </div>
+  }
 
   @if (loading()) {
     <ui-skeleton [rows]="5" />

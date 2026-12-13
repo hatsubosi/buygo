@@ -182,4 +182,14 @@ describe('OrdersPageComponent', () => {
     expect(manager.reopenFrame).toHaveBeenLastCalledWith('g1');
     expect(chips()[0]).toBe('全部 23');
   });
+
+  it('offers no search or filter for a group buy that is not there', async () => {
+    const { el, manager, fixture } = await setup();
+    manager.listGroupBuyOrders.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
+    el.querySelectorAll<HTMLButtonElement>('.chip')[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('ui-not-found')).not.toBeNull();
+    expect(el.querySelector('.chips, .ui-search, .bar')).toBeNull();
+  });
 });

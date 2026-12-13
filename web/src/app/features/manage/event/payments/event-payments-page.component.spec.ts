@@ -150,4 +150,13 @@ describe('EventPaymentsPageComponent', () => {
     expect(frame.reopen).toHaveBeenLastCalledWith('e1');
     expect(chips()[3]).toBe('全部 11');
   });
+
+  it('offers no filter for an event that is not there', async () => {
+    const { el, events, settle } = await setup();
+    events.listRegistrations.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
+    el.querySelectorAll<HTMLButtonElement>('.chip')[1].click();
+    await settle();
+    expect(el.querySelector('ui-not-found')).not.toBeNull();
+    expect(el.querySelector('.chips')).toBeNull();
+  });
 });
