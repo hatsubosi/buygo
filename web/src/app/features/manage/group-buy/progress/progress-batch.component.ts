@@ -85,6 +85,8 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
+  /** No such group buy: the head's 「我經營的」 is the only way back. */
+  protected readonly groupMissing = computed(() => this.manager.frameFailure() === 'missing');
   protected readonly summary = signal<SpecSummaryRow[]>([]);
 
   protected readonly from = signal<S>(S.UNSPECIFIED);

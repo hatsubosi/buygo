@@ -258,6 +258,38 @@ describe('EventSettingsComponent', () => {
     expect(ctx.input('入場的上限').getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('has unsaved changes from the first edit until they are saved', async () => {
+    const t = await setup();
+    const page = t.fixture.componentInstance;
+    expect(page.hasUnsavedChanges()).toBe(false);
+    t.type(t.input('活動名稱'), '新的名稱');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    t.click('儲存');
+    await t.settle();
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('has nothing unsaved on a new page until something is filled in, nor once created', async () => {
+    const t = await setup({ id: null });
+    const page = t.fixture.componentInstance;
+    expect(page.hasUnsavedChanges()).toBe(false);
+    t.type(t.input('活動名稱'), '新的名稱');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    let onLeaving: boolean | undefined;
+    t.navigate.mockImplementation(async () => {
+      onLeaving = page.hasUnsavedChanges();
+      return true;
+    });
+    t.type(t.input('開始時間'), '2027-01-10T14:00');
+    t.type(t.input('結束時間'), '2027-01-10T16:00');
+    t.type(t.input('項目名稱'), '入場');
+    t.fixture.detectChanges();
+    t.type(t.input('入場的價格'), '100');
+    t.click('建立活動');
+    await t.settle();
+    expect(onLeaving).toBe(false);
+  });
+
   it('shows the refusal beside 儲存 and keeps what was typed', async () => {
     const ctx = await setup();
     ctx.events.updateEvent.mockRejectedValue(

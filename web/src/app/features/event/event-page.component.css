@@ -203,7 +203,7 @@ h1 {
 
 .payment__actions {
   display: flex;
-  gap: 4px;
+  gap: 20px;
 }
 
 .reject {

@@ -36,6 +36,7 @@ import {
 import { payFormLine, paymentProgress } from '../groupbuy/payment-progress';
 import { statusTag } from './event-page';
 import { EventPageStore } from './event.store';
+import { pageSubject } from '../../core/layout/page-title';
 
 type MethodKey = 'transfer' | 'cash';
 
@@ -142,6 +143,7 @@ export class EventPayPageComponent {
   );
 
   constructor() {
+    pageSubject(() => this.store.event()?.settings?.title);
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {

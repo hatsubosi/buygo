@@ -1,5 +1,7 @@
 <div class="page">
-  <a class="back" routerLink=".."><ui-icon name="chevron-left" />到貨進度</a>
+  @if (!groupMissing()) {
+    <a class="back" routerLink=".."><ui-icon name="chevron-left" />到貨進度</a>
+  }
   <h2>整批推進狀態</h2>
 
   @if (loading()) {
@@ -56,14 +58,16 @@
             <thead>
               <tr>
                 <th scope="col" class="check">
-                  <input
-                    type="checkbox"
-                    aria-label="全選"
-                    [disabled]="archived()"
-                    [checked]="allChecked()"
-                    [indeterminate]="someChecked()"
-                    (change)="toggleAll($event)"
-                  />
+                  <label class="tick"
+                    ><input
+                      type="checkbox"
+                      aria-label="全選"
+                      [disabled]="archived()"
+                      [checked]="allChecked()"
+                      [indeterminate]="someChecked()"
+                      (change)="toggleAll($event)"
+                    /><span class="tick__all" aria-hidden="true">全選</span></label
+                  >
                 </th>
                 <th scope="col">商品 / 規格</th>
                 <th scope="col" class="num">{{ fromLabel() }}</th>
@@ -79,13 +83,14 @@
               >
                 <tr>
                   <td class="check">
-                    <input
-                      type="checkbox"
-                      [attr.aria-label]="'選取 ' + label(r)"
-                      [disabled]="archived()"
-                      [checked]="state(r.specId).checked"
-                      (change)="toggle(r.specId, $event)"
-                    />
+                    <label class="tick"
+                      ><input
+                        type="checkbox"
+                        [attr.aria-label]="'選取 ' + label(r)"
+                        [disabled]="archived()"
+                        [checked]="state(r.specId).checked"
+                        (change)="toggle(r.specId, $event)"
+                    /></label>
                   </td>
                   <th scope="row" class="name">
                     <span class="product">{{ name(r).product }}</span>

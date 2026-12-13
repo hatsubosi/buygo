@@ -19,6 +19,7 @@ import { needsNotice } from './checkout';
 import { OrderStepComponent } from './order-step';
 import { stripView } from './shop';
 import { GroupBuyShop } from './shop.store';
+import { pageSubject } from '../../core/layout/page-title';
 
 /**
  * /g/:id/notice (canvas Notice): the organizer's notice and 我已閱讀並同意,
@@ -142,6 +143,7 @@ export class NoticePageComponent {
   });
 
   constructor() {
+    pageSubject(() => this.shop.groupBuy()?.settings?.title);
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       this.draft.use(this.id());

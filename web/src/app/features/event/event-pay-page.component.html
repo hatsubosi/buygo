@@ -20,11 +20,11 @@
     <ui-skeleton [rows]="3" />
   } @else if (!reg()) {
     <ui-empty message="你還沒報名這個活動">
-      <a uiButton="secondary" [routerLink]="['/e', id()]">去報名</a>
+      <a uiButton="primary" [routerLink]="['/e', id()]">去報名</a>
     </ui-empty>
   } @else if (gone()) {
     <ui-empty message="這筆付款紀錄已經不能修改">
-      <a uiButton="secondary" [routerLink]="['/e', id()]">回到活動頁</a>
+      <a uiButton="primary" [routerLink]="['/e', id()]">回到活動頁</a>
     </ui-empty>
   } @else {
     <form class="card" [formGroup]="form" (ngSubmit)="send()" novalidate>

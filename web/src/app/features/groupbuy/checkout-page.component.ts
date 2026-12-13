@@ -36,6 +36,7 @@ import {
 import { OrderStepComponent } from './order-step';
 import { PickupFieldsComponent } from './pickup-fields';
 import { GroupBuyShop } from './shop.store';
+import { pageSubject } from '../../core/layout/page-title';
 
 type Field = PickupField | ContactField;
 
@@ -154,6 +155,7 @@ export class CheckoutPageComponent {
   protected readonly total = computed(() => formatTwd(this.cart.estimate() + this.shipping()));
 
   constructor() {
+    pageSubject(() => this.shop.groupBuy()?.settings?.title);
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       this.draft.use(this.id());

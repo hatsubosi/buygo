@@ -93,7 +93,7 @@ for (const [width, height] of [
     await expect(dialog.getByRole('heading', { name: '新增商品' })).toBeVisible();
     await dialog.getByLabel('商品名稱').fill('白色戀人 18 枚入');
     await dialog.getByLabel('原始價格（JPY）').fill('1490');
-    await dialog.getByLabel('來源連結 （選填）', { exact: true }).fill('https://www.ishiya.co.jp/');
+    await dialog.getByLabel('來源連結（選填）', { exact: true }).fill('https://www.ishiya.co.jp/');
     await dialog.getByRole('spinbutton', { name: /^數量上限/ }).fill('3');
     await expect(dialog.getByLabel('規格名稱')).toHaveCount(0);
     if (width < 768) await shot(page, 'editor', width, height);

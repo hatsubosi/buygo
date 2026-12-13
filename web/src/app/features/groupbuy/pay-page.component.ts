@@ -35,6 +35,7 @@ import {
 } from './payment-form';
 import { payFormLine, paymentProgress } from './payment-progress';
 import { GroupBuyShop } from './shop.store';
+import { pageSubject } from '../../core/layout/page-title';
 
 type MethodKey = 'transfer' | 'cash';
 
@@ -138,6 +139,7 @@ export class PayPageComponent {
   );
 
   constructor() {
+    pageSubject(() => this.shop.groupBuy()?.settings?.title);
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {

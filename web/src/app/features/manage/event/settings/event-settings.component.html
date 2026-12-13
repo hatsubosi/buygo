@@ -14,9 +14,9 @@
     @if (managersFailed()) {
       <ui-alert>活動已建立，管理員沒有加入成功</ui-alert>
     }
-    <div class="bar">
+    <div class="save-bar">
       <h2>活動設定</h2>
-      <div class="save">
+      <div class="save-bar__act" uiBottomBar>
         @if (saveError()) {
           <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
         }
@@ -368,6 +368,7 @@
             [favoritesFailed]="favoritesFailed()"
             (changed)="refresh()"
             (favoritesChanged)="loadFavorites()"
+            (left)="forgetChanges()"
           />
         }
       </div>

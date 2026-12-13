@@ -5,12 +5,13 @@ import { UiField, UiInput } from './field';
 @Component({
   imports: [UiField, UiInput],
   template: `
-    <ui-field label="手機" [hint]="hint()" [error]="error()" [optional]="optional()">
+    <ui-field [label]="label()" [hint]="hint()" [error]="error()" [optional]="optional()">
       <input uiInput />
     </ui-field>
   `,
 })
 class Host {
+  readonly label = signal('手機');
   readonly hint = signal('09 開頭的 10 碼');
   readonly error = signal('');
   readonly optional = signal(false);
@@ -50,6 +51,9 @@ describe('UiField', () => {
     expect(el.textContent).not.toContain('*');
     host.optional.set(true);
     fixture.detectChanges();
-    expect(el.querySelector('.ui-field__name')?.textContent).toContain('（選填）');
+    expect(el.querySelector('.ui-field__name')?.textContent).toBe('手機（選填）');
+    host.label.set('匯率（只算獲利用）');
+    fixture.detectChanges();
+    expect(el.querySelector('.ui-field__name')?.textContent).toBe('匯率（只算獲利用，選填）');
   });
 });

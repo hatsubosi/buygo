@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 
 export type OrderStepKey = 'items' | 'notice' | 'checkout' | 'confirm';
 
@@ -23,7 +24,7 @@ const STEP_LABELS: Record<OrderStepKey, string> = {
 @Component({
   selector: 'app-order-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiIcon],
+  imports: [UiBottomBar, RouterLink, UiIcon],
   template: `
     <div class="page" [class.page--bare]="!footer()">
       <a class="back" [routerLink]="backLink()"><ui-icon name="chevron-left" />{{ backLabel() }}</a>
@@ -46,7 +47,7 @@ const STEP_LABELS: Record<OrderStepKey, string> = {
       <ng-content />
     </div>
     @if (footer()) {
-      <div class="bar">
+      <div class="bar" uiBottomBar>
         <div class="bar__inner"><ng-content select="[stepFooter]" /></div>
       </div>
     }

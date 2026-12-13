@@ -44,6 +44,8 @@ import { paymentProgress } from './payment-progress';
 import { PickupChoiceComponent } from './pickup-choice';
 import { externalLink } from './shop';
 import { GroupBuyShop } from './shop.store';
+import { pageSubject } from '../../core/layout/page-title';
+import { PageArrival } from '../../core/layout/page-arrival';
 
 /**
  * /g/:id/order (canvases MyOrder and PickupLater): the member's order in one
@@ -77,6 +79,7 @@ export class MyOrderPageComponent {
   private readonly groupBuys = inject(GroupBuyService);
   private readonly dialogs = inject(UiDialog);
   private readonly toast = inject(UiToastService);
+  private readonly arrival = inject(PageArrival);
   private readonly cart = inject(GroupBuyCart);
   protected readonly shop = inject(GroupBuyShop);
 
@@ -161,6 +164,7 @@ export class MyOrderPageComponent {
   });
 
   constructor() {
+    pageSubject(() => this.shop.groupBuy()?.settings?.title);
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {
@@ -187,6 +191,7 @@ export class MyOrderPageComponent {
     this.shop.setOrder(order);
     this.toast.show('已儲存取貨方式');
     void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.arrival.arrive();
   }
 
   /** 我已填好: tells the organizer the store system is filled in (PK-05). */

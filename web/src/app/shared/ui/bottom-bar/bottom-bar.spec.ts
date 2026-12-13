@@ -5,11 +5,12 @@ import { UiBottomBar } from './bottom-bar';
 @Component({
   imports: [UiBottomBar],
   template: `@if (shown()) {
-    <footer uiBottomBar>bar</footer>
+    <footer uiBottomBar [style.position]="position()">bar</footer>
   }`,
 })
 class HostComponent {
   readonly shown = signal(true);
+  readonly position = signal('fixed');
 }
 
 describe('UiBottomBar', () => {
@@ -40,23 +41,23 @@ describe('UiBottomBar', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     document.body.classList.remove('has-bottom-bar');
-    document.body.style.removeProperty('--bottom-bar-height');
+    document.documentElement.style.removeProperty('--bottom-bar-height');
   });
 
   it('sets the body class and the measured height, and follows size changes', () => {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
     expect(document.body.classList).toContain('has-bottom-bar');
-    expect(document.body.style.getPropertyValue('--bottom-bar-height')).toBe('72px');
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('72px');
 
     height = 110;
     callback?.();
-    expect(document.body.style.getPropertyValue('--bottom-bar-height')).toBe('110px');
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('110px');
 
     height = 0; // hidden by CSS
     callback?.();
     expect(document.body.classList).not.toContain('has-bottom-bar');
-    expect(document.body.style.getPropertyValue('--bottom-bar-height')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('');
   });
 
   it('removes both when the bar goes away', () => {
@@ -67,8 +68,15 @@ describe('UiBottomBar', () => {
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
     expect(document.body.classList).not.toContain('has-bottom-bar');
-    expect(document.body.style.getPropertyValue('--bottom-bar-height')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('');
     expect(disconnected).toBe(true);
+  });
+
+  it('counts a bar that is not fixed on this width as no bar', () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.position.set('static');
+    fixture.detectChanges();
+    expect(document.body.classList).not.toContain('has-bottom-bar');
   });
 
   it('removes both when the page is destroyed', () => {
@@ -76,6 +84,6 @@ describe('UiBottomBar', () => {
     fixture.detectChanges();
     fixture.destroy();
     expect(document.body.classList).not.toContain('has-bottom-bar');
-    expect(document.body.style.getPropertyValue('--bottom-bar-height')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--bottom-bar-height')).toBe('');
   });
 });

@@ -20,6 +20,7 @@ import { CartSummaryComponent } from './cart-summary';
 import { ProductCardComponent } from './product-card';
 import { groupBuyMeta, isOpen, nextStepPath, stripView, summaryLines } from './shop';
 import { GroupBuyShop } from './shop.store';
+import { pageSubject } from '../../core/layout/page-title';
 
 /** How often the strip's countdown is worked out again. */
 export const CLOCK_TICK_MS = 30_000;
@@ -84,6 +85,7 @@ export class ShopPageComponent {
   );
 
   constructor() {
+    pageSubject(() => this.shop.groupBuy()?.settings?.title, { alone: true });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       void this.shop.load(this.id());

@@ -126,6 +126,8 @@ export class AdjustOrderPageComponent implements OnInit {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
+  /** No such group buy: the head's 「我經營的」 is the only way back. */
+  protected readonly groupMissing = computed(() => this.manager.frameFailure() === 'missing');
   protected readonly groupBuy = signal<GroupBuy | null>(null);
   protected readonly products = signal<readonly Product[]>([]);
   protected readonly order = signal<Order | null>(null);

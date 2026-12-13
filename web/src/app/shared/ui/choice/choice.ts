@@ -16,7 +16,19 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     </label>
   `,
   styles: `
+    /* The label is at least 44px wide even around a bare checkbox. */
+    .ui-choice::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: -1;
+      width: max(100%, 44px);
+    }
     .ui-choice {
+      position: relative;
+      isolation: isolate;
       display: flex;
       align-items: center;
       gap: 10px;

@@ -6,7 +6,7 @@ import { afterNextRender, DestroyRef, Directive, ElementRef, inject } from '@ang
  * <body> and its height (padding and safe area included) in
  * `--bottom-bar-height`, so the toast host sits 12px above it and the page
  * can leave room for it. The height is measured, so a bar that is hidden by
- * CSS (display: none) counts as no bar. Both are removed on destroy.
+ * CSS (display: none) or not fixed on this width counts as no bar. Both are removed on destroy.
  */
 @Directive({ selector: '[uiBottomBar]' })
 export class UiBottomBar {
@@ -14,15 +14,18 @@ export class UiBottomBar {
 
   constructor() {
     const body = document.body;
+    // On the root, so the page's scroll-padding (styles/base.css) sees it too.
+    const root = document.documentElement;
     const measure = () => {
-      const height = this.el.offsetHeight;
+      const fixed = getComputedStyle(this.el).position === 'fixed';
+      const height = fixed ? this.el.offsetHeight : 0;
       body.classList.toggle('has-bottom-bar', height > 0);
-      if (height > 0) body.style.setProperty('--bottom-bar-height', `${height}px`);
-      else body.style.removeProperty('--bottom-bar-height');
+      if (height > 0) root.style.setProperty('--bottom-bar-height', `${height}px`);
+      else root.style.removeProperty('--bottom-bar-height');
     };
     const clear = () => {
       body.classList.remove('has-bottom-bar');
-      body.style.removeProperty('--bottom-bar-height');
+      root.style.removeProperty('--bottom-bar-height');
     };
     let observer: ResizeObserver | undefined;
     afterNextRender(() => {

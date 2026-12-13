@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 8px 4px 0;
+  padding: 8px 0 0;
 }
 
 h1 {
@@ -27,7 +27,7 @@ h1 {
 }
 
 h2 {
-  margin: 4px 4px 0;
+  margin: 4px 0 0;
   font-size: 16px;
   font-weight: 700;
 }
@@ -142,6 +142,8 @@ h2 {
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
+    /* The canvas leaves 16px under the top navigation. */
+    padding-top: 16px;
   }
 
   h1 {

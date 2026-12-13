@@ -126,6 +126,7 @@ async function setup({ orderId = 'o1', order = makeOrder(), status, readError }:
   const gb = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
   const reply = { order };
   const manager = {
+    frameFailure: signal(''),
     reopenFrame: vi.fn(),
     groupBuy: signal(gb),
     getOrder: vi.fn().mockResolvedValue(reply),

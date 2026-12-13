@@ -94,7 +94,7 @@ for (const [width, height] of [
     await note.fill('面交（限雙北）');
     await expect(self).toContainText('7 / 30');
     await page
-      .getByRole('textbox', { name: '說明 （選填）', exact: true })
+      .getByRole('textbox', { name: '說明（選填）', exact: true })
       .fill('12 月初飛東京，回程行李有空位就幫大家帶。');
     await page.getByRole('checkbox', { name: '轉帳' }).check();
     await page.getByLabel('轉帳說明（成員回報付款時會看到）').fill('玉山銀行（808） 戶名 小安');
@@ -105,7 +105,7 @@ for (const [width, height] of [
     await expect(
       page.getByTestId('pickup-self').getByRole('checkbox', { name: '自取' }),
     ).toBeChecked();
-    await expect(page.getByRole('textbox', { name: '說明 （選填）', exact: true })).toHaveValue(
+    await expect(page.getByRole('textbox', { name: '說明（選填）', exact: true })).toHaveValue(
       '12 月初飛東京，回程行李有空位就幫大家帶。',
     );
 

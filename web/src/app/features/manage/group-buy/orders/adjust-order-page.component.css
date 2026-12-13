@@ -243,6 +243,7 @@
   font-size: 13px;
 }
 .link {
+  min-width: 44px;
   min-height: 44px;
   padding: 0 6px;
   border: 0;

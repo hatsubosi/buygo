@@ -67,7 +67,9 @@ function draftOf(order: Order): PickupDraft | undefined {
   template: `
     <div class="head" [class.head--arrived]="arrived() > 0">
       <span class="eyebrow">{{ arrived() > 0 ? '貨到台灣了' : '到貨前可以先選' }}</span>
-      <h2 class="title">{{ order().pickup ? '修改取貨方式' : '請選擇取貨方式' }}</h2>
+      <h2 class="title" data-page-heading>
+        {{ order().pickup ? '修改取貨方式' : '請選擇取貨方式' }}
+      </h2>
       <span class="text">
         @if (arrived() > 0) {
           你有 {{ arrived() }} 件商品已到國內，選好之後主辦人才能出貨。

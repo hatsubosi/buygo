@@ -13,7 +13,7 @@
 }
 
 .head {
-  padding: 12px 4px 0;
+  padding: 12px 0 0;
 }
 
 h1 {
@@ -161,7 +161,7 @@ h2 {
 
 @media (min-width: 768px) {
   .head {
-    padding: 24px 4px 4px;
+    padding: 24px 0 4px;
   }
 
   h1 {

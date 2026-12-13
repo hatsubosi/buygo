@@ -86,6 +86,8 @@ export class ManagersSectionComponent {
   readonly changed = output<void>();
   /** Read ListFavoriteManagers again. */
   readonly favoritesChanged = output<void>();
+  /** I am no longer a manager; the page is about to be left. */
+  readonly left = output<void>();
 
   protected readonly thing = computed<Managed>(() => {
     const gb = this.groupBuy();
@@ -222,6 +224,7 @@ export class ManagersSectionComponent {
 
   /** GetMe again: still running something → /manage, otherwise home (the /manage guard would refuse). */
   private async afterLeaving(): Promise<void> {
+    this.left.emit();
     await this.auth.refresh();
     this.toast.show('已退出管理');
     await this.router.navigateByUrl(this.auth.user()?.managesAnything ? '/manage' : '/');

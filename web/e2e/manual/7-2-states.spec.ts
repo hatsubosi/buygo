@@ -145,18 +145,28 @@ for (const [width, height] of [
         await expect(page.getByText('讀取失敗', { exact: true })).toBeVisible();
         await expect(page.getByText(REASON)).toBeVisible();
         await expect(tabs).toHaveCount(tabCount);
-        await expect(page.getByRole('link', { name: '我經營的' }).first()).toBeVisible();
+        // Phones: a sub-page has only its own way back (H7).
+        const sub = width < 768 && /batch|orders\/./.test(url);
+        if (sub) {
+          await expect(back).toHaveCount(1);
+          await expect(back).toHaveText(url.endsWith('/batch') ? '到貨進度' : '訂單');
+        } else {
+          await expect(
+            page.getByRole('link', { name: '我經營的' }).filter({ visible: true }).first(),
+          ).toBeVisible();
+        }
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
         for (const text of await chips.allInnerTexts()) expect(text).not.toMatch(/\d/);
         if (file) await shot(page, `${file}-error`, width);
 
         const tabBar = page.locator('nav.tabs');
-        const before = (await tabBar.boundingBox())!.y;
+        const before = (await tabBar.boundingBox())?.y ?? 0;
         state = 'ok';
         await page.getByRole('button', { name: '再試一次' }).first().click();
-        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+        await expect(page.getByText(name, { exact: true }).first()).toBeAttached();
+        if (!sub) await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
         // The name fills the room kept for it: the tabs stay where they were.
-        expect(Math.abs((await tabBar.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+        expect(Math.abs(((await tabBar.boundingBox())?.y ?? 0) - before)).toBeLessThanOrEqual(2);
         await expect(page.getByText('讀取失敗', { exact: true })).toHaveCount(0);
         if (file) await shot(page, `${file}-retried`, width);
 
@@ -165,6 +175,7 @@ for (const [width, height] of [
         await expect(page.locator('ui-not-found')).toBeVisible();
         await expect(tabs).toHaveCount(0);
         await expect(page.locator('a.back--only')).toBeVisible();
+        await expect(back).toHaveCount(1);
         // Nothing to search or filter in a thing that is not there.
         await expect(page.locator('.chips, .ui-search')).toHaveCount(0);
         if (url.endsWith('/orders/new')) {

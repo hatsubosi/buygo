@@ -61,6 +61,8 @@ import {
 import { CheckinQrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
 import { ItemsPickerComponent } from './items-picker';
 import { EventPageStore } from './event.store';
+import { pageSubject } from '../../core/layout/page-title';
+import { PageArrival } from '../../core/layout/page-arrival';
 
 /** What the page lets the member do (5-7's three looks, plus closed to newcomers). */
 export type EventPageMode = 'new' | 'edit' | 'locked' | 'closed';
@@ -103,6 +105,7 @@ export class EventPageComponent {
   private readonly events = inject(EventService);
   private readonly dialogs = inject(UiDialog);
   private readonly toast = inject(UiToastService);
+  private readonly arrival = inject(PageArrival);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly origin = inject(DOCUMENT).location.origin;
   protected readonly store = inject(EventPageStore);
@@ -222,6 +225,7 @@ export class EventPageComponent {
   });
 
   constructor() {
+    pageSubject(() => this.store.event()?.settings?.title, { alone: true });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id') ?? '';
       if (id !== this.id()) {
@@ -305,6 +309,8 @@ export class EventPageComponent {
       });
       this.store.setRegistration(res.registration);
       this.restart();
+      // The form gave way to the registration: the same as opening another page.
+      this.arrival.arrive();
       this.toast.show(firstTime ? '已報名' : '已儲存修改');
       void this.refresh();
     } catch (err) {

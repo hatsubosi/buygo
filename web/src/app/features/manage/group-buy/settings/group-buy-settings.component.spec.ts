@@ -196,6 +196,34 @@ describe('GroupBuySettingsComponent', () => {
     );
   });
 
+  it('has unsaved changes from the first edit until they are saved', async () => {
+    const t = await setup();
+    const page = t.fixture.componentInstance;
+    expect(page.hasUnsavedChanges()).toBe(false);
+    t.type(t.input('標題'), '新的名稱');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    t.click('儲存');
+    await t.settle();
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('has nothing unsaved on a new page until something is filled in, nor once created', async () => {
+    const t = await setup({ id: null });
+    const page = t.fixture.componentInstance;
+    expect(page.hasUnsavedChanges()).toBe(false);
+    t.type(t.input('標題'), '新的名稱');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    let onLeaving: boolean | undefined;
+    t.navigate.mockImplementation(async () => {
+      onLeaving = page.hasUnsavedChanges();
+      return true;
+    });
+    t.type(t.input('報價匯率'), '0.22');
+    t.click('建立團購');
+    await t.settle();
+    expect(onLeaving).toBe(false);
+  });
+
   it('shows the refusal beside 儲存 and keeps what was typed', async () => {
     const ctx = await setup();
     ctx.groupBuys.updateGroupBuy.mockRejectedValue(

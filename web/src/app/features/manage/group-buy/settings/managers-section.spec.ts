@@ -175,6 +175,13 @@ describe('ManagersSectionComponent', () => {
       ctx.auth.refresh.mockImplementation(async () => {
         ctx.auth.user.set(create(MeSchema, { id: 'u-mia', managesAnything: still }));
       });
+      // Told before the page is left, so a half-edited form does not ask about its changes.
+      const steps: string[] = [];
+      ctx.fixture.componentInstance.left.subscribe(() => steps.push('left'));
+      navigate.mockImplementation(async () => {
+        steps.push('navigate');
+        return true;
+      });
       ctx.click('退出管理');
       const data = ctx.opened[0].data as UiConfirmData;
       await data.run();
@@ -182,6 +189,7 @@ describe('ManagersSectionComponent', () => {
       expect(ctx.groupBuys.removeManager).toHaveBeenCalledWith('g1', 'u-mia');
       expect(ctx.auth.refresh).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(url);
+      expect(steps).toEqual(['left', 'navigate']);
     }
   });
 

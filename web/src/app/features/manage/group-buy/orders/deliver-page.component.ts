@@ -77,6 +77,8 @@ export class DeliverPageComponent {
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
+  /** No such group buy: the head's 「我經營的」 is the only way back. */
+  protected readonly groupMissing = computed(() => this.manager.frameFailure() === 'missing');
   protected readonly order = signal<Order | null>(null);
   /** 海外交付: never saved, off again for the next person and after a reload. */
   protected readonly overseas = signal(false);

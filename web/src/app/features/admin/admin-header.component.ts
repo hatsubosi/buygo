@@ -58,7 +58,7 @@ export const ADMIN_TABS: readonly {
 
     h1 {
       margin: 0;
-      padding: 8px 4px 0;
+      padding: 8px 0 0;
       font-size: 19px;
       font-weight: 700;
     }
@@ -89,6 +89,8 @@ export const ADMIN_TABS: readonly {
 
     @media (min-width: 768px) {
       h1 {
+        /* The canvas leaves 16px under the top navigation. */
+        padding-top: 16px;
         font-size: 22px;
       }
     }

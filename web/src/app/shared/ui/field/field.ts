@@ -43,12 +43,7 @@ export class UiInput {
   host: { class: 'ui-field' },
   template: `
     <label class="ui-field__label">
-      <span class="ui-field__name"
-        >{{ label() }}
-        @if (optional()) {
-          （選填）
-        }
-      </span>
+      <span class="ui-field__name">{{ name() }}</span>
       <ng-content />
     </label>
     @if (error()) {
@@ -65,6 +60,12 @@ export class UiField {
   readonly error = input('');
   readonly optional = input(false, { transform: booleanAttribute });
 
+  /** 「說明（選填）」; a label that ends with its own brackets keeps one pair: 「…（只算獲利用，選填）」. */
+  protected readonly name = computed(() => {
+    const label = this.label();
+    if (!this.optional()) return label;
+    return label.endsWith('）') ? `${label.slice(0, -1)}，選填）` : `${label}（選填）`;
+  });
   protected readonly messageId = `ui-field-msg-${nextFieldId++}`;
   private readonly control = contentChild(UiInput);
   private readonly hasMessage = computed(() => !!(this.error() || this.hint()));

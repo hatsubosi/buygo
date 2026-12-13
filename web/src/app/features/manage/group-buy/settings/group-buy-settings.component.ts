@@ -65,6 +65,8 @@ import {
 } from './settings-form';
 import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
 import { TemplateDialogComponent, type TemplateDialogData } from './template-dialog';
+import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
+import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/utils/unsaved-changes';
 
 const ROUND_MODES: Partial<Record<RoundingMethod, RoundMode>> = {
   [RoundingMethod.FLOOR]: 'floor',
@@ -91,6 +93,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
     UiAlert,
+    UiBottomBar,
     UiButton,
     UiChoice,
     UiField,
@@ -101,8 +104,9 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   ],
   templateUrl: './group-buy-settings.component.html',
   styleUrl: './group-buy-settings.component.css',
+  host: { '(window:beforeunload)': 'warn($event)' },
 })
-export class GroupBuySettingsComponent implements OnInit {
+export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly groupBuys = inject(GroupBuyService);
@@ -234,6 +238,20 @@ export class GroupBuySettingsComponent implements OnInit {
     this.shownStatus.set(statusKey(gb.effectiveStatus));
   }
 
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty || this.picked().size > 0;
+  }
+
+  protected warn(event: BeforeUnloadEvent): void {
+    warnBeforeUnload(this, event);
+  }
+
+  /** Saved, deleted or no longer a manager: leaving loses nothing. */
+  protected forgetChanges(): void {
+    this.form.markAsPristine();
+    this.picked.set(new Set());
+  }
+
   protected togglePicked(id: string, on: boolean): void {
     this.picked.update((set) => {
       const next = new Set(set);
@@ -308,6 +326,7 @@ export class GroupBuySettingsComponent implements OnInit {
       if (this.isNew) {
         const created = await this.groupBuys.createGroupBuy(settings);
         const managersFailed = !(await this.addPicked(created.id));
+        this.forgetChanges();
         this.toast.show('團購已建立');
         await this.router.navigate(['/manage/g', created.id, 'settings'], {
           state: managersFailed ? { managersFailed: true } : undefined,
@@ -391,6 +410,7 @@ export class GroupBuySettingsComponent implements OnInit {
     };
     this.dialog.open(UiConfirmDialog, { data }).closed.subscribe((done) => {
       if (!done) return;
+      this.forgetChanges();
       this.toast.show('已刪除');
       void this.router.navigateByUrl('/manage');
     });

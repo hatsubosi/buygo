@@ -56,6 +56,8 @@ import {
   nextLevel,
   toEventInput,
 } from './event-settings-form';
+import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
+import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/utils/unsaved-changes';
 
 /** Server messages written for the organizer (EV-01 to EV-03, field limits). */
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
@@ -77,6 +79,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
     UiAlert,
+    UiBottomBar,
     UiButton,
     UiChoice,
     UiField,
@@ -87,8 +90,9 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   ],
   templateUrl: './event-settings.component.html',
   styleUrl: './event-settings.component.css',
+  host: { '(window:beforeunload)': 'warn($event)' },
 })
-export class EventSettingsComponent implements OnInit {
+export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly events = inject(EventService);
@@ -191,6 +195,20 @@ export class EventSettingsComponent implements OnInit {
     this.event.set(ev);
     this.frame?.show(ev);
     this.shownStatus.set(statusKey(ev.effectiveStatus));
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty || this.picked().size > 0;
+  }
+
+  protected warn(event: BeforeUnloadEvent): void {
+    warnBeforeUnload(this, event);
+  }
+
+  /** Saved, deleted or no longer a manager: leaving loses nothing. */
+  protected forgetChanges(): void {
+    this.form.markAsPristine();
+    this.picked.set(new Set());
   }
 
   protected togglePicked(id: string, on: boolean): void {
@@ -319,6 +337,7 @@ export class EventSettingsComponent implements OnInit {
         const created = await this.events.createEvent(settings, items, discounts);
         const id = created.event?.id ?? '';
         const managersFailed = !(await this.addPicked(id));
+        this.forgetChanges();
         this.toast.show('活動已建立');
         await this.router.navigate(['/manage/e', id, 'settings'], {
           state: managersFailed ? { managersFailed: true } : undefined,
@@ -403,6 +422,7 @@ export class EventSettingsComponent implements OnInit {
     };
     this.dialog.open(UiConfirmDialog, { data }).closed.subscribe((done) => {
       if (!done) return;
+      this.forgetChanges();
       this.toast.show('已刪除');
       void this.router.navigateByUrl('/manage');
     });

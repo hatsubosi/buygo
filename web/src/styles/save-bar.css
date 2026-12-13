@@ -1,0 +1,71 @@
+/* The save bar of the long settings forms (團購設定, 活動設定 and their new
+   pages): always in reach while the form scrolls. Desktop: it sticks to the
+   top. Phones: the button is fixed at the bottom, where top-level pages have
+   the bottom navigation.
+   <div class="save-bar"><h2>…</h2><div class="save-bar__act" uiBottomBar>…</div></div> */
+.save-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 60px;
+  margin: -8px 0;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
+.save-bar h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.save-bar__act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.save-bar__act p {
+  max-width: 520px;
+}
+
+@media (min-width: 768px) {
+  html:has(.save-bar) {
+    scroll-padding-top: 72px;
+  }
+}
+
+@media (max-width: 767px) {
+  .save-bar {
+    position: static;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .save-bar__act {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .save-bar__act button {
+    width: 100%;
+    height: 48px;
+  }
+}

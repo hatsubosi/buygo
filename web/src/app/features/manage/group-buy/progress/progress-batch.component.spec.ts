@@ -55,6 +55,7 @@ const user = (name: string) => create(UserRefSchema, { id: name, displayName: na
 
 function managerStub(rows = ROWS) {
   return {
+    frameFailure: signal(''),
     reopenFrame: vi.fn(),
     groupBuy: signal(null),
     getSpecSummary: vi.fn().mockResolvedValue({ rows, buyerCount: 3 }),

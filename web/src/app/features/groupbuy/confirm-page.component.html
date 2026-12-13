@@ -89,7 +89,9 @@
     }
 
     @if (withNotice()) {
-      <p class="agreed">你已同意注意事項（<a [routerLink]="['/g', id(), 'notice']">查看</a>）</p>
+      <p class="agreed">
+        你已同意注意事項（<a class="ui-hit" [routerLink]="['/g', id(), 'notice']">查看</a>）
+      </p>
     }
   } @else {
     <ui-skeleton [rows]="3" />

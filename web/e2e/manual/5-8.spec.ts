@@ -84,7 +84,7 @@ for (const [width, height] of [
     await tick.check();
     await page.getByLabel('活動名稱').fill('12/20 桌遊聚會');
     await page
-      .getByRole('textbox', { name: '地點 （選填）', exact: true })
+      .getByRole('textbox', { name: '地點（選填）', exact: true })
       .fill('台北市中山區 · 骰子工坊（B1 包場）');
     await page.getByLabel('開始時間', { exact: true }).fill('2027-12-20T13:00');
     await page.getByLabel('結束時間', { exact: true }).fill('2027-12-20T18:00');

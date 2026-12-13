@@ -86,7 +86,8 @@ async function setup(o: Options = {}) {
         i
           .closest('label')
           ?.querySelector('.ui-field__name')
-          ?.textContent?.replace(/\s*（選填）\s*$/, '')
+          ?.textContent?.replace(/（選填）$/, '')
+          .replace(/，選填）$/, '）')
           .trim() === label,
     );
   const input = (label: string, index = 0) => must(fields(label)[index]);

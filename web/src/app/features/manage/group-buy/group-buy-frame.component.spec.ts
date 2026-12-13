@@ -10,6 +10,7 @@ import {
 } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { FrameFailure } from '../../../shared/utils/frame-failure';
 import { ManagerService } from '../../../core/manager/manager.service';
+import { SUB_PAGE_DATA_KEY } from '../sub-page';
 import { GroupBuyFrameComponent } from './group-buy-frame.component';
 
 @Component({ template: '<p class="tab-page">tab page</p>' })
@@ -39,7 +40,14 @@ async function setup() {
         {
           path: 'manage/g/:id',
           component: GroupBuyFrameComponent,
-          children: [{ path: ':tab', component: TabPageComponent }],
+          children: [
+            { path: ':tab', component: TabPageComponent },
+            {
+              path: 'progress/batch',
+              component: TabPageComponent,
+              data: { [SUB_PAGE_DATA_KEY]: true },
+            },
+          ],
         },
         { path: 'elsewhere', component: TabPageComponent },
       ]),
@@ -115,6 +123,21 @@ describe('GroupBuyFrameComponent', () => {
     t.fixture.detectChanges();
     expect(t.el.querySelector('a.back--only')?.textContent).toContain('我經營的');
     expect(t.el.querySelector('nav')).toBeNull();
+  });
+
+  it('marks the head of a sub-page, which phones hide', async () => {
+    const t = await setup();
+    await t.go('/manage/g/g1/progress');
+    expect(t.el.querySelector('.frame--sub')).toBeNull();
+    await t.go('/manage/g/g1/progress/batch');
+    expect(t.el.querySelector('.frame--sub app-group-buy-header')).not.toBeNull();
+    // Not there: the head's 我經營的 is the only way back, on phones too.
+    t.failure.set('missing');
+    t.fixture.detectChanges();
+    expect(t.el.querySelector('.frame--sub')).toBeNull();
+    t.failure.set('');
+    await t.go('/manage/g/g1/progress');
+    expect(t.el.querySelector('.frame--sub')).toBeNull();
   });
 
   it('forgets the group buy when management is left', async () => {

@@ -67,6 +67,11 @@ class Keyboard {
     const notes = new Set<string>();
     for (let tabs = 0; tabs <= 150; tabs++) {
       if (await target.evaluate((el) => el === document.activeElement)) {
+        // 7-2 C9: a fixed bar or a message never lies over what has the focus.
+        expect(
+          [...notes].filter((n) => n.startsWith('covered by')),
+          step,
+        ).toEqual([]);
         steps.push({ flow: this.flow, step, tabs, notes: [...notes] });
         return;
       }
@@ -94,12 +99,16 @@ class Keyboard {
 
   /** Where the focus is after the page changed by itself. */
   async focusNow(step: string) {
-    const where = await this.page.evaluate(() => {
-      const el = document.activeElement;
-      return !el || el === document.body
-        ? 'body'
-        : `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
-    });
+    const look = () =>
+      this.page.evaluate(() => {
+        const el = document.activeElement;
+        return !el || el === document.body
+          ? 'body'
+          : `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
+      });
+    // 7-2 C8: the heading gets the focus as soon as the page has read it.
+    await expect.poll(look, step).not.toBe('body');
+    const where = await look();
     steps.push({ flow: this.flow, step: `${step}: focus on ${where}`, tabs: 0, notes: [] });
   }
 

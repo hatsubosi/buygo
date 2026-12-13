@@ -1,5 +1,7 @@
 <div class="page">
-  <a class="back" routerLink="/manage/g/{{ id }}/orders"><ui-icon name="chevron-left" />訂單</a>
+  @if (!groupMissing()) {
+    <a class="back" routerLink="/manage/g/{{ id }}/orders"><ui-icon name="chevron-left" />訂單</a>
+  }
 
   @if (loading()) {
     <ui-skeleton [rows]="6" />

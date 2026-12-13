@@ -19,6 +19,8 @@ import {
 } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { SpecChoiceComponent } from './spec-choice';
+import { pageSubject } from '../../core/layout/page-title';
+import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 
 /**
  * /g/:id/p/:productId, the product detail (canvas Lightbox): big picture,
@@ -29,6 +31,7 @@ import { SpecChoiceComponent } from './spec-choice';
   selector: 'app-product-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UiBottomBar,
     RouterLink,
     UiButton,
     UiIcon,
@@ -79,6 +82,7 @@ export class ProductPageComponent {
   );
 
   constructor() {
+    pageSubject(() => this.product()?.name, { alone: true });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       this.productId.set(params.get('productId') ?? '');

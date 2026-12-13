@@ -79,7 +79,7 @@ export type AllItemsLoader = (
       } @else if (rows().length === 0) {
         @if (filtered()) {
           <ui-empty [message]="'沒有符合條件的' + noun()">
-            <button uiButton="secondary" type="button" (click)="clearSearch()">清除搜尋</button>
+            <button uiButton="primary" type="button" (click)="clearSearch()">清除搜尋</button>
           </ui-empty>
         } @else {
           <ui-empty [message]="'還沒有' + noun()" />

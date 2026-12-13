@@ -7,6 +7,7 @@ import { eventDeadlineText } from '../home/event-row';
 import { groupBuyStatus } from '../home/group-buy-row';
 import { ManageHeaderComponent, type ManageTab } from '../manage-header.component';
 import { EventFrameState } from './event-frame.state';
+import { pageSubject } from '../../../core/layout/page-title';
 
 /**
  * The event-management tabs (frontend.md「導覽」: 報名與出席、付款、設定).
@@ -50,6 +51,12 @@ export const EVENT_TABS: readonly ManageTab[] = [
       margin: 0 auto 16px;
       padding: 0 var(--page-gutter);
     }
+    /* The canvas leaves 16px under the top navigation. */
+    @media (min-width: 768px) {
+      .frame {
+        padding-top: 16px;
+      }
+    }
   `,
 })
 export class EventFrameComponent {
@@ -76,6 +83,7 @@ export class EventFrameComponent {
   protected readonly missing = computed(() => this.state.failure() === 'missing');
 
   constructor() {
+    pageSubject(() => this.event()?.settings?.title);
     inject(ActivatedRoute)
       .paramMap.pipe(
         map((p) => p.get('id') ?? ''),

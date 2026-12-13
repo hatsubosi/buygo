@@ -88,6 +88,13 @@ async function reportTransfer(
 }
 
 async function goTab(page: Page, label: string, path: string): Promise<void> {
+  // A phone's sub-page (整批推進, 出貨) has only its way back to the tab (7-2 H7).
+  const tabs = page.getByRole('navigation', { name: '團購管理', includeHidden: true });
+  await expect(tabs).toBeAttached();
+  if (!(await tabs.isVisible())) {
+    await page.locator('a.back').filter({ visible: true }).click();
+    await expect(tabs).toBeVisible();
+  }
   await page
     .getByRole('navigation', { name: '團購管理' })
     .getByRole('link', { name: new RegExp(`^${label}`) })

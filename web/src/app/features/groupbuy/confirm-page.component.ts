@@ -30,6 +30,7 @@ import {
 import { OrderStepComponent } from './order-step';
 import { isOpen, lineName, paymentTimingLabel, summaryLines } from './shop';
 import { GroupBuyShop } from './shop.store';
+import { pageSubject } from '../../core/layout/page-title';
 
 /** Errors about one spec's quantity: the way out is to adjust it on the list. */
 const QUANTITY_REASONS = ['QUANTITY_EXCEEDED', 'PER_PERSON_LIMIT', 'BELOW_LOCKED'];
@@ -142,6 +143,7 @@ export class ConfirmPageComponent {
   });
 
   constructor() {
+    pageSubject(() => this.shop.groupBuy()?.settings?.title);
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       this.draft.use(this.id());

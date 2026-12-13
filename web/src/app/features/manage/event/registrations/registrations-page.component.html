@@ -6,6 +6,7 @@
   } @else if (loadFailed() && registrations().length === 0) {
     <ui-load-error [reason]="loadFailed()?.reason ?? ''" (retry)="load()" />
   } @else {
+    <h2 class="sr-only">報名與出席</h2>
     <div class="totals" role="group" aria-label="各項目名額" data-testid="item-totals">
       @for (t of totals(); track t.id) {
         <div class="total" [attr.data-item]="t.id">

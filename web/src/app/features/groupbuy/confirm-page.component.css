@@ -33,6 +33,9 @@ a:hover {
 }
 
 .head a {
+  justify-content: flex-end;
+  min-width: 44px;
+  box-sizing: border-box;
   padding: 0 4px;
   text-decoration: none;
 }

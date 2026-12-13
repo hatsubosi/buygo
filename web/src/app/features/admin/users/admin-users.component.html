@@ -47,7 +47,7 @@
     } @else if (rows().length === 0) {
       @if (filtered()) {
         <ui-empty message="沒有符合條件的使用者">
-          <button uiButton="secondary" type="button" (click)="clearFilters()">清除篩選</button>
+          <button uiButton="primary" type="button" (click)="clearFilters()">清除篩選</button>
         </ui-empty>
       } @else {
         <ui-empty message="還沒有使用者" />

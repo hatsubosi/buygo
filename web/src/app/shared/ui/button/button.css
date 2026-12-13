@@ -43,8 +43,27 @@
   color: var(--text);
 }
 
+/* No side padding, so the text lines up with the edge of the content; clicks
+   still land on at least 44px. */
 .ui-btn--text {
+  position: relative;
+  padding: 0;
   color: var(--accent);
+}
+
+.ui-btn--text::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: max(100%, 44px);
+  transform: translateX(-50%);
+}
+
+.ui-btn--text[disabled],
+.ui-btn--text[aria-disabled='true'] {
+  padding: 0 12px;
 }
 
 .ui-btn--text:hover {

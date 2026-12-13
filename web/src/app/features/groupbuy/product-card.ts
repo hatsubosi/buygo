@@ -27,7 +27,7 @@ import { SpecChoiceComponent } from './spec-choice';
         <span class="sub">
           <span class="price">{{ price() }}</span>
           · {{ subNote() }} ·
-          <a [routerLink]="detailLink()">詳情</a>
+          <a class="ui-hit" [routerLink]="detailLink()">詳情</a>
         </span>
       </div>
       @if (plain()) {

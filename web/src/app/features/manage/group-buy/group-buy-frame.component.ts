@@ -1,9 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import {
+  ActivatedRoute,
+  type ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterOutlet,
+} from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { ManagerService } from '../../../core/manager/manager.service';
 import { GroupBuyHeaderComponent } from './group-buy-header.component';
+import { pageSubject } from '../../../core/layout/page-title';
+import { SUB_PAGE_DATA_KEY } from '../sub-page';
 
 /**
  * The frame of every group-buy management page (frontend.md「導覽」): the
@@ -16,7 +24,7 @@ import { GroupBuyHeaderComponent } from './group-buy-header.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, GroupBuyHeaderComponent],
   template: `
-    <div class="frame">
+    <div class="frame" [class.frame--sub]="subPage() && !missing()">
       <app-group-buy-header
         [id]="id()"
         [groupBuy]="groupBuy()"
@@ -33,6 +41,18 @@ import { GroupBuyHeaderComponent } from './group-buy-header.component';
       margin: 0 auto 16px;
       padding: 0 var(--page-gutter);
     }
+    /* The canvas leaves 16px under the top navigation. */
+    @media (min-width: 768px) {
+      .frame {
+        padding-top: 16px;
+      }
+    }
+    /* Phones: a sub-page shows only its own way back. */
+    @media (max-width: 767px) {
+      .frame--sub {
+        display: none;
+      }
+    }
   `,
 })
 export class GroupBuyFrameComponent {
@@ -40,6 +60,16 @@ export class GroupBuyFrameComponent {
   protected readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id') ?? '')),
     { initialValue: '' },
+  );
+
+  private readonly router = inject(Router);
+  protected readonly subPage = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      startWith(null),
+      map(() => !!deepest(this.router.routerState.snapshot.root).data[SUB_PAGE_DATA_KEY]),
+    ),
+    { requireSync: true },
   );
 
   /** The group buy of this URL only: never the previous one while the next loads. */
@@ -52,6 +82,7 @@ export class GroupBuyFrameComponent {
   protected readonly missing = computed(() => this.manager.frameFailure() === 'missing');
 
   constructor() {
+    pageSubject(() => this.groupBuy()?.settings?.title);
     inject(ActivatedRoute)
       .paramMap.pipe(
         map((p) => p.get('id') ?? ''),
@@ -60,4 +91,8 @@ export class GroupBuyFrameComponent {
       .subscribe((id) => void this.manager.openGroupBuy(id));
     inject(DestroyRef).onDestroy(() => this.manager.closeGroupBuy());
   }
+}
+
+function deepest(route: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+  return route.firstChild ? deepest(route.firstChild) : route;
 }

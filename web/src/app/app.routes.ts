@@ -7,6 +7,7 @@ import { DEV_ROUTES } from './features/dev/dev.routes';
 export const routes: Routes = [
   {
     path: 'login',
+    title: '登入',
     loadComponent: () =>
       import('./features/auth/login/login.component').then((m) => m.LoginComponent),
   },
@@ -16,17 +17,20 @@ export const routes: Routes = [
     children: [
       {
         path: '',
+        title: '首頁',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
       // The group buy page and product detail (3-9) share one selection.
       {
         path: 'g/:id',
+        title: '團購',
         loadComponent: () =>
           import('./features/groupbuy/shop-page.component').then((m) => m.ShopPageComponent),
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
       {
         path: 'g/:id/p/:productId',
+        title: '商品',
         loadComponent: () =>
           import('./features/groupbuy/product-page.component').then((m) => m.ProductPageComponent),
         data: { [BOTTOM_NAV_DATA_KEY]: false },
@@ -34,6 +38,7 @@ export const routes: Routes = [
       // The ordering steps (3-10): one draft over three pages, sent on the last.
       {
         path: 'g/:id/notice',
+        title: '注意事項',
         loadComponent: () =>
           import('./features/groupbuy/notice-page.component').then((m) => m.NoticePageComponent),
         canActivate: [authGuard],
@@ -41,6 +46,7 @@ export const routes: Routes = [
       },
       {
         path: 'g/:id/checkout',
+        title: '取貨與聯絡',
         loadComponent: () =>
           import('./features/groupbuy/checkout-page.component').then(
             (m) => m.CheckoutPageComponent,
@@ -50,6 +56,7 @@ export const routes: Routes = [
       },
       {
         path: 'g/:id/confirm',
+        title: '確認送出',
         loadComponent: () =>
           import('./features/groupbuy/confirm-page.component').then((m) => m.ConfirmPageComponent),
         canActivate: [authGuard],
@@ -57,6 +64,7 @@ export const routes: Routes = [
       },
       {
         path: 'g/:id/order',
+        title: '我的訂單',
         loadComponent: () =>
           import('./features/groupbuy/my-order-page.component').then((m) => m.MyOrderPageComponent),
         canActivate: [authGuard],
@@ -64,6 +72,7 @@ export const routes: Routes = [
       },
       {
         path: 'g/:id/order/pay',
+        title: '回報付款',
         loadComponent: () =>
           import('./features/groupbuy/pay-page.component').then((m) => m.PayPageComponent),
         canActivate: [authGuard],
@@ -72,12 +81,14 @@ export const routes: Routes = [
       // The event page and registration (5-7), and reporting a payment on it.
       {
         path: 'e/:id',
+        title: '活動',
         loadComponent: () =>
           import('./features/event/event-page.component').then((m) => m.EventPageComponent),
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
       {
         path: 'e/:id/pay',
+        title: '回報付款',
         loadComponent: () =>
           import('./features/event/event-pay-page.component').then((m) => m.EventPayPageComponent),
         canActivate: [authGuard],
@@ -107,6 +118,7 @@ export const routes: Routes = [
       },
       {
         path: 'invite/:token',
+        title: '管理員邀請',
         loadComponent: () =>
           import('./features/invite/accept-invite.component').then((m) => m.AcceptInviteComponent),
         canActivate: [authGuard],
@@ -115,6 +127,7 @@ export const routes: Routes = [
       {
         // Opened by scanning a registrant's 報到 QR (5-12); the API decides who may see it.
         path: 'checkin/:code',
+        title: '報到',
         loadComponent: () =>
           import('./features/checkin/checkin-page.component').then((m) => m.CheckinPageComponent),
         canActivate: [authGuard],
@@ -123,6 +136,7 @@ export const routes: Routes = [
       { path: 'admin', pathMatch: 'full', redirectTo: 'admin/users' },
       {
         path: 'admin/users',
+        title: '使用者',
         loadComponent: () =>
           import('./features/admin/users/admin-users.component').then((m) => m.AdminUsersComponent),
         canActivate: [authGuard, adminGuard],
@@ -130,6 +144,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/group-buys',
+        title: '所有團購',
         loadComponent: () =>
           import('./features/admin/all-items/all-group-buys.component').then(
             (m) => m.AllGroupBuysComponent,
@@ -139,6 +154,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/events',
+        title: '所有活動',
         loadComponent: () =>
           import('./features/admin/all-items/all-events.component').then(
             (m) => m.AllEventsComponent,
@@ -148,6 +164,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/templates',
+        title: '模板',
         loadComponent: () =>
           import('./features/admin/templates/admin-templates.component').then(
             (m) => m.AdminTemplatesComponent,
@@ -157,6 +174,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/announcements',
+        title: '公告',
         loadComponent: () =>
           import('./features/admin/announcements/admin-announcements.component').then(
             (m) => m.AdminAnnouncementsComponent,
@@ -166,18 +184,21 @@ export const routes: Routes = [
       },
       {
         path: 'orders',
+        title: '我的訂單',
         loadComponent: () =>
           import('./features/orders/orders.component').then((m) => m.OrdersComponent),
         canActivate: [authGuard],
       },
       {
         path: 'me',
+        title: '個人',
         loadComponent: () =>
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),
         canActivate: [authGuard],
       },
       {
         path: 'me/tokens',
+        title: '存取權杖',
         loadComponent: () =>
           import('./features/profile/tokens/tokens.component').then((m) => m.TokensComponent),
         canActivate: [authGuard, managesAnythingGuard],

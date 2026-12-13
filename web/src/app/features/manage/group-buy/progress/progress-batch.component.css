@@ -81,10 +81,33 @@ h2 {
 .check {
   width: 44px;
 }
-.check input {
+/* The box looks 22px; the label around it takes clicks on 44px. */
+.tick {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.tick::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -11px;
+}
+.tick input {
   width: 22px;
   height: 22px;
+  margin: 0;
   accent-color: var(--accent);
+}
+.tick__all {
+  display: none;
 }
 .name {
   display: flex;
@@ -211,8 +234,8 @@ h2 {
   .table thead th:not(.check) {
     display: none;
   }
-  .table thead th.check::after {
-    content: '全選';
+  .tick__all {
+    display: inline;
   }
   .table thead th.check {
     display: flex;
