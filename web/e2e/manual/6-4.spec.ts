@@ -114,6 +114,41 @@ test('6-4 user management', async ({ page, browser, baseURL }) => {
       const row = (name: string) => page.getByTestId(`user-${name}`);
       const cell = (name: string, label: string) => row(name).locator(`td[data-label="${label}"]`);
       const roleSelect = (name: string) => page.getByRole('combobox', { name: `${name}的角色` });
+      const opener = (name: string) => row(name).getByRole('button', { name: `管理${name}` });
+      // On a phone the row shows name, role and state; the rest is in its sheet.
+      const factOf = async (name: string, label: string) => {
+        if (!phone) return (await cell(name, label).innerText()).trim();
+        await opener(name).click();
+        const fact = dialog.locator('dl > div', { hasText: label }).locator('dd');
+        const text = (await fact.innerText()).trim();
+        await dialog.getByRole('button', { name: '關閉' }).click();
+        await expect(dialog).toHaveCount(0);
+        return text;
+      };
+      const roleOf = (name: string) =>
+        phone
+          ? row(name).locator('.role-name').innerText()
+          : roleSelect(name).evaluate((s: HTMLSelectElement) => s.selectedOptions[0].text.trim());
+      const pickRole = async (name: string, label: string) => {
+        if (!phone) {
+          await roleSelect(name).selectOption({ label });
+          return;
+        }
+        await opener(name).click();
+        await dialog.getByTestId('sheet-role').selectOption({ label });
+        await dialog.getByRole('button', { name: '變更角色' }).click();
+      };
+      /** Presses 停權 or 解除停權: in the row, or in the sheet the row opens. */
+      const pressSuspend = async (name: string, action: '停權' | '解除停權') => {
+        if (!phone) {
+          await row(name)
+            .getByRole('button', { name: `${action}：${name}` })
+            .click();
+          return;
+        }
+        await opener(name).click();
+        await dialog.getByRole('button', { name: action, exact: true }).click();
+      };
       const search = page.getByRole('searchbox', { name: '搜尋使用者' });
       const roleFilter = page.getByRole('combobox', { name: '依角色篩選' });
       const statusFilter = page.getByRole('combobox', { name: '依狀態篩選' });
@@ -152,38 +187,41 @@ test('6-4 user management', async ({ page, browser, baseURL }) => {
 
       const today = [taipeiToday()];
       for (const name of [sysadmin, organizer, member]) {
-        await expect(cell(name, '登入方式')).toHaveText('假登入');
+        expect(await factOf(name, '登入方式')).toBe('假登入');
         await expect(cell(name, '狀態')).toHaveText('正常');
       }
       // The day may turn while the script runs.
       today.push(taipeiToday());
       for (const name of [sysadmin, organizer, member]) {
-        expect(today).toContain((await cell(name, '加入日期').innerText()).trim());
+        expect(today).toContain(await factOf(name, '加入日期'));
       }
-      await expect(cell(organizer, '經營中')).toHaveText('創建 團購 1 · 活動 0');
-      await expect(cell(member, '經營中')).toHaveText('—');
-      expect(
-        await roleSelect(sysadmin).evaluate((s: HTMLSelectElement) =>
-          s.selectedOptions[0].text.trim(),
-        ),
-      ).toBe('系統管理員');
-      expect(
-        await roleSelect(organizer).evaluate((s: HTMLSelectElement) =>
-          s.selectedOptions[0].text.trim(),
-        ),
-      ).toBe('主辦人');
-      expect(
-        await roleSelect(member).evaluate((s: HTMLSelectElement) =>
-          s.selectedOptions[0].text.trim(),
-        ),
-      ).toBe('使用者');
+      expect(await factOf(organizer, '經營中')).toBe('創建 團購 1 · 活動 0');
+      expect(await factOf(member, '經營中')).toBe('—');
+      expect(await roleOf(sysadmin)).toBe('系統管理員');
+      expect(await roleOf(organizer)).toBe('主辦人');
+      expect(await roleOf(member)).toBe('使用者');
       expect(await seriousViolations(page)).toEqual([]);
       await page.screenshot({ path: `e2e/screenshots/6-4-list-${width}.png`, fullPage: true });
 
       // ---- the sysadmin's own row cannot be changed
-      await expect(roleSelect(sysadmin)).toBeDisabled();
-      await expect(row(sysadmin).getByRole('button', { name: `停權：${sysadmin}` })).toBeDisabled();
-      await expect(roleSelect(organizer)).toBeEnabled();
+      if (phone) {
+        await opener(sysadmin).click();
+        await expect(dialog.getByTestId('sheet-role')).toBeDisabled();
+        await expect(dialog.getByRole('button', { name: '停權', exact: true })).toBeDisabled();
+        await dialog.getByRole('button', { name: '關閉' }).click();
+        await opener(organizer).click();
+        await expect(dialog.getByTestId('sheet-role')).toBeEnabled();
+        expect(await seriousViolations(page)).toEqual([]);
+        await shot('sheet');
+        await dialog.getByRole('button', { name: '關閉' }).click();
+        await expect(dialog).toHaveCount(0);
+      } else {
+        await expect(roleSelect(sysadmin)).toBeDisabled();
+        await expect(
+          row(sysadmin).getByRole('button', { name: `停權：${sysadmin}` }),
+        ).toBeDisabled();
+        await expect(roleSelect(organizer)).toBeEnabled();
+      }
 
       // ---- role filter
       await roleFilter.selectOption({ label: '主辦人' });
@@ -197,19 +235,23 @@ test('6-4 user management', async ({ page, browser, baseURL }) => {
       await expect(page.getByTestId(/^user-/)).toHaveCount(1);
 
       // ---- suspend: 取消 changes nothing, 停權 does
-      const suspendButton = row(member).getByRole('button', { name: `停權：${member}` });
-      await suspendButton.click();
+      await pressSuspend(member, '停權');
       await expect(dialog).toContainText(`停權「${member}」？`);
       expect(await seriousViolations(page)).toEqual([]);
       await shot('dialog-suspend');
       await dialog.getByRole('button', { name: '取消' }).click();
       await expect(dialog).toHaveCount(0);
       await expect(cell(member, '狀態')).toHaveText('正常');
-      await suspendButton.click();
+      await pressSuspend(member, '停權');
+      await expect(dialog).toContainText(`停權「${member}」？`);
       await dialog.getByRole('button', { name: '停權', exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expect(cell(member, '狀態')).toHaveText('已停權');
-      await expect(row(member).getByRole('button', { name: `解除停權：${member}` })).toBeVisible();
+      if (!phone) {
+        await expect(
+          row(member).getByRole('button', { name: `解除停權：${member}` }),
+        ).toBeVisible();
+      }
 
       // The member's session ended with it.
       await memberPage.goto('/me');
@@ -225,9 +267,7 @@ test('6-4 user management', async ({ page, browser, baseURL }) => {
       await page.screenshot({ path: `e2e/screenshots/6-4-suspended-${width}.png`, fullPage: true });
 
       // ---- restore it from that filter: the row leaves the list
-      await row(member)
-        .getByRole('button', { name: `解除停權：${member}` })
-        .click();
+      await pressSuspend(member, '解除停權');
       await expect(dialog).toContainText(`解除「${member}」的停權？`);
       await dialog.getByRole('button', { name: '解除停權', exact: true }).click();
       await expect(dialog).toHaveCount(0);
@@ -252,31 +292,23 @@ test('6-4 user management', async ({ page, browser, baseURL }) => {
       // ---- change a role through the dialog, and back
       await search.fill(stamp);
       await expect(page.getByTestId(/^user-/)).toHaveCount(3);
-      await roleSelect(member).selectOption({ label: '主辦人' });
+      await pickRole(member, '主辦人');
       await expect(dialog).toContainText(`把「${member}」改為主辦人？`);
       expect(await seriousViolations(page)).toEqual([]);
       await dialog.getByRole('button', { name: '取消' }).click();
       await expect(dialog).toHaveCount(0);
-      expect(
-        await roleSelect(member).evaluate((s: HTMLSelectElement) =>
-          s.selectedOptions[0].text.trim(),
-        ),
-      ).toBe('使用者');
-      await roleSelect(member).selectOption({ label: '主辦人' });
+      expect(await roleOf(member)).toBe('使用者');
+      await pickRole(member, '主辦人');
       await dialog.getByRole('button', { name: '改為主辦人' }).click();
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId(/^user-/)).toHaveCount(3);
-      expect(
-        await roleSelect(member).evaluate((s: HTMLSelectElement) =>
-          s.selectedOptions[0].text.trim(),
-        ),
-      ).toBe('主辦人');
+      expect(await roleOf(member)).toBe('主辦人');
 
       // Back to 使用者 under the role filter 主辦人: the row leaves, the count follows.
       await roleFilter.selectOption({ label: '主辦人' });
       await expect(page.getByTestId(/^user-/)).toHaveCount(2);
       await expect(page.getByText('顯示 2 位，共 2 位')).toBeVisible();
-      await roleSelect(member).selectOption({ label: '使用者' });
+      await pickRole(member, '使用者');
       await dialog.getByRole('button', { name: '改為使用者' }).click();
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId(/^user-/)).toHaveCount(1);
@@ -284,11 +316,7 @@ test('6-4 user management', async ({ page, browser, baseURL }) => {
       await expect(page.getByText('顯示 1 位，共 1 位')).toBeVisible();
       await roleFilter.selectOption({ label: '使用者' });
       await expect(row(member)).toBeVisible();
-      expect(
-        await roleSelect(member).evaluate((s: HTMLSelectElement) =>
-          s.selectedOptions[0].text.trim(),
-        ),
-      ).toBe('使用者');
+      expect(await roleOf(member)).toBe('使用者');
       await noSideScroll(page);
       await restoreMine(page.request, origin, stamp);
     }

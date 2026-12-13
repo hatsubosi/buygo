@@ -140,7 +140,7 @@ h2 {
 @media (min-width: 768px) {
   .head {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     /* The canvas leaves 16px under the top navigation. */
     padding-top: 16px;

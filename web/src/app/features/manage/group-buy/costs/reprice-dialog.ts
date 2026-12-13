@@ -35,8 +35,11 @@ export interface RepriceDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiButton, UiDialogCancel, UiDialogFrame, UiSkeleton],
   template: `
-    <ui-dialog-frame [title]="'把所有訂單改用報價匯率 ' + data.rate" [error]="error()">
-      <p class="eyebrow" data-testid="reprice-eyebrow">{{ data.groupBuyTitle }}・重新計價預覽</p>
+    <ui-dialog-frame
+      [title]="'把所有訂單改用報價匯率 ' + data.rate"
+      [eyebrow]="data.groupBuyTitle + '・重新計價預覽'"
+      [error]="error()"
+    >
       <p class="lead">
         現有訂單的單價是下單當時定住的，可能不是依目前的匯率算的。運費與已確定的分攤不變。按確認前不會改任何東西。
       </p>
@@ -118,12 +121,6 @@ export interface RepriceDialogData {
     </ui-dialog-frame>
   `,
   styles: `
-    .eyebrow {
-      margin: 0 0 6px;
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 700;
-    }
     .lead {
       margin: 0 0 12px;
       color: var(--text-muted);

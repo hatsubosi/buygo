@@ -165,17 +165,15 @@ test('4-11 delivering to one person at a time', async ({ page, browser, baseURL 
   await shot(page, 'deliver');
 
   // The toggle shows the overseas note and is not saved over a reload.
-  const overseas = page.getByRole('switch', { name: '海外交付' });
-  await overseas.click();
+  const ask = page.getByRole('button', { name: '他在海外直接拿貨？' });
+  await ask.click();
   await expect(sweaterRow.getByRole('checkbox')).toBeEnabled();
   await expect(sweaterRow).toContainText('海外交付');
   expect(await seriousViolations(page)).toEqual([]);
   await shot(page, 'deliver-overseas');
   await page.reload();
-  await expect(page.getByRole('switch', { name: '海外交付' })).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  await expect(ask).toBeVisible();
+  await expect(sweaterRow.getByRole('checkbox')).toBeDisabled();
 
   // 記一筆收款 lowers the amount due.
   await page.getByRole('button', { name: '記一筆收款' }).click();
@@ -185,35 +183,43 @@ test('4-11 delivering to one person at a time', async ({ page, browser, baseURL 
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByTestId('deliver-due')).toHaveText('NT$980');
 
-  // --- Deliver 小明, land on Mia ---
+  // --- Deliver 小明: the page says so, Mia comes when asked for ---
   await page.getByTestId('deliver-submit').click();
+  const done = page.getByTestId('deliver-done');
+  await expect(done.getByRole('heading')).toHaveText(`已出貨給小明-${stamp}`);
+  await expect(page).toHaveURL(new RegExp(`/orders/${idOf.ming}/deliver$`));
+  await expect(done.getByRole('heading')).toBeFocused();
+  expect(await seriousViolations(page)).toEqual([]);
+  await shot(page, 'deliver-done');
+  await done.getByRole('link', { name: `下一位：Mia-${stamp}（1 件）` }).click();
   await expect(page).toHaveURL(new RegExp(`/orders/${idOf.mia}/deliver$`));
   await expect(page.getByTestId('deliver-title')).toHaveText(`交給Mia-${stamp}`);
   await expect(page.getByTestId('deliver-submit')).toHaveText('標記這 1 件為發送完成');
   await expect(page.getByTestId('deliver-next')).toHaveCount(0);
-  await expect(page.getByRole('switch', { name: '海外交付' })).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  // Nothing of hers is overseas, so there is nothing to ask.
+  await expect(ask).toHaveCount(0);
   await shot(page, 'deliver-next');
 
   // --- Deliver Mia: nobody is left ---
   await page.getByTestId('deliver-submit').click();
+  await expect(done).toContainText('沒有其他有貨可出的人');
+  await done.getByRole('link', { name: '回訂單列表' }).click();
   await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/orders$`));
-  await expect(page.getByText('沒有其他有貨可出的人')).toBeVisible();
 
   // --- 阿華: the sweater is only overseas; 海外交付 hands it over ---
   await page.goto(`/manage/g/${id}/orders/${idOf.hua}/deliver`);
   await expect(page.getByTestId('deliver-title')).toHaveText(`交給阿華-${stamp}`);
   await expect(page.getByRole('checkbox')).toBeDisabled();
   await expect(page.getByTestId('deliver-submit')).toBeDisabled();
-  await page.getByRole('switch', { name: '海外交付' }).click();
+  await ask.click();
   await page.getByRole('checkbox').check();
   await expect(page.getByTestId('deliver-submit')).toHaveText('標記這 1 件為發送完成');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await seriousViolations(page)).toEqual([]);
   await shot(page, 'deliver-overseas', 390);
   await page.getByTestId('deliver-submit').click();
+  await expect(done.getByRole('heading')).toHaveText(`已出貨給阿華-${stamp}`);
+  await done.getByRole('link', { name: '回訂單列表' }).click();
   await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/orders$`));
 
   // The sweater is 發送完成 on 阿華's order; 小明's sweater is untouched.

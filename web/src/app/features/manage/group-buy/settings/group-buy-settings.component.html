@@ -1,7 +1,34 @@
 <div class="page">
   @if (isNew) {
-    <a class="back" routerLink="/manage">我經營的</a>
-    <h1>開新團購</h1>
+    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
+  }
+  @if (ready() && managersFailed()) {
+    <ui-alert>團購已建立，管理員沒有加入成功</ui-alert>
+  }
+  @if (isNew || ready()) {
+    <div class="save-bar">
+      @if (isNew) {
+        <h1>開新團購</h1>
+      } @else {
+        <h2>團購設定</h2>
+      }
+      @if (ready()) {
+        <div class="save-bar__act" uiBottomBar>
+          @if (saveError()) {
+            <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
+          }
+          <button
+            uiButton="primary"
+            type="button"
+            [submitting]="saving()"
+            [disabled]="uploadingCover()"
+            (click)="save()"
+          >
+            {{ isNew ? '建立團購' : '儲存' }}
+          </button>
+        </div>
+      }
+    </div>
   }
 
   @if (loading()) {
@@ -11,27 +38,6 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else {
-    @if (managersFailed()) {
-      <ui-alert>團購已建立，管理員沒有加入成功</ui-alert>
-    }
-    <div class="save-bar">
-      <h2>團購設定</h2>
-      <div class="save-bar__act" uiBottomBar>
-        @if (saveError()) {
-          <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
-        }
-        <button
-          uiButton="primary"
-          type="button"
-          [submitting]="saving()"
-          [disabled]="uploadingCover()"
-          (click)="save()"
-        >
-          {{ isNew ? '建立團購' : '儲存' }}
-        </button>
-      </div>
-    </div>
-
     <form class="grid" (ngSubmit)="save()" [formGroup]="form" novalidate>
       <div class="col">
         <section class="card" aria-labelledby="basic-title">
@@ -39,7 +45,8 @@
           <ui-field label="標題" [error]="fieldError(c.title, '標題')">
             <input uiInput formControlName="title" [maxlength]="limits.title" />
           </ui-field>
-          <div class="cover">
+          <div class="cover" role="group" aria-labelledby="cover-label">
+            <span id="cover-label" class="ui-field__name cover__label">封面圖（選填）</span>
             @if (coverUrl()) {
               <img class="cover__img" [src]="coverUrl()" alt="封面圖" />
             } @else {

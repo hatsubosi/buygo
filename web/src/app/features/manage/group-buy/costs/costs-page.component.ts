@@ -59,6 +59,11 @@ function serverText(err: unknown): string {
   return rpcServerText(err, [Code.FailedPrecondition, Code.InvalidArgument, Code.NotFound]);
 }
 
+/** The pricing mode as the form shows it: per item unless the whole order is chosen. */
+function savedMode(mode: PricingMode | undefined): PricingMode {
+  return mode === PricingMode.WHOLE_ORDER ? PricingMode.WHOLE_ORDER : PricingMode.PER_ITEM;
+}
+
 /**
  * /manage/g/:id/costs (canvases `Costs`, `Reprice`): pricing and rates,
  * costs and how they are shared, the confirmed and estimated share tables,
@@ -137,13 +142,15 @@ export class CostsPageComponent implements OnInit {
     };
   });
   protected readonly pricingDirty = computed(() => {
-    const v = this.pricingValue();
+    this.pricingValue();
+    // The raw value: a locked 計價方式 is disabled, and `value` leaves it out.
+    const v = this.pricingForm.getRawValue();
     const s = this.groupBuy()?.settings;
     if (!s) return false;
     return (
-      v.mode !== s.pricingMode ||
-      (v.rate ?? '').trim() !== s.exchangeRate ||
-      (v.actualRate ?? '').trim() !== s.actualExchangeRate
+      v.mode !== savedMode(s.pricingMode) ||
+      v.rate.trim() !== s.exchangeRate ||
+      v.actualRate.trim() !== s.actualExchangeRate
     );
   });
 
@@ -233,8 +240,7 @@ export class CostsPageComponent implements OnInit {
   private resetPricing(): void {
     const s = this.groupBuy()?.settings;
     this.pricingForm.reset({
-      mode:
-        s?.pricingMode === PricingMode.WHOLE_ORDER ? PricingMode.WHOLE_ORDER : PricingMode.PER_ITEM,
+      mode: savedMode(s?.pricingMode),
       rate: s?.exchangeRate ?? '',
       actualRate: s?.actualExchangeRate ?? '',
     });

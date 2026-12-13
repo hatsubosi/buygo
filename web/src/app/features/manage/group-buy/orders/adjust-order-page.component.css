@@ -82,6 +82,14 @@
   margin: 0 0 6px;
   font-size: 18px;
 }
+.lookup {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+}
+.lookup p {
+  margin: 0 0 14px;
+}
 .lookup__row {
   display: flex;
   flex-wrap: wrap;
@@ -173,7 +181,11 @@
   border-top: 1px solid var(--line);
 }
 .total div:first-child {
+  align-items: baseline;
   font-weight: 700;
+}
+.payable {
+  font-size: 20px;
 }
 .diff {
   margin-top: 6px;

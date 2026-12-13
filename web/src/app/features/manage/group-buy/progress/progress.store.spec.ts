@@ -16,6 +16,7 @@ import {
   defaultFromTo,
   fromOptions,
   linesToSend,
+  peopleIn,
   overviewCards,
   prefill,
   rowName,
@@ -137,7 +138,8 @@ describe('progress store', () => {
     ];
     // 2 specs; 6 + 2 move; 2 of m stay (an unticked row is not part of it);
     // orders o1 and o2 get goods, o3 is not reached.
-    expect(summarise(rows, sel, allocations)).toEqual({ specs: 2, moved: 8, left: 2, people: 2 });
+    expect(summarise(rows, sel)).toEqual({ specs: 2, moved: 8, left: 2 });
+    expect(peopleIn(allocations)).toBe(2);
     expect(linesToSend(rows, sel)).toEqual([
       { specId: 's', quantity: 6 },
       { specId: 'm', quantity: 2 },
@@ -146,7 +148,7 @@ describe('progress store', () => {
     sel.set('m', { checked: true, quantity: 0, max: 4 });
     expect(linesToSend(rows, sel)).toEqual([]);
     // Ticked rows at 0 send nothing and leave all of their goods.
-    expect(summarise(rows, sel, [])).toEqual({ specs: 0, moved: 0, left: 10, people: 0 });
+    expect(summarise(rows, sel)).toEqual({ specs: 0, moved: 0, left: 10 });
   });
 
   it('carries edits over a re-read, resetting the spec that ran short', () => {

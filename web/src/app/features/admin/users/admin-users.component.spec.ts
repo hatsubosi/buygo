@@ -179,12 +179,68 @@ const choose = (select: HTMLSelectElement, value: string | number) => {
   select.dispatchEvent(new Event('change'));
 };
 
+describe('AdminUsersComponent on a phone: a row opens the sheet', () => {
+  const sheet = () => document.querySelector('app-user-sheet')!;
+  const openSheet = async (t: Awaited<ReturnType<typeof setup>>, name: string) => {
+    t.el.querySelector<HTMLButtonElement>(`button[aria-label="管理${name}"]`)!.click();
+    await settle(t.fixture);
+  };
+
+  it('says what the row leaves out', async () => {
+    const t = await setup([person('u2', '小明', { email: 'ming@example.com', managedCount: 2 })]);
+    await openSheet(t, '小明');
+    expect(sheet().textContent).toContain('小明');
+    expect(sheet().textContent).toContain('ming@example.com');
+    expect(sheet().textContent).toContain('管理 2');
+    expect(sheet().textContent).toContain('正常');
+    // Nothing picked yet.
+    expect(button(sheet(), '變更角色')!.disabled).toBe(true);
+  });
+
+  it('changes the role after the confirm dialog', async () => {
+    const t = await setup([person('u2', '小明')]);
+    t.service.updateRole.mockResolvedValue(person('u2', '小明', { role: UserRole.ORGANIZER }));
+    await openSheet(t, '小明');
+    choose(sheet().querySelector('select')!, UserRole.ORGANIZER);
+    await settle(t.fixture);
+    button(sheet(), '變更角色')!.click();
+    await settle(t.fixture);
+    expect(document.querySelector('app-user-sheet')).toBeNull();
+    expect(t.service.updateRole).not.toHaveBeenCalled();
+    button(dialog()!, '改為主辦人')!.click();
+    await settle(t.fixture);
+    expect(t.service.updateRole).toHaveBeenCalledWith('u2', UserRole.ORGANIZER);
+    expect(rowOf(t.el, '小明').querySelector('.role-name')?.textContent).toBe('主辦人');
+  });
+
+  it('suspends after the confirm dialog', async () => {
+    const t = await setup([person('u2', '小明')]);
+    t.service.setSuspended.mockResolvedValue(
+      person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) }),
+    );
+    await openSheet(t, '小明');
+    button(sheet(), '停權')!.click();
+    await settle(t.fixture);
+    expect(t.service.setSuspended).not.toHaveBeenCalled();
+    button(dialog()!, '停權')!.click();
+    await settle(t.fixture);
+    expect(t.service.setSuspended).toHaveBeenCalledWith('u2', true);
+  });
+
+  it('lets nobody change themselves, and says so', async () => {
+    const t = await setup([person('me', '我自己')]);
+    await openSheet(t, '我自己');
+    expect(sheet().querySelector('select')!.disabled).toBe(true);
+    expect(button(sheet(), '停權')!.disabled).toBe(true);
+    expect(sheet().textContent).toContain('不能變更自己的角色或停權狀態');
+  });
+});
+
 describe('AdminUsersComponent table', () => {
-  it('has the seven columns of the board and a card per row on phones', async () => {
+  it('has the seven columns of the board', async () => {
     const { el } = await setup([person('u1', '小明')]);
     const heads = Array.from(el.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
     expect(heads).toEqual(['使用者', '登入方式', '加入日期', '經營中', '角色', '狀態', '動作']);
-    expect(el.querySelector('table')!.classList).toContain('ui-card-table');
   });
 
   it('shows the email under the name, and no line when there is none', async () => {

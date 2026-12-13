@@ -64,7 +64,7 @@ import {
         ></textarea>
       </ui-field>
       <div class="times">
-        <ui-field label="開始顯示" [error]="errorOf('startsAt')">
+        <ui-field label="開始顯示" hint="到這個時間才會出現" [error]="errorOf('startsAt')">
           <input
             uiInput
             data-field="startsAt"

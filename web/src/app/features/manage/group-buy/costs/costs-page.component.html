@@ -46,7 +46,7 @@
                 <p class="error" role="alert">{{ pricingError() }}</p>
               }
               <button
-                uiButton="primary"
+                uiButton="secondary"
                 type="submit"
                 [disabled]="!pricingDirty() || archived()"
                 [submitting]="pricingSaving()"
@@ -60,11 +60,17 @@
               <button
                 uiButton="secondary"
                 type="button"
-                [disabled]="archived()"
+                [disabled]="archived() || pricingDirty()"
+                [attr.aria-describedby]="pricingDirty() ? 'save-first' : null"
                 (click)="openReprice()"
               >
                 以目前匯率重新計價所有訂單
               </button>
+              @if (pricingDirty()) {
+                <p id="save-first" class="warn small" data-testid="save-first">
+                  先儲存匯率再重新計價
+                </p>
+              }
               <p class="muted small">
                 現有訂單的單價是下單當時定住的，可能不是依目前的匯率算的。按這個按鈕會先給你看每個人的變化，確認前不會改任何東西。
               </p>
@@ -75,7 +81,7 @@
         <section class="card" aria-labelledby="costs-h">
           <div class="card__head">
             <h2 id="costs-h">費用</h2>
-            <button uiButton="primary" type="button" [disabled]="archived()" (click)="openCost()">
+            <button uiButton="secondary" type="button" [disabled]="archived()" (click)="openCost()">
               新增費用
             </button>
           </div>

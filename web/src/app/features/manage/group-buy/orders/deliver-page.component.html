@@ -9,6 +9,32 @@
     <ui-not-found message="找不到這筆訂單" />
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else if (delivered(); as d) {
+    <section class="card done" data-testid="deliver-done">
+      <span class="done__mark" aria-hidden="true"><ui-icon name="check" /></span>
+      <h2 class="title" data-page-heading>已出貨給{{ d.name }}</h2>
+      <p class="muted">{{ d.pieces }} 件已標為發送完成。</p>
+      @if (d.nobodyLeft) {
+        <p class="muted" data-testid="deliver-nobody">沒有其他有貨可出的人</p>
+      }
+      <div class="done__acts">
+        @if (d.next; as n) {
+          <a
+            uiButton="primary"
+            [routerLink]="['/manage/g', id, 'orders', n.id, 'deliver']"
+            [replaceUrl]="true"
+            data-testid="deliver-go-next"
+            >下一位：{{ n.name }}（{{ n.pieces }} 件）</a
+          >
+        }
+        <a
+          [uiButton]="d.next ? 'secondary' : 'primary'"
+          [routerLink]="['/manage/g', id, 'orders']"
+          [replaceUrl]="true"
+          >回訂單列表</a
+        >
+      </div>
+    </section>
   } @else if (order()) {
     <h2 class="title" data-testid="deliver-title">交給{{ name() }}</h2>
 
@@ -52,26 +78,6 @@
       }
     </dl>
 
-    <section class="card switch">
-      <div>
-        <span id="overseas-label" class="switch__label">海外交付</span>
-        <span id="overseas-hint" class="muted small block">這個人在海外直接拿貨</span>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        class="toggle"
-        data-testid="overseas-switch"
-        aria-labelledby="overseas-label"
-        aria-describedby="overseas-hint"
-        [attr.aria-checked]="overseas()"
-        [disabled]="archived() || submitting()"
-        (click)="toggleOverseas()"
-      >
-        <span class="toggle__knob"></span>
-      </button>
-    </section>
-
     <section class="card" aria-labelledby="items-h">
       <div class="card__head">
         <h3 id="items-h">這次要交給他的</h3>
@@ -84,12 +90,6 @@
           [class.is-off]="!r.checkable"
           [attr.data-item]="r.item.id"
         >
-          <input
-            type="checkbox"
-            [checked]="r.ticked"
-            [disabled]="!r.checkable || archived() || submitting()"
-            (change)="tick(r.item.id, $any($event.target).checked)"
-          />
           <span class="item__body">
             <span class="item__name">{{ r.name }} ×{{ r.item.quantity }}</span>
             <span class="item__meta">
@@ -97,14 +97,36 @@
               @if (r.note) {
                 <span class="muted small">{{ r.note }}</span>
               }
-              @if (r.price) {
-                <span class="muted small">{{ r.price }}</span>
-              }
             </span>
           </span>
+          @if (r.price) {
+            <span class="item__price">{{ r.price }}</span>
+          }
+          <input
+            type="checkbox"
+            [checked]="r.ticked"
+            [disabled]="!r.checkable || archived() || submitting()"
+            (change)="tick(r.item.id, $any($event.target).checked)"
+          />
         </label>
       } @empty {
         <p class="muted">沒有可以交給他的商品。</p>
+      }
+      @if (hasOverseas()) {
+        <p class="overseas muted small">
+          @if (overseas()) {
+            <span>可以勾選還沒到國內的商品了。</span>
+          }
+          <button
+            type="button"
+            class="overseas__btn"
+            data-testid="overseas-switch"
+            [disabled]="archived() || submitting()"
+            (click)="toggleOverseas()"
+          >
+            {{ overseas() ? '取消海外交付' : '他在海外直接拿貨？' }}
+          </button>
+        </p>
       }
     </section>
 
@@ -142,7 +164,7 @@
                     退回
                   </button>
                   <button
-                    uiButton="primary"
+                    uiButton="secondary"
                     type="button"
                     [attr.aria-label]="r.confirmLabel"
                     [submitting]="confirming() === r.id"
@@ -162,7 +184,7 @@
         @if (due()) {
           <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
           <button
-            [uiButton]="records().length > 0 ? 'secondary' : 'primary'"
+            uiButton="secondary"
             type="button"
             class="due__btn"
             [disabled]="archived()"
@@ -189,6 +211,7 @@
       >
         標記這 {{ pieces() }} 件為發送完成
       </button>
+      <p class="muted small bar__next">標記後不能退回。</p>
       @if (next()) {
         <p class="muted small bar__next" data-testid="deliver-next">{{ next() }}</p>
       }

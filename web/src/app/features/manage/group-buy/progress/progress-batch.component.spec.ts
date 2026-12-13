@@ -187,6 +187,69 @@ describe('ProgressBatchComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
+  it('dims the old allocation until the new one comes, and never drops 影響 to 0', async () => {
+    const { el, fixture, manager } = await setup();
+    const people = () => el.querySelector('[data-testid="sum-people"]')?.textContent?.trim();
+    const list = () => item(el, 'm').querySelector('app-allocation-list');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(people()).toBe('1 人');
+    vi.useFakeTimers();
+    let answer: (v: unknown) => void = () => undefined;
+    manager.previewAdvance.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    typeQty(el, 'm', '2');
+    fixture.detectChanges();
+    expect(list()?.classList).toContain('is-old');
+    expect(list()?.textContent).toContain('重新計算中');
+    expect(list()?.textContent).toContain('小明');
+    await vi.advanceTimersByTimeAsync(PREVIEW_DELAY_MS);
+    fixture.detectChanges();
+    expect(list()?.classList).toContain('is-old');
+    expect(people()).toBe('1 人');
+    answer({
+      allocations: ['o1', 'o2'].map((orderId) =>
+        create(AllocationSchema, {
+          specId: 'm',
+          orderId,
+          user: user('阿華'),
+          quantity: 1,
+          itemQuantity: 1,
+        }),
+      ),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(list()?.classList).not.toContain('is-old');
+    expect(list()?.textContent).not.toContain('重新計算中');
+    expect(people()).toBe('2 人');
+  });
+
+  it('keeps the allocation in place while the number is emptied to type another', async () => {
+    const { el, fixture, manager } = await setup();
+    const people = () => el.querySelector('[data-testid="sum-people"]')?.textContent?.trim();
+    const list = () => item(el, 'm').querySelector('app-allocation-list');
+    // Only m moves, so an empty number leaves nothing to preview.
+    for (const s of ['cookie', 'l'])
+      must(item(el, s).querySelector<HTMLInputElement>('input[type="checkbox"]')).click();
+    vi.useFakeTimers();
+    qty(el, 'm').dispatchEvent(new Event('focus'));
+    typeQty(el, 'm', '');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(PREVIEW_DELAY_MS);
+    fixture.detectChanges();
+    expect(qty(el, 'm').value).toBe('');
+    expect(list()?.textContent).toContain('小明');
+    expect(list()?.textContent).toContain('還沒填數量');
+    expect(people()).toBe('1 人');
+    expect(confirmButton(el).disabled).toBe(true);
+    expect(manager.previewAdvance).toHaveBeenCalledTimes(1);
+    // Left empty it is 0 goods: nobody is affected, and the rows stay where they are.
+    qty(el, 'm').dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(people()).toBe('0 人');
+    expect(list()).not.toBeNull();
+  });
+
   it('turns off confirm when every row is 0', async () => {
     const { el, fixture } = await setup();
     for (const s of ['cookie', 'm', 'l']) typeQty(el, s, '0');

@@ -31,7 +31,8 @@ export const SEARCH_DELAY_MS = 300;
 /**
  * /manage/g/:id/orders (canvas `Orders`): filter chips with the server's
  * counts, a search, and one row per order in the server's order (oldest
- * first) with 調整訂單 and 出貨.
+ * first) with 調整訂單 and 出貨. On phones a row shows the name, what is owed,
+ * the payment state and 出貨; pressing it opens the rest.
  */
 @Component({
   selector: 'app-orders-page',
@@ -55,6 +56,9 @@ export class OrdersPageComponent implements OnInit {
   protected readonly orders = signal<Order[]>([]);
   protected readonly total = signal(0);
   protected readonly counts = signal<Record<number, number> | null>(null);
+
+  /** Phones: the orders opened to show everything. */
+  protected readonly open = signal<ReadonlySet<string>>(new Set());
 
   protected readonly rows = computed(() => {
     const gb = this.manager.groupBuy();
@@ -86,6 +90,14 @@ export class OrdersPageComponent implements OnInit {
   protected count(filter: OrderFilter): number | null {
     const counts = this.counts();
     return counts && (counts[filter] ?? 0);
+  }
+
+  protected toggle(orderId: string): void {
+    this.open.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(orderId)) next.add(orderId);
+      return next;
+    });
   }
 
   protected pick(filter: OrderFilter): void {

@@ -24,6 +24,16 @@
   font: inherit;
   outline: none;
 }
+/* Phones: the search box takes the whole row. */
+@media (max-width: 767px) {
+  .ui-search {
+    flex: 1 1 100%;
+  }
+  .ui-search input {
+    flex: 1;
+    width: auto;
+  }
+}
 .ui-search:focus-within {
   border-color: var(--accent);
 }

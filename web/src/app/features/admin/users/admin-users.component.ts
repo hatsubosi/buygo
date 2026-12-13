@@ -27,6 +27,7 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
+import { UserSheetComponent, type UserSheetData, type UserSheetResult } from './user-sheet';
 import { formatTaipeiDate } from '../../../shared/utils/taipei-time';
 
 export const PAGE_SIZE = 20;
@@ -68,8 +69,8 @@ export function changeErrorText(err: unknown): string {
 }
 
 /**
- * /admin/users, board `AdminUsers`: a table (one card per row on phones) with
- * search, a role filter and a 已停權 filter, change a role, suspend or restore.
+ * /admin/users, board `AdminUsers`: a table (on phones one short row per
+ * user, which opens a bottom sheet with the rest and the two changes) with search, a role filter and a 已停權 filter, change a role, suspend or restore.
  * Both changes ask for confirmation; a failure shows in the dialog. The row
  * then shows what the server returned; if it no longer matches an active
  * filter the list is read again, so the rows and the count stay true.
@@ -225,14 +226,41 @@ export class AdminUsersComponent implements OnInit {
 
   protected readonly activity = activityText;
 
+  /** Phones: everything about one user, and the two changes. Each then asks as on the table. */
+  protected openSheet(user: AdminUser): void {
+    const data: UserSheetData = {
+      name: user.displayName,
+      email: user.email,
+      facts: [
+        { label: '登入方式', value: this.providers(user) },
+        { label: '加入日期', value: this.joined(user) },
+        { label: '經營中', value: this.activity(user) },
+      ],
+      role: user.role,
+      roles: ROLE_OPTIONS,
+      suspended: this.suspended(user),
+      self: this.isSelf(user),
+    };
+    const ref = this.dialogs.open<UserSheetComponent, UserSheetData, UserSheetResult>(
+      UserSheetComponent,
+      { data, sheetOnPhone: true },
+    );
+    ref.closed.subscribe((pick) => {
+      if (pick === 'suspend') this.toggleSuspended(user);
+      else if (pick) this.askRole(user, pick.role);
+    });
+  }
+
   /** The select changed: ask first, and put the old value back unless it went through. */
   protected changeRole(user: AdminUser, select: HTMLSelectElement): void {
     const role = Number(select.value) as UserRole;
     if (role === user.role) return;
-    if (this.isSelf(user)) {
-      select.value = String(user.role);
-      return;
-    }
+    const putBack = () => (select.value = String(user.role));
+    if (this.isSelf(user)) putBack();
+    else this.askRole(user, role, putBack);
+  }
+
+  private askRole(user: AdminUser, role: UserRole, onCancel?: () => void): void {
     const ref = this.dialogs.open(UiConfirmDialog, {
       data: {
         title: `把「${user.displayName}」改為${roleLabel(role)}？`,
@@ -248,7 +276,7 @@ export class AdminUsersComponent implements OnInit {
       },
     });
     ref.closed.subscribe((done) => {
-      if (done !== true) select.value = String(user.role);
+      if (done !== true) onCancel?.();
     });
   }
 

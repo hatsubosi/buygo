@@ -41,11 +41,16 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL }) => 
   await page.getByTestId('deliver-submit').click();
 
   // The next person with goods in Taiwan is user4.
+  const done = page.getByTestId('deliver-done');
+  await expect(done).toContainText('已出貨給user3');
+  await done.getByRole('link', { name: '下一位：user4（1 件）' }).click();
   await expect(page.getByTestId('deliver-title')).toHaveText('交給user4');
   await expect(page.getByTestId('deliver-submit')).toHaveText('標記這 1 件為發送完成');
   await page.getByTestId('deliver-submit').click();
 
-  // Nobody is left, so we are back on the list, which shows what was delivered.
+  // Nobody is left; the list shows what was delivered.
+  await expect(done).toContainText('沒有其他有貨可出的人');
+  await done.getByRole('link', { name: '回訂單列表' }).click();
   await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/orders$`));
   await expect(user3).toContainText('發送完成 2');
   await expect(user4).toContainText('發送完成 1');

@@ -386,13 +386,28 @@ describe('CostsPageComponent', () => {
     expect(manager.repriceOrders).toHaveBeenCalledWith('g1', true);
     expect(text(overlay().querySelector('[data-testid="reprice-totals"]'))).toBe('21,100 → 20,150');
     expect(text(overlay())).toContain('把所有訂單改用報價匯率 0.205');
-    expect(text(overlay().querySelector('[data-testid="reprice-eyebrow"]'))).toBe(
-      '大阪・重新計價預覽',
-    );
+    expect(text(overlay().querySelector('.ui-dialog__eyebrow'))).toBe('大阪・重新計價預覽');
     expect(text(overlay())).toContain('另有 860 待確認');
     overlay().querySelector<HTMLButtonElement>('[data-testid="reprice-apply"]')?.click();
     await settle();
     expect(manager.repriceOrders).toHaveBeenLastCalledWith('g1', false);
+  });
+
+  it('does not re-price with a rate that is typed but not saved', async () => {
+    // With orders the pricing mode is locked: a disabled field is not a change.
+    const { el, manager, settle } = await setup(groupBuy({ orderCount: 3 }));
+    const reprice = button(el, '以目前匯率重新計價所有訂單') as HTMLButtonElement;
+    expect(reprice.disabled).toBe(false);
+    expect(el.querySelector('[data-testid="save-first"]')).toBeNull();
+    type(el, '[data-testid="pricing-rate"]', '0.21');
+    await settle();
+    expect(reprice.disabled).toBe(true);
+    expect(text(el.querySelector('[data-testid="save-first"]'))).toBe('先儲存匯率再重新計價');
+    reprice.click();
+    expect(manager.repriceOrders).not.toHaveBeenCalled();
+    type(el, '[data-testid="pricing-rate"]', '0.205');
+    await settle();
+    expect(reprice.disabled).toBe(false);
   });
 
   it('has no re-pricing under whole-order pricing (A-10)', async () => {

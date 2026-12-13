@@ -113,6 +113,22 @@ describe('OrdersPageComponent', () => {
     expect(text(el.querySelector('#why-o2'))).toBe('沒有已到國內的商品');
   });
 
+  it('opens the rest of one order on a phone', async () => {
+    const { el, fixture } = await setup();
+    const row = (id: string) => el.querySelector(`tr[data-order="${id}"]`) as HTMLElement;
+    const opener = row('o1').querySelector<HTMLButtonElement>('.opener') as HTMLButtonElement;
+    expect(opener.getAttribute('aria-label')).toBe('小明的其他資料');
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+    opener.click();
+    fixture.detectChanges();
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+    expect(row('o1').classList).toContain('is-open');
+    expect(row('o2').classList).not.toContain('is-open');
+    opener.click();
+    fixture.detectChanges();
+    expect(row('o1').classList).not.toContain('is-open');
+  });
+
   it('puts a decorative magnifier in the search field, keeping the label', async () => {
     const { el } = await setup();
     const field = el.querySelector('label.ui-search');

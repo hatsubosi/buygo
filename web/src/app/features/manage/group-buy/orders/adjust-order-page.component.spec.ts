@@ -229,8 +229,9 @@ describe('AdjustOrderPageComponent', () => {
       '例如：加購防撞包裝',
     );
     expect(el.querySelector('[data-testid="adj-amount"]')?.getAttribute('placeholder')).toBe('0');
-    // 53: owes money, so 記一筆收款 leads.
-    expect(button(el, '記一筆收款').classList).toContain('ui-btn--primary');
+    // One primary button on the page, 儲存 (7-2, 25-2), and failing is a danger (25-1).
+    expect(Array.from(el.querySelectorAll('.ui-btn--primary')).map(text)).toEqual(['儲存']);
+    expect(button(el, '標為失敗').classList).toContain('ui-btn--danger');
     // PY-07: pending → 確認/退回, confirmed → 退回, rejected → 確認.
     const acts = (id: string) =>
       Array.from(el.querySelectorAll(`[data-payment="${id}"] .pay__acts button`)).map(text);
@@ -239,7 +240,7 @@ describe('AdjustOrderPageComponent', () => {
     expect(acts('p-rej')).toEqual(['確認']);
   });
 
-  it('names the store in the header, and leads with 記一筆收款 only while money is owed', async () => {
+  it('names the store in the header, and says when all is paid', async () => {
     const settled = makeOrder({
       pickup: create(PickupSchema, {
         type: PickupType.STORE,
@@ -257,7 +258,6 @@ describe('AdjustOrderPageComponent', () => {
     const { el } = await setup({ order: settled });
     expect(text(el.querySelector('.head'))).toContain('LINE・ming・店到店・7-ELEVEN 松江門市');
     expect(text(el.querySelector('.diff'))).toBe('差額已付清');
-    expect(button(el, '記一筆收款').classList).toContain('ui-btn--secondary');
     expect(text(el.querySelector('#adj-h')?.parentElement)).toContain('還沒有加減項。');
   });
 

@@ -65,7 +65,7 @@
                   }
                   @if (r.canFail) {
                     <button
-                      uiButton="secondary"
+                      uiButton="danger"
                       type="button"
                       class="small-btn"
                       (click)="openFail(r.item)"
@@ -211,7 +211,7 @@
               <dl class="amounts total">
                 <div>
                   <dt>應付</dt>
-                  <dd data-testid="payable">{{ b.payable }}</dd>
+                  <dd class="payable" data-testid="payable">{{ b.payable }}</dd>
                 </div>
                 <div>
                   <dt>已付（已確認的付款）</dt>
@@ -281,7 +281,7 @@
                       取消
                     </button>
                   }
-                  <button uiButton="primary" type="submit" [submitting]="adjustmentSaving()">
+                  <button uiButton="secondary" type="submit" [submitting]="adjustmentSaving()">
                     {{ editing() ? '儲存修改' : '新增' }}
                   </button>
                 </div>
@@ -296,7 +296,7 @@
             <div class="card__head">
               <h3 id="pay-h">付款紀錄</h3>
               <button
-                [uiButton]="owes() ? 'primary' : 'secondary'"
+                uiButton="secondary"
                 type="button"
                 [disabled]="archived()"
                 (click)="openRecordPayment()"

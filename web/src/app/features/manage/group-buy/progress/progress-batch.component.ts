@@ -41,6 +41,7 @@ import {
   defaultFromTo,
   fromOptions,
   linesToSend,
+  peopleIn,
   rowName,
   rowsIn,
   type Selection,
@@ -93,6 +94,12 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly to = signal<S>(S.UNSPECIFIED);
   protected readonly selection = signal<Selection>(new Map());
   protected readonly allocations = signal<readonly Allocation[]>([]);
+  /** Specs whose rows above are from before their last change. */
+  protected readonly stale = signal<ReadonlySet<string>>(new Set());
+  /** Specs whose number was emptied to type another: nothing to send yet. */
+  protected readonly blank = signal<ReadonlySet<string>>(new Set());
+  /** 影響, from the last answer: it waits for the next one instead of dropping to 0. */
+  protected readonly people = signal(0);
   protected readonly previewError = signal('');
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
@@ -108,9 +115,7 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly rows = computed(() => rowsIn(this.summary(), this.from()));
   protected readonly changed = computed(() => changedSpecs(this.selection()));
   protected readonly lines = computed(() => linesToSend(this.rows(), this.selection()));
-  protected readonly totals = computed(() =>
-    summarise(this.rows(), this.selection(), this.allocations()),
-  );
+  protected readonly totals = computed(() => summarise(this.rows(), this.selection()));
   protected readonly allChecked = computed(
     () =>
       this.rows().length > 0 && this.rows().every((r) => this.selection().get(r.specId)?.checked),
@@ -133,6 +138,9 @@ export class ProgressBatchComponent implements OnInit {
         left: (x.state?.max ?? 0) - (x.state?.quantity ?? 0),
       })),
   );
+
+  /** The spec whose number is being typed, '' for none. */
+  protected editing = '';
 
   private timer: ReturnType<typeof setTimeout> | undefined;
   private generation = 0;
@@ -162,6 +170,7 @@ export class ProgressBatchComponent implements OnInit {
         this.to.set(pick?.to ?? S.UNSPECIFIED);
       }
       this.selection.set(carrySelection(buildSelection(res.rows, this.from()), old, short));
+      this.blank.set(new Set());
       void this.preview();
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) {
@@ -191,11 +200,18 @@ export class ProgressBatchComponent implements OnInit {
     return this.allocations().filter((a) => a.specId === specId);
   }
 
+  /** What to say beside rows that do not match the number on screen. */
+  protected allocationNote(specId: string): string {
+    if (this.blank().has(specId)) return '還沒填數量';
+    return this.stale().has(specId) ? '重新計算中' : '';
+  }
+
   protected pickFrom(event: Event): void {
     const from = Number((event.target as HTMLSelectElement).value) as S;
     this.from.set(from);
     this.to.set(toOptions(from)[0].status);
     this.selection.set(buildSelection(this.summary(), from));
+    this.blank.set(new Set());
     this.error.set('');
     void this.preview();
   }
@@ -203,6 +219,7 @@ export class ProgressBatchComponent implements OnInit {
   protected pickTo(event: Event): void {
     this.to.set(Number((event.target as HTMLSelectElement).value) as S);
     this.error.set('');
+    this.stale.set(new Set(this.rows().map((r) => r.specId)));
     void this.preview();
   }
 
@@ -220,6 +237,12 @@ export class ProgressBatchComponent implements OnInit {
   protected setQuantity(specId: string, event: Event): void {
     const input = event.target as HTMLInputElement;
     const max = this.state(specId).max;
+    this.blank.update((set) => {
+      const next = new Set(set);
+      if (input.value.trim() === '') next.add(specId);
+      else next.delete(specId);
+      return next;
+    });
     const raw = input.value.trim() === '' ? 0 : Math.trunc(Number(input.value));
     const quantity = Number.isFinite(raw) ? Math.max(0, Math.min(max, raw)) : 0;
     if (input.value !== '' && String(quantity) !== input.value) input.value = String(quantity);
@@ -233,6 +256,7 @@ export class ProgressBatchComponent implements OnInit {
       if (cur) next.set(specId, { ...cur, ...change });
       return next;
     });
+    this.stale.update((set) => new Set(set).add(specId));
     this.error.set('');
     this.schedule();
   }
@@ -250,7 +274,7 @@ export class ProgressBatchComponent implements OnInit {
     const lines = this.lines();
     this.previewError.set('');
     if (lines.length === 0 || this.archived()) {
-      this.allocations.set([]);
+      this.settle([]);
       return;
     }
     try {
@@ -260,13 +284,36 @@ export class ProgressBatchComponent implements OnInit {
         toStatus: this.to(),
         lines,
       });
-      if (generation === this.generation) this.allocations.set(res.allocations);
+      if (generation === this.generation) this.settle(res.allocations);
     } catch (err) {
       if (generation === this.generation) {
-        this.allocations.set([]);
+        this.settle([]);
         this.previewError.set(moveErrorText(err, this.rows()));
       }
     }
+  }
+
+  /** Takes an answer. A spec with no number yet keeps the rows it had, and they still count. */
+  private settle(answer: readonly Allocation[]): void {
+    const blank = this.blank();
+    const kept = this.allocations().filter((a) => blank.has(a.specId));
+    const next = [...answer.filter((a) => !blank.has(a.specId)), ...kept];
+    this.allocations.set(next);
+    this.stale.set(new Set());
+    this.countPeople();
+  }
+
+  /** A number left empty is 0 goods: those people are not part of this move. */
+  protected leaveQuantity(): void {
+    this.editing = '';
+    if (this.blank().size > 0) this.countPeople();
+  }
+
+  private countPeople(): void {
+    const blank = this.blank();
+    this.people.set(
+      peopleIn(this.allocations().filter((a) => !blank.has(a.specId) || a.specId === this.editing)),
+    );
   }
 
   protected async confirm(): Promise<void> {

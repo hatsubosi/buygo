@@ -126,6 +126,14 @@ async function batchPick(page: Page, from: string, to: string): Promise<void> {
 const orderRow = (page: Page, name: string) =>
   page.getByTestId('orders-table').locator('tbody tr', { hasText: name });
 
+/** On a phone a row shows the essentials; 調整訂單 is in the part that opens. */
+async function adjustOrder(page: Page, name: string) {
+  const row = orderRow(page, name);
+  const opener = row.getByRole('button', { name: `${name}的其他資料` });
+  if (await opener.isVisible()) await opener.click();
+  await row.getByRole('link', { name: '調整訂單' }).click();
+}
+
 for (const [width, height] of [
   [1360, 900],
   [390, 844],
@@ -268,7 +276,7 @@ for (const [width, height] of [
     await shot(org, '2-orders', width);
 
     // ---- 調整訂單 on 小華: quantity, 加減項, 取貨方式, 記一筆收款 ----
-    await orderRow(org, names.m2).getByRole('link', { name: '調整訂單' }).click();
+    await adjustOrder(org, names.m2);
     await expect(org.getByTestId('order-title')).toHaveText(`調整${names.m2}的訂單`);
     await org.getByRole('button', { name: '加入其他商品' }).click();
     const plusChips = dialog.getByRole('button', { name: `增加 ${CHIPS}`, exact: true });
@@ -366,7 +374,7 @@ for (const [width, height] of [
 
     // ---- 4. 標記失敗 on 調整訂單: 小芸's 黑巧克力; her payment is confirmed there ----
     await goTab(org, '訂單', 'orders');
-    await orderRow(org, names.m3).getByRole('link', { name: '調整訂單' }).click();
+    await adjustOrder(org, names.m3);
     const pending = org.locator('[data-payment]', { hasText: '待確認' });
     await pending.getByRole('button', { name: '確認' }).click();
     await expect(dialog.getByRole('heading', { name: '確認這筆付款？' })).toBeVisible();
@@ -467,9 +475,11 @@ for (const [width, height] of [
     await expect(org.getByTestId('deliver-submit')).toHaveText('標記這 3 件為發送完成');
     await clean(org);
     await shot(org, '5-deliver-overseas', width);
-    const m2Url = org.url();
     await org.getByTestId('deliver-submit').click();
-    await expect.poll(() => org.url()).not.toBe(m2Url);
+    const done = org.getByTestId('deliver-done');
+    await expect(done).toContainText(`已出貨給${names.m2}`);
+    await clean(org);
+    await shot(org, '5-delivered', width);
     await org.goto(`/manage/g/${id}/progress`);
     await expect.poll(() => tally(org)).toEqual({ 國內抵達: 6, 發送完成: 3, 失敗: 3 });
 
@@ -530,11 +540,15 @@ for (const [width, height] of [
         await clean(org);
         await shot(org, '7-deliver', width);
       }
-      const before = org.url();
       await org.getByTestId('deliver-submit').click();
-      await expect.poll(() => org.url()).not.toBe(before);
-      if (!/\/deliver$/.test(org.url())) break;
+      await expect(done).toBeVisible();
+      const next = done.getByRole('link', { name: /^下一位：/ });
+      if ((await next.count()) === 0) break;
+      await next.click();
+      await expect(done).toHaveCount(0);
     }
+    await expect(done).toContainText('沒有其他有貨可出的人');
+    await done.getByRole('link', { name: '回訂單列表' }).click();
     await expect(org).toHaveURL(new RegExp(`/manage/g/${id}/orders$`));
     await expect(org.getByRole('button', { name: /^有貨可出/ })).toContainText('0');
     const progress = async (name: string) =>

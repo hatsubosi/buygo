@@ -109,6 +109,7 @@ export type AllItemsLoader = (
                 <td class="actions">
                   <a
                     uiButton="secondary"
+                    class="enter"
                     [routerLink]="row.link"
                     [attr.aria-label]="'進入管理：' + row.name"
                     >進入管理</a

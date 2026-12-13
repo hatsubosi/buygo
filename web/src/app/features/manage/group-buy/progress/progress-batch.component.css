@@ -101,6 +101,8 @@ h2 {
   inset: -11px;
 }
 .tick input {
+  display: block;
+  flex: none;
   width: 22px;
   height: 22px;
   margin: 0;
@@ -242,7 +244,14 @@ h2 {
     align-items: center;
     gap: 8px;
     width: auto;
+    min-height: 44px;
+    /* 1px is the border of the cards below, 8px their cells' padding. */
+    padding: 0 9px;
     border: 0;
+  }
+  .item .check {
+    display: flex;
+    align-items: center;
   }
   .item {
     display: block;

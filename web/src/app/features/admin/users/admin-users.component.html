@@ -53,7 +53,7 @@
         <ui-empty message="還沒有使用者" />
       }
     } @else {
-      <table class="table ui-card-table">
+      <table class="table">
         <thead>
           <tr>
             <th scope="col">使用者</th>
@@ -71,16 +71,17 @@
               <th scope="row" class="who">
                 <span class="name">{{ user.displayName }}</span>
                 @if (user.email) {
-                  <span class="email">{{ user.email }}</span>
+                  <span class="email wide">{{ user.email }}</span>
                 }
               </th>
-              <td class="muted" data-label="登入方式">{{ providers(user) }}</td>
-              <td class="muted" data-label="加入日期">{{ joined(user) }}</td>
-              <td class="muted" data-label="經營中">{{ activity(user) }}</td>
-              <td data-label="角色">
+              <td class="muted wide" data-label="登入方式">{{ providers(user) }}</td>
+              <td class="muted wide" data-label="加入日期">{{ joined(user) }}</td>
+              <td class="muted wide" data-label="經營中">{{ activity(user) }}</td>
+              <td class="role-cell" data-label="角色">
+                <span class="role-name">{{ roleLabel(user.role) }}</span>
                 <select
                   uiInput
-                  class="role"
+                  class="role wide"
                   [attr.aria-label]="user.displayName + '的角色'"
                   [disabled]="isSelf(user)"
                   (change)="changeRole(user, $any($event.target))"
@@ -92,7 +93,7 @@
                   }
                 </select>
               </td>
-              <td data-label="狀態">
+              <td class="state" data-label="狀態">
                 <ui-tag [tone]="suspended(user) ? 'danger' : 'selected'">{{
                   suspended(user) ? '已停權' : '正常'
                 }}</ui-tag>
@@ -101,11 +102,22 @@
                 <button
                   [uiButton]="suspended(user) ? 'secondary' : 'danger'"
                   type="button"
+                  class="wide"
                   [disabled]="isSelf(user)"
                   [attr.aria-label]="(suspended(user) ? '解除停權：' : '停權：') + user.displayName"
                   (click)="toggleSuspended(user)"
                 >
                   {{ suspended(user) ? '解除停權' : '停權' }}
+                </button>
+                <!-- Phones only: the row shows the essentials, this opens the sheet. -->
+                <button
+                  type="button"
+                  class="opener"
+                  aria-haspopup="dialog"
+                  [attr.aria-label]="'管理' + user.displayName"
+                  (click)="openSheet(user)"
+                >
+                  <ui-icon name="chevron-right" />
                 </button>
               </td>
             </tr>

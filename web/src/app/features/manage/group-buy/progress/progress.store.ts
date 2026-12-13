@@ -67,8 +67,6 @@ export interface SelectionSummary {
   specs: number;
   moved: number;
   left: number;
-  /** Distinct orders that get something in the preview. */
-  people: number;
 }
 
 /** The spec's quantity in one status (0 when it has none). */
@@ -165,24 +163,21 @@ export function linesToSend(
     .map((l) => ({ specId: l.specId, quantity: l.state?.quantity ?? 0 }));
 }
 
-/** The four figures of the confirm card. Counts only; amounts are never summed here. */
-export function summarise(
-  rows: readonly SpecSummaryRow[],
-  selection: Selection,
-  allocations: readonly Allocation[],
-): SelectionSummary {
+/** The figures of the confirm card that need no preview. Counts only; amounts are never summed here. */
+export function summarise(rows: readonly SpecSummaryRow[], selection: Selection): SelectionSummary {
   const lines = linesToSend(rows, selection);
-  const sent = new Set(lines.map((l) => l.specId));
   const moved = lines.reduce((sum, l) => sum + l.quantity, 0);
   // Every ticked row's goods that stay, a row set to 0 included.
   const left = rows.reduce((sum, r) => {
     const s = selection.get(r.specId);
     return s?.checked ? sum + s.max - s.quantity : sum;
   }, 0);
-  const people = new Set(
-    allocations.filter((a) => a.quantity > 0 && sent.has(a.specId)).map((a) => a.orderId),
-  ).size;
-  return { specs: lines.length, moved, left, people };
+  return { specs: lines.length, moved, left };
+}
+
+/** 影響: how many people get something in these allocations. */
+export function peopleIn(allocations: readonly Allocation[]): number {
+  return new Set(allocations.filter((a) => a.quantity > 0).map((a) => a.orderId)).size;
 }
 
 /** A spec without variants shows only the product name. */

@@ -307,10 +307,10 @@ describe('DeliverPageComponent', () => {
 
   it('lets overseas items be ticked with 海外交付 and unticks them when it goes off', async () => {
     const { el, manager, settle } = await setup();
-    expect(toggle(el).getAttribute('aria-checked')).toBe('false');
+    expect(text(toggle(el))).toBe('他在海外直接拿貨？');
     toggle(el).click();
     await settle();
-    expect(toggle(el).getAttribute('aria-checked')).toBe('true');
+    expect(text(toggle(el))).toBe('取消海外交付');
     expect(box(el, 'a-ovs').disabled).toBe(false);
     expect(box(el, 'a-ovs').checked).toBe(false);
     expect(text(el.querySelector('[data-item="a-ovs"]'))).toContain('海外交付');
@@ -336,44 +336,65 @@ describe('DeliverPageComponent', () => {
     expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
   });
 
-  it('jumps to the next person after delivering', async () => {
-    const { el, manager, toast, navigate, settle } = await setup();
+  const done = (el: HTMLElement) => el.querySelector('[data-testid="deliver-done"]');
+  const goNext = (el: HTMLElement) =>
+    el.querySelector<HTMLAnchorElement>('[data-testid="deliver-go-next"]');
+
+  it('stops after delivering, says who got what and offers the next person', async () => {
+    const { el, manager, navigate, params, settle } = await setup();
     submitButton(el).click();
     await settle();
     expect(manager.listGroupBuyOrders).toHaveBeenCalledWith(
       expect.objectContaining({ filter: OrderFilter.DELIVERABLE, query: '' }),
     );
-    expect(toast.show).toHaveBeenCalledWith('已出貨給小明');
-    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'b', 'deliver'], {
-      replaceUrl: true,
-    });
+    expect(text(done(el)?.querySelector('h2'))).toBe('已出貨給小明');
+    expect(text(done(el))).toContain('2 件已標為發送完成');
+    expect(text(goNext(el))).toBe('下一位：Mia（1 件）');
+    expect(goNext(el)?.getAttribute('href')).toBe('/manage/g/g1/orders/b/deliver');
+    expect(text(done(el))).toContain('回訂單列表');
+    expect(submitButton(el)).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    // Going on starts the page afresh for the next person.
+    params.next(convertToParamMap({ orderId: 'b' }));
+    await settle();
+    expect(done(el)).toBeNull();
+    expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給Mia');
   });
 
   it('takes the first person created later when the current order left the list', async () => {
-    const { el, manager, navigate, orders, settle } = await setup();
+    const { el, manager, orders, settle } = await setup();
     manager.listGroupBuyOrders.mockResolvedValue({
       orders: [makeOrder('z', 0, '更早'), orders['b']],
       pageInfo: { total: 2 },
     });
     submitButton(el).click();
     await settle();
-    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'b', 'deliver'], {
-      replaceUrl: true,
-    });
+    expect(goNext(el)?.getAttribute('href')).toBe('/manage/g/g1/orders/b/deliver');
   });
 
-  it('goes back to the list with a toast when nobody is left', async () => {
-    const { el, manager, toast, navigate, settle } = await setup();
+  it('says so when nobody is left', async () => {
+    const { el, manager, settle } = await setup();
     manager.listGroupBuyOrders.mockResolvedValue({ orders: [], pageInfo: { total: 0 } });
     submitButton(el).click();
     await settle();
-    expect(toast.show).toHaveBeenCalledWith('沒有其他有貨可出的人');
-    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders'], { replaceUrl: true });
+    expect(text(done(el))).toContain('沒有其他有貨可出的人');
+    expect(goNext(el)).toBeNull();
+    expect(done(el)?.querySelector('a')?.getAttribute('href')).toBe('/manage/g/g1/orders');
+  });
+
+  it('claims nothing about the others when their list cannot be read', async () => {
+    const { el, manager, settle } = await setup();
+    manager.listGroupBuyOrders.mockRejectedValue(new ConnectError('no', Code.Unavailable));
+    submitButton(el).click();
+    await settle();
+    expect(text(done(el)?.querySelector('h2'))).toBe('已出貨給小明');
+    expect(text(done(el))).not.toContain('沒有其他有貨可出的人');
+    expect(goNext(el)).toBeNull();
   });
 
   it('reads every page of the list', async () => {
     const first = Array.from({ length: 100 }, (_, i) => makeOrder(`p${i}`, i + 2));
-    const { manager, el, navigate, settle } = await setup({
+    const { manager, el, settle } = await setup({
       pages: [
         { orders: first, total: 101 },
         { orders: [makeOrder('last', 200, 'Zed')], total: 101 },
@@ -390,9 +411,7 @@ describe('DeliverPageComponent', () => {
       [0, 100],
       [100, 100],
     ]);
-    expect(navigate).toHaveBeenCalledWith(['/manage/g', 'g1', 'orders', 'p0', 'deliver'], {
-      replaceUrl: true,
-    });
+    expect(goNext(el)?.getAttribute('href')).toBe('/manage/g/g1/orders/p0/deliver');
   });
 
   it('shows the error and stays when delivering fails, and guards double clicks', async () => {
@@ -416,7 +435,14 @@ describe('DeliverPageComponent', () => {
     params.next(convertToParamMap({ orderId: 'b' }));
     await settle();
     expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給Mia');
-    expect(toggle(el).getAttribute('aria-checked')).toBe('false');
+    // Mia has nothing overseas: nothing to ask.
+    expect(toggle(el)).toBeNull();
+    params.next(convertToParamMap({ orderId: 'a' }));
+    await settle();
+    expect(text(toggle(el))).toBe('他在海外直接拿貨？');
+    expect(box(el, 'a-ovs').disabled).toBe(true);
+    params.next(convertToParamMap({ orderId: 'b' }));
+    await settle();
     expect(box(el, 'b-dom').checked).toBe(true);
     expect(text(submitButton(el))).toBe('標記這 1 件為發送完成');
   });

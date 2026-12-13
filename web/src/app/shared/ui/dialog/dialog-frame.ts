@@ -46,6 +46,9 @@ export class UiDialogCancel {
     @if (ref.sheet) {
       <div class="ui-dialog__handle" aria-hidden="true"></div>
     }
+    @if (eyebrow()) {
+      <p class="ui-dialog__eyebrow">{{ eyebrow() }}</p>
+    }
     <h3 class="ui-dialog__title" [id]="ref.titleId">{{ title() }}</h3>
     <div class="ui-dialog__body" (input)="ref.dirty.set(true)" (change)="ref.dirty.set(true)">
       <ng-content />
@@ -72,6 +75,8 @@ export class UiDialogCancel {
 export class UiDialogFrame {
   protected readonly ref = inject(UiDialogRef);
   readonly title = input.required<string>();
+  /** A small line above the title, e.g. which group buy this is about. */
+  readonly eyebrow = input('');
   /** A failed submit: shown above the buttons, the input stays. */
   readonly error = input('');
 }

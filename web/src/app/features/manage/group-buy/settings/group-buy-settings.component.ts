@@ -38,6 +38,7 @@ import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
+import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
@@ -97,6 +98,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     UiButton,
     UiChoice,
     UiField,
+    UiIcon,
     UiInput,
     UiLoadError,
     UiNotFound,
@@ -139,6 +141,10 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly loading = signal(!this.isNew);
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
+  /** The form is on screen: not loading, not failed. */
+  protected readonly ready = computed(
+    () => !this.loading() && !this.loadFailed() && !this.notFound(),
+  );
   protected readonly groupBuy = signal<GroupBuy | null>(null);
   protected readonly favorites = signal<UserRef[]>([]);
   protected readonly favoritesFailed = signal(false);

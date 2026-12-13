@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
+import { PageArrival } from '../../../../core/layout/page-arrival';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../../shared/ui/button/button';
@@ -28,7 +29,7 @@ import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { platformLabel } from '../../../groupbuy/checkout';
-import { ITEM_STATUS } from '../../../groupbuy/my-order';
+import { arrivedCount, ITEM_STATUS } from '../../../groupbuy/my-order';
 import { groupBuyIdOf } from '../progress/group-buy-id';
 import {
   defaultSelection,
@@ -52,11 +53,20 @@ import { RecordPaymentDialogComponent, type RecordPaymentData } from './record-p
 /** Orders read per page while looking for the next person; the server caps it at 100. */
 const LIST_PAGE = 100;
 
+/** What the page says after a delivery, and who comes next. */
+interface Delivered {
+  name: string;
+  pieces: number;
+  next?: { id: string; name: string; pieces: number };
+  /** The list was read and nobody else has anything to give. */
+  nobodyLeft: boolean;
+}
+
 /**
  * /manage/g/:id/orders/:orderId/deliver (canvas `Deliver`, `DeliverOverseas`):
  * hand one person their items. Items in Taiwan start ticked; 海外交付 lets
- * the manager tick items that are still overseas too. Delivering jumps to the
- * next person with something to give, or back to the list.
+ * the manager tick items that are still overseas too. After a delivery the page
+ * says so and offers the next person with something to give, or the list.
  */
 @Component({
   selector: 'app-deliver-page',
@@ -69,7 +79,7 @@ export class DeliverPageComponent {
   private readonly manager = inject(ManagerService);
   private readonly dialog = inject(UiDialog);
   private readonly toast = inject(UiToastService);
-  private readonly router = inject(Router);
+  private readonly arrival = inject(PageArrival);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly id = groupBuyIdOf(this.route);
@@ -84,6 +94,8 @@ export class DeliverPageComponent {
   protected readonly overseas = signal(false);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly submitting = signal(false);
+  /** This person is done: the page stays to say so until the manager goes on. */
+  protected readonly delivered = signal<Delivered | null>(null);
   protected readonly error = signal('');
   /** Everyone with something in Taiwan, oldest first; null until read. */
   private readonly deliverable = signal<readonly Order[] | null>(null);
@@ -135,6 +147,10 @@ export class DeliverPageComponent {
       ticked: r.checkable && this.selected().has(r.item.id),
     })),
   );
+  /** Something is not in Taiwan yet: only then is 海外交付 worth asking about. */
+  protected readonly hasOverseas = computed(() =>
+    deliverRows(this.order(), false).some((r) => !r.checkable),
+  );
   protected readonly pieces = computed(() =>
     tickedPieces(this.order(), this.selected(), this.overseas()),
   );
@@ -165,6 +181,7 @@ export class DeliverPageComponent {
     this.confirming.set('');
     this.paymentError.set('');
     this.order.set(null);
+    this.delivered.set(null);
     this.deliverable.set(null);
     this.overseas.set(false);
     this.selected.set(new Set());
@@ -296,6 +313,7 @@ export class DeliverPageComponent {
     // An empty list means "every item in Taiwan" to the server: never send it.
     const ids = selectedIds(order, this.selected(), this.overseas());
     if (ids.length === 0) return;
+    const pieces = this.pieces();
     this.error.set('');
     this.submitting.set(true);
     try {
@@ -309,26 +327,28 @@ export class DeliverPageComponent {
       this.submitting.set(false);
       return;
     }
-    this.toast.show(`已出貨給${this.name()}`);
-    // Delivered: whatever happens to the next-person lookup, stay away from this page.
-    let target: Order | undefined;
+    // Delivered: whatever happens to the next-person lookup, say so.
+    let next: Order | undefined;
+    let nobodyLeft = false;
     try {
-      target = nextOrder(await this.readDeliverable(), order);
+      next = nextOrder(await this.readDeliverable(), order);
+      nobodyLeft = !next;
     } catch {
-      target = undefined;
+      next = undefined;
     }
-    try {
-      if (target) {
-        await this.router.navigate(['/manage/g', this.id, 'orders', target.id, 'deliver'], {
-          replaceUrl: true,
-        });
-      } else {
-        this.toast.show('沒有其他有貨可出的人');
-        await this.router.navigate(['/manage/g', this.id, 'orders'], { replaceUrl: true });
-      }
-    } finally {
-      this.submitting.set(false);
-    }
+    this.submitting.set(false);
+    if (order.id !== this.orderId) return;
+    this.delivered.set({
+      name: order.user?.displayName ?? '',
+      pieces,
+      nobodyLeft,
+      next: next && {
+        id: next.id,
+        name: next.user?.displayName ?? '',
+        pieces: arrivedCount(next.items),
+      },
+    });
+    this.arrival.arrive();
   }
 
   /** Every order with something in Taiwan, all pages, oldest first. */

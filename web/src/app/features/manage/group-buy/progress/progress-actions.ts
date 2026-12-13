@@ -61,8 +61,14 @@ export function moveErrorText(err: unknown, rows: readonly SpecSummaryRow[]): st
 @Component({
   selector: 'app-allocation-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-old]': '!!note()' },
   template: `
-    <p class="head">{{ heading() }}</p>
+    <p class="head">
+      {{ heading() }}
+      @if (note()) {
+        <span class="wait" data-testid="allocation-note">{{ note() }}</span>
+      }
+    </p>
     @if (lines().length === 0) {
       <p class="none">{{ emptyText() }}</p>
     } @else {
@@ -88,6 +94,10 @@ export function moveErrorText(err: unknown, rows: readonly SpecSummaryRow[]): st
       margin: 0 0 6px;
       color: var(--text-muted);
       font-size: 13px;
+    }
+    .wait {
+      float: right;
+      color: var(--text);
     }
     .none {
       margin: 0;
@@ -131,12 +141,19 @@ export function moveErrorText(err: unknown, rows: readonly SpecSummaryRow[]): st
       font-weight: 700;
       white-space: nowrap;
     }
+    /* Dimmed with the muted color: opacity would fall below the AA contrast. */
+    :host(.is-old) :is(.name, .qty, .note) {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
   `,
 })
 export class AllocationListComponent {
   readonly allocations = input.required<readonly Allocation[]>();
   readonly failing = input(false);
   readonly emptyText = input('沒有人在這個狀態');
+  /** The rows are from before the last change: dimmed, with this beside the heading. */
+  readonly note = input('');
 
   protected readonly heading = computed(() =>
     this.failing() ? '會標記失敗的（從最晚下單的開始）' : '會分給誰（依下單時間先後）',

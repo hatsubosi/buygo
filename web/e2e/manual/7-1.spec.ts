@@ -632,7 +632,7 @@ test('the canvases without a route of their own', async ({ browser, baseURL }) =
       'deliver-overseas',
       'organizer1',
       () => `/manage/g/${ids.g}/orders/${ids.order}/deliver`,
-      (p) => p.getByRole('switch', { name: '海外交付' }).click(),
+      (p) => p.getByRole('button', { name: '他在海外直接拿貨？' }).click(),
     ],
     // user2 has reported the whole amount, which nobody has confirmed yet.
     ['pay-again', 'user2', () => `/g/${ids.g}/order/pay`],

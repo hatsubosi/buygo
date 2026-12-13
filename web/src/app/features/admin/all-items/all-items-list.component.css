@@ -66,6 +66,11 @@
   text-align: right;
 }
 
+.enter {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
 .foot {
   display: flex;
   align-items: center;
@@ -91,6 +96,32 @@
   .card {
     overflow-x: auto;
     border: 1px solid var(--line);
+  }
+
+  /* Fixed shares: 所有團購 and 所有活動 keep their columns in the same places. */
+  .table {
+    table-layout: fixed;
+    min-width: 720px;
+  }
+
+  .table th:nth-child(2) {
+    width: 104px;
+  }
+
+  .table th:nth-child(3) {
+    width: 22%;
+  }
+
+  .table th:nth-child(4) {
+    width: 72px;
+  }
+
+  .table th:nth-child(5) {
+    width: 112px;
+  }
+
+  .table th:nth-child(6) {
+    width: 128px;
   }
 
   .table th:first-child,

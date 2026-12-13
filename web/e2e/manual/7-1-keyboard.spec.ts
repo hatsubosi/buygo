@@ -253,9 +253,12 @@ test('flow 3 by keyboard', async ({ page, baseURL }) => {
   await expect(page.getByTestId('deliver-title')).toHaveText('交給user3');
   await kb.focusNow('進入出貨');
   await kb.press(page.getByTestId('deliver-submit'), '標記發送完成');
+  await kb.focusNow('出貨完成');
+  await kb.press(page.getByRole('link', { name: /^下一位：user4/ }), '下一位');
   await expect(page.getByTestId('deliver-title')).toHaveText('交給user4');
   await kb.focusNow('換到下一位');
   await kb.press(page.getByTestId('deliver-submit'), '標記發送完成（下一位）');
+  await kb.press(page.getByRole('link', { name: '回訂單列表' }), '回訂單列表');
   await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/orders$`));
 });
 

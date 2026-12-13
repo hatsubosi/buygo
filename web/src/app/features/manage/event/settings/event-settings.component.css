@@ -14,6 +14,7 @@
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   min-height: 44px;
   color: var(--text-muted);
   text-decoration: none;
@@ -65,6 +66,11 @@ h1 {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
+}
+.cover__label {
+  flex-basis: 100%;
+  margin-bottom: -6px;
 }
 .cover__img {
   flex: none;
@@ -86,6 +92,7 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  flex: 1 1 0;
 }
 .favs {
   margin: 0;
@@ -171,8 +178,9 @@ h1 {
 }
 .items .tick,
 .items .taken {
+  height: 48px;
   text-align: center;
-  vertical-align: middle;
+  line-height: 48px;
 }
 .items .tick__hit {
   display: inline-grid;
@@ -185,12 +193,10 @@ h1 {
   height: 22px;
   accent-color: var(--accent);
 }
-.items .acts {
-  vertical-align: middle;
-}
 .items .acts .hint {
   display: block;
   font-size: 12px;
+  white-space: nowrap;
 }
 .level {
   display: flex;
@@ -266,7 +272,9 @@ h1 {
   }
   .items .tick,
   .items .taken {
+    height: auto;
     text-align: left;
+    line-height: inherit;
   }
   .items .acts {
     display: flex;

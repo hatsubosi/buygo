@@ -1,7 +1,34 @@
 <div class="page">
   @if (isNew) {
-    <a class="back" routerLink="/manage">我經營的</a>
-    <h1>開新活動</h1>
+    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
+  }
+  @if (ready() && managersFailed()) {
+    <ui-alert>活動已建立，管理員沒有加入成功</ui-alert>
+  }
+  @if (isNew || ready()) {
+    <div class="save-bar">
+      @if (isNew) {
+        <h1>開新活動</h1>
+      } @else {
+        <h2>活動設定</h2>
+      }
+      @if (ready()) {
+        <div class="save-bar__act" uiBottomBar>
+          @if (saveError()) {
+            <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
+          }
+          <button
+            uiButton="primary"
+            type="button"
+            [submitting]="saving()"
+            [disabled]="uploadingCover()"
+            (click)="save()"
+          >
+            {{ isNew ? '建立活動' : '儲存' }}
+          </button>
+        </div>
+      }
+    </div>
   }
 
   @if (loading()) {
@@ -11,27 +38,6 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else {
-    @if (managersFailed()) {
-      <ui-alert>活動已建立，管理員沒有加入成功</ui-alert>
-    }
-    <div class="save-bar">
-      <h2>活動設定</h2>
-      <div class="save-bar__act" uiBottomBar>
-        @if (saveError()) {
-          <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
-        }
-        <button
-          uiButton="primary"
-          type="button"
-          [submitting]="saving()"
-          [disabled]="uploadingCover()"
-          (click)="save()"
-        >
-          {{ isNew ? '建立活動' : '儲存' }}
-        </button>
-      </div>
-    </div>
-
     <form class="stack" (ngSubmit)="save()" [formGroup]="form" novalidate>
       <div class="grid">
         <section class="card" aria-labelledby="basic-title">
@@ -47,7 +53,8 @@
               [maxlength]="limits.description"
             ></textarea>
           </ui-field>
-          <div class="cover">
+          <div class="cover" role="group" aria-labelledby="cover-label">
+            <span id="cover-label" class="ui-field__name cover__label">封面圖（選填）</span>
             @if (coverUrl()) {
               <img class="cover__img" [src]="coverUrl()" alt="封面圖" />
             } @else {
@@ -388,10 +395,11 @@
                 封存這個活動
               </button>
               <p class="hint">
-                @if (ev.registrationCount > 0) {
-                  已有 {{ ev.registrationCount }} 筆報名，所以不能刪除，只能封存。
-                }
-                封存後成員看不到這個活動，也不能報名。
+                {{
+                  ev.registrationCount > 0
+                    ? '已有 ' + ev.registrationCount + ' 筆報名，所以不能刪除，只能封存。'
+                    : ''
+                }}封存後成員看不到這個活動，也不能報名。
               </p>
             </div>
           } @else {
