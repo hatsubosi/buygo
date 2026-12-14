@@ -29,7 +29,10 @@ func TestMigrations_BaselineDownIsRefused(t *testing.T) {
 	assert.Equal(t, before, publicTables(t, db))
 	pending, err := p.HasPending(ctx)
 	require.NoError(t, err)
-	assert.False(t, pending, "still recorded as applied")
+	assert.True(t, pending, "the migrations after the baseline were taken back")
+	version, err := p.GetDBVersion(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, int64(13), version, "the baseline is still recorded as applied")
 }
 
 // TestMigrations_OldDatabaseFails: a database built from the files the

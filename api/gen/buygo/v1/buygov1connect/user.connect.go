@@ -37,6 +37,11 @@ const (
 	UserServiceGetMeProcedure = "/buygo.v1.UserService/GetMe"
 	// UserServiceUpdateMeProcedure is the fully-qualified name of the UserService's UpdateMe RPC.
 	UserServiceUpdateMeProcedure = "/buygo.v1.UserService/UpdateMe"
+	// UserServiceGetMyDeletionBlockersProcedure is the fully-qualified name of the UserService's
+	// GetMyDeletionBlockers RPC.
+	UserServiceGetMyDeletionBlockersProcedure = "/buygo.v1.UserService/GetMyDeletionBlockers"
+	// UserServiceDeleteMeProcedure is the fully-qualified name of the UserService's DeleteMe RPC.
+	UserServiceDeleteMeProcedure = "/buygo.v1.UserService/DeleteMe"
 	// UserServiceUnlinkIdentityProcedure is the fully-qualified name of the UserService's
 	// UnlinkIdentity RPC.
 	UserServiceUnlinkIdentityProcedure = "/buygo.v1.UserService/UnlinkIdentity"
@@ -101,6 +106,16 @@ type UserServiceClient interface {
 	// UpdateMe changes the caller's display name and default contact.
 	// Access: Authenticated
 	UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error)
+	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
+	// Empty means DeleteMe would go through.
+	// Access: Authenticated
+	GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error)
+	// DeleteMe deletes the caller for good, without a grace period. Their personal data, login
+	// methods, sessions and access tokens are removed; their orders, registrations, group buys and
+	// events stay, under a user without a name. FailedPrecondition with reason DELETION_BLOCKED
+	// while GetMyDeletionBlockers lists anything. Not callable with an access token.
+	// Access: Authenticated
+	DeleteMe(context.Context, *connect.Request[v1.DeleteMeRequest]) (*connect.Response[v1.DeleteMeResponse], error)
 	// UnlinkIdentity removes one login method. The last one cannot be removed.
 	// Not callable with an access token.
 	// Access: Authenticated
@@ -193,6 +208,18 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+UserServiceUpdateMeProcedure,
 			connect.WithSchema(userServiceMethods.ByName("UpdateMe")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyDeletionBlockers: connect.NewClient[v1.GetMyDeletionBlockersRequest, v1.GetMyDeletionBlockersResponse](
+			httpClient,
+			baseURL+UserServiceGetMyDeletionBlockersProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetMyDeletionBlockers")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMe: connect.NewClient[v1.DeleteMeRequest, v1.DeleteMeResponse](
+			httpClient,
+			baseURL+UserServiceDeleteMeProcedure,
+			connect.WithSchema(userServiceMethods.ByName("DeleteMe")),
 			connect.WithClientOptions(opts...),
 		),
 		unlinkIdentity: connect.NewClient[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse](
@@ -316,6 +343,8 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 type userServiceClient struct {
 	getMe                 *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
 	updateMe              *connect.Client[v1.UpdateMeRequest, v1.UpdateMeResponse]
+	getMyDeletionBlockers *connect.Client[v1.GetMyDeletionBlockersRequest, v1.GetMyDeletionBlockersResponse]
+	deleteMe              *connect.Client[v1.DeleteMeRequest, v1.DeleteMeResponse]
 	unlinkIdentity        *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
 	createAccessToken     *connect.Client[v1.CreateAccessTokenRequest, v1.CreateAccessTokenResponse]
 	listAccessTokens      *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
@@ -345,6 +374,16 @@ func (c *userServiceClient) GetMe(ctx context.Context, req *connect.Request[v1.G
 // UpdateMe calls buygo.v1.UserService.UpdateMe.
 func (c *userServiceClient) UpdateMe(ctx context.Context, req *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {
 	return c.updateMe.CallUnary(ctx, req)
+}
+
+// GetMyDeletionBlockers calls buygo.v1.UserService.GetMyDeletionBlockers.
+func (c *userServiceClient) GetMyDeletionBlockers(ctx context.Context, req *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error) {
+	return c.getMyDeletionBlockers.CallUnary(ctx, req)
+}
+
+// DeleteMe calls buygo.v1.UserService.DeleteMe.
+func (c *userServiceClient) DeleteMe(ctx context.Context, req *connect.Request[v1.DeleteMeRequest]) (*connect.Response[v1.DeleteMeResponse], error) {
+	return c.deleteMe.CallUnary(ctx, req)
 }
 
 // UnlinkIdentity calls buygo.v1.UserService.UnlinkIdentity.
@@ -450,6 +489,16 @@ type UserServiceHandler interface {
 	// UpdateMe changes the caller's display name and default contact.
 	// Access: Authenticated
 	UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error)
+	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
+	// Empty means DeleteMe would go through.
+	// Access: Authenticated
+	GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error)
+	// DeleteMe deletes the caller for good, without a grace period. Their personal data, login
+	// methods, sessions and access tokens are removed; their orders, registrations, group buys and
+	// events stay, under a user without a name. FailedPrecondition with reason DELETION_BLOCKED
+	// while GetMyDeletionBlockers lists anything. Not callable with an access token.
+	// Access: Authenticated
+	DeleteMe(context.Context, *connect.Request[v1.DeleteMeRequest]) (*connect.Response[v1.DeleteMeResponse], error)
 	// UnlinkIdentity removes one login method. The last one cannot be removed.
 	// Not callable with an access token.
 	// Access: Authenticated
@@ -538,6 +587,18 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		UserServiceUpdateMeProcedure,
 		svc.UpdateMe,
 		connect.WithSchema(userServiceMethods.ByName("UpdateMe")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceGetMyDeletionBlockersHandler := connect.NewUnaryHandler(
+		UserServiceGetMyDeletionBlockersProcedure,
+		svc.GetMyDeletionBlockers,
+		connect.WithSchema(userServiceMethods.ByName("GetMyDeletionBlockers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceDeleteMeHandler := connect.NewUnaryHandler(
+		UserServiceDeleteMeProcedure,
+		svc.DeleteMe,
+		connect.WithSchema(userServiceMethods.ByName("DeleteMe")),
 		connect.WithHandlerOptions(opts...),
 	)
 	userServiceUnlinkIdentityHandler := connect.NewUnaryHandler(
@@ -660,6 +721,10 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceGetMeHandler.ServeHTTP(w, r)
 		case UserServiceUpdateMeProcedure:
 			userServiceUpdateMeHandler.ServeHTTP(w, r)
+		case UserServiceGetMyDeletionBlockersProcedure:
+			userServiceGetMyDeletionBlockersHandler.ServeHTTP(w, r)
+		case UserServiceDeleteMeProcedure:
+			userServiceDeleteMeHandler.ServeHTTP(w, r)
 		case UserServiceUnlinkIdentityProcedure:
 			userServiceUnlinkIdentityHandler.ServeHTTP(w, r)
 		case UserServiceCreateAccessTokenProcedure:
@@ -713,6 +778,14 @@ func (UnimplementedUserServiceHandler) GetMe(context.Context, *connect.Request[v
 
 func (UnimplementedUserServiceHandler) UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.UpdateMe is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.GetMyDeletionBlockers is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) DeleteMe(context.Context, *connect.Request[v1.DeleteMeRequest]) (*connect.Response[v1.DeleteMeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.DeleteMe is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) UnlinkIdentity(context.Context, *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {

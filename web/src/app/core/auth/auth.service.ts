@@ -93,11 +93,29 @@ export class AuthService {
       this.toast.error('登出失敗，請再試一次');
       return;
     }
+    await this.leave('已登出');
+  }
+
+  /**
+   * After the user deleted themselves. The server has ended every session
+   * already; logging out here only drops the dead cookie, so a failure does
+   * not matter.
+   */
+  async leaveDeleted(): Promise<void> {
+    try {
+      await fetch(LOGOUT_URL, { method: 'POST', credentials: 'include' });
+    } catch {
+      // The cookie signs nobody in any more.
+    }
+    await this.leave('已刪除你的資料');
+  }
+
+  private async leave(message: string): Promise<void> {
     this.clear();
     this.cart.clear();
     this.draft.clear();
     await this.router.navigateByUrl('/');
-    this.toast.show('已登出');
+    this.toast.show(message);
   }
 
   /**

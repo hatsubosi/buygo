@@ -183,6 +183,9 @@ func (s *EventService) SaveMyRegistration(ctx context.Context, in SaveMyRegistra
 			}
 			return false, ErrNotFound
 		}
+		if r.User.Deleted() {
+			return false, ErrUnauthorized
+		}
 		if !isNew && !ev.AllowModification {
 			return false, domainerr.WithReason(ErrFailedPrecondition, domainerr.ReasonNotModifiable, "這個活動不開放修改報名")
 		}

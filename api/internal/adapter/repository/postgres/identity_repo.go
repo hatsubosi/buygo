@@ -30,9 +30,34 @@ func NewIdentityRepository(db *gorm.DB) *IdentityRepository {
 
 var _ user.IdentityRepository = (*IdentityRepository)(nil)
 
+// lockLiveUser holds the user's row against a concurrent deletion until the
+// transaction ends, so that what it writes about them cannot outlive them
+// (AU-19); domainerr.ErrNotFound if there is no such user, or no longer.
+func lockLiveUser(tx *gorm.DB, userID string) error {
+	var locked []string
+	if err := tx.Raw(`SELECT id FROM users WHERE id = ? AND deleted_at IS NULL FOR KEY SHARE`, userID).Scan(&locked).Error; err != nil {
+		return err
+	}
+	if len(locked) == 0 {
+		return domainerr.ErrNotFound
+	}
+	return nil
+}
+
+// createForLiveUser inserts row, which belongs to the user;
+// domainerr.ErrNotFound as lockLiveUser.
+func createForLiveUser(ctx context.Context, db *gorm.DB, userID string, row any) error {
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockLiveUser(tx, userID); err != nil {
+			return err
+		}
+		return tx.Create(row).Error
+	})
+}
+
 // Create stores the identity as given: the caller supplies ID and CreatedAt.
 func (r *IdentityRepository) Create(ctx context.Context, i *user.Identity) error {
-	err := r.db.WithContext(ctx).Create(model.FromDomainIdentity(i)).Error
+	err := createForLiveUser(ctx, r.db, i.UserID, model.FromDomainIdentity(i))
 	if isUniqueViolation(err) {
 		return user.ErrIdentityExists
 	}

@@ -1,0 +1,71 @@
+<div class="page">
+  <a class="back" routerLink="/me"><ui-icon name="chevron-left" />個人</a>
+  <header class="head"><h1>刪除我的資料</h1></header>
+
+  <section class="card" aria-labelledby="what-title">
+    <h2 id="what-title">刪除之後</h2>
+    <ul>
+      <li>
+        會清掉名稱、頭像、email、登入方式、預設的聯絡方式，以及你所有訂單與報名裡的聯絡方式、收件資料、超商門市、備註與帳號後五碼。
+      </li>
+      <li>
+        訂單與報名的內容、金額和付款紀錄會留給主辦人對帳，名稱顯示為「已刪除的使用者」。主辦人之後聯絡不到你。
+      </li>
+      @if (me()?.managesAnything) {
+        <li>
+          你不再是任何團購或活動的管理員，存取權杖立刻失效，常用管理員名單也會清掉。你開過的團購與活動會留著，主辦人聯絡方式與轉帳說明會清掉。
+        </li>
+      }
+      <li>刪除後立刻生效，無法復原。再用同一個方式登入，會是全新的使用者，拿不回舊資料。</li>
+    </ul>
+  </section>
+
+  @if (blockers(); as list) {
+    @if (list.length > 0) {
+      <section class="card" aria-labelledby="blocked-title">
+        <h2 id="blocked-title">現在還不能刪除</h2>
+        @for (b of list; track $index) {
+          <div class="blocker">
+            <span class="blocker-text">
+              @if (b.title) {
+                <span class="strong">{{ b.title }}</span>
+              }
+              <span class="small">{{ b.reason }}</span>
+            </span>
+            @if (b.link) {
+              <a uiButton="secondary" [routerLink]="b.link" [attr.aria-label]="'查看' + b.title">
+                查看
+              </a>
+            }
+          </div>
+        }
+        <p class="muted small">
+          這些都處理好之後再回來刪除。主辦人一直沒有處理的話，可以請我們幫忙。
+        </p>
+        <app-contact-link />
+      </section>
+    } @else {
+      <form class="card" (ngSubmit)="submit()" [formGroup]="form" novalidate>
+        <ui-field [label]="'輸入你的名稱「' + (me()?.displayName ?? '') + '」確認刪除'">
+          <input uiInput formControlName="name" autocomplete="off" maxlength="50" />
+        </ui-field>
+        @if (error()) {
+          <p class="field-error" role="alert">{{ error() }}</p>
+        }
+        <button
+          uiButton="danger"
+          size="page"
+          type="submit"
+          [disabled]="!matches()"
+          [submitting]="deleting()"
+        >
+          永久刪除
+        </button>
+      </form>
+    }
+  } @else if (loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="load()" />
+  } @else {
+    <ui-skeleton [rows]="2" />
+  }
+</div>

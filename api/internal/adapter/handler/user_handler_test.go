@@ -348,3 +348,44 @@ func TestUserHandler_HomeRPCs(t *testing.T) {
 	assert.Equal(t, "東京代購", td.Title)
 	assert.Equal(t, int64(25), td.Amount)
 }
+
+func TestDeleteMe(t *testing.T) {
+	_, db := newUserHandler(t)
+	users := postgres.NewUserRepository(db)
+	tokens := postgres.NewAccessTokenRepository(db)
+	clk := clock.New(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	svc := service.NewUserService(users, postgres.NewIdentityRepository(db), tokens, postgres.NewManagementRepository(db),
+		postgres.NewUserAdminRepository(db), service.NewSessionService(users, postgres.NewSessionRepository(db), tokens, clk.Now), clk.Now)
+	h := NewUserHandler(svc, WithAccounts(service.NewAccountService(postgres.NewAccountRepository(db), clk.Now)))
+	org := fixtures.User(t, db, "deleting", user.RoleOrganizer)
+	ctx := fixtures.AuthContext(org)
+	evID := fixtures.Event(t, db, "own", org.ID)
+
+	list, err := h.GetMyDeletionBlockers(ctx, connect.NewRequest(&v1.GetMyDeletionBlockersRequest{}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.Blockers, 1)
+	assert.Equal(t, v1.DeletionBlockerKind_DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED, list.Msg.Blockers[0].Kind)
+	assert.Equal(t, evID, list.Msg.Blockers[0].EventId)
+	assert.Empty(t, list.Msg.Blockers[0].GroupBuyId)
+	assert.NotEmpty(t, list.Msg.Blockers[0].Title)
+
+	_, err = h.DeleteMe(ctx, connect.NewRequest(&v1.DeleteMeRequest{ConfirmDisplayName: org.DisplayName}))
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	var ce *connect.Error
+	require.ErrorAs(t, err, &ce)
+	require.Len(t, ce.Details(), 1)
+	detail, err := ce.Details()[0].Value()
+	require.NoError(t, err)
+	assert.Equal(t, "DELETION_BLOCKED", detail.(*v1.ErrorDetail).Reason)
+
+	require.NoError(t, db.Exec(`DELETE FROM events`).Error)
+	_, err = h.DeleteMe(ctx, connect.NewRequest(&v1.DeleteMeRequest{ConfirmDisplayName: "x"}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.DeleteMe(ctx, connect.NewRequest(&v1.DeleteMeRequest{ConfirmDisplayName: org.DisplayName}))
+	require.NoError(t, err)
+	_, err = h.GetMyDeletionBlockers(ctx, connect.NewRequest(&v1.GetMyDeletionBlockersRequest{}))
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	_, err = NewUserHandler(svc).DeleteMe(ctx, connect.NewRequest(&v1.DeleteMeRequest{}))
+	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
+}

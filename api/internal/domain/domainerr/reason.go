@@ -18,6 +18,7 @@ const (
 	ReasonNoticeRequired      = "NOTICE_REQUIRED"       // ErrInvalidArgument
 	ReasonPickupRequired      = "PICKUP_REQUIRED"       // ErrInvalidArgument
 	ReasonInviteUnusable      = "INVITE_UNUSABLE"       // ErrFailedPrecondition
+	ReasonDeletionBlocked     = "DELETION_BLOCKED"      // ErrFailedPrecondition
 	ReasonConflict            = "CONFLICT"              // ErrAborted
 )
 

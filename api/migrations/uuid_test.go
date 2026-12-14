@@ -40,7 +40,7 @@ func TestMigrations_UserTables(t *testing.T) {
 	db := pgtest.New(t)
 
 	want := map[string][]string{
-		"users":           {"id", "display_name", "avatar_url", "email", "role", "suspended_at", "default_contact_platform", "default_contact_handle", "created_at"},
+		"users":           {"id", "display_name", "avatar_url", "email", "role", "suspended_at", "default_contact_platform", "default_contact_handle", "created_at", "deleted_at"},
 		"user_identities": {"id", "user_id", "provider", "subject", "created_at"},
 		"sessions":        {"id", "token_hash", "user_id", "created_at", "last_seen_at", "expires_at"},
 		"access_tokens":   {"id", "user_id", "name", "token_hash", "expires_at", "revoked_at", "last_used_at", "created_at"},

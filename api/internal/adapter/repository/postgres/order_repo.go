@@ -395,6 +395,9 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 		case row != nil:
 			return conflict()
 		}
+		if isNew && o.User.Deleted() {
+			return domainerr.ErrNotFound // deleted while the insert waited for their row
+		}
 
 		w, err := change(orderTx{tx: tx}, gb, specs, o, isNew)
 		if err != nil {
@@ -522,7 +525,7 @@ func (o orderTx) UsedQuantity(specID string) (int, error) {
 
 func (o orderTx) User(id string) (*user.User, error) {
 	var models []*model.User
-	if err := o.tx.Where("id = ?", id).Limit(1).Find(&models).Error; err != nil {
+	if err := o.tx.Where("id = ? AND deleted_at IS NULL", id).Limit(1).Find(&models).Error; err != nil {
 		return nil, err
 	}
 	if len(models) == 0 {

@@ -16,6 +16,7 @@ type User struct {
 	DefaultContactPlatform *string
 	DefaultContactHandle   *string
 	CreatedAt              time.Time
+	DeletedAt              *time.Time
 }
 
 func (u *User) ToDomain() *user.User {
@@ -29,6 +30,7 @@ func (u *User) ToDomain() *user.User {
 		DefaultContactPlatform: fromNullable(u.DefaultContactPlatform),
 		DefaultContactHandle:   fromNullable(u.DefaultContactHandle),
 		CreatedAt:              u.CreatedAt,
+		DeletedAt:              u.DeletedAt,
 	}
 }
 
@@ -43,6 +45,7 @@ func FromDomainUser(u *user.User) *User {
 		DefaultContactPlatform: nullable(u.DefaultContactPlatform),
 		DefaultContactHandle:   nullable(u.DefaultContactHandle),
 		CreatedAt:              u.CreatedAt,
+		DeletedAt:              u.DeletedAt,
 	}
 }
 

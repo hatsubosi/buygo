@@ -7,6 +7,7 @@ import {
   type AcceptManagerInviteResponse,
   type AccessToken,
   type CreateAccessTokenResponse,
+  type DeletionBlocker,
   type GetManagerInviteResponse,
   type LoginProvider,
   UserService,
@@ -75,5 +76,15 @@ export class AccountService {
   /** Makes me a manager of what the invite is for; a used or revoked invite is FailedPrecondition or NotFound. */
   acceptManagerInvite(token: string): Promise<AcceptManagerInviteResponse> {
     return this.client.acceptManagerInvite({ token });
+  }
+
+  /** What keeps me from deleting myself (AU-16, AU-17); empty when nothing does. */
+  async getMyDeletionBlockers(): Promise<DeletionBlocker[]> {
+    return (await this.client.getMyDeletionBlockers({})).blockers;
+  }
+
+  /** Deletes me for good; the caller then ends the session with AuthService.leaveDeleted. */
+  async deleteMe(confirmDisplayName: string): Promise<void> {
+    await this.client.deleteMe({ confirmDisplayName });
   }
 }

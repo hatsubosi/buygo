@@ -155,6 +155,9 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 			}, nil
 		},
 		func(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error) {
+			if o.User.Deleted() {
+				return nil, ErrUnauthorized
+			}
 			if err := checkNewOrderHasItems(isNew, wants); err != nil {
 				return nil, err
 			}
@@ -336,6 +339,9 @@ func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupI
 	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error {
 		if o.UserID != c.id {
 			return ErrNotFound
+		}
+		if o.User.Deleted() {
+			return ErrUnauthorized
 		}
 		if gb.Status == groupbuy.GroupBuyStatusArchived {
 			return failed("團購已封存，不能再改取貨方式")

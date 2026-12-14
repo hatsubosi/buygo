@@ -28,6 +28,9 @@ func NewGroupBuyRepository(db *gorm.DB) *GroupBuyRepository {
 // Create stores the group buy, its pickup options and its managers.
 func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockLiveUser(tx, gb.CreatorID); err != nil {
+			return err
+		}
 		m := model.FromDomainGroupBuy(gb)
 		if err := tx.Omit("Creator", "Managers", "Products").Create(m).Error; err != nil {
 			return err

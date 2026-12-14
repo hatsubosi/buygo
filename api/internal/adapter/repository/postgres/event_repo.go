@@ -137,6 +137,9 @@ func insertEventChildren(tx *gorm.DB, ev *event.Event) error {
 
 func (r *EventRepository) Create(ctx context.Context, ev *event.Event) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockLiveUser(tx, ev.CreatorID); err != nil {
+			return err
+		}
 		if err := tx.Omit("Creator", "Managers", "Items", "Discounts").Create(model.FromDomainEvent(ev)).Error; err != nil {
 			return err
 		}

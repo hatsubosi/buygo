@@ -95,6 +95,9 @@ func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHas
 		if already {
 			return nil
 		}
+		if err := lockLiveUser(tx, userID); err != nil {
+			return err
+		}
 		if err := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, ownerID, userID).Error; err != nil {
 			return err
 		}
@@ -179,15 +182,19 @@ func (r *ManagementRepository) ListFavoriteManagers(ctx context.Context, ownerID
 }
 
 // AddFavoriteManager is A-1d. The owner's users row is locked first so two
-// requests of the same owner queue and the cap of 50 holds.
+// requests of the same owner queue and the cap of 50 holds. NO KEY, so that
+// two owners adding each other do not wait on each other.
 func (r *ManagementRepository) AddFavoriteManager(ctx context.Context, ownerID, userID string, now time.Time) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var locked []string
-		if err := tx.Raw(`SELECT id FROM users WHERE id = ? FOR UPDATE`, ownerID).Scan(&locked).Error; err != nil {
+		if err := tx.Raw(`SELECT id FROM users WHERE id = ? AND deleted_at IS NULL FOR NO KEY UPDATE`, ownerID).Scan(&locked).Error; err != nil {
 			return err
 		}
 		if len(locked) == 0 {
 			return domainerr.ErrNotFound
+		}
+		if err := lockLiveUser(tx, userID); err != nil {
+			return err
 		}
 		manages, err := managesSomethingOf(tx, ownerID, userID)
 		if err != nil {

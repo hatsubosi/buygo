@@ -192,6 +192,25 @@ describe('AuthService', () => {
     });
   });
 
+  it('leaveDeleted forgets the user and goes home even when dropping the cookie fails', async () => {
+    getMe.mockResolvedValue({ me: me() });
+    const { auth, router } = setup();
+    await auth.init();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+
+    await auth.leaveDeleted();
+
+    expect(fetchMock).toHaveBeenCalledWith('/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+    });
+    expect(auth.user()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith('/');
+    expect(toast.show).toHaveBeenCalledWith('已刪除你的資料');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   describe('handleUnauthenticated', () => {
     it('an expired login: forgets the user, goes to /login with the way back, says so once', async () => {
       getMe.mockResolvedValue({ me: me() });

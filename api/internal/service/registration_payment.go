@@ -115,6 +115,9 @@ func (s *EventService) writeMyRegistrationPayment(ctx context.Context, registrat
 		if r.UserID != c.id {
 			return nil, ErrNotFound
 		}
+		if r.User.Deleted() {
+			return nil, ErrUnauthorized
+		}
 		return change(ev, r)
 	})
 }

@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -123,6 +124,13 @@ func deleteManager(tx *gorm.DB, k ownerKind, ownerID, userID string) error {
 // list (read FOR SHARE, so a concurrent removal waits), else ErrNotFound
 // and nobody is added; the creator is skipped; existing managers stay.
 func insertFavoritesAsManagers(tx *gorm.DB, k ownerKind, ownerID, creatorID, listOwnerID string, userIDs []string) error {
+	// Before the favourite rows: a deletion takes the user's row first too, so
+	// the two cannot wait on each other.
+	for _, id := range userIDs {
+		if err := lockLiveUser(tx, id); err != nil {
+			return err
+		}
+	}
 	var listed []string
 	if err := tx.Raw(`SELECT user_id FROM favorite_managers WHERE owner_id = ? AND user_id IN ? FOR SHARE`, listOwnerID, userIDs).Scan(&listed).Error; err != nil {
 		return err
@@ -146,21 +154,23 @@ func insertFavoritesAsManagers(tx *gorm.DB, k ownerKind, ownerID, creatorID, lis
 }
 
 // transferCreator makes newCreatorID the creator (ErrNotFound if no such
-// user), the old creator a manager, and newCreatorID no longer a manager.
+// user), the old creator a manager unless deleted, and newCreatorID no longer a manager.
 func transferCreator(tx *gorm.DB, k ownerKind, ownerID, oldCreatorID, newCreatorID string, now time.Time) error {
-	var exists bool
-	if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)`, newCreatorID).Scan(&exists).Error; err != nil {
+	if err := lockLiveUser(tx, newCreatorID); err != nil {
 		return err
-	}
-	if !exists {
-		return domainerr.ErrNotFound
 	}
 	if err := tx.Exec(`UPDATE `+k.table+` SET creator_id = ?, updated_at = ? WHERE id = ?`, newCreatorID, now, ownerID).Error; err != nil {
 		return err
 	}
-	if err := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?)
-		ON CONFLICT DO NOTHING`, ownerID, oldCreatorID).Error; err != nil {
+	switch err := lockLiveUser(tx, oldCreatorID); {
+	case errors.Is(err, domainerr.ErrNotFound): // deleted themselves (AU-18)
+	case err != nil:
 		return err
+	default:
+		if err := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?)
+			ON CONFLICT DO NOTHING`, ownerID, oldCreatorID).Error; err != nil {
+			return err
+		}
 	}
 	return tx.Exec(`DELETE FROM `+k.managersTable+` WHERE `+k.inviteColumn+` = ? AND user_id = ?`, ownerID, newCreatorID).Error
 }

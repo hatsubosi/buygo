@@ -146,6 +146,7 @@ func main() {
 		handler.WithDefaultTimeZone(defaultTimeZone),
 		handler.WithContactURL(contactURL),
 		handler.WithHome(service.NewHomeService(groupBuySvc, eventSvc), imageBase),
+		handler.WithAccounts(service.NewAccountService(postgres.NewAccountRepository(database), time.Now)),
 		handler.WithAnnouncements(service.NewAnnouncementService(postgres.NewAnnouncementRepository(database), time.Now)))
 	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc, imageBase)
 	eventHandler := handler.NewEventHandler(eventSvc, imageBase)

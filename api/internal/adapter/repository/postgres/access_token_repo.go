@@ -25,7 +25,7 @@ var _ user.AccessTokenRepository = (*AccessTokenRepository)(nil)
 
 // Create stores the token as given: the caller supplies ID and CreatedAt.
 func (r *AccessTokenRepository) Create(ctx context.Context, t *user.AccessToken) error {
-	return r.db.WithContext(ctx).Create(model.FromDomainAccessToken(t)).Error
+	return createForLiveUser(ctx, r.db, t.UserID, model.FromDomainAccessToken(t))
 }
 
 func (r *AccessTokenRepository) GetByTokenHash(ctx context.Context, hash []byte) (*user.AccessToken, error) {

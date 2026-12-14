@@ -80,10 +80,10 @@ describe('ProfileComponent', () => {
 
   it('offers 我經營的 and 存取權杖 only when manages_anything is true', async () => {
     const plain = await setup(me());
-    expect(linkLabels(plain.el)).toEqual(['我的訂單']);
+    expect(linkLabels(plain.el)).toEqual(['我的訂單', '刪除我的資料']);
     TestBed.resetTestingModule();
     const manager = await setup(me({ managesAnything: true }));
-    expect(linkLabels(manager.el)).toEqual(['我的訂單', '我經營的', '存取權杖']);
+    expect(linkLabels(manager.el)).toEqual(['我的訂單', '我經營的', '存取權杖', '刪除我的資料']);
   });
 
   it('cannot unlink the only login method, but can link the others', async () => {

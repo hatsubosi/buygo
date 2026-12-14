@@ -206,6 +206,14 @@ export const routes: Routes = [
         data: { bottomNav: false },
       },
       {
+        path: 'me/delete',
+        title: '刪除我的資料',
+        loadComponent: () =>
+          import('./features/profile/delete/delete-me.component').then((m) => m.DeleteMeComponent),
+        canActivate: [authGuard],
+        data: { bottomNav: false },
+      },
+      {
         path: 'privacy',
         title: '隱私權政策',
         loadComponent: () =>

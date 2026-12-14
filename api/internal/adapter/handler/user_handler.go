@@ -26,6 +26,7 @@ type UserHandler struct {
 	contactURL  string
 
 	announcements *service.AnnouncementService
+	accounts      *service.AccountService
 }
 
 // UserHandlerOption configures a UserHandler.
@@ -42,6 +43,12 @@ func WithHome(home *service.HomeService, images image.PublicBase) UserHandlerOpt
 // it they answer Unimplemented.
 func WithAnnouncements(announcements *service.AnnouncementService) UserHandlerOption {
 	return func(h *UserHandler) { h.announcements = announcements }
+}
+
+// WithAccounts serves GetMyDeletionBlockers and DeleteMe from accounts.
+// Without it they answer Unimplemented.
+func WithAccounts(accounts *service.AccountService) UserHandlerOption {
+	return func(h *UserHandler) { h.accounts = accounts }
 }
 
 // WithDefaultTimeZone sets the zone GetMe reports as the deployment's default
@@ -453,4 +460,33 @@ func (h *UserHandler) GetMyTodos(ctx context.Context, _ *connect.Request[v1.GetM
 		out = append(out, &v1.Todo{Kind: kind, GroupBuyId: t.GroupBuyID, EventId: t.EventID, Title: t.Title, Amount: t.Amount})
 	}
 	return connect.NewResponse(&v1.GetMyTodosResponse{Todos: out}), nil
+}
+
+var errNoAccounts = connect.NewError(connect.CodeUnimplemented, errors.New("account deletion is not configured"))
+
+func (h *UserHandler) GetMyDeletionBlockers(ctx context.Context, _ *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error) {
+	if h.accounts == nil {
+		return nil, errNoAccounts
+	}
+	blockers, err := h.accounts.GetMyDeletionBlockers(ctx)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]*v1.DeletionBlocker, 0, len(blockers))
+	for _, b := range blockers {
+		out = append(out, &v1.DeletionBlocker{
+			Kind: v1.DeletionBlockerKind(b.Kind), GroupBuyId: b.GroupBuyID, EventId: b.EventID, Title: b.Title,
+		})
+	}
+	return connect.NewResponse(&v1.GetMyDeletionBlockersResponse{Blockers: out}), nil
+}
+
+func (h *UserHandler) DeleteMe(ctx context.Context, req *connect.Request[v1.DeleteMeRequest]) (*connect.Response[v1.DeleteMeResponse], error) {
+	if h.accounts == nil {
+		return nil, errNoAccounts
+	}
+	if err := h.accounts.DeleteMe(ctx, req.Msg.ConfirmDisplayName); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.DeleteMeResponse{}), nil
 }

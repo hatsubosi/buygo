@@ -75,6 +75,9 @@ func (s *GroupBuyService) writeMyPayment(ctx context.Context, orderID, paymentID
 		if o.UserID != c.id {
 			return nil, ErrNotFound
 		}
+		if o.User.Deleted() {
+			return nil, ErrUnauthorized
+		}
 		return change(gb, o)
 	})
 	if err != nil {

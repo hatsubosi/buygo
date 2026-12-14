@@ -1124,6 +1124,7 @@ type ErrorDetail struct {
 	//   NOTICE_REQUIRED       the notice must be agreed to
 	//   PICKUP_REQUIRED       a pickup choice is required
 	//   INVITE_UNUSABLE       the invite is expired, revoked or already used
+	//   DELETION_BLOCKED      the caller cannot delete themselves yet; see GetMyDeletionBlockers
 	//   SUSPENDED             the caller is suspended
 	//   CONFLICT              the data changed underneath the request; safe to retry once
 	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`

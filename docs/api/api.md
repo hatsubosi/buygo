@@ -275,12 +275,17 @@
     - [CreateAnnouncementResponse](#buygo-v1-CreateAnnouncementResponse)
     - [DeleteAnnouncementRequest](#buygo-v1-DeleteAnnouncementRequest)
     - [DeleteAnnouncementResponse](#buygo-v1-DeleteAnnouncementResponse)
+    - [DeleteMeRequest](#buygo-v1-DeleteMeRequest)
+    - [DeleteMeResponse](#buygo-v1-DeleteMeResponse)
+    - [DeletionBlocker](#buygo-v1-DeletionBlocker)
     - [GetHomeFeaturedRequest](#buygo-v1-GetHomeFeaturedRequest)
     - [GetHomeFeaturedResponse](#buygo-v1-GetHomeFeaturedResponse)
     - [GetManagerInviteRequest](#buygo-v1-GetManagerInviteRequest)
     - [GetManagerInviteResponse](#buygo-v1-GetManagerInviteResponse)
     - [GetMeRequest](#buygo-v1-GetMeRequest)
     - [GetMeResponse](#buygo-v1-GetMeResponse)
+    - [GetMyDeletionBlockersRequest](#buygo-v1-GetMyDeletionBlockersRequest)
+    - [GetMyDeletionBlockersResponse](#buygo-v1-GetMyDeletionBlockersResponse)
     - [GetMyTodosRequest](#buygo-v1-GetMyTodosRequest)
     - [GetMyTodosResponse](#buygo-v1-GetMyTodosResponse)
     - [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest)
@@ -310,6 +315,7 @@
     - [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest)
     - [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse)
   
+    - [DeletionBlockerKind](#buygo-v1-DeletionBlockerKind)
     - [LoginProvider](#buygo-v1-LoginProvider)
     - [ManagerInviteKind](#buygo-v1-ManagerInviteKind)
     - [TodoKind](#buygo-v1-TodoKind)
@@ -353,7 +359,7 @@ Attached to Connect errors as an error detail so clients can react without parsi
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| reason | [string](#string) |  | Stable machine-readable reason. The full list: QUANTITY_EXCEEDED not enough left of a spec or event item, or not enough in the source status when advancing (spec_id / event_item_id, remaining) PER_PERSON_LIMIT over the per-person limit of a spec (spec_id) BELOW_LOCKED wanted quantity is below what is already ordered (spec_id) NOT_OPEN the group buy or event is not open NOT_MODIFIABLE the event does not allow registrants to modify HAS_CONFIRMED_PAYMENT cannot cancel or remove: a confirmed payment exists BELOW_ATTENDED cannot reduce, drop, cancel or remove: seats already checked in HAS_CONFIRMED_SHARE cannot cancel or edit: a confirmed cost share exists NOTICE_REQUIRED the notice must be agreed to PICKUP_REQUIRED a pickup choice is required INVITE_UNUSABLE the invite is expired, revoked or already used SUSPENDED the caller is suspended CONFLICT the data changed underneath the request; safe to retry once |
+| reason | [string](#string) |  | Stable machine-readable reason. The full list: QUANTITY_EXCEEDED not enough left of a spec or event item, or not enough in the source status when advancing (spec_id / event_item_id, remaining) PER_PERSON_LIMIT over the per-person limit of a spec (spec_id) BELOW_LOCKED wanted quantity is below what is already ordered (spec_id) NOT_OPEN the group buy or event is not open NOT_MODIFIABLE the event does not allow registrants to modify HAS_CONFIRMED_PAYMENT cannot cancel or remove: a confirmed payment exists BELOW_ATTENDED cannot reduce, drop, cancel or remove: seats already checked in HAS_CONFIRMED_SHARE cannot cancel or edit: a confirmed cost share exists NOTICE_REQUIRED the notice must be agreed to PICKUP_REQUIRED a pickup choice is required INVITE_UNUSABLE the invite is expired, revoked or already used DELETION_BLOCKED the caller cannot delete themselves yet; see GetMyDeletionBlockers SUSPENDED the caller is suspended CONFLICT the data changed underneath the request; safe to retry once |
 | spec_id | [string](#string) |  | Set when the error is about one spec or one event item. |
 | event_item_id | [string](#string) |  |  |
 | remaining | [int32](#int32) |  | For QUANTITY_EXCEEDED: how many are still available. |
@@ -4691,6 +4697,49 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-DeleteMeRequest"></a>
+
+### DeleteMeRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| confirm_display_name | [string](#string) |  | The caller&#39;s current display name, typed by the caller to confirm. |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteMeResponse"></a>
+
+### DeleteMeResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-DeletionBlocker"></a>
+
+### DeletionBlocker
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| kind | [DeletionBlockerKind](#buygo-v1-DeletionBlockerKind) |  |  |
+| group_buy_id | [string](#string) |  | At most one is set: the group buy or event this is about. |
+| event_id | [string](#string) |  |  |
+| title | [string](#string) |  | The title of that group buy or event. |
+
+
+
+
+
+
 <a name="buygo-v1-GetHomeFeaturedRequest"></a>
 
 ### GetHomeFeaturedRequest
@@ -4775,6 +4824,31 @@ A user as seen by a sysadmin.
 | me | [Me](#buygo-v1-Me) |  | Unset when the caller is not signed in. |
 | default_time_zone | [string](#string) |  | IANA name of this deployment&#39;s default time zone, for guests too. Clients show times in the device&#39;s zone and add the offset when it differs from this one. |
 | contact_url | [string](#string) |  | https address for reaching whoever runs this site, for guests too; shown on the privacy and terms pages. Empty when the deployment has none (development only). |
+
+
+
+
+
+
+<a name="buygo-v1-GetMyDeletionBlockersRequest"></a>
+
+### GetMyDeletionBlockersRequest
+
+
+
+
+
+
+
+<a name="buygo-v1-GetMyDeletionBlockersResponse"></a>
+
+### GetMyDeletionBlockersResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| blockers | [DeletionBlocker](#buygo-v1-DeletionBlocker) | repeated | In the order of the kinds. One order can be listed twice: not received and not paid. |
 
 
 
@@ -5216,6 +5290,23 @@ The caller&#39;s own account.
  
 
 
+<a name="buygo-v1-DeletionBlockerKind"></a>
+
+### DeletionBlockerKind
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| DELETION_BLOCKER_KIND_UNSPECIFIED | 0 |  |
+| DELETION_BLOCKER_KIND_SYSADMIN | 1 | The caller is a sysadmin; another sysadmin must change their role first. Carries no id. |
+| DELETION_BLOCKER_KIND_ORDER_NOT_RECEIVED | 2 | An order of the caller still has items that are neither delivered nor failed. |
+| DELETION_BLOCKER_KIND_ORDER_NOT_PAID | 3 | An order of the caller is not paid in full. |
+| DELETION_BLOCKER_KIND_REGISTRATION_NOT_ENDED | 4 | The caller is registered for an event that has not ended. |
+| DELETION_BLOCKER_KIND_GROUP_BUY_NOT_ARCHIVED | 5 | The caller created a group buy that is not archived. |
+| DELETION_BLOCKER_KIND_EVENT_NOT_ARCHIVED | 6 | The caller created an event that is not archived. |
+
+
+
 <a name="buygo-v1-LoginProvider"></a>
 
 ### LoginProvider
@@ -5286,6 +5377,8 @@ announcements and system administration of users.
 | ----------- | ------------ | ------------- | ------------|
 | GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the caller&#39;s profile, or an empty response for a guest. Access: Public |
 | UpdateMe | [UpdateMeRequest](#buygo-v1-UpdateMeRequest) | [UpdateMeResponse](#buygo-v1-UpdateMeResponse) | UpdateMe changes the caller&#39;s display name and default contact. Access: Authenticated |
+| GetMyDeletionBlockers | [GetMyDeletionBlockersRequest](#buygo-v1-GetMyDeletionBlockersRequest) | [GetMyDeletionBlockersResponse](#buygo-v1-GetMyDeletionBlockersResponse) | GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves. Empty means DeleteMe would go through. Access: Authenticated |
+| DeleteMe | [DeleteMeRequest](#buygo-v1-DeleteMeRequest) | [DeleteMeResponse](#buygo-v1-DeleteMeResponse) | DeleteMe deletes the caller for good, without a grace period. Their personal data, login methods, sessions and access tokens are removed; their orders, registrations, group buys and events stay, under a user without a name. FailedPrecondition with reason DELETION_BLOCKED while GetMyDeletionBlockers lists anything. Not callable with an access token. Access: Authenticated |
 | UnlinkIdentity | [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest) | [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse) | UnlinkIdentity removes one login method. The last one cannot be removed. Not callable with an access token. Access: Authenticated |
 | CreateAccessToken | [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest) | [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse) | CreateAccessToken creates a token for AI agents. The plaintext is returned only here. Not callable with an access token. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | ListAccessTokens | [ListAccessTokensRequest](#buygo-v1-ListAccessTokensRequest) | [ListAccessTokensResponse](#buygo-v1-ListAccessTokensResponse) | ListAccessTokens lists the caller&#39;s tokens without plaintext. Access: Authenticated |

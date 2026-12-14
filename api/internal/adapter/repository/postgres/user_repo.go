@@ -26,7 +26,7 @@ func (r *UserRepository) Create(ctx context.Context, u *user.User) error {
 
 func (r *UserRepository) GetByID(ctx context.Context, id string) (*user.User, error) {
 	var m model.User
-	if err := r.db.WithContext(ctx).First(&m, "id = ?", id).Error; err != nil {
+	if err := r.db.WithContext(ctx).First(&m, "id = ? AND deleted_at IS NULL", id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, user.ErrNotFound
 		}
@@ -37,7 +37,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*user.User, er
 
 func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*user.User, error) {
 	var m model.User
-	if err := r.db.WithContext(ctx).First(&m, "email = ?", email).Error; err != nil {
+	if err := r.db.WithContext(ctx).First(&m, "email = ? AND deleted_at IS NULL", email).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, user.ErrNotFound
 		}
@@ -46,9 +46,19 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*user.Us
 	return m.ToDomain(), nil
 }
 
+// Update writes the user's columns; user.ErrNotFound if there is no such
+// user. The condition holds under concurrency: u may have been read before
+// the user deleted themselves, and must not bring their data back (AU-19).
 func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
-	m := model.FromDomainUser(u)
-	return r.db.WithContext(ctx).Save(m).Error
+	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ? AND deleted_at IS NULL", u.ID).
+		Select("*").Omit("id", "deleted_at").Updates(model.FromDomainUser(u))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return user.ErrNotFound
+	}
+	return nil
 }
 
 func (r *UserRepository) Suspend(ctx context.Context, id string, at time.Time) error {
@@ -60,7 +70,7 @@ func (r *UserRepository) Unsuspend(ctx context.Context, id string) error {
 }
 
 func (r *UserRepository) setSuspendedAt(ctx context.Context, id string, at *time.Time) error {
-	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", id).Update("suspended_at", at)
+	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ? AND deleted_at IS NULL", id).Update("suspended_at", at)
 	if res.Error != nil {
 		return res.Error
 	}
@@ -74,7 +84,7 @@ func (r *UserRepository) setSuspendedAt(ctx context.Context, id string, at *time
 // It checks nobody: callers decide whether the change is allowed (the admin
 // command runs on the host, UserAdminRepository on behalf of a sysadmin).
 func (r *UserRepository) SetRole(ctx context.Context, id string, role user.Role) error {
-	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ?", id).Update("role", string(role))
+	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ? AND deleted_at IS NULL", id).Update("role", string(role))
 	if res.Error != nil {
 		return res.Error
 	}

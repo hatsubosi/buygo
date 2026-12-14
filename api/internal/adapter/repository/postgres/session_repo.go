@@ -25,7 +25,7 @@ var _ user.SessionRepository = (*SessionRepository)(nil)
 // Create stores the session as given: the caller supplies ID and all three
 // timestamps (the table has no defaults for them).
 func (r *SessionRepository) Create(ctx context.Context, s *user.Session) error {
-	return r.db.WithContext(ctx).Create(model.FromDomainSession(s)).Error
+	return createForLiveUser(ctx, r.db, s.UserID, model.FromDomainSession(s))
 }
 
 func (r *SessionRepository) GetByTokenHash(ctx context.Context, hash []byte) (*user.Session, error) {

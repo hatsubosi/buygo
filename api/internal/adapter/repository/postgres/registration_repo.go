@@ -201,6 +201,9 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 	if err != nil {
 		return nil, nil, err
 	}
+	if isNew && current.User.Deleted() {
+		return nil, nil, domainerr.ErrNotFound // deleted before the insert, or while it waited for their row
+	}
 	now := make([]string, 0, len(current.Items))
 	for _, it := range current.Items {
 		now = append(now, it.EventItemID)

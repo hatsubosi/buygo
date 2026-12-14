@@ -41,7 +41,22 @@ type User struct {
 	DefaultContactPlatform string
 	DefaultContactHandle   string
 	CreatedAt              time.Time
+	// DeletedAt is set once the user deleted themselves (AU-15). The row only
+	// stays for the orders, registrations, group buys and events that point
+	// at it; it carries no personal data, and Repository does not find it.
+	DeletedAt *time.Time
 }
+
+// What a deleted user, and the contact of their orders and registrations,
+// shows as (AU-15).
+const (
+	DeletedDisplayName     = "已刪除的使用者"
+	DeletedContactPlatform = "other"
+	DeletedContactHandle   = "已刪除"
+)
+
+// Deleted reports whether the user deleted themselves; false for nil.
+func (u *User) Deleted() bool { return u != nil && u.DeletedAt != nil }
 
 func (u *User) IsAdmin() bool {
 	return u.Role == RoleSysAdmin
@@ -51,7 +66,7 @@ var (
 	ErrNotFound = errors.New("user not found")
 )
 
-// Repository Port
+// Repository Port. A deleted user is ErrNotFound everywhere in it.
 type Repository interface {
 	GetByID(ctx context.Context, id string) (*User, error)
 	GetByEmail(ctx context.Context, email string) (*User, error)

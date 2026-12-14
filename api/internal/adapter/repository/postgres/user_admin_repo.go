@@ -49,7 +49,7 @@ func escapeLike(s string) string {
 }
 
 func (r *UserAdminRepository) ListUsers(ctx context.Context, f user.ListFilter) ([]*user.AdminUser, int, error) {
-	where := []string{"TRUE"}
+	where := []string{"u.deleted_at IS NULL"}
 	args := map[string]any{}
 	if f.Query != "" {
 		where = append(where, `(u.display_name ILIKE @pattern ESCAPE '\' OR u.email ILIKE @pattern ESCAPE '\')`)
@@ -166,7 +166,7 @@ func (r *UserAdminRepository) change(ctx context.Context, actorID, targetID stri
 	var result *user.AdminUser
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var locked []model.User
-		if err := tx.Raw(`SELECT * FROM users WHERE id IN ? ORDER BY id FOR UPDATE`, []string{actorID, targetID}).Scan(&locked).Error; err != nil {
+		if err := tx.Raw(`SELECT * FROM users WHERE id IN ? AND deleted_at IS NULL ORDER BY id FOR UPDATE`, []string{actorID, targetID}).Scan(&locked).Error; err != nil {
 			return err
 		}
 		var actor, target *model.User
