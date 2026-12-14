@@ -1,0 +1,106 @@
+# Production: one host, images from the registry, certificates by Caddy.
+# Normally started by deploy.sh, which sets BUYGO_TAG. On the host, .env has
+# COMPOSE_FILE=docker-compose.prod.yml, so `docker compose ...` in this folder
+# means this file. See deploy/README.md.
+
+name: buygo
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+# The API and the migrations get .env, without the keys of the backup bucket.
+x-api: &api
+  image: ${BUYGO_IMAGE_REGISTRY:-ghcr.io/hatsubosi}/buygo-api:${BUYGO_TAG:-unset}
+  env_file: ${BUYGO_ENV_FILE:-.env}
+  environment: &api-environment
+    DB_HOST: db
+    DB_PORT: "5432"
+    # Exactly one reverse proxy (Caddy) sits in front of the API.
+    BUYGO_TRUSTED_PROXY: "true"
+    BUYGO_BACKUP_S3_BUCKET: ""
+    BUYGO_BACKUP_S3_ACCESS_KEY_ID: ""
+    BUYGO_BACKUP_S3_SECRET_ACCESS_KEY: ""
+  logging: *logging
+
+services:
+  # No published port: only the containers here reach it.
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-buygo}
+      POSTGRES_DB: ${DB_NAME:-buygo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  # One container only: the daily upload count and the rate limiter live in
+  # its memory (A-16b).
+  api:
+    <<: *api
+    command: ["server"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: ${BUYGO_IMAGE_REGISTRY:-ghcr.io/hatsubosi}/buygo-web:${BUYGO_TAG:-unset}
+    restart: unless-stopped
+    environment:
+      BUYGO_SITE_ORIGIN: ${BUYGO_SITE_ORIGIN:?set BUYGO_SITE_ORIGIN in .env}
+      BUYGO_S3_ENDPOINT: ${BUYGO_S3_ENDPOINT:?set BUYGO_S3_ENDPOINT in .env}
+      BUYGO_IMAGE_PUBLIC_BASE_URL: ${BUYGO_IMAGE_PUBLIC_BASE_URL:?set BUYGO_IMAGE_PUBLIC_BASE_URL in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # The certificates: losing them means asking for new ones.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    logging: *logging
+
+  # Run by deploy.sh before the API is replaced.
+  migrate:
+    <<: *api
+    profiles: [tools]
+    command: ["migrate", "up"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Run by backup.sh: the AWS CLI, with the keys of the private backup bucket.
+  backup:
+    image: amazon/aws-cli:2.43.4
+    profiles: [tools]
+    environment:
+      AWS_ACCESS_KEY_ID: ${BUYGO_BACKUP_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BUYGO_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BUYGO_S3_REGION:-auto}
+      AWS_ENDPOINT_URL: ${BUYGO_S3_ENDPOINT}
+      # R2 does not take the checksums newer CLIs add on their own.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      BUCKET: ${BUYGO_BACKUP_S3_BUCKET:-}
+    entrypoint: ["/bin/sh", "-ec"]
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:

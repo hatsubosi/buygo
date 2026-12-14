@@ -1,0 +1,61 @@
+# The whole local stack from an empty database plus seed, with the fake login
+# on, and the five end-to-end flows. Runs on main, and for one commit when
+# deploy.yml calls it.
+name: End-to-end
+
+on:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to test
+        type: string
+        required: true
+
+jobs:
+  flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Throwaway values for a stack that lives as long as this job.
+      - name: Write the stack's settings
+        run: |
+          sed -e "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^BUYGO_S3_SECRET_ACCESS_KEY=.*/BUYGO_S3_SECRET_ACCESS_KEY=$(openssl rand -hex 24)/" \
+              -e "s/^# BUYGO_DEV_LOGIN=.*/BUYGO_DEV_LOGIN=true/" \
+              deploy/.env.example > deploy/.env
+          grep -q '^BUYGO_DEV_LOGIN=true$' deploy/.env
+
+      - name: Start the stack and seed it
+        run: |
+          docker compose -f deploy/docker-compose.yml up --build -d
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8000/auth/providers
+          docker compose -f deploy/docker-compose.yml run --rm api seed
+
+      - name: Install the test tools
+        run: npm ci
+        working-directory: web
+
+      # Uses the Google Chrome installed on the runner.
+      - name: Run the five flows
+        run: npx playwright test --project=flows
+        working-directory: web
+        env:
+          E2E_STACK_URL: http://localhost:8000
+          E2E_DEV_URL: http://localhost:8000
+          E2E_SEED_RESET: docker compose -f deploy/docker-compose.yml run --rm api seed -reset
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs --no-color --tail 200

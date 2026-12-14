@@ -17,7 +17,8 @@ there instead of relying on a copy.
 - `api/` — Go backend (ConnectRPC, Clean Architecture, PostgreSQL + GORM). See `api/AGENTS.md`.
 - `web/` — Angular frontend (ConnectRPC TS client, Vitest). See `web/AGENTS.md`.
 - `proto/buygo/v1/` — the API contract; the only hand-written source of the API.
-- `deploy/` — local production-like stack: compose (PostgreSQL, API, Caddy). See `deploy/README.md`.
+- `deploy/` — local production-like stack and production: compose (PostgreSQL, API, Caddy),
+  deploy/backup/restore scripts. Both stacks share `site.conf` (routes, CSP). See `deploy/README.md`.
 - `scripts/` — repo-wide scripts (`check-generated.sh`, `check-breaking.sh`,
   `install-git-hooks.sh`, `git-hooks/`).
 - `docs/wayfinder/` — planning and handoff docs: `impl/` (stages, rules, algorithms,

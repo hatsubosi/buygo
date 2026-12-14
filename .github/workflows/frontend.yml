@@ -50,4 +50,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build proxy image (web build served by Caddy)
-        run: docker build -f deploy/proxy.Dockerfile -t buygo-proxy web
+        run: |
+          docker build -f deploy/proxy.Dockerfile \
+            --build-context apidocs=docs/api --build-context deploy=deploy \
+            -t buygo-web web

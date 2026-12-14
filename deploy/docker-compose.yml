@@ -1,4 +1,4 @@
-# Local stack that matches production: PostgreSQL 19, the API, a Caddy
+# Local stack that matches production (docker-compose.prod.yml): PostgreSQL 19, the API, a Caddy
 # reverse proxy that also serves the web build, and SeaweedFS standing in
 # for Cloudflare R2 (image uploads). See deploy/README.md.
 
@@ -112,10 +112,17 @@ services:
       # The API docs the site serves at /docs/api/ (angular.json copies them).
       additional_contexts:
         apidocs: ../docs/api
+        # The Caddy files built into the image (production's).
+        deploy: .
+    environment:
+      # For the Content-Security-Policy; the same addresses the API gets above.
+      BUYGO_S3_ENDPOINT: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}
+      BUYGO_IMAGE_PUBLIC_BASE_URL: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}/${BUYGO_S3_BUCKET}
     ports:
       - "${BUYGO_SITE_PORT:-8000}:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site.conf:/etc/caddy/site.conf:ro
     depends_on:
       - api
 

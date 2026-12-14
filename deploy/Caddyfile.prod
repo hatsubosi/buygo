@@ -1,0 +1,16 @@
+# Production (docker-compose.prod.yml); built into the buygo-web image.
+# Caddy gets and renews the certificate for the host in BUYGO_SITE_ORIGIN and
+# redirects http:// to https://.
+{
+	servers {
+		# No HTTP/3: only TCP 80 and 443 are open.
+		protocols h1 h2
+	}
+}
+
+import site.conf
+
+{$BUYGO_SITE_ORIGIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	import site
+}

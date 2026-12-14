@@ -1,0 +1,37 @@
+# Builds the two production images on every push to main and pushes them to
+# the container registry, tagged with the full commit hash (no `latest`).
+name: Images
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      SOURCE: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build buygo-api
+        run: docker build --label "$SOURCE" -t "$REGISTRY/buygo-api:$GITHUB_SHA" api
+
+      - name: Build buygo-web (the web build served by Caddy)
+        run: |
+          docker build --label "$SOURCE" -t "$REGISTRY/buygo-web:$GITHUB_SHA" \
+            -f deploy/proxy.Dockerfile \
+            --build-context apidocs=docs/api --build-context deploy=deploy web
+
+      # Both are built before either is pushed.
+      - name: Push
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$REGISTRY/buygo-api:$GITHUB_SHA"
+          docker push "$REGISTRY/buygo-web:$GITHUB_SHA"
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}

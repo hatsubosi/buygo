@@ -1,33 +1,10 @@
-# One origin for the browser:
-#   /api/*  → the API, with the /api prefix removed (the API serves Connect at /)
-#   /auth/* → the API, path unchanged
-#   else    → the web build, with index.html as the fallback for app routes
+# Local stack (docker-compose.yml): plain HTTP on port 80.
 {
 	auto_https off
 }
 
+import site.conf
+
 :80 {
-	handle_path /api/* {
-		# OR-18: 1 MiB per request (1048576 bytes); larger requests get 413.
-		request_body {
-			max_size 1048576
-		}
-		reverse_proxy api:8080
-	}
-
-	handle /auth/* {
-		request_body {
-			max_size 1048576
-		}
-		reverse_proxy api:8080
-	}
-
-	handle {
-		root * /srv
-		# The API docs under /docs/api/ are Markdown in UTF-8.
-		@markdown path *.md
-		header @markdown Content-Type "text/markdown; charset=utf-8"
-		try_files {path} /index.html
-		file_server
-	}
+	import site
 }

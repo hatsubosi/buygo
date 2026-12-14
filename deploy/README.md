@@ -1,4 +1,15 @@
-# deploy — 本機的「與正式相同的組合」
+# deploy — 本機的「與正式相同的組合」與正式環境
+
+前半是本機的組合；正式環境的部署、備份、還原在〈[正式環境](#正式環境)〉。
+
+| 檔案 | 用途 |
+|---|---|
+| `docker-compose.yml`、`Caddyfile` | 本機的組合（從原始碼建置） |
+| `docker-compose.prod.yml`、`Caddyfile.prod` | 正式環境（拉已建好的映像；自動憑證） |
+| `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
+| `deploy.sh`、`backup.sh`、`restore.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原 |
+| `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
+| `docker-compose.rehearsal.yml` | 在本機演練正式部署時疊加的檔 |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
 瀏覽器開的網站只有一個來源 `http://localhost:8000`：
@@ -81,7 +92,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
   `http://storage.localhost:8333/<桶名>/<物件鍵>`）、設跨來源規則只允許 `BUYGO_SITE_ORIGIN` 用 `PUT` 上傳（請求標頭 `Content-Type`、`If-None-Match`）。
   其他來源的預檢請求會被拒絕（403）。用 `ng serve`（`http://localhost:4200`）測上傳時，先跑一次
   `docker compose -f deploy/docker-compose.yml run --rm -e BUYGO_SITE_ORIGIN=http://localhost:4200 storage-init`（規則只留最後一次的來源）。
-- 圖片留在 volume `buygo_storage_data`。正式環境在階段 7 換成 R2，設定名稱照 A-13 的表。
+- 圖片留在 volume `buygo_storage_data`。正式環境用 R2，見〈[正式環境](#正式環境)〉。
 
 ## 前端開發（`ng serve`）
 
@@ -94,3 +105,170 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 ```
 
 前端的 `apiUrl` 在所有環境都是 `/api`，所以瀏覽器永遠只對同一個來源發請求。
+
+## 正式環境
+
+一台主機，用 `docker-compose.prod.yml` 跑三個容器：`db`（PostgreSQL 19）、`api`、`web`（Caddy 加上前端的靜態檔）。
+
+- 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
+  標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
+- 憑證由 Caddy 自動申請與更新，`http://` 會轉到 `https://`。只有 80 與 443 對外；資料庫與 API 沒有對外的連接埠。
+- `api` **只能跑一個容器**：每日上傳次數與流量限制器都放在它的記憶體裡（A-16b）。不要用 `--scale`。
+- 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 寫死這個路徑）：compose 檔、四個腳本、`.env`，以及執行時產生的 `deployed.log`、`backup.log`。
+
+### 設定
+
+範本是 `.env.production.example`，放在主機的 `/opt/buygo/deploy/.env`，權限 `600`。各變數的意思以 A-13 的表為準
+（`docs/wayfinder/impl/algorithms.md`）。
+
+| 變數 | 用途 |
+|---|---|
+| `COMPOSE_FILE` | 固定是 `docker-compose.prod.yml`，讓這個資料夾裡的 `docker compose` 指令都指正式的檔；少了它腳本會拒絕執行 |
+| `APP_ENV` | 固定是 `production` |
+| `BUYGO_SITE_ORIGIN` | 網站網址 `https://<網域>`，結尾沒有斜線；也是 Caddy 申請憑證的網域 |
+| `BUYGO_COOKIE_KEY` | 簽登入流程 cookie 的金鑰（`openssl rand -base64 32`） |
+| `DB_USER`、`DB_NAME`、`DB_PASSWORD`、`DB_SSLMODE` | 資料庫；密碼只在第一次建立資料庫時生效 |
+| `BUYGO_S3_ENDPOINT` | R2 的端點 `https://<帳號 ID>.r2.cloudflarestorage.com`；圖片與備份共用 |
+| `BUYGO_S3_REGION` | 不用設（`auto`，R2 的值） |
+| `BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 圖片桶，與只能讀寫這個桶的金鑰 |
+| `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片桶自訂網域的網址，結尾沒有斜線；一定要 `https` |
+| `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份桶與它自己的金鑰；只有 `backup.sh` 用，不會傳進 `api` |
+| `BUYGO_DISCORD_CLIENT_*`、`BUYGO_LINE_CLIENT_*`、`BUYGO_GOOGLE_CLIENT_*` | 三家登入的 ID 與密鑰；回呼網址是 `<BUYGO_SITE_ORIGIN>/auth/<discord｜line｜google>/callback` |
+| `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL` | 選填 |
+
+不要設 `BUYGO_DEV_LOGIN`（設了 API 會拒絕啟動）。值裡不要有 `$`，compose 會把它當成變數展開。
+
+GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放這裡）：
+
+| 名稱 | 內容 |
+|---|---|
+| `DEPLOY_SSH_TARGET` | `<使用者>@<主機>` |
+| `DEPLOY_SSH_KEY` | 部署專用的 SSH 私鑰 |
+| `DEPLOY_KNOWN_HOSTS` | 主機的公鑰，`ssh-keyscan <主機>` 的輸出（先在主機上核對指紋） |
+
+### 兩個 R2 儲存桶
+
+- **圖片桶**：接自訂網域供公開讀取。跨來源規則（Bucket → Settings → CORS Policy）只允許本站上傳：
+
+  ```json
+  [
+    {
+      "AllowedOrigins": ["https://<網域>"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["content-type", "if-none-match"],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+  ```
+
+- **備份桶**：私有，不開公開讀取、不接自訂網域。備份裡有收件人的姓名、電話與地址，**絕對不要和圖片放同一個桶**。
+  在 Settings → Object Lifecycle Rules 加一條「14 天後刪除」；腳本不刪舊檔。R2 通常在到期後 24 小時內刪除。
+- 兩把金鑰都選「Object Read & Write」並各自只限定一個桶。R2 沒有「只能寫」的權限
+  （[官方說明](https://developers.cloudflare.com/r2/api/tokens/)），所以主機上的備份金鑰也能讀取與刪除備份桶裡的檔案。
+
+### 第一次部署
+
+1. 主機裝好 Docker（含 compose 外掛），防火牆只開 80、443 與 SSH。網域的 DNS 指到主機，Cloudflare 選「僅 DNS」，
+   否則 Caddy 拿到的不是訪客的位址，流量限制會把所有人算成同一個。
+2. 建立部署用的使用者，加入 `docker` 群組，並建立它寫得進去的 `/opt/buygo/deploy/`。
+3. 用那個使用者執行 `docker login ghcr.io`，密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
+   映像是私有的時候才需要，登入一次就會記住。
+4. 照範本建立 `/opt/buygo/deploy/.env`，`chmod 600`。
+5. 在 GitHub 的 Actions → Deploy → Run workflow 填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
+   對同一個提交跑完端對端流程，然後把 compose 檔與腳本複製到主機，執行 `deploy.sh <雜湊>`。
+6. 用自己的帳號登入網站一次，再到主機上把自己升成系統管理員（`admin promote` 的用法見 `api/README.md`）：
+
+   ```bash
+   cd /opt/buygo/deploy && docker compose exec api admin promote <使用者 ID>
+   ```
+
+7. 設定每天的備份（`crontab -e`，時間是主機的時區），並馬上手動跑一次確認備份桶裡有檔案：
+
+   ```
+   15 19 * * * /opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1
+   ```
+
+### 日常部署與退回上一版
+
+等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
+
+1. 拉兩個映像。失敗就停，什麼都沒變。
+2. `migrate up`。失敗就停，**不重啟**，舊版繼續跑。
+3. 換掉 `api` 與 `web`，等 API 的健康檢查通過。換的時候網站會中斷幾秒。
+4. 從本機經過 Caddy 檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
+
+每次的結果記在 `deployed.log`。失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：
+
+```bash
+/opt/buygo/deploy/deploy.sh <上一版的完整雜湊>
+```
+
+遷移檔只往後加，所以退回程式不必退回資料庫。第 3、4 步失敗時新版已經換上去，要自己決定退回或修設定。
+直接用 `docker compose up` 不會知道要跑哪個版本，部署一律用 `deploy.sh`。
+
+看狀況：
+
+```bash
+cd /opt/buygo/deploy && docker compose ps && docker compose logs --tail 100 api
+```
+
+舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`docker image prune -a --filter until=720h`。
+
+### 備份與還原
+
+`backup.sh` 匯出整個資料庫（`pg_dump` 的 custom 格式，本身已壓縮），先完整存成暫存檔並確認讀得出來，再上傳成
+`buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`；沒有另外的通知，請偶爾看一下。
+圖片不在備份裡（它們本來就在 R2）。
+
+還原會**取代整個資料庫**：
+
+1. 從 Cloudflare 後台下載要用的 `.dump`（或臨時開一把唯讀金鑰，用完就刪），複製到主機。
+2. 執行，並照提示輸入 `RESTORE`：
+
+   ```bash
+   /opt/buygo/deploy/restore.sh /路徑/buygo-20270101T191500Z.dump
+   ```
+
+   它會停掉 API，先把現在的資料存成 `before-restore-<時間>.dump`，再把備份匯入空的資料庫（整份成功或整份不做）。
+   匯入失敗時資料庫是空的，用同一個指令把 `before-restore-….dump` 匯回去。
+3. 照最後一行的提示執行 `deploy.sh <雜湊>`，它會補上備份之後才有的遷移，並啟動 API。
+4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
+
+換主機或主機全毀時：在新主機做完〈第一次部署〉的 1～5，再照上面還原。系統管理員的身分在資料裡，不必重設；
+之後要重設備份的 cron。
+
+### 在本機演練
+
+用同一份 `docker-compose.prod.yml` 與同樣的腳本，疊上 `docker-compose.rehearsal.yml`：網站是
+`https://buygo.localhost:<埠>`，憑證由 Caddy 自己簽，R2 換成 SeaweedFS。設定檔照 `.env.production.example` 另存一份（不要放進版控），
+改成下面這樣，其餘的值隨便填：
+
+```
+COMPOSE_FILE=docker-compose.prod.yml:docker-compose.rehearsal.yml
+COMPOSE_PROJECT_NAME=buygo-rehearsal
+BUYGO_IMAGE_REGISTRY=localhost:5055/hatsubosi
+BUYGO_SITE_PORT=18443
+BUYGO_STORAGE_PORT=18444
+BUYGO_IMAGE_PORT=18445
+BUYGO_SITE_ORIGIN=https://buygo.localhost:18443
+BUYGO_S3_ENDPOINT=http://storage.localhost:18444
+BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.localhost:18445/<圖片桶>
+```
+
+圖片桶與備份桶的金鑰要填一樣的值（SeaweedFS 只有一組金鑰），兩個桶的名稱要不同。
+然後從 repo 根目錄：
+
+```bash
+docker run -d --name buygo-registry -p 127.0.0.1:5055:5000 registry:3
+TAG=$(git rev-parse HEAD); REG=localhost:5055/hatsubosi
+docker build -t $REG/buygo-api:$TAG api
+docker build -t $REG/buygo-web:$TAG -f deploy/proxy.Dockerfile \
+  --build-context apidocs=docs/api --build-context deploy=deploy web
+docker push $REG/buygo-api:$TAG && docker push $REG/buygo-web:$TAG
+
+export BUYGO_ENV_FILE=/絕對路徑/rehearsal.env
+(cd deploy && BUYGO_TAG=$TAG docker compose --env-file "$BUYGO_ENV_FILE" up -d storage storage-init backup-bucket-init images web --no-deps)
+docker cp buygo-rehearsal-web-1:/data/caddy/pki/authorities/local/root.crt /tmp/buygo-root.crt
+export CURL_CA_BUNDLE=/tmp/buygo-root.crt     # deploy.sh 用 curl 檢查網站，要信任演練的憑證
+deploy/deploy.sh $TAG && deploy/backup.sh
+```

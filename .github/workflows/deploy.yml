@@ -1,0 +1,72 @@
+# Started by hand: deploys one commit of main to the production host. The same
+# commit has to pass the end-to-end flows first. To go back to an earlier
+# version, start it with that version's hash.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Full commit hash on main (the image tag)
+        type: string
+        required: true
+
+# One deployment at a time; a second one waits.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag is a commit on main
+        run: |
+          [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit hash: $TAG"; exit 1; }
+          git merge-base --is-ancestor "$TAG" origin/main || { echo "$TAG is not on main"; exit 1; }
+        env:
+          TAG: ${{ inputs.tag }}
+
+  e2e:
+    needs: [check]
+    uses: ./.github/workflows/e2e.yml
+    with:
+      ref: ${{ inputs.tag }}
+
+  deploy:
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      # The scripts and the compose file go along, so they match the images.
+      # The host's .env stays as it is.
+      - name: Copy the scripts and deploy
+        run: |
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          opts=(-i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+                -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ServerAliveInterval=30)
+          scp "${opts[@]}" deploy/docker-compose.prod.yml deploy/lib.sh \
+            deploy/deploy.sh deploy/backup.sh deploy/restore.sh "$SSH_TARGET:/opt/buygo/deploy/"
+          # shellcheck disable=SC2029 # $TAG is checked above and meant to expand here
+          ssh "${opts[@]}" "$SSH_TARGET" /opt/buygo/deploy/deploy.sh "$TAG"
+        env:
+          TAG: ${{ inputs.tag }}
+          SSH_TARGET: ${{ secrets.DEPLOY_SSH_TARGET }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key"
