@@ -263,6 +263,58 @@ func TestRule_GB06_GuestSeesOpenAndClosedOnly(t *testing.T) {
 	assert.True(t, v.CanManage)
 }
 
+// GB-06: once archived, those with an order or a registration still read it,
+// as members do (A-1b); everyone else gets NotFound.
+func TestRule_GB06_ArchivedReadableByMembers(t *testing.T) {
+	t.Run("group buy", func(t *testing.T) {
+		sh := newShop(t)
+		_, ctx := sh.buyer(t)
+		sh.save(t, ctx, sh.order(want(sh.s, 1)))
+		_, other := sh.buyer(t)
+		sh.setStatus(t, "archived")
+		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET transfer_instructions = '台銀 004-123', actual_exchange_rate = 0.22 WHERE id = ?`, sh.gb.ID).Error)
+
+		v, err := sh.svc.GetGroupBuy(ctx, sh.gb.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "台銀 004-123", v.GroupBuy.TransferInstructions, "redacted as for a member (GB-19)")
+		assert.Nil(t, v.GroupBuy.ActualExchangeRate)
+		assert.False(t, v.CanManage)
+		assert.Equal(t, groupbuy.GroupBuyStatusArchived, v.GroupBuy.Status)
+		for _, c := range []context.Context{context.Background(), other} {
+			_, err = sh.svc.GetGroupBuy(c, sh.gb.ID)
+			require.ErrorIs(t, err, service.ErrNotFound)
+		}
+		list, _, err := sh.svc.ListGroupBuys(ctx, 0, 0)
+		require.NoError(t, err)
+		assert.Empty(t, list, "not listed, even for the member")
+		_, _, err = sh.svc.UpdateGroupBuy(ctx, sh.gb.ID, withSettings(nil))
+		require.ErrorIs(t, err, service.ErrNotFound, "reading only")
+	})
+	t.Run("event", func(t *testing.T) {
+		e := newRegEnv(t, nil)
+		ctx, _ := e.registered(t)
+		_, other := e.member(t)
+		require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+` WHERE id = ?`, "archived", e.evID).Error)
+
+		v, err := e.events.GetEvent(ctx, e.evID)
+		require.NoError(t, err)
+		assert.False(t, v.CanManage)
+		for _, c := range []context.Context{context.Background(), other} {
+			_, err = e.events.GetEvent(c, e.evID)
+			require.ErrorIs(t, err, service.ErrNotFound)
+		}
+		_, _, err = e.events.SaveMyRegistration(ctx, e.registration(seat(e.items[0], 1)))
+		require.ErrorIs(t, err, service.ErrNotFound, "reading only")
+	})
+	t.Run("a draft has no such exception", func(t *testing.T) {
+		e := newRegEnv(t, nil)
+		ctx, _ := e.registered(t)
+		require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+` WHERE id = ?`, "draft", e.evID).Error)
+		_, err := e.events.GetEvent(ctx, e.evID)
+		require.ErrorIs(t, err, service.ErrNotFound)
+	})
+}
+
 func TestRule_GB12_SysadminActsAsCreator(t *testing.T) {
 	e := newGBEnv(t)
 	id := e.create(t, nil)

@@ -10,6 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 
+import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { PaymentTiming, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
@@ -87,7 +88,8 @@ export class MyOrderPageComponent {
 
   protected readonly id = signal('');
   protected readonly ready = signal(false);
-  protected readonly choosing = signal(false);
+  private readonly asked = signal(false);
+  protected readonly choosing = computed(() => this.asked() && !this.archived());
   protected readonly choice = viewChild(PickupChoiceComponent);
   /** The action whose RPC is running, and the reason it failed. */
   protected readonly busy = signal('');
@@ -103,8 +105,12 @@ export class MyOrderPageComponent {
   });
   protected readonly alerts = computed(() => {
     const order = this.order();
-    return order ? orderAlerts(order) : [];
+    return order ? orderAlerts(order, this.archived()) : [];
   });
+  /** An archived group buy is read only, except for payments (GB-06). */
+  private readonly archived = computed(
+    () => this.gb()?.effectiveStatus === LifecycleStatus.ARCHIVED,
+  );
   protected readonly rows = computed(() => itemRows(this.order()?.items ?? []));
   protected readonly count = computed(() => itemCount(this.order()?.items ?? []));
   protected readonly amounts = computed(() => {
@@ -120,6 +126,7 @@ export class MyOrderPageComponent {
     const order = this.order();
     return (
       !!order &&
+      !this.archived() &&
       order.paymentTiming === PaymentTiming.AT_DELIVERY &&
       (order.summary?.difference ?? 0n) > 0n &&
       !this.alerts().some((a) => a.kind === 'due' || a.kind === 'reported')
@@ -147,7 +154,7 @@ export class MyOrderPageComponent {
   protected readonly pickupAction = computed(() => {
     const gb = this.gb();
     const order = this.order();
-    if (!gb || !order) return '';
+    if (!gb || !order || this.archived()) return '';
     if (!order.pickup) return choosesLater(gb) || order.needsPickupChoice ? '選取貨方式' : '';
     return pickupChangeable(order) ? '修改' : '';
   });
@@ -170,7 +177,7 @@ export class MyOrderPageComponent {
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {
-        this.choosing.set(query.get('pickup') === 'choose');
+        this.asked.set(query.get('pickup') === 'choose');
         const id = params.get('id') ?? '';
         if (id !== this.id()) {
           this.id.set(id);

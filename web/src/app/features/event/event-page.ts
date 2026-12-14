@@ -306,7 +306,7 @@ export function lockedNote(ev: Event, r: Registration, now: Date): string {
   if (!r.canModify) {
     return isOpen(ev, now)
       ? `主辦人不開放自行修改或取消報名；要調整請聯絡主辦人${who}。`
-      : `報名已截止，無法修改或取消報名；要調整請聯絡主辦人${who}。`;
+      : `${ev.effectiveStatus === LifecycleStatus.ARCHIVED ? '活動已封存' : '報名已截止'}，無法修改或取消報名；要調整請聯絡主辦人${who}。`;
   }
   const why = r.payments.some((p) => p.status === PaymentRecordStatus.CONFIRMED)
     ? '主辦人已經確認收到付款，'

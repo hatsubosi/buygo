@@ -27,13 +27,19 @@ func (c caller) isCreator(m managed) bool {
 }
 
 // visible applies GB-05 and GB-06: drafts and archived ones are seen only by
-// the people who run them.
+// the people who run them. Reading one also has readable's exception.
 func (c caller) visible(m managed) bool {
 	switch m.Lifecycle() {
 	case lifecycle.Open, lifecycle.Closed:
 		return true
 	}
 	return c.canManage(m)
+}
+
+// readable is visible, plus GB-06's exception: an archived one stays
+// readable to those with an order or a registration in it (joined).
+func (c caller) readable(m managed, joined bool) bool {
+	return c.visible(m) || joined && m.Lifecycle() == lifecycle.Archived
 }
 
 // managedPaymentCheck lets the people who run m record, confirm or reject

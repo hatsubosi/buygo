@@ -121,6 +121,26 @@ for (const [width, height] of [
     expect(listCalls, 'the page never asks for ListGroupBuys').toEqual([]);
     expect(await seriousViolations(ming)).toEqual([]);
     await shot(ming, 'tags', width, height);
+
+    // GB-06: the member still opens the archived order and reports a payment.
+    const archived = ming.locator('a.card', { hasText: titles.archived });
+    await archived.click();
+    await expect(ming.getByTestId('locked')).toContainText('已封存，無法修改或取消訂單');
+    await expect(ming.locator('[data-alert]')).toHaveCount(0);
+    await expect(ming.getByRole('button', { name: '修改取貨方式' })).toHaveCount(0);
+    expect(await seriousViolations(ming)).toEqual([]);
+    await shot(ming, 'archived-order', width, height);
+    await ming.getByRole('link', { name: '新增一筆付款紀錄' }).click();
+    await ming.getByRole('button', { name: '送出' }).click();
+    await expect(ming.getByTestId('payment')).toContainText('待確認');
+    await ming.goto(`/g/${groups.archived.id}`);
+    await expect(ming.getByText('無法再下單')).toBeVisible();
+    await shot(ming, 'archived-shop', width, height);
+    // Someone without an order still gets nothing.
+    const guest = await (await browser.newContext({ baseURL })).newPage();
+    await guest.goto(`/g/${groups.archived.id}`);
+    await expect(guest.getByText('找不到這個團購')).toBeVisible();
+    await guest.context().close();
     await context.close();
   });
 }

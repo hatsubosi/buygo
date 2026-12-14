@@ -213,9 +213,10 @@ type GroupBuyServiceClient interface {
 	// CreateGroupBuy creates a draft group buy.
 	// Access: Authenticated (organizer or sysadmin)
 	CreateGroupBuy(context.Context, *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error)
-	// GetGroupBuy returns one group buy with its products. Drafts and archived ones are
-	// returned only to the creator, managers and sysadmins. Private settings are blanked for
-	// other callers (see GroupBuySettings and rule GB-19).
+	// GetGroupBuy returns one group buy with its products. Drafts are returned only to
+	// the creator, managers and sysadmins; archived ones also to members with an order in it
+	// (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and
+	// rule GB-19).
 	// Access: Public
 	GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error)
 	// ListGroupBuys lists open and closed group buys for everyone. Private settings are
@@ -290,7 +291,7 @@ type GroupBuyServiceClient interface {
 	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
 	// UpdateMyPickup sets or changes how the caller receives the goods, or reports that the
 	// convenience-store system has been filled in. Allowed before the goods arrive, also when
-	// the pickup timing is AT_ARRIVAL (PK-04).
+	// the pickup timing is AT_ARRIVAL (PK-04). Refused once the group buy is archived (PK-06).
 	// Access: Authenticated (order owner)
 	UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error)
 	// CancelOrder removes the caller's order. Allowed only while every non-failed item is
@@ -1138,9 +1139,10 @@ type GroupBuyServiceHandler interface {
 	// CreateGroupBuy creates a draft group buy.
 	// Access: Authenticated (organizer or sysadmin)
 	CreateGroupBuy(context.Context, *connect.Request[v1.CreateGroupBuyRequest]) (*connect.Response[v1.CreateGroupBuyResponse], error)
-	// GetGroupBuy returns one group buy with its products. Drafts and archived ones are
-	// returned only to the creator, managers and sysadmins. Private settings are blanked for
-	// other callers (see GroupBuySettings and rule GB-19).
+	// GetGroupBuy returns one group buy with its products. Drafts are returned only to
+	// the creator, managers and sysadmins; archived ones also to members with an order in it
+	// (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and
+	// rule GB-19).
 	// Access: Public
 	GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error)
 	// ListGroupBuys lists open and closed group buys for everyone. Private settings are
@@ -1215,7 +1217,7 @@ type GroupBuyServiceHandler interface {
 	GetMyOrders(context.Context, *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error)
 	// UpdateMyPickup sets or changes how the caller receives the goods, or reports that the
 	// convenience-store system has been filled in. Allowed before the goods arrive, also when
-	// the pickup timing is AT_ARRIVAL (PK-04).
+	// the pickup timing is AT_ARRIVAL (PK-04). Refused once the group buy is archived (PK-06).
 	// Access: Authenticated (order owner)
 	UpdateMyPickup(context.Context, *connect.Request[v1.UpdateMyPickupRequest]) (*connect.Response[v1.UpdateMyPickupResponse], error)
 	// CancelOrder removes the caller's order. Allowed only while every non-failed item is

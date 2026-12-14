@@ -122,9 +122,10 @@ type EventServiceClient interface {
 	// CreateEvent creates a draft event.
 	// Access: Authenticated (organizer or sysadmin)
 	CreateEvent(context.Context, *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error)
-	// GetEvent returns one event with its items and discounts. Drafts and archived ones are
-	// returned only to the creator, managers and sysadmins. The transfer instructions are
-	// blanked for callers who neither manage the event nor have a registration (rule GB-19).
+	// GetEvent returns one event with its items and discounts. Drafts are returned only
+	// to the creator, managers and sysadmins; archived ones also to members registered for it
+	// (rule GB-06). The transfer instructions are blanked for callers who neither manage the
+	// event nor have a registration (rule GB-19).
 	// Access: Public
 	GetEvent(context.Context, *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error)
 	// ListEvents lists open and closed events for everyone.
@@ -582,9 +583,10 @@ type EventServiceHandler interface {
 	// CreateEvent creates a draft event.
 	// Access: Authenticated (organizer or sysadmin)
 	CreateEvent(context.Context, *connect.Request[v1.CreateEventRequest]) (*connect.Response[v1.CreateEventResponse], error)
-	// GetEvent returns one event with its items and discounts. Drafts and archived ones are
-	// returned only to the creator, managers and sysadmins. The transfer instructions are
-	// blanked for callers who neither manage the event nor have a registration (rule GB-19).
+	// GetEvent returns one event with its items and discounts. Drafts are returned only
+	// to the creator, managers and sysadmins; archived ones also to members registered for it
+	// (rule GB-06). The transfer instructions are blanked for callers who neither manage the
+	// event nor have a registration (rule GB-19).
 	// Access: Public
 	GetEvent(context.Context, *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error)
 	// ListEvents lists open and closed events for everyone.

@@ -313,6 +313,9 @@ describe('event page', () => {
     );
     const closed = '報名已截止，無法修改或取消報名；要調整請聯絡主辦人（小安）。';
     expect(lockedNote(event(LifecycleStatus.CLOSED), r({}), now)).toBe(closed);
+    expect(lockedNote(event(LifecycleStatus.ARCHIVED), r({}), now)).toBe(
+      '活動已封存，無法修改或取消報名；要調整請聯絡主辦人（小安）。',
+    );
     // Past the deadline while still marked open.
     expect(lockedNote(event(), r({}), new Date('2026-12-19T00:00:00Z'))).toBe(closed);
     expect(

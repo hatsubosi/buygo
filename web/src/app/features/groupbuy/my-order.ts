@@ -235,9 +235,16 @@ export function storeToFill(order: Order): string {
  * the pickup, fill in the convenience-store system, pay what is due (A-15:
  * when the group buy collects at ordering, or something arrived; what was
  * reported and waits for the organizer is not asked for again), the refund
- * owed, and a payment timing changed after ordering.
+ * owed, and a payment timing changed after ordering. Once the group buy is
+ * archived nothing is asked for (HM-02): only what was reported and the
+ * refund stay.
  */
-export function orderAlerts(order: Order): OrderAlert[] {
+export function orderAlerts(order: Order, archived = false): OrderAlert[] {
+  const alerts = allAlerts(order);
+  return archived ? alerts.filter((a) => a.kind === 'reported' || a.kind === 'refund') : alerts;
+}
+
+function allAlerts(order: Order): OrderAlert[] {
   const out: OrderAlert[] = [];
   if (order.needsPickupChoice) {
     const arrived = arrivedCount(order.items);
@@ -400,7 +407,12 @@ export function lockedNote(gb: GroupBuy, order: Order): string {
   if (order.canEditItems) {
     return `${cancelBlocker(order)}不能自己取消訂單；要取消請聯絡主辦人${who}。`;
   }
-  const why = gb.effectiveStatus === LifecycleStatus.OPEN ? '' : '已截止，';
+  const why =
+    gb.effectiveStatus === LifecycleStatus.OPEN
+      ? ''
+      : gb.effectiveStatus === LifecycleStatus.ARCHIVED
+        ? '已封存，'
+        : '已截止，';
   return `${why}無法修改或取消訂單；要調整請聯絡主辦人${who}。`;
 }
 

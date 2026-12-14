@@ -322,8 +322,8 @@ type UpdateMyPickupInput struct {
 
 // UpdateMyPickup sets or changes the pickup of the caller's order, or
 // reports that the convenience-store system is filled in (A-3b, PK-04..06).
-// It does not check whether goods arrived or the group buy is open. Another
-// user's order is NotFound (AZ-01).
+// An archived group buy refuses both; otherwise neither the status nor
+// whether goods arrived matters. Another user's order is NotFound (AZ-01).
 func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupInput) (*OrderView, error) {
 	c := callerOf(ctx)
 	if !c.ok {
@@ -336,6 +336,9 @@ func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupI
 	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error {
 		if o.UserID != c.id {
 			return ErrNotFound
+		}
+		if gb.Status == groupbuy.GroupBuyStatusArchived {
+			return failed("團購已封存，不能再改取貨方式")
 		}
 		if in.Pickup != nil {
 			if o.HasDeliveredItem() {

@@ -152,6 +152,10 @@ describe('my order', () => {
     ).toMatchObject({ eyebrow: '需要補款', title: '應補 NT$85' });
     expect(kinds(order({ summary: { difference: -20n } }))).toEqual(['refund']);
     expect(kinds(order({ paymentTimingChanged: true }))).toEqual(['timing']);
+    // Archived: nothing is asked for, the refund still shows (HM-02).
+    expect(orderAlerts(arrived, true)).toEqual([]);
+    const refund = order({ summary: { difference: -20n }, paymentTimingChanged: true });
+    expect(orderAlerts(refund, true).map((a) => a.kind)).toEqual(['refund']);
     const storeInit = {
       pickup: { type: PickupType.STORE },
       pickupExternalUrl: 'https://emap.7-11.com.tw/x',
@@ -180,6 +184,7 @@ describe('my order', () => {
         tone: 'info',
       },
     ]);
+    expect(orderAlerts(owed(924n), true).map((a) => a.kind)).toEqual(['reported']);
     expect(balance(owed(924n)).difference.tone).toBe('plain');
     expect(orderAlerts(owed(300n))).toMatchObject([
       {
@@ -292,6 +297,9 @@ describe('my order', () => {
     ]);
     expect(lockedNote(gb, order())).toBe(
       '已截止，無法修改或取消訂單；要調整請聯絡主辦人（小安）。',
+    );
+    expect(lockedNote({ ...gb, effectiveStatus: LifecycleStatus.ARCHIVED }, order())).toBe(
+      '已封存，無法修改或取消訂單；要調整請聯絡主辦人（小安）。',
     );
     expect(lockedNote(gb, order({ canEditItems: true, canCancel: true }))).toBe('');
     const blocked = (o: Parameters<typeof order>[0]) =>

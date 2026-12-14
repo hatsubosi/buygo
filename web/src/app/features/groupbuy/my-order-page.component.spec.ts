@@ -115,11 +115,18 @@ async function setup<T>(
     order?: Order;
     query?: Record<string, string>;
     contacts?: GroupBuySettings['organizerContacts'];
+    status?: LifecycleStatus;
   } = {},
 ) {
   const current = o.order ?? order();
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: groupBuy(o.contacts), products: [] }),
+    getGroupBuy: vi.fn().mockResolvedValue({
+      groupBuy: {
+        ...groupBuy(o.contacts),
+        effectiveStatus: o.status ?? LifecycleStatus.OPEN,
+      },
+      products: [],
+    }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(current),
     updateMyPickup: vi
       .fn()
@@ -217,6 +224,38 @@ describe('MyOrderPageComponent', () => {
     expect(t.el.querySelector('[data-alert="pickup"]')?.textContent).toContain(
       '你有 2 件商品已到國內',
     );
+  });
+
+  it('is read only once the group buy is archived, except for payments (GB-06)', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      status: LifecycleStatus.ARCHIVED,
+      query: { pickup: 'choose' },
+      order: order({
+        needsPickupChoice: true,
+        paymentTimingChanged: true,
+        canEditItems: false,
+        canCancel: false,
+      }),
+    });
+    expect(t.el.querySelector('[data-alert]')).toBeNull();
+    expect(t.el.querySelector('label.option')).toBeNull();
+    expect(t.button('選取貨方式')).toBeUndefined();
+    expect(t.el.querySelector('[data-testid="difference"]')?.textContent).toContain('NT$600');
+    expect(t.el.querySelectorAll('[data-testid="payment"]')).toHaveLength(3);
+    expect(t.el.textContent).toContain('新增一筆付款紀錄');
+    expect(t.el.querySelector('[data-testid="locked"]')?.textContent).toContain('已封存，');
+  });
+
+  it('keeps the pickup of an archived group buy as it is', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      status: LifecycleStatus.ARCHIVED,
+      order: order({
+        pickup: { type: PickupType.HOME, address: '台北市' },
+        paymentTiming: PaymentTiming.AT_DELIVERY,
+      }),
+    });
+    expect(t.button('修改取貨方式')).toBeUndefined();
+    expect(t.el.textContent).not.toContain('出貨時才');
   });
 
   it('saves the chosen pickup and shows it with its note', async () => {

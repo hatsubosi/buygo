@@ -290,18 +290,16 @@ func (s *EventService) CreateEvent(ctx context.Context, in EventInput) (*EventVi
 	return s.view(created, caller{id: userID, role: role, ok: true}, event.AccessManage), nil
 }
 
-// GetEvent returns an event as the caller may see it: drafts and archived
-// ones only to those who run it (NotFound for others), the transfer
-// instructions only to them and to registrants (GB-19).
+// GetEvent returns an event as the caller may see it: drafts only to those
+// who run it, archived ones also to registrants (GB-06; NotFound for
+// others), the transfer instructions only to them and to registrants
+// (GB-19).
 func (s *EventService) GetEvent(ctx context.Context, id string) (*EventView, error) {
 	ev, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	c := callerOf(ctx)
-	if !c.visible(ev) {
-		return nil, ErrNotFound
-	}
 	access := event.AccessPublic
 	switch {
 	case c.canManage(ev):
@@ -314,6 +312,9 @@ func (s *EventService) GetEvent(ctx context.Context, id string) (*EventView, err
 		if registered {
 			access = event.AccessRegistered
 		}
+	}
+	if !c.readable(ev, access == event.AccessRegistered) {
+		return nil, ErrNotFound
 	}
 	v := s.view(ev, c, access)
 	if access == event.AccessManage {

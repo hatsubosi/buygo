@@ -4340,9 +4340,10 @@ export const GroupBuyService: GenService<{
     output: typeof CreateGroupBuyResponseSchema;
   },
   /**
-   * GetGroupBuy returns one group buy with its products. Drafts and archived ones are
-   * returned only to the creator, managers and sysadmins. Private settings are blanked for
-   * other callers (see GroupBuySettings and rule GB-19).
+   * GetGroupBuy returns one group buy with its products. Drafts are returned only to
+   * the creator, managers and sysadmins; archived ones also to members with an order in it
+   * (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and
+   * rule GB-19).
    * Access: Public
    *
    * @generated from rpc buygo.v1.GroupBuyService.GetGroupBuy
@@ -4569,7 +4570,7 @@ export const GroupBuyService: GenService<{
   /**
    * UpdateMyPickup sets or changes how the caller receives the goods, or reports that the
    * convenience-store system has been filled in. Allowed before the goods arrive, also when
-   * the pickup timing is AT_ARRIVAL (PK-04).
+   * the pickup timing is AT_ARRIVAL (PK-04). Refused once the group buy is archived (PK-06).
    * Access: Authenticated (order owner)
    *
    * @generated from rpc buygo.v1.GroupBuyService.UpdateMyPickup

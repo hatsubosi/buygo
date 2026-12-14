@@ -135,19 +135,15 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, in GroupBuySetting
 	return s.view(created, caller{id: userID, role: role, ok: true}, groupbuy.AccessManage), nil
 }
 
-// GetGroupBuy returns a group buy as the caller may see it: drafts and
-// archived ones only to their managers (GB-05, GB-06; others get NotFound),
-// private settings redacted (GB-19).
+// GetGroupBuy returns a group buy as the caller may see it: drafts
+// only to their managers, archived ones also to those with an order (GB-05,
+// GB-06; others get NotFound), private settings redacted (GB-19).
 func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*GroupBuyView, error) {
 	gb, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	c := callerOf(ctx)
-	if !c.visible(gb) {
-		return nil, ErrNotFound
-	}
-
 	access := groupbuy.AccessPublic
 	switch {
 	case c.canManage(gb):
@@ -160,6 +156,9 @@ func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*GroupBuy
 		if ordered {
 			access = groupbuy.AccessOrdered
 		}
+	}
+	if !c.readable(gb, access == groupbuy.AccessOrdered) {
+		return nil, ErrNotFound
 	}
 
 	v := s.view(gb, c, access)

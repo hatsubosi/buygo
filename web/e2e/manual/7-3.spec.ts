@@ -125,6 +125,21 @@ for (const [width, height] of [
     expect(forbidden, 'the page asks for neither ListEvents nor ListGroupBuys').toEqual([]);
     expect(await seriousViolations(ming)).toEqual([]);
     await shot(ming, 'registration-tags', width, height);
+
+    // GB-06: the registrant still opens the archived event and reports a payment.
+    await cardOf(titles.archived).click();
+    await expect(ming.getByTestId('registered')).toContainText('應付 NT$300');
+    await expect(ming.getByText('活動已封存，無法修改或取消報名')).toBeVisible();
+    expect(await seriousViolations(ming)).toEqual([]);
+    await shot(ming, 'archived-event', width, height);
+    await ming.getByRole('link', { name: '回報付款' }).click();
+    await ming.getByRole('button', { name: '送出' }).click();
+    await expect(ming.getByTestId('registered')).toContainText('再回報一筆');
+    // Someone who did not register still gets nothing.
+    const guest = await (await browser.newContext({ baseURL })).newPage();
+    await guest.goto(`/e/${events.archived.id}`);
+    await expect(guest.getByText('找不到這個活動')).toBeVisible();
+    await guest.context().close();
     await context.close();
   });
 

@@ -344,6 +344,24 @@ func TestRule_PK06_PickupChangeWindow(t *testing.T) {
 		assert.NotNil(t, v.Order.PickupExternalDoneAt)
 	})
 
+	t.Run("archived group buy", func(t *testing.T) {
+		sh := newShop(t, withPickupTiming(groupbuy.PickupTimingAtArrival), withStoreLink(storeURL))
+		_, ctx := sh.buyer(t)
+		o := sh.save(t, ctx, sh.change(want(sh.s, 1)))
+		sh.mustPick(t, ctx, o.Order.ID, storePickup)
+		sh.setStatus(t, "archived")
+		_, err := sh.pick(ctx, o.Order.ID, homePickup)
+		require.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
+		_, err = sh.svc.UpdateMyPickup(ctx, service.UpdateMyPickupInput{OrderID: o.Order.ID, ExternalDone: true})
+		require.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
+		got := sh.myOrder(t, ctx).Order
+		assert.Equal(t, groupbuy.PickupTypeStore, got.PickupType)
+		assert.Nil(t, got.PickupExternalDoneAt)
+
+		sh.setStatus(t, "closed")
+		sh.mustPick(t, ctx, o.Order.ID, homePickup)
+	})
+
 	t.Run("UpdateMyPickup with no pickup chosen yet", func(t *testing.T) {
 		sh := newShop(t, withPickupTiming(groupbuy.PickupTimingAtArrival))
 		_, ctx := sh.buyer(t)
