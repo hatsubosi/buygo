@@ -4774,6 +4774,7 @@ A user as seen by a sysadmin.
 | ----- | ---- | ----- | ----------- |
 | me | [Me](#buygo-v1-Me) |  | Unset when the caller is not signed in. |
 | default_time_zone | [string](#string) |  | IANA name of this deployment&#39;s default time zone, for guests too. Clients show times in the device&#39;s zone and add the offset when it differs from this one. |
+| contact_url | [string](#string) |  | https address for reaching whoever runs this site, for guests too; shown on the privacy and terms pages. Empty when the deployment has none (development only). |
 
 
 

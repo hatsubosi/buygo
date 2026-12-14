@@ -157,6 +157,9 @@ message GetMeResponse {
   // IANA name of this deployment's default time zone, for guests too. Clients show times in the
   // device's zone and add the offset when it differs from this one.
   string default_time_zone = 2;
+  // https address for reaching whoever runs this site, for guests too; shown on the privacy and
+  // terms pages. Empty when the deployment has none (development only).
+  string contact_url = 3;
 }
 
 message UpdateMeRequest {

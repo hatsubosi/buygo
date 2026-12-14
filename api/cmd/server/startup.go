@@ -50,6 +50,24 @@ func defaultTimeZoneFromEnv(value string) (string, error) {
 	return value, nil
 }
 
+// contactURLFromEnv returns where visitors reach whoever runs the site, from
+// BUYGO_CONTACT_URL (A-13): an https address, shown on the privacy and terms
+// pages. Those pages promise a way to ask, so outside development a missing
+// one refuses to start.
+func contactURLFromEnv(appEnv, value string) (string, error) {
+	if value == "" {
+		if isDevelopment(appEnv) {
+			return "", nil
+		}
+		return "", errors.New("BUYGO_CONTACT_URL is required outside development")
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return "", fmt.Errorf("BUYGO_CONTACT_URL %q is not an https address", value)
+	}
+	return value, nil
+}
+
 // devLoginFromEnv reports whether the fake login is on (AU-11). It needs
 // BUYGO_DEV_LOGIN=true and APP_ENV=development; the flag with any other
 // APP_ENV, including unset, is an error: the server must not start.

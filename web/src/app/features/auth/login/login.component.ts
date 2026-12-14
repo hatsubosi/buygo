@@ -12,6 +12,7 @@ import {
 import { LOGIN_PROVIDERS, type LoginProviderName } from '../../../core/auth/login-providers';
 import { EventService } from '../../../core/event/event.service';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
+import { SiteLinks } from '../../../core/layout/site-links';
 import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
@@ -44,6 +45,7 @@ const DEV_ROLES: readonly { value: DevRole; label: string }[] = [
     UiInput,
     UiEmpty,
     UiLoadError,
+    SiteLinks,
   ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',

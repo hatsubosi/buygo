@@ -23,6 +23,7 @@ type UserHandler struct {
 	images image.PublicBase
 	// The deployment's default time zone, sent by GetMe (EV-06).
 	defaultZone string
+	contactURL  string
 
 	announcements *service.AnnouncementService
 }
@@ -49,6 +50,12 @@ func WithDefaultTimeZone(name string) UserHandlerOption {
 	return func(h *UserHandler) { h.defaultZone = name }
 }
 
+// WithContactURL sets the address GetMe reports for reaching whoever runs
+// the site (BUYGO_CONTACT_URL). Without it, none.
+func WithContactURL(address string) UserHandlerOption {
+	return func(h *UserHandler) { h.contactURL = address }
+}
+
 func NewUserHandler(svc *service.UserService, opts ...UserHandlerOption) *UserHandler {
 	h := &UserHandler{svc: svc, defaultZone: event.FallbackTimeZone}
 	for _, o := range opts {
@@ -64,7 +71,7 @@ func (h *UserHandler) GetMe(ctx context.Context, _ *connect.Request[v1.GetMeRequ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetMeResponse{Me: toProtoMe(me), DefaultTimeZone: h.defaultZone}), nil
+	return connect.NewResponse(&v1.GetMeResponse{Me: toProtoMe(me), DefaultTimeZone: h.defaultZone, ContactUrl: h.contactURL}), nil
 }
 
 func (h *UserHandler) UpdateMe(ctx context.Context, req *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {

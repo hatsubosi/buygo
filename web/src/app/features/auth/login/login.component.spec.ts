@@ -74,6 +74,13 @@ const links = (el: HTMLElement) =>
 describe('LoginComponent', () => {
   const options: LoginOptions = { providers: ['line'], devLogin: false };
 
+  it('links the privacy policy and the terms', async () => {
+    const { el } = await setup({ options });
+    for (const path of ['/privacy', '/terms']) {
+      expect(el.querySelector(`a[href="${path}"]`)).not.toBeNull();
+    }
+  });
+
   it('names the group buy or event the visitor came from', async () => {
     const g = await setup({ options, query: { redirect: '/g/g-7/order?x=1' }, title: '冬季代購' });
     expect(g.el.querySelector('[data-testid="destination"]')?.textContent).toContain('冬季代購');

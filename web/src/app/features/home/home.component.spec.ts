@@ -204,6 +204,13 @@ describe('HomeComponent', () => {
     expect(cards[0].textContent).toContain('我訂了 2 件 · 尚未付款');
   });
 
+  it('links the privacy policy and the terms at the bottom', async () => {
+    const f = await setup({ signedIn: false });
+    for (const path of ['/privacy', '/terms']) {
+      expect((f.nativeElement as HTMLElement).querySelector(`a[href="${path}"]`)).not.toBeNull();
+    }
+  });
+
   it('explains an empty site to a guest, with no actions', async () => {
     const f = await setup({ signedIn: false });
     expect(text(f, 'h1')).toBe('目前沒有開放中的團購或活動');

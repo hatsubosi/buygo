@@ -50,6 +50,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	contactURL, err := contactURLFromEnv(appEnv, os.Getenv("BUYGO_CONTACT_URL"))
+	if err != nil {
+		slog.Error("Invalid contact address", "error", err)
+		os.Exit(1)
+	}
+
 	devLogin, err := devLoginFromEnv(appEnv, os.Getenv("BUYGO_DEV_LOGIN"))
 	if err != nil {
 		slog.Error("Invalid dev login configuration", "error", err)
@@ -138,6 +144,7 @@ func main() {
 	// 6. Handlers
 	userHandler := handler.NewUserHandler(userSvc,
 		handler.WithDefaultTimeZone(defaultTimeZone),
+		handler.WithContactURL(contactURL),
 		handler.WithHome(service.NewHomeService(groupBuySvc, eventSvc), imageBase),
 		handler.WithAnnouncements(service.NewAnnouncementService(postgres.NewAnnouncementRepository(database), time.Now)))
 	groupBuyHandler := handler.NewGroupBuyHandler(groupBuySvc, imageBase)

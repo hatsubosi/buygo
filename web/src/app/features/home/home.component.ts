@@ -18,6 +18,7 @@ import {
   type Todo,
 } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
+import { SiteLinks } from '../../core/layout/site-links';
 import { EventService } from '../../core/event/event.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
@@ -65,6 +66,7 @@ export const HOME_TICK_MS = 60_000;
     UiTag,
     AnnouncementCardComponent,
     ProductImageComponent,
+    SiteLinks,
   ],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.css', './home-list.css'],

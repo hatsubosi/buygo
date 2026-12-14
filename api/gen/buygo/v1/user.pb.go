@@ -390,8 +390,11 @@ type GetMeResponse struct {
 	// IANA name of this deployment's default time zone, for guests too. Clients show times in the
 	// device's zone and add the offset when it differs from this one.
 	DefaultTimeZone string `protobuf:"bytes,2,opt,name=default_time_zone,json=defaultTimeZone,proto3" json:"default_time_zone,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// https address for reaching whoever runs this site, for guests too; shown on the privacy and
+	// terms pages. Empty when the deployment has none (development only).
+	ContactUrl    string `protobuf:"bytes,3,opt,name=contact_url,json=contactUrl,proto3" json:"contact_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetMeResponse) Reset() {
@@ -434,6 +437,13 @@ func (x *GetMeResponse) GetMe() *Me {
 func (x *GetMeResponse) GetDefaultTimeZone() string {
 	if x != nil {
 		return x.DefaultTimeZone
+	}
+	return ""
+}
+
+func (x *GetMeResponse) GetContactUrl() string {
+	if x != nil {
+		return x.ContactUrl
 	}
 	return ""
 }
@@ -2806,10 +2816,12 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x0fdefault_contact\x18\b \x01(\v2\x11.buygo.v1.ContactR\x0edefaultContact\x129\n" +
 	"\n" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x0e\n" +
-	"\fGetMeRequest\"Y\n" +
+	"\fGetMeRequest\"z\n" +
 	"\rGetMeResponse\x12\x1c\n" +
 	"\x02me\x18\x01 \x01(\v2\f.buygo.v1.MeR\x02me\x12*\n" +
-	"\x11default_time_zone\x18\x02 \x01(\tR\x0fdefaultTimeZone\"p\n" +
+	"\x11default_time_zone\x18\x02 \x01(\tR\x0fdefaultTimeZone\x12\x1f\n" +
+	"\vcontact_url\x18\x03 \x01(\tR\n" +
+	"contactUrl\"p\n" +
 	"\x0fUpdateMeRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12:\n" +
 	"\x0fdefault_contact\x18\x02 \x01(\v2\x11.buygo.v1.ContactR\x0edefaultContact\"0\n" +

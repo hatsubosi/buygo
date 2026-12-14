@@ -59,11 +59,14 @@ func TestUserHandler_GetMe(t *testing.T) {
 	assert.Nil(t, me.DefaultContact)
 	assert.Equal(t, "Asia/Taipei", resp.Msg.DefaultTimeZone)
 
-	configured := NewUserHandler(h.svc, WithDefaultTimeZone("Europe/London"))
+	assert.Empty(t, resp.Msg.ContactUrl, "none unless configured")
+
+	configured := NewUserHandler(h.svc, WithDefaultTimeZone("Europe/London"), WithContactURL("https://forms.example/a"))
 	for name, ctx := range map[string]context.Context{"guest": context.Background(), "member": fixtures.AuthContext(u)} {
 		resp, err := configured.GetMe(ctx, connect.NewRequest(&v1.GetMeRequest{}))
 		require.NoError(t, err, name)
 		assert.Equal(t, "Europe/London", resp.Msg.DefaultTimeZone, name)
+		assert.Equal(t, "https://forms.example/a", resp.Msg.ContactUrl, name)
 	}
 }
 

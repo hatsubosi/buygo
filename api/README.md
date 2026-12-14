@@ -76,6 +76,7 @@ cp .env.example .env
 | `DB_SSLMODE` | SSL mode (`disable` / `require`) | `disable` |
 | `BUYGO_SITE_ORIGIN` | The site's origin; cookie requests with another `Origin` are refused. Required unless `APP_ENV=development` | `http://localhost:<PORT>` in development |
 | `BUYGO_DEFAULT_TIME_ZONE` | IANA name of the default time zone (EV-06): the zone a new event starts in, and the one clients compare the device's zone with. An unknown name or `Local` stops the server from starting | `Asia/Taipei` |
+| `BUYGO_CONTACT_URL` | `https` address for reaching whoever runs the site, public on `/privacy` and `/terms`. Required unless `APP_ENV=development` | none in development |
 | `BUYGO_DEV_LOGIN` | `true` turns on the fake login `GET /auth/dev/login`. Only allowed with `APP_ENV=development`; the server refuses to start otherwise | off |
 | `BUYGO_COOKIE_KEY` | Base64 key (≥ 32 bytes) that signs the `buygo_oauth` login cookie. Required unless `APP_ENV=development` | random per start in development |
 | `BUYGO_DISCORD_CLIENT_ID`, `BUYGO_DISCORD_CLIENT_SECRET` | Discord login; enabled when the ID is set, and the secret is then required. Callback: `<BUYGO_SITE_ORIGIN>/auth/discord/callback` | off |

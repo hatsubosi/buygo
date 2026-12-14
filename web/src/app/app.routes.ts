@@ -205,6 +205,20 @@ export const routes: Routes = [
         ...RECHECK_ON_ROLE_CHANGE,
         data: { bottomNav: false },
       },
+      {
+        path: 'privacy',
+        title: '隱私權政策',
+        loadComponent: () =>
+          import('./features/legal/privacy-page.component').then((m) => m.PrivacyPageComponent),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        path: 'terms',
+        title: '服務條款',
+        loadComponent: () =>
+          import('./features/legal/terms-page.component').then((m) => m.TermsPageComponent),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
       // The old 我的訂單 pages (/user/dashboard and the rest) are /orders now.
       { path: 'user', pathMatch: 'full', redirectTo: 'orders' },
       { path: 'user/**', redirectTo: 'orders' },

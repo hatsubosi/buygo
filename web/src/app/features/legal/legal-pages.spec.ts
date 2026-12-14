@@ -1,0 +1,41 @@
+import { signal, type Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { PrivacyPageComponent } from './privacy-page.component';
+import { TermsPageComponent } from './terms-page.component';
+
+const FORM = 'https://forms.example/a';
+
+function render(page: Type<unknown>, contactUrl: string): HTMLElement {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: AuthService, useValue: { contactUrl: signal(contactUrl) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(page);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+describe('privacy and terms pages', () => {
+  for (const [page, title] of [
+    [PrivacyPageComponent, '隱私權政策'],
+    [TermsPageComponent, '服務條款'],
+  ] as const) {
+    it(`${title}: one heading and the deployment's contact address in a new tab`, () => {
+      const el = render(page, FORM);
+      expect([...el.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([title]);
+      const link = el.querySelector<HTMLAnchorElement>(`a[href="${FORM}"]`);
+      expect(link?.target).toBe('_blank');
+      expect(link?.rel).toBe('noopener noreferrer');
+    });
+
+    it(`${title}: says so when the contact address has not arrived`, () => {
+      const el = render(page, '');
+      expect(el.querySelector('a[target="_blank"]')).toBeNull();
+      expect(el.textContent).toContain('目前讀不到聯絡方式');
+    });
+  }
+});

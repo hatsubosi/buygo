@@ -72,6 +72,16 @@ describe('AuthService', () => {
     expect(defaultTimeZone()).toBe('Asia/Tokyo');
   });
 
+  it('takes the contact address from GetMe, guests too, and keeps it on logout', async () => {
+    getMe.mockResolvedValue({ contactUrl: 'https://forms.example/a' });
+    const { auth } = setup();
+    expect(auth.contactUrl()).toBe('');
+    await auth.init();
+    expect(auth.contactUrl()).toBe('https://forms.example/a');
+    auth.clear();
+    expect(auth.contactUrl()).toBe('https://forms.example/a');
+  });
+
   it('keeps the default time zone when GetMe sends none or a name the browser rejects', async () => {
     getMe.mockResolvedValue({ me: me(), defaultTimeZone: 'Mars/Base' });
     const { auth } = setup();

@@ -58,6 +58,28 @@ func TestDefaultTimeZoneFromEnv(t *testing.T) {
 	}
 }
 
+func TestContactURLFromEnv(t *testing.T) {
+	const form = "https://forms.example/d/abc?usp=x#top"
+	for _, appEnv := range []string{"development", "production", ""} {
+		if got, err := contactURLFromEnv(appEnv, form); err != nil || got != form {
+			t.Errorf("contactURLFromEnv(%q, form) = %q, %v", appEnv, got, err)
+		}
+		for _, value := range []string{"http://forms.example/a", "javascript:alert(1)", "mailto:a@b.example", "forms.example/a", "https://", "https://user@forms.example/"} {
+			if got, err := contactURLFromEnv(appEnv, value); err == nil {
+				t.Errorf("contactURLFromEnv(%q, %q) = %q, want an error", appEnv, value, got)
+			}
+		}
+	}
+	if got, err := contactURLFromEnv("development", ""); err != nil || got != "" {
+		t.Errorf("unset in development = %q, %v; want empty", got, err)
+	}
+	for _, appEnv := range []string{"production", ""} {
+		if _, err := contactURLFromEnv(appEnv, ""); err == nil {
+			t.Errorf("unset with APP_ENV=%q must be an error", appEnv)
+		}
+	}
+}
+
 // The session purge runs once at startup, then on every tick, and stops with
 // its context.
 func TestRunPeriodic(t *testing.T) {

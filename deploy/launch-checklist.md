@@ -10,11 +10,11 @@
 
 ---
 
-## 開始前先決定
+## 開始前先準備
 
-- [ ] **隱私權政策頁。** 網站現在沒有這一頁，而 Google 要求正式發布的外部應用程式要有（第 5 節）。要補的話是程式修改，得在第 2 節推送之前做完。
-  - 去哪裡：告訴 agent 你要補一頁、用別處的網址，還是先不發布 Google 登入（留在 Testing，只有你列入的測試使用者能用，最多 100 位）。
-  - 確認：你已選定一種；選擇補一頁時，那個提交已經在 `feat/stage-7-launch` 上。
+- [ ] **讀一遍隱私權政策與服務條款，準備聯絡網址。** 兩頁由 agent 照程式的實際行為寫成，不是法律意見；要改內容，得在第 2 節推送之前改完。聯絡網址會公開在這兩頁，用表單或社群頁，要看得到對方留下的訊息。
+  - 去哪裡：本機的 `/privacy` 與 `/terms`；聯絡網址在你選的表單或社群服務建立。
+  - 確認：兩頁的內容你都同意；用沒登入的瀏覽器打得開聯絡網址，送一則測試訊息收得到。
 
 ---
 
@@ -176,7 +176,7 @@
   - 要加的 Authorized redirect URI：`https://<網域>/auth/google/callback`。若介面要求，也加 Authorized JavaScript origins：`https://<網域>`。
   - 確認：client 的詳細頁列出 `https://<網域>/auth/google/callback`。Client ID 與 Client secret 存進密碼管理工具。
 
-- [ ] **Google：填寫 Branding。** 應用程式名稱、支援 email、授權網域 `<網域>`、首頁網址 `https://<網域>`，以及隱私權政策網址。**網站現在沒有隱私權政策頁，先看〈開始前先決定〉。** Google 官方說明寫「These links are required for all external production apps」（首頁、隱私權政策、服務條款連結，外部的正式應用程式都要）；政策要放在和首頁同一個網域；首頁不能只是登入頁。
+- [ ] **Google：填寫 Branding。** 應用程式名稱、支援 email、授權網域 `<網域>`、首頁網址 `https://<網域>`、隱私權政策 `https://<網域>/privacy`、服務條款 `https://<網域>/terms`。Google 官方說明寫「These links are required for all external production apps」（首頁、隱私權政策、服務條款連結，外部的正式應用程式都要）；政策要放在和首頁同一個網域；首頁不能只是登入頁。
   - 去哪裡：Google Auth Platform → Branding。
   - 確認：儲存成功，沒有錯誤訊息，隱私權政策網址可從外部開啟。
 
@@ -200,15 +200,15 @@
   - 指令：`openssl rand -base64 32`（給 `BUYGO_COOKIE_KEY`），`openssl rand -hex 24`（給 `DB_PASSWORD`）。
   - 確認：兩段輸出都有內容。值只貼進 `.env`，不要貼到聊天。
 
-- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `COMPOSE_FILE`、`APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。要你填的有 17 個：
-  - `BUYGO_SITE_ORIGIN=https://<網域>`（結尾沒有斜線）、`BUYGO_COOKIE_KEY`、`DB_PASSWORD`
+- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `COMPOSE_FILE`、`APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。要你填的有 18 個：
+  - `BUYGO_SITE_ORIGIN=https://<網域>`（結尾沒有斜線）、`BUYGO_CONTACT_URL`（聯絡網址，一定要 https）、`BUYGO_COOKIE_KEY`、`DB_PASSWORD`
   - `BUYGO_S3_ENDPOINT`、`BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY`（圖片桶與圖片金鑰）
   - `BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.<網域>`（一定要 https，結尾沒有斜線）
   - `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY`（備份桶與備份金鑰）
   - `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET`、`BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET`、`BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET`
   - 各變數的意思見 [algorithms.md 的 A-13](../docs/wayfinder/impl/algorithms.md)。不要設 `BUYGO_DEV_LOGIN`。
   - 確認（只印名稱，不印值）：
-    - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 17 個名稱）。
+    - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 18 個名稱）。
     - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
     - `grep -v '^#' /opt/buygo/deploy/.env | grep -c '\$'` 輸出 `0`（值裡沒有 `$`）。
 

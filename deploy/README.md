@@ -126,6 +126,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | `COMPOSE_FILE` | 固定是 `docker-compose.prod.yml`，讓這個資料夾裡的 `docker compose` 指令都指正式的檔；少了它腳本會拒絕執行 |
 | `APP_ENV` | 固定是 `production` |
 | `BUYGO_SITE_ORIGIN` | 網站網址 `https://<網域>`，結尾沒有斜線；也是 Caddy 申請憑證的網域 |
+| `BUYGO_CONTACT_URL` | 訪客怎麼聯絡你：表單或社群頁的 `https` 網址，公開顯示在隱私權政策與服務條款 |
 | `BUYGO_COOKIE_KEY` | 簽登入流程 cookie 的金鑰（`openssl rand -base64 32`） |
 | `DB_USER`、`DB_NAME`、`DB_PASSWORD`、`DB_SSLMODE` | 資料庫；密碼只在第一次建立資料庫時生效 |
 | `BUYGO_S3_ENDPOINT` | R2 的端點 `https://<帳號 ID>.r2.cloudflarestorage.com`；圖片與備份共用 |
@@ -253,6 +254,7 @@ BUYGO_SITE_PORT=18443
 BUYGO_STORAGE_PORT=18444
 BUYGO_IMAGE_PORT=18445
 BUYGO_SITE_ORIGIN=https://buygo.localhost:18443
+BUYGO_CONTACT_URL=https://example.com/contact
 BUYGO_S3_ENDPOINT=http://storage.localhost:18444
 BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.localhost:18445/<圖片桶>
 ```

@@ -27,12 +27,15 @@ export class AuthService {
 
   private readonly _user = signal<Me | null>(null);
   private readonly _loading = signal(true);
+  private readonly _contactUrl = signal('');
   private started: Promise<void> | null = null;
   private redirecting = false;
 
   readonly user = this._user.asReadonly();
   /** True until the startup GetMe has answered. */
   readonly isLoading = this._loading.asReadonly();
+  /** Where visitors reach whoever runs the site (BUYGO_CONTACT_URL); '' until GetMe answers. */
+  readonly contactUrl = this._contactUrl.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
 
   /** Asks GetMe once; later calls return the same answer. */
@@ -133,6 +136,7 @@ export class AuthService {
     try {
       const res = await this.client.getMe({});
       this._user.set(res.me ?? null);
+      this._contactUrl.set(res.contactUrl);
       if (res.defaultTimeZone) setDefaultTimeZone(res.defaultTimeZone);
     } catch (err) {
       // Treat as a guest. A suspended user was already handled by the error
