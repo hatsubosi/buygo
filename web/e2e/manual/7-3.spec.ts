@@ -115,6 +115,12 @@ for (const [width, height] of [
     await expect(tagOf(titles.archived)).toHaveText('已封存');
     await expect(tagOf(titles.closed)).toHaveText('已截止');
     await expect(tagOf(titles.open)).toContainText('開放中 · 還有');
+    // An archived event no longer asks for payment; the amount stays (HM-02).
+    const cardOf = (title: string) => ming.locator('a.card', { hasText: title });
+    await expect(cardOf(titles.open)).toContainText('請付款');
+    await expect(cardOf(titles.closed)).toContainText('請付款');
+    await expect(cardOf(titles.archived)).not.toContainText('請付款');
+    await expect(cardOf(titles.archived)).toContainText('應付');
     await ming.waitForLoadState('networkidle');
     expect(forbidden, 'the page asks for neither ListEvents nor ListGroupBuys').toEqual([]);
     expect(await seriousViolations(ming)).toEqual([]);

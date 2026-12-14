@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 )
 
 var _ EventHomeSource = (*EventService)(nil)
@@ -26,7 +27,7 @@ func (s *EventService) FeaturedEvent(ctx context.Context, now time.Time) (*Featu
 
 // RegistrationTodos lists the caller's registrations with something to
 // pay and not reported yet (A-15: the one kind for registrations), newest
-// first.
+// first. An archived event asks for nothing, like an archived group buy.
 func (s *EventService) RegistrationTodos(ctx context.Context) ([]*Todo, error) {
 	c := callerOf(ctx)
 	if !c.ok {
@@ -38,6 +39,9 @@ func (s *EventService) RegistrationTodos(ctx context.Context) ([]*Todo, error) {
 	}
 	var todos []*Todo
 	for _, r := range regs {
+		if events[r.EventID].Status == lifecycle.Archived {
+			continue
+		}
 		if due := r.Summary().Unreported(); due > 0 {
 			todos = append(todos, &Todo{Kind: groupbuy.TodoPayDifference, EventID: r.EventID,
 				Title: events[r.EventID].Title, Amount: due})

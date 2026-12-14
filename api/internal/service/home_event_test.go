@@ -124,3 +124,20 @@ func TestRule_HM02_TodosOnlyOwnAndActionable_Registrations(t *testing.T) {
 	assert.Empty(t, got)
 	assert.NotNil(t, got)
 }
+
+// HM-02: a closed event still asks for what is owed; an archived one asks
+// for nothing, like an archived group buy, and asks again once restored.
+func TestRule_HM02_ArchivedEventIsNotListed(t *testing.T) {
+	e := newRegEnv(t, nil)
+	home := service.NewHomeService(e.svc, e.events)
+	ctx, _ := e.registered(t)
+	for _, c := range []struct {
+		status string
+		want   int
+	}{{"open", 1}, {"closed", 1}, {"archived", 0}, {"closed", 1}} {
+		require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+` WHERE id = ?`, c.status, e.evID).Error)
+		got, err := home.GetMyTodos(ctx)
+		require.NoError(t, err)
+		assert.Len(t, got, c.want, c.status)
+	}
+}
