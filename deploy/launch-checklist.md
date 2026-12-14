@@ -1,0 +1,313 @@
+# 正式上線清單（第一次上線）
+
+照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
+
+- 這份清單對應 [7-6](../docs/wayfinder/impl/stages/stage-7.md)。部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
+- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。
+- 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是用 `ssh -i ~/buygo-deploy deploy@<主機>` 登入後執行（第 4 節建好之後才能用）。
+- 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
+- 本清單假設主機是 Ubuntu。價格與方案資料是 2026-12-14 查的，下單前要再查一次。
+
+---
+
+## 開始前先決定
+
+- [ ] **隱私權政策頁。** 網站現在沒有這一頁，而 Google 要求正式發布的外部應用程式要有（第 5 節）。要補的話是程式修改，得在第 2 節推送之前做完。
+  - 去哪裡：告訴 agent 你要補一頁、用別處的網址，還是先不發布 Google 登入（留在 Testing，只有你列入的測試使用者能用，最多 100 位）。
+  - 確認：你已選定一種；選擇補一頁時，那個提交已經在 `feat/stage-7-launch` 上。
+
+---
+
+## 1. 帳號與網域
+
+- [ ] **買網域。** 在你選的註冊商買 `<網域>`。
+  - 去哪裡：你選的網域註冊商網站。
+  - 確認：註冊商的帳號裡看得到 `<網域>`，到期日在未來。
+
+- [ ] **把網域加進 Cloudflare。** 讓 DNS 交給 Cloudflare。
+  - 去哪裡：Cloudflare 儀表板，加入網站 `<網域>`。
+  - 確認：Cloudflare 的網域頁顯示這個網域已啟用。
+
+- [ ] **把 nameserver 改成 Cloudflare 給的兩組。**
+  - 去哪裡：註冊商的 nameserver 設定（名稱依註冊商而定）。
+  - 確認：在自己電腦執行 `dig NS <網域> +short`，回傳的是 Cloudflare 的 nameserver。
+
+---
+
+## 2. 推送到 GitHub
+
+目前專案沒有 remote。所有工作都在分支 `feat/stage-7-launch`，`main` 是它的祖先，所以 `main` 可以直接快轉過去，不需要 PR。只有已 commit 的內容會上去；未追蹤的 `.claude/launch.json` 不會進 repo，也不要加進去。先執行 `/usr/bin/git status --short`，除了它之外要沒有其他輸出；有的話先請 agent 提交，不然切換分支會失敗。
+
+- [ ] **建立空的 GitHub 儲存庫。** 擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。
+  - 去哪裡：GitHub 右上角 + → New repository，Owner 選 `hatsubosi`。
+  - 確認：網址是 `https://github.com/hatsubosi/<repo>`，頁面是空的儲存庫。
+
+- [ ] **本機把 `main` 快轉到功能分支，加 remote，推送 `main`。**
+  - 去哪裡：你電腦上專案根目錄的終端機。
+  - 指令：
+    - `/usr/bin/git switch main && /usr/bin/git merge --ff-only feat/stage-7-launch`
+    - `/usr/bin/git remote add origin git@github.com:hatsubosi/<repo>.git`
+    - `/usr/bin/git push -u origin main`
+  - 確認：`merge --ff-only` 沒有報錯；GitHub 的儲存庫頁顯示分支 `main` 和你的提交。
+
+- [ ] **記下要上線的完整提交雜湊。** 第 8 節要用。
+  - 去哪裡：專案根目錄的終端機：`/usr/bin/git rev-parse HEAD`。
+  - 確認：輸出是 40 個字元，和 GitHub 上 `main` 最新提交的雜湊相同。
+
+- [ ] **確認推送 `main` 觸發的 Actions 全部綠燈。**
+  - 去哪裡：GitHub → Actions，篩選 `main` 分支。
+  - 預期會跑的 workflow（依各檔的 `on:`）：
+    - 每次推送 `main` 都跑：`Images`、`End-to-end`、`Gitleaks`。
+    - 有路徑篩選，檔案符合才跑：`Backend`（`api/**`、`proto/**`）、`Frontend`（`web/**`、`proto/**`、`deploy/**`）、`Proto`（`proto/**`、`buf*.yaml`、產生的檔案等）。
+    - 不會自動跑：`Deploy`，只能手動執行（第 8 節）。
+  - 確認：`Images`、`End-to-end`、`Gitleaks` 是綠的，實際跑起來的其他 workflow 也是綠的。沒跑起來的路徑篩選項目不算失敗。
+
+- [ ] **確認映像已推上 GitHub Packages。**
+  - 去哪裡：GitHub 的 hatsubosi → Packages。
+  - 確認：`buygo-api` 與 `buygo-web` 兩個套件都存在，而且有上面記下的雜湊當 tag。
+
+---
+
+## 3. Cloudflare R2（圖片與備份）
+
+圖片桶與備份桶是兩個桶。備份裡有收件人的姓名、電話與地址，**不要**和圖片放同一個桶。
+
+- [ ] **建立圖片桶 `<圖片桶>`。**
+  - 去哪裡：Cloudflare 儀表板 → R2 object storage → 建立儲存桶。
+  - 確認：桶清單看得到 `<圖片桶>`。
+
+- [ ] **圖片桶接自訂網域 `img.<網域>`，公開讀取。** 網域必須已在同一個 Cloudflare 帳號裡（第 1 節）。
+  - 去哪裡：`<圖片桶>` → Settings 分頁 → Custom Domains → Add，填 `img.<網域>`，Continue，看過 DNS 記錄後按 Connect Domain。
+  - 確認：狀態從 Initializing 變成 Active（要幾分鐘；不動時，用桶旁 `...` 選單的 Retry connection）。再執行 `curl -sI https://img.<網域>/`，有 HTTP 回應（空桶回 404 也算正常）。
+
+- [ ] **設定圖片桶的 CORS，只允許本站上傳。**
+  - 去哪裡：`<圖片桶>` → Settings → CORS Policy。貼上 [deploy/README.md](README.md#兩個-r2-儲存桶) 裡的 JSON，`AllowedOrigins` 只寫 `https://<網域>`。
+  - 確認：儲存後，規則內容和 README 的 JSON 一致，`AllowedMethods` 只有 `PUT`。
+
+- [ ] **建立備份桶 `<備份桶>`，保持私有。** 不開公開讀取，不接自訂網域。
+  - 去哪裡：同上，建立儲存桶。
+  - 確認：`<備份桶>` 的 Settings 裡沒有公開讀取，Custom Domains 是空的。
+
+- [ ] **備份桶加生命週期規則：14 天後刪除。** 腳本不會刪舊檔，要靠這條規則。
+  - 去哪裡：`<備份桶>` → Settings → Object Lifecycle Rules，新增一條 14 天後刪除。
+  - 確認：規則清單看得到這一條（14 天，刪除）。
+
+- [ ] **建立兩把 API 金鑰：圖片桶一把、備份桶一把。** 每把都選 Object Read & Write，並限定只能用一個桶。
+  - 去哪裡：R2 object storage 的 Overview → Account Details → API Tokens 旁的 Manage → Create Account API token（或 Create User API token）。Permissions 選 Object Read & Write，再選「scope your token to a set of buckets」的那個桶選項，只選一個桶。
+  - 確認：建立後把 Access Key ID 與 Secret Access Key 存進密碼管理工具；Secret 只會顯示一次。備份那把之後只放主機的 `.env`，不放 GitHub。
+
+- [ ] **記下 R2 的端點。** 格式是 `https://<帳號 ID>.r2.cloudflarestorage.com`。
+  - 去哪裡：Cloudflare 官方說明的「找帳號 ID」頁（見來源）；帳號 ID 在儀表板的位置未查證，以畫面為準。
+  - 確認：端點格式和上面一致，之後填進 `.env` 的 `BUYGO_S3_ENDPOINT`。
+
+---
+
+## 4. 主機（VPS）
+
+- [ ] **比價，決定主機方案。** 2GB 方案每月要在 15 美元內。
+  - 2026-12-14 查到的價格（下單前要重查）：
+    - DigitalOcean Basic Droplet 2 GiB、1 vCPU、50 GiB SSD：每月 12 美元。可用區域表顯示 Basic 在 SGP1（新加坡）可用；表上沒有東京。
+    - Hetzner 新加坡 CPX12（1 vCPU、2 GB、40 GB）：每月 €15.99，未含稅。依匯率與稅會超過 15 美元。
+  - 去哪裡：各家的價格頁。
+  - 確認：你寫下選定方案的月費、地區與稅的算法。超過預算就先問 agent 再決定。
+
+- [ ] **建立 VPS，安裝 Ubuntu。** 建立時把你自己的 SSH 公鑰放進去。
+  - 去哪裡：你選的主機商後台。
+  - 確認：你的電腦用 `ssh <管理者>@<主機>` 登得進去，而且 `sudo -v` 可用。
+
+- [ ] **設定自動安全更新。**（管理者）
+  - 指令：`sudo apt update && sudo apt install -y unattended-upgrades`，再 `sudo dpkg-reconfigure -plow unattended-upgrades`，選「是」。
+  - 確認：`cat /etc/apt/apt.conf.d/20auto-upgrades` 有 `APT::Periodic::Unattended-Upgrade "1";`。
+
+- [ ] **設定防火牆，只開 SSH、80、443。**（管理者）先允許 SSH 再啟用，避免把自己鎖在外面。
+  - 指令：`sudo ufw allow OpenSSH`、`sudo ufw allow 80/tcp`、`sudo ufw allow 443/tcp`、`sudo ufw enable`。
+  - 確認：`sudo ufw status verbose` 只列出 OpenSSH、80、443。另開一個終端機確認 SSH 還能登入。
+
+- [ ] **安裝 Docker Engine 與 compose 外掛。**（管理者）依 Docker 官方的安裝文件做。
+  - 確認：`docker compose version` 有版本號輸出。
+
+- [ ] **建立部署使用者 `deploy`，加入 docker 群組，建立部署目錄。**（管理者）
+  - 指令：`sudo adduser deploy`；`sudo usermod -aG docker deploy`；`sudo mkdir -p /opt/buygo/deploy && sudo chown deploy:deploy /opt/buygo/deploy`。
+  - 確認：`id deploy` 的群組裡有 `docker`；`sudo -u deploy touch /opt/buygo/deploy/x && sudo -u deploy rm /opt/buygo/deploy/x` 沒有錯誤。
+
+- [ ] **產生部署專用的 SSH 金鑰，把公鑰裝給 `deploy`。** 這把金鑰不設密碼，因為 Actions 無法輸入密碼；它和備份金鑰無關。
+  - 你的電腦：`ssh-keygen -t ed25519 -f ~/buygo-deploy -N ""`，再 `scp ~/buygo-deploy.pub <管理者>@<主機>:/tmp/buygo-deploy.pub`。
+  - 主機（管理者）：
+    - `sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh`
+    - `sudo install -m 600 -o deploy -g deploy /tmp/buygo-deploy.pub /home/deploy/.ssh/authorized_keys`
+    - `rm /tmp/buygo-deploy.pub`
+  - 確認：`sudo ls -ld /home/deploy/.ssh` 是 `drwx------` 且擁有者是 `deploy deploy`；`sudo ls -l /home/deploy/.ssh/authorized_keys` 是 `-rw-------`；你的電腦執行 `ssh -i ~/buygo-deploy deploy@<主機> hostname` 不用輸入密碼，印出主機名稱。
+
+- [ ] **Cloudflare 新增 A 記錄，指到主機，代理狀態設為「僅 DNS」。** 若要用 Cloudflare 代理，先停下來問 agent，因為流量限制器要改設定。
+  - 去哪裡：Cloudflare 儀表板 → `<網域>` → DNS → Records → Add record。Type 選 A，Name 填 `@`，IPv4 填主機的 IP，Proxy status 選「僅 DNS」（灰色雲）。
+  - 確認：`dig +short <網域>` 回傳主機的 IP，而且該筆記錄是「僅 DNS」。
+
+- [ ] **在 GitHub 建立只能讀取套件的 token，並讓 `deploy` 登入 ghcr.io。** Token 只勾 `read:packages`，必須是 classic token（ghcr.io 只接受 classic）。
+  - 去哪裡：GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)，只勾 `read:packages`。
+  - 主機（deploy）：`docker login ghcr.io -u <GitHub 帳號>`，提示時貼上 token。
+  - 確認：顯示 `Login Succeeded`。Token 不要寫進指令，也不要貼到聊天。
+
+---
+
+## 5. 登入方式（Discord、LINE、Google）
+
+三家的回呼網址要完整寫出，和網站的 `https://<網域>` 完全一致，不能多斜線，不能用 http。網站要求的 scope（`api/internal/adapter/oauth/providers.go`）：Discord `identify email`，LINE `openid profile email`，Google `openid email profile`。
+
+- [ ] **Discord：加入正式的回呼網址。**
+  - 去哪裡：Discord Developer Portal（discord.com/developers/applications）→ 你的應用程式 → OAuth2 → Redirects。Discord 官方文件只說「註冊你建立應用程式時填的網址」，沒寫確切的標籤，以畫面為準。
+  - 要加的網址：`https://<網域>/auth/discord/callback`
+  - 確認：清單看得到這一行。Client ID 與 Client Secret 存進密碼管理工具。
+
+- [ ] **LINE：加入正式的回呼網址。**
+  - 去哪裡：[LINE Developers Console](https://developers.line.biz/console/) → 你的 provider → LINE Login channel → LINE Login 分頁，Callback URL。
+  - 要加的網址：`https://<網域>/auth/line/callback`
+  - 確認：清單看得到這一行。Channel ID 與 Channel secret 存進密碼管理工具。
+
+- [ ] **LINE：建議申請 email 權限（不是必要）。** 網站會要求 `email` scope，但沒有 email 也能登入：程式只在有 email 時存它，沒有就留空，資料庫欄位可為空，系統不用 email 辨識使用者。LINE 官方文件沒寫「沒核准時要求 email 會怎樣」（會拒絕還是只是不給），所以這裡不保證行為。
+  - 去哪裡：LINE Developers Console → 你的 channel → Basic settings → OpenID Connect → Apply。同意條款並上傳一張截圖，說明用途。
+  - 確認：Email address permission 顯示 Applied。若不申請，上線後用 LINE 登入一次，確認能成功（7-7 的三家登入測試會涵蓋）；被拒絕就回來申請。
+
+- [ ] **LINE：發布 channel。** 新 channel 預設是 Developing，只有 Admin 與 Tester 能登入。發布後不能改回 Developing。
+  - 去哪裡：LINE Developers Console → 你的 channel，點上方的「Developing」狀態，再確認發布。
+  - 確認：channel 狀態不再是 Developing，一般使用者可以登入。
+
+- [ ] **Google：建立正式的 Web 應用程式 OAuth client。**
+  - 去哪裡：Google Cloud Console → Google Auth Platform → Clients → 建立 client，類型選 Web application。
+  - 要加的 Authorized redirect URI：`https://<網域>/auth/google/callback`。若介面要求，也加 Authorized JavaScript origins：`https://<網域>`。
+  - 確認：client 的詳細頁列出 `https://<網域>/auth/google/callback`。Client ID 與 Client secret 存進密碼管理工具。
+
+- [ ] **Google：填寫 Branding。** 應用程式名稱、支援 email、授權網域 `<網域>`、首頁網址 `https://<網域>`，以及隱私權政策網址。**網站現在沒有隱私權政策頁，先看〈開始前先決定〉。** Google 官方說明寫「These links are required for all external production apps」（首頁、隱私權政策、服務條款連結，外部的正式應用程式都要）；政策要放在和首頁同一個網域；首頁不能只是登入頁。
+  - 去哪裡：Google Auth Platform → Branding。
+  - 確認：儲存成功，沒有錯誤訊息，隱私權政策網址可從外部開啟。
+
+- [ ] **Google：把應用程式發布到正式環境（移出 Testing）。** Testing 狀態最多 100 位測試使用者。官方說明：只要求姓名、email、profile 範圍的應用程式不會有警告，授權也不會在 7 天後過期；而「只用非敏感 scope 時，不強制通過驗證」。Google 的 scope 總表沒有把 `openid`、`email`、`profile` 標成敏感，但沒有一句明確寫「這三個是非敏感」。要在同意畫面顯示應用程式名稱與 logo，需要做較輕的品牌驗證。
+  - 去哪裡：Google Auth Platform → Audience → Publish app。
+  - 確認：Audience 頁顯示 publishing status 為 In production。Publish app 按不下去，或出現要求送審的訊息，就停下來問 agent。
+
+---
+
+## 6. 主機上的 `.env`
+
+部署流程不會替你建立 `.env`，所以先把範本複製到主機再填。
+
+- [ ] **把範本複製到主機，並立刻設權限 600。**
+  - 你的電腦，在 repo 根目錄：
+    - `scp -i ~/buygo-deploy deploy/.env.production.example deploy@<主機>:/opt/buygo/deploy/.env`
+    - `ssh -i ~/buygo-deploy deploy@<主機> chmod 600 /opt/buygo/deploy/.env`
+  - 確認：主機（deploy）執行 `ls -l /opt/buygo/deploy/.env`，顯示 `-rw-------`。
+
+- [ ] **在主機產生兩個隨機值。**（deploy）第一個是 cookie 金鑰，第二個是資料庫密碼。
+  - 指令：`openssl rand -base64 32`（給 `BUYGO_COOKIE_KEY`），`openssl rand -hex 24`（給 `DB_PASSWORD`）。
+  - 確認：兩段輸出都有內容。值只貼進 `.env`，不要貼到聊天。
+
+- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `COMPOSE_FILE`、`APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。要你填的有 17 個：
+  - `BUYGO_SITE_ORIGIN=https://<網域>`（結尾沒有斜線）、`BUYGO_COOKIE_KEY`、`DB_PASSWORD`
+  - `BUYGO_S3_ENDPOINT`、`BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY`（圖片桶與圖片金鑰）
+  - `BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.<網域>`（一定要 https，結尾沒有斜線）
+  - `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY`（備份桶與備份金鑰）
+  - `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET`、`BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET`、`BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET`
+  - 各變數的意思見 [algorithms.md 的 A-13](../docs/wayfinder/impl/algorithms.md)。不要設 `BUYGO_DEV_LOGIN`。
+  - 確認（只印名稱，不印值）：
+    - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 17 個名稱）。
+    - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
+    - `grep -v '^#' /opt/buygo/deploy/.env | grep -c '\$'` 輸出 `0`（值裡沒有 `$`）。
+
+---
+
+## 7. GitHub Actions 的 secrets
+
+只放部署用的三個值。備份金鑰不放這裡。
+
+- [ ] **產生主機的 known hosts，並核對指紋。**
+  - 你的電腦：`ssh-keyscan <主機> > ~/buygo-known-hosts.txt`，再 `ssh-keygen -lf ~/buygo-known-hosts.txt`。
+  - 主機（管理者）：`sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`。
+  - 確認：兩邊 ed25519 的指紋相同。
+
+- [ ] **在 GitHub 新增三個 repository secret。**
+  - 去哪裡：GitHub 儲存庫 → Settings → Secrets and variables → Actions → New repository secret。
+  - 名稱與內容：
+    - `DEPLOY_SSH_TARGET`：`deploy@<主機>`
+    - `DEPLOY_SSH_KEY`：`~/buygo-deploy` 私鑰的完整內容
+    - `DEPLOY_KNOWN_HOSTS`：`~/buygo-known-hosts.txt` 的完整內容
+  - 確認：清單看得到這三個名稱，值不會顯示，而且沒有 `BUYGO_BACKUP_` 開頭的 secret。
+
+---
+
+## 8. 第一次部署
+
+- [ ] **執行 Deploy workflow，填入完整提交雜湊。**
+  - 去哪裡：GitHub → Actions → Deploy → Run workflow，分支選 `main`，tag 填第 2 節記下的 40 字元雜湊。它會先確認該提交在 `main` 上，再對同一個提交跑 End-to-end。
+  - 確認：check、e2e、deploy 三個工作都是綠的。
+
+- [ ] **在主機看部署紀錄與容器狀態。**（deploy）
+  - 指令：`cd /opt/buygo/deploy && tail -n 20 deployed.log && docker compose ps`。
+  - 確認：`deployed.log` 有這次提交的新記錄；只有 web 對外開放 80 與 443，db 與 api 沒有對外連接埠。失敗時看 `docker compose logs --tail 100 api`。
+
+- [ ] **確認網站有 HTTPS 憑證。**
+  - 你的電腦：`curl -sI https://<網域>`。
+  - 確認：第一行是 `HTTP/2 200`（或 `HTTP/1.1 200`）。
+
+---
+
+## 9. 上線後確認與第一位系統管理員
+
+- [ ] **確認登入設定與假登入已關閉。**
+  - 你的電腦：`curl -s https://<網域>/auth/providers`，再 `curl -s -o /dev/null -w "%{http_code}\n" https://<網域>/auth/dev/login`。
+  - 確認：第一個輸出含 `"dev_login":false` 並列出 discord、line、google；第二個輸出是 `404`。
+
+- [ ] **用三家之中任一家登入一次，複製自己的「使用者 ID」。** 三家各登入一次的完整測試在 [7-7](../docs/wayfinder/impl/stages/stage-7.md) 做。
+  - 去哪裡：瀏覽器開 `https://<網域>`，登入後到個人頁 `/me`，「使用者 ID」旁按「複製」。
+  - 確認：你已記下這串 ID。它不是密碼，但不要公開。
+
+- [ ] **在主機把自己升為系統管理員。**（deploy）
+  - 指令：`cd /opt/buygo/deploy && docker compose exec api admin promote <使用者 ID>`。用法見 `api/README.md`。
+  - 確認：指令印出你的 ID 與顯示名稱。在瀏覽器重新整理頁面（不需要重新登入：API 每個請求都重新讀取目前的角色，網頁啟動時再向 API 問一次），主選單出現「系統管理」。
+
+- [ ] **建立初始的匯率進位模板與規格模板。**
+  - 去哪裡：網站 → 系統管理 → 模板，按「新增匯率進位模板」與「新增規格模板」。
+  - 確認：兩個清單各看得到剛建的模板。
+
+- [ ] **授予需要的人「主辦人」角色。** 你自己不需要：系統管理員本來就能開團購（GB-01），而且系統管理員不能改自己的角色（AU-09）。
+  - 去哪裡：網站 → 系統管理 → 使用者，找到那個人。電腦版直接在「角色」欄選「主辦人」，再按確認框的「改為主辦人」；手機版點開那個人，選角色後按「變更角色」。對方要先登入過一次才找得到。
+  - 確認：該使用者的角色欄顯示「主辦人」。
+
+- [ ] **設定每天的備份排程。**（deploy）
+  - 指令：`crontab -e`，加入這一行（時間是主機的時區）：
+    `15 19 * * * /opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`
+  - 確認：`crontab -l` 有這一行。
+
+- [ ] **手動跑一次備份。**（deploy）
+  - 指令：`/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`。
+  - 確認：`<備份桶>` 裡出現 `buygo-<UTC 時間>.dump`，而且 `backup.log` 沒有 `backup FAILED`。
+
+- [ ] **還原演練。** 本清單不做，見 [7-7](../docs/wayfinder/impl/stages/stage-7.md)。
+  - 去哪裡：步驟在 [deploy/README.md](README.md#備份與還原)。
+  - 確認：7-7 的完成條件全部達成。
+
+---
+
+## 未查證的項目
+
+- LINE 沒核准 email 權限就要求 `email` scope 時，LINE 會拒絕授權還是只是不回 email：官方文件沒寫。我們的程式在沒有 email 時仍可登入，但沒有實測。
+- Google 的 `openid`、`email`、`profile` 是否明確屬於「非敏感」：官方頁面沒有一句直接寫明；依 scope 總表未標示敏感推定。
+- Discord 後台 OAuth2 → Redirects 的確切標籤：官方文件沒寫，以畫面為準。
+- Google Cloud Console 的 Clients 與建立 client 的按鈕確切名稱：以畫面為準。
+- R2 帳號 ID 在儀表板的確切位置：以畫面為準。
+- DigitalOcean 可用區域表只確認 Basic 類別在 SGP1 可用，沒列單一尺寸；建立 Droplet 時以畫面為準。表上沒有東京。
+- Hetzner 的稅額與以美元計的實際金額：官方頁面只給未稅歐元。
+
+## 來源
+
+- LINE email 權限與 scope：https://developers.line.biz/en/docs/line-login/integrate-line-login/
+- LINE ID token 的 email 欄位：https://developers.line.biz/en/docs/line-login/verify-id-token/
+- LINE 發布 channel：https://developers.line.biz/en/docs/line-login/getting-started/
+- Google Branding 頁（隱私權政策必填）：https://support.google.com/cloud/answer/15549049
+- Google 驗證（只有非敏感 scope 時不強制）：https://support.google.com/cloud/answer/13463073
+- Google scope 總表：https://developers.google.com/identity/protocols/oauth2/scopes
+- Google 發布應用程式（Audience）：https://support.google.com/cloud/answer/15549945
+- R2 自訂網域：https://developers.cloudflare.com/r2/buckets/public-buckets/
+- R2 API token：https://developers.cloudflare.com/r2/api/tokens/
+- Discord OAuth2：https://docs.discord.com/developers/topics/oauth2
+- DigitalOcean 可用區域：https://docs.digitalocean.com/docs/platform/availability-matrix
+- DigitalOcean 價格：https://www.digitalocean.com/pricing/droplets
+- Hetzner 新加坡：https://www.hetzner.com/cloud-singapore/

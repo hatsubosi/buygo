@@ -168,6 +168,8 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 ### 第一次部署
 
+從買網域、開帳號到上線後確認的完整清單在 [launch-checklist.md](launch-checklist.md)；這裡只列主機與部署本身。
+
 1. 主機裝好 Docker（含 compose 外掛），防火牆只開 80、443 與 SSH。網域的 DNS 指到主機，Cloudflare 選「僅 DNS」，
    否則 Caddy 拿到的不是訪客的位址，流量限制會把所有人算成同一個。
 2. 建立部署用的使用者，加入 `docker` 群組，並建立它寫得進去的 `/opt/buygo/deploy/`。
