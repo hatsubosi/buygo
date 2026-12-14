@@ -1,7 +1,7 @@
 // Command migrate applies the embedded database migrations.
 //
 //	migrate up      apply every pending migration
-//	migrate down    roll back the most recent migration
+//	migrate down    roll back the most recent migration (refused for the baseline)
 //	migrate status  list migrations and whether each is applied
 //
 // It reads the same DB_* environment variables as cmd/server. The server

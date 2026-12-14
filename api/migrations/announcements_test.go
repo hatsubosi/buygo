@@ -1,7 +1,6 @@
 package migrations_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
-	"github.com/hatsubosi/buygo/api/migrations"
 )
 
 // TestMigrations_Announcements checks work item 6-1: the table has the shape
@@ -54,27 +52,4 @@ func TestMigrations_Announcements(t *testing.T) {
 	}
 	assert.NoError(t, db.Exec(`UPDATE announcements SET title = repeat('字', 100), body = repeat('字', 5000)`).Error, "the limits themselves pass")
 	assert.NoError(t, db.Exec(`UPDATE announcements SET ends_at = NULL`).Error, "no end is fine")
-}
-
-// TestMigrations_AnnouncementsDownUp rolls 00009 back and applies it again.
-func TestMigrations_AnnouncementsDownUp(t *testing.T) {
-	db := pgtest.New(t)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	ctx := context.Background()
-	p, err := migrations.NewProvider(sqlDB)
-	require.NoError(t, err)
-	t.Cleanup(func() { _, _ = p.Up(ctx) })
-
-	before := publicTables(t, db)
-	require.Contains(t, before, "announcements")
-	_, err = p.DownTo(ctx, 8)
-	require.NoError(t, err, "down")
-	assert.Equal(t, []string{"announcements"}, minus(before, publicTables(t, db)), "down drops only the announcements table")
-	assert.Empty(t, tableColumns(t, db, "announcements"))
-
-	_, err = p.Up(ctx)
-	require.NoError(t, err, "up again")
-	assert.Equal(t, before, publicTables(t, db), "the same tables as before down")
-	assert.Len(t, tableColumns(t, db, "announcements"), 9)
 }

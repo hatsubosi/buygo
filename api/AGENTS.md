@@ -16,7 +16,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
   in `internal/service/` even when handler tests already cover it.
 - Migrations: `go run ./cmd/migrate up|down|status` (reads the server's `DB_*`
   variables; `DB_PASSWORD` must be set). New ones go in `migrations/` as
-  `NNNNN_name.sql`; never edit a committed one. The server does not migrate.
+  `NNNNN_name.sql`, next after `00013_baseline.sql` (the whole launch schema; its
+  `down` is refused); never edit a committed one, and update
+  `docs/wayfinder/impl/schema.sql` with it. The server does not migrate.
 - First sysadmin: `go run ./cmd/admin promote <user ID>` (same `DB_*` variables; there is
   no HTTP route for this, AU-10).
 - Auth-policy codegen: `go generate ./internal/adapter/interceptor/` (runs

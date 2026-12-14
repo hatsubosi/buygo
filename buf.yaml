@@ -4,6 +4,11 @@ modules:
 lint:
   use:
     - STANDARD
+# Checked by scripts/check-breaking.sh. WIRE_JSON because callers may send JSON
+# (field names matter) as well as the web app's binary; the other two because a
+# page still open from before a deployment calls the RPCs it knew.
 breaking:
   use:
-    - WIRE
+    - WIRE_JSON
+    - RPC_NO_DELETE
+    - SERVICE_NO_DELETE

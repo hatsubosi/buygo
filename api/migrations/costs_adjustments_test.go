@@ -1,7 +1,6 @@
 package migrations_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,23 +8,13 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
-	"github.com/hatsubosi/buygo/api/migrations"
 )
 
 // TestMigrations_CostsAdjustments checks work item 4-1: order_adjustments,
 // group_buy_costs and cost_shares have the shape from
-// docs/wayfinder/impl/schema.sql, reject bad rows, cascade from orders, and
-// roll back and forth with migration 7.
+// docs/wayfinder/impl/schema.sql, reject bad rows, and cascade from orders.
 func TestMigrations_CostsAdjustments(t *testing.T) {
 	db := pgtest.New(t)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	ctx := context.Background()
-	p, err := migrations.NewProvider(sqlDB)
-	require.NoError(t, err)
-	// Whatever happens, leave the shared database fully migrated.
-	t.Cleanup(func() { _, _ = p.Up(ctx) })
-
 	assert.Equal(t, []string{"id", "order_id", "label", "amount", "created_by", "created_at", "updated_at"},
 		tableColumns(t, db, "order_adjustments"))
 	assert.Equal(t, []string{"id", "group_buy_id", "kind", "name", "amount", "currency", "shared", "split_method",
@@ -72,16 +61,4 @@ func TestMigrations_CostsAdjustments(t *testing.T) {
 	assert.Zero(t, adjLeft, "adjustment cascades")
 	assert.Zero(t, shareLeft, "cost share cascades")
 	assert.EqualValues(t, 1, costLeft, "cost stays")
-
-	before := publicTables(t, db)
-	_, err = p.DownTo(ctx, 6)
-	require.NoError(t, err, "down")
-	down := publicTables(t, db)
-	// Rolling back to 6 also rolls back 5-1, which renames discount_rules to event_discounts, and 6-1 (announcements).
-	assert.ElementsMatch(t, []string{"announcements", "cost_shares", "event_discounts", "group_buy_costs", "order_adjustments"}, minus(before, down))
-	assert.ElementsMatch(t, []string{"discount_rules"}, minus(down, before))
-
-	_, err = p.Up(ctx)
-	require.NoError(t, err, "up again")
-	assert.Equal(t, before, publicTables(t, db), "up again: the same tables as before down")
 }

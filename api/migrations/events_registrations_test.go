@@ -1,7 +1,6 @@
 package migrations_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -11,22 +10,13 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
-	"github.com/hatsubosi/buygo/api/migrations"
 )
 
 // TestMigrations_EventsRegistrations checks work item 5-1: the event tables
 // have the shape from docs/wayfinder/impl/schema.sql, reject bad rows,
-// cascade the way the schema says, and roll back and forth with migration 8.
+// and cascade the way the schema says.
 func TestMigrations_EventsRegistrations(t *testing.T) {
 	db := pgtest.New(t)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	ctx := context.Background()
-	p, err := migrations.NewProvider(sqlDB)
-	require.NoError(t, err)
-	// Whatever happens, leave the shared database fully migrated.
-	t.Cleanup(func() { _, _ = p.Up(ctx) })
-
 	assert.Equal(t, []string{"id", "creator_id", "title", "description", "cover_image_key", "status", "start_time", "end_time",
 		"location", "registration_deadline", "allow_modification", "notice_text", "payment_cash_enabled",
 		"payment_transfer_enabled", "transfer_instructions", "created_at", "updated_at", "archived_at",
@@ -131,19 +121,6 @@ func TestMigrations_EventsRegistrations(t *testing.T) {
 	assert.Zero(t, count(t, db, `SELECT count(*) FROM event_items WHERE event_id = '`+ev+`'`))
 	assert.Zero(t, count(t, db, `SELECT count(*) FROM event_discounts WHERE event_id = '`+ev+`'`))
 	assert.Zero(t, count(t, db, `SELECT count(*) FROM manager_invites WHERE event_id = '`+ev+`'`))
-
-	before := publicTables(t, db)
-	_, err = p.DownTo(ctx, 7)
-	require.NoError(t, err, "down")
-	down := publicTables(t, db)
-	assert.ElementsMatch(t, []string{"announcements", "event_discounts"}, minus(before, down))
-	assert.ElementsMatch(t, []string{"discount_rules"}, minus(down, before))
-	assert.Contains(t, tableColumns(t, db, "registrations"), "total_amount", "old shape is back")
-
-	_, err = p.Up(ctx)
-	require.NoError(t, err, "up again")
-	assert.Equal(t, before, publicTables(t, db), "up again: the same tables as before down")
-	assert.Contains(t, tableColumns(t, db, "registrations"), "checkin_code")
 }
 
 func count(t *testing.T, db *gorm.DB, sql string) int64 {

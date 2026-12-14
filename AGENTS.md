@@ -18,7 +18,8 @@ there instead of relying on a copy.
 - `web/` — Angular frontend (ConnectRPC TS client, Vitest). See `web/AGENTS.md`.
 - `proto/buygo/v1/` — the API contract; the only hand-written source of the API.
 - `deploy/` — local production-like stack: compose (PostgreSQL, API, Caddy). See `deploy/README.md`.
-- `scripts/` — repo-wide scripts (`check-generated.sh`, `install-git-hooks.sh`, `git-hooks/`).
+- `scripts/` — repo-wide scripts (`check-generated.sh`, `check-breaking.sh`,
+  `install-git-hooks.sh`, `git-hooks/`).
 - `docs/wayfinder/` — planning and handoff docs: `impl/` (stages, rules, algorithms,
   target proto shapes), `spec/`, `tickets/`, `research/`, `design/`.
 - `GLOSSARY.md` — the vocabulary for every user-facing word.
@@ -34,6 +35,7 @@ there instead of relying on a copy.
   `web/src/app/core/api/gen/`) is never hand-edited; regenerate it.
 - `GIT=/usr/bin/git scripts/check-generated.sh` regenerates everything and fails
   on drift from the git index. Run it before committing any proto change.
+- Proto changes must stay compatible (`GIT=/usr/bin/git scripts/check-breaking.sh`, also in CI).
 - Pre-commit hook (format and lint of staged files only: gofmt + go vet, prettier +
   eslint, buf lint): enable once per clone with `GIT=/usr/bin/git scripts/install-git-hooks.sh`.
   Don't bypass it with `--no-verify` to get a commit through.

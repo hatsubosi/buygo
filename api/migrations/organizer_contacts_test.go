@@ -1,7 +1,6 @@
 package migrations_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,29 +8,14 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
-	"github.com/hatsubosi/buygo/api/migrations"
 )
 
-// TestMigrations_OrganizerContacts rolls 00011 back and applies it again
-// over existing rows: they get no contacts and the participants-only default,
-// and the table refuses a sixth contact, a non-array and an unknown
+// TestMigrations_OrganizerContacts checks that rows inserted without contacts
+// have none and the participants-only default, and that the tables refuse a
+// sixth contact, a non-array and an unknown
 // visibility (GB-23, EV-05).
 func TestMigrations_OrganizerContacts(t *testing.T) {
 	db := pgtest.New(t)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	ctx := context.Background()
-	p, err := migrations.NewProvider(sqlDB)
-	require.NoError(t, err)
-	t.Cleanup(func() { _, _ = p.Up(ctx) })
-
-	_, err = p.DownTo(ctx, 10)
-	require.NoError(t, err, "down")
-	for _, table := range []string{"group_buys", "events"} {
-		cols := tableColumns(t, db, table)
-		assert.NotContains(t, cols, "organizer_contacts", table)
-		assert.NotContains(t, cols, "organizer_contact_visibility", table)
-	}
 
 	owner := testid.ID("u")
 	mustExec(t, db, `INSERT INTO users (id, display_name, role, created_at) VALUES (?, 'A', 'organizer', now())`, owner)
@@ -40,8 +24,6 @@ func TestMigrations_OrganizerContacts(t *testing.T) {
 	mustExec(t, db, `INSERT INTO events (id, creator_id, title, start_time, end_time, status, updated_at)
 		VALUES (?, ?, 'ev', now(), now(), 'draft', now())`, testid.ID("e"), owner)
 
-	_, err = p.Up(ctx)
-	require.NoError(t, err, "up again")
 	for table, id := range map[string]string{"group_buys": testid.ID("g"), "events": testid.ID("e")} {
 		var row struct {
 			Contacts   string

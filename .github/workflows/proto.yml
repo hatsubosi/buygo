@@ -9,6 +9,7 @@ on:
       - 'buf.gen.yaml'
       - 'buf.gen.doc.yaml'
       - 'scripts/check-generated.sh'
+      - 'scripts/check-breaking.sh'
       - '.github/workflows/proto.yml'
       # Generated outputs: a hand edit without a proto change must fail the drift check.
       - 'api/gen/**'
@@ -23,6 +24,7 @@ on:
       - 'buf.gen.yaml'
       - 'buf.gen.doc.yaml'
       - 'scripts/check-generated.sh'
+      - 'scripts/check-breaking.sh'
       - '.github/workflows/proto.yml'
       - 'api/gen/**'
       - 'docs/api/api.md'
@@ -36,8 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # buf breaking is off until stage 7. push/archive default to on for push
-      # and delete events and would need a BSR token; this repo does not use the BSR.
+      # Breaking changes are checked by the job below. push/archive default to on
+      # for push and delete events and would need a BSR token; this repo does not
+      # use the BSR.
       - uses: bufbuild/buf-action@v1
         with:
           lint: true
@@ -45,6 +48,24 @@ jobs:
           format: false
           push: false
           archive: false
+
+  no-breaking-change:
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history: the base commit is read from it.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Only installs buf; runs no checks.
+      - uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+
+      - name: Proto is compatible with the base branch or the previous push
+        run: bash scripts/check-breaking.sh "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   generated-no-drift:
     runs-on: ubuntu-latest

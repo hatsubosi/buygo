@@ -18,8 +18,11 @@ side, never hand-edit generated files. Generated code is committed.
    `docs/wayfinder/impl/proto/buygo/v1/`; copy from there only what the work item
    that sent you here asks for. Stages move the contract there step by step.
 
-2. **Breaking changes are allowed.** The system is pre-launch; `buf breaking` is
-   off until stage 7. Rename, renumber or delete freely, and rewrite what depends on it.
+2. **Only compatible changes.** Add fields, enum values and RPCs. Don't rename,
+   renumber or retype a field, and don't delete or rename an RPC or service. To drop
+   a field or enum value, delete it and `reserved` both its number and name.
+   `scripts/check-breaking.sh [base]` (default `main`) checks this, and so does CI.
+   If a work item cannot be done compatibly, stop and ask the developer.
 
 3. **Prepare once:** `npm ci` in `web/` (the TypeScript plugins come from its
    `node_modules`). Go plugins come from the `tool` block in `api/go.mod`.
@@ -38,13 +41,13 @@ side, never hand-edit generated files. Generated code is committed.
    service, `internal/adapter/handler/`; the compile-time handler assertion makes
    the build fail until each new RPC is implemented, so use the failures as the
    to-do list), frontend (`web/src/app/core/<domain>/` wrappers, components) and
-   tests. Delete or rewrite old code that used a removed RPC; do not patch it to
-   keep it alive. Log features that stop working in `docs/known-gaps.md`
+   tests. Log features that stop working in `docs/known-gaps.md`
    (created in work item 0-9; see `docs/wayfinder/impl/README.md`).
 
 7. **Check drift and build:**
    ```bash
    GIT=/usr/bin/git scripts/check-generated.sh
+   GIT=/usr/bin/git scripts/check-breaking.sh
    (cd api && go build -buildvcs=false ./... && go test ./...)
    (cd web && npm run build && npm run test:coverage)
    ```
@@ -57,9 +60,9 @@ side, never hand-edit generated files. Generated code is committed.
 
 ## Done when
 
-- [ ] `buf lint` is clean and `scripts/check-generated.sh` exits 0
+- [ ] `buf lint` is clean; `scripts/check-generated.sh` and `scripts/check-breaking.sh` exit 0
 - [ ] `go build`, `go test ./...`, `npm run build` and `npm run test:coverage` pass, output quoted
 - [ ] No hand edits in generated paths (`api/gen/`, `docs/api/api.md`,
       `auth_policy_generated.go`, `web/src/app/core/api/gen/`)
-- [ ] No old caller of a changed or removed RPC is left behind
+- [ ] No caller of a removed field is left behind
 - [ ] A fresh-context checker confirmed the above

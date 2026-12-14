@@ -33,6 +33,16 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 兩個都成功 → `api` → `proxy`。
 `migrate` 失敗時 `api` 不會啟動，用 `docker compose -f deploy/docker-compose.yml logs migrate` 看原因。
 
+**2026-12-14 以前建立的本機資料庫要整個重建**：遷移檔合併成一份（`api/migrations/00013_baseline.sql`）之後，
+goose 的版本表對不上舊的遷移檔，`migrate` 會停在 `relation "users" already exists`，`api` 不啟動。
+重建會刪掉這組的所有資料與圖片（獨立的一組，下面每個指令都加上 `-p <名稱> --env-file <檔案>`）：
+
+```bash
+docker compose -f deploy/docker-compose.yml down -v
+docker compose -f deploy/docker-compose.yml up --build -d          # 會先跑 migrate up
+docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示範資料時
+```
+
 停止：`docker compose -f deploy/docker-compose.yml down`（資料留在 volume `buygo_db_data`；加 `-v` 會刪掉資料）。
 
 ## 設定
