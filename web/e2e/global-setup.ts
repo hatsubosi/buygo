@@ -4,6 +4,7 @@ const START_HINT: Record<string, string> = {
   stack: 'from the repo root run: docker compose -f deploy/docker-compose.yml up --build -d',
   dev: 'in web/ run: npm start',
   flows: 'start the API with BUYGO_DEV_LOGIN=true, then in web/ run: npm start',
+  smoke: 'deploy it first (deploy/README.md) and check BASE_URL, e.g. https://example.com',
   manual: 'start the API with BUYGO_DEV_LOGIN=true, then in web/ run: npm start',
 };
 

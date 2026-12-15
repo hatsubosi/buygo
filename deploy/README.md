@@ -200,6 +200,8 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 3. 換掉 `api` 與 `web`，等 API 的健康檢查通過。換的時候網站會中斷幾秒。
 4. 從本機經過 Caddy 檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
 
+部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && BASE_URL=https://<網域> npm run e2e`。
+
 每次的結果記在 `deployed.log`。失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：
 
 ```bash

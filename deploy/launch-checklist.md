@@ -251,6 +251,10 @@
 
 ## 9. 上線後確認與第一位系統管理員
 
+- [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭。
+  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && BASE_URL=https://<網域> npm run e2e`。
+  - 確認：最後一行是 `8 passed`。把輸出留著，7-7 的回報要附。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
+
 - [ ] **確認登入設定與假登入已關閉。**
   - 你的電腦：`curl -s https://<網域>/auth/providers`，再 `curl -s -o /dev/null -w "%{http_code}\n" https://<網域>/auth/dev/login`。
   - 確認：第一個輸出含 `"dev_login":false` 並列出 discord、line、google；第二個輸出是 `404`。
