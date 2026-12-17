@@ -2,8 +2,11 @@ package service_test
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -282,4 +285,83 @@ func TestFailSpecItems_TiesTakeLargerIDFirst(t *testing.T) {
 
 	got := sh.failSpec(t, stUnordered, line(sh.s, 1))
 	assert.Equal(t, []moved{{OrderID: byID[0], Qty: 1}}, movedOf(got))
+}
+
+// TestSplitLocksOrdersBeforeItems: splitting an item inserts a row whose
+// foreign key locks its order, so the orders must be locked before any item
+// and in ID order (the lock order in algorithms.md). Another transaction
+// takes its locks in that order, as ConfirmCostShare does with all orders;
+// the two must queue, not deadlock.
+func TestSplitLocksOrdersBeforeItems(t *testing.T) {
+	// The spec with the lower ID is in the order with the higher ID, so going
+	// through the specs reaches the orders backwards.
+	setup := func(t *testing.T) (sh *shop, specs []*groupbuy.ProductSpec, orders []string) {
+		sh = newShop(t)
+		specs = []*groupbuy.ProductSpec{sh.s, sh.m}
+		slices.SortFunc(specs, func(a, b *groupbuy.ProductSpec) int { return strings.Compare(a.ID, b.ID) })
+		for range 2 {
+			_, o := sh.buyerOrder(t, want(sh.s, 2), want(sh.m, 2))
+			orders = append(orders, o)
+		}
+		slices.Sort(orders)
+		for i, o := range orders {
+			require.NoError(t, sh.db.Exec(`DELETE FROM order_items WHERE order_id = ? AND spec_id = ?`, o, specs[i].ID).Error)
+		}
+		return sh, specs, orders
+	}
+	// queues holds the first lock, starts call, waits until it is blocked, and
+	// then takes the second lock.
+	queues := func(t *testing.T, sh *shop, first, firstID, second, secondID string, call func() error) {
+		t.Helper()
+		tx := sh.db.Begin()
+		require.NoError(t, tx.Error)
+		defer tx.Rollback()
+		require.NoError(t, tx.Exec(first, firstID).Error)
+		done := make(chan error, 1)
+		go func() { done <- call() }()
+		require.Eventually(t, func() bool {
+			var n int64
+			err := sh.db.Raw(`SELECT count(*) FROM pg_stat_activity
+				WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n).Error
+			return err == nil && n > 0
+		}, 10*time.Second, 10*time.Millisecond, "the call never waited for the order")
+		assert.NoError(t, tx.Exec(second, secondID).Error, "the other transaction")
+		require.NoError(t, tx.Commit().Error)
+		select {
+		case err := <-done:
+			assert.NoError(t, err, "the split")
+		case <-time.After(10 * time.Second):
+			t.Fatal("the split did not finish after the locks were released")
+		}
+	}
+	const lockOrder = `SELECT id FROM orders WHERE id = ? FOR UPDATE`
+
+	t.Run("AdvanceStatus", func(t *testing.T) {
+		sh, specs, orders := setup(t)
+		queues(t, sh, lockOrder, orders[0], lockOrder, orders[1], func() error {
+			_, err := sh.svc.AdvanceStatus(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, line(specs[0], 1), line(specs[1], 1)))
+			return err
+		})
+		assert.Equal(t, 1, sh.quantityIn(t, specs[0], stOrdered))
+		assert.Equal(t, 1, sh.quantityIn(t, specs[1], stOrdered))
+	})
+	t.Run("FailSpecItems", func(t *testing.T) {
+		sh, specs, orders := setup(t)
+		queues(t, sh, lockOrder, orders[0], lockOrder, orders[1], func() error {
+			_, err := sh.svc.FailSpecItems(sh.orgCtx, sh.gb.ID, stUnordered, []service.SpecLine{line(specs[0], 1), line(specs[1], 1)})
+			return err
+		})
+		assert.Equal(t, 1, sh.quantityIn(t, specs[0], stFailed))
+		assert.Equal(t, 1, sh.quantityIn(t, specs[1], stFailed))
+	})
+	t.Run("FailOrderItem", func(t *testing.T) {
+		sh, specs, orders := setup(t)
+		item := sh.itemID(t, orders[0], specs[1], stUnordered)
+		one := 1
+		queues(t, sh, lockOrder, orders[0], `SELECT id FROM order_items WHERE id = ? FOR UPDATE`, item, func() error {
+			_, err := sh.svc.FailOrderItem(sh.orgCtx, item, &one)
+			return err
+		})
+		assert.Equal(t, 1, sh.quantityIn(t, specs[1], stFailed))
+	})
 }

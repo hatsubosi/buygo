@@ -409,7 +409,8 @@ AddOrderPayment（管理員代記）：
 
 ```
 allocate(tx, lines, from, to, write):
-  write 時：先依 spec_id 由小到大 FOR UPDATE 鎖住 lines 裡所有的規格列（開頭的規則 1）
+  write 時：先依 spec_id 由小到大 FOR UPDATE 鎖住 lines 裡所有的規格列（開頭的規則 1），
+            再依訂單 ID 由小到大 FOR KEY SHARE 鎖住這些規格在 from 狀態的明細所屬的訂單列
   對 lines 依 spec_id 由小到大：
      items = SELECT * FROM order_items
              WHERE spec_id = ? AND status = from
@@ -432,6 +433,8 @@ allocate(tx, lines, from, to, write):
   回傳記錄
 ```
 
+- **為什麼先鎖訂單列**：拆明細時新增的那一列有指向訂單的外鍵，會對訂單拿 `FOR KEY SHARE`。不先鎖的話，
+  就變成鎖了明細才依規格的順序鎖訂單，和 `ConfirmCostShare`（依 ID 鎖全部訂單，A-9）同時執行時會死結。`FailOrderItem`（A-8）相同：先鎖訂單，再鎖明細。
 - **先確認每個 `spec_id` 都屬於請求的 `group_buy_id`**（規格連到商品、商品連到團購，一條查詢查完）；有任何一個不屬於 → 整批回 `NotFound`（AZ-01）。預覽、推進、標記失敗都要。
 - `AdvanceStatus`：開交易，`allocate(write = true)`，任何一行失敗就整筆交易回滾。回傳分到貨的那些記錄。
 - `PreviewAdvance`：不開寫入交易，`allocate(write = false)`。回傳**該規格在來源狀態的每一筆明細各一列**，依分配的順序：

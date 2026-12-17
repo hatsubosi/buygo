@@ -168,13 +168,14 @@ func Allocate(specID string, items []*AllocItem, want int) ([]*Allocation, error
 // Without Write it reads one snapshot, takes no locks and returns every
 // item of the listed specs in From (a preview). With Write it runs one
 // transaction in the lock order of algorithms.md: the group buy row FOR
-// SHARE, the specs FOR UPDATE by ID, then the items FOR UPDATE; an item
-// that moves whole gets status To, one that moves in part keeps the rest
-// in From and a new item with NewID(), the same order, product, spec,
-// unit price and order time takes the moved part in To. Every write is
-// conditional on the item still being in From with its quantity; one that
-// touches no row rolls back with domainerr.ErrAborted and CONFLICT. It
-// returns only the allocations that moved something.
+// SHARE, the specs FOR UPDATE by ID, the orders of the items in From FOR
+// KEY SHARE by ID, then the items FOR UPDATE; an item that moves whole
+// gets status To, one that moves in part keeps the rest in From and a new
+// item with NewID(), the same order, product, spec, unit price and order
+// time takes the moved part in To. Every write is conditional on the item
+// still being in From with its quantity; one that touches no row rolls
+// back with domainerr.ErrAborted and CONFLICT. It returns only the
+// allocations that moved something.
 type AllocateRequest struct {
 	GroupBuyID  string
 	From, To    OrderItemStatus

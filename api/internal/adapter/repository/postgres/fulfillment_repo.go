@@ -111,6 +111,13 @@ SELECT oi.id, oi.order_id, oi.quantity, oi.ordered_at, o.user_id
 FROM order_items oi JOIN orders o ON o.id = oi.order_id
 WHERE oi.spec_id = ? AND oi.status = ?`
 
+// lockOrdersOfSpecsSQL locks, by ID, the orders with items of the listed
+// specs in a status, as a foreign key to them would.
+const lockOrdersOfSpecsSQL = `
+SELECT id FROM orders
+WHERE id IN (SELECT order_id FROM order_items WHERE spec_id IN ? AND status = ?)
+ORDER BY id FOR KEY SHARE`
+
 // AllocateItems runs a batch allocation; see groupbuy.AllocateRequest.
 func (r *GroupBuyRepository) AllocateItems(ctx context.Context, req groupbuy.AllocateRequest, check func(gb *groupbuy.GroupBuy) error) ([]*groupbuy.Allocation, error) {
 	var out []*groupbuy.Allocation
@@ -174,6 +181,14 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 	}
 	if len(found) != len(specIDs) {
 		return nil, domainerr.ErrNotFound
+	}
+	if req.Write {
+		// The orders before their items, by ID: splitting an item inserts a
+		// row whose foreign key locks its order, and by then in spec order.
+		// With the specs locked, no order can gain such an item.
+		if err := tx.Raw(lockOrdersOfSpecsSQL, specIDs, string(req.From)).Scan(&locked).Error; err != nil {
+			return nil, err
+		}
 	}
 
 	itemsSQL := allocItemsSQL + ` ORDER BY oi.ordered_at, oi.id`
@@ -300,6 +315,10 @@ func (r *GroupBuyRepository) FailOrderItem(ctx context.Context, itemID string, n
 			return err
 		}
 		if err := tx.Raw(`SELECT id FROM product_specs WHERE id = ? FOR UPDATE`, ref.SpecID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		// The order before its item: a split locks it through the foreign key.
+		if err := tx.Raw(`SELECT id FROM orders WHERE id = ? FOR KEY SHARE`, ref.OrderID).Scan(&locked).Error; err != nil {
 			return err
 		}
 		var items []*model.OrderItem
