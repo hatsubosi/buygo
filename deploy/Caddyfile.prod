@@ -2,15 +2,17 @@
 # Caddy gets and renews the certificate for the host in BUYGO_SITE_ORIGIN and
 # redirects http:// to https://.
 {
-	# Over port 80, which Cloudflare passes on: the other way of proving the
-	# domain is ours is a TLS handshake, and that one ends at Cloudflare.
+	# Over port 80, which works with and without Cloudflare in front: the other
+	# way of proving the domain is ours is a TLS handshake, and Cloudflare's
+	# proxy ends that one.
 	cert_issuer acme {
 		disable_tlsalpn_challenge
 	}
 	servers {
 		# No HTTP/3: only TCP 80 and 443 are open.
 		protocols h1 h2
-		# Cloudflare names the visitor in a header; anyone else's header is ignored.
+		# Cloudflare names the visitor in a header; anyone else's header is ignored,
+		# and a visitor who connects directly counts by their own address.
 		# deploy.sh fills the ranges in from cloudflare-ips.txt.
 		trusted_proxies static {$CLOUDFLARE_IPS}
 		client_ip_headers CF-Connecting-IP

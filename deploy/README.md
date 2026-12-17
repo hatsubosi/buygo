@@ -112,22 +112,45 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 一台 AlmaLinux 10 主機，用 Podman 跑三個容器：`buygo-db`（PostgreSQL 19）、`buygo-api`、`buygo-web`（Caddy 加上前端的靜態檔）。
 
 ```
-訪客 → Cloudflare → 主機 80／443 → firewalld 轉到 8080／8443 → Podman → Caddy（容器內 80／443）→ API → 資料庫
+訪客 →（Cloudflare →）主機 80／443 → firewalld 轉到 8080／8443 → Podman → Caddy（容器內 80／443）→ API → 資料庫
 ```
 
 - **不用 root**：容器屬於一般使用者 `deploy`，由這個使用者的 systemd 管理（Quadlet，單元檔在 `quadlet/`）。
   開了 linger，所以沒有人登入、主機重開之後也會自己跑起來；容器掛掉會自動重啟。
 - **三個容器在同一個 pod**，共用網路，互相用 `127.0.0.1` 連。不能改成各自一個容器加自訂網路：不用 root 的 Podman 在自訂網路上
-  會把連線來源換成它自己的位址，Caddy 就認不出連線是不是來自 Cloudflare（2026-12-17 在 Podman 6.1 上實測）。
-- **只有 Cloudflare 連得進來**：防火牆的 80 與 443 只接受 `cloudflare-ips.txt` 裡的位址。Caddy 也只相信這些位址說的訪客位址
+  會把連線來源換成它自己的位址，Caddy 就認不出連線是不是來自 Cloudflare（2026-12-17 在 Podman 6.1 上實測），流量限制也會把所有人算成同一個。
+- **建議經過 Cloudflare 的代理，這時只有它連得進來**：防火牆的 80 與 443 只接受 `cloudflare-ips.txt` 裡的位址。Caddy 也只相信這些位址說的訪客位址
   （`CF-Connecting-IP`），再把它交給 API 的流量限制器。清單由 GitHub Actions 的 `Cloudflare addresses` 每週比對；變紅時更新這個檔、重新部署，
-  並把它複製到主機再跑一次 `firewall.sh`。
+  並把它複製到主機再跑一次 `firewall.sh cloudflare`。
+  不用 Cloudflare 也可以，見〈[不經過 Cloudflare](#不經過-cloudflare)〉。
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
   標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
-- 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證，請求會經過 Cloudflare），`http://` 會轉到 `https://`。
+- 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證），`http://` 會轉到 `https://`。
 - `api` **只能跑一個容器**：每日上傳次數與流量限制器都放在它的記憶體裡（A-16b）。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
   `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。
+
+### 不經過 Cloudflare
+
+網域不在 Cloudflare、架測試機、或不想用它的時候，訪客可以直接連到主機。程式、Caddy 與部署腳本都不用改，`.env` 也沒有要切換的設定；
+照 [launch-checklist.md](launch-checklist.md) 做，只換掉這幾項：
+
+| 清單裡的項目 | 改成 |
+|---|---|
+| 第 1 節：把網域加進 Cloudflare、改 nameserver | 跳過，DNS 留在原本的地方 |
+| 第 3 節：R2 的圖片桶接自訂網域 | 自訂網域要求網域在同一個 Cloudflare 帳號。不在的話改用別家 S3 相容的儲存服務（要能公開讀取、能設跨來源規則），端點填 `BUYGO_S3_ENDPOINT`，區域填 `BUYGO_S3_REGION`，第 6 節的 `BUYGO_IMAGE_PUBLIC_BASE_URL` 填那家給的公開讀取網址（要 https）。只在本機的 SeaweedFS 上測過，別家沒有測過 |
+| 第 4 節：設定防火牆 | `sudo bash ~/firewall.sh direct`：80 與 443 對所有人開放，`rich rules` 一樣是四條，但沒有 `source` |
+| 第 4 節：Cloudflare 的加密模式與各項功能 | 跳過 |
+| 第 4 節：新增 A 記錄 | 在你的 DNS 服務新增，直接指到主機的 IP；`dig +short <網域>` 要回傳主機的 IP。DNS 在 Cloudflare 的話選「僅 DNS」 |
+| 第 8 節：確認憑證 | 不會有 `cf-ray` 這一行；憑證還沒好時是連線錯誤，不是 525／526 |
+| 第 8 節：確認繞過 Cloudflare 連不到主機 | 80 與 443 會開著；8080、8443、5432 仍然不能開 |
+| 第 9 節：上線檢查 | 不加 `SITE_PROXY=cloudflare`；最後一行是 `8 passed` |
+
+少了什麼：主機的位址是公開的，沒有人幫忙擋攻擊流量，靜態檔也沒有 CDN。兩種做法之後可以互換：DNS 改好後用另一個字再跑一次 `firewall.sh`。
+
+**測試機**用同一套做法，但要有自己的網域、儲存桶與金鑰，不要和正式環境共用。登入只申請一、兩家也可以：另外幾家的 `.env` 留空就不啟用，
+上線檢查加上 `LOGINS=google` 這樣的清單；清單第 6 節的「沒有輸出」會改成只印出留空的那幾個，第 9 節的 `/auth/providers` 只列出有啟用的。只想用假登入試功能的話，用本機的 compose 就好；正式的腳本不允許假登入，
+而 compose 那一組不可以開到公開網路：任何人都能用假登入變成系統管理員。
 
 ### 本機與正式環境要一起改的地方
 
@@ -168,7 +191,7 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 | 名稱 | 內容 |
 |---|---|
-| `DEPLOY_SSH_TARGET` | `deploy@<主機 IP>`（網域會連到 Cloudflare，不能用） |
+| `DEPLOY_SSH_TARGET` | `deploy@<主機 IP>`（經過 Cloudflare 時網域連不到主機的 SSH） |
 | `DEPLOY_SSH_KEY` | 部署專用的 SSH 私鑰 |
 | `DEPLOY_KNOWN_HOSTS` | 主機的公鑰，`ssh-keyscan <主機 IP>` 的輸出（先在主機上核對指紋） |
 
@@ -220,7 +243,7 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
    資料庫只有在它的單元檔或 pod 有變時才重啟。
 4. 在主機上經過 Caddy（8443）檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
 
-部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && BASE_URL=https://<網域> npm run e2e`。
+部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`（不經過 Cloudflare 就拿掉 `SITE_PROXY`）。
 
 每次的結果記在 `deployed.log`。失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：
 
@@ -275,13 +298,13 @@ systemctl --user status 'buygo*'
 ### 在本機演練
 
 改了單元檔、腳本、`Caddyfile.prod` 或防火牆之後，用這個在自己電腦上走一遍。它在 Docker 裡起一台有 systemd 的 AlmaLinux，
-照清單設好使用者與防火牆，拿目前的工作目錄建映像並部署上去；旁邊有代替 ghcr.io、R2 與 Cloudflare 的容器。需要本機的 80 與 443 沒有人用，約 5 分鐘：
+照清單設好使用者與防火牆，拿目前的工作目錄建映像並部署上去；旁邊有代替 ghcr.io 與 R2 的容器，`cloudflare` 模式再加一個代替 Cloudflare 的。需要本機的 80 與 443 沒有人用，約 5 分鐘：
 
 ```bash
-deploy/rehearsal/up.sh
+deploy/rehearsal/up.sh cloudflare
 ```
 
-之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。進主機執行腳本：
+不經過 Cloudflare 的做法用 `direct` 取代 `cloudflare`。之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。進主機執行腳本：
 
 ```bash
 docker exec -it buygo-rehearsal-host ssh -i /root/deploy-key deploy@localhost

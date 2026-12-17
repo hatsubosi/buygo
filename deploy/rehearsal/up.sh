@@ -4,11 +4,20 @@
 # container, set up as launch-checklist.md says, with stand-ins for the
 # registry, for R2 and for Cloudflare.
 #
-#   deploy/rehearsal/up.sh     then: deploy/rehearsal/down.sh
+#   deploy/rehearsal/up.sh cloudflare|direct     then: deploy/rehearsal/down.sh
 #
-# Afterwards https://buygo.localhost answers on this machine (port 443 must be
-# free), through the stand-in for Cloudflare.
+# Afterwards https://buygo.localhost answers on this machine (ports 80 and 443
+# must be free), through the stand-in for Cloudflare or straight from the host.
 set -euo pipefail
+MODE="${1:-}"
+case "$MODE" in
+  cloudflare) ports=() ;;
+  direct) ports=(-p 127.0.0.1:80:80 -p 127.0.0.1:443:443) ;;
+  *)
+    echo "usage: deploy/rehearsal/up.sh cloudflare|direct" >&2
+    exit 2
+    ;;
+esac
 cd "$(dirname "$0")/../.."
 P=buygo-rehearsal
 NET=172.30.76
@@ -32,13 +41,21 @@ docker run -d --name "$P-storage" --network "$P" --network-alias storage.interna
 
 docker run -d --name "$P-host" --hostname buygo-host --privileged --cgroupns=private \
   --network "$P" --ip "$NET.20" --network-alias host --tmpfs /run --tmpfs /tmp \
+  ${ports[@]+"${ports[@]}"} \
   -v "$P-home:/home" -v "$P-log:/var/log" almalinux/10-init >/dev/null
-docker run -d --name "$P-cloudflare" --network "$P" --ip "$NET.30" -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
-  -v "$PWD/deploy/rehearsal/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11-alpine >/dev/null
+if [ "$MODE" = cloudflare ]; then
+  docker run -d --name "$P-cloudflare" --network "$P" --ip "$NET.30" -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
+    -v "$PWD/deploy/rehearsal/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11-alpine >/dev/null
+fi
 
 host() { docker exec -i "$P-host" "$@"; }
 deploy() { host ssh -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "$@"; }
 
+# Until systemd answers; `degraded` (a unit that cannot run here) is fine.
+for _ in $(seq 1 30); do
+  case "$(host systemctl is-system-running 2>/dev/null)" in running | degraded) break ;; esac
+  sleep 1
+done
 # What a real machine has and this image lacks: a login manager and an SSH client.
 host bash -c 'systemctl unmask systemd-logind dbus-org.freedesktop.login1 && systemctl daemon-reload && systemctl start systemd-logind' 2>/dev/null
 host dnf -yq install openssh-clients openssh-server sudo openssl curl procps-ng >/dev/null 2>&1
@@ -59,7 +76,7 @@ host install -m 600 -o deploy -g deploy /root/deploy-key.pub /home/deploy/.ssh/a
 host mkdir /root/firewall
 { echo "$NET.30/32"; grep : deploy/cloudflare-ips.txt | grep -v '^#'; } | host tee /root/firewall/cloudflare-ips.txt >/dev/null
 host tee /root/firewall/firewall.sh <deploy/firewall.sh >/dev/null
-host bash /root/firewall/firewall.sh >/dev/null
+host bash /root/firewall/firewall.sh "$MODE" >/dev/null
 # The registry here speaks plain HTTP.
 printf '[[registry]]\nlocation = "registry.internal:5000"\ninsecure = true\n' |
   host tee /etc/containers/registries.conf.d/rehearsal.conf >/dev/null

@@ -1,8 +1,8 @@
 # Cloudflare's addresses: Caddy believes the visitor's address only from these
-# (deploy.sh), and the firewall lets only these reach the site (firewall.sh).
+# (deploy.sh), and with `firewall.sh cloudflare` only these reach the site.
 # From https://www.cloudflare.com/ips-v4 and /ips-v6, checked every week by
 # .github/workflows/cloudflare-ips.yml. After a change: update this file, deploy,
-# and run firewall.sh on the host again.
+# and run firewall.sh cloudflare on the host again.
 173.245.48.0/20
 103.21.244.0/22
 103.22.200.0/22

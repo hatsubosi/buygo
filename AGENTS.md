@@ -18,7 +18,7 @@ there instead of relying on a copy.
 - `web/` — Angular frontend (ConnectRPC TS client, Vitest). See `web/AGENTS.md`.
 - `proto/buygo/v1/` — the API contract; the only hand-written source of the API.
 - `deploy/` — the same three containers (PostgreSQL, API, Caddy) twice: compose for local use
-  and CI, `quadlet/` (rootless Podman on AlmaLinux, behind Cloudflare) for production, with its
+  and CI, `quadlet/` (rootless Podman on AlmaLinux, with or without Cloudflare) for production, with its
   deploy/backup/restore scripts. A change to one needs the other: table in `deploy/README.md`.
 - `scripts/` — repo-wide scripts (`check-generated.sh`, `check-breaking.sh`,
   `install-git-hooks.sh`, `git-hooks/`).

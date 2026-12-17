@@ -3,8 +3,9 @@
 照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
 
 - 這份清單對應 [7-6](../docs/wayfinder/impl/stages/stage-7.md)。部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
-- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：網域會連到 Cloudflare，SSH 走不通。
+- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
 - 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是用 `ssh -i ~/buygo-deploy deploy@<主機>` 登入後執行（第 4 節建好之後才能用）。
+- 這份清單走的是經過 Cloudflare 代理的做法（建議）。不要經過 Cloudflare 的話，先看 [README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)，那裡列出哪幾項要換掉。
 - 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
 - 本清單假設主機是 AlmaLinux 10（10.3 以上，內含 Podman 6）。第 4 節的指令 2026-12-17 在容器裡的 AlmaLinux 10.3 跑過，沒有在真的主機上跑過。價格與方案資料是 2026-12-14 查的，下單前要再查一次。
 
@@ -125,7 +126,7 @@
 
 - [ ] **設定防火牆：80 與 443 只讓 Cloudflare 連，其餘只留 SSH。**（管理者）
   - 你的電腦，在 repo 根目錄：`scp deploy/firewall.sh deploy/cloudflare-ips.txt <管理者>@<主機>:`。
-  - 主機：`sudo systemctl enable --now firewalld`，再 `sudo bash ~/firewall.sh`。
+  - 主機：`sudo systemctl enable --now firewalld`，再 `sudo bash ~/firewall.sh cloudflare`。
   - 確認：印出的 `services` 只有 `ssh`（可能還有 `dhcpv6-client`），`ports` 是空的，`rich rules` 有四條。**另開一個終端機**確認 SSH 還能登入，再關掉原本的。
   - 主機商後台若另有防火牆，也要放行 22、80、443。
 
@@ -269,7 +270,7 @@
 ## 9. 上線後確認與第一位系統管理員
 
 - [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭、回應經過 Cloudflare。
-  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && BASE_URL=https://<網域> npm run e2e`。
+  - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`。
   - 確認：最後一行是 `9 passed`。把輸出留著，7-7 的回報要附。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
 
 - [ ] **確認登入設定與假登入已關閉。**
