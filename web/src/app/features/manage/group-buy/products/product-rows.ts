@@ -1,7 +1,7 @@
 import type { Product, ProductSpec } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatPrice, formatTwd } from '../../../../core/groupbuy/money-format';
 
-/** One line of the products table (canvas `Products`). */
+/** One line of the products table. */
 export interface ProductRow {
   kind: 'product' | 'spec';
   productId: string;

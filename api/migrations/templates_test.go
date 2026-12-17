@@ -42,8 +42,8 @@ func columnType(t *testing.T, db *gorm.DB, col string) string {
 	return got
 }
 
-// TestMigrations_Templates checks work item 2-8: the two template tables have
-// the shape from docs/wayfinder/impl/schema.sql.
+// TestMigrations_Templates checks the two template tables have
+// the shape from docs/schema.sql.
 func TestMigrations_Templates(t *testing.T) {
 	db := pgtest.New(t)
 

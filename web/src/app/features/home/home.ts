@@ -37,7 +37,7 @@ export function isOpenNow(gb: GroupBuy, now: Date): boolean {
   return isOpenAt(gb.effectiveStatus, gb.settings?.deadline, now);
 }
 
-/** Which of the three home pages to show (ticket 19). */
+/** Which of the three home pages to show. */
 export type HomeCase = 'featured' | 'empty' | 'fresh';
 
 export function homeCase(
@@ -121,7 +121,7 @@ function payWords(s: Order['summary']): string {
   return pay;
 }
 
-/** 我報了 2 個項目 · 尚未付款 NT$400 (canvas HomeDesktop), from the server's summary. */
+/** 我報了 2 個項目 · 尚未付款 NT$400, from the server's summary. */
 export function eventMineText(r: Registration | undefined): string {
   if (!r) return '';
   const s = r.summary;

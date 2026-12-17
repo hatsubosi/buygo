@@ -10,7 +10,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
-// The manager side of an order (stage 4, 4-5): changing a member's items,
+// The manager side of an order: changing a member's items,
 // pickup, adjustments and payment records on their behalf. Each checks the
 // caller on the order's own group buy (AZ-01): NotFound when they cannot
 // see it, PermissionDenied when they see it but do not manage it.

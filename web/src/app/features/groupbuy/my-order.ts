@@ -93,7 +93,7 @@ export interface ItemRow {
   tags: Tag[];
 }
 
-/** The items merged per spec, in order of first appearance (3-11 明細依規格合併). */
+/** The items merged per spec, in order of first appearance (明細依規格合併). */
 export function itemRows(items: readonly OrderItem[]): ItemRow[] {
   const bySpec = new Map<string, OrderItem[]>();
   for (const item of items) {
@@ -231,7 +231,7 @@ export function storeToFill(order: Order): string {
 }
 
 /**
- * The prompts at the top of the order page (3-11), most urgent first: choose
+ * The prompts at the top of the order page, most urgent first: choose
  * the pickup, fill in the convenience-store system, pay what is due (A-15:
  * when the group buy collects at ordering, or something arrived; what was
  * reported and waits for the organizer is not asked for again), the refund

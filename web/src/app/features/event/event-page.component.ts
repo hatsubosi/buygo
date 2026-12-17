@@ -66,13 +66,13 @@ import { EventPageStore } from './event.store';
 import { pageSubject } from '../../core/layout/page-title';
 import { PageArrival } from '../../core/layout/page-arrival';
 
-/** What the page lets the member do (5-7's three looks, plus closed to newcomers). */
+/** What the page lets the member do (the member's three looks, plus closed to newcomers). */
 export type EventPageMode = 'new' | 'edit' | 'locked' | 'closed';
 
 const CONTACT_ORDER: ContactField[] = ['platform', 'handle', 'note'];
 
 /**
- * /e/:id (canvases EventDetail, EventDetailLocked): the event, its items with
+ * /e/:id: the event, its items with
  * price and seats left, the seats chosen (a stepper, or a checkbox for an item
  * with one seat each), the multi-item discount, the contact and the notice on
  * one page. Someone registered sees what they registered for; 修改報名 turns

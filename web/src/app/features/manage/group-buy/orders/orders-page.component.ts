@@ -29,7 +29,7 @@ export const PAGE_SIZE = 50;
 export const SEARCH_DELAY_MS = 300;
 
 /**
- * /manage/g/:id/orders (canvas `Orders`): filter chips with the server's
+ * /manage/g/:id/orders: filter chips with the server's
  * counts, a search, and one row per order in the server's order (oldest
  * first) with 調整訂單 and 出貨. On phones a row shows the name, what is owed,
  * the payment state and 出貨; pressing it opens the rest.

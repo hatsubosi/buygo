@@ -72,7 +72,7 @@ function isPhoneWidth(): boolean {
 }
 
 /**
- * /manage/g/:id/progress (canvas `Manager`, `ManagerMobile`, `ManagerMobileSheet`):
+ * /manage/g/:id/progress:
  * figures, the specs × statuses overview, and the single-spec panel (right
  * side on desktop, a bottom sheet on phones). 整批推進 is the main action.
  */

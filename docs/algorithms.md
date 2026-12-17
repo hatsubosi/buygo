@@ -1,0 +1,1003 @@
+# 演算法與併發做法
+
+> [領域規則目錄](domain-rules.md) 裡需要步驟的規則，在這裡寫成可以照著實作的做法。
+> 虛擬碼不是 Go，只表達順序；實作照現有分層（service 開交易、repository 下 SQL）。
+> 這份、[domain-rules.md](domain-rules.md)、[frontend.md](frontend.md)、[decisions.md](decisions.md)、[schema.sql](schema.sql) 加上 `proto/buygo/v1/`（API 契約）就是準則；規則改了，同一個提交裡改這份文件。
+> 「交易」指一筆 PostgreSQL 交易，隔離等級用預設的 READ COMMITTED，正確性靠明確的列鎖。
+> 「現在」一律從注入的時鐘取（service 建構時傳入 `func() time.Time`），不直接呼叫 `time.Now()`，測試才能固定時間。
+> 規則會拿來和「現在」比較的時間欄位，一律由程式用這個時鐘寫入，不靠資料表的 `DEFAULT now()`（資料庫的時間不受測試的時鐘控制）：
+> `sessions.created_at`、`last_seen_at`、`expires_at`（A-13 的 90 天上限）、`orders.created_at`（A-18 的 `payment_timing_changed`）、
+> `order_items.ordered_at`（OR-04、分配的先後）、`group_buys.payment_timing_changed_at`、`group_buys.archived_at`、`events.archived_at`（A-13b）、`manager_invites.expires_at`、`used_at`、`access_tokens.expires_at`。
+> 其中 `sessions.created_at`、`sessions.last_seen_at`、`orders.created_at`、`order_items.ordered_at` 在 [schema.sql](schema.sql) 刻意拿掉了預設值，忘了寫入會直接被 `NOT NULL` 擋下。其他表的 `created_at` 也由程式寫入，預設值只是手動下 SQL 時的保險。
+> **凡是寫後端的寫入，都要先讀下面「共通：鎖的順序」與 A-13 的「請求裡的 ID」。**
+
+## 共通：鎖的順序
+
+為了不發生死結，任何一筆交易要鎖多種列時，**一律照這個順序**，同一種列依 ID 由小到大：
+
+1. `group_buys` 或 `events`（需要時才鎖）
+2. `group_buy_costs`
+3. `product_specs` 或 `event_items`
+4. `orders` 或 `registrations`
+5. `order_items`
+6. `payments`
+7. `users`（刪除自己時排在最後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`）
+
+不需要某一層就跳過，但不可以倒著拿。
+
+**第 1 層（團購列）什麼時候要鎖**：凡是「先檢查團購的狀態或有沒有訂單，再寫入」的交易都要鎖，否則檢查和同時進來的下單會互相穿透：
+
+| 交易 | 鎖法 | 擋下的情況 |
+|---|---|---|
+| `SaveMyOrder`、`AdjustOrder` | 交易一開始 `SELECT ... FROM group_buys WHERE id = ? FOR SHARE`，狀態、計價方式等**都用這次讀到的值** | 改回草稿、改計價方式、刪除團購與第一張訂單同時發生 |
+| `UpdateMyPickup`、`SetOrderPickup` | 交易一開始對訂單所屬的團購列 `FOR SHARE`，之後才讀 `pickup_options`、再鎖訂單列 | 選取貨方式與「拿掉這種取貨方式」（GB-20）同時發生 |
+| `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」 | 同上（另一邊） |
+| `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
+| `DeleteProduct`、`UpdateProduct` 刪規格 | 先依 ID 由小到大 `FOR UPDATE` 鎖住要刪的規格列，再查有沒有明細（PR-05） | 刪規格與同時的下單 |
+
+`FOR SHARE` 互相不擋，所以很多人同時下單不會因為這把鎖排隊；只有改設定、改狀態、刪除時才會等。
+在 READ COMMITTED 下，等到鎖之後讀到的是對方提交後的最新值，所以「鎖住再讀」就夠了，不必重讀。
+萬一還是撞到外鍵（PostgreSQL 錯誤碼 `23503`，例如團購或規格在別的路徑被刪），一律轉成 `FailedPrecondition`，不要變成 `Internal`。
+
+**三條一定要遵守的規則**（設計複查時發現少了它們會出錯）：
+
+1. **任何會新增、修改、刪除 `order_items` 的交易，都要先用 `FOR UPDATE` 鎖住它會碰到的規格列**（依規格 ID 由小到大）。
+   這包含：SaveMyOrder、AdjustOrder、AdvanceStatus、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
+   改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
+   活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
+   例外：`SetAttendance` 只改已到名額數、不影響名額的合計，所以只鎖報名列（A-14b），不鎖 `event_items`。
+2. **每一個 UPDATE 與 DELETE 都要帶上「我以為它是什麼狀態」的條件，並檢查實際影響的列數。**
+   例如刪除未下單的明細要寫 `WHERE id = ? AND status = 'unordered'`；影響 0 列代表資料已被別人改過，整筆交易回滾並回報衝突。
+   付款紀錄相同：成員改或刪要帶 `status = 'pending'`。
+3. **「沒有就建立」一律用 `INSERT ... ON CONFLICT DO NOTHING`，再 `SELECT ... FOR UPDATE`。**
+   不可以先 INSERT、撞到唯一鍵再重讀：PostgreSQL 在唯一鍵衝突後整筆交易已經作廢，後面的指令都會失敗。
+
+鎖住規格列之後才讀明細（讀到的才是最新的）；不要在鎖之前先讀明細再拿來用。
+
+## A-1 狀態與「實際開放中」
+
+```
+effective_status(gb, now):
+  if gb.status == open and gb.deadline != null and now >= gb.deadline: return closed
+  return gb.status
+```
+
+- 回應裡同時給 `status`（存的值）與 `effective_status`；前端只看後者。
+- 允許的轉換（活動相同）：
+
+| 從 | 到 | 誰 | 條件 |
+|---|---|---|---|
+| 草稿 | 開放中 | 創建者、管理員 | 至少一種取貨方式（團購）、至少一種付款方式、至少一項商品或項目 |
+| 開放中 | 已截止 | 創建者、管理員 | 無 |
+| 已截止 | 開放中 | 創建者、管理員 | 截止時間為空或在未來（可在同一個請求裡改） |
+| 開放中、已截止 | 草稿 | 創建者、管理員 | 沒有任何訂單或報名 |
+| 草稿、開放中、已截止 | 已封存 | 創建者 | 無 |
+| 已封存 | 已截止 | 創建者 | 無 |
+
+- 改成已封存時記下 `archived_at = now`，離開已封存時清成空值；資料表用 CHECK 保證「狀態是已封存」和「有封存時間」同時成立。這個時間只給 A-13b 用，不在契約裡。
+- 表中「創建者」都包含系統管理員。其他轉換一律拒絕（`FailedPrecondition`）。
+- 已封存的團購不能改設定與商品：`UpdateGroupBuy`、`AddProduct`、`UpdateProduct`、`DeleteProduct`、`BatchAddProducts` 一律 `FailedPrecondition`
+  （沒有 reason，訊息寫「團購已封存，請先還原成已截止」）。要改就先用上表最後一列還原。讀取不受影響；其他動作照各自的規則。
+- `UpdateGroupBuyStatus` 要求改成開放中時，GB-15、GB-16 的「至少一種」與「至少一項商品」在鎖住團購列之後檢查。
+- 存的狀態是「開放中」但截止時間已過時，視為從「已截止」出發來判斷。此時要求改成「已截止」是允許的：把存的狀態改成已截止（結果不變，但之後改截止時間不會意外重新開放）。
+- 改設定（UpdateGroupBuy、UpdateEvent）時，若新的截止時間會讓實際狀態從已截止變回開放中，拒絕，並提示要用改狀態的動作重新開放。
+- **計價方式與來源幣別在團購已有任何訂單明細後不能改**（GB-17）。原因：整單結算的明細沒有定住的單價，改成逐項定價後金額會變成 0。
+- `UpdateGroupBuy` 在鎖住團購列之後，依這個順序檢查，回第一個不符的（都是 `FailedPrecondition`、沒有 reason，訊息直接顯示給主辦人）：
+  1. 已封存 → 拒絕（上面那一條）。
+  2. GB-17：已有明細而計價方式或來源幣別變了 → 拒絕。
+  3. PR-12：新的計價方式是整單結算、原本不是，而這個團購有任何商品的 `exchange_rate` 或 `rounding_method` 非空 →
+     拒絕，訊息「這些商品有自己的匯率或進位，請先到商品頁清掉：」加上商品名稱（依商品的排序，用「、」分隔，最多列 10 個，超過寫「等 N 項」）。
+  4. GB-20：舊的取貨方式裡有、新的 `pickup_options` 裡沒有的每一種 `type`，查 `SELECT count(*) FROM orders WHERE group_buy_id = ? AND pickup_type = ?`；
+     任何一種大於 0 → 拒絕，訊息「有 N 張訂單選了〇〇，不能拿掉」（〇〇是自取、宅配、店到店；有兩種以上時每種一句）。只改運費、收件資料怎麼收、備註、連結不算拿掉。
+  5. GB-21：存的狀態不是草稿，而新的設定沒有任何取貨方式，或現金與轉帳都沒開 → 拒絕，訊息「團購已經開放過，取貨方式與付款方式都至少要留一種」。
+     活動的 `UpdateEvent` 照同樣的寫法檢查付款方式那一半（EV-02）。
+  每一條各有規則測試；拒絕時資料完全不變（同一筆交易回滾）。
+- 取貨方式的備註（PK-08）：`note` 去掉前後空白後存；空字串存 NULL；超過 30 字（以字元計，OR-18）→ `InvalidArgument`。純文字，前端照「外部內容」顯示。
+
+### A-1b 讀團購與活動時要遮掉的設定（GB-19）
+
+`GetGroupBuy`、`ListGroupBuys`、`GetEvent`、`ListEvents` 是公開的，回應裡的設定要依呼叫者遮掉：
+
+| 欄位 | 誰拿得到 |
+|---|---|
+| `actual_exchange_rate`（實際結匯匯率） | 只有經營者與系統管理員；其他人拿到空字串 |
+| `payment.transfer_instructions`（轉帳說明） | 經營者、系統管理員，以及在這個團購有訂單（活動：有報名）的人；其他人拿到空字串 |
+| `pickup_options[].external_url`（超商系統的共用連結） | 同上 |
+| `organizer_contacts`（主辦人聯絡方式，GB-23、EV-05） | 經營者與系統管理員；在這個團購有訂單（活動：有報名）的人；可見度是「所有人」時，任何讀得到這個團購或活動的人。其他人整個欄位都不帶（連可見度也不帶） |
+| `managers`、`invites`、`order_count`、`registration_count` | 只有經營者與系統管理員 |
+
+列表（`ListGroupBuys`、`ListEvents`）一律不帶前三項，也一律不帶主辦人聯絡方式（可見度是「所有人」也一樣）。現金與轉帳各自有沒有開、取貨方式與運費仍然公開。
+
+`invites` 回傳哪些邀請：沒有撤銷，而且（還沒過期，或已經被用過）的全部邀請，依建立時間新到舊。
+也就是說：還能用的、已經用過的（畫面顯示是誰用的）會出現；撤銷的、過期而沒人用的不出現。過期超過 30 天的會被定期清除（A-13），清掉之後也不出現。
+成員要看轉帳說明時已經有訂單了（回報付款的畫面），所以不影響流程。遮欄位的邏輯寫成一個函式，四個 RPC 都呼叫它。
+
+封存後（GB-06，開發者 2026-12-14 決定）：有訂單或報名的本人仍然讀得到，拿到的欄位同上表；訂單與報名不能再改，付款仍然可以回報（A-6b）。
+成員的訂單頁與活動頁這時不顯示催促的提示（選取貨方式、填超商系統、付款、收款時機改了），也沒有改取貨方式的按鈕；金額、付款紀錄與回報付款的按鈕照常。草稿沒有這個例外。
+
+### A-1c 邀請連結
+
+沒有「用邀請碼預覽」的 RPC，也不要新增：接受之前拿不到團購或活動的名稱，確認畫面只顯示一句通用的確認（開發者 2026-11-16 決定）。`AcceptManagerInvite` 一呼叫就把邀請用掉，前端只能在使用者按下「接受」之後呼叫它，不可以在進頁面時先呼叫。
+
+```
+CreateManagerInvite：明文 = NewSecret()（A-13），只存雜湊；expires_at 預設 7 天後、最長 30 天；明文只回傳這一次
+AcceptManagerInvite(明文)：
+   交易開始
+   invite = SELECT ... WHERE token_hash = ? FOR UPDATE；找不到 → NotFound
+   已撤銷、已過期、used_at 非空 → 拒絕（FailedPrecondition，INVITE_UNUSABLE）
+   呼叫者已經是這個團購或活動的創建者或管理員 → 不做事、不消耗邀請，直接回傳它的 ID
+   否則 → 加進管理員；invite.used_at = now、invite.used_by = 呼叫者
+   交易結束
+```
+
+一個連結只能讓一個人成為管理員。要邀兩個人就產生兩個連結。
+
+### A-1d 常用管理員（FM-01 到 FM-04）
+
+```
+AddFavoriteManager(user_id)：
+   user_id 是呼叫者自己 → InvalidArgument
+   先 SELECT 呼叫者自己的 users 列 FOR NO KEY UPDATE（讓同一個人的兩個請求排隊，50 人的上限才不會被同時送出的請求超過）
+   user_id 目前不是「creator_id 是呼叫者」的任何一個團購或活動的管理員 → NotFound
+       （只看 creator_id；系統管理員不適用 GB-12，他只能加自己創建的團購或活動的管理員）
+       （查 group_buy_managers 與 event_managers 兩張表）
+   名單已有 50 人而這個人不在裡面 → FailedPrecondition（沒有 reason，訊息寫「常用管理員最多 50 位」）
+   INSERT ... ON CONFLICT DO NOTHING
+AddManagersFromFavorites(group_buy_id, user_ids)：        # 活動版相同
+   載入團購並確認呼叫者是創建者或系統管理員（AZ-01、GB-09）
+   user_ids 是空的或超過 50 個 → InvalidArgument
+   任何一個 user_id 不在「呼叫者自己的」favorite_managers 裡 → NotFound，整個不做
+   其餘的 INSERT INTO group_buy_managers ... ON CONFLICT DO NOTHING；user_id 是創建者的略過；user_ids 裡重複的 ID 當成一個
+   不看團購或活動的狀態（草稿到已封存都能加），也不看對方是否被停權
+   INSERT 撞到外鍵（團購或使用者剛好被刪）→ 回 NotFound，不要變成 Internal
+RemoveManager(group_buy_id, user_id)：                    # 活動版相同
+   呼叫者看不到這個團購（例如別人的草稿）→ NotFound；看得到但不是創建者、管理員或系統管理員 → PermissionDenied（AZ-01）
+   呼叫者是創建者或系統管理員 → 可以移除任何管理員
+   呼叫者是管理員而且 user_id 是自己 → 可以（FM-04）；不動任何人的常用管理員名單
+   呼叫者是管理員而 user_id 是別人 → PermissionDenied
+   權限通過後，user_id 不是這個團購的管理員（包含是創建者本人）→ NotFound
+```
+
+系統管理員代創建者操作時，用的是系統管理員**自己的**名單，不是創建者的。
+名單只是方便勾選的清單，不代表任何權限；被加入的人下次開「我經營的」就會看到那個團購或活動，不想管可以自己退出。
+
+### A-1e 商品的規格：預設規格與以 ID 比對（PR-01、PR-05、PR-06、PR-07）
+
+「預設規格」= 名稱是空字串的規格（`is_default = true`，資料表有 `CHECK ((name = '') = is_default)`）。沒有變體的商品恰好有一個，而且只有它一個。
+畫面上不顯示它的名稱，也不顯示規格的選擇（只顯示商品本身與數量加減）；數量上限、每人限購、規格圖片都設在它上面。
+
+```
+先檢查請求的 specs（AddProduct、UpdateProduct、BatchAddProducts 都一樣）：
+   名稱去掉前後空白後比較；有兩個以上規格而其中任何一個名稱是空的 → InvalidArgument（「有多個規格時每個都要有名稱」）
+   名稱重複 → InvalidArgument
+
+AddProduct / BatchAddProducts：
+   specs 是空的       → 建立一個預設規格：name = ''、沒有上限、沒有限購
+   specs 只有一個、名稱是空的 → 照它建立預設規格（帶它的 max_quantity、per_person_limit、圖片、來源連結）
+   否則                → 照清單建立具名的規格（is_default = false）
+
+UpdateProduct(product_id, product, specs)：
+   current = 這項商品現在的規格（先依 ID 由小到大 FOR UPDATE 鎖住，見開頭的「第 1 層」那張表與規則 1）
+   specs 是空的：
+      current 只有預設規格 → 規格整個不動（ID、上限、限購都保留），只更新商品本身的欄位
+      current 是具名的規格 → InvalidArgument（「要改成沒有變體，請送一個名稱為空的規格」）
+   specs 裡名稱是空的那一個（這時它一定是唯一的一個）：
+      id 是空的、current 有預設規格 → 視為那個預設規格（用它的 ID 更新），不新建
+      id 非空 → 必須是這項商品的規格（AZ-01）；照一般的「有 ID 的更新」
+   其他照 PR-06：有 ID 的更新（必須屬於這項商品，否則 NotFound）、沒 ID 的新增、current 裡沒出現的刪除（有明細參照就整個拒絕，PR-05）
+   規格名稱從空改成非空（或反過來）時，is_default 跟著改；同一個規格 ID 不變，已下的訂單不受影響
+   改 max_quantity 照 PR-07：不能比該規格目前非失敗的已訂數量少
+```
+
+用戶端的做法：讀 `GetGroupBuy` 拿到每個規格的 `id`，更新時**一律把既有規格的 `id` 帶回去**（包含預設規格）。
+沒有變體的商品，編輯畫面不顯示規格清單，只顯示「數量上限」「每人限購」兩欄，送出時帶一個 `SpecInput{id: 預設規格的 id, name: ""}` 加上這兩個值。
+
+## A-2 價格換算
+
+輸入：原始價格（十進位，最多兩位小數）、匯率（十進位，最多六位小數）、進位方式、進位位數 `d`（0 到 4；0 = 個位、1 = 十位、2 = 百位）。
+
+**十進位字串的解析**（proto 裡的價格、匯率、費用金額都是字串）：寫成一個共用的函式（放在 `domain`，例如 `ParseDecimal(s, 最多幾位小數, 整數最多幾位)`），
+團購的匯率、商品的價格與覆寫的匯率、模板的匯率、費用金額都呼叫它，不要各寫一份。
+
+| 欄位 | 格式（正規表示式） | 其他 |
+|---|---|---|
+| 原始價格 `price_original`、費用金額 | `^[0-9]{1,10}(\.[0-9]{1,2})?$` | 對應 `numeric(12,2)`；價格可以是 0，費用要大於 0 |
+| 匯率（報價、實際結匯、商品覆寫、模板） | `^[0-9]{1,6}(\.[0-9]{1,6})?$` | 對應 `numeric(12,6)`；必須大於 0 |
+
+- 不合格式一律 `InvalidArgument`，訊息指出是哪個欄位。**不可以四捨五入**超過位數的輸入（`numeric` 寫入時會默默進位，所以要在程式裡先擋）。
+  被擋的例子：`"1458.123"`、`"-1"`、`"1,458"`、`" 1458 "`、`"1e3"`、`"+5"`、`".5"`、`"5."`、`"0x10"`、全形數字。
+- 選填的欄位（實際結匯匯率、商品覆寫的匯率）空字串代表「沒有」，存 NULL；必填的欄位空字串是 `InvalidArgument`。
+- 來源幣別 `source_currency`（團購與模板）：必須是三個大寫英文字母（`^[A-Z]{3}$`，ISO 4217 的寫法），可以是 `TWD`；不合就 `InvalidArgument`，不自動轉大寫。資料表也有同樣的 CHECK。
+- **金額上限**（2026-12-09 決定）：每一筆台幣金額的絕對值最多 1,000,000,000 元（`money.MaxAmount`）。適用於換算後的價格（新增、修改、批次新增商品，以及改匯率或進位時重算的每一個商品；超過就整筆拒絕，不重算）、取貨運費、會員與管理員的付款金額、加減項，之後的費用與整單結算的單價也照這條。超過一律 `InvalidArgument`。這讓一張訂單或一個團購的加總遠低於 int64 與 bigint 的範圍。
+
+```
+raw   = price_original * rate          # 十進位乘法，不可轉成 float
+unit  = 10^d
+q     = raw / unit                     # 十進位
+floor: n = floor(q)
+ceil:  n = ceil(q)
+round: n = floor(q + 0.5)              # 四捨五入，.5 進位（金額不會是負數）
+price_final = n * unit                 # bigint
+```
+
+- 用十進位函式庫（建議 `github.com/shopspring/decimal`；加入前先確認它的現況與授權）。資料庫欄位是 `numeric`，GORM 欄位型別用同一個十進位型別。
+- 必測的數字（現有浮點實作會算錯）：`100 × 0.29` 無條件捨去 = 29；`100 × 0.07` 無條件進位 = 7；`100 × 0.57` 無條件捨去 = 57；`50 × 0.14` 無條件進位 = 7。
+- 另測：`1458 × 0.26`，無條件進位到十位 = 380；四捨五入到十位 = 380；無條件捨去到十位 = 370。
+- 商品的有效匯率 = 商品覆寫值，沒有就用團購的報價匯率。
+- 商品的有效進位 = 商品覆寫值，沒有就用團購的。進位方式與進位位數**要嘛兩個都覆寫、要嘛都不覆寫**（資料表有檢查），匯率的覆寫與進位的覆寫互相獨立。
+- 團購的報價匯率或進位改變時，在同一筆交易內用各自的有效值重算**該團購所有商品**的 `price_final`（兩者都覆寫的商品算出來不變，不必特別排除）。
+- **規格的價格（PR-13）**：規格的有效原始價格 = 規格的 `price_original`，沒有就用商品的；規格的 `price_final` = 有效原始價格以**商品的**有效匯率與進位換算。
+  建立、更新商品與上面那條重算時，每個規格的 `price_final` 一起算（沒自訂的規格會等於商品的 `price_final`）。預設規格的 `price_original` 必須是空的，給了就 `InvalidArgument`；規格的價格照「十進位字串的解析」，空字串 = 沿用商品的。
+  畫面上的商品列：所有規格的 `price_final` 相同時顯示那個價格，不同時顯示最低的並加「起」。
+
+## A-3 儲存我的訂單（SaveMyOrder）
+
+請求：`group_buy_id`、`items`（proto 的 `repeated DesiredQuantity`，每一項是 `spec_id` 與 `quantity`）、聯絡方式、備註、（選填）取貨方式與欄位、`notice_agreed`。
+
+下面的虛擬碼把一項 `DesiredQuantity` 寫成 `want`（`want.spec_id`、`want.quantity`）。`want.quantity` 的意思是：這位使用者在這個規格上想要的**非失敗總數量**，包含已經下單完成之後的部分。請求裡沒列到的規格視為維持不變。
+
+```
+交易開始
+  gb = SELECT ... FROM group_buys WHERE id = ? FOR SHARE（開頭「第 1 層」那張表；之後的判斷都用這次讀到的值）
+  呼叫者看不到它（草稿、已封存而不是經營者）→ NotFound；effective_status 不是 open → 拒絕（NOT_OPEN。管理員走 AdjustOrder，不走這裡）
+  聯絡方式每次都必填（整份取代原本的）；沒帶 → 拒絕
+  請求裡同一個 spec_id 出現兩次 → 拒絕；want.quantity < 0 → 拒絕
+  依 spec_id 由小到大 SELECT ... FOR UPDATE 鎖住請求裡的規格（順便驗證它們屬於這個團購）
+  INSERT INTO orders ... ON CONFLICT (group_buy_id, user_id) DO NOTHING      # 帶聯絡方式；已存在就不做事
+  order = SELECT ... FROM orders WHERE group_buy_id = ? AND user_id = ? FOR UPDATE
+  is_new = 這次 INSERT 有實際插入一列
+  is_new 而請求裡沒有任何數量大於 0 的規格 → 拒絕（InvalidArgument，沒有東西可訂），整筆回滾，不留下空的訂單
+  gb.notice_text 非空、order.notice_agreed_at 為空（第一次，或這張是管理員代建的）：
+     請求沒帶同意 → 拒絕（NOTICE_REQUIRED）；有帶就記 notice_agreed_at = now
+  gb.pickup_timing == at_order、order.pickup_type 為空而請求沒帶取貨方式 → 拒絕（PICKUP_REQUIRED）
+  對每個 want（spec = want.spec_id 那個規格）：
+     mine   = 這張訂單在這個規格的非失敗明細（規格列已鎖住之後才讀）
+     locked = Σ mine 中狀態不是 unordered 的數量
+     cur    = Σ mine 的數量
+     want.quantity < locked → 拒絕（OR-06，BELOW_LOCKED）
+     delta = want.quantity - cur
+     delta > 0：
+        檢查每人限購：want.quantity <= spec.per_person_limit（有設才檢查）
+        檢查數量上限（A-4）
+        新增一筆明細：quantity = delta、status = unordered、ordered_at = now、
+                      unit_price = 逐項定價時是規格目前的 price_final（PR-13），整單結算時為空
+     delta < 0：
+        need = -delta
+        依 ordered_at 由晚到早、id 由大到小走過 mine 中 unordered 的明細：
+           明細數量 <= need → 刪掉它（WHERE id = ? AND status = 'unordered'，檢查影響列數），need -= 數量
+           否則 → 明細數量 -= need（同樣帶狀態條件），need = 0
+  更新聯絡方式與備註；有帶取貨方式就套用（A-3b）。團購的取貨時機是「貨到國內後」而請求帶了取貨方式 → 拒絕（InvalidArgument；到貨後用 UpdateMyPickup）
+  若這次請求有列出規格、而套用後訂單**完全沒有任何明細**（連失敗的也沒有）：
+     套用取消訂單的條件（A-3c）；通過 → 刪除訂單，回傳「已取消」；不通過 → 整筆交易回滾並說明原因
+     （例如「已有確認的付款，請聯絡主辦人」）
+  只改聯絡方式或備註、沒有列出任何規格的請求，不會觸發取消。
+交易結束
+```
+
+**AdjustOrder（管理員代為調整）與上面相同，只有這幾點不同：**
+1. 不檢查團購是否實際開放中（已封存的仍然拒絕）。
+2. 不檢查每人限購數量，但把超過的規格放進回應的 `over_limit_spec_ids`。
+3. 對方還沒有訂單時替他建立：對方必須是已存在、沒被停權的使用者；請求必須帶聯絡方式。管理員拿到對方的使用者 ID 的方法見 A-13「找使用者」。
+4. **管理員調整時不檢查注意事項的同意，也不要求取貨方式**（`notice_agreed_at`、`pickup_type` 留空；成員之後第一次自己儲存時會被要求補上，見上面的檢查）。
+5. 調整後即使沒有任何明細，也**不**刪除訂單（留下空的訂單；要移除請成員自己取消，或之後再加明細）。
+6. **聯絡方式只在建立訂單時必填**：訂單已存在時請求可以不帶 `contact`，不帶就保留原本的；有帶就整份取代（上面「聯絡方式每次都必填」只適用 `SaveMyOrder`）。
+   `AdjustOrder` 不收取貨方式（請求沒有這個欄位）；改取貨用 `SetOrderPickup`。
+
+回應帶完整的訂單（含應付金額、付款狀態、差額），前端不自己算。
+
+### A-3b 設定取貨方式
+
+```
+（UpdateMyPickup、SetOrderPickup：交易一開始對團購列 FOR SHARE，見開頭「第 1 層」的表；再鎖訂單列）
+type 必須是該團購 pickup_options 裡有的；不是 → 拒絕（InvalidArgument）
+店到店而 info_mode == external_link：超商、門市、收件人、電話四個欄位一律清空（請求帶了也不報錯），沒有必填欄位（PK-05）
+其他情況依 type 驗證必填欄位（PK-02）
+type 與目前的不同（或原本沒選）→ order.pickup_type = type；order.shipping_fee = 該 pickup_option 目前的 fee
+type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改運費，不影響已經選好的人）
+清掉不屬於這個 type 的欄位（例如從宅配改成自取要清地址）
+```
+
+使用者端另有檢查：團購已封存，或訂單已有任何明細是發送完成 → 拒絕（PK-06，`FailedPrecondition`，沒有 reason；封存時連「我已填好」也拒絕）。管理端不檢查。
+使用者端**不**檢查有沒有到貨：取貨時機是「貨到國內後」的團購，成員在貨到之前也可以先用 `UpdateMyPickup` 選（PK-04）；`needs_pickup_choice` 與首頁的提示只決定什麼時候提醒他。
+（`SaveMyOrder` 在這種團購仍然不收取貨方式，見 A-3；前端的下單流程不顯示取貨區塊，選取貨在「我的訂單」頁。）
+
+**外部連結模式的回應**：`Order.pickup` 只有 `type = STORE`，四個收件欄位是空字串；管理端看收件資料要到超商系統（主辦人自己的帳號）。
+
+**取貨方式的備註（PK-08）**：`Order.pickup_note` = 這張訂單選的那一種取貨方式**目前**的 `pickup_options.note`（讀取時 JOIN，不存在訂單上）；還沒選取貨方式時是空字串。
+主辦人拿掉某種取貨方式只在沒有訂單選它時才可能（GB-20），所以選定的那一種一定還在。
+
+### A-3c 取消訂單（CancelOrder）
+
+```
+交易開始
+  讀訂單的明細，取得它碰到的規格；依 spec_id 由小到大 FOR UPDATE 鎖住這些規格
+  （鎖住訂單後重新讀到的明細若碰到先前沒鎖的規格 → 回 Aborted，讓用戶端重試）
+  order = SELECT ... FOR UPDATE
+  重新讀明細（鎖住之後）
+  條件，任何一條不符就拒絕並說明是哪一條（依這個順序檢查，回第一個不符的）：
+     團購實際開放中                                  # 不符 → FailedPrecondition，reason = NOT_OPEN
+     所有非失敗明細都是 unordered                     # 不符 → FailedPrecondition，沒有 reason，訊息寫「已有商品下單完成，不能取消，請聯絡主辦人」
+     沒有任何 status = 'confirmed' 的付款紀錄          # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_PAYMENT
+     沒有任何已確定的分攤金額（cost_shares）          # 不符 → FailedPrecondition，reason = HAS_CONFIRMED_SHARE
+  DELETE FROM orders WHERE id = ?        # 明細、付款紀錄、加減項由外鍵一併刪除
+交易結束
+```
+
+確認付款（A-6b）也會先鎖訂單列，所以「取消」與「確認付款」不會同時成功。
+
+## A-4 數量上限的檢查（併發）
+
+前提：呼叫的人已經在同一筆交易裡用 `FOR UPDATE` 鎖住這個規格的那一列。因為所有會增加數量的路徑（SaveMyOrder、AdjustOrder）都先鎖規格列，同一個規格的檢查與寫入是排隊進行的。
+
+```
+spec.max_quantity 為空 → 通過
+used = SELECT COALESCE(SUM(quantity), 0) FROM order_items
+       WHERE spec_id = ? AND status <> 'failed'
+used + delta > spec.max_quantity → 拒絕，錯誤訊息帶剩餘數量（max_quantity - used）
+```
+
+活動的名額上限相同：鎖 `event_items` 的那一列，加總 `registration_items.quantity`。
+
+測試（OR-07）：建立上限 1 的規格，用 10 個 goroutine、10 位不同使用者同時呼叫 SaveMyOrder 各要 1 個；結果必須恰好 1 個成功、9 個收到「數量不足」，資料庫裡該規格的非失敗數量合計是 1。
+
+## A-5 應付金額
+
+```
+goods(order):
+  逐項定價：Σ 非失敗明細 (unit_price × quantity)
+  整單結算：
+     sub = Σ 非失敗明細 (規格的有效原始價格 × quantity)      # 十進位；有效原始價格見 A-2 的 PR-13
+     依 A-2 用團購的報價匯率與進位設定把 sub 換算一次
+
+payable(order) = goods + order.shipping_fee
+               + Σ cost_shares.amount（這張訂單的）
+               + Σ order_adjustments.amount（這張訂單的）
+```
+
+- 不落地。列表頁要顯示很多張訂單時，用一條彙總查詢一次算出，不要每張訂單各查一次。
+- `shipping_fee` 在還沒選取貨方式時是 0。
+- 報名：`payable = Σ (unit_price × quantity) − registrations.discount_amount`；折扣在儲存報名時算好存起來，見 A-14。
+- 這個函式（吃訂單與相關資料，回傳 `goods`、`payable`、付款摘要）全系統只有一份；分攤與加減項還沒有資料時以 0 帶入。
+
+## A-6 付款狀態與差額
+
+```
+confirmed = Σ 已確認付款紀錄的 amount（管理員記的負數退款也算在內）
+diff      = payable - confirmed            # 正數 = 應補，負數 = 應退
+
+confirmed >  payable                    → 溢付
+confirmed == payable                    → 已付清（payable 是 0、沒有付款紀錄時也算已付清）
+confirmed <  payable 且 confirmed > 0    → 部分付款
+confirmed <  payable 且 confirmed <= 0   → 尚未付款
+```
+
+- `payable` 不會是負數：A-5 算出來小於 0 時（負的加減項大於其他金額）以 0 計。四種情況涵蓋所有組合。
+- 另外回傳 `pending_amount`（待確認付款的合計），讓畫面能顯示「已回報、待確認」。
+
+### A-6b 付款紀錄的狀態
+
+```
+成員新增 → pending；同一張訂單（或報名）已有 10 筆 pending 時拒絕。成員改、刪：WHERE id = ? AND status = 'pending'，檢查影響列數。
+成員新增、修改不看團購的狀態：開放中、已截止、已封存都可以（只要那張訂單是他自己的）。
+PaymentInput 的檢查（PY-05）：paid_at 必填、不可以晚於現在；method = cash 時 account_last5 不論帶什麼都存 NULL；method = transfer 時必須是五個數字；
+成員送的 amount 必須大於 0（負數只有 AddOrderPayment 可以）。
+每個吃 payment_id 的 RPC 先確認這筆屬於對的那一種：團購的 RPC 要求 order_id 非空，活動的要求 registration_id 非空；
+不符就當成找不到（AZ-01）。
+ConfirmPayment(payment_id, expected_amount)：
+   鎖訂單列（或報名列）→ 鎖付款紀錄列
+   狀態必須是 pending 或 rejected；amount 必須等於 expected_amount，不等 → 拒絕（成員在你確認的同時改了金額）
+   status = confirmed、confirmed_at = now、confirmed_by = 呼叫者、清空 reject_reason
+RejectPayment(payment_id, reason)：
+   鎖訂單列 → 鎖付款紀錄列；狀態必須是 pending 或 confirmed
+   status = rejected、reject_reason = reason、清空 confirmed_at 與 confirmed_by
+AddOrderPayment（管理員代記）：
+   鎖訂單列；新增一筆 status = confirmed、recorded_by = 呼叫者；amount 可以是負數（退款），不可為 0
+```
+
+回應裡的 `recorded_by_manager` = 這筆的 `recorded_by` 不是訂單（或報名）的主人。
+
+## A-7 整批推進（AdvanceStatus 與 PreviewAdvance）
+
+請求：`group_buy_id`、`from_status`、`to_status`、`lines = [(spec_id, quantity)]`。
+
+- 虛擬碼裡的「記錄」每一筆都另外帶成員、明細的下單時間與原本的數量（見下面的說明與 `Allocation` 訊息）。
+- 下面三條是「推進」的限制。`PreviewAdvance` 的 `to_status` 另外可以是「失敗」，那時改用 A-8 的限制與順序。
+- `from_status` 只能是：未下單、下單完成、海外抵達、海外發送。
+- `to_status` 只能是：下單完成、海外抵達、海外發送、國內抵達；而且順序要在 `from_status` 之後。
+- 順序：未下單 < 下單完成 < 海外抵達 < 海外發送 < 國內抵達 < 發送完成。
+- 已封存的團購拒絕；其他狀態都可以推進。
+
+```
+allocate(tx, lines, from, to, write):
+  write 時：先依 spec_id 由小到大 FOR UPDATE 鎖住 lines 裡所有的規格列（開頭的規則 1）
+  對 lines 依 spec_id 由小到大：
+     items = SELECT * FROM order_items
+             WHERE spec_id = ? AND status = from
+             ORDER BY ordered_at ASC, id ASC
+             FOR UPDATE                     # 預覽時不加 FOR UPDATE
+     Σ items.quantity < line.quantity → 整批拒絕，指出是哪個規格、有多少
+     remain = line.quantity
+     對 items 依序，直到 remain == 0：
+        item.quantity <= remain：
+            write 時：UPDATE ... SET status = to WHERE id = ? AND status = from（檢查影響列數）
+            記錄 (order_id, spec_id, quantity = item.quantity, split = false)
+            remain -= item.quantity
+        否則（要拆）：
+            write 時：item.quantity -= remain          # 原明細留在 from
+                      新增明細：同 order、product、spec、unit_price、ordered_at，
+                                quantity = remain、status = to
+            記錄 (order_id, spec_id, quantity = remain, split = true,
+                  left_behind = item.quantity - remain)
+            remain = 0
+  回傳記錄
+```
+
+- **先確認每個 `spec_id` 都屬於請求的 `group_buy_id`**（規格連到商品、商品連到團購，一條查詢查完）；有任何一個不屬於 → 整批回 `NotFound`（AZ-01）。預覽、推進、標記失敗都要。
+- `AdvanceStatus`：開交易，`allocate(write = true)`，任何一行失敗就整筆交易回滾。回傳分到貨的那些記錄。
+- `PreviewAdvance`：不開寫入交易，`allocate(write = false)`。回傳**該規格在來源狀態的每一筆明細各一列**，依分配的順序：
+  分到的（`quantity` > 0）、只分到一部分的（`split`）、還沒輪到的（`quantity` = 0）。每列帶成員的顯示名稱、
+  那筆明細的下單時間 `ordered_at` 與原本的數量 `item_quantity`；`left_behind = item_quantity - quantity`。
+  畫面上的「11/02 10:21 下單，訂 2 件」「還沒輪到」就是用這些欄位。IT-07 比對時只看 `quantity` > 0 的列。
+- 數量不足時的錯誤：`ResourceExhausted`、`reason = QUANTITY_EXCEEDED`、`spec_id`、`remaining` = 該規格在來源狀態實際有的數量。
+- 同一個請求裡同一個 `spec_id` 出現兩次 → 拒絕。`quantity` 必須大於 0。
+- 下單時間相同時依明細 ID 排；ID 是隨機的，所以同一瞬間的先後是任意的，但每次查詢結果一致。這只影響時間完全相同的明細，可以接受。
+- 併發測試（IT-06）：某規格在來源狀態有 5 個，兩個 goroutine 同時各推進 5 個；結果必須是一個成功、一個因數量不足被拒絕，目標狀態的數量合計是 5。
+
+## A-8 標記失敗
+
+**依規格（FailSpecItems）**：請求 `from_status`、`lines = [(spec_id, quantity)]`。`from_status` 可以是發送完成與失敗以外的任何狀態。
+
+做法與 A-7 相同，只有兩點不同：排序改成 `ORDER BY ordered_at DESC, id DESC`（從最晚下單的開始），目標狀態是失敗。
+
+標記失敗的預覽也用 `PreviewAdvance`：`to_status` 給「失敗」時，它照這一節的規則（來源狀態的限制、從最晚下單的開始）計算，回應的形狀相同。
+
+**單筆（FailOrderItem）**：請求 `order_item_id`、選填 `quantity`。明細不能是發送完成或失敗。沒給 `quantity` 或等於明細數量 → 整筆標失敗；小於 → 依 A-7 的拆法拆出一筆失敗的。
+
+失敗後不必做別的事：數量上限、每人限購、應付金額都是讀取時排除失敗明細。
+
+`FailOrderItem` 只帶 `order_item_id`：先由明細查到訂單與團購，對那個團購檢查權限（AZ-01）。
+
+### A-8b 以人為單位出貨（MarkOrderDelivered）
+
+```
+交易開始
+  由 order_id 查到團購並檢查權限（AZ-01）
+  讀這張訂單的明細，取得要處理的那些明細碰到的規格；依 spec_id 由小到大 FOR UPDATE 鎖住
+  order = SELECT ... FOR UPDATE
+  targets = 請求有列 order_item_ids → 那些明細（必須都屬於這張訂單）
+            沒列 → 這張訂單所有 status = 'arrived_domestic' 的明細
+  targets 是空的 → 拒絕（沒有可出貨的）
+  每一筆的狀態必須是 ordered、arrived_overseas、shipped_overseas、arrived_domestic 之一，否則整筆拒絕
+  UPDATE order_items SET status = 'delivered' WHERE id = ? AND status = <讀到的狀態>（檢查影響列數）
+交易結束
+```
+
+**海外交付（IT-16）**：不另設資料，就是上面「請求有列 order_item_ids」那一條。
+- 出貨頁預設只讓經營者勾國內抵達的明細；每個人的頁面上有一個「海外交付」開關（畫面上是「他在海外直接拿貨？」，有還沒到國內的明細才出現；只在經營者的出貨頁出現，預設關、不存檔，換下一個人時回到關）。
+  打開後，下單完成、海外抵達、海外發送的明細也可以勾，送出時帶它們的 `order_item_ids`。未下單、失敗、發送完成的仍然不能勾。
+- 後端不需要知道開關：`MarkOrderDelivered` 本來就只有這個團購的經營者能呼叫（AZ-01；別人被拒絕，回應碼照 AZ-01），成員端沒有任何 RPC 能把明細改成發送完成（OR-15）。
+- 訂單上不記「這次是海外交付」：之後沒有任何計算用得到它。應付金額、付款狀態、首頁提示照常；費用分攤照常把這張訂單算進去（A-9 不加排除條件），
+  主辦人要少收某人的國內運費或分攤，就在調整訂單頁記一筆負的加減項（AJ-05）。
+- 測試 `TestRule_IT16_OverseasHandoverManagerOnly`：經營者帶一筆海外抵達的明細呼叫 → 成功、狀態變發送完成；同一個團購的成員（不是經營者）呼叫 → `PermissionDenied`（他看得到這個團購，AZ-01）、資料不變；
+  之後對這個團購確定一筆依人頭的分攤 → 這張訂單也分到。
+
+## A-9 費用分攤
+
+```
+twd(cost):
+  cost.currency == 'TWD' → cost.amount 四捨五入到整數
+  否則（必須等於團購的來源幣別）→ cost.amount × (gb.actual_exchange_rate ?? gb.exchange_rate)，四捨五入到整數
+
+shares(cost):
+  T = twd(cost)
+  participants = 這個團購裡至少有一筆非失敗明細的訂單
+  weight(order):
+     by_amount   → goods(order)（A-5）
+     per_head    → 1
+     by_quantity → Σ 非失敗明細的數量
+  W = Σ weight
+  W == 0 → 沒有人可分，回傳空（確定分攤時拒絕）
+  每張訂單：share = (2 × T × weight + W) / (2 × W)       # 整數除法（無條件捨去）；這就是四捨五入、.5 進位
+                                                        # T、weight、W 都是非負的整數，用 64 位元整數即可
+```
+
+參與的訂單與各自的 weight 要用**同一條 SQL** 算出來（一次查詢、同一個時間點的資料），不要分開查再組合。
+
+- 各自進位的結果加總可能比 `T` 多或少幾元；差額歸主辦人，獲利試算會如實反映。回應裡一併回傳 `T` 與各人合計，讓畫面能顯示這個差。
+- `PreviewCostShare`：只計算，不寫入。
+- `ConfirmCostShare`：交易內 `FOR UPDATE` 鎖住該費用列 → `shared` 不是 true 或已確定過 → 拒絕 →
+  依 ID 由小到大 `FOR UPDATE` 鎖住這個團購所有的訂單列（這樣同時間的取消會排在後面，並因為「已有確定的分攤」被擋下）→
+  計算 → 寫入 `cost_shares` → 設 `share_confirmed_at = now`。
+- `UpdateCost`、`DeleteCost`：交易內 `FOR UPDATE` 鎖住該費用列，`share_confirmed_at` 非空 → 拒絕。
+- `UnconfirmCostShare`（決定）：交易內刪除該費用的所有 `cost_shares`，清空 `share_confirmed_at`。之後各人的應付金額自動少掉這一筆，以差額呈現。
+- 訂單被取消（刪除）時，它的 `cost_shares` 一起刪除。
+- 參與分攤只看「有沒有非失敗明細」，**不看**怎麼收到貨：海外交付（IT-16）、自取、宅配都一樣（CO-03）。不要加排除的條件。
+- **已確定的分攤金額從哪裡讀**：`ListCosts` 回傳的每一筆 `Cost`，在 `share_confirmed_at` 非空時帶 `confirmed_shares`（讀 `cost_shares` 表，
+  每張訂單一列：`order_id`、成員、`amount`，依成員顯示名稱、再依訂單 ID 排序）與 `confirmed_shares_total`（這些 `amount` 的合計）；沒確定的兩者都是空的與 0。
+  費用頁重新整理後就用它顯示「已確定分攤」的表。**不可以**用 `PreviewCostShare` 顯示已確定的金額：它是現在重算，訂單變動後會和定住的不同（CO-04）。
+  `ConfirmCostShare` 的回應同樣帶定住的 `shares`。
+
+## A-10 重新計價
+
+只適用逐項定價的團購；整單結算的團購呼叫時拒絕。
+
+```
+preview:
+  對每張訂單：
+     old = payable(order)
+     new = 把每筆非失敗明細的 unit_price 換成該規格目前的 price_final 後的 payable
+     回傳 (order_id, 顯示名稱, old, new, new - old, 已確認收款, 新的差額, 待確認的付款合計)
+  另外回傳整個團購的 old_goods_total、new_goods_total：所有訂單的 goods(order)（A-5）換價前與換價後的合計
+apply:
+  交易內先依 ID 由小到大 FOR UPDATE 鎖住這個團購所有的規格列（開頭的規則 1），
+  再 UPDATE order_items SET unit_price = product_specs.price_final
+         WHERE 屬於這個團購 AND status <> 'failed'
+  回傳實際套用後每個人的金額（和預覽同樣的欄位）
+```
+
+預覽與套用之間若有人下單或改訂單，套用的結果會和預覽略有不同；回應以套用當下的實際結果為準。
+
+回應欄位（`RepriceRow`）：`old_payable`、`new_payable`、`payable_change`（= new − old）、`confirmed_amount`、`new_difference`（= new_payable − confirmed_amount）、
+`pending_amount`（這張訂單待確認付款的合計，同 A-6）；`RepriceOrdersResponse` 另有 `old_goods_total`、`new_goods_total`。
+畫面上的金額都用這些欄位，前端不加減金額；「會變成應退 N 人、仍需補款 M 人」是依 `new_difference` 的正負數人頭，可以在前端數。
+列的順序：依成員顯示名稱、再依訂單 ID。整單結算的團購呼叫 → `FailedPrecondition`（畫面在整單結算時不顯示重新計價的按鈕）。
+
+主辦人的流程是：先改團購的報價匯率（商品價格依 A-2 重算）→ 預覽 → 確認套用。
+
+## A-11 獲利試算
+
+```
+rate          = gb.actual_exchange_rate ?? gb.exchange_rate
+goods_revenue = Σ 所有訂單的 goods(order)
+share_revenue = Σ 已確定的 cost_shares.amount
+adjustments   = Σ order_adjustments.amount
+revenue       = goods_revenue + share_revenue + adjustments
+
+goods_cost    = round_half_up( Σ 非失敗明細 (規格的有效原始價格 × quantity) × rate )
+other_costs   = Σ twd(cost)（所有費用，不論是否分攤）
+cost          = goods_cost + other_costs
+
+profit        = revenue - cost
+```
+
+另外回傳、但不計入獲利：成員付的國內運費合計（`Σ orders.shipping_fee`）、已確認收款合計、是否用到了報價匯率（因為沒填實際結匯匯率）。
+
+## A-12 併發測試的寫法
+
+- 用 `sync.WaitGroup` 加一個共用的起跑 channel，讓 N 個 goroutine 盡量同時呼叫**service 層**的方法，每個 goroutine 用自己的 context 與使用者。
+- 連線池上限要大於 N，否則測的是排隊而不是併發。
+- 斷言兩件事：成功與失敗的次數；資料庫的最終狀態。
+- 每個併發測試跑 20 次都要過（`go test -count=20 -run 測試名稱`）才算穩定。
+
+## A-13 登入、session、存取權杖與權限
+
+各家的端點與參數以各家的官方文件為準；這裡只定共通流程。
+
+用到的設定（只寫名稱，值放在不進版控的 `.env`）。**這是全系統新增環境變數的唯一清單**：`.env.example`、`deploy/` 的設定與部署文件的清單都照這裡的名稱；
+要新增設定時先加進這張表。資料庫連線沿用現有的 `DB_*` 變數，不在這裡重列。
+
+| 變數 | 用途 |
+|---|---|
+| `APP_ENV` | `development` 或 `production`；沒設視同 `production` |
+| `BUYGO_SITE_ORIGIN` | 本站來源，例如 `https://example.com`；用於檢查 `Origin` 與組回呼網址、導回網址 |
+| `BUYGO_DEFAULT_TIME_ZONE` | 預設時區（IANA 名稱，例如 `Asia/Taipei`）：新活動的初始時區，也是前端判斷「裝置的時區是不是不同」的基準（`GetMe` 回傳）；沒設是 `Asia/Taipei`，名稱不存在或是 `Local` 就拒絕啟動（EV-06） |
+| `BUYGO_CONTACT_URL` | 網站經營者的聯絡網址（表單或社群頁，一定要 `https`），公開顯示在 `/privacy` 與 `/terms`，由 `GetMe` 回傳；`APP_ENV` 不是 `development` 時沒設就拒絕啟動 |
+| `BUYGO_COOKIE_KEY` | 簽 `buygo_oauth` 用的金鑰，至少 32 個隨機位元組（base64）；`APP_ENV` 不是 `development` 時缺少或太短就拒絕啟動 |
+| `BUYGO_DEV_LOGIN` | `true` 時開啟假登入；只在 `APP_ENV=development` 時允許 |
+| `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET` | Discord 登入。ID 沒設，那一家就不啟用；ID 有設而密鑰沒設 → 拒絕啟動 |
+| `BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET` | LINE 登入（LINE 的 channel ID 與 channel secret），規則同上 |
+| `BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET` | Google 登入，規則同上 |
+| `BUYGO_TRUSTED_PROXY` | `true` 時流量限制器從 `X-Forwarded-For` 取用戶端位址；其他值或沒設時用連線位址。正式環境不論有沒有經過 Cloudflare，都由 Caddy 把訪客的位址放進這個標頭（`deploy/site.conf`），API 仍然只有一層代理 |
+| `BUYGO_DB_LOG_LEVEL` | `error`、`warn`、`info`；沒設時開發環境 `info`、其他 `warn` |
+| `BUYGO_S3_ENDPOINT` | 物件儲存的 S3 相容端點（本機是 compose 裡的替代儲存，正式是 R2；正式環境填 `http://storage:8333` 就是把圖片存在自己的主機，見 `deploy/README.md`〈自己存圖片〉） |
+| `BUYGO_S3_REGION` | 簽章用的區域；沒設時用 `auto`（R2 的值） |
+| `BUYGO_S3_BUCKET` | 圖片的儲存桶名稱 |
+| `BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 物件儲存的金鑰 |
+| `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片的公開網址前綴，例如 `https://img.example.com`；圖片網址 = 這個值 + `/` + 物件鍵 |
+| `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份用的私有儲存桶與它自己的金鑰；只有主機上的備份腳本讀，API 不讀 |
+| `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設時和圖片的相同；圖片存在自己的主機時端點必填，而且不能是這台主機。只有備份腳本讀 |
+| `BUYGO_IMAGE_REGISTRY` | 兩個映像從哪裡拉；沒設是 `ghcr.io/hatsubosi`。只有正式的部署腳本讀，演練時換成臨時的登錄 |
+
+登入方式的授權頁、換權杖、取使用者資料的網址不是環境變數：寫成常數，測試時直接改設定結構裡的欄位。
+四個 `BUYGO_S3_*` 與 `BUYGO_IMAGE_PUBLIC_BASE_URL` 少任何一個時，`APP_ENV=development` 印警告並停用上傳（`UploadImage` 回 `FailedPrecondition`），其他情況拒絕啟動。
+
+**開始（`GET /auth/{provider}/start?redirect=/路徑`，登入；`POST /auth/{provider}/link`，綁定）**
+```
+mode = login（GET /start）或 link（POST /link，只有個人頁的按鈕會送，受 Origin 檢查，必須已登入）
+state = 32 個隨機位元組，base64url
+把 {state, provider, mode, 開始時的使用者 ID（link 才有）, redirect, PKCE 的 verifier, 建立時間}
+   用 HMAC-SHA256（BUYGO_COOKIE_KEY）簽章後放進 Cookie `buygo_oauth`
+   （HttpOnly、SameSite=Lax、Path=/auth、10 分鐘）
+redirect 的規則：必須以單一個 `/` 開頭；含 `//`、`\`、控制字元、換行的一律改成 `/`
+支援 PKCE 的登入方式帶 S256 的 code_challenge（Discord 實作時查官方文件，支援就用；LINE、Google 支援）
+302 到該登入方式的授權頁
+POST /link 不 302：回 200、Content-Type: application/json、內容 {"url": "<授權頁的完整網址>"}，由前端 window.location 導過去
+POST /link 沒登入 → 401（空內容）；Origin 不符 → 403（空內容）；provider 沒啟用 → 404
+```
+
+**回呼（`GET /auth/{provider}/callback?code=&state=`）**
+```
+讀 `buygo_oauth`：不存在、簽章不對、超過 10 分鐘、provider 不符、state 不等 → 清掉 Cookie，導向 state_invalid
+網址帶了 error（使用者在登入方式那邊按了取消，通常是 error=access_denied）而沒有 code → 清掉 Cookie，導向 provider_denied
+用 code（與 PKCE 的 verifier）向登入方式換權杖（帶用戶端密鑰），取得外部識別碼、顯示名稱、頭像、Email
+   換權杖或取使用者資料失敗（連不上、非 2xx、回應缺識別碼）→ 清掉 Cookie，導向 provider_error；記一筆錯誤日誌（不記 code 與權杖）
+identity = 找 (provider, subject)
+mode == link：
+   目前沒有 session，或 session 的使用者不是開始時的那一位 → 導向 link_session_mismatch，不建立任何東西
+   identity 存在且屬於別人 → 導向 identity_taken（這個外部帳號已綁在別的使用者上）
+   identity 存在且屬於自己 → 不做事
+   identity 不存在、但目前的使用者已經綁過同一種登入方式的另一個外部帳號 → 導向 provider_already_linked
+        （一種登入方式只能綁一個；要換必須先解除原本的）
+   identity 不存在 → 建立，掛到目前的使用者
+   不建立新的 session
+mode == login：
+   已有 session → 先刪除它（換人登入），再照下面做
+   identity 不存在 → 建立使用者（顯示名稱照下面的「顯示名稱的整理」、頭像、Email，角色是 user）與 identity
+   identity 已存在 → 不更新使用者的顯示名稱、頭像、Email（AU-13；使用者自己在個人頁改）
+   使用者已停權 → 導向 suspended
+   建立 session（見下），設 Cookie
+清掉 `buygo_oauth`；redirect 再檢查一次規則，302 到 BUYGO_SITE_ORIGIN + redirect
+```
+
+**錯誤代碼**：上面的「導向某某代碼」一律是 302 到下表的網址，查詢參數名稱固定是 `error`，值是表裡的代碼（全小寫、底線分隔）。
+這時**不**用 Cookie 裡的 redirect。前端的登入頁與個人頁讀 `error` 參數顯示對應的文字，顯示後用 `history.replaceState` 把參數拿掉。
+
+| 代碼 | 情況 | 導到 |
+|---|---|---|
+| `state_invalid` | `buygo_oauth` 不存在、簽章不對、過期、provider 或 state 不符 | `/login?error=state_invalid` |
+| `provider_denied` | 使用者在登入方式那邊取消或拒絕授權 | 登入：`/login?error=provider_denied`；綁定：`/me?error=provider_denied` |
+| `provider_error` | 和登入方式換權杖或取資料失敗 | 登入：`/login?error=provider_error`；綁定：`/me?error=provider_error` |
+| `link_session_mismatch` | 綁定流程回來時沒有 session，或已經換成別人 | `/login?error=link_session_mismatch` |
+| `identity_taken` | 要綁的外部帳號已屬於別的使用者 | `/me?error=identity_taken` |
+| `provider_already_linked` | 自己已經綁過這種登入方式的另一個外部帳號 | `/me?error=provider_already_linked` |
+| `suspended` | 登入的使用者已停權 | `/login?error=suspended` |
+
+前面都要加上 `BUYGO_SITE_ORIGIN`。`provider_denied`、`provider_error` 要分登入或綁定時，看已驗證的 `buygo_oauth` 裡的 mode。
+
+**顯示名稱的整理**（只在建立使用者時做一次）：取登入方式給的顯示名稱（Discord 是 `global_name`），去掉前後空白；
+空的就改用帳號名稱（Discord 的 `username`；LINE、Google 沒有另外的帳號名稱，跳過這一步）；還是空的就用「使用者」。
+超過 50 個字（以字元計，見 OR-18）就取前 50 個字。頭像網址超過 2,000 字時不存（設成 NULL）。
+
+**第一位系統管理員**：`go run ./cmd/admin promote <使用者 ID>`（正式環境是在主機上對 API 的容器執行同一個指令）。
+它直接改資料庫裡那位使用者的角色，沒有對應的 HTTP 端點。使用者 ID 顯示在個人頁（可複製）。
+之後的系統管理員由現有的系統管理員在畫面上授予。
+
+**開發用假登入（`GET /auth/dev/login?name=…&role=…&redirect=…`）**：只在 `APP_ENV=development` 而且 `BUYGO_DEV_LOGIN=true` 時註冊這條路由。
+`BUYGO_DEV_LOGIN=true` 而 `APP_ENV` 不是 `development`（包含沒設）→ 程式拒絕啟動。
+參數：`name` 必填，去掉前後空白後 1 到 50 個字（以字元計），否則回 400；同一個 `name` 就是同一位使用者，顯示名稱也用它。
+`role` 省略時是 `user`；只收 `user`、`organizer`、`sysadmin`，其他值回 400。每次假登入都把那位使用者的角色設成這次的 `role`。
+`redirect` 照「開始」那一段的規則檢查，不合或省略就是 `/`；成功後建立 session、設 Cookie，302 到 `BUYGO_SITE_ORIGIN` + redirect。
+
+**已啟用的登入方式（`GET /auth/providers`）**：回傳 JSON `{"providers": [...], "dev_login": true|false}`，只列有設定用戶端 ID 的登入方式。公開、不需登入。
+
+**session**
+- 產生與雜湊的函式（`NewSecret()` 回傳明文與雜湊、`HashSecret()`）放在 `domain/auth`，session、存取權杖、邀請連結共用；
+  建立與刪除 session 的 service 方法與攔截器一起實作，登入端點與假登入都呼叫它。
+- 明文：32 個隨機位元組，base64url；資料庫存 `SHA-256(明文)`。
+- Cookie `buygo_session`：HttpOnly、SameSite=Lax、Path=/、`APP_ENV` 不是 `development` 時加 Secure、效期 30 天。
+- 每次請求：以雜湊找 session → 過期就刪除並視為未登入 → 讀使用者（角色、停權）。
+- `last_seen_at` 距今超過 1 小時才更新，並把 `expires_at` 延到 30 天後（滑動到期），但不超過 `created_at` 加 90 天。
+  `expires_at` 有延的那一次，同一個回應**重新送** `buygo_session` Cookie（同樣的明文與屬性），`Max-Age` = 新的 `expires_at` − 現在（秒）。
+  不重新送的話，瀏覽器在第一次設定的 30 天後就把 Cookie 丟掉，滑動到期不會發生。
+- `sessions` 的 `created_at`、`last_seen_at`、`expires_at` 都由程式用注入的時鐘寫入（見開頭的「現在」）。
+- 登出（`POST /auth/logout`）：刪除 session、清 Cookie。停權：刪除那位使用者所有的 session。
+- 過期的 session（`expires_at <= now`）與過期超過 30 天的邀請（`expires_at <= now − 30 天`），由 API 啟動時與之後每 24 小時清一次。
+  session 那一半是 `PurgeExpired`，邀請那一半在同一個排程裡；清除的函式吃 `now` 參數，測試用固定時鐘直接呼叫，不等排程。
+  封存滿 90 天的收件資料與帳號後五碼（A-13b）也在這個排程裡。
+
+**存取權杖**
+- 格式 `bgo_` 加 32 個隨機位元組的 base64url；資料庫存 `SHA-256`。
+- 請求帶了 `Authorization` 標頭就只走權杖驗證，不看 Cookie：不是 `Bearer bgo_…` 的格式、找不到、已撤銷、已過期 → `Unauthenticated`
+  （不會退回去用 Cookie）。
+- 通過後讀使用者（角色、停權）。`last_used_at` 距今超過 1 分鐘才更新。
+- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`，以及所有「限系統管理員」的 RPC。
+  做法：攔截器把「這次是用權杖」記在身分裡；這三個 RPC 在 service 開頭檢查，「限系統管理員」那一級在攔截器直接擋。
+- 請求日誌不可以記 `Authorization` 與 `Cookie` 標頭。
+
+**停權的人**：帶著有效的 session 或權杖、而使用者已停權 → 任何 RPC（包含公開的）都回 `PermissionDenied`、`reason = SUSPENDED`。
+（停權當下 session 就被刪了，所以實際上多半是權杖才會走到這裡。）
+
+**跨站請求**
+- 以 Cookie 驗證的請求帶了 `Origin` 標頭時，`Origin` 必須等於 `BUYGO_SITE_ORIGIN`，否則拒絕。ConnectRPC 的呼叫全部是 POST，所以每一個 RPC 都會檢查；
+  `POST /auth/logout` 與 `POST /auth/{provider}/link` 也要檢查。
+- 以權杖驗證的請求不檢查 `Origin`。
+- 不可以把任何 RPC 標成 `NO_SIDE_EFFECTS`（那會讓它能用 GET 呼叫，繞過這個檢查）。
+- CORS：前端與 API 同來源。把現有的跨來源設定（允許帶憑證的那一段）整個移除；開發時也用反向代理維持同來源。
+
+**攔截器裡的存取等級**
+現有的產生器只認得「公開」「系統管理員」「需登入」三級（讀 proto 裡每個 RPC 上方的 `// Access:` 註解）。保留這個機制，細的權限（創建者、管理員、本人）在 service 層檢查。
+公開的 RPC 仍要解析登入狀態（有就帶入），因為回應會依身分不同。
+放進 context 的身分是一個小結構：使用者 ID、角色（文字）、這次是不是用權杖。
+
+**請求裡的 ID（AZ-01）**
+「創建者或管理員」指的是**某一個**團購或活動的。所以：
+
+1. 請求帶的每一個 ID，都要連同它所屬的團購或活動一起查出來（一條查詢 JOIN 上去，例如
+   `... FROM order_adjustments a JOIN orders o ON o.id = a.order_id WHERE a.id = ?` 取得 `o.group_buy_id`）。
+2. 權限對**查出來的那個**團購或活動檢查，不是對請求裡另外帶的 `group_buy_id`。
+3. 請求同時帶了上層的 ID 與下層的 ID 時（例如 `group_buy_id` 加一串 `spec_id`、`event_id` 加一串 `event_item_id`、
+   `product_id` 加規格的 `id`、`order_id` 加 `order_item_ids`），每個下層的 ID 都必須屬於那個上層；有一個不屬於就整個請求拒絕。
+4. `payments` 與 `manager_invites` 是團購與活動共用的表：團購的 RPC 只處理 `order_id`／`group_buy_id` 非空的列，活動的只處理另一種。
+5. 不存在、型別不對、下層 ID 不屬於上層，回 `NotFound`。ID 屬於別的團購或活動時看呼叫者看不看得到它：看不到（例如別人的草稿）回 `NotFound`，
+   不讓人分得出「存在但不是你的」；看得到（例如已開放，任何人都知道它存在）但不歸他管，回 `PermissionDenied`（開發者 2026-12-08 決定）。
+   邀請與付款紀錄這類只有經營者或本人看得到的資料：別人的 ID 不論團購是否公開都回 `NotFound`。
+
+每個新增的管理端 RPC 都要補上 `TestRule_AZ01_ForeignIdsRejected` 的情況：用團購 A 的管理員身分，帶團購 B 的下層 ID 呼叫，必須被拒絕而且 B 的資料不變。
+
+**找使用者（`UserService.LookupUser`）**
+管理員替還沒有訂單或報名的人建單、創建者轉移團購時，需要對方的使用者 ID。做法：對方在自己的個人頁複製使用者 ID 交給管理員，
+管理員貼上後呼叫 `LookupUser(user_id)`，回傳顯示名稱與頭像讓他確認是不是那個人。
+只有「經營任何團購或活動的人」能呼叫；只能用完整的 ID 查，沒有依名字搜尋的功能（避免把所有使用者的名單交給任何一位管理員）。
+對象被停權時照樣回傳（顯示名稱與頭像），`LookupUser` 不擋；替他建單時由 AdjustOrder 的「對方必須沒被停權」擋（A-3 的 AdjustOrder 第 3 點）。
+
+### A-13b 封存滿 90 天後清掉收件資料與帳號後五碼（GB-22、EV-04）
+
+```
+ClearArchivedPersonalData(now)：cutoff = now − 90 天
+  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或付款紀錄有後五碼）與活動（付款紀錄有後五碼）
+  每一個各用一筆交易，照「共通：鎖的順序」：
+     SELECT ... FROM group_buys（或 events）WHERE id = ? AND archived_at <= cutoff FOR UPDATE   # 剛被還原就跳過
+     依 ID 由小到大鎖它的 orders（或 registrations）
+     UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL（原本就都是空的不動）
+     UPDATE payments SET account_last5 = NULL（原本就是空的不動）
+  一個失敗不影響其他的；錯誤合起來回傳，下一次排程再試
+```
+
+- 照「還有沒有東西可清」找，不另外記「清過了」：已封存的團購成員仍然可以回報付款（A-6b），那些後五碼下一次排程就清掉；沒有東西可清時什麼都不寫。
+- 不改 `updated_at`：內容不是使用者改的。
+- 清掉之後的樣子就是「宅配但沒有收件人與地址」「店到店有門市但沒有收件人」「轉帳但沒有後五碼」。這三種平常存不進去（PK-02、PY-05），所以前端用它判斷「已清掉」，契約不加欄位。
+- 清掉之後還原：訂單照常可以讀、確認付款、出貨；要改取貨方式時必填欄位要重新填（A-3b），運費不變。`SaveMyOrder` 沒帶取貨方式時照舊不檢查收件資料。
+- 備份裡的舊資料照備份的保留天數過期，不另外處理。
+
+### A-13c 刪除自己（DeleteMe，AU-15 到 AU-19）
+
+使用者列不刪：訂單、報名、團購、活動與付款紀錄都指著它。改成清掉個資並寫入 `users.deleted_at`（時間用注入的時鐘）。
+
+- 一筆交易，依「共通：鎖的順序」`FOR UPDATE`：他有訂單或開設的 `group_buys`、他有報名或開設的 `events`、他的 `orders`、他的 `registrations`，最後是他的 `users` 列。
+- 鎖完才重新讀，再照這個順序檢查：已刪除 → `Unauthenticated`；停權 → `PermissionDenied`；`confirm_display_name` 去掉前後空白後不等於目前的名稱 → `InvalidArgument`；
+  AU-16、AU-17 的任何一項 → `FailedPrecondition` 帶 `DELETION_BLOCKED`。讀到沒鎖住的訂單、報名、團購或活動（鎖的途中才出現）→ `Aborted` 帶 `CONFLICT`。
+- 已付清看 A-6 的差額：差額大於 0 就擋；只回報、還沒確認的不算付清。活動以 `end_time` 判斷，等於現在就算結束。
+- 已封存的團購與活動一律不擋：主辦人已經結案，否則主辦人不處理時，這個人永遠刪不掉。
+- 聯絡方式欄位不能是空的，所以平台寫 `other`、帳號寫「已刪除」。名稱寫「已刪除的使用者」。報到碼留著，它不含個資。
+- `GetMyDeletionBlockers` 用同一個判斷，從一個快照讀，不上鎖。
+- **讀使用者一律加 `deleted_at IS NULL`**（`UserRepository`、系統管理員的清單與修改、代建訂單）。顯示訂單、報名、創建者時照舊帶出使用者，看到的是「已刪除的使用者」。
+- 刪除前就放行的請求可能在刪除後才寫入。所以：新增會指著使用者的列（登入方式、登入狀態、存取權杖、管理員、創建者、常用管理員的兩邊）之前先呼叫 `lockLiveUser`；本人改自己的訂單、報名與付款時，鎖住之後再看一次使用者是不是已刪除；改個人資料的 `UPDATE` 帶 `deleted_at IS NULL`。之後新增這類寫入要比照，並加進 AU-19 的測試。
+
+## A-14 報名（SaveMyRegistration）與多項目優惠
+
+請求：`event_id`、`items = [(event_item_id, quantity)]`（**完整清單**：沒列到的項目代表不報）、聯絡方式、備註、`notice_agreed`。
+
+```
+交易開始
+  ev = 讀活動
+  請求裡的每個 event_item_id 都必須是這個活動的項目，否則回 NotFound（AZ-01）
+  第一次報名：effective_status 必須是 open；清單是空的 → 拒絕（InvalidArgument，沒有東西可報）
+  修改：effective_status 必須是 open 而且 ev.allow_modification（管理員走 AdjustRegistration，不檢查這兩項）
+  請求裡同一個 event_item_id 出現兩次 → 拒絕
+  先不加鎖讀一次目前已報的項目，只為了知道要鎖哪些
+  依 event_item_id 由小到大 FOR UPDATE 鎖住「請求裡的項目」與「目前已報的項目」的聯集
+  INSERT INTO registrations ... ON CONFLICT (event_id, user_id) DO NOTHING      # 帶聯絡方式、備註與 checkin_code = NewSecret() 的明文（QR-01）
+  （「第一次」以這個 INSERT 有沒有實際插入為準；管理員先替他建過報名的不算第一次，照修改的條件）
+  已存在的報名：用請求的聯絡方式與備註整份取代。聯絡方式每次都必填（RG-14）
+  reg = SELECT ... FOR UPDATE；鎖住之後**重新讀**已報的項目，若和先前讀到的不同（有別的請求插隊）→ 回滾並重試一次；
+        第二次還是不同 → 回 Aborted
+  ev.notice_text 非空而 reg.notice_agreed_at 為空：請求沒帶同意 → 拒絕；有帶就記下時間（同 A-3）
+  對每個請求的項目：
+     quantity < 1 → 拒絕；item.allow_multiple 為否而 quantity > 1 → 拒絕
+     old = 目前已報的名額（沒有就是 0）
+     quantity > old → 名額檢查（A-4 的活動版，delta = quantity - old）
+     quantity < 這個項目的 attended_quantity → 拒絕（FailedPrecondition，BELOW_ATTENDED，AT-02）
+     已報過 → 只改 quantity，unit_price 不動
+     沒報過 → 新增，unit_price = item.price
+  目前已報、但請求裡沒有的項目 → 刪除；它的 attended_quantity > 0 → 拒絕（BELOW_ATTENDED）
+  （上面兩處的 attended_quantity 一律用「鎖住報名列之後重新讀到」的值；刪除要寫成 DELETE ... WHERE attended_quantity = 0 並檢查影響列數）
+  請求是空清單（而且不是第一次）→ 視同取消，套用 RG-10 的條件；不通過 → 回滾並說明原因
+      檢查的順序固定：先看可不可以修改（NOT_MODIFIABLE）→ 再看已確認的付款（HAS_CONFIRMED_PAYMENT）→ 最後看已到名額（BELOW_ATTENDED）
+  `CancelRegistration` 就是這條路徑：由 registration_id 確認是本人的報名後，做的事和送空清單完全相同
+  reg.discount_amount = discount(reg)        # 用當下的優惠規則重算並存起來
+交易結束
+```
+
+**AdjustRegistration（管理員代為修改）**：同上，但不檢查活動是否開放中與「允許報名者修改」；不檢查注意事項的同意；
+替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
+
+**RemoveRegistration**：由 registration_id 查到活動並檢查權限（AZ-01）→ 鎖住它碰到的項目列 → 鎖報名列 →
+已確認的付款合計不是 0 → 拒絕（`HAS_CONFIRMED_PAYMENT`；要先用 `AddRegistrationPayment` 代記一筆負數的退款，讓合計歸零）→
+任何項目的已到名額大於 0 → 拒絕（`BELOW_ATTENDED`；要先用 `SetAttendance` 改回 0）→ 刪除報名。
+報名項目與付款紀錄由外鍵一併刪除；畫面要在確認對話框裡說明這一點。
+
+```
+discount(reg):
+  n        = 報名項目的不同項目數
+  subtotal = Σ (unit_price × quantity)
+  d        = 所有 min_distinct_items <= n 的規則中最大的 discount_amount（沒有符合的就是 0）
+  回傳 min(d, subtotal)
+```
+
+折扣在每次儲存那筆報名時（成員自己存，或管理員代改）依當下的優惠規則算出，存在 `registrations.discount_amount`。
+之後主辦人改優惠規則，已存的報名不變；那位成員下次修改報名時才用新的規則重算。這和「價格在加入當下定住」是同一個原則。
+
+### A-14b 出席與報到碼（AT-01 到 AT-03、QR-01、QR-02）
+
+```
+SetAttendance(registration_id, entries)：
+   由 registration_id 查到活動並確認呼叫者是經營者（AZ-01）；活動已封存 → FailedPrecondition
+       （其他狀態都可以：活動通常在報名截止之後才舉行）
+   entries 是空的、同一個 event_item_id 出現兩次 → InvalidArgument
+   交易開始；SELECT 報名 FOR UPDATE（和 A-14 鎖同一列，所以不會和改名額數的請求交錯）
+   對每個 entry：這筆報名沒有這個項目 → NotFound；attended_quantity 不在 0 到 quantity 之間 → InvalidArgument
+       entry.expected_attended_quantity 和資料庫現在的值不同 → 整個請求回滾，回 Aborted（CONFLICT）
+           （另一位幫手剛改過。前端收到後重新讀這筆報名、顯示最新的數字，由使用者再按一次；不自動重送）
+       值和原本不同才更新：attended_quantity、attended_at = now、attended_by = 呼叫者
+   交易結束，回傳整筆報名
+
+GetRegistrationByCheckinCode(code)：
+   reg = SELECT ... WHERE checkin_code = ?；找不到 → NotFound
+   呼叫者不是 reg 那個活動的經營者 → 回和上面完全相同的 NotFound（QR-02）
+   回傳報名（含付款紀錄與金額摘要；checkin_code 欄位是空字串）
+```
+
+- 報到碼是查詢用的號碼牌，不是憑證：拿到別人的碼什麼都做不了，只有經營者登入後查得到東西。所以存明文、可以重複顯示，也不設期限。
+- `Registration.checkin_code` 只在限報名者本人呼叫的 RPC（`SaveMyRegistration`、`GetMyEventRegistration`、`GetMyRegistrations`、
+  三個 `…MyRegistrationPayment`）回給本人；管理端的回應一律清成空字串。`RegistrationItem.attended_by` 相反：只在管理端的回應裡有值。寫成一個轉換函式的參數，不要每個 handler 各自處理。
+- 成員取消報名（A-14 的空清單路徑）的檢查順序以 A-14 寫的為準：可不可以修改 → 已確認的付款 → 已到名額（`BELOW_ATTENDED`）。
+- `ListEventRegistrations` 的 `attendance`：從 `event_items` LEFT JOIN `registration_items`，依項目的排序回傳每個項目的名稱、
+  有報這個項目的報名筆數、`COALESCE(SUM(quantity), 0)`、`COALESCE(SUM(attended_quantity), 0)`；涵蓋整個活動，不受篩選與分頁影響，沒有人報名的項目也要有一列。
+  `total_count`、`not_fully_paid_count`、`not_fully_attended_count` 同樣是整個活動的筆數，給篩選鈕上的數字用。
+  `query` 比對顯示名稱與聯絡方式的帳號，不分大小寫的部分比對（沒有 QR 時，現場靠它找人）。
+- 付款的篩選（活動的付款確認頁 `/manage/e/:id/payments` 用）：`payment_pending_only` = 至少有一筆待確認的付款紀錄；`overpaid_only` = 付款狀態是溢付（應退）。
+  回應的 `payment_pending_count`、`overpaid_count` 和其他篩選數字一樣是整個活動的筆數。多個篩選同時給時取交集。
+- 排序：報名的建立時間舊到新、再依 ID（篩選與分頁都用同一個排序）。
+- `Event.pending_payment_count`（只在 `can_manage` 為真時有值）：這個活動待確認的付款紀錄筆數，給活動管理分頁列「付款 N 待確認」的徽章；`ManagerEvent.pending_payment_count` 是同一個數字。
+- 報到碼會出現在網址裡。整站的回應加上 `Referrer-Policy: same-origin`（在反向代理設定，見 `deploy/site.conf`），存取日誌不必特別遮：碼本身不是憑證。
+- 已封存的活動呼叫 `SetAttendance` → FailedPrecondition，沒有 reason，訊息寫「活動已封存，不能再改出席紀錄」。
+- QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/checkin/{checkin_code}`。主辦人用手機內建的相機掃就會開到這一頁，第一版不做網頁內的掃描器。
+## A-15 首頁
+
+**主打（GetHomeFeatured）**
+```
+團購：status = open 且 (deadline 為空或 deadline > now)
+      排序：有截止時間的在前、截止時間由近到遠；都沒有截止時間時依建立時間新到舊
+      取第一個
+沒有 → 活動：同樣的條件與排序（用 registration_deadline），取第一個
+都沒有 → 回傳空
+```
+
+**團購列表的排序**（`ListGroupBuys`，只列實際開放中與實際已截止的）：
+1. 實際開放中的在前：有截止時間的依截止時間由近到遠，接著沒有截止時間的依建立時間新到舊。
+2. 實際已截止的在後：依截止時間由近到遠往回（最近截止的在前）；沒有截止時間的（主辦人手動改成已截止）排在這一段最後，依建立時間新到舊。
+3. 時間完全相同時依 ID 排，讓分頁結果穩定。
+
+`ListManagerGroupBuys`（我經營的）依建立時間新到舊、再依 ID；`include_archived` 為否時不含已封存。
+`ManagerGroupBuy.item_quantity` = 這個團購所有訂單的**非失敗**明細數量合計；`order_count` = 訂單數（含沒有明細的空訂單）。
+
+**我要處理的事（GetMyTodos）**，只看本人的訂單與報名，**團購或活動已封存的不列入**（主辦人已經收攤；成員仍然可以回報付款，見 A-6b；活動的部分由開發者 2026-12-14 決定）：
+- 該選取貨方式：`pickup_type` 為空，而且（團購的時機是下單時，或已有明細是國內抵達）。
+- 應補：`diff - pending_amount > 0`（A-6；已回報、等主辦人確認的不再催，退回後會再出現），而且（收款時機是訂時先收，或已有明細是國內抵達或發送完成）。
+- 到超商系統填寫：取貨方式是店到店、該團購店到店的 `info_mode` 是外部連結、已有可用的連結（個別的或全團共用的）、`pickup_external_done_at` 為空。
+
+報名只有「應補」一種，條件是活動沒有封存，而且 `diff - pending_amount > 0`。「應補」顯示的金額是 `diff - pending_amount`（還沒付也還沒回報的部分）。
+
+`GetMyOrders` 的排序：有上面任何一項要處理的訂單排前面，其餘依建立時間新到舊。
+每張訂單帶團購的 `group_buy_status`（實際狀態，A-1；含已封存）與 `group_buy_deadline`（沒有截止時間就不帶）（OR-19）。
+團購用一次批次載入（`IN`），不在迴圈裡每張訂單各查一次；`GetMyTodos` 走同一段讀取。
+報名同樣帶 `event_status` 與 `event_registration_deadline`（RG-15）。
+
+## A-16 批次建立商品（BatchAddProducts）
+
+```
+請求：group_buy_id、products[]（名稱、原始價格、說明、圖片網址、來源連結、覆寫的匯率與進位、
+       specs[]：名稱、自訂的原始價格、數量上限、每人限購、圖片網址、來源連結）、dry_run
+逐項驗證，把錯誤收集成 [(第幾項, 欄位, 訊息)]，不要遇到第一個錯就停：
+   名稱必填；原始價格與覆寫的匯率照 A-2 的「十進位字串的解析」（超過位數、格式不對都算錯）；
+   規格照 A-1e（有多個規格時每個都要有名稱、名稱不重複；只有一個而名稱是空的就是預設規格）；數量上限若有必須 >= 0、每人限購若有必須 > 0；
+   規格自訂的原始價格照 A-2 解析，預設規格給了就是錯（PR-13）；
+   團購是整單結算而商品帶了覆寫的匯率或進位 → 錯（PR-11）；
+   image_key 有給時照 A-16b 的「掛上物件鍵」檢查（格式、是呼叫者自己上傳的、物件存在且符合限制）；
+   網址照 UR-01（只收 https、最長 2,000 字、要有主機名稱）；文字長度照資料表的上限（以字元計，OR-18）
+錯誤的欄位（BatchItemError）：product_index、spec_index 從 0 開始（錯在商品本身時 spec_index = -1）；
+   field 用 proto 的欄位名，不帶序號，例如商品的 "price_original"、規格的 "max_quantity"（是哪個規格看 spec_index）
+有任何錯誤 → 回傳錯誤清單，不寫入（不論是否 dry_run）
+dry_run → 回傳「會建立的內容」（含算好的台幣價格），不寫入
+否則 → 一筆交易內全部建立
+```
+
+圖片網址：agent 給的是外部網址。第一版直接把外部網址存起來顯示（欄位另存，不經過物件儲存）；這一點記在 [decisions.md](decisions.md)（第 24 項）。
+
+UR-01 適用所有網址欄位，不只批次建立：`AddProduct`、`UpdateProduct` 的來源連結與外部圖片、取貨方式的共用連結、`SetOrderPickup` 的個別連結。
+驗證寫成一個函式（用標準函式庫解析網址），每個入口都呼叫它。
+
+### A-16b 圖片上傳
+
+圖片經過 API 上傳，由伺服器檢查、轉檔後才存（開發者 2026-12-17 決定；之前是瀏覽器用限時網址直接傳到儲存桶）。
+
+```
+讀請求本文之前，只看標頭：
+   要登入、沒被停權，而且是主辦人、系統管理員或任何團購、活動的經營者（UP-01），否則拒絕
+   同時最多 8 個上傳請求，其他的等（最久 30 秒，再來回 Unavailable），等的時候不讀本文
+   這個路徑的請求上限 14 MiB（10 MiB 的圖片用 JSON 的 base64 傳剛好放得下）；其他請求維持 1 MiB（OR-18）
+
+UploadImage(purpose, image)：
+   image 是 0 位元組或大於 10 MiB → 拒絕
+   這位使用者過去 24 小時已經存了 100 張 → 拒絕（ResourceExhausted，沒有 reason，訊息寫「今天的上傳次數已達上限」）
+       先占一次，後面任何一步失敗就退回；計數放在 API 行程的記憶體裡（見下面的「每日上限的計數」），不查資料庫
+   看檔案開頭判斷是不是 JPEG、PNG、WebP（不看用戶端說的類型）→ 不是就拒絕
+   先只讀檔頭：超過 4000 萬像素，或解開後超過 180 MiB 記憶體 → 拒絕
+   等到有足夠的記憶體額度（全部轉檔合計 240 MiB，每張算「解開的大小 + 60 MiB」，所以同時最多 4 張）
+   解碼 → 長邊縮到 1600 以內 → 照 EXIF 方向轉正 → 存成有損 WebP，品質 85
+       中繼資料（拍攝地點等）全部去掉；只留下不是 sRGB 的 RGB 色彩描述檔（例如 iPhone 的 Display P3），少了它顏色會變淡
+       已經是長邊 1600 以內、1 MiB 以內、沒有中繼資料的有損 WebP → 原樣存，不再壓一次
+           （整個檔案要和我們自己會寫出來的排法逐位元組相同，多任何一段就重新轉檔；藏在壓縮資料裡面的位元組分辨不出來，接受）
+   key = {purpose}/{使用者 ID}/{隨機 uuid}.webp        # 不採用用戶端給的檔名，每次都是新的，所以可以讓瀏覽器一直快取
+   回傳 key 與公開網址
+
+把 key 掛到團購、商品、規格上時（UpdateGroupBuy、AddProduct、UpdateProduct…）：
+   key 沒變 → 不檢查
+   key 的格式不對，或中間那段不是呼叫者的使用者 ID → 拒絕
+   向儲存服務查這個物件（HEAD）：不存在 → 拒絕。只有 API 能寫入儲存桶，所以大小與類型不用再查
+```
+
+網頁先在瀏覽器把長邊縮到 1600、存成品質 95 的 JPEG 再上傳（HEIC 也在這裡轉檔）；已經在 1600 與 10 MiB 以內的 JPEG、PNG、WebP 原樣上傳。
+用 95 是因為伺服器還會再壓一次：2026-12-17 用有小字的商品圖比較，先壓成 85 再轉 WebP，放大兩倍時紅底文字旁多一點雜訊（SSIM 0.967，95 是 0.972），而存下來的檔案一樣大。
+3600 萬像素的照片在 2 顆處理器上約 1.3 秒、200 MB 記憶體；網頁縮過的約 0.3 秒、50 MB。
+
+**每日上限的計數**：不新增資料表。`UploadService` 只認 `UploadQuota` 介面（取一次、退回一次），現在用的是記憶體裡的計數器（`internal/adapter/memory`，流量限制器也在那裡）：`map[使用者 ID] → 這個人最近上傳的時間的清單`，用一把 mutex 保護。
+每次 `UploadImage`：先丟掉清單裡早於「現在 − 24 小時」的時間 → 剩下的已經有 100 個就拒絕 → 否則加入現在的時間再處理（檢查與加入在同一把鎖裡，同時送出的請求不會超過）。
+清單變空的使用者從 map 裡刪掉。「現在」用注入的時鐘。
+這個做法的限制（開發者 2026-12-15 接受）：API 重新啟動後計數歸零；開 N 份 API 時各算各的，上限最多變成 N 倍（每人每天 100 × N 個），流量限制也一樣。
+要共用時，用資料庫或 Redis 寫同樣的方法，在 `cmd/server/main.go` 換掉；計數的服務沒有回應時，上傳會被拒絕（`Unavailable`），流量限制則放行並留下錯誤紀錄。
+
+## A-17 錯誤的回報方式
+
+- 用 Connect 的錯誤碼：輸入不合法 `InvalidArgument`；狀態不允許 `FailedPrecondition`；找不到或沒有權限看 `NotFound`；
+  沒有權限做 `PermissionDenied`；未登入 `Unauthenticated`；併發衝突（影響列數為 0，或資料庫回報死結、序列化失敗）`Aborted`；數量或名額不足 `ResourceExhausted`。
+- 錯誤另外帶一個細節訊息 `ErrorDetail`（定義在 `common.proto`）：`reason`（給程式判斷的固定字串，例如 `QUANTITY_EXCEEDED`、
+  `PER_PERSON_LIMIT`、`BELOW_LOCKED`、`NOT_OPEN`、`NOT_MODIFIABLE`、`HAS_CONFIRMED_PAYMENT`、`HAS_CONFIRMED_SHARE`、`NOTICE_REQUIRED`、
+  `PICKUP_REQUIRED`、`INVITE_UNUSABLE`、`BELOW_ATTENDED`、`DELETION_BLOCKED`、`SUSPENDED`、`CONFLICT`；完整清單在 `common.proto` 的 `ErrorDetail` 註解，要新增時兩邊一起加）、
+  `spec_id` 或 `event_item_id`（相關時）、`remaining`（數量不足時還剩多少）。
+- 每個 `reason` 固定配一個錯誤碼，測試要同時斷言兩者：
+
+| `reason` | Connect 錯誤碼 |
+|---|---|
+| `QUANTITY_EXCEEDED`、`PER_PERSON_LIMIT` | `ResourceExhausted` |
+| `NOT_OPEN`、`NOT_MODIFIABLE`、`HAS_CONFIRMED_PAYMENT`、`HAS_CONFIRMED_SHARE`、`BELOW_LOCKED`、`BELOW_ATTENDED`、`INVITE_UNUSABLE`、`DELETION_BLOCKED` | `FailedPrecondition` |
+| `NOTICE_REQUIRED`、`PICKUP_REQUIRED` | `InvalidArgument` |
+| `SUSPENDED` | `PermissionDenied` |
+| `CONFLICT` | `Aborted` |
+
+  新增 `reason` 時三個地方一起加：這張表、上面的清單、`common.proto` 的 `ErrorDetail` 註解。
+- 錯誤訊息本身用繁體中文、可以直接顯示給使用者；前端優先依 `reason` 顯示自己的文字。
+- `Aborted` 的請求可以安全地重試一次。例外：`SetAttendance` 因為「我看到的已到數」不符而回的 `Aborted` 不要原樣重送（一定會再失敗），要先重新讀取再讓使用者決定（A-14b）。
+- 沒有對應 `reason` 的輸入錯誤（同一個規格出現兩次、名額數小於 1、沒開多名額卻報兩個、缺聯絡方式、文字太長）只回 `InvalidArgument` 與訊息。
+
+## A-18 給畫面用的提示欄位
+
+回應裡這些布林值由後端算，前端不自己判斷。它們只是提示：真正的檢查仍在各個 RPC 裡。
+
+| 欄位 | 為真的條件 |
+|---|---|
+| `Order.can_edit_items` | 團購實際開放中（成員自己還能用 `SaveMyOrder` 改數量） |
+| `Order.can_cancel` | A-3c 的四個條件全部成立（只讀取、不加鎖地評估一次） |
+| `Order.needs_pickup_choice` | `pickup_type` 為空，而且（團購的取貨時機是下單時，或這張訂單已有明細是國內抵達）。與 A-15 的「該選取貨方式」同一個條件，寫成同一個函式 |
+| `Order.payment_timing_changed` | 團購的 `payment_timing_changed_at` 非空，而且晚於這張訂單的 `created_at`（成員下單之後主辦人改過收款時機） |
+| `Registration.can_modify` | 活動實際開放中而且 `allow_modification` 為真（RG-08 的修改條件） |
+| `Registration.can_cancel` | `can_modify` 為真、沒有任何已確認的付款紀錄（RG-10），而且沒有任何已到名額（AT-02） |
+| `GroupBuy.can_manage`、`Event.can_manage` | 呼叫者是創建者、管理員或系統管理員 |
+| `GroupBuy.is_creator`、`Event.is_creator` | 呼叫者是創建者或系統管理員 |
+
+「要到超商系統填寫」不另設欄位：`Order.pickup_external_url` 非空、取貨方式是店到店、`pickup_external_done_at` 為空時，畫面就顯示這個提示。
+
+管理端的摘要數字：
+- `ManagerGroupBuy.pending_payment_count`：這個團購裡狀態是待確認的付款紀錄筆數。
+- `ManagerGroupBuy.deliverable_order_count`：至少有一筆明細是國內抵達的訂單數。
+- `GetSpecSummaryResponse.buyer_count`：至少有一筆非失敗明細的訂單數；`pending_payment_count` 同上。
+- `GetSpecSummary` 的 `rows` 列出這個團購**每一個**規格，包含還沒有人訂的（那一列 `quantities` 是空的），依商品排序、再依規格排序。
+
+**管理端訂單列表（`ListGroupBuyOrders`）**
+- 排序：訂單的建立時間舊到新、再依 ID。篩選、搜尋、分頁都用同一個排序。
+- 篩選（`OrderFilter`）：`DELIVERABLE` 至少一筆明細是國內抵達；`NOT_FULLY_PAID` 付款狀態是尚未付款或部分付款；`NO_PICKUP_CHOSEN` `pickup_type` 為空；
+  `STORE_SYSTEM_PENDING` 同 A-18「要到超商系統填寫」但不要求已有連結；`PAYMENT_PENDING` 至少一筆待確認的付款紀錄；`OVERPAID` 付款狀態是溢付（畫面上叫「應退」）。
+- `filter_counts`：鍵是 `OrderFilter` 的數字，**`0`（`UNSPECIFIED`）就是「全部」**的筆數；六個篩選都一定有鍵（沒有符合的是 0）。
+  這些數字是整個團購的筆數，**不受** `query` 與分頁影響（和報名名單的篩選數字相同）。
+- 出貨頁的「下一位」：用 `filter = DELIVERABLE` 依上面的排序取清單，取排在目前這張訂單之後的第一張（目前這張剛出完貨、已不在清單裡時也一樣比建立時間，再比 ID）；後面沒有了就繞回清單裡最早的另一張（2026-12-13 使用者決定）；
+  出貨後先停在「已出貨給〈名字〉」的完成畫面，按「下一位」才換人；除了目前這位沒有別人有貨時寫「沒有其他有貨可出的人」，只剩「回訂單列表」。

@@ -19,7 +19,7 @@ export type UiButtonVariant = 'primary' | 'secondary' | 'text' | 'danger' | 'dis
  * - `size="page"`: the page's main button: full width and 48px on phones,
  *   natural width and 44px on desktop.
  * - `size="login"`: the 56px full-width login buttons. `discord` and `line` are
- *   the brand-colored login variants (UiNav board); Google uses `secondary`.
+ *   the brand-colored login variants; Google uses `secondary`.
  * - `submitting`: keeps the label, adds a spinner before it and disables the
  *   button until the caller sets it back (when the RPC returns).
  */

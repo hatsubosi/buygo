@@ -49,7 +49,7 @@ const KEY_OF: Record<number, MethodKey> = {
 const FIELD_ORDER: PaymentField[] = ['method', 'accountLast5', 'amount', 'paidAt'];
 
 /**
- * /e/:id/pay (canvas AddPayment, as 3-11 built it for orders): reports a
+ * /e/:id/pay: reports a
  * payment on the member's registration, or with `?edit=<paymentId>` changes a
  * pending one (PY-04). Same form and checks as the group buy's; the server
  * checks everything again (PY-05, RG-11).

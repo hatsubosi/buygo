@@ -9,7 +9,7 @@ const LABELS: Record<UiStripState, string> = {
 };
 
 /**
- * The block at the top of a group-buy page (UiControls「狀態提示區塊」):
+ * The block at the top of a group-buy page (frontend.md「團購頁的規則」):
  * state label and a big line on the left, the deadline on the right.
  */
 @Component({

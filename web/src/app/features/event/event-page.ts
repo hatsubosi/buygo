@@ -22,7 +22,7 @@ import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { timeLeft } from '../groupbuy/shop';
 
-// The event page (/e/:id, canvas EventDetail): what each item shows, the
+// The event page (/e/:id): what each item shows, the
 // bounds of its seats, the estimate before saving and the lines at the top.
 // Amounts after a save come from the server's Registration.
 
@@ -286,7 +286,7 @@ function fromContact(c: Contact | undefined, withNote: boolean): ContactDraft | 
   return { platform: c.platform, handle: c.handle, note: withNote ? c.note : '' };
 }
 
-/** The contact to start from: this registration's, else the profile's default (5-7). */
+/** The contact to start from: this registration's, else the profile's default. */
 export function startContact(r: Registration | undefined, me: Me | null): ContactDraft {
   return fromContact(r?.contact, true) ?? fromContact(me?.defaultContact, false) ?? EMPTY_CONTACT;
 }

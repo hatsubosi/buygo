@@ -231,7 +231,7 @@ func TestRule_AZ01_ForeignIdsRejected_MyPayments(t *testing.T) {
 }
 
 // OR-12 (A-3c): the conditions in their order, and what a cancel removes.
-// The cost-share condition comes with stage 4 (4-6).
+// The cost-share condition is tested with the cost shares.
 func TestRule_OR12_CancelConditionsAndRemoval(t *testing.T) {
 	sh := newShop(t)
 	ctx, o := sh.ordered(t)

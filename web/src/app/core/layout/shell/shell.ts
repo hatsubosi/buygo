@@ -32,7 +32,7 @@ const MENU_POSITION: ConnectedPosition[] = [
 ];
 
 /**
- * The page frame (frontend.md「導覽列」, design README「共用外框」): top nav
+ * The page frame (frontend.md「導覽列」): top nav
  * on desktop, fixed bottom nav on phones. While the session check is still
  * running the nav keeps its place but shows no items and the content area
  * shows the loading state (no guest flash).

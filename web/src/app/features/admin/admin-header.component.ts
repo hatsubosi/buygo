@@ -89,7 +89,7 @@ export const ADMIN_TABS: readonly {
 
     @media (min-width: 768px) {
       h1 {
-        /* The canvas leaves 16px under the top navigation. */
+        /* 16px stay free under the top navigation. */
         padding-top: 16px;
         font-size: 22px;
       }

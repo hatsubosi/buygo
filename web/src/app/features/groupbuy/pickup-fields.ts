@@ -32,7 +32,7 @@ export function pickupControls(): PickupControls {
 }
 
 /**
- * Choosing the pickup (canvases Checkout and PickupLater): the offered
+ * Choosing the pickup: the offered
  * options, each with the organizer's note and its fee (PK-08), then the
  * fields the chosen type needs (PK-02). A store pickup filled in the
  * convenience-store system shows the projected `[storeExternal]` content

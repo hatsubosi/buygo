@@ -53,7 +53,7 @@ const EMPTY: DraftState = {
 };
 
 /**
- * What the member fills in on the notice and checkout pages (3-10), kept in
+ * What the member fills in on the notice and checkout pages, kept in
  * memory until the confirm page sends it with SaveMyOrder. One group buy at a
  * time; starting another forgets it, and so do saving and signing out.
  */

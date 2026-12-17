@@ -14,15 +14,14 @@ side, never hand-edit generated files. Generated code is committed.
 
 ## Workflow
 
-1. **Edit only `proto/buygo/v1/*.proto`.** The final shapes (field level) are in
-   `docs/wayfinder/impl/proto/buygo/v1/`; copy from there only what the work item
-   that sent you here asks for. Stages move the contract there step by step.
+1. **Edit only `proto/buygo/v1/*.proto`.** It is the one hand-written source of the API;
+   `docs/domain-rules.md` and `docs/algorithms.md` say what each RPC must enforce.
 
 2. **Only compatible changes.** Add fields, enum values and RPCs. Don't rename,
    renumber or retype a field, and don't delete or rename an RPC or service. To drop
    a field or enum value, delete it and `reserved` both its number and name.
    `scripts/check-breaking.sh [base]` (default `main`) checks this, and so does CI.
-   If a work item cannot be done compatibly, stop and ask the developer.
+   If a change cannot be made compatibly, stop and ask the maintainer.
 
 3. **Prepare once:** `npm ci` in `web/` (the TypeScript plugins come from its
    `node_modules`). Go plugins come from the `tool` block in `api/go.mod`.
@@ -41,8 +40,7 @@ side, never hand-edit generated files. Generated code is committed.
    service, `internal/adapter/handler/`; the compile-time handler assertion makes
    the build fail until each new RPC is implemented, so use the failures as the
    to-do list), frontend (`web/src/app/core/<domain>/` wrappers, components) and
-   tests. Log features that stop working in `docs/known-gaps.md`
-   (created in work item 0-9; see `docs/wayfinder/impl/README.md`).
+   tests. A change leaves no half-working feature behind.
 
 7. **Check drift and build:**
    ```bash
@@ -55,7 +53,7 @@ side, never hand-edit generated files. Generated code is committed.
    if any generated file differs from the git index, so stage the regenerated
    files before running it.
 
-8. **One commit** for the work item: proto, generated code, backend, frontend,
+8. **One commit** for the change: proto, generated code, backend, frontend,
    tests. Message `area: imperative summary`.
 
 ## Done when

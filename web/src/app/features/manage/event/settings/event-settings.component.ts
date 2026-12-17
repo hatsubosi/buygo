@@ -68,7 +68,7 @@ import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/uti
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
 
 /**
- * /manage/e/new and /manage/e/:id/settings (canvas `EventSettings`). Laid
+ * /manage/e/new and /manage/e/:id/settings. Laid
  * out like the group-buy settings and built from the same blocks: saving
  * sends every setting, item and discount (UpdateEvent replaces them all);
  * status changes, managers and the dangerous actions are separate RPCs

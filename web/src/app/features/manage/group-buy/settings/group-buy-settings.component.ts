@@ -80,8 +80,8 @@ const ROUND_MODES: Partial<Record<RoundingMethod, RoundMode>> = {
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
 
 /**
- * /manage/g/new and /manage/g/:id/settings (canvas `Settings`; the new page
- * reuses its fields plus the `NewGroupFavorites` ticks). Saving sends every
+ * /manage/g/new and /manage/g/:id/settings (the new page
+ * reuses its fields plus the favourite-manager ticks). Saving sends every
  * setting (UpdateGroupBuy replaces them all); status changes, managers and
  * the dangerous actions are separate RPCs that act at once.
  */

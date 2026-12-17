@@ -44,7 +44,7 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* White when empty, like the canvas; the dark scheme draws them grey, as if disabled. */
+/* White when empty; the dark scheme draws them grey, as if disabled. */
 input[type='checkbox'],
 input[type='radio'] {
   color-scheme: light;

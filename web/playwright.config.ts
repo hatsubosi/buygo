@@ -12,9 +12,7 @@ const smoke: Project[] = [
 const local: Project[] = [
   { name: 'stack', testMatch: /stack\.spec\.ts/, use: { baseURL: stackURL } },
   { name: 'dev', testMatch: /dev-ui\.spec\.ts/, use: { baseURL: devURL } },
-  // Walkthroughs that save screenshots for a work item; need the API with dev login on.
-  { name: 'manual', testMatch: /manual\/.*\.spec\.ts/, use: { baseURL: devURL } },
-  // The end-to-end flows of ticket 15; same needs as `manual`.
+  // The end-to-end flows; they need the API with dev login on.
   { name: 'flows', testMatch: /flows\/.*\.spec\.ts/, use: { baseURL: devURL } },
 ];
 

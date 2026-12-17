@@ -56,7 +56,7 @@ func TestRule_AU08_SuspendedUserIsRejectedEverywhere(t *testing.T) {
 	created, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "Spring order", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
 	gbID := created.GroupBuy.ID
-	// Opened straight in SQL: the status change is work item 2-4.
+	// Opened straight in SQL: the status change is not under test here.
 	require.NoError(t, e.db.Exec(`UPDATE group_buys SET status = 'open' WHERE id = ?`, gbID).Error)
 	orderID := fixtures.Order(t, e.db, "order-1", gbID, buyer.ID)
 

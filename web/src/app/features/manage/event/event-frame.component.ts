@@ -11,7 +11,6 @@ import { pageSubject } from '../../../core/layout/page-title';
 
 /**
  * The event-management tabs (frontend.md「導覽」: 報名與出席、付款、設定).
- * 報名與出席 and 付款 come with their pages in 5-9.
  */
 export const EVENT_TABS: readonly ManageTab[] = [
   { path: 'registrations', label: '報名與出席' },
@@ -51,7 +50,7 @@ export const EVENT_TABS: readonly ManageTab[] = [
       margin: 0 auto 16px;
       padding: 0 var(--page-gutter);
     }
-    /* The canvas leaves 16px under the top navigation. */
+    /* 16px stay free under the top navigation. */
     @media (min-width: 768px) {
       .frame {
         padding-top: 16px;

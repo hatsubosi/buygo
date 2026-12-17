@@ -22,8 +22,8 @@ import {
 } from './attendance-view';
 
 /**
- * A registration's attendance (5-9「出席」, shared by the registration
- * list and the 5-12 check-in page): one pressable card per item — the box,
+ * A registration's attendance (「出席」, shared by the registration
+ * list and the check-in page): one pressable card per item — the box,
  * the item and its seats, the status — pressing it marks every seat
  * arrived, or back to 0; several seats get a separate −/+ pair. Then
  * 全部到齊, or the 已到齊 tag once all have arrived.

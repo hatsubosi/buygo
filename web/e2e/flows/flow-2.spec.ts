@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { seriousViolations } from '../a11y';
 import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
 
-// End-to-end flow 2 (work item 4-14): organizer1 moves a batch to 海外抵達
+// End-to-end flow 2: organizer1 moves a batch to 海外抵達
 // where one spec arrives short, then the overview shows the split. Starts by
 // resetting and re-seeding the database (E2E_SEED_RESET). In the seed, 下單完成
 // holds 白巧克力 2, 香蕉蛋糕 1, 海鮮 1 and 蒸氣眼罩 1; 白巧克力 arrives 1 of 2.

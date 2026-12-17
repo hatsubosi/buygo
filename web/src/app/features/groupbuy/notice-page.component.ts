@@ -30,9 +30,9 @@ const STATUS_TAG_TONES: Record<StripView['state'], UiTagTone> = {
 };
 
 /**
- * /g/:id/notice (canvas Notice): the organizer's notice and 我已閱讀並同意,
- * only while the group buy has a notice this order has not agreed to (3-10;
- * otherwise straight on to pickup and contact). The agreement goes with
+ * /g/:id/notice: the organizer's notice and 我已閱讀並同意,
+ * only while the group buy has a notice this order has not agreed to
+ * (otherwise straight on to pickup and contact). The agreement goes with
  * SaveMyOrder on the confirm page.
  */
 @Component({

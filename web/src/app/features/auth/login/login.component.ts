@@ -27,7 +27,7 @@ const DEV_ROLES: readonly { value: DevRole; label: string }[] = [
 ];
 
 /**
- * /login (frontend.md「路由」, board `Login`): one link per enabled login
+ * /login (frontend.md「路由」): one link per enabled login
  * method to /auth/{provider}/start, the `?error=` explanation block on top,
  * and, only when the backend has the fake login on, a development block.
  * A user who is already signed in is sent on to `redirect` (unless an

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { seriousViolations } from '../a11y';
 import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
 
-// End-to-end flow 3 (work item 4-14): organizer1 marks delivery per person.
+// End-to-end flow 3: organizer1 marks delivery per person.
 // Starts by resetting and re-seeding the database (E2E_SEED_RESET). In the
 // seed user3 has 抹茶巧克力 2 in Taiwan (and more goods on the way) and user4
 // has 保養面膜 1 in Taiwan; user2 has nothing there.

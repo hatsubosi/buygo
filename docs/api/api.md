@@ -3182,8 +3182,8 @@ Settings a creator or manager can edit. Used by create and update.
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
 | order_count | [int32](#int32) |  |  |
 | item_quantity | [int32](#int32) |  | Sum of quantities of non-failed order items. |
-| pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation. (0 until build stage 3.) |
-| deliverable_order_count | [int32](#int32) |  | Orders that have at least one item arrived domestically and not yet delivered. (0 until build stage 4.) |
+| pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation. |
+| deliverable_order_count | [int32](#int32) |  | Orders that have at least one item arrived domestically and not yet delivered. |
 
 
 

@@ -12,8 +12,8 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
-// TestMigrations_EventsRegistrations checks work item 5-1: the event tables
-// have the shape from docs/wayfinder/impl/schema.sql, reject bad rows,
+// TestMigrations_EventsRegistrations checks the event tables
+// have the shape from docs/schema.sql, reject bad rows,
 // and cascade the way the schema says.
 func TestMigrations_EventsRegistrations(t *testing.T) {
 	db := pgtest.New(t)

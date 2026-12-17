@@ -1,4 +1,4 @@
-/* Stage 4: the pages with only a desktop canvas (Orders, AdjustOrder, Costs,
+/* The pages with only a desktop layout (Orders, AdjustOrder, Costs,
    Reprice) turn every table into one card per row below 768px; the cells keep
    their fields and the actions cell comes last. One rule for all of them, so
    no page grows its own phone layout. Mark the table `ui-card-table`, give each

@@ -51,7 +51,7 @@ export function pricingNote(gb: GroupBuy | null): string {
 }
 
 /**
- * /manage/g/:id/products (canvas `Products`): the products and specs table,
+ * /manage/g/:id/products: the products and specs table,
  * 新增商品 and 編輯 in ProductEditorComponent, and the note for AI agents.
  */
 @Component({

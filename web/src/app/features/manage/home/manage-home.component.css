@@ -142,7 +142,7 @@ h2 {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    /* The canvas leaves 16px under the top navigation. */
+    /* 16px stay free under the top navigation. */
     padding-top: 16px;
   }
 

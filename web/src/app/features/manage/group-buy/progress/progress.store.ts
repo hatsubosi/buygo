@@ -7,7 +7,7 @@ import {
 import { formatShortDate, formatTime } from '../../../../shared/utils/local-time';
 
 /**
- * Pure logic of 到貨進度 and 整批推進 (stage-4 4-9): which statuses can be
+ * Pure logic of 到貨進度 and 整批推進: which statuses can be
  * moved from and to, the rows and quantities of a selection, and its summary.
  * Screens hold the state in signals and call these.
  */

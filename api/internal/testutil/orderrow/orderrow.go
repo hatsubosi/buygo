@@ -1,6 +1,5 @@
 // Package orderrow inserts orders, their items and payments straight in SQL.
-// The order code is written in work items 3-2 and 3-3; until then, and
-// afterwards for tests that need "an order in this exact state", this is how
+// For tests that need "an order in this exact state", this is how
 // a test gets one, and the one place to change when the tables change.
 //
 // Every time the rules compare with "now" is written explicitly, as the

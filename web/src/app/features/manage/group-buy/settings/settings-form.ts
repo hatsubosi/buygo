@@ -30,7 +30,7 @@ export const LIMITS = {
   pickupNote: 30,
 } as const;
 
-/** The order the canvas lists them in. */
+/** The order the pickup types are listed in. */
 export const PICKUP_TYPES = [
   { type: PickupType.SELF, key: 'self', label: '自取' },
   { type: PickupType.STORE, key: 'store', label: '店到店' },
@@ -130,7 +130,7 @@ function fee(c: AbstractControl): { fee: true } | null {
     : { fee: true };
 }
 
-/** The settings form: every field the canvas `Settings` edits. */
+/** The settings form: every field the group-buy settings page edits. */
 export function settingsForm() {
   const form = new FormGroup({
     title: text(LIMITS.title, true),

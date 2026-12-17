@@ -1,7 +1,7 @@
 // Package clock gives tests a "now" they control.
 //
 // Services take the current time as an injected func() time.Time (see the
-// introduction of docs/wayfinder/impl/algorithms.md); tests pass Fake.Now instead
+// introduction of docs/algorithms.md); tests pass Fake.Now instead
 // of time.Now, so every time comparison is deterministic.
 package clock
 

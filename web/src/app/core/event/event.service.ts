@@ -43,7 +43,7 @@ export interface SaveMyRegistrationInput {
 /** How UpdateEventStatus treats the deadline when reopening. */
 export type ReopenDeadline = { newDeadline: Date } | { clearDeadline: true } | undefined;
 
-/** Filters of ListEventRegistrations (5-9); all optional. */
+/** Filters of ListEventRegistrations; all optional. */
 export interface RegistrationFilter {
   eventItemId?: string;
   query?: string;
@@ -118,7 +118,7 @@ export class EventService {
     this.managerTotalCount.set(0);
   }
 
-  // --- Events (5-7 detail page, 5-8 settings page); the page holds the answers. ---
+  // --- Events (detail page, settings page); the page holds the answers. ---
 
   /** One event with its items and discounts. */
   getEvent(id: string): Promise<GetEventResponse> {
@@ -209,7 +209,7 @@ export class EventService {
     return (await this.client.addEventManagersFromFavorites({ eventId, userIds })).managers;
   }
 
-  // --- The member's own registration (5-7). ---
+  // --- The member's own registration. ---
 
   /** The caller's registration for the event; undefined when they have none. */
   async getMyEventRegistration(eventId: string): Promise<Registration | undefined> {
@@ -273,7 +273,7 @@ export class EventService {
     return required((await this.client.deleteMyRegistrationPayment({ paymentId })).registration);
   }
 
-  // --- The manager's side (5-9). ---
+  // --- The manager's side. ---
 
   /** One page of an event's registrations with the counts the filters show. */
   listRegistrations(

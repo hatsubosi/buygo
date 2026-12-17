@@ -66,7 +66,7 @@ func (sh *shop) myOrder(t *testing.T, ctx context.Context) *service.OrderView {
 	return v
 }
 
-// The four combinations of 3-5: the pickup is chosen with the order or after
+// The four combinations: the pickup is chosen with the order or after
 // it, in a store option that is filled in here or on the store's system.
 func TestUpdateMyPickup_FourCombinations(t *testing.T) {
 	cases := []struct {
@@ -315,7 +315,7 @@ func TestRule_PK05_ExternalLinkModeFlow(t *testing.T) {
 	})
 }
 
-// The member side of PK-06 (the manager side comes with stage 4): once an
+// The member side of PK-06 (the manager side is tested with the manager RPCs): once an
 // item is delivered the member cannot send a pickup, by either RPC.
 func TestRule_PK06_PickupChangeWindow(t *testing.T) {
 	t.Run("UpdateMyPickup", func(t *testing.T) {

@@ -28,7 +28,7 @@ const (
 
 func intp(n int) *int { return &n }
 
-// seedGroupBuys makes the stage 2 data through the same services the API
+// seedGroupBuys makes the group-buy data through the same services the API
 // uses, acting as the seeded users: two rate templates and two spec
 // templates (by the sysadmin), then an open, a draft and a closed group buy
 // of organizer1. The open one has six products and a manager, user1, who is

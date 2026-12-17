@@ -10,7 +10,7 @@ function scaled(value: string, decimals: number): bigint {
 }
 
 /**
- * Algorithm A-2 (docs/wayfinder/impl/algorithms.md): price x rate rounded to
+ * Algorithm A-2 (docs/algorithms.md): price x rate rounded to
  * 10^digits, in whole NT$. Null when the price or the rate is not a valid
  * decimal string or the rate is 0. Only for the 試算 preview; the server's
  * answer is the one that counts.

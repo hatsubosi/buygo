@@ -18,7 +18,7 @@ export interface FavoritesDialogData {
   removeFavorite: (userId: string) => Promise<void>;
 }
 
-/** 從常用管理員加入 (canvas `FavoriteManagers`). */
+/** 從常用管理員加入. */
 @Component({
   selector: 'app-favorites-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,

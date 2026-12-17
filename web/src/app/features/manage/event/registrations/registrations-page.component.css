@@ -169,7 +169,7 @@
     overflow-x: auto;
     padding-bottom: 4px;
   }
-  /* One row, as in EventAttendanceMobile; more items than fit scroll sideways. */
+  /* One row, as on a phone; more items than fit scroll sideways. */
   .totals {
     grid-auto-columns: minmax(104px, 1fr);
     gap: 8px;

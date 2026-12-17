@@ -54,7 +54,7 @@ function draftOf(order: Order): PickupDraft | undefined {
 }
 
 /**
- * Choosing the pickup on the order page (canvas PickupLater): for a group
+ * Choosing the pickup on the order page: for a group
  * buy that chooses after arrival, also before it (PK-04), and to change it
  * (PK-06). The options carry the organizer's notes; a store pickup through
  * the convenience-store system links there and takes 我已填好 (PK-05).

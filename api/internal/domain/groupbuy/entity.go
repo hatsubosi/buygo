@@ -312,7 +312,7 @@ const (
 	OrderItemStatusFailed          OrderItemStatus = "failed"
 )
 
-// Order Entity. The order logic arrives in stage 3; this is the row's shape.
+// Order Entity. This is the row's shape; the order logic is in the service.
 type Order struct {
 	ID                   string
 	GroupBuyID           string

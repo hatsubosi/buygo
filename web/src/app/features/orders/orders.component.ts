@@ -20,9 +20,9 @@ import { CheckinQrDialogComponent, checkinQrData } from '../event/checkin-qr/che
 import { registrationCards } from './my-registrations';
 
 /**
- * /orders (canvas MyOrders; 3-13): the member's orders in the server's
+ * /orders: the member's orders in the server's
  * order, the ones with something to act on first and in a colour block;
- * then the 活動 section, one card per registration (5-9).
+ * then the 活動 section, one card per registration.
  */
 @Component({
   selector: 'app-orders',

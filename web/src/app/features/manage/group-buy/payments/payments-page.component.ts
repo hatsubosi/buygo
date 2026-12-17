@@ -36,7 +36,7 @@ import {
 export const PAGE_SIZE = 50;
 
 /**
- * /manage/g/:id/payments (canvas `ManagerPayments`): one card per order with
+ * /manage/g/:id/payments: one card per order with
  * its pending payment records, each confirmed or rejected on its own (PY-07).
  */
 @Component({

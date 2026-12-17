@@ -1612,10 +1612,9 @@ type ManagerGroupBuy struct {
 	OrderCount int32                  `protobuf:"varint,2,opt,name=order_count,json=orderCount,proto3" json:"order_count,omitempty"`
 	// Sum of quantities of non-failed order items.
 	ItemQuantity int32 `protobuf:"varint,3,opt,name=item_quantity,json=itemQuantity,proto3" json:"item_quantity,omitempty"`
-	// Payment records waiting for confirmation. (0 until build stage 3.)
+	// Payment records waiting for confirmation.
 	PendingPaymentCount int32 `protobuf:"varint,4,opt,name=pending_payment_count,json=pendingPaymentCount,proto3" json:"pending_payment_count,omitempty"`
 	// Orders that have at least one item arrived domestically and not yet delivered.
-	// (0 until build stage 4.)
 	DeliverableOrderCount int32 `protobuf:"varint,5,opt,name=deliverable_order_count,json=deliverableOrderCount,proto3" json:"deliverable_order_count,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache

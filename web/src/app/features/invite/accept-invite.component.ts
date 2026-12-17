@@ -94,7 +94,6 @@ export class AcceptInviteComponent implements OnInit {
       const res = await this.account.acceptManagerInvite(this.token);
       // The new role decides whether /manage lets the user in.
       await this.auth.refresh();
-      // /manage/e/:id/settings exists from stage 5; until then an event invite lands on the fallback route.
       const target = res.groupBuyId
         ? `/manage/g/${res.groupBuyId}/settings`
         : `/manage/e/${res.eventId}/settings`;

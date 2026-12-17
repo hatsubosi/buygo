@@ -30,8 +30,8 @@ export interface RegistrationDialogData {
 }
 
 /**
- * 修改報名 and 替別人報名 (5-9): the items with their seats (the 5-7
- * picker) and the contact, sent with AdjustRegistration. 替別人報名 first
+ * 修改報名 and 替別人報名: the items with their seats (the same
+ * picker as the member's page) and the contact, sent with AdjustRegistration. 替別人報名 first
  * asks for the user ID (LookupUser); someone already registered gets
  * 修改報名 with 「他已經報名了」. Closes with the saved registration.
  */

@@ -132,7 +132,7 @@ type OrderItem struct {
 }
 
 // Payment is a row of payments: a member's record that they paid an order
-// (stage 3) or a registration (stage 5), exactly one of the two.
+// or a registration, exactly one of the two.
 type Payment struct {
 	ID             string `gorm:"primaryKey"`
 	OrderID        *string

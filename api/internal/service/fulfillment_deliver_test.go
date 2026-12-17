@@ -147,7 +147,7 @@ func TestRule_IT16_OverseasHandoverManagerOnly(t *testing.T) {
 	assert.Equal(t, string(stDelivered), sh.itemStatus(t, item))
 	// The unordered shirt M stays as it was; nothing is recorded on the order.
 	assert.Equal(t, string(stUnordered), sh.itemStatus(t, sh.itemID(t, o, sh.m, stUnordered)))
-	// The per-head cost share includes this order too: tested in 4-6.
+	// The per-head cost share includes this order too: tested with the cost shares.
 
 	// Overseas handover works from every status before domestic arrival,
 	// and a delivered order still counts as a head in a per-head share.

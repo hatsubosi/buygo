@@ -8,7 +8,7 @@ import { isPlainProduct, priceLabel, productCount, specNote, specsInColumns } fr
 import { SpecChoiceComponent } from './spec-choice';
 
 /**
- * One product on the group-buy page (G2Violet, ShopDesktop): picture, name,
+ * One product on the group-buy page (phone and computer): picture, name,
  * price and 詳情, then its specs, each with a stepper. A product without
  * variants has its stepper in the product row and no spec choice (A-1e).
  */

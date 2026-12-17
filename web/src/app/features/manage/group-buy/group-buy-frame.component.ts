@@ -41,7 +41,7 @@ import { SUB_PAGE_DATA_KEY } from '../sub-page';
       margin: 0 auto 16px;
       padding: 0 var(--page-gutter);
     }
-    /* The canvas leaves 16px under the top navigation. */
+    /* 16px stay free under the top navigation. */
     @media (min-width: 768px) {
       .frame {
         padding-top: 16px;

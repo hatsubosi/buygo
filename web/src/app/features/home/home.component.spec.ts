@@ -325,7 +325,7 @@ describe('HomeComponent', () => {
     });
   });
 
-  describe('announcements (6-2)', () => {
+  describe('announcements', () => {
     const root = (f: ComponentFixture<unknown>) => f.nativeElement as HTMLElement;
     // 2026-12-07 17:00 UTC is 12/08 01:00 in Taipei.
     const startsAt = timestampFromDate(new Date('2026-12-07T17:00:00Z'));

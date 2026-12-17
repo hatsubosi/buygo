@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { seriousViolations } from '../a11y';
 
-// End-to-end flow 1 (ticket 15, work item 3-14): a member signs in with the
+// End-to-end flow 1: a member signs in with the
 // dev login, chooses a spec and a quantity, agrees to the notice, fills
 // pickup and contact, confirms and sends the order, then reports a payment.
 // The organizer's set-up goes through the RPCs; the member's part goes only
@@ -30,7 +30,7 @@ async function signIn(page: Page, name: string, role: '使用者' | '主辦人')
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-// The member goes through it once on a phone and once on a computer (stage 3 exit).
+// The member goes through it once on a phone and once on a computer .
 for (const [width, height] of [
   [390, 844],
   [1360, 900],

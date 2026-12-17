@@ -1,0 +1,85 @@
+#!/bin/bash
+# 對 PostgreSQL 19 驗證 schema.sql：約束、連帶刪除、「沒有就建立」的寫法、數量上限在同時下單時的鎖。
+# 用法（需要 Docker）：在這個資料夾執行  bash schema-check.sh
+# 它會啟動一個用完即丟的容器 buygo-schema-test，跑完後刪除。
+# 2026-11-15 的結果：全部符合預期（十人同時搶上限 1 的規格，三輪都是恰好一人成功）。
+# 2026-11-16 補上：預設規格的名稱（空字串）、來源幣別的格式、沒有預設值的時間欄位；重跑全部符合預期。
+# 2026-11-16 再補：取貨方式的備註（最長 30 字）。
+# 2026-12-14：規格補上 price_final（PR-13 之後必填，之前漏改）；對 PostgreSQL 19 重跑，全部符合預期。
+cd "$(dirname "$0")" || exit 1
+docker rm -f buygo-schema-test >/dev/null 2>&1
+docker run -d --name buygo-schema-test -e POSTGRES_PASSWORD=test postgres:19-alpine >/dev/null || exit 1
+for i in $(seq 1 30); do docker exec buygo-schema-test pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done; sleep 2
+docker exec -i buygo-schema-test psql -U postgres -v ON_ERROR_STOP=1 -q < schema.sql || { echo "schema.sql 執行失敗"; exit 1; }
+echo "schema.sql 執行成功"
+trap 'docker rm -f buygo-schema-test >/dev/null 2>&1' EXIT
+P() { docker exec -i buygo-schema-test psql -U postgres -q -At "$@"; }
+GB=00000000-0000-0000-0000-0000000000a1; PR=00000000-0000-0000-0000-0000000000b1
+SA=00000000-0000-0000-0000-0000000000c1; SB=00000000-0000-0000-0000-0000000000c2
+P -v ON_ERROR_STOP=1 <<SQL
+insert into users(id,display_name) select gen_random_uuid(), 'u'||g from generate_series(1,12) g;
+insert into group_buys(id,creator_id,title,source_currency,exchange_rate) select '$GB',(select id from users limit 1),'t','JPY',0.26;
+insert into products(id,group_buy_id,name,price_original,price_final) values('$PR','$GB','p',1458,380);
+insert into product_specs(id,product_id,name,is_default,max_quantity,price_final) values('$SA','$PR','A',false,1,380),('$SB','$PR','B',false,null,380);
+SQL
+echo "seed exit=$?"
+echo "--- constraint checks (each should print ERROR)"
+expect_err() { out=$(P -c "$2" 2>&1 | grep -o "ERROR.*" | cut -c1-120); if [ -z "$out" ]; then echo "!! NO ERROR for: $1"; else echo "ok  $1 -> $out"; fi; }
+expect_err "rounding override half-set" "insert into products(id,group_buy_id,name,price_original,price_final,rounding_method) values(gen_random_uuid(),'$GB','x',1,1,'ceil')"
+expect_err "payment without order or registration" "insert into payments(id,method,amount,paid_at,recorded_by) values(gen_random_uuid(),'cash',100,now(),(select id from users limit 1))"
+expect_err "order item quantity 0" "insert into order_items(id,order_id,product_id,spec_id,quantity,ordered_at) values(gen_random_uuid(),gen_random_uuid(),'$PR','$SA',0,now())"
+expect_err "share confirmed but not shared" "insert into group_buy_costs(id,group_buy_id,kind,name,amount,currency,shared,share_confirmed_at) values(gen_random_uuid(),'$GB','customs','c',10,'TWD',false,now())"
+expect_err "pickup note longer than 30" "insert into pickup_options(id,group_buy_id,type,note) values(gen_random_uuid(),'$GB','self',repeat('字',31))"
+expect_err "external link on home delivery" "insert into pickup_options(id,group_buy_id,type,info_mode) values(gen_random_uuid(),'$GB','home','external_link')"
+expect_err "bad item status" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values('00000000-0000-0000-0000-0000000000e1','$GB',(select id from users limit 1),'line','h',now()); insert into order_items(id,order_id,product_id,spec_id,quantity,status,ordered_at) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000e1','$PR','$SB',1,'ready_for_pickup',now())"
+expect_err "default spec with a name" "insert into product_specs(id,product_id,name,is_default,price_final) values(gen_random_uuid(),'$PR','X',true,380)"
+expect_err "non-default spec with empty name" "insert into product_specs(id,product_id,name,is_default,price_final) values(gen_random_uuid(),'$PR','',false,380)"
+expect_err "lowercase source currency" "insert into group_buys(id,creator_id,title,source_currency,exchange_rate) values(gen_random_uuid(),(select id from users limit 1),'t','jpy',0.26)"
+expect_err "order without created_at (no default)" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h')"
+expect_err "session without created_at (no default)" "insert into sessions(id,token_hash,user_id,expires_at) values(gen_random_uuid(),'\\x01',(select id from users limit 1),now())"
+P -c "delete from orders"
+echo "--- default spec: a product without variants has one spec named '' (should succeed)"
+P -v ON_ERROR_STOP=1 -c "insert into products(id,group_buy_id,name,price_original,price_final) values('00000000-0000-0000-0000-0000000000b2','$GB','p2',100,26); insert into product_specs(id,product_id,name,is_default,max_quantity,price_final) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000b2','',true,5,26); insert into group_buys(id,creator_id,title,source_currency,exchange_rate) values(gen_random_uuid(),(select id from users limit 1),'twd','TWD',1);"; echo "default spec + TWD exit=$?"
+P -v ON_ERROR_STOP=1 -c "insert into pickup_options(id,group_buy_id,type,note) values(gen_random_uuid(),'$GB','self',repeat('字',30)); delete from pickup_options;"; echo "pickup note of 30 chars exit=$?"
+echo "--- deferred unique: swap spec names in one transaction"
+P -v ON_ERROR_STOP=1 -c "begin; update product_specs set name='B' where id='$SA'; update product_specs set name='A' where id='$SB'; commit;" ; echo "swap exit=$?"
+echo "--- concurrency: cap 1, 10 users at once"
+cat > /tmp/order.sql <<SQL
+\set ON_ERROR_STOP 1
+begin;
+select 1 as x from product_specs where id='$SA' for update \gset
+insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB',:'uid','line','h',now()) on conflict (group_buy_id,user_id) do nothing;
+select id as oid from orders where group_buy_id='$GB' and user_id=:'uid' for update \gset
+select pg_sleep(0.05) as s \gset
+select (coalesce(sum(quantity),0) + 1 <= 1) as ok from order_items where spec_id='$SA' and status<>'failed' \gset
+\if :ok
+insert into order_items(id,order_id,product_id,spec_id,quantity,unit_price,ordered_at) values(gen_random_uuid(),:'oid','$PR','$SA',1,380,now());
+commit;
+\echo WON
+\else
+rollback;
+\echo FULL
+\endif
+SQL
+docker cp /tmp/order.sql buygo-schema-test:/tmp/order.sql >/dev/null
+for round in 1 2 3; do
+  P -c "delete from orders"
+  for u in $(P -c "select id from users order by id limit 10"); do (docker exec buygo-schema-test psql -U postgres -q -At -v uid=$u -f /tmp/order.sql 2>&1 | grep -E "WON|FULL|ERROR") & done | sort | uniq -c | tr '\n' ' '; wait
+  P -c "select ' | round $round: quantity in spec =', coalesce(sum(quantity),0) from order_items where spec_id='$SA'"
+done
+echo "--- same user 5 times concurrently: expect exactly 1 order, no errors"
+P -c "delete from orders"; U=$(P -c "select id from users order by id desc limit 1")
+for i in 1 2 3 4 5; do (docker exec buygo-schema-test psql -U postgres -q -At -c "begin; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB','$U','line','h',now()) on conflict (group_buy_id,user_id) do nothing; select pg_sleep(0.1); select id from orders where user_id='$U' for update; commit;" 2>&1 | grep -c ERROR) & done | sort | uniq -c | tr '\n' ' '; wait
+P -c "select ' | orders for that user:', count(*) from orders where user_id='$U'"
+echo "--- naive INSERT then re-read after unique violation (the approach the review rejected)"
+P -c "begin; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB','$U','line','h',now()); select count(*) from orders; commit;" 2>&1 | grep -o "ERROR.*" | cut -c1-110
+echo "--- status guard: delete an item that was advanced meanwhile affects 0 rows"
+P -c "delete from orders; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values('00000000-0000-0000-0000-0000000000d1','$GB','$U','line','h',now()); insert into order_items(id,order_id,product_id,spec_id,quantity,ordered_at) values('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000d1','$PR','$SB',2,now()); update order_items set status='ordered' where id='00000000-0000-0000-0000-0000000000f1';"
+P -c "with d as (delete from order_items where id='00000000-0000-0000-0000-0000000000f1' and status='unordered' returning 1) select 'rows deleted:', count(*) from d"
+echo "--- delete spec / group buy that has items (should ERROR)"
+expect_err "delete referenced spec" "delete from product_specs where id='$SB'"
+expect_err "delete group buy with orders" "delete from group_buys where id='$GB'"
+echo "--- cascade: deleting an order removes items, payments, adjustments, shares"
+P -c "insert into payments(id,order_id,method,amount,paid_at,recorded_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1','cash',-50,now(),'$U'); insert into order_adjustments(id,order_id,label,amount,created_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1','x',-50,'$U'); insert into group_buy_costs(id,group_buy_id,kind,name,amount,currency,shared) values('00000000-0000-0000-0000-000000000aa1','$GB','customs','c',1950,'TWD',true); insert into cost_shares values('00000000-0000-0000-0000-000000000aa1','00000000-0000-0000-0000-0000000000d1',85); delete from orders; select 'left items/payments/adjustments/shares:', (select count(*) from order_items),(select count(*) from payments),(select count(*) from order_adjustments),(select count(*) from cost_shares)"
+echo "--- share rounding formula (2*T*w+W)/(2*W) with T=1950, w=1000/2000/3000"
+P -c "select w, (2*1950::bigint*w + 6000)/(2*6000) as share from (values (1000),(2000),(3000)) v(w)"

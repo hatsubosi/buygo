@@ -11,7 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-// The manager side of an order (4-5). IDs are lowercased before they reach
+// The manager side of an order. IDs are lowercased before they reach
 // the service, which compares them with stored IDs in Go.
 
 func (h *GroupBuyHandler) AdjustOrder(ctx context.Context, req *connect.Request[v1.AdjustOrderRequest]) (*connect.Response[v1.AdjustOrderResponse], error) {

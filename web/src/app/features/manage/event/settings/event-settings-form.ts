@@ -176,7 +176,7 @@ export function discountGroup(d?: EventDiscount) {
 }
 export type DiscountGroup = ReturnType<typeof discountGroup>;
 
-/** The settings form: every field the canvas `EventSettings` edits. */
+/** The settings form: every field the event settings page edits. */
 export function eventForm() {
   return new FormGroup(
     {

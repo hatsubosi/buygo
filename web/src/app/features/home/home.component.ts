@@ -43,14 +43,14 @@ export const ANNOUNCEMENTS_SHOWN = 3;
 export const HOME_TICK_MS = 60_000;
 
 /**
- * / (canvases Home, HomeDesktop, HomeEmpty; ticket 19): the greeting, the
+ * /: the greeting, the
  * signed-in member's todos, the featured group buy (or event) with its
  * countdown, then the other group buys. Without anything open: an
  * explanation and the closed group buys, faded; on a fresh site only the
  * explanation. Countdowns move every minute and turn amber in the last 24
- * hours. Then the events, the same way (5-9). The site's announcements come
+ * hours. Then the events, the same way. The site's announcements come
  * right after the greeting, before the todos, the first three expanded and the
- * rest in a dialog (6-2); the order is the server's.
+ * rest in a dialog; the order is the server's.
  */
 @Component({
   selector: 'app-home',

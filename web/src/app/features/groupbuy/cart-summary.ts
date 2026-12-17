@@ -7,8 +7,8 @@ import type { SummaryLine } from './shop';
 
 /**
  * What is chosen and the way on (frontend.md 團購頁的規則): a column fixed on
- * the right on a computer (ShopDesktop), a bar fixed at the bottom below
- * 900px wide (G2Violet). The amount comes from price_final, so it says 估計.
+ * the right on a computer, a bar fixed at the bottom below
+ * 900px wide. The amount comes from price_final, so it says 估計.
  */
 @Component({
   selector: 'app-cart-summary',

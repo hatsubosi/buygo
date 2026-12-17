@@ -1,15 +1,7 @@
-# Temporary: the old sub-repo folders still sit here; their history now lives
-# in api/ and web/. Remove these two lines after the developer deletes the old folders.
-/buygo-api/
-/buygo-web/
-
-# Not part of the new repo (see docs/wayfinder/tickets/12-repo-structure.md).
-/report/
-/report-gpt/
-
 .DS_Store
 .cache/
 .vscode/
+.idea/
 
 # Written on the host by deploy.sh, backup.sh and restore.sh
 /deploy/*.log

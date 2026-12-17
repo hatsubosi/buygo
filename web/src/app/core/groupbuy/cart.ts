@@ -185,7 +185,7 @@ export class GroupBuyCart {
 
   /**
    * Keeps the selection in sessionStorage before leaving for the login page
-   * (a full-page redirect empties memory; 3-9).
+   * (a full-page redirect empties memory).
    */
   stash(): void {
     const s = this.state();

@@ -52,7 +52,7 @@ import {
 import { PREVIEW_DELAY_MS } from './spec-panel.component';
 
 /**
- * /manage/g/:id/progress/batch (canvas `ManagerBulk`; phones get the same page
+ * /manage/g/:id/progress/batch (phones get the same page
  * as cards): pick 從 and 改成, every spec in 從 is ticked with all of its
  * goods, change what did not all arrive, confirm. Previews the ticked batch
  * on entry and 300ms after each change.

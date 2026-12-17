@@ -229,7 +229,7 @@ describe('AdjustOrderPageComponent', () => {
       '例如：加購防撞包裝',
     );
     expect(el.querySelector('[data-testid="adj-amount"]')?.getAttribute('placeholder')).toBe('0');
-    // One primary button on the page, 儲存 (7-2, 25-2), and failing is a danger (25-1).
+    // One primary button on the page, 儲存, and failing is a danger.
     expect(Array.from(el.querySelectorAll('.ui-btn--primary')).map(text)).toEqual(['儲存']);
     expect(button(el, '標為失敗').classList).toContain('ui-btn--danger');
     // PY-07: pending → 確認/退回, confirmed → 退回, rejected → 確認.

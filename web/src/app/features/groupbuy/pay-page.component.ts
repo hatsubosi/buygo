@@ -48,7 +48,7 @@ const KEY_OF: Record<number, MethodKey> = {
 const FIELD_ORDER: PaymentField[] = ['method', 'accountLast5', 'amount', 'paidAt'];
 
 /**
- * /g/:id/order/pay (canvas AddPayment): reports a payment, or with
+ * /g/:id/order/pay: reports a payment, or with
  * `?edit=<paymentId>` changes a pending one (PY-04). The last five digits
  * come from the member's previous transfer and the amount from what is
  * still due; the server checks everything again (PY-05).

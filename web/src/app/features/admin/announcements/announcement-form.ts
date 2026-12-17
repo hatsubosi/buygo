@@ -30,7 +30,7 @@ import {
 } from './announcement-view';
 
 /**
- * The one form for 新增公告 and 編輯公告 (board `AdminAnnouncements`): in the
+ * The one form for 新增公告 and 編輯公告: in the
  * side panel on desktop, inside the bottom sheet on phones. `run` does the
  * RPC and rejects with an Error whose message is the sentence to show next to
  * the button; the typed input stays then.

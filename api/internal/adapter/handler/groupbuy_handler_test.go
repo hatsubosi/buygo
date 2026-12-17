@@ -61,7 +61,7 @@ func createGBProto(t *testing.T, h *GroupBuyHandler, ctx context.Context, s *v1.
 	return resp.Msg.GroupBuy
 }
 
-// setGBStatus sets a group buy's status straight in SQL; the status RPC is work item 2-4.
+// setGBStatus sets a group buy's status straight in SQL; the status RPC is not under test here.
 func setGBStatus(t *testing.T, db *gorm.DB, id string, status string) {
 	t.Helper()
 	require.NoError(t, db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, status, id).Error)
@@ -380,7 +380,7 @@ func TestGroupBuyHandler_ListManagerGroupBuys(t *testing.T) {
 	assert.Equal(t, gb.Id, row.GroupBuy.Id)
 	assert.Equal(t, int32(1), row.OrderCount)
 	assert.Zero(t, row.ItemQuantity)
-	assert.Zero(t, row.PendingPaymentCount, "work item 3-6")
+	assert.Zero(t, row.PendingPaymentCount, "no payment records in this test")
 	assert.Equal(t, "0.22", row.GroupBuy.Settings.ActualExchangeRate, "the manager's own list keeps private settings")
 
 	_, err = h.ListManagerGroupBuys(context.Background(), connect.NewRequest(&v1.ListManagerGroupBuysRequest{}))

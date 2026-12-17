@@ -6,8 +6,8 @@ import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatTime } from '../../shared/utils/local-time';
 import { PAYMENT_STATUS } from '../groupbuy/my-order';
 
-// 5-12: the check-in QR a registrant shows, and the page a manager opens by
-// scanning it (canvases CheckinQR and Checkin).
+// The check-in QR a registrant shows, and the page a manager opens by
+// scanning it.
 
 /** What the QR holds: {site}/checkin/{code}. */
 export function checkinUrl(origin: string, code: string): string {

@@ -60,7 +60,7 @@ interface LoginMethodRow {
 }
 
 /**
- * /me (board `Profile`): display name, the copyable user ID, login methods,
+ * /me: display name, the copyable user ID, login methods,
  * default contact, and the way on to orders, 我經營的, 存取權杖 and 刪除我的資料. Shows the
  * `?error=` explanation of a failed link on top.
  */

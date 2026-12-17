@@ -26,7 +26,7 @@ export interface PaymentDecision {
 }
 
 /**
- * The 付款 tab of a group buy or an event (canvas `ManagerPayments`): the
+ * The 付款 tab of a group buy or an event: the
  * filter chips, then one card per order or registration with its pending
  * payment records, each confirmed or rejected on its own (PY-07). The page
  * reads and decides; this only shows.

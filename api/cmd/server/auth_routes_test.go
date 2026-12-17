@@ -53,7 +53,7 @@ func TestRule_AU11_DevLoginOnlyInDevelopment(t *testing.T) {
 
 var testCookieKey = []byte("0123456789abcdef0123456789abcdef")
 
-// stage-1.md 1-5: a provider without a client ID answers 404 on all its
+// A provider without a client ID answers 404 on all its
 // endpoints and is left out of /auth/providers; the others work.
 func TestAuthRoutes_ProviderWithoutClientIDIsDisabled(t *testing.T) {
 	providers, order, err := providersFromEnv(func(k string) string {

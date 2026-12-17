@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pre-commit: format and lint only, on the staged files (ticket 15「執行時機」).
+# Pre-commit: format and lint only, on the staged files.
 # Tests, builds and security scans run in CI, not here.
 #
 # Enable once per clone:  scripts/install-git-hooks.sh

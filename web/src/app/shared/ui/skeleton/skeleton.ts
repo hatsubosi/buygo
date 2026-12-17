@@ -12,7 +12,7 @@ import {
 export const SKELETON_DELAY_MS = 300;
 
 /**
- * List-card skeleton (UiFeedback「載入中」): thumbnail plus three bars per
+ * List-card skeleton (frontend.md「共用元件的規格」): thumbnail plus three bars per
  * row, in --surface-sunken, slowly pulsing unless the user prefers reduced
  * motion. Renders nothing for the first 300 ms.
  */

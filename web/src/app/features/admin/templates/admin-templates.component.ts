@@ -43,7 +43,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 /**
- * /admin/templates (board `AdminTemplates`): the 匯率進位模板 and the 規格模板
+ * /admin/templates: the 匯率進位模板 and the 規格模板
  * of the whole site, in the server's order, side by side from 768px. Each
  * section loads, fails and reloads on its own. 新增 and 編輯 share one form
  * (a dialog, a bottom sheet on phones); 刪除 asks first.

@@ -4,7 +4,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { Event } from '../../../core/api/gen/buygo/v1/event_pb';
 import { deadlineText, groupBuyStatus, type PendingTag } from './group-buy-row';
 
-/** What one line of 我經營的's 活動 shows, all from ManagerEvent (5-9). */
+/** What one line of 我經營的's 活動 shows, all from ManagerEvent. */
 export interface EventRow {
   id: string;
   name: string;

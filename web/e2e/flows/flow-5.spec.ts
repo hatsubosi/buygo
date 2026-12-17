@@ -1,9 +1,8 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { seriousViolations } from '../a11y';
 
-// End-to-end flow 5 (ticket 15): a plain user cannot open group buys, and a
-// suspended person is blocked. The first half is stage 2 (work item 2-13),
-// the second half and the dev login for each role work item 1-12. Needs the
+// End-to-end flow 5: a plain user cannot open group buys, and a
+// suspended person is blocked; the dev login works for each role. Needs the
 // API started with BUYGO_DEV_LOGIN=true and `npm start` running.
 
 type Role = '使用者' | '主辦人' | '系統管理員';
@@ -125,7 +124,7 @@ test('flow 5 (second half): a suspended user is blocked and told why', async ({
   const userName = `plain-${run}`;
   const adminName = `admin-${run}`;
 
-  // A plain user: no 我經營的, no 系統管理 (the stage 1-12 completion condition).
+  // A plain user: no 我經營的, no 系統管理 (the dev login for each role).
   const plain = await newPage(browser, baseURL);
   await signIn(plain.page, userName, '使用者');
   await expect(topNav(plain.page).getByRole('link', { name: '我的訂單' })).toBeVisible();
@@ -169,7 +168,7 @@ test('flow 5 (second half): a suspended user is blocked and told why', async ({
     await page.evaluate(() => window.scrollTo(0, 0));
     const full = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width, height: Math.max(height, full) });
-    await page.screenshot({ path: `e2e/screenshots/1-12-admin-users-${width}.png` });
+    await page.screenshot({ path: `e2e/screenshots/admin-users-${width}.png` });
     await page.setViewportSize({ width, height });
     expect(await seriousViolations(page)).toEqual([]);
   }
@@ -186,8 +185,7 @@ test('flow 5 (second half): a suspended user is blocked and told why', async ({
   // The suspended user does something in the app: the request is refused and
   // they are sent to /login (their sessions ended with the suspension, so the
   // request runs as a guest and a signed-in-only RPC refuses it). Saving the
-  // profile calls UpdateMe. (Until work item 2-0 this clicked 我的訂單, whose
-  // GetMyOrders was removed; that page is a placeholder until stage 3.)
+  // profile calls UpdateMe.
   await plain.page.getByRole('button', { name: `個人選單：${userName}` }).click();
   await plain.page.getByRole('menuitem', { name: '個人' }).click();
   await plain.page.getByRole('button', { name: '儲存' }).click();

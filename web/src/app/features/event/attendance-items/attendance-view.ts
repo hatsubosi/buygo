@@ -12,7 +12,7 @@ export type AttendanceEntry = Pick<
   'eventItemId' | 'attendedQuantity' | 'expectedAttendedQuantity'
 >;
 
-/** One item card of a registration's attendance (5-9「出席」). */
+/** One item card of a registration's attendance (「出席」). */
 export interface AttendanceCard {
   itemId: string;
   /** 「入場 ×3」 */

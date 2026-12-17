@@ -13,7 +13,7 @@ import type { UiTagTone } from '../../../../shared/ui/tag/tag';
 import { PICKUP_LABELS } from '../../../groupbuy/checkout';
 
 /**
- * Pure helpers of 費用與獲利 (stage-4 4-13). Every amount shown comes from
+ * Pure helpers of 費用與獲利. Every amount shown comes from
  * the server (ListCosts, PreviewCostShare, RepriceOrders, GetProfitSummary);
  * nothing is added up here except head counts.
  */

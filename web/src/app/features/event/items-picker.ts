@@ -7,8 +7,8 @@ import type { ItemLine } from './event-page';
  * An event's items with their price, capacity and tags, and the seats
  * chosen: a stepper, or for an item of one seat (RG-02) a checkbox that
  * takes clicks anywhere on its card. Shared
- * by the member's event page (5-7) and the managers' registration dialog
- * (5-9). Seats already arrived show as 「已到 n」 and are the floor.
+ * by the member's event page and the managers' registration dialog
+ *. Seats already arrived show as 「已到 n」 and are the floor.
  */
 @Component({
   selector: 'app-items-picker',

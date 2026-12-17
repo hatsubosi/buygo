@@ -54,7 +54,7 @@ const FIELD_ORDER: Field[] = [
 ];
 
 /**
- * /g/:id/checkout (canvas Checkout): the pickup (fields by type, each
+ * /g/:id/checkout: the pickup (fields by type, each
  * option with the organizer's note) and how the organizer reaches the
  * member. Nothing is sent here: the draft goes on to the confirm page.
  * A group buy that chooses the pickup after arrival shows only the contact.

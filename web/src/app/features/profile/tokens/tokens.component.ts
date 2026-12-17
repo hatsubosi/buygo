@@ -28,7 +28,7 @@ import { formatShortDate } from '../../../shared/utils/local-time';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_NAME = 50;
 
-/** Validity choices of the board (the backend allows up to one year). */
+/** Validity choices (the backend allows up to one year). */
 const LIFETIMES: readonly { days: number; label: string }[] = [
   { days: 7, label: '7 天' },
   { days: 30, label: '30 天' },
@@ -45,7 +45,7 @@ interface TokenRow {
 }
 
 /**
- * /me/tokens (board `Tokens`): list, create, revoke. The plaintext of a new
+ * /me/tokens: list, create, revoke. The plaintext of a new
  * token lives only in this component's memory: it is shown once, with a copy
  * button, and is gone when the user leaves (or creates another).
  */

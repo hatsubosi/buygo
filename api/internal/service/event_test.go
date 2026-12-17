@@ -468,7 +468,7 @@ func TestRule_EV01_EventLifecycleMirrorsGroupBuy(t *testing.T) {
 			assert.Equal(t, "郵局 12345", v.Event.TransferInstructions)
 			assert.Equal(t, []string{e.manager.ID}, v.Event.ManagerIDs)
 			assert.Equal(t, 1, v.RegistrationCount)
-			assert.Zero(t, v.PendingPaymentCount, "connected in 5-5")
+			assert.Zero(t, v.PendingPaymentCount, "no payment records in this test")
 		}
 		list, _, err := e.events.ListEvents(fixtures.AuthContext(registered), 0, 0)
 		require.NoError(t, err)

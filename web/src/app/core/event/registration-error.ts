@@ -14,7 +14,7 @@ export function registrationErrorItemId(err: unknown): string | undefined {
  * The message to show next to a failed registration action (frontend.md 錯誤).
  * Built on orderErrorMessage (QUANTITY_EXCEEDED says how many are left; every
  * other error shows the server's message, which is written for users), with
- * BELOW_ATTENDED spelled out, since it is the one the page must explain (5-7).
+ * BELOW_ATTENDED spelled out, since it is the one the page must explain.
  */
 export function registrationErrorMessage(err: unknown): string {
   if (orderErrorDetail(err)?.reason === 'BELOW_ATTENDED') {

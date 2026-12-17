@@ -14,7 +14,7 @@ import type { Registration } from '../../../core/api/gen/buygo/v1/event_pb';
 import { UiDialogFrame } from '../../../shared/ui/dialog/dialog-frame';
 import { checkinUrl } from '../../checkin/checkin-view';
 
-/** The QR's side on screen, in CSS pixels (5-12: at least 240). */
+/** The QR's side on screen, in CSS pixels (at least 240). */
 export const QR_SIZE = 248;
 
 /**
@@ -47,7 +47,7 @@ export interface CheckinQrData {
 }
 
 /**
- * 報到 QR (canvas CheckinQR): drawn in the browser by the qrcode package,
+ * 報到 QR: drawn in the browser by the qrcode package,
  * black on white with error correction M and a 4-module quiet zone, also in
  * dark mode. The code's text is not shown: nobody types it.
  */

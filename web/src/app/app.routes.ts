@@ -20,7 +20,7 @@ export const routes: Routes = [
         title: '首頁',
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
-      // The group buy page and product detail (3-9) share one selection.
+      // The group buy page and product detail share one selection.
       {
         path: 'g/:id',
         title: '團購',
@@ -35,7 +35,7 @@ export const routes: Routes = [
           import('./features/groupbuy/product-page.component').then((m) => m.ProductPageComponent),
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
-      // The ordering steps (3-10): one draft over three pages, sent on the last.
+      // The ordering steps: one draft over three pages, sent on the last.
       {
         path: 'g/:id/notice',
         title: '注意事項',
@@ -78,7 +78,7 @@ export const routes: Routes = [
         canActivate: [authGuard],
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
-      // The event page and registration (5-7), and reporting a payment on it.
+      // The event page and registration, and reporting a payment on it.
       {
         path: 'e/:id',
         title: '活動',
@@ -125,7 +125,7 @@ export const routes: Routes = [
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
       {
-        // Opened by scanning a registrant's 報到 QR (5-12); the API decides who may see it.
+        // Opened by scanning a registrant's 報到 QR; the API decides who may see it.
         path: 'checkin/:code',
         title: '報到',
         loadComponent: () =>

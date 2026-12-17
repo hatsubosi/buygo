@@ -8,7 +8,7 @@ import { formatDateTime } from '../../../../shared/utils/local-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
 
 /**
- * Pure helpers of 付款 (stage-4 4-12; events reuse them in 5-9). Every
+ * Pure helpers of 付款 (events reuse them). Every
  * amount comes from the server's order or registration; nothing is predicted.
  */
 

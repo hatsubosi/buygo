@@ -10,8 +10,8 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
-// TestMigrations_Announcements checks work item 6-1: the table has the shape
-// from docs/wayfinder/impl/schema.sql (columns, CHECKs, the window index).
+// TestMigrations_Announcements checks the table has the shape
+// from docs/schema.sql (columns, CHECKs, the window index).
 func TestMigrations_Announcements(t *testing.T) {
 	db := pgtest.New(t)
 

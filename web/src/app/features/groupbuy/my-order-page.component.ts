@@ -50,7 +50,7 @@ import { pageSubject } from '../../core/layout/page-title';
 import { PageArrival } from '../../core/layout/page-arrival';
 
 /**
- * /g/:id/order (canvases MyOrder and PickupLater): the member's order in one
+ * /g/:id/order: the member's order in one
  * group buy. Prompts at the top (choose the pickup, fill in the store
  * system, what is due, a changed payment timing), the items per spec with
  * their statuses, the amounts and payment records as the server sent them,

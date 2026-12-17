@@ -101,7 +101,7 @@ func (e *gbEnv) create(t *testing.T, change func(*service.GroupBuySettingsInput)
 	return v.GroupBuy.ID
 }
 
-// setStatus moves a group buy straight to status; the status RPC is work item 2-4.
+// setStatus moves a group buy straight to status; the status RPC is not under test here.
 func (e *gbEnv) setStatus(t *testing.T, id string, status groupbuy.GroupBuyStatus) {
 	t.Helper()
 	require.NoError(t, e.db.Exec(`UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, model.GroupBuyStatusText(status), id).Error)

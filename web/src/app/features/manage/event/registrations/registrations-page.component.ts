@@ -51,8 +51,7 @@ export const ARCHIVED_TEXT = '活動已封存，出席紀錄不能再改';
 export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
 
 /**
- * /manage/e/:id/registrations (canvas EventAttendance and
- * EventAttendanceMobile): each item's arrived and registered seats, a
+ * /manage/e/:id/registrations (desktop and phone): each item's arrived and registered seats, a
  * search, filter chips, and one row per registration with its attendance
  * (app-attendance-items), what it owes and its actions.
  */

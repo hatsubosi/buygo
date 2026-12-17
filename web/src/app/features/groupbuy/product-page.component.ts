@@ -23,7 +23,7 @@ import { pageSubject } from '../../core/layout/page-title';
 import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 
 /**
- * /g/:id/p/:productId, the product detail (canvas Lightbox): big picture,
+ * /g/:id/p/:productId, the product detail: big picture,
  * description, source link and every spec with a stepper, on the same
  * selection as the list, so going back shows the same quantities.
  */

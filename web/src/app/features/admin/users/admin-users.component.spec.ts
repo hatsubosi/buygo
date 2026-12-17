@@ -237,7 +237,7 @@ describe('AdminUsersComponent on a phone: a row opens the sheet', () => {
 });
 
 describe('AdminUsersComponent table', () => {
-  it('has the seven columns of the board', async () => {
+  it('has the seven columns', async () => {
     const { el } = await setup([person('u1', '小明')]);
     const heads = Array.from(el.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
     expect(heads).toEqual(['使用者', '登入方式', '加入日期', '經營中', '角色', '狀態', '動作']);
@@ -308,7 +308,7 @@ describe('AdminUsersComponent filters', () => {
   const lastCall = (service: { list: { mock: { calls: unknown[][] } } }) =>
     service.list.mock.calls.at(-1)![0];
 
-  it('has the board placeholder, accessible names and options', async () => {
+  it('has the placeholder, accessible names and options', async () => {
     const { el } = await setup([person('u1', '小明')]);
     expect(el.querySelector('input[type="search"]')!.getAttribute('placeholder')).toBe(
       '搜尋顯示名稱或 Email',

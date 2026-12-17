@@ -14,7 +14,7 @@ export interface NavItem {
  * GetMe.manages_anything, not the role; 系統管理 is for sysadmins and links to
  * /admin, which redirects to /admin/users.
  *
- * 我的訂單 goes to /orders (3-13).
+ * 我的訂單 goes to /orders.
  */
 export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem[] {
   const items: NavItem[] = [

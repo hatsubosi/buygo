@@ -8,8 +8,8 @@ import { UiStepper } from '../../shared/ui/stepper/stepper';
 import { externalLink, maxReasonText, specNote } from './shop';
 
 /**
- * One spec with its quantity stepper, on the product list (G2Violet,
- * ShopDesktop) and the product detail (Lightbox, `detailed`: with its price
+ * One spec with its quantity stepper, on the product list
+ * and the product detail (`detailed`: with its price
  * and source link). A plain product's default spec shows no name. The
  * quantity is the shared GroupBuyCart's.
  */

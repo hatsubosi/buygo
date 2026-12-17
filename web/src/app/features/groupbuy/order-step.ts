@@ -14,11 +14,11 @@ const STEP_LABELS: Record<OrderStepKey, string> = {
 };
 
 /**
- * The frame of the ordering steps (canvases Notice, Checkout, Confirm): the
+ * The frame of the ordering steps: the
  * link back one step, the title, the numbered steps, the content, and a bar
  * fixed at the bottom (`[stepFooter]`). A single centred column, at most 640
  * wide on a computer (frontend.md 團購頁的規則). The order's own pages
- * (MyOrder, AddPayment) use it without steps, with `[stepTags]` under the
+ * (the order page and the payment page) use it without steps, with `[stepTags]` under the
  * title, and without the bar when `footer` is false.
  */
 @Component({

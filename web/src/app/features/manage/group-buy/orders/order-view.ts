@@ -36,7 +36,7 @@ import {
 import { ALL_STATUSES } from '../progress/progress.store';
 
 /**
- * Pure helpers of 訂單 and 調整訂單 (stage-4 4-10). Every amount comes from
+ * Pure helpers of 訂單 and 調整訂單. Every amount comes from
  * the server's Order; only piece counts are added up here.
  */
 
@@ -296,7 +296,7 @@ export interface PaymentBar {
 }
 
 /**
- * The bar under the amount card (canvas AdjustOrder): the payment state and
+ * The bar under the amount card: the payment state and
  * what is owed. Null when the order is settled (已付清), where 差額 already says so.
  */
 export function paymentBar(order: Order): PaymentBar | null {

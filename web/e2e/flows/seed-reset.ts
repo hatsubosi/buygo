@@ -4,7 +4,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
  * Empties the database and runs the seed again by executing the shell
- * command in E2E_SEED_RESET from the repo root (work item 4-14), so every run
+ * command in E2E_SEED_RESET from the repo root, so every run
  * starts from the same data. There is no fallback: without the variable the
  * test fails.
  */

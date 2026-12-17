@@ -606,7 +606,7 @@ export type ManagerGroupBuy = Message<"buygo.v1.ManagerGroupBuy"> & {
   itemQuantity: number;
 
   /**
-   * Payment records waiting for confirmation. (0 until build stage 3.)
+   * Payment records waiting for confirmation.
    *
    * @generated from field: int32 pending_payment_count = 4;
    */
@@ -614,7 +614,6 @@ export type ManagerGroupBuy = Message<"buygo.v1.ManagerGroupBuy"> & {
 
   /**
    * Orders that have at least one item arrived domestically and not yet delivered.
-   * (0 until build stage 4.)
    *
    * @generated from field: int32 deliverable_order_count = 5;
    */

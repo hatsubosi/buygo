@@ -10,9 +10,9 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
-// TestMigrations_CostsAdjustments checks work item 4-1: order_adjustments,
+// TestMigrations_CostsAdjustments checks order_adjustments,
 // group_buy_costs and cost_shares have the shape from
-// docs/wayfinder/impl/schema.sql, reject bad rows, and cascade from orders.
+// docs/schema.sql, reject bad rows, and cascade from orders.
 func TestMigrations_CostsAdjustments(t *testing.T) {
 	db := pgtest.New(t)
 	assert.Equal(t, []string{"id", "order_id", "label", "amount", "created_by", "created_at", "updated_at"},

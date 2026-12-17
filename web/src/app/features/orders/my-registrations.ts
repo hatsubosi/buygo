@@ -7,7 +7,7 @@ import { PAYMENT_STATUS } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { amountText, paidText, type OrderCard } from './my-orders';
 
-// The 活動 section of /orders (5-9): one card per registration, built like
+// The 活動 section of /orders: one card per registration, built like
 // the group buys' cards from the server's Registration and GetMyTodos.
 
 /** 入場 ×1、午餐便當 ×1 · 2 個項目折 NT$50 */

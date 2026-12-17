@@ -528,10 +528,9 @@ message ManagerGroupBuy {
   int32 order_count = 2;
   // Sum of quantities of non-failed order items.
   int32 item_quantity = 3;
-  // Payment records waiting for confirmation. (0 until build stage 3.)
+  // Payment records waiting for confirmation.
   int32 pending_payment_count = 4;
   // Orders that have at least one item arrived domestically and not yet delivered.
-  // (0 until build stage 4.)
   int32 deliverable_order_count = 5;
 }
 
@@ -632,7 +631,7 @@ message AddManagersFromFavoritesResponse {
   repeated UserRef managers = 1;
 }
 
-// --- Old product messages (replaced in 2-6) ---
+// --- Product messages ---
 
 message ProductInput {
   string name = 1;

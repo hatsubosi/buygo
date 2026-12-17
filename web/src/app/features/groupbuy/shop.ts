@@ -110,7 +110,7 @@ export function isOpen(gb: GroupBuy, now: Date): boolean {
   return !deadline || now.getTime() < timestampDate(deadline).getTime();
 }
 
-/** The status strip at the top of the page (StatusStrips). */
+/** The status strip at the top of the page. */
 export function stripView(gb: GroupBuy, now: Date): StripView {
   const ts = gb.settings?.deadline;
   const deadline = ts ? timestampDate(ts) : undefined;
@@ -166,7 +166,7 @@ export function closingDeadline(deadline: Date, now: Date): string {
 
 /**
  * Where 下一步 goes: the notice while the group buy has one that this
- * member's order has not agreed to, otherwise pickup and contact (3-10).
+ * member's order has not agreed to, otherwise pickup and contact.
  */
 export function nextStepPath(gb: GroupBuy, order: Order | undefined): string {
   const needsNotice = !!gb.settings?.noticeText.trim() && !order?.noticeAgreedAt;
@@ -206,7 +206,7 @@ export interface SummaryLine {
   amount: bigint;
 }
 
-/** The chosen specs in product order, for the summary (ShopDesktop). */
+/** The chosen specs in product order, for the summary. */
 export function summaryLines(
   products: readonly Product[],
   quantities: ReadonlyMap<string, number>,

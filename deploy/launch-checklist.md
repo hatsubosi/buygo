@@ -2,7 +2,7 @@
 
 照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
 
-- 這份清單對應 [7-6](../docs/wayfinder/impl/stages/stage-7.md)。部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
+- 部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
 - 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
 - 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是用 `ssh -i ~/buygo-deploy deploy@<主機>` 登入後執行（第 4 節建好之後才能用）。
 - 這份清單走的是經過 Cloudflare 代理的做法（建議）。不要經過 Cloudflare 的話，先看 [README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)，那裡列出哪幾項要換掉。圖片不想放 R2、要放在自己主機的話，看 [README 的「自己存圖片」](README.md#自己存圖片)，也是一張要換掉的清單。
@@ -16,6 +16,11 @@
 - [ ] **讀一遍隱私權政策與服務條款，準備聯絡網址。** 兩頁由 agent 照程式的實際行為寫成，不是法律意見；要改內容，得在第 2 節推送之前改完。聯絡網址會公開在這兩頁，用表單或社群頁，要看得到對方留下的訊息。
   - 去哪裡：本機的 `/privacy` 與 `/terms`；聯絡網址在你選的表單或社群服務建立。
   - 確認：兩頁的內容你都同意；用沒登入的瀏覽器打得開聯絡網址，送一則測試訊息收得到。
+
+- [ ] **隱私權政策裡的「圖片放在哪裡」與「有哪幾種登入方式」符合你的設定。** `/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入。
+  圖片放在自己的主機（見 [README 的「自己存圖片」](README.md#自己存圖片)），或只開其中幾種登入方式時，要改那幾句。
+  - 去哪裡：`web/src/app/features/legal/privacy-page.component.html`；改完在第 2 節推送之前。
+  - 確認：本機打開 `/privacy`，圖片與登入方式的說明和你實際的設定相同。
 
 ---
 
@@ -171,7 +176,7 @@
 
 - [ ] **LINE：建議申請 email 權限（不是必要）。** 網站會要求 `email` scope，但沒有 email 也能登入：程式只在有 email 時存它，沒有就留空，資料庫欄位可為空，系統不用 email 辨識使用者。LINE 官方文件沒寫「沒核准時要求 email 會怎樣」（會拒絕還是只是不給），所以這裡不保證行為。
   - 去哪裡：LINE Developers Console → 你的 channel → Basic settings → OpenID Connect → Apply。同意條款並上傳一張截圖，說明用途。
-  - 確認：Email address permission 顯示 Applied。若不申請，上線後用 LINE 登入一次，確認能成功（7-7 的三家登入測試會涵蓋）；被拒絕就回來申請。
+  - 確認：Email address permission 顯示 Applied。若不申請，上線後用 LINE 登入一次，確認能成功（第 10 節的登入測試會涵蓋）；被拒絕就回來申請。
 
 - [ ] **LINE：發布 channel。** 新 channel 預設是 Developing，只有 Admin 與 Tester 能登入。發布後不能改回 Developing。
   - 去哪裡：LINE Developers Console → 你的 channel，點上方的「Developing」狀態，再確認發布。
@@ -212,7 +217,7 @@
   - `BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.<網域>`（一定要 https，結尾沒有斜線）
   - `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY`（備份桶與備份金鑰）
   - `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET`、`BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET`、`BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET`
-  - 各變數的意思見 [algorithms.md 的 A-13](../docs/wayfinder/impl/algorithms.md)。不要設 `BUYGO_DEV_LOGIN`。
+  - 各變數的意思見 [algorithms.md 的 A-13](../docs/algorithms.md)。不要設 `BUYGO_DEV_LOGIN`。
   - 確認（只印名稱，不印值）：
     - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 18 個名稱）。
     - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
@@ -267,18 +272,18 @@
 
 - [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭、回應經過 Cloudflare。
   - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`。
-  - 確認：最後一行是 `9 passed`。把輸出留著，7-7 的回報要附。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
+  - 確認：最後一行是 `9 passed`。把輸出留著。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
 
 - [ ] **確認登入設定與假登入已關閉。**
   - 你的電腦：`curl -s https://<網域>/auth/providers`，再 `curl -s -o /dev/null -w "%{http_code}\n" https://<網域>/auth/dev/login`。
   - 確認：第一個輸出含 `"dev_login":false` 並列出 discord、line、google；第二個輸出是 `404`。
 
-- [ ] **用三家之中任一家登入一次，複製自己的「使用者 ID」。** 三家各登入一次的完整測試在 [7-7](../docs/wayfinder/impl/stages/stage-7.md) 做。
+- [ ] **用三家之中任一家登入一次，複製自己的「使用者 ID」。** 三家各登入一次的完整測試在第 10 節做。
   - 去哪裡：瀏覽器開 `https://<網域>`，登入後到個人頁 `/me`，「使用者 ID」旁按「複製」。
   - 確認：你已記下這串 ID。它不是密碼，但不要公開。
 
 - [ ] **在主機把自己升為系統管理員。**（deploy）
-  - 指令：`podman exec buygo-api admin promote <使用者 ID>`。用法見 `api/README.md`。
+  - 指令：`podman exec buygo-api admin promote <使用者 ID>`。
   - 確認：指令印出你的 ID 與顯示名稱。在瀏覽器重新整理頁面（不需要重新登入：API 每個請求都重新讀取目前的角色，網頁啟動時再向 API 問一次），主選單出現「系統管理」。
 
 - [ ] **建立初始的匯率進位模板與規格模板。**
@@ -298,9 +303,26 @@
   - 指令：`/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`。
   - 確認：`<備份桶>` 裡出現 `buygo-<UTC 時間>.dump`，而且 `backup.log` 沒有 `backup FAILED`。
 
-- [ ] **還原演練。** 本清單不做，見 [7-7](../docs/wayfinder/impl/stages/stage-7.md)。
-  - 去哪裡：步驟在 [deploy/README.md](README.md#備份與還原)。
-  - 確認：7-7 的完成條件全部達成。
+- [ ] **還原演練。** 這一節不做，在第 10 節做。
+
+---
+
+## 10. 第一次部署之後的確認
+
+完整的端對端測試（需要假登入）**不在正式主機上跑**，正式環境也絕不開假登入：它由部署前 CI 的端對端工作負責（同一個提交、同一份 compose、開發設定）。正式網址只跑不需要登入的煙霧檢查，需要登入的部分由你本人確認。
+
+- [ ] **煙霧檢查通過。** 不登入、不寫入資料。
+  - 你的電腦（`web/` 底下，第一次先 `npm ci`）：`SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`；沒經過 Cloudflare 就不加 `SITE_PROXY`，沒開三家登入就加 `LOGINS=google` 這類。細節見 `web/AGENTS.md`。
+  - 確認：首頁回 200 而且畫得出標題；`/auth/providers` 回 `"dev_login":false` 並列出已開的登入方式；`/auth/dev/login` 回 404；每一家的 `/auth/{provider}/start` 都 302 到該家的授權網域；回應有 HSTS 與 `Referrer-Policy: same-origin`；經過 Cloudflare 時回應帶 `cf-ray`。全部通過。
+- [ ] **每一家有開的登入方式都登入成功一次。**
+  - 去哪裡：瀏覽器開 `https://<網域>/login`，三家各用一個帳號登入，再登出。
+  - 確認：每一家都回到網站、個人頁 `/me` 顯示你的名稱。
+- [ ] **在正式主機上做過一次備份與還原。**（deploy）
+  - 去哪裡：步驟在 [deploy/README.md](README.md#備份與還原)。還原會取代整個資料庫，所以趁網站裡還沒有真的資料時做。
+  - 確認：還原後網站打得開、登入正常、剛才的備份檔與還原紀錄沒有錯誤。
+- [ ] **部署的那個提交，CI 的端對端工作是通過的。**
+  - 去哪裡：GitHub → Actions → 該提交的 End-to-end。
+  - 確認：綠的；記下連結。
 
 ---
 

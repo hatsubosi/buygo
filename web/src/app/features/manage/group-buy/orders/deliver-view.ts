@@ -9,7 +9,7 @@ import { PICKUP_LABELS, RECIPIENT_CLEARED, recipientCleared } from '../../../gro
 import { arrivedCount } from '../../../groupbuy/my-order';
 
 /**
- * Pure helpers of 交給某人 (stage-4 4-11): which items can be ticked, what is
+ * Pure helpers of 交給某人: which items can be ticked, what is
  * sent, and who comes next. The server decides what a delivery may do; this
  * only decides what the page offers.
  */

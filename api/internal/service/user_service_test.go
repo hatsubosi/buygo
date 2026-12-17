@@ -222,7 +222,7 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	assert.True(t, flag(gbManager), "manager of a group buy")
 	assert.True(t, flag(evManager), "manager of an event")
 
-	// Removed straight in SQL: removing managers is work item 2-5.
+	// Removed straight in SQL: removing managers is not under test here.
 	require.NoError(t, e.db.Exec(`DELETE FROM group_buy_managers WHERE group_buy_id = ? AND user_id = ?`, gb.GroupBuy.ID, gbManager.ID).Error)
 	assert.False(t, flag(gbManager), "a removed manager no longer counts")
 

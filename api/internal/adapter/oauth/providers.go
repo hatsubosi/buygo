@@ -7,7 +7,7 @@ import (
 )
 
 // Official endpoints. They are constants, not settings: tests replace the
-// Endpoints field instead (stage-1.md 1-5).
+// Endpoints field instead.
 var (
 	DiscordEndpoints = Endpoints{ // #nosec G101 -- public addresses, not credentials.
 		Auth:     "https://discord.com/oauth2/authorize",

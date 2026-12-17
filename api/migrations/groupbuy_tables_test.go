@@ -11,8 +11,8 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
 )
 
-// TestMigrations_GroupBuyTables checks work item 2-1: the group buy tables
-// have the shape from docs/wayfinder/impl/schema.sql.
+// TestMigrations_GroupBuyTables checks the group buy tables
+// have the shape from docs/schema.sql.
 func TestMigrations_GroupBuyTables(t *testing.T) {
 	db := pgtest.New(t)
 
@@ -76,7 +76,7 @@ func TestMigrations_GroupBuyTables(t *testing.T) {
 	}
 }
 
-// TestMigrations_GroupBuyConstraints checks the constraints of the 2-1 tables
+// TestMigrations_GroupBuyConstraints checks the constraints of the group buy tables
 // that the program relies on.
 func TestMigrations_GroupBuyConstraints(t *testing.T) {
 	db := pgtest.New(t)

@@ -62,7 +62,7 @@ export interface PaymentRecordsData {
 }
 
 /**
- * 付款紀錄 of one registration (5-9, shared with 5-12): the records, newest
+ * 付款紀錄 of one registration (shared with the check-in page): the records, newest
  * first, and 記一筆收款 — the group buy's proxy record (AddRegistrationPayment),
  * counted as confirmed at once. Pending records are decided on the 付款 tab.
  */

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { seriousViolations } from '../a11y';
 import { devLogin, openEventId, resetSeed } from './seed-reset';
 
-// End-to-end flow 4 (work item 5-10): registering for an event where one item
+// End-to-end flow 4: registering for an event where one item
 // is full. Starts by resetting and re-seeding the database (E2E_SEED_RESET).
 // In the seed organizer1's 週末桌遊聚會 is open with 入場 (300), 午餐便當 (150)
 // and 紀念骰子 (80, capped at 2 seats and both taken by user1 and user2), two

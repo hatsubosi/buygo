@@ -15,7 +15,7 @@ export type UiIconName =
   | 'star-filled';
 
 /**
- * Inline SVG icons from the UiControls / UiFeedback boards. Stroke uses
+ * Inline SVG icons for the shared controls. Stroke uses
  * currentColor so the caller sets the color. Always decorative: the control
  * that holds the icon carries the accessible name.
  */

@@ -27,8 +27,7 @@ import { pageSubject } from '../../core/layout/page-title';
 export const CLOCK_TICK_MS = 30_000;
 
 /**
- * /g/:id, the group-buy page (canvases G2Violet, ShopDesktop, StatusStrips;
- * frontend.md 團購頁的規則). Guests can look; 下一步 asks them to sign in,
+ * /g/:id, the group-buy page (frontend.md 團購頁的規則). Guests can look; 下一步 asks them to sign in,
  * keeping the selection in sessionStorage across the redirect.
  */
 @Component({

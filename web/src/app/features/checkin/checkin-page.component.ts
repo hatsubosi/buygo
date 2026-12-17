@@ -35,9 +35,9 @@ import { checkinMoney, lastRecorded } from './checkin-view';
 export const CHECKIN_NOT_FOUND_TEXT = '找不到這筆報名，或你不是這個活動的主辦人或管理員';
 
 /**
- * /checkin/:code (canvas Checkin): what a manager opens by scanning a
+ * /checkin/:code: what a manager opens by scanning a
  * registrant's 報到 QR. The registrant, their contact, attendance per item
- * (the 5-9 attendance cards, 全部到齊 included), the money, and 記一筆現場收款
+ * (the attendance cards, 全部到齊 included), the money, and 記一筆現場收款
  * while something is owed. It stays put after every change so the manager
  * can check it. The route's authGuard sends a guest to log in and back.
  */
@@ -133,7 +133,7 @@ export class CheckinPageComponent implements OnInit {
     }
   }
 
-  /** 記一筆現場收款: the 5-9 proxy record (AddRegistrationPayment), confirmed at once. */
+  /** 記一筆現場收款: the proxy record (AddRegistrationPayment), confirmed at once. */
   protected record(): void {
     const r = this.registration();
     const ev = this.event();

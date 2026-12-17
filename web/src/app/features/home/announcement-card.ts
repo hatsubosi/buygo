@@ -6,7 +6,7 @@ import { UiTag } from '../../shared/ui/tag/tag';
 import { formatShortDate } from '../../shared/utils/local-time';
 
 /**
- * One announcement (canvases Home, HomeDesktop, HomeEmpty): accent left border,
+ * One announcement: accent left border,
  * 「公告 · M/D」 (the start date in the device's zone), 「置頂」 when pinned, the title and
  * the whole body. Not a link. The text is the user's own: interpolation only,
  * line breaks kept by `white-space: pre-line`, never HTML.

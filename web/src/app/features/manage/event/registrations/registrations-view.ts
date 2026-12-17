@@ -20,7 +20,7 @@ export interface Chip {
   count: number;
 }
 
-/** 全部, one per item, 未付清, 還沒到齊 — in that order (canvas EventAttendance). */
+/** 全部, one per item, 未付清, 還沒到齊 — in that order. */
 export function registrationChips(
   res: ListEventRegistrationsResponse | null,
   items: readonly EventItem[],

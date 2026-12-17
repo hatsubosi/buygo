@@ -33,7 +33,7 @@ import { formatDate } from '../../../shared/utils/local-time';
 export const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 300;
 
-/** Role names of GLOSSARY.md, in the order of the board's select. */
+/** Role names of GLOSSARY.md, in the order of the role select. */
 export const ROLE_OPTIONS: readonly { value: UserRole; label: string }[] = [
   { value: UserRole.USER, label: '使用者' },
   { value: UserRole.ORGANIZER, label: '主辦人' },
@@ -69,7 +69,7 @@ export function changeErrorText(err: unknown): string {
 }
 
 /**
- * /admin/users, board `AdminUsers`: a table (on phones one short row per
+ * /admin/users: a table (on phones one short row per
  * user, which opens a bottom sheet with the rest and the two changes) with search, a role filter and a 已停權 filter, change a role, suspend or restore.
  * Both changes ask for confirmation; a failure shows in the dialog. The row
  * then shows what the server returned; if it no longer matches an active

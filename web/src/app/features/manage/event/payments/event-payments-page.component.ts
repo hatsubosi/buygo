@@ -36,7 +36,7 @@ import { EventFrameState } from '../event-frame.state';
 
 type FilterKey = 'pending' | 'unpaid' | 'overpaid' | 'all';
 
-/** The chips, in order, with the request flag and the count each reads (5-9). */
+/** The chips, in order, with the request flag and the count each reads. */
 export const EVENT_PAYMENT_FILTERS: {
   key: FilterKey;
   label: string;
@@ -69,7 +69,7 @@ export const EVENT_PAYMENT_FILTERS: {
 ];
 
 /**
- * /manage/e/:id/payments: the group buy's 付款 cards (4-12) for an event,
+ * /manage/e/:id/payments: the group buy's 付款 cards for an event,
  * one card per registration (ListEventRegistrations), confirmed with
  * ConfirmRegistrationPayment and rejected with RejectRegistrationPayment.
  */

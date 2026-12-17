@@ -9,7 +9,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
-// TestMigrations_AllIDColumnsAreUUID checks work item 1-1: every column named
+// TestMigrations_AllIDColumnsAreUUID checks that every column named
 // id or ending in _id, in every table but goose's own, is uuid.
 func TestMigrations_AllIDColumnsAreUUID(t *testing.T) {
 	db := pgtest.New(t)
@@ -34,8 +34,8 @@ func TestMigrations_AllIDColumnsAreUUID(t *testing.T) {
 	}
 }
 
-// TestMigrations_UserTables checks the stage 1 user tables exist with the
-// shape from docs/wayfinder/impl/schema.sql.
+// TestMigrations_UserTables checks the user tables exist with the
+// shape from docs/schema.sql.
 func TestMigrations_UserTables(t *testing.T) {
 	db := pgtest.New(t)
 

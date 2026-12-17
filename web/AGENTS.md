@@ -19,15 +19,14 @@ run from `web/`.
   reachable from `main.ts` imports (exit 1 if any); delete or wire up what it prints.
 - Dev server: `npm start`
 - E2E: `npm run e2e` (Playwright, installed Chrome; needs the deploy stack and `npm start` running)
-  - The `stack` project hits the stack on :8000; `dev`, `manual` and `flows` hit `ng serve`
+  - The `stack` project hits the stack on :8000; `dev` and `flows` hit `ng serve`
     on :4200, whose proxy sends `/api` and `/auth` to a `go run` API on :8080, not the stack.
-    Start it with `APP_ENV=development`, `BUYGO_DEV_LOGIN=true`, `BUYGO_SITE_ORIGIN=http://localhost:4200`, and for
-    `manual/1-11` throwaway `BUYGO_{DISCORD,LINE,GOOGLE}_CLIENT_{ID,SECRET}` + `BUYGO_COOKIE_KEY`.
+    Start it with `APP_ENV=development`, `BUYGO_DEV_LOGIN=true`, `BUYGO_SITE_ORIGIN=http://localhost:4200`.
   - `ng serve` reloads open pages after any source edit, failing a test that is running; let
     "Page reload sent" appear in its log before starting a run.
-  - Global setup checks every project's baseURL, so `--project=manual` or `flows` without the
+  - Global setup checks every project's baseURL, so `--project=flows` without the
     stack on :8000 fails before testing; add `E2E_STACK_URL=http://localhost:4200`.
-  - To run `manual`/`flows` against a compose stack (any port), set both `E2E_STACK_URL` and
+  - To run `flows` against a compose stack (any port), set both `E2E_STACK_URL` and
     `E2E_DEV_URL` to its origin; a second stack beside the default one: `../deploy/README.md`「設定」.
   - Beside an API already on :8080 (possibly built from older code): `createdb` a scratch database,
     `go run ./cmd/migrate up` into it, run the API with `PORT=8081 BUYGO_SITE_ORIGIN=http://localhost:4201`,
@@ -62,8 +61,8 @@ run from `web/`.
   `core/groupbuy/groupbuy.service.ts`. Transport and interceptors are in
   `core/providers/transport.provider.ts`.
 - Playwright `toBeInViewport({ ratio: 1 })` fails on elements with fractional widths (ratio 0.9987 for a
-  fully visible tab); compare `getBoundingClientRect()` with a 0.5px tolerance instead (`e2e/manual/4-8.spec.ts`).
-- Times on screen come only from `shared/utils/local-time.ts` (frontend.md「時間」). Unit tests run with the device
+  fully visible tab); compare `getBoundingClientRect()` with a 0.5px tolerance instead.
+- Times on screen come only from `shared/utils/local-time.ts` (`../docs/frontend.md`「時間」). Unit tests run with the device
   pinned to `Asia/Taipei` and the default zone `Asia/Taipei` (`src/testing/pin-time-zone.ts`, `setupFiles` in
   `angular.json`, so the machine's `TZ` does not matter); a test that needs another device calls
   `overrideDeviceTimeZone('Asia/Tokyo')`, and `setDefaultTimeZone` changes the default.

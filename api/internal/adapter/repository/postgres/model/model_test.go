@@ -89,7 +89,7 @@ func TestGroupBuyModel_Conversion(t *testing.T) {
 	// Managers are rows of group_buy_managers, written by the repository.
 }
 
-// Work item 2-1: the old numeric statuses and rounding methods map to the
+// The old numeric statuses and rounding methods map to the
 // text columns and back; unspecified is stored as draft and floor.
 func TestGroupBuyModel_StatusAndRoundingText(t *testing.T) {
 	statuses := []struct {
@@ -149,7 +149,7 @@ func TestProductModel_Conversion(t *testing.T) {
 	assert.Equal(t, "spec1", converted.Specs[0].ID)
 }
 
-// Work item 2-1: a product's exchange rate and rounding are NULL when they
+// A product's exchange rate and rounding are NULL when they
 // follow the group buy's, and the spec named "" is the default spec.
 func TestProductModel_InheritedRateAndRoundingAreNull(t *testing.T) {
 	m := FromDomainProduct(&groupbuy.Product{

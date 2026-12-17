@@ -94,7 +94,7 @@ func TestRule_OR07_MaxQuantityIsHardCapUnderConcurrency(t *testing.T) {
 // IT-10, the cap half: failed items do not hold capacity. Marking an item
 // failed frees its units for anyone, and the cap counts only the rest.
 // (Failure is terminal and frees per-person limit and money too; those
-// halves come with the manager RPCs in stage 4.)
+// halves are tested with the manager RPCs.)
 func TestRule_IT10_FailedItemsFreeCapacityAndAreTerminal_MaxQuantity(t *testing.T) {
 	sh := newShop(t)
 	sh.setCap(t, sh.s, 2)

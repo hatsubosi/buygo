@@ -36,7 +36,7 @@ import { pageSubject } from '../../core/layout/page-title';
 const QUANTITY_REASONS = ['QUANTITY_EXCEEDED', 'PER_PERSON_LIMIT', 'BELOW_LOCKED'];
 
 /**
- * /g/:id/confirm (canvas Confirm): everything from the steps before, the
+ * /g/:id/confirm: everything from the steps before, the
  * estimated amounts and the payment timing, then 送出訂單 (SaveMyOrder,
  * the only call of the three steps). A failure stays here with the reason
  * and keeps every input; a quantity error names the spec and offers

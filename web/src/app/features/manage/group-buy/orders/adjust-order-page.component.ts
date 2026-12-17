@@ -84,7 +84,7 @@ import { RecordPaymentDialogComponent, type RecordPaymentData } from './record-p
 const LOOKUP_PAGE = 100;
 
 /**
- * /manage/g/:id/orders/:orderId and /orders/new (canvas `AdjustOrder`):
+ * /manage/g/:id/orders/:orderId and /orders/new:
  * the manager's view of one member's order. Ordered items stay as they are
  * (only 標為失敗); unordered pieces, the contact and new products are saved
  * together with AdjustOrder; the pickup, adjustments and payments save on

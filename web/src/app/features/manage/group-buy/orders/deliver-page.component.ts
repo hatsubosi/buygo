@@ -63,7 +63,7 @@ interface Delivered {
 }
 
 /**
- * /manage/g/:id/orders/:orderId/deliver (canvas `Deliver`, `DeliverOverseas`):
+ * /manage/g/:id/orders/:orderId/deliver:
  * hand one person their items. Items in Taiwan start ticked; 海外交付 lets
  * the manager tick items that are still overseas too. After a delivery the page
  * says so and offers the next person with something to give, or the list.

@@ -26,7 +26,7 @@ import { isNotFound } from '../../shared/utils/rpc-error';
 type Init<S extends DescMessage> = MessageInitShape<S>;
 
 /**
- * Group-buy management data for the stage 4 screens (frontend.md「資料層」):
+ * Group-buy management data for the group-buy management screens (frontend.md「資料層」):
  * read-only signals for the frame every management page shares, plus one
  * thin wrapper per manager RPC. Pages hold the answers they read.
  */
@@ -106,7 +106,7 @@ export class ManagerService {
     this.unread.set('');
   }
 
-  // --- Arrival progress (4-9): A-7, A-18. ---
+  // --- Arrival progress: A-7, A-18. ---
 
   getSpecSummary(groupBuyId: string) {
     return this.client.getSpecSummary({ groupBuyId });
@@ -124,7 +124,7 @@ export class ManagerService {
     return this.client.failSpecItems(req);
   }
 
-  // --- Orders (4-10, 4-11): A-8, A-8b. ---
+  // --- Orders: A-8, A-8b. ---
 
   listGroupBuyOrders(req: Init<typeof ListGroupBuyOrdersRequestSchema>) {
     return this.client.listGroupBuyOrders(req);
@@ -162,7 +162,7 @@ export class ManagerService {
     return this.client.deleteOrderAdjustment({ adjustmentId });
   }
 
-  // --- Payments (4-10): A-6. ---
+  // --- Payments: A-6. ---
 
   addOrderPayment(req: Init<typeof AddOrderPaymentRequestSchema>) {
     return this.client.addOrderPayment(req);
@@ -177,7 +177,7 @@ export class ManagerService {
     return this.client.rejectPayment({ paymentId, reason });
   }
 
-  // --- Costs, re-pricing and profit (4-12): A-9, A-10, A-11. ---
+  // --- Costs, re-pricing and profit: A-9, A-10, A-11. ---
 
   /** Every cost of the group buy, read page by page (PG-01). */
   async listCosts(groupBuyId: string): Promise<{ costs: Cost[] }> {

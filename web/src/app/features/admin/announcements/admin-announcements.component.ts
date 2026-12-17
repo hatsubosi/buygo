@@ -44,7 +44,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 /**
- * /admin/announcements (board `AdminAnnouncements`): every announcement in the
+ * /admin/announcements: every announcement in the
  * server's order, with 新增 and 編輯 in one form (a side panel on desktop, a
  * bottom sheet on phones) and 刪除 behind a confirm dialog. The status words
  * are worked out here from the times and the clock.

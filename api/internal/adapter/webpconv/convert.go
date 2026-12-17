@@ -22,7 +22,7 @@ const (
 	// maxLongEdge is the same in the browser (shrink-image.ts).
 	maxLongEdge = 1600
 	// quality was picked by looking at photos and at packaging with small
-	// print (7-6e).
+	// print.
 	quality = 85
 	// maxKept is the largest finished WebP stored without compressing it
 	// again.

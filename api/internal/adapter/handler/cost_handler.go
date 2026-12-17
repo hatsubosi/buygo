@@ -12,7 +12,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-// Costs and their sharing (4-6, A-9). IDs are lowercased before they reach
+// Costs and their sharing (A-9). IDs are lowercased before they reach
 // the service.
 
 var costKinds = map[v1.CostKind]groupbuy.CostKind{

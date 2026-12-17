@@ -65,7 +65,7 @@ function savedMode(mode: PricingMode | undefined): PricingMode {
 }
 
 /**
- * /manage/g/:id/costs (canvases `Costs`, `Reprice`): pricing and rates,
+ * /manage/g/:id/costs: pricing and rates,
  * costs and how they are shared, the confirmed and estimated share tables,
  * re-pricing (a dialog) and the profit estimate. Confirmed shares are read
  * only from ListCosts; estimates only from PreviewCostShare.

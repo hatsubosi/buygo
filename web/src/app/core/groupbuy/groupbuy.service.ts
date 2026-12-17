@@ -77,9 +77,8 @@ export type ReopenDeadline = { newDeadline: Date } | { clearDeadline: true } | u
 
 /**
  * Group buy data for the screens: read-only signals plus methods. Each page
- * brings its wrappers with it (the old ones went with their RPCs in 2-3 and
- * 2-8): the manager's list (2-10), the settings page (2-11) and the
- * products page (2-12).
+ * brings its wrappers with it: the manager's list, the settings page and the
+ * products page.
  */
 @Injectable({ providedIn: 'root' })
 export class GroupBuyService {
@@ -140,7 +139,7 @@ export class GroupBuyService {
     return { groupBuys: res.groupBuys, total: res.pageInfo?.total ?? res.groupBuys.length };
   }
 
-  // --- One group buy (2-11 settings page); the page holds the answers. ---
+  // --- One group buy (settings page); the page holds the answers. ---
 
   getGroupBuy(id: string): Promise<GetGroupBuyResponse> {
     return this.client.getGroupBuy({ id });
@@ -237,7 +236,7 @@ export class GroupBuyService {
     await this.client.deleteSpecTemplate({ id });
   }
 
-  // --- Products (2-12) ---
+  // --- Products ---
 
   async addProduct(groupBuyId: string, product: ProductInput): Promise<Product> {
     return required((await this.client.addProduct({ groupBuyId, product })).product);
@@ -259,7 +258,7 @@ export class GroupBuyService {
     });
   }
 
-  // --- The member's own order (3-8). Amounts, payment status, the
+  // --- The member's own order. Amounts, payment status, the
   // difference and what may be changed all come from the server's Order;
   // nothing here computes them. ---
 

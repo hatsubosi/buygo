@@ -54,9 +54,7 @@ interface InviteRow {
 }
 
 /**
- * 創建者與管理員 on the settings page of a group buy or an event (canvas
- * `Settings`, `EventSettings`, `FavoriteManagers`, `NewGroupFavorites` lower
- * half); give it exactly one of `groupBuy` and `event`. Adding and removing managers, invites and
+ * 創建者與管理員 on the settings page of a group buy or an event; give it exactly one of `groupBuy` and `event`. Adding and removing managers, invites and
  * transfer are the creator's (GB-09); a manager may only leave (FM-04). The
  * star is shown only to the real creator, not to a sysadmin standing in.
  */

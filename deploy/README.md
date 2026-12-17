@@ -176,7 +176,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
 - **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
 - **記憶體**：約 100 到 250 MB。
-- **隱私權政策**：`/privacy` 寫的是圖片放在 Cloudflare，自己存圖片時要改這一句（`web/src/app/features/legal/privacy-page.component.html`）。
+- **隱私權政策**：`/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入；自己存圖片、或只開其中幾種登入時，要改那幾句（`web/src/app/features/legal/privacy-page.component.html`）。
 
 換主機或主機全毀時，照〈[備份與還原](#備份與還原)〉做，部署完再把圖片複製回來，已經在的不會動，中斷了可以再跑一次：
 
@@ -219,7 +219,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 ### 設定
 
 範本是 `.env.production.example`，放在主機的 `/opt/buygo/deploy/.env`，權限 `600`。各變數的意思以 A-13 的表為準
-（`docs/wayfinder/impl/algorithms.md`）。
+（`docs/algorithms.md`）。
 
 | 變數 | 用途 |
 |---|---|
@@ -266,7 +266,7 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
   要加 `--authfile ~/.config/containers/auth.json`，登入才會留到重開機之後。
 - 部署由 GitHub 的 Actions → Deploy → Run workflow 執行，填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
   對同一個提交跑完端對端流程，然後把單元檔與腳本複製到主機，執行 `deploy.sh <雜湊>`。
-- 把自己升成系統管理員（`admin promote` 的用法見 `api/README.md`）：`podman exec buygo-api admin promote <使用者 ID>`。
+- 把自己升成系統管理員：`podman exec buygo-api admin promote <使用者 ID>`。
 - 備份用 `deploy` 的 crontab，時間是主機的時區：
 
   ```

@@ -7,7 +7,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 )
 
-// Event is a row of events, in the shape of docs/wayfinder/impl/schema.sql.
+// Event is a row of events, in the shape of docs/schema.sql.
 type Event struct {
 	ID                         string `gorm:"primaryKey"`
 	CreatorID                  string

@@ -22,10 +22,10 @@ import { toEventRow } from './event-row';
 import { toGroupBuyRow } from './group-buy-row';
 
 /**
- * /manage (board `ManagerHome`): the group buys I manage, with what is waiting
- * on each. Only the fields ManagerGroupBuy has; the board's 到貨進度 column is
- * not built (the contract has no per-status counts). Then the events
- * (ManagerEvent, 5-9); the board's 名額 column is not built either.
+ * /manage: the group buys I manage, with what is waiting
+ * on each. Only the fields ManagerGroupBuy has; there is no 到貨進度 column
+ * (the contract has no per-status counts). Then the events
+ * (ManagerEvent); there is no 名額 column either.
  */
 @Component({
   selector: 'app-manage-home',

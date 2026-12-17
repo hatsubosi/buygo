@@ -86,7 +86,7 @@ h2 {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A computer's wider card (ShopDesktop): bigger picture, specs beside it in three columns. */
+/* A computer's wider card: bigger picture, specs beside it in three columns. */
 @container (min-width: 600px) {
   .specs {
     grid-column: 2;
