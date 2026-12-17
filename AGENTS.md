@@ -4,9 +4,7 @@
 > `CLAUDE.md` is a symlink to this file — edit `AGENTS.md`.
 
 Group-buying & event-registration platform, one monorepo. New here: [README.md](README.md),
-then [docs/architecture.md](docs/architecture.md). Planning records (next work item:
-`docs/wayfinder/impl/progress.md`) are in `docs/wayfinder/` until they move to a private
-repository; nothing else outside that folder may point to it.
+then [docs/architecture.md](docs/architecture.md).
 
 ## Folder map
 

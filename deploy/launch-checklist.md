@@ -44,7 +44,7 @@
 
 目前專案沒有 remote。所有工作都在分支 `feat/stage-7-launch`，`main` 是它的祖先，所以 `main` 可以直接快轉過去，不需要 PR。只有已 commit 的內容會上去；未追蹤的 `.claude/launch.json` 不會進 repo，也不要加進去。先執行 `/usr/bin/git status --short`，除了它之外要沒有其他輸出；有的話先請 agent 提交，不然切換分支會失敗。
 
-- [ ] **建立空的公開 GitHub 儲存庫。** Visibility 選 Public（專案以 AGPL-3.0 開源），名稱用 `buygo`：網站上的「原始碼」連結指到 `https://github.com/hatsubosi/buygo`（`web/src/app/core/layout/site-links.ts` 的 `SOURCE_URL`），名稱不同就要先改那裡。 擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。
+- [ ] **確認公開的 GitHub 儲存庫。** `hatsubosi/buygo` 在 2026-12-06 已經建好，是空的，看一眼「確認」那一項就好；要重建才照下面做。 Visibility 選 Public（專案以 AGPL-3.0 開源），名稱用 `buygo`：網站上的「原始碼」連結指到 `https://github.com/hatsubosi/buygo`（`web/src/app/core/layout/site-links.ts` 的 `SOURCE_URL`），名稱不同就要先改那裡。擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。
   - 去哪裡：GitHub 右上角 + → New repository，Owner 選 `hatsubosi`。
   - 確認：網址是 `https://github.com/hatsubosi/buygo`，頁面是空的儲存庫，名稱旁邊寫著 Public。
 
