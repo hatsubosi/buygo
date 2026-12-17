@@ -7,7 +7,7 @@ import "github.com/shopspring/decimal"
 // method to a multiple of 10^digit. Everything is decimal; nothing passes
 // through floating point. An unspecified method rounds down.
 func ConvertPrice(original, rate decimal.Decimal, rounding RoundingConfig) int64 {
-	unit := decimal.New(1, int32(rounding.Digit))
+	unit := decimal.New(1, int32(rounding.Digit)) // #nosec G115 -- 0 to 4, checked when it is set.
 	q := original.Mul(rate).Div(unit)
 	var n decimal.Decimal
 	switch rounding.Method {

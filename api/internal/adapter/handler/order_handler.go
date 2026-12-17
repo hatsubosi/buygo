@@ -108,7 +108,7 @@ func toProtoOrder(v *service.OrderView) *v1.Order {
 		CanEditItems:         v.CanEditItems,
 		CanCancel:            v.CanCancel,
 		NeedsPickupChoice:    v.NeedsPickupChoice,
-		PaymentTiming:        v1.PaymentTiming(v.GroupBuy.PaymentTiming),
+		PaymentTiming:        v1.PaymentTiming(safeIntToInt32(v.GroupBuy.PaymentTiming)),
 		PaymentTimingChanged: v.PaymentTimingChanged,
 		PickupNote:           v.PickupNote,
 		GroupBuyStatus:       toProtoLifecycleStatus(v.GroupBuyStatus),
@@ -118,7 +118,7 @@ func toProtoOrder(v *service.OrderView) *v1.Order {
 	}
 	if o.PickupType != groupbuy.PickupTypeUnspecified {
 		out.Pickup = &v1.Pickup{
-			Type: v1.PickupType(o.PickupType), RecipientName: o.RecipientName, RecipientPhone: o.RecipientPhone,
+			Type: v1.PickupType(safeIntToInt32(o.PickupType)), RecipientName: o.RecipientName, RecipientPhone: o.RecipientPhone,
 			Address: o.Address, StoreBrand: o.StoreBrand, StoreName: o.StoreName,
 		}
 	}
@@ -153,7 +153,7 @@ func toProtoOrder(v *service.OrderView) *v1.Order {
 func toProtoPaymentSummary(s payment.Summary) *v1.PaymentSummary {
 	return &v1.PaymentSummary{
 		Payable: s.Payable, ConfirmedAmount: s.Confirmed, PendingAmount: s.Pending,
-		Difference: s.Difference, Status: v1.PaymentStatus(s.Status),
+		Difference: s.Difference, Status: v1.PaymentStatus(safeIntToInt32(s.Status)),
 	}
 }
 

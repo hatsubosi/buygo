@@ -108,7 +108,7 @@ func (h *AuthHTTPHandler) devLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, interceptor.SessionCookie(plaintext, sessionCookieMaxAge, h.cfg.SecureCookie))
-	http.Redirect(w, r, h.cfg.SiteOrigin+safeRedirect(q.Get("redirect")), http.StatusFound)
+	http.Redirect(w, r, h.cfg.SiteOrigin+safeRedirect(q.Get("redirect")), http.StatusFound) // #nosec G710 -- safeRedirect only lets a path on our own site through.
 }
 
 func (h *AuthHTTPHandler) logout(w http.ResponseWriter, r *http.Request) {

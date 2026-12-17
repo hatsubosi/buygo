@@ -127,6 +127,7 @@ func insertEventChildren(tx *gorm.DB, ev *event.Event) error {
 		}
 	}
 	for _, d := range ev.Discounts {
+		// #nosec G115 -- arrived as an int32.
 		if err := tx.Create(&model.EventDiscount{ID: d.ID, EventID: ev.ID, MinDistinctItems: int32(d.MinDistinctItems),
 			DiscountAmount: d.DiscountAmount}).Error; err != nil {
 			return err
@@ -323,6 +324,7 @@ func (r *EventRepository) Update(ctx context.Context, id string, change func(cur
 			return err
 		}
 		for _, d := range next.Discounts {
+			// #nosec G115 -- arrived as an int32.
 			if err := tx.Create(&model.EventDiscount{ID: d.ID, EventID: id, MinDistinctItems: int32(d.MinDistinctItems),
 				DiscountAmount: d.DiscountAmount}).Error; err != nil {
 				return err

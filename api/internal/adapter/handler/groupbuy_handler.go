@@ -241,7 +241,7 @@ func (h *GroupBuyHandler) BatchAddProducts(ctx context.Context, req *connect.Req
 	}
 	for _, e := range res.Errors {
 		out.Errors = append(out.Errors, &v1.BatchItemError{
-			ProductIndex: int32(e.ProductIndex), SpecIndex: int32(e.SpecIndex), Field: e.Field, Message: e.Message,
+			ProductIndex: safeIntToInt32(e.ProductIndex), SpecIndex: safeIntToInt32(e.SpecIndex), Field: e.Field, Message: e.Message,
 		})
 	}
 	return connect.NewResponse(out), nil

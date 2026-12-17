@@ -237,7 +237,7 @@ func (h *UserHandler) ListUsers(ctx context.Context, req *connect.Request[v1.Lis
 	for _, u := range users {
 		out = append(out, toProtoAdminUser(u))
 	}
-	return connect.NewResponse(&v1.ListUsersResponse{Users: out, PageInfo: &v1.PageInfo{Total: int32(total)}}), nil
+	return connect.NewResponse(&v1.ListUsersResponse{Users: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
 
 func (h *UserHandler) UpdateUserRole(ctx context.Context, req *connect.Request[v1.UpdateUserRoleRequest]) (*connect.Response[v1.UpdateUserRoleResponse], error) {
@@ -274,9 +274,9 @@ func toProtoAdminUser(a *user.AdminUser) *v1.AdminUser {
 		Email:            u.Email,
 		Role:             toProtoUserRole(u.Role),
 		CreatedAt:        timestamppb.New(u.CreatedAt),
-		GroupBuysCreated: int32(a.GroupBuysCreated),
-		EventsCreated:    int32(a.EventsCreated),
-		ManagedCount:     int32(a.ManagedCount),
+		GroupBuysCreated: safeIntToInt32(a.GroupBuysCreated),
+		EventsCreated:    safeIntToInt32(a.EventsCreated),
+		ManagedCount:     safeIntToInt32(a.ManagedCount),
 	}
 	if u.SuspendedAt != nil {
 		out.SuspendedAt = timestamppb.New(*u.SuspendedAt)
@@ -475,7 +475,7 @@ func (h *UserHandler) GetMyDeletionBlockers(ctx context.Context, _ *connect.Requ
 	out := make([]*v1.DeletionBlocker, 0, len(blockers))
 	for _, b := range blockers {
 		out = append(out, &v1.DeletionBlocker{
-			Kind: v1.DeletionBlockerKind(b.Kind), GroupBuyId: b.GroupBuyID, EventId: b.EventID, Title: b.Title,
+			Kind: v1.DeletionBlockerKind(safeIntToInt32(b.Kind)), GroupBuyId: b.GroupBuyID, EventId: b.EventID, Title: b.Title,
 		})
 	}
 	return connect.NewResponse(&v1.GetMyDeletionBlockersResponse{Blockers: out}), nil

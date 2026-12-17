@@ -21,7 +21,7 @@ const SessionCookieName = "buygo_session"
 // fixes: HttpOnly, SameSite=Lax, Path=/, and Secure outside development.
 // A maxAge < 0 deletes the cookie.
 func SessionCookie(value string, maxAge int, secure bool) *http.Cookie {
-	return &http.Cookie{
+	return &http.Cookie{ // #nosec G124 -- Secure is off only in development, over plain http.
 		Name:     SessionCookieName,
 		Value:    value,
 		Path:     "/",

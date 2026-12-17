@@ -193,6 +193,7 @@ func container(width, height int, alpha bool, profile []byte, chunks []chunk) []
 	if alpha {
 		head[0] |= flagAlpha
 	}
+	// #nosec G115 -- the three low bytes are what is wanted.
 	put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v), byte(v>>8), byte(v>>16) }
 	put24(head[4:], width-1)
 	put24(head[7:], height-1)
@@ -209,13 +210,13 @@ func riff(chunks []chunk) []byte {
 	out := []byte("RIFF\x00\x00\x00\x00WEBP")
 	for _, c := range chunks {
 		out = append(out, c.id...)
-		out = binary.LittleEndian.AppendUint32(out, uint32(len(c.data)))
+		out = binary.LittleEndian.AppendUint32(out, uint32(len(c.data))) // #nosec G115 -- at most a few MiB.
 		out = append(out, c.data...)
 		if len(c.data)%2 == 1 {
 			out = append(out, 0)
 		}
 	}
-	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8))
+	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8)) // #nosec G115 -- at most a few MiB.
 	return out
 }
 

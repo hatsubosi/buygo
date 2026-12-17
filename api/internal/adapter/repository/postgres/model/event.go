@@ -175,6 +175,7 @@ func FromDomainEventItem(it *event.Item) *EventItem {
 	return &EventItem{
 		ID: it.ID, EventID: it.EventID, Name: it.Name, Price: it.Price, StartTime: it.StartTime, EndTime: it.EndTime,
 		MinParticipants: int32Ptr(it.MinParticipants), MaxParticipants: int32Ptr(it.MaxParticipants),
+		// #nosec G115 -- a position in the list of items.
 		AllowMultiple: it.AllowMultiple, SortOrder: int32(it.SortOrder),
 	}
 }
@@ -191,6 +192,7 @@ func int32Ptr(v *int) *int32 {
 	if v == nil {
 		return nil
 	}
+	// #nosec G115 -- arrived as an int32.
 	n := int32(*v)
 	return &n
 }

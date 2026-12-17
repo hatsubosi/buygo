@@ -10,7 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func safeIntToInt32(n int) int32 {
+func safeIntToInt32[T ~int](n T) int32 {
 	if n > math.MaxInt32 {
 		return math.MaxInt32
 	}

@@ -70,9 +70,9 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 	options := make([]*v1.PickupOption, 0, len(gb.PickupOptions))
 	for _, o := range gb.PickupOptions {
 		options = append(options, &v1.PickupOption{
-			Type:        v1.PickupType(o.Type),
+			Type:        v1.PickupType(safeIntToInt32(o.Type)),
 			Fee:         o.Fee,
-			InfoMode:    v1.PickupInfoMode(o.InfoMode),
+			InfoMode:    v1.PickupInfoMode(safeIntToInt32(o.InfoMode)),
 			ExternalUrl: o.ExternalURL,
 			Note:        o.Note,
 		})
@@ -88,11 +88,11 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 			ExchangeRate:        gb.ExchangeRate.String(),
 			ActualExchangeRate:  decimalString(gb.ActualExchangeRate),
 			Rounding:            toProtoRounding(gb.Rounding),
-			PricingMode:         v1.PricingMode(gb.PricingMode),
+			PricingMode:         v1.PricingMode(safeIntToInt32(gb.PricingMode)),
 			NoticeText:          gb.NoticeText,
 			ExpectedArrivalText: gb.ExpectedArrivalText,
-			PickupTiming:        v1.PickupTiming(gb.PickupTiming),
-			PaymentTiming:       v1.PaymentTiming(gb.PaymentTiming),
+			PickupTiming:        v1.PickupTiming(safeIntToInt32(gb.PickupTiming)),
+			PaymentTiming:       v1.PaymentTiming(safeIntToInt32(gb.PaymentTiming)),
 			Payment: &v1.PaymentSettings{
 				CashEnabled:          gb.CashEnabled,
 				TransferEnabled:      gb.TransferEnabled,

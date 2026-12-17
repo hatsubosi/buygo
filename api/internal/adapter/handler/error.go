@@ -22,7 +22,7 @@ func mapError(err error) error {
 			Reason:      detail.Reason,
 			SpecId:      detail.SpecID,
 			EventItemId: detail.EventItemID,
-			Remaining:   int32(detail.Remaining),
+			Remaining:   safeIntToInt32(detail.Remaining),
 		}); derr == nil {
 			cerr.AddDetail(d)
 		}

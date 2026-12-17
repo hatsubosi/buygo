@@ -98,7 +98,7 @@ func (h *OAuthHTTPHandler) start(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	http.Redirect(w, r, authURL, http.StatusFound)
+	http.Redirect(w, r, authURL, http.StatusFound) // #nosec G710 -- the provider's own address; the visitor's redirect stays in the signed cookie.
 }
 
 func (h *OAuthHTTPHandler) link(w http.ResponseWriter, r *http.Request) {

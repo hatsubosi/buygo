@@ -88,7 +88,7 @@ func sign(key []byte, payload string) []byte {
 // FlowCookie builds the buygo_oauth cookie: HttpOnly, SameSite=Lax,
 // Path=/auth, 10 minutes. A maxAge < 0 deletes it.
 func FlowCookie(value string, maxAge int, secure bool) *http.Cookie {
-	return &http.Cookie{
+	return &http.Cookie{ // #nosec G124 -- Secure is off only in development, over plain http.
 		Name:     FlowCookieName,
 		Value:    value,
 		Path:     "/auth",

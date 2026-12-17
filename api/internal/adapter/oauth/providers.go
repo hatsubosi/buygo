@@ -9,17 +9,17 @@ import (
 // Official endpoints. They are constants, not settings: tests replace the
 // Endpoints field instead (stage-1.md 1-5).
 var (
-	DiscordEndpoints = Endpoints{
+	DiscordEndpoints = Endpoints{ // #nosec G101 -- public addresses, not credentials.
 		Auth:     "https://discord.com/oauth2/authorize",
 		Token:    "https://discord.com/api/oauth2/token",
 		UserInfo: "https://discord.com/api/users/@me",
 	}
-	LineEndpoints = Endpoints{
+	LineEndpoints = Endpoints{ // #nosec G101 -- public addresses, not credentials.
 		Auth:     "https://access.line.me/oauth2/v2.1/authorize",
 		Token:    "https://api.line.me/oauth2/v2.1/token",
 		UserInfo: "https://api.line.me/oauth2/v2.1/verify",
 	}
-	GoogleEndpoints = Endpoints{
+	GoogleEndpoints = Endpoints{ // #nosec G101 -- public addresses, not credentials.
 		Auth:     "https://accounts.google.com/o/oauth2/v2/auth",
 		Token:    "https://oauth2.googleapis.com/token",
 		UserInfo: "https://openidconnect.googleapis.com/v1/userinfo",

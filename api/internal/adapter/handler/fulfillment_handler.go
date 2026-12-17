@@ -44,8 +44,8 @@ func (h *GroupBuyHandler) GetSpecSummary(ctx context.Context, req *connect.Reque
 		return nil, mapError(err)
 	}
 	resp := &v1.GetSpecSummaryResponse{
-		BuyerCount:          int32(sum.BuyerCount),
-		PendingPaymentCount: int32(sum.PendingPaymentCount),
+		BuyerCount:          safeIntToInt32(sum.BuyerCount),
+		PendingPaymentCount: safeIntToInt32(sum.PendingPaymentCount),
 		Rows:                make([]*v1.SpecSummaryRow, 0, len(sum.Rows)),
 	}
 	for _, r := range sum.Rows {
@@ -55,16 +55,16 @@ func (h *GroupBuyHandler) GetSpecSummary(ctx context.Context, req *connect.Reque
 			SpecId:           r.SpecID,
 			SpecName:         r.SpecName,
 			IsDefault:        r.IsDefault,
-			ProductSortOrder: int32(r.ProductSortOrder),
-			SpecSortOrder:    int32(r.SpecSortOrder),
+			ProductSortOrder: safeIntToInt32(r.ProductSortOrder),
+			SpecSortOrder:    safeIntToInt32(r.SpecSortOrder),
 		}
 		if r.MaxQuantity != nil {
-			n := int32(*r.MaxQuantity)
+			n := safeIntToInt32(*r.MaxQuantity)
 			row.MaxQuantity = &n
 		}
 		for _, st := range summaryStatusOrder {
 			if q := r.Quantities[st]; q > 0 {
-				row.Quantities = append(row.Quantities, &v1.StatusQuantity{Status: toProtoOrderItemStatus(st), Quantity: int32(q)})
+				row.Quantities = append(row.Quantities, &v1.StatusQuantity{Status: toProtoOrderItemStatus(st), Quantity: safeIntToInt32(q)})
 			}
 		}
 		resp.Rows = append(resp.Rows, row)
@@ -121,11 +121,11 @@ func toProtoAllocations(as []*groupbuy.Allocation) []*v1.Allocation {
 			SpecId:       a.SpecID,
 			OrderId:      a.OrderID,
 			User:         toProtoUserRef(a.User),
-			Quantity:     int32(a.Quantity),
+			Quantity:     safeIntToInt32(a.Quantity),
 			Split:        a.Split,
-			LeftBehind:   int32(a.LeftBehind),
+			LeftBehind:   safeIntToInt32(a.LeftBehind),
 			OrderedAt:    timestamppb.New(a.OrderedAt),
-			ItemQuantity: int32(a.ItemQuantity),
+			ItemQuantity: safeIntToInt32(a.ItemQuantity),
 		})
 	}
 	return out
@@ -183,7 +183,7 @@ func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.R
 	}
 	counts := make(map[int32]int32, len(got.FilterCounts))
 	for f, n := range got.FilterCounts {
-		counts[int32(f)] = safeIntToInt32(n)
+		counts[safeIntToInt32(f)] = safeIntToInt32(n)
 	}
 	return connect.NewResponse(&v1.ListGroupBuyOrdersResponse{
 		Orders: orders, PageInfo: &v1.PageInfo{Total: safeIntToInt32(got.Total)}, FilterCounts: counts,
