@@ -1,5 +1,5 @@
-# One container only: the daily upload count and the rate limiter live in its
-# memory (A-16b).
+# One instance. More would work, but the daily upload count and the rate limiter
+# live in each one's memory: README.md, API 開多份.
 [Unit]
 Description=BuyGo API
 Requires=buygo-db.service

@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
 )
 
@@ -13,47 +16,6 @@ var t0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 func okHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
-}
-
-func TestIPLimiter_EvictsSourcesIdleMoreThan10Minutes(t *testing.T) {
-	clk := clock.New(t0)
-	l := newIPLimiter(1, 1, clk.Now)
-	l.getLimiter("1.1.1.1")
-	if l.size() != 1 {
-		t.Fatalf("size = %d, want 1", l.size())
-	}
-
-	clk.Advance(idleTimeout + time.Nanosecond)
-	l.getLimiter("2.2.2.2") // access triggers the sweep
-	if l.size() != 1 {
-		t.Fatalf("size after >10min idle = %d, want 1 (1.1.1.1 evicted)", l.size())
-	}
-	if _, ok := l.limiters["1.1.1.1"]; ok {
-		t.Fatal("1.1.1.1 still in table after >10 minutes idle")
-	}
-}
-
-func TestIPLimiter_KeepsSourceIdleExactly10Minutes(t *testing.T) {
-	clk := clock.New(t0)
-	l := newIPLimiter(1, 1, clk.Now)
-	l.getLimiter("1.1.1.1")
-
-	clk.Advance(idleTimeout)
-	l.getLimiter("2.2.2.2")
-	if _, ok := l.limiters["1.1.1.1"]; !ok {
-		t.Fatal("1.1.1.1 evicted at exactly 10 minutes idle; must be kept")
-	}
-	if l.size() != 2 {
-		t.Fatalf("size = %d, want 2", l.size())
-	}
-
-	// Seeing it again resets its idle time.
-	l.getLimiter("1.1.1.1")
-	clk.Advance(sweepInterval)
-	l.getLimiter("2.2.2.2")
-	if _, ok := l.limiters["1.1.1.1"]; !ok {
-		t.Fatal("recently seen 1.1.1.1 was evicted")
-	}
 }
 
 func TestClientIP(t *testing.T) {
@@ -91,7 +53,7 @@ func TestClientIP(t *testing.T) {
 
 func TestRateLimiter_KeysOnRightmostXFFWhenTrusted(t *testing.T) {
 	clk := clock.New(t0)
-	h := newRateLimiter(0.001, 1, true, clk.Now)(okHandler())
+	h := rateLimit(memory.NewRateLimiter(0.001, 1, clk.Now), true)(okHandler())
 	do := func(xff string) int {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.RemoteAddr = "10.0.0.1:1"
@@ -115,7 +77,7 @@ func TestRateLimiter_KeysOnRightmostXFFWhenTrusted(t *testing.T) {
 
 func TestRateLimiter_IgnoresXFFWhenNotTrusted(t *testing.T) {
 	clk := clock.New(t0)
-	h := newRateLimiter(0.001, 1, false, clk.Now)(okHandler())
+	h := rateLimit(memory.NewRateLimiter(0.001, 1, clk.Now), false)(okHandler())
 	do := func(xff string) int {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.RemoteAddr = "10.0.0.1:1"
@@ -129,5 +91,53 @@ func TestRateLimiter_IgnoresXFFWhenNotTrusted(t *testing.T) {
 	}
 	if c := do("2.2.2.2"); c != http.StatusTooManyRequests {
 		t.Fatalf("spoofed header gave a fresh bucket: %d", c)
+	}
+}
+
+type limiterFunc func(ctx context.Context, key string) (bool, error)
+
+func (f limiterFunc) Allow(ctx context.Context, key string) (bool, error) { return f(ctx, key) }
+
+// A limiter kept outside the process can stop answering; the site then goes
+// on without one.
+func TestRateLimiter_LetsRequestsThroughWhenItCannotAnswer(t *testing.T) {
+	h := rateLimit(limiterFunc(func(context.Context, string) (bool, error) {
+		return false, errors.New("connection refused")
+	}), false)(okHandler())
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusNoContent)
+	}
+}
+
+// Two API instances: with a limiter each, a client gets the limit twice;
+// with one they share, once.
+func TestRateLimiter_AcrossInstances(t *testing.T) {
+	clk := clock.New(t0)
+	own := func() limiter { return memory.NewRateLimiter(0.001, 1, clk.Now) }
+	shared := own()
+	tests := []struct {
+		name   string
+		a, b   limiter
+		passed int
+	}{
+		{"one each", own(), own(), 2},
+		{"shared", shared, shared, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			passed := 0
+			for _, l := range []limiter{tt.a, tt.b, tt.a, tt.b} {
+				w := httptest.NewRecorder()
+				rateLimit(l, false)(okHandler()).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+				if w.Code == http.StatusNoContent {
+					passed++
+				}
+			}
+			if passed != tt.passed {
+				t.Fatalf("passed = %d, want %d", passed, tt.passed)
+			}
+		})
 	}
 }

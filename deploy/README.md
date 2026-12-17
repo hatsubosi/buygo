@@ -126,7 +126,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
   標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
 - 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證），`http://` 會轉到 `https://`。
-- `api` **只能跑一個容器**：每日上傳次數與流量限制器都放在它的記憶體裡（A-16b）。
+- `api` 只跑一份；要開多份見〈[API 開多份](#api-開多份)〉。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
   `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。
 
@@ -151,6 +151,21 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 **測試機**用同一套做法，但要有自己的網域、儲存桶與金鑰，不要和正式環境共用。登入只申請一、兩家也可以：另外幾家的 `.env` 留空就不啟用，
 上線檢查加上 `LOGINS=google` 這樣的清單；清單第 6 節的「沒有輸出」會改成只印出留空的那幾個，第 9 節的 `/auth/providers` 只列出有啟用的。只想用假登入試功能的話，用本機的 compose 就好；正式的腳本不允許假登入，
 而 compose 那一組不可以開到公開網路：任何人都能用假登入變成系統管理員。
+
+### API 開多份
+
+程式可以同時跑多份，接同一個資料庫：登入狀態、權限、訂單與名額都以資料庫為準，不需要把同一個人固定到同一份。
+這裡的單元檔與 `deploy.sh` 只跑一份；要開多份得自己安排（例如多台主機或 Kubernetes），並注意：
+
+- **設定要一樣**，尤其是 `BUYGO_COOKIE_KEY`：登入從一份開始、在另一份完成時要用它驗證。
+- **遷移先跑一次**（`migrate up`），再換上新版；伺服器自己不會跑遷移。
+- **兩個上限會變鬆**：每日上傳次數（每人 100 次）與流量限制（每個位址預設每秒 100 次，`RATE_LIMIT_RPS`、`RATE_LIMIT_BURST`）記在各自的記憶體裡，
+  開 N 份時最多變成 N 倍，重新啟動就歸零。要嚴格共用時，照 `api/internal/adapter/memory` 的方法用資料庫或 Redis 寫一份，在 `api/cmd/server/main.go` 換掉。
+- **每天的清除工作**（過期的登入與邀請、封存 90 天的個人資料）每份都會跑，同時跑也沒關係。
+- **前面的代理**要把請求分給每一份（Caddy 是在 `site.conf` 的 `reverse_proxy` 列出全部），而且仍然只能有一層把訪客位址放進 `X-Forwarded-For`。
+- **資料庫的連線數**要夠所有份一起用。
+
+2026-12-17 在本機開兩份、由 Caddy 輪流分配，端對端流程全部通過。
 
 ### 本機與正式環境要一起改的地方
 

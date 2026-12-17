@@ -20,6 +20,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"
 	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
+	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
@@ -139,7 +140,8 @@ func main() {
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, service.WithImageStore(imageStore))
 	eventSvc := service.NewEventService(eventRepo, time.Now, service.WithEventImageStore(imageStore), service.WithDefaultTimeZone(defaultTimeZone))
-	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo, time.Now)
+	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo,
+		memory.NewWindowCounter(service.MaxUploadsPerDay, service.UploadWindow), time.Now)
 
 	// 6. Handlers
 	userHandler := handler.NewUserHandler(userSvc,
@@ -205,6 +207,7 @@ func main() {
 
 	// 10. Expired sessions and invites, and the personal data of what was
 	// archived 90 days ago, are purged at startup and then every 24 hours.
+	// Every API instance does it; several at the same time is fine.
 	purgeCtx, stopPurge := context.WithCancel(context.Background())
 	purgeDone := make(chan struct{})
 	go func() {
@@ -235,7 +238,8 @@ func main() {
 
 	// 11. Server with Graceful Shutdown. The site and the API share one
 	// origin (A-13), so there is no CORS handler.
-	rl := newRateLimiterFromEnv(os.Getenv("BUYGO_TRUSTED_PROXY") == "true")
+	rps, burst := rateLimitFromEnv()
+	rl := rateLimit(memory.NewRateLimiter(rps, burst, time.Now), os.Getenv("BUYGO_TRUSTED_PROXY") == "true")
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           h2c.NewHandler(rl(securityHeaders(mux)), &http2.Server{}),

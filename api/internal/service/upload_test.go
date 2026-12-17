@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
@@ -29,6 +30,10 @@ import (
 const testImageBase = image.PublicBase("https://img.test")
 
 var uploadT0 = time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+
+func newUploadQuota() service.UploadQuota {
+	return memory.NewWindowCounter(service.MaxUploadsPerDay, service.UploadWindow)
+}
 
 type uploadEnv struct {
 	db     *gorm.DB
@@ -51,7 +56,7 @@ func newUploadEnv(t *testing.T) *uploadEnv {
 		db:     db,
 		clk:    clk,
 		bucket: bucket,
-		up:     service.NewUploadService(bucket.Store, testImageBase, repo, clk.Now),
+		up:     service.NewUploadService(bucket.Store, testImageBase, repo, newUploadQuota(), clk.Now),
 		gbs:    service.NewGroupBuyService(repo, clk.Now, service.WithImageStore(bucket.Store)),
 		org:    org,
 		orgCtx: fixtures.AuthContext(org),
@@ -271,7 +276,7 @@ func TestCreateImageUpload_DisabledWithoutStorage(t *testing.T) {
 	org := fixtures.AuthContext(fixtures.User(t, db, "organizer", user.RoleOrganizer))
 	orgUser := fixtures.ID("organizer")
 
-	up := service.NewUploadService(nil, "", repo, time.Now)
+	up := service.NewUploadService(nil, "", repo, newUploadQuota(), time.Now)
 	_, err := up.CreateImageUpload(org, image.PurposeCover, "image/png", 10)
 	assert.ErrorIs(t, err, service.ErrFailedPrecondition)
 
@@ -357,7 +362,7 @@ func TestAttachImages_StorageRequestsAreBounded(t *testing.T) {
 func TestCreateImageUpload_FailedPresignGivesTheCountBack(t *testing.T) {
 	e := newUploadEnv(t)
 	store := &countingStore{Store: e.bucket.Store, failPresign: errors.New("signing broke")}
-	up := service.NewUploadService(store, testImageBase, postgres.NewGroupBuyRepository(e.db), e.clk.Now)
+	up := service.NewUploadService(store, testImageBase, postgres.NewGroupBuyRepository(e.db), newUploadQuota(), e.clk.Now)
 	for i := 0; i < 3; i++ {
 		_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
 		require.ErrorIs(t, err, service.ErrUnavailable)
@@ -369,4 +374,44 @@ func TestCreateImageUpload_FailedPresignGivesTheCountBack(t *testing.T) {
 	}
 	_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
 	assert.ErrorIs(t, err, service.ErrResourceExhausted)
+}
+
+// brokenQuota is a count kept outside the process that does not answer.
+type brokenQuota struct{}
+
+func (brokenQuota) Take(context.Context, string, time.Time) (bool, error) {
+	return false, errors.New("dial tcp 10.1.2.3: connection refused")
+}
+func (brokenQuota) GiveBack(context.Context, string, time.Time) error { return nil }
+
+// Without the count nobody knows whether the limit is reached: no URL.
+func TestCreateImageUpload_RefusedWhenTheCountIsUnknown(t *testing.T) {
+	e := newUploadEnv(t)
+	store := &countingStore{Store: e.bucket.Store}
+	up := service.NewUploadService(store, testImageBase, postgres.NewGroupBuyRepository(e.db), brokenQuota{}, e.clk.Now)
+	_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+	require.ErrorIs(t, err, service.ErrUnavailable)
+	assert.NotContains(t, err.Error(), "10.1.2.3", "the cause stays in the log")
+	assert.Zero(t, store.presigns)
+}
+
+// Two API instances: with a count each a person gets the limit twice, with
+// one they share, once.
+func TestRule_UP01_DailyLimitAcrossInstances(t *testing.T) {
+	e := newUploadEnv(t)
+	granted := func(a, b service.UploadQuota) int {
+		n := 0
+		for _, q := range []service.UploadQuota{a, b} {
+			up := service.NewUploadService(e.bucket.Store, testImageBase, postgres.NewGroupBuyRepository(e.db), q, e.clk.Now)
+			for range service.MaxUploadsPerDay + 1 {
+				if _, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10); err == nil {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	shared := newUploadQuota()
+	assert.Equal(t, service.MaxUploadsPerDay, granted(shared, shared))
+	assert.Equal(t, 2*service.MaxUploadsPerDay, granted(newUploadQuota(), newUploadQuota()))
 }
