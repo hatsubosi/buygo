@@ -28,7 +28,7 @@ documents are in English. Most of the rule documents under `docs/` are in Tradit
 You need Docker with Compose v2, `git` and `openssl`. Nothing else is installed on your machine.
 
 ```bash
-git clone <this repository's URL> buygo
+git clone https://github.com/hatsubosi/buygo.git
 cd buygo
 
 # 1. Create the settings file and fill in the two empty passwords with random
@@ -146,6 +146,13 @@ The shape of the system is in [docs/architecture.md](docs/architecture.md).
 | [docs/schema.sql](docs/schema.sql)                                                             | The database schema                                   | SQL, Traditional Chinese comments |
 | [GLOSSARY.md](GLOSSARY.md)                                                                     | The words used in the interface                       | Traditional Chinese               |
 | [deploy/README.md](deploy/README.md), [deploy/launch-checklist.md](deploy/launch-checklist.md) | Local stack, production, backup                       | Traditional Chinese               |
+
+## License
+
+BuyGo is licensed under the [GNU Affero General Public License v3.0](LICENSE) only. If you run a
+changed version as a site for others, section 13 of the license requires you to offer its visitors the
+source code of that version: set `SOURCE_URL` in `web/src/app/core/layout/site-links.ts`, the
+"原始碼" link on the home and login pages, to your own repository.
 
 Contributing is described in [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, read
 [SECURITY.md](SECURITY.md) first.

@@ -262,7 +262,7 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 - 使用者 `deploy` 是一般帳號，沒有 sudo。`loginctl enable-linger deploy` 讓它的 systemd 在開機時啟動。
 - `firewall.sh` 由有 sudo 的管理者執行，放在管理者自己的家目錄，**不要**從 `/opt/buygo/deploy/` 執行：那裡的檔案 `deploy` 改得了。
   一般使用者不能開 1024 以下的埠，所以 Podman 用 8080 與 8443，由防火牆轉過去；這兩個埠本身從外面連不到。
-- 映像是私有的時候，`deploy` 要先 `podman login ghcr.io`，密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
+- 映像是公開的，主機不用登入就能拉。自己改過、放在私有套件的話，`deploy` 要先 `podman login ghcr.io`，密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
   要加 `--authfile ~/.config/containers/auth.json`，登入才會留到重開機之後。
 - 部署由 GitHub 的 Actions → Deploy → Run workflow 執行，填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
   對同一個提交跑完端對端流程，然後把單元檔與腳本複製到主機，執行 `deploy.sh <雜湊>`。

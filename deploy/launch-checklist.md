@@ -3,7 +3,7 @@
 照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
 
 - 部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
-- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
+- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
 - 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是用 `ssh -i ~/buygo-deploy deploy@<主機>` 登入後執行（第 4 節建好之後才能用）。
 - 這份清單走的是經過 Cloudflare 代理的做法（建議）。不要經過 Cloudflare 的話，先看 [README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)，那裡列出哪幾項要換掉。圖片不想放 R2、要放在自己主機的話，看 [README 的「自己存圖片」](README.md#自己存圖片)，也是一張要換掉的清單。
 - 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
@@ -44,17 +44,21 @@
 
 目前專案沒有 remote。所有工作都在分支 `feat/stage-7-launch`，`main` 是它的祖先，所以 `main` 可以直接快轉過去，不需要 PR。只有已 commit 的內容會上去；未追蹤的 `.claude/launch.json` 不會進 repo，也不要加進去。先執行 `/usr/bin/git status --short`，除了它之外要沒有其他輸出；有的話先請 agent 提交，不然切換分支會失敗。
 
-- [ ] **建立空的 GitHub 儲存庫。** 擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。
+- [ ] **建立空的公開 GitHub 儲存庫。** Visibility 選 Public（專案以 AGPL-3.0 開源），名稱用 `buygo`：網站上的「原始碼」連結指到 `https://github.com/hatsubosi/buygo`（`web/src/app/core/layout/site-links.ts` 的 `SOURCE_URL`），名稱不同就要先改那裡。 擁有者必須是 `hatsubosi`，因為映像名稱是 `ghcr.io/hatsubosi/...`。若 `hatsubosi` 不是你的個人帳號，你需要有在那裡建立儲存庫的權限。不要勾選加 README 或 .gitignore。
   - 去哪裡：GitHub 右上角 + → New repository，Owner 選 `hatsubosi`。
-  - 確認：網址是 `https://github.com/hatsubosi/<repo>`，頁面是空的儲存庫。
+  - 確認：網址是 `https://github.com/hatsubosi/buygo`，頁面是空的儲存庫，名稱旁邊寫著 Public。
 
 - [ ] **本機把 `main` 快轉到功能分支，加 remote，推送 `main`。**
   - 去哪裡：你電腦上專案根目錄的終端機。
   - 指令：
     - `/usr/bin/git switch main && /usr/bin/git merge --ff-only feat/stage-7-launch`
-    - `/usr/bin/git remote add origin git@github.com:hatsubosi/<repo>.git`
+    - `/usr/bin/git remote add origin git@github.com:hatsubosi/buygo.git`
     - `/usr/bin/git push -u origin main`
   - 確認：`merge --ff-only` 沒有報錯；GitHub 的儲存庫頁顯示分支 `main` 和你的提交。
+
+- [ ] **打開私下回報漏洞的功能。** `SECURITY.md` 請人用它，沒打開的話對方找不到按鈕。
+  - 去哪裡：GitHub 儲存庫 → Settings → Security and quality 底下的 Advanced Security → Private vulnerability reporting → Enable。
+  - 確認：沒登入你帳號的瀏覽器（用另一個 GitHub 帳號登入）在儲存庫的 Advisories 頁看得到「Report a vulnerability」。
 
 - [ ] **記下要上線的完整提交雜湊。** 第 8 節要用。
   - 去哪裡：專案根目錄的終端機：`/usr/bin/git rev-parse HEAD`。
@@ -71,6 +75,10 @@
 - [ ] **確認映像已推上 GitHub Packages。**
   - 去哪裡：GitHub 的 hatsubosi → Packages。
   - 確認：`buygo-api` 與 `buygo-web` 兩個套件都存在，而且有上面記下的雜湊當 tag。
+
+- [ ] **把兩個套件改成公開。** 第一次發佈的套件一律是私有的，就算儲存庫是公開的也一樣；改成公開後主機不用登入就能拉。改了就不能再改回私有。
+  - 去哪裡：`buygo-api`、`buygo-web` 各做一次：套件頁 → Package settings → Danger Zone → Change visibility → Public，輸入套件名稱確認。
+  - 確認：在你的電腦執行 `docker logout ghcr.io`，再 `docker pull --platform linux/amd64 ghcr.io/hatsubosi/buygo-api:<雜湊>` 與 `buygo-web` 那一個，都拉得下來。
 
 ---
 
@@ -152,11 +160,6 @@
 - [ ] **Cloudflare 新增 A 記錄，指到主機，代理狀態設為「已代理」（橘色雲）。**
   - 去哪裡：Cloudflare 儀表板 → `<網域>` → DNS → Records → Add record。Type 選 A，Name 填 `@`，IPv4 填主機的 IP，Proxy status 選「已代理」。不要另外建一筆直接指到主機 IP 的「僅 DNS」記錄，那會公開主機的位址。
   - 確認：`dig +short <網域>` 回傳的**不是**主機的 IP（是 Cloudflare 的）。部署之前打開網站會看到 Cloudflare 的錯誤頁，這是正常的。
-
-- [ ] **在 GitHub 建立只能讀取套件的 token，並讓 `deploy` 登入 ghcr.io。** Token 只勾 `read:packages`，必須是 classic token（ghcr.io 只接受 classic）。
-  - 去哪裡：GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)，只勾 `read:packages`。
-  - 主機（deploy）：`podman login --authfile ~/.config/containers/auth.json ghcr.io -u <GitHub 帳號>`，提示時貼上 token。（不加 `--authfile` 的話，重開機之後登入就不見了。）
-  - 確認：顯示 `Login Succeeded`。Token 不要寫進指令，也不要貼到聊天。
 
 ---
 

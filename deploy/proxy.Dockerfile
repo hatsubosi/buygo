@@ -16,3 +16,5 @@ FROM caddy:2.11-alpine
 COPY --from=deploy Caddyfile.prod /etc/caddy/Caddyfile
 COPY --from=deploy site.conf /etc/caddy/site.conf
 COPY --from=web /app/dist/buygo-web/browser /srv
+# The licenses of the bundled packages ask for their notices to come along.
+COPY --from=web /app/dist/buygo-web/3rdpartylicenses.txt /srv/

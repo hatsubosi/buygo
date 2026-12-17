@@ -2,9 +2,15 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /**
- * What the site is, with the privacy and terms links: at the bottom of the
- * home page (where Google's rules for published apps look for them) and of
- * the login page.
+ * Where visitors get the source code of the running site, which section 13 of
+ * the AGPL requires. A site that runs changed code must point to its own code.
+ */
+export const SOURCE_URL = 'https://github.com/hatsubosi/buygo';
+
+/**
+ * What the site is, with the privacy, terms and source code links: at the
+ * bottom of the home page (where Google's rules for published apps look for
+ * the first two) and of the login page.
  */
 @Component({
   selector: 'app-site-links',
@@ -16,6 +22,7 @@ import { RouterLink } from '@angular/router';
       <nav aria-label="網站資訊">
         <a routerLink="/privacy">隱私權政策</a>
         <a routerLink="/terms">服務條款</a>
+        <a [href]="sourceUrl" target="_blank" rel="noopener noreferrer">原始碼</a>
       </nav>
     </footer>
   `,
@@ -50,4 +57,6 @@ import { RouterLink } from '@angular/router';
     }
   `,
 })
-export class SiteLinks {}
+export class SiteLinks {
+  protected readonly sourceUrl = SOURCE_URL;
+}

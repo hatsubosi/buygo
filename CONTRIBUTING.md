@@ -21,7 +21,7 @@ including major versions; the versions in the documents are not pins.
 ## Set up
 
 ```bash
-git clone <this repository's URL> buygo && cd buygo
+git clone https://github.com/hatsubosi/buygo.git && cd buygo
 scripts/install-git-hooks.sh      # once per clone: pre-commit runs gofmt, go vet, prettier, eslint, buf lint on staged files
 (cd web && npm ci)
 ```
@@ -91,6 +91,11 @@ CI (`.github/workflows/`) runs these; run the one for your change before you pus
 - A secret, token, password or personal data in the code, tests, logs or history (`deploy/.env` is never committed).
 - Floating point for money or exchange rates.
 - Domain code (`api/internal/domain/`) that imports GORM, ConnectRPC or another outside service.
+
+## License of contributions
+
+By submitting a contribution you agree to license it under the project's license, AGPL-3.0-only
+([LICENSE](LICENSE)). You keep your copyright.
 
 ## Documentation languages
 

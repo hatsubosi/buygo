@@ -234,7 +234,7 @@ web/src/
 | 路由 | 畫面 | 主要 RPC |
 |---|---|---|
 | `/login` | 登入（按鈕順序：Discord、LINE、Google）；網址帶 `?error=` 時顯示對應的說明（代碼見 A-13 的「錯誤代碼」） | 導向 `/auth/{provider}/start` |
-| `/privacy`、`/terms` | 隱私權政策、服務條款：不必登入；首頁與登入頁最下面有連結。寫的是程式實際的行為，資料的種類、誰看得到、保留時間有改時要一起改，並更新日期；聯絡網址來自 `BUYGO_CONTACT_URL` | `GetMe`（`contact_url`） |
+| `/privacy`、`/terms` | 隱私權政策、服務條款：不必登入；首頁與登入頁最下面有連結，旁邊是「原始碼」（AGPL 第 13 條；網址在 `core/layout/site-links.ts`）。寫的是程式實際的行為，資料的種類、誰看得到、保留時間有改時要一起改，並更新日期；聯絡網址來自 `BUYGO_CONTACT_URL` | `GetMe`（`contact_url`） |
 | `/` | 首頁（「全部公告」是對話框，沒有路由） | `ListAnnouncements`、`GetHomeFeatured`、`GetMyTodos`、`ListGroupBuys`、`ListEvents` |
 | `/me` | 個人頁（含可複製的使用者 ID；「存取權杖」的入口只給能產生權杖的人看，見 TK-04，一般使用者看不到）；網址帶 `?error=` 時顯示對應的說明（代碼見 A-13 的「錯誤代碼」） | `GetMe`、`UpdateMe`、`UnlinkIdentity`；綁定用 `POST /auth/{provider}/link`（回 `{"url": …}`，再導過去） |
 | `/me/tokens` | 存取權杖 | `ListAccessTokens`、`CreateAccessToken`、`RevokeAccessToken` |
