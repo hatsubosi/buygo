@@ -34,5 +34,5 @@ name="buygo-$(date -u +%Y%m%dT%H%M%SZ).dump"
 podman run --rm -i \
   -e BUCKET -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e AWS_ENDPOINT_URL \
   -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-  docker.io/amazon/aws-cli:2.43.4 s3 cp --only-show-errors - "s3://$BUCKET/$name" <"$file"
+  docker.io/amazon/aws-cli:2.44.2 s3 cp --only-show-errors - "s3://$BUCKET/$name" <"$file"
 log "backup ok: $name ($(wc -c <"$file" | tr -d ' ') bytes)"

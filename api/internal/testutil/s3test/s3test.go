@@ -35,7 +35,7 @@ import (
 
 // Image is the storage image; keep it equal to the one in
 // deploy/docker-compose.yml.
-const Image = "chrislusf/seaweedfs:4.57"
+const Image = "chrislusf/seaweedfs:4.58"
 
 const (
 	accessKey = "s3test"

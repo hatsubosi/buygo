@@ -37,7 +37,7 @@ key="$(openssl rand -hex 16)"
 secret="$(openssl rand -hex 16)"
 docker run -d --name "$P-storage" --network "$P" --network-alias storage.internal \
   -e AWS_ACCESS_KEY_ID="$key" -e AWS_SECRET_ACCESS_KEY="$secret" \
-  chrislusf/seaweedfs:4.57 mini -dir=/data -s3.port=8333 >/dev/null
+  chrislusf/seaweedfs:4.58 mini -dir=/data -s3.port=8333 >/dev/null
 
 docker run -d --name "$P-host" --hostname buygo-host --privileged --cgroupns=private \
   --network "$P" --ip "$NET.20" --network-alias host --tmpfs /run --tmpfs /tmp \
@@ -102,7 +102,7 @@ host cat /root/firewall/cloudflare-ips.txt | deploy 'cat > /opt/buygo/deploy/clo
 for bucket in images backups; do
   docker run --rm --network "$P" -e AWS_ACCESS_KEY_ID="$key" -e AWS_SECRET_ACCESS_KEY="$secret" \
     -e AWS_DEFAULT_REGION=us-east-1 -e AWS_ENDPOINT_URL=http://storage.internal:8333 \
-    amazon/aws-cli:2.43.4 s3 mb "s3://$bucket"
+    amazon/aws-cli:2.44.2 s3 mb "s3://$bucket"
 done
 
 # No certificate authority reaches this host: Caddy signs its own certificate.
