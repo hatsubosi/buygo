@@ -1,4 +1,12 @@
-import { afterNextRender, DOCUMENT, inject, Injectable, Injector, NgZone } from '@angular/core';
+import {
+  afterNextRender,
+  DestroyRef,
+  DOCUMENT,
+  inject,
+  Injectable,
+  Injector,
+  NgZone,
+} from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 
 /** How often a page that is still loading is looked at, and for how long. */
@@ -29,6 +37,12 @@ export class PageArrival {
   private url = '';
   private restoredId: number | null = null;
   private stopLooking: () => void = () => undefined;
+
+  constructor() {
+    // The site never gets here; tests share one document, and a timer left
+    // running would take the focus in the next one.
+    inject(DestroyRef).onDestroy(() => this.stopLooking());
+  }
 
   /** Called once, when the app starts. */
   start(): void {

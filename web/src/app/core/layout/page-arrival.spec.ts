@@ -114,6 +114,18 @@ describe('PageArrival', () => {
     expect(document.activeElement?.textContent).toBe('內頁');
   });
 
+  it('stops looking once the app is gone', async () => {
+    const t = await setup();
+    await t.go('/list');
+    loaded.set(false);
+    TestBed.inject(PageArrival).arrive(700);
+    reach = 0;
+    await t.settle();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    TestBed.resetTestingModule();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('moves the focus off the link that was followed', async () => {
     const t = await setup();
     await t.go('/list');
