@@ -81,10 +81,6 @@
   - 去哪裡：`<圖片桶>` → Settings 分頁 → Custom Domains → Add，填 `img.<網域>`，Continue，看過 DNS 記錄後按 Connect Domain。
   - 確認：狀態從 Initializing 變成 Active（要幾分鐘；不動時，用桶旁 `...` 選單的 Retry connection）。再執行 `curl -sI https://img.<網域>/`，有 HTTP 回應（空桶回 404 也算正常）。
 
-- [ ] **設定圖片桶的 CORS，只允許本站上傳。**
-  - 去哪裡：`<圖片桶>` → Settings → CORS Policy。貼上 [deploy/README.md](README.md#兩個-r2-儲存桶) 裡的 JSON，`AllowedOrigins` 只寫 `https://<網域>`。
-  - 確認：儲存後，規則內容和 README 的 JSON 一致，`AllowedMethods` 只有 `PUT`。
-
 - [ ] **建立備份桶 `<備份桶>`，保持私有。** 不開公開讀取，不接自訂網域。
   - 去哪裡：同上，建立儲存桶。
   - 確認：`<備份桶>` 的 Settings 裡沒有公開讀取，Custom Domains 是空的。

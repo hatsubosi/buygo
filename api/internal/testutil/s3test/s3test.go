@@ -14,11 +14,9 @@
 package s3test
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,7 +30,6 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
-	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
@@ -163,30 +160,22 @@ func New(t testing.TB) *Bucket {
 	return &Bucket{Store: store, Endpoint: endpoint}
 }
 
-// Put stores an object directly, bypassing upload URLs: a stand-in for
-// what a browser could upload.
-func (b *Bucket) Put(t testing.TB, key, contentType string, body []byte) {
+// Put stores an object at key.
+func (b *Bucket) Put(t testing.TB, key string) {
 	t.Helper()
-	_, err := b.Store.Client().PutObject(context.Background(), &s3.PutObjectInput{
-		Bucket: aws.String(b.Store.Bucket()), Key: aws.String(key),
-		ContentType: aws.String(contentType), Body: bytes.NewReader(body),
-	})
-	if err != nil {
-		t.Fatalf("s3test: put %s: %v", key, err)
+	if err := b.Store.Put(context.Background(), key, []byte("image")); err != nil {
+		t.Fatalf("s3test: %v", err)
 	}
 }
 
-// Exists reports whether an object is stored at key.
-func (b *Bucket) Exists(t testing.TB, key string) bool {
+// Delete removes an object.
+func (b *Bucket) Delete(t testing.TB, key string) {
 	t.Helper()
-	_, err := b.Store.Stat(context.Background(), key)
-	if errors.Is(err, image.ErrNotFound) {
-		return false
+	if _, err := b.Store.Client().DeleteObject(context.Background(), &s3.DeleteObjectInput{
+		Bucket: aws.String(b.Store.Bucket()), Key: aws.String(key),
+	}); err != nil {
+		t.Fatalf("s3test: delete %s: %v", key, err)
 	}
-	if err != nil {
-		t.Fatalf("s3test: stat %s: %v", key, err)
-	}
-	return true
 }
 
 // Get reads an object's bytes.

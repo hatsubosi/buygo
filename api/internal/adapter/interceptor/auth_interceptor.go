@@ -114,6 +114,34 @@ func (i *AuthInterceptor) NewUnaryInterceptor() connect.UnaryInterceptorFunc {
 	}
 }
 
+// Admit decides from the headers alone whether a request may go on, so that a
+// large body is not read for someone who may not send it: the caller must be
+// logged in, not suspended, and allowed. Otherwise it answers with the Connect
+// error and returns false. The interceptor still runs afterwards.
+func (i *AuthInterceptor) Admit(w http.ResponseWriter, r *http.Request, allowed func(context.Context) error) bool {
+	cookie, a, err := i.authenticate(r.Context(), r.Header)
+	switch {
+	case err != nil:
+	case a == nil:
+		err = connect.NewError(connect.CodeUnauthenticated, errors.New("login required"))
+	case a.User.SuspendedAt != nil:
+		err = suspendedError()
+	default:
+		// The interceptor sees the session as just renewed and sends no cookie.
+		if a.RenewMaxAge > 0 {
+			http.SetCookie(w, SessionCookie(cookie, a.RenewMaxAge, i.cfg.SecureCookie))
+		}
+		err = allowed(auth.NewContext(r.Context(), auth.Identity{UserID: a.User.ID, Role: a.User.Role, ViaToken: a.ViaToken}))
+	}
+	if err == nil {
+		return true
+	}
+	if werr := connect.NewErrorWriter().Write(w, r, err); werr != nil {
+		slog.WarnContext(r.Context(), "writing a refusal failed", "error", werr)
+	}
+	return false
+}
+
 // authenticate returns the session cookie value (when the cookie was used)
 // and the resolved identity, nil for an anonymous request.
 func (i *AuthInterceptor) authenticate(ctx context.Context, h http.Header) (string, *service.Authenticated, error) {

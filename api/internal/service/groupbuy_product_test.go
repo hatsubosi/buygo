@@ -196,11 +196,11 @@ func TestAddProduct_FieldsAreChecked(t *testing.T) {
 
 	p := e.addProduct(t, id, withProduct(func(in *service.ProductInput) {
 		in.Description = "宇治抹茶"
-		in.ImageKey = e.upload(t, image.PurposeProduct, "webp")
+		in.ImageKey = e.upload(t, image.PurposeProduct)
 		in.ExchangeRate = "0.25"
 		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodFloor, Digit: 1}
 		in.SourceURL = "https://shop.example.jp/matcha"
-		in.Specs = []service.SpecInput{{Name: "", ImageKey: e.upload(t, image.PurposeSpec, "png"),
+		in.Specs = []service.SpecInput{{Name: "", ImageKey: e.upload(t, image.PurposeSpec),
 			ExternalImageURL: "https://img.example.jp/a.png", SourceURL: "https://shop.example.jp/matcha?s=1"}}
 	}))
 	assert.EqualValues(t, 70, p.PriceFinal, "300 × 0.25 = 75, floored to tens")

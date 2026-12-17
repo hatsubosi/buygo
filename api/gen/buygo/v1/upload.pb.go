@@ -73,31 +73,31 @@ func (ImagePurpose) EnumDescriptor() ([]byte, []int) {
 	return file_buygo_v1_upload_proto_rawDescGZIP(), []int{0}
 }
 
-type CreateImageUploadRequest struct {
+type UploadImageRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Purpose ImagePurpose           `protobuf:"varint,1,opt,name=purpose,proto3,enum=buygo.v1.ImagePurpose" json:"purpose,omitempty"`
-	// One of image/jpeg, image/png, image/webp.
-	ContentType string `protobuf:"bytes,2,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
-	// Size in bytes after the browser resized it. At most 2 MiB.
-	SizeBytes     int64 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// The file: JPEG, PNG or WebP, at most 10 MiB and 40 megapixels. Pictures that
+	// take more than 180 MiB of memory to read (16-bit PNG, progressive JPEG) are
+	// refused below that size.
+	Image         []byte `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateImageUploadRequest) Reset() {
-	*x = CreateImageUploadRequest{}
+func (x *UploadImageRequest) Reset() {
+	*x = UploadImageRequest{}
 	mi := &file_buygo_v1_upload_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateImageUploadRequest) String() string {
+func (x *UploadImageRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateImageUploadRequest) ProtoMessage() {}
+func (*UploadImageRequest) ProtoMessage() {}
 
-func (x *CreateImageUploadRequest) ProtoReflect() protoreflect.Message {
+func (x *UploadImageRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_buygo_v1_upload_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -109,59 +109,49 @@ func (x *CreateImageUploadRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateImageUploadRequest.ProtoReflect.Descriptor instead.
-func (*CreateImageUploadRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use UploadImageRequest.ProtoReflect.Descriptor instead.
+func (*UploadImageRequest) Descriptor() ([]byte, []int) {
 	return file_buygo_v1_upload_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *CreateImageUploadRequest) GetPurpose() ImagePurpose {
+func (x *UploadImageRequest) GetPurpose() ImagePurpose {
 	if x != nil {
 		return x.Purpose
 	}
 	return ImagePurpose_IMAGE_PURPOSE_UNSPECIFIED
 }
 
-func (x *CreateImageUploadRequest) GetContentType() string {
+func (x *UploadImageRequest) GetImage() []byte {
 	if x != nil {
-		return x.ContentType
+		return x.Image
 	}
-	return ""
+	return nil
 }
 
-func (x *CreateImageUploadRequest) GetSizeBytes() int64 {
-	if x != nil {
-		return x.SizeBytes
-	}
-	return 0
-}
-
-type CreateImageUploadResponse struct {
+type UploadImageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PUT the file here with the same Content-Type and the header `If-None-Match: *`
-	// (both are signed in; the URL cannot replace an uploaded object). Valid for a few minutes.
-	UploadUrl string `protobuf:"bytes,1,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
-	// Store this key on the group buy, product or spec.
-	ImageKey string `protobuf:"bytes,2,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
-	// Where the image will be readable after upload.
-	PublicUrl     string `protobuf:"bytes,3,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
+	// Store this key on the group buy, event, product or spec.
+	ImageKey string `protobuf:"bytes,1,opt,name=image_key,json=imageKey,proto3" json:"image_key,omitempty"`
+	// Where the image can be seen.
+	PublicUrl     string `protobuf:"bytes,2,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateImageUploadResponse) Reset() {
-	*x = CreateImageUploadResponse{}
+func (x *UploadImageResponse) Reset() {
+	*x = UploadImageResponse{}
 	mi := &file_buygo_v1_upload_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateImageUploadResponse) String() string {
+func (x *UploadImageResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateImageUploadResponse) ProtoMessage() {}
+func (*UploadImageResponse) ProtoMessage() {}
 
-func (x *CreateImageUploadResponse) ProtoReflect() protoreflect.Message {
+func (x *UploadImageResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_buygo_v1_upload_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -173,26 +163,19 @@ func (x *CreateImageUploadResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateImageUploadResponse.ProtoReflect.Descriptor instead.
-func (*CreateImageUploadResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use UploadImageResponse.ProtoReflect.Descriptor instead.
+func (*UploadImageResponse) Descriptor() ([]byte, []int) {
 	return file_buygo_v1_upload_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *CreateImageUploadResponse) GetUploadUrl() string {
-	if x != nil {
-		return x.UploadUrl
-	}
-	return ""
-}
-
-func (x *CreateImageUploadResponse) GetImageKey() string {
+func (x *UploadImageResponse) GetImageKey() string {
 	if x != nil {
 		return x.ImageKey
 	}
 	return ""
 }
 
-func (x *CreateImageUploadResponse) GetPublicUrl() string {
+func (x *UploadImageResponse) GetPublicUrl() string {
 	if x != nil {
 		return x.PublicUrl
 	}
@@ -203,25 +186,21 @@ var File_buygo_v1_upload_proto protoreflect.FileDescriptor
 
 const file_buygo_v1_upload_proto_rawDesc = "" +
 	"\n" +
-	"\x15buygo/v1/upload.proto\x12\bbuygo.v1\"\x8e\x01\n" +
-	"\x18CreateImageUploadRequest\x120\n" +
-	"\apurpose\x18\x01 \x01(\x0e2\x16.buygo.v1.ImagePurposeR\apurpose\x12!\n" +
-	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x1d\n" +
+	"\x15buygo/v1/upload.proto\x12\bbuygo.v1\"\\\n" +
+	"\x12UploadImageRequest\x120\n" +
+	"\apurpose\x18\x01 \x01(\x0e2\x16.buygo.v1.ImagePurposeR\apurpose\x12\x14\n" +
+	"\x05image\x18\x02 \x01(\fR\x05image\"Q\n" +
+	"\x13UploadImageResponse\x12\x1b\n" +
+	"\timage_key\x18\x01 \x01(\tR\bimageKey\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x03 \x01(\x03R\tsizeBytes\"v\n" +
-	"\x19CreateImageUploadResponse\x12\x1d\n" +
-	"\n" +
-	"upload_url\x18\x01 \x01(\tR\tuploadUrl\x12\x1b\n" +
-	"\timage_key\x18\x02 \x01(\tR\bimageKey\x12\x1d\n" +
-	"\n" +
-	"public_url\x18\x03 \x01(\tR\tpublicUrl*y\n" +
+	"public_url\x18\x02 \x01(\tR\tpublicUrl*y\n" +
 	"\fImagePurpose\x12\x1d\n" +
 	"\x19IMAGE_PURPOSE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13IMAGE_PURPOSE_COVER\x10\x01\x12\x19\n" +
 	"\x15IMAGE_PURPOSE_PRODUCT\x10\x02\x12\x16\n" +
-	"\x12IMAGE_PURPOSE_SPEC\x10\x032m\n" +
-	"\rUploadService\x12\\\n" +
-	"\x11CreateImageUpload\x12\".buygo.v1.CreateImageUploadRequest\x1a#.buygo.v1.CreateImageUploadResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
+	"\x12IMAGE_PURPOSE_SPEC\x10\x032[\n" +
+	"\rUploadService\x12J\n" +
+	"\vUploadImage\x12\x1c.buygo.v1.UploadImageRequest\x1a\x1d.buygo.v1.UploadImageResponseB5Z3github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1b\x06proto3"
 
 var (
 	file_buygo_v1_upload_proto_rawDescOnce sync.Once
@@ -238,14 +217,14 @@ func file_buygo_v1_upload_proto_rawDescGZIP() []byte {
 var file_buygo_v1_upload_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_buygo_v1_upload_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_buygo_v1_upload_proto_goTypes = []any{
-	(ImagePurpose)(0),                 // 0: buygo.v1.ImagePurpose
-	(*CreateImageUploadRequest)(nil),  // 1: buygo.v1.CreateImageUploadRequest
-	(*CreateImageUploadResponse)(nil), // 2: buygo.v1.CreateImageUploadResponse
+	(ImagePurpose)(0),           // 0: buygo.v1.ImagePurpose
+	(*UploadImageRequest)(nil),  // 1: buygo.v1.UploadImageRequest
+	(*UploadImageResponse)(nil), // 2: buygo.v1.UploadImageResponse
 }
 var file_buygo_v1_upload_proto_depIdxs = []int32{
-	0, // 0: buygo.v1.CreateImageUploadRequest.purpose:type_name -> buygo.v1.ImagePurpose
-	1, // 1: buygo.v1.UploadService.CreateImageUpload:input_type -> buygo.v1.CreateImageUploadRequest
-	2, // 2: buygo.v1.UploadService.CreateImageUpload:output_type -> buygo.v1.CreateImageUploadResponse
+	0, // 0: buygo.v1.UploadImageRequest.purpose:type_name -> buygo.v1.ImagePurpose
+	1, // 1: buygo.v1.UploadService.UploadImage:input_type -> buygo.v1.UploadImageRequest
+	2, // 2: buygo.v1.UploadService.UploadImage:output_type -> buygo.v1.UploadImageResponse
 	2, // [2:3] is the sub-list for method output_type
 	1, // [1:2] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name

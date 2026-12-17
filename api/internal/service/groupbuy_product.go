@@ -254,7 +254,6 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 	if err != nil {
 		return nil, err
 	}
-	defer s.dropBad(ctx, imgs)
 	return s.repo.CreateProduct(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) (*groupbuy.Product, error) {
 		if err := checkProductWrite(c, gb); err != nil {
 			return nil, err
@@ -340,7 +339,6 @@ func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID strin
 	if err != nil {
 		return nil, err
 	}
-	defer s.dropBad(ctx, imgs)
 	res := &BatchAddResult{}
 	var would []*groupbuy.Product
 	stored, err := s.repo.CreateProducts(ctx, groupBuyID, func(gb *groupbuy.GroupBuy) ([]*groupbuy.Product, bool, error) {
@@ -396,7 +394,6 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 	if err != nil {
 		return nil, err
 	}
-	defer s.dropBad(ctx, imgs)
 	return s.repo.UpdateProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
 		if err := checkProductWrite(c, gb); err != nil {
 			return nil, err

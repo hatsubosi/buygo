@@ -1,6 +1,6 @@
-// Package image holds the rules of uploaded images (A-16b): what may be
-// uploaded, the object key's format, the storage the service talks to, and
-// the one place an image's public address is put together.
+// Package image holds the rules of uploaded images (A-16b): the limits of a
+// file, what converts and stores it, the object key's format, and the one
+// place an image's public address is put together.
 package image
 
 import (
@@ -8,14 +8,14 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 )
 
-// MaxBytes is the largest image accepted, after the browser resized it.
-const MaxBytes = 2 << 20
-
-// UploadURLLifetime is how long an upload URL works.
-const UploadURLLifetime = 5 * time.Minute
+// Limits of one uploaded file. The browser shrinks pictures first, so only
+// callers of the API come near them.
+const (
+	MaxUploadBytes = 10 << 20
+	MaxPixels      = 40_000_000
+)
 
 // Purpose is what an image is for; it is the key's first segment, so a key
 // uploaded for one place cannot be attached to another.
@@ -27,36 +27,16 @@ const (
 	PurposeSpec    Purpose = "spec"
 )
 
-// extensions maps the allowed content types to the key's extension.
-var extensions = map[string]string{
-	"image/jpeg": "jpg",
-	"image/png":  "png",
-	"image/webp": "webp",
-}
+// ContentType is what every stored image is.
+const ContentType = "image/webp"
 
-// Extension is the key extension of an allowed content type; ok is false
-// for any other type.
-func Extension(contentType string) (ext string, ok bool) {
-	ext, ok = extensions[contentType]
-	return ext, ok
-}
-
-// Allowed reports whether an object storage says holds an acceptable
-// image: one of the three types, not empty, and at most MaxBytes. The type is compared
-// without parameters such as "; charset=".
-func Allowed(contentType string, size int64) bool {
-	mediaType, _, _ := strings.Cut(contentType, ";")
-	_, ok := extensions[strings.ToLower(strings.TrimSpace(mediaType))]
-	return ok && size > 0 && size <= MaxBytes
-}
-
-// NewKey is the object key of a new upload: {purpose}/{user ID}/{id}.{ext}.
+// NewKey is the object key of a new upload: {purpose}/{user ID}/{id}.webp.
 // The client's file name is never used.
-func NewKey(purpose Purpose, userID, id, ext string) string {
-	return string(purpose) + "/" + userID + "/" + id + "." + ext
+func NewKey(purpose Purpose, userID, id string) string {
+	return string(purpose) + "/" + userID + "/" + id + ".webp"
 }
 
-var keyPattern = regexp.MustCompile(`^(cover|product|spec)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$`)
+var keyPattern = regexp.MustCompile(`^(cover|product|spec)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$`)
 
 // Owned reports whether key has the upload key format, was uploaded for
 // purpose, and by userID.
@@ -65,25 +45,31 @@ func Owned(key string, purpose Purpose, userID string) bool {
 	return m != nil && m[1] == string(purpose) && m[2] == userID
 }
 
-// Object is what storage says about a stored object.
-type Object struct {
-	Size        int64
-	ContentType string
+// What a Converter refuses a file for.
+var (
+	// ErrUnreadable is a file that is not a JPEG, PNG or WebP picture, or is
+	// damaged.
+	ErrUnreadable = errors.New("image: not a readable JPEG, PNG or WebP")
+	// ErrTooLarge is a picture with more pixels than MaxPixels, or that would
+	// need too much memory to read.
+	ErrTooLarge = errors.New("image: too large")
+)
+
+// Converter turns an uploaded file into what is stored: one upright WebP, the
+// long edge at most 1600, without metadata such as where it was taken.
+type Converter interface {
+	// Convert answers ErrUnreadable, ErrTooLarge, or ctx's error when it is
+	// cancelled while waiting for its turn.
+	Convert(ctx context.Context, file []byte) ([]byte, error)
 }
 
-// ErrNotFound is Stat's answer when no object has the key.
-var ErrNotFound = errors.New("image: object not found")
-
-// Store is the S3-compatible object storage images go to.
+// Store is the S3-compatible object storage images go to. Only the API
+// writes to it, after converting the picture.
 type Store interface {
-	// PresignPut is a URL that lets whoever holds it PUT one object at key
-	// until it expires, with contentType and size signed in.
-	PresignPut(ctx context.Context, key, contentType string, size int64, expires time.Duration) (string, error)
-	// Stat reads an object's size and type (HEAD); ErrNotFound when there
-	// is none.
-	Stat(ctx context.Context, key string) (Object, error)
-	// Delete removes an object; deleting a missing one is not an error.
-	Delete(ctx context.Context, key string) error
+	// Put stores data as a new object at key.
+	Put(ctx context.Context, key string, data []byte) error
+	// Exists reports whether there is an object at key.
+	Exists(ctx context.Context, key string) (bool, error)
 }
 
 // PublicBase is the public address images are served from, such as

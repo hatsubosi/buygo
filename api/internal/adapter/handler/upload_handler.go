@@ -13,7 +13,8 @@ import (
 
 // imageUploader is what UploadHandler needs from the service layer.
 type imageUploader interface {
-	CreateImageUpload(ctx context.Context, purpose image.Purpose, contentType string, size int64) (*service.ImageUpload, error)
+	MayUpload(ctx context.Context) error
+	UploadImage(ctx context.Context, purpose image.Purpose, file []byte) (*service.UploadedImage, error)
 }
 
 // UploadHandler serves the upload RPCs.
@@ -27,16 +28,18 @@ func NewUploadHandler(svc imageUploader) *UploadHandler {
 
 var _ buygov1connect.UploadServiceHandler = (*UploadHandler)(nil)
 
-func (h *UploadHandler) CreateImageUpload(ctx context.Context, req *connect.Request[v1.CreateImageUploadRequest]) (*connect.Response[v1.CreateImageUploadResponse], error) {
-	up, err := h.svc.CreateImageUpload(ctx, fromProtoImagePurpose(req.Msg.Purpose), req.Msg.ContentType, req.Msg.SizeBytes)
+// MayUpload is the Connect error for a caller who may not upload, nil for one
+// who may; the server asks before it reads the request.
+func (h *UploadHandler) MayUpload(ctx context.Context) error {
+	return mapError(h.svc.MayUpload(ctx))
+}
+
+func (h *UploadHandler) UploadImage(ctx context.Context, req *connect.Request[v1.UploadImageRequest]) (*connect.Response[v1.UploadImageResponse], error) {
+	up, err := h.svc.UploadImage(ctx, fromProtoImagePurpose(req.Msg.Purpose), req.Msg.Image)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.CreateImageUploadResponse{
-		UploadUrl: up.UploadURL,
-		ImageKey:  up.Key,
-		PublicUrl: up.PublicURL,
-	}), nil
+	return connect.NewResponse(&v1.UploadImageResponse{ImageKey: up.Key, PublicUrl: up.PublicURL}), nil
 }
 
 // fromProtoImagePurpose is the purpose of an upload; unspecified or unknown

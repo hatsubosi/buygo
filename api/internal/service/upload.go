@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -11,14 +12,14 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 )
 
-// MaxUploadsPerDay is how many upload URLs one person gets in any 24 hours
+// MaxUploadsPerDay is how many images one person may upload in any 24 hours
 // (UP-01).
 const MaxUploadsPerDay = 100
 
 // UploadWindow is the time MaxUploadsPerDay is counted over.
 const UploadWindow = 24 * time.Hour
 
-// UploadQuota counts upload URLs per person: MaxUploadsPerDay in any
+// UploadQuota counts uploads per person: MaxUploadsPerDay in any
 // UploadWindow. The one in use counts in this process
 // (internal/adapter/memory); one that API instances share can take its place.
 type UploadQuota interface {
@@ -30,64 +31,74 @@ type UploadQuota interface {
 	GiveBack(ctx context.Context, userID string, now time.Time) error
 }
 
-// UploadService hands out upload URLs for images (A-16b).
+// UploadService takes uploaded images (A-16b).
 type UploadService struct {
 	store   image.Store // nil: uploads disabled
 	base    image.PublicBase
+	convert image.Converter
 	manages managesAnythingChecker
 	now     func() time.Time
 	quota   UploadQuota
 }
 
 // NewUploadService creates the service. A nil store disables uploads:
-// CreateImageUpload then answers FailedPrecondition (A-13, development
-// without the storage settings). manages answers whether a user runs any
-// group buy or event; quota counts each person's uploads.
-func NewUploadService(store image.Store, base image.PublicBase, manages managesAnythingChecker, quota UploadQuota, now func() time.Time) *UploadService {
-	return &UploadService{store: store, base: base, manages: manages, now: now, quota: quota}
+// UploadImage then answers FailedPrecondition (A-13, development without the
+// storage settings). manages answers whether a user runs any group buy or
+// event; quota counts each person's uploads.
+func NewUploadService(store image.Store, base image.PublicBase, convert image.Converter, manages managesAnythingChecker, quota UploadQuota, now func() time.Time) *UploadService {
+	return &UploadService{store: store, base: base, convert: convert, manages: manages, now: now, quota: quota}
 }
 
-// ImageUpload is a granted upload: PUT the file to UploadURL, then attach
-// Key; PublicURL is where it will be shown.
-type ImageUpload struct {
-	UploadURL string
+// UploadedImage is a stored image: attach Key; PublicURL shows it.
+type UploadedImage struct {
 	Key       string
 	PublicURL string
 }
 
-// CreateImageUpload gives the caller a 5-minute URL to PUT one image of
-// contentType and size to, and the key to attach afterwards. Organizers,
-// sysadmins and anyone running a group buy or event may ask (UP-01), up to
-// MaxUploadsPerDay in any 24 hours.
-func (s *UploadService) CreateImageUpload(ctx context.Context, purpose image.Purpose, contentType string, size int64) (*ImageUpload, error) {
+// MayUpload reports whether the caller may upload: organizers, sysadmins and
+// anyone running a group buy or event (UP-01).
+func (s *UploadService) MayUpload(ctx context.Context) error {
 	userID, role, err := checkLogin(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	ok, err := canManageAnything(ctx, s.manages, userID, role)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !ok {
-		return nil, ErrPermissionDenied
+		return ErrPermissionDenied
+	}
+	return nil
+}
+
+// UploadImage converts file and stores it as a new object. Whoever MayUpload
+// may, up to MaxUploadsPerDay in any 24 hours; an image that is refused or
+// cannot be stored does not count.
+func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, file []byte) (_ *UploadedImage, err error) {
+	if err := s.MayUpload(ctx); err != nil {
+		return nil, err
+	}
+	userID, _, err := checkLogin(ctx)
+	if err != nil {
+		return nil, err
 	}
 	switch purpose {
 	case image.PurposeCover, image.PurposeProduct, image.PurposeSpec:
 	default:
 		return nil, invalid("purpose 必填")
 	}
-	ext, ok := image.Extension(contentType)
-	if !ok {
-		return nil, invalid("content_type 只能是 image/jpeg、image/png、image/webp")
+	if len(file) == 0 {
+		return nil, invalid("沒有收到圖片")
 	}
-	if size <= 0 || size > image.MaxBytes {
-		return nil, invalid("size_bytes 必須大於 0、最多 2 MiB")
+	if len(file) > image.MaxUploadBytes {
+		return nil, invalid("圖片超過 10 MiB，請換一張")
 	}
 	if s.store == nil {
 		return nil, failed(errUploadsDisabled.Error())
 	}
 	now := s.now()
-	ok, err = s.quota.Take(ctx, userID, now)
+	ok, err := s.quota.Take(ctx, userID, now)
 	if err != nil {
 		slog.Error("Upload count did not answer", "error", err)
 		return nil, fmt.Errorf("%w: 暫時無法上傳圖片，請稍後再試", ErrUnavailable)
@@ -95,17 +106,30 @@ func (s *UploadService) CreateImageUpload(ctx context.Context, purpose image.Pur
 	if !ok {
 		return nil, exhausted("今天的上傳次數已達上限")
 	}
-
-	key := image.NewKey(purpose, userID, uuid.NewString(), ext)
-	url, err := s.store.PresignPut(ctx, key, contentType, size, image.UploadURLLifetime)
-	if err != nil {
-		// Also when the request was cancelled, which may be why it failed.
-		if err := s.quota.GiveBack(context.WithoutCancel(ctx), userID, now); err != nil {
-			slog.Error("Upload count was not given back", "error", err)
+	defer func() {
+		if err == nil {
+			return
 		}
+		// Also when the request was cancelled, which may be why it failed.
+		if qerr := s.quota.GiveBack(context.WithoutCancel(ctx), userID, now); qerr != nil {
+			slog.Error("Upload count was not given back", "error", qerr)
+		}
+	}()
+
+	webp, err := s.convert.Convert(ctx, file)
+	switch {
+	case errors.Is(err, image.ErrUnreadable):
+		return nil, invalid("讀不了這個檔案，請換一張 JPEG、PNG 或 WebP 圖片")
+	case errors.Is(err, image.ErrTooLarge):
+		return nil, invalid("圖片的長寬太大，請縮小後再上傳")
+	case err != nil:
+		return nil, err
+	}
+	key := image.NewKey(purpose, userID, uuid.NewString())
+	if err := s.store.Put(ctx, key, webp); err != nil {
 		return nil, unavailableStorage(err)
 	}
-	return &ImageUpload{UploadURL: url, Key: key, PublicURL: s.base.URL(key, "")}, nil
+	return &UploadedImage{Key: key, PublicURL: s.base.URL(key, "")}, nil
 }
 
 // exhausted is a limit reached, with the message the user sees.

@@ -10,71 +10,58 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/upload.proto.
  */
 export const file_buygo_v1_upload: GenFile = /*@__PURE__*/
-  fileDesc("ChVidXlnby92MS91cGxvYWQucHJvdG8SCGJ1eWdvLnYxIm0KGENyZWF0ZUltYWdlVXBsb2FkUmVxdWVzdBInCgdwdXJwb3NlGAEgASgOMhYuYnV5Z28udjEuSW1hZ2VQdXJwb3NlEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRISCgpzaXplX2J5dGVzGAMgASgDIlYKGUNyZWF0ZUltYWdlVXBsb2FkUmVzcG9uc2USEgoKdXBsb2FkX3VybBgBIAEoCRIRCglpbWFnZV9rZXkYAiABKAkSEgoKcHVibGljX3VybBgDIAEoCSp5CgxJbWFnZVB1cnBvc2USHQoZSU1BR0VfUFVSUE9TRV9VTlNQRUNJRklFRBAAEhcKE0lNQUdFX1BVUlBPU0VfQ09WRVIQARIZChVJTUFHRV9QVVJQT1NFX1BST0RVQ1QQAhIWChJJTUFHRV9QVVJQT1NFX1NQRUMQAzJtCg1VcGxvYWRTZXJ2aWNlElwKEUNyZWF0ZUltYWdlVXBsb2FkEiIuYnV5Z28udjEuQ3JlYXRlSW1hZ2VVcGxvYWRSZXF1ZXN0GiMuYnV5Z28udjEuQ3JlYXRlSW1hZ2VVcGxvYWRSZXNwb25zZUI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw");
+  fileDesc("ChVidXlnby92MS91cGxvYWQucHJvdG8SCGJ1eWdvLnYxIkwKElVwbG9hZEltYWdlUmVxdWVzdBInCgdwdXJwb3NlGAEgASgOMhYuYnV5Z28udjEuSW1hZ2VQdXJwb3NlEg0KBWltYWdlGAIgASgMIjwKE1VwbG9hZEltYWdlUmVzcG9uc2USEQoJaW1hZ2Vfa2V5GAEgASgJEhIKCnB1YmxpY191cmwYAiABKAkqeQoMSW1hZ2VQdXJwb3NlEh0KGUlNQUdFX1BVUlBPU0VfVU5TUEVDSUZJRUQQABIXChNJTUFHRV9QVVJQT1NFX0NPVkVSEAESGQoVSU1BR0VfUFVSUE9TRV9QUk9EVUNUEAISFgoSSU1BR0VfUFVSUE9TRV9TUEVDEAMyWwoNVXBsb2FkU2VydmljZRJKCgtVcGxvYWRJbWFnZRIcLmJ1eWdvLnYxLlVwbG9hZEltYWdlUmVxdWVzdBodLmJ1eWdvLnYxLlVwbG9hZEltYWdlUmVzcG9uc2VCNVozZ2l0aHViLmNvbS9oYXRzdWJvc2kvYnV5Z28vYXBpL2dlbi9idXlnby92MTtidXlnb3YxYgZwcm90bzM");
 
 /**
- * @generated from message buygo.v1.CreateImageUploadRequest
+ * @generated from message buygo.v1.UploadImageRequest
  */
-export type CreateImageUploadRequest = Message<"buygo.v1.CreateImageUploadRequest"> & {
+export type UploadImageRequest = Message<"buygo.v1.UploadImageRequest"> & {
   /**
    * @generated from field: buygo.v1.ImagePurpose purpose = 1;
    */
   purpose: ImagePurpose;
 
   /**
-   * One of image/jpeg, image/png, image/webp.
+   * The file: JPEG, PNG or WebP, at most 10 MiB and 40 megapixels. Pictures that
+   * take more than 180 MiB of memory to read (16-bit PNG, progressive JPEG) are
+   * refused below that size.
    *
-   * @generated from field: string content_type = 2;
+   * @generated from field: bytes image = 2;
    */
-  contentType: string;
-
-  /**
-   * Size in bytes after the browser resized it. At most 2 MiB.
-   *
-   * @generated from field: int64 size_bytes = 3;
-   */
-  sizeBytes: bigint;
+  image: Uint8Array;
 };
 
 /**
- * Describes the message buygo.v1.CreateImageUploadRequest.
- * Use `create(CreateImageUploadRequestSchema)` to create a new message.
+ * Describes the message buygo.v1.UploadImageRequest.
+ * Use `create(UploadImageRequestSchema)` to create a new message.
  */
-export const CreateImageUploadRequestSchema: GenMessage<CreateImageUploadRequest> = /*@__PURE__*/
+export const UploadImageRequestSchema: GenMessage<UploadImageRequest> = /*@__PURE__*/
   messageDesc(file_buygo_v1_upload, 0);
 
 /**
- * @generated from message buygo.v1.CreateImageUploadResponse
+ * @generated from message buygo.v1.UploadImageResponse
  */
-export type CreateImageUploadResponse = Message<"buygo.v1.CreateImageUploadResponse"> & {
+export type UploadImageResponse = Message<"buygo.v1.UploadImageResponse"> & {
   /**
-   * PUT the file here with the same Content-Type and the header `If-None-Match: *`
-   * (both are signed in; the URL cannot replace an uploaded object). Valid for a few minutes.
+   * Store this key on the group buy, event, product or spec.
    *
-   * @generated from field: string upload_url = 1;
-   */
-  uploadUrl: string;
-
-  /**
-   * Store this key on the group buy, product or spec.
-   *
-   * @generated from field: string image_key = 2;
+   * @generated from field: string image_key = 1;
    */
   imageKey: string;
 
   /**
-   * Where the image will be readable after upload.
+   * Where the image can be seen.
    *
-   * @generated from field: string public_url = 3;
+   * @generated from field: string public_url = 2;
    */
   publicUrl: string;
 };
 
 /**
- * Describes the message buygo.v1.CreateImageUploadResponse.
- * Use `create(CreateImageUploadResponseSchema)` to create a new message.
+ * Describes the message buygo.v1.UploadImageResponse.
+ * Use `create(UploadImageResponseSchema)` to create a new message.
  */
-export const CreateImageUploadResponseSchema: GenMessage<CreateImageUploadResponse> = /*@__PURE__*/
+export const UploadImageResponseSchema: GenMessage<UploadImageResponse> = /*@__PURE__*/
   messageDesc(file_buygo_v1_upload, 1);
 
 /**
@@ -109,26 +96,27 @@ export const ImagePurposeSchema: GenEnum<ImagePurpose> = /*@__PURE__*/
   enumDesc(file_buygo_v1_upload, 0);
 
 /**
- * UploadService hands out short-lived URLs so the browser can upload an image
- * straight to object storage. The browser resizes the image before uploading.
+ * UploadService takes the images of group buys, events, products and specs.
  *
  * @generated from service buygo.v1.UploadService
  */
 export const UploadService: GenService<{
   /**
-   * CreateImageUpload returns a one-time upload URL and the object key to store afterwards.
-   * The key is generated by the server and contains the caller's user id. When the key is later
-   * attached to a group buy, product or spec, the server checks that the object exists, belongs
-   * to the caller, is an allowed image type and is at most 2 MiB. At most 100 upload URLs per user in any 24 hours
-   * (ResourceExhausted after that; the count is kept in server memory).
+   * UploadImage checks an image, turns it into the WebP the site shows and
+   * stores it. Attach the returned key to a group buy, event, product or spec
+   * afterwards; only the uploader can. The stored image is upright, at most 1600 pixels
+   * on its long edge, and carries no metadata such as where it was taken.
+   * Requests to this service may be up to 14 MiB (others: 1 MiB), so that a 10 MiB
+   * file also fits as base64 in JSON. At most 100 images per user in any
+   * 24 hours (ResourceExhausted after that); refused ones do not count.
    * Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
    *
-   * @generated from rpc buygo.v1.UploadService.CreateImageUpload
+   * @generated from rpc buygo.v1.UploadService.UploadImage
    */
-  createImageUpload: {
+  uploadImage: {
     methodKind: "unary";
-    input: typeof CreateImageUploadRequestSchema;
-    output: typeof CreateImageUploadResponseSchema;
+    input: typeof UploadImageRequestSchema;
+    output: typeof UploadImageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_buygo_v1_upload, 0);

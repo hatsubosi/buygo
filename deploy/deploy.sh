@@ -59,7 +59,6 @@ write_env() (
   } >env/api.env.new
   {
     echo "BUYGO_SITE_ORIGIN=$(setting BUYGO_SITE_ORIGIN)"
-    echo "BUYGO_S3_ENDPOINT=$(setting BUYGO_S3_ENDPOINT)"
     echo "BUYGO_IMAGE_PUBLIC_BASE_URL=$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)"
     echo "CLOUDFLARE_IPS=$(grep -v '^#' cloudflare-ips.txt | xargs)"
   } >env/web.env.new

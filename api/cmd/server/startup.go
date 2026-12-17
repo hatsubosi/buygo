@@ -162,7 +162,7 @@ var imageSettings = []string{
 
 // imageStorageFromEnv returns the image storage settings and whether
 // uploads are on. With any setting missing, development turns uploads off
-// (the caller warns; CreateImageUpload then answers FailedPrecondition)
+// (the caller warns; UploadImage then answers FailedPrecondition)
 // and any other environment refuses to start (A-13). The endpoint and the
 // public base must be absolute http(s) URLs, the base https outside
 // development (images on an https site).

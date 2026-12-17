@@ -1,9 +1,13 @@
-/** Same limits as the backend (domain/image): at most 2 MiB of JPEG, PNG or WebP. */
-export const MAX_IMAGE_BYTES = 2 << 20;
-/** The browser shrinks images to this long edge before uploading (2-11). */
+/** Same limit as the backend (domain/image): at most 10 MiB of JPEG, PNG or WebP. */
+export const MAX_IMAGE_BYTES = 10 << 20;
+/** The long edge of what the server stores; the browser shrinks to it to send less. */
 export const MAX_LONG_EDGE = 1600;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const JPEG_QUALITY = 0.85;
+/**
+ * High, because the server compresses the picture once more (to WebP): 0.85
+ * added noise around small print, and what is stored is no smaller for it.
+ */
+const JPEG_QUALITY = 0.95;
 
 /** A sentence to show beside the upload button. */
 export class ImageError extends Error {}
@@ -30,8 +34,8 @@ export function needsReencode(type: string, bytes: number, width: number, height
 /**
  * Returns the file itself when it already fits, otherwise a JPEG redrawn with
  * the long edge at most 1600 (on white, so a transparent PNG does not turn
- * black). Throws ImageError when the browser cannot read it or the result is
- * still over 2 MiB.
+ * black). The server makes the final picture from either. Throws ImageError
+ * when the browser cannot read it or the result is still over 10 MiB.
  */
 export async function shrinkImage(file: Blob): Promise<Blob> {
   let bitmap: ImageBitmap;
@@ -47,15 +51,16 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
     canvas.width = size.width;
     canvas.height = size.height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new ImageError('這個瀏覽器不能縮小圖片，請換一張 2 MiB 以內的圖片');
+    if (!ctx) throw new ImageError('這個瀏覽器不能縮小圖片，請換一張 10 MiB 以內的圖片');
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.drawImage(bitmap, 0, 0, size.width, size.height);
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY),
     );
-    if (!blob) throw new ImageError('這個瀏覽器不能縮小圖片，請換一張 2 MiB 以內的圖片');
-    if (blob.size > MAX_IMAGE_BYTES) throw new ImageError('圖片縮小後仍超過 2 MiB，請換一張');
+    if (!blob) throw new ImageError('這個瀏覽器不能縮小圖片，請換一張 10 MiB 以內的圖片');
+    if (blob.size > MAX_IMAGE_BYTES) throw new ImageError('圖片縮小後仍超過 10 MiB，請換一張');
     return blob;
   } finally {
     bitmap.close();

@@ -38,11 +38,10 @@ type gbEnv struct {
 
 // upload stores a small image as if the organizer had uploaded it, and
 // returns its key.
-func (e *gbEnv) upload(t *testing.T, purpose image.Purpose, ext string) string {
+func (e *gbEnv) upload(t *testing.T, purpose image.Purpose) string {
 	t.Helper()
-	types := map[string]string{"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
-	key := image.NewKey(purpose, e.org.ID, uuid.NewString(), ext)
-	e.bucket.Put(t, key, types[ext], []byte("image"))
+	key := image.NewKey(purpose, e.org.ID, uuid.NewString())
+	e.bucket.Put(t, key)
 	return key
 }
 
@@ -684,7 +683,7 @@ func TestUpdateGroupBuy_OnlyManagersMayEdit(t *testing.T) {
 func TestGroupBuy_CoverImageKeyMustBeTheCallersUpload(t *testing.T) {
 	e := newGBEnv(t)
 	other := fixtures.ID("someone-else")
-	mine := e.upload(t, image.PurposeCover, "jpg")
+	mine := e.upload(t, image.PurposeCover)
 	for name, key := range map[string]string{
 		"another user's":  "cover/" + other + "/" + fixtures.ID("img-1") + ".jpg",
 		"wrong purpose":   "product/" + e.org.ID + "/" + fixtures.ID("img-1") + ".jpg",

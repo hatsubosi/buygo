@@ -14,42 +14,18 @@ const (
 	obj   = "33333333-3333-4333-8333-333333333333"
 )
 
-func TestExtension(t *testing.T) {
-	for typ, want := range map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"} {
-		got, ok := image.Extension(typ)
-		assert.True(t, ok, typ)
-		assert.Equal(t, want, got, typ)
-	}
-	for _, typ := range []string{"image/gif", "image/svg+xml", "text/html", "", "IMAGE/JPEG"} {
-		_, ok := image.Extension(typ)
-		assert.False(t, ok, typ)
-	}
-}
-
-func TestAllowed(t *testing.T) {
-	assert.True(t, image.Allowed("image/png", image.MaxBytes))
-	assert.True(t, image.Allowed("image/jpeg", 1))
-	assert.False(t, image.Allowed("image/jpeg", 0), "an empty object is no image")
-	assert.True(t, image.Allowed("image/webp; charset=binary", 10), "parameters are ignored")
-	assert.False(t, image.Allowed("image/png", image.MaxBytes+1), "2 MiB is the limit")
-	assert.False(t, image.Allowed("image/gif", 10))
-	assert.False(t, image.Allowed("application/octet-stream", 10))
-	assert.False(t, image.Allowed("image/png", -1))
-	assert.Equal(t, 2*1024*1024, image.MaxBytes)
-}
-
 func TestNewKeyAndOwned(t *testing.T) {
-	key := image.NewKey(image.PurposeProduct, user1, obj, "png")
-	assert.Equal(t, "product/"+user1+"/"+obj+".png", key)
+	key := image.NewKey(image.PurposeProduct, user1, obj)
+	assert.Equal(t, "product/"+user1+"/"+obj+".webp", key)
 	assert.True(t, image.Owned(key, image.PurposeProduct, user1))
 	assert.False(t, image.Owned(key, image.PurposeProduct, user2), "someone else's upload")
 	assert.False(t, image.Owned(key, image.PurposeSpec, user1), "uploaded for another place")
 
 	for _, bad := range []string{
-		"", "product/" + user1 + "/" + obj + ".gif", "product/" + user1 + "/" + obj,
-		"product/" + user1 + "/../" + obj + ".png", "/product/" + user1 + "/" + obj + ".png",
-		"product/" + user1 + "/" + obj + ".png?x=1", "product/not-a-uuid/" + obj + ".png",
-		"product/" + user1 + "/" + obj + ".png\n",
+		"", "product/" + user1 + "/" + obj + ".jpg", "product/" + user1 + "/" + obj,
+		"product/" + user1 + "/../" + obj + ".webp", "/product/" + user1 + "/" + obj + ".webp",
+		"product/" + user1 + "/" + obj + ".webp?x=1", "product/not-a-uuid/" + obj + ".webp",
+		"product/" + user1 + "/" + obj + ".webp\n",
 	} {
 		assert.False(t, image.Owned(bad, image.PurposeProduct, user1), bad)
 	}

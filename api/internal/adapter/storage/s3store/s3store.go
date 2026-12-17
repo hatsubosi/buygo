@@ -3,6 +3,7 @@
 package s3store
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -33,9 +34,8 @@ const opTimeout = 10 * time.Second
 
 // Store is an image.Store over one bucket.
 type Store struct {
-	client  *s3.Client
-	presign *s3.PresignClient
-	bucket  string
+	client *s3.Client
+	bucket string
 }
 
 var _ image.Store = (*Store)(nil)
@@ -54,11 +54,11 @@ func New(cfg Config) *Store {
 		// have no per-bucket host names.
 		UsePathStyle: true,
 		// The SDK otherwise adds CRC32 checksums that stores other than AWS
-		// do not all accept, and that a browser upload could not send.
+		// do not all accept.
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
 		ResponseChecksumValidation: aws.ResponseChecksumValidationWhenRequired,
 	})
-	return &Store{client: client, presign: s3.NewPresignClient(client), bucket: cfg.Bucket}
+	return &Store{client: client, bucket: cfg.Bucket}
 }
 
 // Client is the underlying S3 client, for tests and setup.
@@ -67,46 +67,34 @@ func (s *Store) Client() *s3.Client { return s.client }
 // Bucket is the bucket's name.
 func (s *Store) Bucket() string { return s.bucket }
 
-// PresignPut signs a PUT of key with its Content-Type, Content-Length and
-// If-None-Match: *, so the upload must send the same values and cannot
-// replace an object already there: once a key is attached, nobody can
-// swap its image for another through a URL that is still valid.
-func (s *Store) PresignPut(ctx context.Context, key, contentType string, size int64, expires time.Duration) (string, error) {
-	req, err := s.presign.PresignPutObject(ctx, &s3.PutObjectInput{
-		Bucket:        aws.String(s.bucket),
-		Key:           aws.String(key),
-		ContentType:   aws.String(contentType),
-		ContentLength: aws.Int64(size),
-		IfNoneMatch:   aws.String("*"),
-	}, s3.WithPresignExpires(expires))
-	if err != nil {
-		return "", fmt.Errorf("presign put %s: %w", key, err)
-	}
-	return req.URL, nil
-}
-
-// Stat reads an object's size and type with HEAD.
-func (s *Store) Stat(ctx context.Context, key string) (image.Object, error) {
+// Put stores an image. Its key is never used again for another picture, so
+// browsers may keep it for good.
+func (s *Store) Put(ctx context.Context, key string, data []byte) error {
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
-	out, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
-	if err != nil {
-		if isNotFound(err) {
-			return image.Object{}, image.ErrNotFound
-		}
-		return image.Object{}, fmt.Errorf("head %s: %w", key, err)
-	}
-	return image.Object{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType)}, nil
-}
-
-// Delete removes an object; S3 does not complain about a missing one.
-func (s *Store) Delete(ctx context.Context, key string) error {
-	ctx, cancel := context.WithTimeout(ctx, opTimeout)
-	defer cancel()
-	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
-		return fmt.Errorf("delete %s: %w", key, err)
+	if _, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:       aws.String(s.bucket),
+		Key:          aws.String(key),
+		ContentType:  aws.String(image.ContentType),
+		CacheControl: aws.String("public, max-age=31536000, immutable"),
+		Body:         bytes.NewReader(data),
+	}); err != nil {
+		return fmt.Errorf("put %s: %w", key, err)
 	}
 	return nil
+}
+
+// Exists asks for an object with HEAD.
+func (s *Store) Exists(ctx context.Context, key string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	if _, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}); err != nil {
+		if isNotFound(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("head %s: %w", key, err)
+	}
+	return true, nil
 }
 
 // isNotFound reports a missing object. HEAD has no body, so stores answer

@@ -269,7 +269,6 @@ func (s *EventService) CreateEvent(ctx context.Context, in EventInput) (*EventVi
 	if err != nil {
 		return nil, err
 	}
-	defer dropBadImages(ctx, s.images, imgs)
 	if err := imgs.check("cover_image_key", image.PurposeCover, ev.CoverImageKey, ""); err != nil {
 		return nil, err
 	}
@@ -418,7 +417,6 @@ func (s *EventService) UpdateEvent(ctx context.Context, id string, in EventInput
 	if err != nil {
 		return nil, err
 	}
-	defer dropBadImages(ctx, s.images, imgs)
 
 	updated, err := s.repo.Update(ctx, id, func(ev *event.Event) (*event.Event, error) {
 		if err := manageCheck(c, ev); err != nil {

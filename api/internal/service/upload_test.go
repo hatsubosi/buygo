@@ -3,9 +3,12 @@ package service_test
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
-	"strings"
+	"hash/crc32"
+	stdimage "image"
+	"image/png"
 	"sync"
 	"testing"
 	"time"
@@ -17,6 +20,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/adapter/webpconv"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -56,21 +60,29 @@ func newUploadEnv(t *testing.T) *uploadEnv {
 		db:     db,
 		clk:    clk,
 		bucket: bucket,
-		up:     service.NewUploadService(bucket.Store, testImageBase, repo, newUploadQuota(), clk.Now),
+		up:     service.NewUploadService(bucket.Store, testImageBase, webpconv.New(), repo, newUploadQuota(), clk.Now),
 		gbs:    service.NewGroupBuyService(repo, clk.Now, service.WithImageStore(bucket.Store)),
 		org:    org,
 		orgCtx: fixtures.AuthContext(org),
 	}
 }
 
-// TestRule_UP01_UploadUrlRestricted: upload URLs only for organizers,
-// sysadmins and whoever runs something; only images up to 2 MiB; at most
-// 100 per person in any 24 hours; an attached key must be the caller's own
-// upload of an allowed image, and a bad object is refused and deleted.
-func TestRule_UP01_UploadUrlRestricted(t *testing.T) {
+// tiny is a small PNG picture.
+var tiny = func() []byte {
+	var b bytes.Buffer
+	if err := png.Encode(&b, stdimage.NewGray(stdimage.Rect(0, 0, 8, 6))); err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}()
+
+// TestRule_UP01_UploadRestricted: only organizers, sysadmins and whoever runs
+// something upload; only readable images up to 10 MiB; what is stored is WebP;
+// an attached key must be the caller's own upload.
+func TestRule_UP01_UploadRestricted(t *testing.T) {
 	e := newUploadEnv(t)
 
-	t.Run("who may ask", func(t *testing.T) {
+	t.Run("who may upload", func(t *testing.T) {
 		admin := fixtures.AuthContext(fixtures.User(t, e.db, "admin", user.RoleSysAdmin))
 		plain := fixtures.AuthContext(fixtures.User(t, e.db, "plain", user.RoleUser))
 		managerUser := fixtures.User(t, e.db, "manager", user.RoleUser)
@@ -78,106 +90,94 @@ func TestRule_UP01_UploadUrlRestricted(t *testing.T) {
 		require.NoError(t, err)
 		fixtures.GroupBuyManager(t, e.db, gb.GroupBuy.ID, managerUser.ID)
 
-		ask := func(ctx context.Context) error {
-			_, err := e.up.CreateImageUpload(ctx, image.PurposeCover, "image/png", 1000)
-			return err
+		for name, tt := range map[string]struct {
+			ctx  context.Context
+			want error
+		}{
+			"nobody":                  {context.Background(), service.ErrUnauthorized},
+			"a user who runs nothing": {plain, service.ErrPermissionDenied},
+			"an organizer":            {e.orgCtx, nil},
+			"a sysadmin":              {admin, nil},
+			"a manager":               {fixtures.AuthContext(managerUser), nil},
+		} {
+			assert.ErrorIs(t, e.up.MayUpload(tt.ctx), tt.want, name)
+			_, err := e.up.UploadImage(tt.ctx, image.PurposeCover, tiny)
+			assert.ErrorIs(t, err, tt.want, name)
 		}
-		assert.ErrorIs(t, ask(context.Background()), service.ErrUnauthorized)
-		assert.ErrorIs(t, ask(plain), service.ErrPermissionDenied, "a user who runs nothing")
-		assert.NoError(t, ask(e.orgCtx), "an organizer")
-		assert.NoError(t, ask(admin), "a sysadmin")
-		assert.NoError(t, ask(fixtures.AuthContext(managerUser)), "a manager")
 	})
 
-	t.Run("only images up to 2 MiB", func(t *testing.T) {
-		bad := map[string]func() error{
-			"no purpose": func() error {
-				_, err := e.up.CreateImageUpload(e.orgCtx, "", "image/png", 1000)
-				return err
-			},
-			"an unknown purpose": func() error {
-				_, err := e.up.CreateImageUpload(e.orgCtx, "avatar", "image/png", 1000)
-				return err
-			},
-			"a GIF": func() error {
-				_, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/gif", 1000)
-				return err
-			},
-			"over 2 MiB": func() error {
-				_, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", image.MaxBytes+1)
-				return err
-			},
-			"empty": func() error {
-				_, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 0)
-				return err
-			},
-		}
-		for name, call := range bad {
-			assert.ErrorIs(t, call(), service.ErrInvalidArgument, name)
+	t.Run("only readable images up to 10 MiB", func(t *testing.T) {
+		huge := bytes.Clone(tiny) // a PNG that says it is 60000 x 60000
+		binary.BigEndian.PutUint32(huge[16:], 60000)
+		binary.BigEndian.PutUint32(huge[20:], 60000)
+		binary.BigEndian.PutUint32(huge[29:], crc32.ChecksumIEEE(huge[12:29]))
+		for name, tt := range map[string]struct {
+			purpose image.Purpose
+			file    []byte
+			says    string
+		}{
+			"no purpose":         {"", tiny, "purpose"},
+			"an unknown purpose": {"avatar", tiny, "purpose"},
+			"empty":              {image.PurposeCover, nil, "沒有收到圖片"},
+			"a GIF":              {image.PurposeCover, []byte("GIF89a"), "讀不了"},
+			"a web page":         {image.PurposeCover, []byte("<script>alert(1)</script>"), "讀不了"},
+			"too many pixels":    {image.PurposeCover, huge, "長寬太大"},
+			"over 10 MiB":        {image.PurposeCover, append(bytes.Clone(tiny), make([]byte, image.MaxUploadBytes)...), "10 MiB"},
+		} {
+			_, err := e.up.UploadImage(e.orgCtx, tt.purpose, tt.file)
+			assert.ErrorIs(t, err, service.ErrInvalidArgument, name)
+			assert.ErrorContains(t, err, tt.says, name)
 		}
 
-		got, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeSpec, "image/webp", image.MaxBytes)
-		require.NoError(t, err, "2 MiB is the limit")
+		full := append(bytes.Clone(tiny), make([]byte, image.MaxUploadBytes-len(tiny))...)
+		got, err := e.up.UploadImage(e.orgCtx, image.PurposeSpec, full)
+		require.NoError(t, err, "10 MiB is the limit")
 		assert.True(t, image.Owned(got.Key, image.PurposeSpec, e.org.ID), got.Key)
-		assert.True(t, strings.HasSuffix(got.Key, ".webp"), got.Key)
 		assert.Equal(t, "https://img.test/"+got.Key, got.PublicURL)
-		assert.NotEmpty(t, got.UploadURL)
-		again, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeSpec, "image/webp", 10)
+		stored := e.bucket.Get(t, got.Key)
+		assert.Equal(t, "WEBP", string(stored[8:12]), "stored as WebP, whatever came in")
+		assert.Less(t, len(stored), 1000)
+		again, err := e.up.UploadImage(e.orgCtx, image.PurposeSpec, tiny)
 		require.NoError(t, err)
 		assert.NotEqual(t, got.Key, again.Key, "every upload gets a new key")
 	})
 
 	t.Run("attaching", func(t *testing.T) {
 		stranger := fixtures.User(t, e.db, "stranger", user.RoleOrganizer)
-		png := bytes.Repeat([]byte{1}, 100)
 
-		theirs := image.NewKey(image.PurposeCover, stranger.ID, uuid.NewString(), "png")
-		e.bucket.Put(t, theirs, "image/png", png)
+		theirs := image.NewKey(image.PurposeCover, stranger.ID, uuid.NewString())
+		e.bucket.Put(t, theirs)
 		_, err := e.gbs.CreateGroupBuy(e.orgCtx, withCover(theirs))
 		assert.ErrorIs(t, err, service.ErrInvalidArgument, "someone else's upload")
-		assert.True(t, e.bucket.Exists(t, theirs), "someone else's object is left alone")
 
-		missing := image.NewKey(image.PurposeCover, e.org.ID, uuid.NewString(), "png")
-		_, err = e.gbs.CreateGroupBuy(e.orgCtx, withCover(missing))
+		_, err = e.gbs.CreateGroupBuy(e.orgCtx, withCover(image.NewKey(image.PurposeCover, e.org.ID, uuid.NewString())))
 		assert.ErrorIs(t, err, service.ErrInvalidArgument, "nothing was uploaded")
+		assert.ErrorContains(t, err, "圖片不存在")
 
-		big := image.NewKey(image.PurposeCover, e.org.ID, uuid.NewString(), "png")
-		e.bucket.Put(t, big, "image/png", make([]byte, image.MaxBytes+1))
-		_, err = e.gbs.CreateGroupBuy(e.orgCtx, withCover(big))
-		assert.ErrorIs(t, err, service.ErrInvalidArgument, "over 2 MiB")
-		assert.False(t, e.bucket.Exists(t, big), "the oversized object is deleted")
-
-		html := image.NewKey(image.PurposeCover, e.org.ID, uuid.NewString(), "png")
-		e.bucket.Put(t, html, "text/html", png)
-		_, err = e.gbs.CreateGroupBuy(e.orgCtx, withCover(html))
-		assert.ErrorIs(t, err, service.ErrInvalidArgument, "not an image type")
-		assert.False(t, e.bucket.Exists(t, html), "the wrong type is deleted")
-
-		good := image.NewKey(image.PurposeCover, e.org.ID, uuid.NewString(), "png")
-		e.bucket.Put(t, good, "image/png", png)
+		up, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
+		require.NoError(t, err)
+		good := up.Key
 		created, err := e.gbs.CreateGroupBuy(e.orgCtx, withCover(good))
 		require.NoError(t, err)
 		assert.Equal(t, good, created.GroupBuy.CoverImageKey)
 
 		// An unchanged key is not checked again, even when the object is gone.
-		require.NoError(t, e.bucket.Store.Delete(context.Background(), good))
+		e.bucket.Delete(t, good)
 		_, _, err = e.gbs.UpdateGroupBuy(e.orgCtx, created.GroupBuy.ID, withCover(good))
 		assert.NoError(t, err)
 
 		// Products and specs are checked the same way.
-		bigProduct := image.NewKey(image.PurposeProduct, e.org.ID, uuid.NewString(), "jpg")
-		e.bucket.Put(t, bigProduct, "image/jpeg", make([]byte, image.MaxBytes+1))
-		_, err = e.gbs.AddProduct(e.orgCtx, created.GroupBuy.ID, service.ProductInput{Name: "A", PriceOriginal: "100", ImageKey: bigProduct})
+		_, err = e.gbs.AddProduct(e.orgCtx, created.GroupBuy.ID, service.ProductInput{Name: "A", PriceOriginal: "100",
+			ImageKey: image.NewKey(image.PurposeProduct, e.org.ID, uuid.NewString())})
 		assert.ErrorIs(t, err, service.ErrInvalidArgument)
-		assert.False(t, e.bucket.Exists(t, bigProduct))
 
-		specKey := image.NewKey(image.PurposeSpec, e.org.ID, uuid.NewString(), "png")
+		specKey := image.NewKey(image.PurposeSpec, e.org.ID, uuid.NewString())
 		_, err = e.gbs.AddProduct(e.orgCtx, created.GroupBuy.ID, service.ProductInput{
 			Name: "B", PriceOriginal: "100", Specs: []service.SpecInput{{Name: "", ImageKey: specKey}},
 		})
 		assert.ErrorIs(t, err, service.ErrInvalidArgument, "a spec image that was never uploaded")
 
-		e.bucket.Put(t, specKey, "image/png", png)
+		e.bucket.Put(t, specKey)
 		p, err := e.gbs.AddProduct(e.orgCtx, created.GroupBuy.ID, service.ProductInput{
 			Name: "B", PriceOriginal: "100", Specs: []service.SpecInput{{Name: "", ImageKey: specKey}},
 		})
@@ -186,7 +186,7 @@ func TestRule_UP01_UploadUrlRestricted(t *testing.T) {
 
 		res, err := e.gbs.BatchAddProducts(e.orgCtx, created.GroupBuy.ID, []service.ProductInput{
 			{Name: "C", PriceOriginal: "1"},
-			{Name: "D", PriceOriginal: "1", ImageKey: image.NewKey(image.PurposeProduct, e.org.ID, uuid.NewString(), "png")},
+			{Name: "D", PriceOriginal: "1", ImageKey: image.NewKey(image.PurposeProduct, e.org.ID, uuid.NewString())},
 		}, false)
 		require.NoError(t, err)
 		require.Len(t, res.Errors, 1, "a batch item with a missing image is an item error")
@@ -202,20 +202,20 @@ func withCover(key string) service.GroupBuySettingsInput {
 	return in
 }
 
-// TestRule_UP01_DailyLimit: the 100th upload URL in 24 hours is given, the
+// TestRule_UP01_DailyLimit: the 100th image in 24 hours is taken, the
 // 101st is refused with ResourceExhausted, and 24 hours later there is room
 // again. Each person has a count of their own.
 func TestRule_UP01_DailyLimit(t *testing.T) {
 	e := newUploadEnv(t)
 	other := fixtures.AuthContext(fixtures.User(t, e.db, "other-org", user.RoleOrganizer))
 	ask := func(ctx context.Context) error {
-		_, err := e.up.CreateImageUpload(ctx, image.PurposeProduct, "image/jpeg", 1000)
+		_, err := e.up.UploadImage(ctx, image.PurposeProduct, tiny)
 		return err
 	}
 
 	// Refused requests do not use up the count.
 	for i := 0; i < 3; i++ {
-		_, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeProduct, "image/gif", 1000)
+		_, err := e.up.UploadImage(e.orgCtx, image.PurposeProduct, []byte("GIF89a"))
 		require.ErrorIs(t, err, service.ErrInvalidArgument)
 	}
 	for i := 1; i <= service.MaxUploadsPerDay; i++ {
@@ -233,11 +233,11 @@ func TestRule_UP01_DailyLimit(t *testing.T) {
 }
 
 // TestRule_UP01_DailyLimitHoldsUnderConcurrency: with 5 left, 20 requests
-// at once give exactly 5 URLs.
+// at once store exactly 5 images.
 func TestRule_UP01_DailyLimitHoldsUnderConcurrency(t *testing.T) {
 	e := newUploadEnv(t)
 	for i := 0; i < service.MaxUploadsPerDay-5; i++ {
-		_, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+		_, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 		require.NoError(t, err)
 	}
 
@@ -250,7 +250,7 @@ func TestRule_UP01_DailyLimitHoldsUnderConcurrency(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, err := e.up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+			_, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -267,21 +267,21 @@ func TestRule_UP01_DailyLimitHoldsUnderConcurrency(t *testing.T) {
 	assert.Equal(t, 15, exhausted)
 }
 
-// TestCreateImageUpload_DisabledWithoutStorage: with no storage configured
+// TestUploadImage_DisabledWithoutStorage: with no storage configured
 // (development without the S3 settings) uploads are refused with
 // FailedPrecondition, and so is attaching a new key.
-func TestCreateImageUpload_DisabledWithoutStorage(t *testing.T) {
+func TestUploadImage_DisabledWithoutStorage(t *testing.T) {
 	db := pgtest.New(t)
 	repo := postgres.NewGroupBuyRepository(db)
 	org := fixtures.AuthContext(fixtures.User(t, db, "organizer", user.RoleOrganizer))
 	orgUser := fixtures.ID("organizer")
 
-	up := service.NewUploadService(nil, "", repo, newUploadQuota(), time.Now)
-	_, err := up.CreateImageUpload(org, image.PurposeCover, "image/png", 10)
+	up := service.NewUploadService(nil, "", webpconv.New(), repo, newUploadQuota(), time.Now)
+	_, err := up.UploadImage(org, image.PurposeCover, tiny)
 	assert.ErrorIs(t, err, service.ErrFailedPrecondition)
 
 	gbs := service.NewGroupBuyService(repo, time.Now)
-	_, err = gbs.CreateGroupBuy(org, withCover(image.NewKey(image.PurposeCover, orgUser, uuid.NewString(), "png")))
+	_, err = gbs.CreateGroupBuy(org, withCover(image.NewKey(image.PurposeCover, orgUser, uuid.NewString())))
 	assert.ErrorIs(t, err, service.ErrInvalidArgument)
 	assert.Contains(t, err.Error(), "圖片上傳未啟用")
 }
@@ -289,31 +289,31 @@ func TestCreateImageUpload_DisabledWithoutStorage(t *testing.T) {
 // countingStore wraps a store, counts its calls and can fail them.
 type countingStore struct {
 	image.Store
-	mu                    sync.Mutex
-	stats, presigns       int
-	failStat, failPresign error
+	mu                sync.Mutex
+	stats, puts       int
+	failStat, failPut error
 }
 
-func (c *countingStore) Stat(ctx context.Context, key string) (image.Object, error) {
+func (c *countingStore) Exists(ctx context.Context, key string) (bool, error) {
 	c.mu.Lock()
 	c.stats++
 	fail := c.failStat
 	c.mu.Unlock()
 	if fail != nil {
-		return image.Object{}, fail
+		return false, fail
 	}
-	return c.Store.Stat(ctx, key)
+	return c.Store.Exists(ctx, key)
 }
 
-func (c *countingStore) PresignPut(ctx context.Context, key, contentType string, size int64, expires time.Duration) (string, error) {
+func (c *countingStore) Put(ctx context.Context, key string, data []byte) error {
 	c.mu.Lock()
-	c.presigns++
-	fail := c.failPresign
+	c.puts++
+	fail := c.failPut
 	c.mu.Unlock()
 	if fail != nil {
-		return "", fail
+		return fail
 	}
-	return c.Store.PresignPut(ctx, key, contentType, size, expires)
+	return c.Store.Put(ctx, key, data)
 }
 
 // Storage is only asked for callers who run something, at most 300 keys
@@ -334,7 +334,7 @@ func TestAttachImages_StorageRequestsAreBounded(t *testing.T) {
 	specs := func(owner string, n int) []service.SpecInput {
 		out := make([]service.SpecInput, n)
 		for i := range out {
-			out[i] = service.SpecInput{Name: fmt.Sprintf("s%d", i), ImageKey: image.NewKey(image.PurposeSpec, owner, uuid.NewString(), "png")}
+			out[i] = service.SpecInput{Name: fmt.Sprintf("s%d", i), ImageKey: image.NewKey(image.PurposeSpec, owner, uuid.NewString())}
 		}
 		return out
 	}
@@ -358,21 +358,22 @@ func TestAttachImages_StorageRequestsAreBounded(t *testing.T) {
 	assert.NotContains(t, err.Error(), "secret-endpoint", "storage details stay in the log")
 }
 
-// A URL that could not be made does not use up the daily count.
-func TestCreateImageUpload_FailedPresignGivesTheCountBack(t *testing.T) {
+// An image that could not be stored does not use up the daily count.
+func TestUploadImage_FailedStoreGivesTheCountBack(t *testing.T) {
 	e := newUploadEnv(t)
-	store := &countingStore{Store: e.bucket.Store, failPresign: errors.New("signing broke")}
-	up := service.NewUploadService(store, testImageBase, postgres.NewGroupBuyRepository(e.db), newUploadQuota(), e.clk.Now)
+	store := &countingStore{Store: e.bucket.Store, failPut: errors.New("https://secret-endpoint: 503")}
+	up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), newUploadQuota(), e.clk.Now)
 	for i := 0; i < 3; i++ {
-		_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+		_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 		require.ErrorIs(t, err, service.ErrUnavailable)
+		assert.NotContains(t, err.Error(), "secret-endpoint", "storage details stay in the log")
 	}
-	store.failPresign = nil
+	store.failPut = nil
 	for i := 1; i <= service.MaxUploadsPerDay; i++ {
-		_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+		_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 		require.NoError(t, err, "upload %d", i)
 	}
-	_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+	_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 	assert.ErrorIs(t, err, service.ErrResourceExhausted)
 }
 
@@ -384,15 +385,15 @@ func (brokenQuota) Take(context.Context, string, time.Time) (bool, error) {
 }
 func (brokenQuota) GiveBack(context.Context, string, time.Time) error { return nil }
 
-// Without the count nobody knows whether the limit is reached: no URL.
-func TestCreateImageUpload_RefusedWhenTheCountIsUnknown(t *testing.T) {
+// Without the count nobody knows whether the limit is reached: nothing is stored.
+func TestUploadImage_RefusedWhenTheCountIsUnknown(t *testing.T) {
 	e := newUploadEnv(t)
 	store := &countingStore{Store: e.bucket.Store}
-	up := service.NewUploadService(store, testImageBase, postgres.NewGroupBuyRepository(e.db), brokenQuota{}, e.clk.Now)
-	_, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10)
+	up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), brokenQuota{}, e.clk.Now)
+	_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
 	require.ErrorIs(t, err, service.ErrUnavailable)
 	assert.NotContains(t, err.Error(), "10.1.2.3", "the cause stays in the log")
-	assert.Zero(t, store.presigns)
+	assert.Zero(t, store.puts)
 }
 
 // Two API instances: with a count each a person gets the limit twice, with
@@ -402,9 +403,9 @@ func TestRule_UP01_DailyLimitAcrossInstances(t *testing.T) {
 	granted := func(a, b service.UploadQuota) int {
 		n := 0
 		for _, q := range []service.UploadQuota{a, b} {
-			up := service.NewUploadService(e.bucket.Store, testImageBase, postgres.NewGroupBuyRepository(e.db), q, e.clk.Now)
+			up := service.NewUploadService(e.bucket.Store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), q, e.clk.Now)
 			for range service.MaxUploadsPerDay + 1 {
-				if _, err := up.CreateImageUpload(e.orgCtx, image.PurposeCover, "image/png", 10); err == nil {
+				if _, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny); err == nil {
 					n++
 				}
 			}

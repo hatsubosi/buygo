@@ -90,7 +90,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.GroupBuyServiceUpdateProductProcedure:              accessAuthenticated,
 	buygov1connect.GroupBuyServiceUpdateRateRoundingTemplateProcedure: accessSysAdmin,
 	buygov1connect.GroupBuyServiceUpdateSpecTemplateProcedure:         accessSysAdmin,
-	buygov1connect.UploadServiceCreateImageUploadProcedure:            accessAuthenticated,
+	buygov1connect.UploadServiceUploadImageProcedure:                  accessAuthenticated,
 	buygov1connect.UserServiceAcceptManagerInviteProcedure:            accessAuthenticated,
 	buygov1connect.UserServiceAddFavoriteManagerProcedure:             accessAuthenticated,
 	buygov1connect.UserServiceCreateAccessTokenProcedure:              accessAuthenticated,

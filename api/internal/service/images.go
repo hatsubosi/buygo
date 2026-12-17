@@ -26,12 +26,10 @@ var errUploadsDisabled = errors.New("圖片上傳未啟用")
 // imageCheck answers whether the image keys of one request may be attached
 // (A-16b). Storage is asked before the transaction, so no lock waits on the
 // network; the check inside the transaction, which knows the stored keys,
-// uses those answers only for keys that changed, and the objects it refused
-// are deleted after the request.
+// uses those answers only for keys that changed.
 type imageCheck struct {
 	userID string
 	stat   map[string]error // the storage answer per key; nil = acceptable
-	bad    map[string]bool  // refused keys whose object must go
 }
 
 // maxImageChecks bounds how many distinct keys one request may have
@@ -65,7 +63,7 @@ func (s *GroupBuyService) checkImages(ctx context.Context, userID string, role u
 // checkImageKeys is checkImages for any service: store may be nil (uploads
 // disabled); m answers whether the caller runs anything.
 func checkImageKeys(ctx context.Context, store image.Store, m managesAnythingChecker, userID string, role user.Role, keys []imageKeyUse) (*imageCheck, error) {
-	c := &imageCheck{userID: userID, stat: map[string]error{}, bad: map[string]bool{}}
+	c := &imageCheck{userID: userID, stat: map[string]error{}}
 	var todo []string
 	for _, k := range keys {
 		if k.key == "" || !image.Owned(k.key, k.purpose, userID) {
@@ -109,7 +107,7 @@ func checkImageKeys(ctx context.Context, store image.Store, m managesAnythingChe
 	wg.Wait()
 	for i, key := range todo {
 		err := answers[i]
-		if err != nil && !errors.Is(err, errUploadsDisabled) && !errors.Is(err, errBadImage) {
+		if err != nil && !errors.Is(err, errUploadsDisabled) && !errors.Is(err, errNoImage) {
 			return nil, unavailableStorage(err)
 		}
 		c.stat[key] = err
@@ -117,24 +115,19 @@ func checkImageKeys(ctx context.Context, store image.Store, m managesAnythingChe
 	return c, nil
 }
 
-// errBadImage marks a stored object that is missing or not an acceptable
-// image; any other error from storage is passed on as it is.
-var errBadImage = errors.New("bad image")
+// errNoImage is storage's answer that it has no such object; any other error
+// from storage is passed on as it is.
+var errNoImage = errors.New("no such image")
 
 func statImage(ctx context.Context, store image.Store, key string) error {
 	if store == nil {
 		return errUploadsDisabled
 	}
-	obj, err := store.Stat(ctx, key)
-	switch {
-	case errors.Is(err, image.ErrNotFound):
-		return errBadImage
-	case err != nil:
-		return err
-	case !image.Allowed(obj.ContentType, obj.Size):
-		return errBadImage
+	ok, err := store.Exists(ctx, key)
+	if err == nil && !ok {
+		return errNoImage
 	}
-	return nil
+	return err
 }
 
 // imageKeyUse is a key of a request and the place it goes.
@@ -163,27 +156,8 @@ func (c *imageCheck) check(field string, purpose image.Purpose, key, old string)
 		return nil
 	case errors.Is(err, errUploadsDisabled):
 		return invalid("%s：%s", field, errUploadsDisabled.Error())
-	default: // errBadImage, the only other answer checkImages keeps
-		c.bad[key] = true
-		return invalid("%s 的圖片不存在，或不是 2 MiB 以內的 JPEG、PNG、WebP", field)
-	}
-}
-
-// dropBad deletes the objects check refused for being missing, too big or
-// of the wrong type. A failed delete is only logged: the request's answer
-// does not change.
-func (s *GroupBuyService) dropBad(ctx context.Context, c *imageCheck) {
-	dropBadImages(ctx, s.images, c)
-}
-
-func dropBadImages(ctx context.Context, store image.Store, c *imageCheck) {
-	if store == nil {
-		return
-	}
-	for key := range c.bad {
-		if err := store.Delete(context.WithoutCancel(ctx), key); err != nil {
-			slog.Warn("Deleting a refused image failed", "key", key, "error", err)
-		}
+	default: // errNoImage, the only other answer checkImages keeps
+		return invalid("%s 的圖片不存在，請重新上傳", field)
 	}
 }
 

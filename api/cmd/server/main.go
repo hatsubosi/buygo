@@ -24,6 +24,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
+	"github.com/hatsubosi/buygo/api/internal/adapter/webpconv"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
@@ -140,7 +141,7 @@ func main() {
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
 	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, service.WithImageStore(imageStore))
 	eventSvc := service.NewEventService(eventRepo, time.Now, service.WithEventImageStore(imageStore), service.WithDefaultTimeZone(defaultTimeZone))
-	uploadSvc := service.NewUploadService(imageStore, imageBase, groupBuyRepo,
+	uploadSvc := service.NewUploadService(imageStore, imageBase, webpconv.New(), groupBuyRepo,
 		memory.NewWindowCounter(service.MaxUploadsPerDay, service.UploadWindow), time.Now)
 
 	// 6. Handlers
@@ -176,8 +177,10 @@ func main() {
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewUploadServiceHandler(uploadHandler,
-		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
-	mux.Handle(path, handler)
+		handlerOptions(maxUploadRequestBytes, authInterceptor.NewUnaryInterceptor())...)
+	mux.Handle(path, uploadGate(func(w http.ResponseWriter, r *http.Request) bool {
+		return authInterceptor.Admit(w, r, uploadHandler.MayUpload)
+	}, maxUploadsAtOnce, uploadWait, handler))
 
 	registerAuthRoutes(mux, database, authConfig{
 		SiteOrigin:    siteOrigin,

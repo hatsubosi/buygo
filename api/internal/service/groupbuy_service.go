@@ -111,7 +111,6 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, in GroupBuySetting
 	if err != nil {
 		return nil, err
 	}
-	defer s.dropBad(ctx, imgs)
 	if err := imgs.check("cover_image_key", image.PurposeCover, in.CoverImageKey, ""); err != nil {
 		return nil, err
 	}
@@ -261,7 +260,6 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 	if err != nil {
 		return nil, nil, err
 	}
-	defer s.dropBad(ctx, imgs)
 
 	var repriced []*groupbuy.Product
 	updated, err := s.repo.UpdateSettings(ctx, id, func(tx groupbuy.SettingsTx, gb *groupbuy.GroupBuy) (*groupbuy.GroupBuy, error) {

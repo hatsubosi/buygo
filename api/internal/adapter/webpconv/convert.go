@@ -1,0 +1,237 @@
+// Package webpconv turns an uploaded picture into the WebP the site shows
+// (A-16b), in pure Go.
+package webpconv
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
+
+	"github.com/kolesa-team/go-webp/v2/decoder"
+	"github.com/kolesa-team/go-webp/v2/encoder"
+	"golang.org/x/image/draw"
+	"golang.org/x/sync/semaphore"
+
+	domain "github.com/hatsubosi/buygo/api/internal/domain/image"
+)
+
+const (
+	// maxLongEdge is the same in the browser (shrink-image.ts).
+	maxLongEdge = 1600
+	// quality was picked by looking at photos and at packaging with small
+	// print (7-6e).
+	quality = 85
+	// maxKept is the largest finished WebP stored without compressing it
+	// again.
+	maxKept = 1 << 20
+
+	// memoryBudget is how much memory conversions may take in all. Those that
+	// do not fit wait for others to finish; one that never fits is refused.
+	memoryBudget = 240 << 20
+	// scratch is what a conversion takes besides the unpacked picture, at
+	// most (measured), so four run at a time.
+	scratch = 60 << 20
+)
+
+// Converter is a domain.Converter. Use one for the whole process: it is what
+// keeps conversions at the same moment within the memory budget.
+type Converter struct {
+	memory *semaphore.Weighted
+}
+
+var _ domain.Converter = (*Converter)(nil)
+
+// New creates a Converter with nothing running.
+func New() *Converter {
+	return &Converter{memory: semaphore.NewWeighted(memoryBudget)}
+}
+
+// Convert implements domain.Converter. The size is read from the header and
+// checked before any pixel is unpacked. A lossy WebP that already is what
+// would be stored is returned as it is, so it does not lose quality again.
+func (c *Converter) Convert(ctx context.Context, file []byte) ([]byte, error) {
+	src, err := inspect(file)
+	if err != nil {
+		return nil, err
+	}
+	if src.width <= 0 || src.height <= 0 {
+		return nil, domain.ErrUnreadable
+	}
+	if src.width > domain.MaxPixels/src.height {
+		return nil, domain.ErrTooLarge
+	}
+	need := int64(src.width)*int64(src.height)*int64(src.bitsPerPixel)/8 + scratch
+	if need > memoryBudget {
+		return nil, domain.ErrTooLarge
+	}
+	if err := c.memory.Acquire(ctx, need); err != nil {
+		return nil, err
+	}
+	defer c.memory.Release(need)
+
+	m, err := src.decode()
+	if err != nil {
+		return nil, unreadable(err)
+	}
+	// The header's size is what the limits were checked against.
+	if m.Bounds().Size() != image.Pt(src.width, src.height) {
+		return nil, unreadable(fmt.Errorf("header says %dx%d, pixels are %v", src.width, src.height, m.Bounds().Size()))
+	}
+	if src.finished {
+		return file, nil
+	}
+	small := turn(shrink(m), src.orientation)
+	return encode(ctx, small, src.profile)
+}
+
+func unreadable(cause error) error {
+	return fmt.Errorf("%w: %w", domain.ErrUnreadable, cause)
+}
+
+// source is what a file's header says.
+type source struct {
+	width, height int
+	// bitsPerPixel is how much memory unpacking takes.
+	bitsPerPixel int
+	orientation  int    // EXIF, 1 to 8
+	profile      []byte // ICC, nil for sRGB
+	finished     bool   // already what Convert would store
+	decode       func() (image.Image, error)
+}
+
+func inspect(file []byte) (*source, error) {
+	switch {
+	case bytes.HasPrefix(file, []byte("\xFF\xD8\xFF")):
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(file))
+		if err != nil {
+			return nil, unreadable(err)
+		}
+		h := readJPEGHeader(file)
+		return &source{
+			width: cfg.Width, height: cfg.Height, bitsPerPixel: h.bitsPerPixel,
+			orientation: orientation(h.exif), profile: usableProfile(h.profile),
+			decode: func() (image.Image, error) { return jpeg.Decode(bytes.NewReader(file)) },
+		}, nil
+	case bytes.HasPrefix(file, []byte("\x89PNG\r\n\x1a\n")):
+		cfg, err := png.DecodeConfig(bytes.NewReader(file))
+		if err != nil {
+			return nil, unreadable(err)
+		}
+		exif, profile := readPNGHeader(file)
+		return &source{
+			width: cfg.Width, height: cfg.Height, bitsPerPixel: pngBitsPerPixel(file),
+			orientation: orientation(exif), profile: usableProfile(profile),
+			decode: func() (image.Image, error) { return png.Decode(bytes.NewReader(file)) },
+		}, nil
+	case len(file) >= 12 && string(file[:4]) == "RIFF" && string(file[8:12]) == "WEBP":
+		d, err := decoder.NewDecoderBytes(file, &decoder.Options{})
+		if err != nil {
+			return nil, unreadable(err)
+		}
+		f := d.GetFeatures()
+		h := readWebPHeader(file, f.Width, f.Height)
+		return &source{
+			width: f.Width, height: f.Height, bitsPerPixel: 32,
+			orientation: orientation(h.exif), profile: usableProfile(h.profile),
+			finished: h.plain && len(file) <= maxKept && max(f.Width, f.Height) <= maxLongEdge,
+			decode:   d.Decode,
+		}, nil
+	}
+	return nil, domain.ErrUnreadable
+}
+
+// strip is how many rows or columns shrink works on at once.
+const strip = 64
+
+// shrink returns m with its long edge at most maxLongEdge. It scales first
+// the width and then the height, a strip at a time: draw's scaler keeps 32
+// bytes for each pixel of the result's width and the source's height, 300 MB
+// for a 36-megapixel photo.
+func shrink(m image.Image) *image.RGBA {
+	b := m.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if long := max(w, h); long > maxLongEdge {
+		w, h = max(1, (w*maxLongEdge+long/2)/long), max(1, (h*maxLongEdge+long/2)/long)
+	}
+	if w == b.Dx() && h == b.Dy() {
+		out := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(out, out.Bounds(), m, b.Min, draw.Src)
+		return out
+	}
+	narrow := image.NewRGBA(image.Rect(0, 0, w, b.Dy()))
+	for y := 0; y < b.Dy(); y += strip {
+		end := min(y+strip, b.Dy())
+		draw.CatmullRom.Scale(narrow, image.Rect(0, y, w, end),
+			m, image.Rect(b.Min.X, b.Min.Y+y, b.Max.X, b.Min.Y+end), draw.Src, nil)
+	}
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	for x := 0; x < w; x += strip {
+		end := min(x+strip, w)
+		draw.CatmullRom.Scale(out, image.Rect(x, 0, end, h), narrow, image.Rect(x, 0, end, b.Dy()), draw.Src, nil)
+	}
+	return out
+}
+
+// turn applies an EXIF orientation.
+func turn(m *image.RGBA, orientation int) *image.RGBA {
+	if orientation == 1 {
+		return m
+	}
+	w, h := m.Rect.Dx(), m.Rect.Dy()
+	outW, outH := w, h
+	if orientation >= 5 {
+		outW, outH = h, w
+	}
+	out := image.NewRGBA(image.Rect(0, 0, outW, outH))
+	for y := range h {
+		for x := range w {
+			var tx, ty int
+			switch orientation {
+			case 2:
+				tx, ty = w-1-x, y
+			case 3:
+				tx, ty = w-1-x, h-1-y
+			case 4:
+				tx, ty = x, h-1-y
+			case 5:
+				tx, ty = y, x
+			case 6:
+				tx, ty = h-1-y, x
+			case 7:
+				tx, ty = h-1-y, w-1-x
+			case 8:
+				tx, ty = y, w-1-x
+			}
+			from, to := m.PixOffset(x, y), out.PixOffset(tx, ty)
+			copy(out.Pix[to:to+4], m.Pix[from:from+4])
+		}
+	}
+	return out
+}
+
+func encode(ctx context.Context, m *image.RGBA, profile []byte) ([]byte, error) {
+	opts, err := encoder.NewLossyEncoderOptions(encoder.PresetDefault, quality)
+	if err != nil {
+		return nil, fmt.Errorf("webp options: %w", err)
+	}
+	e, err := encoder.NewEncoder(m, opts)
+	if err != nil {
+		return nil, fmt.Errorf("webp encoder: %w", err)
+	}
+	defer e.Release()
+	var out bytes.Buffer
+	if err := e.EncodeContext(ctx, &out); err != nil {
+		return nil, fmt.Errorf("webp encode: %w", err)
+	}
+	if profile == nil {
+		return out.Bytes(), nil
+	}
+	chunks, err := webpChunks(out.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	return container(m.Rect.Dx(), m.Rect.Dy(), !m.Opaque(), profile, chunks), nil
+}

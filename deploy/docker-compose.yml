@@ -23,38 +23,30 @@ services:
       timeout: 5s
       retries: 30
 
-  # S3-compatible object storage for uploaded images, in place of R2. The
-  # browser and the API both reach it as storage.localhost:<port> (8333, or
-  # BUYGO_STORAGE_PORT; browsers send *.localhost to 127.0.0.1, inside compose
-  # the alias below points at this container), so upload URLs signed by the
-  # API work in the browser.
+  # S3-compatible object storage for uploaded images, in place of R2. The API
+  # writes to it as storage:8333; the browser only reads images, from
+  # storage.localhost:8333 (or BUYGO_STORAGE_PORT; browsers send *.localhost to
+  # 127.0.0.1).
   # Keep the image equal to api/internal/testutil/s3test.
   storage:
     image: chrislusf/seaweedfs:4.57
-    # The S3 port is the same inside and outside the container: upload URLs
-    # are signed for storage.localhost:<port>, which both sides must reach.
-    command: ["mini", "-dir=/data", "-s3.port=${BUYGO_STORAGE_PORT:-8333}"]
+    command: ["mini", "-dir=/data", "-s3.port=8333"]
     environment:
       AWS_ACCESS_KEY_ID: ${BUYGO_S3_ACCESS_KEY_ID:?set BUYGO_S3_ACCESS_KEY_ID in deploy/.env}
       AWS_SECRET_ACCESS_KEY: ${BUYGO_S3_SECRET_ACCESS_KEY:?set BUYGO_S3_SECRET_ACCESS_KEY in deploy/.env}
     ports:
-      - "127.0.0.1:${BUYGO_STORAGE_PORT:-8333}:${BUYGO_STORAGE_PORT:-8333}"
-    networks:
-      default:
-        aliases:
-          - storage.localhost
+      - "127.0.0.1:${BUYGO_STORAGE_PORT:-8333}:8333"
     volumes:
       - storage_data:/data
     healthcheck:
       # Any HTTP answer means the S3 API is up (an unsigned request gets 403).
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:${BUYGO_STORAGE_PORT:-8333}/"]
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:8333/"]
       interval: 2s
       timeout: 5s
       retries: 30
 
-  # Creates the image bucket, lets anyone read its objects (the public image
-  # addresses) and allows uploads from the site's origin only (CORS), then
-  # exits. Safe to run again.
+  # Creates the image bucket and lets anyone read its objects (the public image
+  # addresses), then exits. Safe to run again.
   storage-init:
     image: amazon/aws-cli:2.43.4
     environment:
@@ -62,15 +54,13 @@ services:
       AWS_SECRET_ACCESS_KEY: ${BUYGO_S3_SECRET_ACCESS_KEY}
       AWS_DEFAULT_REGION: us-east-1
       BUCKET: ${BUYGO_S3_BUCKET:?set BUYGO_S3_BUCKET in deploy/.env}
-      SITE_ORIGIN: ${BUYGO_SITE_ORIGIN:?set BUYGO_SITE_ORIGIN in deploy/.env}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        s3="aws --endpoint-url http://storage.localhost:${BUYGO_STORAGE_PORT:-8333} s3api"
+        s3="aws --endpoint-url http://storage:8333 s3api"
         $$s3 head-bucket --bucket "$$BUCKET" 2>/dev/null || $$s3 create-bucket --bucket "$$BUCKET"
         $$s3 put-bucket-policy --bucket "$$BUCKET" --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::$$BUCKET/*\"}]}"
-        $$s3 put-bucket-cors --bucket "$$BUCKET" --cors-configuration "{\"CORSRules\":[{\"AllowedOrigins\":[\"$$SITE_ORIGIN\"],\"AllowedMethods\":[\"PUT\"],\"AllowedHeaders\":[\"content-type\",\"if-none-match\"],\"MaxAgeSeconds\":3600}]}"
-        echo "bucket $$BUCKET ready; uploads allowed from $$SITE_ORIGIN"
+        echo "bucket $$BUCKET ready"
     depends_on:
       storage:
         condition: service_healthy
@@ -97,7 +87,7 @@ services:
       # Exactly one reverse proxy (Caddy) sits in front of the API.
       BUYGO_TRUSTED_PROXY: "true"
       # The storage service above; the bucket and keys come from .env.
-      BUYGO_S3_ENDPOINT: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}
+      BUYGO_S3_ENDPOINT: http://storage:8333
       BUYGO_IMAGE_PUBLIC_BASE_URL: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}/${BUYGO_S3_BUCKET}
     depends_on:
       migrate:
@@ -115,8 +105,7 @@ services:
         # The Caddy files built into the image (production's).
         deploy: .
     environment:
-      # For the Content-Security-Policy; the same addresses the API gets above.
-      BUYGO_S3_ENDPOINT: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}
+      # For the Content-Security-Policy; the same address the API gets above.
       BUYGO_IMAGE_PUBLIC_BASE_URL: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}/${BUYGO_S3_BUCKET}
     ports:
       - "${BUYGO_SITE_PORT:-8000}:80"

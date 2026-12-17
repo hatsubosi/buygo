@@ -1,0 +1,84 @@
+package interceptor_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
+)
+
+// Admit applies the interceptor's rules before the body is read.
+func TestAdmit(t *testing.T) {
+	e := newEnv(t)
+	ai := interceptor.NewAuthInterceptor(e.svc, interceptor.Config{SiteOrigin: siteOrigin, SecureCookie: true})
+	u := fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)
+	p := e.newSession(t, u)
+	tok := e.newToken(t, u, t0.Add(30*day))
+	gone := fixtures.User(t, e.db, "gone", user.RoleOrganizer)
+	suspended := e.newSession(t, gone)
+	require.NoError(t, e.users.Suspend(context.Background(), gone.ID, e.clk.Now()))
+
+	var seen auth.Identity
+	admit := func(c creds, refuse error) (bool, *httptest.ResponseRecorder) {
+		seen = auth.Identity{}
+		r := httptest.NewRequest(http.MethodPost, "/buygo.v1.UploadService/UploadImage", nil)
+		r.Header.Set("Content-Type", "application/json")
+		c.apply(r.Header)
+		w := httptest.NewRecorder()
+		ok := ai.Admit(w, r, func(ctx context.Context) error {
+			seen, _ = auth.FromContext(ctx)
+			return refuse
+		})
+		return ok, w
+	}
+	code := func(w *httptest.ResponseRecorder) string {
+		var body struct{ Code string }
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body), w.Body.String())
+		return body.Code
+	}
+
+	for name, c := range map[string]creds{"session": session(p), "token": token(tok)} {
+		ok, w := admit(c, nil)
+		assert.True(t, ok, name)
+		assert.Empty(t, w.Body.String(), name)
+		assert.Equal(t, auth.Identity{UserID: u.ID, Role: user.RoleOrganizer, ViaToken: name == "token"}, seen, name)
+	}
+	for name, tt := range map[string]struct {
+		c      creds
+		refuse error
+		want   string
+	}{
+		"nobody":         {creds{}, nil, "unauthenticated"},
+		"a bad token":    {token("nope"), nil, "unauthenticated"},
+		"a suspended":    {session(suspended), nil, "permission_denied"},
+		"another origin": {creds{cookie: p, origin: "https://evil.example"}, nil, "permission_denied"},
+		"not allowed":    {session(p), connect.NewError(connect.CodePermissionDenied, errors.New("no")), "permission_denied"},
+	} {
+		ok, w := admit(tt.c, tt.refuse)
+		assert.False(t, ok, name)
+		assert.Equal(t, tt.want, code(w), name)
+		assert.Equal(t, tt.refuse != nil, seen.UserID != "", "%s: the caller is asked about only when known", name)
+	}
+
+	// The renewed session reaches the browser although the interceptor, which
+	// runs next, sees nothing left to renew.
+	e.clk.Advance(25 * time.Hour)
+	ok, w := admit(session(p), nil)
+	assert.True(t, ok)
+	cookie := sessionCookie(t, w.Result().Header)
+	require.NotNil(t, cookie)
+	assert.Equal(t, p, cookie.Value)
+	assert.Positive(t, cookie.MaxAge)
+}

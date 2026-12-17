@@ -62,8 +62,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
 - 密碼與金鑰只放在 `deploy/.env`，不進版控（根目錄 `.gitignore` 忽略 `.env`）。
 - 對外的連接埠與設定檔都能換，預設值照上面：`BUYGO_SITE_PORT`（網站，8000）、`BUYGO_STORAGE_PORT`（物件儲存，8333）、
   `DB_PUBLISH_PORT`（給本機 `go run` 用的資料庫，5432）、`BUYGO_ENV_FILE`（`migrate`、`api` 讀的設定檔，`.env`）。
-  改了網站連接埠，`BUYGO_SITE_ORIGIN` 要跟著改（跨來源規則與登入回呼都用它）。物件儲存在容器裡外用同一個連接埠，
-  因為上傳網址的簽章包含主機與連接埠。
+  改了網站連接埠，`BUYGO_SITE_ORIGIN` 要跟著改（登入回呼與來源檢查都用它）。
 - 同一台機器再起一組獨立的組合（不碰 `deploy/.env`、不和預設那組搶連接埠與 volume）：另寫一份設定檔，
   裡面除了 `.env` 的項目再設上面四個變數（`BUYGO_ENV_FILE` 填這份檔案的絕對路徑），然後
 
@@ -81,18 +80,17 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
 - `api` 有設 `BUYGO_TRUSTED_PROXY=true`：前面剛好一層 Caddy，流量限制器取 `X-Forwarded-For` 最右邊的位址。
 - 請求大小上限 1 MiB（OR-18）：Caddy 對 `/api/*`、`/auth/*` 的請求本文超過 1048576 位元組回 413；
   API 在每個 Connect handler 上也設 `connect.WithReadMaxBytes(1 << 20)`，超過回 `resource_exhausted`。
+  唯一的例外是上傳圖片（`/api/buygo.v1.UploadService/*`）：兩層都是 14 MiB，剛好放得下用 JSON（base64）傳的 10 MiB 圖片。
 
 ## 圖片儲存（SeaweedFS）
 
 - `storage` 是 S3 相容的 SeaweedFS（映像與 `api/internal/testutil/s3test` 相同），只在 `127.0.0.1:8333`（或 `BUYGO_STORAGE_PORT`）開放。
   它用 `.env` 的 `BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` 當自己的金鑰，本機填什麼都可以。
-- 瀏覽器與 API 都用 `storage.localhost:8333` 連它：瀏覽器把 `*.localhost` 送到本機，compose 網路裡則有同名的別名指到 `storage`。
-  上傳網址的簽章包含主機名稱，兩邊用同一個名稱，API 簽的網址瀏覽器才能直接用。Chrome、Firefox 會解析 `*.localhost`；
-  Safari 不一定，本機測上傳請用前兩者。
-- `storage-init` 每次啟動都會（重複執行也安全）：建立 `BUYGO_S3_BUCKET`、開放任何人讀取物件（圖片的公開網址就是
-  `http://storage.localhost:8333/<桶名>/<物件鍵>`）、設跨來源規則只允許 `BUYGO_SITE_ORIGIN` 用 `PUT` 上傳（請求標頭 `Content-Type`、`If-None-Match`）。
-  其他來源的預檢請求會被拒絕（403）。用 `ng serve`（`http://localhost:4200`）測上傳時，先跑一次
-  `docker compose -f deploy/docker-compose.yml run --rm -e BUYGO_SITE_ORIGIN=http://localhost:4200 storage-init`（規則只留最後一次的來源）。
+- 只有 API 會寫入（compose 網路裡的 `storage:8333`）；瀏覽器只讀圖片，網址是 `http://storage.localhost:8333/<桶名>/<物件鍵>`。
+  Chrome、Firefox 會把 `*.localhost` 送到本機；Safari 不一定，本機看圖片請用前兩者。
+- `storage-init` 每次啟動都會（重複執行也安全）：建立 `BUYGO_S3_BUCKET`，並開放任何人讀取物件。
+- 圖片由 API 轉成 WebP 才存（`api/internal/adapter/webpconv`）。轉檔一次最多用約 240 MB 記憶體，放不下的排隊；
+  `api/Dockerfile` 的 `GOMEMLIMIT=512MiB` 讓 Go 早一點回收。
 - 圖片留在 volume `buygo_storage_data`。正式環境用 R2，見〈[正式環境](#正式環境)〉。
 
 ## 前端開發（`ng serve`）
@@ -138,7 +136,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | 清單裡的項目 | 改成 |
 |---|---|
 | 第 1 節：把網域加進 Cloudflare、改 nameserver | 跳過，DNS 留在原本的地方 |
-| 第 3 節：R2 的圖片桶接自訂網域 | 自訂網域要求網域在同一個 Cloudflare 帳號。不在的話改用別家 S3 相容的儲存服務（要能公開讀取、能設跨來源規則），端點填 `BUYGO_S3_ENDPOINT`，區域填 `BUYGO_S3_REGION`，第 6 節的 `BUYGO_IMAGE_PUBLIC_BASE_URL` 填那家給的公開讀取網址（要 https）。只在本機的 SeaweedFS 上測過，別家沒有測過 |
+| 第 3 節：R2 的圖片桶接自訂網域 | 自訂網域要求網域在同一個 Cloudflare 帳號。不在的話改用別家 S3 相容的儲存服務（要能公開讀取），端點填 `BUYGO_S3_ENDPOINT`，區域填 `BUYGO_S3_REGION`，第 6 節的 `BUYGO_IMAGE_PUBLIC_BASE_URL` 填那家給的公開讀取網址（要 https）。只在本機的 SeaweedFS 上測過，別家沒有測過 |
 | 第 4 節：設定防火牆 | `sudo bash ~/firewall.sh direct`：80 與 443 對所有人開放，`rich rules` 一樣是四條，但沒有 `source` |
 | 第 4 節：Cloudflare 的加密模式與各項功能 | 跳過 |
 | 第 4 節：新增 A 記錄 | 在你的 DNS 服務新增，直接指到主機的 IP；`dig +short <網域>` 要回傳主機的 IP。DNS 在 Cloudflare 的話選「僅 DNS」 |
@@ -212,19 +210,7 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 ### 兩個 R2 儲存桶
 
-- **圖片桶**：接自訂網域供公開讀取。跨來源規則（Bucket → Settings → CORS Policy）只允許本站上傳：
-
-  ```json
-  [
-    {
-      "AllowedOrigins": ["https://<網域>"],
-      "AllowedMethods": ["PUT"],
-      "AllowedHeaders": ["content-type", "if-none-match"],
-      "MaxAgeSeconds": 3600
-    }
-  ]
-  ```
-
+- **圖片桶**：接自訂網域供公開讀取。圖片由 API 寫入，瀏覽器不會直接上傳，所以不用設跨來源規則（CORS）。
 - **備份桶**：私有，不開公開讀取、不接自訂網域。備份裡有收件人的姓名、電話與地址，**絕對不要和圖片放同一個桶**。
   在 Settings → Object Lifecycle Rules 加一條「14 天後刪除」；腳本不刪舊檔。R2 通常在到期後 24 小時內刪除。
 - 兩把金鑰都選「Object Read & Write」並各自只限定一個桶。R2 沒有「只能寫」的權限

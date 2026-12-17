@@ -419,12 +419,12 @@ describe('GroupBuySettingsComponent', () => {
 
   it('shows why a cover could not be uploaded', async () => {
     const ctx = await setup();
-    ctx.uploads.upload.mockRejectedValue(new ImageError('圖片縮小後仍超過 2 MiB，請換一張'));
+    ctx.uploads.upload.mockRejectedValue(new ImageError('圖片縮小後仍超過 10 MiB，請換一張'));
     const file = must(ctx.el.querySelector<HTMLInputElement>('input[type="file"]'));
     Object.defineProperty(file, 'files', { value: [new Blob(['x'])] });
     file.dispatchEvent(new Event('change'));
     await ctx.settle();
-    expect(ctx.el.textContent).toContain('圖片縮小後仍超過 2 MiB，請換一張');
+    expect(ctx.el.textContent).toContain('圖片縮小後仍超過 10 MiB，請換一張');
   });
 
   it('previews the price conversion without saving it', async () => {

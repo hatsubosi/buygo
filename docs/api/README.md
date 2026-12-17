@@ -202,5 +202,31 @@ curl -s -X POST https://你的網站/api/buygo.v1.GroupBuyService/BatchAddProduc
 }
 ```
 
+## 範例：上傳圖片
+
+商品可以直接填外部圖片網址（`externalImageUrl`）。要把圖片存在 BuyGo，先用 `UploadService/UploadImage` 上傳，再把回應的 `imageKey` 填進商品、規格或封面：
+
+```sh
+printf '{"purpose":"IMAGE_PURPOSE_PRODUCT","image":"%s"}' "$(base64 < photo.jpg | tr -d '\n')" > upload.json
+curl -s -X POST https://你的網站/api/buygo.v1.UploadService/UploadImage \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d @upload.json
+```
+
+```json
+{
+  "imageKey": "product/5f0c…/9a1e….webp",
+  "publicUrl": "https://img.example.com/product/5f0c…/9a1e….webp"
+}
+```
+
+- `purpose` 要和用途相同：商品 `IMAGE_PURPOSE_PRODUCT`、規格 `IMAGE_PURPOSE_SPEC`、團購與活動的封面 `IMAGE_PURPOSE_COVER`。
+- 只收 JPEG、PNG、WebP，最大 10 MiB、4000 萬像素。**直接送原圖，不要自己先壓縮**：伺服器會轉正、縮到長邊 1600、
+  去掉拍攝地點等資訊並存成 WebP，先壓過一次只會讓畫質更差。
+- 每人 24 小時內最多 100 張。上傳後沒有填進任何地方的圖片不會出現在網站上。
+
+## 修改商品
+
 之後要改某項商品，用 `GroupBuyService/UpdateProduct`：更新時要把既有規格的 `id` 帶回去（包含沒有名稱的預設規格），
 沒帶 `id` 的規格會被當成新規格，漏掉的規格會被刪除。
