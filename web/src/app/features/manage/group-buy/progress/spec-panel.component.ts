@@ -175,7 +175,7 @@ export class SpecPanelComponent {
   readonly disabled = input(false);
   /** The sheet shows the name in its own title. */
   readonly hideTitle = input(false);
-  /** Goods were moved or failed; the overview should be read again. */
+  /** Goods were moved or failed: close this panel and read the overview again. */
   readonly moved = output<void>();
   /** The server said the overview is out of date (QUANTITY_EXCEEDED). */
   readonly stale = output<void>();
@@ -183,7 +183,7 @@ export class SpecPanelComponent {
   protected readonly name = computed(() => fullName(this.row()));
   protected readonly froms = computed(() => fromOptions([this.row()]));
   /**
-   * A re-read of the same spec (after a move or QUANTITY_EXCEEDED) keeps the
+   * A re-read of the same spec (after QUANTITY_EXCEEDED) keeps the
    * chosen 從, 到 and quantity while they still apply; another spec starts over.
    */
   readonly from = linkedSignal<SpecSummaryRow, S>({
@@ -325,11 +325,12 @@ export class SpecPanelComponent {
     this.notice.set('');
     try {
       await sendLines(this.manager, this.groupBuyId(), from, to, lines);
+      // Stays submitting: the parent closes the panel. Offering the button again
+      // would let a second click move the same goods on once more.
       this.moved.emit();
     } catch (err) {
       const text = this.failed(err);
       if (!this.notice()) this.error.set(text);
-    } finally {
       this.submitting.set(false);
     }
   }

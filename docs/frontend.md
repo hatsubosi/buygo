@@ -283,7 +283,7 @@ web/src/
 | `/manage/g/new` | 開新團購（含常用管理員的勾選區） | `CreateGroupBuy`、`ListRateRoundingTemplates` |
 | `/manage/g/:id/settings` | 團購設定（含常用管理員與管理員退出） | `GetGroupBuy`、`UpdateGroupBuy`、`UpdateGroupBuyStatus`、`CreateManagerInvite`、`RevokeManagerInvite`、`RemoveManager`、`DeleteGroupBuy`、`TransferGroupBuy`、`LookupUser`、常用管理員四個（`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`AddManagersFromFavorites`） |
 | `/manage/g/:id/products` | 商品管理 | `AddProduct`、`UpdateProduct`、`DeleteProduct`、`ListSpecTemplates`、`UploadImage` |
-| `/manage/g/:id/progress` | 到貨進度 | `GetSpecSummary`、`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems` |
+| `/manage/g/:id/progress` | 到貨進度（單一規格推進或標記失敗成功後，電腦的面板和手機的底部面板一樣會關閉） | `GetSpecSummary`、`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems` |
 | `/manage/g/:id/progress/batch` | 整批推進（主要操作） | 同上 |
 | `/manage/g/:id/orders` | 訂單列表 | `ListGroupBuyOrders` |
 | `/manage/g/:id/orders/new` | 替還沒有訂單的人建單：貼上使用者 ID → 確認名字 → 進入調整訂單的畫面 | `LookupUser`、`AdjustOrder` |

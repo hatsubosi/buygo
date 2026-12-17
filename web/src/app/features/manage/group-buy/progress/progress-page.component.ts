@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   type OnInit,
   signal,
@@ -96,6 +97,7 @@ export class ProgressPageComponent implements OnInit {
   private readonly manager = inject(ManagerService);
   private readonly dialog = inject(UiDialog);
   private readonly toast = inject(UiToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
   protected readonly statuses = ALL_STATUSES.map((status) => ({
@@ -172,7 +174,14 @@ export class ProgressPageComponent implements OnInit {
     });
   }
 
+  /**
+   * Closes the panel, as the phone's sheet closes, so a second click on 確認
+   * cannot move the goods one more status. Focus goes back to the spec's row.
+   */
   protected async afterMove(): Promise<void> {
+    const row = this.host.nativeElement.querySelector<HTMLElement>('.row-btn[aria-pressed="true"]');
+    this.selectedId.set(null);
+    row?.focus({ preventScroll: true });
     this.toast.show('已更新到貨進度');
     await this.load();
   }

@@ -160,6 +160,35 @@ describe('SpecPanelComponent', () => {
     expect(host.moved).toBe(1);
   });
 
+  it('sends a move once, even when clicked again after the answer', async () => {
+    const { el, fixture, manager, host } = await setup();
+    type(el, '1');
+    fixture.detectChanges();
+    const go = must(button(el, '確認：1 件改為海外發送'));
+    go.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    go.click();
+    await fixture.whenStable();
+    expect(manager.advanceStatus).toHaveBeenCalledTimes(1);
+    expect(host.moved).toBe(1);
+  });
+
+  it('can be sent again after a failure', async () => {
+    const manager = managerStub();
+    manager.advanceStatus.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    const { el, fixture, host } = await setup(manager);
+    const go = must(button(el, '確認：4 件改為海外發送'));
+    go.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.moved).toBe(0);
+    go.click();
+    await fixture.whenStable();
+    expect(manager.advanceStatus).toHaveBeenCalledTimes(2);
+    expect(host.moved).toBe(1);
+  });
+
   it('says which spec ran short and asks for a re-read', async () => {
     const manager = managerStub();
     manager.advanceStatus.mockRejectedValue(

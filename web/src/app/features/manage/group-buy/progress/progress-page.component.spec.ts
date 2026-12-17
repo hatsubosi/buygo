@@ -45,6 +45,7 @@ async function setup(rows = ROWS, status = LifecycleStatus.CLOSED) {
     groupBuy: signal(create(GroupBuySchema, { id: 'g1', effectiveStatus: status })),
     getSpecSummary: vi.fn().mockResolvedValue({ rows, buyerCount: 23 }),
     previewAdvance: vi.fn().mockResolvedValue({ allocations: [] }),
+    advanceStatus: vi.fn().mockResolvedValue({ allocations: [] }),
   };
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: ManagerService, useValue: manager }],
@@ -96,6 +97,52 @@ describe('ProgressPageComponent', () => {
       'HEATTECH 圓領長袖・黑 M',
     );
     expect(rowButton.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('moves the goods once when the confirm button is clicked twice', async () => {
+    const { el, fixture, manager } = await setup();
+    // After the move the goods are in the next status, so the panel would offer
+    // to move them on again.
+    manager.advanceStatus.mockImplementation(async () => {
+      manager.getSpecSummary.mockResolvedValue({
+        rows: [
+          row('p2', 'HEATTECH 圓領長袖', 'm', '黑 M', { [S.ORDERED]: 6, [S.SHIPPED_OVERSEAS]: 4 }),
+        ],
+        buyerCount: 23,
+      });
+      return { allocations: [] };
+    });
+    const rowButton = () =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.row-btn')).find(
+        (b) => b.textContent?.trim() === '黑 M',
+      );
+    const confirm = () =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('app-spec-panel button')).find((b) =>
+        b.textContent?.trim().startsWith('確認'),
+      );
+    const settle = async () => {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 20)); // the move, the re-read, the preview
+      fixture.detectChanges();
+    };
+    rowButton()?.click();
+    await settle();
+    document.body.append(el); // focus needs the page in the document
+    expect(confirm()?.textContent?.trim()).toBe('確認：4 件改為海外發送');
+    confirm()?.click();
+    await settle();
+    confirm()?.click();
+    await settle();
+
+    expect(manager.advanceStatus).toHaveBeenCalledTimes(1);
+    // Like the phone's sheet, the panel closes; the next move starts at the table.
+    expect(el.querySelector('app-spec-panel')).toBeNull();
+    expect(rowButton()?.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(rowButton());
+    rowButton()?.click();
+    await settle();
+    expect(confirm()?.textContent?.trim()).toBe('確認：4 件改為國內抵達');
+    expect(confirm()?.disabled).toBe(false);
   });
 
   it('hides 整批推進 when archived or nothing can move', async () => {
