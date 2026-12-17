@@ -101,6 +101,20 @@ describe('LoginComponent', () => {
     expect(gone.el.querySelector('.methods a')).not.toBeNull();
   });
 
+  it('talks of linking another login only when there is another one', async () => {
+    const note = (el: HTMLElement) => el.querySelector('.note')?.textContent ?? '';
+    const one = await setup({ options });
+    expect(note(one.el)).toContain('第一次登入會自動幫你建立資料');
+    expect(note(one.el)).not.toContain('登入方式');
+    TestBed.resetTestingModule();
+    const two = await setup({ options: { providers: ['line', 'google'], devLogin: false } });
+    expect(note(two.el)).toContain('綁定另一種登入方式');
+    TestBed.resetTestingModule();
+    // The fake login cannot be linked to anything.
+    const dev = await setup({ options: { providers: ['line'], devLogin: true } });
+    expect(note(dev.el)).not.toContain('登入方式');
+  });
+
   it('lists only the enabled providers, Discord then LINE then Google, as links with the redirect', async () => {
     const { el } = await setup({
       options: { providers: ['discord', 'line', 'google'], devLogin: false },
