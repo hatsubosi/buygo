@@ -4,7 +4,8 @@
 #
 # One pod, so one network namespace: pasta keeps the visitor's address, which a
 # bridge network of rootless containers replaces with its own. Only the two
-# ports below are published; the database and the API are not reachable.
+# ports below are published; the database, the API and the image
+# storage are not reachable.
 [Unit]
 Description=BuyGo
 
@@ -17,8 +18,9 @@ PublishPort=8443:443
 # The names the API's settings and site.conf use.
 AddHost=db:127.0.0.1
 AddHost=api:127.0.0.1
+AddHost=storage:127.0.0.1
 # By default the pod ends with its last container, which breaks off a restart
-# of all three at once.
+# of all of them at once.
 ExitPolicy=continue
 
 [Service]

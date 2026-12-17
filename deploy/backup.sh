@@ -1,7 +1,8 @@
 #!/bin/bash
 # Dumps the database, compressed, to the private backup bucket. Run by cron
 # once a day on the host (deploy/README.md); the bucket's own rule deletes
-# what is older than 14 days.
+# what is older than 14 days. A site that keeps its images itself has them
+# copied there too, under images/, which that rule must leave alone.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -15,14 +16,7 @@ finish() {
 }
 trap finish EXIT
 
-need BUYGO_S3_ENDPOINT BUYGO_BACKUP_S3_BUCKET BUYGO_BACKUP_S3_ACCESS_KEY_ID BUYGO_BACKUP_S3_SECRET_ACCESS_KEY
-BUCKET="$(setting BUYGO_BACKUP_S3_BUCKET)"
-AWS_ACCESS_KEY_ID="$(setting BUYGO_BACKUP_S3_ACCESS_KEY_ID)"
-AWS_SECRET_ACCESS_KEY="$(setting BUYGO_BACKUP_S3_SECRET_ACCESS_KEY)"
-AWS_DEFAULT_REGION="$(setting BUYGO_S3_REGION)"
-AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
-AWS_ENDPOINT_URL="$(setting BUYGO_S3_ENDPOINT)"
-export BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION AWS_ENDPOINT_URL
+backup_settings
 
 # The whole dump first, then the upload: a dump that breaks off is never stored.
 dump >"$file"
@@ -36,3 +30,9 @@ podman run --rm -i \
   -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
   docker.io/amazon/aws-cli:2.44.2 s3 cp --only-show-errors - "s3://$BUCKET/$name" <"$file"
 log "backup ok: $name ($(wc -c <"$file" | tr -d ' ') bytes)"
+
+# After the dump, so every image it mentions is already there.
+if own_storage; then
+  copy_images here backup
+  log "images backup ok"
+fi

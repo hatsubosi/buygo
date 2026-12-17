@@ -4,19 +4,26 @@
 # container, set up as launch-checklist.md says, with stand-ins for the
 # registry, for R2 and for Cloudflare.
 #
-#   deploy/rehearsal/up.sh cloudflare|direct     then: deploy/rehearsal/down.sh
+#   deploy/rehearsal/up.sh cloudflare|direct [own-storage]
+#   deploy/rehearsal/down.sh
+#
+# own-storage keeps the images on the host (README.md, 自己存圖片); the stand-in
+# for R2 then only takes the backups.
 #
 # Afterwards https://buygo.localhost answers on this machine (ports 80 and 443
 # must be free), through the stand-in for Cloudflare or straight from the host.
 set -euo pipefail
 MODE="${1:-}"
+STORAGE="${2:-r2}"
+usage() {
+  echo "usage: deploy/rehearsal/up.sh cloudflare|direct [own-storage]" >&2
+  exit 2
+}
+case "$STORAGE" in r2 | own-storage) ;; *) usage ;; esac
 case "$MODE" in
   cloudflare) ports=() ;;
   direct) ports=(-p 127.0.0.1:80:80 -p 127.0.0.1:443:443) ;;
-  *)
-    echo "usage: deploy/rehearsal/up.sh cloudflare|direct" >&2
-    exit 2
-    ;;
+  *) usage ;;
 esac
 cd "$(dirname "$0")/../.."
 P=buygo-rehearsal
@@ -82,7 +89,7 @@ printf '[[registry]]\nlocation = "registry.internal:5000"\ninsecure = true\n' |
   host tee /etc/containers/registries.conf.d/rehearsal.conf >/dev/null
 
 # What deploy.yml copies, and the settings.
-COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C deploy quadlet lib.sh deploy.sh backup.sh restore.sh | deploy tar -xf - -C /opt/buygo/deploy
+COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C deploy quadlet lib.sh deploy.sh backup.sh restore.sh restore-images.sh | deploy tar -xf - -C /opt/buygo/deploy
 host cat /root/firewall/cloudflare-ips.txt | deploy 'cat > /opt/buygo/deploy/cloudflare-ips.txt'
 {
   sed -e "s|^BUYGO_SITE_ORIGIN=.*|BUYGO_SITE_ORIGIN=https://buygo.localhost|" \
@@ -98,6 +105,12 @@ host cat /root/firewall/cloudflare-ips.txt | deploy 'cat > /opt/buygo/deploy/clo
   -e "s|^\(BUYGO_[A-Z]*_CLIENT_[A-Z]*\)=.*|\1=rehearsal|" \
   deploy/.env.production.example
   echo "BUYGO_IMAGE_REGISTRY=registry.internal:5000/hatsubosi"
+  # The last line of a name counts.
+  if [ "$STORAGE" = own-storage ]; then
+    echo "BUYGO_S3_ENDPOINT=http://storage:8333"
+    echo "BUYGO_IMAGE_PUBLIC_BASE_URL=https://buygo.localhost/images"
+    echo "BUYGO_BACKUP_S3_ENDPOINT=http://storage.internal:8333"
+  fi
 } | deploy 'umask 077; cat > /opt/buygo/deploy/.env'
 for bucket in images backups; do
   docker run --rm --network "$P" -e AWS_ACCESS_KEY_ID="$key" -e AWS_SECRET_ACCESS_KEY="$secret" \

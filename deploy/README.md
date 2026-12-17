@@ -7,7 +7,7 @@
 | `docker-compose.yml`、`Caddyfile` | 本機的組合（從原始碼建置） |
 | `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
-| `deploy.sh`、`backup.sh`、`restore.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原 |
+| `deploy.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原資料庫、還原圖片 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 的位址清單 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
@@ -19,6 +19,7 @@
 |---|---|
 | `/api/*` | API，**由反向代理去掉 `/api` 前綴**（API 本身把 Connect 服務掛在根路徑，例如 `/buygo.v1.GroupBuyService/ListGroupBuys`） |
 | `/auth/*` | API，路徑不變 |
+| `/images/*` | 圖片儲存，只讀、只認 API 給的檔名（正式環境用 R2 時沒有這一條） |
 | 其他 | 前端的靜態檔；找不到的路徑回 `index.html`，讓前端路由處理 |
 
 選「反向代理去掉前綴」的原因：API 不需要知道自己被掛在哪裡；`ng serve` 的代理（`web/proxy.conf.json`）用同樣的規則，
@@ -86,8 +87,8 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
 
 - `storage` 是 S3 相容的 SeaweedFS（映像與 `api/internal/testutil/s3test` 相同），只在 `127.0.0.1:8333`（或 `BUYGO_STORAGE_PORT`）開放。
   它用 `.env` 的 `BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` 當自己的金鑰，本機填什麼都可以。
-- 只有 API 會寫入（compose 網路裡的 `storage:8333`）；瀏覽器只讀圖片，網址是 `http://storage.localhost:8333/<桶名>/<物件鍵>`。
-  Chrome、Firefox 會把 `*.localhost` 送到本機；Safari 不一定，本機看圖片請用前兩者。
+- 只有 API 會寫入（compose 網路裡的 `storage:8333`）；瀏覽器從網站自己的網址讀圖片，`<BUYGO_SITE_ORIGIN>/images/<物件鍵>`，
+  由 Caddy 向 `storage` 拿（`site.conf`）。正式環境[自己存圖片](#自己存圖片)時也是這樣。
 - `storage-init` 每次啟動都會（重複執行也安全）：建立 `BUYGO_S3_BUCKET`，並開放任何人讀取物件。
 - 圖片由 API 轉成 WebP 才存（`api/internal/adapter/webpconv`）。轉檔一次最多用約 240 MB 記憶體，放不下的排隊；
   `api/Dockerfile` 的 `GOMEMLIMIT=512MiB` 讓 Go 早一點回收。
@@ -108,6 +109,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 ## 正式環境
 
 一台 AlmaLinux 10 主機，用 Podman 跑三個容器：`buygo-db`（PostgreSQL 19）、`buygo-api`、`buygo-web`（Caddy 加上前端的靜態檔）。
+圖片放在 R2；也可以[自己存圖片](#自己存圖片)，那會多一個容器 `buygo-storage`。
 
 ```
 訪客 →（Cloudflare →）主機 80／443 → firewalld 轉到 8080／8443 → Podman → Caddy（容器內 80／443）→ API → 資料庫
@@ -115,7 +117,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 
 - **不用 root**：容器屬於一般使用者 `deploy`，由這個使用者的 systemd 管理（Quadlet，單元檔在 `quadlet/`）。
   開了 linger，所以沒有人登入、主機重開之後也會自己跑起來；容器掛掉會自動重啟。
-- **三個容器在同一個 pod**，共用網路，互相用 `127.0.0.1` 連。不能改成各自一個容器加自訂網路：不用 root 的 Podman 在自訂網路上
+- **所有容器在同一個 pod**，共用網路，互相用 `127.0.0.1` 連。不能改成各自一個容器加自訂網路：不用 root 的 Podman 在自訂網路上
   會把連線來源換成它自己的位址，Caddy 就認不出連線是不是來自 Cloudflare（2026-12-17 在 Podman 6.1 上實測），流量限制也會把所有人算成同一個。
 - **建議經過 Cloudflare 的代理，這時只有它連得進來**：防火牆的 80 與 443 只接受 `cloudflare-ips.txt` 裡的位址。Caddy 也只相信這些位址說的訪客位址
   （`CF-Connecting-IP`），再把它交給 API 的流量限制器。清單由 GitHub Actions 的 `Cloudflare addresses` 每週比對；變紅時更新這個檔、重新部署，
@@ -150,6 +152,41 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 上線檢查加上 `LOGINS=google` 這樣的清單；清單第 6 節的「沒有輸出」會改成只印出留空的那幾個，第 9 節的 `/auth/providers` 只列出有啟用的。只想用假登入試功能的話，用本機的 compose 就好；正式的腳本不允許假登入，
 而 compose 那一組不可以開到公開網路：任何人都能用假登入變成系統管理員。
 
+### 自己存圖片
+
+不想用 R2 存圖片時，可以在同一台主機多跑一個容器 `buygo-storage`（SeaweedFS）。它只在 pod 裡面開，從外面連不到；
+訪客從 `https://<網域>/images/…` 讀圖片，由 Caddy 去拿，所以不需要另一個網域。和經不經過 Cloudflare 無關，兩種都可以搭配。
+
+照 [launch-checklist.md](launch-checklist.md) 做，換掉這幾項：
+
+| 清單裡的項目 | 改成 |
+|---|---|
+| 第 3 節：圖片桶、它的自訂網域與金鑰 | 跳過 |
+| 第 3 節：備份桶 | **仍然需要，而且要在別台機器上**：R2，或別家 S3 相容的服務。圖片也會備份到這裡 |
+| 第 3 節：14 天後刪除的規則 | 只套用到名稱開頭（prefix）是 `buygo-` 的檔案，**不可以套用到整個桶**，否則圖片的備份也會被刪掉 |
+| 第 6 節：`BUYGO_S3_ENDPOINT` | 照字面填 `http://storage:8333`；`deploy.sh` 看到這個值就會裝上儲存容器 |
+| 第 6 節：`BUYGO_S3_BUCKET` | `buygo-images` 就好，`deploy.sh` 會建立 |
+| 第 6 節：`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 自己產生，各跑一次 `openssl rand -hex 24` |
+| 第 6 節：`BUYGO_IMAGE_PUBLIC_BASE_URL` | `https://<網域>/images`（不是這個值 `deploy.sh` 會停下來） |
+| 第 6 節：多加一行 `BUYGO_BACKUP_S3_ENDPOINT` | 備份桶的端點；R2 是 `https://<帳號 ID>.r2.cloudflarestorage.com`。別家需要指定區域時再加 `BUYGO_BACKUP_S3_REGION` |
+
+要自己負責的事：
+
+- **備份**：`backup.sh` 匯出資料庫之後，會把備份桶裡還沒有的圖片複製到 `images/` 底下。沒設 `BUYGO_BACKUP_S3_ENDPOINT`，
+  或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
+- **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
+- **記憶體**：約 100 到 250 MB。
+- **隱私權政策**：`/privacy` 寫的是圖片放在 Cloudflare，自己存圖片時要改這一句（`web/src/app/features/legal/privacy-page.component.html`）。
+
+換主機或主機全毀時，照〈[備份與還原](#備份與還原)〉做，部署完再把圖片複製回來，已經在的不會動，中斷了可以再跑一次：
+
+```bash
+/opt/buygo/deploy/restore-images.sh
+```
+
+已經有圖片的網站要在 R2 與自己存之間換，**換設定之前要先自己把全部物件複製到新的地方**（物件鍵不變，資料庫不用改），沒有附腳本。
+從自己存換回 R2 時，`deploy.sh` 會移除儲存容器，圖片仍留在 volume `buygo-storage-data`。
+
 ### API 開多份
 
 程式可以同時跑多份，接同一個資料庫：登入狀態、權限、訂單與名額都以資料庫為準，不需要把同一個人固定到同一份。
@@ -176,6 +213,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | API 的啟動指令與健康檢查 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
 | API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`deploy.sh` 的 `write_env` |
 | Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `deploy.sh` 的 `write_env` |
+| 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |
 | 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
 
 ### 設定
@@ -194,6 +232,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | `BUYGO_S3_REGION` | 不用設（`auto`，R2 的值） |
 | `BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 圖片桶，與只能讀寫這個桶的金鑰 |
 | `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片桶自訂網域的網址，結尾沒有斜線；一定要 `https` |
+| `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設就和圖片的相同。[自己存圖片](#自己存圖片)時端點必填 |
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份桶與它自己的金鑰；只有 `backup.sh` 用，不會傳進 `api` |
 | `BUYGO_DISCORD_CLIENT_*`、`BUYGO_LINE_CLIENT_*`、`BUYGO_GOOGLE_CLIENT_*` | 三家登入的 ID 與密鑰；回呼網址是 `<BUYGO_SITE_ORIGIN>/auth/<discord｜line｜google>/callback` |
 | `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL`、`BUYGO_IMAGE_REGISTRY` | 選填；最後一個是映像從哪裡拉，沒設是 `ghcr.io/hatsubosi` |
@@ -238,9 +277,9 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
-1. 拉三個映像。失敗就停，什麼都沒變。
+1. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。失敗就停，什麼都沒變。
 2. `migrate up`。失敗就停，**不重啟**，舊版與它的設定都不動。
-3. 換上新的單元檔，重啟 `buygo-api` 與 `buygo-web`，等 API 的健康檢查通過。換的時候網站會中斷幾秒。
+3. 換上新的單元檔，重啟 `buygo-api` 與 `buygo-web`（`buygo-storage` 只有在它的單元檔或金鑰有變時才重啟），等 API 的健康檢查通過。換的時候網站會中斷幾秒。
    資料庫只有在它的單元檔或 pod 有變時才重啟。
 4. 在主機上經過 Caddy（8443）檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
 
@@ -277,7 +316,7 @@ systemctl --user status 'buygo*'
 
 `backup.sh` 匯出整個資料庫（`pg_dump` 的 custom 格式，本身已壓縮），先完整存成暫存檔並確認讀得出來，再上傳成
 `buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`；沒有另外的通知，請偶爾看一下。
-圖片不在備份裡（它們本來就在 R2）。
+圖片放在 R2 時不在備份裡；[自己存圖片](#自己存圖片)時會跟著複製到備份桶的 `images/`。
 
 還原會**取代整個資料庫**：
 
@@ -305,7 +344,7 @@ systemctl --user status 'buygo*'
 deploy/rehearsal/up.sh cloudflare
 ```
 
-不經過 Cloudflare 的做法用 `direct` 取代 `cloudflare`。之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。進主機執行腳本：
+不經過 Cloudflare 的做法用 `direct` 取代 `cloudflare`；後面再加 `own-storage` 就演練[自己存圖片](#自己存圖片)。之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。進主機執行腳本：
 
 ```bash
 docker exec -it buygo-rehearsal-host ssh -i /root/deploy-key deploy@localhost

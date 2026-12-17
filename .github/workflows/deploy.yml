@@ -58,7 +58,8 @@ jobs:
           opts=(-i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
                 -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ServerAliveInterval=30)
           scp -r "${opts[@]}" deploy/quadlet deploy/cloudflare-ips.txt deploy/lib.sh \
-            deploy/deploy.sh deploy/backup.sh deploy/restore.sh "$SSH_TARGET:/opt/buygo/deploy/"
+            deploy/deploy.sh deploy/backup.sh deploy/restore.sh deploy/restore-images.sh \
+            "$SSH_TARGET:/opt/buygo/deploy/"
           # shellcheck disable=SC2029 # $TAG is checked above and meant to expand here
           ssh "${opts[@]}" "$SSH_TARGET" /opt/buygo/deploy/deploy.sh "$TAG"
         env:

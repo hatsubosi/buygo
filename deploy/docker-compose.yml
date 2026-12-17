@@ -24,23 +24,24 @@ services:
       retries: 30
 
   # S3-compatible object storage for uploaded images, in place of R2. The API
-  # writes to it as storage:8333; the browser only reads images, from
-  # storage.localhost:8333 (or BUYGO_STORAGE_PORT; browsers send *.localhost to
-  # 127.0.0.1).
+  # writes to it and Caddy reads from it (/images/), both as storage:8333. The
+  # published port is for an API that runs outside compose (api/.env.example).
+  # The same command as quadlet/buygo-storage.container, but for the address.
   # Keep the image equal to api/internal/testutil/s3test.
   storage:
     image: chrislusf/seaweedfs:4.58
-    command: ["mini", "-dir=/data", "-s3.port=8333"]
+    command: server -dir=/data -ip=storage -ip.bind=0.0.0.0 -s3 -s3.port.iceberg=0 -s3.port.lance=0 -volume.port=9340 -volume.max=0 -volume.minFreeSpace=10 -volume.preStopSeconds=1 -s3.preStopSeconds=0 -master.volumeSizeLimitMB=1024 -master.telemetry=false -master.electionTimeout=1s
     environment:
       AWS_ACCESS_KEY_ID: ${BUYGO_S3_ACCESS_KEY_ID:?set BUYGO_S3_ACCESS_KEY_ID in deploy/.env}
       AWS_SECRET_ACCESS_KEY: ${BUYGO_S3_SECRET_ACCESS_KEY:?set BUYGO_S3_SECRET_ACCESS_KEY in deploy/.env}
+    stop_grace_period: 60s
     ports:
       - "127.0.0.1:${BUYGO_STORAGE_PORT:-8333}:8333"
     volumes:
       - storage_data:/data
     healthcheck:
-      # Any HTTP answer means the S3 API is up (an unsigned request gets 403).
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:8333/"]
+      # It has a leader, and the S3 API answers (403 to an unsigned request).
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:9333/cluster/healthz && curl -s -o /dev/null http://127.0.0.1:8333/"]
       interval: 2s
       timeout: 5s
       retries: 30
@@ -88,7 +89,7 @@ services:
       BUYGO_TRUSTED_PROXY: "true"
       # The storage service above; the bucket and keys come from .env.
       BUYGO_S3_ENDPOINT: http://storage:8333
-      BUYGO_IMAGE_PUBLIC_BASE_URL: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}/${BUYGO_S3_BUCKET}
+      BUYGO_IMAGE_PUBLIC_BASE_URL: ${BUYGO_SITE_ORIGIN}/images
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -106,7 +107,9 @@ services:
         deploy: .
     environment:
       # For the Content-Security-Policy; the same address the API gets above.
-      BUYGO_IMAGE_PUBLIC_BASE_URL: http://storage.localhost:${BUYGO_STORAGE_PORT:-8333}/${BUYGO_S3_BUCKET}
+      BUYGO_IMAGE_PUBLIC_BASE_URL: ${BUYGO_SITE_ORIGIN}/images
+      # Caddy answers /images/ from this bucket of the storage service.
+      BUYGO_IMAGE_BUCKET: ${BUYGO_S3_BUCKET}
     ports:
       - "${BUYGO_SITE_PORT:-8000}:80"
     volumes:
