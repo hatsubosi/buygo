@@ -1,0 +1,24 @@
+# One container only: the daily upload count and the rate limiter live in its
+# memory (A-16b).
+[Unit]
+Description=BuyGo API
+Requires=buygo-db.service
+After=buygo-db.service
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=buygo-api
+Image=@REGISTRY@/buygo-api:@TAG@
+Pod=buygo.pod
+Exec=server
+EnvironmentFile=/opt/buygo/deploy/env/api.env
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/health
+HealthInterval=5s
+HealthTimeout=5s
+HealthRetries=12
+Notify=healthy
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120

@@ -5,11 +5,12 @@
 | 檔案 | 用途 |
 |---|---|
 | `docker-compose.yml`、`Caddyfile` | 本機的組合（從原始碼建置） |
-| `docker-compose.prod.yml`、`Caddyfile.prod` | 正式環境（拉已建好的映像；自動憑證） |
+| `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
 | `deploy.sh`、`backup.sh`、`restore.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
-| `docker-compose.rehearsal.yml` | 在本機演練正式部署時疊加的檔 |
+| `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 的位址清單 |
+| `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
 瀏覽器開的網站只有一個來源 `http://localhost:8000`：
@@ -108,13 +109,38 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 
 ## 正式環境
 
-一台主機，用 `docker-compose.prod.yml` 跑三個容器：`db`（PostgreSQL 19）、`api`、`web`（Caddy 加上前端的靜態檔）。
+一台 AlmaLinux 10 主機，用 Podman 跑三個容器：`buygo-db`（PostgreSQL 19）、`buygo-api`、`buygo-web`（Caddy 加上前端的靜態檔）。
 
+```
+訪客 → Cloudflare → 主機 80／443 → firewalld 轉到 8080／8443 → Podman → Caddy（容器內 80／443）→ API → 資料庫
+```
+
+- **不用 root**：容器屬於一般使用者 `deploy`，由這個使用者的 systemd 管理（Quadlet，單元檔在 `quadlet/`）。
+  開了 linger，所以沒有人登入、主機重開之後也會自己跑起來；容器掛掉會自動重啟。
+- **三個容器在同一個 pod**，共用網路，互相用 `127.0.0.1` 連。不能改成各自一個容器加自訂網路：不用 root 的 Podman 在自訂網路上
+  會把連線來源換成它自己的位址，Caddy 就認不出連線是不是來自 Cloudflare（2026-12-17 在 Podman 6.1 上實測）。
+- **只有 Cloudflare 連得進來**：防火牆的 80 與 443 只接受 `cloudflare-ips.txt` 裡的位址。Caddy 也只相信這些位址說的訪客位址
+  （`CF-Connecting-IP`），再把它交給 API 的流量限制器。清單由 GitHub Actions 的 `Cloudflare addresses` 每週比對；變紅時更新這個檔、重新部署，
+  並把它複製到主機再跑一次 `firewall.sh`。
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
   標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
-- 憑證由 Caddy 自動申請與更新，`http://` 會轉到 `https://`。只有 80 與 443 對外；資料庫與 API 沒有對外的連接埠。
-- `api` **只能跑一個容器**：每日上傳次數與流量限制器都放在它的記憶體裡（A-16b）。不要用 `--scale`。
-- 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 寫死這個路徑）：compose 檔、四個腳本、`.env`，以及執行時產生的 `deployed.log`、`backup.log`。
+- 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證，請求會經過 Cloudflare），`http://` 會轉到 `https://`。
+- `api` **只能跑一個容器**：每日上傳次數與流量限制器都放在它的記憶體裡（A-16b）。
+- 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
+  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。
+
+### 本機與正式環境要一起改的地方
+
+本機與 CI 的端對端用 compose，正式環境用 Quadlet。路徑、標頭、請求大小（`site.conf`）與 Caddy 的映像（`proxy.Dockerfile`）是共用的；
+下面這些兩邊各寫一次，改一邊就要改另一邊：
+
+| 項目 | 本機 | 正式環境 |
+|---|---|---|
+| PostgreSQL 的版本與資料目錄 | `docker-compose.yml` 的 `db` | `quadlet/buygo-db.container` |
+| API 的啟動指令與健康檢查 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
+| API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`deploy.sh` 的 `write_env` |
+| Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `deploy.sh` 的 `write_env` |
+| 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
 
 ### 設定
 
@@ -123,7 +149,6 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 
 | 變數 | 用途 |
 |---|---|
-| `COMPOSE_FILE` | 固定是 `docker-compose.prod.yml`，讓這個資料夾裡的 `docker compose` 指令都指正式的檔；少了它腳本會拒絕執行 |
 | `APP_ENV` | 固定是 `production` |
 | `BUYGO_SITE_ORIGIN` | 網站網址 `https://<網域>`，結尾沒有斜線；也是 Caddy 申請憑證的網域 |
 | `BUYGO_CONTACT_URL` | 訪客怎麼聯絡你：表單或社群頁的 `https` 網址，公開顯示在隱私權政策與服務條款 |
@@ -135,17 +160,17 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片桶自訂網域的網址，結尾沒有斜線；一定要 `https` |
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份桶與它自己的金鑰；只有 `backup.sh` 用，不會傳進 `api` |
 | `BUYGO_DISCORD_CLIENT_*`、`BUYGO_LINE_CLIENT_*`、`BUYGO_GOOGLE_CLIENT_*` | 三家登入的 ID 與密鑰；回呼網址是 `<BUYGO_SITE_ORIGIN>/auth/<discord｜line｜google>/callback` |
-| `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL` | 選填 |
+| `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL`、`BUYGO_IMAGE_REGISTRY` | 選填；最後一個是映像從哪裡拉，沒設是 `ghcr.io/hatsubosi` |
 
-不要設 `BUYGO_DEV_LOGIN`（設了 API 會拒絕啟動）。值裡不要有 `$`，compose 會把它當成變數展開。
+不要設 `BUYGO_DEV_LOGIN`（設了 API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
 
 GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放這裡）：
 
 | 名稱 | 內容 |
 |---|---|
-| `DEPLOY_SSH_TARGET` | `<使用者>@<主機>` |
+| `DEPLOY_SSH_TARGET` | `deploy@<主機 IP>`（網域會連到 Cloudflare，不能用） |
 | `DEPLOY_SSH_KEY` | 部署專用的 SSH 私鑰 |
-| `DEPLOY_KNOWN_HOSTS` | 主機的公鑰，`ssh-keyscan <主機>` 的輸出（先在主機上核對指紋） |
+| `DEPLOY_KNOWN_HOSTS` | 主機的公鑰，`ssh-keyscan <主機 IP>` 的輸出（先在主機上核對指紋） |
 
 ### 兩個 R2 儲存桶
 
@@ -169,36 +194,31 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 ### 第一次部署
 
-從買網域、開帳號到上線後確認的完整清單在 [launch-checklist.md](launch-checklist.md)；這裡只列主機與部署本身。
+從買網域、開帳號到上線後確認的完整清單在 [launch-checklist.md](launch-checklist.md)，照它做；這裡只說明主機上各部分為什麼這樣設。
 
-1. 主機裝好 Docker（含 compose 外掛），防火牆只開 80、443 與 SSH。網域的 DNS 指到主機，Cloudflare 選「僅 DNS」，
-   否則 Caddy 拿到的不是訪客的位址，流量限制會把所有人算成同一個。
-2. 建立部署用的使用者，加入 `docker` 群組，並建立它寫得進去的 `/opt/buygo/deploy/`。
-3. 用那個使用者執行 `docker login ghcr.io`，密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
-   映像是私有的時候才需要，登入一次就會記住。
-4. 照範本建立 `/opt/buygo/deploy/.env`，`chmod 600`。
-5. 在 GitHub 的 Actions → Deploy → Run workflow 填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
-   對同一個提交跑完端對端流程，然後把 compose 檔與腳本複製到主機，執行 `deploy.sh <雜湊>`。
-6. 用自己的帳號登入網站一次，再到主機上把自己升成系統管理員（`admin promote` 的用法見 `api/README.md`）：
+- 使用者 `deploy` 是一般帳號，沒有 sudo。`loginctl enable-linger deploy` 讓它的 systemd 在開機時啟動。
+- `firewall.sh` 由有 sudo 的管理者執行，放在管理者自己的家目錄，**不要**從 `/opt/buygo/deploy/` 執行：那裡的檔案 `deploy` 改得了。
+  一般使用者不能開 1024 以下的埠，所以 Podman 用 8080 與 8443，由防火牆轉過去；這兩個埠本身從外面連不到。
+- 映像是私有的時候，`deploy` 要先 `podman login ghcr.io`，密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
+  要加 `--authfile ~/.config/containers/auth.json`，登入才會留到重開機之後。
+- 部署由 GitHub 的 Actions → Deploy → Run workflow 執行，填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
+  對同一個提交跑完端對端流程，然後把單元檔與腳本複製到主機，執行 `deploy.sh <雜湊>`。
+- 把自己升成系統管理員（`admin promote` 的用法見 `api/README.md`）：`podman exec buygo-api admin promote <使用者 ID>`。
+- 備份用 `deploy` 的 crontab，時間是主機的時區：
 
-   ```bash
-   cd /opt/buygo/deploy && docker compose exec api admin promote <使用者 ID>
-   ```
-
-7. 設定每天的備份（`crontab -e`，時間是主機的時區），並馬上手動跑一次確認備份桶裡有檔案：
-
-   ```
-   15 19 * * * /opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1
-   ```
+  ```
+  15 19 * * * /opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1
+  ```
 
 ### 日常部署與退回上一版
 
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
-1. 拉兩個映像。失敗就停，什麼都沒變。
-2. `migrate up`。失敗就停，**不重啟**，舊版繼續跑。
-3. 換掉 `api` 與 `web`，等 API 的健康檢查通過。換的時候網站會中斷幾秒。
-4. 從本機經過 Caddy 檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
+1. 拉三個映像。失敗就停，什麼都沒變。
+2. `migrate up`。失敗就停，**不重啟**，舊版與它的設定都不動。
+3. 換上新的單元檔，重啟 `buygo-api` 與 `buygo-web`，等 API 的健康檢查通過。換的時候網站會中斷幾秒。
+   資料庫只有在它的單元檔或 pod 有變時才重啟。
+4. 在主機上經過 Caddy（8443）檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
 
 部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && BASE_URL=https://<網域> npm run e2e`。
 
@@ -209,15 +229,25 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 ```
 
 遷移檔只往後加，所以退回程式不必退回資料庫。第 3、4 步失敗時新版已經換上去，要自己決定退回或修設定。
-直接用 `docker compose up` 不會知道要跑哪個版本，部署一律用 `deploy.sh`。
+`.env` 改了之後也是用同一個標籤再跑一次 `deploy.sh`。
 
-看狀況：
+看狀況（用 `deploy` 登入）：
 
 ```bash
-cd /opt/buygo/deploy && docker compose ps && docker compose logs --tail 100 api
+podman ps
 ```
 
-舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`docker image prune -a --filter until=720h`。
+```bash
+podman logs --tail 100 buygo-api
+```
+
+```bash
+systemctl --user status 'buygo*'
+```
+
+- 全部停掉、全部啟動：`systemctl --user stop buygo-pod`、`systemctl --user start buygo-pod`。不要用 `podman stop`，systemd 會再把它啟動。
+- PostgreSQL 的小版更新：`deploy.sh` 每次都會拉新的映像，但資料庫不會因此重啟；`systemctl --user restart buygo-pod` 或主機重開之後才換上。
+- 舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`podman image prune -a --filter until=720h`。
 
 ### 備份與還原
 
@@ -239,42 +269,28 @@ cd /opt/buygo/deploy && docker compose ps && docker compose logs --tail 100 api
 3. 照最後一行的提示執行 `deploy.sh <雜湊>`，它會補上備份之後才有的遷移，並啟動 API。
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 
-換主機或主機全毀時：在新主機做完〈第一次部署〉的 1～5，再照上面還原。系統管理員的身分在資料裡，不必重設；
+換主機或主機全毀時：在新主機做完 [launch-checklist.md](launch-checklist.md) 的第 4、6、7、8 節（DNS 改指新主機），再照上面還原。系統管理員的身分在資料裡，不必重設；
 之後要重設備份的 cron。
 
 ### 在本機演練
 
-用同一份 `docker-compose.prod.yml` 與同樣的腳本，疊上 `docker-compose.rehearsal.yml`：網站是
-`https://buygo.localhost:<埠>`，憑證由 Caddy 自己簽，R2 換成 SeaweedFS。設定檔照 `.env.production.example` 另存一份（不要放進版控），
-改成下面這樣，其餘的值隨便填：
-
-```
-COMPOSE_FILE=docker-compose.prod.yml:docker-compose.rehearsal.yml
-COMPOSE_PROJECT_NAME=buygo-rehearsal
-BUYGO_IMAGE_REGISTRY=localhost:5055/hatsubosi
-BUYGO_SITE_PORT=18443
-BUYGO_STORAGE_PORT=18444
-BUYGO_IMAGE_PORT=18445
-BUYGO_SITE_ORIGIN=https://buygo.localhost:18443
-BUYGO_CONTACT_URL=https://example.com/contact
-BUYGO_S3_ENDPOINT=http://storage.localhost:18444
-BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.localhost:18445/<圖片桶>
-```
-
-圖片桶與備份桶的金鑰要填一樣的值（SeaweedFS 只有一組金鑰），兩個桶的名稱要不同。
-然後從 repo 根目錄：
+改了單元檔、腳本、`Caddyfile.prod` 或防火牆之後，用這個在自己電腦上走一遍。它在 Docker 裡起一台有 systemd 的 AlmaLinux，
+照清單設好使用者與防火牆，拿目前的工作目錄建映像並部署上去；旁邊有代替 ghcr.io、R2 與 Cloudflare 的容器。需要本機的 80 與 443 沒有人用，約 5 分鐘：
 
 ```bash
-docker run -d --name buygo-registry -p 127.0.0.1:5055:5000 registry:3
-TAG=$(git rev-parse HEAD); REG=localhost:5055/hatsubosi
-docker build -t $REG/buygo-api:$TAG api
-docker build -t $REG/buygo-web:$TAG -f deploy/proxy.Dockerfile \
-  --build-context apidocs=docs/api --build-context deploy=deploy web
-docker push $REG/buygo-api:$TAG && docker push $REG/buygo-web:$TAG
-
-export BUYGO_ENV_FILE=/絕對路徑/rehearsal.env
-(cd deploy && BUYGO_TAG=$TAG docker compose --env-file "$BUYGO_ENV_FILE" up -d storage storage-init backup-bucket-init images web --no-deps)
-docker cp buygo-rehearsal-web-1:/data/caddy/pki/authorities/local/root.crt /tmp/buygo-root.crt
-export CURL_CA_BUNDLE=/tmp/buygo-root.crt     # deploy.sh 用 curl 檢查網站，要信任演練的憑證
-deploy/deploy.sh $TAG && deploy/backup.sh
+deploy/rehearsal/up.sh
 ```
+
+之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。進主機執行腳本：
+
+```bash
+docker exec -it buygo-rehearsal-host ssh -i /root/deploy-key deploy@localhost
+```
+
+用完移除：
+
+```bash
+deploy/rehearsal/down.sh
+```
+
+演練不到的：真的 Cloudflare、真的憑證、SELinux、實體重開機。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。

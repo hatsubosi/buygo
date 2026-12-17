@@ -1,0 +1,24 @@
+[Unit]
+Description=BuyGo database
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=buygo-db
+Image=docker.io/library/postgres:19-alpine
+Pod=buygo.pod
+EnvironmentFile=/opt/buygo/deploy/env/db.env
+# The containers share localhost, which the image would let in without a
+# password. Only counts when the database is first created.
+Environment=POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
+Volume=buygo-db-data:/var/lib/postgresql
+# Over TCP: the server that runs during the first initialisation has no TCP port.
+HealthCmd=pg_isready -q -h 127.0.0.1
+HealthInterval=2s
+HealthTimeout=5s
+HealthRetries=30
+Notify=healthy
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=300

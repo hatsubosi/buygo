@@ -40,6 +40,11 @@ for (const [provider, origin] of Object.entries(AUTHORIZE)) {
   });
 }
 
+// Only Cloudflare adds this header, so the site is behind its proxy.
+test('the answers come through Cloudflare', async ({ request }) => {
+  expect((await request.get('/')).headers()).toHaveProperty('cf-ray');
+});
+
 // One address from the web files, one from the API.
 for (const path of ['/', '/auth/providers']) {
   test(`${path} carries the security headers`, async ({ request }) => {

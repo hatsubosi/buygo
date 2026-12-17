@@ -33,7 +33,7 @@ run from `web/`.
     `go run ./cmd/migrate up` into it, run the API with `PORT=8081 BUYGO_SITE_ORIGIN=http://localhost:4201`,
     `ng serve --port 4201 --proxy-config <copy of proxy.conf.json pointing at 8081>`, and set both E2E URLs to :4201.
   - `BASE_URL=https://<domain> npm run e2e` runs only `smoke.spec.ts` (no login, no writes) against a deployed
-    site; the other projects do not exist in that run. Rehearsal stack: `../deploy/README.md`「在本機演練」.
+    site behind Cloudflare (it expects a `cf-ray` header); the other projects do not exist in that run. Rehearsal stack: `../deploy/README.md`「在本機演練」.
   - `flows/flow-2` and `flow-3` first reset the DB by running the shell command in `E2E_SEED_RESET` from the repo
     root (e.g. `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`);
     unset, they fail. `playwright.config.ts` runs one worker so no test overlaps a reset.

@@ -1,0 +1,28 @@
+# Stands in for Cloudflare in front of the rehearsal host: takes the visitor's
+# connection and names the visitor to the host in CF-Connecting-IP.
+{
+	auto_https disable_redirects
+}
+
+(to_host) {
+	header_up Host {http.request.host}
+	header_up CF-Connecting-IP {remote_host}
+	header_down CF-Ray rehearsal
+}
+
+http://buygo.localhost {
+	reverse_proxy http://host:80 {
+		import to_host
+	}
+}
+
+https://buygo.localhost {
+	tls internal
+	reverse_proxy https://host:443 {
+		import to_host
+		transport http {
+			tls_server_name buygo.localhost
+			tls_insecure_skip_verify
+		}
+	}
+}

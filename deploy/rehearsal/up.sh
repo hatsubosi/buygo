@@ -1,0 +1,99 @@
+#!/bin/bash
+# Builds a production host on this machine to rehearse on, and deploys this
+# working tree to it (tagged with HEAD's hash): AlmaLinux with systemd in a
+# container, set up as launch-checklist.md says, with stand-ins for the
+# registry, for R2 and for Cloudflare.
+#
+#   deploy/rehearsal/up.sh     then: deploy/rehearsal/down.sh
+#
+# Afterwards https://buygo.localhost answers on this machine (port 443 must be
+# free), through the stand-in for Cloudflare.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+P=buygo-rehearsal
+NET=172.30.76
+TAG="$(git rev-parse HEAD)"
+PUSH=localhost:5055/hatsubosi
+
+docker network create --subnet "$NET.0/24" "$P" >/dev/null
+docker run -d --name "$P-registry" --network "$P" --network-alias registry.internal \
+  -p 127.0.0.1:5055:5000 docker.io/library/registry:3 >/dev/null
+docker build -q -t "$PUSH/buygo-api:$TAG" api
+docker build -q -t "$PUSH/buygo-web:$TAG" -f deploy/proxy.Dockerfile \
+  --build-context apidocs=docs/api --build-context deploy=deploy web
+docker push -q "$PUSH/buygo-api:$TAG"
+docker push -q "$PUSH/buygo-web:$TAG"
+
+key="$(openssl rand -hex 16)"
+secret="$(openssl rand -hex 16)"
+docker run -d --name "$P-storage" --network "$P" --network-alias storage.internal \
+  -e AWS_ACCESS_KEY_ID="$key" -e AWS_SECRET_ACCESS_KEY="$secret" \
+  chrislusf/seaweedfs:4.57 mini -dir=/data -s3.port=8333 >/dev/null
+
+docker run -d --name "$P-host" --hostname buygo-host --privileged --cgroupns=private \
+  --network "$P" --ip "$NET.20" --network-alias host --tmpfs /run --tmpfs /tmp \
+  -v "$P-home:/home" -v "$P-log:/var/log" almalinux/10-init >/dev/null
+docker run -d --name "$P-cloudflare" --network "$P" --ip "$NET.30" -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
+  -v "$PWD/deploy/rehearsal/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11-alpine >/dev/null
+
+host() { docker exec -i "$P-host" "$@"; }
+deploy() { host ssh -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "$@"; }
+
+# What a real machine has and this image lacks: a login manager and an SSH client.
+host bash -c 'systemctl unmask systemd-logind dbus-org.freedesktop.login1 && systemctl daemon-reload && systemctl start systemd-logind' 2>/dev/null
+host dnf -yq install openssh-clients openssh-server sudo openssl curl procps-ng >/dev/null 2>&1
+
+# The administrator's part of the checklist.
+host dnf -yq install podman firewalld cronie >/dev/null 2>&1
+host systemctl -q enable --now sshd firewalld crond
+host mkdir -p /var/log/journal
+host systemd-tmpfiles --create --prefix /var/log/journal
+host systemctl restart systemd-journald
+host journalctl -q --flush
+host useradd -m deploy
+host loginctl enable-linger deploy
+host install -d -o deploy -g deploy /opt/buygo /opt/buygo/deploy
+host ssh-keygen -q -t ed25519 -N '' -f /root/deploy-key
+host install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+host install -m 600 -o deploy -g deploy /root/deploy-key.pub /home/deploy/.ssh/authorized_keys
+host mkdir /root/firewall
+{ echo "$NET.30/32"; grep : deploy/cloudflare-ips.txt | grep -v '^#'; } | host tee /root/firewall/cloudflare-ips.txt >/dev/null
+host tee /root/firewall/firewall.sh <deploy/firewall.sh >/dev/null
+host bash /root/firewall/firewall.sh >/dev/null
+# The registry here speaks plain HTTP.
+printf '[[registry]]\nlocation = "registry.internal:5000"\ninsecure = true\n' |
+  host tee /etc/containers/registries.conf.d/rehearsal.conf >/dev/null
+
+# What deploy.yml copies, and the settings.
+COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C deploy quadlet lib.sh deploy.sh backup.sh restore.sh | deploy tar -xf - -C /opt/buygo/deploy
+host cat /root/firewall/cloudflare-ips.txt | deploy 'cat > /opt/buygo/deploy/cloudflare-ips.txt'
+{
+  sed -e "s|^BUYGO_SITE_ORIGIN=.*|BUYGO_SITE_ORIGIN=https://buygo.localhost|" \
+  -e "s|^BUYGO_CONTACT_URL=.*|BUYGO_CONTACT_URL=https://example.com/contact|" \
+  -e "s|^BUYGO_COOKIE_KEY=.*|BUYGO_COOKIE_KEY=$(openssl rand -base64 32)|" \
+  -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" \
+  -e "s|^BUYGO_S3_ENDPOINT=.*|BUYGO_S3_ENDPOINT=http://storage.internal:8333|" \
+  -e "s|^BUYGO_S3_BUCKET=.*|BUYGO_S3_BUCKET=images|" \
+  -e "s|^BUYGO_IMAGE_PUBLIC_BASE_URL=.*|BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.buygo.localhost|" \
+  -e "s|^BUYGO_BACKUP_S3_BUCKET=.*|BUYGO_BACKUP_S3_BUCKET=backups|" \
+  -e "s|^\(BUYGO_[A-Z0-9_]*ACCESS_KEY_ID\)=.*|\1=$key|" \
+  -e "s|^\(BUYGO_[A-Z0-9_]*SECRET_ACCESS_KEY\)=.*|\1=$secret|" \
+  -e "s|^\(BUYGO_[A-Z]*_CLIENT_[A-Z]*\)=.*|\1=rehearsal|" \
+  deploy/.env.production.example
+  echo "BUYGO_IMAGE_REGISTRY=registry.internal:5000/hatsubosi"
+} | deploy 'umask 077; cat > /opt/buygo/deploy/.env'
+for bucket in images backups; do
+  docker run --rm --network "$P" -e AWS_ACCESS_KEY_ID="$key" -e AWS_SECRET_ACCESS_KEY="$secret" \
+    -e AWS_DEFAULT_REGION=us-east-1 -e AWS_ENDPOINT_URL=http://storage.internal:8333 \
+    amazon/aws-cli:2.43.4 s3 mb "s3://$bucket"
+done
+
+# No certificate authority reaches this host: Caddy signs its own certificate.
+# Let it make its authority now, so that the check in deploy.sh can trust it.
+deploy 'podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
+  timeout 5 caddy reverse-proxy --internal-certs --from https://buygo.localhost --to :1 >/dev/null 2>&1 || true
+  podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
+  cat /data/caddy/pki/authorities/local/root.crt' | host tee /etc/pki/ca-trust/source/anchors/rehearsal.crt >/dev/null
+host update-ca-trust
+
+deploy /opt/buygo/deploy/deploy.sh "$TAG"

@@ -3,11 +3,11 @@
 #
 #   deploy/deploy.sh <full commit hash>
 #
-# Pulls the two images with that tag, migrates the database, replaces the API
-# and the web server, and checks the site. Going back is the same command with
-# the previous tag: migrations only ever add, so older code keeps working.
-# If the migration fails nothing is restarted. Every run is written to
-# deployed.log.
+# Pulls the images with that tag, migrates the database, installs the units in
+# quadlet/ and restarts the API and the web server, and checks the site. Going
+# back is the same command with the previous tag: migrations only ever add, so
+# older code keeps working. If the migration fails nothing is restarted. Every
+# run is written to deployed.log. Run it again after changing .env.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -17,7 +17,10 @@ if ! [[ "$TAG" =~ ^[0-9a-f]{40}$ ]]; then
   echo "usage: deploy/deploy.sh <full commit hash, 40 characters>" >&2
   exit 2
 fi
-export BUYGO_TAG="$TAG"
+need BUYGO_SITE_ORIGIN BUYGO_S3_ENDPOINT BUYGO_IMAGE_PUBLIC_BASE_URL DB_USER DB_NAME DB_PASSWORD
+REGISTRY="$(setting BUYGO_IMAGE_REGISTRY)"
+REGISTRY="${REGISTRY:-ghcr.io/hatsubosi}"
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
 LOG=deployed.log
 touch "$LOG"
 # The last version that passed the check, other than this one.
@@ -34,19 +37,85 @@ failed() {
   exit 1
 }
 
-compose pull --quiet api web migrate || failed "pulling the images (nothing was changed)"
-compose up -d --wait --wait-timeout 120 db || failed "starting the database"
-compose run --rm -T migrate || failed "migrating (nothing was restarted)"
+# write_env: each container gets only the settings it needs. The API never gets
+# the keys of the backup bucket. The .new files replace the running version's
+# only after the migration, so a failed one leaves nothing for a later restart.
+write_env() (
+  umask 077
+  mkdir -p env
+  {
+    echo "POSTGRES_USER=$(setting DB_USER)"
+    echo "POSTGRES_DB=$(setting DB_NAME)"
+    echo "POSTGRES_PASSWORD=$(setting DB_PASSWORD)"
+  } >env/db.env
+  {
+    grep -E '^[A-Z][A-Z0-9_]*=' .env |
+      grep -vE '^(BUYGO_BACKUP_[A-Z0-9_]*|BUYGO_IMAGE_REGISTRY|DB_HOST|DB_PORT|BUYGO_TRUSTED_PROXY)='
+    echo "DB_HOST=db"
+    echo "DB_PORT=5432"
+    # Exactly one reverse proxy (Caddy) sits in front of the API. It passes on
+    # the visitor's address, not Cloudflare's (site.conf).
+    echo "BUYGO_TRUSTED_PROXY=true"
+  } >env/api.env.new
+  {
+    echo "BUYGO_SITE_ORIGIN=$(setting BUYGO_SITE_ORIGIN)"
+    echo "BUYGO_S3_ENDPOINT=$(setting BUYGO_S3_ENDPOINT)"
+    echo "BUYGO_IMAGE_PUBLIC_BASE_URL=$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)"
+    echo "CLOUDFLARE_IPS=$(grep -v '^#' cloudflare-ips.txt | xargs)"
+  } >env/web.env.new
+)
 
-if ! compose up -d --wait --wait-timeout 120 api web; then
-  compose logs --no-color --no-log-prefix --tail 20 api web >&2 || true
+# install_unit <file>: fills in the images and puts the unit where systemd's
+# generator reads it.
+install_unit() {
+  mkdir -p "$UNITS"
+  sed -e "s|@REGISTRY@|$REGISTRY|g" -e "s|@TAG@|$TAG|g" "quadlet/$1" >"$UNITS/$1.new"
+  mv "$UNITS/$1.new" "$UNITS/$1"
+}
+
+# same_unit <file>: whether the installed unit is already this one.
+same_unit() { [ "$(<"quadlet/$1")" = "$(<"$UNITS/$1")" ]; }
+
+db_image="$(sed -n 's/^Image=//p' quadlet/buygo-db.container)"
+for image in "$db_image" "$REGISTRY/buygo-api:$TAG" "$REGISTRY/buygo-web:$TAG"; do
+  podman pull --quiet "$image" >/dev/null || failed "pulling $image (nothing was changed)"
+done
+
+write_env || failed "writing the containers' settings"
+if [ ! -e "$UNITS/buygo.pod" ]; then
+  install_unit buygo.pod
+  install_unit buygo-db.container
+  systemctl --user daemon-reload
+fi
+systemctl --user start buygo-db || failed "starting the database"
+podman run --rm --pod buygo --env-file env/api.env.new "$REGISTRY/buygo-api:$TAG" migrate up ||
+  failed "migrating (nothing was restarted)"
+
+mv env/api.env.new env/api.env
+mv env/web.env.new env/web.env
+# A change to the pod or the database needs those replaced as well.
+restart="buygo-api buygo-web"
+same_unit buygo-db.container || restart="buygo-db $restart"
+same_unit buygo.pod || restart="buygo-pod $restart"
+for unit in buygo.pod buygo-db.container buygo-api.container buygo-web.container; do
+  install_unit "$unit"
+done
+systemctl --user daemon-reload
+started="$(date +'%F %T')"
+# shellcheck disable=SC2086 # a list of unit names
+if ! systemctl --user restart $restart; then
+  # From the journal: the container of a failed start is already gone.
+  for name in buygo-api buygo-web; do
+    journalctl --user CONTAINER_NAME="$name" --since "$started" -n 15 --no-pager -o cat >&2 || true
+  done
   failed "starting the API and the web server"
 fi
 
 # Through the web server, with the real host name and certificate, but on this
-# machine. The first certificate can take a minute.
-origin="$(compose exec -T web printenv BUYGO_SITE_ORIGIN)" || failed "reading the site address"
-check() { curl -fsS --max-time 10 --connect-to "::127.0.0.1:" "$origin$1"; }
+# machine: firewalld's forwarding does not apply to connections from here. The
+# first certificate can take a minute.
+origin="$(setting BUYGO_SITE_ORIGIN)"
+check() { curl -fsS --max-time 10 --connect-to "::127.0.0.1:8443" "$origin$1"; }
 answer=""
 for _ in $(seq 1 45); do
   if answer="$(check /auth/providers 2>&1)" && check / >/dev/null 2>&1; then

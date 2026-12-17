@@ -14,6 +14,7 @@
 # Written on the host by deploy.sh, backup.sh and restore.sh
 /deploy/*.log
 /deploy/*.dump
+/deploy/env/
 
 # Local secrets (deploy/.env, api/.env); the *.env.example files are committed.
 .env

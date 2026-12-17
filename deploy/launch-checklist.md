@@ -3,10 +3,10 @@
 照順序做，從上到下。每一項都有「確認：」，做完要看到那個結果才打勾。
 
 - 這份清單對應 [7-6](../docs/wayfinder/impl/stages/stage-7.md)。部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
-- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。
+- 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>`、`<repo>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：網域會連到 Cloudflare，SSH 走不通。
 - 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是用 `ssh -i ~/buygo-deploy deploy@<主機>` 登入後執行（第 4 節建好之後才能用）。
 - 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
-- 本清單假設主機是 Ubuntu。價格與方案資料是 2026-12-14 查的，下單前要再查一次。
+- 本清單假設主機是 AlmaLinux 10（10.3 以上，內含 Podman 6）。第 4 節的指令 2026-12-17 在容器裡的 AlmaLinux 10.3 跑過，沒有在真的主機上跑過。價格與方案資料是 2026-12-14 查的，下單前要再查一次。
 
 ---
 
@@ -111,24 +111,27 @@
   - 去哪裡：各家的價格頁。
   - 確認：你寫下選定方案的月費、地區與稅的算法。超過預算就先問 agent 再決定。
 
-- [ ] **建立 VPS，安裝 Ubuntu。** 建立時把你自己的 SSH 公鑰放進去。
-  - 去哪裡：你選的主機商後台。
-  - 確認：你的電腦用 `ssh <管理者>@<主機>` 登得進去，而且 `sudo -v` 可用。
+- [ ] **建立 VPS，安裝 AlmaLinux 10。** 建立時把你自己的 SSH 公鑰放進去。主機商若只給 `root`，先建一個有 sudo 的帳號當 `<管理者>`。
+  - 去哪裡：你選的主機商後台；選單裡沒有 AlmaLinux 10 就先問 agent。
+  - 確認：你的電腦用 `ssh <管理者>@<主機>` 登得進去，`sudo -v` 可用，`cat /etc/almalinux-release` 是 10.3 以上。
 
-- [ ] **設定自動安全更新。**（管理者）
-  - 指令：`sudo apt update && sudo apt install -y unattended-upgrades`，再 `sudo dpkg-reconfigure -plow unattended-upgrades`，選「是」。
-  - 確認：`cat /etc/apt/apt.conf.d/20auto-upgrades` 有 `APT::Periodic::Unattended-Upgrade "1";`。
+- [ ] **更新系統，安裝需要的套件。**（管理者）
+  - 指令：`sudo dnf -y upgrade`，再 `sudo dnf -y install podman firewalld cronie dnf-automatic nano`，然後 `sudo systemctl enable --now crond`，最後 `sudo reboot`。
+  - 確認：重新登入後，`podman --version` 是 6 以上；`getenforce` 印出 `Enforcing`（維持這樣，不要關）。
 
-- [ ] **設定防火牆，只開 SSH、80、443。**（管理者）先允許 SSH 再啟用，避免把自己鎖在外面。
-  - 指令：`sudo ufw allow OpenSSH`、`sudo ufw allow 80/tcp`、`sudo ufw allow 443/tcp`、`sudo ufw enable`。
-  - 確認：`sudo ufw status verbose` 只列出 OpenSSH、80、443。另開一個終端機確認 SSH 還能登入。
+- [ ] **設定自動更新。**（管理者）需要重開機的更新會自動重開，網站中斷約一分鐘。
+  - 指令：`sudo sed -i 's/^reboot = .*/reboot = when-needed/' /etc/dnf/automatic.conf`，再 `sudo systemctl enable --now dnf-automatic-install.timer`。
+  - 確認：`grep '^reboot =' /etc/dnf/automatic.conf` 印出 `reboot = when-needed`；`systemctl list-timers dnf-automatic-install.timer` 看得到下次執行的時間。
 
-- [ ] **安裝 Docker Engine 與 compose 外掛。**（管理者）依 Docker 官方的安裝文件做。
-  - 確認：`docker compose version` 有版本號輸出。
+- [ ] **設定防火牆：80 與 443 只讓 Cloudflare 連，其餘只留 SSH。**（管理者）
+  - 你的電腦，在 repo 根目錄：`scp deploy/firewall.sh deploy/cloudflare-ips.txt <管理者>@<主機>:`。
+  - 主機：`sudo systemctl enable --now firewalld`，再 `sudo bash ~/firewall.sh`。
+  - 確認：印出的 `services` 只有 `ssh`（可能還有 `dhcpv6-client`），`ports` 是空的，`rich rules` 有四條。**另開一個終端機**確認 SSH 還能登入，再關掉原本的。
+  - 主機商後台若另有防火牆，也要放行 22、80、443。
 
-- [ ] **建立部署使用者 `deploy`，加入 docker 群組，建立部署目錄。**（管理者）
-  - 指令：`sudo adduser deploy`；`sudo usermod -aG docker deploy`；`sudo mkdir -p /opt/buygo/deploy && sudo chown deploy:deploy /opt/buygo/deploy`。
-  - 確認：`id deploy` 的群組裡有 `docker`；`sudo -u deploy touch /opt/buygo/deploy/x && sudo -u deploy rm /opt/buygo/deploy/x` 沒有錯誤。
+- [ ] **建立部署使用者 `deploy` 與部署目錄。**（管理者）它沒有 sudo，容器都用它的身分執行。
+  - 指令：`sudo useradd -m deploy`；`sudo loginctl enable-linger deploy`；`sudo install -d -o deploy -g deploy /opt/buygo /opt/buygo/deploy`。
+  - 確認：`loginctl show-user deploy -p Linger` 印出 `Linger=yes`；`grep deploy /etc/subuid` 有一行；`ls -ld /opt/buygo/deploy` 的擁有者是 `deploy deploy`。
 
 - [ ] **產生部署專用的 SSH 金鑰，把公鑰裝給 `deploy`。** 這把金鑰不設密碼，因為 Actions 無法輸入密碼；它和備份金鑰無關。
   - 你的電腦：`ssh-keygen -t ed25519 -f ~/buygo-deploy -N ""`，再 `scp ~/buygo-deploy.pub <管理者>@<主機>:/tmp/buygo-deploy.pub`。
@@ -138,13 +141,19 @@
     - `rm /tmp/buygo-deploy.pub`
   - 確認：`sudo ls -ld /home/deploy/.ssh` 是 `drwx------` 且擁有者是 `deploy deploy`；`sudo ls -l /home/deploy/.ssh/authorized_keys` 是 `-rw-------`；你的電腦執行 `ssh -i ~/buygo-deploy deploy@<主機> hostname` 不用輸入密碼，印出主機名稱。
 
-- [ ] **Cloudflare 新增 A 記錄，指到主機，代理狀態設為「僅 DNS」。** 若要用 Cloudflare 代理，先停下來問 agent，因為流量限制器要改設定。
-  - 去哪裡：Cloudflare 儀表板 → `<網域>` → DNS → Records → Add record。Type 選 A，Name 填 `@`，IPv4 填主機的 IP，Proxy status 選「僅 DNS」（灰色雲）。
-  - 確認：`dig +short <網域>` 回傳主機的 IP，而且該筆記錄是「僅 DNS」。
+- [ ] **Cloudflare：先把加密模式設成「完全（嚴格）」，再關掉會改動網頁的功能。** 網站只允許自己的指令碼，Cloudflare 插進來的會被瀏覽器擋下。
+  - 去哪裡：Cloudflare 儀表板 → `<網域>`。各功能的確切位置以畫面為準，可用儀表板的搜尋。
+  - SSL/TLS 的加密模式：選「完全（嚴格）」（Full (strict)）。
+  - 關閉：Always Use HTTPS（網站自己會轉到 https；開著會擋住第一次申請憑證）、Rocket Loader、Email Address Obfuscation（預設是開的）、Web Analytics 的自動插入、Bot Fight Mode（也會擋掉使用者的 AI agent 呼叫 API）。
+  - 確認：加密模式顯示「完全（嚴格）」，上面五項都是關閉。
+
+- [ ] **Cloudflare 新增 A 記錄，指到主機，代理狀態設為「已代理」（橘色雲）。**
+  - 去哪裡：Cloudflare 儀表板 → `<網域>` → DNS → Records → Add record。Type 選 A，Name 填 `@`，IPv4 填主機的 IP，Proxy status 選「已代理」。不要另外建一筆直接指到主機 IP 的「僅 DNS」記錄，那會公開主機的位址。
+  - 確認：`dig +short <網域>` 回傳的**不是**主機的 IP（是 Cloudflare 的）。部署之前打開網站會看到 Cloudflare 的錯誤頁，這是正常的。
 
 - [ ] **在 GitHub 建立只能讀取套件的 token，並讓 `deploy` 登入 ghcr.io。** Token 只勾 `read:packages`，必須是 classic token（ghcr.io 只接受 classic）。
   - 去哪裡：GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)，只勾 `read:packages`。
-  - 主機（deploy）：`docker login ghcr.io -u <GitHub 帳號>`，提示時貼上 token。
+  - 主機（deploy）：`podman login --authfile ~/.config/containers/auth.json ghcr.io -u <GitHub 帳號>`，提示時貼上 token。（不加 `--authfile` 的話，重開機之後登入就不見了。）
   - 確認：顯示 `Login Succeeded`。Token 不要寫進指令，也不要貼到聊天。
 
 ---
@@ -200,7 +209,7 @@
   - 指令：`openssl rand -base64 32`（給 `BUYGO_COOKIE_KEY`），`openssl rand -hex 24`（給 `DB_PASSWORD`）。
   - 確認：兩段輸出都有內容。值只貼進 `.env`，不要貼到聊天。
 
-- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `COMPOSE_FILE`、`APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。要你填的有 18 個：
+- [ ] **填好 `.env`。**（deploy）`nano /opt/buygo/deploy/.env`。範本已填好 `APP_ENV`、`DB_USER`、`DB_NAME`、`DB_SSLMODE`。要你填的有 18 個：
   - `BUYGO_SITE_ORIGIN=https://<網域>`（結尾沒有斜線）、`BUYGO_CONTACT_URL`（聯絡網址，一定要 https）、`BUYGO_COOKIE_KEY`、`DB_PASSWORD`
   - `BUYGO_S3_ENDPOINT`、`BUYGO_S3_BUCKET`、`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY`（圖片桶與圖片金鑰）
   - `BUYGO_IMAGE_PUBLIC_BASE_URL=https://img.<網域>`（一定要 https，結尾沒有斜線）
@@ -210,7 +219,7 @@
   - 確認（只印名稱，不印值）：
     - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 18 個名稱）。
     - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
-    - `grep -v '^#' /opt/buygo/deploy/.env | grep -c '\$'` 輸出 `0`（值裡沒有 `$`）。
+    - `grep -v '^#' /opt/buygo/deploy/.env | grep -c "[\"']"` 輸出 `0`（值照字面使用，不能加引號）。
 
 ---
 
@@ -240,20 +249,28 @@
   - 確認：check、e2e、deploy 三個工作都是綠的。
 
 - [ ] **在主機看部署紀錄與容器狀態。**（deploy）
-  - 指令：`cd /opt/buygo/deploy && tail -n 20 deployed.log && docker compose ps`。
-  - 確認：`deployed.log` 有這次提交的新記錄；只有 web 對外開放 80 與 443，db 與 api 沒有對外連接埠。失敗時看 `docker compose logs --tail 100 api`。
+  - 指令：`tail -n 20 /opt/buygo/deploy/deployed.log && podman ps`。
+  - 確認：`deployed.log` 最後一行是這次的雜湊加 `ok`；`buygo-db`、`buygo-api` 顯示 `healthy`，`buygo-web` 是 `Up`。失敗時看 `podman logs --tail 100 buygo-api`；憑證申請不到時看 `podman logs --tail 100 buygo-web`。
 
 - [ ] **確認網站有 HTTPS 憑證。**
   - 你的電腦：`curl -sI https://<網域>`。
-  - 確認：第一行是 `HTTP/2 200`（或 `HTTP/1.1 200`）。
+  - 確認：第一行是 `HTTP/2 200`（或 `HTTP/1.1 200`），而且有 `cf-ray` 這一行。看到 525 或 526 表示主機上的憑證還沒好。
+
+- [ ] **確認繞過 Cloudflare 連不到主機。**
+  - 你的電腦：`for p in 80 443 8080 8443 5432; do nc -z -w 5 <主機> $p && echo "$p 開著"; done`。
+  - 確認：沒有任何輸出。有的話停下來問 agent。
+
+- [ ] **確認登出與重開機之後網站自己會回來。** 這一項只有在真的主機上才測得準。
+  - 主機（管理者）：先確認沒有任何人用 `deploy` 登入，再 `sudo reboot`。不要登入，等兩分鐘。
+  - 確認：`https://<網域>` 打得開。之後用 `deploy` 登入執行 `podman ps`，三個容器都在。
 
 ---
 
 ## 9. 上線後確認與第一位系統管理員
 
-- [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭。
+- [ ] **跑上線檢查。** 它不登入，也不寫入任何資料，會檢查首頁、三家登入導向的網址、假登入已關閉、安全標頭、回應經過 Cloudflare。
   - 你的電腦（要有 Chrome；第一次先在 `web/` 執行 `npm ci`）：`cd web && BASE_URL=https://<網域> npm run e2e`。
-  - 確認：最後一行是 `8 passed`。把輸出留著，7-7 的回報要附。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
+  - 確認：最後一行是 `9 passed`。把輸出留著，7-7 的回報要附。沒過時看是哪一項，下一項的兩個指令可以看到原始回應。
 
 - [ ] **確認登入設定與假登入已關閉。**
   - 你的電腦：`curl -s https://<網域>/auth/providers`，再 `curl -s -o /dev/null -w "%{http_code}\n" https://<網域>/auth/dev/login`。
@@ -264,7 +281,7 @@
   - 確認：你已記下這串 ID。它不是密碼，但不要公開。
 
 - [ ] **在主機把自己升為系統管理員。**（deploy）
-  - 指令：`cd /opt/buygo/deploy && docker compose exec api admin promote <使用者 ID>`。用法見 `api/README.md`。
+  - 指令：`podman exec buygo-api admin promote <使用者 ID>`。用法見 `api/README.md`。
   - 確認：指令印出你的 ID 與顯示名稱。在瀏覽器重新整理頁面（不需要重新登入：API 每個請求都重新讀取目前的角色，網頁啟動時再向 API 問一次），主選單出現「系統管理」。
 
 - [ ] **建立初始的匯率進位模板與規格模板。**
@@ -298,10 +315,17 @@
 - Google Cloud Console 的 Clients 與建立 client 的按鈕確切名稱：以畫面為準。
 - R2 帳號 ID 在儀表板的確切位置：以畫面為準。
 - DigitalOcean 可用區域表只確認 Basic 類別在 SGP1 可用，沒列單一尺寸；建立 Droplet 時以畫面為準。表上沒有東京。
+- Let's Encrypt 從 80 埠驗證時，請求經過 Cloudflare 代理：Cloudflare 沒有官方說明，只有社群回報可行，我們沒有實測。憑證一直申請不到就停下來問 agent（替代做法是 Cloudflare 的 Origin CA 憑證）。
+- SELinux 開啟（Enforcing）時的行為、真的重開機：演練用的容器測不到，第 8 節有對應的確認。
+- Cloudflare 各功能的位置與預設值會變，以畫面為準；其他「阻擋 AI 機器人」一類的功能也可能擋掉使用者的 agent。
 - Hetzner 的稅額與以美元計的實際金額：官方頁面只給未稅歐元。
 
 ## 來源
 
+- Cloudflare 加密模式「完全（嚴格）」：https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/
+- Cloudflare 的位址清單：https://developers.cloudflare.com/fundamentals/concepts/cloudflare-ip-addresses/
+- Cloudflare 會插入指令碼的功能：https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/ 、https://developers.cloudflare.com/bots/additional-configurations/javascript-detections/
+- 不用 root 的 Podman 與訪客位址：https://docs.podman.io/en/latest/markdown/podman-run.1.html
 - LINE email 權限與 scope：https://developers.line.biz/en/docs/line-login/integrate-line-login/
 - LINE ID token 的 email 欄位：https://developers.line.biz/en/docs/line-login/verify-id-token/
 - LINE 發布 channel：https://developers.line.biz/en/docs/line-login/getting-started/

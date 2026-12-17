@@ -1,4 +1,4 @@
-# Local stack that matches production (docker-compose.prod.yml): PostgreSQL 19, the API, a Caddy
+# Local stack that matches production (quadlet/): PostgreSQL 19, the API, a Caddy
 # reverse proxy that also serves the web build, and SeaweedFS standing in
 # for Cloudflare R2 (image uploads). See deploy/README.md.
 

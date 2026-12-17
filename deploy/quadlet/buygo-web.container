@@ -1,0 +1,17 @@
+[Unit]
+Description=BuyGo web server
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=buygo-web
+Image=@REGISTRY@/buygo-web:@TAG@
+Pod=buygo.pod
+EnvironmentFile=/opt/buygo/deploy/env/web.env
+# The certificates: losing them means asking for new ones.
+Volume=buygo-caddy-data:/data
+Volume=buygo-caddy-config:/config
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
