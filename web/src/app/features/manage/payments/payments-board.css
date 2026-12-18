@@ -106,6 +106,13 @@
 .rec__acts > * {
   min-height: 48px;
 }
+/* A decided record keeps the buttons' height, so nothing below moves up. */
+.rec__done {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  margin: 0;
+}
 .rec--none {
   display: flex;
 }

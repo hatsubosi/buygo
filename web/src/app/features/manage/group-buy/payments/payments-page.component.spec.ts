@@ -235,6 +235,76 @@ describe('PaymentsPageComponent', () => {
     expect(text(gone.el)).toContain('找不到這個團購');
   });
 
+  describe('an order with two transfers waiting', () => {
+    const two = (first = PaymentRecordStatus.PENDING) =>
+      order('o1', 'Mia', [payment('p1', first, 860n), payment('p2', 1, 500n)]);
+    /** 確認 in the card's first row: what a second click at the same spot hits. */
+    const firstConfirm = (el: HTMLElement) =>
+      Array.from(card(el, 'o1').querySelector('.rec')?.querySelectorAll('button') ?? []).find(
+        (b) => text(b) === '確認',
+      );
+
+    it('confirms one record when 確認 is clicked again where the first one was', async () => {
+      const { el, manager, settle } = await setup({ first: res([two()]) });
+      manager.confirmPayment.mockResolvedValue({ order: two(PaymentRecordStatus.CONFIRMED) });
+      firstConfirm(el)?.click();
+      await settle();
+      firstConfirm(el)?.click();
+      await settle();
+      expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 860n);
+      // The confirmed record keeps its row, says so, and has no button left.
+      const rows = card(el, 'o1').querySelectorAll('.rec');
+      expect(rows[0].getAttribute('data-payment')).toBe('p1');
+      expect(text(rows[0].querySelector('.rec__done'))).toBe('已確認');
+      expect(rows[0].querySelector('button')).toBeNull();
+      expect(named(rows[1], '確認 Mia 的 NT$500').disabled).toBe(false);
+    });
+
+    it('keeps a rejected record in its row too', async () => {
+      const { el, manager, settle } = await setup({ first: res([two()]) });
+      manager.rejectPayment.mockResolvedValue({ order: two(PaymentRecordStatus.REJECTED) });
+      named(card(el, 'o1'), '退回 Mia 的 NT$860').click();
+      await settle();
+      Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => text(b) === '退回')
+        ?.click();
+      await settle();
+      const rows = card(el, 'o1').querySelectorAll('.rec');
+      expect(rows[0].getAttribute('data-payment')).toBe('p1');
+      expect(text(rows[0].querySelector('.rec__done'))).toBe('已退回');
+      expect(rows[0].querySelector('button')).toBeNull();
+    });
+
+    it('keeps the card while it no longer matches the filter, until the filter changes', async () => {
+      const { el, manager, settle } = await setup({ first: res([order('o1', 'Mia')]) });
+      manager.confirmPayment.mockResolvedValue({ order: paid });
+      named(card(el, 'o1'), '確認 Mia 的 NT$860').click();
+      await settle();
+      expect(text(card(el, 'o1').querySelector('.rec__done'))).toBe('已確認');
+      manager.listGroupBuyOrders.mockResolvedValue(res([paid]));
+      el.querySelectorAll<HTMLButtonElement>('.chip')[3].click();
+      await settle();
+      expect(card(el, 'o1').querySelector('.rec__done')).toBeNull();
+    });
+
+    it('disables every button of the card while a confirm is in flight, and again after a failure', async () => {
+      const { el, manager, settle } = await setup({ first: res([two()]) });
+      let fail: (err: unknown) => void = () => undefined;
+      manager.confirmPayment.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+      manager.getOrder.mockResolvedValue({ order: two() });
+      firstConfirm(el)?.click();
+      await settle();
+      const buttons = () => Array.from(card(el, 'o1').querySelectorAll('button'));
+      expect(buttons().length).toBe(4);
+      expect(buttons().every((b) => b.disabled)).toBe(true);
+      fail(new ConnectError('down', Code.Unavailable));
+      await settle();
+      expect(buttons().length).toBe(4);
+      expect(buttons().every((b) => !b.disabled)).toBe(true);
+      expect(card(el, 'o1').querySelector('.rec__done')).toBeNull();
+    });
+  });
+
   it('disables 確認 and 退回 when the group buy is archived', async () => {
     const { el, manager } = await setup({ status: LifecycleStatus.ARCHIVED });
     const mia = card(el, 'o1');

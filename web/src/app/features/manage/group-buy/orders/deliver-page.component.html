@@ -142,7 +142,11 @@
         </div>
         @if (records().length > 0) {
           <p class="due__pending" data-testid="deliver-pending">
-            <strong>{{ payment()?.pending }}</strong>：收到了就按確認，沒收到就退回。
+            @if (waiting()) {
+              <strong>{{ payment()?.pending }}</strong>：收到了就按確認，沒收到就退回。
+            } @else {
+              沒有待確認的付款了。
+            }
           </p>
           <ul class="recs">
             @for (r of records(); track r.id) {
@@ -154,25 +158,31 @@
                   >
                 </span>
                 <span class="rec__acts">
-                  <button
-                    uiButton="danger"
-                    type="button"
-                    [attr.aria-label]="r.rejectLabel"
-                    [disabled]="archived() || confirming() !== ''"
-                    (click)="rejectPayment(r)"
-                  >
-                    退回
-                  </button>
-                  <button
-                    uiButton="secondary"
-                    type="button"
-                    [attr.aria-label]="r.confirmLabel"
-                    [submitting]="confirming() === r.id"
-                    [disabled]="archived() || (confirming() !== '' && confirming() !== r.id)"
-                    (click)="confirmPayment(r)"
-                  >
-                    確認
-                  </button>
+                  @if (r.done; as done) {
+                    <span class="rec__done"
+                      ><ui-tag [tone]="done.tone">{{ done.label }}</ui-tag></span
+                    >
+                  } @else {
+                    <button
+                      uiButton="danger"
+                      type="button"
+                      [attr.aria-label]="r.rejectLabel"
+                      [disabled]="archived() || confirming() !== ''"
+                      (click)="rejectPayment(r)"
+                    >
+                      退回
+                    </button>
+                    <button
+                      uiButton="secondary"
+                      type="button"
+                      [attr.aria-label]="r.confirmLabel"
+                      [submitting]="confirming() === r.id"
+                      [disabled]="archived() || (confirming() !== '' && confirming() !== r.id)"
+                      (click)="confirmPayment(r)"
+                    >
+                      確認
+                    </button>
+                  }
                 </span>
               </li>
             }

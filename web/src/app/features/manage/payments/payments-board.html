@@ -52,28 +52,35 @@
               </div>
               <p class="when">{{ r.when }}</p>
               <div class="rec__acts">
-                <button
-                  uiButton="danger"
-                  type="button"
-                  [attr.aria-label]="r.rejectLabel"
-                  [disabled]="!!archivedText() || busy().has(r.id)"
-                  (click)="rejected.emit({ card: c, record: r })"
-                >
-                  退回
-                </button>
-                <button
-                  uiButton="primary"
-                  type="button"
-                  [attr.aria-label]="r.confirmLabel"
-                  [submitting]="busy().has(r.id)"
-                  [disabled]="!!archivedText()"
-                  (click)="confirmed.emit({ card: c, record: r })"
-                >
-                  確認
-                </button>
+                @if (r.done; as done) {
+                  <p class="rec__done">
+                    <ui-tag [tone]="done.tone">{{ done.label }}</ui-tag>
+                  </p>
+                } @else {
+                  <button
+                    uiButton="danger"
+                    type="button"
+                    [attr.aria-label]="r.rejectLabel"
+                    [disabled]="!!archivedText() || busyCards().has(c.id)"
+                    (click)="rejected.emit({ card: c, record: r })"
+                  >
+                    退回
+                  </button>
+                  <button
+                    uiButton="primary"
+                    type="button"
+                    [attr.aria-label]="r.confirmLabel"
+                    [submitting]="busy().has(r.id)"
+                    [disabled]="!!archivedText() || busyCards().has(c.id)"
+                    (click)="confirmed.emit({ card: c, record: r })"
+                  >
+                    確認
+                  </button>
+                }
               </div>
             </div>
-          } @empty {
+          }
+          @if (settled().has(c.id)) {
             @let to = link()(c);
             <div class="rec rec--none">
               <a uiButton="secondary" [routerLink]="to.commands" [queryParams]="to.queryParams"

@@ -88,6 +88,7 @@
               uiButton="danger"
               type="button"
               [submitting]="busy() === 'revoke:' + invite.id"
+              [disabled]="revoking()"
               (click)="revoke(invite)"
             >
               撤銷

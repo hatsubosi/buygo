@@ -53,6 +53,12 @@ interface InviteRow {
   usable: boolean;
 }
 
+/** A link revoked here, and the place it had in the list. */
+interface Revoked {
+  row: InviteRow;
+  index: number;
+}
+
 /**
  * 創建者與管理員 on the settings page of a group buy or an event; give it exactly one of `groupBuy` and `event`. Adding and removing managers, invites and
  * transfer are the creator's (GB-09); a manager may only leave (FM-04). The
@@ -124,10 +130,26 @@ export class ManagersSectionComponent {
   /** The link made just now: its secret is shown this once. */
   protected readonly newInvite = signal<{ id: string; url: string } | null>(null);
 
+  /**
+   * Links revoked here. The server stops listing them, so they are put back
+   * where they were, saying 已撤銷 with no button: the next link must not
+   * move up under a second click. They go when the page is left or reloaded.
+   */
+  private readonly revoked = signal<readonly Revoked[]>([]);
+
   protected readonly invites = computed<InviteRow[]>(() => {
     const now = new Date();
-    return this.thing().invites.map((inv) => inviteRow(inv, now));
+    const gone = this.revoked();
+    const rows = this.thing()
+      .invites.filter((inv) => !gone.some((r) => r.row.id === inv.id))
+      .map((inv) => inviteRow(inv, now));
+    for (const r of [...gone].sort((a, b) => a.index - b.index)) {
+      rows.splice(Math.min(r.index, rows.length), 0, r.row);
+    }
+    return rows;
   });
+  /** A revoke is in flight: every 撤銷 is off until it answers. */
+  protected readonly revoking = computed(() => this.busy().startsWith('revoke:'));
 
   protected readonly explanation = computed(() => {
     if (!this.isCreator()) {
@@ -169,10 +191,14 @@ export class ManagersSectionComponent {
   }
 
   protected async revoke(invite: InviteRow): Promise<void> {
+    if (this.revoking() || !invite.usable) return;
+    const index = this.invites().findIndex((r) => r.id === invite.id);
     this.error.set('');
     this.busy.set(`revoke:${invite.id}`);
     try {
       await this.thing().revokeInvite(invite.id);
+      const row = { id: invite.id, text: '邀請連結 · 已撤銷', usable: false };
+      this.revoked.update((list) => [...list, { row, index }]);
       if (this.newInvite()?.id === invite.id) this.newInvite.set(null);
       this.changed.emit();
     } catch (err) {

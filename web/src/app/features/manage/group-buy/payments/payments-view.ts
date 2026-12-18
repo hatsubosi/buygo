@@ -46,7 +46,18 @@ export interface PendingRecord {
   /** 「確認 Mia 的 NT$860」 */
   confirmLabel: string;
   rejectLabel: string;
+  /**
+   * 「已確認」 or 「已退回」 for a record decided on this screen, which keeps
+   * its row with no button (PaymentDecided); null while it waits.
+   */
+  done: { label: string; tone: UiTagTone } | null;
 }
+
+/** The words for a record decided on this screen (GLOSSARY 付款紀錄). */
+const DECIDED: Record<number, { label: string; tone: UiTagTone }> = {
+  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'selected' },
+  [PaymentRecordStatus.REJECTED]: { label: '已退回', tone: 'danger' },
+};
 
 export interface PaymentCard {
   id: string;
@@ -71,13 +82,17 @@ export function statusText(order: Payable): { text: string; tone: UiTagTone } {
   return { text, tone: view.tone };
 }
 
-/** One card per order or registration; only its PENDING records are listed, in the server's order. */
-export function paymentCard(order: Payable): PaymentCard {
+/**
+ * One card per order or registration, its records in the server's order: the
+ * PENDING ones, and those in `decided` (confirmed or rejected on this screen),
+ * which stay where they were so that nothing moves up under a second click.
+ */
+export function paymentCard(order: Payable, decided: ReadonlySet<string> = new Set()): PaymentCard {
   const name = order.user?.displayName ?? '';
   const s = order.summary;
   const status = statusText(order);
   const records = order.payments
-    .filter((p) => p.status === PaymentRecordStatus.PENDING)
+    .filter((p) => p.status === PaymentRecordStatus.PENDING || decided.has(p.id))
     .map((p): PendingRecord => {
       const method = PAYMENT_METHOD_LABELS[p.method] ?? '';
       const amountText = p.amount < 0n ? `退款 ${formatTwd(-p.amount)}` : formatTwd(p.amount);
@@ -93,6 +108,7 @@ export function paymentCard(order: Payable): PaymentCard {
         summary: `${method} ${amountText}・${when}`,
         confirmLabel: `確認 ${name} 的 ${amountText}`,
         rejectLabel: `退回 ${name} 的 ${amountText}`,
+        done: DECIDED[p.status] ?? null,
       };
     });
   return {

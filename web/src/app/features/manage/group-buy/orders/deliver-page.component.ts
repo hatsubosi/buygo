@@ -121,11 +121,17 @@ export class DeliverPageComponent {
     const cell = paymentCell(o);
     return { ...cell, text: cell.amount ? `${cell.label}・${cell.amount}` : cell.label };
   });
-  /** Reports waiting for the organizer, decided here without leaving the page (PY-07). */
+  /** Payment IDs decided here: they keep their rows (已確認, 已退回) until the page is left. */
+  private readonly decided = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Reports waiting for the organizer, decided here without leaving the page (PY-07).
+   * A decided one keeps its row with no button, so a second click hits nothing.
+   */
   protected readonly records = computed(() => {
     const o = this.order();
-    return o ? paymentCard(o).records : [];
+    return o ? paymentCard(o, this.decided()).records : [];
   });
+  protected readonly waiting = computed(() => this.records().some((r) => !r.done));
   /** The payment ID with a ConfirmPayment in flight, and why the last one failed. */
   protected readonly confirming = signal('');
   protected readonly paymentError = signal('');
@@ -180,6 +186,7 @@ export class DeliverPageComponent {
     this.error.set('');
     this.confirming.set('');
     this.paymentError.set('');
+    this.decided.set(new Set());
     this.order.set(null);
     this.delivered.set(null);
     this.deliverable.set(null);
@@ -227,13 +234,13 @@ export class DeliverPageComponent {
 
   /** 確認: one click, with the amount on screen as expected_amount (as on 付款). */
   protected async confirmPayment(record: PendingRecord): Promise<void> {
-    if (this.confirming() || this.archived()) return;
+    if (this.confirming() || this.archived() || record.done) return;
     const orderId = this.orderId;
     this.paymentError.set('');
     this.confirming.set(record.id);
     try {
       const res = await this.manager.confirmPayment(record.id, record.amount);
-      this.takeOrder(orderId, res.order);
+      this.takeOrder(orderId, res.order, record.id);
       this.toast.show(`已確認 ${record.amountText}`);
     } catch (err) {
       if (orderId === this.orderId) this.paymentError.set(orderErrorMessage(err));
@@ -245,7 +252,7 @@ export class DeliverPageComponent {
 
   /** 退回: asks for an optional reason first. */
   protected rejectPayment(record: PendingRecord): void {
-    if (this.archived()) return;
+    if (this.archived() || this.confirming() || record.done) return;
     const orderId = this.orderId;
     this.paymentError.set('');
     const data: PaymentDecisionData = {
@@ -254,7 +261,7 @@ export class DeliverPageComponent {
       run: async (reason) => {
         try {
           const res = await this.manager.rejectPayment(record.id, reason);
-          this.takeOrder(orderId, res.order);
+          this.takeOrder(orderId, res.order, record.id);
         } catch (err) {
           void this.reread(orderId);
           throw new Error(orderErrorMessage(err), { cause: err });
@@ -265,8 +272,10 @@ export class DeliverPageComponent {
   }
 
   /** The order after a payment decision; the ticks stay as they are. */
-  private takeOrder(orderId: string, order: Order | undefined): void {
-    if (order && orderId === this.orderId) this.order.set(order);
+  private takeOrder(orderId: string, order: Order | undefined, decided = ''): void {
+    if (orderId !== this.orderId) return;
+    if (decided) this.decided.update((s) => new Set(s).add(decided));
+    if (order) this.order.set(order);
     void this.manager.refreshPendingPayments(this.id).catch(() => undefined);
   }
 

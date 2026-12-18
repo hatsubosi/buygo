@@ -63,13 +63,18 @@ export class PaymentsPageComponent implements OnInit {
   protected readonly counts = signal<Record<number, number> | null>(null);
   /** Payment IDs with a ConfirmPayment in flight. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
+  /** Payment IDs decided here: they keep their rows until the list is read again. */
+  private readonly decided = signal<ReadonlySet<string>>(new Set());
   /** Order ID → the server's message for the last failed decision. */
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
 
   protected readonly archived = computed(
     () => this.manager.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
-  protected readonly cards = computed(() => this.orders().map(paymentCard));
+  protected readonly cards = computed(() => {
+    const decided = this.decided();
+    return this.orders().map((o) => paymentCard(o, decided));
+  });
   protected readonly emptyText = computed(() => EMPTY_TEXT[this.filter()] ?? '');
   protected readonly chips = computed<PaymentChip[]>(() =>
     this.filters.map((f) => ({ key: `${f.filter}`, label: f.label, count: this.count(f.filter) })),
@@ -112,6 +117,7 @@ export class PaymentsPageComponent implements OnInit {
       const res = await this.read(0);
       if (generation !== this.generation) return;
       this.orders.set(res.orders);
+      this.decided.set(new Set());
       this.total.set(res.pageInfo?.total ?? res.orders.length);
       this.counts.set({ ...res.filterCounts });
       this.errors.set({});
@@ -141,13 +147,17 @@ export class PaymentsPageComponent implements OnInit {
     }
   }
 
-  /** 確認: one click, with the amount on screen as expected_amount. */
-  protected async confirm(card: { id: string }, record: PendingRecord): Promise<void> {
-    if (this.busy().has(record.id) || this.archived()) return;
+  /**
+   * 確認: one click, with the amount on screen as expected_amount. The whole
+   * card waits for the answer; the record then keeps its row as 已確認.
+   */
+  protected async confirm(card: PaymentCard, record: PendingRecord): Promise<void> {
+    if (this.archived() || record.done || card.records.some((r) => this.busy().has(r.id))) return;
     this.busy.update((s) => new Set(s).add(record.id));
     this.setError(card.id, '');
     try {
       const res = await this.manager.confirmPayment(record.id, record.amount);
+      this.decide(record.id);
       this.take(card.id, res.order);
     } catch (err) {
       this.setError(card.id, orderErrorMessage(err));
@@ -162,8 +172,8 @@ export class PaymentsPageComponent implements OnInit {
   }
 
   /** 退回: asks for an optional reason first. */
-  protected reject(card: { id: string }, record: PendingRecord): void {
-    if (this.archived()) return;
+  protected reject(card: PaymentCard, record: PendingRecord): void {
+    if (this.archived() || record.done) return;
     this.setError(card.id, '');
     const data: PaymentDecisionData = {
       mode: 'reject',
@@ -171,6 +181,7 @@ export class PaymentsPageComponent implements OnInit {
       run: async (reason) => {
         try {
           const res = await this.manager.rejectPayment(record.id, reason);
+          this.decide(record.id);
           this.take(card.id, res.order);
         } catch (err) {
           void this.reread(card.id);
@@ -179,6 +190,10 @@ export class PaymentsPageComponent implements OnInit {
       },
     };
     this.dialog.open(PaymentDecisionDialogComponent, { data });
+  }
+
+  private decide(paymentId: string): void {
+    this.decided.update((s) => new Set(s).add(paymentId));
   }
 
   /** Puts the server's order in place of the card and refreshes the counts and the tab badge. */

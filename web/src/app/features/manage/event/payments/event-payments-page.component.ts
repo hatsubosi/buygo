@@ -122,12 +122,17 @@ export class EventPaymentsPageComponent implements OnInit {
   protected readonly total = signal(0);
   private readonly counts = signal<ListEventRegistrationsResponse | null>(null);
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
+  /** Payment IDs decided here: they keep their rows until the list is read again. */
+  private readonly decided = signal<ReadonlySet<string>>(new Set());
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
 
   protected readonly archived = computed(
     () => this.frame?.event()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
-  protected readonly cards = computed(() => this.registrations().map(paymentCard));
+  protected readonly cards = computed(() => {
+    const decided = this.decided();
+    return this.registrations().map((r) => paymentCard(r, decided));
+  });
   protected readonly chips = computed<PaymentChip[]>(() => {
     const res = this.counts();
     return EVENT_PAYMENT_FILTERS.map((f) => ({
@@ -195,13 +200,18 @@ export class EventPaymentsPageComponent implements OnInit {
     }
   }
 
-  /** 確認: one click, with the amount on screen as expected_amount. */
+  /**
+   * 確認: one click, with the amount on screen as expected_amount. The whole
+   * card waits for the answer; the record then keeps its row as 已確認.
+   */
   protected async confirm(card: PaymentCard, record: PendingRecord): Promise<void> {
-    if (this.busy().has(record.id) || this.archived()) return;
+    if (this.archived() || record.done || card.records.some((r) => this.busy().has(r.id))) return;
     this.busy.update((s) => new Set(s).add(record.id));
     this.setError(card.id, '');
     try {
-      this.take(await this.events.confirmPayment(record.id, record.amount));
+      const registration = await this.events.confirmPayment(record.id, record.amount);
+      this.decide(record.id);
+      this.take(registration);
     } catch (err) {
       this.setError(card.id, registrationErrorMessage(err));
       void this.reread();
@@ -216,14 +226,16 @@ export class EventPaymentsPageComponent implements OnInit {
 
   /** 退回: asks for an optional reason first. */
   protected reject(card: PaymentCard, record: PendingRecord): void {
-    if (this.archived()) return;
+    if (this.archived() || record.done) return;
     this.setError(card.id, '');
     const data: PaymentDecisionData = {
       mode: 'reject',
       payment: record.summary,
       run: async (reason) => {
         try {
-          this.take(await this.events.rejectPayment(record.id, reason));
+          const registration = await this.events.rejectPayment(record.id, reason);
+          this.decide(record.id);
+          this.take(registration);
         } catch (err) {
           void this.reread();
           throw new Error(registrationErrorMessage(err), { cause: err });
@@ -231,6 +243,10 @@ export class EventPaymentsPageComponent implements OnInit {
       },
     };
     this.dialog.open(PaymentDecisionDialogComponent, { data });
+  }
+
+  private decide(paymentId: string): void {
+    this.decided.update((s) => new Set(s).add(paymentId));
   }
 
   /** Puts the server's registration in place of the card; refreshes the chips and the tab's count. */
@@ -272,6 +288,7 @@ export class EventPaymentsPageComponent implements OnInit {
 
   private show(res: ListEventRegistrationsResponse): void {
     this.registrations.set(res.registrations);
+    this.decided.set(new Set());
     this.total.set(res.pageInfo?.total ?? res.registrations.length);
     this.counts.set(res);
   }

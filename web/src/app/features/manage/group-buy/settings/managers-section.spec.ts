@@ -232,6 +232,48 @@ describe('ManagersSectionComponent', () => {
     expect(ctx.changed).toHaveBeenCalled();
   });
 
+  describe('two unused invites', () => {
+    const later = timestampFromDate(new Date(Date.now() + 864e5));
+    const one = { id: 'inv-1', expiresAt: later };
+    const two = { id: 'inv-2', expiresAt: later };
+    const rows = (el: HTMLElement) => el.querySelectorAll('[data-testid="invite-row"]');
+    /** Whatever button sits in the first row: what a second click at the same spot hits. */
+    const firstButton = (el: HTMLElement) => rows(el)[0]?.querySelector('button');
+
+    it('revokes one when the first row is clicked again after the list is read again', async () => {
+      const ctx = await setup(groupBuy({ invites: [one, two] }), 'u-an');
+      firstButton(ctx.el)?.click();
+      await ctx.settle();
+      // The page reads the group buy again: the revoked link is no longer listed.
+      ctx.fixture.componentRef.setInput('groupBuy', groupBuy({ invites: [two] }));
+      await ctx.settle();
+      firstButton(ctx.el)?.click();
+      await ctx.settle();
+      expect(ctx.groupBuys.revokeManagerInvite).toHaveBeenCalledExactlyOnceWith('inv-1');
+      expect(rows(ctx.el)[0].textContent).toContain('已撤銷');
+      expect(rows(ctx.el)[0].querySelector('button')).toBeNull();
+      expect(rows(ctx.el)[1].querySelector('button')?.disabled).toBe(false);
+    });
+
+    it('turns every 撤銷 off while one is sent, and back on after a failure', async () => {
+      const ctx = await setup(groupBuy({ invites: [one, two] }), 'u-an');
+      let fail: (err: unknown) => void = () => undefined;
+      ctx.groupBuys.revokeManagerInvite.mockReturnValue(
+        new Promise((_, reject) => (fail = reject)),
+      );
+      firstButton(ctx.el)?.click();
+      await ctx.fixture.whenStable();
+      ctx.fixture.detectChanges();
+      const buttons = () => [...ctx.el.querySelectorAll<HTMLButtonElement>('.invite button')];
+      expect(buttons().length).toBe(2);
+      expect(buttons().every((b) => b.disabled)).toBe(true);
+      fail(new ConnectError('down', Code.Unavailable));
+      await ctx.settle();
+      expect(buttons().every((b) => !b.disabled)).toBe(true);
+      expect(rows(ctx.el)[0].textContent).toContain('尚未被使用');
+    });
+  });
+
   it('stars and unstars a manager', async () => {
     const ctx = await setup(groupBuy(), 'u-an', []);
     ctx.click('把 Mia 記進常用管理員');

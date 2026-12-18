@@ -203,11 +203,12 @@ describe('DeliverPageComponent', () => {
       t.orders['a'] = before;
       t.params.next(convertToParamMap({ orderId: 'a' }));
       await t.settle();
-      const after = create(OrderSchema, {
-        ...before,
-        summary: create(PaymentSummarySchema, { difference: difference - 85n }),
-        payments: [],
-      });
+      const after = (status: PaymentRecordStatus) =>
+        create(OrderSchema, {
+          ...before,
+          summary: create(PaymentSummarySchema, { difference: difference - 85n }),
+          payments: [{ ...before.payments[0], status }],
+        });
       const button = (label: string) =>
         [...t.el.querySelectorAll<HTMLButtonElement>('[data-payment="p1"] button')].find(
           (b) => text(b) === label,
@@ -220,11 +221,14 @@ describe('DeliverPageComponent', () => {
       box(el, 'a-dom').click();
       await settle();
       const ticked = box(el, 'a-dom').checked;
-      manager.confirmPayment.mockResolvedValue({ order: after });
+      manager.confirmPayment.mockResolvedValue({ order: after(PaymentRecordStatus.CONFIRMED) });
       button('確認').click();
       await settle();
       expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 85n);
-      expect(el.querySelector('.due')).toBeNull();
+      // The record keeps its row until the page is left, with no button where 確認 was.
+      expect(text(el.querySelector('[data-payment="p1"] .rec__done'))).toBe('已確認');
+      expect(el.querySelector('[data-payment="p1"] button')).toBeNull();
+      expect(el.querySelector('[data-testid="deliver-due"]')).toBeNull();
       expect(box(el, 'a-dom').checked).toBe(ticked);
       expect(toast.show).toHaveBeenCalledWith('已確認 NT$85');
       expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
@@ -235,7 +239,7 @@ describe('DeliverPageComponent', () => {
       box(el, 'a-dom').click();
       await settle();
       const ticked = box(el, 'a-dom').checked;
-      manager.rejectPayment.mockResolvedValue({ order: after });
+      manager.rejectPayment.mockResolvedValue({ order: after(PaymentRecordStatus.REJECTED) });
       button('退回').click();
       await settle();
       expect(manager.rejectPayment).not.toHaveBeenCalled();
@@ -248,7 +252,8 @@ describe('DeliverPageComponent', () => {
       send?.click();
       await settle();
       expect(manager.rejectPayment).toHaveBeenCalledExactlyOnceWith('p1', '沒收到');
-      expect(el.querySelector('[data-payment="p1"]')).toBeNull();
+      expect(text(el.querySelector('[data-payment="p1"] .rec__done'))).toBe('已退回');
+      expect(el.querySelector('[data-payment="p1"] button')).toBeNull();
       expect(box(el, 'a-dom').checked).toBe(ticked);
       expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
     });
@@ -261,6 +266,61 @@ describe('DeliverPageComponent', () => {
       await settle();
       expect(text(el.querySelector('[data-testid="payment-error"]'))).not.toBe('');
       expect(manager.getOrder.mock.calls.length).toBe(reads + 1);
+    });
+
+    describe('with a second report waiting below it', () => {
+      async function two() {
+        const t = await waiting();
+        const p2 = create(PaymentSchema, {
+          id: 'p2',
+          method: PaymentMethod.TRANSFER,
+          amount: 500n,
+          status: PaymentRecordStatus.PENDING,
+        });
+        const both = (first: PaymentRecordStatus) =>
+          create(OrderSchema, {
+            ...t.orders['a'],
+            payments: [{ ...t.orders['a'].payments[0], status: first }, p2],
+          });
+        t.orders['a'] = both(PaymentRecordStatus.PENDING);
+        t.params.next(convertToParamMap({ orderId: 'a' }));
+        await t.settle();
+        /** 確認 in the list's first row: what a second click at the same spot hits. */
+        const firstConfirm = () =>
+          [...(t.el.querySelector('.recs .rec')?.querySelectorAll('button') ?? [])].find(
+            (b) => text(b) === '確認',
+          );
+        return { ...t, both, firstConfirm };
+      }
+
+      it('confirms one record when 確認 is clicked again where the first one was', async () => {
+        const { el, manager, settle, both, firstConfirm } = await two();
+        manager.confirmPayment.mockResolvedValue({ order: both(PaymentRecordStatus.CONFIRMED) });
+        firstConfirm()?.click();
+        await settle();
+        firstConfirm()?.click();
+        await settle();
+        expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 85n);
+        const rows = el.querySelectorAll('.recs .rec');
+        expect(rows[0].getAttribute('data-payment')).toBe('p1');
+        expect(text(rows[0].querySelector('.rec__done'))).toBe('已確認');
+        expect(rows[1].querySelectorAll('button').length).toBe(2);
+      });
+
+      it('disables every button while a confirm is in flight, and again after a failure', async () => {
+        const { el, manager, settle, firstConfirm } = await two();
+        let fail: (err: unknown) => void = () => undefined;
+        manager.confirmPayment.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+        firstConfirm()?.click();
+        await settle();
+        const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('.recs button')];
+        expect(buttons().length).toBe(4);
+        expect(buttons().every((b) => b.disabled)).toBe(true);
+        fail(new ConnectError('down', Code.Unavailable));
+        await settle();
+        expect(buttons().length).toBe(4);
+        expect(buttons().every((b) => !b.disabled)).toBe(true);
+      });
     });
 
     it('lists it even when nothing is owed any more', async () => {
