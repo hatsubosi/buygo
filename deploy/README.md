@@ -777,7 +777,8 @@ tail -n 20 /opt/buygo/deploy/backup.log
     搬完之後照上面的 2a、3a 用舊主機的資料庫列出名單。
 
 **演練沒做的**：真的 DNS 與真的憑證（演練的 Caddy 用自己的憑證）、Cloudflare 儀表板的下載（演練從替代 R2 的容器用金鑰取檔）、
-密碼管理工具與金鑰重建、自己存圖片時的 `restore-images.sh`（演練只做 R2 的做法）、備份之後刪帳號的那一步。
+密碼管理工具與金鑰重建、自己存圖片時的 `restore-images.sh`（演練只做 R2 的做法）、備份之後刪帳號的那一步、
+第 9 步的 cron 真的在時間到時跑起來（演練把那一行用標準輸入放進 `crontab`、讀回來確認，不等排程時間；`crontab -e` 的編輯器也沒用）。
 
 ### 在本機演練
 
@@ -829,9 +830,14 @@ swap 檔與 `vm.swappiness` 不做：在容器裡做會改到整台 Docker 主�
 用完移除：
 
 ```bash
-deploy/rehearsal/down.sh
+deploy/rehearsal/down.sh --images
 ```
+
+不加 `--images` 時，`down.sh` 只移除容器、它們的 volume 與網路；**`up.sh` 在你電腦上建出來的映像 `localhost:5055/hatsubosi/buygo-api` 與 `buygo-web`（每個提交一份）會留著**，
+下一次 `up.sh` 可以沿用它們的層、比較快。要連它們一起刪就加 `--images`（它只刪這兩個名字開頭的映像，下一次 `up.sh` 要重建，多幾分鐘）。
+兩種都不刪的是拉下來的公開映像（almalinux、registry、seaweedfs、caddy、aws-cli）：那是 Docker 的快取，不是演練建的。
+`second-host.sh` 中間叫的是不加 `--images` 的那一種。
 
 演練不到的：真的 Cloudflare、真的憑證、SELinux、實體重開機、swap。
 
-換主機的整套步驟用 `deploy/rehearsal/second-host.sh` 演練（〈[換主機或主機全毀時](#換主機或主機全毀時)〉）：它在跑著的演練上做一筆「之前」的資料、備份、把備份檔取到你的電腦、再做一筆「之後」的資料，然後 `down.sh` 毀掉主機、`up.sh` 建一台全新的（新的隨機密鑰），只用那個備份檔照步驟還原，最後印出 `PASS` 或 `FAIL`。約 13 分鐘，要先 `up.sh cloudflare`（或 `direct`），並用同一個參數：`deploy/rehearsal/second-host.sh cloudflare`。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。
+換主機的整套步驟用 `deploy/rehearsal/second-host.sh` 演練（〈[換主機或主機全毀時](#換主機或主機全毀時)〉）：它在跑著的演練上做一筆「之前」的資料、備份、把備份檔取到你的電腦、再做一筆「之後」的資料，然後 `down.sh` 毀掉主機、`up.sh` 建一台全新的（新的隨機密鑰），只用那個備份檔照步驟還原，（也照步驟設好 crontab、讀回 `crontab -l`，最後刪掉兩個 `.dump`〔你放上去的那個，與 `restore.sh` 留下的 `before-restore-<時間>.dump`〕並確認一個都不剩），最後印出 `PASS` 或 `FAIL`。約 13 分鐘，要先 `up.sh cloudflare`（或 `direct`），並用同一個參數：`deploy/rehearsal/second-host.sh cloudflare`。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。

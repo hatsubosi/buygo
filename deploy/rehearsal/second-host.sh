@@ -10,12 +10,13 @@
 # (up.sh: new random secrets, empty database) and restores the dump on it with
 # the README's steps. It needs nothing from the old host but the dump. It ends
 # with PASS or FAIL. About 13 minutes; the new host is left running, as after
-# up.sh (clean up with down.sh).
+# up.sh (clean up with down.sh --images).
 #
 # Not rehearsed, as the README says: real DNS and certificates, the Cloudflare
 # dashboard (the dump comes out of the stand-in bucket with the old host's
-# key), the password manager, images kept on the host (restore-images.sh), and
-# deleting the accounts that were deleted after the backup.
+# key), the password manager, images kept on the host (restore-images.sh),
+# deleting the accounts that were deleted after the backup, and cron firing
+# (the crontab line is installed and read back, not waited for).
 set -euo pipefail
 MODE="${1:-}"
 case "$MODE" in cloudflare | direct) ;; *)
@@ -75,7 +76,7 @@ dump="$work/$name"
 unset key secret
 
 echo "== The old host is destroyed (containers and volumes), a new one is built"
-deploy/rehearsal/down.sh >/dev/null
+deploy/rehearsal/down.sh >/dev/null # without --images: up.sh below would build them again
 check "no rehearsal container is left" 0 "$(docker ps -a --format '{{.Names}}' | grep -c "^$P" || true)"
 deploy/rehearsal/up.sh "$MODE"
 
@@ -100,6 +101,13 @@ echo "$report" | grep -v '^OK'
 check "status.sh before the first backup: exit status" 1 "$status"
 check "status.sh before the first backup: only the backup" "ATTENTION  last backup: none in backup.log" "$(echo "$report" | grep '^ATTENTION  ')"
 check "status.sh before the first backup: last line" "ATTENTION: 1 item(s)" "$(echo "$report" | tail -n 1)"
+# The crontab line of launch-checklist.md section 9 (which `crontab -e` would
+# add; here it comes in through standard input), and its confirmation:
+# `crontab -l` has the line. The new host has no crontab before this.
+check "the new host has no crontab yet" "no crontab for deploy" "$(as_deploy crontab -l 2>&1 || true)"
+cronline='15 19 * * * /opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1'
+printf '%s\n' "$cronline" | as_deploy crontab -
+check "crontab -l shows the backup line" "$cronline" "$(as_deploy crontab -l)"
 as_deploy bash -s <<'SCRIPT'
 /opt/buygo/deploy/backup.sh >>/opt/buygo/deploy/backup.log 2>&1
 SCRIPT
@@ -107,8 +115,11 @@ status=0
 report="$(as_deploy env BUYGO_STATUS_CONNECT_TO=127.0.0.1:8443 BUYGO_STATUS_MIN_CERT_DAYS=0 /opt/buygo/deploy/status.sh)" || status=$?
 echo "$report" | tail -n 4
 check "status.sh after the first backup" "0 all ok" "$status $(echo "$report" | tail -n 1)"
-# Step 11.
-as_deploy rm /home/deploy/restore-me.dump
+# Step 11: both dumps. restore.sh keeps the empty database it replaced as
+# before-restore-<time>.dump next to the scripts (restore.sh), so there are two.
+check "the dump and restore.sh's before-restore dump are on the host" "2" "$(as_deploy bash -c 'ls /home/deploy/*.dump /opt/buygo/deploy/*.dump' | wc -l | tr -d ' ')"
+as_deploy bash -c 'rm /home/deploy/restore-me.dump /opt/buygo/deploy/before-restore-*.dump'
+check "no .dump is left on the host" "" "$(as_deploy bash -c 'ls /home/deploy/*.dump /opt/buygo/deploy/*.dump 2>/dev/null; true')"
 
 echo "== What came back"
 check "the 'before' change is there, the 'after' change is not" "before" "$(echo "SELECT note FROM rehearsal_marker ORDER BY 1" | sql)"
