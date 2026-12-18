@@ -10,6 +10,9 @@ EnvironmentFile=/opt/buygo/deploy/env/web.env
 # The certificates: losing them means asking for new ones.
 Volume=buygo-caddy-data:/data
 Volume=buygo-caddy-config:/config
+# Other sites on this host (Caddyfile.prod); deploy.sh makes the folder. z:
+# SELinux lets the container read it.
+Volume=/opt/buygo/sites:/etc/caddy/sites:ro,z
 
 [Service]
 Restart=always

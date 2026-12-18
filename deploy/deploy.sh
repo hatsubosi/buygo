@@ -103,6 +103,17 @@ install_unit() {
   mv "$UNITS/$1.new" "$UNITS/$1"
 }
 
+# show_logs: the last lines of the containers since this run restarted them,
+# from the journal: the container of a failed start is already gone. A web
+# server that will not start names the reason here (a broken file in
+# /opt/buygo/sites, for instance).
+show_logs() {
+  local name
+  for name in buygo-api buygo-web buygo-storage; do
+    journalctl --user CONTAINER_NAME="$name" --since "$started" -n 15 --no-pager -o cat >&2 || true
+  done
+}
+
 # same <file> <file>: whether both are there and equal (the host may lack cmp).
 same() { [ -e "$1" ] && [ -e "$2" ] && [ "$(<"$1")" = "$(<"$2")" ]; }
 
@@ -120,6 +131,14 @@ for image in "${images[@]}"; do
 done
 
 write_env || failed "writing the containers' settings"
+# Other sites on this host (README.md, 同一個 Caddy 上的其他網站): the
+# folder must be there for buygo-web to start. Made once, never changed here.
+# The file in it keeps Caddy from warning about an import that finds nothing.
+if [ ! -d /opt/buygo/sites ]; then
+  { mkdir -p /opt/buygo/sites &&
+    echo "# Other sites served by BuyGo's Caddy, in *.caddy files: deploy/README.md." >/opt/buygo/sites/README.caddy; } ||
+    failed "making /opt/buygo/sites"
+fi
 if [ ! -e "$UNITS/buygo.pod" ]; then
   install_unit buygo.pod
   install_unit buygo-db.container
@@ -154,10 +173,7 @@ systemctl --user daemon-reload
 started="$(date +'%F %T')"
 # shellcheck disable=SC2086 # a list of unit names
 if ! systemctl --user restart $restart; then
-  # From the journal: the container of a failed start is already gone.
-  for name in buygo-api buygo-web buygo-storage; do
-    journalctl --user CONTAINER_NAME="$name" --since "$started" -n 15 --no-pager -o cat >&2 || true
-  done
+  show_logs
   failed "starting the API and the web server"
 fi
 if own_storage; then
@@ -191,7 +207,10 @@ done
 echo "$origin/auth/providers: $answer"
 case "$answer" in
   *'"dev_login":false'*) ;;
-  *) failed "checking $origin" ;;
+  *)
+    show_logs
+    failed "checking $origin"
+    ;;
 esac
 
 log "$TAG ok" | tee -a "$LOG"

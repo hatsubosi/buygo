@@ -11,7 +11,8 @@
 # for R2 then only takes the backups.
 #
 # Afterwards https://buygo.localhost answers on this machine (ports 80 and 443
-# must be free), through the stand-in for Cloudflare or straight from the host.
+# must be free), through the stand-in for Cloudflare or straight from the host,
+# and so does https://other.localhost, a second site behind the same Caddy.
 # In cloudflare mode the stand-in also serves the lists of addresses that the
 # host's weekly job fetches (cloudflare-ips-update.sh), from /srv/source in
 # its container.
@@ -170,6 +171,17 @@ podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
   cat /data/caddy/pki/authorities/local/root.crt
 EOF
 host update-ca-trust
+
+# A second site behind the same Caddy (README.md, 同一個 Caddy 上的其他網站):
+# https://other.localhost, from a throwaway web server on the host.
+as_deploy bash -c 'mkdir -p ~/other-site /opt/buygo/sites && echo "other site" >~/other-site/index.html'
+as_deploy systemd-run --user -q --unit=other-site python3 -m http.server 9090 --directory /home/deploy/other-site
+as_deploy tee /opt/buygo/sites/other.caddy >/dev/null <<'EOF'
+# Another domain, to a service on this host that listens on port 9090.
+other.localhost {
+	reverse_proxy host.containers.internal:9090
+}
+EOF
 
 # As deploy.yml does it.
 host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "deploy $TAG"

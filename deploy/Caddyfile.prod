@@ -25,3 +25,9 @@ import site.conf
 	header Strict-Transport-Security "max-age=31536000"
 	import site
 }
+
+# Other sites on this host, one or more per file, from the host's
+# /opt/buygo/sites (quadlet/buygo-web.container); deployments never touch it.
+# The global options above apply to them too, and a file may not have its own.
+# README.md, 同一個 Caddy 上的其他網站.
+import /etc/caddy/sites/*.caddy

@@ -135,6 +135,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   `/health` 會連一下資料庫，所以資料庫斷線超過約 1 分鐘時，API 也會被重啟（每次重啟都先等資料庫的健康檢查）。
   只有 API 這樣設：資料庫與圖片儲存的健康檢查用得上，但殺掉它們寫到一半的資料不一定安全，沒有把握所以不加；`buygo-web` 沒有健康檢查。
 - `api` 只跑一份；要開多份見〈[API 開多份](#api-開多份)〉。
+- 同一個 Caddy 可以再服務別的網域，設定放在 `/opt/buygo/sites/`，部署不會動它，見〈[同一個 Caddy 上的其他網站](#同一個-caddy-上的其他網站)〉。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`ci-entry.sh`、部署金鑰那一行與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
   `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`、`cloudflare-ips.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
   （`proxy.Dockerfile` 把它們放在映像的 `/buygo/deploy/`，Caddy 不會用到）；只有 `ci-entry.sh` 由管理者另外放。
@@ -218,6 +219,60 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 
 2026-12-17 在本機開兩份、由 Caddy 輪流分配，端對端流程全部通過。
 
+### 同一個 Caddy 上的其他網站
+
+主機上要再跑別的小服務、用不同的網域分開時，不必再裝一個反向代理：`buygo-web` 裡的 Caddy 也會讀主機的 `/opt/buygo/sites/` 裡每一個
+`*.caddy` 檔（單元檔把它唯讀掛在容器的 `/etc/caddy/sites/`，`Caddyfile.prod` 最後一行 `import` 它們）。目前沒有放任何網站，只有這個擴充點。
+
+- **誰能放**：`deploy`，也就是管理者 `sudo -iu deploy` 之後（和改 `.env` 一樣）。理由：Caddy 本來就以 `deploy` 的身分跑，額外的網站能做的事
+  `deploy` 本來都做得到；改成屬於 root 也擋不住 `deploy`（`/opt/buygo` 是它的，可以把資料夾換掉），還會讓 Podman 不能替 SELinux 標記它（單元檔的 `z`）。
+  GitHub 的部署金鑰不能寫檔案（〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉）。
+- **部署不會動它**：`deploy.sh` 只在資料夾不存在時建立它，放一個只有註解的 `README.caddy`（資料夾裡一個 `*.caddy` 都沒有時，Caddy 每次啟動會記一行
+  `No files matching import glob pattern` 的警告，網站照常；2026-12-18 在 Caddy 2.11.9 上確認）。不要刪掉資料夾：`buygo-web` 少了它會啟動不了，下一次部署才會再建。
+- **全域設定也適用於它們**：`Caddyfile.prod` 開頭的設定（只相信 Cloudflare 說的訪客位址、只開 HTTP/1.1 與 HTTP/2、憑證從 80 埠驗證）對額外的網站一樣有效。
+  檔案裡**不能**有自己的全域設定區塊（沒有網址的 `{ … }`），Caddy 會拒絕；片段名稱 `site`、`api` 已經用掉。也**不要**寫 BuyGo 自己的網域或 `:443`
+  這類全部接收的網址：Caddy 接受它們（不會報錯），可能搶走 BuyGo 的請求。
+
+**它怎麼連到服務**（2026-12-18 在演練的 AlmaLinux 10、Podman 6.1、`pasta` 上試過）：從 pod 裡面用 `host.containers.internal`（`169.254.1.2`）。
+連得到主機上監聽所有位址（`0.0.0.0`）的服務，以及 `deploy` 另外跑、用 `-p 9004:80` 發布的容器；**連不到**只監聽 `127.0.0.1` 的服務或
+`-p 127.0.0.1:…` 發布的容器；從 pod 裡連主機自己的 IP 會連回 pod 自己。那些埠從外面仍然連不到：防火牆只開 SSH 與轉到 Caddy 的 80／443
+（演練從外面連得到的是 `Host is unreachable`），所以**不要**在防火牆替它們開埠。範例：網域 `other.example.com`，服務在主機的 3000 埠：
+
+```
+# Another domain, to a service on this host that listens on port 3000.
+other.example.com {
+	reverse_proxy host.containers.internal:3000
+}
+```
+
+（演練每次都放一份一樣的檔案，網域是 `other.localhost`、埠是 9090。）
+
+**主機外面要做的**：那個網域的 DNS 指到主機。防火牆是 `cloudflare` 模式時只有 Cloudflare 連得進來，所以它也要在 Cloudflare 而且「已代理」，
+加密模式同樣是「完全（嚴格）」、Always Use HTTPS 同樣要關（清單第 4 節）；`direct` 模式就直接指到主機。80 與 443 已經轉給 Caddy，
+憑證由同一個 Caddy 從 80 埠自動申請。
+
+**加一個網站**（deploy）：
+
+1. 寫檔：`nano /opt/buygo/sites/<名稱>.caddy`。
+2. 檢查（用正在部署的那一版映像與它的設定，不動到網站）：
+
+   ```bash
+   podman run --rm --env-file /opt/buygo/deploy/env/web.env -v /opt/buygo/sites:/etc/caddy/sites:ro,z "$(sed -n 's/^Image=//p' ~/.config/containers/systemd/buygo-web.container)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+
+   最後一行要是 `Valid configuration`。錯誤訊息裡的檔名可能是壞掉那個檔的**下一個**：少了 `}` 時，Caddy 讀到下一個檔才發現。
+3. 套用，網站不中斷；檔案有錯時 Caddy 拒絕，繼續用原本的設定：
+
+   ```bash
+   podman exec buygo-web caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+
+4. 確認 BuyGo 與新網站都打得開（`curl -sI https://<網域>`、`curl -sI https://<新網域>`）。拿掉一個網站：刪掉它的檔案，再做第 2、3 步。
+
+**有錯的檔案還是被用上時**（沒有檢查就 `systemctl --user restart buygo-web`、重開機或部署）：Caddy 啟動不了，**BuyGo 也一起停**，經過 Cloudflare 時訪客看到 52x。
+systemd 每 5 秒重試一次。部署的話 `deploy.sh` 的檢查等約 90 秒後失敗（`failed: checking https://<網域>`），印出 `buygo-web` 最後幾行紀錄，裡面有 Caddy 說哪裡錯。
+把檔案改好或移走之後不用重新部署，幾秒內 `buygo-web` 會自己起來（2026-12-18 在演練試過）。
+
 ### 本機與正式環境要一起改的地方
 
 本機與 CI 的端對端用 compose，正式環境用 Quadlet。路徑、標頭、請求大小（`site.conf`）與 Caddy 的映像（`proxy.Dockerfile`）是共用的；
@@ -232,6 +287,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `deploy.sh` 的 `write_env` |
 | 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |
 | 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
+| 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
 ### 設定
 
@@ -524,6 +580,9 @@ docker exec buygo-rehearsal-host ssh -n -i /root/deploy-key deploy@localhost "de
 ```
 
 改了腳本或單元檔要重新部署時，先 `down.sh` 再 `up.sh`：它們在映像裡，映像只在 `up.sh` 建。
+
+`https://other.localhost` 是另一個網站：主機上一個暫時的 web 伺服器（9090 埠），經過 `/opt/buygo/sites/other.caddy`
+（〈[同一個 Caddy 上的其他網站](#同一個-caddy-上的其他網站)〉），所以這個擴充點每次演練都會走到。
 
 每週的 Cloudflare 位址工作（〈[Cloudflare 的位址](#cloudflare-的位址)〉）照清單裝好、啟用，`up.sh` 最後手動跑一次，要看到 `unchanged`（`direct` 是 `skipped`）。
 `cloudflare` 模式下它不抓真的 Cloudflare，而是抓代替 Cloudflare 的容器：主機上的 `/etc/buygo/cloudflare-ips-source`（root 的檔案，**只有演練有**）

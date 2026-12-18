@@ -10,18 +10,19 @@
 	header_down CF-Ray rehearsal
 }
 
-http://buygo.localhost {
+# other.localhost: a second site on the host, from its /opt/buygo/sites.
+http://buygo.localhost, http://other.localhost {
 	reverse_proxy http://host:80 {
 		import to_host
 	}
 }
 
-https://buygo.localhost {
+https://buygo.localhost, https://other.localhost {
 	tls internal
 	reverse_proxy https://host:443 {
 		import to_host
 		transport http {
-			tls_server_name buygo.localhost
+			tls_server_name {http.request.host}
 			tls_insecure_skip_verify
 		}
 	}
