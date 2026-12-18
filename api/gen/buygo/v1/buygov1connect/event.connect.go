@@ -150,6 +150,7 @@ type EventServiceClient interface {
 	// Access: Authenticated (creator)
 	DeleteEvent(context.Context, *connect.Request[v1.DeleteEventRequest]) (*connect.Response[v1.DeleteEventResponse], error)
 	// TransferEvent makes another user the creator. The old creator becomes a manager.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	TransferEvent(context.Context, *connect.Request[v1.TransferEventRequest]) (*connect.Response[v1.TransferEventResponse], error)
 	// CreateEventManagerInvite creates an invite link. The secret is returned only here.
@@ -164,7 +165,8 @@ type EventServiceClient interface {
 	// Access: Authenticated (creator; or a manager when user_id is the caller)
 	RemoveEventManager(context.Context, *connect.Request[v1.RemoveEventManagerRequest]) (*connect.Response[v1.RemoveEventManagerResponse], error)
 	// AddEventManagersFromFavorites makes users from the caller's favourite-manager list
-	// managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
+	// managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites,
+	// including that an access token may not call it (rule TK-05).
 	// Access: Authenticated (creator)
 	AddEventManagersFromFavorites(context.Context, *connect.Request[v1.AddEventManagersFromFavoritesRequest]) (*connect.Response[v1.AddEventManagersFromFavoritesResponse], error)
 	// SaveMyRegistration creates or changes the caller's single registration for an event.
@@ -611,6 +613,7 @@ type EventServiceHandler interface {
 	// Access: Authenticated (creator)
 	DeleteEvent(context.Context, *connect.Request[v1.DeleteEventRequest]) (*connect.Response[v1.DeleteEventResponse], error)
 	// TransferEvent makes another user the creator. The old creator becomes a manager.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	TransferEvent(context.Context, *connect.Request[v1.TransferEventRequest]) (*connect.Response[v1.TransferEventResponse], error)
 	// CreateEventManagerInvite creates an invite link. The secret is returned only here.
@@ -625,7 +628,8 @@ type EventServiceHandler interface {
 	// Access: Authenticated (creator; or a manager when user_id is the caller)
 	RemoveEventManager(context.Context, *connect.Request[v1.RemoveEventManagerRequest]) (*connect.Response[v1.RemoveEventManagerResponse], error)
 	// AddEventManagersFromFavorites makes users from the caller's favourite-manager list
-	// managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
+	// managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites,
+	// including that an access token may not call it (rule TK-05).
 	// Access: Authenticated (creator)
 	AddEventManagersFromFavorites(context.Context, *connect.Request[v1.AddEventManagersFromFavoritesRequest]) (*connect.Response[v1.AddEventManagersFromFavoritesResponse], error)
 	// SaveMyRegistration creates or changes the caller's single registration for an event.

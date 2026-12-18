@@ -131,6 +131,7 @@ service GroupBuyService {
   rpc DeleteGroupBuy(DeleteGroupBuyRequest) returns (DeleteGroupBuyResponse);
 
   // TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+  // Not for access tokens (rule TK-05).
   // Access: Authenticated (creator)
   rpc TransferGroupBuy(TransferGroupBuyRequest) returns (TransferGroupBuyResponse);
 
@@ -152,6 +153,7 @@ service GroupBuyService {
   // AddManagersFromFavorites makes users from the caller's favourite-manager list managers
   // right away, with no invite. Every user_id must be on the caller's own list, otherwise
   // nothing is added. Users who already are the creator or a manager are skipped.
+  // Not for access tokens (rule TK-05).
   // Access: Authenticated (creator)
   rpc AddManagersFromFavorites(AddManagersFromFavoritesRequest) returns (AddManagersFromFavoritesResponse);
 

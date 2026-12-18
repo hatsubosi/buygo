@@ -554,9 +554,9 @@ func (s *EventService) DeleteEvent(ctx context.Context, id string) error {
 }
 
 // TransferEvent makes another user the creator; the old creator becomes a
-// manager (GB-11). Creator only.
+// manager (GB-11). Creator only; an access token may not (TK-05).
 func (s *EventService) TransferEvent(ctx context.Context, id, newCreatorID string) (*EventView, error) {
-	userID, role, err := checkLogin(ctx)
+	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -630,9 +630,10 @@ func (s *EventService) RemoveEventManager(ctx context.Context, eventID, targetID
 }
 
 // AddEventManagersFromFavorites makes people from the caller's own
-// favourite list managers right away (FM-02) and returns every manager.
+// favourite list managers right away (FM-02) and returns every manager. An
+// access token may not (TK-05).
 func (s *EventService) AddEventManagersFromFavorites(ctx context.Context, eventID string, userIDs []string) ([]*user.User, error) {
-	userID, role, err := checkLogin(ctx)
+	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return nil, err
 	}

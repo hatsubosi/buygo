@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
@@ -297,4 +298,55 @@ func TestRule_GB24_RemovedEventManagersUnusedInvitesAreRevoked(t *testing.T) {
 	require.NoError(t, e.events.RemoveEventManager(e.orgCtx, third, e.org.ID), "a manager leaving")
 	assert.NotNil(t, e.revokedAt(t, onThird))
 	assert.Nil(t, e.revokedAt(t, onOther))
+}
+
+// TK-05 also covers the four calls that hand a group buy or event over or
+// add managers without the other person's consent.
+func TestRule_TK05_TokenCannotTransferOrAddManagers(t *testing.T) {
+	e := newEvEnv(t)
+	gb := e.create(t, nil)
+	ev := e.createEvent(t, nil).Event.ID
+	fixtures.FavoriteManager(t, e.db, e.org.ID, e.plain.ID)
+	tok := auth.NewContext(context.Background(), auth.Identity{UserID: e.org.ID, Role: e.org.Role, ViaToken: true})
+
+	untouched := func(what string) {
+		t.Helper()
+		assert.Equal(t, e.org.ID, e.snapshot(t, gb).CreatorID, what)
+		assert.Equal(t, e.org.ID, e.eventRow(t, ev).CreatorID, what)
+		assert.Empty(t, e.managerIDs(t, gb), what)
+		assert.Empty(t, e.eventRow(t, ev).ManagerIDs, what)
+	}
+	_, err := e.svc.TransferGroupBuy(tok, gb, e.plain.ID)
+	require.ErrorIs(t, err, service.ErrPermissionDenied, "TransferGroupBuy")
+	_, err = e.events.TransferEvent(tok, ev, e.plain.ID)
+	require.ErrorIs(t, err, service.ErrPermissionDenied, "TransferEvent")
+	_, err = e.svc.AddManagersFromFavorites(tok, gb, []string{e.plain.ID})
+	require.ErrorIs(t, err, service.ErrPermissionDenied, "AddManagersFromFavorites")
+	_, err = e.events.AddEventManagersFromFavorites(tok, ev, []string{e.plain.ID})
+	require.ErrorIs(t, err, service.ErrPermissionDenied, "AddEventManagersFromFavorites")
+	untouched("a refused call changes nothing")
+
+	// The refusal does not depend on the ID, so it tells a token nothing.
+	_, err = e.svc.TransferGroupBuy(tok, fixtures.ID("nope"), e.plain.ID)
+	require.ErrorIs(t, err, service.ErrPermissionDenied)
+	_, err = e.svc.AddManagersFromFavorites(context.Background(), gb, []string{e.plain.ID})
+	require.ErrorIs(t, err, service.ErrUnauthorized, "a guest is still unauthenticated")
+
+	// Calls not named stay open to a token.
+	inv, _, err := e.svc.CreateManagerInvite(tok, gb, nil)
+	require.NoError(t, err, "CreateManagerInvite is not in this rule")
+	require.NoError(t, e.svc.RevokeManagerInvite(tok, inv.ID))
+
+	// The same calls work with a session.
+	_, err = e.svc.AddManagersFromFavorites(e.orgCtx, gb, []string{e.plain.ID})
+	require.NoError(t, err)
+	_, err = e.events.AddEventManagersFromFavorites(e.orgCtx, ev, []string{e.plain.ID})
+	require.NoError(t, err)
+	require.NoError(t, e.svc.RemoveManager(tok, gb, e.plain.ID), "RemoveManager is not in this rule")
+	require.NoError(t, e.events.RemoveEventManager(tok, ev, e.plain.ID), "RemoveEventManager is not in this rule")
+	_, err = e.svc.TransferGroupBuy(e.orgCtx, gb, e.plain.ID)
+	require.NoError(t, err)
+	_, err = e.events.TransferEvent(e.orgCtx, ev, e.plain.ID)
+	require.NoError(t, err)
+	assert.Equal(t, e.plain.ID, e.eventRow(t, ev).CreatorID)
 }

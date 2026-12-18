@@ -243,6 +243,7 @@ type GroupBuyServiceClient interface {
 	// Access: Authenticated (creator)
 	DeleteGroupBuy(context.Context, *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error)
 	// TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
 	// CreateManagerInvite creates an invite link. The secret is returned only here.
@@ -258,6 +259,7 @@ type GroupBuyServiceClient interface {
 	// AddManagersFromFavorites makes users from the caller's favourite-manager list managers
 	// right away, with no invite. Every user_id must be on the caller's own list, otherwise
 	// nothing is added. Users who already are the creator or a manager are skipped.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
 	// AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
@@ -1169,6 +1171,7 @@ type GroupBuyServiceHandler interface {
 	// Access: Authenticated (creator)
 	DeleteGroupBuy(context.Context, *connect.Request[v1.DeleteGroupBuyRequest]) (*connect.Response[v1.DeleteGroupBuyResponse], error)
 	// TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
 	// CreateManagerInvite creates an invite link. The secret is returned only here.
@@ -1184,6 +1187,7 @@ type GroupBuyServiceHandler interface {
 	// AddManagersFromFavorites makes users from the caller's favourite-manager list managers
 	// right away, with no invite. Every user_id must be on the caller's own list, otherwise
 	// nothing is added. Users who already are the creator or a manager are skipped.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
 	// AddProduct adds one product. With no specs given, a default spec (empty name, no limits)

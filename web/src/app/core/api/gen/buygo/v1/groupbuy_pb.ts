@@ -4425,6 +4425,7 @@ export const GroupBuyService: GenService<{
   },
   /**
    * TransferGroupBuy makes another user the creator. The old creator becomes a manager.
+   * Not for access tokens (rule TK-05).
    * Access: Authenticated (creator)
    *
    * @generated from rpc buygo.v1.GroupBuyService.TransferGroupBuy
@@ -4472,6 +4473,7 @@ export const GroupBuyService: GenService<{
    * AddManagersFromFavorites makes users from the caller's favourite-manager list managers
    * right away, with no invite. Every user_id must be on the caller's own list, otherwise
    * nothing is added. Users who already are the creator or a manager are skipped.
+   * Not for access tokens (rule TK-05).
    * Access: Authenticated (creator)
    *
    * @generated from rpc buygo.v1.GroupBuyService.AddManagersFromFavorites

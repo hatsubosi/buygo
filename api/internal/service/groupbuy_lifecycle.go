@@ -107,9 +107,9 @@ func (s *GroupBuyService) DeleteGroupBuy(ctx context.Context, id string) error {
 
 // TransferGroupBuy makes another existing user the creator; the old creator
 // becomes a manager (GB-11). Only the creator and sysadmins may. It returns
-// the group buy as the caller now sees it.
+// the group buy as the caller now sees it. An access token may not (TK-05).
 func (s *GroupBuyService) TransferGroupBuy(ctx context.Context, id, newCreatorID string) (*GroupBuyView, error) {
-	userID, role, err := checkLogin(ctx)
+	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return nil, err
 	}

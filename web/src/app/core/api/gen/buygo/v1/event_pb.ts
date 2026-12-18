@@ -1987,6 +1987,7 @@ export const EventService: GenService<{
   },
   /**
    * TransferEvent makes another user the creator. The old creator becomes a manager.
+   * Not for access tokens (rule TK-05).
    * Access: Authenticated (creator)
    *
    * @generated from rpc buygo.v1.EventService.TransferEvent
@@ -2033,7 +2034,8 @@ export const EventService: GenService<{
   },
   /**
    * AddEventManagersFromFavorites makes users from the caller's favourite-manager list
-   * managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites.
+   * managers right away, with no invite. Same rules as GroupBuyService.AddManagersFromFavorites,
+   * including that an access token may not call it (rule TK-05).
    * Access: Authenticated (creator)
    *
    * @generated from rpc buygo.v1.EventService.AddEventManagersFromFavorites

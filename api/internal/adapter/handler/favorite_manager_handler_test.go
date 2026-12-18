@@ -103,8 +103,10 @@ func TestFavoriteManagerHandlers_Codes(t *testing.T) {
 	assert.Equal(t, connect.CodeNotFound, code(err), "a draft is hidden")
 
 	fixtures.FavoriteManager(t, db, owner.ID, plain.ID)
-	resp, err := fromFavs(viaToken, gb.Id, mgr.ID, plain.ID, plain.ID)
-	require.NoError(t, err, "an access token may call it")
+	_, err = fromFavs(viaToken, gb.Id, mgr.ID, plain.ID)
+	assert.Equal(t, connect.CodePermissionDenied, code(err), "an access token may not (TK-05)")
+	resp, err := fromFavs(ownerCtx, gb.Id, mgr.ID, plain.ID, plain.ID)
+	require.NoError(t, err)
 	var got []string
 	for _, m := range resp.Msg.Managers {
 		got = append(got, m.Id)

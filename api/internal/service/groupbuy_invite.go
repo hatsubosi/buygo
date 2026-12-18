@@ -89,10 +89,11 @@ func (s *GroupBuyService) RemoveManager(ctx context.Context, groupBuyID, targetI
 
 // AddManagersFromFavorites makes people from the caller's own favourite list
 // managers right away (A-1d, FM-02) and returns every manager afterwards.
-// Only the creator and sysadmins may, in any status; a sysadmin uses their own
+// Only the creator and sysadmins may, in any status, and an access token may
+// not (TK-05); a sysadmin uses their own
 // list. The permission is checked first, then the size of the request.
 func (s *GroupBuyService) AddManagersFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) ([]*user.User, error) {
-	userID, role, err := checkLogin(ctx)
+	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return nil, err
 	}

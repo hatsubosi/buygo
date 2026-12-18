@@ -17,6 +17,20 @@ func checkLogin(ctx context.Context) (string, user.Role, error) {
 	return id.UserID, id.Role, nil
 }
 
+// checkSession is checkLogin for the calls an access token may not make
+// (TK-05): a request authenticated with a token is PermissionDenied before
+// anything is looked up.
+func checkSession(ctx context.Context) (string, user.Role, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return "", "", ErrUnauthorized
+	}
+	if id.ViaToken {
+		return "", "", ErrPermissionDenied
+	}
+	return id.UserID, id.Role, nil
+}
+
 func requireRole(ctx context.Context, allowed ...user.Role) (string, user.Role, error) {
 	id, ok := auth.FromContext(ctx)
 	if !ok {
