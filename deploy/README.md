@@ -492,14 +492,29 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 每次的結果記在 `deployed.log`：拉完映像後一行 `<時間> <雜湊> pulled <映像>@<digest> …`，最後一行 `<時間> <雜湊> ok` 或 `failed: …`。
 `pulled` 那一行記下這次拉到的每個映像的內容摘要（digest）：之後能確切知道當時跑的是哪一份映像，標籤哪天被換掉也看得出來，
 要拿回那一份可以 `podman pull <映像>@<digest>`。它**只是記錄，不是驗證**：沒有任何腳本拿它和什麼比對。
-失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：Actions 的 Deploy 填那個標籤
-（連那一版的腳本一起換回去），或在主機上（`sudo -iu deploy`，留著現在的腳本）：
+失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**。有兩條路，**能退多遠不一樣**：
 
-```bash
-/opt/buygo/deploy/deploy.sh <上一版的完整雜湊>
-```
+- **Actions 的 Deploy**（連那一版的腳本與單元檔一起換回去）：只有那一版的 `buygo-web` 映像帶著主機上的 `ci-entry.sh` 現在要求的每一個檔案才行。
+  **比設定檢查（`check-settings.sh`）還早的版本不行**：Deploy 被拒絕、工作標為失敗，Actions 的紀錄與 `deployed.log` 的最後一行是
+  `failed: the files in <映像>: missing: deploy/check-settings.sh (nothing was changed)`，結束碼 1。網站與主機上的檔案都沒有動，還是原來那一版。
+  看到這一行就是這個情形：改走下一條路。
+- **在主機上**（`sudo -iu deploy`），用主機現在的腳本與單元檔，只換映像：
 
-遷移檔只往後加，所以退回程式不必退回資料庫。第 5、6 步失敗時新版已經換上去，要自己決定退回或修設定。
+  ```bash
+  /opt/buygo/deploy/deploy.sh <要退回的完整雜湊>
+  ```
+
+  比設定檢查早的版本也行：`deploy.sh` 印 `NOTE: this version has no settings check; going on without it.`，照舊往下做；主機上的腳本（`status.sh` 等）不會被舊版的換掉。
+  2026-12-18 在演練用 `d99d4a6`（設定檢查之前）試過：結束碼 0，網站回 200，`status.sh` 最後一行是 `all ok`，`deployed version` 是那一版。
+  不過這一版的單元檔不會裝回來：單元檔是主機現在的。
+
+第 5、6 步失敗時新版已經換上去，要自己決定退回或修設定。被 Deploy 拒絕的那一次會讓 `status.sh` 的 `deployed version` 停在 ATTENTION（寫的是最後一次部署失敗，網站還是原來那一版），直到下一次部署成功，不論是走哪一條路。
+
+**資料庫不跟著退**：`deploy.sh` 不會跑 `migrate down`（只有 `migrate up`），所以退回之後，舊版的程式面對的是新版的資料表結構。
+專案只規定已提交的遷移不改、新的遷移保留資料；**舊程式能不能照常用新的結構，沒有用真的資料試過**（演練的資料庫是空的），這裡不保證。
+所以：從現在這一版到要退回的那一版之間，只要有提交動過 `api/migrations/`（`git log <要退回的雜湊>..<現在的雜湊> -- api/migrations`），退回到它之前就**不支援**，除非先還原備份
+（〈[備份與還原](#備份與還原)〉；備份之後的資料會不見）。沒有動過遷移的版本之間，退回只是換映像。
+
 `.env` 改了之後也是用同一個標籤再跑一次 `deploy.sh`。**改完 `.env`、挑時間部署之前，先檢查**（`sudo -iu deploy`；它什麼都不改，也不留檔案）：
 
 ```bash

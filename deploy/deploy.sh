@@ -8,8 +8,9 @@
 # the run here, with nothing changed and the site still on the version it was),
 # migrates the database, installs the units in quadlet/ and restarts the API
 # and the web server, and checks the site. Going back is the same command with
-# the previous tag: migrations only ever add, so older code keeps working. If
-# the check or the migration fails nothing is restarted. Every run is written
+# the previous tag (README.md, 日常部署與退回上一版, says how far back that
+# reaches; the database is not rolled back). If the check or the migration
+# fails nothing is restarted. Every run is written
 # to deployed.log. Run it again after changing .env; check-settings.sh checks
 # a change to .env first, and changes nothing.
 set -euo pipefail
