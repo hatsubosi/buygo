@@ -79,7 +79,11 @@
 - **資料層**：維持「每個領域一個 service，對外是唯讀的 signal 加方法」。現有的 `core/groupbuy`、`core/event`、`core/manager`、`core/auth` 保留結構、配合新契約改寫。
   - 連線設定改成帶 Cookie（`credentials: 'include'`），拿掉在標頭放 token 的攔截器與 `localStorage`。
   - 啟動時呼叫 `GetMe` 取得登入狀態；路由守衛等這個結果，不再同步讀 `localStorage`。
-  - 金額、付款狀態、差額、能不能改、能不能取消，一律用後端回傳的值，前端不自己算。
+  - 付款狀態、差額、能不能改、能不能取消，一律用後端回傳的值，前端不自己算。已存訂單與報名的金額（商品金額、運費、折扣、加減項、應付金額）也一律用後端回傳的值。
+  - 前端只在兩種情況算金額，而且都要讓人看得出那不是定案的數字：
+    - 儲存之前的估計，畫面上寫「估計」：購物車與結帳的商品金額與運費（`core/groupbuy/cart.ts` 的 `estimatedGoods`、`features/groupbuy/shop.ts` 的 `summaryLines`、`features/groupbuy/checkout.ts` 的 `shippingEstimate`），以及活動頁選座位時的小計、折扣與應付金額（`features/event/event-page.ts` 的 `estimate`、`discountFor`）。儲存之後，畫面換成後端回傳的訂單或報名金額，估計就不再顯示。
+    - 編輯團購設定時的「試算」價格預覽（`core/groupbuy/price-convert.ts` 的 `convertPrice`），寫明實際價格以儲存後商品頁顯示的為準。
+  - 已存訂單的單價乘數量（`features/manage/group-buy/orders/order-view.ts` 的 `itemPriceLines`，用在調整訂單頁與交貨頁）是顯示用的小計，兩個數字都是後端回傳的；它不是訂單金額，訂單金額看後端的欄位。
 - **購物車**：選商品時的數量是畫面上的暫存狀態（一個 signal：`規格 ID → 想要的總數量`），商品清單與商品詳情共用同一份。
   進入團購頁時用「我的訂單」的現有數量初始化；送出時整份交給 `SaveMyOrder`。
 - **時間**：一律用 `web/src/app/shared/utils/local-time.ts` 的函式，各頁不自己算。
