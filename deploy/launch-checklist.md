@@ -269,6 +269,10 @@
     - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
     - `grep -v '^#' /opt/buygo/deploy/.env | grep -c "[\"']"` 輸出 `0`（值照字面使用，不能加引號）。
 
+- [ ] **把 `.env` 的密鑰與部署金鑰留一份在主機以外。**（你的電腦）主機全毀時 `.env` 跟著不見；清單與丟了的後果在 [README 的「主機以外要留一份的東西」](README.md#主機以外要留一份的東西)。
+  - 去哪裡：你的密碼管理工具。放：備份桶的金鑰（`BUYGO_BACKUP_S3_*`）、圖片桶金鑰、三家登入的 ID 與密鑰、`BUYGO_COOKIE_KEY`（選擇性）、`~/buygo-deploy` 部署私鑰，以及 Cloudflare 與 GitHub 的登入。不要放儲存庫、聊天或雲端筆記。
+  - 確認：密碼管理工具裡逐項找得到上面這些（只看有沒有，不要貼出來）；把 `.env` 的每個非空變數對一遍，沒有「只在主機上」的密鑰。
+
 ---
 
 ## 7. GitHub Actions 的 secrets

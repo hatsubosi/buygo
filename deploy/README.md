@@ -12,7 +12,7 @@
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
 | `cloudflare-ips-update.sh`、`cloudflare-ips-check.py`、`systemd/` | 主機每週以 root 更新 Cloudflare 的位址清單，見〈[Cloudflare 的位址](#cloudflare-的位址)〉 |
-| `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
+| `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去；`second-host.sh` 再演練還原到全新的主機 |
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
 | `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
@@ -685,8 +685,54 @@ tail -n 20 /opt/buygo/deploy/backup.log
    全部都是 `deleted` 或 `already deleted` 之後，`rm deleted-since-backup.txt`。
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 
-換主機或主機全毀時：在新主機做完 [launch-checklist.md](launch-checklist.md) 的第 4、6、7、8 節（DNS 改指新主機），再照上面還原。系統管理員的身分在資料裡，不必重設；
-之後要重設備份的 cron。
+#### 主機以外要留一份的東西
+
+有些東西只在主機上，既不在資料庫的備份裡，也不在儲存庫。主機全毀時它們跟著不見，所以要放在**自己的密碼管理工具**（不是儲存庫、不是聊天）。
+清單第 6 節有一步確認你做了。丟了的後果與補法（程式與腳本逐項查過）：
+
+| 東西 | 在哪裡 | 丟了會怎樣、怎麼補 |
+|---|---|---|
+| 備份桶的金鑰（`BUYGO_BACKUP_S3_*`） | 主機的 `.env`；建立時 Cloudflare 只顯示一次 | 沒有它也拿得到備份：用 Cloudflare 帳號登入儀表板下載。不能再備份、備份桶的金鑰要重建（R2 → Manage API tokens 建一把新的，舊的刪掉，填進新主機的 `.env`）。**Cloudflare 帳號本身**要在密碼管理工具裡，那是備份的入口 |
+| 圖片桶的金鑰與 R2 端點（`BUYGO_S3_*`） | 主機的 `.env`；同上 | 在儀表板建一把新的、填進 `.env`、重新部署；圖片在桶裡，不受影響。丟了之前這段時間無法上傳圖片 |
+| 三家登入的 ID 與密鑰（`BUYGO_DISCORD_CLIENT_*` 等） | 主機的 `.env`；各家後台 | ID 與回呼網址在各家後台看得到；密鑰丟了就在後台重新產生（各家畫面的位置以畫面為準，這裡沒有逐家查證）。補好之前那一家登入不能用 |
+| `BUYGO_COOKIE_KEY` | 主機的 `.env` | **只簽登入過程中的 10 分鐘 cookie**（`docs/algorithms.md` A-13、`api/cmd/server/main.go` 的警告）；登入狀態在資料庫，所以換新的金鑰**不會**讓任何人登出，只會讓換金鑰那一刻正在登入的人失敗、重來一次。丟了就 `openssl rand -base64 32` 產生新的，不必留 |
+| `DB_PASSWORD` | 主機的 `.env`（與 `env/db.env`） | 不必留。它只在**第一次建立資料庫**時生效，備份不含它；新主機用新的隨機值，還原照常成功（演練每次都是這樣）。主機還在、只有 `.env` 不見時，`/opt/buygo/deploy/env/db.env` 與 `env/api.env` 裡有一份。`DB_USER`、`DB_NAME` 用範本的值，不要改（備份裡的資料表屬於那個使用者；改了會不會還原失敗沒有試過） |
+| 部署金鑰（`~/buygo-deploy`，私鑰） | 你的電腦、GitHub 的 `DEPLOY_SSH_KEY`（GitHub 不會再顯示） | 公鑰那一行只在主機的 `~deploy/.ssh/authorized_keys`。私鑰留著：`ssh-keygen -y -f ~/buygo-deploy` 可重做那一行。私鑰也丟了就照清單第 4 節產生新的一對，換掉主機上那一行與 GitHub 的 secret；只是麻煩，沒有損失 |
+| `/opt/buygo/sites/` 裡的 `*.caddy`（目前沒有） | 只在主機 | 沒有地方可以還原，要自己重寫。放了網站就把檔案留一份 |
+| Caddy 的憑證與 ACME 帳號（volume `buygo-caddy-data`） | 只在主機 | 不必留。新主機的 DNS 指過去之後 Caddy 自己重新申請。Let's Encrypt 對**同一組網域**每 7 天最多發 5 張，換新的 ACME 帳號也不能避開（[官方說明](https://letsencrypt.org/docs/rate-limits/)，2026-12-18 讀到的數字）：一次重建沒問題，**不要為了試而反覆重建同一個網域** |
+| `deployed.log`（哪一版在跑） | 只在主機 | 不必留。新主機清單第 8 節部署時會建立新的。找「舊主機最後跑的版本」：GitHub → Actions → Deploy，最近一次成功的執行，它的 tag 就是；沒有的話用 `main` 最新、`Images` 成功的那個提交（遷移只往後加，比備份新的版本會補上遷移） |
+| crontab、`/etc/buygo/cloudflare-ips.txt`、防火牆、swap | 只在主機 | 都在清單第 4、9 節重做，不必留 |
+
+#### 換主機或主機全毀時
+
+只靠備份桶（Cloudflare 帳號）、儲存庫與上表留下來的東西。舊主機不必還在，也不需要舊主機上的任何檔案。
+2026-12-18 的演練（`deploy/rehearsal/second-host.sh`）照這些步驟做過一遍，見下面「沒演練的」。
+
+1. 準備好上表的東西，和 Cloudflare 與 GitHub 的登入。**舊主機掛了、網站已經不通，DNS 可以先改**，所以第 2 步就把 Cloudflare 的 A 記錄改指新主機（Caddy 要靠它申請憑證）。
+2. 新主機做 [launch-checklist.md](launch-checklist.md) 第 4 節（含部署金鑰：用留著的那一對，或產生新的）。
+3. 第 6 節：`.env` 從範本開始，`DB_PASSWORD` 用新的隨機值，其餘用密碼管理工具裡的值；`BUYGO_COOKIE_KEY` 新舊都可以。`/opt/buygo/sites/` 的檔案放回去。
+4. 第 7 節：GitHub 的三個 secret 換成新主機的（IP、known hosts；部署金鑰換了的話也換它）。
+5. 第 8 節：**先部署一個版本**（版本的找法見上表 `deployed.log` 那一行）。這會建好單元檔與空的資料庫，下一步的還原需要它們。
+6. 取得備份：Cloudflare 儀表板 → R2 object storage → 備份桶 → Objects，下載最新的 `buygo-<UTC 時間>.dump`（名字裡的時間就是備份的時間：那之後的資料救不回來）。
+   儀表板下載不了時，臨時建一把唯讀金鑰，用完就刪。再放到新主機，屬於 `deploy`：
+
+   ```bash
+   scp buygo-<時間>.dump <管理者>@<主機 IP>:                                                                  # 你的電腦
+   sudo install -m 600 -o deploy -g deploy ~/buygo-<時間>.dump /home/deploy/ && rm ~/buygo-<時間>.dump         # 主機（管理者）
+   ```
+
+7. 還原：（deploy）`/opt/buygo/deploy/restore.sh /home/deploy/buygo-<時間>.dump`，輸入 `RESTORE`。它會停掉 API，存下現在（空的）資料庫，再匯入。
+8. 照它最後一行的提示執行 `deploy.sh <雜湊>`（雜湊是第 5 步部署的那一版）。
+9. 備份：設好 crontab（清單第 9 節）並手動跑一次 `/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`，讓桶裡有新主機自己的備份。
+   跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 一項是 ATTENTION（新主機的 `backup.log` 是空的），其他都是 OK；跑完備份後最後一行是 `all ok`。
+10. 自己存圖片的話：`/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。
+11. 刪掉主機上的 `.dump`（有個人資料）。
+12. **備份之後刪除自己帳號的人會回來，而這時沒有辦法知道是誰**：舊主機不在了，沒有比備份新的資料庫可以比對（上面的 2a、3a 兩步做不了；新主機現在的 `before-restore-….dump` 是空的資料庫）。
+    他們的帳號留著，只能等他們自己再聯絡你。舊主機還活著的搬家（不是全毀）就不同：先在舊主機跑 `backup.sh`、停掉它的 API（`systemctl --user stop buygo-api`），
+    搬完之後照上面的 2a、3a 用舊主機的資料庫列出名單。
+
+**演練沒做的**：真的 DNS 與真的憑證（演練的 Caddy 用自己的憑證）、Cloudflare 儀表板的下載（演練從替代 R2 的容器用金鑰取檔）、
+密碼管理工具與金鑰重建、自己存圖片時的 `restore-images.sh`（演練只做 R2 的做法）、備份之後刪帳號的那一步。
 
 ### 在本機演練
 
@@ -740,4 +786,6 @@ swap 檔與 `vm.swappiness` 不做：在容器裡做會改到整台 Docker 主�
 deploy/rehearsal/down.sh
 ```
 
-演練不到的：真的 Cloudflare、真的憑證、SELinux、實體重開機、swap。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。
+演練不到的：真的 Cloudflare、真的憑證、SELinux、實體重開機、swap。
+
+換主機的整套步驟用 `deploy/rehearsal/second-host.sh` 演練（〈[換主機或主機全毀時](#換主機或主機全毀時)〉）：它在跑著的演練上做一筆「之前」的資料、備份、把備份檔取到你的電腦、再做一筆「之後」的資料，然後 `down.sh` 毀掉主機、`up.sh` 建一台全新的（新的隨機密鑰），只用那個備份檔照步驟還原，最後印出 `PASS` 或 `FAIL`。約 13 分鐘，要先 `up.sh cloudflare`（或 `direct`），並用同一個參數：`deploy/rehearsal/second-host.sh cloudflare`。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。
