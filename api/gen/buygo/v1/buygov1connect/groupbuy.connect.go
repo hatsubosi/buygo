@@ -247,6 +247,7 @@ type GroupBuyServiceClient interface {
 	// Access: Authenticated (creator)
 	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
 	// CreateManagerInvite creates an invite link. The secret is returned only here.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	CreateManagerInvite(context.Context, *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error)
 	// RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy.
@@ -1175,6 +1176,7 @@ type GroupBuyServiceHandler interface {
 	// Access: Authenticated (creator)
 	TransferGroupBuy(context.Context, *connect.Request[v1.TransferGroupBuyRequest]) (*connect.Response[v1.TransferGroupBuyResponse], error)
 	// CreateManagerInvite creates an invite link. The secret is returned only here.
+	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	CreateManagerInvite(context.Context, *connect.Request[v1.CreateManagerInviteRequest]) (*connect.Response[v1.CreateManagerInviteResponse], error)
 	// RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy.

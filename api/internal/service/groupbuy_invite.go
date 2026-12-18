@@ -22,10 +22,11 @@ const (
 )
 
 // CreateManagerInvite makes an invite link for a group buy (GB-07). Only the
-// creator and sysadmins may (GB-09), in any status. The secret is returned
-// once; only its hash is stored.
+// creator and sysadmins may (GB-09), in any status; an access token may not
+// (TK-05), since anyone can accept the link. The secret is returned once; only
+// its hash is stored.
 func (s *GroupBuyService) CreateManagerInvite(ctx context.Context, groupBuyID string, expiresAt *time.Time) (*groupbuy.ManagerInvite, string, error) {
-	userID, role, err := checkLogin(ctx)
+	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return nil, "", err
 	}

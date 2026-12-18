@@ -4437,6 +4437,7 @@ export const GroupBuyService: GenService<{
   },
   /**
    * CreateManagerInvite creates an invite link. The secret is returned only here.
+   * Not for access tokens (rule TK-05).
    * Access: Authenticated (creator)
    *
    * @generated from rpc buygo.v1.GroupBuyService.CreateManagerInvite

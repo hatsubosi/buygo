@@ -1999,6 +1999,7 @@ export const EventService: GenService<{
   },
   /**
    * CreateEventManagerInvite creates an invite link. The secret is returned only here.
+   * Not for access tokens (rule TK-05).
    * Accepting it uses UserService.AcceptManagerInvite.
    * Access: Authenticated (creator)
    *

@@ -300,10 +300,17 @@ func TestRule_GB24_RemovedEventManagersUnusedInvitesAreRevoked(t *testing.T) {
 	assert.Nil(t, e.revokedAt(t, onOther))
 }
 
-// TK-05 also covers the four calls that hand a group buy or event over or
-// add managers without the other person's consent.
+// TK-05 also covers the calls that hand a group buy or event over, add
+// managers without the other person's consent, or make a link anyone can
+// use to become one.
 func TestRule_TK05_TokenCannotTransferOrAddManagers(t *testing.T) {
 	e := newEvEnv(t)
+	count := func(q string) int {
+		t.Helper()
+		var n int
+		require.NoError(t, e.db.Raw(q).Scan(&n).Error)
+		return n
+	}
 	gb := e.create(t, nil)
 	ev := e.createEvent(t, nil).Event.ID
 	fixtures.FavoriteManager(t, e.db, e.org.ID, e.plain.ID)
@@ -324,7 +331,12 @@ func TestRule_TK05_TokenCannotTransferOrAddManagers(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrPermissionDenied, "AddManagersFromFavorites")
 	_, err = e.events.AddEventManagersFromFavorites(tok, ev, []string{e.plain.ID})
 	require.ErrorIs(t, err, service.ErrPermissionDenied, "AddEventManagersFromFavorites")
+	_, _, err = e.svc.CreateManagerInvite(tok, gb, nil)
+	require.ErrorIs(t, err, service.ErrPermissionDenied, "CreateManagerInvite")
+	_, _, err = e.events.CreateEventManagerInvite(tok, ev, nil)
+	require.ErrorIs(t, err, service.ErrPermissionDenied, "CreateEventManagerInvite")
 	untouched("a refused call changes nothing")
+	assert.Zero(t, count(`SELECT count(*) FROM manager_invites`), "no invite was made")
 
 	// The refusal does not depend on the ID, so it tells a token nothing.
 	_, err = e.svc.TransferGroupBuy(tok, fixtures.ID("nope"), e.plain.ID)
@@ -333,9 +345,13 @@ func TestRule_TK05_TokenCannotTransferOrAddManagers(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrUnauthorized, "a guest is still unauthenticated")
 
 	// Calls not named stay open to a token.
-	inv, _, err := e.svc.CreateManagerInvite(tok, gb, nil)
-	require.NoError(t, err, "CreateManagerInvite is not in this rule")
-	require.NoError(t, e.svc.RevokeManagerInvite(tok, inv.ID))
+	inv, _, err := e.svc.CreateManagerInvite(e.orgCtx, gb, nil)
+	require.NoError(t, err, "the same call works with a session")
+	require.NoError(t, e.svc.RevokeManagerInvite(tok, inv.ID), "RevokeManagerInvite is not in this rule")
+	_, _, err = e.events.CreateEventManagerInvite(e.orgCtx, ev, nil)
+	require.NoError(t, err)
+	_, err = e.users.UpdateMe(tok, "新名字", "line", "@new")
+	require.NoError(t, err, "UpdateMe is not in this rule")
 
 	// The same calls work with a session.
 	_, err = e.svc.AddManagersFromFavorites(e.orgCtx, gb, []string{e.plain.ID})

@@ -27,8 +27,9 @@ option go_package = "github.com/hatsubosi/buygo/api/gen/buygo/v1;buygov1";
 //   buy or event can see, such as invites and payments, are NotFound to everyone else.
 // - Requests authenticated with an access token may not call "Admin only" RPCs, nor
 //   CreateAccessToken, UnlinkIdentity, AcceptManagerInvite, DeleteMe, TransferGroupBuy,
-//   TransferEvent, AddManagersFromFavorites or AddEventManagersFromFavorites (rule TK-05);
-//   they are answered with PermissionDenied.
+//   TransferEvent, AddManagersFromFavorites, AddEventManagersFromFavorites,
+//   CreateManagerInvite or CreateEventManagerInvite (rule TK-05); they are answered with
+//   PermissionDenied.
 // - Every URL field accepts https only, at most 2000 characters (rule UR-01).
 // - Never mark an RPC NO_SIDE_EFFECTS: every call must be a POST so the Origin check applies.
 

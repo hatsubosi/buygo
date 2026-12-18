@@ -579,7 +579,7 @@ func (s *EventService) TransferEvent(ctx context.Context, id, newCreatorID strin
 // CreateEventManagerInvite makes an invite link (GB-07); creator only. The
 // secret is returned once; only its hash is stored.
 func (s *EventService) CreateEventManagerInvite(ctx context.Context, eventID string, expiresAt *time.Time) (*user.ManagerInvite, string, error) {
-	userID, role, err := checkLogin(ctx)
+	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return nil, "", err
 	}

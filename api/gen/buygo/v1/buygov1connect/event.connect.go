@@ -154,6 +154,7 @@ type EventServiceClient interface {
 	// Access: Authenticated (creator)
 	TransferEvent(context.Context, *connect.Request[v1.TransferEventRequest]) (*connect.Response[v1.TransferEventResponse], error)
 	// CreateEventManagerInvite creates an invite link. The secret is returned only here.
+	// Not for access tokens (rule TK-05).
 	// Accepting it uses UserService.AcceptManagerInvite.
 	// Access: Authenticated (creator)
 	CreateEventManagerInvite(context.Context, *connect.Request[v1.CreateEventManagerInviteRequest]) (*connect.Response[v1.CreateEventManagerInviteResponse], error)
@@ -617,6 +618,7 @@ type EventServiceHandler interface {
 	// Access: Authenticated (creator)
 	TransferEvent(context.Context, *connect.Request[v1.TransferEventRequest]) (*connect.Response[v1.TransferEventResponse], error)
 	// CreateEventManagerInvite creates an invite link. The secret is returned only here.
+	// Not for access tokens (rule TK-05).
 	// Accepting it uses UserService.AcceptManagerInvite.
 	// Access: Authenticated (creator)
 	CreateEventManagerInvite(context.Context, *connect.Request[v1.CreateEventManagerInviteRequest]) (*connect.Response[v1.CreateEventManagerInviteResponse], error)
