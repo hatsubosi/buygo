@@ -605,7 +605,7 @@ profit        = revenue - cost
 | `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET` | Discord 登入。ID 沒設，那一家就不啟用；ID 有設而密鑰沒設 → 拒絕啟動 |
 | `BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET` | LINE 登入（LINE 的 channel ID 與 channel secret），規則同上 |
 | `BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET` | Google 登入，規則同上 |
-| `BUYGO_TRUSTED_PROXY` | `true` 時流量限制器從 `X-Forwarded-For` 取用戶端位址；其他值或沒設時用連線位址。正式環境不論有沒有經過 Cloudflare，都由 Caddy 把訪客的位址放進這個標頭（`deploy/site.conf`），API 仍然只有一層代理 |
+| `BUYGO_TRUSTED_PROXY` | `true` 時流量限制器從 `X-Forwarded-For` 取用戶端位址；其他值或沒設時用連線位址。限制器數的「一位訪客」：IPv4 是一個位址；IPv6 是它的 /64 網路（一個用戶端通常拿到整個 /64，每個請求換一個位址不會得到新的額度）；IPv4 對映的 IPv6 位址（`::ffff:a.b.c.d`）算那個 IPv4 位址；位址後面的區域（`%eth0`）與連接埠不算；看不懂的字串照原樣當一位訪客。只有限制器這樣算，其他用到位址的地方不受影響。正式環境不論有沒有經過 Cloudflare，都由 Caddy 把訪客的位址放進這個標頭（`deploy/site.conf`），API 仍然只有一層代理 |
 | `DB_MAX_OPEN_CONNS` | 這個 API 程序最多對資料庫開幾條連線，1 到 100 的整數；沒設是 20，其他值拒絕啟動。部署的 PostgreSQL 的 `max_connections` 是 40：每個 API 實例佔這個數字，另外留幾條給 `migrate`、備份與人工連線。只有 `cmd/server` 讀它；`cmd/migrate`、`cmd/seed`、`cmd/admin` 一次只用一條，直接用預設的 20 |
 | `BUYGO_DB_LOG_LEVEL` | `error`、`warn`、`info`；沒設時開發環境 `info`、其他 `warn` |
 | `BUYGO_S3_ENDPOINT` | 物件儲存的 S3 相容端點（本機是 compose 裡的替代儲存，正式是 R2；正式環境填 `http://storage:8333` 就是把圖片存在自己的主機，見 `deploy/README.md`〈自己存圖片〉） |

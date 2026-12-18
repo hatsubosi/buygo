@@ -141,3 +141,102 @@ func TestRateLimiter_AcrossInstances(t *testing.T) {
 		})
 	}
 }
+
+// An IPv6 visitor is a /64 network, not one address (they get a whole /64
+// from their provider); IPv4 stays one address, and an IPv4-mapped IPv6
+// address is that IPv4 address.
+func TestRateLimiter_VisitorIsAnIPv6Slash64(t *testing.T) {
+	for _, trusted := range []bool{false, true} {
+		clk := clock.New(t0)
+		h := rateLimit(memory.NewRateLimiter(0.001, 1, clk.Now), trusted)(okHandler())
+		do := func(addr string) int {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.RemoteAddr = "192.0.2.99:1"
+			if trusted {
+				r.Header.Set("X-Forwarded-For", "6.6.6.6, "+addr)
+			} else {
+				r.RemoteAddr = addr
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			return w.Code
+		}
+		wrap := func(ip string) string { // a connection address has a port, a header entry has none
+			if trusted {
+				return ip
+			}
+			return "[" + ip + "]:4000"
+		}
+		steps := []struct {
+			addr string
+			want int
+			why  string
+		}{
+			{wrap("2001:db8:1:2::1"), http.StatusNoContent, "first of a /64"},
+			{wrap("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), http.StatusTooManyRequests, "another address of the same /64"},
+			{wrap("2001:db8:1:3::1"), http.StatusNoContent, "the next /64"},
+			{wrap("fe80::1%eth0"), http.StatusNoContent, "a zone is dropped: first of fe80::/64"},
+			{wrap("fe80::2%eth1"), http.StatusTooManyRequests, "same /64, other zone"},
+		}
+		if !trusted {
+			steps = append(steps, struct {
+				addr string
+				want int
+				why  string
+			}{"[2001:db8:1:2::9]:443", http.StatusTooManyRequests, "the port is not part of the key"})
+		} else {
+			steps = append(steps, struct {
+				addr string
+				want int
+				why  string
+			}{"[2001:db8:1:2::9]:443", http.StatusTooManyRequests, "a bracketed entry with a port is its address"})
+		}
+		for _, s := range steps {
+			if c := do(s.addr); c != s.want {
+				t.Fatalf("trusted=%v %s (%s): %d, want %d", trusted, s.addr, s.why, c, s.want)
+			}
+		}
+
+		v4 := func(ip string) string {
+			if trusted {
+				return ip
+			}
+			return ip + ":4000"
+		}
+		for _, s := range []struct {
+			addr string
+			want int
+			why  string
+		}{
+			{v4("203.0.113.1"), http.StatusNoContent, "first IPv4"},
+			{v4("203.0.113.2"), http.StatusNoContent, "IPv4 addresses are separate"},
+			{wrap("::ffff:203.0.113.1"), http.StatusTooManyRequests, "the mapped form is the IPv4 address"},
+			{wrap("::ffff:203.0.113.3"), http.StatusNoContent, "another mapped address is its own IPv4"},
+		} {
+			if c := do(s.addr); c != s.want {
+				t.Fatalf("trusted=%v %s (%s): %d, want %d", trusted, s.addr, s.why, c, s.want)
+			}
+		}
+	}
+}
+
+func TestLimiterKey(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"203.0.113.1", "203.0.113.1"},
+		{"2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64"},
+		{"2001:db8:1:2::", "2001:db8:1:2::/64"},
+		{"::1", "::/64"},
+		{"::ffff:203.0.113.1", "203.0.113.1"},
+		{"fe80::1%eth0", "fe80::/64"},
+		{"[2001:db8::1]:443", "2001:db8::/64"},
+		{"203.0.113.1:80", "203.0.113.1"},
+		{"pipe", "pipe"},
+		{"", ""},
+		{"not an address, really", "not an address, really"},
+	}
+	for _, tt := range tests {
+		if got := limiterKey(tt.in); got != tt.want {
+			t.Errorf("limiterKey(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}

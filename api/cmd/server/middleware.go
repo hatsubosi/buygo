@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -52,12 +53,36 @@ func clientIP(r *http.Request, trustProxy bool) string {
 	return host
 }
 
-// rateLimit returns a middleware that limits requests by client IP. When the
+// limiterKey is what the limiter counts a visitor by. An IPv6 address is its
+// /64 network, which is what one subscriber gets, so a fresh address per
+// request does not give a fresh bucket; IPv4 stays one address, and an
+// IPv4-mapped IPv6 address (::ffff:a.b.c.d) is that IPv4 address. A zone
+// (fe80::1%eth0) and a port ([2001:db8::1]:443) are not part of it. What is
+// not an address is kept as it is, as before. Only the limiter uses this
+// key; clientIP still returns the full address.
+func limiterKey(addr string) string {
+	var ip netip.Addr
+	if ap, err := netip.ParseAddrPort(addr); err == nil {
+		ip = ap.Addr()
+	} else if a, err := netip.ParseAddr(addr); err == nil {
+		ip = a
+	} else {
+		return addr
+	}
+	ip = ip.WithZone("").Unmap()
+	if ip.Is4() {
+		return ip.String()
+	}
+	return netip.PrefixFrom(ip, 64).Masked().String()
+}
+
+// rateLimit returns a middleware that limits requests by client IP (its
+// limiterKey). When the
 // limiter cannot answer, requests pass: the site matters more than its limit.
 func rateLimit(l limiter, trustProxy bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ok, err := l.Allow(r.Context(), clientIP(r, trustProxy))
+			ok, err := l.Allow(r.Context(), limiterKey(clientIP(r, trustProxy)))
 			if err != nil {
 				slog.Error("Rate limiter did not answer", "error", err)
 				ok = true
