@@ -994,3 +994,26 @@ func TestSaveMyOrder_ResponseSeesChangesCommittedWhileWaiting(t *testing.T) {
 	product, _ := v.ItemNames(v.Order.Items[0])
 	assert.Equal(t, "renamed", product)
 }
+
+func TestRule_PR13_OrderTakesPriceOfItsSpec(t *testing.T) {
+	sh := newShop(t)
+	// lotion: the 150ml spec follows the product's 1000 yen, the 300ml spec
+	// has its own 2000 yen; at 0.25 they convert to 250 and 500 dollars.
+	p, err := sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, lotion())
+	require.NoError(t, err)
+	small, big := specByName(t, p, "150ml"), specByName(t, p, "300ml")
+	require.EqualValues(t, 250, small.PriceFinal)
+	require.EqualValues(t, 500, big.PriceFinal)
+
+	_, ctx := sh.buyer(t)
+	v := sh.save(t, ctx, sh.order(want(small, 2), want(big, 3)))
+
+	unit := map[string]int64{}
+	for _, r := range sh.items(t, v.Order.ID) {
+		require.NotNil(t, r.UnitPrice)
+		unit[r.SpecID] = *r.UnitPrice
+	}
+	assert.Equal(t, int64(250), unit[small.ID], "the spec that follows its product")
+	assert.Equal(t, int64(500), unit[big.ID], "the spec with its own price")
+	assert.Equal(t, int64(2*250+3*500), v.Amounts.Goods)
+}
