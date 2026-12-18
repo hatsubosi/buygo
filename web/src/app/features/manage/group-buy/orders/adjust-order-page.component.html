@@ -135,6 +135,7 @@
                 [value]="r.quantity"
                 (valueChange)="setQuantity(r.specId, $event)"
                 [min]="0"
+                [max]="maxQuantity"
                 [label]="'數量'"
                 [itemName]="r.name"
                 [disabled]="archived()"

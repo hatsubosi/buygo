@@ -287,6 +287,33 @@ describe('AdjustOrderPageComponent', () => {
     });
   });
 
+  it('stops a typed quantity at 100,000, here and in 加入其他商品', async () => {
+    const { el, manager, settle } = await setup();
+    const field = el.querySelector<HTMLInputElement>('[data-spec="m"] ui-stepper input');
+    if (!field) throw new Error('no stepper');
+    field.value = '250000';
+    field.dispatchEvent(new Event('change'));
+    await settle();
+    expect(field.value).toBe('100000');
+    const plus = el.querySelectorAll<HTMLButtonElement>('[data-spec="m"] ui-stepper button');
+    expect(plus[plus.length - 1].disabled).toBe(true);
+    el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.click();
+    await settle();
+    expect(manager.adjustOrder.mock.calls[0][0].items).toEqual([
+      expect.objectContaining({ specId: 'm', quantity: 100_000 }),
+    ]);
+
+    // 已有 3 of c: at most 99,997 more.
+    button(el, '加入其他商品').click();
+    await settle();
+    const added = overlay().querySelector<HTMLInputElement>('[data-spec="c"] ui-stepper input');
+    if (!added) throw new Error('no stepper in the dialog');
+    added.value = '200000';
+    added.dispatchEvent(new Event('change'));
+    await settle();
+    expect(added.value).toBe('99997');
+  });
+
   it('sends the contact when it changed', async () => {
     const { el, manager, settle } = await setup();
     type(el, '[data-testid="contact-handle"]', 'ming2');

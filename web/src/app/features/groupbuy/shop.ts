@@ -9,7 +9,7 @@ import {
   type ProductSpec,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { SpecBounds } from '../../core/groupbuy/cart';
-import { formatPrice, formatTwd } from '../../core/groupbuy/money-format';
+import { formatPrice, formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import type { UiStripState } from '../../shared/ui/status-strip/status-strip';
 import { formatDeadline, formatTime, isSameDay } from '../../shared/utils/local-time';
 
@@ -61,12 +61,13 @@ export function specNote(spec: ProductSpec): string {
 }
 
 /**
- * Why plus stopped (UiStepper maxReason): 每人限購 2 or 只剩 3. Nothing when
- * none at all may be added: the spec's note already says 已售完.
+ * Why plus stopped (UiStepper maxReason): 每人限購 2, 只剩 3 or 最多 100,000.
+ * Nothing when none at all may be added: the spec's note already says 已售完.
  */
 export function maxReasonText(bounds: SpecBounds): string {
   if (bounds.max === undefined || bounds.max === 0) return '';
   if (bounds.maxReason === 'PER_PERSON_LIMIT') return `每人限購 ${bounds.max}`;
+  if (bounds.maxReason === 'LINE_LIMIT') return `最多 ${groupDigits(String(bounds.max))}`;
   return `只剩 ${bounds.max}`;
 }
 

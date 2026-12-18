@@ -16,6 +16,7 @@ import {
   type EventItem,
 } from '../../core/api/gen/buygo/v1/event_pb';
 import { MeSchema } from '../../core/api/gen/buygo/v1/user_pb';
+import { MAX_ITEM_QUANTITY } from '../../core/groupbuy/cart';
 import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 import {
   discountFor,
@@ -122,7 +123,11 @@ describe('event page', () => {
       single: false,
       full: false,
     });
-    expect(itemLine(lunch, undefined)).toMatchObject({ capacity: '不限 · 已報 11', max: null });
+    // No cap: still at most 100,000 seats on one registration.
+    expect(itemLine(lunch, undefined)).toMatchObject({
+      capacity: '不限 · 已報 11',
+      max: MAX_ITEM_QUANTITY,
+    });
     expect(itemLine(dice, undefined)).toMatchObject({
       single: true,
       max: 1,
@@ -134,6 +139,11 @@ describe('event page', () => {
       max: 0,
       tags: [{ label: '已額滿', tone: 'danger' }],
     });
+  });
+
+  it('stops at 100,000 seats even when more remain', () => {
+    const big = create(EventItemSchema, { ...entry, remaining: 250_000 });
+    expect(itemLine(big, undefined).max).toBe(MAX_ITEM_QUANTITY);
   });
 
   it('counts the seats held as free and floors at the seats arrived', () => {

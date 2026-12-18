@@ -17,6 +17,7 @@ import {
   desiredChanges,
   estimatedGoods,
   lockedFromOrder,
+  MAX_ITEM_QUANTITY,
   quantitiesFromOrder,
   specBounds,
   totalCount,
@@ -64,8 +65,20 @@ describe('quantities from the order', () => {
 });
 
 describe('spec bounds', () => {
-  it('is unlimited without a cap or per-person limit', () => {
-    expect(specBounds(spec('s'), 0, 0)).toEqual({ min: 0 });
+  it('stops at 100,000 without a cap or per-person limit', () => {
+    expect(specBounds(spec('s'), 0, 0)).toEqual({
+      min: 0,
+      max: MAX_ITEM_QUANTITY,
+      maxReason: 'LINE_LIMIT',
+    });
+    expect(MAX_ITEM_QUANTITY).toBe(100_000);
+  });
+
+  it('stops at 100,000 when the cap and the per-person limit are higher', () => {
+    const b = specBounds(spec('x', { remaining: 250_000, perPersonLimit: 200_000 }), 0, 0);
+    expect(b).toEqual({ min: 0, max: MAX_ITEM_QUANTITY, maxReason: 'LINE_LIMIT' });
+    expect(checkQuantity(b, MAX_ITEM_QUANTITY)).toBeUndefined();
+    expect(checkQuantity(b, MAX_ITEM_QUANTITY + 1)).toBe('LINE_LIMIT');
   });
 
   it('gives back the member own units on top of what remains in all', () => {

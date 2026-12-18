@@ -7,6 +7,13 @@ import {
   type ProductSpec,
 } from '../api/gen/buygo/v1/groupbuy_pb';
 
+/**
+ * The most pieces one line of an order, or one item of a registration, may
+ * hold (decided 2026-12-18; the server refuses more). Every quantity a member
+ * or a manager enters stops here, on top of any smaller limit.
+ */
+export const MAX_ITEM_QUANTITY = 100_000;
+
 /** The sessionStorage key of a selection kept across the login redirect. */
 export const CART_STASH_KEY = 'buygo.cart';
 
@@ -18,17 +25,21 @@ interface StashedCart {
 /** What the member wants: spec ID → desired total quantity (frontend.md 購物車). */
 export type Quantities = ReadonlyMap<string, number>;
 
-/** Why a quantity cannot be chosen, matching the server's reasons (A-17). */
-export type QuantityProblem = 'BELOW_LOCKED' | 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED';
+/**
+ * Why a quantity cannot be chosen, matching the server's reasons (A-17);
+ * LINE_LIMIT is over MAX_ITEM_QUANTITY.
+ */
+export type QuantityProblem =
+  'BELOW_LOCKED' | 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED' | 'LINE_LIMIT';
 
 /** The bounds of one spec for this member, from the products and their order. */
 export interface SpecBounds {
   /** Units past unordered that cannot be taken back (OR-06). */
   min: number;
-  /** The most this member may hold; undefined when unlimited. */
+  /** The most this member may hold: MAX_ITEM_QUANTITY at most. */
   max?: number;
   /** Which limit `max` comes from. */
-  maxReason?: 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED';
+  maxReason?: 'PER_PERSON_LIMIT' | 'QUANTITY_EXCEEDED' | 'LINE_LIMIT';
 }
 
 /** The member's non-failed quantity per spec on their order (OR-03). */
@@ -68,6 +79,10 @@ export function specBounds(spec: ProductSpec, held: number, locked: number): Spe
   } else if (capMax !== undefined) {
     bounds.max = capMax;
     bounds.maxReason = 'QUANTITY_EXCEEDED';
+  }
+  if (bounds.max === undefined || bounds.max > MAX_ITEM_QUANTITY) {
+    bounds.max = MAX_ITEM_QUANTITY;
+    bounds.maxReason = 'LINE_LIMIT';
   }
   return bounds;
 }

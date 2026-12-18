@@ -75,6 +75,7 @@ describe('labels', () => {
     expect(maxReasonText({ min: 0, max: 2, maxReason: 'PER_PERSON_LIMIT' })).toBe('每人限購 2');
     expect(maxReasonText({ min: 0, max: 3, maxReason: 'QUANTITY_EXCEEDED' })).toBe('只剩 3');
     expect(maxReasonText({ min: 0, max: 0, maxReason: 'QUANTITY_EXCEEDED' })).toBe('');
+    expect(maxReasonText({ min: 0, max: 100_000, maxReason: 'LINE_LIMIT' })).toBe('最多 100,000');
   });
 
   it('writes the organizer line', () => {

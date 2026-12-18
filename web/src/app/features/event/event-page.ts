@@ -14,6 +14,7 @@ import type {
   Registration,
 } from '../../core/api/gen/buygo/v1/event_pb';
 import type { Me } from '../../core/api/gen/buygo/v1/user_pb';
+import { MAX_ITEM_QUANTITY } from '../../core/groupbuy/cart';
 import { EMPTY_CONTACT, type ContactDraft } from '../../core/groupbuy/order-draft';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { formatDeadline, formatTime, isSameDay, zoneSuffix } from '../../shared/utils/local-time';
@@ -53,8 +54,8 @@ export interface ItemLine {
   /** Seats this registration holds (saved), for 「已到 n」's colour. */
   held: number;
   min: number;
-  /** null when unlimited. */
-  max: number | null;
+  /** MAX_ITEM_QUANTITY at most, also when the item has no cap. */
+  max: number;
   /** One seat at most: a checkbox, not a stepper (RG-02). */
   single: boolean;
   /** Full and not held: nothing to choose. */
@@ -80,8 +81,11 @@ export function itemLine(item: EventItem, r: Registration | undefined): ItemLine
     const short = item.minParticipants - item.registeredQuantity;
     tags.push({ label: `下限 ${item.minParticipants}，還差 ${short}`, tone: 'warn' });
   }
-  let max: number | null = item.remaining === undefined ? null : own + Math.max(0, item.remaining);
-  if (!item.allowMultiple) max = Math.min(max ?? 1, 1);
+  let max = Math.min(
+    item.remaining === undefined ? MAX_ITEM_QUANTITY : own + Math.max(0, item.remaining),
+    MAX_ITEM_QUANTITY,
+  );
+  if (!item.allowMultiple) max = Math.min(max, 1);
   return {
     id: item.id,
     name: item.name,

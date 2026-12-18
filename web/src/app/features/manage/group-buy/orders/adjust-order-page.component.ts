@@ -23,6 +23,7 @@ import {
   PricingMode,
   type Product,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { MAX_ITEM_QUANTITY } from '../../../../core/groupbuy/cart';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { contactInit } from '../../../../core/groupbuy/order-draft';
@@ -124,6 +125,8 @@ export class AdjustOrderPageComponent implements OnInit {
   /** /orders/new: no order until the user is looked up and the first save. */
   protected readonly isNew = !this.orderId;
   protected readonly platforms = CONTACT_PLATFORMS;
+  /** A line holds at most this many; stock and 每人限購 only warn here. */
+  protected readonly maxQuantity = MAX_ITEM_QUANTITY;
 
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal<{ reason: string } | null>(null);

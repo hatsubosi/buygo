@@ -279,6 +279,16 @@ describe('EventPageComponent', () => {
     expect(t.el.querySelector('[data-testid="registered"]')?.textContent).toContain('應付 NT$700');
   });
 
+  it('stops a typed number of seats at 100,000', async () => {
+    const t = await setup(EventPageComponent, { ev: event() });
+    const seats = must(t.el.querySelector<HTMLInputElement>('input[aria-label="午餐便當 名額數"]'));
+    seats.value = '150000';
+    seats.dispatchEvent(new Event('change'));
+    await t.settle();
+    expect(seats.value).toBe('100000');
+    expect(must(t.button('增加 午餐便當')).disabled).toBe(true);
+  });
+
   it('says when the event has no items yet', async () => {
     const { el } = await setup(EventPageComponent, { noItems: true });
     expect(el.querySelector('ul.items')?.textContent).toContain('這個活動還沒有項目');

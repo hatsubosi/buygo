@@ -1,6 +1,7 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import type { Product } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { MAX_ITEM_QUANTITY } from '../../../../core/groupbuy/cart';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
@@ -50,6 +51,7 @@ export interface AddProductsData {
                 [value]="added()[s.id] ?? 0"
                 (valueChange)="set(s.id, $event)"
                 [min]="0"
+                [max]="room(s.id)"
                 [label]="'加入 ' + p.name + (s.isDefault ? '' : ' ' + s.name)"
                 [itemName]="p.name + (s.isDefault ? '' : ' ' + s.name)"
               />
@@ -113,6 +115,11 @@ export class AddProductsDialogComponent {
 
   protected held(specId: string): number {
     return this.data.held.get(specId) ?? 0;
+  }
+
+  /** What may still be added before the line holds MAX_ITEM_QUANTITY. */
+  protected room(specId: string): number {
+    return Math.max(0, MAX_ITEM_QUANTITY - this.held(specId));
   }
 
   protected warning(specId: string): string {
