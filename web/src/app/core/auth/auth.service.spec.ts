@@ -11,7 +11,7 @@ import { TransportToken } from '../providers/transport.token';
 import { CART_STASH_KEY, GroupBuyCart } from '../groupbuy/cart';
 import { OrderDraft } from '../groupbuy/order-draft';
 import { ProductSchema, ProductSpecSchema } from '../api/gen/buygo/v1/groupbuy_pb';
-import { warnBeforeUnload } from '../../shared/utils/unsaved-changes';
+import { discardUnsavedChanges, warnBeforeUnload } from '../../shared/utils/unsaved-changes';
 import { AuthService, RESTART_NOTICE_KEY, TAB_RELOAD } from './auth.service';
 import { adminGuard, managesAnythingGuard, RECHECK_ON_ROLE_CHANGE } from './role.guard';
 
@@ -53,6 +53,9 @@ describe('AuthService', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    // A restart switches the unsaved-changes question off for the page; the reload
+    // that follows resets it, but the tests share one module.
+    discardUnsavedChanges(false);
   });
 
   it('is loading, and not signed in, until GetMe answers', () => {

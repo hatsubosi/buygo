@@ -62,6 +62,9 @@ describe('askBeforeLeaving', () => {
 });
 
 describe('warnBeforeUnload', () => {
+  beforeEach(() => discardUnsavedChanges(false));
+  afterEach(() => discardUnsavedChanges(false));
+
   it("brings up the browser's own question only with changes", () => {
     const prevented = (changed: boolean) => {
       const e = new Event('beforeunload', { cancelable: true });
@@ -76,7 +79,6 @@ describe('warnBeforeUnload', () => {
     discardUnsavedChanges(true);
     const e = new Event('beforeunload', { cancelable: true });
     warnBeforeUnload({ hasUnsavedChanges: () => true }, e as BeforeUnloadEvent);
-    discardUnsavedChanges(false);
     expect(e.defaultPrevented).toBe(false);
   });
 });
