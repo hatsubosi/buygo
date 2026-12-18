@@ -161,23 +161,25 @@ func main() {
 		SecureCookie: !isDevelopment(appEnv),
 	})
 
+	errorLog := interceptor.NewErrorLog() // first: it sees every error (A-17)
+
 	// 8. Router
 	mux := http.NewServeMux()
 
 	path, handler := buygov1connect.NewUserServiceHandler(userHandler,
-		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
+		connectHandlerOptions(errorLog, authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewGroupBuyServiceHandler(groupBuyHandler,
-		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
+		connectHandlerOptions(errorLog, authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewEventServiceHandler(eventHandler,
-		connectHandlerOptions(authInterceptor.NewUnaryInterceptor())...)
+		connectHandlerOptions(errorLog, authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, handler)
 
 	path, handler = buygov1connect.NewUploadServiceHandler(uploadHandler,
-		handlerOptions(maxUploadRequestBytes, authInterceptor.NewUnaryInterceptor())...)
+		handlerOptions(maxUploadRequestBytes, errorLog, authInterceptor.NewUnaryInterceptor())...)
 	mux.Handle(path, uploadGate(func(w http.ResponseWriter, r *http.Request) bool {
 		return authInterceptor.Admit(w, r, uploadHandler.MayUpload)
 	}, maxUploadsAtOnce, uploadWait, handler))

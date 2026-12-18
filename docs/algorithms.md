@@ -977,6 +977,9 @@ UploadImage(purpose, image)：
   新增 `reason` 時三個地方一起加：這張表、上面的清單、`common.proto` 的 `ErrorDetail` 註解。
 - 錯誤訊息本身用繁體中文、可以直接顯示給使用者；前端優先依 `reason` 顯示自己的文字。
 - `Aborted` 的請求可以安全地重試一次。例外：`SetAttendance` 因為「我看到的已到數」不符而回的 `Aborted` 不要原樣重送（一定會再失敗），要先重新讀取再讓使用者決定（A-14b）。
+- 沒有對應錯誤碼的非預期錯誤（資料庫失敗、約束名稱、`bigint out of range` 之類）一律回 `Internal`，訊息固定為「系統發生錯誤，請稍後再試」，不帶原本的文字；
+  原因由 `interceptor.NewErrorLog` 以 `slog` 的 error 等級記一行，並附上 RPC 的名稱。前端自己決定 `Internal` 要顯示什麼，這句只給看網路回應的人。
+- 使用者自己放棄的請求（`context.Canceled`）回 `Canceled`，逾時（`context.DeadlineExceeded`）回 `DeadlineExceeded`；這兩種不是錯誤，不寫進 error 記錄，訊息也是固定的句子。
 - 沒有對應 `reason` 的輸入錯誤（同一個規格出現兩次、名額數小於 1、沒開多名額卻報兩個、缺聯絡方式、文字太長）只回 `InvalidArgument` 與訊息。
 
 ## A-18 給畫面用的提示欄位

@@ -54,3 +54,16 @@ var (
 	// image storage; wrap it with the message the user sees and log the cause.
 	ErrUnavailable = errors.New("unavailable")
 )
+
+// UnexpectedMessage is the only text a client gets for an error nobody
+// planned for (A-17).
+const UnexpectedMessage = "系統發生錯誤，請稍後再試"
+
+// Unexpected wraps an error no mapping knows, such as a database failure. Its
+// text is UnexpectedMessage, so what the client sees never carries the
+// cause; Unwrap gives the cause back to the log.
+type Unexpected struct{ Cause error }
+
+func (e *Unexpected) Error() string { return UnexpectedMessage }
+
+func (e *Unexpected) Unwrap() error { return e.Cause }

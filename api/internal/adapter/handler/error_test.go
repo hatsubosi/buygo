@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -107,4 +108,51 @@ func TestMapError_DetailCarriesEventItemID(t *testing.T) {
 	if d.Reason != domainerr.ReasonQuantityExceeded || d.EventItemId != "item-1" || d.SpecId != "" || d.Remaining != 2 {
 		t.Fatalf("detail = %v", d)
 	}
+}
+
+// A-17: an error no mapping knows is hidden: the client gets a fixed
+// sentence, the cause stays reachable for the log.
+func TestMapError_UnexpectedErrorIsHidden(t *testing.T) {
+	raw := errors.New(`ERROR: bigint out of range (SQLSTATE 22003); constraint "orders_total_check"`)
+	for _, err := range []error{raw, fmt.Errorf("sum the goods: %w", raw)} {
+		got := mapError(err)
+		var ce *connect.Error
+		require.True(t, errors.As(got, &ce))
+		assert.Equal(t, connect.CodeInternal, ce.Code())
+		assert.Equal(t, "系統發生錯誤，請稍後再試", ce.Message())
+		assert.NotContains(t, ce.Error(), "bigint")
+		assert.NotContains(t, ce.Error(), "SQLSTATE")
+		assert.NotContains(t, ce.Error(), "orders_total_check")
+		assert.ErrorIs(t, got, raw, "the cause is kept for the log")
+	}
+}
+
+func TestMapError_CanceledAndTimedOut(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		code connect.Code
+	}{
+		{"Canceled", context.Canceled, connect.CodeCanceled},
+		{"WrappedCanceled", fmt.Errorf("query orders: %w", context.Canceled), connect.CodeCanceled},
+		{"DeadlineExceeded", context.DeadlineExceeded, connect.CodeDeadlineExceeded},
+		{"WrappedDeadlineExceeded", fmt.Errorf("query orders: ERROR: secret: %w", context.DeadlineExceeded), connect.CodeDeadlineExceeded},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var ce *connect.Error
+			require.True(t, errors.As(mapError(tt.err), &ce))
+			assert.Equal(t, tt.code, ce.Code())
+			assert.NotContains(t, ce.Error(), "secret")
+			assert.NotContains(t, ce.Error(), "query orders")
+		})
+	}
+}
+
+func TestMapError_MappedErrorsKeepTheirMessage(t *testing.T) {
+	err := fmt.Errorf("%w: 這個規格已售完", service.ErrNotActive)
+	var ce *connect.Error
+	require.True(t, errors.As(mapError(err), &ce))
+	assert.Equal(t, connect.CodeFailedPrecondition, ce.Code())
+	assert.Equal(t, err.Error(), ce.Message())
 }

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 
 	"connectrpc.com/connect"
@@ -77,7 +78,15 @@ func mapCode(err error) *connect.Error {
 	case errors.Is(err, service.ErrUnavailable):
 		return connect.NewError(connect.CodeUnavailable, err)
 
+	// A client that gave up or ran out of time is not a fault (A-17).
+	case errors.Is(err, context.Canceled):
+		return connect.NewError(connect.CodeCanceled, errors.New("請求已取消"))
+	case errors.Is(err, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, errors.New("處理逾時，請稍後再試"))
+
+	// Anything else is a fault: the client gets one fixed sentence and the
+	// interceptor's error log gets the cause (A-17).
 	default:
-		return connect.NewError(connect.CodeInternal, err)
+		return connect.NewError(connect.CodeInternal, &domainerr.Unexpected{Cause: err})
 	}
 }
