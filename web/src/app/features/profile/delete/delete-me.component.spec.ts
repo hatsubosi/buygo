@@ -105,10 +105,10 @@ describe('DeleteMeComponent', () => {
 
   it('tells a person who manages something that the covers and product photos they uploaded stay', async () => {
     const { el, auth } = await setup([]);
-    expect(el.textContent).not.toContain('你上傳的封面與商品照片');
+    expect(el.textContent).not.toContain('你上傳的封面圖、商品圖與規格圖');
     auth.user.set(create(MeSchema, { id: 'u1', displayName: '小安', managesAnything: true }));
     TestBed.inject(ApplicationRef).tick();
-    expect(el.textContent).toContain('你上傳的封面與商品照片是團購與活動的內容，也會留著');
+    expect(el.textContent).toContain('你上傳的封面圖、商品圖與規格圖是團購與活動的內容，也會留著');
   });
 
   it('deletes only once the own name is typed, then leaves', async () => {

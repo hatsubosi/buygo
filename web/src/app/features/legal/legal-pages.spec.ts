@@ -55,6 +55,6 @@ describe('privacy and terms pages', () => {
 
   it('隱私權政策: says the covers and product photos a person uploaded stay', () => {
     const text = render(PrivacyPageComponent, FORM).textContent ?? '';
-    expect(text).toContain('你上傳的封面與商品照片是團購或活動的內容，會跟著它們留著');
+    expect(text).toContain('你上傳的封面圖、商品圖與規格圖是團購或活動的內容，會跟著它們留著');
   });
 });
