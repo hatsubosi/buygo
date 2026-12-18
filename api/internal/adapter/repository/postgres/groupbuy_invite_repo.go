@@ -46,7 +46,7 @@ func (r *GroupBuyRepository) RevokeInvite(ctx context.Context, inviteID string, 
 }
 
 // RemoveManager removes one manager of the group buy.
-func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, userID string, check func(current *groupbuy.GroupBuy) error) error {
+func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, userID string, now time.Time, check func(current *groupbuy.GroupBuy) error) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockGroupBuy(tx, groupBuyID)
 		if err != nil {
@@ -55,7 +55,7 @@ func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, user
 		if err := check(current); err != nil {
 			return err
 		}
-		return deleteManager(tx, groupBuyKind, groupBuyID, userID)
+		return deleteManager(tx, groupBuyKind, groupBuyID, userID, now)
 	})
 }
 

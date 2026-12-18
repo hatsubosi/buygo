@@ -62,6 +62,13 @@ func (e *invEnv) row(t *testing.T, id string) inviteRow {
 	return r
 }
 
+func (e *invEnv) managerRows(t *testing.T, gbID, userID string) int {
+	t.Helper()
+	var n int
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM group_buy_managers WHERE group_buy_id = ? AND user_id = ?`, gbID, userID).Scan(&n).Error)
+	return n
+}
+
 func (e *invEnv) managerIDs(t *testing.T, gbID string) []string {
 	t.Helper()
 	return e.snapshot(t, gbID).ManagerIDs
@@ -322,6 +329,86 @@ func TestRule_FM04_ManagerCanLeave(t *testing.T) {
 	require.NoError(t, e.svc.RemoveManager(e.orgCtx, id, m1.ID))
 	assert.Empty(t, e.managerIDs(t, id))
 	assert.EqualValues(t, 2, favorites(), "favourite lists are untouched")
+}
+
+// revokedAt is when the invite was revoked; nil while it is not.
+func (e *invEnv) revokedAt(t *testing.T, id string) *time.Time {
+	t.Helper()
+	return e.row(t, id).RevokedAt
+}
+
+// Only a creator (or a sysadmin) makes invites, so the person who stops
+// running a group buy with invites of their own is a former creator who was
+// left on as a manager by a transfer (GB-11).
+func TestRule_GB24_RemovedManagersUnusedInvitesAreRevoked(t *testing.T) {
+	e := newInvEnv(t)
+	a, other, third := e.create(t, nil), e.create(t, nil), e.create(t, nil)
+	newCreator := e.plain
+	mk := func(ctx context.Context, id string) (string, string) {
+		inv, token, err := e.svc.CreateManagerInvite(ctx, id, nil)
+		require.NoError(t, err)
+		return inv.ID, token
+	}
+	unused, token := mk(e.orgCtx, a)
+	used, usedToken := mk(e.orgCtx, a)
+	_, err := e.accept(fixtures.User(t, e.db, "gb24-joiner", user.RoleUser), usedToken)
+	require.NoError(t, err)
+	revoked, _ := mk(e.orgCtx, a)
+	require.NoError(t, e.svc.RevokeManagerInvite(e.orgCtx, revoked))
+	earlier := e.revokedAt(t, revoked)
+	e.clk.Advance(time.Hour)
+	onOther, otherToken := mk(e.orgCtx, other)
+	onThird, _ := mk(e.orgCtx, third)
+
+	// GB-11: the old creator stays on as a manager, so nothing is revoked yet.
+	_, err = e.svc.TransferGroupBuy(e.orgCtx, a, newCreator.ID)
+	require.NoError(t, err)
+	_, err = e.svc.TransferGroupBuy(e.orgCtx, third, newCreator.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, e.managerRows(t, a, e.org.ID))
+	assert.Nil(t, e.revokedAt(t, unused), "a transfer keeps the old creator as a manager")
+	newCtx := fixtures.AuthContext(newCreator)
+	newOwn, _ := mk(newCtx, a)
+
+	require.NoError(t, e.svc.RemoveManager(newCtx, a, e.org.ID))
+
+	require.NotNil(t, e.revokedAt(t, unused), "their unused invite for this group buy")
+	assert.True(t, e.clk.Now().Equal(*e.revokedAt(t, unused)))
+	assert.Nil(t, e.revokedAt(t, used), "a used invite stays as it was")
+	assert.NotNil(t, e.row(t, used).UsedAt)
+	assert.Equal(t, earlier, e.revokedAt(t, revoked), "an already revoked one keeps its time")
+	assert.Nil(t, e.revokedAt(t, onOther), "their invite for a group buy they still create")
+	assert.Nil(t, e.revokedAt(t, onThird), "their invite for another group buy they still manage")
+	assert.Nil(t, e.revokedAt(t, newOwn), "the new creator's invite")
+
+	// The revoked link is dead like any revoked one.
+	late := fixtures.User(t, e.db, "gb24-late", user.RoleUser)
+	_, err = e.accept(late, token)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+	_, err = e.users.GetManagerInvite(fixtures.AuthContext(late), token)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	assert.Zero(t, e.managerRows(t, a, late.ID))
+	view, err := e.svc.GetGroupBuy(newCtx, a)
+	require.NoError(t, err)
+	for _, inv := range view.Invites {
+		assert.NotEqual(t, unused, inv.ID, "the settings list leaves out a revoked invite")
+	}
+	_, err = e.users.GetManagerInvite(fixtures.AuthContext(late), otherToken)
+	require.NoError(t, err, "an invite of someone who still runs the thing works")
+
+	t.Run("a manager leaving by themself", func(t *testing.T) {
+		require.NoError(t, e.svc.RemoveManager(e.orgCtx, third, e.org.ID))
+		assert.NotNil(t, e.revokedAt(t, onThird))
+		assert.Nil(t, e.revokedAt(t, onOther))
+	})
+	t.Run("a refused removal revokes nothing", func(t *testing.T) {
+		id, _ := mk(newCtx, a)
+		fixtures.GroupBuyManager(t, e.db, a, e.manager.ID)
+		require.ErrorIs(t, e.svc.RemoveManager(newCtx, a, e.stranger.ID), service.ErrNotFound)
+		require.ErrorIs(t, e.svc.RemoveManager(fixtures.AuthContext(e.manager), a, newCreator.ID), service.ErrPermissionDenied)
+		assert.Nil(t, e.revokedAt(t, id))
+	})
 }
 
 func TestPurgeExpiredInvites(t *testing.T) {

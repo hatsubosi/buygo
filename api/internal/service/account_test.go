@@ -497,6 +497,17 @@ func TestRule_AU19_DeletionVersusConcurrentWrites(t *testing.T) {
 			_, err := e.events.CreateEvent(auth.NewContext(ctx, auth.Identity{UserID: id.UserID, Role: user.RoleOrganizer}), evInput())
 			return err
 		}},
+		"create invite": {
+			prepare: func(t *testing.T, u *user.User, _ context.Context) string {
+				own := newShopIn(t, e.db, "inv-"+u.ID[:8])
+				e.exec(t, `UPDATE group_buys SET creator_id = ? WHERE id = ?`, u.ID, own.gb.ID)
+				e.exec(t, `UPDATE group_buys SET `+fixtures.StatusTo+` WHERE id = ?`, "archived", own.gb.ID)
+				return own.gb.ID
+			},
+			write: func(_ *user.User, ctx context.Context, id string) error {
+				_, _, err := e.svc.CreateManagerInvite(ctx, id, nil)
+				return err
+			}},
 		"from favourites": {
 			prepare: func(t *testing.T, u *user.User, _ context.Context) string {
 				fixtures.FavoriteManager(t, e.db, e.org.ID, u.ID)
@@ -611,6 +622,7 @@ func (e *accEnv) assertNothingLeft(t *testing.T, userID string) {
 		"favourites":    `SELECT count(*) FROM favorite_managers WHERE owner_id = ?`,
 		"favourite of":  `SELECT count(*) FROM favorite_managers WHERE user_id = ?`,
 		"manager":       `SELECT count(*) FROM group_buy_managers WHERE user_id = ?`,
+		"invites":       `SELECT count(*) FROM manager_invites WHERE created_by = ? AND used_at IS NULL AND revoked_at IS NULL`,
 		"creator":       `SELECT count(*) FROM group_buys WHERE creator_id = ? AND status <> 'archived'`,
 	} {
 		assert.Zero(t, e.count(t, sql, userID), what)
@@ -683,4 +695,47 @@ func TestRule_AU18_TransferFromDeletedCreator(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buy_managers WHERE user_id = ?`, me.ID))
 	assert.Zero(t, e.count(t, `SELECT count(*) FROM event_managers WHERE user_id = ?`, me.ID))
+}
+
+func TestRule_GB24_DeleteMeRevokesEveryUnusedInvite(t *testing.T) {
+	e := newAccEnv(t)
+	evID := e.openEvent(t, e.orgCtx)
+	// b made invites as the creator of a group buy and an event, then handed
+	// both to the organizer and stayed on as a manager.
+	b := fixtures.User(t, e.db, "gb24-del-b", user.RoleOrganizer)
+	bCtx := fixtures.AuthContext(b)
+	gb := newShopIn(t, e.db, "gb24-del")
+	e.exec(t, `UPDATE group_buys SET creator_id = ? WHERE id = ?`, b.ID, gb.gb.ID)
+	e.exec(t, `UPDATE events SET creator_id = ? WHERE id = ?`, b.ID, evID)
+	_, gbToken, err := gb.svc.CreateManagerInvite(bCtx, gb.gb.ID, nil)
+	require.NoError(t, err)
+	_, _, err = e.events.CreateEventManagerInvite(bCtx, evID, nil)
+	require.NoError(t, err)
+	_, usedToken, err := gb.svc.CreateManagerInvite(bCtx, gb.gb.ID, nil)
+	require.NoError(t, err)
+	_, err = e.svcUsers.AcceptManagerInvite(fixtures.AuthContext(fixtures.User(t, e.db, "gb24-del-joiner", user.RoleUser)), usedToken)
+	require.NoError(t, err)
+	_, err = gb.svc.TransferGroupBuy(bCtx, gb.gb.ID, gb.org.ID)
+	require.NoError(t, err)
+	_, err = e.events.TransferEvent(bCtx, evID, e.org.ID)
+	require.NoError(t, err)
+	_, _, err = gb.svc.CreateManagerInvite(gb.orgCtx, gb.gb.ID, nil)
+	require.NoError(t, err)
+
+	open := func(who string) int {
+		return e.count(t, `SELECT count(*) FROM manager_invites WHERE created_by = ? AND used_at IS NULL AND revoked_at IS NULL`, who)
+	}
+	require.Equal(t, 2, open(b.ID))
+	require.NoError(t, e.accounts.DeleteMe(bCtx, b.DisplayName))
+
+	assert.Zero(t, open(b.ID), "both unused invites, in the group buy and in the event")
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM manager_invites WHERE created_by = ? AND used_at IS NOT NULL AND revoked_at IS NULL`, b.ID), "the used one stays")
+	assert.Equal(t, 1, open(gb.org.ID), "the creator's invite")
+
+	other := fixtures.User(t, e.db, "gb24-del-late", user.RoleUser)
+	_, err = e.svcUsers.AcceptManagerInvite(fixtures.AuthContext(other), gbToken)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+	_, err = e.svcUsers.GetManagerInvite(fixtures.AuthContext(other), gbToken)
+	require.ErrorIs(t, err, service.ErrNotFound)
 }

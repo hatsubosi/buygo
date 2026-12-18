@@ -60,7 +60,14 @@ func listInvites(db *gorm.DB, k ownerKind, ownerID string, now time.Time) ([]*us
 }
 
 // insertInvite stores an invite for the owner; its row is locked by the caller.
+//
+// The creator's users row is locked first (A-13c), so an invite cannot appear
+// after DeleteMe has revoked the person's invites; a deleted person gets
+// ErrNotFound.
 func insertInvite(tx *gorm.DB, k ownerKind, id, ownerID string, tokenHash []byte, createdBy string, expiresAt, createdAt time.Time) error {
+	if err := lockLiveUser(tx, createdBy); err != nil {
+		return err
+	}
 	return tx.Exec(`INSERT INTO manager_invites (id, token_hash, `+k.inviteColumn+`, created_by, expires_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`, id, tokenHash, ownerID, createdBy, expiresAt, createdAt).Error
 }
@@ -108,7 +115,9 @@ func revokeInvite(tx *gorm.DB, k ownerKind, inviteID string, now time.Time, chec
 }
 
 // deleteManager removes one manager; ErrNotFound when userID is not one.
-func deleteManager(tx *gorm.DB, k ownerKind, ownerID, userID string) error {
+// Their unused invites for this owner are revoked in the same transaction
+// (GB-24): the owner row is locked by the caller.
+func deleteManager(tx *gorm.DB, k ownerKind, ownerID, userID string, now time.Time) error {
 	res := tx.Exec(`DELETE FROM `+k.managersTable+` WHERE `+k.inviteColumn+` = ? AND user_id = ?`, ownerID, userID)
 	if res.Error != nil {
 		return res.Error
@@ -116,7 +125,8 @@ func deleteManager(tx *gorm.DB, k ownerKind, ownerID, userID string) error {
 	if res.RowsAffected == 0 {
 		return domainerr.ErrNotFound
 	}
-	return nil
+	return tx.Exec(`UPDATE manager_invites SET revoked_at = ?
+		WHERE `+k.inviteColumn+` = ? AND created_by = ? AND used_at IS NULL AND revoked_at IS NULL`, now, ownerID, userID).Error
 }
 
 // insertFavoritesAsManagers is the write of A-1d's AddManagersFromFavorites,

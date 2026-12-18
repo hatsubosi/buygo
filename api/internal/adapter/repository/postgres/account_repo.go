@@ -92,6 +92,7 @@ var clearUser = []string{
 		OR registration_id IN (SELECT id FROM registrations WHERE user_id = @id))`,
 	`UPDATE group_buys SET organizer_contacts = '[]', transfer_instructions = NULL WHERE creator_id = @id`,
 	`UPDATE events SET organizer_contacts = '[]', transfer_instructions = NULL WHERE creator_id = @id`,
+	`UPDATE manager_invites SET revoked_at = @now WHERE created_by = @id AND used_at IS NULL AND revoked_at IS NULL`,
 	`DELETE FROM group_buy_managers WHERE user_id = @id`,
 	`DELETE FROM event_managers WHERE user_id = @id`,
 	`DELETE FROM favorite_managers WHERE owner_id = @id OR user_id = @id`,

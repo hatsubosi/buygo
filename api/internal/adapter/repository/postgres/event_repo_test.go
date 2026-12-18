@@ -174,8 +174,8 @@ func TestEventRepository(t *testing.T) {
 		assert.Empty(t, invites)
 		assert.ErrorIs(t, repo.RevokeInvite(ctx, testid.ID("missing"), evT0, func(*event.Event) error { return nil }), domainerr.ErrNotFound)
 
-		require.NoError(t, repo.RemoveManager(ctx, ev.ID, creator, func(*event.Event) error { return nil }))
-		assert.ErrorIs(t, repo.RemoveManager(ctx, ev.ID, creator, func(*event.Event) error { return nil }), domainerr.ErrNotFound)
+		require.NoError(t, repo.RemoveManager(ctx, ev.ID, creator, time.Now(), func(*event.Event) error { return nil }))
+		assert.ErrorIs(t, repo.RemoveManager(ctx, ev.ID, creator, time.Now(), func(*event.Event) error { return nil }), domainerr.ErrNotFound)
 
 		require.NoError(t, db.Exec(`INSERT INTO favorite_managers (owner_id, user_id) VALUES (?, ?)`, guest, creator).Error)
 		got, err := repo.AddManagersFromFavorites(ctx, ev.ID, guest, []string{creator}, func(*event.Event) error { return nil })

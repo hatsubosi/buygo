@@ -463,7 +463,7 @@ func (r *EventRepository) RevokeInvite(ctx context.Context, inviteID string, now
 	})
 }
 
-func (r *EventRepository) RemoveManager(ctx context.Context, eventID, userID string, check func(current *event.Event) error) error {
+func (r *EventRepository) RemoveManager(ctx context.Context, eventID, userID string, now time.Time, check func(current *event.Event) error) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockEvent(tx, eventID)
 		if err != nil {
@@ -472,7 +472,7 @@ func (r *EventRepository) RemoveManager(ctx context.Context, eventID, userID str
 		if err := check(current); err != nil {
 			return err
 		}
-		return deleteManager(tx, eventKind, eventID, userID)
+		return deleteManager(tx, eventKind, eventID, userID, now)
 	})
 }
 

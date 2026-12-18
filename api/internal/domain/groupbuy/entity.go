@@ -601,10 +601,11 @@ type Repository interface {
 	// already used is domainerr.ErrFailedPrecondition.
 	RevokeInvite(ctx context.Context, inviteID string, now time.Time, check func(current *GroupBuy) error) error
 	// RemoveManager locks the group buy row (FOR UPDATE), loads it, calls
-	// check, then removes userID from the managers. It does not touch
-	// favourite managers. domainerr.ErrNotFound if userID is not a manager
+	// check, then removes userID from the managers and revokes (at now)
+	// the invites userID made for this group buy that are neither used nor
+	// revoked (GB-24). It does not touch favourite managers. domainerr.ErrNotFound if userID is not a manager
 	// (the creator is not in the managers table).
-	RemoveManager(ctx context.Context, groupBuyID, userID string, check func(current *GroupBuy) error) error
+	RemoveManager(ctx context.Context, groupBuyID, userID string, now time.Time, check func(current *GroupBuy) error) error
 	// AddManagersFromFavorites locks the group buy row (FOR UPDATE), loads it,
 	// calls check, and then makes userIDs (distinct) managers. Every ID must be
 	// on ownerID's own favourite list, else domainerr.ErrNotFound and nobody is

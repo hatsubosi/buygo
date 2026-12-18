@@ -82,7 +82,7 @@ func (s *GroupBuyService) RemoveManager(ctx context.Context, groupBuyID, targetI
 		return err
 	}
 	c := caller{id: userID, role: role, ok: true}
-	return s.repo.RemoveManager(ctx, groupBuyID, targetID, func(gb *groupbuy.GroupBuy) error {
+	return s.repo.RemoveManager(ctx, groupBuyID, targetID, s.now(), func(gb *groupbuy.GroupBuy) error {
 		return removeManagerCheck(c, gb, targetID)
 	})
 }

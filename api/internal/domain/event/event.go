@@ -231,8 +231,9 @@ type Repository interface {
 	// is ErrNotFound): the event row FOR SHARE, then the invite FOR UPDATE.
 	RevokeInvite(ctx context.Context, inviteID string, now time.Time, check func(current *Event) error) error
 	// RemoveManager locks the event row, calls check and removes the
-	// manager; ErrNotFound when userID is not one.
-	RemoveManager(ctx context.Context, eventID, userID string, check func(current *Event) error) error
+	// manager, revoking at now their unused invites for the event (GB-24);
+	// ErrNotFound when userID is not one.
+	RemoveManager(ctx context.Context, eventID, userID string, now time.Time, check func(current *Event) error) error
 	// AddManagersFromFavorites is A-1d for an event.
 	AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *Event) error) (*Event, error)
 	// ManagesAnything reports whether the user is the creator or a current

@@ -249,3 +249,52 @@ func TestRule_AZ01_ForeignIdsRejected_Events(t *testing.T) {
 		require.ErrorIs(t, err, service.ErrUnauthorized)
 	})
 }
+
+func TestRule_GB24_RemovedEventManagersUnusedInvitesAreRevoked(t *testing.T) {
+	e := newEvEnv(t)
+	a, other, third := e.createEvent(t, nil).Event.ID, e.createEvent(t, nil).Event.ID, e.createEvent(t, nil).Event.ID
+	newCreator := e.plain
+	mk := func(ctx context.Context, id string) (string, string) {
+		inv, token, err := e.events.CreateEventManagerInvite(ctx, id, nil)
+		require.NoError(t, err)
+		return inv.ID, token
+	}
+	unused, token := mk(e.orgCtx, a)
+	used, usedToken := mk(e.orgCtx, a)
+	_, err := e.accept(fixtures.User(t, e.db, "gb24-ev-joiner", user.RoleUser), usedToken)
+	require.NoError(t, err)
+	onOther, _ := mk(e.orgCtx, other)
+	onThird, _ := mk(e.orgCtx, third)
+
+	_, err = e.events.TransferEvent(e.orgCtx, a, newCreator.ID)
+	require.NoError(t, err)
+	_, err = e.events.TransferEvent(e.orgCtx, third, newCreator.ID)
+	require.NoError(t, err)
+	assert.Nil(t, e.revokedAt(t, unused), "a transfer keeps the old creator as a manager")
+	newCtx := fixtures.AuthContext(newCreator)
+	newOwn, _ := mk(newCtx, a)
+
+	require.NoError(t, e.events.RemoveEventManager(newCtx, a, e.org.ID))
+
+	assert.NotNil(t, e.revokedAt(t, unused))
+	assert.Nil(t, e.revokedAt(t, used))
+	assert.Nil(t, e.revokedAt(t, onOther), "an event they still create")
+	assert.Nil(t, e.revokedAt(t, onThird), "another event they still manage")
+	assert.Nil(t, e.revokedAt(t, newOwn))
+
+	late := fixtures.User(t, e.db, "gb24-ev-late", user.RoleUser)
+	_, err = e.accept(late, token)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+	_, err = e.users.GetManagerInvite(fixtures.AuthContext(late), token)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	view, err := e.events.GetEvent(newCtx, a)
+	require.NoError(t, err)
+	for _, inv := range view.Invites {
+		assert.NotEqual(t, unused, inv.ID)
+	}
+
+	require.NoError(t, e.events.RemoveEventManager(e.orgCtx, third, e.org.ID), "a manager leaving")
+	assert.NotNil(t, e.revokedAt(t, onThird))
+	assert.Nil(t, e.revokedAt(t, onOther))
+}

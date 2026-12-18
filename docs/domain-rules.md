@@ -32,7 +32,7 @@
 | AU-11 | 開發用假登入只在 `APP_ENV=development` 而且 `BUYGO_DEV_LOGIN=true` 時存在；`APP_ENV` 是其他值或沒設而又開啟時，程式拒絕啟動 | `TestRule_AU11_DevLoginOnlyInDevelopment` |
 | AU-12 | 登入回呼要驗證 state；不符就拒絕（→ A-13） | `TestRule_AU12_CallbackRejectsBadState` |
 | AU-13 | 顯示名稱與頭像第一次登入時帶入（名稱的整理見 A-13：取前 50 個字、空的用帳號名稱或「使用者」）；之後登入一律不更新顯示名稱、頭像與 Email（資料表沒有「改過沒」的旗標，所以不論使用者有沒有改過都不覆蓋） | `TestRule_AU13_LoginDoesNotOverwriteDisplayName` |
-| AU-15 | 使用者可以刪除自己（開發者 2026-12-14 決定，→ A-13c）：使用者紀錄留著、標上刪除時間，名稱改成「已刪除的使用者」，頭像、Email、預設聯絡方式清空，角色變回使用者；登入方式、session、存取權杖、常用管理員（自己的名單與別人名單上的自己）、管理員身分都刪除；自己每一張訂單與報名的聯絡方式、收件資料、門市、超商連結、備註與付款紀錄的後五碼都清掉，自己開的團購與活動的主辦人聯絡方式與轉帳說明也清掉。商品、金額、付款紀錄與出席不變 | `TestRule_AU15_DeleteMeClearsPersonalData` |
+| AU-15 | 使用者可以刪除自己（開發者 2026-12-14 決定，→ A-13c）：使用者紀錄留著、標上刪除時間，名稱改成「已刪除的使用者」，頭像、Email、預設聯絡方式清空，角色變回使用者；登入方式、session、存取權杖、常用管理員（自己的名單與別人名單上的自己）、管理員身分都刪除，自己做的、還沒用也還沒撤銷的邀請連結撤銷（GB-24）；自己每一張訂單與報名的聯絡方式、收件資料、門市、超商連結、備註與付款紀錄的後五碼都清掉，自己開的團購與活動的主辦人聯絡方式與轉帳說明也清掉。商品、金額、付款紀錄與出席不變 | `TestRule_AU15_DeleteMeClearsPersonalData` |
 | AU-16 | 有這些時不能刪除自己，並列出是哪幾筆：沒封存的團購裡，有商品還沒發送完成（標記失敗的不算）或還沒付清的訂單；還沒結束、也沒封存的活動的報名；自己開的、還沒封存的團購或活動（草稿也算）。溢付不擋 | `TestRule_AU16_DeletionBlockedByOpenBusiness` |
 | AU-17 | 系統管理員不能刪除自己（要先由別的系統管理員改掉角色）；停權的人不能（AU-08）；存取權杖不能；要帶自己目前的名稱才會刪除 | `TestRule_AU17_WhoCanDeleteThemselves` |
 | AU-18 | 刪除後沒有反悔期：用同一個登入方式登入是全新的使用者；系統管理員的使用者清單、用 ID 查人、代建訂單與報名、轉移、`cmd/admin` 都當作沒有這個人；他留下的團購或活動轉移給別人時，他不會變成管理員（GB-11 的例外）；經營者仍看得到他留下的訂單與報名 | `TestRule_AU18_DeletedUserIsGone`、`TestRule_AU18_TransferFromDeletedCreator` |
@@ -74,6 +74,7 @@
 | GB-21 | 團購狀態不是草稿時（開放中、已截止、已封存），改設定後取貨方式至少要留一種、付款方式（現金、轉帳）至少要留一種，否則整個修改拒絕（`FailedPrecondition`）；草稿可以暫時都不開（開發者 2026-11-16 決定，→ A-1） | `TestRule_GB21_NonDraftKeepsPickupAndPaymentMethod` |
 | GB-22 | 團購封存滿 90 天後，清掉它所有訂單的收件人、電話、地址，以及付款紀錄的帳號後五碼；取貨方式、超商與門市、聯絡方式、備註、訂單內容、金額與其他欄位都不變。還原成已截止就不算，再封存時從那一刻重新計算（開發者 2026-12-13 決定，→ A-13b） | `TestRule_GB22_ArchivedPersonalDataClearedAfter90Days` |
 | GB-23 | 團購設定有「主辦人聯絡方式」：選填，最多 5 個，每個都要有稱呼（50 字內）、平台、帳號（100 字內）；創建者與管理員都能改。可見度一個設定管全部：「已下單的人」（預設）或「所有人」（含訪客）。經營者與系統管理員一定拿得到；其他人看不到時整個設定都是空的；列表一律不帶（開發者 2026-12-13 決定，→ A-1b） | `TestRule_GB23_OrganizerContacts` |
+| GB-24 | 一個人不再是某個團購或活動的創建者或管理員時（創建者把他移除、他自己退出、他刪除自己），他為那個團購或活動做的、還沒用也還沒撤銷的邀請連結，在同一筆交易裡撤銷：之後預覽回 `NotFound`，接受回 `INVITE_UNUSABLE`（與任何已撤銷的邀請相同），設定頁的邀請清單不列出。只影響他自己的邀請、而且只影響他不再經營的那一個（刪除自己則是所有的）；還在經營的人所做的邀請與已被用過的邀請不動。轉移（GB-11）原創建者留下當管理員，所以不撤銷；停權（AU-08）不算，停權者的邀請照常有效。活動比照（EV-01） | `TestRule_GB24_RemovedManagersUnusedInvitesAreRevoked`、`TestRule_GB24_RemovedEventManagersUnusedInvitesAreRevoked`、`TestRule_GB24_DeleteMeRevokesEveryUnusedInvite`、`TestRule_AU19_DeletionVersusConcurrentWrites` |
 
 ## 常用管理員
 

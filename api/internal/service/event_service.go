@@ -624,7 +624,7 @@ func (s *EventService) RemoveEventManager(ctx context.Context, eventID, targetID
 		return err
 	}
 	c := caller{id: userID, role: role, ok: true}
-	return s.repo.RemoveManager(ctx, eventID, targetID, func(ev *event.Event) error {
+	return s.repo.RemoveManager(ctx, eventID, targetID, s.now(), func(ev *event.Event) error {
 		return removeManagerCheck(c, ev, targetID)
 	})
 }
