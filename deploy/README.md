@@ -139,8 +139,10 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`ci-entry.sh`、部署金鑰那一行與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
   `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`、`cloudflare-ips.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
   （`proxy.Dockerfile` 把它們放在映像的 `/buygo/deploy/`，Caddy 不會用到）；只有 `ci-entry.sh` 由管理者另外放。
-- 屬於 root、`deploy` 改不了的：`/opt/buygo/deploy/ci-entry.sh`；`/usr/local/lib/buygo/` 的 `firewall.sh`、`cloudflare-ips-update.sh`、`cloudflare-ips-check.py`；
+- 屬於 root、`deploy` 改不了的：`/usr/local/lib/buygo/` 的 `firewall.sh`、`cloudflare-ips-update.sh`、`cloudflare-ips-check.py`；
   `/etc/buygo/cloudflare-ips.txt`（Cloudflare 的位址清單）；`/etc/systemd/system/buygo-cloudflare-ips.*`。都由管理者照清單第 4 節放上去，部署不會碰。
+- `/opt/buygo/deploy/ci-entry.sh` 也屬於 root、由管理者放，部署不會換掉它；但它所在的資料夾屬於 `deploy`，所以 `deploy` 改不了它的內容，卻能用另一個檔案把它換掉
+  （`mv`）。它不是用來防 `deploy` 的，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉的「它擋不住的」。
 
 ### 不經過 Cloudflare
 
@@ -260,7 +262,7 @@ other.example.com {
    podman run --rm --env-file /opt/buygo/deploy/env/web.env -v /opt/buygo/sites:/etc/caddy/sites:ro,z "$(sed -n 's/^Image=//p' ~/.config/containers/systemd/buygo-web.container)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
    ```
 
-   最後一行要是 `Valid configuration`。錯誤訊息裡的檔名可能是壞掉那個檔的**下一個**：少了 `}` 時，Caddy 讀到下一個檔才發現。
+   輸出裡要有 `Valid configuration`，而且結束狀態是 0（`echo $?`）；它後面可能還有一行 Caddy 收尾的紀錄。錯誤訊息裡的檔名可能是壞掉那個檔的**下一個**：少了 `}` 時，Caddy 讀到下一個檔才發現。
 3. 套用，網站不中斷；檔案有錯時 Caddy 拒絕，繼續用原本的設定：
 
    ```bash
@@ -353,7 +355,7 @@ restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519 AAAA…
 - **能推映像到 `ghcr.io/hatsubosi` 的人**（GitHub 帳號、或推到 `main` 的程式碼經過 `Images`）本來就能決定網站跑什麼程式；
   他的映像被部署時，裡面的腳本也會以 `deploy` 的身分在主機上執行。這和以前一樣，要靠保護 GitHub 帳號與 `main`。
 - **已經能以 `deploy` 身分執行程式的人**可以改 `authorized_keys`，把限制拿掉：它和 `/opt/buygo/deploy/` 都屬於 `deploy`。
-  `ci-entry.sh` 屬於 root，只是讓部署本身不會換掉它。
+  `ci-entry.sh` 屬於 root，只是讓部署本身不會換掉它；資料夾是 `deploy` 的，以 `deploy` 身分執行的程式照樣能用 `mv` 把它換成別的檔案。
 
 `ci-entry.sh` 由管理者放到主機（[launch-checklist.md](launch-checklist.md) 第 4 節）。之後它改了，部署會印出
 `NOTE: this version's ci-entry.sh differs …`；管理者照同一步再放一次（從那個版本的原始碼）：
