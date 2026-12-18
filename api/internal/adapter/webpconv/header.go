@@ -106,12 +106,19 @@ func readPNGHeader(file []byte) (exif, profile []byte) {
 }
 
 // pngBitsPerPixel is what the decoder uses at most, from the header chunk's
-// depth. The decoder has already accepted the header.
+// depth and whether the picture is interlaced: such a file comes in seven
+// passes, each unpacked on its own before it is copied into the whole, and
+// the last pass is half the picture. The decoder has already accepted the
+// header.
 func pngBitsPerPixel(file []byte) int {
+	bits := 32
 	if depth := file[24]; depth == 16 {
-		return 64
+		bits = 64
 	}
-	return 32
+	if interlaced := file[28] != 0; interlaced {
+		bits += bits / 2
+	}
+	return bits
 }
 
 type webpHeader struct {

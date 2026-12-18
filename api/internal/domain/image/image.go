@@ -53,6 +53,10 @@ var (
 	// ErrTooLarge is a picture with more pixels than MaxPixels, or that would
 	// need too much memory to read.
 	ErrTooLarge = errors.New("image: too large")
+	// ErrUnpacked marks a failure that came after the picture's pixels were
+	// unpacked: a damaged file, or a request given up half-way. The work is
+	// done by then, so the upload counts toward the daily limit.
+	ErrUnpacked = errors.New("image: failed after unpacking")
 )
 
 // Converter turns an uploaded file into what is stored: one upright WebP, the

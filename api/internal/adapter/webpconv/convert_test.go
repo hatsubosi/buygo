@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"context"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -314,28 +315,80 @@ func TestConvert_Refuses(t *testing.T) {
 	deep := header(6000, 6000)
 	deep[24] = 16 // 16 bits a channel: 288 MB in memory
 	binary.BigEndian.PutUint32(deep[29:], crc32.ChecksumIEEE(deep[12:29]))
+	interlaced := header(6000, 6500) // 149 MB, and half as much again while read
+	interlaced[28] = 1
+	binary.BigEndian.PutUint32(interlaced[29:], crc32.ChecksumIEEE(interlaced[12:29]))
+	// unpacked: the file passed for a picture until its pixels were read.
 	tests := []struct {
-		name string
-		in   []byte
-		want error
+		name     string
+		in       []byte
+		want     error
+		unpacked bool
 	}{
-		{"nothing", nil, domain.ErrUnreadable},
-		{"text", []byte("<html>not an image</html>"), domain.ErrUnreadable},
-		{"GIF", []byte("GIF89a\x01\x00\x01\x00\x00\x00\x00;"), domain.ErrUnreadable},
-		{"a JPEG cut short", good[:len(good)/2], domain.ErrUnreadable},
-		{"a JPEG header alone", good[:20], domain.ErrUnreadable},
-		{"a PNG of the wrong size", header(20, 20), domain.ErrUnreadable},
-		{"a broken WebP", []byte("RIFF\x10\x00\x00\x00WEBPVP8 \x04\x00\x00\x00abcd"), domain.ErrUnreadable},
-		{"over 40 megapixels", header(8001, 5000), domain.ErrTooLarge},
-		{"sizes that overflow", header(1<<20, 1<<20), domain.ErrTooLarge},
-		{"too much memory once unpacked", deep, domain.ErrTooLarge},
+		{"nothing", nil, domain.ErrUnreadable, false},
+		{"text", []byte("<html>not an image</html>"), domain.ErrUnreadable, false},
+		{"GIF", []byte("GIF89a\x01\x00\x01\x00\x00\x00\x00;"), domain.ErrUnreadable, false},
+		{"a JPEG cut short", good[:len(good)/2], domain.ErrUnreadable, true},
+		{"a JPEG header alone", good[:20], domain.ErrUnreadable, false},
+		{"a PNG of the wrong size", header(20, 20), domain.ErrUnreadable, true},
+		{"a broken WebP", []byte("RIFF\x10\x00\x00\x00WEBPVP8 \x04\x00\x00\x00abcd"), domain.ErrUnreadable, false},
+		{"over 40 megapixels", header(8001, 5000), domain.ErrTooLarge, false},
+		{"sizes that overflow", header(1<<20, 1<<20), domain.ErrTooLarge, false},
+		{"too much memory once unpacked", deep, domain.ErrTooLarge, false},
+		// Under 40 megapixels and 180 MiB unpacked, but scaling a strip takes
+		// memory for each pixel of its long edge: 3.7 GB for this one.
+		{"a strip too tall to scale", header(1, 39_000_000), domain.ErrTooLarge, false},
+		{"a strip too wide to scale", header(39_000_000, 1), domain.ErrTooLarge, false},
+		{"interlaced, so unpacked in two copies", interlaced, domain.ErrTooLarge, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := New().Convert(context.Background(), tt.in)
 			assert.ErrorIs(t, err, tt.want)
+			assert.Equal(t, tt.unpacked, errors.Is(err, domain.ErrUnpacked))
 		})
 	}
+}
+
+// A file that passes for a picture until its pixels are read has cost the
+// work by then, and says so.
+func TestConvert_DamagedPixelsAreUnpacked(t *testing.T) {
+	good := pngOf(t, corners(200, 200))
+	for name, in := range map[string][]byte{
+		"a PNG cut short": good[:len(good)-40],
+		"a PNG that claims too much": func() []byte {
+			p := bytes.Clone(good)
+			binary.BigEndian.PutUint32(p[16:], 300)
+			binary.BigEndian.PutUint32(p[29:], crc32.ChecksumIEEE(p[12:29]))
+			return p
+		}(),
+	} {
+		_, err := New().Convert(context.Background(), in)
+		assert.ErrorIs(t, err, domain.ErrUnreadable, name)
+		assert.ErrorIs(t, err, domain.ErrUnpacked, name)
+	}
+}
+
+// A long strip still converts, within what Convert set aside for it.
+func TestConvert_LongStrips(t *testing.T) {
+	for _, size := range []image.Point{{40, 40_000}, {40_000, 40}, {3, 300_000}} {
+		out := decode(t, convert(t, pngOf(t, corners(size.X, size.Y))))
+		long := max(size.X, size.Y)
+		want := image.Pt(max(1, (size.X*1600+long/2)/long), max(1, (size.Y*1600+long/2)/long))
+		assert.Equal(t, want, out.Bounds().Size(), size.String())
+	}
+}
+
+// need is what Convert sets aside: pictures of an ordinary shape as before,
+// and a strip by its long edge.
+func TestNeed(t *testing.T) {
+	mb := func(w, h, bits int) int64 { return (&source{width: w, height: h, bitsPerPixel: bits}).need() >> 20 }
+	assert.InDelta(t, 148+60, mb(6000, 6500, 32), 2, "40 megapixels: the picture and the usual 60 MiB")
+	assert.InDelta(t, 51+60, mb(7360, 4912, 12), 2, "a 36-megapixel photo")
+	assert.Less(t, mb(1000, 40_000, 32), int64(memoryBudget>>20), "a long screenshot fits")
+	assert.Greater(t, mb(4, 10_000_000, 32), int64(900), "measured: 955 MB")
+	assert.Greater(t, mb(10_000_000, 4, 32), int64(900), "measured: 839 MB")
+	assert.Greater(t, mb(1, 39_000_000, 32), int64(3700), "measured: 3720 MB")
 }
 
 func TestJPEGBitsPerPixel(t *testing.T) {

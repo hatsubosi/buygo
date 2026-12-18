@@ -34,6 +34,12 @@ const (
 	// scratch is what a conversion takes besides the unpacked picture, at
 	// most (measured), so four run at a time.
 	scratch = 60 << 20
+	// perEdgePixel is what scaling takes for each pixel of the long edge:
+	// draw keeps 16 bytes of weights for every source pixel a result pixel is
+	// made from, four of them when shrinking, and 32 bytes for each pixel of
+	// one column (shrink). Next to nothing for a photo, 3.7 GB for a strip one
+	// pixel wide and 39 million tall.
+	perEdgePixel = 4*16 + 32
 )
 
 // Converter is a domain.Converter. Use one for the whole process: it is what
@@ -63,7 +69,7 @@ func (c *Converter) Convert(ctx context.Context, file []byte) ([]byte, error) {
 	if src.width > domain.MaxPixels/src.height {
 		return nil, domain.ErrTooLarge
 	}
-	need := int64(src.width)*int64(src.height)*int64(src.bitsPerPixel)/8 + scratch
+	need := src.need()
 	if need > memoryBudget {
 		return nil, domain.ErrTooLarge
 	}
@@ -72,19 +78,28 @@ func (c *Converter) Convert(ctx context.Context, file []byte) ([]byte, error) {
 	}
 	defer c.memory.Release(need)
 
+	// From here on the work is done whatever comes of it.
 	m, err := src.decode()
 	if err != nil {
-		return nil, unreadable(err)
+		return nil, unpacked(unreadable(err))
 	}
 	// The header's size is what the limits were checked against.
 	if m.Bounds().Size() != image.Pt(src.width, src.height) {
-		return nil, unreadable(fmt.Errorf("header says %dx%d, pixels are %v", src.width, src.height, m.Bounds().Size()))
+		return nil, unpacked(unreadable(fmt.Errorf("header says %dx%d, pixels are %v", src.width, src.height, m.Bounds().Size())))
 	}
 	if src.finished {
 		return file, nil
 	}
 	small := turn(shrink(m), src.orientation)
-	return encode(ctx, small, src.profile)
+	out, err := encode(ctx, small, src.profile)
+	if err != nil {
+		return nil, unpacked(err)
+	}
+	return out, nil
+}
+
+func unpacked(cause error) error {
+	return fmt.Errorf("%w: %w", domain.ErrUnpacked, cause)
 }
 
 func unreadable(cause error) error {
@@ -100,6 +115,16 @@ type source struct {
 	profile      []byte // ICC, nil for sRGB
 	finished     bool   // already what Convert would store
 	decode       func() (image.Image, error)
+}
+
+// need is the memory converting takes at most: the unpacked picture, what
+// every conversion takes besides, and what grows with the picture's edges
+// and not its area, which is the two rows a decoder keeps of its own and
+// what scaling the long edge takes.
+func (s *source) need() int64 {
+	w, h := int64(s.width), int64(s.height)
+	rows := 2 * w * int64((s.bitsPerPixel+7)/8)
+	return w*h*int64(s.bitsPerPixel)/8 + scratch + rows + perEdgePixel*max(w, h)
 }
 
 func inspect(file []byte) (*source, error) {
@@ -143,8 +168,13 @@ func inspect(file []byte) (*source, error) {
 	return nil, domain.ErrUnreadable
 }
 
-// strip is how many rows or columns shrink works on at once.
-const strip = 64
+const (
+	// strip is how many rows or columns shrink works on at once.
+	strip = 64
+	// stripMemory is what the scaler may keep for a strip of columns; a tall
+	// picture gets narrower strips, down to one column.
+	stripMemory = 16 << 20
+)
 
 // shrink returns m with its long edge at most maxLongEdge. It scales first
 // the width and then the height, a strip at a time: draw's scaler keeps 32
@@ -168,8 +198,9 @@ func shrink(m image.Image) *image.RGBA {
 			m, image.Rect(b.Min.X, b.Min.Y+y, b.Max.X, b.Min.Y+end), draw.Src, nil)
 	}
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	for x := 0; x < w; x += strip {
-		end := min(x+strip, w)
+	columns := min(strip, max(1, stripMemory/(32*b.Dy())))
+	for x := 0; x < w; x += columns {
+		end := min(x+columns, w)
 		draw.CatmullRom.Scale(out, image.Rect(x, 0, end, h), narrow, image.Rect(x, 0, end, b.Dy()), draw.Src, nil)
 	}
 	return out

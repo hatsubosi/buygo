@@ -73,8 +73,10 @@ func (s *UploadService) MayUpload(ctx context.Context) error {
 }
 
 // UploadImage converts file and stores it as a new object. Whoever MayUpload
-// may, up to MaxUploadsPerDay in any 24 hours; an image that is refused or
-// cannot be stored does not count.
+// may, up to MaxUploadsPerDay in any 24 hours. A file refused before its
+// pixels were unpacked does not count, nor does an image that could not be
+// stored; one that failed after unpacking does (image.ErrUnpacked), or
+// damaged files could keep the server at work without end.
 func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, file []byte) (_ *UploadedImage, err error) {
 	if err := s.MayUpload(ctx); err != nil {
 		return nil, err
@@ -106,8 +108,9 @@ func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, 
 	if !ok {
 		return nil, exhausted("今天的上傳次數已達上限")
 	}
+	counts := false
 	defer func() {
-		if err == nil {
+		if err == nil || counts {
 			return
 		}
 		// Also when the request was cancelled, which may be why it failed.
@@ -117,6 +120,7 @@ func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, 
 	}()
 
 	webp, err := s.convert.Convert(ctx, file)
+	counts = errors.Is(err, image.ErrUnpacked)
 	switch {
 	case errors.Is(err, image.ErrUnreadable):
 		return nil, invalid("讀不了這個檔案，請換一張 JPEG、PNG 或 WebP 圖片")

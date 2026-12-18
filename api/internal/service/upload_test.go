@@ -232,6 +232,25 @@ func TestRule_UP01_DailyLimit(t *testing.T) {
 	assert.NoError(t, ask(e.orgCtx), "24 hours later the first ones no longer count")
 }
 
+// TestRule_UP01_DamagedPicturesCount: a file that has a picture's header but
+// breaks while its pixels are read has cost the work, so it counts toward the
+// 100 like a stored one. Otherwise one person could keep the server unpacking
+// damaged files without end.
+func TestRule_UP01_DamagedPicturesCount(t *testing.T) {
+	e := newUploadEnv(t)
+	var whole bytes.Buffer
+	require.NoError(t, png.Encode(&whole, stdimage.NewGray(stdimage.Rect(0, 0, 64, 64))))
+	damaged := whole.Bytes()[:whole.Len()-30]
+
+	for i := 1; i <= service.MaxUploadsPerDay; i++ {
+		_, err := e.up.UploadImage(e.orgCtx, image.PurposeProduct, damaged)
+		require.ErrorIs(t, err, service.ErrInvalidArgument, "upload %d", i)
+		require.Contains(t, err.Error(), "讀不了這個檔案")
+	}
+	_, err := e.up.UploadImage(e.orgCtx, image.PurposeProduct, tiny)
+	assert.ErrorIs(t, err, service.ErrResourceExhausted, "the damaged ones used the day up")
+}
+
 // TestRule_UP01_DailyLimitHoldsUnderConcurrency: with 5 left, 20 requests
 // at once store exactly 5 images.
 func TestRule_UP01_DailyLimitHoldsUnderConcurrency(t *testing.T) {
