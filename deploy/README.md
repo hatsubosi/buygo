@@ -151,6 +151,9 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 | 第 8 節：確認繞過 Cloudflare 連不到主機 | 80 與 443 會開著；8080、8443、5432 仍然不能開 |
 | 第 9 節：上線檢查 | 不加 `SITE_PROXY=cloudflare`；最後一行是 `8 passed` |
 
+**隱私權政策要跟著改**：`/privacy` 寫的是經過 Cloudflare 的代理（建議的做法）。不經過它時，連線不再由 Cloudflare 代理，要改那幾句
+（`web/src/app/features/legal/privacy-page.component.html`）；清單開頭的「依實際部署核對隱私權政策」逐項列出要對照的東西。
+
 少了什麼：主機的位址是公開的，沒有人幫忙擋攻擊流量，靜態檔也沒有 CDN。兩種做法之後可以互換：DNS 改好後用另一個字再跑一次 `firewall.sh`。
 
 **測試機**用同一套做法，但要有自己的網域、儲存桶與金鑰，不要和正式環境共用。登入只申請一、兩家也可以：另外幾家的 `.env` 留空就不啟用，
@@ -181,7 +184,8 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
 - **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
 - **記憶體**：約 100 到 250 MB。
-- **隱私權政策**：`/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入；自己存圖片、或只開其中幾種登入時，要改那幾句（`web/src/app/features/legal/privacy-page.component.html`）。
+- **隱私權政策**：`/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入；自己存圖片、備份放在別家、或只開其中幾種登入時，
+  要改那幾句（`web/src/app/features/legal/privacy-page.component.html`）。換了做法的網站都要自己改這一頁，程式不會替你改。
 
 換主機或主機全毀時，照〈[備份與還原](#備份與還原)〉做，部署完再把圖片複製回來，已經在的不會動，中斷了可以再跑一次：
 

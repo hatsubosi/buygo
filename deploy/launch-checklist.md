@@ -17,10 +17,15 @@
   - 去哪裡：本機的 `/privacy` 與 `/terms`；聯絡網址在你選的表單或社群服務建立。
   - 確認：兩頁的內容你都同意；用沒登入的瀏覽器打得開聯絡網址，送一則測試訊息收得到。
 
-- [ ] **隱私權政策裡的「圖片放在哪裡」與「有哪幾種登入方式」符合你的設定。** `/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入。
-  圖片放在自己的主機（見 [README 的「自己存圖片」](README.md#自己存圖片)），或只開其中幾種登入方式時，要改那幾句。
-  - 去哪裡：`web/src/app/features/legal/privacy-page.component.html`；改完在第 2 節推送之前。
-  - 確認：本機打開 `/privacy`，圖片與登入方式的說明和你實際的設定相同。
+- [ ] **依實際部署核對隱私權政策。** `/privacy` 寫的是建議的部署：連線經過 Cloudflare 的代理、圖片與資料庫備份放在 Cloudflare、備份保留約 14 天、登入有 Discord、LINE、Google 三種。
+  你的部署不一樣時，要改那幾句，在第 2 節推送之前改完。逐項對照：
+  - 誰代理連線：經過 Cloudflare（第 1 節），還是訪客直接連到主機（[README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)）。
+  - 圖片放哪裡：R2（第 3 節），還是自己的主機（[README 的「自己存圖片」](README.md#自己存圖片)）。
+  - 備份放哪裡：`BUYGO_BACKUP_S3_ENDPOINT` 指到哪一家（R2 或別家的服務）。
+  - 備份留多久：`backup.sh` 刪 14 天前的備份；你改了天數，政策裡的「約 14 天」也要改。
+  - 開了哪幾種登入：`.env` 裡有填的幾家。
+  - 去哪裡：`/privacy` 的檔案是 `web/src/app/features/legal/privacy-page.component.html`。
+  - 確認：本機打開 `/privacy`，上面五項的說明都和你實際的設定相同；用建議的部署（Cloudflare 代理、R2、三家登入）而且不改備份天數的話，不用改。
 
 ---
 
