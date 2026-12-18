@@ -115,8 +115,8 @@ data (recipient details, account last digits) of group buys and events archived 
 ## State in memory
 
 Everything a request needs is in PostgreSQL, so any instance can serve any request. Two counters live in each process
-(`adapter/memory`): the rate limiter (per client address, default 100 requests per second with a burst of 200) and the daily upload
-quota (100 images per user per 24 hours). They reset on restart, and with N instances the limits can reach N times as much.
+(`adapter/memory`): the rate limiter (per client address, an IPv6 /64 counting as one; default 100 requests per second with a burst of
+200) and the daily upload quota (100 images per user per 24 hours). They reset on restart, and with N instances the limits can reach N times as much.
 Several instances need the same `BUYGO_COOKIE_KEY`, migrations run once before the new version starts (the server does not
 migrate), and the proxy in front must be the only one that sets `X-Forwarded-For`. `deploy/README.md` (「API 開多份」) has the list.
 
