@@ -140,6 +140,21 @@
   - 指令：`sudo sed -i 's/^reboot = .*/reboot = when-needed/' /etc/dnf/automatic.conf`，再 `sudo systemctl enable --now dnf-automatic-install.timer`。
   - 確認：`grep '^reboot =' /etc/dnf/automatic.conf` 印出 `reboot = when-needed`；`systemctl list-timers dnf-automatic-install.timer` 看得到下次執行的時間。
 
+- [ ] **建立 2 GiB 的 swap 檔。**（管理者）記憶體用完時給主機一點緩衝，不必馬上殺掉行程；容器本身不能用它（[README 的「記憶體」](README.md#記憶體)）。用 `dd` 建（`fallocate` 建的檔案在某些檔案系統上不能當 swap）。演練沒有做這一步。
+  - 先看：`swapon --show` 沒有輸出（主機商已經給了 swap 的話，記下大小，問 agent 要不要再加）；`df -h /` 的可用空間超過 10 GB。
+  - 指令：`sudo dd if=/dev/zero of=/swapfile bs=1M count=2048 status=progress`，`sudo chmod 600 /swapfile`，`sudo mkswap /swapfile`，`sudo swapon /swapfile`，
+    再 `echo '/swapfile none swap defaults 0 0' | sudo tee -a /etc/fstab`（重開機後也開著）。
+  - 確認：`swapon --show` 有一行 `/swapfile`，`SIZE` 是 `2G`；`free -m` 的 `Swap:` 那一行 total 約 `2047`；`grep swapfile /etc/fstab` 只有一行；`ls -l /swapfile` 是 `-rw-------`，擁有者 `root root`。
+
+- [ ] **讓主機少用 swap：`vm.swappiness=10`。**（管理者）記憶體還夠時盡量不換出去，只在真的不夠時用。
+  - 指令：`echo 'vm.swappiness = 10' | sudo tee /etc/sysctl.d/90-buygo-swap.conf`，再 `sudo sysctl --system`。
+  - 確認：`sysctl vm.swappiness` 印出 `vm.swappiness = 10`；重開機之後（第 8 節的重開機那一項）再看一次，還是 `10`。
+
+- [ ] **停用 `systemd-oomd`（有裝的話）。**（管理者）它在記憶體壓力大時會一次殺掉整個單元，可能挑中資料庫；容器的上限已經讓失控的那一個自己被殺（[README 的「記憶體」](README.md#記憶體)）。
+  - 先看：`systemctl is-active systemd-oomd`。
+  - 印出 `inactive` 或 `unknown`（沒有裝，乾淨的 AlmaLinux 10 是這樣）：不用做什麼。印出 `active`：`sudo systemctl disable --now systemd-oomd.service systemd-oomd.socket`，再 `sudo systemctl mask systemd-oomd.service systemd-oomd.socket`。
+  - 確認：`systemctl is-active systemd-oomd` 不是 `active`；`systemctl is-enabled systemd-oomd` 是 `masked`、`disabled`，或說找不到這個單元。
+
 - [ ] **設定防火牆：80 與 443 只讓 Cloudflare 連，其餘只留 SSH。**（管理者）防火牆的腳本與 Cloudflare 的位址清單放在屬於 root 的地方，`deploy` 改不了（[README 的「Cloudflare 的位址」](README.md#cloudflare-的位址)）。
   - 你的電腦，在 repo 根目錄：`scp deploy/firewall.sh deploy/cloudflare-ips.txt deploy/cloudflare-ips-update.sh deploy/cloudflare-ips-check.py deploy/systemd/buygo-cloudflare-ips.* <管理者>@<主機>:`。
   - 主機：
@@ -159,6 +174,11 @@
 - [ ] **建立部署使用者 `deploy` 與部署目錄。**（管理者）它沒有 sudo，容器都用它的身分執行。
   - 指令：`sudo useradd -m deploy`；`sudo loginctl enable-linger deploy`；`sudo install -d -o deploy -g deploy /opt/buygo /opt/buygo/deploy`。
   - 確認：`loginctl show-user deploy -p Linger` 印出 `Linger=yes`；`grep deploy /etc/subuid` 有一行；`ls -ld /opt/buygo/deploy` 的擁有者是 `deploy deploy`。
+
+- [ ] **確認 `deploy` 的容器可以設記憶體上限。**（管理者）單元檔的上限要靠 cgroup 的記憶體控制器交給 `deploy` 的 systemd；沒有的話上限不生效，容器照常啟動，不會報錯。
+  - 指令：`u=$(id -u deploy); cat /sys/fs/cgroup/user.slice/user-$u.slice/user@$u.service/cgroup.controllers`。
+  - 確認：輸出裡有 `memory`（AlmaLinux 10.3 是 `cpu memory pids`）。
+  - 沒有 `memory` 時：`sudo mkdir -p /etc/systemd/system/user@.service.d`，`printf '[Service]\nDelegate=memory pids cpu cpuset\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf`，`sudo systemctl daemon-reload`，再 `sudo systemctl restart user@$(id -u deploy).service`（或重開機），然後再看一次。
 
 - [ ] **放上部署的入口 `ci-entry.sh`。**（管理者）GitHub 的部署金鑰在主機上只能執行它，它只接受「部署某個版本」（[README 的「部署金鑰能做什麼」](README.md#部署金鑰能做什麼)）。它屬於 root，部署不會換掉它；之後它改了，照 README 那一節再放一次。
   - 你的電腦，在 repo 根目錄：`scp deploy/ci-entry.sh <管理者>@<主機>:`。
@@ -283,6 +303,13 @@
 - [ ] **確認 API 的健康檢查失敗時會被重啟。**（deploy）卡住不結束的 API 不會自己好，要靠這個設定殺掉它、讓 systemd 重啟。
   - 指令：`podman inspect buygo-api --format '{{.Config.HealthcheckOnFailureAction}}'`。
   - 確認：輸出 `kill`（單元檔的 `HealthOnFailure=kill`；2026-12-18 在演練環境用 Podman 6.1 把 API 凍住，約 2 分鐘後它被殺掉並重新啟動）。輸出 `none` 表示主機上是舊的單元檔，重新部署。
+
+- [ ] **確認記憶體上限生效，資料庫用的是調過的設定。**（deploy）
+  - 指令：`podman inspect --format '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' buygo-api buygo-web buygo-db`（自己存圖片時再加 `buygo-storage`），
+    再 `podman stats --no-stream --format '{{.Name}} {{.MemUsage}}'`，再 `podman exec buygo-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW max_connections" -c "SHOW shared_buffers"'`。
+  - 確認：第一個指令是 `buygo-api 805306368 805306368`、`buygo-web 134217728 134217728`、`buygo-db 0 0`（`buygo-storage 268435456 268435456`），兩個數字相同表示容器不能用 swap；
+    `podman stats` 裡 `buygo-api` 是 `… / 805.3MB`、`buygo-web` 是 `… / 134.2MB`（`buygo-db` 是主機的全部記憶體，表示沒有上限）；最後印出 `40` 與 `128MB`。
+    API 那一行是 `0 0` 表示上限沒生效，回頭看第 4 節「確認 `deploy` 的容器可以設記憶體上限」。
 
 - [ ] **確認網站有 HTTPS 憑證。**
   - 你的電腦：`curl -sI https://<網域>`。

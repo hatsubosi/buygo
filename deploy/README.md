@@ -96,7 +96,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
   由 Caddy 向 `storage` 拿（`site.conf`）。正式環境[自己存圖片](#自己存圖片)時也是這樣。
 - `storage-init` 每次啟動都會（重複執行也安全）：建立 `BUYGO_S3_BUCKET`，並開放任何人讀取物件。
 - 圖片由 API 轉成 WebP 才存（`api/internal/adapter/webpconv`）。轉檔一次最多用約 240 MB 記憶體，放不下的排隊；
-  `api/Dockerfile` 的 `GOMEMLIMIT=512MiB` 讓 Go 早一點回收。
+  `api/Dockerfile` 的 `GOMEMLIMIT=512MiB` 讓 Go 早一點回收。正式環境的 API 另有 768 MiB 的硬上限，見〈[記憶體](#記憶體)〉。
 - 圖片留在 volume `buygo_storage_data`。正式環境用 R2，見〈[正式環境](#正式環境)〉。
 
 ## 前端開發（`ng serve`）
@@ -135,6 +135,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   `/health` 會連一下資料庫，所以資料庫斷線超過約 1 分鐘時，API 也會被重啟（每次重啟都先等資料庫的健康檢查）。
   只有 API 這樣設：資料庫與圖片儲存的健康檢查用得上，但殺掉它們寫到一半的資料不一定安全，沒有把握所以不加；`buygo-web` 沒有健康檢查。
 - `api` 只跑一份；要開多份見〈[API 開多份](#api-開多份)〉。
+- **記憶體用完時倒下的只有出問題的那個容器**：主機有 swap，API、Caddy 與圖片儲存有硬上限，資料庫沒有上限但用量調小，見〈[記憶體](#記憶體)〉。
 - 同一個 Caddy 可以再服務別的網域，設定放在 `/opt/buygo/sites/`，部署不會動它，見〈[同一個 Caddy 上的其他網站](#同一個-caddy-上的其他網站)〉。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`ci-entry.sh`、部署金鑰那一行與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
   `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`、`cloudflare-ips.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
@@ -193,7 +194,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - **備份**：`backup.sh` 匯出資料庫之後，會把備份桶裡還沒有的圖片複製到 `images/` 底下。沒設 `BUYGO_BACKUP_S3_ENDPOINT`，
   或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
 - **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
-- **記憶體**：約 100 到 250 MB。
+- **記憶體**：2026-12-18 在演練量到閒置約 105 MiB、收圖時約 130 MiB；單元檔給它 256 MiB 的上限（〈[記憶體](#記憶體)〉）。
 - **隱私權政策**：`/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入；自己存圖片、備份放在別家、或只開其中幾種登入時，
   要改那幾句（`web/src/app/features/legal/privacy-page.component.html`）。換了做法的網站都要自己改這一頁，程式不會替你改。
 
@@ -217,7 +218,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   開 N 份時最多變成 N 倍，重新啟動就歸零。要嚴格共用時，照 `api/internal/adapter/memory` 的方法用資料庫或 Redis 寫一份，在 `api/cmd/server/main.go` 換掉。
 - **每天的清除工作**（過期的登入與邀請、封存 90 天的個人資料）每份都會跑，同時跑也沒關係。
 - **前面的代理**要把請求分給每一份（Caddy 是在 `site.conf` 的 `reverse_proxy` 列出全部），而且仍然只能有一層把訪客位址放進 `X-Forwarded-For`。
-- **資料庫的連線數**要夠所有份一起用。
+- **資料庫的連線數**要夠所有份一起用：`max_connections` 是 40，每份 API 最多用 20 個（〈[記憶體](#記憶體)〉）。
 
 2026-12-17 在本機開兩份、由 Caddy 輪流分配，端對端流程全部通過。
 
@@ -275,6 +276,71 @@ other.example.com {
 systemd 每 5 秒重試一次。部署的話 `deploy.sh` 的檢查等約 90 秒後失敗（`failed: checking https://<網域>`），印出 `buygo-web` 最後幾行紀錄，裡面有 Caddy 說哪裡錯。
 把檔案改好或移走之後不用重新部署，幾秒內 `buygo-web` 會自己起來（2026-12-18 在演練試過）。
 
+### 記憶體
+
+主機只有 2 GB。記憶體用完時，倒下的要只有出問題的那個容器，不能是資料庫或整台主機（2026-12-18 決定）。做法有三件：
+
+1. **主機有 2 GiB 的 swap 檔，`vm.swappiness=10`**（清單第 4 節，管理者）。給偶爾的高峰（例如 `dnf-automatic` 更新）與很少用到的記憶體一個去處，核心不必馬上挑一個行程殺掉；swappiness 低，記憶體還夠時盡量不換出去。
+2. **API、Caddy、圖片儲存有硬上限，而且不能用 swap**（單元檔的 `Memory=` 與 `PodmanArgs=--memory-swap=`）。超過時核心只在那個容器裡殺行程，systemd 5 秒後重啟它，pod 與其他容器照常。
+3. **資料庫沒有上限**（設得太低，被殺的就是最不能停的那一個），改成限制它要用的量：`max_connections=40`、`shared_buffers=128MB`（單元檔的 `Exec=`，compose 的 `command` 相同）。
+
+**預算**（2 GiB 的方案實際可用約 1.9 GiB）。量到的數字是 2026-12-18 在演練主機上看各容器 cgroup 的 `memory.peak`，以及 `memory.stat` 的 anon + shmem（檔案快取可以丟掉，不算）：
+
+| 部分 | 量到的 | 給它的 |
+|---|---|---|
+| 核心、systemd、sshd、firewalld、journald、Podman（conmon、pasta） | 使用者空間約 80 MiB；核心本身在 Docker 裡量不到 | 約 300 MiB（估計） |
+| PostgreSQL | 閒置 84 MiB；36 個連線跑 25 秒的 pgbench：205 MiB（含 128 MB 的 `shared_buffers`） | 不設上限，預期 300 MiB 以內 |
+| API | 閒置 11 MiB；同時上傳 8 張最大的圖（4000 萬像素、將近 10 MiB 的 PNG 或 JPEG，用 JSON 傳）：545 MiB；同時 16 張（8 張在排隊）：541 MiB | 上限 768 MiB |
+| Caddy（`buygo-web`） | 閒置 18 MiB；8000 個請求、同時 128 個：44 MiB；轉送 16 張大圖時：49 MiB | 上限 128 MiB |
+| 圖片儲存（只有[自己存圖片](#自己存圖片)時） | 閒置 105 MiB；收圖時 132 MiB | 上限 256 MiB |
+| 合計 | | 約 1.5 GiB，自己存圖片時約 1.75 GiB；其餘給檔案快取與 `dnf` |
+| swap | | 2 GiB 的檔案。容器不能用，實際上給主機的程式與 PostgreSQL |
+
+**API 的上限為什麼是 768 MiB**：量到的最高是 545 MiB，裡面有轉檔的 240 MiB 額度（A-16b，最多 4 張同時）、8 個在記憶體裡的上傳請求（每個最多 14 MiB 的 JSON，解開又是一份）與程式本身。
+`GOMEMLIMIT=512MiB`（`api/Dockerfile`）是**軟的**限制：Go 用量接近它時更常回收（最多花約一半的 CPU），但真的需要更多時它不會擋，也不會讓程式自己結束；
+它只算 Go 自己管的記憶體（[Go 的 GC 指南](https://go.dev/doc/gc-guide)建議再留 5–10%）。所以硬上限要在它上面：768 MiB 比量到的最高多約 40%。擋住失控的是硬上限，不是 `GOMEMLIMIT`。
+要調時兩個一起看：硬上限低於 `GOMEMLIMIT`，Go 還沒開始用力回收就會被殺。
+
+**到了上限會怎樣**（2026-12-18 在演練試過：用 drop-in 暫時把上限降到 300 MiB，再同時上傳 8 張大圖）：
+
+- 核心在 API 的容器裡殺掉 `server`（管理者 `journalctl -k` 看得到 `Memory cgroup out of memory: Killed process … (server)`），正在上傳的請求得到 502。
+- systemd 記下 `buygo-api.service: A process of this unit has been killed by the OOM killer.`，5 秒後重啟（`RestartSec=5`）；約 5.3 秒後 API 又回答。這段時間首頁（Caddy 的靜態檔）與資料庫一直正常回答：pod 有 `ExitPolicy=continue`，一個容器結束不會帶走其他的。
+- 連續被殺 5 次，每次都同樣約 5.3 秒後回來，單元一直是 `active`：單元檔的 `StartLimitIntervalSec=0` 讓 systemd 不限制重啟的次數，所以不會停在 `failed`。代價是一直失控的 API 會每隔幾秒重啟一次，只有紀錄看得出來。
+- 新的容器從頭開始健康檢查（`Notify=healthy`：通過才算啟動完成），不會被前一個的失敗次數連累。
+
+**在哪裡看到**（deploy）。沒有另外的通知，和備份一樣每個月看一次：
+
+```bash
+journalctl --user -u buygo-api --since -30d | grep -E 'OOM killer|restart counter'
+```
+
+```bash
+systemctl --user show buygo-api -p NRestarts
+```
+
+`NRestarts` 是上一次有人啟動它（部署、`systemctl --user restart`、重開機）之後，systemd 自己重啟它的次數（健康檢查失敗的也算）；更早的只在紀錄裡。`podman inspect` 的 `OOMKilled` 看不到這件事：重啟後是新的容器，被殺的那個已經刪掉。
+
+**容器的 swap（`--memory-swap`）**：在 cgroup v2 上只給 `--memory` 時，Podman 讓容器再用一樣多的 swap。演練實測（主機有 swap）：上限 100 MiB 的容器寫得進 150 MiB 的資料，其中 52 MiB 在 swap；
+`--memory-swap` 設成和 `--memory` 相同時，同樣的 150 MiB 直接被殺，swap 用 0。所以有了主機的 swap，沒有這個設定的話失控的 API 會先往硬碟換、拖慢整台主機，最後才被殺。
+主機沒有 swap 時兩種設定的結果一樣。Quadlet 沒有這個設定的鍵（[podman-container.unit(5)](https://docs.podman.io/en/latest/markdown/podman-container.unit.5.html) 只有 `Memory=`），所以用 `PodmanArgs=`；改上限時兩個數字一起改。
+
+**PostgreSQL 的兩個設定**：
+
+- `max_connections=40`（預設 100）。每個連線是一個行程，各要幾 MB，排序與雜湊再各用到 `work_mem`（預設 4 MB）。分法：API 每個行程最多 20 個（`DB_MAX_OPEN_CONNS`，預設 20），其餘給部署的 `migrate`、`backup.sh` 的 `pg_dump`、`restore.sh`、`admin` 與你自己的 `psql`。
+  `DB_USER` 是資料庫的超級使用者，`superuser_reserved_connections`（3 個）它也用得到，所以 40 就是全部。用完時新的連線被拒絕（`too many clients already`），已經連上的不受影響。[API 開多份](#api-開多份)時要重算。
+- `shared_buffers=128MB`：和 PostgreSQL 的預設相同，寫出來是因為它在預算裡。官方建議專用的主機給記憶體的 25%（[說明](https://www.postgresql.org/docs/current/runtime-config-resource.html)）；這台主機還要跑 API，資料也小，作業系統的檔案快取一樣會快取資料表。
+- 改了它們，`deploy.sh` 會重啟資料庫（單元檔變了），網站中斷幾秒。
+
+**主機那幾步的依據**（清單第 4 節）：
+
+- swap 檔用 `dd` 建，不用 `fallocate`：[swapon(8)](https://man7.org/linux/man-pages/man8/swapon.8.html) 說用 `fallocate` 預先配置的檔案能不能當 swap 要看檔案系統，最通用的做法是 `dd`。AlmaLinux 10 的雲端映像預設是 XFS（另有 ext4 的版本，見它們的 [kickstart](https://github.com/AlmaLinux/cloud-images/blob/main/http/almalinux-10.gencloud-x86_64.ks)），主機商的映像可能不同，`dd` 兩種都適用。
+  Red Hat 的 RHEL 10 swap 說明這次讀不到（HTTP 403）：2 GiB 的大小、`/etc/fstab` 那一行與 `vm.swappiness=10` 是一般 Linux 的做法，不是讀到的說明。swappiness 的意義見[核心的說明](https://www.kernel.org/doc/html/latest/admin-guide/sysctl/vm.html)（0 到 200，預設 60）。
+- 上限要生效，`deploy` 的 systemd 要拿得到 cgroup 的記憶體控制器。AlmaLinux 10.3 的 `user@.service` 本來就有 `Delegate=pids memory cpu`（2026-12-18 在演練的 systemd 257 上看到）；沒有時照 [Podman 的 troubleshooting](https://github.com/containers/podman/blob/main/troubleshooting.md) 加 drop-in。
+- `systemd-oomd`：`almalinux/10-init` 沒有裝它，但 AlmaLinux 10 的套件庫有 `systemd-oomd`，**裝了就預設啟用**（系統的 preset 有 `enable systemd-oomd.service`），而且套件自帶設定讓每一個 slice（包括 `deploy` 的 systemd 裡放容器的那個）在記憶體壓力超過 80% 持續 20 秒時由它處理（`ManagedOOMMemoryPressure=kill`；2026-12-18 在 AlmaLinux 10.3 的容器裡裝起來看到）。
+  它一次殺掉整個 cgroup 的所有行程（[systemd-oomd](https://www.freedesktop.org/software/systemd/man/latest/systemd-oomd.service.html)），挑的時候不管哪個容器最不能停，可能挑中資料庫的單元。上面的分工已經讓失控的容器自己被殺，所以建議停用它。
+
+演練做得到的部分它都做（第 4 節的檢查、部署後確認上限）；**swap 那一步演練沒有做**：容器裡開關 swap 會動到整台 Docker 主機。
+
 ### 本機與正式環境要一起改的地方
 
 本機與 CI 的端對端用 compose，正式環境用 Quadlet。路徑、標頭、請求大小（`site.conf`）與 Caddy 的映像（`proxy.Dockerfile`）是共用的；
@@ -289,6 +355,8 @@ systemd 每 5 秒重試一次。部署的話 `deploy.sh` 的檢查等約 90 秒�
 | Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `deploy.sh` 的 `write_env` |
 | 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |
 | 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
+| PostgreSQL 的設定（`max_connections`、`shared_buffers`） | `docker-compose.yml` 的 `db` 的 `command` | `quadlet/buygo-db.container` 的 `Exec=` |
+| 記憶體上限（〈[記憶體](#記憶體)〉） | 不設：本機與 CI 不需要，設了只會讓本機的測試多一種失敗 | `quadlet/buygo-api.container`、`buygo-web.container`、`buygo-storage.container` 的 `Memory=` 與 `PodmanArgs=--memory-swap=` |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
 ### 設定
@@ -611,6 +679,10 @@ docker exec buygo-rehearsal-host systemctl start buygo-cloudflare-ips.service
 docker exec buygo-rehearsal-host journalctl -t buygo-cloudflare-ips -n 1 -o cat
 ```
 
+〈[記憶體](#記憶體)〉的步驟：`up.sh` 照清單確認 `deploy` 的 systemd 拿得到記憶體控制器、`systemd-oomd` 沒在跑，部署後確認各容器的上限與資料庫的兩個設定，不對就停。
+swap 檔與 `vm.swappiness` 不做：在容器裡做會改到整台 Docker 主機。要試上限到了會怎樣，用 drop-in 暫時降低 API 的上限
+（`~/.config/containers/systemd/buygo-api.container.d/test.conf` 寫 `[Container]`、`Memory=300m`、`PodmanArgs=--memory-swap=300m` 三行，`systemctl --user daemon-reload`，`systemctl --user restart buygo-api`），試完刪掉那個資料夾再做一次後兩步。
+
 演練的網路用文件用的 `198.51.100.0/24`：代替 Cloudflare 的容器的位址在清單裡，私有範圍會被拒絕。
 
 用完移除：
@@ -619,4 +691,4 @@ docker exec buygo-rehearsal-host journalctl -t buygo-cloudflare-ips -n 1 -o cat
 deploy/rehearsal/down.sh
 ```
 
-演練不到的：真的 Cloudflare、真的憑證、SELinux、實體重開機。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。
+演練不到的：真的 Cloudflare、真的憑證、SELinux、實體重開機、swap。這些在 [launch-checklist.md](launch-checklist.md) 各有確認項目。

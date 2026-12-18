@@ -25,6 +25,10 @@ HealthRetries=60
 Notify=healthy
 # Writing everything down before it ends can take 15 seconds.
 StopTimeout=60
+# Measured: about 130 MiB while taking images. Killed and restarted past
+# this, without swap (README.md, 記憶體).
+Memory=256m
+PodmanArgs=--memory-swap=256m
 
 [Service]
 Restart=always

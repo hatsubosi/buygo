@@ -13,6 +13,10 @@ Volume=buygo-caddy-config:/config
 # Other sites on this host (Caddyfile.prod); deploy.sh makes the folder. z:
 # SELinux lets the container read it.
 Volume=/opt/buygo/sites:/etc/caddy/sites:ro,z
+# Measured: under 50 MiB under load. Killed and restarted past this, without
+# swap (README.md, 記憶體).
+Memory=128m
+PodmanArgs=--memory-swap=128m
 
 [Service]
 Restart=always

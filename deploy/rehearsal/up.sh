@@ -93,6 +93,21 @@ host journalctl -q --flush
 host useradd -m deploy
 host loginctl enable-linger deploy
 host install -d -o deploy -g deploy /opt/buygo /opt/buygo/deploy
+# The checklist's memory steps that can run in a container: deploy's systemd
+# has the memory controller, and systemd-oomd is not running. The swap file is
+# left out: swap in here would be the whole Docker machine's.
+uid="$(host id -u deploy)"
+for _ in $(seq 1 30); do
+  host test -e "/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service/cgroup.controllers" && break
+  sleep 1
+done
+controllers="$(host cat "/sys/fs/cgroup/user.slice/user-$uid.slice/user@$uid.service/cgroup.controllers")"
+echo "deploy's cgroup controllers: $controllers"
+case " $controllers " in *" memory "*) ;; *) exit 1 ;; esac
+if host systemctl -q is-active systemd-oomd; then
+  echo "systemd-oomd is running" >&2
+  exit 1
+fi
 host tee /root/ci-entry.sh <deploy/ci-entry.sh >/dev/null
 host install -m 755 -o root -g root /root/ci-entry.sh /opt/buygo/deploy/ci-entry.sh
 # The key that stands in for the one in GitHub: it can only deploy.
@@ -185,6 +200,22 @@ EOF
 
 # As deploy.yml does it.
 host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "deploy $TAG"
+
+# The checklist's confirmation of the memory limits and the database's settings.
+limits="$(as_deploy podman inspect --format '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' buygo-api buygo-web buygo-db)"
+echo "$limits"
+[ "$limits" = "$(printf '%s\n' 'buygo-api 805306368 805306368' 'buygo-web 134217728 134217728' 'buygo-db 0 0')" ] || exit 1
+if [ "$STORAGE" = own-storage ]; then
+  storage="$(as_deploy podman inspect --format '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' buygo-storage)"
+  echo "$storage"
+  [ "$storage" = 'buygo-storage 268435456 268435456' ] || exit 1
+fi
+settings="$(as_deploy bash -s <<'EOF' | xargs
+podman exec buygo-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW max_connections" -c "SHOW shared_buffers"'
+EOF
+)"
+echo "max_connections, shared_buffers: $settings"
+[ "$settings" = "40 128MB" ] || exit 1
 
 # The checklist's confirmation of the weekly job: unchanged (skipped in direct
 # mode).

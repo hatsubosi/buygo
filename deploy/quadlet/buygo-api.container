@@ -21,6 +21,13 @@ HealthRetries=12
 # again. (Not "restart": Podman says not to combine that with Restart=.)
 HealthOnFailure=kill
 Notify=healthy
+# A hard limit (README.md, 記憶體): past it the kernel kills the server in this
+# container only, and Restart= below starts it again. The heaviest uploads
+# measured 545 MiB; GOMEMLIMIT (api/Dockerfile) is 512 MiB. The same number
+# twice gives it no swap: Podman's default lets a container swap as much
+# again, and Quadlet has no key for that, hence PodmanArgs.
+Memory=768m
+PodmanArgs=--memory-swap=768m
 
 [Service]
 Restart=always

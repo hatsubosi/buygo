@@ -11,6 +11,9 @@ EnvironmentFile=/opt/buygo/deploy/env/db.env
 # password. Only counts when the database is first created.
 Environment=POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
 Volume=buygo-db-data:/var/lib/postgresql
+# No memory limit: one set too low would kill the database. Its appetite is
+# set instead (README.md, 記憶體). Keep equal to docker-compose.yml.
+Exec=postgres -c max_connections=40 -c shared_buffers=128MB
 # Over TCP: the server that runs during the first initialisation has no TCP port.
 HealthCmd=pg_isready -q -h 127.0.0.1
 HealthInterval=2s
