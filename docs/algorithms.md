@@ -603,6 +603,7 @@ profit        = revenue - cost
 | `BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET` | LINE 登入（LINE 的 channel ID 與 channel secret），規則同上 |
 | `BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET` | Google 登入，規則同上 |
 | `BUYGO_TRUSTED_PROXY` | `true` 時流量限制器從 `X-Forwarded-For` 取用戶端位址；其他值或沒設時用連線位址。正式環境不論有沒有經過 Cloudflare，都由 Caddy 把訪客的位址放進這個標頭（`deploy/site.conf`），API 仍然只有一層代理 |
+| `DB_MAX_OPEN_CONNS` | 這個 API 程序最多對資料庫開幾條連線，1 到 100 的整數；沒設是 20，其他值拒絕啟動。部署的 PostgreSQL 的 `max_connections` 是 40：每個 API 實例佔這個數字，另外留幾條給 `migrate`、備份與人工連線。只有 `cmd/server` 讀它；`cmd/migrate`、`cmd/seed`、`cmd/admin` 一次只用一條，直接用預設的 20 |
 | `BUYGO_DB_LOG_LEVEL` | `error`、`warn`、`info`；沒設時開發環境 `info`、其他 `warn` |
 | `BUYGO_S3_ENDPOINT` | 物件儲存的 S3 相容端點（本機是 compose 裡的替代儲存，正式是 R2；正式環境填 `http://storage:8333` 就是把圖片存在自己的主機，見 `deploy/README.md`〈自己存圖片〉） |
 | `BUYGO_S3_REGION` | 簽章用的區域；沒設時用 `auto`（R2 的值） |

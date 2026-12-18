@@ -2,9 +2,11 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -19,8 +21,67 @@ type Config struct {
 	Password string // #nosec G117 -- DB config field name, not a hardcoded credential.
 	DBName   string
 	SSLMode  string
+	// MaxOpenConns bounds the connections this process opens to PostgreSQL.
+	// The zero value means DefaultMaxOpenConns.
+	MaxOpenConns int
 	// LogLevel is the gorm log level. The zero value means Warn.
 	LogLevel logger.LogLevel
+}
+
+// The pool. Every request takes at most one connection (a transaction holds
+// one from its first statement to its commit, and the transactions here are
+// short: row locks, then a few statements), and nothing holds one between
+// requests (no LISTEN, no session locks, no background job), so 20 serve far
+// more requests per second than a 2 GB host can run. Without a bound one API
+// process could open as many connections as PostgreSQL allows, each with its
+// own working memory. The deployment sets PostgreSQL's max_connections to 40:
+// every API instance counts DB_MAX_OPEN_CONNS of them, and cmd/migrate, the
+// backup and a psql session need a few more.
+const (
+	// DefaultMaxOpenConns is the limit when DB_MAX_OPEN_CONNS is not set.
+	DefaultMaxOpenConns = 20
+	// MaxOpenConnsLimit is the largest DB_MAX_OPEN_CONNS accepted: PostgreSQL's
+	// own default max_connections.
+	MaxOpenConnsLimit = 100
+
+	// maxIdleConns connections are kept open between bursts, so a quiet site
+	// does not pay a new login and backend start per request.
+	maxIdleConns = 10
+	// connMaxLifetime recycles a connection now and then, so a backend that
+	// grew its caches does not live for ever and a PostgreSQL restart or
+	// failover is forgotten within the half hour at the latest.
+	connMaxLifetime = 30 * time.Minute
+	// connMaxIdleTime lets the idle ones go after a quiet spell.
+	connMaxIdleTime = 5 * time.Minute
+)
+
+// ParseMaxOpenConns reads DB_MAX_OPEN_CONNS (raw): empty means
+// DefaultMaxOpenConns, otherwise a whole number from 1 to MaxOpenConnsLimit.
+func ParseMaxOpenConns(raw string) (int, error) {
+	if raw == "" {
+		return DefaultMaxOpenConns, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > MaxOpenConnsLimit {
+		return 0, fmt.Errorf("invalid DB_MAX_OPEN_CONNS %q: want a whole number from 1 to %d", raw, MaxOpenConnsLimit)
+	}
+	return n, nil
+}
+
+// MaxOpenConnsFromEnv reads DB_MAX_OPEN_CONNS from the process environment.
+func MaxOpenConnsFromEnv() (int, error) {
+	return ParseMaxOpenConns(os.Getenv("DB_MAX_OPEN_CONNS"))
+}
+
+// setPool bounds the pool; maxOpen 0 means DefaultMaxOpenConns.
+func setPool(sqlDB *sql.DB, maxOpen int) {
+	if maxOpen <= 0 {
+		maxOpen = DefaultMaxOpenConns
+	}
+	sqlDB.SetMaxOpenConns(maxOpen)
+	sqlDB.SetMaxIdleConns(min(maxIdleConns, maxOpen))
+	sqlDB.SetConnMaxLifetime(connMaxLifetime)
+	sqlDB.SetConnMaxIdleTime(connMaxIdleTime)
 }
 
 // SlowQueryThreshold is how long a query may take before the warn level logs it.
@@ -89,6 +150,12 @@ func Connect(cfg Config) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, err
+	}
+	setPool(sqlDB, cfg.MaxOpenConns)
 
 	log.Println("Connected to PostgreSQL database")
 	return db, nil

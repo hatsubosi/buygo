@@ -119,6 +119,12 @@ func main() {
 	}
 	dbConfig.LogLevel = dbLogLevel
 
+	dbConfig.MaxOpenConns, err = db.MaxOpenConnsFromEnv()
+	if err != nil {
+		slog.Error("Invalid database pool configuration", "error", err)
+		os.Exit(1)
+	}
+
 	database, err := db.Connect(dbConfig)
 	if err != nil {
 		slog.Error("Failed to connect to database", "error", err)
