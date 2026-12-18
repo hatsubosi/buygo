@@ -637,7 +637,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 | `container` | `podman ps`：`buygo-db`、`buygo-api`、`buygo-web`（自己存圖片時加 `buygo-storage`）有沒有在跑、健康檢查 | 不在、不是 `Up`、`unhealthy` 或 `starting` |
 | `unit` | `systemctl --user` 的 `ActiveState` 與 `NRestarts`（`buygo-pod`、各容器的單元） | 不是 `active`，或重啟次數大於 0 |
 | `disk` | `/opt/buygo` 與 Podman 的 volume 所在的檔案系統用了幾 % | 80% 以上 |
-| `pictures stored` | 圖片桶裡有幾個物件、共多大（用 `backup.sh` 同一個 aws-cli 映像、圖片桶自己的 `BUYGO_S3_*` 設定列出，最多等 60 秒） | 5 GB 或 20,000 個物件以上；列不出來（沒網路、金鑰或桶不對、映像還沒拉過、超過 60 秒）時也是，行裡用幾個字說原因，不印任何密鑰或桶名 |
+| `pictures stored` | 圖片桶裡有幾個物件、共多大（用 `backup.sh` 同一個 aws-cli 映像、圖片桶自己的 `BUYGO_S3_*` 設定列出；滿 60 秒就停掉那個容器，再多花不到一兩秒收掉它，不會等到 aws-cli 自己放棄） | 5 GB 或 20,000 個物件以上；列不出來（沒網路、金鑰或桶不對、映像還沒拉過、超過 60 秒）時也是，行裡用幾個字說原因，不印任何密鑰或桶名 |
 | `site` | 用網站的網址（`BUYGO_SITE_ORIGIN`）打 `/api/health`（反向代理去掉 `/api`，到 API 的 `/health`，`site.conf`），要回 200 | 不是 200 |
 | `certificate` | Caddy 的憑證（在這台主機上連 8443，用網站的網域）還剩幾天 | 不到 14 天，或讀不到。網站網址不是 https 時沒有這一項 |
 

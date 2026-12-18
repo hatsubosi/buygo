@@ -304,7 +304,12 @@ AWS_CLI_IMAGE=docker.io/amazon/aws-cli:2.44.2
 # --summarize` on the image bucket (the object count and the total size; the
 # key names are never kept), asked of R2 or whatever S3 service BUYGO_S3_*
 # names; with own_storage, of the storage container in the pod. Gives up after
-# <seconds>. Exit status: 0, 64 when .env lacks the image bucket's settings,
+# <seconds> (measured: 10 s asked, 10 s taken, with nothing left running).
+# `timeout` sends SIGTERM to `podman run`, which passes it to the container's
+# process 1; the aws-cli as process 1 has no handler for it and the kernel
+# drops it, so without --init the listing ran on until the aws-cli gave up by
+# itself (181 s measured for a 60 s bound). --init makes process 1 a small
+# program that passes SIGTERM on, and the container is removed (--rm). Exit status: 0, 64 when .env lacks the image bucket's settings,
 # 124 when it ran out of time, 125 when podman could not run the image (it is
 # never pulled here: the first backup does that), else the aws-cli's.
 # The keys go in as -e NAME, so they are in no process list, and nothing the
@@ -320,7 +325,7 @@ list_images() (
   AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
   export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL AWS_DEFAULT_REGION
   if own_storage; then pod=(--pod buygo); fi
-  timeout "$1" podman run --rm --pull=never ${pod[@]+"${pod[@]}"} \
+  timeout "$1" podman run --rm --init --pull=never ${pod[@]+"${pod[@]}"} \
     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e AWS_ENDPOINT_URL \
     -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
     "$AWS_CLI_IMAGE" s3 ls "s3://$(setting BUYGO_S3_BUCKET)" --recursive --summarize </dev/null 2>/dev/null | tail -n 2

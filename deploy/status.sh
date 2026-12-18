@@ -19,9 +19,10 @@ set -euo pipefail
 
 # The pictures are never deleted (a replaced cover or product picture stays in
 # the bucket), so they only accumulate. R2's free allowance is 10 GB; at or past
-# either limit below, `pictures stored` is ATTENTION and the README's section
-# on clearing old pictures applies (README.md, 每週看一次). The listing is
-# bounded: it is one request per 1000 objects, seconds at most.
+# either limit below, `pictures stored` is ATTENTION; the README (每週看一次)
+# says what to do, and that nothing yet clears old pictures. The listing is
+# one request per 1000 objects, seconds at most, and list_images stops it
+# after IMAGES_LIST_SECONDS whatever it is doing.
 IMAGES_MAX_BYTES="${BUYGO_STATUS_IMAGES_MAX_BYTES:-5000000000}"
 IMAGES_MAX_OBJECTS="${BUYGO_STATUS_IMAGES_MAX_OBJECTS:-20000}"
 IMAGES_LIST_SECONDS=60

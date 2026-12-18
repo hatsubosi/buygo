@@ -219,11 +219,30 @@ check "pictures: only one of the two numbers" "ATTENTION  pictures stored: not c
 check "pictures: a number that is not a number" "ATTENTION  pictures stored: not counted (the answer could not be read)" "$(judge_images 0 "$(listing 5x 10)" $GB5 20000 60)"
 check "pictures: the command failed" "ATTENTION  pictures stored: not counted (the listing failed, exit 255: key, bucket or network)" "$(judge_images 255 "$(listing 1 1)" $GB5 20000 60)"
 check "pictures: out of time" "ATTENTION  pictures stored: not counted (no answer within 60 s)" "$(judge_images 124 '' $GB5 20000 60)"
+# Other statuses a stopped or broken run can give are the general reason, not "no answer".
+check "pictures: killed (137)" "ATTENTION  pictures stored: not counted (the listing failed, exit 137: key, bucket or network)" "$(judge_images 137 '' $GB5 20000 60)"
 check "pictures: podman could not run the image" "ATTENTION  pictures stored: not counted (podman could not run the aws-cli image; the first backup pulls it)" "$(judge_images 125 '' $GB5 20000 60)"
 check "pictures: settings missing" "ATTENTION  pictures stored: not counted (the image bucket's settings are not all in .env)" "$(judge_images 64 '' $GB5 20000 60)"
 check "size_text 999 B" "999 B" "$(size_text 999)"
 check "size_text 1000 B" "1.0 KB" "$(size_text 1000)"
 check "size_text 999999999" "999.9 MB" "$(size_text 999999999)"
+# What list_images asks podman for, with a stand-in podman that records its
+# arguments: --init (without it the aws-cli, as process 1, ignores the SIGTERM
+# that timeout sends, and the listing outlives its time: 181 s for 60 s,
+# 2026-12-18), the keys by name only, the image never pulled.
+stub="$work/stub"
+mkdir -p "$stub/bin"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" >"%s/args"\nprintf "Total Objects: 2\\n   Total Size: 30\\n"\n' "$stub" >"$stub/bin/podman"
+chmod +x "$stub/bin/podman"
+printf 'BUYGO_S3_BUCKET=pics\nBUYGO_S3_ACCESS_KEY_ID=KEYID-SENTINEL\nBUYGO_S3_SECRET_ACCESS_KEY=SECRET-SENTINEL\nBUYGO_S3_ENDPOINT=http://s3.invalid\n' >"$stub/.env"
+# (a stand-in timeout too: macOS has none)
+got="$(cd "$stub" && PATH="$stub/bin:$PATH" && timeout() { shift; "$@"; } && list_images 5)"
+check "list_images: the stand-in's answer comes through" "Total Objects: 2
+   Total Size: 30" "$got"
+check "list_images: podman gets --init" "1" "$(grep -cx -e '--init' "$stub/args")"
+check "list_images: the image is never pulled" "1" "$(grep -cx -e '--pull=never' "$stub/args")"
+check "list_images: no key in the arguments" "0" "$(grep -c 'SENTINEL' "$stub/args")"
+check "list_images: the keys go in by name" "1" "$(grep -cx 'AWS_SECRET_ACCESS_KEY' "$stub/args")"
 check "list_images without settings" "64" "$(list_images 1 >/dev/null 2>&1; echo $?)"
 
 # The time of a log line.
