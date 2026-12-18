@@ -96,7 +96,7 @@ let nextStepperId = 0;
       background: transparent;
       color: var(--text);
       font: inherit;
-      font-size: 15px;
+      font-size: var(--input-font-size);
       font-weight: 700;
       text-align: center;
       outline: none;

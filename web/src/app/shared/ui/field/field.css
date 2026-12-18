@@ -41,7 +41,7 @@
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--input-font-size);
   outline: none;
 }
 

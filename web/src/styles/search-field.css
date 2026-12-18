@@ -32,6 +32,7 @@
   .ui-search input {
     flex: 1;
     width: auto;
+    font-size: var(--input-font-size);
   }
 }
 .ui-search:focus-within {

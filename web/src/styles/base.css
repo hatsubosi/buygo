@@ -119,6 +119,15 @@ textarea {
   font-family: inherit;
 }
 
+/* Phones: fields without their own size get 16px, so iOS does not zoom the page on focus. */
+@media (max-width: 767px) {
+  input:where(:not([type='checkbox'], [type='radio'])),
+  select,
+  textarea {
+    font-size: var(--input-font-size);
+  }
+}
+
 input:where(:focus),
 select:where(:focus),
 textarea:where(:focus) {
