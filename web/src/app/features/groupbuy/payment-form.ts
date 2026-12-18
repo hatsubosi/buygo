@@ -7,6 +7,7 @@ import {
   type PaymentSummary,
 } from '../../core/api/gen/buygo/v1/common_pb';
 import type { MyPayment } from '../../core/groupbuy/groupbuy.service';
+import { MAX_AMOUNT, parseAmount } from '../../shared/utils/amount';
 import { fromInput, toInput } from '../../shared/utils/local-time';
 import { paymentProgress } from './payment-progress';
 
@@ -90,9 +91,10 @@ export function paymentErrors(
   if (d.method === PaymentMethod.TRANSFER && !/^\d{5}$/.test(d.accountLast5.trim())) {
     out.accountLast5 = d.accountLast5.trim() ? '後五碼是五個數字' : '請填寫後五碼';
   }
-  const amount = d.amount.trim().replace(/,/g, '');
-  if (!amount) out.amount = '請填寫金額';
-  else if (!/^\d+$/.test(amount) || BigInt(amount) === 0n) out.amount = '金額要是大於 0 的整數';
+  const amount = parseAmount(d.amount);
+  if (!d.amount.trim()) out.amount = '請填寫金額';
+  else if (amount === null || amount === 0n) out.amount = '金額要是大於 0 的整數';
+  else if (amount > MAX_AMOUNT) out.amount = '金額太大了';
   const at = fromInput(d.paidAt, undefined, stored);
   if (!at) out.paidAt = '請填寫付款時間';
   else if (at.getTime() > now.getTime()) out.paidAt = '付款時間不能晚於現在';
@@ -103,10 +105,12 @@ export function paymentErrors(
 export function toMyPayment(d: PaymentDraft, stored?: Date): MyPayment {
   const paidAt = fromInput(d.paidAt, undefined, stored);
   if (!paidAt) throw new Error('toMyPayment: the payment time is not valid');
+  const amount = parseAmount(d.amount);
+  if (amount === null) throw new Error('toMyPayment: the amount is not valid');
   return {
     method: d.method,
     accountLast5: d.method === PaymentMethod.TRANSFER ? d.accountLast5.trim() : undefined,
-    amount: BigInt(d.amount.trim().replace(/,/g, '')),
+    amount,
     paidAt,
   };
 }

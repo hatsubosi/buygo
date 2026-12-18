@@ -76,6 +76,32 @@ describe('costs view', () => {
     expect(costErrors({ ...ok, name: 'x'.repeat(101) }).name).toBe('名稱最多 100 個字');
   });
 
+  it('reads a typed cost amount the way every amount field does', () => {
+    const ok = {
+      kind: CostKind.CUSTOMS,
+      name: '關稅',
+      amount: '１，９５０．５',
+      currency: 'TWD',
+      shared: true,
+      split: SplitMethod.BY_AMOUNT,
+    };
+    // Full-width digits, comma and full stop reach the request as 1950.5.
+    expect(costErrors(ok)).toEqual({});
+    expect(costInput(ok).amount).toBe('1950.5');
+    // A misplaced comma is refused, not dropped.
+    for (const amount of ['1,,950', ',5', '5,']) {
+      expect(costErrors({ ...ok, amount }).amount, amount).toBe('金額要是數字');
+    }
+    // A negative amount is said to be negative, not to have too many decimals.
+    expect(costErrors({ ...ok, amount: '-5' }).amount).toBe('金額要大於 0');
+    expect(costErrors({ ...ok, amount: '－５' }).amount).toBe('金額要大於 0');
+    expect(costErrors({ ...ok, amount: '1e3' }).amount).toBe('金額要是數字');
+    expect(costErrors({ ...ok, amount: '12abc' }).amount).toBe('金額要是數字');
+    expect(costErrors({ ...ok, amount: '1.234' }).amount).toBe('金額最多兩位小數');
+    expect(costErrors({ ...ok, amount: '12345678901' }).amount).toBe('金額的整數最多十位');
+    expect(costErrors({ ...ok, amount: '9,999,999,999.99' })).toEqual({});
+  });
+
   it('defaults an unset split method to 按商品金額比例 when editing', () => {
     expect(costDraft(create(CostSchema, { splitMethod: SplitMethod.UNSPECIFIED })).split).toBe(
       SplitMethod.BY_AMOUNT,

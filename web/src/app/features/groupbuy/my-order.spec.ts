@@ -373,6 +373,31 @@ describe('payment form', () => {
     expect(paymentErrors(ok, [PaymentMethod.CASH], now).method).toBe('請選擇付款方式');
   });
 
+  it('reads a typed payment amount the way every amount field does', () => {
+    const ok = {
+      method: PaymentMethod.CASH,
+      accountLast5: '',
+      amount: '１，０８５',
+      paidAt: '2026-11-15T20:10',
+    };
+    const all = [PaymentMethod.TRANSFER, PaymentMethod.CASH];
+    // Full-width digits and comma reach the request as 1085.
+    expect(paymentErrors(ok, all, now)).toEqual({});
+    expect(toMyPayment(ok).amount).toBe(1085n);
+    // A misplaced comma is refused, not dropped.
+    for (const amount of ['1,,085', ',85', '85,']) {
+      expect(paymentErrors({ ...ok, amount }, all, now).amount, amount).toBe(
+        '金額要是大於 0 的整數',
+      );
+    }
+    // The server refuses beyond 1,000,000,000.
+    expect(paymentErrors({ ...ok, amount: '1,000,000,000' }, all, now)).toEqual({});
+    expect(paymentErrors({ ...ok, amount: '1,000,000,001' }, all, now).amount).toBe('金額太大了');
+    expect(paymentErrors({ ...ok, amount: '-5' }, all, now).amount).toBe('金額要是大於 0 的整數');
+    expect(paymentErrors({ ...ok, amount: '1e3' }, all, now).amount).toBe('金額要是大於 0 的整數');
+    expect(paymentErrors({ ...ok, amount: '  ' }, all, now).amount).toBe('請填寫金額');
+  });
+
   it('sends whole dollars without a float, and no digits for cash', () => {
     const d = {
       method: PaymentMethod.CASH,

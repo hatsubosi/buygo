@@ -385,6 +385,28 @@ describe('AdjustOrderPageComponent', () => {
     expect(manager.updateOrderAdjustment).toHaveBeenCalledWith('a1', '包材', 30n);
   });
 
+  it('reads a full-width adjustment amount, and refuses a misplaced comma', async () => {
+    const { el, manager, settle } = await setup();
+    type(el, '[data-testid="adj-label"]', '老客戶折讓');
+    type(el, '[data-testid="adj-amount"]', '－１，０００');
+    await settle();
+    button(el, '新增').click();
+    await settle();
+    expect(manager.addOrderAdjustment).toHaveBeenCalledWith({
+      orderId: 'o1',
+      label: '老客戶折讓',
+      amount: -1000n,
+    });
+    manager.addOrderAdjustment.mockClear();
+    type(el, '[data-testid="adj-label"]', '老客戶折讓');
+    type(el, '[data-testid="adj-amount"]', '1,,0');
+    await settle();
+    button(el, '新增').click();
+    await settle();
+    expect(text(el.querySelector('.adj-form'))).toContain('金額要是整數，折讓填負數');
+    expect(manager.addOrderAdjustment).not.toHaveBeenCalled();
+  });
+
   it('refuses an adjustment of 0', async () => {
     const { el, manager, settle } = await setup();
     type(el, '[data-testid="adj-label"]', '包材');

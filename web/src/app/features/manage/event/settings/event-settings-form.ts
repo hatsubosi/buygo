@@ -18,6 +18,7 @@ import {
   type EventSettings,
   EventSettingsSchema,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
+import { parseAmount } from '../../../../shared/utils/amount';
 import { defaultTimeZone, fromInput, toInput } from '../../../../shared/utils/local-time';
 import { fieldError } from '../../group-buy/settings/settings-form';
 import {
@@ -40,7 +41,6 @@ export const EVENT_LIMITS = {
 
 /** money.MaxAmount: no price above 1,000,000,000. */
 const MAX_AMOUNT = 1_000_000_000;
-const WHOLE = /^\d+$/;
 
 function text(max: number, required = false) {
   return new FormControl('', {
@@ -57,12 +57,18 @@ function notBlank(c: AbstractControl): ValidationErrors | null {
     : null;
 }
 
+/** What was typed in a count or an amount, read like every amount field: null when not whole. */
+function typedWhole(v: unknown): number | null {
+  const n = parseAmount(String(v ?? ''));
+  return n === null || n > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(n);
+}
+
 /** A whole number from `min` up (empty passes: required speaks for that). */
 function whole(min: number, max = MAX_AMOUNT, key = 'whole') {
   return (c: AbstractControl): ValidationErrors | null => {
-    const v = String(c.value ?? '').trim();
-    if (v === '') return null;
-    return WHOLE.test(v) && Number(v) >= min && Number(v) <= max ? null : { [key]: min };
+    if (String(c.value ?? '').trim() === '') return null;
+    const n = typedWhole(c.value);
+    return n !== null && n >= min && n <= max ? null : { [key]: min };
   };
 }
 
@@ -109,19 +115,19 @@ export function revalidateTimes(form: EventForm): void {
 
 /** EV-03: a cap may not drop below the seats already taken. */
 function capCoversRegistered(g: AbstractControl): ValidationErrors | null {
-  const max = String(g.get('max')?.value ?? '').trim();
+  const max = typedWhole(g.get('max')?.value);
   const registered = Number(g.get('registered')?.value ?? 0);
-  return max !== '' && WHOLE.test(max) && Number(max) < registered
-    ? { capBelowRegistered: registered }
-    : null;
+  return max !== null && max < registered ? { capBelowRegistered: registered } : null;
 }
 
 /** One discount per number of items. */
 function distinctLevels(a: AbstractControl): ValidationErrors | null {
   const seen = new Set<string>();
   for (const g of (a as FormArray).controls) {
-    const n = String(g.get('minItems')?.value ?? '').trim();
-    if (n === '') continue;
+    const typed = String(g.get('minItems')?.value ?? '').trim();
+    if (typed === '') continue;
+    // 2 and １，０ read alike: compare what was read, not the text, when it can be read.
+    const n = String(typedWhole(typed) ?? typed);
     if (seen.has(n)) return { sameLevel: true };
     seen.add(n);
   }
@@ -266,7 +272,9 @@ export function fillEventForm(
 
 /** The level a new discount row starts at: one above the highest so far. */
 export function nextLevel(form: EventForm): number {
-  const levels = form.controls.discounts.controls.map((g) => Number(g.controls.minItems.value));
+  const levels = form.controls.discounts.controls.map(
+    (g) => typedWhole(g.controls.minItems.value) ?? NaN,
+  );
   return Math.max(1, ...levels.filter((n) => Number.isFinite(n))) + 1;
 }
 
@@ -276,8 +284,14 @@ function stamp(v: string, zone?: string, stored?: Timestamp): Timestamp | undefi
   return d ? timestampFromDate(d) : undefined;
 }
 
+/** The form is valid before it is read (the page checks), so a field that cannot be read is a bug. */
+function readOrThrow<T>(value: T | null): T {
+  if (value === null) throw new Error('toEventInput: a number field cannot be read');
+  return value;
+}
+
 function optionalCount(v: string): number | undefined {
-  return v.trim() === '' ? undefined : Number(v);
+  return v.trim() === '' ? undefined : readOrThrow(typedWhole(v));
 }
 
 /** The event as the server has it, for the times the form must not re-read from text. */
@@ -321,7 +335,7 @@ export function toEventInput(
       create(EventItemInputSchema, {
         id: it.id,
         name: it.name.trim(),
-        price: BigInt(it.price.trim()),
+        price: readOrThrow(parseAmount(it.price)),
         allowMultiple: it.allowMultiple,
         maxParticipants: optionalCount(it.max),
         minParticipants: optionalCount(it.min),
@@ -331,8 +345,8 @@ export function toEventInput(
     ),
     discounts: v.discounts.map((d) =>
       create(EventDiscountSchema, {
-        minDistinctItems: Number(d.minItems),
-        discountAmount: BigInt(d.amount.trim()),
+        minDistinctItems: readOrThrow(typedWhole(d.minItems)),
+        discountAmount: readOrThrow(parseAmount(d.amount)),
       }),
     ),
   };

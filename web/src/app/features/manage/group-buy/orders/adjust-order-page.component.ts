@@ -40,6 +40,7 @@ import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
 import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { parseAmount } from '../../../../shared/utils/amount';
 import { loadErrorReason, rpcErrorText } from '../../../../shared/utils/rpc-error';
 import {
   CONTACT_PLATFORMS,
@@ -516,7 +517,8 @@ export class AdjustOrderPageComponent implements OnInit {
     this.adjustmentTried.set(true);
     if (Object.keys(this.adjustmentErrs()).length > 0) return;
     const label = this.adjustmentForm.getRawValue().label.trim();
-    const amount = BigInt(this.adjustmentForm.getRawValue().amount.trim().replace(/,/g, ''));
+    const amount = parseAmount(this.adjustmentForm.getRawValue().amount, { allowNegative: true });
+    if (amount === null) return;
     const editing = this.editing();
     this.adjustmentError.set('');
     this.adjustmentSaving.set(true);

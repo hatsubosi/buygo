@@ -136,6 +136,29 @@ describe('event settings form', () => {
     expect(eventFieldError(min.controls.price, '價格')).toBe('請填 0 以上的整數');
   });
 
+  it('reads typed numbers like every amount field: 1,000 is 1000, full-width too', () => {
+    const { ev, items } = stored();
+    const form = eventForm();
+    fillEventForm(form, ev, items, []);
+    const row = form.controls.items.at(0);
+    row.patchValue({ price: '1,000', max: '１，０００', min: '１０' });
+    const discount = discountGroup();
+    discount.patchValue({ minItems: '２', amount: '1,500' });
+    form.controls.discounts.push(discount);
+    expect(form.controls.items.at(0).valid).toBe(true);
+    expect(form.controls.discounts.valid).toBe(true);
+    const out = toEventInput(form);
+    expect(out.items[0].price).toBe(1000n);
+    expect(out.items[0].maxParticipants).toBe(1000);
+    expect(out.items[0].minParticipants).toBe(10);
+    expect(out.discounts.map((d) => [d.minDistinctItems, d.discountAmount])).toEqual([[2, 1500n]]);
+    // A misplaced comma is refused, not dropped.
+    for (const price of ['1,,000', ',5', '5,']) {
+      row.controls.price.setValue(price);
+      expect(row.controls.price.invalid, price).toBe(true);
+    }
+  });
+
   it('keeps a cap at or above the seats taken (EV-03)', () => {
     const { items } = stored();
     const g = itemGroup(items[0]);

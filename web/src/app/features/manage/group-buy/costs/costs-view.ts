@@ -10,6 +10,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatPrice, groupDigits } from '../../../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
+import { parseAmount } from '../../../../shared/utils/amount';
 import { PICKUP_LABELS } from '../../../groupbuy/checkout';
 
 /**
@@ -99,8 +100,9 @@ export function shippingNote(options: readonly PickupOption[]): string {
     .join('、');
 }
 
-/** Up to 10 digits and 2 decimals, greater than 0 (money.ParsePrice). */
-const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
+/** Up to 10 integer digits and 2 decimals, greater than 0 (money.ParsePrice). */
+const AMOUNT_INTEGER_DIGITS = 10;
+const AMOUNT_DECIMALS = 2;
 /** Up to 6 digits and 6 decimals, greater than 0 (money.ParseRate). */
 const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
 /** The longest cost name (the table's CHECK). */
@@ -124,11 +126,21 @@ export function costErrors(d: CostDraft): Partial<Record<CostField, string>> {
   const name = d.name.trim();
   if (!name) out.name = '請填費用名稱';
   else if ([...name].length > MAX_COST_NAME) out.name = `名稱最多 ${MAX_COST_NAME} 個字`;
-  const amount = d.amount.trim().replace(/,/g, '');
-  if (!amount) out.amount = '請填金額';
-  else if (!AMOUNT_PATTERN.test(amount)) out.amount = '金額最多兩位小數';
-  else if (Number(amount) <= 0) out.amount = '金額要大於 0';
+  // A sign is read so that a negative amount is told to be above 0, not to have too many decimals.
+  const amount = parseAmount(d.amount, { maxDecimals: AMOUNT_DECIMALS, allowNegative: true });
+  if (!d.amount.trim()) out.amount = '請填金額';
+  else if (amount === null) {
+    out.amount =
+      parseAmount(d.amount, { maxDecimals: 99, allowNegative: true }) === null
+        ? '金額要是數字'
+        : '金額最多兩位小數';
+  } else if (amount.startsWith('-') || !/[1-9]/.test(amount)) out.amount = '金額要大於 0';
+  else if (amount.split('.')[0].length > AMOUNT_INTEGER_DIGITS) out.amount = '金額的整數最多十位';
   return out;
+}
+
+function invalidAmount(): never {
+  throw new Error('costInput: the amount is not valid');
 }
 
 /** The CostInput to send; call only when costErrors is empty. */
@@ -136,7 +148,7 @@ export function costInput(d: CostDraft) {
   return {
     kind: d.kind,
     name: d.name.trim(),
-    amount: d.amount.trim().replace(/,/g, ''),
+    amount: parseAmount(d.amount, { maxDecimals: AMOUNT_DECIMALS }) ?? invalidAmount(),
     currency: d.currency,
     shared: d.shared,
     splitMethod: d.split,

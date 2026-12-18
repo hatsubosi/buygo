@@ -26,6 +26,7 @@ import {
   optionOf,
   PICKUP_LABELS,
 } from '../../../groupbuy/checkout';
+import { MAX_AMOUNT, parseAmount } from '../../../../shared/utils/amount';
 import { formatDateTime } from '../../../../shared/utils/local-time';
 import {
   amountRows,
@@ -328,8 +329,6 @@ export function itemPriceLines(item: OrderItem): { unit: string; subtotal: strin
 
 /** The longest adjustment label (schema: 1–100). */
 export const MAX_LABEL = 100;
-/** The largest money amount, either sign. */
-export const MAX_AMOUNT = 1_000_000_000n;
 
 /** What is wrong with an adjustment; empty when it can be sent. Negative amounts are discounts. */
 export function adjustmentErrors(
@@ -340,10 +339,10 @@ export function adjustmentErrors(
   const l = label.trim();
   if (!l) out.label = '請填寫說明';
   else if ([...l].length > MAX_LABEL) out.label = `說明最多 ${MAX_LABEL} 個字`;
-  const a = amount.trim().replace(/,/g, '');
-  if (!a) out.amount = '請填寫金額';
-  else if (!/^-?\d+$/.test(a)) out.amount = '金額要是整數，折讓填負數';
-  else if (BigInt(a) === 0n) out.amount = '金額不能是 0';
-  else if ((BigInt(a) < 0n ? -BigInt(a) : BigInt(a)) > MAX_AMOUNT) out.amount = '金額太大了';
+  const a = parseAmount(amount, { allowNegative: true });
+  if (!amount.trim()) out.amount = '請填寫金額';
+  else if (a === null) out.amount = '金額要是整數，折讓填負數';
+  else if (a === 0n) out.amount = '金額不能是 0';
+  else if ((a < 0n ? -a : a) > MAX_AMOUNT) out.amount = '金額太大了';
   return out;
 }
