@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -18,6 +19,11 @@ func mapError(err error) error {
 		return nil
 	}
 	cerr := mapCode(err)
+	if cerr.Code() == connect.CodeInternal && isDatabaseConflict(err) {
+		slog.Warn("database conflict answered as retryable", "error", err)
+		err = domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
+		cerr = mapCode(err)
+	}
 	if detail, ok := domainerr.DetailOf(err); ok {
 		if d, derr := connect.NewErrorDetail(&v1.ErrorDetail{
 			Reason:      detail.Reason,
@@ -29,6 +35,25 @@ func mapError(err error) error {
 		}
 	}
 	return cerr
+}
+
+// isDatabaseConflict reports whether err is, or wraps, the database's own
+// deadlock (40P01) or serialization failure (40001). It asks for the SQLSTATE
+// through a method (pgconn.PgError has it) so that the handler does not
+// import the driver. This is the one place that turns these into the
+// retryable Aborted (A-17): a repository that forgets its own mapping is
+// covered. Foreign key and unique violations are not mapped here; the
+// repositories that expect them handle them.
+func isDatabaseConflict(err error) bool {
+	var s interface{ SQLState() string }
+	if !errors.As(err, &s) {
+		return false
+	}
+	switch s.SQLState() {
+	case "40P01", "40001":
+		return true
+	}
+	return false
 }
 
 func mapCode(err error) *connect.Error {

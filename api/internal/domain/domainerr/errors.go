@@ -55,6 +55,10 @@ var (
 	ErrUnavailable = errors.New("unavailable")
 )
 
+// ConflictMessage is what the user reads when the database reports a deadlock
+// or serialization failure (A-17), with ErrAborted and ReasonConflict.
+const ConflictMessage = "資料剛被別人改過，請重新整理後再試一次"
+
 // UnexpectedMessage is the only text a client gets for an error nobody
 // planned for (A-17).
 const UnexpectedMessage = "系統發生錯誤，請稍後再試"

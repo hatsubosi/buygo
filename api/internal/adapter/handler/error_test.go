@@ -10,6 +10,7 @@ import (
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -155,4 +156,51 @@ func TestMapError_MappedErrorsKeepTheirMessage(t *testing.T) {
 	require.True(t, errors.As(mapError(err), &ce))
 	assert.Equal(t, connect.CodeFailedPrecondition, ce.Code())
 	assert.Equal(t, err.Error(), ce.Message())
+}
+
+// A-17: a deadlock or serialization failure the database reports is a
+// conflict the caller can retry, whichever repository call it came from and
+// however many layers wrapped it. Other database errors are not mapped here.
+func TestMapError_DatabaseConflictIsRetryable(t *testing.T) {
+	reasonOf := func(t *testing.T, err error) string {
+		t.Helper()
+		var ce *connect.Error
+		require.ErrorAs(t, err, &ce)
+		if len(ce.Details()) == 0 {
+			return ""
+		}
+		val, verr := ce.Details()[0].Value()
+		require.NoError(t, verr)
+		return val.(*v1.ErrorDetail).Reason
+	}
+	for _, code := range []string{"40P01", "40001"} {
+		pgErr := &pgconn.PgError{Code: code, Message: "deadlock detected"}
+		for name, err := range map[string]error{
+			"bare":        pgErr,
+			"wrapped":     fmt.Errorf("revoke: %w", pgErr),
+			"wrapped two": fmt.Errorf("service: %w", fmt.Errorf("repository: %w", pgErr)),
+		} {
+			t.Run(code+" "+name, func(t *testing.T) {
+				got := mapError(err)
+				assert.Equal(t, connect.CodeAborted, connect.CodeOf(got))
+				assert.Equal(t, "CONFLICT", reasonOf(t, got))
+				assert.Contains(t, got.Error(), domainerr.ConflictMessage)
+				assert.NotContains(t, got.Error(), "deadlock", "the driver's text stays out of the answer")
+			})
+		}
+	}
+	for _, code := range []string{"23503", "23505", "57014"} {
+		t.Run("not mapped "+code, func(t *testing.T) {
+			got := mapError(fmt.Errorf("write: %w", &pgconn.PgError{Code: code}))
+			assert.Equal(t, connect.CodeInternal, connect.CodeOf(got))
+			assert.Empty(t, reasonOf(t, got))
+		})
+	}
+	t.Run("not a database error", func(t *testing.T) {
+		assert.Equal(t, connect.CodeInternal, connect.CodeOf(mapError(errors.New("40P01"))))
+	})
+	t.Run("an error with its own meaning keeps it", func(t *testing.T) {
+		got := mapError(fmt.Errorf("%w: %w", service.ErrNotFound, &pgconn.PgError{Code: "40P01"}))
+		assert.Equal(t, connect.CodeNotFound, connect.CodeOf(got))
+	})
 }

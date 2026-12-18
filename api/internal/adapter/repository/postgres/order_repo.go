@@ -512,7 +512,7 @@ func writeOrder(tx *gorm.DB, orderID string, w *groupbuy.OrderWrite) error {
 }
 
 func conflict() error {
-	return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, "資料剛被別人改過，請重新整理後再試一次")
+	return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
 }
 
 type orderTx struct{ tx *gorm.DB }
@@ -548,7 +548,7 @@ func txError(err error) error {
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
 		case pgDeadlockDetected, pgSerializationFailure:
-			return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, "資料剛被別人改過，請重新整理後再試一次")
+			return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
 		case pgForeignKeyViolation:
 			return fmt.Errorf("%w: 相關的資料已被刪除", domainerr.ErrFailedPrecondition)
 		}
