@@ -24,6 +24,7 @@ jobs:
           for script in *.sh rehearsal/*.sh; do
             bash -n "$script" || exit 1
           done
+          python3 -m py_compile cloudflare-ips-check.py
 
       # -x follows `. ./lib.sh`.
       - name: Run shellcheck
@@ -37,3 +38,8 @@ jobs:
       # installs: a mistake here opens the host to whoever holds the key.
       - name: Test what ci-entry.sh accepts
         run: bash test-ci-entry.sh
+
+      # Which lists of Cloudflare's addresses the host's weekly job accepts: a
+      # mistake here lets anyone past the firewall, or names the wrong visitor.
+      - name: Test which lists of Cloudflare's addresses are accepted
+        run: bash test-cloudflare-ips.sh

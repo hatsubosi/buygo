@@ -12,6 +12,9 @@
 #
 # Afterwards https://buygo.localhost answers on this machine (ports 80 and 443
 # must be free), through the stand-in for Cloudflare or straight from the host.
+# In cloudflare mode the stand-in also serves the lists of addresses that the
+# host's weekly job fetches (cloudflare-ips-update.sh), from /srv/source in
+# its container.
 set -euo pipefail
 MODE="${1:-}"
 STORAGE="${2:-r2}"
@@ -27,7 +30,9 @@ case "$MODE" in
 esac
 cd "$(dirname "$0")/../.."
 P=buygo-rehearsal
-NET=172.30.76
+# A documentation range: the host's job refuses a list with a private range,
+# and the stand-in for Cloudflare has an address in it.
+NET=198.51.100
 TAG="$(git rev-parse HEAD)"
 PUSH=localhost:5055/hatsubosi
 
@@ -59,7 +64,8 @@ docker run -d --name "$P-host" --hostname buygo-host --privileged --cgroupns=pri
   ${ports[@]+"${ports[@]}"} \
   -v "$P-home:/home" -v "$P-log:/var/log" almalinux/10-init >/dev/null
 if [ "$MODE" = cloudflare ]; then
-  docker run -d --name "$P-cloudflare" --network "$P" --ip "$NET.30" -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
+  docker run -d --name "$P-cloudflare" --network "$P" --ip "$NET.30" --network-alias cloudflare-ips.internal \
+    -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 \
     -v "$PWD/deploy/rehearsal/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11-alpine >/dev/null
 fi
 
@@ -93,10 +99,34 @@ host ssh-keygen -q -t ed25519 -N '' -f /root/deploy-key
 host install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 host bash -c "sed 's|^|restrict,command=\"/opt/buygo/deploy/ci-entry.sh\" |' /root/deploy-key.pub >/root/authorized_keys"
 host install -m 600 -o deploy -g deploy /root/authorized_keys /home/deploy/.ssh/authorized_keys
-host mkdir /root/firewall
-host tee /root/firewall/cloudflare-ips.txt <"$stage/cloudflare-ips.txt" >/dev/null
-host tee /root/firewall/firewall.sh <deploy/firewall.sh >/dev/null
-host bash /root/firewall/firewall.sh "$MODE" >/dev/null
+# root's scripts and the host's list of Cloudflare's addresses; the firewall;
+# the weekly job that keeps the list current.
+host install -d -m 755 /usr/local/lib/buygo /etc/buygo
+for file in firewall.sh cloudflare-ips-update.sh cloudflare-ips-check.py; do
+  host tee "/root/$file" <"deploy/$file" >/dev/null
+  host install -m 755 -o root -g root "/root/$file" /usr/local/lib/buygo/
+done
+host tee /root/cloudflare-ips.txt <"$stage/cloudflare-ips.txt" >/dev/null
+host install -m 644 -o root -g root /root/cloudflare-ips.txt /etc/buygo/
+host /usr/local/lib/buygo/firewall.sh "$MODE" >/dev/null
+for file in buygo-cloudflare-ips.service buygo-cloudflare-ips.timer; do
+  host tee "/root/$file" <"deploy/systemd/$file" >/dev/null
+  host install -m 644 -o root -g root "/root/$file" /etc/systemd/system/
+done
+host systemctl daemon-reload
+host systemctl -q enable --now buygo-cloudflare-ips.timer
+if [ "$MODE" = cloudflare ]; then
+  # The job fetches from the stand-in, which serves the same list as the
+  # host's, and checks its certificate against the stand-in's own authority.
+  deploy/rehearsal/source.sh "$stage/cloudflare-ips.txt"
+  docker exec "$P-cloudflare" sh -c 'for _ in $(seq 1 30); do [ -s /data/caddy/pki/authorities/local/root.crt ] && break; sleep 1; done
+    cat /data/caddy/pki/authorities/local/root.crt' | host tee /root/source.crt >/dev/null
+  host install -m 644 -o root -g root /root/source.crt /etc/buygo/cloudflare-ips-source.crt
+  printf '%s\n' V4=https://cloudflare-ips.internal/ips-v4 V6=https://cloudflare-ips.internal/ips-v6 \
+    API=https://cloudflare-ips.internal/client/v4/ips CACERT=/etc/buygo/cloudflare-ips-source.crt |
+    host tee /root/source >/dev/null
+  host install -m 644 -o root -g root /root/source /etc/buygo/cloudflare-ips-source
+fi
 # The registry here speaks plain HTTP.
 printf '[[registry]]\nlocation = "registry.internal:5000"\ninsecure = true\n' |
   host tee /etc/containers/registries.conf.d/rehearsal.conf >/dev/null
@@ -143,3 +173,13 @@ host update-ca-trust
 
 # As deploy.yml does it.
 host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "deploy $TAG"
+
+# The checklist's confirmation of the weekly job: unchanged (skipped in direct
+# mode).
+host systemctl start buygo-cloudflare-ips.service || true
+line="$(host journalctl -t buygo-cloudflare-ips -n 1 -o cat --no-pager)"
+echo "buygo-cloudflare-ips: $line"
+case "$line" in
+  unchanged* | skipped*) ;;
+  *) exit 1 ;;
+esac

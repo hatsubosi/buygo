@@ -10,10 +10,12 @@
 | `deploy.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原資料庫、還原圖片 |
 | `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
-| `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 的位址清單 |
+| `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
+| `cloudflare-ips-update.sh`、`cloudflare-ips-check.py`、`systemd/` | 主機每週以 root 更新 Cloudflare 的位址清單，見〈[Cloudflare 的位址](#cloudflare-的位址)〉 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
+| `test-cloudflare-ips.sh` | 測試每週的工作接受哪些 Cloudflare 位址清單（不需要主機與網路，要 `python3`）：`bash deploy/test-cloudflare-ips.sh`。CI 同樣會跑 |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
 瀏覽器開的網站只有一個來源 `http://localhost:8000`：
@@ -122,9 +124,8 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   開了 linger，所以沒有人登入、主機重開之後也會自己跑起來；容器掛掉會自動重啟。
 - **所有容器在同一個 pod**，共用網路，互相用 `127.0.0.1` 連。不能改成各自一個容器加自訂網路：不用 root 的 Podman 在自訂網路上
   會把連線來源換成它自己的位址，Caddy 就認不出連線是不是來自 Cloudflare（2026-12-17 在 Podman 6.1 上實測），流量限制也會把所有人算成同一個。
-- **建議經過 Cloudflare 的代理，這時只有它連得進來**：防火牆的 80 與 443 只接受 `cloudflare-ips.txt` 裡的位址。Caddy 也只相信這些位址說的訪客位址
-  （`CF-Connecting-IP`），再把它交給 API 的流量限制器。清單由 GitHub Actions 的 `Cloudflare addresses` 每週比對；變紅時更新這個檔、重新部署，
-  並把它複製到主機再跑一次 `firewall.sh cloudflare`。
+- **建議經過 Cloudflare 的代理，這時只有它連得進來**：防火牆的 80 與 443 只接受主機上 `/etc/buygo/cloudflare-ips.txt` 裡的位址。Caddy 也只相信這些位址說的訪客位址
+  （`CF-Connecting-IP`），再把它交給 API 的流量限制器。主機每週自己更新這份清單，兩邊一起換，見〈[Cloudflare 的位址](#cloudflare-的位址)〉。
   不用 Cloudflare 也可以，見〈[不經過 Cloudflare](#不經過-cloudflare)〉。
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
   標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
@@ -135,8 +136,10 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   只有 API 這樣設：資料庫與圖片儲存的健康檢查用得上，但殺掉它們寫到一半的資料不一定安全，沒有把握所以不加；`buygo-web` 沒有健康檢查。
 - `api` 只跑一份；要開多份見〈[API 開多份](#api-開多份)〉。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`ci-entry.sh`、部署金鑰那一行與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
-  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
+  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`、`cloudflare-ips.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
   （`proxy.Dockerfile` 把它們放在映像的 `/buygo/deploy/`，Caddy 不會用到）；只有 `ci-entry.sh` 由管理者另外放。
+- 屬於 root、`deploy` 改不了的：`/opt/buygo/deploy/ci-entry.sh`；`/usr/local/lib/buygo/` 的 `firewall.sh`、`cloudflare-ips-update.sh`、`cloudflare-ips-check.py`；
+  `/etc/buygo/cloudflare-ips.txt`（Cloudflare 的位址清單）；`/etc/systemd/system/buygo-cloudflare-ips.*`。都由管理者照清單第 4 節放上去，部署不會碰。
 
 ### 不經過 Cloudflare
 
@@ -147,7 +150,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 |---|---|
 | 第 1 節：把網域加進 Cloudflare、改 nameserver | 跳過，DNS 留在原本的地方 |
 | 第 3 節：R2 的圖片桶接自訂網域 | 自訂網域要求網域在同一個 Cloudflare 帳號。不在的話改用別家 S3 相容的儲存服務（要能公開讀取），端點填 `BUYGO_S3_ENDPOINT`，區域填 `BUYGO_S3_REGION`，第 6 節的 `BUYGO_IMAGE_PUBLIC_BASE_URL` 填那家給的公開讀取網址（要 https）。只在本機的 SeaweedFS 上測過，別家沒有測過 |
-| 第 4 節：設定防火牆 | `sudo bash ~/firewall.sh direct`：80 與 443 對所有人開放，`rich rules` 一樣是四條，但沒有 `source` |
+| 第 4 節：設定防火牆 | 最後一個指令改成 `sudo /usr/local/lib/buygo/firewall.sh direct`：80 與 443 對所有人開放，`rich rules` 一樣是四條，但沒有 `source`。其他照做：每週的工作看到防火牆不是 `cloudflare` 就什麼都不做，記一行 `skipped` |
 | 第 4 節：Cloudflare 的加密模式與各項功能 | 跳過 |
 | 第 4 節：新增 A 記錄 | 在你的 DNS 服務新增，直接指到主機的 IP；`dig +short <網域>` 要回傳主機的 IP。DNS 在 Cloudflare 的話選「僅 DNS」 |
 | 第 8 節：確認憑證 | 不會有 `cf-ray` 這一行；憑證還沒好時是連線錯誤，不是 525／526 |
@@ -157,7 +160,8 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 **隱私權政策要跟著改**：`/privacy` 寫的是經過 Cloudflare 的代理（建議的做法）。不經過它時，連線不再由 Cloudflare 代理，要改那幾句
 （`web/src/app/features/legal/privacy-page.component.html`）；清單開頭的「依實際部署核對隱私權政策」逐項列出要對照的東西。
 
-少了什麼：主機的位址是公開的，沒有人幫忙擋攻擊流量，靜態檔也沒有 CDN。兩種做法之後可以互換：DNS 改好後用另一個字再跑一次 `firewall.sh`。
+少了什麼：主機的位址是公開的，沒有人幫忙擋攻擊流量，靜態檔也沒有 CDN。兩種做法之後可以互換：DNS 改好後用另一個字再跑一次
+`sudo /usr/local/lib/buygo/firewall.sh`，每週的工作會跟著換。
 
 **測試機**用同一套做法，但要有自己的網域、儲存桶與金鑰，不要和正式環境共用。登入只申請一、兩家也可以：另外幾家的 `.env` 留空就不啟用，
 上線檢查加上 `LOGINS=google` 這樣的清單；清單第 6 節的「沒有輸出」會改成只印出留空的那幾個，第 9 節的 `/auth/providers` 只列出有啟用的。只想用假登入試功能的話，用本機的 compose 就好；正式的腳本不允許假登入，
@@ -323,7 +327,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 - **你自己要以 `deploy` 做事時**（改 `.env`、`crontab -e`、跑 `backup.sh`、`restore.sh`、看紀錄），用管理者登入，再
   `sudo -iu deploy`。這樣 `systemctl --user` 與 Podman 都能用（`XDG_RUNTIME_DIR` 已經設好，2026-12-18 在演練的 AlmaLinux 10 上確認）。
   GitHub 的部署金鑰做不到這些，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉。`machinectl shell` 要另裝 `systemd-container`，清單沒有裝，不用它。
-- `firewall.sh` 由有 sudo 的管理者執行，放在管理者自己的家目錄，**不要**從 `/opt/buygo/deploy/` 執行：那裡的檔案 `deploy` 改得了。
+- `firewall.sh` 由有 sudo 的管理者執行，放在屬於 root 的 `/usr/local/lib/buygo/`，**不要**從 `/opt/buygo/deploy/` 執行：那裡的檔案 `deploy` 改得了。
   一般使用者不能開 1024 以下的埠，所以 Podman 用 8080 與 8443，由防火牆轉過去；這兩個埠本身從外面連不到。
 - 映像是公開的，主機不用登入就能拉。自己改過、放在私有套件的話，`deploy` 要先 `podman login ghcr.io`（`sudo -iu deploy` 之後），密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
   要加 `--authfile ~/.config/containers/auth.json`，登入才會留到重開機之後。
@@ -375,6 +379,74 @@ systemctl --user status 'buygo*'
 - 全部停掉、全部啟動：`systemctl --user stop buygo-pod`、`systemctl --user start buygo-pod`。不要用 `podman stop`，systemd 會再把它啟動。
 - PostgreSQL 的小版更新：`deploy.sh` 每次都會拉新的映像，但資料庫不會因此重啟；`systemctl --user restart buygo-pod` 或主機重開之後才換上。
 - 舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`podman image prune -a --filter until=720h`。
+
+### Cloudflare 的位址
+
+經過 Cloudflare 的代理時，主機用 Cloudflare 公布的位址範圍做兩件事：防火牆只讓它們連 80 與 443（`firewall.sh cloudflare`），
+Caddy 只相信它們說的訪客位址（`deploy.sh` 把清單寫進 `buygo-web` 的 `CLOUDFLARE_IPS`）。兩邊讀**同一份清單** `/etc/buygo/cloudflare-ips.txt`，
+屬於 root，`deploy` 讀得到、改不了。Cloudflare 的範圍很少變，而且新的範圍會先加進清單、之後才開始使用
+（[Cloudflare 的說明](https://developers.cloudflare.com/fundamentals/concepts/cloudflare-ip-addresses/)）；兩邊不一致時，
+防火牆擋掉新範圍會讓部分訪客看到 522，Caddy 不相信新範圍會讓流量限制器把整個 Cloudflare 節點當成同一位訪客。
+
+**每週更新**：`buygo-cloudflare-ips.timer`（系統層級，root）每週二台灣時間 04:00 起的一小時內執行 `cloudflare-ips-update.sh`，主機關著錯過時開機後補跑。它：
+
+1. 防火牆不是 `cloudflare` 模式（有沒有 `cloudflare-ipv4` 這個 ipset）就什麼都不做，記 `skipped`。所以不經過 Cloudflare 的主機也可以裝著。
+2. 用 HTTPS 抓三份：文字清單 `https://www.cloudflare.com/ips-v4`、`https://www.cloudflare.com/ips-v6`，與 API 的
+   `GET https://api.cloudflare.com/client/v4/ips`（[說明](https://developers.cloudflare.com/api/resources/ips/methods/list/)；
+   2026-12-18 從演練的主機與開發機不帶 token 都回 200，所以不用 token）。檢查憑證、只用 TLS 1.2 以上、不跟轉址、每份最多 64 KiB 與 30 秒、
+   只收 200；任何一份不對就整次放棄。Cloudflare 沒有公布簽章或檢查碼，**HTTPS 的憑證是唯一的來源證明**；兩個不同的主機名稱必須給出同一組範圍。
+   API 哪天開始要 token，這個工作就會一直 `failed`，要改程式。
+3. 動手之前檢查（`cloudflare-ips-check.py`，數字的理由寫在檔案開頭）：每一行都是 `位址/前綴` 的 IPv4 或 IPv6 網段；沒有私有、共用、
+   loopback、link-local、群播、保留的範圍，IPv6 必須在 `2000::/3` 裡；沒有 `/0`，IPv4 不寬於 `/12`、IPv6 不寬於 `/24`（今天最寬是 `/13` 與 `/29`）；
+   兩種都有、各不超過 50 筆、沒有重複。和使用中的清單比，一次最多加 5 筆、最多刪掉五分之一（今天 22 筆，就是 4 筆）。
+   不合格的清單記 `refused` 與原因，什麼都不動。
+4. 和使用中的一樣就記 `unchanged`；不一樣時先換防火牆（失敗就把舊的放回去，記 `failed`），再換 `/etc/buygo/cloudflare-ips.txt`，
+   再換 Caddy：以 `deploy` 的身分執行寫死在腳本裡的指令，先用 `caddy validate` 確認 Caddy 接受，改 `env/web.env` 的那一行，重啟 `buygo-web`
+   （網站中斷幾秒，所以只在清單變了的時候，而且在半夜）。有部署正在跑時等它跑完。記 `changed: added …; removed …`。
+5. 每次都把防火牆（執行中與永久的設定）與執行中的 Caddy 和清單比一次，不一樣就補上。所以換到一半失敗時（例如防火牆換好了、Caddy 沒有：
+   新範圍進得來，但 Caddy 還不相信它們說的訪客位址），下一次會補完；記 `failed` 時那一行會寫出現在是什麼狀態。
+
+**哪一份清單算數**：主機上的 `/etc/buygo/cloudflare-ips.txt`。repo 與映像裡的 `cloudflare-ips.txt` 只是新主機的起始版本（清單第 4 節放上去）；
+`deploy.sh` 只在主機沒有那一份時才用映像裡的，所以部署不會把比較舊的清單放回去。
+
+**誰能做什麼**：這個工作以 root 執行，所以它執行或讀取的東西都屬於 root（`/usr/local/lib/buygo/`、`/etc/buygo/`，有別人能寫的檔案它就不跑，記 `failed`）。
+它不執行 `/opt/buygo/deploy/` 的任何腳本，也不寫那裡的檔案：Caddy 那一段與紀錄檔都以 `deploy` 的身分做。`deploy`（以及部署進來的腳本）
+可以讓它以為 Caddy 已經是新清單，或讓它多重啟幾次 `buygo-web`，這些 `deploy` 本來就做得到；它改不了清單、防火牆、腳本或排程。
+
+**控制了來源的人**（假冒 Cloudflare 的憑證，或 Cloudflare 本身出錯）：一次最多加 5 個公開的範圍（每個不寬於 `/12`），讓那些位址也能連到 80／443，
+並讓 Caddy 相信它們說的訪客位址（可以假冒流量限制器看到的位址）；一次最多刪掉五分之一的範圍（部分訪客 522）。每週重複可以慢慢換掉整份清單，
+每一步都會記在紀錄裡。要兩個主機名稱的回答一致，所以只騙到其中一個不夠。
+
+**看紀錄**（管理者）：每次一行，`unchanged`、`changed`、`skipped`、`refused` 或 `failed`。沒有另外的通知（和備份一樣），**失敗只看得到紀錄**，每個月看一次：
+
+```bash
+journalctl -t buygo-cloudflare-ips -n 10 --no-pager
+```
+
+```bash
+systemctl list-timers buygo-cloudflare-ips.timer
+```
+
+`/opt/buygo/deploy/cloudflare-ips.log`（`backup.log` 旁邊）有同樣的行，但那是 `deploy` 的檔案；以 journal 為準。想馬上跑一次：
+`sudo systemctl start buygo-cloudflare-ips.service`，再看上面的紀錄。
+
+**`refused` 的時候**：先看原因。確定新的清單是對的（例如 Cloudflare 一次加了很多範圍），自己核對後放上去，再跑一次（它會讓防火牆與 Caddy 跟上）：
+
+```bash
+sudo install -m 644 ~/新的清單.txt /etc/buygo/cloudflare-ips.txt
+sudo systemctl start buygo-cloudflare-ips.service
+```
+
+**更新這些檔案**：屬於 root 的檔案不會隨部署更新。`firewall.sh`、`cloudflare-ips-update.sh`、`cloudflare-ips-check.py` 或 `systemd/` 改了時，
+管理者照清單第 4 節再放一次（從那個版本的原始碼）：
+
+```bash
+scp deploy/firewall.sh deploy/cloudflare-ips-update.sh deploy/cloudflare-ips-check.py deploy/systemd/buygo-cloudflare-ips.* <管理者>@<主機 IP>:   # 你的電腦，在 repo 根目錄
+sudo install -m 755 -o root -g root ~/firewall.sh ~/cloudflare-ips-update.sh ~/cloudflare-ips-check.py /usr/local/lib/buygo/                  # 主機（管理者）
+sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloudflare-ips.timer /etc/systemd/system/ && sudo systemctl daemon-reload
+```
+
+訪客不在台灣時，把 `systemd/buygo-cloudflare-ips.timer` 的 `Asia/Taipei` 換成訪客的時區再放一次。
 
 ### 備份與還原
 
@@ -452,6 +524,18 @@ docker exec buygo-rehearsal-host ssh -n -i /root/deploy-key deploy@localhost "de
 ```
 
 改了腳本或單元檔要重新部署時，先 `down.sh` 再 `up.sh`：它們在映像裡，映像只在 `up.sh` 建。
+
+每週的 Cloudflare 位址工作（〈[Cloudflare 的位址](#cloudflare-的位址)〉）照清單裝好、啟用，`up.sh` 最後手動跑一次，要看到 `unchanged`（`direct` 是 `skipped`）。
+`cloudflare` 模式下它不抓真的 Cloudflare，而是抓代替 Cloudflare 的容器：主機上的 `/etc/buygo/cloudflare-ips-source`（root 的檔案，**只有演練有**）
+指定三個 https 網址與用來檢查憑證的 CA。它仍然只用 HTTPS、仍然檢查憑證與內容；`deploy` 改不了它。要換它發布的清單，再跑一次工作：
+
+```bash
+deploy/rehearsal/source.sh /路徑/清單.txt
+docker exec buygo-rehearsal-host systemctl start buygo-cloudflare-ips.service
+docker exec buygo-rehearsal-host journalctl -t buygo-cloudflare-ips -n 1 -o cat
+```
+
+演練的網路用文件用的 `198.51.100.0/24`：代替 Cloudflare 的容器的位址在清單裡，私有範圍會被拒絕。
 
 用完移除：
 

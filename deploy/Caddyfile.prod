@@ -13,7 +13,7 @@
 		protocols h1 h2
 		# Cloudflare names the visitor in a header; anyone else's header is ignored,
 		# and a visitor who connects directly counts by their own address.
-		# deploy.sh fills the ranges in from cloudflare-ips.txt.
+		# deploy.sh fills the ranges in from the host's /etc/buygo/cloudflare-ips.txt.
 		trusted_proxies static {$CLOUDFLARE_IPS}
 		client_ip_headers CF-Connecting-IP
 	}

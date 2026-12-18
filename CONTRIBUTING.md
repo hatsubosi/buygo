@@ -70,7 +70,7 @@ CI (`.github/workflows/`) runs these; run the one for your change before you pus
 | Proto                                | `buf lint`, no breaking change against the base, generated code has no drift                                                  | `scripts/check-breaking.sh` and `scripts/check-generated.sh` (set `GIT=/usr/bin/git` if your `git` is not the system one) |
 | End-to-end                           | five flows against the compose stack                                                                                          | `cd web && npm run e2e` with the stack running; see `web/AGENTS.md`                                                       |
 | Gitleaks                             | no secrets in history                                                                                                         | `gitleaks git --redact`                                                                                                   |
-| Images, Deploy, Cloudflare addresses | build images; deploy by hand; weekly address list check                                                                       | not needed for a normal change                                                                                            |
+| Images, Deploy                       | build images; deploy by hand                                                                                                  | not needed for a normal change                                                                                            |
 
 `go test ./...` needs Docker. `ng test` without `--watch=false` never exits; use `npm run test:coverage`.
 

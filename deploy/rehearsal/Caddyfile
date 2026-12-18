@@ -26,3 +26,12 @@ https://buygo.localhost {
 		}
 	}
 }
+
+# Stands in for Cloudflare's published lists of its addresses, which the host's
+# weekly job fetches (its /etc/buygo/cloudflare-ips-source points here). up.sh
+# writes them in /srv/source.
+https://cloudflare-ips.internal {
+	tls internal
+	root * /srv/source
+	file_server
+}

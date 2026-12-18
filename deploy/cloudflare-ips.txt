@@ -1,8 +1,9 @@
-# Cloudflare's addresses: Caddy believes the visitor's address only from these
-# (deploy.sh), and with `firewall.sh cloudflare` only these reach the site.
-# From https://www.cloudflare.com/ips-v4 and /ips-v6, checked every week by
-# .github/workflows/cloudflare-ips.yml. After a change: update this file, deploy,
-# and run firewall.sh cloudflare on the host again.
+# Cloudflare's addresses, from https://www.cloudflare.com/ips-v4 and /ips-v6:
+# Caddy believes the visitor's address only from these (deploy.sh), and with
+# `firewall.sh cloudflare` only these reach the site. Only the starting list
+# for a new host: the administrator installs it as /etc/buygo/cloudflare-ips.txt,
+# which the host's weekly job (cloudflare-ips-update.sh) keeps current. A
+# change here reaches no host that already has its own.
 173.245.48.0/20
 103.21.244.0/22
 103.22.200.0/22

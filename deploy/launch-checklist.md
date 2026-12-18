@@ -132,17 +132,27 @@
   - 確認：你的電腦用 `ssh <管理者>@<主機>` 登得進去，`sudo -v` 可用，`cat /etc/almalinux-release` 是 10.3 以上。
 
 - [ ] **更新系統，安裝需要的套件。**（管理者）
-  - 指令：`sudo dnf -y upgrade`，再 `sudo dnf -y install podman firewalld cronie dnf-automatic nano`，然後 `sudo systemctl enable --now crond`，最後 `sudo reboot`。
+  - 指令：`sudo dnf -y upgrade`，再 `sudo dnf -y install podman firewalld cronie dnf-automatic nano python3`，然後 `sudo systemctl enable --now crond`，最後 `sudo reboot`。
   - 確認：重新登入後，`podman --version` 是 6 以上；`getenforce` 印出 `Enforcing`（維持這樣，不要關）。
 
 - [ ] **設定自動更新。**（管理者）需要重開機的更新會自動重開，網站中斷約一分鐘。
   - 指令：`sudo sed -i 's/^reboot = .*/reboot = when-needed/' /etc/dnf/automatic.conf`，再 `sudo systemctl enable --now dnf-automatic-install.timer`。
   - 確認：`grep '^reboot =' /etc/dnf/automatic.conf` 印出 `reboot = when-needed`；`systemctl list-timers dnf-automatic-install.timer` 看得到下次執行的時間。
 
-- [ ] **設定防火牆：80 與 443 只讓 Cloudflare 連，其餘只留 SSH。**（管理者）
-  - 你的電腦，在 repo 根目錄：`scp deploy/firewall.sh deploy/cloudflare-ips.txt <管理者>@<主機>:`。
-  - 主機：`sudo systemctl enable --now firewalld`，再 `sudo bash ~/firewall.sh cloudflare`。
+- [ ] **設定防火牆：80 與 443 只讓 Cloudflare 連，其餘只留 SSH。**（管理者）防火牆的腳本與 Cloudflare 的位址清單放在屬於 root 的地方，`deploy` 改不了（[README 的「Cloudflare 的位址」](README.md#cloudflare-的位址)）。
+  - 你的電腦，在 repo 根目錄：`scp deploy/firewall.sh deploy/cloudflare-ips.txt deploy/cloudflare-ips-update.sh deploy/cloudflare-ips-check.py deploy/systemd/buygo-cloudflare-ips.* <管理者>@<主機>:`。
+  - 主機：
+    - `sudo install -d -m 755 -o root -g root /usr/local/lib/buygo /etc/buygo`
+    - `sudo install -m 755 -o root -g root ~/firewall.sh ~/cloudflare-ips-update.sh ~/cloudflare-ips-check.py /usr/local/lib/buygo/`
+    - `sudo install -m 644 -o root -g root ~/cloudflare-ips.txt /etc/buygo/cloudflare-ips.txt`
+    - `sudo systemctl enable --now firewalld`，再 `sudo /usr/local/lib/buygo/firewall.sh cloudflare`。
   - 確認：印出的 `services` 只有 `ssh`（可能還有 `dhcpv6-client`），`ports` 是空的，`rich rules` 有四條。**另開一個終端機**確認 SSH 還能登入，再關掉原本的。
+    `ls -l /usr/local/lib/buygo /etc/buygo` 的每一個檔案擁有者都是 `root root`，權限是 `-rwxr-xr-x` 或 `-rw-r--r--`。
+
+- [ ] **每週更新 Cloudflare 的位址清單。**（管理者）主機每週以 root 抓 Cloudflare 公布的清單，檢查過才同時換掉防火牆與 Caddy 的那一份（[README 的「Cloudflare 的位址」](README.md#cloudflare-的位址)）。
+  - 主機：`sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloudflare-ips.timer /etc/systemd/system/`，`sudo systemctl daemon-reload`，`sudo systemctl enable --now buygo-cloudflare-ips.timer`，
+    再 `rm ~/firewall.sh ~/cloudflare-ips.txt ~/cloudflare-ips-update.sh ~/cloudflare-ips-check.py ~/buygo-cloudflare-ips.service ~/buygo-cloudflare-ips.timer`。
+  - 確認：`systemctl list-timers buygo-cloudflare-ips.timer` 看得到下次執行的時間（週二台灣時間 04:00 到 05:00 之間）。第一次手動執行在第 8 節，部署之後。
   - 主機商後台若另有防火牆，也要放行 22、80、443。
 
 - [ ] **建立部署使用者 `deploy` 與部署目錄。**（管理者）它沒有 sudo，容器都用它的身分執行。
@@ -276,6 +286,11 @@
 - [ ] **確認網站有 HTTPS 憑證。**
   - 你的電腦：`curl -sI https://<網域>`。
   - 確認：第一行是 `HTTP/2 200`（或 `HTTP/1.1 200`），而且有 `cf-ray` 這一行。看到 525 或 526 表示主機上的憑證還沒好。
+
+- [ ] **手動跑一次每週的 Cloudflare 位址更新。**（管理者）
+  - 指令：`sudo systemctl start buygo-cloudflare-ips.service`，再 `journalctl -t buygo-cloudflare-ips -n 1 --no-pager`。
+  - 確認：那一行有 `unchanged (22 ranges)` 這類字。`changed: added …` 表示 repo 的清單比 Cloudflare 現在的舊，已經兩邊一起換上，也算通過。
+    `refused` 或 `failed` 就看那一行寫的原因（[README 的「Cloudflare 的位址」](README.md#cloudflare-的位址)），解決之前不要往下做。
 
 - [ ] **確認繞過 Cloudflare 連不到主機。**
   - 你的電腦：`for p in 80 443 8080 8443 5432; do nc -z -w 5 <主機> $p && echo "$p 開著"; done`。

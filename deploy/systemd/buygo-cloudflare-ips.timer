@@ -1,0 +1,14 @@
+# Once a week, at night for visitors in Taiwan: when the list changed, Caddy
+# restarts (a few seconds without the site). Persistent: a host that was off
+# at that time runs it soon after it starts, when the site has just started
+# anyway. Elsewhere, change the time zone (README.md, Cloudflare 的位址).
+[Unit]
+Description=BuyGo: update Cloudflare's addresses every week
+
+[Timer]
+OnCalendar=Tue *-*-* 04:00:00 Asia/Taipei
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

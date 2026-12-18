@@ -1,0 +1,14 @@
+# Keeps Cloudflare's addresses current in the firewall and in Caddy
+# (cloudflare-ips-update.sh). A system unit, run as root, started by
+# buygo-cloudflare-ips.timer; the administrator installs both in
+# /etc/systemd/system (launch-checklist.md, section 4). Its one line per run:
+# journalctl -t buygo-cloudflare-ips
+[Unit]
+Description=BuyGo: update Cloudflare's addresses
+Wants=network-online.target
+After=network-online.target firewalld.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/buygo/cloudflare-ips-update.sh
+TimeoutStartSec=20min

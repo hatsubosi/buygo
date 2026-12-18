@@ -25,6 +25,11 @@ if own_storage && [ "$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)" != "$(setting BUYGO
   exit 1
 fi
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
+# Cloudflare's addresses, which Caddy trusts to name the visitor: the host's
+# list, which root keeps current and the firewall uses too, wins. This
+# version's copy is older or the same; it only serves a host that has none.
+CLOUDFLARE_LIST=/etc/buygo/cloudflare-ips.txt
+[ -r "$CLOUDFLARE_LIST" ] || CLOUDFLARE_LIST=cloudflare-ips.txt
 LOG=deployed.log
 touch "$LOG"
 # The last version that passed the check, other than this one.
@@ -66,7 +71,7 @@ write_env() (
     echo "BUYGO_IMAGE_PUBLIC_BASE_URL=$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)"
     # Set, it makes Caddy answer /images/ from the storage here (site.conf).
     ! own_storage || echo "BUYGO_IMAGE_BUCKET=$(setting BUYGO_S3_BUCKET)"
-    echo "CLOUDFLARE_IPS=$(grep -v '^#' cloudflare-ips.txt | xargs)"
+    echo "CLOUDFLARE_IPS=$(grep -v '^#' "$CLOUDFLARE_LIST" | xargs)"
   } >env/web.env.new
   ! own_storage || {
     echo "AWS_ACCESS_KEY_ID=$(setting BUYGO_S3_ACCESS_KEY_ID)"

@@ -1,22 +1,33 @@
 #!/bin/bash
-# The host's firewall, run by the administrator (not by the deploy user). Who
-# may reach the site:
+# The host's firewall, run by root: by the administrator, and by the weekly
+# cloudflare-ips-update.sh. Both use the copy in /usr/local/lib/buygo, owned by
+# root (launch-checklist.md); never one the deploy user can change. Who may
+# reach the site:
 #
-#   sudo ./firewall.sh cloudflare   only Cloudflare, for a site behind its proxy
-#   sudo ./firewall.sh direct       everyone, for a site without Cloudflare
+#   sudo /usr/local/lib/buygo/firewall.sh cloudflare   only Cloudflare, for a site behind its proxy
+#   sudo /usr/local/lib/buygo/firewall.sh direct       everyone, for a site without Cloudflare
 #
 # Connections to 80 and 443 are forwarded to 8080 and 8443, the ports an
 # ordinary user's containers may open. Those two stay closed from outside, and
-# SSH is left as it is. Running it again replaces the earlier choice; with
-# cloudflare, do so after a change to cloudflare-ips.txt, which it reads.
+# SSH is left as it is. Running it again replaces the earlier choice.
+#
+# cloudflare reads Cloudflare's addresses from /etc/buygo/cloudflare-ips.txt,
+# the host's one list, which Caddy uses too (deploy.sh) and the weekly job
+# keeps current. The job passes a second argument, the list to use instead.
 set -euo pipefail
-cd "$(dirname "$0")"
 MODE="${1:-}"
+LIST="${2:-/etc/buygo/cloudflare-ips.txt}"
 case "$MODE" in
-  cloudflare) ranges="$(grep -v '^#' cloudflare-ips.txt | grep .)" ;;
+  cloudflare)
+    [ -r "$LIST" ] || {
+      echo "There is no $LIST (launch-checklist.md, section 4)." >&2
+      exit 1
+    }
+    ranges="$(grep -v '^#' "$LIST" | grep .)"
+    ;;
   direct) ;;
   *)
-    echo "usage: sudo ./firewall.sh cloudflare|direct" >&2
+    echo "usage: sudo firewall.sh cloudflare|direct" >&2
     exit 2
     ;;
 esac
