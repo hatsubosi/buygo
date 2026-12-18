@@ -127,6 +127,10 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
   標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
 - 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證），`http://` 會轉到 `https://`。
+- **健康檢查失敗就重啟**：API 的健康檢查（`/health`，5 秒一次，連續 12 次失敗，約 1 分鐘）標為不健康之後，Podman 會把它殺掉
+  （單元檔的 `HealthOnFailure=kill`），systemd 再把它啟動；不然卡住不結束的 API 會一直停在那裡。
+  `/health` 會連一下資料庫，所以資料庫斷線超過約 1 分鐘時，API 也會被重啟（每次重啟都先等資料庫的健康檢查）。
+  只有 API 這樣設：資料庫與圖片儲存的健康檢查用得上，但殺掉它們寫到一半的資料不一定安全，沒有把握所以不加；`buygo-web` 沒有健康檢查。
 - `api` 只跑一份；要開多份見〈[API 開多份](#api-開多份)〉。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
   `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。
@@ -212,6 +216,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 |---|---|---|
 | PostgreSQL 的版本與資料目錄 | `docker-compose.yml` 的 `db` | `quadlet/buygo-db.container` |
 | API 的啟動指令與健康檢查 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
+| 健康檢查失敗時重啟 API（`HealthOnFailure=kill`） | 沒有對應的設定：compose 的 `api` 沒有健康檢查、沒有 `restart` | `quadlet/buygo-api.container` |
 | API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`deploy.sh` 的 `write_env` |
 | Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `deploy.sh` 的 `write_env` |
 | 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |

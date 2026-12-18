@@ -16,6 +16,10 @@ HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/health
 HealthInterval=5s
 HealthTimeout=5s
 HealthRetries=12
+# Podman does nothing about an unhealthy container unless told to. A server that
+# hangs without exiting would stay down: kill it, and Restart= below starts it
+# again. (Not "restart": Podman says not to combine that with Restart=.)
+HealthOnFailure=kill
 Notify=healthy
 
 [Service]
