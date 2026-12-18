@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
@@ -40,6 +41,20 @@ func lockLiveUser(tx *gorm.DB, userID string) error {
 	}
 	if len(locked) == 0 {
 		return domainerr.ErrNotFound
+	}
+	return nil
+}
+
+// lockLiveUsers is lockLiveUser for several people, each once, in ID order
+// (algorithms.md, lock order): domainerr.ErrNotFound for the first who is
+// deleted or does not exist.
+func lockLiveUsers(tx *gorm.DB, userIDs []string) error {
+	ids := slices.Clone(userIDs)
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		if err := lockLiveUser(tx, id); err != nil {
+			return err
+		}
 	}
 	return nil
 }

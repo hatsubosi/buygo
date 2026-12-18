@@ -1,0 +1,144 @@
+package postgres
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/hatsubosi/buygo/api/internal/testutil/testid"
+)
+
+// AU-19: GB-07 and FM-02 let a manager be added only while the person exists; a
+// person who deleted their account (AU-15) is not a live user, and adding
+// them answers NotFound (A-1d). Creating a group buy with managers named in
+// the row must follow the same rule: the people are locked as live users
+// (lockLiveUser), so a deletion that commits first is seen and refuses the
+// creation, and one that comes later finds the manager rows and removes
+// them (AU-15). The repository is the only code that writes managers at
+// creation; the service does not name any today, so this is the guard that
+// keeps it right if it does.
+type createMgrEnv struct {
+	db      *gorm.DB
+	repo    *GroupBuyRepository
+	creator *user.User
+}
+
+func newCreateMgrEnv(t *testing.T) *createMgrEnv {
+	t.Helper()
+	db := pgtest.New(t)
+	repo := NewUserRepository(db)
+	e := &createMgrEnv{db: db, repo: NewGroupBuyRepository(db)}
+	e.creator = e.user(t, repo, "cm-creator")
+	return e
+}
+
+func (e *createMgrEnv) user(t *testing.T, repo *UserRepository, name string) *user.User {
+	t.Helper()
+	u := &user.User{ID: testid.ID(name), DisplayName: name, Email: name + "@test.com", Role: user.RoleUser}
+	require.NoError(t, repo.Create(context.Background(), u))
+	return u
+}
+
+func (e *createMgrEnv) gb(name string, managers ...string) *groupbuy.GroupBuy {
+	return &groupbuy.GroupBuy{
+		ID: testid.ID(name), Title: name, CreatorID: e.creator.ID, ManagerIDs: managers,
+		ExchangeRate: decimal.RequireFromString("0.23"), SourceCurrency: "JPY", Status: groupbuy.GroupBuyStatusDraft,
+	}
+}
+
+func (e *createMgrEnv) count(t *testing.T, q string, args ...any) int {
+	t.Helper()
+	var n int
+	require.NoError(t, e.db.Raw(q, args...).Scan(&n).Error)
+	return n
+}
+
+func (e *createMgrEnv) softDelete(t *testing.T, id string) {
+	t.Helper()
+	require.NoError(t, e.db.Exec(deletedUserSQL, time.Now(), id).Error)
+}
+
+func TestRule_AU19_CreatingWithAManagerBeingDeleted(t *testing.T) {
+	t.Run("a manager who deleted their account refuses the creation and nothing is written", func(t *testing.T) {
+		e := newCreateMgrEnv(t)
+		gone := e.user(t, NewUserRepository(e.db), "cm-gone")
+		live := e.user(t, NewUserRepository(e.db), "cm-live")
+		e.softDelete(t, gone.ID)
+
+		err := e.repo.Create(context.Background(), e.gb("cm-gb-1", live.ID, gone.ID))
+		require.ErrorIs(t, err, domainerr.ErrNotFound)
+		assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buys`))
+		assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buy_managers`))
+	})
+
+	t.Run("a deletion that commits while the creation waits for the manager refuses it", func(t *testing.T) {
+		e := newCreateMgrEnv(t)
+		m := e.user(t, NewUserRepository(e.db), "cm-racer")
+
+		// The deleting transaction holds the manager's row, as AU-15 does.
+		t0 := e.db.Begin()
+		t.Cleanup(func() { t0.Rollback() })
+		require.NoError(t, t0.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE`, m.ID).Error)
+		created := make(chan error, 1)
+		go func() { created <- e.repo.Create(context.Background(), e.gb("cm-gb-2", m.ID)) }()
+		lockWaits(t, e.db, 1) // the creation waits for the person, it does not insert past them
+		require.NoError(t, t0.Exec(deletedUserSQL, time.Now(), m.ID).Error)
+		require.NoError(t, t0.Commit().Error)
+
+		require.ErrorIs(t, <-created, domainerr.ErrNotFound)
+		assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buys`))
+		assert.Zero(t, e.count(t, `SELECT count(*) FROM group_buy_managers`))
+	})
+
+	t.Run("a deletion that rolls back lets the creation through", func(t *testing.T) {
+		e := newCreateMgrEnv(t)
+		m := e.user(t, NewUserRepository(e.db), "cm-stays")
+		t0 := e.db.Begin()
+		t.Cleanup(func() { t0.Rollback() })
+		require.NoError(t, t0.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE`, m.ID).Error)
+		created := make(chan error, 1)
+		go func() { created <- e.repo.Create(context.Background(), e.gb("cm-gb-3", m.ID)) }()
+		lockWaits(t, e.db, 1)
+		require.NoError(t, t0.Rollback().Error)
+
+		require.NoError(t, <-created)
+		assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_managers WHERE user_id = ?`, m.ID))
+	})
+
+	t.Run("managers, a suspended one included, are added as before", func(t *testing.T) {
+		e := newCreateMgrEnv(t)
+		repo := NewUserRepository(e.db)
+		a, b := e.user(t, repo, "cm-a"), e.user(t, repo, "cm-b")
+		require.NoError(t, e.db.Exec(`UPDATE users SET suspended_at = now() WHERE id = ?`, b.ID).Error)
+
+		// B twice, and the creator among them: each is locked once, the creator is no manager.
+		require.NoError(t, e.repo.Create(context.Background(), e.gb("cm-gb-4", b.ID, a.ID, b.ID)))
+		got, err := e.repo.GetByID(context.Background(), testid.ID("cm-gb-4"))
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{a.ID, b.ID}, got.ManagerIDs)
+	})
+}
+
+// deletedUserSQL is the end of AU-15's deletion: the row is kept, marked and
+// cleared as users_deleted_check demands.
+const deletedUserSQL = `UPDATE users SET deleted_at = ?, email = NULL, avatar_url = NULL, suspended_at = NULL, role = 'user',
+	default_contact_platform = NULL, default_contact_handle = NULL WHERE id = ?`
+
+// lockWaits waits until n sessions of the test database wait on a lock.
+func lockWaits(t *testing.T, db *gorm.DB, n int) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		var c int
+		require.NoError(t, db.Raw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&c).Error)
+		return c >= n
+	}, 5*time.Second, 5*time.Millisecond, "fewer than %d calls waited", n)
+}

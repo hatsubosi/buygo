@@ -25,10 +25,13 @@ func NewGroupBuyRepository(db *gorm.DB) *GroupBuyRepository {
 
 // GroupBuy Core
 
-// Create stores the group buy, its pickup options and its managers.
+// Create stores the group buy, its pickup options and its managers. The
+// creator and every manager are locked as live users first (lockLiveUsers),
+// as adding a manager later does (A-1d): someone who deleted their account
+// meanwhile is NotFound, never a deleted manager.
 func (r *GroupBuyRepository) Create(ctx context.Context, gb *groupbuy.GroupBuy) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockLiveUser(tx, gb.CreatorID); err != nil {
+		if err := lockLiveUsers(tx, append([]string{gb.CreatorID}, gb.ManagerIDs...)); err != nil {
 			return err
 		}
 		m := model.FromDomainGroupBuy(gb)

@@ -36,7 +36,7 @@
 | AU-16 | 有這些時不能刪除自己，並列出是哪幾筆：沒封存的團購裡，有商品還沒發送完成（標記失敗的不算）或還沒付清的訂單；還沒結束、也沒封存的活動的報名；自己開的、還沒封存的團購或活動（草稿也算）。溢付不擋 | `TestRule_AU16_DeletionBlockedByOpenBusiness` |
 | AU-17 | 系統管理員不能刪除自己（要先由別的系統管理員改掉角色）；停權的人不能（AU-08）；存取權杖不能；要帶自己目前的名稱才會刪除 | `TestRule_AU17_WhoCanDeleteThemselves` |
 | AU-18 | 刪除後沒有反悔期：用同一個登入方式登入是全新的使用者；系統管理員的使用者清單、用 ID 查人、代建訂單與報名、轉移、`cmd/admin` 都當作沒有這個人；他留下的團購或活動轉移給別人時，他不會變成管理員（GB-11 的例外）；經營者仍看得到他留下的訂單與報名 | `TestRule_AU18_DeletedUserIsGone`、`TestRule_AU18_TransferFromDeletedCreator` |
-| AU-19 | 刪除與下單、報名、付款、綁定登入方式同時發生時，不會留下刪除後才寫進去的個資（併發） | `TestRule_AU19_DeletionVersusConcurrentWrites`、`TestRule_AU19_OrderForSomeoneBeingDeleted`、`TestRule_AU19_OrderAppearsDuringDeletion` |
+| AU-19 | 刪除與下單、報名、付款、綁定登入方式同時發生時，不會留下刪除後才寫進去的個資（併發） | `TestRule_AU19_DeletionVersusConcurrentWrites`、`TestRule_AU19_OrderForSomeoneBeingDeleted`、`TestRule_AU19_OrderAppearsDuringDeletion`、`TestRule_AU19_CreatingWithAManagerBeingDeleted`（開團購時列在請求裡的管理員也一樣：已刪除或剛好被刪就是 `NotFound`，不會留下已刪除的管理員） |
 | AU-20 | 還原備份後，備份之後才刪除自己的人會回來；部署的人可以在主機上執行 `cmd/admin delete-user <使用者 ID>...`（沒有 ID 或只給 `-` 時，從標準輸入一行讀一個 ID，空行略過）再刪一次。只有主機上的營運者做得到：沒有 RPC，網路上沒有任何途徑。做的事和 AU-15 完全一樣，也守同樣的規則：AU-16 的任何一項、系統管理員（AU-17）、停權的人都不刪，列出擋住的團購或活動的 ID，沒有強制刪除的辦法；只有「本人這次請求」才有的條件（登入狀態、存取權杖、輸入名稱）不看。每個 ID 各自一筆交易，一個失敗不影響其他；已經刪除的回報「已刪除」，不算失敗，所以重跑是安全的；全部是「刪除」或「已刪除」才以 0 結束。輸出只有 ID，沒有名稱或 Email | `TestRule_AU20_OperatorRedoesDeletion`、`TestRule_AU20_UsageListsBothCommands` |
 | TK-01 | 存取權杖明文只在產生時回傳一次；資料庫只存雜湊 | `TestRule_TK01_TokenPlaintextReturnedOnce` |
 | TK-02 | 權杖的權限等同產生它的人，包含他當下的角色與停權狀態 | `TestRule_TK02_TokenActsAsOwnerWithCurrentRole` |
