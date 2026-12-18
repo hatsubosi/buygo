@@ -524,12 +524,14 @@ tail -n 20 /opt/buygo/deploy/backup.log
 - **封存滿 90 天後清掉的收件資料與帳號後五碼**（GB-22）會回來，但 API 啟動時就會再清一次（之後每 24 小時一次；`docs/algorithms.md` A-13 的「session」那一段，`api/cmd/server/main.go` 的清除排程），
   第 3 步啟動 API 之後就不用管。
 - **備份之後刪除自己的帳號會回來**（AU-15）：名稱、頭像、Email、登入方式、session（還留著那個 Cookie 的裝置又是登入狀態）、
-  訂單與報名上的聯絡方式與收件資料。網站跟使用者說刪除不能復原，但**沒有任何東西會再把它們刪掉**：
-  - 沒有替別人刪除帳號的工具：系統管理頁只能改角色與停權，主機上的 `admin` 指令只有 `promote`。停權（AU-08）擋掉他們的請求、刪掉 session，但不清資料。
-  - 刪除沒有留紀錄：API 刪除帳號時不寫 log，Caddy 不記請求，API 對資料庫的紀錄只有錯誤與慢查詢。唯一的線索是**比備份新的那份資料庫**
-    裡的 `users.deleted_at`：通常是 `restore.sh` 先存的 `before-restore-<時間>.dump`（第 2 步之後照第 2a 步列出來）；
-    還原的不是最新的備份時，備桶裡更新的備份也有。**主機全毀、還原最新一份備份時，備份之後刪除的帳號沒有辦法知道是誰**，它們會一直留著。
-  - 列出來之後怎麼處理（先停權、等日後有刪除的工具）由你決定；名單本身是個人資料，處理完就刪。
+  訂單與報名上的聯絡方式與收件資料。網站跟使用者說刪除不能復原，隱私權政策說還原後我們會再刪一次，所以**還原之後要由你再刪一次**（AU-20）：
+  - 是誰：刪除沒有留紀錄（API 刪除帳號時不寫 log，Caddy 不記請求，API 對資料庫的紀錄只有錯誤與慢查詢）。唯一的線索是**比備份新的那份資料庫**
+    裡的 `users.deleted_at`：通常是 `restore.sh` 先存的 `before-restore-<時間>.dump`（第 2a 步把 ID 列出來）；
+    還原的不是最新的備份時，備份桶裡更新的備份也有。**主機全毀、還原最新一份備份時，備份之後刪除的帳號沒有辦法知道是誰**（備份每天一份，所以是最後一天內刪除的人），它們會留著。
+  - 怎麼刪：第 3 步啟動 API 之後，用主機上的 `admin delete-user`（第 3a 步）。它做的事和使用者自己刪除完全一樣，限制也一樣：
+    那個人有沒結束的事、是系統管理員或停權中，它會拒絕並寫出是什麼擋住；處理掉之後再跑一次。沒有強制刪除的選項。
+    從 API 啟動到你跑完第 3a 步之間，這些帳號可以登入。
+  - 名單本身是個人資料，處理完就刪。
 
 1. 從 Cloudflare 後台下載要用的 `.dump`（或臨時開一把唯讀金鑰，用完就刪），複製到主機。
 2. 執行，並照提示輸入 `RESTORE`：
@@ -541,17 +543,30 @@ tail -n 20 /opt/buygo/deploy/backup.log
    它會停掉 API，先把現在的資料存成 `before-restore-<時間>.dump`，再把備份匯入空的資料庫（整份成功或整份不做）。
    匯入失敗時資料庫是空的，用同一個指令把 `before-restore-….dump` 匯回去。
 
-   2a. 列出備份之後刪除、現在又回來的帳號（ID、名稱、Email）。先把 `before-restore-….dump` 匯進一個暫時的資料庫，再和還原後的比對，最後刪掉暫時的資料庫：
+   2a. 把備份之後刪除、現在又回來的帳號的 ID 存成 `deleted-since-backup.txt`。先把 `before-restore-….dump` 匯進一個暫時的資料庫，再和還原後的比對，最後刪掉暫時的資料庫：
 
    ```bash
    cd /opt/buygo/deploy
    podman exec -i buygo-db sh -c 'createdb -U "$POSTGRES_USER" before_restore && pg_restore -U "$POSTGRES_USER" -d before_restore --exit-on-error' < before-restore-<時間>.dump
-   podman exec buygo-db sh -c 'psql -U "$POSTGRES_USER" -d before_restore -Atc "SELECT id FROM users WHERE deleted_at IS NOT NULL" | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE TEMP TABLE gone (id uuid)" -c "COPY gone FROM STDIN" -c "SELECT u.id, u.display_name, u.email FROM users u JOIN gone USING (id) WHERE u.deleted_at IS NULL"'
+   podman exec buygo-db sh -c 'psql -U "$POSTGRES_USER" -d before_restore -Atc "SELECT id FROM users WHERE deleted_at IS NOT NULL" | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt -c "CREATE TEMP TABLE gone (id uuid)" -c "COPY gone FROM STDIN" -c "SELECT u.id FROM users u JOIN gone USING (id) WHERE u.deleted_at IS NULL"' > deleted-since-backup.txt
    podman exec buygo-db sh -c 'dropdb -U "$POSTGRES_USER" before_restore'
+   cat deleted-since-backup.txt
    ```
 
-   `(0 rows)` 表示沒有。
+   一行一個 ID；什麼都沒印表示沒有，第 3a 步就不用做。
 3. 照最後一行的提示執行 `deploy.sh <雜湊>`，它會補上備份之後才有的遷移，並啟動 API。
+
+   3a. 第 2a 步的檔案裡有 ID 時，把那些帳號再刪一次（AU-20）：
+
+   ```bash
+   cd /opt/buygo/deploy
+   podman exec -i buygo-api admin delete-user < deleted-since-backup.txt
+   ```
+
+   每個 ID 回一行：`deleted`、`already deleted`，或 `refused: …`（寫出是什麼擋住，例如還沒取貨的訂單所在的團購 ID、是系統管理員、停權中）。
+   有被拒絕的，先把擋住的事處理掉（請團主結束那張訂單、改掉角色、解除停權），再跑同一個指令；已經刪掉的會回 `already deleted`，重跑是安全的。
+   只要有一個沒刪掉，指令最後會多一行 `admin failed … users were not deleted`，結束狀態不是 0。重跑時，已經刪掉的 ID 前面會多一行 `record not found` 的紀錄：那是查不到「還沒刪除」的那個人，不是錯誤。
+   全部都是 `deleted` 或 `already deleted` 之後，`rm deleted-since-backup.txt`。
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 
 換主機或主機全毀時：在新主機做完 [launch-checklist.md](launch-checklist.md) 的第 4、6、7、8 節（DNS 改指新主機），再照上面還原。系統管理員的身分在資料裡，不必重設；
