@@ -26,6 +26,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
+import { parseWholeNumber } from '../../../../shared/utils/whole-number';
 import { groupBuyIdOf } from './group-buy-id';
 import {
   AllocationListComponent,
@@ -243,8 +244,9 @@ export class ProgressBatchComponent implements OnInit {
       else next.delete(specId);
       return next;
     });
-    const raw = input.value.trim() === '' ? 0 : Math.trunc(Number(input.value));
-    const quantity = Number.isFinite(raw) ? Math.max(0, Math.min(max, raw)) : 0;
+    const typed = input.value.trim() === '' ? 0 : parseWholeNumber(input.value);
+    // A fraction or an exponent is not a count: keep the number that was there.
+    const quantity = Math.max(0, Math.min(max, typed ?? this.state(specId).quantity));
     if (input.value !== '' && String(quantity) !== input.value) input.value = String(quantity);
     this.patch(specId, { quantity });
   }

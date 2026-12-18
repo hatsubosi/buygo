@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { parseWholeNumber } from '../../utils/whole-number';
 import { UiIcon } from '../icon/icon';
 
 let nextStepperId = 0;
@@ -140,8 +141,8 @@ export class UiStepper {
 
   protected onTyped(event: Event): void {
     const field = event.target as HTMLInputElement;
-    const typed = Number.parseInt(field.value.trim(), 10);
-    this.set(Number.isNaN(typed) ? this.value() : typed);
+    const typed = parseWholeNumber(field.value);
+    this.set(typed ?? this.value());
     // The model may not change (e.g. typed above max), so write the shown value back.
     field.value = String(this.value());
   }

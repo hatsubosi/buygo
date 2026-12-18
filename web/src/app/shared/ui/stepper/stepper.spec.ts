@@ -78,6 +78,43 @@ describe('UiStepper', () => {
     expect(input.value).toBe('2');
   });
 
+  it('reads thousands separators and full-width digits when typed', () => {
+    const { fixture, host, input } = setup(1);
+    host.max.set(null);
+    fixture.detectChanges();
+    input.value = '1,000';
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(host.qty()).toBe(1000);
+    expect(input.value).toBe('1000');
+
+    input.value = '２０';
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(host.qty()).toBe(20);
+  });
+
+  it('puts the old value back for a typed fraction, exponent or sign', () => {
+    const { fixture, host, input } = setup(1);
+    host.max.set(null);
+    fixture.detectChanges();
+    for (const typed of ['1.5', '1e3', '-3', '12abc', '', '1,,000']) {
+      input.value = typed;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(host.qty()).toBe(1);
+      expect(input.value).toBe('1');
+    }
+  });
+
+  it('clamps a typed number with separators to the maximum', () => {
+    const { fixture, host, input } = setup(1);
+    input.value = '1,000';
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(host.qty()).toBe(2);
+  });
+
   it('has no upper limit when max is null', () => {
     const { fixture, host, plus } = setup(2);
     host.max.set(null);

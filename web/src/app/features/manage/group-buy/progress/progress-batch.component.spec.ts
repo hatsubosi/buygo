@@ -257,6 +257,15 @@ describe('ProgressBatchComponent', () => {
     expect(confirmButton(el).disabled).toBe(true);
   });
 
+  it('keeps the old number when a fraction or an exponent is typed', async () => {
+    const { el, fixture } = await setup();
+    for (const typed of ['1.5', '1e3']) {
+      typeQty(el, 'm', typed);
+      fixture.detectChanges();
+      expect(qty(el, 'm').value).toBe('8');
+    }
+  });
+
   it('keeps quantities within what the spec has', async () => {
     const { el, fixture } = await setup();
     typeQty(el, 'l', '99');
