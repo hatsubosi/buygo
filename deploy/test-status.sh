@@ -158,6 +158,14 @@ check "the last attempt failed" "ATTENTION  deployed version: $H1, but the last 
   "$(deployed "2026-12-16T10:00:00Z $H1 ok
 2026-12-17T10:00:00Z $H2 failed: checking https://x
 ")"
+check "pulled lines between are skipped" "OK         deployed version: $H2 (deployed 2026-12-17T10:00:00Z)" "$(deployed "2026-12-16T09:59:00Z $H1 pulled ghcr.io/x/buygo-api:$H1@sha256:aa ghcr.io/x/buygo-web:$H1@sha256:bb
+2026-12-16T10:00:00Z $H1 ok
+2026-12-17T09:59:00Z $H2 pulled ghcr.io/x/buygo-api:$H2@sha256:cc ghcr.io/x/buygo-web:$H2@sha256:dd
+2026-12-17T10:00:00Z $H2 ok
+")"
+check "a pull and then nothing (killed)" "OK         deployed version: $H1 (deployed 2026-12-16T10:00:00Z)" "$(deployed "2026-12-16T10:00:00Z $H1 ok
+2026-12-17T09:59:00Z $H2 pulled ghcr.io/x/buygo-api:$H2@sha256:cc
+")"
 check "an old failure, then ok" "OK" "$(deployed "2026-12-15T10:00:00Z $H2 failed: pulling x (nothing was changed)
 2026-12-16T10:00:00Z $H1 ok
 " | awk '{ print $1 }')"

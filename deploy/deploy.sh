@@ -39,7 +39,7 @@ previous="$(awk -v tag="$TAG" '$3 == "ok" && $2 != tag { last = $2 } END { print
 failed() {
   log "$TAG failed: $1" | tee -a "$LOG" >&2
   if [ -n "$previous" ]; then
-    echo "The previous version is $previous. To go back: deploy/deploy.sh $previous" >&2
+    echo "The previous version is $previous. To go back: $PWD/deploy.sh $previous" >&2
   else
     echo "There is no previous version." >&2
   fi
@@ -126,9 +126,17 @@ aws_image=docker.io/amazon/aws-cli:2.44.2
 if own_storage; then
   images+=("$(sed -n 's/^Image=//p' quadlet/buygo-storage.container)" "$aws_image")
 fi
+# What each pull brought, one line in deployed.log: <image>@<digest>. The tag
+# can be moved in the registry; the digest says which image this really was.
+# A record only: nothing compares it with anything. Not an "ok" or "failed"
+# line, so what reads those lines (restore.sh, ci-entry.sh, status.sh) skips it.
+pulled=""
 for image in "${images[@]}"; do
   podman pull --quiet "$image" >/dev/null || failed "pulling $image (nothing was changed)"
+  digest="$(podman image inspect --format '{{.Digest}}' "$image" 2>/dev/null)" || digest=""
+  pulled="$pulled $image@${digest:-unknown}"
 done
+log "$TAG pulled$pulled" | tee -a "$LOG"
 
 write_env || failed "writing the containers' settings"
 # Other sites on this host (README.md, 同一個 Caddy 上的其他網站): the

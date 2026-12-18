@@ -28,7 +28,7 @@ fi
 systemctl --user stop buygo-api
 keep="before-restore-$(date -u +%Y%m%dT%H%M%SZ).dump"
 dump >"$keep"
-echo "The data as it was: deploy/$keep (delete it when the restore is confirmed)."
+echo "The data as it was: $PWD/$keep (delete it when the restore is confirmed)."
 
 # Into an empty database, all or nothing.
 # shellcheck disable=SC2016 # for the shell in the container
@@ -37,8 +37,8 @@ in_db 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGR
 in_db 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' <"$file"
 
 last="$(awk '$3 == "ok" { last = $2 } END { print last }' deployed.log 2>/dev/null || true)"
-echo "Restored. The API is stopped; start it with: deploy/deploy.sh ${last:-<full commit hash>}"
+echo "Restored. The API is stopped; start it with: $PWD/deploy.sh ${last:-<full commit hash>}"
 echo "Everything since the backup is undone. Accounts deleted since then are back, logins and"
-echo "addresses included: list them from deploy/$keep (deploy/README.md, 備份與還原, step 2a)"
+echo "addresses included: list them from $PWD/$keep (deploy/README.md in the repository, 備份與還原, step 2a)"
 echo "and, once the API is up, delete them again with 'admin delete-user' (step 3a). Personal"
 echo "data cleared 90 days after archiving is cleared again when the API starts."

@@ -480,7 +480,10 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`（不經過 Cloudflare 就拿掉 `SITE_PROXY`）。
 
-每次的結果記在 `deployed.log`。失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：Actions 的 Deploy 填那個標籤
+每次的結果記在 `deployed.log`：拉完映像後一行 `<時間> <雜湊> pulled <映像>@<digest> …`，最後一行 `<時間> <雜湊> ok` 或 `failed: …`。
+`pulled` 那一行記下這次拉到的每個映像的內容摘要（digest）：之後能確切知道當時跑的是哪一份映像，標籤哪天被換掉也看得出來，
+要拿回那一份可以 `podman pull <映像>@<digest>`。它**只是記錄，不是驗證**：沒有任何腳本拿它和什麼比對。
+失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：Actions 的 Deploy 填那個標籤
 （連那一版的腳本一起換回去），或在主機上（`sudo -iu deploy`，留著現在的腳本）：
 
 ```bash
@@ -681,7 +684,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
 
    每個 ID 回一行：`deleted`、`already deleted`，或 `refused: …`（寫出是什麼擋住，例如還沒取貨的訂單所在的團購 ID、是系統管理員、停權中）。
    有被拒絕的，先把擋住的事處理掉（請團主結束那張訂單、改掉角色、解除停權），再跑同一個指令；已經刪掉的會回 `already deleted`，重跑是安全的。
-   只要有一個沒刪掉，指令最後會多一行 `admin failed … users were not deleted`，結束狀態不是 0。重跑時，已經刪掉的 ID 前面會多一行 `record not found` 的紀錄：那是查不到「還沒刪除」的那個人，不是錯誤。
+   只要有一個沒刪掉，指令最後會多一行 `admin failed … users were not deleted`，結束狀態不是 0。
    全部都是 `deleted` 或 `already deleted` 之後，`rm deleted-since-backup.txt`。
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 
