@@ -113,4 +113,7 @@ type Repository interface {
 	// leaves all as it was. domainerr.ErrAborted when an order,
 	// registration, group buy or event of theirs appeared meanwhile.
 	Delete(ctx context.Context, userID string, now time.Time, check func(*Holdings) error) error
+	// IsDeleted reports whether the user exists and has been deleted: what
+	// tells "no longer" from "never" after Load or Delete said NotFound.
+	IsDeleted(ctx context.Context, userID string) (bool, error)
 }

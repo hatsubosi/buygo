@@ -134,6 +134,12 @@ func (r *AccountRepository) Delete(ctx context.Context, userID string, now time.
 	return txError(err)
 }
 
+func (r *AccountRepository) IsDeleted(ctx context.Context, userID string) (bool, error) {
+	var deleted bool
+	err := r.db.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NOT NULL)`, userID).Scan(&deleted).Error
+	return deleted, err
+}
+
 // holdsAll reports whether every row of h was locked. One that another
 // transaction added between two of the locks was not: it committed before
 // the user's row was taken, and none can be added after.
