@@ -11,6 +11,10 @@
 # aws-cli) stay either way: they are Docker's cache.
 set -uo pipefail
 P=buygo-rehearsal
+if [ "$#" -gt 1 ]; then
+  echo "usage: deploy/rehearsal/down.sh [--images]" >&2
+  exit 2
+fi
 case "${1:-}" in
   "" | --images) ;;
   *)

@@ -777,7 +777,8 @@ tail -n 20 /opt/buygo/deploy/backup.log
     搬完之後照上面的 2a、3a 用舊主機的資料庫列出名單。
 
 **演練沒做的**：真的 DNS 與真的憑證（演練的 Caddy 用自己的憑證）、Cloudflare 儀表板的下載（演練從替代 R2 的容器用金鑰取檔）、
-密碼管理工具與金鑰重建、自己存圖片時的 `restore-images.sh`（演練只做 R2 的做法）、備份之後刪帳號的那一步、
+密碼管理工具與金鑰重建、第 4 步換 GitHub 的三個 secret、第 3 步把舊主機 `/opt/buygo/sites/*.caddy` 放回去（新主機上的 `other.caddy` 是 `up.sh` 自己建的）、
+自己存圖片時的 `restore-images.sh`（演練只做 R2 的做法）、備份之後刪帳號的那一步、
 第 9 步的 cron 真的在時間到時跑起來（演練把那一行用標準輸入放進 `crontab`、讀回來確認，不等排程時間；`crontab -e` 的編輯器也沒用）。
 
 ### 在本機演練

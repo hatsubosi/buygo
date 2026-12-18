@@ -14,7 +14,9 @@
 #
 # Not rehearsed, as the README says: real DNS and certificates, the Cloudflare
 # dashboard (the dump comes out of the stand-in bucket with the old host's
-# key), the password manager, images kept on the host (restore-images.sh),
+# key), the password manager, replacing the GitHub secrets (README step 4),
+# putting the old host's /opt/buygo/sites/*.caddy back (the new host has the
+# other.caddy that up.sh makes), images kept on the host (restore-images.sh),
 # deleting the accounts that were deleted after the backup, and cron firing
 # (the crontab line is installed and read back, not waited for).
 set -euo pipefail
