@@ -70,3 +70,26 @@ func TestWindowCounter_ForgetsIdleKeys(t *testing.T) {
 	take(t, c, "c", t0.Add(27*time.Hour))
 	assert.Len(t, c.times, 1, "b's window is over: c")
 }
+
+func TestWindowCounter_FullTakesNothing(t *testing.T) {
+	c := NewWindowCounter(2, day)
+	full := func(now time.Time) bool {
+		t.Helper()
+		got, err := c.Full(context.Background(), "a", now)
+		require.NoError(t, err)
+		return got
+	}
+	assert.False(t, full(t0), "nothing taken")
+	for range 10 { // asking uses nothing up
+		assert.False(t, full(t0))
+	}
+	require.True(t, take(t, c, "a", t0))
+	assert.False(t, full(t0))
+	require.True(t, take(t, c, "a", t0.Add(time.Hour)), "both units were still there after the questions")
+	assert.True(t, full(t0.Add(2*time.Hour)))
+	assert.False(t, full(t0.Add(day)), "exactly one window later the first no longer counts")
+	assert.False(t, c.times["b"] != nil, "asking about someone does not record them")
+	_, _ = c.Full(context.Background(), "b", t0)
+	assert.Empty(t, c.times["b"])
+	assert.False(t, take(t, c, "a", t0.Add(2*time.Hour)))
+}

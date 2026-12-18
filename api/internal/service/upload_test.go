@@ -10,6 +10,7 @@ import (
 	stdimage "image"
 	"image/png"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -403,6 +404,9 @@ func (brokenQuota) Take(context.Context, string, time.Time) (bool, error) {
 	return false, errors.New("dial tcp 10.1.2.3: connection refused")
 }
 func (brokenQuota) GiveBack(context.Context, string, time.Time) error { return nil }
+func (brokenQuota) Full(context.Context, string, time.Time) (bool, error) {
+	return false, errors.New("dial tcp 10.1.2.3: connection refused")
+}
 
 // Without the count nobody knows whether the limit is reached: nothing is stored.
 func TestUploadImage_RefusedWhenTheCountIsUnknown(t *testing.T) {
@@ -434,4 +438,68 @@ func TestRule_UP01_DailyLimitAcrossInstances(t *testing.T) {
 	shared := newUploadQuota()
 	assert.Equal(t, service.MaxUploadsPerDay, granted(shared, shared))
 	assert.Equal(t, 2*service.MaxUploadsPerDay, granted(newUploadQuota(), newUploadQuota()))
+}
+
+// TestRule_UP02_DailyCountAskedBeforeTheBody: HasRoom answers from the count
+// without taking a unit; the atomic Take when the picture is accepted still
+// stops the uploads that passed the question together.
+func TestRule_UP02_DailyCountAskedBeforeTheBody(t *testing.T) {
+	e := newUploadEnv(t)
+	for i := 0; i < service.MaxUploadsPerDay-1; i++ {
+		_, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
+		require.NoError(t, err)
+	}
+
+	t.Run("asking takes no unit", func(t *testing.T) {
+		for range 50 {
+			require.NoError(t, e.up.HasRoom(e.orgCtx))
+		}
+		_, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
+		require.NoError(t, err, "the last unit was still there after 50 questions")
+		for range 50 {
+			err = e.up.HasRoom(e.orgCtx)
+			require.ErrorIs(t, err, service.ErrResourceExhausted)
+			assert.Contains(t, err.Error(), "今天的上傳次數已達上限")
+		}
+		e.clk.Advance(24 * time.Hour)
+		assert.NoError(t, e.up.HasRoom(e.orgCtx), "24 hours later there is room again")
+	})
+
+	t.Run("uploads that all passed the question are still held to the limit", func(t *testing.T) {
+		e := newUploadEnv(t)
+		for i := 0; i < service.MaxUploadsPerDay-1; i++ {
+			_, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
+			require.NoError(t, err)
+		}
+		var passed, stored atomic.Int64
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for range 2 {
+			wg.Go(func() {
+				<-start
+				if e.up.HasRoom(e.orgCtx) != nil {
+					return
+				}
+				passed.Add(1)
+				if _, err := e.up.UploadImage(e.orgCtx, image.PurposeCover, tiny); err == nil {
+					stored.Add(1)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		assert.EqualValues(t, 1, stored.Load(), "one unit left, one upload stored")
+	})
+
+	t.Run("an unknown count does not refuse; the take decides", func(t *testing.T) {
+		store := &countingStore{Store: e.bucket.Store}
+		up := service.NewUploadService(store, testImageBase, webpconv.New(), postgres.NewGroupBuyRepository(e.db), brokenQuota{}, e.clk.Now)
+		assert.NoError(t, up.HasRoom(e.orgCtx))
+		_, err := up.UploadImage(e.orgCtx, image.PurposeCover, tiny)
+		assert.ErrorIs(t, err, service.ErrUnavailable)
+	})
+
+	t.Run("nobody signed in has no count", func(t *testing.T) {
+		assert.ErrorIs(t, e.up.HasRoom(context.Background()), service.ErrUnauthorized)
+	})
 }

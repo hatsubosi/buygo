@@ -51,6 +51,22 @@ func (c *WindowCounter) Take(_ context.Context, key string, now time.Time) (bool
 	return true, nil
 }
 
+// Full reports whether Take would refuse key now, and records nothing. It
+// is a question only: between asking and taking another request may take
+// the last unit, so Take is still the one that decides.
+func (c *WindowCounter) Full(_ context.Context, key string, now time.Time) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cutoff := now.Add(-c.window)
+	n := 0
+	for _, t := range c.times[key] {
+		if t.After(cutoff) {
+			n++
+		}
+	}
+	return n >= c.limit, nil
+}
+
 // GiveBack undoes a Take of key at now. The error is always nil.
 func (c *WindowCounter) GiveBack(_ context.Context, key string, now time.Time) error {
 	c.mu.Lock()

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -280,4 +281,197 @@ func TestRule_UP03_WaitingUploadIsAnsweredInTime(t *testing.T) {
 			t.Error("more than the limit was taken")
 		}
 	})
+}
+
+// bodyCounter counts the bytes the handlers below read of a request.
+type bodyCounter struct {
+	io.ReadCloser
+	n *atomic.Int64
+}
+
+func (b bodyCounter) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	b.n.Add(int64(n))
+	return n, err
+}
+
+// postUnfinished sends a request whose body never ends (until the test lets it
+// go), with the given Content-Length (-1: chunked), and returns the answer
+// the server gives while the body is still unsent, and how long it took.
+func postUnfinished(t *testing.T, url string, contentLength int64, feed io.Reader) (status int, body string, took time.Duration) {
+	t.Helper()
+	pr, pw := io.Pipe()
+	defer pw.Close()
+	if feed != nil {
+		go func() { _, err := io.Copy(pw, feed); pw.CloseWithError(err) }()
+	}
+	req, err := http.NewRequest(http.MethodPost, url, pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.ContentLength = contentLength
+	req.Header.Set("Content-Type", "application/json")
+	started := time.Now()
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("no answer: %v", err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b), time.Since(started)
+}
+
+// zeros is an endless body.
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+// TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody: a refusal the
+// headers are enough for is sent at once, with none of the body read and no
+// wait for a slot: not signed in, not allowed to upload, today's count used
+// up, a Content-Length over the request ceiling. The body below never ends,
+// so reading it would show.
+// closeNow ends the connections first, so a handler stuck reading a body
+// that never ends (a failing test) does not hold Close.
+func closeNow(srv *httptest.Server) {
+	srv.CloseClientConnections()
+	srv.Close()
+}
+
+func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
+	refuse := func(status int, code string) func(http.ResponseWriter, *http.Request) bool {
+		return func(w http.ResponseWriter, r *http.Request) bool {
+			err := connect.NewError(map[int]connect.Code{401: connect.CodeUnauthenticated, 403: connect.CodePermissionDenied, 429: connect.CodeResourceExhausted}[status], errors.New(code))
+			_ = connect.NewErrorWriter().Write(w, r, err)
+			return false
+		}
+	}
+	var read atomic.Int64
+	serve := func(admit func(http.ResponseWriter, *http.Request) bool, atOnce int) *httptest.Server {
+		var reached atomic.Bool
+		gate := uploadGate(admit, atOnce, time.Minute, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Store(true) }))
+		srv := newUploadTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Body = bodyCounter{r.Body, &read}
+			gate.ServeHTTP(w, r)
+		}))
+		t.Cleanup(func() { closeNow(srv) })
+		return srv
+	}
+	maxBody := int64(maxUploadRequestBytes)
+
+	for name, tt := range map[string]struct {
+		admit  func(http.ResponseWriter, *http.Request) bool
+		length int64
+		status int
+		text   string
+	}{
+		"not signed in":       {refuse(401, "login required"), maxBody, 401, "login required"},
+		"not allowed":         {refuse(403, "permission denied"), maxBody, 403, "permission denied"},
+		"daily count used up": {refuse(429, "今天的上傳次數已達上限"), 1 << 20, 429, "今天的上傳次數已達上限"},
+		// A Content-Length over the ceiling, from someone who may upload.
+		"too large by Content-Length": {admitAll, maxBody + 1, 429, uploadTooLarge},
+		// Not signed in beats too large: nothing about the size is told to
+		// someone who may not upload.
+		"not signed in and too large": {refuse(401, "login required"), maxBody + 1, 401, "login required"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			read.Store(0)
+			// One slot, held by no one: a refusal must not wait for one either.
+			srv := serve(tt.admit, 1)
+			status, body, took := postUnfinished(t, srv.URL, tt.length, nil)
+			if status != tt.status || !strings.Contains(body, tt.text) {
+				t.Errorf("answer = %d %s", status, body)
+			}
+			if took > 2*time.Second {
+				t.Errorf("answered after %v", took)
+			}
+			if n := read.Load(); n != 0 {
+				t.Errorf("read %d bytes of the body", n)
+			}
+		})
+	}
+
+	t.Run("a refusal does not wait for a slot", func(t *testing.T) {
+		entered, leave := make(chan struct{}, 1), make(chan struct{})
+		var once sync.Once
+		gate := uploadGate(func(w http.ResponseWriter, r *http.Request) bool {
+			if r.Header.Get("X-Refuse") == "" {
+				return true
+			}
+			return refuse(401, "login required")(w, r)
+		}, 1, time.Minute, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { entered <- struct{}{}; <-leave }))
+		srv := newUploadTestServer(gate)
+		t.Cleanup(func() { closeNow(srv) })
+		t.Cleanup(func() { once.Do(func() { close(leave) }) })
+		go func() { _, _ = http.Post(srv.URL, "application/json", strings.NewReader("{}")) }()
+		<-entered // the only slot is taken
+
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader("{}"))
+		req.Header.Set("X-Refuse", "1")
+		req.Header.Set("Content-Type", "application/json")
+		started := time.Now()
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != 401 || time.Since(started) > 2*time.Second {
+			t.Errorf("status %d after %v", resp.StatusCode, time.Since(started))
+		}
+	})
+
+	t.Run("a body with no Content-Length is cut at the ceiling with the same message", func(t *testing.T) {
+		read.Store(0)
+		_, rpc := buygov1connect.NewUploadServiceHandler(&sizeUploader{}, handlerOptions(maxUploadRequestBytes)...)
+		real := newUploadTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Body = bodyCounter{r.Body, &read}
+			uploadGate(admitAll, maxUploadsAtOnce, time.Second, rpc).ServeHTTP(w, r)
+		}))
+		t.Cleanup(func() { closeNow(real) })
+		status, body, _ := postUnfinished(t, real.URL+buygov1connect.UploadServiceUploadImageProcedure, -1, zeros{})
+		if status != http.StatusTooManyRequests || !strings.Contains(body, uploadTooLarge) {
+			t.Errorf("answer = %d %s", status, body)
+		}
+		if n := read.Load(); n < maxBody || n > maxBody+(1<<20) {
+			t.Errorf("read %d bytes; the ceiling is %d", n, maxBody)
+		}
+	})
+
+	t.Run("the same message for a Content-Length over the ceiling on the real handler", func(t *testing.T) {
+		_, rpc := buygov1connect.NewUploadServiceHandler(&sizeUploader{}, handlerOptions(maxUploadRequestBytes)...)
+		srv := newUploadTestServer(uploadGate(admitAll, maxUploadsAtOnce, time.Second, rpc))
+		t.Cleanup(func() { closeNow(srv) })
+		status, body, _ := postUnfinished(t, srv.URL+buygov1connect.UploadServiceUploadImageProcedure, maxBody+1, nil)
+		if status != http.StatusTooManyRequests || !strings.Contains(body, uploadTooLarge) || !strings.Contains(body, "resource_exhausted") {
+			t.Errorf("answer = %d %s", status, body)
+		}
+	})
+}
+
+// A refusal made while the client is still sending a big body reaches it,
+// on one keep-alive connection that net/http then closes: the client sees the
+// status, not a broken connection, and a next request works.
+func TestRule_UP02_RefusalReachesAClientThatIsStillSending(t *testing.T) {
+	refuse := func(w http.ResponseWriter, r *http.Request) bool {
+		_ = connect.NewErrorWriter().Write(w, r, connect.NewError(connect.CodeUnauthenticated, errors.New("login required")))
+		return false
+	}
+	srv := newUploadTestServer(uploadGate(refuse, 1, time.Second, http.NotFoundHandler()))
+	t.Cleanup(func() { closeNow(srv) })
+	client := &http.Client{Timeout: 10 * time.Second}
+	const size = 40 << 20
+	for i := range 3 {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, io.LimitReader(zeros{}, size))
+		req.ContentLength = size
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("request %d: no answer: %v", i, err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("request %d: status %d", i, resp.StatusCode)
+		}
+	}
 }

@@ -14,6 +14,7 @@ import (
 // imageUploader is what UploadHandler needs from the service layer.
 type imageUploader interface {
 	MayUpload(ctx context.Context) error
+	HasRoom(ctx context.Context) error
 	UploadImage(ctx context.Context, purpose image.Purpose, file []byte) (*service.UploadedImage, error)
 }
 
@@ -28,10 +29,15 @@ func NewUploadHandler(svc imageUploader) *UploadHandler {
 
 var _ buygov1connect.UploadServiceHandler = (*UploadHandler)(nil)
 
-// MayUpload is the Connect error for a caller who may not upload, nil for one
-// who may; the server asks before it reads the request.
+// MayUpload is the Connect error for a caller who may not upload now, nil for
+// one who may; the server asks before it reads the request. Permission is
+// answered first, so someone who may not upload hears nothing about the
+// count; then the count, read-only (UploadImage takes the unit).
 func (h *UploadHandler) MayUpload(ctx context.Context) error {
-	return mapError(h.svc.MayUpload(ctx))
+	if err := h.svc.MayUpload(ctx); err != nil {
+		return mapError(err)
+	}
+	return mapError(h.svc.HasRoom(ctx))
 }
 
 func (h *UploadHandler) UploadImage(ctx context.Context, req *connect.Request[v1.UploadImageRequest]) (*connect.Response[v1.UploadImageResponse], error) {

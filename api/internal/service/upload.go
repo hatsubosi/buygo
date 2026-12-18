@@ -16,6 +16,9 @@ import (
 // (UP-01).
 const MaxUploadsPerDay = 100
 
+// msgUploadCountUsedUp is what a person at the limit is told.
+const msgUploadCountUsedUp = "今天的上傳次數已達上限"
+
 // UploadWindow is the time MaxUploadsPerDay is counted over.
 const UploadWindow = 24 * time.Hour
 
@@ -29,6 +32,10 @@ type UploadQuota interface {
 	Take(ctx context.Context, userID string, now time.Time) (bool, error)
 	// GiveBack undoes a Take of userID at now.
 	GiveBack(ctx context.Context, userID string, now time.Time) error
+	// Full reports whether Take would refuse userID at now, and records
+	// nothing. Only a question: another request may take the last unit
+	// before this one's Take, and Take decides.
+	Full(ctx context.Context, userID string, now time.Time) (bool, error)
 }
 
 // UploadService takes uploaded images (A-16b).
@@ -72,6 +79,29 @@ func (s *UploadService) MayUpload(ctx context.Context) error {
 	return nil
 }
 
+// HasRoom is the answer to "may this person still upload today" from the
+// count alone, without taking a unit (A-16b: asked from the headers, before
+// the body is read). ResourceExhausted when the count is used up. A count
+// that does not answer is no refusal here: UploadImage's Take decides, and
+// refuses Unavailable, so the two checks cannot disagree into a wrong
+// "used up". Two requests can both pass HasRoom with one unit left; only
+// the first Take succeeds.
+func (s *UploadService) HasRoom(ctx context.Context) error {
+	userID, _, err := checkLogin(ctx)
+	if err != nil {
+		return err
+	}
+	full, err := s.quota.Full(ctx, userID, s.now())
+	if err != nil {
+		slog.Warn("Upload count did not answer to a question", "error", err)
+		return nil
+	}
+	if full {
+		return exhausted(msgUploadCountUsedUp)
+	}
+	return nil
+}
+
 // UploadImage converts file and stores it as a new object. Whoever MayUpload
 // may, up to MaxUploadsPerDay in any 24 hours. A file refused before its
 // pixels were unpacked does not count, nor does an image that could not be
@@ -106,7 +136,7 @@ func (s *UploadService) UploadImage(ctx context.Context, purpose image.Purpose, 
 		return nil, fmt.Errorf("%w: 暫時無法上傳圖片，請稍後再試", ErrUnavailable)
 	}
 	if !ok {
-		return nil, exhausted("今天的上傳次數已達上限")
+		return nil, exhausted(msgUploadCountUsedUp)
 	}
 	counts := false
 	defer func() {

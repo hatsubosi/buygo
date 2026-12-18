@@ -105,6 +105,7 @@
 | PR-12 | 把團購改成整單結算時，只要有任何一項商品覆寫了匯率或進位，整個修改拒絕（`FailedPrecondition`，訊息列出那些商品的名稱）；不自動清掉覆寫，由主辦人先到商品頁清掉（開發者 2026-11-16 決定，→ A-1） | `TestRule_PR12_SwitchToWholeOrderRejectedWhileOverridesExist` |
 | PR-13 | 具名的規格可以自訂原始價格（空 = 沿用商品的，即所有規格同價）；預設規格不可自訂（`InvalidArgument`）。每個規格的台幣價格 `price_final` = 自己的原始價格（沒有就用商品的）以商品的有效匯率與進位照 A-2 換算；建立、更新商品與 PR-04 重算時一起算；整單結算的團購也可以自訂；下單的單價取規格的 `price_final`，整單結算取規格的有效原始價格（開發者 2026-12-08 決定，→ A-2） | `TestRule_PR13_SpecOverridesPrice` |
 | UP-01 | 只有主辦人、系統管理員、或任何團購與活動的經營者能上傳圖片；限圖片類型與大小，每人在任何 24 小時內最多 100 張（被拒絕的不算，但解開後才發現損壞的算一張；計數放在 API 的記憶體裡，見 A-16b）；伺服器轉成 WebP 並去掉拍攝地點等中繼資料才存；把物件鍵掛到商品或團購上時，後端要確認那個物件存在、而且是呼叫者自己上傳的（→ A-16b） | `TestRule_UP01_UploadRestricted` |
+| UP-02 | 上傳圖片時，標頭就能判斷的拒絕，在讀本文之前送出，不讀本文、不排隊等位子、也不把本文讀完：依序是沒登入、不能上傳、今天的次數已用完（只問不取，真正占一次仍在收下圖片時原子地做，同時送出的請求不會超過上限）、Content-Length 超過請求上限（14 MiB，回 `ResourceExhausted`「圖片超過 10 MiB，請換一張」）。前面的答案先出：沒登入的人聽不到任何關於目標或大小的事，不能上傳的人聽不到次數。沒有 Content-Length 的本文照常讀到上限就停，回同一句；格式、損壞、超過 10 MiB 的圖片仍要讀完才能判斷（開發者 2026-12-18 決定，→ A-16b） | `TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody`、`TestRule_UP02_DailyCountAskedBeforeTheBody`、`TestRule_UP02_PermissionIsAnsweredBeforeTheCount` |
 | UP-03 | 同時最多 8 個上傳，第 9 個起排隊，最多等 20 秒，等的時候不讀本文、不占每日次數；等不到就回 `ResourceExhausted`（HTTP 429）、`Retry-After: 5` 與「上傳圖片的人太多，請稍後再試」。20 秒比伺服器的讀取與寫入逾時（各 30 秒）至少短 5 秒，所以回答送得出去，不會變成空回應或 502（開發者 2026-12-18 決定，→ A-16b） | `TestRule_UP03_WaitingUploadIsAnsweredInTime` |
 
 ## 下單

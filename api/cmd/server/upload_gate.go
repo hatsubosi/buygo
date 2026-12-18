@@ -30,17 +30,31 @@ const (
 	uploadWrite = 4 * time.Minute
 )
 
+// uploadTooLarge is what a request over the ceiling is told, whether its
+// Content-Length says so or its body turns out so.
+const uploadTooLarge = "圖片超過 10 MiB，請換一張"
+
 // uploadGate stands before the upload service, because Connect reads the
 // whole request before any interceptor runs. admit decides from the headers
-// and answers those it refuses.
+// (signed in, may upload, count not used up) and answers those it refuses.
+//
+// What the headers decide is answered without reading the body and without
+// waiting for a slot, in this order: admit, then a Content-Length over the
+// ceiling. A body with no Content-Length is read, up to the ceiling. The
+// refused body is not drained: net/http closes the connection after the
+// answer when megabytes are unread, and the answer reaches the client first.
 func uploadGate(admit func(http.ResponseWriter, *http.Request) bool, atOnce int, wait time.Duration, next http.Handler) http.Handler {
 	slots := make(chan struct{}, atOnce)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !admit(w, r) {
-			// A refusal sent while the browser still uploads can get lost; what
-			// it sends is thrown away, not kept.
-			_, _ = io.CopyN(io.Discard, r.Body, maxUploadRequestBytes)
 			return
+		}
+		switch {
+		case r.ContentLength > maxUploadRequestBytes:
+			refuse(w, r, connect.NewError(connect.CodeResourceExhausted, errors.New(uploadTooLarge)))
+			return
+		case r.ContentLength < 0:
+			r.Body = &ceilingBody{ReadCloser: r.Body, left: maxUploadRequestBytes}
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), wait)
 		defer cancel()
@@ -53,9 +67,7 @@ func uploadGate(admit func(http.ResponseWriter, *http.Request) bool, atOnce int,
 			// Unavailable.
 			w.Header().Set("Retry-After", uploadRetryAfter)
 			err := connect.NewError(connect.CodeResourceExhausted, errors.New("上傳圖片的人太多，請稍後再試"))
-			if werr := connect.NewErrorWriter().Write(w, r, err); werr != nil {
-				slog.Warn("writing a refusal failed", "error", werr)
-			}
+			refuse(w, r, err)
 			return
 		}
 		now := time.Now()
@@ -65,4 +77,33 @@ func uploadGate(admit func(http.ResponseWriter, *http.Request) bool, atOnce int,
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refuse answers err in the protocol of the request.
+func refuse(w http.ResponseWriter, r *http.Request, err error) {
+	if werr := connect.NewErrorWriter().Write(w, r, err); werr != nil {
+		slog.Warn("writing a refusal failed", "error", werr)
+	}
+}
+
+// ceilingBody reads at most left bytes of a body whose length is not known;
+// asked for one more it fails with the error Connect passes on as it is.
+type ceilingBody struct {
+	io.ReadCloser
+	left int64
+}
+
+func (b *ceilingBody) Read(p []byte) (int, error) {
+	if b.left < 0 {
+		return 0, connect.NewError(connect.CodeResourceExhausted, errors.New(uploadTooLarge))
+	}
+	if int64(len(p)) > b.left+1 {
+		p = p[:b.left+1]
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.left -= int64(n)
+	if b.left < 0 { // one byte past the ceiling
+		return n - 1, connect.NewError(connect.CodeResourceExhausted, errors.New(uploadTooLarge))
+	}
+	return n, err
 }
