@@ -87,6 +87,15 @@ describe('DeleteMeComponent', () => {
     expect(el.querySelector('a[href="https://forms.example/a"]')).not.toBeNull();
   });
 
+  it('says what a restore from a backup does, and the one case where the person must delete again', async () => {
+    const { el } = await setup([]);
+    const text = el.textContent ?? '';
+    expect(text).toContain('刪除後立刻生效，無法復原');
+    expect(text).toContain('只有網站壞了要從備份還原時，資料會暫時回來，我們會再刪除一次');
+    expect(text).toContain('我們無從得知最後一次備份之後有誰刪除過');
+    expect(text).toContain('資料會留著，要請你登入後再刪除一次');
+  });
+
   it('deletes only once the own name is typed, then leaves', async () => {
     const { account, auth, type, submit, button } = await setup([]);
     expect(button()?.disabled).toBe(true);

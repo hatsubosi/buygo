@@ -43,5 +43,7 @@ describe('privacy and terms pages', () => {
     const text = render(PrivacyPageComponent, FORM).textContent ?? '';
     expect(text).toContain('萬一網站壞了要從備份還原，備份之後才清掉的資料會跟著回來');
     expect(text).toContain('還原後我們會把這些使用者再刪除一次');
+    expect(text).toContain('只有一種情況做不到');
+    expect(text).toContain('我們無從得知最後一次備份之後有誰刪除過');
   });
 });
