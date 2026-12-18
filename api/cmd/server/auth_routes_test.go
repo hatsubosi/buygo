@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hatsubosi/buygo/api/cmd/internal/settings"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
@@ -20,7 +21,7 @@ func TestMain(m *testing.M) { pgtest.Main(m) }
 func TestRule_AU11_DevLoginOnlyInDevelopment(t *testing.T) {
 	devLoginStatus := func(t *testing.T, appEnv, flag string) (int, error) {
 		t.Helper()
-		enabled, err := devLoginFromEnv(appEnv, flag)
+		enabled, err := settings.DevLoginFromEnv(appEnv, flag)
 		if err != nil {
 			return 0, err
 		}
@@ -56,10 +57,11 @@ var testCookieKey = []byte("0123456789abcdef0123456789abcdef")
 // A provider without a client ID answers 404 on all its
 // endpoints and is left out of /auth/providers; the others work.
 func TestAuthRoutes_ProviderWithoutClientIDIsDisabled(t *testing.T) {
-	providers, order, err := providersFromEnv(func(k string) string {
-		return map[string]string{"BUYGO_LINE_CLIENT_ID": "l-id", "BUYGO_LINE_CLIENT_SECRET": "l-secret"}[k]
+	cfg, errs := settings.Load(func(k string) string {
+		return map[string]string{"APP_ENV": "development", "BUYGO_LINE_CLIENT_ID": "l-id", "BUYGO_LINE_CLIENT_SECRET": "l-secret"}[k]
 	})
-	require.NoError(t, err)
+	require.Empty(t, errs)
+	providers, order := cfg.Providers, cfg.ProviderOrder
 	mux := http.NewServeMux()
 	registerAuthRoutes(mux, pgtest.New(t), authConfig{
 		SiteOrigin: "http://buygo.test", AppEnv: "production", CookieKey: testCookieKey,

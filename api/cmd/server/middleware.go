@@ -6,8 +6,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"os"
-	"strconv"
 	"strings"
 )
 
@@ -94,16 +92,4 @@ func rateLimit(l limiter, trustProxy bool) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-// rateLimitFromEnv reads RATE_LIMIT_RPS and RATE_LIMIT_BURST.
-func rateLimitFromEnv() (rps float64, burst int) {
-	rps, burst = 100, 200
-	if f, err := strconv.ParseFloat(os.Getenv("RATE_LIMIT_RPS"), 64); err == nil && f > 0 {
-		rps = f
-	}
-	if n, err := strconv.Atoi(os.Getenv("RATE_LIMIT_BURST")); err == nil && n > 0 {
-		burst = n
-	}
-	return rps, burst
 }

@@ -14,20 +14,6 @@ import (
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 )
 
-// A-13: APP_ENV unset counts as production; only "development" is development.
-func TestIsDevelopment(t *testing.T) {
-	for env, want := range map[string]bool{
-		"":            false,
-		"production":  false,
-		"staging":     false,
-		"development": true,
-	} {
-		if got := isDevelopment(env); got != want {
-			t.Errorf("isDevelopment(%q) = %v, want %v", env, got, want)
-		}
-	}
-}
-
 // OR-18: a request message over 1 MiB is rejected by the handler itself.
 func TestConnectHandlerOptions_RejectMessagesOver1MiB(t *testing.T) {
 	path, h := buygov1connect.NewGroupBuyServiceHandler(

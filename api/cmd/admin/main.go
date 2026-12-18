@@ -3,11 +3,20 @@
 //
 //	admin promote <user ID>              make the user a sysadmin
 //	admin delete-user [<user ID>... | -] delete the users again, as they did themselves
+//	admin check-config                   check the settings the server needs, start nothing
 //
 // The first sysadmin has to come from here: the API only lets an existing
 // sysadmin change roles, and no HTTP route does this (AU-10). The user ID is
 // shown on the user's own profile page. The command reads the same DB_*
 // environment variables as cmd/migrate.
+//
+// check-config reads the same settings, from the same environment, as the
+// server (cmd/internal/settings, the one function both call) and prints
+// "settings ok" with a summary, or every problem it finds, one per line, and
+// exits non-zero. It opens no database or network connection, reads no .env
+// file and starts nothing; deploy/deploy.sh runs it in the new image before it
+// changes anything. A message names the setting, never a secret's value. It
+// cannot know whether a well-formed secret is the right one.
 //
 // delete-user is for after a restore from a backup: someone who deleted their
 // account since the backup was made is back, and this deletes them again
@@ -34,6 +43,7 @@ import (
 	"github.com/joho/godotenv"
 	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/cmd/internal/settings"
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/account"
@@ -41,11 +51,17 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-const usage = "usage: admin promote <user ID> | admin delete-user [<user ID>... | -]"
+const usage = "usage: admin promote <user ID> | admin delete-user [<user ID>... | -] | admin check-config"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	if err := runWithEnv(context.Background(), os.Args[1:], os.Stdin, os.Stdout); err != nil {
+		var wrong *settingsError
+		if errors.As(err, &wrong) {
+			// The problems are already printed, one per line.
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		slog.Error("admin failed", "error", err)
 		os.Exit(1)
 	}
@@ -56,6 +72,10 @@ func main() {
 func runWithEnv(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
 	if err := checkArgs(args); err != nil {
 		return err
+	}
+	if args[0] == "check-config" {
+		// Before .env and the database: it must not need either.
+		return checkConfig(os.Getenv, stdout)
 	}
 	_ = godotenv.Load()
 	cfg, err := dbConfigFromEnv()
@@ -88,6 +108,11 @@ func checkArgs(args []string) error {
 			return fmt.Errorf("\"-\" (IDs from standard input) stands alone; %s", usage)
 		}
 		return nil // each ID is checked as it is read: a bad one is one line of output
+	case "check-config":
+		if len(args) != 1 {
+			return errors.New("check-config takes no arguments; " + usage)
+		}
+		return nil
 	case "promote":
 	default:
 		return fmt.Errorf("unknown command %q; %s", args[0], usage)
@@ -107,6 +132,9 @@ func checkArgs(args []string) error {
 func run(ctx context.Context, database *gorm.DB, args []string, stdin io.Reader, stdout io.Writer) error {
 	if err := checkArgs(args); err != nil {
 		return err
+	}
+	if args[0] == "check-config" {
+		return checkConfig(os.Getenv, stdout)
 	}
 	if args[0] == "delete-user" {
 		return deleteUsers(ctx, database, args[1:], stdin, stdout)
@@ -130,6 +158,39 @@ func run(ctx context.Context, database *gorm.DB, args []string, stdin io.Reader,
 	// characters into the operator's terminal.
 	_, err = fmt.Fprintf(stdout, "promoted %s (%q) to sysadmin\n", id, u.DisplayName)
 	return err
+}
+
+// settingsError says that check-config found problems.
+type settingsError struct{ count int }
+
+func (e *settingsError) Error() string {
+	if e.count == 1 {
+		return "1 setting is wrong; the server would not start with it"
+	}
+	return fmt.Sprintf("%d settings are wrong; the server would not start with them", e.count)
+}
+
+// checkConfig runs the settings check the server runs at start-up and prints
+// the outcome: "settings ok" and what is on, or every problem, one line each.
+func checkConfig(getenv func(string) string, stdout io.Writer) error {
+	s, errs := settings.Load(getenv)
+	if len(errs) > 0 {
+		for _, err := range errs {
+			if _, werr := fmt.Fprintln(stdout, err); werr != nil {
+				return werr
+			}
+		}
+		return &settingsError{count: len(errs)}
+	}
+	if _, err := fmt.Fprintln(stdout, "settings ok"); err != nil {
+		return err
+	}
+	for _, line := range s.Summary() {
+		if _, err := fmt.Fprintln(stdout, "  "+line); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // userIDs are the IDs to act on: the arguments, or the lines of stdin when

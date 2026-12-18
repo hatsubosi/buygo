@@ -599,16 +599,16 @@ profit        = revenue - cost
 | 變數 | 用途 |
 |---|---|
 | `APP_ENV` | `development` 或 `production`；沒設視同 `production` |
-| `PORT` | API 監聽的埠；沒設是 `8080`。程式不檢查格式：值壞了啟動時監聽失敗、程序結束。開發環境沒設 `BUYGO_SITE_ORIGIN` 時，預設來源是 `http://localhost:<PORT>`（`cmd/seed` 也讀它來組登入連結）。正式部署的 Caddy 轉給 `api:8080`，不改它 |
+| `PORT` | API 監聽的埠；沒設是 `8080`。必須是 1 到 65535 的整數，其他值拒絕啟動。開發環境沒設 `BUYGO_SITE_ORIGIN` 時，預設來源是 `http://localhost:<PORT>`（`cmd/seed` 也讀它來組登入連結）。正式部署的 Caddy 轉給 `api:8080`，不改它 |
 | `BUYGO_SITE_ORIGIN` | 本站來源，例如 `https://example.com`；用於檢查 `Origin` 與組回呼網址、導回網址 |
 | `BUYGO_DEFAULT_TIME_ZONE` | 預設時區（IANA 名稱，例如 `Asia/Taipei`）：新活動的初始時區，也是前端判斷「裝置的時區是不是不同」的基準（`GetMe` 回傳）；沒設是 `Asia/Taipei`，名稱不存在或是 `Local` 就拒絕啟動（EV-06） |
 | `BUYGO_CONTACT_URL` | 網站經營者的聯絡網址（表單或社群頁，一定要 `https`），公開顯示在 `/privacy` 與 `/terms`，由 `GetMe` 回傳；`APP_ENV` 不是 `development` 時沒設就拒絕啟動 |
 | `BUYGO_COOKIE_KEY` | 簽 `buygo_oauth` 用的金鑰，至少 32 個隨機位元組（base64）；`APP_ENV` 不是 `development` 時缺少或太短就拒絕啟動 |
 | `BUYGO_DEV_LOGIN` | `true` 時開啟假登入；只在 `APP_ENV=development` 時允許 |
-| `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET` | Discord 登入。ID 沒設，那一家就不啟用；ID 有設而密鑰沒設 → 拒絕啟動 |
+| `BUYGO_DISCORD_CLIENT_ID`、`BUYGO_DISCORD_CLIENT_SECRET` | Discord 登入。ID 與密鑰都沒設，那一家就不啟用；只設其中一個（ID 沒有密鑰，或密鑰沒有 ID）→ 拒絕啟動 |
 | `BUYGO_LINE_CLIENT_ID`、`BUYGO_LINE_CLIENT_SECRET` | LINE 登入（LINE 的 channel ID 與 channel secret），規則同上 |
 | `BUYGO_GOOGLE_CLIENT_ID`、`BUYGO_GOOGLE_CLIENT_SECRET` | Google 登入，規則同上 |
-| `RATE_LIMIT_RPS`、`RATE_LIMIT_BURST` | 流量限制器對每位訪客的補充速度（每秒幾個請求，大於 0 的小數）與桶子大小（大於 0 的整數）；沒設是 100 與 200。值看不懂或不大於 0 時不報錯，直接用預設；超過時回 429 |
+| `RATE_LIMIT_RPS`、`RATE_LIMIT_BURST` | 流量限制器對每位訪客的補充速度（每秒幾個請求，大於 0 的小數）與桶子大小（大於 0 的整數）；沒設是 100 與 200。值看不懂或不大於 0 就拒絕啟動；超過時回 429 |
 | `BUYGO_TRUSTED_PROXY` | `true` 時流量限制器從 `X-Forwarded-For` 取用戶端位址；其他值或沒設時用連線位址。限制器數的「一位訪客」：IPv4 是一個位址；IPv6 是它的 /64 網路（一個用戶端通常拿到整個 /64，每個請求換一個位址不會得到新的額度）；IPv4 對映的 IPv6 位址（`::ffff:a.b.c.d`）算那個 IPv4 位址；位址後面的區域（`%eth0`）與連接埠不算；看不懂的字串照原樣當一位訪客。只有限制器這樣算，其他用到位址的地方不受影響。正式環境不論有沒有經過 Cloudflare，都由 Caddy 把訪客的位址放進這個標頭（`deploy/site.conf`），API 仍然只有一層代理 |
 | `DB_MAX_OPEN_CONNS` | 這個 API 程序最多對資料庫開幾條連線，1 到 100 的整數；沒設是 20，其他值拒絕啟動。部署的 PostgreSQL 的 `max_connections` 是 40：每個 API 實例佔這個數字，另外留幾條給 `migrate`、備份與人工連線。只有 `cmd/server` 讀它；`cmd/migrate`、`cmd/seed`、`cmd/admin` 一次只用一條，直接用預設的 20 |
 | `BUYGO_DB_LOG_LEVEL` | `error`、`warn`、`info`；沒設時開發環境 `info`、其他 `warn` |

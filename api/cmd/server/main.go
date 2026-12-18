@@ -16,6 +16,7 @@ import (
 	"github.com/joho/godotenv"
 	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/cmd/internal/settings"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"
@@ -37,95 +38,24 @@ func main() {
 	// 1. Load .env
 	_ = godotenv.Load()
 
-	port := envOrDefault("PORT", "8080")
-	appEnv := os.Getenv("APP_ENV")
-
-	siteOrigin, err := siteOriginFromEnv(appEnv, port, os.Getenv("BUYGO_SITE_ORIGIN"))
+	cfg, err := loadSettings(os.Getenv)
 	if err != nil {
-		slog.Error("Invalid site origin", "error", err)
 		os.Exit(1)
 	}
-
-	defaultTimeZone, err := defaultTimeZoneFromEnv(os.Getenv("BUYGO_DEFAULT_TIME_ZONE"))
-	if err != nil {
-		slog.Error("Invalid default time zone", "error", err)
-		os.Exit(1)
-	}
-
-	contactURL, err := contactURLFromEnv(appEnv, os.Getenv("BUYGO_CONTACT_URL"))
-	if err != nil {
-		slog.Error("Invalid contact address", "error", err)
-		os.Exit(1)
-	}
-
-	devLogin, err := devLoginFromEnv(appEnv, os.Getenv("BUYGO_DEV_LOGIN"))
-	if err != nil {
-		slog.Error("Invalid dev login configuration", "error", err)
-		os.Exit(1)
-	}
-
-	cookieKey, err := cookieKeyFromEnv(appEnv, os.Getenv("BUYGO_COOKIE_KEY"))
-	if err != nil {
-		slog.Error("Invalid cookie key", "error", err)
-		os.Exit(1)
-	}
-	if os.Getenv("BUYGO_COOKIE_KEY") == "" {
-		slog.Warn("BUYGO_COOKIE_KEY is not set; using a random key, so logins in progress fail after a restart")
-	}
-
-	providers, providerOrder, err := providersFromEnv(os.Getenv)
-	if err != nil {
-		slog.Error("Invalid login provider configuration", "error", err)
-		os.Exit(1)
-	}
-
-	s3Config, imageBase, uploadsOn, err := imageStorageFromEnv(appEnv, os.Getenv)
-	if err != nil {
-		slog.Error("Invalid image storage configuration", "error", err)
-		os.Exit(1)
-	}
+	port := cfg.Port
+	appEnv := cfg.AppEnv
+	siteOrigin := cfg.SiteOrigin
+	defaultTimeZone := cfg.DefaultTimeZone
+	contactURL := cfg.ContactURL
+	devLogin := cfg.DevLogin
+	cookieKey := cfg.CookieKey
+	providers, providerOrder := cfg.Providers, cfg.ProviderOrder
+	imageBase := cfg.ImageBase
 	var imageStore image.Store
-	if uploadsOn {
-		imageStore = s3store.New(s3Config)
-	} else {
-		slog.Warn("Image uploads are disabled: set every BUYGO_S3_* setting and BUYGO_IMAGE_PUBLIC_BASE_URL to enable them")
+	if cfg.UploadsOn {
+		imageStore = s3store.New(cfg.S3)
 	}
-
-	dbPassword := os.Getenv("DB_PASSWORD")
-
-	if !isDevelopment(appEnv) {
-		if dbPassword == "" {
-			slog.Error("DB_PASSWORD is required in production")
-			os.Exit(1)
-		}
-	} else if dbPassword == "" {
-		dbPassword = "password"
-	}
-
-	// 1. DB Connection
-	dbConfig := db.Config{
-		Host:     envOrDefault("DB_HOST", "localhost"),
-		Port:     envOrDefault("DB_PORT", "5432"),
-		User:     envOrDefault("DB_USER", "buygo"),
-		Password: dbPassword,
-		DBName:   envOrDefault("DB_NAME", "buygo"),
-		SSLMode:  envOrDefault("DB_SSLMODE", "disable"),
-	}
-
-	dbLogLevel, err := db.LogLevelFromEnv()
-	if err != nil {
-		slog.Error("Invalid database log configuration", "error", err)
-		os.Exit(1)
-	}
-	dbConfig.LogLevel = dbLogLevel
-
-	dbConfig.MaxOpenConns, err = db.MaxOpenConnsFromEnv()
-	if err != nil {
-		slog.Error("Invalid database pool configuration", "error", err)
-		os.Exit(1)
-	}
-
-	database, err := db.Connect(dbConfig)
+	database, err := db.Connect(cfg.DB)
 	if err != nil {
 		slog.Error("Failed to connect to database", "error", err)
 		os.Exit(1)
@@ -164,7 +94,7 @@ func main() {
 	// 7. Interceptors
 	authInterceptor := interceptor.NewAuthInterceptor(sessionSvc, interceptor.Config{
 		SiteOrigin:   siteOrigin,
-		SecureCookie: !isDevelopment(appEnv),
+		SecureCookie: !settings.IsDevelopment(appEnv),
 	})
 
 	errorLog := interceptor.NewErrorLog() // first: it sees every error (A-17)
@@ -249,8 +179,7 @@ func main() {
 
 	// 11. Server with Graceful Shutdown. The site and the API share one
 	// origin (A-13), so there is no CORS handler.
-	rps, burst := rateLimitFromEnv()
-	rl := rateLimit(memory.NewRateLimiter(rps, burst, time.Now), os.Getenv("BUYGO_TRUSTED_PROXY") == "true")
+	rl := rateLimit(memory.NewRateLimiter(cfg.RateRPS, cfg.RateBurst, time.Now), cfg.TrustedProxy)
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           h2c.NewHandler(rl(securityHeaders(mux)), &http2.Server{}),
@@ -311,7 +240,7 @@ func registerAuthRoutes(mux *http.ServeMux, database *gorm.DB, cfg authConfig) {
 	identities := postgres.NewIdentityRepository(database)
 	sessions := service.NewSessionService(users, postgres.NewSessionRepository(database),
 		postgres.NewAccessTokenRepository(database), time.Now)
-	secure := !isDevelopment(cfg.AppEnv)
+	secure := !settings.IsDevelopment(cfg.AppEnv)
 	handler.NewAuthHTTPHandler(sessions, service.NewDevLoginService(users, identities, time.Now), handler.AuthHTTPConfig{
 		SiteOrigin:   cfg.SiteOrigin,
 		SecureCookie: secure,
@@ -325,11 +254,4 @@ func registerAuthRoutes(mux *http.ServeMux, database *gorm.DB, cfg authConfig) {
 		Providers:    cfg.Providers,
 		Now:          time.Now,
 	}).Register(mux)
-}
-
-func envOrDefault(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
 }

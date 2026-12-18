@@ -10,12 +10,6 @@ const maxRequestBytes = 1 << 20
 // carry an image: 10 MiB as base64, for callers that send JSON.
 const maxUploadRequestBytes = 14 << 20
 
-// isDevelopment reports whether APP_ENV selects the development setup. Any
-// other value, including unset, gets the production checks (A-13).
-func isDevelopment(appEnv string) bool {
-	return appEnv == "development"
-}
-
 // connectHandlerOptions are the options every Connect service handler gets.
 func connectHandlerOptions(interceptors ...connect.Interceptor) []connect.HandlerOption {
 	return handlerOptions(maxRequestBytes, interceptors...)
