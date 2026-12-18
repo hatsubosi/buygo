@@ -98,9 +98,10 @@
   - 去哪裡：同上，建立儲存桶。
   - 確認：`<備份桶>` 的 Settings 裡沒有公開讀取，Custom Domains 是空的。
 
-- [ ] **備份桶加生命週期規則：14 天後刪除。** 腳本不會刪舊檔，要靠這條規則。
-  - 去哪裡：`<備份桶>` → Settings → Object Lifecycle Rules，新增一條 14 天後刪除。
-  - 確認：規則清單看得到這一條（14 天，刪除）。
+- [ ] **備份桶不要加「到期就刪除」的生命週期規則。** 舊的備份由 `backup.sh` 自己刪：它在這一次的備份上傳成功之後，才刪掉 14 天前的 `buygo-….dump`。
+  桶的規則不看備份有沒有成功，備份停了兩週，它會把最後幾份好的也刪光，而且沒有人會知道。
+  - 去哪裡：`<備份桶>` → Settings → Object Lifecycle Rules。
+  - 確認：規則清單是空的。
 
 - [ ] **建立兩把 API 金鑰：圖片桶一把、備份桶一把。** 每把都選 Object Read & Write，並限定只能用一個桶。
   - 去哪裡：R2 object storage 的 Overview → Account Details → API Tokens 旁的 Manage → Create Account API token（或 Create User API token）。Permissions 選 Object Read & Write，再選「scope your token to a set of buckets」的那個桶選項，只選一個桶。
@@ -304,7 +305,11 @@
 
 - [ ] **手動跑一次備份。**（deploy）
   - 指令：`/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`。
-  - 確認：`<備份桶>` 裡出現 `buygo-<UTC 時間>.dump`，而且 `backup.log` 沒有 `backup FAILED`。
+  - 確認：`<備份桶>` 裡出現 `buygo-<UTC 時間>.dump`，而且 `backup.log` 沒有 `FAILED`（`backup FAILED` 是備份失敗；`clean-up of old backups FAILED` 是備份好了、但舊檔沒刪掉）。
+
+- [ ] **隔天確認排程真的跑過。**（deploy）要等過了第一個排程時間，例如第二天早上。
+  - 指令：`tail -n 5 /opt/buygo/deploy/backup.log`，再到 `<備份桶>` 看檔案清單（Cloudflare 儀表板 → R2 object storage → `<備份桶>` → Objects）。
+  - 確認：`backup.log` 有一行 `backup ok: buygo-<UTC 時間>.dump`，時間是 cron 設定的時間換成 UTC；桶裡有同一個名字，而且它不是你昨天手動跑的那一份。看不到就是 cron 沒有跑：回頭看 `crontab -l`，以及 `systemctl status crond`（管理者）。
 
 - [ ] **還原演練。** 這一節不做，在第 10 節做。
 

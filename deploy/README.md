@@ -11,6 +11,7 @@
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 的位址清單 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
+| `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh` |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
 瀏覽器開的網站只有一個來源 `http://localhost:8000`：
@@ -163,7 +164,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 |---|---|
 | 第 3 節：圖片桶、它的自訂網域與金鑰 | 跳過 |
 | 第 3 節：備份桶 | **仍然需要，而且要在別台機器上**：R2，或別家 S3 相容的服務。圖片也會備份到這裡 |
-| 第 3 節：14 天後刪除的規則 | 只套用到名稱開頭（prefix）是 `buygo-` 的檔案，**不可以套用到整個桶**，否則圖片的備份也會被刪掉 |
+| 第 3 節：備份桶不要加刪除的規則 | 同樣不用設。`backup.sh` 只刪 `buygo-<時間>.dump` 這種名字的舊備份，`images/` 底下的圖片備份不會動；桶若有規則，圖片的備份也可能被刪掉 |
 | 第 6 節：`BUYGO_S3_ENDPOINT` | 照字面填 `http://storage:8333`；`deploy.sh` 看到這個值就會裝上儲存容器 |
 | 第 6 節：`BUYGO_S3_BUCKET` | `buygo-images` 就好，`deploy.sh` 會建立 |
 | 第 6 節：`BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 自己產生，各跑一次 `openssl rand -hex 24` |
@@ -251,7 +252,8 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 - **圖片桶**：接自訂網域供公開讀取。圖片由 API 寫入，瀏覽器不會直接上傳，所以不用設跨來源規則（CORS）。
 - **備份桶**：私有，不開公開讀取、不接自訂網域。備份裡有收件人的姓名、電話與地址，**絕對不要和圖片放同一個桶**。
-  在 Settings → Object Lifecycle Rules 加一條「14 天後刪除」；腳本不刪舊檔。R2 通常在到期後 24 小時內刪除。
+  **不要**在 Settings → Object Lifecycle Rules 加「到期就刪除」的規則：規則不看備份有沒有成功，備份停了兩週，它會把最後幾份好的也刪光。
+  舊備份由 `backup.sh` 刪，只在這一次的備份上傳成功之後，刪掉名字裡的時間早於 14 天前的 `buygo-<時間>.dump`；其他物件（例如 `images/`）不動。
 - 兩把金鑰都選「Object Read & Write」並各自只限定一個桶。R2 沒有「只能寫」的權限
   （[官方說明](https://developers.cloudflare.com/r2/api/tokens/)），所以主機上的備份金鑰也能讀取與刪除備份桶裡的檔案。
 
@@ -315,7 +317,16 @@ systemctl --user status 'buygo*'
 ### 備份與還原
 
 `backup.sh` 匯出整個資料庫（`pg_dump` 的 custom 格式，本身已壓縮），先完整存成暫存檔並確認讀得出來，再上傳成
-`buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`；沒有另外的通知，請偶爾看一下。
+`buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`，這時**什麼也不刪**。
+上傳成功之後，才刪掉 14 天前的舊備份（保留約 14 天，隱私權政策這樣寫）；列出或刪除失敗時備份仍算完成，
+`backup.log` 留下 `clean-up of old backups FAILED`。目前沒有另外的通知（日後可能加），**每個月看一次**：
+
+```bash
+tail -n 20 /opt/buygo/deploy/backup.log
+```
+
+要看到最近的 `backup ok: buygo-<UTC 時間>.dump`，而且那一天在一兩天以內；再到備份桶（Cloudflare 儀表板 → R2 object storage → 備份桶 → Objects）確認同名的檔案在，
+舊的檔案不超過約 15 天。`grep FAILED /opt/buygo/deploy/backup.log` 也要沒有結果。
 圖片放在 R2 時不在備份裡；[自己存圖片](#自己存圖片)時會跟著複製到備份桶的 `images/`。
 
 還原會**取代整個資料庫**：

@@ -56,6 +56,43 @@ is_backup() {
   list="$(in_db 'pg_restore --list' <"$1")" && [[ "$list" == *"TABLE DATA public users "* ]]
 }
 
+# backup_epoch <name>: the time in a dump's name (buygo-YYYYMMDDTHHMMSSZ.dump)
+# as seconds since 1970 UTC. Fails for any other name and for a date that does
+# not exist. Plain arithmetic, because date(1) differs between GNU and BSD.
+backup_epoch() {
+  local re='^buygo-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.dump$'
+  [[ "$1" =~ $re ]] || return 1
+  local y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) d=$((10#${BASH_REMATCH[3]}))
+  local hh=$((10#${BASH_REMATCH[4]})) mm=$((10#${BASH_REMATCH[5]})) ss=$((10#${BASH_REMATCH[6]}))
+  local last=31
+  case "$m" in
+    4 | 6 | 9 | 11) last=30 ;;
+    2)
+      last=28
+      if ((y % 4 == 0 && (y % 100 != 0 || y % 400 == 0))); then last=29; fi
+      ;;
+  esac
+  ((y >= 1970 && m >= 1 && m <= 12 && d >= 1 && d <= last && hh < 24 && mm < 60 && ss < 60)) || return 1
+  # Days since 1970-01-01 from the calendar date (Howard Hinnant's algorithm).
+  if ((m <= 2)); then y=$((y - 1)); fi
+  local era=$((y / 400)) yoe=$((y % 400))
+  local doy=$(((153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1))
+  local days=$((era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468))
+  echo $((days * 86400 + hh * 3600 + mm * 60 + ss))
+}
+
+# expired_backups <now>: reads object names, one per line, and prints the
+# dumps made more than 14 days before <now> (seconds since 1970). Anything that
+# is not exactly a dump's name is skipped, so it is never deleted; so is a dump
+# dated after <now>.
+expired_backups() {
+  local name when
+  while IFS= read -r name; do
+    when="$(backup_epoch "$name")" || continue
+    if (($1 - when > 14 * 86400)); then echo "$name"; fi
+  done
+}
+
 # backup_settings: where the backups go, as the variables aws-cli reads, and
 # BUCKET. The endpoint is the images' one unless it has its own; with
 # own_storage it must, or a lost disk takes the backups along.
