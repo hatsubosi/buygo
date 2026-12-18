@@ -82,3 +82,43 @@ func TestAdmit(t *testing.T) {
 	assert.Equal(t, p, cookie.Value)
 	assert.Positive(t, cookie.MaxAge)
 }
+
+// unreadBody fails the test when anything reads the request body.
+type unreadBody struct{ t *testing.T }
+
+func (b unreadBody) Read([]byte) (int, error) {
+	b.t.Error("the body was read")
+	return 0, errors.New("the body must stay unread")
+}
+
+// UP-02: who the caller is and whether they may upload is answered from the
+// headers; the picture in the body is not read for it, whatever the answer.
+func TestRule_UP02_AdmitAnswersWithoutReadingTheBody(t *testing.T) {
+	e := newEnv(t)
+	ai := interceptor.NewAuthInterceptor(e.svc, interceptor.Config{SiteOrigin: siteOrigin, SecureCookie: true})
+	u := fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)
+	p := e.newSession(t, u)
+	gone := fixtures.User(t, e.db, "gone", user.RoleOrganizer)
+	suspended := e.newSession(t, gone)
+	require.NoError(t, e.users.Suspend(context.Background(), gone.ID, e.clk.Now()))
+
+	for name, tt := range map[string]struct {
+		c      creds
+		refuse error
+		want   int
+	}{
+		"nobody":      {creds{}, nil, http.StatusUnauthorized},
+		"a suspended": {session(suspended), nil, http.StatusForbidden},
+		"not allowed": {session(p), connect.NewError(connect.CodePermissionDenied, errors.New("no")), http.StatusForbidden},
+		"used up":     {session(p), connect.NewError(connect.CodeResourceExhausted, errors.New("no")), http.StatusTooManyRequests},
+		"admitted":    {session(p), nil, http.StatusOK},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/buygo.v1.UploadService/UploadImage", unreadBody{t})
+		r.Header.Set("Content-Type", "application/json")
+		tt.c.apply(r.Header)
+		w := httptest.NewRecorder()
+		ok := ai.Admit(w, r, func(context.Context) error { return tt.refuse })
+		assert.Equal(t, tt.want == http.StatusOK, ok, name)
+		assert.Equal(t, tt.want, w.Code, name)
+	}
+}
