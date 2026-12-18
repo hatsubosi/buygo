@@ -126,15 +126,23 @@ func TestRule_AU15_DeleteMeClearsPersonalData(t *testing.T) {
 	in.Contact.Note = "請放管理室"
 	orderID := e.save(t, ctx, in).Order.ID
 	e.exec(t, `UPDATE orders SET store_brand = '7-ELEVEN', store_name = '松江門市', pickup_external_url = 'https://store.example/1' WHERE id = ?`, orderID)
+	e.exec(t, `INSERT INTO order_adjustments (id, order_id, label, amount, created_by) VALUES (?, ?, '運費補差額', 30, ?)`, uuid.NewString(), orderID, e.org.ID)
 	e.settle(t, ctx, orderID)
 	otherID := e.save(t, bystanderCtx, in).Order.ID
 	e.settle(t, bystanderCtx, otherID)
+	// Payments the organizer turned down, each with the sentence written to the person.
+	fixtures.Payment(t, e.db, "my-rejected", fixtures.PaymentRow{OrderID: orderID, Status: orderrow.PaymentRejected, Method: orderrow.MethodTransfer,
+		AccountLast5: "11111", Amount: 100, RecordedBy: me.ID, ConfirmedBy: e.org.ID, RejectReason: "查無這筆匯款"})
+	fixtures.Payment(t, e.db, "other-rejected", fixtures.PaymentRow{OrderID: otherID, Status: orderrow.PaymentRejected, Method: orderrow.MethodTransfer,
+		AccountLast5: "22222", Amount: 100, RecordedBy: bystander.ID, ConfirmedBy: e.org.ID, RejectReason: "金額不符"})
 
 	// A registration of an event that is over.
 	orgEvent := e.openEvent(t, e.orgCtx)
 	reg := e.register(t, ctx, orgEvent).Registration
 	fixtures.RegistrationPayment(t, e.db, "reg-pay", reg.ID, fixtures.PaymentRow{Status: "confirmed", Method: "transfer", AccountLast5: "77777",
 		Amount: 500, RecordedBy: me.ID, ConfirmedBy: e.org.ID, PaidAt: e.clk.Now()})
+	fixtures.RegistrationPayment(t, e.db, "reg-rejected", reg.ID, fixtures.PaymentRow{Status: orderrow.PaymentRejected, Method: orderrow.MethodTransfer,
+		AccountLast5: "33333", Amount: 500, RecordedBy: me.ID, ConfirmedBy: e.org.ID, RejectReason: "請重新匯款"})
 
 	// What they ran, archived, with their own bank account in it.
 	mine := newShopIn(t, e.db, "mine")
@@ -161,7 +169,8 @@ func TestRule_AU15_DeleteMeClearsPersonalData(t *testing.T) {
 			rowsJSON(t, e.db, without+`orders r WHERE id = ?`, clearedOrder, orderID),
 			rowsJSON(t, e.db, without+`orders r WHERE id = ?`, "{}", otherID),
 			rowsJSON(t, e.db, without+`order_items r`, "{}"),
-			rowsJSON(t, e.db, without+`payments r WHERE recorded_by = ?`, "{account_last5}", me.ID),
+			rowsJSON(t, e.db, without+`payments r WHERE recorded_by = ?`, "{account_last5,reject_reason}", me.ID),
+			rowsJSON(t, e.db, without+`order_adjustments r`, "{}"),
 			rowsJSON(t, e.db, without+`payments r WHERE recorded_by = ?`, "{}", bystander.ID),
 			rowsJSON(t, e.db, without+`registrations r`, `{contact_platform,contact_handle,note}`),
 			rowsJSON(t, e.db, without+`group_buys r`, `{organizer_contacts,transfer_instructions}`),
@@ -198,6 +207,10 @@ func TestRule_AU15_DeleteMeClearsPersonalData(t *testing.T) {
 		AND recipient_name IS NULL AND recipient_phone IS NULL AND address IS NULL AND store_brand IS NULL AND store_name IS NULL AND pickup_external_url IS NULL`, orderID))
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM registrations WHERE id = ? AND contact_platform = 'other' AND contact_handle = '已刪除' AND note IS NULL`, reg.ID))
 	assert.Zero(t, e.count(t, `SELECT count(*) FROM payments WHERE (order_id = ? OR registration_id = ?) AND account_last5 IS NOT NULL`, orderID, reg.ID))
+	assert.Zero(t, e.count(t, `SELECT count(*) FROM payments WHERE (order_id = ? OR registration_id = ?) AND reject_reason IS NOT NULL`, orderID, reg.ID), "the sentences to the person are cleared")
+	assert.Equal(t, 2, e.count(t, `SELECT count(*) FROM payments WHERE status = 'rejected' AND recorded_by = ?`, me.ID), "the rejected payments themselves stay")
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM payments WHERE order_id = ? AND reject_reason = '金額不符'`, otherID), "another person's reason is untouched")
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM order_adjustments WHERE order_id = ? AND label = '運費補差額' AND amount = 30`, orderID), "the adjustment's label stays with its amount")
 	for _, table := range []string{"group_buys", "events"} {
 		assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM `+table+` WHERE creator_id = ? AND organizer_contacts = '[]' AND transfer_instructions IS NULL`, me.ID), table)
 	}

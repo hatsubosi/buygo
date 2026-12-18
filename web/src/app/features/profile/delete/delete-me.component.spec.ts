@@ -96,6 +96,13 @@ describe('DeleteMeComponent', () => {
     expect(text).toContain('資料會留著，要請你登入後再刪除一次');
   });
 
+  it('says the rejection reasons are cleared and the adjustment descriptions stay', async () => {
+    const { el } = await setup([]);
+    const text = el.textContent ?? '';
+    expect(text).toContain('帳號後五碼與付款被退回時寫給你的退回原因');
+    expect(text).toContain('加減項說明也跟著金額留著');
+  });
+
   it('deletes only once the own name is typed, then leaves', async () => {
     const { account, auth, type, submit, button } = await setup([]);
     expect(button()?.disabled).toBe(true);

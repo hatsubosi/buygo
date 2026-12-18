@@ -46,4 +46,10 @@ describe('privacy and terms pages', () => {
     expect(text).toContain('只有一種情況做不到');
     expect(text).toContain('我們無從得知最後一次備份之後有誰刪除過');
   });
+
+  it('隱私權政策: says the rejection reasons are cleared and the adjustment descriptions stay', () => {
+    const text = render(PrivacyPageComponent, FORM).textContent ?? '';
+    expect(text).toContain('帳號後五碼與付款被退回時寫給你的退回原因');
+    expect(text).toContain('加減項說明也跟著金額留著');
+  });
 });
