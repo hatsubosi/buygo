@@ -118,7 +118,7 @@ export class ShopPageComponent {
       return;
     }
     if (!this.auth.isAuthenticated()) {
-      this.cart.stash();
+      this.cart.stash('');
       void this.router.navigate(['/login'], { queryParams: { redirect: `/g/${gb.id}` } });
       return;
     }

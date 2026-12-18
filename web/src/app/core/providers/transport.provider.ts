@@ -3,6 +3,7 @@ import { createConnectTransport } from '@connectrpc/connect-web';
 import { Transport } from '@connectrpc/connect';
 import { TransportToken } from './transport.token';
 import { errorInterceptor } from '../auth/error.interceptor';
+import { writeGuardInterceptor } from '../auth/write-guard.interceptor';
 import { environment } from '../../../environments/environment';
 
 /** Every request carries the session cookie; nothing goes in a header. */
@@ -18,7 +19,11 @@ export function provideTransport(): EnvironmentProviders {
           baseUrl: environment.apiUrl,
           useBinaryFormat: true,
           fetch: fetchWithCookies,
-          interceptors: [errorInterceptor(inject(Injector))],
+          // The error interceptor is outermost; the write guard runs inside it.
+          interceptors: [
+            errorInterceptor(inject(Injector)),
+            writeGuardInterceptor(inject(Injector)),
+          ],
         }),
     },
   ]);

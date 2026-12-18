@@ -237,6 +237,7 @@ describe('ShopPageComponent', () => {
     expect(t.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { redirect: '/g/g1' } });
     expect(JSON.parse(sessionStorage.getItem(CART_STASH_KEY) ?? '{}')).toEqual({
       groupBuyId: 'g1',
+      userId: '',
       quantities: [['black-s', 1]],
     });
   });
@@ -248,6 +249,16 @@ describe('ShopPageComponent', () => {
     );
     const t = await setup(ShopPageComponent, { signedIn: true });
     expect(t.field('黑 S')?.value).toBe('2');
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
+  });
+
+  it('does not give a selection kept for another user to the one signed in now', async () => {
+    sessionStorage.setItem(
+      CART_STASH_KEY,
+      JSON.stringify({ groupBuyId: 'g1', userId: 'u9', quantities: [['black-s', 2]] }),
+    );
+    const t = await setup(ShopPageComponent, { signedIn: true });
+    expect(t.field('黑 S')?.value).toBe('0');
     expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
   });
 

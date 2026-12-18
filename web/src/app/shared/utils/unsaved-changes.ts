@@ -32,7 +32,18 @@ export const askBeforeLeaving: CanDeactivateFn<HasUnsavedChanges> = async (page)
   );
 };
 
+let discarding = false;
+
+/**
+ * Set while the tab starts again because another user signed in (frontend.md
+ * 登入狀態): what is on the form was typed by the earlier user and may not be
+ * kept, so the reload does not ask.
+ */
+export function discardUnsavedChanges(on: boolean): void {
+  discarding = on;
+}
+
 /** For `(window:beforeunload)`: the browser shows its own question. */
 export function warnBeforeUnload(page: HasUnsavedChanges, event: BeforeUnloadEvent): void {
-  if (page.hasUnsavedChanges()) event.preventDefault();
+  if (page.hasUnsavedChanges() && !discarding) event.preventDefault();
 }

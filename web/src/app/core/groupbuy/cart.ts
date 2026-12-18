@@ -19,6 +19,8 @@ export const CART_STASH_KEY = 'buygo.cart';
 
 interface StashedCart {
   groupBuyId: string;
+  /** Who chose it: '' for a guest. Only they, or anyone after a guest, get it back. */
+  userId?: string;
   quantities: [string, number][];
 }
 
@@ -200,12 +202,17 @@ export class GroupBuyCart {
 
   /**
    * Keeps the selection in sessionStorage before leaving for the login page
-   * (a full-page redirect empties memory).
+   * (a full-page redirect empties memory), marked with whose it is: `userId`
+   * is the user who chose it, '' for a guest.
    */
-  stash(): void {
+  stash(userId: string): void {
     const s = this.state();
     if (!s.groupBuyId) return;
-    const saved: StashedCart = { groupBuyId: s.groupBuyId, quantities: [...s.quantities] };
+    const saved: StashedCart = {
+      groupBuyId: s.groupBuyId,
+      userId,
+      quantities: [...s.quantities],
+    };
     try {
       sessionStorage.setItem(CART_STASH_KEY, JSON.stringify(saved));
     } catch {
@@ -216,9 +223,10 @@ export class GroupBuyCart {
   /**
    * Puts back a stashed selection for the group buy started last, then forgets
    * it. Each quantity goes through `set`, so one the bounds no longer allow is
-   * left as it was. Returns whether anything was stashed for this group buy.
+   * left as it was. A selection another user chose is not given to `userId`
+   * (frontend.md 登入狀態); a guest's is. Returns whether anything was put back.
    */
-  restore(): boolean {
+  restore(userId: string): boolean {
     const id = this.state().groupBuyId;
     let saved: StashedCart | undefined;
     try {
@@ -229,12 +237,22 @@ export class GroupBuyCart {
       saved = undefined;
     }
     if (!id || saved?.groupBuyId !== id || !Array.isArray(saved.quantities)) return false;
+    if (saved.userId && saved.userId !== userId) return false;
     for (const entry of saved.quantities) {
       if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'number') {
         this.set(entry[0], entry[1]);
       }
     }
     return true;
+  }
+
+  /** Forgets a kept selection (signing out, or another user signed in). */
+  discardStash(): void {
+    try {
+      sessionStorage.removeItem(CART_STASH_KEY);
+    } catch {
+      // Storage blocked: nothing could have been kept.
+    }
   }
 
   quantity(specId: string): number {

@@ -4,7 +4,7 @@ import type { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/route
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { UiDialog } from '../ui/dialog/dialog.service';
-import { askBeforeLeaving, warnBeforeUnload } from './unsaved-changes';
+import { askBeforeLeaving, discardUnsavedChanges, warnBeforeUnload } from './unsaved-changes';
 
 function setup(o: { answer?: boolean; signedIn?: boolean; isOpen?: boolean } = {}) {
   const open = vi.fn(() => ({ closed: of(o.answer) }));
@@ -70,5 +70,13 @@ describe('warnBeforeUnload', () => {
     };
     expect(prevented(true)).toBe(true);
     expect(prevented(false)).toBe(false);
+  });
+
+  it('does not ask while the tab starts again for another user (frontend.md 登入狀態)', () => {
+    discardUnsavedChanges(true);
+    const e = new Event('beforeunload', { cancelable: true });
+    warnBeforeUnload({ hasUnsavedChanges: () => true }, e as BeforeUnloadEvent);
+    discardUnsavedChanges(false);
+    expect(e.defaultPrevented).toBe(false);
   });
 });

@@ -226,25 +226,54 @@ describe('GroupBuyCart', () => {
     const c = cart();
     c.set('s', 2);
     c.set('snack', 1);
-    c.stash();
+    c.stash('');
     c.clear();
 
     // Back from login: a fresh start from the order, then the stash on top.
     c.start('gb', products, order(item('snack', 2)));
-    expect(c.restore()).toBe(true);
+    expect(c.restore('u1')).toBe(true);
     expect(c.quantity('s')).toBe(2);
     expect(c.quantity('snack')).toBe(1);
     expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
-    expect(c.restore()).toBe(false);
+    expect(c.restore('u1')).toBe(false);
+  });
+
+  it('gives a selection kept for one user back to that user only (frontend.md 登入狀態)', () => {
+    sessionStorage.clear();
+    const c = cart();
+    c.set('s', 2);
+    c.stash('u1');
+    expect(JSON.parse(sessionStorage.getItem(CART_STASH_KEY) ?? '{}').userId).toBe('u1');
+
+    // Someone else signs in in this tab: the selection is not theirs, and is gone.
+    c.start('gb', products, undefined);
+    expect(c.restore('u2')).toBe(false);
+    expect(c.quantity('s')).toBe(0);
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
+
+    c.set('s', 1);
+    c.stash('u1');
+    c.start('gb', products, undefined);
+    expect(c.restore('u1')).toBe(true);
+    expect(c.quantity('s')).toBe(1);
+  });
+
+  it('discardStash forgets a kept selection', () => {
+    sessionStorage.clear();
+    const c = cart();
+    c.set('s', 2);
+    c.stash('');
+    c.discardStash();
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
   });
 
   it('restores only into the same group buy and within the bounds', () => {
     sessionStorage.clear();
     const c = cart();
     c.set('cap', 1);
-    c.stash();
+    c.stash('');
     c.start('other', products, undefined);
-    expect(c.restore()).toBe(false);
+    expect(c.restore('')).toBe(false);
     expect(c.quantity('cap')).toBe(0);
 
     sessionStorage.setItem(
@@ -252,12 +281,12 @@ describe('GroupBuyCart', () => {
       JSON.stringify({ groupBuyId: 'gb', quantities: [['cap', 5], ['s', 1], ['bad']] }),
     );
     c.start('gb', products, undefined);
-    expect(c.restore()).toBe(true);
+    expect(c.restore('')).toBe(true);
     expect(c.quantity('cap')).toBe(0);
     expect(c.quantity('s')).toBe(1);
 
     sessionStorage.setItem(CART_STASH_KEY, '{not json');
-    expect(c.restore()).toBe(false);
+    expect(c.restore('')).toBe(false);
   });
 
   it('takes newer products without losing the selection', () => {

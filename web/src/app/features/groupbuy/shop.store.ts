@@ -79,7 +79,7 @@ export class GroupBuyShop {
         this.cart.updateProducts(res.products);
       } else {
         this.cart.start(id, res.products, order);
-        this.cart.restore();
+        this.cart.restore(this.auth.user()?.id ?? '');
       }
     } catch (err) {
       if (generation !== this.generation || !fresh) return;
