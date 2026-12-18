@@ -130,6 +130,7 @@ check "a name with a line break" "unexpected member: - deploy/a\\\\nb" \
 b"')")"
 check "a missing script" "missing: deploy/restore.sh" "$(verdict "$(variant missing 'rm restore.sh')")"
 check "a missing status.sh" "missing: deploy/status.sh" "$(verdict "$(variant nostatus 'rm status.sh')")"
+check "a missing check-settings.sh" "missing: deploy/check-settings.sh" "$(verdict "$(variant nocheck 'rm check-settings.sh')")"
 check "no pod" "missing: deploy/quadlet/buygo.pod" "$(verdict "$(variant nopod 'rm quadlet/buygo.pod')")"
 # proxy.Dockerfile puts into the image exactly the files FILES expects: one
 # missing there would make every deployment fail at "missing: deploy/<file>".

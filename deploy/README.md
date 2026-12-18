@@ -7,7 +7,7 @@
 | `docker-compose.yml`、`Caddyfile` | 本機的組合（從原始碼建置） |
 | `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
-| `deploy.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`、`status.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原資料庫、還原圖片、一個指令看主機是否健康（〈[每週看一次](#每週看一次statussh)〉） |
+| `deploy.sh`、`check-settings.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`、`status.sh`（共用 `lib.sh`） | 在主機上部署、只檢查 `.env`（〈[日常部署](#日常部署與退回上一版)〉）、備份、還原資料庫、還原圖片、一個指令看主機是否健康（〈[每週看一次](#每週看一次statussh)〉） |
 | `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
@@ -16,6 +16,7 @@
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
 | `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
+| `test-env-lines.sh` | 測試部署會拒絕 `.env` 的哪些行（打錯的名稱、格式不對、Windows 換行）（不需要主機）：`bash deploy/test-env-lines.sh`。CI 同樣會跑 |
 | `test-cloudflare-ips.sh` | 測試每週的工作接受哪些 Cloudflare 位址清單（不需要主機與網路，要 `python3`）：`bash deploy/test-cloudflare-ips.sh`。CI 同樣會跑 |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
@@ -352,8 +353,9 @@ systemctl --user show buygo-api -p NRestarts
 | PostgreSQL 的版本與資料目錄 | `docker-compose.yml` 的 `db` | `quadlet/buygo-db.container` |
 | API 的啟動指令與健康檢查 | `docker-compose.yml` 的 `api` | `quadlet/buygo-api.container` |
 | 健康檢查失敗時重啟 API（`HealthOnFailure=kill`） | 沒有對應的設定：compose 的 `api` 沒有健康檢查、沒有 `restart` | `quadlet/buygo-api.container` |
-| API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`deploy.sh` 的 `write_env` |
-| Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `deploy.sh` 的 `write_env` |
+| API 的環境變數 | `.env.example`、`docker-compose.yml` | `.env.production.example`、`lib.sh` 的 `write_env`（與 `KNOWN_SETTINGS`） |
+| Caddy 的環境變數（網址、R2 端點） | `docker-compose.yml` 的 `proxy` | `lib.sh` 的 `write_env` |
+| 啟動前檢查設定（`admin check-config`） | 不需要：本機的設定是開發者自己改的，API 起不來時馬上看得到；API 啟動時照樣做同一個檢查 | `deploy.sh`、`check-settings.sh` |
 | 圖片儲存的映像與指令、建立儲存桶 | `docker-compose.yml` 的 `storage`、`storage-init` | `quadlet/buygo-storage.container`、`deploy.sh` 的 `prepare_bucket` |
 | 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
 | PostgreSQL 的設定（`max_connections`、`shared_buffers`） | `docker-compose.yml` 的 `db` 的 `command` | `quadlet/buygo-db.container` 的 `Exec=` |
@@ -383,6 +385,7 @@ systemctl --user show buygo-api -p NRestarts
 | `DB_MAX_OPEN_CONNS` | 選填；一份 API 最多開幾個資料庫連線（1 到 100，沒設是 20）。資料庫總共只收 40 個，要改先看〈[記憶體](#記憶體)〉 |
 
 不要設 `BUYGO_DEV_LOGIN`（設了 API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
+`.env` 的每一行要不是空行或 `#` 開頭的註解，就是大寫名稱加 `=`；名稱不在上表（例如打錯 `BUYGO_DISCORD_CLIENT_SECERT`）、前面多了空白或 `export`、行尾是 Windows 換行，部署與 `check-settings.sh` 都會拒絕，並說是第幾行。
 
 GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放這裡）：
 
@@ -437,6 +440,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 主機上要多一支腳本時，三個地方一起改：`proxy.Dockerfile` 的 `COPY`、`ci-entry.sh` 的 `FILES`（`test-ci-entry.sh` 檢查這兩處一致），然後照上面重放 `ci-entry.sh`；
 新的單元檔只要放進 `quadlet/`，名稱合規則就會跟著部署。
+注意順序：主機上舊的 `ci-entry.sh` 不認得新的檔名，會以 `unexpected member: - deploy/<新檔名>` 拒絕那個版本，部署不會做任何事；所以加了腳本的那個版本（`check-settings.sh` 就是）要先重放 `ci-entry.sh`，才能第一次部署它。
 
 ### 兩個 R2 儲存桶
 
@@ -472,11 +476,14 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
-1. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。失敗就停，什麼都沒變。
-2. `migrate up`。失敗就停，**不重啟**，舊版與它的設定都不動。
-3. 換上新的單元檔，重啟 `buygo-api` 與 `buygo-web`（`buygo-storage` 只有在它的單元檔或金鑰有變時才重啟），等 API 的健康檢查通過。換的時候網站會中斷幾秒。
+1. 檢查 `.env` 的每一行（見〈[設定](#設定)〉）。有問題就停，什麼都沒變。
+2. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。失敗就停，什麼都沒變。
+3. 把各容器的新設定寫在旁邊（`env/next/`），讓**新版的 API 映像**用「它的容器會拿到的那份檔案」跑 `admin check-config`（沒有網路、沒有 volume，不連資料庫，什麼都不啟動）。
+   設定有錯就停：印出每一個錯，一行一個，說明什麼都沒變、網站還在跑原來的版本，臨時檔刪掉，結束碼不是 0。**這一步以前沒有**：打錯 `.env` 時，API 到重啟才起不來，網站就中斷，直到有人看紀錄、改好再部署。
+4. `migrate up`。失敗就停，**不重啟**，舊版與它的設定都不動。
+5. 換上新的設定與單元檔，重啟 `buygo-api` 與 `buygo-web`（`buygo-storage` 只有在它的單元檔或金鑰有變時才重啟），等 API 的健康檢查通過。換的時候網站會中斷幾秒。
    資料庫只有在它的單元檔或 pod 有變時才重啟。
-4. 在主機上經過 Caddy（8443）檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
+6. 在主機上經過 Caddy（8443）檢查首頁與 `/auth/providers`（含憑證），並確認 `"dev_login":false`。
 
 部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`（不經過 Cloudflare 就拿掉 `SITE_PROXY`）。
 
@@ -490,8 +497,20 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 /opt/buygo/deploy/deploy.sh <上一版的完整雜湊>
 ```
 
-遷移檔只往後加，所以退回程式不必退回資料庫。第 3、4 步失敗時新版已經換上去，要自己決定退回或修設定。
-`.env` 改了之後也是用同一個標籤再跑一次 `deploy.sh`。
+遷移檔只往後加，所以退回程式不必退回資料庫。第 5、6 步失敗時新版已經換上去，要自己決定退回或修設定。
+`.env` 改了之後也是用同一個標籤再跑一次 `deploy.sh`。**改完 `.env`、挑時間部署之前，先檢查**（`sudo -iu deploy`；它什麼都不改，也不留檔案）：
+
+```bash
+/opt/buygo/deploy/check-settings.sh
+```
+
+它用現在跑的版本（`deployed.log` 最後一個 `ok`）的映像，也可以在後面加完整的提交雜湊，改用那一版的。全部沒問題時印出 `settings ok`，
+接著幾行說明開了什麼（環境、網站網址、哪些登入方式、圖片儲存、資料庫連線數、有沒有代理；不印任何密鑰）；有問題就一行一個全部列出，結束碼 1。
+被拒絕時（不論是這個指令，還是 Deploy 的那次工作：Actions 的紀錄裡看得到同樣的幾行，工作標為失敗）：照那幾行改 `.env`，再跑一次 `check-settings.sh`，印出 `settings ok` 再部署。
+網站沒有受影響；`deployed.log` 多一行 `<雜湊> failed: the settings in .env were refused …`，所以 `status.sh` 的 `deployed version` 在下一次部署成功之前會是 ATTENTION
+（寫的是最後一次部署失敗，網站還是原來那一版）：這是對的，因為新的設定還沒有生效。
+**它查不出的**：格式正確、但其實不對的值（打錯的密鑰、不存在的桶、與資料庫不符的密碼、沒有開通的登入應用程式）。它們要到網站真的用到時才看得出來。
+退回到沒有這個檢查的舊版時，`deploy.sh` 會印 `NOTE: this version has no settings check` 並照舊往下做。
 
 看狀況（管理者登入後 `sudo -iu deploy`）：
 
@@ -778,6 +797,7 @@ docker exec buygo-rehearsal-host journalctl -t buygo-cloudflare-ips -n 1 -o cat
 swap 檔與 `vm.swappiness` 不做：在容器裡做會改到整台 Docker 主機。要試上限到了會怎樣，用 drop-in 暫時降低 API 的上限
 （`~/.config/containers/systemd/buygo-api.container.d/test.conf` 寫 `[Container]`、`Memory=300m`、`PodmanArgs=--memory-swap=300m` 三行，`systemctl --user daemon-reload`，`systemctl --user restart buygo-api`），試完刪掉那個資料夾再做一次後兩步。
 
+`up.sh` 部署之後跑 `check-settings.sh`，要印出 `settings ok`，也不能在 `/tmp` 留下檔案。
 `up.sh` 最後照清單做第一次備份，再跑 `status.sh`（網站那一項改連主機上的 Caddy，因為演練的主機連不到自己的公開網址；憑證那一項不要求天數，因為演練的 Caddy 自己簽的憑證只有 12 小時），要印出 `all ok`，不是的話 `up.sh` 失敗。
 演練不到的是主機掛掉時沒有人通知你，以及 `status.sh` 看不到真的備份桶。
 

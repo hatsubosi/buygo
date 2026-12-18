@@ -268,6 +268,8 @@
     - `grep -E '^[A-Z][A-Z0-9_]*=[[:space:]]*$' /opt/buygo/deploy/.env | cut -d= -f1` 沒有輸出（這個指令在範本上會印出上面那 18 個名稱）。
     - `grep -c '^BUYGO_DEV_LOGIN' /opt/buygo/deploy/.env` 輸出 `0`（範本的註解裡有這個字，所以要用行首比對）。
     - `grep -v '^#' /opt/buygo/deploy/.env | grep -c "[\"']"` 輸出 `0`（值照字面使用，不能加引號）。
+  - 這時主機上還沒有 `check-settings.sh`（腳本是第一次部署時從映像換上去的），所以現在沒有地方預先檢查。第一次部署的 `deploy.sh` 在改任何東西之前做同一個檢查（`admin check-config`，見 [README 的「日常部署」](README.md#日常部署與退回上一版)）：
+    `.env` 有錯時 Deploy 工作變紅，日誌裡一行一個列出每個錯（只寫哪個設定、錯在哪，不印值），主機上什麼都沒變，改好 `.env` 再執行一次就好。格式正確、其實不對的值（打錯的密鑰、不存在的桶）它看不出來。
 
 - [ ] **把 `.env` 的密鑰與部署金鑰留一份在主機以外。**（你的電腦）主機全毀時 `.env` 跟著不見；清單與丟了的後果在 [README 的「主機以外要留一份的東西」](README.md#主機以外要留一份的東西)。
   - 去哪裡：你的密碼管理工具。放：備份桶的金鑰（`BUYGO_BACKUP_S3_*`）、圖片桶金鑰、三家登入的 ID 與密鑰、`BUYGO_COOKIE_KEY`（選擇性）、`~/buygo-deploy` 部署私鑰，以及 Cloudflare 與 GitHub 的登入。不要放儲存庫、聊天或雲端筆記。
@@ -299,6 +301,10 @@
 - [ ] **執行 Deploy workflow，填入完整提交雜湊。**
   - 去哪裡：GitHub → Actions → Deploy → Run workflow，分支選 `main`，tag 填第 2 節記下的 40 字元雜湊。它會先確認該提交在 `main` 上，再對同一個提交跑 End-to-end。
   - 確認：check、e2e、deploy 三個工作都是綠的。
+
+- [ ] **之後每次改 `.env`，先檢查再部署。**（deploy）現在 `check-settings.sh` 已經在主機上，用它試一次，也看一次平常的樣子。
+  - 指令：`/opt/buygo/deploy/check-settings.sh`。
+  - 確認：第一行是 `settings ok`，後面幾行是環境、網站網址、登入方式、圖片儲存、資料庫連線數與代理，不含任何密鑰。
 
 - [ ] **在主機看部署紀錄與容器狀態。**（deploy）
   - 指令：`tail -n 20 /opt/buygo/deploy/deployed.log && podman ps`。

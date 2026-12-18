@@ -3,11 +3,15 @@
 #
 #   deploy/deploy.sh <full commit hash>
 #
-# Pulls the images with that tag, migrates the database, installs the units in
-# quadlet/ and restarts the API and the web server, and checks the site. Going
-# back is the same command with the previous tag: migrations only ever add, so
-# older code keeps working. If the migration fails nothing is restarted. Every
-# run is written to deployed.log. Run it again after changing .env.
+# Pulls the images with that tag, writes the containers' new settings aside and
+# has the new API image check them (admin check-config: a wrong setting stops
+# the run here, with nothing changed and the site still on the version it was),
+# migrates the database, installs the units in quadlet/ and restarts the API
+# and the web server, and checks the site. Going back is the same command with
+# the previous tag: migrations only ever add, so older code keeps working. If
+# the check or the migration fails nothing is restarted. Every run is written
+# to deployed.log. Run it again after changing .env; check-settings.sh checks
+# a change to .env first, and changes nothing.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -17,19 +21,10 @@ if ! [[ "$TAG" =~ ^[0-9a-f]{40}$ ]]; then
   echo "usage: deploy/deploy.sh <full commit hash, 40 characters>" >&2
   exit 2
 fi
-need BUYGO_SITE_ORIGIN BUYGO_S3_ENDPOINT BUYGO_IMAGE_PUBLIC_BASE_URL DB_USER DB_NAME DB_PASSWORD
-REGISTRY="$(setting BUYGO_IMAGE_REGISTRY)"
-REGISTRY="${REGISTRY:-ghcr.io/hatsubosi}"
-if own_storage && [ "$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)" != "$(setting BUYGO_SITE_ORIGIN)/images" ]; then
-  echo "With BUYGO_S3_ENDPOINT=http://storage:8333, BUYGO_IMAGE_PUBLIC_BASE_URL must be BUYGO_SITE_ORIGIN followed by /images" >&2
-  exit 1
-fi
+require_settings
+REGISTRY="$(registry)"
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
-# Cloudflare's addresses, which Caddy trusts to name the visitor: the host's
-# list, which root keeps current and the firewall uses too, wins. This
-# version's copy is older or the same; it only serves a host that has none.
-CLOUDFLARE_LIST=/etc/buygo/cloudflare-ips.txt
-[ -r "$CLOUDFLARE_LIST" ] || CLOUDFLARE_LIST=cloudflare-ips.txt
+stage=env/next
 LOG=deployed.log
 touch "$LOG"
 # The last version that passed the check, other than this one.
@@ -46,38 +41,20 @@ failed() {
   exit 1
 }
 
-# write_env: each container gets only the settings it needs. The API never gets
-# the keys of the backup bucket. The .new files replace the running version's
-# only after the migration, so a failed one leaves nothing for a later restart.
-write_env() (
-  umask 077
-  mkdir -p env
-  {
-    echo "POSTGRES_USER=$(setting DB_USER)"
-    echo "POSTGRES_DB=$(setting DB_NAME)"
-    echo "POSTGRES_PASSWORD=$(setting DB_PASSWORD)"
-  } >env/db.env
-  {
-    grep -E '^[A-Z][A-Z0-9_]*=' .env |
-      grep -vE '^(BUYGO_BACKUP_[A-Z0-9_]*|BUYGO_IMAGE_REGISTRY|DB_HOST|DB_PORT|BUYGO_TRUSTED_PROXY)='
-    echo "DB_HOST=db"
-    echo "DB_PORT=5432"
-    # Exactly one reverse proxy (Caddy) sits in front of the API. It passes on
-    # the visitor's address, not Cloudflare's (site.conf).
-    echo "BUYGO_TRUSTED_PROXY=true"
-  } >env/api.env.new
-  {
-    echo "BUYGO_SITE_ORIGIN=$(setting BUYGO_SITE_ORIGIN)"
-    echo "BUYGO_IMAGE_PUBLIC_BASE_URL=$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)"
-    # Set, it makes Caddy answer /images/ from the storage here (site.conf).
-    ! own_storage || echo "BUYGO_IMAGE_BUCKET=$(setting BUYGO_S3_BUCKET)"
-    echo "CLOUDFLARE_IPS=$(grep -v '^#' "$CLOUDFLARE_LIST" | xargs)"
-  } >env/web.env.new
-  ! own_storage || {
-    echo "AWS_ACCESS_KEY_ID=$(setting BUYGO_S3_ACCESS_KEY_ID)"
-    echo "AWS_SECRET_ACCESS_KEY=$(setting BUYGO_S3_SECRET_ACCESS_KEY)"
-  } >env/storage.env.new
-)
+# refused <what>: a failed run that changed nothing, because the settings are
+# wrong. Not a reason to go back: the site is still on the version it was.
+refused() {
+  local running
+  rm -rf "$stage"
+  log "$TAG failed: $1 (nothing was changed)" | tee -a "$LOG" >&2
+  running="$(awk '$3 == "ok" { last = $2 } END { print last }' "$LOG")"
+  if [ -n "$running" ]; then
+    echo "Nothing was changed. The site is still running $running. Fix .env and run this again." >&2
+  else
+    echo "Nothing was changed. Fix .env and run this again." >&2
+  fi
+  exit 1
+}
 
 # prepare_bucket: creates the image bucket when it is missing and lets anyone
 # read an image whose address they know; only Caddy can reach it. The same as
@@ -120,6 +97,12 @@ same() { [ -e "$1" ] && [ -e "$2" ] && [ "$(<"$1")" = "$(<"$2")" ]; }
 # same_unit <file>: whether the installed unit is already this one.
 same_unit() { same "quadlet/$1" "$UNITS/$1"; }
 
+# The lines of .env first: a line no container reads would be dropped without a word.
+if ! problems="$(check_env_lines .env)"; then
+  printf '%s\n' "$problems" >&2
+  refused "the lines in .env were refused"
+fi
+
 db_image="$(sed -n 's/^Image=//p' quadlet/buygo-db.container)"
 images=("$db_image" "$REGISTRY/buygo-api:$TAG" "$REGISTRY/buygo-web:$TAG")
 aws_image=docker.io/amazon/aws-cli:2.44.2
@@ -138,7 +121,17 @@ for image in "${images[@]}"; do
 done
 log "$TAG pulled$pulled" | tee -a "$LOG"
 
-write_env || failed "writing the containers' settings"
+# The new settings, aside. The running ones are replaced only after the check
+# below and the migration, so a refused or failed run leaves them as they were.
+rm -rf "$stage"
+write_env "$stage" || failed "writing the containers' settings"
+checked=0
+run_check "$stage/api.env" "$REGISTRY/buygo-api:$TAG" || checked=$?
+case "$checked" in
+  0) ;;
+  1) refused "the settings in .env were refused by the API of $TAG" ;;
+  *) failed "running the check of the settings (nothing was changed)" ;;
+esac
 # Other sites on this host (README.md, 同一個 Caddy 上的其他網站): the
 # folder must be there for buygo-web to start. Made once, never changed here.
 # The file in it keeps Caddy from warning about an import that finds nothing.
@@ -152,12 +145,13 @@ if [ ! -e "$UNITS/buygo.pod" ]; then
   install_unit buygo-db.container
   systemctl --user daemon-reload
 fi
+mv "$stage/db.env" env/db.env
 systemctl --user start buygo-db || failed "starting the database"
-podman run --rm --pod buygo --env-file env/api.env.new "$REGISTRY/buygo-api:$TAG" migrate up ||
+podman run --rm --pod buygo --env-file "$stage/api.env" "$REGISTRY/buygo-api:$TAG" migrate up ||
   failed "migrating (nothing was restarted)"
 
-mv env/api.env.new env/api.env
-mv env/web.env.new env/web.env
+mv "$stage/api.env" env/api.env
+mv "$stage/web.env" env/web.env
 # A change to the pod or the database needs those replaced as well.
 restart="buygo-api buygo-web"
 same_unit buygo-db.container || restart="buygo-db $restart"
@@ -167,16 +161,17 @@ for unit in buygo.pod buygo-db.container buygo-api.container buygo-web.container
 done
 if own_storage; then
   # It takes a while to stop, so only when something changed.
-  if ! same env/storage.env.new env/storage.env || ! same_unit buygo-storage.container; then
+  if ! same "$stage/storage.env" env/storage.env || ! same_unit buygo-storage.container; then
     restart="$restart buygo-storage"
   fi
-  mv env/storage.env.new env/storage.env
+  mv "$stage/storage.env" env/storage.env
   install_unit buygo-storage.container
 elif [ -e "$UNITS/buygo-storage.container" ]; then
   # Back to R2. The images here stay in the volume buygo-storage-data.
   systemctl --user stop buygo-storage || true
   rm -f "$UNITS/buygo-storage.container" env/storage.env
 fi
+rm -rf "$stage"
 systemctl --user daemon-reload
 started="$(date +'%F %T')"
 # shellcheck disable=SC2086 # a list of unit names

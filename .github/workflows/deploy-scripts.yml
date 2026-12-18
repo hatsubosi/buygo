@@ -48,3 +48,8 @@ jobs:
       # failed weekly job): a mistake here says all ok when it is not.
       - name: Test what status.sh judges
         run: bash test-status.sh
+
+      # Which lines of .env a deployment refuses before it changes anything:
+      # a mistake here lets a typo through, or refuses a good file.
+      - name: Test which lines of .env are refused
+        run: bash test-env-lines.sh

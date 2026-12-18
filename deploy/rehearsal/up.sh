@@ -201,6 +201,15 @@ EOF
 # As deploy.yml does it.
 host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "deploy $TAG"
 
+# The checklist's check of .env without deploying: "settings ok", and nothing left behind.
+check="$(as_deploy /opt/buygo/deploy/check-settings.sh)"
+echo "$check"
+case "$check" in
+  "settings ok"*) ;;
+  *) exit 1 ;;
+esac
+[ -z "$(as_deploy bash -c 'ls -A /tmp | grep buygo-check-settings || true')" ] || exit 1
+
 # The checklist's confirmation of the memory limits and the database's settings.
 limits="$(as_deploy podman inspect --format '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' buygo-api buygo-web buygo-db)"
 echo "$limits"

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared by deploy.sh, backup.sh, restore.sh, restore-images.sh and status.sh (sourced, in this folder).
+# Shared by deploy.sh, check-settings.sh, backup.sh, restore.sh, restore-images.sh and status.sh (sourced, in this folder).
 # Settings come from .env here, one NAME=value per line, taken literally: no
 # quotes, no expansion.
 
@@ -42,6 +42,139 @@ fi
 own_storage() { [ "$(setting BUYGO_S3_ENDPOINT)" = http://storage:8333 ]; }
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+
+# registry: where the images come from.
+registry() {
+  local value
+  value="$(setting BUYGO_IMAGE_REGISTRY)"
+  echo "${value:-ghcr.io/hatsubosi}"
+}
+
+# require_settings: the settings every deployment needs, and the one rule
+# about keeping the images on this host. Stops (exit 1) when they are not met.
+require_settings() {
+  need BUYGO_SITE_ORIGIN BUYGO_S3_ENDPOINT BUYGO_IMAGE_PUBLIC_BASE_URL DB_USER DB_NAME DB_PASSWORD
+  if own_storage && [ "$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)" != "$(setting BUYGO_SITE_ORIGIN)/images" ]; then
+    echo "With BUYGO_S3_ENDPOINT=http://storage:8333, BUYGO_IMAGE_PUBLIC_BASE_URL must be BUYGO_SITE_ORIGIN followed by /images" >&2
+    exit 1
+  fi
+}
+
+# The names a line in .env may have: what the API reads (docs/algorithms.md,
+# A-13), what the backup scripts read, and BUYGO_IMAGE_REGISTRY. A name that
+# is not here reaches no container, so the line would do nothing.
+KNOWN_SETTINGS=" APP_ENV BUYGO_SITE_ORIGIN BUYGO_CONTACT_URL BUYGO_COOKIE_KEY BUYGO_DEFAULT_TIME_ZONE "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_DEV_LOGIN BUYGO_DISCORD_CLIENT_ID BUYGO_DISCORD_CLIENT_SECRET "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_LINE_CLIENT_ID BUYGO_LINE_CLIENT_SECRET BUYGO_GOOGLE_CLIENT_ID BUYGO_GOOGLE_CLIENT_SECRET "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}DB_USER DB_NAME DB_PASSWORD DB_SSLMODE DB_MAX_OPEN_CONNS BUYGO_DB_LOG_LEVEL "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}RATE_LIMIT_RPS RATE_LIMIT_BURST BUYGO_S3_ENDPOINT BUYGO_S3_REGION BUYGO_S3_BUCKET "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_S3_ACCESS_KEY_ID BUYGO_S3_SECRET_ACCESS_KEY BUYGO_IMAGE_PUBLIC_BASE_URL "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_BACKUP_S3_BUCKET BUYGO_BACKUP_S3_ACCESS_KEY_ID BUYGO_BACKUP_S3_SECRET_ACCESS_KEY "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_BACKUP_S3_ENDPOINT BUYGO_BACKUP_S3_REGION BUYGO_IMAGE_REGISTRY "
+# Names deploy.sh sets itself for the API, replacing whatever .env says.
+SET_BY_DEPLOY=" DB_HOST DB_PORT BUYGO_TRUSTED_PROXY PORT "
+
+# check_env_lines <file>: prints one line for each line of the file that
+# write_env would drop or that no container uses: not NAME=value with an
+# upper-case NAME (a lower-case name, a space or `export` in front, no `=`), a
+# carriage return at the end (a Windows line ending: it would become part of
+# the value), or a name nothing reads (a typo). Blank lines and lines that
+# start with # (after any spaces) are fine. It never prints a line's value, only its number and
+# its name. Fails when it printed anything.
+check_env_lines() {
+  local line n=0 name bad=0 name_re='^([A-Z][A-Z0-9_]*)='
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    if [[ "$line" == *$'\r' ]]; then
+      echo "line $n: ends with a carriage return (a Windows line ending); save the file with Unix line endings"
+      bad=1
+      line="${line%$'\r'}"
+    fi
+    if [[ -z "${line//[[:space:]]/}" || "$line" =~ ^[[:space:]]*# ]]; then continue; fi
+    if ! [[ "$line" =~ $name_re ]]; then
+      echo "line $n: is not NAME=value with an upper-case NAME (a lower-case name, a space or export in front, or no =); the line would be ignored"
+      bad=1
+      continue
+    fi
+    name="${BASH_REMATCH[1]}"
+    case "$SET_BY_DEPLOY" in
+      *" $name "*)
+        echo "line $n: $name is set by deploy.sh itself; remove it from .env"
+        bad=1
+        continue
+        ;;
+    esac
+    case "$KNOWN_SETTINGS" in
+      *" $name "*) ;;
+      *)
+        echo "line $n: $name is not a setting any container reads (a typo?)"
+        bad=1
+        ;;
+    esac
+  done <"$1"
+  return "$bad"
+}
+
+# write_env <folder>: each container gets only the settings it needs, written
+# to <folder>/{db,api,web,storage}.env (storage only when the images are kept
+# on this host). The API never gets the keys of the backup bucket.
+write_env() (
+  local list=/etc/buygo/cloudflare-ips.txt
+  # Cloudflare's addresses, which Caddy trusts to name the visitor: the host's
+  # list, which root keeps current and the firewall uses too, wins. This
+  # version's copy is older or the same; it only serves a host that has none.
+  [ -r "$list" ] || list=cloudflare-ips.txt
+  umask 077
+  mkdir -p "$1"
+  {
+    echo "POSTGRES_USER=$(setting DB_USER)"
+    echo "POSTGRES_DB=$(setting DB_NAME)"
+    echo "POSTGRES_PASSWORD=$(setting DB_PASSWORD)"
+  } >"$1/db.env"
+  {
+    grep -E '^[A-Z][A-Z0-9_]*=' .env |
+      grep -vE '^(BUYGO_BACKUP_[A-Z0-9_]*|BUYGO_IMAGE_REGISTRY|DB_HOST|DB_PORT|BUYGO_TRUSTED_PROXY)='
+    echo "DB_HOST=db"
+    echo "DB_PORT=5432"
+    # Exactly one reverse proxy (Caddy) sits in front of the API. It passes on
+    # the visitor's address, not Cloudflare's (site.conf).
+    echo "BUYGO_TRUSTED_PROXY=true"
+  } >"$1/api.env"
+  {
+    echo "BUYGO_SITE_ORIGIN=$(setting BUYGO_SITE_ORIGIN)"
+    echo "BUYGO_IMAGE_PUBLIC_BASE_URL=$(setting BUYGO_IMAGE_PUBLIC_BASE_URL)"
+    # Set, it makes Caddy answer /images/ from the storage here (site.conf).
+    ! own_storage || echo "BUYGO_IMAGE_BUCKET=$(setting BUYGO_S3_BUCKET)"
+    echo "CLOUDFLARE_IPS=$(grep -v '^#' "$list" | xargs)"
+  } >"$1/web.env"
+  ! own_storage || {
+    echo "AWS_ACCESS_KEY_ID=$(setting BUYGO_S3_ACCESS_KEY_ID)"
+    echo "AWS_SECRET_ACCESS_KEY=$(setting BUYGO_S3_SECRET_ACCESS_KEY)"
+  } >"$1/storage.env"
+)
+
+# run_check <api env file> <api image>: the image's `admin check-config` with
+# exactly the file the API container would get, in a throw-away container with
+# no network, no volume and no capability. Prints what the command prints.
+# Returns 0 when the settings are fine, 1 when they are refused, 2 when the
+# check could not run at all (no image, no podman). An image older than the
+# command has none: that is a note, and 0, so that going back to an older
+# version is still possible.
+run_check() {
+  local out status=0
+  out="$(podman run --rm --network none --cap-drop all --read-only --env-file "$1" "$2" admin check-config 2>&1 </dev/null)" || status=$?
+  if [ "$status" != 0 ] && [[ "$out" == *"unknown command"*"check-config"* ]]; then
+    echo "NOTE: this version has no settings check; going on without it." >&2
+    return 0
+  fi
+  printf '%s\n' "$out"
+  if [ "$status" = 0 ]; then
+    return 0
+  elif [ "$status" = 1 ]; then
+    return 1
+  fi
+  return 2
+}
 
 # in_db <command>: runs a shell command in the database container.
 in_db() { podman exec -i buygo-db sh -c "$1"; }
