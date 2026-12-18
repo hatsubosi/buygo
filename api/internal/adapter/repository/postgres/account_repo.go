@@ -83,7 +83,10 @@ var holdingLocks = []string{
 }
 
 // clearUser is AU-15. The orders', registrations' and payments' updated_at
-// and everything about goods, money and attendance stay.
+// and everything about goods, money and attendance stay. The managers' rows
+// go before the invites, the order deleteManager uses: the other way round,
+// a deletion and the removal of the same person as a manager could each
+// hold what the other waits for.
 var clearUser = []string{
 	`UPDATE orders SET contact_platform = @platform, contact_handle = @handle, note = NULL, recipient_name = NULL, recipient_phone = NULL,
 		address = NULL, store_brand = NULL, store_name = NULL, pickup_external_url = NULL WHERE user_id = @id`,
@@ -92,9 +95,9 @@ var clearUser = []string{
 		OR registration_id IN (SELECT id FROM registrations WHERE user_id = @id))`,
 	`UPDATE group_buys SET organizer_contacts = '[]', transfer_instructions = NULL WHERE creator_id = @id`,
 	`UPDATE events SET organizer_contacts = '[]', transfer_instructions = NULL WHERE creator_id = @id`,
-	`UPDATE manager_invites SET revoked_at = @now WHERE created_by = @id AND used_at IS NULL AND revoked_at IS NULL`,
 	`DELETE FROM group_buy_managers WHERE user_id = @id`,
 	`DELETE FROM event_managers WHERE user_id = @id`,
+	`UPDATE manager_invites SET revoked_at = @now WHERE created_by = @id AND used_at IS NULL AND revoked_at IS NULL`,
 	`DELETE FROM favorite_managers WHERE owner_id = @id OR user_id = @id`,
 	`DELETE FROM access_tokens WHERE user_id = @id`,
 	`DELETE FROM sessions WHERE user_id = @id`,
