@@ -48,6 +48,22 @@ func TestRule_GB24_DemotedSysadminsUnusedInvitesAreRevoked(t *testing.T) {
 	bossInv, bossTok, err := e.svc.CreateManagerInvite(bossCtx, theirs, nil)
 	require.NoError(t, err)
 
+	// A group buy and an event of someone else's that sa manages.
+	managedGB := e.create(t, nil)
+	managedEv := e.createEvent(t, nil)
+	_, joinTok, err := e.svc.CreateManagerInvite(bossCtx, managedGB, nil)
+	require.NoError(t, err)
+	_, err = e.accept(sa, joinTok)
+	require.NoError(t, err)
+	_, joinTok, err = e.events.CreateEventManagerInvite(bossCtx, managedEv.Event.ID, nil)
+	require.NoError(t, err)
+	_, err = e.accept(sa, joinTok)
+	require.NoError(t, err)
+	managedGBInv, _, err := e.svc.CreateManagerInvite(saCtx, managedGB, nil)
+	require.NoError(t, err)
+	managedEvInv, _, err := e.events.CreateEventManagerInvite(saCtx, managedEv.Event.ID, nil)
+	require.NoError(t, err)
+
 	t.Run("changes that are not a demotion revoke nothing", func(t *testing.T) {
 		_, err := e.users.UpdateUserRole(bossCtx, sa.ID, user.RoleSysAdmin)
 		require.NoError(t, err, "sysadmin to sysadmin")
@@ -79,6 +95,8 @@ func TestRule_GB24_DemotedSysadminsUnusedInvitesAreRevoked(t *testing.T) {
 	assert.True(t, e.clk.Now().Equal(*e.revokedAt(t, gbInv.ID)))
 	assert.Nil(t, e.revokedAt(t, ownGBInv.ID), "a group buy they created")
 	assert.Nil(t, e.revokedAt(t, ownEvInv.ID), "an event they created")
+	assert.Nil(t, e.revokedAt(t, managedGBInv.ID), "a group buy they manage")
+	assert.Nil(t, e.revokedAt(t, managedEvInv.ID), "an event they manage")
 	assert.Nil(t, e.revokedAt(t, usedInv.ID), "a used invite is untouched")
 	assert.NotNil(t, e.row(t, usedInv.ID).UsedAt)
 	assert.Nil(t, e.revokedAt(t, bossInv.ID), "another sysadmin's invite")
