@@ -127,7 +127,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - 映像由 GitHub Actions 的 `Images` 在每次推送到 `main` 後建置，推到 `ghcr.io/hatsubosi/buygo-api` 與 `ghcr.io/hatsubosi/buygo-web`，
   標籤是**完整的提交雜湊**（40 個字元），沒有 `latest`。
 - 憑證由 Caddy 自動申請與更新（Let's Encrypt，從 80 埠驗證），`http://` 會轉到 `https://`。
-- **健康檢查失敗就重啟**：API 的健康檢查（`/health`，5 秒一次，連續 12 次失敗，約 1 分鐘）標為不健康之後，Podman 會把它殺掉
+- **健康檢查失敗就重啟**：API 的健康檢查（`/health`，5 秒一次，連續 12 次失敗：馬上答錯的約 1 分鐘，卡住不答的每次要等滿 5 秒逾時，約 2 分鐘）標為不健康之後，Podman 會把它殺掉
   （單元檔的 `HealthOnFailure=kill`），systemd 再把它啟動；不然卡住不結束的 API 會一直停在那裡。
   `/health` 會連一下資料庫，所以資料庫斷線超過約 1 分鐘時，API 也會被重啟（每次重啟都先等資料庫的健康檢查）。
   只有 API 這樣設：資料庫與圖片儲存的健康檢查用得上，但殺掉它們寫到一半的資料不一定安全，沒有把握所以不加；`buygo-web` 沒有健康檢查。

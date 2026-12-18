@@ -264,8 +264,8 @@
   - 確認：`deployed.log` 最後一行是這次的雜湊加 `ok`；`buygo-db`、`buygo-api` 顯示 `healthy`，`buygo-web` 是 `Up`。失敗時看 `podman logs --tail 100 buygo-api`；憑證申請不到時看 `podman logs --tail 100 buygo-web`。
 
 - [ ] **確認 API 的健康檢查失敗時會被重啟。**（deploy）卡住不結束的 API 不會自己好，要靠這個設定殺掉它、讓 systemd 重啟。
-  - 指令：`systemctl --user cat buygo-api.service | grep -e '--health-on-failure'`。
-  - 確認：輸出含 `--health-on-failure=kill`（Quadlet 把單元檔的 `HealthOnFailure=kill` 轉成這個選項；Podman 文件的說法，沒有在真的主機上跑過）。沒有輸出表示主機上是舊的單元檔，重新部署。
+  - 指令：`podman inspect buygo-api --format '{{.Config.HealthcheckOnFailureAction}}'`。
+  - 確認：輸出 `kill`（單元檔的 `HealthOnFailure=kill`；2026-12-18 在演練環境用 Podman 6.1 把 API 凍住，約 2 分鐘後它被殺掉並重新啟動）。輸出 `none` 表示主機上是舊的單元檔，重新部署。
 
 - [ ] **確認網站有 HTTPS 憑證。**
   - 你的電腦：`curl -sI https://<網域>`。
