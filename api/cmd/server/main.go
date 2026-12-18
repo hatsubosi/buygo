@@ -180,14 +180,7 @@ func main() {
 	// 11. Server with Graceful Shutdown. The site and the API share one
 	// origin (A-13), so there is no CORS handler.
 	rl := rateLimit(memory.NewRateLimiter(cfg.RateRPS, cfg.RateBurst, time.Now), cfg.TrustedProxy)
-	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           h2c.NewHandler(rl(securityHeaders(mux)), &http2.Server{}),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-	}
+	srv := newHTTPServer(":"+port, h2c.NewHandler(rl(securityHeaders(mux)), &http2.Server{}))
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

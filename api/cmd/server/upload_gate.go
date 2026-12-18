@@ -15,8 +15,15 @@ const (
 	// maxUploadsAtOnce is how many upload requests are held in memory at a
 	// time; others wait, with their body unread.
 	maxUploadsAtOnce = 8
-	// uploadWait is how long one waits for its turn.
-	uploadWait = 30 * time.Second
+	// uploadWait is how long one waits for its turn. It must end well inside
+	// the server's read and write limits (server.go checks at build time),
+	// or the refusal cannot be sent.
+	uploadWait = 20 * time.Second
+	// uploadWaitMargin is the least time between the end of the wait and
+	// the shorter of those limits.
+	uploadWaitMargin = 5 * time.Second
+	// uploadRetryAfter is what a refused upload is told to wait, in seconds.
+	uploadRetryAfter = "5"
 	// uploadRead and uploadWrite replace the server's 30 seconds: 10 MiB over
 	// a phone takes longer, and so may the answer.
 	uploadRead  = 2 * time.Minute
@@ -41,7 +48,11 @@ func uploadGate(admit func(http.ResponseWriter, *http.Request) bool, atOnce int,
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
 		case <-ctx.Done():
-			err := connect.NewError(connect.CodeUnavailable, errors.New("上傳圖片的人太多，請稍後再試"))
+			// ResourceExhausted, not Unavailable: the web screens show the
+			// server's sentence for it, and show "can't reach the server" for
+			// Unavailable.
+			w.Header().Set("Retry-After", uploadRetryAfter)
+			err := connect.NewError(connect.CodeResourceExhausted, errors.New("上傳圖片的人太多，請稍後再試"))
 			if werr := connect.NewErrorWriter().Write(w, r, err); werr != nil {
 				slog.Warn("writing a refusal failed", "error", werr)
 			}

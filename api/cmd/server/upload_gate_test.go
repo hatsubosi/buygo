@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
+	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 )
 
 func admitAll(http.ResponseWriter, *http.Request) bool { return true }
@@ -63,7 +65,7 @@ func TestUploadGate_OthersWaitWithTheirBodyUnread(t *testing.T) {
 
 	body := &countedBody{Reader: strings.NewReader("image")}
 	w := send(body)
-	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "上傳圖片的人太多") {
+	if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "上傳圖片的人太多") {
 		t.Fatalf("answer = %d %s", w.Code, w.Body)
 	}
 	if n := body.n.Load(); n != 0 {
@@ -108,4 +110,174 @@ func TestUploadGate_RequestSize(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("over the limit: %v", err)
 	}
+}
+
+// holdSlots sends n uploads that the service keeps until the returned
+// function is called, and returns once all n are inside.
+func holdSlots(t *testing.T, url string, n int, entered chan struct{}) (release func()) {
+	t.Helper()
+	var wg sync.WaitGroup
+	for range n {
+		wg.Go(func() {
+			resp, err := http.Post(url, "application/json", strings.NewReader("{}"))
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+		})
+	}
+	for range n {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the held uploads did not get in")
+		}
+	}
+	return wg.Wait
+}
+
+// newUploadTestServer serves handler with the production time limits; the
+// wait for a slot is the one the test passes.
+func newUploadTestServer(h http.Handler) *httptest.Server {
+	srv := httptest.NewUnstartedServer(h)
+	prod := newHTTPServer("", nil)
+	srv.Config.ReadHeaderTimeout = prod.ReadHeaderTimeout
+	srv.Config.ReadTimeout = prod.ReadTimeout
+	srv.Config.WriteTimeout = prod.WriteTimeout
+	srv.Config.IdleTimeout = prod.IdleTimeout
+	srv.Start()
+	return srv
+}
+
+// TestRule_UP03_WaitingUploadIsAnsweredInTime: an upload that cannot get a
+// slot is answered ResourceExhausted (429) with Retry-After after the wait,
+// and the wait ends before the server's read and write limits, so the answer
+// is sent and not cut off with the connection.
+func TestRule_UP03_WaitingUploadIsAnsweredInTime(t *testing.T) {
+	t.Run("the wait ends well before the server's time limits", func(t *testing.T) {
+		prod := newHTTPServer("", nil)
+		if uploadWait != 20*time.Second {
+			t.Errorf("uploadWait = %v", uploadWait)
+		}
+		for name, limit := range map[string]time.Duration{"read": prod.ReadTimeout, "write": prod.WriteTimeout} {
+			if uploadWait+uploadWaitMargin > limit {
+				t.Errorf("uploadWait %v is not %v inside the %s timeout %v", uploadWait, uploadWaitMargin, name, limit)
+			}
+		}
+	})
+
+	t.Run("a full gate answers 429 with the message and Retry-After", func(t *testing.T) {
+		entered, leave := make(chan struct{}, maxUploadsAtOnce), make(chan struct{})
+		var once sync.Once
+		unblock := func() { once.Do(func() { close(leave) }) }
+		gate := uploadGate(admitAll, maxUploadsAtOnce, 300*time.Millisecond, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			entered <- struct{}{}
+			<-leave
+		}))
+		srv := newUploadTestServer(gate)
+		t.Cleanup(srv.Close)
+		t.Cleanup(func() { unblock() })
+		release := holdSlots(t, srv.URL, maxUploadsAtOnce, entered)
+		t.Cleanup(release)
+		t.Cleanup(unblock)
+
+		started := time.Now()
+		resp, err := http.Post(srv.URL, "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		if waited := time.Since(started); waited < 250*time.Millisecond || waited > 3*time.Second {
+			t.Errorf("answered after %v", waited)
+		}
+		if resp.StatusCode != http.StatusTooManyRequests {
+			t.Errorf("status = %d", resp.StatusCode)
+		}
+		if got := resp.Header.Get("Retry-After"); got != "5" {
+			t.Errorf("Retry-After = %q", got)
+		}
+		if !strings.Contains(string(body), "resource_exhausted") || !strings.Contains(string(body), "上傳圖片的人太多，請稍後再試") {
+			t.Errorf("body = %s", body)
+		}
+	})
+
+	t.Run("a slot freed during the wait lets the upload through", func(t *testing.T) {
+		entered, leave := make(chan struct{}, maxUploadsAtOnce), make(chan struct{})
+		var once sync.Once
+		unblock := func() { once.Do(func() { close(leave) }) }
+		gate := uploadGate(admitAll, maxUploadsAtOnce, 5*time.Second, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("X-Late") != "" {
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			entered <- struct{}{}
+			<-leave
+		}))
+		srv := newUploadTestServer(gate)
+		t.Cleanup(srv.Close)
+		t.Cleanup(func() { unblock() })
+		release := holdSlots(t, srv.URL, maxUploadsAtOnce, entered)
+		t.Cleanup(release)
+		t.Cleanup(unblock)
+
+		go func() { time.Sleep(200 * time.Millisecond); unblock() }()
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader("{}"))
+		req.Header.Set("X-Late", "1")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("status = %d", resp.StatusCode)
+		}
+		unblock()
+	})
+
+	t.Run("an upload that waited in vain takes no unit of the daily count", func(t *testing.T) {
+		const day = 24 * time.Hour
+		counter := memory.NewWindowCounter(maxUploadsAtOnce+1, day)
+		take := func() bool {
+			ok, _ := counter.Take(context.Background(), "u", time.Now())
+			return ok
+		}
+		entered, leave := make(chan struct{}, maxUploadsAtOnce), make(chan struct{})
+		var once sync.Once
+		unblock := func() { once.Do(func() { close(leave) }) }
+		gate := uploadGate(admitAll, maxUploadsAtOnce, 200*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !take() { // what UploadImage does once the body is read
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			if r.Header.Get("X-Late") != "" {
+				return
+			}
+			entered <- struct{}{}
+			<-leave
+		}))
+		srv := newUploadTestServer(gate)
+		t.Cleanup(srv.Close)
+		t.Cleanup(func() { unblock() })
+		release := holdSlots(t, srv.URL, maxUploadsAtOnce, entered)
+		t.Cleanup(release)
+		t.Cleanup(unblock)
+
+		resp, err := http.Post(srv.URL, "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusTooManyRequests {
+			t.Fatalf("the ninth: status = %d", resp.StatusCode)
+		}
+		unblock()
+
+		// Eight units are used; the refused one left the ninth.
+		if !take() {
+			t.Error("the upload that waited in vain used a unit of the count")
+		}
+		if take() {
+			t.Error("more than the limit was taken")
+		}
+	})
 }
