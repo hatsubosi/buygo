@@ -31,7 +31,7 @@ aws_s3() {
   podman run --rm -i \
     -e BUCKET -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e AWS_ENDPOINT_URL \
     -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-    docker.io/amazon/aws-cli:2.44.2 s3 "$@"
+    "$AWS_CLI_IMAGE" s3 "$@"
 }
 
 # prune_backups: deletes the dumps in the bucket that are older than 14 days.

@@ -196,6 +196,8 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - **備份**：`backup.sh` 匯出資料庫之後，會把備份桶裡還沒有的圖片複製到 `images/` 底下。沒設 `BUYGO_BACKUP_S3_ENDPOINT`，
   或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
 - **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
+- **圖片只增不減**：和 R2 一樣，換掉或刪掉的圖片不會被清掉。`status.sh` 的 `pictures stored` 這一項列的是主機上的儲存容器，
+  數字與門檻（5 GB、20,000 個物件）都和 R2 的一樣；這裡沒有 R2 的免費額度，限制是這台主機的硬碟（`disk` 兩項，80% 就 ATTENTION），到了怎麼辦見〈[每週看一次](#每週看一次statussh)〉。
 - **記憶體**：2026-12-18 在演練量到閒置約 105 MiB、收圖時約 130 MiB；單元檔給它 256 MiB 的上限（〈[記憶體](#記憶體)〉）。
 - **隱私權政策**：`/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入；自己存圖片、備份放在別家、或只開其中幾種登入時，
   要改那幾句（`web/src/app/features/legal/privacy-page.component.html`）。換了做法的網站都要自己改這一頁，程式不會替你改。
@@ -620,6 +622,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 | `container` | `podman ps`：`buygo-db`、`buygo-api`、`buygo-web`（自己存圖片時加 `buygo-storage`）有沒有在跑、健康檢查 | 不在、不是 `Up`、`unhealthy` 或 `starting` |
 | `unit` | `systemctl --user` 的 `ActiveState` 與 `NRestarts`（`buygo-pod`、各容器的單元） | 不是 `active`，或重啟次數大於 0 |
 | `disk` | `/opt/buygo` 與 Podman 的 volume 所在的檔案系統用了幾 % | 80% 以上 |
+| `pictures stored` | 圖片桶裡有幾個物件、共多大（用 `backup.sh` 同一個 aws-cli 映像、圖片桶自己的 `BUYGO_S3_*` 設定列出，最多等 60 秒） | 5 GB 或 20,000 個物件以上；列不出來（沒網路、金鑰或桶不對、映像還沒拉過、超過 60 秒）時也是，行裡用幾個字說原因，不印任何密鑰或桶名 |
 | `site` | 用網站的網址（`BUYGO_SITE_ORIGIN`）打 `/api/health`（反向代理去掉 `/api`，到 API 的 `/health`，`site.conf`），要回 200 | 不是 200 |
 | `certificate` | Caddy 的憑證（在這台主機上連 8443，用網站的網域）還剩幾天 | 不到 14 天，或讀不到。網站網址不是 https 時沒有這一項 |
 
@@ -628,6 +631,11 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 - **重啟次數大於 0 不正常**（`NRestarts` 的意思見〈[記憶體](#記憶體)〉）：部署會重啟 `buygo-api` 與 `buygo-web`，重啟之後從 0 算，所以部署之後看到大於 0，
   是它又自己重啟過了（被記憶體上限殺掉、健康檢查失敗、當掉）。原因在那一節的 `journalctl --user -u buygo-api --since -30d | grep -E 'OOM killer|restart counter'`。
   沒有人手動重啟、也沒有重開機卻看到大於 0，就是出過事，ATTENTION 會一直在，直到下一次部署或重啟把它歸零；歸零之前先看過原因。
+- **`pictures stored` 是怎麼來的、到了怎麼辦**：圖片上傳之後不會被刪。換掉封面、刪掉團購或商品，原來的圖片還留在桶裡（網址知道的人仍讀得到），
+  所以數字只會增加。R2 免費額度是 10 GB，這裡在 5 GB 就提醒，留出時間。**到了 ATTENTION 沒有東西壞了、也沒有東西會丟**：多放的圖片只多花一點儲存費
+  （超過免費額度之後，R2 每 GB 每月約 0.0185 美元，[官方價目](https://developers.cloudflare.com/r2/pricing/)，2026-12-18 讀到的），等一下沒關係。
+  清掉沒人用的舊圖片是**之後才做的工具，現在還沒有**，所以現在到了門檻只能看著它、決定要不要留；沒有指令可以跑，不要自己進桶裡刪（不知道哪些還有資料引用）。
+  每週列一次的費用可以忽略：每 1,000 個物件約一個請求（S3 的規則，R2 的頁大小沒有查證），2 萬個物件約 20 個，遠低於 R2 每月免費的 100 萬個 Class A 請求。
 - **憑證看的是 Caddy 自己的**，不是 Cloudflare 的：經過 Cloudflare 時外面看到的是 Cloudflare 的憑證，它自己會續。Caddy 續不成時，主機上這張到期，
   Cloudflare 的「完全（嚴格）」就連不上來源。
 - **Cloudflare 的位址那一項只看紀錄**：防火牆是不是 `cloudflare` 模式，要 root 才查得到，`status.sh` 不用 root。所以不用另外判斷：最後一行是 `skipped`

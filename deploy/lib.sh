@@ -297,6 +297,35 @@ copy_images() (
     copy --ignore-existing --metadata --log-level ERROR "${paths[@]}"
 )
 
+# The aws-cli image backup.sh and status.sh run the s3 commands with.
+AWS_CLI_IMAGE=docker.io/amazon/aws-cli:2.44.2
+
+# list_images <seconds>: the last two lines of `aws s3 ls --recursive
+# --summarize` on the image bucket (the object count and the total size; the
+# key names are never kept), asked of R2 or whatever S3 service BUYGO_S3_*
+# names; with own_storage, of the storage container in the pod. Gives up after
+# <seconds>. Exit status: 0, 64 when .env lacks the image bucket's settings,
+# 124 when it ran out of time, 125 when podman could not run the image (it is
+# never pulled here: the first backup does that), else the aws-cli's.
+# The keys go in as -e NAME, so they are in no process list, and nothing the
+# aws-cli says is shown (it could name the bucket or the endpoint).
+list_images() (
+  local pod=()
+  [ -n "$(setting BUYGO_S3_BUCKET)" ] && [ -n "$(setting BUYGO_S3_ACCESS_KEY_ID)" ] &&
+    [ -n "$(setting BUYGO_S3_SECRET_ACCESS_KEY)" ] && [ -n "$(setting BUYGO_S3_ENDPOINT)" ] || exit 64
+  AWS_ACCESS_KEY_ID="$(setting BUYGO_S3_ACCESS_KEY_ID)"
+  AWS_SECRET_ACCESS_KEY="$(setting BUYGO_S3_SECRET_ACCESS_KEY)"
+  AWS_ENDPOINT_URL="$(setting BUYGO_S3_ENDPOINT)"
+  AWS_DEFAULT_REGION="$(setting BUYGO_S3_REGION)"
+  AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
+  export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL AWS_DEFAULT_REGION
+  if own_storage; then pod=(--pod buygo); fi
+  timeout "$1" podman run --rm --pull=never ${pod[@]+"${pod[@]}"} \
+    -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e AWS_ENDPOINT_URL \
+    -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
+    "$AWS_CLI_IMAGE" s3 ls "s3://$(setting BUYGO_S3_BUCKET)" --recursive --summarize </dev/null 2>/dev/null | tail -n 2
+)
+
 # What status.sh judges. Each of these reads a log file (or is given a number)
 # and prints lines that start with OK, ATTENTION or INFO; status.sh counts the
 # ATTENTION ones. They take the time as an argument, so test-status.sh can fix
@@ -437,6 +466,49 @@ judge_site() {
     say_ok "site: $1/api/health answers 200"
   else
     say_attention "site: $1/api/health answers ${2:-nothing} (expected 200)"
+  fi
+}
+
+# size_text <bytes>: "850 B", "12.3 KB", "4.5 MB", "6.1 GB" (powers of 1000, as R2 counts).
+size_text() {
+  local b="$1"
+  if ((b >= 1000000000)); then
+    echo "$((b / 1000000000)).$((b % 1000000000 / 100000000)) GB"
+  elif ((b >= 1000000)); then
+    echo "$((b / 1000000)).$((b % 1000000 / 100000)) MB"
+  elif ((b >= 1000)); then
+    echo "$((b / 1000)).$((b % 1000 / 100)) KB"
+  else
+    echo "$b B"
+  fi
+}
+
+# judge_images <list_images' exit status> <its output> <bytes> <objects> <seconds>:
+# attention at <bytes> or <objects> or more, and when the pictures could not
+# be counted (the line says why, in a few words, and never names a secret).
+judge_images() {
+  local status="$1" listing="$2" max_bytes="$3" max_objects="$4" seconds="$5" objects size limit
+  limit="ATTENTION from $(size_text "$max_bytes") or $max_objects objects"
+  case "$status" in
+    0) ;;
+    64) say_attention "pictures stored: not counted (the image bucket's settings are not all in .env)"; return ;;
+    124) say_attention "pictures stored: not counted (no answer within $seconds s)"; return ;;
+    125) say_attention "pictures stored: not counted (podman could not run the aws-cli image; the first backup pulls it)"; return ;;
+    *) say_attention "pictures stored: not counted (the listing failed, exit $status: key, bucket or network)"; return ;;
+  esac
+  objects="$(printf '%s\n' "$listing" | sed -n 's/^ *Total Objects: *\([0-9][0-9]*\) *$/\1/p' | tail -n 1)"
+  size="$(printf '%s\n' "$listing" | sed -n 's/^ *Total Size: *\([0-9][0-9]*\) *$/\1/p' | tail -n 1)"
+  if [ -z "$objects" ] || [ -z "$size" ]; then
+    say_attention "pictures stored: not counted (the answer could not be read)"
+    return
+  fi
+  # A number with leading zeros would be octal.
+  objects=$((10#$objects))
+  size=$((10#$size))
+  if ((size >= max_bytes || objects >= max_objects)); then
+    say_attention "pictures stored: $objects objects, $(size_text "$size") ($limit)"
+  else
+    say_ok "pictures stored: $objects objects, $(size_text "$size") ($limit)"
   fi
 }
 

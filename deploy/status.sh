@@ -14,7 +14,18 @@
 # its Caddy signs certificates that last 12 hours):
 #   BUYGO_STATUS_CONNECT_TO=<host:port>  where to send the check of the site's address
 #   BUYGO_STATUS_MIN_CERT_DAYS=<days>    the fewest days a certificate may have left (14)
+#   BUYGO_STATUS_IMAGES_MAX_BYTES, BUYGO_STATUS_IMAGES_MAX_OBJECTS   the two limits below
 set -euo pipefail
+
+# The pictures are never deleted (a replaced cover or product picture stays in
+# the bucket), so they only accumulate. R2's free allowance is 10 GB; at or past
+# either limit below, `pictures stored` is ATTENTION and the README's section
+# on clearing old pictures applies (README.md, 每週看一次). The listing is
+# bounded: it is one request per 1000 objects, seconds at most.
+IMAGES_MAX_BYTES="${BUYGO_STATUS_IMAGES_MAX_BYTES:-5000000000}"
+IMAGES_MAX_OBJECTS="${BUYGO_STATUS_IMAGES_MAX_OBJECTS:-20000}"
+IMAGES_LIST_SECONDS=60
+
 cd "$(dirname "$0")"
 . ./lib.sh
 
@@ -54,6 +65,11 @@ volumes="$(podman info --format '{{.Store.VolumePath}}' 2>/dev/null || true)"
 if [ -n "$volumes" ] && [ -d "$volumes" ]; then
   judge_disk "Podman volumes" "$(used "$volumes")" | emit
 fi
+# The pictures in the image bucket (R2, or the storage container here): how
+# many, how much room. The listing may fail or be slow; the rest still runs.
+listing_status=0
+listing="$(list_images "$IMAGES_LIST_SECONDS")" || listing_status=$?
+judge_images "$listing_status" "$listing" "$IMAGES_MAX_BYTES" "$IMAGES_MAX_OBJECTS" "$IMAGES_LIST_SECONDS" | emit
 say_info "memory: $(free -m | awk '/^Mem:/ { mem = $3 " of " $2 } /^Swap:/ { swap = $3 " of " $2 } END { print mem " MiB used, swap " swap " MiB used" }')" | emit
 
 # The site, through its real address: the same path a visitor's browser takes

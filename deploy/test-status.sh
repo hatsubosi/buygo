@@ -201,6 +201,31 @@ check "certificate 0 days, 0 allowed" "OK" "$(judge_certificate 0 0 | awk '{ pri
 check "certificate 3 days, 5 wanted" "ATTENTION  certificate: 3 days left (under 5, or unreadable)" "$(judge_certificate 3 5)"
 check "certificate unreadable" "ATTENTION" "$(judge_certificate '' | awk '{ print $1 }')"
 
+# The pictures stored: what the listing says (list_images' last two lines).
+GB5=5000000000
+listing() { printf '2026-12-18 10:00:00 123 a.webp\nTotal Objects: %s\n   Total Size: %s\n' "$1" "$2" | tail -n 2; }
+check "pictures: a small bucket" "OK         pictures stored: 1234 objects, 280.3 MB (ATTENTION from 5.0 GB or 20000 objects)" "$(judge_images 0 "$(listing 1234 280300000)" $GB5 20000 60)"
+check "pictures: empty bucket" "OK         pictures stored: 0 objects, 0 B (ATTENTION from 5.0 GB or 20000 objects)" "$(judge_images 0 "$(listing 0 0)" $GB5 20000 60)"
+check "pictures: just under both limits" "OK" "$(judge_images 0 "$(listing 19999 4999999999)" $GB5 20000 60 | awk '{ print $1 }')"
+check "pictures: 6 GB" "ATTENTION  pictures stored: 3000 objects, 6.0 GB (ATTENTION from 5.0 GB or 20000 objects)" "$(judge_images 0 "$(listing 3000 6000000000)" $GB5 20000 60)"
+check "pictures: exactly 5 GB" "ATTENTION" "$(judge_images 0 "$(listing 10 5000000000)" $GB5 20000 60 | awk '{ print $1 }')"
+check "pictures: 25000 objects" "ATTENTION  pictures stored: 25000 objects, 1.2 GB (ATTENTION from 5.0 GB or 20000 objects)" "$(judge_images 0 "$(listing 25000 1234567890)" $GB5 20000 60)"
+check "pictures: exactly 20000 objects" "ATTENTION" "$(judge_images 0 "$(listing 20000 1)" $GB5 20000 60 | awk '{ print $1 }')"
+check "pictures: leading zeros are not octal" "OK         pictures stored: 8 objects, 9 B (ATTENTION from 5.0 GB or 20000 objects)" "$(judge_images 0 "$(listing 008 009)" $GB5 20000 60)"
+check "pictures: a lowered limit" "ATTENTION  pictures stored: 3 objects, 1.5 KB (ATTENTION from 1 B or 5 objects)" "$(judge_images 0 "$(listing 3 1500)" 1 5 60)"
+check "pictures: garbage" "ATTENTION  pictures stored: not counted (the answer could not be read)" "$(judge_images 0 'something else' $GB5 20000 60)"
+check "pictures: empty output" "ATTENTION  pictures stored: not counted (the answer could not be read)" "$(judge_images 0 '' $GB5 20000 60)"
+check "pictures: only one of the two numbers" "ATTENTION  pictures stored: not counted (the answer could not be read)" "$(judge_images 0 'Total Objects: 5' $GB5 20000 60)"
+check "pictures: a number that is not a number" "ATTENTION  pictures stored: not counted (the answer could not be read)" "$(judge_images 0 "$(listing 5x 10)" $GB5 20000 60)"
+check "pictures: the command failed" "ATTENTION  pictures stored: not counted (the listing failed, exit 255: key, bucket or network)" "$(judge_images 255 "$(listing 1 1)" $GB5 20000 60)"
+check "pictures: out of time" "ATTENTION  pictures stored: not counted (no answer within 60 s)" "$(judge_images 124 '' $GB5 20000 60)"
+check "pictures: podman could not run the image" "ATTENTION  pictures stored: not counted (podman could not run the aws-cli image; the first backup pulls it)" "$(judge_images 125 '' $GB5 20000 60)"
+check "pictures: settings missing" "ATTENTION  pictures stored: not counted (the image bucket's settings are not all in .env)" "$(judge_images 64 '' $GB5 20000 60)"
+check "size_text 999 B" "999 B" "$(size_text 999)"
+check "size_text 1000 B" "1.0 KB" "$(size_text 1000)"
+check "size_text 999999999" "999.9 MB" "$(size_text 999999999)"
+check "list_images without settings" "64" "$(list_images 1 >/dev/null 2>&1; echo $?)"
+
 # The time of a log line.
 check "iso_epoch of the reference time" "$NOW" "$(iso_epoch 2026-12-18T19:15:00Z)"
 check "iso_epoch of a day that does not exist" "" "$(iso_epoch 2026-02-30T00:00:00Z)"
