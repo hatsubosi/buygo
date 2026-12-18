@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
@@ -101,6 +101,14 @@ describe('DeleteMeComponent', () => {
     const text = el.textContent ?? '';
     expect(text).toContain('帳號後五碼與付款被退回時寫給你的退回原因');
     expect(text).toContain('加減項說明也跟著金額留著');
+  });
+
+  it('tells a person who manages something that the covers and product photos they uploaded stay', async () => {
+    const { el, auth } = await setup([]);
+    expect(el.textContent).not.toContain('你上傳的封面與商品照片');
+    auth.user.set(create(MeSchema, { id: 'u1', displayName: '小安', managesAnything: true }));
+    TestBed.inject(ApplicationRef).tick();
+    expect(el.textContent).toContain('你上傳的封面與商品照片是團購與活動的內容，也會留著');
   });
 
   it('deletes only once the own name is typed, then leaves', async () => {
