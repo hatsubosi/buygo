@@ -21,6 +21,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
   `../docs/schema.sql` with it. The server does not migrate.
 - First sysadmin: `go run ./cmd/admin promote <user ID>` (same `DB_*` variables; there is
   no HTTP route for this, AU-10).
+- Settings: `go run ./cmd/admin check-config` validates the environment the way the
+  server does at start-up (`cmd/internal/settings`, one function for both), lists every
+  fault and starts nothing. A new setting is read and validated there, never in `main.go`.
 - Auth-policy codegen: `go generate ./internal/adapter/interceptor/` (runs
   `scripts/gen_auth_policy.go`; writes `auth_policy_generated.go`).
 - Local database and full stack: `../deploy/` (see `../deploy/README.md`).
