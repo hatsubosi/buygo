@@ -127,6 +127,27 @@ describe('ProductEditorComponent', () => {
     expect(t.close).not.toHaveBeenCalled();
   });
 
+  it('refuses an http source link on the product and sends an https one', async () => {
+    const t = await setup();
+    t.type(t.input('商品名稱'), '白色戀人');
+    t.type(t.input('原始價格（JPY）'), '1490');
+    t.type(t.input('來源連結'), 'http://shop.example/a');
+    await t.click('新增');
+    expect(t.el.textContent).toContain('請填 https:// 開頭的網址');
+    expect(t.data.save).not.toHaveBeenCalled();
+    t.type(t.input('來源連結'), 'https://shop.example/a');
+    await t.click('新增');
+    expect(t.sent().sourceUrl).toBe('https://shop.example/a');
+  });
+
+  it('refuses an http source link on a spec', async () => {
+    const s = await setup({ product: withSpecs() });
+    s.type(s.input('來源連結', 1), 'http://shop.example/m');
+    await s.click('儲存');
+    expect(s.el.textContent).toContain('請填 https:// 開頭的網址');
+    expect(s.data.save).not.toHaveBeenCalled();
+  });
+
   it('editing a product without variants keeps the default spec ID', async () => {
     const t = await setup({ product: plain() });
     expect(t.el.querySelector('h3')?.textContent).toBe('編輯商品');

@@ -145,7 +145,14 @@ describe('settings form', () => {
     c.deadline.setValue('2026-02-30T10:00');
     expect(fieldError(c.deadline, '截止時間')).toBe('請填完整的日期與時間');
     c.storeExternalUrl.setValue('emap.pcsc.com.tw');
-    expect(fieldError(c.storeExternalUrl, '連結')).toBe('請填 http:// 或 https:// 開頭的網址');
+    expect(fieldError(c.storeExternalUrl, '連結')).toBe('請填 https:// 開頭的網址');
+    c.storeExternalUrl.setValue('http://emap.pcsc.com.tw/x');
+    expect(fieldError(c.storeExternalUrl, '連結')).toBe('請填 https:// 開頭的網址');
+    c.storeExternalUrl.setValue('https://emap.pcsc.com.tw/x');
+    expect(c.storeExternalUrl.valid).toBe(true);
+    c.storeExternalUrl.setValue('https://a.example/' + 'x'.repeat(2000));
+    expect(fieldError(c.storeExternalUrl, '連結')).toBe('連結最多 2000 字');
+    c.storeExternalUrl.setValue('');
     c.self.controls.fee.setValue(-1);
     expect(fieldError(c.self.controls.fee, '運費')).toBe('請填 0 以上的整數');
     c.self.controls.fee.setValue(1.5);

@@ -14,6 +14,7 @@ import {
   type ProductSpec,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { HTTPS_LINK_MESSAGE, httpsLink } from '../../../../shared/utils/https-link';
 
 /** Backend limits (service/groupbuy_product.go). */
 export const PRODUCT_LIMITS = { name: 100, description: 5000, specName: 50 } as const;
@@ -21,7 +22,6 @@ export const PRODUCT_LIMITS = { name: 100, description: 5000, specName: 50 } as 
 /** money.ParsePrice: up to 10 integer digits and 2 decimals, no sign or separators. */
 const PRICE_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
-const URL_PATTERN = /^https?:\/\/\S+$/i;
 const MAX_COUNT = 1_000_000;
 
 function price(c: AbstractControl): ValidationErrors | null {
@@ -32,11 +32,6 @@ function price(c: AbstractControl): ValidationErrors | null {
 function rate(c: AbstractControl): ValidationErrors | null {
   const v = String(c.value ?? '').trim();
   return v === '' || (RATE_PATTERN.test(v) && Number(v) > 0) ? null : { rate: true };
-}
-
-function url(c: AbstractControl): ValidationErrors | null {
-  const v = String(c.value ?? '').trim();
-  return v === '' || URL_PATTERN.test(v) ? null : { url: true };
 }
 
 function notBlank(c: AbstractControl): ValidationErrors | null {
@@ -80,7 +75,7 @@ export function specGroup(s?: Partial<SpecValue>) {
     imageKey: new FormControl(s?.imageKey ?? '', { nonNullable: true }),
     imageUrl: new FormControl(s?.imageUrl ?? '', { nonNullable: true }),
     externalImageUrl: new FormControl(s?.externalImageUrl ?? '', { nonNullable: true }),
-    sourceUrl: new FormControl(s?.sourceUrl ?? '', { nonNullable: true, validators: [url] }),
+    sourceUrl: new FormControl(s?.sourceUrl ?? '', { nonNullable: true, validators: [httpsLink] }),
     /** Not edited: a spec somebody ordered cannot be removed (PR-05). */
     ordered: new FormControl(s?.ordered ?? 0, { nonNullable: true }),
   });
@@ -120,7 +115,7 @@ export function productForm(p?: Product) {
       nonNullable: true,
       validators: [Validators.required, price],
     }),
-    sourceUrl: new FormControl(p?.sourceUrl ?? '', { nonNullable: true, validators: [url] }),
+    sourceUrl: new FormControl(p?.sourceUrl ?? '', { nonNullable: true, validators: [httpsLink] }),
     ...imageControls(p),
     exchangeRate: new FormControl(p?.exchangeRate ?? '', { nonNullable: true, validators: [rate] }),
     /** UNSPECIFIED: use the group buy's rounding. */
@@ -267,7 +262,7 @@ export function productFieldError(c: AbstractControl, label: string): string {
   if (e['maxlength']) return `${label}最多 ${e['maxlength'].requiredLength} 字`;
   if (e['price']) return '請填數字，最多 2 位小數';
   if (e['rate']) return '請填大於 0 的數字，最多 6 位小數';
-  if (e['url']) return '請填 http:// 或 https:// 開頭的網址';
+  if (e['url']) return HTTPS_LINK_MESSAGE;
   if (e['count'])
     return e['count'].min === 0 ? '請填 0 以上的整數，或留空' : '請填 1 以上的整數，或留空';
   if (e['duplicate']) return '規格名稱不能重複';

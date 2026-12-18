@@ -460,6 +460,33 @@ describe('AdjustOrderPageComponent', () => {
     );
   });
 
+  it('refuses an http individual store link and sends an https one', async () => {
+    const order = makeOrder({ pickup: create(PickupSchema, { type: PickupType.STORE }) });
+    const { el, manager, settle } = await setup({ order });
+    button(el, '改取貨方式').click();
+    await settle();
+    const confirm = () => {
+      button(
+        overlay().querySelector('ui-dialog-frame [uiDialogFooter], .ui-dialog__footer') ??
+          overlay(),
+        '改取貨方式',
+      ).click();
+    };
+    type(overlay(), '[data-testid="pickup-url"]', 'http://store.example/ming');
+    await settle();
+    confirm();
+    await settle();
+    expect(overlay().textContent).toContain('請填 https:// 開頭的網址');
+    expect(manager.setOrderPickup).not.toHaveBeenCalled();
+    type(overlay(), '[data-testid="pickup-url"]', 'https://store.example/ming');
+    await settle();
+    confirm();
+    await settle();
+    expect(manager.setOrderPickup).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: 'o1', pickupExternalUrl: 'https://store.example/ming' }),
+    );
+  });
+
   it('only shows the order when the group buy is archived', async () => {
     const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
     expect(text(el)).toContain('團購已封存，訂單只能查看。');

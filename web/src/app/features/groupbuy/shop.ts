@@ -180,14 +180,14 @@ export function nextStepLabel(gb: GroupBuy, order: Order | undefined): string {
 }
 
 /**
- * An outside link that is safe to open: http(s) only, with the domain to
+ * An outside link that is safe to open: https only, with the domain to
  * show beside it (frontend.md 外部內容). Undefined for anything else.
  */
 export function externalLink(url: string): { href: string; domain: string } | undefined {
   if (!url) return undefined;
   try {
     const u = new URL(url);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return undefined;
+    if (u.protocol !== 'https:') return undefined;
     return { href: u.href, domain: u.hostname.replace(/^www\./, '') };
   } catch {
     return undefined;

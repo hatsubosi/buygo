@@ -8,6 +8,11 @@ import {
   PickupType,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { EMPTY_PICKUP, pickupInit, type PickupDraft } from '../../../../core/groupbuy/order-draft';
+import {
+  HTTPS_LINK_MESSAGE,
+  MAX_LINK_CHARS,
+  isHttpsLink,
+} from '../../../../shared/utils/https-link';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
@@ -19,9 +24,6 @@ import {
   type PickupField,
 } from '../../../groupbuy/checkout';
 import { PickupFieldsComponent, pickupControls } from '../../../groupbuy/pickup-fields';
-
-/** The longest individual convenience-store link. */
-export const MAX_URL = 2000;
 
 export interface PickupChange {
   pickup: ReturnType<typeof pickupInit>;
@@ -153,8 +155,10 @@ export class PickupDialogComponent {
     if (Object.keys(this.errors()).length > 0) return;
     const external = isExternalStore(optionOf(this.data.groupBuy, this.draft().type));
     const url = this.url.value.trim();
-    if (external && url && (!/^https?:\/\//i.test(url) || url.length > MAX_URL)) {
-      this.urlError.set(`請填 http 或 https 開頭的網址，最多 ${MAX_URL} 個字`);
+    if (external && url && !isHttpsLink(url)) {
+      this.urlError.set(
+        [...url].length > MAX_LINK_CHARS ? `連結最多 ${MAX_LINK_CHARS} 字` : HTTPS_LINK_MESSAGE,
+      );
       return;
     }
     this.urlError.set('');

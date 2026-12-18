@@ -19,6 +19,7 @@ import {
 import {
   GroupBuySchema,
   GroupBuySettingsSchema,
+  PickupInfoMode,
   PickupType,
   RoundingMethod,
   type GroupBuy,
@@ -256,6 +257,34 @@ describe('GroupBuySettingsComponent', () => {
     expect(ctx.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
     expect(ctx.el.textContent).toContain('請填標題');
     expect(ctx.el.textContent).toContain('請填大於 0 的數字');
+  });
+
+  it('refuses an http link for the convenience-store system and sends an https one', async () => {
+    const ctx = await setup({
+      gb: groupBuy({
+        settings: create(GroupBuySettingsSchema, {
+          title: '冬季代購',
+          sourceCurrency: 'JPY',
+          exchangeRate: '0.215',
+          rounding: { method: RoundingMethod.CEIL, digit: 0 },
+          payment: { cashEnabled: true },
+          pickupOptions: [
+            { type: PickupType.STORE, fee: 0n, infoMode: PickupInfoMode.EXTERNAL_LINK },
+          ],
+        }),
+      }),
+    });
+    const link = () =>
+      must(ctx.el.querySelector<HTMLInputElement>('input[formcontrolname="storeExternalUrl"]'));
+    ctx.type(link(), 'http://emap.example/x');
+    ctx.click('儲存');
+    await ctx.settle();
+    expect(ctx.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    expect(ctx.el.textContent).toContain('請填 https:// 開頭的網址');
+    ctx.type(link(), 'https://emap.example/x');
+    ctx.click('儲存');
+    await ctx.settle();
+    expect(ctx.groupBuys.updateGroupBuy).toHaveBeenCalledTimes(1);
   });
 
   it('says not found for a group buy the caller cannot manage', async () => {

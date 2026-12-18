@@ -153,7 +153,12 @@ describe('productForm and toProductInput (A-1e)', () => {
     c.exchangeRate.setValue('0');
     expect(productFieldError(c.exchangeRate, '匯率')).toContain('大於 0');
     c.sourceUrl.setValue('ishiya.co.jp');
-    expect(productFieldError(c.sourceUrl, '來源連結')).toContain('https://');
+    expect(productFieldError(c.sourceUrl, '來源連結')).toBe('請填 https:// 開頭的網址');
+    c.sourceUrl.setValue('http://ishiya.co.jp/x');
+    expect(productFieldError(c.sourceUrl, '來源連結')).toBe('請填 https:// 開頭的網址');
+    c.sourceUrl.setValue('https://ishiya.co.jp/x');
+    expect(c.sourceUrl.valid).toBe(true);
+    c.sourceUrl.setValue('');
     c.defaultSpec.controls.perPersonLimit.setValue(0);
     expect(productFieldError(c.defaultSpec.controls.perPersonLimit, '每人限購')).toBe(
       '請填 1 以上的整數，或留空',

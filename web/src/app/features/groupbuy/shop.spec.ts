@@ -178,11 +178,12 @@ describe('next step and outside links', () => {
     expect(nextStepPath(gb(undefined), undefined)).toBe('/g/g1/checkout');
   });
 
-  it('opens only http(s) links and names their domain', () => {
+  it('opens only https links and names their domain', () => {
     expect(externalLink('https://www.muji.com/jp/x')).toEqual({
       href: 'https://www.muji.com/jp/x',
       domain: 'muji.com',
     });
+    expect(externalLink('http://www.muji.com/jp/x')).toBeUndefined();
     expect(externalLink('javascript:alert(1)')).toBeUndefined();
     expect(externalLink('not a url')).toBeUndefined();
     expect(externalLink('')).toBeUndefined();

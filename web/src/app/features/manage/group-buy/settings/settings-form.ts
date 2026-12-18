@@ -11,6 +11,7 @@ import {
   PricingMode,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { HTTPS_LINK_MESSAGE, httpsLink } from '../../../../shared/utils/https-link';
 import { fromInput, toInput } from '../../../../shared/utils/local-time';
 import {
   contactsArray,
@@ -77,7 +78,6 @@ export function describeRounding(method: RoundingMethod | undefined, digit = 0):
 
 /** Up to 6 integer digits and 6 decimals, like money.ParseRate; > 0 is checked apart. */
 export const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
-const URL_PATTERN = /^https?:\/\/\S+$/i;
 
 function pickupGroup() {
   return new FormGroup({
@@ -116,11 +116,6 @@ function deadline(c: AbstractControl): { deadline: true } | null {
   return v === '' || fromInput(v) ? null : { deadline: true };
 }
 
-function url(c: AbstractControl): { url: true } | null {
-  const v = String(c.value ?? '').trim();
-  return v === '' || URL_PATTERN.test(v) ? null : { url: true };
-}
-
 function fee(c: AbstractControl): { fee: true } | null {
   const v = c.value;
   return v === null ||
@@ -154,7 +149,7 @@ export function settingsForm() {
     store: pickupGroup(),
     home: pickupGroup(),
     storeInfoMode: new FormControl<PickupInfoMode>(PickupInfoMode.COLLECT, { nonNullable: true }),
-    storeExternalUrl: new FormControl('', { nonNullable: true, validators: [url] }),
+    storeExternalUrl: new FormControl('', { nonNullable: true, validators: [httpsLink] }),
     paymentTiming: new FormControl<PaymentTiming>(PaymentTiming.AT_ORDER, { nonNullable: true }),
     cash: new FormControl(true, { nonNullable: true }),
     transfer: new FormControl(false, { nonNullable: true }),
@@ -269,7 +264,7 @@ export function fieldError(c: AbstractControl, label: string): string {
   if (e['maxlength']) return `${label}最多 ${e['maxlength'].requiredLength} 字`;
   if (e['rate']) return '請填大於 0 的數字，最多 6 位小數';
   if (e['deadline']) return '請填完整的日期與時間';
-  if (e['url']) return '請填 http:// 或 https:// 開頭的網址';
+  if (e['url']) return HTTPS_LINK_MESSAGE;
   if (e['fee']) return '請填 0 以上的整數';
   return `${label}不正確`;
 }
