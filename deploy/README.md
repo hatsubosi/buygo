@@ -391,7 +391,17 @@ tail -n 20 /opt/buygo/deploy/backup.log
 舊的檔案不超過約 15 天。`grep FAILED /opt/buygo/deploy/backup.log` 也要沒有結果。
 圖片放在 R2 時不在備份裡；[自己存圖片](#自己存圖片)時會跟著複製到備份桶的 `images/`。
 
-還原會**取代整個資料庫**：
+還原會**取代整個資料庫**，備份之後的變動全部回到備份時的樣子。其中兩件和個人資料有關：
+
+- **封存滿 90 天後清掉的收件資料與帳號後五碼**（GB-22）會回來，但 API 啟動時就會再清一次（之後每 24 小時一次；`docs/algorithms.md` A-13 的「session」那一段，`api/cmd/server/main.go` 的清除排程），
+  第 3 步啟動 API 之後就不用管。
+- **備份之後刪除自己的帳號會回來**（AU-15）：名稱、頭像、Email、登入方式、session（還留著那個 Cookie 的裝置又是登入狀態）、
+  訂單與報名上的聯絡方式與收件資料。網站跟使用者說刪除不能復原，但**沒有任何東西會再把它們刪掉**：
+  - 沒有替別人刪除帳號的工具：系統管理頁只能改角色與停權，主機上的 `admin` 指令只有 `promote`。停權（AU-08）擋掉他們的請求、刪掉 session，但不清資料。
+  - 刪除沒有留紀錄：API 刪除帳號時不寫 log，Caddy 不記請求，API 對資料庫的紀錄只有錯誤與慢查詢。唯一的線索是**比備份新的那份資料庫**
+    裡的 `users.deleted_at`：通常是 `restore.sh` 先存的 `before-restore-<時間>.dump`（第 2 步之後照第 2a 步列出來）；
+    還原的不是最新的備份時，備桶裡更新的備份也有。**主機全毀、還原最新一份備份時，備份之後刪除的帳號沒有辦法知道是誰**，它們會一直留著。
+  - 列出來之後怎麼處理（先停權、等日後有刪除的工具）由你決定；名單本身是個人資料，處理完就刪。
 
 1. 從 Cloudflare 後台下載要用的 `.dump`（或臨時開一把唯讀金鑰，用完就刪），複製到主機。
 2. 執行，並照提示輸入 `RESTORE`：
@@ -402,6 +412,17 @@ tail -n 20 /opt/buygo/deploy/backup.log
 
    它會停掉 API，先把現在的資料存成 `before-restore-<時間>.dump`，再把備份匯入空的資料庫（整份成功或整份不做）。
    匯入失敗時資料庫是空的，用同一個指令把 `before-restore-….dump` 匯回去。
+
+   2a. 列出備份之後刪除、現在又回來的帳號（ID、名稱、Email）。先把 `before-restore-….dump` 匯進一個暫時的資料庫，再和還原後的比對，最後刪掉暫時的資料庫：
+
+   ```bash
+   cd /opt/buygo/deploy
+   podman exec -i buygo-db sh -c 'createdb -U "$POSTGRES_USER" before_restore && pg_restore -U "$POSTGRES_USER" -d before_restore --exit-on-error' < before-restore-<時間>.dump
+   podman exec buygo-db sh -c 'psql -U "$POSTGRES_USER" -d before_restore -Atc "SELECT id FROM users WHERE deleted_at IS NOT NULL" | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE TEMP TABLE gone (id uuid)" -c "COPY gone FROM STDIN" -c "SELECT u.id, u.display_name, u.email FROM users u JOIN gone USING (id) WHERE u.deleted_at IS NULL"'
+   podman exec buygo-db sh -c 'dropdb -U "$POSTGRES_USER" before_restore'
+   ```
+
+   `(0 rows)` 表示沒有。
 3. 照最後一行的提示執行 `deploy.sh <雜湊>`，它會補上備份之後才有的遷移，並啟動 API。
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 

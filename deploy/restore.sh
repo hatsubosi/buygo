@@ -38,3 +38,7 @@ in_db 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --e
 
 last="$(awk '$3 == "ok" { last = $2 } END { print last }' deployed.log 2>/dev/null || true)"
 echo "Restored. The API is stopped; start it with: deploy/deploy.sh ${last:-<full commit hash>}"
+echo "Everything since the backup is undone. Accounts deleted since then are back, logins and"
+echo "addresses included, and nothing deletes them again: list them from deploy/$keep"
+echo "as deploy/README.md (備份與還原, step 2a) says. Personal data cleared 90 days after"
+echo "archiving is cleared again when the API starts."
