@@ -210,8 +210,9 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 }
 
 // checkWants validates a request's wants (A-3: no spec twice, no negative
-// quantity) and returns their spec IDs and the wants, both by spec ID; the
-// error, if any, is reported after the group buy checks.
+// quantity, none above the line limit, OR-20) and returns their spec IDs and
+// the wants, both by spec ID; the error, if any, is reported after the group
+// buy checks.
 func checkWants(items []DesiredQuantity) (specIDs []string, wants []DesiredQuantity, err error) {
 	specIDs = make([]string, 0, len(items))
 	seen := make(map[string]bool, len(items))
@@ -223,6 +224,9 @@ func checkWants(items []DesiredQuantity) (specIDs []string, wants []DesiredQuant
 		seen[w.SpecID] = true
 		if w.Quantity < 0 {
 			err = fmt.Errorf("%w: 數量不能小於 0", ErrInvalidArgument)
+			break
+		}
+		if err = groupbuy.CheckLineQuantity(w.Quantity); err != nil {
 			break
 		}
 		specIDs = append(specIDs, w.SpecID)
@@ -311,6 +315,9 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 				}
 			}
 		}
+	}
+	if err := gb.CheckOrderGoods(o, w); err != nil {
+		return nil, 0, nil, err
 	}
 	return w, remaining, overLimit, nil
 }

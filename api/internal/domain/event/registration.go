@@ -1,8 +1,11 @@
 package event
 
 import (
+	"fmt"
 	"time"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
@@ -150,4 +153,23 @@ func (r *Registration) FullyAttended(eventItemID string) bool {
 		}
 	}
 	return true
+}
+
+// MaxItemQuantity is the most seats one item of a registration may hold
+// (RG-16); an order's line has the same limit (OR-20).
+const MaxItemQuantity = 100_000
+
+// CheckItemQuantity rejects a wanted quantity above MaxItemQuantity (RG-16).
+func CheckItemQuantity(quantity int) error {
+	if quantity > MaxItemQuantity {
+		return fmt.Errorf("%w: 一個項目最多 100,000 個名額", domainerr.ErrInvalidArgument)
+	}
+	return nil
+}
+
+// CheckSubtotal rejects items whose Σ unit price × quantity is above
+// money.MaxAmount (RG-17).
+func CheckSubtotal(items []*RegistrationItem) error {
+	r := Registration{Items: items}
+	return money.CheckAmount("一張報名的金額", r.Subtotal())
 }

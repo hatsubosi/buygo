@@ -127,6 +127,8 @@
 | OR-18 | 文字欄位有長度上限：備註 500、地址 200、收件人與電話與門市各 50、聯絡帳號 100；超過就拒絕。長度一律以字元（Unicode 碼位）計，和資料表的 `length()` 相同：Go 用 `utf8.RuneCountInString`，不可以用 `len()`（那是位元組，一個中文字算 3）；其他表的文字上限（名稱、說明、標題）照同一個算法。單一請求最大 1 MiB（這個是位元組） | `TestRule_OR18_TextLengthLimits` |
 | OR-17 | 同一個請求裡同一個規格出現兩次時拒絕 | `TestRule_OR17_DuplicateSpecInRequestRejected` |
 | OR-19 | 訂單帶著團購目前的狀態（依截止時間算出來的，含已封存）與截止時間；我的訂單列表每一張都有，和首頁的團購清單無關。讀取列表的資料庫查詢次數不隨訂單張數增加 | `TestRule_OR19_OrderCarriesGroupBuyStatus`、`TestRule_OR19_ListStatementsDoNotGrowWithOrders`、`TestRule_OR19_ListedGroupBuysEqualGetGroupBuy` |
+| OR-20 | 一張訂單的一個規格最多 100,000 個：成員自己存、管理員代為調整都一樣，比較的是請求裡該規格想要的總數量；超過回 `InvalidArgument`，訂單不變 | `TestRule_OR20_LineQuantityBounded` |
+| OR-21 | 一張訂單的商品金額（A-5 的商品金額，兩種計價都一樣）絕對值最多 `money.MaxAmount`（1,000,000,000 元）：增加明細的儲存（成員自己存、管理員代為調整）若會讓存完之後的商品金額超過，回 `InvalidArgument`，訂單不變；剛好 1,000,000,000 可以。只減少的儲存不檢查，所以已經超過的訂單還能縮小（→ A-2、A-3） | `TestRule_OR21_OrderGoodsBounded` |
 
 ## 取貨
 
@@ -224,6 +226,8 @@
 | RG-13 | 依項目篩選報名者時，只回有報那個項目的人 | `TestRule_RG13_FilterRegistrationsByItem` |
 | RG-14 | 報名必填聯絡方式（平台與帳號）；備註選填；長度上限同 OR-18 | `TestRule_RG14_ContactRequired` |
 | RG-15 | 報名帶著活動目前的狀態（依報名截止時間算出來的，含已封存）與報名截止時間；我的訂單的活動區每一張都有，和公開的活動清單無關（比照 OR-19） | `TestRule_RG15_RegistrationCarriesEventStatus` |
+| RG-16 | 一張報名的一個項目最多 100,000 個名額：成員自己存、管理員代為調整都一樣；超過回 `InvalidArgument`，報名不變 | `TestRule_RG16_ItemQuantityBounded` |
+| RG-17 | 一張報名的金額（各項目單價 × 數量的合計，未扣多項目優惠）最多 `money.MaxAmount`（1,000,000,000 元）：儲存（成員自己存、管理員代為調整）若讓合計超過，回 `InvalidArgument`，報名不變；剛好 1,000,000,000 可以 | `TestRule_RG17_RegistrationTotalBounded` |
 
 ## 出席與報到
 

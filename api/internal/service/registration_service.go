@@ -98,6 +98,9 @@ func checkRegistrationItems(items []RegistrationItemInput) ([]string, []Registra
 			err = fmt.Errorf("%w: 名額數至少是 1", ErrInvalidArgument)
 			break
 		}
+		if err = event.CheckItemQuantity(it.Quantity); err != nil {
+			break
+		}
 		ids = append(ids, it.EventItemID)
 	}
 	slices.Sort(ids)
@@ -247,6 +250,9 @@ func applySeats(tx event.RegistrationTx, items map[string]*event.LockedItem, r *
 		if !kept && it.AttendedQuantity > 0 {
 			return belowAttended()
 		}
+	}
+	if err := event.CheckSubtotal(next); err != nil {
+		return err
 	}
 	r.Items = next
 	return nil
