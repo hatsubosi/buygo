@@ -125,12 +125,13 @@ func init() {
 }
 
 // newLogger builds the gorm logger Connect uses. Parameter values are never
-// printed: the SQL is logged with its placeholders.
+// printed: the SQL is logged with its placeholders. A lookup that finds no
+// row is not logged: callers treat it as an answer.
 func newLogger(level logger.LogLevel, w logger.Writer) logger.Interface {
 	return logger.New(w, logger.Config{
 		SlowThreshold:             SlowQueryThreshold,
 		LogLevel:                  level,
-		IgnoreRecordNotFoundError: false,
+		IgnoreRecordNotFoundError: true,
 		ParameterizedQueries:      true,
 		Colorful:                  false,
 	})

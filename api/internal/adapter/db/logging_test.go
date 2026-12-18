@@ -2,6 +2,7 @@ package db
 
 import (
 	"bytes"
+	"errors"
 	"log"
 	"strings"
 	"testing"
@@ -103,5 +104,27 @@ func TestLogger_ErrorLevelSkipsSlowQuery(t *testing.T) {
 	}
 	if buf.Len() != 0 {
 		t.Fatalf("error level logged a slow query:\n%s", buf.String())
+	}
+}
+
+// A lookup that finds nothing is an answer (a stale session cookie, a first
+// login), not a problem: it logs nothing, while a real error still does.
+func TestLogger_NotFoundIsNotLoggedButRealErrorsAre(t *testing.T) {
+	for _, lvl := range []logger.LogLevel{logger.Warn, logger.Error} {
+		db, buf := sessionWithLogger(t, lvl)
+		var row struct{ Relname string }
+		err := db.Table("pg_class").Where("relname = ?", "no_such_relation").Take(&row).Error
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("level %v: err = %v, want not found", lvl, err)
+		}
+		if buf.Len() != 0 {
+			t.Fatalf("level %v logged a row that is not there:\n%s", lvl, buf.String())
+		}
+		if err := db.Table("no_such_table").Take(&row).Error; err == nil || errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("level %v: expected a real error, got %v", lvl, err)
+		}
+		if !strings.Contains(buf.String(), "no_such_table") {
+			t.Fatalf("level %v did not log the real error:\n%s", lvl, buf.String())
+		}
 	}
 }
