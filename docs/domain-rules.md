@@ -230,6 +230,7 @@
 | RG-15 | 報名帶著活動目前的狀態（依報名截止時間算出來的，含已封存）與報名截止時間；我的訂單的活動區每一張都有，和公開的活動清單無關（比照 OR-19） | `TestRule_RG15_RegistrationCarriesEventStatus` |
 | RG-16 | 一張報名的一個項目最多 100,000 個名額：成員自己存、管理員代為調整都一樣；超過回 `InvalidArgument`，報名不變 | `TestRule_RG16_ItemQuantityBounded` |
 | RG-17 | 一張報名的金額（各項目單價 × 數量的合計，未扣多項目優惠）最多 `money.MaxAmount`（1,000,000,000 元）：儲存（成員自己存、管理員代為調整）若讓合計超過，回 `InvalidArgument`，報名不變；剛好 1,000,000,000 可以 | `TestRule_RG17_RegistrationTotalBounded` |
+| RG-18 | 管理員（系統管理員比照）不能替被停權的人建立報名：`AdjustRegistration` 要新建報名而對方已停權，回 `FailedPrecondition`（「這位使用者已被停權，不能替他建立報名」），什麼都不寫入；停權的人已經有的報名照樣能調整（和 AJ-03 對訂單一樣）；已刪除的人仍是 `NotFound` | `TestRule_RG18_NoNewRegistrationForSuspendedPerson` |
 
 ## 出席與報到
 

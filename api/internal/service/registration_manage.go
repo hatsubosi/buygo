@@ -171,7 +171,8 @@ func registrationMatches(r *event.Registration, query string) bool {
 
 // AdjustRegistration changes a member's registration on their behalf at any
 // time (RG-09), still within the caps and never below the seats arrived;
-// with no registration yet it creates one, which needs a contact. No open
+// with no registration yet it creates one, which needs a contact and a
+// person who is not suspended (RG-18). No open
 // or allow_modification check, no notice. An empty list is refused: the
 // way to remove is RemoveRegistration.
 func (s *EventService) AdjustRegistration(ctx context.Context, in AdjustRegistrationInput) (*RegistrationView, error) {
@@ -216,9 +217,15 @@ func (s *EventService) AdjustRegistration(ctx context.Context, in AdjustRegistra
 			ContactPlatform: contact.Platform, ContactHandle: contact.Handle, Note: contact.Note,
 			CheckinCode: code, CreatedAt: now, UpdatedAt: now,
 		}, nil
-	}, func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, _ bool) (bool, error) {
+	}, func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error) {
 		if r == nil {
 			return false, fmt.Errorf("%w: 替人建立報名要填聯絡方式", ErrInvalidArgument)
+		}
+		// RG-18: the person was read after the insert took their row's
+		// key share, so a deletion has already been answered NotFound; a
+		// registration that exists keeps being adjustable (isNew false).
+		if isNew && r.User != nil && r.User.SuspendedAt != nil {
+			return false, fmt.Errorf("%w: 這位使用者已被停權，不能替他建立報名", ErrFailedPrecondition)
 		}
 		if err := applySeats(tx, items, r, wants); err != nil {
 			return false, err

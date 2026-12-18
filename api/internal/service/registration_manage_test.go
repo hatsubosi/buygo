@@ -546,3 +546,47 @@ func TestRule_QR02_LookupByCodeManagersOnly(t *testing.T) {
 	_, err := e.events.GetRegistrationByCheckinCode(context.Background(), code)
 	assert.ErrorIs(t, err, service.ErrUnauthorized)
 }
+
+// RG-18: a manager cannot create a registration for a suspended person
+// (like AJ-03 for orders); the registration a suspended person already has
+// stays adjustable, and a deleted person is still "no such user".
+func TestRule_RG18_NoNewRegistrationForSuspendedPerson(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	u, mctx := e.member(t)
+	mine := e.register(t, mctx, seat(e.items[0], 1))
+
+	// Suspended, with no registration: refused for the organizer and for a
+	// manager alike, and nothing is written.
+	gone := fixtures.User(t, e.db, "suspended", user.RoleUser)
+	require.NoError(t, e.db.Exec(`UPDATE users SET suspended_at = ? WHERE id = ?`, time.Now(), gone.ID).Error)
+	before := e.seats(t, e.items[0].ID)
+	regs := e.registrationCount(t, e.evID)
+	for _, ctx := range []context.Context{e.orgCtx, e.mgrCtx} {
+		in := e.adjust(gone.ID, seat(e.items[0], 1))
+		in.Contact = &lineContact
+		_, err := e.events.AdjustRegistration(ctx, in)
+		assert.ErrorIs(t, err, service.ErrFailedPrecondition)
+		assert.Contains(t, err.Error(), "已被停權")
+	}
+	assert.Equal(t, before, e.seats(t, e.items[0].ID), "seats unchanged")
+	assert.Equal(t, regs, e.registrationCount(t, e.evID), "no registration written")
+	var items int
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM registration_items ri JOIN registrations r ON r.id = ri.registration_id WHERE r.user_id = ?`, gone.ID).Scan(&items).Error)
+	assert.Zero(t, items)
+
+	// Suspended after registering: the managers can still fix it.
+	require.NoError(t, e.db.Exec(`UPDATE users SET suspended_at = ? WHERE id = ?`, time.Now(), u.ID).Error)
+	v, err := e.events.AdjustRegistration(e.orgCtx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[1], 2)))
+	require.NoError(t, err)
+	assert.Equal(t, mine.Registration.ID, v.Registration.ID)
+	assert.Equal(t, map[string]int{e.items[0].ID: 1, e.items[1].ID: 2}, quantities(v.Registration))
+
+	// A deleted person is not found, as before.
+	deleted := fixtures.User(t, e.db, "deleted", user.RoleUser)
+	require.NoError(t, e.db.Exec(`UPDATE users SET display_name = '已刪除的使用者', email = NULL, deleted_at = ? WHERE id = ?`, time.Now(), deleted.ID).Error)
+	in := e.adjust(deleted.ID, seat(e.items[0], 1))
+	in.Contact = &lineContact
+	_, err = e.events.AdjustRegistration(e.orgCtx, in)
+	assert.ErrorIs(t, err, service.ErrNotFound)
+}

@@ -819,7 +819,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 ```
 
 **AdjustRegistration（管理員代為修改）**：同上，但不檢查活動是否開放中與「允許報名者修改」；不檢查注意事項的同意；
-替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
+替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；對方必須沒被停權（RG-18）：新建的那一刻（插入報名列、外鍵對使用者列拿到 `FOR KEY SHARE` 之後）讀到對方的 `suspended_at` 不是空 → `FailedPrecondition`、整筆回滾，不寫報名也不占名額；對方已經有報名時照樣能改；已刪除的人在同一處回 `NotFound`（和 AdjustOrder 同樣，停權不鎖使用者列，與停權同時發生的建立，結果是建立在停權之前或被拒絕）；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
 
 **RemoveRegistration**：由 registration_id 查到活動並檢查權限（AZ-01）→ 鎖住它碰到的項目列 → 鎖報名列 →
 已確認的付款合計不是 0 → 拒絕（`HAS_CONFIRMED_PAYMENT`；要先用 `AddRegistrationPayment` 代記一筆負數的退款，讓合計歸零）→
