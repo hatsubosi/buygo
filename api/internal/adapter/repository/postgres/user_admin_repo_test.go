@@ -28,21 +28,21 @@ func TestUserAdminRepository(t *testing.T) {
 	plain := mk("plain", user.RoleUser)
 
 	t.Run("SetRole returns the changed user", func(t *testing.T) {
-		got, err := repo.SetRole(ctx, admin, target, user.RoleOrganizer)
+		got, err := repo.SetRole(ctx, admin, target, user.RoleOrganizer, time.Now())
 		require.NoError(t, err)
 		assert.Equal(t, user.RoleOrganizer, got.User.Role)
 	})
 
 	t.Run("refusals change nothing", func(t *testing.T) {
-		_, err := repo.SetRole(ctx, admin, admin, user.RoleUser)
+		_, err := repo.SetRole(ctx, admin, admin, user.RoleUser, time.Now())
 		assert.ErrorIs(t, err, domainerr.ErrSelfChange)
 		_, err = repo.SetSuspended(ctx, admin, admin, nil)
 		assert.ErrorIs(t, err, domainerr.ErrSelfChange)
-		_, err = repo.SetRole(ctx, plain, target, user.RoleUser)
+		_, err = repo.SetRole(ctx, plain, target, user.RoleUser, time.Now())
 		assert.ErrorIs(t, err, domainerr.ErrPermissionDenied, "the actor must be a sysadmin")
-		_, err = repo.SetRole(ctx, testid.ID("ghost"), target, user.RoleUser)
+		_, err = repo.SetRole(ctx, testid.ID("ghost"), target, user.RoleUser, time.Now())
 		assert.ErrorIs(t, err, domainerr.ErrPermissionDenied, "a missing actor is no sysadmin")
-		_, err = repo.SetRole(ctx, admin, testid.ID("ghost"), user.RoleUser)
+		_, err = repo.SetRole(ctx, admin, testid.ID("ghost"), user.RoleUser, time.Now())
 		assert.ErrorIs(t, err, domainerr.ErrNotFound)
 		_, err = repo.SetSuspended(ctx, admin, testid.ID("ghost"), nil)
 		assert.ErrorIs(t, err, domainerr.ErrNotFound)
@@ -54,7 +54,7 @@ func TestUserAdminRepository(t *testing.T) {
 
 	t.Run("a suspended sysadmin acts no more", func(t *testing.T) {
 		require.NoError(t, users.Suspend(ctx, admin, time.Now()))
-		_, err := repo.SetRole(ctx, admin, target, user.RoleUser)
+		_, err := repo.SetRole(ctx, admin, target, user.RoleUser, time.Now())
 		assert.ErrorIs(t, err, domainerr.ErrPermissionDenied)
 		require.NoError(t, users.Unsuspend(ctx, admin))
 	})

@@ -137,7 +137,10 @@ AcceptManagerInvite(明文)：
 
 一個連結只能讓一個人成為管理員。要邀兩個人就產生兩個連結。
 
-做邀請的人不再經營這個團購或活動時（GB-24），他為它做的、還沒用也還沒撤銷的邀請在同一筆交易裡設 `revoked_at = now`：`RemoveManager`（創建者或系統管理員移除他，或他自己退出）與刪除自己（A-13c，所有的邀請）。之後它和任何已撤銷的邀請一樣：預覽 `NotFound`，接受 `INVITE_UNUSABLE`，清單不列。轉移（GB-11）不撤銷，原創建者留下當管理員；停權也不撤銷。`CreateManagerInvite` 寫入邀請前先對做邀請的人的 `users` 列呼叫 `lockLiveUser`（A-13c），所以刪除自己的交易之後不會冒出沒被撤銷的新邀請。
+做邀請的人不再經營這個團購或活動時（GB-24），他為它做的、還沒用也還沒撤銷的邀請在同一筆交易裡設 `revoked_at = now`：`RemoveManager`（創建者或系統管理員移除他，或他自己退出）與刪除自己（A-13c，所有的邀請）。之後它和任何已撤銷的邀請一樣：預覽 `NotFound`，接受 `INVITE_UNUSABLE`，清單不列。轉移（GB-11）不撤銷，原創建者留下當管理員；停權也不撤銷。
+系統管理員的角色被改成別的時（`UpdateUserRole`，AU-09 的檢查照舊先過），`SetRole` 在同一筆交易裡，把他做的、`used_at` 與 `revoked_at` 都是空的邀請設 `revoked_at = now`，但不動他創建或管理的那個團購或活動的邀請（GB-09 只讓創建者與系統管理員做邀請，所以這個例外實際上只有創建者那一類；管理員那一類是防萬一）。升級、非系統管理員之間換角色、沒有真的降級都不撤銷。
+鎖：`change` 先依 ID 由小到大鎖操作者與對象的 `users` 列（`FOR UPDATE`，這是原本就有的），撤銷的 `UPDATE` 再拿到邀請列；`AcceptManagerInvite` 照 A-1c 的順序先鎖團購或活動列（`FOR SHARE`）再鎖邀請列（`FOR UPDATE`）：它先到，邀請就已經被用掉，撤銷的 `UPDATE` 看見 `used_at` 不是空而略過；撤銷先到，接受等到之後重讀，看見 `revoked_at` 就回 `INVITE_UNUSABLE`。和 DeleteMe 一樣是先拿 `users` 列再碰邀請列；對象本人同時接受自己的邀請時兩邊互等，PostgreSQL 偵測到死結就把其中一筆轉成 `Aborted`（A-17），可以重試。
+`CreateManagerInvite` 寫入邀請前先對做邀請的人的 `users` 列呼叫 `lockLiveUser`（A-13c），所以刪除自己的交易之後不會冒出沒被撤銷的新邀請；鎖完之後，再讀一次做邀請的人現在是不是系統管理員或這個團購、活動的創建者，都不是就回 `PermissionDenied`，所以降級提交之後，帶著舊角色的請求也不會留下沒被撤銷的新邀請。
 
 ### A-1d 常用管理員（FM-01 到 FM-04）
 

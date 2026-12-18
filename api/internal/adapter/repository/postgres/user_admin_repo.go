@@ -133,9 +133,34 @@ func adminUser(db *gorm.DB, id string) (*user.AdminUser, error) {
 	return users[0], nil
 }
 
-func (r *UserAdminRepository) SetRole(ctx context.Context, actorID, targetID string, role user.Role) (*user.AdminUser, error) {
+// revokeDemotedInvites is GB-24 for a system administrator who stops being
+// one: the invites they made for a group buy or event they neither create
+// nor manage (GB-09 let them make those as a sysadmin).
+const revokeDemotedInvites = `UPDATE manager_invites mi SET revoked_at = @now
+	WHERE mi.created_by = @id AND mi.used_at IS NULL AND mi.revoked_at IS NULL
+	AND NOT EXISTS (SELECT 1 FROM group_buys g WHERE g.id = mi.group_buy_id AND g.creator_id = @id)
+	AND NOT EXISTS (SELECT 1 FROM group_buy_managers m WHERE m.group_buy_id = mi.group_buy_id AND m.user_id = @id)
+	AND NOT EXISTS (SELECT 1 FROM events ev WHERE ev.id = mi.event_id AND ev.creator_id = @id)
+	AND NOT EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = mi.event_id AND m.user_id = @id)`
+
+// SetRole also revokes the invites of a demoted sysadmin (GB-24), in the
+// same transaction. change has locked both users rows; the invite rows are
+// then taken by the UPDATE, the order AcceptManagerInvite and DeleteMe
+// already meet them in, so an accept ends before the revoke (and the invite
+// is then used, untouched) or after it (and is refused).
+func (r *UserAdminRepository) SetRole(ctx context.Context, actorID, targetID string, role user.Role, now time.Time) (*user.AdminUser, error) {
 	return r.change(ctx, actorID, targetID, func(tx *gorm.DB) error {
-		return tx.Model(&model.User{}).Where("id = ?", targetID).Update("role", string(role)).Error
+		var before string
+		if err := tx.Raw(`SELECT role FROM users WHERE id = ?`, targetID).Scan(&before).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&model.User{}).Where("id = ?", targetID).Update("role", string(role)).Error; err != nil {
+			return err
+		}
+		if before != string(user.RoleSysAdmin) || role == user.RoleSysAdmin {
+			return nil
+		}
+		return tx.Exec(revokeDemotedInvites, map[string]any{"id": targetID, "now": now}).Error
 	})
 }
 

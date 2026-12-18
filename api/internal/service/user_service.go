@@ -307,6 +307,7 @@ func (s *UserService) ListUsers(ctx context.Context, q ListUsersQuery) ([]*user.
 }
 
 // UpdateUserRole sets a user's role. Callers cannot change their own (AU-09).
+// A sysadmin who is demoted loses their unused invites (GB-24).
 func (s *UserService) UpdateUserRole(ctx context.Context, userID string, role user.Role) (*user.AdminUser, error) {
 	actor, err := s.requireSysAdmin(ctx)
 	if err != nil {
@@ -315,7 +316,7 @@ func (s *UserService) UpdateUserRole(ctx context.Context, userID string, role us
 	if !role.Valid() {
 		return nil, invalid("role must be user, organizer or sysadmin")
 	}
-	return s.admin.SetRole(ctx, actor.UserID, userID, role)
+	return s.admin.SetRole(ctx, actor.UserID, userID, role, s.now())
 }
 
 // SetUserSuspended suspends or restores a user. Suspending deletes all their

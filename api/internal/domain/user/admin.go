@@ -39,8 +39,11 @@ type AdminRepository interface {
 	// transaction, with both rows locked, it checks that actorID is still an
 	// active sysadmin (domainerr.ErrPermissionDenied if not) and is not
 	// targetID (domainerr.ErrSelfChange), then writes the role;
-	// domainerr.ErrNotFound if targetID does not exist.
-	SetRole(ctx context.Context, actorID, targetID string, role Role) (*AdminUser, error)
+	// domainerr.ErrNotFound if targetID does not exist. When a sysadmin
+	// stops being one, their unused, unrevoked invites are revoked at now in
+	// the same transaction, except for a group buy or event they create or
+	// manage (GB-24).
+	SetRole(ctx context.Context, actorID, targetID string, role Role, now time.Time) (*AdminUser, error)
 	// SetSuspended suspends targetID (suspendedAt non-nil, deleting all their
 	// sessions in the same transaction) or restores them (nil). It makes the
 	// same checks as SetRole.

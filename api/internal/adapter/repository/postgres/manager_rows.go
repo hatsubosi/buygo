@@ -68,6 +68,19 @@ func insertInvite(tx *gorm.DB, k ownerKind, id, ownerID string, tokenHash []byte
 	if err := lockLiveUser(tx, createdBy); err != nil {
 		return err
 	}
+	// Only a creator or a sysadmin makes invites (GB-09). The caller read
+	// that from the request; read it again under the user row's lock, so a
+	// demotion that committed meanwhile (whose revoke has already run) is not
+	// followed by a new invite.
+	var allowed bool
+	if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM users WHERE id = @u AND role = 'sysadmin')
+		OR EXISTS (SELECT 1 FROM `+k.table+` WHERE id = @o AND creator_id = @u)`,
+		map[string]any{"u": createdBy, "o": ownerID}).Scan(&allowed).Error; err != nil {
+		return err
+	}
+	if !allowed {
+		return domainerr.ErrPermissionDenied
+	}
 	return tx.Exec(`INSERT INTO manager_invites (id, token_hash, `+k.inviteColumn+`, created_by, expires_at, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)`, id, tokenHash, ownerID, createdBy, expiresAt, createdAt).Error
 }
