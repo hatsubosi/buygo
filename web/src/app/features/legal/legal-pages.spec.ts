@@ -38,4 +38,10 @@ describe('privacy and terms pages', () => {
       expect(el.textContent).toContain('目前讀不到聯絡方式');
     });
   }
+
+  it('隱私權政策: says that a restore from a backup brings deleted data back, and what follows', () => {
+    const text = render(PrivacyPageComponent, FORM).textContent ?? '';
+    expect(text).toContain('萬一網站壞了要從備份還原，備份之後才清掉的資料會跟著回來');
+    expect(text).toContain('還原後我們會把這些使用者再刪除一次');
+  });
 });
