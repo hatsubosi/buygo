@@ -4,10 +4,10 @@
 
 - 部署的細節以 [deploy/README.md 的「正式環境」](README.md#正式環境) 為準，這裡只列步驟。
 - 所有 `<網域>`、`<主機>`、`<管理者>`、`<圖片桶>`、`<備份桶>`、`<使用者 ID>` 都要換成你自己的值。`<管理者>` 是主機上有 sudo 權限的登入帳號。`<主機>` 一律填**主機的 IP**，不要填網域：經過 Cloudflare 代理時，網域連不到主機的 SSH。
-- 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是用 `ssh -i ~/buygo-deploy deploy@<主機>` 登入後執行（第 4 節建好之後才能用）。
+- 主機上的指令都標明身分：「管理者」是 `<管理者>` 登入後執行；「deploy」是 `<管理者>` 登入後先執行 `sudo -iu deploy`，再執行（第 4 節建好之後才能用；做完用 `exit` 回到管理者）。部署金鑰 `~/buygo-deploy` 只能部署，不能用來登入。
 - 這份清單走的是經過 Cloudflare 代理的做法（建議）。不要經過 Cloudflare 的話，先看 [README 的「不經過 Cloudflare」](README.md#不經過-cloudflare)，那裡列出哪幾項要換掉。圖片不想放 R2、要放在自己主機的話，看 [README 的「自己存圖片」](README.md#自己存圖片)，也是一張要換掉的清單。
 - 密碼、金鑰、token 不要貼到聊天、commit 或 repo。這份清單裡沒有任何實際值。
-- 本清單假設主機是 AlmaLinux 10（10.3 以上，內含 Podman 6）。第 4 節的指令 2026-12-17 在容器裡的 AlmaLinux 10.3 跑過，沒有在真的主機上跑過。價格與方案資料是 2026-12-14 查的，下單前要再查一次。
+- 本清單假設主機是 AlmaLinux 10（10.3 以上，內含 Podman 6）。第 4 節的指令 2026-12-17 在容器裡的 AlmaLinux 10.3 跑過（`ci-entry.sh`、部署金鑰與 `sudo -iu deploy` 是 2026-12-18），沒有在真的主機上跑過。價格與方案資料是 2026-12-14 查的，下單前要再查一次。
 
 ---
 
@@ -149,13 +149,20 @@
   - 指令：`sudo useradd -m deploy`；`sudo loginctl enable-linger deploy`；`sudo install -d -o deploy -g deploy /opt/buygo /opt/buygo/deploy`。
   - 確認：`loginctl show-user deploy -p Linger` 印出 `Linger=yes`；`grep deploy /etc/subuid` 有一行；`ls -ld /opt/buygo/deploy` 的擁有者是 `deploy deploy`。
 
-- [ ] **產生部署專用的 SSH 金鑰，把公鑰裝給 `deploy`。** 這把金鑰不設密碼，因為 Actions 無法輸入密碼；它和備份金鑰無關。
+- [ ] **放上部署的入口 `ci-entry.sh`。**（管理者）GitHub 的部署金鑰在主機上只能執行它，它只接受「部署某個版本」（[README 的「部署金鑰能做什麼」](README.md#部署金鑰能做什麼)）。它屬於 root，部署不會換掉它；之後它改了，照 README 那一節再放一次。
+  - 你的電腦，在 repo 根目錄：`scp deploy/ci-entry.sh <管理者>@<主機>:`。
+  - 主機：`sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh`，再 `rm ~/ci-entry.sh`。
+  - 確認：`ls -l /opt/buygo/deploy/ci-entry.sh` 是 `-rwxr-xr-x`，擁有者是 `root root`。
+
+- [ ] **產生部署專用的 SSH 金鑰，把公鑰裝給 `deploy`，限定它只能部署。** 這把金鑰不設密碼，因為 Actions 無法輸入密碼；它和備份金鑰無關。它那一行前面加上 `restrict,command="…"`，所以不能登入、不能執行別的指令、不能傳檔或轉送埠。
   - 你的電腦：`ssh-keygen -t ed25519 -f ~/buygo-deploy -N ""`，再 `scp ~/buygo-deploy.pub <管理者>@<主機>:/tmp/buygo-deploy.pub`。
   - 主機（管理者）：
     - `sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh`
-    - `sudo install -m 600 -o deploy -g deploy /tmp/buygo-deploy.pub /home/deploy/.ssh/authorized_keys`
-    - `rm /tmp/buygo-deploy.pub`
-  - 確認：`sudo ls -ld /home/deploy/.ssh` 是 `drwx------` 且擁有者是 `deploy deploy`；`sudo ls -l /home/deploy/.ssh/authorized_keys` 是 `-rw-------`；你的電腦執行 `ssh -i ~/buygo-deploy deploy@<主機> hostname` 不用輸入密碼，印出主機名稱。
+    - `sed 's|^|restrict,command="/opt/buygo/deploy/ci-entry.sh" |' /tmp/buygo-deploy.pub > /tmp/authorized_keys`
+    - `sudo install -m 600 -o deploy -g deploy /tmp/authorized_keys /home/deploy/.ssh/authorized_keys`
+    - `rm /tmp/buygo-deploy.pub /tmp/authorized_keys`
+  - 確認：`sudo ls -ld /home/deploy/.ssh` 是 `drwx------` 且擁有者是 `deploy deploy`；`sudo ls -l /home/deploy/.ssh/authorized_keys` 是 `-rw-------`；`sudo cat /home/deploy/.ssh/authorized_keys` 只有一行，開頭是 `restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519`。
+    你的電腦執行 `ssh -i ~/buygo-deploy deploy@<主機> hostname`：不用輸入密碼，印出 `ci-entry: refused: not "deploy <full commit hash>": hostname`，**不會**印出主機名稱（`echo $?` 是 `2`）。印出主機名稱表示限制沒生效，回頭看那一行。
 
 - [ ] **Cloudflare：先把加密模式設成「完全（嚴格）」，再關掉會改動網頁的功能。** 網站只允許自己的指令碼，Cloudflare 插進來的會被瀏覽器擋下。
   - 去哪裡：Cloudflare 儀表板 → `<網域>`。各功能的確切位置以畫面為準，可用儀表板的搜尋。
@@ -210,11 +217,10 @@
 
 部署流程不會替你建立 `.env`，所以先把範本複製到主機再填。
 
-- [ ] **把範本複製到主機，並立刻設權限 600。**
-  - 你的電腦，在 repo 根目錄：
-    - `scp -i ~/buygo-deploy deploy/.env.production.example deploy@<主機>:/opt/buygo/deploy/.env`
-    - `ssh -i ~/buygo-deploy deploy@<主機> chmod 600 /opt/buygo/deploy/.env`
-  - 確認：主機（deploy）執行 `ls -l /opt/buygo/deploy/.env`，顯示 `-rw-------`。
+- [ ] **把範本放到主機，屬於 `deploy`，權限 600。**
+  - 你的電腦，在 repo 根目錄：`scp deploy/.env.production.example <管理者>@<主機>:`。
+  - 主機（管理者）：`sudo install -m 600 -o deploy -g deploy ~/.env.production.example /opt/buygo/deploy/.env`，再 `rm ~/.env.production.example`。
+  - 確認：主機（deploy）執行 `ls -l /opt/buygo/deploy/.env`，顯示 `-rw-------`，擁有者是 `deploy deploy`。
 
 - [ ] **在主機產生兩個隨機值。**（deploy）第一個是 cookie 金鑰，第二個是資料庫密碼。
   - 指令：`openssl rand -base64 32`（給 `BUYGO_COOKIE_KEY`），`openssl rand -hex 24`（給 `DB_PASSWORD`）。
@@ -236,7 +242,7 @@
 
 ## 7. GitHub Actions 的 secrets
 
-只放部署用的三個值。備份金鑰不放這裡。
+只放部署用的三個值。備份金鑰不放這裡。部署金鑰在第 4 節已限定只能部署：偷到它的人不能讀 `.env`、不能執行指令，但還是能部署映像倉庫裡任何一個版本（[README 的「部署金鑰能做什麼」](README.md#部署金鑰能做什麼)）。
 
 - [ ] **產生主機的 known hosts，並核對指紋。**
   - 你的電腦：`ssh-keyscan <主機> > ~/buygo-known-hosts.txt`，再 `ssh-keygen -lf ~/buygo-known-hosts.txt`。
@@ -276,8 +282,8 @@
   - 確認：沒有任何輸出。有的話停下來問 agent。
 
 - [ ] **確認登出與重開機之後網站自己會回來。** 這一項只有在真的主機上才測得準。
-  - 主機（管理者）：先確認沒有任何人用 `deploy` 登入，再 `sudo reboot`。不要登入，等兩分鐘。
-  - 確認：`https://<網域>` 打得開。之後用 `deploy` 登入執行 `podman ps`，三個容器都在（自己存圖片時是四個）。
+  - 主機（管理者）：先確認沒有開著的 `sudo -iu deploy`（都 `exit` 了），再 `sudo reboot`。不要登入，等兩分鐘。
+  - 確認：`https://<網域>` 打得開。之後（deploy）執行 `podman ps`，三個容器都在（自己存圖片時是四個）。
 
 ---
 

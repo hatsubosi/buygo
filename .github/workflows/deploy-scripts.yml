@@ -32,3 +32,8 @@ jobs:
       # Which backups backup.sh deletes: a mistake here deletes good ones.
       - name: Test which backups are deleted
         run: bash test-backup-names.sh
+
+      # What the deployment key may ask for, and which files ci-entry.sh
+      # installs: a mistake here opens the host to whoever holds the key.
+      - name: Test what ci-entry.sh accepts
+        run: bash test-ci-entry.sh

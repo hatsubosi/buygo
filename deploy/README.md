@@ -8,10 +8,12 @@
 | `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
 | `deploy.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原資料庫、還原圖片 |
+| `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 的位址清單 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
+| `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
 
 `docker-compose.yml` 一個指令跑起 PostgreSQL 19、API、反向代理（Caddy）與圖片用的物件儲存（SeaweedFS，代替正式環境的 R2）。
 瀏覽器開的網站只有一個來源 `http://localhost:8000`：
@@ -132,8 +134,9 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
   `/health` 會連一下資料庫，所以資料庫斷線超過約 1 分鐘時，API 也會被重啟（每次重啟都先等資料庫的健康檢查）。
   只有 API 這樣設：資料庫與圖片儲存的健康檢查用得上，但殺掉它們寫到一半的資料不一定安全，沒有把握所以不加；`buygo-web` 沒有健康檢查。
 - `api` 只跑一份；要開多份見〈[API 開多份](#api-開多份)〉。
-- 主機上的檔案都在 `/opt/buygo/deploy/`（`deploy.yml` 與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
-  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。
+- 主機上的檔案都在 `/opt/buygo/deploy/`（`ci-entry.sh`、部署金鑰那一行與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
+  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
+  （`proxy.Dockerfile` 把它們放在映像的 `/buygo/deploy/`，Caddy 不會用到）；只有 `ci-entry.sh` 由管理者另外放。
 
 ### 不經過 Cloudflare
 
@@ -254,8 +257,54 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 | 名稱 | 內容 |
 |---|---|
 | `DEPLOY_SSH_TARGET` | `deploy@<主機 IP>`（經過 Cloudflare 時網域連不到主機的 SSH） |
-| `DEPLOY_SSH_KEY` | 部署專用的 SSH 私鑰 |
+| `DEPLOY_SSH_KEY` | 部署專用的 SSH 私鑰，只能部署（下一節） |
 | `DEPLOY_KNOWN_HOSTS` | 主機的公鑰，`ssh-keyscan <主機 IP>` 的輸出（先在主機上核對指紋） |
+
+### 部署金鑰能做什麼
+
+GitHub 裡的私鑰沒有密碼，偷到 secret 的人（被盜的 GitHub 帳號、被動過手腳的 action）就拿到它。所以它在主機上只能做一件事。
+`deploy` 的 `~/.ssh/authorized_keys` 裡它那一行是
+
+```
+restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519 AAAA…
+```
+
+`restrict` 關掉終端機、轉送埠與 agent、`~/.ssh/rc`；`command=` 讓 sshd 不管對方要求什麼，都只執行 `ci-entry.sh`。它只接受一種要求：
+`deploy <完整提交雜湊>`（40 個小寫的十六進位字元，中間一個空格，前後沒有別的），而且標準輸入要是空的（`ssh -n`）。別的都以結束碼 2 拒絕，
+並記進主機的系統紀錄（`journalctl -t buygo-ci-entry`）。要求裡的字不會進到 shell、`eval` 或檔案。接受之後它：
+
+1. 拉那個版本的 `buygo-web` 映像（從 `.env` 的 `BUYGO_IMAGE_REGISTRY`，沒設是 `ghcr.io/hatsubosi`）。拉不到就停，記進 `deployed.log`，什麼都沒變。
+2. 把映像裡的 `/buygo/deploy/` 複製出來（不執行映像），逐項檢查：只能是普通檔案與資料夾，名稱只能是那幾支腳本、`cloudflare-ips.txt`
+   與 `quadlet/<小寫名稱>.container`／`.pod`，每個只出現一次，全部要有，總共不超過 1 MiB；解開之後再檢查一次。不對就停，什麼都沒換。
+3. 換上這些檔案（`ci-entry.sh` 本身除外：版本裡的那份和主機上的不同時，只印出提醒），然後執行 `deploy.sh <雜湊>`，
+   輸出與結束碼傳回 GitHub。同一時間只跑一個部署。
+
+所以**偷到這把金鑰的人**：
+
+- **不能**登入、執行任何指令、讀 `.env`（資料庫密碼、cookie 金鑰、登入的密鑰、備份金鑰）、讀寫或刪除備份、碰資料庫、轉送埠、用 scp 或 sftp 傳檔。
+  這些在演練裡逐項試過（〈[在本機演練](#在本機演練)〉）。
+- **不能**換上自己寫的腳本：主機上執行的腳本（部署時的 `deploy.sh`、每晚的 `backup.sh`）只來自映像，而它不能指定映像從哪裡拉。
+- **還是能**部署映像倉庫裡**任何一個**已經有映像的版本，不經過 Deploy 的檢查（在 `main` 上、端對端通過）。也就是可以換回有已知問題的舊版，
+  或一直重新部署，每次網站中斷幾秒。比這個改動更早的版本的映像裡沒有腳本，會被拒絕。
+- **還是看得到**部署的輸出：網站網址、版本、失敗時容器最後幾行的紀錄。
+
+它擋不住的：
+
+- **能推映像到 `ghcr.io/hatsubosi` 的人**（GitHub 帳號、或推到 `main` 的程式碼經過 `Images`）本來就能決定網站跑什麼程式；
+  他的映像被部署時，裡面的腳本也會以 `deploy` 的身分在主機上執行。這和以前一樣，要靠保護 GitHub 帳號與 `main`。
+- **已經能以 `deploy` 身分執行程式的人**可以改 `authorized_keys`，把限制拿掉：它和 `/opt/buygo/deploy/` 都屬於 `deploy`。
+  `ci-entry.sh` 屬於 root，只是讓部署本身不會換掉它。
+
+`ci-entry.sh` 由管理者放到主機（[launch-checklist.md](launch-checklist.md) 第 4 節）。之後它改了，部署會印出
+`NOTE: this version's ci-entry.sh differs …`；管理者照同一步再放一次（從那個版本的原始碼）：
+
+```bash
+scp deploy/ci-entry.sh <管理者>@<主機 IP>:                                         # 你的電腦，在 repo 根目錄
+sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh     # 主機（管理者）
+```
+
+主機上要多一支腳本時，三個地方一起改：`proxy.Dockerfile` 的 `COPY`、`ci-entry.sh` 的 `FILES`，然後照上面重放 `ci-entry.sh`；
+新的單元檔只要放進 `quadlet/`，名稱合規則就會跟著部署。
 
 ### 兩個 R2 儲存桶
 
@@ -271,12 +320,15 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 從買網域、開帳號到上線後確認的完整清單在 [launch-checklist.md](launch-checklist.md)，照它做；這裡只說明主機上各部分為什麼這樣設。
 
 - 使用者 `deploy` 是一般帳號，沒有 sudo。`loginctl enable-linger deploy` 讓它的 systemd 在開機時啟動。
+- **你自己要以 `deploy` 做事時**（改 `.env`、`crontab -e`、跑 `backup.sh`、`restore.sh`、看紀錄），用管理者登入，再
+  `sudo -iu deploy`。這樣 `systemctl --user` 與 Podman 都能用（`XDG_RUNTIME_DIR` 已經設好，2026-12-18 在演練的 AlmaLinux 10 上確認）。
+  GitHub 的部署金鑰做不到這些，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉。`machinectl shell` 要另裝 `systemd-container`，清單沒有裝，不用它。
 - `firewall.sh` 由有 sudo 的管理者執行，放在管理者自己的家目錄，**不要**從 `/opt/buygo/deploy/` 執行：那裡的檔案 `deploy` 改得了。
   一般使用者不能開 1024 以下的埠，所以 Podman 用 8080 與 8443，由防火牆轉過去；這兩個埠本身從外面連不到。
-- 映像是公開的，主機不用登入就能拉。自己改過、放在私有套件的話，`deploy` 要先 `podman login ghcr.io`，密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
+- 映像是公開的，主機不用登入就能拉。自己改過、放在私有套件的話，`deploy` 要先 `podman login ghcr.io`（`sudo -iu deploy` 之後），密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
   要加 `--authfile ~/.config/containers/auth.json`，登入才會留到重開機之後。
 - 部署由 GitHub 的 Actions → Deploy → Run workflow 執行，填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
-  對同一個提交跑完端對端流程，然後把單元檔與腳本複製到主機，執行 `deploy.sh <雜湊>`。
+  對同一個提交跑完端對端流程，然後用部署金鑰送出 `deploy <雜湊>`；主機上的 `ci-entry.sh` 從那個版本的映像換上單元檔與腳本，執行 `deploy.sh <雜湊>`。
 - 把自己升成系統管理員：`podman exec buygo-api admin promote <使用者 ID>`。
 - 備份用 `deploy` 的 crontab，時間是主機的時區：
 
@@ -296,7 +348,8 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 
 部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`（不經過 Cloudflare 就拿掉 `SITE_PROXY`）。
 
-每次的結果記在 `deployed.log`。失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：
+每次的結果記在 `deployed.log`。失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**：Actions 的 Deploy 填那個標籤
+（連那一版的腳本一起換回去），或在主機上（`sudo -iu deploy`，留著現在的腳本）：
 
 ```bash
 /opt/buygo/deploy/deploy.sh <上一版的完整雜湊>
@@ -305,7 +358,7 @@ GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放
 遷移檔只往後加，所以退回程式不必退回資料庫。第 3、4 步失敗時新版已經換上去，要自己決定退回或修設定。
 `.env` 改了之後也是用同一個標籤再跑一次 `deploy.sh`。
 
-看狀況（用 `deploy` 登入）：
+看狀況（管理者登入後 `sudo -iu deploy`）：
 
 ```bash
 podman ps
@@ -364,11 +417,20 @@ tail -n 20 /opt/buygo/deploy/backup.log
 deploy/rehearsal/up.sh cloudflare
 ```
 
-不經過 Cloudflare 的做法用 `direct` 取代 `cloudflare`；後面再加 `own-storage` 就演練[自己存圖片](#自己存圖片)。之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。進主機執行腳本：
+不經過 Cloudflare 的做法用 `direct` 取代 `cloudflare`；後面再加 `own-storage` 就演練[自己存圖片](#自己存圖片)。之後瀏覽器開 `https://buygo.localhost`（憑證是自己簽的）。
+部署和正式環境一樣經過只能部署的金鑰（`/root/deploy-key`）與 `ci-entry.sh`；單元檔與腳本來自演練建的映像。以 `deploy` 執行腳本，和正式環境一樣從管理者（這裡是 root）：
 
 ```bash
-docker exec -it buygo-rehearsal-host ssh -i /root/deploy-key deploy@localhost
+docker exec -it buygo-rehearsal-host sudo -iu deploy
 ```
+
+再部署一次（例如改了 `.env` 之後），和 Deploy workflow 送的一樣：
+
+```bash
+docker exec buygo-rehearsal-host ssh -n -i /root/deploy-key deploy@localhost "deploy $(git rev-parse HEAD)"
+```
+
+改了腳本或單元檔要重新部署時，先 `down.sh` 再 `up.sh`：它們在映像裡，映像只在 `up.sh` 建。
 
 用完移除：
 

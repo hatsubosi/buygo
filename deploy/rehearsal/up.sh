@@ -31,12 +31,20 @@ NET=172.30.76
 TAG="$(git rev-parse HEAD)"
 PUSH=localhost:5055/hatsubosi
 
+# The web image carries the host's scripts (proxy.Dockerfile), and with them
+# the list of Cloudflare's addresses: here the stand-in's, and IPv6 ones that
+# no visitor here has. So it is built from a copy of deploy/ with that list.
+stage="$(mktemp -d "${TMPDIR:-/tmp}/buygo-rehearsal.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+COPYFILE_DISABLE=1 tar -cf - -C deploy --exclude .env . | tar -xf - -C "$stage"
+{ echo "$NET.30/32"; grep : deploy/cloudflare-ips.txt | grep -v '^#'; } >"$stage/cloudflare-ips.txt"
+
 docker network create --subnet "$NET.0/24" "$P" >/dev/null
 docker run -d --name "$P-registry" --network "$P" --network-alias registry.internal \
   -p 127.0.0.1:5055:5000 docker.io/library/registry:3 >/dev/null
 docker build -q -t "$PUSH/buygo-api:$TAG" api
 docker build -q -t "$PUSH/buygo-web:$TAG" -f deploy/proxy.Dockerfile \
-  --build-context apidocs=docs/api --build-context deploy=deploy web
+  --build-context apidocs=docs/api --build-context deploy="$stage" web
 docker push -q "$PUSH/buygo-api:$TAG"
 docker push -q "$PUSH/buygo-web:$TAG"
 
@@ -56,7 +64,8 @@ if [ "$MODE" = cloudflare ]; then
 fi
 
 host() { docker exec -i "$P-host" "$@"; }
-deploy() { host ssh -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "$@"; }
+# The owner's way in as deploy (launch-checklist.md): from the administrator.
+as_deploy() { host sudo -iu deploy "$@"; }
 
 # Until systemd answers; `degraded` (a unit that cannot run here) is fine.
 for _ in $(seq 1 30); do
@@ -77,20 +86,22 @@ host journalctl -q --flush
 host useradd -m deploy
 host loginctl enable-linger deploy
 host install -d -o deploy -g deploy /opt/buygo /opt/buygo/deploy
+host tee /root/ci-entry.sh <deploy/ci-entry.sh >/dev/null
+host install -m 755 -o root -g root /root/ci-entry.sh /opt/buygo/deploy/ci-entry.sh
+# The key that stands in for the one in GitHub: it can only deploy.
 host ssh-keygen -q -t ed25519 -N '' -f /root/deploy-key
 host install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
-host install -m 600 -o deploy -g deploy /root/deploy-key.pub /home/deploy/.ssh/authorized_keys
+host bash -c "sed 's|^|restrict,command=\"/opt/buygo/deploy/ci-entry.sh\" |' /root/deploy-key.pub >/root/authorized_keys"
+host install -m 600 -o deploy -g deploy /root/authorized_keys /home/deploy/.ssh/authorized_keys
 host mkdir /root/firewall
-{ echo "$NET.30/32"; grep : deploy/cloudflare-ips.txt | grep -v '^#'; } | host tee /root/firewall/cloudflare-ips.txt >/dev/null
+host tee /root/firewall/cloudflare-ips.txt <"$stage/cloudflare-ips.txt" >/dev/null
 host tee /root/firewall/firewall.sh <deploy/firewall.sh >/dev/null
 host bash /root/firewall/firewall.sh "$MODE" >/dev/null
 # The registry here speaks plain HTTP.
 printf '[[registry]]\nlocation = "registry.internal:5000"\ninsecure = true\n' |
   host tee /etc/containers/registries.conf.d/rehearsal.conf >/dev/null
 
-# What deploy.yml copies, and the settings.
-COPYFILE_DISABLE=1 tar --no-xattrs -cf - -C deploy quadlet lib.sh deploy.sh backup.sh restore.sh restore-images.sh | deploy tar -xf - -C /opt/buygo/deploy
-host cat /root/firewall/cloudflare-ips.txt | deploy 'cat > /opt/buygo/deploy/cloudflare-ips.txt'
+# The settings, put in place by the administrator.
 {
   sed -e "s|^BUYGO_SITE_ORIGIN=.*|BUYGO_SITE_ORIGIN=https://buygo.localhost|" \
   -e "s|^BUYGO_CONTACT_URL=.*|BUYGO_CONTACT_URL=https://example.com/contact|" \
@@ -111,7 +122,9 @@ host cat /root/firewall/cloudflare-ips.txt | deploy 'cat > /opt/buygo/deploy/clo
     echo "BUYGO_IMAGE_PUBLIC_BASE_URL=https://buygo.localhost/images"
     echo "BUYGO_BACKUP_S3_ENDPOINT=http://storage.internal:8333"
   fi
-} | deploy 'umask 077; cat > /opt/buygo/deploy/.env'
+} | host tee /root/env >/dev/null
+host install -m 600 -o deploy -g deploy /root/env /opt/buygo/deploy/.env
+host rm /root/env
 for bucket in images backups; do
   docker run --rm --network "$P" -e AWS_ACCESS_KEY_ID="$key" -e AWS_SECRET_ACCESS_KEY="$secret" \
     -e AWS_DEFAULT_REGION=us-east-1 -e AWS_ENDPOINT_URL=http://storage.internal:8333 \
@@ -120,10 +133,13 @@ done
 
 # No certificate authority reaches this host: Caddy signs its own certificate.
 # Let it make its authority now, so that the check in deploy.sh can trust it.
-deploy 'podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
+as_deploy bash -s <<'EOF' | host tee /etc/pki/ca-trust/source/anchors/rehearsal.crt >/dev/null
+podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
   timeout 5 caddy reverse-proxy --internal-certs --from https://buygo.localhost --to :1 >/dev/null 2>&1 || true
-  podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
-  cat /data/caddy/pki/authorities/local/root.crt' | host tee /etc/pki/ca-trust/source/anchors/rehearsal.crt >/dev/null
+podman run --rm -v buygo-caddy-data:/data docker.io/library/caddy:2.11-alpine \
+  cat /data/caddy/pki/authorities/local/root.crt
+EOF
 host update-ca-trust
 
-deploy /opt/buygo/deploy/deploy.sh "$TAG"
+# As deploy.yml does it.
+host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "deploy $TAG"
