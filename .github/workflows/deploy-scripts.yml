@@ -1,0 +1,34 @@
+# Checks the scripts that run on the production host. Nothing here deploys:
+# that is deploy.yml, started by hand.
+name: Deploy scripts
+
+on:
+  push:
+    branches: [main]
+    paths: ['deploy/**', '.github/workflows/deploy-scripts.yml']
+  pull_request:
+    paths: ['deploy/**', '.github/workflows/deploy-scripts.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v7
+
+      # Every script, so that a new one is checked without a change here.
+      - name: Check syntax
+        run: |
+          for script in *.sh rehearsal/*.sh; do
+            bash -n "$script" || exit 1
+          done
+
+      # -x follows `. ./lib.sh`.
+      - name: Run shellcheck
+        run: shellcheck -x *.sh rehearsal/*.sh
+
+      # Which backups backup.sh deletes: a mistake here deletes good ones.
+      - name: Test which backups are deleted
+        run: bash test-backup-names.sh
