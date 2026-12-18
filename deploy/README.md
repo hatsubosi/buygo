@@ -7,13 +7,14 @@
 | `docker-compose.yml`、`Caddyfile` | 本機的組合（從原始碼建置） |
 | `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
-| `deploy.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原資料庫、還原圖片 |
+| `deploy.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`、`status.sh`（共用 `lib.sh`） | 在主機上部署、備份、還原資料庫、還原圖片、一個指令看主機是否健康（〈[每週看一次](#每週看一次statussh)〉） |
 | `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
 | `cloudflare-ips-update.sh`、`cloudflare-ips-check.py`、`systemd/` | 主機每週以 root 更新 Cloudflare 的位址清單，見〈[Cloudflare 的位址](#cloudflare-的位址)〉 |
 | `rehearsal/` | 在本機演練正式部署：起一台 AlmaLinux 主機並部署上去 |
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
+| `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
 | `test-cloudflare-ips.sh` | 測試每週的工作接受哪些 Cloudflare 位址清單（不需要主機與網路，要 `python3`）：`bash deploy/test-cloudflare-ips.sh`。CI 同樣會跑 |
 
@@ -308,7 +309,7 @@ systemd 每 5 秒重試一次。部署的話 `deploy.sh` 的檢查等約 90 秒�
 - 連續被殺 5 次，每次都同樣約 5.3 秒後回來，單元一直是 `active`：單元檔的 `StartLimitIntervalSec=0` 讓 systemd 不限制重啟的次數，所以不會停在 `failed`。代價是一直失控的 API 會每隔幾秒重啟一次，只有紀錄看得出來。
 - 新的容器從頭開始健康檢查（`Notify=healthy`：通過才算啟動完成），不會被前一個的失敗次數連累。
 
-**在哪裡看到**（deploy）。沒有另外的通知，和備份一樣每個月看一次：
+**在哪裡看到**（deploy）。沒有另外的通知；`status.sh` 每週列出每個單元的重啟次數，大於 0 就標 ATTENTION（〈[每週看一次](#每週看一次statussh)〉）。原因看紀錄：
 
 ```bash
 journalctl --user -u buygo-api --since -30d | grep -E 'OOM killer|restart counter'
@@ -434,7 +435,7 @@ scp deploy/ci-entry.sh <管理者>@<主機 IP>:                                 
 sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh     # 主機（管理者）
 ```
 
-主機上要多一支腳本時，三個地方一起改：`proxy.Dockerfile` 的 `COPY`、`ci-entry.sh` 的 `FILES`，然後照上面重放 `ci-entry.sh`；
+主機上要多一支腳本時，三個地方一起改：`proxy.Dockerfile` 的 `COPY`、`ci-entry.sh` 的 `FILES`（`test-ci-entry.sh` 檢查這兩處一致），然後照上面重放 `ci-entry.sh`；
 新的單元檔只要放進 `quadlet/`，名稱合規則就會跟著部署。
 
 ### 兩個 R2 儲存桶
@@ -506,6 +507,7 @@ systemctl --user status 'buygo*'
 - 全部停掉、全部啟動：`systemctl --user stop buygo-pod`、`systemctl --user start buygo-pod`。不要用 `podman stop`，systemd 會再把它啟動。
 - PostgreSQL 的小版更新：`deploy.sh` 每次都會拉新的映像，但資料庫不會因此重啟；`systemctl --user restart buygo-pod` 或主機重開之後才換上。
 - 舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`podman image prune -a --filter until=720h`。
+- **每週**跑一次 `/opt/buygo/deploy/status.sh`，要印出 `all ok`（〈[每週看一次](#每週看一次statussh)〉）。每個月再多做一件事：手動看備份桶（〈[備份與還原](#備份與還原)〉）。
 
 ### Cloudflare 的位址
 
@@ -544,7 +546,7 @@ Caddy 只相信它們說的訪客位址（`deploy.sh` 把清單寫進 `buygo-web
 並讓 Caddy 相信它們說的訪客位址（可以假冒流量限制器看到的位址）；一次最多刪掉五分之一的範圍（部分訪客 522）。每週重複可以慢慢換掉整份清單，
 每一步都會記在紀錄裡。要兩個主機名稱的回答一致，所以只騙到其中一個不夠。
 
-**看紀錄**（管理者）：每次一行，`unchanged`、`changed`、`skipped`、`refused` 或 `failed`。沒有另外的通知（和備份一樣），**失敗只看得到紀錄**，每個月看一次：
+**看紀錄**（管理者）：每次一行，`unchanged`、`changed`、`skipped`、`refused` 或 `failed`。沒有另外的通知，**失敗只看得到紀錄**：`status.sh` 每週看它的最後一行（`failed`、`refused`，或超過 9 天沒有新的一行都標 ATTENTION）。原因看 journal：
 
 ```bash
 journalctl -t buygo-cloudflare-ips -n 10 --no-pager
@@ -575,12 +577,55 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 
 訪客不在台灣時，把 `systemd/buygo-cloudflare-ips.timer` 的 `Asia/Taipei` 換成訪客的時區再放一次。
 
+### 每週看一次：`status.sh`
+
+沒有另外的通知服務（2026-12-18 決定先不加），所以出了問題只有自己去看才知道。`status.sh` 把要看的東西收成一個指令，**每週跑一次**
+（管理者登入後 `sudo -iu deploy`）：
+
+```bash
+/opt/buygo/deploy/status.sh
+```
+
+它只讀不寫：不改任何東西、不用 root、不印出 `.env` 的任何值（只有網站網址）。每一項標 `OK` 或 `ATTENTION`，最後一行是 `all ok`（結束狀態 0）
+或 `ATTENTION: <n> item(s)`（結束狀態 1），所以日後加通知時可以直接呼叫它。`INFO` 的那一行（記憶體與 swap）只是讓你看一眼，不判斷。
+
+| 項目 | 看什麼 | 什麼時候 ATTENTION |
+|---|---|---|
+| `deployed version` | `deployed.log` 最後一個 `ok` 的版本與時間 | 沒有成功的部署，或最後一次部署失敗了 |
+| `last backup` | `backup.log` 最後一個 `backup ok:` 的備份名稱與距今多久 | 沒有，或超過 36 小時 |
+| `backup failures` | 14 天內 `backup FAILED` 與 `clean-up of old backups FAILED` 的行數 | 大於 0（14 天後自己消失；原因看 `backup.log`） |
+| `Cloudflare addresses` | `cloudflare-ips.log` 的最後一行與距今多久 | 最後是 `failed` 或 `refused`，沒有紀錄，或 `unchanged`／`changed` 超過 9 天沒有新的一行 |
+| `container` | `podman ps`：`buygo-db`、`buygo-api`、`buygo-web`（自己存圖片時加 `buygo-storage`）有沒有在跑、健康檢查 | 不在、不是 `Up`、`unhealthy` 或 `starting` |
+| `unit` | `systemctl --user` 的 `ActiveState` 與 `NRestarts`（`buygo-pod`、各容器的單元） | 不是 `active`，或重啟次數大於 0 |
+| `disk` | `/opt/buygo` 與 Podman 的 volume 所在的檔案系統用了幾 % | 80% 以上 |
+| `site` | 用網站的網址（`BUYGO_SITE_ORIGIN`）打 `/api/health`（反向代理去掉 `/api`，到 API 的 `/health`，`site.conf`），要回 200 | 不是 200 |
+| `certificate` | Caddy 的憑證（在這台主機上連 8443，用網站的網域）還剩幾天 | 不到 14 天，或讀不到。網站網址不是 https 時沒有這一項 |
+
+幾件要知道的事：
+
+- **重啟次數大於 0 不正常**（`NRestarts` 的意思見〈[記憶體](#記憶體)〉）：部署會重啟 `buygo-api` 與 `buygo-web`，重啟之後從 0 算，所以部署之後看到大於 0，
+  是它又自己重啟過了（被記憶體上限殺掉、健康檢查失敗、當掉）。原因在那一節的 `journalctl --user -u buygo-api --since -30d | grep -E 'OOM killer|restart counter'`。
+  沒有人手動重啟、也沒有重開機卻看到大於 0，就是出過事，ATTENTION 會一直在，直到下一次部署或重啟把它歸零；歸零之前先看過原因。
+- **憑證看的是 Caddy 自己的**，不是 Cloudflare 的：經過 Cloudflare 時外面看到的是 Cloudflare 的憑證，它自己會續。Caddy 續不成時，主機上這張到期，
+  Cloudflare 的「完全（嚴格）」就連不上來源。
+- **Cloudflare 的位址那一項只看紀錄**：防火牆是不是 `cloudflare` 模式，要 root 才查得到，`status.sh` 不用 root。所以不用另外判斷：最後一行是 `skipped`
+  （防火牆不在 `cloudflare` 模式，例如[不經過 Cloudflare](#不經過-cloudflare)）時不看它多久沒跑；其他結果超過 9 天（每週一次，加兩天的餘裕）沒有新的一行就 ATTENTION。
+- **第一天**：部署之後、第一次備份之前，`last backup` 會是 `ATTENTION`（沒有備份），這不是故障；清單第 9 節手動跑完第一次備份就會變成 `OK`。
+  第一次手動跑 Cloudflare 位址更新（清單第 8 節）之前，`Cloudflare addresses` 也是沒有紀錄。照清單做完這兩步，之後第一次跑就是 `all ok`。
+- **它的限制**：主機掛了，它就跑不了，**沒有任何東西會通知你**，除非你去看。它也**看不到備份桶**：它只看 `backup.log` 說了什麼。
+  所以每個月仍要手動對一次桶（〈[備份與還原](#備份與還原)〉）：`backup.log` 說 ok、桶裡卻沒有那個檔案，只有這樣才看得出來。
+- 它不能代替上線後的檢查，也不測登入、不測圖片上傳。
+
 ### 備份與還原
 
 `backup.sh` 匯出整個資料庫（`pg_dump` 的 custom 格式，本身已壓縮），先完整存成暫存檔並確認讀得出來，再上傳成
 `buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`，這時**什麼也不刪**。
 上傳成功之後，才刪掉 14 天前的舊備份（保留約 14 天，隱私權政策這樣寫）；列出或刪除失敗時備份仍算完成，
-`backup.log` 留下 `clean-up of old backups FAILED`。目前沒有另外的通知（日後可能加），**每個月看一次**：
+`backup.log` 留下 `clean-up of old backups FAILED`。目前沒有另外的通知（日後可能加），要自己看：**每週一次跑 `status.sh`**（〈[每週看一次](#每週看一次statussh)〉）。它讀 `backup.log`：最近一次 `backup ok` 超過 36 小時、
+或 14 天內有任何 `FAILED` 就標 ATTENTION。每週而不是每月，是因為備份只留 14 天：備份悄悄停了，每天都有一份好的被刪掉，
+隔一個月才看，可能好的備份已經全被刪光。
+
+**每個月再手動對一次備份桶**，因為 `status.sh` 看不到桶，只看得到 `backup.log` 說的話。先看 log：
 
 ```bash
 tail -n 20 /opt/buygo/deploy/backup.log
@@ -683,6 +728,9 @@ docker exec buygo-rehearsal-host journalctl -t buygo-cloudflare-ips -n 1 -o cat
 〈[記憶體](#記憶體)〉的步驟：`up.sh` 照清單確認 `deploy` 的 systemd 拿得到記憶體控制器、`systemd-oomd` 沒在跑，部署後確認各容器的上限與資料庫的兩個設定，不對就停。
 swap 檔與 `vm.swappiness` 不做：在容器裡做會改到整台 Docker 主機。要試上限到了會怎樣，用 drop-in 暫時降低 API 的上限
 （`~/.config/containers/systemd/buygo-api.container.d/test.conf` 寫 `[Container]`、`Memory=300m`、`PodmanArgs=--memory-swap=300m` 三行，`systemctl --user daemon-reload`，`systemctl --user restart buygo-api`），試完刪掉那個資料夾再做一次後兩步。
+
+`up.sh` 最後照清單做第一次備份，再跑 `status.sh`（網站那一項改連主機上的 Caddy，因為演練的主機連不到自己的公開網址；憑證那一項不要求天數，因為演練的 Caddy 自己簽的憑證只有 12 小時），要印出 `all ok`，不是的話 `up.sh` 失敗。
+演練不到的是主機掛掉時沒有人通知你，以及 `status.sh` 看不到真的備份桶。
 
 演練的網路用文件用的 `198.51.100.0/24`：代替 Cloudflare 的容器的位址在清單裡，私有範圍會被拒絕。
 

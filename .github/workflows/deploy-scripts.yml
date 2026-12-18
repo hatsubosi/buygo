@@ -43,3 +43,8 @@ jobs:
       # mistake here lets anyone past the firewall, or names the wrong visitor.
       - name: Test which lists of Cloudflare's addresses are accepted
         run: bash test-cloudflare-ips.sh
+
+      # What status.sh calls fine and what it flags (a backup that stopped, a
+      # failed weekly job): a mistake here says all ok when it is not.
+      - name: Test what status.sh judges
+        run: bash test-status.sh

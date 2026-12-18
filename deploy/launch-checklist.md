@@ -369,6 +369,11 @@
   - 指令：`tail -n 5 /opt/buygo/deploy/backup.log`，再到 `<備份桶>` 看檔案清單（Cloudflare 儀表板 → R2 object storage → `<備份桶>` → Objects）。
   - 確認：`backup.log` 有一行 `backup ok: buygo-<UTC 時間>.dump`，時間是 cron 設定的時間換成 UTC；桶裡有同一個名字，而且它不是你昨天手動跑的那一份。看不到就是 cron 沒有跑：回頭看 `crontab -l`，以及 `systemctl status crond`（管理者）。
 
+- [ ] **跑一次 `status.sh`。**（deploy）這是之後每週要做的檢查（[README 的「每週看一次」](README.md#每週看一次statussh)）；現在跑，確認一切就緒，也看一次平常的樣子。
+  - 指令：`/opt/buygo/deploy/status.sh`。
+  - 確認：最後一行是 `all ok`，結束狀態是 0（`echo $?`）。有 `ATTENTION` 的那一行就是要處理的項目；`last backup` 的 ATTENTION 表示上面兩步的備份還沒有成功，`Cloudflare addresses` 的表示第 8 節手動跑的那一次還沒有紀錄。
+    沒有東西會通知你出問題：把「每週一次跑 `status.sh`」放進你的行事曆。
+
 - [ ] **還原演練。** 這一節不做，在第 10 節做。
 
 ---

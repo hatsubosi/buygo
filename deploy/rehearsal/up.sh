@@ -226,3 +226,15 @@ case "$line" in
   unchanged* | skipped*) ;;
   *) exit 1 ;;
 esac
+
+# The checklist's first backup (section 9), then its confirmation of the whole
+# host: status.sh says "all ok". Without that backup it would say ATTENTION
+# about the backup, as it does on a real host's first day (README.md,
+# 備份與還原). The host cannot reach its own public name, so the site check
+# goes to Caddy on this machine; and Caddy's own authority signs certificates
+# that last 12 hours, so no number of days is asked of them.
+as_deploy bash -c '/opt/buygo/deploy/backup.sh >>/opt/buygo/deploy/backup.log 2>&1'
+status=0
+report="$(as_deploy env BUYGO_STATUS_CONNECT_TO=127.0.0.1:8443 BUYGO_STATUS_MIN_CERT_DAYS=0 /opt/buygo/deploy/status.sh)" || status=$?
+echo "$report"
+[ "$status" = 0 ] && [ "$(printf '%s\n' "$report" | tail -n 1)" = "all ok" ] || exit 1

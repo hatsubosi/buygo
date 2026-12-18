@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared by deploy.sh, backup.sh, restore.sh and restore-images.sh (sourced, in this folder).
+# Shared by deploy.sh, backup.sh, restore.sh, restore-images.sh and status.sh (sourced, in this folder).
 # Settings come from .env here, one NAME=value per line, taken literally: no
 # quotes, no expansion.
 
@@ -56,14 +56,11 @@ is_backup() {
   list="$(in_db 'pg_restore --list' <"$1")" && [[ "$list" == *"TABLE DATA public users "* ]]
 }
 
-# backup_epoch <name>: the time in a dump's name (buygo-YYYYMMDDTHHMMSSZ.dump)
-# as seconds since 1970 UTC. Fails for any other name and for a date that does
-# not exist. Plain arithmetic, because date(1) differs between GNU and BSD.
-backup_epoch() {
-  local re='^buygo-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.dump$'
-  [[ "$1" =~ $re ]] || return 1
-  local y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) d=$((10#${BASH_REMATCH[3]}))
-  local hh=$((10#${BASH_REMATCH[4]})) mm=$((10#${BASH_REMATCH[5]})) ss=$((10#${BASH_REMATCH[6]}))
+# utc_epoch <year> <month> <day> <hour> <minute> <second>: the time as seconds
+# since 1970 UTC. Fails for a date that does not exist or is before 1970. Plain
+# arithmetic, because date(1) differs between GNU and BSD.
+utc_epoch() {
+  local y=$((10#$1)) m=$((10#$2)) d=$((10#$3)) hh=$((10#$4)) mm=$((10#$5)) ss=$((10#$6))
   local last=31
   case "$m" in
     4 | 6 | 9 | 11) last=30 ;;
@@ -79,6 +76,25 @@ backup_epoch() {
   local doy=$(((153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1))
   local days=$((era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468))
   echo $((days * 86400 + hh * 3600 + mm * 60 + ss))
+}
+
+# backup_epoch <name>: the time in a dump's name (buygo-YYYYMMDDTHHMMSSZ.dump)
+# as seconds since 1970 UTC. Fails for any other name and for a date that does
+# not exist.
+backup_epoch() {
+  local re='^buygo-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z\.dump$'
+  [[ "$1" =~ $re ]] || return 1
+  utc_epoch "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \
+    "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
+}
+
+# iso_epoch <time>: the time of a log line (YYYY-MM-DDTHH:MM:SSZ, what log
+# prints) as seconds since 1970 UTC. Fails for anything else.
+iso_epoch() {
+  local re='^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$'
+  [[ "$1" =~ $re ]] || return 1
+  utc_epoch "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \
+    "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
 }
 
 # expired_backups <now>: reads object names, one per line, and prints the
@@ -147,3 +163,157 @@ copy_images() (
   podman run --rm --quiet --pod buygo "${sides[@]}" docker.io/rclone/rclone:1.76.1 \
     copy --ignore-existing --metadata --log-level ERROR "${paths[@]}"
 )
+
+# What status.sh judges. Each of these reads a log file (or is given a number)
+# and prints lines that start with OK, ATTENTION or INFO; status.sh counts the
+# ATTENTION ones. They take the time as an argument, so test-status.sh can fix
+# it.
+say_ok() { printf 'OK         %s\n' "$*"; }
+say_attention() { printf 'ATTENTION  %s\n' "$*"; }
+say_info() { printf 'INFO       %s\n' "$*"; }
+
+# age_text <seconds>: "5 h", and "3 d" from two days on.
+age_text() {
+  if (($1 >= 172800)); then echo "$(($1 / 86400)) d"; else echo "$(($1 / 3600)) h"; fi
+}
+
+# judge_deployed <deployed.log>: the version of the last "ok" line; attention
+# when there is none, or when the last attempt after it failed.
+judge_deployed() {
+  local ok last
+  ok="$(awk '$3 == "ok" { last = $2 " " $1 } END { print last }' "$1" 2>/dev/null || true)"
+  last="$(awk '$3 == "ok" || $3 ~ /^failed/ { last = $0 } END { print last }' "$1" 2>/dev/null || true)"
+  if [ -z "$ok" ]; then
+    say_attention "deployed version: no successful deployment in deployed.log"
+  elif [[ "$last" == *" failed"* ]]; then
+    say_attention "deployed version: ${ok% *}, but the last attempt failed: ${last%% *} ${last#* }"
+  else
+    say_ok "deployed version: ${ok% *} (deployed ${ok#* })"
+  fi
+}
+
+# judge_backup <backup.log> <now>: the last "backup ok" line (attention when
+# there is none or it is more than 36 hours old) and the FAILED lines of the
+# last 14 days, which cover "backup FAILED" and "clean-up of old backups
+# FAILED" (attention when there is one).
+judge_backup() {
+  local last name when age failed=0 latest="" line ts rest
+  last="$(awk '$2 == "backup" && $3 == "ok:" { last = $1 " " $4 } END { print last }' "$1" 2>/dev/null || true)"
+  when=""
+  if [ -n "$last" ]; then when="$(iso_epoch "${last%% *}")" || when=""; fi
+  if [ -z "$when" ]; then
+    say_attention "last backup: none in backup.log"
+  else
+    name="${last#* }"
+    age=$(($2 - when))
+    if ((age > 36 * 3600)); then
+      say_attention "last backup: $name, $(age_text "$age") ago (more than 36 h)"
+    else
+      say_ok "last backup: $name, $(age_text "$age") ago"
+    fi
+  fi
+  if [ -r "$1" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      ts="${line%% *}"
+      rest="${line#* }"
+      case "$rest" in
+        "backup FAILED"* | "clean-up of old backups FAILED"*) ;;
+        *) continue ;;
+      esac
+      when="$(iso_epoch "$ts")" || continue
+      if (($2 - when <= 14 * 86400)); then
+        failed=$((failed + 1))
+        latest="$ts"
+      fi
+    done <"$1"
+  fi
+  if ((failed > 0)); then
+    say_attention "backup failures in the last 14 days: $failed (latest $latest)"
+  else
+    say_ok "backup failures in the last 14 days: 0"
+  fi
+}
+
+# judge_cloudflare <cloudflare-ips.log> <now>: the weekly job's last line.
+# Attention when it failed or was refused, when there is no line, or when it is
+# older than 9 days. "skipped" means the firewall is not in cloudflare mode
+# (the job looks at the firewall as root, which this script cannot), so then
+# the age is not judged.
+judge_cloudflare() {
+  local line ts word when age
+  line="$(tail -n 1 "$1" 2>/dev/null || true)"
+  if [ -z "$line" ]; then
+    say_attention "Cloudflare addresses: no run in cloudflare-ips.log"
+    return 0
+  fi
+  ts="${line%% *}"
+  word="${line#* }"
+  word="${word%%[:( ]*}"
+  when="$(iso_epoch "$ts")" || {
+    say_attention "Cloudflare addresses: last line unreadable: $line"
+    return 0
+  }
+  age=$(($2 - when))
+  case "$word" in
+    failed | refused) say_attention "Cloudflare addresses: $(age_text "$age") ago: ${line#* }" ;;
+    skipped) say_ok "Cloudflare addresses: $(age_text "$age") ago: ${line#* }" ;;
+    *)
+      if ((age > 9 * 86400)); then
+        say_attention "Cloudflare addresses: last run $(age_text "$age") ago (more than 9 d): ${line#* }"
+      else
+        say_ok "Cloudflare addresses: $(age_text "$age") ago: ${line#* }"
+      fi
+      ;;
+  esac
+}
+
+# judge_container <name> <podman's status text, empty when there is none>.
+judge_container() {
+  case "$2" in
+    "") say_attention "container $1: not found" ;;
+    *"(unhealthy)"* | *"(starting)"*) say_attention "container $1: $2" ;;
+    Up*) say_ok "container $1: $2" ;;
+    *) say_attention "container $1: $2" ;;
+  esac
+}
+
+# judge_unit <unit> <ActiveState> <NRestarts>: a unit that is not active, or
+# that systemd restarted since it was started, is attention.
+judge_unit() {
+  if [ "$2" != active ]; then
+    say_attention "unit $1: ${2:-unknown}"
+  elif [[ "$3" =~ ^[0-9]+$ ]] && (($3 == 0)); then
+    say_ok "unit $1: active, 0 restarts"
+  else
+    say_attention "unit $1: active, ${3:-unknown} restart(s) since it was started"
+  fi
+}
+
+# judge_disk <what> <percent used>: attention at 80 or more.
+judge_disk() {
+  if [[ "$2" =~ ^[0-9]+$ ]] && (($2 < 80)); then
+    say_ok "disk $1: $2% used"
+  else
+    say_attention "disk $1: ${2:-unknown}% used (80 or more, or unreadable)"
+  fi
+}
+
+# judge_site <origin> <http status>: the health URL must answer 200.
+judge_site() {
+  if [ "$2" = 200 ]; then
+    say_ok "site: $1/api/health answers 200"
+  else
+    say_attention "site: $1/api/health answers ${2:-nothing} (expected 200)"
+  fi
+}
+
+# judge_certificate <days left> [<fewest days, 14 when not given>]: attention
+# under that, or when unreadable.
+judge_certificate() {
+  local min="${2:-14}"
+  if [[ "$1" =~ ^-?[0-9]+$ ]] && (($1 >= min)); then
+    say_ok "certificate: $1 days left"
+  else
+    say_attention "certificate: ${1:-unreadable} days left (under $min, or unreadable)"
+  fi
+}

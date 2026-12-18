@@ -129,7 +129,13 @@ check "a name with a line break" "unexpected member: - deploy/a\\\\nb" \
   "$(verdict "$(variant newline 'echo x >"a
 b"')")"
 check "a missing script" "missing: deploy/restore.sh" "$(verdict "$(variant missing 'rm restore.sh')")"
+check "a missing status.sh" "missing: deploy/status.sh" "$(verdict "$(variant nostatus 'rm status.sh')")"
 check "no pod" "missing: deploy/quadlet/buygo.pod" "$(verdict "$(variant nopod 'rm quadlet/buygo.pod')")"
+# proxy.Dockerfile puts into the image exactly the files FILES expects: one
+# missing there would make every deployment fail at "missing: deploy/<file>".
+copied="$(sed -n 's#^COPY --from=deploy \(.*\) /buygo/deploy/$#\1#p' "$here/proxy.Dockerfile" | tr ' ' '\n' | sort | tr '\n' ' ')"
+expected="$(printf '%s\n' "${FILES[@]}" | sort | tr '\n' ' ')"
+check "proxy.Dockerfile copies the files FILES lists" "$expected" "$copied"
 mkdir -p "$work/o/other"
 file="$(new_archive)"
 tar -cf "$file" -C "$work/o" other
