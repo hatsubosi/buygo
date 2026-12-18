@@ -249,7 +249,7 @@ web/src/
 | `/g/:id/order/pay` | 回報付款 | `AddMyPayment`、`UpdateMyPayment`、`DeleteMyPayment` |
 | `/e/:id` | 活動頁與報名（可報名與修改；不能再改時唯讀；報到 QR 是對話框） | `GetEvent`、`GetMyEventRegistration`、`SaveMyRegistration`、`CancelRegistration` |
 | `/e/:id/pay` | 回報付款（活動；版面同團購的回報付款） | `AddMyRegistrationPayment`、`UpdateMyRegistrationPayment`、`DeleteMyRegistrationPayment` |
-| `/invite/:token` | 接受管理員邀請：只問「接受這個管理員邀請？」，不顯示名稱；接受後導到那個團購或活動的設定頁 | `AcceptManagerInvite` |
+| `/invite/:token` | 接受管理員邀請（要登入）：先查邀請，標題「接受管理員邀請？」，下面寫「<邀請人> 邀請你成為「<團購或活動的名稱>」的管理員」與接受後能做什麼；失效的邀請（不存在、已撤銷、過期、用過）顯示失效說明、沒有「接受」鈕；按「接受」才用掉邀請，成功後導到那個團購或活動的設定頁 | `GetManagerInvite`、`AcceptManagerInvite` |
 | `/checkin/:code` | 掃報到 QR 後的頁面（經營者用） | `GetRegistrationByCheckinCode`、`SetAttendance`、`AddRegistrationPayment` |
 
 團購頁的規則：
