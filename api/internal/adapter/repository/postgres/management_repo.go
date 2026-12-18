@@ -36,9 +36,12 @@ SELECT EXISTS (SELECT 1 FROM group_buys WHERE creator_id = @id)
 	return found, err
 }
 
-// AcceptManagerInvite is A-1c. The group buy or event row is locked FOR
-// SHARE before the invite row (the lock order of algorithms.md: those rows
-// first), so a delete and an accept cannot wait on each other.
+// AcceptManagerInvite is A-1c. It locks in the order of algorithms.md: the
+// group buy or event row FOR SHARE, the acceptor's users row, then the
+// invite row. A delete of the group buy or event, a demotion (which holds
+// the users rows when it revokes) and a deletion of the acceptor therefore
+// wait for the accept or make it wait, and never each hold what the other
+// needs.
 func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHash []byte, userID string, now time.Time) (*user.ManagerInviteTarget, error) {
 	var target *user.ManagerInviteTarget
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -70,6 +73,9 @@ func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHas
 		if len(locked) == 0 {
 			return domainerr.ErrNotFound
 		}
+		if err := lockLiveUser(tx, userID); err != nil {
+			return err
+		}
 		var rows []struct {
 			ID        string
 			ExpiresAt time.Time
@@ -95,16 +101,13 @@ func (r *ManagementRepository) AcceptManagerInvite(ctx context.Context, tokenHas
 		if already {
 			return nil
 		}
-		if err := lockLiveUser(tx, userID); err != nil {
-			return err
-		}
 		if err := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, ownerID, userID).Error; err != nil {
 			return err
 		}
 		return tx.Exec(`UPDATE manager_invites SET used_at = ?, used_by = ? WHERE id = ?`, now, userID, inv.ID).Error
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return target, nil
 }

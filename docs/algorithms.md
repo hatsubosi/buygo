@@ -21,7 +21,8 @@
 4. `orders` 或 `registrations`
 5. `order_items`
 6. `payments`
-7. `users`（刪除自己時排在最後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`）
+7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`）
+8. `manager_invites`（A-1c：建立、接受、撤銷邀請，`RemoveManager`，降級的 `SetRole`，刪除自己；其中要碰 `users` 列的建立、接受、降級與刪除自己，都先拿 `users` 列才碰邀請列）
 
 不需要某一層就跳過，但不可以倒著拿。
 
@@ -128,6 +129,7 @@ effective_status(gb, now):
 CreateManagerInvite：明文 = NewSecret()（A-13），只存雜湊；expires_at 預設 7 天後、最長 30 天；明文只回傳這一次
 AcceptManagerInvite(明文)：
    交易開始
+   鎖邀請所屬的團購或活動列（FOR SHARE），再鎖呼叫者的 users 列（lockLiveUser）；已刪除 → NotFound
    invite = SELECT ... WHERE token_hash = ? FOR UPDATE；找不到 → NotFound
    已撤銷、已過期、used_at 非空 → 拒絕（FailedPrecondition，INVITE_UNUSABLE）
    呼叫者已經是這個團購或活動的創建者或管理員 → 不做事、不消耗邀請，直接回傳它的 ID
@@ -138,8 +140,8 @@ AcceptManagerInvite(明文)：
 一個連結只能讓一個人成為管理員。要邀兩個人就產生兩個連結。
 
 做邀請的人不再經營這個團購或活動時（GB-24），他為它做的、還沒用也還沒撤銷的邀請在同一筆交易裡設 `revoked_at = now`：`RemoveManager`（創建者或系統管理員移除他，或他自己退出）與刪除自己（A-13c，所有的邀請）。之後它和任何已撤銷的邀請一樣：預覽 `NotFound`，接受 `INVITE_UNUSABLE`，清單不列。轉移（GB-11）不撤銷，原創建者留下當管理員；停權也不撤銷。
-系統管理員的角色被改成別的時（`UpdateUserRole`，AU-09 的檢查照舊先過），`SetRole` 在同一筆交易裡，把他做的、`used_at` 與 `revoked_at` 都是空的邀請設 `revoked_at = now`，但不動他創建或管理的那個團購或活動的邀請（GB-09 只讓創建者與系統管理員做邀請，所以這個例外實際上只有創建者那一類；管理員那一類是防萬一）。升級、非系統管理員之間換角色、沒有真的降級都不撤銷。
-鎖：`change` 先依 ID 由小到大鎖操作者與對象的 `users` 列（`FOR UPDATE`，這是原本就有的），撤銷的 `UPDATE` 再拿到邀請列；`AcceptManagerInvite` 照 A-1c 的順序先鎖團購或活動列（`FOR SHARE`）再鎖邀請列（`FOR UPDATE`）：它先到，邀請就已經被用掉，撤銷的 `UPDATE` 看見 `used_at` 不是空而略過；撤銷先到，接受等到之後重讀，看見 `revoked_at` 就回 `INVITE_UNUSABLE`。和 DeleteMe 一樣是先拿 `users` 列再碰邀請列；對象本人同時接受自己的邀請時兩邊互等，PostgreSQL 偵測到死結就把其中一筆轉成 `Aborted`（A-17），可以重試。
+系統管理員的角色被改成別的時（`UpdateUserRole`，AU-09 的檢查照舊先過），`SetRole` 在同一筆交易裡，把他做的、`used_at` 與 `revoked_at` 都是空的邀請設 `revoked_at = now`，但不動他創建或管理的那個團購或活動的邀請（GB-09 讓創建者與系統管理員做邀請：系統管理員同時是某個團購或活動的管理員時，可以用系統管理員的身分為它做邀請，降級之後他仍在經營它，這些邀請和創建者的一樣留著）。升級、非系統管理員之間換角色、沒有真的降級都不撤銷。
+鎖：`change` 先依 ID 由小到大鎖操作者與對象的 `users` 列（`FOR UPDATE`，這是原本就有的），撤銷的 `UPDATE` 再拿到邀請列；`AcceptManagerInvite` 照 A-1c 的順序先鎖團購或活動列（`FOR SHARE`），再鎖接受者的 `users` 列（`lockLiveUser`），最後鎖邀請列（`FOR UPDATE`）。兩邊都是先 `users` 列再邀請列（「共通：鎖的順序」第 7、8 層），所以只會一邊等另一邊，不會死結：接受的人是操作者或對象時在 `users` 列上等，其他人在邀請列上等。接受先到，邀請就已經被用掉，撤銷的 `UPDATE` 看見 `used_at` 不是空而略過；撤銷先到，接受等到之後重讀，看見 `revoked_at` 就回 `INVITE_UNUSABLE`。這些交易（`change`、接受、建立邀請、`RemoveManager`）萬一仍收到資料庫的死結或序列化失敗，和其他寫入一樣轉成 `Aborted`（A-17），可以重試。
 `CreateManagerInvite` 寫入邀請前先對做邀請的人的 `users` 列呼叫 `lockLiveUser`（A-13c），所以刪除自己的交易之後不會冒出沒被撤銷的新邀請；鎖完之後，再讀一次做邀請的人現在是不是系統管理員或這個團購、活動的創建者，都不是就回 `PermissionDenied`，所以降級提交之後，帶著舊角色的請求也不會留下沒被撤銷的新邀請。
 
 ### A-1d 常用管理員（FM-01 到 FM-04）
@@ -780,7 +782,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
   AU-16、AU-17 的任何一項 → `FailedPrecondition` 帶 `DELETION_BLOCKED`。讀到沒鎖住的訂單、報名、團購或活動（鎖的途中才出現）→ `Aborted` 帶 `CONFLICT`。
 - 已付清看 A-6 的差額：差額大於 0 就擋；只回報、還沒確認的不算付清。活動以 `end_time` 判斷，等於現在就算結束。
 - 已封存的團購與活動一律不擋：主辦人已經結案，否則主辦人不處理時，這個人永遠刪不掉。
-- 刪除管理員身分的同時，撤銷他做的、還沒用也還沒撤銷的邀請（GB-24，所有團購與活動）。這個 `UPDATE` 排在刪除 `group_buy_managers` 之前，只動邀請列，不鎖別的團購或活動；接受邀請的交易先鎖團購、再鎖邀請，等這個 `UPDATE` 時重新判斷「還沒用」，所以被接受的邀請不會被撤銷成兩種狀態。
+- 刪除管理員身分的同時，撤銷他做的、還沒用也還沒撤銷的邀請（GB-24，所有團購與活動）。這個 `UPDATE` 排在刪除 `group_buy_managers` 之前，只動邀請列，不鎖別的團購或活動；接受邀請的交易先鎖團購、再鎖接受者的 `users` 列、最後鎖邀請（「共通：鎖的順序」）：別人接受他的邀請時在邀請列上等這個 `UPDATE`，之後重新判斷「還沒用」，所以被接受的邀請不會被撤銷成兩種狀態；他自己接受時在 `users` 列上等，刪除提交後回 `NotFound`。
 - 付款的 `account_last5` 與 `reject_reason`（PY-07，經營者退回時寫給本人的理由）在同一句 `UPDATE` 清掉，列與鎖和清後五碼的一樣（他的訂單與報名已鎖），不加鎖。退回的付款、金額與 `order_adjustments.label`（AJ-05）不動：刪除只在訂單都結清後才做，理由已經沒有用處，而調整說明解釋的金額還留在經營者的帳上。營運者重做（AU-20）走同一個 `Delete`，所以一樣清。
 - 聯絡方式欄位不能是空的，所以平台寫 `other`、帳號寫「已刪除」。名稱寫「已刪除的使用者」。報到碼留著，它不含個資。
 - `GetMyDeletionBlockers` 用同一個判斷，從一個快照讀，不上鎖。
@@ -824,7 +826,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 ```
 
 **AdjustRegistration（管理員代為修改）**：同上，但不檢查活動是否開放中與「允許報名者修改」；不檢查注意事項的同意；
-替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；對方必須沒被停權（RG-18）：新建的那一刻（插入報名列、外鍵對使用者列拿到 `FOR KEY SHARE` 之後）讀到對方的 `suspended_at` 不是空 → `FailedPrecondition`、整筆回滾，不寫報名也不占名額；對方已經有報名時照樣能改；已刪除的人在同一處回 `NotFound`（和 AdjustOrder 同樣，停權不鎖使用者列，與停權同時發生的建立，結果是建立在停權之前或被拒絕）；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
+替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；對方必須沒被停權（RG-18）：新建的那一刻（插入報名列、外鍵對使用者列拿到 `FOR KEY SHARE` 之後）讀到對方的 `suspended_at` 不是空 → `FailedPrecondition`、整筆回滾，不寫報名也不占名額；對方已經有報名時照樣能改；已刪除的人在同一處回 `NotFound`（和 AdjustOrder 同樣：停權經 `change` 對使用者列拿 `FOR UPDATE`，和插入報名時外鍵拿的 `FOR KEY SHARE` 互斥，所以與停權同時發生的建立，結果是建立在停權之前或被拒絕）；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
 
 **RemoveRegistration**：由 registration_id 查到活動並檢查權限（AZ-01）→ 鎖住它碰到的項目列 → 鎖報名列 →
 已確認的付款合計不是 0 → 拒絕（`HAS_CONFIRMED_PAYMENT`；要先用 `AddRegistrationPayment` 代記一筆負數的退款，讓合計歸零）→

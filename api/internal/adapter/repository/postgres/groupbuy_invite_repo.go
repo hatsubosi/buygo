@@ -27,7 +27,7 @@ func (r *GroupBuyRepository) CreateInvite(ctx context.Context, in groupbuy.NewMa
 		return insertInvite(tx, groupBuyKind, in.ID, in.GroupBuyID, in.TokenHash, in.CreatedBy, in.ExpiresAt, in.CreatedAt)
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return &groupbuy.ManagerInvite{ID: in.ID, ExpiresAt: in.ExpiresAt, CreatedAt: in.CreatedAt}, nil
 }
@@ -47,7 +47,7 @@ func (r *GroupBuyRepository) RevokeInvite(ctx context.Context, inviteID string, 
 
 // RemoveManager removes one manager of the group buy.
 func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, userID string, now time.Time, check func(current *groupbuy.GroupBuy) error) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockGroupBuy(tx, groupBuyID)
 		if err != nil {
 			return err
@@ -57,6 +57,7 @@ func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, user
 		}
 		return deleteManager(tx, groupBuyKind, groupBuyID, userID, now)
 	})
+	return txError(err)
 }
 
 // AddManagersFromFavorites is A-1d. The favourite rows are read FOR SHARE so

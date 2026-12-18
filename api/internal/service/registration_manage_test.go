@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -589,4 +590,36 @@ func TestRule_RG18_NoNewRegistrationForSuspendedPerson(t *testing.T) {
 	in.Contact = &lineContact
 	_, err = e.events.AdjustRegistration(e.orgCtx, in)
 	assert.ErrorIs(t, err, service.ErrNotFound)
+}
+
+// RG-18 rests on the suspension locking the user row: a new registration
+// whose insert waits for that lock reads the suspension once it commits.
+// A third transaction holds the person's session, which the suspension
+// deletes after locking the row, so both are under way at once.
+func TestRule_RG18_SuspensionWhileRegistrationWaits(t *testing.T) {
+	e := newRegEnv(t, nil)
+	u := fixtures.User(t, e.db, "rg18-race", user.RoleUser)
+	session := uuid.NewString()
+	require.NoError(t, e.db.Exec(`INSERT INTO sessions (id, token_hash, user_id, created_at, last_seen_at, expires_at) VALUES (?, 'rg18', ?, now(), now(), now())`, session, u.ID).Error)
+	regs := e.registrationCount(t, e.evID)
+
+	t0 := e.db.Begin()
+	t.Cleanup(func() { t0.Rollback() })
+	require.NoError(t, t0.Exec(`SELECT id FROM sessions WHERE id = ? FOR UPDATE`, session).Error)
+	suspended := inBackground(func() error { _, err := e.users.SetUserSuspended(e.adminCtx, u.ID, true); return err })
+	lockWaits(t, e.db, 1) // holds the user row, waits on t0 for the session
+	created := inBackground(func() error {
+		in := e.adjust(u.ID, seat(e.items[0], 1))
+		in.Contact = &lineContact
+		_, err := e.events.AdjustRegistration(e.orgCtx, in)
+		return err
+	})
+	lockWaits(t, e.db, 2) // the insert's foreign key waits for the user row
+	require.NoError(t, t0.Commit().Error)
+
+	require.NoError(t, <-suspended)
+	err := <-created
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Contains(t, err.Error(), "已被停權")
+	assert.Equal(t, regs, e.registrationCount(t, e.evID), "no registration written")
 }

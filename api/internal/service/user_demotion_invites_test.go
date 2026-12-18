@@ -2,9 +2,11 @@ package service_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -127,4 +129,89 @@ func TestRule_GB24_DemotedSysadminMakesNoNewInvite(t *testing.T) {
 	var n int
 	require.NoError(t, e.db.Raw(`SELECT count(*) FROM manager_invites WHERE created_by = ?`, sa.ID).Scan(&n).Error)
 	assert.Zero(t, n)
+}
+
+// lockWaits waits until n sessions of the test database wait on a lock.
+func lockWaits(t *testing.T, db *gorm.DB, n int) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		var c int
+		require.NoError(t, db.Raw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&c).Error)
+		return c >= n
+	}, 5*time.Second, 5*time.Millisecond, "fewer than %d calls waited", n)
+}
+
+// inBackground runs call in a goroutine; the channel gets what it returned.
+func inBackground(call func() error) <-chan error {
+	done := make(chan error, 1)
+	go func() { done <- call() }()
+	return done
+}
+
+// A demotion and an accept of one of the demoted sysadmin's invites, by the
+// actor or by the person demoted, at the same time: both take the user row
+// before the invite row, so one waits for the other and the result is one
+// of the two legal orders, never a deadlock. A third transaction holds what
+// the first one needs after the user rows, so both are under way at once.
+func TestRule_GB24_DemotionVersusAcceptingAnInvite(t *testing.T) {
+	e := newEvEnv(t)
+	for _, who := range []string{"actor", "target"} {
+		setup := func(t *testing.T, name string) (actor, target, acceptor *user.User, gb, hold, inv, tok string) {
+			actor = fixtures.User(t, e.db, name+"-actor", user.RoleSysAdmin)
+			target = fixtures.User(t, e.db, name+"-target", user.RoleSysAdmin)
+			acceptor = actor
+			if who == "target" {
+				acceptor = target
+			}
+			gb = e.create(t, nil)
+			first, _, err := e.svc.CreateManagerInvite(fixtures.AuthContext(target), gb, nil)
+			require.NoError(t, err)
+			second, tok, err := e.svc.CreateManagerInvite(fixtures.AuthContext(target), gb, nil)
+			require.NoError(t, err)
+			return actor, target, acceptor, gb, first.ID, second.ID, tok
+		}
+		demote := func(actor, target *user.User) func() error {
+			return func() error {
+				_, err := e.users.UpdateUserRole(fixtures.AuthContext(actor), target.ID, user.RoleUser)
+				return err
+			}
+		}
+
+		t.Run("demotion first, accept by the "+who, func(t *testing.T) {
+			actor, target, acceptor, gb, hold, inv, tok := setup(t, "dva-d-"+who)
+			t0 := e.db.Begin()
+			t.Cleanup(func() { t0.Rollback() })
+			require.NoError(t, t0.Exec(`SELECT id FROM manager_invites WHERE id = ? FOR UPDATE`, hold).Error)
+			demoted := inBackground(demote(actor, target))
+			lockWaits(t, e.db, 1) // holds both user rows, its revoke waits on t0
+			accepted := inBackground(func() error { _, err := e.accept(acceptor, tok); return err })
+			lockWaits(t, e.db, 2) // waits for the acceptor's user row
+			require.NoError(t, t0.Commit().Error)
+
+			require.NoError(t, <-demoted)
+			err := <-accepted
+			require.ErrorIs(t, err, service.ErrFailedPrecondition)
+			assert.Equal(t, "INVITE_UNUSABLE", reasonOf(err))
+			assert.NotNil(t, e.revokedAt(t, inv))
+			assert.Zero(t, e.managerRows(t, gb, acceptor.ID))
+		})
+
+		t.Run("accept first, by the "+who, func(t *testing.T) {
+			actor, target, acceptor, gb, _, inv, tok := setup(t, "dva-a-"+who)
+			t0 := e.db.Begin()
+			t.Cleanup(func() { t0.Rollback() })
+			require.NoError(t, t0.Exec(`INSERT INTO group_buy_managers (group_buy_id, user_id) VALUES (?, ?)`, gb, acceptor.ID).Error)
+			accepted := inBackground(func() error { _, err := e.accept(acceptor, tok); return err })
+			lockWaits(t, e.db, 1) // holds the acceptor's row and the invite, its insert waits on t0
+			demoted := inBackground(demote(actor, target))
+			lockWaits(t, e.db, 2) // waits for the acceptor's user row
+			require.NoError(t, t0.Rollback().Error)
+
+			require.NoError(t, <-accepted)
+			require.NoError(t, <-demoted)
+			assert.Nil(t, e.revokedAt(t, inv), "a used invite is not revoked")
+			assert.NotNil(t, e.row(t, inv).UsedAt)
+			assert.Equal(t, 1, e.managerRows(t, gb, acceptor.ID))
+		})
+	}
 }

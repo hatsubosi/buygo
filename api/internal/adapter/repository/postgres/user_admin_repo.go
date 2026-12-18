@@ -145,9 +145,9 @@ const revokeDemotedInvites = `UPDATE manager_invites mi SET revoked_at = @now
 
 // SetRole also revokes the invites of a demoted sysadmin (GB-24), in the
 // same transaction. change has locked both users rows; the invite rows are
-// then taken by the UPDATE, the order AcceptManagerInvite and DeleteMe
-// already meet them in, so an accept ends before the revoke (and the invite
-// is then used, untouched) or after it (and is refused).
+// then taken by the UPDATE, users before manager_invites as in
+// AcceptManagerInvite and DeleteMe, so an accept ends before the revoke (and
+// the invite is then used, untouched) or after it (and is refused).
 func (r *UserAdminRepository) SetRole(ctx context.Context, actorID, targetID string, role user.Role, now time.Time) (*user.AdminUser, error) {
 	return r.change(ctx, actorID, targetID, func(tx *gorm.DB) error {
 		var before string
@@ -217,7 +217,7 @@ func (r *UserAdminRepository) change(ctx context.Context, actorID, targetID stri
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return result, nil
 }

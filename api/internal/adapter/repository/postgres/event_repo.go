@@ -446,7 +446,7 @@ func (r *EventRepository) CreateInvite(ctx context.Context, in event.NewManagerI
 		return insertInvite(tx, eventKind, in.ID, in.EventID, in.TokenHash, in.CreatedBy, in.ExpiresAt, in.CreatedAt)
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return &user.ManagerInvite{ID: in.ID, ExpiresAt: in.ExpiresAt, CreatedAt: in.CreatedAt}, nil
 }
@@ -464,7 +464,7 @@ func (r *EventRepository) RevokeInvite(ctx context.Context, inviteID string, now
 }
 
 func (r *EventRepository) RemoveManager(ctx context.Context, eventID, userID string, now time.Time, check func(current *event.Event) error) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockEvent(tx, eventID)
 		if err != nil {
 			return err
@@ -474,6 +474,7 @@ func (r *EventRepository) RemoveManager(ctx context.Context, eventID, userID str
 		}
 		return deleteManager(tx, eventKind, eventID, userID, now)
 	})
+	return txError(err)
 }
 
 func (r *EventRepository) AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *event.Event) error) (*event.Event, error) {
