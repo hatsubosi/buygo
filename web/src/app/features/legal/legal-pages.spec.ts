@@ -39,6 +39,14 @@ describe('privacy and terms pages', () => {
     });
   }
 
+  it('隱私權政策: calls what an organizer adds or takes off an order 加減項, with its description', () => {
+    const text = render(PrivacyPageComponent, FORM).textContent ?? '';
+    expect(text).toContain(
+      '主辦人在訂單上加或減的金額（加減項），和他寫給你看的說明也會記在訂單上',
+    );
+    expect(text).not.toContain('調整過的金額');
+  });
+
   it('隱私權政策: says that a restore from a backup brings deleted data back, and what follows', () => {
     const text = render(PrivacyPageComponent, FORM).textContent ?? '';
     expect(text).toContain('萬一網站壞了要從備份還原，備份之後才清掉的資料會跟著回來');
