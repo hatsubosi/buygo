@@ -308,10 +308,12 @@ AWS_CLI_IMAGE=docker.io/amazon/aws-cli:2.44.2
 # `timeout` sends SIGTERM to `podman run`, which passes it to the container's
 # process 1; the aws-cli as process 1 has no handler for it and the kernel
 # drops it, so without --init the listing ran on until the aws-cli gave up by
-# itself (181 s measured for a 60 s bound). --init makes process 1 a small
-# program that passes SIGTERM on, and the container is removed (--rm). Exit status: 0, 64 when .env lacks the image bucket's settings,
-# 124 when it ran out of time, 125 when podman could not run the image (it is
-# never pulled here: the first backup does that), else the aws-cli's.
+# itself (up to 181 s measured for a 60 s bound). --init makes process 1 a
+# small program that passes SIGTERM on, and the container is removed (--rm).
+# Exit status: 0, 64 when .env lacks the image bucket's settings, 124 when it
+# ran out of time, 125 when podman could not run the image (it is never pulled
+# here: the first backup does that), else the aws-cli's: with an endpoint that
+# does not answer, the aws-cli may give up by itself before the bound (255).
 # The keys go in as -e NAME, so they are in no process list, and nothing the
 # aws-cli says is shown (it could name the bucket or the endpoint).
 list_images() (
