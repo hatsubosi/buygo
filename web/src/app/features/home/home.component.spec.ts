@@ -280,6 +280,21 @@ describe('HomeComponent', () => {
     for (const cover of covers) expect(cover.style.background).toBe('var(--cover-gradient)');
   });
 
+  it('does not repeat the featured group buy in the list', async () => {
+    const f = await setup({ featured: featured(new Date(+NOW + 2 * DAY)), list: [OPEN] });
+    const root = f.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="hero"]')).not.toBeNull();
+    expect(root.querySelectorAll('.cards .card')).toHaveLength(0);
+  });
+
+  it('lists the other group buys under the featured one, with the count in the heading', async () => {
+    const f = await setup({ featured: featured(new Date(+NOW + 2 * DAY)), list: [OPEN, OTHER] });
+    const root = f.nativeElement as HTMLElement;
+    const cards = Array.from(root.querySelectorAll('.cards .card'));
+    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/g/g2']);
+    expect(text(f, '.list__count')).toBe('其餘 1 個');
+  });
+
   it('does not repeat the featured event in the list', async () => {
     const f = await setup({
       featured: create(GetHomeFeaturedResponseSchema, { eventId: 'e1', title: '桌遊' }),
