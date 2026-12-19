@@ -5,33 +5,34 @@
   gap: 8px;
   box-sizing: border-box;
   height: 44px;
-  padding: 0 20px;
-  border: 0;
+  padding: 0 18px;
+  border: 1.5px solid var(--edge);
   border-radius: var(--radius-button);
-  background: transparent;
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 
 .ui-btn--primary {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
 }
 
 .ui-btn--primary:hover {
+  border-color: var(--accent-hover);
   background: var(--accent-hover);
   color: var(--on-accent);
-}
-
-.ui-btn--secondary {
-  border: 1px solid var(--line);
 }
 
 .ui-btn--secondary:hover,
@@ -43,11 +44,13 @@
   color: var(--text);
 }
 
-/* No side padding, so the text lines up with the edge of the content; clicks
-   still land on at least 44px. */
+/* No frame and no side padding, so the text lines up with the edge of the
+   content; clicks still land on at least 44px. */
 .ui-btn--text {
   position: relative;
   padding: 0;
+  border-color: transparent;
+  background: none;
   color: var(--accent);
 }
 
@@ -61,43 +64,65 @@
   transform: translateX(-50%);
 }
 
-.ui-btn--text[disabled],
-.ui-btn--text[aria-disabled='true'] {
-  padding: 0 12px;
-}
-
 .ui-btn--text:hover {
   color: var(--accent-hover);
 }
 
 .ui-btn--danger {
-  border: 1px solid var(--danger);
+  border-color: var(--danger);
   color: var(--danger);
 }
 
-.ui-btn--danger:hover {
+.ui-btn--danger:hover,
+.ui-btn--text-danger,
+.ui-btn--text-danger:hover {
   color: var(--danger);
 }
 
 .ui-btn--discord,
 .ui-btn--discord:hover {
+  border-color: var(--discord);
   background: var(--discord);
   color: var(--on-discord);
-  font-weight: 700;
 }
 
+/* LINE's green is too close to a light page to stand as an edge, so the frame is darker. */
 .ui-btn--line,
 .ui-btn--line:hover {
+  border-color: var(--line-brand-edge);
   background: var(--line-brand);
   color: var(--on-line-brand);
-  font-weight: 700;
 }
 
 .ui-btn--login {
   width: 100%;
-  height: 56px;
+  height: 52px;
   font-size: 16px;
-  font-weight: 700;
+}
+
+/* In a list row or a card: drawn 40px high, and the 2px above and below still take the click. */
+.ui-btn--small {
+  position: relative;
+  height: 40px;
+  padding: 0 14px;
+}
+
+.ui-btn--small::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+.ui-btn--text.ui-btn--small {
+  padding: 0;
+}
+
+.ui-btn--text.ui-btn--small::after {
+  inset: -2px auto -2px 50%;
+}
+
+.ui-btn--wide {
+  width: 100%;
 }
 
 .ui-btn:focus-visible {
@@ -105,16 +130,24 @@
   outline-offset: 2px;
 }
 
-/* Disabled and submitting look the same for every variant. */
+/* Disabled and submitting: the fill and the frame go quiet and the label stays readable.
+   A text button has neither, so only its colour changes. */
 .ui-btn[disabled],
 .ui-btn[aria-disabled='true'],
 .ui-btn[disabled]:hover,
 .ui-btn[aria-disabled='true']:hover {
-  border: 0;
-  background: var(--line);
-  color: var(--text-disabled);
-  font-weight: 700;
-  cursor: default;
+  border-color: var(--surface-sunken);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.ui-btn--text[disabled],
+.ui-btn--text[aria-disabled='true'],
+.ui-btn--text[disabled]:hover,
+.ui-btn--text[aria-disabled='true']:hover {
+  border-color: transparent;
+  background: none;
 }
 
 .ui-btn[aria-disabled='true'] {

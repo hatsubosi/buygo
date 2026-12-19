@@ -70,12 +70,13 @@ export class UiShowcase {
     { tone: 'closed', label: '已結束' },
   ];
 
-  protected readonly variants = ['primary', 'secondary', 'text', 'danger'] as const;
+  protected readonly variants = ['primary', 'secondary', 'text', 'danger', 'text-danger'] as const;
   protected readonly variantNames = {
     primary: '主要',
     secondary: '次要',
     text: '文字',
     danger: '危險',
+    'text-danger': '危險文字',
   };
   protected readonly statusGroups = STATUS_TONES;
   protected readonly groupTitles = GROUP_TITLES;

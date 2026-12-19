@@ -14,6 +14,8 @@ import { UiButton } from './button';
       儲存
     </button>
     <a uiButton="secondary" href="/x" [disabled]="off()">回首頁</a>
+    <button id="remove" uiButton="text-danger" size="small">移除</button>
+    <button id="wide" uiButton="secondary" wide>從常用管理員加入</button>
   `,
 })
 class Host {
@@ -37,6 +39,18 @@ describe('UiButton', () => {
     expect(button.classList).toContain('ui-btn--primary');
     expect(button.type).toBe('button');
     expect(button.disabled).toBe(false);
+  });
+
+  it('draws text-danger as a text button, and marks the small and the wide ones', () => {
+    const { fixture } = setup();
+    const remove = fixture.nativeElement.querySelector('#remove') as HTMLButtonElement;
+    const wide = fixture.nativeElement.querySelector('#wide') as HTMLButtonElement;
+    expect(remove.classList).toContain('ui-btn--text');
+    expect(remove.classList).toContain('ui-btn--text-danger');
+    expect(remove.classList).toContain('ui-btn--small');
+    expect(remove.classList).not.toContain('ui-btn--wide');
+    expect(wide.classList).toContain('ui-btn--wide');
+    expect(wide.classList).not.toContain('ui-btn--small');
   });
 
   it('is disabled while submitting, keeps its label and shows a spinner', () => {
