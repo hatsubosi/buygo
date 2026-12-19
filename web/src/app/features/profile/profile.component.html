@@ -101,6 +101,18 @@
       <button uiButton="primary" size="page" type="submit" [submitting]="saving()">儲存</button>
     </form>
 
+    <section class="card" aria-labelledby="look-title">
+      <h2 id="look-title">外觀</h2>
+      <ui-segmented
+        label="外觀"
+        [options]="looks"
+        [stretch]="true"
+        [value]="look()"
+        (valueChange)="chooseLook($event)"
+      />
+      <span class="muted small">選了就換，只記在這個裝置。</span>
+    </section>
+
     <nav class="card links" aria-label="個人頁連結">
       <a class="link-row" routerLink="/orders">
         <span class="strong">我的訂單</span><ui-icon name="chevron-right" />

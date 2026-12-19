@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ContactPlatform } from '../../core/api/gen/buygo/v1/common_pb';
 import { LoginProvider, MeSchema, UserRole, type Me } from '../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../core/auth/auth.service';
+import { THEME_KEY } from '../../core/layout/theme';
 import { LoginOptionsService } from '../../core/auth/login-options.service';
 import { AccountService } from '../../core/user/account.service';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
@@ -76,6 +77,32 @@ describe('ProfileComponent', () => {
     expect(writeText).toHaveBeenCalledWith('u_7f3k9q2m8x4c');
     expect(toast.show).toHaveBeenCalledWith('已複製');
     vi.unstubAllGlobals();
+  });
+
+  it('offers 外觀 with the kept choice pressed, and changes the page at once when another is picked', async () => {
+    localStorage.removeItem(THEME_KEY);
+    const { fixture, el } = await setup(me());
+    const look = el.querySelector('ui-segmented[aria-label="外觀"]');
+    const options = Array.from(look?.querySelectorAll('button') ?? []);
+    const pressed = () =>
+      options
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.textContent?.trim());
+    expect(options.map((b) => b.textContent?.trim())).toEqual(['跟隨系統', '淺色', '深色']);
+    expect(pressed()).toEqual(['跟隨系統']);
+    expect(el.textContent).toContain('選了就換，只記在這個裝置。');
+
+    options[2].click();
+    fixture.detectChanges();
+    expect(pressed()).toEqual(['深色']);
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(localStorage.getItem(THEME_KEY)).toBe('dark');
+
+    options[0].click();
+    fixture.detectChanges();
+    expect(pressed()).toEqual(['跟隨系統']);
+    expect(localStorage.getItem(THEME_KEY)).toBeNull();
+    delete document.documentElement.dataset['theme'];
   });
 
   it('offers 我經營的 and 存取權杖 only when manages_anything is true', async () => {

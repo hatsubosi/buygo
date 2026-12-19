@@ -20,6 +20,7 @@ import {
 } from '../../core/auth/login-providers';
 import { ContactPlatform } from '../../core/api/gen/buygo/v1/common_pb';
 import { LoginProvider, UserRole } from '../../core/api/gen/buygo/v1/user_pb';
+import { Theme, type ThemeChoice } from '../../core/layout/theme';
 import { AccountService } from '../../core/user/account.service';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
@@ -27,6 +28,7 @@ import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { formatDate } from '../../shared/utils/local-time';
 import { rpcErrorText } from '../../shared/utils/rpc-error';
@@ -44,6 +46,13 @@ const PLATFORM_OPTIONS: readonly { value: ContactPlatform; label: string }[] = [
   { value: ContactPlatform.DISCORD, label: 'Discord' },
   { value: ContactPlatform.PLURK, label: 'Plurk' },
   { value: ContactPlatform.OTHER, label: '其他' },
+];
+
+/** 外觀: which colour set this device shows (core/layout/theme.ts). */
+const LOOK_OPTIONS: readonly UiSegment<ThemeChoice>[] = [
+  { value: 'system', label: '跟隨系統' },
+  { value: 'light', label: '淺色' },
+  { value: 'dark', label: '深色' },
 ];
 
 const MAX_NAME = 50;
@@ -67,7 +76,16 @@ interface LoginMethodRow {
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, UiAlert, UiButton, UiField, UiInput, UiIcon],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    UiAlert,
+    UiButton,
+    UiField,
+    UiInput,
+    UiIcon,
+    UiSegmented,
+  ],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css',
 })
@@ -77,8 +95,11 @@ export class ProfileComponent {
   private readonly loginOptions = inject(LoginOptionsService);
   private readonly dialogs = inject(UiDialog);
   private readonly toast = inject(UiToastService);
+  private readonly theme = inject(Theme);
 
   protected readonly me = this.auth.user;
+  protected readonly looks = LOOK_OPTIONS;
+  protected readonly look = this.theme.choice;
   protected readonly errorMessage = takeAuthError();
   protected readonly platforms = PLATFORM_OPTIONS;
 
@@ -168,6 +189,11 @@ export class ProfileComponent {
   private handleMissing(): boolean {
     const { platform, handle } = this.form.getRawValue();
     return platform !== ContactPlatform.UNSPECIFIED && handle.trim() === '';
+  }
+
+  /** 外觀: changes the page at once; nothing to save. */
+  protected chooseLook(choice: ThemeChoice | undefined): void {
+    if (choice) this.theme.choose(choice);
   }
 
   protected async copyId(): Promise<void> {
