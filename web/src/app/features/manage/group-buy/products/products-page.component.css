@@ -34,7 +34,7 @@
   gap: 8px 16px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--info-bg);
+  background: var(--selected);
   font-size: 14px;
 }
 .agent p {
@@ -89,7 +89,7 @@
   font-weight: 400;
 }
 .sold-out {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 .source a {
   overflow-wrap: anywhere;

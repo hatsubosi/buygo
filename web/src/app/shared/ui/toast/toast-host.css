@@ -49,7 +49,7 @@ body.has-bottom-bar .ui-toast-host {
 .ui-toast--error {
   border-color: var(--danger);
   background: var(--danger-bg);
-  color: var(--danger-text);
+  color: var(--danger);
 }
 
 .ui-toast__close {

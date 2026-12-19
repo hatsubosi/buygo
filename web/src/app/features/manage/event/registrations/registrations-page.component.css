@@ -81,7 +81,7 @@
   background: var(--surface-sunken);
 }
 .banner--error {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 .table-wrap {
   overflow-x: auto;
@@ -119,7 +119,7 @@
 }
 .row-error {
   margin: 6px 0 0;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 .name {

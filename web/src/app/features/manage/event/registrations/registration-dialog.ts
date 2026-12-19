@@ -141,7 +141,7 @@ export interface RegistrationDialogData {
     }
     .field-error {
       margin: 0;
-      color: var(--danger-text);
+      color: var(--danger);
       font-size: 13px;
     }
     app-items-picker {

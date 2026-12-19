@@ -122,7 +122,7 @@
 
 .menu-row.logout,
 .menu-row.logout:hover {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 
 /* Phone bottom nav: fixed, items share the width equally, text only. */

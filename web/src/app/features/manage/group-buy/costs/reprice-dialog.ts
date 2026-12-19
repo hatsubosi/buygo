@@ -205,7 +205,7 @@ export interface RepriceDialogData {
       color: var(--warn);
     }
     .diff--info {
-      color: var(--info, var(--accent));
+      color: var(--accent-hover);
     }
   `,
 })

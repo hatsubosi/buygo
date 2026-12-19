@@ -16,6 +16,7 @@ import { provideTransport } from './core/providers/transport.provider';
 import { AuthService } from './core/auth/auth.service';
 import { PageArrival } from './core/layout/page-arrival';
 import { PageTitle } from './core/layout/page-title';
+import { Theme } from './core/layout/theme';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -27,6 +28,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({ canceledNavigationResolution: 'computed' }),
     ),
     { provide: TitleStrategy, useExisting: PageTitle },
+    provideAppInitializer(() => inject(Theme).start()),
     provideAppInitializer(() => inject(PageArrival).start()),
     provideTransport(),
     // Not awaited: the shell shows its frame while GetMe runs; guards wait for it.

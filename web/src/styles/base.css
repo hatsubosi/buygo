@@ -1,6 +1,5 @@
 /* Page-wide base for the new design. Element defaults only; components style themselves. */
 html {
-  color-scheme: dark;
   /* What gets the focus stops clear of the fixed bar (UiBottomBar) or the bottom navigation. */
   scroll-padding-bottom: calc(
     max(var(--bottom-bar-height, 0px), var(--bottom-nav-space, 0px)) + 12px
@@ -44,10 +43,10 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* White when empty; the dark scheme draws them grey, as if disabled. */
+/* Native checkboxes and radios are ticked in the action colour in both colour sets. */
 input[type='checkbox'],
 input[type='radio'] {
-  color-scheme: light;
+  accent-color: var(--accent);
 }
 
 /* A page's heading gets the focus when the page opens (PageArrival); it is not a control. */
@@ -112,8 +111,8 @@ select,
 textarea {
   width: 100%;
   padding: 0.75rem;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--text);
   font-family: inherit;

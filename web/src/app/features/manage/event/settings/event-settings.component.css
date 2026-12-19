@@ -121,7 +121,7 @@ h1 {
 }
 .error,
 .save__error {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 .stack {
   display: flex;
@@ -139,7 +139,7 @@ h1 {
 .cell-error {
   display: block;
   margin-top: 4px;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 12px;
 }
 .items {

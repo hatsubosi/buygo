@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  * Color pairs from frontend.md「狀態的顏色」(background / text):
  * neutral = line / text-muted, selected = selected / accent-hover,
  * warn = warn-bg / warn, sunken = surface-sunken / text-muted,
- * danger = danger-bg / #fca5a5, info = info-bg / info.
+ * danger = danger-bg / danger, info = selected / accent-hover.
  */
 export type UiTagTone = 'neutral' | 'selected' | 'warn' | 'sunken' | 'danger' | 'info';
 
@@ -60,11 +60,11 @@ export const STATUS_TONES = {
     }
     :host(.tone-danger) {
       background: var(--danger-bg);
-      color: var(--danger-text);
+      color: var(--danger);
     }
     :host(.tone-info) {
-      background: var(--info-bg);
-      color: var(--info);
+      background: var(--selected);
+      color: var(--accent-hover);
     }
   `,
 })

@@ -277,7 +277,7 @@
 }
 .error {
   margin: 0;
-  color: var(--danger-text);
+  color: var(--danger);
 }
 .item.is-off .item__name {
   color: var(--text-muted);

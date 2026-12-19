@@ -72,11 +72,11 @@
 
 .ui-btn--danger {
   border: 1px solid var(--danger);
-  color: var(--danger-text);
+  color: var(--danger);
 }
 
 .ui-btn--danger:hover {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 
 .ui-btn--discord,

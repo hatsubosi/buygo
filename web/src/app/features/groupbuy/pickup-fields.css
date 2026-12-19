@@ -111,6 +111,6 @@ p.note {
 
 .error {
   padding: 0 4px;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }

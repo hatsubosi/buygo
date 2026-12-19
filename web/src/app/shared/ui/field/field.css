@@ -28,7 +28,7 @@
 }
 
 .ui-field__error {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 
 .ui-input {

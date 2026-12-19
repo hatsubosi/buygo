@@ -1,69 +1,132 @@
 /*
  * Design tokens (docs/frontend.md「設計變數」). Components use only
- * these variables, never literal colors. First version: one dark theme.
+ * these variables, never literal colors. Two sets: light on :root, dark under
+ * [data-theme='dark']. public/theme-init.js puts the attribute on <html>
+ * before the first paint and core/theme keeps it up to date.
+ * scripts/check-contrast.mjs reads this file; keep one `--name: #rrggbb;` per line.
  */
 :root {
-  --bg: #100e15;
-  --surface: #191622;
-  --surface-sunken: #15121d;
-  --line: #2c2740;
-  --text: #ebe8f3;
-  --text-muted: #a39db5;
-  --text-disabled: #6f6885;
-  --accent: #a78bfa;
-  --accent-hover: #c4b5fd;
-  --on-accent: #170b33;
-  --selected: #211a3d;
-  --warn: #fbbf24;
-  --warn-bg: #2e2408;
-  --danger: #f87171;
-  --danger-bg: #3a1618;
-  --info: #7cc4ff;
-  --info-bg: #10243a;
+  color-scheme: light;
+
+  --bg: #f1f2f6;
+  --surface: #ffffff;
+  --surface-sunken: #e9ebf2;
+  --line: #d5d8e6;
+  --edge: #14193d;
+  --text: #14193d;
+  --text-muted: #565c80;
+  --text-disabled: #8a8fae;
+  --accent: #2a3bd0;
+  --accent-hover: #1f2ca3;
+  --on-accent: #ffffff;
+  --selected: #e8eafb;
+  --ok: #0e7a4b;
+  --ok-bg: #ddf3e6;
+  --warn: #7a4f00;
+  --warn-bg: #ffefa6;
+  --danger: #b8233a;
+  --danger-bg: #ffd9e0;
+  --focus-ring: #c9cef8;
+
+  /* The sign-in buttons keep each provider's own colour in both sets. */
   --discord: #5865f2;
-  --line-brand: #4ade80;
-
-  /* Colors the table gives in its 用途 column rather than as variables. */
-  --danger-text: #fca5a5;
   --on-discord: #ffffff;
+  --line-brand: #06c755;
+  --line-brand-edge: #04983f;
   --on-line-brand: #052e16;
-  --scrim: rgba(0, 0, 0, 0.6);
 
-  --cover-gradient: radial-gradient(120% 90% at 85% 10%, #6d4fd6 0%, #3a2a78 38%, #191622 100%);
+  --scrim: rgb(10 13 40 / 0.55);
 
   /*
    * Where a picture is missing, each item gets one of these flat colours, chosen from its ID
-   * (shared/utils/cover-colour.ts). Dark enough for --text-muted labels (4.5:1 or more).
+   * (shared/utils/cover-colour.ts). Text on them uses --on-cover (4.5:1 or more on all six).
    */
-  --cover-solid-1: #38296a;
-  --cover-solid-2: #18375f;
-  --cover-solid-3: #0f3d3c;
-  --cover-solid-4: #1e3d18;
-  --cover-solid-5: #423410;
-  --cover-solid-6: #582540;
+  --cover-solid-1: #cfe4ff;
+  --cover-solid-2: #e2d9ff;
+  --cover-solid-3: #ffdcc2;
+  --cover-solid-4: #c8ede4;
+  --cover-solid-5: #f6d3ee;
+  --cover-solid-6: #e3efb4;
+  --on-cover: #14193d;
+  --cover-gradient: radial-gradient(
+    120% 90% at 85% 10%,
+    var(--cover-solid-2) 0%,
+    var(--cover-solid-1) 38%,
+    var(--surface) 100%
+  );
 
   --font-sans: 'Noto Sans TC', system-ui, sans-serif;
 
-  --radius-tag: 8px;
-  --radius-input: 10px;
-  --radius-button: 12px;
-  --radius-card: 14px;
-  --radius-dialog: 18px;
+  --radius-tag: 4px;
+  --radius-input: 8px;
+  --radius-button: 8px;
+  --radius-card: 6px;
+  --radius-dialog: 14px;
   --radius-pill: 999px;
 
+  /* Three durations and one curve for everything that moves; all 0 when the device asks for less motion. */
+  --t-fast: 120ms;
+  --t-mid: 200ms;
+  --t-slow: 320ms;
+  --ease: cubic-bezier(0.3, 0, 0.2, 1);
+
   --touch-min: 44px;
+  /* How large a checkbox or radio mark is drawn; the whole row takes the click. */
+  --mark: 24px;
   /* Text in fields: iOS Safari zooms the page when a focused field's text is under 16px. */
   --input-font-size: 16px;
   --page-max: 1320px;
-  /* Left and right of a full-width page: 10px on phones, 24px from 768px. */
-  --page-gutter: 10px;
+  /* Left and right of a full-width page: 16px on phones, 24px from 768px. */
+  --page-gutter: 16px;
   /* Phone bottom nav, without the safe-area inset (core/layout/shell). */
   --bottom-nav-height: 66px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0c0f2b;
+  --surface: #151a40;
+  --surface-sunken: #232750;
+  --line: #2b3166;
+  --edge: #7f88c9;
+  --text: #eceefb;
+  --text-muted: #a6acd2;
+  --text-disabled: #6c73a3;
+  --accent: #aab4ff;
+  --accent-hover: #c9cfff;
+  --on-accent: #0c0f2b;
+  --selected: #232a6e;
+  --ok: #6fdca6;
+  --ok-bg: #11382b;
+  --warn: #ffd76a;
+  --warn-bg: #3b3008;
+  --danger: #ff93a3;
+  --danger-bg: #47131e;
+  --focus-ring: #5560d8;
+
+  --scrim: rgb(0 0 0 / 0.6);
+
+  --cover-solid-1: #1d3f77;
+  --cover-solid-2: #3d3186;
+  --cover-solid-3: #7a3f1c;
+  --cover-solid-4: #175549;
+  --cover-solid-5: #6a2760;
+  --cover-solid-6: #4a5718;
+  --on-cover: #ffffff;
 }
 
 @media (min-width: 768px) {
   :root {
     --page-gutter: 24px;
     --input-font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-mid: 0ms;
+    --t-slow: 0ms;
   }
 }

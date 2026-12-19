@@ -15,6 +15,8 @@ run from `web/`.
 - Tests: `npm run test:coverage` — plain `ng test` is watch mode and never
   exits; don't use it in agent runs.
 - Lint: `npm run lint` · Format check: `npm run format:check`
+- Colours: `node scripts/check-contrast.mjs` checks every pairing of `src/styles/tokens.css` in the light and
+  the dark set (4.5:1 for text, 3:1 for outlines); a new pairing goes in its list.
 - Unused files: `node scripts/find-orphans.mjs` lists components and other `src/` files nothing
   reachable from `main.ts` imports (exit 1 if any); delete or wire up what it prints.
 - Dev server: `npm start`

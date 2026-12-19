@@ -26,8 +26,8 @@
 }
 
 .alert--info {
-  border-color: var(--info);
-  background: var(--info-bg);
+  border-color: var(--accent);
+  background: var(--selected);
 }
 
 .alert__text {
@@ -51,7 +51,7 @@
 }
 
 .alert--info .alert__eyebrow {
-  color: var(--info);
+  color: var(--accent-hover);
 }
 
 .alert__title {
@@ -183,7 +183,7 @@ p.muted {
 }
 
 .diff--info {
-  color: var(--info);
+  color: var(--accent-hover);
 }
 
 .payment {
@@ -214,7 +214,7 @@ p.muted {
 
 .reject {
   margin: 0;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 
@@ -279,7 +279,7 @@ p.muted {
 
 .failure {
   margin: 0 0 8px;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 

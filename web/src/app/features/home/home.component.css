@@ -153,7 +153,11 @@
 }
 
 .hero__shade {
-  background: linear-gradient(to bottom, transparent 20%, rgb(16 14 21 / 0.92) 85%);
+  background: linear-gradient(
+    to bottom,
+    transparent 20%,
+    color-mix(in srgb, var(--bg) 92%, transparent) 85%
+  );
 }
 
 .hero__body {

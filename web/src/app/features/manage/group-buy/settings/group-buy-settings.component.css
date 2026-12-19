@@ -25,7 +25,7 @@ h1 {
 }
 .save__error {
   margin: 0;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 .grid {
@@ -181,7 +181,7 @@ legend {
 }
 .error {
   margin: 0;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 @media (max-width: 1023px) {

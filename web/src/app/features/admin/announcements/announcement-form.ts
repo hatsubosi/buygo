@@ -136,7 +136,7 @@ import {
       padding: 10px 14px;
       border-radius: 10px;
       background: var(--danger-bg);
-      color: var(--danger-text);
+      color: var(--danger);
       font-size: 13px;
     }
 

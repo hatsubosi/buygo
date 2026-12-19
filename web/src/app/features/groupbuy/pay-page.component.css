@@ -31,7 +31,7 @@
 }
 
 .due--info {
-  color: var(--info);
+  color: var(--accent-hover);
 }
 
 .group {
@@ -79,13 +79,13 @@
 }
 
 .error {
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 
 .failure {
   margin: 0 0 8px;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 

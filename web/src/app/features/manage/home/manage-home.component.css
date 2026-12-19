@@ -128,7 +128,7 @@ h2 {
 .error {
   margin: 0;
   padding: 0 14px 12px;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 13px;
 }
 

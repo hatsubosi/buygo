@@ -247,7 +247,7 @@
 }
 .error {
   margin: 0;
-  color: var(--danger-text);
+  color: var(--danger);
 }
 .note {
   margin: 10px 0 0;
@@ -266,7 +266,7 @@
   text-decoration: underline;
 }
 .link.danger {
-  color: var(--danger-text);
+  color: var(--danger);
 }
 .block {
   display: block;

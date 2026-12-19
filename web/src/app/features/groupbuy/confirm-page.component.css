@@ -118,7 +118,7 @@ a:hover {
   padding: 10px 14px;
   border-radius: var(--radius-input);
   background: var(--danger-bg);
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 14px;
 }
 
@@ -131,7 +131,7 @@ a:hover {
 }
 
 .failure a {
-  color: var(--danger-text);
+  color: var(--danger);
   font-weight: 700;
 }
 

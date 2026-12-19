@@ -31,6 +31,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Colour contrast of the design tokens
+        run: node scripts/check-contrast.mjs
+
       - name: Audit dependencies
         run: npm audit --omit=dev --audit-level=high
 

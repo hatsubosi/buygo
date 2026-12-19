@@ -155,7 +155,7 @@ export const PREVIEW_DELAY_MS = 300;
     }
     .error {
       margin: 0;
-      color: var(--danger-text);
+      color: var(--danger);
     }
     .go {
       width: 100%;

@@ -74,6 +74,6 @@ h1 {
 }
 .error {
   margin: 0;
-  color: var(--danger-text);
+  color: var(--danger);
   font-size: 15px;
 }
