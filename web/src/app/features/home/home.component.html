@@ -43,29 +43,11 @@
     <ui-columns class="layout">
       @if (firstAnnouncement(); as first) {
         <div uiSideFirst>
-          <button
-            type="button"
-            class="newsline"
-            [class.newsline--pin]="first.pinned"
-            data-testid="announcement-line"
-            (click)="openAnnouncements()"
-          >
-            @if (first.pinned) {
-              <span class="newsline__head">
-                <ui-chip>置頂</ui-chip>
-                <span>{{ first.date }}</span>
-                <span class="newsline__more">共 {{ announcementCount() }} 則</span>
-              </span>
-              <strong>{{ first.title }}</strong>
-              <span class="newsline__body">{{ first.body }}</span>
-            } @else {
-              <span class="newsline__text">
-                <strong>{{ first.title }}</strong>
-                <span>{{ first.body }}</span>
-              </span>
-              <span class="newsline__more">共 {{ announcementCount() }} 則</span>
-            }
-          </button>
+          <app-announcement-line
+            [announcement]="first"
+            [count]="announcementCount()"
+            (opened)="openAnnouncements()"
+          />
 
           <section class="news" aria-labelledby="news-title" data-testid="announcements">
             <header>

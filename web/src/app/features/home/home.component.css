@@ -69,86 +69,7 @@ ul {
   margin-top: 16px;
 }
 
-/* A phone shows one announcement, as one line that opens them all. */
-.newsline {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 52px;
-  box-sizing: border-box;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.newsline__text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.4;
-}
-
-.newsline__text > * {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.newsline__text span {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.newsline__more {
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-/* A pinned one gets its title and two lines of what it says. */
-.newsline--pin {
-  display: block;
-  padding: 12px 14px;
-  line-height: 1.5;
-}
-
-.newsline__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.newsline__head .newsline__more {
-  margin-left: auto;
-}
-
-.newsline--pin strong,
-.newsline__body {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.newsline--pin strong {
-  margin-top: 6px;
-}
-
-.newsline__body {
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
+/* From 768px the announcements are a sheet of their own (a phone shows one line). */
 .news {
   display: none;
   border: 1px solid var(--line);
@@ -320,10 +241,6 @@ ul {
 }
 
 @media (min-width: 768px) {
-  .newsline {
-    display: none;
-  }
-
   .news {
     display: block;
   }

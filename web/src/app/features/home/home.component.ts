@@ -23,7 +23,6 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
-import { UiChip } from '../../shared/ui/chip/chip';
 import { UiColumns } from '../../shared/ui/columns/columns';
 import { UiFact, UiFacts } from '../../shared/ui/facts/facts';
 import { UiIcon } from '../../shared/ui/icon/icon';
@@ -35,7 +34,8 @@ import { UiTag } from '../../shared/ui/tag/tag';
 import { isOpen as isEventOpen } from '../event/event-page';
 import { ProductImageComponent } from '../groupbuy/product-image';
 import { coverColour } from '../../shared/utils/cover-colour';
-import { AnnouncementCardComponent, announcementDate } from './announcement-card';
+import { AnnouncementCardComponent } from './announcement-card';
+import { AnnouncementLineComponent } from './announcement-line';
 import { AnnouncementsDialogComponent } from './announcements-dialog';
 import { card, emptyText, eventCard, greeting, hero, homeCase, isOpenNow, todoRows } from './home';
 import { loadErrorReason } from '../../shared/utils/rpc-error';
@@ -64,7 +64,6 @@ export const HOME_TICK_MS = 60_000;
   imports: [
     RouterLink,
     UiButton,
-    UiChip,
     UiColumns,
     UiFact,
     UiFacts,
@@ -76,6 +75,7 @@ export const HOME_TICK_MS = 60_000;
     UiLoadError,
     UiTag,
     AnnouncementCardComponent,
+    AnnouncementLineComponent,
     ProductImageComponent,
     SiteLinks,
   ],
@@ -108,11 +108,8 @@ export class HomeComponent {
   protected readonly announcementCount = computed(() =>
     Math.max(this.announcementTotal(), this.announcements().length),
   );
-  /** The phone shows one: the first the server sent, with its date. */
-  protected readonly firstAnnouncement = computed(() => {
-    const first = this.announcements()[0];
-    return first ? { ...first, date: announcementDate(first) } : null;
-  });
+  /** The phone shows one: the first the server sent. */
+  protected readonly firstAnnouncement = computed(() => this.announcements()[0] ?? null);
   /** N of 「全部公告（N）」; 0 hides the button (three or fewer need none). */
   protected readonly moreAnnouncements = computed(() => {
     const n = Math.max(this.announcementTotal(), this.announcements().length);
