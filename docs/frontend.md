@@ -38,8 +38,8 @@
   `web/public/theme-init.js` 在畫面出來之前就把 `data-theme` 設好（網站的 CSP 不允許寫在頁面裡的程式，所以是獨立的檔案），重新整理時不會先閃另一組；
   程式啟動後由 `core/layout/theme.ts` 接手。
 - **對比**：`web/scripts/check-contrast.mjs` 讀 `tokens.css`，兩組都檢查文字與底色 4.5:1 以上、控制項的框 3:1 以上；CI 會跑。多一種文字與底色的搭配時，加進它的清單。
-- 字體：`'Noto Sans TC', system-ui, sans-serif`。數字用 `font-variant-numeric: tabular-nums`。
-- 字級：手機內文 15px、電腦內文 14px；能打字或選擇的欄位（輸入框、下拉選單、數量加減的數字）在手機一律 16px（`--input-font-size`；小於 16px 時 iOS Safari 一聚焦就放大頁面），電腦維持 15px 或跟著內文；頁面標題 19px（手機）與 22px（電腦）；大數字（倒數、金額）22 到 34px，電腦版主打卡片 64px。
+- 字體：`'Barlow Semi Condensed', 'Noto Sans TC', system-ui, sans-serif`。Barlow 沒有中文，所以數字與英文是 Barlow、中文是 Noto Sans TC；內文字重 500，頁面標題（`h1`）900。數字用 `font-variant-numeric: tabular-nums`。兩種字都從 Google Fonts 載入（`index.html`）。
+- 字級：內文手機與電腦都是 15px、行高 1.6；能打字或選擇的欄位（輸入框、下拉選單、數量加減的數字）在手機一律 16px（`--input-font-size`；小於 16px 時 iOS Safari 一聚焦就放大頁面），電腦維持 15px 或跟著內文；頁面標題 19px（手機）與 22px（電腦）；大數字（倒數、金額）22 到 34px，電腦版主打卡片 64px。
 - 圓角：輸入與按鈕 8px；卡片 6px；對話框 14px；標籤 4px；膠囊形篩選鈕 999px。
 - 間距：手機頁面左右 16px、卡片內 12 到 14px；電腦頁面內容寬度上限 1320px、左右 24px（`--page-max`、`--page-gutter`，768 起算電腦）。
 - 所有可點的東西高度至少 44px。

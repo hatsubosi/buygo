@@ -19,14 +19,9 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 768px) {
-  body {
-    font-size: 14px;
-  }
 }
 
 a {
@@ -95,8 +90,12 @@ h4,
 h5,
 h6 {
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   margin-bottom: 1rem;
+}
+
+h1 {
+  font-weight: 900;
 }
 
 label {
