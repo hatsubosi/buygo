@@ -174,7 +174,7 @@ describe('card', () => {
       link: '/g/g1',
       title: '大阪藥妝',
       meta: '小安 主辦 · 3 項商品',
-      status: { label: '已截止', tone: 'sunken' },
+      status: { label: '已截止', tone: 'closed' },
       mine: '我訂了 3 件 · 尚未付款',
       open: false,
     });

@@ -1,6 +1,8 @@
 import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Theme, type ThemeChoice } from '../../../core/layout/theme';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
@@ -9,7 +11,7 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
 import { UiStatusStrip } from '../../../shared/ui/status-strip/status-strip';
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
-import { STATUS_TONES, UiTag } from '../../../shared/ui/tag/tag';
+import { STATUS_TONES, UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { DemoConfirmDialog, DemoFormDialog, DemoSheet, DemoWideDialog } from './demo-dialogs';
 
@@ -32,6 +34,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
   imports: [
     KeyValuePipe,
     UiButton,
+    UiChip,
     UiChoice,
     UiField,
     UiInput,
@@ -50,6 +53,22 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
 export class UiShowcase {
   private readonly dialog = inject(UiDialog);
   protected readonly toasts = inject(UiToastService);
+  private readonly theme = inject(Theme);
+
+  protected readonly looks: UiSegment<ThemeChoice>[] = [
+    { value: 'system', label: '跟隨系統' },
+    { value: 'light', label: '淺色' },
+    { value: 'dark', label: '深色' },
+  ];
+  protected readonly look = this.theme.choice;
+  protected readonly tagLooks: { tone: UiTagTone; label: string }[] = [
+    { tone: 'neutral', label: '還沒開始' },
+    { tone: 'selected', label: '正在走' },
+    { tone: 'warn', label: '要處理' },
+    { tone: 'danger', label: '失敗' },
+    { tone: 'done', label: '已完成' },
+    { tone: 'closed', label: '已結束' },
+  ];
 
   protected readonly variants = ['primary', 'secondary', 'text', 'danger'] as const;
   protected readonly variantNames = {
@@ -71,6 +90,10 @@ export class UiShowcase {
   protected readonly qtyMin = signal(0);
   protected readonly qtyMax = signal(2);
   protected readonly showSkeleton = signal(true);
+
+  protected chooseLook(choice: ThemeChoice | undefined): void {
+    if (choice) this.theme.choose(choice);
+  }
 
   protected openDialog(size: UiDialogSize): void {
     if (size === 'confirm') this.dialog.open(DemoConfirmDialog, { size });

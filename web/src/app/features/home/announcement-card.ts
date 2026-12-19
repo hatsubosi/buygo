@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 
 import type { Announcement } from '../../core/api/gen/buygo/v1/user_pb';
-import { UiTag } from '../../shared/ui/tag/tag';
+import { UiChip } from '../../shared/ui/chip/chip';
 import { formatShortDate } from '../../shared/utils/local-time';
 
 /**
@@ -14,13 +14,13 @@ import { formatShortDate } from '../../shared/utils/local-time';
 @Component({
   selector: 'app-announcement-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiTag],
+  imports: [UiChip],
   host: { style: 'display: block' },
   template: `
     <article class="ann-card">
       <p class="ann-card__meta">
         @if (announcement().pinned) {
-          <ui-tag tone="selected">置頂</ui-tag>
+          <ui-chip>置頂</ui-chip>
         }
         <span>公告 · {{ date() }}</span>
       </p>

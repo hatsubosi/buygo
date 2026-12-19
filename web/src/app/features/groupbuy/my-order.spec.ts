@@ -292,7 +292,7 @@ describe('my order', () => {
 
   it('tags the group buy and payment status, and says why nothing can change', () => {
     expect(headerTags(gb, order({ summary: { status: PaymentStatus.PARTIAL } }))).toEqual([
-      { label: '已截止', tone: 'sunken' },
+      { label: '已截止', tone: 'closed' },
       { label: '部分付款', tone: 'warn' },
     ]);
     expect(lockedNote(gb, order())).toBe(

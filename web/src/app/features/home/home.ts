@@ -162,7 +162,7 @@ export function statusTagAt(
   deadline: Timestamp | undefined,
   now: Date,
 ): Tag {
-  if (!isOpenAt(status, deadline, now)) return { label: '已截止', tone: 'sunken' };
+  if (!isOpenAt(status, deadline, now)) return { label: '已截止', tone: 'closed' };
   const left = deadline ? timeLeft(timestampDate(deadline), now) : undefined;
   return {
     label: left ? `開放中 · ${left.text}` : '開放中',

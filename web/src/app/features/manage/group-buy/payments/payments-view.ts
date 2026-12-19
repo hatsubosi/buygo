@@ -55,7 +55,7 @@ export interface PendingRecord {
 
 /** The words for a record decided on this screen (GLOSSARY 付款紀錄). */
 const DECIDED: Record<number, { label: string; tone: UiTagTone }> = {
-  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'selected' },
+  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'done' },
   [PaymentRecordStatus.REJECTED]: { label: '已退回', tone: 'danger' },
 };
 

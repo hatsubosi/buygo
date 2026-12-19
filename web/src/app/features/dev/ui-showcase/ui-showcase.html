@@ -2,6 +2,16 @@
   <h1>元件總覽</h1>
 
   <section>
+    <h2>外觀</h2>
+    <ui-segmented
+      label="外觀"
+      [options]="looks"
+      [value]="look()"
+      (valueChange)="chooseLook($event)"
+    />
+  </section>
+
+  <section>
     <h2>按鈕</h2>
     <div class="matrix">
       <span></span>
@@ -83,6 +93,19 @@
   <section>
     <h2>狀態標籤</h2>
     <div class="cards">
+      <div class="tag-group">
+        <span class="label">五種樣子</span>
+        <div class="tags">
+          @for (look of tagLooks; track look.tone) {
+            <ui-tag [tone]="look.tone">{{ look.label }}</ui-tag>
+          }
+        </div>
+        <span class="label">不是狀態的小標</span>
+        <div class="tags">
+          <ui-chip>置頂</ui-chip>
+          <ui-chip>改過</ui-chip>
+        </div>
+      </div>
       @for (group of statusGroups | keyvalue: keepOrder; track group.key) {
         <div class="tag-group">
           <span class="label">{{ groupTitles[group.key] }}</span>

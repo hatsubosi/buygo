@@ -467,8 +467,8 @@ describe('HomeComponent', () => {
       });
       const [first, second] = cards(f);
       expect(first.querySelector('.ann-card__meta')?.textContent).toContain('公告 · 12/08');
-      expect(first.querySelector('ui-tag')?.textContent?.trim()).toBe('置頂');
-      expect(second.querySelector('ui-tag')).toBeNull();
+      expect(first.querySelector('ui-chip')?.textContent?.trim()).toBe('置頂');
+      expect(second.querySelector('ui-chip')).toBeNull();
       expect(first.querySelector('.ann-card__body')?.textContent?.trim()).toBe(long);
       expect(first.querySelector('a')).toBeNull();
     });

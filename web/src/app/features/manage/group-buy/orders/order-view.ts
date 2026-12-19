@@ -240,7 +240,7 @@ export interface PaymentRow {
 
 const RECORD_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [PaymentRecordStatus.PENDING]: { label: '待確認', tone: 'warn' },
-  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'selected' },
+  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'done' },
   [PaymentRecordStatus.REJECTED]: { label: '已退回', tone: 'danger' },
 };
 

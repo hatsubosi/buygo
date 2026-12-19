@@ -137,7 +137,7 @@ describe('event page', () => {
     expect(itemLine(full, undefined)).toMatchObject({
       full: true,
       max: 0,
-      tags: [{ label: '已額滿', tone: 'danger' }],
+      tags: [{ label: '已額滿', tone: 'closed' }],
     });
   });
 

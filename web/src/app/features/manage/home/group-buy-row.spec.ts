@@ -54,7 +54,7 @@ describe('toGroupBuyRow', () => {
   it('uses the effective status and tells creator from co-manager', () => {
     const closed = toGroupBuyRow(item({ status: LifecycleStatus.CLOSED, isCreator: false }), now);
     expect(closed.statusLabel).toBe('已截止');
-    expect(closed.statusTone).toBe('sunken');
+    expect(closed.statusTone).toBe('closed');
     expect(closed.identity).toBe('管理員');
     expect(toGroupBuyRow(item({}), now).identity).toBe('創建者');
   });

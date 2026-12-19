@@ -75,7 +75,7 @@ export function costState(c: Cost): CostState {
 export const STATE_VIEW: Record<CostState, { label: string; tone: UiTagTone | '' }> = {
   absorbed: { label: '主辦人吸收', tone: '' },
   preview: { label: '預估中', tone: 'warn' },
-  confirmed: { label: '已確定分攤', tone: 'selected' },
+  confirmed: { label: '已確定分攤', tone: 'done' },
 };
 
 export interface ShareRow {

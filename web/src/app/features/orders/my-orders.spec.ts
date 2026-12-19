@@ -158,10 +158,10 @@ describe('orderCards', () => {
       expect(cards[2].groupBuyTag).toEqual({ label: '已封存', tone: 'neutral' });
     });
     it('says 已截止 for a closed one', () => {
-      expect(cards[0].groupBuyTag).toEqual({ label: '已截止', tone: 'sunken' });
+      expect(cards[0].groupBuyTag).toEqual({ label: '已截止', tone: 'closed' });
     });
     it('says 已截止 for an open one whose deadline passed on this device', () => {
-      expect(tagOf(LifecycleStatus.OPEN, +NOW - 1000)).toEqual({ label: '已截止', tone: 'sunken' });
+      expect(tagOf(LifecycleStatus.OPEN, +NOW - 1000)).toEqual({ label: '已截止', tone: 'closed' });
     });
     it('shows the time left of an open one', () => {
       expect(cards[1].groupBuyTag).toEqual({ label: '開放中 · 還有 15 天', tone: 'selected' });

@@ -33,12 +33,12 @@ describe('registrationCards', () => {
       tone: 'selected',
     });
     expect(tagOf(LifecycleStatus.OPEN)).toEqual({ label: '開放中', tone: 'selected' });
-    expect(tagOf(LifecycleStatus.CLOSED)).toEqual({ label: '已截止', tone: 'sunken' });
+    expect(tagOf(LifecycleStatus.CLOSED)).toEqual({ label: '已截止', tone: 'closed' });
     expect(tagOf(LifecycleStatus.ARCHIVED)).toEqual({ label: '已封存', tone: 'neutral' });
   });
 
   it('says 已截止 for an open event whose deadline passed on this device', () => {
-    expect(tagOf(LifecycleStatus.OPEN, +NOW - 1000)).toEqual({ label: '已截止', tone: 'sunken' });
+    expect(tagOf(LifecycleStatus.OPEN, +NOW - 1000)).toEqual({ label: '已截止', tone: 'closed' });
   });
 
   it('turns amber in the last 24 hours', () => {

@@ -26,7 +26,7 @@ import { pageSubject } from '../../core/layout/page-title';
 const STATUS_TAG_TONES: Record<StripView['state'], UiTagTone> = {
   open: 'selected',
   closing: 'warn',
-  closed: 'sunken',
+  closed: 'closed',
 };
 
 /**

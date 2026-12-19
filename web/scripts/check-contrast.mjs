@@ -52,6 +52,7 @@ const pairs = [
   ['accent-hover', 'selected', TEXT],
   ['on-accent', 'accent', TEXT],
   ['on-accent', 'accent-hover', TEXT],
+  ['ok', 'bg', TEXT],
   ['ok', 'surface', TEXT],
   ['ok', 'ok-bg', TEXT],
   ['warn', 'bg', TEXT],

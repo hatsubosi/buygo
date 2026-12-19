@@ -75,7 +75,7 @@ export function itemLine(item: EventItem, r: Registration | undefined): ItemLine
   const tags: Tag[] = [];
   const full = item.remaining !== undefined && item.remaining <= 0 && own === 0;
   if (item.remaining !== undefined && item.remaining <= 0) {
-    tags.push({ label: '已額滿', tone: 'danger' });
+    tags.push({ label: '已額滿', tone: 'closed' });
   }
   if (item.belowMinimum && item.minParticipants !== undefined) {
     const short = item.minParticipants - item.registeredQuantity;
@@ -217,7 +217,7 @@ export function statusTagAt(
   const tone: UiTagTone = 'neutral';
   if (status === LifecycleStatus.DRAFT) return { label: '草稿', tone };
   if (status === LifecycleStatus.ARCHIVED) return { label: '已封存', tone };
-  return { label: '已截止', tone: 'sunken' };
+  return { label: '已截止', tone: 'closed' };
 }
 
 /**

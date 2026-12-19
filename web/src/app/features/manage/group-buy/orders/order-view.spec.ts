@@ -139,7 +139,7 @@ describe('order view', () => {
     });
     expect(paymentCell(over)).toEqual({
       label: '溢付',
-      tone: 'info',
+      tone: 'warn',
       amount: 'NT$60',
       pending: '',
     });

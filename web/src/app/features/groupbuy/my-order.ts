@@ -38,27 +38,27 @@ export const ITEM_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [OrderItemStatus.ARRIVED_OVERSEAS]: { label: '海外抵達', tone: 'selected' },
   [OrderItemStatus.SHIPPED_OVERSEAS]: { label: '海外發送', tone: 'selected' },
   [OrderItemStatus.ARRIVED_DOMESTIC]: { label: '國內抵達', tone: 'warn' },
-  [OrderItemStatus.DELIVERED]: { label: '發送完成', tone: 'sunken' },
+  [OrderItemStatus.DELIVERED]: { label: '發送完成', tone: 'done' },
   [OrderItemStatus.FAILED]: { label: '失敗', tone: 'danger' },
 };
 
 export const PAYMENT_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [PaymentStatus.UNPAID]: { label: '尚未付款', tone: 'neutral' },
   [PaymentStatus.PARTIAL]: { label: '部分付款', tone: 'warn' },
-  [PaymentStatus.PAID]: { label: '已付清', tone: 'selected' },
-  [PaymentStatus.OVERPAID]: { label: '溢付', tone: 'info' },
+  [PaymentStatus.PAID]: { label: '已付清', tone: 'done' },
+  [PaymentStatus.OVERPAID]: { label: '溢付', tone: 'warn' },
 };
 
 const RECORD_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
-  [PaymentRecordStatus.PENDING]: { label: '待確認', tone: 'warn' },
-  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'selected' },
+  [PaymentRecordStatus.PENDING]: { label: '待確認', tone: 'selected' },
+  [PaymentRecordStatus.CONFIRMED]: { label: '已確認', tone: 'done' },
   [PaymentRecordStatus.REJECTED]: { label: '已退回', tone: 'danger' },
 };
 
 const GROUP_BUY_STATUS: Record<number, { label: string; tone: UiTagTone }> = {
   [LifecycleStatus.DRAFT]: { label: '草稿', tone: 'neutral' },
   [LifecycleStatus.OPEN]: { label: '開放中', tone: 'selected' },
-  [LifecycleStatus.CLOSED]: { label: '已截止', tone: 'sunken' },
+  [LifecycleStatus.CLOSED]: { label: '已截止', tone: 'closed' },
   [LifecycleStatus.ARCHIVED]: { label: '已封存', tone: 'neutral' },
 };
 
