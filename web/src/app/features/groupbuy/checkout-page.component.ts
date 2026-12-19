@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ContactPlatform } from '../../core/api/gen/buygo/v1/common_pb';
 import { PickupType, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
@@ -18,11 +18,15 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, type ContactDraft, type PickupDraft } from '../../core/groupbuy/order-draft';
 import { UiButton } from '../../shared/ui/button/button';
-import { UiField, UiInput } from '../../shared/ui/field/field';
+import { UiColumns } from '../../shared/ui/columns/columns';
+import { UiContactFields } from '../../shared/ui/contact-fields/contact-fields';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import {
   CONTACT_PLATFORMS,
+  PICKUP_LABELS,
   contactErrors,
   defaultContact,
   defaultPickup,
@@ -35,6 +39,7 @@ import {
 } from './checkout';
 import { OrderStepComponent } from './order-step';
 import { PickupFieldsComponent } from './pickup-fields';
+import { summaryLines } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
 
@@ -64,11 +69,15 @@ const FIELD_ORDER: Field[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     OrderStepComponent,
     UiButton,
-    UiField,
-    UiInput,
+    UiColumns,
+    UiContactFields,
+    UiSheet,
     UiSkeleton,
+    UiSummary,
+    UiSummaryLine,
     UiLoadError,
     UiNotFound,
     PickupFieldsComponent,
@@ -144,14 +153,31 @@ export class CheckoutPageComponent {
   protected readonly withShipping = computed(
     () => this.atOrder() && this.pickup().type !== PickupType.UNSPECIFIED,
   );
-  /** 商品 1,240 + 運費 60（估計）/ 商品 640 + 運費（選取貨方式後計算） */
+  /** The phone's bar: 4 件，自取免運，估計 / 2 件，運費選取貨方式後計算 */
   protected readonly breakdown = computed(() => {
-    const goods = groupDigits(this.cart.estimate().toString());
-    if (this.atOrder() && !this.withShipping()) return `商品 ${goods} + 運費（選取貨方式後計算）`;
-    return this.atOrder()
-      ? `商品 ${goods} + 運費 ${groupDigits(this.shipping().toString())}（估計）`
-      : `商品 ${goods}（估計），運費選好取貨方式後加上`;
+    const count = `${this.cart.count()} 件`;
+    if (!this.atOrder()) return `${count}，估計，運費選好取貨方式後加上`;
+    if (!this.withShipping()) return `${count}，運費選取貨方式後計算`;
+    const fee = this.shipping();
+    const shipping = fee > 0n ? `運費 ${groupDigits(fee.toString())}` : '免運';
+    return `${count}，${PICKUP_LABELS[this.pickup().type] ?? ''}${shipping}，估計`;
   });
+  /** The side column's sheet: what was chosen, the shipping, what it adds up to. */
+  protected readonly heading = computed(() => `你選了 ${this.cart.count()} 件`);
+  protected readonly lines = computed(() =>
+    summaryLines(this.shop.products(), this.cart.quantities()),
+  );
+  /** 運費（自取）once a pickup is chosen here. */
+  protected readonly shippingLabel = computed(() =>
+    this.withShipping() ? `運費（${PICKUP_LABELS[this.pickup().type] ?? ''}）` : '運費',
+  );
+  protected readonly shippingText = computed(() => {
+    if (!this.atOrder()) return '選好取貨方式後加上';
+    return this.withShipping() ? groupDigits(this.shipping().toString()) : '選取貨方式後計算';
+  });
+  protected readonly sumLabel = computed(() =>
+    this.withShipping() ? '應付金額（估計）' : '商品小計（估計）',
+  );
   protected readonly total = computed(() => formatTwd(this.cart.estimate() + this.shipping()));
 
   constructor() {
@@ -197,7 +223,11 @@ export class CheckoutPageComponent {
     }
   }
 
-  protected readonly errorOf = (field: PickupField): string => this.error(field);
+  protected readonly errorOf = (field: Field): string => this.error(field);
+
+  protected digits(amount: bigint): string {
+    return groupDigits(amount.toString());
+  }
 
   protected leave(field: Field): void {
     this.touched.update((s) => new Set(s).add(field));

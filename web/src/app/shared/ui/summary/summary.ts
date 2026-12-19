@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
 
 /**
  * A few amounts and what they add up to, as one sheet: what is chosen, what
- * an order costs. `heading` names it; the lines are `ui-summary-line`; what
- * there is to press about it goes in `[uiSummaryFoot]`. On a computer it sits
+ * an order costs. `heading` names it, with a text link at its right if
+ * there is one thing to change about it (`[uiSummaryAction]`); the lines are
+ * `ui-summary-line`; what there is to press about it goes in `[uiSummaryFoot]`. On a computer it sits
  * in the side column of `ui-columns`; a phone shows the total in the bottom
  * bar instead, which is the page's to draw.
  */
@@ -14,6 +15,7 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
     @if (heading(); as text) {
       <header>
         <h2>{{ text }}</h2>
+        <ng-content select="[uiSummaryAction]" />
       </header>
     }
     <ng-content />
@@ -29,6 +31,8 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
     header {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       min-height: 48px;
       padding: 0 14px;
       border-bottom: 1.5px solid var(--edge);

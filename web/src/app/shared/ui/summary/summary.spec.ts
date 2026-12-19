@@ -6,6 +6,7 @@ import { UiSummary, UiSummaryLine } from './summary';
   imports: [UiSummary, UiSummaryLine],
   template: `
     <ui-summary [heading]="heading()">
+      <a uiSummaryAction href="#">改商品</a>
       <ui-summary-line label="東京香蕉蛋糕 ×1" value="264" />
       <ui-summary-line warn label="國內運費" value="60">宅配</ui-summary-line>
       <ui-summary-line sum label="商品小計（估計）" value="NT$1,139" />
@@ -40,6 +41,11 @@ describe('UiSummary', () => {
     expect(lines[0].querySelector('.label')?.textContent).toBe('東京香蕉蛋糕 ×1');
     expect(lines[1].querySelector('.note')?.textContent).toBe('宅配');
     expect(lines.map((l) => l.className)).toEqual(['', 'is-warn', 'is-sum']);
+  });
+
+  it('puts the one thing to change beside the name', () => {
+    const { el } = setup();
+    expect(el.querySelector('header a')?.textContent).toBe('改商品');
   });
 
   it('puts what there is to press in the foot, and has no heading without a name', () => {

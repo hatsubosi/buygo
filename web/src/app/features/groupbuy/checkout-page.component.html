@@ -1,6 +1,8 @@
 <app-order-step
-  title="取貨與聯絡方式"
+  title="取貨與聯絡"
   step="checkout"
+  bar="row"
+  [wide]="true"
   [withNotice]="withNotice()"
   [backLabel]="withNotice() ? '注意事項' : '選商品'"
   [backLink]="withNotice() ? '/g/' + id() + '/notice' : '/g/' + id()"
@@ -10,64 +12,51 @@
   } @else if (shop.loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (ready()) {
-    <form class="form" [formGroup]="form" (ngSubmit)="next()" novalidate>
-      @if (atOrder()) {
-        <app-pickup-fields
-          [group]="form"
-          [options]="options()"
-          [errorOf]="errorOf"
-          (left)="leave($event)"
-        >
-          <section storeExternal class="card">
-            <h2 class="h2">店到店的收件資料</h2>
-            <p class="note">下單後到超商系統填寫門市與收件人，主辦人會在訂單頁放上連結。</p>
-          </section>
-        </app-pickup-fields>
-      } @else {
-        <p class="note card">
-          這一團在貨到國內後才選取貨方式，到時在訂單頁選；現在只要留聯絡方式。
-        </p>
-      }
+    <ui-columns sticky>
+      <form class="form" [formGroup]="form" (ngSubmit)="next()" novalidate>
+        @if (atOrder()) {
+          <app-pickup-fields
+            [group]="form"
+            [options]="options()"
+            [errorOf]="errorOf"
+            (left)="leave($event)"
+          >
+            <ui-sheet storeExternal heading="店到店的收件資料" padded>
+              <p class="note">下單後到超商系統填寫門市與收件人，主辦人會在訂單頁放上連結。</p>
+            </ui-sheet>
+          </app-pickup-fields>
+        } @else {
+          <ui-sheet heading="取貨方式" padded>
+            <p class="note">這一團在貨到國內後才選取貨方式，到時在訂單頁選；現在只要留聯絡方式。</p>
+          </ui-sheet>
+        }
 
-      <section class="card">
-        <h2 class="h2">主辦人怎麼聯絡你</h2>
-        <div class="row">
-          <ui-field label="聯絡方式" [error]="error('platform')">
-            <select
-              uiInput
-              formControlName="platform"
-              data-field="platform"
-              (blur)="leave('platform')"
-            >
-              <option [ngValue]="0">請選擇</option>
-              @for (p of platforms; track p.value) {
-                <option [ngValue]="p.value">{{ p.label }}</option>
-              }
-            </select>
-          </ui-field>
-          <ui-field label="ID" [error]="error('handle')">
-            <input
-              uiInput
-              type="text"
-              formControlName="handle"
-              data-field="handle"
-              autocomplete="off"
-              (blur)="leave('handle')"
-            />
-          </ui-field>
-        </div>
-        <ui-field label="備註" optional [error]="error('note')">
-          <textarea
-            uiInput
-            rows="2"
-            formControlName="note"
-            data-field="note"
-            (blur)="leave('note')"
-          ></textarea>
-        </ui-field>
-        <span class="note">這些資料只有你、主辦人與管理員看得到。下次下單會自動帶入。</span>
-      </section>
-    </form>
+        <ui-sheet heading="主辦人怎麼聯絡你" padded>
+          <ui-contact-fields
+            [group]="form"
+            [platforms]="platforms"
+            [errorOf]="errorOf"
+            hint="這些資料只有你、主辦人與管理員看得到。下次下單會自動帶入。"
+            (left)="leave($event)"
+          />
+        </ui-sheet>
+      </form>
+
+      <ui-summary uiSide class="side" role="region" aria-label="訂單摘要" [heading]="heading()">
+        <a uiSummaryAction class="change ui-hit" [routerLink]="['/g', id()]">改商品</a>
+        @for (line of lines(); track line.specId) {
+          <ui-summary-line
+            [label]="line.name + ' ×' + line.quantity"
+            [value]="digits(line.amount)"
+          />
+        }
+        <ui-summary-line [label]="shippingLabel()" [value]="shippingText()" />
+        <ui-summary-line sum [label]="sumLabel()" [value]="total()" />
+        <button uiSummaryFoot uiButton="primary" type="button" (click)="next()">
+          下一步：確認送出
+        </button>
+      </ui-summary>
+    </ui-columns>
   } @else {
     <ui-skeleton [rows]="3" />
   }
@@ -85,7 +74,7 @@
       }
     </span>
     <button uiButton="primary" type="button" class="go" [disabled]="!ready()" (click)="next()">
-      確認訂單內容
+      下一步：確認送出
     </button>
   </div>
 </app-order-step>

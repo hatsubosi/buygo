@@ -1,46 +1,41 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.h2 {
-  margin: 0;
-  padding: 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 10px;
+  gap: 14px;
 }
 
 .note {
+  margin: 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
-p.note {
-  margin: 0;
+/* The summary is the side column's; a phone has the total in the bar instead. */
+.side {
+  display: none;
+}
+
+.change {
+  position: relative;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.change:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.side .ui-btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
 }
 
 .foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: contents;
 }
 
 .sum {
@@ -52,7 +47,7 @@ p.note {
 
 .hint {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .total {
@@ -62,11 +57,19 @@ p.note {
 }
 
 .big {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
+  line-height: 1.1;
 }
 
 .go {
   flex: none;
   min-height: 48px;
+  padding: 0 18px;
+}
+
+@media (min-width: 900px) {
+  .side {
+    display: block;
+  }
 }

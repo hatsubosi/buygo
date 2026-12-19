@@ -5,48 +5,31 @@
 .content {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   max-width: 640px;
   margin: 0 auto;
   font-size: 15px;
 }
 
-.steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--text-muted);
-  font-size: 12px;
+.content--wide {
+  max-width: none;
 }
 
-.steps li {
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-sunken);
-}
+/* From 900px a page of one column ends with what to press; a wide page has it
+   in its side column. */
+@media (min-width: 900px) {
+  .content--wide .steps {
+    max-width: 560px;
+  }
 
-.steps li.current {
-  background: var(--selected);
-  color: var(--accent-hover);
-  font-weight: 700;
-}
+  .bar {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
 
-.bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.bar__inner {
-  box-sizing: border-box;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  .bar--side {
+    display: none;
+  }
 }

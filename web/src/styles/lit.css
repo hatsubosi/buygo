@@ -28,6 +28,14 @@ ui-choice:has(input:checked),
   border-top: 1px solid var(--line);
 }
 
+/* Inside a sheet that already has the frame (ui-sheet): no second frame, and
+   the last row follows the sheet's bottom corners from the inside. */
+.ui-rows--flush {
+  border: 0;
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+  background: none;
+}
+
 /* Two lit rows in a row would show two lines where they meet. The lower row's
    dividing line (1px) takes the pen colour and the upper row adds 0.5px, so
    the join is 1.5px like the rest of the frame, and the sides run through.

@@ -2,62 +2,15 @@
   display: contents;
 }
 
-.h2 {
-  margin: 0;
-  padding: 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.options {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
+/* The rows take the focus when no pickup was chosen; the error under them says why. */
 .options:focus {
   outline: none;
-}
-
-.options legend {
-  margin-bottom: 8px;
-  padding: 0 4px;
 }
 
 .option {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
-  margin: 0;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-button);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.option--on {
-  border-color: var(--accent);
-  background: var(--selected);
-}
-
-.option input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.option input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .option__text {
@@ -80,18 +33,14 @@
 
 .option__fee {
   flex: none;
-  color: var(--text-muted);
-  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.card {
+.fields {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  gap: 14px;
 }
 
 .row {
@@ -100,17 +49,18 @@
   gap: 10px;
 }
 
-.note {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-p.note {
-  margin: 0;
-}
-
 .error {
-  padding: 0 4px;
+  margin: 0;
+  padding: 8px 14px 12px;
   color: var(--danger);
   font-size: 13px;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .row {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 16px;
+    max-width: 560px;
+  }
 }

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,7 +9,11 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
 import { orderErrorDetail, orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiColumns } from '../../shared/ui/columns/columns';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
+import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
@@ -46,7 +51,20 @@ const QUANTITY_REASONS = ['QUANTITY_EXCEEDED', 'PER_PERSON_LIMIT', 'BELOW_LOCKED
 @Component({
   selector: 'app-confirm-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OrderStepComponent, UiButton, UiSkeleton, UiLoadError, UiNotFound],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    OrderStepComponent,
+    UiAlert,
+    UiButton,
+    UiColumns,
+    UiSheet,
+    UiSkeleton,
+    UiSummary,
+    UiSummaryLine,
+    UiLoadError,
+    UiNotFound,
+  ],
   templateUrl: './confirm-page.component.html',
   styleUrl: './confirm-page.component.css',
 })
@@ -102,8 +120,9 @@ export class ConfirmPageComponent {
     const gb = this.shop.groupBuy();
     return gb ? shippingEstimate(gb, this.shop.order(), this.draft.pickup()) : 0n;
   });
+  /** 運費（自取） */
   protected readonly shippingLabel = computed(
-    () => `${this.atOrder() ? (PICKUP_LABELS[this.draft.pickup().type] ?? '') : ''}運費`,
+    () => `運費（${PICKUP_LABELS[this.draft.pickup().type] ?? ''}）`,
   );
   protected readonly goods = computed(() => groupDigits(this.cart.estimate().toString()));
   protected readonly total = computed(() => this.cart.estimate() + this.shipping());

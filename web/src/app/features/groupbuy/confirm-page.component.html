@@ -1,6 +1,7 @@
 <app-order-step
   title="確認送出"
   step="confirm"
+  [wide]="true"
   [withNotice]="withNotice()"
   backLabel="取貨與聯絡"
   [backLink]="'/g/' + id() + '/checkout'"
@@ -11,126 +12,145 @@
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (ready()) {
     @if (!open()) {
-      <p class="banner" role="alert">這個團購已經截止，不能再送出或修改訂單。</p>
+      <ui-alert>這個團購已經截止，不能再送出或修改訂單。</ui-alert>
     }
-    <section class="card">
-      <div class="head">
-        <h2>訂購內容 · {{ cart.count() }} 件</h2>
-        <a [routerLink]="['/g', id()]">修改</a>
-      </div>
-      @for (line of lines(); track line.specId) {
-        <div class="line">
-          <span>{{ line.name }} ×{{ line.quantity }}</span>
-          <span class="num">{{ digits(line.amount) }}</span>
-        </div>
-      } @empty {
-        <p class="muted">沒有選任何商品{{ cancels() ? '，這張訂單會整張取消' : '' }}</p>
-      }
-    </section>
-
-    <section class="card">
-      <div class="head">
-        <h2>取貨與聯絡</h2>
-        <a [routerLink]="['/g', id(), 'checkout']">修改</a>
-      </div>
-      <dl class="pairs">
-        <dt>取貨方式</dt>
-        <dd>
-          {{ pickupText() }}
-          @if (pickupNote()) {
-            <span class="muted small note">{{ pickupNote() }}</span>
+    <ui-columns sticky>
+      <div class="stack">
+        <ui-sheet [heading]="'訂購內容 · ' + cart.count() + ' 件'">
+          <a uiSheetAction class="change ui-hit" [routerLink]="['/g', id()]">修改</a>
+          @for (line of lines(); track line.specId) {
+            <ui-summary-line
+              [label]="line.name + ' ×' + line.quantity"
+              [value]="digits(line.amount)"
+            />
+          } @empty {
+            <p class="muted empty">沒有選任何商品{{ cancels() ? '，這張訂單會整張取消' : '' }}</p>
           }
-        </dd>
-        @if (recipient()) {
-          <dt>收件人</dt>
-          <dd>{{ recipient() }}</dd>
-        }
-        <dt>聯絡</dt>
-        <dd>{{ contactText() }}</dd>
-        @if (draft.contact().note.trim()) {
-          <dt>備註</dt>
-          <dd class="pre">{{ draft.contact().note.trim() }}</dd>
-        }
-      </dl>
-    </section>
+        </ui-sheet>
 
-    @if (!cancels()) {
-      <section class="card">
-        <h2>金額（估計）</h2>
-        <div class="line">
-          <span>商品小計</span>
-          <span class="num">{{ goods() }}</span>
+        <ui-sheet heading="取貨與聯絡">
+          <a uiSheetAction class="change ui-hit" [routerLink]="['/g', id(), 'checkout']">修改</a>
+          <dl class="pairs">
+            <div>
+              <dt>取貨方式</dt>
+              <dd>
+                <strong>{{ pickupText() }}</strong>
+                @if (pickupNote()) {
+                  <span class="muted small note">{{ pickupNote() }}</span>
+                }
+              </dd>
+            </div>
+            @if (recipient()) {
+              <div>
+                <dt>收件人</dt>
+                <dd>{{ recipient() }}</dd>
+              </div>
+            }
+            <div>
+              <dt>聯絡</dt>
+              <dd>
+                <strong>{{ contactText() }}</strong>
+              </dd>
+            </div>
+            @if (draft.contact().note.trim()) {
+              <div>
+                <dt>備註</dt>
+                <dd class="pre">{{ draft.contact().note.trim() }}</dd>
+              </div>
+            }
+          </dl>
+        </ui-sheet>
+
+        @if (!cancels()) {
+          <ui-sheet class="amounts" heading="金額（估計）">
+            <ng-container *ngTemplateOutlet="amounts" />
+          </ui-sheet>
+
+          <ui-sheet heading="這一團的收款時機" padded>
+            <div class="timing">
+              <strong>{{ timingLabel() }}</strong>
+              <span class="muted small">{{ timingNote() }}</span>
+            </div>
+          </ui-sheet>
+        }
+
+        @if (withNotice()) {
+          <p class="agreed">
+            你已同意注意事項（<a class="ui-hit" [routerLink]="['/g', id(), 'notice']">查看</a>）
+          </p>
+        }
+      </div>
+
+      <ui-summary
+        uiSide
+        class="side"
+        role="region"
+        [attr.aria-label]="cancels() ? '取消訂單' : '金額（估計）'"
+        [heading]="cancels() ? '' : '金額（估計）'"
+      >
+        @if (!cancels()) {
+          <ng-container *ngTemplateOutlet="amounts" />
+        }
+        <div uiSummaryFoot class="actions">
+          <ng-container *ngTemplateOutlet="actions" />
         </div>
-        @if (atOrder()) {
-          <div class="line">
-            <span>{{ shippingLabel() }}</span>
-            <span class="num">{{ digits(shipping()) }}</span>
-          </div>
-        } @else {
-          <div class="line">
-            <span>運費</span>
-            <span class="muted">選好取貨方式後加上</span>
-          </div>
-        }
-        <div class="line total">
-          <span>應付金額</span>
-          <span class="big">{{ totalText() }}</span>
-        </div>
-        <span class="muted small"
-          >送出後以訂單頁的金額為準。若之後主辦人決定分攤關稅等費用，金額會增加，訂單頁會顯示應補多少。</span
-        >
-      </section>
-
-      <section class="card timing">
-        <span class="timing__label">這一團的收款時機</span>
-        <span class="strong">{{ timingLabel() }}</span>
-        <span class="small">{{ timingNote() }}</span>
-      </section>
-    }
-
-    @if (withNotice()) {
-      <p class="agreed">
-        你已同意注意事項（<a class="ui-hit" [routerLink]="['/g', id(), 'notice']">查看</a>）
-      </p>
-    }
+      </ui-summary>
+    </ui-columns>
   } @else {
     <ui-skeleton [rows]="3" />
   }
 
-  <div stepFooter class="foot">
-    @if (failure(); as f) {
-      <p class="failure" role="alert">
-        <span>{{ f.text }}</span>
-        @if (f.adjust) {
-          <a [routerLink]="['/g', id()]">回去調整</a>
-        }
-      </p>
-    }
-    @if (cancels()) {
-      <button
-        uiButton="danger"
-        size="page"
-        type="button"
-        class="go"
-        [disabled]="!ready() || !open()"
-        (click)="cancelOrder()"
-      >
-        取消訂單
-      </button>
-      <a class="small until" [routerLink]="['/g', id()]">回去選商品</a>
-    } @else {
-      <button
-        uiButton="primary"
-        size="page"
-        type="button"
-        class="go"
-        [submitting]="sending()"
-        [disabled]="!ready() || !open() || empty()"
-        (click)="send()"
-      >
-        送出訂單
-      </button>
-      <span class="muted small until">{{ editUntil() }}</span>
-    }
+  <div stepFooter class="actions">
+    <ng-container *ngTemplateOutlet="actions" />
   </div>
 </app-order-step>
+
+<ng-template #amounts>
+  <ui-summary-line label="商品小計" [value]="goods()" />
+  @if (atOrder()) {
+    <ui-summary-line [label]="shippingLabel()" [value]="digits(shipping())" />
+  } @else {
+    <ui-summary-line label="運費" value="選好取貨方式後加上" />
+  }
+  <ui-summary-line sum label="應付金額" [value]="totalText()" />
+  <p class="muted small after">
+    送出後以訂單頁的金額為準。若之後主辦人決定分攤關稅等費用，金額會增加，訂單頁會顯示應補多少。
+  </p>
+</ng-template>
+
+<ng-template #actions>
+  @if (failure(); as f) {
+    <ui-alert class="failure">
+      {{ f.text }}
+      @if (f.adjust) {
+        <a uiAlertAction [routerLink]="['/g', id()]">回去調整</a>
+      }
+    </ui-alert>
+  }
+  @if (cancels()) {
+    <button
+      uiButton="danger"
+      size="page"
+      type="button"
+      class="go"
+      [disabled]="!ready() || !open()"
+      (click)="cancelOrder()"
+    >
+      取消訂單
+    </button>
+    <a class="small until" [routerLink]="['/g', id()]">回去選商品</a>
+  } @else {
+    <button
+      uiButton="primary"
+      size="page"
+      type="button"
+      class="go"
+      [submitting]="sending()"
+      [disabled]="!ready() || !open() || empty()"
+      (click)="send()"
+    >
+      送出訂單
+    </button>
+    <span class="muted small until">{{ editUntil() }}</span>
+  }
+</ng-template>

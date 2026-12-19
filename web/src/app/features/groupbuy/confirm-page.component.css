@@ -1,30 +1,10 @@
-.card {
+.stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  gap: 14px;
 }
 
 a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
   color: var(--accent);
 }
 
@@ -32,49 +12,48 @@ a:hover {
   color: var(--accent-hover);
 }
 
-.head a {
-  justify-content: flex-end;
-  min-width: 44px;
-  box-sizing: border-box;
-  padding: 0 4px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.line {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.num {
-  flex: none;
-}
-
-.total {
-  align-items: baseline;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+.change {
+  position: relative;
+  font-size: 14px;
   font-weight: 700;
+  text-decoration: none;
 }
 
-.big {
-  font-size: 20px;
+.change:hover {
+  text-decoration: underline;
 }
 
+.empty {
+  margin: 0;
+  padding: 12px 14px;
+}
+
+/* What was chosen, one row each: the name of the thing at the left, the choice at the right. */
 .pairs {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 16px;
   margin: 0;
 }
 
+.pairs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 14px;
+  line-height: 1.45;
+}
+
+.pairs > div + div {
+  border-top: 1px solid var(--line);
+}
+
 .pairs dt {
+  flex: none;
   color: var(--text-muted);
 }
 
 .pairs dd {
+  min-width: 0;
   margin: 0;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
@@ -90,49 +69,18 @@ a:hover {
   font-size: 13px;
 }
 
-.strong {
-  font-weight: 700;
-}
-
 .note {
   display: block;
 }
 
-/* When to pay: the line of this page not to miss. */
-.timing {
-  gap: 2px;
-  padding: 13px;
-  border: 1px solid var(--accent);
-  background: var(--selected);
-}
-
-.timing__label {
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.banner,
-.failure {
+.after {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-input);
-  background: var(--danger-bg);
-  color: var(--danger);
-  font-size: 14px;
+  padding: 4px 14px 14px;
 }
 
-.failure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 12px;
-}
-
-.failure a {
-  color: var(--danger);
-  font-weight: 700;
+.timing {
+  display: grid;
+  gap: 4px;
 }
 
 .agreed {
@@ -142,10 +90,30 @@ a:hover {
   font-size: 13px;
 }
 
-.foot {
+.agreed a {
+  position: relative;
+}
+
+/* The amounts and what to press: a phone has the amounts among the sheets and
+   the rest in the bar; from 900px both are the side column's. */
+.side {
+  display: none;
+}
+
+.actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.failure {
+  font-size: 14px;
+}
+
+.failure a {
+  color: inherit;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .go {
@@ -155,4 +123,14 @@ a:hover {
 .until {
   align-self: center;
   text-align: center;
+}
+
+@media (min-width: 900px) {
+  .side {
+    display: block;
+  }
+
+  .amounts {
+    display: none;
+  }
 }

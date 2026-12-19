@@ -112,10 +112,10 @@ for (const [width, height] of [
 
     // Pickup and contact.
     await expect(member).toHaveURL(new RegExp(`/g/${id}/checkout$`));
-    await member.locator('label.option', { hasText: '自取' }).click();
+    await member.getByRole('radio', { name: /自取/ }).check();
     await member.getByLabel('聯絡方式').selectOption({ label: 'LINE' });
     await member.getByLabel('ID', { exact: true }).fill('member1');
-    await member.getByRole('button', { name: '確認訂單內容' }).click();
+    await member.getByRole('button', { name: '下一步：確認送出' }).click();
 
     // Confirm, then send.
     await expect(member).toHaveURL(new RegExp(`/g/${id}/confirm$`));

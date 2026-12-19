@@ -78,13 +78,13 @@ test('flow 7: a tab left open does not send an order for whoever signed in elsew
     .filter({ visible: true })
     .click();
   await expect(pageA).toHaveURL(new RegExp(`/g/${id}/checkout$`));
-  await pageA.locator('label.option', { hasText: '宅配' }).click();
+  await pageA.getByRole('radio', { name: /宅配/ }).check();
   await pageA.getByLabel('地址').fill(address);
   await pageA.getByLabel('收件人姓名').fill(recipient);
   await pageA.getByLabel('手機').fill('0912345678');
   await pageA.getByLabel('聯絡方式').selectOption({ label: 'LINE' });
   await pageA.getByLabel('ID', { exact: true }).fill(`line-a-${run}`);
-  await pageA.getByRole('button', { name: '確認訂單內容' }).click();
+  await pageA.getByRole('button', { name: '下一步：確認送出' }).click();
   await expect(pageA).toHaveURL(new RegExp(`/g/${id}/confirm$`));
   await expect(pageA.getByText(recipient)).toBeVisible();
 
@@ -115,7 +115,7 @@ test('flow 7: a tab left open does not send an order for whoever signed in elsew
   // Page A starts again as member B and says why; A's draft is gone.
   await expect(pageA.getByText('這個瀏覽器換了另一位使用者登入，頁面已重新整理')).toBeVisible();
   await expect(pageA).toHaveURL(new RegExp(`/g/${id}/checkout$`));
-  await expect(pageA.getByRole('button', { name: '確認訂單內容' })).toBeVisible();
+  await expect(pageA.getByRole('button', { name: '下一步：確認送出' })).toBeVisible();
   await expect(pageA.getByText(recipient)).toHaveCount(0);
   const values = await pageA
     .locator('input, textarea')

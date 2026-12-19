@@ -1,5 +1,6 @@
 import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormControl, FormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Theme, type ThemeChoice } from '../../../core/layout/theme';
 import { UiAlert } from '../../../shared/ui/alert/alert';
@@ -8,15 +9,18 @@ import { UiButton } from '../../../shared/ui/button/button';
 import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiColumns } from '../../../shared/ui/columns/columns';
+import { UiContactFields } from '../../../shared/ui/contact-fields/contact-fields';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
+import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
+import { UiSteps } from '../../../shared/ui/steps/steps';
 import { UiSummary, UiSummaryLine } from '../../../shared/ui/summary/summary';
 import { STATUS_TONES, UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
@@ -47,6 +51,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiChip,
     UiChoice,
     UiColumns,
+    UiContactFields,
     UiFact,
     UiFacts,
     UiField,
@@ -56,11 +61,13 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     ProductImageComponent,
     RouterLink,
     UiSegmented,
+    UiSheet,
     UiSkeleton,
     UiEmpty,
     UiLoadError,
     UiNotFound,
     UiStepper,
+    UiSteps,
     UiSummary,
     UiSummaryLine,
     UiTag,
@@ -105,6 +112,16 @@ export class UiShowcase {
     { value: 'transfer', label: '轉帳' },
   ];
   protected readonly payMethod = signal<'cash' | 'transfer'>('cash');
+  protected readonly contact = new FormGroup({
+    platform: new FormControl(0, { nonNullable: true }),
+    handle: new FormControl('', { nonNullable: true }),
+    note: new FormControl('', { nonNullable: true }),
+  });
+  protected readonly contactPlatforms = [
+    { value: 1, label: 'LINE' },
+    { value: 2, label: 'Discord' },
+  ];
+  protected readonly noError = (): string => '';
   protected readonly qtyNormal = signal(1);
   protected readonly qtyMin = signal(0);
   protected readonly qtyMax = signal(2);

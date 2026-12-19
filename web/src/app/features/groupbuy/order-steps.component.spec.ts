@@ -164,7 +164,10 @@ describe('CheckoutPageComponent', () => {
     t.draft.use('g1');
     t.draft.setNoticeAgreed(true);
     const r = await render(t);
-    const options = [...r.el.querySelectorAll('label.option')].map((o) => o.textContent);
+    const options = [...r.el.querySelectorAll('[role="radiogroup"] input[type="radio"]')].map(
+      (radio) => radio.closest('label')?.textContent,
+    );
+    expect(r.el.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('取貨方式');
     expect(options[0]).toContain('自取');
     expect(options[0]).toContain('面交（限雙北）');
     expect(options[0]).toContain('免運');
@@ -180,7 +183,7 @@ describe('CheckoutPageComponent', () => {
     const store = [...r.el.querySelectorAll<HTMLInputElement>('input[type="radio"]')][1];
     store.click();
     await r.settle();
-    must(r.button('確認訂單內容')).click();
+    must(r.button('下一步：確認送出')).click();
     await r.settle();
     await new Promise((res) => setTimeout(res));
 
@@ -199,17 +202,24 @@ describe('CheckoutPageComponent', () => {
     t.cart.set('s1', 2);
     await r.settle();
     const sum = () => must(r.el.querySelector('.sum')).textContent?.replace(/\s+/g, ' ').trim();
-    expect(sum()).toBe('商品 640 + 運費（選取貨方式後計算）商品小計NT$640');
+    const side = () =>
+      [...r.el.querySelectorAll('ui-summary ui-summary-line')].map((l) =>
+        [l.querySelector('.label')?.textContent, l.querySelector('.value')?.textContent].join(' '),
+      );
+    expect(sum()).toBe('2 件，運費選取貨方式後計算商品小計NT$640');
+    expect(r.el.querySelector('ui-summary h2')?.textContent).toBe('你選了 2 件');
+    expect(side().slice(-2)).toEqual(['運費 選取貨方式後計算', '商品小計（估計） NT$640']);
     [...r.el.querySelectorAll<HTMLInputElement>('input[type="radio"]')][1].click();
     await r.settle();
-    expect(sum()).toBe('商品 640 + 運費 60（估計）NT$700');
+    expect(sum()).toBe('2 件，店到店運費 60，估計NT$700');
+    expect(side().slice(-2)).toEqual(['運費（店到店） 60', '應付金額（估計） NT$700']);
   });
 
   it('goes on to confirm once the fields are filled', async () => {
     const t = await setup(CheckoutPageComponent);
     filled(t);
     const r = await render(t);
-    must(r.button('確認訂單內容')).click();
+    must(r.button('下一步：確認送出')).click();
     expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1', 'confirm']);
   });
 });
@@ -343,12 +353,14 @@ describe('the steps before the group buy is read', () => {
       filled(t);
       t.groupBuys.getGroupBuy.mockRejectedValueOnce(new ConnectError('x', Code.Internal));
       const r = await render(t);
-      expect(r.el.querySelector('.steps')).toBeNull();
+      expect(r.el.querySelector('ui-steps')).toBeNull();
       expect(r.el.querySelector('a.back')).not.toBeNull();
       expect(r.el.textContent).not.toContain('NT$0');
       must(r.button('再試一次')).click();
       await r.settle();
-      expect(r.el.querySelectorAll('.steps li').length).toBe(4);
+      expect([...r.el.querySelectorAll('ui-steps li')].map((li) => li.textContent?.trim())).toEqual(
+        ['1 選商品', '2 注意事項', '3 取貨與聯絡', '4 確認送出'],
+      );
     },
   );
 });

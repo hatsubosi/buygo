@@ -12,6 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { OrderDraft } from '../../core/groupbuy/order-draft';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiChoice } from '../../shared/ui/choice/choice';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag, type UiTagTone } from '../../shared/ui/tag/tag';
@@ -38,7 +39,16 @@ const STATUS_TAG_TONES: Record<StripView['state'], UiTagTone> = {
 @Component({
   selector: 'app-notice-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OrderStepComponent, UiButton, UiChoice, UiSkeleton, UiLoadError, UiNotFound, UiTag],
+  imports: [
+    OrderStepComponent,
+    UiButton,
+    UiChoice,
+    UiSheet,
+    UiSkeleton,
+    UiLoadError,
+    UiNotFound,
+    UiTag,
+  ],
   template: `
     <app-order-step
       title="下單前的注意事項"
@@ -47,29 +57,28 @@ const STATUS_TAG_TONES: Record<StripView['state'], UiTagTone> = {
       backLabel="選商品"
       [backLink]="'/g/' + id()"
     >
+      @if (status(); as s) {
+        <ui-tag stepTags [tone]="s.tone">{{ s.label }}</ui-tag>
+      }
+      @if (organizer(); as text) {
+        <span stepTags class="organizer">{{ text }}</span>
+      }
       @if (shop.notFound()) {
         <ui-not-found message="找不到這個團購" />
       } @else if (shop.loadFailed(); as failed) {
         <ui-load-error [reason]="failed.reason" (retry)="load()" />
       } @else if (shop.groupBuy(); as gb) {
-        <div class="meta">
-          @if (status(); as s) {
-            <ui-tag [tone]="s.tone">{{ s.label }}</ui-tag>
-          }
-          <span>{{ organizer() }}</span>
-        </div>
-        <section class="card">
-          <h2>下單前請先看注意事項</h2>
+        <ui-sheet heading="下單前請先看注意事項" padded>
           <p class="text">{{ gb.settings?.noticeText }}</p>
-        </section>
+        </ui-sheet>
         <ui-choice [boxed]="true">
           <input type="checkbox" [checked]="agreed()" (change)="toggle($event)" />
-          我已閱讀並同意以上注意事項
+          <strong>我已閱讀並同意以上注意事項</strong>
         </ui-choice>
       } @else {
         <ui-skeleton [rows]="2" />
       }
-      <div stepFooter>
+      <div stepFooter class="foot">
         <button
           uiButton="primary"
           size="page"
@@ -84,35 +93,18 @@ const STATUS_TAG_TONES: Record<StripView['state'], UiTagTone> = {
     </app-order-step>
   `,
   styles: `
-    .card {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 14px;
-      border-radius: var(--radius-card);
-      background: var(--surface);
-    }
-    .meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 8px;
-      padding: 0 4px;
+    .organizer {
       color: var(--text-muted);
-      font-size: 13px;
-    }
-    h2 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
+      font-weight: 500;
     }
     .text {
       margin: 0;
-      color: var(--text);
-      font-size: 14px;
       line-height: 1.7;
       white-space: pre-line;
       overflow-wrap: anywhere;
+    }
+    .foot {
+      display: contents;
     }
     .go {
       width: 100%;
@@ -128,12 +120,12 @@ export class NoticePageComponent {
   protected readonly id = signal('');
   protected readonly agreed = this.draft.noticeAgreed;
 
-  /** 開放中 · 還有 15 天 */
+  /** 開放中 */
   protected readonly status = computed(() => {
     const gb = this.shop.groupBuy();
     if (!gb) return null;
     const v = stripView(gb, new Date());
-    return { label: `${v.label} · ${v.headline}`, tone: STATUS_TAG_TONES[v.state] };
+    return { label: v.label, tone: STATUS_TAG_TONES[v.state] };
   });
   /** 小安 主辦 · 11/30（一）23:59 截止 */
   protected readonly organizer = computed(() => {

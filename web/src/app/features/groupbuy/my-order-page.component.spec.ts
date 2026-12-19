@@ -238,7 +238,7 @@ describe('MyOrderPageComponent', () => {
       }),
     });
     expect(t.el.querySelector('[data-alert]')).toBeNull();
-    expect(t.el.querySelector('label.option')).toBeNull();
+    expect(t.el.querySelector('input[type="radio"]')).toBeNull();
     expect(t.button('選取貨方式')).toBeUndefined();
     expect(t.el.querySelector('[data-testid="difference"]')?.textContent).toContain('NT$600');
     expect(t.el.querySelectorAll('[data-testid="payment"]')).toHaveLength(3);
@@ -260,10 +260,10 @@ describe('MyOrderPageComponent', () => {
 
   it('saves the chosen pickup and shows it with its note', async () => {
     const t = await setup(MyOrderPageComponent, { query: { pickup: 'choose' } });
-    const options = [...t.el.querySelectorAll('label.option')];
-    expect(options[0].textContent).toContain('面交（限雙北）');
-    expect(options[1].textContent).toContain('黑貓宅急便');
-    options[1].querySelector('input')?.click();
+    const options = [...t.el.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(options[0].closest('label')?.textContent).toContain('面交（限雙北）');
+    expect(options[1].closest('label')?.textContent).toContain('黑貓宅急便');
+    options[1].click();
     await t.settle();
     const fill = (field: string, value: string) => {
       const input = must(t.el.querySelector<HTMLInputElement>(`[data-field="${field}"]`));
@@ -289,7 +289,7 @@ describe('MyOrderPageComponent', () => {
 
   it('does not save a pickup with empty required fields', async () => {
     const t = await setup(MyOrderPageComponent, { query: { pickup: 'choose' } });
-    t.el.querySelectorAll<HTMLInputElement>('label.option input')[1].click();
+    t.el.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
     await t.settle();
     must(t.button('儲存取貨方式')).click();
     await t.settle();
