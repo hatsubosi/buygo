@@ -585,7 +585,7 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     const radios = Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input'));
     expect(radios.map((r) => r.checked)).toEqual([false, true]);
     expect(t.el.textContent).toContain('已下單的人');
-    expect(t.el.textContent).toContain('等於公開');
+    expect(t.el.textContent).toContain('看得到這一頁的人都看得到');
   });
 
   it('shows no rows and no audience choice when there are none', async () => {

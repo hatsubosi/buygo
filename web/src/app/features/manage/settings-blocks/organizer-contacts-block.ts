@@ -91,7 +91,7 @@ import {
     </div>
     @if (rows().length > 0) {
       <fieldset class="audience">
-        <legend>誰看得到</legend>
+        <legend>聯絡方式誰看得到</legend>
         <ui-choice
           ><input type="radio" [formControl]="visibility()" [value]="Visibility.PARTICIPANTS" />{{
             participantsLabel()
@@ -99,7 +99,7 @@ import {
         >
         <ui-choice
           ><input type="radio" [formControl]="visibility()" [value]="Visibility.EVERYONE" />所有人
-          <span class="muted">（等於公開：沒登入的人也看得到）</span></ui-choice
+          <span class="muted">（看得到這一頁的人都看得到）</span></ui-choice
         >
       </fieldset>
     }

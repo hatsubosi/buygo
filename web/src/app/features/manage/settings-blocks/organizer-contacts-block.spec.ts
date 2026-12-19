@@ -101,7 +101,7 @@ describe('OrganizerContactsBlockComponent', () => {
     const labels = Array.from(t.el.querySelectorAll('.audience ui-choice')).map((c) =>
       c.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(labels).toEqual(['已報名的人', '所有人 （等於公開：沒登入的人也看得到）']);
+    expect(labels).toEqual(['已報名的人', '所有人 （看得到這一頁的人都看得到）']);
     const radios = Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input'));
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
     radios[1].click();
