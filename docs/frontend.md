@@ -32,6 +32,16 @@
 | `--scrim` | `rgb(10 13 40 / 0.55)` | `rgb(0 0 0 / 0.6)` | 對話框後面的遮罩 |
 | `--discord` | `#5865f2` | 同左 | Discord 登入按鈕（文字 `--on-discord`，白色） |
 | `--line-brand` | `#06c755` | 同左 | LINE 登入按鈕（文字 `--on-line-brand`，`#052e16`；框 `--line-brand-edge`，`#04983f`） |
+| `--on-discord` | `#ffffff` | 同左 | Discord 登入按鈕上的字 |
+| `--line-brand-edge` | `#04983f` | 同左 | LINE 登入按鈕的框 |
+| `--on-line-brand` | `#052e16` | 同左 | LINE 登入按鈕上的字 |
+| `--cover-solid-1` | `#cfe4ff` | `#1d3f77` | 沒有圖片時的底色之一（依項目 ID 選） |
+| `--cover-solid-2` | `#e2d9ff` | `#3d3186` | 沒有圖片時的底色之一（依項目 ID 選） |
+| `--cover-solid-3` | `#ffdcc2` | `#7a3f1c` | 沒有圖片時的底色之一（依項目 ID 選） |
+| `--cover-solid-4` | `#c8ede4` | `#175549` | 沒有圖片時的底色之一（依項目 ID 選） |
+| `--cover-solid-5` | `#f6d3ee` | `#6a2760` | 沒有圖片時的底色之一（依項目 ID 選） |
+| `--cover-solid-6` | `#e3efb4` | `#4a5718` | 沒有圖片時的底色之一（依項目 ID 選） |
+| `--on-cover` | `#14193d` | `#ffffff` | 壓在這六個底色上的字 |
 
 - **哪一組**：`<html>` 上的 `data-theme` 是 `light` 或 `dark`，深色那一組寫在 `:root[data-theme='dark']`。預設跟著裝置的設定（`prefers-color-scheme`），裝置改了畫面跟著改；
   也可以固定成淺色或深色，這個選擇只記在這個裝置的瀏覽器裡（`localStorage` 的 `buygo.theme`），不存在帳號上。
