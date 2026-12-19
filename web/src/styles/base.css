@@ -111,8 +111,8 @@ textarea {
   width: 100%;
   padding: 0.75rem;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--radius-input);
   color: var(--text);
   font-family: inherit;
 }
@@ -129,7 +129,8 @@ textarea {
 input:where(:focus),
 select:where(:focus),
 textarea:where(:focus) {
-  outline: none;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 0;
   border-color: var(--accent);
 }
 

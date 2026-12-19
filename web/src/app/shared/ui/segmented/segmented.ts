@@ -29,23 +29,37 @@ export interface UiSegment<T extends string> {
   `,
   styles: `
     :host {
+      --inner-radius: calc(var(--radius-input) - 1.5px);
       display: inline-flex;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 12px;
-      background: var(--surface-sunken);
+      overflow: hidden;
+      border: 1.5px solid var(--edge);
+      border-radius: var(--radius-input);
+      background: var(--surface);
     }
     .segment {
       height: 44px;
       min-width: 112px;
       padding: 0 20px;
       border: 0;
-      border-radius: 10px;
+      border-left: 1px solid var(--line);
+      border-radius: 0;
       background: transparent;
-      color: var(--text-muted);
+      color: var(--text);
       font: inherit;
       font-size: 15px;
       cursor: pointer;
+      transition:
+        background-color var(--t-fast) var(--ease),
+        box-shadow var(--t-fast) var(--ease),
+        color var(--t-fast) var(--ease);
+    }
+    /* The chosen segment's frame follows the outer corners at both ends. */
+    .segment:first-child {
+      border-left: 0;
+      border-radius: var(--inner-radius) 0 0 var(--inner-radius);
+    }
+    .segment:last-child {
+      border-radius: 0 var(--inner-radius) var(--inner-radius) 0;
     }
     :host(.stretch) {
       display: flex;
@@ -56,20 +70,22 @@ export interface UiSegment<T extends string> {
       padding: 0 8px;
     }
     .segment--on {
-      background: var(--accent);
-      color: var(--on-accent);
+      background: var(--selected);
+      box-shadow: inset 0 0 0 1.5px var(--accent);
+      color: var(--accent-hover);
       font-weight: 700;
     }
     .segment:disabled {
-      color: var(--text-disabled);
-      cursor: default;
+      color: var(--text-muted);
+      cursor: not-allowed;
     }
     .segment--on:disabled {
-      background: var(--line);
+      background: var(--surface-sunken);
+      box-shadow: inset 0 0 0 1.5px var(--text-muted);
     }
     .segment:focus-visible {
       outline: 2px solid var(--accent);
-      outline-offset: 2px;
+      outline-offset: -3px;
     }
   `,
 })

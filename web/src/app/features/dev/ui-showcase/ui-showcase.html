@@ -83,10 +83,21 @@
         <ui-choice><input type="checkbox" />我已閱讀注意事項</ui-choice>
         <ui-choice><input type="checkbox" checked />同意並開始選商品</ui-choice>
         <ui-choice><input type="checkbox" disabled />停用</ui-choice>
+        <ui-choice><input type="checkbox" checked disabled />停用但已勾</ui-choice>
       </div>
       <div>
         <ui-choice><input type="radio" name="demo-ship" checked />店到店</ui-choice>
         <ui-choice><input type="radio" name="demo-ship" />宅配</ui-choice>
+        <ui-choice [boxed]="true"><input type="checkbox" />有框的（等這一勾才能往下）</ui-choice>
+      </div>
+      <div class="stack">
+        <span class="label">連在一起的列（相鄰兩列都選了，中間只有一條線）</span>
+        <div class="ui-rows">
+          <ui-choice><input type="checkbox" checked />現金</ui-choice>
+          <ui-choice><input type="checkbox" checked />轉帳</ui-choice>
+          <ui-choice><input type="checkbox" />面交時再說</ui-choice>
+          <ui-choice><input type="checkbox" checked />貨到付款</ui-choice>
+        </div>
       </div>
       <div class="stack">
         <span class="label">分段切換</span>

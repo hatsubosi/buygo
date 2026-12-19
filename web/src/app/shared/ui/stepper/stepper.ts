@@ -6,12 +6,13 @@ let nextStepperId = 0;
 
 /**
  * Quantity stepper: minus, number, plus, each at least 44px. The number can be
- * typed. At the lower limit minus is disabled; at the upper limit plus is
+ * typed. Above 0 the frame and the number take the pen colour. At the lower limit minus is disabled; at the upper limit plus is
  * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath.
  */
 @Component({
   selector: 'ui-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.has-quantity]': 'value() > 0' },
   imports: [UiIcon],
   template: `
     <div class="box">
@@ -59,9 +60,17 @@ let nextStepperId = 0;
       display: inline-flex;
       align-items: center;
       overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--bg);
+      border: 1.5px solid var(--edge);
+      border-radius: var(--radius-input);
+      background: var(--surface);
+      transition: border-color var(--t-fast) var(--ease);
+    }
+    /* Something is chosen: the frame and the number take the pen colour. */
+    :host(.has-quantity) .box {
+      border-color: var(--accent);
+    }
+    :host(.has-quantity) .num:not(:disabled) {
+      color: var(--accent);
     }
     .step {
       display: flex;
@@ -77,7 +86,7 @@ let nextStepperId = 0;
     }
     .step:disabled {
       color: var(--text-disabled);
-      cursor: default;
+      cursor: not-allowed;
     }
     .step:focus-visible,
     .num:focus-visible {
@@ -103,7 +112,7 @@ let nextStepperId = 0;
       outline: none;
     }
     .num:disabled {
-      color: var(--text-disabled);
+      color: var(--text-muted);
     }
     .reason {
       color: var(--text-muted);

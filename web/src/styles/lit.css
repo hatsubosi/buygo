@@ -1,0 +1,62 @@
+/* A chosen row lights up: the same look for a ticked choice, a product with a
+   quantity, a registration item, a row picked in a list. A page marks its own
+   rows with .is-lit; ui-choice lights itself.
+   The frame is an inset shadow, so lighting up never moves the content. */
+ui-choice:has(input:checked),
+.is-lit {
+  --lit-top: inset 0 1.5px 0 var(--accent);
+  --lit-bottom: inset 0 -1.5px 0 var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+/* Rows that touch: <div class="ui-rows"> draws one frame around them and a
+   thin line between them. */
+.ui-rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.ui-rows > * {
+  border-radius: 0;
+}
+
+.ui-rows > * + * {
+  border-top: 1px solid var(--line);
+}
+
+/* Two lit rows in a row would show two lines where they meet. The lower row's
+   dividing line (1px) takes the pen colour and the upper row adds 0.5px, so
+   the join is 1.5px like the rest of the frame, and the sides run through.
+   :has() cannot hold another :has(), hence the ui-choice > input form. */
+.ui-rows > :is(ui-choice:has(input:checked), .is-lit):has(+ .is-lit, + ui-choice input:checked),
+.ui-rows > :is(ui-choice:has(input:checked), .is-lit) + :is(ui-choice:has(input:checked), .is-lit) {
+  box-shadow:
+    inset 1.5px 0 0 var(--accent),
+    inset -1.5px 0 0 var(--accent),
+    var(--lit-top),
+    var(--lit-bottom);
+}
+
+.ui-rows > :is(ui-choice:has(input:checked), .is-lit):has(+ .is-lit, + ui-choice input:checked) {
+  --lit-bottom: inset 0 -0.5px 0 var(--accent);
+}
+
+.ui-rows > :is(ui-choice:has(input:checked), .is-lit) + :is(ui-choice:has(input:checked), .is-lit) {
+  --lit-top: 0 0 transparent;
+  border-top-color: var(--accent);
+}
+
+/* The first and the last row follow the frame's corners, so a lit frame is not cut off there. */
+.ui-rows > :first-child {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+.ui-rows > :last-child {
+  border-bottom-right-radius: inherit;
+  border-bottom-left-radius: inherit;
+}
