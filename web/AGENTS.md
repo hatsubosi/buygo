@@ -11,7 +11,7 @@ run from `web/`.
 ## Commands
 
 - Install: `npm ci` (also provides the TypeScript codegen plugins used by `buf generate`).
-- Build: `npm run build`
+- Build: `npm run build`. It also warns when one component's styles pass 4 kB; warnings print as `[WARNING]`, so search its log without case.
 - Tests: `npm run test:coverage` — plain `ng test` is watch mode and never
   exits; don't use it in agent runs.
 - Lint: `npm run lint` · Format check: `npm run format:check`
