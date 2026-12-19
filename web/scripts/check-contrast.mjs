@@ -39,6 +39,8 @@ const pairs = [
   ['text', 'surface', TEXT],
   ['text', 'surface-sunken', TEXT],
   ['text', 'selected', TEXT],
+  ['text', 'warn-bg', TEXT],
+  ['text', 'danger-bg', TEXT],
   ['text-muted', 'bg', TEXT],
   ['text-muted', 'surface', TEXT],
   ['text-muted', 'surface-sunken', TEXT],

@@ -1,6 +1,7 @@
 import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Theme, type ThemeChoice } from '../../../core/layout/theme';
+import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
@@ -33,6 +34,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     KeyValuePipe,
+    UiAlert,
     UiButton,
     UiChip,
     UiChoice,
