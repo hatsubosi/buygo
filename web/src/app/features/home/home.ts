@@ -50,6 +50,8 @@ export function homeCase(
 }
 
 export interface Hero {
+  /** The ID of the group buy or event. */
+  id: string;
   link: string;
   title: string;
   /** 浩子 主辦 · 403 項商品 · 今天 23:59 截止 */
@@ -76,6 +78,7 @@ export function hero(f: GetHomeFeaturedResponse, now: Date): Hero {
     parts.push(`${closing ? closingDeadline(deadline, now) : formatDeadline(deadline, now)} 截止`);
   }
   return {
+    id: isEvent ? f.eventId : f.groupBuyId,
     link: isEvent ? `/e/${f.eventId}` : `/g/${f.groupBuyId}`,
     title: f.title,
     meta: parts.join(' · '),

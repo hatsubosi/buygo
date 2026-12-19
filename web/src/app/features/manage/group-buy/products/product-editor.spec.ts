@@ -10,6 +10,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
+import { coverColour } from '../../../../shared/utils/cover-colour';
 import { ProductEditorComponent, type ProductEditorData } from './product-editor';
 
 /** The value, or a failed test when it is missing. */
@@ -105,6 +106,18 @@ async function setup(o: Options = {}) {
 }
 
 describe('ProductEditorComponent', () => {
+  it('draws a missing product picture in the colour of the product, neutral before it is saved', async () => {
+    const saved = await setup({ product: plain() });
+    const thumb = must(saved.el.querySelector<HTMLElement>('.thumb--empty'));
+    expect(thumb.style.background).toBe(coverColour('p1'));
+    expect(thumb.style.background).toMatch(/^var\(--cover-solid-[1-6]\)$/);
+    TestBed.resetTestingModule();
+    const fresh = await setup();
+    expect(must(fresh.el.querySelector<HTMLElement>('.thumb--empty')).style.background).toBe(
+      'var(--surface-sunken)',
+    );
+  });
+
   it('a new product shows no spec list, only 數量上限 and 每人限購, and sends one unnamed spec', async () => {
     const t = await setup();
     expect(t.el.querySelector('h3')?.textContent).toBe('新增商品');

@@ -267,6 +267,19 @@ describe('HomeComponent', () => {
     expect(card.textContent).toContain('我報了 2 個項目 · 尚未付款 NT$400');
   });
 
+  it('keeps the gradient on the hero and on the cards of both lists', async () => {
+    const f = await setup({
+      featured: featured(new Date(+NOW + 2 * DAY)),
+      list: [OPEN, OTHER],
+      events: [create(EventSchema, { id: 'e9', effectiveStatus: LifecycleStatus.OPEN })],
+    });
+    const covers = Array.from(
+      (f.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('app-product-image'),
+    );
+    expect(covers).toHaveLength(3);
+    for (const cover of covers) expect(cover.style.background).toBe('var(--cover-gradient)');
+  });
+
   it('does not repeat the featured event in the list', async () => {
     const f = await setup({
       featured: create(GetHomeFeaturedResponseSchema, { eventId: 'e1', title: '桌遊' }),

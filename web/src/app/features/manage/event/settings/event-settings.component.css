@@ -83,7 +83,6 @@ h1 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(120% 90% at 85% 10%, #6d4fd6 0%, #3a2a78 38%, #191622 100%);
   color: var(--text-muted);
   font-size: 13px;
 }

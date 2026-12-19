@@ -24,6 +24,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { CART_STASH_KEY, GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { coverColour } from '../../shared/utils/cover-colour';
 import { ProductPageComponent } from './product-page.component';
 import { ShopPageComponent } from './shop-page.component';
 
@@ -145,6 +146,15 @@ describe('ShopPageComponent', () => {
     expect(t.el.textContent).toContain('小安 主辦 · ¥1 = NT$0.215');
     expect(t.el.querySelectorAll('app-product-card')).toHaveLength(3);
     expect(t.groupBuys.getMyGroupBuyOrder).not.toHaveBeenCalled();
+  });
+
+  it('draws a product without a picture in the flat colour of its own ID', async () => {
+    const t = await setup(ShopPageComponent);
+    const cover = (id: string) =>
+      t.el.querySelector<HTMLElement>(`[data-testid="product-${id}"] app-product-image`);
+    expect(cover('snack')?.style.background).toBe(coverColour('snack'));
+    expect(cover('shirt')?.style.background).toBe(coverColour('shirt'));
+    expect(cover('snack')?.style.background).toMatch(/^var\(--cover-solid-[1-6]\)$/);
   });
 
   it('disables plus at the limit and says why', async () => {
@@ -308,6 +318,12 @@ describe('ProductPageComponent', () => {
       'input[aria-label="黑 S 數量"]',
     );
     expect(field?.value).toBe('1');
+  });
+
+  it('draws the product page picture in the same colour as the card', async () => {
+    const t = await setup(ProductPageComponent, { productId: 'shirt' });
+    const cover = t.el.querySelector<HTMLElement>('app-product-image');
+    expect(cover?.style.background).toBe(coverColour('shirt'));
   });
 
   it('says so when the product is not in the group buy', async () => {

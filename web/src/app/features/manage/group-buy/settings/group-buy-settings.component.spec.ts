@@ -37,6 +37,7 @@ import { FavoritesService } from '../../../../core/user/favorites.service';
 import type { UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { coverColour } from '../../../../shared/utils/cover-colour';
 import { GroupBuySettingsComponent, statusTexts } from './group-buy-settings.component';
 import type { StatusDialogData } from './status-dialog';
 
@@ -425,6 +426,18 @@ describe('GroupBuySettingsComponent', () => {
     expect(ctx.el.textContent).toContain('已有人下單，所以不能刪除，只能封存。');
     ctx.click('封存這個團購');
     expect((ctx.opened[0].data as StatusDialogData).danger).toBe(true);
+  });
+
+  it('draws a missing cover as the flat colour of the group buy, and neutral while it is new', async () => {
+    const saved = await setup();
+    const cover = must(saved.el.querySelector<HTMLElement>('.cover__img--empty'));
+    expect(cover.style.background).toBe(coverColour('g1'));
+    expect(cover.style.background).toMatch(/^var\(--cover-solid-[1-6]\)$/);
+    TestBed.resetTestingModule();
+    const fresh = await setup({ id: null });
+    expect(must(fresh.el.querySelector<HTMLElement>('.cover__img--empty')).style.background).toBe(
+      'var(--surface-sunken)',
+    );
   });
 
   it('uploads a cover and sends its key on save', async () => {

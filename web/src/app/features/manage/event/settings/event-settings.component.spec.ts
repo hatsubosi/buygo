@@ -38,6 +38,7 @@ import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import type { StatusDialogData } from '../../group-buy/settings/status-dialog';
 import { EventFrameState } from '../event-frame.state';
+import { coverColour } from '../../../../shared/utils/cover-colour';
 import { EventSettingsComponent } from './event-settings.component';
 
 /** The value, or a failed test when it is missing. */
@@ -209,6 +210,18 @@ async function setup(o: Options = {}) {
 }
 
 describe('EventSettingsComponent', () => {
+  it('draws a missing cover as the flat colour of the event, and neutral while it is new', async () => {
+    const saved = await setup();
+    const cover = must(saved.el.querySelector<HTMLElement>('.cover__img--empty'));
+    expect(cover.style.background).toBe(coverColour('e1'));
+    expect(cover.style.background).toMatch(/^var\(--cover-solid-[1-6]\)$/);
+    TestBed.resetTestingModule();
+    const fresh = await setup({ id: null });
+    expect(must(fresh.el.querySelector<HTMLElement>('.cover__img--empty')).style.background).toBe(
+      'var(--surface-sunken)',
+    );
+  });
+
   it('fills the page and saves every setting, item and discount', async () => {
     const ctx = await setup();
     expect(ctx.input('活動名稱').value).toBe('12/20 桌遊聚會');

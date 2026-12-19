@@ -23,7 +23,7 @@ import { SpecChoiceComponent } from './spec-choice';
   },
   template: `
     <a class="thumb" [routerLink]="detailLink()" [attr.aria-label]="product().name + ' 的詳情'">
-      <app-product-image [url]="product().imageUrl" />
+      <app-product-image [itemId]="product().id" [url]="product().imageUrl" />
     </a>
     <div class="head">
       <div class="title">

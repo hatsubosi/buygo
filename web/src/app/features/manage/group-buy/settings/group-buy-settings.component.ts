@@ -42,6 +42,7 @@ import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { coverColour } from '../../../../shared/utils/cover-colour';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { toInput, withDeviceZone } from '../../../../shared/utils/local-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
@@ -126,6 +127,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   /** Null on /manage/g/new. */
   private readonly id = this.route.snapshot.paramMap.get('id');
   protected readonly isNew = this.id === null;
+  /** The flat colour of a cover that is missing; the neutral one while the item is new. */
+  protected readonly coverBackground = coverColour(this.id);
 
   protected readonly form = settingsForm();
   protected readonly c = this.form.controls;

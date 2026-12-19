@@ -56,7 +56,7 @@
 
       @if (hero(); as h) {
         <a class="hero" [class.hero--closing]="h.closing" [routerLink]="h.link" data-testid="hero">
-          <app-product-image class="hero__cover" [url]="h.cover" />
+          <app-product-image class="hero__cover" [itemId]="h.id" gradient [url]="h.cover" />
           <span class="hero__shade"></span>
           <span class="hero__body">
             @if (h.closing) {
@@ -124,7 +124,7 @@
             @for (c of cards(); track c.id) {
               <li>
                 <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
-                  <app-product-image class="card__cover" [url]="c.cover" />
+                  <app-product-image class="card__cover" [itemId]="c.id" gradient [url]="c.cover" />
                   <span class="card__body">
                     <strong class="card__title">{{ c.title }}</strong>
                     <span class="card__meta">{{ c.meta }}</span>
@@ -155,7 +155,7 @@
             @for (c of eventCards(); track c.id) {
               <li>
                 <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
-                  <app-product-image class="card__cover" [url]="c.cover" />
+                  <app-product-image class="card__cover" [itemId]="c.id" gradient [url]="c.cover" />
                   <span class="card__body">
                     <strong class="card__title">{{ c.title }}</strong>
                     <span class="card__meta">{{ c.meta }}</span>

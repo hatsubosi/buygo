@@ -24,6 +24,7 @@ import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dial
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { coverColour } from '../../../../shared/utils/cover-colour';
 import { ROUNDING_DIGITS, ROUNDING_METHODS } from '../settings/settings-form';
 import {
   addSpec,
@@ -93,6 +94,8 @@ export class ProductEditorComponent {
   protected readonly roundingMethods = ROUNDING_METHODS;
   protected readonly RoundingMethod = RoundingMethod;
   protected readonly isNew = !this.data.product;
+  /** The flat colour of a product picture that is missing; the neutral one before it is saved. */
+  protected readonly thumbBackground = coverColour(this.data.product?.id);
 
   protected readonly step = signal<Step>('form');
   protected readonly error = signal('');

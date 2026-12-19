@@ -9,7 +9,7 @@
   } @else if (shop.groupBuy()) {
     @if (product(); as p) {
       <div class="hero">
-        <app-product-image [url]="p.imageUrl" />
+        <app-product-image [itemId]="p.id" [url]="p.imageUrl" />
         <a class="close" [routerLink]="['/g', id()]" aria-label="關閉商品詳情">
           <ui-icon name="close" />
         </a>

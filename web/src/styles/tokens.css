@@ -30,7 +30,17 @@
   --scrim: rgba(0, 0, 0, 0.6);
 
   --cover-gradient: radial-gradient(120% 90% at 85% 10%, #6d4fd6 0%, #3a2a78 38%, #191622 100%);
-  --cover-gradient-warn: radial-gradient(120% 90% at 15% 0%, #7a5a1a 0%, #3b2d12 40%, #191622 100%);
+
+  /*
+   * Where a picture is missing, each item gets one of these flat colours, chosen from its ID
+   * (shared/utils/cover-colour.ts). Dark enough for --text-muted labels (4.5:1 or more).
+   */
+  --cover-solid-1: #38296a;
+  --cover-solid-2: #18375f;
+  --cover-solid-3: #0f3d3c;
+  --cover-solid-4: #1e3d18;
+  --cover-solid-5: #423410;
+  --cover-solid-6: #582540;
 
   --font-sans: 'Noto Sans TC', system-ui, sans-serif;
 

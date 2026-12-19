@@ -49,7 +49,9 @@
           @if (c.imageUrl.value) {
             <img class="thumb" [src]="c.imageUrl.value" alt="商品圖" referrerpolicy="no-referrer" />
           } @else {
-            <span class="thumb thumb--empty" aria-hidden="true">商品圖</span>
+            <span class="thumb thumb--empty" aria-hidden="true" [style.background]="thumbBackground"
+              >商品圖</span
+            >
           }
           <button
             uiButton="secondary"

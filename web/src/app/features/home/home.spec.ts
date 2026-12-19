@@ -105,6 +105,7 @@ describe('hero', () => {
       NOW,
     );
     expect(h).toEqual({
+      id: 'g1',
       link: '/g/g1',
       title: '零食團',
       meta: '浩子 主辦 · 403 項商品 · 今天 17:12 截止',
@@ -132,6 +133,7 @@ describe('hero', () => {
       }),
       NOW,
     );
+    expect(h.id).toBe('e1');
     expect(h.link).toBe('/e/e1');
     expect(h.meta).toBe('小安 主辦 · 2 個項目');
     expect(h.countdown).toBe('不限時間');
