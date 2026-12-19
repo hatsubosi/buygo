@@ -401,7 +401,30 @@ describe('the organizer contacts on the group buy page (GB-23)', () => {
     const scrolled = vi.fn();
     if (contacts) contacts.scrollIntoView = scrolled;
     link?.click();
-    expect(scrolled).toHaveBeenCalled();
+    t.fixture.detectChanges();
+    expect(scrolled).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+    expect(document.activeElement).toBe(contacts);
+    // A frame shows where the page landed, and is gone when its animation ends.
+    expect(contacts?.classList.contains('arrived')).toBe(true);
+    contacts?.dispatchEvent(new Event('animationend'));
+    t.fixture.detectChanges();
+    expect(contacts?.classList.contains('arrived')).toBe(false);
+  });
+
+  it('goes to them at once for someone who asked for less motion', async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ settings: settings(OrganizerContactVisibility.EVERYONE) }),
+    });
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('prefers-reduced-motion') }));
+    const contacts = t.el.querySelector<HTMLElement>('app-organizer-contacts');
+    const scrolled = vi.fn();
+    if (contacts) contacts.scrollIntoView = scrolled;
+    try {
+      t.el.querySelector<HTMLButtonElement>('[data-testid="facts"] button')?.click();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(scrolled).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
     expect(document.activeElement).toBe(contacts);
   });
 

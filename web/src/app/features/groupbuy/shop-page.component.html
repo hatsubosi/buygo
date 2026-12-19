@@ -48,7 +48,13 @@
         <ui-empty message="這個團購還沒有商品" />
       }
       @if (publicContacts(); as contacts) {
-        <app-organizer-contacts class="contacts" tabindex="-1" [contacts]="contacts" />
+        <app-organizer-contacts
+          class="contacts"
+          tabindex="-1"
+          [class.arrived]="contactsArrived()"
+          [contacts]="contacts"
+          (animationend)="contactsArrived.set(false)"
+        />
       }
       @if (showSummary()) {
         <app-cart-summary

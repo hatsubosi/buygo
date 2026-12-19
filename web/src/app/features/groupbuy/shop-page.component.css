@@ -43,3 +43,21 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
 }
+
+/* The link in the organiser's cell brought the page here: a frame says where, then fades.
+   With reduced motion the times are 0 and nothing shows. */
+.contacts.arrived {
+  animation: arrived calc(var(--t-slow) * 4) var(--ease);
+}
+
+@keyframes arrived {
+  0%,
+  45% {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+  100% {
+    border-color: var(--line);
+    box-shadow: 0 0 0 3px transparent;
+  }
+}

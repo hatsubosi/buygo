@@ -80,6 +80,8 @@ export class ShopPageComponent {
   protected readonly cart = inject(GroupBuyCart);
 
   private readonly id = signal('');
+  /** On while the contacts show the frame that says "here" after the link brought the page to them. */
+  protected readonly contactsArrived = signal(false);
   protected readonly now = signal(new Date());
 
   protected readonly groupBuy = this.shop.groupBuy;
@@ -147,8 +149,11 @@ export class ShopPageComponent {
   /** 聯絡方式 N 個: to the contacts under the products, which take the focus. */
   protected showContacts(): void {
     const contacts = this.el.querySelector<HTMLElement>('app-organizer-contacts');
-    contacts?.scrollIntoView({ block: 'center' });
+    const still =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    contacts?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
     contacts?.focus({ preventScroll: true });
+    this.contactsArrived.set(true);
   }
 
   /** 下一步, or 查看我的訂單 once closed. */
