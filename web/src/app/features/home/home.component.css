@@ -1,247 +1,20 @@
-.page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'side'
-    'hero'
-    'list';
-  gap: 12px;
-  box-sizing: border-box;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 12px var(--page-gutter) 24px;
-  font-size: 15px;
+:host {
+  display: block;
 }
 
-.todo:focus-visible,
-.hero:focus-visible,
-.card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.side {
-  grid-area: side;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.hello {
-  display: flex;
-  flex-direction: column;
-  padding: 0 4px;
-}
-
-.hello__name {
-  color: var(--text-muted);
-  font-size: 14px;
-}
-
-.hello__title {
+h2,
+p,
+ul {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.3;
-  /* Two lines break between phrases (after 、), not inside 開放中. */
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 
-.ann {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.ann__list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
+ul {
   padding: 0;
   list-style: none;
-}
-
-.ann__all {
-  align-self: flex-start;
-}
-
-/* Announcements and the explanation share the hero's grid area. */
-.top {
-  grid-area: hero;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.todos {
-  padding: 12px 14px 4px;
-  border-radius: var(--radius-card);
-  background: var(--warn-bg);
-}
-
-.todos__title {
-  margin: 0 0 4px;
-  color: var(--warn);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.todos ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.todos li + li {
-  border-top: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
-}
-
-.todo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 10px 0;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.todo__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
-}
-
-.todo strong {
-  color: var(--warn);
-}
-
-.todo ui-icon {
-  flex: none;
-  color: var(--warn);
-}
-
-.hero {
-  grid-area: hero;
-  position: relative;
-  display: flex;
-  min-height: 248px;
-  overflow: hidden;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.hero--closing {
-  border-color: var(--warn);
-}
-
-.hero__cover,
-.hero__shade {
-  position: absolute;
-  inset: 0;
-}
-
-.hero__shade {
-  background: linear-gradient(
-    to bottom,
-    transparent 20%,
-    color-mix(in srgb, var(--bg) 92%, transparent) 85%
-  );
-}
-
-.hero__body {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-}
-
-.hero__count {
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.hero--closing .hero__count {
-  color: var(--warn);
-}
-
-.hero__foot {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-}
-
-.hero__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.hero__title {
-  font-size: 18px;
-  overflow-wrap: anywhere;
-}
-
-.hero__meta {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.hero__go {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: var(--radius-button);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.hero:hover .hero__go {
-  background: var(--accent-hover);
-}
-
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 20px 18px;
-  border-radius: var(--radius-card);
-  background: linear-gradient(135deg, var(--selected) 0%, var(--surface) 100%);
-}
-
-.empty__title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.35;
 }
 
 .empty__text {
-  margin: 0;
+  margin-top: 6px;
   color: var(--text-muted);
 }
 
@@ -249,64 +22,368 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 14px;
+}
+
+/* What the member has to do: across the page, over everything else. */
+.todos {
+  margin-top: 16px;
+  border-radius: var(--radius-card);
+  background: var(--warn-bg);
+}
+
+.todos h2 {
+  padding: 10px 14px 0;
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 6px 14px 12px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.todos li + li .todo {
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
+}
+
+.todo ui-icon {
+  flex: none;
+  color: var(--warn);
+}
+
+.layout {
+  margin-top: 16px;
+}
+
+/* A phone shows one announcement, as one line that opens them all. */
+.newsline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  margin-top: 4px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.empty__actions a {
-  flex: 1 1 200px;
+.newsline__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
 }
 
-@media (min-width: 900px) {
-  .page {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    grid-template-areas:
-      'hero side'
-      'list list';
-    gap: 20px;
-    padding: 24px;
+.newsline__text > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.newsline__text span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.newsline__more {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A pinned one gets its title and two lines of what it says. */
+.newsline--pin {
+  display: block;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+
+.newsline__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.newsline__head .newsline__more {
+  margin-left: auto;
+}
+
+.newsline--pin strong,
+.newsline__body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.newsline--pin strong {
+  margin-top: 6px;
+}
+
+.newsline__body {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.news {
+  display: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.news header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1.5px solid var(--edge);
+}
+
+.news h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.news li {
+  padding: 12px 14px;
+}
+
+.news li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* The featured one. Without a picture its own colour is the ground and the
+   name is the cover; with one the picture speaks and the name is smaller. */
+.feature {
+  --facts-edge: var(--on-cover);
+  --facts-line: color-mix(in srgb, var(--on-cover) 22%, transparent);
+  --facts-label: color-mix(in srgb, var(--on-cover) 74%, transparent);
+  --name-size: 44px;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  color: var(--on-cover);
+  text-decoration: none;
+}
+
+.feature__text {
+  display: block;
+  padding: 16px 16px 0;
+}
+
+.feature__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+/* Up to 10 characters at full size, up to 20 at about 0.7, longer at about
+   0.55 and never under 22px; three lines at most. */
+.feature__name {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 14px 0 16px;
+  font-size: max(22px, calc(var(--name-size) * var(--name-scale, 1)));
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.feature__name[data-size='2'] {
+  --name-scale: 0.72;
+  line-height: 1.2;
+}
+
+.feature__name[data-size='3'] {
+  --name-scale: 0.56;
+  line-height: 1.25;
+}
+
+.feature__go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.feature--closing {
+  outline: 1.5px solid var(--warn);
+  outline-offset: -1.5px;
+}
+
+.feature--photo {
+  --facts-edge: var(--edge);
+  --facts-line: var(--line);
+  --facts-label: var(--text-muted);
+  --name-size: 30px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.feature__photo {
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
+
+.feature--photo .feature__text {
+  padding-top: 14px;
+}
+
+.feature--photo .feature__name {
+  margin: 8px 0 14px;
+}
+
+.lists {
+  display: grid;
+  align-items: start;
+  gap: 0 24px;
+}
+
+.list__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 0 8px;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.list__title small {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.row__cover {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+}
+
+.row__name {
+  font-size: 16px;
+}
+
+.row__line {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.row__mine {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.row--closed .row__name {
+  color: var(--text-muted);
+}
+
+@media (min-width: 768px) {
+  .newsline {
+    display: none;
   }
 
-  .page--empty,
-  .page--fresh {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'hero'
-      'list';
+  .news {
+    display: block;
   }
 
-  .top {
-    gap: 16px;
+  .feature {
+    --name-size: 84px;
   }
 
-  /* The hero fills the row next to the side column, up to a limit: a very long
-     announcement leaves a gap below it rather than a huge cover. */
-  .hero {
-    min-height: 436px;
-    max-height: 640px;
+  .feature__text {
+    padding: 24px 28px 0;
   }
 
-  .hero__body {
-    padding: 28px;
+  .feature__name {
+    margin: 28px 0;
   }
 
-  .hero__count {
-    font-size: 64px;
+  .feature__go {
+    padding: 14px 28px;
+    font-size: 16px;
   }
 
-  .hero__title {
-    font-size: 24px;
+  /* The picture takes the right side; the bar runs under both. */
+  .feature--photo {
+    --name-size: 52px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42%;
   }
 
-  .hello__title {
-    font-size: 32px;
+  .feature--photo .feature__photo {
+    grid-row: 1;
+    grid-column: 2;
+    min-height: 300px;
+    aspect-ratio: auto;
+    height: 100%;
   }
 
-  .empty {
-    padding: 32px;
+  .feature--photo .feature__text {
+    grid-row: 1;
+    grid-column: 1;
+    padding-top: 24px;
   }
 
-  .empty__actions a {
-    flex: 0 0 auto;
+  .feature--photo .feature__go {
+    grid-column: 1 / -1;
+  }
+
+  .feature--photo .feature__name {
+    margin: 18px 0 24px;
+  }
+
+  .lists {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lists > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .list__title {
+    margin-top: 28px;
+    font-size: 18px;
   }
 }

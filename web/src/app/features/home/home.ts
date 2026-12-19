@@ -11,7 +11,7 @@ import {
 import { formatTwd } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatDeadline, hourOf } from '../../shared/utils/local-time';
-import { isOpen as isEventOpen, statusTag as eventStatusTag } from '../event/event-page';
+import { eventTime, isOpen as isEventOpen, statusTag as eventStatusTag } from '../event/event-page';
 import { itemCount } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { closingDeadline, timeLeft } from '../groupbuy/shop';
@@ -49,39 +49,61 @@ export function homeCase(
   return list.length > 0 ? 'empty' : 'fresh';
 }
 
+/** One cell of the featured card: 截止 over 今天 23:59. */
+export interface Fact {
+  label: string;
+  value: string;
+}
+
 export interface Hero {
   /** The ID of the group buy or event. */
   id: string;
   link: string;
   title: string;
-  /** 浩子 主辦 · 403 項商品 · 今天 23:59 截止 */
-  meta: string;
+  /** How much the title shrinks: 1 up to 10 characters, 2 up to 20, 3 beyond. */
+  size: 1 | 2 | 3;
+  /** 截止 今天 23:59 (none without a deadline), 主辦 浩子, 商品 403 項 (項目 2 個 for an event). */
+  facts: Fact[];
   cover: string;
-  /** 剩 5 小時 12 分 / 還有 15 天 / 不限時間 */
+  /** 剩 5 小時 12 分截止 / 還有 15 天截止 (截止報名 for an event) / 不限時間 */
   countdown: string;
   /** The last 24 hours: amber, with 即將截止. */
   closing: boolean;
 }
 
+/** 還有 15 天截止; 截止報名 for an event, whose deadline is for registering. */
+function leftWords(left: string, isEvent: boolean): string {
+  return `${left}${isEvent ? '截止報名' : '截止'}`;
+}
+
 /** The featured group buy (or event, when no group buy is open). */
 export function hero(f: GetHomeFeaturedResponse, now: Date): Hero {
   const isEvent = !f.groupBuyId;
-  const parts = [`${f.creatorDisplayName} 主辦`];
-  parts.push(isEvent ? `${f.itemCount} 個項目` : `${f.itemCount} 項商品`);
+  const facts: Fact[] = [
+    { label: '主辦', value: f.creatorDisplayName },
+    isEvent
+      ? { label: '項目', value: `${f.itemCount} 個` }
+      : { label: '商品', value: `${f.itemCount} 項` },
+  ];
   let countdown = '不限時間';
   let closing = false;
   if (f.deadline) {
     const deadline = timestampDate(f.deadline);
     const left = timeLeft(deadline, now);
-    countdown = left.text;
+    countdown = leftWords(left.text, isEvent);
     closing = left.closing;
-    parts.push(`${closing ? closingDeadline(deadline, now) : formatDeadline(deadline, now)} 截止`);
+    facts.unshift({
+      label: '截止',
+      value: closing ? closingDeadline(deadline, now) : formatDeadline(deadline, now),
+    });
   }
+  const length = [...f.title].length;
   return {
     id: isEvent ? f.eventId : f.groupBuyId,
     link: isEvent ? `/e/${f.eventId}` : `/g/${f.groupBuyId}`,
     title: f.title,
-    meta: parts.join(' · '),
+    size: length > 20 ? 3 : length > 10 ? 2 : 1,
+    facts,
     cover: f.coverImageUrl,
     countdown,
     closing,
@@ -97,7 +119,10 @@ export interface Card {
   id: string;
   link: string;
   title: string;
+  /** 浩子 主辦，3 項商品; an event with a time reads 活動 12/20（日）13:00–18:00. */
   meta: string;
+  /** 還有 15 天截止, while it is open and has a deadline; the status cell holds the status alone. */
+  left: string;
   cover: string;
   status: Tag;
   /** 我訂了 4 件 · 尚未付款; empty without an order. */
@@ -136,16 +161,21 @@ export function eventMineText(r: Registration | undefined): string {
 
 /** One event of the home list: like a group buy's card, with items for products. */
 export function eventCard(ev: Event, r: Registration | undefined, now: Date): Card {
-  const status = eventStatusTag(ev, now);
+  const open = isEventOpen(ev, now);
+  const tag = eventStatusTag(ev, now);
+  const deadline = ev.settings?.registrationDeadline;
+  const left = open && deadline ? timeLeft(timestampDate(deadline), now) : undefined;
+  const time = eventTime(ev, now);
   return {
     id: ev.id,
     link: `/e/${ev.id}`,
     title: ev.settings?.title ?? '',
-    meta: `${ev.creator?.displayName ?? ''} 主辦 · ${ev.itemCount} 個項目`,
+    meta: time ? `活動 ${time}` : `${ev.creator?.displayName ?? ''} 主辦，${ev.itemCount} 個項目`,
+    left: left ? leftWords(left.text, true) : '',
     cover: ev.coverImageUrl,
-    status,
+    status: open ? { label: '開放中', tone: tag.tone } : tag,
     mine: eventMineText(r),
-    open: isEventOpen(ev, now),
+    open,
   };
 }
 
@@ -170,20 +200,20 @@ export function statusTagAt(
   };
 }
 
-export function statusTag(gb: GroupBuy, now: Date): Tag {
-  return statusTagAt(gb.effectiveStatus, gb.settings?.deadline, now);
-}
-
 export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {
   const open = isOpenNow(gb, now);
-  const status = statusTag(gb, now);
+  const deadline = gb.settings?.deadline;
+  const left = open && deadline ? timeLeft(timestampDate(deadline), now) : undefined;
   return {
     id: gb.id,
     link: `/g/${gb.id}`,
     title: gb.settings?.title ?? '',
-    meta: `${gb.creator?.displayName ?? ''} 主辦 · ${gb.productCount} 項商品`,
+    meta: `${gb.creator?.displayName ?? ''} 主辦，${gb.productCount} 項商品`,
+    left: left ? leftWords(left.text, false) : '',
     cover: gb.coverImageUrl,
-    status,
+    status: open
+      ? { label: '開放中', tone: left?.closing ? 'warn' : 'selected' }
+      : { label: '已截止', tone: 'closed' },
     mine: mineText(order),
     open,
   };

@@ -48,12 +48,6 @@
   --cover-solid-5: #f6d3ee;
   --cover-solid-6: #e3efb4;
   --on-cover: #14193d;
-  --cover-gradient: radial-gradient(
-    120% 90% at 85% 10%,
-    var(--cover-solid-2) 0%,
-    var(--cover-solid-1) 38%,
-    var(--surface) 100%
-  );
 
   /* Barlow has no Chinese, so it draws the digits and Latin letters and Noto the rest. */
   --font-sans: 'Barlow Semi Condensed', 'Noto Sans TC', system-ui, sans-serif;

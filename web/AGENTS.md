@@ -47,7 +47,7 @@ run from `web/`.
 - `UiDialog` focuses the dialog's first field after it renders, which overrides a `focus()` done in
   the content's `afterNextRender`; defer such focus with `setTimeout` (see `product-editor.ts`).
 - A component loaded by a route must not keep its own state in `model()` or `input()`: `withComponentInputBinding`
-  sets inputs that match no route data to `undefined`, over the default. Use `signal()` (see `home.component.ts` `pane`).
+  sets inputs that match no route data to `undefined`, over the default. Use `signal()`.
 - Every page route has a `title`; a page about one group buy or event also calls `pageSubject(() => name)`
   in its constructor (`core/layout/page-title.ts`). `PageArrival` scrolls and focuses the heading after a
   navigation; call its `arrive()` when a page turns into another view without one.

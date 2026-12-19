@@ -1,179 +1,197 @@
-<ng-template #announcementList>
-  @if (shownAnnouncements().length > 0) {
-    <section class="ann" aria-label="公告" data-testid="announcements">
-      <ul class="ann__list">
-        @for (a of shownAnnouncements(); track a.id) {
-          <li><app-announcement-card [announcement]="a" /></li>
-        }
-      </ul>
-      @if (moreAnnouncements() > 0) {
-        <button
-          uiButton="secondary"
-          type="button"
-          class="ann__all"
-          data-testid="all-announcements"
-          (click)="openAnnouncements()"
-        >
-          全部公告（{{ moreAnnouncements() }}）
-        </button>
-      }
-    </section>
-  }
-</ng-template>
-
-<div class="page" [class]="'page page--' + case()">
+<ui-page>
   @if (loading()) {
     <ui-skeleton [rows]="4" />
   } @else if (failed(); as f) {
     <ui-load-error [reason]="f.reason" (retry)="load()" />
   } @else {
-    @if (case() === 'featured') {
-      <section class="side">
-        <div class="hello">
-          <span class="hello__name">{{ greeting() }}</span>
-          <h1 class="hello__title">{{ headline() }}</h1>
-        </div>
-        <ng-container [ngTemplateOutlet]="announcementList" />
-        @if (todoRows().length > 0) {
-          <section class="todos" aria-labelledby="todos-title">
-            <h2 id="todos-title" class="todos__title">你有 {{ todoRows().length }} 件事要處理</h2>
+    <ui-page-header
+      [lead]="greeting()"
+      [heading]="case() === 'featured' ? headline() : '目前沒有開放中的團購或活動'"
+    />
+    @if (case() !== 'featured') {
+      <p class="empty__text">
+        {{ signedIn() ? emptyText() : '有新的團購開放時會出現在這裡。' }}
+      </p>
+      @if ((signedIn() && hasOrders()) || canCreate()) {
+        <p class="empty__actions">
+          @if (signedIn() && hasOrders()) {
+            <a uiButton="primary" routerLink="/orders">看我的訂單進度</a>
+          }
+          @if (canCreate()) {
+            <a uiButton="secondary" routerLink="/manage/g/new">開新團購</a>
+          }
+        </p>
+      }
+    }
+
+    @if (todoRows().length > 0) {
+      <section class="todos" aria-labelledby="todos-title">
+        <h2 id="todos-title">你有 {{ todoRows().length }} 件事要處理</h2>
+        <ul>
+          @for (t of todoRows(); track t.key) {
+            <li>
+              <a class="todo" [routerLink]="t.link">
+                <span>{{ t.title }}：{{ t.text }}</span>
+                <ui-icon name="chevron-right" />
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <ui-columns class="layout">
+      @if (firstAnnouncement(); as first) {
+        <div uiSideFirst>
+          <button
+            type="button"
+            class="newsline"
+            [class.newsline--pin]="first.pinned"
+            data-testid="announcement-line"
+            (click)="openAnnouncements()"
+          >
+            @if (first.pinned) {
+              <span class="newsline__head">
+                <ui-chip>置頂</ui-chip>
+                <span>{{ first.date }}</span>
+                <span class="newsline__more">共 {{ announcementCount() }} 則</span>
+              </span>
+              <strong>{{ first.title }}</strong>
+              <span class="newsline__body">{{ first.body }}</span>
+            } @else {
+              <span class="newsline__text">
+                <strong>{{ first.title }}</strong>
+                <span>{{ first.body }}</span>
+              </span>
+              <span class="newsline__more">共 {{ announcementCount() }} 則</span>
+            }
+          </button>
+
+          <section class="news" aria-labelledby="news-title" data-testid="announcements">
+            <header>
+              <h2 id="news-title">公告</h2>
+              @if (moreAnnouncements() > 0) {
+                <button
+                  uiButton="text"
+                  type="button"
+                  data-testid="all-announcements"
+                  (click)="openAnnouncements()"
+                >
+                  全部公告（{{ moreAnnouncements() }}）
+                </button>
+              }
+            </header>
             <ul>
-              @for (t of todoRows(); track t.key) {
+              @for (a of shownAnnouncements(); track a.id) {
+                <li><app-announcement-card [announcement]="a" /></li>
+              }
+            </ul>
+          </section>
+        </div>
+      }
+
+      @if (hero(); as h) {
+        <a
+          class="feature"
+          [class.feature--photo]="h.cover"
+          [class.feature--closing]="h.closing"
+          [style.background]="h.cover ? null : coverColour(h.id)"
+          [routerLink]="h.link"
+          data-testid="hero"
+        >
+          @if (h.cover) {
+            <app-product-image class="feature__photo" [itemId]="h.id" [url]="h.cover" />
+          }
+          <span class="feature__text">
+            <span class="feature__state">
+              <ui-tag [tone]="h.closing ? 'warn' : 'selected'">{{
+                h.closing ? '即將截止' : '開放中'
+              }}</ui-tag>
+              <span data-testid="countdown">{{ h.countdown }}</span>
+            </span>
+            <strong class="feature__name" [attr.data-size]="h.size">{{ h.title }}</strong>
+            <ui-facts class="feature__facts" open [columns]="h.cover || h.facts.length < 3 ? 2 : 3">
+              @for (fact of h.facts; track fact.label) {
+                <ui-fact [label]="fact.label">{{ fact.value }}</ui-fact>
+              }
+            </ui-facts>
+          </span>
+          <span class="feature__go">去看看 <ui-icon name="chevron-right" /></span>
+        </a>
+      }
+
+      <div class="lists">
+        @if (cards().length > 0) {
+          <section aria-labelledby="list-title">
+            <h2 id="list-title" class="list__title">
+              {{ case() === 'featured' ? '團購' : '之前的團購' }}
+              @if (case() === 'featured') {
+                <small>其餘 {{ cards().length }} 個</small>
+              }
+            </h2>
+            <ul class="ui-rows">
+              @for (c of cards(); track c.id) {
                 <li>
-                  <a class="todo" [routerLink]="t.link">
-                    <span class="todo__text">
-                      <span>{{ t.title }}</span>
-                      <strong>{{ t.text }}</strong>
-                    </span>
-                    <ui-icon name="arrow-right" />
+                  <a uiRow [class.row--closed]="!c.open" [routerLink]="c.link">
+                    <app-product-image
+                      uiRowCover
+                      class="row__cover"
+                      [itemId]="c.id"
+                      [url]="c.cover"
+                      [name]="c.title"
+                      [muted]="!c.open"
+                    />
+                    <strong class="row__name">{{ c.title }}</strong>
+                    <span class="row__line">{{ c.meta }}</span>
+                    @if (c.left) {
+                      <span class="row__line">{{ c.left }}</span>
+                    }
+                    @if (c.mine) {
+                      <span class="row__mine">{{ c.mine }}</span>
+                    }
+                    <ui-tag uiRowEnd [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
                   </a>
                 </li>
               }
             </ul>
           </section>
         }
-      </section>
-
-      @if (hero(); as h) {
-        <a class="hero" [class.hero--closing]="h.closing" [routerLink]="h.link" data-testid="hero">
-          <app-product-image class="hero__cover" [itemId]="h.id" gradient [url]="h.cover" />
-          <span class="hero__shade"></span>
-          <span class="hero__body">
-            @if (h.closing) {
-              <ui-tag tone="warn">即將截止</ui-tag>
-            }
-            <span class="hero__count" data-testid="countdown">{{ h.countdown }}</span>
-            <span class="hero__foot">
-              <span class="hero__text">
-                <strong class="hero__title">{{ h.title }}</strong>
-                <span class="hero__meta">{{ h.meta }}</span>
-              </span>
-              <span class="hero__go">去看看 <ui-icon name="arrow-right" /></span>
-            </span>
-          </span>
-        </a>
-      }
-    } @else {
-      <div class="top">
-        <ng-container [ngTemplateOutlet]="announcementList" />
-        <section class="empty">
-          <span class="hello__name">{{ greeting() }}</span>
-          <h1 class="empty__title">目前沒有開放中的團購或活動</h1>
-          <p class="empty__text">
-            {{ signedIn() ? emptyText() : '有新的團購開放時會出現在這裡。' }}
-          </p>
-          @if ((signedIn() && hasOrders()) || canCreate()) {
-            <span class="empty__actions">
-              @if (signedIn() && hasOrders()) {
-                <a uiButton="primary" routerLink="/orders"
-                  >看我的訂單進度 <ui-icon name="arrow-right"
-                /></a>
+        @if (eventCards().length > 0) {
+          <section aria-labelledby="events-title">
+            <h2 id="events-title" class="list__title">
+              {{ case() === 'featured' ? '活動' : '之前的活動' }}
+              <small>{{ eventCards().length }} 個</small>
+            </h2>
+            <ul class="ui-rows" data-testid="event-list">
+              @for (c of eventCards(); track c.id) {
+                <li>
+                  <a uiRow [class.row--closed]="!c.open" [routerLink]="c.link">
+                    <app-product-image
+                      uiRowCover
+                      class="row__cover"
+                      [itemId]="c.id"
+                      [url]="c.cover"
+                      [name]="c.title"
+                      [muted]="!c.open"
+                    />
+                    <strong class="row__name">{{ c.title }}</strong>
+                    <span class="row__line">{{ c.meta }}</span>
+                    @if (c.left) {
+                      <span class="row__line">{{ c.left }}</span>
+                    }
+                    @if (c.mine) {
+                      <span class="row__mine">{{ c.mine }}</span>
+                    }
+                    <ui-tag uiRowEnd [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
+                  </a>
+                </li>
               }
-              @if (canCreate()) {
-                <a uiButton="secondary" routerLink="/manage/g/new">開新團購</a>
-              }
-            </span>
-          }
-        </section>
+            </ul>
+          </section>
+        }
       </div>
-    }
-
-    <div class="lists">
-      @if (showSwitch()) {
-        <ui-segmented
-          class="pane-switch"
-          label="列表"
-          [stretch]="true"
-          [options]="paneOptions()"
-          [(value)]="pane"
-        />
-      }
-      @if (cards().length > 0) {
-        <section
-          class="list"
-          [class.pane-off]="showSwitch() && pane() !== 'groupbuy'"
-          aria-labelledby="list-title"
-        >
-          <h2 id="list-title" class="list__title" [class.list__title--switched]="showSwitch()">
-            {{ case() === 'featured' ? '團購' : '之前的團購' }}
-            @if (case() === 'featured') {
-              <span class="list__count">其餘 {{ cards().length }} 個</span>
-            }
-          </h2>
-          <ul class="cards">
-            @for (c of cards(); track c.id) {
-              <li>
-                <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
-                  <app-product-image class="card__cover" [itemId]="c.id" gradient [url]="c.cover" />
-                  <span class="card__body">
-                    <strong class="card__title">{{ c.title }}</strong>
-                    <span class="card__meta">{{ c.meta }}</span>
-                    <span class="card__tags">
-                      <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
-                    </span>
-                    @if (c.mine) {
-                      <span class="card__mine">{{ c.mine }}</span>
-                    }
-                  </span>
-                </a>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-      @if (eventCards().length > 0) {
-        <section
-          class="list"
-          [class.pane-off]="showSwitch() && pane() !== 'event'"
-          aria-labelledby="events-title"
-        >
-          <h2 id="events-title" class="list__title" [class.list__title--switched]="showSwitch()">
-            {{ case() === 'featured' ? '活動' : '之前的活動' }}
-            <span class="list__count">{{ eventCards().length }} 個</span>
-          </h2>
-          <ul class="cards" data-testid="event-list">
-            @for (c of eventCards(); track c.id) {
-              <li>
-                <a class="card" [class.card--closed]="!c.open" [routerLink]="c.link">
-                  <app-product-image class="card__cover" [itemId]="c.id" gradient [url]="c.cover" />
-                  <span class="card__body">
-                    <strong class="card__title">{{ c.title }}</strong>
-                    <span class="card__meta">{{ c.meta }}</span>
-                    <span class="card__tags">
-                      <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
-                    </span>
-                    @if (c.mine) {
-                      <span class="card__mine">{{ c.mine }}</span>
-                    }
-                  </span>
-                </a>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-    </div>
+    </ui-columns>
   }
-</div>
+</ui-page>
 
 <app-site-links />

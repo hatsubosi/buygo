@@ -8,40 +8,40 @@
 
 全部定義成 CSS 變數（放在 `web/src/styles/tokens.css`），元件只用變數，不寫死色碼。顏色有淺色與深色兩組，變數名稱相同、值不同；其餘變數兩組共用。
 
-| 變數 | 淺色 | 深色 | 用途 |
-|---|---|---|---|
-| `--bg` | `#f1f2f6` | `#0c0f2b` | 頁面底色 |
-| `--surface` | `#ffffff` | `#151a40` | 卡片、底部固定列 |
-| `--surface-sunken` | `#e9ebf2` | `#232750` | 表格的分組列、低調的標籤底、停用欄位的底 |
-| `--line` | `#d5d8e6` | `#2b3166` | 細的分隔線、卡片的框、未選取的標籤底 |
-| `--edge` | `#14193d` | `#7f88c9` | 粗的框：輸入框、按鈕、數量加減 |
-| `--text` | `#14193d` | `#eceefb` | 主要文字 |
-| `--text-muted` | `#565c80` | `#a6acd2` | 次要文字 |
-| `--text-disabled` | `#8a8fae` | `#6c73a3` | 停用 |
-| `--accent` | `#2a3bd0` | `#aab4ff` | 主色：主要按鈕、連結、選取的框。只用在動作與選取，不當狀態色 |
-| `--accent-hover` | `#1f2ca3` | `#c9cfff` | 主要按鈕滑過的底、選取底上的文字 |
-| `--on-accent` | `#ffffff` | `#0c0f2b` | 主色底上的文字 |
-| `--selected` | `#e8eafb` | `#232a6e` | 選取項目的底、進行中的標籤底 |
-| `--ok` | `#0e7a4b` | `#6fdca6` | 已完成 |
-| `--ok-bg` | `#ddf3e6` | `#11382b` | 上一項的底 |
-| `--warn` | `#7a4f00` | `#ffd76a` | 要處理的事、即將截止、部分付款 |
-| `--warn-bg` | `#ffefa6` | `#3b3008` | 上一項的底 |
-| `--danger` | `#b8233a` | `#ff93a3` | 失敗、登出、破壞性動作；也是它們的文字色 |
-| `--danger-bg` | `#ffd9e0` | `#47131e` | 上一項的底 |
-| `--focus-ring` | `#c9cef8` | `#5560d8` | 正在輸入的欄位外面那一圈 |
-| `--scrim` | `rgb(10 13 40 / 0.55)` | `rgb(0 0 0 / 0.6)` | 對話框後面的遮罩 |
-| `--discord` | `#5865f2` | 同左 | Discord 登入按鈕（文字 `--on-discord`，白色） |
-| `--line-brand` | `#06c755` | 同左 | LINE 登入按鈕（文字 `--on-line-brand`，`#052e16`；框 `--line-brand-edge`，`#04983f`） |
-| `--on-discord` | `#ffffff` | 同左 | Discord 登入按鈕上的字 |
-| `--line-brand-edge` | `#04983f` | 同左 | LINE 登入按鈕的框 |
-| `--on-line-brand` | `#052e16` | 同左 | LINE 登入按鈕上的字 |
-| `--cover-solid-1` | `#cfe4ff` | `#1d3f77` | 沒有圖片時的底色之一（依項目 ID 選） |
-| `--cover-solid-2` | `#e2d9ff` | `#3d3186` | 沒有圖片時的底色之一（依項目 ID 選） |
-| `--cover-solid-3` | `#ffdcc2` | `#7a3f1c` | 沒有圖片時的底色之一（依項目 ID 選） |
-| `--cover-solid-4` | `#c8ede4` | `#175549` | 沒有圖片時的底色之一（依項目 ID 選） |
-| `--cover-solid-5` | `#f6d3ee` | `#6a2760` | 沒有圖片時的底色之一（依項目 ID 選） |
-| `--cover-solid-6` | `#e3efb4` | `#4a5718` | 沒有圖片時的底色之一（依項目 ID 選） |
-| `--on-cover` | `#14193d` | `#ffffff` | 壓在這六個底色上的字 |
+| 變數                | 淺色                   | 深色               | 用途                                                                                  |
+| ------------------- | ---------------------- | ------------------ | ------------------------------------------------------------------------------------- |
+| `--bg`              | `#f1f2f6`              | `#0c0f2b`          | 頁面底色                                                                              |
+| `--surface`         | `#ffffff`              | `#151a40`          | 卡片、底部固定列                                                                      |
+| `--surface-sunken`  | `#e9ebf2`              | `#232750`          | 表格的分組列、低調的標籤底、停用欄位的底                                              |
+| `--line`            | `#d5d8e6`              | `#2b3166`          | 細的分隔線、卡片的框、未選取的標籤底                                                  |
+| `--edge`            | `#14193d`              | `#7f88c9`          | 粗的框：輸入框、按鈕、數量加減                                                        |
+| `--text`            | `#14193d`              | `#eceefb`          | 主要文字                                                                              |
+| `--text-muted`      | `#565c80`              | `#a6acd2`          | 次要文字                                                                              |
+| `--text-disabled`   | `#8a8fae`              | `#6c73a3`          | 停用                                                                                  |
+| `--accent`          | `#2a3bd0`              | `#aab4ff`          | 主色：主要按鈕、連結、選取的框。只用在動作與選取，不當狀態色                          |
+| `--accent-hover`    | `#1f2ca3`              | `#c9cfff`          | 主要按鈕滑過的底、選取底上的文字                                                      |
+| `--on-accent`       | `#ffffff`              | `#0c0f2b`          | 主色底上的文字                                                                        |
+| `--selected`        | `#e8eafb`              | `#232a6e`          | 選取項目的底、進行中的標籤底                                                          |
+| `--ok`              | `#0e7a4b`              | `#6fdca6`          | 已完成                                                                                |
+| `--ok-bg`           | `#ddf3e6`              | `#11382b`          | 上一項的底                                                                            |
+| `--warn`            | `#7a4f00`              | `#ffd76a`          | 要處理的事、即將截止、部分付款                                                        |
+| `--warn-bg`         | `#ffefa6`              | `#3b3008`          | 上一項的底                                                                            |
+| `--danger`          | `#b8233a`              | `#ff93a3`          | 失敗、登出、破壞性動作；也是它們的文字色                                              |
+| `--danger-bg`       | `#ffd9e0`              | `#47131e`          | 上一項的底                                                                            |
+| `--focus-ring`      | `#c9cef8`              | `#5560d8`          | 正在輸入的欄位外面那一圈                                                              |
+| `--scrim`           | `rgb(10 13 40 / 0.55)` | `rgb(0 0 0 / 0.6)` | 對話框後面的遮罩                                                                      |
+| `--discord`         | `#5865f2`              | 同左               | Discord 登入按鈕（文字 `--on-discord`，白色）                                         |
+| `--line-brand`      | `#06c755`              | 同左               | LINE 登入按鈕（文字 `--on-line-brand`，`#052e16`；框 `--line-brand-edge`，`#04983f`） |
+| `--on-discord`      | `#ffffff`              | 同左               | Discord 登入按鈕上的字                                                                |
+| `--line-brand-edge` | `#04983f`              | 同左               | LINE 登入按鈕的框                                                                     |
+| `--on-line-brand`   | `#052e16`              | 同左               | LINE 登入按鈕上的字                                                                   |
+| `--cover-solid-1`   | `#cfe4ff`              | `#1d3f77`          | 沒有圖片時的底色之一（依項目 ID 選）                                                  |
+| `--cover-solid-2`   | `#e2d9ff`              | `#3d3186`          | 沒有圖片時的底色之一（依項目 ID 選）                                                  |
+| `--cover-solid-3`   | `#ffdcc2`              | `#7a3f1c`          | 沒有圖片時的底色之一（依項目 ID 選）                                                  |
+| `--cover-solid-4`   | `#c8ede4`              | `#175549`          | 沒有圖片時的底色之一（依項目 ID 選）                                                  |
+| `--cover-solid-5`   | `#f6d3ee`              | `#6a2760`          | 沒有圖片時的底色之一（依項目 ID 選）                                                  |
+| `--cover-solid-6`   | `#e3efb4`              | `#4a5718`          | 沒有圖片時的底色之一（依項目 ID 選）                                                  |
+| `--on-cover`        | `#14193d`              | `#ffffff`          | 壓在這六個底色上的字                                                                  |
 
 - **哪一組**：`<html>` 上的 `data-theme` 是 `light` 或 `dark`，深色那一組寫在 `:root[data-theme='dark']`。預設跟著裝置的設定（`prefers-color-scheme`），裝置改了畫面跟著改；
   也可以固定成淺色或深色，這個選擇只記在這個裝置的瀏覽器裡（`localStorage` 的 `buygo.theme`），不存在帳號上。
@@ -49,56 +49,56 @@
   程式啟動後由 `core/layout/theme.ts` 接手。
 - **對比**：`web/scripts/check-contrast.mjs` 讀 `tokens.css`，兩組都檢查文字與底色 4.5:1 以上、控制項的框 3:1 以上；CI 會跑。多一種文字與底色的搭配時，加進它的清單。
 - 字體：`'Barlow Semi Condensed', 'Noto Sans TC', system-ui, sans-serif`。Barlow 沒有中文，所以數字與英文是 Barlow、中文是 Noto Sans TC；內文字重 500，頁面標題（`h1`）900。數字用 `font-variant-numeric: tabular-nums`。兩種字都從 Google Fonts 載入（`index.html`）。
-- 字級：內文手機與電腦都是 15px、行高 1.6；能打字或選擇的欄位（輸入框、下拉選單、數量加減的數字）在手機一律 16px（`--input-font-size`；小於 16px 時 iOS Safari 一聚焦就放大頁面），電腦維持 15px 或跟著內文；頁面標題 19px（手機）與 22px（電腦）；大數字（倒數、金額）22 到 34px，電腦版主打卡片 64px。
+- 字級：內文手機與電腦都是 15px、行高 1.6；能打字或選擇的欄位（輸入框、下拉選單、數量加減的數字）在手機一律 16px（`--input-font-size`；小於 16px 時 iOS Safari 一聚焦就放大頁面），電腦維持 15px 或跟著內文；頁面標題見「頁框與頁首」；大數字（倒數、金額）22 到 34px；首頁主卡的名稱見「路由、畫面與 RPC 對照」的首頁那一列。
 - 圓角：輸入與按鈕 8px；卡片 6px；對話框 14px；標籤 4px；膠囊形篩選鈕 999px。
 - 間距：手機頁面左右 16px、卡片內 12 到 14px；電腦頁面內容寬度上限 1200px、左右 32px（`--page-max`、`--page-gutter`，768 起算電腦）。兩欄的版面從 900px 開始。
 - 所有可點的東西高度至少 44px。
-- 沒有圖片時（`app-product-image`）：首頁的大卡片與下面清單的卡片用漸層底（`--cover-gradient`：從 `--cover-solid-2`、`--cover-solid-1` 到 `--surface` 的放射漸層，兩組顏色各自成立）；
-  其他地方（商店的商品卡、商品頁、管理端的封面與商品圖）一律用單色，每個項目有自己的一色：同一個項目永遠是同一色，
+- 沒有圖片時（`app-product-image`）：每一處都用單色（首頁的主卡與列表、商店的商品卡、商品頁、管理端的封面與商品圖），每個項目有自己的一色：同一個項目永遠是同一色，
   從六個變數 `--cover-solid-1` 到 `--cover-solid-6` 依項目 ID 選（`shared/utils/cover-colour.ts`；商品用商品 ID，團購與活動用各自的 ID）。
   還沒有 ID（正在新增、尚未儲存）的用 `--surface-sunken`。六色在淺色那一組是淡的紙色、深色那一組是暗的；壓在上面的字用 `--on-cover`，六色都有 4.5:1 以上的對比。
-  即將截止的大卡片只換邊框顏色，底圖不變。
+  給了名稱（`name`）的，色塊上寫名稱的第一個字（首頁的列表）；已截止的列表列加 `muted`，色塊改灰（`--surface-sunken`）、字用 `--text-muted`，有圖的不變。
+  首頁的主卡沒有圖時整張卡是那一色；即將截止的主卡只換邊框顏色，底色不變。
 - 不用表情符號當圖示；圖示用內嵌 SVG，線條寬 2 到 2.2。
 
 ### 狀態的顏色
 
 狀態標籤（`ui-tag`）只有五種樣子，全站一致。樣子說的是要不要有人處理，是哪一個狀態看文字。
 
-| 樣子（`tone`） | 意思 | 底 | 文字 |
-|---|---|---|---|
-| 灰底（`neutral`） | 還沒開始，或不用處理 | `--surface-sunken` | `--text-muted` |
-| 藍底（`selected`） | 正在走，照常處理 | `--selected` | `--accent-hover` |
-| 黃底（`warn`） | 要有人處理，或快截止 | `--warn-bg` | `--warn` |
-| 粉紅底（`danger`） | 失敗 | `--danger-bg` | `--danger` |
-| 印章（`done`、`closed`） | 不會再變的結果 | 沒有底，2px 的框 | 完成的是 `--ok`，其餘是 `--text-muted` |
+| 樣子（`tone`）           | 意思                 | 底                 | 文字                                   |
+| ------------------------ | -------------------- | ------------------ | -------------------------------------- |
+| 灰底（`neutral`）        | 還沒開始，或不用處理 | `--surface-sunken` | `--text-muted`                         |
+| 藍底（`selected`）       | 正在走，照常處理     | `--selected`       | `--accent-hover`                       |
+| 黃底（`warn`）           | 要有人處理，或快截止 | `--warn-bg`        | `--warn`                               |
+| 粉紅底（`danger`）       | 失敗                 | `--danger-bg`      | `--danger`                             |
+| 印章（`done`、`closed`） | 不會再變的結果       | 沒有底，2px 的框   | 完成的是 `--ok`，其餘是 `--text-muted` |
 
 每一個狀態用哪一種（`shared/ui/tag/tag.ts` 的 `STATUS_TONES` 與各頁的對照表）：
 
-| 狀態 | 樣子 |
-|---|---|
-| 商品狀態：未下單 | 灰底 |
-| 商品狀態：下單完成、海外抵達、海外發送 | 藍底 |
-| 商品狀態：國內抵達（可以出貨了） | 黃底 |
-| 商品狀態：發送完成 | 綠印章 |
-| 商品狀態：失敗 | 粉紅底 |
-| 付款狀態：尚未付款 | 灰底 |
-| 付款狀態：部分付款、溢付 | 黃底 |
-| 付款狀態：已付清 | 綠印章 |
-| 付款紀錄：待確認 | 成員看到的是藍底（等主辦人，不用他做事），主辦人看到的是黃底（要他確認） |
-| 付款紀錄：已確認 | 綠印章 |
-| 付款紀錄：已退回 | 粉紅底 |
-| 出席：到齊 | 綠印章 |
-| 出席：還沒到齊（含 0） | 灰底 |
-| 團購狀態：草稿、已封存 | 灰底 |
-| 團購狀態：開放中 | 藍底 |
-| 團購狀態：即將截止 | 黃底 |
-| 團購狀態：已截止；項目：已額滿 | 灰印章 |
-| 公告：還沒開始 | 灰底 |
-| 公告：顯示中 | 藍底 |
-| 公告：已結束 | 灰印章 |
-| 費用：預估中 | 黃底 |
-| 費用：已確定分攤 | 綠印章 |
-| 費用：主辦人吸收（不分攤） | 灰底 |
+| 狀態                                   | 樣子                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| 商品狀態：未下單                       | 灰底                                                                     |
+| 商品狀態：下單完成、海外抵達、海外發送 | 藍底                                                                     |
+| 商品狀態：國內抵達（可以出貨了）       | 黃底                                                                     |
+| 商品狀態：發送完成                     | 綠印章                                                                   |
+| 商品狀態：失敗                         | 粉紅底                                                                   |
+| 付款狀態：尚未付款                     | 灰底                                                                     |
+| 付款狀態：部分付款、溢付               | 黃底                                                                     |
+| 付款狀態：已付清                       | 綠印章                                                                   |
+| 付款紀錄：待確認                       | 成員看到的是藍底（等主辦人，不用他做事），主辦人看到的是黃底（要他確認） |
+| 付款紀錄：已確認                       | 綠印章                                                                   |
+| 付款紀錄：已退回                       | 粉紅底                                                                   |
+| 出席：到齊                             | 綠印章                                                                   |
+| 出席：還沒到齊（含 0）                 | 灰底                                                                     |
+| 團購狀態：草稿、已封存                 | 灰底                                                                     |
+| 團購狀態：開放中                       | 藍底                                                                     |
+| 團購狀態：即將截止                     | 黃底                                                                     |
+| 團購狀態：已截止；項目：已額滿         | 灰印章                                                                   |
+| 公告：還沒開始                         | 灰底                                                                     |
+| 公告：顯示中                           | 藍底                                                                     |
+| 公告：已結束                           | 灰印章                                                                   |
+| 費用：預估中                           | 黃底                                                                     |
+| 費用：已確定分攤                       | 綠印章                                                                   |
+| 費用：主辦人吸收（不分攤）             | 灰底                                                                     |
 
 黃色只留給要處理的事，粉紅只留給失敗與會讓東西不見的動作；主色（藍）不當「已完成」用，已完成是綠色。
 不是狀態的小標（置頂、改過、規格的值）用 `ui-chip`：只有 1px 的細框、沒有底色，不會被看成上面任何一種。
@@ -205,6 +205,15 @@ web/src/
   - 返回連結（`backLabel`、`backLink`）：寫上一層的名字（「首頁」「我的訂單」），不寫「返回」。手機底部導覽上的頁（首頁、我的訂單、個人、我經營的、系統管理）沒有返回連結。電腦也顯示。
   - 標題（`heading`）是這一頁唯一的 `h1`，只有兩級：一般的頁 24px（900px 起 30px）；團購、活動、一張訂單這種「一張單」的頁加 `big`，28px（900px 起 40px）。名稱還沒讀到時不畫標題；換頁後焦點落在它上面（見「換頁」）。
   - 狀態那一行放在元件裡面（狀態標籤、截止時間），粗字；標題右邊的動作加 `uiPageActions`。
+  - 標題上面可以有一行小字（`lead`），只有首頁的問候語用。
+- 兩欄版面（`ui-columns`）：900px 起左邊是內容、右邊一欄 360px，間距 32px；再窄就排成一欄。右欄的東西加 `uiSide`（排在內容後面，例如金額明細）
+  或 `uiSideFirst`（排在內容前面，例如首頁的公告），一頁只用其中一種；畫面上的順序和頁面裡的順序一致，鍵盤照同一個順序走。
+  `sticky` 讓右欄跟著捲動停在上面。右欄沒有東西時內容佔滿。
+- 欄位格（`ui-facts` 包 `ui-fact`）：幾項事實排成格子，名稱（`label`，13px、次要色）在上、值在下（粗字），不再用「·」串成一行。手機兩欄，
+  `columns` 是 768px 起的欄數（2 到 4）；手機上落單的最後一格佔一整列。`open` 拿掉最後一列下面的線（放在自己有邊的東西上時用）。
+  放在有顏色的底上時，由那一頁設 `--facts-edge`、`--facts-line`、`--facts-label`。
+- 列表列（`a[uiRow]`，放在 `.ui-rows` 的清單裡）：左邊封面（`uiRowCover`）、中間名稱與一到三行小字、右邊（`uiRowEnd`）只放狀態，
+  倒數寫在名稱下面那一行。整列是一個連結，裡面不放按鈕；同一件事要按的東西放在列的旁邊或下面。沒有狀態、只是通往另一頁的列加 `arrow`。
 
 ### 按鈕
 
@@ -311,28 +320,29 @@ web/src/
 
 ### 使用者端
 
-| 路由 | 畫面 | 主要 RPC |
-|---|---|---|
-| `/login` | 登入（按鈕順序：Discord、LINE、Google）；網址帶 `?error=` 時顯示對應的說明（代碼見 A-13 的「錯誤代碼」） | 導向 `/auth/{provider}/start` |
-| `/privacy`、`/terms` | 隱私權政策、服務條款：不必登入；首頁與登入頁最下面有連結，旁邊是「原始碼」（AGPL 第 13 條；網址在 `core/layout/site-links.ts`）。寫的是程式實際的行為，資料的種類、誰看得到、保留時間有改時要一起改，並更新日期；聯絡網址來自 `BUYGO_CONTACT_URL` | `GetMe`（`contact_url`） |
-| `/` | 首頁（「全部公告」是對話框，沒有路由）。大卡片是伺服器指定的那一項（`GetHomeFeatured`）；下面的清單不重複它，只列其餘的，標題寫「其餘 N 個」，所以只有一個開放中的團購時，團購清單是空的 | `ListAnnouncements`、`GetHomeFeatured`、`GetMyTodos`、`ListGroupBuys`、`ListEvents` |
-| `/me` | 個人頁（含可複製的使用者 ID；「外觀」選跟隨系統、淺色或深色，選了就換、不用儲存，見「設計變數」；「存取權杖」的入口只給能產生權杖的人看，見 TK-04，一般使用者看不到）；網址帶 `?error=` 時顯示對應的說明（代碼見 A-13 的「錯誤代碼」） | `GetMe`、`UpdateMe`、`UnlinkIdentity`；綁定用 `POST /auth/{provider}/link`（回 `{"url": …}`，再導過去） |
-| `/me/tokens` | 存取權杖 | `ListAccessTokens`、`CreateAccessToken`、`RevokeAccessToken` |
-| `/me/delete` | 刪除自己的使用者資料：說明會清掉與會留下什麼；有擋住的事就逐筆列出、附連結，沒有才出現輸入名稱的確認（AU-15 到 AU-17） | `GetMyDeletionBlockers`、`DeleteMe` |
-| `/orders` | 我的訂單列表 | `GetMyOrders`、`GetMyRegistrations` |
-| `/g/:id` | 團購頁（選商品） | `GetGroupBuy`、`GetMyGroupBuyOrder` |
-| `/g/:id/p/:productId` | 商品詳情 | 同上（共用狀態） |
-| `/g/:id/notice` | 下單前的注意事項 | 無（同意帶在 `SaveMyOrder`） |
-| `/g/:id/checkout` | 取貨與聯絡方式 | 無（暫存） |
-| `/g/:id/confirm` | 確認送出 | `SaveMyOrder` |
-| `/g/:id/order` | 我的訂單（單一團購） | `GetMyGroupBuyOrder`、`UpdateMyPickup`、`CancelOrder` |
-| `/g/:id/order/pay` | 回報付款 | `AddMyPayment`、`UpdateMyPayment`、`DeleteMyPayment` |
-| `/e/:id` | 活動頁與報名（可報名與修改；不能再改時唯讀；報到 QR 是對話框） | `GetEvent`、`GetMyEventRegistration`、`SaveMyRegistration`、`CancelRegistration` |
-| `/e/:id/pay` | 回報付款（活動；版面同團購的回報付款） | `AddMyRegistrationPayment`、`UpdateMyRegistrationPayment`、`DeleteMyRegistrationPayment` |
-| `/invite/:token` | 接受管理員邀請（要登入）：先查邀請，標題「接受管理員邀請？」，下面寫「<邀請人> 邀請你成為「<團購或活動的名稱>」的管理員」與接受後能做什麼；失效的邀請（不存在、已撤銷、過期、用過）顯示失效說明、沒有「接受」鈕；按「接受」才用掉邀請，成功後導到那個團購或活動的設定頁 | `GetManagerInvite`、`AcceptManagerInvite` |
-| `/checkin/:code` | 掃報到 QR 後的頁面（經營者用） | `GetRegistrationByCheckinCode`、`SetAttendance`、`AddRegistrationPayment` |
+| 路由                  | 畫面                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 主要 RPC                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `/login`              | 登入（按鈕順序：Discord、LINE、Google）；網址帶 `?error=` 時顯示對應的說明（代碼見 A-13 的「錯誤代碼」）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 導向 `/auth/{provider}/start`                                                                           |
+| `/privacy`、`/terms`  | 隱私權政策、服務條款：不必登入；首頁與登入頁最下面有連結，旁邊是「原始碼」（AGPL 第 13 條；網址在 `core/layout/site-links.ts`）。寫的是程式實際的行為，資料的種類、誰看得到、保留時間有改時要一起改，並更新日期；聯絡網址來自 `BUYGO_CONTACT_URL`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `GetMe`（`contact_url`）                                                                                |
+| `/`                   | 首頁。由上到下：問候語與標題；「你有 N 件事要處理」（登入的人才有，撐滿整頁寬，每一件是一列連結）；公告；主卡；團購與活動兩個列表（768px 起並排，手機上下排，沒有切換鈕）。公告在手機是一行（第一則的標題、內文與「共 N 則」；置頂的多顯示「置頂」、日期與兩行內文），點了從底部開面板列出全部；768px 起是一張「公告」的單子列前三則，超過三則有「全部公告（N）」開對話框，900px 起在右欄。「全部公告」沒有路由。主卡是伺服器指定的那一項（`GetHomeFeatured`）：沒有圖時整張是它那一色、名稱當封面（手機 44px、電腦 84px；超過 10 個字縮到約 0.7、超過 20 個字約 0.55，最小 22px，最多三行），有圖時圖在上（電腦在右、佔 42%）、名稱 30px（電腦 52px）；名稱下面是欄位格（截止、主辦、商品數或項目數），最下面一條「去看看」。列表不重複主卡，只列其餘的，團購的標題寫「其餘 N 個」，所以只有一個開放中的團購時沒有團購列表；每一列右邊只放狀態（開放中、已截止），「還有 N 天截止」寫在名稱下面，活動寫「截止報名」；有開始時間的活動，第二行寫「活動」加時間，沒有的寫主辦人與項目數 | `ListAnnouncements`、`GetHomeFeatured`、`GetMyTodos`、`ListGroupBuys`、`ListEvents`                     |
+| `/me`                 | 個人頁（含可複製的使用者 ID；「外觀」選跟隨系統、淺色或深色，選了就換、不用儲存，見「設計變數」；「存取權杖」的入口只給能產生權杖的人看，見 TK-04，一般使用者看不到）；網址帶 `?error=` 時顯示對應的說明（代碼見 A-13 的「錯誤代碼」）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `GetMe`、`UpdateMe`、`UnlinkIdentity`；綁定用 `POST /auth/{provider}/link`（回 `{"url": …}`，再導過去） |
+| `/me/tokens`          | 存取權杖                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `ListAccessTokens`、`CreateAccessToken`、`RevokeAccessToken`                                            |
+| `/me/delete`          | 刪除自己的使用者資料：說明會清掉與會留下什麼；有擋住的事就逐筆列出、附連結，沒有才出現輸入名稱的確認（AU-15 到 AU-17）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `GetMyDeletionBlockers`、`DeleteMe`                                                                     |
+| `/orders`             | 我的訂單列表                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `GetMyOrders`、`GetMyRegistrations`                                                                     |
+| `/g/:id`              | 團購頁（選商品）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `GetGroupBuy`、`GetMyGroupBuyOrder`                                                                     |
+| `/g/:id/p/:productId` | 商品詳情                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 同上（共用狀態）                                                                                        |
+| `/g/:id/notice`       | 下單前的注意事項                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 無（同意帶在 `SaveMyOrder`）                                                                            |
+| `/g/:id/checkout`     | 取貨與聯絡方式                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 無（暫存）                                                                                              |
+| `/g/:id/confirm`      | 確認送出                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `SaveMyOrder`                                                                                           |
+| `/g/:id/order`        | 我的訂單（單一團購）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `GetMyGroupBuyOrder`、`UpdateMyPickup`、`CancelOrder`                                                   |
+| `/g/:id/order/pay`    | 回報付款                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `AddMyPayment`、`UpdateMyPayment`、`DeleteMyPayment`                                                    |
+| `/e/:id`              | 活動頁與報名（可報名與修改；不能再改時唯讀；報到 QR 是對話框）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `GetEvent`、`GetMyEventRegistration`、`SaveMyRegistration`、`CancelRegistration`                        |
+| `/e/:id/pay`          | 回報付款（活動；版面同團購的回報付款）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `AddMyRegistrationPayment`、`UpdateMyRegistrationPayment`、`DeleteMyRegistrationPayment`                |
+| `/invite/:token`      | 接受管理員邀請（要登入）：先查邀請，標題「接受管理員邀請？」，下面寫「<邀請人> 邀請你成為「<團購或活動的名稱>」的管理員」與接受後能做什麼；失效的邀請（不存在、已撤銷、過期、用過）顯示失效說明、沒有「接受」鈕；按「接受」才用掉邀請，成功後導到那個團購或活動的設定頁                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `GetManagerInvite`、`AcceptManagerInvite`                                                               |
+| `/checkin/:code`      | 掃報到 QR 後的頁面（經營者用）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `GetRegistrationByCheckinCode`、`SetAttendance`、`AddRegistrationPayment`                               |
 
 團購頁的規則：
+
 - 商品一列一個；規格直接列在商品下方，不必點開就能加減。
 - 沒有變體的商品（唯一的規格 `is_default` 為真、名稱是空字串）不顯示規格的選擇與名稱，數量加減直接放在商品那一列；管理端的商品編輯也不顯示規格清單，只顯示數量上限與每人限購（[A-1e](algorithms.md)）。
 - 一項商品的規格名稱都不超過 6 個字時排兩欄（電腦三欄）；只要有一個超過就一列一個，名稱最多兩行。門檻是常數，之後好調。
@@ -349,6 +359,7 @@ web/src/
   經營者與有訂單的人也拿得到「已下單的人」才看得到的那組，但不顯示在團購頁。沒填或後端沒給時整區不出現，「請聯絡主辦人（名字）」照舊。一列是稱呼，接著「LINE · 帳號」，純文字。
 
 活動頁的規則：
+
 - 已報名的人先看到自己的報名：報了的項目與名額數、聯絡方式一行、付款紀錄、「修改報名」與「取消報名」。
 - 按「修改報名」整頁換成表單（標題「修改報名」），底部是「取消」與「儲存修改」；聯絡方式仍是一行，按「修改」才攤開。「取消」丟掉沒儲存的修改，回到報名內容。
 - 每人限一個名額的項目，點卡片任何地方都能選或取消。
@@ -357,26 +368,27 @@ web/src/
 
 ### 管理端
 
-| 路由 | 畫面 | 主要 RPC |
-|---|---|---|
-| `/manage` | 我經營的 | `ListManagerGroupBuys`、`ListManagerEvents` |
-| `/manage/g/new` | 開新團購（含常用管理員的勾選區） | `CreateGroupBuy`、`ListRateRoundingTemplates` |
-| `/manage/g/:id/settings` | 團購設定（含常用管理員與管理員退出） | `GetGroupBuy`、`UpdateGroupBuy`、`UpdateGroupBuyStatus`、`CreateManagerInvite`、`RevokeManagerInvite`、`RemoveManager`、`DeleteGroupBuy`、`TransferGroupBuy`、`LookupUser`、常用管理員四個（`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`AddManagersFromFavorites`） |
-| `/manage/g/:id/products` | 商品管理 | `AddProduct`、`UpdateProduct`、`DeleteProduct`、`ListSpecTemplates`、`UploadImage` |
-| `/manage/g/:id/progress` | 到貨進度（單一規格推進或標記失敗成功後，電腦的面板和手機的底部面板一樣會關閉） | `GetSpecSummary`、`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems` |
-| `/manage/g/:id/progress/batch` | 整批推進（主要操作） | 同上 |
-| `/manage/g/:id/orders` | 訂單列表 | `ListGroupBuyOrders` |
-| `/manage/g/:id/orders/new` | 替還沒有訂單的人建單：貼上使用者 ID → 確認名字 → 進入調整訂單的畫面 | `LookupUser`、`AdjustOrder` |
-| `/manage/g/:id/orders/:orderId` | 調整訂單與加減項 | `GetOrder`、`AdjustOrder`、`AddOrderAdjustment`、`UpdateOrderAdjustment`、`DeleteOrderAdjustment`、`AddOrderPayment`、`ConfirmPayment`、`RejectPayment`、`FailOrderItem`、`SetOrderPickup` |
-| `/manage/g/:id/orders/:orderId/deliver` | 以人為單位出貨（含「海外交付」開關，IT-16） | `GetOrder`、`MarkOrderDelivered`、`AddOrderPayment`、`ListGroupBuyOrders`（找下一位） |
-| `/manage/g/:id/payments` | 付款確認 | `ListGroupBuyOrders`（篩選待確認、未付清、應退、全部）、`ConfirmPayment`、`RejectPayment` |
-| （批次建立商品） | 沒有畫面，只給 AI agent 用 | `BatchAddProducts` |
-| `/manage/g/:id/costs` | 費用、分攤與獲利；重新計價是對話框（`Reprice`，沒有自己的路由） | `GetGroupBuy`、`UpdateGroupBuy`、`ListCosts`、`AddCost`、`UpdateCost`、`DeleteCost`、`PreviewCostShare`、`ConfirmCostShare`、`UnconfirmCostShare`、`RepriceOrders`、`GetProfitSummary` |
-| `/manage/e/new`、`/manage/e/:id/settings` | 活動設定 | `CreateEvent`、`GetEvent`、`UpdateEvent`、`UpdateEventStatus`、`DeleteEvent`、`TransferEvent`、`CreateEventManagerInvite`、`RevokeEventManagerInvite`、`RemoveEventManager`、`AddEventManagersFromFavorites`、`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`LookupUser` |
-| `/manage/e/:id/registrations` | 報名名單與出席（含替還沒報名的人建立，做法同團購） | `GetEvent`、`ListEventRegistrations`、`AdjustRegistration`、`RemoveRegistration`、`SetAttendance`、`LookupUser` |
-| `/manage/e/:id/payments` | 付款確認（活動；做法同團購的付款確認） | `ListEventRegistrations`（`payment_pending_only`、`not_fully_paid_only`、`overpaid_only`）、`GetEvent`（`pending_payment_count`）、`ConfirmRegistrationPayment`、`RejectRegistrationPayment`、`AddRegistrationPayment` |
+| 路由                                      | 畫面                                                                           | 主要 RPC                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/manage`                                 | 我經營的                                                                       | `ListManagerGroupBuys`、`ListManagerEvents`                                                                                                                                                                                                                                                       |
+| `/manage/g/new`                           | 開新團購（含常用管理員的勾選區）                                               | `CreateGroupBuy`、`ListRateRoundingTemplates`                                                                                                                                                                                                                                                     |
+| `/manage/g/:id/settings`                  | 團購設定（含常用管理員與管理員退出）                                           | `GetGroupBuy`、`UpdateGroupBuy`、`UpdateGroupBuyStatus`、`CreateManagerInvite`、`RevokeManagerInvite`、`RemoveManager`、`DeleteGroupBuy`、`TransferGroupBuy`、`LookupUser`、常用管理員四個（`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`AddManagersFromFavorites`）   |
+| `/manage/g/:id/products`                  | 商品管理                                                                       | `AddProduct`、`UpdateProduct`、`DeleteProduct`、`ListSpecTemplates`、`UploadImage`                                                                                                                                                                                                                |
+| `/manage/g/:id/progress`                  | 到貨進度（單一規格推進或標記失敗成功後，電腦的面板和手機的底部面板一樣會關閉） | `GetSpecSummary`、`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems`                                                                                                                                                                                                                              |
+| `/manage/g/:id/progress/batch`            | 整批推進（主要操作）                                                           | 同上                                                                                                                                                                                                                                                                                              |
+| `/manage/g/:id/orders`                    | 訂單列表                                                                       | `ListGroupBuyOrders`                                                                                                                                                                                                                                                                              |
+| `/manage/g/:id/orders/new`                | 替還沒有訂單的人建單：貼上使用者 ID → 確認名字 → 進入調整訂單的畫面            | `LookupUser`、`AdjustOrder`                                                                                                                                                                                                                                                                       |
+| `/manage/g/:id/orders/:orderId`           | 調整訂單與加減項                                                               | `GetOrder`、`AdjustOrder`、`AddOrderAdjustment`、`UpdateOrderAdjustment`、`DeleteOrderAdjustment`、`AddOrderPayment`、`ConfirmPayment`、`RejectPayment`、`FailOrderItem`、`SetOrderPickup`                                                                                                        |
+| `/manage/g/:id/orders/:orderId/deliver`   | 以人為單位出貨（含「海外交付」開關，IT-16）                                    | `GetOrder`、`MarkOrderDelivered`、`AddOrderPayment`、`ListGroupBuyOrders`（找下一位）                                                                                                                                                                                                             |
+| `/manage/g/:id/payments`                  | 付款確認                                                                       | `ListGroupBuyOrders`（篩選待確認、未付清、應退、全部）、`ConfirmPayment`、`RejectPayment`                                                                                                                                                                                                         |
+| （批次建立商品）                          | 沒有畫面，只給 AI agent 用                                                     | `BatchAddProducts`                                                                                                                                                                                                                                                                                |
+| `/manage/g/:id/costs`                     | 費用、分攤與獲利；重新計價是對話框（`Reprice`，沒有自己的路由）                | `GetGroupBuy`、`UpdateGroupBuy`、`ListCosts`、`AddCost`、`UpdateCost`、`DeleteCost`、`PreviewCostShare`、`ConfirmCostShare`、`UnconfirmCostShare`、`RepriceOrders`、`GetProfitSummary`                                                                                                            |
+| `/manage/e/new`、`/manage/e/:id/settings` | 活動設定                                                                       | `CreateEvent`、`GetEvent`、`UpdateEvent`、`UpdateEventStatus`、`DeleteEvent`、`TransferEvent`、`CreateEventManagerInvite`、`RevokeEventManagerInvite`、`RemoveEventManager`、`AddEventManagersFromFavorites`、`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`LookupUser` |
+| `/manage/e/:id/registrations`             | 報名名單與出席（含替還沒報名的人建立，做法同團購）                             | `GetEvent`、`ListEventRegistrations`、`AdjustRegistration`、`RemoveRegistration`、`SetAttendance`、`LookupUser`                                                                                                                                                                                   |
+| `/manage/e/:id/payments`                  | 付款確認（活動；做法同團購的付款確認）                                         | `ListEventRegistrations`（`payment_pending_only`、`not_fully_paid_only`、`overpaid_only`）、`GetEvent`（`pending_payment_count`）、`ConfirmRegistrationPayment`、`RejectRegistrationPayment`、`AddRegistrationPayment`                                                                            |
 
 管理端的規則：
+
 - **整批推進是主要入口**：先選「從哪個狀態到哪個狀態」→ 列出在來源狀態有數量的規格，預設全選、數量預填為全部 → 確認。
   改過數量的列以琥珀色標示，並用 `PreviewAdvance` 顯示會分給誰、誰還沒輪到（回應裡有每筆明細的下單時間與數量）。
   「改成」的選項最後有一項「失敗」，選它時呼叫 `FailSpecItems`。
@@ -403,12 +415,12 @@ web/src/
 
 ### 系統管理
 
-| 路由 | 畫面 | 主要 RPC |
-|---|---|---|
-| `/admin/users` | 使用者 | `ListUsers`、`UpdateUserRole`、`SetUserSuspended` |
-| `/admin/group-buys`、`/admin/events` | 所有團購、所有活動（表格外觀同「我經營的」） | `ListAllGroupBuys`、`ListAllEvents` |
-| `/admin/templates` | 匯率進位模板與規格模板 | 模板的八個 RPC |
-| `/admin/announcements` | 公告 | 公告的四個 RPC |
+| 路由                                 | 畫面                                         | 主要 RPC                                          |
+| ------------------------------------ | -------------------------------------------- | ------------------------------------------------- |
+| `/admin/users`                       | 使用者                                       | `ListUsers`、`UpdateUserRole`、`SetUserSuspended` |
+| `/admin/group-buys`、`/admin/events` | 所有團購、所有活動（表格外觀同「我經營的」） | `ListAllGroupBuys`、`ListAllEvents`               |
+| `/admin/templates`                   | 匯率進位模板與規格模板                       | 模板的八個 RPC                                    |
+| `/admin/announcements`               | 公告                                         | 公告的四個 RPC                                    |
 
 ## 用語
 

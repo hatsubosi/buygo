@@ -214,12 +214,56 @@
     <h2>頁首</h2>
     <div class="headers">
       <ui-page-header backLabel="我的訂單" backLink="/dev/ui" heading="回報付款" />
+      <ui-page-header lead="小明，午安" heading="現在有 2 個團購開放中" />
       <ui-page-header backLabel="首頁" backLink="/dev/ui" heading="日本零食團購" big>
         <ui-tag tone="selected">開放中</ui-tag>
         <span>還有 29 天截止</span>
         <button uiPageActions uiButton="secondary" size="small">管理</button>
       </ui-page-header>
     </div>
+  </section>
+
+  <section>
+    <h2>兩欄、欄位格、列表列</h2>
+    <ui-columns sticky>
+      <ui-facts [columns]="3">
+        <ui-fact label="截止">1/18（一）13:00</ui-fact>
+        <ui-fact label="主辦">organizer1</ui-fact>
+        <ui-fact label="匯率">¥1 = NT$0.22</ui-fact>
+      </ui-facts>
+      <ul class="ui-rows rows">
+        <li>
+          <a uiRow routerLink="/dev/ui">
+            <app-product-image
+              uiRowCover
+              class="rows__cover"
+              itemId="0b9f2c1e-7a54-4d0e-9a3b-1c2d3e4f5a6b"
+              name="9 月首爾美妝代購"
+            />
+            <strong>9 月首爾美妝代購</strong>
+            <span class="rows__line">小安 主辦，12 項商品</span>
+            <span class="rows__line">還有 9 天截止</span>
+            <ui-tag uiRowEnd tone="selected">開放中</ui-tag>
+          </a>
+        </li>
+        <li>
+          <a uiRow routerLink="/dev/ui">
+            <app-product-image
+              uiRowCover
+              class="rows__cover"
+              itemId="1c2d3e4f-7a54-4d0e-9a3b-0b9f2c1e5a6b"
+              name="冬季東京藥妝"
+              muted
+            />
+            <strong>冬季東京藥妝</strong>
+            <span class="rows__line">小安 主辦，2 項商品</span>
+            <ui-tag uiRowEnd tone="closed">已截止</ui-tag>
+          </a>
+        </li>
+        <li><a uiRow arrow routerLink="/dev/ui">存取權杖</a></li>
+      </ul>
+      <p uiSide class="rows__side">右欄：從 900px 起在右邊，寬 360px；再窄就排在內容下面。</p>
+    </ui-columns>
   </section>
 
   <section>

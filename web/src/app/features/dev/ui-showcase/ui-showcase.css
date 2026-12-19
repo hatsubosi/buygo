@@ -127,3 +127,27 @@ h2 {
   display: grid;
   gap: 20px;
 }
+
+.rows {
+  margin-top: 16px;
+}
+
+.rows__cover {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+}
+
+.rows__line,
+.rows__side {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.rows__side {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}

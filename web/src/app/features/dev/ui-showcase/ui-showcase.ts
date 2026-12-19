@@ -1,14 +1,18 @@
 import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Theme, type ThemeChoice } from '../../../core/layout/theme';
 import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiBottomBar } from '../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
+import { UiColumns } from '../../../shared/ui/columns/columns';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
+import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiPageHeader } from '../../../shared/ui/page/page';
+import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
@@ -16,6 +20,7 @@ import { UiStatusStrip } from '../../../shared/ui/status-strip/status-strip';
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
 import { STATUS_TONES, UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
+import { ProductImageComponent } from '../../groupbuy/product-image';
 import { DemoConfirmDialog, DemoFormDialog, DemoSheet, DemoWideDialog } from './demo-dialogs';
 
 const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
@@ -41,9 +46,15 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiButton,
     UiChip,
     UiChoice,
+    UiColumns,
+    UiFact,
+    UiFacts,
     UiField,
     UiInput,
     UiPageHeader,
+    UiRow,
+    ProductImageComponent,
+    RouterLink,
     UiSegmented,
     UiSkeleton,
     UiEmpty,

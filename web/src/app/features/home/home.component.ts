@@ -6,7 +6,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
@@ -24,14 +23,19 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
+import { UiChip } from '../../shared/ui/chip/chip';
+import { UiColumns } from '../../shared/ui/columns/columns';
+import { UiFact, UiFacts } from '../../shared/ui/facts/facts';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
+import { UiRow } from '../../shared/ui/row/row';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
-import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
 import { UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { isOpen as isEventOpen } from '../event/event-page';
 import { ProductImageComponent } from '../groupbuy/product-image';
-import { AnnouncementCardComponent } from './announcement-card';
+import { coverColour } from '../../shared/utils/cover-colour';
+import { AnnouncementCardComponent, announcementDate } from './announcement-card';
 import { AnnouncementsDialogComponent } from './announcements-dialog';
 import { card, emptyText, eventCard, greeting, hero, homeCase, isOpenNow, todoRows } from './home';
 import { loadErrorReason } from '../../shared/utils/rpc-error';
@@ -43,24 +47,31 @@ export const ANNOUNCEMENTS_SHOWN = 3;
 export const HOME_TICK_MS = 60_000;
 
 /**
- * /: the greeting, the
- * signed-in member's todos, the featured group buy (or event) with its
- * countdown, then the other group buys. Without anything open: an
- * explanation and the closed group buys, faded; on a fresh site only the
- * explanation. Countdowns move every minute and turn amber in the last 24
- * hours. Then the events, the same way. The site's announcements come
- * right after the greeting, before the todos, the first three expanded and the
- * rest in a dialog; the order is the server's.
+ * /: the greeting and how much is open; what the signed-in member has to do,
+ * across the page; then the featured group buy (or event) with its countdown
+ * and the other group buys and events as rows. Without anything open: an
+ * explanation and the closed ones; on a fresh site only the explanation.
+ * Countdowns move every minute and turn amber in the last 24 hours.
+ *
+ * The site's announcements are the server's, in its order: on a phone one
+ * line with the first of them, which opens them all in a bottom sheet; from
+ * 768px the first three in a sheet of their own (the right column from
+ * 900px), the rest behind 全部公告.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    NgTemplateOutlet,
     RouterLink,
     UiButton,
+    UiChip,
+    UiColumns,
+    UiFact,
+    UiFacts,
     UiIcon,
-    UiSegmented,
+    UiPage,
+    UiPageHeader,
+    UiRow,
     UiSkeleton,
     UiLoadError,
     UiTag,
@@ -69,7 +80,7 @@ export const HOME_TICK_MS = 60_000;
     SiteLinks,
   ],
   templateUrl: './home.component.html',
-  styleUrls: ['./home.component.css', './home-list.css'],
+  styleUrl: './home.component.css',
 })
 export class HomeComponent {
   private readonly home = inject(HomeService);
@@ -93,6 +104,15 @@ export class HomeComponent {
   protected readonly shownAnnouncements = computed(() =>
     this.announcements().slice(0, ANNOUNCEMENTS_SHOWN),
   );
+  /** How many there are in all: the 共 N 則 of the phone's one line. */
+  protected readonly announcementCount = computed(() =>
+    Math.max(this.announcementTotal(), this.announcements().length),
+  );
+  /** The phone shows one: the first the server sent, with its date. */
+  protected readonly firstAnnouncement = computed(() => {
+    const first = this.announcements()[0];
+    return first ? { ...first, date: announcementDate(first) } : null;
+  });
   /** N of 「全部公告（N）」; 0 hides the button (three or fewer need none). */
   protected readonly moreAnnouncements = computed(() => {
     const n = Math.max(this.announcementTotal(), this.announcements().length);
@@ -119,6 +139,8 @@ export class HomeComponent {
     ].filter(Boolean);
     return parts.length > 0 ? `現在有 ${parts.join('、')}開放中` : '目前沒有開放中的團購';
   });
+  /** Without a picture the featured card is a sheet of the item's own colour. */
+  protected readonly coverColour = coverColour;
   protected readonly hero = computed(() => {
     const f = this.featured();
     return f && this.case() === 'featured' ? hero(f, this.now()) : null;
@@ -137,19 +159,6 @@ export class HomeComponent {
       .filter((ev) => ev.id !== featuredId)
       .map((ev) => eventCard(ev, byEvent.get(ev.id), this.now()));
   });
-  /**
-   * Phone only: which list the 團購 / 活動 switch shows. Desktop stacks both.
-   * Not a model(): that is an input, and the router sets unmatched inputs to undefined.
-   */
-  protected readonly pane = signal<'groupbuy' | 'event'>('groupbuy');
-  /** The switch needs two lists to choose between. */
-  protected readonly showSwitch = computed(
-    () => this.cards().length > 0 && this.eventCards().length > 0,
-  );
-  protected readonly paneOptions = computed<UiSegment<'groupbuy' | 'event'>[]>(() => [
-    { value: 'groupbuy', label: `團購 ${this.cards().length}` },
-    { value: 'event', label: `活動 ${this.eventCards().length}` },
-  ]);
   protected readonly todoRows = computed(() =>
     todoRows(this.todos(), this.orders(), this.registrations()),
   );
@@ -169,6 +178,7 @@ export class HomeComponent {
   protected openAnnouncements(): void {
     this.dialog.open(AnnouncementsDialogComponent, {
       size: 'form',
+      sheetOnPhone: true,
       data: { announcements: this.announcements() },
     });
   }

@@ -7,12 +7,18 @@ import { ProductImageComponent } from './product-image';
 
 @Component({
   imports: [ProductImageComponent],
-  template: `<app-product-image [itemId]="itemId()" [url]="url()" [gradient]="gradient()" />`,
+  template: `<app-product-image
+    [itemId]="itemId()"
+    [url]="url()"
+    [name]="name()"
+    [muted]="muted()"
+  />`,
 })
 class HostComponent {
   readonly itemId = signal('0b9f2c1e-7a54-4d0e-9a3b-1c2d3e4f5a6b');
   readonly url = signal('');
-  readonly gradient = signal(false);
+  readonly name = signal('');
+  readonly muted = signal(false);
 }
 
 function setup() {
@@ -50,11 +56,27 @@ describe('ProductImageComponent', () => {
     expect(host.style.background).toBe('var(--surface-sunken)');
   });
 
-  it('draws the gradient where the caller asks for it', () => {
+  it('writes the first character of the name on the colour, and nothing on a picture', () => {
     const { fixture, host, cmp } = setup();
-    cmp.gradient.set(true);
+    expect(host.textContent?.trim()).toBe('');
+    cmp.name.set(' 冬季東京藥妝');
     fixture.detectChanges();
-    expect(host.style.background).toBe('var(--cover-gradient)');
+    expect(host.textContent?.trim()).toBe('冬');
+    expect(host.querySelector('.letter')?.getAttribute('aria-hidden')).toBe('true');
+    cmp.url.set('https://img/a.jpg');
+    fixture.detectChanges();
+    expect(host.textContent?.trim()).toBe('');
+  });
+
+  it('draws a muted placeholder grey, and leaves a picture alone', () => {
+    const { fixture, host, cmp } = setup();
+    cmp.muted.set(true);
+    fixture.detectChanges();
+    expect(host.style.background).toBe('var(--surface-sunken)');
+    expect(host.classList.contains('muted')).toBe(true);
+    cmp.url.set('https://img/a.jpg');
+    fixture.detectChanges();
+    expect(host.style.background).toBe(coverColour(cmp.itemId()));
   });
 
   it('falls back to the placeholder when the picture fails to load', () => {

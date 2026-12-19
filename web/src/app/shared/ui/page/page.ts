@@ -33,7 +33,8 @@ export class UiPage {}
 /**
  * The top of a page: a link back to where the page hangs (pages under the
  * phone's bottom navigation have none), the page's one `h1`, and under it
- * whatever the page projects as its state line (a tag, a deadline).
+ * whatever the page projects as its state line (a tag, a deadline). `lead` is
+ * one quiet line over the heading (the home page's greeting).
  * `[uiPageActions]` content sits at the right of the heading.
  *
  * Headings come in two sizes only: a page (24px, 30px from 900px) and, with
@@ -50,6 +51,9 @@ export class UiPage {}
       <a class="back" [routerLink]="backLink()"
         ><ui-icon name="chevron-left" [size]="16" />{{ label }}</a
       >
+    }
+    @if (lead(); as words) {
+      <p class="lead">{{ words }}</p>
     }
     @if (heading(); as text) {
       <div class="head">
@@ -71,6 +75,11 @@ export class UiPage {}
       color: var(--text-muted);
       font-size: 14px;
       text-decoration: none;
+    }
+    .lead {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
     }
     .head {
       display: flex;
@@ -123,6 +132,7 @@ export class UiPageHeader {
   /** The words of the link back; without them there is no link. */
   readonly backLabel = input<string>();
   readonly backLink = input<string | readonly unknown[]>('/');
+  readonly lead = input<string>();
   /** The page's name; nothing is drawn for it while it is unknown. */
   readonly heading = input<string | null>();
   readonly big = input(false, { transform: booleanAttribute });

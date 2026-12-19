@@ -108,11 +108,27 @@ describe('hero', () => {
       id: 'g1',
       link: '/g/g1',
       title: '零食團',
-      meta: '浩子 主辦 · 403 項商品 · 今天 17:12 截止',
+      size: 1,
+      facts: [
+        { label: '截止', value: '今天 17:12' },
+        { label: '主辦', value: '浩子' },
+        { label: '商品', value: '403 項' },
+      ],
       cover: '/c.jpg',
-      countdown: '剩 5 小時 12 分',
+      countdown: '剩 5 小時 12 分截止',
       closing: true,
     });
+  });
+
+  it('shrinks a long title in two steps: past 10 characters and past 20', () => {
+    const sized = (title: string) =>
+      hero(create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1', title }), NOW).size;
+    expect(sized('十個字的團購名稱剛剛好')).toBe(2);
+    expect(sized('十個字的團購名稱剛好')).toBe(1);
+    expect(sized('二'.repeat(20))).toBe(2);
+    expect(sized('二'.repeat(21))).toBe(3);
+    // One character, not two UTF-16 units.
+    expect(sized('𠮷'.repeat(10))).toBe(1);
   });
 
   it('shows days and no closing beyond 24 hours', () => {
@@ -120,7 +136,7 @@ describe('hero', () => {
       create(GetHomeFeaturedResponseSchema, { groupBuyId: 'g1', deadline: at(24 * HOUR + 1) }),
       NOW,
     );
-    expect(h.countdown).toBe('還有 1 天');
+    expect(h.countdown).toBe('還有 1 天截止');
     expect(h.closing).toBe(false);
   });
 
@@ -135,7 +151,10 @@ describe('hero', () => {
     );
     expect(h.id).toBe('e1');
     expect(h.link).toBe('/e/e1');
-    expect(h.meta).toBe('小安 主辦 · 2 個項目');
+    expect(h.facts).toEqual([
+      { label: '主辦', value: '小安' },
+      { label: '項目', value: '2 個' },
+    ]);
     expect(h.countdown).toBe('不限時間');
     expect(h.closing).toBe(false);
   });
@@ -152,18 +171,18 @@ describe('mineText', () => {
 });
 
 describe('card', () => {
-  it('tags an open group buy by its time left', () => {
-    expect(card(gb(LifecycleStatus.OPEN, 3 * 24 * HOUR), undefined, NOW).status).toEqual({
-      label: '開放中 · 還有 3 天',
-      tone: 'selected',
+  it('tags an open group buy by its time left, which it shows on a line of its own', () => {
+    expect(card(gb(LifecycleStatus.OPEN, 3 * 24 * HOUR), undefined, NOW)).toMatchObject({
+      status: { label: '開放中', tone: 'selected' },
+      left: '還有 3 天截止',
     });
-    expect(card(gb(LifecycleStatus.OPEN, 2 * HOUR), undefined, NOW).status).toEqual({
-      label: '開放中 · 剩 2 小時 0 分',
-      tone: 'warn',
+    expect(card(gb(LifecycleStatus.OPEN, 2 * HOUR), undefined, NOW)).toMatchObject({
+      status: { label: '開放中', tone: 'warn' },
+      left: '剩 2 小時 0 分截止',
     });
-    expect(card(gb(LifecycleStatus.OPEN), undefined, NOW).status).toEqual({
-      label: '開放中',
-      tone: 'selected',
+    expect(card(gb(LifecycleStatus.OPEN), undefined, NOW)).toMatchObject({
+      status: { label: '開放中', tone: 'selected' },
+      left: '',
     });
   });
 
@@ -173,7 +192,8 @@ describe('card', () => {
       id: 'g1',
       link: '/g/g1',
       title: '大阪藥妝',
-      meta: '小安 主辦 · 3 項商品',
+      meta: '小安 主辦，3 項商品',
+      left: '',
       status: { label: '已截止', tone: 'closed' },
       mine: '我訂了 3 件 · 尚未付款',
       open: false,

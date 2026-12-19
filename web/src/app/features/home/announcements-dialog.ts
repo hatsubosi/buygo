@@ -29,12 +29,18 @@ export interface AnnouncementsDialogData {
   `,
   styles: `
     .list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    li {
+      padding: 12px 0;
+    }
+    li + li {
+      border-top: 1px solid var(--line);
+    }
+    li:first-child {
+      padding-top: 0;
     }
   `,
 })
