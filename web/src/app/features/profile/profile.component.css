@@ -6,20 +6,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-sizing: border-box;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 10px 24px;
-}
-
-.head {
-  padding: 12px 0 0;
-}
-
-h1 {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 700;
 }
 
 h2 {

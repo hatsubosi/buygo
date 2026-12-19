@@ -9,7 +9,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { Code } from '@connectrpc/connect';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { type AccessToken } from '../../../core/api/gen/buygo/v1/user_pb';
@@ -18,7 +17,7 @@ import { UiButton } from '../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
-import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
@@ -54,11 +53,11 @@ interface TokenRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     UiButton,
     UiField,
     UiInput,
-    UiIcon,
+    UiPage,
+    UiPageHeader,
     UiSkeleton,
     UiEmpty,
     UiLoadError,

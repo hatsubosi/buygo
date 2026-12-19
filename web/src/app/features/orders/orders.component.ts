@@ -11,6 +11,7 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
@@ -27,7 +28,7 @@ import { registrationCards } from './my-registrations';
 @Component({
   selector: 'app-orders',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiSkeleton, UiTag],
+  imports: [RouterLink, UiButton, UiEmpty, UiPage, UiPageHeader, UiLoadError, UiSkeleton, UiTag],
   templateUrl: './orders.component.html',
   styleUrls: ['./orders.component.css', './orders-card.css'],
 })

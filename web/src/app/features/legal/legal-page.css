@@ -2,44 +2,18 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-sizing: border-box;
   max-width: 720px;
   margin: 0 auto;
-  padding: 12px var(--page-gutter) 32px;
   font-size: 15px;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
 
-.back {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 4px;
-  color: var(--text-muted);
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.back:hover {
-  color: var(--accent-hover);
-}
-
-h1 {
-  margin: 0;
-  padding: 0 4px;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
 .date {
   margin: 0;
-  padding: 0 4px;
   color: var(--text-muted);
   font-size: 13px;
+  font-weight: 500;
 }
 
 section {

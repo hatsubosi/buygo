@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 
 export type OrderStepKey = 'items' | 'notice' | 'checkout' | 'confirm';
@@ -24,28 +23,33 @@ const STEP_LABELS: Record<OrderStepKey, string> = {
 @Component({
   selector: 'app-order-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiBottomBar, RouterLink, UiIcon],
+  imports: [UiBottomBar, UiPage, UiPageHeader],
   template: `
-    <div class="page" [class.page--bare]="!footer()">
-      <a class="back" [routerLink]="backLink()"><ui-icon name="chevron-left" />{{ backLabel() }}</a>
-      <header>
-        <h1>{{ title() }}</h1>
-        <ng-content select="[stepTags]" />
-        @if (step() && withNotice() !== null) {
-          <ol class="steps" aria-label="下單步驟">
-            @for (s of steps(); track s.key; let i = $index) {
-              <li
-                [class.current]="s.key === step()"
-                [attr.aria-current]="s.key === step() ? 'step' : null"
-              >
-                {{ i + 1 }} {{ s.label }}
-              </li>
-            }
-          </ol>
-        }
-      </header>
-      <ng-content />
-    </div>
+    <ui-page>
+      <div class="content">
+        <ui-page-header
+          [backLabel]="backLabel()"
+          [backLink]="backLink()"
+          [heading]="title()"
+          [big]="!step()"
+        >
+          <ng-content select="[stepTags]" />
+          @if (step() && withNotice() !== null) {
+            <ol class="steps" aria-label="下單步驟">
+              @for (s of steps(); track s.key; let i = $index) {
+                <li
+                  [class.current]="s.key === step()"
+                  [attr.aria-current]="s.key === step() ? 'step' : null"
+                >
+                  {{ i + 1 }} {{ s.label }}
+                </li>
+              }
+            </ol>
+          }
+        </ui-page-header>
+        <ng-content />
+      </div>
+    </ui-page>
     @if (footer()) {
       <div class="bar" uiBottomBar>
         <div class="bar__inner"><ng-content select="[stepFooter]" /></div>

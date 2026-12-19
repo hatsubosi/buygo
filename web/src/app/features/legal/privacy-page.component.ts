@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { ContactLink } from './contact-link';
 
 /**
@@ -13,7 +12,7 @@ import { ContactLink } from './contact-link';
 @Component({
   selector: 'app-privacy-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiIcon, ContactLink],
+  imports: [UiPage, UiPageHeader, ContactLink],
   templateUrl: './privacy-page.component.html',
   styleUrl: './legal-page.css',
 })

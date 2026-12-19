@@ -1,5 +1,5 @@
-<div class="page">
-  <h1 class="page__title">我的訂單</h1>
+<ui-page class="page">
+  <ui-page-header heading="我的訂單" />
   @if (loading()) {
     <ui-skeleton [rows]="4" />
   } @else if (failed(); as f) {
@@ -131,4 +131,4 @@
       }
     </section>
   }
-</div>
+</ui-page>

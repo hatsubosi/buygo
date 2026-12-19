@@ -211,6 +211,18 @@
   </section>
 
   <section>
+    <h2>頁首</h2>
+    <div class="headers">
+      <ui-page-header backLabel="我的訂單" backLink="/dev/ui" heading="回報付款" />
+      <ui-page-header backLabel="首頁" backLink="/dev/ui" heading="日本零食團購" big>
+        <ui-tag tone="selected">開放中</ui-tag>
+        <span>還有 29 天截止</span>
+        <button uiPageActions uiButton="secondary" size="small">管理</button>
+      </ui-page-header>
+    </div>
+  </section>
+
+  <section>
     <h2>底部列</h2>
     <ui-segmented label="底部列" [options]="bars" [(value)]="bar" />
     <p class="note">選了會固定在視窗底部；提示訊息會讓到它上面。</p>

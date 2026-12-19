@@ -15,7 +15,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { AccountService } from '../../../core/user/account.service';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
-import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
@@ -66,7 +66,8 @@ function toRow(b: DeletionBlocker): BlockerRow {
     UiButton,
     UiField,
     UiInput,
-    UiIcon,
+    UiPage,
+    UiPageHeader,
     UiSkeleton,
     UiLoadError,
   ],

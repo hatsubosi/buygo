@@ -6,67 +6,12 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-  font-size: 15px;
-}
-
-/* Room for the fixed bottom bar so the last product is never covered. */
-.page--bar {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
-}
-
-.back {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 4px;
-  min-height: 44px;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.back:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.intro {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 0 4px;
-}
-
-.intro__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
 }
 
 .meta {
-  margin: 0;
   color: var(--text-muted);
   font-size: 13px;
-}
-
-.intro__acts {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
+  font-weight: 500;
 }
 
 .description {
@@ -91,28 +36,9 @@ h1 {
   gap: 8px;
 }
 
-@media (min-width: 768px) {
-  .page {
-    padding: 16px 24px 32px;
-  }
-
-  .back {
-    display: none;
-  }
-
-  h1 {
-    font-size: 22px;
-  }
-}
-
 @media (min-width: 900px) {
   .page {
     gap: 16px;
-    font-size: 14px;
-  }
-
-  .page--bar {
-    padding-bottom: 32px;
   }
 
   .layout {

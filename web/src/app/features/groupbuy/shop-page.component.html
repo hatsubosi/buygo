@@ -1,5 +1,19 @@
-<div class="page" [class.page--bar]="showSummary()">
-  <a class="back" routerLink="/"><ui-icon name="chevron-left" />首頁</a>
+<ui-page class="page">
+  <ui-page-header backLabel="首頁" backLink="/" [heading]="groupBuy()?.settings?.title" big>
+    @if (groupBuy() && meta()) {
+      <span class="meta">{{ meta() }}</span>
+    }
+    @if (groupBuy(); as gb) {
+      <ng-container ngProjectAs="[uiPageActions]">
+        @if (shop.order()) {
+          <a uiButton="text" [routerLink]="['/g', gb.id, 'order']">查看我的訂單</a>
+        }
+        @if (gb.canManage) {
+          <a uiButton="secondary" [routerLink]="['/manage/g', gb.id, 'settings']">管理</a>
+        }
+      </ng-container>
+    }
+  </ui-page-header>
 
   @if (shop.notFound()) {
     <ui-not-found message="找不到這個團購" />
@@ -14,22 +28,6 @@
         [deadline]="s.deadline"
       />
     }
-    <section class="intro">
-      <div class="intro__text">
-        <h1>{{ gb.settings?.title }}</h1>
-        @if (meta()) {
-          <p class="meta">{{ meta() }}</p>
-        }
-      </div>
-      <div class="intro__acts">
-        @if (shop.order()) {
-          <a uiButton="text" [routerLink]="['/g', gb.id, 'order']">查看我的訂單</a>
-        }
-        @if (gb.canManage) {
-          <a uiButton="secondary" [routerLink]="['/manage/g', gb.id, 'settings']">管理</a>
-        }
-      </div>
-    </section>
     @if (gb.settings?.description) {
       <p class="description">{{ gb.settings?.description }}</p>
     }
@@ -60,4 +58,4 @@
   } @else {
     <ui-skeleton [rows]="4" />
   }
-</div>
+</ui-page>

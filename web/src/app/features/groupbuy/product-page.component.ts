@@ -6,6 +6,7 @@ import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { ProductImageComponent } from './product-image';
@@ -35,6 +36,8 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
     RouterLink,
     UiButton,
     UiIcon,
+    UiPage,
+    UiPageHeader,
     UiSkeleton,
     UiLoadError,
     UiNotFound,

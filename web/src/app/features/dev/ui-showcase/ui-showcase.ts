@@ -8,6 +8,7 @@ import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
@@ -42,6 +43,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiChoice,
     UiField,
     UiInput,
+    UiPageHeader,
     UiSegmented,
     UiSkeleton,
     UiEmpty,

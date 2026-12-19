@@ -76,8 +76,8 @@
   --mark: 24px;
   /* Text in fields: iOS Safari zooms the page when a focused field's text is under 16px. */
   --input-font-size: 16px;
-  --page-max: 1320px;
-  /* Left and right of a full-width page: 16px on phones, 24px from 768px. */
+  --page-max: 1200px;
+  /* Left and right of a full-width page: 16px on phones, 32px from 768px. */
   --page-gutter: 16px;
   /* Phone bottom nav, without the safe-area inset (core/layout/shell). */
   --bottom-nav-height: 66px;
@@ -119,7 +119,7 @@
 
 @media (min-width: 768px) {
   :root {
-    --page-gutter: 24px;
+    --page-gutter: 32px;
     --input-font-size: 15px;
   }
 }

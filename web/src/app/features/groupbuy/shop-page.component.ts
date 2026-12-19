@@ -12,7 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiButton } from '../../shared/ui/button/button';
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiStatusStrip } from '../../shared/ui/status-strip/status-strip';
@@ -36,7 +36,8 @@ export const CLOCK_TICK_MS = 30_000;
   imports: [
     RouterLink,
     UiButton,
-    UiIcon,
+    UiPage,
+    UiPageHeader,
     UiSkeleton,
     UiEmpty,
     UiLoadError,

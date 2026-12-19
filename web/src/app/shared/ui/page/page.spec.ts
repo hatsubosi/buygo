@@ -1,0 +1,63 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { UiPage, UiPageHeader } from './page';
+
+@Component({
+  imports: [UiPage, UiPageHeader],
+  template: `
+    <ui-page>
+      <ui-page-header backLabel="首頁" backLink="/" [heading]="name()" [big]="big()">
+        @if (state()) {
+          <span id="state">開放中</span>
+        }
+        <a uiPageActions href="/x">管理</a>
+      </ui-page-header>
+    </ui-page>
+  `,
+})
+class Host {
+  readonly name = signal<string | undefined>('日本零食團購');
+  readonly big = signal(false);
+  readonly state = signal(true);
+}
+
+describe('UiPageHeader', () => {
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('shows a link back, the one heading, the state line and the actions', () => {
+    const { el } = setup();
+    const back = el.querySelector('a.back') as HTMLAnchorElement;
+    expect(back.textContent?.trim()).toBe('首頁');
+    expect(back.getAttribute('href')).toBe('/');
+    const headings = el.querySelectorAll('h1');
+    expect(headings.length).toBe(1);
+    expect(headings[0].textContent).toBe('日本零食團購');
+    expect(headings[0].hasAttribute('data-page-heading')).toBe(true);
+    expect(el.querySelector('.state #state')?.textContent).toBe('開放中');
+    expect(el.querySelector('.acts a')?.textContent).toBe('管理');
+  });
+
+  it('has the larger heading for a page that is one sheet', () => {
+    const { fixture, el } = setup();
+    expect(el.querySelector('h1')?.classList.contains('big')).toBe(false);
+    fixture.componentInstance.big.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('h1')?.classList.contains('big')).toBe(true);
+  });
+
+  it('draws no heading until there is a name, and leaves the state line empty when nothing is projected', () => {
+    const { fixture, el } = setup();
+    fixture.componentInstance.name.set(undefined);
+    fixture.componentInstance.state.set(false);
+    fixture.detectChanges();
+    expect(el.querySelector('h1')).toBeNull();
+    expect(el.querySelector('a.back')).not.toBeNull();
+    expect(el.querySelector('.state')?.childElementCount).toBe(0);
+  });
+});

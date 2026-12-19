@@ -28,6 +28,7 @@ import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { formatDate } from '../../shared/utils/local-time';
@@ -84,6 +85,8 @@ interface LoginMethodRow {
     UiField,
     UiInput,
     UiIcon,
+    UiPage,
+    UiPageHeader,
     UiSegmented,
   ],
   templateUrl: './profile.component.html',

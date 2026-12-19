@@ -5,27 +5,15 @@
 .page {
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 10px calc(96px + env(safe-area-inset-bottom));
   font-size: 15px;
 }
 
 .hero {
   position: relative;
   height: 280px;
-  margin: 0 -10px;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  min-height: 44px;
-  color: var(--accent);
-  text-decoration: none;
+  margin: 0 calc(-1 * var(--page-gutter));
 }
 
 .close {
@@ -53,20 +41,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 4px 0;
-}
-
-.title {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
 }
 
 .sub {
@@ -170,10 +144,6 @@ h2 {
 }
 
 @media (min-width: 768px) {
-  .page {
-    padding-top: 16px;
-  }
-
   .hero {
     margin: 0;
     overflow: hidden;
