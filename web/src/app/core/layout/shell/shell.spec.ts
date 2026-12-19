@@ -131,7 +131,7 @@ describe('Shell', () => {
   it('shows the frame but no items while the session check runs (no guest flash)', () => {
     auth.isLoading.set(true);
     fixture.detectChanges();
-    expect(el.querySelector('nav[aria-label="主選單"] .logo')?.textContent).toContain('BUYGO');
+    expect(el.querySelector('nav[aria-label="主選單"] .brand')?.textContent).toContain('BuyGo');
     expect(topItems()).toEqual([]);
     expect(el.textContent).not.toContain('登入');
     expect(el.querySelector('nav[aria-label="主要導覽"]')).not.toBeNull();

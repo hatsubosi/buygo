@@ -1,6 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +21,7 @@ import {
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { avatarInitial, navItems } from './nav-items';
 
@@ -47,7 +48,9 @@ const MENU_POSITION: ConnectedPosition[] = [
     CdkMenuTrigger,
     CdkMenu,
     CdkMenuItem,
+    NgTemplateOutlet,
     UiButton,
+    UiIcon,
     UiSkeleton,
   ],
   templateUrl: './shell.html',

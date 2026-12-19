@@ -1,6 +1,17 @@
+<ng-template #brand>
+  <a routerLink="/" class="brand">
+    <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+      <rect width="48" height="48" rx="11" />
+      <path d="M15 9.5V40" stroke-width="4" stroke-linecap="round" />
+      <path d="M15 11h19l-5 6.5 5 6.5H15z" stroke-width="2.4" stroke-linejoin="round" />
+    </svg>
+    BuyGo
+  </a>
+</ng-template>
+
 <header class="top">
   <nav aria-label="主選單" class="top-nav">
-    <a routerLink="/" class="logo">BUYGO</a>
+    <ng-container [ngTemplateOutlet]="brand" />
     <span class="top-items">
       @if (!loading()) {
         @for (item of desktopItems(); track item.link) {
@@ -33,6 +44,10 @@
   </nav>
 </header>
 
+@if (showBottomNav()) {
+  <header class="phone-head"><ng-container [ngTemplateOutlet]="brand" /></header>
+}
+
 <main class="content" [class.content--bottom-nav]="showBottomNav()">
   @if (loading()) {
     <ui-skeleton />
@@ -55,7 +70,7 @@
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: item.exact }"
-          >{{ item.label }}</a
+          ><ui-icon [name]="item.icon" [size]="22" />{{ item.label }}</a
         >
       }
     }

@@ -1,7 +1,10 @@
+import type { UiIconName } from '../../../shared/ui/icon/icon';
 import { type Me, UserRole } from '../../api/gen/buygo/v1/user_pb';
 
 export interface NavItem {
   label: string;
+  /** Shown over the label in the phone's bottom nav. */
+  icon: UiIconName;
   link: string;
   /** routerLinkActive exact match */
   exact: boolean;
@@ -18,17 +21,17 @@ export interface NavItem {
  */
 export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem[] {
   const items: NavItem[] = [
-    { label: '首頁', link: '/', exact: true },
-    { label: '我的訂單', link: '/orders', exact: false },
+    { label: '首頁', icon: 'home', link: '/', exact: true },
+    { label: '我的訂單', icon: 'orders', link: '/orders', exact: false },
   ];
   if (user?.managesAnything) {
-    items.push({ label: '我經營的', link: '/manage', exact: false });
+    items.push({ label: '我經營的', icon: 'manage', link: '/manage', exact: false });
   }
   if (user?.role === UserRole.SYSADMIN) {
-    items.push({ label: '系統管理', link: '/admin', exact: false });
+    items.push({ label: '系統管理', icon: 'admin', link: '/admin', exact: false });
   }
   if (device === 'mobile') {
-    items.push({ label: '個人', link: '/me', exact: false });
+    items.push({ label: '個人', icon: 'person', link: '/me', exact: false });
   }
   return items;
 }

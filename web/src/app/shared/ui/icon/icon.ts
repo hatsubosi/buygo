@@ -12,7 +12,12 @@ export type UiIconName =
   | 'external'
   | 'search'
   | 'star'
-  | 'star-filled';
+  | 'star-filled'
+  | 'home'
+  | 'orders'
+  | 'manage'
+  | 'admin'
+  | 'person';
 
 /**
  * Inline SVG icons for the shared controls. Stroke uses
@@ -65,6 +70,22 @@ export type UiIconName =
         }
         @case ('arrow-right') {
           <path d="M5 12h14M13 6l6 6-6 6" />
+        }
+        @case ('home') {
+          <path d="M4 11l8-7 8 7v9H4z" />
+        }
+        @case ('orders') {
+          <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />
+        }
+        @case ('manage') {
+          <path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />
+        }
+        @case ('admin') {
+          <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+        }
+        @case ('person') {
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
         }
         @case ('star') {
           <path d="m12 3.5 2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z" />
