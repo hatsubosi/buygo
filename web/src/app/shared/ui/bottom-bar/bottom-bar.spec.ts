@@ -13,6 +13,13 @@ class HostComponent {
   readonly position = signal('fixed');
 }
 
+@Component({
+  imports: [UiBottomBar],
+  template: `<footer uiBottomBar="row">NT$1,200</footer>
+    <footer uiBottomBar="column">儲存</footer>`,
+})
+class LayoutHostComponent {}
+
 describe('UiBottomBar', () => {
   let height = 72;
   let callback: (() => void) | undefined;
@@ -77,6 +84,19 @@ describe('UiBottomBar', () => {
     fixture.componentInstance.position.set('static');
     fixture.detectChanges();
     expect(document.body.classList).not.toContain('has-bottom-bar');
+  });
+
+  it('leaves the look to the page unless a layout is named', () => {
+    const bare = TestBed.createComponent(HostComponent);
+    bare.detectChanges();
+    expect(bare.nativeElement.querySelector('footer').className).toBe('');
+    bare.destroy();
+
+    const fixture = TestBed.createComponent(LayoutHostComponent);
+    fixture.detectChanges();
+    const [row, column] = fixture.nativeElement.querySelectorAll('footer') as HTMLElement[];
+    expect(row.className).toBe('ui-bottom-bar');
+    expect(column.className).toBe('ui-bottom-bar ui-bottom-bar--column');
   });
 
   it('removes both when the page is destroyed', () => {

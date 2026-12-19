@@ -9,6 +9,7 @@ const CARD_STYLES = `
     align-items: center;
     gap: 16px;
     padding: 32px 24px;
+    border: 1px solid var(--line);
     border-radius: var(--radius-card);
     background: var(--surface);
     font-size: 15px;

@@ -6,6 +6,7 @@
   box-sizing: border-box;
   max-height: 85vh;
   padding: 20px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-dialog);
   background: var(--surface);
   color: var(--text);
@@ -27,7 +28,7 @@
   margin: 0 0 -12px;
   padding-right: 44px;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -47,10 +48,11 @@
 .ui-dialog__error {
   flex: none;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;
+  font-weight: 700;
 }
 
 .ui-dialog__footer {
@@ -101,6 +103,7 @@
 /* Bottom sheet */
 .ui-dialog--sheet {
   padding: 12px 20px max(34px, calc(12px + env(safe-area-inset-bottom)));
+  border-width: 1px 0 0;
   border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
 }
 
@@ -110,7 +113,7 @@
   width: 36px;
   height: 4px;
   border-radius: 2px;
-  background: var(--text-disabled);
+  background: var(--line);
 }
 
 .ui-dialog--sheet .ui-dialog__close {
@@ -133,6 +136,7 @@
   height: 100dvh;
   max-height: 100dvh;
   padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  border: 0;
   border-radius: 0;
 }
 

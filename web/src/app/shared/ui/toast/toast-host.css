@@ -34,16 +34,17 @@ body.has-bottom-bar .ui-toast-host {
   width: max-content;
   max-width: min(360px, 100%);
   padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--radius-input);
   background: var(--surface);
   color: var(--text);
   font-size: 15px;
+  font-weight: 700;
   pointer-events: auto;
 }
 
 .ui-toast__check {
-  color: var(--accent);
+  color: var(--ok);
 }
 
 .ui-toast--error {

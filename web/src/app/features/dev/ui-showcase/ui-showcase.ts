@@ -2,6 +2,7 @@ import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Theme, type ThemeChoice } from '../../../core/layout/theme';
 import { UiAlert } from '../../../shared/ui/alert/alert';
+import { UiBottomBar } from '../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
@@ -35,6 +36,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
   imports: [
     KeyValuePipe,
     UiAlert,
+    UiBottomBar,
     UiButton,
     UiChip,
     UiChoice,
@@ -93,6 +95,12 @@ export class UiShowcase {
   protected readonly qtyMin = signal(0);
   protected readonly qtyMax = signal(2);
   protected readonly showSkeleton = signal(true);
+  protected readonly bars: UiSegment<'none' | 'row' | 'column'>[] = [
+    { value: 'none', label: '不顯示' },
+    { value: 'row', label: '金額與按鈕' },
+    { value: 'column', label: '按鈕與說明' },
+  ];
+  protected readonly bar = signal<'none' | 'row' | 'column'>('none');
 
   protected chooseLook(choice: ThemeChoice | undefined): void {
     if (choice) this.theme.choose(choice);

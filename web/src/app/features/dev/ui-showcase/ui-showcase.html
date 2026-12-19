@@ -182,11 +182,22 @@
     <div class="row">
       <button uiButton="text" (click)="reloadSkeleton()">重新顯示載入中（300 毫秒後出現）</button>
     </div>
-    <div class="narrow">
-      @if (showSkeleton()) {
-        <ui-skeleton />
-      }
-    </div>
+    @if (showSkeleton()) {
+      <div class="cards">
+        <div class="stack-wide">
+          <span class="label">列表</span>
+          <ui-skeleton [rows]="2" />
+        </div>
+        <div class="stack-wide">
+          <span class="label">一張單</span>
+          <ui-skeleton shape="sheet" />
+        </div>
+        <div class="stack-wide">
+          <span class="label">表單</span>
+          <ui-skeleton shape="form" />
+        </div>
+      </div>
+    }
     <div class="cards">
       <ui-empty message="還沒有訂單">
         <a uiButton="primary" href="#">去看開放中的團購</a>
@@ -198,4 +209,24 @@
       <ui-not-found message="找不到這個團購" />
     </div>
   </section>
+
+  <section>
+    <h2>底部列</h2>
+    <ui-segmented label="底部列" [options]="bars" [(value)]="bar" />
+    <p class="note">選了會固定在視窗底部；提示訊息會讓到它上面。</p>
+  </section>
+  @switch (bar()) {
+    @case ('row') {
+      <div uiBottomBar="row" role="region" aria-label="已選商品">
+        <span>3 件　<strong>NT$1,200</strong></span>
+        <button uiButton="primary">下一步</button>
+      </div>
+    }
+    @case ('column') {
+      <div uiBottomBar="column" role="region" aria-label="儲存">
+        <span class="note">有 2 個欄位還沒填好</span>
+        <button uiButton="primary">儲存</button>
+      </div>
+    }
+  }
 </div>

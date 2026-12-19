@@ -256,7 +256,7 @@
   align-items: stretch;
   box-sizing: border-box;
   padding: 12px max(10px, calc((100% - 640px) / 2 + 10px)) calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
+  border-top: 1.5px solid var(--edge);
   background: var(--surface);
 }
 .bar__btn {
