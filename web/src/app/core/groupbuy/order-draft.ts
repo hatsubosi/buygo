@@ -1,7 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { ContactPlatform } from '../api/gen/buygo/v1/common_pb';
-import { PickupType } from '../api/gen/buygo/v1/groupbuy_pb';
+import type { PickupType } from '../api/gen/buygo/v1/groupbuy_pb';
+import { PICKUP_HOME, PICKUP_STORE, PICKUP_UNSPECIFIED } from './enum-values';
 import type { ContactInit, PickupInit } from './groupbuy.service';
 
 /** The pickup as filled on the checkout page; only the fields of `type` count. */
@@ -21,7 +22,7 @@ export interface ContactDraft {
 }
 
 export const EMPTY_PICKUP: PickupDraft = {
-  type: PickupType.UNSPECIFIED,
+  type: PICKUP_UNSPECIFIED,
   storeBrand: '',
   storeName: '',
   recipientName: '',
@@ -98,14 +99,14 @@ export function pickupInit(p: PickupDraft, externalStore: boolean): PickupInit {
   const name = p.recipientName.trim();
   const phone = p.recipientPhone.trim();
   switch (p.type) {
-    case PickupType.HOME:
+    case PICKUP_HOME:
       return {
         type: p.type,
         address: p.address.trim(),
         recipientName: name,
         recipientPhone: phone,
       };
-    case PickupType.STORE:
+    case PICKUP_STORE:
       return externalStore
         ? { type: p.type }
         : {

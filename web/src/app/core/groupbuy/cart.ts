@@ -1,11 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import {
-  OrderItemStatus,
-  type Order,
-  type Product,
-  type ProductSpec,
-} from '../api/gen/buygo/v1/groupbuy_pb';
+import type { Order, Product, ProductSpec } from '../api/gen/buygo/v1/groupbuy_pb';
+import { ITEM_FAILED, ITEM_UNORDERED } from './enum-values';
 
 /**
  * The most pieces one line of an order, or one item of a registration, may
@@ -48,7 +44,7 @@ export interface SpecBounds {
 export function quantitiesFromOrder(order: Order | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const it of order?.items ?? []) {
-    if (it.status === OrderItemStatus.FAILED) continue;
+    if (it.status === ITEM_FAILED) continue;
     out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
   }
   return out;
@@ -58,7 +54,7 @@ export function quantitiesFromOrder(order: Order | undefined): Map<string, numbe
 export function lockedFromOrder(order: Order | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const it of order?.items ?? []) {
-    if (it.status === OrderItemStatus.FAILED || it.status === OrderItemStatus.UNORDERED) continue;
+    if (it.status === ITEM_FAILED || it.status === ITEM_UNORDERED) continue;
     out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
   }
   return out;
