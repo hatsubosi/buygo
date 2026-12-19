@@ -28,6 +28,7 @@ import {
   storedVisibility,
   toOrganizerContacts,
 } from '../../settings-blocks/organizer-contacts-form';
+import { itemVisibility, storedItemVisibility } from '../../settings-blocks/visibility-block';
 
 /** Backend limits (service/event_service.go), kept in the inputs' maxlength. */
 export const EVENT_LIMITS = {
@@ -213,6 +214,7 @@ export function eventForm() {
       transferInstructions: text(EVENT_LIMITS.transfer),
       organizerContacts: contactsArray(),
       organizerVisibility: contactsVisibility(),
+      visibility: itemVisibility(),
       items: new FormArray<ItemGroup>([]),
       discounts: new FormArray<DiscountGroup>([], { validators: [distinctLevels] }),
     },
@@ -259,6 +261,7 @@ export function fillEventForm(
           transferInstructions: s.payment?.transferInstructions ?? '',
           organizerContacts: form.controls.organizerContacts.getRawValue(),
           organizerVisibility: storedVisibility(s.organizerContacts),
+          visibility: storedItemVisibility(s.visibility),
           items: form.controls.items.getRawValue(),
           discounts: form.controls.discounts.getRawValue(),
         }
@@ -330,6 +333,7 @@ export function toEventInput(
         transferInstructions: v.transferInstructions,
       },
       organizerContacts: toOrganizerContacts(v.organizerContacts, v.organizerVisibility),
+      visibility: v.visibility,
     }),
     items: v.items.map((it) =>
       create(EventItemInputSchema, {

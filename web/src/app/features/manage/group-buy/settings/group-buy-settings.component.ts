@@ -47,6 +47,7 @@ import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-err
 import { toInput, withDeviceZone } from '../../../../shared/utils/local-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
+import { VisibilityBlockComponent } from '../../settings-blocks/visibility-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
 import {
   STATUS,
@@ -106,6 +107,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     UiLoadError,
     UiNotFound,
     UiSkeleton,
+    VisibilityBlockComponent,
   ],
   templateUrl: './group-buy-settings.component.html',
   styleUrl: './group-buy-settings.component.css',

@@ -41,6 +41,7 @@ import {
   type StatusDialogData,
 } from '../../group-buy/settings/status-dialog';
 import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
+import { VisibilityBlockComponent } from '../../settings-blocks/visibility-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
 import {
   STATUS,
@@ -95,6 +96,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     UiLoadError,
     UiNotFound,
     UiSkeleton,
+    VisibilityBlockComponent,
   ],
   templateUrl: './event-settings.component.html',
   styleUrl: './event-settings.component.css',

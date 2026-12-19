@@ -76,6 +76,8 @@ export class EventPageStore {
       this._registration.set(registration);
     } catch (err) {
       if (generation !== this.generation || !fresh) return;
+      // An event only signed-in people can see (EV-07): see GroupBuyShop.
+      if (err instanceof ConnectError && err.code === Code.Unauthenticated) return;
       if (err instanceof ConnectError && err.code === Code.NotFound) this._notFound.set(true);
       else this._loadFailed.set({ reason: loadErrorReason(err) });
     }

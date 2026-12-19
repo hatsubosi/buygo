@@ -9,6 +9,7 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ContactPlatform,
+  ItemVisibility,
   LifecycleStatus,
   OrganizerContactVisibility,
   OrganizerContactsSchema,
@@ -702,5 +703,70 @@ describe('organizer contacts on the event settings page (EV-05)', () => {
       // The device is in Tokyo: the deadline (15:59Z) reads 00:59 on the 19th.
       expect(ctx.input('報名截止時間（選填；時間到自動截止）').value).toBe('2026-12-19T00:59');
     });
+  });
+});
+
+describe('who can see it on the event settings page (EV-07)', () => {
+  const signedIn = () =>
+    event({
+      settings: create(EventSettingsSchema, {
+        ...must(event().settings),
+        visibility: ItemVisibility.SIGNED_IN,
+      }),
+    });
+  const radios = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLInputElement>('app-visibility-block input[type="radio"]'));
+  const sent = (t: Awaited<ReturnType<typeof setup>>) =>
+    (t.events.updateEvent.mock.calls[0] as [string, EventSettings])[1];
+
+  it('offers both options, 所有人 chosen for an event that says nothing', async () => {
+    const t = await setup();
+    expect(radios(t.el).map((r) => r.closest('label')?.textContent?.trim())).toEqual([
+      '所有人（會出現在首頁）',
+      '登入的人（要有連結，不在首頁）',
+    ]);
+    expect(radios(t.el).map((r) => r.checked)).toEqual([true, false]);
+  });
+
+  it('shows a stored 登入的人 and sends it back unchanged', async () => {
+    const t = await setup({ ev: signedIn() });
+    expect(radios(t.el).map((r) => r.checked)).toEqual([false, true]);
+    t.type(t.input('活動名稱'), '改過的名稱');
+    t.click('儲存');
+    await t.settle();
+    expect(sent(t).visibility).toBe(ItemVisibility.SIGNED_IN);
+  });
+
+  it('counts the change as unsaved and saves it', async () => {
+    const t = await setup();
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    radios(t.el)[1].click();
+    t.fixture.detectChanges();
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    t.click('儲存');
+    await t.settle();
+    expect(sent(t).visibility).toBe(ItemVisibility.SIGNED_IN);
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('starts a new event with 所有人, and creates one for 登入的人 when chosen', async () => {
+    for (const choose of [0, 1]) {
+      TestBed.resetTestingModule();
+      const t = await setup({ id: null });
+      expect(radios(t.el).map((r) => r.checked)).toEqual([true, false]);
+      radios(t.el)[choose].click();
+      t.type(t.input('活動名稱'), '讀書會');
+      t.type(t.input('開始時間'), '2027-01-10T14:00');
+      t.type(t.input('結束時間'), '2027-01-10T16:00');
+      t.type(t.input('項目名稱'), '入場');
+      t.fixture.detectChanges();
+      t.type(t.input('入場的價格'), '100');
+      t.click('建立活動');
+      await t.settle();
+      const [settings] = t.events.createEvent.mock.calls[0] as [EventSettings];
+      expect(settings.visibility).toBe(
+        choose === 0 ? ItemVisibility.EVERYONE : ItemVisibility.SIGNED_IN,
+      );
+    }
   });
 });

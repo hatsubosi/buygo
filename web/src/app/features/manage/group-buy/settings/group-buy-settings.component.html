@@ -128,6 +128,7 @@
             [deadlineError]="fieldError(c.deadline, '截止時間')"
             (pick)="askStatus($event)"
           />
+          <app-visibility-block [control]="c.visibility" />
         </section>
 
         <section class="card" aria-labelledby="pay-title">

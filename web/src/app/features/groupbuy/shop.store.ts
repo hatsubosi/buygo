@@ -83,6 +83,10 @@ export class GroupBuyShop {
       }
     } catch (err) {
       if (generation !== this.generation || !fresh) return;
+      // A group buy only signed-in people can see (GB-25): the error interceptor already
+      // sends the guest to sign in, with the way back. Nothing of it is on screen meanwhile,
+      // not even an error: the skeleton stays.
+      if (err instanceof ConnectError && err.code === Code.Unauthenticated) return;
       if (err instanceof ConnectError && err.code === Code.NotFound) this._notFound.set(true);
       else this._loadFailed.set({ reason: loadErrorReason(err) });
     } finally {

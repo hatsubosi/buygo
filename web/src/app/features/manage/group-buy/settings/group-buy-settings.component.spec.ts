@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { overrideDeviceTimeZone } from '../../../../shared/utils/local-time';
 import {
   ContactPlatform,
+  ItemVisibility,
   LifecycleStatus,
   OrganizerContactVisibility,
   OrganizerContactsSchema,
@@ -675,5 +676,81 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     const [sent] = t.groupBuys.createGroupBuy.mock.calls[0] as [GroupBuySettings];
     expect(sent.organizerContacts?.visibility).toBe(OrganizerContactVisibility.PARTICIPANTS);
     expect(sent.organizerContacts?.contacts.map((c) => c.handle)).toEqual(['an']);
+  });
+});
+
+describe('who can see it on the group buy settings page (GB-25)', () => {
+  const signedIn = () =>
+    groupBuy({
+      settings: create(GroupBuySettingsSchema, {
+        ...must(groupBuy().settings),
+        visibility: ItemVisibility.SIGNED_IN,
+      }),
+    });
+  const radios = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLInputElement>('app-visibility-block input[type="radio"]'));
+  const sentSettings = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings;
+
+  it('offers both options, 所有人 chosen for a group buy that says nothing', async () => {
+    const t = await setup();
+    expect(radios(t.el).map((r) => r.closest('label')?.textContent?.trim())).toEqual([
+      '所有人（會出現在首頁）',
+      '登入的人（要有連結，不在首頁）',
+    ]);
+    expect(radios(t.el).map((r) => r.checked)).toEqual([true, false]);
+  });
+
+  it('shows a stored 登入的人 and sends it back unchanged', async () => {
+    const t = await setup({ gb: signedIn() });
+    expect(radios(t.el).map((r) => r.checked)).toEqual([false, true]);
+    t.type(t.input('標題'), '新的名稱');
+    t.click('儲存');
+    await t.settle();
+    expect(sentSettings(t).visibility).toBe(ItemVisibility.SIGNED_IN);
+  });
+
+  it('counts the change as unsaved and saves it', async () => {
+    const t = await setup();
+    const page = t.fixture.componentInstance;
+    expect(page.hasUnsavedChanges()).toBe(false);
+    radios(t.el)[1].click();
+    t.fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(true);
+    t.click('儲存');
+    await t.settle();
+    expect(sentSettings(t).visibility).toBe(ItemVisibility.SIGNED_IN);
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(radios(t.el).map((r) => r.checked)).toEqual([false, true]);
+  });
+
+  it('changes back to 所有人', async () => {
+    const t = await setup({ gb: signedIn() });
+    radios(t.el)[0].click();
+    t.click('儲存');
+    await t.settle();
+    expect(sentSettings(t).visibility).toBe(ItemVisibility.EVERYONE);
+  });
+
+  it('starts a new group buy with 所有人 and sends it', async () => {
+    const t = await setup({ id: null });
+    expect(radios(t.el).map((r) => r.checked)).toEqual([true, false]);
+    t.type(t.input('標題'), '新團');
+    t.type(t.input('報價匯率'), '0.22');
+    t.click('建立團購');
+    await t.settle();
+    const [sent] = t.groupBuys.createGroupBuy.mock.calls[0] as [GroupBuySettings];
+    expect(sent.visibility).toBe(ItemVisibility.EVERYONE);
+  });
+
+  it('creates a new group buy for 登入的人 when chosen', async () => {
+    const t = await setup({ id: null });
+    radios(t.el)[1].click();
+    t.type(t.input('標題'), '新團');
+    t.type(t.input('報價匯率'), '0.22');
+    t.click('建立團購');
+    await t.settle();
+    const [sent] = t.groupBuys.createGroupBuy.mock.calls[0] as [GroupBuySettings];
+    expect(sent.visibility).toBe(ItemVisibility.SIGNED_IN);
   });
 });

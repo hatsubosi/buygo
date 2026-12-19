@@ -20,6 +20,7 @@ import {
   storedVisibility,
   toOrganizerContacts,
 } from '../../settings-blocks/organizer-contacts-form';
+import { itemVisibility, storedItemVisibility } from '../../settings-blocks/visibility-block';
 
 /** Backend limits (service/groupbuy_settings.go), kept in the inputs' maxlength. */
 export const LIMITS = {
@@ -156,6 +157,7 @@ export function settingsForm() {
     transferInstructions: text(LIMITS.transfer),
     organizerContacts: contactsArray(),
     organizerVisibility: contactsVisibility(),
+    visibility: itemVisibility(),
   });
   for (const { key } of PICKUP_TYPES) form.controls[key].controls.fee.addValidators(fee);
   return form;
@@ -197,6 +199,7 @@ export function settingsValue(s?: GroupBuySettings): SettingsValue {
       handle: c.handle,
     })),
     organizerVisibility: storedVisibility(s.organizerContacts),
+    visibility: storedItemVisibility(s.visibility),
   };
 }
 
@@ -253,6 +256,7 @@ export function toSettings(v: SettingsValue, base?: GroupBuySettings): GroupBuyS
     },
     pickupOptions,
     organizerContacts: toOrganizerContacts(v.organizerContacts, v.organizerVisibility),
+    visibility: v.visibility,
   });
 }
 
