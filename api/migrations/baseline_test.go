@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -42,9 +43,11 @@ func TestMigrations_OldDatabaseFails(t *testing.T) {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	ctx := context.Background()
-	restore := func() {
+	var applied []int64
+	require.NoError(t, db.Raw(`SELECT version_id FROM goose_db_version WHERE version_id > 0 AND is_applied ORDER BY version_id`).Scan(&applied).Error)
+	restore := func() { // the versions the database really has, whatever migrations come after the baseline
 		mustExec(t, db, `DELETE FROM goose_db_version WHERE version_id > 0`)
-		mustExec(t, db, `INSERT INTO goose_db_version (version_id, is_applied) VALUES (13, true)`)
+		mustExec(t, db, `INSERT INTO goose_db_version (version_id, is_applied) SELECT v, true FROM unnest(?::bigint[]) v`, pq.Array(applied))
 	}
 	t.Cleanup(restore)
 

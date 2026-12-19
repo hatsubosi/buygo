@@ -97,7 +97,7 @@ effective_status(gb, now):
 
 ### A-1b 讀團購與活動時要遮掉的設定（GB-19）
 
-`GetGroupBuy`、`ListGroupBuys`、`GetEvent`、`ListEvents` 是公開的，回應裡的設定要依呼叫者遮掉：
+`GetGroupBuy`、`ListGroupBuys`、`GetEvent`、`ListEvents` 是公開的（`Access: Public`，登入與否都能呼叫，有 session 或存取權杖就認出是誰），回應裡的設定要依呼叫者遮掉：
 
 | 欄位 | 誰拿得到 |
 |---|---|
@@ -112,6 +112,22 @@ effective_status(gb, now):
 `invites` 回傳哪些邀請：沒有撤銷，而且（還沒過期，或已經被用過）的全部邀請，依建立時間新到舊。
 也就是說：還能用的、已經用過的（畫面顯示是誰用的）會出現；撤銷的、過期而沒人用的不出現。過期超過 30 天的會被定期清除（A-13），清掉之後也不出現。
 成員要看轉帳說明時已經有訂單了（回報付款的畫面），所以不影響流程。遮欄位的邏輯寫成一個函式，四個 RPC 都呼叫它。
+
+**誰看得到（GB-25、EV-07，開發者 2026-12-19 決定）**：團購與活動各有 `visibility`（`everyone` 或 `signed_in`，資料表的 `visibility` 欄，預設與既有的列都是 `everyone`）。四個 RPC 仍是公開的；規則在 service 裡逐個團購、活動判斷，不靠登入的攔截器。
+
+```
+GetGroupBuy / GetEvent(id)
+  1. 讀不到這一列                       → NotFound
+  2. 這個呼叫者讀不讀得到（GB-05、GB-06、EV-01：草稿只有經營者與系統管理員；
+     已封存還有在裡面有訂單或報名的人；開放中與已截止所有人）
+     讀不到                            → NotFound
+  3. visibility = signed_in 而呼叫者沒登入 → Unauthenticated，不帶任何內容
+  4. 其他                              → 照 GB-19 遮欄位後回傳
+```
+第 3 步排在第 2 步後面，所以訪客對草稿與已封存的 `signed_in` 團購仍是 `NotFound`：這個新的答案不會透露草稿或已封存的存在。「登入」指 session 或存取權杖認得出一位沒停權的使用者（停權的人在更前面的攔截器就被拒絕）；登入的人（任何角色）在第 3 步都過。已經下單或報名的人讀得到的和以前一樣。
+`ListGroupBuys`、`ListEvents`、`GetHomeFeatured` 一律只含 `everyone`（A-15、HM-04），對任何呼叫者都一樣；`ListManager*`、`ListAll*`、`GetMyOrders`、`GetMyTodos`、邀請的預覽不看這個設定。公開的 RPC 只有 `GetGroupBuy`、`ListGroupBuys`、`GetEvent`、`ListEvents`、`GetHomeFeatured`、`GetMe`、`ListAnnouncements` 七個，後兩個不帶團購或活動的資料；其他 RPC 都要登入，所以訪客不會從別處看到 `signed_in` 的團購。
+**不在這個設定範圍內：圖片的網址**（封面與商品圖，含一段隨機的 ID）沒登入也打得開；知道網址的人看得到圖，但團購本身（名稱、商品、價格）看不到。已知，接受。
+改設定：`CreateGroupBuy`、`UpdateGroupBuy`、`CreateEvent`、`UpdateEvent` 帶 `visibility`，沒給當 `everyone`，不認得的值 `InvalidArgument`；權限與 AZ-01 照舊。它跟其他設定在同一個 `UPDATE` 裡寫入，所以鎖不變：`UpdateGroupBuy` 與 `UpdateEvent` 一開始對團購（活動）列 `FOR UPDATE`（第 1 層），建立只是新增；沒有新增任何鎖。
 
 封存後（GB-06，開發者 2026-12-14 決定）：有訂單或報名的本人仍然讀得到，拿到的欄位同上表；訂單與報名不能再改，付款仍然可以回報（A-6b）。
 成員的訂單頁與活動頁這時不顯示催促的提示（選取貨方式、填超商系統、付款、收款時機改了），也沒有改取貨方式的按鈕；金額、付款紀錄與回報付款的按鈕照常。草稿沒有這個例外。
@@ -881,16 +897,18 @@ GetRegistrationByCheckinCode(code)：
 - QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/checkin/{checkin_code}`。主辦人用手機內建的相機掃就會開到這一頁，第一版不做網頁內的掃描器。
 ## A-15 首頁
 
+**首頁只含「所有人」看得到的**（GB-25、EV-07、HM-04）：主打與列表（含列表的總數）的查詢都帶 `visibility = 'everyone'`，與狀態的條件寫在一起，對任何呼叫者都一樣；`signed_in` 的不出現，主打會跳過它去選下一個。（`group_buys_status_deadline_idx` 與活動對應的索引沒有改；多出來的條件只是再過濾已經篩出的列。）
+
 **主打（GetHomeFeatured）**
 ```
-團購：status = open 且 (deadline 為空或 deadline > now)
+團購：visibility = everyone 且 status = open 且 (deadline 為空或 deadline > now)
       排序：有截止時間的在前、截止時間由近到遠；都沒有截止時間時依建立時間新到舊
       取第一個
 沒有 → 活動：同樣的條件與排序（用 registration_deadline），取第一個
 都沒有 → 回傳空
 ```
 
-**團購列表的排序**（`ListGroupBuys`，只列實際開放中與實際已截止的）：
+**團購列表的排序**（`ListGroupBuys`，只列「所有人」看得到、實際開放中與實際已截止的；活動同）：
 1. 實際開放中的在前：有截止時間的依截止時間由近到遠，接著沒有截止時間的依建立時間新到舊。
 2. 實際已截止的在後：依截止時間由近到遠往回（最近截止的在前）；沒有截止時間的（主辦人手動改成已截止）排在這一段最後，依建立時間新到舊。
 3. 時間完全相同時依 ID 排，讓分頁結果穩定。

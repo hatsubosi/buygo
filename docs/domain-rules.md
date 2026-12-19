@@ -57,7 +57,7 @@
 | GB-03 | 到截止時間視同已截止，不靠排程改狀態 | `TestRule_GB03_DeadlinePassedCountsAsClosed` |
 | GB-04 | 已截止可改回開放中；此時若截止時間已過，必須同時給新的截止時間或清空它 | `TestRule_GB04_ReopenRequiresFutureOrEmptyDeadline` |
 | GB-05 | 草稿只有經營者與系統管理員讀得到，直接用 ID 讀也擋 | `TestRule_GB05_DraftHiddenFromOthers` |
-| GB-06 | 訪客可讀開放中與已截止的團購；已封存只有經營者、系統管理員，以及在這個團購有訂單（活動：有報名）的人看得到 | `TestRule_GB06_GuestSeesOpenAndClosedOnly`、`TestRule_GB06_ArchivedReadableByMembers` |
+| GB-06 | 訪客可讀開放中與已截止、而且設成「所有人」看得到的團購（設成「登入的人」的見 GB-25）；已封存只有經營者、系統管理員，以及在這個團購有訂單（活動：有報名）的人看得到 | `TestRule_GB06_GuestSeesOpenAndClosedOnly`、`TestRule_GB06_ArchivedReadableByMembers` |
 | GB-07 | 管理員以邀請連結加入：連結有期限、可撤銷、只存雜湊、**只能用一次**；任何登入的使用者都能接受 | `TestRule_GB07_InviteLinkMakesManager` |
 | GB-08 | 過期、已撤銷或已用過的邀請不能用；已是創建者或管理員的人開啟時不重複加入，也不消耗這個邀請 | `TestRule_GB08_ExpiredRevokedOrUsedInviteRejected` |
 | GB-09 | 管理員能做創建者能做的事，除了：增減管理員、封存、刪除、轉移（例外：管理員可以把自己移除，FM-04） | `TestRule_GB09_ManagerCannotManageManagersArchiveDeleteTransfer` |
@@ -76,6 +76,7 @@
 | GB-22 | 團購封存滿 90 天後，清掉它所有訂單的收件人、電話、地址，以及付款紀錄的帳號後五碼；取貨方式、超商與門市、聯絡方式、備註、訂單內容、金額與其他欄位都不變。還原成已截止就不算，再封存時從那一刻重新計算（開發者 2026-12-13 決定，→ A-13b） | `TestRule_GB22_ArchivedPersonalDataClearedAfter90Days` |
 | GB-23 | 團購設定有「主辦人聯絡方式」：選填，最多 5 個，每個都要有稱呼（50 字內）、平台、帳號（100 字內）；創建者與管理員都能改。可見度一個設定管全部：「已下單的人」（預設）或「所有人」（含訪客）。經營者與系統管理員一定拿得到；其他人看不到時整個設定都是空的；列表一律不帶（開發者 2026-12-13 決定，→ A-1b） | `TestRule_GB23_OrganizerContacts` |
 | GB-24 | 一個人不再是某個團購或活動的創建者或管理員時（創建者把他移除、他自己退出、他刪除自己），他為那個團購或活動做的、還沒用也還沒撤銷的邀請連結，在同一筆交易裡撤銷：之後預覽回 `NotFound`，接受回 `INVITE_UNUSABLE`（與任何已撤銷的邀請相同），設定頁的邀請清單不列出。只影響他自己的邀請、而且只影響他不再經營的那一個（刪除自己則是所有的）；還在經營的人所做的邀請與已被用過的邀請不動。轉移（GB-11）原創建者留下當管理員，所以不撤銷；停權（AU-08）不算，停權者的邀請照常有效。活動比照（EV-01）。系統管理員的角色被改成別的（降級）時，他以系統管理員身分（GB-09）為別人的團購或活動做的、還沒用也還沒撤銷的邀請同樣在同一筆交易裡撤銷；他自己創建或管理的那個團購或活動的邀請不動，已被用過的邀請不動；升級、以及不涉及系統管理員的角色互換（例如主辦人與使用者）不撤銷任何邀請；被 AU-09 拒絕的角色變更什麼都不改。降級的交易提交之後，用已過期的角色送來的建立邀請也被拒絕（`PermissionDenied`），不會留下沒被撤銷的新邀請 | `TestRule_GB24_RemovedManagersUnusedInvitesAreRevoked`、`TestRule_GB24_RemovedEventManagersUnusedInvitesAreRevoked`、`TestRule_GB24_DeleteMeRevokesEveryUnusedInvite`、`TestRule_AU19_DeletionVersusConcurrentWrites`、`TestRule_GB24_DemotedSysadminsUnusedInvitesAreRevoked`、`TestRule_GB24_DemotedSysadminMakesNoNewInvite`、`TestRule_GB24_DemotionVersusAcceptingAnInvite` |
+| GB-25 | 團購設定有「誰看得到」，二選一：「所有人（會出現在首頁）」（預設；請求沒給也是這個，建立時與既有的團購都是）或「登入的人（要有連結，不在首頁）」（開發者 2026-12-19 決定）；不認得的值 `InvalidArgument`。設成「登入的人」的團購：任何人都不會在首頁看到它（不是主打、不在列表，HM-04），經營者與系統管理員也一樣；任何登入的人（含存取權杖）有連結就讀得到，也能照常下單，不必邀請；沒登入的人讀它得到 `Unauthenticated`，回應裡沒有團購的任何內容（連名稱都沒有）。`GetGroupBuy` 檢查的順序：團購不存在 `NotFound`；GB-05、GB-06 判斷這個呼叫者讀不讀得到，讀不到 `NotFound`；然後才看登入。所以訪客對草稿與已封存的團購仍是 `NotFound`，不會因為這個回答而知道有它；只有訪客在開放中與已截止（含過了截止時間）的才得到 `Unauthenticated`。其他呼叫者的答案和設成「所有人」時完全一樣。創建者、管理員與系統管理員在草稿、開放中、已截止時都能改這個設定，權限照 AZ-01 不變（已封存的團購要先還原才能改任何設定，GB-18）。已經下單的人不受影響：我的訂單、訂單頁、「我要處理的事」照常。圖片的網址不在這個設定的範圍內：它含一段隨機的 ID，沒登入也打得開（已知，接受） | `TestRule_GB25_ReadingASignedInGroupBuy`、`TestRule_GB25_SettingIsSavedByCreateAndUpdate`、`TestRule_GB25_StrangerCannotChangeWhoSees`、`TestRule_GB25_GroupBuyListsAndFeaturedLeaveOutSignedIn`、`TestRule_GB25_ParseTakesEveryoneForUnspecified`、`TestRule_GB25_ParseRefusesAnUnknownValue`、`TestRule_GB25_OnlyEveryoneIsListedAndReadableByGuests`、`TestRule_GB25_VisibilityProtoMapping`、`TestRule_GB25_GroupBuyHandlerCarriesTheSetting`、`TestMigrations_ItemVisibility` |
 
 ## 常用管理員
 
@@ -209,12 +210,13 @@
 
 | 編號 | 規則 | 測試名稱 |
 |---|---|---|
-| EV-01 | 只有主辦人與系統管理員能開新活動；狀態、截止、可見範圍、邀請、封存、刪除、轉移比照團購（GB-02 到 GB-13、GB-19 的轉帳說明） | `TestRule_EV01_EventLifecycleMirrorsGroupBuy` |
+| EV-01 | 只有主辦人與系統管理員能開新活動；狀態、截止、可見範圍、邀請、封存、刪除、轉移比照團購（GB-02 到 GB-13、GB-19 的轉帳說明；「誰看得到」是 EV-07） | `TestRule_EV01_EventLifecycleMirrorsGroupBuy` |
 | EV-02 | 活動建立後所有設定都能改，包含報名截止時間與付款方式；但狀態不是草稿時付款方式至少要留一種（比照 GB-21 的付款那一半，否則 `FailedPrecondition`） | `TestRule_EV02_AllEventSettingsEditable` |
 | EV-03 | 項目的上限不能改到比已報名的名額還少；已有人報名的項目不能刪除；更新活動時項目的 ID 不是這個活動的就拒絕 | `TestRule_EV03_ItemCapAndDeleteGuards` |
 | EV-04 | 活動封存滿 90 天後，清掉它所有報名的付款紀錄的帳號後五碼；其他都不變；還原與再封存比照 GB-22（→ A-13b） | `TestRule_EV04_ArchivedAccountDigitsClearedAfter90Days` |
 | EV-05 | 活動設定的「主辦人聯絡方式」比照 GB-23，「已下單的人」換成「已報名的人」 | `TestRule_EV05_OrganizerContacts` |
 | EV-06 | 活動有「時區」（IANA 名稱，例如 `Asia/Tokyo`），開始與結束時間照它顯示與輸入。建立時沒給就用預設時區；更新時沒給、名稱不存在、`Local` 都拒絕（`InvalidArgument`）。預設時區是部署時的設定值 `BUYGO_DEFAULT_TIME_ZONE`，沒設是 `Asia/Taipei`，設錯就不啟動（開發者 2026-12-13 決定） | `TestRule_EV06_EventTimeZone` |
+| EV-07 | 活動設定的「誰看得到」比照 GB-25：預設「所有人（會出現在首頁）」，或「登入的人（要有連結，不在首頁）」；`GetEvent` 的檢查順序同樣是不存在、GB-05 與 GB-06（活動：已封存還包含有報名的人）讀不到的 `NotFound`、然後才是訪客的 `Unauthenticated`；列表與主打不含設成「登入的人」的活動（HM-04） | `TestRule_EV07_ReadingASignedInEvent`、`TestRule_EV07_EventListsAndFeaturedLeaveOutSignedIn`、`TestRule_EV07_EventHandlerCarriesTheSetting`，設定的儲存與權限見 `TestRule_GB25_SettingIsSavedByCreateAndUpdate`、`TestRule_GB25_StrangerCannotChangeWhoSees` |
 | RG-01 | 一人對一個活動只有一筆報名；同時送兩次也只會有一筆（併發） | `TestRule_RG01_OneRegistrationPerUserPerEvent` |
 | RG-02 | 項目沒開「允許多名額」時每人只能報 1 個名額；名額數必須大於 0 | `TestRule_RG02_QuantityRules` |
 | RG-03 | 報名上限是硬上限，以名額數計；額滿就擋，不做候補（併發） | `TestRule_RG03_ItemCapIsHardUnderConcurrency` |
@@ -249,9 +251,10 @@
 
 | 編號 | 規則 | 測試名稱 |
 |---|---|---|
-| HM-01 | 主打的是最快截止、實際開放中的團購；沒有時是最快截止的報名中活動；都沒有時回傳空 | `TestRule_HM01_FeaturedSelection` |
+| HM-01 | 主打的是最快截止、實際開放中的團購；沒有時是最快截止的報名中活動；都沒有時回傳空；設成「登入的人」看得到的不算（HM-04） | `TestRule_HM01_FeaturedSelection` |
 | HM-02 | 我要處理的事只含本人的：該選取貨方式、有應補金額（扣掉已回報、待確認的）、要到超商系統填寫而還沒回報；團購或活動已封存的不列入 | `TestRule_HM02_TodosOnlyOwnAndActionable`、`TestRule_HM02_ArchivedEventIsNotListed` |
 | HM-03 | GetMe 回報「是否經營任何團購或活動」：主辦人、系統管理員、任一個的創建者或管理員為真 | `TestRule_HM03_ManagesAnythingFlag` |
+| HM-04 | 首頁的主打與列表（`GetHomeFeatured`、`ListGroupBuys`、`ListEvents`，連同列表的總數）只含設成「所有人」看得到的團購與活動，對任何呼叫者都一樣；設成「登入的人」的不出現，不論它的狀態，也不論呼叫者是訪客、成員、經營者或系統管理員。主打會跳過它去選下一個。不變的：經營者的列表（`ListManagerGroupBuys`、`ListManagerEvents`）、系統管理員的全部列表、我的訂單、我要處理的事（GB-25、EV-07；開發者 2026-12-19 決定） | `TestRule_HM04_SignedInNeverOnHome`、`TestRule_GB25_GroupBuyListsAndFeaturedLeaveOutSignedIn`、`TestRule_EV07_EventListsAndFeaturedLeaveOutSignedIn` |
 | AN-01 | 公告的新增、修改、刪除限系統管理員 | `TestRule_AN01_AnnouncementsWritableBySysadminOnly` |
 | AN-02 | 訪客可讀目前有效的公告：開始時間已到、結束時間未到或沒有；置頂在前，其餘依開始時間新到舊 | `TestRule_AN02_ActiveAnnouncementsOrder` |
 | SA-01 | 系統管理員可列出與搜尋所有使用者；不提供刪除別人，刪除過自己的人不列出（AU-18） | `TestRule_SA01_ListAndSearchUsers` |

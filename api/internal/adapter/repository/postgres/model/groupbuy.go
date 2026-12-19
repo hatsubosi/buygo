@@ -9,6 +9,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/visibility"
 )
 
 // GroupBuy is a row of group_buys. Optional text columns hold "" rather
@@ -40,6 +41,7 @@ type GroupBuy struct {
 	TransferInstructions       string
 	OrganizerContacts          []OrganizerContact `gorm:"serializer:json"`
 	OrganizerContactVisibility string
+	Visibility                 string
 	PickupOptions              []*PickupOption `gorm:"foreignKey:GroupBuyID"`
 	Products                   []*Product      `gorm:"foreignKey:GroupBuyID"`
 	CreatedAt                  time.Time
@@ -218,6 +220,7 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		TransferEnabled:        gb.PaymentTransferEnabled,
 		TransferInstructions:   gb.TransferInstructions,
 		OrganizerContacts:      organizerContactsToDomain(gb.OrganizerContacts, gb.OrganizerContactVisibility),
+		Visibility:             visibility.Visibility(gb.Visibility),
 		PickupOptions:          options,
 		Products:               products,
 		CreatedAt:              gb.CreatedAt,
@@ -263,6 +266,7 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 		TransferInstructions:       gb.TransferInstructions,
 		OrganizerContacts:          organizerContactsFromDomain(gb.OrganizerContacts),
 		OrganizerContactVisibility: organizerVisibilityFromDomain(gb.OrganizerContacts),
+		Visibility:                 visibilityFromDomain(gb.Visibility),
 		PickupOptions:              options,
 		CreatedAt:                  gb.CreatedAt,
 		UpdatedAt:                  gb.UpdatedAt,

@@ -125,10 +125,13 @@ type EventServiceClient interface {
 	// GetEvent returns one event with its items and discounts. Drafts are returned only
 	// to the creator, managers and sysadmins; archived ones also to members registered for it
 	// (rule GB-06). The transfer instructions are blanked for callers who neither manage the
-	// event nor have a registration (rule GB-19).
+	// event nor have a registration (rule GB-19). One whose visibility is SIGNED_IN (EV-07)
+	// answers a guest UNAUTHENTICATED and returns nothing of it, but only when it is open or
+	// closed; a draft or archived one stays NOT_FOUND for a guest.
 	// Access: Public
 	GetEvent(context.Context, *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error)
-	// ListEvents lists open and closed events for everyone.
+	// ListEvents lists open and closed events for everyone, leaving out those whose visibility
+	// is SIGNED_IN (EV-07).
 	// Access: Public
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
 	// ListManagerEvents lists events the caller created or manages.
@@ -589,10 +592,13 @@ type EventServiceHandler interface {
 	// GetEvent returns one event with its items and discounts. Drafts are returned only
 	// to the creator, managers and sysadmins; archived ones also to members registered for it
 	// (rule GB-06). The transfer instructions are blanked for callers who neither manage the
-	// event nor have a registration (rule GB-19).
+	// event nor have a registration (rule GB-19). One whose visibility is SIGNED_IN (EV-07)
+	// answers a guest UNAUTHENTICATED and returns nothing of it, but only when it is open or
+	// closed; a draft or archived one stays NOT_FOUND for a guest.
 	// Access: Public
 	GetEvent(context.Context, *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error)
-	// ListEvents lists open and closed events for everyone.
+	// ListEvents lists open and closed events for everyone, leaving out those whose visibility
+	// is SIGNED_IN (EV-07).
 	// Access: Public
 	ListEvents(context.Context, *connect.Request[v1.ListEventsRequest]) (*connect.Response[v1.ListEventsResponse], error)
 	// ListManagerEvents lists events the caller created or manages.

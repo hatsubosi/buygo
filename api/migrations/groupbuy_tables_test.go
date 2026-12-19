@@ -22,7 +22,7 @@ func TestMigrations_GroupBuyTables(t *testing.T) {
 			"pricing_mode", "notice_text", "expected_arrival_text", "pickup_timing", "payment_timing",
 			"payment_timing_changed_at", "payment_cash_enabled", "payment_transfer_enabled",
 			"transfer_instructions", "created_at", "updated_at", "archived_at",
-			"organizer_contacts", "organizer_contact_visibility"},
+			"organizer_contacts", "organizer_contact_visibility", "visibility"},
 		"group_buy_managers": {"group_buy_id", "user_id", "created_at"},
 		"favorite_managers":  {"owner_id", "user_id", "created_at"},
 		"pickup_options":     {"id", "group_buy_id", "type", "fee", "info_mode", "external_url", "note"},

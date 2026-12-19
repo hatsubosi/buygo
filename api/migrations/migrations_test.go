@@ -44,6 +44,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		PaymentCashEnabled: true, PaymentTransferEnabled: true, TransferInstructions: "bank",
 		OrganizerContacts:          []model.OrganizerContact{{Label: "小安", Platform: "line", Handle: "an"}, {Label: "客服", Platform: "other", Handle: "help"}},
 		OrganizerContactVisibility: "everyone",
+		Visibility:                 "signed_in",
 	}
 	pickup := &model.PickupOption{
 		ID: testid.ID("po-1"), GroupBuyID: groupBuy.ID, Type: "store", Fee: 60, InfoMode: "external_link",
@@ -78,6 +79,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		TimeZone:                   "Asia/Tokyo",
 		OrganizerContacts:          []model.OrganizerContact{{Label: "小安", Platform: "discord", Handle: "an"}},
 		OrganizerContactVisibility: "participants",
+		Visibility:                 "signed_in",
 	}
 	eventItem := &model.EventItem{ID: testid.ID("ei-1"), EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: ptr(int32(1)), MaxParticipants: ptr(int32(20)), StartTime: &at, EndTime: &later, AllowMultiple: true, SortOrder: 3}
 	discount := &model.EventDiscount{ID: testid.ID("d-1"), EventID: event.ID, MinDistinctItems: 2, DiscountAmount: 100}

@@ -16,6 +16,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
 	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/visibility"
 )
 
 // EventService manages events: settings, items, discounts, lifecycle and
@@ -69,6 +70,8 @@ type EventSettingsInput struct {
 	// Organizer contacts (EV-05); none sent means none.
 	OrganizerContacts   []organizer.Contact
 	OrganizerVisibility organizer.Visibility
+	// Who can see it (EV-07); unspecified means everyone.
+	Visibility visibility.Visibility
 }
 
 // EventItemInput is one item; an empty ID adds a new one.
@@ -178,6 +181,9 @@ func (s *EventService) parseEvent(in EventInput, create bool) (*event.Event, err
 
 	var err error
 	if ev.OrganizerContacts, err = organizer.Parse(st.OrganizerContacts, st.OrganizerVisibility); err != nil {
+		return nil, err
+	}
+	if ev.Visibility, err = visibility.Parse(st.Visibility); err != nil {
 		return nil, err
 	}
 
@@ -292,7 +298,8 @@ func (s *EventService) CreateEvent(ctx context.Context, in EventInput) (*EventVi
 // GetEvent returns an event as the caller may see it: drafts only to those
 // who run it, archived ones also to registrants (GB-06; NotFound for
 // others), the transfer instructions only to them and to registrants
-// (GB-19).
+// (GB-19). One only signed-in people can see (EV-07) answers a guest
+// Unauthenticated, after those checks.
 func (s *EventService) GetEvent(ctx context.Context, id string) (*EventView, error) {
 	ev, err := s.repo.GetByID(ctx, id)
 	if err != nil {
@@ -314,6 +321,10 @@ func (s *EventService) GetEvent(ctx context.Context, id string) (*EventView, err
 	}
 	if !c.readable(ev, access == event.AccessRegistered) {
 		return nil, ErrNotFound
+	}
+	// EV-07, after GB-05 and GB-06: see GetGroupBuy.
+	if !ev.Visibility.ReadableBy(c.ok) {
+		return nil, ErrUnauthorized
 	}
 	v := s.view(ev, c, access)
 	if access == event.AccessManage {

@@ -88,6 +88,18 @@ enum OrganizerContactVisibility {
   ORGANIZER_CONTACT_VISIBILITY_EVERYONE = 2;
 }
 
+// Who can see a group buy or an event (GB-25, EV-07).
+enum ItemVisibility {
+  // Saved as EVERYONE.
+  ITEM_VISIBILITY_UNSPECIFIED = 0;
+  // Listed on the home page and readable without signing in.
+  ITEM_VISIBILITY_EVERYONE = 1;
+  // Never listed on the home page, for anyone. Readable by every signed-in person who has the
+  // link; a guest who opens the link is answered UNAUTHENTICATED (only for an open or closed
+  // one; a draft or archived one stays NOT_FOUND for a guest), and nothing of it is returned.
+  ITEM_VISIBILITY_SIGNED_IN = 2;
+}
+
 // How to reach the organizer (GB-23, EV-05). Returned to the creator, managers, sysadmins and
 // whoever the visibility includes; unset for everyone else and in list responses.
 message OrganizerContacts {

@@ -104,6 +104,7 @@ func inputOf(ev *event.Event) service.EventInput {
 		Payment: &service.PaymentSettingsInput{CashEnabled: ev.CashEnabled, TransferEnabled: ev.TransferEnabled,
 			TransferInstructions: ev.TransferInstructions},
 		OrganizerContacts: ev.OrganizerContacts.Items, OrganizerVisibility: ev.OrganizerContacts.Visibility,
+		Visibility: ev.Visibility,
 	}}
 	for _, it := range ev.Items {
 		in.Items = append(in.Items, service.EventItemInput{ID: it.ID, Name: it.Name, Price: it.Price,

@@ -136,7 +136,9 @@ func (s *GroupBuyService) CreateGroupBuy(ctx context.Context, in GroupBuySetting
 
 // GetGroupBuy returns a group buy as the caller may see it: drafts
 // only to their managers, archived ones also to those with an order (GB-05,
-// GB-06; others get NotFound), private settings redacted (GB-19).
+// GB-06; others get NotFound), private settings redacted (GB-19). One only
+// signed-in people can see (GB-25) answers a guest Unauthenticated, after those
+// checks.
 func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*GroupBuyView, error) {
 	gb, err := s.repo.GetByID(ctx, id)
 	if err != nil {
@@ -158,6 +160,11 @@ func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*GroupBuy
 	}
 	if !c.readable(gb, access == groupbuy.AccessOrdered) {
 		return nil, ErrNotFound
+	}
+	// GB-25, after GB-05 and GB-06: only a guest who could read it as a
+	// member is told to sign in, so a draft or archived one stays NotFound.
+	if !gb.Visibility.ReadableBy(c.ok) {
+		return nil, ErrUnauthorized
 	}
 
 	v := s.view(gb, c, access)

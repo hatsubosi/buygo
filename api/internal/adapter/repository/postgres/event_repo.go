@@ -159,7 +159,7 @@ const eventOpen = `(status = 'open' AND (registration_deadline IS NULL OR regist
 // deadline: open ones by nearest deadline, those without by newest; then
 // closed ones by most recent deadline, those without last by newest.
 func (r *EventRepository) ListPublic(ctx context.Context, now time.Time, limit, offset int) ([]*event.Event, int, error) {
-	where := `status IN ('open', 'closed')`
+	where := `status IN ('open', 'closed') AND ` + listedOnHome
 	var total int64
 	if err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM events WHERE ` + where).Scan(&total).Error; err != nil {
 		return nil, 0, err
@@ -280,7 +280,7 @@ func (r *EventRepository) Update(ctx context.Context, id string, change func(cur
 			Select("Title", "Description", "CoverImageKey", "StartTime", "EndTime", "Location", "TimeZone",
 				"RegistrationDeadline", "AllowModification", "NoticeText", "PaymentCashEnabled",
 				"PaymentTransferEnabled", "TransferInstructions", "OrganizerContacts", "OrganizerContactVisibility",
-				"UpdatedAt").
+				"Visibility", "UpdatedAt").
 			UpdateColumns(model.FromDomainEvent(next)).Error; err != nil {
 			return err
 		}
@@ -520,7 +520,7 @@ func oneEventItem(res *gorm.DB) error {
 func (r *EventRepository) GetFeatured(ctx context.Context, now time.Time) (*event.Event, error) {
 	var ids []string
 	if err := r.db.WithContext(ctx).Raw(`
-		SELECT id FROM events WHERE `+eventOpen+`
+		SELECT id FROM events WHERE `+eventOpen+` AND `+listedOnHome+`
 		ORDER BY (registration_deadline IS NULL), registration_deadline ASC, created_at DESC, id
 		LIMIT 1`, map[string]any{"now": now}).Scan(&ids).Error; err != nil {
 		return nil, err

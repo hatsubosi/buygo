@@ -19,11 +19,14 @@ service EventService {
   // GetEvent returns one event with its items and discounts. Drafts are returned only
   // to the creator, managers and sysadmins; archived ones also to members registered for it
   // (rule GB-06). The transfer instructions are blanked for callers who neither manage the
-  // event nor have a registration (rule GB-19).
+  // event nor have a registration (rule GB-19). One whose visibility is SIGNED_IN (EV-07)
+  // answers a guest UNAUTHENTICATED and returns nothing of it, but only when it is open or
+  // closed; a draft or archived one stays NOT_FOUND for a guest.
   // Access: Public
   rpc GetEvent(GetEventRequest) returns (GetEventResponse);
 
-  // ListEvents lists open and closed events for everyone.
+  // ListEvents lists open and closed events for everyone, leaving out those whose visibility
+  // is SIGNED_IN (EV-07).
   // Access: Public
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
 
@@ -216,6 +219,8 @@ message EventSettings {
   // start and end times of the event and its items are shown in it. Empty on create means the
   // default time zone (GetMeResponse.default_time_zone); empty on update is rejected (EV-06).
   string time_zone = 12;
+  // Who can see this event (EV-07). Unspecified is saved as EVERYONE.
+  ItemVisibility visibility = 13;
 }
 
 message Event {

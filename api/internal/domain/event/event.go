@@ -11,6 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/visibility"
 )
 
 type Event struct {
@@ -40,6 +41,8 @@ type Event struct {
 
 	// How to reach the organizer (EV-05).
 	OrganizerContacts organizer.Contacts
+	// Who can see it (EV-07); the zero value is read as Everyone.
+	Visibility visibility.Visibility
 
 	Items     []*Item     // by sort order
 	Discounts []*Discount // by min_distinct_items

@@ -129,6 +129,8 @@ CREATE TABLE group_buys (
         CHECK (jsonb_typeof(organizer_contacts) = 'array' AND jsonb_array_length(organizer_contacts) <= 5),
     organizer_contact_visibility text NOT NULL DEFAULT 'participants'
         CHECK (organizer_contact_visibility IN ('participants', 'everyone')),
+    visibility                 text NOT NULL DEFAULT 'everyone'    -- 誰看得到（GB-25）：everyone 會出現在首頁、不用登入也讀得到；signed_in 不在首頁、要登入才讀得到
+        CHECK (visibility IN ('everyone', 'signed_in')),
     CONSTRAINT group_buys_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))
 );
 CREATE INDEX group_buys_status_deadline_idx ON group_buys (status, deadline);
@@ -303,6 +305,8 @@ CREATE TABLE events (
         CHECK (jsonb_typeof(organizer_contacts) = 'array' AND jsonb_array_length(organizer_contacts) <= 5),
     organizer_contact_visibility text NOT NULL DEFAULT 'participants'
         CHECK (organizer_contact_visibility IN ('participants', 'everyone')),
+    visibility                text NOT NULL DEFAULT 'everyone'    -- 誰看得到（EV-07），比照 group_buys
+        CHECK (visibility IN ('everyone', 'signed_in')),
     time_zone                 text NOT NULL DEFAULT 'Asia/Taipei' CHECK (time_zone <> ''),  -- IANA 名稱，開始與結束時間照它顯示（EV-06）；名稱由後端驗證
     CHECK (end_time >= start_time),
     CONSTRAINT events_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))

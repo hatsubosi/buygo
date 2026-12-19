@@ -18,6 +18,7 @@
     - [UserRef](#buygo-v1-UserRef)
   
     - [ContactPlatform](#buygo-v1-ContactPlatform)
+    - [ItemVisibility](#buygo-v1-ItemVisibility)
     - [LifecycleStatus](#buygo-v1-LifecycleStatus)
     - [OrganizerContactVisibility](#buygo-v1-OrganizerContactVisibility)
     - [PaymentMethod](#buygo-v1-PaymentMethod)
@@ -566,6 +567,19 @@ A user as shown to other people.
 
 
 
+<a name="buygo-v1-ItemVisibility"></a>
+
+### ItemVisibility
+Who can see a group buy or an event (GB-25, EV-07).
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| ITEM_VISIBILITY_UNSPECIFIED | 0 | Saved as EVERYONE. |
+| ITEM_VISIBILITY_EVERYONE | 1 | Listed on the home page and readable without signing in. |
+| ITEM_VISIBILITY_SIGNED_IN | 2 | Never listed on the home page, for anyone. Readable by every signed-in person who has the link; a guest who opens the link is answered UNAUTHENTICATED (only for an open or closed one; a draft or archived one stays NOT_FOUND for a guest), and nothing of it is returned. |
+
+
+
 <a name="buygo-v1-LifecycleStatus"></a>
 
 ### LifecycleStatus
@@ -1083,6 +1097,7 @@ With several rules the largest applicable discount wins.
 | payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
 | organizer_contacts | [OrganizerContacts](#buygo-v1-OrganizerContacts) |  | Unset means none (EV-05). |
 | time_zone | [string](#string) |  | IANA name of the time zone where the event takes place, for example &#34;Asia/Taipei&#34;. The start and end times of the event and its items are shown in it. Empty on create means the default time zone (GetMeResponse.default_time_zone); empty on update is rejected (EV-06). |
+| visibility | [ItemVisibility](#buygo-v1-ItemVisibility) |  | Who can see this event (EV-07). Unspecified is saved as EVERYONE. |
 
 
 
@@ -1775,8 +1790,8 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | CreateEvent | [CreateEventRequest](#buygo-v1-CreateEventRequest) | [CreateEventResponse](#buygo-v1-CreateEventResponse) | CreateEvent creates a draft event. Access: Authenticated (organizer or sysadmin) |
-| GetEvent | [GetEventRequest](#buygo-v1-GetEventRequest) | [GetEventResponse](#buygo-v1-GetEventResponse) | GetEvent returns one event with its items and discounts. Drafts are returned only to the creator, managers and sysadmins; archived ones also to members registered for it (rule GB-06). The transfer instructions are blanked for callers who neither manage the event nor have a registration (rule GB-19). Access: Public |
-| ListEvents | [ListEventsRequest](#buygo-v1-ListEventsRequest) | [ListEventsResponse](#buygo-v1-ListEventsResponse) | ListEvents lists open and closed events for everyone. Access: Public |
+| GetEvent | [GetEventRequest](#buygo-v1-GetEventRequest) | [GetEventResponse](#buygo-v1-GetEventResponse) | GetEvent returns one event with its items and discounts. Drafts are returned only to the creator, managers and sysadmins; archived ones also to members registered for it (rule GB-06). The transfer instructions are blanked for callers who neither manage the event nor have a registration (rule GB-19). One whose visibility is SIGNED_IN (EV-07) answers a guest UNAUTHENTICATED and returns nothing of it, but only when it is open or closed; a draft or archived one stays NOT_FOUND for a guest. Access: Public |
+| ListEvents | [ListEventsRequest](#buygo-v1-ListEventsRequest) | [ListEventsResponse](#buygo-v1-ListEventsResponse) | ListEvents lists open and closed events for everyone, leaving out those whose visibility is SIGNED_IN (EV-07). Access: Public |
 | ListManagerEvents | [ListManagerEventsRequest](#buygo-v1-ListManagerEventsRequest) | [ListManagerEventsResponse](#buygo-v1-ListManagerEventsResponse) | ListManagerEvents lists events the caller created or manages. Access: Authenticated |
 | ListAllEvents | [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest) | [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse) | ListAllEvents lists every event including drafts and archived ones. Access: Admin only |
 | UpdateEvent | [UpdateEventRequest](#buygo-v1-UpdateEventRequest) | [UpdateEventResponse](#buygo-v1-UpdateEventResponse) | UpdateEvent changes settings, items and discounts. Items are matched by id: with id = update, without id = add, missing = delete (refused if anyone registered for it). An id that is not an item of this event is rejected. Changing discounts does not change registrations that are already saved. Access: Authenticated (creator or manager) |
@@ -2925,6 +2940,7 @@ Settings a creator or manager can edit. Used by create and update.
 | payment | [PaymentSettings](#buygo-v1-PaymentSettings) |  |  |
 | pickup_options | [PickupOption](#buygo-v1-PickupOption) | repeated | The full set of offered pickup options. At most one per type. |
 | organizer_contacts | [OrganizerContacts](#buygo-v1-OrganizerContacts) |  | Unset means none (GB-23). |
+| visibility | [ItemVisibility](#buygo-v1-ItemVisibility) |  | Who can see this group buy (GB-25). Unspecified is saved as EVERYONE. |
 
 
 
@@ -4341,8 +4357,8 @@ GroupBuyService manages group buying projects, products, and pricing.
 | Method Name | Request Type | Response Type | Description |
 | ----------- | ------------ | ------------- | ------------|
 | CreateGroupBuy | [CreateGroupBuyRequest](#buygo-v1-CreateGroupBuyRequest) | [CreateGroupBuyResponse](#buygo-v1-CreateGroupBuyResponse) | CreateGroupBuy creates a draft group buy. Access: Authenticated (organizer or sysadmin) |
-| GetGroupBuy | [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest) | [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse) | GetGroupBuy returns one group buy with its products. Drafts are returned only to the creator, managers and sysadmins; archived ones also to members with an order in it (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and rule GB-19). Access: Public |
-| ListGroupBuys | [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest) | [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse) | ListGroupBuys lists open and closed group buys for everyone. Private settings are always blank here. Access: Public |
+| GetGroupBuy | [GetGroupBuyRequest](#buygo-v1-GetGroupBuyRequest) | [GetGroupBuyResponse](#buygo-v1-GetGroupBuyResponse) | GetGroupBuy returns one group buy with its products. Drafts are returned only to the creator, managers and sysadmins; archived ones also to members with an order in it (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and rule GB-19). One whose visibility is SIGNED_IN (GB-25) answers a guest UNAUTHENTICATED and returns nothing of it, but only when it is open or closed; a draft or archived one stays NOT_FOUND for a guest. Access: Public |
+| ListGroupBuys | [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest) | [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse) | ListGroupBuys lists open and closed group buys for everyone, leaving out those whose visibility is SIGNED_IN (GB-25). Private settings are always blank here. Access: Public |
 | ListManagerGroupBuys | [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest) | [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse) | ListManagerGroupBuys lists group buys the caller created or manages. Access: Authenticated |
 | ListAllGroupBuys | [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest) | [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse) | ListAllGroupBuys lists every group buy including drafts and archived ones. Access: Admin only |
 | UpdateGroupBuy | [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest) | [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse) | UpdateGroupBuy changes settings. It does not change status, products or managers. Rejected with FailedPrecondition when it removes a pickup type that any order has chosen (GB-20); when the stored status is not draft and no pickup option or no payment method would remain (GB-21); or when switching to whole-order pricing while any product overrides its rate or rounding (PR-12). The message says how many orders or which products. Access: Authenticated (creator or manager) |

@@ -1,6 +1,9 @@
 package model
 
-import "github.com/hatsubosi/buygo/api/internal/domain/organizer"
+import (
+	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
+	"github.com/hatsubosi/buygo/api/internal/domain/visibility"
+)
 
 // OrganizerContact is one element of the organizer_contacts column of
 // group_buys and events.
@@ -30,6 +33,15 @@ func organizerContactsFromDomain(c organizer.Contacts) []OrganizerContact {
 
 // organizerVisibilityFromDomain falls back to the column's default for a set
 // that was never given one.
+// visibilityFromDomain is the text the column holds: a visibility that was
+// never chosen is saved as everyone (the column refuses an empty text).
+func visibilityFromDomain(v visibility.Visibility) string {
+	if v == visibility.Unspecified {
+		return string(visibility.Everyone)
+	}
+	return string(v)
+}
+
 func organizerVisibilityFromDomain(c organizer.Contacts) string {
 	if c.Visibility == organizer.Unspecified {
 		return string(organizer.Participants)

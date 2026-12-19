@@ -137,12 +137,17 @@ func (r *GroupBuyRepository) loadInOrder(ctx context.Context, ids []string) ([]*
 // effectivelyOpen is true for a row that is open at :now (A-1).
 const effectivelyOpen = `(status = 'open' AND (deadline IS NULL OR deadline > @now))`
 
+// listedOnHome is true for a row the home page may list for any caller: the
+// one everyone can see (GB-25, EV-07, HM-04). The lists and the featured pick
+// of group buys and of events all carry it.
+const listedOnHome = `visibility = 'everyone'`
+
 // ListPublic lists effectively open and closed group buys in the order of
 // A-15: open ones with a deadline by nearest deadline, open ones without by
 // newest; then closed ones by most recent deadline, those without a deadline
 // last by newest; ties by id.
 func (r *GroupBuyRepository) ListPublic(ctx context.Context, now time.Time, limit, offset int) ([]*groupbuy.GroupBuy, int, error) {
-	where := `status IN ('open', 'closed')`
+	where := `status IN ('open', 'closed') AND ` + listedOnHome
 	args := map[string]any{"now": now, "limit": limit, "offset": offset}
 	var total int64
 	if err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM group_buys WHERE ` + where).Scan(&total).Error; err != nil {
@@ -171,7 +176,7 @@ func (r *GroupBuyRepository) ListPublic(ctx context.Context, now time.Time, limi
 func (r *GroupBuyRepository) GetFeatured(ctx context.Context, now time.Time) (*groupbuy.GroupBuy, error) {
 	var ids []string
 	if err := r.db.WithContext(ctx).Raw(`
-		SELECT id FROM group_buys WHERE `+effectivelyOpen+`
+		SELECT id FROM group_buys WHERE `+effectivelyOpen+` AND `+listedOnHome+`
 		ORDER BY (deadline IS NULL), deadline ASC, created_at DESC, id
 		LIMIT 1`, map[string]any{"now": now}).Scan(&ids).Error; err != nil {
 		return nil, err
@@ -318,7 +323,7 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 				"ActualExchangeRate", "RoundingMethod", "RoundingDigit", "PricingMode", "NoticeText",
 				"ExpectedArrivalText", "PickupTiming", "PaymentTiming", "PaymentTimingChangedAt",
 				"PaymentCashEnabled", "PaymentTransferEnabled", "TransferInstructions", "OrganizerContacts",
-				"OrganizerContactVisibility", "UpdatedAt").
+				"OrganizerContactVisibility", "Visibility", "UpdatedAt").
 			// UpdateColumns, not Updates: Updates stamps updated_at with the
 			// wall clock instead of the service's clock.
 			UpdateColumns(m).Error; err != nil {

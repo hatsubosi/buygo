@@ -23,6 +23,7 @@ func fromProtoEventInput(s *v1.EventSettings, items []*v1.EventItemInput, discou
 			RegistrationDeadline: toTime(s.RegistrationDeadline),
 			AllowModification:    s.AllowModification,
 			NoticeText:           s.NoticeText,
+			Visibility:           fromProtoVisibility(s.Visibility),
 		}
 		if s.StartTime != nil {
 			in.Settings.StartTime = s.StartTime.AsTime()
@@ -109,6 +110,7 @@ func toProtoEvent(v *service.EventView, img image.PublicBase) *v1.Event {
 				TransferInstructions: ev.TransferInstructions,
 			},
 			OrganizerContacts: toProtoOrganizerContacts(ev.OrganizerContacts),
+			Visibility:        toProtoVisibility(ev.Visibility),
 		},
 		Status:          toProtoLifecycleStatus(ev.Status),
 		EffectiveStatus: toProtoLifecycleStatus(v.EffectiveStatus),

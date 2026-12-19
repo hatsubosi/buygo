@@ -35,6 +35,8 @@ expect_err "bad item status" "insert into orders(id,group_buy_id,user_id,contact
 expect_err "default spec with a name" "insert into product_specs(id,product_id,name,is_default,price_final) values(gen_random_uuid(),'$PR','X',true,380)"
 expect_err "non-default spec with empty name" "insert into product_specs(id,product_id,name,is_default,price_final) values(gen_random_uuid(),'$PR','',false,380)"
 expect_err "lowercase source currency" "insert into group_buys(id,creator_id,title,source_currency,exchange_rate) values(gen_random_uuid(),(select id from users limit 1),'t','jpy',0.26)"
+expect_err "unknown visibility of a group buy" "update group_buys set visibility = 'nobody' where id = '$GB'"
+expect_err "unknown visibility of an event" "insert into events(id,creator_id,title,start_time,end_time,visibility) values(gen_random_uuid(),(select id from users limit 1),'t',now(),now(),'friends')"
 expect_err "order without created_at (no default)" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h')"
 expect_err "session without created_at (no default)" "insert into sessions(id,token_hash,user_id,expires_at) values(gen_random_uuid(),'\\x01',(select id from users limit 1),now())"
 P -c "delete from orders"

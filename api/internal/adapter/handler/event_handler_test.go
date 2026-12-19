@@ -38,6 +38,7 @@ func eventSettingsProto() *v1.EventSettings {
 		AllowModification:    true,
 		NoticeText:           "請準時",
 		Payment:              &v1.PaymentSettings{CashEnabled: true, TransferEnabled: true, TransferInstructions: "郵局 12345"},
+		Visibility:           v1.ItemVisibility_ITEM_VISIBILITY_EVERYONE,
 	}
 }
 

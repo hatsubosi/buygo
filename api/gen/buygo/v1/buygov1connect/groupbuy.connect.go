@@ -216,11 +216,13 @@ type GroupBuyServiceClient interface {
 	// GetGroupBuy returns one group buy with its products. Drafts are returned only to
 	// the creator, managers and sysadmins; archived ones also to members with an order in it
 	// (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and
-	// rule GB-19).
+	// rule GB-19). One whose visibility is SIGNED_IN (GB-25) answers a guest UNAUTHENTICATED
+	// and returns nothing of it, but only when it is open or closed; a draft or archived one
+	// stays NOT_FOUND for a guest.
 	// Access: Public
 	GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error)
-	// ListGroupBuys lists open and closed group buys for everyone. Private settings are
-	// always blank here.
+	// ListGroupBuys lists open and closed group buys for everyone, leaving out those whose
+	// visibility is SIGNED_IN (GB-25). Private settings are always blank here.
 	// Access: Public
 	ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error)
 	// ListManagerGroupBuys lists group buys the caller created or manages.
@@ -1145,11 +1147,13 @@ type GroupBuyServiceHandler interface {
 	// GetGroupBuy returns one group buy with its products. Drafts are returned only to
 	// the creator, managers and sysadmins; archived ones also to members with an order in it
 	// (rule GB-06). Private settings are blanked for other callers (see GroupBuySettings and
-	// rule GB-19).
+	// rule GB-19). One whose visibility is SIGNED_IN (GB-25) answers a guest UNAUTHENTICATED
+	// and returns nothing of it, but only when it is open or closed; a draft or archived one
+	// stays NOT_FOUND for a guest.
 	// Access: Public
 	GetGroupBuy(context.Context, *connect.Request[v1.GetGroupBuyRequest]) (*connect.Response[v1.GetGroupBuyResponse], error)
-	// ListGroupBuys lists open and closed group buys for everyone. Private settings are
-	// always blank here.
+	// ListGroupBuys lists open and closed group buys for everyone, leaving out those whose
+	// visibility is SIGNED_IN (GB-25). Private settings are always blank here.
 	// Access: Public
 	ListGroupBuys(context.Context, *connect.Request[v1.ListGroupBuysRequest]) (*connect.Response[v1.ListGroupBuysResponse], error)
 	// ListManagerGroupBuys lists group buys the caller created or manages.

@@ -5,6 +5,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/visibility"
 )
 
 // Event is a row of events, in the shape of docs/schema.sql.
@@ -28,6 +29,7 @@ type Event struct {
 	TransferInstructions       *string
 	OrganizerContacts          []OrganizerContact `gorm:"serializer:json"`
 	OrganizerContactVisibility string
+	Visibility                 string
 	TimeZone                   string
 	CreatedAt                  time.Time
 	UpdatedAt                  time.Time
@@ -131,6 +133,7 @@ func (m *Event) ToDomain() *event.Event {
 		NoticeText: deref(m.NoticeText), CashEnabled: m.PaymentCashEnabled,
 		TransferEnabled: m.PaymentTransferEnabled, TransferInstructions: deref(m.TransferInstructions),
 		OrganizerContacts: organizerContactsToDomain(m.OrganizerContacts, m.OrganizerContactVisibility),
+		Visibility:        visibility.Visibility(m.Visibility),
 		ArchivedAt:        m.ArchivedAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if m.Creator != nil {
@@ -159,6 +162,7 @@ func FromDomainEvent(ev *event.Event) *Event {
 		NoticeText: nonEmpty(ev.NoticeText), PaymentCashEnabled: ev.CashEnabled,
 		PaymentTransferEnabled: ev.TransferEnabled, TransferInstructions: nonEmpty(ev.TransferInstructions),
 		OrganizerContacts: organizerContactsFromDomain(ev.OrganizerContacts), OrganizerContactVisibility: organizerVisibilityFromDomain(ev.OrganizerContacts),
+		Visibility: visibilityFromDomain(ev.Visibility),
 		ArchivedAt: ev.ArchivedAt, CreatedAt: ev.CreatedAt, UpdatedAt: ev.UpdatedAt,
 	}
 }

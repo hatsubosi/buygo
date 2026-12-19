@@ -29,6 +29,7 @@ func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {
 		ExpectedArrivalText: s.ExpectedArrivalText,
 		PickupTiming:        groupbuy.PickupTiming(s.PickupTiming),
 		PaymentTiming:       groupbuy.PaymentTiming(s.PaymentTiming),
+		Visibility:          fromProtoVisibility(s.Visibility),
 	}
 	if s.Rounding != nil {
 		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(s.Rounding.Method), Digit: int(s.Rounding.Digit)}
@@ -100,6 +101,7 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 			},
 			PickupOptions:     options,
 			OrganizerContacts: toProtoOrganizerContacts(gb.OrganizerContacts),
+			Visibility:        toProtoVisibility(gb.Visibility),
 		},
 		Status:                 toProtoLifecycleStatus(gb.Status),
 		EffectiveStatus:        toProtoLifecycleStatus(v.EffectiveStatus),

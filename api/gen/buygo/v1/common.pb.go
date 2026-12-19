@@ -129,6 +129,61 @@ func (OrganizerContactVisibility) EnumDescriptor() ([]byte, []int) {
 	return file_buygo_v1_common_proto_rawDescGZIP(), []int{1}
 }
 
+// Who can see a group buy or an event (GB-25, EV-07).
+type ItemVisibility int32
+
+const (
+	// Saved as EVERYONE.
+	ItemVisibility_ITEM_VISIBILITY_UNSPECIFIED ItemVisibility = 0
+	// Listed on the home page and readable without signing in.
+	ItemVisibility_ITEM_VISIBILITY_EVERYONE ItemVisibility = 1
+	// Never listed on the home page, for anyone. Readable by every signed-in person who has the
+	// link; a guest who opens the link is answered UNAUTHENTICATED (only for an open or closed
+	// one; a draft or archived one stays NOT_FOUND for a guest), and nothing of it is returned.
+	ItemVisibility_ITEM_VISIBILITY_SIGNED_IN ItemVisibility = 2
+)
+
+// Enum value maps for ItemVisibility.
+var (
+	ItemVisibility_name = map[int32]string{
+		0: "ITEM_VISIBILITY_UNSPECIFIED",
+		1: "ITEM_VISIBILITY_EVERYONE",
+		2: "ITEM_VISIBILITY_SIGNED_IN",
+	}
+	ItemVisibility_value = map[string]int32{
+		"ITEM_VISIBILITY_UNSPECIFIED": 0,
+		"ITEM_VISIBILITY_EVERYONE":    1,
+		"ITEM_VISIBILITY_SIGNED_IN":   2,
+	}
+)
+
+func (x ItemVisibility) Enum() *ItemVisibility {
+	p := new(ItemVisibility)
+	*p = x
+	return p
+}
+
+func (x ItemVisibility) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ItemVisibility) Descriptor() protoreflect.EnumDescriptor {
+	return file_buygo_v1_common_proto_enumTypes[2].Descriptor()
+}
+
+func (ItemVisibility) Type() protoreflect.EnumType {
+	return &file_buygo_v1_common_proto_enumTypes[2]
+}
+
+func (x ItemVisibility) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ItemVisibility.Descriptor instead.
+func (ItemVisibility) EnumDescriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{2}
+}
+
 // Lifecycle shared by group buys and events.
 type LifecycleStatus int32
 
@@ -169,11 +224,11 @@ func (x LifecycleStatus) String() string {
 }
 
 func (LifecycleStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_buygo_v1_common_proto_enumTypes[2].Descriptor()
+	return file_buygo_v1_common_proto_enumTypes[3].Descriptor()
 }
 
 func (LifecycleStatus) Type() protoreflect.EnumType {
-	return &file_buygo_v1_common_proto_enumTypes[2]
+	return &file_buygo_v1_common_proto_enumTypes[3]
 }
 
 func (x LifecycleStatus) Number() protoreflect.EnumNumber {
@@ -182,7 +237,7 @@ func (x LifecycleStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LifecycleStatus.Descriptor instead.
 func (LifecycleStatus) EnumDescriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{2}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{3}
 }
 
 type PaymentMethod int32
@@ -218,11 +273,11 @@ func (x PaymentMethod) String() string {
 }
 
 func (PaymentMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_buygo_v1_common_proto_enumTypes[3].Descriptor()
+	return file_buygo_v1_common_proto_enumTypes[4].Descriptor()
 }
 
 func (PaymentMethod) Type() protoreflect.EnumType {
-	return &file_buygo_v1_common_proto_enumTypes[3]
+	return &file_buygo_v1_common_proto_enumTypes[4]
 }
 
 func (x PaymentMethod) Number() protoreflect.EnumNumber {
@@ -231,7 +286,7 @@ func (x PaymentMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentMethod.Descriptor instead.
 func (PaymentMethod) EnumDescriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{3}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{4}
 }
 
 // State of one payment record.
@@ -271,11 +326,11 @@ func (x PaymentRecordStatus) String() string {
 }
 
 func (PaymentRecordStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_buygo_v1_common_proto_enumTypes[4].Descriptor()
+	return file_buygo_v1_common_proto_enumTypes[5].Descriptor()
 }
 
 func (PaymentRecordStatus) Type() protoreflect.EnumType {
-	return &file_buygo_v1_common_proto_enumTypes[4]
+	return &file_buygo_v1_common_proto_enumTypes[5]
 }
 
 func (x PaymentRecordStatus) Number() protoreflect.EnumNumber {
@@ -284,7 +339,7 @@ func (x PaymentRecordStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentRecordStatus.Descriptor instead.
 func (PaymentRecordStatus) EnumDescriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{4}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{5}
 }
 
 // Derived state of an order or registration. Never stored.
@@ -327,11 +382,11 @@ func (x PaymentStatus) String() string {
 }
 
 func (PaymentStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_buygo_v1_common_proto_enumTypes[5].Descriptor()
+	return file_buygo_v1_common_proto_enumTypes[6].Descriptor()
 }
 
 func (PaymentStatus) Type() protoreflect.EnumType {
-	return &file_buygo_v1_common_proto_enumTypes[5]
+	return &file_buygo_v1_common_proto_enumTypes[6]
 }
 
 func (x PaymentStatus) Number() protoreflect.EnumNumber {
@@ -340,7 +395,7 @@ func (x PaymentStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentStatus.Descriptor instead.
 func (PaymentStatus) EnumDescriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{5}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{6}
 }
 
 type Page struct {
@@ -1276,7 +1331,11 @@ const file_buygo_v1_common_proto_rawDesc = "" +
 	"\x1aOrganizerContactVisibility\x12,\n" +
 	"(ORGANIZER_CONTACT_VISIBILITY_UNSPECIFIED\x10\x00\x12-\n" +
 	")ORGANIZER_CONTACT_VISIBILITY_PARTICIPANTS\x10\x01\x12)\n" +
-	"%ORGANIZER_CONTACT_VISIBILITY_EVERYONE\x10\x02*\xa6\x01\n" +
+	"%ORGANIZER_CONTACT_VISIBILITY_EVERYONE\x10\x02*n\n" +
+	"\x0eItemVisibility\x12\x1f\n" +
+	"\x1bITEM_VISIBILITY_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18ITEM_VISIBILITY_EVERYONE\x10\x01\x12\x1d\n" +
+	"\x19ITEM_VISIBILITY_SIGNED_IN\x10\x02*\xa6\x01\n" +
 	"\x0fLifecycleStatus\x12 \n" +
 	"\x1cLIFECYCLE_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16LIFECYCLE_STATUS_DRAFT\x10\x01\x12\x19\n" +
@@ -1311,46 +1370,47 @@ func file_buygo_v1_common_proto_rawDescGZIP() []byte {
 	return file_buygo_v1_common_proto_rawDescData
 }
 
-var file_buygo_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_buygo_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_buygo_v1_common_proto_goTypes = []any{
 	(ContactPlatform)(0),            // 0: buygo.v1.ContactPlatform
 	(OrganizerContactVisibility)(0), // 1: buygo.v1.OrganizerContactVisibility
-	(LifecycleStatus)(0),            // 2: buygo.v1.LifecycleStatus
-	(PaymentMethod)(0),              // 3: buygo.v1.PaymentMethod
-	(PaymentRecordStatus)(0),        // 4: buygo.v1.PaymentRecordStatus
-	(PaymentStatus)(0),              // 5: buygo.v1.PaymentStatus
-	(*Page)(nil),                    // 6: buygo.v1.Page
-	(*PageInfo)(nil),                // 7: buygo.v1.PageInfo
-	(*UserRef)(nil),                 // 8: buygo.v1.UserRef
-	(*Contact)(nil),                 // 9: buygo.v1.Contact
-	(*OrganizerContact)(nil),        // 10: buygo.v1.OrganizerContact
-	(*OrganizerContacts)(nil),       // 11: buygo.v1.OrganizerContacts
-	(*PaymentSettings)(nil),         // 12: buygo.v1.PaymentSettings
-	(*Payment)(nil),                 // 13: buygo.v1.Payment
-	(*PaymentInput)(nil),            // 14: buygo.v1.PaymentInput
-	(*PaymentSummary)(nil),          // 15: buygo.v1.PaymentSummary
-	(*ManagerInvite)(nil),           // 16: buygo.v1.ManagerInvite
-	(*ErrorDetail)(nil),             // 17: buygo.v1.ErrorDetail
-	(*timestamppb.Timestamp)(nil),   // 18: google.protobuf.Timestamp
+	(ItemVisibility)(0),             // 2: buygo.v1.ItemVisibility
+	(LifecycleStatus)(0),            // 3: buygo.v1.LifecycleStatus
+	(PaymentMethod)(0),              // 4: buygo.v1.PaymentMethod
+	(PaymentRecordStatus)(0),        // 5: buygo.v1.PaymentRecordStatus
+	(PaymentStatus)(0),              // 6: buygo.v1.PaymentStatus
+	(*Page)(nil),                    // 7: buygo.v1.Page
+	(*PageInfo)(nil),                // 8: buygo.v1.PageInfo
+	(*UserRef)(nil),                 // 9: buygo.v1.UserRef
+	(*Contact)(nil),                 // 10: buygo.v1.Contact
+	(*OrganizerContact)(nil),        // 11: buygo.v1.OrganizerContact
+	(*OrganizerContacts)(nil),       // 12: buygo.v1.OrganizerContacts
+	(*PaymentSettings)(nil),         // 13: buygo.v1.PaymentSettings
+	(*Payment)(nil),                 // 14: buygo.v1.Payment
+	(*PaymentInput)(nil),            // 15: buygo.v1.PaymentInput
+	(*PaymentSummary)(nil),          // 16: buygo.v1.PaymentSummary
+	(*ManagerInvite)(nil),           // 17: buygo.v1.ManagerInvite
+	(*ErrorDetail)(nil),             // 18: buygo.v1.ErrorDetail
+	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
 }
 var file_buygo_v1_common_proto_depIdxs = []int32{
 	0,  // 0: buygo.v1.Contact.platform:type_name -> buygo.v1.ContactPlatform
 	0,  // 1: buygo.v1.OrganizerContact.platform:type_name -> buygo.v1.ContactPlatform
-	10, // 2: buygo.v1.OrganizerContacts.contacts:type_name -> buygo.v1.OrganizerContact
+	11, // 2: buygo.v1.OrganizerContacts.contacts:type_name -> buygo.v1.OrganizerContact
 	1,  // 3: buygo.v1.OrganizerContacts.visibility:type_name -> buygo.v1.OrganizerContactVisibility
-	3,  // 4: buygo.v1.Payment.method:type_name -> buygo.v1.PaymentMethod
-	18, // 5: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
-	4,  // 6: buygo.v1.Payment.status:type_name -> buygo.v1.PaymentRecordStatus
-	18, // 7: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
-	18, // 8: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
-	3,  // 9: buygo.v1.PaymentInput.method:type_name -> buygo.v1.PaymentMethod
-	18, // 10: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
-	5,  // 11: buygo.v1.PaymentSummary.status:type_name -> buygo.v1.PaymentStatus
-	18, // 12: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
-	18, // 13: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
-	18, // 14: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
-	8,  // 15: buygo.v1.ManagerInvite.used_by:type_name -> buygo.v1.UserRef
+	4,  // 4: buygo.v1.Payment.method:type_name -> buygo.v1.PaymentMethod
+	19, // 5: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
+	5,  // 6: buygo.v1.Payment.status:type_name -> buygo.v1.PaymentRecordStatus
+	19, // 7: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
+	19, // 8: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 9: buygo.v1.PaymentInput.method:type_name -> buygo.v1.PaymentMethod
+	19, // 10: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
+	6,  // 11: buygo.v1.PaymentSummary.status:type_name -> buygo.v1.PaymentStatus
+	19, // 12: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
+	19, // 13: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
+	19, // 14: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
+	9,  // 15: buygo.v1.ManagerInvite.used_by:type_name -> buygo.v1.UserRef
 	16, // [16:16] is the sub-list for method output_type
 	16, // [16:16] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name
@@ -1368,7 +1428,7 @@ func file_buygo_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_common_proto_rawDesc), len(file_buygo_v1_common_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,

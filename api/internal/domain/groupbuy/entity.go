@@ -10,6 +10,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
+	"github.com/hatsubosi/buygo/api/internal/domain/visibility"
 )
 
 // GroupBuyStatus is the lifecycle status shared with events.
@@ -127,6 +128,8 @@ type GroupBuy struct {
 	Products      []*Product
 	// How to reach the organizer (GB-23).
 	OrganizerContacts organizer.Contacts
+	// Who can see it (GB-25); the zero value is read as Everyone.
+	Visibility visibility.Visibility
 	// When it was archived; nil unless it is (GB-22).
 	ArchivedAt *time.Time
 	CreatedAt  time.Time
