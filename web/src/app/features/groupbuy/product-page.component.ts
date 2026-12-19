@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
@@ -33,7 +33,6 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     UiBottomBar,
-    RouterLink,
     UiButton,
     UiIcon,
     UiPage,
@@ -56,6 +55,10 @@ export class ProductPageComponent {
   protected readonly id = signal('');
   private readonly productId = signal('');
 
+  /** The way back is named after where it goes: the group buy. */
+  protected readonly backLabel = computed(
+    () => this.shop.groupBuy()?.settings?.title || '回到商品清單',
+  );
   protected readonly product = computed(() =>
     this.shop.products().find((p) => p.id === this.productId()),
   );

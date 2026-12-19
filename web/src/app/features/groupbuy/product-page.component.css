@@ -2,126 +2,62 @@
   display: block;
 }
 
-.page {
-  display: flex;
-  flex-direction: column;
-  max-width: 640px;
-  margin: 0 auto;
-  font-size: 15px;
-}
-
 .hero {
-  position: relative;
-  height: 280px;
-  margin: 0 calc(-1 * var(--page-gutter));
-}
-
-.close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-button);
-  background: var(--bg);
-  color: var(--text);
-}
-
-.close:focus-visible,
-.source:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  --cover-letter-size: 96px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-card);
 }
 
 .info {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 4px 0;
-}
-
-.sub {
-  color: var(--text-muted);
-  font-size: 13px;
+  margin-top: 16px;
 }
 
 .price {
-  color: var(--text);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 18px;
 }
 
 .description {
   margin: 0;
-  color: var(--text-muted);
-  font-size: 14px;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 .source {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-button);
-  color: var(--text);
-  font-weight: 700;
-  text-decoration: none;
+  color: var(--accent);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .source:hover {
-  background: var(--surface-sunken);
+  color: var(--accent-hover);
+}
+
+.source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 h2 {
-  margin: 6px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 700;
+  margin: 16px 0 8px;
+  font-size: 17px;
+  font-weight: 900;
 }
 
 .specs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  margin-top: 12px;
 }
 
-.specs app-spec-choice {
-  background: var(--surface);
+h2 + .specs {
+  margin-top: 0;
 }
 
-.specs app-spec-choice.spec--chosen {
-  background: var(--selected);
-}
-
-.bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  border-top: 1.5px solid var(--edge);
-  background: var(--surface);
-}
-
-.bar__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  box-sizing: border-box;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-}
-
-.bar__inner .ui-btn {
+.bar .ui-btn {
   min-height: 48px;
   padding: 0 18px;
 }
@@ -135,7 +71,7 @@ h2 {
 
 .hint {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .big {
@@ -143,10 +79,36 @@ h2 {
   font-weight: 700;
 }
 
-@media (min-width: 768px) {
+/* From 900px the picture stays at the left while the specs scroll, and the
+   bar is part of the page, under the specs. */
+@media (min-width: 900px) {
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    margin-top: 8px;
+  }
+
   .hero {
-    margin: 0;
-    overflow: hidden;
+    --cover-letter-size: 160px;
+    position: sticky;
+    top: 20px;
+  }
+
+  .info {
+    margin-top: 0;
+  }
+
+  .price {
+    font-size: 20px;
+  }
+
+  .bar {
+    position: static;
+    margin-top: 20px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--edge);
     border-radius: var(--radius-card);
   }
 }

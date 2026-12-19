@@ -8,10 +8,11 @@ import { UiStepper } from '../../shared/ui/stepper/stepper';
 import { externalLink, maxReasonText, specNote } from './shop';
 
 /**
- * One spec with its quantity stepper, on the product list
- * and the product detail (`detailed`: with its price
- * and source link). A plain product's default spec shows no name. The
- * quantity is the shared GroupBuyCart's.
+ * One spec with its quantity stepper: a cell on the product list that lights
+ * up once some are chosen, or a row of the list on the product's page
+ * (`detailed`: with its price and source link; the list lights the row). A
+ * plain product's default spec shows no name. The quantity is the shared
+ * GroupBuyCart's.
  */
 @Component({
   selector: 'app-spec-choice',
@@ -19,7 +20,8 @@ import { externalLink, maxReasonText, specNote } from './shop';
   imports: [UiStepper, UiIcon],
   host: {
     class: 'spec',
-    '[class.spec--chosen]': 'qty() > 0',
+    '[class.spec--chosen]': 'qty() > 0 && !detailed()',
+    '[class.is-lit]': 'qty() > 0 && detailed()',
     '[class.spec--sold-out]': 'dimmed()',
     '[class.spec--named]': 'named()',
     '[class.spec--detailed]': 'detailed()',
@@ -47,6 +49,7 @@ import { externalLink, maxReasonText, specNote } from './shop';
         [max]="max()"
         [maxReason]="reason()"
         [disabled]="closed()"
+        [fill]="named() && !detailed()"
         [itemName]="itemName()"
         [label]="itemName() + ' 數量'"
       />

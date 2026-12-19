@@ -157,15 +157,6 @@
   </section>
 
   <section>
-    <h2>狀態提示區塊</h2>
-    <div class="strips">
-      <ui-status-strip state="open" headline="還有 15 天" deadline="11/30（一）23:59" />
-      <ui-status-strip state="closing" headline="剩 5 小時 12 分" deadline="今天 23:59" />
-      <ui-status-strip state="closed" headline="無法再下單" deadline="10/31（六）23:59" />
-    </div>
-  </section>
-
-  <section>
     <h2>提示訊息、對話框、底部面板</h2>
     <div class="row">
       <button uiButton="secondary" (click)="toasts.show('已儲存')">一般提示訊息</button>
@@ -224,7 +215,7 @@
   </section>
 
   <section>
-    <h2>兩欄、欄位格、列表列</h2>
+    <h2>兩欄、欄位格、列表列、金額明細</h2>
     <ui-columns sticky>
       <ui-facts [columns]="3">
         <ui-fact label="截止">1/18（一）13:00</ui-fact>
@@ -262,7 +253,14 @@
         </li>
         <li><a uiRow arrow routerLink="/dev/ui">存取權杖</a></li>
       </ul>
-      <p uiSide class="rows__side">右欄：從 900px 起在右邊，寬 360px；再窄就排在內容下面。</p>
+      <ui-summary uiSide heading="已選 3 件">
+        <ui-summary-line label="北海道白色戀人・白巧克力 ×2" value="660" />
+        <ui-summary-line label="東京香蕉蛋糕 ×1" value="264" />
+        <ui-summary-line warn label="國內運費" value="60">宅配</ui-summary-line>
+        <ui-summary-line sum label="商品小計（估計）" value="NT$984" />
+        <span uiSummaryFoot class="rows__line">右欄：從 900px 起在右邊，寬 360px。</span>
+        <button uiSummaryFoot uiButton="primary" type="button">下一步：取貨與聯絡</button>
+      </ui-summary>
     </ui-columns>
   </section>
 

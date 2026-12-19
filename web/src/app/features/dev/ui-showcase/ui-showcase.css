@@ -70,12 +70,6 @@ h2 {
   gap: 12px;
 }
 
-.strips {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 370px));
-  gap: 16px;
-}
-
 .tag-group {
   display: flex;
   flex-direction: column;
@@ -139,15 +133,7 @@ h2 {
   border-radius: 4px;
 }
 
-.rows__line,
-.rows__side {
+.rows__line {
   color: var(--text-muted);
   font-size: 13px;
-}
-
-.rows__side {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
 }

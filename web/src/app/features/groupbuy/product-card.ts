@@ -3,43 +3,61 @@ import { RouterLink } from '@angular/router';
 
 import type { Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
 import { isPlainProduct, priceLabel, productCount, specNote, specsInColumns } from './shop';
 import { SpecChoiceComponent } from './spec-choice';
 
 /**
- * One product on the group-buy page (phone and computer): picture, name,
- * price and 詳情, then its specs, each with a stepper. A product without
- * variants has its stepper in the product row and no spec choice (A-1e).
+ * One product as a row of the group-buy page: picture, name and price, then
+ * its specs, each with a stepper. A product without variants has its stepper
+ * in the row itself and no spec choice (A-1e); choosing some lights the whole
+ * row, while a product with specs lights the chosen spec and says 已選 N.
+ * The name and the picture open the product's page; 詳情 is there as well
+ * where there is room for it (from 900px).
  */
 @Component({
   selector: 'app-product-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ProductImageComponent, SpecChoiceComponent],
+  imports: [RouterLink, ProductImageComponent, SpecChoiceComponent, UiTag],
   host: {
-    class: 'card',
-    '[class.card--chosen]': 'plain() && chosen() > 0',
+    '[class.plain]': 'plain()',
+    '[class.is-lit]': 'plain() && chosen() > 0',
     '[attr.data-testid]': '"product-" + product().id',
   },
   template: `
-    <a class="thumb" [routerLink]="detailLink()" [attr.aria-label]="product().name + ' 的詳情'">
-      <app-product-image [itemId]="product().id" [url]="product().imageUrl" />
+    <a class="thumb" [routerLink]="detailLink()" tabindex="-1" aria-hidden="true">
+      <app-product-image
+        [itemId]="product().id"
+        [url]="product().imageUrl"
+        [name]="product().name"
+      />
     </a>
-    <div class="head">
-      <div class="title">
-        <h2>{{ product().name }}</h2>
-        <span class="sub">
-          <span class="price">{{ price() }}</span>
-          · {{ subNote() }}
-          <a class="ui-hit" [routerLink]="detailLink()">詳情</a>
-        </span>
-      </div>
+    <h2 class="title">
+      <a class="ui-hit" [routerLink]="detailLink()">{{ product().name }}</a>
+    </h2>
+    <p class="meta">
+      <span class="price">{{ price() }}</span>
       @if (plain()) {
-        <app-spec-choice [product]="product()" [spec]="product().specs[0]" [closed]="closed()" />
-      } @else if (chosen() > 0) {
-        <span class="chosen">已選 {{ chosen() }}</span>
+        <span class="stock">{{ stock() }}</span>
       }
-    </div>
+      <a
+        class="more ui-hit"
+        [routerLink]="detailLink()"
+        [attr.aria-label]="product().name + ' 的詳情'"
+        >詳情</a
+      >
+    </p>
+    @if (plain()) {
+      <app-spec-choice
+        class="end"
+        [product]="product()"
+        [spec]="product().specs[0]"
+        [closed]="closed()"
+      />
+    } @else if (chosen() > 0) {
+      <ui-tag class="end picked" tone="selected">已選 {{ chosen() }}</ui-tag>
+    }
     @if (!plain()) {
       <div class="specs" [class.specs--rows]="!columns()" data-testid="specs">
         @for (spec of product().specs; track spec.id) {
@@ -61,8 +79,6 @@ export class ProductCardComponent {
   protected readonly plain = computed(() => isPlainProduct(this.product()));
   protected readonly columns = computed(() => specsInColumns(this.product()));
   protected readonly price = computed(() => priceLabel(this.product()));
-  protected readonly subNote = computed(() =>
-    this.plain() ? specNote(this.product().specs[0]) : `${this.product().specs.length} 種規格`,
-  );
+  protected readonly stock = computed(() => specNote(this.product().specs[0]));
   protected readonly chosen = computed(() => productCount(this.product(), this.cart.quantities()));
 }

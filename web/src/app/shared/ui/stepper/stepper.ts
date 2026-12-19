@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+  model,
+} from '@angular/core';
 import { parseWholeNumber } from '../../utils/whole-number';
 import { UiIcon } from '../icon/icon';
 
@@ -7,12 +14,13 @@ let nextStepperId = 0;
 /**
  * Quantity stepper: minus, number, plus, each at least 44px. The number can be
  * typed. Above 0 the frame and the number take the pen colour. At the lower limit minus is disabled; at the upper limit plus is
- * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath.
+ * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath. `fill` lets it take the width it
+ * is given (a narrow cell where it sits under the name) instead of its own.
  */
 @Component({
   selector: 'ui-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.has-quantity]': 'value() > 0' },
+  host: { '[class.has-quantity]': 'value() > 0', '[class.fill]': 'fill()' },
   imports: [UiIcon],
   template: `
     <div class="box">
@@ -118,6 +126,20 @@ let nextStepperId = 0;
       color: var(--text-muted);
       font-size: 13px;
     }
+    :host(.fill) {
+      align-items: stretch;
+    }
+    :host(.fill) .box {
+      display: flex;
+    }
+    :host(.fill) .step,
+    :host(.fill) .num {
+      flex: 1 0 auto;
+      min-width: 36px;
+    }
+    :host(.fill) .num {
+      width: 40px;
+    }
   `,
 })
 export class UiStepper {
@@ -130,6 +152,7 @@ export class UiStepper {
   /** What is counted, for the buttons' names (「增加 黑 S」) when a page has many steppers. */
   readonly itemName = input('');
   readonly disabled = input(false);
+  readonly fill = input(false, { transform: booleanAttribute });
 
   protected readonly minusLabel = computed(() => `減少 ${this.itemName()}`.trim());
   protected readonly plusLabel = computed(() => `增加 ${this.itemName()}`.trim());

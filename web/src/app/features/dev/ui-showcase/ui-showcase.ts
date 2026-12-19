@@ -16,8 +16,8 @@ import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
-import { UiStatusStrip } from '../../../shared/ui/status-strip/status-strip';
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
+import { UiSummary, UiSummaryLine } from '../../../shared/ui/summary/summary';
 import { STATUS_TONES, UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { ProductImageComponent } from '../../groupbuy/product-image';
@@ -60,8 +60,9 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiEmpty,
     UiLoadError,
     UiNotFound,
-    UiStatusStrip,
     UiStepper,
+    UiSummary,
+    UiSummaryLine,
     UiTag,
   ],
   templateUrl: './ui-showcase.html',

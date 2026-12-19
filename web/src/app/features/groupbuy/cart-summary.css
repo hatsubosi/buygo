@@ -2,23 +2,9 @@
   display: contents;
 }
 
+/* Below 900px the bar at the bottom says it; from 900px the sheet does. */
 .side {
   display: none;
-}
-
-.bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: var(--surface);
 }
 
 .bar .ui-btn {
@@ -29,13 +15,13 @@
 .sum {
   display: flex;
   flex-direction: column;
-  line-height: 1.3;
   min-width: 0;
+  line-height: 1.3;
 }
 
 .hint {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .big {
@@ -49,55 +35,11 @@
   }
 
   .side {
-    position: sticky;
-    top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-    font-size: 14px;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .line {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .num {
-    flex: none;
-  }
-
-  .total {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-  }
-
-  .strong {
-    font-weight: 700;
-  }
-
-  .total .big {
-    font-size: 22px;
-  }
-
-  .side .hint {
-    font-size: 13px;
+    display: block;
   }
 
   .go {
+    width: 100%;
     min-height: 52px;
     font-size: 16px;
   }

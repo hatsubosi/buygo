@@ -134,4 +134,17 @@ describe('UiStepper', () => {
     expect(el.querySelector('button[aria-label="減少 黑 S"]')).not.toBeNull();
     expect(el.querySelector('button[aria-label="增加 黑 S"]')).not.toBeNull();
   });
+
+  it('takes the width it is given only when asked to fill', () => {
+    @Component({
+      imports: [UiStepper],
+      template: `<ui-stepper id="own" /><ui-stepper id="wide" fill />`,
+    })
+    class FillHostComponent {}
+    const fixture = TestBed.createComponent(FillHostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#own')?.classList.contains('fill')).toBe(false);
+    expect(el.querySelector('#wide')?.classList.contains('fill')).toBe(true);
+  });
 });

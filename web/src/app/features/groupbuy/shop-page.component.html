@@ -1,7 +1,8 @@
-<ui-page class="page">
+<ui-page>
   <ui-page-header backLabel="首頁" backLink="/" [heading]="groupBuy()?.settings?.title" big>
-    @if (groupBuy() && meta()) {
-      <span class="meta">{{ meta() }}</span>
+    @if (state(); as s) {
+      <ui-tag [tone]="s.tone">{{ s.label }}</ui-tag>
+      <span data-testid="state-words">{{ s.words }}</span>
     }
     @if (groupBuy(); as gb) {
       <ng-container ngProjectAs="[uiPageActions]">
@@ -20,31 +21,38 @@
   } @else if (shop.loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="retry()" />
   } @else if (groupBuy(); as gb) {
-    @if (strip(); as s) {
-      <ui-status-strip
-        [state]="s.state"
-        [label]="s.label"
-        [headline]="s.headline"
-        [deadline]="s.deadline"
-      />
-    }
+    <ui-facts [columns]="4" data-testid="facts">
+      @for (fact of facts(); track fact.label) {
+        <ui-fact [label]="fact.label">
+          {{ fact.value }}
+          @if (fact.label === '主辦' && publicContacts(); as contacts) {
+            <button type="button" class="contact ui-hit" (click)="showContacts()">
+              聯絡方式 {{ contacts.contacts.length }} 個
+            </button>
+          }
+        </ui-fact>
+      }
+    </ui-facts>
     @if (gb.settings?.description) {
       <p class="description">{{ gb.settings?.description }}</p>
     }
-    @if (publicContacts(); as contacts) {
-      <app-organizer-contacts [contacts]="contacts" />
-    }
 
-    <div class="layout">
-      <div class="products">
-        @for (product of shop.products(); track product.id) {
-          <app-product-card [groupBuyId]="gb.id" [product]="product" [closed]="!open()" />
-        } @empty {
-          <ui-empty message="這個團購還沒有商品" />
-        }
-      </div>
+    <ui-columns class="layout" sticky>
+      @if (shop.products().length > 0) {
+        <section class="ui-rows" aria-label="商品">
+          @for (product of shop.products(); track product.id) {
+            <app-product-card [groupBuyId]="gb.id" [product]="product" [closed]="!open()" />
+          }
+        </section>
+      } @else {
+        <ui-empty message="這個團購還沒有商品" />
+      }
+      @if (publicContacts(); as contacts) {
+        <app-organizer-contacts class="contacts" tabindex="-1" [contacts]="contacts" />
+      }
       @if (showSummary()) {
         <app-cart-summary
+          uiSide
           [lines]="lines()"
           [count]="cart.count()"
           [estimate]="cart.estimate()"
@@ -54,7 +62,7 @@
           (action)="go()"
         />
       }
-    </div>
+    </ui-columns>
   } @else {
     <ui-skeleton [rows]="4" />
   }

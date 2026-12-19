@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   signal,
@@ -12,19 +13,36 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiColumns } from '../../shared/ui/columns/columns';
+import { UiFact, UiFacts } from '../../shared/ui/facts/facts';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
-import { UiStatusStrip } from '../../shared/ui/status-strip/status-strip';
+import { UiTag, type UiTagTone } from '../../shared/ui/tag/tag';
 import { CartSummaryComponent } from './cart-summary';
 import { ProductCardComponent } from './product-card';
-import { groupBuyMeta, isOpen, nextStepLabel, nextStepPath, stripView, summaryLines } from './shop';
+import {
+  groupBuyFacts,
+  isOpen,
+  nextStepLabel,
+  nextStepPath,
+  stateWords,
+  stripView,
+  summaryLines,
+  type StripState,
+} from './shop';
 import { GroupBuyShop } from './shop.store';
 import { isPublic, OrganizerContactsComponent } from './organizer-contacts';
 import { pageSubject } from '../../core/layout/page-title';
 
-/** How often the strip's countdown is worked out again. */
+/** How often the countdown is worked out again. */
 export const CLOCK_TICK_MS = 30_000;
+
+const STATE_TONES: Record<StripState, UiTagTone> = {
+  open: 'selected',
+  closing: 'warn',
+  closed: 'closed',
+};
 
 /**
  * /g/:id, the group-buy page (frontend.md 團購頁的規則). Guests can look; 下一步 asks them to sign in,
@@ -36,13 +54,16 @@ export const CLOCK_TICK_MS = 30_000;
   imports: [
     RouterLink,
     UiButton,
+    UiColumns,
+    UiFact,
+    UiFacts,
     UiPage,
     UiPageHeader,
     UiSkeleton,
     UiEmpty,
     UiLoadError,
     UiNotFound,
-    UiStatusStrip,
+    UiTag,
     CartSummaryComponent,
     OrganizerContactsComponent,
     ProductCardComponent,
@@ -54,6 +75,7 @@ export class ShopPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly shop = inject(GroupBuyShop);
   protected readonly cart = inject(GroupBuyCart);
 
@@ -65,13 +87,25 @@ export class ShopPageComponent {
     const gb = this.groupBuy();
     return !!gb && isOpen(gb, this.now());
   });
-  protected readonly strip = computed(() => {
+  /**
+   * The line under the name: a tag (開放中, 最後 24 小時, 已截止, 草稿, 已封存) and
+   * 還有 15 天截止. A draft and an archived one are not a result, so their tag
+   * is the plain grey one, not the stamp.
+   */
+  protected readonly state = computed(() => {
     const gb = this.groupBuy();
-    return gb ? stripView(gb, this.now()) : null;
+    if (!gb) return null;
+    const view = stripView(gb, this.now());
+    const stamp = view.state !== 'closed' || view.label === '已截止';
+    return {
+      label: view.label,
+      tone: stamp ? STATE_TONES[view.state] : ('neutral' as UiTagTone),
+      words: stateWords(view),
+    };
   });
-  protected readonly meta = computed(() => {
+  protected readonly facts = computed(() => {
     const gb = this.groupBuy();
-    return gb ? groupBuyMeta(gb) : '';
+    return gb ? groupBuyFacts(gb, this.now()) : [];
   });
   /**
    * The organizer contacts set to everyone. A manager or a member with an
@@ -108,6 +142,13 @@ export class ShopPageComponent {
 
   protected retry(): void {
     void this.shop.load(this.id());
+  }
+
+  /** 聯絡方式 N 個: to the contacts under the products, which take the focus. */
+  protected showContacts(): void {
+    const contacts = this.el.querySelector<HTMLElement>('app-organizer-contacts');
+    contacts?.scrollIntoView({ block: 'center' });
+    contacts?.focus({ preventScroll: true });
   }
 
   /** 下一步, or 查看我的訂單 once closed. */

@@ -15,13 +15,14 @@ import {
   SPEC_NAME_COLUMN_MAX,
   availabilityText,
   externalLink,
-  groupBuyMeta,
+  groupBuyFacts,
   isPlainProduct,
   maxReasonText,
   nextStepLabel,
   nextStepPath,
   priceLabel,
   specsInColumns,
+  stateWords,
   stripView,
   summaryLines,
 } from './shop';
@@ -78,7 +79,7 @@ describe('labels', () => {
     expect(maxReasonText({ min: 0, max: 100_000, maxReason: 'LINE_LIMIT' })).toBe('最多 100,000');
   });
 
-  it('writes the organizer line', () => {
+  it('lists the deadline, the rate, when it is paid and who runs it', () => {
     const g = create(GroupBuySchema, {
       creator: { displayName: '小安' },
       settings: {
@@ -87,9 +88,21 @@ describe('labels', () => {
         paymentTiming: PaymentTiming.AT_DELIVERY,
       },
     });
-    expect(groupBuyMeta(g)).toBe('小安 主辦 · ¥1 = NT$0.215 · 出貨時收');
-    const twd = create(GroupBuySchema, { settings: { sourceCurrency: 'TWD', exchangeRate: '1' } });
-    expect(groupBuyMeta(twd)).toBe('');
+    expect(groupBuyFacts(g, NOW)).toEqual([
+      { label: '截止', value: '沒有設定' },
+      { label: '匯率', value: '¥1 = NT$0.215' },
+      { label: '收款', value: '出貨時收' },
+      { label: '主辦', value: '小安' },
+    ]);
+    const twd = create(GroupBuySchema, {
+      effectiveStatus: LifecycleStatus.OPEN,
+      settings: {
+        sourceCurrency: 'TWD',
+        exchangeRate: '1',
+        deadline: timestampFromDate(new Date('2026-11-30T15:59:00Z')),
+      },
+    });
+    expect(groupBuyFacts(twd, NOW)).toEqual([{ label: '截止', value: '今天 23:59' }]);
   });
 
   it('lists the chosen specs with their estimated amounts', () => {
@@ -99,7 +112,19 @@ describe('labels', () => {
   });
 });
 
-describe('the status strip', () => {
+describe('the words beside the state tag', () => {
+  it('says what the countdown runs to, and leaves the other headlines as they are', () => {
+    const words = (deadline?: Date, status = LifecycleStatus.OPEN) =>
+      stateWords(stripView(gb(deadline, status), NOW));
+    expect(words(new Date(NOW.getTime() + 15.5 * 86_400_000))).toBe('還有 15 天截止');
+    expect(words(new Date('2026-11-30T15:59:00Z'))).toBe('剩 11 小時 59 分截止');
+    expect(words(undefined)).toBe('不限時間');
+    expect(words(undefined, LifecycleStatus.CLOSED)).toBe('無法再下單');
+    expect(words(undefined, LifecycleStatus.DRAFT)).toBe('還沒開放');
+  });
+});
+
+describe('the state of the group buy', () => {
   it('counts days while open', () => {
     const v = stripView(gb(new Date(NOW.getTime() + 15.5 * 86_400_000)), NOW);
     expect(v).toEqual({

@@ -10,7 +10,6 @@ import {
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { SpecBounds } from '../../core/groupbuy/cart';
 import { formatPrice, formatTwd, groupDigits } from '../../core/groupbuy/money-format';
-import type { UiStripState } from '../../shared/ui/status-strip/status-strip';
 import { formatDeadline, formatTime, isSameDay } from '../../shared/utils/local-time';
 
 /**
@@ -77,28 +76,45 @@ export function paymentTimingLabel(timing: PaymentTiming | undefined): string {
   return '';
 }
 
-/** 小安 主辦 · ¥1 = NT$0.215 · 訂時先收 */
-export function groupBuyMeta(gb: GroupBuy): string {
-  const s = gb.settings;
-  const parts: string[] = [];
-  if (gb.creator?.displayName) parts.push(`${gb.creator.displayName} 主辦`);
-  if (s && s.sourceCurrency && s.sourceCurrency !== 'TWD' && s.exchangeRate) {
-    parts.push(`${formatPrice(s.sourceCurrency, '1')} = NT$${s.exchangeRate}`);
-  }
-  const timing = paymentTimingLabel(s?.paymentTiming);
-  if (timing) parts.push(timing);
-  return parts.join(' · ');
+/** One cell under the page's name: 截止 over 1/18（一）13:00. */
+export interface Fact {
+  label: string;
+  value: string;
 }
 
+/**
+ * What the page says about the group buy under its name: 截止 (沒有設定 without
+ * a deadline), 匯率 ¥1 = NT$0.215 (only when the prices are not in NT$), 收款
+ * 訂時先收 (when set) and 主辦 小安.
+ */
+export function groupBuyFacts(gb: GroupBuy, now: Date): Fact[] {
+  const s = gb.settings;
+  const facts: Fact[] = [{ label: '截止', value: stripView(gb, now).deadline }];
+  if (s && s.sourceCurrency && s.sourceCurrency !== 'TWD' && s.exchangeRate) {
+    facts.push({
+      label: '匯率',
+      value: `${formatPrice(s.sourceCurrency, '1')} = NT$${s.exchangeRate}`,
+    });
+  }
+  const timing = paymentTimingLabel(s?.paymentTiming);
+  if (timing) facts.push({ label: '收款', value: timing });
+  if (gb.creator?.displayName) facts.push({ label: '主辦', value: gb.creator.displayName });
+  return facts;
+}
+
+/** Where the group buy stands: open, in its last 24 hours, or taking no orders. */
+export type StripState = 'open' | 'closing' | 'closed';
+
 export interface StripView {
-  state: UiStripState;
-  /** The strip's small label: 草稿 or 已封存 when not merely closed, else the state's. */
+  state: StripState;
+  /** The tag: 草稿 or 已封存 when not merely closed, else the state's. */
   label: string;
+  /** 還有 15 天, 剩 5 小時 12 分, 不限時間, 無法再下單, 還沒開放 */
   headline: string;
   deadline: string;
 }
 
-const STRIP_LABELS: Record<UiStripState, string> = {
+const STRIP_LABELS: Record<StripState, string> = {
   open: '開放中',
   closing: '最後 24 小時',
   closed: '已截止',
@@ -111,7 +127,7 @@ export function isOpen(gb: GroupBuy, now: Date): boolean {
   return !deadline || now.getTime() < timestampDate(deadline).getTime();
 }
 
-/** The status strip at the top of the page. */
+/** The state line under the page's name, and the deadline as the page writes it. */
 export function stripView(gb: GroupBuy, now: Date): StripView {
   const ts = gb.settings?.deadline;
   const deadline = ts ? timestampDate(ts) : undefined;
@@ -143,6 +159,12 @@ export function stripView(gb: GroupBuy, now: Date): StripView {
         deadline: closingDeadline(deadline, now),
       }
     : { state: 'open', label: STRIP_LABELS.open, headline: left.text, deadline: deadlineText };
+}
+
+/** The words beside the tag: 還有 15 天截止 while a deadline is ahead, else the headline. */
+export function stateWords(view: StripView): string {
+  const counting = view.state !== 'closed' && view.headline !== '不限時間';
+  return counting ? `${view.headline}截止` : view.headline;
 }
 
 /**

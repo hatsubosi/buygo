@@ -1,33 +1,22 @@
 <ui-page>
-  <div class="page">
-    <ui-page-header
-      [backLabel]="product() ? undefined : '回到商品清單'"
-      [backLink]="['/g', id()]"
-      [heading]="product()?.name"
-      big
-    >
-      @if (product(); as p) {
-        <span class="sub">
-          <span class="price">{{ price() }}</span>
-          @if (!plain()) {
-            · {{ p.specs.length }} 種規格
-          }
-        </span>
-      }
-    </ui-page-header>
-    @if (shop.notFound()) {
-      <ui-not-found message="找不到這個團購" />
-    } @else if (shop.loadFailed(); as failed) {
-      <ui-load-error [reason]="failed.reason" (retry)="retry()" />
-    } @else if (shop.groupBuy()) {
-      @if (product(); as p) {
+  <ui-page-header [backLabel]="backLabel()" [backLink]="['/g', id()]" />
+  @if (shop.notFound()) {
+    <ui-not-found message="找不到這個團購" />
+  } @else if (shop.loadFailed(); as failed) {
+    <ui-load-error [reason]="failed.reason" (retry)="retry()" />
+  } @else if (shop.groupBuy()) {
+    @if (product(); as p) {
+      <div class="detail">
         <div class="hero">
-          <app-product-image [itemId]="p.id" [url]="p.imageUrl" />
-          <a class="close" [routerLink]="['/g', id()]" aria-label="關閉商品詳情">
-            <ui-icon name="close" />
-          </a>
+          <app-product-image [itemId]="p.id" [url]="p.imageUrl" [name]="p.name" />
         </div>
-        <section class="info">
+        <div class="info">
+          <ui-page-header [heading]="p.name">
+            <span class="price">{{ price() }}</span>
+            @if (!plain()) {
+              <span>· {{ p.specs.length }} 種規格</span>
+            }
+          </ui-page-header>
           @if (p.description) {
             <p class="description">{{ p.description }}</p>
           }
@@ -37,29 +26,15 @@
               <ui-icon name="external" />
             </a>
           }
-          @if (plain()) {
-            <app-spec-choice
-              [product]="p"
-              [spec]="p.specs[0]"
-              [closed]="closed()"
-              [detailed]="true"
-            />
-          } @else {
+          @if (!plain()) {
             <h2>規格</h2>
-            <div class="specs">
-              @for (spec of p.specs; track spec.id) {
-                <app-spec-choice
-                  [product]="p"
-                  [spec]="spec"
-                  [closed]="closed()"
-                  [detailed]="true"
-                />
-              }
-            </div>
           }
-        </section>
-        <div class="bar" uiBottomBar role="region" aria-label="已選商品">
-          <div class="bar__inner">
+          <section class="ui-rows specs" [attr.aria-label]="plain() ? '數量' : '規格'">
+            @for (spec of p.specs; track spec.id) {
+              <app-spec-choice [product]="p" [spec]="spec" [closed]="closed()" [detailed]="true" />
+            }
+          </section>
+          <div class="bar" uiBottomBar="row" role="region" aria-label="已選商品">
             <span class="sum">
               <span class="hint">{{ productLine() }}</span>
               <span class="big">{{ totalLine() }}</span>
@@ -67,11 +42,11 @@
             <button uiButton="primary" type="button" (click)="back()">回到商品清單</button>
           </div>
         </div>
-      } @else {
-        <ui-not-found message="找不到這項商品" />
-      }
+      </div>
     } @else {
-      <ui-skeleton [rows]="2" />
+      <ui-not-found message="找不到這項商品" />
     }
-  </div>
+  } @else {
+    <ui-skeleton [rows]="2" />
+  }
 </ui-page>

@@ -3,28 +3,36 @@
   display: block;
   box-sizing: border-box;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-input);
-  background: var(--bg);
 }
 
-:host(.spec--chosen) {
+/* A named spec on the product list: a cell of its own that lights up. */
+:host(.spec--named:not(.spec--detailed)) {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  transition:
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+
+:host(.spec--named.spec--chosen) {
   border-color: var(--accent);
   background: var(--selected);
+  box-shadow: inset 0 0 0 0.5px var(--accent);
 }
 
-/* A plain product's stepper sits in the product row: no box of its own,
+/* A plain product's stepper sits in the product row: no cell of its own,
    and sized by its content (a size container would collapse to nothing). */
-:host(:not(.spec--named)) {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
 :host(:not(.spec--named):not(.spec--detailed)) {
   container-type: normal;
   flex: none;
+}
+
+/* On the product's page a spec is a row of the list, which draws the lines
+   between the rows and lights the chosen one (.is-lit, styles/lit.css). */
+:host(.spec--detailed) {
+  padding: 12px 14px;
 }
 
 .row {
@@ -34,36 +42,29 @@
   gap: 6px;
 }
 
-/* Wide enough: name on the left, stepper on the right. Narrow cells (two
-   columns on a phone) put the stepper under the name. */
-@container (min-width: 220px) {
-  .row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-}
-
 .body {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
   min-width: 0;
-  line-height: 1.3;
+  line-height: 1.4;
 }
 
 .name {
   overflow: hidden;
   display: -webkit-box;
+  font-weight: 700;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow-wrap: anywhere;
 }
 
-:host(.spec--chosen) .name {
-  font-weight: 700;
+:host(.spec--detailed) .name {
+  font-size: 16px;
 }
 
 :host(.spec--sold-out) .name {
@@ -72,13 +73,34 @@
 
 .note {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
+}
+
+/* Wide enough: the name over its note at the left, the stepper at the right.
+   Narrow cells (two columns on a phone) put the stepper under the name. */
+@container (min-width: 240px) {
+  .row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  :host(.spec--named:not(.spec--detailed)) {
+    padding-left: 12px;
+  }
 }
 
 .source {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   gap: 6px;
   min-height: 44px;
   color: var(--accent);

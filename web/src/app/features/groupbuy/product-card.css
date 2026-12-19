@@ -1,126 +1,145 @@
+/* A row of the product list (.ui-rows draws the frame and the lines between). */
 :host {
-  container-type: inline-size;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 8px 10px;
-  padding: 7px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 14px;
 }
 
 .thumb {
+  grid-row: 1 / span 2;
+  align-self: start;
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   overflow: hidden;
-  border-radius: var(--radius-input);
-}
-
-.thumb:focus-visible,
-.sub a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
+  border-radius: 4px;
 }
 
 .title {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-h2 {
+  grid-row: 1;
+  grid-column: 2;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.sub {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.price {
+.title a {
   color: var(--text);
-  font-weight: 700;
+  text-decoration: none;
 }
 
-/* A wrapped line starts with the link, without a separator left hanging. */
-.sub a {
-  margin-left: 4px;
-  white-space: nowrap;
-  color: var(--accent);
+.title a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.sub a:hover {
-  color: var(--accent-hover);
+.title a:focus-visible,
+.more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.chosen {
-  flex: none;
-  color: var(--accent);
+.meta {
+  grid-row: 2;
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0;
+}
+
+.price {
+  font-size: 18px;
   font-weight: 700;
 }
 
-/* Specs: full width under the picture on a phone. */
+.stock {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* A phone opens the product by its name or picture; 詳情 needs the room of a computer. */
+.more {
+  display: none;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.more:hover {
+  color: var(--accent-hover);
+}
+
+.end {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+}
+
+.picked {
+  align-self: start;
+}
+
+/* Without specs, on a phone: the name takes the whole line and the stepper
+   sits on the price's line, so a name is not squeezed to six characters. */
+:host(.plain) .title {
+  grid-column: 2 / 4;
+  padding-bottom: 4px;
+}
+
+:host(.plain) .end {
+  grid-row: 2;
+}
+
+/* Two columns; one long name puts every spec on its own row. */
 .specs {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .specs--rows {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A computer's wider card: bigger picture, specs beside it in three columns. */
-@container (min-width: 600px) {
-  .specs {
-    grid-column: 2;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .specs--rows {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (min-width: 900px) {
   :host {
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 10px 14px;
-    padding: 14px;
-    border-color: var(--line);
-    font-size: 14px;
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    column-gap: 16px;
   }
 
   .thumb {
-    grid-row: span 2;
-    width: 96px;
-    height: 96px;
+    --cover-letter-size: 34px;
+    width: 80px;
+    height: 80px;
   }
 
-  h2 {
-    font-size: 16px;
+  .title {
+    font-size: 17px;
   }
-}
 
-/* A plain product has no spec cell to light up: the whole card does. */
-:host(.card--chosen) {
-  border-color: var(--accent);
-  background: var(--selected);
+  .more {
+    display: inline;
+  }
+
+  :host(.plain) .title {
+    grid-column: 2;
+    padding-bottom: 0;
+  }
+
+  :host(.plain) .end {
+    grid-row: 1 / span 2;
+  }
+
+  .specs {
+    grid-column: 2 / -1;
+  }
 }

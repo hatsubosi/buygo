@@ -138,12 +138,21 @@ afterEach(() => {
 });
 
 describe('ShopPageComponent', () => {
-  it('shows the strip, the organizer line and the products', async () => {
+  it('shows the state under the name, the facts and the products', async () => {
     const t = await setup(ShopPageComponent);
     expect(t.el.querySelector('h1')?.textContent).toContain('2026 冬季東京藥妝零食代購');
-    expect(t.el.textContent).toContain('開放中');
-    expect(t.el.textContent).toContain('還有 15 天');
-    expect(t.el.textContent).toContain('小安 主辦 · ¥1 = NT$0.215');
+    const header = t.el.querySelector('ui-page-header');
+    expect(header?.querySelector('ui-tag')?.textContent?.trim()).toBe('開放中');
+    expect(header?.querySelector('[data-testid="state-words"]')?.textContent).toBe(
+      '還有 15 天截止',
+    );
+    const facts = [...t.el.querySelectorAll('[data-testid="facts"] ui-fact')].map((f) => [
+      f.querySelector('.k')?.textContent,
+      f.querySelector('.v')?.textContent?.trim(),
+    ]);
+    expect(facts.map((f) => f[0])).toEqual(['截止', '匯率', '主辦']);
+    expect(facts[1][1]).toBe('¥1 = NT$0.215');
+    expect(facts[2][1]).toBe('小安');
     expect(t.el.querySelectorAll('app-product-card')).toHaveLength(3);
     expect(t.groupBuys.getMyGroupBuyOrder).not.toHaveBeenCalled();
   });
@@ -193,7 +202,9 @@ describe('ShopPageComponent', () => {
   it('lights up the card of a product without variants, and only the spec of one with', async () => {
     const t = await setup(ShopPageComponent);
     const lit = () =>
-      [...t.el.querySelectorAll('.card--chosen')].map((c) => c.getAttribute('data-testid'));
+      [...t.el.querySelectorAll('app-product-card.is-lit')].map((c) =>
+        c.getAttribute('data-testid'),
+      );
     expect(lit()).toEqual([]);
     await t.click('增加 黑 S');
     expect(lit()).toEqual([]);
@@ -213,8 +224,9 @@ describe('ShopPageComponent', () => {
       order,
       signedIn: true,
     });
-    expect(t.el.textContent).toContain('已截止');
-    expect(t.el.textContent).toContain('無法再下單');
+    const header = t.el.querySelector('ui-page-header');
+    expect(header?.querySelector('ui-tag')?.textContent?.trim()).toBe('已截止');
+    expect(header?.querySelector('[data-testid="state-words"]')?.textContent).toBe('無法再下單');
     expect(t.field('黑 S')?.value).toBe('1');
     const steps = Array.from(t.el.querySelectorAll<HTMLButtonElement>('ui-stepper button'));
     expect(steps.length).toBeGreaterThan(0);
@@ -225,6 +237,20 @@ describe('ShopPageComponent', () => {
       ),
     ).toBe(true);
     expect(t.el.querySelector('a[href="/g/g1/order"]')?.textContent).toContain('查看我的訂單');
+  });
+
+  it('tags a draft and an archived one plainly, not with the stamp of a result', async () => {
+    for (const [status, label] of [
+      [LifecycleStatus.DRAFT, '草稿'],
+      [LifecycleStatus.ARCHIVED, '已封存'],
+      [LifecycleStatus.CLOSED, '已截止'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const t = await setup(ShopPageComponent, { gb: groupBuy({ status }) });
+      const tag = t.el.querySelector('ui-page-header ui-tag');
+      expect(tag?.textContent?.trim()).toBe(label);
+      expect(tag?.classList.contains('tone-closed')).toBe(label === '已截止');
+    }
   });
 
   it('treats a deadline passed while open as closed', async () => {
@@ -305,7 +331,17 @@ describe('ProductPageComponent', () => {
   it('shares the selection with the list', async () => {
     const t = await setup(ProductPageComponent, { productId: 'shirt' });
     expect(t.el.querySelector('h1')?.textContent).toContain('HEATTECH');
+    // The way back is named after the group buy it goes to.
+    const back = t.el.querySelector('ui-page-header a');
+    expect(back?.textContent?.trim()).toBe('2026 冬季東京藥妝零食代購');
+    expect(back?.getAttribute('href')).toBe('/g/g1');
+    const lit = () =>
+      [...t.el.querySelectorAll('app-spec-choice.is-lit')].map(
+        (s) => s.querySelector('.name')?.textContent,
+      );
+    expect(lit()).toEqual([]);
     await t.click('增加 黑 S');
+    expect(lit()).toEqual(['黑 S']);
     expect(TestBed.inject(GroupBuyCart).quantity('black-s')).toBe(1);
     expect(t.el.textContent).toContain('這項商品已選 1 件 · NT$280');
     expect(t.el.textContent).toContain('共 1 件 NT$280');
@@ -354,6 +390,21 @@ describe('the organizer contacts on the group buy page (GB-23)', () => {
     );
   });
 
+  it('says how many there are beside the organizer, and goes to them from there', async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ settings: settings(OrganizerContactVisibility.EVERYONE) }),
+    });
+    const link = t.el.querySelector<HTMLButtonElement>('[data-testid="facts"] button');
+    expect(link?.textContent?.trim()).toBe('聯絡方式 1 個');
+    expect(link?.closest('ui-fact')?.querySelector('.k')?.textContent).toBe('主辦');
+    const contacts = t.el.querySelector<HTMLElement>('app-organizer-contacts');
+    const scrolled = vi.fn();
+    if (contacts) contacts.scrollIntoView = scrolled;
+    link?.click();
+    expect(scrolled).toHaveBeenCalled();
+    expect(document.activeElement).toBe(contacts);
+  });
+
   it('does not show participants-only contacts, even to someone the server sent them to', async () => {
     // A manager or a member with an order is sent them; they belong to the order page.
     const t = await setup(ShopPageComponent, {
@@ -361,6 +412,7 @@ describe('the organizer contacts on the group buy page (GB-23)', () => {
       signedIn: true,
     });
     expect(contactsOn(t.el)).toBeNull();
+    expect(t.el.querySelector('[data-testid="facts"] button')).toBeNull();
     expect(t.el.textContent).not.toContain('an_buygo');
     expect(t.el.textContent).not.toContain('主辦人聯絡方式');
   });
