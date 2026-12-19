@@ -121,9 +121,17 @@ describe('PageArrival', () => {
     TestBed.inject(PageArrival).arrive(700);
     reach = 0;
     await t.settle();
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    // Watched by what it does, not by vi.getTimerCount(): jsdom keeps a
+    // rendering timer of its own on the shared window, there whenever an
+    // earlier spec file left a colour-scheme query alive.
+    const scrolls = () => vi.mocked(window.scrollTo).mock.calls.length;
+    const looking = scrolls();
+    vi.advanceTimersByTime(100);
+    expect(scrolls()).toBeGreaterThan(looking);
     TestBed.resetTestingModule();
-    expect(vi.getTimerCount()).toBe(0);
+    const gone = scrolls();
+    vi.advanceTimersByTime(10_000);
+    expect(scrolls()).toBe(gone);
   });
 
   it('moves the focus off the link that was followed', async () => {

@@ -68,6 +68,9 @@ run from `web/`.
   pinned to `Asia/Taipei` and the default zone `Asia/Taipei` (`src/testing/pin-time-zone.ts`, `setupFiles` in
   `angular.json`, so the machine's `TZ` does not matter); a test that needs another device calls
   `overrideDeviceTimeZone('Asia/Tokyo')`, and `setDefaultTimeZone` changes the default.
+- Spec files share one jsdom window (the builder runs Vitest with `isolate: false`), and under fake timers
+  `vi.getTimerCount()` also counts jsdom's own rendering timer, there once any earlier file made a
+  `matchMedia` colour-scheme query. Assert what the code does (calls, DOM), never that the count is 0.
 - Searching: exclude `node_modules/`, `dist/`, `coverage/`.
 
 ## Angular style
