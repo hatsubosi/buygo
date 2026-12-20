@@ -543,7 +543,7 @@ describe('AdminTemplatesComponent: delete', () => {
     expect(d.textContent).toContain('無法復原');
     expect(d.textContent).toContain('團購');
     expect(d.textContent).toContain('不受影響');
-    expect(button(d, '刪除')).toBeDefined();
+    expect(d.querySelector('button.ui-btn--danger')?.textContent?.trim()).toBe('刪除');
     expect(document.activeElement?.textContent?.trim()).toBe('取消');
     await click(fixture, button(d, '取消'));
     expect(dialog()).toBeNull();
