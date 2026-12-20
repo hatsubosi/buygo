@@ -9,7 +9,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toCanvas } from 'qrcode';
 import type { Registration } from '../../../core/api/gen/buygo/v1/event_pb';
 import { UiDialogFrame } from '../../../shared/ui/dialog/dialog-frame';
 import { checkinUrl } from '../../checkin/checkin-view';
@@ -21,10 +20,13 @@ export const QR_SIZE = 248;
  * Draws a QR on a canvas in the browser (the qrcode package; the code never
  * leaves the page): black on white, error correction M, a 4-module quiet
  * zone, drawn at twice its size so it stays sharp on dense screens.
+ * The package is fetched when the first QR is drawn, not with the pages that
+ * can open one.
  */
 @Injectable({ providedIn: 'root' })
 export class QrDrawer {
   async draw(canvas: HTMLCanvasElement, text: string): Promise<void> {
+    const { toCanvas } = await import('qrcode');
     await toCanvas(canvas, text, {
       errorCorrectionLevel: 'M',
       margin: 4,
