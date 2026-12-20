@@ -14,13 +14,13 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { type AccessToken } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AccountService } from '../../../core/user/account.service';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiCopy } from '../../../shared/ui/copy/copy';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
-import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
 import { formatShortDate } from '../../../shared/utils/local-time';
 
@@ -54,6 +54,7 @@ interface TokenRow {
   imports: [
     ReactiveFormsModule,
     UiButton,
+    UiCopy,
     UiField,
     UiInput,
     UiPage,
@@ -68,7 +69,6 @@ interface TokenRow {
 export class TokensComponent implements OnInit {
   private readonly account = inject(AccountService);
   private readonly dialogs = inject(UiDialog);
-  private readonly toast = inject(UiToastService);
 
   protected readonly lifetimes = LIFETIMES;
   protected readonly tokens = signal<AccessToken[]>([]);
@@ -144,15 +144,6 @@ export class TokensComponent implements OnInit {
       );
     } finally {
       this.creating.set(false);
-    }
-  }
-
-  protected async copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.fresh()?.plaintext ?? '');
-      this.toast.show('已複製');
-    } catch {
-      this.toast.error('無法複製，請手動選取');
     }
   }
 

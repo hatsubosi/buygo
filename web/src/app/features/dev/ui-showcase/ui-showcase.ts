@@ -10,9 +10,11 @@ import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiColumns } from '../../../shared/ui/columns/columns';
 import { UiContactFields } from '../../../shared/ui/contact-fields/contact-fields';
+import { UiCopy } from '../../../shared/ui/copy/copy';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
@@ -53,9 +55,11 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiChoice,
     UiColumns,
     UiContactFields,
+    UiCopy,
     UiFact,
     UiFacts,
     UiField,
+    UiFold,
     UiInput,
     UiPageHeader,
     UiRow,

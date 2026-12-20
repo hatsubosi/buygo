@@ -27,9 +27,12 @@ import { UiButton } from '../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../shared/ui/field/field';
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiCopy } from '../../shared/ui/copy/copy';
+import { UiFold } from '../../shared/ui/fold/fold';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
+import { UiRow } from '../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { formatDate } from '../../shared/utils/local-time';
 import { rpcErrorText } from '../../shared/utils/rpc-error';
@@ -82,12 +85,15 @@ interface LoginMethodRow {
     RouterLink,
     UiAlert,
     UiButton,
+    UiCopy,
     UiField,
+    UiFold,
     UiInput,
-    UiIcon,
     UiPage,
     UiPageHeader,
+    UiRow,
     UiSegmented,
+    UiSheet,
   ],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css',
@@ -165,6 +171,14 @@ export class ProfileComponent {
     return rows;
   });
 
+  /** The fold's second line: how many are linked, and the rule that goes with linking. */
+  protected readonly methodsSummary = computed(() => {
+    const linked = this.rows().filter((r) => r.linked).length;
+    return `已綁定 ${linked} 種。綁定後每一種登入方式都能登入你這位使用者，至少要保留一種`;
+  });
+  /** Closed until the member opens it, or something in it went wrong. */
+  protected readonly methodsOpen = signal(false);
+
   constructor() {
     const me = this.me();
     this.form.setValue({
@@ -197,15 +211,6 @@ export class ProfileComponent {
   /** 外觀: changes the page at once; nothing to save. */
   protected chooseLook(choice: ThemeChoice | undefined): void {
     if (choice) this.theme.choose(choice);
-  }
-
-  protected async copyId(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.me()?.id ?? '');
-      this.toast.show('已複製');
-    } catch {
-      this.toast.error('無法複製，請手動選取');
-    }
   }
 
   protected async save(): Promise<void> {
@@ -244,6 +249,7 @@ export class ProfileComponent {
       this.loginOptions.navigate(await this.loginOptions.startLink(name));
     } catch {
       this.linkError.set({ name, text: '無法開始綁定，請再試一次' });
+      this.methodsOpen.set(true);
       this.linking.set(null);
     }
   }
@@ -276,6 +282,7 @@ export class ProfileComponent {
       this.options.set(await this.loginOptions.load());
     } catch {
       this.optionsFailed.set(true);
+      this.methodsOpen.set(true);
     }
   }
 

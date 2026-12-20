@@ -8,7 +8,7 @@
 
     @if (me(); as u) {
       <form class="stack" [formGroup]="form" (ngSubmit)="save()" novalidate>
-        <section class="card">
+        <ui-sheet padded>
           <ui-field label="顯示名稱（主辦人與其他成員看到的名字）" [error]="nameError()">
             <input
               #nameInput
@@ -18,69 +18,18 @@
               maxlength="50"
             />
           </ui-field>
-          <span class="muted small">身分：{{ roleLabel() }} · {{ joined() }} 加入</span>
-          <div class="id-block">
-            <span class="label">使用者 ID</span>
-            <div class="id-row">
+          <p class="hint after">身分：{{ roleLabel() }} · {{ joined() }} 加入</p>
+          <div class="id-row">
+            <span class="id-text">
+              <span class="hint">使用者 ID</span>
               <span class="id" data-testid="user-id">{{ u.id }}</span>
-              <button uiButton="secondary" type="button" (click)="copyId()">複製</button>
-            </div>
-            <span class="muted small">主辦人要替你建立訂單時會跟你要這個</span>
+              <span class="hint">主辦人要替你建立訂單時會跟你要這個</span>
+            </span>
+            <button uiButton="secondary" size="small" type="button" [uiCopy]="u.id">複製</button>
           </div>
-        </section>
+        </ui-sheet>
 
-        <section class="card" aria-labelledby="methods-title">
-          <h2 id="methods-title">登入方式</h2>
-          @for (row of rows(); track row.key; let last = $last) {
-            <div class="method">
-              <span class="method-text">
-                <span class="strong">{{ row.label }}</span>
-                <span class="muted small">{{ row.linked ? '已綁定' : '尚未綁定' }}</span>
-                @if (linkError()?.name === row.name) {
-                  <span class="field-error small" role="alert">{{ linkError()?.text }}</span>
-                }
-              </span>
-              @if (row.linked) {
-                @if (row.canUnlink) {
-                  <button
-                    uiButton="secondary"
-                    type="button"
-                    [attr.aria-label]="'解除 ' + row.label + ' 綁定'"
-                    (click)="unlink(row)"
-                  >
-                    解除綁定
-                  </button>
-                }
-              } @else if (row.name) {
-                <button
-                  uiButton="secondary"
-                  type="button"
-                  [attr.aria-label]="'綁定 ' + row.label"
-                  [submitting]="linking() === row.name"
-                  [disabled]="linking() !== null"
-                  (click)="link(row.name)"
-                >
-                  綁定
-                </button>
-              }
-            </div>
-            @if (!last) {
-              <div class="rule"></div>
-            }
-          }
-          @if (optionsFailed()) {
-            <div class="method">
-              <span class="muted small" role="alert">讀取失敗，看不到可以綁定的登入方式</span>
-              <button uiButton="text" type="button" (click)="loadOptions()">再試一次</button>
-            </div>
-          }
-          <span class="muted small"
-            >綁定後每一種登入方式都能登入你這位使用者。至少要保留一種。</span
-          >
-        </section>
-
-        <section class="card" aria-labelledby="contact-title">
-          <h2 id="contact-title">預設的聯絡方式</h2>
+        <ui-sheet heading="預設的聯絡方式" padded>
           <div class="contact">
             <ui-field label="平台">
               <select uiInput formControlName="platform">
@@ -93,44 +42,87 @@
               <input #handleInput uiInput formControlName="handle" maxlength="100" />
             </ui-field>
           </div>
-          <span class="muted small"
-            >下單與報名時自動帶入，每一張訂單仍可各自修改。取貨資料會帶入上一次填的內容。</span
-          >
-        </section>
+          <p class="hint after">
+            下單與報名時自動帶入，每一張訂單仍可各自修改。取貨資料會帶入上一次填的內容。
+          </p>
+        </ui-sheet>
+
+        <ui-sheet heading="外觀" padded>
+          <ui-segmented
+            class="look"
+            label="外觀"
+            [options]="looks"
+            [stretch]="true"
+            [value]="look()"
+            (valueChange)="chooseLook($event)"
+          />
+          <p class="hint after">選了就換，只記在這個裝置。</p>
+        </ui-sheet>
+
+        <ui-sheet>
+          <ui-fold heading="登入方式" [summary]="methodsSummary()" [(open)]="methodsOpen">
+            <ul class="methods">
+              @for (row of rows(); track row.key) {
+                <li class="method">
+                  <span class="method-text">
+                    <strong>{{ row.label }}</strong>
+                    <span class="hint">{{ row.linked ? '已綁定' : '尚未綁定' }}</span>
+                    @if (linkError()?.name === row.name) {
+                      <span class="field-error" role="alert">{{ linkError()?.text }}</span>
+                    }
+                  </span>
+                  @if (row.linked) {
+                    @if (row.canUnlink) {
+                      <button
+                        uiButton="secondary"
+                        size="small"
+                        type="button"
+                        [attr.aria-label]="'解除 ' + row.label + ' 綁定'"
+                        (click)="unlink(row)"
+                      >
+                        解除綁定
+                      </button>
+                    }
+                  } @else if (row.name) {
+                    <button
+                      uiButton="secondary"
+                      size="small"
+                      type="button"
+                      [attr.aria-label]="'綁定 ' + row.label"
+                      [submitting]="linking() === row.name"
+                      [disabled]="linking() !== null"
+                      (click)="link(row.name)"
+                    >
+                      綁定
+                    </button>
+                  }
+                </li>
+              }
+              @if (optionsFailed()) {
+                <li class="method">
+                  <span class="hint" role="alert">讀取失敗，看不到可以綁定的登入方式</span>
+                  <button uiButton="text" type="button" (click)="loadOptions()">再試一次</button>
+                </li>
+              }
+            </ul>
+          </ui-fold>
+        </ui-sheet>
 
         @if (saveError()) {
           <p class="field-error" role="alert">{{ saveError() }}</p>
         }
-        <button uiButton="primary" size="page" type="submit" [submitting]="saving()">儲存</button>
+        <button class="save" uiButton="primary" size="page" type="submit" [submitting]="saving()">
+          儲存
+        </button>
       </form>
 
-      <section class="card" aria-labelledby="look-title">
-        <h2 id="look-title">外觀</h2>
-        <ui-segmented
-          label="外觀"
-          [options]="looks"
-          [stretch]="true"
-          [value]="look()"
-          (valueChange)="chooseLook($event)"
-        />
-        <span class="muted small">選了就換，只記在這個裝置。</span>
-      </section>
-
-      <nav class="card links" aria-label="個人頁連結">
-        <a class="link-row" routerLink="/orders">
-          <span class="strong">我的訂單</span><ui-icon name="chevron-right" />
-        </a>
+      <nav class="ui-rows" aria-label="個人頁連結">
+        <a uiRow arrow routerLink="/orders"><strong>我的訂單</strong></a>
         @if (u.managesAnything) {
-          <a class="link-row" routerLink="/manage">
-            <span class="strong">我經營的</span><ui-icon name="chevron-right" />
-          </a>
-          <a class="link-row" routerLink="/me/tokens">
-            <span class="strong">存取權杖</span><ui-icon name="chevron-right" />
-          </a>
+          <a uiRow arrow routerLink="/manage"><strong>我經營的</strong></a>
+          <a uiRow arrow routerLink="/me/tokens"><strong>存取權杖</strong></a>
         }
-        <a class="link-row" routerLink="/me/delete">
-          <span class="strong">刪除我的資料</span><ui-icon name="chevron-right" />
-        </a>
+        <a uiRow arrow class="risk" routerLink="/me/delete"><strong>刪除我的資料</strong></a>
       </nav>
 
       <button class="logout" uiButton="secondary" size="page" type="button" (click)="logout()">

@@ -113,6 +113,38 @@ describe('ProfileComponent', () => {
     expect(linkLabels(manager.el)).toEqual(['我的訂單', '我經營的', '存取權杖', '刪除我的資料']);
   });
 
+  it('keeps the login methods folded, with how many are linked in the row', async () => {
+    const { el } = await setup(
+      me({ linkedProviders: [LoginProvider.LINE, LoginProvider.DISCORD] }),
+    );
+    const fold = el.querySelector('ui-fold');
+    expect(fold?.querySelector('details')?.open).toBe(false);
+    expect(fold?.querySelector('summary .name')?.textContent).toBe('登入方式');
+    expect(fold?.querySelector('summary .now')?.textContent).toBe(
+      '已綁定 2 種。綁定後每一種登入方式都能登入你這位使用者，至少要保留一種',
+    );
+    // Folded or not, the methods are there for the keyboard once it is opened.
+    expect(fold?.querySelectorAll('li')).toHaveLength(3);
+  });
+
+  it('opens the login methods when starting a link fails, so the reason can be read', async () => {
+    const { fixture, el } = await setup(me());
+    const options = TestBed.inject(LoginOptionsService) as unknown as {
+      startLink: () => Promise<string>;
+    };
+    options.startLink = () => Promise.reject(new Error('down'));
+    const link = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.getAttribute('aria-label') === '綁定 Discord',
+    );
+    link?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('ui-fold details')?.hasAttribute('open')).toBe(true);
+    expect(el.querySelector('ui-fold [role="alert"]')?.textContent).toBe(
+      '無法開始綁定，請再試一次',
+    );
+  });
+
   it('cannot unlink the only login method, but can link the others', async () => {
     const { el } = await setup(me());
     expect(buttons(el)).not.toContain('解除 LINE 綁定');

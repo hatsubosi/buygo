@@ -300,6 +300,16 @@
   </section>
 
   <section>
+    <h2>收合列、複製鈕</h2>
+    <ui-sheet>
+      <ui-fold heading="登入方式" summary="已綁定 1 種">
+        <p class="fold-demo">LINE：已綁定</p>
+      </ui-fold>
+    </ui-sheet>
+    <button uiButton="secondary" size="small" type="button" uiCopy="usr_2f9c41">複製</button>
+  </section>
+
+  <section>
     <h2>底部列</h2>
     <ui-segmented label="底部列" [options]="bars" [(value)]="bar" />
     <p class="note">選了會固定在視窗底部；提示訊息會讓到它上面。</p>

@@ -15,7 +15,9 @@
           <span class="strong">{{ f.name }}</span>
         </div>
         <div class="secret" data-testid="plaintext">{{ f.plaintext }}</div>
-        <button uiButton="secondary" size="page" type="button" (click)="copy()">複製權杖</button>
+        <button uiButton="secondary" size="page" type="button" [uiCopy]="f.plaintext">
+          複製權杖
+        </button>
         <span class="small">離開後就看不到了。忘記了就撤銷它，重新產生一個。</span>
       </section>
     }
