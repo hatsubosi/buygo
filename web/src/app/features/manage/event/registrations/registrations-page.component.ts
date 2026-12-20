@@ -95,6 +95,10 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   protected readonly loadingMore = signal(false);
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
+  /** The roster is on screen (read, or kept from before a failed reload): only then can a registration be added. */
+  protected readonly listShown = computed(
+    () => !this.loading() && !(this.loadFailed() && this.registrations().length === 0),
+  );
   protected readonly items = signal<readonly EventItem[]>([]);
   protected readonly chip = signal<ChipKey>('all');
   protected readonly query = signal(this.route.snapshot.queryParamMap.get('q') ?? '');

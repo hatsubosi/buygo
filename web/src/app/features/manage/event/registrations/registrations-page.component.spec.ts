@@ -68,11 +68,13 @@ const res = (regs: Registration[], attended = 7) =>
     notFullyAttendedCount: 8,
   });
 
-async function setup(o: { status?: LifecycleStatus; regs?: Registration[] } = {}) {
+async function setup(
+  o: { status?: LifecycleStatus; regs?: Registration[]; list?: () => Promise<unknown> } = {},
+) {
   const regs = o.regs ?? [reg('r1', '阿華', 1), reg('r2', 'Kai')];
   const events = {
     getEvent: vi.fn().mockResolvedValue({ event: create(EventSchema, { id: 'e1' }), items }),
-    listRegistrations: vi.fn().mockResolvedValue(res(regs)),
+    listRegistrations: o.list ? vi.fn(o.list) : vi.fn().mockResolvedValue(res(regs)),
     setAttendance: vi.fn(),
     adjustRegistration: vi.fn(),
     removeRegistration: vi.fn().mockResolvedValue(undefined),
@@ -142,6 +144,26 @@ describe('RegistrationsPageComponent', () => {
     expect(primary.map(text)).toEqual(['替別人報名']);
     const header = primary[0].closest('ui-page-header');
     expect(text(header?.querySelector('h2'))).toBe('報名與出席');
+  });
+
+  it('offers 替別人報名 only once the roster is on screen', async () => {
+    const byText = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('button')).filter((b) => text(b) === '替別人報名');
+    // Still reading: the heading is there, the button is not.
+    let finish: (v: unknown) => void = () => undefined;
+    const reading = await setup({ list: () => new Promise((r) => (finish = r)) });
+    expect(text(reading.el.querySelector('ui-page-header h2'))).toBe('報名與出席');
+    expect(byText(reading.el)).toHaveLength(0);
+    finish(res([reg('r1', '阿華', 1)]));
+    await reading.settle();
+    expect(byText(reading.el)).toHaveLength(1);
+    TestBed.resetTestingModule();
+    // The read failed and there is nothing to show.
+    const failed = await setup({
+      list: () => Promise.reject(new ConnectError('boom', Code.Unavailable)),
+    });
+    expect(failed.el.querySelector('ui-load-error')).not.toBeNull();
+    expect(byText(failed.el)).toHaveLength(0);
   });
 
   it('gives each total a short phone line next to the long one', async () => {

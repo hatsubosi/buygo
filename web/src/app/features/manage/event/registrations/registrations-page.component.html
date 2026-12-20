@@ -1,15 +1,17 @@
 <ui-page sub>
   @if (!notFound()) {
     <ui-page-header sub heading="報名與出席">
-      <button
-        uiPageActions
-        uiButton="primary"
-        type="button"
-        [disabled]="archived()"
-        (click)="adjust()"
-      >
-        替別人報名
-      </button>
+      @if (listShown()) {
+        <button
+          uiPageActions
+          uiButton="primary"
+          type="button"
+          [disabled]="archived()"
+          (click)="adjust()"
+        >
+          替別人報名
+        </button>
+      }
     </ui-page-header>
   }
 
