@@ -53,6 +53,8 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new ImageError('這個瀏覽器不能縮小圖片，請換一張 10 MiB 以內的圖片');
     ctx.imageSmoothingQuality = 'high';
+    // White under the picture's transparent parts: these are the file's own
+    // pixels, not a colour of the page, so no theme token applies.
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.drawImage(bitmap, 0, 0, size.width, size.height);
