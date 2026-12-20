@@ -7,10 +7,13 @@ import { UiIcon } from '../icon/icon';
  * gutter left and right. It also keeps the page's last element clear of a
  * fixed bottom bar (`uiBottomBar` reports its height), so no page reserves
  * that room itself. What goes inside decides its own narrower width.
+ * `sub` is for a page under a frame's head (a tab of a group buy's
+ * management): the frame has already left the room on top.
  */
 @Component({
   selector: 'ui-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.sub]': 'sub()' },
   template: `<ng-content />`,
   styles: `
     :host {
@@ -26,9 +29,15 @@ import { UiIcon } from '../icon/icon';
         padding-bottom: calc(48px + var(--bottom-bar-height, 0px));
       }
     }
+    :host(.sub) {
+      padding-top: 0;
+    }
   `,
 })
-export class UiPage {}
+export class UiPage {
+  /** Under a frame's head: no room on top. */
+  readonly sub = input(false, { transform: booleanAttribute });
+}
 
 /**
  * The top of a page: a link back to where the page hangs (pages under the

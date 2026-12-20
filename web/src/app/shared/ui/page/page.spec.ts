@@ -73,4 +73,19 @@ describe('UiPageHeader', () => {
     expect(el.querySelector('a.back')).not.toBeNull();
     expect(el.querySelector('.state')?.childElementCount).toBe(0);
   });
+
+  it('leaves no room on top for a page under a frame', () => {
+    @Component({ imports: [UiPage], template: `<ui-page [sub]="sub()">內容</ui-page>` })
+    class Under {
+      readonly sub = signal(true);
+    }
+    const fixture = TestBed.createComponent(Under);
+    fixture.detectChanges();
+    const page = (fixture.nativeElement as HTMLElement).querySelector('ui-page') as HTMLElement;
+    expect(getComputedStyle(page).paddingTop).toBe('0px');
+    fixture.componentInstance.sub.set(false);
+    fixture.detectChanges();
+    // 14px on a phone, 24px from 768px: either way there is room again.
+    expect(getComputedStyle(page).paddingTop).not.toBe('0px');
+  });
 });

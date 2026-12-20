@@ -223,6 +223,40 @@
   </section>
 
   <section>
+    <h2>五格進度、單子上的表格</h2>
+    <ui-sheet>
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">成員</th>
+            <th scope="col" class="num">件數</th>
+            <th scope="col"><ui-station-names [names]="stationNames" /></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="colgroup" colspan="3">自取</th>
+          </tr>
+          @for (row of stationRows; track row.name) {
+            <tr>
+              <th scope="row">{{ row.name }}</th>
+              <td class="num">{{ row.pieces }}</td>
+              <td><ui-stations [cells]="row.cells" /></td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">合計</th>
+            <td class="num">7</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </ui-sheet>
+  </section>
+
+  <section>
     <h2>兩欄、欄位格、列表列、金額明細</h2>
     <ui-columns sticky>
       <ui-facts [columns]="3">

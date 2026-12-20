@@ -1,207 +1,262 @@
 :host {
   display: block;
 }
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-}
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.bar h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.cards {
+
+/* The figures: a row of numbers under a dark rule, two by two on phones. */
+.tally {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 16px;
+  border-top: 1.5px solid var(--edge);
 }
-.card {
-  padding: 12px 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
+
+.tally > div {
+  padding: 8px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
 }
-.card dt {
+
+.tally dt {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
-.card dd {
-  margin: 2px 0 0;
+
+.tally dd {
+  margin: 0;
   font-size: 22px;
   font-weight: 700;
+  line-height: 1.2;
 }
+
+.tally small {
+  margin-left: 2px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tally .ready dd {
+  color: var(--warn);
+}
+
 .note,
 .hint {
   margin: 0;
   color: var(--text-muted);
 }
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 352px;
-  align-items: start;
-  gap: 16px;
+
+.note {
+  margin-bottom: 12px;
 }
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+
+.hint {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Below 900px: one row per spec, in one sheet. */
+.desk {
+  display: none;
+}
+
+.phone .hint {
+  margin-top: 8px;
+}
+
+/* The names of the stops stay in sight while the list scrolls under them. */
+.names {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 14px;
+  border-bottom: 1.5px solid var(--edge);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
   background: var(--surface);
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+
+section + section {
+  border-top: 1.5px solid var(--edge);
 }
-.table th,
-.table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: middle;
-}
-.table thead th {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.table .num {
-  text-align: center;
-  white-space: nowrap;
-}
-.group th {
+
+h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px 6px;
+  font-size: 15px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
-.group__total {
-  float: right;
-  color: var(--text-muted);
-  font-weight: 400;
+
+h3 .muted {
+  flex: none;
 }
-.name {
-  font-weight: 400;
-  padding: 0;
-}
-.row-btn {
+
+.spec {
+  display: grid;
+  gap: 6px;
   width: 100%;
-  min-height: 44px;
-  padding: 6px 10px 6px 28px;
+  padding: 10px 14px 12px;
   border: 0;
+  border-top: 1px solid var(--line);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.row-btn:hover {
-  color: var(--accent-hover);
-}
-.is-selected {
+
+.spec:active {
   background: var(--selected);
 }
-.is-selected .row-btn {
-  color: var(--text);
-  font-weight: 700;
-}
-.strong {
-  font-weight: 700;
-}
-.muted,
-.dot {
-  color: var(--text-muted);
-}
-tfoot th,
-tfoot td {
-  font-weight: 700;
-  border-bottom: 0;
-}
-tfoot th,
-tfoot td {
-  border-top: 1px solid var(--accent);
-}
-.panel {
-  padding: 16px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.phone {
-  display: none;
-}
-.pgroup {
+
+.spec-top {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.pgroup + .pgroup {
-  margin-top: 16px;
-}
-.pgroup h3 {
-  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  margin: 0;
-  font-size: 14px;
+  gap: 12px;
 }
-.pgroup h3 .muted {
-  font-weight: 400;
+
+.spec-top .muted {
+  flex: none;
 }
-.spec-card {
+
+.spec-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* The two statuses that are no stop on the way. */
+.flags {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.flags .bad {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.show-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: inherit;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1.5px solid var(--edge);
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+  background: none;
+  color: var(--text-muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.spec-card__top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+
+.show-all b {
+  flex: none;
+  color: var(--accent-hover);
 }
-.spec-card__top .muted {
-  white-space: nowrap;
-}
-.spec-card__name {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.spec-card__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-@media (max-width: 767px) {
-  .bar a {
-    width: 100%;
+
+@media (min-width: 900px) {
+  .tally {
+    grid-template-columns: repeat(4, 1fr);
   }
-  .cards {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+
+  .tally dd {
+    font-size: 26px;
+    line-height: 1.15;
   }
-  .split {
-    display: block;
-  }
+
   .desk {
+    display: grid;
+  }
+
+  .phone {
     display: none;
   }
-  .phone {
-    display: block;
+
+  /* Nine columns: the name takes what the numbers leave. */
+  .ui-table {
+    table-layout: fixed;
+  }
+
+  .ui-table th,
+  .ui-table td {
+    height: 44px;
+    padding-block: 0;
+  }
+
+  .ui-table thead th {
+    height: auto;
+    padding: 12px 4px 10px;
+  }
+
+  .ui-table thead th:first-child {
+    width: 26%;
+    padding-left: 14px;
+  }
+
+  .ui-table .count {
+    text-align: center;
+  }
+
+  .ui-table .total {
+    font-weight: 700;
+  }
+
+  .ui-table .zero {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .ui-table tbody th[scope='colgroup'] {
+    height: 36px;
+  }
+
+  .group-total {
+    float: right;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .ui-table .name {
+    padding: 0;
+  }
+
+  .name button {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 10px 6px 28px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .name button:hover {
+    color: var(--accent-hover);
+  }
+
+  .is-selected {
+    background: var(--selected);
+  }
+
+  .is-selected .name button {
+    font-weight: 700;
   }
 }

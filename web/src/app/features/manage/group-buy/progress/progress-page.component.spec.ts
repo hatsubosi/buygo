@@ -64,18 +64,18 @@ afterEach(() => {
 describe('ProgressPageComponent', () => {
   it('shows the figures, the overview and 整批推進', async () => {
     const { el } = await setup();
-    const cards = Array.from(el.querySelectorAll('.card')).map((c) =>
+    const cards = Array.from(el.querySelectorAll('dl > div')).map((c) =>
       c.textContent?.replace(/\s+/g, ''),
     );
     // 訂購總數 counts every status, failures included.
-    expect(cards).toEqual(['訂購人數23人', '訂購總數34件', '尚未下單0件', '已到國內、待發送12件']);
+    expect(cards).toEqual(['訂購人數23人', '訂購總數34件', '未下單0件', '國內抵達，可以出貨12件']);
     expect(el.querySelector('[data-testid="batch-link"]')?.textContent?.trim()).toBe('整批推進');
-    const groups = Array.from(el.querySelectorAll('tr.group')).map((g) =>
+    const groups = Array.from(el.querySelectorAll('tbody th[scope="colgroup"]')).map((g) =>
       g.textContent?.replace(/\s+/g, ''),
     );
     expect(groups).toEqual(['白色戀人18枚入共20件', 'HEATTECH圓領長袖共14件']);
     // The product row spans the whole table, so its total sits in no status column.
-    expect(el.querySelector('tr.group th')?.getAttribute('colspan')).toBe('9');
+    expect(el.querySelector('tbody th[scope="colgroup"]')?.getAttribute('colspan')).toBe('9');
     const tfoot = Array.from(el.querySelectorAll('tfoot td')).map((c) => c.textContent?.trim());
     expect(tfoot).toEqual(['34', '0', '6', '7', '0', '12', '8', '1']);
     // The failed tag uses the danger tone (frontend.md 狀態的顏色).
@@ -85,9 +85,9 @@ describe('ProgressPageComponent', () => {
   it('opens the single-spec panel beside the table', async () => {
     const { el, fixture } = await setup();
     expect(el.querySelector('app-spec-panel')).toBeNull();
-    const rowButton = Array.from(el.querySelectorAll<HTMLButtonElement>('.row-btn')).find(
-      (b) => b.textContent?.trim() === '黑 M',
-    );
+    const rowButton = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('th[scope="row"] button'),
+    ).find((b) => b.textContent?.trim() === '黑 M');
     if (!rowButton) throw new Error('no 黑 M row');
     rowButton.click();
     fixture.detectChanges();
@@ -113,7 +113,7 @@ describe('ProgressPageComponent', () => {
       return { allocations: [] };
     });
     const rowButton = () =>
-      Array.from(el.querySelectorAll<HTMLButtonElement>('.row-btn')).find(
+      Array.from(el.querySelectorAll<HTMLButtonElement>('th[scope="row"] button')).find(
         (b) => b.textContent?.trim() === '黑 M',
       );
     const confirm = () =>
@@ -160,10 +160,63 @@ describe('ProgressPageComponent', () => {
     expect(domestic.el.textContent).toContain('目前沒有可以推進的商品');
   });
 
+  it('lists on a phone only the specs somebody ordered, until the rest is asked for', async () => {
+    const { el, fixture } = await setup([
+      ...ROWS,
+      row('p2', 'HEATTECH 圓領長袖', 'x', '黑 XL', {}),
+      row('p3', '抹茶巧克力', 'z', '預設', {}, true),
+    ]);
+    const list = el.querySelector('[data-testid="progress-cards"]') as HTMLElement;
+    const names = () =>
+      Array.from(list.querySelectorAll('section'), (g) => [
+        g.querySelector('h3')?.textContent?.replace(/\s+/g, ''),
+        Array.from(g.querySelectorAll('button'), (b) => b.textContent?.replace(/\s+/g, '')),
+      ]);
+    expect(names()).toEqual([
+      ['白色戀人18枚入共20件', ['單一規格訂購20128']],
+      ['HEATTECH圓領長袖共14件', ['黑M訂購1064', '黑L訂購4失敗13']],
+    ]);
+    // The five stops of one spec, as one picture a screen reader can say.
+    expect(
+      Array.from(list.querySelectorAll('ui-stations'), (s) => s.getAttribute('aria-label')),
+    ).toEqual(['國內抵達 12、發送完成 8', '下單完成 6、海外抵達 4', '海外抵達 3']);
+
+    const more = Array.from(list.querySelectorAll('button')).at(-1) as HTMLButtonElement;
+    expect(more.textContent?.replace(/\s+/g, '')).toBe('另有2個規格還沒有人訂顯示');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.click();
+    fixture.detectChanges();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(more.textContent?.replace(/\s+/g, '')).toBe('另有2個規格還沒有人訂收起');
+    expect(names().map(([product]) => product)).toEqual([
+      '白色戀人18枚入共20件',
+      'HEATTECH圓領長袖共14件',
+      '抹茶巧克力共0件',
+    ]);
+    expect(list.querySelectorAll('ui-stations')).toHaveLength(5);
+  });
+
+  it('offers no such row when every spec has been ordered', async () => {
+    const { el } = await setup();
+    const list = el.querySelector('[data-testid="progress-cards"]') as HTMLElement;
+    expect(list.textContent).not.toContain('還沒有人訂');
+  });
+
   it('groups consecutive specs of a product', () => {
     expect(groupRows(ROWS).map((g) => [g.product, g.total, g.rows.map((r) => r.spec)])).toEqual([
       ['白色戀人 18 枚入', 20, ['單一規格']],
       ['HEATTECH 圓領長袖', 14, ['黑 M', '黑 L']],
     ]);
+    // 未下單 and 失敗 are no stop on the way: they are kept beside the five.
+    const [m, l] = groupRows(ROWS)[1].rows;
+    expect(m.stations.map((c) => [c.name, c.count])).toEqual([
+      ['下單完成', 6],
+      ['海外抵達', 4],
+      ['海外發送', 0],
+      ['國內抵達', 0],
+      ['發送完成', 0],
+    ]);
+    expect(m.stations.filter((c) => c.ready).map((c) => c.name)).toEqual(['國內抵達']);
+    expect([l.unordered, l.failed]).toEqual([0, 1]);
   });
 });

@@ -17,7 +17,15 @@ import {
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiColumns } from '../../../../shared/ui/columns/columns';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import {
+  UiStationNames,
+  UiStations,
+  type UiStation,
+} from '../../../../shared/ui/stations/stations';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { STATUS_TONES, UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
@@ -44,8 +52,22 @@ export interface ProductGroup {
     spec: string;
     total: number;
     cells: { status: S; quantity: number }[];
+    /** The five stops on the way, for the phone's row of cells. */
+    stations: UiStation[];
+    /** The two statuses that are no stop on the way. */
+    unordered: number;
+    failed: number;
   }[];
 }
+
+/** The stops goods pass on their way, in order; 未下單 and 失敗 are no stop. */
+const STOPS = [
+  S.ORDERED,
+  S.ARRIVED_OVERSEAS,
+  S.SHIPPED_OVERSEAS,
+  S.ARRIVED_DOMESTIC,
+  S.DELIVERED,
+] as const;
 
 /** Consecutive rows of one product, in the response's order. */
 export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
@@ -63,19 +85,27 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
       spec: rowName(row).spec || '單一規格',
       total,
       cells: ALL_STATUSES.map((status) => ({ status, quantity: quantityIn(row, status) })),
+      stations: STOPS.map((status) => ({
+        name: STATUS_LABELS[status],
+        count: quantityIn(row, status),
+        ready: status === S.ARRIVED_DOMESTIC,
+      })),
+      unordered: quantityIn(row, S.UNORDERED),
+      failed: quantityIn(row, S.FAILED),
     });
   }
   return groups;
 }
 
+/** Below 900px the table gives way to one row per spec (the page's own styles). */
 function isPhoneWidth(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
+  return typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
 }
 
 /**
  * /manage/g/:id/progress:
  * figures, the specs × statuses overview, and the single-spec panel (right
- * side on desktop, a bottom sheet on phones). 整批推進 is the main action.
+ * side from 900px, a bottom sheet below). 整批推進 is the main action.
  */
 @Component({
   selector: 'app-progress-page',
@@ -87,7 +117,13 @@ function isPhoneWidth(): boolean {
     UiEmpty,
     UiLoadError,
     UiNotFound,
+    UiColumns,
+    UiPage,
+    UiPageHeader,
+    UiSheet,
     UiSkeleton,
+    UiStationNames,
+    UiStations,
     UiTag,
   ],
   templateUrl: './progress-page.component.html',
@@ -112,7 +148,21 @@ export class ProgressPageComponent implements OnInit {
   private readonly buyerCount = signal(0);
   protected readonly selectedId = signal<string | null>(null);
 
+  protected readonly stationNames = STOPS.map((status) => STATUS_LABELS[status]);
+
   protected readonly groups = computed(() => groupRows(this.rows()));
+  /** Phones list only the specs somebody ordered, until the rest is asked for. */
+  protected readonly showAll = signal(false);
+  protected readonly nobodyOrdered = computed(
+    () => this.rows().filter((r) => totalOf(r) === 0).length,
+  );
+  protected readonly phoneGroups = computed(() =>
+    this.showAll()
+      ? this.groups()
+      : this.groups()
+          .map((g) => ({ ...g, rows: g.rows.filter((r) => r.total > 0) }))
+          .filter((g) => g.rows.length > 0),
+  );
   protected readonly cards = computed(() => overviewCards(this.rows(), this.buyerCount()));
   protected readonly totals = computed(() =>
     this.statuses.map((s) => this.rows().reduce((t, r) => t + quantityIn(r, s.status), 0)),
@@ -152,8 +202,8 @@ export class ProgressPageComponent implements OnInit {
     return STATUS_TONES.product[STATUS_LABELS[status] as keyof typeof STATUS_TONES.product];
   }
 
-  protected label(status: S): string {
-    return STATUS_LABELS[status];
+  protected toggleAll(): void {
+    this.showAll.update((all) => !all);
   }
 
   /** Desktop: the panel on the right. Phone: a bottom sheet. */
@@ -179,7 +229,9 @@ export class ProgressPageComponent implements OnInit {
    * cannot move the goods one more status. Focus goes back to the spec's row.
    */
   protected async afterMove(): Promise<void> {
-    const row = this.host.nativeElement.querySelector<HTMLElement>('.row-btn[aria-pressed="true"]');
+    const row = this.host.nativeElement.querySelector<HTMLElement>(
+      'th[scope="row"] button[aria-pressed="true"]',
+    );
     this.selectedId.set(null);
     row?.focus({ preventScroll: true });
     this.toast.show('已更新到貨進度');

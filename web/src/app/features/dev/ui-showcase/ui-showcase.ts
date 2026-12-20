@@ -26,6 +26,7 @@ import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
 import { UiSteps } from '../../../shared/ui/steps/steps';
 import { UiSummary, UiSummaryLine } from '../../../shared/ui/summary/summary';
+import { UiStationNames, UiStations, type UiStation } from '../../../shared/ui/stations/stations';
 import { UiTabs, type UiTabLink } from '../../../shared/ui/tabs/tabs';
 import { STATUS_TONES, UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
@@ -79,6 +80,8 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiStepper,
     UiSteps,
     UiSummary,
+    UiStationNames,
+    UiStations,
     UiSummaryLine,
     UiTabs,
     UiTag,
@@ -117,6 +120,12 @@ export class UiShowcase {
   protected readonly statusGroups = STATUS_TONES;
   protected readonly groupTitles = GROUP_TITLES;
   protected readonly keepOrder = (): number => 0;
+  protected readonly stationNames = ['下單完成', '海外抵達', '海外發送', '國內抵達', '發送完成'];
+  protected readonly stationRows: { name: string; pieces: number; cells: UiStation[] }[] = [
+    { name: 'user2', pieces: 3, cells: this.stations(3, 0, 0, 0, 0) },
+    { name: 'user3', pieces: 4, cells: this.stations(1, 1, 0, 2, 0) },
+    { name: 'user4', pieces: 0, cells: this.stations(0, 0, 0, 0, 0) },
+  ];
   /** The first is this page, so it shows as the current tab. */
   protected readonly tabs: UiTabLink[] = [
     { label: '元件展示', link: '/dev/ui' },
@@ -175,5 +184,13 @@ export class UiShowcase {
   protected reloadSkeleton(): void {
     this.showSkeleton.set(false);
     queueMicrotask(() => this.showSkeleton.set(true));
+  }
+
+  private stations(...counts: number[]): UiStation[] {
+    return this.stationNames.map((name, i) => ({
+      name,
+      count: counts[i],
+      ready: name === '國內抵達',
+    }));
   }
 }

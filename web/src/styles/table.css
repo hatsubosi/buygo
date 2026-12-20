@@ -1,0 +1,58 @@
+/* A table on a sheet (`<ui-sheet><table class="ui-table">`): the head is a
+   quiet line of names over a dark rule, the rows are parted by thin lines, a
+   row that names a group (`th scope="colgroup"`) is sunken, and the foot is
+   bold over a dark rule. Numbers go right with `num`. Component styles are
+   unlayered, so a page can still set its own widths and alignments. */
+table.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ui-table th,
+.ui-table td {
+  padding: 12px 10px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ui-table thead th {
+  padding-bottom: 10px;
+  border-top: 0;
+  border-bottom: 1.5px solid var(--edge);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  vertical-align: bottom;
+}
+
+.ui-table tbody:first-of-type > tr:first-child > * {
+  border-top: 0;
+}
+
+.ui-table :is(th, td):first-child {
+  padding-left: 14px;
+}
+
+.ui-table :is(th, td):last-child {
+  padding-right: 14px;
+}
+
+.ui-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-table tbody th[scope='colgroup'] {
+  padding-block: 8px;
+  border-top: 1.5px solid var(--edge);
+  background: var(--surface-sunken);
+  font-weight: 700;
+}
+
+.ui-table tfoot :is(th, td) {
+  border-top: 1.5px solid var(--edge);
+  font-weight: 700;
+}

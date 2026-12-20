@@ -12,6 +12,7 @@
 
 @import './styles/base.css' layer(base);
 @import './styles/card-table.css' layer(components);
+@import './styles/table.css' layer(components);
 @import './styles/search-field.css' layer(components);
 /* Unlayered: it resizes a ui-btn, whose own styles are unlayered. */
 @import './styles/save-bar.css';
