@@ -64,7 +64,7 @@ export interface RepriceDialogData {
         @if (lines().length > 0) {
           <!-- A scrolling region must take keyboard focus (axe scrollable-region-focusable). -->
           <div class="table-wrap" tabindex="0" role="region" aria-label="每個人的變化">
-            <table class="table ui-card-table" data-testid="reprice-table">
+            <table class="table" data-testid="reprice-table">
               <thead>
                 <tr>
                   <th scope="col">成員</th>
@@ -156,13 +156,6 @@ export interface RepriceDialogData {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    /* Below 768 the rows are cards (ui-card-table); no frame around them. */
-    @media (max-width: 767px) {
-      .table-wrap {
-        overflow: visible;
-        border: 0;
-      }
-    }
     .table {
       width: 100%;
       border-collapse: collapse;
@@ -206,6 +199,59 @@ export interface RepriceDialogData {
     }
     .diff--info {
       color: var(--accent-hover);
+    }
+    /* Below 768 a person is a block: the name, then each figure on a line of
+       its own with its column's name at the left. The header row stays for a
+       screen reader only. */
+    @media (max-width: 767px) {
+      .table-wrap {
+        overflow: visible;
+        border: 0;
+      }
+      .table,
+      .table tbody,
+      .table tr,
+      .table th {
+        display: block;
+      }
+      .table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .table tbody tr {
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .table tbody tr:last-child {
+        border-bottom: 0;
+      }
+      .table tbody th,
+      .table tbody td {
+        padding: 2px 0;
+        border: 0;
+        white-space: normal;
+      }
+      .table tbody th {
+        padding-bottom: 4px;
+        font-size: 15px;
+      }
+      .table tbody td {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0 12px;
+      }
+      .table tbody td::before {
+        content: attr(data-label);
+        color: var(--text-muted);
+        font-weight: 400;
+        text-align: left;
+      }
+      .sub {
+        grid-column: 2;
+      }
     }
   `,
 })
