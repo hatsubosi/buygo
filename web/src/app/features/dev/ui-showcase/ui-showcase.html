@@ -128,6 +128,20 @@
             <ui-tag [tone]="look.tone">{{ look.label }}</ui-tag>
           }
         </div>
+        <span class="label">剛蓋下去的印章</span>
+        <div class="tags">
+          @for (round of [stampRound()]; track round) {
+            <ui-tag tone="done" fresh>已到齊</ui-tag>
+          }
+          <button
+            uiButton="secondary"
+            size="small"
+            type="button"
+            (click)="stampRound.set(stampRound() + 1)"
+          >
+            再蓋一次
+          </button>
+        </div>
         <span class="label">不是狀態的小標</span>
         <div class="tags">
           <ui-chip>置頂</ui-chip>
@@ -424,6 +438,27 @@
       </ui-fold>
     </ui-sheet>
     <button uiButton="secondary" size="small" type="button" uiCopy="usr_2f9c41">複製</button>
+  </section>
+
+  <section>
+    <h2>收合的動作</h2>
+    <p class="hint">
+      高度縮到 0、同時淡出，結束後才藏起來；展開是反過來。裝置設定減少動態時直接換。
+    </p>
+    <button
+      uiButton="secondary"
+      size="small"
+      type="button"
+      [attr.aria-expanded]="collapseOpen()"
+      (click)="collapseOpen.set(!collapseOpen())"
+    >
+      {{ collapseOpen() ? '收起' : '展開' }}
+    </button>
+    <ui-sheet [uiCollapse]="collapseOpen()">
+      <p class="fold-demo">入場 ×2</p>
+      <p class="fold-demo">午餐便當</p>
+    </ui-sheet>
+    <p class="note">收起來時下面這一行會跟著往上。</p>
   </section>
 
   <section>

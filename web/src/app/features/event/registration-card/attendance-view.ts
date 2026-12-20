@@ -78,6 +78,12 @@ export function allArrived(r: Registration): boolean {
   return r.items.length > 0 && r.items.every((i) => i.attendedQuantity >= i.quantity);
 }
 
+/** 「入場 ×2、午餐便當，都到了」: the items of a registration everyone arrived at, in one line. */
+export function arrivedLine(r: Registration): string {
+  const names = r.items.map((i) => (i.quantity > 1 ? `${i.itemName} ×${i.quantity}` : i.itemName));
+  return `${names.join('、')}，都到了`;
+}
+
 /**
  * Pressing the card. One seat: arrived, or not arrived again. Several seats:
  * one more has arrived, and nothing once all have (null): at a door a press

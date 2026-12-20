@@ -1,17 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   RegistrationItemSchema,
   RegistrationSchema,
   type Registration,
 } from '../../../core/api/gen/buygo/v1/event_pb';
 import { PaymentStatus, PaymentSummarySchema } from '../../../core/api/gen/buygo/v1/common_pb';
-import { RegistrationCardComponent } from './registration-card';
+import { Viewport } from '../../../core/layout/viewport';
+import { FOLD_WAIT_MS, RegistrationCardComponent } from './registration-card';
 import {
   allArrived,
   allEntries,
+  arrivedLine,
   attendanceCard,
   attendanceStatus,
   cardMoney,
@@ -77,6 +80,12 @@ describe('attendance view', () => {
     expect(pressEntry(item('i1', '入場', 3, 3))).toBeNull();
   });
 
+  it('names what everyone arrived at in one line, with the seats only where there are several', () => {
+    expect(arrivedLine(reg(item('i1', '入場', 2, 2), item('i2', '午餐便當', 1, 1)))).toBe(
+      '入場 ×2、午餐便當，都到了',
+    );
+  });
+
   it('steps within 0 and the seats registered', () => {
     expect(stepEntry(item('i1', '入場', 2, 0), -1)).toBeNull();
     expect(stepEntry(item('i1', '入場', 2, 2), 1)).toBeNull();
@@ -138,10 +147,19 @@ describe("the card's payment line", () => {
   });
 });
 
-function setup(r: Registration) {
+function setup(r: Registration, device: { folds?: boolean; wide?: boolean; calm?: boolean } = {}) {
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: Viewport,
+        useValue: { wide: signal(device.wide ?? false), calm: signal(device.calm ?? false) },
+      },
+    ],
+  });
   const fixture = TestBed.createComponent(RegistrationCardComponent);
   fixture.componentRef.setInput('registration', r);
   fixture.componentRef.setInput('name', '阿華');
+  fixture.componentRef.setInput('folds', device.folds ?? false);
   const asked: AttendanceEntry[][] = [];
   fixture.componentInstance.changed.subscribe((e) => asked.push(e));
   fixture.detectChanges();
@@ -283,5 +301,109 @@ describe('RegistrationCardComponent', () => {
     fixture.componentRef.setInput('error', '剛剛有別人改過');
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')?.textContent).toBe('剛剛有別人改過');
+  });
+
+  describe('once everyone is in', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const items = (el: HTMLElement) => el.querySelector('.items') as HTMLElement;
+    const line = (el: HTMLElement) =>
+      el.querySelector('[data-testid="arrived-line"]') as HTMLElement | null;
+    const stamp = (el: HTMLElement) => el.querySelector('[data-testid="all-in"]') as HTMLElement;
+    /** The page answers: the registration with everyone in, and no longer busy. */
+    const answer = (fixture: ReturnType<typeof setup>['fixture'], r: Registration) => {
+      fixture.componentRef.setInput('busy', true);
+      fixture.componentRef.setInput('busy', false);
+      fixture.componentRef.setInput('registration', r);
+      fixture.detectChanges();
+    };
+
+    it('arrives folded into one line, with a stamp that does not move, and opens on 展開', async () => {
+      const { fixture, el, button } = setup(
+        reg(item('i1', '入場', 2, 2), item('i2', '便當', 1, 1)),
+        {
+          folds: true,
+        },
+      );
+      expect(items(el).hidden).toBe(true);
+      expect(line(el)?.hidden).toBe(false);
+      expect(line(el)?.querySelector('span')?.textContent).toBe('入場 ×2、便當，都到了');
+      expect(stamp(el).classList.contains('is-fresh')).toBe(false);
+      document.body.appendChild(el);
+      button('展開 阿華').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(items(el).hidden).toBe(false);
+      expect(line(el)?.hidden).toBe(true);
+      expect(document.activeElement).toBe(button('阿華 入場 ×2，已到齊'));
+      el.remove();
+    });
+
+    it('stamps when the last one comes in here, and folds once the stamp was seen', async () => {
+      vi.useFakeTimers();
+      const { fixture, el, asked, button } = setup(reg(item('i1', '入場', 2, 1)), { folds: true });
+      document.body.appendChild(el);
+      const row = button('阿華 入場 ×2，已到 1 / 2，點一下加一');
+      row.focus();
+      row.click();
+      fixture.detectChanges();
+      expect(stamp(el).classList.contains('is-fresh')).toBe(true);
+      answer(fixture, reg(item('i1', '入場', 2, 2)));
+      vi.advanceTimersByTime(FOLD_WAIT_MS - 1);
+      fixture.detectChanges();
+      expect(items(el).hidden).toBe(false);
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      await vi.runAllTimersAsync();
+      expect(items(el).hidden).toBe(true);
+      expect(line(el)?.hidden).toBe(false);
+      // The row that was pressed is hidden now: the keyboard is on 展開.
+      expect(document.activeElement).toBe(button('展開 阿華'));
+      // Taking one off opens it again, and the next stamp is a new one.
+      button('阿華 入場 已到減一').click();
+      fixture.detectChanges();
+      expect(asked[1]).toEqual([
+        { eventItemId: 'i1', attendedQuantity: 1, expectedAttendedQuantity: 2 },
+      ]);
+      expect(items(el).hidden).toBe(false);
+      expect(line(el)?.hidden).toBe(true);
+      expect(button('阿華 全部到齊')).not.toBeNull();
+      el.remove();
+    });
+
+    it('does not fold when the last one is taken off again before the stamp was seen', () => {
+      vi.useFakeTimers();
+      const { fixture, el, button } = setup(reg(item('i1', '入場', 1)), { folds: true });
+      button('阿華 入場 ×1，未到').click();
+      fixture.detectChanges();
+      // The call failed: the page keeps the old registration.
+      answer(fixture, reg(item('i1', '入場', 1)));
+      vi.advanceTimersByTime(FOLD_WAIT_MS * 2);
+      fixture.detectChanges();
+      expect(items(el).hidden).toBe(false);
+      expect(line(el)?.hidden).toBe(true);
+    });
+
+    it('does not wait when the device asks for less motion', () => {
+      const { fixture, el, button } = setup(reg(item('i1', '入場', 1)), {
+        folds: true,
+        calm: true,
+      });
+      button('阿華 入場 ×1，未到').click();
+      fixture.detectChanges();
+      expect(items(el).hidden).toBe(true);
+      expect(line(el)?.hidden).toBe(false);
+    });
+
+    it('stays open from 900px, and anywhere it was not asked to fold', () => {
+      const all = reg(item('i1', '入場', 1, 1));
+      const wide = setup(all, { folds: true, wide: true });
+      expect(items(wide.el).hidden).toBe(false);
+      expect(line(wide.el)?.hidden).toBe(true);
+      TestBed.resetTestingModule();
+      const alone = setup(all);
+      expect(items(alone.el).hidden).toBe(false);
+      expect(line(alone.el)).toBeNull();
+    });
   });
 });

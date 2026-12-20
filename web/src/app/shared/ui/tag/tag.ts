@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
  * The five looks a status can take (frontend.md「狀態的顏色」). The look says
@@ -30,11 +30,16 @@ export const STATUS_TONES = {
   cost: { 預估中: 'warn', 已確定分攤: 'done', '主辦人吸收（不分攤）': 'neutral' },
 } as const satisfies Record<string, Record<string, UiTagTone>>;
 
-/** Status tag: 24px high, 13px bold, no wrapping, not clickable. */
+/**
+ * Status tag: 24px high, 13px bold, no wrapping, not clickable.
+ * `fresh` is for a stamp whose result came about just now, on this screen: it
+ * comes down once (the slow duration; nothing when the device asks for less
+ * motion). A stamp that was already there when the page arrived is not fresh.
+ */
 @Component({
   selector: 'ui-tag',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': '"tone-" + tone()' },
+  host: { '[class]': '"tone-" + tone()', '[class.is-fresh]': 'fresh()' },
   template: `<ng-content />`,
   styles: `
     :host {
@@ -79,8 +84,19 @@ export const STATUS_TONES = {
     :host(.tone-closed) {
       color: var(--text-muted);
     }
+    /* The one motion with a curve of its own: it overshoots, like a stamp landing. */
+    :host(.is-fresh) {
+      animation: ui-tag-press var(--t-slow) cubic-bezier(0.2, 0.9, 0.3, 1.3);
+    }
+    @keyframes ui-tag-press {
+      from {
+        opacity: 0;
+        transform: scale(1.8) rotate(-12deg);
+      }
+    }
   `,
 })
 export class UiTag {
   readonly tone = input.required<UiTagTone>();
+  readonly fresh = input(false, { transform: booleanAttribute });
 }

@@ -19,6 +19,7 @@ import { UiDue, type UiDueFigure } from '../../../shared/ui/due/due';
 import { UiSaveBar } from '../../../shared/ui/save-bar/save-bar';
 import { UiSettings, type UiSettingsGroup } from '../../../shared/ui/settings/settings';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
+import { UiCollapse } from '../../../shared/ui/collapse/collapse';
 import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiImagePick } from '../../../shared/ui/image-pick/image-pick';
@@ -75,6 +76,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiSaveBar,
     UiSettings,
     UiFilters,
+    UiCollapse,
     UiFold,
     UiIcon,
     UiImagePick,
@@ -178,6 +180,8 @@ export class UiShowcase {
     },
   ];
   protected readonly settingsAsked = signal('');
+  protected readonly stampRound = signal(0);
+  protected readonly collapseOpen = signal(true);
   protected readonly shareHows: UiSegment<string>[] = [
     { value: 'none', label: '不分攤' },
     { value: 'amount', label: '按商品金額比例' },
