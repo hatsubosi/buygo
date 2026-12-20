@@ -15,12 +15,17 @@ import { PaymentTiming, type Order } from '../../core/api/gen/buygo/v1/groupbuy_
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiColumns } from '../../shared/ui/columns/columns';
 import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiRoute } from '../../shared/ui/route/route';
+import { UiPair, UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { confirmCancelOrder } from './cancel-order-dialog';
@@ -38,6 +43,7 @@ import {
   paymentRows,
   pickupChangeable,
   pickupView,
+  routeStops,
   storeToFill,
 } from './my-order';
 import { OrderStepComponent } from './order-step';
@@ -51,11 +57,12 @@ import { PageArrival } from '../../core/layout/page-arrival';
 
 /**
  * /g/:id/order: the member's order in one
- * group buy. Prompts at the top (choose the pickup, fill in the store
- * system, what is due, a changed payment timing), the items per spec with
- * their statuses, the amounts and payment records as the server sent them,
- * the pickup and contact, and 修改訂單 / 取消訂單 as can_edit_items and
- * can_cancel allow. `?pickup=choose` swaps in the pickup choice.
+ * group buy. Message bands at the top (choose the pickup, fill in the store
+ * system, what is due, a changed payment timing); then two columns from
+ * 900px: where the goods are (the route, the items per spec with their
+ * statuses) and the pickup and contact at the left, the amounts and payment
+ * records as the server sent them at the right. 修改訂單 / 取消訂單 show as
+ * can_edit_items and can_cancel allow. `?pickup=choose` swaps in the pickup choice.
  */
 @Component({
   selector: 'app-my-order-page',
@@ -65,9 +72,16 @@ import { PageArrival } from '../../core/layout/page-arrival';
     OrderStepComponent,
     OrganizerContactsComponent,
     PickupChoiceComponent,
+    UiAlert,
     UiButton,
+    UiColumns,
     UiIcon,
+    UiPair,
+    UiRoute,
+    UiSheet,
     UiSkeleton,
+    UiSummary,
+    UiSummaryLine,
     UiEmpty,
     UiLoadError,
     UiNotFound,
@@ -111,7 +125,16 @@ export class MyOrderPageComponent {
   private readonly archived = computed(
     () => this.gb()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
+  /** Two columns once there is an order to show; the cards that stand in for it stay narrow. */
+  protected readonly wide = computed(
+    () =>
+      !this.choosing() &&
+      !this.shop.notFound() &&
+      !this.shop.loadFailed() &&
+      !(this.ready() && !this.order()),
+  );
   protected readonly rows = computed(() => itemRows(this.order()?.items ?? []));
+  protected readonly stops = computed(() => routeStops(this.order()?.items ?? []));
   protected readonly count = computed(() => itemCount(this.order()?.items ?? []));
   protected readonly amounts = computed(() => {
     const order = this.order();

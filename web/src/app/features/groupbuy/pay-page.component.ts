@@ -15,15 +15,16 @@ import { combineLatest } from 'rxjs';
 import { PaymentMethod, PaymentRecordStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
-import { UiTag } from '../../shared/ui/tag/tag';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { otherZoneHint, toInput } from '../../shared/utils/local-time';
-import { PAYMENT_METHOD_LABELS, headerTags } from './my-order';
+import { PAYMENT_METHOD_LABELS } from './my-order';
 import { OrderStepComponent } from './order-step';
 import {
   acceptedMethods,
@@ -68,7 +69,8 @@ const FIELD_ORDER: PaymentField[] = ['method', 'accountLast5', 'amount', 'paidAt
     UiEmpty,
     UiLoadError,
     UiNotFound,
-    UiTag,
+    UiAlert,
+    UiSheet,
   ],
   templateUrl: './pay-page.component.html',
   styleUrl: './pay-page.component.css',
@@ -109,11 +111,6 @@ export class PayPageComponent {
   private readonly touched = signal<ReadonlySet<PaymentField>>(new Set());
   private readonly submitted = signal(false);
 
-  protected readonly tags = computed(() => {
-    const gb = this.gb();
-    const order = this.order();
-    return gb && order ? headerTags(gb, order) : [];
-  });
   protected readonly accepted = computed(() => {
     const gb = this.gb();
     return gb ? acceptedMethods(gb) : [];
@@ -133,6 +130,9 @@ export class PayPageComponent {
   /** Everything owed is reported already: a new report is for another payment. */
   protected readonly waiting = computed(
     () => !this.editId() && paymentProgress(this.order()?.summary).waiting,
+  );
+  protected readonly heading = computed(() =>
+    this.editId() ? '修改付款紀錄' : this.waiting() ? '再回報一筆' : '回報付款',
   );
   /** 「日本時間（Asia/Tokyo）」 when the device is not in the default zone. */
   protected readonly zoneHint = otherZoneHint;

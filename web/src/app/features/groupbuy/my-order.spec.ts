@@ -29,6 +29,7 @@ import {
   paymentRows,
   pickupChangeable,
   pickupView,
+  routeStops,
   storeToFill,
 } from './my-order';
 import {
@@ -100,7 +101,7 @@ describe('my order', () => {
     });
     expect(amountRows(o)).toEqual([
       { label: '商品', value: '920' },
-      { label: '店到店運費', value: '60' },
+      { label: '運費（店到店）', value: '60' },
       { label: '關稅分攤', value: '85' },
       { label: '少給一包', value: '-50' },
     ]);
@@ -121,6 +122,32 @@ describe('my order', () => {
       tone: 'info',
     });
     expect(balance(order({ summary: { difference: 0n } })).difference.value).toBe('已付清');
+  });
+
+  it('says where the pieces are on the route and what they have passed', () => {
+    const on = (...items: ReturnType<typeof item>[]) => routeStops(order({ items }).items);
+    const stops = on(
+      item('mask', 2, OrderItemStatus.ORDERED),
+      item('cake', 1, OrderItemStatus.ARRIVED_DOMESTIC),
+      item('tea', 4, OrderItemStatus.FAILED),
+      item('gum', 3, OrderItemStatus.UNORDERED),
+    );
+    expect(stops.map((s) => s.label)).toEqual([
+      '下單完成',
+      '海外抵達',
+      '海外發送',
+      '國內抵達',
+      '發送完成',
+    ]);
+    expect(stops.map((s) => s.note)).toEqual(['2 件', '', '', '1 件', '']);
+    expect(stops.map((s) => s.passed)).toEqual([true, true, true, false, false]);
+    // Nothing ordered yet: no stop is lit and none is passed.
+    const before = on(item('gum', 3, OrderItemStatus.UNORDERED));
+    expect(before.every((s) => !s.note && !s.passed)).toBe(true);
+    // Everything delivered: the whole line is behind it.
+    const done = on(item('mask', 2, OrderItemStatus.DELIVERED));
+    expect(done.map((s) => s.note)).toEqual(['', '', '', '', '2 件']);
+    expect(done.map((s) => s.passed)).toEqual([true, true, true, true, false]);
   });
 
   it('puts the prompts in order and only when they apply', () => {
@@ -149,7 +176,7 @@ describe('my order', () => {
           summary: { difference: 85n, confirmedAmount: 980n },
         }),
       )[0],
-    ).toMatchObject({ eyebrow: '需要補款', title: '應補 NT$85' });
+    ).toMatchObject({ kind: 'due', title: '應補 NT$85', tone: 'warn' });
     expect(kinds(order({ summary: { difference: -20n } }))).toEqual(['refund']);
     expect(kinds(order({ paymentTimingChanged: true }))).toEqual(['timing']);
     // Archived: nothing is asked for, the refund still shows (HM-02).
@@ -178,7 +205,6 @@ describe('my order', () => {
     expect(orderAlerts(owed(924n))).toEqual([
       {
         kind: 'reported',
-        eyebrow: '已回報付款',
         title: '已回報 NT$924，等主辦人確認',
         text: '現在不用再付款。',
         tone: 'info',
@@ -189,7 +215,6 @@ describe('my order', () => {
     expect(orderAlerts(owed(300n))).toMatchObject([
       {
         kind: 'due',
-        eyebrow: '需要付款',
         title: '還要付 NT$624',
         text: '已回報 NT$300，等主辦人確認',
       },

@@ -39,7 +39,7 @@ const STEP_LABELS: Record<OrderStepKey, string> = {
           [backLabel]="backLabel()"
           [backLink]="backLink()"
           [heading]="title()"
-          [big]="!step()"
+          [big]="big() ?? !step()"
         >
           <ng-content select="[stepTags]" />
         </ui-page-header>
@@ -69,6 +69,8 @@ export class OrderStepComponent {
   readonly footer = input(true);
   /** Two columns of the page's own; from 900px what to press is in its side column. */
   readonly wide = input(false);
+  /** The large title of a page about one order; by default every page that is not a step. */
+  readonly big = input<boolean | null>(null);
   readonly bar = input<'row' | 'column'>('column');
 
   private readonly steps = computed(() =>

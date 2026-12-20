@@ -4,272 +4,168 @@
   gap: 6px;
 }
 
-.alert {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 12px;
-  padding: 12px 14px;
-  border: 1px solid;
-  border-radius: var(--radius-card);
-}
-
-.alert--accent {
-  border-color: var(--accent);
-  background: var(--selected);
-}
-
-.alert--warn {
-  border-color: var(--warn);
-  background: var(--warn-bg);
-}
-
-.alert--info {
-  border-color: var(--accent);
-  background: var(--selected);
-}
-
-.alert__text {
-  display: flex;
-  flex: 1 1 180px;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.alert__eyebrow {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.alert--accent .alert__eyebrow {
-  color: var(--accent-hover);
-}
-
-.alert--warn .alert__eyebrow {
-  color: var(--warn);
-}
-
-.alert--info .alert__eyebrow {
-  color: var(--accent-hover);
-}
-
-.alert__title {
-  font-size: 20px;
-}
-
-.alert__body {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.alert__actions {
+.alert-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.card {
+.stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 24px;
+  gap: 14px;
 }
 
 .muted {
   color: var(--text-muted);
 }
 
-p.muted {
-  margin: 0;
-}
-
 .small {
   font-size: 13px;
 }
 
-.block {
-  display: block;
+.none {
+  margin: 0;
+  padding: 12px 14px;
 }
 
-.items,
+/* The one thing to change about a sheet, beside its name. */
+.change {
+  position: relative;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.change:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.goods,
 .payments {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.items li {
+.goods li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  line-height: 1.45;
 }
 
-.item__text,
-.payment__text {
+.goods__text {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.item__tags {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
-.amounts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-
-.total {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.line {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.line dt {
-  display: flex;
-  flex-direction: column;
-}
-
-.line dd {
-  margin: 0;
-  white-space: nowrap;
-}
-
-.strong {
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.diff {
-  font-weight: 700;
-}
-
-.diff--warn {
-  color: var(--warn);
-}
-
-.diff--info {
-  color: var(--accent-hover);
-}
-
-.payment {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.payment__main {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.payment__right {
+.goods__tags {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
-}
-
-.payment__actions {
-  display: flex;
-  gap: 20px;
-}
-
-.reject {
-  margin: 0;
-  color: var(--danger);
-  font-size: 13px;
-}
-
-.transfer {
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
-  background: var(--surface-sunken);
-}
-
-.transfer__text {
-  margin: 2px 0 0;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.wide {
-  width: 100%;
-}
-
-.facts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-
-.facts div {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 12px;
-}
-
-.facts dt {
-  color: var(--text-muted);
-}
-
-/* Right edge, in line with the amounts above. */
-.facts dd {
-  margin: 0;
-  text-align: right;
-  overflow-wrap: anywhere;
+  gap: 4px;
 }
 
 .pre {
   white-space: pre-line;
 }
 
-.actions {
+.sheet-foot {
+  padding: 4px 14px 14px;
+}
+
+/* Framed like the sheets around it, when the organizer left any contact. */
+.contacts:not(:empty) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+/* The bar of the pickup choice. */
+.foot {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
 }
 
-.actions > * {
-  flex: 1 1 140px;
+.wide {
+  width: 100%;
+}
+
+/* What is paid and what waits say less than what is payable and what is left. */
+.quiet {
+  color: var(--text-muted);
+}
+
+.diff {
+  font-weight: 700;
+}
+
+.later {
+  margin: 0;
+  padding: 4px 14px 12px;
+}
+
+.pay {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.pay + .pay {
+  border-top: 1px solid var(--line);
+}
+
+.pay__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay__line strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pay__actions {
+  display: flex;
+  gap: 4px;
+  margin-left: -6px;
+}
+
+.reject {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.howto {
+  margin: 0 14px 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-tag);
+  background: var(--surface-sunken);
+}
+
+.howto__text {
+  margin: 0;
+  font-weight: 700;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.cancel {
+  align-self: flex-start;
 }
 
 .locked {
@@ -281,10 +177,6 @@ p.muted {
   margin: 0 0 8px;
   color: var(--danger);
   font-size: 13px;
-}
-
-.alert .failure {
-  margin: 4px 0 0;
 }
 
 .go {

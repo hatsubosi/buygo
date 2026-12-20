@@ -12,7 +12,7 @@ import { orderErrorDetail, orderErrorMessage } from '../../core/groupbuy/order-e
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiColumns } from '../../shared/ui/columns/columns';
-import { UiSheet } from '../../shared/ui/sheet/sheet';
+import { UiPair, UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
@@ -58,6 +58,7 @@ const QUANTITY_REASONS = ['QUANTITY_EXCEEDED', 'PER_PERSON_LIMIT', 'BELOW_LOCKED
     UiAlert,
     UiButton,
     UiColumns,
+    UiPair,
     UiSheet,
     UiSkeleton,
     UiSummary,

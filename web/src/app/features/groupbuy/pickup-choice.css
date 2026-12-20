@@ -1,95 +1,45 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--selected);
-}
-
-.eyebrow {
-  color: var(--accent-hover);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.text {
-  color: var(--text-muted);
-  font-size: 13px;
+  gap: 14px;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.sub {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 6px;
-}
-
-.h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  gap: 14px;
 }
 
 .how {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 0;
+  margin: 0 0 12px;
   padding-left: 22px;
   color: var(--text-muted);
   font-size: 14px;
+  list-style: decimal;
 }
 
 .out {
   justify-content: center;
+  width: 100%;
 }
 
 .hint {
+  display: block;
   margin: 0;
   color: var(--text-muted);
   font-size: 13px;
 }
 
 .center {
+  margin-top: 6px;
   text-align: center;
 }
 
 .done {
+  margin-top: 12px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-button);
@@ -101,9 +51,6 @@
 }
 
 .items {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -113,7 +60,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.items li + li {
+  border-top: 1px solid var(--line);
 }
 
 .name {
@@ -123,7 +75,12 @@
 
 .tags {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+}
+
+.after {
+  padding: 4px 14px 12px;
 }

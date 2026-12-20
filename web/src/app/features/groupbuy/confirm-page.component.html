@@ -30,32 +30,22 @@
 
         <ui-sheet heading="取貨與聯絡">
           <a uiSheetAction class="change ui-hit" [routerLink]="['/g', id(), 'checkout']">修改</a>
-          <dl class="pairs">
-            <div>
-              <dt>取貨方式</dt>
-              <dd>
-                <strong>{{ pickupText() }}</strong>
-                @if (pickupNote()) {
-                  <span class="muted small note">{{ pickupNote() }}</span>
-                }
-              </dd>
+          <dl>
+            <div uiPair label="取貨方式">
+              <strong>{{ pickupText() }}</strong>
+              @if (pickupNote()) {
+                <small>{{ pickupNote() }}</small>
+              }
             </div>
             @if (recipient()) {
-              <div>
-                <dt>收件人</dt>
-                <dd>{{ recipient() }}</dd>
-              </div>
+              <div uiPair label="收件人">{{ recipient() }}</div>
             }
-            <div>
-              <dt>聯絡</dt>
-              <dd>
-                <strong>{{ contactText() }}</strong>
-              </dd>
+            <div uiPair label="聯絡">
+              <strong>{{ contactText() }}</strong>
             </div>
             @if (draft.contact().note.trim()) {
-              <div>
-                <dt>備註</dt>
-                <dd class="pre">{{ draft.contact().note.trim() }}</dd>
+              <div uiPair label="備註">
+                <span class="pre">{{ draft.contact().note.trim() }}</span>
               </div>
             }
           </dl>

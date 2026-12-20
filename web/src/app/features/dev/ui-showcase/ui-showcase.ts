@@ -16,7 +16,8 @@ import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
-import { UiSheet } from '../../../shared/ui/sheet/sheet';
+import { UiRoute, type UiRouteStop } from '../../../shared/ui/route/route';
+import { UiPair, UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
@@ -61,6 +62,8 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     ProductImageComponent,
     RouterLink,
     UiSegmented,
+    UiPair,
+    UiRoute,
     UiSheet,
     UiSkeleton,
     UiEmpty,
@@ -122,6 +125,13 @@ export class UiShowcase {
     { value: 2, label: 'Discord' },
   ];
   protected readonly noError = (): string => '';
+  protected readonly routeStops: UiRouteStop[] = [
+    { label: '下單完成', passed: true },
+    { label: '海外抵達', note: '2 件' },
+    { label: '海外發送', passed: true },
+    { label: '國內抵達', note: '1 件' },
+    { label: '發送完成' },
+  ];
   protected readonly qtyNormal = signal(1);
   protected readonly qtyMin = signal(0);
   protected readonly qtyMax = signal(2);

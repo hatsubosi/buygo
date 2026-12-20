@@ -16,9 +16,11 @@ import { PickupType, type GroupBuy, type Order } from '../../core/api/gen/buygo/
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { pickupInit, type PickupDraft } from '../../core/groupbuy/order-draft';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiChoice } from '../../shared/ui/choice/choice';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiTag } from '../../shared/ui/tag/tag';
 import {
   defaultPickup,
@@ -63,21 +65,25 @@ function draftOf(order: Order): PickupDraft | undefined {
 @Component({
   selector: 'app-pickup-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, PickupFieldsComponent, UiButton, UiChoice, UiIcon, UiTag],
+  imports: [
+    ReactiveFormsModule,
+    PickupFieldsComponent,
+    UiAlert,
+    UiButton,
+    UiChoice,
+    UiIcon,
+    UiSheet,
+    UiTag,
+  ],
   template: `
-    <div class="head" [class.head--arrived]="arrived() > 0">
-      <span class="eyebrow">{{ arrived() > 0 ? '貨到台灣了' : '到貨前可以先選' }}</span>
-      <h2 class="title" data-page-heading>
-        {{ order().pickup ? '修改取貨方式' : '請選擇取貨方式' }}
-      </h2>
-      <span class="text">
-        @if (arrived() > 0) {
-          你有 {{ arrived() }} 件商品已到國內，選好之後主辦人才能出貨。
-        } @else {
-          先選好，貨到國內後主辦人就能直接出貨；出貨前都還可以改。
-        }
-      </span>
-    </div>
+    <ui-alert [tone]="arrived() > 0 ? 'warn' : 'info'">
+      <strong>{{ order().pickup ? '修改取貨方式' : '請選擇取貨方式' }}</strong>
+      @if (arrived() > 0) {
+        你有 {{ arrived() }} 件商品已到國內，選好之後主辦人才能出貨。
+      } @else {
+        先選好，貨到國內後主辦人就能直接出貨；出貨前都還可以改。
+      }
+    </ui-alert>
 
     <form class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>
       <app-pickup-fields
@@ -86,8 +92,7 @@ function draftOf(order: Order): PickupDraft | undefined {
         [errorOf]="errorOf"
         (left)="leave($event)"
       >
-        <section storeExternal class="card">
-          <h3 class="h3">店到店：到超商系統填寫</h3>
+        <ui-sheet storeExternal heading="店到店：到超商系統填寫" padded>
           <ol class="how">
             <li>點下面的按鈕，會另開分頁到超商的系統。</li>
             <li>在那邊選門市、填收件人並完成下單。</li>
@@ -108,11 +113,10 @@ function draftOf(order: Order): PickupDraft | undefined {
               <span class="hint">勾選後主辦人會看到，才會寄出。</span>
             </span>
           </ui-choice>
-        </section>
+        </ui-sheet>
       </app-pickup-fields>
 
-      <section class="card">
-        <h2 class="h2">{{ arrived() > 0 ? '已到國內的商品' : '訂購的商品' }}</h2>
+      <ui-sheet [heading]="arrived() > 0 ? '已到國內的商品' : '訂購的商品'">
         <ul class="items">
           @for (row of rows(); track row.specId) {
             <li>
@@ -126,11 +130,11 @@ function draftOf(order: Order): PickupDraft | undefined {
           }
         </ul>
         @if (arrived() > 0 && onTheWay() > 0) {
-          <p class="hint">
+          <p class="hint after">
             還在路上的那 {{ onTheWay() }} 件到了之後會一起用這種取貨方式寄出；出貨前都還可以改。
           </p>
         }
-      </section>
+      </ui-sheet>
     </form>
   `,
   styleUrl: './pickup-choice.css',

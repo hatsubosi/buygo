@@ -1,37 +1,18 @@
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* Which group buy this payment is for, under the title. */
+.of {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.title {
+.form,
+.fields {
   display: flex;
   flex-direction: column;
+  gap: 14px;
 }
 
-.h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.due {
-  color: var(--warn);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.due--info {
-  color: var(--accent-hover);
+.fields {
+  gap: 16px;
 }
 
 .group {
@@ -46,30 +27,24 @@
 
 .label {
   margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 .transfer {
-  padding: 10px 12px;
-  border-radius: var(--radius-button);
-  background: var(--surface-sunken);
+  display: grid;
+  gap: 4px;
 }
 
 .transfer__text {
-  margin: 2px 0 0;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-sunken);
+  font-weight: 700;
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-}
-
-.row--one {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .hint {
@@ -83,12 +58,24 @@
   font-size: 13px;
 }
 
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .failure {
-  margin: 0 0 8px;
-  color: var(--danger);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .go {
   width: 100%;
+}
+
+@media (min-width: 900px) {
+  .go {
+    align-self: flex-start;
+    width: auto;
+    min-width: 200px;
+  }
 }

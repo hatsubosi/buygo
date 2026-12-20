@@ -15,6 +15,8 @@ import {
   type OrderItem,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
+import type { UiAlertTone } from '../../shared/ui/alert/alert';
+import type { UiRouteStop } from '../../shared/ui/route/route';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatShortDate, formatTime } from '../../shared/utils/local-time';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
@@ -125,6 +127,31 @@ export function itemRows(items: readonly OrderItem[]): ItemRow[] {
   });
 }
 
+const ROUTE = [
+  OrderItemStatus.ORDERED,
+  OrderItemStatus.ARRIVED_OVERSEAS,
+  OrderItemStatus.SHIPPED_OVERSEAS,
+  OrderItemStatus.ARRIVED_DOMESTIC,
+  OrderItemStatus.DELIVERED,
+];
+
+/**
+ * Where the pieces are on the way from 下單完成 to 發送完成: a stop says how
+ * many are there now, and every stop before the furthest piece is passed.
+ * Pieces not ordered yet and failed ones are on no stop.
+ */
+export function routeStops(items: readonly OrderItem[]): UiRouteStop[] {
+  const counts = ROUTE.map((status) =>
+    items.filter((i) => i.status === status).reduce((n, i) => n + i.quantity, 0),
+  );
+  const furthest = counts.reduce((last, n, i) => (n > 0 ? i : last), -1);
+  return ROUTE.map((status, i) => ({
+    label: ITEM_STATUS[status].label,
+    note: counts[i] > 0 ? `${counts[i]} 件` : '',
+    passed: i < furthest,
+  }));
+}
+
 /** Pieces on the order, failed ones left out. */
 export function itemCount(items: readonly OrderItem[]): number {
   return items
@@ -170,7 +197,7 @@ export function amountRows(order: Order): AmountRow[] {
   if (type === PickupType.UNSPECIFIED) {
     rows.push({ label: '運費', sub: '選好取貨方式後才會算進來', value: '0' });
   } else {
-    rows.push({ label: `${PICKUP_LABELS[type] ?? ''}運費`, value: plain(order.shippingFee) });
+    rows.push({ label: `運費（${PICKUP_LABELS[type] ?? ''}）`, value: plain(order.shippingFee) });
   }
   for (const c of order.costShares) rows.push({ label: c.costName, value: plain(c.amount) });
   for (const a of order.adjustments) rows.push({ label: a.label, value: plain(a.amount) });
@@ -212,10 +239,10 @@ export type AlertKind = 'pickup' | 'store' | 'due' | 'reported' | 'refund' | 'ti
 
 export interface OrderAlert {
   kind: AlertKind;
-  eyebrow: string;
   title: string;
   text: string;
-  tone: 'accent' | 'warn' | 'info';
+  /** Amber when it is the member's turn, blue when it only says how things stand. */
+  tone: UiAlertTone;
 }
 
 function anyItem(order: Order, statuses: OrderItemStatus[]): boolean {
@@ -252,27 +279,24 @@ function allAlerts(order: Order): OrderAlert[] {
       arrived > 0
         ? {
             kind: 'pickup',
-            eyebrow: '貨到台灣了',
             title: '請選擇取貨方式',
             text: `你有 ${arrived} 件商品已到國內，選好之後主辦人才能出貨。`,
-            tone: 'accent',
+            tone: 'warn',
           }
         : {
             kind: 'pickup',
-            eyebrow: '還沒選取貨方式',
             title: '請選擇取貨方式',
             text: '選好之後主辦人才能出貨。',
-            tone: 'accent',
+            tone: 'warn',
           },
     );
   }
   if (storeToFill(order)) {
     out.push({
       kind: 'store',
-      eyebrow: '店到店',
       title: '請到超商系統填寫',
       text: '在超商系統選門市、填收件人，填好後回到這裡告訴主辦人。',
-      tone: 'accent',
+      tone: 'warn',
     });
   }
   const diff = order.summary?.difference ?? 0n;
@@ -283,7 +307,6 @@ function allAlerts(order: Order): OrderAlert[] {
   if (progress.waiting) {
     out.push({
       kind: 'reported',
-      eyebrow: '已回報付款',
       title: progress.reported,
       text: '現在不用再付款。',
       tone: 'info',
@@ -293,7 +316,6 @@ function allAlerts(order: Order): OrderAlert[] {
     const lead = progress.reported ? '還要付' : none ? '應付' : '應補';
     out.push({
       kind: 'due',
-      eyebrow: none ? '需要付款' : '需要補款',
       title: `${lead} ${formatTwd(progress.left)}`,
       text: [progress.rejected, progress.reported].filter(Boolean).join('；'),
       tone: 'warn',
@@ -302,7 +324,6 @@ function allAlerts(order: Order): OrderAlert[] {
   if (diff < 0n) {
     out.push({
       kind: 'refund',
-      eyebrow: '溢付',
       title: `主辦人應退你 ${formatTwd(-diff)}`,
       text: '主辦人會和你聯絡退款的方式。',
       tone: 'info',
@@ -311,7 +332,6 @@ function allAlerts(order: Order): OrderAlert[] {
   if (order.paymentTimingChanged) {
     out.push({
       kind: 'timing',
-      eyebrow: '收款時機改了',
       title:
         order.paymentTiming === PaymentTiming.AT_DELIVERY ? '改成出貨時才收款' : '改成訂時先收款',
       text:

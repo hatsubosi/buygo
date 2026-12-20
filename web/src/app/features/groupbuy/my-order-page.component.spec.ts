@@ -182,7 +182,16 @@ afterEach(() => {
 describe('MyOrderPageComponent', () => {
   it('shows the items, the amounts and the payment records as the server sent them', async () => {
     const t = await setup(MyOrderPageComponent);
-    expect(t.el.textContent).toContain('商品 · 2 件');
+    const goods = t.el.querySelector('ui-sheet');
+    expect(goods?.querySelector('h2')?.textContent).toBe('貨到哪了');
+    expect(goods?.querySelector('header .note')?.textContent).toBe('2 件');
+    // The route says where the two pieces are.
+    expect(
+      [...(goods?.querySelectorAll('ui-route li') ?? [])].map((li) =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    ).toEqual(['下單完成 2 件', '海外抵達', '海外發送', '國內抵達', '發送完成']);
+    expect(t.el.querySelector('[data-alert="due"] a')?.textContent?.trim()).toBe('回報付款');
     expect(t.el.textContent).toContain('NT$300 × 2');
     expect(t.el.querySelector('[data-alert="due"]')?.textContent).toContain('應付 NT$600');
     expect(t.el.querySelector('[data-testid="difference"]')?.textContent).toContain('NT$600');
@@ -221,9 +230,18 @@ describe('MyOrderPageComponent', () => {
         ],
       }),
     });
-    expect(t.el.querySelector('[data-alert="pickup"]')?.textContent).toContain(
-      '你有 2 件商品已到國內',
-    );
+    const prompt = must(t.el.querySelector('[data-alert="pickup"]'));
+    expect(prompt.textContent).toContain('你有 2 件商品已到國內');
+    // The member's turn: the amber band, with the one button beside the words.
+    expect(prompt.classList.contains('tone-warn')).toBe(true);
+    expect(prompt.querySelector('button')?.textContent?.trim()).toBe('選取貨方式');
+    expect([...t.el.querySelectorAll('ui-route li')].map((li) => !!li.querySelector('b'))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
   });
 
   it('is read only once the group buy is archived, except for payments (GB-06)', async () => {
@@ -410,6 +428,9 @@ describe('a payment that waits for the organizer', () => {
     expect(t.el.textContent).toContain('已回報 NT$600，等主辦人確認');
     expect(t.el.textContent).toContain('現在不用再付款');
     expect(must(t.el.querySelector<HTMLInputElement>('[data-field="amount"]')).value).toBe('');
+    // Nothing is asked for: the band is the blue one, and the page is named for another report.
+    expect(t.el.querySelector('ui-alert')?.classList.contains('tone-info')).toBe(true);
+    expect(t.el.querySelector('h1')?.textContent?.trim()).toBe('再回報一筆');
   });
 });
 
@@ -421,6 +442,13 @@ describe('PayPageComponent', () => {
     expect(value('accountLast5')).toBe('40217');
     expect(value('amount')).toBe('600');
     expect(t.el.textContent).toContain('目前應補 NT$600');
+    expect(t.el.querySelector('ui-alert')?.classList.contains('tone-warn')).toBe(true);
+    // The page is named for what is done on it; the group buy it is for is under the name.
+    expect(t.el.querySelector('h1')?.textContent?.trim()).toBe('回報付款');
+    expect(t.el.querySelector('ui-page-header')?.textContent).toContain(
+      t.el.querySelector('.of')?.textContent ?? 'none',
+    );
+    expect(t.el.querySelector('.of')?.textContent?.trim()).not.toBe('');
     must(t.button('送出，等待確認')).click();
     await t.settle();
     expect(t.groupBuys.addMyPayment).toHaveBeenCalledWith(
@@ -448,6 +476,7 @@ describe('PayPageComponent', () => {
   it('changes a pending record, and refuses one that is not pending', async () => {
     const t = await setup(PayPageComponent, { query: { edit: 'p1' } });
     expect(must(t.el.querySelector<HTMLInputElement>('[data-field="amount"]')).value).toBe('500');
+    expect(t.el.querySelector('h1')?.textContent?.trim()).toBe('修改付款紀錄');
     must(t.button('儲存修改')).click();
     await t.settle();
     expect(t.groupBuys.updateMyPayment).toHaveBeenCalledWith(
