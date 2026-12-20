@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { seriousViolations } from '../a11y';
+import { expect, test } from '@playwright/test';
+import { pageChecks } from './page-checks';
 import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
 
 // Every page a member sees, in both colour sets, on a phone and on a computer.
@@ -7,11 +7,7 @@ import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
 // nothing afterwards, so the four runs see the same data. In the seed
 // organizer1's 日本零食團購 is open, user2 has an order in it, and user5 has none.
 //
-// On each page: the colour set follows the device, the page has its heading
-// (so it is not a not-found card, an error or a page still loading), nothing
-// scrolls sideways, a bar fixed to the bottom does not cover the end of the
-// page, and axe finds nothing serious. A full-page picture of each goes to
-// the test's output folder.
+// What is checked on each page is in page-checks.ts.
 
 let groupBuy = '';
 
@@ -24,34 +20,6 @@ test.beforeAll(async ({ browser, baseURL }) => {
   groupBuy = await openGroupBuyId(page.request, origin);
   await context.close();
 });
-
-/** How far the end of the page's content reaches under a bar fixed to the bottom, in px. */
-function coveredAtTheEnd(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    const fixed = (el: Element) => getComputedStyle(el).position === 'fixed';
-    const underFixed = (el: Element) => {
-      for (let e: Element | null = el; e; e = e.parentElement) if (fixed(e)) return true;
-      return false;
-    };
-    const bars = Array.from(document.querySelectorAll('body *')).filter((el) => {
-      const r = el.getBoundingClientRect();
-      return fixed(el) && r.height > 0 && r.height < innerHeight / 2 && r.bottom >= innerHeight - 1;
-    });
-    if (bars.length === 0) return 0;
-    const top = Math.min(...bars.map((el) => el.getBoundingClientRect().top));
-    const texts = Array.from(document.querySelectorAll('main *')).filter(
-      (el) =>
-        !underFixed(el) &&
-        el.getClientRects().length > 0 &&
-        Array.from(el.childNodes).some(
-          (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
-        ),
-    );
-    const end = Math.max(0, ...texts.map((el) => el.getBoundingClientRect().bottom));
-    return Math.max(0, Math.round(end - top));
-  });
-}
 
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, height] of [
@@ -69,25 +37,7 @@ for (const theme of ['light', 'dark'] as const) {
       });
       const page = await context.newPage();
 
-      const check = async (name: string, heading?: string | RegExp) => {
-        const h1 = page.getByRole('heading', { level: 1 });
-        await expect(h1, name).toBeVisible();
-        if (heading) await expect(h1, name).toHaveText(heading);
-        await expect(page.locator('ui-skeleton'), name).toHaveCount(0);
-        await expect(page.locator('ui-not-found, ui-load-error'), name).toHaveCount(0);
-        await expect(page.locator('html'), name).toHaveAttribute('data-theme', theme);
-        await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
-        const sideways = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(sideways, `${name}: sideways scroll`).toBe(0);
-        expect(await seriousViolations(page), name).toEqual([]);
-        expect(await coveredAtTheEnd(page), `${name}: covered by the bottom bar`).toBe(0);
-      };
-      const open = async (path: string, name: string, heading?: string | RegExp) => {
-        await page.goto(path);
-        await check(name, heading);
-      };
+      const { check, open } = pageChecks(page, testInfo, theme);
 
       // A visitor.
       await open('/', 'visitor-home');
