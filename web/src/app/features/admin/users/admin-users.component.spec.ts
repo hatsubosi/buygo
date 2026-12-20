@@ -81,12 +81,12 @@ describe('AdminUsersComponent', () => {
       person('u1', '小明'),
       person('u2', '路人甲', { suspendedAt: timestampFromDate(new Date()) }),
     ]);
-    const rows = el.querySelectorAll('tbody tr');
+    const rows = el.querySelectorAll('[data-testid^="user-"]');
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('正常');
     expect(rows[1].textContent).toContain('已停權');
     expect(rows[1].textContent).toContain('解除停權');
-    expect(el.textContent).toContain('顯示 2 位，共 2 位');
+    expect(el.textContent).toContain('顯示 2 位，共 2 位。');
   });
 
   it('shows the empty and error states, with different words for a filter', async () => {
@@ -100,19 +100,19 @@ describe('AdminUsersComponent', () => {
 
   it('loads more with the next offset', async () => {
     const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
-    expect(el.textContent).toContain('顯示 2 位，共 3 位');
+    expect(el.textContent).toContain('顯示 2 位，共 3 位。');
     service.list.mockResolvedValueOnce({ users: [person('u3', 'C')], total: 3 });
     button(el, '載入更多')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 2 }));
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(el.querySelectorAll('[data-testid^="user-"]')).toHaveLength(3);
     expect(button(el, '載入更多')).toBeUndefined();
   });
 
   it('disables the role and suspend controls on your own row', async () => {
     const { el } = await setup([person('me', '我自己'), person('u2', '小明')]);
-    const rows = el.querySelectorAll('tbody tr');
+    const rows = el.querySelectorAll('[data-testid^="user-"]');
     expect(rows[0].querySelector<HTMLSelectElement>('select')!.disabled).toBe(true);
     expect(rows[0].querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
     expect(rows[1].querySelector<HTMLButtonElement>('button')!.disabled).toBe(false);
@@ -124,7 +124,7 @@ describe('AdminUsersComponent', () => {
     service.setSuspended.mockResolvedValue(
       person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) }),
     );
-    el.querySelector<HTMLButtonElement>('tbody tr button')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid^="user-"] button')!.click();
     await fixture.whenStable();
     expect(service.setSuspended).not.toHaveBeenCalled();
     expect(dialog()?.textContent).toContain('停權「小明」？');
@@ -133,23 +133,23 @@ describe('AdminUsersComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(service.setSuspended).toHaveBeenCalledWith('u2', true);
-    expect(el.querySelector('tbody tr')!.textContent).toContain('已停權');
+    expect(el.querySelector('[data-testid^="user-"]')!.textContent).toContain('已停權');
   });
 
   it('says you cannot change yourself when the backend refuses', async () => {
     const { el, fixture, service } = await setup([person('u2', '小明')]);
     service.setSuspended.mockRejectedValue(new ConnectError('self', Code.FailedPrecondition));
-    el.querySelector<HTMLButtonElement>('tbody tr button')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid^="user-"] button')!.click();
     await fixture.whenStable();
     button(dialog()!, '停權')!.click();
     await fixture.whenStable();
     expect(dialog()?.textContent).toContain('不能變更自己');
-    expect(el.querySelector('tbody tr')!.textContent).toContain('正常');
+    expect(el.querySelector('[data-testid^="user-"]')!.textContent).toContain('正常');
   });
 
   it('puts the old role back when the role change is cancelled', async () => {
     const { el, fixture, service } = await setup([person('u2', '小明')]);
-    const select = el.querySelector<HTMLSelectElement>('tbody tr select')!;
+    const select = el.querySelector<HTMLSelectElement>('[data-testid^="user-"] select')!;
     select.value = String(UserRole.ORGANIZER);
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
@@ -176,43 +176,42 @@ const typeSearch = async (el: HTMLElement, value: string) => {
   input.dispatchEvent(new Event('input'));
   await new Promise((r) => setTimeout(r, 400));
 };
+const pressChip = (el: HTMLElement, label: string) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('ui-filters button'))
+    .find((b) => b.textContent?.trim() === label)!
+    .click();
 const choose = (select: HTMLSelectElement, value: string | number) => {
   select.value = String(value);
   select.dispatchEvent(new Event('change'));
 };
 
-describe('AdminUsersComponent on a phone: a row opens the sheet', () => {
-  const sheet = () => document.querySelector('app-user-sheet')!;
-  const openSheet = async (t: Awaited<ReturnType<typeof setup>>, name: string) => {
-    t.el.querySelector<HTMLButtonElement>(`button[aria-label="管理${name}"]`)!.click();
-    await settle(t.fixture);
-  };
-
-  it('says what the row leaves out', async () => {
-    const t = await setup([person('u2', '小明', { email: 'ming@example.com', managedCount: 2 })]);
-    await openSheet(t, '小明');
-    expect(sheet().textContent).toContain('小明');
-    expect(sheet().textContent).toContain('ming@example.com');
-    expect(sheet().textContent).toContain('管理 2');
-    expect(sheet().textContent).toContain('正常');
-    // Nothing picked yet.
-    expect(button(sheet(), '變更角色')!.disabled).toBe(true);
+describe('AdminUsersComponent row controls (the phone sheet moved here)', () => {
+  it('shows email, login and join date under the name, and 經營中', async () => {
+    const t = await setup([
+      person('u2', '小明', {
+        email: 'ming@example.com',
+        managedCount: 2,
+        linkedProviders: [LoginProvider.DISCORD],
+        createdAt: timestampFromDate(new Date('2026-08-31T17:30:00Z')),
+      }),
+    ]);
+    const text = rowOf(t.el, '小明').textContent!;
+    expect(text).toContain('小明');
+    expect(text).toContain('ming@example.com，Discord，2026/09/01 加入');
+    expect(text).toContain('管理 2 個團購或活動');
+    expect(text).toContain('正常');
   });
 
   it('changes the role after the confirm dialog', async () => {
     const t = await setup([person('u2', '小明')]);
     t.service.updateRole.mockResolvedValue(person('u2', '小明', { role: UserRole.ORGANIZER }));
-    await openSheet(t, '小明');
-    choose(sheet().querySelector('select')!, UserRole.ORGANIZER);
+    choose(select(t.el, '小明的角色'), UserRole.ORGANIZER);
     await settle(t.fixture);
-    button(sheet(), '變更角色')!.click();
-    await settle(t.fixture);
-    expect(document.querySelector('app-user-sheet')).toBeNull();
     expect(t.service.updateRole).not.toHaveBeenCalled();
     button(dialog()!, '改為主辦人')!.click();
     await settle(t.fixture);
     expect(t.service.updateRole).toHaveBeenCalledWith('u2', UserRole.ORGANIZER);
-    expect(rowOf(t.el, '小明').querySelector('.role-name')?.textContent).toBe('主辦人');
+    expect(select(t.el, '小明的角色').value).toBe(String(UserRole.ORGANIZER));
   });
 
   it('suspends after the confirm dialog', async () => {
@@ -220,8 +219,7 @@ describe('AdminUsersComponent on a phone: a row opens the sheet', () => {
     t.service.setSuspended.mockResolvedValue(
       person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) }),
     );
-    await openSheet(t, '小明');
-    button(sheet(), '停權')!.click();
+    t.el.querySelector<HTMLButtonElement>('button[aria-label="停權：小明"]')!.click();
     await settle(t.fixture);
     expect(t.service.setSuspended).not.toHaveBeenCalled();
     button(dialog()!, '停權')!.click();
@@ -231,27 +229,29 @@ describe('AdminUsersComponent on a phone: a row opens the sheet', () => {
 
   it('lets nobody change themselves, and says so', async () => {
     const t = await setup([person('me', '我自己')]);
-    await openSheet(t, '我自己');
-    expect(sheet().querySelector('select')!.disabled).toBe(true);
-    expect(button(sheet(), '停權')!.disabled).toBe(true);
-    expect(sheet().textContent).toContain('不能變更自己的角色或停權狀態');
+    expect(select(t.el, '我自己的角色').disabled).toBe(true);
+    expect(
+      t.el.querySelector<HTMLButtonElement>('button[aria-label="停權：我自己"]')!.disabled,
+    ).toBe(true);
+    expect(t.el.textContent).toContain('不能變更自己的角色或停權狀態');
   });
 });
 
-describe('AdminUsersComponent table', () => {
-  it('has the seven columns', async () => {
+describe('AdminUsersComponent list', () => {
+  it('has the columns of the header', async () => {
     const { el } = await setup([person('u1', '小明')]);
-    const heads = Array.from(el.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
-    expect(heads).toEqual(['使用者', '登入方式', '加入日期', '經營中', '角色', '狀態', '動作']);
+    const heads = Array.from(el.querySelectorAll('.head span')).map((h) => h.textContent?.trim());
+    expect(heads).toEqual(['使用者', '經營中', '角色', '']);
+    expect(el.querySelector('table')).toBeNull();
   });
 
-  it('shows the email under the name, and no line when there is none', async () => {
+  it('shows the email on the quiet line, and no email when there is none', async () => {
     const { el } = await setup([
       person('u1', '小明', { email: 'ming@example.com' }),
       person('u2', '阿華'),
     ]);
-    expect(rowOf(el, '小明').querySelector('.email')?.textContent?.trim()).toBe('ming@example.com');
-    expect(rowOf(el, '阿華').querySelector('.email')).toBeNull();
+    expect(rowOf(el, '小明').querySelector('.line')?.textContent?.trim()).toBe('ming@example.com');
+    expect(rowOf(el, '阿華').querySelector('.line')?.textContent?.trim()).toBe('');
   });
 
   it('lists providers in the order Discord, LINE, Google whatever the server sends', async () => {
@@ -266,9 +266,7 @@ describe('AdminUsersComponent table', () => {
     const { el } = await setup([
       person('u1', '小明', { linkedProviders: [LoginProvider.LINE, LoginProvider.DISCORD] }),
     ]);
-    expect(rowOf(el, '小明').querySelector('[data-label="登入方式"]')?.textContent?.trim()).toBe(
-      'Discord、LINE',
-    );
+    expect(rowOf(el, '小明').querySelector('.line')?.textContent?.trim()).toBe('Discord、LINE');
   });
 
   it('shows the join date as Taipei time', async () => {
@@ -277,23 +275,19 @@ describe('AdminUsersComponent table', () => {
       person('u1', '小明', { createdAt: timestampFromDate(new Date('2026-08-31T17:30:00Z')) }),
       person('u2', '阿華'),
     ]);
-    expect(rowOf(el, '小明').querySelector('[data-label="加入日期"]')?.textContent?.trim()).toBe(
-      '2026/09/01',
-    );
-    expect(rowOf(el, '阿華').querySelector('[data-label="加入日期"]')?.textContent?.trim()).toBe(
-      '—',
-    );
+    expect(rowOf(el, '小明').querySelector('.line')?.textContent?.trim()).toBe('2026/09/01 加入');
+    expect(rowOf(el, '阿華').querySelector('.line')?.textContent?.trim()).toBe('');
   });
 
   it('writes 經營中 for every combination of the three counts', () => {
     const a = (g: number, e: number, m: number) =>
       activityText(person('x', 'x', { groupBuysCreated: g, eventsCreated: e, managedCount: m }));
-    expect(a(3, 1, 0)).toBe('創建 團購 3 · 活動 1');
-    expect(a(3, 1, 2)).toBe('創建 團購 3 · 活動 1 · 管理 2');
-    expect(a(0, 1, 0)).toBe('創建 團購 0 · 活動 1');
-    expect(a(2, 0, 4)).toBe('創建 團購 2 · 活動 0 · 管理 4');
-    expect(a(0, 0, 2)).toBe('管理 2');
-    expect(a(0, 0, 0)).toBe('—');
+    expect(a(3, 1, 0)).toBe('創建 3 個團購、1 個活動');
+    expect(a(3, 1, 2)).toBe('創建 3 個團購、1 個活動，管理 2 個團購或活動');
+    expect(a(0, 1, 0)).toBe('創建 1 個活動');
+    expect(a(2, 0, 4)).toBe('創建 2 個團購，管理 4 個團購或活動');
+    expect(a(0, 0, 2)).toBe('管理 2 個團購或活動');
+    expect(a(0, 0, 0)).toBe('沒有經營中的');
   });
 
   it('tones the state and keeps the labels 正常 and 已停權', async () => {
@@ -309,67 +303,80 @@ describe('AdminUsersComponent table', () => {
 describe('AdminUsersComponent filters', () => {
   const lastCall = (service: { list: { mock: { calls: unknown[][] } } }) =>
     service.list.mock.calls.at(-1)![0];
+  const chip = (el: HTMLElement, label: string) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('ui-filters button')).find(
+      (b) => b.textContent?.trim() === label,
+    )!;
+  const press = (el: HTMLElement, label: string) => chip(el, label).click();
 
-  it('has the placeholder, accessible names and options', async () => {
+  it('has the placeholder, accessible name and the five filters', async () => {
     const { el } = await setup([person('u1', '小明')]);
     expect(el.querySelector('input[type="search"]')!.getAttribute('placeholder')).toBe(
       '搜尋顯示名稱或 Email',
     );
-    const role = select(el, '依角色篩選');
-    expect(Array.from(role.options).map((o) => o.textContent?.trim())).toEqual([
-      '所有角色',
-      '使用者',
-      '主辦人',
-      '系統管理員',
-    ]);
-    const status = select(el, '依狀態篩選');
-    expect(Array.from(status.options).map((o) => o.textContent?.trim())).toEqual([
-      '所有狀態',
-      '已停權',
-    ]);
+    expect(el.textContent).toContain('搜尋使用者');
+    const labels = Array.from(el.querySelectorAll('ui-filters button')).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(labels).toEqual(['全部', '使用者', '主辦人', '系統管理員', '已停權']);
+    expect(chip(el, '全部').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('asks for every state first, then suspended only, and keeps it for 載入更多', async () => {
     const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
     expect(lastCall(service)).toMatchObject({ suspendedOnly: false, offset: 0 });
-    choose(select(el, '依狀態篩選'), 'suspended');
-    await settle(fixture);
-    expect(lastCall(service)).toMatchObject({ suspendedOnly: true, offset: 0 });
-    service.list.mockResolvedValueOnce({ users: [person('u3', 'C')], total: 3 });
-    button(el, '載入更多')!.click();
-    await settle(fixture);
-    expect(lastCall(service)).toMatchObject({ suspendedOnly: true, offset: 2 });
-  });
-
-  it('combines search, role and status, and 載入更多 sends all three', async () => {
-    const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
-    await typeSearch(el, ' 小 ');
-    choose(select(el, '依角色篩選'), UserRole.ORGANIZER);
-    await settle(fixture);
-    choose(select(el, '依狀態篩選'), 'suspended');
+    press(el, '已停權');
     await settle(fixture);
     expect(lastCall(service)).toMatchObject({
-      query: '小',
-      role: UserRole.ORGANIZER,
+      role: UserRole.UNSPECIFIED,
       suspendedOnly: true,
       offset: 0,
     });
     service.list.mockResolvedValueOnce({ users: [person('u3', 'C')], total: 3 });
     button(el, '載入更多')!.click();
     await settle(fixture);
+    expect(lastCall(service)).toMatchObject({ suspendedOnly: true, offset: 2 });
+  });
+
+  it('asks for one role with suspendedOnly false, and 載入更多 sends search and role', async () => {
+    const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')], 3);
+    await typeSearch(el, ' 小 ');
+    press(el, '主辦人');
+    await settle(fixture);
     expect(lastCall(service)).toMatchObject({
       query: '小',
       role: UserRole.ORGANIZER,
-      suspendedOnly: true,
+      suspendedOnly: false,
+      offset: 0,
+    });
+    expect(chip(el, '主辦人').getAttribute('aria-pressed')).toBe('true');
+    service.list.mockResolvedValueOnce({ users: [person('u3', 'C')], total: 3 });
+    button(el, '載入更多')!.click();
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({
+      query: '小',
+      role: UserRole.ORGANIZER,
+      suspendedOnly: false,
       offset: 2,
     });
   });
 
-  it('clears all three filters with 清除篩選', async () => {
+  it('a role and 已停權 replace each other', async () => {
     const { el, fixture, service } = await setup([person('u1', 'A')]);
-    await typeSearch(el, 'zzz');
-    choose(select(el, '依角色篩選'), UserRole.SYSADMIN);
-    choose(select(el, '依狀態篩選'), 'suspended');
+    press(el, '系統管理員');
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({ role: UserRole.SYSADMIN, suspendedOnly: false });
+    press(el, '已停權');
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({ role: UserRole.UNSPECIFIED, suspendedOnly: true });
+    press(el, '全部');
+    await settle(fixture);
+    expect(lastCall(service)).toMatchObject({ role: UserRole.UNSPECIFIED, suspendedOnly: false });
+  });
+
+  it('clears the filter and the search with 清除篩選', async () => {
+    const { el, fixture, service } = await setup([person('u1', 'A')]);
+    press(el, '系統管理員');
     await settle(fixture);
     service.list.mockResolvedValue({ users: [], total: 0 });
     await typeSearch(el, 'zzz');
@@ -384,8 +391,7 @@ describe('AdminUsersComponent filters', () => {
       suspendedOnly: false,
     });
     expect(el.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
-    expect(select(el, '依角色篩選').value).toBe('0');
-    expect(select(el, '依狀態篩選').value).toBe('');
+    expect(chip(el, '全部').getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -406,7 +412,7 @@ describe('AdminUsersComponent after a change', () => {
   it('reloads when a restored user no longer matches 已停權', async () => {
     const suspended = person('u2', '小明', { suspendedAt: timestampFromDate(new Date()) });
     const { el, fixture, service } = await setup([suspended], 1);
-    choose(select(el, '依狀態篩選'), 'suspended');
+    pressChip(el, '已停權');
     await settle(fixture);
     service.setSuspended.mockResolvedValue(person('u2', '小明'));
     service.list.mockResolvedValue({ users: [], total: 0 });
@@ -424,7 +430,7 @@ describe('AdminUsersComponent after a change', () => {
 
   it('reloads when a changed role no longer matches the role filter, and the count follows', async () => {
     const { el, fixture, service } = await setup([person('u2', '小明'), person('u3', '阿華')], 2);
-    choose(select(el, '依角色篩選'), UserRole.USER);
+    pressChip(el, '使用者');
     await settle(fixture);
     service.updateRole.mockResolvedValue(person('u2', '小明', { role: UserRole.ORGANIZER }));
     service.list.mockResolvedValue({ users: [person('u3', '阿華')], total: 1 });
@@ -435,13 +441,13 @@ describe('AdminUsersComponent after a change', () => {
     expect(service.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ role: UserRole.USER, offset: 0 }),
     );
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(el.textContent).toContain('顯示 1 位，共 1 位');
+    expect(el.querySelectorAll('[data-testid^="user-"]')).toHaveLength(1);
+    expect(el.textContent).toContain('顯示 1 位，共 1 位。');
   });
 
   it('does not reload when the changed row still matches the filter', async () => {
     const { el, fixture, service } = await setup([person('u2', '小明')]);
-    choose(select(el, '依角色篩選'), UserRole.USER);
+    pressChip(el, '使用者');
     await settle(fixture);
     const before = service.list.mock.calls.length;
     service.setSuspended.mockResolvedValue(
@@ -459,7 +465,7 @@ describe('AdminUsersComponent after a change', () => {
       person(`u${i}`, n, { suspendedAt: timestampFromDate(new Date()) }),
     );
     const { el, fixture, service } = await setup(all.slice(0, 2), 4);
-    choose(select(el, '依狀態篩選'), 'suspended');
+    pressChip(el, '已停權');
     await settle(fixture);
     // B is restored; the server now has A, C, D suspended.
     service.setSuspended.mockResolvedValue(person('u1', 'B'));
@@ -472,14 +478,18 @@ describe('AdminUsersComponent after a change', () => {
     button(dialog()!, '解除停權')!.click();
     await settle(fixture);
     expect(
-      Array.from(el.querySelectorAll('tbody tr')).map((r) => r.getAttribute('data-testid')),
+      Array.from(el.querySelectorAll('[data-testid^="user-"]')).map((r) =>
+        r.getAttribute('data-testid'),
+      ),
     ).toEqual(['user-A', 'user-C']);
-    expect(el.textContent).toContain('顯示 2 位，共 3 位');
+    expect(el.textContent).toContain('顯示 2 位，共 3 位。');
     button(el, '載入更多')!.click();
     await settle(fixture);
     expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 2 }));
     expect(
-      Array.from(el.querySelectorAll('tbody tr')).map((r) => r.getAttribute('data-testid')),
+      Array.from(el.querySelectorAll('[data-testid^="user-"]')).map((r) =>
+        r.getAttribute('data-testid'),
+      ),
     ).toEqual(['user-A', 'user-C', 'user-D']);
   });
 
@@ -488,7 +498,7 @@ describe('AdminUsersComponent after a change', () => {
     service.list.mockResolvedValueOnce({ users: [person('u2', 'B'), person('u3', 'C')], total: 3 });
     button(el, '載入更多')!.click();
     await settle(fixture);
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(el.querySelectorAll('[data-testid^="user-"]')).toHaveLength(3);
   });
 });
 

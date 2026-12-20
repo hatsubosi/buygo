@@ -2,241 +2,116 @@
   display: block;
 }
 
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.search {
-  flex: 1 1 280px;
-}
-
-.search input {
-  flex: 1;
-  width: auto;
-}
-
-.filter {
-  flex: 1 1 140px;
-}
-
-.card {
+.list {
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
+.head {
+  display: none;
 }
-
-.table th,
-.table td {
-  padding: 8px 12px;
-  text-align: left;
-  vertical-align: middle;
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-
-.table thead th {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.table tbody tr {
+.rows > li + li {
   border-top: 1px solid var(--line);
 }
 
+/* A phone: each user is a block, name and state, the quiet line, what they run,
+   then the role and the action. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  line-height: 1.4;
+}
 .who {
-  font-weight: 400;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
 }
-
 .name {
-  display: block;
-  font-weight: 700;
   overflow-wrap: anywhere;
 }
-
-.email {
-  display: block;
+.line {
+  flex: 1 0 100%;
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
-
-.muted {
+.runs {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.runs.none {
   color: var(--text-muted);
 }
-
 .role {
-  height: 44px;
+  grid-column: 1;
+  max-width: 200px;
 }
-
-.table .actions {
+.stop {
+  grid-column: 2;
+  justify-self: end;
   text-align: right;
 }
-
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--line);
+.self {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .count {
+  margin: 8px 0 0;
   color: var(--text-muted);
   font-size: 13px;
+  text-align: center;
 }
-
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
 .error {
-  margin: 0;
-  padding: 0 14px 12px;
+  margin: 8px 0 0;
   color: var(--danger);
-  font-size: 13px;
+  font-size: 14px;
+  text-align: center;
 }
 
 @media (min-width: 768px) {
-  .filter {
-    flex: 0 0 160px;
+  .head,
+  .row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 190px 150px;
+    gap: 16px;
+    padding-inline: 20px;
   }
-
-  .card {
-    overflow-x: auto;
-    border: 1px solid var(--line);
-  }
-
-  .table th:first-child,
-  .table td:first-child {
-    padding-left: 16px;
-  }
-
-  .table th:last-child,
-  .table td:last-child {
-    padding-right: 16px;
-  }
-
-  .table thead th,
-  .table .muted,
-  .actions {
-    white-space: nowrap;
-  }
-
-  .table .role {
-    width: auto;
-  }
-}
-
-.opener,
-.role-name {
-  display: none;
-}
-
-/* Phone: one short row per user; pressing it opens the sheet (user-sheet.ts). */
-@media (max-width: 767px) {
-  .card {
-    border: 1px solid var(--line);
-    overflow: hidden;
-  }
-
-  .table,
-  .table tbody {
-    display: block;
-  }
-
-  .table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .table tbody tr {
-    position: relative;
+  .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 24px;
-    align-items: center;
-    gap: 0 10px;
-    min-height: 60px;
-    padding: 8px 12px;
-  }
-
-  .table tbody tr:first-child {
-    border-top: 0;
-  }
-
-  .table tbody th,
-  .table tbody td {
-    padding: 0;
-  }
-
-  .table .wide {
-    display: none;
-  }
-
-  .who {
-    grid-area: 1 / 1 / 2 / 2;
-  }
-
-  .role-cell {
-    grid-area: 2 / 1 / 3 / 2;
-  }
-
-  .role-name {
-    display: block;
+    padding-block: 8px;
+    border-bottom: 1.5px solid var(--edge);
     color: var(--text-muted);
     font-size: 13px;
   }
-
-  .state {
-    grid-area: 1 / 2 / 3 / 3;
+  .who,
+  .runs,
+  .role,
+  .stop {
+    grid-column: auto;
   }
-
-  .actions {
-    grid-area: 1 / 3 / 3 / 4;
+  .lbl {
+    display: none;
   }
-
-  .opener {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
+}
+@media (max-width: 767px) {
+  .lbl {
     color: var(--text-muted);
-    cursor: pointer;
-  }
-
-  /* The whole row presses it. */
-  .opener::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-
-  .opener:focus-visible {
-    outline: none;
-  }
-
-  .opener:focus-visible::after {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
   }
 }

@@ -21,13 +21,14 @@ import { AdminHeaderComponent } from '../admin-header.component';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
-import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
+import { UiInput } from '../../../shared/ui/field/field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
-import { UserSheetComponent, type UserSheetData, type UserSheetResult } from './user-sheet';
+import { UiPage } from '../../../shared/ui/page/page';
 import { formatDate } from '../../../shared/utils/local-time';
 
 export const PAGE_SIZE = 20;
@@ -49,15 +50,22 @@ export function providersText(linked: readonly LoginProvider[]): string {
   return linkedProviderLabels(linked).join('、') || '—';
 }
 
-/** 經營中 column: what the user created, and how many they only manage. */
+const NO_ACTIVITY = '沒有經營中的';
+
+/** 經營中 cell: what the user created, and how many more they manage. */
 export function activityText(user: AdminUser): string {
+  const made: string[] = [];
+  if (user.groupBuysCreated > 0) made.push(`${user.groupBuysCreated} 個團購`);
+  if (user.eventsCreated > 0) made.push(`${user.eventsCreated} 個活動`);
   const parts: string[] = [];
-  if (user.groupBuysCreated > 0 || user.eventsCreated > 0) {
-    parts.push(`創建 團購 ${user.groupBuysCreated} · 活動 ${user.eventsCreated}`);
-  }
-  if (user.managedCount > 0) parts.push(`管理 ${user.managedCount}`);
-  return parts.join(' · ') || '—';
+  if (made.length > 0) parts.push(`創建 ${made.join('、')}`);
+  // managedCount counts group buys and events together.
+  if (user.managedCount > 0) parts.push(`管理 ${user.managedCount} 個團購或活動`);
+  return parts.join('，') || NO_ACTIVITY;
 }
+
+/** The pressed filter of the list: a role, 已停權, or everything. */
+export type UserFilter = 'all' | 'suspended' | UserRole;
 
 /** The sentence for a failed role change or suspension (shown inside the confirm dialog). */
 export function changeErrorText(err: unknown): string {
@@ -69,8 +77,9 @@ export function changeErrorText(err: unknown): string {
 }
 
 /**
- * /admin/users: a table (on phones one short row per
- * user, which opens a bottom sheet with the rest and the two changes) with search, a role filter and a 已停權 filter, change a role, suspend or restore.
+ * /admin/users: a list (one block per user on phones, columns under a header
+ * from 768px) with search, five filters (every user, one role, or 已停權),
+ * change a role, suspend or restore, all in the row.
  * Both changes ask for confirmation; a failure shows in the dialog. The row
  * then shows what the server returned; if it no longer matches an active
  * filter the list is read again, so the rows and the count stay true.
@@ -81,7 +90,8 @@ export function changeErrorText(err: unknown): string {
   imports: [
     AdminHeaderComponent,
     UiButton,
-    UiField,
+    UiPage,
+    UiFilters,
     UiIcon,
     UiInput,
     UiSkeleton,
@@ -98,6 +108,11 @@ export class AdminUsersComponent implements OnInit {
   private readonly auth = inject(AuthService);
 
   protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly filterOptions: UiFilterOption<UserFilter>[] = [
+    { value: 'all', label: '全部' },
+    ...ROLE_OPTIONS,
+    { value: 'suspended', label: '已停權' },
+  ];
   protected readonly roleLabel = roleLabel;
   protected readonly rows = signal<AdminUser[]>([]);
   protected readonly total = signal(0);
@@ -112,6 +127,9 @@ export class AdminUsersComponent implements OnInit {
   protected readonly refreshing = signal(false);
   protected readonly filtered = computed(
     () => this.query() !== '' || this.roleFilter() !== UserRole.UNSPECIFIED || this.suspendedOnly(),
+  );
+  protected readonly filter = computed<UserFilter>(() =>
+    this.suspendedOnly() ? 'suspended' : this.roleFilter() || 'all',
   );
   protected readonly selfId = computed(() => this.auth.user()?.id ?? '');
   protected readonly hasMore = computed(() => this.rows().length < this.total());
@@ -190,13 +208,10 @@ export class AdminUsersComponent implements OnInit {
     this.searchTimer = setTimeout(() => void this.load(), SEARCH_DELAY_MS);
   }
 
-  protected onRoleFilter(value: string): void {
-    this.roleFilter.set(Number(value) as UserRole);
-    void this.load();
-  }
-
-  protected onStatusFilter(value: string): void {
+  /** A role, or 已停權, replaces the one before: the list call takes the same arguments as ever. */
+  protected pick(value: UserFilter): void {
     this.suspendedOnly.set(value === 'suspended');
+    this.roleFilter.set(typeof value === 'number' ? value : UserRole.UNSPECIFIED);
     void this.load();
   }
 
@@ -216,39 +231,19 @@ export class AdminUsersComponent implements OnInit {
     return !!user.suspendedAt;
   }
 
-  protected providers(user: AdminUser): string {
-    return providersText(user.linkedProviders);
-  }
-
-  protected joined(user: AdminUser): string {
-    return user.createdAt ? formatDate(timestampDate(user.createdAt)) : '—';
+  /** The quiet line under the name: Email, login methods, join date. */
+  protected account(user: AdminUser): string {
+    const providers = providersText(user.linkedProviders);
+    const joined = user.createdAt ? formatDate(timestampDate(user.createdAt)) : '';
+    return [user.email, providers === '—' ? '' : providers, joined && `${joined} 加入`]
+      .filter(Boolean)
+      .join('，');
   }
 
   protected readonly activity = activityText;
 
-  /** Phones: everything about one user, and the two changes. Each then asks as on the table. */
-  protected openSheet(user: AdminUser): void {
-    const data: UserSheetData = {
-      name: user.displayName,
-      email: user.email,
-      facts: [
-        { label: '登入方式', value: this.providers(user) },
-        { label: '加入日期', value: this.joined(user) },
-        { label: '經營中', value: this.activity(user) },
-      ],
-      role: user.role,
-      roles: ROLE_OPTIONS,
-      suspended: this.suspended(user),
-      self: this.isSelf(user),
-    };
-    const ref = this.dialogs.open<UserSheetComponent, UserSheetData, UserSheetResult>(
-      UserSheetComponent,
-      { data, sheetOnPhone: true },
-    );
-    ref.closed.subscribe((pick) => {
-      if (pick === 'suspend') this.toggleSuspended(user);
-      else if (pick) this.askRole(user, pick.role);
-    });
+  protected hasActivity(user: AdminUser): boolean {
+    return activityText(user) !== NO_ACTIVITY;
   }
 
   /** The select changed: ask first, and put the old value back unless it went through. */
