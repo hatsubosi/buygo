@@ -17,6 +17,19 @@ export interface ProductRow {
   ordered: string;
   soldOut: boolean;
   source: { text: string; href: string };
+  /** A product line's picture; '' when it has none, and on spec lines. */
+  image: string;
+  /**
+   * The limits in words, for the narrow list: 「不限量」, 「上限 20，每人限購 5」;
+   * '' on a product line whose specs carry them.
+   */
+  limits: string;
+}
+
+/** 「上限 20，每人限購 5」; no limit at all is 「不限量」. */
+function limitsText(spec: ProductSpec | undefined): string {
+  const max = spec?.maxQuantity === undefined ? '不限量' : `上限 ${spec.maxQuantity}`;
+  return spec?.perPersonLimit === undefined ? max : `${max}，每人限購 ${spec.perPersonLimit}`;
 }
 
 /** The site of a link (shown beside it, frontend.md「外部內容」). */
@@ -57,6 +70,7 @@ export function productRows(products: readonly Product[], currency: string): Pro
       price: formatPrice(currency, p.priceOriginal),
       priceFinal: formatTwd(p.priceFinal),
       source: source(p.sourceUrl, ''),
+      image: p.imageUrl,
     };
     if (named.length === 0) {
       const def = p.specs.find((s) => s.isDefault);
@@ -67,6 +81,7 @@ export function productRows(products: readonly Product[], currency: string): Pro
         name: p.name,
         max: limitText(def?.maxQuantity),
         limit: limitText(def?.perPersonLimit),
+        limits: limitsText(def),
         ...(def ? orderedText(def) : { ordered: '0', soldOut: false }),
       });
       continue;
@@ -86,6 +101,7 @@ export function productRows(products: readonly Product[], currency: string): Pro
       name: `${p.name}（${named.length} 種規格）`,
       max: '',
       limit: '',
+      limits: '',
       ordered: String(total),
       soldOut: false,
     });
@@ -100,8 +116,10 @@ export function productRows(products: readonly Product[], currency: string): Pro
         priceFinal: varied ? formatTwd(s.priceFinal) : '',
         max: limitText(s.maxQuantity),
         limit: limitText(s.perPersonLimit),
+        limits: limitsText(s),
         ...orderedText(s),
         source: source(s.sourceUrl, '同商品'),
+        image: '',
       });
     }
   }

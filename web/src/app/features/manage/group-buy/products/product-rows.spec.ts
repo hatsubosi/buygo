@@ -35,6 +35,8 @@ describe('product rows', () => {
         limit: '不限',
         ordered: '20',
         source: { text: 'ishiya.co.jp', href: 'https://www.ishiya.co.jp/x' },
+        limits: '上限 30',
+        image: '',
       }),
     ]);
   });
@@ -83,6 +85,10 @@ describe('product rows', () => {
       ['spec', '灰 M', '不限', '1', 'uniqlo.com'],
     ]);
     expect(rows.map((r) => r.specId)).toEqual([undefined, 'a', 'b', 'c']);
+    // In words, for the narrow list; the product line leaves them to its specs.
+    expect(rows[0].limits).toBe('');
+    expect(rows[2].limits).toBe('上限 2');
+    expect(rows[3].limits).toBe('不限量');
     expect(rows.map((r) => [r.price, r.priceFinal])).toEqual([
       ['¥1,290', 'NT$280'],
       ['', ''],

@@ -131,8 +131,12 @@ describe('ProductsPageComponent', () => {
     const t = await setup();
     // The frame's head shows the group buy the page read.
     expect(t.manager.showGroupBuy.mock.calls[0][0].id).toBe('g1');
-    expect(t.el.querySelector('h2')?.textContent).toContain('商品 2 項');
-    const names = Array.from(t.el.querySelectorAll('tbody th')).map((th) => th.textContent?.trim());
+    expect(t.el.querySelector('h2')?.textContent?.trim()).toBe('商品');
+    expect(t.el.querySelector('ui-page-header')?.textContent).toContain('2 項');
+    // The name of a line is the button that opens it (the letter on a missing picture is not read).
+    const names = Array.from(t.el.querySelectorAll('tbody th button')).map((b) =>
+      b.textContent?.trim(),
+    );
     expect(names).toEqual(['白色戀人', 'HEATTECH（2 種規格）', '黑 S', '黑 M']);
     expect(t.el.querySelectorAll('[data-testid="spec-row"]')).toHaveLength(2);
     expect(t.el.textContent).toContain('¥1,490');
@@ -140,6 +144,32 @@ describe('ProductsPageComponent', () => {
     expect(t.el.querySelector('a[href="/me/tokens"]')).not.toBeNull();
     const docs = must(t.el.querySelector<HTMLAnchorElement>('a[href="/docs/api/README.md"]'));
     expect(docs.textContent?.trim()).toBe('看 API 文件');
+  });
+
+  it('a click anywhere on a line opens the editor, once', async () => {
+    const t = await setup();
+    const row = must(t.el.querySelector<HTMLElement>('[data-testid="spec-row"]'));
+    must(row.querySelector<HTMLElement>('td')).click();
+    expect(t.opened).toHaveLength(1);
+    expect(t.data().product?.id).toBe('p2');
+    expect(t.data().focusSpecId).toBe('a');
+  });
+
+  it('below the table width lists each product as a block with its specs under it', async () => {
+    const t = await setup();
+    const list = must(t.el.querySelector<HTMLElement>('[data-testid="products-list"]'));
+    const lines = Array.from(list.querySelectorAll('button')).map((b) =>
+      b.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toContain('編輯：');
+    expect(lines[0]).toContain('白色戀人');
+    expect(lines[0]).toContain('已訂');
+    expect(lines[0]).toContain('¥1,490');
+    expect(lines[2]).toMatch(/^編輯：黑 S 已訂 \d+，/);
+    list.querySelectorAll('button')[3].click();
+    expect(t.data().product?.id).toBe('p2');
+    expect(t.data().focusSpecId).toBe('b');
   });
 
   it('shows the empty state', async () => {
@@ -162,7 +192,7 @@ describe('ProductsPageComponent', () => {
     t.groupBuys.getGroupBuy.mockResolvedValue({ groupBuy: groupBuy(), products: PRODUCTS });
     must(t.button('再試一次')).click();
     await t.settle();
-    expect(t.el.textContent).toContain('商品 2 項');
+    expect(t.el.querySelector('ui-page-header')?.textContent).toContain('2 項');
   });
 
   it('新增商品 opens the editor full screen on phones, then adds to this group buy', async () => {
@@ -228,6 +258,11 @@ describe('ProductsPageComponent', () => {
     expect(t.el.textContent).toContain('團購已封存，商品不能再修改。');
     expect(t.button('新增商品')).toBeUndefined();
     expect(t.el.querySelector('[aria-label^="編輯"]')).toBeNull();
+    // Nothing opens from a line either, in the table or in the narrow list.
+    expect(t.el.querySelector('tbody button, [data-testid="products-list"] button')).toBeNull();
+    must(t.el.querySelector<HTMLElement>('tbody td')).click();
+    expect(t.opened).toHaveLength(0);
+    expect(t.el.querySelector('a[href="/me/tokens"]')).toBeNull();
   });
 
   it('whole-order pricing explains the note and tells the editor', async () => {

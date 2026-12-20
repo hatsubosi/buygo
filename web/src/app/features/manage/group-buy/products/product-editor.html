@@ -33,46 +33,24 @@
         <ui-field label="商品名稱" [error]="err(c.name, '商品名稱')">
           <input uiInput formControlName="name" [maxlength]="limits.name" />
         </ui-field>
-        <div class="pair">
-          <ui-field
-            [label]="'原始價格（' + data.currency + '）'"
-            [error]="err(c.priceOriginal, '原始價格')"
-          >
-            <input uiInput inputmode="decimal" formControlName="priceOriginal" autocomplete="off" />
-          </ui-field>
-          <ui-field label="來源連結" optional [error]="err(c.sourceUrl, '來源連結')">
-            <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
-          </ui-field>
-        </div>
+        <ui-field
+          class="price"
+          [label]="'原始價格（' + data.currency + '）'"
+          [error]="err(c.priceOriginal, '原始價格')"
+        >
+          <input uiInput inputmode="decimal" formControlName="priceOriginal" autocomplete="off" />
+        </ui-field>
 
-        <div class="image">
-          @if (c.imageUrl.value) {
-            <img class="thumb" [src]="c.imageUrl.value" alt="商品圖" referrerpolicy="no-referrer" />
-          } @else {
-            <span class="thumb thumb--empty" aria-hidden="true" [style.background]="thumbBackground"
-              >商品圖</span
-            >
-          }
-          <button
-            uiButton="secondary"
-            type="button"
-            [submitting]="uploading() === 'product'"
-            (click)="productFile.click()"
-          >
-            {{ c.imageUrl.value ? '更換商品圖' : '上傳商品圖' }}
-          </button>
-          <input
-            #productFile
-            class="file"
-            type="file"
-            accept="image/*"
-            tabindex="-1"
-            aria-hidden="true"
-            (change)="upload(productFile)"
+        <div class="picture">
+          <span class="picture__name">商品圖</span>
+          <ui-image-pick
+            what="商品圖"
+            [itemId]="data.product?.id"
+            [url]="c.imageUrl.value"
+            [busy]="uploading() === 'product'"
+            (picked)="upload($event)"
+            (removed)="removeImage()"
           />
-          @if (c.imageUrl.value) {
-            <button uiButton="text" type="button" (click)="removeImage()">移除</button>
-          }
         </div>
 
         <ui-field label="說明" optional [error]="err(c.description, '說明')">
@@ -84,12 +62,19 @@
           ></textarea>
         </ui-field>
 
-        @if (!data.wholeOrder) {
-          <details
-            class="override"
-            [open]="!!c.exchangeRate.value || c.roundingMethod.value !== RoundingMethod.UNSPECIFIED"
+        @if (showing(c.sourceUrl)) {
+          <ui-field
+            label="來源連結"
+            optional
+            data-more="source"
+            [error]="err(c.sourceUrl, '來源連結')"
           >
-            <summary>這項商品自己的匯率與進位（選填）</summary>
+            <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
+          </ui-field>
+        }
+        @if (!data.wholeOrder && showingOverride()) {
+          <fieldset class="override" data-more="override">
+            <legend>這項商品自己的匯率與進位（選填）</legend>
             <div class="pair">
               <ui-field
                 label="匯率"
@@ -122,11 +107,31 @@
                 </ui-field>
               }
             </div>
-          </details>
+          </fieldset>
         }
+        <div uiAdds>
+          @if (!showing(c.sourceUrl)) {
+            <button uiAdd (click)="show(c.sourceUrl, 'source')">來源連結</button>
+          }
+          @if (!data.wholeOrder && !showingOverride()) {
+            <button uiAdd (click)="show(c.exchangeRate, 'override')">
+              這項商品自己的匯率與進位
+            </button>
+          }
+        </div>
 
         <section class="specs" aria-labelledby="specs-title">
-          <h4 id="specs-title">{{ specs().length ? '規格' : '數量' }}</h4>
+          <div class="specs__head">
+            <h4 id="specs-title">{{ specs().length ? '規格' : '數量' }}</h4>
+            @if (specs().length > 0) {
+              <ui-segmented
+                label="規格的價格"
+                [options]="priceModes"
+                [value]="c.perSpecPrice.value ? 'own' : 'same'"
+                (valueChange)="setPriceMode($event)"
+              />
+            }
+          </div>
           @if (specs().length === 0) {
             <div class="pair" formGroupName="defaultSpec" data-testid="default-spec">
               <ui-field
@@ -161,23 +166,6 @@
               </ui-field>
             </div>
           } @else {
-            <div class="price-mode" role="radiogroup" aria-label="規格的價格">
-              <ui-choice
-                ><input
-                  type="radio"
-                  formControlName="perSpecPrice"
-                  [value]="false"
-                  (change)="samePrice()"
-                />所有規格同價</ui-choice
-              >
-              <ui-choice
-                ><input
-                  type="radio"
-                  formControlName="perSpecPrice"
-                  [value]="true"
-                />各規格自訂價格</ui-choice
-              >
-            </div>
             @if (c.perSpecPrice.value) {
               <p class="muted price-note">
                 留空的規格和商品同價（{{ data.currency }} {{ c.priceOriginal.value || '—' }}）。
@@ -241,60 +229,51 @@
                       formControlName="perPersonLimit"
                     />
                   </ui-field>
-                  <ui-field
-                    class="spec__url"
-                    label="來源連結"
-                    optional
-                    hint="留空就用商品的。"
-                    [error]="err(spec.controls.sourceUrl, '來源連結')"
-                  >
-                    <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
-                  </ui-field>
-                  <div class="spec__acts">
-                    @if (spec.controls.imageUrl.value) {
-                      <img
-                        class="thumb thumb--small"
-                        [src]="spec.controls.imageUrl.value"
-                        alt=""
-                        referrerpolicy="no-referrer"
-                      />
-                    }
-                    <button
-                      uiButton="secondary"
-                      type="button"
-                      [submitting]="uploading() === 'spec:' + i"
-                      [attr.aria-label]="
-                        (spec.controls.imageUrl.value ? '更換' : '上傳') +
-                        '規格圖：' +
-                        (spec.controls.name.value || '第 ' + (i + 1) + ' 個規格')
-                      "
-                      (click)="specFile.click()"
+                  @if (showing(spec.controls.sourceUrl)) {
+                    <ui-field
+                      class="spec__url"
+                      label="來源連結"
+                      optional
+                      hint="留空就用商品的。"
+                      [attr.data-more]="'spec-source:' + i"
+                      [error]="err(spec.controls.sourceUrl, '來源連結')"
                     >
-                      {{ spec.controls.imageUrl.value ? '更換規格圖' : '規格圖' }}
-                    </button>
-                    <input
-                      #specFile
-                      class="file"
-                      type="file"
-                      accept="image/*"
-                      tabindex="-1"
-                      aria-hidden="true"
-                      (change)="upload(specFile, spec)"
-                    />
-                    @if (spec.controls.ordered.value > 0) {
-                      <span class="muted">已訂 {{ spec.controls.ordered.value }}，不能移除</span>
-                    } @else {
-                      <button
-                        uiButton="danger"
-                        type="button"
-                        [attr.aria-label]="
-                          '移除規格：' + (spec.controls.name.value || '第 ' + (i + 1) + ' 個')
-                        "
-                        (click)="removeSpec(i)"
-                      >
-                        移除
+                      <input uiInput type="url" formControlName="sourceUrl" autocomplete="off" />
+                    </ui-field>
+                  }
+                  <div class="spec__more">
+                    @if (!showing(spec.controls.sourceUrl)) {
+                      <button uiAdd (click)="show(spec.controls.sourceUrl, 'spec-source:' + i)">
+                        來源連結
                       </button>
                     }
+                    <ui-image-pick
+                      add
+                      what="規格圖"
+                      [of]="spec.controls.name.value || '第 ' + (i + 1) + ' 個規格'"
+                      [itemId]="data.product?.id"
+                      [url]="spec.controls.imageUrl.value"
+                      [busy]="uploading() === 'spec:' + i"
+                      (picked)="upload($event, spec)"
+                      (removed)="removeImage(spec)"
+                    />
+                    <span class="spec__end">
+                      @if (spec.controls.ordered.value > 0) {
+                        <span class="muted">已訂 {{ spec.controls.ordered.value }}，不能移除</span>
+                      } @else {
+                        <button
+                          uiButton="text-danger"
+                          size="small"
+                          type="button"
+                          [attr.aria-label]="
+                            '移除規格：' + (spec.controls.name.value || '第 ' + (i + 1) + ' 個')
+                          "
+                          (click)="removeSpec(i)"
+                        >
+                          移除
+                        </button>
+                      }
+                    </span>
                   </div>
                 </li>
               }
@@ -304,17 +283,31 @@
             }
           }
           <div class="spec-buttons">
-            <button uiButton="secondary" type="button" (click)="addSpec()">加規格</button>
-            <button uiButton="secondary" type="button" (click)="showTemplates()">
+            <button uiButton="secondary" size="small" type="button" (click)="addSpec()">
+              新增規格
+            </button>
+            <button uiButton="text" size="small" type="button" (click)="showTemplates()">
               套用規格模板
             </button>
           </div>
         </section>
 
         @if (!isNew) {
-          <button uiButton="text" type="button" class="delete" (click)="step.set('delete')">
-            刪除這項商品
-          </button>
+          <div class="delete">
+            <button
+              uiButton="text-danger"
+              size="small"
+              type="button"
+              [disabled]="ordered > 0"
+              [attr.aria-describedby]="ordered > 0 ? 'delete-why' : null"
+              (click)="step.set('delete')"
+            >
+              刪除這項商品
+            </button>
+            @if (ordered > 0) {
+              <span id="delete-why" class="muted">已訂 {{ ordered }}，不能刪除</span>
+            }
+          </div>
         }
         <button type="submit" hidden></button>
       </form>

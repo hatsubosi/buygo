@@ -3,127 +3,142 @@
   flex-direction: column;
   gap: 14px;
 }
+
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.image {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+
+.price {
+  max-width: 200px;
 }
-.thumb {
-  flex: none;
-  width: 72px;
-  height: 72px;
-  border-radius: 12px;
-  object-fit: cover;
+
+.picture__name {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 700;
 }
-.thumb--small {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+
+/* The product's own rate and rounding, once asked for. */
+.override {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
 }
-.thumb--empty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* It sits on one of the cover colours, which only --on-cover is checked against. */
-  color: var(--on-cover);
+
+.override legend {
+  padding: 0 6px;
+  color: var(--text-muted);
   font-size: 13px;
 }
-.file {
-  display: none;
-}
-.override {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.override summary {
-  min-height: 32px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.override[open] summary {
-  margin-bottom: 10px;
-}
+
 .specs {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-top: 8px;
 }
+
+.specs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
 .specs h4 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 900;
 }
+
+/* One spec is one block: its name, the two limits and, with prices of their
+   own, the price, all read at a glance; the link and the picture when used. */
 .spec-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
   list-style: none;
 }
+
 .spec {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.4fr) 110px 110px;
+  align-items: start;
+  gap: 8px 10px;
   padding: 12px;
-  border-radius: 12px;
-  background: var(--surface-sunken);
 }
+
+.spec + .spec {
+  border-top: 1px solid var(--line);
+}
+
 .spec--priced {
-  grid-template-columns: 2fr 1.2fr 1fr 1fr;
+  grid-template-columns: minmax(0, 1.4fr) 110px 100px 100px;
 }
-/* Wide screens: the link shares a row with the image and remove buttons. */
-.spec__url {
-  grid-column: 1 / -3;
+
+.spec__url,
+.spec__more {
+  grid-column: 1 / -1;
 }
-.price-mode {
+
+.spec__more {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-}
-.spec__acts {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: -3 / -1;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
 }
+
+.spec__end {
+  margin-left: auto;
+}
+
 .spec-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
 }
+
+/* A product somebody ordered cannot go: the reason stands under the button. */
 .delete {
-  align-self: flex-start;
-  color: var(--danger);
+  display: grid;
+  justify-items: start;
+  margin-top: 8px;
 }
+
 .muted {
   color: var(--text-muted);
   font-size: 13px;
 }
+
 .price-note {
   margin: 0;
 }
+
 .error {
   margin: 0;
   color: var(--danger);
   font-size: 13px;
 }
+
 @media (max-width: 767px) {
-  .pair,
-  .spec,
-  .spec--priced {
+  .pair {
     grid-template-columns: 1fr;
   }
-  .spec__url,
-  .spec__acts {
+
+  .spec,
+  .spec--priced {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .spec__name {
     grid-column: 1 / -1;
   }
 }

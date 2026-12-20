@@ -101,20 +101,56 @@ async function setup(o: Options = {}) {
     button(text).click();
     await settle();
   };
+  /** Presses 「加上⋯」 for the optional field of that name (the first one inside `within`). */
+  const add = async (name: string, within = 'form') => {
+    must(
+      Array.from(el.querySelectorAll<HTMLButtonElement>(`${within} button[uiAdd]`)).find(
+        (b) => b.textContent?.replace(/\s+/g, '') === `+加上${name}`,
+      ),
+    ).click();
+    await settle();
+  };
   const sent = () => (data.save as ReturnType<typeof vi.fn>).mock.calls[0][0] as ProductInput;
-  return { el, data, close, settle, button, fields, input, type, click, sent };
+  return { el, data, close, settle, button, fields, input, type, click, add, sent };
 }
 
 describe('ProductEditorComponent', () => {
   it('draws a missing product picture in the colour of the product, neutral before it is saved', async () => {
+    const empty = (el: HTMLElement) =>
+      must(el.querySelector<HTMLElement>('ui-image-pick [aria-hidden="true"]'));
     const saved = await setup({ product: plain() });
-    const thumb = must(saved.el.querySelector<HTMLElement>('.thumb--empty'));
+    const thumb = empty(saved.el);
+    expect(thumb.textContent?.trim()).toBe('商品圖');
     expect(thumb.style.background).toBe(coverColour('p1'));
     expect(thumb.style.background).toMatch(/^var\(--cover-solid-[1-6]\)$/);
     TestBed.resetTestingModule();
     const fresh = await setup();
-    expect(must(fresh.el.querySelector<HTMLElement>('.thumb--empty')).style.background).toBe(
-      'var(--surface-sunken)',
+    expect(empty(fresh.el).style.background).toBe('var(--surface-sunken)');
+  });
+
+  it('keeps the fields most products leave empty behind 加上, and puts the cursor in the one asked for', async () => {
+    const t = await setup();
+    expect(t.fields('來源連結')).toHaveLength(0);
+    expect(t.fields('匯率')).toHaveLength(0);
+    await t.add('來源連結');
+    expect(document.activeElement).toBe(t.input('來源連結'));
+    expect(t.el.textContent).not.toContain('加上來源連結');
+    await t.add('這項商品自己的匯率與進位');
+    expect(document.activeElement).toBe(t.input('匯率'));
+    // One that is filled in is there from the start.
+    TestBed.resetTestingModule();
+    const product = plain();
+    product.sourceUrl = 'https://shop.example/hk';
+    const filled = await setup({ product });
+    expect(filled.fields('來源連結').map((i) => i.value)).toEqual(['https://shop.example/hk']);
+  });
+
+  it('a product somebody ordered cannot be deleted, and says why', async () => {
+    const t = await setup({ product: withSpecs() });
+    const remove = t.button('刪除這項商品');
+    expect(remove.disabled).toBe(true);
+    expect(t.el.querySelector(`#${remove.getAttribute('aria-describedby')}`)?.textContent).toBe(
+      '已訂 2，不能刪除',
     );
   });
 
@@ -144,6 +180,7 @@ describe('ProductEditorComponent', () => {
     const t = await setup();
     t.type(t.input('商品名稱'), '白色戀人');
     t.type(t.input('原始價格（JPY）'), '1490');
+    await t.add('來源連結');
     t.type(t.input('來源連結'), 'http://shop.example/a');
     await t.click('新增');
     expect(t.el.textContent).toContain('請填 https:// 開頭的網址');
@@ -155,7 +192,9 @@ describe('ProductEditorComponent', () => {
 
   it('refuses an http source link on a spec', async () => {
     const s = await setup({ product: withSpecs() });
-    s.type(s.input('來源連結', 1), 'http://shop.example/m');
+    await s.add('來源連結', '[data-testid="spec-row"]');
+    const links = s.fields('來源連結');
+    s.type(links[links.length - 1], 'http://shop.example/m');
     await s.click('儲存');
     expect(s.el.textContent).toContain('請填 https:// 開頭的網址');
     expect(s.data.save).not.toHaveBeenCalled();
@@ -170,9 +209,9 @@ describe('ProductEditorComponent', () => {
     expect(t.sent().specs).toEqual([expect.objectContaining({ id: 'sp-default', name: '' })]);
   });
 
-  it('加規格 turns it into two named specs; the first keeps the default ID', async () => {
+  it('新增規格 turns it into two named specs; the first keeps the default ID', async () => {
     const t = await setup({ product: plain() });
-    await t.click('加規格');
+    await t.click('新增規格');
     expect(t.fields('規格名稱')).toHaveLength(2);
     expect(t.el.querySelector('[data-testid="default-spec"]')).toBeNull();
     t.type(t.input('規格名稱', 0), 'S');
@@ -275,19 +314,21 @@ describe('ProductEditorComponent', () => {
     file.dispatchEvent(new Event('change'));
     await t.settle();
     expect(t.data.upload).toHaveBeenCalledWith(expect.any(File), ImagePurpose.PRODUCT);
-    expect(t.el.querySelector<HTMLImageElement>('img.thumb')?.src).toBe('https://img/new.jpg');
+    expect(t.el.querySelector<HTMLImageElement>('ui-image-pick img')?.src).toBe(
+      'https://img/new.jpg',
+    );
     await t.click('儲存');
     expect(t.sent().imageKey).toBe('k/new.jpg');
   });
 
   it('whole-order pricing hides the product rate and rounding (PR-11)', async () => {
     const t = await setup({ wholeOrder: true });
-    expect(t.el.querySelector('details.override')).toBeNull();
+    expect(t.el.textContent).not.toContain('這項商品自己的匯率與進位');
     const other = await (async () => {
       TestBed.resetTestingModule();
       return setup();
     })();
-    expect(other.el.querySelector('details.override')).not.toBeNull();
+    expect(other.el.textContent?.replace(/\s+/g, '')).toContain('加上這項商品自己的匯率與進位');
   });
 
   it('各規格自訂價格 shows a price per spec and sends it; 所有規格同價 hides and clears them', async () => {
@@ -295,8 +336,10 @@ describe('ProductEditorComponent', () => {
     expect(t.fields('價格（JPY）')).toHaveLength(0);
     const radio = (text: string) =>
       must(
-        Array.from(t.el.querySelectorAll('ui-choice')).find((c) => c.textContent?.trim() === text),
-      ).querySelector('input') as HTMLInputElement;
+        Array.from(
+          t.el.querySelectorAll<HTMLButtonElement>('[aria-label="規格的價格"] button'),
+        ).find((c) => c.textContent?.trim() === text),
+      );
     radio('各規格自訂價格').click();
     await t.settle();
     expect(t.fields('價格（JPY）')).toHaveLength(2);

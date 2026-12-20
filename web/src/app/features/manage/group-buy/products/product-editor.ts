@@ -18,13 +18,15 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import type { UploadedImage } from '../../../../core/upload/image-upload.service';
+import { UiAdd, UiAdds } from '../../../../shared/ui/add/add';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
+import { UiImagePick } from '../../../../shared/ui/image-pick/image-pick';
+import { UiSegmented, type UiSegment } from '../../../../shared/ui/segmented/segmented';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
-import { coverColour } from '../../../../shared/utils/cover-colour';
 import { ROUNDING_DIGITS, ROUNDING_METHODS } from '../settings/settings-form';
 import {
   addSpec,
@@ -62,20 +64,27 @@ export type EditorResult = 'saved' | 'deleted';
 /**
  * 新增商品 / 編輯商品: a dialog on wide screens, the whole screen on phones.
  * A product without variants shows only 數量上限 and 每人限購 (its default
- * spec); 加規格 turns it into one with named specs (A-1e). Picking a template
+ * spec); 新增規格 turns it into one with named specs (A-1e). Picking a template
  * and confirming a delete change the dialog's content, never open a second.
+ * The fields most products leave empty (來源連結, the product's own rate and
+ * rounding, a spec's link and picture) are there once filled in or asked for
+ * with 「加上⋯」.
  */
 @Component({
   selector: 'app-product-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    UiAdd,
+    UiAdds,
     UiButton,
     UiChoice,
     UiDialogCancel,
     UiDialogFrame,
     UiField,
+    UiImagePick,
     UiInput,
+    UiSegmented,
     UiSkeleton,
   ],
   templateUrl: './product-editor.html',
@@ -94,8 +103,26 @@ export class ProductEditorComponent {
   protected readonly roundingMethods = ROUNDING_METHODS;
   protected readonly RoundingMethod = RoundingMethod;
   protected readonly isNew = !this.data.product;
-  /** The flat colour of a product picture that is missing; the neutral one before it is saved. */
-  protected readonly thumbBackground = coverColour(this.data.product?.id);
+  /** Pieces ordered of this product, all specs together: with any, it cannot be deleted (PR-05). */
+  protected readonly ordered = (this.data.product?.specs ?? []).reduce(
+    (sum, s) => sum + s.orderedQuantity,
+    0,
+  );
+  protected readonly priceModes: UiSegment<'same' | 'own'>[] = [
+    { value: 'same', label: '所有規格同價' },
+    { value: 'own', label: '各規格自訂價格' },
+  ];
+  /**
+   * The optional fields on screen, by their control: the ones that held
+   * something when the dialog opened, and the ones asked for with 「加上⋯」.
+   */
+  private readonly asked = signal<ReadonlySet<AbstractControl>>(
+    new Set(
+      [this.c.sourceUrl, ...this.c.specs.controls.map((spec) => spec.controls.sourceUrl)].filter(
+        (control) => !!control.value,
+      ),
+    ),
+  );
 
   protected readonly step = signal<Step>('form');
   protected readonly error = signal('');
@@ -142,6 +169,38 @@ export class ProductEditorComponent {
         }),
       { injector: this.injector },
     );
+  }
+
+  /** An optional field is on screen once it holds something, was asked for, or is wrong. */
+  protected showing(control: AbstractControl): boolean {
+    return this.asked().has(control) || !!control.value || control.invalid;
+  }
+
+  protected showingOverride(): boolean {
+    return (
+      this.showing(this.c.exchangeRate) ||
+      this.c.roundingMethod.value !== RoundingMethod.UNSPECIFIED
+    );
+  }
+
+  /** 「加上⋯」: brings the field out (`place` is its `data-more`) and puts the cursor in it. */
+  protected show(control: AbstractControl, place: string): void {
+    this.asked.update((set) => new Set(set).add(control));
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-more="${place}"] :is(input, select, textarea)`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  protected setPriceMode(mode: 'same' | 'own' | undefined): void {
+    const perSpec = mode === 'own';
+    this.c.perSpecPrice.setValue(perSpec);
+    this.c.perSpecPrice.markAsDirty();
+    this.ref.dirty.set(true);
+    if (!perSpec) this.samePrice();
   }
 
   protected err(control: AbstractControl, label: string): string {
@@ -195,10 +254,7 @@ export class ProductEditorComponent {
     this.step.set('form');
   }
 
-  protected async upload(input: HTMLInputElement, spec?: SpecGroup): Promise<void> {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  protected async upload(file: File, spec?: SpecGroup): Promise<void> {
     this.error.set('');
     const target = spec ?? this.form;
     this.uploading.set(spec ? `spec:${this.c.specs.controls.indexOf(spec)}` : 'product');
@@ -222,6 +278,7 @@ export class ProductEditorComponent {
     target.controls.imageUrl.setValue('');
     target.controls.externalImageUrl.setValue('');
     target.markAsDirty();
+    this.ref.dirty.set(true);
   }
 
   protected async save(): Promise<void> {

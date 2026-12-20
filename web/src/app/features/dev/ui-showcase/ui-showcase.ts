@@ -14,10 +14,12 @@ import { UiCopy } from '../../../shared/ui/copy/copy';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiAdd, UiAdds } from '../../../shared/ui/add/add';
 import { UiDue, type UiDueFigure } from '../../../shared/ui/due/due';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiImagePick } from '../../../shared/ui/image-pick/image-pick';
 import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
@@ -65,10 +67,13 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiFact,
     UiFacts,
     UiField,
+    UiAdd,
+    UiAdds,
     UiDue,
     UiFilters,
     UiFold,
     UiIcon,
+    UiImagePick,
     UiLogo,
     UiInput,
     UiPageHeader,

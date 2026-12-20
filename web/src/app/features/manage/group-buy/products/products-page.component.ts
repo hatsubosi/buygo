@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,12 +22,16 @@ import { ImageUploadService } from '../../../../core/upload/image-upload.service
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiFold } from '../../../../shared/ui/fold/fold';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { ROUNDING_DIGITS, ROUNDING_METHODS } from '../settings/settings-form';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { ProductImageComponent } from '../../../groupbuy/product-image';
 import {
   type EditorResult,
   ProductEditorComponent,
@@ -51,13 +56,28 @@ export function pricingNote(gb: GroupBuy | null): string {
 }
 
 /**
- * /manage/g/:id/products: the products and specs table,
- * 新增商品 and 編輯 in ProductEditorComponent, and the note for AI agents.
+ * /manage/g/:id/products: the products and their specs, a table from 900px
+ * and blocks below it. A line opens ProductEditorComponent on that product
+ * (a spec line, at that spec); 新增商品 opens it empty. Under the list: how
+ * the price in TWD is made, and the note for AI agents, folded.
  */
 @Component({
   selector: 'app-products-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiNotFound, UiSkeleton],
+  imports: [
+    NgTemplateOutlet,
+    ProductImageComponent,
+    RouterLink,
+    UiButton,
+    UiEmpty,
+    UiFold,
+    UiLoadError,
+    UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSheet,
+    UiSkeleton,
+  ],
   templateUrl: './products-page.component.html',
   styleUrl: './products-page.component.css',
 })
@@ -118,7 +138,9 @@ export class ProductsPageComponent implements OnInit {
     this.open(undefined, startWithTemplate);
   }
 
+  /** Opens the editor; an archived group buy's products only show (GB-09). */
   protected edit(productId: string, focusSpecId?: string): void {
+    if (this.archived()) return;
     const product = this.products().find((p) => p.id === productId);
     if (product) this.open(product, false, focusSpecId);
   }
