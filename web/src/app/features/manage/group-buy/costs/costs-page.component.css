@@ -1,269 +1,282 @@
 :host {
   display: block;
 }
-.page {
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
+
+.muted,
+.note,
+.warn,
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
 }
-.banner {
-  margin: 0 0 16px;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface-sunken);
+
+.muted,
+.note {
+  color: var(--text-muted);
 }
-.cols {
+
+.note {
+  margin-bottom: 12px;
+}
+
+.warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.is-negative {
+  color: var(--danger);
+}
+
+/* One line of the profit at the top of a narrow screen; the sheet is at the bottom. */
+.peek {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  align-items: start;
-}
-@media (min-width: 1024px) {
-  .cols {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-  .col--side {
-    position: sticky;
-    top: 16px;
-  }
-}
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.card {
-  padding: 16px;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.card--preview {
-  border-color: var(--accent);
+
+.peek:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
-.card h2 {
-  margin: 0 0 12px;
-  font-size: 16px;
+
+.peek__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
-.card h3 {
-  margin: 12px 0 4px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
+
+.peek__profit {
+  font-size: 20px;
 }
-.card__head {
+
+.peek__more {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* One cost: what it is and how much, how it is shared, who pays what. */
+.cost {
+  overflow: hidden;
+}
+
+.hd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  margin-bottom: 12px;
+  gap: 6px 12px;
+  padding: 14px;
 }
-.card__head h2 {
+
+.hd h3 {
   margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
-.meta {
-  display: inline-flex;
-  align-items: center;
+
+.hd h3 .muted {
+  font-weight: 400;
+}
+
+.amt {
+  margin-left: auto;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.how {
+  display: grid;
+  gap: 6px;
+  padding: 0 14px 14px;
+}
+
+.lab {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shares {
+  border-top: 1px solid var(--line);
+}
+
+.shares table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shares th,
+.shares td {
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.shares tbody tr:first-child > * {
+  border-top: 0;
+}
+
+.shares .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.shares tfoot th,
+.shares tfoot td {
+  border-top: 1.5px solid var(--edge);
+  font-weight: 700;
+}
+
+.go {
+  display: grid;
   gap: 8px;
-  color: var(--text-muted);
-  font-size: 13px;
+  padding: 14px;
+  border-top: 1px solid var(--line);
 }
+
+.ops {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.folds ui-fold + ui-fold {
+  display: block;
+  border-top: 1px solid var(--line);
+}
+
 .pricing {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 12px;
+  max-width: 420px;
 }
-@media (min-width: 768px) {
-  .pricing {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
+
 .pricing__save {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 10px;
-  grid-column: 1 / -1;
 }
-.pricing__save .error {
-  flex: 1 1 240px;
-}
+
 .reprice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  display: grid;
+  justify-items: start;
+  gap: 10px;
 }
-.reprice p {
-  flex: 1 1 260px;
+
+/* The profit reads like the foot of an order form: lines, two subtotals, one total. */
+.profit {
+  overflow: hidden;
+  scroll-margin-top: 12px;
+}
+
+.profit:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.profit h4 {
   margin: 0;
-}
-.table-wrap {
-  overflow-x: auto;
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.table th,
-.table td {
-  padding: 10px 8px;
-  border-top: 1px solid var(--line);
-  text-align: left;
-  vertical-align: middle;
-}
-.table thead th {
-  border-top: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.table tbody th {
-  font-weight: 400;
-}
-.name {
-  display: block;
-  color: var(--text);
-  font-weight: 700;
-}
-.sub {
-  display: block;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.switch input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.split {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-input);
+  padding: 6px 14px;
+  border-top: 1.5px solid var(--edge);
   background: var(--surface-sunken);
-  color: var(--text);
-  font: inherit;
-}
-/* Phones: 16px, so iOS does not zoom the page on focus. */
-@media (max-width: 767px) {
-  .split {
-    font-size: var(--input-font-size);
-  }
-}
-.split:disabled {
-  opacity: 0.6;
-}
-.acts {
-  text-align: right !important;
-  white-space: nowrap;
-}
-.acts > * + * {
-  margin-left: 6px;
-}
-.shares {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.shares th,
-.shares td {
-  padding: 6px 0;
-  text-align: left;
-}
-.shares thead th {
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.shares tbody th {
-  font-weight: 400;
-}
-.shares tfoot th,
-.shares tfoot td {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  font-size: 13px;
   font-weight: 700;
 }
-.confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-top: 12px;
+
+.profit h4:first-of-type {
+  border-top: 0;
 }
-.confirm p {
-  flex: 1 1 260px;
+
+.profit dl {
   margin: 0;
 }
-.lines {
-  margin: 0;
-}
-.lines div {
+
+.profit dl > div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 5px 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
 }
-.lines dd {
+
+.profit dl > div:first-child {
+  border-top: 0;
+}
+
+.profit dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profit dd {
+  flex: none;
   margin: 0;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
-.lines .strong {
-  border-top: 1px solid var(--line);
-  font-weight: 700;
-}
-.profit {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 12px 0;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--selected);
-  font-weight: 700;
-}
-.profit strong {
-  font-size: 24px;
-}
-.profit.is-negative strong {
-  color: var(--danger);
-}
-.num {
-  text-align: right !important;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.muted {
+
+.profit .quiet {
   color: var(--text-muted);
 }
-.small {
-  font-size: 13px;
+
+.profit .strong {
+  font-weight: 700;
 }
-.warn {
-  color: var(--warn);
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1.5px solid var(--edge);
+  font-weight: 700;
 }
-.error {
-  margin: 0 0 10px;
-  color: var(--danger);
+
+.total strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pad {
+  padding: 0 14px 12px;
+}
+
+@media (min-width: 900px) {
+  /* The profit is in sight at the side: no need for the line at the top. */
+  .peek {
+    display: none;
+  }
+
+  .go {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
 }

@@ -104,6 +104,10 @@
         <ui-segmented label="付款方式" [options]="payMethods" [(value)]="payMethod" />
       </div>
       <div class="stack">
+        <span class="label">分段切換：四個長的選項（窄的時候兩排）</span>
+        <ui-segmented wrap label="分攤方式" [options]="shareHows" [(value)]="shareHow" />
+      </div>
+      <div class="stack">
         <span class="label">數量：一般</span>
         <ui-stepper [(value)]="qtyNormal" [max]="5" />
         <span class="label">到下限</span>

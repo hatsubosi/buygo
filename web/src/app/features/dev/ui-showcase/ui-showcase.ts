@@ -162,6 +162,13 @@ export class UiShowcase {
     { value: 'transfer', label: '轉帳' },
   ];
   protected readonly payMethod = signal<'cash' | 'transfer'>('cash');
+  protected readonly shareHows: UiSegment<string>[] = [
+    { value: 'none', label: '不分攤' },
+    { value: 'amount', label: '按商品金額比例' },
+    { value: 'head', label: '按人頭平分' },
+    { value: 'quantity', label: '按件數' },
+  ];
+  protected readonly shareHow = signal('amount');
   protected readonly contact = new FormGroup({
     platform: new FormControl(0, { nonNullable: true }),
     handle: new FormControl('', { nonNullable: true }),

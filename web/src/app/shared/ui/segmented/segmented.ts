@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
 export interface UiSegment<T extends string> {
   value: T;
@@ -7,12 +7,18 @@ export interface UiSegment<T extends string> {
 
 /**
  * Two to four mutually exclusive options (現金 / 轉帳). `value` is a model,
- * so it works with `[(value)]` and with signal-form fields.
+ * so it works with `[(value)]` and with signal-form fields. Four options with
+ * long names take `wrap`: the whole width, two rows of two below 1100px.
  */
 @Component({
   selector: 'ui-segmented',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'group', '[attr.aria-label]': 'label()', '[class.stretch]': 'stretch()' },
+  host: {
+    role: 'group',
+    '[attr.aria-label]': 'label()',
+    '[class.stretch]': 'stretch() || wrap()',
+    '[class.wrap]': 'wrap()',
+  },
   template: `
     @for (option of options(); track option.value) {
       <button
@@ -69,6 +75,31 @@ export interface UiSegment<T extends string> {
       min-width: 0;
       padding: 0 8px;
     }
+    /* Four long names: two rows of two until one row has the room. */
+    @media (max-width: 1099px) {
+      :host(.wrap) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      :host(.wrap) .segment:nth-child(odd) {
+        border-left: 0;
+      }
+      :host(.wrap) .segment:nth-child(n + 3) {
+        border-top: 1px solid var(--line);
+      }
+      :host(.wrap) .segment:nth-child(1) {
+        border-radius: var(--inner-radius) 0 0 0;
+      }
+      :host(.wrap) .segment:nth-child(2) {
+        border-radius: 0 var(--inner-radius) 0 0;
+      }
+      :host(.wrap) .segment:nth-child(3) {
+        border-radius: 0 0 0 var(--inner-radius);
+      }
+      :host(.wrap) .segment:nth-child(4) {
+        border-radius: 0 0 var(--inner-radius) 0;
+      }
+    }
     .segment--on {
       background: var(--selected);
       box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -95,5 +126,7 @@ export class UiSegmented<T extends string = string> {
   readonly disabled = input(false);
   /** Fill the width, the segments sharing it equally (狀態與截止). */
   readonly stretch = input(false);
+  /** Four long options: the whole width, two rows of two below 1100px. */
+  readonly wrap = input(false, { transform: booleanAttribute });
   readonly value = model<T>();
 }

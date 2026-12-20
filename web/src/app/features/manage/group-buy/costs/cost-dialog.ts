@@ -18,6 +18,9 @@ import {
   SPLITS,
 } from './costs-view';
 
+/** True once saved; 'delete' when 刪除這筆費用 was pressed: the page asks before it deletes. */
+export type CostDialogResult = boolean | 'delete';
+
 export interface CostDialogData {
   /** Unset adds a cost; set edits it (the same form, prefilled). */
   draft?: CostDraft;
@@ -36,7 +39,10 @@ const EMPTY: CostDraft = {
   split: SplitMethod.BY_AMOUNT,
 };
 
-/** 新增費用 and 編輯 (AddCost / UpdateCost): kind, name, amount, currency, sharing. */
+/**
+ * 新增費用 and 編輯 (AddCost / UpdateCost): kind, name, amount, currency, sharing.
+ * Editing also offers 刪除這筆費用, which closes with 'delete'.
+ */
 @Component({
   selector: 'app-cost-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +95,18 @@ const EMPTY: CostDraft = {
         <p class="note">
           分攤要再按「確定分攤」才會算進每個人的應付金額；之前只是預估。外幣換成台幣用實際結匯匯率，沒填就用報價匯率。
         </p>
+        @if (data.draft) {
+          <button
+            uiButton="text-danger"
+            size="small"
+            type="button"
+            class="delete"
+            [disabled]="ref.submitting()"
+            (click)="ref.close('delete')"
+          >
+            刪除這筆費用
+          </button>
+        }
       </form>
       <ng-container uiDialogFooter>
         <button uiButton="secondary" type="button" uiDialogCancel>取消</button>
@@ -119,10 +137,13 @@ const EMPTY: CostDraft = {
       color: var(--text-muted);
       font-size: 13px;
     }
+    .delete {
+      align-self: flex-start;
+    }
   `,
 })
 export class CostDialogComponent {
-  protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
+  protected readonly ref = inject<UiDialogRef<CostDialogResult>>(UiDialogRef);
   protected readonly data = inject<CostDialogData>(DIALOG_DATA);
   protected readonly kinds = KINDS;
   protected readonly kindLabels = KIND_LABELS;

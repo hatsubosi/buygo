@@ -171,28 +171,43 @@ function type(root: ParentNode, selector: string, value: string): void {
   input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
 }
 
-const row = (el: HTMLElement, id: string) =>
-  el.querySelector(`tr[data-cost="${id}"]`) as HTMLElement;
+/** The sheet of one cost. */
+const row = (el: HTMLElement, id: string) => el.querySelector(`[data-cost="${id}"]`) as HTMLElement;
+
+/** The four choices of how a cost is shared. */
+const hows = (el: HTMLElement, id: string) =>
+  Array.from(
+    row(el, id).querySelectorAll<HTMLButtonElement>('[role="group"] button[aria-pressed]'),
+  );
+const chosen = (el: HTMLElement, id: string) =>
+  hows(el, id)
+    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map(text);
+/** The buttons of a cost other than the choice of how to share. */
+const acts = (el: HTMLElement, id: string) =>
+  Array.from(row(el, id).querySelectorAll('button:not([aria-pressed])')).map(text);
 
 afterEach(() => {
   document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
 });
 
 describe('CostsPageComponent', () => {
-  it('offers 編輯 and 刪除 until a share is confirmed, then only 取消分攤 (CO-05)', async () => {
-    const { el } = await setup();
-    const acts = (id: string) =>
-      Array.from(row(el, id).querySelectorAll('.acts button')).map((b) => text(b));
-    expect(acts('c-abs')).toEqual(['編輯', '刪除']);
-    expect(acts('c-pre')).toEqual(['編輯', '刪除']);
-    expect(acts('c-con')).toEqual(['取消分攤']);
+  it('offers 編輯 (with 刪除 inside) until a share is confirmed, then only 取消分攤 (CO-05)', async () => {
+    const { el, settle } = await setup();
+    expect(acts(el, 'c-abs')).toEqual(['編輯']);
+    expect(acts(el, 'c-pre')).toEqual(['確定分攤', '編輯']);
+    expect(acts(el, 'c-con')).toEqual(['取消分攤']);
+    // 刪除 is inside 編輯, so a confirmed cost has no way to it.
+    button(row(el, 'c-abs'), '編輯').click();
+    await settle();
+    expect(button(overlay(), '刪除這筆費用').disabled).toBe(false);
     expect(text(row(el, 'c-abs'))).toContain('¥1,800');
     expect(text(row(el, 'c-abs'))).toContain('主辦人吸收');
     expect(text(row(el, 'c-pre'))).toContain('預估中');
     expect(text(row(el, 'c-con'))).toContain('已確定分攤');
-    // A confirmed cost's switch and method cannot change.
-    expect(row(el, 'c-con').querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
-    expect(row(el, 'c-con').querySelector<HTMLSelectElement>('select')?.disabled).toBe(true);
+    // A confirmed cost's sharing cannot change.
+    expect(hows(el, 'c-con').map((b) => b.disabled)).toEqual([true, true, true, true]);
+    expect(hows(el, 'c-abs').map((b) => b.disabled)).toEqual([false, false, false, false]);
     expect(text(el)).toContain('自取 0、店到店 60');
   });
 
@@ -201,7 +216,7 @@ describe('CostsPageComponent', () => {
     expect(manager.previewCostShare).toHaveBeenCalledTimes(1);
     expect(manager.previewCostShare).toHaveBeenCalledWith('c-pre');
     const confirmed = el.querySelector('[data-confirmed="c-con"]');
-    expect(text(confirmed?.querySelector('h2'))).toBe('關稅 NT$1,950 的分攤');
+    expect(text(confirmed?.querySelector('caption'))).toBe('關稅 NT$1,950 的分攤');
     const cells = (tr: Element) => Array.from(tr.children).map(text).join(' ');
     expect(Array.from(confirmed?.querySelectorAll('tbody tr') ?? []).map(cells)).toEqual([
       '小明 85',
@@ -210,8 +225,9 @@ describe('CostsPageComponent', () => {
     // The total is confirmed_shares_total, not the cost.
     expect(text(confirmed?.querySelector('[data-testid="confirmed-total"]'))).toBe('1,951');
     const preview = el.querySelector('[data-preview="c-pre"]');
-    expect(text(preview?.querySelector('h2'))).toBe('國際運費 NT$3,200 的預估分攤');
-    expect(text(preview)).toContain('預估中');
+    expect(text(preview?.querySelector('caption'))).toBe('國際運費 NT$3,200 的預估分攤');
+    expect(text(preview?.querySelector('tfoot th'))).toBe('2 人合計');
+    expect(text(row(el, 'c-pre'))).toContain('預估中');
     expect(text(preview?.querySelector('[data-testid="preview-total"]'))).toBe('約 3,201');
     expect(el.querySelector('[data-preview="c-abs"]')).toBeNull();
   });
@@ -299,13 +315,27 @@ describe('CostsPageComponent', () => {
     expect(text(el)).toContain('匯率最多六位小數，要大於 0');
   });
 
-  it('saves the 分攤 switch at once and then previews the estimate', async () => {
+  it('shows how each cost is shared, 不分攤 first', async () => {
+    const { el } = await setup();
+    expect(hows(el, 'c-abs').map(text)).toEqual([
+      '不分攤',
+      '按商品金額比例',
+      '按人頭平分',
+      '按件數',
+    ]);
+    expect(chosen(el, 'c-abs')).toEqual(['不分攤']);
+    expect(chosen(el, 'c-pre')).toEqual(['按商品金額比例']);
+    expect(text(row(el, 'c-abs'))).toContain('新增的費用預設不分攤，不影響任何人的應付金額。');
+    expect(text(row(el, 'c-pre'))).not.toContain('新增的費用預設不分攤');
+  });
+
+  it('saves the choice of how to share at once and then previews the estimate', async () => {
     const { el, manager, settle } = await setup();
     manager.updateCost.mockResolvedValue({
       cost: create(CostSchema, { ...ABSORBED, shared: true }),
     });
     manager.previewCostShare.mockClear();
-    row(el, 'c-abs').querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    button(row(el, 'c-abs'), '按商品金額比例').click();
     await settle();
     expect(manager.updateCost).toHaveBeenCalledWith('c-abs', {
       kind: CostKind.OVERSEAS_SHIPPING,
@@ -319,13 +349,37 @@ describe('CostsPageComponent', () => {
     expect(el.querySelector('[data-preview="c-abs"]')).not.toBeNull();
   });
 
+  it('saves another way of sharing, and 不分攤 keeps the way for later', async () => {
+    const { el, manager, settle } = await setup();
+    manager.updateCost.mockResolvedValue({
+      cost: create(CostSchema, { ...PREVIEW, splitMethod: SplitMethod.PER_HEAD }),
+    });
+    button(row(el, 'c-pre'), '按人頭平分').click();
+    await settle();
+    expect(manager.updateCost).toHaveBeenLastCalledWith(
+      'c-pre',
+      expect.objectContaining({ shared: true, splitMethod: SplitMethod.PER_HEAD }),
+    );
+    expect(chosen(el, 'c-pre')).toEqual(['按人頭平分']);
+    manager.updateCost.mockResolvedValue({
+      cost: create(CostSchema, { ...PREVIEW, shared: false, splitMethod: SplitMethod.PER_HEAD }),
+    });
+    button(row(el, 'c-pre'), '不分攤').click();
+    await settle();
+    expect(manager.updateCost).toHaveBeenLastCalledWith(
+      'c-pre',
+      expect.objectContaining({ shared: false, splitMethod: SplitMethod.PER_HEAD }),
+    );
+    expect(chosen(el, 'c-pre')).toEqual(['不分攤']);
+    expect(el.querySelector('[data-preview="c-pre"]')).toBeNull();
+  });
+
   it('puts the switch back and says why when saving it fails', async () => {
     const { el, manager, settle } = await setup();
     manager.updateCost.mockRejectedValue(new ConnectError('不能改', Code.FailedPrecondition));
-    const box = row(el, 'c-abs').querySelector<HTMLInputElement>('input[type="checkbox"]');
-    box?.click();
+    button(row(el, 'c-abs'), '按件數').click();
     await settle();
-    expect(box?.checked).toBe(false);
+    expect(chosen(el, 'c-abs')).toEqual(['不分攤']);
     expect(text(el)).toContain('「海外運送」：不能改');
   });
 
@@ -375,8 +429,13 @@ describe('CostsPageComponent', () => {
         splitMethod: SplitMethod.BY_AMOUNT,
       },
     });
-    button(row(el, 'c-abs'), '刪除').click();
+    // 刪除 is inside 編輯: the form closes and the question comes before anything is deleted.
+    button(row(el, 'c-abs'), '編輯').click();
     await settle();
+    button(overlay(), '刪除這筆費用').click();
+    await settle();
+    expect(manager.deleteCost).not.toHaveBeenCalled();
+    expect(text(overlay())).toContain('刪除「海外運送」？');
     button(overlay(), '刪除').click();
     await settle();
     expect(manager.deleteCost).toHaveBeenCalledWith('c-abs');
@@ -439,6 +498,42 @@ describe('CostsPageComponent', () => {
     expect(reprice.disabled).toBe(false);
   });
 
+  it('gives the profit in one line at the top, which leads to the profit sheet', async () => {
+    const { el } = await setup();
+    const peek = el.querySelector<HTMLButtonElement>('[data-testid="profit-peek"]');
+    expect(text(peek)).toBe('獲利試算NT$340收入 23,050，成本 22,710。有 1 筆費用還在預估看明細');
+    const sheet = el.querySelector<HTMLElement>('ui-sheet.profit');
+    if (!sheet) throw new Error('no profit sheet');
+    sheet.scrollIntoView = vi.fn();
+    peek?.click();
+    expect(sheet.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(sheet);
+  });
+
+  it('says nothing about estimates in that line when no cost is waiting', async () => {
+    const { el } = await setup(groupBuy(), [ABSORBED, CONFIRMED]);
+    expect(text(el.querySelector('[data-testid="profit-peek"]'))).toBe(
+      '獲利試算NT$340收入 23,050，成本 22,710。看明細',
+    );
+  });
+
+  it('keeps pricing folded with what is set now, and opens it when a rate is refused', async () => {
+    const { el, settle } = await setup();
+    const fold = Array.from(el.querySelectorAll('details')).find((d) =>
+      text(d.querySelector('summary')).startsWith('計價與匯率'),
+    );
+    if (!fold) throw new Error('no pricing fold');
+    expect(text(fold.querySelector('summary'))).toBe(
+      '計價與匯率逐項定價。報價匯率 0.205，還沒填實際結匯匯率',
+    );
+    expect(fold.open).toBe(false);
+    type(el, '[data-testid="pricing-rate"]', '0');
+    await settle();
+    button(el, '儲存').click();
+    await settle();
+    expect(fold.open).toBe(true);
+  });
+
   it('has no re-pricing under whole-order pricing (A-10)', async () => {
     const { el } = await setup(groupBuy({ mode: PricingMode.WHOLE_ORDER }));
     expect(text(el)).not.toContain('以目前匯率重新計價所有訂單');
@@ -448,7 +543,10 @@ describe('CostsPageComponent', () => {
     const { el } = await setup(groupBuy({ status: LifecycleStatus.ARCHIVED }));
     expect(text(el)).toContain('團購已封存，費用與計價只能查看。');
     expect(button(el, '新增費用').disabled).toBe(true);
-    expect(el.querySelectorAll('.acts button')).toHaveLength(0);
+    expect(acts(el, 'c-abs')).toEqual([]);
+    expect(acts(el, 'c-pre')).toEqual(['確定分攤']);
+    expect(acts(el, 'c-con')).toEqual([]);
+    expect(hows(el, 'c-abs').every((b) => b.disabled)).toBe(true);
     expect(el.querySelector<HTMLInputElement>('[data-testid="pricing-rate"]')?.disabled).toBe(true);
     expect(button(el, '確定分攤').disabled).toBe(true);
   });

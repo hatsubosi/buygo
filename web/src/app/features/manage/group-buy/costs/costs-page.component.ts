@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -24,9 +26,14 @@ import {
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiColumns } from '../../../../shared/ui/columns/columns';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
+import { UiFold } from '../../../../shared/ui/fold/fold';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSegmented, type UiSegment } from '../../../../shared/ui/segmented/segmented';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
@@ -34,12 +41,13 @@ import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from '../progress/group-buy-id';
 import { ActionConfirmDialogComponent, type ActionConfirmData } from './action-confirm-dialog';
-import { CostDialogComponent, type CostDialogData } from './cost-dialog';
+import { CostDialogComponent, type CostDialogData, type CostDialogResult } from './cost-dialog';
 import {
   costAmount,
   costDraft,
   costInput,
   type CostDraft,
+  type CostState,
   costState,
   KIND_LABELS,
   plain,
@@ -54,6 +62,9 @@ import {
 } from './costs-view';
 import { RepriceDialogComponent, type RepriceDialogData } from './reprice-dialog';
 
+/** The choice 「不分攤」 of how a cost is shared; the others are the split methods' numbers. */
+const NOT_SHARED = 'none';
+
 /** CO-05, GB-17, PR-12 and field checks speak in the server's own sentence. */
 function serverText(err: unknown): string {
   return rpcServerText(err, [Code.FailedPrecondition, Code.InvalidArgument, Code.NotFound]);
@@ -65,10 +76,11 @@ function savedMode(mode: PricingMode | undefined): PricingMode {
 }
 
 /**
- * /manage/g/:id/costs: pricing and rates,
- * costs and how they are shared, the confirmed and estimated share tables,
- * re-pricing (a dialog) and the profit estimate. Confirmed shares are read
- * only from ListCosts; estimates only from PreviewCostShare.
+ * /manage/g/:id/costs: one sheet per cost (what it is, how it is shared, who
+ * pays how much of it, 確定分攤), pricing and rates and re-pricing folded
+ * under them, and the profit estimate at the side (at the bottom below 900px,
+ * with one line of it at the top). Confirmed shares are read only from
+ * ListCosts; estimates only from PreviewCostShare.
  */
 @Component({
   selector: 'app-costs-page',
@@ -76,10 +88,16 @@ function savedMode(mode: PricingMode | undefined): PricingMode {
   imports: [
     ReactiveFormsModule,
     UiButton,
+    UiColumns,
     UiField,
+    UiFold,
     UiInput,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSegmented,
+    UiSheet,
     UiSkeleton,
     UiTag,
   ],
@@ -93,8 +111,15 @@ export class CostsPageComponent implements OnInit {
   private readonly toast = inject(UiToastService);
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
-  protected readonly splits = SPLITS;
-  protected readonly splitLabels = SPLIT_LABELS;
+  /** How a cost is shared: not at all, or one of the three ways. */
+  protected readonly hows: UiSegment<string>[] = [
+    { value: NOT_SHARED, label: '不分攤' },
+    ...SPLITS.map((s) => ({ value: String(s), label: SPLIT_LABELS[s] })),
+  ];
+  /** Cost ID → the choice being saved, shown until the answer comes. */
+  private readonly choosing = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly pricingOpen = signal(false);
+  private readonly profitSheet = viewChild('profitSheet', { read: ElementRef });
   protected readonly modes = [
     { value: PricingMode.PER_ITEM, label: '逐項定價（下單時定住單價）' },
     { value: PricingMode.WHOLE_ORDER, label: '整單結算（到貨後再算總價）' },
@@ -158,6 +183,7 @@ export class CostsPageComponent implements OnInit {
     this.costs().map((c) => {
       const state = costState(c);
       const kind = KIND_LABELS[c.kind] ?? '';
+      const busy = this.busy().has(c.id);
       return {
         cost: c,
         // 關稅 named 關稅 needs no second line.
@@ -166,35 +192,15 @@ export class CostsPageComponent implements OnInit {
         state,
         view: STATE_VIEW[state],
         confirmed: state === 'confirmed',
-        busy: this.busy().has(c.id),
+        busy,
+        how: this.choosing().get(c.id) ?? (c.shared ? String(c.splitMethod) : NOT_SHARED),
+        shares: this.sharesOf(c, state),
       };
     }),
   );
-  protected readonly confirmedTables = computed(() =>
-    this.costs()
-      .filter((c) => costState(c) === 'confirmed')
-      .map((c) => ({
-        cost: c,
-        title: `${c.name} ${twd(c.amountTwd)} 的分攤`,
-        meta: `${SPLIT_LABELS[c.splitMethod] ?? ''}・${c.confirmedShares.length} 人`,
-        rows: shareRows(c.confirmedShares),
-        total: plain(c.confirmedSharesTotal),
-      })),
-  );
-  protected readonly previewTables = computed(() =>
-    this.costs()
-      .filter((c) => costState(c) === 'preview')
-      .map((c) => {
-        const p = this.previews().get(c.id);
-        return {
-          cost: c,
-          title: `${c.name} ${twd(c.amountTwd)} 的預估分攤`,
-          meta: p ? `${SPLIT_LABELS[c.splitMethod] ?? ''}・${p.shares.length} 人` : '',
-          rows: p ? shareRows(p.shares, true) : null,
-          total: p ? `約 ${plain(p.sharesTotal)}` : '',
-          busy: this.busy().has(c.id),
-        };
-      }),
+  /** The costs still estimated: the profit line at the top says how many. */
+  private readonly estimated = computed(
+    () => this.costs().filter((c) => costState(c) === 'preview').length,
   );
   protected readonly shippingNote = computed(() =>
     shippingNote(this.groupBuy()?.settings?.pickupOptions ?? []),
@@ -203,6 +209,57 @@ export class CostsPageComponent implements OnInit {
     const p = this.profit();
     return p ? profitView(p) : null;
   });
+  /** The profit in one line, for the top of a narrow screen. */
+  protected readonly peek = computed(() => {
+    const p = this.profit();
+    const view = this.profitView();
+    if (!p || !view) return null;
+    const waiting = this.estimated();
+    return {
+      profit: view.profit,
+      negative: view.negative,
+      text:
+        `收入 ${plain(p.revenue)}，成本 ${plain(p.cost)}。` +
+        (waiting ? `有 ${waiting} 筆費用還在預估` : ''),
+    };
+  });
+  /** 「逐項定價。報價匯率 0.22，還沒填實際結匯匯率」: what the folded pricing row says. */
+  protected readonly pricingSummary = computed(() => {
+    const s = this.groupBuy()?.settings;
+    if (!s) return '';
+    const mode = savedMode(s.pricingMode) === PricingMode.WHOLE_ORDER ? '整單結算' : '逐項定價';
+    const actual = s.actualExchangeRate
+      ? `實際結匯匯率 ${s.actualExchangeRate}`
+      : '還沒填實際結匯匯率';
+    return `${mode}。報價匯率 ${s.exchangeRate}，${actual}`;
+  });
+
+  /** Who pays how much of a shared cost: estimated until confirmed. */
+  private sharesOf(c: Cost, state: CostState) {
+    if (state === 'confirmed') {
+      return {
+        confirmed: true,
+        title: `${c.name} ${twd(c.amountTwd)} 的分攤`,
+        rows: shareRows(c.confirmedShares),
+        total: plain(c.confirmedSharesTotal),
+      };
+    }
+    if (state !== 'preview') return null;
+    const p = this.previews().get(c.id);
+    return {
+      confirmed: false,
+      title: `${c.name} ${twd(c.amountTwd)} 的預估分攤`,
+      rows: p ? shareRows(p.shares, true) : null,
+      total: p ? `約 ${plain(p.sharesTotal)}` : '',
+    };
+  }
+
+  /** The line at the top of a narrow screen: goes to the profit sheet and puts focus on it. */
+  protected toProfit(): void {
+    const sheet = this.profitSheet()?.nativeElement as HTMLElement | undefined;
+    sheet?.scrollIntoView({ block: 'start' });
+    sheet?.focus({ preventScroll: true });
+  }
 
   ngOnInit(): void {
     void this.load();
@@ -291,6 +348,7 @@ export class CostsPageComponent implements OnInit {
     const gb = this.groupBuy();
     if (!gb?.settings || this.pricingSaving() || this.archived()) return;
     this.pricingTried.set(true);
+    this.pricingOpen.set(true);
     const errs = this.rateErrors();
     if (errs.rate || errs.actualRate) return;
     const v = this.pricingForm.getRawValue();
@@ -346,7 +404,15 @@ export class CostsPageComponent implements OnInit {
         await this.afterCostChange();
       },
     };
-    this.dialog.open(CostDialogComponent, { data, sheetOnPhone: true });
+    this.dialog
+      .open<CostDialogComponent, CostDialogData, CostDialogResult>(CostDialogComponent, {
+        data,
+        sheetOnPhone: true,
+      })
+      .closed.subscribe((result) => {
+        // 刪除這筆費用 in the dialog: it has closed, and the question comes next.
+        if (result === 'delete' && cost) this.deleteCost(cost);
+      });
   }
 
   protected deleteCost(cost: Cost): void {
@@ -363,7 +429,7 @@ export class CostsPageComponent implements OnInit {
     });
   }
 
-  /** The table's 分攤 switch and 分攤方式: saved at once with UpdateCost. */
+  /** Whether and how a cost is shared: saved at once with UpdateCost. */
   protected async setSharing(
     cost: Cost,
     change: { shared?: boolean; split?: SplitMethod },
@@ -394,16 +460,27 @@ export class CostsPageComponent implements OnInit {
     }
   }
 
-  /** A switch or select that could not be saved shows the saved value again. */
-  protected async onShared(cost: Cost, event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    if (!(await this.setSharing(cost, { shared: input.checked }))) input.checked = cost.shared;
-  }
-
-  protected async onSplit(cost: Cost, event: Event): Promise<void> {
-    const select = event.target as HTMLSelectElement;
-    const ok = await this.setSharing(cost, { split: Number(select.value) as SplitMethod });
-    if (!ok) select.value = String(costDraft(cost).split);
+  /**
+   * The choice of how to share, saved at once. Until the answer comes the
+   * switch shows the choice; one that could not be saved goes back to what is saved.
+   */
+  protected async onHow(cost: Cost, how: string | undefined): Promise<void> {
+    if (how === undefined) return;
+    this.choosing.update((m) => new Map(m).set(cost.id, how));
+    try {
+      await this.setSharing(
+        cost,
+        how === NOT_SHARED
+          ? { shared: false }
+          : { shared: true, split: Number(how) as SplitMethod },
+      );
+    } finally {
+      this.choosing.update((m) => {
+        const next = new Map(m);
+        next.delete(cost.id);
+        return next;
+      });
+    }
   }
 
   protected confirmShare(cost: Cost): void {
