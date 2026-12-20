@@ -26,26 +26,37 @@ async function settle() {
   fixture.detectChanges();
 }
 
+const removeFn = vi.fn();
+
 async function open(template: SpecTemplate | null = null, run?: Run) {
   const runFn = vi.fn<Run>(run ?? (() => Promise.resolve()));
   const ref = TestBed.inject(UiDialog).open<
     SpecTemplateDialogComponent,
     SpecTemplateDialogData,
     boolean
-  >(SpecTemplateDialogComponent, { size: 'form', data: { template, run: runFn } });
+  >(SpecTemplateDialogComponent, {
+    size: 'form',
+    data: { template, run: runFn, remove: removeFn },
+  });
   const closed = vi.fn();
   ref.closed.subscribe(closed);
   await settle();
   return { run: runFn, closed };
 }
 
-const dialog = () => document.querySelector<HTMLElement>('.ui-dialog')!;
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const field = (name: string) =>
   dialog().querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${name}"]`)!;
 const button = (text: string) =>
   Array.from(dialog().querySelectorAll('button')).find((b) => b.textContent?.trim() === text)!;
-const fieldError = (name: string) =>
-  field(name).closest('ui-field')?.querySelector('.ui-field__error')?.textContent?.trim() ?? '';
+/** The message under a field: the element its aria-describedby points at, while the field is invalid. */
+const fieldError = (name: string) => {
+  const f = field(name);
+  if (f.getAttribute('aria-invalid') !== 'true') return '';
+  return (
+    document.getElementById(f.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? ''
+  );
+};
 
 function type(name: string, value: string) {
   const input = field(name);
@@ -71,9 +82,9 @@ afterEach(() => {
 describe('SpecTemplateDialogComponent: new', () => {
   it('has a name and a textarea for the spec names, with a hint to write one per line', async () => {
     await open();
-    expect(dialog().querySelector('.ui-dialog__title')?.textContent).toBe('新增規格模板');
-    const labels = Array.from(dialog().querySelectorAll('.ui-field__name')).map((l) =>
-      l.textContent?.replace(/\s+/g, ' ').trim(),
+    expect(dialog().querySelector('h3')?.textContent).toBe('新增規格模板');
+    const labels = Array.from(dialog().querySelectorAll('label')).map((l) =>
+      l.firstElementChild?.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(labels).toEqual(['名稱', '規格名稱']);
     expect(field('specNames').tagName).toBe('TEXTAREA');
@@ -139,7 +150,7 @@ describe('SpecTemplateDialogComponent: new', () => {
     type('name', '尺寸');
     type('specNames', 'S\nM');
     await press('新增');
-    expect(dialog().querySelector('.ui-dialog__error')?.textContent).toContain('連不上伺服器');
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('連不上伺服器');
     expect(field('name').value).toBe('尺寸');
     expect(field('specNames').value).toBe('S\nM');
     expect(closed).not.toHaveBeenCalled();
@@ -149,7 +160,7 @@ describe('SpecTemplateDialogComponent: new', () => {
 describe('SpecTemplateDialogComponent: edit', () => {
   it('is prefilled, one spec name per line in order', async () => {
     await open(stored);
-    expect(dialog().querySelector('.ui-dialog__title')?.textContent).toBe('編輯規格模板');
+    expect(dialog().querySelector('h3')?.textContent).toBe('編輯規格模板');
     expect(field('name').value).toBe('衣服尺寸');
     expect(field('specNames').value).toBe('XL\nS\nM');
     expect(button('儲存')).toBeDefined();
@@ -162,5 +173,21 @@ describe('SpecTemplateDialogComponent: edit', () => {
     const [payload, editing] = run.mock.calls[0] as [SpecTemplateWrite, SpecTemplate];
     expect(payload).toEqual({ name: '衣服尺寸', specNames: ['XL', 'S', 'M', 'L'] });
     expect(editing.id).toBe('s1');
+  });
+});
+
+describe('SpecTemplateDialogComponent: 刪除', () => {
+  it('is not on the form that adds a template', async () => {
+    await open();
+    expect(button('刪除')).toBeUndefined();
+  });
+
+  it('is on the form that edits one: it closes the dialog and hands the template to the page', async () => {
+    const { run, closed } = await open(stored);
+    await press('刪除');
+    expect(removeFn).toHaveBeenCalledWith(stored);
+    expect(run).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenCalledWith(undefined);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

@@ -29,6 +29,8 @@ export interface SpecTemplateDialogData {
   template: SpecTemplate | null;
   /** Rejects with an Error whose message is the sentence to show by the buttons. */
   run: (payload: SpecTemplateWrite, editing: SpecTemplate | null) => Promise<void>;
+  /** 刪除 was pressed: the dialog closes right after, and the page asks to confirm. */
+  remove: (template: SpecTemplate) => void;
 }
 
 /**
@@ -66,6 +68,18 @@ export interface SpecTemplateDialogData {
         </ui-field>
         <button type="submit" hidden></button>
       </form>
+      @if (data.template; as t) {
+        <div class="remove">
+          <button
+            uiButton="text-danger"
+            type="button"
+            [disabled]="ref.submitting()"
+            (click)="remove(t)"
+          >
+            刪除
+          </button>
+        </div>
+      }
       <ng-container uiDialogFooter>
         <button uiButton="secondary" type="button" uiDialogCancel>取消</button>
         <button uiButton="primary" type="button" [submitting]="ref.submitting()" (click)="submit()">
@@ -80,11 +94,17 @@ export interface SpecTemplateDialogData {
       flex-direction: column;
       gap: 14px;
     }
+
+    .remove {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
   `,
 })
 export class SpecTemplateDialogComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
-  private readonly data = inject<SpecTemplateDialogData>(DIALOG_DATA);
+  protected readonly data = inject<SpecTemplateDialogData>(DIALOG_DATA);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly editing = this.data.template !== null;
@@ -113,6 +133,12 @@ export class SpecTemplateDialogComponent {
 
   protected touch(field: SpecField): void {
     this.touched.update((t) => ({ ...t, [field]: true }));
+  }
+
+  protected remove(t: SpecTemplate): void {
+    if (this.ref.submitting()) return;
+    this.data.remove(t);
+    this.ref.close();
   }
 
   protected async submit(): Promise<void> {

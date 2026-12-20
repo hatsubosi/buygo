@@ -1,4 +1,4 @@
-<div class="page">
+<ui-page>
   <app-admin-header />
 
   @if (phone()) {
@@ -7,6 +7,7 @@
 
   <div class="cols">
     <section class="list" aria-label="公告列表">
+      <h2 class="title">公告</h2>
       @if (loading()) {
         <ui-skeleton [rows]="3" />
       } @else if (loadFailed(); as failed) {
@@ -14,47 +15,27 @@
       } @else if (rows().length === 0) {
         <ui-empty message="還沒有公告" />
       } @else {
-        <table class="table ui-card-table">
-          <thead>
-            <tr>
-              <th scope="col">標題</th>
-              <th scope="col">顯示期間</th>
-              <th scope="col">置頂</th>
-              <th scope="col">狀態</th>
-              <th scope="col"><span class="sr-only">動作</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (v of views(); track v.a.id) {
-              <tr [attr.data-announcement]="v.a.id" [class.editing]="editing()?.id === v.a.id">
-                <th scope="row" class="title">{{ v.a.title }}</th>
-                <td class="period" data-label="顯示期間">{{ v.period }}</td>
-                <td data-label="置頂">{{ v.a.pinned ? '是' : '否' }}</td>
-                <td data-label="狀態">
-                  <ui-tag [tone]="v.tone">{{ v.status }}</ui-tag>
-                </td>
-                <td class="actions">
-                  <button
-                    uiButton="secondary"
-                    type="button"
-                    [attr.aria-label]="'編輯：' + v.a.title"
-                    (click)="edit(v.a)"
-                  >
-                    編輯
-                  </button>
-                  <button
-                    uiButton="danger"
-                    type="button"
-                    [attr.aria-label]="'刪除：' + v.a.title"
-                    (click)="remove(v.a)"
-                  >
-                    刪除
-                  </button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <div class="ui-rows">
+          @for (v of views(); track v.a.id) {
+            <button
+              type="button"
+              class="row"
+              [attr.data-announcement]="v.a.id"
+              [class.is-lit]="editing()?.id === v.a.id"
+              (click)="edit(v.a)"
+            >
+              <span class="name">
+                <b data-testid="announcement-title">{{ v.a.title }}</b>
+                @if (v.a.pinned) {
+                  <ui-tag tone="closed">置頂</ui-tag>
+                }
+              </span>
+              <ui-tag class="status" [tone]="v.tone">{{ v.status }}</ui-tag>
+              <span class="line" data-testid="announcement-period">{{ v.period }}</span>
+            </button>
+          }
+        </div>
+        <p class="count">共 {{ rows().length }} 則。點一列就是編輯，刪除在編輯裡。</p>
       }
     </section>
 
@@ -64,8 +45,9 @@
           [announcement]="editing()"
           [run]="save"
           (cancelled)="stopEditing()"
+          (removed)="removeEditing()"
         />
       </section>
     }
   </div>
-</div>
+</ui-page>

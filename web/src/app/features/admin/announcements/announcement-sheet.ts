@@ -9,6 +9,8 @@ import type { AnnouncementPayload } from './announcement-view';
 export interface AnnouncementSheetData {
   /** Unset adds an announcement; set edits it. */
   announcement: Announcement | null;
+  /** 刪除 in the form: the sheet closes first, the page then asks (one dialog at a time). */
+  remove?: (announcement: Announcement) => void;
   /** Rejects with an Error whose message is the sentence to show. */
   run: (payload: AnnouncementPayload, editing: Announcement | null) => Promise<void>;
 }
@@ -26,6 +28,7 @@ export interface AnnouncementSheetData {
         [heading]="false"
         (saved)="ref.close(true)"
         (cancelled)="ref.requestClose()"
+        (removed)="remove()"
       />
     </ui-dialog-frame>
   `,
@@ -33,4 +36,11 @@ export interface AnnouncementSheetData {
 export class AnnouncementSheetComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
   protected readonly data = inject<AnnouncementSheetData>(DIALOG_DATA);
+
+  protected remove(): void {
+    const a = this.data.announcement;
+    if (!a) return;
+    this.data.remove?.(a);
+    this.ref.close();
+  }
 }

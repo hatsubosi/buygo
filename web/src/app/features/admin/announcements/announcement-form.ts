@@ -10,13 +10,16 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { Announcement } from '../../../core/api/gen/buygo/v1/user_pb';
+import { UiAdd, UiAdds } from '../../../shared/ui/add/add';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChoice } from '../../../shared/ui/choice/choice';
 import { UiDialogRef } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { withZoneHint } from '../../../shared/utils/local-time';
 import {
   type AnnouncementField,
@@ -38,33 +41,47 @@ import {
 @Component({
   selector: 'app-announcement-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, UiButton, UiChoice, UiField, UiInput],
+  imports: [
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    UiAdd,
+    UiAdds,
+    UiButton,
+    UiChoice,
+    UiField,
+    UiInput,
+    UiSheet,
+  ],
   host: { '[class.in-sheet]': '!heading()' },
   template: `
-    <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
-      @if (heading()) {
-        <h2>{{ editing() ? '編輯公告' : '新增公告' }}</h2>
-      }
-      <ui-field label="標題" [error]="errorOf('title')">
-        <input
-          uiInput
-          data-field="title"
-          formControlName="title"
-          autocomplete="off"
-          placeholder="一行說完重點"
-          (blur)="touch('title')"
-        />
-      </ui-field>
-      <ui-field label="內文" optional hint="純文字，可換行" [error]="errorOf('body')">
-        <textarea
-          uiInput
-          data-field="body"
-          formControlName="body"
-          rows="4"
-          (blur)="touch('body')"
-        ></textarea>
-      </ui-field>
-      <div class="times">
+    @if (heading()) {
+      <ui-sheet [heading]="editing() ? '編輯公告' : '新增公告'" padded>
+        <ng-container [ngTemplateOutlet]="body" />
+      </ui-sheet>
+    } @else {
+      <ng-container [ngTemplateOutlet]="body" />
+    }
+    <ng-template #body>
+      <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
+        <ui-field label="標題" [error]="errorOf('title')">
+          <input
+            uiInput
+            data-field="title"
+            formControlName="title"
+            autocomplete="off"
+            placeholder="一行說完重點"
+            (blur)="touch('title')"
+          />
+        </ui-field>
+        <ui-field label="內文" optional hint="純文字，可換行" [error]="errorOf('body')">
+          <textarea
+            uiInput
+            data-field="body"
+            formControlName="body"
+            rows="4"
+            (blur)="touch('body')"
+          ></textarea>
+        </ui-field>
         <ui-field label="開始顯示" [hint]="startsHint()" [error]="errorOf('startsAt')">
           <input
             uiInput
@@ -74,33 +91,56 @@ import {
             (blur)="touch('startsAt')"
           />
         </ui-field>
-        <ui-field label="結束顯示" optional [hint]="endsHint()" [error]="errorOf('endsAt')">
-          <input
-            uiInput
-            data-field="endsAt"
-            type="datetime-local"
-            formControlName="endsAt"
-            (blur)="touch('endsAt')"
-          />
-        </ui-field>
-      </div>
-      <ui-choice><input type="checkbox" formControlName="pinned" />置頂</ui-choice>
-      <div class="actions">
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
+        @if (showEnds()) {
+          <ui-field label="結束顯示" optional [hint]="endsHint()" [error]="errorOf('endsAt')">
+            <input
+              uiInput
+              data-field="endsAt"
+              type="datetime-local"
+              formControlName="endsAt"
+              (blur)="touch('endsAt')"
+            />
+          </ui-field>
+        } @else {
+          <div uiAdds>
+            <button uiAdd (click)="addEnds()">結束顯示時間 <small>不加就一直顯示</small></button>
+          </div>
         }
-        <div class="buttons">
-          @if (editing()) {
-            <button uiButton="secondary" type="button" [disabled]="submitting()" (click)="cancel()">
-              取消
-            </button>
+        <ui-choice><input type="checkbox" formControlName="pinned" />置頂</ui-choice>
+        <div class="actions">
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
           }
-          <button uiButton="primary" type="submit" size="page" [submitting]="submitting()">
-            {{ editing() ? '儲存' : '發布' }}
-          </button>
+          <div class="buttons">
+            @if (editing()) {
+              <button
+                uiButton="secondary"
+                type="button"
+                [disabled]="submitting()"
+                (click)="cancel()"
+              >
+                取消
+              </button>
+            }
+            <button uiButton="primary" type="submit" size="page" [submitting]="submitting()">
+              {{ editing() ? '儲存' : '發布' }}
+            </button>
+          </div>
+          @if (editing()) {
+            <div class="remove">
+              <button
+                uiButton="text-danger"
+                type="button"
+                [disabled]="submitting()"
+                (click)="remove()"
+              >
+                刪除
+              </button>
+            </div>
+          }
         </div>
-      </div>
-    </form>
+      </form>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -111,18 +151,6 @@ import {
       display: flex;
       flex-direction: column;
       gap: 12px;
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 700;
-    }
-
-    .times {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 10px;
     }
 
     .actions {
@@ -188,6 +216,10 @@ export class AnnouncementFormComponent {
   readonly saved = output<void>();
   /** 取消 was pressed. */
   readonly cancelled = output<void>();
+  /** 刪除 was pressed (only offered while editing). */
+  readonly removed = output<void>();
+  /** The optional end time is on the form: it has a value, or 加上 was pressed. */
+  protected readonly showEnds = signal(false);
 
   protected readonly editing = computed(() => this.announcement() !== null);
   protected readonly form = new FormGroup({
@@ -246,6 +278,16 @@ export class AnnouncementFormComponent {
     this.cancelled.emit();
   }
 
+  protected remove(): void {
+    if (this.submitting()) return;
+    this.removed.emit();
+  }
+
+  protected addEnds(): void {
+    this.showEnds.set(true);
+    setTimeout(() => this.focusField('endsAt'));
+  }
+
   protected async submit(): Promise<void> {
     if (this.submitting()) return;
     this.submitted.set(true);
@@ -280,6 +322,7 @@ export class AnnouncementFormComponent {
     const base = announcement ? valueOf(announcement) : blankValue(new Date());
     this.form.reset(base);
     this.baseline.set(base);
+    this.showEnds.set(base.endsAt !== '');
     this.submitted.set(false);
     this.touched.set({});
     this.error.set('');

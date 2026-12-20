@@ -45,6 +45,12 @@ function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
 const button = (el: HTMLElement, text: string) =>
   Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
 
+/** 加上結束顯示時間: the optional end time shows only once it is added or has a value. */
+function addEnds(fixture: ComponentFixture<unknown>, el: HTMLElement) {
+  el.querySelector<HTMLButtonElement>('button[uiAdd]')!.click();
+  fixture.detectChanges();
+}
+
 async function press(fixture: ComponentFixture<unknown>, el: HTMLElement, text: string) {
   button(el, text)!.click();
   await fixture.whenStable();
@@ -59,11 +65,18 @@ describe('AnnouncementFormComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   it('creating: empty, starts at the current minute, 發布, no 取消', async () => {
-    const { el } = await setup();
+    const { fixture, el } = await setup();
     expect(el.querySelector('h2')?.textContent).toBe('新增公告');
     expect(field(el, 'title').value).toBe('');
     expect(field(el, 'startsAt').value).toBe('2026-12-12T10:07');
+    // The end time is optional: it sits behind 加上 until it is added.
+    expect(field(el, 'endsAt')).toBeNull();
+    expect(el.querySelector('button[uiAdd]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '+加上結束顯示時間 不加就一直顯示',
+    );
+    addEnds(fixture, el);
     expect(field(el, 'endsAt').value).toBe('');
+    expect(el.querySelector('button[uiAdd]')).toBeNull();
     expect(el.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
     expect(el.textContent).toContain('結束顯示');
     expect(el.textContent).toContain('不填就一直顯示');
@@ -104,6 +117,7 @@ describe('AnnouncementFormComponent', () => {
   it('refuses an end equal to the start, and a title of 101 characters', async () => {
     const { fixture, el, run } = await setup();
     type(field(el, 'title'), '字'.repeat(101));
+    addEnds(fixture, el);
     type(field(el, 'endsAt'), '2026-12-12T10:07');
     await press(fixture, el, '發布');
     expect(run).not.toHaveBeenCalled();
@@ -124,6 +138,7 @@ describe('AnnouncementFormComponent', () => {
     const { fixture, el, run, saved } = await setup();
     type(field(el, 'title'), '  新公告 ');
     type(field(el, 'body'), '內文\n第二行');
+    addEnds(fixture, el);
     type(field(el, 'endsAt'), '2026-12-13T10:00');
     el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
     await press(fixture, el, '發布');
@@ -136,7 +151,7 @@ describe('AnnouncementFormComponent', () => {
     expect(timestampDate(payload.endsAt!).toISOString()).toBe('2026-12-13T02:00:00.000Z');
     expect(saved).toHaveBeenCalledTimes(1);
     expect(field(el, 'title').value).toBe('');
-    expect(field(el, 'endsAt').value).toBe('');
+    expect(field(el, 'endsAt')).toBeNull();
     expect(el.textContent).not.toContain('請填寫標題');
   });
 
@@ -244,7 +259,7 @@ describe('AnnouncementFormComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(field(el, 'title').value).toBe('另一則');
-    expect(field(el, 'endsAt').value).toBe('');
+    expect(field(el, 'endsAt')).toBeNull();
     expect(fixture.componentInstance.dirty()).toBe(false);
     fixture.componentRef.setInput('announcement', null);
     fixture.detectChanges();
@@ -252,6 +267,17 @@ describe('AnnouncementFormComponent', () => {
     fixture.detectChanges();
     expect(field(el, 'title').value).toBe('');
     expect(el.querySelector('h2')?.textContent).toBe('新增公告');
+  });
+
+  it('offers 刪除 only while editing, and says so through removed', async () => {
+    const created = await setup();
+    expect(button(created.el, '刪除')).toBeUndefined();
+    const { fixture, el } = await setup(stored);
+    const removed = vi.fn();
+    fixture.componentInstance.removed.subscribe(removed);
+    expect(button(el, '刪除')!.classList.contains('ui-btn--text-danger')).toBe(true);
+    button(el, '刪除')!.click();
+    expect(removed).toHaveBeenCalledTimes(1);
   });
 
   it('shows the typed text as text, never as markup', async () => {

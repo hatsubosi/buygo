@@ -32,26 +32,37 @@ async function settle() {
   fixture.detectChanges();
 }
 
+const removeFn = vi.fn();
+
 async function open(template: RateRoundingTemplate | null = null, run?: Run) {
   const runFn = vi.fn<Run>(run ?? (() => Promise.resolve()));
   const ref = TestBed.inject(UiDialog).open<
     RateTemplateDialogComponent,
     RateTemplateDialogData,
     boolean
-  >(RateTemplateDialogComponent, { size: 'form', data: { template, run: runFn } });
+  >(RateTemplateDialogComponent, {
+    size: 'form',
+    data: { template, run: runFn, remove: removeFn },
+  });
   const closed = vi.fn();
   ref.closed.subscribe(closed);
   await settle();
   return { ref: ref as UiDialogRef<boolean>, run: runFn, closed };
 }
 
-const dialog = () => document.querySelector<HTMLElement>('.ui-dialog')!;
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const field = (name: string) =>
   dialog().querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${name}"]`)!;
 const button = (text: string) =>
   Array.from(dialog().querySelectorAll('button')).find((b) => b.textContent?.trim() === text)!;
-const fieldError = (name: string) =>
-  field(name).closest('ui-field')?.querySelector('.ui-field__error')?.textContent?.trim() ?? '';
+/** The message under a field: the element its aria-describedby points at, while the field is invalid. */
+const fieldError = (name: string) => {
+  const f = field(name);
+  if (f.getAttribute('aria-invalid') !== 'true') return '';
+  return (
+    document.getElementById(f.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? ''
+  );
+};
 
 function type(name: string, value: string) {
   const input = field(name) as HTMLInputElement;
@@ -92,9 +103,9 @@ afterEach(() => {
 describe('RateTemplateDialogComponent: new', () => {
   it('has the five fields, 新增 and 取消', async () => {
     await open();
-    expect(dialog().querySelector('.ui-dialog__title')?.textContent).toBe('新增匯率進位模板');
-    const labels = Array.from(dialog().querySelectorAll('.ui-field__name')).map((l) =>
-      l.textContent?.replace(/\s+/g, ' ').trim(),
+    expect(dialog().querySelector('h3')?.textContent).toBe('新增匯率進位模板');
+    const labels = Array.from(dialog().querySelectorAll('label')).map((l) =>
+      l.firstElementChild?.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(labels).toEqual(['名稱', '來源幣別', '匯率', '進位方式', '進位位數']);
     expect(button('新增')).toBeDefined();
@@ -136,7 +147,7 @@ describe('RateTemplateDialogComponent: new', () => {
     });
     expect(editing).toBeNull();
     expect(closed).toHaveBeenCalledWith(true);
-    expect(document.querySelector('.ui-dialog')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('sends nothing for a blank form, shows each error at its field and focuses the first', async () => {
@@ -148,7 +159,7 @@ describe('RateTemplateDialogComponent: new', () => {
     expect(fieldError('sourceCurrency')).toContain('三個大寫英文字母');
     expect(fieldError('exchangeRate')).toBeTruthy();
     expect(document.activeElement).toBe(field('name'));
-    expect(dialog().querySelector('.ui-dialog__error')).toBeNull();
+    expect(dialog().querySelector('[role="alert"]')).toBeNull();
   });
 
   it('focuses the rate when only it is wrong', async () => {
@@ -181,7 +192,7 @@ describe('RateTemplateDialogComponent: new', () => {
     await fillGood();
     await press('新增');
     expect(run).toHaveBeenCalledTimes(1);
-    expect(dialog().querySelector('.ui-dialog__error')?.textContent).toContain(
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
       'exchange_rate 必須是數字',
     );
     expect(field('name').value).toBe('  日本代購  ');
@@ -204,11 +215,11 @@ describe('RateTemplateDialogComponent: new', () => {
     expect(run).toHaveBeenCalledTimes(1);
     ref.requestClose();
     await settle();
-    expect(document.querySelector('.ui-dialog')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     finish();
     await settle();
     await settle();
-    expect(document.querySelector('.ui-dialog')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('closes with 取消 and sends nothing', async () => {
@@ -229,7 +240,7 @@ describe('RateTemplateDialogComponent: new', () => {
 describe('RateTemplateDialogComponent: edit', () => {
   it('is prefilled with the template and says 編輯 and 儲存', async () => {
     await open(stored);
-    expect(dialog().querySelector('.ui-dialog__title')?.textContent).toBe('編輯匯率進位模板');
+    expect(dialog().querySelector('h3')?.textContent).toBe('編輯匯率進位模板');
     expect(field('name').value).toBe('韓國代購');
     expect(field('sourceCurrency').value).toBe('KRW');
     expect(field('exchangeRate').value).toBe('0.0270');
@@ -281,5 +292,21 @@ describe('RateTemplateDialogComponent: edit', () => {
     });
     await open(eur);
     expect(field('sourceCurrency').value).toBe('EUR');
+  });
+});
+
+describe('RateTemplateDialogComponent: 刪除', () => {
+  it('is not on the form that adds a template', async () => {
+    await open();
+    expect(button('刪除')).toBeUndefined();
+  });
+
+  it('is on the form that edits one: it closes the dialog and hands the template to the page', async () => {
+    const { run, closed } = await open(stored);
+    await press('刪除');
+    expect(removeFn).toHaveBeenCalledWith(stored);
+    expect(run).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenCalledWith(undefined);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

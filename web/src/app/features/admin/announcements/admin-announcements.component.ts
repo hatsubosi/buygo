@@ -11,6 +11,7 @@ import {
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { Announcement } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AdminAnnouncementsService } from '../../../core/user/admin-announcements.service';
+import { UiPage } from '../../../shared/ui/page/page';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
@@ -45,8 +46,8 @@ function isNotFound(err: unknown): boolean {
 
 /**
  * /admin/announcements: every announcement in the
- * server's order, with 新增 and 編輯 in one form (a side panel on desktop, a
- * bottom sheet on phones) and 刪除 behind a confirm dialog. The status words
+ * server's order, with 新增 and 編輯 (press a row) in one form (a side panel on desktop, a
+ * bottom sheet on phones) and 刪除 inside the form, behind a confirm dialog. The status words
  * are worked out here from the times and the clock.
  */
 @Component({
@@ -56,6 +57,7 @@ function isNotFound(err: unknown): boolean {
     AdminHeaderComponent,
     AnnouncementFormComponent,
     UiButton,
+    UiPage,
     UiSkeleton,
     UiEmpty,
     UiLoadError,
@@ -173,7 +175,7 @@ export class AdminAnnouncementsComponent implements OnInit {
     else this.editing.set(null);
   }
 
-  protected remove(a: Announcement): void {
+  private remove(a: Announcement): void {
     this.dialogs.open(UiConfirmDialog, {
       data: {
         title: '刪除這則公告？',
@@ -203,9 +205,23 @@ export class AdminAnnouncementsComponent implements OnInit {
     });
   }
 
+  /** 刪除 in the panel's form: it is the announcement being edited. */
+  protected removeEditing(): void {
+    const a = this.editing();
+    if (a) this.remove(a);
+  }
+
   private openSheet(announcement: Announcement | null): void {
-    const data: AnnouncementSheetData = { announcement, run: this.save };
-    this.dialogs.open(AnnouncementSheetComponent, { sheet: true, data });
+    let removing: Announcement | undefined;
+    const data: AnnouncementSheetData = {
+      announcement,
+      // One dialog at a time: the question comes up once the sheet has closed.
+      remove: (a) => (removing = a),
+      run: this.save,
+    };
+    this.dialogs.open(AnnouncementSheetComponent, { sheet: true, data }).closed.subscribe(() => {
+      if (removing) this.remove(removing);
+    });
   }
 
   private startEditing(a: Announcement): void {

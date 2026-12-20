@@ -131,17 +131,30 @@ async function settle(fixture: ComponentFixture<unknown>) {
   fixture.detectChanges();
 }
 
-const dialog = () => document.querySelector<HTMLElement>('.ui-dialog');
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const section = (el: HTMLElement, kind: 'rate' | 'spec') =>
   el.querySelector<HTMLElement>(`[data-section="${kind}"]`)!;
 const rateRows = (el: HTMLElement) =>
-  Array.from(section(el, 'rate').querySelectorAll<HTMLElement>('tbody tr'));
+  Array.from(section(el, 'rate').querySelectorAll<HTMLElement>('button[data-template]'));
 const specRows = (el: HTMLElement) =>
-  Array.from(section(el, 'spec').querySelectorAll<HTMLElement>('li[data-template]'));
+  Array.from(section(el, 'spec').querySelectorAll<HTMLElement>('button[data-template]'));
+const nameOf = (row: Element) =>
+  row.querySelector('[data-testid="template-name"]')?.textContent?.trim();
+/** The row to press for a template, by its name. */
+const row = (el: HTMLElement, name: string) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('button[data-template]')).find(
+    (b) => nameOf(b) === name,
+  )!;
+/** The 新增 of a block, found by its accessible name. */
+const add = (root: ParentNode, label: string) =>
+  root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+/** Press the row, then 刪除 inside its dialog: the confirm question comes up once the form has closed. */
+async function askDelete(fixture: ComponentFixture<unknown>, el: HTMLElement, name: string) {
+  await click(fixture, row(el, name));
+  await click(fixture, button(dialog()!, '刪除'));
+}
 const button = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
-const byName = (root: ParentNode, label: string) =>
-  root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const field = (root: ParentNode, name: string) =>
   root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${name}"]`)!;
 
@@ -182,8 +195,8 @@ describe('AdminTemplatesComponent: the page', () => {
     const { el } = await setup();
     expect(section(el, 'rate').querySelector('h2')?.textContent).toBe('匯率進位模板');
     expect(section(el, 'spec').querySelector('h2')?.textContent).toBe('規格模板');
-    expect(button(section(el, 'rate'), '新增匯率進位模板')).toBeDefined();
-    expect(button(section(el, 'spec'), '新增規格模板')).toBeDefined();
+    expect(add(section(el, 'rate'), '新增匯率進位模板')).toBeDefined();
+    expect(add(section(el, 'spec'), '新增規格模板')).toBeDefined();
   });
 
   it('asks the server once for each list', async () => {
@@ -197,30 +210,27 @@ describe('AdminTemplatesComponent: the rate list', () => {
   it('keeps the server order and shows name, currency, rate and the rounding in words', async () => {
     const { el } = await setup();
     const rows = rateRows(el).map((r) => [
-      r.querySelector('th')?.textContent?.trim(),
-      ...Array.from(r.querySelectorAll('td[data-label]')).map(text),
+      nameOf(r),
+      r.querySelector('[data-testid="template-line"]')?.textContent?.trim(),
     ]);
     expect(rows).toEqual([
-      ['韓國代購', 'KRW', '0.0270', '四捨五入到十位'],
-      ['日本代購（分攤報價）', 'JPY', '0.215', '無條件進位到個位'],
-      ['日本代購（含運報價）', 'JPY', '0.235', '無條件進位到十位'],
+      ['韓國代購', 'KRW，匯率 0.0270，四捨五入到十位'],
+      ['日本代購（分攤報價）', 'JPY，匯率 0.215，無條件進位到個位'],
+      ['日本代購（含運報價）', 'JPY，匯率 0.235，無條件進位到十位'],
     ]);
   });
 
-  it('has the column headers 名稱, 幣別, 匯率, 進位 and an action column', async () => {
+  it('has no table: each template is one row to press, named by its own text', async () => {
     const { el } = await setup();
-    const heads = Array.from(section(el, 'rate').querySelectorAll('thead th')).map(text);
-    expect(heads).toEqual(['名稱', '幣別', '匯率', '進位', '動作']);
+    expect(section(el, 'rate').querySelector('table')).toBeNull();
+    expect(rateRows(el)[0].textContent).toContain('韓國代購');
+    expect(rateRows(el)[0].textContent).toContain('KRW，匯率 0.0270，四捨五入到十位');
+    expect(rateRows(el)[0].querySelectorAll('button')).toHaveLength(0);
   });
 
-  it('names the template in each 編輯 and 刪除 button', async () => {
+  it('says that a row is pressed to edit and 刪除 is inside the edit', async () => {
     const { el } = await setup();
-    const buttons = Array.from(rateRows(el)[0].querySelectorAll('button'));
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
-      '編輯：韓國代購',
-      '刪除：韓國代購',
-    ]);
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['編輯', '刪除']);
+    expect(text(el)).toContain('點一列就是編輯，刪除在編輯裡。');
   });
 
   it('shows user text as text, never as markup', async () => {
@@ -232,7 +242,7 @@ describe('AdminTemplatesComponent: the rate list', () => {
       rounding: { method: RoundingMethod.CEIL, digit: 0 },
     });
     const { el } = await setup({ rates: [evil] });
-    expect(rateRows(el)[0].querySelector('th')?.textContent).toBe(evil.name);
+    expect(nameOf(rateRows(el)[0])).toBe(evil.name);
     expect(el.querySelector('b')).toBeNull();
     expect(el.querySelector('img')).toBeNull();
   });
@@ -248,8 +258,8 @@ describe('AdminTemplatesComponent: the spec list', () => {
   it('keeps the server order and shows each name with its spec names as chips, in order', async () => {
     const { el } = await setup();
     const rows = specRows(el).map((r) => [
-      r.querySelector('.name')?.textContent?.trim(),
-      Array.from(r.querySelectorAll('.chip')).map((c) => c.textContent?.trim()),
+      nameOf(r),
+      Array.from(r.querySelectorAll('[data-testid="spec-tag"]')).map((c) => c.textContent?.trim()),
     ]);
     expect(rows).toEqual([
       ['鞋子尺寸（日本）', ['26', '23.5', '24']],
@@ -257,19 +267,18 @@ describe('AdminTemplatesComponent: the spec list', () => {
     ]);
   });
 
-  it('names the template in each 編輯 and 刪除 button', async () => {
+  it('names the template in the row to press, its spec names after it', async () => {
     const { el } = await setup();
-    expect(
-      Array.from(specRows(el)[1].querySelectorAll('button')).map((b) =>
-        b.getAttribute('aria-label'),
-      ),
-    ).toEqual(['編輯：衣服尺寸', '刪除：衣服尺寸']);
+    expect(nameOf(specRows(el)[1])).toBe('衣服尺寸');
+    expect(specRows(el)[1].querySelectorAll('[data-testid="spec-tag"]')).toHaveLength(4);
   });
 
   it('shows spec names as text, never as markup', async () => {
     const evil = create(SpecTemplateSchema, { id: 'x', name: 'a', specNames: ['<i>斜</i>'] });
     const { el } = await setup({ specs: [evil] });
-    expect(specRows(el)[0].querySelector('.chip')?.textContent).toBe('<i>斜</i>');
+    expect(specRows(el)[0].querySelector('[data-testid="spec-tag"]')?.textContent).toBe(
+      '<i>斜</i>',
+    );
     expect(el.querySelector('i')).toBeNull();
   });
 
@@ -325,7 +334,7 @@ describe('AdminTemplatesComponent: loading and failing, each list on its own', (
 
   it('can still add to a section whose list failed', async () => {
     const { fixture, el } = await setup({ rateError: new ConnectError('boom', Code.Internal) });
-    await click(fixture, button(section(el, 'rate'), '新增匯率進位模板'));
+    await click(fixture, add(section(el, 'rate'), '新增匯率進位模板'));
     expect(dialog()?.textContent).toContain('新增匯率進位模板');
   });
 });
@@ -339,8 +348,8 @@ describe('AdminTemplatesComponent: create a rate template', () => {
 
   it('opens the form, sends it, reloads only the rate list from the server and says so', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, button(el, '新增匯率進位模板'));
-    expect(dialog()?.querySelector('.ui-dialog__title')?.textContent).toBe('新增匯率進位模板');
+    await click(fixture, add(el, '新增匯率進位模板'));
+    expect(dialog()?.querySelector('h3')?.textContent).toBe('新增匯率進位模板');
     service.listRateRoundingTemplates.mockResolvedValueOnce([...RATES, jp]);
     await fillAndSend(fixture);
     expect(service.createRateRoundingTemplate).toHaveBeenCalledWith({
@@ -361,9 +370,9 @@ describe('AdminTemplatesComponent: create a rate template', () => {
     service.createRateRoundingTemplate.mockRejectedValueOnce(
       new ConnectError('boom', Code.Unavailable),
     );
-    await click(fixture, button(el, '新增匯率進位模板'));
+    await click(fixture, add(el, '新增匯率進位模板'));
     await fillAndSend(fixture);
-    expect(dialog()?.querySelector('.ui-dialog__error')?.textContent).toContain(
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       '連不上伺服器，請再試一次',
     );
     expect(field(dialog()!, 'name').value).toBe(' 新模板 ');
@@ -377,9 +386,9 @@ describe('AdminTemplatesComponent: create a rate template', () => {
     service.createRateRoundingTemplate.mockRejectedValueOnce(
       new ConnectError('exchange_rate 必須大於 0', Code.InvalidArgument),
     );
-    await click(fixture, button(el, '新增匯率進位模板'));
+    await click(fixture, add(el, '新增匯率進位模板'));
     await fillAndSend(fixture);
-    expect(dialog()?.querySelector('.ui-dialog__error')?.textContent).toContain(
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       'exchange_rate 必須大於 0',
     );
   });
@@ -389,32 +398,36 @@ describe('AdminTemplatesComponent: create a rate template', () => {
     service.createRateRoundingTemplate.mockRejectedValueOnce(
       new ConnectError('no', Code.PermissionDenied),
     );
-    await click(fixture, button(el, '新增匯率進位模板'));
+    await click(fixture, add(el, '新增匯率進位模板'));
     await fillAndSend(fixture);
-    expect(dialog()?.querySelector('.ui-dialog__error')?.textContent).toContain(
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
       '只有系統管理員可以這樣做',
     );
   });
 
   it('is a bottom sheet on phones', async () => {
     const { fixture, el } = await setup({ phone: true });
-    await click(fixture, button(el, '新增匯率進位模板'));
-    expect(dialog()?.classList.contains('ui-dialog--sheet')).toBe(true);
+    await click(fixture, add(el, '新增匯率進位模板'));
+    expect(document.querySelector('ui-dialog-frame')?.classList.contains('ui-dialog--sheet')).toBe(
+      true,
+    );
   });
 
   it('is a plain dialog on wide screens', async () => {
     const { fixture, el } = await setup();
-    await click(fixture, button(el, '新增匯率進位模板'));
-    expect(dialog()?.classList.contains('ui-dialog--sheet')).toBe(false);
+    await click(fixture, add(el, '新增匯率進位模板'));
+    expect(document.querySelector('ui-dialog-frame')?.classList.contains('ui-dialog--sheet')).toBe(
+      false,
+    );
   });
 });
 
 describe('AdminTemplatesComponent: edit a rate template', () => {
   it('opens prefilled, saves under its id, reloads the rate list and says so', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '編輯：日本代購（含運報價）'));
+    await click(fixture, row(el, '日本代購（含運報價）'));
     const d = dialog()!;
-    expect(d.querySelector('.ui-dialog__title')?.textContent).toBe('編輯匯率進位模板');
+    expect(d.querySelector('h3')?.textContent).toBe('編輯匯率進位模板');
     expect(field(d, 'name').value).toBe('日本代購（含運報價）');
     expect(field(d, 'sourceCurrency').value).toBe('JPY');
     expect(field(d, 'exchangeRate').value).toBe('0.235');
@@ -438,10 +451,10 @@ describe('AdminTemplatesComponent: edit a rate template', () => {
     const { fixture, el, service } = await setup();
     service.updateRateRoundingTemplate.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
     service.listRateRoundingTemplates.mockResolvedValueOnce([jp, jp2]);
-    await click(fixture, byName(el, '編輯：韓國代購'));
+    await click(fixture, row(el, '韓國代購'));
     type(field(dialog()!, 'name'), '韓國代購 改');
     await click(fixture, button(dialog()!, '儲存'));
-    expect(dialog()?.querySelector('.ui-dialog__error')?.textContent).toContain(GONE_TEXT);
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(GONE_TEXT);
     expect(field(dialog()!, 'name').value).toBe('韓國代購 改');
     expect(rateRows(el)).toHaveLength(2);
   });
@@ -450,8 +463,8 @@ describe('AdminTemplatesComponent: edit a rate template', () => {
 describe('AdminTemplatesComponent: create and edit a spec template', () => {
   it('creates with the names in the typed order, reloads only the spec list, and says so', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, button(el, '新增規格模板'));
-    expect(dialog()?.querySelector('.ui-dialog__title')?.textContent).toBe('新增規格模板');
+    await click(fixture, add(el, '新增規格模板'));
+    expect(dialog()?.querySelector('h3')?.textContent).toBe('新增規格模板');
     type(field(dialog()!, 'name'), ' 顏色 ');
     type(field(dialog()!, 'specNames'), '黑\n白\n\n 灰 ');
     await click(fixture, button(dialog()!, '新增'));
@@ -467,7 +480,7 @@ describe('AdminTemplatesComponent: create and edit a spec template', () => {
 
   it('edits prefilled with one name per line, and saves under its id', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '編輯：鞋子尺寸（日本）'));
+    await click(fixture, row(el, '鞋子尺寸（日本）'));
     expect(field(dialog()!, 'specNames').value).toBe('26\n23.5\n24');
     type(field(dialog()!, 'specNames'), '26\n23.5\n24\n24.5');
     await click(fixture, button(dialog()!, '儲存'));
@@ -483,13 +496,11 @@ describe('AdminTemplatesComponent: create and edit a spec template', () => {
     service.createSpecTemplate.mockRejectedValueOnce(
       new ConnectError('規格名稱「S」重複', Code.InvalidArgument),
     );
-    await click(fixture, button(el, '新增規格模板'));
+    await click(fixture, add(el, '新增規格模板'));
     type(field(dialog()!, 'name'), '顏色');
     type(field(dialog()!, 'specNames'), '黑\n白');
     await click(fixture, button(dialog()!, '新增'));
-    expect(dialog()?.querySelector('.ui-dialog__error')?.textContent).toContain(
-      '規格名稱「S」重複',
-    );
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('規格名稱「S」重複');
     expect(field(dialog()!, 'specNames').value).toBe('黑\n白');
     expect(toast.current()).toBeNull();
     expect(service.listSpecTemplates).toHaveBeenCalledTimes(1);
@@ -499,29 +510,40 @@ describe('AdminTemplatesComponent: create and edit a spec template', () => {
     const { fixture, el, service } = await setup();
     service.updateSpecTemplate.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
     service.listSpecTemplates.mockResolvedValueOnce([cloth]);
-    await click(fixture, byName(el, '編輯：鞋子尺寸（日本）'));
+    await click(fixture, row(el, '鞋子尺寸（日本）'));
     await click(fixture, button(dialog()!, '儲存'));
-    expect(dialog()?.querySelector('.ui-dialog__error')?.textContent).toContain(GONE_TEXT);
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(GONE_TEXT);
     expect(specRows(el)).toHaveLength(1);
   });
 
   it('is a bottom sheet on phones', async () => {
     const { fixture, el } = await setup({ phone: true });
-    await click(fixture, byName(el, '編輯：衣服尺寸'));
-    expect(dialog()?.classList.contains('ui-dialog--sheet')).toBe(true);
+    await click(fixture, row(el, '衣服尺寸'));
+    expect(document.querySelector('ui-dialog-frame')?.classList.contains('ui-dialog--sheet')).toBe(
+      true,
+    );
   });
 });
 
 describe('AdminTemplatesComponent: delete', () => {
+  it('is not on the form that adds, only on the one that edits', async () => {
+    const { fixture, el } = await setup();
+    await click(fixture, add(el, '新增匯率進位模板'));
+    expect(button(dialog()!, '刪除')).toBeUndefined();
+    await click(fixture, button(dialog()!, '取消'));
+    await click(fixture, row(el, '韓國代購'));
+    expect(button(dialog()!, '刪除')).toBeDefined();
+  });
+
   it('asks first: the action as the title, the consequence, focus on 取消, a danger 刪除', async () => {
     const { fixture, el, service } = await setup();
-    await click(fixture, byName(el, '刪除：韓國代購'));
+    await askDelete(fixture, el, '韓國代購');
     const d = dialog()!;
-    expect(d.querySelector('.ui-dialog__title')?.textContent).toBe('刪除這個模板？');
+    expect(d.querySelector('h3')?.textContent).toBe('刪除這個模板？');
     expect(d.textContent).toContain('無法復原');
     expect(d.textContent).toContain('團購');
     expect(d.textContent).toContain('不受影響');
-    expect(d.querySelector('button.ui-btn--danger')?.textContent?.trim()).toBe('刪除');
+    expect(button(d, '刪除')).toBeDefined();
     expect(document.activeElement?.textContent?.trim()).toBe('取消');
     await click(fixture, button(d, '取消'));
     expect(dialog()).toBeNull();
@@ -531,7 +553,7 @@ describe('AdminTemplatesComponent: delete', () => {
 
   it('says products, not group buys, for a spec template', async () => {
     const { fixture, el } = await setup();
-    await click(fixture, byName(el, '刪除：衣服尺寸'));
+    await askDelete(fixture, el, '衣服尺寸');
     expect(dialog()?.textContent).toContain('商品');
     expect(dialog()?.textContent).toContain('不受影響');
     expect(dialog()?.textContent).not.toContain('團購');
@@ -539,7 +561,7 @@ describe('AdminTemplatesComponent: delete', () => {
 
   it('deletes a rate template by id, reloads that list and says so', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '刪除：日本代購（分攤報價）'));
+    await askDelete(fixture, el, '日本代購（分攤報價）');
     service.listRateRoundingTemplates.mockResolvedValueOnce([kr, jp2]);
     await click(fixture, button(dialog()!, '刪除'));
     expect(service.deleteRateRoundingTemplate).toHaveBeenCalledWith('r-jp');
@@ -552,7 +574,7 @@ describe('AdminTemplatesComponent: delete', () => {
 
   it('deletes a spec template by id and reloads the spec list', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '刪除：衣服尺寸'));
+    await askDelete(fixture, el, '衣服尺寸');
     service.listSpecTemplates.mockResolvedValueOnce([shoes]);
     await click(fixture, button(dialog()!, '刪除'));
     expect(service.deleteSpecTemplate).toHaveBeenCalledWith('s-cloth');
@@ -563,7 +585,7 @@ describe('AdminTemplatesComponent: delete', () => {
 
   it('says it is gone when it was already deleted, and reloads', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '刪除：韓國代購'));
+    await askDelete(fixture, el, '韓國代購');
     service.deleteRateRoundingTemplate.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
     service.listRateRoundingTemplates.mockResolvedValueOnce([jp, jp2]);
     await click(fixture, button(dialog()!, '刪除'));
@@ -575,7 +597,7 @@ describe('AdminTemplatesComponent: delete', () => {
 
   it('keeps the dialog open with the sentence when the server fails', async () => {
     const { fixture, el, service } = await setup();
-    await click(fixture, byName(el, '刪除：衣服尺寸'));
+    await askDelete(fixture, el, '衣服尺寸');
     service.deleteSpecTemplate.mockRejectedValueOnce(new ConnectError('boom', Code.Unavailable));
     await click(fixture, button(dialog()!, '刪除'));
     expect(dialog()?.textContent).toContain('連不上伺服器，請再試一次');

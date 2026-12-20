@@ -39,6 +39,8 @@ export interface RateTemplateDialogData {
   template: RateRoundingTemplate | null;
   /** Rejects with an Error whose message is the sentence to show by the buttons. */
   run: (payload: RateTemplateWrite, editing: RateRoundingTemplate | null) => Promise<void>;
+  /** 刪除 was pressed: the dialog closes right after, and the page asks to confirm. */
+  remove: (template: RateRoundingTemplate) => void;
 }
 
 /**
@@ -115,6 +117,18 @@ export interface RateTemplateDialogData {
         </div>
         <button type="submit" hidden></button>
       </form>
+      @if (data.template; as t) {
+        <div class="remove">
+          <button
+            uiButton="text-danger"
+            type="button"
+            [disabled]="ref.submitting()"
+            (click)="remove(t)"
+          >
+            刪除
+          </button>
+        </div>
+      }
       <ng-container uiDialogFooter>
         <button uiButton="secondary" type="button" uiDialogCancel>取消</button>
         <button uiButton="primary" type="button" [submitting]="ref.submitting()" (click)="submit()">
@@ -130,6 +144,12 @@ export interface RateTemplateDialogData {
       gap: 14px;
     }
 
+    .remove {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+
     .pair {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -139,7 +159,7 @@ export interface RateTemplateDialogData {
 })
 export class RateTemplateDialogComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
-  private readonly data = inject<RateTemplateDialogData>(DIALOG_DATA);
+  protected readonly data = inject<RateTemplateDialogData>(DIALOG_DATA);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly editing = this.data.template !== null;
@@ -179,6 +199,12 @@ export class RateTemplateDialogComponent {
 
   protected touch(field: RateField): void {
     this.touched.update((t) => ({ ...t, [field]: true }));
+  }
+
+  protected remove(t: RateRoundingTemplate): void {
+    if (this.ref.submitting()) return;
+    this.data.remove(t);
+    this.ref.close();
   }
 
   protected async submit(): Promise<void> {

@@ -84,11 +84,14 @@ async function settle(fixture: ComponentFixture<unknown>) {
 }
 
 const dialog = () => document.querySelector<HTMLElement>('.ui-dialog');
-const rowsOf = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('tbody tr'));
+const rowsOf = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLElement>('button[data-announcement]'));
+const titleOf = (row: HTMLElement) =>
+  row.querySelector('[data-testid="announcement-title"]')?.textContent?.trim();
+/** The row of the announcement with this title: pressing it edits that announcement. */
+const rowOf = (el: HTMLElement, title: string) => rowsOf(el).find((r) => titleOf(r) === title);
 const button = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
-const byName = (root: ParentNode, label: string) =>
-  root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const field = (root: ParentNode, name: string) =>
   root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${name}"]`)!;
 
@@ -117,24 +120,24 @@ describe('AdminAnnouncementsComponent: the list', () => {
   it('asks the server for every announcement and shows them in its order', async () => {
     const { el, service } = await setup();
     expect(service.list).toHaveBeenCalledTimes(1);
-    expect(rowsOf(el).map((r) => r.querySelector('th')?.textContent?.trim())).toEqual([
+    expect(rowsOf(el).map(titleOf)).toEqual([
       '12/1 起轉帳帳號更換',
       '春節期間暫停出貨',
       '系統維護',
     ]);
   });
 
-  it('shows the period, whether it is pinned, and the status word of each row', async () => {
+  it('shows the period, the 置頂 tag of a pinned one, and the status word of each row', async () => {
     const { el } = await setup();
-    const cells = rowsOf(el).map((r) =>
-      Array.from(r.querySelectorAll('td'))
-        .slice(0, 3)
-        .map((c) => c.textContent!.replace(/\s+/g, ' ').trim()),
-    );
+    const cells = rowsOf(el).map((r) => [
+      r.querySelector('[data-testid="announcement-period"]')!.textContent!.trim(),
+      r.querySelector('.name ui-tag')?.textContent?.trim() ?? null,
+      r.querySelector('.status')!.textContent!.trim(),
+    ]);
     expect(cells).toEqual([
-      ['12/11 起 · 到 12/15', '是', '顯示中'],
-      ['12/13 起 · 沒有結束時間', '否', '還沒開始'],
-      ['12/07 起 · 到 12/11', '否', '已結束'],
+      ['12/11 起 · 到 12/15', '置頂', '顯示中'],
+      ['12/13 起 · 沒有結束時間', null, '還沒開始'],
+      ['12/07 起 · 到 12/11', null, '已結束'],
     ]);
   });
 
@@ -145,24 +148,21 @@ describe('AdminAnnouncementsComponent: the list', () => {
     for (const word of ['已發布', '排程中', '已下架']) expect(text).not.toContain(word);
   });
 
-  it('puts the title in the name of each 編輯 and 刪除 button', async () => {
+  it('makes each row a button whose name has its title, with 刪除 only inside the form', async () => {
     const { el } = await setup();
     const row = rowsOf(el)[0];
-    const buttons = Array.from(row.querySelectorAll('button'));
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
-      '編輯：12/1 起轉帳帳號更換',
-      '刪除：12/1 起轉帳帳號更換',
-    ]);
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['編輯', '刪除']);
+    expect(row.tagName).toBe('BUTTON');
+    expect(row.textContent).toContain('12/1 起轉帳帳號更換');
+    expect(rowsOf(el).every((r) => r.querySelector('button') === null)).toBe(true);
+    expect(button(el, '刪除')).toBeUndefined();
+    expect(button(el, '編輯')).toBeUndefined();
   });
 
-  it('is a card table on phones, with a name for every cell', async () => {
+  it('is a framed list of rows, not a table, with the count line under it', async () => {
     const { el } = await setup();
-    expect(el.querySelector('table.ui-card-table')).not.toBeNull();
-    const labels = Array.from(rowsOf(el)[0].querySelectorAll('td[data-label]')).map((c) =>
-      c.getAttribute('data-label'),
-    );
-    expect(labels).toEqual(['顯示期間', '置頂', '狀態']);
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('.ui-rows')).not.toBeNull();
+    expect(el.textContent).toContain('共 3 則。點一列就是編輯，刪除在編輯裡。');
   });
 
   it('moves the status words as the clock passes a boundary, once a minute', async () => {
@@ -188,7 +188,8 @@ describe('AdminAnnouncementsComponent: the list', () => {
     // The page loaded at NOW; 30 s later (no minute tick yet) a reload brings the new row.
     vi.setSystemTime(new Date(NOW.getTime() + 40_000));
     service.list.mockResolvedValueOnce({ rows: [justNow], total: 1 });
-    await click(fixture, byName(el, '刪除：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
+    await click(fixture, button(el, '刪除'));
     await click(fixture, button(dialog()!, '刪除'));
     expect(rowsOf(el)[0].textContent).toContain('顯示中');
   });
@@ -223,7 +224,7 @@ describe('AdminAnnouncementsComponent: the list', () => {
 describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
   it('shows the create form beside the list, with no 新增公告 button', async () => {
     const { el } = await setup();
-    expect(el.querySelector('form h2')?.textContent).toBe('新增公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
     expect(button(el, '發布')).toBeDefined();
     expect(button(el, '新增公告')).toBeUndefined();
   });
@@ -240,8 +241,8 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
 
   it('puts the editing row into the form with every field, and saves with its id', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '編輯：12/1 起轉帳帳號更換'));
-    expect(el.querySelector('form h2')?.textContent).toBe('編輯公告');
+    await click(fixture, rowOf(el, '12/1 起轉帳帳號更換'));
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('編輯公告');
     expect(field(el, 'title').value).toBe('12/1 起轉帳帳號更換');
     expect(field(el, 'body').value).toBe('舊帳號停用');
     expect(field(el, 'startsAt').value).toBe('2026-12-11T10:00');
@@ -258,17 +259,17 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
     expect(service.list).toHaveBeenCalledTimes(2);
     expect(toast.current()?.message).toBe('已儲存');
     // Back to creating.
-    expect(el.querySelector('form h2')?.textContent).toBe('新增公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
     expect(field(el, 'title').value).toBe('');
   });
 
   it('取消 while editing goes back to creating without a question when nothing changed', async () => {
     const { fixture, el } = await setup();
-    await click(fixture, byName(el, '編輯：系統維護'));
-    expect(el.querySelector('form h2')?.textContent).toBe('編輯公告');
+    await click(fixture, rowOf(el, '系統維護'));
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('編輯公告');
     await click(fixture, button(el, '取消'));
     expect(dialog()).toBeNull();
-    expect(el.querySelector('form h2')?.textContent).toBe('新增公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
   });
 
   it('keeps the input and shows the server error beside the button', async () => {
@@ -301,34 +302,34 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
   it('asks before 編輯 on another row throws away typed input; 取消 keeps it', async () => {
     const { fixture, el } = await setup();
     type(field(el, 'title'), '寫到一半');
-    await click(fixture, byName(el, '編輯：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
     expect(dialog()?.textContent).toContain('放棄尚未儲存的內容？');
     expect(field(el, 'title').value).toBe('寫到一半');
 
     await click(fixture, button(dialog()!, '取消'));
     expect(dialog()).toBeNull();
     expect(field(el, 'title').value).toBe('寫到一半');
-    expect(el.querySelector('form h2')?.textContent).toBe('新增公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
   });
 
   it('switches to the other row once the user agrees to drop the input', async () => {
     const { fixture, el } = await setup();
     type(field(el, 'title'), '寫到一半');
-    await click(fixture, byName(el, '編輯：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
     await click(fixture, button(dialog()!, '放棄修改'));
     expect(dialog()).toBeNull();
-    expect(el.querySelector('form h2')?.textContent).toBe('編輯公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('編輯公告');
     expect(field(el, 'title').value).toBe('系統維護');
   });
 
   it('also asks before 取消 drops edits', async () => {
     const { fixture, el } = await setup();
-    await click(fixture, byName(el, '編輯：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
     type(field(el, 'title'), '改了一半');
     await click(fixture, button(el, '取消'));
     expect(dialog()?.textContent).toContain('放棄尚未儲存的內容？');
     await click(fixture, button(dialog()!, '放棄修改'));
-    expect(el.querySelector('form h2')?.textContent).toBe('新增公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
     expect(field(el, 'title').value).toBe('');
   });
 });
@@ -336,7 +337,8 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
 describe('AdminAnnouncementsComponent: delete', () => {
   it('asks first, with 取消 focused and a danger button, and sends nothing on 取消', async () => {
     const { fixture, el, service } = await setup();
-    await click(fixture, byName(el, '刪除：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
+    await click(fixture, button(el, '刪除'));
     const d = dialog()!;
     expect(d.textContent).toContain('刪除這則公告？');
     expect(d.textContent).toContain('首頁');
@@ -351,7 +353,8 @@ describe('AdminAnnouncementsComponent: delete', () => {
 
   it('deletes by id, reloads the list and says so', async () => {
     const { fixture, el, service, toast } = await setup();
-    await click(fixture, byName(el, '刪除：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
+    await click(fixture, button(el, '刪除'));
     service.list.mockResolvedValueOnce({ rows: [shown, scheduled], total: 2 });
     await click(fixture, button(dialog()!, '刪除'));
     expect(service.delete).toHaveBeenCalledWith('ended');
@@ -363,26 +366,27 @@ describe('AdminAnnouncementsComponent: delete', () => {
 
   it('returns the form to creating when the announcement being edited is deleted', async () => {
     const { fixture, el } = await setup();
-    await click(fixture, byName(el, '編輯：系統維護'));
-    expect(el.querySelector('form h2')?.textContent).toBe('編輯公告');
-    await click(fixture, byName(el, '刪除：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('編輯公告');
+    await click(fixture, button(el, '刪除'));
     await click(fixture, button(dialog()!, '刪除'));
-    expect(el.querySelector('form h2')?.textContent).toBe('新增公告');
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
     expect(field(el, 'title').value).toBe('');
   });
 
-  it('keeps the form when another announcement is deleted', async () => {
+  it('keeps the form as it was when the question is answered with 取消', async () => {
     const { fixture, el } = await setup();
-    await click(fixture, byName(el, '編輯：系統維護'));
-    await click(fixture, byName(el, '刪除：春節期間暫停出貨'));
-    await click(fixture, button(dialog()!, '刪除'));
-    expect(el.querySelector('form h2')?.textContent).toBe('編輯公告');
+    await click(fixture, rowOf(el, '系統維護'));
+    await click(fixture, button(el, '刪除'));
+    await click(fixture, button(dialog()!, '取消'));
+    expect(el.querySelector('ui-sheet h2')?.textContent).toBe('編輯公告');
     expect(field(el, 'title').value).toBe('系統維護');
   });
 
   it('says it is already gone when someone else deleted it, and reloads', async () => {
     const { fixture, el, service } = await setup();
-    await click(fixture, byName(el, '刪除：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
+    await click(fixture, button(el, '刪除'));
     service.delete.mockRejectedValueOnce(new ConnectError('not found', Code.NotFound));
     service.list.mockResolvedValueOnce({ rows: [shown, scheduled], total: 2 });
     await click(fixture, button(dialog()!, '刪除'));
@@ -393,7 +397,7 @@ describe('AdminAnnouncementsComponent: delete', () => {
 
   it('says it is already gone when someone else deleted the one being edited', async () => {
     const { fixture, el, service } = await setup();
-    await click(fixture, byName(el, '編輯：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
     type(field(el, 'title'), '系統維護 改');
     service.update.mockRejectedValueOnce(new ConnectError('not found', Code.NotFound));
     service.list.mockResolvedValueOnce({ rows: [shown, scheduled], total: 2 });
@@ -415,13 +419,13 @@ describe('AdminAnnouncementsComponent: phone (bottom sheet)', () => {
     expect(sheet.classList.contains('ui-dialog--sheet')).toBe(true);
     expect(sheet.querySelector('.ui-dialog__title')?.textContent).toBe('新增公告');
     expect(sheet.querySelectorAll('form')).toHaveLength(1);
-    expect(sheet.querySelector('form h2')).toBeNull();
+    expect(sheet.querySelector('ui-sheet')).toBeNull();
     expect(button(sheet, '發布')).toBeDefined();
   });
 
   it('opens 編輯 prefilled in the same sheet, and closes it after saving', async () => {
     const { fixture, el, service, toast } = await setup({ phone: true });
-    await click(fixture, byName(el, '編輯：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
     const sheet = dialog()!;
     expect(sheet.querySelector('.ui-dialog__title')?.textContent).toBe('編輯公告');
     expect(field(sheet, 'title').value).toBe('系統維護');
@@ -431,6 +435,19 @@ describe('AdminAnnouncementsComponent: phone (bottom sheet)', () => {
     expect(dialog()).toBeNull();
     expect(service.list).toHaveBeenCalledTimes(2);
     expect(toast.current()?.message).toBe('已儲存');
+  });
+
+  it('deletes from the sheet: it closes, then the question comes up, then the call', async () => {
+    const { fixture, el, service, toast } = await setup({ phone: true });
+    await click(fixture, rowOf(el, '系統維護'));
+    await click(fixture, button(dialog()!, '刪除'));
+    expect(dialog()?.classList.contains('ui-dialog--sheet')).toBe(false);
+    expect(dialog()?.textContent).toContain('刪除這則公告？');
+    expect(service.delete).not.toHaveBeenCalled();
+    await click(fixture, button(dialog()!, '刪除'));
+    expect(service.delete).toHaveBeenCalledWith('ended');
+    expect(toast.current()?.message).toBe('已刪除');
+    expect(dialog()).toBeNull();
   });
 
   it('keeps the sheet open with the input when saving fails', async () => {
@@ -446,7 +463,7 @@ describe('AdminAnnouncementsComponent: phone (bottom sheet)', () => {
 
   it('有 取消 in the sheet when editing, which closes it', async () => {
     const { fixture, el } = await setup({ phone: true });
-    await click(fixture, byName(el, '編輯：系統維護'));
+    await click(fixture, rowOf(el, '系統維護'));
     await click(fixture, button(dialog()!, '取消'));
     expect(dialog()).toBeNull();
   });

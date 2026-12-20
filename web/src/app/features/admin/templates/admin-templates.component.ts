@@ -17,6 +17,8 @@ import {
   type SpecTemplateWrite,
 } from '../../../core/groupbuy/groupbuy.service';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiPage } from '../../../shared/ui/page/page';
+import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
@@ -45,13 +47,14 @@ function isNotFound(err: unknown): boolean {
 /**
  * /admin/templates: the 匯率進位模板 and the 規格模板
  * of the whole site, in the server's order, side by side from 768px. Each
- * section loads, fails and reloads on its own. 新增 and 編輯 share one form
- * (a dialog, a bottom sheet on phones); 刪除 asks first.
+ * sheet loads, fails and reloads on its own. 新增 and 編輯 share one form
+ * (a dialog, a bottom sheet on phones); a row is pressed to edit, and 刪除 sits
+ * at the end of the edit form: the form closes, then the page asks first.
  */
 @Component({
   selector: 'app-admin-templates',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AdminHeaderComponent, UiButton, UiSkeleton, UiEmpty, UiLoadError],
+  imports: [AdminHeaderComponent, UiButton, UiPage, UiSheet, UiSkeleton, UiEmpty, UiLoadError],
   templateUrl: './admin-templates.component.html',
   styleUrl: './admin-templates.component.css',
 })
@@ -66,7 +69,7 @@ export class AdminTemplatesComponent implements OnInit {
   protected readonly rateRows = computed(() =>
     this.rates().map((t) => ({
       t,
-      rounding: describeRounding(t.rounding?.method, t.rounding?.digit),
+      line: `${t.sourceCurrency}，匯率 ${t.exchangeRate}，${describeRounding(t.rounding?.method, t.rounding?.digit)}`,
     })),
   );
 
@@ -111,13 +114,32 @@ export class AdminTemplatesComponent implements OnInit {
   }
 
   protected openRate(template: RateRoundingTemplate | null): void {
-    const data: RateTemplateDialogData = { template, run: this.saveRate };
-    this.dialogs.open(RateTemplateDialogComponent, { size: 'form', sheetOnPhone: true, data });
+    let removing: RateRoundingTemplate | undefined;
+    const data: RateTemplateDialogData = {
+      template,
+      run: this.saveRate,
+      // One dialog at a time: the question comes up once this one has closed.
+      remove: (t) => (removing = t),
+    };
+    this.dialogs
+      .open(RateTemplateDialogComponent, { size: 'form', sheetOnPhone: true, data })
+      .closed.subscribe(() => {
+        if (removing) this.removeRate(removing);
+      });
   }
 
   protected openSpec(template: SpecTemplate | null): void {
-    const data: SpecTemplateDialogData = { template, run: this.saveSpec };
-    this.dialogs.open(SpecTemplateDialogComponent, { size: 'form', sheetOnPhone: true, data });
+    let removing: SpecTemplate | undefined;
+    const data: SpecTemplateDialogData = {
+      template,
+      run: this.saveSpec,
+      remove: (t) => (removing = t),
+    };
+    this.dialogs
+      .open(SpecTemplateDialogComponent, { size: 'form', sheetOnPhone: true, data })
+      .closed.subscribe(() => {
+        if (removing) this.removeSpec(removing);
+      });
   }
 
   /** The rate form's save: create, or update with every field. */
