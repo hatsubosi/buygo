@@ -64,6 +64,17 @@ describe('registrationCards', () => {
     }
   });
 
+  it('carries the cover of the event, and none when it has none', () => {
+    const withCover = create(RegistrationSchema, {
+      eventId: 'e9',
+      eventCoverImageUrl: 'https://img.example.com/covers/e9.webp',
+    });
+    const [card] = registrationCards([withCover], [], NOW);
+    expect(card.cover).toBe('https://img.example.com/covers/e9.webp');
+    expect(card.coverId).toBe('e9');
+    expect(registrationCards([reg(LifecycleStatus.OPEN)], [], NOW)[0].cover).toBe('');
+  });
+
   it('matches todos to registrations by event and keeps the server order', () => {
     const second = create(RegistrationSchema, { id: 'r2', eventId: 'e2', eventTitle: '講座' });
     const cards = registrationCards(

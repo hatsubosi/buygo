@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -21,7 +22,7 @@ const (
 )
 
 // toProtoRegistration maps a registration view; nil stays nil.
-func toProtoRegistration(v *service.RegistrationView, to registrationAudience) *v1.Registration {
+func toProtoRegistration(img image.PublicBase, v *service.RegistrationView, to registrationAudience) *v1.Registration {
 	if v == nil {
 		return nil
 	}
@@ -40,7 +41,8 @@ func toProtoRegistration(v *service.RegistrationView, to registrationAudience) *
 		CanModify:  v.CanModify,
 		CanCancel:  v.CanCancel,
 
-		EventStatus: toProtoLifecycleStatus(v.EventStatus),
+		EventStatus:        toProtoLifecycleStatus(v.EventStatus),
+		EventCoverImageUrl: img.URL(v.Event.CoverImageKey, ""),
 	}
 	if d := v.Event.RegistrationDeadline; d != nil {
 		out.EventRegistrationDeadline = timestamppb.New(*d)
@@ -94,7 +96,7 @@ func (h *EventHandler) SaveMyRegistration(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.SaveMyRegistrationResponse{Registration: toProtoRegistration(v, forRegistrant), Cancelled: cancelled}), nil
+	return connect.NewResponse(&v1.SaveMyRegistrationResponse{Registration: toProtoRegistration(h.images, v, forRegistrant), Cancelled: cancelled}), nil
 }
 
 func (h *EventHandler) GetMyEventRegistration(ctx context.Context, req *connect.Request[v1.GetMyEventRegistrationRequest]) (*connect.Response[v1.GetMyEventRegistrationResponse], error) {
@@ -105,7 +107,7 @@ func (h *EventHandler) GetMyEventRegistration(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetMyEventRegistrationResponse{Registration: toProtoRegistration(v, forRegistrant)}), nil
+	return connect.NewResponse(&v1.GetMyEventRegistrationResponse{Registration: toProtoRegistration(h.images, v, forRegistrant)}), nil
 }
 
 func (h *EventHandler) GetMyRegistrations(ctx context.Context, req *connect.Request[v1.GetMyRegistrationsRequest]) (*connect.Response[v1.GetMyRegistrationsResponse], error) {
@@ -119,7 +121,7 @@ func (h *EventHandler) GetMyRegistrations(ctx context.Context, req *connect.Requ
 	}
 	out := &v1.GetMyRegistrationsResponse{PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}
 	for _, v := range views {
-		out.Registrations = append(out.Registrations, toProtoRegistration(v, forRegistrant))
+		out.Registrations = append(out.Registrations, toProtoRegistration(h.images, v, forRegistrant))
 	}
 	return connect.NewResponse(out), nil
 }

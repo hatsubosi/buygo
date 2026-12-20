@@ -45,7 +45,7 @@ func (h *EventHandler) ListEventRegistrations(ctx context.Context, req *connect.
 		OverpaidCount:         safeIntToInt32(list.OverpaidCount),
 	}
 	for _, v := range list.Registrations {
-		out.Registrations = append(out.Registrations, toProtoRegistration(v, forManager))
+		out.Registrations = append(out.Registrations, toProtoRegistration(h.images, v, forManager))
 	}
 	for _, a := range list.Attendance {
 		out.Attendance = append(out.Attendance, &v1.ItemAttendance{
@@ -82,7 +82,7 @@ func (h *EventHandler) AdjustRegistration(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AdjustRegistrationResponse{Registration: toProtoRegistration(v, forManager)}), nil
+	return connect.NewResponse(&v1.AdjustRegistrationResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }
 
 func (h *EventHandler) RemoveRegistration(ctx context.Context, req *connect.Request[v1.RemoveRegistrationRequest]) (*connect.Response[v1.RemoveRegistrationResponse], error) {
@@ -113,7 +113,7 @@ func (h *EventHandler) SetAttendance(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.SetAttendanceResponse{Registration: toProtoRegistration(v, forManager)}), nil
+	return connect.NewResponse(&v1.SetAttendanceResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }
 
 func (h *EventHandler) GetRegistrationByCheckinCode(ctx context.Context, req *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error) {
@@ -122,5 +122,5 @@ func (h *EventHandler) GetRegistrationByCheckinCode(ctx context.Context, req *co
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetRegistrationByCheckinCodeResponse{Registration: toProtoRegistration(v, forManager)}), nil
+	return connect.NewResponse(&v1.GetRegistrationByCheckinCodeResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }

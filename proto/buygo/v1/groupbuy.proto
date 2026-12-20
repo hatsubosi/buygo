@@ -805,6 +805,9 @@ message Order {
   LifecycleStatus group_buy_status = 24;
   // The group buy's deadline. Unset means none.
   google.protobuf.Timestamp group_buy_deadline = 25;
+  // The address of the group buy's cover picture, so a list of orders needs no second lookup.
+  // Empty when the group buy has none.
+  string group_buy_cover_image_url = 26;
 }
 
 message DesiredQuantity {

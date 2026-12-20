@@ -178,4 +178,15 @@ describe('orderCards', () => {
     expect(must(cards[0].payTag).label).toBe('部分付款');
     expect(cards[0].title).toBe('2026 秋季大阪藥妝代購');
   });
+
+  it('carries the cover of the group buy, and none when it has none', () => {
+    const withCover = create(OrderSchema, {
+      groupBuyId: 'g9',
+      groupBuyCoverImageUrl: 'https://img.example.com/covers/g9.webp',
+    });
+    const [card] = orderCards([withCover], [], NOW);
+    expect(card.cover).toBe('https://img.example.com/covers/g9.webp');
+    expect(card.coverId).toBe('g9');
+    expect(cards[0].cover).toBe('');
+  });
 });

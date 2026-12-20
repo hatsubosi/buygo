@@ -98,6 +98,8 @@ export interface OrderCard {
   note: string;
   /** The group buy or event: a cover without a picture takes its colour from it. */
   coverId: string;
+  /** The address of the group buy's or event's cover picture; empty when it has none. */
+  cover: string;
   /** Where the first thing to do is done, when it has a page of its own. */
   go: OrderGo | null;
 }
@@ -156,6 +158,7 @@ export function orderCards(
       actions,
       note: progress.waiting ? progress.reported : waitsForDelivery ? '出貨時收款，現在不用付' : '',
       coverId: order.groupBuyId,
+      cover: order.groupBuyCoverImageUrl,
       go: goOf(mine, order.groupBuyId),
     };
   });

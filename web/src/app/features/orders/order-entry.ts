@@ -20,7 +20,13 @@ import type { OrderCard } from './my-orders';
   imports: [RouterLink, ProductImageComponent, UiButton, UiRow, UiTag],
   template: `
     <a uiRow class="row" [routerLink]="card().link">
-      <app-product-image uiRowCover class="cover" [itemId]="card().coverId" [name]="card().title" />
+      <app-product-image
+        uiRowCover
+        class="cover"
+        [itemId]="card().coverId"
+        [url]="card().cover"
+        [name]="card().title"
+      />
       <strong class="name">{{ card().title }}</strong>
       <span class="line">{{ card().meta }}</span>
       <span class="pay">

@@ -424,6 +424,9 @@ message Registration {
   LifecycleStatus event_status = 16;
   // The event's registration deadline. Unset means none.
   google.protobuf.Timestamp event_registration_deadline = 17;
+  // The address of the event's cover picture, so a list of registrations needs no second lookup.
+  // Empty when the event has none.
+  string event_cover_image_url = 18;
 }
 
 message RegistrationItemInput {

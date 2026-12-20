@@ -2126,8 +2126,11 @@ type Registration struct {
 	EventStatus LifecycleStatus `protobuf:"varint,16,opt,name=event_status,json=eventStatus,proto3,enum=buygo.v1.LifecycleStatus" json:"event_status,omitempty"`
 	// The event's registration deadline. Unset means none.
 	EventRegistrationDeadline *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=event_registration_deadline,json=eventRegistrationDeadline,proto3" json:"event_registration_deadline,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// The address of the event's cover picture, so a list of registrations needs no second lookup.
+	// Empty when the event has none.
+	EventCoverImageUrl string `protobuf:"bytes,18,opt,name=event_cover_image_url,json=eventCoverImageUrl,proto3" json:"event_cover_image_url,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Registration) Reset() {
@@ -2277,6 +2280,13 @@ func (x *Registration) GetEventRegistrationDeadline() *timestamppb.Timestamp {
 		return x.EventRegistrationDeadline
 	}
 	return nil
+}
+
+func (x *Registration) GetEventCoverImageUrl() string {
+	if x != nil {
+		return x.EventCoverImageUrl
+	}
+	return ""
 }
 
 type RegistrationItemInput struct {
@@ -4185,7 +4195,7 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\vattended_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"attendedAt\x122\n" +
 	"\vattended_by\x18\a \x01(\v2\x11.buygo.v1.UserRefR\n" +
-	"attendedBy\"\xf7\x05\n" +
+	"attendedBy\"\xaa\x06\n" +
 	"\fRegistration\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x1f\n" +
@@ -4208,7 +4218,8 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"can_cancel\x18\x0e \x01(\bR\tcanCancel\x12!\n" +
 	"\fcheckin_code\x18\x0f \x01(\tR\vcheckinCode\x12<\n" +
 	"\fevent_status\x18\x10 \x01(\x0e2\x19.buygo.v1.LifecycleStatusR\veventStatus\x12Z\n" +
-	"\x1bevent_registration_deadline\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x19eventRegistrationDeadline\"W\n" +
+	"\x1bevent_registration_deadline\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x19eventRegistrationDeadline\x121\n" +
+	"\x15event_cover_image_url\x18\x12 \x01(\tR\x12eventCoverImageUrl\"W\n" +
 	"\x15RegistrationItemInput\x12\"\n" +
 	"\revent_item_id\x18\x01 \x01(\tR\veventItemId\x12\x1a\n" +
 	"\bquantity\x18\x02 \x01(\x05R\bquantity\"\xbf\x01\n" +

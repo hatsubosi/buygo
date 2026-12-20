@@ -3730,8 +3730,11 @@ type Order struct {
 	GroupBuyStatus LifecycleStatus `protobuf:"varint,24,opt,name=group_buy_status,json=groupBuyStatus,proto3,enum=buygo.v1.LifecycleStatus" json:"group_buy_status,omitempty"`
 	// The group buy's deadline. Unset means none.
 	GroupBuyDeadline *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=group_buy_deadline,json=groupBuyDeadline,proto3" json:"group_buy_deadline,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The address of the group buy's cover picture, so a list of orders needs no second lookup.
+	// Empty when the group buy has none.
+	GroupBuyCoverImageUrl string `protobuf:"bytes,26,opt,name=group_buy_cover_image_url,json=groupBuyCoverImageUrl,proto3" json:"group_buy_cover_image_url,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Order) Reset() {
@@ -3937,6 +3940,13 @@ func (x *Order) GetGroupBuyDeadline() *timestamppb.Timestamp {
 		return x.GroupBuyDeadline
 	}
 	return nil
+}
+
+func (x *Order) GetGroupBuyCoverImageUrl() string {
+	if x != nil {
+		return x.GroupBuyCoverImageUrl
+	}
+	return ""
 }
 
 type DesiredQuantity struct {
@@ -9230,7 +9240,8 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x0eOrderCostShare\x12\x17\n" +
 	"\acost_id\x18\x01 \x01(\tR\x06costId\x12\x1b\n" +
 	"\tcost_name\x18\x02 \x01(\tR\bcostName\x12\x16\n" +
-	"\x06amount\x18\x03 \x01(\x03R\x06amount\"\xca\t\n" +
+	"\x06amount\x18\x03 \x01(\x03R\x06amount\"\x84\n" +
+	"\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fgroup_buy_id\x18\x02 \x01(\tR\n" +
@@ -9262,7 +9273,8 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\vpickup_note\x18\x17 \x01(\tR\n" +
 	"pickupNote\x12C\n" +
 	"\x10group_buy_status\x18\x18 \x01(\x0e2\x19.buygo.v1.LifecycleStatusR\x0egroupBuyStatus\x12H\n" +
-	"\x12group_buy_deadline\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\x10groupBuyDeadline\"F\n" +
+	"\x12group_buy_deadline\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\x10groupBuyDeadline\x128\n" +
+	"\x19group_buy_cover_image_url\x18\x1a \x01(\tR\x15groupBuyCoverImageUrl\"F\n" +
 	"\x0fDesiredQuantity\x12\x17\n" +
 	"\aspec_id\x18\x01 \x01(\tR\x06specId\x12\x1a\n" +
 	"\bquantity\x18\x02 \x01(\x05R\bquantity\"\xe3\x01\n" +

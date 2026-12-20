@@ -15,6 +15,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/clock"
@@ -346,15 +347,32 @@ func TestToProtoOrder_GroupBuyStatusAndDeadline(t *testing.T) {
 		}
 	}
 
-	got := toProtoOrder(view(groupbuy.GroupBuyStatusEnded, &deadline))
+	got := toProtoOrder("", view(groupbuy.GroupBuyStatusEnded, &deadline))
 	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED, got.GroupBuyStatus)
 	require.NotNil(t, got.GroupBuyDeadline)
 	assert.True(t, deadline.Equal(got.GroupBuyDeadline.AsTime()))
 
-	got = toProtoOrder(view(groupbuy.GroupBuyStatusArchived, nil))
+	got = toProtoOrder("", view(groupbuy.GroupBuyStatusArchived, nil))
 	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED, got.GroupBuyStatus)
 	assert.Nil(t, got.GroupBuyDeadline, "no deadline stays unset")
 
-	got = toProtoOrder(view(groupbuy.GroupBuyStatusActive, nil))
+	got = toProtoOrder("", view(groupbuy.GroupBuyStatusActive, nil))
 	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, got.GroupBuyStatus)
+}
+
+// OR-22: an order carries the address of its group buy's cover, built the way
+// the group-buy page builds it; no cover stays empty.
+func TestRule_OR22_OrderCarriesGroupBuyCover(t *testing.T) {
+	view := func(key string) *service.OrderView {
+		return &service.OrderView{
+			Order:    &groupbuy.Order{ID: "o1", GroupBuyID: "g1", CreatedAt: handlerT0},
+			GroupBuy: &groupbuy.GroupBuy{ID: "g1", Title: "東京代購", CoverImageKey: key},
+		}
+	}
+	const base = image.PublicBase("https://img.example.com")
+	got := toProtoOrder(base, view("covers/g1.webp"))
+	assert.Equal(t, base.URL("covers/g1.webp", ""), got.GroupBuyCoverImageUrl)
+	assert.Equal(t, "https://img.example.com/covers/g1.webp", got.GroupBuyCoverImageUrl)
+
+	assert.Empty(t, toProtoOrder(base, view("")).GroupBuyCoverImageUrl, "no cover stays empty")
 }

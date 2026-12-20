@@ -154,6 +154,32 @@ describe('OrdersComponent', () => {
     );
   });
 
+  it('shows the cover of the group buy or event, and its first character on a colour when there is none', async () => {
+    const pictured = create(OrderSchema, {
+      id: 'o9',
+      groupBuyId: 'g9',
+      groupBuyTitle: '東京零食',
+      groupBuyCoverImageUrl: 'https://img.example.com/covers/g9.webp',
+    });
+    const event = create(RegistrationSchema, {
+      id: 'r9',
+      eventId: 'e9',
+      eventTitle: '桌遊聚會',
+      eventCoverImageUrl: 'https://img.example.com/covers/e9.webp',
+    });
+    const f = await setup({ orders: [pictured, quiet], registrations: [event] });
+    const [first, second] = entries(f, '[data-testid="order-cards"]');
+    expect(first.querySelector('app-product-image img')?.getAttribute('src')).toBe(
+      'https://img.example.com/covers/g9.webp',
+    );
+    expect(second.querySelector('app-product-image img')).toBeNull();
+    expect(second.querySelector('app-product-image')?.textContent?.trim()).toBe('韓');
+    const row = entries(f, '[data-testid="event-cards"]')[0];
+    expect(row.querySelector('app-product-image img')?.getAttribute('src')).toBe(
+      'https://img.example.com/covers/e9.webp',
+    );
+  });
+
   it('puts 活動 first only when the registrations alone have something to act on', async () => {
     const order = (f: ComponentFixture<OrdersComponent>) =>
       [...root(f).querySelectorAll('section')].map((s) => s.getAttribute('aria-labelledby'));

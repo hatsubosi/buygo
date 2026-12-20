@@ -51,6 +51,7 @@ export function registrationCards(
       actions: mine.map((t) => registrationAction(t, r)).filter(Boolean),
       note: progress.waiting ? progress.reported : '',
       coverId: r.eventId,
+      cover: r.eventCoverImageUrl,
       go: mine.some((t) => t.kind === TodoKind.PAY_DIFFERENCE)
         ? { label: '回報付款', link: `/e/${r.eventId}/pay` }
         : null,

@@ -21,7 +21,7 @@ func (h *EventHandler) AddMyRegistrationPayment(ctx context.Context, req *connec
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AddMyRegistrationPaymentResponse{Registration: toProtoRegistration(v, forRegistrant)}), nil
+	return connect.NewResponse(&v1.AddMyRegistrationPaymentResponse{Registration: toProtoRegistration(h.images, v, forRegistrant)}), nil
 }
 
 func (h *EventHandler) UpdateMyRegistrationPayment(ctx context.Context, req *connect.Request[v1.UpdateMyRegistrationPaymentRequest]) (*connect.Response[v1.UpdateMyRegistrationPaymentResponse], error) {
@@ -32,7 +32,7 @@ func (h *EventHandler) UpdateMyRegistrationPayment(ctx context.Context, req *con
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateMyRegistrationPaymentResponse{Registration: toProtoRegistration(v, forRegistrant)}), nil
+	return connect.NewResponse(&v1.UpdateMyRegistrationPaymentResponse{Registration: toProtoRegistration(h.images, v, forRegistrant)}), nil
 }
 
 func (h *EventHandler) DeleteMyRegistrationPayment(ctx context.Context, req *connect.Request[v1.DeleteMyRegistrationPaymentRequest]) (*connect.Response[v1.DeleteMyRegistrationPaymentResponse], error) {
@@ -43,7 +43,7 @@ func (h *EventHandler) DeleteMyRegistrationPayment(ctx context.Context, req *con
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.DeleteMyRegistrationPaymentResponse{Registration: toProtoRegistration(v, forRegistrant)}), nil
+	return connect.NewResponse(&v1.DeleteMyRegistrationPaymentResponse{Registration: toProtoRegistration(h.images, v, forRegistrant)}), nil
 }
 
 func (h *EventHandler) AddRegistrationPayment(ctx context.Context, req *connect.Request[v1.AddRegistrationPaymentRequest]) (*connect.Response[v1.AddRegistrationPaymentResponse], error) {
@@ -54,7 +54,7 @@ func (h *EventHandler) AddRegistrationPayment(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AddRegistrationPaymentResponse{Registration: toProtoRegistration(v, forManager)}), nil
+	return connect.NewResponse(&v1.AddRegistrationPaymentResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }
 
 func (h *EventHandler) ConfirmRegistrationPayment(ctx context.Context, req *connect.Request[v1.ConfirmRegistrationPaymentRequest]) (*connect.Response[v1.ConfirmRegistrationPaymentResponse], error) {
@@ -65,7 +65,7 @@ func (h *EventHandler) ConfirmRegistrationPayment(ctx context.Context, req *conn
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.ConfirmRegistrationPaymentResponse{Registration: toProtoRegistration(v, forManager)}), nil
+	return connect.NewResponse(&v1.ConfirmRegistrationPaymentResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }
 
 func (h *EventHandler) RejectRegistrationPayment(ctx context.Context, req *connect.Request[v1.RejectRegistrationPaymentRequest]) (*connect.Response[v1.RejectRegistrationPaymentResponse], error) {
@@ -76,5 +76,5 @@ func (h *EventHandler) RejectRegistrationPayment(ctx context.Context, req *conne
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.RejectRegistrationPaymentResponse{Registration: toProtoRegistration(v, forManager)}), nil
+	return connect.NewResponse(&v1.RejectRegistrationPaymentResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }

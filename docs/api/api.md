@@ -1428,6 +1428,7 @@ With several rules the largest applicable discount wins.
 | checkin_code | [string](#string) |  | Check-in code for the QR the registrant shows at the door. Filled only by the RPCs that only the registrant can call (SaveMyRegistration, GetMyEventRegistration, GetMyRegistrations and the three ...MyRegistrationPayment RPCs); empty in every manager-side response, even when the caller is the registrant. |
 | event_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | The event&#39;s status after applying the registration deadline, archived included, so a list of registrations needs no second lookup. |
 | event_registration_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The event&#39;s registration deadline. Unset means none. |
+| event_cover_image_url | [string](#string) |  | The address of the event&#39;s cover picture, so a list of registrations needs no second lookup. Empty when the event has none. |
 
 
 
@@ -3270,6 +3271,7 @@ Settings a creator or manager can edit. Used by create and update.
 | pickup_note | [string](#string) |  | Current note of the chosen pickup option (PK-08). Empty when none is chosen or no note. |
 | group_buy_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | The group buy&#39;s status after applying the deadline, archived included, so a list of orders needs no second lookup. |
 | group_buy_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The group buy&#39;s deadline. Unset means none. |
+| group_buy_cover_image_url | [string](#string) |  | The address of the group buy&#39;s cover picture, so a list of orders needs no second lookup. Empty when the group buy has none. |
 
 
 
