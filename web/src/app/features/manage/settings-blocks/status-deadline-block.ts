@@ -29,8 +29,7 @@ export function statusKey(status: LifecycleStatus | undefined): StatusKey {
 
 /**
  * The status buttons and the deadline field of a settings page, shared by
- * group buys and events (the sheet and its heading stay with the page;
- * fields projected with `before` go above the buttons, the rest below).
+ * group buys and events (the sheet and its heading stay with the page).
  * While archived the buttons give way to 「已封存」 and the one way out,
  * 還原成已截止 (A-1). Archiving and restoring are the creator's (GB-09,
  * EV-01): a manager sees 已封存 and cannot change the status.
@@ -40,7 +39,6 @@ export function statusKey(status: LifecycleStatus | undefined): StatusKey {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, UiButton, UiField, UiInput, UiSegmented, UiTag],
   template: `
-    <ng-content select="[before]" />
     @if (showStatus()) {
       <div class="status">
         <span class="name" aria-hidden="true">狀態</span>

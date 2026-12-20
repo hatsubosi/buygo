@@ -1,16 +1,13 @@
 import { Location } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
-  Injector,
   OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
@@ -57,6 +54,7 @@ import {
 } from '../../../../shared/utils/local-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
+import { SettingsParts } from '../../settings-blocks/settings-parts';
 import { contactsSummary } from '../../settings-blocks/organizer-contacts-form';
 import {
   VisibilityBlockComponent,
@@ -147,7 +145,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
     VisibilityBlockComponent,
   ],
   templateUrl: './group-buy-settings.component.html',
-  styleUrl: './group-buy-settings.component.css',
+  styleUrls: ['../../settings-blocks/settings-page.css', './group-buy-settings.component.css'],
   host: { '(window:beforeunload)': 'warn($event)' },
 })
 export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
@@ -159,8 +157,6 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly uploads = inject(ImageUploadService);
   private readonly dialog = inject(UiDialog);
   private readonly toast = inject(UiToastService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   private readonly location = inject(Location);
 
   /** Null on /manage/g/new. */
@@ -233,34 +229,17 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly isCreator = computed(() => this.groupBuy()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.groupBuy()?.effectiveStatus));
 
-  /**
-   * Counts every change of the form. Read after the event that caused it has
-   * finished, because a control is often marked dirty just after its value is set.
-   */
-  private readonly tick = signal(0);
-  protected readonly dirty = computed(() => this.tick() >= 0 && this.form.dirty);
-  /** The parts open now. A new group buy starts with what has to be filled in; settings with the first. */
-  private readonly open = signal<ReadonlySet<Part>>(
-    new Set<Part>(this.isNew ? ['basic', 'deadline', 'price', 'pickup'] : ['basic']),
-  );
-  /** Optional fields brought out with 「加上⋯」 while still empty. */
-  private readonly extra = signal<ReadonlySet<string>>(new Set());
-  /** The parts with a change that is not saved yet. */
-  private readonly changed = computed<ReadonlySet<Part | 'status'>>(() => {
-    this.tick();
-    const found = new Set<Part | 'status'>();
-    for (const part of Object.keys(PART_NAMES) as (Part | 'status')[]) {
-      if (this.controlsOf(part).some((control) => control.dirty)) found.add(part);
-    }
-    return found;
+  /** Open parts, unsaved changes, fields behind 「加上⋯」. A new group buy starts with what has to be filled in open. */
+  protected readonly parts = new SettingsParts<Part | 'status'>({
+    form: this.form,
+    names: PART_NAMES,
+    controlsOf: (part) => this.controlsOf(part),
+    open: this.isNew ? ['basic', 'deadline', 'price', 'pickup'] : ['basic'],
+    marks: !this.isNew,
   });
-  /** 「基本資料、收款」: what the save bar says was changed. */
-  protected readonly changedNames = computed(() =>
-    [...this.changed()].map((part) => PART_NAMES[part]).join('、'),
-  );
   /** The line under each part's name: how it is set now. */
   protected readonly summary = computed<Record<Part, string>>(() => {
-    this.tick();
+    this.parts.changes();
     const v = this.form.getRawValue();
     const gb = this.groupBuy();
     const has: string[] = [];
@@ -317,39 +296,28 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   });
   /** The index at the left of a wide screen: every part, the changed ones marked. */
   protected readonly index = computed<UiSettingsGroup[]>(() => {
-    const changed = this.changed();
-    const item = (id: Part | 'status', label = PART_NAMES[id]) => ({
-      id,
-      label,
-      changed: changed.has(id),
-    });
+    const line = (id: Part | 'status', label?: string) => this.parts.line(id, label);
     const groups: UiSettingsGroup[] = [];
-    if (!this.isNew) groups.push({ name: '常改的', items: [item('status')] });
+    if (!this.isNew) groups.push({ name: '常改的', items: [line('status')] });
     groups.push({
       name: '頁面上的內容',
       items: [
-        item('basic'),
-        ...(this.isNew ? [item('deadline')] : []),
-        item('visibility'),
-        item('contacts'),
+        line('basic'),
+        ...(this.isNew ? [line('deadline')] : []),
+        line('visibility'),
+        line('contacts'),
       ],
     });
-    groups.push({ name: '錢與取貨', items: [item('price'), item('payment'), item('pickup')] });
-    if (!this.isNew) groups.push({ name: '誰能管', items: [item('managers')] });
+    groups.push({ name: '錢與取貨', items: [line('price'), line('payment'), line('pickup')] });
+    if (!this.isNew) groups.push({ name: '誰能管', items: [line('managers')] });
     else if (this.favoritesFailed() || this.favorites().length > 0) {
-      groups.push({ name: '誰能管', items: [item('managers', '常用管理員')] });
+      groups.push({ name: '誰能管', items: [line('managers', '常用管理員')] });
     }
     if (!this.isNew && this.isCreator()) {
       groups.push({ name: '其他', items: [{ id: 'danger', label: '危險操作' }] });
     }
     return groups;
   });
-
-  constructor() {
-    this.form.events
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => queueMicrotask(() => this.tick.update((n) => n + 1)));
-  }
 
   /** The controls a part holds: a change or a mistake in one of them is the part's. */
   private controlsOf(part: Part | 'status'): AbstractControl[] {
@@ -374,55 +342,6 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       case 'managers':
         return [];
     }
-  }
-
-  protected isOpen(part: Part): boolean {
-    return this.open().has(part);
-  }
-
-  protected setOpen(part: Part, open: boolean): void {
-    if (this.open().has(part) === open) return;
-    this.open.update((set) => {
-      const next = new Set(set);
-      if (open) next.add(part);
-      else next.delete(part);
-      return next;
-    });
-  }
-
-  /** 「改過」 beside a part with an unsaved change (a new group buy is all new: no marks). */
-  protected markOf(part: Part): string {
-    return !this.isNew && this.changed().has(part) ? '改過' : '';
-  }
-
-  /** An optional field is on the page once it holds something, was asked for, or is wrong. */
-  protected showing(control: AbstractControl<string>, key: string): boolean {
-    return control.value !== '' || this.extra().has(key) || control.invalid;
-  }
-
-  /** 「加上⋯」: brings the field out and moves into it. */
-  protected bringOut(key: string, controlName: string): void {
-    this.extra.update((set) => new Set(set).add(key));
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>(`[formcontrolname="${controlName}"]`)
-          ?.focus(),
-      { injector: this.injector },
-    );
-  }
-
-  /** A line of the index: opens the part and moves there. */
-  protected goTo(id: string): void {
-    if (id in PART_NAMES && id !== 'status') this.setOpen(id as Part, true);
-    afterNextRender(
-      () => {
-        const part = this.host.nativeElement.querySelector<HTMLElement>(`#${id}`);
-        part?.scrollIntoView?.({ block: 'start' });
-        (part?.querySelector<HTMLElement>('summary') ?? part)?.focus({ preventScroll: true });
-      },
-      { injector: this.injector },
-    );
   }
 
   ngOnInit(): void {
@@ -561,20 +480,14 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     this.coverUrl.set(gb.coverImageUrl);
     this.coverError.set('');
     this.saveError.set('');
-    this.extra.set(new Set());
+    this.parts.forgetExtra();
   }
 
   protected async save(): Promise<void> {
     this.saveError.set('');
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      // A folded part with a mistake opens, so the field can take focus.
-      for (const part of Object.keys(PART_NAMES) as (Part | 'status')[]) {
-        if (part !== 'status' && this.controlsOf(part).some((control) => control.invalid)) {
-          this.setOpen(part, true);
-        }
-      }
-      this.focusFirstInvalid();
+      this.parts.showMistakes();
       return;
     }
     this.saving.set(true);
@@ -594,7 +507,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       this.show(updated);
       resetSettingsForm(this.form, updated.settings);
       this.coverUrl.set(updated.coverImageUrl);
-      this.extra.set(new Set());
+      this.parts.forgetExtra();
       this.toast.show('已儲存');
     } catch (err) {
       // The input stays; the server's reason goes beside 儲存 (GB-20, GB-21, PR-12).
@@ -614,13 +527,6 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     } catch {
       return false;
     }
-  }
-
-  private focusFirstInvalid(): void {
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      { injector: this.injector },
-    );
   }
 
   protected askStatus(target: StatusKey | undefined): void {

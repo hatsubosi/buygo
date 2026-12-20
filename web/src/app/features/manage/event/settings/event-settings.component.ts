@@ -12,36 +12,55 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, type AbstractControl } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import type { Event, EventDiscount, EventItem } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { EventService } from '../../../../core/event/event.service';
+import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiAdd, UiAdds } from '../../../../shared/ui/add/add';
 import { UiAlert } from '../../../../shared/ui/alert/alert';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiFold } from '../../../../shared/ui/fold/fold';
+import { UiImagePick } from '../../../../shared/ui/image-pick/image-pick';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSaveBar } from '../../../../shared/ui/save-bar/save-bar';
+import { UiSettings, type UiSettingsGroup } from '../../../../shared/ui/settings/settings';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { coverColour } from '../../../../shared/utils/cover-colour';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
-import { toInput, withDeviceZone, zoneLabel } from '../../../../shared/utils/local-time';
+import {
+  formatDateTime,
+  formatTime,
+  fromInput,
+  isSameDay,
+  toInput,
+  withDeviceZone,
+  zoneLabel,
+} from '../../../../shared/utils/local-time';
 import { ManagersSectionComponent } from '../../group-buy/settings/managers-section';
 import {
   StatusDialogComponent,
   type StatusDialogData,
 } from '../../group-buy/settings/status-dialog';
 import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
-import { VisibilityBlockComponent } from '../../settings-blocks/visibility-block';
+import { contactsSummary } from '../../settings-blocks/organizer-contacts-form';
+import { SettingsParts } from '../../settings-blocks/settings-parts';
+import {
+  VisibilityBlockComponent,
+  visibilitySummary,
+} from '../../settings-blocks/visibility-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
 import {
   STATUS,
@@ -63,8 +82,34 @@ import {
   toEventInput,
 } from './event-settings-form';
 import { zoneOptions } from './time-zone-options';
-import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/utils/unsaved-changes';
+
+/** The parts of the page, by the `id` of their element. */
+type Part =
+  | 'status'
+  | 'basic'
+  | 'time'
+  | 'visibility'
+  | 'contacts'
+  | 'items'
+  | 'discounts'
+  | 'payment'
+  | 'self'
+  | 'managers';
+
+/** The parts and what the index and the save bar call them. */
+const PART_NAMES: Record<Part, string> = {
+  status: '狀態與截止',
+  basic: '基本資料',
+  time: '活動時間',
+  visibility: '誰看得到',
+  contacts: '主辦人聯絡方式',
+  items: '項目',
+  discounts: '多項目優惠',
+  payment: '付款方式',
+  self: '成員自己改報名',
+  managers: '創建者與管理員',
+};
 
 /** Server messages written for the organizer (EV-01 to EV-03, field limits). */
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
@@ -81,25 +126,31 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     ManagersSectionComponent,
     OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
+    UiAdd,
+    UiAdds,
     UiAlert,
-    UiBottomBar,
     UiButton,
     UiChoice,
     UiField,
-    UiIcon,
+    UiFold,
+    UiImagePick,
     UiInput,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSaveBar,
+    UiSettings,
+    UiSheet,
     UiSkeleton,
     VisibilityBlockComponent,
   ],
   templateUrl: './event-settings.component.html',
-  styleUrl: './event-settings.component.css',
+  styleUrls: ['../../settings-blocks/settings-page.css', './event-settings.component.css'],
   host: { '(window:beforeunload)': 'warn($event)' },
 })
 export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
@@ -116,10 +167,8 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly location = inject(Location);
 
   /** Null on /manage/e/new. */
-  private readonly id = this.route.snapshot.paramMap.get('id');
+  protected readonly id = this.route.snapshot.paramMap.get('id');
   protected readonly isNew = this.id === null;
-  /** The flat colour of a cover that is missing; the neutral one while the item is new. */
-  protected readonly coverBackground = coverColour(this.id);
 
   protected readonly form = eventForm();
   protected readonly c = this.form.controls;
@@ -137,6 +186,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly event = signal<Event | null>(null);
   /** The items as the server has them: a time left as it was is sent back as it was. */
   private readonly storedItems = signal<readonly EventItem[]>([]);
+  private readonly storedDiscounts = signal<readonly EventDiscount[]>([]);
   /** The zone chosen for the start and end times. */
   private readonly zone = toSignal(this.c.timeZone.valueChanges, {
     initialValue: this.c.timeZone.value,
@@ -163,11 +213,145 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly isCreator = computed(() => this.event()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.event()?.effectiveStatus));
 
+  /** Open parts, unsaved changes, fields behind 「加上⋯」. A new event starts with what has to be filled in open. */
+  protected readonly parts = new SettingsParts<Part>({
+    form: this.form,
+    names: PART_NAMES,
+    controlsOf: (part) => this.controlsOf(part),
+    alsoWrong: (part) => part === 'time' && !!this.form.errors?.['endBeforeStart'],
+    open: this.isNew ? ['basic', 'time', 'items'] : ['basic'],
+    marks: !this.isNew,
+  });
+  /** The line under each part's name: how it is set now. */
+  protected readonly summary = computed<Record<Exclude<Part, 'status'>, string>>(() => {
+    this.parts.changes();
+    const v = this.form.getRawValue();
+    const ev = this.event();
+    const has: string[] = [];
+    const lacks: string[] = [];
+    (v.coverImageKey ? has : lacks).push('封面圖');
+    (v.description.trim() ? has : lacks).push('說明');
+    (v.location.trim() ? has : lacks).push('地點');
+    (v.noticeText.trim() ? has : lacks).push('注意事項');
+    const title = v.title.trim();
+    const basic =
+      !title && has.length === 0
+        ? '還沒填'
+        : [
+            `${title || '還沒填活動名稱'}。`,
+            has.length ? `有${has.join('、')}` : '',
+            has.length && lacks.length ? '，' : '',
+            lacks.length ? `沒有${lacks.join('、')}` : '',
+          ].join('');
+    const start = v.startTime ? fromInput(v.startTime, v.timeZone) : undefined;
+    const end = v.endTime ? fromInput(v.endTime, v.timeZone) : undefined;
+    const when =
+      start && end
+        ? `${formatDateTime(start, v.timeZone, false)} 到 ${
+            isSameDay(start, end, v.timeZone)
+              ? formatTime(end, v.timeZone, false)
+              : formatDateTime(end, v.timeZone, false)
+          }，${zoneLabel(v.timeZone)}`
+        : '還沒填開始與結束時間';
+    const due = v.deadline ? fromInput(v.deadline) : undefined;
+    const names = v.items.map((i) => i.name.trim()).filter(Boolean);
+    const methods = [v.cash ? '現金（現場收款）' : '', v.transfer ? '轉帳' : ''].filter(Boolean);
+    const levels = v.discounts
+      .filter((d) => /^\d+$/.test(d.minItems.trim()) && /^\d+$/.test(d.amount.trim()))
+      .map((d) => `${d.minItems.trim()} 個以上折 ${formatTwd(BigInt(d.amount.trim()))}`);
+    const managers = ev?.managers ?? [];
+    return {
+      basic,
+      time: this.isNew
+        ? `${when}。${due ? `${formatDateTime(due)} 截止報名` : '沒有報名截止時間'}`
+        : when,
+      visibility: visibilitySummary(v.visibility),
+      contacts: contactsSummary(v.organizerContacts, v.organizerVisibility, '已報名的人'),
+      items:
+        v.items.length === 0
+          ? '還沒有項目'
+          : `${v.items.length} 個${names.length ? `：${names.join('、')}` : '，還沒填'}`,
+      discounts:
+        v.discounts.length === 0
+          ? '沒有優惠。'
+          : levels.length
+            ? `報名不同項目，${levels.join('，')}`
+            : `${v.discounts.length} 級，還沒填`,
+      payment: methods.length ? methods.join('、') : '還沒選付款方式',
+      self: v.allowModification ? '可以，開放中都能自己改' : '不行，要改只能請你或管理員處理',
+      managers: this.isNew
+        ? this.favoritesFailed()
+          ? '常用管理員讀取失敗'
+          : this.picked().size > 0
+            ? `勾了 ${this.picked().size} 人`
+            : '都沒勾'
+        : `創建者是 ${ev?.creator?.displayName ?? ''}。${
+            managers.length
+              ? `管理員 ${managers.length} 人：${managers.map((m) => m.displayName).join('、')}`
+              : '沒有其他管理員'
+          }`,
+    };
+  });
+  /** The index at the left of a wide screen: every part, the changed ones marked. */
+  protected readonly index = computed<UiSettingsGroup[]>(() => {
+    const line = (id: Part, label?: string) => this.parts.line(id, label);
+    const groups: UiSettingsGroup[] = [];
+    if (!this.isNew) groups.push({ name: '常改的', items: [line('status')] });
+    groups.push({
+      name: '頁面上的內容',
+      items: [
+        line('basic'),
+        line('time', this.isNew ? '時間與截止' : undefined),
+        line('visibility'),
+        line('contacts'),
+      ],
+    });
+    groups.push({
+      name: '報名與錢',
+      items: [line('items'), line('discounts'), line('payment'), line('self')],
+    });
+    if (!this.isNew) groups.push({ name: '誰能管', items: [line('managers')] });
+    else if (this.favoritesFailed() || this.favorites().length > 0) {
+      groups.push({ name: '誰能管', items: [line('managers', '常用管理員')] });
+    }
+    if (!this.isNew && this.isCreator()) {
+      groups.push({ name: '其他', items: [{ id: 'danger', label: '危險操作' }] });
+    }
+    return groups;
+  });
+
   constructor() {
     // Typed times stay when the zone changes; whether each one is a real time there does not.
     this.c.timeZone.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       revalidateTimes(this.form);
     });
+  }
+
+  /** The controls a part holds: a change or a mistake in one of them is the part's. */
+  private controlsOf(part: Part): AbstractControl[] {
+    const c = this.c;
+    switch (part) {
+      case 'status':
+        return this.isNew ? [] : [c.deadline];
+      case 'basic':
+        return [c.title, c.description, c.coverImageKey, c.location, c.noticeText];
+      case 'time':
+        return [c.timeZone, c.startTime, c.endTime, ...(this.isNew ? [c.deadline] : [])];
+      case 'visibility':
+        return [c.visibility];
+      case 'contacts':
+        return [c.organizerContacts, c.organizerVisibility];
+      case 'items':
+        return [c.items];
+      case 'discounts':
+        return [c.discounts];
+      case 'payment':
+        return [c.cash, c.transfer, c.transferInstructions];
+      case 'self':
+        return [c.allowModification];
+      case 'managers':
+        return [];
+    }
   }
 
   ngOnInit(): void {
@@ -222,8 +406,21 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
   private fill(ev: Event, items: readonly EventItem[], discounts: readonly EventDiscount[]): void {
     this.show(ev);
     this.storedItems.set(items);
+    this.storedDiscounts.set(discounts);
     fillEventForm(this.form, ev, items, discounts);
     this.coverUrl.set(ev.coverImageUrl);
+    this.parts.forgetExtra();
+  }
+
+  /** 還原: back to what is stored; nothing was sent. */
+  protected revert(): void {
+    const ev = this.event();
+    if (!ev) return;
+    fillEventForm(this.form, ev, this.storedItems(), this.storedDiscounts());
+    this.coverUrl.set(ev.coverImageUrl);
+    this.coverError.set('');
+    this.saveError.set('');
+    this.parts.forgetExtra();
   }
 
   private show(ev: Event): void {
@@ -297,21 +494,15 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
     return `${this.itemName(g)}的${what}`;
   }
 
-  protected capWrong(g: ItemGroup): boolean {
-    return g.touched && g.errors?.['capBelowRegistered'] !== undefined;
+  /** A cap below the seats already taken, said under the cap. */
+  protected capError(g: ItemGroup): string {
+    const taken = g.touched ? g.errors?.['capBelowRegistered'] : undefined;
+    return taken === undefined ? '' : `已報 ${taken} 個名額，上限不能少於 ${taken}`;
   }
 
-  protected timesWrong(g: ItemGroup): boolean {
-    return g.touched && !!g.errors?.['endBeforeStart'];
-  }
-
-  /** The row's own error (times out of order, a cap below the seats taken). */
-  protected itemError(g: ItemGroup): string {
-    if (!g.touched) return '';
-    if (g.errors?.['endBeforeStart']) return '結束時間不能早於開始時間';
-    const taken = g.errors?.['capBelowRegistered'];
-    if (taken !== undefined) return `已報 ${taken} 個名額，上限不能少於 ${taken}`;
-    return '';
+  /** The item's times out of order, said under its end. */
+  protected timesErrorOf(g: ItemGroup): string {
+    return g.touched && g.errors?.['endBeforeStart'] ? '結束時間不能早於開始時間' : '';
   }
 
   protected levelsError(): string {
@@ -328,10 +519,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
 
   // --- Cover ---
 
-  protected async onCoverPicked(input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  protected async onCoverPicked(file: File): Promise<void> {
     this.coverError.set('');
     this.uploadingCover.set(true);
     try {
@@ -362,7 +550,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
     this.saveError.set('');
     this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.focusFirstInvalid();
+      this.parts.showMistakes();
       return;
     }
     this.saving.set(true);
@@ -403,13 +591,6 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
     } catch {
       return false;
     }
-  }
-
-  private focusFirstInvalid(): void {
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      { injector: this.injector },
-    );
   }
 
   // --- Status and the dangerous actions ---

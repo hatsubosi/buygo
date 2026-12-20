@@ -18,7 +18,7 @@
     <ui-settings
       [label]="isNew ? '開新團購的目錄' : '設定的目錄'"
       [groups]="index()"
-      (go)="goTo($event)"
+      (go)="parts.goTo($event)"
     >
       <form (ngSubmit)="save()" [formGroup]="form" novalidate>
         @if (!isNew) {
@@ -45,9 +45,9 @@
             heading="基本資料"
             closedOnly
             [summary]="summary().basic"
-            [mark]="markOf('basic')"
-            [open]="isOpen('basic')"
-            (openChange)="setOpen('basic', $event)"
+            [mark]="parts.markOf('basic')"
+            [open]="parts.isOpen('basic')"
+            (openChange)="parts.setOpen('basic', $event)"
           >
             <div class="part">
               <ui-field label="標題" [error]="fieldError(c.title, '標題')">
@@ -75,7 +75,7 @@
                   [maxlength]="limits.description"
                 ></textarea>
               </ui-field>
-              @if (showing(c.expectedArrivalText, 'arrival')) {
+              @if (parts.showing(c.expectedArrivalText)) {
                 <ui-field
                   label="預定到貨說明"
                   optional
@@ -88,7 +88,7 @@
                   />
                 </ui-field>
               }
-              @if (showing(c.noticeText, 'notice')) {
+              @if (parts.showing(c.noticeText)) {
                 <ui-field
                   label="注意事項（選填；有填的話成員要同意才能下單）"
                   [error]="fieldError(c.noticeText, '注意事項')"
@@ -101,15 +101,26 @@
                   ></textarea>
                 </ui-field>
               }
-              @if (!showing(c.expectedArrivalText, 'arrival') || !showing(c.noticeText, 'notice')) {
+              @if (!parts.showing(c.expectedArrivalText) || !parts.showing(c.noticeText)) {
                 <div uiAdds>
-                  @if (!showing(c.expectedArrivalText, 'arrival')) {
-                    <button uiAdd (click)="bringOut('arrival', 'expectedArrivalText')">
+                  @if (!parts.showing(c.expectedArrivalText)) {
+                    <button
+                      uiAdd
+                      (click)="
+                        parts.bringOut(
+                          [c.expectedArrivalText],
+                          '[formcontrolname=expectedArrivalText]'
+                        )
+                      "
+                    >
                       預定到貨說明
                     </button>
                   }
-                  @if (!showing(c.noticeText, 'notice')) {
-                    <button uiAdd (click)="bringOut('notice', 'noticeText')">
+                  @if (!parts.showing(c.noticeText)) {
+                    <button
+                      uiAdd
+                      (click)="parts.bringOut([c.noticeText], '[formcontrolname=noticeText]')"
+                    >
                       注意事項 <small>有填的話成員要同意才能下單</small>
                     </button>
                   }
@@ -124,8 +135,8 @@
               heading="截止"
               closedOnly
               [summary]="summary().deadline"
-              [open]="isOpen('deadline')"
-              (openChange)="setOpen('deadline', $event)"
+              [open]="parts.isOpen('deadline')"
+              (openChange)="parts.setOpen('deadline', $event)"
             >
               <div class="part">
                 <app-status-deadline
@@ -144,9 +155,9 @@
             heading="誰看得到"
             closedOnly
             [summary]="summary().visibility"
-            [mark]="markOf('visibility')"
-            [open]="isOpen('visibility')"
-            (openChange)="setOpen('visibility', $event)"
+            [mark]="parts.markOf('visibility')"
+            [open]="parts.isOpen('visibility')"
+            (openChange)="parts.setOpen('visibility', $event)"
           >
             <div class="part">
               <app-visibility-block [control]="c.visibility" />
@@ -158,9 +169,9 @@
             heading="主辦人聯絡方式"
             closedOnly
             [summary]="summary().contacts"
-            [mark]="markOf('contacts')"
-            [open]="isOpen('contacts')"
-            (openChange)="setOpen('contacts', $event)"
+            [mark]="parts.markOf('contacts')"
+            [open]="parts.isOpen('contacts')"
+            (openChange)="parts.setOpen('contacts', $event)"
           >
             <div class="part">
               <app-organizer-contacts-block
@@ -179,9 +190,9 @@
             heading="價格換算"
             closedOnly
             [summary]="summary().price"
-            [mark]="markOf('price')"
-            [open]="isOpen('price')"
-            (openChange)="setOpen('price', $event)"
+            [mark]="parts.markOf('price')"
+            [open]="parts.isOpen('price')"
+            (openChange)="parts.setOpen('price', $event)"
           >
             <div class="part">
               <div>
@@ -241,9 +252,9 @@
             heading="收款"
             closedOnly
             [summary]="summary().payment"
-            [mark]="markOf('payment')"
-            [open]="isOpen('payment')"
-            (openChange)="setOpen('payment', $event)"
+            [mark]="parts.markOf('payment')"
+            [open]="parts.isOpen('payment')"
+            (openChange)="parts.setOpen('payment', $event)"
           >
             <div class="part">
               <div class="set">
@@ -285,9 +296,9 @@
             heading="取貨方式與國內運費"
             closedOnly
             [summary]="summary().pickup"
-            [mark]="markOf('pickup')"
-            [open]="isOpen('pickup')"
-            (openChange)="setOpen('pickup', $event)"
+            [mark]="parts.markOf('pickup')"
+            [open]="parts.isOpen('pickup')"
+            (openChange)="parts.setOpen('pickup', $event)"
           >
             <div class="part">
               <ui-field label="成員什麼時候選取貨方式">
@@ -394,8 +405,8 @@
                 heading="常用管理員"
                 closedOnly
                 [summary]="summary().managers"
-                [open]="isOpen('managers')"
-                (openChange)="setOpen('managers', $event)"
+                [open]="parts.isOpen('managers')"
+                (openChange)="parts.setOpen('managers', $event)"
               >
                 <div class="part">
                   @if (favoritesFailed()) {
@@ -441,8 +452,8 @@
               heading="創建者與管理員"
               closedOnly
               [summary]="summary().managers"
-              [open]="isOpen('managers')"
-              (openChange)="setOpen('managers', $event)"
+              [open]="parts.isOpen('managers')"
+              (openChange)="parts.setOpen('managers', $event)"
             >
               <div class="part">
                 <app-managers-section
@@ -489,13 +500,13 @@
       </form>
 
       <!-- A new group buy always has its button; settings show the bar once something changed. -->
-      @if (isNew || dirty() || saving() || saveError()) {
+      @if (isNew || parts.dirty() || saving() || saveError()) {
         <ui-save-bar
           [label]="isNew ? '建立團購' : '儲存設定'"
-          [message]="!isNew && dirty() ? '有還沒儲存的變更' : ''"
+          [message]="!isNew && parts.dirty() ? '有還沒儲存的變更' : ''"
         >
-          @if (!isNew && changedNames()) {
-            <span uiSaveNote data-testid="changed-parts">{{ changedNames() }}</span>
+          @if (!isNew && parts.changedNames()) {
+            <span uiSaveNote data-testid="changed-parts">{{ parts.changedNames() }}</span>
           }
           @if (saveError()) {
             <span uiSaveNote role="alert" data-testid="save-error">{{ saveError() }}</span>

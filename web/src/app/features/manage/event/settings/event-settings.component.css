@@ -1,307 +1,104 @@
-:host {
-  display: block;
-}
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-}
-.back {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  color: var(--text-muted);
-  text-decoration: none;
-}
-h1 {
-  margin: 0;
-  font-size: 22px;
-}
-.grid {
+/* One item: name, price and cap in a row; what is rarely used comes out on request. */
+.item {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 16px;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
 }
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
+
+.item__name,
+.item__multi,
+.item__time,
+.item__foot {
+  grid-column: 1 / -1;
 }
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+
+.item__multi {
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border-radius: var(--radius-card);
 }
-.card--danger {
-  border-color: var(--danger);
-}
-.card h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.cover {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.cover__label {
-  flex-basis: 100%;
-  margin-bottom: -6px;
-}
-.cover__img {
-  flex: none;
-  width: 96px;
-  height: 96px;
-  border-radius: 12px;
-  object-fit: cover;
-}
-.cover__img--empty {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* It sits on one of the cover colours, which only --on-cover is checked against. */
-  color: var(--on-cover);
-  font-size: 13px;
-}
-.cover__acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 0;
-}
-.favs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.favs li {
-  border-top: 1px solid var(--line);
-}
-.warn-line,
-.hint,
-.error,
-.save__error {
-  margin: 0;
-  font-size: 13px;
-}
-.warn-line {
-  color: var(--warn);
-}
-.danger-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.hint {
-  color: var(--text-muted);
-}
-.error,
-.save__error {
-  color: var(--danger);
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.choice {
-  display: flex;
-  flex-direction: column;
-}
-.choice small {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.cell-error {
-  display: block;
-  margin-top: 4px;
-  color: var(--danger);
-  font-size: 12px;
-}
-.items {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.items th {
-  padding: 0 6px 8px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: left;
-  vertical-align: bottom;
-}
-.items td {
-  padding: 6px;
-  border-top: 1px solid var(--line);
-  vertical-align: top;
-}
-.items .row-error td {
-  padding-top: 0;
-  border-top: 0;
-}
-.items .ui-input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-.items td[data-label='名稱'] {
-  min-width: 140px;
-}
-.items .num {
-  text-align: right;
-}
-.items .tick,
-.items .taken {
-  height: 48px;
-  text-align: center;
-  line-height: 48px;
-}
-.items .tick__hit {
-  display: inline-grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-}
-.items .tick input {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--accent);
-}
-.items .acts .hint {
-  display: block;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.level {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.level .ui-input {
-  box-sizing: border-box;
-  text-align: right;
-}
-.level__n {
-  width: 64px;
-}
-.level__amount {
-  width: 110px;
-}
-.level__error {
-  flex-basis: 100%;
-}
-@media (max-width: 1023px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 1279px) {
-  .items td[data-label^='開始'] .ui-input,
-  .items td[data-label^='結束'] .ui-input {
-    min-width: 170px;
-  }
-  .items-wrap {
-    position: relative;
-    overflow-x: auto;
-  }
-}
-@media (max-width: 767px) {
-  /* Phones: each item is a card of labelled fields. */
-  .items thead {
-    display: none;
-  }
-  .items,
-  .items tbody,
-  .items tr,
-  .items td {
-    display: block;
-  }
-  .items tr[data-testid='item-row'] {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px 12px;
-    margin-top: 12px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-  }
-  .items td {
-    padding: 0;
-    border-top: 0;
-    text-align: left;
-  }
-  .items td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 4px;
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-  .items td[data-label='名稱'],
-  .items td[data-label^='開始'],
-  .items td[data-label^='結束'],
-  .items .acts {
-    grid-column: 1 / -1;
-  }
-  .items .tick,
-  .items .taken {
-    height: auto;
-    text-align: left;
-    line-height: inherit;
-  }
-  .items .acts {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  h1 {
-    font-size: 19px;
-  }
-  .page {
-    padding-bottom: calc(var(--bottom-bar-height, 0px) + 24px);
-  }
-  .pair {
-    grid-template-columns: 1fr;
-  }
-  .danger-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .card__head {
-    flex-wrap: wrap;
-  }
-}
-.favs-failed {
+
+.item__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
+}
+
+.item__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  margin-left: auto;
+}
+
+.taken {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.taken b {
+  color: var(--text);
+}
+
+/* One level of the discount reads as a sentence with two numbers in it. */
+.level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.level + .level {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.num {
+  text-align: right;
+}
+
+.level__n {
+  width: 64px;
+}
+
+.level__amount {
+  width: 96px;
+}
+
+.level__error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.choice {
+  display: grid;
+  gap: 2px;
+}
+
+.choice small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+@media (min-width: 900px) {
+  .item {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .item__name,
+  .item__time {
+    grid-column: auto;
+  }
+
+  .item__multi {
+    grid-column: 1 / 2;
+  }
 }

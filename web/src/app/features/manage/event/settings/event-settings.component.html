@@ -1,34 +1,11 @@
-<div class="page">
+<ui-page [sub]="!isNew">
   @if (isNew) {
-    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
+    <ui-page-header backLabel="我經營的" backLink="/manage" heading="開新活動" />
+  } @else {
+    <ui-page-header sub heading="活動設定" />
   }
   @if (ready() && managersFailed()) {
     <ui-alert>活動已建立，管理員沒有加入成功</ui-alert>
-  }
-  @if (isNew || ready()) {
-    <div class="save-bar">
-      @if (isNew) {
-        <h1>開新活動</h1>
-      } @else {
-        <h2>活動設定</h2>
-      }
-      @if (ready()) {
-        <div class="save-bar__act" uiBottomBar>
-          @if (saveError()) {
-            <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
-          }
-          <button
-            uiButton="primary"
-            type="button"
-            [submitting]="saving()"
-            [disabled]="uploadingCover()"
-            (click)="save()"
-          >
-            {{ isNew ? '建立活動' : '儲存' }}
-          </button>
-        </div>
-      }
-    </div>
   }
 
   @if (loading()) {
@@ -38,80 +15,17 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else {
-    <form class="stack" (ngSubmit)="save()" [formGroup]="form" novalidate>
-      <div class="grid">
-        <section class="card" aria-labelledby="basic-title">
-          <h3 id="basic-title">基本資料</h3>
-          <ui-field label="活動名稱" [error]="fieldError(c.title, '活動名稱')">
-            <input uiInput formControlName="title" [maxlength]="limits.title" />
-          </ui-field>
-          <ui-field label="說明" optional [error]="fieldError(c.description, '說明')">
-            <textarea
-              uiInput
-              rows="3"
-              formControlName="description"
-              [maxlength]="limits.description"
-            ></textarea>
-          </ui-field>
-          <div class="cover" role="group" aria-labelledby="cover-label">
-            <span id="cover-label" class="ui-field__name cover__label">封面圖（選填）</span>
-            @if (coverUrl()) {
-              <img class="cover__img" [src]="coverUrl()" alt="封面圖" />
-            } @else {
-              <span
-                class="cover__img cover__img--empty"
-                aria-hidden="true"
-                [style.background]="coverBackground"
-                >封面圖</span
-              >
-            }
-            <div class="cover__acts">
-              <button
-                uiButton="secondary"
-                type="button"
-                [submitting]="uploadingCover()"
-                (click)="file.click()"
-              >
-                {{ coverUrl() ? '更換封面圖' : '上傳封面圖' }}
-              </button>
-              <input
-                #file
-                hidden
-                type="file"
-                accept="image/*"
-                tabindex="-1"
-                aria-hidden="true"
-                (change)="onCoverPicked(file)"
-              />
-              @if (coverUrl() && !uploadingCover()) {
-                <button uiButton="text" type="button" (click)="removeCover()">移除封面圖</button>
-              }
-            </div>
-          </div>
-          @if (coverError()) {
-            <p class="error" role="alert">{{ coverError() }}</p>
-          }
-          <ui-field label="地點" optional [error]="fieldError(c.location, '地點')">
-            <input uiInput formControlName="location" [maxlength]="limits.location" />
-          </ui-field>
-          <ui-field
-            label="注意事項（選填；有填的話成員要同意才能報名）"
-            [error]="fieldError(c.noticeText, '注意事項')"
-          >
-            <textarea
-              uiInput
-              rows="3"
-              formControlName="noticeText"
-              [maxlength]="limits.notice"
-            ></textarea>
-          </ui-field>
-        </section>
-
-        <div class="col">
-          <section class="card" aria-labelledby="status-title">
-            <h3 id="status-title">{{ isNew ? '時間與截止' : '時間與狀態' }}</h3>
+    <ui-settings
+      [label]="isNew ? '開新活動的目錄' : '設定的目錄'"
+      [groups]="index()"
+      (go)="parts.goTo($event)"
+    >
+      <form (ngSubmit)="save()" [formGroup]="form" novalidate>
+        @if (!isNew) {
+          <!-- What changes most often once it is open: always in sight, at the top. -->
+          <ui-sheet sub padded heading="狀態與截止" id="status" tabindex="-1">
             <app-status-deadline
-              [showStatus]="!isNew"
+              class="top"
               [isCreator]="isCreator()"
               [current]="currentStatus()"
               [shown]="shownStatus()"
@@ -120,8 +34,86 @@
               [deadlineHint]="deadlineHint()"
               [deadlineError]="fieldError(c.deadline, '報名截止時間')"
               (pick)="askStatus($event)"
-            >
-              <ui-field label="時區" before>
+            />
+          </ui-sheet>
+        }
+
+        <h3 uiSettingsGroup>頁面上的內容</h3>
+        <ui-sheet>
+          <ui-fold
+            id="basic"
+            heading="基本資料"
+            closedOnly
+            [summary]="summary().basic"
+            [mark]="parts.markOf('basic')"
+            [open]="parts.isOpen('basic')"
+            (openChange)="parts.setOpen('basic', $event)"
+          >
+            <div class="part">
+              <ui-field label="活動名稱" [error]="fieldError(c.title, '活動名稱')">
+                <input uiInput formControlName="title" [maxlength]="limits.title" />
+              </ui-field>
+              <ui-field label="說明" optional [error]="fieldError(c.description, '說明')">
+                <textarea
+                  uiInput
+                  rows="3"
+                  formControlName="description"
+                  [maxlength]="limits.description"
+                ></textarea>
+              </ui-field>
+              <div class="cover" role="group" aria-labelledby="cover-label">
+                <span id="cover-label" class="name">封面圖（選填）</span>
+                <ui-image-pick
+                  what="封面圖"
+                  [itemId]="id ?? undefined"
+                  [url]="coverUrl()"
+                  [busy]="uploadingCover()"
+                  (picked)="onCoverPicked($event)"
+                  (removed)="removeCover()"
+                />
+                @if (coverError()) {
+                  <p class="error" role="alert">{{ coverError() }}</p>
+                }
+              </div>
+              <ui-field label="地點" optional [error]="fieldError(c.location, '地點')">
+                <input uiInput formControlName="location" [maxlength]="limits.location" />
+              </ui-field>
+              @if (parts.showing(c.noticeText)) {
+                <ui-field
+                  label="注意事項（選填；有填的話成員要同意才能報名）"
+                  [error]="fieldError(c.noticeText, '注意事項')"
+                >
+                  <textarea
+                    uiInput
+                    rows="3"
+                    formControlName="noticeText"
+                    [maxlength]="limits.notice"
+                  ></textarea>
+                </ui-field>
+              } @else {
+                <div uiAdds>
+                  <button
+                    uiAdd
+                    (click)="parts.bringOut([c.noticeText], '[formcontrolname=noticeText]')"
+                  >
+                    注意事項 <small>有填的話成員要同意才能報名</small>
+                  </button>
+                </div>
+              }
+            </div>
+          </ui-fold>
+
+          <ui-fold
+            id="time"
+            [heading]="isNew ? '時間與截止' : '活動時間'"
+            closedOnly
+            [summary]="summary().time"
+            [mark]="parts.markOf('time')"
+            [open]="parts.isOpen('time')"
+            (openChange)="parts.setOpen('time', $event)"
+          >
+            <div class="part">
+              <ui-field label="時區">
                 <select uiInput formControlName="timeZone">
                   <optgroup label="常用">
                     @for (z of zones().common; track z.value) {
@@ -135,7 +127,7 @@
                   </optgroup>
                 </select>
               </ui-field>
-              <div class="pair" before>
+              <div class="pair">
                 <ui-field
                   label="開始時間"
                   [hint]="zoneNote()"
@@ -151,162 +143,189 @@
                   <input uiInput type="datetime-local" formControlName="endTime" />
                 </ui-field>
               </div>
-              <ui-choice
-                ><input type="checkbox" formControlName="allowModification" /><span class="choice"
-                  >允許成員在開放中自己修改報名<small
-                    >關掉之後，要改只能請你或管理員處理。</small
-                  ></span
-                ></ui-choice
-              >
-            </app-status-deadline>
-            <p class="hint">誰看得到</p>
-            <app-visibility-block [control]="c.visibility" />
-          </section>
+              @if (isNew) {
+                <app-status-deadline
+                  [showStatus]="false"
+                  [deadline]="c.deadline"
+                  deadlineLabel="報名截止時間（選填；時間到自動截止）"
+                  [deadlineHint]="deadlineHint()"
+                  [deadlineError]="fieldError(c.deadline, '報名截止時間')"
+                />
+              }
+            </div>
+          </ui-fold>
 
-          <section class="card" aria-labelledby="pay-title">
-            <h3 id="pay-title">付款方式</h3>
-            <app-payment-methods
-              cashLabel="現金（現場收款）"
-              [hideLegend]="true"
-              [cash]="c.cash"
-              [transfer]="c.transfer"
-              [instructions]="c.transferInstructions"
-              [instructionsMax]="limits.transfer"
-              [instructionsError]="fieldError(c.transferInstructions, '轉帳說明')"
-            />
-          </section>
+          <ui-fold
+            id="visibility"
+            heading="誰看得到"
+            closedOnly
+            [summary]="summary().visibility"
+            [mark]="parts.markOf('visibility')"
+            [open]="parts.isOpen('visibility')"
+            (openChange)="parts.setOpen('visibility', $event)"
+          >
+            <div class="part">
+              <app-visibility-block [control]="c.visibility" />
+            </div>
+          </ui-fold>
 
-          <section class="card" aria-labelledby="contacts-title">
-            <h3 id="contacts-title">主辦人聯絡方式（選填）</h3>
-            <app-organizer-contacts-block
-              participantsLabel="已報名的人"
-              [rows]="c.organizerContacts"
-              [visibility]="c.organizerVisibility"
-            />
-          </section>
-        </div>
-      </div>
+          <ui-fold
+            id="contacts"
+            heading="主辦人聯絡方式"
+            closedOnly
+            [summary]="summary().contacts"
+            [mark]="parts.markOf('contacts')"
+            [open]="parts.isOpen('contacts')"
+            (openChange)="parts.setOpen('contacts', $event)"
+          >
+            <div class="part">
+              <app-organizer-contacts-block
+                participantsLabel="已報名的人"
+                [rows]="c.organizerContacts"
+                [visibility]="c.organizerVisibility"
+              />
+            </div>
+          </ui-fold>
+        </ui-sheet>
 
-      <section class="card" aria-labelledby="items-title" formArrayName="items">
-        <div class="card__head">
-          <h3 id="items-title">項目</h3>
-          <button uiButton="secondary" type="button" (click)="addItem()">新增項目</button>
-        </div>
-        @if (c.items.length === 0) {
-          <p class="hint">還沒有項目。成員要選了項目才能報名。</p>
-        } @else {
-          <p class="hint">項目的開始與結束時間是{{ zoneNote() }}。</p>
-          <div class="items-wrap">
-            <table class="items">
-              <thead>
-                <tr>
-                  <th scope="col">名稱</th>
-                  <th scope="col">價格（NT$）</th>
-                  <th scope="col">允許多名額</th>
-                  <th scope="col">上限（空白不限）</th>
-                  <th scope="col">下限（選填）</th>
-                  <th scope="col">開始時間（選填）</th>
-                  <th scope="col">結束時間（選填）</th>
-                  <th scope="col">已報名額</th>
-                  <th scope="col"><span class="sr-only">動作</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (g of c.items.controls; track g; let i = $index) {
-                  <tr [formGroupName]="i" data-testid="item-row">
-                    <td data-label="名稱">
+        <h3 uiSettingsGroup>報名與錢</h3>
+        <ui-sheet>
+          <ui-fold
+            id="items"
+            heading="項目"
+            closedOnly
+            [summary]="summary().items"
+            [mark]="parts.markOf('items')"
+            [open]="parts.isOpen('items')"
+            (openChange)="parts.setOpen('items', $event)"
+          >
+            <div class="part" formArrayName="items">
+              @if (c.items.length === 0) {
+                <p class="hint">還沒有項目。成員要選了項目才能報名。</p>
+              }
+              <!-- One block per item: name, price and cap first; the rest only when used. -->
+              @for (g of c.items.controls; track g; let i = $index) {
+                <div class="item" [formGroupName]="i" data-testid="item-row">
+                  <ui-field
+                    class="item__name"
+                    label="項目名稱"
+                    [error]="fieldError(g.controls.name, '項目名稱')"
+                  >
+                    <input
+                      uiInput
+                      formControlName="name"
+                      placeholder="新項目名稱"
+                      aria-label="項目名稱"
+                      [maxlength]="limits.itemName"
+                      [attr.data-testid]="'item-name-' + i"
+                    />
+                  </ui-field>
+                  <ui-field label="價格（NT$）" [error]="fieldError(g.controls.price, '價格')">
+                    <input
+                      uiInput
+                      inputmode="numeric"
+                      formControlName="price"
+                      [attr.aria-label]="itemLabel(g, '價格')"
+                    />
+                  </ui-field>
+                  <ui-field
+                    label="上限"
+                    hint="空白不限"
+                    [error]="fieldError(g.controls.max, '上限') || capError(g)"
+                  >
+                    <input
+                      uiInput
+                      inputmode="numeric"
+                      formControlName="max"
+                      [attr.aria-label]="itemLabel(g, '上限')"
+                    />
+                  </ui-field>
+                  <ui-choice class="item__multi"
+                    ><input
+                      type="checkbox"
+                      formControlName="allowMultiple"
+                      [attr.aria-label]="itemName(g) + '允許多名額'"
+                    />允許多名額</ui-choice
+                  >
+                  @if (parts.showing(g.controls.min)) {
+                    <ui-field label="下限（選填）" [error]="fieldError(g.controls.min, '下限')">
                       <input
-                        class="ui-input"
-                        formControlName="name"
-                        placeholder="新項目名稱"
-                        aria-label="項目名稱"
-                        [maxlength]="limits.itemName"
-                        [attr.data-testid]="'item-name-' + i"
-                        [attr.aria-invalid]="
-                          fieldError(g.controls.name, '項目名稱') ? 'true' : null
-                        "
-                      />
-                      @if (fieldError(g.controls.name, '項目名稱'); as e) {
-                        <span class="cell-error">{{ e }}</span>
-                      }
-                    </td>
-                    <td data-label="價格（NT$）">
-                      <input
-                        class="ui-input num"
-                        inputmode="numeric"
-                        formControlName="price"
-                        [attr.aria-label]="itemLabel(g, '價格')"
-                        [attr.aria-invalid]="fieldError(g.controls.price, '價格') ? 'true' : null"
-                      />
-                      @if (fieldError(g.controls.price, '價格'); as e) {
-                        <span class="cell-error">{{ e }}</span>
-                      }
-                    </td>
-                    <td data-label="允許多名額" class="tick">
-                      <label class="tick__hit">
-                        <input
-                          type="checkbox"
-                          formControlName="allowMultiple"
-                          [attr.aria-label]="itemName(g) + '允許多名額'"
-                        />
-                      </label>
-                    </td>
-                    <td data-label="上限（空白不限）">
-                      <input
-                        class="ui-input num"
-                        inputmode="numeric"
-                        formControlName="max"
-                        [attr.aria-label]="itemLabel(g, '上限')"
-                        [attr.aria-invalid]="
-                          fieldError(g.controls.max, '上限') || capWrong(g) ? 'true' : null
-                        "
-                      />
-                      @if (fieldError(g.controls.max, '上限'); as e) {
-                        <span class="cell-error">{{ e }}</span>
-                      }
-                    </td>
-                    <td data-label="下限（選填）">
-                      <input
-                        class="ui-input num"
+                        uiInput
                         inputmode="numeric"
                         formControlName="min"
                         [attr.aria-label]="itemLabel(g, '下限')"
-                        [attr.aria-invalid]="fieldError(g.controls.min, '下限') ? 'true' : null"
+                        [attr.data-testid]="'item-min-' + i"
                       />
-                      @if (fieldError(g.controls.min, '下限'); as e) {
-                        <span class="cell-error">{{ e }}</span>
-                      }
-                    </td>
-                    <td data-label="開始時間（選填）">
+                    </ui-field>
+                  }
+                  @if (parts.showing(g.controls.start) || parts.showing(g.controls.end)) {
+                    <ui-field
+                      class="item__time"
+                      label="開始時間（選填）"
+                      [hint]="zoneNote()"
+                      [error]="fieldError(g.controls.start, '開始時間')"
+                    >
                       <input
-                        class="ui-input"
+                        uiInput
                         type="datetime-local"
                         formControlName="start"
                         [attr.aria-label]="itemLabel(g, '開始時間')"
-                        [attr.aria-invalid]="
-                          fieldError(g.controls.start, '開始時間') ? 'true' : null
-                        "
+                        [attr.data-testid]="'item-start-' + i"
                       />
-                    </td>
-                    <td data-label="結束時間（選填）">
+                    </ui-field>
+                    <ui-field
+                      class="item__time"
+                      label="結束時間（選填）"
+                      [hint]="zoneNote()"
+                      [error]="fieldError(g.controls.end, '結束時間') || timesErrorOf(g)"
+                    >
                       <input
-                        class="ui-input"
+                        uiInput
                         type="datetime-local"
                         formControlName="end"
                         [attr.aria-label]="itemLabel(g, '結束時間')"
-                        [attr.aria-invalid]="
-                          fieldError(g.controls.end, '結束時間') || timesWrong(g) ? 'true' : null
-                        "
                       />
-                    </td>
-                    <td data-label="已報名額" class="taken">{{ g.controls.registered.value }}</td>
-                    <td class="acts">
+                    </ui-field>
+                  }
+                  <div class="item__foot">
+                    <div uiAdds>
+                      @if (!parts.showing(g.controls.min)) {
+                        <button
+                          uiAdd
+                          [attr.aria-label]="itemLabel(g, '下限')"
+                          (click)="
+                            parts.bringOut([g.controls.min], '[data-testid=item-min-' + i + ']')
+                          "
+                        >
+                          下限
+                        </button>
+                      }
+                      @if (!parts.showing(g.controls.start) && !parts.showing(g.controls.end)) {
+                        <button
+                          uiAdd
+                          [attr.aria-label]="itemLabel(g, '開始與結束時間')"
+                          (click)="
+                            parts.bringOut(
+                              [g.controls.start, g.controls.end],
+                              '[data-testid=item-start-' + i + ']'
+                            )
+                          "
+                        >
+                          開始與結束時間
+                        </button>
+                      }
+                    </div>
+                    <span class="item__end">
+                      <span class="taken"
+                        >已報名額 <b>{{ g.controls.registered.value }}</b></span
+                      >
                       @if (g.controls.registered.value > 0) {
-                        <button uiButton="text" type="button" disabled>刪除</button>
-                        <span class="hint">已有人報名，不能刪除</span>
+                        <span class="taken">已有人報名，不能刪除</span>
+                        <button uiButton="text" size="small" type="button" disabled>刪除</button>
                       } @else {
                         <button
-                          uiButton="text"
+                          uiButton="text-danger"
+                          size="small"
                           type="button"
                           [attr.aria-label]="'刪除' + itemName(g)"
                           (click)="removeItem(i)"
@@ -314,138 +333,255 @@
                           刪除
                         </button>
                       }
-                    </td>
-                  </tr>
-                  @if (itemError(g); as e) {
-                    <tr class="row-error">
-                      <td colspan="9">
-                        <span class="cell-error" role="alert">{{ e }}</span>
-                      </td>
-                    </tr>
-                  }
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </section>
-
-      <div class="grid">
-        <section class="card" aria-labelledby="discount-title" formArrayName="discounts">
-          <div class="card__head">
-            <h3 id="discount-title">多項目優惠</h3>
-            <button uiButton="secondary" type="button" (click)="addDiscount()">新增一級</button>
-          </div>
-          @for (d of c.discounts.controls; track d; let i = $index) {
-            <div class="level" [formGroupName]="i" data-testid="discount-row">
-              <span>報名</span>
-              <input
-                class="ui-input num level__n"
-                inputmode="numeric"
-                formControlName="minItems"
-                [attr.aria-label]="'第 ' + (i + 1) + ' 級的項目數'"
-                [attr.aria-invalid]="fieldError(d.controls.minItems, '項目數') ? 'true' : null"
-              />
-              <span>個以上不同項目，折（NT$）</span>
-              <input
-                class="ui-input num level__amount"
-                inputmode="numeric"
-                formControlName="amount"
-                [attr.aria-label]="d.controls.minItems.value + ' 個項目的折扣'"
-                [attr.aria-invalid]="fieldError(d.controls.amount, '折扣') ? 'true' : null"
-              />
-              <button uiButton="text" type="button" (click)="removeDiscount(i)">刪除</button>
-              @if (
-                fieldError(d.controls.minItems, '項目數') || fieldError(d.controls.amount, '折扣');
-                as e
-              ) {
-                <span class="cell-error level__error">{{ e }}</span>
+                    </span>
+                  </div>
+                </div>
               }
-            </div>
-          } @empty {
-            <p class="hint">沒有優惠。</p>
-          }
-          @if (levelsError()) {
-            <p class="error" role="alert">{{ levelsError() }}</p>
-          }
-          <p class="hint">同一個項目報多個名額不重複計算；多級時取折最多的一級。</p>
-        </section>
-
-        @if (isNew) {
-          @if (favoritesFailed()) {
-            <section class="card" aria-labelledby="fav-title" data-testid="favorites-failed">
-              <h3 id="fav-title">常用管理員</h3>
-              <div class="favs-failed" role="alert">
-                <span>常用管理員讀取失敗</span>
-                <button uiButton="secondary" type="button" (click)="loadFavorites()">
-                  再試一次
+              <div>
+                <button uiButton="secondary" size="small" type="button" (click)="addItem()">
+                  新增項目
                 </button>
               </div>
-            </section>
-          } @else if (favorites().length > 0) {
-            <section class="card" aria-labelledby="fav-title">
-              <h3 id="fav-title">常用管理員</h3>
-              <p class="hint">
-                預設都不勾。勾選的人在活動建立後直接成為管理員，之後也可以在設定頁增減。
-              </p>
-              <ul class="favs">
-                @for (user of favorites(); track user.id) {
-                  <li>
-                    <ui-choice
-                      ><input
-                        type="checkbox"
-                        [checked]="picked().has(user.id)"
-                        (change)="togglePicked(user.id, $any($event.target).checked)"
-                      />{{ user.displayName }}</ui-choice
-                    >
-                  </li>
-                }
-              </ul>
-              <p class="warn-line">管理員看得到所有成員的聯絡方式與付款紀錄</p>
-            </section>
+            </div>
+          </ui-fold>
+
+          <ui-fold
+            id="discounts"
+            heading="多項目優惠"
+            closedOnly
+            [summary]="summary().discounts"
+            [mark]="parts.markOf('discounts')"
+            [open]="parts.isOpen('discounts')"
+            (openChange)="parts.setOpen('discounts', $event)"
+          >
+            <div class="part" formArrayName="discounts">
+              @for (d of c.discounts.controls; track d; let i = $index) {
+                <div class="level" [formGroupName]="i" data-testid="discount-row">
+                  <span>報名</span>
+                  <input
+                    class="ui-input num level__n"
+                    inputmode="numeric"
+                    formControlName="minItems"
+                    [attr.aria-label]="'第 ' + (i + 1) + ' 級的項目數'"
+                    [attr.aria-invalid]="fieldError(d.controls.minItems, '項目數') ? 'true' : null"
+                  />
+                  <span>個以上不同項目，折（NT$）</span>
+                  <input
+                    class="ui-input num level__amount"
+                    inputmode="numeric"
+                    formControlName="amount"
+                    [attr.aria-label]="d.controls.minItems.value + ' 個項目的折扣'"
+                    [attr.aria-invalid]="fieldError(d.controls.amount, '折扣') ? 'true' : null"
+                  />
+                  <button
+                    uiButton="text-danger"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'刪除第 ' + (i + 1) + ' 級'"
+                    (click)="removeDiscount(i)"
+                  >
+                    刪除
+                  </button>
+                  @if (
+                    fieldError(d.controls.minItems, '項目數') ||
+                      fieldError(d.controls.amount, '折扣');
+                    as e
+                  ) {
+                    <span class="level__error">{{ e }}</span>
+                  }
+                </div>
+              } @empty {
+                <p class="hint">沒有優惠。</p>
+              }
+              @if (levelsError()) {
+                <p class="error" role="alert">{{ levelsError() }}</p>
+              }
+              <div>
+                <button uiButton="secondary" size="small" type="button" (click)="addDiscount()">
+                  新增一級
+                </button>
+              </div>
+              <p class="hint">同一個項目報多個名額不重複計算；多級時取折最多的一級。</p>
+            </div>
+          </ui-fold>
+
+          <ui-fold
+            id="payment"
+            heading="付款方式"
+            closedOnly
+            [summary]="summary().payment"
+            [mark]="parts.markOf('payment')"
+            [open]="parts.isOpen('payment')"
+            (openChange)="parts.setOpen('payment', $event)"
+          >
+            <div class="part">
+              <app-payment-methods
+                cashLabel="現金（現場收款）"
+                [hideLegend]="true"
+                [cash]="c.cash"
+                [transfer]="c.transfer"
+                [instructions]="c.transferInstructions"
+                [instructionsMax]="limits.transfer"
+                [instructionsError]="fieldError(c.transferInstructions, '轉帳說明')"
+              />
+            </div>
+          </ui-fold>
+
+          <ui-fold
+            id="self"
+            heading="成員自己改報名"
+            closedOnly
+            [summary]="summary().self"
+            [mark]="parts.markOf('self')"
+            [open]="parts.isOpen('self')"
+            (openChange)="parts.setOpen('self', $event)"
+          >
+            <div class="part">
+              <div class="ui-rows">
+                <ui-choice
+                  ><input type="checkbox" formControlName="allowModification" /><span class="choice"
+                    >允許成員在開放中自己修改報名<small
+                      >關掉之後，要改只能請你或管理員處理。</small
+                    ></span
+                  ></ui-choice
+                >
+              </div>
+            </div>
+          </ui-fold>
+        </ui-sheet>
+
+        @if (isNew) {
+          @if (favoritesFailed() || favorites().length > 0) {
+            <h3 uiSettingsGroup>誰能管</h3>
+            <ui-sheet>
+              <ui-fold
+                id="managers"
+                heading="常用管理員"
+                closedOnly
+                [summary]="summary().managers"
+                [open]="parts.isOpen('managers')"
+                (openChange)="parts.setOpen('managers', $event)"
+              >
+                <div class="part">
+                  @if (favoritesFailed()) {
+                    <div class="favs-failed" role="alert" data-testid="favorites-failed">
+                      <span>常用管理員讀取失敗</span>
+                      <button
+                        uiButton="secondary"
+                        size="small"
+                        type="button"
+                        (click)="loadFavorites()"
+                      >
+                        再試一次
+                      </button>
+                    </div>
+                  } @else {
+                    <p class="hint">
+                      預設都不勾。勾選的人在活動建立後直接成為管理員，之後也可以在設定頁增減。
+                    </p>
+                    <ul class="ui-rows favs" aria-label="常用管理員">
+                      @for (user of favorites(); track user.id) {
+                        <li>
+                          <ui-choice
+                            ><input
+                              type="checkbox"
+                              [checked]="picked().has(user.id)"
+                              (change)="togglePicked(user.id, $any($event.target).checked)"
+                            />{{ user.displayName }}</ui-choice
+                          >
+                        </li>
+                      }
+                    </ul>
+                    <p class="warn-line">管理員看得到所有成員的聯絡方式與付款紀錄</p>
+                  }
+                </div>
+              </ui-fold>
+            </ui-sheet>
           }
         } @else if (event(); as ev) {
-          <section class="card" aria-labelledby="managers-title">
-            <h3 id="managers-title">創建者與管理員</h3>
-            <app-managers-section
-              [event]="ev"
-              [favorites]="favorites()"
-              [favoritesFailed]="favoritesFailed()"
-              (changed)="refresh()"
-              (favoritesChanged)="loadFavorites()"
-              (left)="forgetChanges()"
-            />
-          </section>
-        }
-      </div>
+          <h3 uiSettingsGroup>誰能管</h3>
+          <ui-sheet>
+            <ui-fold
+              id="managers"
+              heading="創建者與管理員"
+              closedOnly
+              [summary]="summary().managers"
+              [open]="parts.isOpen('managers')"
+              (openChange)="parts.setOpen('managers', $event)"
+            >
+              <div class="part">
+                <app-managers-section
+                  [event]="ev"
+                  [favorites]="favorites()"
+                  [favoritesFailed]="favoritesFailed()"
+                  (changed)="refresh()"
+                  (favoritesChanged)="loadFavorites()"
+                  (left)="forgetChanges()"
+                />
+              </div>
+            </ui-fold>
+          </ui-sheet>
 
-      @if (!isNew && isCreator() && event(); as ev) {
-        <section class="card card--danger" aria-labelledby="danger-title">
-          <h3 id="danger-title">危險操作</h3>
-          @if (ev.registrationCount === 0) {
-            <div class="danger-row">
-              <button uiButton="danger" type="button" (click)="deleteEvent()">刪除這個活動</button>
-              <p class="hint">還沒有人報名，可以刪除。刪除後無法復原。</p>
-            </div>
+          @if (isCreator()) {
+            <!-- On its own at the foot: nothing here is saved with the rest. -->
+            <ui-sheet sub heading="危險操作" class="danger" id="danger" tabindex="-1">
+              @if (ev.registrationCount === 0) {
+                <div class="danger-row">
+                  <button uiButton="danger" type="button" (click)="deleteEvent()">
+                    刪除這個活動
+                  </button>
+                  <p class="hint">還沒有人報名，可以刪除。刪除後無法復原。</p>
+                </div>
+              }
+              @if (currentStatus() !== 'archived') {
+                <div class="danger-row">
+                  <button uiButton="danger" type="button" (click)="askStatus('archived')">
+                    封存這個活動
+                  </button>
+                  <p class="hint">
+                    {{
+                      ev.registrationCount > 0
+                        ? '已有 ' + ev.registrationCount + ' 筆報名，所以不能刪除，只能封存。'
+                        : ''
+                    }}封存後成員看不到這個活動，也不能報名。封存 90 天後會清掉帳號後五碼。
+                  </p>
+                </div>
+              } @else {
+                <p class="hint danger-row">已封存。要再修改就先在「狀態與截止」還原成已截止。</p>
+              }
+            </ui-sheet>
           }
-          @if (currentStatus() !== 'archived') {
-            <div class="danger-row">
-              <button uiButton="danger" type="button" (click)="askStatus('archived')">
-                封存這個活動
-              </button>
-              <p class="hint">
-                {{
-                  ev.registrationCount > 0
-                    ? '已有 ' + ev.registrationCount + ' 筆報名，所以不能刪除，只能封存。'
-                    : ''
-                }}封存後成員看不到這個活動，也不能報名。封存 90 天後會清掉帳號後五碼。
-              </p>
-            </div>
-          } @else {
-            <p class="hint">已封存。要再修改就先在「時間與狀態」還原成已截止。</p>
+        }
+      </form>
+
+      <!-- A new event always has its button; settings show the bar once something changed. -->
+      @if (isNew || parts.dirty() || saving() || saveError()) {
+        <ui-save-bar
+          [label]="isNew ? '建立活動' : '儲存設定'"
+          [message]="!isNew && parts.dirty() ? '有還沒儲存的變更' : ''"
+        >
+          @if (!isNew && parts.changedNames()) {
+            <span uiSaveNote data-testid="changed-parts">{{ parts.changedNames() }}</span>
           }
-        </section>
+          @if (saveError()) {
+            <span uiSaveNote role="alert" data-testid="save-error">{{ saveError() }}</span>
+          }
+          @if (!isNew) {
+            <button uiButton="text" type="button" [disabled]="saving()" (click)="revert()">
+              還原
+            </button>
+          }
+          <button
+            uiButton="primary"
+            type="button"
+            [submitting]="saving()"
+            [disabled]="uploadingCover()"
+            (click)="save()"
+          >
+            {{ isNew ? '建立活動' : '儲存' }}
+          </button>
+        </ui-save-bar>
       }
-    </form>
+    </ui-settings>
   }
-</div>
+</ui-page>
