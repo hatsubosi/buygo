@@ -454,7 +454,12 @@ describe('the frame of the event settings page', () => {
     ).toEqual([true, false, false, false, false, false, false, false]);
     expect(now(t.el, 'time')).toBe('2026/12/20 13:00 到 18:00，台北時間');
     expect(now(t.el, 'items')).toBe('2 個：入場、紀念骰子');
-    expect(now(t.el, 'discounts')).toBe('報名不同項目，2 個以上折 NT$50');
+    expect(now(t.el, 'discounts')).toBe('報 2 個以上不同項目折 NT$50');
+    t.click('新增一級');
+    await t.settle();
+    t.type(t.input('3 個項目的折扣'), '120');
+    await t.settle();
+    expect(now(t.el, 'discounts')).toBe('報 2 個以上不同項目折 NT$50，3 個以上折 NT$120');
     expect(now(t.el, 'visibility')).toBe('所有人，會出現在首頁');
     expect(now(t.el, 'self')).toMatch(/^(可以|不行)，/);
   });

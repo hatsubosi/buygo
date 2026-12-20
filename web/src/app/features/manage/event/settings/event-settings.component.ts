@@ -258,7 +258,10 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
     const methods = [v.cash ? '現金（現場收款）' : '', v.transfer ? '轉帳' : ''].filter(Boolean);
     const levels = v.discounts
       .filter((d) => /^\d+$/.test(d.minItems.trim()) && /^\d+$/.test(d.amount.trim()))
-      .map((d) => `${d.minItems.trim()} 個以上折 ${formatTwd(BigInt(d.amount.trim()))}`);
+      .map(
+        (d, i) =>
+          `${i === 0 ? '報 ' : ''}${d.minItems.trim()} 個以上${i === 0 ? '不同項目' : ''}折 ${formatTwd(BigInt(d.amount.trim()))}`,
+      );
     const managers = ev?.managers ?? [];
     return {
       basic,
@@ -275,7 +278,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
         v.discounts.length === 0
           ? '沒有優惠。'
           : levels.length
-            ? `報名不同項目，${levels.join('，')}`
+            ? levels.join('，')
             : `${v.discounts.length} 級，還沒填`,
       payment: methods.length ? methods.join('、') : '還沒選付款方式',
       self: v.allowModification ? '可以，開放中都能自己改' : '不行，要改只能請你或管理員處理',
