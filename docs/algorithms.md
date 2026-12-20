@@ -894,7 +894,7 @@ GetRegistrationByCheckinCode(code)：
 - `Event.pending_payment_count`（只在 `can_manage` 為真時有值）：這個活動待確認的付款紀錄筆數，給活動管理分頁列「付款 N 待確認」的徽章；`ManagerEvent.pending_payment_count` 是同一個數字。
 - 報到碼會出現在網址裡。整站的回應加上 `Referrer-Policy: same-origin`（在反向代理設定，見 `deploy/site.conf`），存取日誌不必特別遮：碼本身不是憑證。
 - 已封存的活動呼叫 `SetAttendance` → FailedPrecondition，沒有 reason，訊息寫「活動已封存，不能再改出席紀錄」。
-- QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/checkin/{checkin_code}`。主辦人用手機內建的相機掃就會開到這一頁，第一版不做網頁內的掃描器。
+- QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/checkin/{checkin_code}`。主辦人用手機內建的相機掃就會開到這一頁。報名與出席頁另有「掃報到碼」：在網頁裡開相機，讀到的字要是 `/checkin/<碼>` 的網址才拿那個碼呼叫 `GetRegistrationByCheckinCode`，回來的報名是這個活動的才顯示、登記照舊走 `SetAttendance`；掃碼本身不寫入任何東西，後端沒有為它加東西（`docs/frontend.md`「掃報到碼」，決定第 103 條）。
 ## A-15 首頁
 
 **首頁只含「所有人」看得到的**（GB-25、EV-07、HM-04）：主打與列表（含列表的總數）的查詢都帶 `visibility = 'everyone'`，與狀態的條件寫在一起，對任何呼叫者都一樣；`signed_in` 的不出現，主打會跳過它去選下一個。（`group_buys_status_deadline_idx` 與活動對應的索引沒有改；多出來的條件只是再過濾已經篩出的列。）

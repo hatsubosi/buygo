@@ -137,3 +137,59 @@ ui-alert {
     border-top-left-radius: 0;
   }
 }
+
+/* 掃報到碼: the bar at the bottom of a phone, a button beside the heading
+   where the list is a table. */
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+}
+.scan-top {
+  display: none;
+}
+@media (min-width: 900px) {
+  .scan-top {
+    display: inline-flex;
+  }
+  .scan-bar {
+    display: none;
+  }
+}
+
+/* Whoever was scanned, in the scan panel: the name, what is owed and
+   記一筆現場收款 on one line; 全部到齊 at the bottom of the panel. */
+.scanned {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.scanned__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.scanned__name {
+  display: grid;
+  flex: 1 1 4em;
+  min-width: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.scanned__name span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.scanned__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.scanned__card {
+  flex: 1;
+  align-content: space-between;
+}

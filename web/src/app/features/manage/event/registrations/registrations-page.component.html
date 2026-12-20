@@ -2,15 +2,23 @@
   @if (!notFound()) {
     <ui-page-header sub heading="報名與出席">
       @if (listShown()) {
-        <button
-          uiPageActions
-          uiButton="primary"
-          type="button"
-          [disabled]="archived()"
-          (click)="adjust()"
-        >
-          替別人報名
-        </button>
+        <div uiPageActions class="acts">
+          <!-- On a phone this one is the bar at the bottom of the screen. -->
+          <button
+            class="scan-top"
+            uiButton="primary"
+            type="button"
+            data-testid="scan-open"
+            [disabled]="archived()"
+            (click)="scan()"
+          >
+            <ui-icon name="scan" />
+            掃報到碼
+          </button>
+          <button uiButton="secondary" type="button" [disabled]="archived()" (click)="adjust()">
+            替別人報名
+          </button>
+        </div>
       }
     </ui-page-header>
   }
@@ -52,6 +60,7 @@
         <span class="sr-only">搜尋姓名或聯絡方式</span>
         <input
           type="search"
+          #searchField
           placeholder="搜尋姓名或聯絡方式"
           [value]="query()"
           (input)="search($event)"
@@ -132,4 +141,59 @@
       }
     }
   }
+  @if (listShown()) {
+    <div class="scan-bar" uiBottomBar="column">
+      <button
+        uiButton="primary"
+        type="button"
+        data-testid="scan-open"
+        [disabled]="archived()"
+        (click)="scan()"
+      >
+        <ui-icon name="scan" />
+        掃報到碼
+      </button>
+    </div>
+  }
 </ui-page>
+
+<!-- Over the page while someone scans; the decoders are fetched by the panel when it opens. -->
+@if (scanning()) {
+  <app-scan-panel [eventId]="id" (found)="scanFound($event)" (closed)="scanClosed($event)">
+    @if (scannedRow(); as s) {
+      <div class="scanned" data-testid="scanned" [attr.data-registration]="s.registration.id">
+        <div class="scanned__who">
+          <span class="scanned__name">
+            <b>{{ s.name }}</b>
+            @if (s.contact) {
+              <span>{{ s.contact }}</span>
+            }
+          </span>
+          <ui-tag [tone]="s.money.chip.tone">{{ s.money.chip.label }}</ui-tag>
+          @if (s.owes) {
+            <button
+              uiButton="secondary"
+              size="small"
+              type="button"
+              (click)="record(s.registration)"
+            >
+              記一筆現場收款
+            </button>
+          }
+        </div>
+        <p class="scanned__note">{{ s.money.note }}</p>
+        <app-registration-card
+          bare
+          main
+          class="scanned__card"
+          [registration]="s.registration"
+          [name]="s.name"
+          [busy]="busy().has(s.registration.id)"
+          [disabled]="archived()"
+          [error]="errors()[s.registration.id] ?? ''"
+          (changed)="attend(s.registration, $event)"
+        />
+      </div>
+    }
+  </app-scan-panel>
+}

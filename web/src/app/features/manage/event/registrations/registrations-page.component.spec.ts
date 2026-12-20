@@ -17,6 +17,8 @@ import {
   type Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
+import { Camera } from '../../../../core/scan/camera';
+import { QrReader } from '../../../../core/scan/qr-reader';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { EventFrameState } from '../event-frame.state';
 import { RegistrationsPageComponent, STALE_TEXT } from './registrations-page.component';
@@ -33,14 +35,25 @@ const items = [
   create(EventItemSchema, { id: 'i2', name: '午餐便當', registeredQuantity: 11 }),
 ];
 
-const reg = (id: string, name: string, attended = 0, quantity = 3): Registration =>
+const reg = (
+  id: string,
+  name: string,
+  attended = 0,
+  quantity = 3,
+  difference = 900n,
+): Registration =>
   create(RegistrationSchema, {
     id,
+    eventId: 'e1',
     user: { id: `u-${id}`, displayName: name },
     contact: { platform: ContactPlatform.LINE, handle: `${id}_line` },
     items: [{ eventItemId: 'i1', itemName: '入場', quantity, attendedQuantity: attended }],
     discount: 0n,
-    summary: { payable: 900n, difference: 900n, status: PaymentStatus.UNPAID },
+    summary: {
+      payable: 900n,
+      difference,
+      status: difference > 0n ? PaymentStatus.UNPAID : PaymentStatus.PAID,
+    },
   });
 
 const res = (regs: Registration[], attended = 7) =>
@@ -69,7 +82,12 @@ const res = (regs: Registration[], attended = 7) =>
   });
 
 async function setup(
-  o: { status?: LifecycleStatus; regs?: Registration[]; list?: () => Promise<unknown> } = {},
+  o: {
+    status?: LifecycleStatus;
+    regs?: Registration[];
+    list?: () => Promise<unknown>;
+    camera?: 'refused';
+  } = {},
 ) {
   const regs = o.regs ?? [reg('r1', '阿華', 1), reg('r2', 'Kai')];
   const events = {
@@ -79,6 +97,20 @@ async function setup(
     adjustRegistration: vi.fn(),
     removeRegistration: vi.fn().mockResolvedValue(undefined),
     addRegistrationPayment: vi.fn(),
+    registrationByCheckinCode: vi.fn().mockResolvedValue(regs[0]),
+  };
+  // The scan panel's camera: every look at it reads the same 報到 QR. jsdom has no media playback.
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  const stream = { getTracks: () => [] } as unknown as MediaStream;
+  const camera = {
+    open:
+      o.camera === 'refused'
+        ? vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+        : vi.fn().mockResolvedValue(stream),
+    close: vi.fn(),
+  };
+  const reader = {
+    load: vi.fn().mockResolvedValue(() => Promise.resolve('https://buygo.example/checkin/code-1')),
   };
   const favorites = { lookupUser: vi.fn() };
   const frame = {
@@ -92,6 +124,8 @@ async function setup(
     providers: [
       provideRouter([]),
       { provide: EventService, useValue: events },
+      { provide: Camera, useValue: camera },
+      { provide: QrReader, useValue: reader },
       { provide: FavoritesService, useValue: favorites },
       { provide: EventFrameState, useValue: frame },
       {
@@ -114,7 +148,22 @@ async function setup(
     fixture.detectChanges();
   };
   await settle();
-  return { el, events, favorites, frame, settle };
+  /** Waits for something the scan panel shows after its next look at the camera. */
+  const shown = async <T>(find: () => T | null | undefined): Promise<T> => {
+    for (let i = 0; i < 60; i++) {
+      const found = find();
+      if (found) return found;
+      await new Promise((r) => setTimeout(r, 25));
+      await settle();
+    }
+    throw new Error('the scan panel never showed it');
+  };
+  /** Presses 掃報到碼 and waits for whoever the camera sees. */
+  const scan = async (): Promise<HTMLElement> => {
+    scanButtons(el)[0].click();
+    return shown(() => el.querySelector<HTMLElement>('[data-testid="scanned"]'));
+  };
+  return { el, events, favorites, frame, camera, settle, shown, scan };
 }
 
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -130,20 +179,30 @@ const chip = (el: HTMLElement, label: string) =>
   Array.from(el.querySelectorAll<HTMLButtonElement>('[aria-label="篩選報名"] button')).find((b) =>
     text(b).startsWith(label),
   ) as HTMLButtonElement;
+const scanButtons = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="scan-open"]'));
 const totalsOf = (el: HTMLElement) =>
   Array.from(el.querySelectorAll<HTMLElement>('[data-testid="item-total"]'));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
 });
 
 describe('RegistrationsPageComponent', () => {
-  it('has 替別人報名 as the only primary button, beside the page heading', async () => {
+  it('has 掃報到碼 as the primary button, beside the heading and at the bottom of a phone', async () => {
     const { el } = await setup();
     const primary = Array.from(el.querySelectorAll('.ui-btn--primary'));
-    expect(primary.map(text)).toEqual(['替別人報名']);
+    expect(primary.map(text)).toEqual(['掃報到碼', '掃報到碼']);
+    expect(primary).toEqual(scanButtons(el));
     const header = primary[0].closest('ui-page-header');
     expect(text(header?.querySelector('h2'))).toBe('報名與出席');
+    expect(primary[1].closest('[uiBottomBar]')).not.toBeNull();
+    const add = Array.from(header?.querySelectorAll('button') ?? []).find(
+      (b) => text(b) === '替別人報名',
+    );
+    expect(add?.classList.contains('ui-btn--secondary')).toBe(true);
+    expect(el.querySelector('app-scan-panel')).toBeNull();
   });
 
   it('offers 替別人報名 only once the roster is on screen', async () => {
@@ -290,6 +349,7 @@ describe('RegistrationsPageComponent', () => {
       (b) => text(b) === '替別人報名',
     );
     expect(add?.disabled).toBe(true);
+    expect(scanButtons(el).map((b) => b.disabled)).toEqual([true, true]);
   });
 
   it('gives each item a column while they are few, and says what each person owes', async () => {
@@ -403,5 +463,111 @@ describe('RegistrationsPageComponent', () => {
       expect.objectContaining({ amount: 900n }),
     );
     expect(text(overlay())).toContain('付款紀錄：Kai');
+  });
+
+  describe('掃報到碼', () => {
+    it('shows whoever was scanned, with what they owe, and no one before the first code', async () => {
+      const { el, events, camera, scan } = await setup();
+      expect(events.registrationByCheckinCode).not.toHaveBeenCalled();
+      const scanned = await scan();
+      expect(camera.open).toHaveBeenCalledTimes(1);
+      expect(events.registrationByCheckinCode).toHaveBeenCalledWith('code-1');
+      expect(scanned.getAttribute('data-registration')).toBe('r1');
+      expect(text(scanned.querySelector('.scanned__name b'))).toBe('阿華');
+      expect(text(scanned.querySelector('.scanned__name span'))).toBe('LINE · r1_line');
+      expect(text(scanned.querySelector('ui-tag'))).toBe('應補 NT$900');
+      expect(text(scanned.querySelector('.scanned__note'))).toBe('尚未付款');
+      expect(text(el.querySelector('[data-testid="scan-tip"]'))).toBe('掃到了：阿華');
+      // Its items are not folded away, and 全部到齊 is the main button there.
+      expect(scanned.querySelector('[data-testid="arrived-line"]')).toBeNull();
+      expect(named(scanned, '阿華 全部到齊').classList.contains('ui-btn--primary')).toBe(true);
+    });
+
+    it('records attendance in the panel and in the list with the same call', async () => {
+      const { el, events, scan, settle } = await setup();
+      const scanned = await scan();
+      events.setAttendance.mockResolvedValue(reg('r1', '阿華', 3));
+      named(scanned, '阿華 全部到齊').click();
+      await settle();
+      expect(events.setAttendance).toHaveBeenCalledTimes(1);
+      expect(events.setAttendance).toHaveBeenCalledWith('r1', [
+        { eventItemId: 'i1', attendedQuantity: 3, expectedAttendedQuantity: 1 },
+      ]);
+      expect(text(scanned.querySelector('[data-testid="all-in"]'))).toBe('已到齊');
+      expect(text(el.querySelector('.list [data-registration="r1"]'))).toContain('已到齊');
+    });
+
+    it('writes nothing by scanning, however long the code stays in view', async () => {
+      const { events, scan } = await setup();
+      await scan();
+      await new Promise((r) => setTimeout(r, 450));
+      expect(events.registrationByCheckinCode).toHaveBeenCalledTimes(1);
+      expect(events.setAttendance).not.toHaveBeenCalled();
+      expect(events.addRegistrationPayment).not.toHaveBeenCalled();
+    });
+
+    it('reads the scanned one again by its code when someone else changed it and the list has no such row', async () => {
+      const { events, scan, settle } = await setup();
+      const scanned = await scan();
+      events.setAttendance.mockRejectedValue(new ConnectError('stale', Code.Aborted));
+      events.listRegistrations.mockResolvedValue(res([reg('r2', 'Kai')]));
+      events.registrationByCheckinCode.mockResolvedValue(reg('r1', '阿華', 2));
+      named(scanned, '阿華 入場 已到加一').click();
+      await settle();
+      expect(events.registrationByCheckinCode).toHaveBeenLastCalledWith('code-1');
+      expect(text(scanned.querySelector('[role="alert"]'))).toBe(STALE_TEXT);
+      expect(named(scanned, '阿華 入場 ×3，已到 2 / 3，點一下加一')).not.toBeNull();
+    });
+
+    it('records a payment on the spot through the same dialog as the check-in page', async () => {
+      const { events, frame, scan, settle } = await setup();
+      const scanned = await scan();
+      events.addRegistrationPayment.mockResolvedValue(reg('r1', '阿華', 1, 3, 0n));
+      Array.from(scanned.querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => text(b) === '記一筆現場收款')
+        ?.click();
+      await settle();
+      expect(overlay().querySelector<HTMLInputElement>('[data-testid="pay-amount"]')?.value).toBe(
+        '900',
+      );
+      Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => text(b) === '記下收款')
+        ?.click();
+      await settle();
+      expect(events.addRegistrationPayment).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({ amount: 900n }),
+      );
+      expect(frame.refresh).toHaveBeenCalled();
+      // Nothing more is owed: the tag changes and the button is gone.
+      expect(text(scanned.querySelector('ui-tag'))).not.toContain('應補');
+      expect(text(scanned)).not.toContain('記一筆現場收款');
+    });
+
+    it('goes back to the list on 回名單, and scans afresh the next time', async () => {
+      const { el, camera, scan, settle } = await setup();
+      await scan();
+      (el.querySelector('[data-testid="scan-close"]') as HTMLButtonElement).click();
+      await settle();
+      expect(el.querySelector('app-scan-panel')).toBeNull();
+      expect(camera.close).toHaveBeenCalled();
+      await scan();
+      expect(camera.open).toHaveBeenCalledTimes(2);
+    });
+
+    it('puts the keyboard in the search field after 回名單搜尋', async () => {
+      const { el, settle, shown } = await setup({ camera: 'refused' });
+      scanButtons(el)[0].click();
+      const back = await shown(() =>
+        Array.from(el.querySelectorAll<HTMLButtonElement>('app-scan-panel button')).find(
+          (b) => text(b) === '回名單搜尋',
+        ),
+      );
+      back.click();
+      await settle();
+      await new Promise((r) => setTimeout(r));
+      expect(el.querySelector('app-scan-panel')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('[data-testid="registrations-search"]'));
+    });
   });
 });

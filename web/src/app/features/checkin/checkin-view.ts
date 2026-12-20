@@ -15,6 +15,28 @@ export function checkinUrl(origin: string, code: string): string {
 }
 
 /**
+ * The code in a scanned 報到 QR, or null when the text is not one. Any site's
+ * /checkin/{code} counts: the code alone finds the registration, and the
+ * server decides who may see it.
+ */
+export function checkinCodeOf(text: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const match = /^\/checkin\/([^/]+)\/?$/.exec(url.pathname);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 「最後登記 14:02 · 小安」: the time and recorder of the item recorded last
  * (no item name); '' when no item has been recorded.
  */

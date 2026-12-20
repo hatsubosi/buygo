@@ -1,0 +1,87 @@
+<section
+  #panel
+  class="panel"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="scan-panel-title"
+  tabindex="-1"
+>
+  <header class="head">
+    <h2 id="scan-panel-title">掃報到碼</h2>
+    <button uiButton="text" type="button" data-testid="scan-close" (click)="close()">回名單</button>
+  </header>
+
+  <div
+    class="finder"
+    data-testid="scan-finder"
+    [attr.data-camera]="camera()"
+    [class.finder--hit]="result().kind === 'hit'"
+    [class.finder--off]="camera() === 'off'"
+  >
+    @if (camera() !== 'off') {
+      <video #video playsinline muted aria-hidden="true"></video>
+      <span class="frame" aria-hidden="true"></span>
+    }
+    <p class="tip" aria-live="polite" data-testid="scan-tip">{{ tip() }}</p>
+  </div>
+
+  @if (camera() !== 'off' && result().kind === 'hit') {
+    <p class="next">掃下一個人的碼，會直接換成他</p>
+  }
+
+  <div class="result" data-testid="scan-result" [attr.data-result]="result().kind">
+    @if (camera() === 'off') {
+      <ui-alert tone="quiet">
+        <strong>也可以不用掃</strong>
+        回名單用姓名或聯絡方式搜尋，一樣能登記出席。
+        <button
+          uiAlertAction
+          uiButton="secondary"
+          size="small"
+          type="button"
+          (click)="close('search')"
+        >
+          回名單搜尋
+        </button>
+      </ui-alert>
+    } @else {
+      @switch (result().kind) {
+        @case ('none') {
+          <p class="none">相機會一直開著。掃到誰，下面就換成誰的報名，直接在這裡登記出席與收款。</p>
+        }
+        @case ('hit') {
+          <ng-content />
+        }
+        @case ('not-code') {
+          <ui-alert>
+            <strong>這不是報到碼</strong>
+            請對方打開活動頁的報到碼再掃一次。
+          </ui-alert>
+        }
+        @case ('not-found') {
+          <ui-alert>
+            <strong>找不到這筆報名，或你不是這個活動的主辦人或管理員</strong>
+            相機還開著，接著掃下一個人就好。
+          </ui-alert>
+        }
+        @case ('other') {
+          @if (other(); as o) {
+            <ui-alert tone="quiet">
+              <strong>這筆報名是「{{ o.title }}」的，不是這個活動</strong>
+              這裡不會登記。請對方打開這個活動的報到碼再掃一次。
+              <a uiAlertAction uiButton="secondary" size="small" [routerLink]="o.link">
+                開啟「{{ o.title }}」的名單
+              </a>
+            </ui-alert>
+          }
+        }
+        @case ('failed') {
+          <ui-alert>
+            <strong>讀取失敗</strong>
+            {{ failedReason() || '請再掃一次。' }}
+          </ui-alert>
+        }
+      }
+    }
+  </div>
+</section>

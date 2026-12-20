@@ -14,7 +14,7 @@ import {
   type Registration,
   type RegistrationItem,
 } from '../../core/api/gen/buygo/v1/event_pb';
-import { checkinMoney, checkinUrl, lastRecorded } from './checkin-view';
+import { checkinCodeOf, checkinMoney, checkinUrl, lastRecorded } from './checkin-view';
 
 interface Init {
   items?: RegistrationItem[];
@@ -114,5 +114,28 @@ describe('checkinMoney', () => {
     expect(paid.balance).toBeNull();
     expect(paid.pending).toBeNull();
     expect(paid.owes).toBe(false);
+  });
+});
+
+describe('checkinCodeOf', () => {
+  it('reads back the code of a link made by checkinUrl, from any site', () => {
+    expect(checkinCodeOf(checkinUrl('https://buygo.example', 'a b/c'))).toBe('a b/c');
+    expect(checkinCodeOf(' http://localhost:8020/checkin/code-123/ ')).toBe('code-123');
+    expect(checkinCodeOf('https://buygo.example/checkin/code-123?x=1#top')).toBe('code-123');
+  });
+
+  it('is null for anything that is not a check-in link', () => {
+    for (const text of [
+      '',
+      'code-123',
+      'https://buygo.example/e/abc',
+      'https://buygo.example/checkin/',
+      'https://buygo.example/checkin/a/b',
+      'https://buygo.example/x/checkin/abc',
+      'ftp://buygo.example/checkin/abc',
+      'https://buygo.example/checkin/%E0%A4%A',
+    ]) {
+      expect(checkinCodeOf(text), text).toBeNull();
+    }
   });
 });

@@ -125,7 +125,7 @@
     } @else {
       <button
         type="button"
-        uiButton="secondary"
+        [uiButton]="main() ? 'primary' : 'secondary'"
         [size]="bare() ? 'default' : 'small'"
         [wide]="bare()"
         [attr.aria-label]="name() + ' 全部到齊'"

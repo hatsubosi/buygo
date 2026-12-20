@@ -11,6 +11,7 @@ export type UiIconName =
   | 'arrow-right'
   | 'external'
   | 'search'
+  | 'scan'
   | 'star'
   | 'star-filled'
   | 'home'
@@ -61,6 +62,12 @@ export type UiIconName =
         @case ('search') {
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
+        }
+        @case ('scan') {
+          <path
+            d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"
+          />
+          <path d="M8 9h3v3H8zM14 9h2M14 14h2v2M9 15h2" />
         }
         @case ('chevron-right') {
           <path d="m9 6 6 6-6 6" />

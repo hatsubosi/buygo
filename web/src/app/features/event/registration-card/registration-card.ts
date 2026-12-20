@@ -91,6 +91,8 @@ export class RegistrationCardComponent {
    * money itself (the check-in page). 全部到齊 then goes under the items.
    */
   readonly bare = input(false, { transform: booleanAttribute });
+  /** 全部到齊 is the main thing to press here (the scan panel): a primary button. */
+  readonly main = input(false, { transform: booleanAttribute });
   /** A call for this registration is running. */
   readonly busy = input(false);
   /** Nothing can change (the event is archived): no attendance, and the name opens nothing. */

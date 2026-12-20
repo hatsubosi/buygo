@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  type ElementRef,
   inject,
   type OnDestroy,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { create } from '@bufbuild/protobuf';
 import { ActivatedRoute } from '@angular/router';
@@ -21,6 +23,7 @@ import { EventService } from '../../../../core/event/event.service';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiAlert } from '../../../../shared/ui/alert/alert';
+import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
@@ -29,14 +32,20 @@ import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { loadErrorReason, rpcErrorText } from '../../../../shared/utils/rpc-error';
-import type { AttendanceEntry } from '../../../event/registration-card/attendance-view';
+import { cardMoney, type AttendanceEntry } from '../../../event/registration-card/attendance-view';
 import { RegistrationCardComponent } from '../../../event/registration-card/registration-card';
+import {
+  RecordPaymentDialogComponent,
+  type RecordPaymentData,
+} from '../../group-buy/orders/record-payment-dialog';
 import { groupBuyIdOf } from '../../group-buy/progress/group-buy-id';
 import { EventFrameState } from '../event-frame.state';
 import { PaymentRecordsDialogComponent, type PaymentRecordsData } from './payment-records-dialog';
 import { RegistrationDialogComponent, type RegistrationDialogData } from './registration-dialog';
+import { ScanPanelComponent, type ScanFound } from './scan-panel/scan-panel';
 import {
   chipFilter,
   itemColumns,
@@ -60,13 +69,20 @@ export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
  * with its attendance and what it owes. Pressing a name opens 修改報名, which
  * also holds 移除報名. From 900px the cards are rows under one header, one
  * column per item while they are few enough to line up.
+ *
+ * 掃報到碼 (the bar at the bottom of a phone, beside the heading from 900px)
+ * opens the scan panel over the page. Whoever is scanned is shown there as
+ * the same registration the list holds: what is recorded in the panel is
+ * recorded in the list, through the same calls.
  */
 @Component({
   selector: 'app-registrations-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RegistrationCardComponent,
+    ScanPanelComponent,
     UiAlert,
+    UiBottomBar,
     UiButton,
     UiEmpty,
     UiFilters,
@@ -77,6 +93,7 @@ export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
     UiPageHeader,
     UiSheet,
     UiSkeleton,
+    UiTag,
   ],
   templateUrl: './registrations-page.component.html',
   styleUrl: './registrations-page.component.css',
@@ -108,6 +125,22 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   /** Registrations whose SetAttendance call is running. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
+
+  /** The scan panel is open. */
+  protected readonly scanning = signal(false);
+  /** Whoever was scanned last, with the code that found them. */
+  private readonly scanned = signal<ScanFound | null>(null);
+  protected readonly scannedRow = computed(() => {
+    const r = this.scanned()?.registration;
+    if (!r) return null;
+    return {
+      ...registrationRow(r),
+      money: cardMoney(r),
+      // Still owes money: 記一筆現場收款 is offered (as on the check-in page).
+      owes: (r.summary?.difference ?? 0n) > 0n,
+    };
+  });
+  private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('searchField');
 
   protected readonly archived = computed(
     () => this.frame?.event()?.effectiveStatus === LifecycleStatus.ARCHIVED,
@@ -190,6 +223,46 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     } finally {
       this.loadingMore.set(false);
     }
+  }
+
+  protected scan(): void {
+    if (this.archived()) return;
+    this.scanned.set(null);
+    this.scanning.set(true);
+  }
+
+  /** The panel read a code: a registration of this event (the list takes its numbers too), or none. */
+  protected scanFound(found: ScanFound | null): void {
+    this.scanned.set(found);
+    if (found) this.put(found.registration);
+  }
+
+  protected scanClosed(how: 'back' | 'search'): void {
+    this.scanning.set(false);
+    this.scanned.set(null);
+    // The panel hands the keyboard back to the button that opened it; this comes after.
+    if (how === 'search') setTimeout(() => this.searchField()?.nativeElement.focus());
+  }
+
+  /** 記一筆現場收款 in the scan panel: the proxy record (AddRegistrationPayment), confirmed at once. */
+  protected record(r: Registration): void {
+    const ev = this.frame?.event();
+    if (!ev || this.archived() || this.dialog.isOpen) return;
+    const data: RecordPaymentData = {
+      groupBuy: ev,
+      order: r,
+      now: () => new Date(),
+      run: async (payment) => {
+        try {
+          this.put(await this.events.addRegistrationPayment(r.id, payment));
+        } catch (err) {
+          throw new Error(registrationErrorMessage(err), { cause: err });
+        }
+        void this.refreshCounts();
+        void this.frame?.refresh().catch(() => undefined);
+      },
+    };
+    this.dialog.open(RecordPaymentDialogComponent, { data, sheetOnPhone: true });
   }
 
   /** SetAttendance with the values on screen as expected; that registration waits meanwhile. */
@@ -334,9 +407,13 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Puts the server's registration in place; it stays even if it no longer matches the chip. */
+  /**
+   * Puts the server's registration in place, in the list (it stays even if it
+   * no longer matches the chip) and in the scan panel when it is the one there.
+   */
   private put(next: Registration): void {
     this.registrations.update((list) => list.map((r) => (r.id === next.id ? next : r)));
+    this.scanned.update((s) => (s?.registration.id === next.id ? { ...s, registration: next } : s));
   }
 
   /**
@@ -352,6 +429,11 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
       const fresh = res.registrations.find((r) => r.id === id);
       if (fresh) this.put(fresh);
       this.counts.set(res);
+      // The one in the scan panel may not be among the rows on screen: its code reads it.
+      const scanned = this.scanned();
+      if (!fresh && scanned?.registration.id === id) {
+        this.put(await this.events.registrationByCheckinCode(scanned.code));
+      }
     } catch {
       // The message says to look again; the old numbers stay.
     }

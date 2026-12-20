@@ -279,6 +279,15 @@ describe('RegistrationCardComponent', () => {
     expect(button('阿華 全部到齊')).not.toBeNull();
   });
 
+  it('makes 全部到齊 a primary button only where the page says it is the main thing', () => {
+    const { fixture, button } = setup(reg(item('i1', '入場', 1)));
+    expect(button('阿華 全部到齊').classList.contains('ui-btn--secondary')).toBe(true);
+    fixture.componentRef.setInput('main', true);
+    fixture.detectChanges();
+    expect(button('阿華 全部到齊').classList.contains('ui-btn--primary')).toBe(true);
+    expect(button('阿華 全部到齊').classList.contains('ui-btn--secondary')).toBe(false);
+  });
+
   it('puts each item in the column of its id when the list lines them up', () => {
     const { fixture, el } = setup(reg(item('i1', '入場', 1), item('i3', '骰子', 1)));
     const columns = () =>
