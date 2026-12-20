@@ -17,11 +17,16 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { orderErrorDetail } from '../../../../core/groupbuy/order-error';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiChoice } from '../../../../shared/ui/choice/choice';
+import { UiColumns } from '../../../../shared/ui/columns/columns';
+import { UiFact, UiFacts } from '../../../../shared/ui/facts/facts';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
@@ -63,12 +68,19 @@ import { PREVIEW_DELAY_MS } from './spec-panel.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AllocationListComponent,
+    UiBottomBar,
     UiButton,
+    UiChoice,
+    UiColumns,
+    UiFact,
+    UiFacts,
     UiField,
-    UiPageHeader,
     UiInput,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSheet,
     UiSkeleton,
   ],
   templateUrl: './progress-batch.component.html',

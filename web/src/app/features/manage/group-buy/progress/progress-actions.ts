@@ -128,7 +128,7 @@ export function moveErrorText(err: unknown, rows: readonly SpecSummaryRow[]): st
     }
     .note {
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 13px;
     }
     .tone-warn .note {
       color: var(--warn);

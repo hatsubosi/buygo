@@ -34,10 +34,9 @@ test('flow 2: a batch advance where one spec arrives short', async ({ page, base
   const orderedValue = await from.locator('option', { hasText: '下單完成' }).getAttribute('value');
   await from.selectOption(orderedValue ?? '');
   await page.getByTestId('batch-to').selectOption({ label: '海外抵達' });
-  const spec = page.locator('tbody[data-spec]').filter({ hasText: '白巧克力' });
-  await expect(spec.locator('input.qty')).toHaveValue('2');
-  await spec.locator('input.qty').fill('1');
-  await expect(spec).toHaveClass(/is-changed/);
+  const spec = page.locator('[data-spec]').filter({ hasText: '白巧克力' });
+  await expect(spec.getByRole('spinbutton')).toHaveValue('2');
+  await spec.getByRole('spinbutton').fill('1');
   await expect(spec).toContainText('只到 1 件');
   await expect(page.getByText('1 個規格到貨不齊')).toBeVisible();
   await expect(page.getByTestId('sum-moved')).toHaveText('4 件');

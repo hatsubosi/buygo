@@ -1,4 +1,4 @@
-<div class="page">
+<ui-page sub>
   <ui-page-header
     sub
     [backLabel]="groupMissing() ? undefined : '到貨進度'"
@@ -13,97 +13,95 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else {
-    <section class="pick" aria-label="選擇狀態">
-      <ui-field label="把這個狀態的貨">
-        <select
-          uiInput
-          [disabled]="nothing() || archived()"
-          (change)="pickFrom($event)"
-          data-testid="batch-from"
-        >
-          @for (o of froms(); track o.status) {
-            <option [value]="o.status" [selected]="o.status === from()">
-              {{ o.label }}（{{ o.count }} 件）
-            </option>
-          }
-        </select>
-      </ui-field>
-      <ui-field label="改成">
-        <select
-          uiInput
-          [disabled]="nothing() || archived()"
-          (change)="pickTo($event)"
-          data-testid="batch-to"
-        >
-          @for (o of tos(); track o.status) {
-            <option [value]="o.status" [selected]="o.status === to()">{{ o.label }}</option>
-          }
-        </select>
-      </ui-field>
-      <p class="pick__hint">
-        @if (nothing()) {
-          目前沒有可以推進的商品
-        } @else {
-          下方是有「{{ fromLabel() }}」數量的規格，已全選、數量預填全部；到貨不齊的再個別改。
-        }
-      </p>
-    </section>
-
     @if (archived()) {
-      <p class="note" role="status">團購已封存，不能再推進。</p>
+      <p class="muted lead" role="status">團購已封存，不能再推進。</p>
     }
+    <ui-columns sticky>
+      <div class="stack">
+        <ui-sheet
+          sub
+          padded
+          heading="起點與終點"
+          note="數字是停在那個狀態的件數"
+          role="group"
+          aria-label="選擇狀態"
+        >
+          <div class="pick">
+            <ui-field label="把這個狀態的貨">
+              <select
+                uiInput
+                [disabled]="nothing() || archived()"
+                (change)="pickFrom($event)"
+                data-testid="batch-from"
+              >
+                @for (o of froms(); track o.status) {
+                  <option [value]="o.status" [selected]="o.status === from()">
+                    {{ o.label }}（{{ o.count }} 件）
+                  </option>
+                }
+              </select>
+            </ui-field>
+            <ui-field label="改成">
+              <select
+                uiInput
+                [disabled]="nothing() || archived()"
+                (change)="pickTo($event)"
+                data-testid="batch-to"
+              >
+                @for (o of tos(); track o.status) {
+                  <option [value]="o.status" [selected]="o.status === to()">{{ o.label }}</option>
+                }
+              </select>
+            </ui-field>
+            <p class="pick__hint">
+              @if (nothing()) {
+                目前沒有可以推進的商品
+              } @else {
+                下方是有「{{ fromLabel() }}」數量的規格，已全選、數量預填全部；到貨不齊的再個別改。
+              }
+            </p>
+          </div>
+        </ui-sheet>
 
-    @if (!nothing()) {
-      <div class="split">
-        <div class="list">
-          <table class="table" data-testid="batch-table">
-            <thead>
-              <tr>
-                <th scope="col" class="check">
-                  <label class="tick"
-                    ><input
-                      type="checkbox"
-                      aria-label="全選"
-                      [disabled]="archived()"
-                      [checked]="allChecked()"
-                      [indeterminate]="someChecked()"
-                      (change)="toggleAll($event)"
-                    /><span class="tick__all" aria-hidden="true">全選</span></label
-                  >
-                </th>
-                <th scope="col">商品 / 規格</th>
-                <th scope="col" class="num">{{ fromLabel() }}</th>
-                <th scope="col" class="num">{{ failing() ? '標記失敗' : '這次推進' }}</th>
-                <th scope="col">備註</th>
-              </tr>
-            </thead>
+        @if (!nothing()) {
+          <ui-sheet sub heading="規格" class="list" data-testid="batch-table">
+            <div class="all">
+              <ui-choice>
+                <input
+                  type="checkbox"
+                  aria-label="全選"
+                  [disabled]="archived()"
+                  [checked]="allChecked()"
+                  [indeterminate]="someChecked()"
+                  (change)="toggleAll($event)"
+                />全選
+              </ui-choice>
+              <span class="muted">{{ failing() ? '標記失敗' : '這次推進' }}</span>
+            </div>
             @for (r of rows(); track r.specId) {
-              <tbody
+              <div
                 class="item"
                 [class.is-changed]="changed().has(r.specId) && state(r.specId).checked"
                 [attr.data-spec]="r.specId"
               >
-                <tr>
-                  <td class="check">
-                    <label class="tick"
-                      ><input
-                        type="checkbox"
-                        [attr.aria-label]="'選取 ' + label(r)"
-                        [disabled]="archived()"
-                        [checked]="state(r.specId).checked"
-                        (change)="toggle(r.specId, $event)"
-                    /></label>
-                  </td>
-                  <th scope="row" class="name">
-                    <span class="product">{{ name(r).product }}</span>
-                    @if (name(r).spec) {
-                      <span class="spec">{{ name(r).spec }}</span>
-                    }
-                  </th>
-                  <td class="num have">
-                    <span class="phone-only">{{ fromLabel() }} </span>{{ state(r.specId).max }}
-                  </td>
-                  <td class="num">
+                <div class="rowp">
+                  <ui-choice>
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="'選取 ' + label(r)"
+                      [disabled]="archived()"
+                      [checked]="state(r.specId).checked"
+                      (change)="toggle(r.specId, $event)"
+                    />
+                    <span class="name">
+                      <strong>{{ name(r).product }}</strong>
+                      @if (name(r).spec) {
+                        <span data-testid="spec-name">{{ name(r).spec }}</span>
+                      }
+                      <span class="muted">{{ fromLabel() }} {{ state(r.specId).max }}</span>
+                    </span>
+                  </ui-choice>
+                  <div class="amount">
                     <input
                       uiInput
                       class="qty"
@@ -118,105 +116,100 @@
                       (blur)="leaveQuantity()"
                       (input)="setQuantity(r.specId, $event)"
                     />
-                  </td>
-                  <td class="remark">
-                    @if (!state(r.specId).checked) {
-                      不推進
-                    } @else if (state(r.specId).quantity === 0) {
-                      0 件，不送出
-                    } @else if (changed().has(r.specId)) {
-                      @if (failing()) {
-                        {{ state(r.specId).quantity }} 件標記失敗，從最晚下單的開始
+                    <span class="remark">
+                      @if (!state(r.specId).checked) {
+                        不推進
+                      } @else if (state(r.specId).quantity === 0) {
+                        0 件，不送出
+                      } @else if (changed().has(r.specId)) {
+                        @if (failing()) {
+                          {{ state(r.specId).quantity }} 件標記失敗，從最晚下單的開始
+                        } @else {
+                          只到 {{ state(r.specId).quantity }} 件，依下單時間分配
+                        }
                       } @else {
-                        只到 {{ state(r.specId).quantity }} 件，依下單時間分配
+                        全部
                       }
-                    } @else {
-                      全部
-                    }
-                  </td>
-                </tr>
+                    </span>
+                  </div>
+                </div>
                 @if (
                   changed().has(r.specId) &&
                   state(r.specId).checked &&
                   (state(r.specId).quantity > 0 || blank().has(r.specId))
                 ) {
-                  <tr class="sub">
-                    <td></td>
-                    <td colspan="4">
-                      <app-allocation-list
-                        class="sub__list"
-                        [allocations]="allocationsOf(r.specId)"
-                        [failing]="failing()"
-                        [note]="allocationNote(r.specId)"
-                        emptyText="正在計算…"
-                      />
-                    </td>
-                  </tr>
+                  <app-allocation-list
+                    class="alloc"
+                    [allocations]="allocationsOf(r.specId)"
+                    [failing]="failing()"
+                    [note]="allocationNote(r.specId)"
+                    emptyText="正在計算…"
+                  />
                 }
-              </tbody>
+              </div>
             }
-          </table>
-        </div>
-
-        <aside class="summary" aria-label="這次會做的事">
-          <h3>這次會做的事</h3>
-          <dl class="figures">
-            <div>
-              <dt>規格</dt>
-              <dd>{{ totals().specs }} 個</dd>
-            </div>
-            <div>
-              <dt>{{ failing() ? '標記失敗' : '推進' }}</dt>
-              <dd data-testid="sum-moved">{{ totals().moved }} 件</dd>
-            </div>
-            <div>
-              <dt>留下</dt>
-              <dd>{{ totals().left }} 件</dd>
-            </div>
-            <div>
-              <dt>影響</dt>
-              <dd data-testid="sum-people">{{ people() }} 人</dd>
-            </div>
-          </dl>
-          @if (short().length > 0 && !failing()) {
-            <div class="warn">
-              <p class="warn__title">{{ short().length }} 個規格到貨不齊</p>
-              @for (s of short(); track s.name) {
-                <p>
-                  {{ s.name }} 推進 {{ s.moved }} 件、留下
-                  {{ s.left }} 件。依下單時間先後分配，排在後面的人留在「{{ fromLabel() }}」。
-                </p>
-              }
-            </div>
-          }
-          @if (previewError(); as text) {
-            <p class="error" role="alert">{{ text }}</p>
-          }
-          @if (error(); as text) {
-            <p class="error" role="alert">{{ text }}</p>
-          }
-          @if (!archived()) {
-            <button
-              [uiButton]="failing() ? 'danger' : 'primary'"
-              type="button"
-              class="go"
-              data-testid="batch-confirm"
-              [disabled]="totals().moved === 0"
-              [submitting]="submitting()"
-              (click)="confirm()"
-            >
-              {{ confirmText() }}
-            </button>
-          }
-          <p class="fine">
-            @if (failing()) {
-              標記失敗不能復原。
-            } @else {
-              推進後不能退回。全部成功或全部不變，不會只改一半。
-            }
-          </p>
-        </aside>
+          </ui-sheet>
+        }
       </div>
-    }
+
+      @if (!nothing()) {
+        <aside uiSide class="side" aria-label="這次會做的事">
+          <ui-sheet sub heading="這次會做的事" class="summary">
+            <ui-facts open class="tally">
+              <ui-fact label="規格">{{ totals().specs }} 個</ui-fact>
+              <ui-fact [label]="failing() ? '標記失敗' : '推進'"
+                ><span data-testid="sum-moved">{{ totals().moved }} 件</span></ui-fact
+              >
+              <ui-fact label="留下">{{ totals().left }} 件</ui-fact>
+              <ui-fact label="影響"
+                ><span data-testid="sum-people">{{ people() }} 人</span></ui-fact
+              >
+            </ui-facts>
+            @if (short().length > 0 && !failing()) {
+              <div class="short">
+                <strong>{{ short().length }} 個規格到貨不齊</strong>
+                @for (s of short(); track s.name) {
+                  <p>
+                    {{ s.name }} 推進 {{ s.moved }} 件、留下
+                    {{ s.left }} 件。依下單時間先後分配，排在後面的人留在「{{ fromLabel() }}」。
+                  </p>
+                }
+              </div>
+            }
+          </ui-sheet>
+
+          <!-- Fixed to the bottom of a phone; from 900px it is the end of the side column. -->
+          <footer class="bar" uiBottomBar>
+            @if (previewError(); as text) {
+              <p class="error" role="alert">{{ text }}</p>
+            }
+            @if (error(); as text) {
+              <p class="error" role="alert">{{ text }}</p>
+            }
+            @if (!archived()) {
+              <button
+                [uiButton]="failing() ? 'danger' : 'primary'"
+                size="page"
+                type="button"
+                class="go"
+                data-testid="batch-confirm"
+                [disabled]="totals().moved === 0"
+                [submitting]="submitting()"
+                (click)="confirm()"
+              >
+                {{ confirmText() }}
+              </button>
+            }
+            <p class="muted fine">
+              @if (failing()) {
+                標記失敗不能復原。
+              } @else {
+                推進後不能退回。全部成功或全部不變，不會只改一半。
+              }
+            </p>
+          </footer>
+        </aside>
+      }
+    </ui-columns>
   }
-</div>
+</ui-page>

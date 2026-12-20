@@ -1,297 +1,198 @@
 :host {
   display: block;
 }
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-}
-h2 {
+
+p {
   margin: 0;
-  font-size: 18px;
 }
-.pick {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
-  align-items: end;
-  gap: 12px 16px;
-  padding: 16px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--selected);
-}
-.pick__hint,
-.note,
-.fine {
-  margin: 0;
+
+.muted {
   color: var(--text-muted);
   font-size: 13px;
+  line-height: 1.6;
 }
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 352px;
-  align-items: start;
-  gap: 16px;
+
+.lead {
+  margin-bottom: 12px;
 }
-.list {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  overflow: hidden;
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
+
+.error {
+  color: var(--danger);
   font-size: 14px;
 }
-.table th,
-.table td {
-  padding: 10px 12px;
-  text-align: left;
-  vertical-align: middle;
+
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
 }
-.table thead th {
+
+/* From which state, to which. */
+.pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 12px 16px;
+}
+
+.pick__hint {
+  grid-column: 1 / -1;
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* One row per spec: whether it goes, what it is, how many. */
+.list {
+  overflow: hidden;
+}
+
+.all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 14px;
   border-bottom: 1px solid var(--line);
 }
-.item + .item,
-.item:first-of-type {
+
+/* The rows carry the state themselves (amber when short): the tick does not light its own cell. */
+.all ui-choice,
+.rowp ui-choice {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.item + .item {
   border-top: 1px solid var(--line);
 }
-.table .num {
-  text-align: right;
-  white-space: nowrap;
-}
-.check {
-  width: 44px;
-}
-/* The box looks 22px; the label around it takes clicks on 44px. */
-.tick {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: inherit;
-  font-size: inherit;
-  vertical-align: middle;
-  cursor: pointer;
-}
-.tick::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -11px;
-}
-.tick input {
-  display: block;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.tick__all {
-  display: none;
-}
-.name {
+
+.rowp {
   display: flex;
-  flex-direction: column;
-  font-weight: 400;
+  align-items: center;
+  gap: 12px;
+  padding-right: 14px;
 }
-.product {
-  font-weight: 700;
-}
-.spec {
-  color: var(--text-muted);
+
+.name {
+  display: grid;
+  gap: 2px;
   overflow-wrap: anywhere;
 }
+
+.amount {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  padding: 8px 0;
+}
+
 .qty {
-  width: 120px;
+  width: 96px;
   text-align: right;
   font-weight: 700;
   appearance: textfield;
 }
+
 .qty::-webkit-inner-spin-button,
 .qty::-webkit-outer-spin-button {
   margin: 0;
   appearance: none;
 }
+
 .remark {
+  max-width: 190px;
   color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: right;
 }
-.is-changed {
+
+/* Fewer than there are: the row turns amber and says who gets them. */
+.is-changed .rowp {
   background: var(--warn-bg);
+  box-shadow: inset 0 0 0 1.5px var(--warn);
 }
+
 .is-changed .remark {
   color: var(--warn);
+  font-weight: 700;
 }
+
 .is-changed .qty {
   border-color: var(--warn);
 }
-.sub td {
-  padding-top: 0;
+
+.alloc {
+  display: block;
+  padding: 10px 14px 12px 48px;
+  border-top: 1px solid var(--line);
 }
-.sub__list {
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--bg);
-}
-.phone-only {
-  display: none;
-}
-.summary {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.summary h3 {
-  margin: 0;
-  font-size: 15px;
-}
-.figures {
+
+/* The side: what this will do, then the one thing to press. */
+.side {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0;
+  gap: 16px;
 }
-.figures div {
-  padding: 10px 12px;
-  border-radius: var(--radius-card);
-  background: var(--bg);
+
+.summary {
+  overflow: hidden;
 }
-.figures dt {
-  color: var(--text-muted);
-  font-size: 12px;
+
+/* The four numbers sit inside the sheet: its heading already draws the line above them. */
+.tally {
+  --facts-edge: transparent;
+  margin: 0 14px;
 }
-.figures dd {
-  margin: 2px 0 0;
-  font-size: 20px;
-  font-weight: 700;
-}
-.warn {
-  padding: 12px;
-  border-radius: var(--radius-card);
+
+.short {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
   background: var(--warn-bg);
   color: var(--warn);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.short strong {
   font-size: 13px;
 }
-.warn p {
-  margin: 0;
+
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 10px var(--page-gutter) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1.5px solid var(--edge);
+  background: var(--surface);
 }
-.warn__title {
-  font-weight: 700;
-}
-.error {
-  margin: 0;
-  color: var(--danger);
-}
+
 .go {
   width: 100%;
 }
-@media (max-width: 767px) {
-  .pick {
-    grid-template-columns: 1fr 1fr;
-  }
-  .pick__hint {
-    grid-column: 1 / -1;
-  }
-  .split {
-    display: flex;
-    flex-direction: column;
-    /* The desktop grid's align-items: start would shrink the summary card. */
-    align-items: stretch;
-  }
-  .list {
-    border: 0;
+
+.fine {
+  text-align: center;
+}
+
+@media (min-width: 900px) {
+  .bar {
+    position: static;
+    padding: 0;
+    border-top: 0;
     background: none;
-    overflow: visible;
   }
-  .table thead tr {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .table thead th:not(.check) {
-    display: none;
-  }
-  .tick__all {
-    display: inline;
-  }
-  .table thead th.check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: auto;
-    min-height: 44px;
-    /* 1px is the border of the cards below, 8px their cells' padding. */
-    padding: 0 9px;
-    border: 0;
-  }
-  .item .check {
-    display: flex;
-    align-items: center;
-  }
-  .item {
-    display: block;
-    margin-top: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-  }
-  .item + .item,
-  .item:first-of-type {
-    border-top: 1px solid var(--line);
-  }
-  .item.is-changed {
-    background: var(--warn-bg);
-  }
-  .item tr {
-    display: grid;
-    grid-template-columns: 44px 1fr auto;
-    align-items: center;
-  }
-  .item td,
-  .item th {
-    padding: 8px;
-  }
-  .item .name {
-    grid-column: 2 / 4;
-  }
-  .item .have {
-    grid-column: 2;
+
+  .fine {
     text-align: left;
-  }
-  .item .remark {
-    grid-column: 2 / 4;
-    padding-top: 0;
-    font-size: 13px;
-  }
-  .phone-only {
-    display: inline;
-  }
-  .qty {
-    width: 96px;
-  }
-  .sub {
-    display: block !important;
-  }
-  .sub td:first-child {
-    display: none;
-  }
-  .sub td {
-    display: block;
   }
 }

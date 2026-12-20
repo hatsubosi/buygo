@@ -105,9 +105,9 @@ async function setup(manager = managerStub()) {
 const select = (el: HTMLElement, id: string) =>
   must(el.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`));
 const item = (el: HTMLElement, spec: string) =>
-  must(el.querySelector<HTMLElement>(`tbody[data-spec="${spec}"]`));
+  must(el.querySelector<HTMLElement>(`[data-spec="${spec}"]`));
 const qty = (el: HTMLElement, spec: string) =>
-  must(item(el, spec).querySelector<HTMLInputElement>('input.qty'));
+  must(item(el, spec).querySelector<HTMLInputElement>('input[type="number"]'));
 const button = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
 const confirmButton = (el: HTMLElement) =>
@@ -141,10 +141,11 @@ describe('ProgressBatchComponent', () => {
       '失敗',
     ]);
     expect(
-      Array.from(el.querySelectorAll('tbody[data-spec]')).map((t) => t.getAttribute('data-spec')),
+      Array.from(el.querySelectorAll('[data-spec]')).map((t) => t.getAttribute('data-spec')),
     ).toEqual(['cookie', 'm', 'l']);
     // A product without variants shows only its name, controls included.
-    expect(item(el, 'cookie').querySelector('.spec')).toBeNull();
+    expect(item(el, 'cookie').querySelector('[data-testid="spec-name"]')).toBeNull();
+    expect(item(el, 'm').querySelector('[data-testid="spec-name"]')?.textContent).toBe('灰 M');
     expect(
       item(el, 'cookie').querySelector('input[type="checkbox"]')?.getAttribute('aria-label'),
     ).toBe('選取 白色戀人');
@@ -311,7 +312,7 @@ describe('ProgressBatchComponent', () => {
     fixture.detectChanges();
     expect(Array.from(select(el, 'batch-to').options).map((o) => o.text.trim())).toEqual(['失敗']);
     expect(
-      Array.from(el.querySelectorAll('tbody[data-spec]')).map((t) => t.getAttribute('data-spec')),
+      Array.from(el.querySelectorAll('[data-spec]')).map((t) => t.getAttribute('data-spec')),
     ).toEqual(['s']);
     expect(qty(el, 's').value).toBe('3');
   });
