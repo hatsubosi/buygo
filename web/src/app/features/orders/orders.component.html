@@ -1,134 +1,100 @@
-<ui-page class="page">
-  <ui-page-header heading="我的訂單" />
-  @if (loading()) {
-    <ui-skeleton [rows]="4" />
-  } @else if (failed(); as f) {
-    <ui-load-error [reason]="f.reason" (retry)="load()" />
-  } @else if (cards().length === 0 && eventCards().length === 0) {
-    <ui-empty message="還沒有訂單。在開放中的團購選好商品、送出訂單後，會出現在這裡。">
-      <a uiButton="primary" routerLink="/">去看開放中的團購</a>
-    </ui-empty>
-  } @else {
-    <section class="section" aria-labelledby="orders-group-buys">
-      <h2 id="orders-group-buys" class="section__title">團購 {{ total() }}</h2>
-      @if (cards().length === 0) {
-        <p class="events-empty">還沒有</p>
+<ui-page>
+  <div class="lists">
+    <ui-page-header heading="我的訂單" />
+    @if (loading()) {
+      <ui-skeleton [rows]="4" />
+    } @else if (failed(); as f) {
+      <ui-load-error [reason]="f.reason" (retry)="load()" />
+    } @else if (cards().length === 0 && eventCards().length === 0) {
+      <ui-empty message="還沒有訂單。在開放中的團購選好商品、送出訂單後，會出現在這裡。">
+        <a uiButton="primary" routerLink="/">去看開放中的團購</a>
+      </ui-empty>
+    } @else {
+      @if (eventsFirst()) {
+        <ng-container [ngTemplateOutlet]="events" />
       }
-      <ul class="cards">
-        @for (c of cards(); track c.id) {
-          <li>
-            <a class="card" [class.card--todo]="c.actions.length > 0" [routerLink]="c.link">
-              <span class="card__head">
-                <strong class="card__title">{{ c.title }}</strong>
-                <ui-tag [tone]="c.groupBuyTag.tone">{{ c.groupBuyTag.label }}</ui-tag>
-              </span>
-              <span class="card__meta">{{ c.meta }}</span>
-              <span class="card__pay">
-                @if (c.payTag; as t) {
-                  <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
-                }
-                <strong>{{ c.amount }}</strong>
-              </span>
-              @if (c.paid) {
-                <span class="card__meta">{{ c.paid }}</span>
-              }
-              @if (c.actions.length > 0) {
-                <span class="card__block card__block--warn" data-testid="todo-block">
-                  @for (a of c.actions; track a) {
-                    <span>{{ a }}</span>
-                  }
-                </span>
-              } @else if (c.note) {
-                <span class="card__block">{{ c.note }}</span>
-              }
-            </a>
-          </li>
+      <section aria-labelledby="orders-group-buys">
+        <h2 id="orders-group-buys" class="title">
+          團購
+          <small>{{ total() }} 個</small>
+        </h2>
+        @if (cards().length === 0) {
+          <p class="none">還沒有</p>
+        } @else {
+          <ul class="ui-rows" data-testid="order-cards">
+            @for (c of cards(); track c.id) {
+              <li><app-order-entry [card]="c" /></li>
+            }
+          </ul>
         }
-      </ul>
-      @if (hasMore()) {
-        <div class="foot">
-          <button
-            uiButton="secondary"
-            type="button"
-            [submitting]="loadingMore()"
-            (click)="loadMore()"
-          >
-            載入更多
-          </button>
-        </div>
-        @if (moreError()) {
-          <p class="error" role="alert">{{ moreError() }}</p>
-        }
-      }
-    </section>
-    <section class="section" aria-labelledby="orders-events">
-      <h2 id="orders-events" class="section__title">活動 {{ registrationTotal() }}</h2>
-      @if (eventCards().length === 0) {
-        <p class="events-empty">還沒有</p>
-      } @else {
-        <ul class="cards" data-testid="event-cards">
-          @for (c of eventCards(); track c.id) {
-            <li [class.has-qr]="qrIds().has(c.id)">
-              <a
-                class="card"
-                [class.card--todo]="c.actions.length > 0"
-                [class.card--qr]="qrIds().has(c.id)"
-                [routerLink]="c.link"
-              >
-                <span class="card__head">
-                  <strong class="card__title">{{ c.title }}</strong>
-                  <ui-tag [tone]="c.groupBuyTag.tone">{{ c.groupBuyTag.label }}</ui-tag>
-                </span>
-                <span class="card__meta">{{ c.meta }}</span>
-                <span class="card__pay">
-                  @if (c.payTag; as t) {
-                    <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
-                  }
-                  <strong>{{ c.amount }}</strong>
-                </span>
-                @if (c.paid) {
-                  <span class="card__meta">{{ c.paid }}</span>
-                }
-                @if (c.actions.length > 0) {
-                  <span class="card__block card__block--warn" data-testid="todo-block">
-                    @for (a of c.actions; track a) {
-                      <span>{{ a }}</span>
-                    }
-                  </span>
-                } @else if (c.note) {
-                  <span class="card__block">{{ c.note }}</span>
-                }
-              </a>
-              @if (qrIds().has(c.id)) {
-                <button
-                  uiButton="secondary"
-                  type="button"
-                  class="card__qr"
-                  [attr.aria-label]="'報到 QR：' + c.title"
-                  (click)="showQr(c.id)"
-                >
-                  報到 QR
-                </button>
-              }
-            </li>
-          }
-        </ul>
-        @if (hasMoreEvents()) {
+        @if (hasMore()) {
           <div class="foot">
             <button
               uiButton="secondary"
               type="button"
-              [submitting]="loadingMoreEvents()"
-              (click)="loadMoreEvents()"
+              [submitting]="loadingMore()"
+              (click)="loadMore()"
             >
               載入更多
             </button>
           </div>
-          @if (moreEventsError()) {
-            <p class="error" role="alert">{{ moreEventsError() }}</p>
+          @if (moreError()) {
+            <p class="error" role="alert">{{ moreError() }}</p>
           }
         }
+      </section>
+      @if (!eventsFirst()) {
+        <ng-container [ngTemplateOutlet]="events" />
       }
-    </section>
-  }
+    }
+  </div>
 </ui-page>
+
+<ng-template #events>
+  <section aria-labelledby="orders-events">
+    <h2 id="orders-events" class="title">
+      活動
+      <small>{{ registrationTotal() }} 個</small>
+    </h2>
+    @if (eventCards().length === 0) {
+      <p class="none">還沒有</p>
+    } @else {
+      <ul class="ui-rows" data-testid="event-cards">
+        @for (c of eventCards(); track c.id) {
+          <li>
+            <app-order-entry [card]="c">
+              @if (qrIds().has(c.id)) {
+                <div class="more">
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'報到 QR：' + c.title"
+                    (click)="showQr(c.id)"
+                  >
+                    報到 QR
+                  </button>
+                </div>
+              }
+            </app-order-entry>
+          </li>
+        }
+      </ul>
+      @if (hasMoreEvents()) {
+        <div class="foot">
+          <button
+            uiButton="secondary"
+            type="button"
+            [submitting]="loadingMoreEvents()"
+            (click)="loadMoreEvents()"
+          >
+            載入更多
+          </button>
+        </div>
+        @if (moreEventsError()) {
+          <p class="error" role="alert">{{ moreEventsError() }}</p>
+        }
+      }
+    }
+  </section>
+</ng-template>

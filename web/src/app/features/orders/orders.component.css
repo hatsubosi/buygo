@@ -1,33 +1,47 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* One column on every screen, in the order a phone reads it. */
+.lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.section {
+.title {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 0 8px;
+  font-size: 17px;
+  font-weight: 900;
 }
 
-.section__title {
-  margin: 8px 0 0;
+.title small {
   color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.section:first-of-type .section__title {
-  margin-top: 0;
+section:first-of-type .title {
+  margin-top: 12px;
 }
 
-.events-empty {
+.ui-rows {
   margin: 0;
-  padding: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.none {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text-muted);
-  text-align: center;
+}
+
+.more {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 14px;
 }
 
 .foot {
@@ -41,4 +55,15 @@
   color: var(--danger);
   font-size: 13px;
   text-align: center;
+}
+
+@media (min-width: 768px) {
+  .lists {
+    max-width: 760px;
+  }
+
+  .title {
+    margin-top: 28px;
+    font-size: 18px;
+  }
 }

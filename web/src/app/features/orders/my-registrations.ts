@@ -38,6 +38,7 @@ export function registrationCards(
 ): OrderCard[] {
   return registrations.map((r) => {
     const progress = paymentProgress(r.summary);
+    const mine = todos.filter((t) => t.eventId === r.eventId);
     return {
       id: r.id,
       link: `/e/${r.eventId}`,
@@ -47,11 +48,12 @@ export function registrationCards(
       payTag: PAYMENT_STATUS[r.summary?.status ?? PaymentStatus.UNSPECIFIED] ?? null,
       amount: amountText(r),
       paid: paidText(r),
-      actions: todos
-        .filter((t) => t.eventId === r.eventId)
-        .map((t) => registrationAction(t, r))
-        .filter(Boolean),
+      actions: mine.map((t) => registrationAction(t, r)).filter(Boolean),
       note: progress.waiting ? progress.reported : '',
+      coverId: r.eventId,
+      go: mine.some((t) => t.kind === TodoKind.PAY_DIFFERENCE)
+        ? { label: '回報付款', link: `/e/${r.eventId}/pay` }
+        : null,
     };
   });
 }

@@ -112,6 +112,16 @@ async function setup(o: {
 }
 
 const root = (f: ComponentFixture<OrdersComponent>) => f.nativeElement as HTMLElement;
+/** One entry per order or registration; `within` narrows to one of the two lists. */
+const entries = (f: ComponentFixture<OrdersComponent>, within = '') => [
+  ...root(f).querySelectorAll<HTMLElement>(`${within} app-order-entry`),
+];
+/** The link that opens the entry: the row, its first link. */
+const rowOf = (entry: Element | undefined) => entry?.querySelector('a');
+/** The group buy's or event's status, at the right of the row. */
+const statusOf = (entry: Element) => entry.querySelector('ui-tag[uirowend]')?.textContent?.trim();
+const qrOf = (el: Element | null | undefined) =>
+  [...(el?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === '報到 QR');
 
 describe('OrdersComponent', () => {
   afterEach(() => {
@@ -120,24 +130,50 @@ describe('OrdersComponent', () => {
 
   it('lists the orders in the server order with the todo one in a colour block', async () => {
     const f = await setup({ orders: [due, quiet] });
-    const cards = root(f).querySelectorAll('a.card');
+    const cards = entries(f);
     expect(cards).toHaveLength(2);
-    expect(cards[0].getAttribute('href')).toBe('/g/g1/order');
-    expect(cards[0].classList).toContain('card--todo');
-    expect(cards[0].querySelector('[data-testid="todo-block"]')?.textContent).toContain(
-      '請補款 NT$85',
-    );
-    expect(cards[1].classList).not.toContain('card--todo');
+    expect(rowOf(cards[0])?.getAttribute('href')).toBe('/g/g1/order');
+    const block = cards[0].querySelector('[data-testid="todo-block"]');
+    expect(block?.textContent).toContain('請補款 NT$85');
+    expect(block?.classList).toContain('now--warn');
+    expect(cards[1].querySelector('[data-testid="todo-block"]')).toBeNull();
     expect(root(f).querySelector('#orders-group-buys')?.textContent).toContain('團購 2');
+  });
+
+  it('gives what has to be done its own link, outside the link of the row', async () => {
+    const f = await setup({ orders: [due, quiet], registrations: [reg] });
+    const [first, second] = entries(f, '[data-testid="order-cards"]');
+    const go = first.querySelector('[data-testid="todo-block"] a');
+    expect(go?.textContent?.trim()).toBe('回報付款');
+    expect(go?.getAttribute('href')).toBe('/g/g1/order/pay');
+    expect(rowOf(first)?.contains(go ?? null)).toBe(false);
+    expect(second.querySelectorAll('a')).toHaveLength(1);
+    const event = entries(f, '[data-testid="event-cards"]')[0];
+    expect(event.querySelector('[data-testid="todo-block"] a')?.getAttribute('href')).toBe(
+      '/e/e1/pay',
+    );
+  });
+
+  it('puts 活動 first only when the registrations alone have something to act on', async () => {
+    const order = (f: ComponentFixture<OrdersComponent>) =>
+      [...root(f).querySelectorAll('section')].map((s) => s.getAttribute('aria-labelledby'));
+    expect(order(await setup({ orders: [quiet], registrations: [reg] }))).toEqual([
+      'orders-events',
+      'orders-group-buys',
+    ]);
+    TestBed.resetTestingModule();
+    expect(order(await setup({ orders: [due, quiet], registrations: [reg] }))).toEqual([
+      'orders-group-buys',
+      'orders-events',
+    ]);
+    TestBed.resetTestingModule();
+    expect(order(await setup({ orders: [quiet] }))).toEqual(['orders-group-buys', 'orders-events']);
   });
 
   it('tags each order with its group buy status from the order, archived included', async () => {
     groupBuys.mockClear();
     const f = await setup({ orders: [due, quiet] });
-    const tags = [...root(f).querySelectorAll('a.card')].map((c) =>
-      c.querySelector('ui-tag')?.textContent?.trim(),
-    );
-    expect(tags).toEqual(['已截止', '已封存']);
+    expect(entries(f).map(statusOf)).toEqual(['已截止', '已封存']);
     expect(groupBuys).not.toHaveBeenCalled();
   });
 
@@ -159,10 +195,11 @@ describe('OrdersComponent', () => {
         withStatus('archived', LifecycleStatus.ARCHIVED),
       ],
     });
-    const tags = [...root(f).querySelectorAll('[data-testid="event-cards"] a.card')].map((c) =>
-      c.querySelector('ui-tag')?.textContent?.trim(),
-    );
-    expect(tags).toEqual(['開放中 · 還有 33 天', '已截止', '已封存']);
+    expect(entries(f, '[data-testid="event-cards"]').map(statusOf)).toEqual([
+      '開放中 · 還有 33 天',
+      '已截止',
+      '已封存',
+    ]);
     expect(listEvents).not.toHaveBeenCalled();
     expect(groupBuys).not.toHaveBeenCalled();
   });
@@ -176,14 +213,16 @@ describe('OrdersComponent', () => {
   it('says 還沒有 in the events section', async () => {
     const f = await setup({ orders: [quiet] });
     expect(root(f).querySelector('#orders-events')?.textContent).toContain('活動 0');
-    expect(root(f).querySelector('.events-empty')?.textContent).toContain('還沒有');
+    expect(
+      root(f).querySelector('section[aria-labelledby="orders-events"] p')?.textContent,
+    ).toContain('還沒有');
   });
 
   it('lists the registrations under 活動, with what to pay in the colour block', async () => {
     const f = await setup({ orders: [quiet], registrations: [reg] });
     expect(root(f).querySelector('#orders-events')?.textContent).toContain('活動 1');
-    const card = root(f).querySelector('[data-testid="event-cards"] a.card');
-    expect(card?.getAttribute('href')).toBe('/e/e1');
+    const card = entries(f, '[data-testid="event-cards"]')[0];
+    expect(rowOf(card)?.getAttribute('href')).toBe('/e/e1');
     expect(card?.textContent).toContain('12/20 桌遊聚會');
     expect(card?.textContent).toContain('開放中');
     expect(card?.textContent).toContain('入場 ×1、午餐便當 ×1 · 2 個項目折 NT$50');
@@ -205,7 +244,7 @@ describe('OrdersComponent', () => {
     });
     const f = await setup({ registrations: [withCode] });
     const li = root(f).querySelector('[data-testid="event-cards"] li');
-    const qr = li?.querySelector<HTMLButtonElement>('button.card__qr');
+    const qr = qrOf(li);
     expect(qr?.getAttribute('aria-label')).toBe('報到 QR：12/20 桌遊聚會');
     expect(qr?.closest('a')).toBeNull();
     qr?.click();
@@ -217,20 +256,21 @@ describe('OrdersComponent', () => {
 
   it('has no 報到 QR on a registration without a code', async () => {
     const f = await setup({ registrations: [reg] });
-    expect(root(f).querySelector('button.card__qr')).toBeNull();
+    expect(entries(f)).toHaveLength(1);
+    expect(qrOf(root(f))).toBeUndefined();
   });
 
   it('shows the registrations even without any order', async () => {
     const f = await setup({ orders: [], registrations: [reg] });
     expect(root(f).querySelector('ui-empty')).toBeNull();
     expect(root(f).querySelector('#orders-group-buys')?.textContent).toContain('團購 0');
-    expect(root(f).querySelectorAll('a.card')).toHaveLength(1);
+    expect(entries(f)).toHaveLength(1);
   });
 
   it('explains an empty list instead of a blank page', async () => {
     const f = await setup({ orders: [] });
     expect(root(f).querySelector('ui-empty')?.textContent).toContain('還沒有訂單');
-    expect(root(f).querySelector('a.card')).toBeNull();
+    expect(entries(f)).toHaveLength(0);
   });
 
   it('offers a retry when loading fails', async () => {
@@ -240,8 +280,10 @@ describe('OrdersComponent', () => {
 
   it('loads the next page after the first and counts all of them', async () => {
     const f = await setup({ orders: [due], more: [quiet] });
-    expect(root(f).querySelector('#orders-group-buys')?.textContent?.trim()).toBe('團購 2');
-    expect(root(f).querySelectorAll('a.card')).toHaveLength(1);
+    expect(
+      root(f).querySelector('#orders-group-buys')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('團購 2 個');
+    expect(entries(f)).toHaveLength(1);
     const more = [...root(f).querySelectorAll('button')].find(
       (b) => b.textContent?.trim() === '載入更多',
     );
@@ -249,7 +291,7 @@ describe('OrdersComponent', () => {
     more.click();
     await f.whenStable();
     f.detectChanges();
-    const titles = [...root(f).querySelectorAll('.card__title')].map((t) => t.textContent);
+    const titles = entries(f).map((e) => rowOf(e)?.querySelector('strong')?.textContent);
     expect(titles).toEqual(['大阪藥妝', '韓國文具']);
     expect(root(f).textContent).not.toContain('載入更多');
   });

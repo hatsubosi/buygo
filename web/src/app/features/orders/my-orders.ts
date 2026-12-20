@@ -96,6 +96,29 @@ export interface OrderCard {
   actions: string[];
   /** Said when there is nothing to do yet but the member may wonder (已回報, 收款時機). */
   note: string;
+  /** The group buy or event: a cover without a picture takes its colour from it. */
+  coverId: string;
+  /** Where the first thing to do is done, when it has a page of its own. */
+  go: OrderGo | null;
+}
+
+export interface OrderGo {
+  label: string;
+  link: string;
+  query?: Record<string, string>;
+}
+
+/** The page of the first todo that has one: choosing the pickup, reporting a payment. */
+function goOf(todos: readonly Todo[], groupBuyId: string): OrderGo | null {
+  for (const t of todos) {
+    if (t.kind === TodoKind.CHOOSE_PICKUP) {
+      return { label: '選取貨方式', link: `/g/${groupBuyId}/order`, query: { pickup: 'choose' } };
+    }
+    if (t.kind === TodoKind.PAY_DIFFERENCE) {
+      return { label: '回報付款', link: `/g/${groupBuyId}/order/pay` };
+    }
+  }
+  return null;
 }
 
 /** The group buy's status as the order carries it (archived ones included). */
@@ -114,10 +137,8 @@ export function orderCards(
   now: Date,
 ): OrderCard[] {
   return orders.map((order) => {
-    const actions = todos
-      .filter((t) => t.groupBuyId === order.groupBuyId)
-      .map((t) => actionText(t, order))
-      .filter(Boolean);
+    const mine = todos.filter((t) => t.groupBuyId === order.groupBuyId);
+    const actions = mine.map((t) => actionText(t, order)).filter(Boolean);
     const progress = paymentProgress(order.summary);
     const waitsForDelivery =
       actions.length === 0 &&
@@ -134,6 +155,8 @@ export function orderCards(
       paid: paidText(order),
       actions,
       note: progress.waiting ? progress.reported : waitsForDelivery ? '出貨時收款，現在不用付' : '',
+      coverId: order.groupBuyId,
+      go: goOf(mine, order.groupBuyId),
     };
   });
 }

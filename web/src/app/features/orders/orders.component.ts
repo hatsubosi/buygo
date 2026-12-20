@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import type { Registration } from '../../core/api/gen/buygo/v1/event_pb';
@@ -14,23 +14,34 @@ import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
-import { UiTag } from '../../shared/ui/tag/tag';
 import { loadErrorReason, rpcErrorText } from '../../shared/utils/rpc-error';
 import { orderCards } from './my-orders';
+import { OrderEntryComponent } from './order-entry';
 import { CheckinQrDialogComponent, checkinQrData } from '../event/checkin-qr/checkin-qr-dialog';
 import { registrationCards } from './my-registrations';
 
 /**
- * /orders: the member's orders in the server's
- * order, the ones with something to act on first and in a colour block;
- * then the 活動 section, one card per registration.
+ * /orders: one column of the member's orders in the server's order (the
+ * ones with something to act on first), one row each with a strip under it
+ * that says whose turn it is; and the 活動 section, one row per
+ * registration. The kind that has something to act on comes first.
  */
 @Component({
   selector: 'app-orders',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiEmpty, UiPage, UiPageHeader, UiLoadError, UiSkeleton, UiTag],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    OrderEntryComponent,
+    UiButton,
+    UiEmpty,
+    UiPage,
+    UiPageHeader,
+    UiLoadError,
+    UiSkeleton,
+  ],
   templateUrl: './orders.component.html',
-  styleUrls: ['./orders.component.css', './orders-card.css'],
+  styleUrl: './orders.component.css',
 })
 export class OrdersComponent {
   private readonly groupBuyService = inject(GroupBuyService);
@@ -61,6 +72,12 @@ export class OrdersComponent {
   );
   protected readonly hasMoreEvents = computed(
     () => this.registrations().length < this.registrationTotal(),
+  );
+  /** 活動 goes above 團購 when only the registrations have something to act on. */
+  protected readonly eventsFirst = computed(
+    () =>
+      this.eventCards().some((c) => c.actions.length > 0) &&
+      !this.cards().some((c) => c.actions.length > 0),
   );
   /** Registrations that carry a check-in code: their cards get 報到 QR. */
   protected readonly qrIds = computed(
