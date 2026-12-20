@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -38,11 +38,13 @@ async function setup(list: AdminUser[] | Error, total = list instanceof Error ? 
   const auth = { user: signal(create(MeSchema, { id: 'me', role: UserRole.SYSADMIN })) };
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([]),
+      provideRouter([{ path: '**', children: [] }]),
       { provide: AdminUsersService, useValue: service },
       { provide: AuthService, useValue: auth },
     ],
   });
+  // The tab of this page is the one the router is on.
+  await TestBed.inject(Router).navigateByUrl('/admin/users');
   const fixture = TestBed.createComponent(AdminUsersComponent);
   fixture.detectChanges();
   await fixture.whenStable();

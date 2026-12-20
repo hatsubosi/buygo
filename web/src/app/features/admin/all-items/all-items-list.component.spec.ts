@@ -35,6 +35,13 @@ async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges()
   fixture.detectChanges();
 }
 
+const rowsOf = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLAnchorElement>('[data-testid="item-row"]'));
+const headsOf = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('[data-testid="item-head"] span')).map((h) =>
+    h.textContent?.trim(),
+  );
+
 const button = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
 
@@ -62,25 +69,25 @@ describe('AllItemsListComponent rows', () => {
     );
     const { fixture, el } = setup(load);
     await settle(fixture);
-    const rows = el.querySelectorAll('tbody tr');
+    const rows = rowsOf(el);
     expect(rows).toHaveLength(2);
-    expect(rows[0].querySelector('th')?.textContent?.trim()).toBe('春酒團購');
+    expect(rows[0].querySelector('b')?.textContent?.trim()).toBe('春酒團購');
     expect(rows[0].textContent).toContain('已封存');
-    expect(rows[0].textContent).toContain('3');
-    expect(rows[1].textContent).toContain('—');
-    const link = rows[0].querySelector('a')!;
-    expect(link.textContent?.trim()).toBe('進入管理');
-    expect(link.getAttribute('aria-label')).toBe('進入管理：春酒團購');
-    expect(link.getAttribute('href')).toBe('/manage/g/a');
-    expect(el.textContent).toContain('顯示 2 筆，共 2 筆');
+    expect(rows[0].textContent).toContain('小明，3 張訂單，2026/12/12 建立');
+    expect(rows[1].textContent).toContain('—，0 張訂單');
+    // The row is the link into management; the foot says so.
+    expect(rows[0].tagName).toBe('A');
+    expect(rows[0].getAttribute('href')).toBe('/manage/g/a');
+    expect(el.textContent).toContain('顯示 2 筆，共 2 筆。點一列就進入管理。');
   });
 
-  it('has the five columns in order and a card per row on phones', async () => {
+  it('has the five columns in order, and each row carries its own line for phones', async () => {
     const { fixture, el } = setup(() => Promise.resolve({ rows: [item('a', 'x')], total: 1 }));
     await settle(fixture);
-    const heads = Array.from(el.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
-    expect(heads).toEqual(['名稱', '狀態', '創建者', '訂單數', '建立日期', '動作']);
-    expect(el.querySelector('table')!.classList).toContain('ui-card-table');
+    expect(headsOf(el)).toEqual(['名稱', '狀態', '創建者', '訂單數', '建立日期']);
+    // The columns repeat the line for the eye only.
+    const cells = Array.from(rowsOf(el)[0].querySelectorAll('[aria-hidden="true"]'));
+    expect(cells.map((c) => c.textContent?.trim())).toEqual(['小明', '0', '2026/12/12']);
   });
 
   it('uses the report column name for events', async () => {
@@ -89,9 +96,9 @@ describe('AllItemsListComponent rows', () => {
       '活動',
     );
     await settle(fixture);
-    const heads = Array.from(el.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
-    expect(heads[3]).toBe('報名數');
-    expect(el.querySelector('tbody a')!.getAttribute('href')).toBe('/manage/e/e');
+    expect(headsOf(el)[3]).toBe('報名數');
+    expect(rowsOf(el)[0].getAttribute('href')).toBe('/manage/e/e');
+    expect(rowsOf(el)[0].textContent).toContain('0 筆報名');
   });
 });
 
@@ -135,7 +142,7 @@ describe('AllItemsListComponent search', () => {
     await settle(fixture);
     expect(load).toHaveBeenLastCalledWith('', 20, 0);
     expect(el.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(rowsOf(el)).toHaveLength(1);
   });
 
   it('says 還沒有活動 and 沒有符合條件的活動 for events', async () => {
@@ -163,7 +170,7 @@ describe('AllItemsListComponent paging', () => {
     button(el, '載入更多')!.click();
     await settle(fixture);
     expect(load).toHaveBeenLastCalledWith('春', 20, 2);
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(rowsOf(el)).toHaveLength(3);
     expect(el.textContent).toContain('顯示 3 筆，共 3 筆');
     expect(button(el, '載入更多')).toBeUndefined();
   });
@@ -175,7 +182,7 @@ describe('AllItemsListComponent paging', () => {
     load.mockResolvedValueOnce({ rows: [item('a', 'A'), item('b', 'B')], total: 3 });
     button(el, '載入更多')!.click();
     await settle(fixture);
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(rowsOf(el)).toHaveLength(2);
   });
 
   it('shows the load-more error under the list and keeps the rows', async () => {
@@ -186,7 +193,7 @@ describe('AllItemsListComponent paging', () => {
     button(el, '載入更多')!.click();
     await settle(fixture);
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(rowsOf(el)).toHaveLength(1);
   });
 });
 
@@ -205,10 +212,10 @@ describe('AllItemsListComponent races and errors', () => {
     await typeSearch(el, '慢');
     await typeSearch(el, '快');
     await settle(fixture);
-    expect(el.querySelector('tbody th')?.textContent?.trim()).toBe('Z');
+    expect(rowsOf(el)[0]?.querySelector('b')?.textContent?.trim()).toBe('Z');
     resolveFirst({ rows: [item('a', 'A')], total: 1 });
     await settle(fixture);
-    expect(el.querySelector('tbody th')?.textContent?.trim()).toBe('Z');
+    expect(rowsOf(el)[0]?.querySelector('b')?.textContent?.trim()).toBe('Z');
   });
 
   it('shows the error card with retry, and retry loads again', async () => {
@@ -222,6 +229,6 @@ describe('AllItemsListComponent races and errors', () => {
     button(el, '再試一次')!.click();
     await settle(fixture);
     expect(load).toHaveBeenCalledTimes(2);
-    expect(el.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(rowsOf(el)).toHaveLength(1);
   });
 });

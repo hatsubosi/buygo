@@ -1,19 +1,22 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_TABS, AdminHeaderComponent, type AdminTabId } from './admin-header.component';
+import { ADMIN_TABS, AdminHeaderComponent } from './admin-header.component';
 
-function render(current: AdminTabId) {
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+/** Renders the header with the router on `url`, as the page at that address would. */
+async function render(url: string) {
+  TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
+  await TestBed.inject(Router).navigateByUrl(url);
   const fixture = TestBed.createComponent(AdminHeaderComponent);
-  fixture.componentRef.setInput('current', current);
+  fixture.detectChanges();
+  await fixture.whenStable();
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
 
 describe('AdminHeaderComponent', () => {
-  it('has the heading and all five tabs, in the fixed order', () => {
-    const el = render('users');
+  it('has the heading and all five tabs, in the fixed order', async () => {
+    const el = await render('/admin/users');
     expect(el.querySelector('h1')?.textContent).toBe('系統管理');
     const links = Array.from(el.querySelectorAll('nav[aria-label="系統管理分頁"] a'));
     expect(links.map((a) => a.textContent?.trim())).toEqual([
@@ -32,8 +35,8 @@ describe('AdminHeaderComponent', () => {
     ]);
   });
 
-  it('marks the current page, and only it', () => {
-    const el = render('announcements');
+  it('marks the current page, and only it', async () => {
+    const el = await render('/admin/announcements');
     const current = el.querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0].textContent?.trim()).toBe('公告');

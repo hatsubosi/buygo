@@ -1,159 +1,123 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+  display: block;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.search {
-  flex: 1 1 280px;
-}
-
-.search input {
-  flex: 1;
-  width: auto;
-}
-
-.card {
+.list {
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
+.head {
+  display: none;
 }
-
-.table th,
-.table td {
-  padding: 8px 12px;
-  text-align: left;
-  vertical-align: middle;
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-
-.table thead th {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.table tbody tr {
+.rows > li + li {
   border-top: 1px solid var(--line);
 }
 
-.name {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.muted {
-  color: var(--text-muted);
-}
-
-.creator {
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-.table .actions {
-  text-align: right;
-}
-
-.enter {
-  border-color: var(--accent);
-  font-weight: 700;
-}
-
-.foot {
-  display: flex;
+/* A phone: the name and the status, then one line; the arrow says the row opens a page. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 8px;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--line);
+  gap: 2px 12px;
+  min-height: 56px;
+  padding: 12px 14px;
+  color: var(--text);
+  line-height: 1.4;
+  text-decoration: none;
+}
+.row::after {
+  content: '';
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--text-muted);
+  border-right: 2px solid var(--text-muted);
+  transform: rotate(45deg);
+}
+.row:hover .name {
+  color: var(--accent);
+}
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.status {
+  justify-self: start;
+}
+.line {
+  grid-column: 1 / 3;
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cell {
+  display: none;
 }
 
 .count {
+  margin: 8px 0 0;
   color: var(--text-muted);
   font-size: 13px;
+  text-align: center;
 }
-
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
 .error {
-  margin: 0;
-  padding: 0 14px 12px;
+  margin: 8px 0 0;
   color: var(--danger);
-  font-size: 13px;
+  font-size: 14px;
+  text-align: center;
 }
 
+/* From 768px the facts of the line stand in columns under a header; the
+   line itself stays for a screen reader. */
 @media (min-width: 768px) {
-  .card {
-    overflow-x: auto;
-    border: 1px solid var(--line);
+  .head,
+  .row {
+    grid-template-columns: minmax(0, 2fr) 96px minmax(0, 1.6fr) 80px 104px 8px;
+    gap: 16px;
+    padding-inline: 20px;
   }
-
-  /* Fixed shares: 所有團購 and 所有活動 keep their columns in the same places. */
-  .table {
-    table-layout: fixed;
-    min-width: 720px;
+  .head {
+    display: grid;
+    padding-block: 8px;
+    border-bottom: 1.5px solid var(--edge);
+    color: var(--text-muted);
+    font-size: 13px;
   }
-
-  .table th:nth-child(2) {
-    width: 104px;
+  .row::after {
+    grid-column: 6;
+    grid-row: 1;
   }
-
-  .table th:nth-child(3) {
-    width: 22%;
-  }
-
-  .table th:nth-child(4) {
-    width: 72px;
-  }
-
-  .table th:nth-child(5) {
-    width: 112px;
-  }
-
-  .table th:nth-child(6) {
-    width: 128px;
-  }
-
-  .table th:first-child,
-  .table td:first-child {
-    padding-left: 16px;
-  }
-
-  .table th:last-child,
-  .table td:last-child {
-    padding-right: 16px;
-  }
-
-  /* Dates, statuses and counts stay on one line; long names wrap, the creator's too. */
-  .table thead th,
-  .table .muted,
-  .table tbody td[data-label='狀態'],
-  .actions {
+  .line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
-}
-
-/* Phone: one card per row (styles/card-table.css); the cards hold the page's gutters. */
-@media (max-width: 767px) {
-  .card {
-    background: none;
+  .cell {
+    display: block;
+    min-width: 0;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
   }
-
-  .actions > * {
-    flex: 1 1 0;
-  }
-
-  .foot {
-    border-top: 0;
+  .num {
+    text-align: right;
+    white-space: nowrap;
   }
 }

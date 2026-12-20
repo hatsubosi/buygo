@@ -30,7 +30,7 @@ export interface AllItemsRow {
   /** 訂單數 or 報名數. */
   count: number;
   created: string;
-  /** Where 進入管理 goes. */
+  /** Where the row goes: the item's management. */
   link: string[];
 }
 
@@ -48,17 +48,18 @@ export type AllItemsLoader = (
 
 /**
  * The list behind /admin/group-buys and /admin/events: every item, drafts and
- * archived ones included, with a search by name, 載入更多 and 進入管理 per row.
- * It is the users page's list (admin-users.component.ts) with the columns and
- * texts of the two nouns. A card per row below 768px (ui-card-table).
+ * archived ones included, with a search by name and 載入更多. A row is the
+ * link into that item's management. Below 768px a row is the name, the
+ * status and one line (創建者, 訂單數, 建立日期); from there on the same
+ * facts stand in columns under a header.
  */
 @Component({
   selector: 'app-all-items-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, UiButton, UiIcon, UiSkeleton, UiEmpty, UiLoadError, UiTag],
   template: `
-    <div class="filters">
-      <label class="ui-search search">
+    <div class="ui-tools">
+      <label class="ui-search">
         <ui-icon name="search" />
         <span class="sr-only">{{ searchName() }}</span>
         <input
@@ -71,7 +72,7 @@ export type AllItemsLoader = (
       </label>
     </div>
 
-    <section class="card" [attr.aria-label]="noun() + '列表'">
+    <section [attr.aria-label]="noun() + '列表'">
       @if (loading()) {
         <ui-skeleton [rows]="3" />
       } @else if (loadFailed(); as failed) {
@@ -85,43 +86,35 @@ export type AllItemsLoader = (
           <ui-empty [message]="'還沒有' + noun()" />
         }
       } @else {
-        <table class="table ui-card-table">
-          <thead>
-            <tr>
-              <th scope="col">名稱</th>
-              <th scope="col">狀態</th>
-              <th scope="col">創建者</th>
-              <th scope="col">{{ countLabel() }}</th>
-              <th scope="col">建立日期</th>
-              <th scope="col"><span class="sr-only">動作</span></th>
-            </tr>
-          </thead>
-          <tbody>
+        <div class="list">
+          <!-- For the eye, from 768px; a row reads its own line (名稱, 狀態, 創建者…) to a screen reader. -->
+          <div class="head" aria-hidden="true" data-testid="item-head">
+            <span>名稱</span>
+            <span>狀態</span>
+            <span>創建者</span>
+            <span class="num">{{ countLabel() }}</span>
+            <span class="num">建立日期</span>
+          </div>
+          <ul class="rows">
             @for (row of rows(); track row.id) {
-              <tr>
-                <th scope="row" class="name">{{ row.name }}</th>
-                <td data-label="狀態">
-                  <ui-tag [tone]="row.statusTone">{{ row.statusLabel }}</ui-tag>
-                </td>
-                <td class="creator" data-label="創建者">{{ row.creator }}</td>
-                <td class="muted" [attr.data-label]="countLabel()">{{ row.count }}</td>
-                <td class="muted" data-label="建立日期">{{ row.created }}</td>
-                <td class="actions">
-                  <a
-                    uiButton="secondary"
-                    class="enter"
-                    [routerLink]="row.link"
-                    [attr.aria-label]="'進入管理：' + row.name"
-                    >進入管理</a
+              <li>
+                <a class="row" [routerLink]="row.link" data-testid="item-row">
+                  <b class="name">{{ row.name }}</b>
+                  <ui-tag class="status" [tone]="row.statusTone">{{ row.statusLabel }}</ui-tag>
+                  <span class="line"
+                    >{{ row.creator }}，{{ row.count }} {{ unit() }}，{{ row.created }} 建立</span
                   >
-                </td>
-              </tr>
+                  <span class="cell" aria-hidden="true">{{ row.creator }}</span>
+                  <span class="cell num" aria-hidden="true">{{ row.count }}</span>
+                  <span class="cell num" aria-hidden="true">{{ row.created }}</span>
+                </a>
+              </li>
             }
-          </tbody>
-        </table>
-        <div class="foot">
-          <span class="count">顯示 {{ rows().length }} 筆，共 {{ total() }} 筆</span>
-          @if (hasMore()) {
+          </ul>
+        </div>
+        <p class="count">顯示 {{ rows().length }} 筆，共 {{ total() }} 筆。點一列就進入管理。</p>
+        @if (hasMore()) {
+          <div class="more">
             <button
               uiButton="secondary"
               type="button"
@@ -131,8 +124,8 @@ export type AllItemsLoader = (
             >
               載入更多
             </button>
-          }
-        </div>
+          </div>
+        }
         @if (moreError()) {
           <p class="error" role="alert">{{ moreError() }}</p>
         }
@@ -148,6 +141,8 @@ export class AllItemsListComponent implements OnInit {
 
   protected readonly searchName = computed(() => '搜尋' + this.noun());
   protected readonly placeholder = computed(() => this.searchName() + '名稱');
+  /** 「3 張訂單」「3 筆報名」 */
+  protected readonly unit = computed(() => (this.noun() === '團購' ? '張訂單' : '筆報名'));
   /** The search box as typed; the query sent is its trimmed value. */
   protected readonly rawText = signal('');
   protected readonly rows = signal<AllItemsRow[]>([]);

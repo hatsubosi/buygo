@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { GroupBuy } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
+import { UiPage } from '../../../shared/ui/page/page';
 import { formatDate } from '../../../shared/utils/local-time';
 import { groupBuyStatus } from '../../manage/home/group-buy-row';
 import { AdminHeaderComponent } from '../admin-header.component';
@@ -30,27 +31,12 @@ export function toGroupBuyRow(gb: GroupBuy): AllItemsRow {
 @Component({
   selector: 'app-all-group-buys',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AdminHeaderComponent, AllItemsListComponent],
+  imports: [AdminHeaderComponent, AllItemsListComponent, UiPage],
   template: `
-    <div class="page">
-      <app-admin-header current="group-buys" />
+    <ui-page>
+      <app-admin-header />
       <app-all-items-list noun="團購" countLabel="訂單數" [load]="load" />
-    </div>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .page {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-sizing: border-box;
-      max-width: var(--page-max);
-      margin: 0 auto;
-      padding: 0 var(--page-gutter) 24px;
-    }
+    </ui-page>
   `,
 })
 export class AllGroupBuysComponent {

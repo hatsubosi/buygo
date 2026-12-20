@@ -567,12 +567,19 @@ web/src/
 
 ### 系統管理
 
-| 路由                                 | 畫面                       | 主要 RPC                                          |
-| ------------------------------------ | -------------------------- | ------------------------------------------------- |
-| `/admin/users`                       | 使用者                     | `ListUsers`、`UpdateUserRole`、`SetUserSuspended` |
-| `/admin/group-buys`、`/admin/events` | 所有團購、所有活動（表格） | `ListAllGroupBuys`、`ListAllEvents`               |
-| `/admin/templates`                   | 匯率進位模板與規格模板     | 模板的八個 RPC                                    |
-| `/admin/announcements`               | 公告                       | 公告的四個 RPC                                    |
+| 路由                                 | 畫面                   | 主要 RPC                                          |
+| ------------------------------------ | ---------------------- | ------------------------------------------------- |
+| `/admin/users`                       | 使用者                 | `ListUsers`、`UpdateUserRole`、`SetUserSuspended` |
+| `/admin/group-buys`、`/admin/events` | 所有團購、所有活動     | `ListAllGroupBuys`、`ListAllEvents`               |
+| `/admin/templates`                   | 匯率進位模板與規格模板 | 模板的八個 RPC                                    |
+| `/admin/announcements`               | 公告                   | 公告的四個 RPC                                    |
+
+系統管理的規則：
+
+- 五頁最上面都是共用的頁首（標題「系統管理」，`h1`）與分頁列（`ui-tabs`：使用者、所有團購、所有活動、模板、公告），沒有返回連結。
+- 所有團購、所有活動是同一個列表（`admin/all-items`）：上面只有搜尋框（「搜尋團購名稱」「搜尋活動名稱」），沒有狀態篩選。一列就是進那個團購或活動管理的連結，沒有另一顆「進入管理」。
+  不到 768px 一列是名稱、右邊狀態、下面一行「organizer1，3 張訂單，2026/12/18 建立」（活動是「3 筆報名」）；768px 起同樣的資料排成欄（名稱、狀態、創建者、訂單數或報名數、建立日期），上面一列表頭。
+  最下面「顯示 3 筆，共 3 筆。點一列就進入管理。」
 
 ## 用語
 

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -74,8 +74,12 @@ describe('AllEventsComponent', () => {
       }),
     );
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: EventService, useValue: { listAllEvents } }],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: EventService, useValue: { listAllEvents } },
+      ],
     });
+    await TestBed.inject(Router).navigateByUrl('/admin/events');
     const fixture = TestBed.createComponent(AllEventsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -84,10 +88,10 @@ describe('AllEventsComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(listAllEvents).toHaveBeenCalledWith('', 20, 0);
     expect(el.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('所有活動');
-    const rows = el.querySelectorAll('tbody tr');
+    const rows = el.querySelectorAll<HTMLAnchorElement>('[data-testid="item-row"]');
     expect(rows[0].textContent).toContain('草稿');
     expect(rows[1].textContent).toContain('已封存');
-    expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/manage/e/e2');
+    expect(rows[1].getAttribute('href')).toBe('/manage/e/e2');
     expect(el.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe(
       '搜尋活動名稱',
     );

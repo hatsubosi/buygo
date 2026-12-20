@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -86,8 +86,12 @@ describe('AllGroupBuysComponent', () => {
       }),
     );
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: GroupBuyService, useValue: { listAllGroupBuys } }],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: GroupBuyService, useValue: { listAllGroupBuys } },
+      ],
     });
+    await TestBed.inject(Router).navigateByUrl('/admin/group-buys');
     const fixture = TestBed.createComponent(AllGroupBuysComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -97,10 +101,10 @@ describe('AllGroupBuysComponent', () => {
     expect(listAllGroupBuys).toHaveBeenCalledWith('', 20, 0);
     expect(el.querySelector('h1')?.textContent).toBe('系統管理');
     expect(el.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('所有團購');
-    const rows = el.querySelectorAll('tbody tr');
+    const rows = el.querySelectorAll<HTMLAnchorElement>('[data-testid="item-row"]');
     expect(rows[0].textContent).toContain('草稿');
     expect(rows[1].textContent).toContain('已封存');
-    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/manage/g/g1');
+    expect(rows[0].getAttribute('href')).toBe('/manage/g/g1');
     expect(el.querySelector('input[type="search"]')?.getAttribute('placeholder')).toBe(
       '搜尋團購名稱',
     );

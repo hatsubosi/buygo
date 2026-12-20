@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -58,8 +58,13 @@ async function setup({ rows = SERVER_ORDER, listError, phone = false }: Setup = 
     delete: vi.fn((_id: string) => Promise.resolve()),
   };
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: AdminAnnouncementsService, useValue: service }],
+    providers: [
+      provideRouter([{ path: '**', children: [] }]),
+      { provide: AdminAnnouncementsService, useValue: service },
+    ],
   });
+  // The tab of this page is the one the router is on.
+  await TestBed.inject(Router).navigateByUrl('/admin/announcements');
   const fixture = TestBed.createComponent(AdminAnnouncementsComponent);
   await settle(fixture);
   return {

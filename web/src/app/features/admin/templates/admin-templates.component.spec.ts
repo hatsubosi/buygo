@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -105,8 +105,13 @@ async function setup({
     deleteSpecTemplate: vi.fn((_id: string) => Promise.resolve()),
   };
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: GroupBuyService, useValue: service }],
+    providers: [
+      provideRouter([{ path: '**', children: [] }]),
+      { provide: GroupBuyService, useValue: service },
+    ],
   });
+  // The tab of this page is the one the router is on.
+  await TestBed.inject(Router).navigateByUrl('/admin/templates');
   const fixture = TestBed.createComponent(AdminTemplatesComponent);
   await settle(fixture);
   return {
