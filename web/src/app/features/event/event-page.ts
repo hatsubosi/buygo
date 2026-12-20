@@ -16,7 +16,7 @@ import type {
 import type { Me } from '../../core/api/gen/buygo/v1/user_pb';
 import { MAX_ITEM_QUANTITY } from '../../core/groupbuy/cart';
 import { EMPTY_CONTACT, type ContactDraft } from '../../core/groupbuy/order-draft';
-import { formatTwd } from '../../core/groupbuy/money-format';
+import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { formatDeadline, formatTime, isSameDay, zoneSuffix } from '../../shared/utils/local-time';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
@@ -46,7 +46,7 @@ export interface ItemLine {
   id: string;
   name: string;
   price: string;
-  /** 上限 24 · 已報 18 / 不限 · 已報 11 */
+  /** 上限 24，已報 18 / 不限，已報 11 */
   capacity: string;
   tags: Tag[];
   /** Seats arrived on this member's registration: the stepper's floor. */
@@ -90,7 +90,7 @@ export function itemLine(item: EventItem, r: Registration | undefined): ItemLine
     id: item.id,
     name: item.name,
     price: formatTwd(item.price),
-    capacity: `${cap === undefined ? '不限' : `上限 ${cap}`} · 已報 ${item.registeredQuantity}`,
+    capacity: `${cap === undefined ? '不限' : `上限 ${cap}`}，已報 ${item.registeredQuantity}`,
     tags,
     attended,
     held: own,
@@ -162,6 +162,60 @@ export function estimate(
     payable: subtotal - discount,
     estimated: true,
   };
+}
+
+export interface SummaryLine {
+  id: string;
+  /** 入場 ×2; an item of one seat each is only its name. */
+  label: string;
+  /** The line's amount without the currency: 600. */
+  value: string;
+}
+
+/**
+ * The seats chosen, one line an item, for the summary beside the items: the
+ * pinned price of items already held and the current price of new ones, as
+ * estimate() adds them up.
+ */
+export function summaryLines(
+  items: readonly EventItem[],
+  seats: Seats,
+  r: Registration | undefined,
+): SummaryLine[] {
+  return items
+    .filter((i) => (seats.get(i.id) ?? 0) > 0)
+    .map((i) => {
+      const quantity = seats.get(i.id) ?? 0;
+      const pinned = r?.items.find((h) => h.eventItemId === i.id)?.unitPrice;
+      return {
+        id: i.id,
+        label: i.allowMultiple ? `${i.name} ×${quantity}` : i.name,
+        value: groupDigits(((pinned ?? i.price) * BigInt(quantity)).toString()),
+      };
+    });
+}
+
+/** The line over the amount in the phone's bottom bar: 2 個項目，已折 NT$50，估計. */
+export function barLine(e: Estimate): string {
+  if (e.distinct === 0) return '還沒選項目';
+  const parts = [`${e.distinct} 個項目`];
+  if (e.discount > 0n) parts.push(`已折 ${formatTwd(e.discount)}`);
+  if (e.estimated) parts.push('估計');
+  return parts.join('，');
+}
+
+/** Beside the items' heading, the rules as a member reads them: 選 2 個項目折 NT$50，3 個折 NT$120. */
+export function discountRules(rules: readonly EventDiscount[]): string {
+  const sorted = rules
+    .filter((d) => d.discountAmount > 0n)
+    .sort((a, b) => a.minDistinctItems - b.minDistinctItems);
+  return sorted
+    .map((d, i) =>
+      i === 0
+        ? `選 ${d.minDistinctItems} 個項目折 ${formatTwd(d.discountAmount)}`
+        : `${d.minDistinctItems} 個折 ${formatTwd(d.discountAmount)}`,
+    )
+    .join('，');
 }
 
 /** Whether two seat choices hold the same seats (zeros ignored). */
@@ -239,19 +293,57 @@ export function eventTime(ev: Event, now: Date): string {
   return `${formatDeadline(start, now, zone, false)}${endText}${zoneSuffix(end ?? start, zone)}`;
 }
 
-/** 小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59 */
-export function eventMeta(ev: Event, now: Date): string {
+export interface EventFact {
+  label: string;
+  value: string;
+}
+
+/** The cells under the time and the place: 報名截止 12/18（五）23:59, 收款 現金或轉帳, 主辦 小安. */
+export function eventFacts(ev: Event, now: Date): EventFact[] {
   const s = ev.settings;
-  const parts: string[] = [];
-  if (ev.creator?.displayName) parts.push(`${ev.creator.displayName} 主辦`);
+  const facts: EventFact[] = [];
+  if (s?.registrationDeadline) {
+    facts.push({
+      label: '報名截止',
+      value: formatDeadline(timestampDate(s.registrationDeadline), now),
+    });
+  }
   const methods = [s?.payment?.cashEnabled && '現金', s?.payment?.transferEnabled && '轉帳'].filter(
     Boolean,
   );
-  if (methods.length) parts.push(methods.join('或'));
-  if (s?.registrationDeadline) {
-    parts.push(`報名截止 ${formatDeadline(timestampDate(s.registrationDeadline), now)}`);
+  if (methods.length) facts.push({ label: '收款', value: methods.join('或') });
+  if (ev.creator?.displayName) facts.push({ label: '主辦', value: ev.creator.displayName });
+  return facts;
+}
+
+export interface EventState extends Tag {
+  /** 還有 9 天截止報名, 不限時間, 還沒開放報名; empty once closed. */
+  words: string;
+}
+
+/**
+ * The line under the event's name: a tag (開放中, 最後 24 小時, 已截止, 草稿,
+ * 已封存) and how long registering stays open, the way the group-buy page
+ * says it. A draft and an archived event are not a result, so their tag is
+ * the plain grey one, not the stamp.
+ */
+export function eventState(ev: Event, now: Date): EventState {
+  if (!isOpen(ev, now)) {
+    if (ev.effectiveStatus === LifecycleStatus.DRAFT) {
+      return { label: '草稿', tone: 'neutral', words: '還沒開放報名' };
+    }
+    return ev.effectiveStatus === LifecycleStatus.ARCHIVED
+      ? { label: '已封存', tone: 'neutral', words: '' }
+      : { label: '已截止', tone: 'closed', words: '' };
   }
-  return parts.join(' · ');
+  const deadline = ev.settings?.registrationDeadline;
+  if (!deadline) return { label: '開放中', tone: 'selected', words: '不限時間' };
+  const left = timeLeft(timestampDate(deadline), now);
+  return {
+    label: left.closing ? '最後 24 小時' : '開放中',
+    tone: left.closing ? 'warn' : 'selected',
+    words: `${left.text}截止報名`,
+  };
 }
 
 export interface RegisteredCard {

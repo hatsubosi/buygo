@@ -46,6 +46,7 @@ import {
   routeStops,
   storeToFill,
 } from './my-order';
+import { MyPaymentsComponent } from './my-payments';
 import { OrderStepComponent } from './order-step';
 import { acceptedMethods } from './payment-form';
 import { paymentProgress } from './payment-progress';
@@ -69,6 +70,7 @@ import { PageArrival } from '../../core/layout/page-arrival';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    MyPaymentsComponent,
     OrderStepComponent,
     OrganizerContactsComponent,
     PickupChoiceComponent,

@@ -20,9 +20,12 @@ import { MAX_ITEM_QUANTITY } from '../../core/groupbuy/cart';
 import { overrideDeviceTimeZone } from '../../shared/utils/local-time';
 import {
   discountFor,
+  barLine,
   discountHint,
+  discountRules,
   estimate,
-  eventMeta,
+  eventFacts,
+  eventState,
   eventTime,
   isOpen,
   itemLine,
@@ -32,6 +35,7 @@ import {
   sameSeats,
   savedSeats,
   startContact,
+  summaryLines,
   statusTag,
 } from './event-page';
 
@@ -116,7 +120,7 @@ describe('event page', () => {
   it('shows each item with its cap, seats taken, minimum and full', () => {
     expect(itemLine(entry, undefined)).toMatchObject({
       price: 'NT$300',
-      capacity: '上限 24 · 已報 18',
+      capacity: '上限 24，已報 18',
       tags: [],
       min: 0,
       max: 6,
@@ -125,7 +129,7 @@ describe('event page', () => {
     });
     // No cap: still at most 100,000 seats on one registration.
     expect(itemLine(lunch, undefined)).toMatchObject({
-      capacity: '不限 · 已報 11',
+      capacity: '不限，已報 11',
       max: MAX_ITEM_QUANTITY,
     });
     expect(itemLine(dice, undefined)).toMatchObject({
@@ -262,7 +266,91 @@ describe('event page', () => {
     const twoDays = event();
     must(twoDays.settings).endTime = at('2026-12-21T10:00:00Z');
     expect(eventTime(twoDays, now)).toBe('12/20（日）13:00–12/21（一）18:00');
-    expect(eventMeta(event(), now)).toBe('小安 主辦 · 現金或轉帳 · 報名截止 12/18（五）23:59');
+    expect(eventFacts(event(), now)).toEqual([
+      { label: '報名截止', value: '12/18（五）23:59' },
+      { label: '收款', value: '現金或轉帳' },
+      { label: '主辦', value: '小安' },
+    ]);
+    const bare = event();
+    must(bare.settings).registrationDeadline = undefined;
+    must(bare.settings).payment = undefined;
+    bare.creator = undefined;
+    expect(eventFacts(bare, now)).toEqual([]);
+  });
+
+  it('writes the state line under the name: a tag and how long registering stays open', () => {
+    expect(eventState(event(), now)).toEqual({
+      label: '開放中',
+      tone: 'selected',
+      words: '還有 31 天截止報名',
+    });
+    expect(eventState(event(), new Date('2026-12-18T10:00:00Z'))).toEqual({
+      label: '最後 24 小時',
+      tone: 'warn',
+      words: '剩 5 小時 59 分截止報名',
+    });
+    const noDeadline = event();
+    must(noDeadline.settings).registrationDeadline = undefined;
+    expect(eventState(noDeadline, now)).toEqual({
+      label: '開放中',
+      tone: 'selected',
+      words: '不限時間',
+    });
+    // Past the deadline while still set to open: closed all the same.
+    expect(eventState(event(), new Date('2026-12-19T00:00:00Z'))).toEqual({
+      label: '已截止',
+      tone: 'closed',
+      words: '',
+    });
+    expect(eventState(event(LifecycleStatus.DRAFT), now)).toEqual({
+      label: '草稿',
+      tone: 'neutral',
+      words: '還沒開放報名',
+    });
+    expect(eventState(event(LifecycleStatus.ARCHIVED), now)).toEqual({
+      label: '已封存',
+      tone: 'neutral',
+      words: '',
+    });
+  });
+
+  it('lists the seats chosen for the summary, and says them in one line for the bar', () => {
+    const items = [entry, lunch, dice];
+    const seats = new Map([
+      ['entry', 2],
+      ['dice', 1],
+      ['lunch', 0],
+    ]);
+    // 入場 takes several seats and says how many; 紀念骰子 is one seat each.
+    expect(summaryLines(items, seats, undefined)).toEqual([
+      { id: 'entry', label: '入場 ×2', value: '600' },
+      { id: 'dice', label: '紀念骰子', value: '80' },
+    ]);
+    // A seat already held keeps the price it was registered at (RG-07).
+    expect(summaryLines(items, new Map([['entry', 2]]), registration)).toEqual([
+      { id: 'entry', label: '入場 ×2', value: '560' },
+    ]);
+    const two = estimate(items, rules, seats, undefined);
+    expect(barLine(two)).toBe('2 個項目，已折 NT$50，估計');
+    expect(barLine(estimate(items, [], seats, undefined))).toBe('2 個項目，估計');
+    expect(barLine(estimate(items, rules, new Map(), undefined))).toBe('還沒選項目');
+    const saved = estimate(
+      items,
+      rules,
+      new Map([
+        ['entry', 1],
+        ['lunch', 1],
+      ]),
+      registration,
+    );
+    expect(barLine(saved)).toBe('2 個項目，已折 NT$50');
+  });
+
+  it('says the discount rules beside the heading of the items', () => {
+    expect(discountRules(rules)).toBe('選 2 個項目折 NT$50，3 個折 NT$120');
+    expect(discountRules([rules[1], rules[0]])).toBe('選 2 個項目折 NT$50，3 個折 NT$120');
+    expect(discountRules([rules[0]])).toBe('選 2 個項目折 NT$50');
+    expect(discountRules([])).toBe('');
   });
 
   it('writes the event time in the zone of the event, with one suffix at the end', () => {
@@ -303,7 +391,10 @@ describe('event page', () => {
     must(ev.settings).timeZone = 'Asia/Taipei';
     expect(eventTime(ev, now)).toBe('12/20（日）13:00–18:00（GMT+8）');
     // Deadline 23:59 Taipei is 00:59 in Tokyo: the device's zone, not the default's.
-    expect(eventMeta(ev, now)).toBe('小安 主辦 · 現金或轉帳 · 報名截止 12/19（六）00:59（GMT+9）');
+    expect(eventFacts(ev, now)[0]).toEqual({
+      label: '報名截止',
+      value: '12/19（六）00:59（GMT+9）',
+    });
   });
 
   it('an event without a zone is shown in the default zone', () => {

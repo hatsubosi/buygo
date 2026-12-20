@@ -22,17 +22,22 @@ import { RegistrationItemInputSchema } from '../../core/api/gen/buygo/v1/event_p
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/event/event.service';
 import { registrationErrorMessage } from '../../core/event/registration-error';
-import { formatTwd } from '../../core/groupbuy/money-format';
+import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { orderErrorDetail } from '../../core/groupbuy/order-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiChoice } from '../../shared/ui/choice/choice';
+import { UiColumns } from '../../shared/ui/columns/columns';
+import { UiContactFields } from '../../shared/ui/contact-fields/contact-fields';
 import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
-import { UiField, UiInput } from '../../shared/ui/field/field';
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiFact, UiFacts } from '../../shared/ui/facts/facts';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
+import { UiPair, UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import {
@@ -41,14 +46,19 @@ import {
   platformLabel,
   type ContactField,
 } from '../groupbuy/checkout';
-import { paymentRows } from '../groupbuy/my-order';
+import { paymentRows, summaryBalance } from '../groupbuy/my-order';
+import { MyPaymentsComponent } from '../groupbuy/my-payments';
 import { isPublic, OrganizerContactsComponent } from '../groupbuy/organizer-contacts';
 import { acceptedMethods } from '../groupbuy/payment-form';
+import { paymentProgress } from '../groupbuy/payment-progress';
 import { CLOCK_TICK_MS } from '../groupbuy/shop-page.component';
 import {
+  barLine,
   discountHint,
+  discountRules,
   estimate,
-  eventMeta,
+  eventFacts,
+  eventState,
   eventTime,
   isOpen,
   itemLine,
@@ -58,7 +68,7 @@ import {
   sameSeats,
   savedSeats,
   startContact,
-  statusTag,
+  summaryLines,
 } from './event-page';
 import { CheckinQrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
 import { ItemsPickerComponent } from './items-picker';
@@ -72,10 +82,12 @@ export type EventPageMode = 'new' | 'edit' | 'locked' | 'closed';
 const CONTACT_ORDER: ContactField[] = ['platform', 'handle', 'note'];
 
 /**
- * /e/:id: the event, its items with
- * price and seats left, the seats chosen (a stepper, or a checkbox for an item
- * with one seat each), the multi-item discount, the contact and the notice on
- * one page. Someone registered sees what they registered for; 修改報名 turns
+ * /e/:id: the event as one sheet. The time and the place stand large under
+ * its name, then its items with price and seats left. While registering, the
+ * seats chosen (a stepper, or a checkbox for an item with one seat each), the
+ * contact and the notice are at the left and the summary with the button at
+ * the right (a bar at the bottom on a phone). Someone registered sees what
+ * they registered for, the amounts and the payment records; 修改報名 turns
  * the page into the form, and 取消報名 shows as the registration allows.
  */
 @Component({
@@ -84,17 +96,26 @@ const CONTACT_ORDER: ContactField[] = ['platform', 'handle', 'note'];
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    ItemsPickerComponent,
+    MyPaymentsComponent,
+    OrganizerContactsComponent,
+    UiAlert,
     UiBottomBar,
     UiButton,
     UiChoice,
-    UiField,
-    UiIcon,
-    UiInput,
-    UiSkeleton,
+    UiColumns,
+    UiContactFields,
+    UiFact,
+    UiFacts,
     UiLoadError,
     UiNotFound,
-    ItemsPickerComponent,
-    OrganizerContactsComponent,
+    UiPage,
+    UiPageHeader,
+    UiPair,
+    UiSheet,
+    UiSkeleton,
+    UiSummary,
+    UiSummaryLine,
     UiTag,
   ],
   templateUrl: './event-page.component.html',
@@ -120,6 +141,8 @@ export class EventPageComponent {
   protected readonly sending = signal(false);
   protected readonly failure = signal('');
   protected readonly platforms = CONTACT_PLATFORMS;
+  /** The link in the organizer's cell brought the page to the contacts: they flash once. */
+  protected readonly contactsArrived = signal(false);
 
   protected readonly ev = this.store.event;
   protected readonly reg = this.store.registration;
@@ -171,9 +194,9 @@ export class EventPageComponent {
       this.signedIn() &&
       (this.mode() === 'new' || this.contactOpen() || !this.contactLine()),
   );
-  protected readonly tag = computed(() => {
+  protected readonly state = computed(() => {
     const ev = this.ev();
-    return ev ? statusTag(ev, this.now()) : null;
+    return ev ? eventState(ev, this.now()) : null;
   });
   protected readonly time = computed(() => {
     const ev = this.ev();
@@ -185,10 +208,16 @@ export class EventPageComponent {
     const r = this.reg();
     return ev && r && !this.revising() ? lockedNote(ev, r, this.now()) : '';
   });
-  protected readonly meta = computed(() => {
+  protected readonly facts = computed(() => {
     const ev = this.ev();
-    return ev ? eventMeta(ev, this.now()) : '';
+    return ev ? eventFacts(ev, this.now()) : [];
   });
+  /** Beside the items' heading: the discount rules while choosing, else how many are held. */
+  protected readonly itemsNote = computed(() =>
+    this.editing() || this.mode() === 'closed'
+      ? discountRules(this.store.discounts())
+      : `${this.count()} 個項目`,
+  );
   protected readonly lines = computed(() => {
     const r = this.reg();
     const all = this.store.items().map((i) => itemLine(i, r));
@@ -211,6 +240,25 @@ export class EventPageComponent {
   protected readonly canPay = computed(() => {
     const ev = this.ev();
     return !!ev && acceptedMethods(ev).length > 0;
+  });
+  /** Something is still to pay that has not been reported: the member's turn. */
+  protected readonly due = computed(() => {
+    const r = this.reg();
+    return !!r && paymentProgress(r.summary, r.payments).left > 0n;
+  });
+  protected readonly balance = computed(() => {
+    const r = this.reg();
+    return r ? summaryBalance(r.summary) : null;
+  });
+  /** The registration's amounts as the server sent them, without the currency. */
+  protected readonly regAmounts = computed(() => {
+    const r = this.reg();
+    if (!r) return [];
+    const rows = [{ label: '小計', value: groupDigits(r.subtotal.toString()) }];
+    if (r.discount > 0n) {
+      rows.push({ label: '多項目優惠', value: `-${groupDigits(r.discount.toString())}` });
+    }
+    return rows;
   });
   protected readonly payments = computed(() => paymentRows(this.reg()?.payments ?? [], this.now()));
   protected readonly askNotice = computed(() => {
@@ -249,12 +297,19 @@ export class EventPageComponent {
     this.ev()?.effectiveStatus === LifecycleStatus.DRAFT ? '這個活動還沒開放報名' : '報名已截止',
   );
   protected readonly payable = computed(() => formatTwd(this.estimate().payable));
-  protected readonly amounts = computed(() => {
-    const e = this.estimate();
-    const parts = [`小計 ${formatTwd(e.subtotal)}`];
-    if (e.discount > 0n) parts.push(`優惠 −${formatTwd(e.discount)}`);
-    return parts.join(' · ');
-  });
+  /** The seats chosen, a line an item, in the summary beside the items. */
+  protected readonly summary = computed(() =>
+    summaryLines(this.store.items(), this.seats(), this.reg()),
+  );
+  protected readonly summaryHeading = computed(() =>
+    this.count() > 0 ? `你選了 ${this.count()} 個項目` : '還沒選項目',
+  );
+  protected readonly discountValue = computed(
+    () => `-${groupDigits(this.estimate().discount.toString())}`,
+  );
+  protected readonly discounted = computed(() => this.estimate().discount > 0n);
+  protected readonly barLine = computed(() => barLine(this.estimate()));
+  protected readonly errorOf = (field: ContactField): string => this.error(field);
 
   constructor() {
     pageSubject(() => this.store.event()?.settings?.title, { alone: true });
@@ -301,6 +356,16 @@ export class EventPageComponent {
   protected stopRevising(): void {
     this.restart();
     this.arrival.arrive();
+  }
+
+  /** 聯絡方式 N 個 in the organizer's cell: down to the contacts, which take the focus. */
+  protected showContacts(): void {
+    const contacts = this.host.nativeElement.querySelector<HTMLElement>('app-organizer-contacts');
+    const still =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    contacts?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    contacts?.focus({ preventScroll: true });
+    this.contactsArrived.set(true);
   }
 
   protected openContact(): void {

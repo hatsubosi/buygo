@@ -26,8 +26,8 @@ test('flow 4: registering while one item is full', async ({ page, baseURL }) => 
 
   // The full item is blocked and says why; nothing else is.
   await expect(dice.getByText('已額滿')).toBeVisible();
-  await expect(dice.getByText('上限 2 · 已報 2')).toBeVisible();
-  await expect(dice.getByRole('checkbox', { name: '報名 紀念骰子' })).toBeDisabled();
+  await expect(dice.getByText('上限 2，已報 2')).toBeVisible();
+  await expect(dice.getByRole('checkbox')).toHaveCount(0);
   await expect(entry.getByText('已額滿')).toHaveCount(0);
   await expect(lunch.getByRole('checkbox', { name: '報名 午餐便當' })).toBeEnabled();
   expect(await seriousViolations(page)).toEqual([]);
@@ -57,7 +57,7 @@ test('flow 4: registering while one item is full', async ({ page, baseURL }) => 
   await entry.getByRole('button', { name: '增加 入場' }).click();
   await lunch.getByRole('checkbox', { name: '報名 午餐便當' }).check();
   await expect(page.getByTestId('discount-hint')).toBeVisible();
-  await expect(page.getByTestId('payable')).toHaveText('NT$400');
+  await expect(page.getByRole('region', { name: '報名摘要' })).toContainText('NT$400');
   await page.getByLabel('聯絡方式').selectOption({ label: 'LINE' });
   await page.getByRole('textbox', { name: 'ID', exact: true }).fill('user4_line');
   await page.getByRole('button', { name: '報名', exact: true }).click();
@@ -65,7 +65,8 @@ test('flow 4: registering while one item is full', async ({ page, baseURL }) => 
   // The registration shows what was chosen; changing it still cannot take the full item.
   await expect(dice).toHaveCount(0);
   await page.getByRole('button', { name: '修改報名' }).click();
-  await expect(dice.getByRole('checkbox', { name: '報名 紀念骰子' })).toBeDisabled();
+  await expect(dice.getByText('已額滿')).toBeVisible();
+  await expect(dice.getByRole('checkbox')).toHaveCount(0);
   expect(await seriousViolations(page)).toEqual([]);
 
   // The organizer sees four registrations, one of them with 入場 marked arrived.

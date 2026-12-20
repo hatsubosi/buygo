@@ -44,8 +44,7 @@
   text-decoration: underline;
 }
 
-.goods,
-.payments {
+.goods {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -113,41 +112,6 @@
 .later {
   margin: 0;
   padding: 4px 14px 12px;
-}
-
-.pay {
-  display: grid;
-  gap: 4px;
-  padding: 12px 14px;
-}
-
-.pay + .pay {
-  border-top: 1px solid var(--line);
-}
-
-.pay__line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.pay__line strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.pay__actions {
-  display: flex;
-  gap: 4px;
-  margin-left: -6px;
-}
-
-.reject {
-  margin: 0;
-  color: var(--danger);
-  font-size: 14px;
-  overflow-wrap: anywhere;
 }
 
 .howto {

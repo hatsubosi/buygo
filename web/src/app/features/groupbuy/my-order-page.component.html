@@ -186,45 +186,11 @@
         }
 
         <ui-sheet heading="付款紀錄">
-          @if (payments().length === 0) {
-            <p class="muted none">還沒有付款紀錄。</p>
-          }
-          <ul class="payments">
-            @for (p of payments(); track p.id) {
-              <li class="pay" data-testid="payment">
-                <span class="pay__line">
-                  <strong>{{ p.title }}</strong>
-                  <span>{{ p.amount }}</span>
-                </span>
-                <span class="pay__line">
-                  <span class="muted small">{{ p.when }}</span>
-                  <ui-tag [tone]="p.tag.tone">{{ p.tag.label }}</ui-tag>
-                </span>
-                @if (p.rejectReason) {
-                  <p class="reject">退回原因：{{ p.rejectReason }}</p>
-                }
-                @if (p.editable) {
-                  <span class="pay__actions">
-                    <a
-                      uiButton="text"
-                      [routerLink]="['/g', id(), 'order', 'pay']"
-                      [queryParams]="{ edit: p.id }"
-                      [attr.aria-label]="'修改 ' + p.title + ' ' + p.amount"
-                      >修改</a
-                    >
-                    <button
-                      uiButton="text-danger"
-                      type="button"
-                      [attr.aria-label]="'刪除 ' + p.title + ' ' + p.amount"
-                      (click)="deletePayment(p.id)"
-                    >
-                      刪除
-                    </button>
-                  </span>
-                }
-              </li>
-            }
-          </ul>
+          <app-my-payments
+            [rows]="payments()"
+            [payLink]="['/g', id(), 'order', 'pay']"
+            (remove)="deletePayment($event)"
+          />
           @if (transferNote()) {
             <div class="howto">
               <span class="muted small">主辦人的轉帳說明</span>

@@ -15,15 +15,16 @@ import { combineLatest } from 'rxjs';
 import { PaymentMethod, PaymentRecordStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { EventService } from '../../core/event/event.service';
 import { registrationErrorMessage } from '../../core/event/registration-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiField, UiInput } from '../../shared/ui/field/field';
 import { UiSegmented, type UiSegment } from '../../shared/ui/segmented/segmented';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
-import { UiTag } from '../../shared/ui/tag/tag';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { otherZoneHint, toInput } from '../../shared/utils/local-time';
-import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
+import { PAYMENT_METHOD_LABELS } from '../groupbuy/my-order';
 import { OrderStepComponent } from '../groupbuy/order-step';
 import {
   acceptedMethods,
@@ -35,7 +36,6 @@ import {
   type PaymentField,
 } from '../groupbuy/payment-form';
 import { payFormLine, paymentProgress } from '../groupbuy/payment-progress';
-import { statusTag } from './event-page';
 import { EventPageStore } from './event.store';
 import { pageSubject } from '../../core/layout/page-title';
 
@@ -51,8 +51,8 @@ const FIELD_ORDER: PaymentField[] = ['method', 'accountLast5', 'amount', 'paidAt
 /**
  * /e/:id/pay: reports a
  * payment on the member's registration, or with `?edit=<paymentId>` changes a
- * pending one (PY-04). Same form and checks as the group buy's; the server
- * checks everything again (PY-05, RG-11).
+ * pending one (PY-04). The same form, look and checks as the group buy's pay
+ * page; the server checks everything again (PY-05, RG-11).
  */
 @Component({
   selector: 'app-event-pay-page',
@@ -69,10 +69,11 @@ const FIELD_ORDER: PaymentField[] = ['method', 'accountLast5', 'amount', 'paidAt
     UiEmpty,
     UiLoadError,
     UiNotFound,
-    UiTag,
+    UiAlert,
+    UiSheet,
   ],
   templateUrl: './event-pay-page.component.html',
-  styleUrl: './event-pay-page.component.css',
+  styleUrl: '../groupbuy/pay-page.component.css',
 })
 export class EventPayPageComponent {
   private readonly route = inject(ActivatedRoute);
@@ -110,14 +111,6 @@ export class EventPayPageComponent {
   private readonly touched = signal<ReadonlySet<PaymentField>>(new Set());
   private readonly submitted = signal(false);
 
-  /** The event's status and the registration's payment status. */
-  protected readonly tags = computed<Tag[]>(() => {
-    const ev = this.ev();
-    const reg = this.reg();
-    if (!ev || !reg) return [];
-    const paid = PAYMENT_STATUS[reg.summary?.status ?? 0];
-    return paid ? [statusTag(ev, new Date()), paid] : [statusTag(ev, new Date())];
-  });
   protected readonly accepted = computed(() => {
     const ev = this.ev();
     return ev ? acceptedMethods(ev) : [];
@@ -137,6 +130,9 @@ export class EventPayPageComponent {
   /** Everything owed is reported already: a new report is for another payment. */
   protected readonly waiting = computed(
     () => !this.editId() && paymentProgress(this.reg()?.summary).waiting,
+  );
+  protected readonly heading = computed(() =>
+    this.editId() ? '修改付款紀錄' : this.waiting() ? '再回報一筆' : '回報付款',
   );
   /** 「日本時間（Asia/Tokyo）」 when the device is not in the default zone. */
   protected readonly zoneHint = otherZoneHint;

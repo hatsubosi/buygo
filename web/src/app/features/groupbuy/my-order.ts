@@ -4,6 +4,7 @@ import {
   PaymentRecordStatus,
   PaymentStatus,
   type Payment,
+  type PaymentSummary,
 } from '../../core/api/gen/buygo/v1/common_pb';
 import {
   OrderItemStatus,
@@ -214,7 +215,11 @@ export interface Balance {
 }
 
 export function balance(order: Order): Balance {
-  const s = order.summary;
+  return summaryBalance(order.summary);
+}
+
+/** balance() of a payment summary alone: a registration has one too. */
+export function summaryBalance(s: PaymentSummary | undefined): Balance {
   const diff = s?.difference ?? 0n;
   const difference =
     diff > 0n

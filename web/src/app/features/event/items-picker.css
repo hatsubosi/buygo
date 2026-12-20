@@ -2,101 +2,114 @@
   display: block;
 }
 
-.items {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A row of the list (.ui-rows draws the lines between, .is-lit the chosen one). */
 .item {
   position: relative;
   isolation: isolate;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 10px 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.item--on {
-  border-color: var(--accent);
-  background: var(--selected);
+  gap: 2px 12px;
+  min-height: 76px;
+  padding: 14px;
 }
 
 .item--pick,
-.item--pick .item__check {
+.item--pick .check {
   cursor: pointer;
 }
 
-.item--pick:hover {
-  border-color: var(--accent);
+.item:has(.check input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
-/* A full item is dimmed by its name's colour, not by opacity: fading the whole
-   row (tags included) takes the text below the contrast minimum. */
-.item--off .strong {
-  color: var(--text-muted);
-}
-
-.item__text {
+.text {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.item__tags {
+.name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.price {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.quiet {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.item.quiet {
+  font-size: inherit;
+}
+
+/* A full item is dimmed by its words' colour, not by opacity: fading the whole
+   row (tags included) takes the text below the contrast minimum. */
+.item--off .name,
+.item--off .price {
+  color: var(--text-muted);
+}
+
+.tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 2px;
 }
 
-.item__check,
-.item__count {
+.end {
   flex: none;
 }
 
-/* The box ends where a stepper ends; clicks land anywhere on the card. */
-.item__check {
+/* The box is as large as everywhere else; clicks land anywhere on the row. */
+.check {
   display: flex;
   align-items: center;
-  margin: 0;
+  margin: 0 10px 0 0;
 }
 
-.item__check::after {
+.check::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-.item__check input {
+.check input {
   position: relative;
   z-index: 1;
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--accent);
 }
 
-.item__count {
+.check input:focus-visible {
+  outline: none;
+}
+
+.count {
   padding: 0 8px;
   color: var(--accent);
-  font-weight: 700;
-}
-.muted {
-  color: var(--text-muted);
-}
-
-.small {
-  font-size: 13px;
-}
-
-.strong {
   font-weight: 700;
 }

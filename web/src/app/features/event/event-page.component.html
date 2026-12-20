@@ -1,5 +1,32 @@
-<div class="page" [class.page--bar]="ready() && editing()">
-  <a class="back" routerLink="/"><ui-icon name="chevron-left" />首頁</a>
+<ui-page>
+  <ui-page-header
+    backLabel="首頁"
+    backLink="/"
+    [heading]="ready() ? ev()?.settings?.title : ''"
+    big
+  >
+    @if (ready()) {
+      @if (state(); as s) {
+        <ui-tag [tone]="s.tone">{{ s.label }}</ui-tag>
+        @if (s.words) {
+          <span data-testid="state-words">{{ s.words }}</span>
+        }
+      }
+      @if (!revising() && card()?.status?.label; as paid) {
+        <ui-tag [tone]="card()?.status?.tone ?? 'neutral'">{{ paid }}</ui-tag>
+      }
+    }
+    @if (ready() && ev(); as e) {
+      <ng-container ngProjectAs="[uiPageActions]">
+        @if (!revising() && reg()?.checkinCode) {
+          <button uiButton="secondary" type="button" (click)="showQr()">報到 QR</button>
+        }
+        @if (e.canManage) {
+          <a uiButton="secondary" [routerLink]="['/manage/e', e.id, 'settings']">管理</a>
+        }
+      </ng-container>
+    }
+  </ui-page-header>
 
   @if (store.notFound()) {
     <ui-not-found message="找不到這個活動" />
@@ -8,256 +35,274 @@
   } @else if (!ready()) {
     <ui-skeleton [rows]="4" />
   } @else if (ev(); as e) {
-    @if (!revising() && card(); as c) {
-      <section class="mine" data-testid="registered">
-        <div class="mine__head">
-          <span class="mine__text">
-            <strong>你已報名</strong>
-            <span class="muted small">{{ c.amounts }}</span>
-            @if (c.note) {
-              <span class="small" data-testid="pay-note">{{ c.note }}</span>
-            }
-          </span>
-          <ui-tag [tone]="c.status.tone">{{ c.status.label }}</ui-tag>
-        </div>
-        @if (canPay() || reg()?.checkinCode) {
-          <div class="mine__actions">
-            @if (canPay()) {
-              <a uiButton="secondary" [routerLink]="['/e', e.id, 'pay']">{{
-                c.waiting ? '再回報一筆' : '回報付款'
-              }}</a>
-            }
-            @if (reg()?.checkinCode) {
-              <button uiButton="secondary" type="button" (click)="showQr()">報到 QR</button>
-            }
+    @if (time() || place()) {
+      <dl class="when">
+        @if (time()) {
+          <div>
+            <dt>時間</dt>
+            <dd>{{ time() }}</dd>
           </div>
         }
-      </section>
-    }
-
-    <section class="intro">
-      <div class="intro__text">
-        <h1>{{ e.settings?.title }}</h1>
-        @if (time()) {
-          <span class="muted small">{{ time() }}</span>
-        }
         @if (place()) {
-          <span class="muted small place">{{ place() }}</span>
+          <div>
+            <dt>地點</dt>
+            <dd class="pre">{{ place() }}</dd>
+          </div>
         }
-        @if (meta()) {
-          <span class="muted small">{{ meta() }}</span>
+      </dl>
+    }
+    @if (facts().length > 0) {
+      <ui-facts [columns]="3" [class.joined]="time() || place()" data-testid="facts">
+        @for (fact of facts(); track fact.label) {
+          <ui-fact [label]="fact.label">
+            {{ fact.value }}
+            @if (fact.label === '主辦' && contacts(); as c) {
+              <button type="button" class="contact ui-hit" (click)="showContacts()">
+                聯絡方式 {{ c.contacts.length }} 個
+              </button>
+            }
+          </ui-fact>
         }
-        @if (tag(); as t) {
-          <span
-            ><ui-tag [tone]="t.tone">{{ t.label }}</ui-tag></span
-          >
-        }
-      </div>
-      @if (e.canManage) {
-        <a uiButton="secondary" [routerLink]="['/manage/e', e.id, 'settings']">管理</a>
-      }
-    </section>
+      </ui-facts>
+    }
     @if (e.settings?.description) {
       <p class="description">{{ e.settings?.description }}</p>
     }
 
-    @if (revising()) {
-      <h2 class="h2 revise" data-page-heading>修改報名</h2>
-    }
-    <app-items-picker
-      [lines]="lines()"
-      [seats]="seats()"
-      [editing]="editing() && signedIn()"
-      (seatsChange)="setSeats($event.id, $event.quantity)"
-    />
-    @if (hint()) {
-      <p class="hint" data-testid="discount-hint">{{ hint() }}</p>
-    }
-
-    @if (!revising() && payments().length > 0) {
-      <section class="card">
-        <h2 class="h2">付款紀錄</h2>
-        <ul class="payments">
-          @for (p of payments(); track p.id) {
-            <li class="payment" data-testid="payment">
-              <div class="payment__main">
-                <span class="payment__text">
-                  <span>{{ p.title }}</span>
-                  <span class="muted small">{{ p.when }}</span>
-                </span>
-                <span class="payment__right">
-                  <strong>{{ p.amount }}</strong>
-                  <ui-tag [tone]="p.tag.tone">{{ p.tag.label }}</ui-tag>
-                </span>
-              </div>
-              @if (p.rejectReason) {
-                <p class="reject">退回原因：{{ p.rejectReason }}</p>
-              }
-              @if (p.editable) {
-                <span class="payment__actions">
-                  <a
-                    uiButton="text"
-                    [routerLink]="['/e', e.id, 'pay']"
-                    [queryParams]="{ edit: p.id }"
-                    [attr.aria-label]="'修改 ' + p.title + ' ' + p.amount"
-                    >修改</a
-                  >
-                  <button
-                    uiButton="text"
-                    type="button"
-                    [attr.aria-label]="'刪除 ' + p.title + ' ' + p.amount"
-                    (click)="deletePayment(p.id)"
-                  >
-                    刪除
-                  </button>
-                </span>
-              }
-            </li>
-          }
-        </ul>
-      </section>
-    }
-
-    @if (contactForm()) {
-      <form class="card" [formGroup]="form" novalidate (ngSubmit)="save()">
-        <h2 class="h2">主辦人怎麼聯絡你</h2>
-        <div class="row">
-          <ui-field label="聯絡方式" [error]="error('platform')">
-            <select
-              uiInput
-              formControlName="platform"
-              data-field="platform"
-              (blur)="leave('platform')"
-            >
-              <option [ngValue]="0">請選擇</option>
-              @for (p of platforms; track p.value) {
-                <option [ngValue]="p.value">{{ p.label }}</option>
-              }
-            </select>
-          </ui-field>
-          <ui-field label="ID" [error]="error('handle')">
-            <input
-              uiInput
-              type="text"
-              formControlName="handle"
-              data-field="handle"
-              autocomplete="off"
-              (blur)="leave('handle')"
-            />
-          </ui-field>
-        </div>
-        <ui-field label="備註" optional [error]="error('note')">
-          <textarea
-            uiInput
-            rows="2"
-            formControlName="note"
-            data-field="note"
-            (blur)="leave('note')"
-          ></textarea>
-        </ui-field>
-      </form>
-    } @else if (reg() && contactLine()) {
-      <section class="card">
-        <dl class="facts">
-          <div>
-            <dt>聯絡方式</dt>
-            <dd>{{ contactLine() }}</dd>
-            @if (revising()) {
-              <dd class="facts__act">
-                <button
-                  uiButton="text"
-                  type="button"
-                  aria-label="修改聯絡方式"
-                  (click)="openContact()"
-                >
-                  修改
-                </button>
-              </dd>
-            }
-          </div>
-          @if (reg()?.contact?.note) {
-            <div>
-              <dt>備註</dt>
-              <dd class="pre">{{ reg()?.contact?.note }}</dd>
-            </div>
-          }
-        </dl>
-      </section>
-    }
-
-    @if (noticeText() && (askNotice() || reg())) {
-      <section class="card">
-        <h2 class="h2">注意事項</h2>
-        <p class="pre notice">{{ noticeText() }}</p>
-        @if (askNotice()) {
-          <ui-choice>
-            <input type="checkbox" [checked]="agreed()" (change)="toggleAgreed($event)" />
-            我已閱讀並同意
-          </ui-choice>
-        } @else if (reg()?.noticeAgreedAt) {
-          <span class="muted small">你已同意注意事項</span>
+    @if (!revising() && card(); as c) {
+      <ui-alert class="mine" [tone]="due() ? 'warn' : 'info'" data-testid="registered">
+        <strong>你已報名</strong>
+        {{ c.amounts }}
+        @if (c.note) {
+          <span class="mine__note" data-testid="pay-note">{{ c.note }}</span>
         }
-      </section>
-    }
-
-    @if (mode() === 'edit' && !revising()) {
-      <div class="actions">
-        <button uiButton="secondary" type="button" (click)="revise()">修改報名</button>
-        @if (reg()?.canCancel) {
-          <button uiButton="danger" type="button" (click)="cancel()">取消報名</button>
+        @if (canPay() && due()) {
+          <a uiAlertAction uiButton="secondary" size="small" [routerLink]="['/e', e.id, 'pay']">
+            回報付款
+          </a>
         }
-      </div>
-    }
-    @if (locked()) {
-      <p class="locked" role="note">{{ locked() }}</p>
+      </ui-alert>
     }
     @if (mode() === 'closed') {
-      <p class="locked" role="note">{{ closedText() }}</p>
+      <ui-alert class="mine" tone="quiet" role="note">{{ closedText() }}</ui-alert>
     }
-    <app-organizer-contacts [contacts]="contacts()" />
-  }
-</div>
 
-@if (ready() && editing()) {
-  <footer class="bar" uiBottomBar role="region" aria-label="報名">
-    <div class="bar__inner">
-      @if (failure()) {
-        <p class="failure" role="alert">{{ failure() }}</p>
-      }
-      <div class="bar__row">
-        <span class="bar__left">
-          <span class="small bar__lines">{{ estimate().lines || '還沒選項目' }}</span>
-          <span class="bar__pay">
-            <span class="muted small">應付金額{{ estimate().estimated ? '（估計）' : '' }}</span>
-            <strong class="big" data-testid="payable">{{ payable() }}</strong>
-          </span>
-        </span>
-        <span class="bar__right">
-          <span class="muted small bar__amounts" data-testid="bar-amounts">{{ amounts() }}</span>
-          <span class="bar__acts">
+    <ui-columns class="layout" [sticky]="editing()">
+      <div class="stack">
+        @if (revising()) {
+          <h2 class="revise" data-page-heading>修改報名</h2>
+        }
+        <ui-sheet heading="報名項目" [note]="itemsNote()">
+          @if (mode() === 'edit' && !revising()) {
+            <button uiSheetAction type="button" class="change ui-hit" (click)="revise()">
+              修改報名
+            </button>
+          }
+          <app-items-picker
+            [lines]="lines()"
+            [seats]="seats()"
+            [editing]="editing() && signedIn()"
+            (seatsChange)="setSeats($event.id, $event.quantity)"
+          />
+          @if (hint()) {
+            <p class="deal" [class.deal--on]="discounted()" data-testid="discount-hint">
+              {{ hint() }}
+            </p>
+          }
+        </ui-sheet>
+
+        @if (contactForm()) {
+          <form [formGroup]="form" novalidate (ngSubmit)="save()">
+            <ui-sheet heading="主辦人怎麼聯絡你" padded>
+              <ui-contact-fields
+                [group]="form"
+                [platforms]="platforms"
+                [errorOf]="errorOf"
+                hint="這些資料只有你、主辦人與管理員看得到。"
+                (left)="leave($event)"
+              />
+            </ui-sheet>
+          </form>
+        } @else if (reg() && contactLine()) {
+          <ui-sheet heading="主辦人怎麼聯絡你">
             @if (revising()) {
               <button
-                uiButton="secondary"
+                uiSheetAction
                 type="button"
-                aria-label="取消修改"
-                [disabled]="sending()"
-                (click)="stopRevising()"
+                class="change ui-hit"
+                aria-label="修改聯絡方式"
+                (click)="openContact()"
               >
-                取消
+                修改
               </button>
             }
-            <button
-              uiButton="primary"
-              type="button"
-              [disabled]="submitDisabled()"
-              [submitting]="sending()"
-              (click)="save()"
-            >
-              {{ submitLabel() }}
-            </button>
-          </span>
-        </span>
+            <dl>
+              <div uiPair label="聯絡方式">
+                <strong>{{ contactLine() }}</strong>
+              </div>
+              @if (reg()?.contact?.note) {
+                <div uiPair label="備註">
+                  <span class="pre">{{ reg()?.contact?.note }}</span>
+                </div>
+              }
+            </dl>
+          </ui-sheet>
+        }
+
+        @if (noticeText() && (askNotice() || reg())) {
+          <ui-sheet heading="注意事項" padded>
+            <p class="pre notice">{{ noticeText() }}</p>
+            @if (askNotice()) {
+              <ui-choice>
+                <input type="checkbox" [checked]="agreed()" (change)="toggleAgreed($event)" />
+                我已閱讀並同意
+              </ui-choice>
+            } @else if (reg()?.noticeAgreedAt) {
+              <span class="muted small">你已同意注意事項</span>
+            }
+          </ui-sheet>
+        }
+
+        <app-organizer-contacts
+          class="contacts"
+          tabindex="-1"
+          [class.arrived]="contactsArrived()"
+          [contacts]="contacts()"
+          (animationend)="contactsArrived.set(false)"
+        />
       </div>
+
+      @if (editing()) {
+        <ui-summary
+          uiSide
+          class="side"
+          role="region"
+          aria-label="報名摘要"
+          [heading]="summaryHeading()"
+        >
+          @for (line of summary(); track line.id) {
+            <ui-summary-line [label]="line.label" [value]="line.value" />
+          }
+          @if (discounted()) {
+            <ui-summary-line label="多項目優惠" [value]="discountValue()" />
+          }
+          <ui-summary-line
+            sum
+            [label]="estimate().estimated ? '應付金額（估計）' : '應付金額'"
+            [value]="payable()"
+          />
+          @if (failure()) {
+            <ui-alert uiSummaryFoot>{{ failure() }}</ui-alert>
+          }
+          <button
+            uiSummaryFoot
+            uiButton="primary"
+            type="button"
+            class="go"
+            [disabled]="submitDisabled()"
+            [submitting]="sending()"
+            (click)="save()"
+          >
+            {{ submitLabel() }}
+          </button>
+          @if (revising()) {
+            <button
+              uiSummaryFoot
+              uiButton="secondary"
+              type="button"
+              aria-label="取消修改"
+              [disabled]="sending()"
+              (click)="stopRevising()"
+            >
+              取消
+            </button>
+          }
+        </ui-summary>
+      } @else if (reg()) {
+        <div uiSide class="stack">
+          @if (balance(); as b) {
+            <ui-summary heading="金額">
+              @for (r of regAmounts(); track r.label) {
+                <ui-summary-line [label]="r.label" [value]="r.value" />
+              }
+              <ui-summary-line sum label="應付" [value]="b.payable" />
+              <ui-summary-line class="quiet" label="已付（已確認）" [value]="b.confirmed" />
+              @if (b.pending) {
+                <ui-summary-line class="quiet" label="待確認" [value]="b.pending" />
+              }
+              <ui-summary-line
+                class="diff"
+                data-testid="difference"
+                [warn]="b.difference.tone === 'warn'"
+                [label]="b.difference.label"
+                [value]="b.difference.value"
+              />
+            </ui-summary>
+          }
+
+          @if (canPay() || payments().length > 0) {
+            <ui-sheet heading="付款紀錄">
+              <app-my-payments
+                [rows]="payments()"
+                [payLink]="['/e', e.id, 'pay']"
+                (remove)="deletePayment($event)"
+              />
+              @if (canPay()) {
+                <div class="sheet-foot">
+                  <a uiButton="secondary" class="wide" [routerLink]="['/e', e.id, 'pay']">
+                    {{ card()?.waiting ? '再回報一筆' : '回報付款' }}
+                  </a>
+                </div>
+              }
+            </ui-sheet>
+          }
+
+          @if (mode() === 'edit' && reg()?.canCancel) {
+            <button uiButton="danger" type="button" class="cancel" (click)="cancel()">
+              取消報名
+            </button>
+          }
+          @if (locked()) {
+            <p class="muted small locked" role="note">{{ locked() }}</p>
+          }
+        </div>
+      }
+    </ui-columns>
+  }
+</ui-page>
+
+@if (ready() && editing()) {
+  <footer class="bar" uiBottomBar="column" role="region" aria-label="報名">
+    @if (failure()) {
+      <p class="failure" role="alert">{{ failure() }}</p>
+    }
+    <div class="bar__row">
+      <span class="bar__sum">
+        <span class="muted small" data-testid="bar-line">{{ barLine() }}</span>
+        <strong class="bar__amount" data-testid="payable">{{ payable() }}</strong>
+      </span>
+      <span class="bar__acts">
+        @if (revising()) {
+          <button
+            uiButton="secondary"
+            type="button"
+            aria-label="取消修改"
+            [disabled]="sending()"
+            (click)="stopRevising()"
+          >
+            取消
+          </button>
+        }
+        <button
+          uiButton="primary"
+          type="button"
+          [disabled]="submitDisabled()"
+          [submitting]="sending()"
+          (click)="save()"
+        >
+          {{ submitLabel() }}
+        </button>
+      </span>
     </div>
   </footer>
 }

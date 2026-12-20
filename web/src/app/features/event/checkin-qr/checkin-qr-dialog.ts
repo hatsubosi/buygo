@@ -79,8 +79,9 @@ export interface CheckinQrData {
       justify-content: center;
       width: fit-content;
       margin: 0 auto;
+      /* White in both colour sets: a scanner needs black on white. */
       background: #fff;
-      border-radius: 8px;
+      border-radius: var(--radius-card);
     }
     canvas {
       display: block;

@@ -75,6 +75,7 @@ export interface RegistrationDialogData {
           [lines]="lines()"
           [seats]="seats()"
           [editing]="true"
+          framed
           (seatsChange)="setSeats($event.id, $event.quantity)"
         />
         @if (seatsError()) {

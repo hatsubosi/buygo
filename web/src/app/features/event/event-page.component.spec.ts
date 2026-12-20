@@ -212,7 +212,7 @@ describe('EventPageComponent', () => {
     const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Tokyo' }) });
     // 05:00Z to 09:00Z is 14:00 to 18:00 in Tokyo, on a Taipei device (default Taipei).
     expect(t.el.textContent).toMatch(/14:00–18:00（GMT\+9）/);
-    expect(t.el.textContent).toMatch(/報名截止 \d\d\/\d\d（.）\d\d:\d\d(?!（GMT)/);
+    expect(t.el.textContent).toMatch(/報名截止\s*\d\d\/\d\d（.）\d\d:\d\d(?!（GMT)/);
   });
 
   it('shows a Taipei event in Taipei time with the suffix on a Tokyo device', async () => {
@@ -220,7 +220,7 @@ describe('EventPageComponent', () => {
     const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Taipei' }) });
     expect(t.el.textContent).toMatch(/13:00–17:00（GMT\+8）/);
     // The deadline is in the device's time, which is not the default's.
-    expect(t.el.textContent).toMatch(/報名截止 \d\d\/\d\d（.）\d\d:\d\d（GMT\+9）/);
+    expect(t.el.textContent).toMatch(/報名截止\s*\d\d\/\d\d（.）\d\d:\d\d（GMT\+9）/);
   });
 
   it('shows an event in the zone of the default, a Taipei one on a Taipei device, with no suffix at all', async () => {
@@ -231,11 +231,17 @@ describe('EventPageComponent', () => {
 
   it('registers: steppers, a checkbox for one-seat items, the estimate and the notice', async () => {
     const t = await setup(EventPageComponent, { ev: event({ notice: '活動前五天起不退費。' }) });
-    expect(t.el.textContent).toContain('上限 24 · 已報 18');
-    expect(t.el.textContent).toContain('不限 · 已報 11');
-    expect(t.el.textContent).toContain('已額滿');
-    const dice = must(t.el.querySelector<HTMLInputElement>('input[aria-label="報名 紀念骰子"]'));
-    expect(dice.disabled).toBe(true);
+    expect(t.el.textContent).toContain('上限 24，已報 18');
+    expect(t.el.textContent).toContain('不限，已報 11');
+    // The full item cannot be chosen: the stamp stands where its checkbox would be.
+    const dice = must(
+      [...t.el.querySelectorAll('[data-testid="event-item"]')].find((r) =>
+        r.textContent?.includes('紀念骰子'),
+      ),
+    );
+    expect(dice.querySelector('ui-tag')?.textContent).toContain('已額滿');
+    expect(dice.querySelector('input, button')).toBeNull();
+    expect(t.el.querySelector('ui-sheet .note')?.textContent).toBe('選 2 個項目折 NT$50');
     // The profile's default contact is filled in.
     expect(must(t.el.querySelector<HTMLInputElement>('[data-field="handle"]')).value).toBe('ming');
     expect(must(t.button('報名')).disabled).toBe(true);
@@ -248,13 +254,26 @@ describe('EventPageComponent', () => {
     );
     expect(t.el.querySelector('[data-testid="payable"]')?.textContent).toContain('NT$400');
     expect(t.el.textContent).toContain('應付金額（估計）');
-    // The bar: items and payable on the left, 小計 · 優惠 above the button on the right.
-    const left = must(t.el.querySelector('.bar__left'));
-    expect(left.textContent).toContain('應付金額（估計）');
-    expect(left.querySelector('[data-testid="payable"]')).not.toBeNull();
-    const right = must(t.el.querySelector('.bar__right'));
-    expect(right.querySelector('[data-testid="bar-amounts"]')?.textContent).toMatch(/小計.*優惠/);
-    expect(right.querySelector('button')).not.toBeNull();
+    // The summary beside the items: a line an item, the discount, what to pay and the button.
+    const side = must(t.el.querySelector('ui-summary[aria-label="報名摘要"]'));
+    expect(side.querySelector('h2')?.textContent).toBe('你選了 2 個項目');
+    const lines = [...side.querySelectorAll('ui-summary-line')].map((l) =>
+      l.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual([
+      '入場 ×1300',
+      '午餐便當 ×1150',
+      '多項目優惠-50',
+      '應付金額（估計）NT$400',
+    ]);
+    expect(side.querySelector('button')?.textContent?.trim()).toBe('報名');
+    // The bar of a phone: how many items and the discount in one line, the amount, the button.
+    const bar = must(t.el.querySelector('footer'));
+    expect(bar.querySelector('[data-testid="bar-line"]')?.textContent).toBe(
+      '2 個項目，已折 NT$50，估計',
+    );
+    expect(bar.querySelector('[data-testid="payable"]')?.textContent).toBe('NT$400');
+    expect(bar.querySelector('button')?.textContent?.trim()).toBe('報名');
     // The notice must be agreed first.
     expect(must(t.button('報名')).disabled).toBe(true);
     const agree = [...t.el.querySelectorAll<HTMLInputElement>('ui-choice input')].at(-1);
@@ -291,7 +310,9 @@ describe('EventPageComponent', () => {
 
   it('says when the event has no items yet', async () => {
     const { el } = await setup(EventPageComponent, { noItems: true });
-    expect(el.querySelector('ul.items')?.textContent).toContain('這個活動還沒有項目');
+    expect(el.querySelector('ul[aria-label="報名項目"]')?.textContent).toContain(
+      '這個活動還沒有項目',
+    );
   });
 
   it('asks for a contact before sending', async () => {
@@ -382,7 +403,9 @@ describe('EventPageComponent', () => {
     });
     expect(t.button('修改報名')).toBeDefined();
     expect(t.button('取消報名')).toBeUndefined();
-    expect(t.el.querySelector('.locked')?.textContent).toContain('已經有人到場，不能自己取消報名');
+    expect(t.el.querySelector('[role="note"]')?.textContent).toContain(
+      '已經有人到場，不能自己取消報名',
+    );
   });
 
   it('shows the member their 報到 QR, holding the check-in link', async () => {
@@ -421,7 +444,7 @@ describe('EventPageComponent', () => {
       reg: registration({ canModify: false, canCancel: false }),
       ev: event({ allowModification: false }),
     });
-    expect(t.el.querySelector('.locked')?.textContent).toBe(
+    expect(t.el.querySelector('[role="note"]')?.textContent).toBe(
       '主辦人不開放自行修改或取消報名；要調整請聯絡主辦人（小安）。',
     );
     expect(t.button('修改報名')).toBeUndefined();
