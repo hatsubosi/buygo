@@ -266,6 +266,33 @@
   </section>
 
   <section>
+    <h2>儲存列</h2>
+    <p class="hint">手機固定在底部；900px 起貼在所在那一欄的底部。</p>
+    <ui-save-bar label="儲存示範" [message]="saveDirty() ? '有還沒儲存的變更' : ''">
+      @if (saveDirty()) {
+        <span uiSaveNote>已超過每人限購：蒸氣眼罩</span>
+      }
+      <button
+        uiButton="text"
+        type="button"
+        [disabled]="!saveDirty()"
+        (click)="saveDirty.set(false)"
+      >
+        還原
+      </button>
+      <button
+        uiButton="primary"
+        type="button"
+        [disabled]="!saveDirty()"
+        (click)="saveDirty.set(false)"
+      >
+        儲存
+      </button>
+    </ui-save-bar>
+    <button uiButton="secondary" type="button" (click)="saveDirty.set(true)">改一個欄位</button>
+  </section>
+
+  <section>
     <h2>五格進度、單子上的表格</h2>
     <ui-sheet>
       <table class="ui-table">

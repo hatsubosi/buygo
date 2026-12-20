@@ -130,6 +130,20 @@ async function setup({ pages, status }: Setup = {}) {
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 const box = (el: HTMLElement, id: string) =>
   el.querySelector<HTMLInputElement>(`[data-item="${id}"] input`) as HTMLInputElement;
+/** The page's heading: who it goes to, or that it went. */
+const heading = (el: HTMLElement) => text(el.querySelector('h2'));
+/** 記一筆收款, there only while something is owed. */
+const recordPayment = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+    (b) => text(b) === '記一筆收款',
+  );
+/** What is owed, read from under its own name. */
+const due = (el: HTMLElement) => {
+  const block = el.querySelector('[data-testid="deliver-due"]');
+  return block ? [text(block.querySelector('dt')), text(block.querySelector('dd'))] : null;
+};
+/** The reports that wait, top to bottom. */
+const reports = (el: HTMLElement) => Array.from(el.querySelectorAll('[data-payment]'));
 const submitButton = (el: HTMLElement) =>
   el.querySelector<HTMLButtonElement>('[data-testid="deliver-submit"]') as HTMLButtonElement;
 const toggle = (el: HTMLElement) =>
@@ -142,7 +156,7 @@ afterEach(() => {
 describe('DeliverPageComponent', () => {
   it('shows the person, the items with the ones in Taiwan ticked, the amount due and the next person', async () => {
     const { el } = await setup();
-    expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給小明');
+    expect(heading(el)).toBe('交給小明');
     const info = text(el.querySelector('[data-testid="deliver-info"]'));
     expect(info).toContain('店到店・7-ELEVEN 松江門市');
     expect(info).toContain('週末取貨');
@@ -151,11 +165,12 @@ describe('DeliverPageComponent', () => {
     expect(info).toContain('部分付款・應補 NT$85');
     expect(info).toContain('缺貨可換 12 枚入');
     expect(box(el, 'a-dom').checked).toBe(true);
-    expect(box(el, 'a-ovs').checked).toBe(false);
-    expect(box(el, 'a-ovs').disabled).toBe(true);
+    // Not in Taiwan yet: listed under its own heading, with no box to tick.
+    expect(box(el, 'a-ovs')).toBeNull();
     expect(text(el.querySelector('[data-item="a-ovs"]'))).toContain('還沒到台灣，現在不能交給他');
+    expect(text(el)).toContain('還沒國內抵達的 1 件');
     expect(el.querySelector('[data-item="a-un"]')).toBeNull();
-    expect(text(el.querySelector('[data-testid="deliver-due"]'))).toBe('NT$85');
+    expect(due(el)).toEqual(['應補（向小明收）', 'NT$85']);
     expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
     expect(text(el.querySelector('[data-testid="deliver-next"]'))).toBe(
       '下一位：Mia（1 件已到國內）',
@@ -176,7 +191,7 @@ describe('DeliverPageComponent', () => {
     expect(text(el.querySelector('[data-testid="deliver-pending"]'))).toContain(
       '有 1 筆 NT$85 待確認',
     );
-    (el.querySelector('.due__btn') as HTMLButtonElement).click();
+    recordPayment(el)?.click();
     await settle();
     expect((document.querySelector('[data-testid="pay-amount"]') as HTMLInputElement).value).toBe(
       '',
@@ -226,7 +241,7 @@ describe('DeliverPageComponent', () => {
       await settle();
       expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 85n);
       // The record keeps its row until the page is left, with no button where 確認 was.
-      expect(text(el.querySelector('[data-payment="p1"] .rec__done'))).toBe('已確認');
+      expect(text(el.querySelector('[data-payment="p1"] ui-tag'))).toBe('已確認');
       expect(el.querySelector('[data-payment="p1"] button')).toBeNull();
       expect(el.querySelector('[data-testid="deliver-due"]')).toBeNull();
       expect(box(el, 'a-dom').checked).toBe(ticked);
@@ -252,7 +267,7 @@ describe('DeliverPageComponent', () => {
       send?.click();
       await settle();
       expect(manager.rejectPayment).toHaveBeenCalledExactlyOnceWith('p1', '沒收到');
-      expect(text(el.querySelector('[data-payment="p1"] .rec__done'))).toBe('已退回');
+      expect(text(el.querySelector('[data-payment="p1"] ui-tag'))).toBe('已退回');
       expect(el.querySelector('[data-payment="p1"] button')).toBeNull();
       expect(box(el, 'a-dom').checked).toBe(ticked);
       expect(manager.refreshPendingPayments).toHaveBeenCalledWith('g1');
@@ -287,9 +302,7 @@ describe('DeliverPageComponent', () => {
         await t.settle();
         /** 確認 in the list's first row: what a second click at the same spot hits. */
         const firstConfirm = () =>
-          [...(t.el.querySelector('.recs .rec')?.querySelectorAll('button') ?? [])].find(
-            (b) => text(b) === '確認',
-          );
+          [...(reports(t.el)[0]?.querySelectorAll('button') ?? [])].find((b) => text(b) === '確認');
         return { ...t, both, firstConfirm };
       }
 
@@ -301,9 +314,9 @@ describe('DeliverPageComponent', () => {
         firstConfirm()?.click();
         await settle();
         expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 85n);
-        const rows = el.querySelectorAll('.recs .rec');
+        const rows = reports(el);
         expect(rows[0].getAttribute('data-payment')).toBe('p1');
-        expect(text(rows[0].querySelector('.rec__done'))).toBe('已確認');
+        expect(text(rows[0].querySelector('ui-tag'))).toBe('已確認');
         expect(rows[1].querySelectorAll('button').length).toBe(2);
       });
 
@@ -313,7 +326,7 @@ describe('DeliverPageComponent', () => {
         manager.confirmPayment.mockReturnValue(new Promise((_, reject) => (fail = reject)));
         firstConfirm()?.click();
         await settle();
-        const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('.recs button')];
+        const buttons = () => [...el.querySelectorAll<HTMLButtonElement>('[data-payment] button')];
         expect(buttons().length).toBe(4);
         expect(buttons().every((b) => b.disabled)).toBe(true);
         fail(new ConnectError('down', Code.Unavailable));
@@ -325,12 +338,16 @@ describe('DeliverPageComponent', () => {
 
     it('lists it even when nothing is owed any more', async () => {
       const { el, button } = await waiting(0n);
-      const row = text(el.querySelector('[data-payment="p1"]'));
-      expect(row).toContain('轉帳 NT$85');
-      expect(row).toContain('後五碼 40217・2026/11/14 20:14 回報');
-      expect(text(el.querySelector('#due-h'))).toBe('待確認的付款');
+      const row = el.querySelector('[data-payment="p1"]');
+      expect(Array.from(row?.querySelectorAll('dl > div') ?? []).map(text)).toEqual([
+        '待確認・轉帳NT$85',
+        '後五碼40217',
+      ]);
+      expect(text(row)).toContain('2026/11/14 20:14 回報');
+      expect(text(el.querySelector('[role="region"][aria-label="付款"] h3'))).toBe('待確認的付款');
       expect(button('確認')).toBeDefined();
-      expect(el.querySelector('.due__btn')).toBeNull();
+      expect(recordPayment(el)).toBeUndefined();
+      expect(due(el)).toBeNull();
     });
   });
 
@@ -371,6 +388,7 @@ describe('DeliverPageComponent', () => {
     toggle(el).click();
     await settle();
     expect(text(toggle(el))).toBe('取消海外交付');
+    expect(text(el)).toContain('可以勾選還沒到國內的商品了。');
     expect(box(el, 'a-ovs').disabled).toBe(false);
     expect(box(el, 'a-ovs').checked).toBe(false);
     expect(text(el.querySelector('[data-item="a-ovs"]'))).toContain('海外交付');
@@ -390,6 +408,7 @@ describe('DeliverPageComponent', () => {
     await settle();
     toggle(el).click();
     await settle();
+    expect(box(el, 'a-ovs')).toBeNull();
     toggle(el).click();
     await settle();
     expect(box(el, 'a-ovs').checked).toBe(false);
@@ -407,7 +426,7 @@ describe('DeliverPageComponent', () => {
     expect(manager.listGroupBuyOrders).toHaveBeenCalledWith(
       expect.objectContaining({ filter: OrderFilter.DELIVERABLE, query: '' }),
     );
-    expect(text(done(el)?.querySelector('h2'))).toBe('已出貨給小明');
+    expect(heading(el)).toBe('已出貨給小明');
     expect(text(done(el))).toContain('2 件已標為發送完成');
     expect(text(goNext(el))).toBe('下一位：Mia（1 件）');
     expect(goNext(el)?.getAttribute('href')).toBe('/manage/g/g1/orders/b/deliver');
@@ -418,7 +437,7 @@ describe('DeliverPageComponent', () => {
     params.next(convertToParamMap({ orderId: 'b' }));
     await settle();
     expect(done(el)).toBeNull();
-    expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給Mia');
+    expect(heading(el)).toBe('交給Mia');
   });
 
   it('takes the first person created later when the current order left the list', async () => {
@@ -447,7 +466,7 @@ describe('DeliverPageComponent', () => {
     manager.listGroupBuyOrders.mockRejectedValue(new ConnectError('no', Code.Unavailable));
     submitButton(el).click();
     await settle();
-    expect(text(done(el)?.querySelector('h2'))).toBe('已出貨給小明');
+    expect(heading(el)).toBe('已出貨給小明');
     expect(text(done(el))).not.toContain('沒有其他有貨可出的人');
     expect(goNext(el)).toBeNull();
   });
@@ -494,13 +513,13 @@ describe('DeliverPageComponent', () => {
     await settle();
     params.next(convertToParamMap({ orderId: 'b' }));
     await settle();
-    expect(text(el.querySelector('[data-testid="deliver-title"]'))).toBe('交給Mia');
+    expect(heading(el)).toBe('交給Mia');
     // Mia has nothing overseas: nothing to ask.
     expect(toggle(el)).toBeNull();
     params.next(convertToParamMap({ orderId: 'a' }));
     await settle();
     expect(text(toggle(el))).toBe('他在海外直接拿貨？');
-    expect(box(el, 'a-ovs').disabled).toBe(true);
+    expect(box(el, 'a-ovs')).toBeNull();
     params.next(convertToParamMap({ orderId: 'b' }));
     await settle();
     expect(box(el, 'b-dom').checked).toBe(true);
@@ -515,7 +534,7 @@ describe('DeliverPageComponent', () => {
         summary: create(PaymentSummarySchema, { difference: 0n }),
       }),
     });
-    el.querySelector<HTMLButtonElement>('.due__btn')?.click();
+    recordPayment(el)?.click();
     await settle();
     const dialog = document.querySelector('.cdk-overlay-container') as HTMLElement;
     expect(text(dialog)).toContain('記一筆收款');

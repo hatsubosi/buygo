@@ -1,264 +1,299 @@
 :host {
   display: block;
 }
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-}
-.head {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-.head h2 {
+
+p {
   margin: 0;
-  font-size: 20px;
 }
-.head p {
-  margin: 4px 0 0;
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
+
+.block {
+  display: block;
+}
+
+.warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.lead {
+  margin-bottom: 12px;
+}
+
+.pad {
+  padding: 14px;
+}
+
+/* Under the heading: who the order is for. */
+.who {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
 .avatar {
+  flex: none;
   border-radius: 50%;
   object-fit: cover;
 }
-.banner {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface-sunken);
-}
-.cols {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  align-items: start;
-}
-@media (min-width: 900px) {
-  .cols {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.card {
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.card h3 {
-  margin: 0 0 10px;
-  font-size: 16px;
-}
-.card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.card__head h3 {
-  margin: 0;
-}
-.lookup h2 {
-  margin: 0 0 6px;
-  font-size: 18px;
-}
+
 .lookup {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 640px;
+  display: block;
+  max-width: 560px;
 }
-.lookup p {
-  margin: 0 0 14px;
-}
+
 .lookup__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
   align-items: flex-end;
+  gap: 10px;
+  margin-top: 12px;
 }
+
 .lookup__row ui-field {
-  flex: 1 1 280px;
+  flex: 1 1 240px;
 }
-.line {
+
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.flush {
+  overflow: hidden;
+}
+
+/* A line under the rows of a sheet. */
+.note {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.note--plain {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* An ordered item: name and subtotal, then its state and 標為失敗. */
+.od {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.od:first-child {
+  border-top: 0;
+}
+
+.od__name {
+  overflow-wrap: anywhere;
+}
+
+.od__sub {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 40px;
+}
+
+.od__act {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.cur {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 10px 0;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px 4px;
+}
+
+/* Not ordered yet: the quantity can change, and a changed row lights up. */
+.un {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 12px 14px;
+}
+
+.un__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.un__name {
+  overflow-wrap: anywhere;
+}
+
+.lim {
+  grid-column: 1 / -1;
+  padding: 6px 10px;
+  border-radius: var(--radius-tag);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.contact {
+  display: grid;
+  gap: 14px;
+}
+
+.contact__pair {
+  display: grid;
+  gap: 14px;
+}
+
+/* The amounts read like the foot of an order form. */
+.lines {
+  margin: 0;
+}
+
+.lines > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
   border-top: 1px solid var(--line);
 }
-.line.is-changed {
-  box-shadow: inset 3px 0 0 var(--accent);
-  padding-left: 8px;
+
+.lines:first-child > div:first-child {
+  border-top: 0;
 }
-.line__name {
-  display: flex;
-  flex: 1 1 160px;
-  flex-direction: column;
+
+.lines dt {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.line__sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.line__end {
-  display: flex;
+
+.lines dd {
   flex: none;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-}
-.normal {
-  font-weight: 400;
-}
-.empty {
-  margin: 0;
-  padding: 10px 0 0;
-  border-top: 1px solid var(--line);
-}
-.contact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.save {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.save p {
-  flex-basis: 100%;
-  margin: 0;
-  text-align: right;
-}
-.amounts {
-  margin: 0;
-}
-.amounts div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-}
-.amounts dt {
-  display: flex;
-  flex-direction: column;
-}
-.amounts dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
-.total {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+
+.lines .quiet {
+  color: var(--text-muted);
 }
-.total div:first-child {
-  align-items: baseline;
+
+.lines .sum {
+  border-top: 1.5px solid var(--edge);
   font-weight: 700;
 }
-.payable {
+
+.lines .sum dd {
   font-size: 20px;
 }
+
 .diff {
-  margin-top: 6px;
-  padding: 8px 10px !important;
-  border-radius: 8px;
   background: var(--surface-sunken);
   font-weight: 700;
 }
+
 .diff--warn {
   background: var(--warn-bg);
+}
+
+.diff--warn dt {
   color: var(--warn);
 }
-.adj-form {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 10px;
-  margin-top: 10px;
-}
-.adj-form__acts,
-.adj-form .error {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.pay {
+
+.adj {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 10px 0;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 4px 8px 4px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.adj__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.adj-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 12px;
+  align-items: end;
+  padding: 14px;
+}
+
+.adj-form__label,
+.adj-form .error {
+  grid-column: 1 / -1;
+}
+
+.adj-form__acts {
+  display: flex;
+  gap: 8px;
+}
+
+.adj-form__delete {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: -6px 0 -6px -8px;
+}
+
+.rcd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: start;
+  padding: 12px 14px;
   border-top: 1px solid var(--line);
 }
-.pay__main {
-  display: flex;
-  flex: 1 1 200px;
-  flex-direction: column;
+
+.rcd:first-child {
+  border-top: 0;
+}
+
+.rcd__main {
+  display: grid;
+  gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.pay__acts {
+
+.rcd__acts {
   display: flex;
-  gap: 6px;
+  grid-column: 1 / -1;
+  gap: 8px;
 }
-.num {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.strong {
-  font-weight: 700;
-}
-.muted {
-  color: var(--text-muted);
-}
-.small {
-  font-size: 13px;
-}
-.warn {
-  color: var(--warn);
-}
-.error {
-  margin: 0;
-  color: var(--danger);
-}
-.note {
-  margin: 10px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.link {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 6px;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-}
-.link.danger {
-  color: var(--danger);
-}
-.block {
-  display: block;
+
+@media (min-width: 768px) {
+  .contact__pair {
+    grid-template-columns: 200px minmax(0, 1fr);
+    max-width: 560px;
+  }
 }

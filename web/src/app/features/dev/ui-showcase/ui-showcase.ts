@@ -16,6 +16,7 @@ import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiAdd, UiAdds } from '../../../shared/ui/add/add';
 import { UiDue, type UiDueFigure } from '../../../shared/ui/due/due';
+import { UiSaveBar } from '../../../shared/ui/save-bar/save-bar';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
@@ -70,6 +71,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiAdd,
     UiAdds,
     UiDue,
+    UiSaveBar,
     UiFilters,
     UiFold,
     UiIcon,
@@ -162,6 +164,7 @@ export class UiShowcase {
     { value: 'transfer', label: '轉帳' },
   ];
   protected readonly payMethod = signal<'cash' | 'transfer'>('cash');
+  protected readonly saveDirty = signal(true);
   protected readonly shareHows: UiSegment<string>[] = [
     { value: 'none', label: '不分攤' },
     { value: 'amount', label: '按商品金額比例' },

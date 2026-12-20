@@ -74,4 +74,20 @@ describe('UiDue', () => {
     fixture.detectChanges();
     expect(due.classList).toContain('quiet');
   });
+
+  it('keeps what to do under the numbers in a narrow column with stacked', () => {
+    @Component({
+      imports: [UiDue],
+      template: `<ui-due stacked [figures]="[{ label: '應補', value: 'NT$85' }]">
+        <div uiDueActions><button type="button">確認</button></div>
+      </ui-due>`,
+    })
+    class Narrow {}
+    const fixture = TestBed.createComponent(Narrow);
+    fixture.detectChanges();
+    const due = (fixture.nativeElement as HTMLElement).querySelector('ui-due') as HTMLElement;
+    expect(due.classList).toContain('stacked');
+    // The test window is 1024px wide: without stacked there would be two columns.
+    expect(getComputedStyle(due).gridTemplateColumns).toBe('minmax(0px, 1fr)');
+  });
 });

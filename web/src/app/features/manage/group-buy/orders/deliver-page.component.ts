@@ -21,9 +21,14 @@ import { PageArrival } from '../../../../core/layout/page-arrival';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiChoice } from '../../../../shared/ui/choice/choice';
+import { UiColumns } from '../../../../shared/ui/columns/columns';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiDue, type UiDueFigure } from '../../../../shared/ui/due/due';
+import { UiFact, UiFacts } from '../../../../shared/ui/facts/facts';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
-import { UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
@@ -76,10 +81,17 @@ interface Delivered {
     RouterLink,
     UiBottomBar,
     UiButton,
+    UiChoice,
+    UiColumns,
+    UiDue,
+    UiFact,
+    UiFacts,
     UiIcon,
     UiLoadError,
     UiNotFound,
+    UiPage,
     UiPageHeader,
+    UiSheet,
     UiSkeleton,
     UiTag,
   ],
@@ -118,6 +130,12 @@ export class DeliverPageComponent {
     () => this.manager.groupBuy()?.settings?.pricingMode !== PricingMode.WHOLE_ORDER,
   );
   protected readonly name = computed(() => this.order()?.user?.displayName ?? '');
+  /** 「交給小明」, and 「已出貨給小明」 once it is done; nothing while the order is read. */
+  protected readonly heading = computed(() => {
+    const d = this.delivered();
+    if (d) return `已出貨給${d.name}`;
+    return this.order() ? `交給${this.name()}` : null;
+  });
   protected readonly pickup = computed(() => pickupDetail(this.order()));
   protected readonly pickupNote = computed(() => this.order()?.pickupNote ?? '');
   protected readonly recipient = computed(() => recipientText(this.order()));
@@ -151,6 +169,10 @@ export class DeliverPageComponent {
     const diff = this.order()?.summary?.difference ?? 0n;
     return diff > 0n ? formatTwd(diff) : '';
   });
+  protected readonly dueFigures = computed((): UiDueFigure[] | null => {
+    const amount = this.due();
+    return amount ? [{ label: `應補（向${this.name()}收）`, value: amount }] : null;
+  });
 
   protected readonly rows = computed(() =>
     deliverRows(this.order(), this.overseas()).map((r) => ({
@@ -163,6 +185,13 @@ export class DeliverPageComponent {
           : '',
       ticked: r.checkable && this.selected().has(r.item.id),
     })),
+  );
+  /** What can be handed over now, each with a box to tick. */
+  protected readonly ready = computed(() => this.rows().filter((r) => r.checkable));
+  /** What is not in Taiwan yet: listed under the others, with no box. */
+  protected readonly notHere = computed(() => this.rows().filter((r) => !r.checkable));
+  protected readonly notHerePieces = computed(() =>
+    this.notHere().reduce((n, r) => n + r.item.quantity, 0),
   );
   /** Something is not in Taiwan yet: only then is 海外交付 worth asking about. */
   protected readonly hasOverseas = computed(() =>

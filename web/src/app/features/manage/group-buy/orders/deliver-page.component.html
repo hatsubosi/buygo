@@ -1,6 +1,11 @@
-<div class="page">
+<ui-page sub>
   @if (!groupMissing()) {
-    <ui-page-header sub backLabel="訂單" [backLink]="['/manage/g', id, 'orders']" />
+    <ui-page-header
+      sub
+      backLabel="訂單"
+      [backLink]="['/manage/g', id, 'orders']"
+      [heading]="heading()"
+    />
   }
 
   @if (loading()) {
@@ -10,10 +15,9 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (delivered(); as d) {
-    <section class="card done" data-testid="deliver-done">
+    <ui-sheet padded class="done" data-testid="deliver-done">
       <span class="done__mark" aria-hidden="true"><ui-icon name="check" /></span>
-      <h2 class="title" data-page-heading>已出貨給{{ d.name }}</h2>
-      <p class="muted">{{ d.pieces }} 件已標為發送完成。</p>
+      <p>{{ d.pieces }} 件已標為發送完成。</p>
       @if (d.nobodyLeft) {
         <p class="muted" data-testid="deliver-nobody">沒有其他有貨可出的人</p>
       }
@@ -34,197 +38,201 @@
           >回訂單列表</a
         >
       </div>
-    </section>
+    </ui-sheet>
   } @else if (order()) {
-    <h2 class="title" data-testid="deliver-title">交給{{ name() }}</h2>
-
     @if (archived()) {
-      <p class="banner">團購已封存，訂單只能查看。</p>
+      <p class="muted lead">團購已封存，訂單只能查看。</p>
     }
 
-    <dl class="card info" data-testid="deliver-info">
-      <div>
-        <dt>取貨方式</dt>
-        <dd>
+    <div class="info" data-testid="deliver-info">
+      <ui-facts [columns]="recipient() ? 4 : 3">
+        <ui-fact label="取貨方式">
           {{ pickup() }}
           @if (pickupNote()) {
-            <span class="muted small block">{{ pickupNote() }}</span>
+            <span class="muted block">{{ pickupNote() }}</span>
           }
-        </dd>
-      </div>
-      @if (recipient()) {
-        <div>
-          <dt>收件人</dt>
-          <dd>{{ recipient() }}</dd>
-        </div>
-      }
-      <div>
-        <dt>聯絡</dt>
-        <dd>{{ contact() }}</dd>
-      </div>
-      @if (payment(); as pay) {
-        <div>
-          <dt>付款</dt>
-          <dd>
-            <ui-tag [tone]="pay.tone">{{ pay.text }}</ui-tag>
-          </dd>
-        </div>
-      }
-      @if (contactNote()) {
-        <div>
-          <dt>備註</dt>
-          <dd>{{ contactNote() }}</dd>
-        </div>
-      }
-    </dl>
-
-    <section class="card" aria-labelledby="items-h">
-      <div class="card__head">
-        <h3 id="items-h">這次要交給他的</h3>
-        <span class="muted small">國內抵達的已預設勾選</span>
-      </div>
-      @for (r of rows(); track r.item.id) {
-        <label
-          class="item"
-          [class.is-ticked]="r.ticked"
-          [class.is-off]="!r.checkable"
-          [attr.data-item]="r.item.id"
-        >
-          <span class="item__body">
-            <span class="item__name">{{ r.name }} ×{{ r.item.quantity }}</span>
-            <span class="item__meta">
-              <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
-              @if (r.note) {
-                <span class="muted small">{{ r.note }}</span>
-              }
-            </span>
-          </span>
-          @if (r.price) {
-            <span class="item__price">{{ r.price }}</span>
-          }
-          <input
-            type="checkbox"
-            [checked]="r.ticked"
-            [disabled]="!r.checkable || archived() || submitting()"
-            (change)="tick(r.item.id, $any($event.target).checked)"
-          />
-        </label>
-      } @empty {
-        <p class="muted">沒有可以交給他的商品。</p>
-      }
-      @if (hasOverseas()) {
-        <p class="overseas muted small">
-          @if (overseas()) {
-            <span>可以勾選還沒到國內的商品了。</span>
-          }
-          <button
-            type="button"
-            class="overseas__btn"
-            data-testid="overseas-switch"
-            [disabled]="archived() || submitting()"
-            (click)="toggleOverseas()"
+        </ui-fact>
+        @if (recipient()) {
+          <ui-fact label="收件人">{{ recipient() }}</ui-fact>
+        }
+        <ui-fact label="聯絡">{{ contact() }}</ui-fact>
+        @if (payment(); as pay) {
+          <ui-fact label="付款"
+            ><ui-tag [tone]="pay.tone">{{ pay.text }}</ui-tag></ui-fact
           >
-            {{ overseas() ? '取消海外交付' : '他在海外直接拿貨？' }}
-          </button>
-        </p>
+        }
+      </ui-facts>
+      @if (contactNote()) {
+        <p class="memo"><span class="memo__k">他的備註</span>{{ contactNote() }}</p>
       }
-    </section>
+    </div>
 
-    @if (due() || records().length > 0) {
-      <section class="due" aria-labelledby="due-h">
-        <div class="due__head">
-          @if (due(); as amount) {
-            <h3 id="due-h">應補（向{{ name() }}收）</h3>
-            <strong data-testid="deliver-due">{{ amount }}</strong>
-          } @else {
-            <h3 id="due-h">待確認的付款</h3>
-          }
-        </div>
-        @if (records().length > 0) {
-          <p class="due__pending" data-testid="deliver-pending">
-            @if (waiting()) {
-              <strong>{{ payment()?.pending }}</strong>：收到了就按確認，沒收到就退回。
-            } @else {
-              沒有待確認的付款了。
-            }
-          </p>
-          <ul class="recs">
-            @for (r of records(); track r.id) {
-              <li class="rec" [attr.data-payment]="r.id">
-                <span class="rec__text">
-                  <strong>{{ r.method }} {{ r.amountText }}</strong>
-                  <span class="muted small"
-                    >{{ r.last5 ? '後五碼 ' + r.last5 + '・' : '' }}{{ r.when }}</span
-                  >
-                </span>
-                <span class="rec__acts">
-                  @if (r.done; as done) {
-                    <span class="rec__done"
-                      ><ui-tag [tone]="done.tone">{{ done.label }}</ui-tag></span
-                    >
-                  } @else {
-                    <button
-                      uiButton="danger"
-                      type="button"
-                      [attr.aria-label]="r.rejectLabel"
-                      [disabled]="archived() || confirming() !== ''"
-                      (click)="rejectPayment(r)"
-                    >
-                      退回
-                    </button>
-                    <button
-                      uiButton="secondary"
-                      type="button"
-                      [attr.aria-label]="r.confirmLabel"
-                      [submitting]="confirming() === r.id"
-                      [disabled]="archived() || (confirming() !== '' && confirming() !== r.id)"
-                      (click)="confirmPayment(r)"
-                    >
-                      確認
-                    </button>
+    <ui-columns sticky>
+      <ui-sheet sub heading="這次要交給他的" note="國內抵達的已預設勾選" class="items">
+        @if (ready().length > 0) {
+          <div class="ui-rows ui-rows--flush">
+            @for (r of ready(); track r.item.id) {
+              <ui-choice [attr.data-item]="r.item.id">
+                <input
+                  type="checkbox"
+                  [checked]="r.ticked"
+                  [disabled]="archived() || submitting()"
+                  (change)="tick(r.item.id, $any($event.target).checked)"
+                />
+                <span class="item">
+                  <span class="item__body">
+                    <strong>{{ r.name }} ×{{ r.item.quantity }}</strong>
+                    <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
+                    @if (r.note) {
+                      <span class="muted">{{ r.note }}</span>
+                    }
+                  </span>
+                  @if (r.price) {
+                    <span class="item__price">{{ r.price }}</span>
                   }
                 </span>
-              </li>
+              </ui-choice>
             }
-          </ul>
+          </div>
+        } @else {
+          <p class="muted none">沒有可以交給他的商品。</p>
         }
-        @if (paymentError()) {
-          <p class="error" role="alert" data-testid="payment-error">{{ paymentError() }}</p>
+        @if (hasOverseas()) {
+          <div class="subhead">
+            @if (overseas()) {
+              <span>可以勾選還沒到國內的商品了。</span>
+            } @else {
+              <span>還沒國內抵達的 {{ notHerePieces() }} 件</span>
+            }
+            <button
+              type="button"
+              data-testid="overseas-switch"
+              [disabled]="archived() || submitting()"
+              (click)="toggleOverseas()"
+            >
+              {{ overseas() ? '取消海外交付' : '他在海外直接拿貨？' }}
+            </button>
+          </div>
+          <!-- Not in Taiwan yet: listed, with no box to tick. -->
+          @for (r of notHere(); track r.item.id) {
+            <div class="wait" [attr.data-item]="r.item.id">
+              <span class="item__body">
+                <span class="wait__name">{{ r.name }} ×{{ r.item.quantity }}</span>
+                <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
+                <span class="sr-only">{{ r.note }}</span>
+              </span>
+              @if (r.price) {
+                <span class="item__price">{{ r.price }}</span>
+              }
+            </div>
+          }
         }
-        @if (due()) {
-          <p>仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。</p>
-          <button
-            uiButton="secondary"
-            type="button"
-            class="due__btn"
-            [disabled]="archived()"
-            (click)="openRecordPayment()"
-          >
-            記一筆收款
-          </button>
-        }
-      </section>
-    }
+      </ui-sheet>
 
-    <footer class="bar" uiBottomBar>
-      @if (error()) {
-        <p class="error" role="alert" data-testid="deliver-error">{{ error() }}</p>
-      }
-      <button
-        uiButton="primary"
-        type="button"
-        class="bar__btn"
-        data-testid="deliver-submit"
-        [submitting]="submitting()"
-        [disabled]="pieces() === 0 || archived()"
-        (click)="submit()"
-      >
-        標記這 {{ pieces() }} 件為發送完成
-      </button>
-      <p class="muted small bar__next">標記後不能退回。</p>
-      @if (next()) {
-        <p class="muted small bar__next" data-testid="deliver-next">{{ next() }}</p>
-      }
-    </footer>
+      <aside uiSide class="side">
+        @if (due() || records().length > 0) {
+          <ui-sheet
+            sub
+            class="money"
+            role="region"
+            aria-label="付款"
+            [heading]="records().length > 0 ? '待確認的付款' : ''"
+          >
+            <!-- The reports come first: deciding one clears what is owed below it, and nothing above a button moves. -->
+            @if (records().length > 0) {
+              <p class="pending" data-testid="deliver-pending">
+                @if (waiting()) {
+                  <strong>{{ payment()?.pending }}</strong>：收到了就按確認，沒收到就退回。
+                } @else {
+                  沒有待確認的付款了。
+                }
+              </p>
+              @for (r of records(); track r.id) {
+                <ui-due
+                  stacked
+                  class="rec"
+                  [figures]="r.figures"
+                  [note]="r.when"
+                  [quiet]="!!r.done"
+                  [attr.data-payment]="r.id"
+                >
+                  <div uiDueActions class="rec__acts">
+                    @if (r.done; as done) {
+                      <ui-tag [tone]="done.tone">{{ done.label }}</ui-tag>
+                    } @else {
+                      <button
+                        uiButton="secondary"
+                        type="button"
+                        [attr.aria-label]="r.rejectLabel"
+                        [disabled]="archived() || confirming() !== ''"
+                        (click)="rejectPayment(r)"
+                      >
+                        退回
+                      </button>
+                      <button
+                        uiButton="secondary"
+                        type="button"
+                        [attr.aria-label]="r.confirmLabel"
+                        [submitting]="confirming() === r.id"
+                        [disabled]="archived() || (confirming() !== '' && confirming() !== r.id)"
+                        (click)="confirmPayment(r)"
+                      >
+                        確認
+                      </button>
+                    }
+                  </div>
+                </ui-due>
+              }
+            }
+            @if (paymentError()) {
+              <p class="error pad" role="alert" data-testid="payment-error">
+                {{ paymentError() }}
+              </p>
+            }
+            @if (dueFigures(); as figures) {
+              <ui-due class="owed" [figures]="figures" data-testid="deliver-due" />
+            }
+            @if (due()) {
+              <div class="pay">
+                <p class="muted">
+                  仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。
+                </p>
+                <button
+                  uiButton="secondary"
+                  type="button"
+                  [disabled]="archived()"
+                  (click)="openRecordPayment()"
+                >
+                  記一筆收款
+                </button>
+              </div>
+            }
+          </ui-sheet>
+        }
+
+        <!-- Fixed to the bottom of a phone; from 900px it is the end of the side column. -->
+        <footer class="bar" uiBottomBar>
+          @if (error()) {
+            <p class="error" role="alert" data-testid="deliver-error">{{ error() }}</p>
+          }
+          <button
+            uiButton="primary"
+            size="page"
+            type="button"
+            class="bar__btn"
+            data-testid="deliver-submit"
+            [submitting]="submitting()"
+            [disabled]="pieces() === 0 || archived()"
+            (click)="submit()"
+          >
+            標記這 {{ pieces() }} 件為發送完成
+          </button>
+          <p class="muted bar__next">標記後不能退回。</p>
+          @if (next()) {
+            <p class="muted bar__next" data-testid="deliver-next">{{ next() }}</p>
+          }
+        </footer>
+      </aside>
+    </ui-columns>
   }
-</div>
+</ui-page>

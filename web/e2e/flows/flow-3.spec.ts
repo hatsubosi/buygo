@@ -33,22 +33,23 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL }) => 
   // user3: only the 抹茶巧克力 in Taiwan can be handed over.
   await user3.getByRole('link', { name: '出貨' }).click();
   await expect(page).toHaveURL(new RegExp(`/orders/[^/]+/deliver$`));
-  await expect(page.getByTestId('deliver-title')).toHaveText('交給user3');
+  await expect(page.getByRole('heading', { name: '交給user3' })).toBeVisible();
   await expect(
     page.locator('[data-item]', { hasText: '抹茶巧克力' }).getByRole('checkbox'),
   ).toBeChecked();
-  await expect(
-    page.locator('[data-item]', { hasText: '蒸氣眼罩' }).getByRole('checkbox'),
-  ).toBeDisabled();
+  // Not in Taiwan yet: listed, with no box to tick.
+  const eyeMask = page.locator('[data-item]', { hasText: '蒸氣眼罩' });
+  await expect(eyeMask).toBeVisible();
+  await expect(eyeMask.getByRole('checkbox')).toHaveCount(0);
   await expect(page.getByTestId('deliver-submit')).toHaveText('標記這 2 件為發送完成');
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByTestId('deliver-submit').click();
 
   // The next person with goods in Taiwan is user4.
   const done = page.getByTestId('deliver-done');
-  await expect(done).toContainText('已出貨給user3');
+  await expect(page.getByRole('heading', { name: '已出貨給user3' })).toBeVisible();
   await done.getByRole('link', { name: '下一位：user4（1 件）' }).click();
-  await expect(page.getByTestId('deliver-title')).toHaveText('交給user4');
+  await expect(page.getByRole('heading', { name: '交給user4' })).toBeVisible();
   await expect(page.getByTestId('deliver-submit')).toHaveText('標記這 1 件為發送完成');
   await page.getByTestId('deliver-submit').click();
 

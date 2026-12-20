@@ -1,275 +1,229 @@
 :host {
   display: block;
 }
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-sizing: border-box;
-  max-width: 640px;
-  margin: 0 auto;
-  /* Room for the fixed bar (UiBottomBar sets its height on <body>). */
-  padding: 0 10px calc(var(--bottom-bar-height, 0px) + 24px);
-}
-.title {
+
+p {
   margin: 0;
-  font-size: 20px;
 }
-.banner {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--surface-sunken);
-}
-.card {
-  margin: 0;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.card h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.info {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.info div {
-  display: grid;
-  grid-template-columns: 4.5em minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-}
-.info dt {
+
+.muted {
   color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
 }
-.info dd {
-  margin: 0;
+
+.block {
+  display: block;
+}
+
+.lead {
+  margin-bottom: 12px;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.pad {
+  padding: 0 14px 12px;
+}
+
+/* Who it goes to, and what they wrote. */
+.info {
+  margin-bottom: 16px;
+}
+
+.memo {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--edge);
+  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
-.overseas {
+
+.memo__k {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* What is handed over: the ones that can go come first, ticked. */
+.items {
+  overflow: hidden;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.item__body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 8px;
-  margin: 4px 0 -6px;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.overseas__btn {
-  min-height: 44px;
+
+.item__price {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.none {
+  padding: 14px;
+}
+
+.subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-top: 1.5px solid var(--edge);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.subhead button {
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent);
   font: inherit;
-  text-decoration: underline;
   cursor: pointer;
 }
-.overseas__btn:disabled {
-  color: var(--text-disabled);
+
+.subhead button:disabled {
+  color: var(--text-muted);
   cursor: not-allowed;
 }
-.done {
+
+.subhead button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Not in Taiwan yet: in line with the names above, with no box. */
+.wait {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 10px 48px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.wait__name {
+  color: var(--text);
+}
+
+/* The side: what is still owed, then the one thing to press. */
+.side {
+  display: grid;
+  gap: 16px;
+}
+
+.money {
+  overflow: hidden;
+}
+
+.pending {
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+.rec {
+  border-top: 1px solid var(--line);
+}
+
+/* A decided record keeps the buttons' height, so nothing below moves up. */
+.rec__acts {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 28px 16px 16px;
+  min-height: 44px;
+}
+
+.rec + .owed,
+.error + .owed {
+  border-top: 1px solid var(--line);
+}
+
+.pay {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 10px var(--page-gutter) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1.5px solid var(--edge);
+  background: var(--surface);
+}
+
+.bar__btn {
+  width: 100%;
+}
+
+.bar__next {
   text-align: center;
 }
+
+/* After a delivery: what happened, and who is next. */
+.done {
+  display: block;
+  max-width: 560px;
+  text-align: center;
+}
+
 .done__mark {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
   border-radius: 50%;
-  background: var(--selected);
-  color: var(--accent);
+  background: var(--ok);
+  color: var(--surface);
 }
-.done p {
-  margin: 0;
-}
-.done .title {
-  overflow-wrap: anywhere;
-}
+
 .done__acts {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 100%;
-  margin-top: 12px;
+  margin-top: 16px;
 }
-.item {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 8px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  cursor: pointer;
-}
-.item.is-ticked {
-  border-color: var(--accent);
-  background: var(--selected);
-}
-.item.is-off {
-  cursor: not-allowed;
-}
-.item input {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.item__price {
-  flex: none;
-  align-self: flex-start;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.item.is-off .item__price {
-  color: var(--text-muted);
-}
-.item__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.item__name {
-  overflow-wrap: anywhere;
-  color: var(--text);
-  font-weight: 600;
-}
-.item.is-ticked .item__name {
-  font-weight: 700;
-}
-.item__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: center;
-}
-.due {
-  padding: 14px;
-  border: 1px solid var(--warn);
-  border-radius: var(--radius-card);
-  background: var(--warn-bg);
-  color: var(--text);
-}
-.due__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.due__head h3 {
-  margin: 0;
-  color: var(--warn);
-  font-size: 15px;
-}
-.due__head strong {
-  color: var(--warn);
-  font-size: 22px;
-}
-/* The same height with or without the amount, so the records below stay put
-   when a confirmed payment clears what is due. */
-.due__head {
-  min-height: 34px;
-}
-.due p {
-  margin: 8px 0 12px;
-  font-size: 14px;
-}
-.due .due__pending {
-  margin-bottom: 0;
-}
-.recs {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.rec {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.rec__text {
-  display: flex;
-  flex: 1 1 180px;
-  flex-direction: column;
-}
-.rec__acts {
-  display: grid;
-  flex: 1 1 180px;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-/* A decided record keeps the buttons' height, so nothing below moves up. */
-.rec__done {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  min-height: 44px;
-}
-.due__btn {
-  width: 100%;
-}
-.bar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: stretch;
-  box-sizing: border-box;
-  padding: 12px max(10px, calc((100% - 640px) / 2 + 10px)) calc(12px + env(safe-area-inset-bottom));
-  border-top: 1.5px solid var(--edge);
-  background: var(--surface);
-}
-.bar__btn {
-  width: 100%;
-}
-.bar__next {
-  margin: 0;
-  text-align: center;
-}
-.muted {
-  color: var(--text-muted);
-}
-.small {
-  font-size: 13px;
-}
-.block {
-  display: block;
-}
-.error {
-  margin: 0;
-  color: var(--danger);
-}
-.item.is-off .item__name {
-  color: var(--text-muted);
+
+@media (min-width: 900px) {
+  .bar {
+    position: static;
+    padding: 0;
+    border-top: 0;
+    background: none;
+  }
+
+  .bar__next {
+    text-align: left;
+  }
 }

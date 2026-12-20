@@ -16,12 +16,13 @@ export interface UiDueFigure {
  * under them (when it was reported); `[uiDueActions]` holds what to do about
  * it, under the numbers on a phone and at their right from 768px.
  * `quiet` takes the amber away once it is dealt with, without moving anything.
+ * `stacked` keeps what to do under the numbers at any width, for a narrow column.
  * `<ui-due [figures]="[{ label: '應補', value: 'NT$1,126' }]" />`
  */
 @Component({
   selector: 'ui-due',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.quiet]': 'quiet()' },
+  host: { '[class.quiet]': 'quiet()', '[class.stacked]': 'stacked()' },
   template: `
     <div class="what">
       <dl>
@@ -89,7 +90,7 @@ export interface UiDueFigure {
       font-size: 13px;
     }
     @media (min-width: 768px) {
-      :host {
+      :host(:not(.stacked)) {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
       }
@@ -100,4 +101,6 @@ export class UiDue {
   readonly figures = input.required<readonly UiDueFigure[]>();
   readonly note = input('');
   readonly quiet = input(false, { transform: booleanAttribute });
+  /** What to do stays under the numbers at any width (a 360px side column). */
+  readonly stacked = input(false, { transform: booleanAttribute });
 }

@@ -205,26 +205,32 @@ afterEach(() => {
 describe('AdjustOrderPageComponent', () => {
   it('shows ordered items with 標為失敗, the unordered ones, the amounts and payments', async () => {
     const { el } = await setup();
-    expect(text(el.querySelector('[data-testid="order-title"]'))).toBe('調整小明的訂單');
-    expect(text(el.querySelector('.head'))).toContain('LINE・ming・自取');
-    expect(text(el.querySelector('.head'))).toContain('對方尚未同意注意事項');
+    expect(text(el.querySelector('h2'))).toBe('調整小明的訂單');
+    expect(text(el.querySelector('ui-page-header'))).toContain('LINE・ming・自取');
+    expect(text(el.querySelector('ui-page-header'))).toContain('對方尚未同意注意事項');
     // Delivered items cannot fail; unordered ones are in the draft, not here.
     expect(el.querySelector('[data-item="i1"]')?.textContent).toContain('標為失敗');
     expect(el.querySelector('[data-item="i3"]')?.textContent).not.toContain('標為失敗');
     expect(el.querySelector('[data-item="i2"]')).toBeNull();
-    expect(text(el.querySelector('[data-spec="m"] .line__name'))).toContain('HEATTECH・黑 M');
+    expect(text(el.querySelector('[data-spec="m"] [data-testid="spec-name"]'))).toBe(
+      'HEATTECH・黑 M',
+    );
     expect(text(el.querySelector('[data-testid="payable"]'))).toBe('NT$1,370');
     expect(text(el.querySelector('[data-testid="difference"]'))).toBe('應補 NT$390');
-    expect(text(el.querySelector('.diff'))).toBe('部分付款應補 NT$390');
+    expect(text(el.querySelector('[data-testid="balance"]'))).toBe('部分付款應補 NT$390');
     // Every amount carries NT$ (goods 1,350, shipping, the 包材 share).
-    const amounts = Array.from(el.querySelectorAll('dl.amounts:not(.total) dd')).map(text);
+    const amounts = Array.from(el.querySelectorAll('[data-testid="amount-lines"] dd')).map(text);
     expect(amounts.length).toBeGreaterThan(2);
     for (const a of amounts) expect(a).toMatch(/^-?NT\$[\d,]+$/);
     // A placed row: 「NT$320 × 2」 and the subtotal on the right.
-    expect(text(el.querySelector('[data-item="i1"] .line__sub'))).toContain('NT$320 × 2');
+    expect(text(el.querySelector('[data-item="i1"] [data-testid="item-sub"]'))).toContain(
+      'NT$320 × 2',
+    );
     expect(text(el.querySelector('[data-item="i1"] [data-testid="subtotal"]'))).toBe('NT$640');
     // 50: the adjustments section's subtitle and placeholders.
-    expect(text(el.querySelector('#adj-h'))).toBe('加減項 只針對這個人的追加或折讓');
+    expect(text(el.querySelector('[data-testid="adjustments"] header'))).toBe(
+      '加減項只針對這個人的追加或折讓',
+    );
     expect(el.querySelector('[data-testid="adj-label"]')?.getAttribute('placeholder')).toBe(
       '例如：加購防撞包裝',
     );
@@ -234,7 +240,7 @@ describe('AdjustOrderPageComponent', () => {
     expect(button(el, '標為失敗').classList).toContain('ui-btn--danger');
     // PY-07: pending → 確認/退回, confirmed → 退回, rejected → 確認.
     const acts = (id: string) =>
-      Array.from(el.querySelectorAll(`[data-payment="${id}"] .pay__acts button`)).map(text);
+      Array.from(el.querySelectorAll(`[data-payment="${id}"] button`)).map(text);
     expect(acts('p-pend')).toEqual(['確認', '退回']);
     expect(acts('p-conf')).toEqual(['退回']);
     expect(acts('p-rej')).toEqual(['確認']);
@@ -256,13 +262,15 @@ describe('AdjustOrderPageComponent', () => {
       }),
     });
     const { el } = await setup({ order: settled });
-    expect(text(el.querySelector('.head'))).toContain('LINE・ming・店到店・7-ELEVEN 松江門市');
-    expect(text(el.querySelector('.diff'))).toBe('差額已付清');
+    expect(text(el.querySelector('ui-page-header'))).toContain(
+      'LINE・ming・店到店・7-ELEVEN 松江門市',
+    );
+    expect(text(el.querySelector('[data-testid="balance"]'))).toBe('差額已付清');
     // A store without its recipient: GB-22 cleared it.
     expect(text(el.querySelector('[data-testid="recipient-cleared"]'))).toBe(
       '收件資料已清掉（封存滿 90 天）',
     );
-    expect(text(el.querySelector('#adj-h')?.parentElement)).toContain('還沒有加減項。');
+    expect(text(el.querySelector('[data-testid="adjustments"]'))).toContain('還沒有加減項。');
   });
 
   it('saves only changed specs as totals and leaves the unchanged contact out', async () => {
@@ -339,7 +347,9 @@ describe('AdjustOrderPageComponent', () => {
     await settle();
     button(overlay(), '加入 1 件').click();
     await settle();
-    expect(text(el.querySelector('[data-spec="c"] .line__name'))).toContain('白色戀人');
+    expect(text(el.querySelector('[data-spec="c"] [data-testid="spec-name"]'))).toContain(
+      '白色戀人',
+    );
     expect(manager.adjustOrder).not.toHaveBeenCalled();
     el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.click();
     await settle();
@@ -385,6 +395,39 @@ describe('AdjustOrderPageComponent', () => {
     expect(manager.updateOrderAdjustment).toHaveBeenCalledWith('a1', '包材', 30n);
   });
 
+  it('deletes an adjustment from inside its edit, after asking', async () => {
+    const { el, manager, settle } = await setup();
+    const row = el.querySelector('[data-adjustment="a1"]') as HTMLElement;
+    // The row itself only offers 編輯.
+    expect(Array.from(row.querySelectorAll('button')).map(text)).toEqual(['編輯']);
+    expect(text(el.querySelector('[data-testid="adjustment-form"]'))).not.toContain('刪除');
+    button(row, '編輯').click();
+    await settle();
+    button(el, '刪除這個加減項').click();
+    await settle();
+    expect(manager.deleteOrderAdjustment).not.toHaveBeenCalled();
+    expect(text(overlay())).toContain('刪除這個加減項？');
+    button(overlay(), '刪除').click();
+    await settle();
+    expect(manager.deleteOrderAdjustment).toHaveBeenCalledWith('a1');
+  });
+
+  it('says there are unsaved changes in the save bar only once something changed', async () => {
+    const { el, settle } = await setup();
+    const bar = el.querySelector('[role="group"][aria-label="儲存訂單"]') as HTMLElement;
+    expect(text(bar)).not.toContain('有還沒儲存的變更');
+    expect(button(bar, '還原').disabled).toBe(true);
+    const plus = el.querySelectorAll<HTMLButtonElement>('[data-spec="m"] ui-stepper button');
+    plus[plus.length - 1].click();
+    await settle();
+    expect(text(bar)).toContain('有還沒儲存的變更');
+    expect(el.querySelector('[data-spec="m"]')?.classList).toContain('is-lit');
+    button(bar, '還原').click();
+    await settle();
+    expect(text(bar)).not.toContain('有還沒儲存的變更');
+    expect(el.querySelector('[data-spec="m"]')?.classList).not.toContain('is-lit');
+  });
+
   it('reads a full-width adjustment amount, and refuses a misplaced comma', async () => {
     const { el, manager, settle } = await setup();
     type(el, '[data-testid="adj-label"]', '老客戶折讓');
@@ -403,7 +446,9 @@ describe('AdjustOrderPageComponent', () => {
     await settle();
     button(el, '新增').click();
     await settle();
-    expect(text(el.querySelector('.adj-form'))).toContain('金額要是整數，折讓填負數');
+    expect(text(el.querySelector('[data-testid="adjustment-form"]'))).toContain(
+      '金額要是整數，折讓填負數',
+    );
     expect(manager.addOrderAdjustment).not.toHaveBeenCalled();
   });
 
@@ -414,7 +459,7 @@ describe('AdjustOrderPageComponent', () => {
     await settle();
     button(el, '新增').click();
     await settle();
-    expect(text(el.querySelector('.adj-form'))).toContain('金額不能是 0');
+    expect(text(el.querySelector('[data-testid="adjustment-form"]'))).toContain('金額不能是 0');
     expect(manager.addOrderAdjustment).not.toHaveBeenCalled();
   });
 
@@ -515,7 +560,7 @@ describe('AdjustOrderPageComponent', () => {
     expect(button(el, '加入其他商品').disabled).toBe(true);
     expect(button(el, '記一筆收款').disabled).toBe(true);
     expect(el.querySelector('[data-item="i1"]')?.textContent).not.toContain('標為失敗');
-    expect(el.querySelector('.adj-form')).toBeNull();
+    expect(el.querySelector('[data-testid="adjustment-form"]')).toBeNull();
   });
 
   describe('/orders/new', () => {
@@ -558,9 +603,11 @@ describe('AdjustOrderPageComponent', () => {
       type(el, '[data-testid="lookup-id"]', 'u2');
       button(el, '查詢').click();
       await settle();
-      expect(text(el.querySelector('[data-testid="order-title"]'))).toBe('替阿華建單');
-      expect(el.querySelector('img.avatar')?.getAttribute('src')).toBe('https://img.example/a.png');
-      expect(text(el.querySelector('.head'))).toContain('對方尚未同意注意事項');
+      expect(text(el.querySelector('h2'))).toBe('替阿華建單');
+      expect(el.querySelector('ui-page-header img')?.getAttribute('src')).toBe(
+        'https://img.example/a.png',
+      );
+      expect(text(el.querySelector('ui-page-header'))).toContain('對方尚未同意注意事項');
       const save = el.querySelector<HTMLButtonElement>('[data-testid="save-order"]');
       save?.click();
       await settle();

@@ -31,10 +31,13 @@ import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiColumns } from '../../../../shared/ui/columns/columns';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSaveBar } from '../../../../shared/ui/save-bar/save-bar';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
@@ -99,11 +102,15 @@ const LOOKUP_PAGE = 100;
   imports: [
     ReactiveFormsModule,
     UiButton,
+    UiColumns,
     UiField,
-    UiPageHeader,
     UiInput,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSaveBar,
+    UiSheet,
     UiSkeleton,
     UiStepper,
     UiTag,
@@ -186,6 +193,13 @@ export class AdjustOrderPageComponent implements OnInit {
   protected readonly ready = computed(() => !!this.order() || (this.isNew && !!this.user()));
 
   protected readonly title = computed(() => `調整${this.user()?.displayName ?? ''}的訂單`);
+  /** The page's heading: the lookup step, then whose order it is; nothing while reading. */
+  protected readonly heading = computed(() => {
+    if (this.loading() || this.notFound() || this.loadFailed()) return null;
+    if (!this.isNew) return this.ready() ? this.title() : null;
+    const name = this.user()?.displayName;
+    return this.user() ? `替${name ?? ''}建單` : '替別人建單';
+  });
   /** 「LINE・ming・店到店・7-ELEVEN 松江門市」 under the title. */
   protected readonly headLine = computed(() => {
     const c = this.order()?.contact;

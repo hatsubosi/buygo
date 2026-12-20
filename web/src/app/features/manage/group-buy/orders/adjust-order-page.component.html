@@ -1,6 +1,32 @@
-<div class="page">
+<ui-page sub>
   @if (!groupMissing()) {
-    <ui-page-header sub backLabel="訂單" [backLink]="['/manage/g', id, 'orders']" />
+    <ui-page-header
+      sub
+      backLabel="訂單"
+      [backLink]="['/manage/g', id, 'orders']"
+      [heading]="heading()"
+    >
+      @if (ready()) {
+        <div class="who" data-testid="order-who">
+          @if (user()?.avatarUrl) {
+            <img class="avatar" [src]="user()?.avatarUrl" alt="" width="40" height="40" />
+          }
+          <div>
+            @if (headLine()) {
+              <p class="muted">{{ headLine() }}</p>
+            }
+            @if (noNotice()) {
+              <p class="warn">對方尚未同意注意事項</p>
+            }
+            @if (isNew) {
+              <button uiButton="text" size="small" type="button" (click)="restartLookup()">
+                換一個人
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </ui-page-header>
   }
 
   @if (loading()) {
@@ -10,8 +36,7 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (isNew && !user()) {
-    <section class="card lookup">
-      <h2>替別人建單</h2>
+    <ui-sheet padded class="lookup">
       <p class="muted">請對方在個人頁複製使用者 ID 給你，貼在這裡。</p>
       <form class="lookup__row" (submit)="lookup($event)">
         <ui-field label="使用者 ID" [error]="lookupError()">
@@ -19,163 +44,145 @@
         </ui-field>
         <button uiButton="primary" type="submit" [submitting]="looking()">查詢</button>
       </form>
-    </section>
+    </ui-sheet>
   } @else if (ready()) {
-    <header class="head">
-      @if (user()?.avatarUrl) {
-        <img class="avatar" [src]="user()?.avatarUrl" alt="" width="48" height="48" />
-      }
-      <div>
-        <h2 data-testid="order-title">
-          {{ isNew ? '替' + (user()?.displayName ?? '') + '建單' : title() }}
-        </h2>
-        <p class="muted">{{ headLine() }}</p>
-        @if (noNotice()) {
-          <p class="warn">對方尚未同意注意事項</p>
-        }
-        @if (isNew) {
-          <button class="link" type="button" (click)="restartLookup()">換一個人</button>
-        }
-      </div>
-    </header>
-
     @if (archived()) {
-      <p class="banner">團購已封存，訂單只能查看。</p>
+      <p class="muted lead">團購已封存，訂單只能查看。</p>
     }
 
-    <div class="cols">
-      <div class="col">
+    <ui-columns>
+      <div class="stack">
         @if (!isNew) {
-          <section class="card" aria-labelledby="ordered-h">
-            <h3 id="ordered-h">已經下單的明細 <span class="muted small">不能改數量</span></h3>
+          <ui-sheet sub heading="已經下單的明細" note="不能改數量" class="flush">
             @for (r of orderedRows(); track r.item.id) {
-              <div class="line" [attr.data-item]="r.item.id">
-                <span class="line__name">
-                  {{ r.name }} ×{{ r.item.quantity }}
-                  <span class="line__sub">
-                    @if (r.unit) {
-                      <span class="muted small">{{ r.unit }}</span>
-                    }
-                    <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
-                  </span>
-                </span>
-                <span class="line__end">
-                  @if (r.subtotal) {
-                    <span class="strong num" data-testid="subtotal">{{ r.subtotal }}</span>
-                  }
-                  @if (r.canFail) {
-                    <button
-                      uiButton="danger"
-                      type="button"
-                      class="small-btn"
-                      (click)="openFail(r.item)"
-                    >
-                      標為失敗
-                    </button>
+              <div class="od" [attr.data-item]="r.item.id">
+                <strong class="od__name">{{ r.name }} ×{{ r.item.quantity }}</strong>
+                @if (r.subtotal) {
+                  <span class="num" data-testid="subtotal">{{ r.subtotal }}</span>
+                }
+                <span class="od__sub" data-testid="item-sub">
+                  <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
+                  @if (r.unit) {
+                    <span class="muted">{{ r.unit }}</span>
                   }
                 </span>
+                @if (r.canFail) {
+                  <button
+                    uiButton="danger"
+                    size="small"
+                    type="button"
+                    class="od__act"
+                    (click)="openFail(r.item)"
+                  >
+                    標為失敗
+                  </button>
+                }
               </div>
             } @empty {
-              <p class="muted">還沒有已下單的明細。</p>
+              <p class="muted pad">還沒有已下單的明細。</p>
             }
-            <p class="note">
+            <p class="muted note">
               買不到或有瑕疵時標為失敗，失敗的數量不再算錢。狀態的推進在「到貨進度」處理。
             </p>
-          </section>
+          </ui-sheet>
 
-          <section class="card" aria-labelledby="pickup-h">
-            <h3 id="pickup-h">取貨方式</h3>
-            <p>
-              目前：<span [class.warn]="pickup()?.warn">{{ pickup()?.text }}</span>
-              @if (pickup()?.note) {
-                <span class="muted small block">{{ pickup()?.note }}</span>
-              }
-              @if (cleared()) {
-                <span class="muted small block" data-testid="recipient-cleared">{{
-                  cleared()
-                }}</span>
-              }
-            </p>
-            <button
-              uiButton="secondary"
-              type="button"
-              [disabled]="archived()"
-              (click)="openPickup()"
-            >
-              改取貨方式
-            </button>
-            <p class="note">運費會依新的取貨方式重算。</p>
-          </section>
+          <ui-sheet sub heading="取貨方式" class="flush">
+            <div class="cur">
+              <p>
+                目前：<strong [class.warn]="pickup()?.warn">{{ pickup()?.text }}</strong>
+                @if (pickup()?.note) {
+                  <span class="muted block">{{ pickup()?.note }}</span>
+                }
+                @if (cleared()) {
+                  <span class="muted block" data-testid="recipient-cleared">{{ cleared() }}</span>
+                }
+              </p>
+              <button
+                uiButton="secondary"
+                size="small"
+                type="button"
+                [disabled]="archived()"
+                (click)="openPickup()"
+              >
+                改取貨方式
+              </button>
+            </div>
+            <p class="muted note note--plain">運費會依新的取貨方式重算。</p>
+          </ui-sheet>
         }
 
-        <section class="card" aria-labelledby="draft-h">
-          <div class="card__head">
-            <h3 id="draft-h">還沒下單的明細</h3>
-            <button
-              uiButton="secondary"
-              type="button"
-              [disabled]="archived()"
-              (click)="openAddProducts()"
-            >
-              加入其他商品
-            </button>
-          </div>
-          @for (r of unorderedRows(); track r.specId) {
-            <div class="line" [attr.data-spec]="r.specId" [class.is-changed]="r.changed">
-              <span class="line__name">
-                {{ r.name }}
-                @if (r.price) {
-                  <span class="muted small">{{ r.price }}</span>
-                }
-                @if (r.warning) {
-                  <span class="warn small">{{ r.warning }}</span>
-                }
-              </span>
-              <ui-stepper
-                [value]="r.quantity"
-                (valueChange)="setQuantity(r.specId, $event)"
-                [min]="0"
-                [max]="maxQuantity"
-                [label]="'數量'"
-                [itemName]="r.name"
-                [disabled]="archived()"
-              />
+        <ui-sheet sub heading="還沒下單的明細" class="flush">
+          <button
+            uiSheetAction
+            uiButton="secondary"
+            size="small"
+            type="button"
+            [disabled]="archived()"
+            (click)="openAddProducts()"
+          >
+            加入其他商品
+          </button>
+          @if (unorderedRows().length > 0) {
+            <div class="ui-rows ui-rows--flush">
+              @for (r of unorderedRows(); track r.specId) {
+                <div class="un" [attr.data-spec]="r.specId" [class.is-lit]="r.changed">
+                  <span class="un__text">
+                    <strong class="un__name" data-testid="spec-name">{{ r.name }}</strong>
+                    @if (r.price) {
+                      <span class="muted">{{ r.price }}</span>
+                    }
+                  </span>
+                  <ui-stepper
+                    [value]="r.quantity"
+                    (valueChange)="setQuantity(r.specId, $event)"
+                    [min]="0"
+                    [max]="maxQuantity"
+                    [label]="'數量'"
+                    [itemName]="r.name"
+                    [disabled]="archived()"
+                  />
+                  @if (r.warning) {
+                    <span class="lim">{{ r.warning }}</span>
+                  }
+                </div>
+              }
             </div>
-          } @empty {
-            <p class="muted">目前沒有。加入的數量會以現在的時間排下單順序。</p>
+          } @else {
+            <p class="muted pad">目前沒有。加入的數量會以現在的時間排下單順序。</p>
           }
-        </section>
+        </ui-sheet>
 
-        <section class="card" aria-labelledby="contact-h" [formGroup]="contactForm">
-          <h3 id="contact-h">聯絡方式</h3>
-          <div class="contact">
-            <ui-field label="平台" [error]="contactError('platform')">
-              <select uiInput formControlName="platform" data-testid="contact-platform">
-                <option [ngValue]="0" disabled>請選擇</option>
-                @for (p of platforms; track p.value) {
-                  <option [ngValue]="p.value">{{ p.label }}</option>
-                }
-              </select>
-            </ui-field>
-            <ui-field label="ID" [error]="contactError('handle')">
-              <input uiInput formControlName="handle" data-testid="contact-handle" />
+        <ui-sheet sub padded heading="聯絡方式">
+          <div class="contact" [formGroup]="contactForm">
+            <div class="contact__pair">
+              <ui-field label="平台" [error]="contactError('platform')">
+                <select uiInput formControlName="platform" data-testid="contact-platform">
+                  <option [ngValue]="0" disabled>請選擇</option>
+                  @for (p of platforms; track p.value) {
+                    <option [ngValue]="p.value">{{ p.label }}</option>
+                  }
+                </select>
+              </ui-field>
+              <ui-field label="ID" [error]="contactError('handle')">
+                <input uiInput formControlName="handle" data-testid="contact-handle" />
+              </ui-field>
+            </div>
+            <ui-field label="備註" optional [error]="contactError('note')">
+              <input uiInput formControlName="note" />
             </ui-field>
           </div>
-          <ui-field label="備註" optional [error]="contactError('note')">
-            <input uiInput formControlName="note" />
-          </ui-field>
-        </section>
+        </ui-sheet>
 
-        <div class="save" role="group" aria-label="儲存訂單">
+        <ui-save-bar label="儲存訂單" [message]="dirty() ? '有還沒儲存的變更' : ''">
           @if (overLimitNote()) {
-            <p class="warn small">{{ overLimitNote() }}</p>
+            <span uiSaveNote>{{ overLimitNote() }}</span>
           }
           @if (saveError()) {
-            <p class="error" role="alert">{{ saveError() }}</p>
+            <span uiSaveNote role="alert">{{ saveError() }}</span>
           }
           @if (!isNew) {
             <button
-              uiButton="secondary"
+              uiButton="text"
               type="button"
               [disabled]="!dirty() || saving()"
               (click)="discard()"
@@ -193,20 +200,19 @@
           >
             {{ isNew ? '建立訂單' : '儲存' }}
           </button>
-        </div>
+        </ui-save-bar>
       </div>
 
       @if (!isNew) {
-        <div class="col">
-          <section class="card" aria-labelledby="amount-h">
-            <h3 id="amount-h">金額</h3>
-            <dl class="amounts">
+        <div uiSide class="stack">
+          <ui-sheet sub heading="金額" class="flush">
+            <dl class="lines" data-testid="amount-lines">
               @for (a of amounts(); track $index) {
                 <div>
                   <dt>
                     {{ a.label }}
                     @if (a.sub) {
-                      <span class="muted small">{{ a.sub }}</span>
+                      <span class="muted">{{ a.sub }}</span>
                     }
                   </dt>
                   <dd>{{ a.value }}</dd>
@@ -214,57 +220,78 @@
               }
             </dl>
             @if (balance(); as b) {
-              <dl class="amounts total">
-                <div>
+              <dl class="lines">
+                <div class="sum">
                   <dt>應付</dt>
-                  <dd class="payable" data-testid="payable">{{ b.payable }}</dd>
+                  <dd data-testid="payable">{{ b.payable }}</dd>
                 </div>
                 <div>
-                  <dt>已付（已確認的付款）</dt>
+                  <dt class="quiet">已付（已確認的付款）</dt>
                   <dd>{{ b.confirmed }}</dd>
                 </div>
                 @if (b.pending) {
                   <div>
-                    <dt>待確認</dt>
+                    <dt class="quiet">待確認</dt>
                     <dd>{{ b.pending }}</dd>
                   </div>
                 }
                 @if (bar(); as pb) {
-                  <div class="diff" [class]="'diff--' + pb.tone">
+                  <div class="diff" [class]="'diff--' + pb.tone" data-testid="balance">
                     <dt>{{ pb.label }}</dt>
                     <dd data-testid="difference">{{ pb.amount || b.difference.value }}</dd>
                   </div>
                 } @else {
-                  <div class="diff" [class]="'diff--' + b.difference.tone">
+                  <div class="diff" [class]="'diff--' + b.difference.tone" data-testid="balance">
                     <dt>{{ b.difference.label }}</dt>
                     <dd data-testid="difference">{{ b.difference.value }}</dd>
                   </div>
                 }
               </dl>
             }
-          </section>
+          </ui-sheet>
 
-          <section class="card" aria-labelledby="adj-h">
-            <h3 id="adj-h">
-              加減項 <span class="muted small normal">只針對這個人的追加或折讓</span>
-            </h3>
+          <ui-sheet
+            sub
+            heading="加減項"
+            note="只針對這個人的追加或折讓"
+            class="flush"
+            data-testid="adjustments"
+          >
             @for (a of order()?.adjustments ?? []; track a.id) {
-              <div class="line" [attr.data-adjustment]="a.id">
-                <span class="line__name">{{ a.label }}</span>
+              <div
+                class="adj"
+                [attr.data-adjustment]="a.id"
+                [class.is-lit]="editing()?.id === a.id"
+              >
+                <span class="adj__name">{{ a.label }}</span>
                 <span class="num">{{ adjustmentAmount(a) }}</span>
                 @if (!archived()) {
-                  <button class="link" type="button" (click)="editAdjustment(a)">編輯</button>
-                  <button class="link danger" type="button" (click)="deleteAdjustment(a)">
-                    刪除
+                  <button
+                    uiButton="text"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'編輯 ' + a.label"
+                    (click)="editAdjustment(a)"
+                  >
+                    編輯
                   </button>
                 }
               </div>
             } @empty {
-              <p class="muted empty">還沒有加減項。</p>
+              <p class="muted pad">還沒有加減項。</p>
             }
             @if (!archived()) {
-              <form class="adj-form" [formGroup]="adjustmentForm" (ngSubmit)="saveAdjustment()">
-                <ui-field label="說明（成員看得到）" [error]="adjustmentErrorOf('label')">
+              <form
+                class="adj-form"
+                data-testid="adjustment-form"
+                [formGroup]="adjustmentForm"
+                (ngSubmit)="saveAdjustment()"
+              >
+                <ui-field
+                  class="adj-form__label"
+                  label="說明（成員看得到）"
+                  [error]="adjustmentErrorOf('label')"
+                >
                   <input
                     uiInput
                     formControlName="label"
@@ -282,51 +309,59 @@
                   />
                 </ui-field>
                 <div class="adj-form__acts">
-                  @if (editing()) {
-                    <button uiButton="secondary" type="button" (click)="cancelAdjustment()">
-                      取消
-                    </button>
+                  @if (editing(); as e) {
+                    <button uiButton="text" type="button" (click)="cancelAdjustment()">取消</button>
                   }
                   <button uiButton="secondary" type="submit" [submitting]="adjustmentSaving()">
                     {{ editing() ? '儲存修改' : '新增' }}
                   </button>
                 </div>
+                @if (editing(); as e) {
+                  <button
+                    uiButton="text-danger"
+                    size="small"
+                    type="button"
+                    class="adj-form__delete"
+                    (click)="deleteAdjustment(e)"
+                  >
+                    刪除這個加減項
+                  </button>
+                }
                 @if (adjustmentError()) {
                   <p class="error" role="alert">{{ adjustmentError() }}</p>
                 }
               </form>
             }
-          </section>
+          </ui-sheet>
 
-          <section class="card" aria-labelledby="pay-h">
-            <div class="card__head">
-              <h3 id="pay-h">付款紀錄</h3>
-              <button
-                uiButton="secondary"
-                type="button"
-                [disabled]="archived()"
-                (click)="openRecordPayment()"
-              >
-                記一筆收款
-              </button>
-            </div>
+          <ui-sheet sub heading="付款紀錄" class="flush">
+            <button
+              uiSheetAction
+              uiButton="secondary"
+              size="small"
+              type="button"
+              [disabled]="archived()"
+              (click)="openRecordPayment()"
+            >
+              記一筆收款
+            </button>
             @for (p of payments(); track p.payment.id) {
-              <div class="pay" [attr.data-payment]="p.payment.id">
-                <div class="pay__main">
-                  <span class="strong">{{ p.title }}</span>
-                  <span class="muted small">{{ p.detail }}</span>
+              <div class="rcd" [attr.data-payment]="p.payment.id">
+                <div class="rcd__main">
+                  <strong>{{ p.title }}</strong>
+                  <span class="muted">{{ p.detail }}</span>
                   @if (p.payment.rejectReason) {
-                    <span class="muted small">退回原因：{{ p.payment.rejectReason }}</span>
+                    <span class="muted">退回原因：{{ p.payment.rejectReason }}</span>
                   }
                 </div>
                 <ui-tag [tone]="p.status.tone">{{ p.status.label }}</ui-tag>
-                @if (!archived()) {
-                  <span class="pay__acts">
+                @if (!archived() && (p.canConfirm || p.canReject)) {
+                  <span class="rcd__acts">
                     @if (p.canConfirm) {
                       <button
                         uiButton="secondary"
+                        size="small"
                         type="button"
-                        class="small-btn"
                         (click)="decide(p, 'confirm')"
                       >
                         確認
@@ -335,8 +370,8 @@
                     @if (p.canReject) {
                       <button
                         uiButton="secondary"
+                        size="small"
                         type="button"
-                        class="small-btn"
                         (click)="decide(p, 'reject')"
                       >
                         退回
@@ -346,12 +381,14 @@
                 }
               </div>
             } @empty {
-              <p class="muted">還沒有付款紀錄。</p>
+              <p class="muted pad">還沒有付款紀錄。</p>
             }
-            <p class="note">當面收現金時用「記一筆收款」，會直接算已確認，不必請成員自己回報。</p>
-          </section>
+            <p class="muted note">
+              當面收現金時用「記一筆收款」，會直接算已確認，不必請成員自己回報。
+            </p>
+          </ui-sheet>
         </div>
       }
-    </div>
+    </ui-columns>
   }
-</div>
+</ui-page>
