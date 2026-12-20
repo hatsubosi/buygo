@@ -264,7 +264,9 @@ describe('ManagersSectionComponent', () => {
       firstButton(ctx.el)?.click();
       await ctx.fixture.whenStable();
       ctx.fixture.detectChanges();
-      const buttons = () => [...ctx.el.querySelectorAll<HTMLButtonElement>('.invite button')];
+      const buttons = () => [
+        ...ctx.el.querySelectorAll<HTMLButtonElement>('[data-testid="invite-row"] button'),
+      ];
       expect(buttons().length).toBe(2);
       expect(buttons().every((b) => b.disabled)).toBe(true);
       fail(new ConnectError('down', Code.Unavailable));

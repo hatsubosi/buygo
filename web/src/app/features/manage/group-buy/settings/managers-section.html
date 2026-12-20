@@ -1,45 +1,19 @@
-<section class="card" aria-labelledby="managers-title">
-  <h2 id="managers-title">創建者與管理員</h2>
-  @if (isCreator()) {
-    <div class="adds">
-      @if (favorites().length > 0) {
-        <button uiButton="secondary" type="button" (click)="addFromFavorites()">
-          從常用管理員加入
-        </button>
-      }
-      <button
-        uiButton="secondary"
-        type="button"
-        [submitting]="creatingInvite()"
-        (click)="createInvite()"
-      >
-        產生邀請連結
-      </button>
-    </div>
-  }
-
-  @if (isCreator() && favoritesFailed()) {
-    <div class="favs-failed" role="alert" data-testid="favorites-failed">
-      <span>常用管理員讀取失敗</span>
-      <button uiButton="secondary" type="button" (click)="favoritesChanged.emit()">再試一次</button>
-    </div>
-  }
-
+<div class="list">
   <ul class="people" aria-label="創建者與管理員">
     @if (thing().creator; as creator) {
       <li class="person" data-testid="creator-row">
         <span class="who"
-          ><strong>{{ nameOf(creator) }}</strong> <span class="role">創建者</span></span
+          ><strong>{{ nameOf(creator) }}</strong> <ui-tag tone="neutral">創建者</ui-tag></span
         >
         @if (isCreator()) {
-          <button uiButton="secondary" type="button" (click)="transfer()">轉移給別人</button>
+          <button uiButton="text" type="button" (click)="transfer()">轉移給別人</button>
         }
       </li>
     }
     @for (manager of thing().managers; track manager.id) {
       <li class="person" data-testid="manager-row">
         <span class="who"
-          ><strong>{{ nameOf(manager) }}</strong> <span class="role">管理員</span></span
+          ><strong>{{ nameOf(manager) }}</strong> <ui-tag tone="neutral">管理員</ui-tag></span
         >
         <span class="acts">
           @if (isRealCreator()) {
@@ -59,9 +33,11 @@
             </button>
           }
           @if (isCreator()) {
-            <button uiButton="danger" type="button" (click)="removeManager(manager)">移除</button>
+            <button uiButton="text-danger" type="button" (click)="removeManager(manager)">
+              移除
+            </button>
           } @else if (manager.id === meId()) {
-            <button uiButton="danger" type="button" (click)="leave()">退出管理</button>
+            <button uiButton="text-danger" type="button" (click)="leave()">退出管理</button>
           }
         </span>
       </li>
@@ -80,12 +56,14 @@
         <span class="acts">
           @if (newInvite(); as made) {
             @if (made.id === invite.id) {
-              <button uiButton="secondary" type="button" (click)="copy(made.url)">複製</button>
+              <button uiButton="secondary" size="small" type="button" (click)="copy(made.url)">
+                複製
+              </button>
             }
           }
           @if (invite.usable) {
             <button
-              uiButton="danger"
+              uiButton="text-danger"
               type="button"
               [submitting]="busy() === 'revoke:' + invite.id"
               [disabled]="revoking()"
@@ -101,9 +79,34 @@
       }
     }
   }
+</div>
 
-  @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
-  }
-  <p class="hint">{{ explanation() }}</p>
-</section>
+@if (isCreator()) {
+  <div class="adds">
+    @if (favorites().length > 0) {
+      <button uiButton="secondary" type="button" (click)="addFromFavorites()">
+        從常用管理員加入
+      </button>
+    }
+    <button
+      uiButton="secondary"
+      type="button"
+      [submitting]="creatingInvite()"
+      (click)="createInvite()"
+    >
+      產生邀請連結
+    </button>
+  </div>
+}
+
+@if (isCreator() && favoritesFailed()) {
+  <div class="favs-failed" role="alert" data-testid="favorites-failed">
+    <span>常用管理員讀取失敗</span>
+    <button uiButton="secondary" type="button" (click)="favoritesChanged.emit()">再試一次</button>
+  </div>
+}
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+<p class="hint">{{ explanation() }}</p>

@@ -42,9 +42,11 @@ function setup(displayName = '小安', participantsLabel = '已下單的人') {
 }
 
 describe('OrganizerContactsBlockComponent', () => {
-  it('starts with the heading, 選填 and no rows, and no audience to choose yet', () => {
+  it('starts named for a screen reader, with no rows and no audience to choose yet', () => {
     const t = setup();
-    expect(t.el.querySelector('h3')?.textContent).toBe('主辦人聯絡方式（選填）');
+    // The page names the part (the row that folds); the block names its group.
+    expect(t.el.getAttribute('role')).toBe('group');
+    expect(t.el.getAttribute('aria-label')).toBe('主辦人聯絡方式');
     expect(t.rowEls().length).toBe(0);
     expect(t.el.textContent).toContain('最多 5 個');
     expect(t.el.querySelector('input[type="radio"]')).toBeNull();
@@ -98,11 +100,15 @@ describe('OrganizerContactsBlockComponent', () => {
   it('offers the audience once there is a row, in the words of its page', () => {
     const t = setup('小安', '已報名的人');
     t.add();
-    const labels = Array.from(t.el.querySelectorAll('.audience ui-choice')).map((c) =>
-      c.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const labels = Array.from(
+      t.el.querySelectorAll('[role="radiogroup"][aria-label="聯絡方式誰看得到"] ui-choice'),
+    ).map((c) => c.textContent?.replace(/\s+/g, ' ').trim());
     expect(labels).toEqual(['已報名的人', '所有人 （看得到這一頁的人都看得到）']);
-    const radios = Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input'));
+    const radios = Array.from(
+      t.el.querySelectorAll<HTMLInputElement>(
+        '[role="radiogroup"][aria-label="聯絡方式誰看得到"] input',
+      ),
+    );
     expect(radios.map((r) => r.checked)).toEqual([true, false]);
     radios[1].click();
     expect(t.visibility.value).toBe(OrganizerContactVisibility.EVERYONE);
@@ -124,7 +130,11 @@ describe('OrganizerContactsBlockComponent', () => {
     expect(label.value).toBe('客服');
     expect(handle.value).toBe('help#1');
     expect(row.querySelector('select')?.selectedOptions[0].textContent?.trim()).toBe('Discord');
-    expect(t.el.querySelectorAll<HTMLInputElement>('.audience input')[1].checked).toBe(true);
+    expect(
+      t.el.querySelectorAll<HTMLInputElement>(
+        '[role="radiogroup"][aria-label="聯絡方式誰看得到"] input',
+      )[1].checked,
+    ).toBe(true);
   });
 
   it('lists the platforms by the same names as the order form', () => {

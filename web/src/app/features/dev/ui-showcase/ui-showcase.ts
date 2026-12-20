@@ -17,6 +17,7 @@ import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiAdd, UiAdds } from '../../../shared/ui/add/add';
 import { UiDue, type UiDueFigure } from '../../../shared/ui/due/due';
 import { UiSaveBar } from '../../../shared/ui/save-bar/save-bar';
+import { UiSettings, type UiSettingsGroup } from '../../../shared/ui/settings/settings';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
@@ -72,6 +73,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiAdds,
     UiDue,
     UiSaveBar,
+    UiSettings,
     UiFilters,
     UiFold,
     UiIcon,
@@ -165,6 +167,17 @@ export class UiShowcase {
   ];
   protected readonly payMethod = signal<'cash' | 'transfer'>('cash');
   protected readonly saveDirty = signal(true);
+  protected readonly settingsIndex: UiSettingsGroup[] = [
+    { name: '常改的', items: [{ id: 'demo-status', label: '狀態與截止' }] },
+    {
+      name: '錢與取貨',
+      items: [
+        { id: 'demo-price', label: '價格換算' },
+        { id: 'demo-pay', label: '收款', changed: true },
+      ],
+    },
+  ];
+  protected readonly settingsAsked = signal('');
   protected readonly shareHows: UiSegment<string>[] = [
     { value: 'none', label: '不分攤' },
     { value: 'amount', label: '按商品金額比例' },

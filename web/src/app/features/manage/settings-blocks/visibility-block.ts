@@ -13,19 +13,25 @@ export function storedItemVisibility(stored: ItemVisibility | undefined): ItemVi
   return stored === ItemVisibility.SIGNED_IN ? ItemVisibility.SIGNED_IN : ItemVisibility.EVERYONE;
 }
 
+/** 「所有人，會出現在首頁」: the choice in one line, for the folded row. */
+export function visibilitySummary(value: ItemVisibility): string {
+  return value === ItemVisibility.SIGNED_IN
+    ? '登入的人，要有連結，不在首頁'
+    : '所有人，會出現在首頁';
+}
+
 /**
  * 誰看得到 of a settings page (GB-25, EV-07), shared by group buys and
  * events: two radios, 所有人 (listed on the home page, readable without
  * signing in) or 登入的人 (never listed, readable by a signed-in person who
- * has the link). The page puts it in the card with the status.
+ * has the link). The page names it (a row that folds, or a label above).
  */
 @Component({
   selector: 'app-visibility-block',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, UiChoice],
   template: `
-    <fieldset>
-      <legend>誰看得到</legend>
+    <div class="ui-rows" role="radiogroup" aria-label="誰看得到">
       <ui-choice
         ><input
           type="radio"
@@ -40,22 +46,11 @@ export function storedItemVisibility(stored: ItemVisibility | undefined): ItemVi
           [value]="Visibility.SIGNED_IN"
         />登入的人（要有連結，不在首頁）</ui-choice
       >
-    </fieldset>
+    </div>
   `,
   styles: `
-    fieldset {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      margin: 0;
-      padding: 8px 14px 12px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-    }
-    legend {
-      padding: 0 6px;
-      color: var(--text-muted);
-      font-size: 12px;
+    :host {
+      display: block;
     }
   `,
 })

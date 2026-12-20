@@ -22,6 +22,7 @@ import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { rpcServerText } from '../../../../shared/utils/rpc-error';
 import { formatShortDate } from '../../../../shared/utils/local-time';
@@ -67,7 +68,7 @@ interface Revoked {
 @Component({
   selector: 'app-managers-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiButton, UiIcon],
+  imports: [UiButton, UiIcon, UiTag],
   templateUrl: './managers-section.html',
   styleUrl: './managers-section.css',
 })

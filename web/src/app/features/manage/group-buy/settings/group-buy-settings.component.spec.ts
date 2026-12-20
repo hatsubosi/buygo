@@ -196,6 +196,7 @@ describe('GroupBuySettingsComponent', () => {
     expect(ctx.input('自取的備註').value).toBe('面交（限雙北）');
     expect(ctx.el.textContent).toContain('7 / 30');
     ctx.type(ctx.input('標題'), '冬季東京代購');
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     const [id, sent] = ctx.groupBuys.updateGroupBuy.mock.calls[0] as [string, GroupBuySettings];
@@ -214,6 +215,7 @@ describe('GroupBuySettingsComponent', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
     t.type(t.input('標題'), '新的名稱');
     expect(page.hasUnsavedChanges()).toBe(true);
+    await t.settle();
     t.click('儲存');
     await t.settle();
     expect(page.hasUnsavedChanges()).toBe(false);
@@ -242,6 +244,7 @@ describe('GroupBuySettingsComponent', () => {
       new ConnectError('有 3 張訂單選了自取，不能拿掉', Code.FailedPrecondition),
     );
     ctx.type(ctx.input('標題'), '改過的標題');
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     expect(ctx.el.querySelector('[data-testid="save-error"]')?.textContent).toBe(
@@ -254,6 +257,7 @@ describe('GroupBuySettingsComponent', () => {
     const ctx = await setup();
     ctx.type(ctx.input('標題'), '');
     ctx.type(ctx.input('報價匯率'), '0');
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     expect(ctx.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
@@ -279,11 +283,13 @@ describe('GroupBuySettingsComponent', () => {
     const link = () =>
       must(ctx.el.querySelector<HTMLInputElement>('input[formcontrolname="storeExternalUrl"]'));
     ctx.type(link(), 'http://emap.example/x');
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     expect(ctx.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
     expect(ctx.el.textContent).toContain('請填 https:// 開頭的網址');
     ctx.type(link(), 'https://emap.example/x');
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     expect(ctx.groupBuys.updateGroupBuy).toHaveBeenCalledTimes(1);
@@ -396,6 +402,8 @@ describe('GroupBuySettingsComponent', () => {
     expect(tokyo.el.textContent).toContain('日本時間（Asia/Tokyo）。已截止後仍可改回開放中。');
     // The field reads the stored instant in the device's zone, and saves it unchanged.
     expect(tokyo.input('截止時間（選填；時間到自動截止）').value).toBe('2026-12-01T00:59');
+    tokyo.type(tokyo.input('標題'), '新的名稱');
+    await tokyo.settle();
     tokyo.click('儲存');
     await tokyo.settle();
     const [, sent] = tokyo.groupBuys.updateGroupBuy.mock.calls[0] as [string, GroupBuySettings];
@@ -431,12 +439,13 @@ describe('GroupBuySettingsComponent', () => {
 
   it('draws a missing cover as the flat colour of the group buy, and neutral while it is new', async () => {
     const saved = await setup();
-    const cover = must(saved.el.querySelector<HTMLElement>('.cover__img--empty'));
+    const empty = 'ui-image-pick span[aria-hidden="true"]';
+    const cover = must(saved.el.querySelector<HTMLElement>(empty));
     expect(cover.style.background).toBe(coverColour('g1'));
     expect(cover.style.background).toMatch(/^var\(--cover-solid-[1-6]\)$/);
     TestBed.resetTestingModule();
     const fresh = await setup({ id: null });
-    expect(must(fresh.el.querySelector<HTMLElement>('.cover__img--empty')).style.background).toBe(
+    expect(must(fresh.el.querySelector<HTMLElement>(empty)).style.background).toBe(
       'var(--surface-sunken)',
     );
   });
@@ -452,7 +461,10 @@ describe('GroupBuySettingsComponent', () => {
     file.dispatchEvent(new Event('change'));
     await ctx.settle();
     expect(ctx.uploads.upload).toHaveBeenCalledWith(expect.any(Blob), ImagePurpose.COVER);
-    expect(ctx.el.querySelector<HTMLImageElement>('img.cover__img')?.src).toBe('https://img/k.jpg');
+    expect(ctx.el.querySelector<HTMLImageElement>('ui-image-pick img')?.src).toBe(
+      'https://img/k.jpg',
+    );
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     expect((ctx.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings).coverImageKey).toBe(
@@ -472,7 +484,8 @@ describe('GroupBuySettingsComponent', () => {
 
   it('previews the price conversion without saving it', async () => {
     const ctx = await setup({ id: null });
-    const preview = () => ctx.el.querySelector('.preview__result')?.textContent?.trim();
+    const preview = () =>
+      ctx.el.querySelector('[data-testid="price-preview"]')?.textContent?.trim();
     expect(preview()).toBe('—');
     ctx.type(ctx.input('報價匯率'), '0.26');
     await ctx.settle();
@@ -516,6 +529,7 @@ describe('GroupBuySettingsComponent', () => {
     ctx.click('套用匯率進位模板');
     await ctx.settle();
     expect(ctx.input('報價匯率').value).toBe('0.0235');
+    await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     const sent = ctx.groupBuys.updateGroupBuy.mock.calls[0][1] as GroupBuySettings;
@@ -554,6 +568,172 @@ describe('GroupBuySettingsComponent', () => {
   );
 });
 
+describe('the frame of the group buy settings page', () => {
+  const fold = (el: HTMLElement, id: string) =>
+    must(el.querySelector<HTMLDetailsElement>(`#${id} details`));
+  const index = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('nav[aria-label="設定的目錄"] button'));
+
+  it('keeps status and deadline open at the top, and folds the rest with how each is set', async () => {
+    const t = await setup();
+    expect(t.el.querySelector('#status h3')?.textContent).toBe('狀態與截止');
+    expect(t.el.querySelector('#status details')).toBeNull();
+    expect(
+      ['basic', 'visibility', 'contacts', 'price', 'payment', 'pickup', 'managers'].map(
+        (id) => fold(t.el, id).open,
+      ),
+    ).toEqual([true, false, false, false, false, false, false]);
+    const now = (id: string) => t.el.querySelector(`#${id} summary .now`)?.textContent;
+    expect(now('visibility')).toBe('所有人，會出現在首頁');
+    expect(now('contacts')).toBe('還沒有。成員只會看到主辦人的名字');
+    expect(now('basic')).toContain('冬季代購。');
+    expect(now('price')).toMatch(/^JPY 日圓，報價匯率 [\d.]+，.+到.+$/);
+    expect(now('payment')).toMatch(/^(訂時先收|出貨時收)。/);
+    expect(now('pickup')).toContain('自取');
+    expect(now('managers')).toContain('創建者是');
+  });
+
+  it('shows the save bar only once something changed, naming the parts', async () => {
+    const t = await setup();
+    expect(t.button('儲存')).toBeUndefined();
+    expect(t.button('還原')).toBeUndefined();
+    t.type(t.input('標題'), '新的名稱');
+    await t.settle();
+    const bar = must(t.el.querySelector('[role="group"][aria-label="儲存設定"]'));
+    expect(bar.textContent).toContain('有還沒儲存的變更');
+    expect(t.el.querySelector('[data-testid="changed-parts"]')?.textContent).toBe('基本資料');
+    expect(t.el.querySelector('#basic summary ui-tag')?.textContent?.trim()).toBe('改過');
+    expect(t.el.querySelector('#price summary ui-tag')).toBeNull();
+    t.type(t.input('報價匯率'), '0.3');
+    await t.settle();
+    expect(t.el.querySelector('[data-testid="changed-parts"]')?.textContent).toBe(
+      '基本資料、價格換算',
+    );
+    expect(
+      index(t.el)
+        .filter((b) => b.classList.contains('is-changed'))
+        .map((b) => b.textContent?.trim().split(/\s+/)[0]),
+    ).toEqual(['基本資料', '價格換算']);
+    t.click('儲存');
+    await t.settle();
+    await t.settle();
+    expect(t.button('儲存')).toBeUndefined();
+    expect(t.el.querySelector('summary ui-tag')).toBeNull();
+  });
+
+  it('puts everything back with 還原, sending nothing', async () => {
+    const t = await setup();
+    t.type(t.input('標題'), '新的名稱');
+    await t.settle();
+    t.click('還原');
+    await t.settle();
+    expect(t.input('標題').value).toBe('冬季代購');
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    expect(t.button('儲存')).toBeUndefined();
+    expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+  });
+
+  it('opens a folded part that has a mistake and moves to the field', async () => {
+    const t = await setup();
+    expect(fold(t.el, 'price').open).toBe(false);
+    t.type(t.input('報價匯率'), '0');
+    await t.settle();
+    t.click('儲存');
+    await t.settle();
+    expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    expect(fold(t.el, 'price').open).toBe(true);
+    expect(fold(t.el, 'payment').open).toBe(false);
+    expect(document.activeElement).toBe(t.input('報價匯率'));
+  });
+
+  it('opens the part a line of the index asks for and moves there', async () => {
+    const t = await setup();
+    const line = must(index(t.el).find((b) => b.textContent?.trim() === '收款'));
+    line.click();
+    await t.settle();
+    expect(fold(t.el, 'payment').open).toBe(true);
+    expect(document.activeElement).toBe(t.el.querySelector('#payment summary'));
+    expect(index(t.el).map((b) => b.textContent?.trim())).toEqual([
+      '狀態與截止',
+      '基本資料',
+      '誰看得到',
+      '主辦人聯絡方式',
+      '價格換算',
+      '收款',
+      '取貨方式與國內運費',
+      '創建者與管理員',
+      '危險操作',
+    ]);
+  });
+
+  it('leaves 危險操作 out of the index for a manager', async () => {
+    const t = await setup({ gb: groupBuy({ isCreator: false }) });
+    expect(index(t.el).map((b) => b.textContent?.trim())).not.toContain('危險操作');
+  });
+
+  it('shows the fee and note of a way to pick up only once it is offered', async () => {
+    const t = await setup();
+    const row = (key: string) => must(t.el.querySelector(`[data-testid="pickup-${key}"]`));
+    expect(row('self').querySelector('input[type="number"]')).not.toBeNull();
+    const off = ['self', 'store', 'home'].filter(
+      (k) => !must(row(k).querySelector<HTMLInputElement>('input[type="checkbox"]')).checked,
+    );
+    expect(off.length).toBeGreaterThan(0);
+    for (const key of off) expect(row(key).querySelector('input[type="number"]')).toBeNull();
+    must(row(off[0]).querySelector<HTMLInputElement>('input[type="checkbox"]')).click();
+    await t.settle();
+    expect(row(off[0]).querySelector('input[type="number"]')).not.toBeNull();
+  });
+
+  it('keeps an empty optional field behind 「加上」 until it is asked for', async () => {
+    const t = await setup({ id: null });
+    const field = () => t.el.querySelector<HTMLInputElement>('[formcontrolname="noticeText"]');
+    expect(field()).toBeNull();
+    const add = must(
+      Array.from(t.el.querySelectorAll('button[uiAdd]')).find((b) =>
+        b.textContent?.includes('注意事項'),
+      ) as HTMLButtonElement | undefined,
+    );
+    add.click();
+    await t.settle();
+    expect(field()).not.toBeNull();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('starts a new group buy with what has to be filled in open, and always has its button', async () => {
+    const t = await setup({ id: null });
+    expect(t.el.querySelector('#status')).toBeNull();
+    expect(
+      ['basic', 'deadline', 'visibility', 'contacts', 'price', 'payment', 'pickup'].map(
+        (id) => fold(t.el, id).open,
+      ),
+    ).toEqual([true, true, false, false, true, false, true]);
+    expect(t.el.querySelector('#basic summary .now')?.textContent).toBe('還沒填');
+    expect(t.el.querySelector('#deadline summary .now')?.textContent).toBe('沒有截止時間');
+    expect(t.el.querySelector('#price summary .now')?.textContent).toBe('還沒填報價匯率');
+    expect(t.el.querySelector('#pickup summary .now')?.textContent).toBe('都沒開放');
+    expect(t.button('建立團購')).toBeDefined();
+    expect(t.button('還原')).toBeUndefined();
+    expect(t.el.querySelector('nav[aria-label="開新團購的目錄"]')).not.toBeNull();
+  });
+
+  it('while archived shows 已封存 and the one way back, to the creator only', async () => {
+    const archived = {
+      effectiveStatus: LifecycleStatus.ARCHIVED,
+      status: LifecycleStatus.ARCHIVED,
+    };
+    const t = await setup({ gb: groupBuy(archived) });
+    expect(t.el.querySelector('ui-segmented')).toBeNull();
+    expect(t.el.querySelector('#status ui-tag')?.textContent?.trim()).toBe('已封存');
+    t.click('還原成已截止');
+    expect((t.opened[0].data as StatusDialogData).title).toBe('還原成已截止？');
+    TestBed.resetTestingModule();
+    const manager = await setup({ gb: groupBuy({ ...archived, isCreator: false }) });
+    expect(manager.el.querySelector('#status ui-tag')?.textContent?.trim()).toBe('已封存');
+    expect(manager.button('還原成已截止')).toBeUndefined();
+  });
+});
+
 describe('organizer contacts on the group buy settings page (GB-23)', () => {
   const stored = create(OrganizerContactsSchema, {
     visibility: OrganizerContactVisibility.EVERYONE,
@@ -582,7 +762,11 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     const [label, handle] = Array.from(row.querySelectorAll('input'));
     expect([label.value, handle.value]).toEqual(['小安', 'an_buygo']);
     expect(must(row.querySelector('select')).selectedOptions[0].textContent?.trim()).toBe('LINE');
-    const radios = Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input'));
+    const radios = Array.from(
+      t.el.querySelectorAll<HTMLInputElement>(
+        '[role="radiogroup"][aria-label="聯絡方式誰看得到"] input',
+      ),
+    );
     expect(radios.map((r) => r.checked)).toEqual([false, true]);
     expect(t.el.textContent).toContain('已下單的人');
     expect(t.el.textContent).toContain('看得到這一頁的人都看得到');
@@ -591,8 +775,12 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
   it('shows no rows and no audience choice when there are none', async () => {
     const t = await setup();
     expect(rowsIn(t.el).length).toBe(0);
-    expect(t.el.querySelector('.audience')).toBeNull();
-    expect(t.el.textContent).toContain('主辦人聯絡方式（選填）');
+    expect(t.el.querySelector('[role="radiogroup"][aria-label="聯絡方式誰看得到"]')).toBeNull();
+    const part = must(t.el.querySelector('#contacts'));
+    expect(part.querySelector('summary')?.textContent).toContain('主辦人聯絡方式');
+    expect(part.querySelector('summary')?.textContent).toContain(
+      '還沒有。成員只會看到主辦人的名字',
+    );
   });
 
   it('saves a new row that starts with the display name, and the chosen audience', async () => {
@@ -606,7 +794,12 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     choosePlatform(row, 2);
     t.type(row.querySelectorAll('input')[1], '  buygo#1  ');
     t.fixture.detectChanges();
-    must(t.el.querySelectorAll<HTMLInputElement>('.audience input')[1]).click();
+    must(
+      t.el.querySelectorAll<HTMLInputElement>(
+        '[role="radiogroup"][aria-label="聯絡方式誰看得到"] input',
+      )[1],
+    ).click();
+    await t.settle();
     t.click('儲存');
     await t.settle();
     const sent = sentSettings(t);
@@ -622,6 +815,7 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     const t = await setup();
     t.click('新增聯絡方式');
     t.fixture.detectChanges();
+    await t.settle();
     t.click('儲存');
     await t.settle();
     expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
@@ -647,6 +841,7 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     t.fixture.detectChanges();
     expect(rowsIn(t.el).length).toBe(0);
     expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    await t.settle();
     t.click('儲存');
     await t.settle();
     expect(sentSettings(t).organizerContacts).toBeUndefined();
@@ -655,6 +850,7 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
   it('sends the stored contacts unchanged when something else is saved', async () => {
     const t = await setup({ gb: withContacts() });
     t.type(t.input('標題'), '新的名稱');
+    await t.settle();
     t.click('儲存');
     await t.settle();
     const sent = sentSettings(t);
@@ -705,6 +901,7 @@ describe('who can see it on the group buy settings page (GB-25)', () => {
     const t = await setup({ gb: signedIn() });
     expect(radios(t.el).map((r) => r.checked)).toEqual([false, true]);
     t.type(t.input('標題'), '新的名稱');
+    await t.settle();
     t.click('儲存');
     await t.settle();
     expect(sentSettings(t).visibility).toBe(ItemVisibility.SIGNED_IN);
@@ -717,6 +914,7 @@ describe('who can see it on the group buy settings page (GB-25)', () => {
     radios(t.el)[1].click();
     t.fixture.detectChanges();
     expect(page.hasUnsavedChanges()).toBe(true);
+    await t.settle();
     t.click('儲存');
     await t.settle();
     expect(sentSettings(t).visibility).toBe(ItemVisibility.SIGNED_IN);
@@ -727,6 +925,7 @@ describe('who can see it on the group buy settings page (GB-25)', () => {
   it('changes back to 所有人', async () => {
     const t = await setup({ gb: signedIn() });
     radios(t.el)[0].click();
+    await t.settle();
     t.click('儲存');
     await t.settle();
     expect(sentSettings(t).visibility).toBe(ItemVisibility.EVERYONE);

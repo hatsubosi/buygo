@@ -159,6 +159,7 @@
                 ></ui-choice
               >
             </app-status-deadline>
+            <p class="hint">誰看得到</p>
             <app-visibility-block [control]="c.visibility" />
           </section>
 
@@ -175,12 +176,14 @@
             />
           </section>
 
-          <app-organizer-contacts-block
-            class="card"
-            participantsLabel="已報名的人"
-            [rows]="c.organizerContacts"
-            [visibility]="c.organizerVisibility"
-          />
+          <section class="card" aria-labelledby="contacts-title">
+            <h3 id="contacts-title">主辦人聯絡方式（選填）</h3>
+            <app-organizer-contacts-block
+              participantsLabel="已報名的人"
+              [rows]="c.organizerContacts"
+              [visibility]="c.organizerVisibility"
+            />
+          </section>
         </div>
       </div>
 
@@ -402,14 +405,17 @@
             </section>
           }
         } @else if (event(); as ev) {
-          <app-managers-section
-            [event]="ev"
-            [favorites]="favorites()"
-            [favoritesFailed]="favoritesFailed()"
-            (changed)="refresh()"
-            (favoritesChanged)="loadFavorites()"
-            (left)="forgetChanges()"
-          />
+          <section class="card" aria-labelledby="managers-title">
+            <h3 id="managers-title">創建者與管理員</h3>
+            <app-managers-section
+              [event]="ev"
+              [favorites]="favorites()"
+              [favoritesFailed]="favoritesFailed()"
+              (changed)="refresh()"
+              (favoritesChanged)="loadFavorites()"
+              (left)="forgetChanges()"
+            />
+          </section>
         }
       </div>
 

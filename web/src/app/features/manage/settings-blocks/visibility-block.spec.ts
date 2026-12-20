@@ -15,9 +15,9 @@ function setup(value?: ItemVisibility) {
 }
 
 describe('VisibilityBlockComponent (GB-25, EV-07)', () => {
-  it('offers the two options in the owner words, under 誰看得到', () => {
+  it('offers the two options in the owner words, as a group named 誰看得到', () => {
     const t = setup();
-    expect(t.el.querySelector('fieldset')?.querySelector('legend')?.textContent).toBe('誰看得到');
+    expect(t.el.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('誰看得到');
     expect(t.radios().map((r) => r.closest('label')?.textContent?.trim())).toEqual([
       '所有人（會出現在首頁）',
       '登入的人（要有連結，不在首頁）',

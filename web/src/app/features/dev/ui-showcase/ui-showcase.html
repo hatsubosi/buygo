@@ -427,6 +427,28 @@
   </section>
 
   <section>
+    <h2>設定頁的骨架</h2>
+    <p class="hint">
+      900px 起左邊有目錄，改過的那一區帶一個點；收合列收著時寫現在的設定，改過的標「改過」。
+    </p>
+    <ui-settings label="示範的目錄" [groups]="settingsIndex" (go)="settingsAsked.set($event)">
+      <ui-sheet sub padded heading="狀態與截止" id="demo-status">
+        <p class="fold-demo">最常改的放最上面，永遠開著。</p>
+      </ui-sheet>
+      <h3 uiSettingsGroup>錢與取貨</h3>
+      <ui-sheet>
+        <ui-fold id="demo-price" heading="價格換算" summary="JPY 日圓，報價匯率 0.22" closedOnly>
+          <p class="fold-demo">打開時不再重複上面那一行。</p>
+        </ui-fold>
+        <ui-fold id="demo-pay" heading="收款" summary="訂時先收。現金、轉帳" mark="改過" closedOnly>
+          <p class="fold-demo">改過的那一區在箭頭旁邊有標籤。</p>
+        </ui-fold>
+      </ui-sheet>
+    </ui-settings>
+    <p class="note">目錄點了：{{ settingsAsked() || '還沒點' }}</p>
+  </section>
+
+  <section>
     <h2>底部列</h2>
     <ui-segmented label="底部列" [options]="bars" [(value)]="bar" />
     <p class="note">選了會固定在視窗底部；提示訊息會讓到它上面。</p>

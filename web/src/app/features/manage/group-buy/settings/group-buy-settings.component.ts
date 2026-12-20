@@ -10,9 +10,9 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, type AbstractControl } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { startWith } from 'rxjs';
@@ -32,22 +32,36 @@ import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiAdd, UiAdds } from '../../../../shared/ui/add/add';
 import { UiAlert } from '../../../../shared/ui/alert/alert';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiFold } from '../../../../shared/ui/fold/fold';
+import { UiImagePick } from '../../../../shared/ui/image-pick/image-pick';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSaveBar } from '../../../../shared/ui/save-bar/save-bar';
+import { UiSettings, type UiSettingsGroup } from '../../../../shared/ui/settings/settings';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
-import { coverColour } from '../../../../shared/utils/cover-colour';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
-import { toInput, withDeviceZone } from '../../../../shared/utils/local-time';
+import {
+  formatDateTime,
+  fromInput,
+  toInput,
+  withDeviceZone,
+} from '../../../../shared/utils/local-time';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { OrganizerContactsBlockComponent } from '../../settings-blocks/organizer-contacts-block';
-import { VisibilityBlockComponent } from '../../settings-blocks/visibility-block';
+import { contactsSummary } from '../../settings-blocks/organizer-contacts-form';
+import {
+  VisibilityBlockComponent,
+  visibilitySummary,
+} from '../../settings-blocks/visibility-block';
 import { PaymentMethodsBlockComponent } from '../../settings-blocks/payment-methods-block';
 import {
   STATUS,
@@ -58,6 +72,7 @@ import {
 import { ManagersSectionComponent } from './managers-section';
 import {
   CURRENCIES,
+  describeRounding,
   fieldError,
   LIMITS,
   PICKUP_TYPES,
@@ -69,13 +84,29 @@ import {
 } from './settings-form';
 import { StatusDialogComponent, type StatusDialogData } from './status-dialog';
 import { TemplateDialogComponent, type TemplateDialogData } from './template-dialog';
-import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { type HasUnsavedChanges, warnBeforeUnload } from '../../../../shared/utils/unsaved-changes';
 
 const ROUND_MODES: Partial<Record<RoundingMethod, RoundMode>> = {
   [RoundingMethod.FLOOR]: 'floor',
   [RoundingMethod.CEIL]: 'ceil',
   [RoundingMethod.ROUND]: 'round',
+};
+
+/** The parts of the page that fold, by the `id` of their row. */
+type Part =
+  'basic' | 'deadline' | 'visibility' | 'contacts' | 'price' | 'payment' | 'pickup' | 'managers';
+
+/** The parts and what the index and the save bar call them. */
+const PART_NAMES: Record<Part | 'status', string> = {
+  status: '狀態與截止',
+  basic: '基本資料',
+  deadline: '截止',
+  visibility: '誰看得到',
+  contacts: '主辦人聯絡方式',
+  price: '價格換算',
+  payment: '收款',
+  pickup: '取貨方式與國內運費',
+  managers: '創建者與管理員',
 };
 
 /** Server messages written for the organizer (A-1's checks, field limits). */
@@ -92,20 +123,26 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     ManagersSectionComponent,
     OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
+    UiAdd,
+    UiAdds,
     UiAlert,
-    UiBottomBar,
     UiButton,
     UiChoice,
     UiField,
-    UiIcon,
+    UiFold,
+    UiImagePick,
     UiInput,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSaveBar,
+    UiSettings,
+    UiSheet,
     UiSkeleton,
     VisibilityBlockComponent,
   ],
@@ -127,10 +164,8 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly location = inject(Location);
 
   /** Null on /manage/g/new. */
-  private readonly id = this.route.snapshot.paramMap.get('id');
+  protected readonly id = this.route.snapshot.paramMap.get('id');
   protected readonly isNew = this.id === null;
-  /** The flat colour of a cover that is missing; the neutral one while the item is new. */
-  protected readonly coverBackground = coverColour(this.id);
 
   protected readonly form = settingsForm();
   protected readonly c = this.form.controls;
@@ -197,6 +232,198 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   });
   protected readonly isCreator = computed(() => this.groupBuy()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.groupBuy()?.effectiveStatus));
+
+  /**
+   * Counts every change of the form. Read after the event that caused it has
+   * finished, because a control is often marked dirty just after its value is set.
+   */
+  private readonly tick = signal(0);
+  protected readonly dirty = computed(() => this.tick() >= 0 && this.form.dirty);
+  /** The parts open now. A new group buy starts with what has to be filled in; settings with the first. */
+  private readonly open = signal<ReadonlySet<Part>>(
+    new Set<Part>(this.isNew ? ['basic', 'deadline', 'price', 'pickup'] : ['basic']),
+  );
+  /** Optional fields brought out with 「加上⋯」 while still empty. */
+  private readonly extra = signal<ReadonlySet<string>>(new Set());
+  /** The parts with a change that is not saved yet. */
+  private readonly changed = computed<ReadonlySet<Part | 'status'>>(() => {
+    this.tick();
+    const found = new Set<Part | 'status'>();
+    for (const part of Object.keys(PART_NAMES) as (Part | 'status')[]) {
+      if (this.controlsOf(part).some((control) => control.dirty)) found.add(part);
+    }
+    return found;
+  });
+  /** 「基本資料、收款」: what the save bar says was changed. */
+  protected readonly changedNames = computed(() =>
+    [...this.changed()].map((part) => PART_NAMES[part]).join('、'),
+  );
+  /** The line under each part's name: how it is set now. */
+  protected readonly summary = computed<Record<Part, string>>(() => {
+    this.tick();
+    const v = this.form.getRawValue();
+    const gb = this.groupBuy();
+    const has: string[] = [];
+    const lacks: string[] = [];
+    (v.coverImageKey ? has : lacks).push('封面圖');
+    (v.description.trim() ? has : lacks).push('說明');
+    (v.expectedArrivalText.trim() ? has : lacks).push('預定到貨說明');
+    (v.noticeText.trim() ? has : lacks).push('注意事項');
+    const title = v.title.trim();
+    const basic =
+      !title && has.length === 0
+        ? '還沒填'
+        : [
+            `${title || '還沒填標題'}。`,
+            has.length ? `有${has.join('、')}` : '',
+            has.length && lacks.length ? '，' : '',
+            lacks.length ? `沒有${lacks.join('、')}` : '',
+          ].join('');
+    const due = v.deadline ? fromInput(v.deadline) : undefined;
+    const methods = [v.cash ? '現金' : '', v.transfer ? '轉帳' : ''].filter(Boolean);
+    const pickups = PICKUP_TYPES.filter(({ key }) => v[key].enabled).map(({ key, label }) => {
+      const fee = Number(v[key].fee) || 0;
+      return fee > 0 ? `${label} ${formatTwd(BigInt(Math.trunc(fee)))}` : `${label}免運`;
+    });
+    const rate = v.exchangeRate.trim();
+    const currency = this.currencies().find((cur) => cur.code === v.sourceCurrency);
+    const managers = gb?.managers ?? [];
+    return {
+      basic,
+      deadline: due ? `${formatDateTime(due)} 截止` : '沒有截止時間',
+      visibility: visibilitySummary(v.visibility),
+      contacts: contactsSummary(v.organizerContacts, v.organizerVisibility, '已下單的人'),
+      price: rate
+        ? `${currency?.label ?? v.sourceCurrency}，報價匯率 ${rate}，${describeRounding(v.roundingMethod, v.roundingDigit)}`
+        : '還沒填報價匯率',
+      payment: `${v.paymentTiming === PaymentTiming.AT_DELIVERY ? '出貨時收' : '訂時先收'}。${
+        methods.length ? methods.join('、') : '還沒選付款方式'
+      }`,
+      pickup: pickups.length
+        ? `${v.pickupTiming === PickupTiming.AT_ARRIVAL ? '貨到國內後再選' : '下單時就選'}。${pickups.join('、')}`
+        : '都沒開放',
+      managers: this.isNew
+        ? this.favoritesFailed()
+          ? '常用管理員讀取失敗'
+          : this.picked().size > 0
+            ? `勾了 ${this.picked().size} 人`
+            : '都沒勾'
+        : `創建者是 ${gb?.creator?.displayName ?? ''}。${
+            managers.length
+              ? `管理員 ${managers.length} 人：${managers.map((m) => m.displayName).join('、')}`
+              : '沒有其他管理員'
+          }`,
+    };
+  });
+  /** The index at the left of a wide screen: every part, the changed ones marked. */
+  protected readonly index = computed<UiSettingsGroup[]>(() => {
+    const changed = this.changed();
+    const item = (id: Part | 'status', label = PART_NAMES[id]) => ({
+      id,
+      label,
+      changed: changed.has(id),
+    });
+    const groups: UiSettingsGroup[] = [];
+    if (!this.isNew) groups.push({ name: '常改的', items: [item('status')] });
+    groups.push({
+      name: '頁面上的內容',
+      items: [
+        item('basic'),
+        ...(this.isNew ? [item('deadline')] : []),
+        item('visibility'),
+        item('contacts'),
+      ],
+    });
+    groups.push({ name: '錢與取貨', items: [item('price'), item('payment'), item('pickup')] });
+    if (!this.isNew) groups.push({ name: '誰能管', items: [item('managers')] });
+    else if (this.favoritesFailed() || this.favorites().length > 0) {
+      groups.push({ name: '誰能管', items: [item('managers', '常用管理員')] });
+    }
+    if (!this.isNew && this.isCreator()) {
+      groups.push({ name: '其他', items: [{ id: 'danger', label: '危險操作' }] });
+    }
+    return groups;
+  });
+
+  constructor() {
+    this.form.events
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => queueMicrotask(() => this.tick.update((n) => n + 1)));
+  }
+
+  /** The controls a part holds: a change or a mistake in one of them is the part's. */
+  private controlsOf(part: Part | 'status'): AbstractControl[] {
+    const c = this.c;
+    switch (part) {
+      case 'status':
+        return this.isNew ? [] : [c.deadline];
+      case 'deadline':
+        return this.isNew ? [c.deadline] : [];
+      case 'basic':
+        return [c.title, c.coverImageKey, c.description, c.expectedArrivalText, c.noticeText];
+      case 'visibility':
+        return [c.visibility];
+      case 'contacts':
+        return [c.organizerContacts, c.organizerVisibility];
+      case 'price':
+        return [c.sourceCurrency, c.exchangeRate, c.roundingMethod, c.roundingDigit];
+      case 'payment':
+        return [c.paymentTiming, c.cash, c.transfer, c.transferInstructions];
+      case 'pickup':
+        return [c.pickupTiming, c.self, c.store, c.home, c.storeInfoMode, c.storeExternalUrl];
+      case 'managers':
+        return [];
+    }
+  }
+
+  protected isOpen(part: Part): boolean {
+    return this.open().has(part);
+  }
+
+  protected setOpen(part: Part, open: boolean): void {
+    if (this.open().has(part) === open) return;
+    this.open.update((set) => {
+      const next = new Set(set);
+      if (open) next.add(part);
+      else next.delete(part);
+      return next;
+    });
+  }
+
+  /** 「改過」 beside a part with an unsaved change (a new group buy is all new: no marks). */
+  protected markOf(part: Part): string {
+    return !this.isNew && this.changed().has(part) ? '改過' : '';
+  }
+
+  /** An optional field is on the page once it holds something, was asked for, or is wrong. */
+  protected showing(control: AbstractControl<string>, key: string): boolean {
+    return control.value !== '' || this.extra().has(key) || control.invalid;
+  }
+
+  /** 「加上⋯」: brings the field out and moves into it. */
+  protected bringOut(key: string, controlName: string): void {
+    this.extra.update((set) => new Set(set).add(key));
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[formcontrolname="${controlName}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** A line of the index: opens the part and moves there. */
+  protected goTo(id: string): void {
+    if (id in PART_NAMES && id !== 'status') this.setOpen(id as Part, true);
+    afterNextRender(
+      () => {
+        const part = this.host.nativeElement.querySelector<HTMLElement>(`#${id}`);
+        part?.scrollIntoView?.({ block: 'start' });
+        (part?.querySelector<HTMLElement>('summary') ?? part)?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
 
   ngOnInit(): void {
     void this.loadFavorites();
@@ -276,10 +503,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
-  protected async onCoverPicked(input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  protected async onCoverPicked(file: File): Promise<void> {
     this.coverError.set('');
     this.uploadingCover.set(true);
     try {
@@ -328,10 +552,28 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       });
   }
 
+  /** 還原: back to what is stored; nothing was sent. */
+  protected revert(): void {
+    const gb = this.groupBuy();
+    if (!gb) return;
+    resetSettingsForm(this.form, gb.settings);
+    this.extraCurrency.set(gb.settings?.sourceCurrency ?? '');
+    this.coverUrl.set(gb.coverImageUrl);
+    this.coverError.set('');
+    this.saveError.set('');
+    this.extra.set(new Set());
+  }
+
   protected async save(): Promise<void> {
     this.saveError.set('');
     this.form.markAllAsTouched();
     if (this.form.invalid) {
+      // A folded part with a mistake opens, so the field can take focus.
+      for (const part of Object.keys(PART_NAMES) as (Part | 'status')[]) {
+        if (part !== 'status' && this.controlsOf(part).some((control) => control.invalid)) {
+          this.setOpen(part, true);
+        }
+      }
       this.focusFirstInvalid();
       return;
     }
@@ -352,6 +594,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       this.show(updated);
       resetSettingsForm(this.form, updated.settings);
       this.coverUrl.set(updated.coverImageUrl);
+      this.extra.set(new Set());
       this.toast.show('已儲存');
     } catch (err) {
       // The input stays; the server's reason goes beside 儲存 (GB-20, GB-21, PR-12).

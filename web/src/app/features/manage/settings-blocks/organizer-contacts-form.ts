@@ -14,6 +14,7 @@ import {
   type OrganizerContacts,
   OrganizerContactsSchema,
 } from '../../../core/api/gen/buygo/v1/common_pb';
+import { platformLabel } from '../../groupbuy/checkout';
 
 /** Backend limits (GB-23, EV-05; domain/organizer), kept in the inputs' maxlength. */
 export const CONTACT_LIMITS = { max: 5, label: 50, handle: 100 } as const;
@@ -102,4 +103,23 @@ export function contactError(c: AbstractControl, label: string): string {
   if (e['required'] || e['blank']) return label === '平台' ? '請選擇平台' : `請填${label}`;
   if (e['maxlength']) return `${label}最多 ${e['maxlength'].requiredLength} 字`;
   return `${label}不正確`;
+}
+
+/**
+ * 「2 個：小安（LINE）、客服（LINE）。所有人看得到」: the rows in one line, for
+ * the folded row of a settings page. `participants` is the page's word for the
+ * default audience (已下單的人, 已報名的人).
+ */
+export function contactsSummary(
+  rows: { label: string; platform: ContactPlatform }[],
+  visibility: OrganizerContactVisibility,
+  participants: string,
+): string {
+  if (rows.length === 0) return '還沒有。成員只會看到主辦人的名字';
+  const names = rows.map((r) => {
+    const platform = platformLabel(r.platform);
+    return `${r.label.trim() || '沒填稱呼'}${platform ? `（${platform}）` : ''}`;
+  });
+  const who = visibility === OrganizerContactVisibility.EVERYONE ? '所有人' : participants;
+  return `${rows.length} 個：${names.join('、')}。${who}看得到`;
 }

@@ -1,34 +1,11 @@
-<div class="page">
+<ui-page [sub]="!isNew">
   @if (isNew) {
-    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
+    <ui-page-header backLabel="我經營的" backLink="/manage" heading="開新團購" />
+  } @else {
+    <ui-page-header sub heading="團購設定" />
   }
   @if (ready() && managersFailed()) {
     <ui-alert>團購已建立，管理員沒有加入成功</ui-alert>
-  }
-  @if (isNew || ready()) {
-    <div class="save-bar">
-      @if (isNew) {
-        <h1>開新團購</h1>
-      } @else {
-        <h2>團購設定</h2>
-      }
-      @if (ready()) {
-        <div class="save-bar__act" uiBottomBar>
-          @if (saveError()) {
-            <p class="save__error" role="alert" data-testid="save-error">{{ saveError() }}</p>
-          }
-          <button
-            uiButton="primary"
-            type="button"
-            [submitting]="saving()"
-            [disabled]="uploadingCover()"
-            (click)="save()"
-          >
-            {{ isNew ? '建立團購' : '儲存' }}
-          </button>
-        </div>
-      }
-    </div>
   }
 
   @if (loading()) {
@@ -38,307 +15,451 @@
   } @else if (loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else {
-    <form class="grid" (ngSubmit)="save()" [formGroup]="form" novalidate>
-      <div class="col">
-        <section class="card" aria-labelledby="basic-title">
-          <h3 id="basic-title">基本資料</h3>
-          <ui-field label="標題" [error]="fieldError(c.title, '標題')">
-            <input uiInput formControlName="title" [maxlength]="limits.title" />
-          </ui-field>
-          <div class="cover" role="group" aria-labelledby="cover-label">
-            <span id="cover-label" class="ui-field__name cover__label">封面圖（選填）</span>
-            @if (coverUrl()) {
-              <img class="cover__img" [src]="coverUrl()" alt="封面圖" />
-            } @else {
-              <span
-                class="cover__img cover__img--empty"
-                aria-hidden="true"
-                [style.background]="coverBackground"
-                >封面圖</span
-              >
-            }
-            <div class="cover__acts">
-              <button
-                uiButton="secondary"
-                type="button"
-                [submitting]="uploadingCover()"
-                (click)="file.click()"
-              >
-                {{ coverUrl() ? '更換封面圖' : '上傳封面圖' }}
-              </button>
-              <input
-                #file
-                class="file"
-                type="file"
-                accept="image/*"
-                tabindex="-1"
-                aria-hidden="true"
-                (change)="onCoverPicked(file)"
-              />
-              @if (coverUrl() && !uploadingCover()) {
-                <button uiButton="text" type="button" (click)="removeCover()">移除封面圖</button>
+    <ui-settings
+      [label]="isNew ? '開新團購的目錄' : '設定的目錄'"
+      [groups]="index()"
+      (go)="goTo($event)"
+    >
+      <form (ngSubmit)="save()" [formGroup]="form" novalidate>
+        @if (!isNew) {
+          <!-- What changes most often once it is open: always in sight, at the top. -->
+          <ui-sheet sub padded heading="狀態與截止" id="status" tabindex="-1">
+            <app-status-deadline
+              class="top"
+              [isCreator]="isCreator()"
+              [current]="currentStatus()"
+              [shown]="shownStatus()"
+              [deadline]="c.deadline"
+              deadlineLabel="截止時間（選填；時間到自動截止）"
+              [deadlineHint]="deadlineHint()"
+              [deadlineError]="fieldError(c.deadline, '截止時間')"
+              (pick)="askStatus($event)"
+            />
+          </ui-sheet>
+        }
+
+        <h3 uiSettingsGroup>頁面上的內容</h3>
+        <ui-sheet>
+          <ui-fold
+            id="basic"
+            heading="基本資料"
+            closedOnly
+            [summary]="summary().basic"
+            [mark]="markOf('basic')"
+            [open]="isOpen('basic')"
+            (openChange)="setOpen('basic', $event)"
+          >
+            <div class="part">
+              <ui-field label="標題" [error]="fieldError(c.title, '標題')">
+                <input uiInput formControlName="title" [maxlength]="limits.title" />
+              </ui-field>
+              <div class="cover" role="group" aria-labelledby="cover-label">
+                <span id="cover-label" class="name">封面圖（選填）</span>
+                <ui-image-pick
+                  what="封面圖"
+                  [itemId]="id ?? undefined"
+                  [url]="coverUrl()"
+                  [busy]="uploadingCover()"
+                  (picked)="onCoverPicked($event)"
+                  (removed)="removeCover()"
+                />
+                @if (coverError()) {
+                  <p class="error" role="alert">{{ coverError() }}</p>
+                }
+              </div>
+              <ui-field label="說明" optional [error]="fieldError(c.description, '說明')">
+                <textarea
+                  uiInput
+                  rows="3"
+                  formControlName="description"
+                  [maxlength]="limits.description"
+                ></textarea>
+              </ui-field>
+              @if (showing(c.expectedArrivalText, 'arrival')) {
+                <ui-field
+                  label="預定到貨說明"
+                  optional
+                  [error]="fieldError(c.expectedArrivalText, '預定到貨說明')"
+                >
+                  <input
+                    uiInput
+                    formControlName="expectedArrivalText"
+                    [maxlength]="limits.expectedArrival"
+                  />
+                </ui-field>
+              }
+              @if (showing(c.noticeText, 'notice')) {
+                <ui-field
+                  label="注意事項（選填；有填的話成員要同意才能下單）"
+                  [error]="fieldError(c.noticeText, '注意事項')"
+                >
+                  <textarea
+                    uiInput
+                    rows="4"
+                    formControlName="noticeText"
+                    [maxlength]="limits.notice"
+                  ></textarea>
+                </ui-field>
+              }
+              @if (!showing(c.expectedArrivalText, 'arrival') || !showing(c.noticeText, 'notice')) {
+                <div uiAdds>
+                  @if (!showing(c.expectedArrivalText, 'arrival')) {
+                    <button uiAdd (click)="bringOut('arrival', 'expectedArrivalText')">
+                      預定到貨說明
+                    </button>
+                  }
+                  @if (!showing(c.noticeText, 'notice')) {
+                    <button uiAdd (click)="bringOut('notice', 'noticeText')">
+                      注意事項 <small>有填的話成員要同意才能下單</small>
+                    </button>
+                  }
+                </div>
               }
             </div>
-          </div>
-          @if (coverError()) {
-            <p class="error" role="alert">{{ coverError() }}</p>
+          </ui-fold>
+
+          @if (isNew) {
+            <ui-fold
+              id="deadline"
+              heading="截止"
+              closedOnly
+              [summary]="summary().deadline"
+              [open]="isOpen('deadline')"
+              (openChange)="setOpen('deadline', $event)"
+            >
+              <div class="part">
+                <app-status-deadline
+                  [showStatus]="false"
+                  [deadline]="c.deadline"
+                  deadlineLabel="截止時間（選填；時間到自動截止）"
+                  [deadlineHint]="deadlineHint()"
+                  [deadlineError]="fieldError(c.deadline, '截止時間')"
+                />
+              </div>
+            </ui-fold>
           }
-          <ui-field label="說明" optional [error]="fieldError(c.description, '說明')">
-            <textarea
-              uiInput
-              rows="3"
-              formControlName="description"
-              [maxlength]="limits.description"
-            ></textarea>
-          </ui-field>
-          <ui-field
-            label="預定到貨說明"
-            optional
-            [error]="fieldError(c.expectedArrivalText, '預定到貨說明')"
+
+          <ui-fold
+            id="visibility"
+            heading="誰看得到"
+            closedOnly
+            [summary]="summary().visibility"
+            [mark]="markOf('visibility')"
+            [open]="isOpen('visibility')"
+            (openChange)="setOpen('visibility', $event)"
           >
-            <input
-              uiInput
-              formControlName="expectedArrivalText"
-              [maxlength]="limits.expectedArrival"
-            />
-          </ui-field>
-          <ui-field
-            label="注意事項（選填；有填的話成員要同意才能下單）"
-            [error]="fieldError(c.noticeText, '注意事項')"
-          >
-            <textarea
-              uiInput
-              rows="4"
-              formControlName="noticeText"
-              [maxlength]="limits.notice"
-            ></textarea>
-          </ui-field>
-        </section>
-
-        <section class="card" aria-labelledby="status-title">
-          <h3 id="status-title">{{ isNew ? '截止' : '狀態與截止' }}</h3>
-          <app-status-deadline
-            [showStatus]="!isNew"
-            [isCreator]="isCreator()"
-            [current]="currentStatus()"
-            [shown]="shownStatus()"
-            [deadline]="c.deadline"
-            deadlineLabel="截止時間（選填；時間到自動截止）"
-            [deadlineHint]="deadlineHint()"
-            [deadlineError]="fieldError(c.deadline, '截止時間')"
-            (pick)="askStatus($event)"
-          />
-          <app-visibility-block [control]="c.visibility" />
-        </section>
-
-        <section class="card" aria-labelledby="pay-title">
-          <h3 id="pay-title">收款</h3>
-          <fieldset>
-            <legend>收款時機（成員下單時會看到）</legend>
-            <ui-choice
-              ><input
-                type="radio"
-                formControlName="paymentTiming"
-                [value]="PaymentTiming.AT_ORDER"
-              />訂時先收</ui-choice
-            >
-            <ui-choice
-              ><input
-                type="radio"
-                formControlName="paymentTiming"
-                [value]="PaymentTiming.AT_DELIVERY"
-              />出貨時收</ui-choice
-            >
-            <p class="hint">
-              之後可以改。改成「訂時先收」時，還沒付清的成員會在訂單頁看到提示；系統不會主動通知，請另外告知。
-            </p>
-          </fieldset>
-          <app-payment-methods
-            [cash]="c.cash"
-            [transfer]="c.transfer"
-            [instructions]="c.transferInstructions"
-            [instructionsMax]="limits.transfer"
-            [instructionsError]="fieldError(c.transferInstructions, '轉帳說明')"
-          />
-        </section>
-
-        <app-organizer-contacts-block
-          class="card"
-          participantsLabel="已下單的人"
-          [rows]="c.organizerContacts"
-          [visibility]="c.organizerVisibility"
-        />
-      </div>
-
-      <div class="col">
-        <section class="card" aria-labelledby="price-title">
-          <div class="card__head">
-            <h3 id="price-title">價格換算</h3>
-            <button uiButton="secondary" type="button" (click)="openTemplates()">
-              套用匯率進位模板
-            </button>
-          </div>
-          <div class="pair">
-            <ui-field label="來源幣別">
-              <select uiInput formControlName="sourceCurrency">
-                @for (cur of currencies(); track cur.code) {
-                  <option [value]="cur.code">{{ cur.label }}</option>
-                }
-              </select>
-            </ui-field>
-            <ui-field label="報價匯率" [error]="fieldError(c.exchangeRate, '報價匯率')">
-              <input
-                uiInput
-                inputmode="decimal"
-                formControlName="exchangeRate"
-                autocomplete="off"
-              />
-            </ui-field>
-            <ui-field label="進位方式">
-              <select uiInput formControlName="roundingMethod">
-                @for (m of roundingMethods; track m.value) {
-                  <option [ngValue]="m.value">{{ m.label }}</option>
-                }
-              </select>
-            </ui-field>
-            <ui-field label="進位到">
-              <select uiInput formControlName="roundingDigit">
-                @for (d of roundingDigits; track d.value) {
-                  <option [ngValue]="d.value">{{ d.label }}</option>
-                }
-              </select>
-            </ui-field>
-          </div>
-          <div class="preview">
-            <ui-field label="試算">
-              <input uiInput inputmode="decimal" [formControl]="previewAmount" autocomplete="off" />
-            </ui-field>
-            <p class="preview__result" aria-live="polite">{{ preview() ?? '—' }}</p>
-          </div>
-          <p class="hint">試算，實際價格以儲存後商品頁顯示的為準。</p>
-          <p class="hint">計價方式、實際結匯匯率與重新計價在「費用與獲利」分頁。</p>
-        </section>
-
-        <section class="card" aria-labelledby="pickup-title">
-          <h3 id="pickup-title">取貨方式與國內運費</h3>
-          <ui-field label="成員什麼時候選取貨方式">
-            <select uiInput formControlName="pickupTiming">
-              <option [ngValue]="PickupTiming.AT_ORDER">下單時就選</option>
-              <option [ngValue]="PickupTiming.AT_ARRIVAL">貨到國內後再選</option>
-            </select>
-          </ui-field>
-          @for (p of pickupTypes; track p.key) {
-            <div class="pickup" [formGroupName]="p.key" [attr.data-testid]="'pickup-' + p.key">
-              <div class="pickup__top">
-                <ui-choice
-                  ><input type="checkbox" formControlName="enabled" />{{ p.label }}</ui-choice
-                >
-                <ui-field
-                  class="pickup__fee"
-                  label="運費"
-                  [error]="fieldError(c[p.key].controls.fee, '運費')"
-                >
-                  <input
-                    uiInput
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                    formControlName="fee"
-                    [attr.aria-label]="p.label + '的運費'"
-                  />
-                </ui-field>
-              </div>
-              <div class="note">
-                <ui-field label="備註（選填，給成員看）">
-                  <input
-                    uiInput
-                    formControlName="note"
-                    [maxlength]="limits.pickupNote"
-                    [attr.aria-label]="p.label + '的備註'"
-                  />
-                </ui-field>
-                <span class="note__count" aria-live="polite"
-                  >{{ c[p.key].controls.note.value.length }} / {{ limits.pickupNote }}</span
-                >
-              </div>
+            <div class="part">
+              <app-visibility-block [control]="c.visibility" />
             </div>
-          }
-          <fieldset>
-            <legend>店到店的收件資料怎麼收</legend>
-            <ui-choice
-              ><input
-                type="radio"
-                formControlName="storeInfoMode"
-                [value]="PickupInfoMode.COLLECT"
-              />在這裡填門市與收件人</ui-choice
-            >
-            <ui-choice
-              ><input
-                type="radio"
-                formControlName="storeInfoMode"
-                [value]="PickupInfoMode.EXTERNAL_LINK"
-              />給連結，讓成員到超商系統自己填</ui-choice
-            >
-            @if (c.storeInfoMode.value === PickupInfoMode.EXTERNAL_LINK) {
-              <ui-field
-                label="超商系統的連結（可以先留空，寄出前再補；也可以出貨時給每個人各自的連結）"
-                [error]="fieldError(c.storeExternalUrl, '連結')"
-              >
-                <input uiInput type="url" formControlName="storeExternalUrl" autocomplete="off" />
-              </ui-field>
-            }
-          </fieldset>
-          <p class="hint">
-            國內運費由成員依自己選的取貨方式負擔。用超商系統時運費通常在那邊付，這裡的運費可以填 0。
-          </p>
-        </section>
+          </ui-fold>
 
-        @if (isNew) {
-          @if (favoritesFailed()) {
-            <section class="card" aria-labelledby="fav-title" data-testid="favorites-failed">
-              <h3 id="fav-title">常用管理員</h3>
-              <div class="favs-failed" role="alert">
-                <span>常用管理員讀取失敗</span>
-                <button uiButton="secondary" type="button" (click)="loadFavorites()">
-                  再試一次
+          <ui-fold
+            id="contacts"
+            heading="主辦人聯絡方式"
+            closedOnly
+            [summary]="summary().contacts"
+            [mark]="markOf('contacts')"
+            [open]="isOpen('contacts')"
+            (openChange)="setOpen('contacts', $event)"
+          >
+            <div class="part">
+              <app-organizer-contacts-block
+                participantsLabel="已下單的人"
+                [rows]="c.organizerContacts"
+                [visibility]="c.organizerVisibility"
+              />
+            </div>
+          </ui-fold>
+        </ui-sheet>
+
+        <h3 uiSettingsGroup>錢與取貨</h3>
+        <ui-sheet>
+          <ui-fold
+            id="price"
+            heading="價格換算"
+            closedOnly
+            [summary]="summary().price"
+            [mark]="markOf('price')"
+            [open]="isOpen('price')"
+            (openChange)="setOpen('price', $event)"
+          >
+            <div class="part">
+              <div>
+                <button uiButton="secondary" size="small" type="button" (click)="openTemplates()">
+                  套用匯率進位模板
                 </button>
               </div>
-            </section>
-          } @else if (favorites().length > 0) {
-            <section class="card" aria-labelledby="fav-title">
-              <h3 id="fav-title">常用管理員</h3>
-              <p class="hint">
-                預設都不勾。勾選的人在團購建立後直接成為管理員，之後也可以在設定頁增減。
-              </p>
-              <ul class="favs">
-                @for (user of favorites(); track user.id) {
-                  <li>
-                    <ui-choice
-                      ><input
-                        type="checkbox"
-                        [checked]="picked().has(user.id)"
-                        (change)="togglePicked(user.id, $any($event.target).checked)"
-                      />{{ user.displayName }}</ui-choice
+              <div class="pair">
+                <ui-field label="來源幣別">
+                  <select uiInput formControlName="sourceCurrency">
+                    @for (cur of currencies(); track cur.code) {
+                      <option [value]="cur.code">{{ cur.label }}</option>
+                    }
+                  </select>
+                </ui-field>
+                <ui-field label="報價匯率" [error]="fieldError(c.exchangeRate, '報價匯率')">
+                  <input
+                    uiInput
+                    inputmode="decimal"
+                    formControlName="exchangeRate"
+                    autocomplete="off"
+                  />
+                </ui-field>
+                <ui-field label="進位方式">
+                  <select uiInput formControlName="roundingMethod">
+                    @for (m of roundingMethods; track m.value) {
+                      <option [ngValue]="m.value">{{ m.label }}</option>
+                    }
+                  </select>
+                </ui-field>
+                <ui-field label="進位到">
+                  <select uiInput formControlName="roundingDigit">
+                    @for (d of roundingDigits; track d.value) {
+                      <option [ngValue]="d.value">{{ d.label }}</option>
+                    }
+                  </select>
+                </ui-field>
+                <ui-field label="試算">
+                  <input
+                    uiInput
+                    inputmode="decimal"
+                    [formControl]="previewAmount"
+                    autocomplete="off"
+                  />
+                </ui-field>
+                <p class="calc" aria-live="polite" data-testid="price-preview">
+                  {{ preview() ?? '—' }}
+                </p>
+              </div>
+              <p class="hint">試算，實際價格以儲存後商品頁顯示的為準。</p>
+              <p class="hint">計價方式、實際結匯匯率與重新計價在「費用與獲利」分頁。</p>
+            </div>
+          </ui-fold>
+
+          <ui-fold
+            id="payment"
+            heading="收款"
+            closedOnly
+            [summary]="summary().payment"
+            [mark]="markOf('payment')"
+            [open]="isOpen('payment')"
+            (openChange)="setOpen('payment', $event)"
+          >
+            <div class="part">
+              <div class="set">
+                <span class="name" aria-hidden="true"
+                  >收款時機<span class="opt">成員下單時會看到</span></span
+                >
+                <div class="ui-rows" role="radiogroup" aria-label="收款時機（成員下單時會看到）">
+                  <ui-choice
+                    ><input
+                      type="radio"
+                      formControlName="paymentTiming"
+                      [value]="PaymentTiming.AT_ORDER"
+                    />訂時先收</ui-choice
+                  >
+                  <ui-choice
+                    ><input
+                      type="radio"
+                      formControlName="paymentTiming"
+                      [value]="PaymentTiming.AT_DELIVERY"
+                    />出貨時收</ui-choice
+                  >
+                </div>
+                <p class="hint">
+                  之後可以改。改成「訂時先收」時，還沒付清的成員會在訂單頁看到提示；系統不會主動通知，請另外告知。
+                </p>
+              </div>
+              <app-payment-methods
+                [cash]="c.cash"
+                [transfer]="c.transfer"
+                [instructions]="c.transferInstructions"
+                [instructionsMax]="limits.transfer"
+                [instructionsError]="fieldError(c.transferInstructions, '轉帳說明')"
+              />
+            </div>
+          </ui-fold>
+
+          <ui-fold
+            id="pickup"
+            heading="取貨方式與國內運費"
+            closedOnly
+            [summary]="summary().pickup"
+            [mark]="markOf('pickup')"
+            [open]="isOpen('pickup')"
+            (openChange)="setOpen('pickup', $event)"
+          >
+            <div class="part">
+              <ui-field label="成員什麼時候選取貨方式">
+                <select uiInput formControlName="pickupTiming">
+                  <option [ngValue]="PickupTiming.AT_ORDER">下單時就選</option>
+                  <option [ngValue]="PickupTiming.AT_ARRIVAL">貨到國內後再選</option>
+                </select>
+              </ui-field>
+              <div class="set">
+                <span class="name" aria-hidden="true">開放哪些取貨方式</span>
+                <div class="ui-rows" role="group" aria-label="開放哪些取貨方式">
+                  @for (p of pickupTypes; track p.key) {
+                    <div
+                      class="pickup"
+                      [formGroupName]="p.key"
+                      [attr.data-testid]="'pickup-' + p.key"
                     >
-                  </li>
+                      <ui-choice
+                        ><input type="checkbox" formControlName="enabled" />{{ p.label }}</ui-choice
+                      >
+                      <!-- Its fee and note only once it is ticked: one not offered takes one row. -->
+                      @if (c[p.key].controls.enabled.value || c[p.key].invalid) {
+                        <div class="fee">
+                          <ui-field
+                            label="運費"
+                            [error]="fieldError(c[p.key].controls.fee, '運費')"
+                          >
+                            <input
+                              uiInput
+                              type="number"
+                              min="0"
+                              step="1"
+                              inputmode="numeric"
+                              formControlName="fee"
+                              [attr.aria-label]="p.label + '的運費'"
+                            />
+                          </ui-field>
+                          <div class="note">
+                            <ui-field label="備註（選填，給成員看）">
+                              <input
+                                uiInput
+                                formControlName="note"
+                                [maxlength]="limits.pickupNote"
+                                [attr.aria-label]="p.label + '的備註'"
+                              />
+                            </ui-field>
+                            <span class="note__count" aria-live="polite"
+                              >{{ c[p.key].controls.note.value.length }} /
+                              {{ limits.pickupNote }}</span
+                            >
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+              <div class="set">
+                <span class="name" aria-hidden="true">店到店的收件資料怎麼收</span>
+                <div class="ui-rows" role="radiogroup" aria-label="店到店的收件資料怎麼收">
+                  <ui-choice
+                    ><input
+                      type="radio"
+                      formControlName="storeInfoMode"
+                      [value]="PickupInfoMode.COLLECT"
+                    />在這裡填門市與收件人</ui-choice
+                  >
+                  <ui-choice
+                    ><input
+                      type="radio"
+                      formControlName="storeInfoMode"
+                      [value]="PickupInfoMode.EXTERNAL_LINK"
+                    />給連結，讓成員到超商系統自己填</ui-choice
+                  >
+                </div>
+                @if (c.storeInfoMode.value === PickupInfoMode.EXTERNAL_LINK) {
+                  <ui-field
+                    label="超商系統的連結（可以先留空，寄出前再補；也可以出貨時給每個人各自的連結）"
+                    [error]="fieldError(c.storeExternalUrl, '連結')"
+                  >
+                    <input
+                      uiInput
+                      type="url"
+                      formControlName="storeExternalUrl"
+                      autocomplete="off"
+                    />
+                  </ui-field>
                 }
-              </ul>
-              <p class="warn-line">管理員看得到所有成員的收件資料與付款紀錄</p>
-            </section>
+              </div>
+              <p class="hint">
+                國內運費由成員依自己選的取貨方式負擔。用超商系統時運費通常在那邊付，這裡的運費可以填
+                0。
+              </p>
+            </div>
+          </ui-fold>
+        </ui-sheet>
+
+        @if (isNew) {
+          @if (favoritesFailed() || favorites().length > 0) {
+            <h3 uiSettingsGroup>誰能管</h3>
+            <ui-sheet>
+              <ui-fold
+                id="managers"
+                heading="常用管理員"
+                closedOnly
+                [summary]="summary().managers"
+                [open]="isOpen('managers')"
+                (openChange)="setOpen('managers', $event)"
+              >
+                <div class="part">
+                  @if (favoritesFailed()) {
+                    <div class="favs-failed" role="alert" data-testid="favorites-failed">
+                      <span>常用管理員讀取失敗</span>
+                      <button
+                        uiButton="secondary"
+                        size="small"
+                        type="button"
+                        (click)="loadFavorites()"
+                      >
+                        再試一次
+                      </button>
+                    </div>
+                  } @else {
+                    <p class="hint">
+                      預設都不勾。勾選的人在團購建立後直接成為管理員，之後也可以在設定頁增減。
+                    </p>
+                    <ul class="ui-rows favs" aria-label="常用管理員">
+                      @for (user of favorites(); track user.id) {
+                        <li>
+                          <ui-choice
+                            ><input
+                              type="checkbox"
+                              [checked]="picked().has(user.id)"
+                              (change)="togglePicked(user.id, $any($event.target).checked)"
+                            />{{ user.displayName }}</ui-choice
+                          >
+                        </li>
+                      }
+                    </ul>
+                    <p class="warn-line">管理員看得到所有成員的收件資料與付款紀錄</p>
+                  }
+                </div>
+              </ui-fold>
+            </ui-sheet>
           }
         } @else if (groupBuy(); as gb) {
-          <app-managers-section
-            [groupBuy]="gb"
-            [favorites]="favorites()"
-            [favoritesFailed]="favoritesFailed()"
-            (changed)="refresh()"
-            (favoritesChanged)="loadFavorites()"
-            (left)="forgetChanges()"
-          />
+          <h3 uiSettingsGroup>誰能管</h3>
+          <ui-sheet>
+            <ui-fold
+              id="managers"
+              heading="創建者與管理員"
+              closedOnly
+              [summary]="summary().managers"
+              [open]="isOpen('managers')"
+              (openChange)="setOpen('managers', $event)"
+            >
+              <div class="part">
+                <app-managers-section
+                  [groupBuy]="gb"
+                  [favorites]="favorites()"
+                  [favoritesFailed]="favoritesFailed()"
+                  (changed)="refresh()"
+                  (favoritesChanged)="loadFavorites()"
+                  (left)="forgetChanges()"
+                />
+              </div>
+            </ui-fold>
+          </ui-sheet>
+
           @if (isCreator()) {
-            <section class="card card--danger" aria-labelledby="danger-title">
-              <h3 id="danger-title">危險操作</h3>
+            <!-- On its own at the foot: nothing here is saved with the rest. -->
+            <ui-sheet sub heading="危險操作" class="danger" id="danger" tabindex="-1">
               @if (gb.orderCount === 0) {
                 <div class="danger-row">
                   <button uiButton="danger" type="button" (click)="deleteGroupBuy()">
@@ -360,12 +481,41 @@
                   </p>
                 </div>
               } @else {
-                <p class="hint">已封存。要再修改就先在「狀態與截止」還原成已截止。</p>
+                <p class="hint danger-row">已封存。要再修改就先在「狀態與截止」還原成已截止。</p>
               }
-            </section>
+            </ui-sheet>
           }
         }
-      </div>
-    </form>
+      </form>
+
+      <!-- A new group buy always has its button; settings show the bar once something changed. -->
+      @if (isNew || dirty() || saving() || saveError()) {
+        <ui-save-bar
+          [label]="isNew ? '建立團購' : '儲存設定'"
+          [message]="!isNew && dirty() ? '有還沒儲存的變更' : ''"
+        >
+          @if (!isNew && changedNames()) {
+            <span uiSaveNote data-testid="changed-parts">{{ changedNames() }}</span>
+          }
+          @if (saveError()) {
+            <span uiSaveNote role="alert" data-testid="save-error">{{ saveError() }}</span>
+          }
+          @if (!isNew) {
+            <button uiButton="text" type="button" [disabled]="saving()" (click)="revert()">
+              還原
+            </button>
+          }
+          <button
+            uiButton="primary"
+            type="button"
+            [submitting]="saving()"
+            [disabled]="uploadingCover()"
+            (click)="save()"
+          >
+            {{ isNew ? '建立團購' : '儲存' }}
+          </button>
+        </ui-save-bar>
+      }
+    </ui-settings>
   }
-</div>
+</ui-page>

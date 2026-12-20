@@ -8,7 +8,7 @@ import { UiFold } from './fold';
   imports: [UiFold],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-fold heading="登入方式" [summary]="summary()" [(open)]="open">
+    <ui-fold heading="登入方式" [summary]="summary()" [mark]="mark()" [(open)]="open">
       <button type="button">綁定</button>
     </ui-fold>
   `,
@@ -16,6 +16,7 @@ import { UiFold } from './fold';
 class Host {
   readonly summary = signal('已綁定 1 種');
   readonly open = signal(false);
+  readonly mark = signal('');
 }
 
 function setup() {
@@ -52,5 +53,34 @@ describe('UiFold', () => {
     details.dispatchEvent(new Event('toggle'));
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(false);
+  });
+
+  it('puts a label beside the arrow when the page gives one', () => {
+    const { fixture, el } = setup();
+    expect(el.querySelector('summary ui-tag')).toBeNull();
+    fixture.componentInstance.mark.set('改過');
+    fixture.detectChanges();
+    expect(el.querySelector('summary ui-tag')?.textContent?.trim()).toBe('改過');
+  });
+});
+
+@Component({
+  imports: [UiFold],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<ui-fold heading="收款" summary="訂時先收。現金" closedOnly [(open)]="open" />`,
+})
+class SettingsHost {
+  readonly open = signal(false);
+}
+
+describe('UiFold closedOnly', () => {
+  it('shows how things stand only while the row is closed', () => {
+    const fixture = TestBed.createComponent(SettingsHost);
+    fixture.detectChanges();
+    const now = fixture.nativeElement.querySelector('summary .now') as HTMLElement;
+    expect(getComputedStyle(now).display).toBe('block');
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    expect(getComputedStyle(now).display).toBe('none');
   });
 });

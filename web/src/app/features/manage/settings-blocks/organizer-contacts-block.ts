@@ -29,16 +29,15 @@ import {
 
 /**
  * 主辦人聯絡方式 of a settings page (GB-23, EV-05), shared by group buys
- * and events: up to five rows and who sees them. The page makes the host a
- * card; the heading is here.
+ * and events: up to five rows and who sees them. The page names it (a row
+ * that folds, with this as its content).
  */
 @Component({
   selector: 'app-organizer-contacts-block',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, UiButton, UiChoice, UiField, UiInput],
-  host: { role: 'group', 'aria-labelledby': 'organizer-contacts-title' },
+  host: { role: 'group', 'aria-label': '主辦人聯絡方式' },
   template: `
-    <h3 id="organizer-contacts-title">主辦人聯絡方式<span class="opt">（選填）</span></h3>
     <p class="hint">成員要找你的時候看得到。沒填的話，成員只會看到主辦人的名字。</p>
     @for (g of rows().controls; track g; let i = $index) {
       <fieldset class="row" data-testid="contact-row">
@@ -68,7 +67,7 @@ import {
           />
         </ui-field>
         <button
-          uiButton="text"
+          uiButton="text-danger"
           type="button"
           class="remove"
           [attr.aria-label]="'移除聯絡方式 ' + (i + 1)"
@@ -90,31 +89,28 @@ import {
       <span class="muted">最多 {{ limits.max }} 個</span>
     </div>
     @if (rows().length > 0) {
-      <fieldset class="audience">
-        <legend>聯絡方式誰看得到</legend>
-        <ui-choice
-          ><input type="radio" [formControl]="visibility()" [value]="Visibility.PARTICIPANTS" />{{
-            participantsLabel()
-          }}</ui-choice
-        >
-        <ui-choice
-          ><input type="radio" [formControl]="visibility()" [value]="Visibility.EVERYONE" />所有人
-          <span class="muted">（看得到這一頁的人都看得到）</span></ui-choice
-        >
-      </fieldset>
+      <div class="audience">
+        <span aria-hidden="true">聯絡方式誰看得到</span>
+        <div class="ui-rows" role="radiogroup" aria-label="聯絡方式誰看得到">
+          <ui-choice
+            ><input type="radio" [formControl]="visibility()" [value]="Visibility.PARTICIPANTS" />{{
+              participantsLabel()
+            }}</ui-choice
+          >
+          <ui-choice
+            ><input type="radio" [formControl]="visibility()" [value]="Visibility.EVERYONE" />所有人
+            <span class="muted">（看得到這一頁的人都看得到）</span></ui-choice
+          >
+        </div>
+      </div>
     }
   `,
   styles: `
     :host {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
-    h3 {
-      margin: 0;
-      font-size: 16px;
-    }
-    .opt,
     .muted {
       color: var(--text-muted);
       font-size: 13px;
@@ -124,18 +120,31 @@ import {
       margin: 0;
       color: var(--text-muted);
       font-size: 13px;
+      line-height: 1.6;
     }
+    /* One contact per row, a line between them; on a phone 稱呼 and 平台 share a line. */
     .row {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 8px 10px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 10px;
       margin: 0;
-      padding: 10px 12px 4px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
+      padding: 14px 0 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    .row:first-of-type {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .row > :nth-child(3) {
+      grid-column: 2 / -1;
+    }
+    .row > :nth-child(4) {
+      grid-column: 1 / 3;
     }
     .remove {
-      justify-self: end;
+      margin-top: 26px;
     }
     .add {
       display: flex;
@@ -144,26 +153,20 @@ import {
       gap: 8px 12px;
     }
     .audience {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      margin: 0;
-      padding: 8px 14px 12px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
+      display: grid;
+      gap: 6px;
     }
-    .audience legend {
-      padding: 0 6px;
-      color: var(--text-muted);
-      font-size: 12px;
+    .audience > span {
+      font-size: 14px;
+      font-weight: 700;
     }
     @media (min-width: 900px) {
       .row {
-        grid-template-columns: 1fr 160px 1fr auto;
-        align-items: start;
+        grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1.4fr) auto;
       }
-      .remove {
-        margin-top: 22px;
+      .row > :nth-child(3),
+      .row > :nth-child(4) {
+        grid-column: auto;
       }
     }
   `,

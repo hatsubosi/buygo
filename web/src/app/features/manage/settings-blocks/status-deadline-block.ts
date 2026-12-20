@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { LifecycleStatus } from '../../../core/api/gen/buygo/v1/common_pb';
+import { UiButton } from '../../../shared/ui/button/button';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
+import { UiTag } from '../../../shared/ui/tag/tag';
 
 export type StatusKey = 'draft' | 'open' | 'closed' | 'archived';
 
@@ -13,11 +15,11 @@ export const STATUS: Record<StatusKey, LifecycleStatus> = {
   archived: LifecycleStatus.ARCHIVED,
 };
 
+/** Archiving is not one of them: it has its own block at the foot of the page. */
 const STATUS_SEGMENTS: UiSegment<StatusKey>[] = [
   { value: 'draft', label: '草稿' },
   { value: 'open', label: '開放中' },
   { value: 'closed', label: '已截止' },
-  { value: 'archived', label: '已封存' },
 ];
 
 export function statusKey(status: LifecycleStatus | undefined): StatusKey {
@@ -27,26 +29,40 @@ export function statusKey(status: LifecycleStatus | undefined): StatusKey {
 
 /**
  * The status buttons and the deadline field of a settings page, shared by
- * group buys and events (the card and its heading stay with the page;
+ * group buys and events (the sheet and its heading stay with the page;
  * fields projected with `before` go above the buttons, the rest below).
- * Archiving is the creator's (GB-09, EV-01): a manager sees 已封存 only
- * while it is archived, and then cannot change the status.
+ * While archived the buttons give way to 「已封存」 and the one way out,
+ * 還原成已截止 (A-1). Archiving and restoring are the creator's (GB-09,
+ * EV-01): a manager sees 已封存 and cannot change the status.
  */
 @Component({
   selector: 'app-status-deadline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, UiField, UiInput, UiSegmented],
+  imports: [ReactiveFormsModule, UiButton, UiField, UiInput, UiSegmented, UiTag],
   template: `
     <ng-content select="[before]" />
     @if (showStatus()) {
-      <ui-segmented
-        label="狀態"
-        [stretch]="true"
-        [options]="segments()"
-        [value]="shown()"
-        [disabled]="locked()"
-        (valueChange)="pick.emit($event)"
-      />
+      <div class="status">
+        <span class="name" aria-hidden="true">狀態</span>
+        @if (current() === 'archived') {
+          <div class="archived" role="group" aria-label="狀態">
+            <ui-tag tone="closed">已封存</ui-tag>
+            @if (isCreator()) {
+              <button uiButton="secondary" type="button" (click)="pick.emit('closed')">
+                還原成已截止
+              </button>
+            }
+          </div>
+        } @else {
+          <ui-segmented
+            label="狀態"
+            [stretch]="true"
+            [options]="segments"
+            [value]="shown()"
+            (valueChange)="pick.emit($event)"
+          />
+        }
+      </div>
     }
     <ui-field [label]="deadlineLabel()" [hint]="deadlineHint()" [error]="deadlineError()">
       <input uiInput type="datetime-local" [formControl]="deadline()" />
@@ -58,6 +74,21 @@ export function statusKey(status: LifecycleStatus | undefined): StatusKey {
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }
+    .status {
+      display: grid;
+      gap: 6px;
+    }
+    .name {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .archived {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      min-height: 48px;
     }
   `,
 })
@@ -76,10 +107,5 @@ export class StatusDeadlineBlockComponent {
   /** A segment was pressed; the page asks for confirmation. */
   readonly pick = output<StatusKey | undefined>();
 
-  protected readonly segments = computed(() =>
-    this.isCreator() || this.current() === 'archived'
-      ? STATUS_SEGMENTS
-      : STATUS_SEGMENTS.filter((s) => s.value !== 'archived'),
-  );
-  protected readonly locked = computed(() => !this.isCreator() && this.current() === 'archived');
+  protected readonly segments = STATUS_SEGMENTS;
 }

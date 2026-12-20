@@ -436,10 +436,18 @@ describe('organizer contacts on the event settings page (EV-05)', () => {
       '小安',
       'an_buygo',
     ]);
-    expect(t.el.querySelector('.audience')?.textContent).toContain('已報名的人');
-    expect(t.el.querySelector('.audience')?.textContent).not.toContain('已下單的人');
     expect(
-      Array.from(t.el.querySelectorAll<HTMLInputElement>('.audience input')).map((r) => r.checked),
+      t.el.querySelector('[role="radiogroup"][aria-label="聯絡方式誰看得到"]')?.textContent,
+    ).toContain('已報名的人');
+    expect(
+      t.el.querySelector('[role="radiogroup"][aria-label="聯絡方式誰看得到"]')?.textContent,
+    ).not.toContain('已下單的人');
+    expect(
+      Array.from(
+        t.el.querySelectorAll<HTMLInputElement>(
+          '[role="radiogroup"][aria-label="聯絡方式誰看得到"] input',
+        ),
+      ).map((r) => r.checked),
     ).toEqual([false, true]);
   });
 

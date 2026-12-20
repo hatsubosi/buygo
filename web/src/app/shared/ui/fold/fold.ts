@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { UiTag } from '../tag/tag';
 
 /**
  * A row that keeps its content folded away (frontend.md「收合列」): the name,
@@ -6,11 +7,16 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
  * not open it. It is a native `<details>`, so the keyboard and a screen
  * reader get open and closed for free; `open` can be bound to open it from
  * the page, e.g. when something inside went wrong.
+ * On a settings page the line under the name repeats what the fields inside
+ * say, so `closedOnly` hides it while the row is open, and `mark` puts a
+ * small label beside the arrow (「改過」).
  * `<ui-fold heading="登入方式" summary="已綁定 1 種"> … </ui-fold>`
  */
 @Component({
   selector: 'ui-fold',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [UiTag],
+  host: { '[class.closed-only]': 'closedOnly()' },
   template: `
     <details [open]="open()" (toggle)="open.set($any($event.target).open)">
       <summary>
@@ -20,6 +26,9 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
             <span class="now">{{ summary() }}</span>
           }
         </span>
+        @if (mark()) {
+          <ui-tag tone="selected" class="mark">{{ mark() }}</ui-tag>
+        }
       </summary>
       <div class="body"><ng-content /></div>
     </details>
@@ -30,7 +39,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
     }
     summary {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 20px;
+      grid-template-columns: minmax(0, 1fr) auto 20px;
       gap: 10px;
       align-items: center;
       min-height: 64px;
@@ -49,6 +58,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
     }
     summary::after {
       content: '';
+      grid-column: 3;
       justify-self: center;
       width: 9px;
       height: 9px;
@@ -73,6 +83,9 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
       font-size: 14px;
       line-height: 1.45;
     }
+    :host(.closed-only) details[open] .now {
+      display: none;
+    }
     .body {
       border-top: 1px solid var(--line);
     }
@@ -82,5 +95,9 @@ export class UiFold {
   readonly heading = input.required<string>();
   /** How things stand now, shown whether open or closed. */
   readonly summary = input('');
+  /** The summary only stands in for what is folded away: hidden while open. */
+  readonly closedOnly = input(false, { transform: booleanAttribute });
+  /** A small label at the right of the row, e.g. 「改過」. */
+  readonly mark = input('');
   readonly open = model(false);
 }
