@@ -81,15 +81,15 @@ describe('GroupBuyFrameComponent', () => {
     // The way back and the tabs are there before the name is.
     expect(t.el.querySelector('h1')).toBeNull();
     expect(t.el.querySelector('ui-tag')).toBeNull();
-    expect(t.el.querySelector('a.back')?.getAttribute('href')).toBe('/manage');
-    expect(t.el.querySelectorAll('nav.tabs a').length).toBe(6);
+    expect(t.el.querySelector('a[href="/manage"]')?.textContent).toContain('我經營的');
+    expect(t.el.querySelectorAll('nav[aria-label="團購管理"] a').length).toBe(6);
     expect(t.el.querySelector('.tab-page')).not.toBeNull();
 
     t.shown.set(gb('g1', '冬季代購'));
     t.pending.set(2);
     t.fixture.detectChanges();
     expect(t.el.querySelector('h1')?.textContent).toBe('冬季代購');
-    expect(t.el.querySelector('nav.tabs .count')?.textContent).toContain('2');
+    expect(t.el.querySelector('nav[aria-label="團購管理"]')?.textContent).toContain('2 待確認');
     // The head comes first, the tab page after it.
     const head = t.el.querySelector('app-group-buy-header') as Element;
     const page = t.el.querySelector('.tab-page') as Element;
@@ -103,7 +103,9 @@ describe('GroupBuyFrameComponent', () => {
     await t.go('/manage/g/g2/products');
     expect(t.manager.openGroupBuy).toHaveBeenLastCalledWith('g2');
     expect(t.el.querySelector('h1')).toBeNull();
-    expect(t.el.querySelector('nav.tabs a')?.getAttribute('href')).toBe('/manage/g/g2/progress');
+    expect(t.el.querySelector('nav[aria-label="團購管理"] a')?.getAttribute('href')).toBe(
+      '/manage/g/g2/progress',
+    );
   });
 
   it('keeps the way back and the tabs when the group buy cannot be read', async () => {
@@ -111,8 +113,8 @@ describe('GroupBuyFrameComponent', () => {
     await t.go('/manage/g/g1/orders');
     t.failure.set('failed');
     t.fixture.detectChanges();
-    expect(t.el.querySelector('a.back')).not.toBeNull();
-    expect(t.el.querySelectorAll('nav.tabs a').length).toBe(6);
+    expect(t.el.querySelector('a[href="/manage"]')).not.toBeNull();
+    expect(t.el.querySelectorAll('nav[aria-label="團購管理"] a').length).toBe(6);
     expect(t.el.querySelector('h1')).toBeNull();
   });
 
@@ -121,8 +123,10 @@ describe('GroupBuyFrameComponent', () => {
     await t.go('/manage/g/g1/orders');
     t.failure.set('missing');
     t.fixture.detectChanges();
-    expect(t.el.querySelector('a.back--only')?.textContent).toContain('我經營的');
+    expect(t.el.querySelector('a[href="/manage"]')?.textContent).toContain('我經營的');
     expect(t.el.querySelector('nav')).toBeNull();
+    expect(t.el.querySelector('h1')).toBeNull();
+    expect(t.el.querySelector('ui-tag')).toBeNull();
   });
 
   it('marks the head of a sub-page, which phones hide', async () => {

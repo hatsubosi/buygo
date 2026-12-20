@@ -1,8 +1,10 @@
 <div class="page">
-  @if (!groupMissing()) {
-    <a class="back" routerLink=".."><ui-icon name="chevron-left" />到貨進度</a>
-  }
-  <h2>整批推進狀態</h2>
+  <ui-page-header
+    sub
+    [backLabel]="groupMissing() ? undefined : '到貨進度'"
+    backLink=".."
+    heading="整批推進狀態"
+  />
 
   @if (loading()) {
     <ui-skeleton [rows]="4" />

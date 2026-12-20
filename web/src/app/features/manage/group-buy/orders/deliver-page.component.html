@@ -1,6 +1,6 @@
 <div class="page">
   @if (!groupMissing()) {
-    <a class="back" routerLink="/manage/g/{{ id }}/orders"><ui-icon name="chevron-left" />訂單</a>
+    <ui-page-header sub backLabel="訂單" [backLink]="['/manage/g', id, 'orders']" />
   }
 
   @if (loading()) {

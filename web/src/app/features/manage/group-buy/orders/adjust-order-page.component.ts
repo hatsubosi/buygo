@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import {
   ContactPlatform,
@@ -34,7 +34,7 @@ import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
@@ -98,10 +98,9 @@ const LOOKUP_PAGE = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
-    RouterLink,
     UiButton,
     UiField,
-    UiIcon,
+    UiPageHeader,
     UiInput,
     UiLoadError,
     UiNotFound,

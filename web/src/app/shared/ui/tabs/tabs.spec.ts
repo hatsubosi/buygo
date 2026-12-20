@@ -1,0 +1,143 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { describe, expect, it } from 'vitest';
+
+import { UiTabs, type UiTabLink } from './tabs';
+
+@Component({ template: '' })
+class BlankPageComponent {}
+
+@Component({
+  imports: [UiTabs],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<ui-tabs label="團購管理" [tabs]="tabs()" />`,
+})
+class Host {
+  readonly tabs = signal<UiTabLink[]>([
+    { label: '到貨進度', link: '/m/progress' },
+    { label: '付款', link: '/m/payments' },
+    { label: '設定', link: ['/m', 'settings'] },
+  ]);
+}
+
+/** Replaces a layout property with a settable value, since jsdom has no layout. */
+function stubProperty(
+  el: HTMLElement,
+  key: 'scrollLeft' | 'scrollWidth' | 'clientWidth',
+  value: number,
+) {
+  let current = value;
+  Object.defineProperty(el, key, {
+    configurable: true,
+    get: () => current,
+    set: (v: number) => (current = v),
+  });
+}
+
+function rect(left: number, width: number): DOMRect {
+  return {
+    left,
+    right: left + width,
+    top: 0,
+    bottom: 46,
+    width,
+    height: 46,
+    x: left,
+    y: 0,
+  } as DOMRect;
+}
+
+async function setup() {
+  TestBed.configureTestingModule({
+    providers: [provideRouter([{ path: 'm/:tab', component: BlankPageComponent }])],
+  });
+  const fixture = TestBed.createComponent(Host);
+  await TestBed.inject(Router).navigateByUrl('/m/settings');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const nav = el.querySelector('nav') as HTMLElement;
+  return { fixture, el, nav };
+}
+
+describe('UiTabs', () => {
+  it('lists the tabs in order as links in a named row that scrolls sideways and never wraps', async () => {
+    const { nav } = await setup();
+    expect(nav.getAttribute('aria-label')).toBe('團購管理');
+    const links = [...nav.querySelectorAll('a')];
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['到貨進度', '付款', '設定']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/m/progress',
+      '/m/payments',
+      '/m/settings',
+    ]);
+    expect(getComputedStyle(nav).overflowX).toBe('auto');
+    expect(links.every((a) => getComputedStyle(a).whiteSpace === 'nowrap')).toBe(true);
+  });
+
+  it('marks the tab of the current page', async () => {
+    const { nav } = await setup();
+    const current = [...nav.querySelectorAll('a[aria-current="page"]')];
+    expect(current.map((a) => a.textContent?.trim())).toEqual(['設定']);
+  });
+
+  it('shows a note on the tab that has one, and takes it away again', async () => {
+    const { fixture, nav } = await setup();
+    const payments = () => [...nav.querySelectorAll('a')][1];
+    expect(nav.querySelector('ui-tag')).toBeNull();
+    fixture.componentInstance.tabs.update((tabs) =>
+      tabs.map((t) => (t.label === '付款' ? { ...t, note: '3 待確認' } : t)),
+    );
+    fixture.detectChanges();
+    expect(payments().textContent?.replace(/\s+/g, '')).toBe('付款3待確認');
+    expect(nav.querySelectorAll('ui-tag')).toHaveLength(1);
+    fixture.componentInstance.tabs.update((tabs) =>
+      tabs.map(({ label, link }) => ({ label, link })),
+    );
+    fixture.detectChanges();
+    expect(nav.querySelector('ui-tag')).toBeNull();
+  });
+
+  it('scrolls the current tab into view when it starts off-screen', async () => {
+    const { el, nav, fixture } = await setup();
+    const active = el.querySelector<HTMLElement>('a[aria-current="page"]');
+    expect(active?.textContent?.trim()).toBe('設定');
+
+    // The row shows 0-200px; the last tab sits at 500-600px.
+    stubProperty(nav, 'clientWidth', 200);
+    stubProperty(nav, 'scrollWidth', 600);
+    stubProperty(nav, 'scrollLeft', 0);
+    nav.getBoundingClientRect = () => rect(0, 200);
+    // The link moves left as the row scrolls, like a real layout.
+    (active as HTMLElement).getBoundingClientRect = () => rect(500 - nav.scrollLeft, 100);
+
+    // Leave and come back so the reveal runs again on NavigationEnd.
+    await TestBed.inject(Router).navigateByUrl('/m/payments');
+    await TestBed.inject(Router).navigateByUrl('/m/settings');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // The link's right edge (600) lands on the row's right edge (200).
+    expect(nav.scrollLeft).toBe(400);
+  });
+
+  it('fades at the right only while the row can still scroll that way', async () => {
+    const { nav, fixture } = await setup();
+    stubProperty(nav, 'clientWidth', 200);
+    stubProperty(nav, 'scrollWidth', 600);
+    stubProperty(nav, 'scrollLeft', 0);
+
+    // The row's own scroll handler measures it again.
+    nav.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(nav.classList.contains('more-right')).toBe(true);
+
+    nav.scrollLeft = 400;
+    nav.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(nav.classList.contains('more-right')).toBe(false);
+    expect(nav.querySelectorAll('a')).toHaveLength(3);
+  });
+});

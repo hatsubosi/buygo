@@ -26,6 +26,7 @@ import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/
 import { UiStepper } from '../../../shared/ui/stepper/stepper';
 import { UiSteps } from '../../../shared/ui/steps/steps';
 import { UiSummary, UiSummaryLine } from '../../../shared/ui/summary/summary';
+import { UiTabs, type UiTabLink } from '../../../shared/ui/tabs/tabs';
 import { STATUS_TONES, UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { ProductImageComponent } from '../../groupbuy/product-image';
@@ -79,6 +80,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiSteps,
     UiSummary,
     UiSummaryLine,
+    UiTabs,
     UiTag,
   ],
   templateUrl: './ui-showcase.html',
@@ -115,6 +117,13 @@ export class UiShowcase {
   protected readonly statusGroups = STATUS_TONES;
   protected readonly groupTitles = GROUP_TITLES;
   protected readonly keepOrder = (): number => 0;
+  /** The first is this page, so it shows as the current tab. */
+  protected readonly tabs: UiTabLink[] = [
+    { label: '元件展示', link: '/dev/ui' },
+    { label: '訂單', link: '/orders' },
+    { label: '付款', link: '/manage', note: '2 待確認' },
+    { label: '費用與獲利', link: '/me' },
+  ];
 
   protected readonly payMethods: UiSegment<'cash' | 'transfer'>[] = [
     { value: 'cash', label: '現金' },

@@ -14,6 +14,8 @@ import { EventService } from '../../../core/event/event.service';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChoice } from '../../../shared/ui/choice/choice';
+import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
+import { UiRow } from '../../../shared/ui/row/row';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
@@ -30,7 +32,18 @@ import { toGroupBuyRow } from './group-buy-row';
 @Component({
   selector: 'app-manage-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiChoice, UiSkeleton, UiEmpty, UiLoadError, UiTag],
+  imports: [
+    RouterLink,
+    UiButton,
+    UiChoice,
+    UiEmpty,
+    UiLoadError,
+    UiPage,
+    UiPageHeader,
+    UiRow,
+    UiSkeleton,
+    UiTag,
+  ],
   templateUrl: './manage-home.component.html',
   styleUrl: './manage-home.component.css',
 })

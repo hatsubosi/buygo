@@ -10,15 +10,6 @@
   margin: 0 auto;
   padding: 0 var(--page-gutter) 24px;
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  min-height: 44px;
-  color: var(--text-muted);
-  text-decoration: none;
-}
 h2 {
   margin: 0;
   font-size: 18px;

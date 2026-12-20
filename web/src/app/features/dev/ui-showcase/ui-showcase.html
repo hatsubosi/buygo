@@ -215,6 +215,14 @@
   </section>
 
   <section>
+    <h2>分頁列、框裡的頁首</h2>
+    <ui-tabs label="團購管理（示範）" [tabs]="tabs" />
+    <ui-page-header sub backLabel="訂單" backLink="/dev/ui" heading="調整 user3 的訂單">
+      <button uiPageActions uiButton="secondary" size="small" type="button">出貨</button>
+    </ui-page-header>
+  </section>
+
+  <section>
     <h2>兩欄、欄位格、列表列、金額明細</h2>
     <ui-columns sticky>
       <ui-facts [columns]="3">

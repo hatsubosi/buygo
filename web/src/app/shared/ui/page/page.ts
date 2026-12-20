@@ -41,11 +41,15 @@ export class UiPage {}
  * `big`, a page that is one sheet — a group buy, an event, one order (28px,
  * 40px). The heading is where focus lands after navigation
  * (core/layout/page-arrival), so it is left out until there is a name to show.
+ *
+ * `sub` is for a page inside a frame that already shows the `h1` (a tab of a
+ * group buy's management, or a page under one): its heading is an `h2`, 20px.
  */
 @Component({
   selector: 'ui-page-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, UiIcon],
+  host: { '[class.sub]': 'sub()' },
   template: `
     @if (backLabel(); as label) {
       <a class="back" [routerLink]="backLink()"
@@ -57,7 +61,11 @@ export class UiPage {}
     }
     @if (heading(); as text) {
       <div class="head">
-        <h1 data-page-heading [class.big]="big()">{{ text }}</h1>
+        @if (sub()) {
+          <h2 data-page-heading>{{ text }}</h2>
+        } @else {
+          <h1 data-page-heading [class.big]="big()">{{ text }}</h1>
+        }
         <div class="acts"><ng-content select="[uiPageActions]" /></div>
       </div>
     }
@@ -88,7 +96,8 @@ export class UiPage {}
       justify-content: space-between;
       gap: 8px 16px;
     }
-    h1 {
+    h1,
+    h2 {
       flex: 1 1 12em;
       min-width: 0;
       margin: 0;
@@ -96,6 +105,15 @@ export class UiPage {}
       font-weight: 900;
       line-height: 1.25;
       overflow-wrap: anywhere;
+    }
+    h2 {
+      flex-basis: 8em;
+      font-size: 20px;
+    }
+    /* The frame above ends in a line (the tabs): keep the row clear of what follows. */
+    :host(.sub) .head {
+      align-items: center;
+      margin-bottom: 12px;
     }
     h1.big {
       font-size: 28px;
@@ -136,4 +154,6 @@ export class UiPageHeader {
   /** The page's name; nothing is drawn for it while it is unknown. */
   readonly heading = input<string | null>();
   readonly big = input(false, { transform: booleanAttribute });
+  /** The page sits inside a frame that has the `h1`: the heading is an `h2`. */
+  readonly sub = input(false, { transform: booleanAttribute });
 }

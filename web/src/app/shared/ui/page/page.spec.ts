@@ -7,7 +7,7 @@ import { UiPage, UiPageHeader } from './page';
   imports: [UiPage, UiPageHeader],
   template: `
     <ui-page>
-      <ui-page-header backLabel="首頁" backLink="/" [heading]="name()" [big]="big()">
+      <ui-page-header backLabel="首頁" backLink="/" [heading]="name()" [big]="big()" [sub]="sub()">
         @if (state()) {
           <span id="state">開放中</span>
         }
@@ -19,6 +19,7 @@ import { UiPage, UiPageHeader } from './page';
 class Host {
   readonly name = signal<string | undefined>('日本零食團購');
   readonly big = signal(false);
+  readonly sub = signal(false);
   readonly state = signal(true);
 }
 
@@ -49,6 +50,18 @@ describe('UiPageHeader', () => {
     fixture.componentInstance.big.set(true);
     fixture.detectChanges();
     expect(el.querySelector('h1')?.classList.contains('big')).toBe(true);
+  });
+
+  it('heads a page inside a frame with an h2, which is still where focus lands', () => {
+    const { fixture, el } = setup();
+    fixture.componentInstance.sub.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('h1')).toBeNull();
+    const heading = el.querySelector('h2');
+    expect(heading?.textContent).toBe('日本零食團購');
+    expect(heading?.hasAttribute('data-page-heading')).toBe(true);
+    expect(el.querySelector('.acts a')?.textContent).toBe('管理');
+    expect(el.querySelector('a.back')?.textContent?.trim()).toBe('首頁');
   });
 
   it('draws no heading until there is a name, and leaves the state line empty when nothing is projected', () => {

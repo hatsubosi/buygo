@@ -11,15 +11,6 @@
   /* Room for the fixed bar (UiBottomBar sets its height on <body>). */
   padding: 0 10px calc(var(--bottom-bar-height, 0px) + 24px);
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  min-height: 44px;
-  color: var(--text-muted);
-  text-decoration: none;
-}
 .title {
   margin: 0;
   font-size: 20px;

@@ -23,6 +23,7 @@ import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
@@ -71,7 +72,17 @@ interface Delivered {
 @Component({
   selector: 'app-deliver-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiBottomBar, UiButton, UiIcon, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  imports: [
+    RouterLink,
+    UiBottomBar,
+    UiButton,
+    UiIcon,
+    UiLoadError,
+    UiNotFound,
+    UiPageHeader,
+    UiSkeleton,
+    UiTag,
+  ],
   templateUrl: './deliver-page.component.html',
   styleUrl: './deliver-page.component.css',
 })

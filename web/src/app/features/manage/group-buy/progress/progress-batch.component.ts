@@ -7,7 +7,7 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
@@ -21,7 +21,7 @@ import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
-import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
@@ -63,10 +63,9 @@ import { PREVIEW_DELAY_MS } from './spec-panel.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AllocationListComponent,
-    RouterLink,
     UiButton,
     UiField,
-    UiIcon,
+    UiPageHeader,
     UiInput,
     UiLoadError,
     UiNotFound,

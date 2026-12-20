@@ -63,9 +63,9 @@ describe('EventFrameComponent', () => {
     const { el, events } = await setup();
     expect(events.getEvent).toHaveBeenCalledWith('e1');
     expect(el.querySelector('h1')?.textContent).toBe('12/20 桌遊聚會');
-    expect(el.querySelector('.path')?.textContent).toContain('/ 活動');
-    expect(el.querySelector('nav.tabs')?.getAttribute('aria-label')).toBe('活動管理');
-    const tabs = Array.from(el.querySelectorAll('nav.tabs a'));
+    expect(el.querySelector('a[href="/manage"]')?.textContent).toContain('我經營的');
+    expect(el.querySelector('nav')?.getAttribute('aria-label')).toBe('活動管理');
+    const tabs = Array.from(el.querySelectorAll('nav[aria-label="活動管理"] a'));
     expect(tabs.map((a) => a.getAttribute('href'))).toEqual([
       '/manage/e/e1/registrations',
       '/manage/e/e1/payments',
@@ -78,7 +78,7 @@ describe('EventFrameComponent', () => {
     const { el } = await setup(false);
     expect(el.querySelector('h1')).toBeNull();
     expect(el.querySelector('nav')).toBeNull();
-    expect(el.querySelector('a.back--only')?.textContent).toContain('我經營的');
+    expect(el.querySelector('a[href="/manage"]')?.textContent).toContain('我經營的');
   });
 
   it('keeps the way back and the tabs after a failure, and the name once read again', async () => {
@@ -87,8 +87,8 @@ describe('EventFrameComponent', () => {
       new ConnectError('internal error', Code.Internal),
     );
     expect(el.querySelector('h1')).toBeNull();
-    expect(el.querySelector('a.back')).not.toBeNull();
-    expect(el.querySelectorAll('nav.tabs a').length).toBe(3);
+    expect(el.querySelector('a[href="/manage"]')).not.toBeNull();
+    expect(el.querySelectorAll('nav[aria-label="活動管理"] a').length).toBe(3);
 
     const state = fixture.debugElement
       .query(By.directive(EventFrameComponent))
@@ -103,8 +103,9 @@ describe('EventFrameComponent', () => {
 
   it('leaves only the link to 我經營的 for an event that is not there', async () => {
     const { el } = await setup(true, new ConnectError('not found', Code.NotFound));
-    expect(el.querySelector('a.back--only')).not.toBeNull();
+    expect(el.querySelector('a[href="/manage"]')).not.toBeNull();
     expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('h1')).toBeNull();
   });
 
   it('says when registration closes', () => {

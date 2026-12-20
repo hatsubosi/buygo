@@ -35,16 +35,16 @@ import { SUB_PAGE_DATA_KEY } from '../sub-page';
     <router-outlet />
   `,
   styles: `
+    /* The same width and top room as a page (ui-page); the page of the tab follows below. */
     .frame {
       box-sizing: border-box;
       max-width: var(--page-max);
       margin: 0 auto 16px;
-      padding: 0 var(--page-gutter);
+      padding: 14px var(--page-gutter) 0;
     }
-    /* 16px stay free under the top navigation. */
     @media (min-width: 768px) {
       .frame {
-        padding-top: 16px;
+        padding-top: 24px;
       }
     }
     /* Phones: a sub-page shows only its own way back. */
