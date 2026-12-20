@@ -22,14 +22,13 @@
       </section>
     }
 
-    <section class="card" aria-labelledby="list-title">
-      <h2 id="list-title">現有的權杖</h2>
+    <ui-sheet heading="現有的權杖">
       @if (loading()) {
-        <ui-skeleton [rows]="2" />
+        <div class="state"><ui-skeleton [rows]="2" /></div>
       } @else if (loadFailed(); as failed) {
-        <ui-load-error [reason]="failed.reason" (retry)="load()" />
+        <div class="state"><ui-load-error [reason]="failed.reason" (retry)="load()" /></div>
       } @else if (rows().length === 0) {
-        <ui-empty message="還沒有權杖" />
+        <div class="state"><ui-empty message="還沒有權杖" /></div>
       } @else {
         @for (row of rows(); track row.id) {
           <div class="token" [class.token--inactive]="row.inactive">
@@ -41,7 +40,8 @@
               <span class="small">已失效</span>
             } @else {
               <button
-                uiButton="danger"
+                uiButton="text-danger"
+                size="small"
                 type="button"
                 [attr.aria-label]="'撤銷「' + row.name + '」'"
                 (click)="revoke(row)"
@@ -52,37 +52,42 @@
           </div>
         }
       }
-    </section>
+    </ui-sheet>
 
-    <form
-      class="card"
-      [formGroup]="form"
-      (ngSubmit)="create()"
-      novalidate
-      aria-labelledby="new-title"
-    >
-      <h2 id="new-title">產生新的權杖</h2>
-      <ui-field label="名稱（用途）" [error]="nameError()">
-        <input
-          #nameInput
-          uiInput
-          formControlName="name"
-          maxlength="50"
-          autocomplete="off"
-          placeholder="例如：整理商品清單"
-        />
-      </ui-field>
-      <ui-field label="有效期限">
-        <select uiInput formControlName="days">
-          @for (l of lifetimes; track l.days) {
-            <option [ngValue]="l.days">{{ l.label }}</option>
-          }
-        </select>
-      </ui-field>
-      @if (createError()) {
-        <p class="field-error" role="alert">{{ createError() }}</p>
-      }
-      <button uiButton="primary" size="page" type="submit" [submitting]="creating()">產生</button>
-    </form>
+    <ui-sheet padded heading="產生新的權杖">
+      <form
+        class="new"
+        [formGroup]="form"
+        (ngSubmit)="create()"
+        novalidate
+        aria-label="產生新的權杖"
+      >
+        <ui-field label="名稱（用途）" [error]="nameError()">
+          <input
+            #nameInput
+            uiInput
+            formControlName="name"
+            maxlength="50"
+            autocomplete="off"
+            placeholder="例如：整理商品清單"
+          />
+        </ui-field>
+        <ui-field label="有效期限">
+          <select uiInput formControlName="days">
+            @for (l of lifetimes; track l.days) {
+              <option [ngValue]="l.days">{{ l.label }}</option>
+            }
+          </select>
+        </ui-field>
+        @if (createError()) {
+          <p class="field-error" role="alert">{{ createError() }}</p>
+        }
+        <div>
+          <button uiButton="primary" size="page" type="submit" [submitting]="creating()">
+            產生
+          </button>
+        </div>
+      </form>
+    </ui-sheet>
   </div>
 </ui-page>

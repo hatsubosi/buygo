@@ -19,6 +19,7 @@ import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
+import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { loadErrorReason, rpcErrorText } from '../../../shared/utils/rpc-error';
@@ -59,6 +60,7 @@ interface TokenRow {
     UiInput,
     UiPage,
     UiPageHeader,
+    UiSheet,
     UiSkeleton,
     UiEmpty,
     UiLoadError,

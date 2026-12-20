@@ -15,7 +15,8 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { AccountService } from '../../core/user/account.service';
 import { UiButton } from '../../shared/ui/button/button';
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError } from '../../shared/ui/state-card/state-card';
 import { loadErrorReason, rpcErrorText } from '../../shared/utils/rpc-error';
@@ -31,7 +32,7 @@ export const INVITE_EXPIRED_TEXT = '這個邀請連結已經失效，請向主�
 @Component({
   selector: 'app-accept-invite',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiIcon, UiSkeleton, UiLoadError],
+  imports: [RouterLink, UiButton, UiLoadError, UiPage, UiPageHeader, UiSheet, UiSkeleton],
   templateUrl: './accept-invite.component.html',
   styleUrl: './accept-invite.component.css',
 })

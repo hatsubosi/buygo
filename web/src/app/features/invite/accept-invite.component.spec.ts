@@ -45,10 +45,12 @@ async function setup({ accept = vi.fn(), get }: Options = {}) {
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   const buttons = () =>
-    Array.from(el.querySelectorAll('.card button, .card a')).map((b) => b.textContent?.trim());
+    Array.from(el.querySelectorAll('ui-sheet button, ui-sheet a')).map((b) =>
+      b.textContent?.trim(),
+    );
   const click = async (text: string) => {
     const target = must(
-      Array.from(el.querySelectorAll<HTMLElement>('.card button, .card a')).find(
+      Array.from(el.querySelectorAll<HTMLElement>('ui-sheet button, ui-sheet a')).find(
         (b) => b.textContent?.trim() === text,
       ),
     );

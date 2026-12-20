@@ -122,7 +122,7 @@ export const PREVIEW_DELAY_MS = 300;
     .eyebrow {
       margin: 0;
       color: var(--accent);
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 700;
     }
     .title {

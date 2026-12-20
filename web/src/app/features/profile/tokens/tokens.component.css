@@ -17,12 +17,6 @@
   padding: 0 4px 6px;
 }
 
-h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-}
-
 .head p {
   margin: 0;
 }
@@ -45,14 +39,13 @@ h2 {
   font-size: 13px;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
+.new {
+  display: grid;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+}
+
+.state {
+  padding: 14px;
 }
 
 /* The one-time secret: amber, like the 'warn' states of frontend.md. */
@@ -93,10 +86,11 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
 }
 
 .token + .token {
-  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
@@ -114,10 +108,4 @@ h2 {
 
 .token--inactive {
   color: var(--text-muted);
-}
-
-@media (min-width: 768px) {
-  .head h1 {
-    font-size: 22px;
-  }
 }

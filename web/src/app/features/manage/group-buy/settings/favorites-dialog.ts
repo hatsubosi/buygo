@@ -99,7 +99,7 @@ export interface FavoritesDialogData {
     .warn {
       margin: 0;
       padding: 10px 12px;
-      border-radius: 10px;
+      border-radius: var(--radius-card);
       background: var(--warn-bg);
       color: var(--warn);
       font-size: 13px;

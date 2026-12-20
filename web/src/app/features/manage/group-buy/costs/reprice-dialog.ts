@@ -136,12 +136,12 @@ export interface RepriceDialogData {
       flex-direction: column;
       gap: 4px;
       padding: 10px 12px;
-      border-radius: 10px;
+      border-radius: var(--radius-card);
       background: var(--surface-sunken);
     }
     .stat span {
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 13px;
     }
     .stat strong {
       font-size: 18px;
@@ -177,7 +177,7 @@ export interface RepriceDialogData {
     }
     .table thead th {
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 500;
     }
     .table tbody tr:last-child > * {
@@ -190,7 +190,7 @@ export interface RepriceDialogData {
     .sub {
       display: block;
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 13px;
     }
     .muted {
       color: var(--text-muted);
