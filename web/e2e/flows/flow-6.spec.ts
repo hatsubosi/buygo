@@ -83,7 +83,7 @@ test('flow 6: a double click on 確認 confirms one payment', async ({ browser, 
     await expect(first).toBeEnabled();
     await expect(card.getByRole('button', { name: `確認 ${name} 的 NT$300` })).toBeEnabled();
     const pid = await card
-      .locator('.rec', { has: organizer.getByRole('button', firstName) })
+      .locator('[data-payment]', { has: organizer.getByRole('button', firstName) })
       .getAttribute('data-payment');
     const box = await first.boundingBox();
     if (!box) throw new Error('確認 has no box');

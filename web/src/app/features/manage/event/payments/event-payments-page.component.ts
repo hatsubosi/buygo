@@ -23,6 +23,7 @@ import {
 } from '../../group-buy/orders/payment-decision-dialog';
 import {
   paymentCard,
+  PAYMENT_SEARCH_DELAY_MS,
   type PaymentCard,
   type PendingRecord,
 } from '../../group-buy/payments/payments-view';
@@ -44,6 +45,7 @@ export const EVENT_PAYMENT_FILTERS: {
   filter: RegistrationFilter;
   count: (r: ListEventRegistrationsResponse) => number;
 }[] = [
+  { key: 'all', label: '全部', empty: '還沒有人報名', filter: {}, count: (r) => r.totalCount },
   {
     key: 'pending',
     label: '待確認',
@@ -65,7 +67,6 @@ export const EVENT_PAYMENT_FILTERS: {
     filter: { overpaidOnly: true },
     count: (r) => r.overpaidCount,
   },
-  { key: 'all', label: '全部', empty: '還沒有人報名', filter: {}, count: (r) => r.totalCount },
 ];
 
 /**
@@ -82,6 +83,7 @@ export const EVENT_PAYMENT_FILTERS: {
       notFoundText="找不到這個活動"
       [chips]="chips()"
       [current]="filter()"
+      [query]="query()"
       [loading]="loading()"
       [notFound]="notFound()"
       [loadFailed]="loadFailed()"
@@ -94,6 +96,7 @@ export const EVENT_PAYMENT_FILTERS: {
       [loadingMore]="loadingMore()"
       [link]="link"
       (pick)="pick($any($event))"
+      (queryChange)="search($event)"
       (retry)="load()"
       (more)="more()"
       (confirmed)="confirm($event.card, $event.record)"
@@ -118,6 +121,7 @@ export class EventPaymentsPageComponent implements OnInit {
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
   protected readonly filter = signal<FilterKey>('pending');
+  protected readonly query = signal('');
   protected readonly registrations = signal<Registration[]>([]);
   protected readonly total = signal(0);
   private readonly counts = signal<ListEventRegistrationsResponse | null>(null);
@@ -152,19 +156,32 @@ export class EventPaymentsPageComponent implements OnInit {
   });
 
   private generation = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Until the first answer, or the first choice of the organizer's own. */
+  private opening = true;
 
   ngOnInit(): void {
     void this.load();
   }
 
-  /** Choosing the chosen chip again reads the list again. */
+  /** Choosing a filter reads the list again. */
   protected pick(key: FilterKey): void {
+    this.opening = false;
     this.filter.set(key);
     void this.load();
   }
 
-  /** Reads the first page again for the current filter. */
+  /** Reads again a moment after the last keystroke. */
+  protected search(text: string): void {
+    this.opening = false;
+    this.query.set(text);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.load(), PAYMENT_SEARCH_DELAY_MS);
+  }
+
+  /** Reads the first page again for the current filter and search. */
   async load(): Promise<void> {
+    clearTimeout(this.timer);
     const generation = ++this.generation;
     this.loading.set(this.registrations().length === 0 && !this.loadFailed());
     this.loadFailed.set(null);
@@ -172,6 +189,13 @@ export class EventPaymentsPageComponent implements OnInit {
     try {
       const res = await this.read(0);
       if (generation !== this.generation) return;
+      // The page opens on 待確認; with nothing waiting it shows everybody instead.
+      if (this.opening && res.paymentPendingCount === 0 && this.filter() === 'pending') {
+        this.opening = false;
+        this.filter.set('all');
+        return void (await this.load());
+      }
+      this.opening = false;
       this.show(res);
       this.errors.set({});
     } catch (err) {
@@ -303,7 +327,9 @@ export class EventPaymentsPageComponent implements OnInit {
   }
 
   private current(): RegistrationFilter {
-    return EVENT_PAYMENT_FILTERS.find((f) => f.key === this.filter())?.filter ?? {};
+    const filter = EVENT_PAYMENT_FILTERS.find((f) => f.key === this.filter())?.filter ?? {};
+    const query = this.query().trim();
+    return query ? { ...filter, query } : filter;
   }
 
   private read(offset: number) {

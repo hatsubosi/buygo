@@ -236,6 +236,22 @@
   </section>
 
   <section>
+    <h2>要處理的金額</h2>
+    <ui-sheet sub heading="user2" note="應付 NT$924・已付 NT$0">
+      <ui-tag uiSheetAction tone="neutral">尚未付款</ui-tag>
+      <ui-due [figures]="dueFigures" note="2026/12/19 10:30 回報">
+        <div uiDueActions class="row">
+          <button uiButton="secondary" type="button">退回</button>
+          <button uiButton="primary" type="button">確認</button>
+        </div>
+      </ui-due>
+      <ui-due quiet [figures]="dueDone" note="2026/12/19 10:31 回報">
+        <ui-tag uiDueActions tone="done">已確認</ui-tag>
+      </ui-due>
+    </ui-sheet>
+  </section>
+
+  <section>
     <h2>五格進度、單子上的表格</h2>
     <ui-sheet>
       <table class="ui-table">

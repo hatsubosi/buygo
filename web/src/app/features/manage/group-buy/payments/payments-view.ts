@@ -3,6 +3,7 @@ import { PaymentRecordStatus, PaymentStatus } from '../../../../core/api/gen/buy
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { accountDigits } from '../../../groupbuy/checkout';
+import type { UiDueFigure } from '../../../../shared/ui/due/due';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
 import { formatDateTime } from '../../../../shared/utils/local-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
@@ -15,13 +16,19 @@ import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-orde
 /** What a payment card is made of: an order, or an event registration. */
 export type Payable = Pick<Order, 'id' | 'user' | 'summary' | 'payments'>;
 
-/** The filter chips, in order; 「全部」 is key 0 of filter_counts. */
+/**
+ * The filters, in order; 「全部」 is key 0 of filter_counts. The page opens on
+ * 待確認 while a payment waits, and on 全部 when none does.
+ */
 export const PAYMENT_FILTERS: { filter: OrderFilter; label: string }[] = [
+  { filter: OrderFilter.UNSPECIFIED, label: '全部' },
   { filter: OrderFilter.PAYMENT_PENDING, label: '待確認' },
   { filter: OrderFilter.NOT_FULLY_PAID, label: '未付清' },
   { filter: OrderFilter.OVERPAID, label: '應退' },
-  { filter: OrderFilter.UNSPECIFIED, label: '全部' },
 ];
+
+/** How long the search waits after the last keystroke before it reads. */
+export const PAYMENT_SEARCH_DELAY_MS = 300;
 
 /** What an empty list says per filter. */
 export const EMPTY_TEXT: Record<number, string> = {
@@ -39,6 +46,11 @@ export interface PendingRecord {
   /** 轉帳 / 現金 */
   method: string;
   last5: string;
+  /**
+   * The numbers to check, large: 「待確認・轉帳」 with the amount, then 後五碼
+   * when the member gave it. A decided record is named by its method alone.
+   */
+  figures: UiDueFigure[];
   /** 「2026/11/14 20:14 回報」 or 「… 主辦人記錄」 */
   when: string;
   /** 「轉帳 NT$860・2026/11/14 20:14 回報」, for the reject dialog. */
@@ -98,17 +110,24 @@ export function paymentCard(order: Payable, decided: ReadonlySet<string> = new S
       const amountText = p.amount < 0n ? `退款 ${formatTwd(-p.amount)}` : formatTwd(p.amount);
       const time = p.paidAt ? formatDateTime(timestampDate(p.paidAt)) : '';
       const when = [time, p.recordedByManager ? '主辦人記錄' : '回報'].filter(Boolean).join(' ');
+      const done = DECIDED[p.status] ?? null;
+      const last5 = accountDigits(p);
+      const figures: UiDueFigure[] = [
+        { label: done ? method : `待確認・${method}`, value: amountText },
+      ];
+      if (last5) figures.push({ label: '後五碼', value: last5, spaced: true });
       return {
         id: p.id,
         amount: p.amount,
         amountText,
         method,
-        last5: accountDigits(p),
+        last5,
+        figures,
         when,
         summary: `${method} ${amountText}・${when}`,
         confirmLabel: `確認 ${name} 的 ${amountText}`,
         rejectLabel: `退回 ${name} 的 ${amountText}`,
-        done: DECIDED[p.status] ?? null,
+        done,
       };
     });
   return {

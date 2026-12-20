@@ -21,6 +21,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { PAGE_SIZE, PaymentsPageComponent } from './payments-page.component';
+import { PAYMENT_SEARCH_DELAY_MS } from './payments-view';
 
 const payment = (id: string, status: PaymentRecordStatus, amount: bigint) =>
   create(PaymentSchema, {
@@ -116,36 +117,94 @@ describe('PaymentsPageComponent', () => {
       filter: OrderFilter.PAYMENT_PENDING,
       page: { limit: PAGE_SIZE, offset: 0 },
     });
-    expect(Array.from(el.querySelectorAll('.chip')).map(text)).toEqual([
+    const filters = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選付款"] button'),
+    );
+    expect(filters.map(text)).toEqual(['全部 23', '待確認 3', '未付清 7', '應退 0']);
+    expect(filters.filter((b) => b.getAttribute('aria-pressed') === 'true').map(text)).toEqual([
       '待確認 3',
-      '未付清 7',
-      '應退 0',
-      '全部 23',
     ]);
-    expect(el.querySelector('.chip.is-on')?.textContent).toContain('待確認');
+  });
+
+  it('opens on 全部 when no payment waits', async () => {
+    const none = { ...COUNTS, [OrderFilter.PAYMENT_PENDING]: 0 };
+    const { el, manager, settle } = await setup({
+      first: { orders: [paid], pageInfo: { total: 1 }, filterCounts: none },
+    });
+    expect(manager.listGroupBuyOrders).toHaveBeenCalledTimes(2);
+    expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith({
+      groupBuyId: 'g1',
+      filter: OrderFilter.UNSPECIFIED,
+      page: { limit: PAGE_SIZE, offset: 0 },
+    });
+    const pressed = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選付款"] button'),
+    ).filter((b) => b.getAttribute('aria-pressed') === 'true');
+    expect(pressed.map(text)).toEqual(['全部 23']);
+    expect(card(el, 'o1')).toBeTruthy();
+    // Only the way in: choosing 待確認 afterwards stays there and says it is empty.
+    manager.listGroupBuyOrders.mockResolvedValue({
+      orders: [],
+      pageInfo: { total: 0 },
+      filterCounts: none,
+    });
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選付款"] button',
+    )[1].click();
+    await settle();
+    expect(manager.listGroupBuyOrders).toHaveBeenCalledTimes(3);
+    expect(text(el)).toContain('沒有待確認的付款');
+  });
+
+  it('searches a moment after the last keystroke, within the chosen filter', async () => {
+    const { el, manager, settle } = await setup();
+    const box = el.querySelector('input[type="search"]') as HTMLInputElement;
+    expect(text(box.closest('label'))).toBe('搜尋成員或聯絡方式');
+    box.value = ' mi';
+    box.dispatchEvent(new Event('input'));
+    box.value = ' mia ';
+    box.dispatchEvent(new Event('input'));
+    await settle();
+    expect(manager.listGroupBuyOrders).toHaveBeenCalledTimes(1);
+    manager.listGroupBuyOrders.mockResolvedValue(res([]));
+    await new Promise((r) => setTimeout(r, PAYMENT_SEARCH_DELAY_MS + 20));
+    await settle();
+    expect(manager.listGroupBuyOrders).toHaveBeenCalledTimes(2);
+    expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith({
+      groupBuyId: 'g1',
+      filter: OrderFilter.PAYMENT_PENDING,
+      query: 'mia',
+      page: { limit: PAGE_SIZE, offset: 0 },
+    });
+    expect(text(el)).toContain('沒有符合的人');
   });
 
   it('shows one card per order with the amounts and its pending records', async () => {
     const { el } = await setup();
     const mia = card(el, 'o1');
-    expect(text(mia.querySelector('.name'))).toBe('Mia');
+    expect(text(mia.querySelector('h3'))).toBe('Mia');
     expect(text(mia.querySelector('ui-tag'))).toBe('尚未付款');
-    expect(text(mia.querySelector('.sum'))).toBe('應付 NT$860・已付 NT$0');
-    expect(text(mia.querySelector('.amt'))).toBe('NT$860 轉帳');
-    expect(text(mia.querySelector('.last5'))).toBe('後五碼 31842');
-    expect(text(mia.querySelector('.when'))).toBe('2026/11/14 20:14 回報');
+    expect(text(mia.querySelector('header'))).toContain('應付 NT$860・已付 NT$0');
+    // The amount and the five digits are the two numbers to check, each named.
+    const figures = Array.from(mia.querySelectorAll('[data-payment] dl > div')).map(text);
+    expect(figures).toEqual(['待確認・轉帳NT$860', '後五碼31842']);
+    expect(text(mia.querySelector('[data-payment] p'))).toBe('2026/11/14 20:14 回報');
     expect(named(mia, '確認 Mia 的 NT$860')).toBeTruthy();
     expect(named(mia, '退回 Mia 的 NT$860')).toBeTruthy();
   });
 
   it('switches the filter and reads again', async () => {
     const { el, manager, settle } = await setup();
-    el.querySelectorAll<HTMLButtonElement>('.chip')[2].click();
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選付款"] button',
+    )[3].click();
     await settle();
     expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ filter: OrderFilter.OVERPAID }),
     );
-    el.querySelectorAll<HTMLButtonElement>('.chip')[3].click();
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選付款"] button',
+    )[0].click();
     await settle();
     expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ filter: OrderFilter.UNSPECIFIED }),
@@ -166,8 +225,8 @@ describe('PaymentsPageComponent', () => {
     });
     const mia = card(el, 'o1');
     expect(text(mia.querySelector('ui-tag'))).toBe('已付清');
-    expect(text(mia.querySelector('.sum'))).toBe('應付 NT$860・已付 NT$860');
-    expect(mia.querySelector('.rec button')).toBeNull();
+    expect(text(mia.querySelector('header'))).toContain('應付 NT$860・已付 NT$860');
+    expect(mia.querySelector('[data-payment] button')).toBeNull();
     expect(text(mia.querySelector('a'))).toContain('開啟訂單');
     expect(card(el, 'o2')).toBeTruthy();
   });
@@ -194,7 +253,7 @@ describe('PaymentsPageComponent', () => {
     named(card(el, 'o1'), '確認 Mia 的 NT$860').click();
     await settle();
     const mia = card(el, 'o1');
-    expect(text(mia.querySelector('.err'))).toBe('這筆付款的金額已經改了');
+    expect(text(mia.querySelector('[role="alert"]'))).toBe('這筆付款的金額已經改了');
     expect(manager.getOrder).toHaveBeenCalledWith('o1');
     expect(text(mia.querySelector('ui-tag'))).toBe('已付清');
   });
@@ -206,6 +265,7 @@ describe('PaymentsPageComponent', () => {
     const link = mia.querySelector('a');
     expect(link?.getAttribute('href')).toBe('/manage/g/g1/orders/o1');
     expect(text(link)).toContain('開啟訂單');
+    expect(text(mia)).toContain('沒有待確認的付款');
   });
 
   it('says so when a filter has nothing', async () => {
@@ -216,8 +276,8 @@ describe('PaymentsPageComponent', () => {
   it('loads more in pages', async () => {
     const { el, manager, settle } = await setup({ first: res([order('o1', 'Mia')], 2) });
     manager.listGroupBuyOrders.mockResolvedValue(res([order('o2', 'Kai')], 2));
-    expect(text(el.querySelector('.foot'))).toContain('顯示 1 / 2 人');
-    const more = Array.from(el.querySelectorAll('.foot button')).find(
+    expect(text(el)).toContain('顯示 1 人，共 2 人。');
+    const more = Array.from(el.querySelectorAll('button')).find(
       (b) => text(b) === '載入更多',
     ) as HTMLButtonElement;
     more.click();
@@ -225,7 +285,7 @@ describe('PaymentsPageComponent', () => {
     expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: { limit: PAGE_SIZE, offset: 1 } }),
     );
-    expect(el.querySelectorAll('.card').length).toBe(2);
+    expect(el.querySelectorAll('[data-order]').length).toBe(2);
   });
 
   it('shows not-found and load errors', async () => {
@@ -240,9 +300,9 @@ describe('PaymentsPageComponent', () => {
       order('o1', 'Mia', [payment('p1', first, 860n), payment('p2', 1, 500n)]);
     /** 確認 in the card's first row: what a second click at the same spot hits. */
     const firstConfirm = (el: HTMLElement) =>
-      Array.from(card(el, 'o1').querySelector('.rec')?.querySelectorAll('button') ?? []).find(
-        (b) => text(b) === '確認',
-      );
+      Array.from(
+        card(el, 'o1').querySelector('[data-payment]')?.querySelectorAll('button') ?? [],
+      ).find((b) => text(b) === '確認');
 
     it('confirms one record when 確認 is clicked again where the first one was', async () => {
       const { el, manager, settle } = await setup({ first: res([two()]) });
@@ -253,9 +313,11 @@ describe('PaymentsPageComponent', () => {
       await settle();
       expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 860n);
       // The confirmed record keeps its row, says so, and has no button left.
-      const rows = card(el, 'o1').querySelectorAll('.rec');
+      const rows = card(el, 'o1').querySelectorAll('[data-payment]');
       expect(rows[0].getAttribute('data-payment')).toBe('p1');
-      expect(text(rows[0].querySelector('.rec__done'))).toBe('已確認');
+      expect(text(rows[0].querySelector('ui-tag'))).toBe('已確認');
+      // It is named by its method alone now: nothing about it waits.
+      expect(text(rows[0].querySelector('dt'))).toBe('轉帳');
       expect(rows[0].querySelector('button')).toBeNull();
       expect(named(rows[1], '確認 Mia 的 NT$500').disabled).toBe(false);
     });
@@ -269,9 +331,9 @@ describe('PaymentsPageComponent', () => {
         .find((b) => text(b) === '退回')
         ?.click();
       await settle();
-      const rows = card(el, 'o1').querySelectorAll('.rec');
+      const rows = card(el, 'o1').querySelectorAll('[data-payment]');
       expect(rows[0].getAttribute('data-payment')).toBe('p1');
-      expect(text(rows[0].querySelector('.rec__done'))).toBe('已退回');
+      expect(text(rows[0].querySelector('ui-tag'))).toBe('已退回');
       expect(rows[0].querySelector('button')).toBeNull();
     });
 
@@ -280,11 +342,13 @@ describe('PaymentsPageComponent', () => {
       manager.confirmPayment.mockResolvedValue({ order: paid });
       named(card(el, 'o1'), '確認 Mia 的 NT$860').click();
       await settle();
-      expect(text(card(el, 'o1').querySelector('.rec__done'))).toBe('已確認');
+      expect(text(card(el, 'o1').querySelector('[data-payment] ui-tag'))).toBe('已確認');
       manager.listGroupBuyOrders.mockResolvedValue(res([paid]));
-      el.querySelectorAll<HTMLButtonElement>('.chip')[3].click();
+      el.querySelectorAll<HTMLButtonElement>(
+        '[role="group"][aria-label="篩選付款"] button',
+      )[0].click();
       await settle();
-      expect(card(el, 'o1').querySelector('.rec__done')).toBeNull();
+      expect(card(el, 'o1').querySelector('[data-payment]')).toBeNull();
     });
 
     it('disables every button of the card while a confirm is in flight, and again after a failure', async () => {
@@ -301,7 +365,7 @@ describe('PaymentsPageComponent', () => {
       await settle();
       expect(buttons().length).toBe(4);
       expect(buttons().every((b) => !b.disabled)).toBe(true);
-      expect(card(el, 'o1').querySelector('.rec__done')).toBeNull();
+      expect(card(el, 'o1').querySelector('[data-payment] ui-tag')).toBeNull();
     });
   });
 

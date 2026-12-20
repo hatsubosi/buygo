@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiDue } from '../../../shared/ui/due/due';
+import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
+import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
+import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
@@ -26,10 +31,10 @@ export interface PaymentDecision {
 }
 
 /**
- * The 付款 tab of a group buy or an event: the
- * filter chips, then one card per order or registration with its pending
- * payment records, each confirmed or rejected on its own (PY-07). The page
- * reads and decides; this only shows.
+ * The 付款 tab of a group buy or an event: a search and the filters, then one
+ * sheet per order or registration with its pending payment records, each an
+ * amber block confirmed or rejected on its own (PY-07). The page reads and
+ * decides; this only shows.
  *
  * Nothing may move under a second click: while a decision is in flight every
  * button of its card is off, and a decided record keeps its row with its new
@@ -38,13 +43,32 @@ export interface PaymentDecision {
 @Component({
   selector: 'app-payments-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiEmpty, UiLoadError, UiNotFound, UiSkeleton, UiTag],
+  imports: [
+    RouterLink,
+    UiButton,
+    UiDue,
+    UiEmpty,
+    UiFilters,
+    UiIcon,
+    UiLoadError,
+    UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSheet,
+    UiSkeleton,
+    UiTag,
+  ],
   templateUrl: './payments-board.html',
   styleUrl: './payments-board.css',
 })
 export class PaymentsBoardComponent {
   readonly chips = input.required<readonly PaymentChip[]>();
   readonly current = input.required<string>();
+  /** What is in the search box. */
+  readonly query = input('');
+  protected readonly options = computed<UiFilterOption<string>[]>(() =>
+    this.chips().map((c) => ({ value: c.key, label: c.label, count: c.count })),
+  );
   readonly loading = input(false);
   readonly notFound = input(false);
   readonly notFoundText = input.required<string>();
@@ -80,8 +104,14 @@ export class PaymentsBoardComponent {
   readonly link = input.required<(card: PaymentCard) => PaymentCardLink>();
 
   readonly pick = output<string>();
+  /** The search box's text after each keystroke; the page waits before it reads. */
+  readonly queryChange = output<string>();
   readonly retry = output<void>();
   readonly more = output<void>();
   readonly confirmed = output<PaymentDecision>();
   readonly rejected = output<PaymentDecision>();
+
+  protected typed(event: Event): void {
+    this.queryChange.emit((event.target as HTMLInputElement).value);
+  }
 }

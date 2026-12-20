@@ -6,6 +6,7 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
  * (`[uiSheetAction]`, a text link such as 修改). `note` is a few quiet words
  * after the name (3 件). The content brings its own spacing (rows, lines);
  * plain text and form fields take `padded`.
+ * `sub` makes the name an `h3`, for sheets under a page heading that is an `h2`.
  * `<ui-sheet heading="取貨與聯絡"><a uiSheetAction routerLink="…">修改</a>…</ui-sheet>`
  */
 @Component({
@@ -16,7 +17,11 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
     @if (heading(); as text) {
       <header>
         <div class="name">
-          <h2>{{ text }}</h2>
+          @if (sub()) {
+            <h3>{{ text }}</h3>
+          } @else {
+            <h2>{{ text }}</h2>
+          }
           @if (note()) {
             <span class="note">{{ note() }}</span>
           }
@@ -41,7 +46,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
       padding: 12px 14px;
       border-bottom: 1.5px solid var(--edge);
     }
-    h2 {
+    h2,
+    h3 {
       margin: 0;
       font-size: 16px;
       font-weight: 700;
@@ -67,6 +73,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@an
 export class UiSheet {
   readonly heading = input('');
   readonly note = input('');
+  /** Under a page heading that is itself an `h2` (a page in a frame): the name is an `h3`. */
+  readonly sub = input(false, { transform: booleanAttribute });
   /** Whether the content gets the sheet's own padding (text, fields). */
   readonly padded = input(false, { transform: booleanAttribute });
 }

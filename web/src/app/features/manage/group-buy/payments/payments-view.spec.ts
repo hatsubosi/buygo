@@ -37,12 +37,12 @@ const order = (status: PaymentStatus, difference: bigint, payments = [payment('p
   });
 
 describe('PAYMENT_FILTERS', () => {
-  it('lists 待確認, 未付清, 應退, 全部 in that order', () => {
+  it('lists 全部, 待確認, 未付清, 應退 in that order', () => {
     expect(PAYMENT_FILTERS.map((f) => [f.label, f.filter])).toEqual([
+      ['全部', OrderFilter.UNSPECIFIED],
       ['待確認', OrderFilter.PAYMENT_PENDING],
       ['未付清', OrderFilter.NOT_FULLY_PAID],
       ['應退', OrderFilter.OVERPAID],
-      ['全部', OrderFilter.UNSPECIFIED],
     ]);
   });
 });
@@ -84,6 +84,21 @@ describe('paymentCard', () => {
       rejectLabel: '退回 Mia 的 NT$860',
     });
     expect(card.records[1]).toMatchObject({ last5: '', when: '2026/11/14 20:14 主辦人記錄' });
+    // The numbers to check: the amount named by its state and method, then the five digits.
+    expect(card.records[0].figures).toEqual([
+      { label: '待確認・轉帳', value: 'NT$860' },
+      { label: '後五碼', value: '31842', spaced: true },
+    ]);
+    expect(card.records[1].figures).toEqual([{ label: '待確認・現金', value: 'NT$300' }]);
+  });
+
+  it('names a decided record by its method alone', () => {
+    const card = paymentCard(
+      order(PaymentStatus.PAID, 0n, [payment('p2', PaymentRecordStatus.CONFIRMED)]),
+      new Set(['p2']),
+    );
+    expect(card.records[0].done?.label).toBe('已確認');
+    expect(card.records[0].figures[0].label).toBe('轉帳');
   });
 
   it('has no records when nothing is pending', () => {

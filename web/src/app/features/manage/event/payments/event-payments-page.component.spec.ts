@@ -17,6 +17,7 @@ import {
   type Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
+import { PAYMENT_SEARCH_DELAY_MS } from '../../group-buy/payments/payments-view';
 import { EventFrameState } from '../event-frame.state';
 import { EventPaymentsPageComponent } from './event-payments-page.component';
 
@@ -36,7 +37,7 @@ const reg = (id: string, name: string, status = PaymentRecordStatus.PENDING): Re
     summary: { payable: 400n, difference: 400n, status: PaymentStatus.UNPAID },
   });
 
-const res = (regs = [reg('r1', 'Mia'), reg('r2', 'Kai')]) =>
+const res = (regs = [reg('r1', 'Mia'), reg('r2', 'Kai')], counts = {}) =>
   create(ListEventRegistrationsResponseSchema, {
     registrations: regs,
     pageInfo: { total: regs.length },
@@ -44,11 +45,12 @@ const res = (regs = [reg('r1', 'Mia'), reg('r2', 'Kai')]) =>
     notFullyPaidCount: 5,
     paymentPendingCount: 2,
     overpaidCount: 1,
+    ...counts,
   });
 
-async function setup(status = LifecycleStatus.OPEN) {
+async function setup(status = LifecycleStatus.OPEN, counts = {}) {
   const events = {
-    listRegistrations: vi.fn().mockResolvedValue(res()),
+    listRegistrations: vi.fn().mockResolvedValue(res(undefined, counts)),
     confirmPayment: vi.fn().mockResolvedValue(reg('r1', 'Mia', PaymentRecordStatus.CONFIRMED)),
     rejectPayment: vi.fn(),
   };
@@ -93,15 +95,38 @@ describe('EventPaymentsPageComponent', () => {
       paymentPendingOnly: true,
       offset: 0,
     });
-    const chips = Array.from(el.querySelectorAll('.chip')).map(text);
-    expect(chips).toEqual(['待確認 2', '未付清 5', '應退 1', '全部 11']);
-    expect(el.querySelector('.chip[aria-pressed="true"]')?.textContent).toContain('待確認');
-    expect(el.querySelectorAll('.card')).toHaveLength(2);
+    const chips = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選付款"] button'),
+    ).map(text);
+    expect(chips).toEqual(['全部 11', '待確認 2', '未付清 5', '應退 1']);
+    expect(el.querySelector('[role="group"] button[aria-pressed="true"]')?.textContent).toContain(
+      '待確認',
+    );
+    expect(el.querySelectorAll('[data-order]')).toHaveLength(2);
+  });
+
+  it('opens on 全部 when no payment waits, and searches within the chosen filter', async () => {
+    const { el, events, settle } = await setup(LifecycleStatus.OPEN, { paymentPendingCount: 0 });
+    expect(events.listRegistrations).toHaveBeenCalledTimes(2);
+    expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', { offset: 0 });
+    expect(el.querySelector('[role="group"] button[aria-pressed="true"]')?.textContent).toContain(
+      '全部',
+    );
+    const box = el.querySelector('input[type="search"]') as HTMLInputElement;
+    box.value = ' kai ';
+    box.dispatchEvent(new Event('input'));
+    await settle();
+    expect(events.listRegistrations).toHaveBeenCalledTimes(2);
+    await new Promise((r) => setTimeout(r, PAYMENT_SEARCH_DELAY_MS + 20));
+    await settle();
+    expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', { query: 'kai', offset: 0 });
   });
 
   it('asks for the flag of the chosen chip', async () => {
     const { el, events, settle } = await setup();
-    Array.from(el.querySelectorAll<HTMLButtonElement>('.chip'))[2].click();
+    Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選付款"] button'),
+    )[3].click();
     await settle();
     expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', {
       overpaidOnly: true,
@@ -140,23 +165,30 @@ describe('EventPaymentsPageComponent', () => {
   it('shows no numbers when the list cannot be read, and reads the head again on retry', async () => {
     const { el, events, frame, settle } = await setup();
     events.listRegistrations.mockRejectedValueOnce(new ConnectError('x', Code.Internal));
-    const chips = () => Array.from(el.querySelectorAll('.chip')).map(text);
-    el.querySelectorAll<HTMLButtonElement>('.chip')[1].click();
+    const chips = () =>
+      Array.from(
+        el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選付款"] button'),
+      ).map(text);
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選付款"] button',
+    )[2].click();
     await settle();
-    expect(chips()).toEqual(['待確認', '未付清', '應退', '全部']);
+    expect(chips()).toEqual(['全部', '待確認', '未付清', '應退']);
     expect(text(el.querySelector('ui-load-error'))).toBe('讀取失敗再試一次');
     el.querySelector<HTMLButtonElement>('ui-load-error button')?.click();
     await settle();
     expect(frame.reopen).toHaveBeenLastCalledWith('e1');
-    expect(chips()[3]).toBe('全部 11');
+    expect(chips()[0]).toBe('全部 11');
   });
 
   it('offers no filter for an event that is not there', async () => {
     const { el, events, settle } = await setup();
     events.listRegistrations.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
-    el.querySelectorAll<HTMLButtonElement>('.chip')[1].click();
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選付款"] button',
+    )[2].click();
     await settle();
     expect(el.querySelector('ui-not-found')).not.toBeNull();
-    expect(el.querySelector('.chips')).toBeNull();
+    expect(el.querySelector('[role="group"], input[type="search"], h2')).toBeNull();
   });
 });

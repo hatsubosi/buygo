@@ -27,6 +27,7 @@ import {
 import {
   EMPTY_TEXT,
   PAYMENT_FILTERS,
+  PAYMENT_SEARCH_DELAY_MS,
   paymentCard,
   type PaymentCard,
   type PendingRecord,
@@ -58,6 +59,7 @@ export class PaymentsPageComponent implements OnInit {
   protected readonly loadFailed = signal<{ reason: string } | null>(null);
   protected readonly notFound = signal(false);
   protected readonly filter = signal(OrderFilter.PAYMENT_PENDING);
+  protected readonly query = signal('');
   protected readonly orders = signal<Order[]>([]);
   protected readonly total = signal(0);
   protected readonly counts = signal<Record<number, number> | null>(null);
@@ -86,6 +88,9 @@ export class PaymentsPageComponent implements OnInit {
   });
 
   private generation = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Until the first answer, or the first choice of the organizer's own. */
+  private opening = true;
 
   ngOnInit(): void {
     void this.load();
@@ -101,14 +106,24 @@ export class PaymentsPageComponent implements OnInit {
     this.pick(Number(key) as OrderFilter);
   }
 
-  /** Choosing the chosen chip again reads the list again. */
+  /** Choosing a filter reads the list again. */
   protected pick(filter: OrderFilter): void {
+    this.opening = false;
     this.filter.set(filter);
     void this.load();
   }
 
-  /** Reads the first page again for the current filter. */
+  /** Reads again a moment after the last keystroke. */
+  protected search(text: string): void {
+    this.opening = false;
+    this.query.set(text);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.load(), PAYMENT_SEARCH_DELAY_MS);
+  }
+
+  /** Reads the first page again for the current filter and search. */
   async load(): Promise<void> {
+    clearTimeout(this.timer);
     const generation = ++this.generation;
     this.loading.set(this.orders().length === 0 && !this.loadFailed());
     this.loadFailed.set(null);
@@ -116,6 +131,14 @@ export class PaymentsPageComponent implements OnInit {
     try {
       const res = await this.read(0);
       if (generation !== this.generation) return;
+      // The page opens on 待確認; with nothing waiting it shows everybody instead.
+      const nothingWaits = (res.filterCounts[OrderFilter.PAYMENT_PENDING] ?? 0) === 0;
+      if (this.opening && nothingWaits && this.filter() === OrderFilter.PAYMENT_PENDING) {
+        this.opening = false;
+        this.filter.set(OrderFilter.UNSPECIFIED);
+        return void (await this.load());
+      }
+      this.opening = false;
       this.orders.set(res.orders);
       this.decided.set(new Set());
       this.total.set(res.pageInfo?.total ?? res.orders.length);
@@ -236,10 +259,17 @@ export class PaymentsPageComponent implements OnInit {
     });
   }
 
+  /** The search text, when there is any. */
+  private searched(): { query?: string } {
+    const query = this.query().trim();
+    return query ? { query } : {};
+  }
+
   private read(offset: number) {
     return this.manager.listGroupBuyOrders({
       groupBuyId: this.id,
       filter: this.filter(),
+      ...this.searched(),
       page: { limit: PAGE_SIZE, offset },
     });
   }

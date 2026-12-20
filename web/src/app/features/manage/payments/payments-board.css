@@ -1,135 +1,83 @@
 :host {
   display: block;
 }
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-sizing: border-box;
-  /* A phone-only page: one centred column on a computer. */
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 0 10px 24px;
+
+/* One person under another, no wider than the other lists of rows. */
+.list {
+  max-width: 760px;
 }
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chip {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.chip.is-on {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-}
+
 .cards {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 12px;
-  align-items: start;
 }
-.card {
+
+.cards ui-sheet {
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
 }
-.card__head {
-  padding: 12px 14px;
-}
-.card__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.name {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.sum {
-  margin: 4px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-.rec {
-  padding: 14px;
+
+ui-due + ui-due,
+ui-due + .none,
+ui-due + .err {
   border-top: 1px solid var(--line);
-  background: var(--surface-sunken);
 }
-.rec__row {
+
+/* What to do about one record. A decided one keeps the height of the buttons,
+   so nothing below it moves up under a second click. */
+.acts {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.acts button {
+  flex: 1;
+}
+
+.none {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  padding: 4px 4px 4px 14px;
 }
-.amt {
-  color: var(--text);
-  font-size: 22px;
-  font-weight: 700;
-}
-.method {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.last5 {
-  color: var(--text);
-  font-size: 12px;
-}
-.last5 b {
-  font-size: 18px;
-  letter-spacing: 0.08em;
-}
-.when {
-  margin: 6px 0 12px;
+
+.none span,
+.note,
+.count {
   color: var(--text-muted);
   font-size: 13px;
 }
-.rec__acts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+
+.note {
+  margin: 0 0 10px;
 }
-.rec__acts > * {
-  min-height: 48px;
+
+.count {
+  margin: 8px 0 0;
 }
-/* A decided record keeps the buttons' height, so nothing below moves up. */
-.rec__done {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  margin: 0;
-}
-.rec--none {
-  display: flex;
-}
+
 .err {
   margin: 0;
   padding: 10px 14px;
-  border-top: 1px solid var(--line);
   color: var(--danger);
   font-size: 14px;
 }
-.muted {
-  margin: 0;
-  color: var(--text-muted);
-}
-.foot {
+
+.more {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  padding-top: 12px;
+}
+
+@media (min-width: 768px) {
+  .acts {
+    justify-content: flex-end;
+  }
+
+  .acts button {
+    flex: none;
+    min-width: 96px;
+  }
 }

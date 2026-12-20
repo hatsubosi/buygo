@@ -14,6 +14,7 @@ import { UiCopy } from '../../../shared/ui/copy/copy';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiDue, type UiDueFigure } from '../../../shared/ui/due/due';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
@@ -64,6 +65,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiFact,
     UiFacts,
     UiField,
+    UiDue,
     UiFilters,
     UiFold,
     UiIcon,
@@ -131,6 +133,11 @@ export class UiShowcase {
     { value: 'store', label: '待填超商資料', count: 0 },
   ];
   protected readonly filterValue = signal('all');
+  protected readonly dueFigures: UiDueFigure[] = [
+    { label: '待確認・轉帳', value: 'NT$924' },
+    { label: '後五碼', value: '40217', spaced: true },
+  ];
+  protected readonly dueDone: UiDueFigure[] = [{ label: '現金', value: 'NT$300' }];
   protected readonly stationNames = ['下單完成', '海外抵達', '海外發送', '國內抵達', '發送完成'];
   protected readonly stationRows: { name: string; pieces: number; cells: UiStation[] }[] = [
     { name: 'user2', pieces: 3, cells: this.stations(3, 0, 0, 0, 0) },
