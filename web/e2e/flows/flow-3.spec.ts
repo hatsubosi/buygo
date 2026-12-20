@@ -21,9 +21,13 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL }) => 
   await expect(table.locator('tbody tr')).toHaveCount(3);
   const user3 = table.locator('tbody tr', { hasText: 'user3' });
   const user4 = table.locator('tbody tr', { hasText: 'user4' });
-  await expect(user3).toContainText('國內抵達 2');
-  await expect(user4).toContainText('國內抵達 1');
-  await expect(table.locator('tbody tr', { hasText: 'user2' }).getByText('出貨')).toBeDisabled();
+  // The five cells of a row read as one picture: where that person's pieces are.
+  await expect(user3.getByRole('img')).toHaveAccessibleName(/國內抵達 2/);
+  await expect(user4.getByRole('img')).toHaveAccessibleName('國內抵達 1');
+  // Nothing of user2's is in Taiwan: no 出貨, and the row says why.
+  const user2 = table.locator('tbody tr', { hasText: 'user2' });
+  await expect(user2.getByRole('link', { name: '出貨' })).toHaveCount(0);
+  await expect(user2).toContainText('沒有已到國內的商品');
   expect(await seriousViolations(page)).toEqual([]);
 
   // user3: only the 抹茶巧克力 in Taiwan can be handed over.
@@ -52,9 +56,11 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL }) => 
   await expect(done).toContainText('沒有其他有貨可出的人');
   await done.getByRole('link', { name: '回訂單列表' }).click();
   await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/orders$`));
-  await expect(user3).toContainText('發送完成 2');
-  await expect(user4).toContainText('發送完成 1');
-  await expect(user3.getByText('出貨')).toBeDisabled();
-  await expect(user4.getByText('出貨')).toBeDisabled();
+  await expect(user3.getByRole('img')).toHaveAccessibleName(/發送完成 2/);
+  await expect(user4.getByRole('img')).toHaveAccessibleName('發送完成 1');
+  for (const row of [user3, user4]) {
+    await expect(row.getByRole('link', { name: '出貨' })).toHaveCount(0);
+    await expect(row).toContainText('沒有已到國內的商品');
+  }
   expect(await seriousViolations(page)).toEqual([]);
 });

@@ -35,9 +35,10 @@ import {
   owesMoney,
   paymentBar,
   paymentCell,
+  offRoute,
+  orderStations,
   pickupCell,
   pickupHeadline,
-  progressText,
   specIndex,
   specLabel,
   unorderedBySpec,
@@ -110,7 +111,24 @@ describe('order view', () => {
   });
 
   it('writes the progress and says when 出貨 applies', () => {
-    expect(progressText(ITEMS)).toBe('未下單 4・海外抵達 1・國內抵達 2・發送完成 1・失敗 1');
+    // Pieces per status in status order: the five stops, then the two that are no stop.
+    expect(orderStations(ITEMS).map((c) => [c.name, c.count])).toEqual([
+      ['下單完成', 0],
+      ['海外抵達', 1],
+      ['海外發送', 0],
+      ['國內抵達', 2],
+      ['發送完成', 1],
+    ]);
+    expect(
+      orderStations(ITEMS)
+        .filter((c) => c.ready)
+        .map((c) => c.name),
+    ).toEqual(['國內抵達']);
+    expect(offRoute(ITEMS)).toEqual([
+      { text: '未下單 4', bad: false },
+      { text: '失敗 1', bad: true },
+    ]);
+    expect(offRoute([item('x', 'm', 1, S.ORDERED)])).toEqual([]);
     const order = create(OrderSchema, { items: ITEMS });
     expect(canDeliver(order)).toBe(true);
     expect(

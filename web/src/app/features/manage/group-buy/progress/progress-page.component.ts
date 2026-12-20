@@ -37,7 +37,9 @@ import {
   overviewCards,
   quantityIn,
   rowName,
+  stationsOf,
   STATUS_LABELS,
+  STOP_NAMES,
   totalOf,
 } from './progress.store';
 import { SpecPanelComponent } from './spec-panel.component';
@@ -60,15 +62,6 @@ export interface ProductGroup {
   }[];
 }
 
-/** The stops goods pass on their way, in order; 未下單 and 失敗 are no stop. */
-const STOPS = [
-  S.ORDERED,
-  S.ARRIVED_OVERSEAS,
-  S.SHIPPED_OVERSEAS,
-  S.ARRIVED_DOMESTIC,
-  S.DELIVERED,
-] as const;
-
 /** Consecutive rows of one product, in the response's order. */
 export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
   const groups: ProductGroup[] = [];
@@ -85,11 +78,7 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
       spec: rowName(row).spec || '單一規格',
       total,
       cells: ALL_STATUSES.map((status) => ({ status, quantity: quantityIn(row, status) })),
-      stations: STOPS.map((status) => ({
-        name: STATUS_LABELS[status],
-        count: quantityIn(row, status),
-        ready: status === S.ARRIVED_DOMESTIC,
-      })),
+      stations: stationsOf((status) => quantityIn(row, status)),
       unordered: quantityIn(row, S.UNORDERED),
       failed: quantityIn(row, S.FAILED),
     });
@@ -148,7 +137,7 @@ export class ProgressPageComponent implements OnInit {
   private readonly buyerCount = signal(0);
   protected readonly selectedId = signal<string | null>(null);
 
-  protected readonly stationNames = STOPS.map((status) => STATUS_LABELS[status]);
+  protected readonly stationNames = STOP_NAMES;
 
   protected readonly groups = computed(() => groupRows(this.rows()));
   /** Phones list only the specs somebody ordered, until the rest is asked for. */

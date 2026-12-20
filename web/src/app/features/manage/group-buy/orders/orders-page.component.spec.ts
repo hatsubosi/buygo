@@ -1,7 +1,13 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  type UrlTree,
+} from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -85,55 +91,74 @@ describe('OrdersPageComponent', () => {
       query: '',
       page: { limit: PAGE_SIZE, offset: 0 },
     });
-    expect(Array.from(el.querySelectorAll('.chip')).map(text)).toEqual([
-      '全部 23',
-      '有貨可出 4',
-      '未付清 7',
-      '還沒選取貨方式 0',
-      '待填超商資料 0',
-    ]);
+    expect(
+      Array.from(
+        el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選訂單"] button'),
+      ).map(text),
+    ).toEqual(['全部 23', '有貨可出 4', '未付清 7', '還沒選取貨方式 0', '待填超商資料 0']);
     const first = el.querySelector('tr[data-order="o1"]');
     expect(text(first?.querySelector('th'))).toBe('小明LINE・o1-line');
     expect(text(first)).toContain('NT$980');
     expect(text(first)).toContain('自取面交（限雙北）');
-    expect(text(first)).toContain('國內抵達 2');
-    expect(text(el.querySelector('.foot'))).toBe('顯示 2 / 2 人');
+    expect(first?.querySelector('ui-stations')?.getAttribute('aria-label')).toBe('國內抵達 2');
+    expect(el.textContent).toContain('顯示 2 人，共 2 人。');
   });
 
-  it('enables 出貨 only for orders with goods arrived in Taiwan', async () => {
+  it('opens the order from its name, and from anywhere on its row but a button', async () => {
+    const { el } = await setup();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const followed = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const row = el.querySelector('tr[data-order="o1"]') as HTMLElement;
+    // No 調整訂單 button: the name is the link.
+    expect(row.querySelector('th a')?.getAttribute('href')).toBe('/manage/g/g1/orders/o1');
+    expect(text(row)).not.toContain('調整訂單');
+    (row.querySelector('td') as HTMLElement).click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/manage/g', 'g1', 'orders', 'o1']);
+    // 出貨 goes its own way.
+    row.querySelector<HTMLElement>('a[href$="/deliver"]')?.click();
+    expect(followed).toHaveBeenCalledTimes(1);
+    expect(router.serializeUrl(followed.mock.calls[0][0] as UrlTree)).toBe(
+      '/manage/g/g1/orders/o1/deliver',
+    );
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows each person as one block below the table width, with the same links', async () => {
+    const { el } = await setup();
+    const list = el.querySelector('[data-testid="orders-list"]') as HTMLElement;
+    const blocks = Array.from(list.querySelectorAll('[data-order]'));
+    expect(blocks.map((b) => b.getAttribute('data-order'))).toEqual(['o1', 'o2']);
+    const [o1, o2] = blocks;
+    const top = o1.querySelector('a') as HTMLAnchorElement;
+    expect(top.getAttribute('href')).toBe('/manage/g/g1/orders/o1');
+    expect(text(top)).toBe('小明 NT$980 LINE・o1-line，自取，2 件');
+    expect(o1.querySelector('ui-stations')?.getAttribute('aria-label')).toBe('國內抵達 2');
+    expect(text(o1)).toContain('尚未付款');
+    expect(o1.querySelector('a[href$="/deliver"]')?.textContent?.trim()).toBe('出貨');
+    // Nothing chosen yet is said in the block too.
+    expect(text(o2.querySelector('a'))).toContain('還沒選取貨方式');
+    expect(o2.querySelector('a[href$="/deliver"]')).toBeNull();
+    expect(text(o2)).toContain('沒有已到國內的商品');
+  });
+
+  it('offers 出貨 only for orders with goods arrived in Taiwan, and says so for the others', async () => {
     const { el } = await setup();
     const o1 = el.querySelector('tr[data-order="o1"] a[href$="/deliver"]');
     expect(o1?.tagName).toBe('A');
-    expect(o1?.classList).toContain('ui-btn--primary');
+    // 出貨 is not the page's main action: the row itself leads to the order.
+    expect(o1?.classList).toContain('ui-btn--secondary');
     expect(o1?.getAttribute('href')).toBe('/manage/g/g1/orders/o1/deliver');
-    const o2 = el.querySelector<HTMLButtonElement>('tr[data-order="o2"] button[disabled]');
-    expect(text(o2)).toBe('出貨');
-    expect(o2?.classList).toContain('ui-btn--secondary');
-    expect(o2?.title).toBe('沒有已到國內的商品');
-    expect(text(el.querySelector('#why-o2'))).toBe('沒有已到國內的商品');
-  });
-
-  it('opens the rest of one order on a phone', async () => {
-    const { el, fixture } = await setup();
-    const row = (id: string) => el.querySelector(`tr[data-order="${id}"]`) as HTMLElement;
-    const opener = row('o1').querySelector<HTMLButtonElement>('.opener') as HTMLButtonElement;
-    expect(opener.getAttribute('aria-label')).toBe('小明的其他資料');
-    expect(opener.getAttribute('aria-expanded')).toBe('false');
-    opener.click();
-    fixture.detectChanges();
-    expect(opener.getAttribute('aria-expanded')).toBe('true');
-    expect(row('o1').classList).toContain('is-open');
-    expect(row('o2').classList).not.toContain('is-open');
-    opener.click();
-    fixture.detectChanges();
-    expect(row('o1').classList).not.toContain('is-open');
+    const o2 = el.querySelector('tr[data-order="o2"]') as HTMLElement;
+    expect(o2.querySelector('a[href$="/deliver"], button')).toBeNull();
+    expect(text(o2.querySelector('td:last-child'))).toBe('沒有已到國內的商品');
   });
 
   it('puts a decorative magnifier in the search field, keeping the label', async () => {
     const { el } = await setup();
-    const field = el.querySelector('label.ui-search');
+    const field = el.querySelector('[data-testid="orders-search"]')?.closest('label');
     expect(field?.querySelector('ui-icon[aria-hidden="true"]')).toBeTruthy();
-    expect(text(field?.querySelector('.sr-only'))).toBe('搜尋成員或聯絡方式');
+    expect(text(field)).toBe('搜尋成員或聯絡方式');
     expect(el.querySelector('[data-testid="orders-search"]')?.getAttribute('placeholder')).toBe(
       '搜尋成員或聯絡方式',
     );
@@ -141,7 +166,9 @@ describe('OrdersPageComponent', () => {
 
   it('reads again with the chosen filter and, after a pause, the search', async () => {
     const { el, fixture, manager } = await setup();
-    el.querySelectorAll<HTMLButtonElement>('.chip')[2].click();
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選訂單"] button',
+    )[2].click();
     await fixture.whenStable();
     expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ filter: OrderFilter.NOT_FULLY_PAID, query: '' }),
@@ -163,7 +190,7 @@ describe('OrdersPageComponent', () => {
   it('reads the next page from where the list ends', async () => {
     const { el, fixture, manager } = await setup(res(ORDERS, 3));
     manager.listGroupBuyOrders.mockResolvedValueOnce(res([order('o3', '小美', S.ORDERED)], 3));
-    const more = Array.from(el.querySelectorAll<HTMLButtonElement>('.foot button')).find(
+    const more = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
       (b) => text(b) === '載入更多',
     );
     more?.click();
@@ -173,14 +200,19 @@ describe('OrdersPageComponent', () => {
       expect.objectContaining({ page: { limit: PAGE_SIZE, offset: 2 } }),
     );
     expect(el.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(text(el.querySelector('.foot'))).toBe('顯示 3 / 3 人');
+    expect(el.textContent).toContain('顯示 3 人，共 3 人。');
   });
 
   it('shows no numbers when the list cannot be read, says why, and reads the head again too', async () => {
     const { el, manager, fixture } = await setup();
-    const chips = () => Array.from(el.querySelectorAll('.chip')).map(text);
+    const chips = () =>
+      Array.from(
+        el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選訂單"] button'),
+      ).map(text);
     const pick = async (n: number) => {
-      el.querySelectorAll<HTMLButtonElement>('.chip')[n].click();
+      el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選訂單"] button')[
+        n
+      ].click();
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -202,10 +234,13 @@ describe('OrdersPageComponent', () => {
   it('offers no search or filter for a group buy that is not there', async () => {
     const { el, manager, fixture } = await setup();
     manager.listGroupBuyOrders.mockRejectedValueOnce(new ConnectError('x', Code.NotFound));
-    el.querySelectorAll<HTMLButtonElement>('.chip')[1].click();
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選訂單"] button',
+    )[1].click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('ui-not-found')).not.toBeNull();
-    expect(el.querySelector('.chips, .ui-search, .bar')).toBeNull();
+    expect(el.querySelector('[role="group"], input[type="search"], h2')).toBeNull();
+    expect(el.textContent).not.toContain('替別人建單');
   });
 });

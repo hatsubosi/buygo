@@ -1,0 +1,86 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it, vi } from 'vitest';
+
+import { UiFilters, type UiFilterOption } from './filters';
+
+@Component({
+  imports: [UiFilters],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<ui-filters
+    label="篩選訂單"
+    [options]="options()"
+    [value]="value()"
+    (valueChange)="picked($event)"
+  />`,
+})
+class Host {
+  readonly options = signal<UiFilterOption<string>[]>([
+    { value: 'all', label: '全部', count: 3 },
+    { value: 'ready', label: '有貨可出', count: 2 },
+    { value: 'store', label: '待填超商資料', count: 0 },
+  ]);
+  readonly value = signal('all');
+  readonly seen = vi.fn();
+  picked(value: string): void {
+    this.seen(value);
+    this.value.set(value);
+  }
+}
+
+const text = (n: Element) => n.textContent?.replace(/\s+/g, ' ').trim();
+
+function setup() {
+  const fixture = TestBed.createComponent(Host);
+  fixture.detectChanges();
+  const group = (fixture.nativeElement as HTMLElement).querySelector('ui-filters') as HTMLElement;
+  const buttons = () => Array.from(group.querySelectorAll('button'));
+  return { fixture, group, buttons, host: fixture.componentInstance };
+}
+
+describe('UiFilters', () => {
+  it('is a named group of buttons, each with its count, the chosen one pressed', () => {
+    const { group, buttons } = setup();
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBe('篩選訂單');
+    expect(buttons().map(text)).toEqual(['全部 3', '有貨可出 2', '待填超商資料 0']);
+    expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+  });
+
+  it('tells the page which one was picked, and nothing when it is already chosen', () => {
+    const { fixture, buttons, host } = setup();
+    buttons()[1].click();
+    fixture.detectChanges();
+    expect(host.seen).toHaveBeenCalledExactlyOnceWith('ready');
+    expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    buttons()[1].click();
+    expect(host.seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('dims one that would show nothing, yet lets it be pressed and then lights it', () => {
+    const { fixture, buttons, host } = setup();
+    const dim = () => buttons().map((b) => b.classList.contains('zero'));
+    expect(dim()).toEqual([false, false, true]);
+    expect(buttons()[2].disabled).toBe(false);
+    buttons()[2].click();
+    fixture.detectChanges();
+    expect(host.seen).toHaveBeenLastCalledWith('store');
+    expect(dim()).toEqual([false, false, false]);
+  });
+
+  it('leaves the number out while it is not known', () => {
+    const { fixture, buttons, host } = setup();
+    host.options.update((list) => list.map(({ value, label }) => ({ value, label })));
+    fixture.detectChanges();
+    expect(buttons().map(text)).toEqual(['全部', '有貨可出', '待填超商資料']);
+    expect(buttons().every((b) => b.querySelector('b') === null)).toBe(true);
+  });
+});

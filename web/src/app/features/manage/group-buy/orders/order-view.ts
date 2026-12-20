@@ -34,7 +34,8 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS,
 } from '../../../groupbuy/my-order';
-import { ALL_STATUSES } from '../progress/progress.store';
+import type { UiStation } from '../../../../shared/ui/stations/stations';
+import { stationsOf } from '../progress/progress.store';
 
 /**
  * Pure helpers of 訂單 and 調整訂單. Every amount comes from
@@ -50,15 +51,25 @@ export const FILTERS: { filter: OrderFilter; label: string }[] = [
   { filter: OrderFilter.STORE_SYSTEM_PENDING, label: '待填超商資料' },
 ];
 
-/** 「國內抵達 2・海外抵達 1」: pieces per status in status order, failures included. */
-export function progressText(items: readonly OrderItem[]): string {
-  return ALL_STATUSES.map((status) => ({
-    status,
-    n: items.filter((i) => i.status === status).reduce((t, i) => t + i.quantity, 0),
-  }))
+/** The pieces of an order in one status. */
+function piecesIn(items: readonly OrderItem[], status: OrderItemStatus): number {
+  return items.filter((i) => i.status === status).reduce((t, i) => t + i.quantity, 0);
+}
+
+/** Where an order's pieces are: the five stops on the way (ui-stations). */
+export function orderStations(items: readonly OrderItem[]): UiStation[] {
+  return stationsOf((status) => piecesIn(items, status));
+}
+
+/** The pieces in the two statuses that are no stop: 「未下單 4」「失敗 1」, only those above 0. */
+export function offRoute(items: readonly OrderItem[]): { text: string; bad: boolean }[] {
+  return [OrderItemStatus.UNORDERED, OrderItemStatus.FAILED]
+    .map((status) => ({ status, n: piecesIn(items, status) }))
     .filter((x) => x.n > 0)
-    .map((x) => `${ITEM_STATUS[x.status].label} ${x.n}`)
-    .join('・');
+    .map((x) => ({
+      text: `${ITEM_STATUS[x.status].label} ${x.n}`,
+      bad: x.status === OrderItemStatus.FAILED,
+    }));
 }
 
 /** 出貨 needs an item that arrived in Taiwan. */

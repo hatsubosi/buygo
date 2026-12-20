@@ -223,6 +223,19 @@
   </section>
 
   <section>
+    <h2>列表上面的搜尋與篩選</h2>
+    <div class="ui-tools">
+      <label class="ui-search">
+        <ui-icon name="search" />
+        <span class="sr-only">搜尋成員或聯絡方式</span>
+        <input type="search" placeholder="搜尋成員或聯絡方式" />
+      </label>
+      <ui-filters label="篩選（示範）" [options]="filterOptions" [(value)]="filterValue" />
+    </div>
+    <p class="note">顯示 3 人，共 3 人。</p>
+  </section>
+
+  <section>
     <h2>五格進度、單子上的表格</h2>
     <ui-sheet>
       <table class="ui-table">

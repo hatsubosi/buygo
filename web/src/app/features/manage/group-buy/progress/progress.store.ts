@@ -4,6 +4,7 @@ import {
   OrderItemStatus as S,
   type SpecSummaryRow,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import type { UiStation } from '../../../../shared/ui/stations/stations';
 import { formatShortDate, formatTime } from '../../../../shared/utils/local-time';
 
 /**
@@ -33,6 +34,26 @@ export const ALL_STATUSES = [
   S.DELIVERED,
   S.FAILED,
 ] as const;
+
+/** The stops goods pass on their way, in order; 未下單 and 失敗 are no stop. */
+export const STOPS = [
+  S.ORDERED,
+  S.ARRIVED_OVERSEAS,
+  S.SHIPPED_OVERSEAS,
+  S.ARRIVED_DOMESTIC,
+  S.DELIVERED,
+] as const;
+
+export const STOP_NAMES = STOPS.map((status) => STATUS_LABELS[status]);
+
+/** The five cells of one row (ui-stations): the pieces at each stop, 國內抵達 marked. */
+export function stationsOf(quantityAt: (status: S) => number): UiStation[] {
+  return STOPS.map((status) => ({
+    name: STATUS_LABELS[status],
+    count: quantityAt(status),
+    ready: status === S.ARRIVED_DOMESTIC,
+  }));
+}
 
 /** Statuses goods can be moved or failed from; 發送完成 and 失敗 never are. */
 const SOURCES = [

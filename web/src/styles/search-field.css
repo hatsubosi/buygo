@@ -39,3 +39,23 @@
   border-color: var(--accent);
   outline: 3px solid var(--focus-ring);
 }
+
+/* The tools over a list: the search box, then the filters (ui-filters).
+   One under the other; side by side from 900px, the search box 320px wide. */
+.ui-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ui-tools .ui-search input {
+  flex: 1;
+  width: auto;
+}
+@media (min-width: 900px) {
+  .ui-tools {
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+}

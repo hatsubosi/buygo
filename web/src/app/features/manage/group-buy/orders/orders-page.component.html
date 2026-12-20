@@ -1,40 +1,29 @@
-<div class="page">
+<ui-page sub>
   @if (!notFound()) {
-    <div class="bar">
-      <h2>
-        訂單
-        @if (count(0) !== null) {
-          <span class="muted">{{ count(0) }} 人</span>
-        }
-      </h2>
-      <div class="bar__acts">
-        <label class="ui-search">
-          <ui-icon name="search" />
-          <span class="sr-only">搜尋成員或聯絡方式</span>
-          <input
-            type="search"
-            placeholder="搜尋成員或聯絡方式"
-            [value]="query()"
-            (input)="search($event)"
-            data-testid="orders-search"
-          />
-        </label>
-        <a uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', 'new']">替別人建單</a>
-      </div>
-    </div>
+    <ui-page-header sub heading="訂單">
+      <a uiPageActions uiButton="secondary" [routerLink]="['/manage/g', id, 'orders', 'new']"
+        >替別人建單</a
+      >
+    </ui-page-header>
 
-    <div class="chips" role="group" aria-label="篩選訂單">
-      @for (f of filters; track f.filter) {
-        <button
-          type="button"
-          class="chip"
-          [class.is-on]="f.filter === filter()"
-          [attr.aria-pressed]="f.filter === filter()"
-          (click)="pick(f.filter)"
-        >
-          {{ f.label }} {{ count(f.filter) }}
-        </button>
-      }
+    <div class="ui-tools">
+      <label class="ui-search">
+        <ui-icon name="search" />
+        <span class="sr-only">搜尋成員或聯絡方式</span>
+        <input
+          type="search"
+          placeholder="搜尋成員或聯絡方式"
+          [value]="query()"
+          (input)="search($event)"
+          data-testid="orders-search"
+        />
+      </label>
+      <ui-filters
+        label="篩選訂單"
+        [options]="filterOptions()"
+        [value]="filter()"
+        (valueChange)="pick($event)"
+      />
     </div>
   }
 
@@ -47,8 +36,57 @@
   } @else if (rows().length === 0) {
     <ui-empty [message]="query() || filter() ? '沒有符合的訂單' : '還沒有人下單'" />
   } @else {
-    <div class="table-wrap">
-      <table class="table" data-testid="orders-table">
+    <!-- Below 1100px: one block per person. -->
+    <ui-sheet class="phone" data-testid="orders-list">
+      <ui-station-names class="names" [names]="stationNames" />
+      @for (r of rows(); track r.order.id) {
+        <div class="person" [attr.data-order]="r.order.id">
+          <a class="top" [routerLink]="['/manage/g', id, 'orders', r.order.id]">
+            <span class="who">{{ r.name }}</span>&ngsp;
+            <strong class="due">{{ r.payable }}</strong>&ngsp;
+            <span class="sub"
+              >{{ r.contactLead }}<span [class.warn]="r.pickup.warn">{{ r.pickup.text }}</span
+              >，{{ r.pieces }} 件</span
+            >
+          </a>
+          <ui-stations [cells]="r.stations" />
+          @if (r.off.length > 0) {
+            <span class="off">
+              @for (o of r.off; track o.text) {
+                <span [class.bad]="o.bad">{{ o.text }}</span>
+              }
+            </span>
+          }
+          <div class="foot">
+            <span class="pay">
+              <ui-tag [tone]="r.payment.tone"
+                >{{ r.payment.label }}
+                @if (r.payment.amount) {
+                  ・{{ r.payment.amount }}
+                }
+              </ui-tag>
+              @if (r.payment.pending) {
+                <ui-tag tone="warn">{{ r.payment.pending }}</ui-tag>
+              }
+            </span>
+            @if (r.deliverable) {
+              <a
+                uiButton="secondary"
+                size="small"
+                [routerLink]="['/manage/g', id, 'orders', r.order.id, 'deliver']"
+                >出貨</a
+              >
+            } @else {
+              <span class="nothing">沒有已到國內的商品</span>
+            }
+          </div>
+        </div>
+      }
+    </ui-sheet>
+
+    <!-- From 1100px: a table; a row opens the order. -->
+    <ui-sheet class="desk">
+      <table class="ui-table" data-testid="orders-table">
         <thead>
           <tr>
             <th scope="col">成員</th>
@@ -56,89 +94,77 @@
             <th scope="col" class="num">應付</th>
             <th scope="col">付款</th>
             <th scope="col">取貨</th>
-            <th scope="col">進度</th>
+            <th scope="col">
+              <span class="sr-only">進度</span><ui-station-names [names]="stationNames" />
+            </th>
             <th scope="col"><span class="sr-only">動作</span></th>
           </tr>
         </thead>
         <tbody>
           @for (r of rows(); track r.order.id) {
-            <tr [attr.data-order]="r.order.id" [class.is-open]="open().has(r.order.id)">
+            <tr [attr.data-order]="r.order.id" (click)="openRow($event, r.order.id)">
               <th scope="row">
-                <span class="name">{{ r.name }}</span>
-                <span class="sub more">{{ r.contact }}</span>
+                <a class="who" [routerLink]="['/manage/g', id, 'orders', r.order.id]">{{
+                  r.name
+                }}</a>
+                <span class="sub">{{ r.contact }}</span>
               </th>
-              <td class="num more" data-label="件數">{{ r.pieces }}</td>
-              <td class="num strong payable" data-label="應付">{{ r.payable }}</td>
-              <td class="payment" data-label="付款">
-                <ui-tag [tone]="r.payment.tone"
-                  >{{ r.payment.label }}
-                  @if (r.payment.amount) {
-                    ・{{ r.payment.amount }}
-                  }
-                </ui-tag>
-                @if (r.payment.pending) {
-                  <span class="sub warn">{{ r.payment.pending }}</span>
-                }
-              </td>
-              <td class="more" data-label="取貨">
-                <span>
-                  <span [class.warn]="r.pickup.warn">{{ r.pickup.text }}</span>
-                  @if (r.pickup.note) {
-                    <span class="sub">{{ r.pickup.note }}</span>
+              <td class="num">{{ r.pieces }}</td>
+              <td class="num due">{{ r.payable }}</td>
+              <td>
+                <span class="pay">
+                  <ui-tag [tone]="r.payment.tone"
+                    >{{ r.payment.label }}
+                    @if (r.payment.amount) {
+                      ・{{ r.payment.amount }}
+                    }
+                  </ui-tag>
+                  @if (r.payment.pending) {
+                    <ui-tag tone="warn">{{ r.payment.pending }}</ui-tag>
                   }
                 </span>
               </td>
-              <td class="muted more" data-label="進度">{{ r.progress }}</td>
-              <td class="acts">
-                <a
-                  uiButton="secondary"
-                  class="adjust"
-                  [routerLink]="['/manage/g', id, 'orders', r.order.id]"
-                  >調整訂單</a
-                >
+              <td>
+                <span [class.warn]="r.pickup.warn">{{ r.pickup.text }}</span>
+                @if (r.pickup.note) {
+                  <span class="sub">{{ r.pickup.note }}</span>
+                }
+              </td>
+              <td>
+                <ui-stations [cells]="r.stations" />
+                @if (r.off.length > 0) {
+                  <span class="off">
+                    @for (o of r.off; track o.text) {
+                      <span [class.bad]="o.bad">{{ o.text }}</span>
+                    }
+                  </span>
+                }
+              </td>
+              <td class="act">
                 @if (r.deliverable) {
                   <a
-                    uiButton="primary"
-                    class="deliver"
+                    uiButton="secondary"
+                    size="small"
                     [routerLink]="['/manage/g', id, 'orders', r.order.id, 'deliver']"
                     >出貨</a
                   >
                 } @else {
-                  <button
-                    uiButton="secondary"
-                    type="button"
-                    class="deliver"
-                    disabled
-                    title="沒有已到國內的商品"
-                    [attr.aria-describedby]="'why-' + r.order.id"
-                  >
-                    出貨
-                  </button>
-                  <span class="sr-only" [id]="'why-' + r.order.id">沒有已到國內的商品</span>
+                  <span class="nothing">沒有已到國內的商品</span>
                 }
-                <!-- Phones only: the row shows the essentials, this opens the rest. -->
-                <button
-                  type="button"
-                  class="opener"
-                  [attr.aria-expanded]="open().has(r.order.id)"
-                  [attr.aria-label]="r.name + '的其他資料'"
-                  (click)="toggle(r.order.id)"
-                >
-                  <ui-icon name="chevron-right" />
-                </button>
               </td>
             </tr>
           }
         </tbody>
       </table>
-    </div>
-    <div class="foot">
-      <span class="muted">顯示 {{ rows().length }} / {{ total() }} 人</span>
-      @if (rows().length < total()) {
+    </ui-sheet>
+
+    <p class="count">顯示 {{ rows().length }} 人，共 {{ total() }} 人。</p>
+    @if (rows().length < total()) {
+      <div class="more">
         <button uiButton="secondary" type="button" [submitting]="loadingMore()" (click)="more()">
           載入更多
         </button>
-      }
-    </div>
+      </div>
+    }
   }
-</div>
+</ui-page>

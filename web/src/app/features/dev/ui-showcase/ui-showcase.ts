@@ -14,7 +14,9 @@ import { UiCopy } from '../../../shared/ui/copy/copy';
 import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.service';
 import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiFold } from '../../../shared/ui/fold/fold';
+import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
@@ -62,7 +64,9 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiFact,
     UiFacts,
     UiField,
+    UiFilters,
     UiFold,
+    UiIcon,
     UiLogo,
     UiInput,
     UiPageHeader,
@@ -120,6 +124,13 @@ export class UiShowcase {
   protected readonly statusGroups = STATUS_TONES;
   protected readonly groupTitles = GROUP_TITLES;
   protected readonly keepOrder = (): number => 0;
+  protected readonly filterOptions: UiFilterOption<string>[] = [
+    { value: 'all', label: '全部', count: 3 },
+    { value: 'ready', label: '有貨可出', count: 2 },
+    { value: 'unpaid', label: '未付清', count: 2 },
+    { value: 'store', label: '待填超商資料', count: 0 },
+  ];
+  protected readonly filterValue = signal('all');
   protected readonly stationNames = ['下單完成', '海外抵達', '海外發送', '國內抵達', '發送完成'];
   protected readonly stationRows: { name: string; pieces: number; cells: UiStation[] }[] = [
     { name: 'user2', pieces: 3, cells: this.stations(3, 0, 0, 0, 0) },
