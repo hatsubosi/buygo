@@ -22,6 +22,7 @@ import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { avatarInitial, navItems } from './nav-items';
 
@@ -51,6 +52,7 @@ const MENU_POSITION: ConnectedPosition[] = [
     NgTemplateOutlet,
     UiButton,
     UiIcon,
+    UiLogo,
     UiSkeleton,
   ],
   templateUrl: './shell.html',

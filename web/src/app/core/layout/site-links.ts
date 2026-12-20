@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /**
@@ -16,6 +16,7 @@ export const SOURCE_URL = 'https://github.com/hatsubosi/buygo';
   selector: 'app-site-links',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
+  host: { '[class.start]': "align() === 'start'" },
   template: `
     <footer>
       <p>BuyGo 讓主辦人開團購與活動，參加的人在這裡下單、報名、查看進度。</p>
@@ -55,8 +56,24 @@ export const SOURCE_URL = 'https://github.com/hatsubosi/buygo';
     a:hover {
       color: var(--accent-hover);
     }
+    /* In a narrow column: from its left edge, under a line. */
+    :host(.start) footer {
+      align-items: flex-start;
+      padding: 16px 0 0;
+      border-top: 1px solid var(--line);
+      text-align: left;
+    }
+    :host(.start) nav {
+      flex-wrap: wrap;
+      gap: 0 16px;
+    }
+    :host(.start) a {
+      padding: 0;
+    }
   `,
 })
 export class SiteLinks {
+  /** `start` for a narrow column that reads from its left edge (the login page). */
+  readonly align = input<'center' | 'start'>('center');
   protected readonly sourceUrl = SOURCE_URL;
 }

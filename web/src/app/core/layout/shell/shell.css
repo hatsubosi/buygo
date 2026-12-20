@@ -23,29 +23,13 @@
 
 .brand {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
   color: var(--text);
   font-size: 20px;
-  font-weight: 700;
   text-decoration: none;
 }
 
 .brand:hover {
   color: var(--text);
-}
-
-/* The flag: the ground takes the accent and the flag its text colour, in both colour sets. */
-.mark {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  fill: var(--accent);
-  stroke: var(--on-accent);
-}
-
-.mark path:last-child {
-  fill: var(--on-accent);
 }
 
 /* Phones: a row with the mark on top-level pages (the ones with the bottom nav). It scrolls away with the page. */

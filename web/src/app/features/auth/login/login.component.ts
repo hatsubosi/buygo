@@ -16,6 +16,7 @@ import { SiteLinks } from '../../../core/layout/site-links';
 import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
+import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 
 type DevRole = 'user' | 'organizer' | 'sysadmin';
@@ -43,6 +44,7 @@ const DEV_ROLES: readonly { value: DevRole; label: string }[] = [
     UiButton,
     UiField,
     UiInput,
+    UiLogo,
     UiEmpty,
     UiLoadError,
     SiteLinks,

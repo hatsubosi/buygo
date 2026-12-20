@@ -1,10 +1,11 @@
 <main class="login">
+  <a class="brand" routerLink="/"><ui-logo /></a>
+
   @if (errorMessage) {
     <ui-alert>{{ errorMessage }}</ui-alert>
   }
 
   <header class="intro">
-    <span class="brand">BUYGO</span>
     <h1>一起團購、一起報名</h1>
     <p class="lead">登入後可以下單、報名，並查看自己的訂單進度。</p>
   </header>
@@ -63,12 +64,12 @@
     }
   }
 
-  <p class="note">
-    第一次登入會自動幫你建立資料。
+  <div class="note">
+    <p>第一次登入會自動幫你建立資料。</p>
     @if ((loaded()?.providers?.length ?? 0) > 1) {
-      用不同的登入方式會變成不同的使用者；登入後可以在個人頁綁定另一種登入方式。
+      <p>用不同的登入方式會變成不同的使用者；登入後可以在個人頁綁定另一種登入方式。</p>
     }
-  </p>
-  <a class="back" routerLink="/">先不登入，回去逛逛</a>
-  <app-site-links />
+  </div>
+  <a class="back" uiButton="text" routerLink="/">先不登入，回去逛逛</a>
+  <app-site-links align="start" />
 </main>

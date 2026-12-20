@@ -15,6 +15,7 @@ import { UiDialog, type UiDialogSize } from '../../../shared/ui/dialog/dialog.se
 import { UiFact, UiFacts } from '../../../shared/ui/facts/facts';
 import { UiField, UiInput } from '../../../shared/ui/field/field';
 import { UiFold } from '../../../shared/ui/fold/fold';
+import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
@@ -60,6 +61,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiFacts,
     UiField,
     UiFold,
+    UiLogo,
     UiInput,
     UiPageHeader,
     UiRow,
