@@ -5,10 +5,9 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   box-sizing: border-box;
-  max-width: 640px;
-  margin: 0 auto;
+  max-width: 560px;
 }
 
 .head {
@@ -51,6 +50,7 @@ h2 {
   flex-direction: column;
   gap: 12px;
   padding: 12px 14px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
@@ -109,7 +109,7 @@ h2 {
 
 .detail {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .token--inactive {
