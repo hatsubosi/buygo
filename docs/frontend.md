@@ -110,6 +110,7 @@
   樣板裡不可以再出現寫死的色碼（`bg-[#0a0a0a]` 這種）。沒有 `postcss.config.js`。
   Tailwind 用 4（2026-12-07 升級）：設計變數對應寫在 `src/styles.css` 的 `@theme inline`，沒有 `tailwind.config.js`；
   Angular 透過 `.postcssrc.json` 載入 `@tailwindcss/postcss`（Angular 不讀 `postcss.config.js`）。
+  頁面自己的樣式不要用共用元件掛在自己身上的類別名稱（`sub`、`open`、`stretch`、`wrap`、`padded`）：頁面的 `.sub` 會套到樣板裡的 `<ui-page sub>` 上，把版面弄壞。
 - **元件庫**：不導入整套現成的。對話框與底部滑出面板用 `@angular/cdk/dialog`（底部面板是同一個服務加一個貼底的樣式），下拉選單用原生 `<select>`；外觀自己寫。
   只有在 Angular 的官方文件把 `@angular/cdk/dialog` 標成已棄用時才要重新考慮。
 - **表單**：一律用同一種做法：Reactive forms（`FormGroup`、`FormControl`），全站一致。
@@ -283,7 +284,7 @@ web/src/
 - **選了的一列會亮**：底 `--selected`、內側一圈 1.5px 的 `--accent`（用內陰影畫，亮起來時內容不會跳動）。全站只有這一種畫法，寫在 `styles/lit.css`：`ui-choice` 勾了自己會亮，
   各頁自己的列（有數量的商品、選了的報名項目）加 `is-lit`。貼在一起的列放進 `<div class="ui-rows">`（外面一個框、列與列之間一條細線）：相鄰兩列都亮時中間只畫一條線，
   第一列與最後一列的角跟著外框圓，框線不會在角落被切掉。
-- 分段切換（二到四個互斥的選項，例如現金與轉帳）：外面一個 1.5px 的 `--edge` 框、段與段之間一條 `--line`；選中的那一段和「選了的一列」同一個樣子（底 `--selected`、內側 1.5px 的 `--accent`、字 `--accent-hover` 粗體）。
+- 分段切換（`ui-segmented`；二到四個互斥的選項，例如現金與轉帳）：外面一個 1.5px 的 `--edge` 框、段與段之間一條 `--line`；選中的那一段和「選了的一列」同一個樣子（底 `--selected`、內側 1.5px 的 `--accent`、字 `--accent-hover` 粗體）。
   四個名字長的選項加 `wrap`：撐滿整個寬度，1100px 以下排成兩排、每排兩個（費用的分攤方式）。
 - 數量加減：減號、數字、加號三格，每格至少 44px，外面一個 1.5px 的 `--edge` 框；數量大於 0 時框與數字變 `--accent`；到下限時減號停用、到上限時加號停用並在下方說明原因（「每人限購 2」「只剩 3」）。數字可以直接輸入。訂單的一個規格、報名的一個項目最多 100,000（`MAX_ITEM_QUANTITY`，和其他上限取小的；成員與管理員代填都一樣），團購頁在它擋住時寫「最多 100,000」。
 
