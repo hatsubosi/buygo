@@ -55,3 +55,21 @@ export async function openEventId(request: APIRequestContext, origin: string): P
   if (!found) throw new Error('週末桌遊聚會 is not in the event list; did the seed run?');
   return found.id;
 }
+
+/** The check-in code of the signed-in member's registration for the event: only its owner is given it. */
+export async function myCheckinCode(
+  request: APIRequestContext,
+  origin: string,
+  eventId: string,
+): Promise<string> {
+  const res = await request.post('/api/buygo.v1.EventService/GetMyEventRegistration', {
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    data: { eventId },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  const code = ((await res.json()).registration as { checkinCode?: string } | undefined)
+    ?.checkinCode;
+  if (!code)
+    throw new Error('The member has no registration with a check-in code; did the seed run?');
+  return code;
+}

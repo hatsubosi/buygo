@@ -31,8 +31,12 @@ function coveredAtTheEnd(page: Page): Promise<number> {
   });
 }
 
-/** Which heading names the page: its `h1`, or the `h2` of a page under a frame that holds the `h1`. */
-export type Heading = 'page' | 'under-a-frame';
+/**
+ * Which heading names what is on screen: the page's `h1`, the `h2` of a page
+ * under a frame that holds the `h1`, or the title of an open dialog (which
+ * hides the page behind it, headings included, from assistive technology).
+ */
+export type Heading = 'page' | 'under-a-frame' | 'dialog';
 
 /**
  * What the walks check on every page they open: the colour set follows the
@@ -45,7 +49,9 @@ export function pageChecks(page: Page, testInfo: TestInfo, theme: 'light' | 'dar
   const headingOf = (which: Heading) =>
     which === 'page'
       ? page.getByRole('heading', { level: 1 })
-      : page.locator('h2[data-page-heading]');
+      : which === 'dialog'
+        ? page.getByRole('dialog').getByRole('heading').first()
+        : page.locator('h2[data-page-heading]');
   const check = async (name: string, heading?: string | RegExp, which: Heading = 'page') => {
     const title = headingOf(which);
     await expect(title, name).toBeVisible();

@@ -1,19 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { pageChecks } from './page-checks';
-import { devLogin, openEventId, openGroupBuyId, resetSeed } from './seed-reset';
+import { devLogin, myCheckinCode, openEventId, openGroupBuyId, resetSeed } from './seed-reset';
 
-// Every page an organizer uses to run a group buy, the event pages built from
-// the same pieces (settings, payments), and the access-token page, in both
+// Every page an organizer uses to run a group buy and an event (the roster and
+// the page a check-in code opens included), and the access-token page, in both
 // colour sets, on a phone and on a computer. Starts by resetting and
 // re-seeding the database (E2E_SEED_RESET) and saves nothing afterwards, so
 // the four runs see the same data. In the seed organizer1 runs 日本零食團購
-// (with orders) and 週末桌遊聚會.
+// (with orders) and 週末桌遊聚會, which user1 has registered for.
 //
 // What is checked on each page is in page-checks.ts. A page under the frame
 // of a group buy or an event is named by its own h2; the frame holds the h1.
 
 let groupBuy = '';
 let event = '';
+let checkinCode = '';
 
 test.beforeAll(async ({ browser, baseURL }) => {
   resetSeed();
@@ -23,6 +24,10 @@ test.beforeAll(async ({ browser, baseURL }) => {
   const origin = new URL(baseURL ?? 'http://localhost:4200').origin;
   groupBuy = await openGroupBuyId(page.request, origin);
   event = await openEventId(page.request, origin);
+  // A check-in code is given to its owner only, so user1 reads it.
+  await context.clearCookies();
+  await devLogin(page, 'user1', 'user');
+  checkinCode = await myCheckinCode(page.request, origin, event);
   await context.close();
 });
 
@@ -84,7 +89,25 @@ for (const theme of ['light', 'dark'] as const) {
 
       await open('/manage/g/new', 'group-buy-new', '開新團購');
 
-      // The event pages that share these pieces.
+      // The tabs of an event. The roster, then its dialogs (nothing is saved).
+      await open(`${e}/registrations`, 'registrations', '報名與出席', 'under-a-frame');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('週末桌遊聚會');
+      const roster = page.getByTestId('registrations-table');
+      await expect(roster.getByTestId('registration').first()).toBeVisible();
+      await page.getByRole('button', { name: /^user1 .*修改報名$/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('registration-edit', undefined, 'dialog');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: '付款紀錄 user1' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('registration-payments', undefined, 'dialog');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      // The page a check-in code opens: the person's name is its heading.
+      await open(`/checkin/${checkinCode}`, 'checkin', 'user1');
+      await expect(page.getByTestId('attendance-card').first()).toBeVisible();
+
       await open(`${e}/payments`, 'event-payments', '付款', 'under-a-frame');
       await open(`${e}/settings`, 'event-settings', '活動設定', 'under-a-frame');
       await page.locator('#items summary').click();

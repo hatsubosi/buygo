@@ -1,15 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { pageChecks } from './page-checks';
-import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
+import { devLogin, openEventId, openGroupBuyId, resetSeed } from './seed-reset';
 
 // Every page a member sees, in both colour sets, on a phone and on a computer.
 // Starts by resetting and re-seeding the database (E2E_SEED_RESET) and writes
 // nothing afterwards, so the four runs see the same data. In the seed
-// organizer1's 日本零食團購 is open, user2 has an order in it, and user5 has none.
+// organizer1's 日本零食團購 is open, user2 has an order in it, and user5 has none;
+// 週末桌遊聚會 is open, user2 has registered for it, and user5 has not.
 //
 // What is checked on each page is in page-checks.ts.
 
 let groupBuy = '';
+let event = '';
 
 test.beforeAll(async ({ browser, baseURL }) => {
   resetSeed();
@@ -18,6 +20,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   await devLogin(page, 'organizer1', 'organizer');
   const origin = new URL(baseURL ?? 'http://localhost:4200').origin;
   groupBuy = await openGroupBuyId(page.request, origin);
+  event = await openEventId(page.request, origin);
   await context.close();
 });
 
@@ -47,6 +50,7 @@ for (const theme of ['light', 'dark'] as const) {
         '一起團購、一起報名',
       );
       await expect(page.getByTestId('destination')).toContainText('日本零食團購');
+      await open(`/e/${event}`, 'visitor-event', '週末桌遊聚會');
       await open('/privacy', 'privacy', '隱私權政策');
       await open('/terms', 'terms', '服務條款');
 
@@ -68,6 +72,18 @@ for (const theme of ['light', 'dark'] as const) {
       await open(product ?? '', 'product');
       await open(`/g/${groupBuy}/order`, 'order');
       await open(`/g/${groupBuy}/order/pay`, 'pay');
+      // The event the member has registered for: the registration, its check-in
+      // code, changing it (nothing is saved), and reporting a payment.
+      await open(`/e/${event}`, 'event-registered', '週末桌遊聚會');
+      await page.getByRole('button', { name: '報到 QR' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await check('event-qr', undefined, 'dialog');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: '修改報名' }).click();
+      await expect(page.getByRole('list', { name: '報名項目' })).toBeVisible();
+      await check('event-revise', '週末桌遊聚會');
+      await open(`/e/${event}/pay`, 'event-pay');
       await open('/me', 'profile', '個人');
       await page.getByText('登入方式', { exact: true }).click();
       await expect(page.getByText('已綁定', { exact: true }).first()).toBeVisible();
@@ -110,6 +126,11 @@ for (const theme of ['light', 'dark'] as const) {
         page.getByRole('button', { name: '送出訂單' }).locator('visible=true').first(),
       ).toBeVisible();
       await check('confirm');
+
+      // The event before registering, and with an item picked. Nothing is sent.
+      await open(`/e/${event}`, 'event', '週末桌遊聚會');
+      await page.getByRole('checkbox', { name: '報名 午餐便當' }).check();
+      await check('event-picked', '週末桌遊聚會');
 
       await context.close();
     });
