@@ -1,0 +1,286 @@
+/* Phone, and anywhere the card stands alone: the person and 全部到齊 on one
+   line, the items stacked in one frame, the payment line. */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: center;
+}
+/* In a list, a registration with everyone in is marked down its left edge. */
+:host(.card--done:not(.card--bare)) {
+  box-shadow: inset 4px 0 0 var(--ok);
+}
+
+.who {
+  display: grid;
+  min-width: 0;
+  min-height: 44px;
+  align-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.who:disabled {
+  cursor: default;
+}
+.who__name {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.who:not(:disabled):hover .who__name {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.who__contact {
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.all {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+:host(.card--bare) .all {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  justify-self: stretch;
+}
+:host(.card--bare) .all ui-tag {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+/* The rows are .ui-rows (styles/lit.css): one frame, a line between them, a
+   lit row for an item everyone arrived at. */
+.items {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 8px 6px 12px;
+}
+
+.press {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.press:disabled {
+  cursor: default;
+}
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--text-muted);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.box[data-count]::before {
+  content: attr(data-count);
+}
+.box--part {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.is-lit .box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.status-wrap {
+  position: relative;
+  justify-self: start;
+}
+.status {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.is-lit .status {
+  color: var(--text);
+}
+/* Above the row's own button, so it can be pressed by itself. */
+.status--note {
+  position: relative;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline dotted;
+  cursor: help;
+}
+.status--note::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+}
+.note {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  bottom: calc(100% + 4px);
+  display: none;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.status-wrap:hover .note,
+.note--open {
+  display: block;
+}
+
+/* − and + joined in one frame: they correct a count, so they stay quiet. */
+.steps {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+}
+.step {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.step::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+.step + .step {
+  border-left: 1px solid var(--line);
+}
+.step:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.pay {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+.pay__note {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* One row of a list: the person, the items, the payment, 全部到齊. */
+@media (min-width: 900px) {
+  :host(.card--wide) {
+    grid-template-columns: 150px minmax(0, 1fr) 190px 104px;
+    gap: 8px 16px;
+  }
+  :host(.card--wide) .who {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  /* Side by side, each item is a frame of its own. */
+  :host(.card--wide) .items {
+    grid-column: 2;
+    grid-row: 1;
+    flex-flow: row wrap;
+    gap: 8px;
+    border: 0;
+    background: none;
+  }
+  :host(.card--wide) .item {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-input);
+    background: var(--surface);
+  }
+  :host(.card--wide) .item.is-lit {
+    --lit-top: 0 0;
+    --lit-bottom: 0 0;
+    border-color: var(--line);
+    background: var(--selected);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  :host(.card--wide) .error {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  :host(.card--wide) .pay {
+    grid-column: 3;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  :host(.card--wide) .all {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  /* The items line up under the list's header, which names them. */
+  :host(.card--aligned) .items {
+    display: grid;
+    grid-template-columns: var(--reg-cols);
+  }
+  :host(.card--aligned) .item {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    min-width: 0;
+    padding: 6px 4px 6px 6px;
+  }
+  :host(.card--aligned) .title {
+    display: none;
+  }
+}

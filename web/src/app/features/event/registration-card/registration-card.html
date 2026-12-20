@@ -1,0 +1,128 @@
+@if (!bare()) {
+  <button
+    type="button"
+    class="who"
+    data-testid="registration-name"
+    [disabled]="disabled()"
+    (click)="opened.emit()"
+  >
+    <b class="who__name">{{ name() }}</b>
+    @if (contact()) {
+      <span class="who__contact">{{ contact() }}</span>
+    }
+    <!-- The button's name starts with what it shows (WCAG 2.5.3) and ends with what it does. -->
+    <span class="sr-only">，修改報名</span>
+  </button>
+  <ng-container [ngTemplateOutlet]="everyone" />
+}
+
+<ul class="items ui-rows">
+  @for (c of cards(); track c.view.itemId; let i = $index) {
+    <li
+      class="item"
+      [class.is-lit]="c.view.full"
+      [style.grid-column]="c.column"
+      data-testid="attendance-card"
+    >
+      <!-- The button lies over the whole row; what the row shows is drawn under it. -->
+      <button
+        type="button"
+        class="press"
+        [attr.aria-pressed]="c.view.full"
+        [attr.aria-label]="c.view.label"
+        [disabled]="off()"
+        (click)="toggle(i)"
+      ></button>
+      <!-- The count is drawn by CSS: as text it would not match the button's name (WCAG 2.5.3). -->
+      <span
+        class="box"
+        aria-hidden="true"
+        [class.box--part]="!c.view.single && c.view.attended > 0 && !c.view.full"
+        [attr.data-count]="c.view.single ? null : c.view.attended"
+      >
+        @if (c.view.single && c.view.full) {
+          <ui-icon name="check" [size]="16" />
+        }
+      </span>
+      <span class="words">
+        <span class="title" aria-hidden="true">{{ c.view.title }}</span>
+        @if (c.view.attended > 0 && c.view.recorded) {
+          <span class="status-wrap">
+            <button
+              type="button"
+              class="status status--note"
+              [attr.aria-expanded]="noteOpen() === c.view.itemId"
+              [attr.aria-label]="c.view.status + '，' + c.view.recorded"
+              (click)="toggleNote(c.view.itemId)"
+            >
+              {{ c.view.status }}
+            </button>
+            <span class="note" role="tooltip" [class.note--open]="noteOpen() === c.view.itemId">{{
+              c.view.recorded
+            }}</span>
+          </span>
+        } @else {
+          <span class="status" aria-hidden="true">{{ c.view.status }}</span>
+        }
+      </span>
+      @if (!c.view.single) {
+        <span class="steps">
+          <button
+            type="button"
+            class="step"
+            [attr.aria-label]="c.view.minusLabel"
+            [disabled]="off() || c.view.attended <= 0"
+            (click)="step(i, -1)"
+          >
+            <ui-icon name="minus" [size]="16" />
+          </button>
+          <button
+            type="button"
+            class="step"
+            [attr.aria-label]="c.view.plusLabel"
+            [disabled]="off() || c.view.attended >= c.view.quantity"
+            (click)="step(i, 1)"
+          >
+            <ui-icon name="plus" [size]="16" />
+          </button>
+        </span>
+      }
+    </li>
+  }
+</ul>
+
+@if (bare()) {
+  <ng-container [ngTemplateOutlet]="everyone" />
+}
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (!bare()) {
+  <div class="pay" data-testid="registration-money">
+    <ui-tag [tone]="money().chip.tone">{{ money().chip.label }}</ui-tag>
+    <span class="pay__note">{{ money().note }}</span>
+    <ng-content select="[cardAction]" />
+  </div>
+}
+
+<ng-template #everyone>
+  <div class="all">
+    @if (allIn()) {
+      <ui-tag tone="done" data-testid="all-in">已到齊</ui-tag>
+    } @else {
+      <button
+        type="button"
+        uiButton="secondary"
+        [size]="bare() ? 'default' : 'small'"
+        [wide]="bare()"
+        [attr.aria-label]="name() + ' 全部到齊'"
+        [disabled]="off()"
+        (click)="all()"
+      >
+        全部到齊
+      </button>
+    }
+  </div>
+</ng-template>

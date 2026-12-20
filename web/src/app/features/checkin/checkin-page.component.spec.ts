@@ -136,14 +136,15 @@ describe('CheckinPageComponent', () => {
     const pay = must(el.querySelector('[data-testid="checkin-pay"]'));
     expect(pay.textContent).toContain('尚未付款');
     expect(pay.textContent).toMatch(/應補\s*NT\$450/);
-    // 應補 sits below a divider, large and in the warn colour; no pending record, no tag.
-    const balance = must(pay.querySelector('.money__balance'));
-    expect(balance.classList.contains('money__balance--owes')).toBe(true);
-    expect(balance.querySelector('[data-testid="checkin-balance"]')?.textContent).toBe('NT$450');
+    // 應補 is the summary's total, on the warn ground; no pending record, no tag.
+    const balance = must(pay.querySelector('[data-testid="checkin-balance"]'));
+    expect(balance.classList.contains('is-sum')).toBe(true);
+    expect(balance.classList.contains('is-warn')).toBe(true);
+    expect(balance.textContent).toMatch(/應補\s*NT\$450/);
     expect(pay.querySelector('[data-testid="checkin-pending"]')).toBeNull();
     expect(el.textContent).toContain('便當要素食');
-    const back = must(el.querySelector<HTMLAnchorElement>('a.back'));
-    expect(back.textContent?.trim()).toBe('回報名名單');
+    const back = must(el.querySelector<HTMLAnchorElement>('ui-page-header a'));
+    expect(back.textContent?.trim()).toBe('報名與出席');
     expect(back.getAttribute('href')).toBe('/manage/e/e1/registrations');
     expect(button(el, 'Mia 全部到齊')).toBeTruthy();
   });
@@ -160,9 +161,9 @@ describe('CheckinPageComponent', () => {
     const refund = registration({ owes: false });
     refund.summary = create(PaymentSummarySchema, { payable: 450n, difference: -50n });
     const over = await setup({ lookup: vi.fn().mockResolvedValue(refund) });
-    const balance = must(over.el.querySelector('.money__balance'));
+    const balance = must(over.el.querySelector('[data-testid="checkin-balance"]'));
     expect(balance.textContent).toMatch(/應退\s*NT\$50/);
-    expect(balance.classList.contains('money__balance--owes')).toBe(false);
+    expect(balance.classList.contains('is-warn')).toBe(false);
   });
 
   it('says the same thing for an unknown code and for someone who does not run the event', async () => {
@@ -236,7 +237,7 @@ describe('CheckinPageComponent', () => {
       .mockRejectedValueOnce(new ConnectError('x', Code.Internal))
       .mockResolvedValue(registration({ arrived: true }));
     const { el, settle } = await setup({ lookup });
-    const back = () => el.querySelector('a.back');
+    const back = () => el.querySelector('ui-page-header a');
     expect(back()?.getAttribute('href')).toBe('/manage');
     button(el, '再試一次').click();
     await settle();

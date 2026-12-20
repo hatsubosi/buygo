@@ -1,11 +1,15 @@
-<div class="page">
-  @if (registration(); as r) {
-    <a class="back" [routerLink]="['/manage/e', r.eventId, 'registrations']"
-      ><ui-icon name="chevron-left" />回報名名單</a
-    >
-  } @else {
-    <a class="back" routerLink="/manage"><ui-icon name="chevron-left" />我經營的</a>
-  }
+<ui-page>
+  <ui-page-header
+    [backLabel]="registration() ? '報名與出席' : '我經營的'"
+    [backLink]="back()"
+    [lead]="shown() ? title() : ''"
+    [heading]="shown() ? name() : ''"
+  >
+    @if (shown() && contact()) {
+      <span class="contact">{{ contact() }}</span>
+    }
+  </ui-page-header>
+
   @if (notFound()) {
     <ui-not-found [message]="notFoundText" />
   } @else if (loadFailed(); as failed) {
@@ -13,78 +17,65 @@
   } @else if (loading()) {
     <ui-skeleton [rows]="4" />
   } @else if (registration(); as r) {
-    <header class="head">
-      <span class="muted small">{{ title() }}</span>
-      <h1>{{ name() }}</h1>
-      @if (contact()) {
-        <span class="muted">{{ contact() }}</span>
+    <div class="stack">
+      @if (last()) {
+        <p class="last" role="status" data-testid="last-recorded">{{ last() }}</p>
       }
-    </header>
-
-    @if (last()) {
-      <div class="last" role="status" data-testid="last-recorded">{{ last() }}</div>
-    }
-    @if (archived()) {
-      <p class="notice" role="status">{{ archivedText }}</p>
-    }
-
-    <section class="box" aria-labelledby="checkin-att">
-      <h2 id="checkin-att">出席</h2>
-      <app-attendance-items
-        [registration]="r"
-        [name]="name()"
-        [busy]="busy()"
-        [disabled]="archived()"
-        (changed)="attend($event)"
-      />
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
+      @if (archived()) {
+        <ui-alert tone="quiet" role="status">{{ archivedText }}</ui-alert>
       }
-    </section>
 
-    @if (money(); as m) {
-      <section class="box" aria-labelledby="checkin-pay" data-testid="checkin-pay">
-        <div class="box__head">
-          <h2 id="checkin-pay">付款</h2>
-          <ui-tag [tone]="m.status.tone">{{ m.status.label }}</ui-tag>
-        </div>
-        <dl class="money">
-          <div>
-            <dt>{{ m.payableLabel }}</dt>
-            <dd>{{ m.payable }}</dd>
-          </div>
-          <div>
-            <dt>已付（已確認）</dt>
-            <dd>{{ m.paid }}</dd>
-          </div>
+      <ui-sheet heading="出席" padded>
+        <app-registration-card
+          bare
+          [registration]="r"
+          [name]="name()"
+          [busy]="busy()"
+          [disabled]="archived()"
+          [error]="error()"
+          (changed)="attend($event)"
+        />
+      </ui-sheet>
+
+      @if (money(); as m) {
+        <ui-summary heading="付款" data-testid="checkin-pay">
+          <ui-tag uiSummaryAction [tone]="m.status.tone">{{ m.status.label }}</ui-tag>
+          <ui-summary-line [label]="m.payableLabel" [value]="m.payable" />
+          <ui-summary-line label="已付（已確認）" [value]="m.paid" />
           @if (m.pending) {
-            <div>
-              <dt>待確認的付款</dt>
-              <dd>
-                <ui-tag tone="warn" data-testid="checkin-pending">{{ m.pending }}</ui-tag>
-              </dd>
+            <div class="pending">
+              <span>待確認的付款</span>
+              <ui-tag tone="warn" data-testid="checkin-pending">{{ m.pending }}</ui-tag>
             </div>
           }
           @if (m.balance; as b) {
-            <div class="money__balance" [class.money__balance--owes]="m.owes">
-              <dt>{{ b.label }}</dt>
-              <dd data-testid="checkin-balance">{{ b.amount }}</dd>
-            </div>
+            <ui-summary-line
+              sum
+              [warn]="m.owes"
+              [label]="b.label"
+              [value]="b.amount"
+              data-testid="checkin-balance"
+            />
           }
-        </dl>
-        @if (m.owes) {
-          <button uiButton="primary" type="button" [disabled]="archived()" (click)="record()">
-            記一筆現場收款
-          </button>
-        }
-      </section>
-    }
+          @if (m.owes) {
+            <button
+              uiSummaryFoot
+              uiButton="primary"
+              type="button"
+              [disabled]="archived()"
+              (click)="record()"
+            >
+              記一筆現場收款
+            </button>
+          }
+        </ui-summary>
+      }
 
-    @if (note()) {
-      <section class="box" aria-labelledby="checkin-note">
-        <h2 id="checkin-note">備註</h2>
-        <p class="note">{{ note() }}</p>
-      </section>
-    }
+      @if (note()) {
+        <ui-sheet heading="備註" padded>
+          <p class="note">{{ note() }}</p>
+        </ui-sheet>
+      }
+    </div>
   }
-</div>
+</ui-page>

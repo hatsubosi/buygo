@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 
 export interface UiFilterOption<T> {
   value: T;
@@ -12,6 +12,8 @@ export interface UiFilterOption<T> {
  * it would show. One is always chosen (「全部」 comes first); the chosen one is
  * lit, and one that would show nothing is dimmed but can still be pressed.
  * On phones the row scrolls sideways and runs to the edges of the screen.
+ * `value` changes only when another one is chosen; `pressed` also tells of a
+ * press on the chosen one, for a list that reads its rows again on it.
  * `<ui-filters label="篩選訂單" [options]="filters()" [(value)]="filter" />`
  */
 @Component({
@@ -24,7 +26,7 @@ export interface UiFilterOption<T> {
         type="button"
         [class.zero]="o.count === 0 && o.value !== value()"
         [attr.aria-pressed]="o.value === value()"
-        (click)="value.set(o.value)"
+        (click)="press(o.value)"
       >
         {{ o.label }}
         @if (o.count !== null && o.count !== undefined) {
@@ -95,4 +97,10 @@ export class UiFilters<T> {
   readonly label = input.required<string>();
   readonly options = input.required<readonly UiFilterOption<T>[]>();
   readonly value = model.required<T>();
+  readonly pressed = output<T>();
+
+  protected press(value: T): void {
+    this.value.set(value);
+    this.pressed.emit(value);
+  }
 }

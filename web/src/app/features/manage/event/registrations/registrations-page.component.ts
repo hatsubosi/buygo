@@ -20,22 +20,26 @@ import {
 import { EventService } from '../../../../core/event/event.service';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
 import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiAlert } from '../../../../shared/ui/alert/alert';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiFilters } from '../../../../shared/ui/filters/filters';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
-import { UiTag } from '../../../../shared/ui/tag/tag';
 import { loadErrorReason, rpcErrorText } from '../../../../shared/utils/rpc-error';
-import { AttendanceItemsComponent } from '../../../event/attendance-items/attendance-items';
-import type { AttendanceEntry } from '../../../event/attendance-items/attendance-view';
+import type { AttendanceEntry } from '../../../event/registration-card/attendance-view';
+import { RegistrationCardComponent } from '../../../event/registration-card/registration-card';
 import { groupBuyIdOf } from '../../group-buy/progress/group-buy-id';
 import { EventFrameState } from '../event-frame.state';
 import { PaymentRecordsDialogComponent, type PaymentRecordsData } from './payment-records-dialog';
 import { RegistrationDialogComponent, type RegistrationDialogData } from './registration-dialog';
 import {
   chipFilter,
+  itemColumns,
   itemTotals,
   registrationChips,
   registrationRow,
@@ -51,22 +55,28 @@ export const ARCHIVED_TEXT = '活動已封存，出席紀錄不能再改';
 export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
 
 /**
- * /manage/e/:id/registrations (desktop and phone): each item's arrived and registered seats, a
- * search, filter chips, and one row per registration with its attendance
- * (app-attendance-items), what it owes and its actions.
+ * /manage/e/:id/registrations: each item's arrived and registered seats, a
+ * search, the filters, and one card per registration (app-registration-card)
+ * with its attendance and what it owes. Pressing a name opens 修改報名, which
+ * also holds 移除報名. From 900px the cards are rows under one header, one
+ * column per item while they are few enough to line up.
  */
 @Component({
   selector: 'app-registrations-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AttendanceItemsComponent,
+    RegistrationCardComponent,
+    UiAlert,
     UiButton,
     UiEmpty,
+    UiFilters,
     UiIcon,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSheet,
     UiSkeleton,
-    UiTag,
   ],
   templateUrl: './registrations-page.component.html',
   styleUrl: './registrations-page.component.css',
@@ -98,7 +108,16 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   protected readonly archived = computed(
     () => this.frame?.event()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
-  protected readonly chips = computed(() => registrationChips(this.counts(), this.items()));
+  protected readonly chips = computed(() =>
+    registrationChips(this.counts(), this.items()).map((c) => ({
+      value: c.key,
+      label: c.label,
+      count: c.count,
+    })),
+  );
+  /** The widths of the items' columns from 900px; null when they do not line up. */
+  protected readonly columns = computed(() => itemColumns(this.items()));
+  protected readonly itemIds = computed(() => this.items().map((i) => i.id));
   protected readonly totals = computed(() => {
     const chip = this.chip();
     const chosen = chip.startsWith('item:') ? chip.slice(5) : '';
@@ -194,9 +213,12 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   }
 
   protected adjust(r?: Registration): void {
+    let removing: Registration | undefined;
     const data: RegistrationDialogData = {
       items: this.items(),
       registration: r,
+      // One dialog at a time: the question comes up once this one has closed.
+      remove: (registration) => (removing = registration),
       lookup: (userId) => this.lookup(userId),
       find: (userId) => this.find(userId),
       run: async (userId, seats, contact) => {
@@ -226,6 +248,10 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
         { data, size: 'form', sheetOnPhone: true },
       )
       .closed.subscribe((saved) => {
+        if (removing) {
+          this.remove(removing);
+          return;
+        }
         if (!saved) return;
         void this.load();
         void this.frame?.refresh().catch(() => undefined);
@@ -256,7 +282,8 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     this.dialog.open(PaymentRecordsDialogComponent, { data, size: 'form', sheetOnPhone: true });
   }
 
-  protected remove(r: Registration): void {
+  /** 移除報名, asked from 修改報名 (it refuses there once seats have arrived, RG-10). */
+  private remove(r: Registration): void {
     const data: UiConfirmData = {
       title: `移除 ${r.user?.displayName ?? ''} 的報名？`,
       body: '報名與付款紀錄會一起刪除；收過錢的要先記一筆退款。',

@@ -4,7 +4,11 @@ import type {
   Registration,
   RegistrationItem,
 } from '../../../core/api/gen/buygo/v1/event_pb';
+import { PaymentStatus } from '../../../core/api/gen/buygo/v1/common_pb';
+import { formatTwd } from '../../../core/groupbuy/money-format';
+import type { UiTagTone } from '../../../shared/ui/tag/tag';
 import { formatDateTime } from '../../../shared/utils/local-time';
+import { PAYMENT_STATUS } from '../../groupbuy/my-order';
 
 /** What SetAttendance takes for one item. */
 export type AttendanceEntry = Pick<
@@ -110,5 +114,39 @@ export function withEntries(r: Registration, entries: readonly AttendanceEntry[]
     items: r.items.map((i) =>
       by.has(i.eventItemId) ? { ...i, attendedQuantity: by.get(i.eventItemId) ?? 0 } : i,
     ),
+  };
+}
+
+/** The card's payment line: one tag and a short sentence. */
+export interface CardMoney {
+  /** 「應補 NT$710」 or 「應退 NT$90」 while the two sides differ; else the payment status. */
+  chip: { label: string; tone: UiTagTone };
+  /** 「尚未付款，多項目優惠 −NT$120」「部分付款，應付 NT$710，已付 NT$300」「應付 NT$710」 */
+  note: string;
+}
+
+/**
+ * What a registration still owes, in the card's one line. 應付 and 已付 are
+ * written out once money has been confirmed (until then 應補 is the 應付).
+ */
+export function cardMoney(r: Registration): CardMoney {
+  const s = r.summary;
+  const status =
+    PAYMENT_STATUS[s?.status ?? PaymentStatus.UNPAID] ?? PAYMENT_STATUS[PaymentStatus.UNPAID];
+  const diff = s?.difference ?? 0n;
+  const paid = s?.confirmedAmount ?? 0n;
+  const parts: string[] = [];
+  if (diff !== 0n) parts.push(status.label);
+  if (diff <= 0n || paid > 0n) parts.push(`應付 ${formatTwd(s?.payable ?? 0n)}`);
+  if (diff !== 0n && paid > 0n) parts.push(`已付 ${formatTwd(paid)}`);
+  if (r.discount > 0n) parts.push(`多項目優惠 −${formatTwd(r.discount)}`);
+  return {
+    chip:
+      diff > 0n
+        ? { label: `應補 ${formatTwd(diff)}`, tone: 'warn' }
+        : diff < 0n
+          ? { label: `應退 ${formatTwd(-diff)}`, tone: 'warn' }
+          : status,
+    note: parts.join('，'),
   };
 }

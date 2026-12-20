@@ -118,46 +118,58 @@ async function setup(o: { status?: LifecycleStatus; regs?: Registration[] } = {}
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 const named = (root: ParentNode, label: string) =>
   root.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
+/** The name in a registration's row: pressing it opens 修改報名. */
+const nameOf = (el: HTMLElement, id: string) =>
+  el.querySelector(
+    `[data-registration="${id}"] [data-testid="registration-name"]`,
+  ) as HTMLButtonElement;
 const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const chip = (el: HTMLElement, label: string) =>
-  Array.from(el.querySelectorAll<HTMLButtonElement>('.chip')).find((b) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('[aria-label="篩選報名"] button')).find((b) =>
     text(b).startsWith(label),
   ) as HTMLButtonElement;
+const totalsOf = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLElement>('[data-testid="item-total"]'));
 
 afterEach(() => {
   document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
 });
 
 describe('RegistrationsPageComponent', () => {
-  it('has 替別人報名 as the only primary button, beside the search field', async () => {
+  it('has 替別人報名 as the only primary button, beside the page heading', async () => {
     const { el } = await setup();
     const primary = Array.from(el.querySelectorAll('.ui-btn--primary'));
     expect(primary.map(text)).toEqual(['替別人報名']);
-    expect(primary[0].parentElement?.classList).toContain('bar');
-    expect(primary[0].previousElementSibling?.classList).toContain('ui-search');
+    const header = primary[0].closest('ui-page-header');
+    expect(text(header?.querySelector('h2'))).toBe('報名與出席');
   });
 
   it('gives each total a short phone line next to the long one', async () => {
     const { el } = await setup();
-    const first = el.querySelector('.total') as HTMLElement;
-    const min = first.lastElementChild as HTMLElement;
-    expect(text(min.querySelector('.short'))).toBe('下限 10 已達到');
-    expect(text(min.querySelector('.long'))).toBe('下限 10 名額，已達到');
+    const first = totalsOf(el)[0];
+    const min = first.querySelector('[data-testid="item-min"]') as HTMLElement;
+    expect(text(min.querySelector('[data-testid="short"]'))).toBe('下限 10 已達到');
+    expect(text(min.querySelector('[data-testid="long"]'))).toBe('下限 10 名額，已達到');
     expect(text(first)).toContain('上限 24');
   });
 
   it('heads with every item, then the chips with their counts', async () => {
     const { el } = await setup();
-    const totals = Array.from(el.querySelectorAll('.total')).map(text);
-    expect(totals[0]).toMatch(/入場\s*7\s*\/ 18 名額\s*（已到 \/ 已報）/);
+    const totals = totalsOf(el).map(text);
+    expect(text(el.querySelector('[data-testid="item-totals"]'))).toMatch(
+      /^已到 \/ 已報\s*單位是名額/,
+    );
+    expect(totals[0]).toMatch(/入場\s*7\s*\/ 18/);
+    // No minimum set: no line about it.
+    expect(totalsOf(el)[1].querySelector('[data-testid="item-min"]')).toBeNull();
     expect(totals[0]).toContain('下限 10 名額，已達到');
     expect(totals[1]).toContain('不限上限');
-    expect(Array.from(el.querySelectorAll('.chip')).map(text)).toEqual([
+    expect(Array.from(el.querySelectorAll('[aria-label="篩選報名"] button')).map(text)).toEqual([
       '全部 11',
+      '還沒到齊 8',
+      '未付清 5',
       '入場 11',
       '午餐便當 7',
-      '未付清 5',
-      '還沒到齊 8',
     ]);
   });
 
@@ -170,8 +182,8 @@ describe('RegistrationsPageComponent', () => {
       query: '',
       offset: 0,
     });
-    expect(Array.from(el.querySelectorAll('.total')).map(text)).toHaveLength(1);
-    expect(text(el.querySelector('.total'))).toMatch(/午餐便當\s*4\s*\/ 11/);
+    expect(totalsOf(el)).toHaveLength(1);
+    expect(text(totalsOf(el)[0])).toMatch(/午餐便當\s*4\s*\/ 11/);
   });
 
   it('marks everyone in, keeps the row under 還沒到齊 and refreshes the head', async () => {
@@ -191,7 +203,7 @@ describe('RegistrationsPageComponent', () => {
       limit: 1,
     });
     expect(text(el.querySelector('[data-registration="r2"]'))).toContain('已到齊');
-    expect(text(el.querySelector('.total'))).toMatch(/入場\s*10\s*\/ 18/);
+    expect(text(totalsOf(el)[0])).toMatch(/入場\s*10\s*\/ 18/);
   });
 
   it('reads the registration again when someone else changed it', async () => {
@@ -216,10 +228,28 @@ describe('RegistrationsPageComponent', () => {
 
   it('refuses 移除報名 once someone arrived, and confirms it otherwise', async () => {
     const { el, events, settle } = await setup();
-    expect(named(el, '移除報名 阿華').disabled).toBe(true);
-    expect(text(el.querySelector('[data-registration="r1"]'))).toContain('有已到名額，不能移除');
-    named(el, '移除報名 Kai').click();
+    const removeIn = () =>
+      Array.from(overlay().querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => text(b) === '移除報名',
+      ) as HTMLButtonElement;
+    // 移除報名 is in 修改報名, which the name opens.
+    nameOf(el, 'r1').click();
     await settle();
+    expect(text(overlay())).toContain('修改報名：阿華');
+    expect(removeIn().disabled).toBe(true);
+    expect(text(overlay())).toContain('有已到名額，不能移除');
+    Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => text(b) === '取消')
+      ?.click();
+    await settle();
+    expect(events.removeRegistration).not.toHaveBeenCalled();
+
+    nameOf(el, 'r2').click();
+    await settle();
+    expect(removeIn().disabled).toBe(false);
+    removeIn().click();
+    await settle();
+    expect(text(overlay())).not.toContain('修改報名：Kai');
     expect(text(overlay())).toContain('報名與付款紀錄會一起刪除；收過錢的要先記一筆退款');
     const go = Array.from(overlay().querySelectorAll<HTMLButtonElement>('button')).find(
       (b) => text(b) === '移除報名',
@@ -233,6 +263,24 @@ describe('RegistrationsPageComponent', () => {
     const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
     expect(text(el)).toContain('活動已封存，出席紀錄不能再改');
     expect(named(el, 'Kai 全部到齊').disabled).toBe(true);
+    expect(nameOf(el, 'r2').disabled).toBe(true);
+    const add = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => text(b) === '替別人報名',
+    );
+    expect(add?.disabled).toBe(true);
+  });
+
+  it('gives each item a column while they are few, and says what each person owes', async () => {
+    const { el } = await setup();
+    const list = el.querySelector<HTMLElement>('[data-testid="registrations-table"]');
+    expect(list?.style.getPropertyValue('--reg-cols')).toBe('minmax(0, 2fr) minmax(0, 1fr)');
+    expect(el.querySelectorAll('[data-testid="registration"]')).toHaveLength(2);
+    const kai = el.querySelector('[data-registration="r2"]');
+    expect(text(kai?.querySelector('[data-testid="registration-money"]'))).toBe(
+      '應補 NT$900尚未付款 付款紀錄',
+    );
+    expect(text(kai)).toContain('LINE · r2_line');
+    expect(text(el)).toContain('顯示 2 筆，共 2 筆。點名字可以修改報名或移除報名。');
   });
 
   it('says 沒有符合的報名 when a filter matches nobody', async () => {

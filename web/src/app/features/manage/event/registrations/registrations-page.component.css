@@ -1,201 +1,139 @@
 :host {
   display: block;
 }
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 0 var(--page-gutter) 24px;
-}
+
+/* How many arrived, per item: the numbers looked at most at the door. Each
+   cell draws the line at its right and below it; the frame cuts off the ones
+   at the edge. */
 .totals {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-.short {
-  display: none;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  overflow: hidden;
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
 }
 .total {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  display: grid;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  box-shadow:
+    1px 0 0 var(--line),
+    0 1px 0 var(--line);
 }
 .total__name {
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.total__num {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.total__num b {
+  margin-right: 4px;
+  color: var(--text);
+  font-size: 26px;
+  line-height: 1.15;
+}
+.total__line {
   color: var(--text-muted);
   font-size: 13px;
 }
-.big {
-  font-size: 22px;
-}
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.bar .ui-search {
-  flex: 1;
-  min-width: 0;
-}
-.bar .ui-search input {
-  flex: 1;
-  width: auto;
-}
-.bar button {
-  flex: none;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chip {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.chip.is-on {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+.total__line.warn {
+  color: var(--warn);
   font-weight: 700;
 }
-.banner {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--surface-sunken);
+.long {
+  display: none;
 }
-.banner--error {
-  color: var(--danger);
+
+.tools {
+  margin-top: 14px;
 }
-.table-wrap {
-  overflow-x: auto;
+ui-alert {
+  margin-bottom: 12px;
+}
+
+.list {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+.list__head {
+  display: none;
 }
-.table th,
-.table td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
+.list__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.table tbody tr:last-child th,
-.table tbody tr:last-child td {
-  border-bottom: 0;
+.list__rows > li + li {
+  border-top: 1px solid var(--line);
 }
-.table thead th {
+.reg {
+  padding: 14px;
+}
+.list__rows > li:first-child .reg {
+  border-top-left-radius: calc(var(--radius-card) - 1px);
+}
+.list__rows > li:last-child .reg {
+  border-bottom-left-radius: calc(var(--radius-card) - 1px);
+}
+
+.count {
+  margin: 8px 0 0;
   color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.table tbody th {
-  font-weight: 400;
-}
-.attend {
-  min-width: 280px;
-}
-.row-error {
-  margin: 6px 0 0;
-  color: var(--danger);
   font-size: 13px;
+  text-align: center;
 }
-.name {
-  display: block;
-  font-weight: 700;
-}
-.sub {
-  display: block;
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-.num {
-  text-align: right !important;
-  white-space: nowrap;
-}
-.strong {
-  font-weight: 700;
-}
-.muted {
-  color: var(--text-muted);
-}
-.small {
-  font-size: 13px;
-}
-.warn {
-  color: var(--warn);
-}
-.acts {
-  text-align: right !important;
-}
-.acts__row {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.foot {
+.more {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  margin-top: 12px;
 }
-@media (max-width: 767px) {
-  .chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
-  /* One row, as on a phone; more items than fit scroll sideways. */
-  .totals {
-    grid-auto-columns: minmax(104px, 1fr);
-    gap: 8px;
-    overflow-x: auto;
-  }
+
+@media (min-width: 900px) {
   .total {
-    padding: 10px;
+    padding: 12px 20px 14px;
   }
-  .legend,
   .long {
-    display: none;
-  }
-  .short {
     display: inline;
   }
-  /* Each registration is a card of its own: no frame around all of them. */
-  .table-wrap {
-    border: 0;
-    border-radius: 0;
-    background: none;
-    overflow: visible;
+  .short {
+    display: none;
   }
-  .attend {
-    min-width: 0;
+  /* The same four columns as a row (registration-card): the person, the
+     items, the payment, 全部到齊. The names of the items stay in sight while
+     the list scrolls. */
+  .list__head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) 190px 104px;
+    gap: 16px;
+    align-items: center;
+    padding: 8px 20px;
+    border-bottom: 1.5px solid var(--edge);
+    border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 13px;
   }
-  .acts__row {
-    justify-content: flex-start;
+  .list__head b {
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .list__items {
+    display: grid;
+    grid-template-columns: var(--reg-cols);
+    gap: 8px;
+  }
+  .reg {
+    padding: 12px 20px;
+  }
+  .list__rows > li:first-child .reg {
+    border-top-left-radius: 0;
   }
 }

@@ -72,10 +72,9 @@ test('flow 4: registering while one item is full', async ({ page, baseURL }) => 
   // The organizer sees four registrations, one of them with 入場 marked arrived.
   await devLogin(page, 'organizer1', 'organizer');
   await page.goto(`/manage/e/${id}/registrations`);
-  const table = page.getByTestId('registrations-table');
-  await expect(table).toBeVisible();
-  await expect(table.locator('tbody tr')).toHaveCount(4);
-  await expect(table.locator('tbody tr', { hasText: 'user4' })).toContainText('LINE · user4_line');
+  const rows = page.getByTestId('registrations-table').getByTestId('registration');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.filter({ hasText: 'user4' })).toContainText('LINE · user4_line');
   await expect(page.getByRole('button', { name: 'user1 入場 ×2，已到 1 / 2' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 });

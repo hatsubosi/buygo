@@ -12,6 +12,7 @@ import { UiFilters, type UiFilterOption } from './filters';
     [options]="options()"
     [value]="value()"
     (valueChange)="picked($event)"
+    (pressed)="pressed($event)"
   />`,
 })
 class Host {
@@ -22,6 +23,7 @@ class Host {
   ]);
   readonly value = signal('all');
   readonly seen = vi.fn();
+  readonly pressed = vi.fn();
   picked(value: string): void {
     this.seen(value);
     this.value.set(value);
@@ -82,5 +84,13 @@ describe('UiFilters', () => {
     fixture.detectChanges();
     expect(buttons().map(text)).toEqual(['全部', '有貨可出', '待填超商資料']);
     expect(buttons().every((b) => b.querySelector('b') === null)).toBe(true);
+  });
+
+  it('tells of every press, the chosen one included', () => {
+    const { fixture, buttons, host } = setup();
+    buttons()[0].click();
+    buttons()[1].click();
+    fixture.detectChanges();
+    expect(host.pressed.mock.calls).toEqual([['all'], ['ready']]);
   });
 });

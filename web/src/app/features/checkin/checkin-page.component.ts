@@ -6,21 +6,24 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../core/event/event.service';
 import { registrationErrorMessage } from '../../core/event/registration-error';
+import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
-import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
+import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiSummary, UiSummaryLine } from '../../shared/ui/summary/summary';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { loadErrorReason } from '../../shared/utils/rpc-error';
-import { AttendanceItemsComponent } from '../event/attendance-items/attendance-items';
-import type { AttendanceEntry } from '../event/attendance-items/attendance-view';
+import type { AttendanceEntry } from '../event/registration-card/attendance-view';
+import { RegistrationCardComponent } from '../event/registration-card/registration-card';
 import { platformLabel } from '../groupbuy/checkout';
 import {
   RecordPaymentDialogComponent,
@@ -37,7 +40,7 @@ export const CHECKIN_NOT_FOUND_TEXT = '找不到這筆報名，或你不是這�
 /**
  * /checkin/:code: what a manager opens by scanning a
  * registrant's 報到 QR. The registrant, their contact, attendance per item
- * (the attendance cards, 全部到齊 included), the money, and 記一筆現場收款
+ * (the registration card, 全部到齊 included), the money, and 記一筆現場收款
  * while something is owed. It stays put after every change so the manager
  * can check it. The route's authGuard sends a guest to log in and back.
  */
@@ -45,13 +48,17 @@ export const CHECKIN_NOT_FOUND_TEXT = '找不到這筆報名，或你不是這�
   selector: 'app-checkin-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AttendanceItemsComponent,
-    RouterLink,
+    RegistrationCardComponent,
+    UiAlert,
     UiButton,
-    UiIcon,
     UiLoadError,
     UiNotFound,
+    UiPage,
+    UiPageHeader,
+    UiSheet,
     UiSkeleton,
+    UiSummary,
+    UiSummaryLine,
     UiTag,
   ],
   templateUrl: './checkin-page.component.html',
@@ -89,6 +96,14 @@ export class CheckinPageComponent implements OnInit {
   protected readonly archived = computed(
     () => this.event()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
+  /** The person is on screen: the heading is theirs (nothing is drawn for it until then). */
+  protected readonly shown = computed(
+    () => !this.loading() && !this.notFound() && !this.loadFailed() && !!this.registration(),
+  );
+  protected readonly back = computed(() => {
+    const r = this.registration();
+    return r ? ['/manage/e', r.eventId, 'registrations'] : '/manage';
+  });
   protected readonly title = computed(
     () => this.event()?.settings?.title || this.registration()?.eventTitle || '',
   );

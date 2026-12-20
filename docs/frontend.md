@@ -239,6 +239,7 @@ web/src/
 - 列表上面的工具（`<div class="ui-tools">`，`styles/search-field.css`）：搜尋框（`label.ui-search`）在上、篩選鈕在下；900px 起並排，搜尋框 320px。
 - 篩選鈕（`ui-filters`）：一排圓角的按鈕，每一顆後面是它會列出幾筆。一定有一顆選著（「全部」排第一）；選著的是 `--selected` 底、`--accent` 框、粗字（`aria-pressed`），
   會列出 0 筆的變淡但還是能按，筆數還不知道時不寫數字。畫出來 40px 高，可以按的範圍 44px。手機放不下時這一排自己橫向捲，貼到螢幕兩邊。
+  選別顆才算換了篩選（`valueChange`）；每按一下都會說（`pressed`，包含按選著的那一顆），名單要重新讀一次時用它。
   列表下面寫一行筆數，句型固定：「顯示 3 人，共 3 人。」（單位照那個列表：人、筆）。
 - 「加上⋯」（`button[uiAdd]`，放在 `div[uiAdds]` 裡）：把一個沒填的選填欄位叫出來，表單才只看得到有填的。虛線框、前面一個加號、寫欄位的名稱（「來源連結」）；
   按了欄位出現在它該在的位置、游標進去，那顆按鈕就不見。已經有值、或值不對的欄位一開始就在。多一筆資料（規格、項目）不用這個，用一般的小按鈕「新增⋯」。
@@ -478,7 +479,7 @@ web/src/
 | （批次建立商品）                          | 沒有畫面，只給 AI agent 用                                                     | `BatchAddProducts`                                                                                                                                                                                                                                                                                |
 | `/manage/g/:id/costs`                     | 費用、分攤與獲利；重新計價是對話框（`Reprice`，沒有自己的路由）                | `GetGroupBuy`、`UpdateGroupBuy`、`ListCosts`、`AddCost`、`UpdateCost`、`DeleteCost`、`PreviewCostShare`、`ConfirmCostShare`、`UnconfirmCostShare`、`RepriceOrders`、`GetProfitSummary`                                                                                                            |
 | `/manage/e/new`、`/manage/e/:id/settings` | 活動設定                                                                       | `CreateEvent`、`GetEvent`、`UpdateEvent`、`UpdateEventStatus`、`DeleteEvent`、`TransferEvent`、`CreateEventManagerInvite`、`RevokeEventManagerInvite`、`RemoveEventManager`、`AddEventManagersFromFavorites`、`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`LookupUser` |
-| `/manage/e/:id/registrations`             | 報名名單與出席（含替還沒報名的人建立，做法同團購）                             | `GetEvent`、`ListEventRegistrations`、`AdjustRegistration`、`RemoveRegistration`、`SetAttendance`、`LookupUser`                                                                                                                                                                                   |
+| `/manage/e/:id/registrations`             | 報名與出席（含替還沒報名的人建立，做法同團購）                                 | `GetEvent`、`ListEventRegistrations`、`AdjustRegistration`、`RemoveRegistration`、`SetAttendance`、`LookupUser`                                                                                                                                                                                   |
 | `/manage/e/:id/payments`                  | 付款確認（活動；做法同團購的付款確認）                                         | `ListEventRegistrations`（`payment_pending_only`、`not_fully_paid_only`、`overpaid_only`）、`GetEvent`（`pending_payment_count`）、`ConfirmRegistrationPayment`、`RejectRegistrationPayment`、`AddRegistrationPayment`                                                                            |
 
 管理端的規則：
@@ -508,6 +509,17 @@ web/src/
 - 編輯商品（對話框，手機是整個畫面）：名稱、原始價格、商品圖、說明先出現；來源連結、這項商品自己的匯率與進位是「加上⋯」（整單計價時沒有後者）。
   規格一個一塊：名稱、（各規格自訂價格時）價格、數量上限、每人限購；規格的來源連結與規格圖是「加上⋯」；右邊是「移除」，有人訂的寫「已訂 2，不能移除」。
   「所有規格同價／各規格自訂價格」是兩段的切換鈕；下面是「新增規格」與「套用規格模板」。最下面「刪除這項商品」，有人訂了就不能按，旁邊寫「已訂 2，不能刪除」。
+- 報名與出席（`/manage/e/:id/registrations`）：標題右邊是「替別人報名」。最上面一張單子「已到 / 已報」（單位是名額）：一個項目一格，大的數字是已到，後面是已報；
+  下面寫上限（額滿時加「已額滿」），有設下限才寫下限，未達下限是 `--warn`。再來是搜尋框（「搜尋姓名或聯絡方式」）與篩選鈕（全部、還沒到齊、未付清、每個項目一顆）。
+  名單一筆報名一張卡（`event/registration-card`，報到頁也用它）：名字與聯絡方式、「全部到齊」、一個項目一列、付款一行。
+  項目那一列整列可以按：按一下是全到，再按回到 0；多名額的框裡是已到幾個，旁邊另有減一、加一。全到的那一列亮起來（`.is-lit`）；一筆報名全到齊後「全部到齊」換成「已到齊」的印章，卡片左邊一條綠。
+  付款那一行是一個標籤加一句話：還有差額時是「應補 NT$710」或「應退 NT$90」（琥珀色），沒有差額時是付款狀態；後面寫付款狀態、有確認過的款項時寫應付與已付、有折時寫多項目優惠；右邊是「付款紀錄」。
+  點名字就是修改報名（對話框），沒有另一顆按鈕；「移除報名」在那個對話框的最下面，有已到名額時不能按、旁邊寫「有已到名額，不能移除」（RG-10），按了先關掉對話框再問一次。
+  900px 起名單是一張表的樣子：成員、項目、付款、全部到齊四欄，表頭捲動時停在頂端。項目 6 個以內時一個項目一欄（可以多名額的那一欄寬一倍），項目名稱只寫在表頭，沒報那一項的格子空著；
+  超過 6 個就不對欄，名稱回到格子裡、一格接一格換行。不到 900px 是一人一塊，項目疊成一疊。最下面「顯示 3 筆，共 3 筆。點名字可以修改報名或移除報名。」
+- 報到頁（`/checkin/:code`）：一欄（最寬 560px）。返回連結到那個活動的報名與出席，活動名稱在標題上面一行，標題是那個人的名字，下面是聯絡方式與「最後登記 14:02 · 小安」。
+  「出席」那張單子是同一張報名卡只留出席的部分（`bare`），「全部到齊」在項目下面、佔整行。「付款」是合計的樣子：應付、已付、待確認的付款（琥珀色標籤）、應補或應退（應補是琥珀色底的大字），
+  還有應補時最下面是「記一筆現場收款」。有備註時最下面一張「備註」。
 - 付款確認（團購與活動同一個付款板 `manage/payments/payments-board`）：最上面是搜尋框（「搜尋成員或聯絡方式」，停手 0.3 秒後才讀）與篩選鈕（全部、待確認、未付清、應退）。
   進來先選「待確認」；一筆待確認都沒有時改選「全部」（只有進來那一次，之後自己選「待確認」就停在那裡、寫「沒有待確認的付款」）。
   一個人一張單子（最寬 760px）：名字、「應付・已付」、右邊是付款狀態；待確認的付款一筆一塊「要處理的金額」，寫「待確認・轉帳」與金額、有的話「後五碼」，下面是回報時間，

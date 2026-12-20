@@ -7,12 +7,14 @@ import {
   RegistrationSchema,
   type Registration,
 } from '../../../core/api/gen/buygo/v1/event_pb';
-import { AttendanceItemsComponent } from './attendance-items';
+import { PaymentStatus, PaymentSummarySchema } from '../../../core/api/gen/buygo/v1/common_pb';
+import { RegistrationCardComponent } from './registration-card';
 import {
   allArrived,
   allEntries,
   attendanceCard,
   attendanceStatus,
+  cardMoney,
   stepEntry,
   toggleEntry,
 } from './attendance-view';
@@ -80,8 +82,53 @@ describe('attendance view', () => {
   });
 });
 
+const owing = (
+  status: PaymentStatus,
+  payable: bigint,
+  confirmedAmount: bigint,
+  discount = 0n,
+): Registration =>
+  create(RegistrationSchema, {
+    id: 'r1',
+    discount,
+    summary: create(PaymentSummarySchema, {
+      status,
+      payable,
+      confirmedAmount,
+      difference: payable - confirmedAmount,
+    }),
+  });
+
+describe("the card's payment line", () => {
+  it('says 應補 alone while nothing is paid: it is the whole 應付', () => {
+    expect(cardMoney(owing(PaymentStatus.UNPAID, 710n, 0n, 120n))).toEqual({
+      chip: { label: '應補 NT$710', tone: 'warn' },
+      note: '尚未付款，多項目優惠 −NT$120',
+    });
+    expect(cardMoney(owing(PaymentStatus.UNPAID, 150n, 0n)).note).toBe('尚未付款');
+  });
+
+  it('writes 應付 and 已付 once money is confirmed', () => {
+    expect(cardMoney(owing(PaymentStatus.PARTIAL, 710n, 300n))).toEqual({
+      chip: { label: '應補 NT$410', tone: 'warn' },
+      note: '部分付款，應付 NT$710，已付 NT$300',
+    });
+    expect(cardMoney(owing(PaymentStatus.OVERPAID, 710n, 800n))).toEqual({
+      chip: { label: '應退 NT$90', tone: 'warn' },
+      note: '溢付，應付 NT$710，已付 NT$800',
+    });
+  });
+
+  it('shows the payment status once nothing is owed either way', () => {
+    expect(cardMoney(owing(PaymentStatus.PAID, 400n, 400n, 50n))).toEqual({
+      chip: { label: '已付清', tone: 'done' },
+      note: '應付 NT$400，多項目優惠 −NT$50',
+    });
+  });
+});
+
 function setup(r: Registration) {
-  const fixture = TestBed.createComponent(AttendanceItemsComponent);
+  const fixture = TestBed.createComponent(RegistrationCardComponent);
   fixture.componentRef.setInput('registration', r);
   fixture.componentRef.setInput('name', '阿華');
   const asked: AttendanceEntry[][] = [];
@@ -93,7 +140,7 @@ function setup(r: Registration) {
   return { fixture, el, asked, button };
 }
 
-describe('AttendanceItemsComponent', () => {
+describe('RegistrationCardComponent', () => {
   it('shows the new value at once and keeps it while busy, then drops it', () => {
     const r = reg(item('i1', '入場', 3, 1));
     const { fixture, el, asked, button } = setup(r);
@@ -103,12 +150,12 @@ describe('AttendanceItemsComponent', () => {
     ]);
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
-    expect(el.querySelector('.box')?.getAttribute('data-count')).toBe('2');
+    expect(el.querySelector('[data-count]')?.getAttribute('data-count')).toBe('2');
     expect(button('阿華 入場 ×3，已到 2 / 3').disabled).toBe(true);
     // The call failed: the page keeps the old registration and stops being busy.
     fixture.componentRef.setInput('busy', false);
     fixture.detectChanges();
-    expect(el.querySelector('.box')?.getAttribute('data-count')).toBe('1');
+    expect(el.querySelector('[data-count]')?.getAttribute('data-count')).toBe('1');
   });
 
   it('presses a card to fill it, and offers 全部到齊 until everyone is in', () => {
@@ -133,7 +180,7 @@ describe('AttendanceItemsComponent', () => {
     );
     fixture.detectChanges();
     expect(button('阿華 全部到齊')).toBeNull();
-    expect(el.querySelector('ui-tag')?.textContent?.trim()).toBe('已到齊');
+    expect(el.querySelector('[data-testid="all-in"]')?.textContent?.trim()).toBe('已到齊');
   });
 
   it('asks nothing while disabled', () => {
@@ -143,5 +190,53 @@ describe('AttendanceItemsComponent', () => {
     expect(button('阿華 入場 ×2，已到 0 / 2').disabled).toBe(true);
     expect(button('阿華 入場 已到加一').disabled).toBe(true);
     expect(asked).toEqual([]);
+  });
+
+  it('opens the registration from the name, unless nothing can change', () => {
+    const { fixture, el } = setup(reg(item('i1', '入場', 1)));
+    fixture.componentRef.setInput('contact', 'LINE · hua_tw');
+    let opened = 0;
+    fixture.componentInstance.opened.subscribe(() => opened++);
+    fixture.detectChanges();
+    const who = el.querySelector<HTMLButtonElement>('[data-testid="registration-name"]');
+    expect(who?.textContent?.replace(/\s+/g, ' ').trim()).toBe('阿華LINE · hua_tw，修改報名');
+    who?.click();
+    expect(opened).toBe(1);
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    expect(who?.disabled).toBe(true);
+  });
+
+  it('leaves only the attendance when the page says who it is and shows the money', () => {
+    const { fixture, el, button } = setup(reg(item('i1', '入場', 1)));
+    fixture.componentRef.setInput('bare', true);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="registration-name"]')).toBeNull();
+    expect(el.querySelector('[data-testid="registration-money"]')).toBeNull();
+    expect(button('阿華 全部到齊')).not.toBeNull();
+  });
+
+  it('puts each item in the column of its id when the list lines them up', () => {
+    const { fixture, el } = setup(reg(item('i1', '入場', 1), item('i3', '骰子', 1)));
+    const columns = () =>
+      [...el.querySelectorAll<HTMLElement>('[data-testid="attendance-card"]')].map(
+        (li) => li.style.gridColumn,
+      );
+    expect(columns()).toEqual(['', '']);
+    fixture.componentRef.setInput('wide', true);
+    fixture.componentRef.setInput('columns', ['i1', 'i2', 'i3']);
+    fixture.detectChanges();
+    expect(columns()).toEqual(['1', '3']);
+  });
+
+  it('shows what is owed and the failure of the last change', () => {
+    const { fixture, el } = setup(owing(PaymentStatus.UNPAID, 710n, 0n, 120n));
+    expect(el.querySelector('[data-testid="registration-money"]')?.textContent).toContain(
+      '應補 NT$710',
+    );
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    fixture.componentRef.setInput('error', '剛剛有別人改過');
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toBe('剛剛有別人改過');
   });
 });
