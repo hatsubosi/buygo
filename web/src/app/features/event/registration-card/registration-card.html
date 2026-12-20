@@ -28,10 +28,10 @@
       <button
         type="button"
         class="press"
-        [attr.aria-pressed]="c.view.full"
+        [attr.aria-pressed]="c.view.single ? c.view.full : null"
         [attr.aria-label]="c.view.label"
         [disabled]="off()"
-        (click)="toggle(i)"
+        (click)="press(i)"
       ></button>
       <!-- The count is drawn by CSS: as text it would not match the button's name (WCAG 2.5.3). -->
       <span

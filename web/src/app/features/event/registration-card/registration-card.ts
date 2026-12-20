@@ -18,8 +18,8 @@ import {
   allEntries,
   attendanceCard,
   cardMoney,
+  pressEntry,
   stepEntry,
-  toggleEntry,
   withEntries,
   type AttendanceEntry,
 } from './attendance-view';
@@ -29,8 +29,9 @@ import {
  * the check-in page): who it is, one row per item to record who arrived, what
  * is still owed, and a place for the page's own payment action.
  *
- * Attendance (「出席」): pressing an item's row marks every seat arrived, or
- * back to 0; several seats get a separate −/+ pair. Then 全部到齊, or the
+ * Attendance (「出席」): pressing an item's row ticks its one seat, or unticks
+ * it. With several seats a press is one more arrived, up to all of them and
+ * no further; a separate −/+ pair corrects the count. Then 全部到齊, or the
  * 已到齊 stamp once all have arrived.
  *
  * It only asks: `changed` carries the SetAttendance entries, with the values
@@ -118,8 +119,9 @@ export class RegistrationCardComponent {
     });
   }
 
-  protected toggle(index: number): void {
-    this.ask([toggleEntry(this.shown().items[index])]);
+  protected press(index: number): void {
+    const entry = pressEntry(this.shown().items[index]);
+    if (entry) this.ask([entry]);
   }
 
   protected step(index: number, by: 1 | -1): void {

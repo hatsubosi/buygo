@@ -29,7 +29,10 @@ export interface AttendanceCard {
   single: boolean;
   /** 「未到」「已到」「已到 1 / 3」「已到齊」 */
   status: string;
-  /** 「Mia 入場 ×3，已到 1 / 3」: holds the card's visible 「入場 ×3」 (WCAG 2.5.3). */
+  /**
+   * 「Mia 入場 ×3，已到 1 / 3，點一下加一」: holds the card's visible 「入場 ×3」
+   * (WCAG 2.5.3), and says what a press does while it still does something.
+   */
   label: string;
   minusLabel: string;
   plusLabel: string;
@@ -63,7 +66,7 @@ export function attendanceCard(
     full: attended >= quantity,
     single,
     status,
-    label: `${name} ${title}，${status}`,
+    label: `${name} ${title}，${status}${single || attended >= quantity ? '' : '，點一下加一'}`,
     minusLabel: `${name} ${item.itemName} 已到減一`,
     plusLabel: `${name} ${item.itemName} 已到加一`,
     recorded: by && at ? `${by} · ${at} 登記` : '',
@@ -75,11 +78,16 @@ export function allArrived(r: Registration): boolean {
   return r.items.length > 0 && r.items.every((i) => i.attendedQuantity >= i.quantity);
 }
 
-/** Pressing the card: all seats arrived, or back to 0 when they already had. */
-export function toggleEntry(item: RegistrationItem): AttendanceEntry {
+/**
+ * Pressing the card. One seat: arrived, or not arrived again. Several seats:
+ * one more has arrived, and nothing once all have (null): at a door a press
+ * too many must not send a whole group back to 0; − takes one off.
+ */
+export function pressEntry(item: RegistrationItem): AttendanceEntry | null {
+  if (item.quantity > 1) return stepEntry(item, 1);
   return {
     eventItemId: item.eventItemId,
-    attendedQuantity: item.attendedQuantity >= item.quantity ? 0 : item.quantity,
+    attendedQuantity: item.attendedQuantity >= 1 ? 0 : 1,
     expectedAttendedQuantity: item.attendedQuantity,
   };
 }

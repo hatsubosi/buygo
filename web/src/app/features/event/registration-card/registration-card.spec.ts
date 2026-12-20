@@ -15,8 +15,8 @@ import {
   attendanceCard,
   attendanceStatus,
   cardMoney,
+  pressEntry,
   stepEntry,
-  toggleEntry,
 } from './attendance-view';
 import type { AttendanceEntry } from './attendance-view';
 
@@ -41,7 +41,8 @@ describe('attendance view', () => {
 
   it('names every button with the person and the item', () => {
     const c = attendanceCard('阿華', item('i1', '入場', 3, 1));
-    expect(c.label).toBe('阿華 入場 ×3，已到 1 / 3');
+    expect(c.label).toBe('阿華 入場 ×3，已到 1 / 3，點一下加一');
+    expect(attendanceCard('阿華', item('i1', '入場', 3, 3)).label).toBe('阿華 入場 ×3，已到齊');
     expect(c.plusLabel).toBe('阿華 入場 已到加一');
     expect(c.minusLabel).toBe('阿華 入場 已到減一');
     expect(c.title).toBe('入場 ×3');
@@ -57,13 +58,23 @@ describe('attendance view', () => {
     expect(attendanceCard('Mia', it1).recorded).toBe('小安 · 2026/12/20 13:05 登記');
   });
 
-  it('toggles to full and back to 0, with what was seen as expected', () => {
-    expect(toggleEntry(item('i1', '入場', 3, 1))).toEqual({
+  it('ticks and unticks one seat, with what was seen as expected', () => {
+    expect(pressEntry(item('i1', '入場', 1, 0))).toEqual({
       eventItemId: 'i1',
-      attendedQuantity: 3,
+      attendedQuantity: 1,
+      expectedAttendedQuantity: 0,
+    });
+    expect(pressEntry(item('i1', '入場', 1, 1))?.attendedQuantity).toBe(0);
+  });
+
+  it('adds one seat a press when there are several, and stops at all of them', () => {
+    expect(pressEntry(item('i1', '入場', 3, 1))).toEqual({
+      eventItemId: 'i1',
+      attendedQuantity: 2,
       expectedAttendedQuantity: 1,
     });
-    expect(toggleEntry(item('i1', '入場', 3, 3)).attendedQuantity).toBe(0);
+    expect(pressEntry(item('i1', '入場', 3, 2))?.attendedQuantity).toBe(3);
+    expect(pressEntry(item('i1', '入場', 3, 3))).toBeNull();
   });
 
   it('steps within 0 and the seats registered', () => {
@@ -151,7 +162,7 @@ describe('RegistrationCardComponent', () => {
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
     expect(el.querySelector('[data-count]')?.getAttribute('data-count')).toBe('2');
-    expect(button('阿華 入場 ×3，已到 2 / 3').disabled).toBe(true);
+    expect(button('阿華 入場 ×3，已到 2 / 3，點一下加一').disabled).toBe(true);
     // The call failed: the page keeps the old registration and stops being busy.
     fixture.componentRef.setInput('busy', false);
     fixture.detectChanges();
@@ -183,11 +194,45 @@ describe('RegistrationCardComponent', () => {
     expect(el.querySelector('[data-testid="all-in"]')?.textContent?.trim()).toBe('已到齊');
   });
 
+  it('adds one seat a press on a row of several, and asks nothing once all are in', () => {
+    const { fixture, el, asked, button } = setup(reg(item('i1', '入場', 2), item('i2', '便當', 1)));
+    const row = button('阿華 入場 ×2，已到 0 / 2，點一下加一');
+    expect(row.hasAttribute('aria-pressed')).toBe(false);
+    row.click();
+    expect(asked[0]).toEqual([
+      { eventItemId: 'i1', attendedQuantity: 1, expectedAttendedQuantity: 0 },
+    ]);
+    fixture.detectChanges();
+    // Only part of them: the box is outlined, the row is not lit.
+    expect(el.querySelector('.box--part')?.getAttribute('data-count')).toBe('1');
+    expect(el.querySelector('.item.is-lit')).toBeNull();
+    fixture.componentRef.setInput('busy', true);
+    fixture.componentRef.setInput('busy', false);
+    fixture.componentRef.setInput(
+      'registration',
+      reg(item('i1', '入場', 2, 2), item('i2', '便當', 1)),
+    );
+    fixture.detectChanges();
+    const full = button('阿華 入場 ×2，已到齊');
+    expect(full.disabled).toBe(false);
+    expect(el.querySelector('.item.is-lit [data-count]')?.getAttribute('data-count')).toBe('2');
+    full.click();
+    full.click();
+    fixture.detectChanges();
+    expect(asked).toHaveLength(1);
+    expect(el.querySelector('.item.is-lit [data-count]')?.getAttribute('data-count')).toBe('2');
+    // − still takes one off.
+    button('阿華 入場 已到減一').click();
+    expect(asked[1]).toEqual([
+      { eventItemId: 'i1', attendedQuantity: 1, expectedAttendedQuantity: 2 },
+    ]);
+  });
+
   it('asks nothing while disabled', () => {
     const { fixture, asked, button } = setup(reg(item('i1', '入場', 2)));
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
-    expect(button('阿華 入場 ×2，已到 0 / 2').disabled).toBe(true);
+    expect(button('阿華 入場 ×2，已到 0 / 2，點一下加一').disabled).toBe(true);
     expect(button('阿華 入場 已到加一').disabled).toBe(true);
     expect(asked).toEqual([]);
   });

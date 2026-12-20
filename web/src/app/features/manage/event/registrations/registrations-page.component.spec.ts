@@ -236,7 +236,7 @@ describe('RegistrationsPageComponent', () => {
     await settle();
     const row = el.querySelector('[data-registration="r1"]');
     expect(text(row?.querySelector('[role="alert"]'))).toBe(STALE_TEXT);
-    expect(named(el, '阿華 入場 ×3，已到 2 / 3')).not.toBeNull();
+    expect(named(el, '阿華 入場 ×3，已到 2 / 3，點一下加一')).not.toBeNull();
   });
 
   it('goes back to the old value and says why when the call fails', async () => {
@@ -244,7 +244,7 @@ describe('RegistrationsPageComponent', () => {
     events.setAttendance.mockRejectedValue(new ConnectError('x', Code.Unavailable));
     named(el, '阿華 入場 已到加一').click();
     await settle();
-    expect(named(el, '阿華 入場 ×3，已到 1 / 3')).not.toBeNull();
+    expect(named(el, '阿華 入場 ×3，已到 1 / 3，點一下加一')).not.toBeNull();
     expect(el.querySelector('[data-registration="r1"] [role="alert"]')).not.toBeNull();
   });
 
