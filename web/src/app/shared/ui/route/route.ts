@@ -41,10 +41,13 @@ export interface UiRouteStop {
     }
     li {
       position: relative;
+      /* Room between two names; one that does not fit breaks in the middle. */
+      padding: 0 3px;
       color: var(--text-muted);
       font-size: 13px;
       line-height: 1.35;
       text-align: center;
+      text-wrap: balance;
     }
     li::before {
       content: '';

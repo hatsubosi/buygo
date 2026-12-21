@@ -8,9 +8,11 @@
   padding: 14px 6px 8px;
 }
 
+/* Room between two names; one that does not fit breaks in the middle. */
 .rail button {
   position: relative;
-  padding: 0 0 4px;
+  padding: 0 3px 4px;
+  text-wrap: balance;
   border: 0;
   background: none;
   color: var(--text-muted);
@@ -118,8 +120,10 @@
   line-height: 1.5;
 }
 
+/* A status's name stays in one piece when the sentence wraps. */
 .say b {
   color: var(--accent);
+  white-space: nowrap;
 }
 
 .say .bad {
@@ -169,6 +173,7 @@
   color: var(--text);
   font: inherit;
   font-size: 14px;
+  text-wrap: balance;
   cursor: pointer;
   transition:
     background-color var(--t-fast) var(--ease),

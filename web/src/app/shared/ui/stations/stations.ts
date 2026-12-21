@@ -92,7 +92,12 @@ export class UiStations {
       font-weight: 500;
       line-height: 1.3;
       text-align: center;
-      white-space: nowrap;
+    }
+    /* A name that does not fit its column breaks in the middle (下單 / 完成),
+       never into its neighbour and never three characters and one. */
+    span {
+      padding: 0 2px;
+      text-wrap: balance;
     }
   `,
 })
