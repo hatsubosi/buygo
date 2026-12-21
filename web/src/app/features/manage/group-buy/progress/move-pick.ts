@@ -33,7 +33,8 @@ import { canEnd, canStart, type MoveStop, STATUS_LABELS, toOptions } from './pro
           [attr.data-status]="m.status"
           (click)="press(m)"
         >
-          <b>{{ m.count }}</b>{{ m.label }}
+          <!-- The count is drawn by CSS: as text it would not match the button's name (WCAG 2.5.3). -->
+          <b aria-hidden="true" [attr.data-count]="m.count"></b>{{ m.label }}
         </button>
       }
     </div>

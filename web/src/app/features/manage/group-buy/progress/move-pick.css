@@ -60,6 +60,10 @@
   font-size: 15px;
 }
 
+.rail b::before {
+  content: attr(data-count);
+}
+
 .rail button:disabled {
   cursor: default;
 }
