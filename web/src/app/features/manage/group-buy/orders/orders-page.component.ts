@@ -11,11 +11,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiFilters, type UiFilterOption } from '../../../../shared/ui/filters/filters';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiStationNames, UiStations } from '../../../../shared/ui/stations/stations';
@@ -59,6 +61,7 @@ export const SEARCH_DELAY_MS = 300;
     UiNotFound,
     UiPage,
     UiPageHeader,
+    UiReread,
     UiSheet,
     UiSkeleton,
     UiStationNames,
@@ -71,6 +74,7 @@ export const SEARCH_DELAY_MS = 300;
 export class OrdersPageComponent implements OnInit {
   private readonly manager = inject(ManagerService);
   private readonly router = inject(Router);
+  private readonly busy = inject(Busy);
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
   protected readonly stationNames = STOP_NAMES;
@@ -149,11 +153,13 @@ export class OrdersPageComponent implements OnInit {
   async load(): Promise<void> {
     clearTimeout(this.timer);
     const generation = ++this.generation;
-    this.loading.set(this.orders().length === 0 && !this.loadFailed());
+    // Rows already on screen stay while they are read again (another filter, a search).
+    const keep = this.orders().length > 0;
+    this.loading.set(!keep && !this.loadFailed());
     this.loadFailed.set(null);
     this.manager.reopenFrame(this.id);
     try {
-      const res = await this.read(0);
+      const res = await (keep ? this.busy.reread(this.read(0)) : this.read(0));
       if (generation !== this.generation) return;
       this.orders.set(res.orders);
       this.total.set(res.pageInfo?.total ?? res.orders.length);

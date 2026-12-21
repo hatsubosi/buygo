@@ -80,7 +80,7 @@
     @if (rows().length === 0) {
       <ui-empty [message]="filtered() ? '沒有符合的報名' : '還沒有人報名'" />
     } @else {
-      <div class="list" [style.--reg-cols]="columns()" data-testid="registrations-table">
+      <div class="list" [style.--reg-cols]="columns()" data-testid="registrations-table" uiReread>
         <!-- For the eye only: every button in a row already says its item. -->
         <div class="list__head" aria-hidden="true">
           <span>成員</span>

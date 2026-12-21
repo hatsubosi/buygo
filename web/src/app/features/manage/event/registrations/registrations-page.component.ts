@@ -25,6 +25,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
+import { Busy } from '../../../../core/layout/busy';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiAlert } from '../../../../shared/ui/alert/alert';
 import { UiBottomBar } from '../../../../shared/ui/bottom-bar/bottom-bar';
@@ -34,6 +35,7 @@ import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiFilters } from '../../../../shared/ui/filters/filters';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiTag } from '../../../../shared/ui/tag/tag';
@@ -95,6 +97,7 @@ export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
     UiNotFound,
     UiPage,
     UiPageHeader,
+    UiReread,
     UiSheet,
     UiSkeleton,
     UiTag,
@@ -107,6 +110,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   private readonly favorites = inject(FavoritesService);
   private readonly frame = inject(EventFrameState, { optional: true });
   private readonly dialog = inject(UiDialog);
+  private readonly pageBusy = inject(Busy);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly id = groupBuyIdOf(this.route);
@@ -193,11 +197,14 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   /** Reads the items and the first page for the current chip and search. */
   async load(): Promise<void> {
     const generation = ++this.generation;
-    this.loading.set(this.registrations().length === 0 && !this.counts());
+    // Rows (or the empty list) already on screen stay while they are read again.
+    const keep = !(this.registrations().length === 0 && !this.counts());
+    this.loading.set(!keep);
     this.loadFailed.set(null);
     this.frame?.reopen(this.id);
     try {
-      const [event, res] = await Promise.all([this.events.getEvent(this.id), this.read(0)]);
+      const reading = Promise.all([this.events.getEvent(this.id), this.read(0)]);
+      const [event, res] = await (keep ? this.pageBusy.reread(reading) : reading);
       if (generation !== this.generation) return;
       this.items.set(event.items);
       this.registrations.set(res.registrations);

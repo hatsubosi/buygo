@@ -13,6 +13,7 @@ import {
   type AdminUser,
 } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AuthService } from '../../../core/auth/auth.service';
+import { Busy } from '../../../core/layout/busy';
 import { AdminUsersService, type UserListQuery } from '../../../core/user/admin-users.service';
 import {
   activityText,
@@ -308,6 +309,25 @@ describe('AdminUsersComponent filters', () => {
       (b) => b.textContent?.trim() === label,
     )!;
   const press = (el: HTMLElement, label: string) => chip(el, label).click();
+
+  it('keeps the rows on screen while another filter is read, as a read-again and not a first load', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { el, fixture, service } = await setup([person('u1', 'A'), person('u2', 'B')]);
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: { users: AdminUser[]; total: number }) => void;
+    service.list.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    press(el, '主辦人');
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('[data-testid="user-A"]')).not.toBeNull();
+    expect(el.querySelector('.list')?.classList).toContain('ui-reread');
+    answer({ users: [person('u1', 'A')], total: 1 });
+    await settle(fixture);
+    reread.mockRestore();
+  });
 
   it('has the placeholder, accessible name and the five filters', async () => {
     const { el } = await setup([person('u1', '小明')]);

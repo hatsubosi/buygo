@@ -465,6 +465,20 @@
   </section>
 
   <section>
+    <h2>重新讀取已經有的內容</h2>
+    <p class="hint">
+      超過 0.3 秒，畫面最上面跑一條線，舊的內容留著變淡；讀回來就恢復。篩選鈕與按鈕不變淡。
+    </p>
+    <button uiButton="secondary" size="small" type="button" (click)="rereadDemo()">
+      重新讀取（2 秒）
+    </button>
+    <ui-sheet uiReread>
+      <p class="fold-demo">冬季東京藥妝</p>
+      <p class="fold-demo">北海道零食團</p>
+    </ui-sheet>
+  </section>
+
+  <section>
     <h2>設定頁的骨架</h2>
     <p class="hint">
       900px 起左邊有目錄，改過的那一區帶一個點；收合列收著時寫現在的設定，改過的標「改過」。

@@ -37,7 +37,7 @@
     <ui-empty [message]="query() || filter() ? '沒有符合的訂單' : '還沒有人下單'" />
   } @else {
     <!-- Below 1100px: one block per person. -->
-    <ui-sheet class="phone" data-testid="orders-list">
+    <ui-sheet class="phone" data-testid="orders-list" uiReread>
       <ui-station-names class="names" [names]="stationNames" />
       @for (r of rows(); track r.order.id) {
         <div class="person" [attr.data-order]="r.order.id">
@@ -85,7 +85,7 @@
     </ui-sheet>
 
     <!-- From 1100px: a table; a row opens the order. -->
-    <ui-sheet class="desk">
+    <ui-sheet class="desk" uiReread>
       <table class="ui-table" data-testid="orders-table">
         <thead>
           <tr>

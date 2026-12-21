@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Busy } from '../../../core/layout/busy';
 import {
   AllItemsListComponent,
   type AllItemsLoader,
@@ -103,6 +104,29 @@ describe('AllItemsListComponent rows', () => {
 });
 
 describe('AllItemsListComponent search', () => {
+  it('keeps the rows on screen while another search is read, as a read-again and not a first load', async () => {
+    const load = vi.fn<AllItemsLoader>(() =>
+      Promise.resolve({ rows: [item('a', '春酒')], total: 1 }),
+    );
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { fixture, el } = setup(load);
+    await settle(fixture);
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: { rows: AllItemsRow[]; total: number }) => void;
+    load.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await typeSearch(el, '春');
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(rowsOf(el)).toHaveLength(1);
+    expect(el.querySelector('.list')?.classList).toContain('ui-reread');
+    answer({ rows: [item('a', '春酒')], total: 1 });
+    await settle(fixture);
+    reread.mockRestore();
+  });
+
   it('waits for the typing to stop, then asks for the query from the first page', async () => {
     const load = vi.fn<AllItemsLoader>(() =>
       Promise.resolve({ rows: [item('a', '春酒')], total: 1 }),

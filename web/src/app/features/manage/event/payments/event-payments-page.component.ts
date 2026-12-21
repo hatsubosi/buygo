@@ -14,6 +14,7 @@ import type {
   Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService, type RegistrationFilter } from '../../../../core/event/event.service';
+import { Busy } from '../../../../core/layout/busy';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
@@ -111,6 +112,7 @@ export const EVENT_PAYMENT_FILTERS: {
 })
 export class EventPaymentsPageComponent implements OnInit {
   private readonly events = inject(EventService);
+  private readonly pageBusy = inject(Busy);
   private readonly frame = inject(EventFrameState, { optional: true });
   private readonly dialog = inject(UiDialog);
 
@@ -183,11 +185,13 @@ export class EventPaymentsPageComponent implements OnInit {
   async load(): Promise<void> {
     clearTimeout(this.timer);
     const generation = ++this.generation;
-    this.loading.set(this.registrations().length === 0 && !this.loadFailed());
+    // Cards already on screen stay while they are read again (another filter, a search).
+    const keep = this.registrations().length > 0;
+    this.loading.set(!keep && !this.loadFailed());
     this.loadFailed.set(null);
     this.frame?.reopen(this.id);
     try {
-      const res = await this.read(0);
+      const res = await (keep ? this.pageBusy.reread(this.read(0)) : this.read(0));
       if (generation !== this.generation) return;
       // The page opens on 待確認; with nothing waiting it shows everybody instead.
       if (this.opening && res.paymentPendingCount === 0 && this.filter() === 'pending') {

@@ -24,7 +24,7 @@
       <ui-empty message="還沒有商品" />
     } @else {
       <!-- From 900px: a table; a row opens the product, at that spec. -->
-      <ui-sheet class="desk">
+      <ui-sheet class="desk" uiReread>
         <table class="ui-table" data-testid="products-table">
           <thead>
             <tr>
@@ -78,7 +78,7 @@
       </ui-sheet>
 
       <!-- Below 900px: one block per product, its specs under it. -->
-      <ui-sheet class="phone" data-testid="products-list">
+      <ui-sheet class="phone" data-testid="products-list" uiReread>
         @for (row of rows(); track row.key) {
           <ng-template #body>
             @if (row.kind === 'product') {

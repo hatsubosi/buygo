@@ -14,11 +14,13 @@ import {
   OrderItemStatus as S,
   type SpecSummaryRow,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiColumns } from '../../../../shared/ui/columns/columns';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import {
@@ -119,6 +121,7 @@ function isPhoneWidth(): boolean {
     UiColumns,
     UiPage,
     UiPageHeader,
+    UiReread,
     UiSheet,
     UiSkeleton,
     UiStationNames,
@@ -131,6 +134,7 @@ function isPhoneWidth(): boolean {
 export class ProgressPageComponent implements OnInit {
   private readonly manager = inject(ManagerService);
   private readonly dialog = inject(UiDialog);
+  private readonly busy = inject(Busy);
   private readonly toast = inject(UiToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -181,11 +185,14 @@ export class ProgressPageComponent implements OnInit {
   }
 
   async load(): Promise<void> {
-    this.loading.set(this.rows().length === 0);
+    // Rows already on screen stay while they are read again.
+    const keep = this.rows().length > 0;
+    this.loading.set(!keep);
     this.loadFailed.set(null);
     this.manager.reopenFrame(this.id);
     try {
-      const res = await this.manager.getSpecSummary(this.id);
+      const reading = this.manager.getSpecSummary(this.id);
+      const res = await (keep ? this.busy.reread(reading) : reading);
       this.rows.set(res.rows);
       this.buyerCount.set(res.buyerCount);
     } catch (err) {

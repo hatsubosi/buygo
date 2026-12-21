@@ -31,7 +31,7 @@
   } @else if (cards().length === 0) {
     <ui-empty [message]="query().trim() ? '沒有符合的人' : emptyText()" />
   } @else {
-    <div class="list">
+    <div class="list" uiReread>
       @if (archivedText()) {
         <p class="note">{{ archivedText() }}</p>
       }

@@ -11,6 +11,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
@@ -49,6 +50,7 @@ export const PAGE_SIZE = 50;
 })
 export class PaymentsPageComponent implements OnInit {
   private readonly manager = inject(ManagerService);
+  private readonly pageBusy = inject(Busy);
   private readonly dialog = inject(UiDialog);
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
@@ -125,11 +127,13 @@ export class PaymentsPageComponent implements OnInit {
   async load(): Promise<void> {
     clearTimeout(this.timer);
     const generation = ++this.generation;
-    this.loading.set(this.orders().length === 0 && !this.loadFailed());
+    // Cards already on screen stay while they are read again (another filter, a search).
+    const keep = this.orders().length > 0;
+    this.loading.set(!keep && !this.loadFailed());
     this.loadFailed.set(null);
     this.manager.reopenFrame(this.id);
     try {
-      const res = await this.read(0);
+      const res = await (keep ? this.pageBusy.reread(this.read(0)) : this.read(0));
       if (generation !== this.generation) return;
       // The page opens on 待確認; with nothing waiting it shows everybody instead.
       const nothingWaits = (res.filterCounts[OrderFilter.PAYMENT_PENDING] ?? 0) === 0;

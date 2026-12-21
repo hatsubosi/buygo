@@ -1,5 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NavigationEnd, NavigationStart, Router, type Event } from '@angular/router';
+import { Subject } from 'rxjs';
 import { UiRow } from './row';
 
 @Component({
@@ -40,5 +42,44 @@ describe('UiRow', () => {
     const plain = el.querySelector('#plain') as HTMLElement;
     expect(plain.classList.contains('arrow')).toBe(true);
     expect(plain.querySelector('.end')?.childElementCount).toBe(0);
+  });
+
+  describe('pressed', () => {
+    let events: Subject<Event>;
+
+    function press() {
+      events = new Subject<Event>();
+      TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { events } }] });
+      const fixture = TestBed.createComponent(Host);
+      fixture.detectChanges();
+      const row = (fixture.nativeElement as HTMLElement).querySelector('#open') as HTMLElement;
+      // jsdom cannot follow a link; the press is what is under test.
+      row.addEventListener('click', (event) => event.preventDefault());
+      row.click();
+      fixture.detectChanges();
+      return { fixture, row };
+    }
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('tints the pressed row at once and keeps it tinted until the page is in', () => {
+      const { fixture, row } = press();
+      expect(row.classList).toContain('pressed');
+      events.next(new NavigationStart(1, '/g/1'));
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+      expect(row.classList).toContain('pressed');
+      events.next(new NavigationEnd(1, '/g/1', '/g/1'));
+      fixture.detectChanges();
+      expect(row.classList).not.toContain('pressed');
+    });
+
+    it('drops the tint when the press started no navigation (opened in a new tab)', () => {
+      const { fixture, row } = press();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+      expect(row.classList).not.toContain('pressed');
+    });
   });
 });

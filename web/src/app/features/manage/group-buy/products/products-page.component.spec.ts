@@ -16,6 +16,7 @@ import {
   type Product,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
@@ -123,7 +124,7 @@ async function setup(o: Options = {}) {
   const button = (text: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
   const data = () => must(opened.at(-1)).options.data;
-  return { el, groupBuys, manager, uploads, dialog, toast, opened, data, settle, button };
+  return { fixture, el, groupBuys, manager, uploads, dialog, toast, opened, data, settle, button };
 }
 
 describe('ProductsPageComponent', () => {
@@ -144,6 +145,28 @@ describe('ProductsPageComponent', () => {
     expect(t.el.querySelector('a[href="/me/tokens"]')).not.toBeNull();
     const docs = must(t.el.querySelector<HTMLAnchorElement>('a[href="/docs/api/README.md"]'));
     expect(docs.textContent?.trim()).toBe('看 API 文件');
+  });
+
+  it('keeps the products on screen while the list is read again after the editor closes, as a read-again', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const t = await setup({ result: 'saved' });
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: unknown) => void;
+    t.groupBuys.getGroupBuy.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    must(t.button('新增商品')).click();
+    t.fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(t.el.querySelector('ui-skeleton')).toBeNull();
+    expect(t.el.querySelector('[data-testid="spec-row"]')).not.toBeNull();
+    expect(
+      t.el.querySelector('[data-testid="products-table"]')?.closest('.ui-reread'),
+    ).not.toBeNull();
+    expect(t.el.querySelector('[data-testid="products-list"]')?.classList).toContain('ui-reread');
+    answer({ groupBuy: groupBuy(), products: PRODUCTS });
+    await t.settle();
+    reread.mockRestore();
   });
 
   it('a click anywhere on a line opens the editor, once', async () => {

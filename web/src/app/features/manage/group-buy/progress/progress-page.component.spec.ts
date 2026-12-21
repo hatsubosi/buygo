@@ -10,6 +10,7 @@ import {
   SpecSummaryRowSchema,
   StatusQuantitySchema,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { groupRows, ProgressPageComponent } from './progress-page.component';
 
@@ -80,6 +81,28 @@ describe('ProgressPageComponent', () => {
     expect(tfoot).toEqual(['34', '0', '6', '7', '0', '12', '8', '1']);
     // The failed tag uses the danger tone (frontend.md 狀態的顏色).
     expect(el.querySelector('tr:has(button) ui-tag.tone-danger')?.textContent?.trim()).toBe('1');
+  });
+
+  it('keeps the rows on screen while they are read again, as a read-again and not a first load', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { el, fixture, manager } = await setup();
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: { rows: typeof ROWS; buyerCount: number }) => void;
+    manager.getSpecSummary.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const again = fixture.componentInstance.load();
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('[data-testid="progress-table"]')).not.toBeNull();
+    expect(
+      el.querySelector('[data-testid="progress-table"]')?.closest('.ui-reread'),
+    ).not.toBeNull();
+    expect(el.querySelector('[data-testid="progress-cards"] .ui-reread')).not.toBeNull();
+    answer({ rows: ROWS, buyerCount: 23 });
+    await again;
+    reread.mockRestore();
   });
 
   it('opens the single-spec panel beside the table', async () => {

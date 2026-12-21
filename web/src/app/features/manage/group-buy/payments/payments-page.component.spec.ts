@@ -19,6 +19,7 @@ import {
   OrderFilter,
   OrderSchema,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { PAGE_SIZE, PaymentsPageComponent } from './payments-page.component';
 import { PAYMENT_SEARCH_DELAY_MS } from './payments-view';
@@ -191,6 +192,30 @@ describe('PaymentsPageComponent', () => {
     expect(text(mia.querySelector('[data-payment] p'))).toBe('2026/11/14 20:14 回報');
     expect(named(mia, '確認 Mia 的 NT$860')).toBeTruthy();
     expect(named(mia, '退回 Mia 的 NT$860')).toBeTruthy();
+  });
+
+  it('keeps the cards on screen while another filter is read, as a read-again and not a first load', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { el, fixture, manager, settle } = await setup();
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: ReturnType<typeof res>) => void;
+    manager.listGroupBuyOrders.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選付款"] button',
+    )[0].click();
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('[data-testid="payment-cards"]')?.closest('.ui-reread')).not.toBeNull();
+    // The filters are not part of what fades.
+    expect(
+      el.querySelector('[role="group"][aria-label="篩選付款"]')?.closest('.ui-reread'),
+    ).toBeNull();
+    answer(res());
+    await settle();
+    reread.mockRestore();
   });
 
   it('switches the filter and reads again', async () => {

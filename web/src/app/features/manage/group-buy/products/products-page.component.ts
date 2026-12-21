@@ -18,12 +18,14 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { Busy } from '../../../../core/layout/busy';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiFold } from '../../../../shared/ui/fold/fold';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
+import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
@@ -75,6 +77,7 @@ export function pricingNote(gb: GroupBuy | null): string {
     UiNotFound,
     UiPage,
     UiPageHeader,
+    UiReread,
     UiSheet,
     UiSkeleton,
   ],
@@ -88,6 +91,7 @@ export class ProductsPageComponent implements OnInit {
   private readonly uploads = inject(ImageUploadService);
   private readonly dialog = inject(UiDialog);
   private readonly toast = inject(UiToastService);
+  private readonly busy = inject(Busy);
 
   private readonly id = this.route.snapshot.paramMap.get('id') ?? '';
 
@@ -182,7 +186,7 @@ export class ProductsPageComponent implements OnInit {
   /** Reads the list again after a change; a failure keeps the old list on screen. */
   private async reload(): Promise<void> {
     try {
-      await this.read();
+      await this.busy.reread(this.read());
     } catch {
       // The table stays as it was; the next action reports a real problem.
     }

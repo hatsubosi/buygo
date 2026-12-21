@@ -40,7 +40,7 @@
     }
 
     <ui-columns sticky class="desk">
-      <ui-sheet>
+      <ui-sheet uiReread>
         <table class="ui-table" data-testid="progress-table">
           <thead>
             <tr>
@@ -124,7 +124,7 @@
     </ui-columns>
 
     <div class="phone" data-testid="progress-cards">
-      <ui-sheet>
+      <ui-sheet uiReread>
         <ui-station-names class="names" [names]="stationNames" />
         @for (g of phoneGroups(); track g.productId) {
           <section>

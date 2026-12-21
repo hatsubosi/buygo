@@ -18,6 +18,7 @@ import {
   type Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
+import { Busy } from '../../../../core/layout/busy';
 import { Camera } from '../../../../core/scan/camera';
 import { QrReader } from '../../../../core/scan/qr-reader';
 import { FavoritesService } from '../../../../core/user/favorites.service';
@@ -169,7 +170,7 @@ async function setup(
     scanButtons(el)[0].click();
     return shown(() => el.querySelector<HTMLElement>('[data-testid="scanned"]'));
   };
-  return { el, events, favorites, frame, camera, settle, shown, scan };
+  return { fixture, el, events, favorites, frame, camera, settle, shown, scan };
 }
 
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -263,6 +264,27 @@ describe('RegistrationsPageComponent', () => {
       '入場 11',
       '午餐便當 7',
     ]);
+  });
+
+  it('keeps the rows on screen while another chip is read, as a read-again and not a first load', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { el, events, fixture } = await setup();
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: ReturnType<typeof res>) => void;
+    events.listRegistrations.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    chip(el, '午餐便當').click();
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('[data-registration="r1"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="registrations-table"]')?.classList).toContain(
+      'ui-reread',
+    );
+    answer(res([reg('r1', '阿華', 1)]));
+    await fixture.whenStable();
+    reread.mockRestore();
   });
 
   it('filters by item and heads with that item only', async () => {

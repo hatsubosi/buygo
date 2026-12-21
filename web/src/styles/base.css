@@ -81,6 +81,15 @@ input[type='radio'] {
   background: var(--scrim);
 }
 
+/* What a page keeps on screen while it reads it again (shared/ui/reread). */
+.ui-reread {
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.ui-stale {
+  opacity: 0.45;
+}
+
 /* Element defaults for headings and form controls. They lose to every utility
    class and to the rules in shared/ui and component styles. */
 h1,

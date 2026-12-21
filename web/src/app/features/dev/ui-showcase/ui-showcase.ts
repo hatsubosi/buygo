@@ -2,6 +2,7 @@ import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Busy } from '../../../core/layout/busy';
 import { Theme, type ThemeChoice } from '../../../core/layout/theme';
 import { UiAlert } from '../../../shared/ui/alert/alert';
 import { UiBottomBar } from '../../../shared/ui/bottom-bar/bottom-bar';
@@ -25,6 +26,7 @@ import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiImagePick } from '../../../shared/ui/image-pick/image-pick';
 import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiPageHeader } from '../../../shared/ui/page/page';
+import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiRow } from '../../../shared/ui/row/row';
 import { UiSegmented, type UiSegment } from '../../../shared/ui/segmented/segmented';
 import { UiRoute, type UiRouteStop } from '../../../shared/ui/route/route';
@@ -77,6 +79,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiSettings,
     UiFilters,
     UiCollapse,
+    UiReread,
     UiFold,
     UiIcon,
     UiImagePick,
@@ -110,6 +113,7 @@ export class UiShowcase {
   private readonly dialog = inject(UiDialog);
   protected readonly toasts = inject(UiToastService);
   private readonly theme = inject(Theme);
+  private readonly busy = inject(Busy);
 
   protected readonly looks: UiSegment<ThemeChoice>[] = [
     { value: 'system', label: '跟隨系統' },
@@ -182,6 +186,10 @@ export class UiShowcase {
   protected readonly settingsAsked = signal('');
   protected readonly stampRound = signal(0);
   protected readonly collapseOpen = signal(true);
+
+  protected rereadDemo(): void {
+    void this.busy.reread(new Promise((resolve) => setTimeout(resolve, 2000)));
+  }
   protected readonly shareHows: UiSegment<string>[] = [
     { value: 'none', label: '不分攤' },
     { value: 'amount', label: '按商品金額比例' },

@@ -17,6 +17,7 @@ import {
   type Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
+import { Busy } from '../../../../core/layout/busy';
 import { PAYMENT_SEARCH_DELAY_MS } from '../../group-buy/payments/payments-view';
 import { EventFrameState } from '../event-frame.state';
 import { EventPaymentsPageComponent } from './event-payments-page.component';
@@ -79,7 +80,7 @@ async function setup(status = LifecycleStatus.OPEN, counts = {}) {
     fixture.detectChanges();
   };
   await settle();
-  return { el, events, frame, settle };
+  return { el, events, fixture, frame, settle };
 }
 
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -120,6 +121,26 @@ describe('EventPaymentsPageComponent', () => {
     await new Promise((r) => setTimeout(r, PAYMENT_SEARCH_DELAY_MS + 20));
     await settle();
     expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', { query: 'kai', offset: 0 });
+  });
+
+  it('keeps the cards on screen while another chip is read, as a read-again and not a first load', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { el, events, fixture, settle } = await setup();
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: ReturnType<typeof res>) => void;
+    events.listRegistrations.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    Array.from(
+      el.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="篩選付款"] button'),
+    )[0].click();
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('[data-testid="payment-cards"]')?.closest('.ui-reread')).not.toBeNull();
+    answer(res());
+    await settle();
+    reread.mockRestore();
   });
 
   it('asks for the flag of the chosen chip', async () => {

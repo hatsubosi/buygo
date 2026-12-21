@@ -16,6 +16,7 @@ import {
   UserRole,
 } from '../../../core/api/gen/buygo/v1/user_pb';
 import { linkedProviderLabels } from '../../../core/auth/login-providers';
+import { Busy } from '../../../core/layout/busy';
 import { AdminUsersService } from '../../../core/user/admin-users.service';
 import { AdminHeaderComponent } from '../admin-header.component';
 import { UiButton } from '../../../shared/ui/button/button';
@@ -24,6 +25,7 @@ import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiInput } from '../../../shared/ui/field/field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
@@ -94,6 +96,7 @@ export function changeErrorText(err: unknown): string {
     UiFilters,
     UiIcon,
     UiInput,
+    UiReread,
     UiSkeleton,
     UiEmpty,
     UiLoadError,
@@ -106,6 +109,7 @@ export class AdminUsersComponent implements OnInit {
   private readonly users = inject(AdminUsersService);
   private readonly dialogs = inject(UiDialog);
   private readonly auth = inject(AuthService);
+  private readonly busy = inject(Busy);
 
   protected readonly roleOptions = ROLE_OPTIONS;
   protected readonly filterOptions: UiFilterOption<UserFilter>[] = [
@@ -148,18 +152,21 @@ export class AdminUsersComponent implements OnInit {
 
   protected async load(): Promise<void> {
     const generation = ++this.generation;
+    // Anything but the skeleton is on screen and stays while it is read again.
+    const keep = !this.loading();
     this.refreshing.set(true);
     // Reloading keeps the old rows on screen (frontend.md「載入中」).
     this.loadFailed.set(null);
     this.moreError.set('');
     try {
-      const page = await this.users.list({
+      const reading = this.users.list({
         query: this.query(),
         role: this.roleFilter(),
         suspendedOnly: this.suspendedOnly(),
         limit: PAGE_SIZE,
         offset: 0,
       });
+      const page = await (keep ? this.busy.reread(reading) : reading);
       if (generation !== this.generation) return;
       this.rows.set(page.users);
       this.total.set(page.total);

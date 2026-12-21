@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiDue } from '../../../shared/ui/due/due';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
+import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSheet } from '../../../shared/ui/sheet/sheet';
@@ -47,6 +48,7 @@ export interface PaymentDecision {
     RouterLink,
     UiButton,
     UiDue,
+    UiReread,
     UiEmpty,
     UiFilters,
     UiIcon,

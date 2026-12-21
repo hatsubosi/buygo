@@ -9,8 +9,10 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Busy } from '../../../core/layout/busy';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
 import { UiTag, type UiTagTone } from '../../../shared/ui/tag/tag';
@@ -56,7 +58,7 @@ export type AllItemsLoader = (
 @Component({
   selector: 'app-all-items-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiIcon, UiSkeleton, UiEmpty, UiLoadError, UiTag],
+  imports: [RouterLink, UiButton, UiIcon, UiReread, UiSkeleton, UiEmpty, UiLoadError, UiTag],
   template: `
     <div class="ui-tools">
       <label class="ui-search">
@@ -86,7 +88,7 @@ export type AllItemsLoader = (
           <ui-empty [message]="'還沒有' + noun()" />
         }
       } @else {
-        <div class="list">
+        <div class="list" uiReread>
           <!-- For the eye, from 768px; a row reads its own line (名稱, 狀態, 創建者…) to a screen reader. -->
           <div class="head" aria-hidden="true" data-testid="item-head">
             <span>名稱</span>
@@ -158,6 +160,7 @@ export class AllItemsListComponent implements OnInit {
   protected readonly filtered = computed(() => this.appliedQuery() !== '');
   protected readonly hasMore = computed(() => this.rows().length < this.total());
 
+  private readonly busy = inject(Busy);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   /** Drops the answer of a list request that a newer one has replaced. */
   private generation = 0;
@@ -174,11 +177,14 @@ export class AllItemsListComponent implements OnInit {
   protected async reload(): Promise<void> {
     const generation = ++this.generation;
     const query = this.rawText().trim();
+    // Anything but the skeleton is on screen and stays while it is read again.
+    const keep = !this.loading();
     this.refreshing.set(true);
     this.loadFailed.set(null);
     this.moreError.set('');
     try {
-      const page = await this.load()(query, PAGE_SIZE, 0);
+      const reading = this.load()(query, PAGE_SIZE, 0);
+      const page = await (keep ? this.busy.reread(reading) : reading);
       if (generation !== this.generation) return;
       this.appliedQuery.set(query);
       this.rows.set(page.rows);

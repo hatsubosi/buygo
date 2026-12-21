@@ -26,6 +26,7 @@ import {
   PickupSchema,
   PickupType,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { OrdersPageComponent, PAGE_SIZE, SEARCH_DELAY_MS } from './orders-page.component';
 
@@ -185,6 +186,28 @@ describe('OrdersPageComponent', () => {
     expect(manager.listGroupBuyOrders).toHaveBeenLastCalledWith(
       expect.objectContaining({ filter: OrderFilter.NOT_FULLY_PAID, query: '小明' }),
     );
+  });
+
+  it('keeps the rows on screen while another filter is read, as a read-again and not a first load', async () => {
+    // On the class, so the first read is watched too.
+    const reread = vi.spyOn(Busy.prototype, 'reread');
+    const { el, fixture, manager } = await setup();
+    // The first read had nothing on screen: it is not a read-again.
+    expect(reread).not.toHaveBeenCalled();
+    let answer!: (value: ReturnType<typeof res>) => void;
+    manager.listGroupBuyOrders.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    el.querySelectorAll<HTMLButtonElement>(
+      '[role="group"][aria-label="篩選訂單"] button',
+    )[2].click();
+    fixture.detectChanges();
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('ui-skeleton')).toBeNull();
+    expect(el.querySelector('tr[data-order="o1"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="orders-table"]')?.closest('.ui-reread')).not.toBeNull();
+    expect(el.querySelector('[data-testid="orders-list"]')?.classList).toContain('ui-reread');
+    answer(res());
+    await fixture.whenStable();
+    reread.mockRestore();
   });
 
   it('reads the next page from where the list ends', async () => {
