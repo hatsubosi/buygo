@@ -64,6 +64,28 @@ describe('registrationCards', () => {
     }
   });
 
+  it('tags an unpaid registration 待確認 while its report waits', () => {
+    const plain = reg(LifecycleStatus.OPEN);
+    expect(registrationCards([plain], [], NOW)[0].payTag).toEqual({
+      label: '尚未付款',
+      tone: 'neutral',
+    });
+    const reported = create(RegistrationSchema, {
+      id: 'r2',
+      eventId: 'e1',
+      summary: {
+        status: PaymentStatus.UNPAID,
+        payable: 400n,
+        difference: 400n,
+        pendingAmount: 400n,
+      },
+    });
+    expect(registrationCards([reported], [], NOW)[0].payTag).toEqual({
+      label: '待確認',
+      tone: 'selected',
+    });
+  });
+
   it('carries the cover of the event, and none when it has none', () => {
     const withCover = create(RegistrationSchema, {
       eventId: 'e9',

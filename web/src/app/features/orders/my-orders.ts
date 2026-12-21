@@ -8,7 +8,7 @@ import {
 import { TodoKind, type Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { PICKUP_LABELS } from '../groupbuy/checkout';
-import { ITEM_STATUS, PAYMENT_STATUS, itemCount, type Tag } from '../groupbuy/my-order';
+import { ITEM_STATUS, itemCount, memberPaymentTag, type Tag } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { statusTagAt } from '../home/home';
 
@@ -152,7 +152,7 @@ export function orderCards(
       title: order.groupBuyTitle,
       groupBuyTag: groupBuyTag(order, now),
       meta: orderMeta(order),
-      payTag: PAYMENT_STATUS[order.summary?.status ?? PaymentStatus.UNSPECIFIED] ?? null,
+      payTag: memberPaymentTag(order.summary),
       amount: amountText(order),
       paid: paidText(order),
       actions,

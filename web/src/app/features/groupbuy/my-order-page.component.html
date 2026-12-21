@@ -200,7 +200,7 @@
           @if (canPay()) {
             <div class="sheet-foot">
               <a uiButton="secondary" class="wide" [routerLink]="['/g', id(), 'order', 'pay']">
-                {{ waiting() ? '再回報一筆' : '新增一筆付款紀錄' }}
+                {{ waiting() ? '再回報一筆' : '回報付款' }}
               </a>
             </div>
           }

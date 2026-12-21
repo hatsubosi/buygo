@@ -126,11 +126,14 @@ for (const [width, height] of [
 
     // My order.
     await expect(member).toHaveURL(new RegExp(`/g/${id}/order$`));
-    await expect(member.getByRole('link', { name: '回報付款' })).toBeVisible();
+    // 回報付款 is in the message bar and under the payment records; both open the same page.
+    const report = member.getByRole('link', { name: '回報付款' });
+    await expect(report).toHaveCount(2);
+    await expect(report.first()).toBeVisible();
     expect(await seriousViolations(member)).toEqual([]);
 
     // Report a transfer; the amount starts at what is due.
-    await member.getByRole('link', { name: '回報付款' }).click();
+    await report.first().click();
     await expect(member).toHaveURL(new RegExp(`/g/${id}/order/pay$`));
     await expect(member.getByText('轉帳帳號：0123-456-789')).toBeVisible();
     await expect(member.getByLabel('金額（NT$）')).toHaveValue('640');

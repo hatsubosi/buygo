@@ -80,9 +80,21 @@ export function headerTags(gb: GroupBuy, order: Order): Tag[] {
   const tags: Tag[] = [];
   const g = GROUP_BUY_STATUS[gb.effectiveStatus];
   if (g) tags.push(g);
-  const p = PAYMENT_STATUS[order.summary?.status ?? PaymentStatus.UNSPECIFIED];
+  const p = memberPaymentTag(order.summary);
   if (p) tags.push(p);
   return tags;
+}
+
+/**
+ * The payment tag a member sees on their own order or registration: the
+ * server's payment status, except that 尚未付款 with a report still waiting
+ * reads 待確認 (the waiting record's status), so a member who has just
+ * reported is not told they have not paid. Organizers keep the plain status.
+ */
+export function memberPaymentTag(summary: PaymentSummary | undefined): Tag | null {
+  if (summary?.status === PaymentStatus.UNPAID && paymentProgress(summary).reported)
+    return RECORD_STATUS[PaymentRecordStatus.PENDING];
+  return PAYMENT_STATUS[summary?.status ?? PaymentStatus.UNSPECIFIED] ?? null;
 }
 
 export interface ItemRow {

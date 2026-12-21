@@ -260,7 +260,7 @@ describe('MyOrderPageComponent', () => {
     expect(t.button('選取貨方式')).toBeUndefined();
     expect(t.el.querySelector('[data-testid="difference"]')?.textContent).toContain('NT$600');
     expect(t.el.querySelectorAll('[data-testid="payment"]')).toHaveLength(3);
-    expect(t.el.textContent).toContain('新增一筆付款紀錄');
+    expect(t.el.querySelector('.sheet-foot a')?.textContent?.trim()).toBe('回報付款');
     expect(t.el.querySelector('[data-testid="locked"]')?.textContent).toContain('已封存，');
   });
 

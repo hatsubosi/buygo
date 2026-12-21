@@ -453,6 +453,16 @@ describe('event page', () => {
       note: '還要付 NT$280，已回報 NT$100，等主辦人確認',
       waiting: false,
     });
+    // Unpaid with a report that waits: the tag says 待確認, not 尚未付款.
+    const waits = (pendingAmount: bigint) =>
+      registeredCard(
+        create(RegistrationSchema, {
+          summary: { status: PaymentStatus.UNPAID, payable: 380n, difference: 380n, pendingAmount },
+        }),
+      ).status;
+    expect(waits(380n)).toEqual({ label: '待確認', tone: 'selected' });
+    expect(waits(100n)).toEqual({ label: '待確認', tone: 'selected' });
+    expect(waits(0n)).toEqual({ label: '尚未付款', tone: 'neutral' });
     const back = create(RegistrationSchema, {
       summary: { payable: 380n, difference: 380n },
       payments: [{ amount: 380n, status: PaymentRecordStatus.REJECTED, rejectReason: '沒收到' }],

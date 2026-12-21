@@ -3,7 +3,7 @@ import type { Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { TodoKind, type Todo } from '../../core/api/gen/buygo/v1/user_pb';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { statusTagAt } from '../event/event-page';
-import { PAYMENT_STATUS } from '../groupbuy/my-order';
+import { memberPaymentTag } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { amountText, paidText, type OrderCard } from './my-orders';
 
@@ -45,7 +45,7 @@ export function registrationCards(
       title: r.eventTitle,
       groupBuyTag: statusTagAt(r.eventStatus, r.eventRegistrationDeadline, now),
       meta: registrationMeta(r),
-      payTag: PAYMENT_STATUS[r.summary?.status ?? PaymentStatus.UNSPECIFIED] ?? null,
+      payTag: memberPaymentTag(r.summary),
       amount: amountText(r),
       paid: paidText(r),
       actions: mine.map((t) => registrationAction(t, r)).filter(Boolean),

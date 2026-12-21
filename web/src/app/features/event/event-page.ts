@@ -4,7 +4,6 @@ import {
   ContactPlatform,
   LifecycleStatus,
   PaymentRecordStatus,
-  PaymentStatus,
   type Contact,
 } from '../../core/api/gen/buygo/v1/common_pb';
 import type {
@@ -19,7 +18,7 @@ import { EMPTY_CONTACT, type ContactDraft } from '../../core/groupbuy/order-draf
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { formatDeadline, formatTime, isSameDay, zoneSuffix } from '../../shared/utils/local-time';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
-import { PAYMENT_STATUS, type Tag } from '../groupbuy/my-order';
+import { memberPaymentTag, type Tag } from '../groupbuy/my-order';
 import { paymentProgress } from '../groupbuy/payment-progress';
 import { timeLeft } from '../groupbuy/shop';
 
@@ -360,10 +359,7 @@ export interface RegisteredCard {
 /** The card at the top of a member's registration: amounts as the server sent them. */
 export function registeredCard(r: Registration): RegisteredCard {
   const s = r.summary;
-  const status = PAYMENT_STATUS[s?.status ?? PaymentStatus.UNSPECIFIED] ?? {
-    label: '',
-    tone: 'neutral',
-  };
+  const status = memberPaymentTag(s) ?? { label: '', tone: 'neutral' };
   const p = paymentProgress(s, r.payments);
   const note = p.waiting
     ? p.reported

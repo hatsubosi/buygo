@@ -179,6 +179,24 @@ describe('orderCards', () => {
     expect(cards[0].title).toBe('2026 秋季大阪藥妝代購');
   });
 
+  it('tags an unpaid order 待確認 while its report waits', () => {
+    expect(must(cards[1].payTag)).toEqual({ label: '尚未付款', tone: 'neutral' });
+    const reported = create(OrderSchema, {
+      id: 'o5',
+      groupBuyId: 'g2',
+      summary: {
+        status: PaymentStatus.UNPAID,
+        payable: 1300n,
+        difference: 1300n,
+        pendingAmount: 1300n,
+      },
+    });
+    expect(must(orderCards([reported], [], NOW)[0].payTag)).toEqual({
+      label: '待確認',
+      tone: 'selected',
+    });
+  });
+
   it('carries the cover of the group buy, and none when it has none', () => {
     const withCover = create(OrderSchema, {
       groupBuyId: 'g9',

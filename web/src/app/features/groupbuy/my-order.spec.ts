@@ -315,6 +315,27 @@ describe('my order', () => {
     ]);
   });
 
+  it('tags a report that waits 待確認 while nothing is confirmed (decision 111)', () => {
+    const unpaid = { status: PaymentStatus.UNPAID, payable: 924n, difference: 924n };
+    const payTag = (o: ReturnType<typeof order>) => headerTags(gb, o)[1];
+    expect(payTag(order({ summary: { ...unpaid, pendingAmount: 924n } }))).toEqual({
+      label: '待確認',
+      tone: 'selected',
+    });
+    // A report of part of it waits just the same; the line below says what is left.
+    expect(payTag(order({ summary: { ...unpaid, pendingAmount: 500n } })).label).toBe('待確認');
+    expect(payTag(order({ summary: unpaid }))).toEqual({ label: '尚未付款', tone: 'neutral' });
+    // Once something is confirmed the server's status stays.
+    const partial = {
+      status: PaymentStatus.PARTIAL,
+      payable: 924n,
+      confirmedAmount: 500n,
+      difference: 424n,
+      pendingAmount: 424n,
+    };
+    expect(payTag(order({ summary: partial })).label).toBe('部分付款');
+  });
+
   it('tags the group buy and payment status, and says why nothing can change', () => {
     expect(headerTags(gb, order({ summary: { status: PaymentStatus.PARTIAL } }))).toEqual([
       { label: '已截止', tone: 'closed' },
