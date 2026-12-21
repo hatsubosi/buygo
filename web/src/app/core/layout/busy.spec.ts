@@ -38,7 +38,7 @@ describe('Busy', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('runs no line for the first navigation, however long it takes', () => {
+  it('leaves the first navigation to the boot screen: no line however long it takes', () => {
     start(1);
     expect(busy.navigating()).toBe(true);
     pass(5000);

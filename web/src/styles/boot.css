@@ -1,0 +1,123 @@
+/* The screen before the app is ready (index.html「#boot」; frontend.md「載入中」):
+   the mark where the shell puts it and the grey blocks of a list, drawn by the
+   page itself, so there is something from the first paint. No script: the
+   colours follow tokens.css, and the root component takes it away. */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.boot-top {
+  border-bottom: 1.5px solid var(--edge);
+  background: var(--surface);
+}
+
+.boot-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 24px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.boot-brand svg {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  fill: var(--accent);
+  stroke: var(--on-accent);
+}
+
+.boot-brand path:last-child {
+  fill: var(--on-accent);
+}
+
+.boot-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 24px var(--page-gutter);
+}
+
+.boot-row {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.boot-row span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.boot-row i {
+  display: block;
+  width: 70%;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  animation: boot-pulse 1.6s ease-in-out infinite;
+}
+
+.boot-row > i {
+  flex: none;
+  width: 84px;
+  height: 84px;
+}
+
+.boot-row span i:nth-child(2) {
+  width: 45%;
+  height: 12px;
+}
+
+.boot-row span i:nth-child(3) {
+  width: 30%;
+  height: 20px;
+}
+
+@keyframes boot-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Phones: no top bar; the mark sits in the row the shell gives top-level pages. */
+@media (max-width: 767px) {
+  .boot-top {
+    border: 0;
+    background: none;
+  }
+
+  .boot-brand {
+    height: auto;
+    padding: 12px var(--page-gutter) 0;
+  }
+
+  .boot-page {
+    padding-top: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-row i {
+    animation: none;
+  }
+}

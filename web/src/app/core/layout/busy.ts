@@ -59,8 +59,8 @@ export class Busy {
   readonly stale = late(() => this.rereads() > 0, BUSY_DELAY_MS);
   /**
    * The line at the top is on: `stale`, or a navigation that has taken more
-   * than 300 ms. Not the first navigation: nothing is on screen yet to wait
-   * over.
+   * than 300 ms. Not the first navigation: the boot screen of index.html is
+   * what waits then.
    */
   readonly line = late(
     () => this.rereads() > 0 || (this._arrived() && this._navigating()),

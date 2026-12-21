@@ -17,6 +17,30 @@
     />
   </head>
   <body>
+    <!-- On screen until the app is ready, then the app takes it away (styles/boot.css). -->
+    <div id="boot" class="boot" role="status" aria-label="載入中">
+      <div class="boot-top">
+        <span class="boot-brand">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect width="48" height="48" rx="11" />
+            <path d="M15 9.5V40" stroke-width="4" stroke-linecap="round" />
+            <path d="M15 11h19l-5 6.5 5 6.5H15z" stroke-width="2.4" stroke-linejoin="round" />
+          </svg>
+          BuyGo
+        </span>
+      </div>
+      <div class="boot-page" aria-hidden="true">
+        <div class="boot-row">
+          <i></i><span><i></i><i></i><i></i></span>
+        </div>
+        <div class="boot-row">
+          <i></i><span><i></i><i></i><i></i></span>
+        </div>
+        <div class="boot-row">
+          <i></i><span><i></i><i></i><i></i></span>
+        </div>
+      </div>
+    </div>
     <app-root></app-root>
   </body>
 </html>
