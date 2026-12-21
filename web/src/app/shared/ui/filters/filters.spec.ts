@@ -93,4 +93,31 @@ describe('UiFilters', () => {
     fixture.detectChanges();
     expect(host.pressed.mock.calls).toEqual([['all'], ['ready']]);
   });
+
+  it('brings the chosen one into view on entry and when it changes', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.value.set('store');
+    const rect = (left: number, right: number) => ({ left, right }) as DOMRect;
+    // A row 200 wide whose third button sits at 260–340: 140 further than the row shows.
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.tagName === 'UI-FILTERS') return rect(0, 200);
+        if (this.getAttribute('aria-pressed') === 'true') {
+          return this.textContent?.includes('待填超商資料') ? rect(260, 340) : rect(-90, -30);
+        }
+        return rect(0, 0);
+      });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('ui-filters') as HTMLElement;
+    expect(row.scrollLeft).toBe(140);
+
+    // Another one, off the left edge: the row moves back by how far it is out.
+    fixture.componentInstance.value.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(row.scrollLeft).toBe(50);
+    spy.mockRestore();
+  });
 });

@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  model,
+  output,
+} from '@angular/core';
 
 export interface UiFilterOption<T> {
   value: T;
@@ -11,7 +22,8 @@ export interface UiFilterOption<T> {
  * The filters over a list: round buttons in one row, each with how many rows
  * it would show. One is always chosen (「全部」 comes first); the chosen one is
  * lit, and one that would show nothing is dimmed but can still be pressed.
- * On phones the row scrolls sideways and runs to the edges of the screen.
+ * On phones the row scrolls sideways and runs to the edges of the screen; the
+ * chosen one is brought into view on entry and whenever it changes.
  * `value` changes only when another one is chosen; `pressed` also tells of a
  * press on the chosen one, for a list that reads its rows again on it.
  * `<ui-filters label="篩選訂單" [options]="filters()" [(value)]="filter" />`
@@ -98,6 +110,30 @@ export class UiFilters<T> {
   readonly options = input.required<readonly UiFilterOption<T>[]>();
   readonly value = model.required<T>();
   readonly pressed = output<T>();
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    effect(() => {
+      this.value();
+      this.options();
+      afterNextRender(() => this.revealChosen(), { injector: this.injector });
+    });
+  }
+
+  /** Scrolls the row sideways (never the page) so the chosen filter is in view. */
+  private revealChosen(): void {
+    const row = this.host.nativeElement;
+    const chosen = row.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (!chosen) return;
+    const box = row.getBoundingClientRect();
+    const button = chosen.getBoundingClientRect();
+    const gutter = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+    if (button.left < box.left + gutter) row.scrollLeft -= box.left + gutter - button.left;
+    else if (button.right > box.right - gutter)
+      row.scrollLeft += button.right - (box.right - gutter);
+  }
 
   protected press(value: T): void {
     this.value.set(value);
