@@ -11,11 +11,15 @@ import {
 import {
   allocationNote,
   buildSelection,
+  canEnd,
+  canStart,
   carrySelection,
   changedSpecs,
   defaultFromTo,
   fromOptions,
   linesToSend,
+  moveStops,
+  nextAfter,
   peopleIn,
   overviewCards,
   prefill,
@@ -109,6 +113,35 @@ describe('progress store', () => {
     }
     // 發送完成 and 失敗 are never sources.
     expect(fromOptions([row('x', { [S.DELIVERED]: 3, [S.FAILED]: 2 })])).toEqual([]);
+  });
+
+  it('lays out the route a move is picked on, and what each stop can be', () => {
+    const at = (q: Partial<Record<S, number>>) => (status: S) => q[status] ?? 0;
+    const stops = moveStops(at({ [S.ORDERED]: 5, [S.ARRIVED_DOMESTIC]: 3, [S.DELIVERED]: 2 }));
+    expect(stops.map((s) => `${s.label} ${s.count}`)).toEqual([
+      '未下單 0',
+      '下單完成 5',
+      '海外抵達 0',
+      '海外發送 0',
+      '國內抵達 3',
+      '發送完成 2',
+    ]);
+    // A start holds goods; 發送完成 never is one.
+    expect(stops.filter(canStart).map((s) => s.label)).toEqual(['下單完成', '國內抵達']);
+    // An end is later than the start and never 發送完成 (IT-13).
+    expect(stops.filter((s) => canEnd(s, S.ORDERED)).map((s) => s.label)).toEqual([
+      '海外抵達',
+      '海外發送',
+      '國內抵達',
+    ]);
+    expect(stops.filter((s) => canEnd(s, S.ARRIVED_DOMESTIC))).toEqual([]);
+    expect(stops.filter((s) => canEnd(s, S.UNSPECIFIED))).toEqual([]);
+  });
+
+  it('goes to the next status unless told otherwise, and nowhere from 國內抵達', () => {
+    expect(nextAfter(S.UNORDERED)).toBe(S.ORDERED);
+    expect(nextAfter(S.SHIPPED_OVERSEAS)).toBe(S.ARRIVED_DOMESTIC);
+    expect(nextAfter(S.ARRIVED_DOMESTIC)).toBe(S.UNSPECIFIED);
   });
 
   it('picks default from and to', () => {

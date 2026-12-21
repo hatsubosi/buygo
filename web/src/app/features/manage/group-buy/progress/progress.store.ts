@@ -126,6 +126,41 @@ export function toOptions(from: S): StatusOption[] {
   return [...later, { status: S.FAILED, label: STATUS_LABELS[S.FAILED] }];
 }
 
+/** One stop of the route a move is picked on: a status and the goods in it. */
+export interface MoveStop {
+  status: S;
+  label: string;
+  count: number;
+}
+
+/** The route a move is picked on: every status goods can leave, then 發送完成. */
+export function moveStops(quantityAt: (status: S) => number): MoveStop[] {
+  return [...SOURCES, S.DELIVERED].map((status) => ({
+    status,
+    label: STATUS_LABELS[status],
+    count: quantityAt(status),
+  }));
+}
+
+/** Goods can leave this stop: it holds some, and it is not 發送完成. */
+export function canStart(stop: MoveStop): boolean {
+  return stop.count > 0 && stop.status !== S.DELIVERED;
+}
+
+/** A later stop goods can be moved to from `from` (發送完成 never is, IT-13). */
+export function canEnd(stop: MoveStop, from: S): boolean {
+  return from !== S.UNSPECIFIED && stop.status > from && stop.status < S.DELIVERED;
+}
+
+/**
+ * The status a move from `from` goes to unless another is chosen: the next
+ * one. 國內抵達 has none (its goods are handed over in 訂單, or failed).
+ */
+export function nextAfter(from: S): S {
+  const next = toOptions(from)[0].status;
+  return next === S.FAILED ? S.UNSPECIFIED : next;
+}
+
 /**
  * The latest status with goods, 國內抵達 aside, and the one after it; null
  * when nothing can be moved. Goods only in 國內抵達 count as nothing to move

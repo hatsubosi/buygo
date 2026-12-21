@@ -89,7 +89,8 @@ function managerStub(rows = ROWS) {
   };
 }
 
-async function setup(manager = managerStub()) {
+/** The page with 海外發送 pressed as the start (its goods then go to 國內抵達); `null` presses nothing. */
+async function setup(manager = managerStub(), from: S | null = S.SHIPPED_OVERSEAS) {
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: ManagerService, useValue: manager }],
   });
@@ -99,11 +100,24 @@ async function setup(manager = managerStub()) {
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, manager, navigate };
+  const el = fixture.nativeElement as HTMLElement;
+  if (from !== null) {
+    stop(el, from).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  return { fixture, el, manager, navigate };
 }
 
-const select = (el: HTMLElement, id: string) =>
-  must(el.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`));
+/** A stop of the route. */
+const stop = (el: HTMLElement, status: S) =>
+  must(el.querySelector<HTMLButtonElement>(`app-move-pick .rail [data-status="${status}"]`));
+/** The 改成 buttons. */
+const targets = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLButtonElement>('app-move-pick .seg button'));
+const say = (el: HTMLElement) =>
+  el.querySelector('[data-testid="move-say"]')?.textContent?.replace(/\s+/g, ' ').trim();
 const item = (el: HTMLElement, spec: string) =>
   must(el.querySelector<HTMLElement>(`[data-spec="${spec}"]`));
 const qty = (el: HTMLElement, spec: string) =>
@@ -113,10 +127,8 @@ const button = (root: ParentNode, text: string) =>
 const confirmButton = (el: HTMLElement) =>
   must(el.querySelector<HTMLButtonElement>('[data-testid="batch-confirm"]'));
 
-function change(el: HTMLElement, sel: string, value: S) {
-  const s = select(el, sel);
-  s.value = String(value);
-  s.dispatchEvent(new Event('change'));
+function changeTo(el: HTMLElement, to: S) {
+  must(el.querySelector<HTMLButtonElement>(`app-move-pick .seg [data-to="${to}"]`)).click();
 }
 
 function typeQty(el: HTMLElement, spec: string, value: string) {
@@ -131,15 +143,44 @@ afterEach(() => {
 });
 
 describe('ProgressBatchComponent', () => {
-  it('starts on the latest status with every spec ticked and full', async () => {
-    const { el, manager } = await setup();
-    expect(select(el, 'batch-from').value).toBe(String(S.SHIPPED_OVERSEAS));
-    expect(select(el, 'batch-to').value).toBe(String(S.ARRIVED_DOMESTIC));
-    // 國內抵達 has goods (灰 S) but is not the default source.
-    expect(Array.from(select(el, 'batch-to').options).map((o) => o.text.trim())).toEqual([
-      '國內抵達',
-      '失敗',
+  it('chooses nothing on entry: the route shows what is where and asks for a start', async () => {
+    const { el, manager } = await setup(managerStub(), null);
+    expect(say(el)).toBe('先點有貨的那個狀態');
+    expect(
+      Array.from(el.querySelectorAll<HTMLButtonElement>('app-move-pick .rail button')).map(
+        (b) => `${b.getAttribute('aria-label')}${b.disabled ? '（不能按）' : ''}`,
+      ),
+    ).toEqual([
+      '未下單，0 件（不能按）',
+      '改成起點：下單完成，2 件',
+      '海外抵達，0 件（不能按）',
+      '改成起點：海外發送，19 件',
+      '改成起點：國內抵達，3 件',
+      '發送完成，0 件（不能按）',
     ]);
+    expect(targets(el)).toEqual([]);
+    expect(el.querySelector('[data-testid="batch-table"]')?.textContent).toContain(
+      '選了起點之後，這裡列出停在那個狀態的規格。',
+    );
+    expect(el.querySelectorAll('[data-spec]').length).toBe(0);
+    expect(confirmButton(el).disabled).toBe(true);
+    expect(confirmButton(el).textContent?.trim()).toBe('先選起點與終點');
+    expect(manager.previewAdvance).not.toHaveBeenCalled();
+  });
+
+  it('ticks every spec of the pressed start in full, going to the next status', async () => {
+    const { el, manager } = await setup();
+    expect(stop(el, S.SHIPPED_OVERSEAS).getAttribute('aria-label')).toBe('起點：海外發送，19 件');
+    expect(stop(el, S.ARRIVED_DOMESTIC).getAttribute('aria-label')).toBe('終點：國內抵達，3 件');
+    expect(say(el)).toBe('把 海外發送 的 19 件，改成 國內抵達');
+    expect(
+      targets(el).map(
+        (b) => `${b.textContent?.trim()}${b.getAttribute('aria-pressed') === 'true' ? '＊' : ''}`,
+      ),
+    ).toEqual(['國內抵達＊', '失敗']);
+    const table = must(el.querySelector('[data-testid="batch-table"]'));
+    expect(table.querySelector('h3')?.textContent).toBe('停在海外發送的規格');
+    expect(table.textContent).toContain('已全選，到貨不齊的再改數量');
     expect(
       Array.from(el.querySelectorAll('[data-spec]')).map((t) => t.getAttribute('data-spec')),
     ).toEqual(['cookie', 'm', 'l']);
@@ -276,7 +317,7 @@ describe('ProgressBatchComponent', () => {
 
   it('選失敗時呼叫 FailSpecItems', async () => {
     const { el, fixture, manager, navigate } = await setup();
-    change(el, 'batch-to', S.FAILED);
+    changeTo(el, S.FAILED);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -306,33 +347,100 @@ describe('ProgressBatchComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
-  it('from 國內抵達 offers only 失敗, and a new source refills the rows', async () => {
-    const { el, fixture } = await setup();
-    change(el, 'batch-from', S.ARRIVED_DOMESTIC);
+  it('from 國內抵達 offers only 失敗 and chooses nothing; a new start refills the rows', async () => {
+    const { el, fixture, manager } = await setup();
+    manager.previewAdvance.mockClear();
+    stop(el, S.ARRIVED_DOMESTIC).click();
     fixture.detectChanges();
-    expect(Array.from(select(el, 'batch-to').options).map((o) => o.text.trim())).toEqual(['失敗']);
+    expect(
+      targets(el).map((b) => `${b.textContent?.trim()} ${b.getAttribute('aria-pressed')}`),
+    ).toEqual(['失敗 false']);
+    expect(say(el)).toBe('國內抵達的貨要到「訂單」裡交給人，這裡只能改成失敗');
     expect(
       Array.from(el.querySelectorAll('[data-spec]')).map((t) => t.getAttribute('data-spec')),
     ).toEqual(['s']);
     expect(qty(el, 's').value).toBe('3');
+    // No move is chosen yet: nothing to preview or send, even with a number changed.
+    typeQty(el, 's', '1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(item(el, 's').querySelector('app-allocation-list')).toBeNull();
+    expect(confirmButton(el).disabled).toBe(true);
+    expect(confirmButton(el).textContent?.trim()).toBe('先選起點與終點');
+    confirmButton(el).click();
+    expect(manager.previewAdvance).not.toHaveBeenCalled();
+    changeTo(el, S.FAILED);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(manager.previewAdvance).toHaveBeenLastCalledWith({
+      groupBuyId: '',
+      fromStatus: S.ARRIVED_DOMESTIC,
+      toStatus: S.FAILED,
+      lines: [{ specId: 's', quantity: 1 }],
+    });
+    expect(confirmButton(el).textContent?.trim()).toBe('確認：1 件標記為失敗');
   });
 
-  it('turns both menus off when goods are only in 國內抵達', async () => {
+  it('jumps a stop when a later one is chosen in 改成 or pressed on the route', async () => {
+    const { el, fixture, manager } = await setup(managerStub(), S.ORDERED);
+    expect(say(el)).toBe('把 下單完成 的 2 件，改成 海外抵達');
+    expect(targets(el).map((b) => b.textContent?.trim())).toEqual([
+      '海外抵達',
+      '海外發送',
+      '國內抵達',
+      '失敗',
+    ]);
+    changeTo(el, S.ARRIVED_DOMESTIC);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(manager.previewAdvance).toHaveBeenLastCalledWith({
+      groupBuyId: '',
+      fromStatus: S.ORDERED,
+      toStatus: S.ARRIVED_DOMESTIC,
+      lines: [{ specId: 'm', quantity: 2 }],
+    });
+    // 海外抵達 holds nothing, so pressing it on the route makes it the end.
+    stop(el, S.ARRIVED_OVERSEAS).click();
+    fixture.detectChanges();
+    expect(say(el)).toBe('把 下單完成 的 2 件，改成 海外抵達');
+    confirmButton(el).click();
+    await fixture.whenStable();
+    expect(manager.advanceStatus).toHaveBeenCalledWith({
+      groupBuyId: '',
+      fromStatus: S.ORDERED,
+      toStatus: S.ARRIVED_OVERSEAS,
+      lines: [{ specId: 'm', quantity: 2 }],
+    });
+  });
+
+  it('turns the route off when goods are only in 國內抵達', async () => {
     const { el, manager } = await setup(
       managerStub([row('x', '黑', { [S.ARRIVED_DOMESTIC]: 4, [S.DELIVERED]: 1 })]),
+      null,
     );
-    expect(select(el, 'batch-from').disabled).toBe(true);
-    expect(select(el, 'batch-to').disabled).toBe(true);
-    expect(el.textContent).toContain('目前沒有可以推進的商品');
+    expect(
+      Array.from(el.querySelectorAll<HTMLButtonElement>('app-move-pick button')).every(
+        (b) => b.disabled,
+      ),
+    ).toBe(true);
+    expect(say(el)).toBe('目前沒有可以推進的商品');
     expect(el.querySelector('[data-testid="batch-table"]')).toBeNull();
+    expect(el.querySelector('[data-testid="batch-confirm"]')).toBeNull();
     expect(manager.previewAdvance).not.toHaveBeenCalled();
   });
 
-  it('turns both menus off when nothing can move', async () => {
-    const { el } = await setup(managerStub([row('x', '黑', { [S.DELIVERED]: 4, [S.FAILED]: 1 })]));
-    expect(select(el, 'batch-from').disabled).toBe(true);
-    expect(select(el, 'batch-to').disabled).toBe(true);
-    expect(el.textContent).toContain('目前沒有可以推進的商品');
+  it('turns the route off when nothing can move', async () => {
+    const { el } = await setup(
+      managerStub([row('x', '黑', { [S.DELIVERED]: 4, [S.FAILED]: 1 })]),
+      null,
+    );
+    expect(
+      Array.from(el.querySelectorAll<HTMLButtonElement>('app-move-pick button')).every(
+        (b) => b.disabled,
+      ),
+    ).toBe(true);
+    expect(say(el)).toBe('目前沒有可以推進的商品');
   });
 
   it('keeps the other rows’ cuts when one spec ran short', async () => {
@@ -373,7 +481,7 @@ describe('ProgressBatchComponent', () => {
       ]),
     );
     const { el, fixture, navigate } = await setup(manager);
-    change(el, 'batch-to', S.FAILED);
+    changeTo(el, S.FAILED);
     fixture.detectChanges();
     confirmButton(el).click();
     fixture.detectChanges();
@@ -390,13 +498,13 @@ describe('ProgressBatchComponent', () => {
     manager.groupBuy = signal(
       create(GroupBuySchema, { id: 'g1', effectiveStatus: LifecycleStatus.ARCHIVED }),
     ) as never;
-    const { el } = await setup(manager);
-    expect(select(el, 'batch-from').disabled).toBe(true);
-    expect(select(el, 'batch-to').disabled).toBe(true);
-    const boxes = Array.from(el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
-    expect(boxes.length).toBe(4);
-    expect(boxes.every((b) => b.disabled)).toBe(true);
-    expect(qty(el, 'm').disabled).toBe(true);
+    const { el } = await setup(manager, null);
+    expect(el.textContent).toContain('團購已封存，不能再推進。');
+    // The route still says what is where, but no start can be pressed, so no spec is listed.
+    const stops = Array.from(el.querySelectorAll<HTMLButtonElement>('app-move-pick .rail button'));
+    expect(stops.length).toBe(6);
+    expect(stops.every((b) => b.disabled)).toBe(true);
+    expect(el.querySelectorAll('input').length).toBe(0);
     expect(el.querySelector('[data-testid="batch-confirm"]')).toBeNull();
     expect(manager.previewAdvance).not.toHaveBeenCalled();
   });

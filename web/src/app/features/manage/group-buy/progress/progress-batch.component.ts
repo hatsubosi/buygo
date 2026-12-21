@@ -25,7 +25,7 @@ import { UiFact, UiFacts } from '../../../../shared/ui/facts/facts';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
-import { UiField, UiInput } from '../../../../shared/ui/field/field';
+import { UiInput } from '../../../../shared/ui/field/field';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
@@ -33,6 +33,7 @@ import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { parseWholeNumber } from '../../../../shared/utils/whole-number';
 import { groupBuyIdOf } from './group-buy-id';
+import { MovePickComponent } from './move-pick';
 import {
   AllocationListComponent,
   confirmLabel,
@@ -47,21 +48,24 @@ import {
   defaultFromTo,
   fromOptions,
   linesToSend,
+  moveStops,
+  nextAfter,
   peopleIn,
+  quantityIn,
   rowName,
   rowsIn,
   type Selection,
   STATUS_LABELS,
   summarise,
-  toOptions,
 } from './progress.store';
 import { PREVIEW_DELAY_MS } from './spec-panel.component';
 
 /**
  * /manage/g/:id/progress/batch (phones get the same page
- * as cards): pick 從 and 改成, every spec in 從 is ticked with all of its
- * goods, change what did not all arrive, confirm. Previews the ticked batch
- * on entry and 300ms after each change.
+ * as cards): press the start on the route, every spec there is ticked with
+ * all of its goods and 改成 is on the next status; change what did not all
+ * arrive, confirm. Nothing is chosen on entry. Previews the ticked batch when
+ * the start or 改成 changes and 300ms after each other change.
  */
 @Component({
   selector: 'app-progress-batch',
@@ -71,10 +75,10 @@ import { PREVIEW_DELAY_MS } from './spec-panel.component';
     UiBottomBar,
     UiButton,
     UiChoice,
+    MovePickComponent,
     UiColumns,
     UiFact,
     UiFacts,
-    UiField,
     UiInput,
     UiLoadError,
     UiNotFound,
@@ -116,12 +120,17 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly error = signal('');
   protected readonly submitting = signal(false);
 
-  protected readonly froms = computed(() => fromOptions(this.summary()));
-  protected readonly tos = computed(() =>
-    this.from() === S.UNSPECIFIED ? [] : toOptions(this.from()),
-  );
-  /** Nothing to move, goods only in 國內抵達 included: both menus are off. */
+  /** The route: the goods of every spec at each stop. */
+  protected readonly stops = computed(() => {
+    const rows = this.summary();
+    return moveStops((status) => rows.reduce((sum, r) => sum + quantityIn(r, status), 0));
+  });
+  /** Nothing to move, goods only in 國內抵達 included: the route is off. */
   protected readonly nothing = computed(() => defaultFromTo(this.summary()) === null);
+  /** A start is picked: its specs are listed. */
+  protected readonly started = computed(() => this.from() !== S.UNSPECIFIED);
+  /** The start and what the goods become are both picked: there is a move to preview and send. */
+  protected readonly chosen = computed(() => this.started() && this.to() !== S.UNSPECIFIED);
   protected readonly fromLabel = computed(() => STATUS_LABELS[this.from()]);
   protected readonly failing = computed(() => this.to() === S.FAILED);
   protected readonly rows = computed(() => rowsIn(this.summary(), this.from()));
@@ -135,7 +144,9 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly someChecked = computed(
     () => !this.allChecked() && this.rows().some((r) => this.selection().get(r.specId)?.checked),
   );
-  protected readonly confirmText = computed(() => confirmLabel(this.to(), this.totals().moved));
+  protected readonly confirmText = computed(() =>
+    this.chosen() ? confirmLabel(this.to(), this.totals().moved) : '先選起點與終點',
+  );
   protected readonly archived = computed(
     () => this.manager.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
@@ -173,13 +184,12 @@ export class ProgressBatchComponent implements OnInit {
     try {
       const res = await this.manager.getSpecSummary(this.id);
       this.summary.set(res.rows);
-      const pick = defaultFromTo(res.rows);
-      // Keep the chosen statuses across a re-read while they still apply.
-      const keep = this.froms().some((o) => o.status === this.from());
+      // Keep the chosen statuses across a re-read while they still apply; else start over.
+      const keep = fromOptions(res.rows).some((o) => o.status === this.from());
       const old = keep ? this.selection() : new Map();
       if (!keep) {
-        this.from.set(pick?.from ?? S.UNSPECIFIED);
-        this.to.set(pick?.to ?? S.UNSPECIFIED);
+        this.from.set(S.UNSPECIFIED);
+        this.to.set(S.UNSPECIFIED);
       }
       this.selection.set(carrySelection(buildSelection(res.rows, this.from()), old, short));
       this.blank.set(new Set());
@@ -218,18 +228,18 @@ export class ProgressBatchComponent implements OnInit {
     return this.stale().has(specId) ? '重新計算中' : '';
   }
 
-  protected pickFrom(event: Event): void {
-    const from = Number((event.target as HTMLSelectElement).value) as S;
+  /** A new start: all of its goods, moved to the next status (none after 國內抵達). */
+  protected pickFrom(from: S): void {
     this.from.set(from);
-    this.to.set(toOptions(from)[0].status);
+    this.to.set(nextAfter(from));
     this.selection.set(buildSelection(this.summary(), from));
     this.blank.set(new Set());
     this.error.set('');
     void this.preview();
   }
 
-  protected pickTo(event: Event): void {
-    this.to.set(Number((event.target as HTMLSelectElement).value) as S);
+  protected pickTo(to: S): void {
+    this.to.set(to);
     this.error.set('');
     this.stale.set(new Set(this.rows().map((r) => r.specId)));
     void this.preview();
@@ -286,7 +296,7 @@ export class ProgressBatchComponent implements OnInit {
     const generation = ++this.generation;
     const lines = this.lines();
     this.previewError.set('');
-    if (lines.length === 0 || this.archived()) {
+    if (lines.length === 0 || !this.chosen() || this.archived()) {
       this.settle([]);
       return;
     }
@@ -331,7 +341,7 @@ export class ProgressBatchComponent implements OnInit {
 
   protected async confirm(): Promise<void> {
     const lines = this.lines();
-    if (lines.length === 0 || this.submitting()) return;
+    if (lines.length === 0 || !this.chosen() || this.submitting()) return;
     const from = this.from();
     const to = this.to();
     const moved = this.totals().moved;

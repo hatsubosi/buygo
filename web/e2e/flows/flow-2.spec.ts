@@ -30,10 +30,18 @@ test('flow 2: a batch advance where one spec arrives short', async ({ page, base
   // 下單完成 → 海外抵達, 白巧克力 only 1 of 2.
   await page.getByTestId('batch-link').click();
   await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/progress/batch$`));
-  const from = page.getByTestId('batch-from');
-  const orderedValue = await from.locator('option', { hasText: '下單完成' }).getAttribute('value');
-  await from.selectOption(orderedValue ?? '');
-  await page.getByTestId('batch-to').selectOption({ label: '海外抵達' });
+  // Nothing is chosen on entry; pressing the start on the route chooses the next status for it.
+  await expect(page.getByTestId('batch-confirm')).toBeDisabled();
+  await page.getByRole('button', { name: '改成起點：下單完成，5 件' }).click();
+  await expect(
+    page.getByRole('button', { name: '起點：下單完成，5 件', exact: true }),
+  ).toBeVisible();
+  const targets = page.getByRole('group', { name: '改成哪個狀態' });
+  await expect(targets.getByRole('button', { name: '海外抵達' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByTestId('move-say')).toHaveText('把 下單完成 的 5 件，改成 海外抵達');
   const spec = page.locator('[data-spec]').filter({ hasText: '白巧克力' });
   await expect(spec.getByRole('spinbutton')).toHaveValue('2');
   await spec.getByRole('spinbutton').fill('1');

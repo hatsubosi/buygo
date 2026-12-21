@@ -20,133 +20,119 @@
       <div class="stack">
         <ui-sheet
           sub
-          padded
+          class="way"
           heading="起點與終點"
           note="數字是停在那個狀態的件數"
           role="group"
           aria-label="選擇狀態"
         >
-          <div class="pick">
-            <ui-field label="把這個狀態的貨">
-              <select
-                uiInput
-                [disabled]="nothing() || archived()"
-                (change)="pickFrom($event)"
-                data-testid="batch-from"
-              >
-                @for (o of froms(); track o.status) {
-                  <option [value]="o.status" [selected]="o.status === from()">
-                    {{ o.label }}（{{ o.count }} 件）
-                  </option>
-                }
-              </select>
-            </ui-field>
-            <ui-field label="改成">
-              <select
-                uiInput
-                [disabled]="nothing() || archived()"
-                (change)="pickTo($event)"
-                data-testid="batch-to"
-              >
-                @for (o of tos(); track o.status) {
-                  <option [value]="o.status" [selected]="o.status === to()">{{ o.label }}</option>
-                }
-              </select>
-            </ui-field>
-            <p class="pick__hint">
-              @if (nothing()) {
-                目前沒有可以推進的商品
-              } @else {
-                下方是有「{{ fromLabel() }}」數量的規格，已全選、數量預填全部；到貨不齊的再個別改。
-              }
-            </p>
-          </div>
+          <app-move-pick
+            [stops]="stops()"
+            [from]="from()"
+            [to]="to()"
+            [moved]="totals().moved"
+            [disabled]="nothing() || archived()"
+            [note]="nothing() ? '目前沒有可以推進的商品' : ''"
+            (fromPicked)="pickFrom($event)"
+            (toPicked)="pickTo($event)"
+          />
         </ui-sheet>
 
         @if (!nothing()) {
-          <ui-sheet sub heading="規格" class="list" data-testid="batch-table">
-            <div class="all">
-              <ui-choice>
-                <input
-                  type="checkbox"
-                  aria-label="全選"
-                  [disabled]="archived()"
-                  [checked]="allChecked()"
-                  [indeterminate]="someChecked()"
-                  (change)="toggleAll($event)"
-                />全選
-              </ui-choice>
-              <span class="muted">{{ failing() ? '標記失敗' : '這次推進' }}</span>
-            </div>
-            @for (r of rows(); track r.specId) {
-              <div
-                class="item"
-                [class.is-changed]="changed().has(r.specId) && state(r.specId).checked"
-                [attr.data-spec]="r.specId"
-              >
-                <div class="rowp">
-                  <ui-choice>
-                    <input
-                      type="checkbox"
-                      [attr.aria-label]="'選取 ' + label(r)"
-                      [disabled]="archived()"
-                      [checked]="state(r.specId).checked"
-                      (change)="toggle(r.specId, $event)"
-                    />
-                    <span class="name">
-                      <strong>{{ name(r).product }}</strong>
-                      @if (name(r).spec) {
-                        <span data-testid="spec-name">{{ name(r).spec }}</span>
-                      }
-                      <span class="muted">{{ fromLabel() }} {{ state(r.specId).max }}</span>
-                    </span>
-                  </ui-choice>
-                  <div class="amount">
-                    <input
-                      uiInput
-                      class="qty"
-                      type="number"
-                      inputmode="numeric"
-                      min="0"
-                      [max]="state(r.specId).max"
-                      [value]="blank().has(r.specId) ? '' : state(r.specId).quantity"
-                      [disabled]="!state(r.specId).checked || archived()"
-                      [attr.aria-label]="(failing() ? '標記失敗件數 ' : '推進件數 ') + label(r)"
-                      (focus)="editing = r.specId"
-                      (blur)="leaveQuantity()"
-                      (input)="setQuantity(r.specId, $event)"
-                    />
-                    <span class="remark">
-                      @if (!state(r.specId).checked) {
-                        不推進
-                      } @else if (state(r.specId).quantity === 0) {
-                        0 件，不送出
-                      } @else if (changed().has(r.specId)) {
-                        @if (failing()) {
-                          {{ state(r.specId).quantity }} 件標記失敗，從最晚下單的開始
-                        } @else {
-                          只到 {{ state(r.specId).quantity }} 件，依下單時間分配
-                        }
-                      } @else {
-                        全部
-                      }
-                    </span>
-                  </div>
-                </div>
-                @if (
-                  changed().has(r.specId) &&
-                  state(r.specId).checked &&
-                  (state(r.specId).quantity > 0 || blank().has(r.specId))
-                ) {
-                  <app-allocation-list
-                    class="alloc"
-                    [allocations]="allocationsOf(r.specId)"
-                    [failing]="failing()"
-                    [note]="allocationNote(r.specId)"
-                    emptyText="正在計算…"
-                  />
-                }
+          <ui-sheet
+            sub
+            class="list"
+            data-testid="batch-table"
+            [heading]="started() ? '停在' + fromLabel() + '的規格' : '規格'"
+            [note]="started() ? '已全選，到貨不齊的再改數量' : ''"
+          >
+            @if (!started()) {
+              <p class="none">選了起點之後，這裡列出停在那個狀態的規格。</p>
+            } @else {
+              <div class="all">
+                <ui-choice>
+                  <input
+                    type="checkbox"
+                    aria-label="全選"
+                    [disabled]="archived()"
+                    [checked]="allChecked()"
+                    [indeterminate]="someChecked()"
+                    (change)="toggleAll($event)"
+                  />全選
+                </ui-choice>
+                <span class="muted">{{ failing() ? '標記失敗' : '這次推進' }}</span>
               </div>
+              @for (r of rows(); track r.specId) {
+                <div
+                  class="item"
+                  [class.is-changed]="changed().has(r.specId) && state(r.specId).checked"
+                  [attr.data-spec]="r.specId"
+                >
+                  <div class="rowp">
+                    <ui-choice>
+                      <input
+                        type="checkbox"
+                        [attr.aria-label]="'選取 ' + label(r)"
+                        [disabled]="archived()"
+                        [checked]="state(r.specId).checked"
+                        (change)="toggle(r.specId, $event)"
+                      />
+                      <span class="name">
+                        <strong>{{ name(r).product }}</strong>
+                        @if (name(r).spec) {
+                          <span data-testid="spec-name">{{ name(r).spec }}</span>
+                        }
+                        <span class="muted">{{ fromLabel() }} {{ state(r.specId).max }}</span>
+                      </span>
+                    </ui-choice>
+                    <div class="amount">
+                      <input
+                        uiInput
+                        class="qty"
+                        type="number"
+                        inputmode="numeric"
+                        min="0"
+                        [max]="state(r.specId).max"
+                        [value]="blank().has(r.specId) ? '' : state(r.specId).quantity"
+                        [disabled]="!state(r.specId).checked || archived()"
+                        [attr.aria-label]="(failing() ? '標記失敗件數 ' : '推進件數 ') + label(r)"
+                        (focus)="editing = r.specId"
+                        (blur)="leaveQuantity()"
+                        (input)="setQuantity(r.specId, $event)"
+                      />
+                      <span class="remark">
+                        @if (!state(r.specId).checked) {
+                          不推進
+                        } @else if (state(r.specId).quantity === 0) {
+                          0 件，不送出
+                        } @else if (changed().has(r.specId)) {
+                          @if (failing()) {
+                            {{ state(r.specId).quantity }} 件標記失敗，從最晚下單的開始
+                          } @else {
+                            只到 {{ state(r.specId).quantity }} 件，依下單時間分配
+                          }
+                        } @else {
+                          全部
+                        }
+                      </span>
+                    </div>
+                  </div>
+                  @if (
+                    chosen() &&
+                    changed().has(r.specId) &&
+                    state(r.specId).checked &&
+                    (state(r.specId).quantity > 0 || blank().has(r.specId))
+                  ) {
+                    <app-allocation-list
+                      class="alloc"
+                      [allocations]="allocationsOf(r.specId)"
+                      [failing]="failing()"
+                      [note]="allocationNote(r.specId)"
+                      emptyText="正在計算…"
+                    />
+                  }
+                </div>
+              }
             }
           </ui-sheet>
         }
@@ -193,7 +179,7 @@
                 type="button"
                 class="go"
                 data-testid="batch-confirm"
-                [disabled]="totals().moved === 0"
+                [disabled]="!chosen() || totals().moved === 0"
                 [submitting]="submitting()"
                 (click)="confirm()"
               >
