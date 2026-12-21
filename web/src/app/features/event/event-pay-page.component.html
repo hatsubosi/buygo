@@ -14,7 +14,7 @@
   } @else if (store.loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (!ready()) {
-    <ui-skeleton [rows]="3" />
+    <ui-skeleton shape="sheet" [rows]="3" />
   } @else if (!reg()) {
     <ui-empty message="你還沒報名這個活動">
       <a uiButton="primary" [routerLink]="['/e', id()]">去報名</a>

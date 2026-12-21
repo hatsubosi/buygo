@@ -9,7 +9,7 @@
   }
 
   @if (loading()) {
-    <ui-skeleton [rows]="4" />
+    <ui-skeleton shape="form" [rows]="4" />
   } @else if (notFound()) {
     <ui-not-found message="找不到這個團購" />
   } @else if (loadFailed(); as failed) {

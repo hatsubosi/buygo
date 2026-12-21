@@ -9,7 +9,7 @@
   }
 
   @if (loading()) {
-    <ui-skeleton [rows]="6" />
+    <ui-skeleton shape="sheet" [rows]="6" />
   } @else if (notFound()) {
     <ui-not-found message="找不到這筆訂單" />
   } @else if (loadFailed(); as failed) {

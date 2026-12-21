@@ -18,7 +18,7 @@
   } @else if (shop.loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (!ready()) {
-    <ui-skeleton [rows]="4" />
+    <ui-skeleton shape="sheet" [rows]="4" />
   } @else if (!order()) {
     <ui-empty message="你在這一團還沒有訂單">
       <a uiButton="primary" [routerLink]="['/g', id()]">去選商品</a>

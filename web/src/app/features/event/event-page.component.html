@@ -33,7 +33,7 @@
   } @else if (store.loadFailed(); as failed) {
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else if (!ready()) {
-    <ui-skeleton [rows]="4" />
+    <ui-skeleton shape="sheet" [rows]="4" />
   } @else if (ev(); as e) {
     @if (time() || place()) {
       <dl class="when">
