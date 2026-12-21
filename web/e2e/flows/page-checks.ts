@@ -32,6 +32,20 @@ function coveredAtTheEnd(page: Page): Promise<number> {
 }
 
 /**
+ * Waits until what was moving has arrived: a dialog fading in or a part
+ * unfolding is half drawn until then, and a picture or a contrast check of it
+ * says nothing. Motion that never ends (the pulse of a placeholder) is not waited for.
+ */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const ending = document
+      .getAnimations()
+      .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime));
+    await Promise.allSettled(ending.map((a) => a.finished));
+  });
+}
+
+/**
  * Which heading names what is on screen: the page's `h1`, the `h2` of a page
  * under a frame that holds the `h1`, or the title of an open dialog (which
  * hides the page behind it, headings included, from assistive technology).
@@ -43,7 +57,8 @@ export type Heading = 'page' | 'under-a-frame' | 'dialog';
  * device, the page has its heading (so it is not a not-found card, an error
  * or a page still loading), nothing scrolls sideways, a bar fixed to the
  * bottom does not cover the end of the page, and axe finds nothing serious.
- * A full-page picture of each goes to the test's output folder.
+ * A full-page picture of each, taken once nothing is moving, goes to the
+ * test's output folder.
  */
 export function pageChecks(page: Page, testInfo: TestInfo, theme: 'light' | 'dark') {
   const headingOf = (which: Heading) =>
@@ -59,6 +74,7 @@ export function pageChecks(page: Page, testInfo: TestInfo, theme: 'light' | 'dar
     await expect(page.locator('ui-skeleton'), name).toHaveCount(0);
     await expect(page.locator('ui-not-found, ui-load-error'), name).toHaveCount(0);
     await expect(page.locator('html'), name).toHaveAttribute('data-theme', theme);
+    await settled(page);
     await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
     const sideways = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

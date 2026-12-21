@@ -152,3 +152,36 @@ test('flow 8: checking people in at the door', async ({ browser, baseURL }) => {
   await expect(page.getByTestId('registrations-search')).toBeFocused();
   await context.close();
 });
+
+// An iPhone's Safari has no BarcodeDetector: there the panel fetches its own
+// decoders, two chunks that only the built site can show to be whole.
+test('flow 8: scanning where the browser reads no QR itself', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  resetSeed();
+  const origin = new URL(baseURL ?? 'http://localhost:4200').origin;
+
+  const memberContext = await browser.newContext({ baseURL });
+  const member = await memberContext.newPage();
+  await devLogin(member, 'user2', 'user');
+  const event = await openEventId(member.request, origin);
+  const code = await myCheckinCode(member.request, origin, event);
+  await memberContext.close();
+
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  await context.addInitScript(fakeCamera);
+  await context.addInitScript(() => {
+    delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector;
+  });
+  const page = await context.newPage();
+  await devLogin(page, 'organizer1', 'organizer');
+  await page.goto(`/manage/e/${event}/registrations`);
+  expect(await page.evaluate(() => 'BarcodeDetector' in window)).toBe(false);
+  await page.getByTestId('scan-open').locator('visible=true').click();
+  await expect(page.getByTestId('scan-finder')).toHaveAttribute('data-camera', 'on', {
+    timeout: 15_000,
+  });
+  await show(page, `${origin}/checkin/${code}`);
+  await expect(page.getByTestId('scanned')).toContainText('user2', { timeout: 15_000 });
+  await expect(page.getByTestId('scan-tip')).toHaveText('掃到了：user2');
+  await context.close();
+});

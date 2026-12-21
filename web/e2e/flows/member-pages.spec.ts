@@ -77,6 +77,22 @@ for (const theme of ['light', 'dark'] as const) {
       await open(`/e/${event}`, 'event-registered', '週末桌遊聚會');
       await page.getByRole('button', { name: '報到 QR' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
+      // The code is really drawn: the drawing code comes as a chunk of its own,
+      // and only the built site shows whether that chunk still hands it over.
+      await expect
+        .poll(() =>
+          page
+            .getByTestId('checkin-qr')
+            .locator('canvas')
+            .evaluate((c: HTMLCanvasElement) => {
+              const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+              let dark = 0;
+              for (let i = 0; i < d.length; i += 4) if (d[i] < 80 && d[i + 3] > 0) dark++;
+              return dark;
+            }),
+        )
+        .toBeGreaterThan(1000);
+      await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
       await check('event-qr', undefined, 'dialog');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -26,13 +26,8 @@ export const QR_SIZE = 248;
 @Injectable({ providedIn: 'root' })
 export class QrDrawer {
   async draw(canvas: HTMLCanvasElement, text: string): Promise<void> {
-    const { toCanvas } = await import('qrcode');
-    await toCanvas(canvas, text, {
-      errorCorrectionLevel: 'M',
-      margin: 4,
-      width: QR_SIZE * 2,
-      color: { dark: '#000000ff', light: '#ffffffff' },
-    });
+    const { drawQr } = await import('./qr-draw');
+    await drawQr(canvas, text, QR_SIZE * 2);
     canvas.style.width = `${QR_SIZE}px`;
     canvas.style.height = `${QR_SIZE}px`;
   }
