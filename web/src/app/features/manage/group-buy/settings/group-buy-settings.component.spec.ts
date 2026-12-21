@@ -261,7 +261,7 @@ describe('GroupBuySettingsComponent', () => {
     ctx.click('儲存');
     await ctx.settle();
     expect(ctx.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
-    expect(ctx.el.textContent).toContain('請填標題');
+    expect(ctx.el.textContent).toContain('請填寫標題');
     expect(ctx.el.textContent).toContain('請填大於 0 的數字');
   });
 
@@ -820,7 +820,7 @@ describe('organizer contacts on the group buy settings page (GB-23)', () => {
     await t.settle();
     expect(t.groupBuys.updateGroupBuy).not.toHaveBeenCalled();
     const errors = Array.from(t.el.querySelectorAll('.ui-field__error')).map((e) => e.textContent);
-    expect(errors).toEqual(['請填稱呼', '請選擇平台', '請填帳號']);
+    expect(errors).toEqual(['請填寫稱呼', '請選擇平台', '請填寫帳號']);
   });
 
   it('allows five rows and no sixth', async () => {

@@ -124,9 +124,9 @@ describe('settings form', () => {
   it('checks the fields the way the server does', () => {
     const form = settingsForm();
     const c = form.controls;
-    expect(fieldError(c.title, '標題')).toBe('請填標題');
+    expect(fieldError(c.title, '標題')).toBe('請填寫標題');
     c.title.setValue('   ');
-    expect(fieldError(c.title, '標題')).toBe('請填標題');
+    expect(fieldError(c.title, '標題')).toBe('請填寫標題');
     c.title.setValue('x'.repeat(101));
     expect(fieldError(c.title, '標題')).toBe('標題最多 100 字');
 

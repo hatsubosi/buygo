@@ -73,9 +73,9 @@ describe('organizer contacts form', () => {
     const g = contactGroup('', ContactPlatform.UNSPECIFIED, '');
     expect(contactError(g.controls.label, '稱呼')).toBe('');
     g.markAllAsTouched();
-    expect(contactError(g.controls.label, '稱呼')).toBe('請填稱呼');
+    expect(contactError(g.controls.label, '稱呼')).toBe('請填寫稱呼');
     expect(contactError(g.controls.platform, '平台')).toBe('請選擇平台');
-    expect(contactError(g.controls.handle, '帳號')).toBe('請填帳號');
+    expect(contactError(g.controls.handle, '帳號')).toBe('請填寫帳號');
     g.controls.label.setValue('字'.repeat(51));
     expect(contactError(g.controls.label, '稱呼')).toBe('稱呼最多 50 字');
     g.controls.label.setValue('小安');

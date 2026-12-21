@@ -258,7 +258,7 @@ function num(v: number | null): number | undefined {
 export function productFieldError(c: AbstractControl, label: string): string {
   const e = c.errors;
   if (!e) return '';
-  if (e['required'] || e['blank']) return `請填${label}`;
+  if (e['required'] || e['blank']) return `請填寫${label}`;
   if (e['maxlength']) return `${label}最多 ${e['maxlength'].requiredLength} 字`;
   if (e['price']) return '請填數字，最多 2 位小數';
   if (e['rate']) return '請填大於 0 的數字，最多 6 位小數';

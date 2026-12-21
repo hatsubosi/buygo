@@ -124,11 +124,11 @@ export function costErrors(d: CostDraft): Partial<Record<CostField, string>> {
   const out: Partial<Record<CostField, string>> = {};
   if (!KINDS.includes(d.kind)) out.kind = '請選擇費用類別';
   const name = d.name.trim();
-  if (!name) out.name = '請填費用名稱';
+  if (!name) out.name = '請填寫費用名稱';
   else if ([...name].length > MAX_COST_NAME) out.name = `名稱最多 ${MAX_COST_NAME} 個字`;
   // A sign is read so that a negative amount is told to be above 0, not to have too many decimals.
   const amount = parseAmount(d.amount, { maxDecimals: AMOUNT_DECIMALS, allowNegative: true });
-  if (!d.amount.trim()) out.amount = '請填金額';
+  if (!d.amount.trim()) out.amount = '請填寫金額';
   else if (amount === null) {
     out.amount =
       parseAmount(d.amount, { maxDecimals: 99, allowNegative: true }) === null
@@ -170,7 +170,7 @@ export function costDraft(c: Cost): CostDraft {
 /** A quote rate (required) or an actual rate (optional): '' when fine. */
 export function rateError(value: string, required: boolean): string {
   const v = value.trim();
-  if (!v) return required ? '請填報價匯率' : '';
+  if (!v) return required ? '請填寫報價匯率' : '';
   return RATE_PATTERN.test(v) && Number(v) > 0 ? '' : '匯率最多六位小數，要大於 0';
 }
 

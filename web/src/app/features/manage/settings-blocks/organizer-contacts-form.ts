@@ -100,7 +100,7 @@ export function contactError(c: AbstractControl, label: string): string {
   if (!c.touched) return '';
   const e = c.errors;
   if (!e) return '';
-  if (e['required'] || e['blank']) return label === '平台' ? '請選擇平台' : `請填${label}`;
+  if (e['required'] || e['blank']) return label === '平台' ? '請選擇平台' : `請填寫${label}`;
   if (e['maxlength']) return `${label}最多 ${e['maxlength'].requiredLength} 字`;
   return `${label}不正確`;
 }

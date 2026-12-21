@@ -68,8 +68,8 @@ describe('costs view', () => {
     });
     expect(costErrors({ ...ok, kind: CostKind.UNSPECIFIED, name: '', amount: '' })).toEqual({
       kind: '請選擇費用類別',
-      name: '請填費用名稱',
-      amount: '請填金額',
+      name: '請填寫費用名稱',
+      amount: '請填寫金額',
     });
     expect(costErrors({ ...ok, amount: '1.234' }).amount).toBe('金額最多兩位小數');
     expect(costErrors({ ...ok, amount: '0' }).amount).toBe('金額要大於 0');
@@ -109,7 +109,7 @@ describe('costs view', () => {
   });
 
   it('checks rates: the quote rate is required, the actual one is not', () => {
-    expect(rateError('', true)).toBe('請填報價匯率');
+    expect(rateError('', true)).toBe('請填寫報價匯率');
     expect(rateError('', false)).toBe('');
     expect(rateError('0.205', true)).toBe('');
     expect(rateError('0', false)).toBe('匯率最多六位小數，要大於 0');

@@ -166,7 +166,7 @@ describe('productForm and toProductInput (A-1e)', () => {
     c.defaultSpec.controls.maxQuantity.setValue(2.5);
     expect(c.defaultSpec.controls.maxQuantity.valid).toBe(false);
     c.name.setValue('  ');
-    expect(productFieldError(c.name, '商品名稱')).toBe('請填商品名稱');
+    expect(productFieldError(c.name, '商品名稱')).toBe('請填寫商品名稱');
   });
 
   it('sends its own rounding only when one is chosen, and keeps an external image', () => {

@@ -153,7 +153,7 @@ describe('OrganizerContactsBlockComponent', () => {
     t.rows.markAllAsTouched();
     t.fixture.detectChanges();
     const errors = Array.from(t.el.querySelectorAll('.ui-field__error')).map((e) => e.textContent);
-    expect(errors).toEqual(['請填稱呼', '請選擇平台', '請填帳號']);
+    expect(errors).toEqual(['請填寫稱呼', '請選擇平台', '請填寫帳號']);
     for (const input of Array.from(t.rowEls()[0].querySelectorAll('input, select'))) {
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const id = input.getAttribute('aria-describedby') ?? '';

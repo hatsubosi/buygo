@@ -171,7 +171,7 @@ describe('ProductEditorComponent', () => {
     const t = await setup();
     await t.click('新增');
     expect(t.el.textContent).toContain('有欄位需要修改');
-    expect(t.el.textContent).toContain('請填商品名稱');
+    expect(t.el.textContent).toContain('請填寫商品名稱');
     expect(t.data.save).not.toHaveBeenCalled();
     expect(t.close).not.toHaveBeenCalled();
   });
