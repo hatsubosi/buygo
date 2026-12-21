@@ -41,6 +41,8 @@ const GB = create(GroupBuySchema, {
   effectiveStatus: LifecycleStatus.CLOSED,
   settings: create(GroupBuySettingsSchema, {
     noticeText: '請先閱讀',
+    // Members may pay either way; a transfer is what their own form starts on.
+    payment: { transferEnabled: true, cashEnabled: true },
     pickupOptions: [
       create(PickupOptionSchema, { type: PickupType.SELF, note: '面交' }),
       create(PickupOptionSchema, {
@@ -491,6 +493,10 @@ describe('AdjustOrderPageComponent', () => {
     const { el, manager, settle } = await setup();
     button(el, '記一筆收款').click();
     await settle();
+    // Cash, though the group buy takes transfers too.
+    const method = overlay().querySelector<HTMLSelectElement>('[data-testid="pay-method"]');
+    expect(text(method?.selectedOptions[0])).toBe('現金');
+    expect(text(overlay())).not.toContain('帳號後五碼');
     type(overlay(), '[data-testid="pay-amount"]', '100');
     const refund = overlay().querySelector<HTMLInputElement>('[data-testid="pay-refund"]');
     refund?.click();

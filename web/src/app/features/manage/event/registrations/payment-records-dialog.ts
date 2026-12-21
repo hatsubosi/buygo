@@ -9,7 +9,6 @@ import {
   signal,
   type WritableSignal,
 } from '@angular/core';
-import { PaymentMethod } from '../../../../core/api/gen/buygo/v1/common_pb';
 import type { Event, Registration } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
@@ -161,8 +160,6 @@ export class PaymentRecordsDialogComponent {
       groupBuy: this.data.event,
       order: this.registration(),
       now: this.data.now,
-      // Recorded by a manager, it is money taken in person: cash, whatever members pay by.
-      method: PaymentMethod.CASH,
       run: async (payment) => {
         const r = await this.data.add(payment);
         this.registration.set(r);

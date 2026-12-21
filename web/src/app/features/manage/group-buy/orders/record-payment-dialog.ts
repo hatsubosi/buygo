@@ -36,8 +36,6 @@ export interface RecordPaymentData {
   /** The order or the registration. */
   order: PaidRecord;
   now: () => Date;
-  /** The 方式 the form starts on; without it, the first one members may pay by. */
-  method?: PaymentMethod;
   /** Rejects with an Error whose message is the sentence to show. */
   run: (payment: RecordedPayment) => Promise<void>;
 }
@@ -119,11 +117,10 @@ export class RecordPaymentDialogComponent {
   protected readonly zoneHint = otherZoneHint;
 
   private readonly start = newPayment(this.data.groupBuy, this.data.order, this.data.now());
-  private readonly first = this.data.method ?? this.start.method;
   protected readonly form = new FormGroup({
-    method: new FormControl(METHODS.includes(this.first) ? this.first : PaymentMethod.CASH, {
-      nonNullable: true,
-    }),
+    // Recorded by a manager, it is nearly always money taken in person: the form
+    // starts on cash, whatever members pay by. The rest is as a member's own report.
+    method: new FormControl(PaymentMethod.CASH, { nonNullable: true }),
     accountLast5: new FormControl(this.start.accountLast5, { nonNullable: true }),
     amount: new FormControl(this.start.amount, { nonNullable: true }),
     paidAt: new FormControl(this.start.paidAt, { nonNullable: true }),

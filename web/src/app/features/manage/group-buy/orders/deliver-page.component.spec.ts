@@ -30,7 +30,12 @@ import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { DeliverPageComponent } from './deliver-page.component';
 
-const GB = create(GroupBuySchema, { id: 'g1', effectiveStatus: LifecycleStatus.CLOSED });
+const GB = create(GroupBuySchema, {
+  id: 'g1',
+  effectiveStatus: LifecycleStatus.CLOSED,
+  // Members may pay either way; a transfer is what their own form starts on.
+  settings: { payment: { transferEnabled: true, cashEnabled: true } },
+});
 
 const item = (id: string, name: string, quantity: number, status: S) =>
   create(OrderItemSchema, { id, quantity, status, productName: name, unitPrice: 320n });
@@ -538,6 +543,9 @@ describe('DeliverPageComponent', () => {
     await settle();
     const dialog = document.querySelector('.cdk-overlay-container') as HTMLElement;
     expect(text(dialog)).toContain('記一筆收款');
+    // Cash, though the group buy takes transfers too.
+    const method = dialog.querySelector<HTMLSelectElement>('[data-testid="pay-method"]');
+    expect(text(method?.selectedOptions[0])).toBe('現金');
     const amount = dialog.querySelector<HTMLInputElement>(
       '[data-testid="pay-amount"]',
     ) as HTMLInputElement;
@@ -549,7 +557,11 @@ describe('DeliverPageComponent', () => {
     record?.click();
     await settle();
     await settle();
-    expect(manager.addOrderPayment).toHaveBeenCalled();
+    expect(manager.addOrderPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payment: expect.objectContaining({ method: PaymentMethod.CASH, amount: 85n }),
+      }),
+    );
     expect(el.querySelector('[data-testid="deliver-due"]')).toBeNull();
   });
 

@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { LifecycleStatus, PaymentMethod } from '../../core/api/gen/buygo/v1/common_pb';
+import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../core/event/event.service';
 import { registrationErrorMessage } from '../../core/event/registration-error';
@@ -157,7 +157,6 @@ export class CheckinPageComponent implements OnInit {
       groupBuy: ev,
       order: r,
       now: () => new Date(),
-      method: PaymentMethod.CASH,
       run: async (payment) => {
         try {
           this.registration.set(await this.events.addRegistrationPayment(r.id, payment));
