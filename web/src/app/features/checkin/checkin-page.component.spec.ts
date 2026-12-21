@@ -78,7 +78,11 @@ async function setup(o: Options = {}) {
     event: create(EventSchema, {
       id: 'e1',
       effectiveStatus: o.status ?? LifecycleStatus.OPEN,
-      settings: { title: '12/20 桌遊聚會' },
+      settings: {
+        title: '12/20 桌遊聚會',
+        // Members may pay either way; a transfer is what their own form starts on.
+        payment: { transferEnabled: true, cashEnabled: true },
+      },
     }),
     items: [],
     discounts: [],
@@ -221,7 +225,12 @@ describe('CheckinPageComponent', () => {
     const { el, settle } = await setup();
     button(el, '記一筆現場收款').click();
     await settle();
-    expect(document.querySelector('.cdk-overlay-container')?.textContent).toContain('記一筆收款');
+    const overlay = document.querySelector('.cdk-overlay-container');
+    expect(overlay?.textContent).toContain('記一筆收款');
+    // Cash, though the event takes transfers too.
+    const method = overlay?.querySelector<HTMLSelectElement>('[data-testid="pay-method"]');
+    expect(method?.selectedOptions[0]?.textContent?.trim()).toBe('現金');
+    expect(overlay?.textContent).not.toContain('帳號後五碼');
   });
 
   it('keeps an archived event read-only', async () => {

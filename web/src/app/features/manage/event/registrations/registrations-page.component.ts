@@ -12,7 +12,11 @@ import {
 import { create } from '@bufbuild/protobuf';
 import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { ContactSchema, LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  ContactSchema,
+  LifecycleStatus,
+  PaymentMethod,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   RegistrationItemInputSchema,
   type EventItem,
@@ -252,6 +256,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
       groupBuy: ev,
       order: r,
       now: () => new Date(),
+      method: PaymentMethod.CASH,
       run: async (payment) => {
         try {
           this.put(await this.events.addRegistrationPayment(r.id, payment));

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ContactPlatform,
   LifecycleStatus,
+  PaymentMethod,
   PaymentStatus,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
@@ -116,7 +117,12 @@ async function setup(
   const frame = {
     reopen: vi.fn(),
     event: signal(
-      create(EventSchema, { id: 'e1', effectiveStatus: o.status ?? LifecycleStatus.OPEN }),
+      create(EventSchema, {
+        id: 'e1',
+        effectiveStatus: o.status ?? LifecycleStatus.OPEN,
+        // Members may pay either way; a transfer is what their own form starts on.
+        settings: { payment: { transferEnabled: true, cashEnabled: true } },
+      }),
     ),
     refresh: vi.fn().mockResolvedValue(undefined),
   };
@@ -175,6 +181,11 @@ const nameOf = (el: HTMLElement, id: string) =>
     `[data-registration="${id}"] [data-testid="registration-name"]`,
   ) as HTMLButtonElement;
 const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
+/** The 方式 the payment dialog is on. */
+const payMethod = () =>
+  text(
+    overlay().querySelector<HTMLSelectElement>('[data-testid="pay-method"]')?.selectedOptions[0],
+  );
 const chip = (el: HTMLElement, label: string) =>
   Array.from(el.querySelectorAll<HTMLButtonElement>('[aria-label="篩選報名"] button')).find((b) =>
     text(b).startsWith(label),
@@ -454,13 +465,14 @@ describe('RegistrationsPageComponent', () => {
     await settle();
     const amount = overlay().querySelector<HTMLInputElement>('[data-testid="pay-amount"]');
     expect(amount?.value).toBe('900');
+    expect(payMethod()).toBe('現金');
     Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))
       .find((b) => text(b) === '記下收款')
       ?.click();
     await settle();
     expect(events.addRegistrationPayment).toHaveBeenCalledWith(
       'r2',
-      expect.objectContaining({ amount: 900n }),
+      expect.objectContaining({ amount: 900n, method: PaymentMethod.CASH }),
     );
     expect(text(overlay())).toContain('付款紀錄：Kai');
   });
@@ -530,13 +542,15 @@ describe('RegistrationsPageComponent', () => {
       expect(overlay().querySelector<HTMLInputElement>('[data-testid="pay-amount"]')?.value).toBe(
         '900',
       );
+      // Money taken at the door is cash, though the event takes transfers too.
+      expect(payMethod()).toBe('現金');
       Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))
         .find((b) => text(b) === '記下收款')
         ?.click();
       await settle();
       expect(events.addRegistrationPayment).toHaveBeenCalledWith(
         'r1',
-        expect.objectContaining({ amount: 900n }),
+        expect.objectContaining({ amount: 900n, method: PaymentMethod.CASH }),
       );
       expect(frame.refresh).toHaveBeenCalled();
       // Nothing more is owed: the tag changes and the button is gone.
