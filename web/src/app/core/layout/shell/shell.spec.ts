@@ -113,6 +113,8 @@ describe('Shell', () => {
         { provide: AuthService, useValue: auth },
         provideRouter([
           { path: '', component: Blank },
+          { path: 'manage', component: Blank },
+          { path: 'checkin/:code', component: Blank },
           { path: 'sub', component: Blank, data: { bottomNav: false } },
         ]),
       ],
@@ -172,6 +174,30 @@ describe('Shell', () => {
     const home = el.querySelector('nav[aria-label="主選單"] .top-item');
     expect(home?.classList).toContain('active');
     expect(home?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('marks 我經營的 current on /manage and on the check-in page, and only it', async () => {
+    auth.user.set(user(UserRole.USER, '小明', true));
+    const router = TestBed.inject(Router);
+    const current = () =>
+      ['nav[aria-label="主選單"] .top-item', 'nav[aria-label="主要導覽"] a'].map((sel) =>
+        Array.from(el.querySelectorAll(sel))
+          .filter((a) => a.classList.contains('active') || a.getAttribute('aria-current'))
+          .map(
+            (a) =>
+              `${a.textContent?.trim()}:${a.classList.contains('active')}:${a.getAttribute('aria-current')}`,
+          ),
+      );
+    for (const url of ['/manage', '/checkin/abc?x=1']) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(current(), url).toEqual([['我經營的:true:page'], ['我經營的:true:page']]);
+    }
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(current()).toEqual([['首頁:true:page'], ['首頁:true:page']]);
   });
 
   it('opens the avatar menu with the name, 個人 and 登出', async () => {

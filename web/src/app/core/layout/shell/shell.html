@@ -13,9 +13,8 @@
           <a
             class="top-item"
             [routerLink]="item.link"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            [routerLinkActiveOptions]="{ exact: item.exact }"
+            [class.active]="isCurrent(item)"
+            [attr.aria-current]="isCurrent(item) ? 'page' : null"
             >{{ item.label }}</a
           >
         }
@@ -62,9 +61,8 @@
         <a
           class="bottom-item"
           [routerLink]="item.link"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: item.exact }"
+          [class.active]="isCurrent(item)"
+          [attr.aria-current]="isCurrent(item) ? 'page' : null"
           ><ui-icon [name]="item.icon" [size]="22" />{{ item.label }}</a
         >
       }

@@ -102,3 +102,10 @@
     grid-column: 1 / 2;
   }
 }
+
+/* Two date-time fields need about 170px each to show the whole value. */
+@media (max-width: 479px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

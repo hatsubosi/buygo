@@ -15,7 +15,6 @@ import {
   NavigationEnd,
   Router,
   RouterLink,
-  RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -24,7 +23,7 @@ import { UiButton } from '../../../shared/ui/button/button';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiLogo } from '../../../shared/ui/logo/logo';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
-import { avatarInitial, navItems } from './nav-items';
+import { avatarInitial, type NavItem, navItems } from './nav-items';
 
 /** Route data key: set `{ bottomNav: false }` on sub-pages that have a back link instead. */
 export const BOTTOM_NAV_DATA_KEY = 'bottomNav';
@@ -45,7 +44,6 @@ const MENU_POSITION: ConnectedPosition[] = [
   imports: [
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     CdkMenuTrigger,
     CdkMenu,
     CdkMenuItem,
@@ -93,6 +91,23 @@ export class Shell {
     const body = inject(DOCUMENT).body;
     effect(() => body.classList.toggle('has-bottom-nav', this.showBottomNav()));
     inject(DestroyRef).onDestroy(() => body.classList.remove('has-bottom-nav'));
+  }
+
+  /**
+   * Whether the item is the current one: its own link (exact for 首頁, else the link or
+   * anything under it, as routerLinkActive does), or a path it owns besides (the check-in
+   * page is part of 我經營的).
+   */
+  protected isCurrent(item: NavItem): boolean {
+    const path = this.url().split(/[?#]/)[0];
+    const own = this.router.isActive(item.link, {
+      paths: item.exact ? 'exact' : 'subset',
+      queryParams: 'ignored',
+      fragment: 'ignored',
+      matrixParams: 'ignored',
+    });
+    const base = item.alsoUnder;
+    return own || (!!base && (path === base || path.startsWith(base + '/')));
   }
 
   protected loginQuery(): { redirect: string } {

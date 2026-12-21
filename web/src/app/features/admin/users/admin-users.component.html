@@ -69,7 +69,7 @@
                   }
                 </select>
               </span>
-              <span class="stop">
+              <span class="stop" [class.stop--self]="isSelf(user)">
                 <button
                   [uiButton]="suspended(user) ? 'text' : 'text-danger'"
                   type="button"

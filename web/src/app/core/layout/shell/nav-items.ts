@@ -8,6 +8,8 @@ export interface NavItem {
   link: string;
   /** routerLinkActive exact match */
   exact: boolean;
+  /** Another path that belongs to this item (the check-in page is part of 我經營的). */
+  alsoUnder?: string;
 }
 
 /**
@@ -25,7 +27,13 @@ export function navItems(user: Me | null, device: 'desktop' | 'mobile'): NavItem
     { label: '我的訂單', icon: 'orders', link: '/orders', exact: false },
   ];
   if (user?.managesAnything) {
-    items.push({ label: '我經營的', icon: 'manage', link: '/manage', exact: false });
+    items.push({
+      label: '我經營的',
+      icon: 'manage',
+      link: '/manage',
+      exact: false,
+      alsoUnder: '/checkin',
+    });
   }
   if (user?.role === UserRole.SYSADMIN) {
     items.push({ label: '系統管理', icon: 'admin', link: '/admin', exact: false });
