@@ -46,6 +46,7 @@ const ALLOCATIONS = [
   template: `<app-spec-panel
     groupBuyId="g1"
     [row]="row()"
+    [start]="start()"
     [disabled]="disabled()"
     (moved)="moved = moved + 1"
     (stale)="stale = stale + 1"
@@ -53,6 +54,7 @@ const ALLOCATIONS = [
 })
 class HostComponent {
   readonly row = signal<SpecSummaryRow>(ROW);
+  readonly start = signal<{ status: S } | null>(null);
   readonly disabled = signal(false);
   moved = 0;
   stale = 0;
@@ -79,6 +81,14 @@ async function setup(manager = managerStub()) {
 }
 
 const input = (el: HTMLElement) => must(el.querySelector<HTMLInputElement>('ui-stepper input'));
+/** A stop of the panel's route. */
+const stop = (el: HTMLElement, status: S) =>
+  must(el.querySelector<HTMLButtonElement>(`app-move-pick .rail [data-status="${status}"]`));
+/** A button of 改成. */
+const target = (el: HTMLElement, status: S) =>
+  must(el.querySelector<HTMLButtonElement>(`app-move-pick .seg [data-to="${status}"]`));
+const say = (el: HTMLElement) =>
+  el.querySelector('[data-testid="move-say"]')?.textContent?.replace(/\s+/g, ' ').trim();
 const button = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
 const type = (el: HTMLElement, value: string) => {
@@ -98,9 +108,9 @@ describe('SpecPanelComponent', () => {
   it('starts on the latest status with all of it and previews it', async () => {
     const { el, manager } = await setup();
     // Default: 海外抵達 (the latest with goods) → 海外發送, all 4.
-    expect(must(el.querySelector<HTMLSelectElement>('[data-testid="panel-from"]')).value).toBe(
-      String(S.ARRIVED_OVERSEAS),
-    );
+    expect(stop(el, S.ARRIVED_OVERSEAS).getAttribute('aria-label')).toBe('起點：海外抵達，4 件');
+    expect(target(el, S.SHIPPED_OVERSEAS).getAttribute('aria-pressed')).toBe('true');
+    expect(say(el)).toBe('把 海外抵達 的 4 件，改成 海外發送');
     expect(input(el).value).toBe('4');
     expect(manager.previewAdvance).toHaveBeenCalledTimes(1);
     expect(manager.previewAdvance).toHaveBeenCalledWith({
@@ -210,9 +220,9 @@ describe('SpecPanelComponent', () => {
     );
   });
 
-  it('改為標記失敗 previews failures, then asks once more before FailSpecItems', async () => {
+  it('改成失敗 previews failures, then asks once more before FailSpecItems', async () => {
     const { el, fixture, manager, host } = await setup();
-    must(button(el, '改為標記失敗')).click();
+    target(el, S.FAILED).click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -236,14 +246,11 @@ describe('SpecPanelComponent', () => {
     expect(host.moved).toBe(1);
   });
 
-  it('keeps 從, 到 and the typed quantity across a re-read of the same spec', async () => {
+  it('keeps the start, 改成 and the typed quantity across a re-read of the same spec', async () => {
     const { el, fixture, host } = await setup();
-    const from = el.querySelector<HTMLSelectElement>('[data-testid="panel-from"]');
-    if (!from) throw new Error('no 從');
-    from.value = String(S.ORDERED);
-    from.dispatchEvent(new Event('change'));
+    stop(el, S.ORDERED).click();
     fixture.detectChanges();
-    must(button(el, '改為標記失敗')).click();
+    target(el, S.FAILED).click();
     fixture.detectChanges();
     type(el, '5');
     fixture.detectChanges();
@@ -260,7 +267,7 @@ describe('SpecPanelComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(from.value).toBe(String(S.ORDERED));
+    expect(stop(el, S.ORDERED).getAttribute('aria-label')).toBe('起點：下單完成，3 件');
     expect(input(el).value).toBe('3');
     expect(button(el, '確認：3 件標記為失敗')).toBeTruthy();
   });
@@ -276,7 +283,7 @@ describe('SpecPanelComponent', () => {
       ]),
     );
     const { el, fixture, host } = await setup(manager);
-    must(button(el, '改為標記失敗')).click();
+    target(el, S.FAILED).click();
     fixture.detectChanges();
     must(button(el, '確認：4 件標記為失敗')).click();
     fixture.detectChanges();
@@ -289,17 +296,14 @@ describe('SpecPanelComponent', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('現在只有 2 件');
   });
 
-  it('starts over for another spec, and a new 從 prefills all of it with the next 到', async () => {
+  it('starts over for another spec, and a new start prefills all of it with the next status', async () => {
     const { el, fixture, host } = await setup();
-    const from = must(el.querySelector<HTMLSelectElement>('[data-testid="panel-from"]'));
-    const to = must(el.querySelector<HTMLSelectElement>('[data-testid="panel-to"]'));
     type(el, '1');
     fixture.detectChanges();
-    from.value = String(S.ORDERED);
-    from.dispatchEvent(new Event('change'));
+    stop(el, S.ORDERED).click();
     fixture.detectChanges();
     expect(input(el).value).toBe('6');
-    expect(to.value).toBe(String(S.ARRIVED_OVERSEAS));
+    expect(target(el, S.ARRIVED_OVERSEAS).getAttribute('aria-pressed')).toBe('true');
 
     type(el, '2');
     host.row.set(
@@ -314,9 +318,36 @@ describe('SpecPanelComponent', () => {
       }),
     );
     fixture.detectChanges();
-    expect(from.value).toBe(String(S.SHIPPED_OVERSEAS));
-    expect(to.value).toBe(String(S.ARRIVED_DOMESTIC));
+    expect(stop(el, S.SHIPPED_OVERSEAS).getAttribute('aria-label')).toBe('起點：海外發送，2 件');
+    expect(target(el, S.ARRIVED_DOMESTIC).getAttribute('aria-pressed')).toBe('true');
     expect(input(el).value).toBe('2');
+  });
+
+  it('starts from the status whose number was pressed in the overview', async () => {
+    const { el, fixture, host, manager } = await setup();
+    host.start.set({ status: S.ORDERED });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(say(el)).toBe('把 下單完成 的 6 件，改成 海外抵達');
+    expect(input(el).value).toBe('6');
+    expect(manager.previewAdvance).toHaveBeenLastCalledWith({
+      groupBuyId: 'g1',
+      fromStatus: S.ORDERED,
+      toStatus: S.ARRIVED_OVERSEAS,
+      lines: [{ specId: 'm', quantity: 6 }],
+    });
+    // Another start is picked in the panel; pressing the same number again comes back to it.
+    stop(el, S.ARRIVED_OVERSEAS).click();
+    fixture.detectChanges();
+    expect(say(el)).toBe('把 海外抵達 的 4 件，改成 海外發送');
+    host.start.set({ status: S.ORDERED });
+    fixture.detectChanges();
+    expect(say(el)).toBe('把 下單完成 的 6 件，改成 海外抵達');
+    // A status the spec has no goods in is not a start: the panel falls back to its own choice.
+    host.start.set({ status: S.SHIPPED_OVERSEAS });
+    fixture.detectChanges();
+    expect(say(el)).toBe('把 海外抵達 的 4 件，改成 海外發送');
   });
 
   it('previews nothing and offers no move when disabled (archived)', async () => {
@@ -347,9 +378,18 @@ describe('SpecPanelComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(must(el.querySelector<HTMLSelectElement>('[data-testid="panel-from"]')).value).toBe(
-      String(S.ARRIVED_DOMESTIC),
+    expect(stop(el, S.ARRIVED_DOMESTIC).getAttribute('aria-label')).toBe('起點：國內抵達，2 件');
+    // 失敗 is the only thing left, and it is pressed, not assumed: nothing is previewed before.
+    expect(say(el)).toBe('國內抵達的貨要到「訂單」裡交給人，這裡只能改成失敗');
+    expect(must(button(el, '先選起點與終點')).disabled).toBe(true);
+    expect(el.querySelector('app-allocation-list')).toBeNull();
+    expect(manager.previewAdvance).not.toHaveBeenCalledWith(
+      expect.objectContaining({ fromStatus: S.ARRIVED_DOMESTIC }),
     );
+    target(el, S.FAILED).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(button(el, '確認：2 件標記為失敗')).toBeTruthy();
     expect(manager.previewAdvance).toHaveBeenLastCalledWith(
       expect.objectContaining({ fromStatus: S.ARRIVED_DOMESTIC, toStatus: S.FAILED }),

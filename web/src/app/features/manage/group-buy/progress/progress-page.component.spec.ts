@@ -99,6 +99,52 @@ describe('ProgressPageComponent', () => {
     expect(rowButton.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('opens the panel on the status whose number is pressed', async () => {
+    const { el, fixture, manager } = await setup();
+    expect(el.querySelector('aside')?.textContent).toContain(
+      '點一個數字，推進那個規格在那個狀態的貨。',
+    );
+    const numbers = () =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('td button.num')).map((b) =>
+        b.getAttribute('aria-label'),
+      );
+    // 發送完成 and 失敗 hold goods that go nowhere: their numbers are not buttons.
+    expect(numbers()).toEqual([
+      '推進 白色戀人 18 枚入 在國內抵達的 12 件',
+      '推進 HEATTECH 圓領長袖・黑 M 在下單完成的 6 件',
+      '推進 HEATTECH 圓領長袖・黑 M 在海外抵達的 4 件',
+      '推進 HEATTECH 圓領長袖・黑 L 在海外抵達的 3 件',
+    ]);
+    const say = () =>
+      el.querySelector('aside [data-testid="move-say"]')?.textContent?.replace(/\s+/g, ' ').trim();
+    const press = async (label: string) => {
+      const b = el.querySelector<HTMLButtonElement>(`td button.num[aria-label="${label}"]`);
+      if (!b) throw new Error(`no number: ${label}`);
+      b.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    // Not the status the panel would pick itself (海外抵達, the latest with goods).
+    await press('推進 HEATTECH 圓領長袖・黑 M 在下單完成的 6 件');
+    expect(el.querySelector('aside app-spec-panel h3')?.textContent).toBe(
+      'HEATTECH 圓領長袖・黑 M',
+    );
+    expect(el.querySelector('tr.is-selected th[scope="row"]')?.textContent?.trim()).toBe('黑 M');
+    expect(say()).toBe('把 下單完成 的 6 件，改成 海外抵達');
+    expect(manager.previewAdvance).toHaveBeenLastCalledWith({
+      groupBuyId: '',
+      fromStatus: S.ORDERED,
+      toStatus: S.ARRIVED_OVERSEAS,
+      lines: [{ specId: 'm', quantity: 6 }],
+    });
+    await press('推進 HEATTECH 圓領長袖・黑 M 在海外抵達的 4 件');
+    expect(say()).toBe('把 海外抵達 的 4 件，改成 海外發送');
+    // 國內抵達 goes nowhere from here but to 失敗, which is not chosen for you.
+    await press('推進 白色戀人 18 枚入 在國內抵達的 12 件');
+    expect(say()).toBe('國內抵達的貨要到「訂單」裡交給人，這裡只能改成失敗');
+  });
+
   it('moves the goods once when the confirm button is clicked twice', async () => {
     const { el, fixture, manager } = await setup();
     // After the move the goods are in the next status, so the panel would offer

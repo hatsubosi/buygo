@@ -31,6 +31,7 @@ import { STATUS_TONES, UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from './group-buy-id';
+import { fullName } from './progress-actions';
 import {
   ALL_STATUSES,
   defaultFromTo,
@@ -53,7 +54,7 @@ export interface ProductGroup {
     row: SpecSummaryRow;
     spec: string;
     total: number;
-    cells: { status: S; quantity: number }[];
+    cells: { status: S; quantity: number; movable: boolean; name: string }[];
     /** The five stops on the way, for the phone's row of cells. */
     stations: UiStation[];
     /** The two statuses that are no stop on the way. */
@@ -77,7 +78,16 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
       row,
       spec: rowName(row).spec || '單一規格',
       total,
-      cells: ALL_STATUSES.map((status) => ({ status, quantity: quantityIn(row, status) })),
+      cells: ALL_STATUSES.map((status) => {
+        const quantity = quantityIn(row, status);
+        return {
+          status,
+          quantity,
+          // Goods that can still be moved or failed: the number opens the panel on them.
+          movable: status !== S.DELIVERED && status !== S.FAILED,
+          name: `推進 ${fullName(row)} 在${STATUS_LABELS[status]}的 ${quantity} 件`,
+        };
+      }),
       stations: stationsOf((status) => quantityIn(row, status)),
       unordered: quantityIn(row, S.UNORDERED),
       failed: quantityIn(row, S.FAILED),
@@ -136,6 +146,8 @@ export class ProgressPageComponent implements OnInit {
   protected readonly rows = signal<SpecSummaryRow[]>([]);
   private readonly buyerCount = signal(0);
   protected readonly selectedId = signal<string | null>(null);
+  /** The status whose number was pressed, for the panel to start from; null after the spec's name. */
+  protected readonly selectedStart = signal<{ status: S } | null>(null);
 
   protected readonly stationNames = STOP_NAMES;
 
@@ -195,10 +207,14 @@ export class ProgressPageComponent implements OnInit {
     this.showAll.update((all) => !all);
   }
 
-  /** Desktop: the panel on the right. Phone: a bottom sheet. */
-  protected open(row: SpecSummaryRow): void {
+  /**
+   * Desktop: the panel on the right, starting from `status` when a number was
+   * pressed. Phone: a bottom sheet (its rows have no numbers to press).
+   */
+  protected open(row: SpecSummaryRow, status?: S): void {
     if (!isPhoneWidth()) {
       this.selectedId.set(row.specId);
+      this.selectedStart.set(status === undefined ? null : { status });
       return;
     }
     const specId = row.specId;

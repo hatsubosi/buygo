@@ -252,6 +252,25 @@ h3 .muted {
     color: var(--accent-hover);
   }
 
+  /* A number that opens the panel on its status: the cell is the target. */
+  .num {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .num ui-tag {
+    transition: box-shadow var(--t-fast) var(--ease);
+  }
+
+  .num:hover ui-tag {
+    box-shadow: 0 0 0 2px var(--edge);
+  }
+
   .is-selected {
     background: var(--selected);
   }

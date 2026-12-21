@@ -21,7 +21,6 @@ import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
-import { UiField, UiInput } from '../../../../shared/ui/field/field';
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
 import {
   AllocationListComponent,
@@ -30,20 +29,30 @@ import {
   moveErrorText,
   sendLines,
 } from './progress-actions';
-import { defaultFromTo, fromOptions, quantityIn, STATUS_LABELS, toOptions } from './progress.store';
+import { MovePickComponent } from './move-pick';
+import {
+  defaultFromTo,
+  fromOptions,
+  moveStops,
+  nextAfter,
+  quantityIn,
+  STATUS_LABELS,
+} from './progress.store';
 
 /** How long a typed quantity waits before it is previewed. */
 export const PREVIEW_DELAY_MS = 300;
 
 /**
  * 推進狀態 for one spec: the panel on the right of the overview (desktop) and
- * inside the bottom sheet (phone). Previews on entry and 300ms after each
- * quantity change; 失敗 asks once more because it cannot be undone (IT-10).
+ * inside the bottom sheet (phone). The start and what the goods become are
+ * picked on the spec's own route, as on 整批推進. Previews on entry and 300ms
+ * after each quantity change; 失敗 asks once more because it cannot be undone
+ * (IT-10).
  */
 @Component({
   selector: 'app-spec-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AllocationListComponent, UiButton, UiField, UiInput, UiStepper],
+  imports: [AllocationListComponent, MovePickComponent, UiButton, UiStepper],
   template: `
     @if (!hideTitle()) {
       <p class="eyebrow">推進狀態</p>
@@ -52,24 +61,16 @@ export const PREVIEW_DELAY_MS = 300;
     @if (froms().length === 0) {
       <p class="none">這個規格目前沒有可以推進的商品</p>
     } @else {
-      <div class="pair">
-        <ui-field label="從">
-          <select uiInput [value]="from()" (change)="pickFrom($event)" data-testid="panel-from">
-            @for (o of froms(); track o.status) {
-              <option [value]="o.status" [selected]="o.status === from()">
-                {{ o.label }}（{{ o.count }}）
-              </option>
-            }
-          </select>
-        </ui-field>
-        <ui-field label="到">
-          <select uiInput (change)="pickTo($event)" data-testid="panel-to">
-            @for (o of tos(); track o.status) {
-              <option [value]="o.status" [selected]="o.status === to()">{{ o.label }}</option>
-            }
-          </select>
-        </ui-field>
-      </div>
+      <app-move-pick
+        class="way"
+        [stops]="stops()"
+        [from]="from()"
+        [to]="to()"
+        [moved]="quantity()"
+        [disabled]="disabled()"
+        (fromPicked)="pickFrom($event)"
+        (toPicked)="pickTo($event)"
+      />
       <div class="qty">
         <span class="qty__label">{{ quantityLabel() }}（最多 {{ max() }}）</span>
         <div class="qty__row">
@@ -84,11 +85,13 @@ export const PREVIEW_DELAY_MS = 300;
           <button uiButton="secondary" type="button" (click)="setQuantity(max())">全部</button>
         </div>
       </div>
-      <app-allocation-list
-        [allocations]="allocations()"
-        [failing]="failing()"
-        [emptyText]="quantity() > 0 ? '正在計算…' : '數量是 0，不會動到任何人'"
-      />
+      @if (chosen()) {
+        <app-allocation-list
+          [allocations]="allocations()"
+          [failing]="failing()"
+          [emptyText]="quantity() > 0 ? '正在計算…' : '數量是 0，不會動到任何人'"
+        />
+      }
       @if (notice() || error(); as text) {
         <p class="error" role="alert">{{ text }}</p>
       }
@@ -99,17 +102,12 @@ export const PREVIEW_DELAY_MS = 300;
           [uiButton]="failing() ? 'danger' : 'primary'"
           type="button"
           class="go"
-          [disabled]="quantity() === 0"
+          [disabled]="!chosen() || quantity() === 0"
           [submitting]="submitting()"
           (click)="confirm()"
         >
           {{ label() }}
         </button>
-        @if (!failing()) {
-          <button uiButton="text" type="button" class="fail" (click)="markFailed()">
-            改為標記失敗
-          </button>
-        }
       }
     }
   `,
@@ -130,10 +128,9 @@ export const PREVIEW_DELAY_MS = 300;
       font-size: 18px;
       overflow-wrap: anywhere;
     }
-    .pair {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+    /* The route takes the holder's whole width (its padding is 14px): six stops need the room. */
+    .way {
+      margin: 0 -14px;
     }
     .qty {
       display: flex;
@@ -160,9 +157,6 @@ export const PREVIEW_DELAY_MS = 300;
     .go {
       width: 100%;
     }
-    .fail {
-      align-self: center;
-    }
   `,
 })
 export class SpecPanelComponent {
@@ -171,6 +165,12 @@ export class SpecPanelComponent {
 
   readonly groupBuyId = input.required<string>();
   readonly row = input.required<SpecSummaryRow>();
+  /**
+   * The status whose number was pressed in the overview: the panel starts
+   * from it. A new object for each press, so pressing the same number again
+   * comes back to it.
+   */
+  readonly start = input<{ status: S } | null>(null);
   /** Archived group buys can't be moved. */
   readonly disabled = input(false);
   /** The sheet shows the name in its own title. */
@@ -182,23 +182,45 @@ export class SpecPanelComponent {
 
   protected readonly name = computed(() => fullName(this.row()));
   protected readonly froms = computed(() => fromOptions([this.row()]));
-  /**
-   * A re-read of the same spec (after QUANTITY_EXCEEDED) keeps the
-   * chosen 從, 到 and quantity while they still apply; another spec starts over.
-   */
-  readonly from = linkedSignal<SpecSummaryRow, S>({
-    source: this.row,
-    computation: (row, prev) =>
-      prev?.source.specId === row.specId && fromOptions([row]).some((o) => o.status === prev.value)
-        ? prev.value
-        : (defaultFromTo([row])?.from ?? fromOptions([row])[0]?.status ?? S.UNSPECIFIED),
+  /** The spec's own route: its goods at each stop. */
+  protected readonly stops = computed(() => {
+    const row = this.row();
+    return moveStops((status) => quantityIn(row, status));
   });
-  /** Recomputed only when 從 really changes, so a re-read keeps 到 (失敗 included). */
+  /**
+   * A re-read of the same spec (after QUANTITY_EXCEEDED) keeps the chosen
+   * start, 改成 and quantity while they still apply; another spec, or a
+   * number pressed in the overview, starts over.
+   */
+  readonly from = linkedSignal<{ row: SpecSummaryRow; start: { status: S } | null }, S>({
+    source: () => ({ row: this.row(), start: this.start() }),
+    computation: (src, prev) => {
+      const options = fromOptions([src.row]);
+      const has = (status: S) => options.some((o) => o.status === status);
+      if (
+        prev?.source.row.specId === src.row.specId &&
+        prev.source.start === src.start &&
+        has(prev.value)
+      ) {
+        return prev.value;
+      }
+      if (src.start && has(src.start.status)) return src.start.status;
+      return defaultFromTo([src.row])?.from ?? options[0]?.status ?? S.UNSPECIFIED;
+    },
+  });
+  /**
+   * The next status, none after 國內抵達 (only 失敗 is left, and it is pressed,
+   * not assumed). Recomputed only when the start really changes, so a re-read
+   * keeps 改成 (失敗 included).
+   */
   readonly to = linkedSignal<S, S>({
     source: this.from,
-    computation: (from) => toOptions(from)[0]?.status ?? S.UNSPECIFIED,
+    computation: (from) => (from === S.UNSPECIFIED ? S.UNSPECIFIED : nextAfter(from)),
   });
-  protected readonly tos = computed(() => toOptions(this.from()));
+  /** The start and what the goods become are both picked: there is a move to preview and send. */
+  protected readonly chosen = computed(
+    () => this.from() !== S.UNSPECIFIED && this.to() !== S.UNSPECIFIED,
+  );
   protected readonly max = computed(() => quantityIn(this.row(), this.from()));
   /** All of it for a new spec or source; a re-read only clamps what was typed. */
   readonly quantity = linkedSignal<{ specId: string; from: S; max: number }, number>({
@@ -212,7 +234,9 @@ export class SpecPanelComponent {
   protected readonly quantityLabel = computed(() =>
     this.failing() ? '標記失敗幾件' : '這次到了幾件',
   );
-  protected readonly label = computed(() => confirmLabel(this.to(), this.quantity()));
+  protected readonly label = computed(() =>
+    this.chosen() ? confirmLabel(this.to(), this.quantity()) : '先選起點與終點',
+  );
 
   protected readonly allocations = signal<readonly Allocation[]>([]);
   protected readonly error = signal('');
@@ -234,19 +258,14 @@ export class SpecPanelComponent {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
-  protected pickFrom(event: Event): void {
+  protected pickFrom(from: S): void {
     this.notice.set('');
-    this.from.set(Number((event.target as HTMLSelectElement).value) as S);
+    this.from.set(from);
   }
 
-  protected pickTo(event: Event): void {
+  protected pickTo(to: S): void {
     this.notice.set('');
-    this.to.set(Number((event.target as HTMLSelectElement).value) as S);
-  }
-
-  /** 改為標記失敗: the same panel with 「到」 on 失敗. */
-  protected markFailed(): void {
-    this.to.set(S.FAILED);
+    this.to.set(to);
   }
 
   setQuantity(value: number): void {
@@ -274,7 +293,7 @@ export class SpecPanelComponent {
     const quantity = this.quantity();
     this.error.set('');
     this.allocations.set([]);
-    if (quantity === 0 || this.from() === S.UNSPECIFIED || this.disabled()) return;
+    if (quantity === 0 || !this.chosen() || this.disabled()) return;
     try {
       const res = await this.manager.previewAdvance({
         groupBuyId: this.groupBuyId(),
@@ -289,7 +308,7 @@ export class SpecPanelComponent {
   }
 
   protected async confirm(): Promise<void> {
-    if (this.submitting()) return;
+    if (this.submitting() || !this.chosen()) return;
     const lines = [{ specId: this.row().specId, quantity: this.quantity() }];
     const from = this.from();
     const to = this.to();

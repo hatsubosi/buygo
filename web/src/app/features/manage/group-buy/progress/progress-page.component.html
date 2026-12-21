@@ -72,7 +72,17 @@
                   <td class="count total" [class.zero]="r.total === 0">{{ r.total }}</td>
                   @for (c of r.cells; track c.status) {
                     <td class="count" [class.zero]="c.quantity === 0">
-                      @if (c.quantity > 0) {
+                      @if (c.quantity > 0 && c.movable) {
+                        <button
+                          type="button"
+                          class="num"
+                          [attr.aria-label]="c.name"
+                          [attr.data-status]="c.status"
+                          (click)="open(r.row, c.status)"
+                        >
+                          <ui-tag [tone]="tone(c.status)">{{ c.quantity }}</ui-tag>
+                        </button>
+                      } @else if (c.quantity > 0) {
                         <ui-tag [tone]="tone(c.status)">{{ c.quantity }}</ui-tag>
                       } @else {
                         0
@@ -101,12 +111,13 @@
             <app-spec-panel
               [groupBuyId]="id"
               [row]="row"
+              [start]="selectedStart()"
               [disabled]="archived()"
               (moved)="afterMove()"
               (stale)="load()"
             />
           } @else {
-            <p class="hint">點表格裡的一個規格，在這裡推進它的狀態。</p>
+            <p class="hint">點一個數字，推進那個規格在那個狀態的貨。</p>
           }
         </ui-sheet>
       </aside>
