@@ -73,6 +73,7 @@ import {
 import { CheckinQrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
 import { ItemsPickerComponent } from './items-picker';
 import { EventPageStore } from './event.store';
+import { preloadWhenIdle } from '../../core/layout/idle-preload';
 import { pageSubject } from '../../core/layout/page-title';
 import { PageArrival } from '../../core/layout/page-arrival';
 
@@ -313,6 +314,8 @@ export class EventPageComponent {
 
   constructor() {
     pageSubject(() => this.store.event()?.settings?.title, { alone: true });
+    // 回報付款 opens the pay page: have its code ready.
+    preloadWhenIdle(() => import('./event-pay-page.component'));
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id') ?? '';
       if (id !== this.id()) {

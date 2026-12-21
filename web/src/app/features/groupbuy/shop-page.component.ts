@@ -33,6 +33,7 @@ import {
 } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { isPublic, OrganizerContactsComponent } from './organizer-contacts';
+import { preloadWhenIdle } from '../../core/layout/idle-preload';
 import { pageSubject } from '../../core/layout/page-title';
 
 /** How often the countdown is worked out again. */
@@ -134,6 +135,8 @@ export class ShopPageComponent {
 
   constructor() {
     pageSubject(() => this.shop.groupBuy()?.settings?.title, { alone: true });
+    // 下一步 opens the checkout page: have its code ready.
+    preloadWhenIdle(() => import('./checkout-page.component'));
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
       void this.shop.load(this.id());
