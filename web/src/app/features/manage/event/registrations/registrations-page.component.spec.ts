@@ -350,6 +350,9 @@ describe('RegistrationsPageComponent', () => {
     nameOf(el, 'r1').click();
     await settle();
     expect(text(overlay())).toContain('修改報名：阿華');
+    // The title carries the name: no second line repeats it.
+    expect(overlay().querySelector('.who')).toBeNull();
+    expect(text(overlay()).split('阿華')).toHaveLength(2);
     expect(removeIn().disabled).toBe(true);
     expect(text(overlay())).toContain('有已到名額，不能移除');
     Array.from(overlay().querySelectorAll<HTMLButtonElement>('button'))

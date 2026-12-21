@@ -40,6 +40,7 @@
               [disabled]="l.attended > 0"
               (change)="toggle(l.id, $event)"
             />
+            <span class="mark" aria-hidden="true"></span>
           </label>
         } @else {
           <ui-stepper

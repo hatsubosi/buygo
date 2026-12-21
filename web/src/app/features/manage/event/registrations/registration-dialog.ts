@@ -66,7 +66,7 @@ export interface RegistrationDialogData {
           </ui-field>
         </form>
       } @else {
-        @if (user(); as u) {
+        @if (!registration() && user(); as u) {
           <div class="who">
             @if (u.avatarUrl) {
               <img class="avatar" [src]="u.avatarUrl" alt="" width="40" height="40" />

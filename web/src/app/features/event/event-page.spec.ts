@@ -162,6 +162,12 @@ describe('event page', () => {
     expect(itemLine(entry, registration)).toMatchObject({ min: 1, max: 7 });
   });
 
+  it('tags 已額滿 only when the registration holds none of the full item', () => {
+    const full = create(EventItemSchema, { ...entry, remaining: 0, registeredQuantity: 24 });
+    expect(itemLine(full, undefined).tags).toEqual([{ label: '已額滿', tone: 'closed' }]);
+    expect(itemLine(full, registration).tags).toEqual([]);
+  });
+
   it('takes the largest reached discount, at most the subtotal', () => {
     expect(discountFor(rules, 1, 1000n)).toBe(0n);
     expect(discountFor(rules, 2, 1000n)).toBe(50n);

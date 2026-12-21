@@ -74,7 +74,8 @@ export function itemLine(item: EventItem, r: Registration | undefined): ItemLine
   const cap = item.maxParticipants;
   const tags: Tag[] = [];
   const full = item.remaining !== undefined && item.remaining <= 0 && own === 0;
-  if (item.remaining !== undefined && item.remaining <= 0) {
+  // Only when nothing here is held: a holder's own seats are not "unavailable".
+  if (full) {
     tags.push({ label: '已額滿', tone: 'closed' });
   }
   if (item.belowMinimum && item.minParticipants !== undefined) {
