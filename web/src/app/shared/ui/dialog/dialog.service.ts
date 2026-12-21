@@ -3,6 +3,7 @@ import { createGlobalPositionStrategy } from '@angular/cdk/overlay';
 import { ComponentType } from '@angular/cdk/portal';
 import { inject, Injectable, Injector, signal } from '@angular/core';
 import { filter, Observable } from 'rxjs';
+import { tokenMs } from '../../utils/motion';
 
 /** Desktop widths (frontend.md「對話框」): confirm 480, form 640, wide 960. */
 export type UiDialogSize = 'confirm' | 'form' | 'wide';
@@ -52,6 +53,7 @@ export class UiDialogRef<R = unknown> {
   readonly submitting = signal(false);
   readonly dirty = signal(false);
   private cdkRef!: DialogRef<R, unknown>;
+  private leaving = false;
 
   constructor(
     readonly sheet: boolean,
@@ -76,14 +78,30 @@ export class UiDialogRef<R = unknown> {
     cdkRef.backdropClick.pipe(filter(() => !this.dirty())).subscribe(() => this.requestClose());
   }
 
-  /** Close with a result, e.g. after the RPC succeeded. */
+  /**
+   * Close with a result, e.g. after the RPC succeeded. The dialog first leaves
+   * (frontend.md「動作」, the fast one) and `closed` tells afterwards; while it
+   * leaves nothing in it can be pressed, so no button acts a second time.
+   * With no motion (the device asks for less) it closes at once.
+   */
   close(result?: R): void {
-    this.cdkRef.close(result);
+    if (this.leaving) return;
+    const pane = this.cdkRef.overlayRef.overlayElement;
+    const ms = tokenMs(pane, '--t-fast');
+    if (ms <= 0) {
+      this.cdkRef.close(result);
+      return;
+    }
+    this.leaving = true;
+    pane.inert = true;
+    pane.classList.add('ui-leaving');
+    this.cdkRef.overlayRef.backdropElement?.classList.add('ui-leaving');
+    setTimeout(() => this.cdkRef.close(result), ms);
   }
 
   /** User-initiated close (close button, 取消, Esc, scrim): ignored while submitting. */
   requestClose(): void {
-    if (!this.submitting()) this.cdkRef.close();
+    if (!this.submitting()) this.close();
   }
 }
 

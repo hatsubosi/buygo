@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tokenMs, UiCollapse } from './collapse';
+import { UiCollapse } from './collapse';
 
 @Component({
   imports: [UiCollapse],
@@ -37,15 +37,6 @@ describe('UiCollapse', () => {
   afterEach(() => {
     document.documentElement.style.removeProperty('--t-slow');
     document.documentElement.style.removeProperty('--ease');
-  });
-
-  it('reads a duration token in ms or s, and 0 when it is not set', () => {
-    const el = document.documentElement;
-    expect(tokenMs(el, '--t-slow')).toBe(0);
-    el.style.setProperty('--t-slow', '320ms');
-    expect(tokenMs(el, '--t-slow')).toBe(320);
-    el.style.setProperty('--t-slow', '0.32s');
-    expect(tokenMs(el, '--t-slow')).toBe(320);
   });
 
   it('arrives as it is: shown or hidden, with no motion', () => {

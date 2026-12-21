@@ -19,6 +19,7 @@ import { UiToastService } from './toast.service';
         @if (t.kind === 'normal') {
           <div
             class="ui-toast"
+            [class.ui-toast--leaving]="toasts.leaving()"
             (mouseenter)="toasts.pause()"
             (mouseleave)="toasts.resume()"
             (focusin)="toasts.pause()"
@@ -35,6 +36,7 @@ import { UiToastService } from './toast.service';
         @if (t.kind === 'error') {
           <div
             class="ui-toast ui-toast--error"
+            [class.ui-toast--leaving]="toasts.leaving()"
             (mouseenter)="toasts.pause()"
             (mouseleave)="toasts.resume()"
             (focusin)="toasts.pause()"

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UiFold } from './fold';
 
@@ -53,6 +53,75 @@ describe('UiFold', () => {
     details.dispatchEvent(new Event('toggle'));
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(false);
+  });
+
+  it('opens and closes when the row is pressed, and tells the page', () => {
+    const { fixture, el, details } = setup();
+    const summary = el.querySelector('summary') as HTMLElement;
+    const body = el.querySelector('.body') as HTMLElement;
+    expect(body.hidden).toBe(true);
+    summary.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect(details.open).toBe(true);
+    expect(body.hidden).toBe(false);
+    summary.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(false);
+    expect(details.open).toBe(false);
+    expect(body.hidden).toBe(true);
+  });
+
+  it('follows the browser when it opens the row by itself (find in page)', () => {
+    const { fixture, details } = setup();
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(true);
+  });
+
+  describe('with motion (the slow time is 320ms)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      document.documentElement.style.removeProperty('--t-slow');
+    });
+
+    it('keeps the details open until the content has folded away', () => {
+      const { fixture, el, details } = setup();
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      document.documentElement.style.setProperty('--t-slow', '320ms');
+      vi.useFakeTimers();
+      const body = el.querySelector('.body') as HTMLElement;
+      const finish: (() => void)[] = [];
+      body.animate = (() => {
+        const animation = { onfinish: null as (() => void) | null, cancel: vi.fn() };
+        finish.push(() => animation.onfinish?.());
+        return animation as unknown as Animation;
+      }) as HTMLElement['animate'];
+      (el.querySelector('summary') as HTMLElement).click();
+      fixture.detectChanges();
+      // Closed for the page at once; on screen the content is still folding.
+      expect(fixture.componentInstance.open()).toBe(false);
+      expect(details.open).toBe(true);
+      expect(finish.length).toBe(1);
+      vi.advanceTimersByTime(319);
+      fixture.detectChanges();
+      expect(details.open).toBe(true);
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(details.open).toBe(false);
+      // Pressed again before it has closed: it opens, and the pending close is dropped.
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      (el.querySelector('summary') as HTMLElement).click();
+      fixture.detectChanges();
+      (el.querySelector('summary') as HTMLElement).click();
+      fixture.detectChanges();
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(details.open).toBe(true);
+    });
   });
 
   it('puts a label beside the arrow when the page gives one', () => {

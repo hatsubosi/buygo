@@ -41,6 +41,19 @@ body.has-bottom-bar .ui-toast-host {
   font-size: 15px;
   font-weight: 700;
   pointer-events: auto;
+  animation: ui-toast-in var(--t-mid) var(--ease);
+}
+
+.ui-toast--leaving {
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .ui-toast__check {

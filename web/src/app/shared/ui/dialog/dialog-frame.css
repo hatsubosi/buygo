@@ -143,3 +143,46 @@
 .ui-dialog--full .ui-dialog__footer > .ui-btn {
   height: 48px;
 }
+
+/* Opening and leaving (frontend.md「動作」). The classes are on the CDK pane and
+   backdrop; UiDialogRef adds ui-leaving and closes when the fast time is over. */
+.ui-dialog-panel {
+  animation: ui-dialog-in var(--t-mid) var(--ease);
+}
+
+.ui-sheet-panel {
+  animation: ui-sheet-in var(--t-mid) var(--ease);
+}
+
+.ui-dialog-panel.ui-leaving {
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.ui-sheet-panel.ui-leaving {
+  transform: translateY(100%);
+  transition: transform var(--t-fast) var(--ease);
+}
+
+/* The scrim comes and goes with the dialog. Here, unlayered, because the CDK adds
+   its own backdrop styles (400ms) outside every layer. */
+.cdk-overlay-backdrop.ui-dialog-backdrop {
+  transition: opacity var(--t-mid) var(--ease);
+}
+
+.cdk-overlay-backdrop.ui-dialog-backdrop.ui-leaving {
+  opacity: 0;
+  transition-duration: var(--t-fast);
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}

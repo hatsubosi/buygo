@@ -131,6 +131,38 @@ describe('UiDialog', () => {
     expect(closed).toHaveBeenCalledWith('deleted');
   });
 
+  describe('with motion (the fast time is 120ms)', () => {
+    beforeEach(() => document.documentElement.style.setProperty('--t-fast', '120ms'));
+    afterEach(() => {
+      vi.useRealTimers();
+      document.documentElement.style.removeProperty('--t-fast');
+    });
+
+    it('leaves first, with nothing in it pressable, then closes and tells', async () => {
+      const ref = await open(ConfirmContent);
+      const closed = vi.fn();
+      ref.closed.subscribe(closed);
+      vi.useFakeTimers();
+      const cdkPane = overlay().querySelector('.ui-dialog-panel') as HTMLElement;
+      pane()?.querySelector<HTMLButtonElement>('.danger')?.click();
+      expect(cdkPane.classList).toContain('ui-leaving');
+      expect(cdkPane.inert).toBe(true);
+      expect(overlay().querySelector('.cdk-overlay-backdrop')?.classList).toContain('ui-leaving');
+      expect(closed).not.toHaveBeenCalled();
+      // A second close while it leaves (Esc, another press) changes nothing.
+      pressEscape();
+      ref.close('again');
+      vi.advanceTimersByTime(119);
+      expect(pane()).not.toBeNull();
+      expect(dialogs.isOpen).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(pane()).toBeNull();
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(closed).toHaveBeenCalledWith('deleted');
+      expect(dialogs.isOpen).toBe(false);
+    });
+  });
+
   it('puts focus on the first field of a form', async () => {
     await open(FormContent);
     expect(document.activeElement).toBe(pane()!.querySelector('input.amount'));

@@ -102,6 +102,41 @@ describe('UiToast', () => {
     expect(toastEl()).toBeNull();
   });
 
+  describe('with motion (the fast time is 120ms)', () => {
+    beforeEach(() => document.documentElement.style.setProperty('--t-fast', '120ms'));
+    afterEach(() => document.documentElement.style.removeProperty('--t-fast'));
+
+    it('leaves when its time is up, and is gone once it has left', () => {
+      toasts.show('已儲存');
+      render();
+      vi.advanceTimersByTime(4000);
+      render();
+      expect(toastEl()?.classList).toContain('ui-toast--leaving');
+      vi.advanceTimersByTime(119);
+      render();
+      expect(toastEl()).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      render();
+      expect(toastEl()).toBeNull();
+    });
+
+    it('shows a new toast at once while the old one is leaving', () => {
+      toasts.error('連不上伺服器');
+      render();
+      el.querySelector<HTMLButtonElement>('.ui-toast__close')?.click();
+      render();
+      expect(toastEl()?.classList).toContain('ui-toast--leaving');
+      toasts.show('已儲存');
+      render();
+      expect(toastEl()?.textContent).toContain('已儲存');
+      expect(toastEl()?.classList).not.toContain('ui-toast--leaving');
+      // The old toast's leaving must not take the new one with it.
+      vi.advanceTimersByTime(3999);
+      render();
+      expect(toastEl()?.textContent).toContain('已儲存');
+    });
+  });
+
   it('pauses while keyboard focus is inside', () => {
     toasts.error('連不上伺服器');
     render();

@@ -1,12 +1,5 @@
 import { DestroyRef, Directive, effect, ElementRef, inject, input } from '@angular/core';
-
-/** A duration token of tokens.css in milliseconds; 0 when it is not set (or the device asks for less motion). */
-export function tokenMs(el: Element, name: string): number {
-  const value = getComputedStyle(el).getPropertyValue(name).trim();
-  const n = Number.parseFloat(value);
-  if (!Number.isFinite(n)) return 0;
-  return value.endsWith('ms') ? n : n * 1000;
-}
+import { tokenMs } from '../../utils/motion';
 
 /**
  * Folds an element away and back (frontend.md「動作」, the slow one): its
