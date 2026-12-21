@@ -32,6 +32,8 @@ function must<T>(value: T | null | undefined): T {
   return value;
 }
 
+// Ten days from the real today: in late December it falls in next year, and the
+// page then writes the year in front (2027/01/01).
 const DEADLINE = timestampFromDate(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000));
 /** Midnight UTC, a week from now. */
 const EVENT_DAY = Math.floor((Date.now() + 7 * 24 * 3_600_000) / 86_400_000) * 86_400_000;
@@ -212,7 +214,7 @@ describe('EventPageComponent', () => {
     const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Tokyo' }) });
     // 05:00Z to 09:00Z is 14:00 to 18:00 in Tokyo, on a Taipei device (default Taipei).
     expect(t.el.textContent).toMatch(/14:00–18:00（GMT\+9）/);
-    expect(t.el.textContent).toMatch(/報名截止\s*\d\d\/\d\d（.）\d\d:\d\d(?!（GMT)/);
+    expect(t.el.textContent).toMatch(/報名截止\s*(\d{4}\/)?\d\d\/\d\d（.）\d\d:\d\d(?!（GMT)/);
   });
 
   it('shows a Taipei event in Taipei time with the suffix on a Tokyo device', async () => {
@@ -220,7 +222,7 @@ describe('EventPageComponent', () => {
     const t = await setup(EventPageComponent, { ev: event({ zone: 'Asia/Taipei' }) });
     expect(t.el.textContent).toMatch(/13:00–17:00（GMT\+8）/);
     // The deadline is in the device's time, which is not the default's.
-    expect(t.el.textContent).toMatch(/報名截止\s*\d\d\/\d\d（.）\d\d:\d\d（GMT\+9）/);
+    expect(t.el.textContent).toMatch(/報名截止\s*(\d{4}\/)?\d\d\/\d\d（.）\d\d:\d\d（GMT\+9）/);
   });
 
   it('shows an event in the zone of the default, a Taipei one on a Taipei device, with no suffix at all', async () => {
