@@ -21,7 +21,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       gap: 8px;
       box-sizing: border-box;
       min-height: 44px;
-      padding: 0 14px 0 10px;
+      padding: 4px 14px 4px 10px;
       border-width: 1.5px;
       border-style: dashed;
       border-color: var(--text-muted);
@@ -30,6 +30,9 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       color: var(--text);
       font: inherit;
       font-weight: 700;
+      /* The name stays in one piece; on a narrow screen the quiet word wraps. */
+      text-align: start;
+      white-space: nowrap;
       cursor: pointer;
     }
     :host(:hover) {
@@ -52,6 +55,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       color: var(--text-muted);
       font-size: 13px;
       font-weight: 500;
+      text-wrap: balance;
+      white-space: normal;
     }
   `,
 })
