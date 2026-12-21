@@ -441,6 +441,56 @@ describe('CostsPageComponent', () => {
     expect(manager.deleteCost).toHaveBeenCalledWith('c-abs');
   });
 
+  it('picks how a cost is shared in the form with the same four-way switch as the list', async () => {
+    const { el, manager, settle } = await setup();
+    const how = () => overlay().querySelector('ui-segmented') as HTMLElement;
+    const pressed = () =>
+      Array.from(how().querySelectorAll('button'))
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map(text);
+    button(el, '新增費用').click();
+    await settle();
+    expect(Array.from(how().querySelectorAll('button')).map(text)).toEqual([
+      '不分攤',
+      '按商品金額比例',
+      '按人頭平分',
+      '按件數',
+    ]);
+    // A new cost is not shared (CO-01); the check box and the select are gone.
+    expect(pressed()).toEqual(['不分攤']);
+    expect(overlay().querySelector('input[type="checkbox"]')).toBeNull();
+    expect(overlay().querySelector('[data-testid="cost-split"]')).toBeNull();
+    const kind = overlay().querySelector<HTMLSelectElement>('[data-testid="cost-kind"]');
+    if (!kind) throw new Error('no kind');
+    kind.selectedIndex = 3;
+    kind.dispatchEvent(new Event('change'));
+    type(overlay(), '[data-testid="cost-name"]', '關稅');
+    type(overlay(), '[data-testid="cost-amount"]', '1950');
+    button(how(), '按人頭平分').click();
+    await settle();
+    expect(pressed()).toEqual(['按人頭平分']);
+    button(overlay(), '新增').click();
+    await settle();
+    expect(manager.addCost).toHaveBeenCalledWith({
+      groupBuyId: 'g1',
+      cost: expect.objectContaining({ shared: true, splitMethod: SplitMethod.PER_HEAD }),
+    });
+
+    // Editing shows the saved way; 不分攤 turns sharing off and keeps the way it had.
+    manager.updateCost.mockResolvedValue({ cost: PREVIEW });
+    button(row(el, 'c-pre'), '編輯').click();
+    await settle();
+    expect(pressed()).toEqual(['按商品金額比例']);
+    button(how(), '不分攤').click();
+    await settle();
+    button(overlay(), '儲存').click();
+    await settle();
+    expect(manager.updateCost).toHaveBeenCalledWith(
+      'c-pre',
+      expect.objectContaining({ shared: false, splitMethod: SplitMethod.BY_AMOUNT }),
+    );
+  });
+
   it('edits a cost with the same form, prefilled', async () => {
     const { el, manager, settle } = await setup();
     manager.updateCost.mockResolvedValue({ cost: PREVIEW });

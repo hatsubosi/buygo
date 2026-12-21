@@ -41,6 +41,15 @@ export const SPLIT_LABELS: Record<number, string> = {
 
 export const SPLITS = [SplitMethod.BY_AMOUNT, SplitMethod.PER_HEAD, SplitMethod.BY_QUANTITY];
 
+/** The choice 「不分攤」 of how a cost is shared; the others are the split methods' numbers. */
+export const NOT_SHARED = 'none';
+
+/** How a cost is shared, as the four-way switch offers it: not at all, or one of the three ways. */
+export const HOWS: { value: string; label: string }[] = [
+  { value: NOT_SHARED, label: '不分攤' },
+  ...SPLITS.map((s) => ({ value: String(s), label: SPLIT_LABELS[s] })),
+];
+
 /** A signed whole-dollar amount without the currency: 1,950 or -40. */
 export function plain(amount: bigint): string {
   return amount < 0n ? `-${groupDigits((-amount).toString())}` : groupDigits(amount.toString());

@@ -49,21 +49,18 @@ import {
   type CostDraft,
   type CostState,
   costState,
+  HOWS,
   KIND_LABELS,
+  NOT_SHARED,
   plain,
   profitView,
   rateError,
   shareRows,
   shippingNote,
-  SPLIT_LABELS,
-  SPLITS,
   STATE_VIEW,
   twd,
 } from './costs-view';
 import { RepriceDialogComponent, type RepriceDialogData } from './reprice-dialog';
-
-/** The choice 「不分攤」 of how a cost is shared; the others are the split methods' numbers. */
-const NOT_SHARED = 'none';
 
 /** CO-05, GB-17, PR-12 and field checks speak in the server's own sentence. */
 function serverText(err: unknown): string {
@@ -112,10 +109,7 @@ export class CostsPageComponent implements OnInit {
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
   /** How a cost is shared: not at all, or one of the three ways. */
-  protected readonly hows: UiSegment<string>[] = [
-    { value: NOT_SHARED, label: '不分攤' },
-    ...SPLITS.map((s) => ({ value: String(s), label: SPLIT_LABELS[s] })),
-  ];
+  protected readonly hows: UiSegment<string>[] = HOWS;
   /** Cost ID → the choice being saved, shown until the answer comes. */
   private readonly choosing = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly pricingOpen = signal(false);
@@ -407,6 +401,7 @@ export class CostsPageComponent implements OnInit {
     this.dialog
       .open<CostDialogComponent, CostDialogData, CostDialogResult>(CostDialogComponent, {
         data,
+        size: 'form',
         sheetOnPhone: true,
       })
       .closed.subscribe((result) => {

@@ -4,18 +4,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CostKind, SplitMethod } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { UiButton } from '../../../../shared/ui/button/button';
-import { UiChoice } from '../../../../shared/ui/choice/choice';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiField, UiInput } from '../../../../shared/ui/field/field';
+import { UiSegmented, type UiSegment } from '../../../../shared/ui/segmented/segmented';
 import {
   costErrors,
   type CostDraft,
   type CostField,
+  HOWS,
   KIND_LABELS,
   KINDS,
-  SPLIT_LABELS,
-  SPLITS,
+  NOT_SHARED,
 } from './costs-view';
 
 /** True once saved; 'delete' when 刪除這筆費用 was pressed: the page asks before it deletes. */
@@ -40,7 +40,8 @@ const EMPTY: CostDraft = {
 };
 
 /**
- * 新增費用 and 編輯 (AddCost / UpdateCost): kind, name, amount, currency, sharing.
+ * 新增費用 and 編輯 (AddCost / UpdateCost): kind, name, amount, currency, and how it is
+ * shared, with the same four-way switch as the list.
  * Editing also offers 刪除這筆費用, which closes with 'delete'.
  */
 @Component({
@@ -49,11 +50,11 @@ const EMPTY: CostDraft = {
   imports: [
     ReactiveFormsModule,
     UiButton,
-    UiChoice,
     UiDialogCancel,
     UiDialogFrame,
     UiField,
     UiInput,
+    UiSegmented,
   ],
   template: `
     <ui-dialog-frame [title]="data.draft ? '編輯費用' : '新增費用'" [error]="error()">
@@ -82,16 +83,16 @@ const EMPTY: CostDraft = {
             </select>
           </ui-field>
         </div>
-        <ui-choice>
-          <input type="checkbox" formControlName="shared" data-testid="cost-shared" />向成員分攤
-        </ui-choice>
-        <ui-field label="分攤方式">
-          <select uiInput formControlName="split" data-testid="cost-split">
-            @for (s of splits; track s) {
-              <option [ngValue]="s">{{ splitLabels[s] }}</option>
-            }
-          </select>
-        </ui-field>
+        <div class="how">
+          <span class="lab">向成員分攤，怎麼分</span>
+          <ui-segmented
+            wrap
+            label="分攤方式"
+            [options]="hows"
+            [value]="how()"
+            (valueChange)="onHow($event)"
+          />
+        </div>
         <p class="note">
           分攤要再按「確定分攤」才會算進每個人的應付金額；之前只是預估。外幣換成台幣用實際結匯匯率，沒填就用報價匯率。
         </p>
@@ -132,6 +133,16 @@ const EMPTY: CostDraft = {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 10px;
     }
+    .how {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lab {
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+    }
     .note {
       margin: 0;
       color: var(--text-muted);
@@ -147,8 +158,7 @@ export class CostDialogComponent {
   protected readonly data = inject<CostDialogData>(DIALOG_DATA);
   protected readonly kinds = KINDS;
   protected readonly kindLabels = KIND_LABELS;
-  protected readonly splits = SPLITS;
-  protected readonly splitLabels = SPLIT_LABELS;
+  protected readonly hows: UiSegment<string>[] = HOWS;
 
   private readonly start = this.data.draft ?? EMPTY;
   protected readonly form = new FormGroup({
@@ -168,6 +178,19 @@ export class CostDialogComponent {
     return costErrors(this.form.getRawValue());
   });
   protected readonly error = signal('');
+  /** The switch's choice: 不分攤, or the way a shared cost is split. */
+  protected readonly how = computed(() => {
+    this.value();
+    const v = this.form.getRawValue();
+    return v.shared ? String(v.split) : NOT_SHARED;
+  });
+
+  /** 不分攤 turns sharing off and keeps the way it had; a way turns it on. */
+  protected onHow(how: string | undefined): void {
+    if (how === undefined) return;
+    if (how === NOT_SHARED) this.form.controls.shared.setValue(false);
+    else this.form.patchValue({ shared: true, split: Number(how) as SplitMethod });
+  }
 
   protected errorOf(field: CostField): string {
     return this.submitted() ? (this.errors()[field] ?? '') : '';
