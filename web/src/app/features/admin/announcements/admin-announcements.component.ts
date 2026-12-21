@@ -146,7 +146,7 @@ export class AdminAnnouncementsComponent implements OnInit {
       }
       throw new Error(failureText(err), { cause: err });
     }
-    this.toast.show(editing ? '已儲存' : '已發布');
+    this.toast.show(editing ? '已儲存' : '已發佈');
     if (editing && this.editing()?.id === editing.id) this.editing.set(null);
     await this.load();
   };

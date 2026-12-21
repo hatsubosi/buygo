@@ -123,7 +123,7 @@ import {
               </button>
             }
             <button uiButton="primary" type="submit" size="page" [submitting]="submitting()">
-              {{ editing() ? '儲存' : '發布' }}
+              {{ editing() ? '儲存' : '發佈' }}
             </button>
           </div>
           @if (editing()) {

@@ -145,7 +145,7 @@ describe('AdminAnnouncementsComponent: the list', () => {
     const { el } = await setup();
     const text = el.textContent!;
     for (const word of ['顯示中', '還沒開始', '已結束']) expect(text).toContain(word);
-    for (const word of ['已發布', '排程中', '已下架']) expect(text).not.toContain(word);
+    for (const word of ['已發佈', '排程中', '已下架']) expect(text).not.toContain(word);
   });
 
   it('makes each row a button whose name has its title, with 刪除 only inside the form', async () => {
@@ -182,7 +182,7 @@ describe('AdminAnnouncementsComponent: the list', () => {
     const { fixture, el, service } = await setup();
     const justNow = create(AnnouncementSchema, {
       id: 'new',
-      title: '剛發布',
+      title: '剛發佈',
       startsAt: timestampFromDate(new Date(NOW.getTime() + 30_000)),
     });
     // The page loaded at NOW; 30 s later (no minute tick yet) a reload brings the new row.
@@ -225,18 +225,18 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
   it('shows the create form beside the list, with no 新增公告 button', async () => {
     const { el } = await setup();
     expect(el.querySelector('ui-sheet h2')?.textContent).toBe('新增公告');
-    expect(button(el, '發布')).toBeDefined();
+    expect(button(el, '發佈')).toBeDefined();
     expect(button(el, '新增公告')).toBeUndefined();
   });
 
   it('publishes, reloads the list from the server, and says so', async () => {
     const { fixture, el, service, toast } = await setup();
     type(field(el, 'title'), '新公告');
-    await click(fixture, button(el, '發布'));
+    await click(fixture, button(el, '發佈'));
     expect(service.create).toHaveBeenCalledTimes(1);
     expect(service.create.mock.calls[0][0]).toMatchObject({ title: '新公告', pinned: false });
     expect(service.list).toHaveBeenCalledTimes(2);
-    expect(toast.current()?.message).toBe('已發布');
+    expect(toast.current()?.message).toBe('已發佈');
   });
 
   it('puts the editing row into the form with every field, and saves with its id', async () => {
@@ -277,7 +277,7 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
     service.create.mockRejectedValueOnce(new ConnectError('boom', Code.Unavailable));
     type(field(el, 'title'), '新公告');
     type(field(el, 'body'), '內文');
-    await click(fixture, button(el, '發布'));
+    await click(fixture, button(el, '發佈'));
     expect(el.querySelector('form [role="alert"]')?.textContent).toContain(
       '連不上伺服器，請再試一次',
     );
@@ -293,7 +293,7 @@ describe('AdminAnnouncementsComponent: create and edit (desktop panel)', () => {
       new ConnectError('ends_at 必須晚於 starts_at', Code.InvalidArgument),
     );
     type(field(el, 'title'), '新公告');
-    await click(fixture, button(el, '發布'));
+    await click(fixture, button(el, '發佈'));
     expect(el.querySelector('form [role="alert"]')?.textContent).toContain(
       'ends_at 必須晚於 starts_at',
     );
@@ -420,7 +420,7 @@ describe('AdminAnnouncementsComponent: phone (bottom sheet)', () => {
     expect(sheet.querySelector('.ui-dialog__title')?.textContent).toBe('新增公告');
     expect(sheet.querySelectorAll('form')).toHaveLength(1);
     expect(sheet.querySelector('ui-sheet')).toBeNull();
-    expect(button(sheet, '發布')).toBeDefined();
+    expect(button(sheet, '發佈')).toBeDefined();
   });
 
   it('opens 編輯 prefilled in the same sheet, and closes it after saving', async () => {
@@ -454,10 +454,10 @@ describe('AdminAnnouncementsComponent: phone (bottom sheet)', () => {
     const { fixture, el, service } = await setup({ phone: true });
     service.create.mockRejectedValueOnce(new ConnectError('boom', Code.Internal));
     await click(fixture, button(el, '新增公告'));
-    type(field(dialog()!, 'title'), '要發布的');
-    await click(fixture, button(dialog()!, '發布'));
+    type(field(dialog()!, 'title'), '要發佈的');
+    await click(fixture, button(dialog()!, '發佈'));
     expect(dialog()).not.toBeNull();
-    expect(field(dialog()!, 'title').value).toBe('要發布的');
+    expect(field(dialog()!, 'title').value).toBe('要發佈的');
     expect(dialog()!.textContent).toContain('操作失敗，請再試一次');
   });
 

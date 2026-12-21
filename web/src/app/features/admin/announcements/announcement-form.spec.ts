@@ -64,7 +64,7 @@ describe('AnnouncementFormComponent', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('creating: empty, starts at the current minute, 發布, no 取消', async () => {
+  it('creating: empty, starts at the current minute, 發佈, no 取消', async () => {
     const { fixture, el } = await setup();
     expect(el.querySelector('h2')?.textContent).toBe('新增公告');
     expect(field(el, 'title').value).toBe('');
@@ -80,7 +80,7 @@ describe('AnnouncementFormComponent', () => {
     expect(el.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
     expect(el.textContent).toContain('結束顯示');
     expect(el.textContent).toContain('不填就一直顯示');
-    expect(button(el, '發布')).toBeDefined();
+    expect(button(el, '發佈')).toBeDefined();
     expect(button(el, '取消')).toBeUndefined();
   });
 
@@ -96,7 +96,7 @@ describe('AnnouncementFormComponent', () => {
     const { fixture, el, run } = await setup();
     document.body.append(el);
     type(field(el, 'title'), '   ');
-    await press(fixture, el, '發布');
+    await press(fixture, el, '發佈');
     expect(run).not.toHaveBeenCalled();
     expect(el.textContent).toContain('請填寫標題');
     expect(field(el, 'title').getAttribute('aria-invalid')).toBe('true');
@@ -119,7 +119,7 @@ describe('AnnouncementFormComponent', () => {
     type(field(el, 'title'), '字'.repeat(101));
     addEnds(fixture, el);
     type(field(el, 'endsAt'), '2026-12-12T10:07');
-    await press(fixture, el, '發布');
+    await press(fixture, el, '發佈');
     expect(run).not.toHaveBeenCalled();
     expect(el.textContent).toContain('標題最多 100 字');
     expect(el.textContent).toContain('結束時間要晚於開始時間');
@@ -129,7 +129,7 @@ describe('AnnouncementFormComponent', () => {
     const { fixture, el, run } = await setup();
     type(field(el, 'title'), '標題');
     type(field(el, 'body'), '字'.repeat(5001));
-    await press(fixture, el, '發布');
+    await press(fixture, el, '發佈');
     expect(run).not.toHaveBeenCalled();
     expect(el.textContent).toContain('內文最多 5,000 字');
   });
@@ -141,7 +141,7 @@ describe('AnnouncementFormComponent', () => {
     addEnds(fixture, el);
     type(field(el, 'endsAt'), '2026-12-13T10:00');
     el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
-    await press(fixture, el, '發布');
+    await press(fixture, el, '發佈');
 
     expect(run).toHaveBeenCalledTimes(1);
     const [payload, editing] = run.mock.calls[0];
@@ -163,7 +163,7 @@ describe('AnnouncementFormComponent', () => {
     expect(field(el, 'startsAt').value).toBe('2026-12-12T10:00');
     expect(field(el, 'endsAt').value).toBe('2026-12-20T10:00');
     expect(el.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
-    expect(button(el, '發布')).toBeUndefined();
+    expect(button(el, '發佈')).toBeUndefined();
     await press(fixture, el, '取消');
     expect(cancelled).toHaveBeenCalledTimes(1);
   });
@@ -199,16 +199,16 @@ describe('AnnouncementFormComponent', () => {
     const { fixture, el, run, saved } = await setup(null, () =>
       Promise.reject(new Error('連不上伺服器，請再試一次')),
     );
-    type(field(el, 'title'), '要發布的');
+    type(field(el, 'title'), '要發佈的');
     type(field(el, 'body'), '內文');
-    await press(fixture, el, '發布');
+    await press(fixture, el, '發佈');
     expect(run).toHaveBeenCalledTimes(1);
     const alert = el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('連不上伺服器，請再試一次');
-    expect(field(el, 'title').value).toBe('要發布的');
+    expect(field(el, 'title').value).toBe('要發佈的');
     expect(field(el, 'body').value).toBe('內文');
     expect(saved).not.toHaveBeenCalled();
-    expect(button(el, '發布')!.disabled).toBe(false);
+    expect(button(el, '發佈')!.disabled).toBe(false);
   });
 
   it('keeps the button busy until the request is back, and sends once', async () => {
@@ -218,15 +218,15 @@ describe('AnnouncementFormComponent', () => {
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
     type(field(el, 'title'), '標題');
-    button(el, '發布')!.click();
-    button(el, '發布')!.click();
+    button(el, '發佈')!.click();
+    button(el, '發佈')!.click();
     fixture.detectChanges();
-    expect(button(el, '發布')!.disabled).toBe(true);
+    expect(button(el, '發佈')!.disabled).toBe(true);
     expect(run).toHaveBeenCalledTimes(1);
     finish();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(button(el, '發布')!.disabled).toBe(false);
+    expect(button(el, '發佈')!.disabled).toBe(false);
   });
 
   it('knows when there is typed input to lose', async () => {
