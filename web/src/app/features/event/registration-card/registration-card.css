@@ -197,10 +197,14 @@
   color: var(--text-muted);
   cursor: pointer;
 }
+/* The room to press is 44px each way: the pad grows outwards, away from the other button. */
 .step::after {
   content: '';
   position: absolute;
-  inset: -2px 0;
+  inset: -2px 0 -2px -4px;
+}
+.step + .step::after {
+  inset: -2px -4px -2px 0;
 }
 .step + .step {
   border-left: 1px solid var(--line);
