@@ -13,6 +13,7 @@ import type { Announcement } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AdminAnnouncementsService } from '../../../core/user/admin-announcements.service';
 import { UiPage } from '../../../shared/ui/page/page';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiChip } from '../../../shared/ui/chip/chip';
 import { UiConfirmDialog } from '../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
@@ -57,6 +58,7 @@ function isNotFound(err: unknown): boolean {
     AdminHeaderComponent,
     AnnouncementFormComponent,
     UiButton,
+    UiChip,
     UiPage,
     UiSkeleton,
     UiEmpty,

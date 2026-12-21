@@ -131,7 +131,7 @@ describe('AdminAnnouncementsComponent: the list', () => {
     const { el } = await setup();
     const cells = rowsOf(el).map((r) => [
       r.querySelector('[data-testid="announcement-period"]')!.textContent!.trim(),
-      r.querySelector('.name ui-tag')?.textContent?.trim() ?? null,
+      r.querySelector('.name ui-chip')?.textContent?.trim() ?? null,
       r.querySelector('.status')!.textContent!.trim(),
     ]);
     expect(cells).toEqual([

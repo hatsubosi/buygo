@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { tokenMs } from '../../utils/motion';
 import { UiCollapse } from '../collapse/collapse';
-import { UiTag } from '../tag/tag';
+import { UiChip } from '../chip/chip';
 
 /**
  * A row that keeps its content folded away (frontend.md「收合列」): the name,
@@ -31,7 +31,7 @@ import { UiTag } from '../tag/tag';
 @Component({
   selector: 'ui-fold',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiCollapse, UiTag],
+  imports: [UiChip, UiCollapse],
   host: { '[class.closed-only]': 'closedOnly()', '[class.is-open]': 'open()' },
   template: `
     <details [open]="shown()" (toggle)="toggled($any($event.target).open)">
@@ -43,7 +43,7 @@ import { UiTag } from '../tag/tag';
           }
         </span>
         @if (mark()) {
-          <ui-tag tone="selected" class="mark">{{ mark() }}</ui-tag>
+          <ui-chip class="mark">{{ mark() }}</ui-chip>
         }
       </summary>
       <div class="body" [uiCollapse]="open()"><ng-content /></div>

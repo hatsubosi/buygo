@@ -126,10 +126,10 @@ describe('UiFold', () => {
 
   it('puts a label beside the arrow when the page gives one', () => {
     const { fixture, el } = setup();
-    expect(el.querySelector('summary ui-tag')).toBeNull();
+    expect(el.querySelector('summary ui-chip')).toBeNull();
     fixture.componentInstance.mark.set('改過');
     fixture.detectChanges();
-    expect(el.querySelector('summary ui-tag')?.textContent?.trim()).toBe('改過');
+    expect(el.querySelector('summary ui-chip')?.textContent?.trim()).toBe('改過');
   });
 });
 

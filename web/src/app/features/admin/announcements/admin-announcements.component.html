@@ -27,7 +27,7 @@
               <span class="name">
                 <b data-testid="announcement-title">{{ v.a.title }}</b>
                 @if (v.a.pinned) {
-                  <ui-tag tone="closed">置頂</ui-tag>
+                  <ui-chip>置頂</ui-chip>
                 }
               </span>
               <ui-tag class="status" [tone]="v.tone">{{ v.status }}</ui-tag>

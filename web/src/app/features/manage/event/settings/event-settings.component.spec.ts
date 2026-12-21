@@ -470,7 +470,7 @@ describe('the frame of the event settings page', () => {
     t.type(t.input('入場的價格'), '350');
     await t.settle();
     expect(t.el.querySelector('[data-testid="changed-parts"]')?.textContent).toBe('項目');
-    expect(t.el.querySelector('#items summary ui-tag')?.textContent?.trim()).toBe('改過');
+    expect(t.el.querySelector('#items summary ui-chip')?.textContent?.trim()).toBe('改過');
     t.click('還原');
     await t.settle();
     await t.settle();

@@ -602,8 +602,8 @@ describe('the frame of the group buy settings page', () => {
     const bar = must(t.el.querySelector('[role="group"][aria-label="儲存設定"]'));
     expect(bar.textContent).toContain('有還沒儲存的變更');
     expect(t.el.querySelector('[data-testid="changed-parts"]')?.textContent).toBe('基本資料');
-    expect(t.el.querySelector('#basic summary ui-tag')?.textContent?.trim()).toBe('改過');
-    expect(t.el.querySelector('#price summary ui-tag')).toBeNull();
+    expect(t.el.querySelector('#basic summary ui-chip')?.textContent?.trim()).toBe('改過');
+    expect(t.el.querySelector('#price summary ui-chip')).toBeNull();
     t.type(t.input('報價匯率'), '0.3');
     await t.settle();
     expect(t.el.querySelector('[data-testid="changed-parts"]')?.textContent).toBe(
@@ -618,7 +618,7 @@ describe('the frame of the group buy settings page', () => {
     await t.settle();
     await t.settle();
     expect(t.button('儲存')).toBeUndefined();
-    expect(t.el.querySelector('summary ui-tag')).toBeNull();
+    expect(t.el.querySelector('summary ui-chip')).toBeNull();
   });
 
   it('puts everything back with 還原, sending nothing', async () => {
