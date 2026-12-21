@@ -68,7 +68,8 @@
   font-weight: 700;
 }
 
-.sub,
+/* span.sub: the page header's own host class is also "sub". */
+span.sub,
 .nothing,
 .off,
 .count {
@@ -76,7 +77,7 @@
   font-size: 13px;
 }
 
-.sub {
+span.sub {
   display: block;
   overflow-wrap: anywhere;
 }

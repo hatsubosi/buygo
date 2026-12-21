@@ -85,7 +85,7 @@ export class PaymentsPageComponent implements OnInit {
   );
   /** A card with nothing pending opens its order. */
   protected readonly link = (card: PaymentCard): PaymentCardLink => ({
-    text: '開啟訂單',
+    text: '查看訂單',
     commands: ['/manage/g', this.id, 'orders', card.id],
   });
 

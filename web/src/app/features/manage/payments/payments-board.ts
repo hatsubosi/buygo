@@ -19,7 +19,7 @@ export interface PaymentChip {
   count: number | null;
 }
 
-/** Where a card without pending records links to (開啟訂單, 開啟報名). */
+/** Where a card without pending records links to (查看訂單, 查看報名). */
 export interface PaymentCardLink {
   text: string;
   commands: readonly unknown[];

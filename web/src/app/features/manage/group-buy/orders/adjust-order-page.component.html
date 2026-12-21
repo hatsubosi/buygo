@@ -357,16 +357,6 @@
                 <ui-tag [tone]="p.status.tone">{{ p.status.label }}</ui-tag>
                 @if (!archived() && (p.canConfirm || p.canReject)) {
                   <span class="rcd__acts">
-                    @if (p.canConfirm) {
-                      <button
-                        uiButton="secondary"
-                        size="small"
-                        type="button"
-                        (click)="decide(p, 'confirm')"
-                      >
-                        確認
-                      </button>
-                    }
                     @if (p.canReject) {
                       <button
                         uiButton="secondary"
@@ -375,6 +365,16 @@
                         (click)="decide(p, 'reject')"
                       >
                         退回
+                      </button>
+                    }
+                    @if (p.canConfirm) {
+                      <button
+                        uiButton="secondary"
+                        size="small"
+                        type="button"
+                        (click)="decide(p, 'confirm')"
+                      >
+                        確認
                       </button>
                     }
                   </span>

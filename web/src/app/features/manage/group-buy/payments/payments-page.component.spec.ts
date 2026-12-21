@@ -252,7 +252,7 @@ describe('PaymentsPageComponent', () => {
     expect(text(mia.querySelector('ui-tag'))).toBe('已付清');
     expect(text(mia.querySelector('header'))).toContain('應付 NT$860・已付 NT$860');
     expect(mia.querySelector('[data-payment] button')).toBeNull();
-    expect(text(mia.querySelector('a'))).toContain('開啟訂單');
+    expect(text(mia.querySelector('a'))).toContain('查看訂單');
     expect(card(el, 'o2')).toBeTruthy();
   });
 
@@ -283,13 +283,13 @@ describe('PaymentsPageComponent', () => {
     expect(text(mia.querySelector('ui-tag'))).toBe('已付清');
   });
 
-  it('shows only the summary and 開啟訂單 for an order without pending records', async () => {
+  it('shows only the summary and 查看訂單 for an order without pending records', async () => {
     const { el } = await setup({ first: res([paid]) });
     const mia = card(el, 'o1');
     expect(mia.querySelector('button')).toBeNull();
     const link = mia.querySelector('a');
     expect(link?.getAttribute('href')).toBe('/manage/g/g1/orders/o1');
-    expect(text(link)).toContain('開啟訂單');
+    expect(text(link)).toContain('查看訂單');
     expect(text(mia)).toContain('沒有待確認的付款');
   });
 

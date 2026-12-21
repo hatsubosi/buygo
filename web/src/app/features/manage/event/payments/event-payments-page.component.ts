@@ -152,7 +152,7 @@ export class EventPaymentsPageComponent implements OnInit {
   );
   /** A card with nothing pending opens the registration list, searched by name. */
   protected readonly link = (card: PaymentCard): PaymentCardLink => ({
-    text: '開啟報名',
+    text: '查看報名',
     commands: ['/manage/e', this.id, 'registrations'],
     queryParams: { q: card.name },
   });

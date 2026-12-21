@@ -40,7 +40,7 @@ ui-due + .err {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 4px 4px 14px;
+  padding: 4px 14px;
 }
 
 .none span,

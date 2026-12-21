@@ -240,10 +240,10 @@ describe('AdjustOrderPageComponent', () => {
     // One primary button on the page, 儲存, and failing is a danger.
     expect(Array.from(el.querySelectorAll('.ui-btn--primary')).map(text)).toEqual(['儲存']);
     expect(button(el, '標為失敗').classList).toContain('ui-btn--danger');
-    // PY-07: pending → 確認/退回, confirmed → 退回, rejected → 確認.
+    // PY-07: pending → 退回/確認 (the payments board's order), confirmed → 退回, rejected → 確認.
     const acts = (id: string) =>
       Array.from(el.querySelectorAll(`[data-payment="${id}"] button`)).map(text);
-    expect(acts('p-pend')).toEqual(['確認', '退回']);
+    expect(acts('p-pend')).toEqual(['退回', '確認']);
     expect(acts('p-conf')).toEqual(['退回']);
     expect(acts('p-rej')).toEqual(['確認']);
   });
