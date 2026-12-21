@@ -138,6 +138,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('scan-finder')).toHaveAttribute('data-camera', 'off', {
         timeout: 15_000,
       });
+      // The panel fades in: it is looked at once it is fully there.
+      await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
       await check('scan-no-camera', '掃報到碼', 'dialog');
       await page.getByTestId('scan-close').click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
