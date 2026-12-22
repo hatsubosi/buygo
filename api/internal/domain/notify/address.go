@@ -108,9 +108,9 @@ func AddressHash(address string) []byte {
 	return sum[:]
 }
 
-// RequesterHash is how mail_sends names who asked for a confirmation letter:
-// the SHA-256 of their smallest login identity, "provider:subject", which is
-// the same after deleting themselves and signing in again.
+// RequesterHash is how mail_sends names someone who asked for a confirmation
+// letter: the SHA-256 of a login identity, "provider:subject", which is the
+// same after deleting themselves and signing in again, or of "user:ID".
 func RequesterHash(identity string) []byte {
 	sum := sha256.Sum256([]byte(identity))
 	return sum[:]

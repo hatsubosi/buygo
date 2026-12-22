@@ -153,7 +153,7 @@ type letter struct {
 	class notify.Class
 	rows  []notify.Row
 	// requester is who asked for a confirmation; nil for every other letter.
-	requester []byte
+	requester [][]byte
 }
 
 // refusals counts the letters of a round refused one after another: the

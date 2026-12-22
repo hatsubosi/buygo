@@ -145,44 +145,50 @@ func (r *NotificationRepository) SentTo(ctx context.Context, addressHash []byte,
 	return sentTo(r.db.WithContext(ctx), addressHash, since)
 }
 
-// requester reads who to count a user's confirmation requests against. Every
-// user has a login; one without is counted by ID.
-func requester(db *gorm.DB, userID string) ([]byte, error) {
+// requester reads who to count a user's confirmation requests against: every
+// login they have, smallest first, and their ID, which stays when the logins
+// change.
+func requester(db *gorm.DB, userID string) ([][]byte, error) {
 	var found []string
 	if err := db.Raw(`SELECT provider || ':' || subject FROM user_identities WHERE user_id = ?
-		ORDER BY (provider || ':' || subject) COLLATE "C" LIMIT 1`, userID).Scan(&found).Error; err != nil {
+		ORDER BY (provider || ':' || subject) COLLATE "C"`, userID).Scan(&found).Error; err != nil {
 		return nil, err
 	}
-	if len(found) == 0 {
-		return notify.RequesterHash("user:" + userID), nil
+	found = append(found, "user:"+userID)
+	hashes := make([][]byte, len(found))
+	for i, who := range found {
+		hashes[i] = notify.RequesterHash(who)
 	}
-	return notify.RequesterHash(found[0]), nil
+	return hashes, nil
 }
 
-// Requester returns the user's requester hash.
-func (r *NotificationRepository) Requester(ctx context.Context, userID string) ([]byte, error) {
+// Requester returns the user's requester hashes.
+func (r *NotificationRepository) Requester(ctx context.Context, userID string) ([][]byte, error) {
 	return requester(r.db.WithContext(ctx), userID)
 }
 
-func sentBy(db *gorm.DB, hash []byte, since time.Time) (int, error) {
+// sentBy counts the letters recorded against any of hashes. No index: the
+// table holds two days.
+func sentBy(db *gorm.DB, hashes [][]byte, since time.Time) (int, error) {
 	var n int
-	err := db.Raw(`SELECT count(*) FROM mail_sends WHERE requester_hash = ? AND sent_at > ?`, hash, since).Scan(&n).Error
+	err := db.Raw(`SELECT count(*) FROM mail_sends WHERE requester_hashes && ?::bytea[] AND sent_at > ?`,
+		pq.ByteaArray(hashes), since).Scan(&n).Error
 	return n, err
 }
 
 // SentBy counts the confirmation letters a requester led to since a time.
-func (r *NotificationRepository) SentBy(ctx context.Context, requesterHash []byte, since time.Time) (int, error) {
-	return sentBy(r.db.WithContext(ctx), requesterHash, since)
+func (r *NotificationRepository) SentBy(ctx context.Context, requesterHashes [][]byte, since time.Time) (int, error) {
+	return sentBy(r.db.WithContext(ctx), requesterHashes, since)
 }
 
 // RecordSend reserves one letter.
-func (r *NotificationRepository) RecordSend(ctx context.Context, class notify.Class, addressHash, requesterHash []byte, at time.Time) (string, error) {
+func (r *NotificationRepository) RecordSend(ctx context.Context, class notify.Class, addressHash []byte, requesterHashes [][]byte, at time.Time) (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return "", err
 	}
-	return id.String(), r.db.WithContext(ctx).Exec(`INSERT INTO mail_sends (id, sent_at, class, address_hash, requester_hash)
-		VALUES (?, ?, ?, ?, ?)`, id.String(), at, string(class), addressHash, requesterHash).Error
+	return id.String(), r.db.WithContext(ctx).Exec(`INSERT INTO mail_sends (id, sent_at, class, address_hash, requester_hashes)
+		VALUES (?, ?, ?, ?, ?)`, id.String(), at, string(class), addressHash, pq.ByteaArray(requesterHashes)).Error
 }
 
 // Unsend removes a reservation.

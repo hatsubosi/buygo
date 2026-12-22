@@ -477,12 +477,11 @@ CREATE TABLE mail_sends (
     sent_at      timestamptz NOT NULL,
     class        text NOT NULL CHECK (class IN ('confirm', 'activity', 'deadline')),
     address_hash bytea NOT NULL,                -- 小寫、去掉 +後綴的地址的 SHA-256
-    requester_hash bytea,                       -- 只有確認信：要求的人最小的登入方式 provider:subject 的 SHA-256
-    CONSTRAINT mail_sends_requester_check CHECK (requester_hash IS NULL OR class = 'confirm')
+    requester_hashes bytea[],                   -- 只有確認信：要求的人當時每個登入方式 provider:subject 與本人 ID 的 SHA-256
+    CONSTRAINT mail_sends_requester_check CHECK (requester_hashes IS NULL OR class = 'confirm')
 );
 CREATE INDEX mail_sends_sent_at_idx ON mail_sends (sent_at);
 CREATE INDEX mail_sends_address_idx ON mail_sends (address_hash, sent_at);
-CREATE INDEX mail_sends_requester_idx ON mail_sends (requester_hash, sent_at) WHERE requester_hash IS NOT NULL;
 
 -- 寄件匣。沒有任何外鍵：外鍵就是一把鎖，而寫這裡的交易可能只握著訂單的鎖。
 CREATE TABLE notifications (

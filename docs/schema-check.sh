@@ -35,7 +35,7 @@ expect_err "notification kind unknown" "insert into notifications(id,kind,contex
 expect_err "finished notification without outcome" "insert into notifications(id,kind,context_id,subject_id,created_at,not_before,done_at) values(gen_random_uuid(),'arrived',gen_random_uuid(),gen_random_uuid(),now(),now(),now())"
 expect_err "second unclaimed row without recipient" "insert into notifications(id,kind,context_id,subject_id,created_at,not_before) select gen_random_uuid(),'arrived','$GB','$GB',now(),now() from generate_series(1,2)"
 expect_err "mail class unknown" "insert into mail_sends values(gen_random_uuid(),now(),'x','a')"
-expect_err "requester on a letter that is no confirmation" "insert into mail_sends values(gen_random_uuid(),now(),'activity','a','r')"
+expect_err "requester on a letter that is no confirmation" "insert into mail_sends values(gen_random_uuid(),now(),'activity','a',array['r'::bytea])"
 expect_err "second pending address for one user" "insert into email_changes(user_id,email,token,created_at,expires_at) select (select id from users limit 1),'a@example.com','t'||g,now(),now() from generate_series(1,2) g"
 expect_err "duplicate confirmation token" "insert into email_changes(user_id,email,token,created_at,expires_at) select id,'a@example.com','same',now(),now() from users limit 2"
 expect_err "VIP rate zero" "update group_buys set vip_exchange_rate = 0 where id = '$GB'"

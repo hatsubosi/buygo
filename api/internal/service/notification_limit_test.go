@@ -152,7 +152,7 @@ func TestRule_NT10_RequesterLimitWhenSent(t *testing.T) {
 	e.identity(t, u.ID, "line", "eager")
 	for range 5 {
 		_, err := e.repo.RecordSend(context.Background(), notify.ClassConfirm, notify.AddressHash("x@example.com"),
-			notify.RequesterHash("line:eager"), sh.clk.Now())
+			[][]byte{notify.RequesterHash("line:eager")}, sh.clk.Now())
 		require.NoError(t, err)
 	}
 	assert.Equal(t, 0, e.send(t))

@@ -104,13 +104,14 @@ type Outbox interface {
 
 	Sent(ctx context.Context, since time.Time) (Sent, error)
 	SentTo(ctx context.Context, addressHash []byte, since time.Time) (int, error)
-	// Requester is the RequesterHash of the user.
-	Requester(ctx context.Context, userID string) ([]byte, error)
+	// Requester is the RequesterHash of each of the user's logins and of
+	// their ID.
+	Requester(ctx context.Context, userID string) ([][]byte, error)
 	// SentBy counts the confirmation letters a requester led to since a time.
-	SentBy(ctx context.Context, requesterHash []byte, since time.Time) (int, error)
+	SentBy(ctx context.Context, requesterHashes [][]byte, since time.Time) (int, error)
 	// RecordSend reserves one letter before the server is spoken to and
-	// returns the reservation; requesterHash is nil but for a confirmation.
-	RecordSend(ctx context.Context, class Class, addressHash, requesterHash []byte, at time.Time) (string, error)
+	// returns the reservation; requesterHashes is nil but for a confirmation.
+	RecordSend(ctx context.Context, class Class, addressHash []byte, requesterHashes [][]byte, at time.Time) (string, error)
 	// Unsend removes a reservation whose letter was never handed over.
 	Unsend(ctx context.Context, id string) error
 

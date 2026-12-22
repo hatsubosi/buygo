@@ -108,7 +108,7 @@ func TestRule_NT10_MigrationAddsTheRequester(t *testing.T) {
 	require.NoError(t, err)
 	mustExec(t, db, `INSERT INTO mail_sends (id, sent_at, class, address_hash) VALUES (gen_random_uuid(), now(), 'activity', 'a')`)
 
-	_, err = p.Up(ctx)
+	_, err = p.UpTo(ctx, 21)
 	require.NoError(t, err)
 	mustExec(t, db, `INSERT INTO mail_sends (id, sent_at, class, address_hash, requester_hash)
 		VALUES (gen_random_uuid(), now(), 'confirm', 'a', 'r')`)
