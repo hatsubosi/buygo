@@ -85,7 +85,7 @@ func (r *GroupBuyRepository) AddManagersFromFavorites(ctx context.Context, group
 		return writeNotifications(tx, noticesFor(notices, added))
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return result, nil
 }

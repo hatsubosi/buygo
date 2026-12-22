@@ -383,7 +383,7 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 		return writeNotifications(tx, notices)
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return updated, nil
 }
@@ -464,7 +464,7 @@ func (r *GroupBuyRepository) UpdateStatus(ctx context.Context, id string, change
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return updated, nil
 }
@@ -509,7 +509,7 @@ func (r *GroupBuyRepository) Transfer(ctx context.Context, id, newCreatorID stri
 		return writeNotifications(tx, notices)
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return updated, nil
 }

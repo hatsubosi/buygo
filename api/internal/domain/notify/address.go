@@ -5,10 +5,10 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 )
@@ -52,17 +52,24 @@ type AddressState struct {
 	Change *EmailChange
 }
 
-// CheckAddress accepts one plain address: no name, no space, no line break,
-// other control character or bidirectional control, a domain with a dot that
-// is no IP literal, at most MaxAddressLen characters.
+// CheckAddress accepts one plain address: no name, no space, no line break or
+// other control character, ASCII only, a domain with a dot that is no IP
+// address, at most MaxAddressLen characters. An internationalised address is
+// refused for now, in either of its forms.
 func CheckAddress(address string) error {
 	bad := func() error { return fmt.Errorf("%w: 信箱的格式不對", domainerr.ErrInvalidArgument) }
-	if !utf8.ValidString(address) || utf8.RuneCountInString(address) > MaxAddressLen {
+	ascii := func() error {
+		return fmt.Errorf("%w: 信箱目前只能用英文字母、數字與半形符號", domainerr.ErrInvalidArgument)
+	}
+	// Anything beyond ASCII can write one mailbox in ways that look alike
+	// and are counted apart.
+	if strings.ContainsFunc(address, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return ascii()
+	}
+	if len(address) > MaxAddressLen {
 		return bad()
 	}
-	if strings.ContainsFunc(address, func(r rune) bool {
-		return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
-	}) {
+	if strings.ContainsFunc(address, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 		return bad()
 	}
 	// ParseAddress also takes a display name, <angle brackets> and comments;
@@ -74,10 +81,18 @@ func CheckAddress(address string) error {
 	// Mail for localhost or an IP address would be the mail server writing to
 	// itself or to whatever the address names.
 	domain := address[strings.LastIndexByte(address, '@')+1:]
-	if strings.HasPrefix(domain, "[") || !strings.Contains(domain, ".") {
+	labels := strings.Split(strings.ToLower(domain), ".")
+	if len(labels) < 2 || strings.HasPrefix(domain, "[") || allDigits(labels[len(labels)-1]) {
 		return bad()
 	}
+	if slices.ContainsFunc(labels, func(l string) bool { return strings.HasPrefix(l, "xn--") }) {
+		return ascii()
+	}
 	return nil
+}
+
+func allDigits(s string) bool {
+	return strings.Trim(s, "0123456789") == ""
 }
 
 // AddressHash is how mail_sends names an address: the SHA-256 of its lower

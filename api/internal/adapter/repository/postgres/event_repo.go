@@ -336,7 +336,7 @@ func (r *EventRepository) Update(ctx context.Context, id string, change func(cur
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return updated, nil
 }
@@ -372,7 +372,7 @@ func (r *EventRepository) UpdateStatus(ctx context.Context, id string, change fu
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return updated, nil
 }
@@ -413,7 +413,7 @@ func (r *EventRepository) Transfer(ctx context.Context, id, newCreatorID string,
 		return writeNotifications(tx, notices)
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return updated, nil
 }
@@ -502,7 +502,7 @@ func (r *EventRepository) AddManagersFromFavorites(ctx context.Context, eventID,
 		return writeNotifications(tx, noticesFor(notices, added))
 	})
 	if err != nil {
-		return nil, err
+		return nil, txError(err)
 	}
 	return result, nil
 }

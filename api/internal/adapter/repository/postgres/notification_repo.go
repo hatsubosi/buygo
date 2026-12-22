@@ -369,10 +369,12 @@ func (r *NotificationRepository) TurnOff(ctx context.Context, token string, clas
 	return res.Error
 }
 
-// Purge deletes what the daily clearing no longer keeps.
+// Purge deletes what the daily clearing no longer keeps. One kind that fails
+// does not keep the others.
 func (r *NotificationRepository) Purge(ctx context.Context, now time.Time) (int64, error) {
 	db := r.db.WithContext(ctx)
 	var total int64
+	var failed []error
 	for _, q := range []struct {
 		sql    string
 		before time.Time
@@ -384,11 +386,12 @@ func (r *NotificationRepository) Purge(ctx context.Context, now time.Time) (int6
 	} {
 		res := db.Exec(q.sql, q.before)
 		if res.Error != nil {
-			return total, txError(res.Error)
+			failed = append(failed, txError(res.Error))
+			continue
 		}
 		total += res.RowsAffected
 	}
-	return total, nil
+	return total, errors.Join(failed...)
 }
 
 // OrderSubject returns an order and its group buy as they are now; nil when
