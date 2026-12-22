@@ -182,6 +182,10 @@ describe('ShopPageComponent', () => {
     expect(t.byLabel('增加 白色戀人')?.disabled).toBe(true);
     expect(t.el.textContent).toContain('每人限購 2');
     expect(t.el.textContent).toContain('3 件');
+    // The side sheet speaks to the member, like the next step's: 你選了 3 件.
+    const side = t.el.querySelector('ui-summary');
+    expect(side?.querySelector('h2')?.textContent).toBe('你選了 3 件');
+    expect(side?.getAttribute('aria-label')).toBe('你選的商品');
   });
 
   it('puts every spec of a product on its own row when one name is long', async () => {
@@ -279,6 +283,7 @@ describe('ShopPageComponent', () => {
     expect(
       t.el.querySelector('[data-testid="product-shirt"] ui-tag.picked')?.textContent?.trim(),
     ).toBe('已訂 1');
+    expect(t.el.querySelector('ui-summary h2')?.textContent).toBe('已訂 1 件');
     // Few left is no news once nobody can order.
     expect(t.el.querySelectorAll('ui-tag.tone-warn')).toHaveLength(0);
     expect(t.el.querySelector('[data-testid="product-shirt"]')?.textContent).toContain('剩 2');
@@ -391,6 +396,7 @@ describe('ProductPageComponent', () => {
     expect(lit()).toEqual(['黑 S']);
     expect(TestBed.inject(GroupBuyCart).quantity('black-s')).toBe(1);
     expect(t.el.textContent).toContain('這項商品已選 1 件 · NT$280');
+    expect(t.el.querySelector('.bar[role=region]')?.getAttribute('aria-label')).toBe('你選的商品');
     expect(t.el.textContent).toContain('共 1 件 NT$280');
 
     const list = TestBed.createComponent(ShopPageComponent);

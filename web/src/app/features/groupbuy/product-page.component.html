@@ -38,7 +38,7 @@
               <app-spec-choice [product]="p" [spec]="spec" [closed]="closed()" [detailed]="true" />
             }
           </section>
-          <div class="bar" uiBottomBar="row" role="region" aria-label="已選商品">
+          <div class="bar" uiBottomBar="row" role="region" aria-label="你選的商品">
             @if (!closed() || orderedHere()) {
               <span class="sum">
                 <span class="hint">{{ productLine() }}</span>

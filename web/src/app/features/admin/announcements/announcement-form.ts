@@ -82,7 +82,7 @@ import {
             (blur)="touch('body')"
           ></textarea>
         </ui-field>
-        <ui-field label="開始顯示" [hint]="startsHint()" [error]="errorOf('startsAt')">
+        <ui-field label="開始顯示時間" [hint]="startsHint()" [error]="errorOf('startsAt')">
           <input
             uiInput
             data-field="startsAt"
@@ -92,7 +92,7 @@ import {
           />
         </ui-field>
         @if (showEnds()) {
-          <ui-field label="結束顯示" optional [hint]="endsHint()" [error]="errorOf('endsAt')">
+          <ui-field label="結束顯示時間" optional [hint]="endsHint()" [error]="errorOf('endsAt')">
             <input
               uiInput
               data-field="endsAt"

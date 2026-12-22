@@ -107,7 +107,7 @@
                           0 件，不送出
                         } @else if (changed().has(r.specId)) {
                           @if (failing()) {
-                            {{ state(r.specId).quantity }} 件標記失敗，從最晚下單的開始
+                            只標 {{ state(r.specId).quantity }} 件，從最晚下單的開始
                           } @else {
                             只到 {{ state(r.specId).quantity }} 件，依下單時間分配
                           }

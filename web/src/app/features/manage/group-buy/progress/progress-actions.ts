@@ -30,10 +30,10 @@ export async function sendLines(
   }
 }
 
-/** 「確認：4 件改為海外抵達」, or 「確認：2 件標記為失敗」. */
+/** 「確認：4 件改為海外抵達」, or 「確認：2 件標為失敗」. */
 export function confirmLabel(to: S, count: number): string {
   return to === S.FAILED
-    ? `確認：${count} 件標記為失敗`
+    ? `確認：${count} 件標為失敗`
     : `確認：${count} 件改為${STATUS_LABELS[to]}`;
 }
 

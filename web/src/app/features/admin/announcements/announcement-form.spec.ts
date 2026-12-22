@@ -78,7 +78,12 @@ describe('AnnouncementFormComponent', () => {
     expect(field(el, 'endsAt').value).toBe('');
     expect(el.querySelector('button[uiAdd]')).toBeNull();
     expect(el.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
-    expect(el.textContent).toContain('結束顯示');
+    // Both times are named in full, like the button that adds the second.
+    const labels = [...el.querySelectorAll('ui-field label')].map((l) =>
+      l.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(labels).toContain('開始顯示時間');
+    expect(labels.some((l) => l?.startsWith('結束顯示時間'))).toBe(true);
     expect(el.textContent).toContain('不填就一直顯示');
     expect(button(el, '發佈')).toBeDefined();
     expect(button(el, '取消')).toBeUndefined();

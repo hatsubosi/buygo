@@ -228,15 +228,26 @@ describe('EventSettingsComponent', () => {
     const ctx = await setup();
     expect(ctx.input('活動名稱').value).toBe('12/20 桌遊聚會');
     expect(ctx.input('入場的價格').value).toBe('300');
-    expect(ctx.input('入場的上限').value).toBe('24');
+    expect(ctx.input('入場的報名上限').value).toBe('24');
+    // The field is called by the glossary's name, and so is the one behind 加上.
+    expect(
+      ctx.input('入場的報名上限').closest('ui-field')?.querySelector('label')?.textContent?.trim(),
+    ).toBe('報名上限');
+    expect(
+      ctx.el
+        .querySelector('button[aria-label="紀念骰子的報名下限"]')
+        ?.textContent?.replace(/\s+/g, ''),
+    ).toBe('+加上報名下限');
     expect(ctx.input('2 個項目的折扣').value).toBe('50');
     expect(ctx.frame.show).toHaveBeenCalled();
 
-    ctx.type(ctx.input('紀念骰子的上限'), '10');
+    ctx.type(ctx.input('紀念骰子的報名上限'), '10');
     // An empty 下限 is behind 「加上」 until it is asked for.
-    must(ctx.el.querySelector<HTMLButtonElement>('button[aria-label="紀念骰子的下限"]')).click();
+    must(
+      ctx.el.querySelector<HTMLButtonElement>('button[aria-label="紀念骰子的報名下限"]'),
+    ).click();
     await ctx.settle();
-    ctx.type(ctx.input('紀念骰子的下限'), '8');
+    ctx.type(ctx.input('紀念骰子的報名下限'), '8');
     ctx.click('新增一級');
     await ctx.settle();
     ctx.type(ctx.input('3 個項目的折扣'), '120');
@@ -283,13 +294,13 @@ describe('EventSettingsComponent', () => {
 
   it('does not send a form with a wrong field, and marks it', async () => {
     const ctx = await setup();
-    ctx.type(ctx.input('入場的上限'), '17');
+    ctx.type(ctx.input('入場的報名上限'), '17');
     await ctx.settle();
     ctx.click('儲存');
     await ctx.settle();
     expect(ctx.events.updateEvent).not.toHaveBeenCalled();
     expect(ctx.el.textContent).toContain('已報 18 個名額，上限不能少於 18');
-    expect(ctx.input('入場的上限').getAttribute('aria-invalid')).toBe('true');
+    expect(ctx.input('入場的報名上限').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('has unsaved changes from the first edit until they are saved', async () => {
@@ -483,13 +494,13 @@ describe('the frame of the event settings page', () => {
   it('opens a folded part that has a mistake and moves to the field', async () => {
     const t = await setup();
     expect(fold(t.el, 'items').open).toBe(false);
-    t.type(t.input('入場的上限'), '17');
+    t.type(t.input('入場的報名上限'), '17');
     await t.settle();
     t.click('儲存');
     await t.settle();
     expect(fold(t.el, 'items').open).toBe(true);
     expect(fold(t.el, 'payment').open).toBe(false);
-    expect(document.activeElement).toBe(t.input('入場的上限'));
+    expect(document.activeElement).toBe(t.input('入場的報名上限'));
   });
 
   it('opens the time part when the end is before the start', async () => {

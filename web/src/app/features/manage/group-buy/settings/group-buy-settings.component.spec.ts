@@ -194,6 +194,13 @@ describe('GroupBuySettingsComponent', () => {
     expect(ctx.manager.showGroupBuy.mock.calls[0][0].settings?.title).toBe('冬季代購');
     expect(ctx.input('標題').value).toBe('冬季代購');
     expect(ctx.input('自取的備註').value).toBe('面交（限雙北）');
+    expect(
+      ctx
+        .input('自取的備註')
+        .closest('ui-field')
+        ?.querySelector('label')
+        ?.textContent?.replace(/\s+/g, ''),
+    ).toBe('給成員看的備註（選填）');
     expect(ctx.el.textContent).toContain('7 / 30');
     ctx.type(ctx.input('標題'), '冬季東京代購');
     await ctx.settle();

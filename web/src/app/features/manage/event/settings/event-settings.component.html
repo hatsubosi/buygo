@@ -229,15 +229,15 @@
                     />
                   </ui-field>
                   <ui-field
-                    label="上限"
+                    label="報名上限"
                     hint="空白不限"
-                    [error]="fieldError(g.controls.max, '上限') || capError(g)"
+                    [error]="fieldError(g.controls.max, '報名上限') || capError(g)"
                   >
                     <input
                       uiInput
                       inputmode="numeric"
                       formControlName="max"
-                      [attr.aria-label]="itemLabel(g, '上限')"
+                      [attr.aria-label]="itemLabel(g, '報名上限')"
                     />
                   </ui-field>
                   <ui-choice class="item__multi"
@@ -248,12 +248,16 @@
                     />允許多名額</ui-choice
                   >
                   @if (parts.showing(g.controls.min)) {
-                    <ui-field label="下限（選填）" [error]="fieldError(g.controls.min, '下限')">
+                    <ui-field
+                      label="報名下限"
+                      optional
+                      [error]="fieldError(g.controls.min, '報名下限')"
+                    >
                       <input
                         uiInput
                         inputmode="numeric"
                         formControlName="min"
-                        [attr.aria-label]="itemLabel(g, '下限')"
+                        [attr.aria-label]="itemLabel(g, '報名下限')"
                         [attr.data-testid]="'item-min-' + i"
                       />
                     </ui-field>
@@ -292,12 +296,12 @@
                       @if (!parts.showing(g.controls.min)) {
                         <button
                           uiAdd
-                          [attr.aria-label]="itemLabel(g, '下限')"
+                          [attr.aria-label]="itemLabel(g, '報名下限')"
                           (click)="
                             parts.bringOut([g.controls.min], '[data-testid=item-min-' + i + ']')
                           "
                         >
-                          下限
+                          報名下限
                         </button>
                       }
                       @if (!parts.showing(g.controls.start) && !parts.showing(g.controls.end)) {

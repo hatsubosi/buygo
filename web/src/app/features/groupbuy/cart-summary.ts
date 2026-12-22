@@ -16,7 +16,7 @@ import type { SummaryLine } from './shop';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiBottomBar, UiButton, UiSummary, UiSummaryLine],
   template: `
-    <ui-summary class="side" role="region" aria-label="已選商品" [heading]="heading()">
+    <ui-summary class="side" role="region" aria-label="你選的商品" [heading]="heading()">
       @for (line of lines(); track line.specId) {
         <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="digits(line.amount)" />
       }
@@ -35,7 +35,7 @@ import type { SummaryLine } from './shop';
         {{ actionLabel() }}
       </button>
     </ui-summary>
-    <div class="bar" uiBottomBar="row" role="region" aria-label="已選商品">
+    <div class="bar" uiBottomBar="row" role="region" aria-label="你選的商品">
       <span class="sum">
         <span class="hint">{{ count() }} 件 · {{ closed() ? '估計' : '估計，未含運費' }}</span>
         <span class="big">{{ amount() }}</span>
@@ -62,7 +62,10 @@ export class CartSummaryComponent {
   readonly closed = input(false);
   readonly action = output<void>();
 
-  protected readonly heading = computed(() => `已選 ${this.count()} 件`);
+  /** 你選了 3 件 while choosing; once nothing can change it is what was ordered. */
+  protected readonly heading = computed(() =>
+    this.closed() ? `已訂 ${this.count()} 件` : `你選了 ${this.count()} 件`,
+  );
   protected readonly amount = computed(() => formatTwd(this.estimate()));
 
   protected digits(amount: bigint): string {

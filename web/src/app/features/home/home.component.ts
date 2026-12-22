@@ -134,7 +134,7 @@ export class HomeComponent {
       this.openCount() > 0 ? `${this.openCount()} 個團購` : '',
       this.openEvents() > 0 ? `${this.openEvents()} 個活動` : '',
     ].filter(Boolean);
-    return parts.length > 0 ? `現在有 ${parts.join('、')}開放中` : '目前沒有開放中的團購';
+    return parts.length > 0 ? `現在開放 ${parts.join('、')}` : '目前沒有開放中的團購';
   });
   /** Without a picture the featured card is a sheet of the item's own colour. */
   protected readonly coverColour = coverColour;

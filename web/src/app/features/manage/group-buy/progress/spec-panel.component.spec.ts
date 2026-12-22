@@ -229,7 +229,7 @@ describe('SpecPanelComponent', () => {
     expect(manager.previewAdvance).toHaveBeenLastCalledWith(
       expect.objectContaining({ toStatus: S.FAILED }),
     );
-    const go = must(button(el, '確認：4 件標記為失敗'));
+    const go = must(button(el, '確認：4 件標為失敗'));
     expect(go.classList.toString()).toContain('danger');
     go.click();
     fixture.detectChanges();
@@ -269,7 +269,7 @@ describe('SpecPanelComponent', () => {
     fixture.detectChanges();
     expect(stop(el, S.ORDERED).getAttribute('aria-label')).toBe('起點：下單完成，3 件');
     expect(input(el).value).toBe('3');
-    expect(button(el, '確認：3 件標記為失敗')).toBeTruthy();
+    expect(button(el, '確認：3 件標為失敗')).toBeTruthy();
   });
 
   it('closes the 失敗 dialog when the server says the numbers are old', async () => {
@@ -285,7 +285,7 @@ describe('SpecPanelComponent', () => {
     const { el, fixture, host } = await setup(manager);
     target(el, S.FAILED).click();
     fixture.detectChanges();
-    must(button(el, '確認：4 件標記為失敗')).click();
+    must(button(el, '確認：4 件標為失敗')).click();
     fixture.detectChanges();
     must(button(must(document.querySelector('ui-confirm-dialog')), '標記 4 件失敗')).click();
     await fixture.whenStable();
@@ -390,7 +390,7 @@ describe('SpecPanelComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(button(el, '確認：2 件標記為失敗')).toBeTruthy();
+    expect(button(el, '確認：2 件標為失敗')).toBeTruthy();
     expect(manager.previewAdvance).toHaveBeenLastCalledWith(
       expect.objectContaining({ fromStatus: S.ARRIVED_DOMESTIC, toStatus: S.FAILED }),
     );

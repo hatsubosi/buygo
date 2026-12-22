@@ -234,7 +234,7 @@ describe('HomeComponent', () => {
     });
     const root = f.nativeElement as HTMLElement;
     expect(text(f, 'ui-page-header .lead')).toBe('小明，午安');
-    expect(text(f, 'h1')).toBe('現在有 2 個團購開放中');
+    expect(text(f, 'h1')).toBe('現在開放 2 個團購');
     expect(text(f, '.todos h2')).toBe('你有 1 件事要處理');
     const todo = must(root.querySelector('.todos a'));
     expect(todo.textContent?.trim()).toBe('9 月首爾美妝代購：尚未付款 NT$85');
@@ -309,7 +309,7 @@ describe('HomeComponent', () => {
         }),
       ],
     });
-    expect(text(f, 'h1')).toBe('現在有 1 個團購、1 個活動開放中');
+    expect(text(f, 'h1')).toBe('現在開放 1 個團購、1 個活動');
     expect(text(f, '#events-title')).toContain('活動');
     const card = must(
       (f.nativeElement as HTMLElement).querySelector('[data-testid="event-list"] a[uiRow]'),
@@ -665,7 +665,7 @@ describe('HomeComponent', () => {
     it('leaves the rest of the page usable when ListAnnouncements fails', async () => {
       const f = await setup({ ...featuredOne(), announcementsFail: true });
       expect(section(f)).toBeNull();
-      expect(text(f, 'h1')).toBe('現在有 1 個團購開放中');
+      expect(text(f, 'h1')).toBe('現在開放 1 個團購');
       expect(line(f)).toBeNull();
       expect(text(f, '.todos h2')).toBe('你有 1 件事要處理');
       expect(root(f).querySelector('ui-load-error')).toBeNull();

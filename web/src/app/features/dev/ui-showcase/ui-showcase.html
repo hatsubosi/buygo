@@ -223,7 +223,7 @@
     <h2>頁首</h2>
     <div class="headers">
       <ui-page-header backLabel="我的訂單" backLink="/dev/ui" heading="回報付款" />
-      <ui-page-header lead="小明，午安" heading="現在有 2 個團購開放中" />
+      <ui-page-header lead="小明，午安" heading="現在開放 2 個團購" />
       <ui-page-header backLabel="首頁" backLink="/dev/ui" heading="日本零食團購" big>
         <ui-tag tone="selected">開放中</ui-tag>
         <span>還有 29 天截止</span>
@@ -382,7 +382,7 @@
         </li>
         <li><a uiRow arrow routerLink="/dev/ui">存取權杖</a></li>
       </ul>
-      <ui-summary uiSide heading="已選 3 件">
+      <ui-summary uiSide heading="你選了 3 件">
         <a uiSummaryAction routerLink="/dev/ui">改商品</a>
         <ui-summary-line label="北海道白色戀人・白巧克力 ×2" value="660" />
         <ui-summary-line label="東京香蕉蛋糕 ×1" value="264" />
@@ -507,7 +507,7 @@
   </section>
   @switch (bar()) {
     @case ('row') {
-      <div uiBottomBar="row" role="region" aria-label="已選商品">
+      <div uiBottomBar="row" role="region" aria-label="你選的商品">
         <span>3 件　<strong>NT$1,200</strong></span>
         <button uiButton="primary">下一步</button>
       </div>

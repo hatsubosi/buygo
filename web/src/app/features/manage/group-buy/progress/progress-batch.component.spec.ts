@@ -325,7 +325,7 @@ describe('ProgressBatchComponent', () => {
       expect.objectContaining({ fromStatus: S.SHIPPED_OVERSEAS, toStatus: S.FAILED }),
     );
     const go = confirmButton(el);
-    expect(go.textContent?.trim()).toBe('確認：19 件標記為失敗');
+    expect(go.textContent?.trim()).toBe('確認：19 件標為失敗');
     expect(go.classList).toContain('ui-btn--danger');
     go.click();
     fixture.detectChanges();
@@ -379,7 +379,8 @@ describe('ProgressBatchComponent', () => {
       toStatus: S.FAILED,
       lines: [{ specId: 's', quantity: 1 }],
     });
-    expect(confirmButton(el).textContent?.trim()).toBe('確認：1 件標記為失敗');
+    expect(confirmButton(el).textContent?.trim()).toBe('確認：1 件標為失敗');
+    expect(item(el, 's').textContent).toContain('只標 1 件，從最晚下單的開始');
   });
 
   it('jumps a stop when a later one is chosen in 改成 or pressed on the route', async () => {
