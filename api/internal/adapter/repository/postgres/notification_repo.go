@@ -142,14 +142,49 @@ func (r *NotificationRepository) SentTo(ctx context.Context, addressHash []byte,
 	return sentTo(r.db.WithContext(ctx), addressHash, since)
 }
 
-// RecordSend counts one letter about to be sent.
-func (r *NotificationRepository) RecordSend(ctx context.Context, class notify.Class, addressHash []byte, at time.Time) error {
+// requester reads who to count a user's confirmation requests against. Every
+// user has a login; one without is counted by ID.
+func requester(db *gorm.DB, userID string) ([]byte, error) {
+	var found []string
+	if err := db.Raw(`SELECT provider || ':' || subject FROM user_identities WHERE user_id = ?
+		ORDER BY (provider || ':' || subject) COLLATE "C" LIMIT 1`, userID).Scan(&found).Error; err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return notify.RequesterHash("user:" + userID), nil
+	}
+	return notify.RequesterHash(found[0]), nil
+}
+
+// Requester returns the user's requester hash.
+func (r *NotificationRepository) Requester(ctx context.Context, userID string) ([]byte, error) {
+	return requester(r.db.WithContext(ctx), userID)
+}
+
+func sentBy(db *gorm.DB, hash []byte, since time.Time) (int, error) {
+	var n int
+	err := db.Raw(`SELECT count(*) FROM mail_sends WHERE requester_hash = ? AND sent_at > ?`, hash, since).Scan(&n).Error
+	return n, err
+}
+
+// SentBy counts the confirmation letters a requester led to since a time.
+func (r *NotificationRepository) SentBy(ctx context.Context, requesterHash []byte, since time.Time) (int, error) {
+	return sentBy(r.db.WithContext(ctx), requesterHash, since)
+}
+
+// RecordSend reserves one letter.
+func (r *NotificationRepository) RecordSend(ctx context.Context, class notify.Class, addressHash, requesterHash []byte, at time.Time) (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
-		return err
+		return "", err
 	}
-	return r.db.WithContext(ctx).Exec(`INSERT INTO mail_sends (id, sent_at, class, address_hash) VALUES (?, ?, ?, ?)`,
-		id.String(), at, string(class), addressHash).Error
+	return id.String(), r.db.WithContext(ctx).Exec(`INSERT INTO mail_sends (id, sent_at, class, address_hash, requester_hash)
+		VALUES (?, ?, ?, ?, ?)`, id.String(), at, string(class), addressHash, requesterHash).Error
+}
+
+// Unsend removes a reservation.
+func (r *NotificationRepository) Unsend(ctx context.Context, id string) error {
+	return r.db.WithContext(ctx).Exec(`DELETE FROM mail_sends WHERE id = ?`, id).Error
 }
 
 // Recipient returns what decides whether the user may be mailed.
@@ -250,7 +285,8 @@ func (r *NotificationRepository) PendingChange(ctx context.Context, userID strin
 // RequestChange runs a request for a confirmation letter; see
 // notify.AddressRepository.
 func (r *NotificationRepository) RequestChange(ctx context.Context, userID string,
-	decide func(cur notify.AddressState, sentTo func(address string, since time.Time) (int, error)) (*notify.EmailChange, []notify.Pending, error),
+	decide func(cur notify.AddressState, sentTo func(address string, since time.Time) (int, error),
+		sentBy func(since time.Time) (int, error)) (*notify.EmailChange, []notify.Pending, error),
 ) error {
 	return txError(r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var cur notify.AddressState
@@ -261,8 +297,14 @@ func (r *NotificationRepository) RequestChange(ctx context.Context, userID strin
 		if cur.Change, err = pendingChange(tx, userID); err != nil {
 			return err
 		}
+		who, err := requester(tx, userID)
+		if err != nil {
+			return err
+		}
 		next, rows, err := decide(cur, func(address string, since time.Time) (int, error) {
 			return sentTo(tx, notify.AddressHash(address), since)
+		}, func(since time.Time) (int, error) {
+			return sentBy(tx, who, since)
 		})
 		if err != nil || next == nil {
 			return err

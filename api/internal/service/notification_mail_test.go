@@ -392,7 +392,8 @@ func TestRule_NT07_ThreeDaysGivesUp(t *testing.T) {
 func (e *mailEnv) sends(t *testing.T, class string, n int) {
 	t.Helper()
 	for range n {
-		require.NoError(t, e.repo.RecordSend(context.Background(), notify.Class(class), notify.AddressHash(uuid.NewString()), e.clk.Now()))
+		_, err := e.repo.RecordSend(context.Background(), notify.Class(class), notify.AddressHash(uuid.NewString()), nil, e.clk.Now())
+		require.NoError(t, err)
 	}
 }
 
@@ -446,6 +447,7 @@ func TestRule_NT13_CountedBeforeConnecting(t *testing.T) {
 	}
 	e.send(t)
 	require.Len(t, e.mailer.calls, 1)
+	assert.Zero(t, e.counted(t), "and given back when nothing was handed over")
 }
 
 // A confirmation is asked for by someone waiting at the screen: it goes before

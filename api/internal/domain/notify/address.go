@@ -26,6 +26,12 @@ const (
 	// MaxPerAddressWindow, whoever asked.
 	MaxPerAddress       = 3
 	MaxPerAddressWindow = 24 * time.Hour
+	// MaxPerRequester is how many confirmation letters one person gets sent
+	// in MaxPerAddressWindow, to whatever addresses.
+	MaxPerRequester = 5
+	// MaxConfirmationsADay caps the site's confirmation letters when there is
+	// no daily limit.
+	MaxConfirmationsADay = 100
 )
 
 // EmailChange is an address waiting to be confirmed (email_changes), one per
@@ -66,9 +72,23 @@ func CheckAddress(address string) error {
 }
 
 // AddressHash is how mail_sends names an address: the SHA-256 of its lower
-// case, so the limit holds however it is written.
+// case without a +tag, so the limit holds however the mailbox is written.
 func AddressHash(address string) []byte {
-	sum := sha256.Sum256([]byte(strings.ToLower(address)))
+	a := strings.ToLower(address)
+	if at := strings.LastIndexByte(a, '@'); at >= 0 {
+		if plus := strings.IndexByte(a[:at], '+'); plus > 0 {
+			a = a[:plus] + a[at:]
+		}
+	}
+	sum := sha256.Sum256([]byte(a))
+	return sum[:]
+}
+
+// RequesterHash is how mail_sends names who asked for a confirmation letter:
+// the SHA-256 of their smallest login identity, "provider:subject", which is
+// the same after deleting themselves and signing in again.
+func RequesterHash(identity string) []byte {
+	sum := sha256.Sum256([]byte(identity))
 	return sum[:]
 }
 
@@ -77,10 +97,12 @@ func AddressHash(address string) []byte {
 // domainerr.ErrNotFound.
 type AddressRepository interface {
 	// RequestChange locks the user's row, hands decide the current address
-	// (sentTo counts the confirmation letters an address got since a time),
+	// (sentTo counts the confirmation letters an address got since a time,
+	// sentBy those this person's requests led to),
 	// stores the change it returns and records its rows in the outbox.
 	RequestChange(ctx context.Context, userID string,
-		decide func(cur AddressState, sentTo func(address string, since time.Time) (int, error)) (*EmailChange, []Pending, error)) error
+		decide func(cur AddressState, sentTo func(address string, since time.Time) (int, error),
+			sentBy func(since time.Time) (int, error)) (*EmailChange, []Pending, error)) error
 	// Confirm makes the address of the change with this token the user's
 	// confirmed one and removes the change. A token that is unknown, expired
 	// at now or another user's is domainerr.ErrNotFound.

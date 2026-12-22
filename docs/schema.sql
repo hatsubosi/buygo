@@ -469,15 +469,18 @@ CREATE TABLE email_changes (
     expires_at timestamptz NOT NULL
 );
 
--- 每寄一封記一列（連線之前寫），給每日額度與同一地址的上限用；不指向任何人，48 小時後清掉。
+-- 每寄一封先記一列（連線之前寫；沒把信的內容交出去就結束的話刪掉），給每日額度與確認信的上限用；不指向任何人，48 小時後清掉。
 CREATE TABLE mail_sends (
     id           uuid PRIMARY KEY,
     sent_at      timestamptz NOT NULL,
     class        text NOT NULL CHECK (class IN ('confirm', 'activity', 'deadline')),
-    address_hash bytea NOT NULL                 -- 小寫地址的 SHA-256
+    address_hash bytea NOT NULL,                -- 小寫、去掉 +後綴的地址的 SHA-256
+    requester_hash bytea,                       -- 只有確認信：要求的人最小的登入方式 provider:subject 的 SHA-256
+    CONSTRAINT mail_sends_requester_check CHECK (requester_hash IS NULL OR class = 'confirm')
 );
 CREATE INDEX mail_sends_sent_at_idx ON mail_sends (sent_at);
 CREATE INDEX mail_sends_address_idx ON mail_sends (address_hash, sent_at);
+CREATE INDEX mail_sends_requester_idx ON mail_sends (requester_hash, sent_at) WHERE requester_hash IS NOT NULL;
 
 -- 寄件匣。沒有任何外鍵：外鍵就是一把鎖，而寫這裡的交易可能只握著訂單的鎖。
 CREATE TABLE notifications (

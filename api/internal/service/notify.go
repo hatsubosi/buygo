@@ -87,7 +87,8 @@ func (s *AddressService) RequestConfirmation(ctx context.Context, address string
 		}
 	}
 	now := s.now()
-	return s.repo.RequestChange(ctx, userID, func(cur notify.AddressState, sentTo func(string, time.Time) (int, error)) (*notify.EmailChange, []notify.Pending, error) {
+	return s.repo.RequestChange(ctx, userID, func(cur notify.AddressState, sentTo func(string, time.Time) (int, error),
+		sentBy func(time.Time) (int, error)) (*notify.EmailChange, []notify.Pending, error) {
 		to := address
 		if to == "" {
 			switch {
@@ -106,7 +107,7 @@ func (s *AddressService) RequestConfirmation(ctx context.Context, address string
 			return nil, nil, invalid("這個信箱已經確認過了")
 		}
 		if cur.Change != nil && now.Sub(cur.Change.CreatedAt) < notify.RequestInterval {
-			return nil, nil, tooOften("剛寄過確認信，請 2 分鐘後再試")
+			return nil, nil, tooOften("剛要求過確認信，請 2 分鐘後再試")
 		}
 		n, err := sentTo(to, now.Add(-notify.MaxPerAddressWindow))
 		if err != nil {
@@ -114,6 +115,12 @@ func (s *AddressService) RequestConfirmation(ctx context.Context, address string
 		}
 		if n >= notify.MaxPerAddress {
 			return nil, nil, tooOften("這個信箱今天已經寄過太多次確認信，請明天再試")
+		}
+		if n, err = sentBy(now.Add(-notify.MaxPerAddressWindow)); err != nil {
+			return nil, nil, err
+		}
+		if n >= notify.MaxPerRequester {
+			return nil, nil, tooOften("你今天要求的確認信太多了，請明天再試")
 		}
 		next := &notify.EmailChange{UserID: userID, Email: to, CreatedAt: now, ExpiresAt: now.Add(notify.ChangeTTL)}
 		// The same address keeps its link, so the letter already sent still

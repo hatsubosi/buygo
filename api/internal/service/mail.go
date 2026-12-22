@@ -97,12 +97,14 @@ func (s *MailService) SendDue(ctx context.Context) (int, error) {
 // before claiming, so that a kind without quota costs no attempt and does not
 // stand in front of the others.
 func (s *MailService) kindsWithQuota(ctx context.Context) ([]notify.Kind, error) {
-	if s.limit == 0 {
-		return notify.MailKinds, nil
-	}
 	used, err := s.outbox.Sent(ctx, s.now().Add(-24*time.Hour))
 	if err != nil {
 		return nil, err
+	}
+	if s.limit == 0 { // only the confirmations have a cap of their own
+		return slices.DeleteFunc(slices.Clone(notify.MailKinds), func(k notify.Kind) bool {
+			return k == notify.KindConfirmEmail && used.Confirm >= notify.MaxConfirmationsADay
+		}), nil
 	}
 	reserve := max(minReserve, (s.limit+reservedShare-1)/reservedShare)
 	return slices.DeleteFunc(slices.Clone(notify.MailKinds), func(k notify.Kind) bool {
@@ -147,6 +149,8 @@ type letter struct {
 	msg   notify.Message
 	class notify.Class
 	rows  []notify.Row
+	// requester is who asked for a confirmation; nil for every other letter.
+	requester []byte
 }
 
 // refusals counts the letters of a round refused one after another: the
@@ -208,9 +212,10 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row, run *refus
 		return false, false, nil
 	}
 
-	// Counted before connecting: a crash after the server took the letter
+	// Reserved before connecting: a crash after the server took the letter
 	// must still count.
-	if err := s.outbox.RecordSend(ctx, l.class, notify.AddressHash(l.msg.To), s.now()); err != nil {
+	reserved, err := s.outbox.RecordSend(ctx, l.class, notify.AddressHash(l.msg.To), l.requester, s.now())
+	if err != nil {
 		return false, false, err
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, mailDeadline)
@@ -225,6 +230,13 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row, run *refus
 	var se *notify.SendError
 	if errors.As(sendErr, &se) {
 		failure = se.Failure
+	}
+	// Nothing was handed over, so the try is no letter: the limits count the
+	// letters the server may have.
+	if failure != notify.FailureUnanswered {
+		if err := write(ctx, func(ctx context.Context) error { return s.outbox.Unsend(ctx, reserved) }); err != nil {
+			return false, false, err
+		}
 	}
 	// The error holds the reply's code, none of the server's words.
 	switch failure {
@@ -292,15 +304,23 @@ func (s *MailService) composeConfirmation(ctx context.Context, rows []notify.Row
 	if err != nil || change == nil {
 		return nil, err
 	}
-	n, err := s.outbox.SentTo(ctx, notify.AddressHash(change.Email), now.Add(-notify.MaxPerAddressWindow))
+	since := now.Add(-notify.MaxPerAddressWindow)
+	n, err := s.outbox.SentTo(ctx, notify.AddressHash(change.Email), since)
 	if err != nil || n >= notify.MaxPerAddress {
+		return nil, err
+	}
+	who, err := s.outbox.Requester(ctx, rows[0].UserID)
+	if err != nil {
+		return nil, err
+	}
+	if n, err = s.outbox.SentBy(ctx, who, since); err != nil || n >= notify.MaxPerRequester {
 		return nil, err
 	}
 	body := "有人在 BuyGo 要求用這個信箱收通知。\n\n" +
 		"如果是你，請打開下面的連結，登入後按「確認信箱」。連結 48 小時內有效：\n" +
 		s.link("email", "confirm", change.Token) + "\n\n" +
 		"如果不是你，不用做任何事。\n"
-	return &letter{class: notify.ClassConfirm, rows: rows,
+	return &letter{class: notify.ClassConfirm, rows: rows, requester: who,
 		msg: s.message(rows, change.Email, "請確認你的信箱", body, "")}, nil
 }
 

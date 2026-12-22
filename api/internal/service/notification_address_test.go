@@ -106,7 +106,8 @@ func TestRule_NT10_RequestingAConfirmation(t *testing.T) {
 func TestRule_NT10_ThreeLettersPerAddress(t *testing.T) {
 	e := newAddrEnv(t)
 	for i := range 3 {
-		require.NoError(t, e.repo.RecordSend(context.Background(), notify.ClassConfirm, notify.AddressHash("Victim@example.com"), e.clk.Now()), i)
+		_, err := e.repo.RecordSend(context.Background(), notify.ClassConfirm, notify.AddressHash("Victim@example.com"), nil, e.clk.Now())
+		require.NoError(t, err, i)
 	}
 	assert.ErrorIs(t, e.addr.RequestConfirmation(e.ctx, "victim@example.com"), service.ErrResourceExhausted)
 	e.confirmationRow(t, "late", "victim@example.com")
@@ -229,7 +230,8 @@ func TestRule_NT14_DailyPurge(t *testing.T) {
 	e.confirmationRow(t, "unsent", "p@example.com")
 	e.exec(t, `UPDATE email_changes SET expires_at = ? WHERE token = 'tok-old-row'`, now)
 	for _, age := range []time.Duration{49 * time.Hour, 47 * time.Hour} {
-		require.NoError(t, e.repo.RecordSend(context.Background(), notify.ClassActivity, notify.AddressHash("p@example.com"), now.Add(-age)))
+		_, err := e.repo.RecordSend(context.Background(), notify.ClassActivity, notify.AddressHash("p@example.com"), nil, now.Add(-age))
+		require.NoError(t, err)
 	}
 	n, err := e.repo.Purge(context.Background(), now)
 	require.NoError(t, err)

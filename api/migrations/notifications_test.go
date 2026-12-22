@@ -91,3 +91,31 @@ func TestRule_NT02_MigrationConfirmsOnlyProviderVerifiedAddresses(t *testing.T) 
 	_, err = p.Up(ctx)
 	require.NoError(t, err, "and up again")
 }
+
+// TestRule_NT10_MigrationAddsTheRequester checks 00021: the letters counted
+// before it stay, only a confirmation may name a requester, and the down step
+// keeps the rows.
+func TestRule_NT10_MigrationAddsTheRequester(t *testing.T) {
+	db := pgtest.New(t)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	p, err := migrations.NewProvider(sqlDB)
+	require.NoError(t, err)
+	ctx := context.Background()
+	t.Cleanup(func() { _, _ = p.Up(ctx) })
+	_, err = p.DownTo(ctx, 20)
+	require.NoError(t, err)
+	mustExec(t, db, `INSERT INTO mail_sends (id, sent_at, class, address_hash) VALUES (gen_random_uuid(), now(), 'activity', 'a')`)
+
+	_, err = p.Up(ctx)
+	require.NoError(t, err)
+	mustExec(t, db, `INSERT INTO mail_sends (id, sent_at, class, address_hash, requester_hash)
+		VALUES (gen_random_uuid(), now(), 'confirm', 'a', 'r')`)
+	assert.Error(t, db.Exec(`UPDATE mail_sends SET requester_hash = 'r' WHERE class = 'activity'`).Error)
+
+	_, err = p.DownTo(ctx, 20)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, count(t, db, `SELECT count(*) FROM mail_sends`))
+	_, err = p.Up(ctx)
+	require.NoError(t, err, "and up again")
+}
