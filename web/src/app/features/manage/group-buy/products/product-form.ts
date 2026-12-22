@@ -14,24 +14,34 @@ import {
   type ProductSpec,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { isAboveZero, parsePrice, parseRate } from '../../../../shared/utils/amount';
 import { HTTPS_LINK_MESSAGE, httpsLink } from '../../../../shared/utils/https-link';
 
 /** Backend limits (service/groupbuy_product.go). */
 export const PRODUCT_LIMITS = { name: 100, description: 5000, specName: 50 } as const;
 
-/** money.ParsePrice: up to 10 integer digits and 2 decimals, no sign or separators. */
-const PRICE_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
-const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
 const MAX_COUNT = 1_000_000;
+
+/** Typed price, read like every amount field (`parsePrice`); '' when blank. */
+function sentPrice(typed: string): string {
+  return parsePrice(typed) ?? typed.trim();
+}
+
+/** Typed rate as `parseRate` reads it (no commas); '' when blank. */
+function sentRate(typed: string): string {
+  return parseRate(typed) ?? typed.trim();
+}
 
 function price(c: AbstractControl): ValidationErrors | null {
   const v = String(c.value ?? '').trim();
-  return v === '' || PRICE_PATTERN.test(v) ? null : { price: true };
+  return v === '' || parsePrice(v) !== null ? null : { price: true };
 }
 
 function rate(c: AbstractControl): ValidationErrors | null {
   const v = String(c.value ?? '').trim();
-  return v === '' || (RATE_PATTERN.test(v) && Number(v) > 0) ? null : { rate: true };
+  if (v === '') return null;
+  const parsed = parseRate(v);
+  return parsed !== null && isAboveZero(parsed) ? null : { rate: true };
 }
 
 function notBlank(c: AbstractControl): ValidationErrors | null {
@@ -224,7 +234,7 @@ export function toProductInput(form: ProductForm): ProductInput {
   const spec = (s: SpecValue, name: string) => ({
     id: s.id,
     name,
-    priceOriginal: name !== '' && v.perSpecPrice ? s.priceOriginal.trim() : '',
+    priceOriginal: name !== '' && v.perSpecPrice ? sentPrice(s.priceOriginal) : '',
     maxQuantity: num(s.maxQuantity),
     perPersonLimit: num(s.perPersonLimit),
     imageKey: s.imageKey,
@@ -239,8 +249,8 @@ export function toProductInput(form: ProductForm): ProductInput {
     description: v.description,
     imageKey: v.imageKey,
     externalImageUrl: v.imageKey ? '' : v.externalImageUrl,
-    priceOriginal: v.priceOriginal.trim(),
-    exchangeRate: v.exchangeRate.trim(),
+    priceOriginal: sentPrice(v.priceOriginal),
+    exchangeRate: sentRate(v.exchangeRate),
     rounding:
       v.roundingMethod === RoundingMethod.UNSPECIFIED
         ? undefined

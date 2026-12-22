@@ -1,4 +1,4 @@
-import { MAX_AMOUNT, parseAmount } from './amount';
+import { MAX_AMOUNT, isAboveZero, parseAmount, parsePrice, parseRate } from './amount';
 
 describe('parseAmount, whole amounts', () => {
   const cases: [string, bigint | null][] = [
@@ -102,4 +102,53 @@ describe('parseAmount, decimal amounts', () => {
 
 it('has the largest amount the API takes', () => {
   expect(MAX_AMOUNT).toBe(1_000_000_000n);
+});
+
+describe('parsePrice, parseRate and isAboveZero', () => {
+  it.each([
+    ['1,234.50', '1234.50'],
+    ['１２３４．５０', '1234.50'],
+    ['0', '0'],
+    ['9,999,999,999.99', '9999999999.99'],
+    ['0000000001', '0000000001'],
+  ])('reads the price %j as %j', (typed, out) => {
+    expect(parsePrice(typed)).toBe(out);
+  });
+
+  it.each(['', ' ', 'abc', '1e3', '+1', '-1', '1.234', '12345678901', '1,,2', '.5', '5.'])(
+    'refuses the price %j',
+    (typed) => expect(parsePrice(typed)).toBeNull(),
+  );
+
+  it.each([
+    ['１２３４．５', '1234.5'],
+    ['１２３．４５６７８９', '123.456789'],
+    ['0.000001', '0.000001'],
+    ['999999.999999', '999999.999999'],
+    ['0', '0'],
+  ])('reads the rate %j as %j', (typed, out) => {
+    expect(parseRate(typed)).toBe(out);
+  });
+
+  it.each([
+    '',
+    'abc',
+    '1e3',
+    '+1',
+    '-1',
+    '1.1234567',
+    '1234567',
+    '.5',
+    '1,234.5',
+    '1,5',
+    '0,215',
+    '１２３，４５６',
+    '1，5',
+    '1,234,567',
+  ])('refuses the rate %j', (typed) => expect(parseRate(typed)).toBeNull());
+
+  it('tells zero from above zero by its digits, not by a number', () => {
+    for (const z of ['0', '0.000000', '000']) expect(isAboveZero(z), z).toBe(false);
+    for (const p of ['0.000001', '1', '999999.999999']) expect(isAboveZero(p), p).toBe(true);
+  });
 });

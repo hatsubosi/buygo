@@ -502,6 +502,20 @@ describe('GroupBuySettingsComponent', () => {
     ctx.type(ctx.input('試算'), '1458');
     await ctx.settle();
     expect(preview()).toBe('¥1,458 → NT$380');
+    ctx.type(ctx.input('試算'), '１，４５８');
+    ctx.type(ctx.input('報價匯率'), '0.2６0');
+    await ctx.settle();
+    expect(preview()).toBe('¥1,458 → NT$380');
+    ctx.type(ctx.input('報價匯率'), '0.26');
+    ctx.type(ctx.input('試算'), '1e3');
+    await ctx.settle();
+    expect(preview()).toBe('—');
+    ctx.type(ctx.input('試算'), '1458');
+    ctx.type(ctx.input('報價匯率'), '0,26');
+    await ctx.settle();
+    expect(preview()).toBe('—');
+    ctx.type(ctx.input('報價匯率'), '0.26');
+    await ctx.settle();
     const select = must(
       Array.from(ctx.el.querySelectorAll('select')).find((s) =>
         s.closest('label')?.textContent?.includes('進位方式'),

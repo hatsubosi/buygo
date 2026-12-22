@@ -147,6 +147,8 @@ describe('productForm and toProductInput (A-1e)', () => {
     const form = productForm(plain());
     const c = form.controls;
     c.priceOriginal.setValue('1,490');
+    expect(c.priceOriginal.valid).toBe(true);
+    c.priceOriginal.setValue('1,490.555');
     expect(productFieldError(c.priceOriginal, '原始價格')).toBe('請填數字，最多 2 位小數');
     c.priceOriginal.setValue('1490.55');
     expect(c.priceOriginal.valid).toBe(true);
@@ -188,6 +190,61 @@ describe('productForm and toProductInput (A-1e)', () => {
     expect(input.externalImageUrl).toBe('');
   });
 
+  describe('typed price and rate are read like every amount field', () => {
+    const typedForm = (price: string, rate: string) => {
+      const form = productForm(plain());
+      form.controls.priceOriginal.setValue(price);
+      form.controls.exchangeRate.setValue(rate);
+      return form;
+    };
+
+    it.each([
+      ['1,490.50', '１２３４．５', '1490.50', '1234.5'],
+      ['１４９０．５０', '０．２１５', '1490.50', '0.215'],
+      [' 1234.50 ', ' 0.21 ', '1234.50', '0.21'],
+      ['9,999,999,999.99', '999999.999999', '9999999999.99', '999999.999999'],
+    ])('accepts %j / %j and sends %j / %j', (price, rate, sentPrice, sentRate) => {
+      const form = typedForm(price, rate);
+      expect(form.controls.priceOriginal.valid).toBe(true);
+      expect(form.controls.exchangeRate.valid).toBe(true);
+      const input = toProductInput(form);
+      expect(input.priceOriginal).toBe(sentPrice);
+      expect(input.exchangeRate).toBe(sentRate);
+    });
+
+    it('sends a per-spec price as parsed text too', () => {
+      const form = productForm(variants());
+      form.controls.perSpecPrice.setValue(true);
+      form.controls.specs.at(0).controls.priceOriginal.setValue('１，５９０');
+      expect(toProductInput(form).specs[0].priceOriginal).toBe('1590');
+    });
+
+    it.each(['abc', '1e3', '+5', '-5', '1.234', '12345678901', '１２３４５６７８９０１', '1,,5'])(
+      'refuses the price %j',
+      (price) => {
+        expect(typedForm(price, '').controls.priceOriginal.errors).toEqual({ price: true });
+      },
+    );
+
+    it.each([
+      'abc',
+      '1e3',
+      '+5',
+      '0',
+      '0.000',
+      '0,0',
+      '１.1234567',
+      '1234567',
+      '1.1234567',
+      '1,234.5',
+      '0,215',
+      '1,5',
+      '１，５',
+    ])('refuses the rate %j', (rate) => {
+      expect(typedForm('1', rate).controls.exchangeRate.errors).toEqual({ rate: true });
+    });
+  });
+
   describe('spec prices (PR-13)', () => {
     it('starts on 所有規格同價 unless a spec has its own price, and loads it', () => {
       expect(productForm(variants()).controls.perSpecPrice.value).toBe(false);
@@ -217,7 +274,7 @@ describe('productForm and toProductInput (A-1e)', () => {
       const form = productForm(variants());
       form.controls.perSpecPrice.setValue(true);
       const price = form.controls.specs.at(0).controls.priceOriginal;
-      price.setValue('1,590');
+      price.setValue('1,590.123');
       expect(price.errors).toEqual({ price: true });
       clearSpecPrices(form);
       expect(price.value).toBe('');

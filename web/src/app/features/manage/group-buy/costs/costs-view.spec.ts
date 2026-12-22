@@ -114,6 +114,22 @@ describe('costs view', () => {
     expect(rateError('0.205', true)).toBe('');
     expect(rateError('0', false)).toBe('匯率最多六位小數，要大於 0');
     expect(rateError('0.1234567', true)).toBe('匯率最多六位小數，要大於 0');
+    for (const ok of ['１２３４．５', '１２３', '０．２１５', ' 0.21 '])
+      expect(rateError(ok, true), ok).toBe('');
+    for (const bad of [
+      'abc',
+      '1e3',
+      '+1',
+      '-1',
+      '0,0',
+      '1234567',
+      '0.0000000',
+      '1,234.5',
+      '0,215',
+      '1,5',
+      '１，５',
+    ])
+      expect(rateError(bad, false), bad).toBe('匯率最多六位小數，要大於 0');
   });
 
   it('lists shares as sent, approximate for estimates', () => {

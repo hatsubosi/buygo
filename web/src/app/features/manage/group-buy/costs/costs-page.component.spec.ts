@@ -315,6 +315,36 @@ describe('CostsPageComponent', () => {
     expect(text(el)).toContain('匯率最多六位小數，要大於 0');
   });
 
+  it('sends full-width rates as plain ASCII text', async () => {
+    const { el, groupBuys, settle } = await setup();
+    type(el, '[data-testid="pricing-rate"]', '０．２１５');
+    type(el, '[data-testid="pricing-actual"]', '０．２２');
+    await settle();
+    button(el, '儲存').click();
+    await settle();
+    const settings = groupBuys.updateGroupBuy.mock.calls[0][1];
+    expect(settings).toMatchObject({ exchangeRate: '0.215', actualExchangeRate: '0.22' });
+  });
+
+  it('does not see the saved rate typed again in full-width as an unsaved change', async () => {
+    const { el, settle } = await setup(groupBuy({ orderCount: 3 }));
+    const reprice = button(el, '以目前匯率重新計價所有訂單') as HTMLButtonElement;
+    type(el, '[data-testid="pricing-rate"]', '０．２０５');
+    await settle();
+    expect(reprice.disabled).toBe(false);
+    expect(el.querySelector('[data-testid="save-first"]')).toBeNull();
+  });
+
+  it('refuses a rate with a comma and sends nothing', async () => {
+    const { el, groupBuys, settle } = await setup();
+    type(el, '[data-testid="pricing-rate"]', '0,215');
+    await settle();
+    button(el, '儲存').click();
+    await settle();
+    expect(groupBuys.updateGroupBuy).not.toHaveBeenCalled();
+    expect(text(el)).toContain('匯率最多六位小數，要大於 0');
+  });
+
   it('shows how each cost is shared, 不分攤 first', async () => {
     const { el } = await setup();
     expect(hows(el, 'c-abs').map(text)).toEqual([

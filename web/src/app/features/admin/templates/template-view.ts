@@ -4,7 +4,7 @@ import {
   type SpecTemplate,
 } from '../../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { RateTemplateWrite, SpecTemplateWrite } from '../../../core/groupbuy/groupbuy.service';
-import { RATE_PATTERN } from '../../manage/group-buy/settings/settings-form';
+import { isAboveZero, parseRate } from '../../../shared/utils/amount';
 import { codePoints } from '../announcements/announcement-view';
 
 /**
@@ -84,9 +84,11 @@ export function rateErrors(v: RateValue): Partial<Record<RateField, string>> {
   }
   const rate = v.exchangeRate.trim();
   if (rate === '') errors.exchangeRate = '請填寫匯率';
-  else if (!RATE_PATTERN.test(rate)) {
-    errors.exchangeRate = '匯率要是數字，整數最多 6 位、小數最多 6 位';
-  } else if (!/[1-9]/.test(rate)) errors.exchangeRate = '匯率要大於 0';
+  else {
+    const parsed = parseRate(rate);
+    if (parsed === null) errors.exchangeRate = '匯率要是數字，整數最多 6 位、小數最多 6 位';
+    else if (!isAboveZero(parsed)) errors.exchangeRate = '匯率要大於 0';
+  }
   if (!ROUNDING_METHODS_ALLOWED.includes(v.method)) errors.method = '請選擇進位方式';
   if (!Number.isInteger(v.digit) || v.digit < 0 || v.digit > MAX_ROUNDING_DIGIT) {
     errors.digit = `進位位數要在 0 到 ${MAX_ROUNDING_DIGIT} 之間`;
@@ -99,7 +101,7 @@ export function ratePayload(v: RateValue): RateTemplateWrite {
   return {
     name: v.name.trim(),
     sourceCurrency: v.sourceCurrency.trim(),
-    exchangeRate: v.exchangeRate.trim(),
+    exchangeRate: parseRate(v.exchangeRate) ?? v.exchangeRate.trim(),
     rounding: { method: v.method, digit: v.digit },
   };
 }

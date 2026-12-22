@@ -11,6 +11,7 @@ import {
   PricingMode,
   RoundingMethod,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { isAboveZero, parseRate } from '../../../../shared/utils/amount';
 import { HTTPS_LINK_MESSAGE, httpsLink } from '../../../../shared/utils/https-link';
 import { fromInput, toInput } from '../../../../shared/utils/local-time';
 import {
@@ -77,9 +78,6 @@ export function describeRounding(method: RoundingMethod | undefined, digit = 0):
   return `${m}到${digitLabel(digit)}`;
 }
 
-/** Up to 6 integer digits and 6 decimals, like money.ParseRate; > 0 is checked apart. */
-export const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
-
 function pickupGroup() {
   return new FormGroup({
     enabled: new FormControl(false, { nonNullable: true }),
@@ -109,7 +107,8 @@ function notBlank(c: AbstractControl): { blank: true } | null {
 function rate(c: AbstractControl): { rate: true } | null {
   const v = String(c.value ?? '');
   if (v === '') return null; // Validators.required speaks for empty
-  return RATE_PATTERN.test(v) && Number(v) > 0 ? null : { rate: true };
+  const parsed = parseRate(v);
+  return parsed !== null && isAboveZero(parsed) ? null : { rate: true };
 }
 
 function deadline(c: AbstractControl): { deadline: true } | null {
@@ -241,7 +240,7 @@ export function toSettings(v: SettingsValue, base?: GroupBuySettings): GroupBuyS
     coverImageKey: v.coverImageKey,
     deadline: when ? timestampFromDate(when) : undefined,
     sourceCurrency: v.sourceCurrency,
-    exchangeRate: v.exchangeRate.trim(),
+    exchangeRate: parseRate(v.exchangeRate) ?? v.exchangeRate.trim(),
     actualExchangeRate: base?.actualExchangeRate ?? '',
     rounding: { method: v.roundingMethod, digit: v.roundingDigit },
     pricingMode: base?.pricingMode ?? PricingMode.UNSPECIFIED,

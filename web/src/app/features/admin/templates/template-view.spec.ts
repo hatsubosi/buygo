@@ -75,12 +75,20 @@ describe('rateErrors: currency', () => {
 });
 
 describe('rateErrors: exchange rate (up to 6 integer and 6 decimal digits, above 0)', () => {
-  it.each(['0.215', '1', '0.000001', '999999', '999999.999999', '123456.123456', '0.2150', '007'])(
-    'accepts %j',
-    (r) => {
-      expect(rate({ exchangeRate: r }).exchangeRate).toBeUndefined();
-    },
-  );
+  it.each([
+    '0.215',
+    '1',
+    '0.000001',
+    '999999',
+    '999999.999999',
+    '123456.123456',
+    '0.2150',
+    '007',
+    '１２３',
+    '０．２１５',
+  ])('accepts %j', (r) => {
+    expect(rate({ exchangeRate: r }).exchangeRate).toBeUndefined();
+  });
 
   it.each([
     '',
@@ -96,9 +104,16 @@ describe('rateErrors: exchange rate (up to 6 integer and 6 decimal digits, above
     '+1',
     '1e3',
     '0x10',
-    '1,5',
     'abc',
-    '１２',
+    '1,5',
+    '0,215',
+    '1,234.5',
+    '１２３，４５６',
+    '１，２３４，５６７',
+    '１ ２',
+    '1,,5',
+    '1.2.3',
+    '+１',
     '1 2',
     'NaN',
     'Infinity',
@@ -127,6 +142,16 @@ describe('rateErrors: rounding', () => {
 
   it('has no errors for a good value', () => {
     expect(rateErrors(good)).toEqual({});
+  });
+});
+
+describe('ratePayload reads the rate like every amount field', () => {
+  it.each([
+    ['１２３４．５', '1234.5'],
+    ['１２３．４５', '123.45'],
+    [' ０．２１ ', '0.21'],
+  ])('sends %j as %j', (typed, sent) => {
+    expect(ratePayload({ ...good, exchangeRate: typed }).exchangeRate).toBe(sent);
   });
 });
 

@@ -78,6 +78,14 @@ describe('settings form', () => {
     expect(v.roundingDigit).toBe(1);
   });
 
+  it('sends the rate as parsed text: ASCII digits, no commas', () => {
+    const v = settingsValue(STORED);
+    expect(toSettings({ ...v, exchangeRate: ' １２３４．５ ' }, STORED).exchangeRate).toBe(
+      '1234.5',
+    );
+    expect(toSettings({ ...v, exchangeRate: '0.21' }, STORED).exchangeRate).toBe('0.21');
+  });
+
   it('sends back every setting, keeping what the page does not edit', () => {
     const s = toSettings(settingsValue(STORED), STORED);
     expect(s.pricingMode).toBe(PricingMode.WHOLE_ORDER);
@@ -134,7 +142,20 @@ describe('settings form', () => {
       c.exchangeRate.setValue(bad);
       expect(c.exchangeRate.hasError('rate'), bad).toBe(true);
     }
-    for (const good of ['0.215', '1', '123456.123456']) {
+    for (const bad of [
+      '+1',
+      'abc',
+      '１２３４５６７',
+      '1,234,567',
+      '0,0',
+      '0,215',
+      '1,5',
+      '１，５',
+    ]) {
+      c.exchangeRate.setValue(bad);
+      expect(c.exchangeRate.hasError('rate'), bad).toBe(true);
+    }
+    for (const good of ['0.215', '1', '123456.123456', '１２３', '０．２１５']) {
       c.exchangeRate.setValue(good);
       expect(c.exchangeRate.valid, good).toBe(true);
     }

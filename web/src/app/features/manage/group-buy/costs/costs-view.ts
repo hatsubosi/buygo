@@ -10,7 +10,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatPrice, groupDigits } from '../../../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
-import { parseAmount } from '../../../../shared/utils/amount';
+import { isAboveZero, parseAmount, parseRate } from '../../../../shared/utils/amount';
 import { PICKUP_LABELS } from '../../../groupbuy/checkout';
 
 /**
@@ -112,8 +112,6 @@ export function shippingNote(options: readonly PickupOption[]): string {
 /** Up to 10 integer digits and 2 decimals, greater than 0 (money.ParsePrice). */
 const AMOUNT_INTEGER_DIGITS = 10;
 const AMOUNT_DECIMALS = 2;
-/** Up to 6 digits and 6 decimals, greater than 0 (money.ParseRate). */
-const RATE_PATTERN = /^\d{1,6}(\.\d{1,6})?$/;
 /** The longest cost name (the table's CHECK). */
 export const MAX_COST_NAME = 100;
 
@@ -180,7 +178,8 @@ export function costDraft(c: Cost): CostDraft {
 export function rateError(value: string, required: boolean): string {
   const v = value.trim();
   if (!v) return required ? '請填寫報價匯率' : '';
-  return RATE_PATTERN.test(v) && Number(v) > 0 ? '' : '匯率最多六位小數，要大於 0';
+  const parsed = parseRate(v);
+  return parsed !== null && isAboveZero(parsed) ? '' : '匯率最多六位小數，要大於 0';
 }
 
 export interface RepriceSummary {

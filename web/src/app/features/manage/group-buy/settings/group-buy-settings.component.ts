@@ -45,6 +45,7 @@ import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { parsePrice, parseRate } from '../../../../shared/utils/amount';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import {
   formatDateTime,
@@ -219,10 +220,12 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   protected readonly preview = computed(() => {
     this.formValue();
     const v = this.form.getRawValue();
-    const amount = this.amountValue().trim();
+    const amount = parsePrice(this.amountValue());
+    const rateText = parseRate(v.exchangeRate);
+    if (amount === null || rateText === null) return null;
     const mode = ROUND_MODES[v.roundingMethod];
     if (!mode) return null;
-    const twd = convertPrice(amount, v.exchangeRate.trim(), mode, v.roundingDigit);
+    const twd = convertPrice(amount, rateText, mode, v.roundingDigit);
     if (twd === null) return null;
     return `${formatPrice(v.sourceCurrency, amount)} → ${formatTwd(twd)}`;
   });

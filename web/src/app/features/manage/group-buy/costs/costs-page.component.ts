@@ -38,6 +38,7 @@ import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import { parseRate } from '../../../../shared/utils/amount';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from '../progress/group-buy-id';
 import { ActionConfirmDialogComponent, type ActionConfirmData } from './action-confirm-dialog';
@@ -168,8 +169,8 @@ export class CostsPageComponent implements OnInit {
     if (!s) return false;
     return (
       v.mode !== savedMode(s.pricingMode) ||
-      v.rate.trim() !== s.exchangeRate ||
-      v.actualRate.trim() !== s.actualExchangeRate
+      (parseRate(v.rate) ?? v.rate.trim()) !== s.exchangeRate ||
+      (parseRate(v.actualRate) ?? v.actualRate.trim()) !== s.actualExchangeRate
     );
   });
 
@@ -350,8 +351,8 @@ export class CostsPageComponent implements OnInit {
     const settings = create(GroupBuySettingsSchema, {
       ...gb.settings,
       pricingMode: v.mode,
-      exchangeRate: v.rate.trim(),
-      actualExchangeRate: v.actualRate.trim(),
+      exchangeRate: parseRate(v.rate) ?? v.rate.trim(),
+      actualExchangeRate: parseRate(v.actualRate) ?? v.actualRate.trim(),
     });
     this.pricingError.set('');
     this.pricingSaving.set(true);
