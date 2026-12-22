@@ -33,6 +33,7 @@ class HostComponent {
 }
 
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const form = (root: ParentNode) => root.querySelector('form') as HTMLFormElement;
 const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
 async function setup(list: ReturnType<typeof tn>[] = [], cap = 5) {
@@ -61,7 +62,7 @@ async function setup(list: ReturnType<typeof tn>[] = [], cap = 5) {
     return b;
   };
   const add = (root: ParentNode): HTMLButtonElement => {
-    const b = root.querySelector<HTMLButtonElement>('button[uiAdd]');
+    const b = root.querySelector<HTMLButtonElement>('button[data-act="add"]');
     if (!b) throw new Error('no add button');
     return b;
   };
@@ -89,7 +90,7 @@ describe('TrackingNumbersComponent', () => {
     expect(text(add(el)).replaceAll(' ', '')).toBe('+加上追蹤號碼國內寄出');
   });
 
-  it('lists each number with its note and named buttons', async () => {
+  it('lists each number with its note and one named 編輯 button', async () => {
     const { el } = await setup([tn('t1', 'TW0012345', '黑貓，第 1 箱'), tn('t2', '998877')]);
     expect(text(el.querySelector('h3'))).toBe('國內寄出的追蹤號碼');
     const rows = [...el.querySelectorAll('[data-tracking]')];
@@ -97,9 +98,13 @@ describe('TrackingNumbersComponent', () => {
     expect(text(rows[0].querySelector('.number'))).toBe('TW0012345');
     expect(text(rows[0].querySelector('.note'))).toBe('黑貓，第 1 箱');
     expect(rows[1].querySelector('.note')).toBeNull();
-    expect(
-      [...rows[0].querySelectorAll('button')].map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['修改追蹤號碼 TW0012345', '刪除追蹤號碼 TW0012345']);
+    for (const [i, number] of ['TW0012345', '998877'].entries()) {
+      const buttons = [...rows[i].querySelectorAll('button')];
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([`編輯追蹤號碼 ${number}`]);
+      expect(text(buttons[0])).toBe('編輯');
+      expect(rows[i].querySelector('[data-act="delete"]')).toBeNull();
+    }
+    expect(el.querySelector('.foot')).toBeNull();
   });
 
   it('adds a number with its note, sends it on its own and emits the new list', async () => {
@@ -116,7 +121,8 @@ describe('TrackingNumbersComponent', () => {
     expect(el.querySelector('[data-testid="tracking-note"]')?.getAttribute('maxlength')).toBe('30');
     type('[data-testid="tracking-number"]', '  TW555  ');
     type('[data-testid="tracking-note"]', ' 黑貓 ');
-    button(el, '儲存').click();
+    expect(text(form(el).querySelector('[type="submit"]'))).toBe('新增');
+    button(form(el), '新增').click();
     await settle();
     expect(manager.addTrackingNumber).toHaveBeenCalledWith({
       target: { case: 'orderId', value: 'o1' },
@@ -127,6 +133,8 @@ describe('TrackingNumbersComponent', () => {
     expect(host.emitted[0].map((t) => t.number)).toEqual(['NEW']);
     expect(el.querySelector('form')).toBeNull();
     expect(text(el.querySelector('[data-tracking="t9"]'))).toContain('NEW');
+    // After adding, focus is on the header's add button.
+    expect(document.activeElement).toBe(add(el));
   });
 
   it('refuses an empty number without a request', async () => {
@@ -134,31 +142,32 @@ describe('TrackingNumbersComponent', () => {
     add(el).click();
     await settle();
     type('[data-testid="tracking-number"]', '   ');
-    button(el, '儲存').click();
+    button(form(el), '新增').click();
     await settle();
     expect(manager.addTrackingNumber).not.toHaveBeenCalled();
     expect(text(el.querySelector('form'))).toContain('請填追蹤號碼');
   });
 
-  it('edits a number in the form, then puts focus back on its 修改', async () => {
+  it('edits a number in the form, then puts focus back on its 編輯', async () => {
     const { el, host, manager, settle, button, type } = await setup([tn('t1', 'OLD', '舊')]);
-    button(el, '修改追蹤號碼 OLD').click();
+    button(el, '編輯追蹤號碼 OLD').click();
     await settle();
     const number = el.querySelector<HTMLInputElement>('[data-testid="tracking-number"]');
     expect(number?.value).toBe('OLD');
     expect(el.querySelector<HTMLInputElement>('[data-testid="tracking-note"]')?.value).toBe('舊');
     expect(el.querySelector('[data-tracking="t1"]')?.classList).toContain('is-lit');
     type('[data-testid="tracking-number"]', 'EDITED');
-    button(el, '儲存').click();
+    expect(text(form(el).querySelector('[type="submit"]'))).toBe('儲存修改');
+    button(form(el), '儲存修改').click();
     await settle();
     expect(manager.updateTrackingNumber).toHaveBeenCalledWith('t1', 'EDITED', '舊');
     expect(host.list().map((t) => t.number)).toEqual(['EDITED']);
-    expect(document.activeElement).toBe(button(el, '修改追蹤號碼 EDITED'));
+    expect(document.activeElement).toBe(button(el, '編輯追蹤號碼 EDITED'));
   });
 
   it('cancelling closes the form without a request and returns focus', async () => {
     const { el, manager, settle, button } = await setup([tn('t1', 'AAA')]);
-    const edit = button(el, '修改追蹤號碼 AAA');
+    const edit = button(el, '編輯追蹤號碼 AAA');
     edit.click();
     await settle();
     button(el, '取消').click();
@@ -168,9 +177,39 @@ describe('TrackingNumbersComponent', () => {
     expect(document.activeElement).toBe(edit);
   });
 
-  it('deletes only after the confirmation, then emits the list', async () => {
+  it('cancelling an add returns focus to the header add button', async () => {
+    const { el, settle, button, add } = await setup([tn('t1', 'AAA')]);
+    add(el).click();
+    await settle();
+    expect(form(el).querySelector('[data-act="delete"]')).toBeNull();
+    button(el, '取消').click();
+    await settle();
+    expect(el.querySelector('form')).toBeNull();
+    expect(document.activeElement).toBe(add(el));
+  });
+
+  it('puts the add button in the sheet header and turns it off while the form is open', async () => {
+    const { el, settle, button, add } = await setup([tn('t1', 'AAA')]);
+    expect(add(el).closest('header')).not.toBeNull();
+    expect(add(el).getAttribute('aria-label')).toBe('新增追蹤號碼');
+    expect(add(el).disabled).toBe(false);
+    add(el).click();
+    await settle();
+    expect(add(el).closest('header')).not.toBeNull();
+    expect(add(el).disabled).toBe(true);
+    button(el, '取消').click();
+    await settle();
+    expect(add(el).disabled).toBe(false);
+  });
+
+  it('offers delete only while editing, and only after the confirmation', async () => {
     const { el, host, manager, settle, button, add } = await setup([tn('t1', 'AAA')]);
-    button(el, '刪除追蹤號碼 AAA').click();
+    expect(el.querySelector('[data-act="delete"]')).toBeNull();
+    button(el, '編輯追蹤號碼 AAA').click();
+    await settle();
+    const del = el.querySelector<HTMLButtonElement>('form [data-act="delete"]');
+    expect(text(del)).toBe('刪除這個追蹤號碼');
+    del?.click();
     await settle();
     expect(manager.deleteTrackingNumber).not.toHaveBeenCalled();
     expect(text(overlay())).toContain('刪除這個追蹤號碼？');
@@ -178,7 +217,7 @@ describe('TrackingNumbersComponent', () => {
     await settle();
     expect(manager.deleteTrackingNumber).not.toHaveBeenCalled();
 
-    button(el, '刪除追蹤號碼 AAA').click();
+    el.querySelector<HTMLButtonElement>('form [data-act="delete"]')?.click();
     await settle();
     button(overlay(), '刪除').click();
     await settle();
@@ -188,12 +227,33 @@ describe('TrackingNumbersComponent', () => {
     expect(document.activeElement).toBe(add(el));
   });
 
+  it('after deleting one of several, focus is on the header add button', async () => {
+    const { el, host, manager, settle, button, add } = await setup([
+      tn('t1', 'AAA'),
+      tn('t2', 'BBB'),
+    ]);
+    manager.deleteTrackingNumber.mockResolvedValue({ trackingNumbers: [tn('t2', 'BBB')] });
+    button(el, '編輯追蹤號碼 AAA').click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('form [data-act="delete"]')?.click();
+    await settle();
+    button(overlay(), '刪除').click();
+    await settle();
+    expect(host.emitted).toEqual([[tn('t2', 'BBB')]]);
+    expect(el.querySelector('[data-tracking="t1"]')).toBeNull();
+    expect(el.querySelector('form')).toBeNull();
+    expect(add(el).closest('header')).not.toBeNull();
+    expect(document.activeElement).toBe(add(el));
+  });
+
   it('shows the server message inside the confirmation when the delete fails', async () => {
     const { el, host, manager, settle, button } = await setup([tn('t1', 'AAA')]);
     manager.deleteTrackingNumber.mockRejectedValue(
       new ConnectError('找不到這個追蹤號碼', Code.NotFound),
     );
-    button(el, '刪除追蹤號碼 AAA').click();
+    button(el, '編輯追蹤號碼 AAA').click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('form [data-act="delete"]')?.click();
     await settle();
     button(overlay(), '刪除').click();
     await settle();
@@ -210,7 +270,7 @@ describe('TrackingNumbersComponent', () => {
     await settle();
     type('[data-testid="tracking-number"]', 'KEEP');
     type('[data-testid="tracking-note"]', '備註');
-    button(el, '儲存').click();
+    button(form(el), '新增').click();
     await settle();
     expect(text(el.querySelector('[data-testid="tracking-error"]'))).toBe(
       '這張訂單最多 5 個追蹤號碼',
@@ -221,66 +281,94 @@ describe('TrackingNumbersComponent', () => {
     expect(el.querySelector<HTMLInputElement>('[data-testid="tracking-note"]')?.value).toBe('備註');
     expect(host.emitted).toEqual([]);
     // Ready to try again.
-    expect(button(el, '儲存').disabled).toBe(false);
+    expect(button(form(el), '新增').disabled).toBe(false);
   });
 
   it('turns every button off while a request is in flight', async () => {
-    const { el, manager, settle, button, type } = await setup([tn('t1', 'AAA')]);
+    const { el, manager, settle, button, add, type } = await setup([tn('t1', 'AAA')]);
     let release!: (v: unknown) => void;
     manager.addTrackingNumber.mockReturnValue(new Promise((r) => (release = r)));
-    button(el, '新增追蹤號碼').click();
+    add(el).click();
     await settle();
     type('[data-testid="tracking-number"]', 'NEW');
-    button(el, '儲存').click();
+    button(form(el), '新增').click();
     await settle();
-    expect(button(el, '儲存').disabled).toBe(true);
+    expect(button(form(el), '新增').disabled).toBe(true);
     expect(button(el, '取消').disabled).toBe(true);
-    expect(button(el, '修改追蹤號碼 AAA').disabled).toBe(true);
-    expect(button(el, '刪除追蹤號碼 AAA').disabled).toBe(true);
+    expect(button(el, '編輯追蹤號碼 AAA').disabled).toBe(true);
+    expect(add(el).disabled).toBe(true);
     // A second submit while waiting sends nothing more.
     el.querySelector('form')?.dispatchEvent(new Event('submit'));
     await settle();
     expect(manager.addTrackingNumber).toHaveBeenCalledTimes(1);
     release({ trackingNumbers: [tn('t1', 'AAA'), tn('t2', 'NEW')] });
     await settle();
-    expect(button(el, '修改追蹤號碼 AAA').disabled).toBe(false);
+    expect(button(el, '編輯追蹤號碼 AAA').disabled).toBe(false);
+    expect(add(el).disabled).toBe(false);
   });
 
-  it('replaces the add button with 「最多 N 個」 at the cap', async () => {
+  it('turns the delete button off while a request is in flight', async () => {
+    const { el, manager, settle, button, type } = await setup([tn('t1', 'AAA')]);
+    manager.updateTrackingNumber.mockReturnValue(new Promise(() => undefined));
+    button(el, '編輯追蹤號碼 AAA').click();
+    await settle();
+    type('[data-testid="tracking-number"]', 'B');
+    button(form(el), '儲存修改').click();
+    await settle();
+    expect(el.querySelector<HTMLButtonElement>('[data-act="delete"]')?.disabled).toBe(true);
+  });
+
+  it('has no add button at the cap, only 「最多 N 個」 and no empty footer', async () => {
     const { el } = await setup([tn('t1', 'A'), tn('t2', 'B')], 2);
     expect(text(el.querySelector('[data-testid="tracking-cap"]'))).toBe('最多 2 個');
-    expect(text(el)).not.toContain('新增追蹤號碼');
+    expect(el.querySelector('[data-act="add"]')).toBeNull();
+    expect(el.querySelector('.foot')).toBeNull();
   });
 
-  it('offers adding while under the cap', async () => {
-    const { el, button } = await setup([tn('t1', 'A')], 2);
+  it('does not throw when the cap is reached by the last add', async () => {
+    const { el, host, manager, settle, button, type, add } = await setup([tn('t1', 'A')], 2);
+    manager.addTrackingNumber.mockResolvedValue({
+      trackingNumbers: [tn('t1', 'A'), tn('t2', 'B')],
+    });
+    add(el).click();
+    await settle();
+    type('[data-testid="tracking-number"]', 'B');
+    button(form(el), '新增').click();
+    await settle();
+    expect(host.list()).toHaveLength(2);
+    expect(el.querySelector('[data-act="add"]')).toBeNull();
+    expect(text(el.querySelector('[data-testid="tracking-cap"]'))).toBe('最多 2 個');
+  });
+
+  it('offers adding in the header while under the cap', async () => {
+    const { el, add } = await setup([tn('t1', 'A')], 2);
     expect(el.querySelector('[data-testid="tracking-cap"]')).toBeNull();
-    expect(button(el, '新增追蹤號碼')).toBeTruthy();
+    expect(text(add(el))).toBe('新增');
   });
 
   it('drops a half-typed form and a late answer when the target changes', async () => {
-    const { el, host, manager, settle, button, type } = await setup([tn('t1', 'AAA')]);
+    const { el, host, manager, settle, button, type, add } = await setup([tn('t1', 'AAA')]);
     let release!: (v: unknown) => void;
     manager.addTrackingNumber.mockReturnValue(new Promise((r) => (release = r)));
-    button(el, '新增追蹤號碼').click();
+    add(el).click();
     await settle();
     type('[data-testid="tracking-number"]', 'HALF');
-    button(el, '儲存').click();
+    button(form(el), '新增').click();
     await settle();
     host.target.set({ case: 'orderId', value: 'o2' });
     host.list.set([tn('x1', 'OTHER')]);
     await settle();
     expect(el.querySelector('form')).toBeNull();
-    expect(text(el.querySelector('[data-tracking="x1"]'))).toBe('OTHER 修改 刪除');
+    expect(text(el.querySelector('[data-tracking="x1"]'))).toBe('OTHER 編輯');
     release({ trackingNumbers: [tn('t9', 'LATE')] });
     await settle();
     expect(host.emitted).toEqual([]);
     expect(el.querySelector('[data-tracking="t9"]')).toBeNull();
     // The new form starts empty.
-    button(el, '新增追蹤號碼').click();
+    add(el).click();
     await settle();
     expect(el.querySelector<HTMLInputElement>('[data-testid="tracking-number"]')?.value).toBe('');
-    expect(button(el, '儲存').disabled).toBe(false);
+    expect(button(form(el), '新增').disabled).toBe(false);
   });
 
   it('names the group buy target for numbers sent from overseas', async () => {
@@ -291,7 +379,7 @@ describe('TrackingNumbersComponent', () => {
     add(el).click();
     await settle();
     type('[data-testid="tracking-number"]', 'JP1');
-    button(el, '儲存').click();
+    button(form(el), '新增').click();
     await settle();
     expect(manager.addTrackingNumber).toHaveBeenCalledWith({
       target: { case: 'groupBuyId', value: 'g1' },

@@ -57,12 +57,12 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL, brows
   await expect(tracking.getByTestId('tracking-number')).toBeFocused();
   await tracking.getByTestId('tracking-number').fill(DOMESTIC);
   await tracking.getByTestId('tracking-note').fill('黑貓第 1 箱');
-  await tracking.getByRole('button', { name: '儲存' }).click();
+  await tracking.getByTestId('tracking-form').getByRole('button', { name: '新增' }).click();
   await expect(tracking.locator('[data-tracking]')).toHaveCount(3);
   const recorded = tracking.locator('[data-tracking]', { hasText: DOMESTIC });
   await expect(recorded).toHaveCount(1);
   await expect(recorded).toContainText('黑貓第 1 箱');
-  await expect(tracking.getByRole('button', { name: `修改追蹤號碼 ${DOMESTIC}` })).toBeVisible();
+  await expect(tracking.getByRole('button', { name: `編輯追蹤號碼 ${DOMESTIC}` })).toBeVisible();
   // The form closed: focus is on the button that adds the next one.
   await expect(tracking.getByRole('button', { name: '新增追蹤號碼' })).toBeFocused();
   await expect(page.getByTestId('deliver-submit')).toHaveText('標記這 2 件為發送完成');
@@ -97,7 +97,7 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL, brows
   await overseas.getByRole('button', { name: '新增追蹤號碼' }).click();
   await overseas.getByTestId('tracking-number').fill(OVERSEAS);
   await overseas.getByTestId('tracking-note').fill('空運');
-  await overseas.getByRole('button', { name: '儲存' }).click();
+  await overseas.getByTestId('tracking-form').getByRole('button', { name: '新增' }).click();
   await expect(overseas.locator('[data-tracking]')).toHaveCount(2);
   await expect(overseas.locator('[data-tracking]', { hasText: OVERSEAS })).toHaveCount(1);
   await expect(overseas.getByRole('heading', { name: '海外寄出的追蹤號碼' })).toBeVisible();

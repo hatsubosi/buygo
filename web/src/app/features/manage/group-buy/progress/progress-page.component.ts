@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +17,7 @@ import {
   type TrackingNumber,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
+import { Viewport } from '../../../../core/layout/viewport';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
@@ -114,6 +116,7 @@ function isPhoneWidth(): boolean {
   selector: 'app-progress-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     SpecPanelComponent,
     TrackingNumbersComponent,
@@ -141,6 +144,7 @@ export class ProgressPageComponent implements OnInit {
   private readonly toast = inject(UiToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  protected readonly wide = inject(Viewport).wide;
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
   protected readonly statuses = ALL_STATUSES.map((status) => ({
     status,

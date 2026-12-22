@@ -58,10 +58,14 @@
   font-weight: 400;
 }
 
-/* Under the overview, on a phone and on a desk alike, so it pushes no table down. */
+/* Below 900px under the phone list; from 900px it sits in the right column. */
 .tracking {
-  max-width: 640px;
   margin-top: 16px;
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
 }
 
 /* Below 900px: one row per spec, in one sheet. */

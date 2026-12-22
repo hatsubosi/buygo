@@ -12,6 +12,7 @@ import {
   TrackingNumberSchema,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
+import { Viewport } from '../../../../core/layout/viewport';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { groupRows, ProgressPageComponent } from './progress-page.component';
 
@@ -50,6 +51,7 @@ async function setup(
   overseasTrackingNumbers: ReturnType<typeof tn>[] = [],
   /** The `:id` of the page's route; none when the test does not care. */
   routeId = '',
+  wide = true,
 ) {
   const manager = {
     reopenFrame: vi.fn(),
@@ -62,6 +64,7 @@ async function setup(
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      { provide: Viewport, useValue: { wide: signal(wide), calm: signal(false) } },
       { provide: ManagerService, useValue: manager },
       ...(routeId
         ? [
@@ -318,7 +321,7 @@ describe('ProgressPageComponent tracking numbers', () => {
   const block = (el: HTMLElement) =>
     el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;
 
-  it('hands the overseas numbers of the group buy to the block under the overview', async () => {
+  it('hands the overseas numbers of the group buy to the one block', async () => {
     const { el, manager } = await setup(
       ROWS,
       LifecycleStatus.CLOSED,
@@ -332,12 +335,25 @@ describe('ProgressPageComponent tracking numbers', () => {
         r.getAttribute('data-tracking'),
       ),
     ).toEqual(['t1', 't2']);
-    // It comes after the table and the phone's list, so it moves neither down.
-    const table = el.querySelector('[data-testid="progress-table"]') as HTMLElement;
-    const phone = el.querySelector('[data-testid="progress-cards"]') as HTMLElement;
+  });
+
+  it('sits in the right column on a wide screen, once', async () => {
+    const { el } = await setup(ROWS, LifecycleStatus.CLOSED, [tn('t1', 'JP100')], 'g1', true);
+    expect(el.querySelectorAll('app-tracking-numbers')).toHaveLength(1);
+    const aside = el.querySelector('aside') as HTMLElement;
+    expect(aside.contains(block(el))).toBe(true);
+    // Under the sheet that is already there.
+    const sheet = aside.querySelector('ui-sheet') as HTMLElement;
     expect(
-      table.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
+      sheet.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('sits under the phone list on a narrow screen, once, outside the right column', async () => {
+    const { el } = await setup(ROWS, LifecycleStatus.CLOSED, [tn('t1', 'JP100')], 'g1', false);
+    expect(el.querySelectorAll('app-tracking-numbers')).toHaveLength(1);
+    expect((el.querySelector('aside') as HTMLElement).contains(block(el))).toBe(false);
+    const phone = el.querySelector('[data-testid="progress-cards"]') as HTMLElement;
     expect(
       phone.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -357,7 +373,7 @@ describe('ProgressPageComponent tracking numbers', () => {
     input.dispatchEvent(new Event('input'));
     (
       Array.from(block(el).querySelectorAll('button')).find(
-        (b) => b.textContent?.trim() === '儲存',
+        (b) => b.textContent?.trim() === '新增' && b.getAttribute('type') === 'submit',
       ) as HTMLButtonElement
     ).click();
     await fixture.whenStable();

@@ -105,7 +105,7 @@
         </table>
       </ui-sheet>
 
-      <aside uiSide aria-label="推進單一規格">
+      <aside uiSide class="stack" aria-label="推進單一規格">
         <ui-sheet padded>
           @if (selected(); as row) {
             <app-spec-panel
@@ -120,6 +120,9 @@
             <p class="hint">點一個數字，推進那個規格在那個狀態的貨。</p>
           }
         </ui-sheet>
+        @if (wide()) {
+          <ng-container [ngTemplateOutlet]="tracking" />
+        }
       </aside>
     </ui-columns>
 
@@ -167,7 +170,13 @@
       <p class="hint">點一列，推進這個規格的狀態。</p>
     </div>
 
-    <div class="tracking">
+    @if (!wide()) {
+      <div class="tracking">
+        <ng-container [ngTemplateOutlet]="tracking" />
+      </div>
+    }
+
+    <ng-template #tracking>
       <app-tracking-numbers
         heading="海外寄出的追蹤號碼"
         [numbers]="overseasNumbers()"
@@ -175,6 +184,6 @@
         [cap]="20"
         (changed)="overseasNumbers.set($event)"
       />
-    </div>
+    </ng-template>
   }
 </ui-page>

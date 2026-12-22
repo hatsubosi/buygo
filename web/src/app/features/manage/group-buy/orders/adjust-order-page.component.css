@@ -262,7 +262,8 @@ p {
 .adj-form__delete {
   grid-column: 1 / -1;
   justify-self: start;
-  margin: -6px 0 -6px -8px;
+  /* A text button has no side padding: its words start where the labels do. */
+  margin: -6px 0;
 }
 
 .rcd {

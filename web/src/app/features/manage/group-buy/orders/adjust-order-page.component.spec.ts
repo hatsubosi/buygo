@@ -594,7 +594,7 @@ describe('AdjustOrderPageComponent', () => {
     await settle();
     type(block, '[data-testid="tracking-number"]', 'TW777');
     type(block, '[data-testid="tracking-note"]', '黑貓');
-    button(block, '儲存').click();
+    button(block.querySelector('form') as HTMLFormElement, '新增').click();
     await settle();
     expect(manager.addTrackingNumber).toHaveBeenCalledWith({
       target: { case: 'orderId', value: 'o1' },

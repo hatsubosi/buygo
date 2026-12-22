@@ -629,11 +629,11 @@ describe('DeliverPageComponent', () => {
       });
       expect(text(block(el).querySelector('h3'))).toBe('國內寄出的追蹤號碼');
       expect(text(block(el).querySelector('[data-tracking="t1"]'))).toContain('TW100');
-      buttonIn(block(el), '新增追蹤號碼').click();
+      (block(el).querySelector('button[data-act="add"]') as HTMLButtonElement).click();
       await settle();
       typeIn(block(el), '[data-testid="tracking-number"]', 'TW999');
       typeIn(block(el), '[data-testid="tracking-note"]', '黑貓');
-      buttonIn(block(el), '儲存').click();
+      buttonIn(block(el).querySelector('form') as HTMLFormElement, '新增').click();
       await settle();
       expect(manager.addTrackingNumber).toHaveBeenCalledWith({
         target: { case: 'orderId', value: 'a' },
@@ -657,7 +657,7 @@ describe('DeliverPageComponent', () => {
       const { el, params, settle } = await setup({
         tracking: { a: [tn('t1', 'A-ONE')], b: [tn('t2', 'B-ONE'), tn('t3', 'B-TWO')] },
       });
-      buttonIn(block(el), '新增追蹤號碼').click();
+      (block(el).querySelector('button[data-act="add"]') as HTMLButtonElement).click();
       await settle();
       typeIn(block(el), '[data-testid="tracking-number"]', 'HALF');
       params.next(convertToParamMap({ orderId: 'b' }));
@@ -679,10 +679,10 @@ describe('DeliverPageComponent', () => {
       await settle();
       expect(done(el)).not.toBeNull();
       expect(text(block(el).querySelector('[data-tracking="t1"]'))).toContain('A-ONE');
-      buttonIn(block(el), '新增追蹤號碼').click();
+      (block(el).querySelector('button[data-act="add"]') as HTMLButtonElement).click();
       await settle();
       typeIn(block(el), '[data-testid="tracking-number"]', 'TW999');
-      buttonIn(block(el), '儲存').click();
+      buttonIn(block(el).querySelector('form') as HTMLFormElement, '新增').click();
       await settle();
       expect(manager.addTrackingNumber).toHaveBeenCalledWith(
         expect.objectContaining({ target: { case: 'orderId', value: 'a' } }),
@@ -697,7 +697,7 @@ describe('DeliverPageComponent', () => {
       addButton(el).click();
       await settle();
       typeIn(block(el), '[data-testid="tracking-number"]', 'TW999');
-      buttonIn(block(el), '儲存').click();
+      buttonIn(block(el).querySelector('form') as HTMLFormElement, '新增').click();
       await settle();
       expect(manager.addTrackingNumber).toHaveBeenCalledTimes(1);
       expect(text(block(el))).toContain('TW999');

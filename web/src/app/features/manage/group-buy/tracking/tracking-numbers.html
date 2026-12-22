@@ -6,6 +6,20 @@
   </div>
 } @else {
   <ui-sheet sub class="flush" [heading]="heading()">
+    @if (!full()) {
+      <button
+        uiSheetAction
+        uiButton="secondary"
+        size="small"
+        type="button"
+        data-act="add"
+        aria-label="新增追蹤號碼"
+        [disabled]="busy() || formOpen()"
+        (click)="openAdd()"
+      >
+        新增
+      </button>
+    }
     @for (t of numbers(); track t.id) {
       <div class="row" [attr.data-tracking]="t.id" [class.is-lit]="editing()?.id === t.id">
         <span class="text">
@@ -14,30 +28,17 @@
             <span class="note">{{ t.note }}</span>
           }
         </span>
-        <span class="acts">
-          <button
-            uiButton="text"
-            size="small"
-            type="button"
-            data-act="edit"
-            [attr.aria-label]="'修改追蹤號碼 ' + t.number"
-            [disabled]="busy()"
-            (click)="edit(t)"
-          >
-            修改
-          </button>
-          <button
-            uiButton="text-danger"
-            size="small"
-            type="button"
-            data-act="delete"
-            [attr.aria-label]="'刪除追蹤號碼 ' + t.number"
-            [disabled]="busy()"
-            (click)="remove(t)"
-          >
-            刪除
-          </button>
-        </span>
+        <button
+          uiButton="text"
+          size="small"
+          type="button"
+          data-act="edit"
+          [attr.aria-label]="'編輯追蹤號碼 ' + t.number"
+          [disabled]="busy()"
+          (click)="edit(t)"
+        >
+          編輯
+        </button>
       </div>
     }
     @if (formOpen()) {
@@ -66,26 +67,26 @@
         }
         <div class="form__acts">
           <button uiButton="text" type="button" [disabled]="busy()" (click)="cancel()">取消</button>
-          <button uiButton="secondary" type="submit" [submitting]="busy()">儲存</button>
+          <button uiButton="secondary" type="submit" [submitting]="busy()">
+            {{ editing() ? '儲存修改' : '新增' }}
+          </button>
         </div>
-      </form>
-    } @else {
-      <div class="foot">
-        @if (full()) {
-          <p class="cap" data-testid="tracking-cap">最多 {{ cap() }} 個</p>
-        } @else {
+        @if (editing(); as e) {
           <button
-            uiButton="secondary"
+            uiButton="text-danger"
             size="small"
             type="button"
-            data-act="add"
+            class="form__delete"
+            data-act="delete"
             [disabled]="busy()"
-            (click)="openAdd()"
+            (click)="remove(e)"
           >
-            新增追蹤號碼
+            刪除這個追蹤號碼
           </button>
         }
-      </div>
+      </form>
+    } @else if (full()) {
+      <p class="cap" data-testid="tracking-cap">最多 {{ cap() }} 個</p>
     }
   </ui-sheet>
 }

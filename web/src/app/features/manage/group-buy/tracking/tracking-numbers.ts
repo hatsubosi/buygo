@@ -147,7 +147,7 @@ export class TrackingNumbersComponent {
     if (refocus) this.focusAfter(was?.id ?? '');
   }
 
-  /** Focus goes back to the row's 修改, or to the add button. */
+  /** Focus goes back to the row's 編輯, or to the header's add button. */
   private focusAfter(id: string): void {
     afterNextRender(
       () => {

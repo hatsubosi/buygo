@@ -9,8 +9,9 @@
 .row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 0 12px;
   padding: 4px 8px 4px 14px;
   border-bottom: 1px solid var(--line);
 }
@@ -33,14 +34,8 @@
   font-size: 13px;
 }
 
-.acts {
-  display: flex;
-  flex: none;
-}
-
 .form {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 14px;
   padding: 14px;
 }
@@ -51,18 +46,21 @@
   gap: 8px;
 }
 
+.form__delete {
+  justify-self: start;
+  /* A text button has no side padding: its words start where the labels do. */
+  margin: -6px 0;
+}
+
 .error {
   margin: 0;
   color: var(--danger);
   font-size: 14px;
 }
 
-.foot {
-  padding: 10px 14px;
-}
-
 .cap {
   margin: 0;
+  padding: 10px 14px;
   color: var(--text-muted);
   font-size: 14px;
 }
