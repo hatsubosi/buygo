@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -220,7 +221,14 @@ func TestRule_NT06_ClaimLeaseAndLateResults(t *testing.T) {
 	}
 	first := claim()
 	require.Len(t, first, 1)
-	sh.clk.Advance(5 * time.Minute)
+	// A leased letter is left alone and does not stand in front of the next.
+	_, other, _ := confirmedPayment(t, sh, e)
+	sh.clk.Advance(-notify.Delay + 5*time.Minute)
+	e.exec(t, `UPDATE notifications SET not_before = ? WHERE context_id = ?`, sh.clk.Now(), other)
+	next := claim()
+	require.Len(t, next, 1)
+	require.Equal(t, other, next[0].ContextID)
+	require.NoError(t, e.repo.Finish(ctx, []string{next[0].ID}, next[0].ClaimedAt, notify.OutcomeSent, sh.clk.Now()))
 	assert.Empty(t, claim())
 	sh.clk.Advance(time.Second)
 	second := claim()
@@ -231,8 +239,13 @@ func TestRule_NT06_ClaimLeaseAndLateResults(t *testing.T) {
 	require.NoError(t, e.repo.Finish(ctx, ids, first[0].ClaimedAt, notify.OutcomeSent, sh.clk.Now()))
 	require.NoError(t, e.repo.Release(ctx, ids, first[0].ClaimedAt))
 	require.NoError(t, e.repo.Defer(ctx, ids, first[0].ClaimedAt, sh.clk.Now().Add(time.Hour)))
-	rows := outbox(t, sh.db)
-	assert.Equal(t, []any{"", 2, 0}, []any{rows[0].Outcome, rows[0].Attempts, rows[0].Deferrals})
+	mine := func() outboxRow {
+		rows := outbox(t, sh.db)
+		i := slices.IndexFunc(rows, func(r outboxRow) bool { return r.ContextID == first[0].ContextID })
+		require.GreaterOrEqual(t, i, 0)
+		return rows[i]
+	}
+	assert.Equal(t, []any{"", 2, 0}, []any{mine().Outcome, mine().Attempts, mine().Deferrals})
 
 	// The server took the letter and the result was lost: it is sent again,
 	// as the same letter.
@@ -247,7 +260,7 @@ func TestRule_NT06_ClaimLeaseAndLateResults(t *testing.T) {
 	assert.Equal(t, 1, e.send(t))
 	require.Len(t, e.mailer.calls, 2)
 	assert.Equal(t, e.mailer.calls[0].MessageID, e.mailer.calls[1].MessageID)
-	assert.Equal(t, "sent", outbox(t, sh.db)[0].Outcome)
+	assert.Equal(t, "sent", mine().Outcome)
 }
 
 // A shutdown while a letter is on its way still records what happened.
@@ -438,4 +451,14 @@ func TestRule_NT13_CountedBeforeConnecting(t *testing.T) {
 	}
 	e.send(t)
 	require.Len(t, e.mailer.calls, 1)
+}
+
+// A confirmation is asked for by someone waiting at the screen: it goes before
+// older mail.
+func TestRule_NT13_ConfirmationGoesFirst(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	confirmedPayment(t, sh, e)
+	e.confirmationRow(t, "waiting", "waiting@example.com")
+	assert.Equal(t, 2, e.send(t))
+	assert.Equal(t, "waiting@example.com", e.mailer.calls[0].To)
 }
