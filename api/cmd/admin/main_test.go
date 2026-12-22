@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"io"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -19,9 +20,10 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
+	"github.com/hatsubosi/buygo/api/internal/testutil/s3test"
 )
 
-func TestMain(m *testing.M) { pgtest.Main(m) }
+func TestMain(m *testing.M) { os.Exit(s3test.Wrap(func() int { return pgtest.Run(m) })) }
 
 var empty io.Reader = strings.NewReader("")
 

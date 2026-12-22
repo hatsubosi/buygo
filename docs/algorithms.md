@@ -1028,6 +1028,27 @@ UploadImage(purpose, image)：
 這個做法的限制（開發者 2026-12-15 接受）：API 重新啟動後計數歸零；開 N 份 API 時各算各的，上限最多變成 N 倍（每人每天 100 × N 個），流量限制也一樣。
 要共用時，用資料庫或 Redis 寫同樣的方法，在 `cmd/server/main.go` 換掉；計數的服務沒有回應時，上傳會被拒絕（`Unavailable`），流量限制則放行並留下錯誤紀錄。
 
+### A-16c 清除沒人引用的圖片
+
+`admin prune-images [--apply] [--last-backup <RFC 3339>] [--max-move N]`（UP-05～07），在 API 容器裡手動執行，報告寫到標準錯誤。刪掉的圖片救不回來，所以先搬進 `trash/`，「什麼時候搬的」就是 `trash/` 物件自己的 LastModified，兩次執行之間不記任何狀態。
+
+```
+取 PostgreSQL advisory lock（整個執行期間占一條連線）；被占走 → 拒絕
+REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目前 schema 每個文字、JSON（含陣列）欄位裡所有 uuid 樣子的字串
+   K 被引用 ＝ 某個鍵欄位等於 K，或 K 的檔案 uuid 在那些字串裡；單一鍵的再次詢問用同一條規則、一句 SQL
+列出整個桶（列不完整就拒絕）
+只在 --apply：寫一個 `prune-clock` 物件再 HEAD，它的 LastModified 是「儲存服務的現在」；和本機差超過 10 分鐘 → 拒絕
+   沒加 --apply 時不寫任何東西，年齡用本機時鐘量
+1. 搬回：trash/K 而 K 被引用 → HEAD K；沒有才 Get trash/K（長度要等於清單寫的）→ Put K（帶 Content-MD5）→ HEAD K 比大小 → 刪 trash/K
+2. 移入：原處的 K，沒被引用、現在 − LastModified ≥ 48 小時 → 再問一次 REF(K) → Get → Put trash/K → HEAD 比大小 → 刪 K
+   數量超過原處圖片的 20% 且沒給 --max-move：這一步一張都不做，下一步也不做
+3. 刪除：要有 --last-backup 的時間 T，而且沒被 20% 擋下。trash/K，K 在這次的清單裡不在原處、這次也沒搬過它
+   → 重新 HEAD 取 M；現在 − M ≥ 30 天、M + 15 天 < T ≤ 現在、再問一次 REF(K) 為否 → 刪
+```
+
+為什麼 `M + 15 天 < T`：14 天前的備份檔在新的備份成功之後才刪，T 比移入晚超過 14 天，就沒有任何留著的備份檔引用過 K。K 移走之後不能再用鍵欄位掛回去（掛上時的 HEAD 會找不到），唯一的例外是還原資料庫，下一次執行的第 1 步會搬回來。
+已知限制（接受）：`trash/` 的圖片在 30 天內仍可從公開網址讀到；開著超過 48 小時的表單要重新上傳；手動另外留著的備份檔不受保護；R2 尚未實測（Content-MD5、覆寫時 LastModified 是否更新）。
+
 ## A-17 錯誤的回報方式
 
 - 用 Connect 的錯誤碼：輸入不合法 `InvalidArgument`；狀態不允許 `FailedPrecondition`；找不到或沒有權限看 `NotFound`；

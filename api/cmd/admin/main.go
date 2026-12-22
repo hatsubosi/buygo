@@ -4,6 +4,12 @@
 //	admin promote <user ID>              make the user a sysadmin
 //	admin delete-user [<user ID>... | -] delete the users again, as they did themselves
 //	admin check-config                   check the settings the server needs, start nothing
+//	admin prune-images [--apply] [--last-backup <RFC 3339>] [--max-move N]
+//	                                     report, and with --apply remove, pictures no row refers to
+//
+// prune-images (prune_images.go) reports on standard error and prints nothing
+// on standard output. Without --apply it changes nothing. It exits 1 when it
+// refused to run, stopped, or could not process something.
 //
 // The first sysadmin has to come from here: the API only lets an existing
 // sysadmin change roles, and no HTTP route does this (AU-10). The user ID is
@@ -51,11 +57,11 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
-const usage = "usage: admin promote <user ID> | admin delete-user [<user ID>... | -] | admin check-config"
+const usage = "usage: admin promote <user ID> | admin delete-user [<user ID>... | -] | admin check-config | admin prune-images [--apply] [--last-backup <time>] [--max-move N]"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
-	if err := runWithEnv(context.Background(), os.Args[1:], os.Stdin, os.Stdout); err != nil {
+	if err := runAll(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr); err != nil {
 		var wrong *settingsError
 		if errors.As(err, &wrong) {
 			// The problems are already printed, one per line.
@@ -67,9 +73,14 @@ func main() {
 	}
 }
 
-// runWithEnv checks the arguments before it touches the database, then
-// connects with the DB_* variables.
+// runWithEnv is runAll for the commands that report nothing on standard error.
 func runWithEnv(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
+	return runAll(ctx, args, stdin, stdout, io.Discard)
+}
+
+// runAll checks the arguments before it touches the database, then connects
+// with the DB_* variables.
+func runAll(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err := checkArgs(args); err != nil {
 		return err
 	}
@@ -81,6 +92,18 @@ func runWithEnv(ctx context.Context, args []string, stdin io.Reader, stdout io.W
 	cfg, err := dbConfigFromEnv()
 	if err != nil {
 		return err
+	}
+	if args[0] == "prune-images" {
+		database, err := openPruneDB(cfg)
+		if err != nil {
+			return err
+		}
+		pool, err := database.DB()
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		return pruneImages(ctx, database, os.Getenv, time.Now, args, stderr)
 	}
 	cfg.LogLevel, err = db.LogLevelFromEnv()
 	if err != nil {
@@ -113,6 +136,9 @@ func checkArgs(args []string) error {
 			return errors.New("check-config takes no arguments; " + usage)
 		}
 		return nil
+	case "prune-images":
+		_, err := parsePruneArgs(args[1:])
+		return err
 	case "promote":
 	default:
 		return fmt.Errorf("unknown command %q; %s", args[0], usage)
