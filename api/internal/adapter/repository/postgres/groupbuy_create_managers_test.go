@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -126,6 +127,51 @@ func TestRule_AU19_CreatingWithAManagerBeingDeleted(t *testing.T) {
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []string{a.ID, b.ID}, got.ManagerIDs)
 	})
+}
+
+// Creating a group buy locks the creator and the managers in ID order
+// (algorithms.md, lock order), whoever is named first. There is no rule code
+// for it, so the test has a descriptive name. The creator is made the person
+// with the greater ID: without the sort Create would lock the creator first,
+// and while it waits for the lower-ID manager it would already hold the
+// creator's row.
+func TestCreateGroupBuyLocksPeopleInIDOrder(t *testing.T) {
+	e := newCreateMgrEnv(t)
+	repo := NewUserRepository(e.db)
+	var low *user.User
+	for i := 0; low == nil; i++ {
+		name := fmt.Sprintf("cm-low-%d", i)
+		if testid.ID(name) < e.creator.ID {
+			low = e.user(t, repo, name)
+		}
+	}
+
+	// T1 holds the lower-ID manager, so Create must wait on that row.
+	t1 := e.db.Begin()
+	t.Cleanup(func() { t1.Rollback() })
+	require.NoError(t, t1.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE`, low.ID).Error)
+
+	created := make(chan error, 1)
+	go func() { created <- e.repo.Create(context.Background(), e.gb("cm-gb-order", low.ID)) }()
+	lockWaits(t, e.db, 1)
+
+	// In ID order Create is stuck on the lower ID and has not touched the
+	// creator, so a no-wait exclusive lock on the creator succeeds. Out of
+	// order it already holds KEY SHARE there and this fails (55P03).
+	t2 := e.db.Begin()
+	t.Cleanup(func() { t2.Rollback() })
+	require.NoError(t, t2.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE NOWAIT`, e.creator.ID).Error,
+		"Create locked the higher ID (the creator) before the lower one")
+	require.NoError(t, t2.Rollback().Error)
+	require.NoError(t, t1.Rollback().Error)
+
+	select {
+	case err := <-created:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("Create did not finish after the locks were released")
+	}
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_managers WHERE user_id = ?`, low.ID))
 }
 
 // deletedUserSQL is the end of AU-15's deletion: the row is kept, marked and
