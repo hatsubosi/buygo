@@ -83,6 +83,37 @@ func requireOutboxLast(t *testing.T, statements []string) {
 	}
 }
 
+// onlyWithItsWrite refuses an outbox row written by a transaction that wrote
+// nothing else before it: a notice recorded on its own connection could stand
+// while the write it tells of is rolled back. A refused commit alone does not
+// show that, as it fails the write either way.
+func onlyWithItsWrite(t *testing.T, db *gorm.DB) (restore func()) {
+	t.Helper()
+	var tables []string
+	require.NoError(t, db.Raw(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'notifications'`).Scan(&tables).Error)
+	sqls := []string{
+		`CREATE FUNCTION mark_write() RETURNS trigger LANGUAGE plpgsql AS
+			$$ BEGIN PERFORM set_config('test.wrote', 'yes', true); RETURN NULL; END $$`,
+		`CREATE FUNCTION refuse_alone() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+			IF current_setting('test.wrote', true) IS DISTINCT FROM 'yes' THEN RAISE EXCEPTION 'a notice on its own'; END IF;
+			RETURN NULL; END $$`,
+		`CREATE TRIGGER refuse_alone BEFORE INSERT ON notifications FOR EACH STATEMENT EXECUTE FUNCTION refuse_alone()`,
+	}
+	for _, table := range tables {
+		sqls = append(sqls, `CREATE TRIGGER mark_write AFTER INSERT OR UPDATE OR DELETE ON "`+table+`"
+			FOR EACH ROW EXECUTE FUNCTION mark_write()`)
+	}
+	for _, sql := range sqls {
+		require.NoError(t, db.Exec(sql).Error)
+	}
+	restore = func() {
+		require.NoError(t, db.Exec(`DROP FUNCTION IF EXISTS mark_write() CASCADE`).Error)
+		require.NoError(t, db.Exec(`DROP FUNCTION IF EXISTS refuse_alone() CASCADE`).Error)
+	}
+	t.Cleanup(restore)
+	return restore
+}
+
 // atomicNotice checks one write point: its rows go with it in one
 // transaction, last.
 func atomicNotice(t *testing.T, db *gorm.DB, kind notify.Kind, to []string, state func() any, write func() error) {
@@ -94,9 +125,11 @@ func atomicNotice(t *testing.T, db *gorm.DB, kind notify.Kind, to []string, stat
 	assert.Equal(t, before, state(), "the write stood although its notice was refused")
 	assert.Empty(t, told(t, db, kind))
 
+	restore = onlyWithItsWrite(t, db)
 	log := statementLog(t, db)
 	require.NoError(t, write())
 	requireOutboxLast(t, log())
+	restore()
 	assert.ElementsMatch(t, to, told(t, db, kind))
 }
 
