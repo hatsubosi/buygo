@@ -603,6 +603,8 @@ func TestRule_VP07_OnlyCreatorEdits(t *testing.T) {
 		assert.ErrorIs(t, f(), service.ErrUnauthorized, call)
 	}
 	assert.Equal(t, before, sh.vipState(t))
+	_, _, err := sh.svc.ListGroupBuyVips(context.Background(), sh.gb.ID, 0, 0)
+	assert.ErrorIs(t, err, service.ErrUnauthorized, "nor read without signing in")
 
 	// Managers read the list; members do not.
 	users, total, err := sh.svc.ListGroupBuyVips(managerCtx, sh.gb.ID, 0, 0)
