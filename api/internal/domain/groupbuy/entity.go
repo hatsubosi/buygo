@@ -432,6 +432,11 @@ type SettingsTx interface {
 	// Costs lists the group buy's costs, without their shares. The group
 	// buy row is held FOR UPDATE, so no cost write runs meanwhile.
 	Costs() ([]*Cost, error)
+	// StoreOrders lists the orders that chose a store pickup, with only
+	// what StoreLink reads and whose they are.
+	StoreOrders() ([]*Order, error)
+	// Notify hands over letters to record with the settings.
+	Notify(rows []notify.Pending)
 }
 
 // LifecycleTx answers what a status change or a delete needs to know, inside

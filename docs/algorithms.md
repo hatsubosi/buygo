@@ -1194,6 +1194,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `amount_due` | 確定分攤、重新計價、加減項加／改／刪、管理者 `AdjustOrder`／`SetOrderPickup`／`AdjustRegistration`：比較寫入前後的應付，變高才寫 | 訂單或報名仍是收件人的；訂單：首頁的待辦有「補款」（`GroupBuy.Todos`）、不是草稿；報名：`Event.PayDue` > 0（封存的是 0） |
 | `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、沒封存（收款時機不管） |
 | `arrived` | 批次推進到 `arrived_domestic`（`AdvanceStatus`），和移動商品同一筆交易 | 訂單仍是收件人的、還有 `arrived_domestic` 的商品、團購沒封存 |
+| `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
 
 **寄信排程**（每分鐘一次，一輪最多 50 秒，拿一封寄一封）：
 

@@ -160,10 +160,11 @@ func (s *GroupBuyService) SetOrderPickup(ctx context.Context, in SetOrderPickupI
 		if err := checkFulfillmentRead(c, gb); err != nil {
 			return nil, err
 		}
-		told, err := s.amountRose(c.id, gb, o)
+		rose, err := s.amountRose(c.id, gb, o)
 		if err != nil {
 			return nil, err
 		}
+		told := both(rose, s.linked(c.id, gb, o))
 		if in.ExternalURL != nil {
 			if *in.ExternalURL != "" {
 				if err := checkURL("超商連結", *in.ExternalURL); err != nil {

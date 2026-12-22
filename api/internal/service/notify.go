@@ -345,3 +345,35 @@ func (s *EventService) RemindUnpaidEvent(ctx context.Context, id string) (int, e
 		return out, nil
 	})
 }
+
+// linked tells the owner when the store link of o goes from none to one;
+// call it before o changes.
+func (s *GroupBuyService) linked(actorID string, gb *groupbuy.GroupBuy, o *groupbuy.Order) groupbuy.OrderNotices {
+	if !s.mailOn || gb.StoreLink(o) != "" {
+		return nil
+	}
+	return func(gb *groupbuy.GroupBuy, after *groupbuy.Order) ([]notify.Pending, error) {
+		if gb.StoreLink(after) == "" {
+			return nil, nil
+		}
+		return notices(notify.KindStoreLink, actorID, after.ID, after.ID, s.now(), after.UserID), nil
+	}
+}
+
+// both is the letters of two decisions on one write; either may be nil.
+func both(a, b groupbuy.OrderNotices) groupbuy.OrderNotices {
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	}
+	return func(gb *groupbuy.GroupBuy, after *groupbuy.Order) ([]notify.Pending, error) {
+		first, err := a(gb, after)
+		if err != nil {
+			return nil, err
+		}
+		second, err := b(gb, after)
+		return append(first, second...), err
+	}
+}

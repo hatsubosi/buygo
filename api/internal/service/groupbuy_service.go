@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"slices"
 	"strings"
 	"time"
@@ -374,8 +375,26 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		if settings.paymentTiming != gb.PaymentTiming {
 			gb.PaymentTimingChangedAt = &now
 		}
+		// Which store orders have no link yet, before the settings change gb.
+		var unlinked []*groupbuy.Order
+		if s.mailOn {
+			orders, err := tx.StoreOrders()
+			if err != nil {
+				return nil, err
+			}
+			for _, o := range orders {
+				if gb.StoreLink(o) == "" {
+					unlinked = append(unlinked, o)
+				}
+			}
+		}
 		settings.applyTo(gb, gb.PickupOptions)
 		gb.UpdatedAt = now
+		for _, o := range unlinked {
+			if gb.StoreLink(o) != "" {
+				tx.Notify(notices(notify.KindStoreLink, c.id, o.ID, o.ID, now, o.UserID))
+			}
+		}
 		gb.RecomputePrices()
 		for _, p := range gb.Products {
 			if errs := priceLimitErrors(p); len(errs) > 0 {

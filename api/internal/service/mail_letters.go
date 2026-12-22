@@ -48,6 +48,7 @@ func init() {
 		notify.KindAmountDue:         (*MailService).amountDue,
 		notify.KindAmountDueReminder: (*MailService).unpaidReminder,
 		notify.KindArrived:           (*MailService).arrived,
+		notify.KindStoreLink:         (*MailService).storeLink,
 	}
 }
 
@@ -248,4 +249,17 @@ func (s *MailService) arrived(ctx context.Context, r notify.Row) (*entry, error)
 		lines = append(lines, amountLine(due))
 	}
 	return s.orderEntry(o, "商品到貨了", lines...), nil
+}
+
+// storeLink is told while the home page would ask to fill in the store system.
+func (s *MailService) storeLink(ctx context.Context, r notify.Row) (*entry, error) {
+	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
+	if err != nil || o == nil || o.order == nil {
+		return nil, err
+	}
+	asked, _, err := todos(o)
+	if err != nil || !slices.Contains(asked, groupbuy.TodoFillStoreSystem) {
+		return nil, err
+	}
+	return s.orderEntry(o, "請填超商資料", "超商取貨連結已經有了。請到超商系統填寫取貨資料，填完到網站回報。"), nil
 }

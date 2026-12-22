@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -263,8 +264,27 @@ func (r *GroupBuyRepository) ListAll(ctx context.Context, query string, limit, o
 
 // settingsTx answers the UpdateSettings checks inside its transaction.
 type settingsTx struct {
-	tx *gorm.DB
-	id string
+	tx      *gorm.DB
+	id      string
+	notices *[]notify.Pending
+}
+
+func (s settingsTx) Notify(rows []notify.Pending) { *s.notices = append(*s.notices, rows...) }
+
+// StoreOrders lists the orders that chose a store pickup, oldest first.
+func (s settingsTx) StoreOrders() ([]*groupbuy.Order, error) {
+	var rows []struct{ ID, UserID, PickupExternalURL string }
+	if err := s.tx.Raw(`SELECT id, user_id, COALESCE(pickup_external_url, '') AS pickup_external_url FROM orders
+		WHERE group_buy_id = ? AND pickup_type = ? ORDER BY id`, s.id,
+		model.PickupTypeText(groupbuy.PickupTypeStore)).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]*groupbuy.Order, len(rows))
+	for i, r := range rows {
+		out[i] = &groupbuy.Order{ID: r.ID, UserID: r.UserID, GroupBuyID: s.id,
+			PickupType: groupbuy.PickupTypeStore, PickupExternalURL: r.PickupExternalURL}
+	}
+	return out, nil
 }
 
 func (s settingsTx) HasOrderItems() (bool, error) {
@@ -312,7 +332,8 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 		if err != nil {
 			return err
 		}
-		next, err := change(settingsTx{tx: tx, id: id}, current)
+		var notices []notify.Pending
+		next, err := change(settingsTx{tx: tx, id: id, notices: &notices}, current)
 		if err != nil {
 			return err
 		}
@@ -354,8 +375,11 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 			return err
 		}
 
-		updated, err = getGroupBuy(tx, id)
-		return err
+		if updated, err = getGroupBuy(tx, id); err != nil {
+			return err
+		}
+		// The outbox is the last lock layer.
+		return writeNotifications(tx, notices)
 	})
 	if err != nil {
 		return nil, err

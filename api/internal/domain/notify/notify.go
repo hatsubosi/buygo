@@ -39,7 +39,7 @@ const (
 // MailKinds are the kinds the mail loop sends.
 var MailKinds = []Kind{
 	KindConfirmEmail, KindPaymentConfirmed, KindPaymentRejected, KindAmountDue,
-	KindAmountDueReminder, KindArrived,
+	KindAmountDueReminder, KindArrived, KindStoreLink,
 }
 
 // Delay is how long an automatically recorded row waits, so that a run of
