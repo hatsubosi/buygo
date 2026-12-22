@@ -222,12 +222,13 @@ export function card(gb: GroupBuy, order: Order | undefined, now: Date): Card {
 export interface TodoRow {
   key: string;
   title: string;
-  /** 應補 NT$85 / 尚未付款 NT$1,300 / 還要付 NT$60 / 要選取貨方式 / 要到超商系統填寫 */
+  /** 應補 NT$85 / 尚未付款 NT$1,300 / 還要付 NT$60 / 要選取貨方式 / 要到超商系統填寫 /
+   * 2 筆付款待確認 */
   text: string;
   link: string;
 }
 
-/** The member's todos; a payment with nothing confirmed yet reads 尚未付款,
+/** The home page's todos; a payment with nothing confirmed yet reads 尚未付款,
  * one reported in part 還要付. */
 export function todoRows(
   todos: readonly Todo[],
@@ -235,9 +236,14 @@ export function todoRows(
   registrations: readonly Registration[] = [],
 ): TodoRow[] {
   return todos.map((t, i) => {
-    const link = t.groupBuyId ? `/g/${t.groupBuyId}/order` : `/e/${t.eventId}`;
+    let link = t.groupBuyId ? `/g/${t.groupBuyId}/order` : `/e/${t.eventId}`;
     let text = '';
     switch (t.kind) {
+      case TodoKind.CONFIRM_PAYMENTS:
+        // About what the person runs, not an order of their own.
+        link = `/manage/${t.groupBuyId ? `g/${t.groupBuyId}` : `e/${t.eventId}`}/payments`;
+        text = `${t.count} 筆付款待確認`;
+        break;
       case TodoKind.CHOOSE_PICKUP:
         text = '要選取貨方式';
         break;

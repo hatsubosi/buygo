@@ -40,6 +40,7 @@ func TestRule_NT19_RemindUnpaid(t *testing.T) {
 	sh.addPayment(t, ctx, reported.ID, cash(sh.payable(t, reported.ID)))
 	sh.save(t, sh.orgCtx, sh.order(want(sh.m, 1)))
 
+	forgetReports(t, sh.db)
 	assert.Equal(t, 2, sh.remind(t))
 	assert.ElementsMatch(t, []string{unpaid.UserID, part.UserID}, told(t, sh.db, notify.KindAmountDueReminder))
 	for _, r := range outbox(t, sh.db) {
@@ -175,6 +176,7 @@ func TestRule_NT19_RemindUnpaidEvent(t *testing.T) {
 	_, err := ev.events.AddMyRegistrationPayment(paidCtx, ev.register(t, paidCtx, seat(ev.items[0], 1)).Registration.ID,
 		ev.cash(100000))
 	require.NoError(t, err)
+	forgetReports(t, ev.db)
 	ev.walkIn(t, "現場", seat(ev.items[0], 1))
 
 	remindedAt := func() any {

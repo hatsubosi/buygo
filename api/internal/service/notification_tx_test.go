@@ -49,6 +49,7 @@ func TestRule_NT01_RolledBackWritesTellNobody(t *testing.T) {
 		reg := e.register(t, ctx, seat(e.items[0], 1))
 		v, err := e.events.AddMyRegistrationPayment(ctx, reg.Registration.ID, e.cash(300))
 		require.NoError(t, err)
+		forgetReports(t, e.db)
 		failAtCommit(t, e.db)
 		_, err = e.events.ConfirmRegistrationPayment(e.orgCtx, v.Registration.Payments[0].ID, 300)
 		require.Error(t, err)

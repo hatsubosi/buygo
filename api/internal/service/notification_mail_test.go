@@ -113,6 +113,7 @@ func TestRule_NT05_PaymentLetter(t *testing.T) {
 	if second == first {
 		second = all[1].ID
 	}
+	forgetReports(t, sh.db)
 	_, err := sh.svc.ConfirmPayment(sh.orgCtx, first, 10)
 	require.NoError(t, err)
 	_, err = sh.svc.ConfirmPayment(sh.orgCtx, second, 15)

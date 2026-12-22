@@ -193,6 +193,9 @@ type LifecycleTx interface {
 
 // Repository Port
 type Repository interface {
+	// WaitingPayments lists what userID created or manages that has pending
+	// payments, newest first, archived ones too (PY-14).
+	WaitingPayments(ctx context.Context, userID string) ([]payment.Waiting, error)
 	// RemindUnpaid is groupbuy.Repository's for an event's registrations.
 	RemindUnpaid(ctx context.Context, id string, now time.Time, due func(ev *Event, regs []*Registration) ([]notify.Pending, error)) (int, error)
 	// Create stores a new event with its items and discounts.

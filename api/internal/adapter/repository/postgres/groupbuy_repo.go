@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -554,4 +555,15 @@ func (r *GroupBuyRepository) HasOrder(ctx context.Context, groupBuyID, userID st
 // unexpired or already used, newest first (A-1b).
 func (r *GroupBuyRepository) ListInvites(ctx context.Context, groupBuyID string, now time.Time) ([]*groupbuy.ManagerInvite, error) {
 	return listInvites(r.db.WithContext(ctx), groupBuyKind, groupBuyID, now)
+}
+
+// WaitingPayments lists what userID runs that has pending payments.
+func (r *GroupBuyRepository) WaitingPayments(ctx context.Context, userID string) ([]payment.Waiting, error) {
+	var out []payment.Waiting
+	err := r.db.WithContext(ctx).Raw(`SELECT g.id, g.title, count(*) AS count FROM payments p
+		JOIN orders c ON c.id = p.order_id JOIN group_buys g ON g.id = c.group_buy_id
+		WHERE p.status = 'pending' AND (g.creator_id = @user OR EXISTS
+			(SELECT 1 FROM group_buy_managers m WHERE m.group_buy_id = g.id AND m.user_id = @user))
+		GROUP BY g.id ORDER BY g.created_at DESC, g.id`, map[string]any{"user": userID}).Scan(&out).Error
+	return out, err
 }

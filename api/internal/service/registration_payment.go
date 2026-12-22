@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -30,7 +31,8 @@ func (s *EventService) AddMyRegistrationPayment(ctx context.Context, registratio
 			ID: uuid.NewString(), RegistrationID: r.ID, Method: p.Method, AccountLast5: p.AccountLast5,
 			Amount: p.Amount, PaidAt: *p.PaidAt, Status: payment.RecordPending,
 			RecordedBy: r.UserID, CreatedAt: now,
-		}}, nil
+		}, Notify: runNotices(s.mailOn, notify.KindPaymentReported, r.UserID, ev.ID, now,
+			append(slices.Clone(ev.ManagerIDs), ev.CreatorID)...)}, nil
 	})
 }
 

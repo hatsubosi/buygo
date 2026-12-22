@@ -27,17 +27,21 @@ type Featured struct {
 type EventHomeSource interface {
 	FeaturedEvent(ctx context.Context, now time.Time) (*Featured, error)
 	RegistrationTodos(ctx context.Context) ([]*Todo, error)
+	// ConfirmTodos lists the events with payments waiting for the caller.
+	ConfirmTodos(ctx context.Context) ([]*Todo, error)
 }
 
 // Todo is one thing the caller must do (A-15 GetMyTodos). Exactly one of
 // GroupBuyID and EventID is set; Amount is what is still to pay and report
-// for groupbuy.TodoPayDifference.
+// for groupbuy.TodoPayDifference, Count the payments waiting for
+// groupbuy.TodoConfirmPayments.
 type Todo struct {
 	Kind       groupbuy.TodoKind
 	GroupBuyID string
 	EventID    string
 	Title      string
 	Amount     int64
+	Count      int
 }
 
 // HomeService serves the home page (A-15): the featured item and the
@@ -78,7 +82,9 @@ func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
 // GetMyTodos lists what the caller must do on their own orders, newest
 // order first, then by order ID, and within an order in the order choose
 // pickup, pay, fill in the store system (archived group buys give none);
-// then the registrations with something to pay, newest first.
+// then the registrations with something to pay, newest first; then, for
+// what the caller runs, the payments waiting to be confirmed, group buys
+// before events.
 func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 	views, err := s.groupBuys.myOrderViews(ctx)
 	if err != nil {
@@ -94,12 +100,24 @@ func (s *HomeService) GetMyTodos(ctx context.Context) ([]*Todo, error) {
 			todos = append(todos, t)
 		}
 	}
-	if s.events == nil {
-		return todos, nil
+	var events []*Todo
+	if s.events != nil {
+		regs, err := s.events.RegistrationTodos(ctx)
+		if err != nil {
+			return nil, err
+		}
+		todos = append(todos, regs...)
+		if events, err = s.events.ConfirmTodos(ctx); err != nil {
+			return nil, err
+		}
 	}
-	regs, err := s.events.RegistrationTodos(ctx)
+	// myOrderViews has refused a signed-out caller.
+	waiting, err := s.groupBuys.repo.WaitingPayments(ctx, callerOf(ctx).id)
 	if err != nil {
 		return nil, err
 	}
-	return append(todos, regs...), nil
+	for _, w := range waiting {
+		todos = append(todos, &Todo{Kind: groupbuy.TodoConfirmPayments, GroupBuyID: w.ID, Title: w.Title, Count: w.Count})
+	}
+	return append(todos, events...), nil
 }

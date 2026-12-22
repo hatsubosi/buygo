@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"time"
 
 	"gorm.io/gorm"
@@ -537,4 +538,15 @@ func (r *EventRepository) GetFeatured(ctx context.Context, now time.Time) (*even
 		return nil, err
 	}
 	return evs[0], nil
+}
+
+// WaitingPayments lists what userID runs that has pending payments.
+func (r *EventRepository) WaitingPayments(ctx context.Context, userID string) ([]payment.Waiting, error) {
+	var out []payment.Waiting
+	err := r.db.WithContext(ctx).Raw(`SELECT g.id, g.title, count(*) AS count FROM payments p
+		JOIN registrations c ON c.id = p.registration_id JOIN events g ON g.id = c.event_id
+		WHERE p.status = 'pending' AND (g.creator_id = @user OR EXISTS
+			(SELECT 1 FROM event_managers m WHERE m.event_id = g.id AND m.user_id = @user))
+		GROUP BY g.id ORDER BY g.created_at DESC, g.id`, map[string]any{"user": userID}).Scan(&out).Error
+	return out, err
 }

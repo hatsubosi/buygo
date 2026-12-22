@@ -199,3 +199,10 @@ func Reject(rec *Record, reason string) (*Review, error) {
 	next.Status, next.ConfirmedAt, next.ConfirmedBy, next.RejectReason = RecordRejected, nil, "", reason
 	return &Review{Record: &next, FromStatus: rec.Status, FromAmount: rec.Amount}, nil
 }
+
+// Waiting is a group buy or an event with payments waiting for a manager.
+type Waiting struct {
+	ID    string
+	Title string
+	Count int
+}

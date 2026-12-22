@@ -307,6 +307,8 @@ const (
 	TodoKind_TODO_KIND_CHOOSE_PICKUP     TodoKind = 1
 	TodoKind_TODO_KIND_PAY_DIFFERENCE    TodoKind = 2
 	TodoKind_TODO_KIND_FILL_STORE_SYSTEM TodoKind = 3
+	// Payments wait for someone who runs the group buy or the event.
+	TodoKind_TODO_KIND_CONFIRM_PAYMENTS TodoKind = 4
 )
 
 // Enum value maps for TodoKind.
@@ -316,12 +318,14 @@ var (
 		1: "TODO_KIND_CHOOSE_PICKUP",
 		2: "TODO_KIND_PAY_DIFFERENCE",
 		3: "TODO_KIND_FILL_STORE_SYSTEM",
+		4: "TODO_KIND_CONFIRM_PAYMENTS",
 	}
 	TodoKind_value = map[string]int32{
 		"TODO_KIND_UNSPECIFIED":       0,
 		"TODO_KIND_CHOOSE_PICKUP":     1,
 		"TODO_KIND_PAY_DIFFERENCE":    2,
 		"TODO_KIND_FILL_STORE_SYSTEM": 3,
+		"TODO_KIND_CONFIRM_PAYMENTS":  4,
 	}
 )
 
@@ -2709,7 +2713,9 @@ type Todo struct {
 	Title      string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report,
 	// PaymentSummary.difference - pending_amount.
-	Amount        int64 `protobuf:"varint,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	Amount int64 `protobuf:"varint,5,opt,name=amount,proto3" json:"amount,omitempty"`
+	// Set for TODO_KIND_CONFIRM_PAYMENTS: how many payments wait.
+	Count         int32 `protobuf:"varint,6,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2775,6 +2781,13 @@ func (x *Todo) GetTitle() string {
 func (x *Todo) GetAmount() int64 {
 	if x != nil {
 		return x.Amount
+	}
+	return 0
+}
+
+func (x *Todo) GetCount() int32 {
+	if x != nil {
+		return x.Count
 	}
 	return 0
 }
@@ -3961,14 +3974,15 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x14creator_display_name\x18\x05 \x01(\tR\x12creatorDisplayName\x126\n" +
 	"\bdeadline\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12\x1d\n" +
 	"\n" +
-	"item_count\x18\a \x01(\x05R\titemCount\"\x99\x01\n" +
+	"item_count\x18\a \x01(\x05R\titemCount\"\xaf\x01\n" +
 	"\x04Todo\x12&\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x12.buygo.v1.TodoKindR\x04kind\x12 \n" +
 	"\fgroup_buy_id\x18\x02 \x01(\tR\n" +
 	"groupBuyId\x12\x19\n" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x16\n" +
-	"\x06amount\x18\x05 \x01(\x03R\x06amount\"\x13\n" +
+	"\x06amount\x18\x05 \x01(\x03R\x06amount\x12\x14\n" +
+	"\x05count\x18\x06 \x01(\x05R\x05count\"\x13\n" +
 	"\x11GetMyTodosRequest\":\n" +
 	"\x12GetMyTodosResponse\x12$\n" +
 	"\x05todos\x18\x01 \x03(\v2\x0e.buygo.v1.TodoR\x05todos\"\x89\x02\n" +
@@ -4064,12 +4078,13 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x11ManagerInviteKind\x12#\n" +
 	"\x1fMANAGER_INVITE_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMANAGER_INVITE_KIND_GROUP_BUY\x10\x01\x12\x1d\n" +
-	"\x19MANAGER_INVITE_KIND_EVENT\x10\x02*\x81\x01\n" +
+	"\x19MANAGER_INVITE_KIND_EVENT\x10\x02*\xa1\x01\n" +
 	"\bTodoKind\x12\x19\n" +
 	"\x15TODO_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17TODO_KIND_CHOOSE_PICKUP\x10\x01\x12\x1c\n" +
 	"\x18TODO_KIND_PAY_DIFFERENCE\x10\x02\x12\x1f\n" +
-	"\x1bTODO_KIND_FILL_STORE_SYSTEM\x10\x032\xa5\x15\n" +
+	"\x1bTODO_KIND_FILL_STORE_SYSTEM\x10\x03\x12\x1e\n" +
+	"\x1aTODO_KIND_CONFIRM_PAYMENTS\x10\x042\xa5\x15\n" +
 	"\vUserService\x128\n" +
 	"\x05GetMe\x12\x16.buygo.v1.GetMeRequest\x1a\x17.buygo.v1.GetMeResponse\x12A\n" +
 	"\bUpdateMe\x12\x19.buygo.v1.UpdateMeRequest\x1a\x1a.buygo.v1.UpdateMeResponse\x12q\n" +

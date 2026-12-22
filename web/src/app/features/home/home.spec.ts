@@ -229,6 +229,20 @@ describe('todoRows and emptyText', () => {
     expect(new Set(rows.map((r) => r.key)).size).toBe(5);
   });
 
+  it('counts the payments waiting for someone who runs it', () => {
+    const rows = todoRows(
+      [
+        create(TodoSchema, { kind: TodoKind.CONFIRM_PAYMENTS, groupBuyId: 'g1', count: 2 }),
+        create(TodoSchema, { kind: TodoKind.CONFIRM_PAYMENTS, eventId: 'e1', count: 1 }),
+      ],
+      [],
+    );
+    expect(rows.map((r) => [r.text, r.link])).toEqual([
+      ['2 筆付款待確認', '/manage/g/g1/payments'],
+      ['1 筆付款待確認', '/manage/e/e1/payments'],
+    ]);
+  });
+
   it('asks for the rest of a partial report', () => {
     const part = order(PaymentStatus.UNPAID, 924n);
     part.summary = create(PaymentSummarySchema, {

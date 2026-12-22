@@ -40,7 +40,7 @@ const (
 var MailKinds = []Kind{
 	KindConfirmEmail, KindPaymentConfirmed, KindPaymentRejected, KindAmountDue,
 	KindAmountDueReminder, KindArrived, KindStoreLink,
-	KindManagerAdded, KindMadeCreator,
+	KindManagerAdded, KindMadeCreator, KindPaymentReported,
 }
 
 // Delay is how long an automatically recorded row waits, so that a run of

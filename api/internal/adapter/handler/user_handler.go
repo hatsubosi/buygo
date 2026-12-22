@@ -515,8 +515,10 @@ func (h *UserHandler) GetMyTodos(ctx context.Context, _ *connect.Request[v1.GetM
 			kind = v1.TodoKind_TODO_KIND_PAY_DIFFERENCE
 		case groupbuy.TodoFillStoreSystem:
 			kind = v1.TodoKind_TODO_KIND_FILL_STORE_SYSTEM
+		case groupbuy.TodoConfirmPayments:
+			kind = v1.TodoKind_TODO_KIND_CONFIRM_PAYMENTS
 		}
-		out = append(out, &v1.Todo{Kind: kind, GroupBuyId: t.GroupBuyID, EventId: t.EventID, Title: t.Title, Amount: t.Amount})
+		out = append(out, &v1.Todo{Kind: kind, GroupBuyId: t.GroupBuyID, EventId: t.EventID, Title: t.Title, Amount: t.Amount, Count: safeIntToInt32(t.Count)})
 	}
 	return connect.NewResponse(&v1.GetMyTodosResponse{Todos: out}), nil
 }

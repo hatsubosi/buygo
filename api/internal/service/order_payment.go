@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -30,7 +32,8 @@ func (s *GroupBuyService) AddMyPayment(ctx context.Context, orderID string, in P
 			ID: uuid.NewString(), OrderID: o.ID, Method: p.Method, AccountLast5: p.AccountLast5,
 			Amount: p.Amount, PaidAt: *p.PaidAt, Status: payment.RecordPending,
 			RecordedBy: o.UserID, CreatedAt: now,
-		}}, nil
+		}, Notify: runNotices(s.mailOn, notify.KindPaymentReported, o.UserID, gb.ID, now,
+			append(slices.Clone(gb.ManagerIDs), gb.CreatorID)...)}, nil
 	})
 }
 

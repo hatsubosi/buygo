@@ -22,6 +22,8 @@ type MailSubjects interface {
 	RegistrationSubject(ctx context.Context, registrationID string) (*event.Event, *event.Registration, error)
 	// RunSubject reads the group buy or the event with this ID.
 	RunSubject(ctx context.Context, id string) (*groupbuy.GroupBuy, *event.Event, error)
+	// PendingPayments counts its payments waiting for confirmation.
+	PendingPayments(ctx context.Context, id string) (int, error)
 }
 
 // MailStore is what the sending loop reads and writes.
@@ -55,6 +57,7 @@ func init() {
 		notify.KindStoreLink:         (*MailService).storeLink,
 		notify.KindManagerAdded:      (*MailService).managerAdded,
 		notify.KindMadeCreator:       (*MailService).madeCreator,
+		notify.KindPaymentReported:   (*MailService).paymentReported,
 	}
 }
 
@@ -314,4 +317,19 @@ func (s *MailService) madeCreator(ctx context.Context, r notify.Row) (*entry, er
 	}
 	return &entry{what: "你成為創建者", lines: []string{"你成為這個" + run.noun + "的創建者。"},
 		title: run.title, link: s.link(run.path...)}, nil
+}
+
+// paymentReported is told while the recipient runs it and payments wait,
+// archived ones too (PY-14).
+func (s *MailService) paymentReported(ctx context.Context, r notify.Row) (*entry, error) {
+	run, err := s.runOf(ctx, r.SubjectID)
+	if err != nil || run == nil || !user.CheckIsManager(run.creatorID, run.managerIDs, r.UserID) {
+		return nil, err
+	}
+	n, err := s.subjects.PendingPayments(ctx, r.SubjectID)
+	if err != nil || n == 0 {
+		return nil, err
+	}
+	return &entry{what: "有付款待確認", lines: []string{fmt.Sprintf("有 %d 筆付款待確認。", n)},
+		title: run.title, link: s.link(append(run.path, "payments")...)}, nil
 }

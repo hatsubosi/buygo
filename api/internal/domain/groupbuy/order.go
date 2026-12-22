@@ -241,6 +241,9 @@ const (
 	// TodoFillStoreSystem: fill in the store pickup in the convenience
 	// store's own system, through the group buy's link.
 	TodoFillStoreSystem
+	// TodoConfirmPayments: payments wait for someone who runs the group buy
+	// or the event. Not one of Todos: it is not about an order of their own.
+	TodoConfirmPayments
 )
 
 // Todos returns which of A-15's three things the owner of o has to do, in

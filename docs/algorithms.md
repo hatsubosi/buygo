@@ -967,12 +967,14 @@ GetOrderByPickupCode(code)：
 `ListManagerGroupBuys`（我經營的）依建立時間新到舊、再依 ID；`include_archived` 為否時不含已封存。
 `ManagerGroupBuy.item_quantity` = 這個團購所有訂單的**非失敗**明細數量合計；`order_count` = 訂單數（含沒有明細的空訂單）。
 
-**我要處理的事（GetMyTodos）**，只看本人的訂單與報名，**團購或活動已封存的不列入**（主辦人已經收攤；成員仍然可以回報付款，見 A-6b；活動的部分由開發者 2026-12-14 決定）：
+**我要處理的事（GetMyTodos）**分兩部分。第一部分看本人的訂單與報名，**團購或活動已封存的不列入**（主辦人已經收攤；成員仍然可以回報付款，見 A-6b；活動的部分由開發者 2026-12-14 決定）：
 - 該選取貨方式：`pickup_type` 為空，而且（團購的時機是下單時，或已有明細是國內抵達）。
 - 應補：`diff - pending_amount > 0`（A-6；已回報、等主辦人確認的不再催，退回後會再出現），而且（收款時機是訂時先收，或已有明細是國內抵達或發送完成）。
 - 到超商系統填寫：取貨方式是店到店、該團購店到店的 `info_mode` 是外部連結、已有可用的連結（個別的或全團共用的）、`pickup_external_done_at` 為空。
 
 報名只有「應補」一種，條件是活動沒有封存，而且 `diff - pending_amount > 0`。「應補」顯示的金額是 `diff - pending_amount`（還沒付也還沒回報的部分）。
+
+第二部分看呼叫者創建或管理的團購與活動（`creator_id` 或管理員名單，系統管理員不因角色列入）：有 `pending` 的付款紀錄時各一件，帶筆數，**已封存的照列**（PY-14：封存後成員照樣回報、管理員照樣要確認）。和第一部分一樣由目前的資料算出，確認或退回後自己消失。順序：本人的訂單、本人的報名、團購、活動，各依建立時間新到舊。
 
 `GetMyOrders` 的排序：有上面任何一項要處理的訂單排前面，其餘依建立時間新到舊。
 每張訂單帶團購的 `group_buy_status`（實際狀態，A-1；含已封存）與 `group_buy_deadline`（沒有截止時間就不帶）（OR-19）。
@@ -1197,6 +1199,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
 | `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存 |
 | `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存 |
+| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列 | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看是否封存） |
 
 **寄信排程**（每分鐘一次，一輪最多 50 秒，拿一封寄一封）：
 

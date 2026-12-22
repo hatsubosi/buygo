@@ -440,3 +440,12 @@ func (r *NotificationRepository) RunSubject(ctx context.Context, id string) (*gr
 	}
 	return nil, ev, err
 }
+
+// PendingPayments counts the pending payments of the group buy or event id.
+func (r *NotificationRepository) PendingPayments(ctx context.Context, id string) (int, error) {
+	var n int
+	err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM payments p WHERE p.status = 'pending' AND
+		(p.order_id IN (SELECT id FROM orders WHERE group_buy_id = @id)
+		OR p.registration_id IN (SELECT id FROM registrations WHERE event_id = @id))`, map[string]any{"id": id}).Scan(&n).Error
+	return n, err
+}

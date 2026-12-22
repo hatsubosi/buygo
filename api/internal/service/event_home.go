@@ -45,3 +45,20 @@ func (s *EventService) RegistrationTodos(ctx context.Context) ([]*Todo, error) {
 	}
 	return todos, nil
 }
+
+// ConfirmTodos lists the events the caller runs that have payments waiting.
+func (s *EventService) ConfirmTodos(ctx context.Context) ([]*Todo, error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return nil, ErrUnauthorized
+	}
+	waiting, err := s.repo.WaitingPayments(ctx, c.id)
+	if err != nil {
+		return nil, err
+	}
+	todos := make([]*Todo, 0, len(waiting))
+	for _, w := range waiting {
+		todos = append(todos, &Todo{Kind: groupbuy.TodoConfirmPayments, EventID: w.ID, Title: w.Title, Count: w.Count})
+	}
+	return todos, nil
+}

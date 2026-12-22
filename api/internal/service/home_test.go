@@ -37,6 +37,7 @@ func (e fakeEvents) FeaturedEvent(context.Context, time.Time) (*service.Featured
 }
 
 func (fakeEvents) RegistrationTodos(context.Context) ([]*service.Todo, error) { return nil, nil }
+func (fakeEvents) ConfirmTodos(context.Context) ([]*service.Todo, error)      { return nil, nil }
 
 func TestRule_HM01_FeaturedSelection(t *testing.T) {
 	db := pgtest.New(t)

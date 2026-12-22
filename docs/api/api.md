@@ -5825,6 +5825,7 @@ The caller&#39;s own account.
 | event_id | [string](#string) |  |  |
 | title | [string](#string) |  |  |
 | amount | [int64](#int64) |  | Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report, PaymentSummary.difference - pending_amount. |
+| count | [int32](#int32) |  | Set for TODO_KIND_CONFIRM_PAYMENTS: how many payments wait. |
 
 
 
@@ -6086,6 +6087,7 @@ The two kinds of notification a person switches.
 | TODO_KIND_CHOOSE_PICKUP | 1 |  |
 | TODO_KIND_PAY_DIFFERENCE | 2 |  |
 | TODO_KIND_FILL_STORE_SYSTEM | 3 |  |
+| TODO_KIND_CONFIRM_PAYMENTS | 4 | Payments wait for someone who runs the group buy or the event. |
 
 
 

@@ -35,18 +35,30 @@ func (sh *shop) mailing() *shop {
 	return sh
 }
 
-// reported is a new buyer's order with one payment they reported.
+// forgetReports drops the rows that tell the people running it of a reported
+// payment (NT-24), for tests about what comes after.
+func forgetReports(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	require.NoError(t, db.Exec(`DELETE FROM notifications WHERE kind = 'payment_reported'`).Error)
+}
+
+// reported is a new buyer's order with one payment they reported, with
+// nobody left to be told of the report.
 func (sh *shop) reported(t *testing.T, amount int64) (buyerID, orderID, paymentID string) {
 	t.Helper()
 	ctx, o := sh.ordered(t)
 	v := sh.addPayment(t, ctx, o.ID, cash(amount))
+	forgetReports(t, sh.db)
 	return o.UserID, o.ID, v.Order.Payments[len(v.Order.Payments)-1].ID
 }
 
 func TestRule_NT04_GroupBuyPaymentReview(t *testing.T) {
 	sh := newShop(t).mailing()
-	buyer, order, pay := sh.reported(t, 25)
-	assert.Empty(t, outbox(t, sh.db), "reporting a payment tells nobody yet")
+	ctx, o := sh.ordered(t)
+	buyer, order := o.UserID, o.ID
+	pay := sh.addPayment(t, ctx, order, cash(25)).Order.Payments[0].ID
+	assert.Equal(t, []string{sh.org.ID}, told(t, sh.db, notify.KindPaymentReported), "reporting tells whoever runs it, not the member")
+	forgetReports(t, sh.db)
 
 	_, err := sh.svc.ConfirmPayment(sh.orgCtx, pay, 24)
 	require.Error(t, err)
@@ -120,6 +132,7 @@ func TestRule_NT04_EventPaymentReview(t *testing.T) {
 	v, err := e.events.AddMyRegistrationPayment(ctx, reg.Registration.ID, e.cash(300))
 	require.NoError(t, err)
 	pay := v.Registration.Payments[0].ID
+	forgetReports(t, e.db)
 
 	_, err = e.events.RejectRegistrationPayment(e.orgCtx, pay, "")
 	require.NoError(t, err)
