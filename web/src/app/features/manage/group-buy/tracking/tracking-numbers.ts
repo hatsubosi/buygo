@@ -18,7 +18,6 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import type { TrackingNumber } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { ManagerService } from '../../../../core/manager/manager.service';
-import { UiAdd, UiAdds } from '../../../../shared/ui/add/add';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
@@ -38,12 +37,12 @@ export const TRACKING_NOTE_MAX = 30;
  * The tracking numbers of one group buy (overseas) or one order (domestic),
  * recorded by the organizers. Every add, edit and delete is sent on its own;
  * the host keeps the list and takes the new one from `changed`. Empty, it is
- * only the 「加上追蹤號碼」 button.
+ * the same sheet with one quiet line, like the sheets beside it.
  */
 @Component({
   selector: 'app-tracking-numbers',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, UiAdd, UiAdds, UiButton, UiField, UiInput, UiSheet],
+  imports: [ReactiveFormsModule, UiButton, UiField, UiInput, UiSheet],
   host: { 'data-testid': 'tracking-numbers' },
   templateUrl: './tracking-numbers.html',
   styleUrl: './tracking-numbers.css',
@@ -84,10 +83,6 @@ export class TrackingNumbersComponent {
     this.tried() && !(this.value().number ?? '').trim() ? '請填追蹤號碼' : '',
   );
   protected readonly full = computed(() => this.numbers().length >= this.cap());
-  /** 「海外寄出」 or 「國內寄出」, the quiet word on the button of an empty block. */
-  protected readonly kind = computed(() =>
-    this.target().case === 'groupBuyId' ? '海外寄出' : '國內寄出',
-  );
 
   private readonly numberInput = viewChild<ElementRef<HTMLInputElement>>('numberInput');
   /** Bumped when the target changes, so an answer for the old one is dropped. */

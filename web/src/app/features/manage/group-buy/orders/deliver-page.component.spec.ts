@@ -612,7 +612,7 @@ describe('DeliverPageComponent', () => {
     const block = (el: HTMLElement) =>
       el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;
     const addButton = (el: HTMLElement) =>
-      block(el).querySelector('button[uiAdd]') as HTMLButtonElement;
+      block(el).querySelector('button[data-act="add"]') as HTMLButtonElement;
     const buttonIn = (root: ParentNode, label: string) =>
       Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
         (b) => text(b) === label,
@@ -647,10 +647,13 @@ describe('DeliverPageComponent', () => {
       expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
     });
 
-    it('is only the add button while the order has none', async () => {
+    it('is the headed sheet with one quiet line while the order has none', async () => {
       const { el } = await setup();
-      expect(block(el).querySelector('ui-sheet')).toBeNull();
-      expect(addButton(el)).not.toBeNull();
+      expect(text(block(el).querySelector('ui-sheet header h3'))).toBe('國內寄出的追蹤號碼');
+      expect(text(block(el).querySelector('[data-testid="tracking-empty"]'))).toBe(
+        '還沒有追蹤號碼。',
+      );
+      expect(addButton(el).closest('header')).not.toBeNull();
     });
 
     it('shows the next order its own numbers and drops a half-typed form', async () => {

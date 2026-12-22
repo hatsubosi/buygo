@@ -359,11 +359,15 @@ describe('ProgressPageComponent tracking numbers', () => {
     ).toBeTruthy();
   });
 
-  it('is only the add button when there are none, and takes the list a change answers with', async () => {
+  it('is the headed sheet with one quiet line when there are none, and takes the list a change answers with', async () => {
     const { el, manager, fixture } = await setup(ROWS, LifecycleStatus.CLOSED, [], 'g1');
-    expect(block(el).querySelector('ui-sheet')).toBeNull();
-    const add = block(el).querySelector('button[uiAdd]') as HTMLButtonElement;
-    expect(add.textContent).toContain('海外寄出');
+    expect(block(el).querySelector('ui-sheet header h3')?.textContent).toContain(
+      '海外寄出的追蹤號碼',
+    );
+    expect(block(el).querySelector('[data-testid="tracking-empty"]')?.textContent).toContain(
+      '還沒有追蹤號碼。',
+    );
+    const add = block(el).querySelector('header button[data-act="add"]') as HTMLButtonElement;
     add.click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -389,6 +393,8 @@ describe('ProgressPageComponent tracking numbers', () => {
 
   it('can be used on an archived group buy', async () => {
     const { el } = await setup(ROWS, LifecycleStatus.ARCHIVED);
-    expect((block(el).querySelector('button[uiAdd]') as HTMLButtonElement).disabled).toBe(false);
+    expect((block(el).querySelector('button[data-act="add"]') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
   });
 });

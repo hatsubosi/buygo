@@ -80,14 +80,23 @@ afterEach(() => {
 });
 
 describe('TrackingNumbersComponent', () => {
-  it('is only an add button while there are no numbers', async () => {
+  it('with no numbers it is the same sheet: the heading, the add button and one quiet line', async () => {
     const { el, add } = await setup();
     expect(el.querySelector('app-tracking-numbers')?.getAttribute('data-testid')).toBe(
       'tracking-numbers',
     );
-    expect(el.querySelector('ui-sheet')).toBeNull();
+    expect(text(el.querySelector('ui-sheet header h3'))).toBe('國內寄出的追蹤號碼');
     expect(el.querySelectorAll('button')).toHaveLength(1);
-    expect(text(add(el)).replaceAll(' ', '')).toBe('+加上追蹤號碼國內寄出');
+    expect(add(el).closest('header')).not.toBeNull();
+    expect(text(add(el))).toBe('新增');
+    expect(add(el).getAttribute('aria-label')).toBe('新增追蹤號碼');
+    expect(text(el.querySelector('[data-testid="tracking-empty"]'))).toBe('還沒有追蹤號碼。');
+    expect(el.querySelector('[data-tracking]')).toBeNull();
+  });
+
+  it('drops the quiet line once there is a number', async () => {
+    const { el } = await setup([tn('t1', 'AAA')]);
+    expect(el.querySelector('[data-testid="tracking-empty"]')).toBeNull();
   });
 
   it('lists each number with its note and one named 編輯 button', async () => {
@@ -223,7 +232,10 @@ describe('TrackingNumbersComponent', () => {
     await settle();
     expect(manager.deleteTrackingNumber).toHaveBeenCalledWith('t1');
     expect(host.emitted).toEqual([[]]);
-    expect(el.querySelector('ui-sheet')).toBeNull();
+    expect(el.querySelector('[data-tracking]')).toBeNull();
+    expect(el.querySelector('form')).toBeNull();
+    expect(text(el.querySelector('[data-testid="tracking-empty"]'))).toBe('還沒有追蹤號碼。');
+    expect(add(el).closest('header')).not.toBeNull();
     expect(document.activeElement).toBe(add(el));
   });
 
@@ -375,7 +387,6 @@ describe('TrackingNumbersComponent', () => {
     const { el, host, manager, settle, button, type, add } = await setup();
     host.target.set({ case: 'groupBuyId', value: 'g1' });
     await settle();
-    expect(text(el)).toContain('海外寄出');
     add(el).click();
     await settle();
     type('[data-testid="tracking-number"]', 'JP1');

@@ -578,7 +578,10 @@ describe('AdjustOrderPageComponent', () => {
     expect(button(el, '改取貨方式').disabled).toBe(false);
     expect(button(el, '記一筆收款').disabled).toBe(false);
     expect(el.querySelector('[data-testid="adjustment-form"]')).not.toBeNull();
-    expect(el.querySelector<HTMLButtonElement>('button[uiAdd]')?.disabled).toBe(false);
+    expect(
+      el.querySelector<HTMLButtonElement>('[data-testid="tracking-numbers"] button[data-act="add"]')
+        ?.disabled,
+    ).toBe(false);
     button(el.querySelector('[data-payment="p-rej"]') as HTMLElement, '確認').click();
     await settle();
     button(overlay(), '確認付款').click();
@@ -589,8 +592,10 @@ describe('AdjustOrderPageComponent', () => {
   it('records a domestic tracking number of this order on its own, also when archived', async () => {
     const { el, manager, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
     const block = el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;
-    expect(block.querySelector('ui-sheet')).toBeNull();
-    (block.querySelector('button[uiAdd]') as HTMLButtonElement).click();
+    expect(block.querySelector('[data-testid="tracking-empty"]')?.textContent).toContain(
+      '還沒有追蹤號碼。',
+    );
+    (block.querySelector('button[data-act="add"]') as HTMLButtonElement).click();
     await settle();
     type(block, '[data-testid="tracking-number"]', 'TW777');
     type(block, '[data-testid="tracking-note"]', '黑貓');

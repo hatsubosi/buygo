@@ -1,92 +1,86 @@
-@if (numbers().length === 0 && !formOpen()) {
-  <div uiAdds>
-    <button uiAdd type="button" data-act="add" [disabled]="busy()" (click)="openAdd()">
-      追蹤號碼 <small>{{ kind() }}</small>
+<ui-sheet sub class="flush" [heading]="heading()">
+  @if (!full()) {
+    <button
+      uiSheetAction
+      uiButton="secondary"
+      size="small"
+      type="button"
+      data-act="add"
+      aria-label="新增追蹤號碼"
+      [disabled]="busy() || formOpen()"
+      (click)="openAdd()"
+    >
+      新增
     </button>
-  </div>
-} @else {
-  <ui-sheet sub class="flush" [heading]="heading()">
-    @if (!full()) {
+  }
+  @for (t of numbers(); track t.id) {
+    <div class="row" [attr.data-tracking]="t.id" [class.is-lit]="editing()?.id === t.id">
+      <span class="text">
+        <span class="number">{{ t.number }}</span>
+        @if (t.note) {
+          <span class="note">{{ t.note }}</span>
+        }
+      </span>
       <button
-        uiSheetAction
-        uiButton="secondary"
+        uiButton="text"
         size="small"
         type="button"
-        data-act="add"
-        aria-label="新增追蹤號碼"
-        [disabled]="busy() || formOpen()"
-        (click)="openAdd()"
+        data-act="edit"
+        [attr.aria-label]="'編輯追蹤號碼 ' + t.number"
+        [disabled]="busy()"
+        (click)="edit(t)"
       >
-        新增
+        編輯
       </button>
-    }
-    @for (t of numbers(); track t.id) {
-      <div class="row" [attr.data-tracking]="t.id" [class.is-lit]="editing()?.id === t.id">
-        <span class="text">
-          <span class="number">{{ t.number }}</span>
-          @if (t.note) {
-            <span class="note">{{ t.note }}</span>
-          }
-        </span>
-        <button
-          uiButton="text"
-          size="small"
-          type="button"
-          data-act="edit"
-          [attr.aria-label]="'編輯追蹤號碼 ' + t.number"
-          [disabled]="busy()"
-          (click)="edit(t)"
-        >
-          編輯
+    </div>
+  } @empty {
+    <p class="empty" data-testid="tracking-empty">還沒有追蹤號碼。</p>
+  }
+  @if (formOpen()) {
+    <form class="form" data-testid="tracking-form" [formGroup]="form" (ngSubmit)="save()">
+      <ui-field label="追蹤號碼" [error]="numberError()">
+        <input
+          uiInput
+          #numberInput
+          formControlName="number"
+          autocomplete="off"
+          [attr.maxlength]="numberMax"
+          data-testid="tracking-number"
+        />
+      </ui-field>
+      <ui-field label="備註" optional hint="例如物流商，或第幾箱">
+        <input
+          uiInput
+          formControlName="note"
+          autocomplete="off"
+          [attr.maxlength]="noteMax"
+          data-testid="tracking-note"
+        />
+      </ui-field>
+      @if (error()) {
+        <p class="error" role="alert" data-testid="tracking-error">{{ error() }}</p>
+      }
+      <div class="form__acts">
+        <button uiButton="text" type="button" [disabled]="busy()" (click)="cancel()">取消</button>
+        <button uiButton="secondary" type="submit" [submitting]="busy()">
+          {{ editing() ? '儲存修改' : '新增' }}
         </button>
       </div>
-    }
-    @if (formOpen()) {
-      <form class="form" data-testid="tracking-form" [formGroup]="form" (ngSubmit)="save()">
-        <ui-field label="追蹤號碼" [error]="numberError()">
-          <input
-            uiInput
-            #numberInput
-            formControlName="number"
-            autocomplete="off"
-            [attr.maxlength]="numberMax"
-            data-testid="tracking-number"
-          />
-        </ui-field>
-        <ui-field label="備註" optional hint="例如物流商，或第幾箱">
-          <input
-            uiInput
-            formControlName="note"
-            autocomplete="off"
-            [attr.maxlength]="noteMax"
-            data-testid="tracking-note"
-          />
-        </ui-field>
-        @if (error()) {
-          <p class="error" role="alert" data-testid="tracking-error">{{ error() }}</p>
-        }
-        <div class="form__acts">
-          <button uiButton="text" type="button" [disabled]="busy()" (click)="cancel()">取消</button>
-          <button uiButton="secondary" type="submit" [submitting]="busy()">
-            {{ editing() ? '儲存修改' : '新增' }}
-          </button>
-        </div>
-        @if (editing(); as e) {
-          <button
-            uiButton="text-danger"
-            size="small"
-            type="button"
-            class="form__delete"
-            data-act="delete"
-            [disabled]="busy()"
-            (click)="remove(e)"
-          >
-            刪除這個追蹤號碼
-          </button>
-        }
-      </form>
-    } @else if (full()) {
-      <p class="cap" data-testid="tracking-cap">最多 {{ cap() }} 個</p>
-    }
-  </ui-sheet>
-}
+      @if (editing(); as e) {
+        <button
+          uiButton="text-danger"
+          size="small"
+          type="button"
+          class="form__delete"
+          data-act="delete"
+          [disabled]="busy()"
+          (click)="remove(e)"
+        >
+          刪除這個追蹤號碼
+        </button>
+      }
+    </form>
+  } @else if (full()) {
+    <p class="cap" data-testid="tracking-cap">最多 {{ cap() }} 個</p>
+  }
+</ui-sheet>
