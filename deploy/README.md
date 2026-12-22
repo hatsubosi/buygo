@@ -45,7 +45,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed   # 需要示範�
 這些網址只在 `APP_ENV=development` 且 `BUYGO_DEV_LOGIN=true` 時有用。重複執行不會重複建立資料。
 `seed -reset` 先清空所有資料表（保留資料表結構與遷移紀錄）再重跑 seed，只在 `APP_ENV=development` 時允許，否則直接報錯：
 `docker compose -f deploy/docker-compose.yml run --rm api seed -reset`（獨立的一組加上 `-p <名稱> --env-file <檔案>`）。
-團購另外放了三張訂單：「日本零食團購」裡 `user2`、`user3`、`user4` 各一張，數量與下單時間都不同，其中 `user2` 已回報一筆待確認的轉帳付款。這些訂單也被推進到不同的到貨狀態（海鮮杯麵到貨不齊）、有一筆費用、`user3` 一筆加減項、`user4` 一筆已確認的現金付款，供 e2e 流程 2、3 使用。
+團購另外放了三張訂單：「日本零食團購」裡 `user2`、`user3`、`user4` 各一張，數量與下單時間都不同，其中 `user2` 已回報一筆待確認的轉帳付款。這些訂單也被推進到不同的到貨狀態（海鮮杯麵到貨不齊）、有一筆費用、`user3` 一筆加減項與兩個國內追蹤號碼（團購另有一個海外的）、`user4` 一筆已確認的現金付款，供 e2e 流程 2、3 使用。
 公告放了三則：首頁看得到兩則（其中一則置頂），另一則一週後才開始，只有「系統管理 → 公告」看得到。
 活動放了 organizer1 的「週末桌遊聚會」（報名中，入場、午餐便當、紀念骰子三個項目，其中紀念骰子名額 2 個已被報滿；兩級優惠：2 個項目折 50、3 個項目折 120），`user1`、`user2`、`user3` 各一筆報名，`user1` 的入場已有一位到場；`user4`、`user5` 沒有報名，供 e2e 流程 4 使用。
 

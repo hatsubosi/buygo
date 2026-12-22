@@ -42,4 +42,9 @@ stack at a time.
 
 - `toBeInViewport({ ratio: 1 })` fails on elements with fractional widths (ratio 0.9987 for a fully visible tab);
   compare `getBoundingClientRect()` with a 0.5px tolerance instead.
+- `page.mouse.click(x, y)` does not scroll. A spec that clicks a point of the screen (`flow-6`'s timed double
+  click) calls `scrollIntoViewIfNeeded()` before it reads the box: a block added above pushes the target off a
+  phone's first screen and the click lands on nothing, with no error.
+- A loop that reuses one group buy sees whole-group-buy figures (the 收款 block) grow with every pass; write
+  the expected numbers from the pass, not as constants.
 - What each `flows/*-pages.spec.ts` walks and checks: `../../docs/frontend.md`「測試」.

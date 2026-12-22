@@ -14,6 +14,7 @@ import {
   type Order,
   OrderFilter,
   PricingMode,
+  type TrackingNumber,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
@@ -48,6 +49,7 @@ import {
   tickedPieces,
   withoutOverseas,
 } from './deliver-view';
+import { TrackingNumbersComponent, type TrackingTarget } from '../tracking/tracking-numbers';
 import { paymentCard, type PendingRecord } from '../payments/payments-view';
 import { paymentCell } from './order-view';
 import {
@@ -91,6 +93,7 @@ interface Delivered {
     UiNotFound,
     UiPage,
     UiPageHeader,
+    TrackingNumbersComponent,
     UiSheet,
     UiSkeleton,
     UiTag,
@@ -174,6 +177,12 @@ export class DeliverPageComponent {
     return amount ? [{ label: `應補（向${this.name()}收）`, value: amount }] : null;
   });
 
+  protected readonly trackingNumbers = computed(() => this.order()?.trackingNumbers ?? []);
+  protected readonly trackingTarget = computed<TrackingTarget>(() => ({
+    case: 'orderId',
+    value: this.order()?.id ?? '',
+  }));
+
   protected readonly rows = computed(() =>
     deliverRows(this.order(), this.overseas()).map((r) => ({
       ...r,
@@ -250,6 +259,11 @@ export class DeliverPageComponent {
       const list = await this.readDeliverable().catch(() => null);
       if (generation === this.generation) this.deliverable.set(list);
     }
+  }
+
+  /** The numbers after a change, for the order they were recorded on (the page may have moved on). */
+  protected takeTrackingNumbers(list: TrackingNumber[]): void {
+    this.order.update((o) => (o ? { ...o, trackingNumbers: list } : o));
   }
 
   protected setOverseas(on: boolean): void {

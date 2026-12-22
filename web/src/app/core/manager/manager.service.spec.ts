@@ -177,6 +177,9 @@ describe('ManagerService wrappers, every one', () => {
       'addOrderAdjustment',
       'updateOrderAdjustment',
       'deleteOrderAdjustment',
+      'addTrackingNumber',
+      'updateTrackingNumber',
+      'deleteTrackingNumber',
       'addOrderPayment',
       'confirmPayment',
       'rejectPayment',
@@ -214,6 +217,13 @@ describe('ManagerService wrappers, every one', () => {
     await m.addOrderAdjustment({ orderId: 'o1', label: '折扣', amount: -50n });
     await m.updateOrderAdjustment('a1', '運費', 60n);
     await m.deleteOrderAdjustment('a2');
+    await m.addTrackingNumber({
+      target: { case: 'orderId', value: 'o1' },
+      number: 'TW123',
+      note: '黑貓',
+    });
+    await m.updateTrackingNumber('t1', 'TW456', '');
+    await m.deleteTrackingNumber('t2');
     await m.addOrderPayment({ orderId: 'o1', payment: { amount: 100n } });
     await m.confirmPayment('p1', 100n);
     await m.rejectPayment('p2', '金額不符');
@@ -241,6 +251,13 @@ describe('ManagerService wrappers, every one', () => {
       addOrderAdjustment: { orderId: 'o1', label: '折扣', amount: -50n },
       updateOrderAdjustment: { adjustmentId: 'a1', label: '運費', amount: 60n },
       deleteOrderAdjustment: { adjustmentId: 'a2' },
+      addTrackingNumber: {
+        target: { case: 'orderId', value: 'o1' },
+        number: 'TW123',
+        note: '黑貓',
+      },
+      updateTrackingNumber: { trackingNumberId: 't1', number: 'TW456', note: '' },
+      deleteTrackingNumber: { trackingNumberId: 't2' },
       addOrderPayment: { orderId: 'o1', payment: { amount: 100n } },
       confirmPayment: { paymentId: 'p1', expectedAmount: 100n },
       rejectPayment: { paymentId: 'p2', reason: '金額不符' },

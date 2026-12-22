@@ -7,6 +7,7 @@ import {
   type AddCostRequestSchema,
   type AddOrderAdjustmentRequestSchema,
   type AddOrderPaymentRequestSchema,
+  type AddTrackingNumberRequestSchema,
   type AdjustOrderRequestSchema,
   type AdvanceStatusRequestSchema,
   type Cost,
@@ -160,6 +161,20 @@ export class ManagerService {
 
   deleteOrderAdjustment(adjustmentId: string) {
     return this.client.deleteOrderAdjustment({ adjustmentId });
+  }
+
+  // --- Tracking numbers: each answers with the whole list of its group buy or order. ---
+
+  addTrackingNumber(req: Init<typeof AddTrackingNumberRequestSchema>) {
+    return this.client.addTrackingNumber(req);
+  }
+
+  updateTrackingNumber(trackingNumberId: string, number: string, note: string) {
+    return this.client.updateTrackingNumber({ trackingNumberId, number, note });
+  }
+
+  deleteTrackingNumber(trackingNumberId: string) {
+    return this.client.deleteTrackingNumber({ trackingNumberId });
   }
 
   // --- Payments: A-6. ---

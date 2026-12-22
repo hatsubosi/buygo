@@ -19,6 +19,7 @@ import {
   type GroupBuy,
   type Order,
   type OrderAdjustment,
+  type TrackingNumber,
   type OrderItem,
   PricingMode,
   type Product,
@@ -38,6 +39,7 @@ import { UiField, UiInput } from '../../../../shared/ui/field/field';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSaveBar } from '../../../../shared/ui/save-bar/save-bar';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
+import { TrackingNumbersComponent, type TrackingTarget } from '../tracking/tracking-numbers';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
@@ -109,6 +111,7 @@ const LOOKUP_PAGE = 100;
     UiNotFound,
     UiPage,
     UiPageHeader,
+    TrackingNumbersComponent,
     UiSaveBar,
     UiSheet,
     UiSkeleton,
@@ -318,6 +321,16 @@ export class AdjustOrderPageComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected readonly trackingTarget = computed<TrackingTarget>(() => ({
+    case: 'orderId',
+    value: this.order()?.id ?? '',
+  }));
+
+  /** The numbers after a change; they save on their own, so the draft is left as it is. */
+  protected takeTrackingNumbers(list: TrackingNumber[]): void {
+    this.order.update((o) => (o ? { ...o, trackingNumbers: list } : o));
   }
 
   /** Shows an order the server sent; `reset` also starts the draft from it. */

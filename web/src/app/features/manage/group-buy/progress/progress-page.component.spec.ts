@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
@@ -9,6 +9,7 @@ import {
   OrderItemStatus as S,
   SpecSummaryRowSchema,
   StatusQuantitySchema,
+  TrackingNumberSchema,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
@@ -34,22 +35,45 @@ function row(
   });
 }
 
+const tn = (id: string, number: string, note = '') =>
+  create(TrackingNumberSchema, { id, number, note });
+
 const ROWS = [
   row('p1', '白色戀人 18 枚入', 'c', '預設', { [S.ARRIVED_DOMESTIC]: 12, [S.DELIVERED]: 8 }, true),
   row('p2', 'HEATTECH 圓領長袖', 'm', '黑 M', { [S.ORDERED]: 6, [S.ARRIVED_OVERSEAS]: 4 }),
   row('p2', 'HEATTECH 圓領長袖', 'l', '黑 L', { [S.ARRIVED_OVERSEAS]: 3, [S.FAILED]: 1 }),
 ];
 
-async function setup(rows = ROWS, status = LifecycleStatus.CLOSED) {
+async function setup(
+  rows = ROWS,
+  status = LifecycleStatus.CLOSED,
+  overseasTrackingNumbers: ReturnType<typeof tn>[] = [],
+  /** The `:id` of the page's route; none when the test does not care. */
+  routeId = '',
+) {
   const manager = {
     reopenFrame: vi.fn(),
     groupBuy: signal(create(GroupBuySchema, { id: 'g1', effectiveStatus: status })),
-    getSpecSummary: vi.fn().mockResolvedValue({ rows, buyerCount: 23 }),
+    getSpecSummary: vi.fn().mockResolvedValue({ rows, buyerCount: 23, overseasTrackingNumbers }),
+    addTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [tn('t9', 'JP999', '空運')] }),
     previewAdvance: vi.fn().mockResolvedValue({ allocations: [] }),
     advanceStatus: vi.fn().mockResolvedValue({ allocations: [] }),
   };
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: ManagerService, useValue: manager }],
+    providers: [
+      provideRouter([]),
+      { provide: ManagerService, useValue: manager },
+      ...(routeId
+        ? [
+            {
+              provide: ActivatedRoute,
+              useValue: {
+                snapshot: { pathFromRoot: [{ paramMap: convertToParamMap({ id: routeId }) }] },
+              },
+            },
+          ]
+        : []),
+    ],
   });
   const fixture = TestBed.createComponent(ProgressPageComponent);
   fixture.detectChanges();
@@ -287,5 +311,68 @@ describe('ProgressPageComponent', () => {
     ]);
     expect(m.stations.filter((c) => c.ready).map((c) => c.name)).toEqual(['國內抵達']);
     expect([l.unordered, l.failed]).toEqual([0, 1]);
+  });
+});
+
+describe('ProgressPageComponent tracking numbers', () => {
+  const block = (el: HTMLElement) =>
+    el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;
+
+  it('hands the overseas numbers of the group buy to the block under the overview', async () => {
+    const { el, manager } = await setup(
+      ROWS,
+      LifecycleStatus.CLOSED,
+      [tn('t1', 'JP100', '空運'), tn('t2', 'JP200')],
+      'g1',
+    );
+    expect(manager.getSpecSummary).toHaveBeenCalledWith('g1');
+    expect(block(el).querySelector('h3')?.textContent?.trim()).toBe('海外寄出的追蹤號碼');
+    expect(
+      Array.from(block(el).querySelectorAll('[data-tracking]')).map((r) =>
+        r.getAttribute('data-tracking'),
+      ),
+    ).toEqual(['t1', 't2']);
+    // It comes after the table and the phone's list, so it moves neither down.
+    const table = el.querySelector('[data-testid="progress-table"]') as HTMLElement;
+    const phone = el.querySelector('[data-testid="progress-cards"]') as HTMLElement;
+    expect(
+      table.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      phone.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('is only the add button when there are none, and takes the list a change answers with', async () => {
+    const { el, manager, fixture } = await setup(ROWS, LifecycleStatus.CLOSED, [], 'g1');
+    expect(block(el).querySelector('ui-sheet')).toBeNull();
+    const add = block(el).querySelector('button[uiAdd]') as HTMLButtonElement;
+    expect(add.textContent).toContain('海外寄出');
+    add.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const input = block(el).querySelector('[data-testid="tracking-number"]') as HTMLInputElement;
+    input.value = 'JP999';
+    input.dispatchEvent(new Event('input'));
+    (
+      Array.from(block(el).querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === '儲存',
+      ) as HTMLButtonElement
+    ).click();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+    expect(manager.addTrackingNumber).toHaveBeenCalledWith({
+      target: { case: 'groupBuyId', value: 'g1' },
+      number: 'JP999',
+      note: '',
+    });
+    expect(block(el).querySelector('[data-tracking="t9"]')?.textContent).toContain('JP999');
+  });
+
+  it('can be used on an archived group buy', async () => {
+    const { el } = await setup(ROWS, LifecycleStatus.ARCHIVED);
+    expect((block(el).querySelector('button[uiAdd]') as HTMLButtonElement).disabled).toBe(false);
   });
 });

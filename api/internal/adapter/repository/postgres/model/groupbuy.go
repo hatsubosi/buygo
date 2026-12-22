@@ -174,6 +174,45 @@ func FromDomainAdjustment(a *groupbuy.Adjustment) *OrderAdjustment {
 		CreatedBy: a.CreatedBy, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
 }
 
+// TrackingNumber is a tracking_numbers row with exactly one owner: GroupBuyID
+// for an overseas number, OrderID for a domestic one.
+type TrackingNumber struct {
+	ID         string `gorm:"primaryKey"`
+	GroupBuyID *string
+	OrderID    *string
+	Number     string
+	Note       string
+	CreatedBy  string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// ToDomain maps a tracking_numbers row.
+func (n *TrackingNumber) ToDomain() *groupbuy.TrackingNumber {
+	out := &groupbuy.TrackingNumber{ID: n.ID, Number: n.Number, Note: n.Note,
+		CreatedBy: n.CreatedBy, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
+	if n.GroupBuyID != nil {
+		out.GroupBuyID = *n.GroupBuyID
+	}
+	if n.OrderID != nil {
+		out.OrderID = *n.OrderID
+	}
+	return out
+}
+
+// FromDomainTrackingNumber maps a tracking number to its row; the owner is
+// the order when OrderID is set, else the group buy.
+func FromDomainTrackingNumber(n *groupbuy.TrackingNumber) *TrackingNumber {
+	out := &TrackingNumber{ID: n.ID, Number: n.Number, Note: n.Note,
+		CreatedBy: n.CreatedBy, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt}
+	if n.OrderID != "" {
+		out.OrderID = &n.OrderID
+	} else {
+		out.GroupBuyID = &n.GroupBuyID
+	}
+	return out
+}
+
 // Mappers
 
 func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {

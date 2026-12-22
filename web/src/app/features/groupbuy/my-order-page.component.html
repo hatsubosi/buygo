@@ -107,6 +107,32 @@
               </li>
             }
           </ul>
+          @if (trackingNumbers().length > 0) {
+            <div class="tracking" data-testid="my-tracking">
+              <h3>追蹤號碼</h3>
+              <ul>
+                @for (t of trackingNumbers(); track t.id) {
+                  <li [attr.data-tracking]="t.id">
+                    <span class="goods__text">
+                      <strong>{{ t.number }}</strong>
+                      @if (t.note) {
+                        <span class="muted small">{{ t.note }}</span>
+                      }
+                    </span>
+                    <button
+                      uiButton="secondary"
+                      size="small"
+                      type="button"
+                      [uiCopy]="t.number"
+                      [attr.aria-label]="'複製追蹤號碼 ' + t.number"
+                    >
+                      複製
+                    </button>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
         </ui-sheet>
 
         @if (pickup(); as pk) {

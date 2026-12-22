@@ -90,6 +90,7 @@ var holdingLocks = []string{
 var clearUser = []string{
 	`UPDATE orders SET contact_platform = @platform, contact_handle = @handle, note = NULL, recipient_name = NULL, recipient_phone = NULL,
 		address = NULL, store_brand = NULL, store_name = NULL, pickup_external_url = NULL WHERE user_id = @id`,
+	`DELETE FROM tracking_numbers WHERE order_id IN (SELECT id FROM orders WHERE user_id = @id)`,
 	`UPDATE registrations SET contact_platform = @platform, contact_handle = @handle, note = NULL WHERE user_id = @id`,
 	`UPDATE payments SET account_last5 = NULL, reject_reason = NULL WHERE (account_last5 IS NOT NULL OR reject_reason IS NOT NULL) AND (order_id IN (SELECT id FROM orders WHERE user_id = @id)
 		OR registration_id IN (SELECT id FROM registrations WHERE user_id = @id))`,

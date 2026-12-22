@@ -129,6 +129,15 @@ const (
 	// GroupBuyServiceDeleteOrderAdjustmentProcedure is the fully-qualified name of the
 	// GroupBuyService's DeleteOrderAdjustment RPC.
 	GroupBuyServiceDeleteOrderAdjustmentProcedure = "/buygo.v1.GroupBuyService/DeleteOrderAdjustment"
+	// GroupBuyServiceAddTrackingNumberProcedure is the fully-qualified name of the GroupBuyService's
+	// AddTrackingNumber RPC.
+	GroupBuyServiceAddTrackingNumberProcedure = "/buygo.v1.GroupBuyService/AddTrackingNumber"
+	// GroupBuyServiceUpdateTrackingNumberProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateTrackingNumber RPC.
+	GroupBuyServiceUpdateTrackingNumberProcedure = "/buygo.v1.GroupBuyService/UpdateTrackingNumber"
+	// GroupBuyServiceDeleteTrackingNumberProcedure is the fully-qualified name of the GroupBuyService's
+	// DeleteTrackingNumber RPC.
+	GroupBuyServiceDeleteTrackingNumberProcedure = "/buygo.v1.GroupBuyService/DeleteTrackingNumber"
 	// GroupBuyServiceAddOrderPaymentProcedure is the fully-qualified name of the GroupBuyService's
 	// AddOrderPayment RPC.
 	GroupBuyServiceAddOrderPaymentProcedure = "/buygo.v1.GroupBuyService/AddOrderPayment"
@@ -337,6 +346,17 @@ type GroupBuyServiceClient interface {
 	// DeleteOrderAdjustment removes an adjustment.
 	// Access: Authenticated (creator or manager)
 	DeleteOrderAdjustment(context.Context, *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error)
+	// AddTrackingNumber records the tracking number of a parcel: one sent from overseas belongs to
+	// the group buy, one sent domestically to an order (TN-01). It changes no item status. Also
+	// allowed on an archived group buy (TN-06).
+	// Access: Authenticated (creator or manager)
+	AddTrackingNumber(context.Context, *connect.Request[v1.AddTrackingNumberRequest]) (*connect.Response[v1.AddTrackingNumberResponse], error)
+	// UpdateTrackingNumber edits a tracking number and its note.
+	// Access: Authenticated (creator or manager)
+	UpdateTrackingNumber(context.Context, *connect.Request[v1.UpdateTrackingNumberRequest]) (*connect.Response[v1.UpdateTrackingNumberResponse], error)
+	// DeleteTrackingNumber removes a tracking number.
+	// Access: Authenticated (creator or manager)
+	DeleteTrackingNumber(context.Context, *connect.Request[v1.DeleteTrackingNumberRequest]) (*connect.Response[v1.DeleteTrackingNumberResponse], error)
 	// AddOrderPayment records a payment on the member's behalf, already confirmed.
 	// A negative amount records a refund.
 	// Access: Authenticated (creator or manager)
@@ -628,6 +648,24 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteOrderAdjustment")),
 			connect.WithClientOptions(opts...),
 		),
+		addTrackingNumber: connect.NewClient[v1.AddTrackingNumberRequest, v1.AddTrackingNumberResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddTrackingNumberProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddTrackingNumber")),
+			connect.WithClientOptions(opts...),
+		),
+		updateTrackingNumber: connect.NewClient[v1.UpdateTrackingNumberRequest, v1.UpdateTrackingNumberResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateTrackingNumberProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateTrackingNumber")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTrackingNumber: connect.NewClient[v1.DeleteTrackingNumberRequest, v1.DeleteTrackingNumberResponse](
+			httpClient,
+			baseURL+GroupBuyServiceDeleteTrackingNumberProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteTrackingNumber")),
+			connect.WithClientOptions(opts...),
+		),
 		addOrderPayment: connect.NewClient[v1.AddOrderPaymentRequest, v1.AddOrderPaymentResponse](
 			httpClient,
 			baseURL+GroupBuyServiceAddOrderPaymentProcedure,
@@ -821,6 +859,9 @@ type groupBuyServiceClient struct {
 	addOrderAdjustment         *connect.Client[v1.AddOrderAdjustmentRequest, v1.AddOrderAdjustmentResponse]
 	updateOrderAdjustment      *connect.Client[v1.UpdateOrderAdjustmentRequest, v1.UpdateOrderAdjustmentResponse]
 	deleteOrderAdjustment      *connect.Client[v1.DeleteOrderAdjustmentRequest, v1.DeleteOrderAdjustmentResponse]
+	addTrackingNumber          *connect.Client[v1.AddTrackingNumberRequest, v1.AddTrackingNumberResponse]
+	updateTrackingNumber       *connect.Client[v1.UpdateTrackingNumberRequest, v1.UpdateTrackingNumberResponse]
+	deleteTrackingNumber       *connect.Client[v1.DeleteTrackingNumberRequest, v1.DeleteTrackingNumberResponse]
 	addOrderPayment            *connect.Client[v1.AddOrderPaymentRequest, v1.AddOrderPaymentResponse]
 	confirmPayment             *connect.Client[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse]
 	rejectPayment              *connect.Client[v1.RejectPaymentRequest, v1.RejectPaymentResponse]
@@ -1007,6 +1048,21 @@ func (c *groupBuyServiceClient) UpdateOrderAdjustment(ctx context.Context, req *
 // DeleteOrderAdjustment calls buygo.v1.GroupBuyService.DeleteOrderAdjustment.
 func (c *groupBuyServiceClient) DeleteOrderAdjustment(ctx context.Context, req *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error) {
 	return c.deleteOrderAdjustment.CallUnary(ctx, req)
+}
+
+// AddTrackingNumber calls buygo.v1.GroupBuyService.AddTrackingNumber.
+func (c *groupBuyServiceClient) AddTrackingNumber(ctx context.Context, req *connect.Request[v1.AddTrackingNumberRequest]) (*connect.Response[v1.AddTrackingNumberResponse], error) {
+	return c.addTrackingNumber.CallUnary(ctx, req)
+}
+
+// UpdateTrackingNumber calls buygo.v1.GroupBuyService.UpdateTrackingNumber.
+func (c *groupBuyServiceClient) UpdateTrackingNumber(ctx context.Context, req *connect.Request[v1.UpdateTrackingNumberRequest]) (*connect.Response[v1.UpdateTrackingNumberResponse], error) {
+	return c.updateTrackingNumber.CallUnary(ctx, req)
+}
+
+// DeleteTrackingNumber calls buygo.v1.GroupBuyService.DeleteTrackingNumber.
+func (c *groupBuyServiceClient) DeleteTrackingNumber(ctx context.Context, req *connect.Request[v1.DeleteTrackingNumberRequest]) (*connect.Response[v1.DeleteTrackingNumberResponse], error) {
+	return c.deleteTrackingNumber.CallUnary(ctx, req)
 }
 
 // AddOrderPayment calls buygo.v1.GroupBuyService.AddOrderPayment.
@@ -1268,6 +1324,17 @@ type GroupBuyServiceHandler interface {
 	// DeleteOrderAdjustment removes an adjustment.
 	// Access: Authenticated (creator or manager)
 	DeleteOrderAdjustment(context.Context, *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error)
+	// AddTrackingNumber records the tracking number of a parcel: one sent from overseas belongs to
+	// the group buy, one sent domestically to an order (TN-01). It changes no item status. Also
+	// allowed on an archived group buy (TN-06).
+	// Access: Authenticated (creator or manager)
+	AddTrackingNumber(context.Context, *connect.Request[v1.AddTrackingNumberRequest]) (*connect.Response[v1.AddTrackingNumberResponse], error)
+	// UpdateTrackingNumber edits a tracking number and its note.
+	// Access: Authenticated (creator or manager)
+	UpdateTrackingNumber(context.Context, *connect.Request[v1.UpdateTrackingNumberRequest]) (*connect.Response[v1.UpdateTrackingNumberResponse], error)
+	// DeleteTrackingNumber removes a tracking number.
+	// Access: Authenticated (creator or manager)
+	DeleteTrackingNumber(context.Context, *connect.Request[v1.DeleteTrackingNumberRequest]) (*connect.Response[v1.DeleteTrackingNumberResponse], error)
 	// AddOrderPayment records a payment on the member's behalf, already confirmed.
 	// A negative amount records a refund.
 	// Access: Authenticated (creator or manager)
@@ -1555,6 +1622,24 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteOrderAdjustment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceAddTrackingNumberHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddTrackingNumberProcedure,
+		svc.AddTrackingNumber,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddTrackingNumber")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceUpdateTrackingNumberHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateTrackingNumberProcedure,
+		svc.UpdateTrackingNumber,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateTrackingNumber")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceDeleteTrackingNumberHandler := connect.NewUnaryHandler(
+		GroupBuyServiceDeleteTrackingNumberProcedure,
+		svc.DeleteTrackingNumber,
+		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteTrackingNumber")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceAddOrderPaymentHandler := connect.NewUnaryHandler(
 		GroupBuyServiceAddOrderPaymentProcedure,
 		svc.AddOrderPayment,
@@ -1777,6 +1862,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateOrderAdjustmentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteOrderAdjustmentProcedure:
 			groupBuyServiceDeleteOrderAdjustmentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddTrackingNumberProcedure:
+			groupBuyServiceAddTrackingNumberHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateTrackingNumberProcedure:
+			groupBuyServiceUpdateTrackingNumberHandler.ServeHTTP(w, r)
+		case GroupBuyServiceDeleteTrackingNumberProcedure:
+			groupBuyServiceDeleteTrackingNumberHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddOrderPaymentProcedure:
 			groupBuyServiceAddOrderPaymentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceConfirmPaymentProcedure:
@@ -1964,6 +2055,18 @@ func (UnimplementedGroupBuyServiceHandler) UpdateOrderAdjustment(context.Context
 
 func (UnimplementedGroupBuyServiceHandler) DeleteOrderAdjustment(context.Context, *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteOrderAdjustment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddTrackingNumber(context.Context, *connect.Request[v1.AddTrackingNumberRequest]) (*connect.Response[v1.AddTrackingNumberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddTrackingNumber is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateTrackingNumber(context.Context, *connect.Request[v1.UpdateTrackingNumberRequest]) (*connect.Response[v1.UpdateTrackingNumberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateTrackingNumber is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) DeleteTrackingNumber(context.Context, *connect.Request[v1.DeleteTrackingNumberRequest]) (*connect.Response[v1.DeleteTrackingNumberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteTrackingNumber is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) AddOrderPayment(context.Context, *connect.Request[v1.AddOrderPaymentRequest]) (*connect.Response[v1.AddOrderPaymentResponse], error) {

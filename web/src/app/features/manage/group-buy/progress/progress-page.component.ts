@@ -13,6 +13,7 @@ import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   OrderItemStatus as S,
   type SpecSummaryRow,
+  type TrackingNumber,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
@@ -47,6 +48,7 @@ import {
 } from './progress.store';
 import { SpecPanelComponent } from './spec-panel.component';
 import { type SpecSheetData, SpecSheetComponent } from './spec-sheet.component';
+import { TrackingNumbersComponent, type TrackingTarget } from '../tracking/tracking-numbers';
 
 export interface ProductGroup {
   productId: string;
@@ -114,6 +116,7 @@ function isPhoneWidth(): boolean {
   imports: [
     RouterLink,
     SpecPanelComponent,
+    TrackingNumbersComponent,
     UiButton,
     UiEmpty,
     UiLoadError,
@@ -149,6 +152,9 @@ export class ProgressPageComponent implements OnInit {
   protected readonly notFound = signal(false);
   protected readonly rows = signal<SpecSummaryRow[]>([]);
   private readonly buyerCount = signal(0);
+  /** The numbers of parcels sent from overseas, as the last answer or change left them. */
+  protected readonly overseasNumbers = signal<readonly TrackingNumber[]>([]);
+  protected readonly target: TrackingTarget = { case: 'groupBuyId', value: this.id };
   protected readonly selectedId = signal<string | null>(null);
   /** The status whose number was pressed, for the panel to start from; null after the spec's name. */
   protected readonly selectedStart = signal<{ status: S } | null>(null);
@@ -195,6 +201,7 @@ export class ProgressPageComponent implements OnInit {
       const res = await (keep ? this.busy.reread(reading) : reading);
       this.rows.set(res.rows);
       this.buyerCount.set(res.buyerCount);
+      this.overseasNumbers.set(res.overseasTrackingNumbers ?? []);
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.NotFound) {
         this.notFound.set(true);

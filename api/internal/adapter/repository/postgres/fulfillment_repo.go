@@ -55,6 +55,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 		Buyers  int
 		Pending int
 	}
+	var overseas []*model.TrackingNumber
 	err := r.snapshot(ctx, func(tx *gorm.DB) error {
 		gb, err := getGroupBuy(tx, groupBuyID)
 		if err != nil {
@@ -66,12 +67,19 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 		if err := tx.Raw(specSummarySQL, groupBuyID).Scan(&rows).Error; err != nil {
 			return err
 		}
-		return tx.Raw(specSummaryCountsSQL, groupBuyID, groupBuyID).Scan(&counts).Error
+		if err := tx.Raw(specSummaryCountsSQL, groupBuyID, groupBuyID).Scan(&counts).Error; err != nil {
+			return err
+		}
+		// After check: only the people who run the group buy read these (TN-05).
+		return tx.Where("group_buy_id = ?", groupBuyID).Order("created_at, id").Find(&overseas).Error
 	})
 	if err != nil {
 		return nil, err
 	}
 	out := &groupbuy.SpecSummary{BuyerCount: counts.Buyers, PendingPaymentCount: counts.Pending}
+	for _, n := range overseas {
+		out.OverseasTrackingNumbers = append(out.OverseasTrackingNumbers, n.ToDomain())
+	}
 	var last *groupbuy.SpecSummaryRow
 	for _, row := range rows {
 		if last == nil || last.SpecID != row.SpecID {

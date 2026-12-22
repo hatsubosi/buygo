@@ -26,6 +26,8 @@
 
 不需要某一層就跳過，但不可以倒著拿。
 
+`tracking_numbers` 的列本身不上鎖，只在握著擁有者那一列的鎖時寫入：國內的號碼先拿訂單列 `FOR UPDATE`（第 4 層），海外的號碼先拿團購列 `FOR UPDATE`（第 1 層）；上限也在這把鎖底下數（A-19）。
+
 **第 1 層（團購列）什麼時候要鎖**：凡是「先檢查團購的狀態或有沒有訂單，再寫入」的交易都要鎖，否則檢查和同時進來的下單會互相穿透：
 
 | 交易 | 鎖法 | 擋下的情況 |
@@ -772,20 +774,22 @@ mode == login：
 只有「經營任何團購或活動的人」能呼叫；只能用完整的 ID 查，沒有依名字搜尋的功能（避免把所有使用者的名單交給任何一位管理員）。
 對象被停權時照樣回傳（顯示名稱與頭像），`LookupUser` 不擋；替他建單時由 AdjustOrder 的「對方必須沒被停權」擋（A-3 的 AdjustOrder 第 3 點）。
 
-### A-13b 封存滿 90 天後清掉收件資料與帳號後五碼（GB-22、EV-04）
+### A-13b 封存滿 90 天後清掉收件資料、國內追蹤號碼與帳號後五碼（GB-22、TN-07、EV-04）
 
 ```
 ClearArchivedPersonalData(now)：cutoff = now − 90 天
-  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或付款紀錄有後五碼）與活動（付款紀錄有後五碼）
+  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼）與活動（付款紀錄有後五碼）
   每一個各用一筆交易，照「共通：鎖的順序」：
      SELECT ... FROM group_buys（或 events）WHERE id = ? AND archived_at <= cutoff FOR UPDATE   # 剛被還原就跳過
      依 ID 由小到大鎖它的 orders（或 registrations）
      UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL（原本就都是空的不動）
      UPDATE payments SET account_last5 = NULL（原本就是空的不動）
+     DELETE FROM tracking_numbers WHERE order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)   # 國內的；海外的（只有 group_buy_id）不動
   一個失敗不影響其他的；錯誤合起來回傳，下一次排程再試
 ```
 
 - 照「還有沒有東西可清」找，不另外記「清過了」：已封存的團購成員仍然可以回報付款（A-6b），那些後五碼下一次排程就清掉；沒有東西可清時什麼都不寫。
+- 國內號碼（TN-07）和收件資料一樣處理：同時記上去的號碼不是在清掉之前（被清掉）就是在之後（下一次排程清掉）。
 - 不改 `updated_at`：內容不是使用者改的。
 - 清掉之後的樣子就是「宅配但沒有收件人與地址」「店到店有門市但沒有收件人」「轉帳但沒有後五碼」。這三種平常存不進去（PK-02、PY-05），所以前端用它判斷「已清掉」，契約不加欄位。
 - 清掉之後還原：訂單照常可以讀、確認付款、出貨；要改取貨方式時必填欄位要重新填（A-3b），運費不變。`SaveMyOrder` 沒帶取貨方式時照舊不檢查收件資料。
@@ -801,6 +805,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 - 已付清看 A-6 的差額：差額大於 0 就擋；只回報、還沒確認的不算付清。活動以 `end_time` 判斷，等於現在就算結束。
 - 已封存的團購與活動一律不擋：主辦人已經結案，否則主辦人不處理時，這個人永遠刪不掉。
 - 刪除管理員身分的同時，撤銷他做的、還沒用也還沒撤銷的邀請（GB-24，所有團購與活動）。這個 `UPDATE` 排在刪除 `group_buy_managers` 與 `event_managers` 之後，和 `RemoveManager` 一樣先動管理員列、再動邀請列（順序相反的話，刪除自己和「把同一個人移出管理員」會各拿一種列等對方）；它只動邀請列，不鎖別的團購或活動；接受邀請的交易先鎖團購、再鎖接受者的 `users` 列、最後鎖邀請（「共通：鎖的順序」）：別人接受他的邀請時在邀請列上等這個 `UPDATE`，之後重新判斷「還沒用」，所以被接受的邀請不會被撤銷成兩種狀態；他自己接受時在 `users` 列上等，刪除提交後回 `NotFound`。
+- 他每一張訂單的國內追蹤號碼（TN-07）在同一個交易裡刪除（連同備註），列只在握著他的訂單鎖時動；同一個團購別人的訂單與海外的號碼不動。
 - 付款的 `account_last5` 與 `reject_reason`（PY-07，經營者退回時寫給本人的理由）在同一句 `UPDATE` 清掉，列與鎖和清後五碼的一樣（他的訂單與報名已鎖），不加鎖。退回的付款、金額與 `order_adjustments.label`（AJ-05）不動：刪除只在訂單都結清後才做，理由已經沒有用處，而調整說明解釋的金額還留在經營者的帳上。營運者重做（AU-20）走同一個 `Delete`，所以一樣清。
 - 聯絡方式欄位不能是空的，所以平台寫 `other`、帳號寫「已刪除」。名稱寫「已刪除的使用者」。報到碼留著，它不含個資。
 - `GetMyDeletionBlockers` 用同一個判斷，從一個快照讀，不上鎖。
@@ -1076,3 +1081,21 @@ UploadImage(purpose, image)：
 - `query` 除了顯示名稱與聯絡方式，也比對這張訂單每一筆付款紀錄（任何狀態）的帳號後五碼，部分相符就算（PY-16）。
 - 出貨頁的「下一位」：用 `filter = DELIVERABLE` 依上面的排序取清單，取排在目前這張訂單之後的第一張（目前這張剛出完貨、已不在清單裡時也一樣比建立時間，再比 ID）；後面沒有了就繞回清單裡最早的另一張（2026-12-13 使用者決定）；
   出貨後先停在「已出貨給〈名字〉」的完成畫面，按「下一位」才換人；除了目前這位沒有別人有貨時寫「沒有其他有貨可出的人」，只剩「回訂單列表」。
+
+## A-19 追蹤號碼（AddTrackingNumber、UpdateTrackingNumber、DeleteTrackingNumber，TN-01 到 TN-06）
+
+號碼只是文字，不影響明細、金額與狀態；海外的屬於團購（只填 `group_buy_id`），國內的屬於一張訂單（只填 `order_id`，不指向團購列）；一列恰好一個擁有者。三個寫入走同一個 repository 函式 `WriteTrackingNumber`，一筆交易：
+
+1. 找擁有者，不上鎖。新增：請求指定的團購或訂單，兩個只能有一個（契約上是 `oneof`）；都沒有就和沒給 ID 一樣 → `NotFound`，在交易外就擋掉。修改與刪除：用 `tracking_number_id` 讀這一列的 `group_buy_id`、`order_id`（其中恰好一個有值）；沒有這個 ID → `NotFound`，對誰都一樣（AZ-01）。請求裡沒有別的 ID，擁有者只由這個 ID 決定。
+2. 鎖擁有者。國內：`SELECT group_buy_id FROM orders WHERE id = ? FOR UPDATE`（第 4 層），再讀團購（為了權限），**不鎖團購列，寫入的那一列也不指向團購列**：清掉 90 天資料（A-13b）與刪除自己（A-13c）都是先鎖團購列再鎖那個團購的訂單，如果這裡握著訂單列、寫入時外鍵又要對團購列拿鎖，兩邊就會互等（死結）；海外：團購列 `FOR UPDATE`（第 1 層，`lockGroupBuy`）。沒有這一列 → `NotFound`。
+3. 鎖完才重新讀：擁有者現有的全部號碼，`created_at, id` 由舊到新。修改與刪除時，那一筆不在了（等鎖的時候被刪）→ `NotFound`。
+4. 檢查權限。新增：`checkFulfillmentRead`（團購看不到 → `NotFound`，看得到但不是創建者、管理員或系統管理員 → `PermissionDenied`）。修改與刪除：追蹤號碼的 ID 是只有經營者看得到的資料（A-13「請求裡的 ID」第 5 點），不是創建者、管理員或系統管理員 → 一律 `NotFound`，團購公開也一樣。不檢查團購是否已封存（TN-06）。存取權杖與登入一樣用（只要求 `checkLogin`）。
+5. 驗證（TN-02）：號碼與備註去掉前後空白，號碼 1 到 40 個字、備註最多 30 個字，數字是字元數（`utf8.RuneCountInString`），與資料表的 `length()` 一致 → 違反是 `InvalidArgument`。
+6. 檢查上限（TN-03），只有新增：第 3 步讀到的筆數已是 20（海外）或 5（國內）→ `FailedPrecondition`。筆數在擁有者的鎖底下數，所以同時送進來的請求會排隊，只有第一個放得進去。
+7. 寫入：`INSERT`（國內的 `group_buy_id` 寫 NULL），或 `UPDATE ... WHERE id = ? AND order_id = ?`（海外的是 `AND group_buy_id = ?`），或 `DELETE` 同樣的條件；影響的列數不是 1 → `Aborted` 帶 `CONFLICT`。
+8. 重新讀擁有者全部的號碼，同一個順序，當作回應。
+
+讀：
+
+- 國內的號碼和付款、加減項一起在 `withPayments` 用一句 `order_id IN ?` 讀出來，所以每個回傳 `Order` 的 RPC 都帶著（OR-22）；列表讀取的查詢數不隨訂單數增加（OR-19）。
+- 海外的號碼在 `GetSpecSummary` 的快照裡、權限檢查之後讀，只放在這個回應的 `overseas_tracking_numbers`；團購本身的資料（`GetGroupBuy` 等所有人讀得到的回應）不帶。

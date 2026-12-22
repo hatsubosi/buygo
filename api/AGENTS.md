@@ -59,6 +59,9 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 - A fake clock stands still, so rows created back to back share `created_at` and a list
   ordered by `created_at, id` falls to random uuids: advance the clock between creates
   before asserting order. Never let state-changing calls run in Go map order.
+- A foreign key is a lock: an INSERT takes `FOR KEY SHARE` on every row it references. A table written
+  under an order's lock must not also reference `group_buys` (layer 1 after layer 4: it deadlocked with the
+  90-day clearing, 2026-12-22); give a row one owner, as `tracking_numbers` has.
 - Searching: exclude `coverage*.out` and other `*.out` files.
 - GORM `Raw(sql, map[string]any{...})` fails with "expected 0 arguments, got 1" when
   the SQL names no `@arg` (e.g. a count query without placeholders): pass the map only

@@ -39,9 +39,18 @@
         >
       </div>
     </ui-sheet>
+    <div class="tracking">
+      <app-tracking-numbers
+        heading="國內寄出的追蹤號碼"
+        [numbers]="trackingNumbers()"
+        [target]="trackingTarget()"
+        [cap]="5"
+        (changed)="takeTrackingNumbers($event)"
+      />
+    </div>
   } @else if (order()) {
     @if (archived()) {
-      <p class="muted lead">團購已封存，不能再出貨。付款仍然可以確認與記錄。</p>
+      <p class="muted lead">團購已封存，不能再出貨。付款仍然可以確認與記錄，追蹤號碼也照樣能記。</p>
     }
 
     <div class="info" data-testid="deliver-info">
@@ -204,6 +213,15 @@
             }
           </ui-sheet>
         }
+
+        <!-- Saves on its own: the 出貨 button below does not send it, and an archived group buy keeps it. -->
+        <app-tracking-numbers
+          heading="國內寄出的追蹤號碼"
+          [numbers]="trackingNumbers()"
+          [target]="trackingTarget()"
+          [cap]="5"
+          (changed)="takeTrackingNumbers($event)"
+        />
 
         <!-- Fixed to the bottom of a phone; from 900px it is the end of the side column. -->
         <footer class="bar" uiBottomBar="column">

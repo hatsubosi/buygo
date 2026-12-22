@@ -338,6 +338,7 @@ type Order struct {
 	Payments             []*payment.Record // loaded only where the amounts are needed
 	Adjustments          []*Adjustment     // loaded with Payments
 	CostShares           []*OrderCostShare // the confirmed ones, loaded with Payments
+	TrackingNumbers      []*TrackingNumber // the domestic ones (TN-01), loaded with Payments
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 }
@@ -490,6 +491,16 @@ type Repository interface {
 	// order with its adjustments; an edit or delete that touches no row is
 	// Aborted with CONFLICT. It returns the order as stored and the group buy.
 	WriteOrderAdjustment(ctx context.Context, orderID, adjustmentID string, change func(gb *GroupBuy, o *Order) (*AdjustmentWrite, error)) (*Order, *GroupBuy, error)
+	// WriteTrackingNumber changes a tracking number (TN-01): the owner is
+	// target (exactly one of group buy and order), or the owner of
+	// trackingID (domainerr.ErrNotFound if none; target is then ignored).
+	// It locks the owner's row (the order FOR UPDATE for a domestic number,
+	// the group buy FOR UPDATE for an overseas one, algorithms.md A-19),
+	// re-reads the number, and hands change the group buy, the owner's
+	// numbers now (oldest first) and, for an edit or deletion, the number
+	// itself. It returns the owner's numbers after the write, oldest first.
+	WriteTrackingNumber(ctx context.Context, target TrackingTarget, trackingID string,
+		change func(gb *GroupBuy, current []*TrackingNumber, existing *TrackingNumber) (*TrackingWrite, error)) ([]*TrackingNumber, error)
 
 	// ListCosts reads the group buy and one page of its costs, oldest first,
 	// then by ID, each with its confirmed shares (ordered by member name, then

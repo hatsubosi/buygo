@@ -17,6 +17,7 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiCopy } from '../../shared/ui/copy/copy';
 import { UiColumns } from '../../shared/ui/columns/columns';
 import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
@@ -79,6 +80,7 @@ import { PageArrival } from '../../core/layout/page-arrival';
     UiColumns,
     UiIcon,
     UiPair,
+    UiCopy,
     UiRoute,
     UiSheet,
     UiSkeleton,
@@ -135,6 +137,8 @@ export class MyOrderPageComponent {
       !this.shop.loadFailed() &&
       !(this.ready() && !this.order()),
   );
+  /** The domestic numbers the organizers recorded for this order, oldest first. */
+  protected readonly trackingNumbers = computed(() => this.order()?.trackingNumbers ?? []);
   protected readonly rows = computed(() => itemRows(this.order()?.items ?? []));
   protected readonly stops = computed(() => routeStops(this.order()?.items ?? []));
   protected readonly count = computed(() => itemCount(this.order()?.items ?? []));

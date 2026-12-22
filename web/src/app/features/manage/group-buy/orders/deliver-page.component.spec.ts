@@ -25,6 +25,7 @@ import {
   OrderSchema,
   PickupSchema,
   PickupType,
+  TrackingNumberSchema,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
@@ -71,16 +72,22 @@ function makeOrder(id: string, minute: number, name = id, items?: ReturnType<typ
   });
 }
 
+const tn = (id: string, number: string, note = '') =>
+  create(TrackingNumberSchema, { id, number, note });
+
 interface Setup {
+  /** Domestic numbers an order already has, by order ID. */
+  tracking?: Record<string, ReturnType<typeof tn>[]>;
   pages?: { orders: ReturnType<typeof makeOrder>[]; total: number }[];
   status?: LifecycleStatus;
 }
 
-async function setup({ pages, status }: Setup = {}) {
+async function setup({ pages, status, tracking = {} }: Setup = {}) {
   const orders: Record<string, ReturnType<typeof makeOrder>> = {
     a: makeOrder('a', 1, '小明'),
     b: makeOrder('b', 2, 'Mia', [item('b-dom', '白色戀人', 1, S.ARRIVED_DOMESTIC)]),
   };
+  for (const [id, list] of Object.entries(tracking)) orders[id].trackingNumbers = list;
   const params = new BehaviorSubject(convertToParamMap({ orderId: 'a' }));
   const manager = {
     frameFailure: signal(''),
@@ -92,6 +99,9 @@ async function setup({ pages, status }: Setup = {}) {
         : Promise.reject(new ConnectError('no', Code.NotFound)),
     ),
     markOrderDelivered: vi.fn().mockResolvedValue({}),
+    addTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [tn('t9', 'TW999', '黑貓')] }),
+    updateTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [] }),
+    deleteTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [] }),
     addOrderPayment: vi.fn().mockResolvedValue({}),
     confirmPayment: vi.fn(),
     rejectPayment: vi.fn(),
@@ -589,11 +599,109 @@ describe('DeliverPageComponent', () => {
   // Archiving freezes the items, not the money (PY-14).
   it('hands nothing over on an archived group buy, and still records payments', async () => {
     const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
-    expect(text(el)).toContain('團購已封存，不能再出貨。付款仍然可以確認與記錄。');
+    expect(text(el)).toContain(
+      '團購已封存，不能再出貨。付款仍然可以確認與記錄，追蹤號碼也照樣能記。',
+    );
     expect(submitButton(el).disabled).toBe(true);
     expect(toggle(el).disabled).toBe(true);
     expect(box(el, 'a-dom').disabled).toBe(true);
     expect(recordPayment(el)?.disabled).toBe(false);
+  });
+
+  describe('tracking numbers', () => {
+    const block = (el: HTMLElement) =>
+      el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;
+    const addButton = (el: HTMLElement) =>
+      block(el).querySelector('button[uiAdd]') as HTMLButtonElement;
+    const buttonIn = (root: ParentNode, label: string) =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => text(b) === label,
+      ) as HTMLButtonElement;
+    const typeIn = (root: ParentNode, selector: string, value: string) => {
+      const input = root.querySelector<HTMLInputElement>(selector) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    it('shows the numbers of the order and saves one on its own, apart from 出貨', async () => {
+      const { el, manager, settle } = await setup({
+        tracking: { a: [tn('t1', 'TW100', '第 1 箱')] },
+      });
+      expect(text(block(el).querySelector('h3'))).toBe('國內寄出的追蹤號碼');
+      expect(text(block(el).querySelector('[data-tracking="t1"]'))).toContain('TW100');
+      buttonIn(block(el), '新增追蹤號碼').click();
+      await settle();
+      typeIn(block(el), '[data-testid="tracking-number"]', 'TW999');
+      typeIn(block(el), '[data-testid="tracking-note"]', '黑貓');
+      buttonIn(block(el), '儲存').click();
+      await settle();
+      expect(manager.addTrackingNumber).toHaveBeenCalledWith({
+        target: { case: 'orderId', value: 'a' },
+        number: 'TW999',
+        note: '黑貓',
+      });
+      expect(text(block(el).querySelector('[data-tracking="t9"]'))).toContain('TW999');
+      expect(block(el).querySelector('[data-tracking="t1"]')).toBeNull();
+      expect(manager.markOrderDelivered).not.toHaveBeenCalled();
+      // The ticks and the button are as they were.
+      expect(text(submitButton(el))).toBe('標記這 2 件為發送完成');
+    });
+
+    it('is only the add button while the order has none', async () => {
+      const { el } = await setup();
+      expect(block(el).querySelector('ui-sheet')).toBeNull();
+      expect(addButton(el)).not.toBeNull();
+    });
+
+    it('shows the next order its own numbers and drops a half-typed form', async () => {
+      const { el, params, settle } = await setup({
+        tracking: { a: [tn('t1', 'A-ONE')], b: [tn('t2', 'B-ONE'), tn('t3', 'B-TWO')] },
+      });
+      buttonIn(block(el), '新增追蹤號碼').click();
+      await settle();
+      typeIn(block(el), '[data-testid="tracking-number"]', 'HALF');
+      params.next(convertToParamMap({ orderId: 'b' }));
+      await settle();
+      expect(heading(el)).toBe('交給Mia');
+      expect(
+        Array.from(block(el).querySelectorAll('[data-tracking]')).map((r) =>
+          r.getAttribute('data-tracking'),
+        ),
+      ).toEqual(['t2', 't3']);
+      expect(block(el).querySelector('form')).toBeNull();
+      expect(text(block(el))).not.toContain('A-ONE');
+      expect(text(block(el))).not.toContain('HALF');
+    });
+
+    it('stays on the page that says it was delivered, with the numbers just recorded', async () => {
+      const { el, manager, settle } = await setup({ tracking: { a: [tn('t1', 'A-ONE')] } });
+      submitButton(el).click();
+      await settle();
+      expect(done(el)).not.toBeNull();
+      expect(text(block(el).querySelector('[data-tracking="t1"]'))).toContain('A-ONE');
+      buttonIn(block(el), '新增追蹤號碼').click();
+      await settle();
+      typeIn(block(el), '[data-testid="tracking-number"]', 'TW999');
+      buttonIn(block(el), '儲存').click();
+      await settle();
+      expect(manager.addTrackingNumber).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { case: 'orderId', value: 'a' } }),
+      );
+      expect(text(block(el))).toContain('TW999');
+    });
+
+    it('can be used when the group buy is archived and nothing is left to hand over', async () => {
+      const { el, manager, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
+      expect(submitButton(el).disabled).toBe(true);
+      expect(addButton(el).disabled).toBe(false);
+      addButton(el).click();
+      await settle();
+      typeIn(block(el), '[data-testid="tracking-number"]', 'TW999');
+      buttonIn(block(el), '儲存').click();
+      await settle();
+      expect(manager.addTrackingNumber).toHaveBeenCalledTimes(1);
+      expect(text(block(el))).toContain('TW999');
+    });
   });
 
   it('shows 找不到這筆訂單 and load errors', async () => {

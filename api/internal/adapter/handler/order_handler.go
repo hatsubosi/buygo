@@ -144,6 +144,7 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView) *v1.Order {
 			Id: a.ID, Label: a.Label, Amount: a.Amount, CreatedAt: timestamppb.New(a.CreatedAt),
 		})
 	}
+	out.TrackingNumbers = toProtoTrackingNumbers(o.TrackingNumbers)
 	for _, s := range o.CostShares {
 		out.CostShares = append(out.CostShares, &v1.OrderCostShare{CostId: s.CostID, CostName: s.CostName, Amount: s.Amount})
 	}

@@ -253,6 +253,21 @@ CREATE TABLE order_adjustments (
 );
 CREATE INDEX order_adjustments_order_idx ON order_adjustments (order_id);
 
+-- 追蹤號碼（TN-01 到 TN-03）：海外寄出的只填 group_buy_id，屬於團購；國內寄出的只填 order_id，屬於那張訂單，不指向團購列（A-19）。長度算字元，與程式一致。
+CREATE TABLE tracking_numbers (
+    id           uuid PRIMARY KEY,
+    group_buy_id uuid REFERENCES group_buys (id) ON DELETE CASCADE,
+    order_id     uuid REFERENCES orders (id) ON DELETE CASCADE,
+    number       text NOT NULL CHECK (length(number) BETWEEN 1 AND 40),
+    note         text NOT NULL DEFAULT '' CHECK (length(note) <= 30),
+    created_by   uuid NOT NULL REFERENCES users (id),
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(group_buy_id, order_id) = 1)
+);
+CREATE INDEX tracking_numbers_order_idx ON tracking_numbers (order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX tracking_numbers_group_buy_idx ON tracking_numbers (group_buy_id) WHERE group_buy_id IS NOT NULL;
+
 -- ───────────── 費用與分攤 ─────────────
 
 CREATE TABLE group_buy_costs (

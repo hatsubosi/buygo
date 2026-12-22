@@ -14,6 +14,8 @@ import (
 
 // TestMigrations_BaselineDownIsRefused: `migrate down` takes back the newest
 // migration, and while that is the baseline it would be the whole database.
+// The migrations after the baseline go back first, and a table one of them
+// made goes with it (00016), so the tables are compared from the baseline on.
 func TestMigrations_BaselineDownIsRefused(t *testing.T) {
 	db := pgtest.New(t)
 	sqlDB, err := db.DB()
@@ -23,6 +25,8 @@ func TestMigrations_BaselineDownIsRefused(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _, _ = p.Up(ctx) })
 
+	_, err = p.DownTo(ctx, 13)
+	require.NoError(t, err)
 	before := publicTables(t, db)
 	require.NotEmpty(t, before)
 	_, err = p.DownTo(ctx, 12)

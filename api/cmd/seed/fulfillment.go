@@ -95,6 +95,28 @@ func seedFulfillment(ctx context.Context, database *gorm.DB, users *seededUsers,
 	}, stdout, "an adjustment"); err != nil {
 		return err
 	}
+	// Tracking numbers: one parcel from overseas, two domestic ones for the
+	// buyer who got the adjustment.
+	var overseas int64
+	if err := database.Raw(`SELECT count(*) FROM tracking_numbers WHERE group_buy_id = ?`, groupBuyID).Scan(&overseas).Error; err != nil {
+		return err
+	}
+	if overseas == 0 {
+		if _, err := svc.AddTrackingNumber(organizer, groupbuy.TrackingTarget{GroupBuyID: groupBuyID}, "EJ123456789JP", "第 1 箱・日本郵便"); err != nil {
+			return fmt.Errorf("overseas tracking number: %w", err)
+		}
+		fmt.Fprintln(stdout, "Added an overseas tracking number")
+	}
+	if err := seedOnOrder(database, users.buyers[2], groupBuyID, "tracking_numbers", func(orderID string) error {
+		target := groupbuy.TrackingTarget{OrderID: orderID}
+		if _, err := svc.AddTrackingNumber(organizer, target, "9012 3456 7890", "黑貓宅急便"); err != nil {
+			return err
+		}
+		_, err := svc.AddTrackingNumber(organizer, target, "7-11 取貨 A1234567", "")
+		return err
+	}, stdout, "domestic tracking numbers"); err != nil {
+		return err
+	}
 	return seedOnOrder(database, users.buyers[3], groupBuyID, "payments", func(orderID string) error {
 		view, err := svc.GetOrder(organizer, orderID)
 		if err != nil {

@@ -257,6 +257,20 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc DeleteOrderAdjustment(DeleteOrderAdjustmentRequest) returns (DeleteOrderAdjustmentResponse);
 
+  // AddTrackingNumber records the tracking number of a parcel: one sent from overseas belongs to
+  // the group buy, one sent domestically to an order (TN-01). It changes no item status. Also
+  // allowed on an archived group buy (TN-06).
+  // Access: Authenticated (creator or manager)
+  rpc AddTrackingNumber(AddTrackingNumberRequest) returns (AddTrackingNumberResponse);
+
+  // UpdateTrackingNumber edits a tracking number and its note.
+  // Access: Authenticated (creator or manager)
+  rpc UpdateTrackingNumber(UpdateTrackingNumberRequest) returns (UpdateTrackingNumberResponse);
+
+  // DeleteTrackingNumber removes a tracking number.
+  // Access: Authenticated (creator or manager)
+  rpc DeleteTrackingNumber(DeleteTrackingNumberRequest) returns (DeleteTrackingNumberResponse);
+
   // AddOrderPayment records a payment on the member's behalf, already confirmed.
   // A negative amount records a refund.
   // Access: Authenticated (creator or manager)
@@ -760,6 +774,17 @@ message OrderAdjustment {
   google.protobuf.Timestamp created_at = 4;
 }
 
+// The tracking number of one parcel (TN-01 to TN-07). No carrier and no link: the number is
+// whatever the organizer typed.
+message TrackingNumber {
+  string id = 1;
+  // 1 to 40 characters after trimming. Not checked for format; the same number may appear twice.
+  string number = 2;
+  // Optional, up to 30 characters after trimming, e.g. the carrier or which box. Empty when none.
+  string note = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
 message OrderCostShare {
   string cost_id = 1;
   string cost_name = 2;
@@ -808,6 +833,10 @@ message Order {
   // The address of the group buy's cover picture, so a list of orders needs no second lookup.
   // Empty when the group buy has none.
   string group_buy_cover_image_url = 26;
+  // Tracking numbers of the parcels sent domestically for this order, oldest first (TN-05: the
+  // order's owner and the people who run the group buy read them). Removed with the recipient
+  // data 90 days after the group buy was archived (TN-07).
+  repeated TrackingNumber tracking_numbers = 27;
 }
 
 message DesiredQuantity {
@@ -999,6 +1028,44 @@ message DeleteOrderAdjustmentResponse {
   Order order = 1;
 }
 
+message AddTrackingNumberRequest {
+  // Exactly one of the two.
+  oneof target {
+    // A parcel sent from overseas: at most 20 per group buy.
+    string group_buy_id = 1;
+    // A parcel sent domestically for this order: at most 5 per order.
+    string order_id = 2;
+  }
+  string number = 3;
+  string note = 4;
+}
+
+message AddTrackingNumberResponse {
+  // Every tracking number of the same group buy (overseas) or the same order (domestic) after
+  // the change, oldest first.
+  repeated TrackingNumber tracking_numbers = 1;
+}
+
+message UpdateTrackingNumberRequest {
+  string tracking_number_id = 1;
+  string number = 2;
+  string note = 3;
+}
+
+message UpdateTrackingNumberResponse {
+  // As in AddTrackingNumberResponse.
+  repeated TrackingNumber tracking_numbers = 1;
+}
+
+message DeleteTrackingNumberRequest {
+  string tracking_number_id = 1;
+}
+
+message DeleteTrackingNumberResponse {
+  // As in AddTrackingNumberResponse.
+  repeated TrackingNumber tracking_numbers = 1;
+}
+
 message AddOrderPaymentRequest {
   string order_id = 1;
   PaymentInput payment = 2;
@@ -1060,6 +1127,9 @@ message GetSpecSummaryResponse {
   int32 buyer_count = 2;
   // Payment records waiting for confirmation, for the badge on the payments tab.
   int32 pending_payment_count = 3;
+  // Tracking numbers of the parcels sent from overseas for this group buy, oldest first. Only
+  // this response carries them: members and visitors never receive them (TN-05).
+  repeated TrackingNumber overseas_tracking_numbers = 4;
 }
 
 message SpecQuantity {

@@ -75,6 +75,34 @@
   gap: 4px;
 }
 
+/* The parcels sent to this person, under the goods of 貨到哪了. */
+.tracking {
+  border-top: 1px solid var(--line);
+}
+
+.tracking h3 {
+  margin: 0;
+  padding: 10px 14px 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tracking ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracking li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px 8px;
+  line-height: 1.45;
+}
+
 .pre {
   white-space: pre-line;
 }

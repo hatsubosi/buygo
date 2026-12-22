@@ -50,6 +50,8 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 			"attended":   `SELECT coalesce(sum(attended_quantity),0) FROM registration_items`,
 			"costs":      `SELECT count(*) FROM group_buy_costs`,
 			"adjust":     `SELECT count(*) FROM order_adjustments`,
+			"tracking":   `SELECT count(*) FROM tracking_numbers`,
+			"track_dom":  `SELECT count(*) FROM tracking_numbers WHERE order_id IS NOT NULL`,
 			"confirmed":  `SELECT count(*) FROM payments WHERE status = 'confirmed'`,
 			"item_rows":  `SELECT count(*) FROM order_items`,
 			"ordered":    `SELECT coalesce(sum(quantity),0) FROM order_items WHERE status = 'ordered'`,
@@ -94,6 +96,8 @@ func TestSeed_RunsTwiceWithoutDuplicates(t *testing.T) {
 	assert.Positive(t, after1["attended"], "one registration has an attendance record")
 	assert.Equal(t, int64(1), after1["costs"])
 	assert.Equal(t, int64(1), after1["adjust"])
+	assert.Equal(t, int64(3), after1["tracking"])
+	assert.Equal(t, int64(2), after1["track_dom"])
 	assert.Equal(t, int64(1), after1["confirmed"])
 	assert.Equal(t, int64(5), after1["ordered"], "白巧克力 2, 香蕉蛋糕 1, 海鮮 1, 眼罩 1 wait at 下單完成")
 	assert.Equal(t, int64(2), after1["overseas"])

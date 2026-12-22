@@ -110,6 +110,8 @@
     - [AddOrderPaymentResponse](#buygo-v1-AddOrderPaymentResponse)
     - [AddProductRequest](#buygo-v1-AddProductRequest)
     - [AddProductResponse](#buygo-v1-AddProductResponse)
+    - [AddTrackingNumberRequest](#buygo-v1-AddTrackingNumberRequest)
+    - [AddTrackingNumberResponse](#buygo-v1-AddTrackingNumberResponse)
     - [AdjustOrderRequest](#buygo-v1-AdjustOrderRequest)
     - [AdjustOrderResponse](#buygo-v1-AdjustOrderResponse)
     - [AdvanceStatusRequest](#buygo-v1-AdvanceStatusRequest)
@@ -149,6 +151,8 @@
     - [DeleteRateRoundingTemplateResponse](#buygo-v1-DeleteRateRoundingTemplateResponse)
     - [DeleteSpecTemplateRequest](#buygo-v1-DeleteSpecTemplateRequest)
     - [DeleteSpecTemplateResponse](#buygo-v1-DeleteSpecTemplateResponse)
+    - [DeleteTrackingNumberRequest](#buygo-v1-DeleteTrackingNumberRequest)
+    - [DeleteTrackingNumberResponse](#buygo-v1-DeleteTrackingNumberResponse)
     - [DesiredQuantity](#buygo-v1-DesiredQuantity)
     - [FailOrderItemRequest](#buygo-v1-FailOrderItemRequest)
     - [FailOrderItemResponse](#buygo-v1-FailOrderItemResponse)
@@ -219,6 +223,7 @@
     - [SpecSummaryRow](#buygo-v1-SpecSummaryRow)
     - [SpecTemplate](#buygo-v1-SpecTemplate)
     - [StatusQuantity](#buygo-v1-StatusQuantity)
+    - [TrackingNumber](#buygo-v1-TrackingNumber)
     - [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest)
     - [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse)
     - [UnconfirmCostShareRequest](#buygo-v1-UnconfirmCostShareRequest)
@@ -241,6 +246,8 @@
     - [UpdateRateRoundingTemplateResponse](#buygo-v1-UpdateRateRoundingTemplateResponse)
     - [UpdateSpecTemplateRequest](#buygo-v1-UpdateSpecTemplateRequest)
     - [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse)
+    - [UpdateTrackingNumberRequest](#buygo-v1-UpdateTrackingNumberRequest)
+    - [UpdateTrackingNumberResponse](#buygo-v1-UpdateTrackingNumberResponse)
   
     - [CostKind](#buygo-v1-CostKind)
     - [OrderFilter](#buygo-v1-OrderFilter)
@@ -2043,6 +2050,39 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 
 
 
+<a name="buygo-v1-AddTrackingNumberRequest"></a>
+
+### AddTrackingNumberRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  | A parcel sent from overseas: at most 20 per group buy. |
+| order_id | [string](#string) |  | A parcel sent domestically for this order: at most 5 per order. |
+| number | [string](#string) |  |  |
+| note | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddTrackingNumberResponse"></a>
+
+### AddTrackingNumberResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Every tracking number of the same group buy (overseas) or the same order (domestic) after the change, oldest first. |
+
+
+
+
+
+
 <a name="buygo-v1-AdjustOrderRequest"></a>
 
 ### AdjustOrderRequest
@@ -2640,6 +2680,36 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-DeleteTrackingNumberRequest"></a>
+
+### DeleteTrackingNumberRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| tracking_number_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-DeleteTrackingNumberResponse"></a>
+
+### DeleteTrackingNumberResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | As in AddTrackingNumberResponse. |
+
+
+
+
+
+
 <a name="buygo-v1-DesiredQuantity"></a>
 
 ### DesiredQuantity
@@ -2909,6 +2979,7 @@ One order item&#39;s part of an allocation.
 | rows | [SpecSummaryRow](#buygo-v1-SpecSummaryRow) | repeated | Every spec of the group buy, including specs nobody ordered (empty quantities). |
 | buyer_count | [int32](#int32) |  | Orders that have at least one non-failed item. |
 | pending_payment_count | [int32](#int32) |  | Payment records waiting for confirmation, for the badge on the payments tab. |
+| overseas_tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Tracking numbers of the parcels sent from overseas for this group buy, oldest first. Only this response carries them: members and visitors never receive them (TN-05). |
 
 
 
@@ -3299,6 +3370,7 @@ Settings a creator or manager can edit. Used by create and update.
 | group_buy_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | The group buy&#39;s status after applying the deadline, archived included, so a list of orders needs no second lookup. |
 | group_buy_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The group buy&#39;s deadline. Unset means none. |
 | group_buy_cover_image_url | [string](#string) |  | The address of the group buy&#39;s cover picture, so a list of orders needs no second lookup. Empty when the group buy has none. |
+| tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Tracking numbers of the parcels sent domestically for this order, oldest first (TN-05: the order&#39;s owner and the people who run the group buy read them). Removed with the recipient data 90 days after the group buy was archived (TN-07). |
 
 
 
@@ -3880,6 +3952,25 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 
 
 
+<a name="buygo-v1-TrackingNumber"></a>
+
+### TrackingNumber
+The tracking number of one parcel (TN-01 to TN-07). No carrier and no link: the number is
+whatever the organizer typed.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| number | [string](#string) |  | 1 to 40 characters after trimming. Not checked for format; the same number may appear twice. |
+| note | [string](#string) |  | Optional, up to 30 characters after trimming, e.g. the carrier or which box. Empty when none. |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-TransferGroupBuyRequest"></a>
 
 ### TransferGroupBuyRequest
@@ -4223,6 +4314,38 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 
 
 
+
+<a name="buygo-v1-UpdateTrackingNumberRequest"></a>
+
+### UpdateTrackingNumberRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| tracking_number_id | [string](#string) |  |  |
+| number | [string](#string) |  |  |
+| note | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateTrackingNumberResponse"></a>
+
+### UpdateTrackingNumberResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | As in AddTrackingNumberResponse. |
+
+
+
+
+
  
 
 
@@ -4417,6 +4540,9 @@ GroupBuyService manages group buying projects, products, and pricing.
 | AddOrderAdjustment | [AddOrderAdjustmentRequest](#buygo-v1-AddOrderAdjustmentRequest) | [AddOrderAdjustmentResponse](#buygo-v1-AddOrderAdjustmentResponse) | AddOrderAdjustment adds a per-order extra charge or discount. Access: Authenticated (creator or manager) |
 | UpdateOrderAdjustment | [UpdateOrderAdjustmentRequest](#buygo-v1-UpdateOrderAdjustmentRequest) | [UpdateOrderAdjustmentResponse](#buygo-v1-UpdateOrderAdjustmentResponse) | UpdateOrderAdjustment edits an adjustment. Access: Authenticated (creator or manager) |
 | DeleteOrderAdjustment | [DeleteOrderAdjustmentRequest](#buygo-v1-DeleteOrderAdjustmentRequest) | [DeleteOrderAdjustmentResponse](#buygo-v1-DeleteOrderAdjustmentResponse) | DeleteOrderAdjustment removes an adjustment. Access: Authenticated (creator or manager) |
+| AddTrackingNumber | [AddTrackingNumberRequest](#buygo-v1-AddTrackingNumberRequest) | [AddTrackingNumberResponse](#buygo-v1-AddTrackingNumberResponse) | AddTrackingNumber records the tracking number of a parcel: one sent from overseas belongs to the group buy, one sent domestically to an order (TN-01). It changes no item status. Also allowed on an archived group buy (TN-06). Access: Authenticated (creator or manager) |
+| UpdateTrackingNumber | [UpdateTrackingNumberRequest](#buygo-v1-UpdateTrackingNumberRequest) | [UpdateTrackingNumberResponse](#buygo-v1-UpdateTrackingNumberResponse) | UpdateTrackingNumber edits a tracking number and its note. Access: Authenticated (creator or manager) |
+| DeleteTrackingNumber | [DeleteTrackingNumberRequest](#buygo-v1-DeleteTrackingNumberRequest) | [DeleteTrackingNumberResponse](#buygo-v1-DeleteTrackingNumberResponse) | DeleteTrackingNumber removes a tracking number. Access: Authenticated (creator or manager) |
 | AddOrderPayment | [AddOrderPaymentRequest](#buygo-v1-AddOrderPaymentRequest) | [AddOrderPaymentResponse](#buygo-v1-AddOrderPaymentResponse) | AddOrderPayment records a payment on the member&#39;s behalf, already confirmed. A negative amount records a refund. Access: Authenticated (creator or manager) |
 | ConfirmPayment | [ConfirmPaymentRequest](#buygo-v1-ConfirmPaymentRequest) | [ConfirmPaymentResponse](#buygo-v1-ConfirmPaymentResponse) | ConfirmPayment confirms one payment record. Access: Authenticated (creator or manager) |
 | RejectPayment | [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest) | [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse) | RejectPayment rejects one payment record, with an optional reason. Access: Authenticated (creator or manager) |

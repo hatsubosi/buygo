@@ -212,6 +212,43 @@ describe('MyOrderPageComponent', () => {
     expect(t.el.textContent).toContain('轉帳帳號：0123-456-789');
   });
 
+  it('lists the domestic tracking numbers under 貨到哪了, each with a copy button', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const t = await setup(MyOrderPageComponent, {
+        order: order({
+          trackingNumbers: [
+            { id: 't1', number: 'TW0012345', note: '黑貓，第 1 箱' },
+            { id: 't2', number: '998877' },
+          ],
+        }),
+      });
+      const goods = must(t.el.querySelector('ui-sheet'));
+      const block = must(goods.querySelector('[data-testid="my-tracking"]'));
+      expect(block.querySelector('h3')?.textContent).toBe('追蹤號碼');
+      const rows = [...block.querySelectorAll('li')];
+      expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual([
+        'TW0012345',
+        '998877',
+      ]);
+      expect(rows[0].textContent).toContain('黑貓，第 1 箱');
+      expect(rows[1].querySelector('.muted')).toBeNull();
+      expect(block.querySelector('a')).toBeNull();
+      must(t.button('複製追蹤號碼 TW0012345')).click();
+      await new Promise((r) => setTimeout(r));
+      expect(writeText).toHaveBeenCalledWith('TW0012345');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('shows nothing about tracking numbers when the order has none', async () => {
+    const t = await setup(MyOrderPageComponent);
+    expect(t.el.querySelector('[data-testid="my-tracking"]')).toBeNull();
+    expect(t.el.textContent).not.toContain('追蹤號碼');
+  });
+
   it('offers choosing the pickup before arrival, without the loud prompt', async () => {
     const t = await setup(MyOrderPageComponent);
     expect(t.el.querySelector('[data-testid="pickup-line"]')?.textContent).toContain('還沒選');

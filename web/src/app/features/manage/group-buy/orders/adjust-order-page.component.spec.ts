@@ -28,6 +28,7 @@ import {
   PickupSchema,
   PickupType,
   ProductSchema,
+  TrackingNumberSchema,
   ProductSpecSchema,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
@@ -138,6 +139,11 @@ async function setup({ orderId = 'o1', order = makeOrder(), status, readError }:
     addOrderAdjustment: vi.fn().mockResolvedValue(reply),
     updateOrderAdjustment: vi.fn().mockResolvedValue(reply),
     deleteOrderAdjustment: vi.fn().mockResolvedValue(reply),
+    addTrackingNumber: vi.fn().mockResolvedValue({
+      trackingNumbers: [create(TrackingNumberSchema, { id: 't1', number: 'TW777', note: '黑貓' })],
+    }),
+    updateTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [] }),
+    deleteTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [] }),
     addOrderPayment: vi.fn().mockResolvedValue(reply),
     confirmPayment: vi.fn().mockResolvedValue(reply),
     rejectPayment: vi.fn().mockResolvedValue(reply),
@@ -563,18 +569,54 @@ describe('AdjustOrderPageComponent', () => {
   // Archiving freezes the items, not the money or the pickup (AJ-06, PK-06, PY-14).
   it('freezes the items of an archived group buy, not the money or the pickup', async () => {
     const { el, manager, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
-    expect(text(el)).toContain('團購已封存，訂單內容不能再改。取貨方式、加減項與付款仍然可以改。');
+    expect(text(el)).toContain(
+      '團購已封存，訂單內容不能再改。取貨方式、加減項、追蹤號碼與付款仍然可以改。',
+    );
     expect(button(el, '加入其他商品').disabled).toBe(true);
     expect(el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.disabled).toBe(true);
     expect(el.querySelector('[data-item="i1"]')?.textContent).not.toContain('標為失敗');
     expect(button(el, '改取貨方式').disabled).toBe(false);
     expect(button(el, '記一筆收款').disabled).toBe(false);
     expect(el.querySelector('[data-testid="adjustment-form"]')).not.toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('button[uiAdd]')?.disabled).toBe(false);
     button(el.querySelector('[data-payment="p-rej"]') as HTMLElement, '確認').click();
     await settle();
     button(overlay(), '確認付款').click();
     await settle();
     expect(manager.confirmPayment).toHaveBeenCalledWith('p-rej', 980n);
+  });
+
+  it('records a domestic tracking number of this order on its own, also when archived', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
+    const block = el.querySelector('[data-testid="tracking-numbers"]') as HTMLElement;
+    expect(block.querySelector('ui-sheet')).toBeNull();
+    (block.querySelector('button[uiAdd]') as HTMLButtonElement).click();
+    await settle();
+    type(block, '[data-testid="tracking-number"]', 'TW777');
+    type(block, '[data-testid="tracking-note"]', '黑貓');
+    button(block, '儲存').click();
+    await settle();
+    expect(manager.addTrackingNumber).toHaveBeenCalledWith({
+      target: { case: 'orderId', value: 'o1' },
+      number: 'TW777',
+      note: '黑貓',
+    });
+    // The page holds the new list; nothing else was saved.
+    expect(text(block.querySelector('[data-tracking="t1"]'))).toContain('TW777');
+    expect(text(block.querySelector('h3'))).toBe('國內寄出的追蹤號碼');
+    expect(manager.adjustOrder).not.toHaveBeenCalled();
+  });
+
+  it('lists the numbers the order came with, and has no tracking block on /orders/new', async () => {
+    const { el } = await setup({
+      order: makeOrder({
+        trackingNumbers: [create(TrackingNumberSchema, { id: 't5', number: 'A1' })],
+      }),
+    });
+    expect(text(el.querySelector('[data-tracking="t5"]'))).toContain('A1');
+    TestBed.resetTestingModule();
+    const fresh = await setup({ orderId: null });
+    expect(fresh.el.querySelector('[data-testid="tracking-numbers"]')).toBeNull();
   });
 
   describe('/orders/new', () => {

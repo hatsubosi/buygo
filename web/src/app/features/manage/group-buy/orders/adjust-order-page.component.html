@@ -47,7 +47,9 @@
     </ui-sheet>
   } @else if (ready()) {
     @if (archived()) {
-      <p class="muted lead">團購已封存，訂單內容不能再改。取貨方式、加減項與付款仍然可以改。</p>
+      <p class="muted lead">
+        團購已封存，訂單內容不能再改。取貨方式、加減項、追蹤號碼與付款仍然可以改。
+      </p>
     }
 
     <ui-columns>
@@ -323,6 +325,16 @@
               }
             </form>
           </ui-sheet>
+
+          @if (order(); as o) {
+            <app-tracking-numbers
+              heading="國內寄出的追蹤號碼"
+              [numbers]="o.trackingNumbers"
+              [target]="trackingTarget()"
+              [cap]="5"
+              (changed)="takeTrackingNumbers($event)"
+            />
+          }
 
           <ui-sheet sub heading="付款紀錄" class="flush">
             <button

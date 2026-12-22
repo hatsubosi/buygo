@@ -6,6 +6,9 @@
 # 2026-11-16 補上：預設規格的名稱（空字串）、來源幣別的格式、沒有預設值的時間欄位；重跑全部符合預期。
 # 2026-11-16 再補：取貨方式的備註（最長 30 字）。
 # 2026-12-14：規格補上 price_final（PR-13 之後必填，之前漏改）；對 PostgreSQL 19 重跑，全部符合預期。
+# 2026-12-22：加上追蹤號碼（TN）的長度檢查、「恰好一個擁有者」與連帶刪除。
+# 這支腳本永遠以 0 結束：要讀輸出。`ERROR` 只能出現在 `ok … -> ERROR` 的行，或標題寫明會出錯的那一段；
+# 別處出現 `ERROR`（例如某一句 SQL 寫壞了，後面的檢查就沒跑到）就是這支腳本或 schema.sql 有錯。
 cd "$(dirname "$0")" || exit 1
 docker rm -f buygo-schema-test >/dev/null 2>&1
 docker run -d --name buygo-schema-test -e POSTGRES_PASSWORD=test postgres:19-alpine >/dev/null || exit 1
@@ -39,6 +42,11 @@ expect_err "unknown visibility of a group buy" "update group_buys set visibility
 expect_err "unknown visibility of an event" "insert into events(id,creator_id,title,start_time,end_time,visibility) values(gen_random_uuid(),(select id from users limit 1),'t',now(),now(),'friends')"
 expect_err "order without created_at (no default)" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h')"
 expect_err "session without created_at (no default)" "insert into sessions(id,token_hash,user_id,expires_at) values(gen_random_uuid(),'\\x01',(select id from users limit 1),now())"
+expect_err "tracking number empty" "insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB','',(select id from users limit 1))"
+expect_err "tracking number longer than 40" "insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB',repeat('號',41),(select id from users limit 1))"
+expect_err "tracking number without an owner" "insert into tracking_numbers(id,number,created_by) values(gen_random_uuid(),'x',(select id from users limit 1))"
+expect_err "tracking number with two owners" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values('00000000-0000-0000-0000-0000000000e2','$GB',(select id from users limit 1),'line','h',now()); insert into tracking_numbers(id,group_buy_id,order_id,number,created_by) values(gen_random_uuid(),'$GB','00000000-0000-0000-0000-0000000000e2','x',(select id from users limit 1))"
+expect_err "tracking note longer than 30" "insert into tracking_numbers(id,group_buy_id,number,note,created_by) values(gen_random_uuid(),'$GB','x',repeat('註',31),(select id from users limit 1))"
 P -c "delete from orders"
 echo "--- default spec: a product without variants has one spec named '' (should succeed)"
 P -v ON_ERROR_STOP=1 -c "insert into products(id,group_buy_id,name,price_original,price_final) values('00000000-0000-0000-0000-0000000000b2','$GB','p2',100,26); insert into product_specs(id,product_id,name,is_default,max_quantity,price_final) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000b2','',true,5,26); insert into group_buys(id,creator_id,title,source_currency,exchange_rate) values(gen_random_uuid(),(select id from users limit 1),'twd','TWD',1);"; echo "default spec + TWD exit=$?"
@@ -82,6 +90,8 @@ echo "--- delete spec / group buy that has items (should ERROR)"
 expect_err "delete referenced spec" "delete from product_specs where id='$SB'"
 expect_err "delete group buy with orders" "delete from group_buys where id='$GB'"
 echo "--- cascade: deleting an order removes items, payments, adjustments, shares"
-P -c "insert into payments(id,order_id,method,amount,paid_at,recorded_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1','cash',-50,now(),'$U'); insert into order_adjustments(id,order_id,label,amount,created_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1','x',-50,'$U'); insert into group_buy_costs(id,group_buy_id,kind,name,amount,currency,shared) values('00000000-0000-0000-0000-000000000aa1','$GB','customs','c',1950,'TWD',true); insert into cost_shares values('00000000-0000-0000-0000-000000000aa1','00000000-0000-0000-0000-0000000000d1',85); delete from orders; select 'left items/payments/adjustments/shares:', (select count(*) from order_items),(select count(*) from payments),(select count(*) from order_adjustments),(select count(*) from cost_shares)"
+P -c "insert into payments(id,order_id,method,amount,paid_at,recorded_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1','cash',-50,now(),'$U'); insert into order_adjustments(id,order_id,label,amount,created_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1','x',-50,'$U'); insert into group_buy_costs(id,group_buy_id,kind,name,amount,currency,shared) values('00000000-0000-0000-0000-000000000aa1','$GB','customs','c',1950,'TWD',true); insert into cost_shares values('00000000-0000-0000-0000-000000000aa1','00000000-0000-0000-0000-0000000000d1',85); insert into tracking_numbers(id,order_id,number,note,created_by) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000d1',repeat('號',40),repeat('註',30),'$U'); insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB',repeat('😀',40),'$U'); delete from orders; select 'left items/payments/adjustments/shares:', (select count(*) from order_items),(select count(*) from payments),(select count(*) from order_adjustments),(select count(*) from cost_shares); select 'left tracking numbers (domestic should be 0, overseas 1):', (select count(*) from tracking_numbers where order_id is not null),(select count(*) from tracking_numbers where group_buy_id is not null)"
+echo "--- cascade: deleting a group buy removes its overseas tracking numbers"
+P -c "delete from cost_shares; delete from group_buy_costs; delete from group_buys where id='$GB'; select 'left tracking numbers after the group buy:', (select count(*) from tracking_numbers)"
 echo "--- share rounding formula (2*T*w+W)/(2*W) with T=1950, w=1000/2000/3000"
 P -c "select w, (2*1950::bigint*w + 6000)/(2*6000) as share from (values (1000),(2000),(3000)) v(w)"

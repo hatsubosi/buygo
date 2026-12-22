@@ -166,5 +166,15 @@
       </ui-sheet>
       <p class="hint">點一列，推進這個規格的狀態。</p>
     </div>
+
+    <div class="tracking">
+      <app-tracking-numbers
+        heading="海外寄出的追蹤號碼"
+        [numbers]="overseasNumbers()"
+        [target]="target"
+        [cap]="20"
+        (changed)="overseasNumbers.set($event)"
+      />
+    </div>
   }
 </ui-page>

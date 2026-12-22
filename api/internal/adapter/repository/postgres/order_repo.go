@@ -77,7 +77,7 @@ func withOrderDetails(db *gorm.DB) *gorm.DB {
 }
 
 // withPayments maps the orders to the domain and loads their payment
-// records and adjustments, each by created_at then id, and their confirmed
+// records, adjustments and tracking numbers, each by created_at then id, and their confirmed
 // cost shares, by the cost's created_at then id.
 func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error) {
 	out := make([]*groupbuy.Order, 0, len(models))
@@ -107,6 +107,14 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 	for _, a := range adjustments {
 		o := byID[a.OrderID]
 		o.Adjustments = append(o.Adjustments, a.ToDomain())
+	}
+	var tracking []*model.TrackingNumber
+	if err := db.Where("order_id IN ?", ids).Order("created_at, id").Find(&tracking).Error; err != nil {
+		return nil, err
+	}
+	for _, n := range tracking {
+		o := byID[*n.OrderID]
+		o.TrackingNumbers = append(o.TrackingNumbers, n.ToDomain())
 	}
 	var shares []struct {
 		OrderID  string

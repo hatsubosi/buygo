@@ -163,6 +163,11 @@ func TestRule_AU15_DeleteMeClearsPersonalData(t *testing.T) {
 	fixtures.FavoriteManager(t, e.db, e.org.ID, me.ID)
 	fixtures.FavoriteManager(t, e.db, e.org.ID, bystander.ID)
 
+	// Tracking numbers: an overseas one and the bystander's stay (TN-07); mine go.
+	e.addTN(t, e.overseasTN(), "JP-1", "第 1 箱")
+	e.addTN(t, domesticTN(orderID), "TW-MINE", "黑貓")
+	e.addTN(t, domesticTN(otherID), "TW-THEIRS", "黑貓")
+
 	clearedOrder := `{contact_platform,contact_handle,note,recipient_name,recipient_phone,address,store_brand,store_name,pickup_external_url}`
 	kept := func() []string {
 		return []string{
@@ -171,6 +176,7 @@ func TestRule_AU15_DeleteMeClearsPersonalData(t *testing.T) {
 			rowsJSON(t, e.db, without+`order_items r`, "{}"),
 			rowsJSON(t, e.db, without+`payments r WHERE recorded_by = ?`, "{account_last5,reject_reason}", me.ID),
 			rowsJSON(t, e.db, without+`order_adjustments r`, "{}"),
+			rowsJSON(t, e.db, without+`tracking_numbers r WHERE order_id IS NULL OR order_id = ?`, "{}", otherID),
 			rowsJSON(t, e.db, without+`payments r WHERE recorded_by = ?`, "{}", bystander.ID),
 			rowsJSON(t, e.db, without+`registrations r`, `{contact_platform,contact_handle,note}`),
 			rowsJSON(t, e.db, without+`group_buys r`, `{organizer_contacts,transfer_instructions}`),
@@ -210,6 +216,7 @@ func TestRule_AU15_DeleteMeClearsPersonalData(t *testing.T) {
 	assert.Zero(t, e.count(t, `SELECT count(*) FROM payments WHERE (order_id = ? OR registration_id = ?) AND reject_reason IS NOT NULL`, orderID, reg.ID), "the sentences to the person are cleared")
 	assert.Equal(t, 2, e.count(t, `SELECT count(*) FROM payments WHERE status = 'rejected' AND recorded_by = ?`, me.ID), "the rejected payments themselves stay")
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM payments WHERE order_id = ? AND reject_reason = '金額不符'`, otherID), "another person's reason is untouched")
+	assert.Zero(t, e.count(t, `SELECT count(*) FROM tracking_numbers WHERE order_id = ?`, orderID), "my domestic numbers go with my recipient data")
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM order_adjustments WHERE order_id = ? AND label = '運費補差額' AND amount = 30`, orderID), "the adjustment's label stays with its amount")
 	for _, table := range []string{"group_buys", "events"} {
 		assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM `+table+` WHERE creator_id = ? AND organizer_contacts = '[]' AND transfer_instructions IS NULL`, me.ID), table)

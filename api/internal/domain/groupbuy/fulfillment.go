@@ -206,6 +206,9 @@ type SpecSummary struct {
 	Rows                []*SpecSummaryRow
 	BuyerCount          int
 	PendingPaymentCount int
+	// OverseasTrackingNumbers are the group buy's overseas tracking numbers,
+	// oldest first (TN-05: only the people who run the group buy read them).
+	OverseasTrackingNumbers []*TrackingNumber
 }
 
 // OrderFilter is a filter of the manager's order list (A-18). The numbers

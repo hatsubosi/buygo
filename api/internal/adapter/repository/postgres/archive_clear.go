@@ -30,7 +30,9 @@ var archiveClears = []archiveClear{
 			EXISTS (SELECT 1 FROM orders o WHERE o.group_buy_id = g.id
 				AND (o.recipient_name IS NOT NULL OR o.recipient_phone IS NOT NULL OR o.address IS NOT NULL))
 			OR EXISTS (SELECT 1 FROM orders o JOIN payments p ON p.order_id = o.id
-				WHERE o.group_buy_id = g.id AND p.account_last5 IS NOT NULL))
+				WHERE o.group_buy_id = g.id AND p.account_last5 IS NOT NULL)
+			OR EXISTS (SELECT 1 FROM tracking_numbers t JOIN orders o ON o.id = t.order_id
+				WHERE o.group_buy_id = g.id))
 			ORDER BY g.id`,
 		lock:         `SELECT id FROM group_buys WHERE id = ? AND archived_at <= ? FOR UPDATE`,
 		lockChildren: `SELECT id FROM orders WHERE group_buy_id = ? ORDER BY id FOR UPDATE`,
@@ -39,6 +41,8 @@ var archiveClears = []archiveClear{
 				AND (recipient_name IS NOT NULL OR recipient_phone IS NOT NULL OR address IS NOT NULL)`,
 			`UPDATE payments SET account_last5 = NULL WHERE account_last5 IS NOT NULL
 				AND order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)`,
+			// Domestic tracking numbers follow the recipient data (TN-07); an overseas one has no order.
+			`DELETE FROM tracking_numbers WHERE order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)`,
 		},
 	},
 	{
