@@ -112,7 +112,7 @@ func TestRule_NT07_ALeasedRowIsNotGivenUp(t *testing.T) {
 	old := sh.clk.Now().Add(-4 * 24 * time.Hour)
 	e.exec(t, `UPDATE notifications SET created_at = ?, claimed_at = ?`, old, sh.clk.Now().Add(-5*time.Minute+time.Second))
 	expire := func() int64 {
-		n, err := e.repo.Expire(ctx, notify.MailKinds, sh.clk.Now().Add(-3*24*time.Hour), sh.clk.Now().Add(-5*time.Minute), sh.clk.Now())
+		n, err := e.repo.Expire(ctx, sh.clk.Now().Add(-3*24*time.Hour), sh.clk.Now().Add(-5*time.Minute), sh.clk.Now())
 		require.NoError(t, err)
 		return n
 	}

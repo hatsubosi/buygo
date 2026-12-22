@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
-	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 // addresses is where the fake mailer was asked to send, in order.
@@ -128,40 +127,6 @@ func TestRule_NT07_ALetterInBetweenResetsTheRun(t *testing.T) {
 		}
 		assert.Equal(t, 1, e.send(t))
 		assert.Len(t, e.mailer.calls, 5)
-	}
-}
-
-// A letter that cannot be written counts, waits, and lets the next one go; a
-// kind nobody wrote the words for is such a letter, never "nothing to say".
-func TestRule_NT05_UnknownKindCannotBeWritten(t *testing.T) {
-	defer service.WithoutWords(notify.KindArrived)()
-	sh, e := mailShop(t, 0)
-	buyer, order, _ := confirmedPayment(t, sh, e)
-	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
-		VALUES (?, 'arrived', ?, ?, ?, ?, ?)`, uuid.NewString(), buyer, order, order, sh.clk.Now(), sh.clk.Now())
-	e.exec(t, `UPDATE users SET notify_activity = false WHERE id = ?`, buyer)
-	other, _, _ := confirmedPayment(t, sh, e)
-	assert.Equal(t, 1, e.send(t), "the next letter goes")
-	for i := 2; i <= 6; i++ {
-		for _, r := range outbox(t, sh.db) {
-			if r.UserID != buyer || r.Kind != "arrived" {
-				continue
-			}
-			want := ""
-			if i > 5 {
-				want = "gave_up"
-			}
-			assert.Equal(t, []any{want, i - 1}, []any{r.Outcome, r.Attempts})
-		}
-		sh.clk.Advance(3 * time.Hour)
-		e.send(t)
-	}
-	assert.Equal(t, "sent", rowFor(t, sh, other).Outcome)
-	for _, r := range outbox(t, sh.db) {
-		if r.UserID == buyer {
-			// The payment's row is judged by itself: the buyer wants no mail.
-			assert.Equal(t, map[string]string{"arrived": "gave_up", "payment_confirmed": "skipped"}[r.Kind], r.Outcome, r.Kind)
-		}
 	}
 }
 

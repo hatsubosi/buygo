@@ -85,11 +85,11 @@ func (r *NotificationRepository) Claim(ctx context.Context, kinds []notify.Kind,
 }
 
 // Expire gives up on old rows; see notify.Outbox.
-func (r *NotificationRepository) Expire(ctx context.Context, kinds []notify.Kind, createdBefore, leaseBefore, now time.Time) (int64, error) {
+func (r *NotificationRepository) Expire(ctx context.Context, createdBefore, leaseBefore, now time.Time) (int64, error) {
 	res := r.db.WithContext(ctx).Exec(`UPDATE notifications SET done_at = @now, outcome = 'gave_up' WHERE id IN (
-		SELECT id FROM notifications WHERE `+claimable+` AND kind = ANY(@kinds) AND created_at < @before
+		SELECT id FROM notifications WHERE `+claimable+` AND created_at < @before
 		ORDER BY id FOR UPDATE SKIP LOCKED)`,
-		map[string]any{"now": now, "stale": leaseBefore, "before": createdBefore, "kinds": kindArray(kinds)})
+		map[string]any{"now": now, "stale": leaseBefore, "before": createdBefore})
 	return res.RowsAffected, txError(res.Error)
 }
 

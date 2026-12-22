@@ -85,8 +85,8 @@ type Sent struct {
 // another table.
 type Outbox interface {
 	// Expire gives up on unfinished, unclaimed (or abandoned: claimed before
-	// leaseBefore) rows of these kinds recorded before createdBefore.
-	Expire(ctx context.Context, kinds []Kind, createdBefore, leaseBefore, now time.Time) (int64, error)
+	// leaseBefore) rows recorded before createdBefore, whatever their kind.
+	Expire(ctx context.Context, createdBefore, leaseBefore, now time.Time) (int64, error)
 	// Claim takes one letter: the first due row of these kinds by priority,
 	// and every other unfinished row for the same recipient and context. A
 	// claim older than leaseBefore has been abandoned.

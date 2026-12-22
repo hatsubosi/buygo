@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -8,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
-	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 // A payment confirmed, rejected and confirmed again after a failed try has
@@ -40,30 +41,48 @@ func TestRule_NT05_OneLinePerThing(t *testing.T) {
 	}
 }
 
-// A row of a kind nothing writes, as a newer build leaves behind, does not
-// take the rest of its letter with it.
-func TestRule_NT05_UnknownKindAlone(t *testing.T) {
-	defer service.WithoutWords(notify.KindArrived)()
+// unknownKinds lets a row carry a kind this build does not know, as one a
+// newer build left behind after a rollback.
+func unknownKinds(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	var def string
+	require.NoError(t, db.Raw(`SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_kind_check'`).Scan(&def).Error)
+	require.NoError(t, db.Exec(`ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check`).Error)
+	t.Cleanup(func() {
+		require.NoError(t, db.Exec(`TRUNCATE notifications`).Error)
+		require.NoError(t, db.Exec(`ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check `+def).Error)
+	})
+}
+
+// A row of an unknown kind is never claimed, so never sent, counted or in the
+// way; it is given up after 3 days and cleared 30 days later like any other.
+func TestRule_NT05_UnknownKindAgesOut(t *testing.T) {
 	sh, e := mailShop(t, 0)
+	unknownKinds(t, sh.db)
 	buyer, order, _ := confirmedPayment(t, sh, e)
 	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
-		VALUES (?, 'arrived', ?, ?, ?, ?, ?)`, uuid.NewString(), buyer, order, order, sh.clk.Now(), sh.clk.Now())
-	unknown := func() outboxRow {
+		VALUES (?, 'from_the_future', ?, ?, ?, ?, ?)`, uuid.NewString(), buyer, order, order, sh.clk.Now(), sh.clk.Now())
+	unknown := func() (found []outboxRow) {
 		for _, r := range outbox(t, sh.db) {
-			if r.Kind == "arrived" {
-				return r
+			if r.Kind == "from_the_future" {
+				found = append(found, r)
 			}
 		}
-		t.Fatal("the row is gone")
-		return outboxRow{}
+		return found
 	}
-	require.Equal(t, 1, e.send(t), "the payment goes in the same round")
-	assert.Contains(t, e.mailer.calls[0].Body, "付款已確認。")
-	for i := 1; i < 5; i++ {
-		r := unknown()
-		require.Equal(t, []any{"", i}, []any{r.Outcome, r.Attempts})
-		sh.clk.Advance(3 * time.Hour)
-		assert.Equal(t, 0, e.send(t))
-	}
-	assert.Equal(t, "gave_up", unknown().Outcome)
+	require.Equal(t, 1, e.send(t), "the payment goes")
+	sh.clk.Advance(3*24*time.Hour - time.Hour)
+	assert.Equal(t, 0, e.send(t))
+	require.Len(t, unknown(), 1)
+	assert.Equal(t, []any{"", 0}, []any{unknown()[0].Outcome, unknown()[0].Attempts})
+
+	sh.clk.Advance(2 * time.Hour)
+	e.send(t)
+	require.Len(t, unknown(), 1)
+	assert.Equal(t, []any{"gave_up", 0}, []any{unknown()[0].Outcome, unknown()[0].Attempts})
+
+	sh.clk.Advance(31 * 24 * time.Hour)
+	_, err := e.repo.Purge(context.Background(), sh.clk.Now())
+	require.NoError(t, err)
+	assert.Empty(t, unknown())
 }
