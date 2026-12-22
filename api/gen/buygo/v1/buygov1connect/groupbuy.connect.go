@@ -114,6 +114,9 @@ const (
 	// GroupBuyServiceGetOrderProcedure is the fully-qualified name of the GroupBuyService's GetOrder
 	// RPC.
 	GroupBuyServiceGetOrderProcedure = "/buygo.v1.GroupBuyService/GetOrder"
+	// GroupBuyServiceGetOrderByPickupCodeProcedure is the fully-qualified name of the GroupBuyService's
+	// GetOrderByPickupCode RPC.
+	GroupBuyServiceGetOrderByPickupCodeProcedure = "/buygo.v1.GroupBuyService/GetOrderByPickupCode"
 	// GroupBuyServiceAdjustOrderProcedure is the fully-qualified name of the GroupBuyService's
 	// AdjustOrder RPC.
 	GroupBuyServiceAdjustOrderProcedure = "/buygo.v1.GroupBuyService/AdjustOrder"
@@ -328,6 +331,10 @@ type GroupBuyServiceClient interface {
 	// GetOrder returns one order in full for the manager screens.
 	// Access: Authenticated (creator or manager)
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
+	// GetOrderByPickupCode finds the order a scanned pickup code belongs to (QR-04).
+	// An unknown code and a caller who does not manage that group buy get the same NotFound.
+	// Access: Authenticated (creator or manager of the order's group buy)
+	GetOrderByPickupCode(context.Context, *connect.Request[v1.GetOrderByPickupCodeRequest]) (*connect.Response[v1.GetOrderByPickupCodeResponse], error)
 	// AdjustOrder changes a member's unordered items on their behalf. Works after the deadline.
 	// Bound by the spec's max quantity, not by the per-person limit. Creates the order if the
 	// member has none.
@@ -618,6 +625,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("GetOrder")),
 			connect.WithClientOptions(opts...),
 		),
+		getOrderByPickupCode: connect.NewClient[v1.GetOrderByPickupCodeRequest, v1.GetOrderByPickupCodeResponse](
+			httpClient,
+			baseURL+GroupBuyServiceGetOrderByPickupCodeProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("GetOrderByPickupCode")),
+			connect.WithClientOptions(opts...),
+		),
 		adjustOrder: connect.NewClient[v1.AdjustOrderRequest, v1.AdjustOrderResponse](
 			httpClient,
 			baseURL+GroupBuyServiceAdjustOrderProcedure,
@@ -854,6 +867,7 @@ type groupBuyServiceClient struct {
 	deleteMyPayment            *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
 	listGroupBuyOrders         *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
 	getOrder                   *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
+	getOrderByPickupCode       *connect.Client[v1.GetOrderByPickupCodeRequest, v1.GetOrderByPickupCodeResponse]
 	adjustOrder                *connect.Client[v1.AdjustOrderRequest, v1.AdjustOrderResponse]
 	setOrderPickup             *connect.Client[v1.SetOrderPickupRequest, v1.SetOrderPickupResponse]
 	addOrderAdjustment         *connect.Client[v1.AddOrderAdjustmentRequest, v1.AddOrderAdjustmentResponse]
@@ -1023,6 +1037,11 @@ func (c *groupBuyServiceClient) ListGroupBuyOrders(ctx context.Context, req *con
 // GetOrder calls buygo.v1.GroupBuyService.GetOrder.
 func (c *groupBuyServiceClient) GetOrder(ctx context.Context, req *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
 	return c.getOrder.CallUnary(ctx, req)
+}
+
+// GetOrderByPickupCode calls buygo.v1.GroupBuyService.GetOrderByPickupCode.
+func (c *groupBuyServiceClient) GetOrderByPickupCode(ctx context.Context, req *connect.Request[v1.GetOrderByPickupCodeRequest]) (*connect.Response[v1.GetOrderByPickupCodeResponse], error) {
+	return c.getOrderByPickupCode.CallUnary(ctx, req)
 }
 
 // AdjustOrder calls buygo.v1.GroupBuyService.AdjustOrder.
@@ -1306,6 +1325,10 @@ type GroupBuyServiceHandler interface {
 	// GetOrder returns one order in full for the manager screens.
 	// Access: Authenticated (creator or manager)
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
+	// GetOrderByPickupCode finds the order a scanned pickup code belongs to (QR-04).
+	// An unknown code and a caller who does not manage that group buy get the same NotFound.
+	// Access: Authenticated (creator or manager of the order's group buy)
+	GetOrderByPickupCode(context.Context, *connect.Request[v1.GetOrderByPickupCodeRequest]) (*connect.Response[v1.GetOrderByPickupCodeResponse], error)
 	// AdjustOrder changes a member's unordered items on their behalf. Works after the deadline.
 	// Bound by the spec's max quantity, not by the per-person limit. Creates the order if the
 	// member has none.
@@ -1592,6 +1615,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("GetOrder")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceGetOrderByPickupCodeHandler := connect.NewUnaryHandler(
+		GroupBuyServiceGetOrderByPickupCodeProcedure,
+		svc.GetOrderByPickupCode,
+		connect.WithSchema(groupBuyServiceMethods.ByName("GetOrderByPickupCode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceAdjustOrderHandler := connect.NewUnaryHandler(
 		GroupBuyServiceAdjustOrderProcedure,
 		svc.AdjustOrder,
@@ -1852,6 +1881,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceListGroupBuyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetOrderProcedure:
 			groupBuyServiceGetOrderHandler.ServeHTTP(w, r)
+		case GroupBuyServiceGetOrderByPickupCodeProcedure:
+			groupBuyServiceGetOrderByPickupCodeHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAdjustOrderProcedure:
 			groupBuyServiceAdjustOrderHandler.ServeHTTP(w, r)
 		case GroupBuyServiceSetOrderPickupProcedure:
@@ -2035,6 +2066,10 @@ func (UnimplementedGroupBuyServiceHandler) ListGroupBuyOrders(context.Context, *
 
 func (UnimplementedGroupBuyServiceHandler) GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetOrder is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) GetOrderByPickupCode(context.Context, *connect.Request[v1.GetOrderByPickupCodeRequest]) (*connect.Response[v1.GetOrderByPickupCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.GetOrderByPickupCode is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) AdjustOrder(context.Context, *connect.Request[v1.AdjustOrderRequest]) (*connect.Response[v1.AdjustOrderResponse], error) {

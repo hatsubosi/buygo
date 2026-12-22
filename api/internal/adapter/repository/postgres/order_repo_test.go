@@ -145,7 +145,8 @@ func TestGroupBuyRepository_SaveOrderChangeOnLockedItemConflicts(t *testing.T) {
 			func(groupbuy.OrderTx, *groupbuy.GroupBuy) (*groupbuy.Order, error) {
 				// CHECK constraints apply before ON CONFLICT DO NOTHING does.
 				return &groupbuy.Order{ID: testid.ID("o-new"), GroupBuyID: gbID, UserID: testid.ID("u1"),
-					ContactPlatform: "line", ContactHandle: "h", CreatedAt: orderrow.DefaultTime, UpdatedAt: orderrow.DefaultTime}, nil
+					ContactPlatform: "line", ContactHandle: "h", PickupCode: "o-new-pickup-code-0123456789",
+					CreatedAt: orderrow.DefaultTime, UpdatedAt: orderrow.DefaultTime}, nil
 			},
 			func(_ groupbuy.OrderTx, _ *groupbuy.GroupBuy, _ map[string]*groupbuy.LockedSpec, o *groupbuy.Order, isNew bool) (*groupbuy.OrderWrite, error) {
 				require.False(t, isNew)

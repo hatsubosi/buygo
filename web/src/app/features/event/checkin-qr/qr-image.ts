@@ -13,14 +13,14 @@ const NAME_TITLE_MAX = 40;
 /** Some browsers (iOS Safari) read the URL after the click has returned. */
 export const REVOKE_AFTER_MS = 60_000;
 
-/** `報到QR-<title>.png`, with what a file name cannot hold replaced. */
-export function qrImageName(title: string): string {
+/** `<prefix>-<title>.png`, with what a file name cannot hold replaced. */
+export function qrImageName(title: string, prefix: string): string {
   // Trimmed first: a title of nothing but line breaks is no title.
   const safe = Array.from(title.trim().replace(/[/\\:*?"<>|\p{Cc}]/gu, '_'))
     .slice(0, NAME_TITLE_MAX)
     .join('')
     .trim();
-  return safe ? `報到QR-${safe}.png` : '報到QR.png';
+  return safe ? `${prefix}-${safe}.png` : `${prefix}.png`;
 }
 
 /** The text, or as much of it as fits in `width` with … after it. */
@@ -55,14 +55,18 @@ export function composeQrImage(qr: HTMLCanvasElement, title: string): HTMLCanvas
 }
 
 /** Composes the picture and hands it to the browser as a PNG download; rejects if it cannot. */
-export async function saveQrImage(qr: HTMLCanvasElement, title: string): Promise<void> {
+export async function saveQrImage(
+  qr: HTMLCanvasElement,
+  title: string,
+  prefix: string,
+): Promise<void> {
   const canvas = composeQrImage(qr, title);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('no image');
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = qrImageName(title);
+  link.download = qrImageName(title, prefix);
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }

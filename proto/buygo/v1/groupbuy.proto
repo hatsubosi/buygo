@@ -234,6 +234,11 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
 
+  // GetOrderByPickupCode finds the order a scanned pickup code belongs to (QR-04).
+  // An unknown code and a caller who does not manage that group buy get the same NotFound.
+  // Access: Authenticated (creator or manager of the order's group buy)
+  rpc GetOrderByPickupCode(GetOrderByPickupCodeRequest) returns (GetOrderByPickupCodeResponse);
+
   // AdjustOrder changes a member's unordered items on their behalf. Works after the deadline.
   // Bound by the spec's max quantity, not by the per-person limit. Creates the order if the
   // member has none.
@@ -837,6 +842,9 @@ message Order {
   // order's owner and the people who run the group buy read them). Removed with the recipient
   // data 90 days after the group buy was archived (TN-07).
   repeated TrackingNumber tracking_numbers = 27;
+  // The code behind the order's pickup QR. Only to the order's owner, in the responses of the
+  // RPCs only they can call; empty in every manager response (QR-03).
+  string pickup_code = 28;
 }
 
 message DesiredQuantity {
@@ -969,6 +977,15 @@ message GetOrderRequest {
 
 message GetOrderResponse {
   Order order = 1;
+}
+
+message GetOrderByPickupCodeRequest {
+  string code = 1;
+}
+
+message GetOrderByPickupCodeResponse {
+  string group_buy_id = 1;
+  string order_id = 2;
 }
 
 message AdjustOrderRequest {

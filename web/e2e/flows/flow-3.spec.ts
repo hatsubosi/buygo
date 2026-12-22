@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { seriousViolations } from '../a11y';
-import { devLogin, openGroupBuyId, resetSeed } from './seed-reset';
+import { devLogin, myPickupCode, openGroupBuyId, resetSeed } from './seed-reset';
 
 // End-to-end flow 3: organizer1 marks delivery per person.
 // Starts by resetting and re-seeding the database (E2E_SEED_RESET). In the
@@ -20,6 +20,20 @@ test('flow 3: delivering to one person at a time', async ({ page, baseURL, brows
   await page.setViewportSize({ width: 1360, height: 900 });
   await devLogin(page, 'organizer1', 'organizer');
   const id = await openGroupBuyId(page.request, origin);
+
+  // user3's 取貨 QR, scanned: someone who does not run the group buy (its owner
+  // included) is told nothing was found; the organizer lands on the deliver page.
+  const ownerContext = await browser.newContext({ baseURL });
+  const owner = await ownerContext.newPage();
+  await devLogin(owner, 'user3', 'user');
+  const code = await myPickupCode(owner.request, origin, id);
+  await owner.goto(`/pickup/${code}`);
+  await expect(owner.getByText('找不到這筆訂單，或你不是這個團購的主辦人或管理員')).toBeVisible();
+  expect(await seriousViolations(owner)).toEqual([]);
+  await ownerContext.close();
+  await page.goto(`/pickup/${code}`);
+  await expect(page).toHaveURL(new RegExp(`/manage/g/${id}/orders/[^/]+/deliver$`));
+  await expect(page.getByRole('heading', { name: '交給user3' })).toBeVisible();
 
   await page.goto(`/manage/g/${id}/orders`);
   const table = page.getByTestId('orders-table');

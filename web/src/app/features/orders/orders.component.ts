@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
+import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import type { Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import type { Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { Todo } from '../../core/api/gen/buygo/v1/user_pb';
@@ -18,7 +19,8 @@ import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
 import { loadErrorReason, rpcErrorText } from '../../shared/utils/rpc-error';
 import { orderCards } from './my-orders';
 import { OrderEntryComponent } from './order-entry';
-import { CheckinQrDialogComponent, checkinQrData } from '../event/checkin-qr/checkin-qr-dialog';
+import { QrDialogComponent, checkinQrData } from '../event/checkin-qr/checkin-qr-dialog';
+import { pickupQrData } from '../pickup/pickup-view';
 import { registrationCards } from './my-registrations';
 
 /**
@@ -91,6 +93,16 @@ export class OrdersComponent {
       ),
   );
 
+  /** Orders that carry a pickup code, the archived group buys' left out: their cards get 取貨 QR. */
+  protected readonly pickupIds = computed(
+    () =>
+      new Set(
+        this.orders()
+          .filter((o) => o.pickupCode && o.groupBuyStatus !== LifecycleStatus.ARCHIVED)
+          .map((o) => o.id),
+      ),
+  );
+
   constructor() {
     void this.load();
   }
@@ -100,7 +112,15 @@ export class OrdersComponent {
     if (!r?.checkinCode || this.dialog.isOpen) return;
     const data = checkinQrData(this.origin, r);
     if (!data.name) data.name = this.auth.user()?.displayName ?? '';
-    this.dialog.open(CheckinQrDialogComponent, { data });
+    this.dialog.open(QrDialogComponent, { data });
+  }
+
+  protected showPickupQr(id: string): void {
+    const o = this.orders().find((x) => x.id === id);
+    if (!o?.pickupCode || this.dialog.isOpen) return;
+    const data = pickupQrData(this.origin, o);
+    if (!data.name) data.name = this.auth.user()?.displayName ?? '';
+    this.dialog.open(QrDialogComponent, { data });
   }
 
   protected async load(): Promise<void> {

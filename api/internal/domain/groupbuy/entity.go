@@ -334,13 +334,16 @@ type Order struct {
 	PickupExternalURL    string
 	PickupExternalDoneAt *time.Time
 	NoticeAgreedAt       *time.Time
-	Items                []*OrderItem
-	Payments             []*payment.Record // loaded only where the amounts are needed
-	Adjustments          []*Adjustment     // loaded with Payments
-	CostShares           []*OrderCostShare // the confirmed ones, loaded with Payments
-	TrackingNumbers      []*TrackingNumber // the domestic ones (TN-01), loaded with Payments
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	// PickupCode is the code behind the order's pickup QR: random, set when the
+	// order is created and never changed (QR-03).
+	PickupCode      string
+	Items           []*OrderItem
+	Payments        []*payment.Record // loaded only where the amounts are needed
+	Adjustments     []*Adjustment     // loaded with Payments
+	CostShares      []*OrderCostShare // the confirmed ones, loaded with Payments
+	TrackingNumbers []*TrackingNumber // the domestic ones (TN-01), loaded with Payments
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Adjustment is an extra charge (positive) or discount (negative) a
@@ -450,6 +453,9 @@ type Repository interface {
 	// GetOrder loads an order with its items (by ordered_at) and its payment
 	// records (by created_at). domainerr.ErrNotFound if it does not exist.
 	GetOrder(ctx context.Context, orderID string) (*Order, error)
+	// GetOrderByPickupCode finds the order with this pickup code: its ID and its
+	// group buy, from one snapshot. domainerr.ErrNotFound if no order has it.
+	GetOrderByPickupCode(ctx context.Context, code string) (orderID string, gb *GroupBuy, err error)
 	// SaveOrder runs an order save (a member's SaveMyOrder, a manager's
 	// AdjustOrder for userID) in one transaction, in the lock order of
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to

@@ -62,7 +62,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, ContactPlatform: "line", ContactHandle: "@alice",
 		Note: ptr("n"), PickupType: ptr("store"), ShippingFee: 60, RecipientName: ptr("Alice"), RecipientPhone: ptr("0912345678"),
 		Address: ptr("Taipei"), StoreBrand: ptr("7-11"), StoreName: ptr("Main"), PickupExternalURL: ptr("https://example.com/f"),
-		PickupExternalDoneAt: &later, NoticeAgreedAt: &at, CreatedAt: at, UpdatedAt: later,
+		PickupExternalDoneAt: &later, NoticeAgreedAt: &at, PickupCode: "roundtrip-pickup-code-01", CreatedAt: at, UpdatedAt: later,
 	}
 	price := int64(69)
 	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: spec.ID, Quantity: 2, UnitPrice: &price, Status: "arrived_overseas", OrderedAt: at}

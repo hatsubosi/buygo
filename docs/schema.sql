@@ -223,6 +223,7 @@ CREATE TABLE orders (
     notice_agreed_at         timestamptz,
     created_at               timestamptz NOT NULL,   -- 沒有預設值：由程式用時鐘寫入（A-18 的 payment_timing_changed 要和它比）
     updated_at               timestamptz NOT NULL DEFAULT now(),
+    pickup_code              text NOT NULL UNIQUE CHECK (length(pickup_code) >= 22),   -- 取貨碼，建立時產生、不變（QR-03）
     UNIQUE (group_buy_id, user_id)
 );
 CREATE INDEX orders_user_idx ON orders (user_id);

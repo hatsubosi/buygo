@@ -46,6 +46,7 @@ type GroupBuyServiceInterface interface {
 	FailOrderItem(ctx context.Context, itemID string, quantity *int) (*OrderView, error)
 	ListGroupBuyOrders(ctx context.Context, in ListOrdersInput) (*OrderList, error)
 	GetOrder(ctx context.Context, orderID string) (*OrderView, error)
+	GetOrderByPickupCode(ctx context.Context, code string) (groupBuyID, orderID string, err error)
 	MarkOrderDelivered(ctx context.Context, orderID string, itemIDs []string) (*OrderView, error)
 	AdjustOrder(ctx context.Context, in AdjustOrderInput) (*OrderView, []string, error)
 	SetOrderPickup(ctx context.Context, in SetOrderPickupInput) (*OrderView, error)

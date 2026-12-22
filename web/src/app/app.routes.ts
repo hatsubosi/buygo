@@ -133,6 +133,15 @@ export const routes: Routes = [
         canActivate: [authGuard],
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
+      {
+        // Opened by scanning a member's 取貨 QR; the API decides who may see it.
+        path: 'pickup/:code',
+        title: '取貨',
+        loadComponent: () =>
+          import('./features/pickup/pickup-page.component').then((m) => m.PickupPageComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
       { path: 'admin', pathMatch: 'full', redirectTo: 'admin/users' },
       {
         path: 'admin/users',

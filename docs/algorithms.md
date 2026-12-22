@@ -907,6 +907,21 @@ GetRegistrationByCheckinCode(code)：
 - 報到碼會出現在網址裡。整站的回應加上 `Referrer-Policy: same-origin`（在反向代理設定，見 `deploy/site.conf`），存取日誌不必特別遮：碼本身不是憑證。
 - 已封存的活動呼叫 `SetAttendance` → FailedPrecondition，沒有 reason，訊息寫「活動已封存，不能再改出席紀錄」。
 - QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/checkin/{checkin_code}`。主辦人用手機內建的相機掃就會開到這一頁。報名與出席頁另有「掃報到碼」：在網頁裡開相機，讀到的字要是 `/checkin/<碼>` 的網址才拿那個碼呼叫 `GetRegistrationByCheckinCode`，回來的報名是這個活動的才顯示、登記照舊走 `SetAttendance`；掃碼本身不寫入任何東西，後端沒有為它加東西（`docs/frontend.md`「掃報到碼」，決定第 103 條）。
+### A-14c 取貨碼（QR-03、QR-04）
+
+```
+GetOrderByPickupCode(code)：
+   沒登入 → Unauthenticated（在任何查詢之前）
+   order = SELECT id, group_buy_id ... WHERE pickup_code = ?；找不到 → NotFound
+   呼叫者不是 order 那個團購的經營者 → 回和上面完全相同的 NotFound（QR-04）
+   回傳 group_buy_id 與 order_id（其他資料由出貨頁用 GetOrder 讀）
+```
+
+- 取貨碼和報到碼是同一種東西：查詢用的號碼牌，不是憑證，所以存明文、可以重複顯示、不設期限。下單（`SaveMyOrder`）與管理員代建（`AdjustOrder`）寫入新訂單列時產生，之後沒有任何路徑會改它。
+- `Order.pickup_code` 只在限下單者本人呼叫的 RPC 回給本人，和 `checkin_code` 一樣寫成一個轉換函式的參數。
+- 查詢是一筆唯讀交易（REPEATABLE READ），不鎖任何列。已封存的團購照樣查得到。
+- QR 的內容是網址 `{BUYGO_SITE_ORIGIN}/pickup/{pickup_code}`。經營者用手機內建的相機掃就會開到這一頁，查到後換到那張訂單的出貨頁（`replaceUrl`，返回不會繞回這一頁）。目前沒有網頁內的掃描器。
+
 ## A-15 首頁
 
 **首頁只含「所有人」看得到的**（GB-25、EV-07、HM-04）：主打與列表（含列表的總數）的查詢都帶 `visibility = 'everyone'`，與狀態的條件寫在一起，對任何呼叫者都一樣；`signed_in` 的不出現，主打會跳過它去選下一個。（`group_buys_status_deadline_idx` 與活動對應的索引沒有改；多出來的條件只是再過濾已經篩出的列。）

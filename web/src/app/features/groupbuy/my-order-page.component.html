@@ -179,6 +179,13 @@
                 </button>
               </div>
             }
+            @if (canShowPickupQr()) {
+              <div class="sheet-foot">
+                <button uiButton="secondary" type="button" class="wide" (click)="showPickupQr()">
+                  取貨 QR
+                </button>
+              </div>
+            }
           </ui-sheet>
         }
       </div>

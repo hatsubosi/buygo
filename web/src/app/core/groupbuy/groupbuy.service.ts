@@ -296,6 +296,12 @@ export class GroupBuyService {
     return required((await this.client.updateMyPickup({ orderId, pickup, externalDone })).order);
   }
 
+  /** The order a scanned pickup code belongs to, for those who run its group buy (QR-04). */
+  async orderByPickupCode(code: string): Promise<{ groupBuyId: string; orderId: string }> {
+    const { groupBuyId, orderId } = await this.client.getOrderByPickupCode({ code });
+    return { groupBuyId, orderId };
+  }
+
   /** Cancels the order (A-3c); the server says why when it may not. */
   async cancelOrder(orderId: string): Promise<void> {
     await this.client.cancelOrder({ orderId });

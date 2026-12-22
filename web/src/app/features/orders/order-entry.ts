@@ -12,7 +12,7 @@ import type { OrderCard } from './my-orders';
  * is on it, the amount, the group buy's or event's status at the right), and
  * the strip under the row says whose turn it is. What has to be done has its
  * own link in the strip, outside the row's link; anything else about the
- * same entry (報到 QR) is projected under it.
+ * same entry (取貨 QR, 報到 QR) is projected under it.
  */
 @Component({
   selector: 'app-order-entry',

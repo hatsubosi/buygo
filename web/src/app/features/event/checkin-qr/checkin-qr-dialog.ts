@@ -35,43 +35,55 @@ export class QrDrawer {
   }
 }
 
-export interface CheckinQrData {
-  /** {site}/checkin/{code}: what the QR holds. */
+/** What the dialog shows: a 報到 QR or a 取貨 QR, in the words the data carries. */
+export interface QrDialogData {
+  kind: 'checkin' | 'pickup';
+  dialogTitle: string;
+  /** The canvas's aria-label. */
+  canvasLabel: string;
+  hint: string;
+  /** What the saved picture's file name starts with. */
+  filePrefix: string;
+  /** What the QR holds. */
   url: string;
-  eventTitle: string;
-  /** The registrant's display name. */
+  /** The event's or group buy's title; the saved picture holds only it and the QR. */
+  subject: string;
+  /** The display name of the member who shows it. */
   name: string;
-  /** 入場 ×1、午餐便當 ×1 */
+  /** 入場 ×1、午餐便當 ×1; empty shows no line. */
   items: string;
 }
 
 /**
- * 報到 QR: drawn in the browser by the qrcode package,
+ * 報到 QR and 取貨 QR: drawn in the browser by the qrcode package,
  * black on white with error correction M and a 4-module quiet zone, also in
  * dark mode. The code's text is not shown: nobody types it.
  */
 @Component({
-  selector: 'app-checkin-qr-dialog',
+  selector: 'app-qr-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiButton, UiDialogFrame],
   template: `
-    <ui-dialog-frame title="報到 QR" [error]="saveError()">
-      <div class="qr" data-testid="checkin-qr" [attr.data-checkin-url]="data.url">
-        <canvas #canvas role="img" aria-label="報到 QR，現場給主辦人掃描"></canvas>
+    <ui-dialog-frame [title]="data.dialogTitle" [error]="saveError()">
+      <div
+        class="qr"
+        [attr.data-testid]="data.kind + '-qr'"
+        [attr.data-checkin-url]="data.kind === 'checkin' ? data.url : null"
+        [attr.data-pickup-url]="data.kind === 'pickup' ? data.url : null"
+      >
+        <canvas #canvas role="img" [attr.aria-label]="data.canvasLabel"></canvas>
       </div>
       @if (failed()) {
         <p class="muted" role="alert">QR 畫不出來，請關掉再開一次。</p>
       }
       <p class="who">
         <strong>{{ data.name }}</strong>
-        <span>{{ data.eventTitle }}</span>
+        <span>{{ data.subject }}</span>
         @if (data.items) {
           <span class="muted small">{{ data.items }}</span>
         }
       </p>
-      <p class="muted small">
-        現場請出示給主辦人掃描。可以先存成圖片，自己沒有網路時出示圖片也可以。
-      </p>
+      <p class="muted small">{{ data.hint }}</p>
       <ng-container uiDialogFooter>
         @if (!failed()) {
           <button uiButton="secondary" type="button" [disabled]="!drawn()" (click)="save()">
@@ -113,8 +125,8 @@ export interface CheckinQrData {
     }
   `,
 })
-export class CheckinQrDialogComponent {
-  protected readonly data = inject<CheckinQrData>(DIALOG_DATA);
+export class QrDialogComponent {
+  protected readonly data = inject<QrDialogData>(DIALOG_DATA);
   private readonly drawer = inject(QrDrawer);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   protected readonly failed = signal(false);
@@ -137,7 +149,7 @@ export class CheckinQrDialogComponent {
   protected async save(): Promise<void> {
     this.saveError.set('');
     try {
-      await saveQrImage(this.canvas().nativeElement, this.data.eventTitle);
+      await saveQrImage(this.canvas().nativeElement, this.data.subject, this.data.filePrefix);
     } catch {
       this.saveError.set('圖片存不了，請再試一次。');
     }
@@ -149,10 +161,15 @@ export function checkinQrData(
   origin: string,
   r: Pick<Registration, 'checkinCode' | 'eventTitle' | 'items' | 'user'>,
   eventTitle = r.eventTitle,
-): CheckinQrData {
+): QrDialogData {
   return {
+    kind: 'checkin',
+    dialogTitle: '報到 QR',
+    canvasLabel: '報到 QR，現場給主辦人掃描',
+    hint: '現場請出示給主辦人掃描。可以先存成圖片，自己沒有網路時出示圖片也可以。',
+    filePrefix: '報到QR',
     url: checkinUrl(origin, r.checkinCode),
-    eventTitle,
+    subject: eventTitle,
     name: r.user?.displayName ?? '',
     items: r.items.map((i) => `${i.itemName} ×${i.quantity}`).join('、'),
   };

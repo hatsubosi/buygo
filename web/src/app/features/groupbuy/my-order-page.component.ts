@@ -6,12 +6,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 
 import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import { PaymentTiming, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
@@ -56,6 +58,8 @@ import { externalLink } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
 import { PageArrival } from '../../core/layout/page-arrival';
+import { QrDialogComponent } from '../event/checkin-qr/checkin-qr-dialog';
+import { pickupQrData } from '../pickup/pickup-view';
 
 /**
  * /g/:id/order: the member's order in one
@@ -102,6 +106,8 @@ export class MyOrderPageComponent {
   private readonly toast = inject(UiToastService);
   private readonly arrival = inject(PageArrival);
   private readonly cart = inject(GroupBuyCart);
+  private readonly auth = inject(AuthService);
+  private readonly origin = inject(DOCUMENT).location.origin;
   protected readonly shop = inject(GroupBuyShop);
 
   protected readonly id = signal('');
@@ -187,6 +193,10 @@ export class MyOrderPageComponent {
     if (!order.pickup) return choosesLater(gb) || order.needsPickupChoice ? '選取貨方式' : '';
     return pickupChangeable(order) ? '修改' : '';
   });
+  /** 取貨 QR: the order carries its code, and the group buy is not archived. */
+  protected readonly canShowPickupQr = computed(
+    () => !!this.order()?.pickupCode && !this.archived(),
+  );
   protected readonly storeLink = computed(() => {
     const order = this.order();
     return order ? externalLink(storeToFill(order)) : undefined;
@@ -246,6 +256,14 @@ export class MyOrderPageComponent {
     } finally {
       this.busy.set('');
     }
+  }
+
+  protected showPickupQr(): void {
+    const order = this.order();
+    if (!order?.pickupCode || this.dialogs.isOpen) return;
+    const data = pickupQrData(this.origin, order, this.gb()?.settings?.title);
+    if (!data.name) data.name = this.auth.user()?.displayName ?? '';
+    this.dialogs.open(QrDialogComponent, { data });
   }
 
   protected deletePayment(paymentId: string): void {

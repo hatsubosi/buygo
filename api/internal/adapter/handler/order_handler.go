@@ -39,7 +39,7 @@ func (h *GroupBuyHandler) SaveMyOrder(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.SaveMyOrderResponse{Order: toProtoOrder(h.images, v), Cancelled: cancelled}), nil
+	return connect.NewResponse(&v1.SaveMyOrderResponse{Order: toProtoOrder(h.images, v, forOrderOwner), Cancelled: cancelled}), nil
 }
 
 func (h *GroupBuyHandler) GetMyGroupBuyOrder(ctx context.Context, req *connect.Request[v1.GetMyGroupBuyOrderRequest]) (*connect.Response[v1.GetMyGroupBuyOrderResponse], error) {
@@ -50,7 +50,7 @@ func (h *GroupBuyHandler) GetMyGroupBuyOrder(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetMyGroupBuyOrderResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.GetMyGroupBuyOrderResponse{Order: toProtoOrder(h.images, v, forOrderOwner)}), nil
 }
 
 func (h *GroupBuyHandler) GetMyOrders(ctx context.Context, req *connect.Request[v1.GetMyOrdersRequest]) (*connect.Response[v1.GetMyOrdersResponse], error) {
@@ -64,7 +64,7 @@ func (h *GroupBuyHandler) GetMyOrders(ctx context.Context, req *connect.Request[
 	}
 	out := make([]*v1.Order, 0, len(views))
 	for _, v := range views {
-		out = append(out, toProtoOrder(h.images, v))
+		out = append(out, toProtoOrder(h.images, v, forOrderOwner))
 	}
 	return connect.NewResponse(&v1.GetMyOrdersResponse{Orders: out, PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}), nil
 }
@@ -85,11 +85,20 @@ func (h *GroupBuyHandler) UpdateMyPickup(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateMyPickupResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.UpdateMyPickupResponse{Order: toProtoOrder(h.images, v, forOrderOwner)}), nil
 }
 
+// orderAudience says whose eyes an order is for (QR-03): its owner, by the
+// RPCs only they can call, gets the pickup code.
+type orderAudience int
+
+const (
+	forOrderOwner orderAudience = iota
+	forOrderManager
+)
+
 // toProtoOrder maps an order view; nil stays nil.
-func toProtoOrder(img image.PublicBase, v *service.OrderView) *v1.Order {
+func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) *v1.Order {
 	if v == nil {
 		return nil
 	}
@@ -115,6 +124,9 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView) *v1.Order {
 		GroupBuyStatus:       toProtoLifecycleStatus(v.GroupBuyStatus),
 
 		GroupBuyCoverImageUrl: img.URL(v.GroupBuy.CoverImageKey, ""),
+	}
+	if to == forOrderOwner {
+		out.PickupCode = o.PickupCode
 	}
 	if d := v.GroupBuy.Deadline; d != nil {
 		out.GroupBuyDeadline = timestamppb.New(*d)
@@ -236,7 +248,7 @@ func (h *GroupBuyHandler) AddMyPayment(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AddMyPaymentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.AddMyPaymentResponse{Order: toProtoOrder(h.images, v, forOrderOwner)}), nil
 }
 
 func (h *GroupBuyHandler) UpdateMyPayment(ctx context.Context, req *connect.Request[v1.UpdateMyPaymentRequest]) (*connect.Response[v1.UpdateMyPaymentResponse], error) {
@@ -247,7 +259,7 @@ func (h *GroupBuyHandler) UpdateMyPayment(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateMyPaymentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.UpdateMyPaymentResponse{Order: toProtoOrder(h.images, v, forOrderOwner)}), nil
 }
 
 func (h *GroupBuyHandler) DeleteMyPayment(ctx context.Context, req *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
@@ -258,7 +270,7 @@ func (h *GroupBuyHandler) DeleteMyPayment(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.DeleteMyPaymentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.DeleteMyPaymentResponse{Order: toProtoOrder(h.images, v, forOrderOwner)}), nil
 }
 
 // fromProtoPaymentInput maps a PaymentInput; a missing message or paid_at

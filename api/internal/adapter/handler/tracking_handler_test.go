@@ -136,7 +136,7 @@ func TestRule_OR22_OrderCarriesTrackingNumbers(t *testing.T) {
 	order := &groupbuy.Order{ID: "o1", GroupBuyID: "g1", CreatedAt: handlerT0, TrackingNumbers: []*groupbuy.TrackingNumber{
 		{ID: "t1", Number: "A-1", Note: "黑貓", CreatedAt: handlerT0}, {ID: "t2", Number: "A-2", CreatedAt: handlerT0},
 	}}
-	got := toProtoOrder("", &service.OrderView{Order: order, GroupBuy: &groupbuy.GroupBuy{ID: "g1"}})
+	got := toProtoOrder("", &service.OrderView{Order: order, GroupBuy: &groupbuy.GroupBuy{ID: "g1"}}, forOrderOwner)
 	require.Len(t, got.TrackingNumbers, 2)
 	assert.Equal(t, "t1", got.TrackingNumbers[0].Id)
 	assert.Equal(t, "A-1", got.TrackingNumbers[0].Number)
@@ -145,5 +145,5 @@ func TestRule_OR22_OrderCarriesTrackingNumbers(t *testing.T) {
 	assert.Equal(t, "A-2", got.TrackingNumbers[1].Number)
 
 	order.TrackingNumbers = nil
-	assert.Empty(t, toProtoOrder("", &service.OrderView{Order: order, GroupBuy: &groupbuy.GroupBuy{ID: "g1"}}).TrackingNumbers)
+	assert.Empty(t, toProtoOrder("", &service.OrderView{Order: order, GroupBuy: &groupbuy.GroupBuy{ID: "g1"}}, forOrderOwner).TrackingNumbers)
 }

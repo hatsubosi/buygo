@@ -161,7 +161,7 @@ func (h *GroupBuyHandler) FailOrderItem(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.FailOrderItemResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.FailOrderItemResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
@@ -182,7 +182,7 @@ func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.R
 	}
 	orders := make([]*v1.Order, 0, len(got.Orders))
 	for _, v := range got.Orders {
-		orders = append(orders, toProtoOrder(h.images, v))
+		orders = append(orders, toProtoOrder(h.images, v, forOrderManager))
 	}
 	counts := make(map[int32]int32, len(got.FilterCounts))
 	for f, n := range got.FilterCounts {
@@ -213,7 +213,7 @@ func (h *GroupBuyHandler) GetOrder(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetOrderResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.GetOrderResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) MarkOrderDelivered(ctx context.Context, req *connect.Request[v1.MarkOrderDeliveredRequest]) (*connect.Response[v1.MarkOrderDeliveredResponse], error) {
@@ -232,5 +232,5 @@ func (h *GroupBuyHandler) MarkOrderDelivered(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.MarkOrderDeliveredResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.MarkOrderDeliveredResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }

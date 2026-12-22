@@ -286,6 +286,39 @@ describe('OrdersComponent', () => {
     expect(qrOf(root(f))).toBeUndefined();
   });
 
+  it('gives a group buy order with a pickup code its 取貨 QR, unless archived', async () => {
+    const open = create(OrderSchema, {
+      id: 'o1',
+      groupBuyId: 'g1',
+      groupBuyTitle: '大阪藥妝',
+      groupBuyStatus: LifecycleStatus.CLOSED,
+      pickupCode: 'code-9',
+      user: { displayName: '小明' },
+    });
+    const archived = create(OrderSchema, {
+      id: 'o2',
+      groupBuyId: 'g2',
+      groupBuyTitle: '韓國文具',
+      groupBuyStatus: LifecycleStatus.ARCHIVED,
+      pickupCode: 'code-8',
+    });
+    const without = create(OrderSchema, {
+      id: 'o3',
+      groupBuyId: 'g3',
+      groupBuyTitle: '沒有碼',
+      groupBuyStatus: LifecycleStatus.OPEN,
+    });
+    const f = await setup({ orders: [open, archived, without] });
+    const buttons = [...root(f).querySelectorAll('[data-testid="order-cards"] button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['取貨 QR：大阪藥妝']);
+    expect(buttons[0].closest('a')).toBeNull();
+    (buttons[0] as HTMLButtonElement).click();
+    await f.whenStable();
+    f.detectChanges();
+    const shown = document.querySelector('.cdk-overlay-container [data-testid="pickup-qr"]');
+    expect(shown?.getAttribute('data-pickup-url')).toBe(`${location.origin}/pickup/code-9`);
+  });
+
   it('shows the registrations even without any order', async () => {
     const f = await setup({ orders: [], registrations: [reg] });
     expect(root(f).querySelector('ui-empty')).toBeNull();

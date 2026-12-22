@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -115,6 +117,32 @@ func (s *GroupBuyService) GetOrder(ctx context.Context, orderID string) (*OrderV
 	}
 	return s.orderView(gb, o)
 }
+
+// GetOrderByPickupCode finds the order a scanned pickup code belongs to
+// (A-14c, QR-04), for the people who run its group buy. An unknown code and a
+// caller who does not run that group buy get the same error value, so a code
+// tells a guesser nothing. An archived group buy still answers.
+func (s *GroupBuyService) GetOrderByPickupCode(ctx context.Context, code string) (groupBuyID, orderID string, err error) {
+	c := callerOf(ctx)
+	if !c.ok {
+		return "", "", ErrUnauthorized
+	}
+	orderID, gb, err := s.repo.GetOrderByPickupCode(ctx, code)
+	if errors.Is(err, ErrNotFound) {
+		return "", "", errPickupNotFound
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if !c.canManage(gb) {
+		return "", "", errPickupNotFound
+	}
+	return gb.ID, orderID, nil
+}
+
+// errPickupNotFound is the one answer to an unknown code and to a caller who
+// does not run the group buy (QR-04).
+var errPickupNotFound = fmt.Errorf("%w: 找不到這筆訂單", ErrNotFound)
 
 // MarkOrderDelivered hands goods to one member: the listed items of the
 // order, or all its items that arrived domestically (A-8b, IT-11, IT-16).

@@ -8,17 +8,17 @@ import {
   RegistrationSchema,
 } from '../../../core/api/gen/buygo/v1/event_pb';
 import { UiDialogRef } from '../../../shared/ui/dialog/dialog.service';
-import {
-  CheckinQrDialogComponent,
-  checkinQrData,
-  QrDrawer,
-  type CheckinQrData,
-} from './checkin-qr-dialog';
+import { checkinQrData, QrDialogComponent, QrDrawer, type QrDialogData } from './checkin-qr-dialog';
 import { REVOKE_AFTER_MS } from './qr-image';
 
-const DATA: CheckinQrData = {
+const DATA: QrDialogData = {
+  kind: 'checkin',
+  dialogTitle: '報到 QR',
+  canvasLabel: '報到 QR，現場給主辦人掃描',
+  hint: '現場請出示給主辦人掃描。可以先存成圖片，自己沒有網路時出示圖片也可以。',
+  filePrefix: '報到QR',
   url: 'https://buygo.example/checkin/code-123',
-  eventTitle: '12/20 桌遊聚會',
+  subject: '12/20 桌遊聚會',
   name: '小明',
   items: '入場 ×1、午餐便當 ×1',
 };
@@ -31,7 +31,7 @@ async function setup(draw = vi.fn().mockResolvedValue(undefined)) {
       { provide: QrDrawer, useValue: { draw } },
     ],
   });
-  const fixture = TestBed.createComponent(CheckinQrDialogComponent);
+  const fixture = TestBed.createComponent(QrDialogComponent);
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
@@ -72,7 +72,7 @@ function saveButton(el: HTMLElement): HTMLButtonElement | undefined {
   );
 }
 
-describe('CheckinQrDialogComponent', () => {
+describe('QrDialogComponent', () => {
   it('draws the link as a QR and carries it on the wrapper for tests', async () => {
     const { el, draw } = await setup();
     const qr = el.querySelector('[data-testid="checkin-qr"]');
@@ -110,13 +110,13 @@ describe('CheckinQrDialogComponent', () => {
         { provide: QrDrawer, useValue: { draw: () => new Promise<void>(() => undefined) } },
       ],
     });
-    const fixture = TestBed.createComponent(CheckinQrDialogComponent);
+    const fixture = TestBed.createComponent(QrDialogComponent);
     fixture.detectChanges();
     expect(saveButton(fixture.nativeElement as HTMLElement)?.disabled).toBe(true);
   });
 });
 
-describe('CheckinQrDialogComponent 存成圖片', () => {
+describe('QrDialogComponent 存成圖片', () => {
   const { createObjectURL, revokeObjectURL } = URL;
 
   afterEach(() => {
@@ -181,6 +181,55 @@ describe('CheckinQrDialogComponent 存成圖片', () => {
   });
 });
 
+describe('QrDialogComponent for a pickup QR', () => {
+  const { createObjectURL, revokeObjectURL } = URL;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  });
+
+  it('takes its title, label, hint and file name from the data', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: DIALOG_DATA,
+          useValue: {
+            ...DATA,
+            kind: 'pickup',
+            dialogTitle: '取貨 QR',
+            canvasLabel: '取貨的圖',
+            hint: '取貨的說明',
+            filePrefix: '取貨QR',
+            url: 'https://buygo.example/pickup/code-123',
+            subject: '大阪藥妝',
+          },
+        },
+        { provide: UiDialogRef, useValue: new UiDialogRef(false) },
+        { provide: QrDrawer, useValue: { draw: vi.fn().mockResolvedValue(undefined) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(QrDialogComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('取貨 QR');
+    expect(el.textContent).toContain('取貨的說明');
+    expect(el.textContent).not.toContain('現場請出示');
+    expect(el.querySelector('canvas')?.getAttribute('aria-label')).toBe('取貨的圖');
+    const qr = el.querySelector('[data-testid="pickup-qr"]');
+    expect(qr?.getAttribute('data-pickup-url')).toBe('https://buygo.example/pickup/code-123');
+    expect(el.querySelector('[data-testid="checkin-qr"]')).toBeNull();
+    const browser = fakeBrowser();
+    saveButton(el)?.click();
+    await vi.waitFor(() => expect(browser.downloads).toHaveLength(1));
+    expect(browser.downloads[0].name).toBe('取貨QR-大阪藥妝.png');
+    expect(browser.context.fillText.mock.calls.map((c) => c[0])).toEqual(['大阪藥妝']);
+  });
+});
+
 describe('checkinQrData', () => {
   it('builds the link from the code and lists the seats', () => {
     const r = create(RegistrationSchema, {
@@ -193,8 +242,13 @@ describe('checkinQrData', () => {
       ],
     });
     expect(checkinQrData('https://buygo.example', r, '12/20 桌遊聚會')).toEqual({
+      kind: 'checkin',
+      dialogTitle: '報到 QR',
+      canvasLabel: '報到 QR，現場給主辦人掃描',
+      hint: '現場請出示給主辦人掃描。可以先存成圖片，自己沒有網路時出示圖片也可以。',
+      filePrefix: '報到QR',
       url: 'https://buygo.example/checkin/abc',
-      eventTitle: '12/20 桌遊聚會',
+      subject: '12/20 桌遊聚會',
       name: '小明',
       items: '入場 ×2、午餐便當 ×1',
     });

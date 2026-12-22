@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
@@ -73,8 +74,13 @@ func (s *GroupBuyService) AdjustOrder(ctx context.Context, in AdjustOrderInput) 
 			if in.Contact == nil {
 				return nil, nil // only an existing order can be adjusted without a contact
 			}
+			code, _, err := auth.NewSecret()
+			if err != nil {
+				return nil, err
+			}
 			return &groupbuy.Order{
-				ID: uuid.NewString(), GroupBuyID: gb.ID, UserID: in.UserID,
+				PickupCode: code,
+				ID:         uuid.NewString(), GroupBuyID: gb.ID, UserID: in.UserID,
 				ContactPlatform: contact.Platform, ContactHandle: contact.Handle, Note: contact.Note,
 				CreatedAt: now, UpdatedAt: now,
 			}, nil

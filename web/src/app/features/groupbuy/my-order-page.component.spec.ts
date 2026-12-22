@@ -25,6 +25,7 @@ import {
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { QrDrawer } from '../event/checkin-qr/checkin-qr-dialog';
 import { MyOrderPageComponent } from './my-order-page.component';
 import { PayPageComponent } from './pay-page.component';
 
@@ -448,6 +449,34 @@ describe('MyOrderPageComponent', () => {
     await t.settle();
     expect(t.groupBuys.deleteMyPayment).toHaveBeenCalledWith('p1');
     expect(t.el.querySelectorAll('[data-testid="payment"]')).toHaveLength(0);
+  });
+});
+
+describe('the pickup QR', () => {
+  it('opens the dialog with the link of this order', async () => {
+    const draw = vi.fn().mockResolvedValue(undefined);
+    TestBed.overrideProvider(QrDrawer, { useValue: { draw } });
+    const t = await setup(MyOrderPageComponent, { order: order({ pickupCode: 'code-9' }) });
+    must(t.button('取貨 QR')).click();
+    await t.settle();
+    const shown = document.querySelector('.cdk-overlay-container [data-testid="pickup-qr"]');
+    expect(shown?.getAttribute('data-pickup-url')).toBe(`${location.origin}/pickup/code-9`);
+    expect(document.querySelector('.cdk-overlay-container')?.textContent).toContain(
+      '9 月首爾美妝代購',
+    );
+  });
+
+  it('has no button without a code', async () => {
+    const t = await setup(MyOrderPageComponent);
+    expect(t.button('取貨 QR')).toBeUndefined();
+  });
+
+  it('has no button once the group buy is archived', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ pickupCode: 'code-9' }),
+      status: LifecycleStatus.ARCHIVED,
+    });
+    expect(t.button('取貨 QR')).toBeUndefined();
   });
 });
 

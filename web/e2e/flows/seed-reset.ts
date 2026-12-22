@@ -73,3 +73,19 @@ export async function myCheckinCode(
     throw new Error('The member has no registration with a check-in code; did the seed run?');
   return code;
 }
+
+/** The pickup code of the signed-in member's order in the group buy: only its owner is given it. */
+export async function myPickupCode(
+  request: APIRequestContext,
+  origin: string,
+  groupBuyId: string,
+): Promise<string> {
+  const res = await request.post('/api/buygo.v1.GroupBuyService/GetMyGroupBuyOrder', {
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    data: { groupBuyId },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  const code = ((await res.json()).order as { pickupCode?: string } | undefined)?.pickupCode;
+  if (!code) throw new Error('The member has no order with a pickup code; did the seed run?');
+  return code;
+}

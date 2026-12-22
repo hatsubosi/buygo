@@ -347,16 +347,16 @@ func TestToProtoOrder_GroupBuyStatusAndDeadline(t *testing.T) {
 		}
 	}
 
-	got := toProtoOrder("", view(groupbuy.GroupBuyStatusEnded, &deadline))
+	got := toProtoOrder("", view(groupbuy.GroupBuyStatusEnded, &deadline), forOrderOwner)
 	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_CLOSED, got.GroupBuyStatus)
 	require.NotNil(t, got.GroupBuyDeadline)
 	assert.True(t, deadline.Equal(got.GroupBuyDeadline.AsTime()))
 
-	got = toProtoOrder("", view(groupbuy.GroupBuyStatusArchived, nil))
+	got = toProtoOrder("", view(groupbuy.GroupBuyStatusArchived, nil), forOrderOwner)
 	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_ARCHIVED, got.GroupBuyStatus)
 	assert.Nil(t, got.GroupBuyDeadline, "no deadline stays unset")
 
-	got = toProtoOrder("", view(groupbuy.GroupBuyStatusActive, nil))
+	got = toProtoOrder("", view(groupbuy.GroupBuyStatusActive, nil), forOrderOwner)
 	assert.Equal(t, v1.LifecycleStatus_LIFECYCLE_STATUS_OPEN, got.GroupBuyStatus)
 }
 
@@ -370,9 +370,9 @@ func TestRule_OR22_OrderCarriesGroupBuyCover(t *testing.T) {
 		}
 	}
 	const base = image.PublicBase("https://img.example.com")
-	got := toProtoOrder(base, view("covers/g1.webp"))
+	got := toProtoOrder(base, view("covers/g1.webp"), forOrderOwner)
 	assert.Equal(t, base.URL("covers/g1.webp", ""), got.GroupBuyCoverImageUrl)
 	assert.Equal(t, "https://img.example.com/covers/g1.webp", got.GroupBuyCoverImageUrl)
 
-	assert.Empty(t, toProtoOrder(base, view("")).GroupBuyCoverImageUrl, "no cover stays empty")
+	assert.Empty(t, toProtoOrder(base, view(""), forOrderOwner).GroupBuyCoverImageUrl, "no cover stays empty")
 }

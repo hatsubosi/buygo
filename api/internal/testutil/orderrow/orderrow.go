@@ -50,9 +50,9 @@ func InsertAt(t testing.TB, db *gorm.DB, orderID, groupBuyID, userID string, cre
 	t.Helper()
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(
-			`INSERT INTO orders (id, group_buy_id, user_id, contact_platform, contact_handle, created_at, updated_at)
-			 VALUES (?, ?, ?, 'line', 'test-handle', ?, ?)`,
-			orderID, groupBuyID, userID, createdAt, createdAt,
+			`INSERT INTO orders (id, group_buy_id, user_id, contact_platform, contact_handle, pickup_code, created_at, updated_at)
+			 VALUES (?, ?, ?, 'line', 'test-handle', ?, ?, ?)`,
+			orderID, groupBuyID, userID, "pickup-"+orderID, createdAt, createdAt,
 		).Error; err != nil {
 			return err
 		}

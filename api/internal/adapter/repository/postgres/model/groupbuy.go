@@ -117,6 +117,7 @@ type Order struct {
 	PickupExternalURL    *string
 	PickupExternalDoneAt *time.Time
 	NoticeAgreedAt       *time.Time
+	PickupCode           string
 	Items                []*OrderItem `gorm:"foreignKey:OrderID"`
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
@@ -559,6 +560,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 		PickupExternalURL:    fromNullable(o.PickupExternalURL),
 		PickupExternalDoneAt: o.PickupExternalDoneAt,
 		NoticeAgreedAt:       o.NoticeAgreedAt,
+		PickupCode:           o.PickupCode,
 		Items:                items,
 		CreatedAt:            o.CreatedAt,
 		UpdatedAt:            o.UpdatedAt,
@@ -600,6 +602,7 @@ func FromDomainOrder(o *groupbuy.Order) *Order {
 		PickupExternalURL:    nullable(o.PickupExternalURL),
 		PickupExternalDoneAt: o.PickupExternalDoneAt,
 		NoticeAgreedAt:       o.NoticeAgreedAt,
+		PickupCode:           o.PickupCode,
 		Items:                items,
 		CreatedAt:            o.CreatedAt,
 		UpdatedAt:            o.UpdatedAt,

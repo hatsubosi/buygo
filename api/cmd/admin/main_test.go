@@ -109,7 +109,7 @@ func snapshot(t *testing.T, db *gorm.DB, u *user.User) string {
 	var out string
 	require.NoError(t, db.Raw(`SELECT
 		(SELECT to_jsonb(r) - 'id' - 'created_at' - 'deleted_at' FROM users r WHERE id = @id)::text
-		|| (SELECT COALESCE(jsonb_agg(to_jsonb(r) - 'id' - 'group_buy_id' - 'user_id' - 'created_at' - 'updated_at'), '[]') FROM orders r WHERE user_id = @id)::text
+		|| (SELECT COALESCE(jsonb_agg(to_jsonb(r) - 'id' - 'group_buy_id' - 'user_id' - 'pickup_code' - 'created_at' - 'updated_at'), '[]') FROM orders r WHERE user_id = @id)::text
 		|| (SELECT COALESCE(jsonb_agg(to_jsonb(r) - 'id' - 'creator_id' - 'created_at' - 'updated_at' - 'title' - 'archived_at'), '[]') FROM group_buys r WHERE creator_id = @id)::text
 		|| (SELECT count(*) FROM group_buy_managers WHERE user_id = @id)::text
 		|| (SELECT count(*) FROM favorite_managers WHERE owner_id = @id OR user_id = @id)::text`,

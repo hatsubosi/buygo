@@ -272,6 +272,8 @@
 | AT-03 | 成員看得到自己報名的已到名額數，不能改；報名名單可以只列「還沒到齊」的報名，並回傳每個項目的已到與已報合計                                                                                                                                                                                                                 | `TestRule_AT03_AttendanceVisibleAndFilterable` |
 | QR-01 | 每筆報名建立時產生一個隨機的報到碼（用 `NewSecret()` 的明文），唯一、之後不變；只有「限報名者本人呼叫」的 RPC（`SaveMyRegistration`、`GetMyEventRegistration`、`GetMyRegistrations` 與三個 `…MyRegistrationPayment`）把它回給本人；管理端的 RPC 一律回空字串，即使呼叫者就是報名者本人（例如經營者在名單裡看到自己的報名） | `TestRule_QR01_CheckinCodeOnlyToOwner`         |
 | QR-02 | 用報到碼查報名：只有那個活動的經營者查得到；查無此碼與不是經營者回一模一樣的 `NotFound`                                                                                                                                                                                                                                    | `TestRule_QR02_LookupByCodeManagersOnly`       |
+| QR-03 | 每張訂單建立時產生一個隨機的取貨碼（用 `NewSecret()` 的明文），唯一、之後不變；只有「限下單者本人呼叫」的 RPC（`SaveMyOrder`、`GetMyGroupBuyOrder`、`GetMyOrders`、`UpdateMyPickup` 與三個 `…MyPayment`）把它回給本人；管理端的 RPC 一律回空字串，即使呼叫者就是訂單的本人                                                 | `TestRule_QR03_PickupCodeOnlyToOwner`          |
+| QR-04 | 用取貨碼查訂單：只有那個團購的經營者（創建者、管理員，系統管理員比照）查得到；查無此碼與不是經營者回一模一樣的 `NotFound`；沒登入回 `Unauthenticated`。已封存的團購照樣查得到（讀取本來就允許；出貨頁自己說明不能再出貨）                                                                                                  | `TestRule_QR04_LookupByCodeManagersOnly`       |
 
 ## 首頁、公告與系統管理
 

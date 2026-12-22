@@ -512,3 +512,17 @@ describe('GroupBuyService template wrappers (the sysadmin page)', () => {
     await expect(service.createSpecTemplate({ name: 'a', specNames: ['b'] })).rejects.toThrow();
   });
 });
+
+describe('GroupBuyService pickup code', () => {
+  it('looks the order up by its code', async () => {
+    const asked = vi.fn((req: { code: string }) => ({ groupBuyId: 'g1', orderId: req.code }));
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, { getOrderByPickupCode: asked as never });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+    const found = await TestBed.inject(GroupBuyService).orderByPickupCode('code-9');
+    expect(found).toMatchObject({ groupBuyId: 'g1', orderId: 'code-9' });
+  });
+});

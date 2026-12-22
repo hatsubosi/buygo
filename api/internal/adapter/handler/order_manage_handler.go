@@ -34,7 +34,7 @@ func (h *GroupBuyHandler) AdjustOrder(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AdjustOrderResponse{Order: toProtoOrder(h.images, v), OverLimitSpecIds: over}), nil
+	return connect.NewResponse(&v1.AdjustOrderResponse{Order: toProtoOrder(h.images, v, forOrderManager), OverLimitSpecIds: over}), nil
 }
 
 func (h *GroupBuyHandler) SetOrderPickup(ctx context.Context, req *connect.Request[v1.SetOrderPickupRequest]) (*connect.Response[v1.SetOrderPickupResponse], error) {
@@ -48,7 +48,7 @@ func (h *GroupBuyHandler) SetOrderPickup(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.SetOrderPickupResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.SetOrderPickupResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) AddOrderAdjustment(ctx context.Context, req *connect.Request[v1.AddOrderAdjustmentRequest]) (*connect.Response[v1.AddOrderAdjustmentResponse], error) {
@@ -60,7 +60,7 @@ func (h *GroupBuyHandler) AddOrderAdjustment(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AddOrderAdjustmentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.AddOrderAdjustmentResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) UpdateOrderAdjustment(ctx context.Context, req *connect.Request[v1.UpdateOrderAdjustmentRequest]) (*connect.Response[v1.UpdateOrderAdjustmentResponse], error) {
@@ -72,7 +72,7 @@ func (h *GroupBuyHandler) UpdateOrderAdjustment(ctx context.Context, req *connec
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateOrderAdjustmentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.UpdateOrderAdjustmentResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) DeleteOrderAdjustment(ctx context.Context, req *connect.Request[v1.DeleteOrderAdjustmentRequest]) (*connect.Response[v1.DeleteOrderAdjustmentResponse], error) {
@@ -83,7 +83,7 @@ func (h *GroupBuyHandler) DeleteOrderAdjustment(ctx context.Context, req *connec
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.DeleteOrderAdjustmentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.DeleteOrderAdjustmentResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) AddOrderPayment(ctx context.Context, req *connect.Request[v1.AddOrderPaymentRequest]) (*connect.Response[v1.AddOrderPaymentResponse], error) {
@@ -94,7 +94,7 @@ func (h *GroupBuyHandler) AddOrderPayment(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.AddOrderPaymentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.AddOrderPaymentResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) ConfirmPayment(ctx context.Context, req *connect.Request[v1.ConfirmPaymentRequest]) (*connect.Response[v1.ConfirmPaymentResponse], error) {
@@ -105,7 +105,7 @@ func (h *GroupBuyHandler) ConfirmPayment(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.ConfirmPaymentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.ConfirmPaymentResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
 }
 
 func (h *GroupBuyHandler) RejectPayment(ctx context.Context, req *connect.Request[v1.RejectPaymentRequest]) (*connect.Response[v1.RejectPaymentResponse], error) {
@@ -116,7 +116,16 @@ func (h *GroupBuyHandler) RejectPayment(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.RejectPaymentResponse{Order: toProtoOrder(h.images, v)}), nil
+	return connect.NewResponse(&v1.RejectPaymentResponse{Order: toProtoOrder(h.images, v, forOrderManager)}), nil
+}
+
+func (h *GroupBuyHandler) GetOrderByPickupCode(ctx context.Context, req *connect.Request[v1.GetOrderByPickupCodeRequest]) (*connect.Response[v1.GetOrderByPickupCodeResponse], error) {
+	// The code is a secret string, not an ID: any text is looked up as it is.
+	gbID, orderID, err := h.svc.GetOrderByPickupCode(ctx, req.Msg.Code)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.GetOrderByPickupCodeResponse{GroupBuyId: gbID, OrderId: orderID}), nil
 }
 
 // fromProtoPickup maps a pickup choice; nil stays nil.

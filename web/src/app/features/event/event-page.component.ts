@@ -70,7 +70,7 @@ import {
   startContact,
   summaryLines,
 } from './event-page';
-import { CheckinQrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
+import { QrDialogComponent, checkinQrData } from './checkin-qr/checkin-qr-dialog';
 import { ItemsPickerComponent } from './items-picker';
 import { EventPageStore } from './event.store';
 import { preloadWhenIdle } from '../../core/layout/idle-preload';
@@ -461,7 +461,7 @@ export class EventPageComponent {
     if (!r?.checkinCode || this.dialogs.isOpen) return;
     const data = checkinQrData(this.origin, r, this.ev()?.settings?.title || r.eventTitle);
     if (!data.name) data.name = this.auth.user()?.displayName ?? '';
-    this.dialogs.open(CheckinQrDialogComponent, { data });
+    this.dialogs.open(QrDialogComponent, { data });
   }
 
   protected cancel(): void {

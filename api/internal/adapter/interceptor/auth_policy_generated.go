@@ -62,6 +62,7 @@ var procedureAccessPolicy = map[string]accessLevel{
 	buygov1connect.GroupBuyServiceGetGroupBuyProcedure:                accessPublic,
 	buygov1connect.GroupBuyServiceGetMyGroupBuyOrderProcedure:         accessAuthenticated,
 	buygov1connect.GroupBuyServiceGetMyOrdersProcedure:                accessAuthenticated,
+	buygov1connect.GroupBuyServiceGetOrderByPickupCodeProcedure:       accessAuthenticated,
 	buygov1connect.GroupBuyServiceGetOrderProcedure:                   accessAuthenticated,
 	buygov1connect.GroupBuyServiceGetProfitSummaryProcedure:           accessAuthenticated,
 	buygov1connect.GroupBuyServiceGetSpecSummaryProcedure:             accessAuthenticated,

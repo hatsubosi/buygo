@@ -3,27 +3,32 @@ import { composeQrImage, fitText, qrImageName } from './qr-image';
 
 describe('qrImageName', () => {
   it('names the file after the title', () => {
-    expect(qrImageName('12-20 桌遊聚會')).toBe('報到QR-12-20 桌遊聚會.png');
+    expect(qrImageName('12-20 桌遊聚會', '報到QR')).toBe('報到QR-12-20 桌遊聚會.png');
   });
 
   it.each(['/', '\\', ':', '*', '?', '"', '<', '>', '|', '\u0000', '\n', '\u007f', '\u0085'])(
     'replaces %j',
     (c) => {
-      expect(qrImageName(`甲${c}乙`)).toBe('報到QR-甲_乙.png');
+      expect(qrImageName(`甲${c}乙`, '報到QR')).toBe('報到QR-甲_乙.png');
     },
   );
 
   it('keeps 40 characters of a long title, never half of one', () => {
-    expect(qrImageName('字'.repeat(60))).toBe(`報到QR-${'字'.repeat(40)}.png`);
-    expect(qrImageName('🎲'.repeat(60))).toBe(`報到QR-${'🎲'.repeat(40)}.png`);
+    expect(qrImageName('字'.repeat(60), '報到QR')).toBe(`報到QR-${'字'.repeat(40)}.png`);
+    expect(qrImageName('🎲'.repeat(60), '報到QR')).toBe(`報到QR-${'🎲'.repeat(40)}.png`);
+  });
+
+  it('starts with the prefix it is given', () => {
+    expect(qrImageName('大阪藥妝', '取貨QR')).toBe('取貨QR-大阪藥妝.png');
+    expect(qrImageName('', '取貨QR')).toBe('取貨QR.png');
   });
 
   it('has no title part when there is no title', () => {
-    expect(qrImageName('')).toBe('報到QR.png');
-    expect(qrImageName('   ')).toBe('報到QR.png');
-    expect(qrImageName('\n')).toBe('報到QR.png');
-    expect(qrImageName('\t')).toBe('報到QR.png');
-    expect(qrImageName(' \r\n ')).toBe('報到QR.png');
+    expect(qrImageName('', '報到QR')).toBe('報到QR.png');
+    expect(qrImageName('   ', '報到QR')).toBe('報到QR.png');
+    expect(qrImageName('\n', '報到QR')).toBe('報到QR.png');
+    expect(qrImageName('\t', '報到QR')).toBe('報到QR.png');
+    expect(qrImageName(' \r\n ', '報到QR')).toBe('報到QR.png');
   });
 });
 

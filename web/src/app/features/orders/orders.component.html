@@ -23,7 +23,23 @@
         } @else {
           <ul class="ui-rows" data-testid="order-cards">
             @for (c of cards(); track c.id) {
-              <li><app-order-entry [card]="c" /></li>
+              <li>
+                <app-order-entry [card]="c">
+                  @if (pickupIds().has(c.id)) {
+                    <div class="more">
+                      <button
+                        uiButton="secondary"
+                        size="small"
+                        type="button"
+                        [attr.aria-label]="'取貨 QR：' + c.title"
+                        (click)="showPickupQr(c.id)"
+                      >
+                        取貨 QR
+                      </button>
+                    </div>
+                  }
+                </app-order-entry>
+              </li>
             }
           </ul>
         }

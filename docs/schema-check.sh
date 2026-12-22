@@ -7,6 +7,7 @@
 # 2026-11-16 再補：取貨方式的備註（最長 30 字）。
 # 2026-12-14：規格補上 price_final（PR-13 之後必填，之前漏改）；對 PostgreSQL 19 重跑，全部符合預期。
 # 2026-12-22：加上追蹤號碼（TN）的長度檢查、「恰好一個擁有者」與連帶刪除。
+# 2026-12-22：加上取貨碼（QR-03）：每一句寫入訂單的 SQL 都要給。
 # 這支腳本永遠以 0 結束：要讀輸出。`ERROR` 只能出現在 `ok … -> ERROR` 的行，或標題寫明會出錯的那一段；
 # 別處出現 `ERROR`（例如某一句 SQL 寫壞了，後面的檢查就沒跑到）就是這支腳本或 schema.sql 有錯。
 cd "$(dirname "$0")" || exit 1
@@ -34,18 +35,20 @@ expect_err "order item quantity 0" "insert into order_items(id,order_id,product_
 expect_err "share confirmed but not shared" "insert into group_buy_costs(id,group_buy_id,kind,name,amount,currency,shared,share_confirmed_at) values(gen_random_uuid(),'$GB','customs','c',10,'TWD',false,now())"
 expect_err "pickup note longer than 30" "insert into pickup_options(id,group_buy_id,type,note) values(gen_random_uuid(),'$GB','self',repeat('字',31))"
 expect_err "external link on home delivery" "insert into pickup_options(id,group_buy_id,type,info_mode) values(gen_random_uuid(),'$GB','home','external_link')"
-expect_err "bad item status" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values('00000000-0000-0000-0000-0000000000e1','$GB',(select id from users limit 1),'line','h',now()); insert into order_items(id,order_id,product_id,spec_id,quantity,status,ordered_at) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000e1','$PR','$SB',1,'ready_for_pickup',now())"
+expect_err "bad item status" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values('00000000-0000-0000-0000-0000000000e1','$GB',(select id from users limit 1),'line','h',gen_random_uuid()::text,now()); insert into order_items(id,order_id,product_id,spec_id,quantity,status,ordered_at) values(gen_random_uuid(),'00000000-0000-0000-0000-0000000000e1','$PR','$SB',1,'ready_for_pickup',now())"
 expect_err "default spec with a name" "insert into product_specs(id,product_id,name,is_default,price_final) values(gen_random_uuid(),'$PR','X',true,380)"
 expect_err "non-default spec with empty name" "insert into product_specs(id,product_id,name,is_default,price_final) values(gen_random_uuid(),'$PR','',false,380)"
 expect_err "lowercase source currency" "insert into group_buys(id,creator_id,title,source_currency,exchange_rate) values(gen_random_uuid(),(select id from users limit 1),'t','jpy',0.26)"
 expect_err "unknown visibility of a group buy" "update group_buys set visibility = 'nobody' where id = '$GB'"
 expect_err "unknown visibility of an event" "insert into events(id,creator_id,title,start_time,end_time,visibility) values(gen_random_uuid(),(select id from users limit 1),'t',now(),now(),'friends')"
-expect_err "order without created_at (no default)" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h')"
+expect_err "order without created_at (no default)" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h',gen_random_uuid()::text)"
 expect_err "session without created_at (no default)" "insert into sessions(id,token_hash,user_id,expires_at) values(gen_random_uuid(),'\\x01',(select id from users limit 1),now())"
+expect_err "order without a pickup code (no default)" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h',now())"
+expect_err "pickup code shorter than 22" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values(gen_random_uuid(),'$GB',(select id from users limit 1),'line','h',repeat('a',21),now())"
 expect_err "tracking number empty" "insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB','',(select id from users limit 1))"
 expect_err "tracking number longer than 40" "insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB',repeat('號',41),(select id from users limit 1))"
 expect_err "tracking number without an owner" "insert into tracking_numbers(id,number,created_by) values(gen_random_uuid(),'x',(select id from users limit 1))"
-expect_err "tracking number with two owners" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values('00000000-0000-0000-0000-0000000000e2','$GB',(select id from users limit 1),'line','h',now()); insert into tracking_numbers(id,group_buy_id,order_id,number,created_by) values(gen_random_uuid(),'$GB','00000000-0000-0000-0000-0000000000e2','x',(select id from users limit 1))"
+expect_err "tracking number with two owners" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values('00000000-0000-0000-0000-0000000000e2','$GB',(select id from users limit 1),'line','h',gen_random_uuid()::text,now()); insert into tracking_numbers(id,group_buy_id,order_id,number,created_by) values(gen_random_uuid(),'$GB','00000000-0000-0000-0000-0000000000e2','x',(select id from users limit 1))"
 expect_err "tracking note longer than 30" "insert into tracking_numbers(id,group_buy_id,number,note,created_by) values(gen_random_uuid(),'$GB','x',repeat('註',31),(select id from users limit 1))"
 P -c "delete from orders"
 echo "--- default spec: a product without variants has one spec named '' (should succeed)"
@@ -58,7 +61,7 @@ cat > /tmp/order.sql <<SQL
 \set ON_ERROR_STOP 1
 begin;
 select 1 as x from product_specs where id='$SA' for update \gset
-insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB',:'uid','line','h',now()) on conflict (group_buy_id,user_id) do nothing;
+insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values(gen_random_uuid(),'$GB',:'uid','line','h',gen_random_uuid()::text,now()) on conflict (group_buy_id,user_id) do nothing;
 select id as oid from orders where group_buy_id='$GB' and user_id=:'uid' for update \gset
 select pg_sleep(0.05) as s \gset
 select (coalesce(sum(quantity),0) + 1 <= 1) as ok from order_items where spec_id='$SA' and status<>'failed' \gset
@@ -79,12 +82,12 @@ for round in 1 2 3; do
 done
 echo "--- same user 5 times concurrently: expect exactly 1 order, no errors"
 P -c "delete from orders"; U=$(P -c "select id from users order by id desc limit 1")
-for i in 1 2 3 4 5; do (docker exec buygo-schema-test psql -U postgres -q -At -c "begin; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB','$U','line','h',now()) on conflict (group_buy_id,user_id) do nothing; select pg_sleep(0.1); select id from orders where user_id='$U' for update; commit;" 2>&1 | grep -c ERROR) & done | sort | uniq -c | tr '\n' ' '; wait
+for i in 1 2 3 4 5; do (docker exec buygo-schema-test psql -U postgres -q -At -c "begin; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values(gen_random_uuid(),'$GB','$U','line','h',gen_random_uuid()::text,now()) on conflict (group_buy_id,user_id) do nothing; select pg_sleep(0.1); select id from orders where user_id='$U' for update; commit;" 2>&1 | grep -c ERROR) & done | sort | uniq -c | tr '\n' ' '; wait
 P -c "select ' | orders for that user:', count(*) from orders where user_id='$U'"
 echo "--- naive INSERT then re-read after unique violation (the approach the review rejected)"
-P -c "begin; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values(gen_random_uuid(),'$GB','$U','line','h',now()); select count(*) from orders; commit;" 2>&1 | grep -o "ERROR.*" | cut -c1-110
+P -c "begin; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values(gen_random_uuid(),'$GB','$U','line','h',gen_random_uuid()::text,now()); select count(*) from orders; commit;" 2>&1 | grep -o "ERROR.*" | cut -c1-110
 echo "--- status guard: delete an item that was advanced meanwhile affects 0 rows"
-P -c "delete from orders; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,created_at) values('00000000-0000-0000-0000-0000000000d1','$GB','$U','line','h',now()); insert into order_items(id,order_id,product_id,spec_id,quantity,ordered_at) values('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000d1','$PR','$SB',2,now()); update order_items set status='ordered' where id='00000000-0000-0000-0000-0000000000f1';"
+P -c "delete from orders; insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values('00000000-0000-0000-0000-0000000000d1','$GB','$U','line','h',gen_random_uuid()::text,now()); insert into order_items(id,order_id,product_id,spec_id,quantity,ordered_at) values('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000d1','$PR','$SB',2,now()); update order_items set status='ordered' where id='00000000-0000-0000-0000-0000000000f1';"
 P -c "with d as (delete from order_items where id='00000000-0000-0000-0000-0000000000f1' and status='unordered' returning 1) select 'rows deleted:', count(*) from d"
 echo "--- delete spec / group buy that has items (should ERROR)"
 expect_err "delete referenced spec" "delete from product_specs where id='$SB'"

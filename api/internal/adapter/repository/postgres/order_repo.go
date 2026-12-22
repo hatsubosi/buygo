@@ -328,6 +328,30 @@ func (r *GroupBuyRepository) ListUserOrders(ctx context.Context, userID string) 
 	return orders, gbs, nil
 }
 
+// GetOrderByPickupCode finds an order by its pickup code; see
+// groupbuy.Repository.
+func (r *GroupBuyRepository) GetOrderByPickupCode(ctx context.Context, code string) (string, *groupbuy.GroupBuy, error) {
+	var orderID string
+	var gb *groupbuy.GroupBuy
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		var owners []struct{ ID, GroupBuyID string }
+		if err := tx.Raw(`SELECT id, group_buy_id FROM orders WHERE pickup_code = ?`, code).Scan(&owners).Error; err != nil {
+			return err
+		}
+		if len(owners) == 0 {
+			return domainerr.ErrNotFound
+		}
+		orderID = owners[0].ID
+		var err error
+		gb, err = getGroupBuy(tx, owners[0].GroupBuyID)
+		return err
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	return orderID, gb, nil
+}
+
 // lockSpecsSQL locks the requested specs that belong to the group buy, by
 // ID (algorithms.md: specs before orders, each kind by ID).
 const lockSpecsSQL = `

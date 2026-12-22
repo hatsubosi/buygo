@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 )
@@ -148,8 +149,13 @@ func (s *GroupBuyService) SaveMyOrder(ctx context.Context, in SaveMyOrderInput) 
 			if inputErr != nil {
 				return nil, inputErr
 			}
+			code, _, err := auth.NewSecret()
+			if err != nil {
+				return nil, err
+			}
 			return &groupbuy.Order{
-				ID: uuid.NewString(), GroupBuyID: gb.ID, UserID: c.id,
+				PickupCode: code,
+				ID:         uuid.NewString(), GroupBuyID: gb.ID, UserID: c.id,
 				ContactPlatform: contact.Platform, ContactHandle: contact.Handle, Note: contact.Note,
 				CreatedAt: now, UpdatedAt: now,
 			}, nil

@@ -164,6 +164,8 @@
     - [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse)
     - [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest)
     - [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse)
+    - [GetOrderByPickupCodeRequest](#buygo-v1-GetOrderByPickupCodeRequest)
+    - [GetOrderByPickupCodeResponse](#buygo-v1-GetOrderByPickupCodeResponse)
     - [GetOrderRequest](#buygo-v1-GetOrderRequest)
     - [GetOrderResponse](#buygo-v1-GetOrderResponse)
     - [GetProfitSummaryRequest](#buygo-v1-GetProfitSummaryRequest)
@@ -2881,6 +2883,37 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-GetOrderByPickupCodeRequest"></a>
+
+### GetOrderByPickupCodeRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| code | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-GetOrderByPickupCodeResponse"></a>
+
+### GetOrderByPickupCodeResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| order_id | [string](#string) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-GetOrderRequest"></a>
 
 ### GetOrderRequest
@@ -3371,6 +3404,7 @@ Settings a creator or manager can edit. Used by create and update.
 | group_buy_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The group buy&#39;s deadline. Unset means none. |
 | group_buy_cover_image_url | [string](#string) |  | The address of the group buy&#39;s cover picture, so a list of orders needs no second lookup. Empty when the group buy has none. |
 | tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Tracking numbers of the parcels sent domestically for this order, oldest first (TN-05: the order&#39;s owner and the people who run the group buy read them). Removed with the recipient data 90 days after the group buy was archived (TN-07). |
+| pickup_code | [string](#string) |  | The code behind the order&#39;s pickup QR. Only to the order&#39;s owner, in the responses of the RPCs only they can call; empty in every manager response (QR-03). |
 
 
 
@@ -4535,6 +4569,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | DeleteMyPayment | [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest) | [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse) | DeleteMyPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
 | ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders lists orders of a group buy with member names and money summaries. Access: Authenticated (creator or manager) |
 | GetOrder | [GetOrderRequest](#buygo-v1-GetOrderRequest) | [GetOrderResponse](#buygo-v1-GetOrderResponse) | GetOrder returns one order in full for the manager screens. Access: Authenticated (creator or manager) |
+| GetOrderByPickupCode | [GetOrderByPickupCodeRequest](#buygo-v1-GetOrderByPickupCodeRequest) | [GetOrderByPickupCodeResponse](#buygo-v1-GetOrderByPickupCodeResponse) | GetOrderByPickupCode finds the order a scanned pickup code belongs to (QR-04). An unknown code and a caller who does not manage that group buy get the same NotFound. Access: Authenticated (creator or manager of the order&#39;s group buy) |
 | AdjustOrder | [AdjustOrderRequest](#buygo-v1-AdjustOrderRequest) | [AdjustOrderResponse](#buygo-v1-AdjustOrderResponse) | AdjustOrder changes a member&#39;s unordered items on their behalf. Works after the deadline. Bound by the spec&#39;s max quantity, not by the per-person limit. Creates the order if the member has none. Access: Authenticated (creator or manager) |
 | SetOrderPickup | [SetOrderPickupRequest](#buygo-v1-SetOrderPickupRequest) | [SetOrderPickupResponse](#buygo-v1-SetOrderPickupResponse) | SetOrderPickup sets a member&#39;s pickup details on their behalf, or gives them an individual convenience-store link. Access: Authenticated (creator or manager) |
 | AddOrderAdjustment | [AddOrderAdjustmentRequest](#buygo-v1-AddOrderAdjustmentRequest) | [AddOrderAdjustmentResponse](#buygo-v1-AddOrderAdjustmentResponse) | AddOrderAdjustment adds a per-order extra charge or discount. Access: Authenticated (creator or manager) |
