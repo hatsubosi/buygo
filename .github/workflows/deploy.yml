@@ -1,6 +1,7 @@
 # Started by hand: deploys one commit of main to the production host. The same
 # commit has to pass the end-to-end flows first. To go back to an earlier
-# version, start it with that version's hash.
+# version, start it with that version's hash. The host is told which images to
+# run by digest: the ones the Images run for that commit pushed.
 name: Deploy
 
 on:
@@ -18,6 +19,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   check:
@@ -40,26 +42,57 @@ jobs:
     with:
       ref: ${{ inputs.tag }}
 
-  deploy:
+  # The digests the Images run for this commit stored in the registry (its
+  # artifact digests-<hash>, kept 90 days). Without them the host would refuse
+  # the request; going back further than that is done on the host
+  # (deploy/README.md).
+  digests:
     needs: [e2e]
+    runs-on: ubuntu-latest
+    outputs:
+      web_digest: ${{ steps.find.outputs.web_digest }}
+      api_digest: ${{ steps.find.outputs.api_digest }}
+    steps:
+      - name: Find the digests
+        id: find
+        run: |
+          run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow images.yml --branch main --event push \
+            --commit "$TAG" --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          [[ "$run" =~ ^[0-9]+$ ]] || { echo "No successful Images run for $TAG"; exit 1; }
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "digests-$TAG" --dir "$RUNNER_TEMP/digests"
+          re='^sha256:[0-9a-f]{64}$'
+          web="$(sed -n 's/^web //p' "$RUNNER_TEMP/digests/digests.txt")"
+          api="$(sed -n 's/^api //p' "$RUNNER_TEMP/digests/digests.txt")"
+          [[ "$web" =~ $re && "$api" =~ $re ]] || { echo "The digests of Images run $run are malformed"; exit 1; }
+          echo "web_digest=$web" >> "$GITHUB_OUTPUT"
+          echo "api_digest=$api" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+
+  deploy:
+    needs: [digests]
     runs-on: ubuntu-latest
     steps:
       # The key may only ask for a deployment: on the host it runs
       # ci-entry.sh and nothing else, which takes the scripts and the units
-      # out of this version's buygo-web image (deploy/README.md). Nothing is
-      # uploaded, so there is nothing to check out. The host's .env stays as
-      # it is.
+      # out of this version's buygo-web image (deploy/README.md). The request
+      # names the two images by digest, so the host runs the images CI built,
+      # not whatever the tag points to by then. Nothing is uploaded, so there
+      # is nothing to check out. The host's .env stays as it is.
       - name: Deploy
         run: |
           umask 077
           printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
           printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
-          # shellcheck disable=SC2029 # $TAG is checked above and meant to expand here
+          # shellcheck disable=SC2029 # all three are checked and meant to expand here
           ssh -n -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ServerAliveInterval=30 \
-            "$SSH_TARGET" "deploy $TAG"
+            "$SSH_TARGET" "deploy $TAG $WEB_DIGEST $API_DIGEST"
         env:
           TAG: ${{ inputs.tag }}
+          WEB_DIGEST: ${{ needs.digests.outputs.web_digest }}
+          API_DIGEST: ${{ needs.digests.outputs.api_digest }}
           SSH_TARGET: ${{ secrets.DEPLOY_SSH_TARGET }}
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}

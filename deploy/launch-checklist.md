@@ -193,7 +193,7 @@
     - `sudo install -m 600 -o deploy -g deploy /tmp/authorized_keys /home/deploy/.ssh/authorized_keys`
     - `rm /tmp/buygo-deploy.pub /tmp/authorized_keys`
   - 確認：`sudo ls -ld /home/deploy/.ssh` 是 `drwx------` 且擁有者是 `deploy deploy`；`sudo ls -l /home/deploy/.ssh/authorized_keys` 是 `-rw-------`；`sudo cat /home/deploy/.ssh/authorized_keys` 只有一行，開頭是 `restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519`。
-    你的電腦執行 `ssh -i ~/buygo-deploy deploy@<主機> hostname`：不用輸入密碼，印出 `ci-entry: refused: not "deploy <full commit hash>": hostname`，**不會**印出主機名稱（`echo $?` 是 `2`）。印出主機名稱表示限制沒生效，回頭看那一行。
+    你的電腦執行 `ssh -i ~/buygo-deploy deploy@<主機> hostname`：不用輸入密碼，印出 `ci-entry: refused: not "deploy <full commit hash> <sha256:web digest> <sha256:api digest>": hostname`，**不會**印出主機名稱（`echo $?` 是 `2`）。印出主機名稱表示限制沒生效，回頭看那一行。
 
 - [ ] **Cloudflare：先把加密模式設成「完全（嚴格）」，再關掉會改動網頁的功能。** 網站只允許自己的指令碼，Cloudflare 插進來的會被瀏覽器擋下。
   - 去哪裡：Cloudflare 儀表板 → `<網域>`。各功能的確切位置以畫面為準，可用儀表板的搜尋。

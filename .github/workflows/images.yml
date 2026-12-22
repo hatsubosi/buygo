@@ -1,5 +1,8 @@
 # Builds the two production images on every push to main and pushes them to
 # the container registry, tagged with the full commit hash (no `latest`).
+# What the registry reports for each push, the image's digest, is the job's
+# output and a file in the run's artifact `digests-<hash>`: Deploy hands those
+# digests to the host, which pulls exactly these images (deploy/README.md).
 name: Images
 
 on:
@@ -12,6 +15,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      web_digest: ${{ steps.push.outputs.web_digest }}
+      api_digest: ${{ steps.push.outputs.api_digest }}
     env:
       REGISTRY: ghcr.io/${{ github.repository_owner }}
       SOURCE: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -27,11 +33,34 @@ jobs:
             -f deploy/proxy.Dockerfile \
             --build-context apidocs=docs/api --build-context deploy=deploy web
 
-      # Both are built before either is pushed.
+      # Both are built before either is pushed. `docker push` prints
+      # "digest: sha256:<64 hex> size: <n>" for each image; that is the digest
+      # the registry stored, and it is checked before it is passed on.
       - name: Push
+        id: push
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$REGISTRY/buygo-api:$GITHUB_SHA"
-          docker push "$REGISTRY/buygo-web:$GITHUB_SHA"
+          for name in api web; do
+            docker push "$REGISTRY/buygo-$name:$GITHUB_SHA" | tee "$RUNNER_TEMP/push-$name.log"
+            digest="$(sed -n 's/^.*digest: \(sha256:[0-9a-f]\{64\}\) size: .*$/\1/p' "$RUNNER_TEMP/push-$name.log" | tail -n 1)"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "No digest in the push of buygo-$name"; exit 1; }
+            echo "${name}_digest=$digest" >> "$GITHUB_OUTPUT"
+          done
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The same two digests for Deploy, which runs as another workflow.
+      - name: Keep the digests
+        run: |
+          mkdir digests
+          printf 'web %s\napi %s\n' "$WEB_DIGEST" "$API_DIGEST" > digests/digests.txt
+        env:
+          WEB_DIGEST: ${{ steps.push.outputs.web_digest }}
+          API_DIGEST: ${{ steps.push.outputs.api_digest }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ github.sha }}
+          path: digests/digests.txt
+          retention-days: 90
+          if-no-files-found: error

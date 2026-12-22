@@ -5,13 +5,20 @@
 #   restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519 AAAA...
 #
 # so sshd runs this script whatever the client asked for, with no terminal and
-# no forwarding. It accepts one request, `deploy <full commit hash>`, with
-# nothing on standard input, and refuses everything else (exit status 2).
+# no forwarding. It accepts one request,
+#
+#   deploy <full commit hash> <digest of buygo-web> <digest of buygo-api>
+#
+# (each digest sha256: and 64 lowercase hex digits, the ones the Images
+# workflow printed when it pushed), with nothing on standard input, and refuses
+# everything else (exit status 2), a request without the digests included: a
+# tag can be moved in the registry, a digest names one image.
 #
 # The scripts and the units are not uploaded: they come out of that version's
 # buygo-web image, which proxy.Dockerfile builds from the same commit with
-# them in /buygo/deploy. This script checks every member, puts them here and
-# runs deploy.sh <hash>; its output and exit status go back to the client.
+# them in /buygo/deploy, and which is pulled by its digest. This script checks
+# every member, puts them here and runs deploy.sh <hash> <digests>; its output
+# and exit status go back to the client.
 # Nothing the client sends reaches a file, a shell or an expansion.
 #
 # The administrator installs this file, owned by root (launch-checklist.md).
@@ -25,11 +32,20 @@ LIMIT=$((1024 * 1024))
 # to be compared with this one.
 FILES=(cloudflare-ips.txt lib.sh deploy.sh check-settings.sh backup.sh restore.sh restore-images.sh status.sh ci-entry.sh)
 
-# request_tag <command>: the hash in exactly `deploy <40 lowercase hex>`.
-request_tag() {
-  local re='^deploy ([0-9a-f]{40})$'
+# request_fields <command>: "<hash> <web digest> <api digest>" from exactly
+# `deploy <40 lowercase hex> sha256:<64 lowercase hex> sha256:<64 lowercase hex>`,
+# one space between the words, nothing before or after. Fails on anything else.
+request_fields() {
+  local re='^deploy ([0-9a-f]{40}) (sha256:[0-9a-f]{64}) (sha256:[0-9a-f]{64})$'
   [[ "$1" =~ $re ]] || return 1
-  printf '%s\n' "${BASH_REMATCH[1]}"
+  printf '%s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+}
+
+# old_request <command>: whether it is `deploy <hash>`, as the workflow sent it
+# before it sent digests. Only to say what is wrong.
+old_request() {
+  local re='^deploy [0-9a-f]{40}$'
+  [[ "$1" =~ $re ]]
 }
 
 # allowed_member <name> <type>: whether an archive member may be installed.
@@ -130,9 +146,14 @@ failed() {
 }
 
 main() {
-  local request="${SSH_ORIGINAL_COMMAND:-}" registry image ctr="" work status problem
-  tag="$(request_tag "$request")" ||
-    refuse "$(printf 'not "deploy <full commit hash>": %q' "${request:0:200}")"
+  local request="${SSH_ORIGINAL_COMMAND:-}" registry image ctr="" work status problem fields web_digest api_digest
+  if ! fields="$(request_fields "$request")"; then
+    if old_request "$request"; then
+      refuse "the request has no image digests: send \"deploy <hash> <web digest> <api digest>\" (the Deploy workflow does); a version is never pulled by its tag alone here"
+    fi
+    refuse "$(printf 'not "deploy <full commit hash> <sha256:web digest> <sha256:api digest>": %q' "${request:0:200}")"
+  fi
+  read -r tag web_digest api_digest <<<"$fields"
   # Anything sent along is a mistake (an old client uploading files): it is
   # never used, so say so instead of deploying without it.
   if IFS= read -r -n 1 -t 10 _; then
@@ -150,7 +171,10 @@ main() {
   [ -r .env ] || refuse "there is no $DIR/.env"
 
   registry="$(sed -n 's/^BUYGO_IMAGE_REGISTRY=//p' .env | tail -n 1)"
-  image="${registry:-ghcr.io/hatsubosi}/buygo-web:$tag"
+  # By digest: the scripts below run on this host, so they must come out of
+  # the image CI built, not whatever the tag points to by now. deploy.sh pulls
+  # the tags and compares them with the digests too.
+  image="${registry:-ghcr.io/hatsubosi}/buygo-web@$web_digest"
   podman pull --quiet "$image" >/dev/null 9>&- || failed "pulling $image"
 
   work="$(mktemp -d "$DIR/.ci-entry.XXXXXX")"
@@ -184,7 +208,7 @@ main() {
   mv -T "$from/quadlet" quadlet
 
   status=0
-  ./deploy.sh "$tag" </dev/null 9>&- || status=$?
+  ./deploy.sh "$tag" "$web_digest" "$api_digest" </dev/null 9>&- || status=$?
   exit "$status"
 }
 

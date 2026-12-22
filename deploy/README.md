@@ -8,7 +8,7 @@
 | `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
 | `deploy.sh`、`check-settings.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`、`status.sh`（共用 `lib.sh`） | 在主機上部署、只檢查 `.env`（〈[日常部署](#日常部署與退回上一版)〉）、備份、還原資料庫、還原圖片、一個指令看主機是否健康（〈[每週看一次](#每週看一次statussh)〉） |
-| `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
+| `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本，並指明兩個映像的 digest」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
 | `cloudflare-ips-update.sh`、`cloudflare-ips-check.py`、`systemd/` | 主機每週以 root 更新 Cloudflare 的位址清單，見〈[Cloudflare 的位址](#cloudflare-的位址)〉 |
@@ -363,6 +363,7 @@ systemctl --user show buygo-api -p NRestarts
 | 新增一個容器 | `docker-compose.yml` | 新的 `quadlet/*.container`，並加進 `deploy.sh` 的清單 |
 | PostgreSQL 的設定（`max_connections`、`shared_buffers`） | `docker-compose.yml` 的 `db` 的 `command` | `quadlet/buygo-db.container` 的 `Exec=` |
 | 記憶體上限（〈[記憶體](#記憶體)〉） | 不設：本機與 CI 不需要，設了只會讓本機的測試多一種失敗 | `quadlet/buygo-api.container`、`buygo-web.container`、`buygo-storage.container` 的 `Memory=` 與 `PodmanArgs=--memory-swap=` |
+| 部署時指名的映像（digest） | 不需要：本機與 CI 的端對端自己建映像，不經過登錄庫 | `.github/workflows/images.yml`（輸出 digest）、`deploy.yml`（傳給主機）、`ci-entry.sh`（檢查格式）、`deploy.sh`（拉、比對）、`rehearsal/up.sh`（演練） |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
 ### 設定
@@ -408,13 +409,21 @@ restrict,command="/opt/buygo/deploy/ci-entry.sh" ssh-ed25519 AAAA…
 ```
 
 `restrict` 關掉終端機、轉送埠與 agent、`~/.ssh/rc`；`command=` 讓 sshd 不管對方要求什麼，都只執行 `ci-entry.sh`。它只接受一種要求：
-`deploy <完整提交雜湊>`（40 個小寫的十六進位字元，中間一個空格，前後沒有別的），而且標準輸入要是空的（`ssh -n`）。別的都以結束碼 2 拒絕，
-並記進主機的系統紀錄（`journalctl -t buygo-ci-entry`）。要求裡的字不會進到 shell、`eval` 或檔案。接受之後它：
+`deploy <完整提交雜湊> <web 的 digest> <api 的 digest>`（雜湊是 40 個小寫的十六進位字元；digest 是 `sha256:` 加 64 個小寫的十六進位字元；
+各以一個空格隔開，前後沒有別的），而且標準輸入要是空的（`ssh -n`）。別的都以結束碼 2 拒絕，
+並記進主機的系統紀錄（`journalctl -t buygo-ci-entry`）。**沒有 digest 的 `deploy <雜湊>` 也被拒絕**（訊息是 `the request has no image digests`），不會退回只靠標籤。
+要求裡的字不會進到 shell、`eval` 或檔案。
 
-1. 拉那個版本的 `buygo-web` 映像（從 `.env` 的 `BUYGO_IMAGE_REGISTRY`，沒設是 `ghcr.io/hatsubosi`）。拉不到就停，記進 `deployed.log`，什麼都沒變。
+標籤可以被移動或重新推上去，主機光靠標籤分不出拉到的是不是 CI 建好、測過的那一份；digest 指的是一份確切的映像。
+`images.yml` 推完兩個映像後，把登錄庫回報的 digest 放進工作的輸出與那次執行的 artifact `digests-<雜湊>`（保留 90 天）；
+`deploy.yml` 的 `digests` 工作從「該提交在 main 上成功的那次 Images 執行」讀回來，檢查格式，再由 `deploy` 工作放進要求。
+找不到那次執行或 artifact（超過 90 天）時 Deploy 停在這一步，不會改成靠標籤部署；要退回那麼早的版本走在主機上的那一條路（見〈[日常部署與退回上一版](#日常部署與退回上一版)〉）。
+接受之後 `ci-entry.sh`：
+
+1. 用 digest 拉那個版本的 `buygo-web` 映像（`buygo-web@sha256:…`，從 `.env` 的 `BUYGO_IMAGE_REGISTRY`，沒設是 `ghcr.io/hatsubosi`）。拉不到就停，記進 `deployed.log`，什麼都沒變。
 2. 把映像裡的 `/buygo/deploy/` 複製出來（不執行映像），逐項檢查：只能是普通檔案與資料夾，名稱只能是那幾支腳本、`cloudflare-ips.txt`
    與 `quadlet/<小寫名稱>.container`／`.pod`，每個只出現一次，全部要有，總共不超過 1 MiB；解開之後再檢查一次。不對就停，什麼都沒換。
-3. 換上這些檔案（`ci-entry.sh` 本身除外：版本裡的那份和主機上的不同時，只印出提醒），然後執行 `deploy.sh <雜湊>`，
+3. 換上這些檔案（`ci-entry.sh` 本身除外：版本裡的那份和主機上的不同時，只印出提醒），然後執行 `deploy.sh <雜湊> <web 的 digest> <api 的 digest>`，
    輸出與結束碼傳回 GitHub。同一時間只跑一個部署。
 
 所以**偷到這把金鑰的人**：
@@ -467,7 +476,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 - 映像是公開的，主機不用登入就能拉。自己改過、放在私有套件的話，`deploy` 要先 `podman login ghcr.io`（`sudo -iu deploy` 之後），密碼填只有 `read:packages` 權限的 classic token（ghcr.io 只接受 classic）。
   要加 `--authfile ~/.config/containers/auth.json`，登入才會留到重開機之後。
 - 部署由 GitHub 的 Actions → Deploy → Run workflow 執行，填入 `main` 上的完整提交雜湊。它會確認這個提交在 `main` 上、
-  對同一個提交跑完端對端流程，然後用部署金鑰送出 `deploy <雜湊>`；主機上的 `ci-entry.sh` 從那個版本的映像換上單元檔與腳本，執行 `deploy.sh <雜湊>`。
+  對同一個提交跑完端對端流程，然後用部署金鑰送出 `deploy <雜湊> <web 的 digest> <api 的 digest>`（digest 是那個提交的 Images 執行推上去的）；主機上的 `ci-entry.sh` 從那個版本的映像換上單元檔與腳本，執行 `deploy.sh <雜湊> <digest> <digest>`。
 - 把自己升成系統管理員：`podman exec buygo-api admin promote <使用者 ID>`。
 - 備份用 `deploy` 的 crontab，時間是主機的時區：
 
@@ -480,7 +489,10 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
 1. 檢查 `.env` 的每一行（見正式環境的〈[設定](#設定-1)〉）。有問題就停，什麼都沒變。
-2. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。失敗就停，什麼都沒變。
+2. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。API 與 web 兩個**用要求裡的 digest 拉**（`<映像>@sha256:…`），再讀登錄庫裡標籤 `<雜湊>` 現在指到哪一份，
+   必須就是那個 digest：標籤在 CI 建好之後被移動或重新推過，就在這裡停，什麼都沒變，印出
+   `the tag <映像>:<雜湊> is sha256:<登錄庫現在的> in the registry, not sha256:<CI 建的> (the digest CI built); …`，記進 `deployed.log`。
+   通過之後本機的 `<映像>:<雜湊>` 一定是那個 digest 的映像，單元檔與 `podman run` 用的標籤因此跑的就是 CI 建的那一份。失敗就停，什麼都沒變。
 3. 把各容器的新設定寫在旁邊（`env/next/`），讓**新版的 API 映像**用「它的容器會拿到的那份檔案」跑 `admin check-config`（沒有網路、沒有 volume，不連資料庫，什麼都不啟動）。
    設定有錯就停：印出每一個錯，一行一個，說明什麼都沒變、網站還在跑原來的版本，臨時檔刪掉，結束碼不是 0。**這一步以前沒有**：打錯 `.env` 時，API 到重啟才起不來，網站就中斷，直到有人看紀錄、改好再部署。
 4. `migrate up`。失敗就停，**不重啟**，舊版與它的設定都不動。
@@ -490,12 +502,13 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 部署後再從自己的電腦跑一次上線檢查（`web/e2e/smoke.spec.ts`，不登入、不寫入資料）：`cd web && SITE_PROXY=cloudflare BASE_URL=https://<網域> npm run e2e`（不經過 Cloudflare 就拿掉 `SITE_PROXY`）。
 
-每次的結果記在 `deployed.log`：拉完映像後一行 `<時間> <雜湊> pulled <映像>@<digest> …`，最後一行 `<時間> <雜湊> ok` 或 `failed: …`。
+每次的結果記在 `deployed.log`：拉完映像後一行 `<時間> <雜湊> pulled <映像>@<digest> …`，接著一行 `<時間> <雜湊> digests web=<digest> api=<digest>`，最後一行 `<時間> <雜湊> ok` 或 `failed: …`。
 `pulled` 那一行記下這次拉到的每個映像的內容摘要（digest）：之後能確切知道當時跑的是哪一份映像，標籤哪天被換掉也看得出來，
-要拿回那一份可以 `podman pull <映像>@<digest>`。它**只是記錄，不是驗證**：沒有任何腳本拿它和什麼比對。
+要拿回那一份可以 `podman pull <映像>@<digest>`。API 與 web 的 digest 是上面比對過的（和 CI 建的相同）；資料庫與圖片儲存的映像只是記錄，沒有任何腳本拿它和什麼比對。
+`digests` 那一行只在 API 與 web 都比對通過之後才寫，是退回時用的（下面）。
 失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**。有兩條路，**能退多遠不一樣**：
 
-- **Actions 的 Deploy**（連那一版的腳本與單元檔一起換回去）：只有那一版的 `buygo-web` 映像帶著主機上的 `ci-entry.sh` 現在要求的每一個檔案才行。
+- **Actions 的 Deploy**（連那一版的腳本與單元檔一起換回去；用那個提交的 Images 執行留下的 digest，所以那次執行的 artifact 還在，90 天內）：只有那一版的 `buygo-web` 映像帶著主機上的 `ci-entry.sh` 現在要求的每一個檔案才行。
   **比設定檢查（`check-settings.sh`）還早的版本不行**：Deploy 被拒絕、工作標為失敗，Actions 的紀錄與 `deployed.log` 的最後一行是
   `failed: the files in <映像>: missing: deploy/check-settings.sh (nothing was changed)`，結束碼 1。網站與主機上的檔案都沒有動，還是原來那一版。
   看到這一行就是這個情形：改走下一條路。
@@ -505,6 +518,11 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
   /opt/buygo/deploy/deploy.sh <要退回的完整雜湊>
   ```
 
+  這條路不經過 `ci-entry.sh`，所以不必帶 digest，**也是唯一可以只給標籤的路**（只有登入主機的人走得到，部署金鑰做不到）：
+  `deploy.sh` 在 `deployed.log` 找這一版最近一次的 `digests` 行，**用那兩個 digest 拉**並照上面比對，所以退回的仍然是當時部署過的那一份映像；
+  標籤此後被動過就停，什麼都沒變。`deployed.log` 沒有那一行（這個功能之前部署的版本、或從沒部署過的版本）時印
+  `NOTE: deployed.log has no image digests for <雜湊>; pulling it by its tag, which is not checked against anything.`，照舊靠標籤拉。
+  要明確指定也可以多給兩個參數：`deploy.sh <雜湊> <web 的 digest> <api 的 digest>`。
   比設定檢查早的版本也行：`deploy.sh` 印 `NOTE: this version has no settings check; going on without it.`，照舊往下做；主機上的腳本（`status.sh` 等）不會被舊版的換掉。
   2026-12-18 在演練用 `d99d4a6`（設定檢查之前）試過：結束碼 0，網站回 200，`status.sh` 最後一行是 `all ok`，`deployed version` 是那一版。
   不過這一版的單元檔不會裝回來：單元檔是主機現在的。
@@ -798,11 +816,15 @@ deploy/rehearsal/up.sh cloudflare
 docker exec -it buygo-rehearsal-host sudo -iu deploy
 ```
 
-再部署一次（例如改了 `.env` 之後），和 Deploy workflow 送的一樣：
+再部署一次（例如改了 `.env` 之後），和 Deploy workflow 送的一樣，要帶兩個映像的 digest（`up.sh` 開頭推映像時印出 `pushed buygo-api sha256:…, buygo-web sha256:…`；
+之後也能從登錄庫問：`curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json' http://localhost:5055/v2/hatsubosi/buygo-web/manifests/$(git rev-parse HEAD)` 的 `Docker-Content-Digest`）：
 
 ```bash
-docker exec buygo-rehearsal-host ssh -n -i /root/deploy-key deploy@localhost "deploy $(git rev-parse HEAD)"
+docker exec buygo-rehearsal-host ssh -n -i /root/deploy-key deploy@localhost "deploy $(git rev-parse HEAD) <web 的 digest> <api 的 digest>"
 ```
+
+`up.sh` 部署之後會試三件事，不對就停：沒有 digest 的要求被拒絕（結束碼 2）；把 web 映像的標籤推成另一份映像後，同一個要求以結束碼 1 失敗、訊息裡有兩個 digest、網站還是原來那一版；
+標籤推回去後再部署一次成功，然後在主機上只給雜湊跑 `deploy.sh`，確認它用 `deployed.log` 裡的 digest 退回。
 
 改了腳本或單元檔要重新部署時，先 `down.sh` 再 `up.sh`：它們在映像裡，映像只在 `up.sh` 建。
 

@@ -51,8 +51,19 @@ docker run -d --name "$P-registry" --network "$P" --network-alias registry.inter
 docker build -q -t "$PUSH/buygo-api:$TAG" api
 docker build -q -t "$PUSH/buygo-web:$TAG" -f deploy/proxy.Dockerfile \
   --build-context apidocs=docs/api --build-context deploy="$stage" web
-docker push -q "$PUSH/buygo-api:$TAG"
-docker push -q "$PUSH/buygo-web:$TAG"
+# The digest the registry reports for a push, as the Images workflow reads it
+# from `docker push`: the host is asked to deploy exactly these images.
+push_digest() {
+  local out
+  out="$(docker push "$1")" || return 1
+  sed -n 's/^.*digest: \(sha256:[0-9a-f]\{64\}\) size: .*$/\1/p' <<<"$out" | tail -n 1
+}
+API_DIGEST="$(push_digest "$PUSH/buygo-api:$TAG")"
+WEB_DIGEST="$(push_digest "$PUSH/buygo-web:$TAG")"
+for digest in "$API_DIGEST" "$WEB_DIGEST"; do
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest from docker push: '$digest'" >&2; exit 1; }
+done
+echo "pushed buygo-api $API_DIGEST, buygo-web $WEB_DIGEST"
 
 key="$(openssl rand -hex 16)"
 secret="$(openssl rand -hex 16)"
@@ -198,8 +209,38 @@ other.localhost {
 }
 EOF
 
-# As deploy.yml does it.
-host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "deploy $TAG"
+# As deploy.yml does it: the hash and the digests of the images CI pushed.
+send() { host ssh -n -i /root/deploy-key -o StrictHostKeyChecking=no -o LogLevel=ERROR deploy@localhost "$1"; }
+send "deploy $TAG $WEB_DIGEST $API_DIGEST"
+
+# The digests are what the host runs. A request without them is refused, and
+# a tag that was pushed again after CI built it stops the deployment with
+# nothing changed: the web image's tag is moved to another image, the same
+# request is sent, and the site stays on the version it was.
+status=0
+out="$(send "deploy $TAG" 2>&1)" || status=$?
+echo "a request without digests: exit $status: $out"
+[ "$status" = 2 ] && [[ "$out" == *"has no image digests"* ]] || exit 1
+printf 'FROM %s/buygo-web:%s\nLABEL rehearsal=moved-tag\n' "$PUSH" "$TAG" | docker build -q -t "$PUSH/buygo-web:moved" - >/dev/null
+docker tag "$PUSH/buygo-web:$TAG" "$PUSH/buygo-web:kept"
+docker tag "$PUSH/buygo-web:moved" "$PUSH/buygo-web:$TAG"
+moved="$(push_digest "$PUSH/buygo-web:$TAG")"
+[ "$moved" != "$WEB_DIGEST" ] || exit 1
+status=0
+out="$(send "deploy $TAG $WEB_DIGEST $API_DIGEST" 2>&1)" || status=$?
+echo "a moved tag: exit $status"
+printf '%s\n' "$out" | tail -n 3
+[ "$status" = 1 ] && [[ "$out" == *"the tag registry.internal:5000/hatsubosi/buygo-web:$TAG is $moved in the registry, not $WEB_DIGEST"* ]] || exit 1
+# The tag back where CI left it, and the deployment again: the same digests.
+docker tag "$PUSH/buygo-web:kept" "$PUSH/buygo-web:$TAG"
+[ "$(push_digest "$PUSH/buygo-web:$TAG")" = "$WEB_DIGEST" ] || exit 1
+send "deploy $TAG $WEB_DIGEST $API_DIGEST"
+# Going back by hand, as the host's README says: no digests in the command,
+# the ones deployed.log holds for that hash are used.
+back="$(as_deploy /opt/buygo/deploy/deploy.sh "$TAG" 2>&1)"
+printf '%s\n' "$back" | tail -n 4
+as_deploy grep -qF "$TAG digests web=$WEB_DIGEST api=$API_DIGEST" /opt/buygo/deploy/deployed.log || exit 1
+[[ "$back" != *"NOTE: deployed.log has no image digests"* ]] || exit 1
 
 # The checklist's check of .env without deploying: "settings ok", and nothing left behind.
 check="$(as_deploy /opt/buygo/deploy/check-settings.sh)"

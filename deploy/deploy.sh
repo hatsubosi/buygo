@@ -1,25 +1,40 @@
 #!/bin/bash
 # Deploys one version on this host:
 #
-#   deploy/deploy.sh <full commit hash>
+#   deploy/deploy.sh <full commit hash> <sha256:digest of buygo-web> <sha256:digest of buygo-api>
+#   deploy/deploy.sh <full commit hash>                  (on the host, to go back)
 #
-# Pulls the images with that tag, writes the containers' new settings aside and
-# has the new API image check them (admin check-config: a wrong setting stops
-# the run here, with nothing changed and the site still on the version it was),
-# migrates the database, installs the units in quadlet/ and restarts the API
-# and the web server, and checks the site. Going back is the same command with
-# the previous tag (README.md, 日常部署與退回上一版, says how far back that
+# Pulls the API and web images by the digests CI printed (ci-entry.sh passes
+# them on from the Deploy workflow), checks that the tag with that hash in the
+# registry is the same image and stops, with nothing changed, when it is not.
+# Without digests (going back by hand on the host) it uses the ones this
+# version was last deployed with, from deployed.log; a version that was never
+# deployed with digests is pulled by its tag, as before, with a NOTE.
+#
+# Then it writes the containers' new settings aside and has the new API image
+# check them (admin check-config: a wrong setting stops the run here, with
+# nothing changed and the site still on the version it was), migrates the
+# database, installs the units in quadlet/ and restarts the API and the web
+# server, and checks the site. Going back is the same command with the
+# previous hash (README.md, 日常部署與退回上一版, says how far back that
 # reaches; the database is not rolled back). If the check or the migration
-# fails nothing is restarted. Every run is written
-# to deployed.log. Run it again after changing .env; check-settings.sh checks
-# a change to .env first, and changes nothing.
+# fails nothing is restarted. Every run is written to deployed.log. Run it
+# again after changing .env; check-settings.sh checks a change to .env first,
+# and changes nothing.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
 
 TAG="${1:-}"
-if ! [[ "$TAG" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "usage: deploy/deploy.sh <full commit hash, 40 characters>" >&2
+digest_re='^sha256:[0-9a-f]{64}$'
+if ! [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { [ "$#" != 1 ] && [ "$#" != 3 ]; }; then
+  echo "usage: deploy/deploy.sh <full commit hash, 40 characters> [<sha256:web digest> <sha256:api digest>]" >&2
+  exit 2
+fi
+WEB_DIGEST="${2:-}"
+API_DIGEST="${3:-}"
+if [ "$#" = 3 ] && ! { [[ "$WEB_DIGEST" =~ $digest_re ]] && [[ "$API_DIGEST" =~ $digest_re ]]; }; then
+  echo "usage: the digests are sha256: and 64 lowercase hexadecimal digits" >&2
   exit 2
 fi
 require_settings
@@ -30,6 +45,17 @@ LOG=deployed.log
 touch "$LOG"
 # The last version that passed the check, other than this one.
 previous="$(awk -v tag="$TAG" '$3 == "ok" && $2 != tag { last = $2 } END { print last }' "$LOG")"
+if [ "$#" = 1 ]; then
+  # Going back by hand: the digests this version was last deployed with.
+  line="$(awk -v tag="$TAG" '$2 == tag && $3 == "digests" { last = $4 " " $5 } END { print last }' "$LOG")"
+  WEB_DIGEST="$(sed -n 's/^web=\(sha256:[0-9a-f]\{64\}\) api=sha256:[0-9a-f]\{64\}$/\1/p' <<<"$line")"
+  API_DIGEST="$(sed -n 's/^web=sha256:[0-9a-f]\{64\} api=\(sha256:[0-9a-f]\{64\}\)$/\1/p' <<<"$line")"
+  if [ -z "$WEB_DIGEST" ] || [ -z "$API_DIGEST" ]; then
+    WEB_DIGEST=""
+    API_DIGEST=""
+    echo "NOTE: deployed.log has no image digests for $TAG; pulling it by its tag, which is not checked against anything." >&2
+  fi
+fi
 
 # failed <what>: records the failure and names the version to go back to.
 failed() {
@@ -105,22 +131,56 @@ if ! problems="$(check_env_lines .env)"; then
 fi
 
 db_image="$(sed -n 's/^Image=//p' quadlet/buygo-db.container)"
-images=("$db_image" "$REGISTRY/buygo-api:$TAG" "$REGISTRY/buygo-web:$TAG")
+images=("$db_image")
 aws_image=docker.io/amazon/aws-cli:2.44.2
 if own_storage; then
   images+=("$(sed -n 's/^Image=//p' quadlet/buygo-storage.container)" "$aws_image")
 fi
 # What each pull brought, one line in deployed.log: <image>@<digest>. The tag
 # can be moved in the registry; the digest says which image this really was.
-# A record only: nothing compares it with anything. Not an "ok" or "failed"
-# line, so what reads those lines (restore.sh, ci-entry.sh, status.sh) skips it.
+# For the database and the storage image that is a record only: nothing
+# compares it with anything. The API and web images are checked below. Not an
+# "ok" or "failed" line, so what reads those lines (restore.sh, ci-entry.sh,
+# status.sh) skips it.
 pulled=""
 for image in "${images[@]}"; do
   podman pull --quiet "$image" >/dev/null || failed "pulling $image (nothing was changed)"
   digest="$(podman image inspect --format '{{.Digest}}' "$image" 2>/dev/null)" || digest=""
   pulled="$pulled $image@${digest:-unknown}"
 done
+
+# pin_image <name>: pulls $REGISTRY/<name> by its digest, then reads the tag
+# $TAG from the registry and requires it to be that same image: a tag that was
+# moved or pushed again since CI built it stops the run, with nothing changed.
+# Either way the local $TAG is then the image of the digest, which is the one
+# the units and `podman run` below use. Without a digest: the tag, unchecked.
+pin_image() {
+  local image="$REGISTRY/$1" want="$2" got
+  if [ -z "$want" ]; then
+    podman pull --quiet "$image:$TAG" >/dev/null || failed "pulling $image:$TAG (nothing was changed)"
+    pulled="$pulled $image:$TAG@$(podman image inspect --format '{{.Digest}}' "$image:$TAG" 2>/dev/null || echo unknown)"
+    return 0
+  fi
+  podman pull --quiet "$image@$want" >/dev/null || failed "pulling $image@$want (nothing was changed)"
+  got="$(podman image inspect --format '{{.Digest}}' "$image@$want" 2>/dev/null)" || got=""
+  [ "$got" = "$want" ] || failed "$image@$want is image $got here (nothing was changed)"
+  podman tag "$image@$want" "$image:$TAG" || failed "tagging $image@$want (nothing was changed)"
+  podman pull --quiet "$image:$TAG" >/dev/null || failed "pulling $image:$TAG to compare it with $want (nothing was changed)"
+  got="$(podman image inspect --format '{{.Digest}}' "$image:$TAG" 2>/dev/null)" || got=""
+  if [ "$got" != "$want" ]; then
+    podman tag "$image@$want" "$image:$TAG" || true
+    failed "the tag $image:$TAG is ${got:-unreadable} in the registry, not $want (the digest CI built); the tag was moved or pushed again (nothing was changed)"
+  fi
+  pulled="$pulled $image:$TAG@$want"
+}
+pin_image buygo-api "$API_DIGEST"
+pin_image buygo-web "$WEB_DIGEST"
 log "$TAG pulled$pulled" | tee -a "$LOG"
+if [ -n "$WEB_DIGEST" ]; then
+  # Both tags are the digests CI built (checked above): a rollback by hand
+  # takes them from here.
+  log "$TAG digests web=$WEB_DIGEST api=$API_DIGEST" | tee -a "$LOG"
+fi
 
 # The new settings, aside. The running ones are replaced only after the check
 # below and the migration, so a refused or failed run leaves them as they were.

@@ -32,34 +32,79 @@ check() {
 }
 
 TAG=0123456789abcdef0123456789abcdef01234567
+WEB=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+API=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
-# request <command>: the tag request_tag takes from it, or "refused".
-request() { request_tag "$1" || echo refused; }
+# request <command>: what request_fields takes from it, or "refused".
+request() { request_fields "$1" || echo refused; }
 
-check "deploy <tag>" "$TAG" "$(request "deploy $TAG")"
+check "deploy <tag> <web> <api>" "$TAG $WEB $API" "$(request "deploy $TAG $WEB $API")"
 check "no command (a login)" refused "$(request "")"
 check "another command" refused "$(request "cat /opt/buygo/deploy/.env")"
-check "a second command after ;" refused "$(request "deploy $TAG; id")"
-check "a second command after &&" refused "$(request "deploy $TAG && id")"
-check "a second line" refused "$(request "deploy $TAG"$'\n'"id")"
+check "a second command after ;" refused "$(request "deploy $TAG $WEB $API; id")"
+check "a second command after &&" refused "$(request "deploy $TAG $WEB $API && id")"
+check "a second line" refused "$(request "deploy $TAG $WEB $API"$'\n'"id")"
+check "a line break after the API digest" refused "$(request "deploy $TAG $WEB $API"$'\n')"
+check "a line break between the digests" refused "$(request "deploy $TAG $WEB"$'\n'"$API")"
 # shellcheck disable=SC2016 # must arrive unexpanded
 check "a command substitution" refused "$(request 'deploy $(id)')"
 # shellcheck disable=SC2016
 check "backquotes" refused "$(request 'deploy `id`')"
-check "39 characters" refused "$(request "deploy ${TAG%?}")"
-check "41 characters" refused "$(request "deploy ${TAG}0")"
-check "upper case" refused "$(request "deploy 0123456789ABCDEF0123456789abcdef01234567")"
-check "not hex" refused "$(request "deploy 0123456789abcdef0123456789abcdef0123456g")"
-check "a branch name" refused "$(request "deploy main")"
-check "two spaces" refused "$(request "deploy  $TAG")"
-check "a tab" refused "$(request "deploy"$'\t'"$TAG")"
-check "a space at the end" refused "$(request "deploy $TAG ")"
-check "a space in front" refused "$(request " deploy $TAG")"
-check "DEPLOY" refused "$(request "DEPLOY $TAG")"
-check "the script's path" refused "$(request "/opt/buygo/deploy/deploy.sh $TAG")"
+check "39 characters" refused "$(request "deploy ${TAG%?} $WEB $API")"
+check "41 characters" refused "$(request "deploy ${TAG}0 $WEB $API")"
+check "upper case" refused "$(request "deploy 0123456789ABCDEF0123456789abcdef01234567 $WEB $API")"
+check "not hex" refused "$(request "deploy 0123456789abcdef0123456789abcdef0123456g $WEB $API")"
+check "a branch name" refused "$(request "deploy main $WEB $API")"
+check "two spaces" refused "$(request "deploy  $TAG $WEB $API")"
+check "two spaces before a digest" refused "$(request "deploy $TAG  $WEB $API")"
+check "a tab" refused "$(request "deploy"$'\t'"$TAG $WEB $API")"
+check "a tab before a digest" refused "$(request "deploy $TAG $WEB"$'\t'"$API")"
+check "a space at the end" refused "$(request "deploy $TAG $WEB $API ")"
+check "a space in front" refused "$(request " deploy $TAG $WEB $API")"
+check "DEPLOY" refused "$(request "DEPLOY $TAG $WEB $API")"
+check "the script's path" refused "$(request "/opt/buygo/deploy/deploy.sh $TAG $WEB $API")"
 check "scp (old protocol)" refused "$(request "scp -t /opt/buygo/deploy/")"
 check "sftp" refused "$(request "internal-sftp")"
 check "sftp-server" refused "$(request "/usr/libexec/openssh/sftp-server")"
+
+# The digests are required, and exactly sha256: and 64 lowercase hex digits.
+check "no digests (the old request)" refused "$(request "deploy $TAG")"
+check "the old request is named as such" yes "$(old_request "deploy $TAG" && echo yes)"
+check "a digest request is not the old one" no "$(if old_request "deploy $TAG $WEB $API"; then echo yes; else echo no; fi)"
+check "only the web digest" refused "$(request "deploy $TAG $WEB")"
+check "a space after the hash and nothing else" refused "$(request "deploy $TAG ")"
+check "four digests" refused "$(request "deploy $TAG $WEB $API $API")"
+check "digests swapped for a tag" refused "$(request "deploy $TAG latest $API")"
+check "upper case hex in the web digest" refused "$(request "deploy $TAG sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $API")"
+check "one upper case letter in the API digest" refused "$(request "deploy $TAG $WEB ${API%?}F")"
+check "63 hex digits" refused "$(request "deploy $TAG ${WEB%?} $API")"
+check "65 hex digits" refused "$(request "deploy $TAG ${WEB}a $API")"
+check "no sha256: prefix" refused "$(request "deploy $TAG ${WEB#sha256:} $API")"
+check "sha512:" refused "$(request "deploy $TAG sha512:${WEB#sha256:} $API")"
+check "SHA256:" refused "$(request "deploy $TAG SHA256:${WEB#sha256:} $API")"
+check "not hex in the API digest" refused "$(request "deploy $TAG $WEB ${API%?}g")"
+check "a command after the API digest" refused "$(request "deploy $TAG $WEB $API;rm -rf /")"
+check "a command after the API digest, with a space" refused "$(request "deploy $TAG $WEB $API ;rm -rf /")"
+check "a command after the web digest" refused "$(request "deploy $TAG $WEB;rm -rf / $API")"
+check "a command substitution as a digest" refused "$(request "deploy $TAG sha256:\$(id) $API")"
+check "a space inside a digest" refused "$(request "deploy $TAG sha256:${WEB:7:30} ${WEB:37} $API")"
+check "an image name instead of a digest" refused "$(request "deploy $TAG ghcr.io/x/buygo-web@$WEB $API")"
+
+# The whole script, run as sshd runs it: a request it refuses ends with status
+# 2 and a message before anything is touched (no /opt/buygo here, no podman).
+# entry <command>: the exit status and the message.
+entry() {
+  local out status
+  out="$(SSH_ORIGINAL_COMMAND="$1" bash "$here/ci-entry.sh" 2>&1 </dev/null)"
+  status=$?
+  echo "$status ${out#ci-entry: refused: }"
+}
+check "the old request is refused with a reason" \
+  '2 the request has no image digests: send "deploy <hash> <web digest> <api digest>" (the Deploy workflow does); a version is never pulled by its tag alone here' \
+  "$(entry "deploy $TAG")"
+check "a malformed digest is refused before anything runs" \
+  "2 not \"deploy <full commit hash> <sha256:web digest> <sha256:api digest>\": deploy\\ $TAG\\ $WEB\\ ${API%?}F" \
+  "$(entry "deploy $TAG $WEB ${API%?}F")"
 
 # A good set of files, as proxy.Dockerfile puts them in the image.
 good="$work/good"
