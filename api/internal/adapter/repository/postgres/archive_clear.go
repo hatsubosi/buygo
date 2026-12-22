@@ -47,13 +47,19 @@ var archiveClears = []archiveClear{
 	},
 	{
 		noun: "event",
-		due: `SELECT e.id FROM events e WHERE e.archived_at <= ?
-			AND EXISTS (SELECT 1 FROM registrations r JOIN payments p ON p.registration_id = r.id
+		due: `SELECT e.id FROM events e WHERE e.archived_at <= ? AND (
+			EXISTS (SELECT 1 FROM registrations r JOIN payments p ON p.registration_id = r.id
 				WHERE r.event_id = e.id AND p.account_last5 IS NOT NULL)
+			OR EXISTS (SELECT 1 FROM registrations r WHERE r.event_id = e.id AND r.user_id IS NULL
+				AND (r.walk_in_name <> '' OR r.note <> '')))
 			ORDER BY e.id`,
 		lock:         `SELECT id FROM events WHERE id = ? AND archived_at <= ? FOR UPDATE`,
 		lockChildren: `SELECT id FROM registrations WHERE event_id = ? ORDER BY id FOR UPDATE`,
 		clear: []string{
+			// A walk-in has no account to delete: what was typed about them goes
+			// here. '' keeps the row a walk-in (RG-21).
+			`UPDATE registrations SET walk_in_name = '', note = NULL WHERE event_id = ? AND user_id IS NULL
+				AND (walk_in_name <> '' OR note <> '')`,
 			`UPDATE payments SET account_last5 = NULL WHERE account_last5 IS NOT NULL
 				AND registration_id IN (SELECT id FROM registrations WHERE event_id = ?)`,
 		},

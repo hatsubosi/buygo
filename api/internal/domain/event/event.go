@@ -261,6 +261,15 @@ type Repository interface {
 		prepare func(ev *Event) (*Registration, error),
 		change func(tx RegistrationTx, ev *Event, items map[string]*LockedItem, reg *Registration, isNew bool) (remove bool, err error),
 	) (*Registration, *Event, error)
+	// SaveWalkInRegistration is SaveRegistration for a walk-in (RG-21), which
+	// is found by registrationID and never by a user: the row prepare returns
+	// (its ID is registrationID) is simply inserted; with none returned, the
+	// walk-in's row of the event with that ID is locked. A member's
+	// registration is never matched.
+	SaveWalkInRegistration(ctx context.Context, eventID, registrationID string, itemIDs []string,
+		prepare func(ev *Event) (*Registration, error),
+		change func(tx RegistrationTx, ev *Event, items map[string]*LockedItem, reg *Registration, isNew bool) (remove bool, err error),
+	) (*Registration, *Event, error)
 	// GetUserRegistration returns userID's registration for the event, or
 	// ListRegistrations loads the event and every registration of it,
 	// oldest first then by ID, with users, items and payments, from one
@@ -295,7 +304,7 @@ type Repository interface {
 	// ListUserRegistrations lists userID's registrations, newest first,
 	// then by ID, with their events by ID and the total.
 	ListUserRegistrations(ctx context.Context, userID string, limit, offset int) ([]*Registration, map[string]*Event, int, error)
-	// RegistrationOwner returns the event and user of a registration;
-	// ErrNotFound when there is none.
+	// RegistrationOwner returns the event and user of a registration (no user:
+	// "", a walk-in's); ErrNotFound when there is none.
 	RegistrationOwner(ctx context.Context, registrationID string) (eventID, userID string, err error)
 }

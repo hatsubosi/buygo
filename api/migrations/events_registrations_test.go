@@ -26,7 +26,7 @@ func TestMigrations_EventsRegistrations(t *testing.T) {
 		"max_participants", "allow_multiple", "sort_order"}, tableColumns(t, db, "event_items"))
 	assert.Equal(t, []string{"id", "event_id", "min_distinct_items", "discount_amount"}, tableColumns(t, db, "event_discounts"))
 	assert.Equal(t, []string{"id", "event_id", "user_id", "contact_platform", "contact_handle", "note", "discount_amount",
-		"notice_agreed_at", "checkin_code", "created_at", "updated_at"}, tableColumns(t, db, "registrations"))
+		"notice_agreed_at", "checkin_code", "created_at", "updated_at", "walk_in_name"}, tableColumns(t, db, "registrations"))
 	assert.Equal(t, []string{"registration_id", "event_item_id", "quantity", "unit_price", "attended_quantity",
 		"attended_at", "attended_by"}, tableColumns(t, db, "registration_items"))
 	assert.Empty(t, tableColumns(t, db, "discount_rules"), "replaced by event_discounts")

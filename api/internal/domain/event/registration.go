@@ -10,13 +10,16 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
-// Registration is one person's registration for an event (one per person
-// and event, RG-01).
+// Registration is one person's registration for an event (one per user
+// and event, RG-01). A walk-in's (RG-21) has no user, only a typed name.
 type Registration struct {
-	ID              string
-	EventID         string
-	UserID          string
-	User            *user.User
+	ID      string
+	EventID string
+	UserID  string // "" for a walk-in
+	User    *user.User
+	// The walk-in's typed name; "" for a member's, and for a walk-in's after
+	// it was cleared (A-13b), so never what tells the two apart (WalkIn).
+	WalkInName      string
 	ContactPlatform string
 	ContactHandle   string
 	Note            string
@@ -31,6 +34,9 @@ type Registration struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
+
+// WalkIn reports whether r is a walk-in's (RG-21): nobody's own (RG-23).
+func (r *Registration) WalkIn() bool { return r.UserID == "" }
 
 // RegistrationItem is the seats taken of one event item.
 type RegistrationItem struct {

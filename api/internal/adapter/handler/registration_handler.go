@@ -43,6 +43,8 @@ func toProtoRegistration(img image.PublicBase, v *service.RegistrationView, to r
 
 		EventStatus:        toProtoLifecycleStatus(v.EventStatus),
 		EventCoverImageUrl: img.URL(v.Event.CoverImageKey, ""),
+		WalkIn:             r.WalkIn(),
+		WalkInName:         r.WalkInName,
 	}
 	if d := v.Event.RegistrationDeadline; d != nil {
 		out.EventRegistrationDeadline = timestamppb.New(*d)

@@ -501,7 +501,7 @@ web/src/
 | （批次建立商品）                          | 沒有畫面，只給 AI agent 用                                                     | `BatchAddProducts`                                                                                                                                                                                                                                                                                |
 | `/manage/g/:id/costs`                     | 費用、分攤與獲利；重新計價是對話框（`Reprice`，沒有自己的路由）                | `GetGroupBuy`、`UpdateGroupBuy`、`ListCosts`、`AddCost`、`UpdateCost`、`DeleteCost`、`PreviewCostShare`、`ConfirmCostShare`、`UnconfirmCostShare`、`RepriceOrders`、`GetProfitSummary`                                                                                                            |
 | `/manage/e/new`、`/manage/e/:id/settings` | 活動設定                                                                       | `CreateEvent`、`GetEvent`、`UpdateEvent`、`UpdateEventStatus`、`DeleteEvent`、`TransferEvent`、`CreateEventManagerInvite`、`RevokeEventManagerInvite`、`RemoveEventManager`、`AddEventManagersFromFavorites`、`ListFavoriteManagers`、`AddFavoriteManager`、`RemoveFavoriteManager`、`LookupUser` |
-| `/manage/e/:id/registrations`             | 報名與出席（含替還沒報名的人建立，做法同團購）                                 | `GetEvent`、`ListEventRegistrations`、`AdjustRegistration`、`RemoveRegistration`、`SetAttendance`、`LookupUser`                                                                                                                                                                                   |
+| `/manage/e/:id/registrations`             | 報名與出席（含替還沒報名的人建立，做法同團購）                                 | `GetEvent`、`ListEventRegistrations`、`AdjustRegistration`、`AddWalkInRegistration`、`UpdateWalkInRegistration`、`RemoveRegistration`、`SetAttendance`、`LookupUser`                                                                                                                              |
 | `/manage/e/:id/payments`                  | 付款確認（活動；做法同團購的付款確認）                                         | `ListEventRegistrations`（`payment_pending_only`、`not_fully_paid_only`、`overpaid_only`）、`GetEvent`（`pending_payment_count`）、`ConfirmRegistrationPayment`、`RejectRegistrationPayment`、`AddRegistrationPayment`                                                                            |
 
 管理端的規則：
@@ -541,7 +541,7 @@ web/src/
 - 編輯商品（對話框，手機是整個畫面）：名稱、原始價格、商品圖、說明先出現；來源連結、這項商品自己的匯率與進位是「加上⋯」（整單計價時沒有後者）。
   規格一個一塊：名稱、（各規格自訂價格時）價格、數量上限、每人限購；規格的來源連結與規格圖是「加上⋯」；右邊是「移除」，有人訂的寫「已訂 2，不能移除」。
   「所有規格同價／各規格自訂價格」是兩段的切換鈕；下面是「新增規格」與「套用規格模板」。最下面「刪除這項商品」，有人訂了就不能按，旁邊寫「已訂 2，不能刪除」。
-- 報名與出席（`/manage/e/:id/registrations`）：標題右邊是「掃報到碼」（這一頁的主要按鈕；不到 900px 時改成固定在畫面最下面的一條）與「替別人報名」（次要），已封存時都不能按。最上面一張單子「已到 / 已報」（單位是名額）：一個項目一格，大的數字是已到，後面是已報；
+- 報名與出席（`/manage/e/:id/registrations`）：標題右邊是「掃報到碼」（這一頁的主要按鈕；不到 900px 時改成固定在畫面最下面的一條）與「替別人報名」「現場報名」（次要），已封存時都不能按。最上面一張單子「已到 / 已報」（單位是名額）：一個項目一格，大的數字是已到，後面是已報；
   下面寫上限（額滿時加「已額滿」），有設下限才寫下限，未達下限是 `--warn`。再來是搜尋框（「搜尋姓名或聯絡方式」）與篩選鈕（全部、還沒到齊、未付清、每個項目一顆）。
   名單一筆報名一張卡（`event/registration-card`，報到頁也用它）：名字與聯絡方式、「全部到齊」、一個項目一列、付款一行。
   項目那一列整列可以按：一個名額的是勾，再按一下取消；多名額的框裡是已到幾個，按一下加一，滿了就停、不會回到 0，要改少用旁邊的減一（旁邊另有加一；兩顆各畫 40px，可以按的範圍各 44px，往外側補、不互相蓋到）。只到一部分時框是主色的框與字、列不亮，全到的那一列才亮起來（`.is-lit`）；一筆報名全到齊後「全部到齊」換成「已到齊」的印章，卡片左邊一條綠。
@@ -549,6 +549,8 @@ web/src/
   一進頁面就已經到齊的直接是收著的、印章不動；把出席改少就自己打開；900px 起與報到頁不收。裝置設定減少動態時沒有動作、也不等那 0.7 秒。
   付款那一行是一個標籤加一句話：還有差額時是「應補 NT$710」或「應退 NT$90」（琥珀色），沒有差額時是付款狀態；後面寫付款狀態、有確認過的款項時寫應付與已付、有折時寫多項目優惠；右邊是「付款紀錄」。
   點名字就是修改報名（對話框，標題「修改報名：〈名字〉」，下面不再重複名字），沒有另一顆按鈕；「移除報名」在那個對話框的最下面，有已到名額時不能按、旁邊寫「有已到名額，不能移除」（RG-10），按了先關掉對話框再問一次。
+  「現場報名」（`walk-in-dialog`，RG-21）給現場沒有帳號的人：名字、項目、備註（下面寫「不要在這裡寫電話、帳號等聯絡方式。」），沒有查使用者的那一步。名單上這種列的名字旁邊有「現場」標籤，點名字開同一個對話框改（「儲存修改」、「移除報名」）。
+  名字一律用 `core/event/registrant-name.ts`（成員的顯示名稱；現場報名是填的名字，清掉後是「現場報名」）。送出中不能再按、不自動重送；連不上或不知道結果時先重新讀名單，新增的對話框寫「不確定有沒有加上。請先關掉這個視窗看名單，沒有再加一次。」
   900px 起名單是一張表的樣子：成員、項目、付款、全部到齊四欄，表頭捲動時停在頂端。項目 6 個以內時一個項目一欄（可以多名額的那一欄寬一倍），項目名稱只寫在表頭，沒報那一項的格子空著；
   超過 6 個就不對欄，名稱回到格子裡、一格接一格換行。不到 900px 是一人一塊，項目疊成一疊。最下面「顯示 3 筆，共 3 筆。點名字可以修改報名或移除報名。」
 - 掃報到碼（`manage/event/registrations/scan-panel`）：蓋在名單上面的一層，不到 900px 是整個畫面，900px 起是中間 440px 寬的一塊、後面的名單變暗。不是 `UiDialog`：裡面還要開收款的對話框。

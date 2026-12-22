@@ -33,6 +33,8 @@
     - [AddMyRegistrationPaymentResponse](#buygo-v1-AddMyRegistrationPaymentResponse)
     - [AddRegistrationPaymentRequest](#buygo-v1-AddRegistrationPaymentRequest)
     - [AddRegistrationPaymentResponse](#buygo-v1-AddRegistrationPaymentResponse)
+    - [AddWalkInRegistrationRequest](#buygo-v1-AddWalkInRegistrationRequest)
+    - [AddWalkInRegistrationResponse](#buygo-v1-AddWalkInRegistrationResponse)
     - [AdjustRegistrationRequest](#buygo-v1-AdjustRegistrationRequest)
     - [AdjustRegistrationResponse](#buygo-v1-AdjustRegistrationResponse)
     - [AttendanceInput](#buygo-v1-AttendanceInput)
@@ -94,6 +96,8 @@
     - [UpdateEventStatusResponse](#buygo-v1-UpdateEventStatusResponse)
     - [UpdateMyRegistrationPaymentRequest](#buygo-v1-UpdateMyRegistrationPaymentRequest)
     - [UpdateMyRegistrationPaymentResponse](#buygo-v1-UpdateMyRegistrationPaymentResponse)
+    - [UpdateWalkInRegistrationRequest](#buygo-v1-UpdateWalkInRegistrationRequest)
+    - [UpdateWalkInRegistrationResponse](#buygo-v1-UpdateWalkInRegistrationResponse)
   
     - [EventService](#buygo-v1-EventService)
   
@@ -791,6 +795,39 @@ Derived state of an order or registration. Never stored.
 
 
 
+<a name="buygo-v1-AddWalkInRegistrationRequest"></a>
+
+### AddWalkInRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+| name | [string](#string) |  | 1 to 50 characters once the spaces around it are trimmed. |
+| items | [RegistrationItemInput](#buygo-v1-RegistrationItemInput) | repeated | At least one. |
+| note | [string](#string) |  | At most 500 characters. |
+
+
+
+
+
+
+<a name="buygo-v1-AddWalkInRegistrationResponse"></a>
+
+### AddWalkInRegistrationResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-AdjustRegistrationRequest"></a>
 
 ### AdjustRegistrationRequest
@@ -1464,6 +1501,8 @@ With several rules the largest applicable discount wins.
 | event_status | [LifecycleStatus](#buygo-v1-LifecycleStatus) |  | The event&#39;s status after applying the registration deadline, archived included, so a list of registrations needs no second lookup. |
 | event_registration_deadline | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | The event&#39;s registration deadline. Unset means none. |
 | event_cover_image_url | [string](#string) |  | The address of the event&#39;s cover picture, so a list of registrations needs no second lookup. Empty when the event has none. |
+| walk_in | [bool](#bool) |  | True for a walk-in (rule RG-21): there is no user, and contact carries only the note. |
+| walk_in_name | [string](#string) |  | The walk-in&#39;s typed name. Empty for a member&#39;s registration, and for a walk-in&#39;s once the name has been cleared, 90 days after the event was archived (rule EV-04). |
 
 
 
@@ -1808,6 +1847,39 @@ With several rules the largest applicable discount wins.
 
 
 
+
+<a name="buygo-v1-UpdateWalkInRegistrationRequest"></a>
+
+### UpdateWalkInRegistrationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration_id | [string](#string) |  |  |
+| name | [string](#string) |  |  |
+| items | [RegistrationItemInput](#buygo-v1-RegistrationItemInput) | repeated | The complete list: items not listed are dropped. At least one. |
+| note | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateWalkInRegistrationResponse"></a>
+
+### UpdateWalkInRegistrationResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| registration | [Registration](#buygo-v1-Registration) |  |  |
+
+
+
+
+
  
 
  
@@ -1847,6 +1919,8 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | DeleteMyRegistrationPayment | [DeleteMyRegistrationPaymentRequest](#buygo-v1-DeleteMyRegistrationPaymentRequest) | [DeleteMyRegistrationPaymentResponse](#buygo-v1-DeleteMyRegistrationPaymentResponse) | DeleteMyRegistrationPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (registrant) |
 | ListEventRegistrations | [ListEventRegistrationsRequest](#buygo-v1-ListEventRegistrationsRequest) | [ListEventRegistrationsResponse](#buygo-v1-ListEventRegistrationsResponse) | ListEventRegistrations lists registrations, optionally only those including one item. Access: Authenticated (creator or manager) |
 | AdjustRegistration | [AdjustRegistrationRequest](#buygo-v1-AdjustRegistrationRequest) | [AdjustRegistrationResponse](#buygo-v1-AdjustRegistrationResponse) | AdjustRegistration changes a member&#39;s registration on their behalf, at any time until the event is archived (then FailedPrecondition). Still bound by item capacity. Creates the registration if the member has none. Access: Authenticated (creator or manager) |
+| AddWalkInRegistration | [AddWalkInRegistrationRequest](#buygo-v1-AddWalkInRegistrationRequest) | [AddWalkInRegistrationResponse](#buygo-v1-AddWalkInRegistrationResponse) | AddWalkInRegistration registers a person at the venue who has no account, by a typed name (rule RG-21), at any time until the event is archived (then FailedPrecondition). One row is one person: the same name twice is two people. Still bound by item capacity. Access: Authenticated (creator or manager) |
+| UpdateWalkInRegistration | [UpdateWalkInRegistrationRequest](#buygo-v1-UpdateWalkInRegistrationRequest) | [UpdateWalkInRegistrationResponse](#buygo-v1-UpdateWalkInRegistrationResponse) | UpdateWalkInRegistration replaces a walk-in&#39;s name, items and note (rule RG-22). A member&#39;s registration is refused (FailedPrecondition), and so is an archived event. RemoveRegistration removes a walk-in like any registration. Access: Authenticated (creator or manager of the registration&#39;s event) |
 | RemoveRegistration | [RemoveRegistrationRequest](#buygo-v1-RemoveRegistrationRequest) | [RemoveRegistrationResponse](#buygo-v1-RemoveRegistrationResponse) | RemoveRegistration removes a member&#39;s registration, for cancellations the member can no longer do themself. Refused while the confirmed payments do not sum to zero: record the refund first as a negative AddRegistrationPayment. Then refused while any seat has arrived (BELOW_ATTENDED): set attendance back to 0 first. Refused once the event is archived (FailedPrecondition). Access: Authenticated (creator or manager) |
 | AddRegistrationPayment | [AddRegistrationPaymentRequest](#buygo-v1-AddRegistrationPaymentRequest) | [AddRegistrationPaymentResponse](#buygo-v1-AddRegistrationPaymentResponse) | AddRegistrationPayment records a payment on the member&#39;s behalf, already confirmed. A negative amount records a refund. Access: Authenticated (creator or manager) |
 | ConfirmRegistrationPayment | [ConfirmRegistrationPaymentRequest](#buygo-v1-ConfirmRegistrationPaymentRequest) | [ConfirmRegistrationPaymentResponse](#buygo-v1-ConfirmRegistrationPaymentResponse) | ConfirmRegistrationPayment confirms one payment record. Access: Authenticated (creator or manager) |

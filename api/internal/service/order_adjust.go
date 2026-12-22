@@ -225,11 +225,7 @@ func (s *GroupBuyService) writeAdjustment(ctx context.Context, orderID, adjustme
 	o, gb, err := s.repo.WriteOrderAdjustment(ctx, orderID, adjustmentID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.AdjustmentWrite, error) {
 		// An adjustment's own ID is seen by the same people as a payment
 		// record's (AZ-01): to anyone else it does not exist.
-		owner := ""
-		if adjustmentID != "" {
-			owner = o.UserID
-		}
-		if err := managedPaymentCheck(c, gb, owner); err != nil {
+		if err := managedPaymentCheck(c, gb, adjustmentID != "", o.UserID); err != nil {
 			return nil, err
 		}
 		return change(c, o)
@@ -290,11 +286,7 @@ func (s *GroupBuyService) writeManagedPayment(ctx context.Context, orderID, paym
 	}
 	c := caller{id: userID, role: role, ok: true}
 	o, gb, err := s.repo.WriteOrderPayment(ctx, orderID, paymentID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
-		owner := ""
-		if paymentID != "" {
-			owner = o.UserID
-		}
-		if err := managedPaymentCheck(c, gb, owner); err != nil {
+		if err := managedPaymentCheck(c, gb, paymentID != "", o.UserID); err != nil {
 			return nil, err
 		}
 		return change(c, gb, o)

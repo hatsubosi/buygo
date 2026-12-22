@@ -20,6 +20,7 @@ import {
   type Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../../../core/event/event.service';
+import { registrantName } from '../../../../core/event/registrant-name';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
 import { Busy } from '../../../../core/layout/busy';
 import { FavoritesService } from '../../../../core/user/favorites.service';
@@ -57,6 +58,7 @@ import {
   registrationRow,
   type ChipKey,
 } from './registrations-view';
+import { WalkInDialogComponent, type WalkInDialogData } from './walk-in-dialog';
 
 /** How long a typed search waits before it is sent. */
 export const SEARCH_DELAY_MS = 300;
@@ -65,12 +67,28 @@ const LOOKUP_PAGE = 200;
 
 export const ARCHIVED_TEXT = '活動已封存，出席紀錄不能再改';
 export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
+export const UNSURE_ADD_TEXT = '不確定有沒有加上。請先關掉這個視窗看名單，沒有再加一次。';
+
+/** Whether the request may have been carried out although no answer came back. */
+function outcomeUnknown(err: unknown): boolean {
+  if (!(err instanceof ConnectError)) return true;
+  return [Code.Unavailable, Code.Unknown, Code.DeadlineExceeded, Code.Canceled].includes(err.code);
+}
+
+/** The seats chosen in a dialog, as the request sends them. */
+function itemInputs(seats: ReadonlyMap<string, number>) {
+  return [...seats]
+    .filter(([, q]) => q > 0)
+    .map(([eventItemId, quantity]) =>
+      create(RegistrationItemInputSchema, { eventItemId, quantity }),
+    );
+}
 
 /**
  * /manage/e/:id/registrations: each item's arrived and registered seats, a
  * search, the filters, and one card per registration (app-registration-card)
  * with its attendance and what it owes. Pressing a name opens 修改報名, which
- * also holds 移除報名. From 900px the cards are rows under one header, one
+ * also holds 移除報名; 現場報名 adds someone who has no account. From 900px the cards are rows under one header, one
  * column per item while they are few enough to line up.
  *
  * 掃報到碼 (the bar at the bottom of a phone, beside the heading from 900px)
@@ -299,6 +317,11 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   }
 
   protected adjust(r?: Registration): void {
+    // A walk-in has no user to look up and no contact: its own dialog.
+    if (r?.walkIn) {
+      this.walkIn(r);
+      return;
+    }
     let removing: Registration | undefined;
     const data: RegistrationDialogData = {
       items: this.items(),
@@ -312,11 +335,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
           return await this.events.adjustRegistration(
             this.id,
             userId,
-            [...seats]
-              .filter(([, q]) => q > 0)
-              .map(([eventItemId, quantity]) =>
-                create(RegistrationItemInputSchema, { eventItemId, quantity }),
-              ),
+            itemInputs(seats),
             create(ContactSchema, {
               platform: contact.platform,
               handle: contact.handle.trim(),
@@ -333,15 +352,51 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
         RegistrationDialogComponent,
         { data, size: 'form', sheetOnPhone: true },
       )
-      .closed.subscribe((saved) => {
-        if (removing) {
-          this.remove(removing);
-          return;
+      .closed.subscribe((saved) => this.afterDialog(removing, !!saved));
+  }
+
+  /** 現場報名, or 修改報名 of a walk-in (RG-21, RG-22). */
+  protected walkIn(r?: Registration): void {
+    let removing: Registration | undefined;
+    let unsure = false;
+    const data: WalkInDialogData = {
+      items: this.items(),
+      registration: r,
+      remove: (registration) => (removing = registration),
+      run: async (name, seats, note) => {
+        try {
+          return r
+            ? await this.events.updateWalkInRegistration(r.id, name, itemInputs(seats), note)
+            : await this.events.addWalkInRegistration(this.id, name, itemInputs(seats), note);
+        } catch (err) {
+          // It may have been saved: the list says, and a resent add would be a second person.
+          if (outcomeUnknown(err)) {
+            unsure = true;
+            void this.load();
+            if (!r) throw new Error(UNSURE_ADD_TEXT, { cause: err });
+          }
+          throw new Error(registrationErrorMessage(err), { cause: err });
         }
-        if (!saved) return;
-        void this.load();
-        void this.frame?.refresh().catch(() => undefined);
-      });
+      },
+    };
+    this.dialog
+      .open<WalkInDialogComponent, WalkInDialogData, Registration>(WalkInDialogComponent, {
+        data,
+        size: 'form',
+        sheetOnPhone: true,
+      })
+      .closed.subscribe((saved) => this.afterDialog(removing, !!saved || unsure));
+  }
+
+  /** Once a registration's dialog has closed: ask about a removal, or read the list again. */
+  private afterDialog(removing: Registration | undefined, changed: boolean): void {
+    if (removing) {
+      this.remove(removing);
+      return;
+    }
+    if (!changed) return;
+    void this.load();
+    void this.frame?.refresh().catch(() => undefined);
   }
 
   protected payments(r: Registration): void {
@@ -370,7 +425,7 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
   /** 移除報名, asked from 修改報名 (it refuses there once seats have arrived, RG-10). */
   private remove(r: Registration): void {
     const data: UiConfirmData = {
-      title: `移除 ${r.user?.displayName ?? ''} 的報名？`,
+      title: `移除 ${registrantName(r)} 的報名？`,
       body: '報名與付款紀錄會一起刪除；收過錢的要先記一筆退款。',
       action: '移除報名',
       run: async () => {

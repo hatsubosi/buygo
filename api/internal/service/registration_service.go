@@ -258,13 +258,29 @@ func applySeats(tx event.RegistrationTx, items map[string]*event.LockedItem, r *
 	return nil
 }
 
-// saveRegistration runs the repository save and makes the view.
+// registrationSave is a repository save of one registration, named by key: a
+// member's by the user (SaveRegistration), a walk-in's by its ID
+// (SaveWalkInRegistration).
+type registrationSave func(ctx context.Context, eventID, key string, itemIDs []string,
+	prepare func(ev *event.Event) (*event.Registration, error),
+	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error),
+) (*event.Registration, *event.Event, error)
+
+// saveRegistration saves a member's registration and makes the view.
 func (s *EventService) saveRegistration(ctx context.Context, userID, eventID string, itemIDs []string,
 	prepare func(ev *event.Event) (*event.Registration, error),
 	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error),
 ) (*RegistrationView, bool, error) {
+	return s.saveWith(ctx, s.repo.SaveRegistration, eventID, userID, itemIDs, prepare, change)
+}
+
+// saveWith runs the repository save and makes the view.
+func (s *EventService) saveWith(ctx context.Context, save registrationSave, eventID, key string, itemIDs []string,
+	prepare func(ev *event.Event) (*event.Registration, error),
+	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error),
+) (*RegistrationView, bool, error) {
 	var removed bool
-	stored, ev, err := s.repo.SaveRegistration(ctx, eventID, userID, itemIDs, prepare,
+	stored, ev, err := save(ctx, eventID, key, itemIDs, prepare,
 		func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, r *event.Registration, isNew bool) (bool, error) {
 			remove, err := change(tx, ev, items, r, isNew)
 			removed = remove

@@ -8,6 +8,7 @@
 # 2026-12-14：規格補上 price_final（PR-13 之後必填，之前漏改）；對 PostgreSQL 19 重跑，全部符合預期。
 # 2026-12-22：加上追蹤號碼（TN）的長度檢查、「恰好一個擁有者」與連帶刪除。
 # 2026-12-22：加上取貨碼（QR-03）：每一句寫入訂單的 SQL 都要給。
+# 2026-12-22：加上現場報名（RG-21）的檢查。
 # 這支腳本永遠以 0 結束：要讀輸出。`ERROR` 只能出現在 `ok … -> ERROR` 的行，或標題寫明會出錯的那一段；
 # 別處出現 `ERROR`（例如某一句 SQL 寫壞了，後面的檢查就沒跑到）就是這支腳本或 schema.sql 有錯。
 cd "$(dirname "$0")" || exit 1
@@ -48,6 +49,17 @@ expect_err "pickup code shorter than 22" "insert into orders(id,group_buy_id,use
 expect_err "tracking number empty" "insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB','',(select id from users limit 1))"
 expect_err "tracking number longer than 40" "insert into tracking_numbers(id,group_buy_id,number,created_by) values(gen_random_uuid(),'$GB',repeat('號',41),(select id from users limit 1))"
 expect_err "tracking number without an owner" "insert into tracking_numbers(id,number,created_by) values(gen_random_uuid(),'x',(select id from users limit 1))"
+EV=00000000-0000-0000-0000-0000000000e9
+P -v ON_ERROR_STOP=1 -c "insert into events(id,creator_id,title,start_time,end_time) values('$EV',(select id from users limit 1),'e',now(),now())"
+walkin() { echo "insert into registrations(id,event_id,user_id,walk_in_name,contact_platform,contact_handle,checkin_code) values(gen_random_uuid(),'$EV',$1,$2,$3,$4,gen_random_uuid()::text)"; }
+expect_err "registration with neither user nor walk-in name" "$(walkin null null null null)"
+expect_err "walk-in with a user" "$(walkin '(select id from users limit 1)' "'x'" "'line'" "'h'")"
+expect_err "walk-in with a contact" "$(walkin null "'x'" "'line'" "'h'")"
+expect_err "member without a contact" "$(walkin '(select id from users limit 1)' null null null)"
+expect_err "walk-in name longer than 50" "$(walkin null "repeat('字',51)" null null)"
+echo "--- two walk-ins of one name in one event: expect 2"
+P -c "$(walkin null "'同名'" null null); $(walkin null "'同名'" null null); select count(*) from registrations where event_id='$EV'"
+P -c "delete from registrations where event_id='$EV'; delete from events where id='$EV'"
 expect_err "tracking number with two owners" "insert into orders(id,group_buy_id,user_id,contact_platform,contact_handle,pickup_code,created_at) values('00000000-0000-0000-0000-0000000000e2','$GB',(select id from users limit 1),'line','h',gen_random_uuid()::text,now()); insert into tracking_numbers(id,group_buy_id,order_id,number,created_by) values(gen_random_uuid(),'$GB','00000000-0000-0000-0000-0000000000e2','x',(select id from users limit 1))"
 expect_err "tracking note longer than 30" "insert into tracking_numbers(id,group_buy_id,number,note,created_by) values(gen_random_uuid(),'$GB','x',repeat('註',31),(select id from users limit 1))"
 P -c "delete from orders"

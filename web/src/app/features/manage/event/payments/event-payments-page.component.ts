@@ -13,6 +13,7 @@ import type {
   Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { EventService, type RegistrationFilter } from '../../../../core/event/event.service';
+import { WALK_IN_LABEL } from '../../../../core/event/registrant-name';
 import { Busy } from '../../../../core/layout/busy';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
@@ -153,7 +154,8 @@ export class EventPaymentsPageComponent implements OnInit {
   protected readonly link = (card: PaymentCard): PaymentCardLink => ({
     text: '查看報名',
     commands: ['/manage/e', this.id, 'registrations'],
-    queryParams: { q: card.name },
+    // A walk-in whose name was cleared (EV-04) has nothing to be searched by.
+    queryParams: card.name === WALK_IN_LABEL ? {} : { q: card.name },
   });
 
   private generation = 0;

@@ -279,4 +279,26 @@ describe('EventPaymentsPageComponent', () => {
     expect(el.querySelector('ui-not-found')).not.toBeNull();
     expect(el.querySelector('[role="group"], input[type="search"], h2')).toBeNull();
   });
+
+  it('names a walk-in’s card, and searches the list by a name only while there is one', async () => {
+    const walkIn = (id: string, walkInName: string) => {
+      const r = reg(id, '', PaymentRecordStatus.CONFIRMED);
+      r.user = undefined;
+      r.walkIn = true;
+      r.walkInName = walkInName;
+      return r;
+    };
+    const { el, events, settle } = await setup(LifecycleStatus.OPEN, { paymentPendingCount: 0 });
+    events.listRegistrations.mockResolvedValue(res([walkIn('w1', '小安'), walkIn('w2', '')]));
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => text(b).startsWith('未付清'))
+      ?.click();
+    await settle();
+    expect(text(el)).toContain('小安');
+    expect(text(el)).toContain('現場報名');
+    const links = Array.from(el.querySelectorAll('a'))
+      .filter((a) => text(a).startsWith('查看報名'))
+      .map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
+    expect(links).toEqual(['/manage/e/e1/registrations?q=小安', '/manage/e/e1/registrations']);
+  });
 });

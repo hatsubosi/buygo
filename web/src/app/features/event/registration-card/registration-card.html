@@ -7,6 +7,10 @@
     (click)="opened.emit()"
   >
     <b class="who__name">{{ name() }}</b>
+    @if (registration().walkIn) {
+      <!-- The span takes the row: the tag stays as wide as its word. -->
+      <span><ui-tag class="who__tag" tone="neutral">現場</ui-tag></span>
+    }
     @if (contact()) {
       <span class="who__contact">{{ contact() }}</span>
     }

@@ -11,6 +11,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
 import type { Event, Registration } from '../../core/api/gen/buygo/v1/event_pb';
 import { EventService } from '../../core/event/event.service';
+import { registrantName } from '../../core/event/registrant-name';
 import { registrationErrorMessage } from '../../core/event/registration-error';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
@@ -79,7 +80,10 @@ export class CheckinPageComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
-  protected readonly name = computed(() => this.registration()?.user?.displayName ?? '');
+  protected readonly name = computed(() => {
+    const r = this.registration();
+    return r ? registrantName(r) : '';
+  });
   protected readonly contact = computed(() => {
     const c = this.registration()?.contact;
     return c && c.handle ? `${platformLabel(c.platform)} · ${c.handle}` : '';

@@ -97,6 +97,12 @@ const (
 	// EventServiceAdjustRegistrationProcedure is the fully-qualified name of the EventService's
 	// AdjustRegistration RPC.
 	EventServiceAdjustRegistrationProcedure = "/buygo.v1.EventService/AdjustRegistration"
+	// EventServiceAddWalkInRegistrationProcedure is the fully-qualified name of the EventService's
+	// AddWalkInRegistration RPC.
+	EventServiceAddWalkInRegistrationProcedure = "/buygo.v1.EventService/AddWalkInRegistration"
+	// EventServiceUpdateWalkInRegistrationProcedure is the fully-qualified name of the EventService's
+	// UpdateWalkInRegistration RPC.
+	EventServiceUpdateWalkInRegistrationProcedure = "/buygo.v1.EventService/UpdateWalkInRegistration"
 	// EventServiceRemoveRegistrationProcedure is the fully-qualified name of the EventService's
 	// RemoveRegistration RPC.
 	EventServiceRemoveRegistrationProcedure = "/buygo.v1.EventService/RemoveRegistration"
@@ -205,6 +211,16 @@ type EventServiceClient interface {
 	// registration if the member has none.
 	// Access: Authenticated (creator or manager)
 	AdjustRegistration(context.Context, *connect.Request[v1.AdjustRegistrationRequest]) (*connect.Response[v1.AdjustRegistrationResponse], error)
+	// AddWalkInRegistration registers a person at the venue who has no account, by a typed name
+	// (rule RG-21), at any time until the event is archived (then FailedPrecondition). One row is one
+	// person: the same name twice is two people. Still bound by item capacity.
+	// Access: Authenticated (creator or manager)
+	AddWalkInRegistration(context.Context, *connect.Request[v1.AddWalkInRegistrationRequest]) (*connect.Response[v1.AddWalkInRegistrationResponse], error)
+	// UpdateWalkInRegistration replaces a walk-in's name, items and note (rule RG-22). A member's
+	// registration is refused (FailedPrecondition), and so is an archived event.
+	// RemoveRegistration removes a walk-in like any registration.
+	// Access: Authenticated (creator or manager of the registration's event)
+	UpdateWalkInRegistration(context.Context, *connect.Request[v1.UpdateWalkInRegistrationRequest]) (*connect.Response[v1.UpdateWalkInRegistrationResponse], error)
 	// RemoveRegistration removes a member's registration, for cancellations the member can no
 	// longer do themself. Refused while the confirmed payments do not sum to zero: record the
 	// refund first as a negative AddRegistrationPayment. Then refused while any seat has
@@ -375,6 +391,18 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("AdjustRegistration")),
 			connect.WithClientOptions(opts...),
 		),
+		addWalkInRegistration: connect.NewClient[v1.AddWalkInRegistrationRequest, v1.AddWalkInRegistrationResponse](
+			httpClient,
+			baseURL+EventServiceAddWalkInRegistrationProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("AddWalkInRegistration")),
+			connect.WithClientOptions(opts...),
+		),
+		updateWalkInRegistration: connect.NewClient[v1.UpdateWalkInRegistrationRequest, v1.UpdateWalkInRegistrationResponse](
+			httpClient,
+			baseURL+EventServiceUpdateWalkInRegistrationProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("UpdateWalkInRegistration")),
+			connect.WithClientOptions(opts...),
+		),
 		removeRegistration: connect.NewClient[v1.RemoveRegistrationRequest, v1.RemoveRegistrationResponse](
 			httpClient,
 			baseURL+EventServiceRemoveRegistrationProcedure,
@@ -438,6 +466,8 @@ type eventServiceClient struct {
 	deleteMyRegistrationPayment   *connect.Client[v1.DeleteMyRegistrationPaymentRequest, v1.DeleteMyRegistrationPaymentResponse]
 	listEventRegistrations        *connect.Client[v1.ListEventRegistrationsRequest, v1.ListEventRegistrationsResponse]
 	adjustRegistration            *connect.Client[v1.AdjustRegistrationRequest, v1.AdjustRegistrationResponse]
+	addWalkInRegistration         *connect.Client[v1.AddWalkInRegistrationRequest, v1.AddWalkInRegistrationResponse]
+	updateWalkInRegistration      *connect.Client[v1.UpdateWalkInRegistrationRequest, v1.UpdateWalkInRegistrationResponse]
 	removeRegistration            *connect.Client[v1.RemoveRegistrationRequest, v1.RemoveRegistrationResponse]
 	addRegistrationPayment        *connect.Client[v1.AddRegistrationPaymentRequest, v1.AddRegistrationPaymentResponse]
 	confirmRegistrationPayment    *connect.Client[v1.ConfirmRegistrationPaymentRequest, v1.ConfirmRegistrationPaymentResponse]
@@ -554,6 +584,16 @@ func (c *eventServiceClient) ListEventRegistrations(ctx context.Context, req *co
 // AdjustRegistration calls buygo.v1.EventService.AdjustRegistration.
 func (c *eventServiceClient) AdjustRegistration(ctx context.Context, req *connect.Request[v1.AdjustRegistrationRequest]) (*connect.Response[v1.AdjustRegistrationResponse], error) {
 	return c.adjustRegistration.CallUnary(ctx, req)
+}
+
+// AddWalkInRegistration calls buygo.v1.EventService.AddWalkInRegistration.
+func (c *eventServiceClient) AddWalkInRegistration(ctx context.Context, req *connect.Request[v1.AddWalkInRegistrationRequest]) (*connect.Response[v1.AddWalkInRegistrationResponse], error) {
+	return c.addWalkInRegistration.CallUnary(ctx, req)
+}
+
+// UpdateWalkInRegistration calls buygo.v1.EventService.UpdateWalkInRegistration.
+func (c *eventServiceClient) UpdateWalkInRegistration(ctx context.Context, req *connect.Request[v1.UpdateWalkInRegistrationRequest]) (*connect.Response[v1.UpdateWalkInRegistrationResponse], error) {
+	return c.updateWalkInRegistration.CallUnary(ctx, req)
 }
 
 // RemoveRegistration calls buygo.v1.EventService.RemoveRegistration.
@@ -674,6 +714,16 @@ type EventServiceHandler interface {
 	// registration if the member has none.
 	// Access: Authenticated (creator or manager)
 	AdjustRegistration(context.Context, *connect.Request[v1.AdjustRegistrationRequest]) (*connect.Response[v1.AdjustRegistrationResponse], error)
+	// AddWalkInRegistration registers a person at the venue who has no account, by a typed name
+	// (rule RG-21), at any time until the event is archived (then FailedPrecondition). One row is one
+	// person: the same name twice is two people. Still bound by item capacity.
+	// Access: Authenticated (creator or manager)
+	AddWalkInRegistration(context.Context, *connect.Request[v1.AddWalkInRegistrationRequest]) (*connect.Response[v1.AddWalkInRegistrationResponse], error)
+	// UpdateWalkInRegistration replaces a walk-in's name, items and note (rule RG-22). A member's
+	// registration is refused (FailedPrecondition), and so is an archived event.
+	// RemoveRegistration removes a walk-in like any registration.
+	// Access: Authenticated (creator or manager of the registration's event)
+	UpdateWalkInRegistration(context.Context, *connect.Request[v1.UpdateWalkInRegistrationRequest]) (*connect.Response[v1.UpdateWalkInRegistrationResponse], error)
 	// RemoveRegistration removes a member's registration, for cancellations the member can no
 	// longer do themself. Refused while the confirmed payments do not sum to zero: record the
 	// refund first as a negative AddRegistrationPayment. Then refused while any seat has
@@ -840,6 +890,18 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("AdjustRegistration")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceAddWalkInRegistrationHandler := connect.NewUnaryHandler(
+		EventServiceAddWalkInRegistrationProcedure,
+		svc.AddWalkInRegistration,
+		connect.WithSchema(eventServiceMethods.ByName("AddWalkInRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	eventServiceUpdateWalkInRegistrationHandler := connect.NewUnaryHandler(
+		EventServiceUpdateWalkInRegistrationProcedure,
+		svc.UpdateWalkInRegistration,
+		connect.WithSchema(eventServiceMethods.ByName("UpdateWalkInRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
 	eventServiceRemoveRegistrationHandler := connect.NewUnaryHandler(
 		EventServiceRemoveRegistrationProcedure,
 		svc.RemoveRegistration,
@@ -922,6 +984,10 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceListEventRegistrationsHandler.ServeHTTP(w, r)
 		case EventServiceAdjustRegistrationProcedure:
 			eventServiceAdjustRegistrationHandler.ServeHTTP(w, r)
+		case EventServiceAddWalkInRegistrationProcedure:
+			eventServiceAddWalkInRegistrationHandler.ServeHTTP(w, r)
+		case EventServiceUpdateWalkInRegistrationProcedure:
+			eventServiceUpdateWalkInRegistrationHandler.ServeHTTP(w, r)
 		case EventServiceRemoveRegistrationProcedure:
 			eventServiceRemoveRegistrationHandler.ServeHTTP(w, r)
 		case EventServiceAddRegistrationPaymentProcedure:
@@ -1029,6 +1095,14 @@ func (UnimplementedEventServiceHandler) ListEventRegistrations(context.Context, 
 
 func (UnimplementedEventServiceHandler) AdjustRegistration(context.Context, *connect.Request[v1.AdjustRegistrationRequest]) (*connect.Response[v1.AdjustRegistrationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.AdjustRegistration is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) AddWalkInRegistration(context.Context, *connect.Request[v1.AddWalkInRegistrationRequest]) (*connect.Response[v1.AddWalkInRegistrationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.AddWalkInRegistration is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) UpdateWalkInRegistration(context.Context, *connect.Request[v1.UpdateWalkInRegistrationRequest]) (*connect.Response[v1.UpdateWalkInRegistrationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.UpdateWalkInRegistration is not implemented"))
 }
 
 func (UnimplementedEventServiceHandler) RemoveRegistration(context.Context, *connect.Request[v1.RemoveRegistrationRequest]) (*connect.Response[v1.RemoveRegistrationResponse], error) {

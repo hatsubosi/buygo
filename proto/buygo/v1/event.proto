@@ -126,6 +126,18 @@ service EventService {
   // Access: Authenticated (creator or manager)
   rpc AdjustRegistration(AdjustRegistrationRequest) returns (AdjustRegistrationResponse);
 
+  // AddWalkInRegistration registers a person at the venue who has no account, by a typed name
+  // (rule RG-21), at any time until the event is archived (then FailedPrecondition). One row is one
+  // person: the same name twice is two people. Still bound by item capacity.
+  // Access: Authenticated (creator or manager)
+  rpc AddWalkInRegistration(AddWalkInRegistrationRequest) returns (AddWalkInRegistrationResponse);
+
+  // UpdateWalkInRegistration replaces a walk-in's name, items and note (rule RG-22). A member's
+  // registration is refused (FailedPrecondition), and so is an archived event.
+  // RemoveRegistration removes a walk-in like any registration.
+  // Access: Authenticated (creator or manager of the registration's event)
+  rpc UpdateWalkInRegistration(UpdateWalkInRegistrationRequest) returns (UpdateWalkInRegistrationResponse);
+
   // RemoveRegistration removes a member's registration, for cancellations the member can no
   // longer do themself. Refused while the confirmed payments do not sum to zero: record the
   // refund first as a negative AddRegistrationPayment. Then refused while any seat has
@@ -429,6 +441,11 @@ message Registration {
   // The address of the event's cover picture, so a list of registrations needs no second lookup.
   // Empty when the event has none.
   string event_cover_image_url = 18;
+  // True for a walk-in (rule RG-21): there is no user, and contact carries only the note.
+  bool walk_in = 19;
+  // The walk-in's typed name. Empty for a member's registration, and for a walk-in's once the
+  // name has been cleared, 90 days after the event was archived (rule EV-04).
+  string walk_in_name = 20;
 }
 
 message RegistrationItemInput {
@@ -584,6 +601,32 @@ message AdjustRegistrationRequest {
 }
 
 message AdjustRegistrationResponse {
+  Registration registration = 1;
+}
+
+message AddWalkInRegistrationRequest {
+  string event_id = 1;
+  // 1 to 50 characters once the spaces around it are trimmed.
+  string name = 2;
+  // At least one.
+  repeated RegistrationItemInput items = 3;
+  // At most 500 characters.
+  string note = 4;
+}
+
+message AddWalkInRegistrationResponse {
+  Registration registration = 1;
+}
+
+message UpdateWalkInRegistrationRequest {
+  string registration_id = 1;
+  string name = 2;
+  // The complete list: items not listed are dropped. At least one.
+  repeated RegistrationItemInput items = 3;
+  string note = 4;
+}
+
+message UpdateWalkInRegistrationResponse {
   Registration registration = 1;
 }
 

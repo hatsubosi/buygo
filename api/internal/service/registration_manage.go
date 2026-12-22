@@ -161,7 +161,7 @@ func count(n *int, yes bool) {
 }
 
 // registrationMatches: the lower-cased query is part of the member's
-// display name or contact handle, or of the last five digits of any of the
+// display name or contact handle, or a walk-in's typed name, or of the last five digits of any of the
 // registration's payment records, whatever their status (PY-16). Empty
 // matches all.
 func registrationMatches(r *event.Registration, query string) bool {
@@ -173,7 +173,7 @@ func registrationMatches(r *event.Registration, query string) bool {
 		name = r.User.DisplayName
 	}
 	return strings.Contains(strings.ToLower(name), query) || strings.Contains(strings.ToLower(r.ContactHandle), query) ||
-		paidWithLast5(r.Payments, query)
+		strings.Contains(strings.ToLower(r.WalkInName), query) || paidWithLast5(r.Payments, query)
 }
 
 // AdjustRegistration changes a member's registration on their behalf at any
@@ -274,7 +274,13 @@ func (s *EventService) RemoveRegistration(ctx context.Context, registrationID st
 	if err != nil {
 		return err
 	}
-	_, _, err = s.saveRegistration(ctx, userID, eventID, nil,
+	// A walk-in has no user: its row is found by ID. Otherwise the two are
+	// removed alike (RG-22).
+	save, key := registrationSave(s.repo.SaveRegistration), userID
+	if userID == "" {
+		save, key = s.repo.SaveWalkInRegistration, registrationID
+	}
+	_, _, err = s.saveWith(ctx, save, eventID, key, nil,
 		func(ev *event.Event) (*event.Registration, error) {
 			if err := checkRun(c, ev); err != nil {
 				return nil, err

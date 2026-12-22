@@ -108,6 +108,8 @@ type EventServiceInterface interface {
 	ListEventRegistrations(ctx context.Context, in ListRegistrationsInput) (*RegistrationList, error)
 	AdjustRegistration(ctx context.Context, in AdjustRegistrationInput) (*RegistrationView, error)
 	RemoveRegistration(ctx context.Context, registrationID string) error
+	AddWalkInRegistration(ctx context.Context, eventID string, in WalkInInput) (*RegistrationView, error)
+	UpdateWalkInRegistration(ctx context.Context, registrationID string, in WalkInInput) (*RegistrationView, error)
 	SetAttendance(ctx context.Context, registrationID string, entries []AttendanceInput) (*RegistrationView, error)
 	GetRegistrationByCheckinCode(ctx context.Context, code string) (*RegistrationView, error)
 }

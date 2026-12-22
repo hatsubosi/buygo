@@ -84,7 +84,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	eventItem := &model.EventItem{ID: testid.ID("ei-1"), EventID: event.ID, Name: "Seat", Price: 500, MinParticipants: ptr(int32(1)), MaxParticipants: ptr(int32(20)), StartTime: &at, EndTime: &later, AllowMultiple: true, SortOrder: 3}
 	discount := &model.EventDiscount{ID: testid.ID("d-1"), EventID: event.ID, MinDistinctItems: 2, DiscountAmount: 100}
 	registration := &model.Registration{
-		ID: testid.ID("r-1"), EventID: event.ID, UserID: user.ID, ContactPlatform: "line", ContactHandle: "@c", Note: ptr("n"),
+		ID: testid.ID("r-1"), EventID: event.ID, UserID: &user.ID, ContactPlatform: ptr("line"), ContactHandle: ptr("@c"), Note: ptr("n"),
 		DiscountAmount: 100, NoticeAgreedAt: &at, CheckinCode: "abcdefghijklmnopqrstuv", CreatedAt: at, UpdatedAt: later,
 	}
 	registrationItem := &model.RegistrationItem{RegistrationID: registration.ID, EventItemID: eventItem.ID, Quantity: 2, UnitPrice: 500, AttendedQuantity: 1, AttendedAt: &later, AttendedBy: &user.ID}

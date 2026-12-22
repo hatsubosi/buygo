@@ -304,6 +304,31 @@ export class EventService {
     );
   }
 
+  /** Registers a person with no account, by a typed name (RG-21). Never resent. */
+  async addWalkInRegistration(
+    eventId: string,
+    name: string,
+    items: RegistrationItemInput[],
+    note: string,
+  ): Promise<Registration> {
+    return required(
+      (await this.client.addWalkInRegistration({ eventId, name, items, note })).registration,
+    );
+  }
+
+  /** Replaces a walk-in's name, items (the complete list) and note. */
+  async updateWalkInRegistration(
+    registrationId: string,
+    name: string,
+    items: RegistrationItemInput[],
+    note: string,
+  ): Promise<Registration> {
+    return required(
+      (await this.client.updateWalkInRegistration({ registrationId, name, items, note }))
+        .registration,
+    );
+  }
+
   async removeRegistration(registrationId: string): Promise<void> {
     await this.client.removeRegistration({ registrationId });
   }

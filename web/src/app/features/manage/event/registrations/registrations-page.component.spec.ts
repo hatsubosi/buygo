@@ -23,7 +23,11 @@ import { Camera } from '../../../../core/scan/camera';
 import { QrReader } from '../../../../core/scan/qr-reader';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { EventFrameState } from '../event-frame.state';
-import { RegistrationsPageComponent, STALE_TEXT } from './registrations-page.component';
+import {
+  RegistrationsPageComponent,
+  STALE_TEXT,
+  UNSURE_ADD_TEXT,
+} from './registrations-page.component';
 
 const items = [
   create(EventItemSchema, {
@@ -97,6 +101,8 @@ async function setup(
     listRegistrations: o.list ? vi.fn(o.list) : vi.fn().mockResolvedValue(res(regs)),
     setAttendance: vi.fn(),
     adjustRegistration: vi.fn(),
+    addWalkInRegistration: vi.fn(),
+    updateWalkInRegistration: vi.fn(),
     removeRegistration: vi.fn().mockResolvedValue(undefined),
     addRegistrationPayment: vi.fn(),
     registrationByCheckinCode: vi.fn().mockResolvedValue(regs[0]),
@@ -621,6 +627,171 @@ describe('RegistrationsPageComponent', () => {
       await new Promise((r) => setTimeout(r));
       expect(el.querySelector('app-scan-panel')).toBeNull();
       expect(document.activeElement).toBe(el.querySelector('[data-testid="registrations-search"]'));
+    });
+  });
+
+  describe('現場報名', () => {
+    const walkIn = (id: string, name: string, attended = 0) =>
+      create(RegistrationSchema, {
+        id,
+        eventId: 'e1',
+        walkIn: true,
+        walkInName: name,
+        contact: { note: '坐前面' },
+        items: [{ eventItemId: 'i1', itemName: '入場', quantity: 1, attendedQuantity: attended }],
+        summary: { payable: 300n, difference: 300n, status: PaymentStatus.UNPAID },
+      });
+    const button = (label: string) =>
+      Array.from(overlay().querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => text(b) === label,
+      );
+    const open = async (el: HTMLElement, settle: () => Promise<void>) => {
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => text(b) === '現場報名')
+        ?.click();
+      await settle();
+    };
+    const fill = async (name: string, settle: () => Promise<void>) => {
+      const input = overlay().querySelector<HTMLInputElement>('[data-testid="walk-in-name"]');
+      if (!input) throw new Error('no name field');
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+      overlay().querySelector<HTMLButtonElement>('button[aria-label="增加 入場"]')?.click();
+      await settle();
+    };
+
+    it('tags walk-ins and calls a cleared one 現場報名', async () => {
+      const { el } = await setup({
+        regs: [walkIn('w1', '小安'), walkIn('w2', ''), reg('r2', 'Kai')],
+      });
+      expect(text(el.querySelector('[data-registration="w1"] ui-tag.who__tag'))).toBe('現場');
+      expect(text(el.querySelector('[data-registration="w1"] .who__name'))).toBe('小安');
+      expect(text(el.querySelector('[data-registration="w2"] .who__name'))).toBe('現場報名');
+      expect(el.querySelector('[data-registration="r2"] ui-tag.who__tag')).toBeNull();
+      expect(named(el, '付款紀錄 現場報名')).not.toBeNull();
+    });
+
+    it('adds one with a name, items and a note, and reads the list again', async () => {
+      const { el, events, favorites, settle } = await setup();
+      events.addWalkInRegistration.mockResolvedValue(walkIn('w9', '小安'));
+      await open(el, settle);
+      expect(text(overlay())).toContain('現場報名');
+      expect(overlay().querySelector('[data-testid="lookup-id"]')).toBeNull();
+      button('建立報名')?.click();
+      await settle();
+      expect(text(overlay())).toContain('請填名字');
+      expect(text(overlay())).toContain('至少選一個項目');
+      expect(events.addWalkInRegistration).not.toHaveBeenCalled();
+      await fill('  小安  ', settle);
+      const reads = events.listRegistrations.mock.calls.length;
+      button('建立報名')?.click();
+      await settle();
+      const [eventId, name, items, note] = events.addWalkInRegistration.mock.calls[0];
+      expect([eventId, name, note]).toEqual(['e1', '小安', '']);
+      expect(
+        items.map((s: { eventItemId: string; quantity: number }) => [s.eventItemId, s.quantity]),
+      ).toEqual([['i1', 1]]);
+      expect(favorites.lookupUser).not.toHaveBeenCalled();
+      expect(events.listRegistrations.mock.calls.length).toBeGreaterThan(reads);
+      expect(overlay().querySelector('app-walk-in-dialog')).toBeNull();
+    });
+
+    it('sends once however often it is pressed while sending', async () => {
+      const { el, events, settle } = await setup();
+      let finish: (r: Registration) => void = () => undefined;
+      events.addWalkInRegistration.mockReturnValue(
+        new Promise<Registration>((resolve) => (finish = resolve)),
+      );
+      await open(el, settle);
+      await fill('小安', settle);
+      const form = overlay().querySelector('form');
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+      button('建立報名')?.click();
+      await settle();
+      expect(events.addWalkInRegistration).toHaveBeenCalledTimes(1);
+      finish(walkIn('w9', '小安'));
+      await settle();
+    });
+
+    it('says when it cannot tell whether the add went through, reads the list and does not resend', async () => {
+      const { el, events, settle } = await setup();
+      events.addWalkInRegistration.mockRejectedValue(new ConnectError('', Code.Unavailable));
+      await open(el, settle);
+      await fill('小安', settle);
+      const reads = events.listRegistrations.mock.calls.length;
+      button('建立報名')?.click();
+      await settle();
+      expect(text(overlay())).toContain(UNSURE_ADD_TEXT);
+      expect(events.listRegistrations.mock.calls.length).toBeGreaterThan(reads);
+      expect(events.addWalkInRegistration).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the server’s refusal and does not read the list for it', async () => {
+      const { el, events, settle } = await setup();
+      events.addWalkInRegistration.mockRejectedValue(
+        new ConnectError('「入場」名額不足', Code.ResourceExhausted),
+      );
+      await open(el, settle);
+      await fill('小安', settle);
+      const reads = events.listRegistrations.mock.calls.length;
+      button('建立報名')?.click();
+      await settle();
+      expect(text(overlay())).toContain('名額不足');
+      expect(events.listRegistrations.mock.calls.length).toBe(reads);
+    });
+
+    it('opens a walk-in’s row for editing and saves it', async () => {
+      const { el, events, settle } = await setup({ regs: [walkIn('w1', '小安')] });
+      events.updateWalkInRegistration.mockResolvedValue(walkIn('w1', '小美'));
+      nameOf(el, 'w1').click();
+      await settle();
+      expect(overlay().querySelector('[data-testid="lookup-id"]')).toBeNull();
+      expect(text(overlay())).toContain('修改報名：小安');
+      const input = overlay().querySelector<HTMLInputElement>('[data-testid="walk-in-name"]');
+      expect(input?.value).toBe('小安');
+      expect(
+        overlay().querySelector<HTMLTextAreaElement>('[data-testid="walk-in-note"]')?.value,
+      ).toBe('坐前面');
+      if (!input) return;
+      input.value = '小美';
+      input.dispatchEvent(new Event('input'));
+      button('儲存修改')?.click();
+      await settle();
+      expect(events.updateWalkInRegistration).toHaveBeenCalledWith(
+        'w1',
+        '小美',
+        expect.anything(),
+        '坐前面',
+      );
+      expect(events.adjustRegistration).not.toHaveBeenCalled();
+    });
+
+    it('removes one after asking, but not once someone has arrived', async () => {
+      const { el, events, settle } = await setup({
+        regs: [walkIn('w1', '小安'), walkIn('w2', '到了', 1)],
+      });
+      nameOf(el, 'w2').click();
+      await settle();
+      expect(button('移除報名')?.disabled).toBe(true);
+      button('取消')?.click();
+      await settle();
+      nameOf(el, 'w1').click();
+      await settle();
+      button('移除報名')?.click();
+      await settle();
+      expect(text(overlay())).toContain('移除 小安 的報名？');
+      button('移除報名')?.click();
+      await settle();
+      expect(events.removeRegistration).toHaveBeenCalledWith('w1');
+    });
+
+    it('cannot be added on an archived event', async () => {
+      const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
+      const add = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => text(b) === '現場報名',
+      );
+      expect(add?.disabled).toBe(true);
     });
   });
 });

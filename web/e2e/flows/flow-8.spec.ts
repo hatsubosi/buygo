@@ -185,3 +185,67 @@ test('flow 8: scanning where the browser reads no QR itself', async ({ browser, 
   await expect(page.getByTestId('scan-tip')).toHaveText('掃到了：user2');
   await context.close();
 });
+
+test('flow 8: registering someone at the door who has no account', async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  resetSeed();
+  const origin = new URL(baseURL ?? 'http://localhost:4200').origin;
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await devLogin(page, 'organizer1', 'organizer');
+  const event = await openEventId(page.request, origin);
+  await page.goto(`/manage/e/${event}/registrations`);
+  const roster = page.getByTestId('registrations-table');
+  const rows = roster.getByTestId('registration');
+  await expect(rows).toHaveCount(3);
+  const answered = (rpc: string) =>
+    page.waitForResponse((r) => r.url().endsWith(`/${rpc}`) && r.ok());
+
+  // A name and one item: no user ID and no contact are asked for.
+  await page.getByRole('button', { name: '現場報名', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('名字').fill('現場小安');
+  await dialog.getByRole('button', { name: '增加 入場' }).click();
+  expect(await seriousViolations(page)).toEqual([]);
+  const added = answered('AddWalkInRegistration');
+  await dialog.getByRole('button', { name: '建立報名' }).click();
+  await added;
+  const walkIn = rows.filter({ hasText: '現場小安' });
+  await expect(rows).toHaveCount(4);
+  await expect(walkIn.locator('ui-tag.who__tag')).toHaveText('現場');
+
+  // A payment taken at the door.
+  await walkIn.getByRole('button', { name: '付款紀錄 現場小安' }).click();
+  await dialog.getByRole('button', { name: '記一筆收款' }).click();
+  const paid = answered('AddRegistrationPayment');
+  await dialog.getByRole('button', { name: '記下收款' }).click();
+  await paid;
+  await expect(dialog).toContainText('付款紀錄：現場小安');
+  await dialog.getByRole('button', { name: '關閉' }).click();
+  await expect(walkIn.getByTestId('registration-money')).toContainText('已付清');
+
+  // The name is corrected.
+  await walkIn.getByTestId('registration-name').click();
+  await dialog.getByLabel('名字').fill('現場小美');
+  const saved = answered('UpdateWalkInRegistration');
+  await dialog.getByRole('button', { name: '儲存修改' }).click();
+  await saved;
+  const renamed = rows.filter({ hasText: '現場小美' });
+  await expect(renamed).toHaveCount(1);
+
+  // Money was taken: refunded first, then the registration can be removed (RG-10).
+  await renamed.getByRole('button', { name: '付款紀錄 現場小美' }).click();
+  await dialog.getByRole('button', { name: '記一筆收款' }).click();
+  await dialog.getByLabel('退款（退錢給成員）').check();
+  await dialog.getByTestId('pay-amount').fill('300');
+  const refunded = answered('AddRegistrationPayment');
+  await dialog.getByRole('button', { name: '記下退款' }).click();
+  await refunded;
+  await dialog.getByRole('button', { name: '關閉' }).click();
+  await renamed.getByTestId('registration-name').click();
+  await dialog.getByRole('button', { name: '移除報名' }).click();
+  await expect(dialog).toContainText('移除 現場小美 的報名？');
+  const removed = answered('RemoveRegistration');
+  await dialog.getByRole('button', { name: '移除報名' }).click();
+  await removed;
+  await expect(rows).toHaveCount(3);
+});

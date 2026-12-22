@@ -10,6 +10,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import type { Event, Registration } from '../../../../core/api/gen/buygo/v1/event_pb';
+import { registrantName } from '../../../../core/event/registrant-name';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
@@ -147,7 +148,7 @@ export class PaymentRecordsDialogComponent {
   protected readonly step = signal<Injector | null>(null);
 
   private readonly registration = signal(this.data.registration);
-  protected readonly name = computed(() => this.registration().user?.displayName ?? '');
+  protected readonly name = computed(() => registrantName(this.registration()));
   protected readonly rows = computed(() => paymentRows(this.registration()));
   protected readonly card = computed(() => paymentCard(this.registration()));
 

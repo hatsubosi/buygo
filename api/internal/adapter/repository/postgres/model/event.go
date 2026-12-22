@@ -63,9 +63,10 @@ type EventItem struct {
 type Registration struct {
 	ID              string `gorm:"primaryKey"`
 	EventID         string
-	UserID          string
-	ContactPlatform string
-	ContactHandle   string
+	UserID          *string // NULL for a walk-in
+	WalkInName      *string // NULL for a member; "" is a cleared name
+	ContactPlatform *string
+	ContactHandle   *string
 	Note            *string
 	DiscountAmount  int64
 	NoticeAgreedAt  *time.Time
@@ -93,8 +94,8 @@ type RegistrationItem struct {
 // are added by the repository.
 func (m *Registration) ToDomain() *event.Registration {
 	r := &event.Registration{
-		ID: m.ID, EventID: m.EventID, UserID: m.UserID,
-		ContactPlatform: m.ContactPlatform, ContactHandle: m.ContactHandle, Note: deref(m.Note),
+		ID: m.ID, EventID: m.EventID, UserID: deref(m.UserID), WalkInName: deref(m.WalkInName),
+		ContactPlatform: deref(m.ContactPlatform), ContactHandle: deref(m.ContactHandle), Note: deref(m.Note),
 		DiscountAmount: m.DiscountAmount, NoticeAgreedAt: m.NoticeAgreedAt, CheckinCode: m.CheckinCode,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
@@ -114,12 +115,21 @@ func (m *Registration) ToDomain() *event.Registration {
 
 // FromDomainRegistration is the registrations row of r, without items.
 func FromDomainRegistration(r *event.Registration) *Registration {
-	return &Registration{
-		ID: r.ID, EventID: r.EventID, UserID: r.UserID,
-		ContactPlatform: r.ContactPlatform, ContactHandle: r.ContactHandle, Note: nonEmpty(r.Note),
+	m := &Registration{
+		ID: r.ID, EventID: r.EventID, Note: nonEmpty(r.Note),
 		DiscountAmount: r.DiscountAmount, NoticeAgreedAt: r.NoticeAgreedAt, CheckinCode: r.CheckinCode,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
+	if r.WalkIn() {
+		// The name is stored even when empty (a cleared one): it is NULL
+		// exactly for members. A walk-in has no contact.
+		name := r.WalkInName
+		m.WalkInName = &name
+		return m
+	}
+	userID, platform, handle := r.UserID, r.ContactPlatform, r.ContactHandle
+	m.UserID, m.ContactPlatform, m.ContactHandle = &userID, &platform, &handle
+	return m
 }
 
 // ToDomain converts the row with what was preloaded; registered quantities

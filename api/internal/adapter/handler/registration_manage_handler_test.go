@@ -189,3 +189,82 @@ func TestEventHandler_GetRegistrationByCheckinCode(t *testing.T) {
 		}
 	}
 }
+
+// QR-01 and RG-21: neither walk-in response carries the check-in code, and
+// the code (read from the table) still finds the walk-in for a manager.
+func TestRule_QR01_CheckinCodeOnlyToOwner_WalkIn(t *testing.T) {
+	db, h, org := newEventHandler(t)
+	created, err := h.CreateEvent(org, connect.NewRequest(&v1.CreateEventRequest{
+		Settings: eventSettingsProto(),
+		Items:    []*v1.EventItemInput{{Name: "上午場", Price: 300, AllowMultiple: true}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateEvent: %v", err)
+	}
+	id, item := created.Msg.Event.Id, created.Msg.Items[0].Id
+	added, err := h.AddWalkInRegistration(org, connect.NewRequest(&v1.AddWalkInRegistrationRequest{EventId: strings.ToUpper(id),
+		Name: " 小安 ", Note: "現金", Items: []*v1.RegistrationItemInput{{EventItemId: strings.ToUpper(item), Quantity: 1}}}))
+	if err != nil {
+		t.Fatalf("AddWalkInRegistration: %v", err)
+	}
+	r := added.Msg.Registration
+	if !r.WalkIn || r.WalkInName != "小安" || r.User != nil || r.CheckinCode != "" || r.Contact.GetNote() != "現金" ||
+		r.Contact.GetHandle() != "" || r.Contact.GetPlatform() != v1.ContactPlatform_CONTACT_PLATFORM_UNSPECIFIED || r.Subtotal != 300 {
+		t.Fatalf("added = %v", r)
+	}
+	updated, err := h.UpdateWalkInRegistration(org, connect.NewRequest(&v1.UpdateWalkInRegistrationRequest{RegistrationId: strings.ToUpper(r.Id),
+		Name: "小美", Items: []*v1.RegistrationItemInput{{EventItemId: item, Quantity: 2}}}))
+	if err != nil {
+		t.Fatalf("UpdateWalkInRegistration: %v", err)
+	}
+	if u := updated.Msg.Registration; u.Id != r.Id || !u.WalkIn || u.WalkInName != "小美" || u.CheckinCode != "" || u.Subtotal != 600 {
+		t.Fatalf("updated = %v", u)
+	}
+	var code string
+	if err := db.Raw(`SELECT checkin_code FROM registrations WHERE id = ?`, r.Id).Scan(&code).Error; err != nil || code == "" {
+		t.Fatalf("reading the code: %q, %v", code, err)
+	}
+	got, err := h.GetRegistrationByCheckinCode(org, connect.NewRequest(&v1.GetRegistrationByCheckinCodeRequest{Code: code}))
+	if err != nil || got.Msg.Registration.Id != r.Id || !got.Msg.Registration.WalkIn || got.Msg.Registration.CheckinCode != "" {
+		t.Fatalf("by code = %v, %v", got, err)
+	}
+
+	items := []*v1.RegistrationItemInput{{EventItemId: item, Quantity: 1}}
+	bad := []*v1.RegistrationItemInput{{EventItemId: "bad", Quantity: 1}}
+	for name, call := range map[string]func() error{
+		"add to a malformed event": func() error {
+			_, err := h.AddWalkInRegistration(org, connect.NewRequest(&v1.AddWalkInRegistrationRequest{EventId: "bad", Name: "a", Items: items}))
+			return err
+		},
+		"add a malformed item": func() error {
+			_, err := h.AddWalkInRegistration(org, connect.NewRequest(&v1.AddWalkInRegistrationRequest{EventId: id, Name: "a", Items: bad}))
+			return err
+		},
+		"update a malformed id": func() error {
+			_, err := h.UpdateWalkInRegistration(org, connect.NewRequest(&v1.UpdateWalkInRegistrationRequest{RegistrationId: "bad", Name: "a", Items: items}))
+			return err
+		},
+		"update with a malformed item": func() error {
+			_, err := h.UpdateWalkInRegistration(org, connect.NewRequest(&v1.UpdateWalkInRegistrationRequest{RegistrationId: r.Id, Name: "a", Items: bad}))
+			return err
+		},
+	} {
+		if err := call(); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, err := range map[string]error{
+		"add": func() error {
+			_, err := h.AddWalkInRegistration(context.Background(), connect.NewRequest(&v1.AddWalkInRegistrationRequest{EventId: id, Name: "a", Items: items}))
+			return err
+		}(),
+		"update": func() error {
+			_, err := h.UpdateWalkInRegistration(context.Background(), connect.NewRequest(&v1.UpdateWalkInRegistrationRequest{RegistrationId: r.Id, Name: "a", Items: items}))
+			return err
+		}(),
+	} {
+		if connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("anonymous %s: %v", name, err)
+		}
+	}
+}

@@ -48,7 +48,7 @@ func (r *EventRepository) WriteRegistrationPayment(ctx context.Context, registra
 		if err := writePayment(tx, w, "registration_id", registrationID); err != nil {
 			return err
 		}
-		stored, err = getRegistration(tx, ev, reg.UserID)
+		stored, err = getRegistrationByID(tx, ev, reg.ID)
 		return err
 	})
 	if err != nil {
@@ -63,14 +63,14 @@ func (r *EventRepository) WriteRegistrationPayment(ctx context.Context, registra
 // FOR UPDATE. It returns both as they are under the locks; a missing or
 // just-removed registration is ErrNotFound.
 func lockRegistration(tx *gorm.DB, registrationID string) (*event.Event, *event.Registration, error) {
-	var regs []struct{ EventID, UserID string }
-	if err := tx.Raw(`SELECT event_id, user_id FROM registrations WHERE id = ?`, registrationID).Scan(&regs).Error; err != nil {
+	var regs []struct{ EventID string }
+	if err := tx.Raw(`SELECT event_id FROM registrations WHERE id = ?`, registrationID).Scan(&regs).Error; err != nil {
 		return nil, nil, err
 	}
 	if len(regs) == 0 {
 		return nil, nil, domainerr.ErrNotFound
 	}
-	eventID, userID := regs[0].EventID, regs[0].UserID
+	eventID := regs[0].EventID
 	var locked []string
 	if err := tx.Raw(`SELECT id FROM events WHERE id = ? FOR SHARE`, eventID).Scan(&locked).Error; err != nil {
 		return nil, nil, err
@@ -88,11 +88,11 @@ func lockRegistration(tx *gorm.DB, registrationID string) (*event.Event, *event.
 	if err != nil {
 		return nil, nil, err
 	}
-	reg, err := getRegistration(tx, ev, userID)
+	reg, err := getRegistrationByID(tx, ev, registrationID)
 	if err != nil {
 		return nil, nil, err
 	}
-	if reg == nil || reg.ID != registrationID {
+	if reg == nil {
 		return nil, nil, domainerr.ErrNotFound
 	}
 	return ev, reg, nil
@@ -122,7 +122,7 @@ func (r *EventRepository) SetAttendance(ctx context.Context, registrationID stri
 				return err
 			}
 		}
-		stored, err = getRegistration(tx, ev, reg.UserID)
+		stored, err = getRegistrationByID(tx, ev, reg.ID)
 		return err
 	})
 	if err != nil {

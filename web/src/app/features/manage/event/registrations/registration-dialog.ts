@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ContactPlatform, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import type { EventItem, Registration } from '../../../../core/api/gen/buygo/v1/event_pb';
+import { registrantName } from '../../../../core/event/registrant-name';
 import type { ContactDraft } from '../../../../core/groupbuy/order-draft';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
@@ -180,9 +181,10 @@ export class RegistrationDialogComponent {
   protected readonly lines = computed(() =>
     this.data.items.map((i) => itemLine(i, this.registration())),
   );
-  protected readonly title = computed(() =>
-    this.registration() ? `修改報名：${this.user()?.displayName ?? ''}` : '替別人報名',
-  );
+  protected readonly title = computed(() => {
+    const r = this.registration();
+    return r ? `修改報名：${registrantName(r)}` : '替別人報名';
+  });
 
   protected readonly userId = new FormControl('', { nonNullable: true });
   protected readonly looking = signal(false);

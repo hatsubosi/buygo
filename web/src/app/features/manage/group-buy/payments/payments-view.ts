@@ -11,6 +11,7 @@ import type { UiDueFigure } from '../../../../shared/ui/due/due';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
 import { formatDateTime } from '../../../../shared/utils/local-time';
 import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-order';
+import { registrantName, type Registrant } from '../../../../core/event/registrant-name';
 
 /**
  * Pure helpers of 付款 (events reuse them). Every
@@ -18,7 +19,8 @@ import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS } from '../../../groupbuy/my-orde
  */
 
 /** What a payment card is made of: an order, or an event registration. */
-export type Payable = Pick<Order, 'id' | 'user' | 'summary' | 'payments'>;
+export type Payable = Pick<Order, 'id' | 'user' | 'summary' | 'payments'> &
+  Pick<Registrant, 'walkIn' | 'walkInName'>;
 
 /**
  * The filters, in order; 「全部」 is key 0 of filter_counts. The page opens on
@@ -104,7 +106,7 @@ export function statusText(order: Payable): { text: string; tone: UiTagTone } {
  * which stay where they were so that nothing moves up under a second click.
  */
 export function paymentCard(order: Payable, decided: ReadonlySet<string> = new Set()): PaymentCard {
-  const name = order.user?.displayName ?? '';
+  const name = registrantName(order);
   const s = order.summary;
   const status = statusText(order);
   const records = order.payments

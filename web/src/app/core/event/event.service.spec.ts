@@ -447,6 +447,27 @@ describe('EventService manager side', () => {
     ).toEqual([['i1', 2, 1]]);
   });
 
+  it('adds and changes a walk-in by name', async () => {
+    const respond = () => ({ registration: reg('r1') });
+    const { service, calls } = setup({
+      addWalkInRegistration: respond,
+      updateWalkInRegistration: respond,
+    });
+    const items = [{ eventItemId: 'i1', quantity: 1 }] as never;
+    await service.addWalkInRegistration('e1', '小安', items, 'n');
+    await service.updateWalkInRegistration('r1', '小美', items, '');
+    expect(calls['addWalkInRegistration'][0]).toMatchObject({
+      eventId: 'e1',
+      name: '小安',
+      note: 'n',
+      items: [{ eventItemId: 'i1', quantity: 1 }],
+    });
+    expect(calls['updateWalkInRegistration'][0]).toMatchObject({
+      registrationId: 'r1',
+      name: '小美',
+    });
+  });
+
   it('treats an answer without a registration as an error', async () => {
     const { service } = setup({
       adjustRegistration: () => ({}),

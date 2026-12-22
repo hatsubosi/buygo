@@ -153,6 +153,22 @@ describe('CheckinPageComponent', () => {
     expect(button(el, 'Mia 全部到齊')).toBeTruthy();
   });
 
+  it('names a walk-in by the typed name, or 現場報名 once cleared', async () => {
+    for (const [walkInName, shown] of [
+      ['小安', '小安'],
+      ['', '現場報名'],
+    ]) {
+      TestBed.resetTestingModule();
+      const r = registration();
+      r.user = undefined;
+      r.walkIn = true;
+      r.walkInName = walkInName;
+      const { el } = await setup({ lookup: vi.fn().mockResolvedValue(r) });
+      expect(el.querySelector('h1')?.textContent).toBe(shown);
+      expect(button(el, `${shown} 全部到齊`)).toBeTruthy();
+    }
+  });
+
   it('shows pending payments as a warn tag, and 應退 in plain colour', async () => {
     const owing = await setup({
       lookup: vi.fn().mockResolvedValue(registration({ pending: true })),

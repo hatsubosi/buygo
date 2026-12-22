@@ -86,6 +86,51 @@ func (h *EventHandler) AdjustRegistration(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(&v1.AdjustRegistrationResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
 }
 
+// walkInItems reads a walk-in request's items; a malformed item ID is not an
+// item of the event (AZ-01).
+func walkInItems(list []*v1.RegistrationItemInput) ([]service.RegistrationItemInput, error) {
+	out := make([]service.RegistrationItemInput, 0, len(list))
+	for _, it := range list {
+		if err := checkID(it.EventItemId); err != nil {
+			return nil, err
+		}
+		out = append(out, service.RegistrationItemInput{EventItemID: strings.ToLower(it.EventItemId), Quantity: int(it.Quantity)})
+	}
+	return out, nil
+}
+
+func (h *EventHandler) AddWalkInRegistration(ctx context.Context, req *connect.Request[v1.AddWalkInRegistrationRequest]) (*connect.Response[v1.AddWalkInRegistrationResponse], error) {
+	m := req.Msg
+	if err := checkID(m.EventId); err != nil {
+		return nil, err
+	}
+	items, err := walkInItems(m.Items)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.AddWalkInRegistration(ctx, strings.ToLower(m.EventId), service.WalkInInput{Name: m.Name, Items: items, Note: m.Note})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AddWalkInRegistrationResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
+}
+
+func (h *EventHandler) UpdateWalkInRegistration(ctx context.Context, req *connect.Request[v1.UpdateWalkInRegistrationRequest]) (*connect.Response[v1.UpdateWalkInRegistrationResponse], error) {
+	m := req.Msg
+	if err := checkID(m.RegistrationId); err != nil {
+		return nil, err
+	}
+	items, err := walkInItems(m.Items)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.UpdateWalkInRegistration(ctx, strings.ToLower(m.RegistrationId), service.WalkInInput{Name: m.Name, Items: items, Note: m.Note})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateWalkInRegistrationResponse{Registration: toProtoRegistration(h.images, v, forManager)}), nil
+}
+
 func (h *EventHandler) RemoveRegistration(ctx context.Context, req *connect.Request[v1.RemoveRegistrationRequest]) (*connect.Response[v1.RemoveRegistrationResponse], error) {
 	if err := checkID(req.Msg.RegistrationId); err != nil {
 		return nil, err

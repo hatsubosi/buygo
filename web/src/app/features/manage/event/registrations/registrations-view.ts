@@ -5,6 +5,7 @@ import type {
   Registration,
 } from '../../../../core/api/gen/buygo/v1/event_pb';
 import type { RegistrationFilter } from '../../../../core/event/event.service';
+import { registrantName } from '../../../../core/event/registrant-name';
 import { platformLabel } from '../../../groupbuy/checkout';
 
 /** 'all', 'unpaid', 'absent', or 'item:<event item id>'. */
@@ -103,7 +104,7 @@ export function registrationRow(r: Registration): RegistrationRow {
   const c = r.contact;
   return {
     registration: r,
-    name: r.user?.displayName ?? '',
+    name: registrantName(r),
     contact: c && c.handle ? `${platformLabel(c.platform)} · ${c.handle}` : '',
   };
 }

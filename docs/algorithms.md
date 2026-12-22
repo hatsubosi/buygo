@@ -778,14 +778,15 @@ mode == login：
 只有「經營任何團購或活動的人」能呼叫；只能用完整的 ID 查，沒有依名字搜尋的功能（避免把所有使用者的名單交給任何一位管理員）。
 對象被停權時照樣回傳（顯示名稱與頭像），`LookupUser` 不擋；替他建單時由 AdjustOrder 的「對方必須沒被停權」擋（A-3 的 AdjustOrder 第 3 點）。
 
-### A-13b 封存滿 90 天後清掉收件資料、國內追蹤號碼與帳號後五碼（GB-22、TN-07、EV-04）
+### A-13b 封存滿 90 天後清掉收件資料、國內追蹤號碼、帳號後五碼與現場報名的名字、備註（GB-22、TN-07、EV-04）
 
 ```
 ClearArchivedPersonalData(now)：cutoff = now − 90 天
-  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼）與活動（付款紀錄有後五碼）
+  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼）與活動（付款紀錄有後五碼，或現場報名有名字或備註）
   每一個各用一筆交易，照「共通：鎖的順序」：
      SELECT ... FROM group_buys（或 events）WHERE id = ? AND archived_at <= cutoff FOR UPDATE   # 剛被還原就跳過
      依 ID 由小到大鎖它的 orders（或 registrations）
+     UPDATE registrations SET walk_in_name = '', note = NULL WHERE user_id IS NULL AND (walk_in_name <> '' OR note <> '')   # 只有活動的現場報名（RG-21）
      UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL（原本就都是空的不動）
      UPDATE payments SET account_last5 = NULL（原本就是空的不動）
      DELETE FROM tracking_numbers WHERE order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)   # 國內的；海外的（只有 group_buy_id）不動
@@ -796,6 +797,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 - 國內號碼（TN-07）和收件資料一樣處理：同時記上去的號碼不是在清掉之前（被清掉）就是在之後（下一次排程清掉）。
 - 不改 `updated_at`：內容不是使用者改的。
 - 清掉之後的樣子就是「宅配但沒有收件人與地址」「店到店有門市但沒有收件人」「轉帳但沒有後五碼」。這三種平常存不進去（PK-02、PY-05），所以前端用它判斷「已清掉」，契約不加欄位。
+- 現場報名（RG-21）沒有帳號可刪，所以名字和備註一起清：`walk_in_name` 寫空字串（不是 NULL，仍然是現場報名），畫面顯示「現場報名」；付款與出席紀錄留著，成員的備註不動。
 - 清掉之後還原：訂單照常可以讀、確認付款、出貨；要改取貨方式時必填欄位要重新填（A-3b），運費不變。`SaveMyOrder` 沒帶取貨方式時照舊不檢查收件資料。
 - 備份裡的舊資料照備份的保留天數過期，不另外處理。
 
@@ -855,6 +857,10 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 **AdjustRegistration（管理員代為修改）**：同上，但不檢查活動是否開放中與「允許報名者修改」；不檢查注意事項的同意；已封存的活動 → `FailedPrecondition`「活動已封存，不能再改報名」（RG-20；在權限檢查之後、持有活動列的交易裡檢查，替人建立報名也一樣）；
 替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；對方必須沒被停權（RG-18）：新建的那一刻（插入報名列、外鍵對使用者列拿到 `FOR KEY SHARE` 之後）讀到對方的 `suspended_at` 不是空 → `FailedPrecondition`、整筆回滾，不寫報名也不占名額；對方已經有報名時照樣能改；已刪除的人在同一處回 `NotFound`（和 AdjustOrder 同樣：停權經 `change` 對使用者列拿 `FOR UPDATE`，和插入報名時外鍵拿的 `FOR KEY SHARE` 互斥，所以與停權同時發生的建立，結果是建立在停權之前或被拒絕）；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
 
+**AddWalkInRegistration、UpdateWalkInRegistration（現場報名，RG-21、RG-22）**：同一套鎖（活動 `FOR SHARE` → `event_items` 依 ID `FOR UPDATE` → 報名列 `FOR UPDATE` → 付款）與同一段名額檢查，但沒有使用者：不檢查停權、不記注意事項、沒有聯絡方式。
+新增是一般的 `INSERT`（沒有 `ON CONFLICT`：同名的兩次是兩個人），所以前端不自動重送。修改只用 `registration_id`：活動由那一列查出來（AZ-01），之後一律用 ID 鎖與重讀，期間被移除回 `NotFound`。
+現場報名不屬於任何人（RG-23）：成員的 `My…` RPC 碰不到它，非管理員用付款 ID 確認或退回時和別人的付款一樣回 `NotFound`。
+
 **RemoveRegistration**：由 registration_id 查到活動並檢查權限（AZ-01）→ 已封存的活動 → `FailedPrecondition`「活動已封存，不能再改報名」（RG-20；在持有活動列的交易裡檢查）→ 鎖住它碰到的項目列 → 鎖報名列 →
 已確認的付款合計不是 0 → 拒絕（`HAS_CONFIRMED_PAYMENT`；要先用 `AddRegistrationPayment` 代記一筆負數的退款，讓合計歸零）→
 任何項目的已到名額大於 0 → 拒絕（`BELOW_ATTENDED`；要先用 `SetAttendance` 改回 0）→ 刪除報名。
@@ -892,13 +898,14 @@ GetRegistrationByCheckinCode(code)：
 ```
 
 - 報到碼是查詢用的號碼牌，不是憑證：拿到別人的碼什麼都做不了，只有經營者登入後查得到東西。所以存明文、可以重複顯示，也不設期限。
+- 現場報名（RG-21）的列也有報到碼（欄位不為空），但沒有「本人」，所以不會回給任何人。
 - `Registration.checkin_code` 只在限報名者本人呼叫的 RPC（`SaveMyRegistration`、`GetMyEventRegistration`、`GetMyRegistrations`、
   三個 `…MyRegistrationPayment`）回給本人；管理端的回應一律清成空字串。`RegistrationItem.attended_by` 相反：只在管理端的回應裡有值。寫成一個轉換函式的參數，不要每個 handler 各自處理。
 - 成員取消報名（A-14 的空清單路徑）的檢查順序以 A-14 寫的為準：可不可以修改 → 已確認的付款 → 已到名額（`BELOW_ATTENDED`）。
 - `ListEventRegistrations` 的 `attendance`：從 `event_items` LEFT JOIN `registration_items`，依項目的排序回傳每個項目的名稱、
   有報這個項目的報名筆數、`COALESCE(SUM(quantity), 0)`、`COALESCE(SUM(attended_quantity), 0)`；涵蓋整個活動，不受篩選與分頁影響，沒有人報名的項目也要有一列。
   `total_count`、`not_fully_paid_count`、`not_fully_attended_count` 同樣是整個活動的筆數，給篩選鈕上的數字用。
-  `query` 比對顯示名稱與聯絡方式的帳號，不分大小寫的部分比對（沒有 QR 時，現場靠它找人）；也比對這個人每一筆付款紀錄（任何狀態）的帳號後五碼，部分相符就算（PY-16）。
+  `query` 比對顯示名稱（現場報名比對填的名字）與聯絡方式的帳號，不分大小寫的部分比對（沒有 QR 時，現場靠它找人）；也比對這個人每一筆付款紀錄（任何狀態）的帳號後五碼，部分相符就算（PY-16）。
   `payment_totals`（PY-15）：和篩選數字在同一趟迴圈裡累加，在 `query`、篩選與分頁之前；每筆報名的數字來自它的付款摘要（A-6），待確認的筆數來自它的付款紀錄，沒有另外的查詢；已封存的活動照樣回傳。
 - 付款的篩選（活動的付款確認頁 `/manage/e/:id/payments` 用）：`payment_pending_only` = 至少有一筆待確認的付款紀錄；`overpaid_only` = 付款狀態是溢付（應退）。
   回應的 `payment_pending_count`、`overpaid_count` 和其他篩選數字一樣是整個活動的筆數。多個篩選同時給時取交集。

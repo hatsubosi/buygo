@@ -22,6 +22,7 @@ import { EventService } from '../../../../../core/event/event.service';
 import { Camera } from '../../../../../core/scan/camera';
 import { QrReader, type QrRead } from '../../../../../core/scan/qr-reader';
 import { UiAlert } from '../../../../../shared/ui/alert/alert';
+import { registrantName } from '../../../../../core/event/registrant-name';
 import { UiButton } from '../../../../../shared/ui/button/button';
 import { loadErrorReason } from '../../../../../shared/utils/rpc-error';
 import { checkinCodeOf } from '../../../../checkin/checkin-view';
@@ -107,7 +108,7 @@ export class ScanPanelComponent {
     const result = this.result();
     switch (result.kind) {
       case 'hit':
-        return `掃到了：${result.registration.user?.displayName ?? ''}`;
+        return `掃到了：${registrantName(result.registration)}`;
       case 'not-code':
         return '這不是報到碼';
       case 'not-found':

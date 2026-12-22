@@ -363,16 +363,20 @@ CREATE TABLE event_discounts (
 CREATE TABLE registrations (
     id                uuid PRIMARY KEY,
     event_id          uuid NOT NULL REFERENCES events (id),
-    user_id           uuid NOT NULL REFERENCES users (id),
-    contact_platform  text NOT NULL CHECK (contact_platform IN ('line', 'discord', 'plurk', 'other')),
-    contact_handle    text NOT NULL CHECK (length(contact_handle) BETWEEN 1 AND 100),
+    user_id           uuid REFERENCES users (id),   -- 空值＝現場報名（沒有帳號的人，RG-21）
+    walk_in_name      text CHECK (length(walk_in_name) <= 50),   -- 現場報名打上去的名字；'' 是清掉了（A-13b）
+    contact_platform  text CHECK (contact_platform IN ('line', 'discord', 'plurk', 'other')),
+    contact_handle    text CHECK (length(contact_handle) BETWEEN 1 AND 100),
     note              text CHECK (note IS NULL OR length(note) <= 500),
     discount_amount   bigint NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),   -- 多項目優惠；每次儲存報名時依當下的規則重算（RG-06）
     notice_agreed_at  timestamptz,
     checkin_code      text NOT NULL UNIQUE CHECK (length(checkin_code) >= 22),   -- 報到碼，建立時產生、不變（QR-01）
     created_at        timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (event_id, user_id)
+    UNIQUE (event_id, user_id),   -- 空值互不相同：一個活動可以有很多筆現場報名
+    CHECK ((user_id IS NULL) = (walk_in_name IS NOT NULL)),
+    CHECK ((user_id IS NULL) = (contact_platform IS NULL)),
+    CHECK ((user_id IS NULL) = (contact_handle IS NULL))
 );
 CREATE INDEX registrations_user_idx ON registrations (user_id);
 

@@ -132,11 +132,7 @@ func (s *EventService) writeManagedRegistrationPayment(ctx context.Context, regi
 		return nil, ErrUnauthorized
 	}
 	return s.writeRegistrationPayment(ctx, registrationID, paymentID, func(ev *event.Event, r *event.Registration) (*payment.Write, error) {
-		owner := ""
-		if paymentID != "" {
-			owner = r.UserID
-		}
-		if err := managedPaymentCheck(c, ev, owner); err != nil {
+		if err := managedPaymentCheck(c, ev, paymentID != "", r.UserID); err != nil {
 			return nil, err
 		}
 		return change(c, ev, r)

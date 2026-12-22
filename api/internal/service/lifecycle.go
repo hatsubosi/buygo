@@ -47,13 +47,14 @@ func (c caller) readable(m managed, joined bool) bool {
 // someone else's payment record or adjustment is NotFound, as invites are:
 // only those who run m and the record's owner see it. Otherwise m hidden is
 // NotFound and m visible PermissionDenied.
-// recordOwner is the owner of the order or registration the record is on,
-// "" when the request names the order or registration instead.
-func managedPaymentCheck(c caller, m managed, recordOwner string) error {
+// byRecord says the request named a record, not the order or registration;
+// recordOwner is then the owner of what the record is on. An empty owner (a
+// walk-in's, RG-23) is nobody: it matches no caller.
+func managedPaymentCheck(c caller, m managed, byRecord bool, recordOwner string) error {
 	switch {
 	case c.canManage(m):
 		return nil
-	case recordOwner != "" && recordOwner != c.id, !c.visible(m):
+	case byRecord && recordOwner != c.id, !c.visible(m):
 		return ErrNotFound
 	}
 	return ErrPermissionDenied

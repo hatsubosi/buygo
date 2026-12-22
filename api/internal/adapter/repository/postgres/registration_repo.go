@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"slices"
 
 	"gorm.io/gorm"
@@ -56,9 +55,20 @@ func registrationsOf(db *gorm.DB, models []*model.Registration, events map[strin
 }
 
 // getRegistration loads the registration of userID for the event, or nil.
+// Only for a caller that has the user: once a registration's ID is known,
+// getRegistrationByID reads it (a walk-in has no user).
 func getRegistration(db *gorm.DB, ev *event.Event, userID string) (*event.Registration, error) {
+	return findRegistration(db, ev, "event_id = ? AND user_id = ?", ev.ID, userID)
+}
+
+// getRegistrationByID loads the event's registration with this ID, or nil.
+func getRegistrationByID(db *gorm.DB, ev *event.Event, id string) (*event.Registration, error) {
+	return findRegistration(db, ev, "event_id = ? AND id = ?", ev.ID, id)
+}
+
+func findRegistration(db *gorm.DB, ev *event.Event, where string, args ...any) (*event.Registration, error) {
 	var models []*model.Registration
-	if err := withRegistrationDetails(db).Where("event_id = ? AND user_id = ?", ev.ID, userID).Limit(1).Find(&models).Error; err != nil {
+	if err := withRegistrationDetails(db).Where(where, args...).Limit(1).Find(&models).Error; err != nil {
 		return nil, err
 	}
 	if len(models) == 0 {
@@ -71,11 +81,25 @@ func getRegistration(db *gorm.DB, ev *event.Event, userID string) (*event.Regist
 	return regs[0], nil
 }
 
-// registeredItemIDs is the event items userID's registration has, sorted.
-func registeredItemIDs(tx *gorm.DB, eventID, userID string) ([]string, error) {
+// registrationKey names the one registration a save is about: a member's by
+// (event, user), a walk-in's by its ID (RG-21). Exactly one field is set.
+type registrationKey struct{ userID, walkInID string }
+
+// where is the condition on registrations for the key's row of the event. A
+// walk-in's never matches a member's row.
+func (k registrationKey) where(eventID string) (string, []any) {
+	if k.walkInID != "" {
+		return "registrations.event_id = ? AND registrations.id = ? AND registrations.user_id IS NULL", []any{eventID, k.walkInID}
+	}
+	return "registrations.event_id = ? AND registrations.user_id = ?", []any{eventID, k.userID}
+}
+
+// registeredItemIDs is the event items the key's registration has, sorted.
+func registeredItemIDs(tx *gorm.DB, eventID string, key registrationKey) ([]string, error) {
 	var ids []string
-	err := tx.Raw(`SELECT ri.event_item_id FROM registration_items ri JOIN registrations r ON r.id = ri.registration_id
-		WHERE r.event_id = ? AND r.user_id = ? ORDER BY ri.event_item_id`, eventID, userID).Scan(&ids).Error
+	where, args := key.where(eventID)
+	err := tx.Raw(`SELECT ri.event_item_id FROM registration_items ri JOIN registrations ON registrations.id = ri.registration_id
+		WHERE `+where+` ORDER BY ri.event_item_id`, args...).Scan(&ids).Error
 	return ids, err
 }
 
@@ -97,12 +121,27 @@ func (r *EventRepository) SaveRegistration(ctx context.Context, eventID, userID 
 	prepare func(ev *event.Event) (*event.Registration, error),
 	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, reg *event.Registration, isNew bool) (bool, error),
 ) (*event.Registration, *event.Event, error) {
+	return r.save(ctx, eventID, registrationKey{userID: userID}, itemIDs, prepare, change)
+}
+
+// SaveWalkInRegistration runs a walk-in's save; see event.Repository.
+func (r *EventRepository) SaveWalkInRegistration(ctx context.Context, eventID, registrationID string, itemIDs []string,
+	prepare func(ev *event.Event) (*event.Registration, error),
+	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, reg *event.Registration, isNew bool) (bool, error),
+) (*event.Registration, *event.Event, error) {
+	return r.save(ctx, eventID, registrationKey{walkInID: registrationID}, itemIDs, prepare, change)
+}
+
+func (r *EventRepository) save(ctx context.Context, eventID string, key registrationKey, itemIDs []string,
+	prepare func(ev *event.Event) (*event.Registration, error),
+	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, reg *event.Registration, isNew bool) (bool, error),
+) (*event.Registration, *event.Event, error) {
 	var stored *event.Registration
 	var ev *event.Event
 	var err error
 	for attempt := range 2 {
 		err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			stored, ev, err = saveRegistration(tx, eventID, userID, itemIDs, prepare, change)
+			stored, ev, err = saveRegistration(tx, eventID, key, itemIDs, prepare, change)
 			return err
 		})
 		if !errors.Is(err, errItemsMoved) {
@@ -118,7 +157,7 @@ func (r *EventRepository) SaveRegistration(ctx context.Context, eventID, userID 
 	return stored, ev, nil
 }
 
-func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
+func saveRegistration(tx *gorm.DB, eventID string, key registrationKey, itemIDs []string,
 	prepare func(ev *event.Event) (*event.Registration, error),
 	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, reg *event.Registration, isNew bool) (bool, error),
 ) (*event.Registration, *event.Event, error) {
@@ -140,7 +179,7 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 	}
 
 	// 2. The items asked for and those registered now, by ID.
-	before, err := registeredItemIDs(tx, eventID, userID)
+	before, err := registeredItemIDs(tx, eventID, key)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -172,10 +211,17 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 	// 3. The registration: inserted when missing, then locked and read.
 	isNew := false
 	if row != nil {
-		res := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "event_id"}, {Name: "user_id"}},
-			DoNothing: true,
-		}).Omit("User", "Items").Create(model.FromDomainRegistration(row))
+		insert := tx
+		if key.walkInID == "" {
+			if row.UserID == "" {
+				return nil, nil, domainerr.ErrNotFound // no such user; never a walk-in (RG-23)
+			}
+			insert = tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "event_id"}, {Name: "user_id"}},
+				DoNothing: true,
+			})
+		}
+		res := insert.Omit("User", "Items").Create(model.FromDomainRegistration(row))
 		if isForeignKeyViolation(res.Error) {
 			return nil, nil, domainerr.ErrNotFound // no such user (AdjustRegistration)
 		}
@@ -185,7 +231,8 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 		isNew = res.RowsAffected == 1
 	}
 	var ids []string
-	if err := tx.Raw(`SELECT id FROM registrations WHERE event_id = ? AND user_id = ? FOR UPDATE`, eventID, userID).Scan(&ids).Error; err != nil {
+	where, args := key.where(eventID)
+	if err := tx.Raw(`SELECT id FROM registrations WHERE `+where+` FOR UPDATE`, args...).Scan(&ids).Error; err != nil {
 		return nil, nil, err
 	}
 	if len(ids) == 0 {
@@ -197,7 +244,8 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 		}
 		return nil, nil, domainerr.ErrNotFound
 	}
-	current, err := getRegistration(tx, ev, userID)
+	id := ids[0]
+	current, err := getRegistrationByID(tx, ev, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -236,7 +284,7 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 	if err := writeRegistration(tx, current, old); err != nil {
 		return nil, nil, err
 	}
-	stored, err := getRegistration(tx, ev, userID)
+	stored, err := getRegistrationByID(tx, ev, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -251,7 +299,7 @@ func saveRegistration(tx *gorm.DB, eventID, userID string, itemIDs []string,
 // UPDATE and DELETE states what it expects (rule 2 of the lock order).
 func writeRegistration(tx *gorm.DB, reg *event.Registration, old map[string]*event.RegistrationItem) error {
 	res := tx.Model(&model.Registration{ID: reg.ID}).
-		Select("ContactPlatform", "ContactHandle", "Note", "DiscountAmount", "NoticeAgreedAt", "UpdatedAt").
+		Select("ContactPlatform", "ContactHandle", "Note", "WalkInName", "DiscountAmount", "NoticeAgreedAt", "UpdatedAt").
 		Updates(model.FromDomainRegistration(reg))
 	if err := oneRow(res); err != nil {
 		return err
@@ -349,15 +397,20 @@ func (r *EventRepository) ListUserRegistrations(ctx context.Context, userID stri
 func (r *EventRepository) RegistrationOwner(ctx context.Context, registrationID string) (string, string, error) {
 	var rows []struct {
 		EventID string
-		UserID  string
+		UserID  *string
 	}
 	if err := r.db.WithContext(ctx).Raw(`SELECT event_id, user_id FROM registrations WHERE id = ?`, registrationID).Scan(&rows).Error; err != nil {
 		return "", "", err
 	}
 	if len(rows) == 0 {
-		return "", "", fmt.Errorf("%w: 找不到這筆報名", domainerr.ErrNotFound)
+		// The very error someone else's registration gets (RG-23).
+		return "", "", domainerr.ErrNotFound
 	}
-	return rows[0].EventID, rows[0].UserID, nil
+	userID := ""
+	if rows[0].UserID != nil {
+		userID = *rows[0].UserID
+	}
+	return rows[0].EventID, userID, nil
 }
 
 // ListRegistrations loads an event and all its registrations; see
@@ -392,8 +445,8 @@ func (r *EventRepository) GetRegistrationByCheckinCode(ctx context.Context, code
 	var reg *event.Registration
 	var ev *event.Event
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var owners []struct{ EventID, UserID string }
-		if err := tx.Raw(`SELECT event_id, user_id FROM registrations WHERE checkin_code = ?`, code).Scan(&owners).Error; err != nil {
+		var owners []struct{ EventID, ID string }
+		if err := tx.Raw(`SELECT event_id, id FROM registrations WHERE checkin_code = ?`, code).Scan(&owners).Error; err != nil {
 			return err
 		}
 		if len(owners) == 0 {
@@ -403,7 +456,7 @@ func (r *EventRepository) GetRegistrationByCheckinCode(ctx context.Context, code
 		if ev, err = getEvent(tx, owners[0].EventID); err != nil {
 			return err
 		}
-		if reg, err = getRegistration(tx, ev, owners[0].UserID); err != nil {
+		if reg, err = getRegistrationByID(tx, ev, owners[0].ID); err != nil {
 			return err
 		}
 		if reg == nil {
