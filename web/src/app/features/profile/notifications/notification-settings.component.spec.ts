@@ -62,7 +62,7 @@ describe('NotificationSettingsComponent', () => {
     button('寄確認信')!.click();
     await settle();
     expect(account.requestEmailConfirmation).toHaveBeenCalledWith('');
-    expect(toast.show).toHaveBeenCalledWith('確認信已寄出');
+    expect(toast.show).toHaveBeenCalledWith('確認信寄送中，可能要幾分鐘才會收到');
   });
 
   it('names the pending address while the old one still counts', async () => {

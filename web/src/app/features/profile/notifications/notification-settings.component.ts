@@ -10,7 +10,7 @@ import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiToastService } from '../../../shared/ui/toast/toast.service';
 import { rpcErrorText, rpcServerText } from '../../../shared/utils/rpc-error';
 
-const SENT = '確認信已寄出';
+const SENT = '確認信寄送中，可能要幾分鐘才會收到';
 /** The refusals whose sentences the server writes for the person at the screen. */
 const TOLD = [Code.InvalidArgument, Code.FailedPrecondition, Code.ResourceExhausted];
 

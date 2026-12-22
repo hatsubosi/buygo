@@ -132,10 +132,11 @@ func TestRule_NT05_PaymentLetter(t *testing.T) {
 	off := siteOrigin + "/notifications/off/" + token + "/activity"
 	assert.Equal(t, "member@example.com", m.To)
 	assert.Equal(t, "「零食 Bcc: x@example.com 團」付款已確認", m.Subject)
-	assert.Contains(t, m.Body, "你回報的 NT$ 10 付款已確認。\n")
-	assert.Contains(t, m.Body, "你回報的 NT$ 15 付款已確認。\n")
+	assert.Contains(t, m.Body, "你回報的 NT$10 付款已確認。\n")
+	assert.Contains(t, m.Body, "你回報的 NT$15 付款已確認。\n")
 	assert.Contains(t, m.Body, siteOrigin+"/g/"+sh.gb.ID+"/order\n")
 	assert.Contains(t, m.Body, off)
+	assert.Contains(t, m.Body, "不想再收到訂單、報名與經營的通知信，請打開：\n")
 	assert.Equal(t, off, m.ListUnsubscribe)
 	assert.Equal(t, "<"+smallest+"@buygo.example>", m.MessageID)
 	for _, secret := range []string{"member@example.com", sh.org.DisplayName, sh.org.Email, o.ContactHandle} {
@@ -458,4 +459,17 @@ func TestRule_NT13_ConfirmationGoesFirst(t *testing.T) {
 	e.confirmationRow(t, "waiting", "waiting@example.com")
 	assert.Equal(t, 2, e.send(t))
 	assert.Equal(t, "waiting@example.com", e.mailer.calls[0].To)
+}
+
+func TestRule_NT05_AmountsAsTheSiteWritesThem(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	_, _, pay := confirmedPayment(t, sh, e)
+	_, _, other := confirmedPayment(t, sh, e)
+	e.exec(t, `UPDATE payments SET amount = 1200 WHERE id = ?`, pay)
+	e.exec(t, `UPDATE payments SET amount = 12345678, status = 'rejected' WHERE id = ?`, other)
+	e.exec(t, `UPDATE notifications SET kind = 'payment_rejected' WHERE subject_id = ?`, other)
+	require.Equal(t, 2, e.send(t))
+	bodies := e.mailer.calls[0].Body + e.mailer.calls[1].Body
+	assert.Contains(t, bodies, "你回報的 NT$1,200 付款已確認。\n")
+	assert.Contains(t, bodies, "你回報的 NT$12,345,678 付款被退回，詳情請到網站查看。\n")
 }

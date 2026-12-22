@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -54,6 +55,9 @@ func NewMailService(outbox notify.Outbox, mailer Mailer, now func() time.Time, o
 	u, err := url.Parse(strings.TrimSuffix(origin, "/"))
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("mail: site origin %q is not an address", origin)
+	}
+	if limit := dailyLimit; limit > 0 && limit <= minReserve {
+		slog.Warn("BUYGO_MAIL_DAILY_LIMIT leaves no room beside the letters kept for confirmations: no other mail will be sent", "limit", limit)
 	}
 	return &MailService{outbox: outbox, mailer: mailer, now: now, origin: u, limit: dailyLimit}, nil
 }
@@ -330,8 +334,8 @@ var paymentLines = map[notify.Kind]struct {
 	status        payment.RecordStatus
 	subject, line string
 }{
-	notify.KindPaymentConfirmed: {payment.RecordConfirmed, "付款已確認", "你回報的 NT$ %d 付款已確認。"},
-	notify.KindPaymentRejected:  {payment.RecordRejected, "付款被退回", "你回報的 NT$ %d 付款被退回，請到網站查看原因。"},
+	notify.KindPaymentConfirmed: {payment.RecordConfirmed, "付款已確認", "你回報的 %s 付款已確認。"},
+	notify.KindPaymentRejected:  {payment.RecordRejected, "付款被退回", "你回報的 %s 付款被退回，詳情請到網站查看。"},
 }
 
 func (s *MailService) composePayments(ctx context.Context, email string, rows []notify.Row) (*letter, error) {
@@ -354,7 +358,7 @@ func (s *MailService) composePayments(ctx context.Context, email string, rows []
 		if !ok || f.OwnerID != r.UserID || f.Status != string(words.status) {
 			continue // gone, or changed again since
 		}
-		held, lines, fact = append(held, r), append(lines, fmt.Sprintf(words.line, f.Amount)), f
+		held, lines, fact = append(held, r), append(lines, fmt.Sprintf(words.line, twd(f.Amount))), f
 		switch what {
 		case "", words.subject:
 			what = words.subject
@@ -380,13 +384,25 @@ func (s *MailService) composePayments(ctx context.Context, email string, rows []
 	}
 	off := s.link("notifications", "off", token, string(notify.ClassActivity))
 	body := "「" + title + "」\n\n" + strings.Join(lines, "\n") + "\n\n" + link + "\n\n" +
-		"--\n不想再收到訂單與管理的通知信，請打開：\n" + off + "\n"
+		"--\n不想再收到訂單、報名與經營的通知信，請打開：\n" + off + "\n"
 	header := ""
 	if s.origin.Scheme == "https" {
 		header = off
 	}
 	return &letter{class: notify.ClassActivity, rows: held,
 		msg: s.message(held, email, "「"+title+"」"+what, body, header)}, nil
+}
+
+// twd writes an amount as the site does: NT$1,200.
+func twd(amount int64) string {
+	s, sign := strconv.FormatInt(amount, 10), ""
+	if s[0] == '-' {
+		sign, s = "-", s[1:]
+	}
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return sign + "NT$" + s
 }
 
 // link is an address of the site.
