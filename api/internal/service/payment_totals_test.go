@@ -121,6 +121,12 @@ func TestRule_PY16_SearchMatchesLast5_GroupBuy(t *testing.T) {
 	assert.Equal(t, []string{ls.e}, orderIDs(ls.list(t, service.ListOrdersInput{Query: "345", Filter: groupbuy.OrderFilterPaymentPending})))
 	assert.Empty(t, ls.list(t, service.ListOrdersInput{Query: "345", Filter: groupbuy.OrderFilterOverpaid}).Orders)
 	assert.Len(t, ls.list(t, service.ListOrdersInput{}).Orders, 6, "an empty query still matches everyone")
+
+	// An archived group buy is searched the same way: its payments are still confirmed there (PY-14).
+	require.NoError(t, ls.db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, ls.gb.ID).Error)
+	assert.Equal(t, []string{ls.e}, orderIDs(ls.list(t, service.ListOrdersInput{Query: "345"})), "archived: pending record")
+	assert.Equal(t, []string{ls.b}, orderIDs(ls.list(t, service.ListOrdersInput{Query: "200"})), "archived: rejected record")
+	assert.Empty(t, ls.list(t, service.ListOrdersInput{Query: "99999"}).Orders, "archived: nobody has it")
 }
 
 // regMoney is the event of PY-15: five registrations of 300, 300, 500, 300
@@ -224,6 +230,12 @@ func TestRule_PY16_SearchMatchesLast5_Event(t *testing.T) {
 	assert.Equal(t, []string{ids[1]}, ids2(e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: "222", PaymentPendingOnly: true})))
 	assert.Empty(t, e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: "222", OverpaidOnly: true}).Registrations)
 	assert.Len(t, e.list(t, e.orgCtx, service.ListRegistrationsInput{}).Registrations, 5, "an empty query still matches everyone")
+
+	// An archived event is searched the same way.
+	e.putEvent(t, e.evID, lifecycle.Archived, nil)
+	assert.Equal(t, []string{ids[1]}, ids2(e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: "222"})), "archived: pending record")
+	assert.Equal(t, []string{ids[2]}, ids2(e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: "444"})), "archived: rejected record")
+	assert.Empty(t, e.list(t, e.orgCtx, service.ListRegistrationsInput{Query: "99999"}).Registrations, "archived: nobody has it")
 }
 
 func ids2(l *service.RegistrationList) []string { return ids(l.Registrations) }
