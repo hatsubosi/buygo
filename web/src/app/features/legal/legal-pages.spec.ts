@@ -65,4 +65,10 @@ describe('privacy and terms pages', () => {
     const text = render(PrivacyPageComponent, FORM).textContent ?? '';
     expect(text).toContain('你上傳的封面圖、商品圖與規格圖是團購或活動的內容，會跟著它們留著');
   });
+
+  it('隱私權政策: says what a confirmation letter records about who asked, and that it stays a while', () => {
+    const text = (render(PrivacyPageComponent, FORM).textContent ?? '').replace(/\s+/g, '');
+    expect(text).toContain('確認信的紀錄另外有要求者的登入方式與本站使用者編號的雜湊值');
+    expect(text).toContain('刪除自己的資料時不會跟著刪除，仍留到那次清理');
+  });
 });
