@@ -36,8 +36,8 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
     const context = await browser.newContext({ baseURL, viewport: { width: 1360, height: 900 } });
     const page = await context.newPage();
     await signIn(page, `${name}-${run}`, role);
-    const me = await rpc(page.request, origin, 'UserService/GetMe', {});
-    return { context, page, id: me.user.id as string };
+    const { me } = await rpc(page.request, origin, 'UserService/GetMe', {});
+    return { context, page, id: me.id as string };
   };
   const creator = await open('organizer1', '主辦人');
   const vip = await open('vip', '使用者');
@@ -105,7 +105,11 @@ test('flow 9: a VIP rate, a VIP, another member and a manager', async ({ browser
   await expect(vip.page).toHaveURL(new RegExp(`/g/${id}/confirm$`));
   const saved = answered(vip.page, 'SaveMyOrder');
   await vip.page.getByRole('button', { name: '送出訂單' }).click();
-  const order = (await (await saved).json()).order;
+  await saved;
+  // The page talks binary protobuf, so the stored order is read back as JSON.
+  const { order } = await rpc(vip.page.request, origin, 'GroupBuyService/GetMyGroupBuyOrder', {
+    groupBuyId: id,
+  });
   expect(order.items[0].unitPrice).toBe('298');
 
   // Another member reads the normal price and no VIP wording.
