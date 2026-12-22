@@ -220,6 +220,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - **遷移先跑一次**（`migrate up`），再換上新版；伺服器自己不會跑遷移。
 - **兩個上限會變鬆**：每日上傳次數（每人 100 次）與流量限制（每個位址預設每秒 100 次，`RATE_LIMIT_RPS`、`RATE_LIMIT_BURST`）記在各自的記憶體裡，
   開 N 份時最多變成 N 倍，重新啟動就歸零。要嚴格共用時，照 `api/internal/adapter/memory` 的方法用資料庫或 Redis 寫一份，在 `api/cmd/server/main.go` 換掉。
+- **每人同時上傳 2 個的上限**（UP-04）也記在各自的記憶體裡，開 N 份時每人最多同時 2N 個。
 - **每天的清除工作**（過期的登入與邀請、封存 90 天的個人資料）每份都會跑，同時跑也沒關係。
 - **前面的代理**要把請求分給每一份（Caddy 是在 `site.conf` 的 `reverse_proxy` 列出全部），而且仍然只能有一層把訪客位址放進 `X-Forwarded-For`。
 - **資料庫的連線數**要夠所有份一起用：`max_connections` 是 40，每份 API 最多用 20 個（〈[記憶體](#記憶體)〉）。

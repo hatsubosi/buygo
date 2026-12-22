@@ -19,7 +19,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 )
 
-// Admit applies the interceptor's rules before the body is read.
+// AdmitUser applies the interceptor's rules before the body is read.
 func TestAdmit(t *testing.T) {
 	e := newEnv(t)
 	ai := interceptor.NewAuthInterceptor(e.svc, interceptor.Config{SiteOrigin: siteOrigin, SecureCookie: true})
@@ -37,7 +37,7 @@ func TestAdmit(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		c.apply(r.Header)
 		w := httptest.NewRecorder()
-		ok := ai.Admit(w, r, func(ctx context.Context) error {
+		_, ok := ai.AdmitUser(w, r, func(ctx context.Context) error {
 			seen, _ = auth.FromContext(ctx)
 			return refuse
 		})
@@ -117,8 +117,35 @@ func TestRule_UP02_AdmitAnswersWithoutReadingTheBody(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		tt.c.apply(r.Header)
 		w := httptest.NewRecorder()
-		ok := ai.Admit(w, r, func(context.Context) error { return tt.refuse })
+		_, ok := ai.AdmitUser(w, r, func(context.Context) error { return tt.refuse })
 		assert.Equal(t, tt.want == http.StatusOK, ok, name)
 		assert.Equal(t, tt.want, w.Code, name)
+	}
+}
+
+// UP-04: the gate learns who is calling from the same check that admits them,
+// and only when the answer is yes.
+func TestRule_UP04_AdmitUserTellsWhoIsCalling(t *testing.T) {
+	e := newEnv(t)
+	ai := interceptor.NewAuthInterceptor(e.svc, interceptor.Config{SiteOrigin: siteOrigin, SecureCookie: true})
+	u := fixtures.User(t, e.db, "organizer-1", user.RoleOrganizer)
+	p := e.newSession(t, u)
+
+	for name, tt := range map[string]struct {
+		c      creds
+		refuse error
+		want   string
+	}{
+		"admitted":    {session(p), nil, u.ID},
+		"nobody":      {creds{}, nil, ""},
+		"not allowed": {session(p), connect.NewError(connect.CodePermissionDenied, errors.New("no")), ""},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/buygo.v1.UploadService/UploadImage", nil)
+		r.Header.Set("Content-Type", "application/json")
+		tt.c.apply(r.Header)
+		w := httptest.NewRecorder()
+		id, ok := ai.AdmitUser(w, r, func(context.Context) error { return tt.refuse })
+		assert.Equal(t, tt.want != "", ok, name)
+		assert.Equal(t, tt.want, id, name)
 	}
 }

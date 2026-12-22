@@ -116,9 +116,9 @@ func main() {
 
 	path, handler = buygov1connect.NewUploadServiceHandler(uploadHandler,
 		handlerOptions(maxUploadRequestBytes, errorLog, authInterceptor.NewUnaryInterceptor())...)
-	mux.Handle(path, uploadGate(func(w http.ResponseWriter, r *http.Request) bool {
-		return authInterceptor.Admit(w, r, uploadHandler.MayUpload)
-	}, maxUploadsAtOnce, uploadWait, handler))
+	mux.Handle(path, uploadGate(func(w http.ResponseWriter, r *http.Request) (string, bool) {
+		return authInterceptor.AdmitUser(w, r, uploadHandler.MayUpload)
+	}, memory.NewSeats(maxUploadsPerUser), maxUploadsAtOnce, uploadWait, handler))
 
 	registerAuthRoutes(mux, database, authConfig{
 		SiteOrigin:    siteOrigin,

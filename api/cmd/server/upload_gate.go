@@ -15,6 +15,9 @@ const (
 	// maxUploadsAtOnce is how many upload requests are held in memory at a
 	// time; others wait, with their body unread.
 	maxUploadsAtOnce = 8
+	// maxUploadsPerUser is how many of those one user may hold at a time
+	// (UP-04); their next one waits like any other, and is refused the same way.
+	maxUploadsPerUser = 2
 	// uploadWait is how long one waits for its turn. It must end well inside
 	// the server's read and write limits (server.go checks at build time),
 	// or the refusal cannot be sent.
@@ -34,6 +37,13 @@ const (
 // Content-Length says so or its body turns out so.
 const uploadTooLarge = "圖片超過 10 MiB，請換一張"
 
+// userSeats is what the gate needs to hold a user to maxUploadsPerUser:
+// Acquire waits for a seat of key and returns what gives it back, or the error
+// of ctx when the wait ended first.
+type userSeats interface {
+	Acquire(ctx context.Context, key string) (release func(), err error)
+}
+
 // uploadGate stands before the upload service, because Connect reads the
 // whole request before any interceptor runs. admit decides from the headers
 // (signed in, may upload, count not used up) and answers those it refuses.
@@ -43,10 +53,15 @@ const uploadTooLarge = "圖片超過 10 MiB，請換一張"
 // ceiling. A body with no Content-Length is read, up to the ceiling. The
 // refused body is not drained: net/http closes the connection after the
 // answer when megabytes are unread, and the answer reaches the client first.
-func uploadGate(admit func(http.ResponseWriter, *http.Request) bool, atOnce int, wait time.Duration, next http.Handler) http.Handler {
+//
+// admit also names the caller. With perUser (UP-04) the caller's seat is taken
+// first, so one who waits for it holds none of the shared slots; a caller with
+// no name, or no perUser, is held to the shared slots alone.
+func uploadGate(admit func(http.ResponseWriter, *http.Request) (userID string, ok bool), perUser userSeats, atOnce int, wait time.Duration, next http.Handler) http.Handler {
 	slots := make(chan struct{}, atOnce)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !admit(w, r) {
+		userID, ok := admit(w, r)
+		if !ok {
 			return
 		}
 		switch {
@@ -58,16 +73,26 @@ func uploadGate(admit func(http.ResponseWriter, *http.Request) bool, atOnce int,
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), wait)
 		defer cancel()
+		// ResourceExhausted, not Unavailable: the web screens show the
+		// server's sentence for it, and show "can't reach the server" for
+		// Unavailable.
+		busy := func(text string) {
+			w.Header().Set("Retry-After", uploadRetryAfter)
+			refuse(w, r, connect.NewError(connect.CodeResourceExhausted, errors.New(text)))
+		}
+		if perUser != nil && userID != "" {
+			release, err := perUser.Acquire(ctx, userID)
+			if err != nil {
+				busy("你同時上傳的圖片太多，請等前面的傳完再試")
+				return
+			}
+			defer release()
+		}
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
 		case <-ctx.Done():
-			// ResourceExhausted, not Unavailable: the web screens show the
-			// server's sentence for it, and show "can't reach the server" for
-			// Unavailable.
-			w.Header().Set("Retry-After", uploadRetryAfter)
-			err := connect.NewError(connect.CodeResourceExhausted, errors.New("上傳圖片的人太多，請稍後再試"))
-			refuse(w, r, err)
+			busy("上傳圖片的人太多，請稍後再試")
 			return
 		}
 		now := time.Now()

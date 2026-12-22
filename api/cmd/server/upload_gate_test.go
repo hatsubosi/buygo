@@ -19,7 +19,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 )
 
-func admitAll(http.ResponseWriter, *http.Request) bool { return true }
+func admitAll(http.ResponseWriter, *http.Request) (string, bool) { return "", true }
 
 // countedBody counts what is read of it.
 type countedBody struct {
@@ -34,10 +34,10 @@ func (b *countedBody) Read(p []byte) (int, error) {
 }
 
 func TestUploadGate_RefusedNeverReachesTheService(t *testing.T) {
-	h := uploadGate(func(w http.ResponseWriter, _ *http.Request) bool {
+	h := uploadGate(func(w http.ResponseWriter, _ *http.Request) (string, bool) {
 		w.WriteHeader(http.StatusUnauthorized)
-		return false
-	}, 1, time.Second, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("reached the service") }))
+		return "", false
+	}, nil, 1, time.Second, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("reached the service") }))
 	for range 3 { // a refusal takes no turn
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader("image")))
@@ -49,7 +49,7 @@ func TestUploadGate_RefusedNeverReachesTheService(t *testing.T) {
 
 func TestUploadGate_OthersWaitWithTheirBodyUnread(t *testing.T) {
 	entered, leave := make(chan struct{}), make(chan struct{})
-	h := uploadGate(admitAll, 1, 50*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	h := uploadGate(admitAll, nil, 1, 50*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		entered <- struct{}{}
 		<-leave
 	}))
@@ -94,7 +94,7 @@ func (s *sizeUploader) UploadImage(_ context.Context, r *connect.Request[v1.Uplo
 func TestUploadGate_RequestSize(t *testing.T) {
 	svc := &sizeUploader{}
 	_, rpc := buygov1connect.NewUploadServiceHandler(svc, handlerOptions(maxUploadRequestBytes)...)
-	srv := httptest.NewServer(uploadGate(admitAll, maxUploadsAtOnce, time.Second, rpc))
+	srv := httptest.NewServer(uploadGate(admitAll, nil, maxUploadsAtOnce, time.Second, rpc))
 	defer srv.Close()
 	binary := buygov1connect.NewUploadServiceClient(srv.Client(), srv.URL)
 	json := buygov1connect.NewUploadServiceClient(srv.Client(), srv.URL, connect.WithProtoJSON())
@@ -170,7 +170,7 @@ func TestRule_UP03_WaitingUploadIsAnsweredInTime(t *testing.T) {
 		entered, leave := make(chan struct{}, maxUploadsAtOnce), make(chan struct{})
 		var once sync.Once
 		unblock := func() { once.Do(func() { close(leave) }) }
-		gate := uploadGate(admitAll, maxUploadsAtOnce, 300*time.Millisecond, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		gate := uploadGate(admitAll, nil, maxUploadsAtOnce, 300*time.Millisecond, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			entered <- struct{}{}
 			<-leave
 		}))
@@ -206,7 +206,7 @@ func TestRule_UP03_WaitingUploadIsAnsweredInTime(t *testing.T) {
 		entered, leave := make(chan struct{}, maxUploadsAtOnce), make(chan struct{})
 		var once sync.Once
 		unblock := func() { once.Do(func() { close(leave) }) }
-		gate := uploadGate(admitAll, maxUploadsAtOnce, 5*time.Second, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gate := uploadGate(admitAll, nil, maxUploadsAtOnce, 5*time.Second, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Header.Get("X-Late") != "" {
 				w.WriteHeader(http.StatusOK)
 				return
@@ -245,7 +245,7 @@ func TestRule_UP03_WaitingUploadIsAnsweredInTime(t *testing.T) {
 		entered, leave := make(chan struct{}, maxUploadsAtOnce), make(chan struct{})
 		var once sync.Once
 		unblock := func() { once.Do(func() { close(leave) }) }
-		gate := uploadGate(admitAll, maxUploadsAtOnce, 200*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gate := uploadGate(admitAll, nil, maxUploadsAtOnce, 200*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !take() { // what UploadImage does once the body is read
 				w.WriteHeader(http.StatusTooManyRequests)
 				return
@@ -340,17 +340,17 @@ func closeNow(srv *httptest.Server) {
 }
 
 func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
-	refuse := func(status int, code string) func(http.ResponseWriter, *http.Request) bool {
-		return func(w http.ResponseWriter, r *http.Request) bool {
+	refuse := func(status int, code string) func(http.ResponseWriter, *http.Request) (string, bool) {
+		return func(w http.ResponseWriter, r *http.Request) (string, bool) {
 			err := connect.NewError(map[int]connect.Code{401: connect.CodeUnauthenticated, 403: connect.CodePermissionDenied, 429: connect.CodeResourceExhausted}[status], errors.New(code))
 			_ = connect.NewErrorWriter().Write(w, r, err)
-			return false
+			return "", false
 		}
 	}
 	var read atomic.Int64
-	serve := func(admit func(http.ResponseWriter, *http.Request) bool, atOnce int) *httptest.Server {
+	serve := func(admit func(http.ResponseWriter, *http.Request) (string, bool), atOnce int) *httptest.Server {
 		var reached atomic.Bool
-		gate := uploadGate(admit, atOnce, time.Minute, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Store(true) }))
+		gate := uploadGate(admit, nil, atOnce, time.Minute, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Store(true) }))
 		srv := newUploadTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			r.Body = bodyCounter{r.Body, &read}
 			gate.ServeHTTP(w, r)
@@ -361,7 +361,7 @@ func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
 	maxBody := int64(maxUploadRequestBytes)
 
 	for name, tt := range map[string]struct {
-		admit  func(http.ResponseWriter, *http.Request) bool
+		admit  func(http.ResponseWriter, *http.Request) (string, bool)
 		length int64
 		status int
 		text   string
@@ -395,12 +395,12 @@ func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
 	t.Run("a refusal does not wait for a slot", func(t *testing.T) {
 		entered, leave := make(chan struct{}, 1), make(chan struct{})
 		var once sync.Once
-		gate := uploadGate(func(w http.ResponseWriter, r *http.Request) bool {
+		gate := uploadGate(func(w http.ResponseWriter, r *http.Request) (string, bool) {
 			if r.Header.Get("X-Refuse") == "" {
-				return true
+				return "", true
 			}
 			return refuse(401, "login required")(w, r)
-		}, 1, time.Minute, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { entered <- struct{}{}; <-leave }))
+		}, nil, 1, time.Minute, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { entered <- struct{}{}; <-leave }))
 		srv := newUploadTestServer(gate)
 		t.Cleanup(func() { closeNow(srv) })
 		t.Cleanup(func() { once.Do(func() { close(leave) }) })
@@ -426,7 +426,7 @@ func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
 		_, rpc := buygov1connect.NewUploadServiceHandler(&sizeUploader{}, handlerOptions(maxUploadRequestBytes)...)
 		real := newUploadTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			r.Body = bodyCounter{r.Body, &read}
-			uploadGate(admitAll, maxUploadsAtOnce, time.Second, rpc).ServeHTTP(w, r)
+			uploadGate(admitAll, nil, maxUploadsAtOnce, time.Second, rpc).ServeHTTP(w, r)
 		}))
 		t.Cleanup(func() { closeNow(real) })
 		status, body, _ := postUnfinished(t, real.URL+buygov1connect.UploadServiceUploadImageProcedure, -1, zeros{})
@@ -440,7 +440,7 @@ func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
 
 	t.Run("the same message for a Content-Length over the ceiling on the real handler", func(t *testing.T) {
 		_, rpc := buygov1connect.NewUploadServiceHandler(&sizeUploader{}, handlerOptions(maxUploadRequestBytes)...)
-		srv := newUploadTestServer(uploadGate(admitAll, maxUploadsAtOnce, time.Second, rpc))
+		srv := newUploadTestServer(uploadGate(admitAll, nil, maxUploadsAtOnce, time.Second, rpc))
 		t.Cleanup(func() { closeNow(srv) })
 		status, body, _ := postUnfinished(t, srv.URL+buygov1connect.UploadServiceUploadImageProcedure, maxBody+1, nil)
 		if status != http.StatusTooManyRequests || !strings.Contains(body, uploadTooLarge) || !strings.Contains(body, "resource_exhausted") {
@@ -453,11 +453,11 @@ func TestRule_UP02_RefusedFromHeadersWithoutReadingTheBody(t *testing.T) {
 // on one keep-alive connection that net/http then closes: the client sees the
 // status, not a broken connection, and a next request works.
 func TestRule_UP02_RefusalReachesAClientThatIsStillSending(t *testing.T) {
-	refuse := func(w http.ResponseWriter, r *http.Request) bool {
+	refuse := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 		_ = connect.NewErrorWriter().Write(w, r, connect.NewError(connect.CodeUnauthenticated, errors.New("login required")))
-		return false
+		return "", false
 	}
-	srv := newUploadTestServer(uploadGate(refuse, 1, time.Second, http.NotFoundHandler()))
+	srv := newUploadTestServer(uploadGate(refuse, nil, 1, time.Second, http.NotFoundHandler()))
 	t.Cleanup(func() { closeNow(srv) })
 	client := &http.Client{Timeout: 10 * time.Second}
 	const size = 40 << 20
@@ -473,5 +473,199 @@ func TestRule_UP02_RefusalReachesAClientThatIsStillSending(t *testing.T) {
 		if resp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("request %d: status %d", i, resp.StatusCode)
 		}
+	}
+}
+
+// userGate is a gate for UP-04: the caller is named by the X-User header, up
+// to eight uploads may run at once in all, and a user's third waits 50 ms. The
+// service holds every request until its context ends or leave is closed;
+// entered gets one value per request that reached it.
+func userGate(t *testing.T) (h http.Handler, entered chan string, leave chan struct{}) {
+	t.Helper()
+	entered, leave = make(chan string, 16), make(chan struct{})
+	h = uploadGate(func(_ http.ResponseWriter, r *http.Request) (string, bool) {
+		return r.Header.Get("X-User"), true
+	}, memory.NewSeats(maxUploadsPerUser), maxUploadsAtOnce, 50*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		entered <- r.Header.Get("X-User")
+		select {
+		case <-leave:
+		case <-r.Context().Done():
+		}
+	}))
+	return h, entered, leave
+}
+
+func serveAs(h http.Handler, ctx context.Context, user string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("image")).WithContext(ctx)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-User", user)
+	h.ServeHTTP(w, r)
+	return w
+}
+
+// hold starts n requests of user and waits until all reached the service.
+func hold(t *testing.T, h http.Handler, entered chan string, ctx context.Context, user string, n int) (wait func()) {
+	t.Helper()
+	var wg sync.WaitGroup
+	for range n {
+		wg.Add(1)
+		go func() { defer wg.Done(); serveAs(h, ctx, user) }()
+	}
+	for range n {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a held upload did not get in")
+		}
+	}
+	return wg.Wait
+}
+
+// TestRule_UP04_ThirdUploadOfOneUserIsRefused: a user holds at most two seats;
+// the third is told what UP-03 tells (429, Retry-After, ResourceExhausted)
+// after the same wait, with its body unread; others are not affected, and a
+// seat given back can be taken again.
+func TestRule_UP04_ThirdUploadOfOneUserIsRefused(t *testing.T) {
+	h, entered, leave := userGate(t)
+	ctx1, end1 := context.WithCancel(context.Background())
+	defer end1()
+	first := hold(t, h, entered, ctx1, "alice", 1)
+	second := hold(t, h, entered, context.Background(), "alice", 1)
+
+	body := &countedBody{Reader: strings.NewReader("image")}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/", body)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-User", "alice")
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != uploadRetryAfter || !strings.Contains(w.Body.String(), "resource_exhausted") || !strings.Contains(w.Body.String(), "同時上傳") {
+		t.Fatalf("third upload of alice: %d %v %s", w.Code, w.Header(), w.Body)
+	}
+	if n := body.n.Load(); n != 0 {
+		t.Fatalf("read %d bytes while refusing", n)
+	}
+	select {
+	case u := <-entered:
+		t.Fatalf("the refused upload of %s reached the service", u)
+	default:
+	}
+
+	// Another user is admitted while alice holds two.
+	bob := hold(t, h, entered, context.Background(), "bob", 2)
+
+	// One of alice's ends: she is admitted again.
+	end1()
+	first()
+	again := hold(t, h, entered, context.Background(), "alice", 1)
+
+	close(leave)
+	second()
+	bob()
+	again()
+}
+
+// A caller with no name is not held to the cap: the gate keeps to the global
+// limit for it.
+func TestRule_UP04_NoNameNoCap(t *testing.T) {
+	h, entered, leave := userGate(t)
+	wait := hold(t, h, entered, context.Background(), "", 4)
+	close(leave)
+	wait()
+}
+
+// TestRule_UP04_SeatIsGivenBackWhenTheRequestFails: a request that panics,
+// one that is cancelled while it runs, and one that gave up waiting leave no
+// seat taken.
+func TestRule_UP04_SeatIsGivenBackWhenTheRequestFails(t *testing.T) {
+	h, entered, leave := userGate(t)
+	defer close(leave)
+
+	// Cancelled while running.
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := hold(t, h, entered, ctx, "alice", 2)
+	cancel()
+	wait()
+
+	// Gave up waiting for a seat: alice holds two, the third times out, then
+	// the two end.
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	wait = hold(t, h, entered, ctx2, "alice", 2)
+	if w := serveAs(h, context.Background(), "alice"); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("third: %d", w.Code)
+	}
+	cancel2()
+	wait()
+
+	// Panicking requests, more than the cap, one after the other.
+	panicking := uploadGate(func(_ http.ResponseWriter, r *http.Request) (string, bool) {
+		return "alice", true
+	}, memory.NewSeats(maxUploadsPerUser), maxUploadsAtOnce, 50*time.Millisecond, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("boom")
+	}))
+	for i := range maxUploadsPerUser + 2 {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("request %d did not panic: it was refused, so a seat was left taken", i)
+				}
+			}()
+			serveAs(panicking, context.Background(), "alice")
+		}()
+	}
+
+	// After all of it alice has both seats.
+	hold(t, h, entered, context.Background(), "alice", maxUploadsPerUser)
+}
+
+// TestRule_UP04_SeatIsGivenBackWhenTheSharedSlotTimesOut: a user who took a
+// seat and then gave up waiting for a shared slot (UP-03's answer, not UP-04's)
+// holds no seat afterwards.
+func TestRule_UP04_SeatIsGivenBackWhenTheSharedSlotTimesOut(t *testing.T) {
+	const shared = 2
+	entered, leave := make(chan string, 16), make(chan struct{})
+	var once sync.Once
+	free := func() { once.Do(func() { close(leave) }) }
+	defer free()
+	h := uploadGate(func(_ http.ResponseWriter, r *http.Request) (string, bool) {
+		return r.Header.Get("X-User"), true
+	}, memory.NewSeats(maxUploadsPerUser), shared, 50*time.Millisecond, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		entered <- r.Header.Get("X-User")
+		select {
+		case <-leave:
+		case <-r.Context().Done():
+		}
+	}))
+
+	// Other users fill every shared slot.
+	others := hold(t, h, entered, context.Background(), "other", shared)
+
+	// X gets a user seat, then times out on the shared slot; twice, so that a
+	// seat left taken each time would be all of X's.
+	for i := range maxUploadsPerUser {
+		w := serveAs(h, context.Background(), "x")
+		if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "上傳圖片的人太多") || strings.Contains(w.Body.String(), "同時上傳") {
+			t.Fatalf("try %d, x with the shared slots full: %d %s", i, w.Code, w.Body)
+		}
+	}
+
+	// The shared slots are free again: X is admitted, so no seat was left.
+	free()
+	others()
+	// leave is closed, so the service returns at once.
+	var refused atomic.Int32
+	var wg sync.WaitGroup
+	for range maxUploadsPerUser + 1 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if w := serveAs(h, context.Background(), "x"); w.Code != http.StatusOK {
+				refused.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := refused.Load(); n != 0 {
+		t.Fatalf("%d uploads of x were refused after the shared slots were free", n)
 	}
 }

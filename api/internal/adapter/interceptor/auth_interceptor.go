@@ -114,11 +114,12 @@ func (i *AuthInterceptor) NewUnaryInterceptor() connect.UnaryInterceptorFunc {
 	}
 }
 
-// Admit decides from the headers alone whether a request may go on, so that a
-// large body is not read for someone who may not send it: the caller must be
+// AdmitUser decides from the headers alone whether a request may go on, so that
+// a large body is not read for someone who may not send it: the caller must be
 // logged in, not suspended, and allowed. Otherwise it answers with the Connect
-// error and returns false. The interceptor still runs afterwards.
-func (i *AuthInterceptor) Admit(w http.ResponseWriter, r *http.Request, allowed func(context.Context) error) bool {
+// error and returns false. The interceptor still runs afterwards. It also tells
+// who the caller is: the user ID when the request may go on, "" when refused.
+func (i *AuthInterceptor) AdmitUser(w http.ResponseWriter, r *http.Request, allowed func(context.Context) error) (userID string, ok bool) {
 	cookie, a, err := i.authenticate(r.Context(), r.Header)
 	switch {
 	case err != nil:
@@ -134,12 +135,12 @@ func (i *AuthInterceptor) Admit(w http.ResponseWriter, r *http.Request, allowed 
 		err = allowed(auth.NewContext(r.Context(), auth.Identity{UserID: a.User.ID, Role: a.User.Role, ViaToken: a.ViaToken}))
 	}
 	if err == nil {
-		return true
+		return a.User.ID, true
 	}
 	if werr := connect.NewErrorWriter().Write(w, r, err); werr != nil {
 		slog.WarnContext(r.Context(), "writing a refusal failed", "error", werr)
 	}
-	return false
+	return "", false
 }
 
 // authenticate returns the session cookie value (when the cookie was used)
