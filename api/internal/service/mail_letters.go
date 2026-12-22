@@ -158,11 +158,26 @@ func (s *MailService) composeActivity(ctx context.Context, email string, rows []
 	var whats, lines, links []string
 	var title string
 	reviews := true
+	// One line for each thing: a second row of a kind and subject, left by a
+	// write after the first was claimed, ends with the first.
+	type thing struct {
+		kind    notify.Kind
+		subject string
+	}
+	told := map[thing]bool{}
 	for _, r := range rows {
+		k := thing{r.Kind, r.SubjectID}
+		if sent, seen := told[k]; seen {
+			if sent {
+				held = append(held, r)
+			}
+			continue
+		}
 		e, err := composers[r.Kind](s, ctx, r)
 		if err != nil {
 			return nil, err
 		}
+		told[k] = e != nil
 		if e == nil {
 			continue
 		}

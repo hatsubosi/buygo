@@ -144,7 +144,7 @@ func TestRule_NT05_UnknownKindCannotBeWritten(t *testing.T) {
 	assert.Equal(t, 1, e.send(t), "the next letter goes")
 	for i := 2; i <= 6; i++ {
 		for _, r := range outbox(t, sh.db) {
-			if r.UserID != buyer {
+			if r.UserID != buyer || r.Kind != "arrived" {
 				continue
 			}
 			want := ""
@@ -157,7 +157,12 @@ func TestRule_NT05_UnknownKindCannotBeWritten(t *testing.T) {
 		e.send(t)
 	}
 	assert.Equal(t, "sent", rowFor(t, sh, other).Outcome)
-	assert.Equal(t, "gave_up", rowFor(t, sh, buyer).Outcome)
+	for _, r := range outbox(t, sh.db) {
+		if r.UserID == buyer {
+			// The payment's row is judged by itself: the buyer wants no mail.
+			assert.Equal(t, map[string]string{"arrived": "gave_up", "payment_confirmed": "skipped"}[r.Kind], r.Outcome, r.Kind)
+		}
+	}
 }
 
 // One letter has one class: its limit, its switch and its unsubscribe link.

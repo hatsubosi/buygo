@@ -193,6 +193,21 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row, run *refus
 			return s.outbox.Release(ctx, rowIDs(rows), rows[0].ClaimedAt)
 		})
 	}
+	// A row whose kind has no words here (a newer build left it) counts the
+	// attempt and backs off on its own; the rest of the letter goes.
+	wordless := func(r notify.Row) bool {
+		_, ok := composers[r.Kind]
+		return !ok && r.Kind != notify.KindConfirmEmail
+	}
+	if unknown := slices.DeleteFunc(slices.Clone(rows), func(r notify.Row) bool { return !wordless(r) }); len(unknown) > 0 {
+		slog.Warn("A notification has no words in this build", "kind", unknown[0].Kind, "count", len(unknown))
+		if err := s.countFailure(ctx, unknown); err != nil {
+			return false, false, err
+		}
+		if rows = slices.DeleteFunc(slices.Clone(rows), wordless); len(rows) == 0 {
+			return false, false, nil
+		}
+	}
 	l, err := s.compose(ctx, rows)
 	if err != nil {
 		if ctx.Err() != nil { // stopping, not a fault of the letter
@@ -265,14 +280,11 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row, run *refus
 }
 
 // compose reads the recipient and what the rows are about, as they are now,
-// and writes the letter; nil when none of the rows may be sent. A row whose
-// kind has no words is an error, whoever the recipient is.
+// and writes the letter; nil when none of the rows may be sent. Every row has
+// a kind with words.
 func (s *MailService) compose(ctx context.Context, rows []notify.Row) (*letter, error) {
 	var class notify.Class
 	for _, r := range rows {
-		if _, ok := composers[r.Kind]; !ok && r.Kind != notify.KindConfirmEmail {
-			return nil, fmt.Errorf("mail: no words for kind %q", r.Kind)
-		}
 		c, err := r.Kind.Class()
 		if err != nil {
 			return nil, err
