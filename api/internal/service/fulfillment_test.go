@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -719,4 +720,21 @@ func TestAdvance_StatementCountDoesNotGrowWithSpecsOrItems(t *testing.T) {
 	assert.Equal(t, small, large, "the same number of statements for 2 specs x 3 orders and 6 specs x 12 orders")
 	assert.Positive(t, small)
 	assert.LessOrEqual(t, large, int64(20))
+}
+
+func TestAdvance_SpecIDCaseDoesNotMatter(t *testing.T) {
+	sh := newShop(t)
+	_, first := sh.buyerOrder(t, want(sh.s, 2))
+	sh.buyerOrder(t, want(sh.s, 2))
+	upper := service.SpecLine{SpecID: strings.ToUpper(sh.s.ID), Quantity: 3}
+
+	preview, err := sh.svc.PreviewAdvance(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, upper))
+	require.NoError(t, err)
+	require.Len(t, preview, 2)
+	assert.Equal(t, first, preview[0].OrderID)
+
+	got, err := sh.svc.AdvanceStatus(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, upper))
+	require.NoError(t, err)
+	assert.Equal(t, movedOf(preview), movedOf(got))
+	assert.Equal(t, 3, sh.quantityIn(t, sh.s, stOrdered))
 }

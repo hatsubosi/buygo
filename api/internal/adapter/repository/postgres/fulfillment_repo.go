@@ -214,9 +214,11 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 	if err := tx.Raw(itemsSQL, specIDs, string(req.From)).Scan(&all).Error; err != nil {
 		return nil, err
 	}
+	// Keyed in lower case: the database prints uuids so, a line may not.
 	bySpec := map[string][]allocRow{}
 	for _, row := range all {
-		bySpec[row.SpecID] = append(bySpec[row.SpecID], row)
+		key := strings.ToLower(row.SpecID)
+		bySpec[key] = append(bySpec[key], row)
 	}
 	type planned struct {
 		rows   []allocRow
@@ -225,7 +227,7 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 	plans := make([]planned, 0, len(lines))
 	users := map[string]*user.User{}
 	for _, l := range lines {
-		rows := bySpec[l.SpecID]
+		rows := bySpec[strings.ToLower(l.SpecID)]
 		items := make([]*groupbuy.AllocItem, len(rows))
 		for i, row := range rows {
 			items[i] = &groupbuy.AllocItem{ID: row.ID, OrderID: row.OrderID, SpecID: l.SpecID, Quantity: row.Quantity, OrderedAt: row.OrderedAt}
