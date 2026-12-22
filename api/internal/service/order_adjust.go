@@ -262,29 +262,29 @@ func (s *GroupBuyService) ConfirmPayment(ctx context.Context, paymentID string, 
 		if err != nil {
 			return nil, err
 		}
-		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentConfirmed, o, review.Record)}, nil
+		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentConfirmed, c.id, o, review.Record)}, nil
 	})
 }
 
 // RejectPayment rejects one payment record, pending or confirmed, with an
 // optional reason (A-6b, PY-07).
 func (s *GroupBuyService) RejectPayment(ctx context.Context, paymentID, reason string) (*OrderView, error) {
-	return s.writeManagedPayment(ctx, "", paymentID, func(_ caller, _ *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
+	return s.writeManagedPayment(ctx, "", paymentID, func(c caller, _ *groupbuy.GroupBuy, o *groupbuy.Order) (*payment.Write, error) {
 		review, err := payment.Reject(payment.Find(o.Payments, paymentID), reason)
 		if err != nil {
 			return nil, err
 		}
-		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentRejected, o, review.Record)}, nil
+		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentRejected, c.id, o, review.Record)}, nil
 	})
 }
 
 // paymentNotices is empty while the site sends no mail: nothing is recorded
 // that would never be sent.
-func (s *GroupBuyService) paymentNotices(kind notify.Kind, o *groupbuy.Order, rec *payment.Record) []notify.Pending {
+func (s *GroupBuyService) paymentNotices(kind notify.Kind, actorID string, o *groupbuy.Order, rec *payment.Record) []notify.Pending {
 	if !s.mailOn {
 		return nil
 	}
-	return paymentNotices(kind, o.UserID, o.ID, rec, s.now())
+	return paymentNotices(kind, actorID, o.UserID, o.ID, rec, s.now())
 }
 
 func (s *GroupBuyService) writeManagedPayment(ctx context.Context, orderID, paymentID string,

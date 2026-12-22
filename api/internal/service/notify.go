@@ -11,17 +11,30 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
+// notices is one row for each recipient, due after notify.Delay. Nobody is
+// told what they did themselves (NT-16), and "" is nobody: a walk-in.
+func notices(kind notify.Kind, actorID, contextID, subjectID string, now time.Time, userIDs ...string) []notify.Pending {
+	var out []notify.Pending
+	for _, id := range userIDs {
+		if id == "" || id == actorID {
+			continue
+		}
+		out = append(out, notify.Pending{
+			Kind: kind, UserID: id, ContextID: contextID, SubjectID: subjectID,
+			CreatedAt: now, NotBefore: now.Add(notify.Delay),
+		})
+	}
+	return out
+}
+
 // paymentNotices is what a manager's confirmation or rejection records for
 // the person who reported the payment (NT-04): nothing for a payment a
-// manager recorded for them, or on a walk-in registration, which has no user.
-func paymentNotices(kind notify.Kind, ownerID, contextID string, rec *payment.Record, now time.Time) []notify.Pending {
-	if ownerID == "" || rec.RecordedBy != ownerID {
+// manager recorded for them.
+func paymentNotices(kind notify.Kind, actorID, ownerID, contextID string, rec *payment.Record, now time.Time) []notify.Pending {
+	if rec.RecordedBy != ownerID {
 		return nil
 	}
-	return []notify.Pending{{
-		Kind: kind, UserID: ownerID, ContextID: contextID, SubjectID: rec.ID,
-		CreatedAt: now, NotBefore: now.Add(notify.Delay),
-	}}
+	return notices(kind, actorID, contextID, rec.ID, now, ownerID)
 }
 
 // AddressService is a person's own address and notification switches

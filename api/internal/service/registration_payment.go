@@ -87,29 +87,29 @@ func (s *EventService) ConfirmRegistrationPayment(ctx context.Context, paymentID
 		if err != nil {
 			return nil, err
 		}
-		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentConfirmed, r, review.Record)}, nil
+		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentConfirmed, c.id, r, review.Record)}, nil
 	})
 }
 
 // RejectRegistrationPayment rejects one payment record, pending or
 // confirmed, with an optional reason (A-6b, PY-07).
 func (s *EventService) RejectRegistrationPayment(ctx context.Context, paymentID, reason string) (*RegistrationView, error) {
-	return s.writeManagedRegistrationPayment(ctx, "", paymentID, func(_ caller, _ *event.Event, r *event.Registration) (*payment.Write, error) {
+	return s.writeManagedRegistrationPayment(ctx, "", paymentID, func(c caller, _ *event.Event, r *event.Registration) (*payment.Write, error) {
 		review, err := payment.Reject(payment.Find(r.Payments, paymentID), reason)
 		if err != nil {
 			return nil, err
 		}
-		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentRejected, r, review.Record)}, nil
+		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentRejected, c.id, r, review.Record)}, nil
 	})
 }
 
 // paymentNotices is GroupBuyService.paymentNotices for a registration; a
 // walk-in one has no user.
-func (s *EventService) paymentNotices(kind notify.Kind, r *event.Registration, rec *payment.Record) []notify.Pending {
+func (s *EventService) paymentNotices(kind notify.Kind, actorID string, r *event.Registration, rec *payment.Record) []notify.Pending {
 	if !s.mailOn {
 		return nil
 	}
-	return paymentNotices(kind, r.UserID, r.ID, rec, s.now())
+	return paymentNotices(kind, actorID, r.UserID, r.ID, rec, s.now())
 }
 
 // writeMyRegistrationPayment runs change on the caller's registration under

@@ -330,3 +330,4 @@
 | NT-13 | 每日額度數對方可能收到的封數：連線前先記一列，沒把內容交出去就刪掉；保留一成（至少 5 封）給確認信，確認信最多一半，沒設額度時 24 小時 100 封；沒額度的不認領、不算次數 | `TestRule_NT13_DailyLimit`、`TestRule_NT13_CountedBeforeConnecting`、`TestRule_NT13_OnlyLettersCount`、`TestRule_NT13_OnlyWhatTheServerMayHaveIsCounted`、`TestRule_NT13_GivenBackWhileShuttingDown`、`TestRule_NT13_ConfirmationsAreCappedWithoutALimit`、`TestRule_NT13_TheReserveRoundsUp` |
 | NT-14 | 刪除自己會清掉信箱確認、待確認的信箱、退訂 token、開關與沒寄的通知，寄信紀錄留著；每日清除結束 30 天的通知、過期的待確認信箱、48 小時前的寄信紀錄 | `TestRule_NT14_DeletingOneself`、`TestRule_NT14_DeletingWhileAResultIsWritten`、`TestRule_NT14_DeletingWithEverySwitchOn`、`TestRule_NT14_DailyPurge` |
 | NT-15 | 從備份還原後、API 啟動前，沒寄出的通知全部標成不寄 | `TestRule_NT15_RestoreSkipsUnsent` |
+| NT-16 | 自己做的事不通知自己：寫入的人就是收件人時（例如管理員確認自己回報的付款、調整自己的訂單），不記任何通知 | `TestRule_NT16_OwnAction_PaymentReview`、`TestRule_NT16_OwnAction_EventPaymentReview` |
