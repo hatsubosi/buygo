@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"syscall"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -124,7 +125,11 @@ func (s *Store) Head(ctx context.Context, key string) (object image.Stored, ok b
 	if err != nil {
 		return image.Stored{}, false, errors.New("head: " + describe(err))
 	}
-	return image.Stored{Key: key, Size: aws.ToInt64(out.ContentLength), LastModified: aws.ToTime(out.LastModified)}, true, nil
+	at := aws.ToTime(out.LastModified)
+	if at.IsZero() {
+		return image.Stored{}, false, errors.New("head: the store told no time for the object")
+	}
+	return image.Stored{Key: key, Size: aws.ToInt64(out.ContentLength), LastModified: at}, true, nil
 }
 
 // Get reads the whole object at key, at most maxGetBytes. No object is
@@ -183,7 +188,12 @@ func (s *Store) List(ctx context.Context) ([]image.Stored, error) {
 			return nil, errors.New("list the bucket: " + describe(err))
 		}
 		for _, o := range page.Contents {
-			objects = append(objects, image.Stored{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size), LastModified: aws.ToTime(o.LastModified)})
+			at := aws.ToTime(o.LastModified)
+			if at.IsZero() {
+				// Without it the object would look as old as can be.
+				return nil, errors.New("list the bucket: the store told no time for an object")
+			}
+			objects = append(objects, image.Stored{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size), LastModified: at})
 		}
 		if !aws.ToBool(page.IsTruncated) {
 			return objects, nil
@@ -231,7 +241,13 @@ func describe(err error) string {
 	case errors.As(err, &dns):
 		return "the store's name could not be looked up"
 	case errors.As(err, &op):
-		return "network " + op.Op + " failed: " + op.Err.Error()
+		// The error's own words can hold the address: only the system's
+		// fixed text for its number is told.
+		var errno syscall.Errno
+		if errors.As(op.Err, &errno) {
+			return "network " + op.Op + " failed: " + errno.Error()
+		}
+		return "network " + op.Op + " failed"
 	}
 	var respErr interface{ HTTPStatusCode() int }
 	if errors.As(err, &respErr) {

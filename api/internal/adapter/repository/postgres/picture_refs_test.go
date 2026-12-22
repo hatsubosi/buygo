@@ -3,16 +3,25 @@ package postgres
 import (
 	"bufio"
 	"context"
+	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	gormpostgres "gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
 	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
@@ -171,4 +180,144 @@ func TestPictureRefs_ColumnListMatchesSchemaDoc(t *testing.T) {
 	slices.Sort(listed)
 	assert.NotEmpty(t, found)
 	assert.Equal(t, found, listed, "docs/schema.sql and the list name the same picture key columns")
+}
+
+// onSQL is a GORM logger that calls f after each statement of its handle.
+type onSQL struct {
+	logger.Interface
+	f func(sql string)
+}
+
+func (l onSQL) Trace(_ context.Context, _ time.Time, fc func() (string, int64), _ error) {
+	sql, _ := fc()
+	l.f(sql)
+}
+
+// A picture moved from one column to another while the snapshot reads them is
+// still seen: every read is of one moment.
+func TestPictureRefs_SnapshotIsOfOneMoment(t *testing.T) {
+	s := newPictureSeed(t)
+	const key = "product/a/moving.webp"
+	s.exec(`UPDATE products SET image_key = ? WHERE id = ?`, key, s.product)
+
+	moved := false
+	hooked := s.db.Session(&gorm.Session{Logger: onSQL{logger.Discard, func(sql string) {
+		// group_buys has been read, products has not.
+		if !moved && strings.HasPrefix(sql, "SELECT cover_image_key FROM group_buys") {
+			moved = true
+			s.exec(`UPDATE group_buys SET cover_image_key = ? WHERE id = ?`, key, s.gb)
+			s.exec(`UPDATE products SET image_key = NULL WHERE id = ?`, s.product)
+		}
+	}}})
+	set, err := NewPictureRefRepository(hooked).Snapshot(context.Background())
+	require.NoError(t, err)
+	require.True(t, moved, "the row moved between two reads")
+	assert.True(t, set.Has(key))
+}
+
+// The rechecks use the connection that holds the lock: once it is gone, so
+// may the lock be, and they fail.
+func TestPictureRefs_RecheckFailsWhenTheLockConnectionIsGone(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewPictureRefRepository(db)
+	ctx := context.Background()
+	release, ok, err := repo.Lock(ctx)
+	require.NoError(t, err)
+	require.True(t, ok)
+	_, err = repo.IsReferenced(ctx, "cover/a/1.webp")
+	require.NoError(t, err)
+
+	var ended []bool
+	require.NoError(t, db.Raw(`SELECT pg_terminate_backend(pid, 5000) FROM pg_locks WHERE locktype = 'advisory' AND granted`).Scan(&ended).Error)
+	require.Equal(t, []bool{true}, ended)
+	for range 2 {
+		_, err = repo.IsReferenced(ctx, "cover/a/1.webp")
+		assert.Error(t, err)
+	}
+	release()
+
+	release, ok, err = repo.Lock(ctx)
+	require.NoError(t, err)
+	require.True(t, ok)
+	release()
+}
+
+// relay passes bytes to the database until stalled; after that it keeps the
+// connections open and says nothing.
+func relay(t *testing.T, to string) (port string, stall func()) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	var stalled atomic.Bool
+	var mu sync.Mutex
+	var open []net.Conn
+	t.Cleanup(func() {
+		_ = ln.Close()
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range open {
+			_ = c.Close()
+		}
+	})
+	pipe := func(dst, src net.Conn) {
+		buf := make([]byte, 32<<10)
+		for {
+			n, err := src.Read(buf)
+			if n > 0 && !stalled.Load() {
+				_, _ = dst.Write(buf[:n])
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
+	go func() {
+		for {
+			in, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			out, err := net.Dial("tcp", to)
+			if err != nil {
+				_ = in.Close()
+				continue
+			}
+			mu.Lock()
+			open = append(open, in, out)
+			mu.Unlock()
+			go pipe(out, in)
+			go pipe(in, out)
+		}
+	}()
+	_, port, err = net.SplitHostPort(ln.Addr().String())
+	require.NoError(t, err)
+	return port, func() { stalled.Store(true) }
+}
+
+// A connection that has stopped answering cannot keep the command from
+// exiting.
+func TestPictureRefs_ReleaseDoesNotHang(t *testing.T) {
+	direct, ok := pgtest.New(t).Dialector.(*gormpostgres.Dialector)
+	require.True(t, ok)
+	at, err := pgx.ParseConfig(direct.DSN)
+	require.NoError(t, err)
+	port, stall := relay(t, net.JoinHostPort(at.Host, strconv.Itoa(int(at.Port))))
+	through, err := gorm.Open(gormpostgres.Open(fmt.Sprintf("host=127.0.0.1 port=%s user=%s password=%s dbname=%s sslmode=disable",
+		port, at.User, at.Password, at.Database)), &gorm.Config{Logger: logger.Discard})
+	require.NoError(t, err)
+
+	release, locked, err := NewPictureRefRepository(through).Lock(context.Background())
+	require.NoError(t, err)
+	require.True(t, locked)
+	stall()
+	done := make(chan struct{})
+	go func() {
+		release()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("release still waits for a database that does not answer")
+	}
 }

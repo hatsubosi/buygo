@@ -73,11 +73,6 @@ func main() {
 	}
 }
 
-// runWithEnv is runAll for the commands that report nothing on standard error.
-func runWithEnv(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
-	return runAll(ctx, args, stdin, stdout, io.Discard)
-}
-
 // runAll checks the arguments before it touches the database, then connects
 // with the DB_* variables.
 func runAll(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {

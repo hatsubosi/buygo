@@ -113,6 +113,9 @@ type PruneReport struct {
 	SkippedRecent PruneList // unreferenced, too new to move
 	Failed        PruneList
 	SafetyStop    bool
+	// OverFifth says that more than 20% of the live pictures are
+	// unreferenced, also when --max-move lets the run go on.
+	OverFifth bool
 	// NoExpire says why deleting from trash/ did not run; "" when it ran.
 	NoExpire string
 	// Notes are what else the person should know, such as why a run stopped.
@@ -152,6 +155,8 @@ func (r *PruneReport) Text() string {
 	if r.SafetyStop {
 		b.WriteString("more than 20% of the live pictures are unreferenced: --apply moves and deletes none of them. " +
 			"A run without --apply lists them. Find out why; then --max-move N moves the N oldest\n")
+	} else if r.OverFifth {
+		b.WriteString("more than 20% of the live pictures are unreferenced: --max-move moves only the N oldest of them\n")
 	}
 	switch {
 	case r.NoExpire != "":
@@ -222,6 +227,9 @@ func (p *ImagePruner) Prune(ctx context.Context, opts PruneOptions) (*PruneRepor
 	}
 	run := &pruneRun{ImagePruner: p, opts: opts, report: &PruneReport{Apply: opts.Apply}, now: p.now().UTC(),
 		isLive: map[string]bool{}, touched: map[string]bool{}}
+	if opts.MaxMove < 0 {
+		return nil, refuse("--max-move is below zero")
+	}
 	if opts.LastBackup.After(run.now) {
 		return nil, refuse("--last-backup is in the future")
 	}
@@ -303,7 +311,7 @@ func (r *pruneRun) act(ctx context.Context) error {
 	}
 	switch {
 	case err != nil:
-		if r.report.NoExpire == "" {
+		if r.report.NoExpire == "" && r.report.Expired.Count == 0 {
 			r.report.NoExpire = "the run stopped"
 		}
 		r.report.Notes = append(r.report.Notes, "the run stopped: "+describeDB(err))
@@ -333,21 +341,28 @@ func (r *pruneRun) restore(ctx context.Context) {
 			}
 			continue
 		}
-		_, ok, err := r.store.Head(ctx, key)
-		if err != nil {
-			r.report.Failed.add(key)
-			continue
-		}
-		if ok {
-			continue
-		}
-		data, err := r.store.Get(ctx, o.Key)
-		if err != nil || !r.copyTo(ctx, key, data, o.Size) || r.store.Delete(ctx, o.Key) != nil {
-			r.report.Failed.add(key)
-			continue
-		}
-		r.report.Restored.add(key)
+		r.restoreKey(ctx, key, o.Size)
 	}
+}
+
+// restoreKey copies trash/key, of the given size, back to key unless an
+// object is there already. That one is left as it is; when its size is not
+// the trash copy's, one of the two is damaged and the person must look.
+func (r *pruneRun) restoreKey(ctx context.Context, key string, size int64) {
+	there, ok, err := r.store.Head(ctx, key)
+	if err != nil || (ok && there.Size != size) {
+		r.report.Failed.add(key)
+		return
+	}
+	if ok {
+		return
+	}
+	data, err := r.store.Get(ctx, trashPrefix+key)
+	if err != nil || !r.copyTo(ctx, key, data, size) || r.store.Delete(ctx, trashPrefix+key) != nil {
+		r.report.Failed.add(key)
+		return
+	}
+	r.report.Restored.add(key)
 }
 
 // copyTo writes data, which must be the size the listing told, to key and
@@ -373,7 +388,8 @@ func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 			unreferenced = append(unreferenced, o)
 		}
 	}
-	if r.opts.MaxMove == 0 && len(unreferenced)*5 > len(r.live) {
+	r.report.OverFifth = len(unreferenced)*5 > len(r.live)
+	if r.opts.MaxMove == 0 && r.report.OverFifth {
 		r.report.SafetyStop = true
 		if r.opts.Apply {
 			return true, nil
@@ -397,12 +413,29 @@ func (r *pruneRun) move(ctx context.Context) (stopped bool, err error) {
 			continue
 		}
 		r.touched[o.Key] = true
+		// A trash copy of another size may be the only whole one.
+		old, ok, err := r.store.Head(ctx, trashPrefix+o.Key)
+		if err != nil || (ok && old.Size != o.Size) {
+			r.report.Failed.add(o.Key)
+			continue
+		}
 		data, err := r.store.Get(ctx, o.Key)
 		if errors.Is(err, image.ErrNoObject) {
 			continue // gone since the listing: nothing to move
 		}
 		if err != nil || !r.copyTo(ctx, trashPrefix+o.Key, data, o.Size) || r.store.Delete(ctx, o.Key) != nil {
 			r.report.Failed.add(o.Key)
+			continue
+		}
+		// A row may have taken the picture between the question and the
+		// delete; then it comes straight back.
+		taken, err = r.refs.IsReferenced(ctx, o.Key)
+		if err != nil {
+			r.report.Moved.add(o.Key)
+			return false, err
+		}
+		if taken {
+			r.restoreKey(ctx, o.Key, o.Size)
 			continue
 		}
 		r.report.Moved.add(o.Key)
@@ -429,7 +462,8 @@ func (r *pruneRun) expire(ctx context.Context, stopped bool) error {
 		}
 		// Asked again: the listing's time may be of an older copy.
 		fresh, ok, err := r.store.Head(ctx, o.Key)
-		if err != nil {
+		// Without a time the object would look as old as can be.
+		if err != nil || (ok && fresh.LastModified.IsZero()) {
 			r.report.Failed.add(o.Key)
 			continue
 		}

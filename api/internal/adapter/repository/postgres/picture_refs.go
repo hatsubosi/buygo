@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -27,12 +28,20 @@ var imageKeyColumns = []pictureColumn{
 // number means nothing beyond being this command's.
 const pruneLockKey int64 = 7_309_150_214_001
 
+// unlockTimeout bounds giving the lock back.
+const unlockTimeout = 5 * time.Second
+
 // PictureRefRepository answers what rows refer to which pictures, for the
 // command that deletes pictures nothing refers to (UP-05). The rule, the
 // same for the whole set and for one key: a key column holds the key, or the
 // key's file uuid is written, whatever its case, in any text, varchar or
 // jsonb column (arrays included) of the current schema.
-type PictureRefRepository struct{ db *gorm.DB }
+type PictureRefRepository struct {
+	db *gorm.DB
+	// locked is db on the connection that holds the lock, between Lock and
+	// its release.
+	locked *gorm.DB
+}
 
 // NewPictureRefRepository gives a repository over db.
 func NewPictureRefRepository(db *gorm.DB) *PictureRefRepository {
@@ -113,10 +122,16 @@ func eachText(tx *gorm.DB, query string, f func(string)) (err error) {
 	return rows.Err()
 }
 
-// IsReferenced asks about one key, right before something is done to it, in
-// one statement and so of one snapshot.
+// IsReferenced asks about one key, right before or after something is done
+// to it, in one statement and so of one snapshot. While the lock is held it
+// asks on the lock's connection: when that is gone, and the lock with it, the
+// question fails and the run stops.
 func (r *PictureRefRepository) IsReferenced(ctx context.Context, key string) (bool, error) {
-	db := r.db.WithContext(ctx)
+	db := r.db
+	if r.locked != nil {
+		db = r.locked
+	}
+	db = db.WithContext(ctx)
 	columns, err := textColumns(db)
 	if err != nil {
 		return false, err
@@ -150,10 +165,17 @@ func (r *PictureRefRepository) Lock(ctx context.Context) (release func(), ok boo
 		_ = conn.Close()
 		return nil, false, err
 	}
+	r.locked = r.db.Session(&gorm.Session{NewDB: true, Context: ctx})
+	r.locked.Statement.ConnPool = conn
 	return func() {
+		r.locked = nil
 		// Unlocking must happen even when the run's context is over; if it
 		// cannot, the lock goes with the connection when the process ends.
-		_, _ = conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", pruneLockKey)
+		// A database that no longer answers must not keep the command from
+		// exiting.
+		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
+		defer cancel()
+		_, _ = conn.ExecContext(unlockCtx, "SELECT pg_advisory_unlock($1)", pruneLockKey)
 		_ = conn.Close()
 	}, true, nil
 }

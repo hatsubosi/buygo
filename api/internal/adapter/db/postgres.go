@@ -31,7 +31,8 @@ type Config struct {
 // The pool. Every request takes at most one connection (a transaction holds
 // one from its first statement to its commit, and the transactions here are
 // short: row locks, then a few statements), and nothing holds one between
-// requests (no LISTEN, no session locks, no background job), so 20 serve far
+// requests (no LISTEN, no background job, and no session lock: the one there
+// is belongs to admin prune-images, a process of its own), so 20 serve far
 // more requests per second than a 2 GB host can run. Without a bound one API
 // process could open as many connections as PostgreSQL allows, each with its
 // own working memory. The deployment sets PostgreSQL's max_connections to 40:

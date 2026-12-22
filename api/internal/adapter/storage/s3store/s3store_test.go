@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +24,12 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/testutil/s3test"
 )
 
-func TestMain(m *testing.M) { s3test.Main(m) }
+func TestMain(m *testing.M) {
+	if os.Getenv(proxyChild) != "" {
+		os.Exit(m.Run()) // the child process needs no storage
+	}
+	s3test.Main(m)
+}
 
 func TestStore_PutAndExists(t *testing.T) {
 	b := s3test.New(t)
@@ -124,7 +131,7 @@ func TestStore_ListTruncatedWithoutTokenIsAnError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
 		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>b</Name><IsTruncated>true</IsTruncated>`+
-			`<Contents><Key>cover/a</Key><Size>1</Size></Contents></ListBucketResult>`)
+			`<Contents><Key>cover/a</Key><LastModified>2026-01-02T03:04:05Z</LastModified><Size>1</Size></Contents></ListBucketResult>`)
 	}))
 	defer srv.Close()
 	cfg := s3test.Config("b")
@@ -266,4 +273,57 @@ func TestStore_GetIsCapped(t *testing.T) {
 	_, err := s3store.New(cfg).Get(context.Background(), "cover/k.webp")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "16 MiB")
+}
+
+// An object the store tells no time for would look as old as can be, and so
+// ready to delete: it is an error instead.
+func TestStore_NoLastModifiedIsAnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.Header().Set("Content-Length", "1")
+			return
+		}
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>b</Name><IsTruncated>false</IsTruncated>`+
+			`<Contents><Key>cover/a</Key><Size>1</Size></Contents></ListBucketResult>`)
+	}))
+	defer srv.Close()
+	cfg := s3test.Config("b")
+	cfg.Endpoint = srv.URL
+	store := s3store.New(cfg)
+	_, _, err := store.Head(context.Background(), "cover/a")
+	require.Error(t, err)
+	objects, err := store.List(context.Background())
+	require.Error(t, err)
+	assert.Empty(t, objects)
+}
+
+func TestStore_ErrorsNameNoInvalidPort(t *testing.T) {
+	cfg := s3test.Config("b")
+	cfg.Endpoint = "http://127.0.0.1:99999"
+	_, err := s3store.New(cfg).List(context.Background())
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "99999")
+}
+
+// proxyChild marks the process TestStore_ErrorsNameNoProxyAddress starts:
+// Go reads the proxy variables once per process.
+const proxyChild = "S3STORE_PROXY_CHILD"
+
+func TestStore_ErrorsNameNoProxyAddress(t *testing.T) {
+	if os.Getenv(proxyChild) != "" {
+		cfg := s3test.Config("b")
+		cfg.Endpoint = "http://secret-host-name.invalid:9"
+		_, err := s3store.New(cfg).List(context.Background())
+		require.Error(t, err)
+		fmt.Println("child error:", err)
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestStore_ErrorsNameNoProxyAddress$", "-test.v") // #nosec G204 -- this test binary.
+	cmd.Env = append(os.Environ(), proxyChild+"=1", "HTTP_PROXY=http://127.0.0.1:1", "NO_PROXY=")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Contains(t, string(out), "child error:")
+	assert.NotContains(t, string(out), "127.0.0.1")
+	assert.NotContains(t, string(out), "secret-host-name")
 }

@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -46,11 +47,30 @@ type fakeStore struct {
 	shortGet map[string]bool
 	putErr   map[string]error
 	listErr  error
+	delErr   map[string]error
+	// dropPut makes a Put to the key succeed and store nothing.
+	dropPut map[string]bool
+	// headErr, when it gives an error for a key, makes Head answer it, along
+	// with what it knows, so that a caller ignoring the error goes on.
+	headErr func(key string) error
+	// zeroTime makes Head of the key tell no time.
+	zeroTime map[string]bool
+	// held, when set, tells whether the run's lock is held; unlocked counts
+	// the calls made without it.
+	held     func() bool
+	unlocked int
+}
+
+func (s *fakeStore) called() {
+	if s.held != nil && !s.held() {
+		s.unlocked++
+	}
 }
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{objects: map[string]fakeObject{}, now: pruneNow, listed: map[string]time.Time{}, hidden: map[string]bool{},
-		truncatePut: map[string]bool{}, shortGet: map[string]bool{}, putErr: map[string]error{}}
+		truncatePut: map[string]bool{}, shortGet: map[string]bool{}, putErr: map[string]error{},
+		delErr: map[string]error{}, dropPut: map[string]bool{}, zeroTime: map[string]bool{}}
 }
 
 // add stores an object of the given age and gives back its key.
@@ -62,6 +82,7 @@ func (s *fakeStore) add(key string, age time.Duration) string {
 func (s *fakeStore) has(key string) bool { _, ok := s.objects[key]; return ok }
 
 func (s *fakeStore) List(context.Context) ([]image.Stored, error) {
+	s.called()
 	if s.listErr != nil {
 		return nil, s.listErr
 	}
@@ -80,11 +101,21 @@ func (s *fakeStore) List(context.Context) ([]image.Stored, error) {
 }
 
 func (s *fakeStore) Head(_ context.Context, key string) (image.Stored, bool, error) {
+	s.called()
 	o, ok := s.objects[key]
-	return image.Stored{Key: key, Size: int64(len(o.data)), LastModified: o.modified}, ok, nil
+	at := o.modified
+	if s.zeroTime[key] {
+		at = time.Time{}
+	}
+	var err error
+	if s.headErr != nil {
+		err = s.headErr(key)
+	}
+	return image.Stored{Key: key, Size: int64(len(o.data)), LastModified: at}, ok, err
 }
 
 func (s *fakeStore) Get(_ context.Context, key string) ([]byte, error) {
+	s.called()
 	o, ok := s.objects[key]
 	if !ok {
 		return nil, image.ErrNoObject
@@ -96,9 +127,13 @@ func (s *fakeStore) Get(_ context.Context, key string) ([]byte, error) {
 }
 
 func (s *fakeStore) Put(_ context.Context, key string, data []byte) error {
+	s.called()
 	s.writes = append(s.writes, "put "+key)
 	if err := s.putErr[key]; err != nil {
 		return err
+	}
+	if s.dropPut[key] {
+		return nil
 	}
 	if s.truncatePut[key] {
 		data = data[:len(data)-1]
@@ -108,7 +143,11 @@ func (s *fakeStore) Put(_ context.Context, key string, data []byte) error {
 }
 
 func (s *fakeStore) Delete(_ context.Context, key string) error {
+	s.called()
 	s.writes = append(s.writes, "delete "+key)
+	if err := s.delErr[key]; err != nil {
+		return err
+	}
 	delete(s.objects, key)
 	return nil
 }
@@ -124,24 +163,35 @@ type fakeRefs struct {
 	snapshotErr error
 	askErr      error
 	released    int
+	held        bool
+	// early keys are referenced in the snapshot and not when asked again.
+	early []string
+	// ask, when set, answers single-key questions; n counts them from 1.
+	ask   func(key string, n int) (bool, error)
+	asked int
 }
 
 func (r *fakeRefs) Lock(context.Context) (func(), bool, error) {
 	if r.locked {
 		return nil, false, nil
 	}
-	return func() { r.released++ }, true, nil
+	r.held = true
+	return func() { r.released++; r.held = false }, true, nil
 }
 
 func (r *fakeRefs) Snapshot(context.Context) (*image.References, error) {
 	refs := image.NewReferences()
-	for _, k := range r.keys {
+	for _, k := range slices.Concat(r.keys, r.early) {
 		refs.AddKey(k)
 	}
 	return refs, r.snapshotErr
 }
 
 func (r *fakeRefs) IsReferenced(_ context.Context, key string) (bool, error) {
+	r.asked++
+	if r.ask != nil {
+		return r.ask(key, r.asked)
+	}
 	if r.askErr != nil {
 		return false, r.askErr
 	}
@@ -331,8 +381,12 @@ func TestRule_UP05_ReferencedTrashIsRestoredAndLiveOverwriteNeverHappens(t *test
 	store.add(present, time.Hour)
 	store.add(unlisted, time.Hour)
 	store.hidden[unlisted] = true // the listing lags: only HEAD knows it
-	store.objects[present] = fakeObject{data: []byte("the live one"), modified: pruneNow}
-	store.objects[unlisted] = fakeObject{data: []byte("the live one"), modified: pruneNow}
+	// Live copies of the trash copies' size, with bytes of their own.
+	live := map[string][]byte{}
+	for _, k := range []string{present, unlisted} {
+		live[k] = bytes.Repeat([]byte("L"), len(store.objects["trash/"+k].data))
+		store.objects[k] = fakeObject{data: live[k], modified: pruneNow}
+	}
 	refs.keys = append(refs.keys, missing, present, unlisted)
 	want := store.objects["trash/"+missing].data
 
@@ -340,8 +394,8 @@ func TestRule_UP05_ReferencedTrashIsRestoredAndLiveOverwriteNeverHappens(t *test
 	require.NoError(t, err)
 	assert.Equal(t, []string{"put " + missing, "delete trash/" + missing}, changes(store))
 	assert.Equal(t, want, store.objects[missing].data)
-	assert.Equal(t, []byte("the live one"), store.objects[present].data)
-	assert.Equal(t, []byte("the live one"), store.objects[unlisted].data)
+	assert.Equal(t, live[present], store.objects[present].data)
+	assert.Equal(t, live[unlisted], store.objects[unlisted].data)
 	assert.True(t, store.has("trash/"+present))
 	assert.Equal(t, []string{missing}, rep.Restored.Keys)
 }
@@ -489,9 +543,14 @@ func TestRule_UP05_RaceAttachDuringMoveIsRestoredNextRun(t *testing.T) {
 	store, refs, p := pruneFixture()
 	k := store.add(newKey(), 100*day)
 	data := store.objects[k].data
-	// The row is written just after the last question was answered.
+	// The row is written just after the last question was answered: the one
+	// asked once the picture has been moved.
+	asks := 0
 	refs.onAsk = func(key string) {
 		if key == k {
+			asks++
+		}
+		if key == k && asks == 2 {
 			refs.keys = append(refs.keys, k)
 		}
 	}
@@ -617,4 +676,279 @@ func TestRule_UP05_ErrorsNameNoSettingValue(t *testing.T) {
 			assert.Contains(t, text, "28P01", "the code says what went wrong")
 		}
 	})
+}
+
+func TestRule_UP05_NoTimeFromTheStoreNeverDeletes(t *testing.T) {
+	store, _, p := pruneFixture()
+	k := store.add("trash/"+newKey(), day)
+	store.zeroTime[k] = true
+
+	rep, err := p.Prune(context.Background(), backedUp())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.True(t, store.has(k))
+	assert.Equal(t, []string{k}, rep.Failed.Keys)
+}
+
+func TestRule_UP05_LiveCopyOfAnotherSizeFailsTheRestore(t *testing.T) {
+	store, refs, p := pruneFixture()
+	k := newKey()
+	store.add(k, time.Hour)
+	store.objects[k] = fakeObject{data: []byte("cut"), modified: pruneNow}
+	store.add("trash/"+k, 100*day)
+	refs.keys = append(refs.keys, k)
+
+	rep, err := p.Prune(context.Background(), backedUp())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.Equal(t, []string{k}, rep.Failed.Keys)
+	assert.Empty(t, changes(store))
+}
+
+func TestRule_UP05_HeadErrorOnRestoreIsNotMissing(t *testing.T) {
+	store, refs, p := pruneFixture()
+	k := newKey()
+	store.add("trash/"+k, day)
+	refs.keys = append(refs.keys, k)
+	store.headErr = func(key string) error {
+		if key == k {
+			return errors.New("boom")
+		}
+		return nil
+	}
+
+	rep, err := p.Prune(context.Background(), apply())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.Empty(t, changes(store))
+	assert.Equal(t, []string{k}, rep.Failed.Keys)
+}
+
+func TestRule_UP05_MoveNeverOverwritesAnotherTrashCopy(t *testing.T) {
+	t.Run("another size", func(t *testing.T) {
+		store, _, p := pruneFixture()
+		k := store.add(newKey(), 100*day)
+		store.objects["trash/"+k] = fakeObject{data: []byte("the whole picture, longer than what is live now, kept"), modified: pruneNow}
+		kept := store.objects["trash/"+k].data
+
+		rep, err := p.Prune(context.Background(), apply())
+		require.ErrorIs(t, err, service.ErrPruneIncomplete)
+		assert.Empty(t, changes(store))
+		assert.Equal(t, kept, store.objects["trash/"+k].data)
+		assert.Equal(t, []string{k}, rep.Failed.Keys)
+	})
+	t.Run("the same size is renewed", func(t *testing.T) {
+		store, _, p := pruneFixture()
+		k := store.add(newKey(), 100*day)
+		store.add("trash/"+k, 100*day)
+		store.objects["trash/"+k] = fakeObject{data: store.objects[k].data, modified: pruneNow.Add(-100 * day)}
+		_, err := p.Prune(context.Background(), apply())
+		require.NoError(t, err)
+		assert.False(t, store.has(k))
+		assert.Equal(t, pruneNow, store.objects["trash/"+k].modified)
+	})
+	t.Run("the trash copy cannot be asked about", func(t *testing.T) {
+		store, _, p := pruneFixture()
+		k := store.add(newKey(), 100*day)
+		store.headErr = func(key string) error {
+			if key == "trash/"+k {
+				return errors.New("boom")
+			}
+			return nil
+		}
+		_, err := p.Prune(context.Background(), apply())
+		require.ErrorIs(t, err, service.ErrPruneIncomplete)
+		assert.Empty(t, changes(store))
+	})
+}
+
+// After the Put, the copy must be seen to be there; an error or its absence
+// keeps the source.
+func TestRule_UP05_CopyNotSeenKeepsSource(t *testing.T) {
+	breaks := map[string]func(*fakeStore, string){
+		"HEAD fails": func(s *fakeStore, to string) {
+			s.headErr = func(key string) error {
+				if key == to && slices.Contains(s.writes, "put "+to) {
+					return errors.New("boom")
+				}
+				return nil
+			}
+		},
+		"not there": func(s *fakeStore, to string) { s.dropPut[to] = true },
+	}
+	for name, set := range breaks {
+		t.Run("moving, "+name, func(t *testing.T) {
+			store, _, p := pruneFixture()
+			k := store.add(newKey(), 100*day)
+			set(store, "trash/"+k)
+			rep, err := p.Prune(context.Background(), apply())
+			require.ErrorIs(t, err, service.ErrPruneIncomplete)
+			assert.True(t, store.has(k))
+			assert.Equal(t, []string{k}, rep.Failed.Keys)
+		})
+		t.Run("restoring, "+name, func(t *testing.T) {
+			store, refs, p := pruneFixture()
+			k := newKey()
+			store.add("trash/"+k, day)
+			refs.keys = append(refs.keys, k)
+			set(store, k)
+			rep, err := p.Prune(context.Background(), apply())
+			require.ErrorIs(t, err, service.ErrPruneIncomplete)
+			assert.True(t, store.has("trash/"+k))
+			assert.Equal(t, []string{k}, rep.Failed.Keys)
+		})
+	}
+}
+
+func TestRule_UP05_FailedDeleteOfTheSourceIsReported(t *testing.T) {
+	store, _, p := pruneFixture()
+	k := store.add(newKey(), 100*day)
+	store.delErr[k] = errors.New("boom")
+
+	rep, err := p.Prune(context.Background(), apply())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.Equal(t, []string{k}, rep.Failed.Keys)
+	assert.Zero(t, rep.Moved.Count)
+}
+
+func TestRule_UP05_HeadErrorOnExpireIsAFailure(t *testing.T) {
+	store, _, p := pruneFixture()
+	k := store.add("trash/"+newKey(), 100*day)
+	store.headErr = func(key string) error {
+		if key == k {
+			return errors.New("boom")
+		}
+		return nil
+	}
+
+	rep, err := p.Prune(context.Background(), backedUp())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.True(t, store.has(k))
+	assert.Equal(t, []string{k}, rep.Failed.Keys)
+}
+
+func TestRule_UP05_FailedRecheckDuringExpireDeletesNothingMore(t *testing.T) {
+	store, refs, p := pruneFixture()
+	a, b := store.add("trash/"+newKey(), 100*day), store.add("trash/"+newKey(), 100*day)
+	refs.ask = func(_ string, n int) (bool, error) {
+		if n == 1 {
+			return false, errors.New("boom")
+		}
+		return false, nil
+	}
+
+	rep, err := p.Prune(context.Background(), backedUp())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.True(t, store.has(a) && store.has(b))
+	assert.Contains(t, rep.Text(), "the run stopped")
+}
+
+func TestRule_UP05_AttachBetweenRecheckAndDeleteIsRestoredAtOnce(t *testing.T) {
+	store, refs, p := pruneFixture()
+	k := store.add(newKey(), 100*day)
+	data := store.objects[k].data
+	refs.ask = func(_ string, n int) (bool, error) { return n > 1, nil }
+
+	rep, err := p.Prune(context.Background(), apply())
+	require.NoError(t, err)
+	assert.Equal(t, data, store.objects[k].data)
+	assert.False(t, store.has("trash/"+k))
+	assert.Equal(t, []string{k}, rep.Restored.Keys)
+	assert.Zero(t, rep.Moved.Count)
+}
+
+func TestRule_UP06_NegativeMaxMoveIsRefused(t *testing.T) {
+	store, _, p := pruneFixture()
+	store.add(newKey(), 100*day)
+	store.add(newKey(), 100*day)
+
+	_, err := p.Prune(context.Background(), service.PruneOptions{Apply: true, MaxMove: -1})
+	require.ErrorIs(t, err, service.ErrPruneRefused)
+	assert.Empty(t, store.writes)
+}
+
+func TestRule_UP06_ReportSaysTheShareIsAboveAFifthWithMaxMove(t *testing.T) {
+	store, _, p := pruneFixture()
+	store.add(newKey(), 100*day)
+	store.add(newKey(), 100*day)
+
+	for _, o := range []service.PruneOptions{{MaxMove: 1}, {Apply: true, MaxMove: 1}} {
+		rep, err := p.Prune(context.Background(), o)
+		require.NoError(t, err)
+		assert.Contains(t, rep.Text(), "more than 20%")
+		store.add(newKey(), 100*day)
+	}
+}
+
+// A trash copy whose picture a row named when the run began is left alone by
+// this run, even when the restore failed and the row has let go since.
+func TestRule_UP05_ExpireSkipsWhatThisRunTriedToRestore(t *testing.T) {
+	store, refs, p := pruneFixture()
+	k := newKey()
+	store.add("trash/"+k, 100*day)
+	refs.early = []string{k}
+	store.putErr[k] = errors.New("boom")
+
+	_, err := p.Prune(context.Background(), backedUp())
+	require.ErrorIs(t, err, service.ErrPruneIncomplete)
+	assert.True(t, store.has("trash/"+k))
+}
+
+func TestRule_UP05_TrashAgeIsOnTheStoresClock(t *testing.T) {
+	for name, c := range map[string]struct {
+		skew, age time.Duration
+		gone      bool
+	}{
+		"the store is ahead":  {8 * time.Minute, 30*day - 5*time.Minute, true},
+		"the store is behind": {-8 * time.Minute, 30*day + 5*time.Minute, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store, _, p := pruneFixture()
+			k := store.add("trash/"+newKey(), c.age)
+			store.now = pruneNow.Add(c.skew)
+			_, err := p.Prune(context.Background(), backedUp())
+			require.NoError(t, err)
+			assert.Equal(t, !c.gone, store.has(k))
+		})
+	}
+}
+
+func TestRule_UP05_LockIsHeldForTheWholeRun(t *testing.T) {
+	store, refs, p := pruneFixture()
+	store.add(newKey(), 100*day)
+	store.add("trash/"+newKey(), 100*day)
+	store.held = func() bool { return refs.held }
+	asks := 0
+	refs.ask = func(string, int) (bool, error) {
+		asks++
+		assert.True(t, refs.held, "a question to the database")
+		return false, nil
+	}
+
+	_, err := p.Prune(context.Background(), backedUp())
+	require.NoError(t, err)
+	assert.Zero(t, store.unlocked, "store calls without the lock")
+	assert.NotZero(t, asks)
+	assert.False(t, refs.held)
+}
+
+func TestRule_UP05_UnreadableClockMarkerRefuses(t *testing.T) {
+	for name, set := range map[string]func(*fakeStore){
+		"HEAD fails": func(s *fakeStore) {
+			s.headErr = func(key string) error {
+				if key == clockKey {
+					return errors.New("boom")
+				}
+				return nil
+			}
+		},
+		"not there": func(s *fakeStore) { s.dropPut[clockKey] = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			store, _, p := pruneFixture()
+			store.add(newKey(), 100*day)
+			set(store)
+			_, err := p.Prune(context.Background(), apply())
+			require.ErrorIs(t, err, service.ErrPruneRefused)
+			assert.Contains(t, err.Error(), "cannot read the clock marker back")
+			assert.Empty(t, changes(store))
+		})
+	}
 }

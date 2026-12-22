@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -126,7 +127,7 @@ func TestCheckConfig_RunsWithoutDatabase(t *testing.T) {
 	t.Setenv("DB_HOST", "db.invalid")
 	var out bytes.Buffer
 	done := make(chan error, 1)
-	go func() { done <- runWithEnv(context.Background(), []string{"check-config"}, empty, &out) }()
+	go func() { done <- runAll(context.Background(), []string{"check-config"}, empty, &out, io.Discard) }()
 	select {
 	case err := <-done:
 		require.NoError(t, err)
@@ -137,7 +138,7 @@ func TestCheckConfig_RunsWithoutDatabase(t *testing.T) {
 
 	t.Setenv("BUYGO_COOKIE_KEY", "short")
 	out.Reset()
-	err := runWithEnv(context.Background(), []string{"check-config"}, empty, &out)
+	err := runAll(context.Background(), []string{"check-config"}, empty, &out, io.Discard)
 	var wrong *settingsError
 	require.True(t, errors.As(err, &wrong))
 	assert.Contains(t, out.String(), "BUYGO_COOKIE_KEY")
