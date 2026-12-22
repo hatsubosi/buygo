@@ -71,6 +71,11 @@ check "only images lines is no backup" "ATTENTION OK" \
   "$(verdicts "$(backup '2026-12-18T14:15:00Z images backup ok
 ')")"
 
+check "the clean-up's ok line is neither a backup nor a failure" "OK         last backup: buygo-20261218T141500Z.dump, 5 h ago
+OK         backup failures in the last 14 days: 0" "$(backup "$OK_LINE
+2026-12-18T14:15:09Z clean-up of old backups ok
+")"
+
 # The newest ok line counts, not the first.
 out="$(backup '2026-12-01T19:15:00Z backup ok: buygo-20261201T191500Z.dump (1 bytes)
 '"$OK_LINE
@@ -272,6 +277,21 @@ check "list_images: the image is never pulled" "1" "$(grep -cx -e '--pull=never'
 check "list_images: no key in the arguments" "0" "$(grep -c 'SENTINEL' "$stub/args")"
 check "list_images: the keys go in by name" "1" "$(grep -cx 'AWS_SECRET_ACCESS_KEY' "$stub/args")"
 check "list_images without settings" "64" "$(list_images 1 >/dev/null 2>&1; echo $?)"
+
+# status.sh itself, with stand-ins for what it asks the host: the pictures
+# clean-up line is there, and reads prune.log and prune-hold.
+host="$work/host"
+mkdir -p "$host/bin"
+cp "$here/lib.sh" "$here/status.sh" "$host/"
+echo "APP_ENV=production" >"$host/.env"
+for name in podman systemctl curl free; do printf '#!/bin/bash\nexit 0\n' >"$host/bin/$name"; done
+printf '#!/bin/bash\nshift\nexec "$@"\n' >"$host/bin/timeout"
+chmod +x "$host/bin/"*
+status_line() { PATH="$host/bin:$PATH" bash "$host/status.sh" 2>/dev/null </dev/null | grep 'pictures clean-up' | sed 's/ run [0-9]* [hd] ago/ run ago/'; }
+echo '2026-12-18T14:15:00Z apply exit 0: expire ran' >"$host/prune.log"
+check "status.sh shows the last clean-up" "OK         pictures clean-up: apply run ago, exit 0" "$(status_line)"
+echo 'pending 2026-12-18T15:00:00Z' >"$host/prune-hold"
+check "status.sh shows a waiting restore" "ATTENTION  pictures clean-up: apply run ago, exit 0; the database was restored: run prune-images.sh --apply" "$(status_line)"
 
 # The time of a log line.
 check "iso_epoch of the reference time" "$NOW" "$(iso_epoch 2026-12-18T19:15:00Z)"

@@ -50,13 +50,20 @@ log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
 # closed, so that nothing podman leaves running keeps it (in a subshell: a
 # `9>&-` on the command leaves a copy open in the macOS bash the tests run on).
 ops_lock() {
-  local wait=(-w "$1")
-  if [ "$1" = 0 ]; then wait=(-n); fi
+  local got=yes
   exec 9>>.ops.lock
-  if ! flock "${wait[@]}" 9; then
+  if ! flock -n 9; then
+    got=""
+    if [ "$1" != 0 ]; then
+      echo "Waiting, up to $1 s, for the backup, restore or picture clean-up that is running ($PWD/.ops.lock) ..." >&2
+      if flock -w "$1" 9; then got=yes; fi
+    fi
+  fi
+  if [ -z "$got" ]; then
     echo "A backup, a restore or a picture clean-up is running ($PWD/.ops.lock); try again when it has ended." >&2
     exit 1
   fi
+  # shellcheck disable=SC2032,SC2329 # stands in for podman in the scripts that lock; list_images (no lock) means the binary
   podman() (
     exec 9>&-
     command podman "$@"
@@ -250,15 +257,21 @@ iso_epoch() {
     "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
 }
 
+# How long a dump is kept in the backup bucket. backup.sh deletes the older
+# ones, and prune_last_backup relies on it: the 15 days of pruneBackupAfter
+# (api/internal/service/image_prune.go) assume at most 14 here, so with more
+# nothing is deleted from trash/ until that constant is raised too.
+BACKUP_KEEP_DAYS=14
+
 # expired_backups <now>: reads object names, one per line, and prints the
-# dumps made more than 14 days before <now> (seconds since 1970). Anything that
+# dumps made more than BACKUP_KEEP_DAYS days before <now> (seconds since 1970). Anything that
 # is not exactly a dump's name is skipped, so it is never deleted; so is a dump
 # dated after <now>.
 expired_backups() {
   local name when
   while IFS= read -r name; do
     when="$(backup_epoch "$name")" || continue
-    if (($1 - when > 14 * 86400)); then echo "$name"; fi
+    if (($1 - when > BACKUP_KEEP_DAYS * 86400)); then echo "$name"; fi
   done
 }
 
@@ -285,6 +298,17 @@ backup_settings() {
   fi
   AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
   export BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL AWS_DEFAULT_REGION
+}
+
+# aws_s3 <arguments>: the aws-cli's s3 command against the backup bucket, after
+# backup_settings; reads standard input, so give it one it may have.
+# -e NAME alone passes the value from here, so no key shows in the process list.
+# R2 does not take the checksums newer CLIs add on their own.
+aws_s3() {
+  podman run --rm -i \
+    -e BUCKET -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e AWS_ENDPOINT_URL \
+    -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
+    "$AWS_CLI_IMAGE" s3 "$@"
 }
 
 # backup_ping ok|fail: when BUYGO_BACKUP_PING_URL is set, tells that address a
@@ -377,6 +401,7 @@ list_images() (
   AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
   export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL AWS_DEFAULT_REGION
   if own_storage; then pod=(--pod buygo); fi
+  # shellcheck disable=SC2033 # the podman binary: status.sh takes no lock
   timeout "$1" podman run --rm --init --pull=never ${pod[@]+"${pod[@]}"} \
     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION -e AWS_ENDPOINT_URL \
     -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
@@ -393,11 +418,21 @@ list_images() (
 # that run brings them back, and only backups made more than 15 days after it
 # let anything be deleted again.
 
-# write_hold <file> pending|applied: the hold, with the time now.
+# write_hold <file> pending|applied: the hold, with the time now, on the disk
+# before this returns (a power loss right after a restore must not lose it).
 write_hold() (
   umask 077
-  echo "$2 $(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$1.new" && mv -f "$1.new" "$1"
+  echo "$2 $(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$1.new" && mv -f "$1.new" "$1" && sync
 )
+
+# hold_since <file>: when a pending hold was written, as seconds since 1970.
+# Prints nothing when the file does not say.
+hold_since() {
+  local content re='^pending (.*)$'
+  if [ -f "$1" ] && [ -r "$1" ] && content="$(<"$1")" && [[ "$content" =~ $re ]]; then
+    iso_epoch "${BASH_REMATCH[1]}" || true
+  fi
+}
 
 # hold_state <file>: "none" when there is no such file, "applied <seconds since
 # 1970>", and "pending" for anything else, a file that cannot be read or
@@ -418,25 +453,36 @@ hold_state() {
 
 # prune_last_backup <backup.log> <hold file> <now>: prints the time to give as
 # --last-backup (the one in the name of the last "backup ok" line's dump), or,
-# with status 1, why none may be given. A later line that says the clean-up of
-# old backups FAILED rules it out, with no falling back to an earlier backup:
-# dumps older than 14 days may still be kept.
+# with status 1, why none may be given. After that line the log must say that
+# the clean-up of old backups ended well, and nowhere that it FAILED: otherwise
+# dumps older than BACKUP_KEEP_DAYS may still be kept. There is no falling back
+# to an earlier backup. bucket_backups then asks the bucket itself.
 prune_last_backup() {
-  local found name when state
+  local found name cleanup when state
+  if ((BACKUP_KEEP_DAYS > 14)); then
+    echo "backups are kept $BACKUP_KEEP_DAYS days, more than the 14 that deleting pictures assumes"
+    return 1
+  fi
   if [ ! -r "$1" ]; then
     echo "there is no backup.log to read"
     return 1
   fi
-  found="$(awk '$2 == "backup" && $3 == "ok:" { name = $4; failed = 0; next }
+  found="$(awk '$2 == "backup" && $3 == "ok:" { name = $4; ok = 0; failed = 0; next }
     /clean-up of old backups FAILED/ { failed = 1 }
-    END { if (name != "") print name, failed + 0 }' "$1")" || found=""
+    /^[^ ]+ clean-up of old backups ok$/ { ok = 1 }
+    END { if (name != "") print name, (failed ? "failed" : ok ? "ok" : "unsaid") }' "$1")" || found=""
   if [ -z "$found" ]; then
     echo "backup.log has no successful backup"
     return 1
   fi
   name="${found% *}"
-  if [ "${found##* }" != 0 ]; then
+  cleanup="${found##* }"
+  if [ "$cleanup" = failed ]; then
     echo "the clean-up of old backups FAILED after the last backup, $name"
+    return 1
+  fi
+  if [ "$cleanup" != ok ]; then
+    echo "backup.log does not say that old backups were cleaned up after the last backup, $name"
     return 1
   fi
   if ! when="$(backup_epoch "$name")"; then
@@ -462,6 +508,48 @@ prune_last_backup() {
       ;;
   esac
   echo "${name:6:4}-${name:10:2}-${name:12:2}T${name:15:2}:${name:17:2}:${name:19:2}Z"
+}
+
+# judge_bucket_backups <T> <now>: reads the names in the backup bucket, one per
+# line, and says whether they bear out T (what prune_last_backup printed): the
+# dump of T is there, no dump is more than BACKUP_KEEP_DAYS days older than T,
+# and none is dated after <now>. Prints why not, with status 1. Names that are
+# not a dump's are skipped.
+judge_bucket_backups() {
+  local t want name when found="" old="" future=""
+  if ! t="$(iso_epoch "$1")"; then
+    echo "no time to compare the backups with"
+    return 1
+  fi
+  want="buygo-${1//[-:]/}.dump"
+  while IFS= read -r name || [ -n "$name" ]; do
+    when="$(backup_epoch "$name")" || continue
+    if [ "$name" = "$want" ]; then found=yes; fi
+    if ((t - when > BACKUP_KEEP_DAYS * 86400)); then old="$name"; fi
+    if ((when > $2)); then future="$name"; fi
+  done
+  if [ -z "$found" ]; then
+    echo "the backup bucket does not hold $want"
+  elif [ -n "$old" ]; then
+    echo "the backup bucket still holds $old, more than $BACKUP_KEEP_DAYS days older than the last backup"
+  elif [ -n "$future" ]; then
+    echo "the backup bucket holds a dump dated in the future, $future"
+  else
+    return 0
+  fi
+  return 1
+}
+
+# bucket_backups <T> <now>: judge_bucket_backups on what the backup bucket
+# lists now, asked as backup.sh asks. A listing that fails says nothing.
+bucket_backups() {
+  local listing
+  # A subshell: backup_settings stops it when a setting is missing.
+  if ! listing="$(backup_settings && aws_s3 ls "s3://$BUCKET/buygo-" </dev/null)"; then
+    echo "the backup bucket could not be listed"
+    return 1
+  fi
+  printf '%s\n' "$listing" | awk '{ print $NF }' | judge_bucket_backups "$1" "$2"
 }
 
 # What status.sh judges. Each of these reads a log file (or is given a number)

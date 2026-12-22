@@ -491,6 +491,8 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 ### 日常部署與退回上一版
 
+`deploy.sh` 不拿備份、還原與清圖片共用的鎖，所以還原進行中不要部署。
+
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
 1. 檢查 `.env` 的每一行（見正式環境的〈[設定](#設定-1)〉）。有問題就停，什麼都沒變。
@@ -707,21 +709,33 @@ API 容器裡的 `admin prune-images` 找出沒有任何資料引用的圖片（
 /opt/buygo/deploy/prune-images.sh --apply
 ```
 
-- **能不能刪由腳本決定**：它從 `backup.log` 最後一個 `backup ok` 的備份名稱取時間，當作指令的 `--last-backup` 傳進去。沒有成功的備份、那次備份之後清舊備份失敗
-  （`clean-up of old backups FAILED`）、或還原之後的暫停還沒結束（下面），就不傳，並印一行原因：搬移與搬回照做，只是這次不刪。
+- **能不能刪由腳本決定**：它從 `backup.log` 最後一個 `backup ok` 的備份名稱取時間，當作指令的 `--last-backup` 傳進去。要傳，那一行之後一定要有
+  `clean-up of old backups ok`（清舊備份做完了）、沒有 `FAILED`，而且沒有還原之後的暫停（下面）。通過之後腳本再列一次備份桶本身：要列得成功、那個備份檔在桶裡、
+  沒有比它早超過 14 天的備份檔、也沒有時間在未來的。任何一項不成立（包括列不出來、設定缺少）就不傳，印一行原因，也記在 `prune.log`：搬移與搬回照做，只是這次不刪。
+  這個版本之前寫的 `backup.log` 沒有 `ok` 那一行，要等下一次成功的備份之後才會刪。
 - **絕對不要自己拿 `admin prune-images` 加 `--last-backup` 跑**：時間給錯，保留中的備份檔引用的圖片就永遠不見了。腳本也不收這個參數。
 - **超過 20% 就停**：要搬的超過原處圖片的 20% 時，一張都不搬、也不刪（搬回照做），`--apply` 以非 0 結束。通常代表資料庫不對或少了資料。先跑一次不加 `--apply` 的，
   看完清單、知道原因，再手動用 `--max-move N`，一次只搬最舊的 N 張：`prune-images.sh --apply --max-move 100`。
 - **資料庫沒有引用任何圖片時拒絕執行**（例如還沒有人上傳過圖片的新網站），結束狀態不是 0，`status.sh` 會標 ATTENTION，直到下一次成功的執行。
 - **`trash/` 不是私密的**：用 R2 時，搬進 `trash/` 的圖片在刪掉之前（至少 30 天）仍可從公開網址 `…/trash/<原來的檔名>` 讀到。自己存圖片時網站不轉送 `trash/`。
-- **手動另外留的備份不受保護**：下載到自己電腦的 `.dump`、主機上超過 30 天的 `before-restore-*.dump`，它們引用的圖片可能已經刪掉。這裡只算備份桶裡 14 天內的自動備份。
+- **手動另外留的備份不受保護**：下載到自己電腦的 `.dump`、主機上放超過 15 天的 `before-restore-*.dump`，它們引用的圖片可能已經刪掉。這裡只算備份桶裡 14 天內的自動備份。
 - **同時只做一件**：和 `backup.sh`、`restore.sh`、`restore-images.sh` 共用一個鎖（`.ops.lock`）。清圖片時另外幾個會等（最多一小時）；反過來它直接拒絕，等一下再跑。
-- 每次執行在 `prune.log` 記一行（時間、`report` 或 `apply`、結束狀態、報告的最後一行）；`status.sh` 看最後一行。
+- **`backup.log` 不要改、也不要從別台主機複製**；換了備份桶，舊桶裡的備份檔不受保護。
+- **搬家之後，舊主機不要再跑 `prune-images.sh`**：它看的是自己那份舊的資料庫，會把新主機的圖片當成沒人用而搬走、之後刪掉。
+- 每次執行在 `prune.log` 記一行（時間、`report` 或 `apply`、結束狀態、報告的最後一行，沒刪時加上原因）；`status.sh` 看最後一行。
 - **沒有驗證過**：真的 R2（只在 SeaweedFS 上測過；`Content-MD5`、覆寫時修改時間是否更新都沒有查證）。
 
 #### 還原資料庫之後
 
-還原回來的資料可能用到已經在 `trash/` 的圖片，之後的備份也可能引用很久以前就移入的檔案。順序是：
+還原回來的資料可能用到已經在 `trash/` 的圖片，之後的備份也可能引用很久以前就移入的檔案。
+
+**還原資料庫只用 `restore.sh`**。自己用 `pg_restore`、或用主機的快照／映像檔還原過，要在 API 啟動之前寫下暫停（`deploy`），再照下面的順序做：
+
+```bash
+echo "pending $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /opt/buygo/deploy/prune-hold
+```
+
+順序是：
 
 1. `restore.sh`。它寫下 `prune-hold`（暫停）。
 2. `deploy.sh`。
@@ -729,16 +743,17 @@ API 容器裡的 `admin prune-images` 找出沒有任何資料引用的圖片（
 4. `prune-images.sh --apply`，看報告的 `restored:` 搬回了幾張。
 
 **暫停**的意思：第一次成功（結束狀態 0）的 `--apply` 把時間記在 `prune-hold`；之後要有比它晚超過 15 天的成功備份，才會再刪 `trash/` 裡的東西。在那之前照樣可以跑，搬移與搬回不受影響。
-還沒有成功的 `--apply` 時，`status.sh` 的 `pictures clean-up` 是 ATTENTION。`prune-hold` 不要自己刪或改。
-自己存圖片時，`restore-images.sh` 會把備份裡的每一張圖片都放回原處，包括早就沒人用的；剛複製的兩天內不算可搬，兩天後的 `--apply` 多半會超過 20% 停下（結束狀態不是 0，暫停也不會記下時間）。
-看過報告後加 `--max-move` 再跑。
+還沒有成功的 `--apply` 時，`status.sh` 的 `pictures clean-up` 是 ATTENTION。主機的時間比還原那一刻早時，這次不記下時間，要先把時間校正。`prune-hold` 不要自己刪或改。
+自己存圖片時，`restore-images.sh` 會把備份裡的每一張圖片都放回原處，包括早就沒人用的。複製進來 48 小時內的不會被搬，但算在原處圖片的總數裡。
+所以放進空的儲存（換主機）後馬上 `--apply`，看到的都是新圖片：結束狀態 0，暫停記下這次的時間。兩天後沒人用的那些才算可搬，超過 20% 就停下（結束狀態不是 0），
+已記下的時間照樣有效（那次執行已經把還原後資料用到的圖片都放回來了）。儲存裡原本就有舊圖片時，可能第一次就停下，這時沒有記下時間。停下時看過報告後加 `--max-move` 再跑。
 
 ### 備份與還原
 
 `backup.sh` 匯出整個資料庫（`pg_dump` 的 custom 格式，本身已壓縮），先完整存成暫存檔並確認讀得出來，再上傳成
 `buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`，這時**什麼也不刪**。
-上傳成功之後，才刪掉 14 天前的舊備份（保留約 14 天，隱私權政策這樣寫）；列出或刪除失敗時備份仍算完成，
-`backup.log` 留下 `clean-up of old backups FAILED`。主機上沒有人看的時候，備份停了不會有人知道，所以有一個選填的通知：在 `.env` 設 `BUYGO_BACKUP_PING_URL`（見下），或自己看：**每週一次跑 `status.sh`**（〈[每週看一次](#每週看一次statussh)〉）。它讀 `backup.log`：最近一次 `backup ok` 超過 36 小時、
+上傳成功之後，才刪掉 14 天前的舊備份（保留約 14 天，隱私權政策這樣寫）；做完在 `backup.log` 留下 `clean-up of old backups ok`，列出或刪除失敗時備份仍算完成，
+留下的是 `clean-up of old backups FAILED`。主機上沒有人看的時候，備份停了不會有人知道，所以有一個選填的通知：在 `.env` 設 `BUYGO_BACKUP_PING_URL`（見下），或自己看：**每週一次跑 `status.sh`**（〈[每週看一次](#每週看一次statussh)〉）。它讀 `backup.log`：最近一次 `backup ok` 超過 36 小時、
 或 14 天內有任何 `FAILED` 就標 ATTENTION。每週而不是每月，是因為備份只留 14 天：備份悄悄停了，每天都有一份好的被刪掉，
 隔一個月才看，可能好的備份已經全被刪光。
 
@@ -856,9 +871,10 @@ tail -n 20 /opt/buygo/deploy/backup.log
 
 7. 還原：（deploy）`/opt/buygo/deploy/restore.sh /home/deploy/buygo-<時間>.dump`，輸入 `RESTORE`。它會停掉 API，存下現在（空的）資料庫，再匯入。
 8. 照它最後一行的提示執行 `deploy.sh <雜湊>`（雜湊是第 5 步部署的那一版）。
-9. 備份：設好 crontab（清單第 9 節）並手動跑一次 `/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`，讓桶裡有新主機自己的備份。
-   跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 一項是 ATTENTION（新主機的 `backup.log` 是空的），其他都是 OK；跑完備份後最後一行是 `all ok`。
-10. 自己存圖片的話：`/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。然後（兩種都要）`/opt/buygo/deploy/prune-images.sh --apply`（〈[還原資料庫之後](#還原資料庫之後)〉）。
+9. 自己存圖片的話先跑 `/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。然後（兩種都要）`/opt/buygo/deploy/prune-images.sh --apply`
+   （〈[還原資料庫之後](#還原資料庫之後)〉）。在它成功之前，`status.sh` 的 `pictures clean-up` 是 ATTENTION，下一步不會出現 `all ok`。
+10. 備份：設好 crontab（清單第 9 節）並手動跑一次 `/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`，讓桶裡有新主機自己的備份。
+    跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 一項是 ATTENTION（新主機的 `backup.log` 是空的），其他都是 OK；跑完備份後最後一行是 `all ok`。
 11. 刪掉主機上的 `.dump`（有個人資料）。
 12. **備份之後刪除自己帳號的人會回來，而這時沒有辦法知道是誰**：舊主機不在了，沒有比備份新的資料庫可以比對（上面的 2a、3a 兩步做不了；新主機現在的 `before-restore-….dump` 是空的資料庫）。
     他們的帳號留著，只能等他們自己再聯絡你。舊主機還活著的搬家（不是全毀）就不同：先在舊主機跑 `backup.sh`、停掉它的 API（`systemctl --user stop buygo-api`），
@@ -867,7 +883,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
 **演練沒做的**：真的 DNS 與真的憑證（演練的 Caddy 用自己的憑證）、Cloudflare 儀表板的下載（演練從替代 R2 的容器用金鑰取檔）、
 密碼管理工具與金鑰重建、第 4 步換 GitHub 的三個 secret、第 3 步把舊主機 `/opt/buygo/sites/*.caddy` 放回去（新主機上的 `other.caddy` 是 `up.sh` 自己建的）、
 自己存圖片時的 `restore-images.sh`（演練只做 R2 的做法）、備份之後刪帳號的那一步、
-第 9 步的 cron 真的在時間到時跑起來（演練把那一行用標準輸入放進 `crontab`、讀回來確認，不等排程時間；`crontab -e` 的編輯器也沒用）。
+第 10 步的 cron 真的在時間到時跑起來（演練把那一行用標準輸入放進 `crontab`、讀回來確認，不等排程時間；`crontab -e` 的編輯器也沒用）。
 
 ### 在本機演練
 

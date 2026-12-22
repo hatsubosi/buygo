@@ -41,13 +41,24 @@ ops_lock 0
 
 args=(prune-images)
 mode=report
+# What prune.log says besides the report's last line.
+note=""
 if [ -n "$apply" ]; then
   mode=apply
   args+=(--apply)
-  if last="$(prune_last_backup backup.log prune-hold "$(date -u +%s)")"; then
+  now="$(date -u +%s)"
+  why=""
+  # What backup.log says, and then what the backup bucket holds.
+  if last="$(prune_last_backup backup.log prune-hold "$now")"; then
+    why="$(bucket_backups "$last" "$now")" || why="${why:-the backup bucket could not be checked}"
+  else
+    why="$last"
+  fi
+  if [ -z "$why" ]; then
     args+=(--last-backup "$last")
   else
-    echo "Nothing will be deleted from trash/ this time: $last."
+    echo "Nothing will be deleted from trash/ this time: $why."
+    note=" [nothing deleted: $why]"
   fi
 fi
 [ -z "$max" ] || args+=(--max-move "$max")
@@ -61,15 +72,20 @@ status="${PIPESTATUS[0]}"
 set -e
 
 line="$(grep -v '^[[:space:]]*$' "$report" | tail -n 1 | tr -d '\000-\037' | cut -c 1-300 || true)"
-log "$mode exit $status: $line" >>prune.log
 
 # The first --apply that succeeds after a restore has brought back what the
 # restored database uses; the 15 days count from now.
 if [ "$mode" = apply ] && [ "$status" = 0 ] && [ "$(hold_state prune-hold)" = pending ]; then
-  if write_hold prune-hold applied; then
+  since="$(hold_since prune-hold)"
+  if [ -n "$since" ] && (($(date -u +%s) < since)); then
+    echo "The clock is behind the time of the restore in $PWD/prune-hold: this run is not recorded. Set the clock right and run --apply again."
+    note="$note [hold still pending: the clock is behind the restore]"
+  elif write_hold prune-hold applied; then
     echo "First successful --apply since the restore: trash/ is emptied again with backups made more than 15 days from now."
   else
     echo "Could not write $PWD/prune-hold; nothing is deleted from trash/ until a later --apply records it." >&2
+    note="$note [hold still pending: it could not be written]"
   fi
 fi
+log "$mode exit $status: $line$note" >>prune.log
 exit "$status"
