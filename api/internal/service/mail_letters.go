@@ -47,6 +47,7 @@ func init() {
 		notify.KindPaymentRejected:   reviewed(payment.RecordRejected, "付款被退回", "你回報的 %s 付款被退回，詳情請到網站查看。"),
 		notify.KindAmountDue:         (*MailService).amountDue,
 		notify.KindAmountDueReminder: (*MailService).unpaidReminder,
+		notify.KindArrived:           (*MailService).arrived,
 	}
 }
 
@@ -225,4 +226,26 @@ func (s *MailService) unpaidReminder(ctx context.Context, r notify.Row) (*entry,
 		return nil, err
 	}
 	return s.orderEntry(o, amountSubject, amountLine(due)), nil
+}
+
+// arrived is told while the order has pieces here that nobody has handed
+// over yet; what is still to pay goes with it.
+func (s *MailService) arrived(ctx context.Context, r notify.Row) (*entry, error) {
+	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
+	if err != nil || o == nil || o.order == nil || o.gb.Status == groupbuy.GroupBuyStatusArchived {
+		return nil, err
+	}
+	here := func(i *groupbuy.OrderItem) bool { return i.Status == groupbuy.OrderItemStatusArrivedDomestic }
+	if !slices.ContainsFunc(o.order.Items, here) {
+		return nil, nil
+	}
+	_, due, err := todos(o)
+	if err != nil {
+		return nil, err
+	}
+	lines := []string{"有商品到貨，可以取貨了。"}
+	if due > 0 {
+		lines = append(lines, amountLine(due))
+	}
+	return s.orderEntry(o, "商品到貨了", lines...), nil
 }

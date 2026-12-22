@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 // addresses is where the fake mailer was asked to send, in order.
@@ -133,6 +134,7 @@ func TestRule_NT07_ALetterInBetweenResetsTheRun(t *testing.T) {
 // A letter that cannot be written counts, waits, and lets the next one go; a
 // kind nobody wrote the words for is such a letter, never "nothing to say".
 func TestRule_NT05_UnknownKindCannotBeWritten(t *testing.T) {
+	defer service.WithoutWords(notify.KindArrived)()
 	sh, e := mailShop(t, 0)
 	buyer, order, _ := confirmedPayment(t, sh, e)
 	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)

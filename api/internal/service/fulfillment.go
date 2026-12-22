@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 
 	"github.com/google/uuid"
 
@@ -76,7 +77,7 @@ func (s *GroupBuyService) allocate(ctx context.Context, in AdvanceInput, latestF
 		return nil, err
 	}
 	c := caller{id: userID, role: role, ok: true}
-	return s.repo.AllocateItems(ctx, groupbuy.AllocateRequest{
+	req := groupbuy.AllocateRequest{
 		GroupBuyID:  in.GroupBuyID,
 		From:        in.From,
 		To:          in.To,
@@ -84,7 +85,13 @@ func (s *GroupBuyService) allocate(ctx context.Context, in AdvanceInput, latestF
 		LatestFirst: latestFirst,
 		Write:       write,
 		NewID:       newItemID,
-	}, func(gb *groupbuy.GroupBuy) error {
+	}
+	if s.mailOn && in.To == groupbuy.OrderItemStatusArrivedDomestic {
+		req.Notices = func(moved []*groupbuy.Allocation) []notify.Pending {
+			return s.arrivals(userID, moved)
+		}
+	}
+	return s.repo.AllocateItems(ctx, req, func(gb *groupbuy.GroupBuy) error {
 		// A-7: an archived group buy does not change; looking is fine.
 		if write {
 			return checkFulfillmentWrite(c, gb)
@@ -126,3 +133,15 @@ func (s *GroupBuyService) FailOrderItem(ctx context.Context, itemID string, quan
 }
 
 func newItemID() string { return uuid.New().String() }
+
+// arrivals tells each owner of an order pieces of which moved.
+func (s *GroupBuyService) arrivals(actorID string, moved []*groupbuy.Allocation) []notify.Pending {
+	now := s.now()
+	var rows []notify.Pending
+	for _, a := range moved {
+		if a.User != nil {
+			rows = append(rows, notices(notify.KindArrived, actorID, a.OrderID, a.OrderID, now, a.User.ID)...)
+		}
+	}
+	return rows
+}

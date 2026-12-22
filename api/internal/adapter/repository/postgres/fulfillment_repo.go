@@ -263,6 +263,12 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 	if err := moves.apply(tx, req); err != nil {
 		return nil, err
 	}
+	// The outbox is the last lock layer.
+	if req.Write && req.Notices != nil {
+		if err := writeNotifications(tx, req.Notices(out)); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
 

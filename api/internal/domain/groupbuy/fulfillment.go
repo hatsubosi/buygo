@@ -2,6 +2,7 @@ package groupbuy
 
 import (
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
@@ -183,6 +184,8 @@ type AllocateRequest struct {
 	LatestFirst bool
 	Write       bool
 	NewID       func() string
+	// Notices, when set, names the letters the moved items call for.
+	Notices func(moved []*Allocation) []notify.Pending
 }
 
 // SpecSummaryRow is one spec of a group buy with its quantity in each item
