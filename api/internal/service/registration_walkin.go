@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 
@@ -46,6 +47,12 @@ func checkWalkIn(in WalkInInput) walkInRequest {
 		req.err = fmt.Errorf("%w: 請填名字", ErrInvalidArgument)
 	case len(in.Items) == 0:
 		req.err = fmt.Errorf("%w: 請至少選一個項目；要移除報名請用移除", ErrInvalidArgument)
+	case strings.ContainsFunc(req.name, unicode.IsControl):
+		req.err = fmt.Errorf("%w: 名字不能有控制字元", ErrInvalidArgument)
+	case !strings.ContainsFunc(req.name, visible):
+		req.err = fmt.Errorf("%w: 請填名字", ErrInvalidArgument)
+	case strings.ContainsFunc(req.note, controlInNote):
+		req.err = fmt.Errorf("%w: 備註不能有控制字元", ErrInvalidArgument)
 	default:
 		req.err = groupbuy.CheckRunes("名字", req.name, maxWalkInNameRunes)
 		if req.err == nil {
@@ -54,6 +61,13 @@ func checkWalkIn(in WalkInInput) walkInRequest {
 	}
 	return req
 }
+
+// visible: a letter, number, punctuation mark or symbol. Spaces and
+// zero-width characters alone are no name.
+func visible(r rune) bool { return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S) }
+
+// controlInNote is a control character other than a note's line breaks and tabs.
+func controlInNote(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }
 
 // check is what both walk-in saves require of the event and the request once
 // the caller's permission is established, in RG-21's order.

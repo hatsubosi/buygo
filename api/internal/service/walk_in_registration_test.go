@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
@@ -410,13 +411,32 @@ func TestRule_RG23_WalkInAnswersLikeAnotherMembers(t *testing.T) {
 	for _, status := range []lifecycle.Status{lifecycle.Open, lifecycle.Closed, lifecycle.Draft, lifecycle.Archived} {
 		e.putEvent(t, e.evID, status, nil)
 		for who, ctx := range map[string]context.Context{
-			"manager": e.mgrCtx, "stranger": e.strangerCtx, "another registrant": memberCtx, "signed out": context.Background(),
+			"manager": e.mgrCtx, "sysadmin": e.adminCtx,
+			"stranger": e.strangerCtx, "another registrant": memberCtx, "signed out": context.Background(),
 		} {
+			runs := who == "manager" || who == "sysadmin"
 			for name, call := range calls {
 				msg := name + " by " + who + " while " + status.Text()
 				member, walkIn := pair(t)
-				if name == "UpdateWalkInRegistration" && who == "manager" {
+				if name == "UpdateWalkInRegistration" && runs {
+					// The one difference for those who run the event (RG-22).
+					before := e.allRows(t, e.evID)
+					onMember := answerOf(call(ctx, member))
+					assert.Equal(t, before, e.allRows(t, e.evID), msg+": the member's row")
+					onWalkIn := answerOf(call(ctx, walkIn))
+					if status == lifecycle.Archived {
+						assert.Equal(t, service.ErrFailedPrecondition, onWalkIn.kind, msg)
+						assert.Equal(t, onWalkIn, onMember, msg+": archived comes first")
+					} else {
+						assert.Equal(t, answer{}, onWalkIn, msg)
+						assert.Equal(t, service.ErrFailedPrecondition, onMember.kind, msg)
+					}
 					continue
+				}
+				if name == "UpdateWalkInRegistration" {
+					// The same call on the two rows.
+					assert.Equal(t, answerOf(call(ctx, member)), answerOf(call(ctx, walkIn)), msg+": same call")
+					member, walkIn = pair(t)
 				}
 				// What a non-manager gets for another member's Update is what
 				// RemoveRegistration gives them (RG-22).
@@ -428,12 +448,58 @@ func TestRule_RG23_WalkInAnswersLikeAnotherMembers(t *testing.T) {
 				before := e.allRows(t, e.evID)
 				got := answerOf(call(ctx, walkIn))
 				assert.Equal(t, expected, got, msg)
-				if who != "manager" {
+				if !runs {
 					assert.NotNil(t, got.kind, msg+": refused")
 					assert.Equal(t, before, e.allRows(t, e.evID), msg+": nothing changed")
 				}
+				if who == "sysadmin" {
+					_, other := pair(t)
+					assert.Equal(t, answerOf(call(e.mgrCtx, other)), got, msg+": as a manager")
+				}
 			}
 		}
+	}
+
+	// A missing ID and another member's are one answer wherever another
+	// member's is NotFound, and every call has such a case.
+	notFound := map[string]bool{}
+	for _, status := range []lifecycle.Status{lifecycle.Open, lifecycle.Draft} {
+		e.putEvent(t, e.evID, status, nil)
+		for who, ctx := range map[string]context.Context{"stranger": e.strangerCtx, "another registrant": memberCtx} {
+			for name, call := range calls {
+				member, _ := pair(t)
+				got := answerOf(call(ctx, member))
+				if got.kind != service.ErrNotFound {
+					continue
+				}
+				notFound[name] = true
+				missing := target{regID: uuid.NewString(), payID: uuid.NewString()}
+				assert.Equal(t, got, answerOf(call(ctx, missing)), name+" by "+who+" while "+status.Text()+": missing ID")
+			}
+		}
+	}
+	assert.Len(t, notFound, len(calls))
+
+	// A walk-in's check-in code, read from the table, answers like a code
+	// nobody has to everyone who does not run the event (QR-02).
+	for _, status := range []lifecycle.Status{lifecycle.Open, lifecycle.Closed, lifecycle.Draft, lifecycle.Archived} {
+		e.putEvent(t, e.evID, status, nil)
+		_, walkIn := pair(t)
+		var code string
+		require.NoError(t, e.db.Raw(`SELECT checkin_code FROM registrations WHERE id = ?`, walkIn.regID).Scan(&code).Error)
+		for who, ctx := range map[string]context.Context{
+			"stranger": e.strangerCtx, "another registrant": memberCtx, "signed out": context.Background(),
+		} {
+			msg := "code lookup by " + who + " while " + status.Text()
+			_, unknown := e.events.GetRegistrationByCheckinCode(ctx, "no-such-code-no-such-code")
+			require.Error(t, unknown, msg)
+			v, err := e.events.GetRegistrationByCheckinCode(ctx, code)
+			assert.Nil(t, v, msg)
+			assert.Equal(t, answerOf(unknown), answerOf(err), msg)
+		}
+		v, err := e.events.GetRegistrationByCheckinCode(e.mgrCtx, code)
+		require.NoError(t, err)
+		assert.Equal(t, walkIn.regID, v.Registration.ID)
 	}
 
 	// The "My..." reads never hand out a walk-in: it is nobody's.
@@ -480,7 +546,9 @@ func TestRule_AZ01_ForeignIdsRejected_WalkIn(t *testing.T) {
 			assert.ErrorIs(t, e.events.RemoveRegistration(ctx, theirs.Registration.ID), phase.want, msg)
 			_, err = e.events.SetAttendance(ctx, theirs.Registration.ID, []service.AttendanceInput{attend(f.items[0].ID, 1, 0)})
 			assert.ErrorIs(t, err, phase.want, msg)
-			// B's items on A's walk-ins.
+			// B's items on A's walk-ins, also listed after one of A's own.
+			_, err = e.events.AddWalkInRegistration(ctx, e.evID, walkInInput("a", seat(e.items[0], 1), seat(f.items[1], 1)))
+			assert.ErrorIs(t, err, service.ErrNotFound, msg)
 			_, err = e.events.AddWalkInRegistration(ctx, e.evID, walkInInput("a", seat(f.items[1], 1)))
 			assert.ErrorIs(t, err, service.ErrNotFound, msg)
 			_, err = e.events.UpdateWalkInRegistration(ctx, mine.ID, walkInInput("a", seat(e.items[0], 1), seat(f.items[1], 1)))
@@ -558,6 +626,25 @@ func TestRule_EV04_WalkInNameCleared(t *testing.T) {
 		return
 	}
 	_, _, updated := row(id)
+	// Two other events with a walk-in each: one stays open, one is archived too late.
+	noted := func() *regEnv {
+		t.Helper()
+		other := newRegEnvIn(t, e.evEnv)
+		in := walkInInput("別場的人", seat(other.items[0], 1))
+		in.Note = "別場的備註"
+		_, err := e.events.AddWalkInRegistration(e.orgCtx, other.evID, in)
+		require.NoError(t, err)
+		return other
+	}
+	open, late := noted(), noted()
+	openRows := e.allRows(t, open.evID)
+	// lockedForClearing counts the events one run selected, seen as row locks.
+	locks := 0
+	require.NoError(t, e.db.Callback().Row().Register("test:event_locks", func(db *gorm.DB) {
+		if strings.Contains(db.Statement.SQL.String(), "FROM events WHERE id =") {
+			locks++
+		}
+	}))
 	to := func(st lifecycle.Status) {
 		t.Helper()
 		_, err := e.events.UpdateEventStatus(e.orgCtx, e.evID, st, nil, false)
@@ -578,7 +665,14 @@ func TestRule_EV04_WalkInNameCleared(t *testing.T) {
 	assert.Zero(t, clear(), "restored")
 	to(lifecycle.Archived)
 	e.clk.Advance(keepFor)
+	_, err = e.events.UpdateEventStatus(e.orgCtx, late.evID, lifecycle.Archived, nil, false)
+	require.NoError(t, err)
+	lateRows := e.allRows(t, late.evID)
+	locks = 0
 	assert.EqualValues(t, 1, clear(), "selected with no payment at all")
+	assert.Equal(t, 1, locks)
+	assert.Equal(t, openRows, e.allRows(t, open.evID), "an open event is left alone")
+	assert.Equal(t, lateRows, e.allRows(t, late.evID), "archived less than 90 days ago")
 	for _, w := range []string{id, plain} {
 		name, note, _ := row(w)
 		assert.Empty(t, name)
@@ -587,7 +681,9 @@ func TestRule_EV04_WalkInNameCleared(t *testing.T) {
 	_, _, after := row(id)
 	assert.True(t, updated.Equal(after), "updated_at stays")
 	assert.Equal(t, members, rowsJSON(t, e.db, rows, e.evID), "a member's row is left alone")
+	locks = 0
 	assert.Zero(t, clear(), "a second run writes nothing")
+	assert.Zero(t, locks, "nor selects the event again: names are gone, a member's note does not count")
 	got := e.list(t, e.orgCtx, service.ListRegistrationsInput{EventID: e.evID})
 	walkIns := 0
 	for _, r := range got.Registrations {

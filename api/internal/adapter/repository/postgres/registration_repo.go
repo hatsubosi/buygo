@@ -121,6 +121,10 @@ func (r *EventRepository) SaveRegistration(ctx context.Context, eventID, userID 
 	prepare func(ev *event.Event) (*event.Registration, error),
 	change func(tx event.RegistrationTx, ev *event.Event, items map[string]*event.LockedItem, reg *event.Registration, isNew bool) (bool, error),
 ) (*event.Registration, *event.Event, error) {
+	// No such user; never a walk-in (RG-23). Before any query: '' is no uuid.
+	if userID == "" {
+		return nil, nil, domainerr.ErrNotFound
+	}
 	return r.save(ctx, eventID, registrationKey{userID: userID}, itemIDs, prepare, change)
 }
 
@@ -213,9 +217,6 @@ func saveRegistration(tx *gorm.DB, eventID string, key registrationKey, itemIDs 
 	if row != nil {
 		insert := tx
 		if key.walkInID == "" {
-			if row.UserID == "" {
-				return nil, nil, domainerr.ErrNotFound // no such user; never a walk-in (RG-23)
-			}
 			insert = tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "event_id"}, {Name: "user_id"}},
 				DoNothing: true,

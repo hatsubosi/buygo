@@ -139,6 +139,24 @@ describe('ScanPanelComponent', () => {
     expect(el.querySelector('.finder--hit')).not.toBeNull();
   });
 
+  it('names a scanned walk-in by the typed name, or 現場報名 once cleared', async () => {
+    for (const [walkInName, shown] of [
+      ['小安', '小安'],
+      ['', '現場報名'],
+    ]) {
+      TestBed.resetTestingModule();
+      const r = registration();
+      r.user = undefined;
+      r.walkIn = true;
+      r.walkInName = walkInName;
+      const { read, events, tip, look } = await setup();
+      events.registrationByCheckinCode.mockResolvedValue(r);
+      read.mockResolvedValue(LINK);
+      await look();
+      expect(tip()).toBe(`掃到了：${shown}`);
+    }
+  });
+
   it('does not look a code up again while it stays in view, and does once it came back', async () => {
     const { host, read, events, look } = await setup();
     read.mockResolvedValue(LINK);

@@ -671,6 +671,17 @@ describe('RegistrationsPageComponent', () => {
       expect(named(el, '付款紀錄 現場報名')).not.toBeNull();
     });
 
+    it('titles 付款紀錄 with the typed name, or 現場報名 once cleared', async () => {
+      const { el, settle } = await setup({ regs: [walkIn('w1', '小安'), walkIn('w2', '')] });
+      for (const name of ['小安', '現場報名']) {
+        named(el, `付款紀錄 ${name}`).click();
+        await settle();
+        expect(text(overlay())).toContain(`付款紀錄：${name}`);
+        overlay().querySelector<HTMLButtonElement>('button[aria-label="關閉"]')?.click();
+        await settle();
+      }
+    });
+
     it('adds one with a name, items and a note, and reads the list again', async () => {
       const { el, events, favorites, settle } = await setup();
       events.addWalkInRegistration.mockResolvedValue(walkIn('w9', '小安'));
