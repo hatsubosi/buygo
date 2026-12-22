@@ -568,3 +568,34 @@ func TestGetManagerInvite_LookingUpDoesNotUseTheInviteUp(t *testing.T) {
 	require.NoError(t, err, "accepting still works after two lookups")
 	assert.Equal(t, []string{e.plain.ID}, e.managerIDs(t, id))
 }
+
+func TestListInvites_StatementCountDoesNotGrowWithInvites(t *testing.T) {
+	e := newInvEnv(t)
+	id := e.create(t, nil)
+	n := countStatements(t, e.db)
+	// Every invite is used, by someone else each time, so each row has a member to load.
+	addUsed := func(from, to int) {
+		for i := from; i < to; i++ {
+			invID, _ := e.invite(t, id)
+			member := fixtures.User(t, e.db, "invitee-"+string(rune('a'+i)), user.RoleUser)
+			require.NoError(t, e.db.Exec(`UPDATE manager_invites SET used_at = ?, used_by = ? WHERE id = ?`, gbStart, member.ID, invID).Error)
+		}
+	}
+	measure := func(want int) int64 {
+		before := n.Load()
+		v, err := e.svc.GetGroupBuy(e.orgCtx, id)
+		statements := n.Load() - before
+		require.NoError(t, err)
+		require.Len(t, v.Invites, want)
+		for _, inv := range v.Invites {
+			require.NotNil(t, inv.UsedBy)
+			assert.NotEmpty(t, inv.UsedBy.DisplayName)
+		}
+		return statements
+	}
+	addUsed(0, 1)
+	one := measure(1)
+	addUsed(1, 5)
+	five := measure(5)
+	assert.Equal(t, one, five, "the same number of statements for 1 and for 5 invites")
+}

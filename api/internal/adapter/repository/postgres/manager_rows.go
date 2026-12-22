@@ -44,15 +44,32 @@ func listInvites(db *gorm.DB, k ownerKind, ownerID string, now time.Time) ([]*us
 		ORDER BY created_at DESC, id`, ownerID, now).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
+	// The members who used invites come in one read, not one per row.
+	var usedBy []string
+	for _, row := range rows {
+		if row.UsedBy != nil {
+			usedBy = append(usedBy, *row.UsedBy)
+		}
+	}
+	members := map[string]*user.User{}
+	if len(usedBy) > 0 {
+		var us []model.User
+		if err := db.Where("id IN ?", usedBy).Find(&us).Error; err != nil {
+			return nil, err
+		}
+		for i := range us {
+			members[us[i].ID] = us[i].ToDomain()
+		}
+	}
 	res := make([]*user.ManagerInvite, 0, len(rows))
 	for _, row := range rows {
 		inv := &user.ManagerInvite{ID: row.ID, ExpiresAt: row.ExpiresAt, CreatedAt: row.CreatedAt, UsedAt: row.UsedAt}
 		if row.UsedBy != nil {
-			var u model.User
-			if err := db.First(&u, "id = ?", *row.UsedBy).Error; err != nil {
-				return nil, err
+			u, ok := members[*row.UsedBy]
+			if !ok {
+				return nil, gorm.ErrRecordNotFound // as the per-row read failed before
 			}
-			inv.UsedBy = u.ToDomain()
+			inv.UsedBy = u
 		}
 		res = append(res, inv)
 	}
