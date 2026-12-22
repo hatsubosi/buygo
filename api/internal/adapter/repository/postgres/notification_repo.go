@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -232,7 +233,7 @@ func (r *NotificationRepository) Payments(ctx context.Context, ids []string) (ma
 		Amount                       int64
 		OwnerID, GroupBuyID, EventID *string
 	}
-	err := r.db.WithContext(ctx).Raw(`SELECT p.id, p.status, p.amount, coalesce(o.user_id, r.user_id) AS owner_id,
+	err := r.reader(ctx).Raw(`SELECT p.id, p.status, p.amount, coalesce(o.user_id, r.user_id) AS owner_id,
 		o.group_buy_id, r.event_id, coalesce(g.title, e.title, '') AS title
 		FROM payments p
 		LEFT JOIN orders o ON o.id = p.order_id
@@ -402,10 +403,27 @@ func (r *NotificationRepository) Purge(ctx context.Context, now time.Time) (int6
 	return total, errors.Join(failed...)
 }
 
+type snapshotKey struct{}
+
+// Snapshot runs read with the reads of a letter (Payments and the subjects)
+// in one read-only REPEATABLE READ transaction, carried by ctx.
+func (r *NotificationRepository) Snapshot(ctx context.Context, read func(ctx context.Context) error) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return read(context.WithValue(ctx, snapshotKey{}, tx))
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+}
+
+func (r *NotificationRepository) reader(ctx context.Context) *gorm.DB {
+	if tx, ok := ctx.Value(snapshotKey{}).(*gorm.DB); ok {
+		return tx.WithContext(ctx)
+	}
+	return r.db.WithContext(ctx)
+}
+
 // OrderSubject returns an order and its group buy as they are now; nil when
 // there is none.
 func (r *NotificationRepository) OrderSubject(ctx context.Context, orderID string) (*groupbuy.GroupBuy, *groupbuy.Order, error) {
-	db := r.db.WithContext(ctx)
+	db := r.reader(ctx)
 	o, err := getOrder(db, orderID)
 	if errors.Is(err, domainerr.ErrNotFound) {
 		return nil, nil, nil
@@ -422,7 +440,7 @@ func (r *NotificationRepository) OrderSubject(ctx context.Context, orderID strin
 
 // RegistrationSubject is OrderSubject for a registration.
 func (r *NotificationRepository) RegistrationSubject(ctx context.Context, registrationID string) (*event.Event, *event.Registration, error) {
-	db := r.db.WithContext(ctx)
+	db := r.reader(ctx)
 	var ids []string
 	if err := db.Raw(`SELECT event_id FROM registrations WHERE id = ?`, registrationID).Scan(&ids).Error; err != nil || len(ids) == 0 {
 		return nil, nil, err
@@ -440,7 +458,7 @@ func (r *NotificationRepository) RegistrationSubject(ctx context.Context, regist
 
 // RunSubject is OrderSubject for a group buy or an event.
 func (r *NotificationRepository) RunSubject(ctx context.Context, id string) (*groupbuy.GroupBuy, *event.Event, error) {
-	db := r.db.WithContext(ctx)
+	db := r.reader(ctx)
 	gb, err := getGroupBuy(db, id)
 	if !errors.Is(err, domainerr.ErrNotFound) {
 		return gb, nil, err
@@ -455,7 +473,7 @@ func (r *NotificationRepository) RunSubject(ctx context.Context, id string) (*gr
 // PendingPayments counts the pending payments of the group buy or event id.
 func (r *NotificationRepository) PendingPayments(ctx context.Context, id string) (int, error) {
 	var n int
-	err := r.db.WithContext(ctx).Raw(`SELECT count(*) FROM payments p WHERE p.status = 'pending' AND
+	err := r.reader(ctx).Raw(`SELECT count(*) FROM payments p WHERE p.status = 'pending' AND
 		(p.order_id IN (SELECT id FROM orders WHERE group_buy_id = @id)
 		OR p.registration_id IN (SELECT id FROM registrations WHERE event_id = @id))`, map[string]any{"id": id}).Scan(&n).Error
 	return n, err

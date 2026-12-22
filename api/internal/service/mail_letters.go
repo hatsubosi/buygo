@@ -30,6 +30,47 @@ type MailSubjects interface {
 type MailStore interface {
 	notify.Outbox
 	MailSubjects
+	// Snapshot runs read so that every read of subjects and payments made
+	// with its ctx sees one moment.
+	Snapshot(ctx context.Context, read func(ctx context.Context) error) error
+}
+
+// oncePerLetter reads each subject of a letter a single time.
+type oncePerLetter struct {
+	MailSubjects
+	read map[string]any
+}
+
+type orderRead struct {
+	gb *groupbuy.GroupBuy
+	o  *groupbuy.Order
+}
+
+type registrationRead struct {
+	ev  *event.Event
+	reg *event.Registration
+}
+
+func (c *oncePerLetter) OrderSubject(ctx context.Context, id string) (*groupbuy.GroupBuy, *groupbuy.Order, error) {
+	if r, ok := c.read["order "+id].(orderRead); ok {
+		return r.gb, r.o, nil
+	}
+	gb, o, err := c.MailSubjects.OrderSubject(ctx, id)
+	if err == nil {
+		c.read["order "+id] = orderRead{gb, o}
+	}
+	return gb, o, err
+}
+
+func (c *oncePerLetter) RegistrationSubject(ctx context.Context, id string) (*event.Event, *event.Registration, error) {
+	if r, ok := c.read["registration "+id].(registrationRead); ok {
+		return r.ev, r.reg, nil
+	}
+	ev, reg, err := c.MailSubjects.RegistrationSubject(ctx, id)
+	if err == nil {
+		c.read["registration "+id] = registrationRead{ev, reg}
+	}
+	return ev, reg, err
 }
 
 // entry is what one row puts in a letter.
@@ -164,35 +205,44 @@ func (s *MailService) composeActivity(ctx context.Context, email string, rows []
 		kind    notify.Kind
 		subject string
 	}
-	told := map[thing]bool{}
-	for _, r := range rows {
-		k := thing{r.Kind, r.SubjectID}
-		if sent, seen := told[k]; seen {
-			if sent {
-				held = append(held, r)
+	once := *s
+	once.subjects = &oncePerLetter{MailSubjects: s.subjects, read: map[string]any{}}
+	// One moment for the whole letter, so its amounts agree.
+	err := s.snapshots.Snapshot(ctx, func(ctx context.Context) error {
+		told := map[thing]bool{}
+		for _, r := range rows {
+			k := thing{r.Kind, r.SubjectID}
+			if sent, seen := told[k]; seen {
+				if sent {
+					held = append(held, r)
+				}
+				continue
 			}
-			continue
-		}
-		e, err := composers[r.Kind](s, ctx, r)
-		if err != nil {
-			return nil, err
-		}
-		told[k] = e != nil
-		if e == nil {
-			continue
-		}
-		held, title, reviews = append(held, r), e.title, reviews && e.review
-		whats = appendNew(whats, e.what)
-		links = appendNew(links, e.link)
-		for _, line := range e.lines {
-			// The same line twice says one thing; two payments of one amount
-			// are two.
-			if e.review {
-				lines = append(lines, line)
-			} else {
-				lines = appendNew(lines, line)
+			e, err := composers[r.Kind](&once, ctx, r)
+			if err != nil {
+				return err
+			}
+			told[k] = e != nil
+			if e == nil {
+				continue
+			}
+			held, title, reviews = append(held, r), e.title, reviews && e.review
+			whats = appendNew(whats, e.what)
+			links = appendNew(links, e.link)
+			for _, line := range e.lines {
+				// The same line twice says one thing; two payments of one amount
+				// are two.
+				if e.review {
+					lines = append(lines, line)
+				} else {
+					lines = appendNew(lines, line)
+				}
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	if len(held) == 0 {
 		return nil, nil

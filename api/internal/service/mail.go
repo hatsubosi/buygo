@@ -40,12 +40,15 @@ var mailBackoff = []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 
 
 // MailService is the sending loop of the outbox (A-20, NT-05 to NT-09).
 type MailService struct {
-	outbox   notify.Outbox
-	subjects MailSubjects
-	mailer   Mailer
-	now      func() time.Time
-	origin   *url.URL
-	limit    int // letters in 24 hours; 0 is no limit
+	outbox    notify.Outbox
+	subjects  MailSubjects
+	snapshots interface {
+		Snapshot(ctx context.Context, read func(ctx context.Context) error) error
+	}
+	mailer Mailer
+	now    func() time.Time
+	origin *url.URL
+	limit  int // letters in 24 hours; 0 is no limit
 }
 
 // NewMailService creates the loop. origin is the site's public origin, which
@@ -58,7 +61,7 @@ func NewMailService(outbox MailStore, mailer Mailer, now func() time.Time, origi
 	if limit := dailyLimit; limit > 0 && limit <= minReserve {
 		slog.Warn("BUYGO_MAIL_DAILY_LIMIT leaves no room beside the letters kept for confirmations: no other mail will be sent", "limit", limit)
 	}
-	return &MailService{outbox: outbox, subjects: outbox, mailer: mailer, now: now, origin: u, limit: dailyLimit}, nil
+	return &MailService{outbox: outbox, subjects: outbox, snapshots: outbox, mailer: mailer, now: now, origin: u, limit: dailyLimit}, nil
 }
 
 // SendDue sends the letters that are due, one at a time, until there is none,
