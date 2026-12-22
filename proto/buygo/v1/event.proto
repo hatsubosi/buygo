@@ -170,6 +170,11 @@ service EventService {
   // An unknown code and a caller who does not manage that event get the same NotFound.
   // Access: Authenticated (creator or manager of the registration's event)
   rpc GetRegistrationByCheckinCode(GetRegistrationByCheckinCodeRequest) returns (GetRegistrationByCheckinCodeResponse);
+
+  // RemindUnpaidEvent is GroupBuyService.RemindUnpaidGroupBuy for an event's
+  // registrations (walk-ins have nobody to tell).
+  // Access: Authenticated (creator or manager)
+  rpc RemindUnpaidEvent(RemindUnpaidEventRequest) returns (RemindUnpaidEventResponse);
 }
 
 // ───────────── Event messages ─────────────
@@ -255,6 +260,10 @@ message Event {
   int32 registration_count = 13;
   // Pending payment records of this event, for the payments-tab badge. Only when can_manage.
   int32 pending_payment_count = 14;
+  // Only for the creator and managers: whether the site sends mail, and when
+  // the unpaid reminder last told somebody.
+  bool mail_enabled = 15;
+  google.protobuf.Timestamp unpaid_reminded_at = 16;
 }
 
 message CreateEventRequest {
@@ -660,4 +669,13 @@ message GetRegistrationByCheckinCodeRequest {
 
 message GetRegistrationByCheckinCodeResponse {
   Registration registration = 1;
+}
+
+message RemindUnpaidEventRequest {
+  string event_id = 1;
+}
+
+message RemindUnpaidEventResponse {
+  // How many people a letter was recorded for.
+  int32 recipient_count = 1;
 }

@@ -106,6 +106,8 @@ type EventInput struct {
 
 // EventView is an event as one caller may see it (A-1b).
 type EventView struct {
+	// MailEnabled, only when CanManage: the site sends mail (NT-19).
+	MailEnabled     bool
 	Event           *event.Event
 	EffectiveStatus lifecycle.Status
 	CanManage       bool
@@ -131,6 +133,10 @@ func (s *EventService) view(ev *event.Event, c caller, access event.Access) *Eve
 		IsCreator:       c.isCreator(ev),
 	}
 	ev.Redact(access)
+	v.MailEnabled = s.mailOn && v.CanManage
+	if !v.CanManage {
+		ev.UnpaidRemindedAt = nil
+	}
 	v.Event = ev
 	return v
 }

@@ -78,6 +78,8 @@
     - [RegistrationItemInput](#buygo-v1-RegistrationItemInput)
     - [RejectRegistrationPaymentRequest](#buygo-v1-RejectRegistrationPaymentRequest)
     - [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse)
+    - [RemindUnpaidEventRequest](#buygo-v1-RemindUnpaidEventRequest)
+    - [RemindUnpaidEventResponse](#buygo-v1-RemindUnpaidEventResponse)
     - [RemoveEventManagerRequest](#buygo-v1-RemoveEventManagerRequest)
     - [RemoveEventManagerResponse](#buygo-v1-RemoveEventManagerResponse)
     - [RemoveRegistrationRequest](#buygo-v1-RemoveRegistrationRequest)
@@ -218,6 +220,8 @@
     - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
     - [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest)
     - [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse)
+    - [RemindUnpaidGroupBuyRequest](#buygo-v1-RemindUnpaidGroupBuyRequest)
+    - [RemindUnpaidGroupBuyResponse](#buygo-v1-RemindUnpaidGroupBuyResponse)
     - [RemoveGroupBuyVipRequest](#buygo-v1-RemoveGroupBuyVipRequest)
     - [RemoveGroupBuyVipResponse](#buygo-v1-RemoveGroupBuyVipResponse)
     - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
@@ -1102,6 +1106,8 @@ Derived state of an order or registration. Never stored.
 | invites | [ManagerInvite](#buygo-v1-ManagerInvite) | repeated |  |
 | registration_count | [int32](#int32) |  |  |
 | pending_payment_count | [int32](#int32) |  | Pending payment records of this event, for the payments-tab badge. Only when can_manage. |
+| mail_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site sends mail, and when the unpaid reminder last told somebody. |
+| unpaid_reminded_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 
 
 
@@ -1602,6 +1608,36 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-RemindUnpaidEventRequest"></a>
+
+### RemindUnpaidEventRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemindUnpaidEventResponse"></a>
+
+### RemindUnpaidEventResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| recipient_count | [int32](#int32) |  | How many people a letter was recorded for. |
+
+
+
+
+
+
 <a name="buygo-v1-RemoveEventManagerRequest"></a>
 
 ### RemoveEventManagerRequest
@@ -1952,6 +1988,7 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | RejectRegistrationPayment | [RejectRegistrationPaymentRequest](#buygo-v1-RejectRegistrationPaymentRequest) | [RejectRegistrationPaymentResponse](#buygo-v1-RejectRegistrationPaymentResponse) | RejectRegistrationPayment rejects one payment record, with an optional reason. Access: Authenticated (creator or manager) |
 | SetAttendance | [SetAttendanceRequest](#buygo-v1-SetAttendanceRequest) | [SetAttendanceResponse](#buygo-v1-SetAttendanceResponse) | SetAttendance records how many seats of each listed item have arrived, 0 up to the registered quantity. Items not listed are left as they are. Refused on an archived event. Access: Authenticated (creator or manager) |
 | GetRegistrationByCheckinCode | [GetRegistrationByCheckinCodeRequest](#buygo-v1-GetRegistrationByCheckinCodeRequest) | [GetRegistrationByCheckinCodeResponse](#buygo-v1-GetRegistrationByCheckinCodeResponse) | GetRegistrationByCheckinCode finds the registration a scanned check-in code belongs to. An unknown code and a caller who does not manage that event get the same NotFound. Access: Authenticated (creator or manager of the registration&#39;s event) |
+| RemindUnpaidEvent | [RemindUnpaidEventRequest](#buygo-v1-RemindUnpaidEventRequest) | [RemindUnpaidEventResponse](#buygo-v1-RemindUnpaidEventResponse) | RemindUnpaidEvent is GroupBuyService.RemindUnpaidGroupBuy for an event&#39;s registrations (walk-ins have nobody to tell). Access: Authenticated (creator or manager) |
 
  
 
@@ -3194,6 +3231,8 @@ One order item&#39;s part of an allocation.
 | order_count | [int32](#int32) |  | Number of orders. Returned only when can_manage is true. |
 | vip_exchange_rate | [string](#string) |  | The quoted rate of VIP members (decimal string, rule VP-01). Empty when there is none, and for callers who neither manage the group buy nor are one of its VIPs (VP-08). |
 | viewer_is_vip | [bool](#bool) |  | True when the caller is on the VIP list and a VIP rate is set, so their prices are the VIP ones. Set by GetGroupBuy only. Managers receive the VIP fields without being VIPs. |
+| mail_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site sends mail, and when the unpaid reminder last told somebody. |
+| unpaid_reminded_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 
 
 
@@ -3884,6 +3923,36 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemindUnpaidGroupBuyRequest"></a>
+
+### RemindUnpaidGroupBuyRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemindUnpaidGroupBuyResponse"></a>
+
+### RemindUnpaidGroupBuyResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| recipient_count | [int32](#int32) |  | How many people a letter was recorded for. |
 
 
 
@@ -4846,6 +4915,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | ConfirmCostShare | [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest) | [ConfirmCostShareResponse](#buygo-v1-ConfirmCostShareResponse) | ConfirmCostShare freezes each member&#39;s share and adds it to what they owe. Access: Authenticated (creator or manager) |
 | UnconfirmCostShare | [UnconfirmCostShareRequest](#buygo-v1-UnconfirmCostShareRequest) | [UnconfirmCostShareResponse](#buygo-v1-UnconfirmCostShareResponse) | UnconfirmCostShare removes the frozen shares so the cost can be edited again. Access: Authenticated (creator or manager) |
 | RepriceOrders | [RepriceOrdersRequest](#buygo-v1-RepriceOrdersRequest) | [RepriceOrdersResponse](#buygo-v1-RepriceOrdersResponse) | RepriceOrders re-prices every non-failed item at the products&#39; current TWD price. Per-item pricing only. With dry_run it only returns the changes. Access: Authenticated (creator or manager) |
+| RemindUnpaidGroupBuy | [RemindUnpaidGroupBuyRequest](#buygo-v1-RemindUnpaidGroupBuyRequest) | [RemindUnpaidGroupBuyResponse](#buygo-v1-RemindUnpaidGroupBuyResponse) | RemindUnpaidGroupBuy mails every member who still has something to pay and report, once in 24 hours. FailedPrecondition for a draft or archived group buy, within 24 hours of the last time, or when the site sends no mail. Access: Authenticated (creator or manager) |
 | GetProfitSummary | [GetProfitSummaryRequest](#buygo-v1-GetProfitSummaryRequest) | [GetProfitSummaryResponse](#buygo-v1-GetProfitSummaryResponse) | GetProfitSummary returns revenue, costs and profit. Access: Authenticated (creator or manager) |
 | ListRateRoundingTemplates | [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest) | [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse) | ListRateRoundingTemplates lists site-wide rate and rounding templates. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | CreateRateRoundingTemplate | [CreateRateRoundingTemplateRequest](#buygo-v1-CreateRateRoundingTemplateRequest) | [CreateRateRoundingTemplateResponse](#buygo-v1-CreateRateRoundingTemplateResponse) | CreateRateRoundingTemplate creates a template. Access: Admin only |

@@ -121,6 +121,9 @@ const (
 	// EventServiceGetRegistrationByCheckinCodeProcedure is the fully-qualified name of the
 	// EventService's GetRegistrationByCheckinCode RPC.
 	EventServiceGetRegistrationByCheckinCodeProcedure = "/buygo.v1.EventService/GetRegistrationByCheckinCode"
+	// EventServiceRemindUnpaidEventProcedure is the fully-qualified name of the EventService's
+	// RemindUnpaidEvent RPC.
+	EventServiceRemindUnpaidEventProcedure = "/buygo.v1.EventService/RemindUnpaidEvent"
 )
 
 // EventServiceClient is a client for the buygo.v1.EventService service.
@@ -246,6 +249,10 @@ type EventServiceClient interface {
 	// An unknown code and a caller who does not manage that event get the same NotFound.
 	// Access: Authenticated (creator or manager of the registration's event)
 	GetRegistrationByCheckinCode(context.Context, *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error)
+	// RemindUnpaidEvent is GroupBuyService.RemindUnpaidGroupBuy for an event's
+	// registrations (walk-ins have nobody to tell).
+	// Access: Authenticated (creator or manager)
+	RemindUnpaidEvent(context.Context, *connect.Request[v1.RemindUnpaidEventRequest]) (*connect.Response[v1.RemindUnpaidEventResponse], error)
 }
 
 // NewEventServiceClient constructs a client for the buygo.v1.EventService service. By default, it
@@ -439,6 +446,12 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("GetRegistrationByCheckinCode")),
 			connect.WithClientOptions(opts...),
 		),
+		remindUnpaidEvent: connect.NewClient[v1.RemindUnpaidEventRequest, v1.RemindUnpaidEventResponse](
+			httpClient,
+			baseURL+EventServiceRemindUnpaidEventProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("RemindUnpaidEvent")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -474,6 +487,7 @@ type eventServiceClient struct {
 	rejectRegistrationPayment     *connect.Client[v1.RejectRegistrationPaymentRequest, v1.RejectRegistrationPaymentResponse]
 	setAttendance                 *connect.Client[v1.SetAttendanceRequest, v1.SetAttendanceResponse]
 	getRegistrationByCheckinCode  *connect.Client[v1.GetRegistrationByCheckinCodeRequest, v1.GetRegistrationByCheckinCodeResponse]
+	remindUnpaidEvent             *connect.Client[v1.RemindUnpaidEventRequest, v1.RemindUnpaidEventResponse]
 }
 
 // CreateEvent calls buygo.v1.EventService.CreateEvent.
@@ -626,6 +640,11 @@ func (c *eventServiceClient) GetRegistrationByCheckinCode(ctx context.Context, r
 	return c.getRegistrationByCheckinCode.CallUnary(ctx, req)
 }
 
+// RemindUnpaidEvent calls buygo.v1.EventService.RemindUnpaidEvent.
+func (c *eventServiceClient) RemindUnpaidEvent(ctx context.Context, req *connect.Request[v1.RemindUnpaidEventRequest]) (*connect.Response[v1.RemindUnpaidEventResponse], error) {
+	return c.remindUnpaidEvent.CallUnary(ctx, req)
+}
+
 // EventServiceHandler is an implementation of the buygo.v1.EventService service.
 type EventServiceHandler interface {
 	// CreateEvent creates a draft event.
@@ -749,6 +768,10 @@ type EventServiceHandler interface {
 	// An unknown code and a caller who does not manage that event get the same NotFound.
 	// Access: Authenticated (creator or manager of the registration's event)
 	GetRegistrationByCheckinCode(context.Context, *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error)
+	// RemindUnpaidEvent is GroupBuyService.RemindUnpaidGroupBuy for an event's
+	// registrations (walk-ins have nobody to tell).
+	// Access: Authenticated (creator or manager)
+	RemindUnpaidEvent(context.Context, *connect.Request[v1.RemindUnpaidEventRequest]) (*connect.Response[v1.RemindUnpaidEventResponse], error)
 }
 
 // NewEventServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -938,6 +961,12 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("GetRegistrationByCheckinCode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceRemindUnpaidEventHandler := connect.NewUnaryHandler(
+		EventServiceRemindUnpaidEventProcedure,
+		svc.RemindUnpaidEvent,
+		connect.WithSchema(eventServiceMethods.ByName("RemindUnpaidEvent")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/buygo.v1.EventService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EventServiceCreateEventProcedure:
@@ -1000,6 +1029,8 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceSetAttendanceHandler.ServeHTTP(w, r)
 		case EventServiceGetRegistrationByCheckinCodeProcedure:
 			eventServiceGetRegistrationByCheckinCodeHandler.ServeHTTP(w, r)
+		case EventServiceRemindUnpaidEventProcedure:
+			eventServiceRemindUnpaidEventHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1127,4 +1158,8 @@ func (UnimplementedEventServiceHandler) SetAttendance(context.Context, *connect.
 
 func (UnimplementedEventServiceHandler) GetRegistrationByCheckinCode(context.Context, *connect.Request[v1.GetRegistrationByCheckinCodeRequest]) (*connect.Response[v1.GetRegistrationByCheckinCodeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.GetRegistrationByCheckinCode is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) RemindUnpaidEvent(context.Context, *connect.Request[v1.RemindUnpaidEventRequest]) (*connect.Response[v1.RemindUnpaidEventResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.EventService.RemindUnpaidEvent is not implemented"))
 }

@@ -13,6 +13,7 @@ import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/group
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import { groupBuyIdOf } from '../progress/group-buy-id';
@@ -30,6 +31,8 @@ import {
   PAYMENT_FILTERS,
   PAYMENT_SEARCH_DELAY_MS,
   paymentCard,
+  remindButton,
+  remindedText,
   type PaymentCard,
   type PendingRecord,
 } from './payments-view';
@@ -55,6 +58,12 @@ export class PaymentsPageComponent implements OnInit {
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
   protected readonly filters = PAYMENT_FILTERS;
+
+  protected readonly reminding = signal(false);
+  protected readonly remind = computed(() =>
+    remindButton(this.manager.groupBuy()?.id === this.id ? this.manager.groupBuy() : null),
+  );
+  private readonly toast = inject(UiToastService);
 
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
@@ -196,6 +205,20 @@ export class PaymentsPageComponent implements OnInit {
         next.delete(record.id);
         return next;
       });
+    }
+  }
+
+  /** 通知還沒付清的人: the server picks who, once in 24 hours. */
+  protected async remindUnpaid(): Promise<void> {
+    if (this.reminding()) return;
+    this.reminding.set(true);
+    try {
+      this.toast.show(remindedText(await this.manager.remindUnpaid(this.id)));
+      await this.manager.openGroupBuy(this.id).catch(() => undefined);
+    } catch (err) {
+      this.toast.show(orderErrorMessage(err));
+    } finally {
+      this.reminding.set(false);
     }
   }
 

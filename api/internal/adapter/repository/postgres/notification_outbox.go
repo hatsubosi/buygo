@@ -2,10 +2,14 @@ package postgres
 
 import (
 	"cmp"
+	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"slices"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
@@ -69,4 +73,93 @@ func writeOrderNotices(tx *gorm.DB, notices groupbuy.OrderNotices, gb *groupbuy.
 		return err
 	}
 	return writeNotifications(tx, rows)
+}
+
+// stampAndRecord ends a reminder: with anybody to tell, it stamps the row of
+// table and records the letters.
+func stampAndRecord(tx *gorm.DB, table, id string, now time.Time, rows []notify.Pending) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	if err := tx.Exec(`UPDATE `+table+` SET unpaid_reminded_at = ? WHERE id = ?`, now, id).Error; err != nil {
+		return err
+	}
+	return writeNotifications(tx, rows)
+}
+
+// RemindUnpaid runs 通知還沒付清的人; see groupbuy.Repository.
+func (r *GroupBuyRepository) RemindUnpaid(ctx context.Context, id string, now time.Time,
+	due func(gb *groupbuy.GroupBuy, orders []*groupbuy.Order) ([]notify.Pending, error),
+) (int, error) {
+	var n int
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Two presses queue here; the second reads the first one's stamp.
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM group_buys WHERE id = ? FOR NO KEY UPDATE`, id).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		gb, err := getGroupBuy(tx, id)
+		if err != nil {
+			return err
+		}
+		var models []*model.Order
+		if err := withOrderDetails(tx).Where("group_buy_id = ?", id).Order("id").Find(&models).Error; err != nil {
+			return err
+		}
+		orders, err := withPayments(tx, models)
+		if err != nil {
+			return err
+		}
+		rows, err := due(gb, orders)
+		if err != nil {
+			return err
+		}
+		n = len(rows)
+		return stampAndRecord(tx, "group_buys", id, now, rows)
+	})
+	if err != nil {
+		return 0, txError(err)
+	}
+	return n, nil
+}
+
+// RemindUnpaid runs 通知還沒付清的人 for an event; see event.Repository.
+func (r *EventRepository) RemindUnpaid(ctx context.Context, id string, now time.Time,
+	due func(ev *event.Event, regs []*event.Registration) ([]notify.Pending, error),
+) (int, error) {
+	var n int
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM events WHERE id = ? FOR NO KEY UPDATE`, id).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		ev, err := getEvent(tx, id)
+		if err != nil {
+			return err
+		}
+		var models []*model.Registration
+		if err := withRegistrationDetails(tx).Where("event_id = ?", id).Order("id").Find(&models).Error; err != nil {
+			return err
+		}
+		regs, err := registrationsOf(tx, models, map[string]*event.Event{ev.ID: ev})
+		if err != nil {
+			return err
+		}
+		rows, err := due(ev, regs)
+		if err != nil {
+			return err
+		}
+		n = len(rows)
+		return stampAndRecord(tx, "events", id, now, rows)
+	})
+	if err != nil {
+		return 0, txError(err)
+	}
+	return n, nil
 }

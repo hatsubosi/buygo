@@ -22,6 +22,7 @@ type Event struct {
 	Location                   string
 	RegistrationDeadline       *time.Time
 	ArchivedAt                 *time.Time
+	UnpaidRemindedAt           *time.Time `gorm:"->"` // written only by RemindUnpaid
 	AllowModification          bool
 	NoticeText                 *string
 	PaymentCashEnabled         bool
@@ -144,6 +145,7 @@ func (m *Event) ToDomain() *event.Event {
 		TransferEnabled: m.PaymentTransferEnabled, TransferInstructions: deref(m.TransferInstructions),
 		OrganizerContacts: organizerContactsToDomain(m.OrganizerContacts, m.OrganizerContactVisibility),
 		Visibility:        visibility.Visibility(m.Visibility),
+		UnpaidRemindedAt:  m.UnpaidRemindedAt,
 		ArchivedAt:        m.ArchivedAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if m.Creator != nil {

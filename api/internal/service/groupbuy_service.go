@@ -42,6 +42,8 @@ func NewGroupBuyService(repo groupbuy.Repository, now func() time.Time, opts ...
 // GroupBuyView is a group buy as one caller may see it: settings already
 // redacted for the caller (A-1b), with the fields computed for the caller.
 type GroupBuyView struct {
+	// MailEnabled, only when CanManage: the site sends mail (NT-19).
+	MailEnabled     bool
 	GroupBuy        *groupbuy.GroupBuy
 	EffectiveStatus groupbuy.GroupBuyStatus
 	CanManage       bool
@@ -108,6 +110,10 @@ func (s *GroupBuyService) viewAs(gb *groupbuy.GroupBuy, c caller, access groupbu
 		ViewerIsVIP:     viewerIsVIP,
 	}
 	gb.Redact(access, viewerIsVIP)
+	v.MailEnabled = s.mailOn && v.CanManage
+	if !v.CanManage {
+		gb.UnpaidRemindedAt = nil
+	}
 	v.GroupBuy = gb
 	return v
 }

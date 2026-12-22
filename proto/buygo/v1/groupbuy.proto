@@ -383,6 +383,12 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc RepriceOrders(RepriceOrdersRequest) returns (RepriceOrdersResponse);
 
+  // RemindUnpaidGroupBuy mails every member who still has something to pay
+  // and report, once in 24 hours. FailedPrecondition for a draft or archived
+  // group buy, within 24 hours of the last time, or when the site sends no mail.
+  // Access: Authenticated (creator or manager)
+  rpc RemindUnpaidGroupBuy(RemindUnpaidGroupBuyRequest) returns (RemindUnpaidGroupBuyResponse);
+
   // GetProfitSummary returns revenue, costs and profit.
   // Access: Authenticated (creator or manager)
   rpc GetProfitSummary(GetProfitSummaryRequest) returns (GetProfitSummaryResponse);
@@ -504,6 +510,10 @@ message GroupBuy {
   // True when the caller is on the VIP list and a VIP rate is set, so their prices are the
   // VIP ones. Set by GetGroupBuy only. Managers receive the VIP fields without being VIPs.
   bool viewer_is_vip = 16;
+  // Only for the creator and managers: whether the site sends mail, and when
+  // the unpaid reminder last told somebody.
+  bool mail_enabled = 17;
+  google.protobuf.Timestamp unpaid_reminded_at = 18;
 }
 
 message ProductSpec {
@@ -1549,3 +1559,12 @@ message DeleteSpecTemplateRequest {
 }
 
 message DeleteSpecTemplateResponse {}
+
+message RemindUnpaidGroupBuyRequest {
+  string group_buy_id = 1;
+}
+
+message RemindUnpaidGroupBuyResponse {
+  // How many people a letter was recorded for.
+  int32 recipient_count = 1;
+}

@@ -137,8 +137,11 @@ type GroupBuy struct {
 	Visibility visibility.Visibility
 	// When it was archived; nil unless it is (GB-22).
 	ArchivedAt *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// UnpaidRemindedAt is when 通知還沒付清的人 last told somebody (NT-19);
+	// only the people who run it are shown it.
+	UnpaidRemindedAt *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // EffectiveStatus applies the deadline to the stored status (A-1, GB-03): an
@@ -440,6 +443,11 @@ type LifecycleTx interface {
 
 // Repository Port
 type Repository interface {
+	// RemindUnpaid locks the group buy row, lets due pick who to tell from
+	// every order of it, and when that is anybody stamps unpaid_reminded_at
+	// with now and records the rows, all in one transaction. It returns how
+	// many rows due gave. ErrNotFound if there is no such group buy.
+	RemindUnpaid(ctx context.Context, id string, now time.Time, due func(gb *GroupBuy, orders []*Order) ([]notify.Pending, error)) (int, error)
 	// Create stores a new group buy with its pickup options and managers.
 	Create(ctx context.Context, gb *GroupBuy) error
 	// GetByID loads a group buy with its creator, managers, pickup options

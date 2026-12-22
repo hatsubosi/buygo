@@ -183,6 +183,11 @@ export class ManagerService {
     return this.client.addOrderPayment(req);
   }
 
+  /** Records a letter for everyone with something left to pay; returns how many. */
+  async remindUnpaid(groupBuyId: string): Promise<number> {
+    return (await this.client.remindUnpaidGroupBuy({ groupBuyId })).recipientCount;
+  }
+
   /** `expectedAmount` is the amount the manager saw (PY-07). */
   confirmPayment(paymentId: string, expectedAmount: bigint) {
     return this.client.confirmPayment({ paymentId, expectedAmount });

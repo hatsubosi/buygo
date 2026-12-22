@@ -123,6 +123,10 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 			out.Invites = append(out.Invites, toProtoManagerInvite(inv))
 		}
 		out.OrderCount = safeIntToInt32(v.OrderCount)
+		out.MailEnabled = v.MailEnabled
+		if gb.UnpaidRemindedAt != nil {
+			out.UnpaidRemindedAt = timestamppb.New(*gb.UnpaidRemindedAt)
+		}
 	}
 	return out
 }

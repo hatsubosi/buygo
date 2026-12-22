@@ -21,6 +21,7 @@ import {
   totalsView,
   type PaymentCard,
   type PendingRecord,
+  type RemindButton,
 } from '../group-buy/payments/payments-view';
 
 export interface PaymentChip {
@@ -133,6 +134,11 @@ export class PaymentsBoardComponent {
   readonly total = input(0);
   readonly loadingMore = input(false);
   readonly link = input.required<(card: PaymentCard) => PaymentCardLink>();
+
+  /** 通知還沒付清的人; null where there is no such button. */
+  readonly remind = input<RemindButton | null>(null);
+  readonly reminding = input(false);
+  readonly reminded = output<void>();
 
   readonly pick = output<string>();
   /** The search box's text after each keystroke; the page waits before it reads. */

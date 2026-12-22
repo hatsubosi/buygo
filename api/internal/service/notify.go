@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"slices"
 	"strings"
 	"time"
@@ -259,5 +260,88 @@ func (s *EventService) registrationRose(tx event.RegistrationTx, actorID string,
 			return nil
 		}
 		return notices(notify.KindAmountDue, actorID, after.ID, after.ID, s.now(), after.UserID)
+	})
+}
+
+// remindEvery is how often 通知還沒付清的人 may be pressed (NT-19).
+const remindEvery = 24 * time.Hour
+
+// checkRemind is what both reminders require of a group buy or an event the
+// caller runs.
+func checkRemind(mailOn bool, status lifecycle.Status, reminded *time.Time, now time.Time) error {
+	switch {
+	case !mailOn:
+		return failed("這個網站沒有開啟寄信")
+	case status == lifecycle.Draft:
+		return failed("還是草稿，沒有人可以通知")
+	case status == lifecycle.Archived:
+		return failed("已封存，不能再通知")
+	case reminded != nil && now.Sub(*reminded) < remindEvery:
+		return failed("24 小時內已經通知過")
+	}
+	return nil
+}
+
+// reminder is one row for the holder of an unpaid order or registration,
+// due at once.
+func reminder(actorID, id, userID string, now time.Time) []notify.Pending {
+	rows := notices(notify.KindAmountDueReminder, actorID, id, id, now, userID)
+	for i := range rows {
+		rows[i].NotBefore = now
+	}
+	return rows
+}
+
+// RemindUnpaidGroupBuy tells every member of the group buy who still has
+// something to pay and report, for the people who run it (NT-19). It
+// returns how many were recorded.
+func (s *GroupBuyService) RemindUnpaidGroupBuy(ctx context.Context, id string) (int, error) {
+	c, err := managerCaller(ctx)
+	if err != nil {
+		return 0, err
+	}
+	now := s.now()
+	return s.repo.RemindUnpaid(ctx, id, now, func(gb *groupbuy.GroupBuy, orders []*groupbuy.Order) ([]notify.Pending, error) {
+		if err := manageCheck(c, gb); err != nil {
+			return nil, err
+		}
+		if err := checkRemind(s.mailOn, gb.Status, gb.UnpaidRemindedAt, now); err != nil {
+			return nil, err
+		}
+		var out []notify.Pending
+		for _, o := range orders {
+			totals, err := gb.OrderTotals(o)
+			if err != nil {
+				return nil, err
+			}
+			if gb.Pricing().Amounts(totals).Summary.Unreported() > 0 {
+				out = append(out, reminder(c.id, o.ID, o.UserID, now)...)
+			}
+		}
+		return out, nil
+	})
+}
+
+// RemindUnpaidEvent is RemindUnpaidGroupBuy for an event's registrations.
+func (s *EventService) RemindUnpaidEvent(ctx context.Context, id string) (int, error) {
+	c, err := managerCaller(ctx)
+	if err != nil {
+		return 0, err
+	}
+	now := s.now()
+	return s.repo.RemindUnpaid(ctx, id, now, func(ev *event.Event, regs []*event.Registration) ([]notify.Pending, error) {
+		if err := manageCheck(c, ev); err != nil {
+			return nil, err
+		}
+		if err := checkRemind(s.mailOn, ev.Status, ev.UnpaidRemindedAt, now); err != nil {
+			return nil, err
+		}
+		var out []notify.Pending
+		for _, r := range regs {
+			if r.Summary().Unreported() > 0 {
+				out = append(out, reminder(c.id, r.ID, r.UserID, now)...)
+			}
+		}
+		return out, nil
 	})
 }

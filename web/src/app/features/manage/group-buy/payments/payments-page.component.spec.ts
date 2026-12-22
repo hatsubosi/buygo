@@ -22,6 +22,7 @@ import {
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { Busy } from '../../../../core/layout/busy';
 import { ManagerService } from '../../../../core/manager/manager.service';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { PAGE_SIZE, PaymentsPageComponent } from './payments-page.component';
 import { PAYMENT_SEARCH_DELAY_MS } from './payments-view';
 
@@ -66,12 +67,15 @@ function res(orders = [order('o1', 'Mia'), order('o2', 'Kai')], total = orders.l
 interface Setup {
   first?: ReturnType<typeof res>;
   status?: LifecycleStatus;
+  groupBuy?: Record<string, unknown>;
 }
 
-async function setup({ first = res(), status }: Setup = {}) {
+async function setup({ first = res(), status, groupBuy = {} }: Setup = {}) {
   const manager = {
     reopenFrame: vi.fn(),
-    groupBuy: signal(create(GroupBuySchema, { id: 'g1', effectiveStatus: status })),
+    groupBuy: signal(create(GroupBuySchema, { id: 'g1', effectiveStatus: status, ...groupBuy })),
+    openGroupBuy: vi.fn().mockResolvedValue(undefined),
+    remindUnpaid: vi.fn().mockResolvedValue(3),
     listGroupBuyOrders: vi.fn().mockResolvedValue(first),
     getOrder: vi.fn().mockResolvedValue({ order: paid }),
     confirmPayment: vi.fn().mockResolvedValue({ order: paid }),
@@ -463,5 +467,63 @@ describe('PaymentsPageComponent', () => {
     named(mia, '確認 Mia 的 NT$860').click();
     await settle();
     expect(manager.confirmPayment).toHaveBeenCalledWith('o1-p', 860n);
+  });
+});
+
+describe('PaymentsPageComponent: 通知還沒付清的人', () => {
+  const button = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="remind-unpaid"]');
+  const open = { mailEnabled: true };
+  const hoursAgo = (h: number) => timestampFromDate(new Date(Date.now() - h * 3_600_000));
+
+  it('records the reminder and says how many people it reaches', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.OPEN, groupBuy: open });
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    expect(text(button(el))).toBe('通知還沒付清的人');
+    expect(button(el)?.disabled).toBe(false);
+    button(el)!.click();
+    await settle();
+    expect(manager.remindUnpaid).toHaveBeenCalledWith('g1');
+    expect(toast).toHaveBeenCalledWith('會通知 3 人');
+    expect(manager.openGroupBuy).toHaveBeenCalledWith('g1');
+  });
+
+  it('says so when there is nobody to tell', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.OPEN, groupBuy: open });
+    manager.remindUnpaid.mockResolvedValue(0);
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    button(el)!.click();
+    await settle();
+    expect(toast).toHaveBeenCalledWith('沒有可以通知的人');
+  });
+
+  it('shows why the server refused', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.OPEN, groupBuy: open });
+    manager.remindUnpaid.mockRejectedValue(
+      new ConnectError('24 小時內已經通知過', Code.FailedPrecondition),
+    );
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    button(el)!.click();
+    await settle();
+    expect(toast.mock.calls[0][0]).toContain('24 小時內已經通知過');
+    expect(button(el)?.disabled).toBe(false);
+  });
+
+  it('is off for 24 hours after it was used, and says why', async () => {
+    const used = await setup({ groupBuy: { ...open, unpaidRemindedAt: hoursAgo(23) } });
+    expect(button(used.el)?.disabled).toBe(true);
+    expect(text(used.el)).toContain('24 小時內已通知過');
+    TestBed.resetTestingModule();
+    const old = await setup({ groupBuy: { ...open, unpaidRemindedAt: hoursAgo(25) } });
+    expect(button(old.el)?.disabled).toBe(false);
+  });
+
+  it.each([
+    ['the site sends no mail', { status: LifecycleStatus.OPEN, groupBuy: {} }],
+    ['the group buy is a draft', { status: LifecycleStatus.DRAFT, groupBuy: open }],
+    ['the group buy is archived', { status: LifecycleStatus.ARCHIVED, groupBuy: open }],
+  ])('is absent when %s', async (_, options) => {
+    const { el } = await setup(options);
+    expect(button(el)).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -207,4 +208,15 @@ func (h *EventHandler) AddEventManagersFromFavorites(ctx context.Context, req *c
 		out.Managers = append(out.Managers, toProtoUserRef(m))
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *EventHandler) RemindUnpaidEvent(ctx context.Context, req *connect.Request[v1.RemindUnpaidEventRequest]) (*connect.Response[v1.RemindUnpaidEventResponse], error) {
+	if err := checkID(req.Msg.EventId); err != nil {
+		return nil, err
+	}
+	n, err := h.svc.RemindUnpaidEvent(ctx, strings.ToLower(req.Msg.EventId))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RemindUnpaidEventResponse{RecipientCount: safeIntToInt32(n)}), nil
 }

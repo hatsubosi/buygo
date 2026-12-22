@@ -5,6 +5,7 @@ package event
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
@@ -48,8 +49,11 @@ type Event struct {
 	Discounts []*Discount // by min_distinct_items
 	// When it was archived; nil unless it is (EV-04).
 	ArchivedAt *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// UnpaidRemindedAt is when 通知還沒付清的人 last told somebody (NT-19);
+	// only the people who run it are shown it.
+	UnpaidRemindedAt *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // Item is one thing of an event people take seats of.
@@ -189,6 +193,8 @@ type LifecycleTx interface {
 
 // Repository Port
 type Repository interface {
+	// RemindUnpaid is groupbuy.Repository's for an event's registrations.
+	RemindUnpaid(ctx context.Context, id string, now time.Time, due func(ev *Event, regs []*Registration) ([]notify.Pending, error)) (int, error)
 	// Create stores a new event with its items and discounts.
 	Create(ctx context.Context, e *Event) error
 	// GetByID loads an event with its creator, managers, items (with

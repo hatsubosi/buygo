@@ -1,5 +1,6 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt';
 import {
+  LifecycleStatus,
   PaymentRecordStatus,
   PaymentStatus,
   type PaymentTotals,
@@ -192,4 +193,35 @@ export function totalsView(t: PaymentTotals): TotalsView {
     lines,
     phone: `已確認 ${formatTwd(t.confirmedAmount)} · 應付合計 ${formatTwd(t.payableTotal)}`,
   };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The 通知還沒付清的人 button; `used` while the server would refuse another one (24 hours). */
+export interface RemindButton {
+  used: boolean;
+}
+
+/** Null where there is no button: no mail on this site, a draft or an archived one. */
+export function remindButton(
+  source:
+    | { mailEnabled: boolean; effectiveStatus: LifecycleStatus; unpaidRemindedAt?: Timestamp }
+    | null
+    | undefined,
+  now = Date.now(),
+): RemindButton | null {
+  if (
+    !source?.mailEnabled ||
+    source.effectiveStatus === LifecycleStatus.DRAFT ||
+    source.effectiveStatus === LifecycleStatus.ARCHIVED
+  ) {
+    return null;
+  }
+  const at = source.unpaidRemindedAt;
+  return { used: !!at && now - timestampDate(at).getTime() < DAY_MS };
+}
+
+/** The toast after the button: letters go out a little later, to those who take mail. */
+export function remindedText(count: number): string {
+  return count > 0 ? `會通知 ${count} 人` : '沒有可以通知的人';
 }

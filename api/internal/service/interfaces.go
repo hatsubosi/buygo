@@ -12,6 +12,7 @@ import (
 // GroupBuyServiceInterface defines the contract for group buy operations.
 type GroupBuyServiceInterface interface {
 	CreateGroupBuy(ctx context.Context, in GroupBuySettingsInput) (*GroupBuyView, error)
+	RemindUnpaidGroupBuy(ctx context.Context, id string) (int, error)
 	GetGroupBuy(ctx context.Context, id string) (*GroupBuyView, error)
 	ListGroupBuys(ctx context.Context, limit, offset int) ([]*GroupBuyView, int, error)
 	ListManagerGroupBuys(ctx context.Context, includeArchived bool, limit, offset int) ([]*ManagedGroupBuyView, int, error)
@@ -88,6 +89,7 @@ type GroupBuyServiceInterface interface {
 // EventServiceInterface defines the contract for event operations.
 type EventServiceInterface interface {
 	CreateEvent(ctx context.Context, in EventInput) (*EventView, error)
+	RemindUnpaidEvent(ctx context.Context, id string) (int, error)
 	GetEvent(ctx context.Context, id string) (*EventView, error)
 	ListEvents(ctx context.Context, limit, offset int) ([]*EventView, int, error)
 	ListManagerEvents(ctx context.Context, includeArchived bool, limit, offset int) ([]*ManagedEventView, int, error)

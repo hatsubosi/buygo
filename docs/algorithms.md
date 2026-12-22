@@ -1192,6 +1192,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `confirm_email` | 要確認信 | 待確認的那一列還在、沒過期 |
 | `payment_confirmed`、`payment_rejected` | 管理者確認或退回**成員自己回報的**付款（`recorded_by` 是訂單或報名的本人）；代記的不寫 | 紀錄還在、仍是收件人的、狀態還是通知說的那個。封存後照寄 |
 | `amount_due` | 確定分攤、重新計價、加減項加／改／刪、管理者 `AdjustOrder`／`SetOrderPickup`／`AdjustRegistration`：比較寫入前後的應付，變高才寫 | 訂單或報名仍是收件人的；訂單：首頁的待辦有「補款」（`GroupBuy.Todos`）、不是草稿；報名：`Event.PayDue` > 0（封存的是 0） |
+| `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、沒封存（收款時機不管） |
 
 **寄信排程**（每分鐘一次，一輪最多 50 秒，拿一封寄一封）：
 

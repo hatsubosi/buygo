@@ -206,6 +206,9 @@ const (
 	// GroupBuyServiceRepriceOrdersProcedure is the fully-qualified name of the GroupBuyService's
 	// RepriceOrders RPC.
 	GroupBuyServiceRepriceOrdersProcedure = "/buygo.v1.GroupBuyService/RepriceOrders"
+	// GroupBuyServiceRemindUnpaidGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
+	// RemindUnpaidGroupBuy RPC.
+	GroupBuyServiceRemindUnpaidGroupBuyProcedure = "/buygo.v1.GroupBuyService/RemindUnpaidGroupBuy"
 	// GroupBuyServiceGetProfitSummaryProcedure is the fully-qualified name of the GroupBuyService's
 	// GetProfitSummary RPC.
 	GroupBuyServiceGetProfitSummaryProcedure = "/buygo.v1.GroupBuyService/GetProfitSummary"
@@ -458,6 +461,11 @@ type GroupBuyServiceClient interface {
 	// Per-item pricing only. With dry_run it only returns the changes.
 	// Access: Authenticated (creator or manager)
 	RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error)
+	// RemindUnpaidGroupBuy mails every member who still has something to pay
+	// and report, once in 24 hours. FailedPrecondition for a draft or archived
+	// group buy, within 24 hours of the last time, or when the site sends no mail.
+	// Access: Authenticated (creator or manager)
+	RemindUnpaidGroupBuy(context.Context, *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error)
 	// GetProfitSummary returns revenue, costs and profit.
 	// Access: Authenticated (creator or manager)
 	GetProfitSummary(context.Context, *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error)
@@ -846,6 +854,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("RepriceOrders")),
 			connect.WithClientOptions(opts...),
 		),
+		remindUnpaidGroupBuy: connect.NewClient[v1.RemindUnpaidGroupBuyRequest, v1.RemindUnpaidGroupBuyResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRemindUnpaidGroupBuyProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RemindUnpaidGroupBuy")),
+			connect.WithClientOptions(opts...),
+		),
 		getProfitSummary: connect.NewClient[v1.GetProfitSummaryRequest, v1.GetProfitSummaryResponse](
 			httpClient,
 			baseURL+GroupBuyServiceGetProfitSummaryProcedure,
@@ -963,6 +977,7 @@ type groupBuyServiceClient struct {
 	confirmCostShare             *connect.Client[v1.ConfirmCostShareRequest, v1.ConfirmCostShareResponse]
 	unconfirmCostShare           *connect.Client[v1.UnconfirmCostShareRequest, v1.UnconfirmCostShareResponse]
 	repriceOrders                *connect.Client[v1.RepriceOrdersRequest, v1.RepriceOrdersResponse]
+	remindUnpaidGroupBuy         *connect.Client[v1.RemindUnpaidGroupBuyRequest, v1.RemindUnpaidGroupBuyResponse]
 	getProfitSummary             *connect.Client[v1.GetProfitSummaryRequest, v1.GetProfitSummaryResponse]
 	listRateRoundingTemplates    *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
 	createRateRoundingTemplate   *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
@@ -1264,6 +1279,11 @@ func (c *groupBuyServiceClient) RepriceOrders(ctx context.Context, req *connect.
 	return c.repriceOrders.CallUnary(ctx, req)
 }
 
+// RemindUnpaidGroupBuy calls buygo.v1.GroupBuyService.RemindUnpaidGroupBuy.
+func (c *groupBuyServiceClient) RemindUnpaidGroupBuy(ctx context.Context, req *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error) {
+	return c.remindUnpaidGroupBuy.CallUnary(ctx, req)
+}
+
 // GetProfitSummary calls buygo.v1.GroupBuyService.GetProfitSummary.
 func (c *groupBuyServiceClient) GetProfitSummary(ctx context.Context, req *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error) {
 	return c.getProfitSummary.CallUnary(ctx, req)
@@ -1532,6 +1552,11 @@ type GroupBuyServiceHandler interface {
 	// Per-item pricing only. With dry_run it only returns the changes.
 	// Access: Authenticated (creator or manager)
 	RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error)
+	// RemindUnpaidGroupBuy mails every member who still has something to pay
+	// and report, once in 24 hours. FailedPrecondition for a draft or archived
+	// group buy, within 24 hours of the last time, or when the site sends no mail.
+	// Access: Authenticated (creator or manager)
+	RemindUnpaidGroupBuy(context.Context, *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error)
 	// GetProfitSummary returns revenue, costs and profit.
 	// Access: Authenticated (creator or manager)
 	GetProfitSummary(context.Context, *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error)
@@ -1916,6 +1941,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("RepriceOrders")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceRemindUnpaidGroupBuyHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRemindUnpaidGroupBuyProcedure,
+		svc.RemindUnpaidGroupBuy,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RemindUnpaidGroupBuy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceGetProfitSummaryHandler := connect.NewUnaryHandler(
 		GroupBuyServiceGetProfitSummaryProcedure,
 		svc.GetProfitSummary,
@@ -2088,6 +2119,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUnconfirmCostShareHandler.ServeHTTP(w, r)
 		case GroupBuyServiceRepriceOrdersProcedure:
 			groupBuyServiceRepriceOrdersHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRemindUnpaidGroupBuyProcedure:
+			groupBuyServiceRemindUnpaidGroupBuyHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetProfitSummaryProcedure:
 			groupBuyServiceGetProfitSummaryHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListRateRoundingTemplatesProcedure:
@@ -2345,6 +2378,10 @@ func (UnimplementedGroupBuyServiceHandler) UnconfirmCostShare(context.Context, *
 
 func (UnimplementedGroupBuyServiceHandler) RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RepriceOrders is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RemindUnpaidGroupBuy(context.Context, *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RemindUnpaidGroupBuy is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) GetProfitSummary(context.Context, *connect.Request[v1.GetProfitSummaryRequest]) (*connect.Response[v1.GetProfitSummaryResponse], error) {

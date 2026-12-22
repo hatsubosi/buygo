@@ -345,6 +345,11 @@ export class EventService {
     );
   }
 
+  /** Records a letter for everyone with something left to pay; returns how many. */
+  async remindUnpaid(eventId: string): Promise<number> {
+    return (await this.client.remindUnpaidEvent({ eventId })).recipientCount;
+  }
+
   /** `expectedAmount` is what the manager saw; the server refuses if it changed. */
   async confirmPayment(paymentId: string, expectedAmount: bigint): Promise<Registration> {
     return required(

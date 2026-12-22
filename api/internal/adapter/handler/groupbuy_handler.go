@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -434,4 +435,15 @@ func (h *GroupBuyHandler) DeleteSpecTemplate(ctx context.Context, req *connect.R
 		return nil, mapError(err)
 	}
 	return connect.NewResponse(&v1.DeleteSpecTemplateResponse{}), nil
+}
+
+func (h *GroupBuyHandler) RemindUnpaidGroupBuy(ctx context.Context, req *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	n, err := h.svc.RemindUnpaidGroupBuy(ctx, strings.ToLower(req.Msg.GroupBuyId))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RemindUnpaidGroupBuyResponse{RecipientCount: safeIntToInt32(n)}), nil
 }

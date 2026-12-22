@@ -16,6 +16,7 @@ import { EventService, type RegistrationFilter } from '../../../../core/event/ev
 import { WALK_IN_LABEL } from '../../../../core/event/registrant-name';
 import { Busy } from '../../../../core/layout/busy';
 import { registrationErrorMessage } from '../../../../core/event/registration-error';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
 import {
@@ -25,6 +26,8 @@ import {
 import {
   paymentCard,
   PAYMENT_SEARCH_DELAY_MS,
+  remindButton,
+  remindedText,
   type PaymentCard,
   type PendingRecord,
 } from '../../group-buy/payments/payments-view';
@@ -97,6 +100,9 @@ export const EVENT_PAYMENT_FILTERS: {
       [total]="total()"
       [loadingMore]="loadingMore()"
       [link]="link"
+      [remind]="remind()"
+      [reminding]="reminding()"
+      (reminded)="remindUnpaid()"
       (pick)="pick($any($event))"
       (queryChange)="search($event)"
       (retry)="load()"
@@ -118,6 +124,10 @@ export class EventPaymentsPageComponent implements OnInit {
   private readonly dialog = inject(UiDialog);
 
   protected readonly id = groupBuyIdOf(inject(ActivatedRoute));
+
+  protected readonly reminding = signal(false);
+  protected readonly remind = computed(() => remindButton(this.frame?.event()));
+  private readonly toast = inject(UiToastService);
 
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
@@ -250,6 +260,20 @@ export class EventPaymentsPageComponent implements OnInit {
         next.delete(record.id);
         return next;
       });
+    }
+  }
+
+  /** 通知還沒付清的人: the server picks who, once in 24 hours. */
+  protected async remindUnpaid(): Promise<void> {
+    if (this.reminding()) return;
+    this.reminding.set(true);
+    try {
+      this.toast.show(remindedText(await this.events.remindUnpaid(this.id)));
+      await (this.frame?.refresh() ?? Promise.resolve()).catch(() => undefined);
+    } catch (err) {
+      this.toast.show(registrationErrorMessage(err));
+    } finally {
+      this.reminding.set(false);
     }
   }
 

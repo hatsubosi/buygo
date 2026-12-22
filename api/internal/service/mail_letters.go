@@ -43,9 +43,10 @@ var composers map[notify.Kind]func(*MailService, context.Context, notify.Row) (*
 
 func init() {
 	composers = map[notify.Kind]func(*MailService, context.Context, notify.Row) (*entry, error){
-		notify.KindPaymentConfirmed: reviewed(payment.RecordConfirmed, "付款已確認", "你回報的 %s 付款已確認。"),
-		notify.KindPaymentRejected:  reviewed(payment.RecordRejected, "付款被退回", "你回報的 %s 付款被退回，詳情請到網站查看。"),
-		notify.KindAmountDue:        (*MailService).amountDue,
+		notify.KindPaymentConfirmed:  reviewed(payment.RecordConfirmed, "付款已確認", "你回報的 %s 付款已確認。"),
+		notify.KindPaymentRejected:   reviewed(payment.RecordRejected, "付款被退回", "你回報的 %s 付款被退回，詳情請到網站查看。"),
+		notify.KindAmountDue:         (*MailService).amountDue,
+		notify.KindAmountDueReminder: (*MailService).unpaidReminder,
 	}
 }
 
@@ -203,4 +204,25 @@ func appendNew(list []string, v string) []string {
 		return list
 	}
 	return append(list, v)
+}
+
+// unpaidReminder is told while there is something left to report and it is
+// not archived: the manager asked, whenever payment is due.
+func (s *MailService) unpaidReminder(ctx context.Context, r notify.Row) (*entry, error) {
+	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
+	if err != nil || o == nil {
+		return nil, err
+	}
+	if o.reg != nil {
+		due := o.ev.PayDue(o.reg)
+		if due <= 0 {
+			return nil, nil
+		}
+		return &entry{what: amountSubject, lines: []string{amountLine(due)}, title: o.ev.Title, link: s.link("e", o.ev.ID)}, nil
+	}
+	_, due, err := todos(o)
+	if err != nil || due <= 0 || o.gb.Status == groupbuy.GroupBuyStatusArchived {
+		return nil, err
+	}
+	return s.orderEntry(o, amountSubject, amountLine(due)), nil
 }

@@ -21,6 +21,7 @@ import { EventService } from '../../../../core/event/event.service';
 import { Busy } from '../../../../core/layout/busy';
 import { PAYMENT_SEARCH_DELAY_MS } from '../../group-buy/payments/payments-view';
 import { EventFrameState } from '../event-frame.state';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { EventPaymentsPageComponent } from './event-payments-page.component';
 
 const reg = (id: string, name: string, status = PaymentRecordStatus.PENDING): Registration =>
@@ -50,15 +51,16 @@ const res = (regs = [reg('r1', 'Mia'), reg('r2', 'Kai')], counts = {}) =>
     ...counts,
   });
 
-async function setup(status = LifecycleStatus.OPEN, counts = {}) {
+async function setup(status = LifecycleStatus.OPEN, counts = {}, event = {}) {
   const events = {
     listRegistrations: vi.fn().mockResolvedValue(res(undefined, counts)),
     confirmPayment: vi.fn().mockResolvedValue(reg('r1', 'Mia', PaymentRecordStatus.CONFIRMED)),
     rejectPayment: vi.fn(),
+    remindUnpaid: vi.fn().mockResolvedValue(2),
   };
   const frame = {
     reopen: vi.fn(),
-    event: signal(create(EventSchema, { id: 'e1', effectiveStatus: status })),
+    event: signal(create(EventSchema, { id: 'e1', effectiveStatus: status, ...event })),
     refresh: vi.fn().mockResolvedValue(undefined),
   };
   TestBed.configureTestingModule({
@@ -300,5 +302,29 @@ describe('EventPaymentsPageComponent', () => {
       .filter((a) => text(a).startsWith('查看報名'))
       .map((a) => decodeURIComponent(a.getAttribute('href') ?? ''));
     expect(links).toEqual(['/manage/e/e1/registrations?q=小安', '/manage/e/e1/registrations']);
+  });
+});
+
+describe('EventPaymentsPageComponent: 通知還沒付清的人', () => {
+  const button = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="remind-unpaid"]');
+
+  it('records the reminder, says how many and reads the event again', async () => {
+    const { el, events, frame, settle } = await setup(
+      LifecycleStatus.OPEN,
+      {},
+      { mailEnabled: true },
+    );
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    button(el)!.click();
+    await settle();
+    expect(events.remindUnpaid).toHaveBeenCalledWith('e1');
+    expect(toast).toHaveBeenCalledWith('會通知 2 人');
+    expect(frame.refresh).toHaveBeenCalled();
+  });
+
+  it('is absent when the site sends no mail', async () => {
+    const { el } = await setup();
+    expect(button(el)).toBeNull();
   });
 });

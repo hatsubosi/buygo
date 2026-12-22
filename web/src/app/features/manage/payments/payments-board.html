@@ -19,6 +19,21 @@
         [value]="current()"
         (valueChange)="pick.emit($event)"
       />
+      @if (remind(); as button) {
+        <button
+          uiButton="secondary"
+          type="button"
+          data-testid="remind-unpaid"
+          [submitting]="reminding()"
+          [disabled]="button.used"
+          (click)="reminded.emit()"
+        >
+          通知還沒付清的人
+        </button>
+        @if (button.used) {
+          <p class="hint">24 小時內已通知過</p>
+        }
+      }
     </div>
   }
 

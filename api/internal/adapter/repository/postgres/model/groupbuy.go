@@ -25,6 +25,7 @@ type GroupBuy struct {
 	Status                     string
 	Deadline                   *time.Time
 	ArchivedAt                 *time.Time
+	UnpaidRemindedAt           *time.Time `gorm:"->"` // written only by RemindUnpaid
 	SourceCurrency             string
 	ExchangeRate               decimal.Decimal
 	VIPExchangeRate            *decimal.Decimal `gorm:"column:vip_exchange_rate"`
@@ -249,6 +250,7 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		Status:                 groupBuyStatusFromText(gb.Status),
 		Deadline:               gb.Deadline,
 		ArchivedAt:             gb.ArchivedAt,
+		UnpaidRemindedAt:       gb.UnpaidRemindedAt,
 		SourceCurrency:         gb.SourceCurrency,
 		ExchangeRate:           gb.ExchangeRate,
 		VIPExchangeRate:        gb.VIPExchangeRate,
