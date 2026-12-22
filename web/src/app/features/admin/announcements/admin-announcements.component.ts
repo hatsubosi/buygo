@@ -48,7 +48,7 @@ function isNotFound(err: unknown): boolean {
 /**
  * /admin/announcements: every announcement in the
  * server's order, with 新增 and 編輯 (press a row) in one form (a side panel on desktop, a
- * bottom sheet on phones) and 刪除 inside the form, behind a confirm dialog. The status words
+ * bottom sheet below 900px, where there is no room for the panel) and 刪除 inside the form, behind a confirm dialog. The status words
  * are worked out here from the times and the clock.
  */
 @Component({
@@ -103,7 +103,7 @@ export class AdminAnnouncementsComponent implements OnInit {
     destroyRef.onDestroy(() => clearInterval(timer));
 
     if (typeof matchMedia === 'function') {
-      const query = matchMedia('(max-width: 767px)');
+      const query = matchMedia('(max-width: 899px)');
       this.phone.set(query.matches);
       const onChange = (e: MediaQueryListEvent) => this.phone.set(e.matches);
       query.addEventListener('change', onChange);

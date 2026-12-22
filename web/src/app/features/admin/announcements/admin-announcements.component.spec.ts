@@ -44,7 +44,7 @@ interface Setup {
 
 async function setup({ rows = SERVER_ORDER, listError, phone = false }: Setup = {}) {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: phone && query.includes('767'),
+    matches: phone && query.includes('899'),
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
