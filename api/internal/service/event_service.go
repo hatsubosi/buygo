@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -592,7 +593,7 @@ func (s *EventService) TransferEvent(ctx context.Context, id, newCreatorID strin
 			return invalid("對方已經是創建者")
 		}
 		return nil
-	})
+	}, runNotices(s.mailOn, notify.KindMadeCreator, userID, id, s.now(), newCreatorID)...)
 	if err != nil {
 		return nil, err
 	}
@@ -666,7 +667,7 @@ func (s *EventService) AddEventManagersFromFavorites(ctx context.Context, eventI
 			return err
 		}
 		return checkFavoriteBatch(userIDs)
-	})
+	}, runNotices(s.mailOn, notify.KindManagerAdded, userID, eventID, s.now(), uniqueIDs(userIDs)...)...)
 	if err != nil {
 		return nil, err
 	}

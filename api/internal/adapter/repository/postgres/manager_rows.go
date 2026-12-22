@@ -3,6 +3,8 @@ package postgres
 import (
 	"errors"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -162,35 +164,45 @@ func deleteManager(tx *gorm.DB, k ownerKind, ownerID, userID string, now time.Ti
 // insertFavoritesAsManagers is the write of A-1d's AddManagersFromFavorites,
 // with the owner row locked: every ID must be on listOwnerID's favourite
 // list (read FOR SHARE, so a concurrent removal waits), else ErrNotFound
-// and nobody is added; the creator is skipped; existing managers stay.
-func insertFavoritesAsManagers(tx *gorm.DB, k ownerKind, ownerID, creatorID, listOwnerID string, userIDs []string) error {
+// and nobody is added; the creator is skipped; existing managers stay. It
+// returns who was really added.
+func insertFavoritesAsManagers(tx *gorm.DB, k ownerKind, ownerID, creatorID, listOwnerID string, userIDs []string) ([]string, error) {
 	// Before the favourite rows: a deletion takes the user's row first too, so
 	// the two cannot wait on each other.
 	for _, id := range userIDs {
 		if err := lockLiveUser(tx, id); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	var listed []string
 	if err := tx.Raw(`SELECT user_id FROM favorite_managers WHERE owner_id = ? AND user_id IN ? FOR SHARE`, listOwnerID, userIDs).Scan(&listed).Error; err != nil {
-		return err
+		return nil, err
 	}
 	if len(listed) != len(userIDs) {
-		return domainerr.ErrNotFound
+		return nil, domainerr.ErrNotFound
 	}
+	var added []string
 	for _, id := range userIDs {
 		if id == creatorID {
 			continue
 		}
-		err := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, ownerID, id).Error
-		if isForeignKeyViolation(err) {
-			return domainerr.ErrNotFound
+		res := tx.Exec(`INSERT INTO `+k.managersTable+` (`+k.inviteColumn+`, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, ownerID, id)
+		if isForeignKeyViolation(res.Error) {
+			return nil, domainerr.ErrNotFound
 		}
-		if err != nil {
-			return err
+		if res.Error != nil {
+			return nil, res.Error
+		}
+		if res.RowsAffected == 1 {
+			added = append(added, id)
 		}
 	}
-	return nil
+	return added, nil
+}
+
+// noticesFor keeps the rows addressed to one of userIDs.
+func noticesFor(rows []notify.Pending, userIDs []string) []notify.Pending {
+	return slices.DeleteFunc(slices.Clone(rows), func(p notify.Pending) bool { return !slices.Contains(userIDs, p.UserID) })
 }
 
 // transferCreator makes newCreatorID the creator (ErrNotFound if no such

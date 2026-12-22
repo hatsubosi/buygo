@@ -197,7 +197,7 @@ RemoveManager(group_buy_id, user_id)：                    # 活動版相同
 ```
 
 系統管理員代創建者操作時，用的是系統管理員**自己的**名單，不是創建者的。
-名單只是方便勾選的清單，不代表任何權限；被加入的人下次開「我經營的」就會看到那個團購或活動，不想管可以自己退出。
+名單只是方便勾選的清單，不代表任何權限；被加入常用名單不通知。真的被加為管理員的人收到一封信（同一筆交易最後寫寄件匣，NT-22；本來就是管理員或創建者的不記），下次開「我經營的」也會看到那個團購或活動，不想管可以自己退出。
 
 常用 VIP（VP-10）照同一套：鎖住擁有者的 `users` 列再數再加，最多 50 人；讀、加、移除都要先是經營者（`PermissionDenied`）；加入團購時只能加自己名單上的（`AddGroupBuyVipsFromFavorites`），整批在團購列的鎖裡做。
 
@@ -1195,6 +1195,8 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、沒封存（收款時機不管） |
 | `arrived` | 批次推進到 `arrived_domestic`（`AdvanceStatus`），和移動商品同一筆交易 | 訂單仍是收件人的、還有 `arrived_domestic` 的商品、團購沒封存 |
 | `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
+| `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存 |
+| `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存 |
 
 **寄信排程**（每分鐘一次，一輪最多 50 秒，拿一封寄一封）：
 

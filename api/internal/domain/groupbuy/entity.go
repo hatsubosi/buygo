@@ -490,7 +490,7 @@ type Repository interface {
 	// check; when check returns nil it makes newCreatorID the creator (and
 	// sets updated_at to now), the old creator a manager, and removes newCreatorID from the managers.
 	// domainerr.ErrNotFound if the group buy or the new creator does not exist.
-	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *GroupBuy) error) (*GroupBuy, error)
+	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *GroupBuy) error, notices ...notify.Pending) (*GroupBuy, error)
 	// CountOrders counts the orders of the group buy.
 	CountOrders(ctx context.Context, groupBuyID string) (int, error)
 	// CountOrdersOf counts the orders of each of the group buys, by group
@@ -699,7 +699,7 @@ type Repository interface {
 	// added. The creator and existing managers are skipped. A foreign key
 	// violation (a user or the group buy deleted meanwhile) is
 	// domainerr.ErrNotFound. It returns the group buy as it is afterwards.
-	AddManagersFromFavorites(ctx context.Context, groupBuyID, ownerID string, userIDs []string, check func(current *GroupBuy) error) (*GroupBuy, error)
+	AddManagersFromFavorites(ctx context.Context, groupBuyID, ownerID string, userIDs []string, check func(current *GroupBuy) error, notices ...notify.Pending) (*GroupBuy, error)
 	// PurgeExpiredInvites deletes the invites (group buy and event) with
 	// expires_at <= now - 30 days and returns how many.
 	PurgeExpiredInvites(ctx context.Context, now time.Time) (int64, error)

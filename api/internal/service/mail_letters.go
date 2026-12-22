@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"slices"
 	"strings"
 
@@ -18,6 +20,8 @@ import (
 type MailSubjects interface {
 	OrderSubject(ctx context.Context, orderID string) (*groupbuy.GroupBuy, *groupbuy.Order, error)
 	RegistrationSubject(ctx context.Context, registrationID string) (*event.Event, *event.Registration, error)
+	// RunSubject reads the group buy or the event with this ID.
+	RunSubject(ctx context.Context, id string) (*groupbuy.GroupBuy, *event.Event, error)
 }
 
 // MailStore is what the sending loop reads and writes.
@@ -49,6 +53,8 @@ func init() {
 		notify.KindAmountDueReminder: (*MailService).unpaidReminder,
 		notify.KindArrived:           (*MailService).arrived,
 		notify.KindStoreLink:         (*MailService).storeLink,
+		notify.KindManagerAdded:      (*MailService).managerAdded,
+		notify.KindMadeCreator:       (*MailService).madeCreator,
 	}
 }
 
@@ -262,4 +268,50 @@ func (s *MailService) storeLink(ctx context.Context, r notify.Row) (*entry, erro
 		return nil, err
 	}
 	return s.orderEntry(o, "請填超商資料", "超商取貨連結已經有了。請到超商系統填寫取貨資料，填完到網站回報。"), nil
+}
+
+// run is a group buy or an event as the letters to the people running it see
+// it.
+type run struct {
+	title, noun, creatorID string
+	managerIDs             []string
+	archived               bool
+	// path leads to its management pages.
+	path []string
+}
+
+// runOf reads the group buy or event id; nil if there is none.
+func (s *MailService) runOf(ctx context.Context, id string) (*run, error) {
+	gb, ev, err := s.subjects.RunSubject(ctx, id)
+	switch {
+	case err != nil:
+		return nil, err
+	case gb != nil:
+		return &run{title: gb.Title, noun: "團購", creatorID: gb.CreatorID, managerIDs: gb.ManagerIDs,
+			archived: gb.Status == groupbuy.GroupBuyStatusArchived, path: []string{"manage", "g", gb.ID}}, nil
+	case ev != nil:
+		return &run{title: ev.Title, noun: "活動", creatorID: ev.CreatorID, managerIDs: ev.ManagerIDs,
+			archived: ev.Status == lifecycle.Archived, path: []string{"manage", "e", ev.ID}}, nil
+	}
+	return nil, nil
+}
+
+// managerAdded is told while the recipient still helps run it.
+func (s *MailService) managerAdded(ctx context.Context, r notify.Row) (*entry, error) {
+	run, err := s.runOf(ctx, r.SubjectID)
+	if err != nil || run == nil || run.archived || !user.CheckIsManager(run.creatorID, run.managerIDs, r.UserID) {
+		return nil, err
+	}
+	return &entry{what: "你被加為管理員", lines: []string{"你被加為這個" + run.noun + "的管理員。"},
+		title: run.title, link: s.link(run.path...)}, nil
+}
+
+// madeCreator is told while the recipient is still the creator.
+func (s *MailService) madeCreator(ctx context.Context, r notify.Row) (*entry, error) {
+	run, err := s.runOf(ctx, r.SubjectID)
+	if err != nil || run == nil || run.archived || run.creatorID != r.UserID {
+		return nil, err
+	}
+	return &entry{what: "你成為創建者", lines: []string{"你成為這個" + run.noun + "的創建者。"},
+		title: run.title, link: s.link(run.path...)}, nil
 }

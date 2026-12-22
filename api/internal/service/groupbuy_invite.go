@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/google/uuid"
@@ -104,7 +105,7 @@ func (s *GroupBuyService) AddManagersFromFavorites(ctx context.Context, groupBuy
 			return err
 		}
 		return checkFavoriteBatch(userIDs)
-	})
+	}, runNotices(s.mailOn, notify.KindManagerAdded, userID, groupBuyID, s.now(), uniqueIDs(userIDs)...)...)
 	if err != nil {
 		return nil, err
 	}

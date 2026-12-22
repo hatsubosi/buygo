@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"gorm.io/gorm"
@@ -63,7 +64,7 @@ func (r *GroupBuyRepository) RemoveManager(ctx context.Context, groupBuyID, user
 // AddManagersFromFavorites is A-1d. The favourite rows are read FOR SHARE so
 // a concurrent RemoveFavoriteManager waits instead of slipping in between the
 // check and the insert.
-func (r *GroupBuyRepository) AddManagersFromFavorites(ctx context.Context, groupBuyID, ownerID string, userIDs []string, check func(current *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, error) {
+func (r *GroupBuyRepository) AddManagersFromFavorites(ctx context.Context, groupBuyID, ownerID string, userIDs []string, check func(current *groupbuy.GroupBuy) error, notices ...notify.Pending) (*groupbuy.GroupBuy, error) {
 	var result *groupbuy.GroupBuy
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockGroupBuy(tx, groupBuyID)
@@ -73,11 +74,15 @@ func (r *GroupBuyRepository) AddManagersFromFavorites(ctx context.Context, group
 		if err := check(current); err != nil {
 			return err
 		}
-		if err := insertFavoritesAsManagers(tx, groupBuyKind, groupBuyID, current.CreatorID, ownerID, userIDs); err != nil {
+		added, err := insertFavoritesAsManagers(tx, groupBuyKind, groupBuyID, current.CreatorID, ownerID, userIDs)
+		if err != nil {
 			return err
 		}
-		result, err = getGroupBuy(tx, groupBuyID)
-		return err
+		if result, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
+		// The outbox is the last lock layer.
+		return writeNotifications(tx, noticesFor(notices, added))
 	})
 	if err != nil {
 		return nil, err

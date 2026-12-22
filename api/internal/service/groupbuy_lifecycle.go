@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
@@ -125,7 +126,7 @@ func (s *GroupBuyService) TransferGroupBuy(ctx context.Context, id, newCreatorID
 			return invalid("對方已經是創建者")
 		}
 		return nil
-	})
+	}, runNotices(s.mailOn, notify.KindMadeCreator, userID, id, s.now(), newCreatorID)...)
 	if err != nil {
 		return nil, err
 	}

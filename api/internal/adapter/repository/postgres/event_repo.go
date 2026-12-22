@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"gorm.io/gorm"
@@ -392,7 +393,7 @@ func (r *EventRepository) Delete(ctx context.Context, id string, check func(tx e
 	return err
 }
 
-func (r *EventRepository) Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *event.Event) error) (*event.Event, error) {
+func (r *EventRepository) Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *event.Event) error, notices ...notify.Pending) (*event.Event, error) {
 	var updated *event.Event
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockEvent(tx, id)
@@ -405,8 +406,10 @@ func (r *EventRepository) Transfer(ctx context.Context, id, newCreatorID string,
 		if err := transferCreator(tx, eventKind, id, current.CreatorID, newCreatorID, now); err != nil {
 			return err
 		}
-		updated, err = getEvent(tx, id)
-		return err
+		if updated, err = getEvent(tx, id); err != nil {
+			return err
+		}
+		return writeNotifications(tx, notices)
 	})
 	if err != nil {
 		return nil, err
@@ -477,7 +480,7 @@ func (r *EventRepository) RemoveManager(ctx context.Context, eventID, userID str
 	return txError(err)
 }
 
-func (r *EventRepository) AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *event.Event) error) (*event.Event, error) {
+func (r *EventRepository) AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *event.Event) error, notices ...notify.Pending) (*event.Event, error) {
 	var result *event.Event
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockEvent(tx, eventID)
@@ -487,11 +490,15 @@ func (r *EventRepository) AddManagersFromFavorites(ctx context.Context, eventID,
 		if err := check(current); err != nil {
 			return err
 		}
-		if err := insertFavoritesAsManagers(tx, eventKind, eventID, current.CreatorID, ownerID, userIDs); err != nil {
+		added, err := insertFavoritesAsManagers(tx, eventKind, eventID, current.CreatorID, ownerID, userIDs)
+		if err != nil {
 			return err
 		}
-		result, err = getEvent(tx, eventID)
-		return err
+		if result, err = getEvent(tx, eventID); err != nil {
+			return err
+		}
+		// The outbox is the last lock layer.
+		return writeNotifications(tx, noticesFor(notices, added))
 	})
 	if err != nil {
 		return nil, err

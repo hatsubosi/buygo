@@ -377,3 +377,13 @@ func both(a, b groupbuy.OrderNotices) groupbuy.OrderNotices {
 		return append(first, second...), err
 	}
 }
+
+// runNotices are the letters about a group buy or an event itself, where
+// the run is both the context and the subject; none when the site sends no
+// mail.
+func runNotices(mailOn bool, kind notify.Kind, actorID, id string, now time.Time, userIDs ...string) []notify.Pending {
+	if !mailOn {
+		return nil
+	}
+	return notices(kind, actorID, id, id, now, userIDs...)
+}

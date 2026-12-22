@@ -489,7 +489,7 @@ func (r *GroupBuyRepository) Delete(ctx context.Context, id string, check func(t
 }
 
 // Transfer locks the group buy row, lets check decide, and swaps the creator.
-func (r *GroupBuyRepository) Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, error) {
+func (r *GroupBuyRepository) Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *groupbuy.GroupBuy) error, notices ...notify.Pending) (*groupbuy.GroupBuy, error) {
 	var updated *groupbuy.GroupBuy
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockGroupBuy(tx, id)
@@ -502,8 +502,10 @@ func (r *GroupBuyRepository) Transfer(ctx context.Context, id, newCreatorID stri
 		if err := transferCreator(tx, groupBuyKind, id, current.CreatorID, newCreatorID, now); err != nil {
 			return err
 		}
-		updated, err = getGroupBuy(tx, id)
-		return err
+		if updated, err = getGroupBuy(tx, id); err != nil {
+			return err
+		}
+		return writeNotifications(tx, notices)
 	})
 	if err != nil {
 		return nil, err

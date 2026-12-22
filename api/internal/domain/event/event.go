@@ -224,7 +224,7 @@ type Repository interface {
 	// Transfer locks the event row, calls check, then makes newCreatorID
 	// the creator, the old creator a manager, and removes newCreatorID
 	// from the managers. ErrNotFound if the new creator does not exist.
-	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *Event) error) (*Event, error)
+	Transfer(ctx context.Context, id, newCreatorID string, now time.Time, check func(current *Event) error, notices ...notify.Pending) (*Event, error)
 	// HasRegistration reports whether userID has a registration for it.
 	HasRegistration(ctx context.Context, eventID, userID string) (bool, error)
 	// CountRegistrations counts its registrations.
@@ -244,7 +244,7 @@ type Repository interface {
 	// ErrNotFound when userID is not one.
 	RemoveManager(ctx context.Context, eventID, userID string, now time.Time, check func(current *Event) error) error
 	// AddManagersFromFavorites is A-1d for an event.
-	AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *Event) error) (*Event, error)
+	AddManagersFromFavorites(ctx context.Context, eventID, ownerID string, userIDs []string, check func(current *Event) error, notices ...notify.Pending) (*Event, error)
 	// ManagesAnything reports whether the user is the creator or a current
 	// manager of any group buy or event.
 	ManagesAnything(ctx context.Context, userID string) (bool, error)

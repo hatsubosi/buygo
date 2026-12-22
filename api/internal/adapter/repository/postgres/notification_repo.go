@@ -426,3 +426,17 @@ func (r *NotificationRepository) RegistrationSubject(ctx context.Context, regist
 	}
 	return ev, reg, err
 }
+
+// RunSubject is OrderSubject for a group buy or an event.
+func (r *NotificationRepository) RunSubject(ctx context.Context, id string) (*groupbuy.GroupBuy, *event.Event, error) {
+	db := r.db.WithContext(ctx)
+	gb, err := getGroupBuy(db, id)
+	if !errors.Is(err, domainerr.ErrNotFound) {
+		return gb, nil, err
+	}
+	ev, err := getEvent(db, id)
+	if errors.Is(err, domainerr.ErrNotFound) {
+		return nil, nil, nil
+	}
+	return nil, ev, err
+}
