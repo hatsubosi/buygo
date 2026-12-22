@@ -45,6 +45,7 @@ func TestRule_NT02_MigrationConfirmsOnlyProviderVerifiedAddresses(t *testing.T) 
 		{"google", "b@example.com", []identity{{"google", created}}, true},
 		{"line", "c@example.com", []identity{{"line", created}}, false},
 		{"line-then-google", "d@example.com", []identity{{"line", created}, {"google", later}}, false},
+		{"line-then-google-at-once", "g@example.com", []identity{{"line", created}, {"google", created.Add(30 * time.Second)}}, false},
 		{"line-unlinked", "e@example.com", []identity{{"google", later}}, false},
 		{"no-email", nil, []identity{{"discord", created}}, false},
 	}

@@ -32,6 +32,23 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
+// mailWiring builds the sending loop and has the writes of group buys and
+// events record notifications; with mail off it gives none of the three.
+func mailWiring(cfg *settings.Settings, notifications *postgres.NotificationRepository) (*service.MailService, []service.GroupBuyOption, []service.EventOption, error) {
+	if cfg.Mail == nil {
+		return nil, nil, nil, nil
+	}
+	sender, err := smtpmail.New(*cfg.Mail)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	mailSvc, err := service.NewMailService(notifications, sender, time.Now, cfg.SiteOrigin, cfg.MailDailyLimit)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return mailSvc, []service.GroupBuyOption{service.WithMail()}, []service.EventOption{service.WithEventMail()}, nil
+}
+
 func main() {
 	// 0. Setup structured logging
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
@@ -77,19 +94,12 @@ func main() {
 	addressSvc := service.NewAddressService(notifications, time.Now, cfg.Mail != nil)
 	gbOptions := []service.GroupBuyOption{service.WithImageStore(imageStore)}
 	eventOptions := []service.EventOption{service.WithEventImageStore(imageStore), service.WithDefaultTimeZone(defaultTimeZone)}
-	var mailSvc *service.MailService
-	if cfg.Mail != nil {
-		sender, err := smtpmail.New(*cfg.Mail)
-		if err == nil {
-			mailSvc, err = service.NewMailService(notifications, sender, time.Now, siteOrigin, cfg.MailDailyLimit)
-		}
-		if err != nil {
-			slog.Error("Failed to set up mail", "error", err)
-			os.Exit(1)
-		}
-		gbOptions = append(gbOptions, service.WithMail())
-		eventOptions = append(eventOptions, service.WithEventMail())
+	mailSvc, gbMail, eventMail, err := mailWiring(cfg, notifications)
+	if err != nil {
+		slog.Error("Failed to set up mail", "error", err)
+		os.Exit(1)
 	}
+	gbOptions, eventOptions = append(gbOptions, gbMail...), append(eventOptions, eventMail...)
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
