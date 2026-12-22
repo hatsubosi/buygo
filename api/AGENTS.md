@@ -11,6 +11,8 @@ GORM, protobuf via buf. Repo-wide rules and the starting point are in
 
 - Build: `go build -buildvcs=false ./...`
 - Tests: `go test ./...` · with coverage: `go test -race -coverprofile=coverage.out ./...`
+  Each package starts its own PostgreSQL container. When one fails within seconds on `pgtest: cannot start`
+  (reaper `unexpected container status "created"`, or a Docker timeout), it is Docker, not the test: add `-p 4`.
 - Coverage gate: `scripts/check-coverage.sh`. A package's coverage counts only its own
   tests: code exercised from another package's tests still reads 0%, so test a service
   in `internal/service/` even when handler tests already cover it.
