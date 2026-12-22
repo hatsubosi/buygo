@@ -13,7 +13,9 @@ import (
 // The manager side of an order: changing a member's items,
 // pickup, adjustments and payment records on their behalf. Each checks the
 // caller on the order's own group buy (AZ-01): NotFound when they cannot
-// see it, PermissionDenied when they see it but do not manage it.
+// see it, PermissionDenied when they see it but do not manage it. A request
+// naming a payment record or an adjustment of someone else's order is
+// NotFound either way.
 
 // AdjustOrderInput is an AdjustOrder request. Contact nil means not sent.
 type AdjustOrderInput struct {
@@ -215,7 +217,13 @@ func (s *GroupBuyService) writeAdjustment(ctx context.Context, orderID, adjustme
 	}
 	c := caller{id: userID, role: role, ok: true}
 	o, gb, err := s.repo.WriteOrderAdjustment(ctx, orderID, adjustmentID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (*groupbuy.AdjustmentWrite, error) {
-		if err := checkFulfillmentRead(c, gb); err != nil {
+		// An adjustment's own ID is seen by the same people as a payment
+		// record's (AZ-01): to anyone else it does not exist.
+		owner := ""
+		if adjustmentID != "" {
+			owner = o.UserID
+		}
+		if err := managedPaymentCheck(c, gb, owner); err != nil {
 			return nil, err
 		}
 		return change(c, o)

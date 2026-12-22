@@ -464,8 +464,17 @@ func TestRule_AZ01_ForeignIdsRejected_ManagerOrderWrites(t *testing.T) {
 		}},
 	}
 	// B is open: A's organizer and B's own buyer see it but do not run it.
+	// An adjustment's own ID is seen only by those who run B and the order's
+	// owner, as a payment record's is: to anyone else it does not exist.
+	_, strangerCtx := other.buyer(t)
+	byAdjustmentID := map[string]bool{"UpdateOrderAdjustment": true, "DeleteOrderAdjustment": true}
 	for _, c := range calls {
-		assert.ErrorIs(t, c.run(sh.orgCtx), domainerr.ErrPermissionDenied, c.name)
+		foreign := domainerr.ErrPermissionDenied
+		if byAdjustmentID[c.name] {
+			foreign = domainerr.ErrNotFound
+		}
+		assert.ErrorIs(t, c.run(sh.orgCtx), foreign, c.name)
+		assert.ErrorIs(t, c.run(strangerCtx), foreign, c.name+" by another buyer of B")
 		assert.ErrorIs(t, c.run(theirCtx), domainerr.ErrPermissionDenied, c.name+" by the buyer")
 		assert.ErrorIs(t, c.run(context.Background()), domainerr.ErrUnauthorized, c.name+" without login")
 	}

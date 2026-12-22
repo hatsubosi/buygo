@@ -43,9 +43,10 @@ func (c caller) readable(m managed, joined bool) bool {
 }
 
 // managedPaymentCheck lets the people who run m record, confirm or reject
-// payments (AZ-01). A request naming someone else's payment record is
-// NotFound, as invites are: only those who run m and the record's owner see
-// it. Otherwise m hidden is NotFound and m visible PermissionDenied.
+// payments, and write an order's adjustments (AZ-01). A request naming
+// someone else's payment record or adjustment is NotFound, as invites are:
+// only those who run m and the record's owner see it. Otherwise m hidden is
+// NotFound and m visible PermissionDenied.
 // recordOwner is the owner of the order or registration the record is on,
 // "" when the request names the order or registration instead.
 func managedPaymentCheck(c caller, m managed, recordOwner string) error {

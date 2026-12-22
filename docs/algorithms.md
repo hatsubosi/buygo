@@ -764,7 +764,8 @@ mode == login：
 4. `payments` 與 `manager_invites` 是團購與活動共用的表：團購的 RPC 只處理 `order_id`／`group_buy_id` 非空的列，活動的只處理另一種。
 5. 不存在、型別不對、下層 ID 不屬於上層，回 `NotFound`。ID 屬於別的團購或活動時看呼叫者看不看得到它：看不到（例如別人的草稿）回 `NotFound`，
    不讓人分得出「存在但不是你的」；看得到（例如已開放，任何人都知道它存在）但不歸他管，回 `PermissionDenied`（開發者 2026-12-08 決定）。
-   邀請與付款紀錄這類只有經營者或本人看得到的資料：別人的 ID 不論團購是否公開都回 `NotFound`。
+   邀請、付款紀錄與加減項這類只有經營者或本人看得到的資料：別人的 ID 不論團購是否公開都回 `NotFound`
+   （本人拿自己那一筆的 ID 來改，團購看得到時是 `PermissionDenied`）。
 
 每個新增的管理端 RPC 都要補上 `TestRule_AZ01_ForeignIdsRejected` 的情況：用團購 A 的管理員身分，帶團購 B 的下層 ID 呼叫，必須被拒絕而且 B 的資料不變。
 
