@@ -194,6 +194,7 @@
 | AJ-03 | 管理員可替還沒有訂單、但已存在的使用者建立訂單（用對方給的使用者 ID 找人，→ A-13「找使用者」）；此時不檢查注意事項的同意，也不要求取貨方式                                                                                                                                                                                                                                                                                       | `TestRule_AJ03_ManagerCreatesOrderForExistingUser`         |
 | AJ-04 | 下單完成之後的明細不能改數量                                                                                                                                                                                                                                                                                                                                                                                                     | `TestRule_AJ04_OrderedItemsQuantityLocked`                 |
 | AJ-05 | 加減項：說明必填、金額不可為 0、可正可負；算進應付金額；成員讀得到                                                                                                                                                                                                                                                                                                                                                               | `TestRule_AJ05_AdjustmentsAffectPayableAndVisibleToMember` |
+| AJ-06 | 已封存的團購不能調整訂單內容（明細）；加減項照樣能加、改、刪，應付金額跟著變（封存凍結的是明細，不是錢）                                                                                                                                                                                                                                                                                                                         | `TestRule_AJ06_AdjustmentsStayOpen_ArchivedGroupBuy`       |
 
 ## 費用、分攤、重新計價與獲利
 
@@ -208,6 +209,7 @@
 | CO-07 | 重新計價只用於逐項定價：把所有未失敗明細的單價改成商品目前的台幣價格；預覽不改資料（→ A-10）                                                                                                                                        | `TestRule_CO07_RepricePreviewAndApply`              |
 | CO-08 | 獲利試算：收入不含代收的國內運費；成本用實際結匯匯率，沒填就用報價匯率（→ A-11）                                                                                                                                                    | `TestRule_CO08_ProfitSummaryFormula`                |
 | CO-09 | 獲利試算、費用、分攤只有創建者、管理員、系統管理員讀得到；成員只看得到自己被分到的金額                                                                                                                                              | `TestRule_CO09_CostsVisibleToManagersOnly`          |
+| CO-10 | 已封存的團購照樣能記、改、刪費用，確定分攤與取消分攤（結案後才收到的帳單也記得進去）；匯率、計價方式與重新計價不行（設定與 CO-07）                                                                                                  | `TestRule_CO10_CostsStayOpen_ArchivedGroupBuy`      |
 
 ## 活動報名
 

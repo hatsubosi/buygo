@@ -131,6 +131,28 @@ func TestRule_CO01_UnsharedCostDoesNotAffectPayable(t *testing.T) {
 	assert.Zero(t, sh.countShares(t))
 }
 
+// CO-10: bills come in after a group buy is archived. Its costs are still
+// recorded, edited and deleted, and their sharing confirmed and taken back.
+func TestRule_CO10_CostsStayOpen_ArchivedGroupBuy(t *testing.T) {
+	sh := newShop(t)
+	so := sh.splitOrders(t)
+	before := sh.payable(t, so.ids[0])
+	sh.setStatus(t, "archived")
+
+	c := sh.addCost(t, costInput("1950", groupbuy.SplitByAmount))
+	_, err := sh.svc.UpdateCost(sh.orgCtx, c.ID, costInput("3900", groupbuy.SplitPerHead))
+	require.NoError(t, err)
+	sh.confirmShare(t, c.ID)
+	assert.Greater(t, sh.payable(t, so.ids[0]), before, "the confirmed share is part of the payable")
+	_, err = sh.svc.UnconfirmCostShare(sh.orgCtx, c.ID)
+	require.NoError(t, err)
+	assert.Equal(t, before, sh.payable(t, so.ids[0]))
+	require.NoError(t, sh.svc.DeleteCost(sh.orgCtx, c.ID))
+	costs, _, err := sh.svc.ListCosts(sh.orgCtx, sh.gb.ID, 50, 0)
+	require.NoError(t, err)
+	assert.Empty(t, costs)
+}
+
 func TestRule_CO06_CostCurrencyAndConversion(t *testing.T) {
 	sh := newShop(t) // source currency JPY, quoted rate 0.25
 

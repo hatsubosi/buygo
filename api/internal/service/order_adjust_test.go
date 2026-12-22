@@ -374,6 +374,29 @@ func TestSetOrderPickup_ExternalLinkModeAndIndividualLink(t *testing.T) { // PK-
 	assert.Equal(t, storeURL, v.PickupExternalURL)
 }
 
+// AJ-06: an archived group buy's items are frozen, its adjustments are not:
+// they are still added, edited and deleted, and the payable follows.
+func TestRule_AJ06_AdjustmentsStayOpen_ArchivedGroupBuy(t *testing.T) {
+	sh := newShop(t)
+	u, ctx := sh.buyer(t)
+	o := sh.save(t, ctx, sh.order(want(sh.s, 1))).Order // 25
+	sh.setStatus(t, "archived")
+
+	_, _, err := sh.adjust(sh.orgCtx, u, nil, want(sh.s, 2))
+	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
+
+	v := sh.addAdjustment(t, o.ID, "折扣", -5)
+	require.Len(t, v.Order.Adjustments, 1)
+	assert.Equal(t, int64(20), v.Amounts.Summary.Payable)
+	v, err = sh.svc.UpdateOrderAdjustment(sh.orgCtx, v.Order.Adjustments[0].ID, "折扣", -10)
+	require.NoError(t, err)
+	assert.Equal(t, int64(15), v.Amounts.Summary.Payable)
+	v, err = sh.svc.DeleteOrderAdjustment(sh.orgCtx, v.Order.Adjustments[0].ID)
+	require.NoError(t, err)
+	assert.Empty(t, v.Order.Adjustments)
+	assert.Equal(t, int64(25), v.Amounts.Summary.Payable)
+}
+
 // Archiving freezes the items, not the money or the handover details.
 func TestManagerOrderWrites_ArchivedGroupBuy(t *testing.T) {
 	sh := newShop(t)

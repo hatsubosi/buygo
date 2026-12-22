@@ -53,7 +53,6 @@ class StepRef extends UiDialogRef<boolean> {
 export interface PaymentRecordsData {
   event: Event;
   registration: Registration;
-  archived: boolean;
   now: () => Date;
   /** AddRegistrationPayment; rejects with an Error whose message is the sentence to show. */
   add: (payment: RecordedPayment) => Promise<Registration>;
@@ -97,9 +96,7 @@ export interface PaymentRecordsData {
           當面收現金時用「記一筆收款」，會直接算已確認；成員回報的付款到「付款」分頁確認。
         </p>
         <ng-container uiDialogFooter>
-          <button uiButton="primary" type="button" [disabled]="data.archived" (click)="record()">
-            記一筆收款
-          </button>
+          <button uiButton="primary" type="button" (click)="record()">記一筆收款</button>
         </ng-container>
       </ui-dialog-frame>
     }
@@ -155,7 +152,6 @@ export class PaymentRecordsDialogComponent {
   protected readonly card = computed(() => paymentCard(this.registration()));
 
   protected record(): void {
-    if (this.data.archived) return;
     const data: RecordPaymentData = {
       groupBuy: this.data.event,
       order: this.registration(),

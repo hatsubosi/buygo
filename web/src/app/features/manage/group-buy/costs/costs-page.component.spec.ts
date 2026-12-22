@@ -589,15 +589,17 @@ describe('CostsPageComponent', () => {
     expect(text(el)).not.toContain('以目前匯率重新計價所有訂單');
   });
 
-  it('is read-only on an archived group buy', async () => {
+  // CO-10: bills come in after archiving; pricing and rates are settings and stay shut.
+  it('keeps costs open on an archived group buy, and locks pricing', async () => {
     const { el } = await setup(groupBuy({ status: LifecycleStatus.ARCHIVED }));
-    expect(text(el)).toContain('團購已封存，費用與計價只能查看。');
-    expect(button(el, '新增費用').disabled).toBe(true);
-    expect(acts(el, 'c-abs')).toEqual([]);
-    expect(acts(el, 'c-pre')).toEqual(['確定分攤']);
-    expect(acts(el, 'c-con')).toEqual([]);
-    expect(hows(el, 'c-abs').every((b) => b.disabled)).toBe(true);
+    expect(text(el)).toContain('團購已封存，匯率與計價不能再改。費用與分攤仍然可以改。');
+    expect(button(el, '新增費用').disabled).toBe(false);
+    expect(acts(el, 'c-abs')).toEqual(['編輯']);
+    expect(acts(el, 'c-pre')).toEqual(['確定分攤', '編輯']);
+    expect(acts(el, 'c-con')).toEqual(['取消分攤']);
+    expect(hows(el, 'c-abs').every((b) => !b.disabled)).toBe(true);
+    expect(button(el, '確定分攤').disabled).toBe(false);
     expect(el.querySelector<HTMLInputElement>('[data-testid="pricing-rate"]')?.disabled).toBe(true);
-    expect(button(el, '確定分攤').disabled).toBe(true);
+    expect(button(el, '以目前匯率重新計價所有訂單').disabled).toBe(true);
   });
 });

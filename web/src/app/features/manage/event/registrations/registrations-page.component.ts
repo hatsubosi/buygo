@@ -350,7 +350,6 @@ export class RegistrationsPageComponent implements OnInit, OnDestroy {
     const data: PaymentRecordsData = {
       event: ev,
       registration: r,
-      archived: this.archived(),
       now: () => new Date(),
       add: async (payment) => {
         try {

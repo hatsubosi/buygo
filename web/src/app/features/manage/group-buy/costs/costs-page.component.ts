@@ -388,7 +388,7 @@ export class CostsPageComponent implements OnInit {
 
   protected openCost(cost?: Cost): void {
     const gb = this.groupBuy();
-    if (!gb || this.archived()) return;
+    if (!gb) return;
     const data: CostDialogData = {
       draft: cost ? costDraft(cost) : undefined,
       sourceCurrency: gb.settings?.sourceCurrency ?? 'TWD',
@@ -429,9 +429,7 @@ export class CostsPageComponent implements OnInit {
     cost: Cost,
     change: { shared?: boolean; split?: SplitMethod },
   ): Promise<boolean> {
-    if (this.busy().has(cost.id) || this.archived() || costState(cost) === 'confirmed') {
-      return false;
-    }
+    if (this.busy().has(cost.id) || costState(cost) === 'confirmed') return false;
     const draft: CostDraft = { ...costDraft(cost) };
     if (change.shared !== undefined) draft.shared = change.shared;
     if (change.split !== undefined) draft.split = change.split;

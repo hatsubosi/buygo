@@ -204,8 +204,8 @@ describe('DeliverPageComponent', () => {
   });
 
   describe('deciding a report that waits', () => {
-    async function waiting(difference = 85n) {
-      const t = await setup();
+    async function waiting(difference = 85n, opts: Setup = {}) {
+      const t = await setup(opts);
       const before = create(OrderSchema, {
         ...t.orders['a'],
         summary: create(PaymentSummarySchema, { difference, pendingAmount: 85n }),
@@ -235,6 +235,18 @@ describe('DeliverPageComponent', () => {
         ) as HTMLButtonElement;
       return { ...t, after, button };
     }
+
+    it('confirms it on an archived group buy too', async () => {
+      const { manager, settle, after, button } = await waiting(85n, {
+        status: LifecycleStatus.ARCHIVED,
+      });
+      expect(button('退回').disabled).toBe(false);
+      expect(button('確認').disabled).toBe(false);
+      manager.confirmPayment.mockResolvedValue({ order: after(PaymentRecordStatus.CONFIRMED) });
+      button('確認').click();
+      await settle();
+      expect(manager.confirmPayment).toHaveBeenCalledExactlyOnceWith('p1', 85n);
+    });
 
     it('confirms it with the amount on screen and keeps the ticks', async () => {
       const { el, manager, toast, settle, after, button } = await waiting();
@@ -574,11 +586,14 @@ describe('DeliverPageComponent', () => {
     expect(el.querySelector('[data-testid="deliver-due"]')).toBeNull();
   });
 
-  it('is read-only on an archived group buy', async () => {
+  // Archiving freezes the items, not the money (PY-14).
+  it('hands nothing over on an archived group buy, and still records payments', async () => {
     const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
+    expect(text(el)).toContain('團購已封存，不能再出貨。付款仍然可以確認與記錄。');
     expect(submitButton(el).disabled).toBe(true);
     expect(toggle(el).disabled).toBe(true);
     expect(box(el, 'a-dom').disabled).toBe(true);
+    expect(recordPayment(el)?.disabled).toBe(false);
   });
 
   it('shows 找不到這筆訂單 and load errors', async () => {

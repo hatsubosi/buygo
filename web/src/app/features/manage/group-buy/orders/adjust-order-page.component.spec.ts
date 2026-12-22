@@ -560,13 +560,21 @@ describe('AdjustOrderPageComponent', () => {
     );
   });
 
-  it('only shows the order when the group buy is archived', async () => {
-    const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
-    expect(text(el)).toContain('團購已封存，訂單只能查看。');
+  // Archiving freezes the items, not the money or the pickup (AJ-06, PK-06, PY-14).
+  it('freezes the items of an archived group buy, not the money or the pickup', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
+    expect(text(el)).toContain('團購已封存，訂單內容不能再改。取貨方式、加減項與付款仍然可以改。');
     expect(button(el, '加入其他商品').disabled).toBe(true);
-    expect(button(el, '記一筆收款').disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.disabled).toBe(true);
     expect(el.querySelector('[data-item="i1"]')?.textContent).not.toContain('標為失敗');
-    expect(el.querySelector('[data-testid="adjustment-form"]')).toBeNull();
+    expect(button(el, '改取貨方式').disabled).toBe(false);
+    expect(button(el, '記一筆收款').disabled).toBe(false);
+    expect(el.querySelector('[data-testid="adjustment-form"]')).not.toBeNull();
+    button(el.querySelector('[data-payment="p-rej"]') as HTMLElement, '確認').click();
+    await settle();
+    button(overlay(), '確認付款').click();
+    await settle();
+    expect(manager.confirmPayment).toHaveBeenCalledWith('p-rej', 980n);
   });
 
   describe('/orders/new', () => {

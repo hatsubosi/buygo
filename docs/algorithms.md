@@ -548,6 +548,7 @@ shares(cost):
 - `UpdateCost`、`DeleteCost`：交易內 `FOR UPDATE` 鎖住該費用列，`share_confirmed_at` 非空 → 拒絕。
 - `UnconfirmCostShare`（決定）：交易內刪除該費用的所有 `cost_shares`，清空 `share_confirmed_at`。之後各人的應付金額自動少掉這一筆，以差額呈現。
 - 訂單被取消（刪除）時，它的 `cost_shares` 一起刪除。
+- 費用的每一個寫入都不看團購的狀態（CO-10）：已封存也可以記、改、刪、確定分攤與取消分攤。
 - 參與分攤只看「有沒有非失敗明細」，**不看**怎麼收到貨：海外交付（IT-16）、自取、宅配都一樣（CO-03）。不要加排除的條件。
 - **已確定的分攤金額從哪裡讀**：`ListCosts` 回傳的每一筆 `Cost`，在 `share_confirmed_at` 非空時帶 `confirmed_shares`（讀 `cost_shares` 表，
   每張訂單一列：`order_id`、成員、`amount`，依成員顯示名稱、再依訂單 ID 排序）與 `confirmed_shares_total`（這些 `amount` 的合計）；沒確定的兩者都是空的與 0。

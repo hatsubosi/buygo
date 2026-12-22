@@ -274,7 +274,7 @@ export class DeliverPageComponent {
 
   /** 確認: one click, with the amount on screen as expected_amount (as on 付款). */
   protected async confirmPayment(record: PendingRecord): Promise<void> {
-    if (this.confirming() || this.archived() || record.done) return;
+    if (this.confirming() || record.done) return;
     const orderId = this.orderId;
     this.paymentError.set('');
     this.confirming.set(record.id);
@@ -292,7 +292,7 @@ export class DeliverPageComponent {
 
   /** 退回: asks for an optional reason first. */
   protected rejectPayment(record: PendingRecord): void {
-    if (this.archived() || this.confirming() || record.done) return;
+    if (this.confirming() || record.done) return;
     const orderId = this.orderId;
     this.paymentError.set('');
     const data: PaymentDecisionData = {
@@ -331,7 +331,7 @@ export class DeliverPageComponent {
   protected openRecordPayment(): void {
     const gb = this.manager.groupBuy();
     const order = this.order();
-    if (!gb || !order || this.archived()) return;
+    if (!gb || !order) return;
     const data: RecordPaymentData = {
       groupBuy: gb,
       order,

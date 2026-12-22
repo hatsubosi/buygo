@@ -7,18 +7,12 @@
     <ui-load-error [reason]="failed.reason" (retry)="load()" />
   } @else {
     <ui-page-header sub heading="費用與獲利">
-      <button
-        uiPageActions
-        uiButton="secondary"
-        type="button"
-        [disabled]="archived()"
-        (click)="openCost()"
-      >
+      <button uiPageActions uiButton="secondary" type="button" (click)="openCost()">
         新增費用
       </button>
     </ui-page-header>
     @if (archived()) {
-      <p class="note">團購已封存，費用與計價只能查看。</p>
+      <p class="note">團購已封存，匯率與計價不能再改。費用與分攤仍然可以改。</p>
     }
 
     <!-- Below 900px the profit sheet is at the bottom: one line of it up here leads there. -->
@@ -59,7 +53,7 @@
                 [label]="r.cost.name + ' 分攤方式'"
                 [options]="hows"
                 [value]="r.how"
-                [disabled]="r.confirmed || r.busy || archived()"
+                [disabled]="r.confirmed || r.busy"
                 (valueChange)="onHow(r.cost, $event)"
               />
               @if (r.state === 'absorbed') {
@@ -114,11 +108,9 @@
                 }
                 @if (t.confirmed) {
                   <div class="go">
-                    @if (!archived()) {
-                      <button uiButton="secondary" type="button" (click)="unconfirmShare(r.cost)">
-                        取消分攤
-                      </button>
-                    }
+                    <button uiButton="secondary" type="button" (click)="unconfirmShare(r.cost)">
+                      取消分攤
+                    </button>
                     <p class="muted">金額已定住，已算進每個人的應付金額。</p>
                   </div>
                 } @else {
@@ -126,7 +118,7 @@
                     <button
                       uiButton="primary"
                       type="button"
-                      [disabled]="archived() || r.busy || !t.rows?.length"
+                      [disabled]="r.busy || !t.rows?.length"
                       (click)="confirmShare(r.cost)"
                     >
                       確定分攤
@@ -138,7 +130,7 @@
                 }
               </div>
             }
-            @if (!archived() && !r.confirmed) {
+            @if (!r.confirmed) {
               <div class="ops">
                 <button
                   uiButton="text"

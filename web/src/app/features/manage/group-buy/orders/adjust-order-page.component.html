@@ -47,7 +47,7 @@
     </ui-sheet>
   } @else if (ready()) {
     @if (archived()) {
-      <p class="muted lead">團購已封存，訂單只能查看。</p>
+      <p class="muted lead">團購已封存，訂單內容不能再改。取貨方式、加減項與付款仍然可以改。</p>
     }
 
     <ui-columns>
@@ -97,13 +97,7 @@
                   <span class="muted block" data-testid="recipient-cleared">{{ cleared() }}</span>
                 }
               </p>
-              <button
-                uiButton="secondary"
-                size="small"
-                type="button"
-                [disabled]="archived()"
-                (click)="openPickup()"
-              >
+              <button uiButton="secondary" size="small" type="button" (click)="openPickup()">
                 改取貨方式
               </button>
             </div>
@@ -265,73 +259,69 @@
               >
                 <span class="adj__name">{{ a.label }}</span>
                 <span class="num">{{ adjustmentAmount(a) }}</span>
-                @if (!archived()) {
-                  <button
-                    uiButton="text"
-                    size="small"
-                    type="button"
-                    [attr.aria-label]="'編輯 ' + a.label"
-                    (click)="editAdjustment(a)"
-                  >
-                    編輯
-                  </button>
-                }
+                <button
+                  uiButton="text"
+                  size="small"
+                  type="button"
+                  [attr.aria-label]="'編輯 ' + a.label"
+                  (click)="editAdjustment(a)"
+                >
+                  編輯
+                </button>
               </div>
             } @empty {
               <p class="muted pad">還沒有加減項。</p>
             }
-            @if (!archived()) {
-              <form
-                class="adj-form"
-                data-testid="adjustment-form"
-                [formGroup]="adjustmentForm"
-                (ngSubmit)="saveAdjustment()"
+            <form
+              class="adj-form"
+              data-testid="adjustment-form"
+              [formGroup]="adjustmentForm"
+              (ngSubmit)="saveAdjustment()"
+            >
+              <ui-field
+                class="adj-form__label"
+                label="說明（成員看得到）"
+                [error]="adjustmentErrorOf('label')"
               >
-                <ui-field
-                  class="adj-form__label"
-                  label="說明（成員看得到）"
-                  [error]="adjustmentErrorOf('label')"
-                >
-                  <input
-                    uiInput
-                    formControlName="label"
-                    placeholder="例如：加購防撞包裝"
-                    data-testid="adj-label"
-                  />
-                </ui-field>
-                <ui-field label="金額（折讓填負數）" [error]="adjustmentErrorOf('amount')">
-                  <input
-                    uiInput
-                    inputmode="numeric"
-                    formControlName="amount"
-                    placeholder="0"
-                    data-testid="adj-amount"
-                  />
-                </ui-field>
-                <div class="adj-form__acts">
-                  @if (editing(); as e) {
-                    <button uiButton="text" type="button" (click)="cancelAdjustment()">取消</button>
-                  }
-                  <button uiButton="secondary" type="submit" [submitting]="adjustmentSaving()">
-                    {{ editing() ? '儲存修改' : '新增' }}
-                  </button>
-                </div>
+                <input
+                  uiInput
+                  formControlName="label"
+                  placeholder="例如：加購防撞包裝"
+                  data-testid="adj-label"
+                />
+              </ui-field>
+              <ui-field label="金額（折讓填負數）" [error]="adjustmentErrorOf('amount')">
+                <input
+                  uiInput
+                  inputmode="numeric"
+                  formControlName="amount"
+                  placeholder="0"
+                  data-testid="adj-amount"
+                />
+              </ui-field>
+              <div class="adj-form__acts">
                 @if (editing(); as e) {
-                  <button
-                    uiButton="text-danger"
-                    size="small"
-                    type="button"
-                    class="adj-form__delete"
-                    (click)="deleteAdjustment(e)"
-                  >
-                    刪除這個加減項
-                  </button>
+                  <button uiButton="text" type="button" (click)="cancelAdjustment()">取消</button>
                 }
-                @if (adjustmentError()) {
-                  <p class="error" role="alert">{{ adjustmentError() }}</p>
-                }
-              </form>
-            }
+                <button uiButton="secondary" type="submit" [submitting]="adjustmentSaving()">
+                  {{ editing() ? '儲存修改' : '新增' }}
+                </button>
+              </div>
+              @if (editing(); as e) {
+                <button
+                  uiButton="text-danger"
+                  size="small"
+                  type="button"
+                  class="adj-form__delete"
+                  (click)="deleteAdjustment(e)"
+                >
+                  刪除這個加減項
+                </button>
+              }
+              @if (adjustmentError()) {
+                <p class="error" role="alert">{{ adjustmentError() }}</p>
+              }
+            </form>
           </ui-sheet>
 
           <ui-sheet sub heading="付款紀錄" class="flush">
@@ -340,7 +330,6 @@
               uiButton="secondary"
               size="small"
               type="button"
-              [disabled]="archived()"
               (click)="openRecordPayment()"
             >
               記一筆收款
@@ -355,7 +344,7 @@
                   }
                 </div>
                 <ui-tag [tone]="p.status.tone">{{ p.status.label }}</ui-tag>
-                @if (!archived() && (p.canConfirm || p.canReject)) {
+                @if (p.canConfirm || p.canReject) {
                   <span class="rcd__acts">
                     @if (p.canReject) {
                       <button

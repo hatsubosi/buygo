@@ -41,7 +41,7 @@
     </ui-sheet>
   } @else if (order()) {
     @if (archived()) {
-      <p class="muted lead">團購已封存，訂單只能查看。</p>
+      <p class="muted lead">團購已封存，不能再出貨。付款仍然可以確認與記錄。</p>
     }
 
     <div class="info" data-testid="deliver-info">
@@ -164,7 +164,7 @@
                         uiButton="secondary"
                         type="button"
                         [attr.aria-label]="r.rejectLabel"
-                        [disabled]="archived() || confirming() !== ''"
+                        [disabled]="confirming() !== ''"
                         (click)="rejectPayment(r)"
                       >
                         退回
@@ -174,7 +174,7 @@
                         type="button"
                         [attr.aria-label]="r.confirmLabel"
                         [submitting]="confirming() === r.id"
-                        [disabled]="archived() || (confirming() !== '' && confirming() !== r.id)"
+                        [disabled]="confirming() !== '' && confirming() !== r.id"
                         (click)="confirmPayment(r)"
                       >
                         確認
@@ -197,12 +197,7 @@
                 <p class="muted">
                   仍然可以出貨，由你決定要不要先收款。當場收到錢就記一筆，會直接算已確認。
                 </p>
-                <button
-                  uiButton="secondary"
-                  type="button"
-                  [disabled]="archived()"
-                  (click)="openRecordPayment()"
-                >
+                <button uiButton="secondary" type="button" (click)="openRecordPayment()">
                   記一筆收款
                 </button>
               </div>

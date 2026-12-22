@@ -542,7 +542,7 @@ export class AdjustOrderPageComponent implements OnInit {
       this.take(res.order ?? null, false);
       this.cancelAdjustment();
     } catch (err) {
-      this.adjustmentError.set(this.errorText(err));
+      this.adjustmentError.set(orderErrorMessage(err));
     } finally {
       this.adjustmentSaving.set(false);
     }
@@ -615,7 +615,7 @@ export class AdjustOrderPageComponent implements OnInit {
     try {
       return await call;
     } catch (err) {
-      throw new Error(this.errorText(err), { cause: err });
+      throw new Error(orderErrorMessage(err), { cause: err });
     }
   }
 

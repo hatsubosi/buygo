@@ -477,6 +477,20 @@ describe('RegistrationsPageComponent', () => {
     expect(Array.from(overlay().querySelectorAll('button')).map(text)).toContain('儲存修改');
   });
 
+  // PY-14: an archived event still takes a payment recorded by its managers.
+  it('still offers 記一筆收款 in 付款紀錄 on an archived event', async () => {
+    const { el, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
+    named(el, '付款紀錄 Kai').click();
+    await settle();
+    const record = Array.from(overlay().querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => text(b) === '記一筆收款',
+    );
+    expect(record?.disabled).toBe(false);
+    record?.click();
+    await settle();
+    expect(overlay().querySelector('[data-testid="pay-amount"]')).not.toBeNull();
+  });
+
   it('records a payment for them from 付款紀錄 and goes back to the list', async () => {
     const { el, events, settle } = await setup();
     events.addRegistrationPayment.mockResolvedValue(reg('r2', 'Kai'));
