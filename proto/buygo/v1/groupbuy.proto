@@ -717,6 +717,9 @@ message ListGroupBuyVipsRequest {
 message ListGroupBuyVipsResponse {
   repeated UserRef users = 1;
   PageInfo page_info = 2;
+  // Those of this page's users who deleted their account. They stay because they have an order
+  // here, and cannot be removed (VP-07).
+  repeated string deleted_user_ids = 3;
 }
 
 message AddGroupBuyVipRequest {

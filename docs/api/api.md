@@ -3364,6 +3364,7 @@ Settings a creator or manager can edit. Used by create and update.
 | ----- | ---- | ----- | ----------- |
 | users | [UserRef](#buygo-v1-UserRef) | repeated |  |
 | page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+| deleted_user_ids | [string](#string) | repeated | Those of this page&#39;s users who deleted their account. They stay because they have an order here, and cannot be removed (VP-07). |
 
 
 

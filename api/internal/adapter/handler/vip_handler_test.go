@@ -16,6 +16,26 @@ import (
 
 // VIP rate 0.2 against the normal 0.23, rounded down to tens: 1000 yen is
 // 230, and 200 for a VIP.
+// The list says who deleted their account, whatever anyone calls themselves.
+func TestRule_VP07_DeletedVipIsMarked(t *testing.T) {
+	db, h, creator := newGBHandler(t)
+	gbID := createGBProto(t, h, creator, settingsProto()).Id
+	gone := fixtures.User(t, db, "gone", user.RoleUser)
+	namesake := fixtures.User(t, db, user.DeletedDisplayName, user.RoleUser)
+	for _, u := range []*user.User{gone, namesake} {
+		_, err := h.AddGroupBuyVip(creator, connect.NewRequest(&v1.AddGroupBuyVipRequest{GroupBuyId: gbID, UserId: u.ID}))
+		require.NoError(t, err)
+	}
+	require.NoError(t, db.Exec(`UPDATE users SET deleted_at = now(), role = 'user', email = NULL, display_name = ? WHERE id = ?`,
+		user.DeletedDisplayName, gone.ID).Error)
+
+	resp, err := h.ListGroupBuyVips(creator, connect.NewRequest(&v1.ListGroupBuyVipsRequest{GroupBuyId: gbID}))
+
+	require.NoError(t, err)
+	assert.Len(t, resp.Msg.Users, 2)
+	assert.Equal(t, []string{gone.ID}, resp.Msg.DeletedUserIds)
+}
+
 func TestRule_VP08_VipHiddenFromOthers(t *testing.T) {
 	db, h, creator := newGBHandler(t)
 	gbID := createGBProto(t, h, creator, settingsProto()).Id

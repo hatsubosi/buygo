@@ -2869,11 +2869,14 @@ func (x *ListGroupBuyVipsRequest) GetPage() *Page {
 }
 
 type ListGroupBuyVipsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Users         []*UserRef             `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
-	PageInfo      *PageInfo              `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Users    []*UserRef             `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	PageInfo *PageInfo              `protobuf:"bytes,2,opt,name=page_info,json=pageInfo,proto3" json:"page_info,omitempty"`
+	// Those of this page's users who deleted their account. They stay because they have an order
+	// here, and cannot be removed (VP-07).
+	DeletedUserIds []string `protobuf:"bytes,3,rep,name=deleted_user_ids,json=deletedUserIds,proto3" json:"deleted_user_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListGroupBuyVipsResponse) Reset() {
@@ -2916,6 +2919,13 @@ func (x *ListGroupBuyVipsResponse) GetUsers() []*UserRef {
 func (x *ListGroupBuyVipsResponse) GetPageInfo() *PageInfo {
 	if x != nil {
 		return x.PageInfo
+	}
+	return nil
+}
+
+func (x *ListGroupBuyVipsResponse) GetDeletedUserIds() []string {
+	if x != nil {
+		return x.DeletedUserIds
 	}
 	return nil
 }
@@ -10232,10 +10242,11 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x17ListGroupBuyVipsRequest\x12 \n" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
 	"groupBuyId\x12\"\n" +
-	"\x04page\x18\x02 \x01(\v2\x0e.buygo.v1.PageR\x04page\"t\n" +
+	"\x04page\x18\x02 \x01(\v2\x0e.buygo.v1.PageR\x04page\"\x9e\x01\n" +
 	"\x18ListGroupBuyVipsResponse\x12'\n" +
 	"\x05users\x18\x01 \x03(\v2\x11.buygo.v1.UserRefR\x05users\x12/\n" +
-	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\"R\n" +
+	"\tpage_info\x18\x02 \x01(\v2\x12.buygo.v1.PageInfoR\bpageInfo\x12(\n" +
+	"\x10deleted_user_ids\x18\x03 \x03(\tR\x0edeletedUserIds\"R\n" +
 	"\x15AddGroupBuyVipRequest\x12 \n" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +
 	"groupBuyId\x12\x17\n" +

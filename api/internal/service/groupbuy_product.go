@@ -283,11 +283,11 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 func priceLimitErrors(p *groupbuy.Product) []ProductFieldError {
 	var errs []ProductFieldError
 	check := func(spec int, normal int64, vip *int64) {
-		v := normal
-		if vip != nil {
-			v = max(v, *vip)
+		err := money.CheckAmount("換算後的價格", normal)
+		if err == nil && vip != nil {
+			err = money.CheckAmount("換算後的 VIP 價", *vip)
 		}
-		if err := money.CheckAmount("換算後的價格", v); err != nil {
+		if err != nil {
 			errs = append(errs, ProductFieldError{SpecIndex: spec, Field: "price_original",
 				Message: strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")})
 		}

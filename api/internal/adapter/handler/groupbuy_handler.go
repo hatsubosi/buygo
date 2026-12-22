@@ -237,6 +237,9 @@ func (h *GroupBuyHandler) ListGroupBuyVips(ctx context.Context, req *connect.Req
 	out := &v1.ListGroupBuyVipsResponse{PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}
 	for _, u := range users {
 		out.Users = append(out.Users, toProtoUserRef(u))
+		if u.Deleted() {
+			out.DeletedUserIds = append(out.DeletedUserIds, u.ID)
+		}
 	}
 	return connect.NewResponse(out), nil
 }

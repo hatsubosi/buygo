@@ -127,6 +127,12 @@ func (r *GroupBuyRepository) AddVips(ctx context.Context, groupBuyID, listOwnerI
 }
 
 // RemoveVip takes userID off the VIP list under the group buy row FOR UPDATE.
+//
+// A deleted user with an order here stays (VP-07, AU-15): their whole-order
+// amounts are computed on every read and they cannot be added back. Deletion
+// keeps a row only in that case; a deleted user's row without an order cannot
+// exist, and would be removed like any other. Deletion locks this group buy
+// first, so both are read as they stand.
 func (r *GroupBuyRepository) RemoveVip(ctx context.Context, groupBuyID, userID string, check func(current *groupbuy.GroupBuy) error) error {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		current, err := lockGroupBuy(tx, groupBuyID)
@@ -142,6 +148,15 @@ func (r *GroupBuyRepository) RemoveVip(ctx context.Context, groupBuyID, userID s
 		}
 		if res.RowsAffected == 0 {
 			return domainerr.ErrNotFound
+		}
+		var keep bool
+		if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM users u JOIN orders o ON o.user_id = u.id
+			WHERE u.id = ? AND u.deleted_at IS NOT NULL AND o.group_buy_id = ?)`, userID, groupBuyID).Scan(&keep).Error; err != nil {
+			return err
+		}
+		if keep {
+			// Rolls the DELETE back.
+			return fmt.Errorf("%w: 這位使用者已刪除帳號，而且在這個團購有訂單，不能從 VIP 名單移除", domainerr.ErrFailedPrecondition)
 		}
 		return nil
 	})

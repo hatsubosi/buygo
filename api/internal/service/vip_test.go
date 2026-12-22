@@ -215,11 +215,13 @@ func TestRule_VP02_EveryPriceWriteStoresVipPrice_Limit(t *testing.T) {
 			require.NoError(t, err)
 			_, _, err = sh.svc.SetGroupBuyVipRate(sh.orgCtx, sh.gb.ID, "2")
 			assert.ErrorIs(t, err, service.ErrInvalidArgument)
+			assert.ErrorContains(t, err, "換算後的 VIP 價", "only the VIP price passes the limit")
 			assert.Equal(t, []string{"=10/-", "=10/-"}, vipPrices(t, sh.db, sh.gb.ID, "snack"), "nothing changed")
 
 			sh.vipRate(t, "0.9")
 			_, err = sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, service.ProductInput{Name: "dearer", PriceOriginal: "2000000000"})
 			assert.ErrorIs(t, err, service.ErrInvalidArgument, "900000000 normal at 0.25, 1800000000 for a VIP")
+			assert.ErrorContains(t, err, "換算後的 VIP 價")
 		})
 	}
 }
@@ -839,6 +841,52 @@ func TestRule_AU15_DeletedVipKeepsAmounts(t *testing.T) {
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_vips WHERE user_id = ? AND group_buy_id = ?`, vip.ID, sh.gb.ID))
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_vips WHERE user_id = ?`, vip.ID))
 	assert.Zero(t, e.count(t, `SELECT count(*) FROM favorite_vips WHERE user_id = ? OR owner_id = ?`, vip.ID, vip.ID))
+}
+
+// Removing the row would raise the whole-order amount of a settled order, and
+// a deleted user cannot be added back.
+func TestRule_VP07_DeletedVipWithOrderCannotBeRemoved(t *testing.T) {
+	for _, mode := range []groupbuy.PricingMode{groupbuy.PricingModePerItem, groupbuy.PricingModeWholeOrder} {
+		t.Run(fmt.Sprintf("mode %d", mode), func(t *testing.T) {
+			e := newAccEnv(t)
+			sh := e.shop
+			if mode == groupbuy.PricingModeWholeOrder {
+				require.NoError(t, sh.db.Exec(`UPDATE group_buys SET pricing_mode = 'whole_order' WHERE id = ?`, sh.gb.ID).Error)
+			}
+			sh.vipRate(t, "0.2")
+			vip, ctx := sh.buyer(t)
+			sh.addVip(t, vip.ID)
+			o := sh.save(t, ctx, sh.order(want(sh.s, 4))).Order.ID
+			e.settle(t, ctx, o)
+			require.Equal(t, int64(80), sh.payable(t, o))
+			require.NoError(t, e.accounts.DeleteMe(ctx, vip.DisplayName))
+
+			err := sh.svc.RemoveGroupBuyVip(sh.orgCtx, sh.gb.ID, vip.ID)
+
+			require.ErrorIs(t, err, service.ErrFailedPrecondition)
+			assert.ErrorContains(t, err, "這位使用者已刪除帳號，而且在這個團購有訂單，不能從 VIP 名單移除")
+			assert.Equal(t, int64(80), sh.payable(t, o))
+			assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM group_buy_vips WHERE user_id = ?`, vip.ID))
+		})
+	}
+}
+
+// A caller told to clear the VIP rate first would raise the VIPs' whole-order
+// amounts and then learn that the currency cannot change at all.
+func TestRule_VP09_OrderRuleAnswersFirst(t *testing.T) {
+	sh := newShop(t)
+	sh.vipRate(t, "0.2")
+	krw := shopSettings(func(in *service.GroupBuySettingsInput) { in.SourceCurrency = "KRW" })
+
+	_, _, err := sh.svc.UpdateGroupBuy(sh.orgCtx, sh.gb.ID, krw)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.ErrorContains(t, err, "請先清掉 VIP 匯率", "without an order")
+
+	_, ctx := sh.buyer(t)
+	sh.save(t, ctx, sh.order(want(sh.s, 1)))
+	_, _, err = sh.svc.UpdateGroupBuy(sh.orgCtx, sh.gb.ID, krw)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.ErrorContains(t, err, "團購已經有人下單，計價方式與來源幣別不能再改", "with an order")
 }
 
 // errorsIsNotFound is for a removal that another goroutine already made.

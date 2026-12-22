@@ -264,8 +264,8 @@ func (s *GroupBuyService) ListAllGroupBuys(ctx context.Context, query string, li
 }
 
 // UpdateGroupBuy replaces all settings of a group buy. With the group buy row
-// locked it checks, in this order (A-1): archived, GB-18, GB-17, PR-12, GB-20,
-// GB-21; the first failure rejects the whole change. A new quoted rate or
+// locked it checks, in this order (A-1): archived, GB-18, GB-17, VP-09, PR-12,
+// GB-20, GB-21; the first failure rejects the whole change. A new quoted rate or
 // rounding reprices the products that do not override it (PR-04); a new
 // payment timing records when it changed (GB-14). It returns the group buy
 // and the products whose final price changed.
@@ -305,10 +305,6 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		if err := imgs.check("cover_image_key", image.PurposeCover, settings.coverImageKey, gb.CoverImageKey); err != nil {
 			return nil, err
 		}
-		// VP-09: the stored VIP rate is kept, and was quoted for this currency.
-		if settings.sourceCurrency != gb.SourceCurrency && gb.VIPExchangeRate != nil {
-			return nil, failed("請先清掉 VIP 匯率")
-		}
 		// GB-17: pricing mode and source currency are fixed once any order item exists.
 		if settings.pricingMode != gb.PricingMode || settings.sourceCurrency != gb.SourceCurrency {
 			has, err := tx.HasOrderItems()
@@ -318,6 +314,11 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 			if has {
 				return nil, failed("團購已經有人下單，計價方式與來源幣別不能再改")
 			}
+		}
+		// VP-09: the stored VIP rate is kept, and was quoted for this currency.
+		// After GB-17: clearing the rate is no help once someone has ordered.
+		if settings.sourceCurrency != gb.SourceCurrency && gb.VIPExchangeRate != nil {
+			return nil, failed("請先清掉 VIP 匯率")
 		}
 		// PR-12: no switch to whole-order pricing while products override.
 		if settings.pricingMode == groupbuy.PricingModeWholeOrder && gb.PricingMode != groupbuy.PricingModeWholeOrder {
