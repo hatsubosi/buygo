@@ -104,6 +104,14 @@ func FavoriteManager(t testing.TB, db *gorm.DB, ownerID, userID string) {
 	}
 }
 
+// FavoriteVip puts userID on ownerID's favourite-VIP list, straight in SQL.
+func FavoriteVip(t testing.TB, db *gorm.DB, ownerID, userID string) {
+	t.Helper()
+	if err := db.Exec(`INSERT INTO favorite_vips (owner_id, user_id) VALUES (?, ?)`, ownerID, userID).Error; err != nil {
+		t.Fatalf("fixtures.FavoriteVip(%s, %s): %v", ownerID, userID, err)
+	}
+}
+
 // GroupBuyManager makes userID a manager of the group buy, straight in SQL,
 // for tests that need a manager but are not about the invite flow.
 func GroupBuyManager(t testing.TB, db *gorm.DB, groupBuyID, userID string) {

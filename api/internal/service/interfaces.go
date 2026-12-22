@@ -25,6 +25,12 @@ type GroupBuyServiceInterface interface {
 	RemoveManager(ctx context.Context, groupBuyID, userID string) error
 	AddManagersFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) ([]*user.User, error)
 
+	SetGroupBuyVipRate(ctx context.Context, groupBuyID, rate string) (*GroupBuyView, []*groupbuy.Product, error)
+	ListGroupBuyVips(ctx context.Context, groupBuyID string, limit, offset int) ([]*user.User, int, error)
+	AddGroupBuyVip(ctx context.Context, groupBuyID, userID string) error
+	RemoveGroupBuyVip(ctx context.Context, groupBuyID, userID string) error
+	AddGroupBuyVipsFromFavorites(ctx context.Context, groupBuyID string, userIDs []string) error
+
 	AddProduct(ctx context.Context, groupBuyID string, in ProductInput) (*groupbuy.Product, error)
 	BatchAddProducts(ctx context.Context, groupBuyID string, in []ProductInput, dryRun bool) (*BatchAddResult, error)
 	UpdateProduct(ctx context.Context, productID string, in ProductInput, sortOrder *int) (*groupbuy.Product, error)

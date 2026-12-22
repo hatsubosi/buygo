@@ -46,22 +46,38 @@ func (p *Product) EffectiveRounding(groupBuyRounding *RoundingConfig) RoundingCo
 // Reprice sets the product's PriceFinal and every spec's from the
 // product's effective rate and rounding (A-2, PR-03, PR-13): a spec with
 // its own original price converts that, the others the product's.
-func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *RoundingConfig) {
+//
+// It also sets every VIPPriceFinal, to nil included: with a VIP rate and no
+// rate of the product's own it is the same original price converted at the
+// VIP rate with the product's effective rounding (VP-01).
+func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *RoundingConfig, vipRate *decimal.Decimal) {
 	rate, rounding := p.EffectiveRate(groupBuyRate), p.EffectiveRounding(groupBuyRounding)
-	p.PriceFinal = ConvertPrice(p.PriceOriginal, rate, rounding)
-	for _, s := range p.Specs {
-		if s.PriceOriginal == nil {
-			s.PriceFinal = p.PriceFinal
-			continue
+	vip := vipRate
+	if p.ExchangeRate != nil {
+		vip = nil
+	}
+	convert := func(original decimal.Decimal) (int64, *int64) {
+		if vip == nil {
+			return ConvertPrice(original, rate, rounding), nil
 		}
-		s.PriceFinal = ConvertPrice(*s.PriceOriginal, rate, rounding)
+		v := ConvertPrice(original, *vip, rounding)
+		return ConvertPrice(original, rate, rounding), &v
+	}
+	p.PriceFinal, p.VIPPriceFinal = convert(p.PriceOriginal)
+	for _, s := range p.Specs {
+		original := p.PriceOriginal
+		if s.PriceOriginal != nil {
+			original = *s.PriceOriginal
+		}
+		s.PriceFinal, s.VIPPriceFinal = convert(original)
 	}
 }
 
-// RecomputePrices reprices every product and its specs (PR-04, PR-13).
-// Call it whenever the group buy's quoted rate or rounding changes.
+// RecomputePrices reprices every product and its specs (PR-04, PR-13,
+// VP-02). Call it whenever the group buy's quoted rate, VIP rate or
+// rounding changes.
 func (g *GroupBuy) RecomputePrices() {
 	for _, p := range g.Products {
-		p.Reprice(g.ExchangeRate, g.Rounding)
+		p.Reprice(g.ExchangeRate, g.Rounding, g.VIPExchangeRate)
 	}
 }

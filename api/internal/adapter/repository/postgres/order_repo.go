@@ -78,7 +78,8 @@ func withOrderDetails(db *gorm.DB) *gorm.DB {
 
 // withPayments maps the orders to the domain and loads their payment
 // records, adjustments and tracking numbers, each by created_at then id, and their confirmed
-// cost shares, by the cost's created_at then id.
+// cost shares, by the cost's created_at then id. It also marks the orders of
+// VIPs (Order.VIP): every loaded order passes through here.
 func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error) {
 	out := make([]*groupbuy.Order, 0, len(models))
 	if len(models) == 0 {
@@ -91,6 +92,17 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 		o := m.ToDomain()
 		byID[m.ID] = o
 		out = append(out, o)
+	}
+	// Which of them belong to a VIP of their group buy (VP-03), one query for
+	// all.
+	var vips []string
+	if err := db.Raw(`SELECT o.id FROM orders o
+		JOIN group_buy_vips v ON v.group_buy_id = o.group_buy_id AND v.user_id = o.user_id
+		WHERE o.id IN ?`, ids).Scan(&vips).Error; err != nil {
+		return nil, err
+	}
+	for _, id := range vips {
+		byID[id].VIP = true
 	}
 	var payments []*model.Payment
 	if err := db.Where("order_id IN ?", ids).Order("created_at, id").Find(&payments).Error; err != nil {
@@ -139,18 +151,20 @@ func withPayments(db *gorm.DB, models []*model.Order) ([]*groupbuy.Order, error)
 // groupbuy.GroupBuy.OrderTotals sums from a loaded order; the two must
 // agree (TestAmounts_ListMatchesSingle). The per-item and original sums
 // skip failed items; a missing unit price adds 0. The original price of an
-// item is its spec's own, else its product's (A-2, PR-13).
+// item is its spec's own, else its product's (A-2, PR-13). The order of a VIP
+// takes the VIP price where there is one (VP-03).
 const orderTotalsSQL = `
 SELECT o.id AS order_id,
 	o.user_id,
 	o.shipping_fee,
+	(v.user_id IS NOT NULL) AS vip,
 	COALESCE((SELECT sum(oi.quantity)
 		FROM order_items oi
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS quantity,
 	COALESCE((SELECT sum(COALESCE(oi.unit_price, 0) * oi.quantity)
 		FROM order_items oi
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS items_at_unit_price,
-	COALESCE((SELECT sum(s.price_final * oi.quantity)
+	COALESCE((SELECT sum(CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END * oi.quantity)
 		FROM order_items oi
 		JOIN product_specs s ON s.id = oi.spec_id
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS items_at_final,
@@ -164,6 +178,7 @@ SELECT o.id AS order_id,
 	COALESCE((SELECT sum(amount) FROM cost_shares WHERE order_id = o.id), 0)::bigint AS cost_shares,
 	COALESCE((SELECT sum(amount) FROM payments WHERE order_id = o.id AND status = 'pending'), 0)::bigint AS pending
 FROM orders o
+LEFT JOIN group_buy_vips v ON v.group_buy_id = o.group_buy_id AND v.user_id = o.user_id
 WHERE o.group_buy_id = ?
 ORDER BY o.id`
 
@@ -196,6 +211,7 @@ type orderTotalsRow struct {
 	OrderID          string
 	UserID           string
 	ShippingFee      int64
+	VIP              bool `gorm:"column:vip"`
 	Quantity         int
 	ItemsAtUnitPrice int64
 	ItemsAtFinal     int64
@@ -217,6 +233,7 @@ func (row orderTotalsRow) totals() groupbuy.OrderTotals {
 		Confirmed:        row.Confirmed,
 		Pending:          row.Pending,
 		Quantity:         row.Quantity,
+		VIP:              row.VIP,
 	}
 }
 
@@ -355,11 +372,18 @@ func (r *GroupBuyRepository) GetOrderByPickupCode(ctx context.Context, code stri
 // lockSpecsSQL locks the requested specs that belong to the group buy, by
 // ID (algorithms.md: specs before orders, each kind by ID).
 const lockSpecsSQL = `
-SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final
+SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final, s.vip_price_final
 FROM product_specs s JOIN products p ON p.id = s.product_id
 WHERE s.id IN ? AND p.group_buy_id = ?
 ORDER BY s.id
 FOR UPDATE OF s`
+
+// lockedSpecRow is a row of lockSpecsSQL: the VIP price column is named here
+// because GORM would not derive its name from the field.
+type lockedSpecRow struct {
+	groupbuy.LockedSpec `gorm:"embedded"`
+	VIPPrice            *int64 `gorm:"column:vip_price_final"`
+}
 
 // SaveOrder runs a member's order save; see groupbuy.Repository.
 func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID string, specIDs []string,
@@ -387,12 +411,13 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 
 		specs := make(map[string]*groupbuy.LockedSpec, len(specIDs))
 		if len(specIDs) > 0 {
-			var rows []*groupbuy.LockedSpec
+			var rows []*lockedSpecRow
 			if err := tx.Raw(lockSpecsSQL, specIDs, groupBuyID).Scan(&rows).Error; err != nil {
 				return err
 			}
 			for _, s := range rows {
-				specs[s.ID] = s
+				s.LockedSpec.VIPPriceFinal = s.VIPPrice
+				specs[s.ID] = &s.LockedSpec
 			}
 			for _, id := range specIDs {
 				if specs[id] == nil {

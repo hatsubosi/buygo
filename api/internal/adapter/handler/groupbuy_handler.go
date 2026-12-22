@@ -208,6 +208,72 @@ func (h *GroupBuyHandler) AddManagersFromFavorites(ctx context.Context, req *con
 	return connect.NewResponse(out), nil
 }
 
+func (h *GroupBuyHandler) SetGroupBuyVipRate(ctx context.Context, req *connect.Request[v1.SetGroupBuyVipRateRequest]) (*connect.Response[v1.SetGroupBuyVipRateResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	v, repriced, err := h.svc.SetGroupBuyVipRate(ctx, req.Msg.GroupBuyId, req.Msg.VipExchangeRate)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.SetGroupBuyVipRateResponse{
+		GroupBuy:         toProtoGroupBuy(v, h.images),
+		RepricedProducts: toProtoProducts(repriced, h.images),
+	}), nil
+}
+
+func (h *GroupBuyHandler) ListGroupBuyVips(ctx context.Context, req *connect.Request[v1.ListGroupBuyVipsRequest]) (*connect.Response[v1.ListGroupBuyVipsResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	users, total, err := h.svc.ListGroupBuyVips(ctx, req.Msg.GroupBuyId, limit, offset)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.ListGroupBuyVipsResponse{PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}
+	for _, u := range users {
+		out.Users = append(out.Users, toProtoUserRef(u))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *GroupBuyHandler) AddGroupBuyVip(ctx context.Context, req *connect.Request[v1.AddGroupBuyVipRequest]) (*connect.Response[v1.AddGroupBuyVipResponse], error) {
+	if err := checkIDs([]string{req.Msg.GroupBuyId, req.Msg.UserId}); err != nil {
+		return nil, err
+	}
+	if err := h.svc.AddGroupBuyVip(ctx, req.Msg.GroupBuyId, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AddGroupBuyVipResponse{}), nil
+}
+
+func (h *GroupBuyHandler) RemoveGroupBuyVip(ctx context.Context, req *connect.Request[v1.RemoveGroupBuyVipRequest]) (*connect.Response[v1.RemoveGroupBuyVipResponse], error) {
+	if err := checkIDs([]string{req.Msg.GroupBuyId, req.Msg.UserId}); err != nil {
+		return nil, err
+	}
+	if err := h.svc.RemoveGroupBuyVip(ctx, req.Msg.GroupBuyId, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RemoveGroupBuyVipResponse{}), nil
+}
+
+func (h *GroupBuyHandler) AddGroupBuyVipsFromFavorites(ctx context.Context, req *connect.Request[v1.AddGroupBuyVipsFromFavoritesRequest]) (*connect.Response[v1.AddGroupBuyVipsFromFavoritesResponse], error) {
+	if err := checkID(req.Msg.GroupBuyId); err != nil {
+		return nil, err
+	}
+	if err := checkIDs(req.Msg.UserIds); err != nil {
+		return nil, err
+	}
+	if err := h.svc.AddGroupBuyVipsFromFavorites(ctx, req.Msg.GroupBuyId, req.Msg.UserIds); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AddGroupBuyVipsFromFavoritesResponse{}), nil
+}
+
 func (h *GroupBuyHandler) AddProduct(ctx context.Context, req *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {
 	if err := checkID(req.Msg.GroupBuyId); err != nil {
 		return nil, err

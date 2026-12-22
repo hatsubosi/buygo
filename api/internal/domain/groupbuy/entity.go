@@ -112,6 +112,10 @@ type GroupBuy struct {
 	ActualExchangeRate *decimal.Decimal // nil: unknown
 	Rounding           *RoundingConfig
 	PricingMode        PricingMode
+	// VIPExchangeRate is the second quoted rate, for the members on the VIP
+	// list (VP-01); nil: none. The list itself is not on the group buy: each
+	// order says whether its member is on it (Order.VIP).
+	VIPExchangeRate *decimal.Decimal
 
 	NoticeText          string
 	ExpectedArrivalText string
@@ -176,13 +180,20 @@ const (
 	AccessManageList
 )
 
+// MaxVips is the size of one group buy's VIP list (VP-07).
+const MaxVips = 200
+
 // Redact blanks the settings the access level may not see (A-1b, GB-19):
 // the actual exchange rate for everyone but managers; the transfer
 // instructions and the shared store links for everyone without an order.
 // The managers are cleared for everyone but managers. The organizer contacts
 // (GB-23) go to everyone with an order, and to everyone when the creator chose
-// so; no list carries them.
-func (g *GroupBuy) Redact(a Access) {
+// so; no list carries them. The VIP rate and every VIP price go only to
+// managers and to a caller who is a VIP of this group buy (VP-08).
+func (g *GroupBuy) Redact(a Access, viewerIsVIP bool) {
+	if a < AccessManage && !viewerIsVIP {
+		g.hideVipPrices()
+	}
 	switch a {
 	case AccessManage:
 		return
@@ -206,6 +217,18 @@ func (g *GroupBuy) Redact(a Access) {
 	}
 }
 
+// hideVipPrices blanks the VIP rate and the VIP price of every product and
+// spec.
+func (g *GroupBuy) hideVipPrices() {
+	g.VIPExchangeRate = nil
+	for _, p := range g.Products {
+		p.VIPPriceFinal = nil
+		for _, s := range p.Specs {
+			s.VIPPriceFinal = nil
+		}
+	}
+}
+
 // Product is one item of a group buy. ImageKey is an uploaded image;
 // ExternalImageURL an image elsewhere, shown while there is no ImageKey.
 type Product struct {
@@ -219,9 +242,12 @@ type Product struct {
 	PriceOriginal    decimal.Decimal
 	ExchangeRate     *decimal.Decimal // nil: the group buy's rate
 	PriceFinal       int64
-	Rounding         *RoundingConfig // nil: the group buy's rounding
-	SortOrder        int
-	Specs            []*ProductSpec
+	// VIPPriceFinal is what a VIP pays; nil when the group buy has no VIP
+	// rate or the product has its own rate (VP-01). Set by Reprice.
+	VIPPriceFinal *int64
+	Rounding      *RoundingConfig // nil: the group buy's rounding
+	SortOrder     int
+	Specs         []*ProductSpec
 }
 
 // Overrides reports whether the product has its own rate or rounding.
@@ -262,6 +288,9 @@ type ProductSpec struct {
 	// PriceFinal is what one unit of the spec costs in TWD, set by
 	// Product.Reprice.
 	PriceFinal int64
+	// VIPPriceFinal is what one unit costs a VIP, set by Product.Reprice;
+	// nil: the same as PriceFinal (VP-01).
+	VIPPriceFinal *int64
 	// OrderedQuantity is the quantity of the non-failed order items of this
 	// spec, read with the spec; it is never written.
 	OrderedQuantity int
@@ -336,7 +365,10 @@ type Order struct {
 	NoticeAgreedAt       *time.Time
 	// PickupCode is the code behind the order's pickup QR: random, set when the
 	// order is created and never changed (QR-03).
-	PickupCode      string
+	PickupCode string
+	// VIP says whether the member is on the group buy's VIP list, as read with
+	// the order; it is never written with the order.
+	VIP             bool
 	Items           []*OrderItem
 	Payments        []*payment.Record // loaded only where the amounts are needed
 	Adjustments     []*Adjustment     // loaded with Payments
@@ -604,6 +636,27 @@ type Repository interface {
 	// sums equal GroupBuy.OrderTotals of each loaded order.
 	// domainerr.ErrNotFound if the group buy does not exist.
 	ListOrderTotals(ctx context.Context, groupBuyID string) (Pricing, map[string]OrderTotals, error)
+	// SetVipRate locks the group buy row (FOR UPDATE), loads it, and calls
+	// change in the same transaction. If change returns a group buy, its VIP
+	// rate, updated_at and every product's prices are written; if it returns
+	// an error, nothing is.
+	SetVipRate(ctx context.Context, id string, change func(current *GroupBuy) (*GroupBuy, error)) (*GroupBuy, error)
+	// ListVips reads, from one snapshot, the group buy, calls check with it,
+	// and returns one page of the VIPs by display name, then user ID, and the
+	// total.
+	ListVips(ctx context.Context, groupBuyID string, limit, offset int, check func(gb *GroupBuy) error) ([]*user.User, int, error)
+	// AddVips locks the group buy row (FOR UPDATE), loads it, calls check, and
+	// then puts userIDs (distinct) on the VIP list: each user's row is locked
+	// as a live one (domainerr.ErrNotFound), and when listOwnerID is not empty
+	// every ID must be on that user's favourite-VIP list (ErrNotFound,
+	// nobody added). Someone already listed is no error. More than MaxVips is
+	// domainerr.ErrFailedPrecondition and nobody is added.
+	AddVips(ctx context.Context, groupBuyID, listOwnerID string, userIDs []string, now time.Time, check func(current *GroupBuy) error) error
+	// RemoveVip locks the group buy row (FOR UPDATE), loads it, calls check,
+	// and takes userID off the VIP list; domainerr.ErrNotFound if not on it.
+	RemoveVip(ctx context.Context, groupBuyID, userID string, check func(current *GroupBuy) error) error
+	// IsVip reports whether userID is on the group buy's VIP list.
+	IsVip(ctx context.Context, groupBuyID, userID string) (bool, error)
 	// HasOrder reports whether userID has an order in the group buy.
 	HasOrder(ctx context.Context, groupBuyID, userID string) (bool, error)
 	// ListInvites lists the invites that are not revoked and are unexpired at
@@ -695,6 +748,7 @@ type LockedSpec struct {
 	MaxQuantity    *int
 	PerPersonLimit *int
 	PriceFinal     int64
+	VIPPriceFinal  *int64
 }
 
 // OrderTx answers what an order save needs to know inside its transaction,

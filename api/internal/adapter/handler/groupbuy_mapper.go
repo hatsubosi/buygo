@@ -112,6 +112,8 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 		CanManage:              v.CanManage,
 		IsCreator:              v.IsCreator,
 		ProductCount:           safeIntToInt32(len(gb.Products)),
+		VipExchangeRate:        decimalString(gb.VIPExchangeRate),
+		ViewerIsVip:            v.ViewerIsVIP,
 	}
 	if v.CanManage {
 		for _, m := range gb.Managers {
@@ -208,6 +210,7 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 			Remaining:       optionalInt32(sp.Remaining()),
 			PriceOriginal:   decimalString(sp.PriceOriginal),
 			PriceFinal:      sp.PriceFinal,
+			VipPriceFinal:   sp.VIPPriceFinal,
 		})
 	}
 	return &v1.Product{
@@ -220,6 +223,7 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 		ExchangeRate:  decimalString(p.ExchangeRate),
 		Rounding:      toProtoRounding(p.Rounding),
 		PriceFinal:    p.PriceFinal,
+		VipPriceFinal: p.VIPPriceFinal,
 		SourceUrl:     p.SourceURL,
 		SortOrder:     safeIntToInt32(p.SortOrder),
 		Specs:         specs,

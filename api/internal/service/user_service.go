@@ -237,6 +237,40 @@ func (s *UserService) RevokeAccessToken(ctx context.Context, tokenID string) err
 	return s.tokens.Revoke(ctx, id.UserID, tokenID, s.now())
 }
 
+// ListFavoriteVips returns the caller's own favourite VIPs (VP-10). Only
+// for callers who manage something: otherwise adding a bare ID and reading the
+// list back would be a name lookup for any member.
+func (s *UserService) ListFavoriteVips(ctx context.Context, limit, offset int) ([]*user.User, int, error) {
+	id, err := s.requireManager(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	limit, offset = pageBounds(limit, offset)
+	return s.management.ListFavoriteVips(ctx, id.UserID, limit, offset)
+}
+
+// AddFavoriteVip puts a user on the caller's favourite-VIP list (VP-10).
+func (s *UserService) AddFavoriteVip(ctx context.Context, userID string) error {
+	id, err := s.requireManager(ctx)
+	if err != nil {
+		return err
+	}
+	if userID == id.UserID {
+		return invalid("不能把自己加進常用 VIP")
+	}
+	return s.management.AddFavoriteVip(ctx, id.UserID, userID, s.now())
+}
+
+// RemoveFavoriteVip takes a user off the caller's favourite-VIP list; VIP
+// lists of group buys do not change.
+func (s *UserService) RemoveFavoriteVip(ctx context.Context, userID string) error {
+	id, err := s.requireManager(ctx)
+	if err != nil {
+		return err
+	}
+	return s.management.RemoveFavoriteVip(ctx, id.UserID, userID)
+}
+
 // LookupUser returns the user with exactly this id, for callers who manage
 // anything. A suspended user is returned like anyone else.
 func (s *UserService) LookupUser(ctx context.Context, userID string) (*user.User, error) {

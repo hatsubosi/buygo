@@ -70,7 +70,7 @@ func TestProductReprice_SpecsUseOwnPriceOrTheProducts(t *testing.T) {
 	}
 	rounding := &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 1}
 
-	p.Reprice(decimal.RequireFromString("0.213"), rounding)
+	p.Reprice(decimal.RequireFromString("0.213"), rounding, nil)
 
 	assert.Equal(t, int64(220), p.PriceFinal, "1000 × 0.213 = 213, up to tens")
 	assert.Equal(t, int64(220), p.Specs[0].PriceFinal, "no own price: the product's")
@@ -87,7 +87,7 @@ func TestProductReprice_SpecsFollowTheProductsOverride(t *testing.T) {
 		Specs:         []*groupbuy.ProductSpec{{Name: "300ml", PriceOriginal: &own}},
 	}
 
-	p.Reprice(decimal.RequireFromString("0.3"), &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 2})
+	p.Reprice(decimal.RequireFromString("0.3"), &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethodCeil, Digit: 2}, nil)
 
 	assert.Equal(t, int64(200), p.PriceFinal)
 	assert.Equal(t, int64(400), p.Specs[0].PriceFinal, "the product's rate and rounding, not the group buy's")

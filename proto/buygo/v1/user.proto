@@ -100,6 +100,21 @@ service UserService {
   // Access: Authenticated
   rpc RemoveFavoriteManager(RemoveFavoriteManagerRequest) returns (RemoveFavoriteManagerResponse);
 
+  // ListFavoriteVips lists the caller's favourite VIPs (rule VP-10). Only for callers who
+  // manage something.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc ListFavoriteVips(ListFavoriteVipsRequest) returns (ListFavoriteVipsResponse);
+
+  // AddFavoriteVip puts a user on the caller's favourite-VIP list; not oneself. At most 50.
+  // Adding twice is not an error.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc AddFavoriteVip(AddFavoriteVipRequest) returns (AddFavoriteVipResponse);
+
+  // RemoveFavoriteVip takes a user off the caller's favourite-VIP list. It does not change
+  // any group buy's VIP list.
+  // Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+  rpc RemoveFavoriteVip(RemoveFavoriteVipRequest) returns (RemoveFavoriteVipResponse);
+
   // LookupUser returns the display name and avatar of the user with exactly this id, so a
   // manager can confirm who they are about to create an order for or transfer to.
   // There is no search by name. Suspended users are returned like anyone else.
@@ -323,6 +338,28 @@ message RemoveFavoriteManagerRequest {
 }
 
 message RemoveFavoriteManagerResponse {}
+
+message ListFavoriteVipsRequest {
+  Page page = 1;
+}
+
+message ListFavoriteVipsResponse {
+  // Ordered by display name, then by user id.
+  repeated UserRef users = 1;
+  PageInfo page_info = 2;
+}
+
+message AddFavoriteVipRequest {
+  string user_id = 1;
+}
+
+message AddFavoriteVipResponse {}
+
+message RemoveFavoriteVipRequest {
+  string user_id = 1;
+}
+
+message RemoveFavoriteVipResponse {}
 
 message LookupUserRequest {
   string user_id = 1;

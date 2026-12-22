@@ -104,6 +104,10 @@
 - [buygo/v1/groupbuy.proto](#buygo_v1_groupbuy-proto)
     - [AddCostRequest](#buygo-v1-AddCostRequest)
     - [AddCostResponse](#buygo-v1-AddCostResponse)
+    - [AddGroupBuyVipRequest](#buygo-v1-AddGroupBuyVipRequest)
+    - [AddGroupBuyVipResponse](#buygo-v1-AddGroupBuyVipResponse)
+    - [AddGroupBuyVipsFromFavoritesRequest](#buygo-v1-AddGroupBuyVipsFromFavoritesRequest)
+    - [AddGroupBuyVipsFromFavoritesResponse](#buygo-v1-AddGroupBuyVipsFromFavoritesResponse)
     - [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest)
     - [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse)
     - [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest)
@@ -185,6 +189,8 @@
     - [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest)
     - [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse)
     - [ListGroupBuyOrdersResponse.FilterCountsEntry](#buygo-v1-ListGroupBuyOrdersResponse-FilterCountsEntry)
+    - [ListGroupBuyVipsRequest](#buygo-v1-ListGroupBuyVipsRequest)
+    - [ListGroupBuyVipsResponse](#buygo-v1-ListGroupBuyVipsResponse)
     - [ListGroupBuysRequest](#buygo-v1-ListGroupBuysRequest)
     - [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse)
     - [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest)
@@ -212,6 +218,8 @@
     - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
     - [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest)
     - [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse)
+    - [RemoveGroupBuyVipRequest](#buygo-v1-RemoveGroupBuyVipRequest)
+    - [RemoveGroupBuyVipResponse](#buygo-v1-RemoveGroupBuyVipResponse)
     - [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest)
     - [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse)
     - [RepriceOrdersRequest](#buygo-v1-RepriceOrdersRequest)
@@ -222,6 +230,8 @@
     - [Rounding](#buygo-v1-Rounding)
     - [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest)
     - [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse)
+    - [SetGroupBuyVipRateRequest](#buygo-v1-SetGroupBuyVipRateRequest)
+    - [SetGroupBuyVipRateResponse](#buygo-v1-SetGroupBuyVipRateResponse)
     - [SetOrderPickupRequest](#buygo-v1-SetOrderPickupRequest)
     - [SetOrderPickupResponse](#buygo-v1-SetOrderPickupResponse)
     - [SpecInput](#buygo-v1-SpecInput)
@@ -282,6 +292,8 @@
     - [AccessToken](#buygo-v1-AccessToken)
     - [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest)
     - [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse)
+    - [AddFavoriteVipRequest](#buygo-v1-AddFavoriteVipRequest)
+    - [AddFavoriteVipResponse](#buygo-v1-AddFavoriteVipResponse)
     - [AdminUser](#buygo-v1-AdminUser)
     - [Announcement](#buygo-v1-Announcement)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
@@ -309,6 +321,8 @@
     - [ListAnnouncementsResponse](#buygo-v1-ListAnnouncementsResponse)
     - [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest)
     - [ListFavoriteManagersResponse](#buygo-v1-ListFavoriteManagersResponse)
+    - [ListFavoriteVipsRequest](#buygo-v1-ListFavoriteVipsRequest)
+    - [ListFavoriteVipsResponse](#buygo-v1-ListFavoriteVipsResponse)
     - [ListUsersRequest](#buygo-v1-ListUsersRequest)
     - [ListUsersResponse](#buygo-v1-ListUsersResponse)
     - [LookupUserRequest](#buygo-v1-LookupUserRequest)
@@ -316,6 +330,8 @@
     - [Me](#buygo-v1-Me)
     - [RemoveFavoriteManagerRequest](#buygo-v1-RemoveFavoriteManagerRequest)
     - [RemoveFavoriteManagerResponse](#buygo-v1-RemoveFavoriteManagerResponse)
+    - [RemoveFavoriteVipRequest](#buygo-v1-RemoveFavoriteVipRequest)
+    - [RemoveFavoriteVipResponse](#buygo-v1-RemoveFavoriteVipResponse)
     - [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest)
     - [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse)
     - [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest)
@@ -1970,6 +1986,58 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 
 
 
+<a name="buygo-v1-AddGroupBuyVipRequest"></a>
+
+### AddGroupBuyVipRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddGroupBuyVipResponse"></a>
+
+### AddGroupBuyVipResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-AddGroupBuyVipsFromFavoritesRequest"></a>
+
+### AddGroupBuyVipsFromFavoritesRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| user_ids | [string](#string) | repeated | 1 to 50 ids. |
+
+
+
+
+
+
+<a name="buygo-v1-AddGroupBuyVipsFromFavoritesResponse"></a>
+
+### AddGroupBuyVipsFromFavoritesResponse
+
+
+
+
+
+
+
 <a name="buygo-v1-AddManagersFromFavoritesRequest"></a>
 
 ### AddManagersFromFavoritesRequest
@@ -3115,6 +3183,8 @@ One order item&#39;s part of an allocation.
 | managers | [UserRef](#buygo-v1-UserRef) | repeated | Managers and invites. Returned only when can_manage is true. invites lists every invite that is not revoked and is either unexpired or already used, newest first. |
 | invites | [ManagerInvite](#buygo-v1-ManagerInvite) | repeated |  |
 | order_count | [int32](#int32) |  | Number of orders. Returned only when can_manage is true. |
+| vip_exchange_rate | [string](#string) |  | The quoted rate of VIP members (decimal string, rule VP-01). Empty when there is none, and for callers who neither manage the group buy nor are one of its VIPs (VP-08). |
+| viewer_is_vip | [bool](#bool) |  | True when the caller is on the VIP list and a VIP rate is set, so their prices are the VIP ones. Set by GetGroupBuy only. Managers receive the VIP fields without being VIPs. |
 
 
 
@@ -3262,6 +3332,38 @@ Settings a creator or manager can edit. Used by create and update.
 | ----- | ---- | ----- | ----------- |
 | key | [int32](#int32) |  |  |
 | value | [int32](#int32) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListGroupBuyVipsRequest"></a>
+
+### ListGroupBuyVipsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListGroupBuyVipsResponse"></a>
+
+### ListGroupBuyVipsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| users | [UserRef](#buygo-v1-UserRef) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 
 
 
@@ -3670,6 +3772,7 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | source_url | [string](#string) |  |  |
 | sort_order | [int32](#int32) |  |  |
 | specs | [ProductSpec](#buygo-v1-ProductSpec) | repeated |  |
+| vip_price_final | [int64](#int64) | optional | The VIP price of the product&#39;s original price (VP-01), like ProductSpec.vip_price_final. |
 
 
 
@@ -3720,6 +3823,7 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | remaining | [int32](#int32) | optional | max_quantity - ordered_quantity. Unset when unlimited. |
 | price_original | [string](#string) |  | This spec&#39;s own original price in the group buy&#39;s source currency (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Always empty for the default spec (PR-13). |
 | price_final | [int64](#int64) |  | What one unit of this spec costs in TWD: the spec&#39;s own price_original (or the product&#39;s) converted with the product&#39;s effective rate and rounding (A-2). Equals the product&#39;s price_final when price_original is empty. Order unit prices come from this value. |
+| vip_price_final | [int64](#int64) | optional | What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate. |
 
 
 
@@ -3770,6 +3874,32 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveGroupBuyVipRequest"></a>
+
+### RemoveGroupBuyVipRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveGroupBuyVipResponse"></a>
+
+### RemoveGroupBuyVipResponse
+
 
 
 
@@ -3928,6 +4058,38 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | ----- | ---- | ----- | ----------- |
 | order | [Order](#buygo-v1-Order) |  | Unset when the save removed the last item and the order was cancelled. |
 | cancelled | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-SetGroupBuyVipRateRequest"></a>
+
+### SetGroupBuyVipRateRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| vip_exchange_rate | [string](#string) |  | Decimal string like exchange_rate; empty clears the VIP rate. |
+
+
+
+
+
+
+<a name="buygo-v1-SetGroupBuyVipRateResponse"></a>
+
+### SetGroupBuyVipRateResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
+| repriced_products | [Product](#buygo-v1-Product) | repeated | The products whose VIP price (or price) changed. |
 
 
 
@@ -4629,6 +4791,11 @@ GroupBuyService manages group buying projects, products, and pricing.
 | RevokeManagerInvite | [RevokeManagerInviteRequest](#buygo-v1-RevokeManagerInviteRequest) | [RevokeManagerInviteResponse](#buygo-v1-RevokeManagerInviteResponse) | RevokeManagerInvite makes an invite link unusable. The invite must belong to a group buy. Access: Authenticated (creator) |
 | RemoveManager | [RemoveManagerRequest](#buygo-v1-RemoveManagerRequest) | [RemoveManagerResponse](#buygo-v1-RemoveManagerResponse) | RemoveManager removes a manager. A manager may remove themself; favourite-manager lists are not changed. Access: Authenticated (creator; or a manager when user_id is the caller) |
 | AddManagersFromFavorites | [AddManagersFromFavoritesRequest](#buygo-v1-AddManagersFromFavoritesRequest) | [AddManagersFromFavoritesResponse](#buygo-v1-AddManagersFromFavoritesResponse) | AddManagersFromFavorites makes users from the caller&#39;s favourite-manager list managers right away, with no invite. Every user_id must be on the caller&#39;s own list, otherwise nothing is added. Users who already are the creator or a manager are skipped. Not for access tokens (rule TK-05). Access: Authenticated (creator) |
+| SetGroupBuyVipRate | [SetGroupBuyVipRateRequest](#buygo-v1-SetGroupBuyVipRateRequest) | [SetGroupBuyVipRateResponse](#buygo-v1-SetGroupBuyVipRateResponse) | SetGroupBuyVipRate sets or clears the quoted rate of VIP members and recomputes every product&#39;s VIP price. Lines already saved keep their unit price; whole-order amounts follow. Refused on an archived group buy. Access: Authenticated (creator) |
+| ListGroupBuyVips | [ListGroupBuyVipsRequest](#buygo-v1-ListGroupBuyVipsRequest) | [ListGroupBuyVipsResponse](#buygo-v1-ListGroupBuyVipsResponse) | ListGroupBuyVips lists the group buy&#39;s VIP members by display name, then user id. Access: Authenticated (creator or manager) |
+| AddGroupBuyVip | [AddGroupBuyVipRequest](#buygo-v1-AddGroupBuyVipRequest) | [AddGroupBuyVipResponse](#buygo-v1-AddGroupBuyVipResponse) | AddGroupBuyVip makes a user a VIP member; at most 200. Adding twice is not an error. Refused on an archived group buy. Access: Authenticated (creator) |
+| RemoveGroupBuyVip | [RemoveGroupBuyVipRequest](#buygo-v1-RemoveGroupBuyVipRequest) | [RemoveGroupBuyVipResponse](#buygo-v1-RemoveGroupBuyVipResponse) | RemoveGroupBuyVip takes a user off the VIP list; NotFound when not on it. Refused on an archived group buy. Access: Authenticated (creator) |
+| AddGroupBuyVipsFromFavorites | [AddGroupBuyVipsFromFavoritesRequest](#buygo-v1-AddGroupBuyVipsFromFavoritesRequest) | [AddGroupBuyVipsFromFavoritesResponse](#buygo-v1-AddGroupBuyVipsFromFavoritesResponse) | AddGroupBuyVipsFromFavorites makes users from the caller&#39;s own favourite-VIP list VIP members. Every user_id must be on that list, otherwise nothing is added. Access: Authenticated (creator) |
 | AddProduct | [AddProductRequest](#buygo-v1-AddProductRequest) | [AddProductResponse](#buygo-v1-AddProductResponse) | AddProduct adds one product. With no specs given, a default spec (empty name, no limits) is created. A single spec with an empty name becomes the default spec with its limits. Access: Authenticated (creator or manager) |
 | BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. Intended for AI agents. Access: Authenticated (creator or manager) |
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
@@ -4831,6 +4998,31 @@ UploadService takes the images of group buys, events, products and specs.
 <a name="buygo-v1-AddFavoriteManagerResponse"></a>
 
 ### AddFavoriteManagerResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-AddFavoriteVipRequest"></a>
+
+### AddFavoriteVipRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-AddFavoriteVipResponse"></a>
+
+### AddFavoriteVipResponse
 
 
 
@@ -5251,6 +5443,37 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-ListFavoriteVipsRequest"></a>
+
+### ListFavoriteVipsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListFavoriteVipsResponse"></a>
+
+### ListFavoriteVipsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| users | [UserRef](#buygo-v1-UserRef) | repeated | Ordered by display name, then by user id. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-ListUsersRequest"></a>
 
 ### ListUsersRequest
@@ -5356,6 +5579,31 @@ The caller&#39;s own account.
 <a name="buygo-v1-RemoveFavoriteManagerResponse"></a>
 
 ### RemoveFavoriteManagerResponse
+
+
+
+
+
+
+
+<a name="buygo-v1-RemoveFavoriteVipRequest"></a>
+
+### RemoveFavoriteVipRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| user_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-RemoveFavoriteVipResponse"></a>
+
+### RemoveFavoriteVipResponse
 
 
 
@@ -5665,6 +5913,9 @@ announcements and system administration of users.
 | ListFavoriteManagers | [ListFavoriteManagersRequest](#buygo-v1-ListFavoriteManagersRequest) | [ListFavoriteManagersResponse](#buygo-v1-ListFavoriteManagersResponse) | ListFavoriteManagers lists the caller&#39;s favourite managers, shared by group buys and events. Access: Authenticated |
 | AddFavoriteManager | [AddFavoriteManagerRequest](#buygo-v1-AddFavoriteManagerRequest) | [AddFavoriteManagerResponse](#buygo-v1-AddFavoriteManagerResponse) | AddFavoriteManager puts a user on the caller&#39;s list. The user must currently be a manager of a group buy or event the caller created. At most 50. Adding twice is not an error. Access: Authenticated |
 | RemoveFavoriteManager | [RemoveFavoriteManagerRequest](#buygo-v1-RemoveFavoriteManagerRequest) | [RemoveFavoriteManagerResponse](#buygo-v1-RemoveFavoriteManagerResponse) | RemoveFavoriteManager takes a user off the caller&#39;s list. It does not change where that user already is a manager. Access: Authenticated |
+| ListFavoriteVips | [ListFavoriteVipsRequest](#buygo-v1-ListFavoriteVipsRequest) | [ListFavoriteVipsResponse](#buygo-v1-ListFavoriteVipsResponse) | ListFavoriteVips lists the caller&#39;s favourite VIPs (rule VP-10). Only for callers who manage something. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| AddFavoriteVip | [AddFavoriteVipRequest](#buygo-v1-AddFavoriteVipRequest) | [AddFavoriteVipResponse](#buygo-v1-AddFavoriteVipResponse) | AddFavoriteVip puts a user on the caller&#39;s favourite-VIP list; not oneself. At most 50. Adding twice is not an error. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
+| RemoveFavoriteVip | [RemoveFavoriteVipRequest](#buygo-v1-RemoveFavoriteVipRequest) | [RemoveFavoriteVipResponse](#buygo-v1-RemoveFavoriteVipResponse) | RemoveFavoriteVip takes a user off the caller&#39;s favourite-VIP list. It does not change any group buy&#39;s VIP list. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | LookupUser | [LookupUserRequest](#buygo-v1-LookupUserRequest) | [LookupUserResponse](#buygo-v1-LookupUserResponse) | LookupUser returns the display name and avatar of the user with exactly this id, so a manager can confirm who they are about to create an order for or transfer to. There is no search by name. Suspended users are returned like anyone else. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |
 | GetHomeFeatured | [GetHomeFeaturedRequest](#buygo-v1-GetHomeFeaturedRequest) | [GetHomeFeaturedResponse](#buygo-v1-GetHomeFeaturedResponse) | GetHomeFeatured returns the one item to feature on the home page, if any. Access: Public |
 | GetMyTodos | [GetMyTodosRequest](#buygo-v1-GetMyTodosRequest) | [GetMyTodosResponse](#buygo-v1-GetMyTodosResponse) | GetMyTodos returns things the caller must act on across their orders and registrations. Access: Authenticated |

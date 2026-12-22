@@ -32,13 +32,16 @@ func (r *GroupBuyRepository) OrderBasis(ctx context.Context, groupBuyID string, 
 	return gb, basis, nil
 }
 
-// repriceSQL sets every non-failed item of the group buy to its spec's
-// current price (A-10); items already at it are left alone.
+// repriceSQL sets every non-failed item of the group buy to the current price
+// its member pays for the spec (A-10, VP-04): the VIP price for a VIP where
+// there is one; items already at it are left alone.
 const repriceSQL = `
-UPDATE order_items oi SET unit_price = s.price_final
+UPDATE order_items oi SET unit_price = CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END
 FROM product_specs s, orders o
+LEFT JOIN group_buy_vips v ON v.group_buy_id = o.group_buy_id AND v.user_id = o.user_id
 WHERE s.id = oi.spec_id AND o.id = oi.order_id AND o.group_buy_id = ?
-	AND oi.status <> 'failed' AND oi.unit_price IS DISTINCT FROM s.price_final
+	AND oi.status <> 'failed'
+	AND oi.unit_price IS DISTINCT FROM CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END
 	AND oi.spec_id IN ? AND oi.order_id IN ?`
 
 // RepriceOrders re-prices the group buy's orders; see groupbuy.Repository.

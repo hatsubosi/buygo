@@ -214,6 +214,22 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			s.pay(t, fmt.Sprintf("p-%d-4", mode), o4, "confirmed", single4.Summary.Payable, b4.ID)
 			// Confirmed cost shares: o3's cannot lift it above 0 (-50 + 20).
 			addCostShares(t, db, fmt.Sprintf("cost-%d", mode), s.gb.ID, map[string]int64{o1: 33, o2: 10, o3: 20})
+			// 5: a VIP's order, at the VIP rate 0.2 (VP-03): 10 yen = 2, red 20,
+			// gold 292 (291.6).
+			orgCtx := fixtures.AuthContext(s.org)
+			_, _, err = s.svc.SetGroupBuyVipRate(orgCtx, s.gb.ID, "0.2")
+			require.NoError(t, err)
+			vipLine := func(spec *groupbuy.ProductSpec, qty int, price int64) fixtures.OrderLine {
+				l := s.line(spec, qty, ordered)
+				if l.UnitPrice != nil {
+					l.UnitPrice = &price
+				}
+				return l
+			}
+			o5, b5 := order(5, vipLine(s.plain, 4, 2), vipLine(s.gold, 2, 292), vipLine(s.red, 2, 20))
+			require.NoError(t, s.svc.AddGroupBuyVip(orgCtx, s.gb.ID, b5.ID))
+			// Being a VIP of another group buy changes nothing here.
+			require.NoError(t, s.svc.AddGroupBuyVip(fixtures.AuthContext(other.org), other.gb.ID, b1.ID))
 			// An order of another group buy stays out of the list.
 			ob := buyer(99)
 			otherOrder := fixtures.Order(t, db, fmt.Sprintf("other-order-%d", mode), other.gb.ID, ob.ID, other.line(other.gold, 1, ordered))
@@ -221,8 +237,8 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 
 			list, err := s.svc.ListOrderAmounts(context.Background(), s.gb.ID)
 			require.NoError(t, err)
-			assert.ElementsMatch(t, []string{o1, o2, o3, o4}, keys(list))
-			for _, id := range []string{o1, o2, o3, o4} {
+			assert.ElementsMatch(t, []string{o1, o2, o3, o4, o5}, keys(list))
+			for _, id := range []string{o1, o2, o3, o4, o5} {
 				single, err := s.svc.OrderAmounts(context.Background(), id)
 				require.NoError(t, err)
 				assert.Equal(t, single, list[id], "order %s", id)
@@ -232,7 +248,7 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			repo := postgres.NewGroupBuyRepository(db)
 			_, totals, err := repo.ListOrderTotals(context.Background(), s.gb.ID)
 			require.NoError(t, err)
-			for id, u := range map[string]*user.User{o1: b1, o2: b2, o3: b3, o4: b4} {
+			for id, u := range map[string]*user.User{o1: b1, o2: b2, o3: b3, o4: b4, o5: b5} {
 				o, gb, err := repo.GetUserOrder(context.Background(), s.gb.ID, u.ID)
 				require.NoError(t, err)
 				single, err := gb.OrderTotals(o)
@@ -245,6 +261,15 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			// 4 plain at 3 + 2 red at 25 + 1 gold at 365 + 1 plain at 3 (the
 			// failed golds out); whole-order items have current prices too.
 			assert.Equal(t, int64(4*3+2*25+365+3), totals[o1].ItemsAtFinal)
+			assert.Equal(t, int64(4*2+2*292+2*20), totals[o5].ItemsAtFinal)
+			assert.True(t, totals[o5].VIP)
+			assert.False(t, totals[o1].VIP)
+			if mode == groupbuy.PricingModePerItem {
+				assert.Equal(t, int64(632), list[o5].Goods)
+			} else {
+				// (40 + 2916 + 200) × 0.2 = 631.2.
+				assert.Equal(t, int64(631), list[o5].Goods)
+			}
 
 			// The amounts themselves, so that "both agree" is not "both wrong".
 			single1, err := s.svc.OrderAmounts(context.Background(), o1)

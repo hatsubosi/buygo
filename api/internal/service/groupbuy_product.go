@@ -277,21 +277,25 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 	})
 }
 
-// priceLimitErrors reports a converted price beyond money.MaxAmount: the
-// product's, and each spec's that has its own original price (a spec
-// without one carries the product's). p.Specs are in request order.
+// priceLimitErrors reports a converted price, the VIP price included (VP-02),
+// beyond money.MaxAmount: the product's, and each spec's that has its own
+// original price (a spec without one carries the product's). p.Specs are in request order.
 func priceLimitErrors(p *groupbuy.Product) []ProductFieldError {
 	var errs []ProductFieldError
-	check := func(spec int, v int64) {
+	check := func(spec int, normal int64, vip *int64) {
+		v := normal
+		if vip != nil {
+			v = max(v, *vip)
+		}
 		if err := money.CheckAmount("換算後的價格", v); err != nil {
 			errs = append(errs, ProductFieldError{SpecIndex: spec, Field: "price_original",
 				Message: strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")})
 		}
 	}
-	check(-1, p.PriceFinal)
+	check(-1, p.PriceFinal, p.VIPPriceFinal)
 	for i, sp := range p.Specs {
 		if sp.PriceOriginal != nil {
-			check(i, sp.PriceFinal)
+			check(i, sp.PriceFinal, sp.VIPPriceFinal)
 		}
 	}
 	return errs
@@ -309,7 +313,7 @@ func newProduct(gb *groupbuy.GroupBuy, p *groupbuy.Product) *groupbuy.Product {
 		sp.ID = uuid.NewString()
 		sp.ProductID = p.ID
 	}
-	p.Reprice(gb.ExchangeRate, gb.Rounding)
+	p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate)
 	return p
 }
 
@@ -470,7 +474,7 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 			}
 		}
 
-		p.Reprice(gb.ExchangeRate, gb.Rounding)
+		p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate)
 		if errs := priceLimitErrors(p); len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}

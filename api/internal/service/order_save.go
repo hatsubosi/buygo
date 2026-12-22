@@ -308,7 +308,11 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 				Quantity: delta, Status: groupbuy.OrderItemStatusUnordered, OrderedAt: now,
 			}
 			if gb.PricingMode != groupbuy.PricingModeWholeOrder {
+				// The locked row, not gb.Products, which may be stale.
 				price := spec.PriceFinal
+				if o.VIP && spec.VIPPriceFinal != nil {
+					price = *spec.VIPPriceFinal
+				}
 				item.UnitPrice = &price
 			}
 			w.Insert = append(w.Insert, item)

@@ -32,7 +32,7 @@ func (g *GroupBuy) CheckOrderGoods(o *Order, w *OrderWrite) error {
 	for _, ch := range w.Changes {
 		changed[ch.ID] = ch.Quantity
 	}
-	after := &Order{ID: o.ID}
+	after := &Order{ID: o.ID, VIP: o.VIP}
 	for _, it := range o.Items {
 		if q, ok := changed[it.ID]; ok {
 			if q == 0 {
@@ -52,7 +52,7 @@ func (g *GroupBuy) CheckOrderGoods(o *Order, w *OrderWrite) error {
 	// A converted total this far over would not even fit an int64 after the
 	// rate; the rounding moves it by far less than the margin.
 	if g.PricingMode == PricingModeWholeOrder &&
-		t.ItemsAtOriginal.Mul(g.ExchangeRate).GreaterThan(decimal.NewFromInt(2*money.MaxAmount)) {
+		t.ItemsAtOriginal.Mul(g.Pricing().RateFor(t)).GreaterThan(decimal.NewFromInt(2*money.MaxAmount)) {
 		return invalid("一張訂單的商品金額不能超過 1,000,000,000 元")
 	}
 	return money.CheckAmount("一張訂單的商品金額", g.Pricing().Goods(t))

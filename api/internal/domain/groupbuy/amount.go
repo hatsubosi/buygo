@@ -13,12 +13,22 @@ import (
 type Pricing struct {
 	Mode     PricingMode
 	Rate     decimal.Decimal
-	Rounding *RoundingConfig // nil: round down to whole dollars
+	Rounding *RoundingConfig  // nil: round down to whole dollars
+	VIPRate  *decimal.Decimal // nil: no VIP rate
+}
+
+// RateFor is the quoted rate an order's whole-order goods are converted
+// with: the VIP rate for a VIP's order when there is one (VP-05).
+func (p Pricing) RateFor(t OrderTotals) decimal.Decimal {
+	if t.VIP && p.VIPRate != nil {
+		return *p.VIPRate
+	}
+	return p.Rate
 }
 
 // Pricing returns the group buy's pricing.
 func (g *GroupBuy) Pricing() Pricing {
-	return Pricing{Mode: g.PricingMode, Rate: g.ExchangeRate, Rounding: g.Rounding}
+	return Pricing{Mode: g.PricingMode, Rate: g.ExchangeRate, Rounding: g.Rounding, VIPRate: g.VIPExchangeRate}
 }
 
 // OrderTotals are the sums over one order's rows that its amounts are
@@ -29,8 +39,9 @@ type OrderTotals struct {
 	// Σ unit_price × quantity over the non-failed items; an item without a
 	// unit price (whole-order pricing) adds 0.
 	ItemsAtUnitPrice int64
-	// Σ the spec's current TWD price × quantity over the non-failed items:
-	// ItemsAtUnitPrice after re-pricing (A-10).
+	// Σ the current TWD price the member pays for the spec × quantity over
+	// the non-failed items (the VIP price for a VIP where there is one):
+	// ItemsAtUnitPrice after re-pricing (A-10, VP-04).
 	ItemsAtFinal int64
 	// Σ the spec's effective original price × quantity over the non-failed
 	// items (A-2, PR-13): the spec's own price, else the product's.
@@ -45,6 +56,8 @@ type OrderTotals struct {
 	// Σ quantity over the non-failed items: more than 0 exactly when the
 	// order takes part in cost splits (A-9).
 	Quantity int
+	// VIP: the order's member is on the group buy's VIP list (Order.VIP).
+	VIP bool
 }
 
 // OrderAmounts is what an order costs and where its payment stands
@@ -65,7 +78,7 @@ func (p Pricing) Goods(t OrderTotals) int64 {
 	if p.Rounding != nil {
 		rounding = *p.Rounding
 	}
-	return ConvertPrice(t.ItemsAtOriginal, p.Rate, rounding)
+	return ConvertPrice(t.ItemsAtOriginal, p.RateFor(t), rounding)
 }
 
 // Amounts is an order's goods and its summary from payment.Amounts (A-5,
@@ -87,6 +100,9 @@ func (g *GroupBuy) OrderTotals(o *Order) (OrderTotals, error) {
 	for _, p := range g.Products {
 		for _, s := range p.Specs {
 			finals[s.ID] = s.PriceFinal
+			if o.VIP && s.VIPPriceFinal != nil {
+				finals[s.ID] = *s.VIPPriceFinal
+			}
 			if s.PriceOriginal != nil {
 				originals[s.ID] = *s.PriceOriginal
 			} else {
@@ -94,7 +110,7 @@ func (g *GroupBuy) OrderTotals(o *Order) (OrderTotals, error) {
 			}
 		}
 	}
-	t := OrderTotals{ShippingFee: o.ShippingFee}
+	t := OrderTotals{ShippingFee: o.ShippingFee, VIP: o.VIP}
 	for _, it := range o.Items {
 		original, ok := originals[it.SpecID]
 		if !ok {

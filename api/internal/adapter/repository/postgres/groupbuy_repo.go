@@ -350,17 +350,8 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 			}
 		}
 
-		for _, p := range next.Products {
-			if err := tx.Exec(`UPDATE products SET price_final = ? WHERE id = ? AND group_buy_id = ?`,
-				p.PriceFinal, p.ID, id).Error; err != nil {
-				return err
-			}
-			for _, s := range p.Specs {
-				if err := tx.Exec(`UPDATE product_specs SET price_final = ? WHERE id = ? AND product_id = ?`,
-					s.PriceFinal, s.ID, p.ID).Error; err != nil {
-					return err
-				}
-			}
+		if err := writePrices(tx, id, next.Products); err != nil {
+			return err
 		}
 
 		updated, err = getGroupBuy(tx, id)
@@ -370,6 +361,24 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 		return nil, err
 	}
 	return updated, nil
+}
+
+// writePrices stores the converted prices, the VIP ones included (PR-04,
+// VP-02), of the products of group buy id.
+func writePrices(tx *gorm.DB, id string, products []*groupbuy.Product) error {
+	for _, p := range products {
+		if err := tx.Exec(`UPDATE products SET price_final = ?, vip_price_final = ? WHERE id = ? AND group_buy_id = ?`,
+			p.PriceFinal, p.VIPPriceFinal, p.ID, id).Error; err != nil {
+			return err
+		}
+		for _, s := range p.Specs {
+			if err := tx.Exec(`UPDATE product_specs SET price_final = ?, vip_price_final = ? WHERE id = ? AND product_id = ?`,
+				s.PriceFinal, s.VIPPriceFinal, s.ID, p.ID).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // lifecycleTx answers the status and delete checks inside their transaction.

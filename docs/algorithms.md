@@ -28,6 +28,8 @@
 
 `tracking_numbers` 的列本身不上鎖，只在握著擁有者那一列的鎖時寫入：國內的號碼先拿訂單列 `FOR UPDATE`（第 4 層），海外的號碼先拿團購列 `FOR UPDATE`（第 1 層）；上限也在這把鎖底下數（A-19）。
 
+`group_buy_vips` 與 `favorite_vips` 相同：VIP 名單只在握著團購列 `FOR UPDATE`（第 1 層）時寫入，人數在這把鎖底下數（VP-10）；加入時先團購列、再 `users` 列、再常用 VIP 的列。下單、重新計價握團購列 `FOR SHARE`，所以整筆交易裡名單與 VIP 匯率不變（VP-11）。常用 VIP 比照常用管理員：先鎖擁有者的 `users` 列再數。
+
 **第 1 層（團購列）什麼時候要鎖**：凡是「先檢查團購的狀態或有沒有訂單，再寫入」的交易都要鎖，否則檢查和同時進來的下單會互相穿透：
 
 | 交易 | 鎖法 | 擋下的情況 |
@@ -36,6 +38,7 @@
 | `UpdateMyPickup`、`SetOrderPickup` | 交易一開始對訂單所屬的團購列 `FOR SHARE`，之後才讀 `pickup_options`、再鎖訂單列 | 選取貨方式與「拿掉這種取貨方式」（GB-20）同時發生 |
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」 | 同上（另一邊） |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
+| `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
 | `DeleteProduct`、`UpdateProduct` 刪規格 | 先依 ID 由小到大 `FOR UPDATE` 鎖住要刪的規格列，再查有沒有明細（PR-05） | 刪規格與同時的下單 |
 
 `FOR SHARE` 互相不擋，所以很多人同時下單不會因為這把鎖排隊；只有改設定、改狀態、刪除時才會等。
@@ -113,6 +116,8 @@ effective_status(gb, now):
 
 `invites` 回傳哪些邀請：沒有撤銷，而且（還沒過期，或已經被用過）的全部邀請，依建立時間新到舊。
 也就是說：還能用的、已經用過的（畫面顯示是誰用的）會出現；撤銷的、過期而沒人用的不出現。過期超過 30 天的會被定期清除（A-13），清掉之後也不出現。
+**VIP（VP-08）**：`vip_exchange_rate` 與商品、規格的 `vip_price_final` 只給經營者、系統管理員，以及呼叫者自己在這個團購的 VIP 名單上時；列表一律清掉 VIP 匯率（經營者的列表除外）。`viewer_is_vip` 只由 `GetGroupBuy` 回，呼叫者在名單上**而且**團購有 VIP 匯率才是 true；經營者不在名單上是 false，畫面據此決定顯示哪個價格。
+
 成員要看轉帳說明時已經有訂單了（回報付款的畫面），所以不影響流程。遮欄位的邏輯寫成一個函式，四個 RPC 都呼叫它。
 
 **誰看得到（GB-25、EV-07，開發者 2026-12-19 決定）**：團購與活動各有 `visibility`（`everyone` 或 `signed_in`，資料表的 `visibility` 欄，預設與既有的列都是 `everyone`）。四個 RPC 仍是公開的；規則在 service 裡逐個團購、活動判斷，不靠登入的攔截器。
@@ -192,6 +197,8 @@ RemoveManager(group_buy_id, user_id)：                    # 活動版相同
 系統管理員代創建者操作時，用的是系統管理員**自己的**名單，不是創建者的。
 名單只是方便勾選的清單，不代表任何權限；被加入的人下次開「我經營的」就會看到那個團購或活動，不想管可以自己退出。
 
+常用 VIP（VP-10）照同一套：鎖住擁有者的 `users` 列再數再加，最多 50 人；讀、加、移除都要先是經營者（`PermissionDenied`）；加入團購時只能加自己名單上的（`AddGroupBuyVipsFromFavorites`），整批在團購列的鎖裡做。
+
 ### A-1e 商品的規格：預設規格與以 ID 比對（PR-01、PR-05、PR-06、PR-07）
 
 「預設規格」= 名稱是空字串的規格（`is_default = true`，資料表有 `CHECK ((name = '') = is_default)`）。沒有變體的商品恰好有一個，而且只有它一個。
@@ -253,11 +260,13 @@ floor: n = floor(q)
 ceil:  n = ceil(q)
 round: n = floor(q + 0.5)              # 四捨五入，.5 進位（金額不會是負數）
 price_final = n * unit                 # bigint
+vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商品覆寫了匯率 → NULL（VP-01）
 ```
 
 - 用十進位函式庫（建議 `github.com/shopspring/decimal`；加入前先確認它的現況與授權）。資料庫欄位是 `numeric`，GORM 欄位型別用同一個十進位型別。
 - 必測的數字（現有浮點實作會算錯）：`100 × 0.29` 無條件捨去 = 29；`100 × 0.07` 無條件進位 = 7；`100 × 0.57` 無條件捨去 = 57；`50 × 0.14` 無條件進位 = 7。
 - 另測：`1458 × 0.26`，無條件進位到十位 = 380；四捨五入到十位 = 380；無條件捨去到十位 = 370。
+- VIP 價用**商品的有效進位**；每個寫 `price_final` 的地方都一起寫 `vip_price_final`（VP-02），上限檢查兩個價格都看。
 - 商品的有效匯率 = 商品覆寫值，沒有就用團購的報價匯率。
 - 商品的有效進位 = 商品覆寫值，沒有就用團購的。進位方式與進位位數**要嘛兩個都覆寫、要嘛都不覆寫**（資料表有檢查），匯率的覆寫與進位的覆寫互相獨立。
 - 團購的報價匯率或進位改變時，在同一筆交易內用各自的有效值重算**該團購所有商品**的 `price_final`（兩者都覆寫的商品算出來不變，不必特別排除）。
@@ -295,7 +304,7 @@ price_final = n * unit                 # bigint
         檢查每人限購：want.quantity <= spec.per_person_limit（有設才檢查）
         檢查數量上限（A-4）
         新增一筆明細：quantity = delta、status = unordered、ordered_at = now、
-                      unit_price = 逐項定價時是規格目前的 price_final（PR-13），整單結算時為空
+                      unit_price = 逐項定價時是規格目前的 price_final（PR-13）；訂單主人在 VIP 名單上而鎖住的規格列有 vip_price_final 時用它（VP-03）；整單結算時為空
      delta < 0：
         need = -delta
         依 ordered_at 由晚到早、id 由大到小走過 mine 中 unordered 的明細：
@@ -383,12 +392,14 @@ goods(order):
   整單結算：
      sub = Σ 非失敗明細 (規格的有效原始價格 × quantity)      # 十進位；有效原始價格見 A-2 的 PR-13
      依 A-2 用團購的報價匯率與進位設定把 sub 換算一次
+     （訂單主人在 VIP 名單上且團購有 VIP 匯率 → 用 VIP 匯率，VP-05）
 
 payable(order) = goods + order.shipping_fee
                + Σ cost_shares.amount（這張訂單的）
                + Σ order_adjustments.amount（這張訂單的）
 ```
 
+- 「主人是不是 VIP」跟著訂單一起讀（一次查全部訂單）；彙總查詢 `LEFT JOIN group_buy_vips`，兩邊結果必須一致。
 - 不落地。列表頁要顯示很多張訂單時，用一條彙總查詢一次算出，不要每張訂單各查一次。
 - `shipping_fee` 在還沒選取貨方式時是 0。
 - 報名：`payable = Σ (unit_price × quantity) − registrations.discount_amount`；折扣在儲存報名時算好存起來，見 A-14。
@@ -568,12 +579,12 @@ shares(cost):
 preview:
   對每張訂單：
      old = payable(order)
-     new = 把每筆非失敗明細的 unit_price 換成該規格目前的 price_final 後的 payable
+     new = 把每筆非失敗明細的 unit_price 換成該成員目前價格（VIP 名單上且有 vip_price_final 用它，否則 price_final）後的 payable
      回傳 (order_id, 顯示名稱, old, new, new - old, 已確認收款, 新的差額, 待確認的付款合計)
   另外回傳整個團購的 old_goods_total、new_goods_total：所有訂單的 goods(order)（A-5）換價前與換價後的合計
 apply:
   交易內先依 ID 由小到大 FOR UPDATE 鎖住這個團購所有的規格列（開頭的規則 1），
-  再 UPDATE order_items SET unit_price = product_specs.price_final
+  再 UPDATE order_items SET unit_price = 該訂單主人目前的價格（同上，LEFT JOIN group_buy_vips）
          WHERE 屬於這個團購 AND status <> 'failed'
   回傳實際套用後每個人的金額（和預覽同樣的欄位）
 ```
@@ -805,12 +816,13 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 
 使用者列不刪：訂單、報名、團購、活動與付款紀錄都指著它。改成清掉個資並寫入 `users.deleted_at`（時間用注入的時鐘）。
 
-- 一筆交易，依「共通：鎖的順序」`FOR UPDATE`：他有訂單或開設的 `group_buys`、他有報名或開設的 `events`、他的 `orders`、他的 `registrations`，最後是他的 `users` 列。
+- 一筆交易，依「共通：鎖的順序」`FOR UPDATE`：他有訂單、開設或在 VIP 名單上的 `group_buys`、他有報名或開設的 `events`、他的 `orders`、他的 `registrations`，最後是他的 `users` 列。
 - 鎖完才重新讀，再照這個順序檢查：已刪除 → `Unauthenticated`；停權 → `PermissionDenied`；`confirm_display_name` 去掉前後空白後不等於目前的名稱 → `InvalidArgument`；
   AU-16、AU-17 的任何一項 → `FailedPrecondition` 帶 `DELETION_BLOCKED`。讀到沒鎖住的訂單、報名、團購或活動（鎖的途中才出現）→ `Aborted` 帶 `CONFLICT`。
 - 已付清看 A-6 的差額：差額大於 0 就擋；只回報、還沒確認的不算付清。活動以 `end_time` 判斷，等於現在就算結束。
 - 已封存的團購與活動一律不擋：主辦人已經結案，否則主辦人不處理時，這個人永遠刪不掉。
 - 刪除管理員身分的同時，撤銷他做的、還沒用也還沒撤銷的邀請（GB-24，所有團購與活動）。這個 `UPDATE` 排在刪除 `group_buy_managers` 與 `event_managers` 之後，和 `RemoveManager` 一樣先動管理員列、再動邀請列（順序相反的話，刪除自己和「把同一個人移出管理員」會各拿一種列等對方）；它只動邀請列，不鎖別的團購或活動；接受邀請的交易先鎖團購、再鎖接受者的 `users` 列、最後鎖邀請（「共通：鎖的順序」）：別人接受他的邀請時在邀請列上等這個 `UPDATE`，之後重新判斷「還沒用」，所以被接受的邀請不會被撤銷成兩種狀態；他自己接受時在 `users` 列上等，刪除提交後回 `NotFound`。
+- `favorite_vips` 兩邊都刪；`group_buy_vips` 只刪他沒有訂單的團購的列（有訂單的保留，應付金額才不會變，AU-15）。
 - 他每一張訂單的國內追蹤號碼（TN-07）在同一個交易裡刪除（連同備註），列只在握著他的訂單鎖時動；同一個團購別人的訂單與海外的號碼不動。
 - 付款的 `account_last5` 與 `reject_reason`（PY-07，經營者退回時寫給本人的理由）在同一句 `UPDATE` 清掉，列與鎖和清後五碼的一樣（他的訂單與報名已鎖），不加鎖。退回的付款、金額與 `order_adjustments.label`（AJ-05）不動：刪除只在訂單都結清後才做，理由已經沒有用處，而調整說明解釋的金額還留在經營者的帳上。營運者重做（AU-20）走同一個 `Delete`，所以一樣清。
 - 聯絡方式欄位不能是空的，所以平台寫 `other`、帳號寫「已刪除」。名稱寫「已刪除的使用者」。報到碼留著，它不含個資。

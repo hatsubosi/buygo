@@ -35,7 +35,21 @@ type ManagementRepository interface {
 	// RemoveFavoriteManager takes userID off ownerID's list; not being on it is
 	// no error. It never changes who manages what.
 	RemoveFavoriteManager(ctx context.Context, ownerID, userID string) error
+	// ListFavoriteVips returns one page of ownerID's favourite VIPs ordered
+	// by display name, then user ID, and the total (PG-01).
+	ListFavoriteVips(ctx context.Context, ownerID string, limit, offset int) ([]*User, int, error)
+	// AddFavoriteVip is VP-10: in one transaction it locks the owner's users
+	// row, checks that userID is a live user (domainerr.ErrNotFound) and that
+	// the list has room (domainerr.ErrFailedPrecondition when it holds 50
+	// others) and inserts. Someone already on the list is no error.
+	AddFavoriteVip(ctx context.Context, ownerID, userID string, now time.Time) error
+	// RemoveFavoriteVip takes userID off ownerID's list; not being on it is
+	// no error.
+	RemoveFavoriteVip(ctx context.Context, ownerID, userID string) error
 }
+
+// MaxFavoriteVips is the size of one favourite-VIP list (VP-10).
+const MaxFavoriteVips = 50
 
 // MaxFavoriteManagers is the size of one favourite-manager list (FM-01).
 const MaxFavoriteManagers = 50

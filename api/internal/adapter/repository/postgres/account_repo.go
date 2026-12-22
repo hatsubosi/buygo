@@ -75,7 +75,8 @@ func createdBy(tx *gorm.DB, k ownerKind, userID string) ([]account.Owned, error)
 // algorithms.md. The user's own row comes last: every other transaction that
 // needs it has taken its group buy, event, order or registration before.
 var holdingLocks = []string{
-	`SELECT id FROM group_buys WHERE creator_id = @id OR id IN (SELECT group_buy_id FROM orders WHERE user_id = @id) ORDER BY id FOR UPDATE`,
+	`SELECT id FROM group_buys WHERE creator_id = @id OR id IN (SELECT group_buy_id FROM orders WHERE user_id = @id)
+		OR id IN (SELECT group_buy_id FROM group_buy_vips WHERE user_id = @id) ORDER BY id FOR UPDATE`,
 	`SELECT id FROM events WHERE creator_id = @id OR id IN (SELECT event_id FROM registrations WHERE user_id = @id) ORDER BY id FOR UPDATE`,
 	`SELECT id FROM orders WHERE user_id = @id ORDER BY id FOR UPDATE`,
 	`SELECT id FROM registrations WHERE user_id = @id ORDER BY id FOR UPDATE`,
@@ -100,6 +101,12 @@ var clearUser = []string{
 	`DELETE FROM event_managers WHERE user_id = @id`,
 	`UPDATE manager_invites SET revoked_at = @now WHERE created_by = @id AND used_at IS NULL AND revoked_at IS NULL`,
 	`DELETE FROM favorite_managers WHERE owner_id = @id OR user_id = @id`,
+	`DELETE FROM favorite_vips WHERE owner_id = @id OR user_id = @id`,
+	// The VIP rows of group buys with an order stay: whole-order goods are
+	// computed on every read, so dropping one would raise the payable of
+	// settled and archived orders.
+	`DELETE FROM group_buy_vips v WHERE v.user_id = @id
+		AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.group_buy_id = v.group_buy_id AND o.user_id = v.user_id)`,
 	`DELETE FROM access_tokens WHERE user_id = @id`,
 	`DELETE FROM sessions WHERE user_id = @id`,
 	`DELETE FROM user_identities WHERE user_id = @id`,

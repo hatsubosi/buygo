@@ -306,6 +306,61 @@ func TestRule_PG01_ListsArePaged(t *testing.T) {
 			}}
 	}
 
+	cases["ListFavoriteVips"] = func(t *testing.T) pagedList {
+		h, db := newUserHandler(t)
+		owner := mkUser(t, db, uid(900), "擁有者", user.RoleOrganizer)
+		ctx := fixtures.AuthContext(owner)
+		names := []string{"bravo", "alpha", "bravo", "alpha", "charlie", "bravo"}
+		type named struct{ id, name string }
+		var rows []named
+		for i := len(names) - 1; i >= 0; i-- { // the highest ID first
+			u := mkUser(t, db, uid(i+1), names[i], user.RoleUser)
+			fixtures.FavoriteVip(t, db, owner.ID, u.ID)
+			rows = append(rows, named{u.ID, names[i]})
+		}
+		slices.SortFunc(rows, func(a, b named) int {
+			if c := strings.Compare(a.name, b.name); c != 0 {
+				return c
+			}
+			return strings.Compare(a.id, b.id)
+		})
+		return pagedList{name: "ListFavoriteVips", want: idList(rows, func(r named) string { return r.id }),
+			read: func(p *v1.Page) ([]string, int32, error) {
+				r, err := h.ListFavoriteVips(ctx, connect.NewRequest(&v1.ListFavoriteVipsRequest{Page: p}))
+				if err != nil {
+					return nil, 0, err
+				}
+				return idList(r.Msg.Users, func(x *v1.UserRef) string { return x.Id }), r.Msg.PageInfo.GetTotal(), nil
+			}}
+	}
+
+	cases["ListGroupBuyVips"] = func(t *testing.T) pagedList {
+		db, h, ctx := newGBHandler(t)
+		gb := createGBProto(t, h, ctx, settingsProto())
+		names := []string{"bravo", "alpha", "bravo", "alpha", "charlie", "bravo"}
+		type named struct{ id, name string }
+		var rows []named
+		for i := len(names) - 1; i >= 0; i-- { // the highest ID first
+			u := mkUser(t, db, uid(i+1), names[i], user.RoleUser)
+			exec(t, db, `INSERT INTO group_buy_vips (group_buy_id, user_id) VALUES (?, ?)`, gb.Id, u.ID)
+			rows = append(rows, named{u.ID, names[i]})
+		}
+		slices.SortFunc(rows, func(a, b named) int {
+			if c := strings.Compare(a.name, b.name); c != 0 {
+				return c
+			}
+			return strings.Compare(a.id, b.id)
+		})
+		return pagedList{name: "ListGroupBuyVips", want: idList(rows, func(r named) string { return r.id }),
+			read: func(p *v1.Page) ([]string, int32, error) {
+				r, err := h.ListGroupBuyVips(ctx, connect.NewRequest(&v1.ListGroupBuyVipsRequest{GroupBuyId: gb.Id, Page: p}))
+				if err != nil {
+					return nil, 0, err
+				}
+				return idList(r.Msg.Users, func(x *v1.UserRef) string { return x.Id }), r.Msg.PageInfo.GetTotal(), nil
+			}}
+	}
+
 	cases["ListEvents"] = func(t *testing.T) pagedList {
 		db, h, _ := newEventHandler(t)
 		rows := pgRows(1)
@@ -631,5 +686,5 @@ func TestRule_PG01_EveryListRPCHasPageAndPageInfo(t *testing.T) {
 		}
 		return true
 	})
-	assert.Len(t, checked, 17, "the RPCs found: %v", checked)
+	assert.Len(t, checked, 19, "the RPCs found: %v", checked)
 }

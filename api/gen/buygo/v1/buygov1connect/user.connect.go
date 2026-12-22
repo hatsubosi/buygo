@@ -69,6 +69,15 @@ const (
 	// UserServiceRemoveFavoriteManagerProcedure is the fully-qualified name of the UserService's
 	// RemoveFavoriteManager RPC.
 	UserServiceRemoveFavoriteManagerProcedure = "/buygo.v1.UserService/RemoveFavoriteManager"
+	// UserServiceListFavoriteVipsProcedure is the fully-qualified name of the UserService's
+	// ListFavoriteVips RPC.
+	UserServiceListFavoriteVipsProcedure = "/buygo.v1.UserService/ListFavoriteVips"
+	// UserServiceAddFavoriteVipProcedure is the fully-qualified name of the UserService's
+	// AddFavoriteVip RPC.
+	UserServiceAddFavoriteVipProcedure = "/buygo.v1.UserService/AddFavoriteVip"
+	// UserServiceRemoveFavoriteVipProcedure is the fully-qualified name of the UserService's
+	// RemoveFavoriteVip RPC.
+	UserServiceRemoveFavoriteVipProcedure = "/buygo.v1.UserService/RemoveFavoriteVip"
 	// UserServiceLookupUserProcedure is the fully-qualified name of the UserService's LookupUser RPC.
 	UserServiceLookupUserProcedure = "/buygo.v1.UserService/LookupUser"
 	// UserServiceGetHomeFeaturedProcedure is the fully-qualified name of the UserService's
@@ -151,6 +160,18 @@ type UserServiceClient interface {
 	// user already is a manager.
 	// Access: Authenticated
 	RemoveFavoriteManager(context.Context, *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error)
+	// ListFavoriteVips lists the caller's favourite VIPs (rule VP-10). Only for callers who
+	// manage something.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	ListFavoriteVips(context.Context, *connect.Request[v1.ListFavoriteVipsRequest]) (*connect.Response[v1.ListFavoriteVipsResponse], error)
+	// AddFavoriteVip puts a user on the caller's favourite-VIP list; not oneself. At most 50.
+	// Adding twice is not an error.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	AddFavoriteVip(context.Context, *connect.Request[v1.AddFavoriteVipRequest]) (*connect.Response[v1.AddFavoriteVipResponse], error)
+	// RemoveFavoriteVip takes a user off the caller's favourite-VIP list. It does not change
+	// any group buy's VIP list.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	RemoveFavoriteVip(context.Context, *connect.Request[v1.RemoveFavoriteVipRequest]) (*connect.Response[v1.RemoveFavoriteVipResponse], error)
 	// LookupUser returns the display name and avatar of the user with exactly this id, so a
 	// manager can confirm who they are about to create an order for or transfer to.
 	// There is no search by name. Suspended users are returned like anyone else.
@@ -276,6 +297,24 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("RemoveFavoriteManager")),
 			connect.WithClientOptions(opts...),
 		),
+		listFavoriteVips: connect.NewClient[v1.ListFavoriteVipsRequest, v1.ListFavoriteVipsResponse](
+			httpClient,
+			baseURL+UserServiceListFavoriteVipsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListFavoriteVips")),
+			connect.WithClientOptions(opts...),
+		),
+		addFavoriteVip: connect.NewClient[v1.AddFavoriteVipRequest, v1.AddFavoriteVipResponse](
+			httpClient,
+			baseURL+UserServiceAddFavoriteVipProcedure,
+			connect.WithSchema(userServiceMethods.ByName("AddFavoriteVip")),
+			connect.WithClientOptions(opts...),
+		),
+		removeFavoriteVip: connect.NewClient[v1.RemoveFavoriteVipRequest, v1.RemoveFavoriteVipResponse](
+			httpClient,
+			baseURL+UserServiceRemoveFavoriteVipProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RemoveFavoriteVip")),
+			connect.WithClientOptions(opts...),
+		),
 		lookupUser: connect.NewClient[v1.LookupUserRequest, v1.LookupUserResponse](
 			httpClient,
 			baseURL+UserServiceLookupUserProcedure,
@@ -354,6 +393,9 @@ type userServiceClient struct {
 	listFavoriteManagers  *connect.Client[v1.ListFavoriteManagersRequest, v1.ListFavoriteManagersResponse]
 	addFavoriteManager    *connect.Client[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse]
 	removeFavoriteManager *connect.Client[v1.RemoveFavoriteManagerRequest, v1.RemoveFavoriteManagerResponse]
+	listFavoriteVips      *connect.Client[v1.ListFavoriteVipsRequest, v1.ListFavoriteVipsResponse]
+	addFavoriteVip        *connect.Client[v1.AddFavoriteVipRequest, v1.AddFavoriteVipResponse]
+	removeFavoriteVip     *connect.Client[v1.RemoveFavoriteVipRequest, v1.RemoveFavoriteVipResponse]
 	lookupUser            *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
 	getHomeFeatured       *connect.Client[v1.GetHomeFeaturedRequest, v1.GetHomeFeaturedResponse]
 	getMyTodos            *connect.Client[v1.GetMyTodosRequest, v1.GetMyTodosResponse]
@@ -429,6 +471,21 @@ func (c *userServiceClient) AddFavoriteManager(ctx context.Context, req *connect
 // RemoveFavoriteManager calls buygo.v1.UserService.RemoveFavoriteManager.
 func (c *userServiceClient) RemoveFavoriteManager(ctx context.Context, req *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error) {
 	return c.removeFavoriteManager.CallUnary(ctx, req)
+}
+
+// ListFavoriteVips calls buygo.v1.UserService.ListFavoriteVips.
+func (c *userServiceClient) ListFavoriteVips(ctx context.Context, req *connect.Request[v1.ListFavoriteVipsRequest]) (*connect.Response[v1.ListFavoriteVipsResponse], error) {
+	return c.listFavoriteVips.CallUnary(ctx, req)
+}
+
+// AddFavoriteVip calls buygo.v1.UserService.AddFavoriteVip.
+func (c *userServiceClient) AddFavoriteVip(ctx context.Context, req *connect.Request[v1.AddFavoriteVipRequest]) (*connect.Response[v1.AddFavoriteVipResponse], error) {
+	return c.addFavoriteVip.CallUnary(ctx, req)
+}
+
+// RemoveFavoriteVip calls buygo.v1.UserService.RemoveFavoriteVip.
+func (c *userServiceClient) RemoveFavoriteVip(ctx context.Context, req *connect.Request[v1.RemoveFavoriteVipRequest]) (*connect.Response[v1.RemoveFavoriteVipResponse], error) {
+	return c.removeFavoriteVip.CallUnary(ctx, req)
 }
 
 // LookupUser calls buygo.v1.UserService.LookupUser.
@@ -534,6 +591,18 @@ type UserServiceHandler interface {
 	// user already is a manager.
 	// Access: Authenticated
 	RemoveFavoriteManager(context.Context, *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error)
+	// ListFavoriteVips lists the caller's favourite VIPs (rule VP-10). Only for callers who
+	// manage something.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	ListFavoriteVips(context.Context, *connect.Request[v1.ListFavoriteVipsRequest]) (*connect.Response[v1.ListFavoriteVipsResponse], error)
+	// AddFavoriteVip puts a user on the caller's favourite-VIP list; not oneself. At most 50.
+	// Adding twice is not an error.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	AddFavoriteVip(context.Context, *connect.Request[v1.AddFavoriteVipRequest]) (*connect.Response[v1.AddFavoriteVipResponse], error)
+	// RemoveFavoriteVip takes a user off the caller's favourite-VIP list. It does not change
+	// any group buy's VIP list.
+	// Access: Authenticated (organizer, sysadmin, or creator/manager of anything)
+	RemoveFavoriteVip(context.Context, *connect.Request[v1.RemoveFavoriteVipRequest]) (*connect.Response[v1.RemoveFavoriteVipResponse], error)
 	// LookupUser returns the display name and avatar of the user with exactly this id, so a
 	// manager can confirm who they are about to create an order for or transfer to.
 	// There is no search by name. Suspended users are returned like anyone else.
@@ -655,6 +724,24 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("RemoveFavoriteManager")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceListFavoriteVipsHandler := connect.NewUnaryHandler(
+		UserServiceListFavoriteVipsProcedure,
+		svc.ListFavoriteVips,
+		connect.WithSchema(userServiceMethods.ByName("ListFavoriteVips")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceAddFavoriteVipHandler := connect.NewUnaryHandler(
+		UserServiceAddFavoriteVipProcedure,
+		svc.AddFavoriteVip,
+		connect.WithSchema(userServiceMethods.ByName("AddFavoriteVip")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRemoveFavoriteVipHandler := connect.NewUnaryHandler(
+		UserServiceRemoveFavoriteVipProcedure,
+		svc.RemoveFavoriteVip,
+		connect.WithSchema(userServiceMethods.ByName("RemoveFavoriteVip")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceLookupUserHandler := connect.NewUnaryHandler(
 		UserServiceLookupUserProcedure,
 		svc.LookupUser,
@@ -743,6 +830,12 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceAddFavoriteManagerHandler.ServeHTTP(w, r)
 		case UserServiceRemoveFavoriteManagerProcedure:
 			userServiceRemoveFavoriteManagerHandler.ServeHTTP(w, r)
+		case UserServiceListFavoriteVipsProcedure:
+			userServiceListFavoriteVipsHandler.ServeHTTP(w, r)
+		case UserServiceAddFavoriteVipProcedure:
+			userServiceAddFavoriteVipHandler.ServeHTTP(w, r)
+		case UserServiceRemoveFavoriteVipProcedure:
+			userServiceRemoveFavoriteVipHandler.ServeHTTP(w, r)
 		case UserServiceLookupUserProcedure:
 			userServiceLookupUserHandler.ServeHTTP(w, r)
 		case UserServiceGetHomeFeaturedProcedure:
@@ -822,6 +915,18 @@ func (UnimplementedUserServiceHandler) AddFavoriteManager(context.Context, *conn
 
 func (UnimplementedUserServiceHandler) RemoveFavoriteManager(context.Context, *connect.Request[v1.RemoveFavoriteManagerRequest]) (*connect.Response[v1.RemoveFavoriteManagerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.RemoveFavoriteManager is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListFavoriteVips(context.Context, *connect.Request[v1.ListFavoriteVipsRequest]) (*connect.Response[v1.ListFavoriteVipsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.ListFavoriteVips is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) AddFavoriteVip(context.Context, *connect.Request[v1.AddFavoriteVipRequest]) (*connect.Response[v1.AddFavoriteVipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.AddFavoriteVip is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RemoveFavoriteVip(context.Context, *connect.Request[v1.RemoveFavoriteVipRequest]) (*connect.Response[v1.RemoveFavoriteVipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.RemoveFavoriteVip is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) LookupUser(context.Context, *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {

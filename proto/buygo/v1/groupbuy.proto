@@ -160,6 +160,33 @@ service GroupBuyService {
   // Access: Authenticated (creator)
   rpc AddManagersFromFavorites(AddManagersFromFavoritesRequest) returns (AddManagersFromFavoritesResponse);
 
+  // --- VIP members (rules VP-01 to VP-11) ---
+
+  // SetGroupBuyVipRate sets or clears the quoted rate of VIP members and recomputes every
+  // product's VIP price. Lines already saved keep their unit price; whole-order amounts follow.
+  // Refused on an archived group buy.
+  // Access: Authenticated (creator)
+  rpc SetGroupBuyVipRate(SetGroupBuyVipRateRequest) returns (SetGroupBuyVipRateResponse);
+
+  // ListGroupBuyVips lists the group buy's VIP members by display name, then user id.
+  // Access: Authenticated (creator or manager)
+  rpc ListGroupBuyVips(ListGroupBuyVipsRequest) returns (ListGroupBuyVipsResponse);
+
+  // AddGroupBuyVip makes a user a VIP member; at most 200. Adding twice is not an error.
+  // Refused on an archived group buy.
+  // Access: Authenticated (creator)
+  rpc AddGroupBuyVip(AddGroupBuyVipRequest) returns (AddGroupBuyVipResponse);
+
+  // RemoveGroupBuyVip takes a user off the VIP list; NotFound when not on it. Refused on an
+  // archived group buy.
+  // Access: Authenticated (creator)
+  rpc RemoveGroupBuyVip(RemoveGroupBuyVipRequest) returns (RemoveGroupBuyVipResponse);
+
+  // AddGroupBuyVipsFromFavorites makes users from the caller's own favourite-VIP list VIP
+  // members. Every user_id must be on that list, otherwise nothing is added.
+  // Access: Authenticated (creator)
+  rpc AddGroupBuyVipsFromFavorites(AddGroupBuyVipsFromFavoritesRequest) returns (AddGroupBuyVipsFromFavoritesResponse);
+
   // --- Products ---
 
   // AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
@@ -471,6 +498,12 @@ message GroupBuy {
   repeated ManagerInvite invites = 13;
   // Number of orders. Returned only when can_manage is true.
   int32 order_count = 14;
+  // The quoted rate of VIP members (decimal string, rule VP-01). Empty when there is none,
+  // and for callers who neither manage the group buy nor are one of its VIPs (VP-08).
+  string vip_exchange_rate = 15;
+  // True when the caller is on the VIP list and a VIP rate is set, so their prices are the
+  // VIP ones. Set by GetGroupBuy only. Managers receive the VIP fields without being VIPs.
+  bool viewer_is_vip = 16;
 }
 
 message ProductSpec {
@@ -500,6 +533,9 @@ message ProductSpec {
   // converted with the product's effective rate and rounding (A-2). Equals the product's
   // price_final when price_original is empty. Order unit prices come from this value.
   int64 price_final = 13;
+  // What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there
+  // is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate.
+  optional int64 vip_price_final = 14;
 }
 
 message Product {
@@ -518,6 +554,8 @@ message Product {
   string source_url = 10;
   int32 sort_order = 11;
   repeated ProductSpec specs = 12;
+  // The VIP price of the product's original price (VP-01), like ProductSpec.vip_price_final.
+  optional int64 vip_price_final = 13;
 }
 
 message CreateGroupBuyRequest {
@@ -656,6 +694,52 @@ message AddManagersFromFavoritesResponse {
   // All managers after the change.
   repeated UserRef managers = 1;
 }
+
+// --- VIP messages ---
+
+message SetGroupBuyVipRateRequest {
+  string group_buy_id = 1;
+  // Decimal string like exchange_rate; empty clears the VIP rate.
+  string vip_exchange_rate = 2;
+}
+
+message SetGroupBuyVipRateResponse {
+  GroupBuy group_buy = 1;
+  // The products whose VIP price (or price) changed.
+  repeated Product repriced_products = 2;
+}
+
+message ListGroupBuyVipsRequest {
+  string group_buy_id = 1;
+  Page page = 2;
+}
+
+message ListGroupBuyVipsResponse {
+  repeated UserRef users = 1;
+  PageInfo page_info = 2;
+}
+
+message AddGroupBuyVipRequest {
+  string group_buy_id = 1;
+  string user_id = 2;
+}
+
+message AddGroupBuyVipResponse {}
+
+message RemoveGroupBuyVipRequest {
+  string group_buy_id = 1;
+  string user_id = 2;
+}
+
+message RemoveGroupBuyVipResponse {}
+
+message AddGroupBuyVipsFromFavoritesRequest {
+  string group_buy_id = 1;
+  // 1 to 50 ids.
+  repeated string user_ids = 2;
+}
+
+message AddGroupBuyVipsFromFavoritesResponse {}
 
 // --- Product messages ---
 

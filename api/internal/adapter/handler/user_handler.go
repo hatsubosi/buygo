@@ -206,6 +206,42 @@ func (h *UserHandler) RemoveFavoriteManager(ctx context.Context, req *connect.Re
 	return connect.NewResponse(&v1.RemoveFavoriteManagerResponse{}), nil
 }
 
+func (h *UserHandler) ListFavoriteVips(ctx context.Context, req *connect.Request[v1.ListFavoriteVipsRequest]) (*connect.Response[v1.ListFavoriteVipsResponse], error) {
+	limit, offset, err := pageOf(req.Msg.Page)
+	if err != nil {
+		return nil, err
+	}
+	users, total, err := h.svc.ListFavoriteVips(ctx, limit, offset)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &v1.ListFavoriteVipsResponse{PageInfo: &v1.PageInfo{Total: safeIntToInt32(total)}}
+	for _, u := range users {
+		out.Users = append(out.Users, toProtoUserRef(u))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *UserHandler) AddFavoriteVip(ctx context.Context, req *connect.Request[v1.AddFavoriteVipRequest]) (*connect.Response[v1.AddFavoriteVipResponse], error) {
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.AddFavoriteVip(ctx, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.AddFavoriteVipResponse{}), nil
+}
+
+func (h *UserHandler) RemoveFavoriteVip(ctx context.Context, req *connect.Request[v1.RemoveFavoriteVipRequest]) (*connect.Response[v1.RemoveFavoriteVipResponse], error) {
+	if err := checkID(req.Msg.UserId); err != nil {
+		return nil, err
+	}
+	if err := h.svc.RemoveFavoriteVip(ctx, req.Msg.UserId); err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.RemoveFavoriteVipResponse{}), nil
+}
+
 func (h *UserHandler) LookupUser(ctx context.Context, req *connect.Request[v1.LookupUserRequest]) (*connect.Response[v1.LookupUserResponse], error) {
 	if err := checkID(req.Msg.UserId); err != nil {
 		return nil, err

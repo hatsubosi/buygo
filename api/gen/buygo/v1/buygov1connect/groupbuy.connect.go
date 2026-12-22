@@ -72,6 +72,21 @@ const (
 	// GroupBuyServiceAddManagersFromFavoritesProcedure is the fully-qualified name of the
 	// GroupBuyService's AddManagersFromFavorites RPC.
 	GroupBuyServiceAddManagersFromFavoritesProcedure = "/buygo.v1.GroupBuyService/AddManagersFromFavorites"
+	// GroupBuyServiceSetGroupBuyVipRateProcedure is the fully-qualified name of the GroupBuyService's
+	// SetGroupBuyVipRate RPC.
+	GroupBuyServiceSetGroupBuyVipRateProcedure = "/buygo.v1.GroupBuyService/SetGroupBuyVipRate"
+	// GroupBuyServiceListGroupBuyVipsProcedure is the fully-qualified name of the GroupBuyService's
+	// ListGroupBuyVips RPC.
+	GroupBuyServiceListGroupBuyVipsProcedure = "/buygo.v1.GroupBuyService/ListGroupBuyVips"
+	// GroupBuyServiceAddGroupBuyVipProcedure is the fully-qualified name of the GroupBuyService's
+	// AddGroupBuyVip RPC.
+	GroupBuyServiceAddGroupBuyVipProcedure = "/buygo.v1.GroupBuyService/AddGroupBuyVip"
+	// GroupBuyServiceRemoveGroupBuyVipProcedure is the fully-qualified name of the GroupBuyService's
+	// RemoveGroupBuyVip RPC.
+	GroupBuyServiceRemoveGroupBuyVipProcedure = "/buygo.v1.GroupBuyService/RemoveGroupBuyVip"
+	// GroupBuyServiceAddGroupBuyVipsFromFavoritesProcedure is the fully-qualified name of the
+	// GroupBuyService's AddGroupBuyVipsFromFavorites RPC.
+	GroupBuyServiceAddGroupBuyVipsFromFavoritesProcedure = "/buygo.v1.GroupBuyService/AddGroupBuyVipsFromFavorites"
 	// GroupBuyServiceAddProductProcedure is the fully-qualified name of the GroupBuyService's
 	// AddProduct RPC.
 	GroupBuyServiceAddProductProcedure = "/buygo.v1.GroupBuyService/AddProduct"
@@ -277,6 +292,26 @@ type GroupBuyServiceClient interface {
 	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
+	// SetGroupBuyVipRate sets or clears the quoted rate of VIP members and recomputes every
+	// product's VIP price. Lines already saved keep their unit price; whole-order amounts follow.
+	// Refused on an archived group buy.
+	// Access: Authenticated (creator)
+	SetGroupBuyVipRate(context.Context, *connect.Request[v1.SetGroupBuyVipRateRequest]) (*connect.Response[v1.SetGroupBuyVipRateResponse], error)
+	// ListGroupBuyVips lists the group buy's VIP members by display name, then user id.
+	// Access: Authenticated (creator or manager)
+	ListGroupBuyVips(context.Context, *connect.Request[v1.ListGroupBuyVipsRequest]) (*connect.Response[v1.ListGroupBuyVipsResponse], error)
+	// AddGroupBuyVip makes a user a VIP member; at most 200. Adding twice is not an error.
+	// Refused on an archived group buy.
+	// Access: Authenticated (creator)
+	AddGroupBuyVip(context.Context, *connect.Request[v1.AddGroupBuyVipRequest]) (*connect.Response[v1.AddGroupBuyVipResponse], error)
+	// RemoveGroupBuyVip takes a user off the VIP list; NotFound when not on it. Refused on an
+	// archived group buy.
+	// Access: Authenticated (creator)
+	RemoveGroupBuyVip(context.Context, *connect.Request[v1.RemoveGroupBuyVipRequest]) (*connect.Response[v1.RemoveGroupBuyVipResponse], error)
+	// AddGroupBuyVipsFromFavorites makes users from the caller's own favourite-VIP list VIP
+	// members. Every user_id must be on that list, otherwise nothing is added.
+	// Access: Authenticated (creator)
+	AddGroupBuyVipsFromFavorites(context.Context, *connect.Request[v1.AddGroupBuyVipsFromFavoritesRequest]) (*connect.Response[v1.AddGroupBuyVipsFromFavoritesResponse], error)
 	// AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
 	// is created. A single spec with an empty name becomes the default spec with its limits.
 	// Access: Authenticated (creator or manager)
@@ -539,6 +574,36 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+GroupBuyServiceAddManagersFromFavoritesProcedure,
 			connect.WithSchema(groupBuyServiceMethods.ByName("AddManagersFromFavorites")),
+			connect.WithClientOptions(opts...),
+		),
+		setGroupBuyVipRate: connect.NewClient[v1.SetGroupBuyVipRateRequest, v1.SetGroupBuyVipRateResponse](
+			httpClient,
+			baseURL+GroupBuyServiceSetGroupBuyVipRateProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("SetGroupBuyVipRate")),
+			connect.WithClientOptions(opts...),
+		),
+		listGroupBuyVips: connect.NewClient[v1.ListGroupBuyVipsRequest, v1.ListGroupBuyVipsResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListGroupBuyVipsProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListGroupBuyVips")),
+			connect.WithClientOptions(opts...),
+		),
+		addGroupBuyVip: connect.NewClient[v1.AddGroupBuyVipRequest, v1.AddGroupBuyVipResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddGroupBuyVipProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddGroupBuyVip")),
+			connect.WithClientOptions(opts...),
+		),
+		removeGroupBuyVip: connect.NewClient[v1.RemoveGroupBuyVipRequest, v1.RemoveGroupBuyVipResponse](
+			httpClient,
+			baseURL+GroupBuyServiceRemoveGroupBuyVipProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("RemoveGroupBuyVip")),
+			connect.WithClientOptions(opts...),
+		),
+		addGroupBuyVipsFromFavorites: connect.NewClient[v1.AddGroupBuyVipsFromFavoritesRequest, v1.AddGroupBuyVipsFromFavoritesResponse](
+			httpClient,
+			baseURL+GroupBuyServiceAddGroupBuyVipsFromFavoritesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("AddGroupBuyVipsFromFavorites")),
 			connect.WithClientOptions(opts...),
 		),
 		addProduct: connect.NewClient[v1.AddProductRequest, v1.AddProductResponse](
@@ -840,68 +905,73 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // groupBuyServiceClient implements GroupBuyServiceClient.
 type groupBuyServiceClient struct {
-	createGroupBuy             *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
-	getGroupBuy                *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
-	listGroupBuys              *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
-	listManagerGroupBuys       *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
-	listAllGroupBuys           *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
-	updateGroupBuy             *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
-	updateGroupBuyStatus       *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
-	deleteGroupBuy             *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
-	transferGroupBuy           *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
-	createManagerInvite        *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
-	revokeManagerInvite        *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
-	removeManager              *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
-	addManagersFromFavorites   *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
-	addProduct                 *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
-	batchAddProducts           *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
-	updateProduct              *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
-	deleteProduct              *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
-	saveMyOrder                *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
-	getMyGroupBuyOrder         *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
-	getMyOrders                *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
-	updateMyPickup             *connect.Client[v1.UpdateMyPickupRequest, v1.UpdateMyPickupResponse]
-	cancelOrder                *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
-	addMyPayment               *connect.Client[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse]
-	updateMyPayment            *connect.Client[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse]
-	deleteMyPayment            *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
-	listGroupBuyOrders         *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
-	getOrder                   *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
-	getOrderByPickupCode       *connect.Client[v1.GetOrderByPickupCodeRequest, v1.GetOrderByPickupCodeResponse]
-	adjustOrder                *connect.Client[v1.AdjustOrderRequest, v1.AdjustOrderResponse]
-	setOrderPickup             *connect.Client[v1.SetOrderPickupRequest, v1.SetOrderPickupResponse]
-	addOrderAdjustment         *connect.Client[v1.AddOrderAdjustmentRequest, v1.AddOrderAdjustmentResponse]
-	updateOrderAdjustment      *connect.Client[v1.UpdateOrderAdjustmentRequest, v1.UpdateOrderAdjustmentResponse]
-	deleteOrderAdjustment      *connect.Client[v1.DeleteOrderAdjustmentRequest, v1.DeleteOrderAdjustmentResponse]
-	addTrackingNumber          *connect.Client[v1.AddTrackingNumberRequest, v1.AddTrackingNumberResponse]
-	updateTrackingNumber       *connect.Client[v1.UpdateTrackingNumberRequest, v1.UpdateTrackingNumberResponse]
-	deleteTrackingNumber       *connect.Client[v1.DeleteTrackingNumberRequest, v1.DeleteTrackingNumberResponse]
-	addOrderPayment            *connect.Client[v1.AddOrderPaymentRequest, v1.AddOrderPaymentResponse]
-	confirmPayment             *connect.Client[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse]
-	rejectPayment              *connect.Client[v1.RejectPaymentRequest, v1.RejectPaymentResponse]
-	getSpecSummary             *connect.Client[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse]
-	previewAdvance             *connect.Client[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse]
-	advanceStatus              *connect.Client[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse]
-	failSpecItems              *connect.Client[v1.FailSpecItemsRequest, v1.FailSpecItemsResponse]
-	failOrderItem              *connect.Client[v1.FailOrderItemRequest, v1.FailOrderItemResponse]
-	markOrderDelivered         *connect.Client[v1.MarkOrderDeliveredRequest, v1.MarkOrderDeliveredResponse]
-	listCosts                  *connect.Client[v1.ListCostsRequest, v1.ListCostsResponse]
-	addCost                    *connect.Client[v1.AddCostRequest, v1.AddCostResponse]
-	updateCost                 *connect.Client[v1.UpdateCostRequest, v1.UpdateCostResponse]
-	deleteCost                 *connect.Client[v1.DeleteCostRequest, v1.DeleteCostResponse]
-	previewCostShare           *connect.Client[v1.PreviewCostShareRequest, v1.PreviewCostShareResponse]
-	confirmCostShare           *connect.Client[v1.ConfirmCostShareRequest, v1.ConfirmCostShareResponse]
-	unconfirmCostShare         *connect.Client[v1.UnconfirmCostShareRequest, v1.UnconfirmCostShareResponse]
-	repriceOrders              *connect.Client[v1.RepriceOrdersRequest, v1.RepriceOrdersResponse]
-	getProfitSummary           *connect.Client[v1.GetProfitSummaryRequest, v1.GetProfitSummaryResponse]
-	listRateRoundingTemplates  *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
-	createRateRoundingTemplate *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
-	updateRateRoundingTemplate *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
-	deleteRateRoundingTemplate *connect.Client[v1.DeleteRateRoundingTemplateRequest, v1.DeleteRateRoundingTemplateResponse]
-	listSpecTemplates          *connect.Client[v1.ListSpecTemplatesRequest, v1.ListSpecTemplatesResponse]
-	createSpecTemplate         *connect.Client[v1.CreateSpecTemplateRequest, v1.CreateSpecTemplateResponse]
-	updateSpecTemplate         *connect.Client[v1.UpdateSpecTemplateRequest, v1.UpdateSpecTemplateResponse]
-	deleteSpecTemplate         *connect.Client[v1.DeleteSpecTemplateRequest, v1.DeleteSpecTemplateResponse]
+	createGroupBuy               *connect.Client[v1.CreateGroupBuyRequest, v1.CreateGroupBuyResponse]
+	getGroupBuy                  *connect.Client[v1.GetGroupBuyRequest, v1.GetGroupBuyResponse]
+	listGroupBuys                *connect.Client[v1.ListGroupBuysRequest, v1.ListGroupBuysResponse]
+	listManagerGroupBuys         *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
+	listAllGroupBuys             *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
+	updateGroupBuy               *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
+	updateGroupBuyStatus         *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
+	deleteGroupBuy               *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
+	transferGroupBuy             *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
+	createManagerInvite          *connect.Client[v1.CreateManagerInviteRequest, v1.CreateManagerInviteResponse]
+	revokeManagerInvite          *connect.Client[v1.RevokeManagerInviteRequest, v1.RevokeManagerInviteResponse]
+	removeManager                *connect.Client[v1.RemoveManagerRequest, v1.RemoveManagerResponse]
+	addManagersFromFavorites     *connect.Client[v1.AddManagersFromFavoritesRequest, v1.AddManagersFromFavoritesResponse]
+	setGroupBuyVipRate           *connect.Client[v1.SetGroupBuyVipRateRequest, v1.SetGroupBuyVipRateResponse]
+	listGroupBuyVips             *connect.Client[v1.ListGroupBuyVipsRequest, v1.ListGroupBuyVipsResponse]
+	addGroupBuyVip               *connect.Client[v1.AddGroupBuyVipRequest, v1.AddGroupBuyVipResponse]
+	removeGroupBuyVip            *connect.Client[v1.RemoveGroupBuyVipRequest, v1.RemoveGroupBuyVipResponse]
+	addGroupBuyVipsFromFavorites *connect.Client[v1.AddGroupBuyVipsFromFavoritesRequest, v1.AddGroupBuyVipsFromFavoritesResponse]
+	addProduct                   *connect.Client[v1.AddProductRequest, v1.AddProductResponse]
+	batchAddProducts             *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
+	updateProduct                *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
+	deleteProduct                *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
+	saveMyOrder                  *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
+	getMyGroupBuyOrder           *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
+	getMyOrders                  *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
+	updateMyPickup               *connect.Client[v1.UpdateMyPickupRequest, v1.UpdateMyPickupResponse]
+	cancelOrder                  *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
+	addMyPayment                 *connect.Client[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse]
+	updateMyPayment              *connect.Client[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse]
+	deleteMyPayment              *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
+	listGroupBuyOrders           *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
+	getOrder                     *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
+	getOrderByPickupCode         *connect.Client[v1.GetOrderByPickupCodeRequest, v1.GetOrderByPickupCodeResponse]
+	adjustOrder                  *connect.Client[v1.AdjustOrderRequest, v1.AdjustOrderResponse]
+	setOrderPickup               *connect.Client[v1.SetOrderPickupRequest, v1.SetOrderPickupResponse]
+	addOrderAdjustment           *connect.Client[v1.AddOrderAdjustmentRequest, v1.AddOrderAdjustmentResponse]
+	updateOrderAdjustment        *connect.Client[v1.UpdateOrderAdjustmentRequest, v1.UpdateOrderAdjustmentResponse]
+	deleteOrderAdjustment        *connect.Client[v1.DeleteOrderAdjustmentRequest, v1.DeleteOrderAdjustmentResponse]
+	addTrackingNumber            *connect.Client[v1.AddTrackingNumberRequest, v1.AddTrackingNumberResponse]
+	updateTrackingNumber         *connect.Client[v1.UpdateTrackingNumberRequest, v1.UpdateTrackingNumberResponse]
+	deleteTrackingNumber         *connect.Client[v1.DeleteTrackingNumberRequest, v1.DeleteTrackingNumberResponse]
+	addOrderPayment              *connect.Client[v1.AddOrderPaymentRequest, v1.AddOrderPaymentResponse]
+	confirmPayment               *connect.Client[v1.ConfirmPaymentRequest, v1.ConfirmPaymentResponse]
+	rejectPayment                *connect.Client[v1.RejectPaymentRequest, v1.RejectPaymentResponse]
+	getSpecSummary               *connect.Client[v1.GetSpecSummaryRequest, v1.GetSpecSummaryResponse]
+	previewAdvance               *connect.Client[v1.PreviewAdvanceRequest, v1.PreviewAdvanceResponse]
+	advanceStatus                *connect.Client[v1.AdvanceStatusRequest, v1.AdvanceStatusResponse]
+	failSpecItems                *connect.Client[v1.FailSpecItemsRequest, v1.FailSpecItemsResponse]
+	failOrderItem                *connect.Client[v1.FailOrderItemRequest, v1.FailOrderItemResponse]
+	markOrderDelivered           *connect.Client[v1.MarkOrderDeliveredRequest, v1.MarkOrderDeliveredResponse]
+	listCosts                    *connect.Client[v1.ListCostsRequest, v1.ListCostsResponse]
+	addCost                      *connect.Client[v1.AddCostRequest, v1.AddCostResponse]
+	updateCost                   *connect.Client[v1.UpdateCostRequest, v1.UpdateCostResponse]
+	deleteCost                   *connect.Client[v1.DeleteCostRequest, v1.DeleteCostResponse]
+	previewCostShare             *connect.Client[v1.PreviewCostShareRequest, v1.PreviewCostShareResponse]
+	confirmCostShare             *connect.Client[v1.ConfirmCostShareRequest, v1.ConfirmCostShareResponse]
+	unconfirmCostShare           *connect.Client[v1.UnconfirmCostShareRequest, v1.UnconfirmCostShareResponse]
+	repriceOrders                *connect.Client[v1.RepriceOrdersRequest, v1.RepriceOrdersResponse]
+	getProfitSummary             *connect.Client[v1.GetProfitSummaryRequest, v1.GetProfitSummaryResponse]
+	listRateRoundingTemplates    *connect.Client[v1.ListRateRoundingTemplatesRequest, v1.ListRateRoundingTemplatesResponse]
+	createRateRoundingTemplate   *connect.Client[v1.CreateRateRoundingTemplateRequest, v1.CreateRateRoundingTemplateResponse]
+	updateRateRoundingTemplate   *connect.Client[v1.UpdateRateRoundingTemplateRequest, v1.UpdateRateRoundingTemplateResponse]
+	deleteRateRoundingTemplate   *connect.Client[v1.DeleteRateRoundingTemplateRequest, v1.DeleteRateRoundingTemplateResponse]
+	listSpecTemplates            *connect.Client[v1.ListSpecTemplatesRequest, v1.ListSpecTemplatesResponse]
+	createSpecTemplate           *connect.Client[v1.CreateSpecTemplateRequest, v1.CreateSpecTemplateResponse]
+	updateSpecTemplate           *connect.Client[v1.UpdateSpecTemplateRequest, v1.UpdateSpecTemplateResponse]
+	deleteSpecTemplate           *connect.Client[v1.DeleteSpecTemplateRequest, v1.DeleteSpecTemplateResponse]
 }
 
 // CreateGroupBuy calls buygo.v1.GroupBuyService.CreateGroupBuy.
@@ -967,6 +1037,31 @@ func (c *groupBuyServiceClient) RemoveManager(ctx context.Context, req *connect.
 // AddManagersFromFavorites calls buygo.v1.GroupBuyService.AddManagersFromFavorites.
 func (c *groupBuyServiceClient) AddManagersFromFavorites(ctx context.Context, req *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error) {
 	return c.addManagersFromFavorites.CallUnary(ctx, req)
+}
+
+// SetGroupBuyVipRate calls buygo.v1.GroupBuyService.SetGroupBuyVipRate.
+func (c *groupBuyServiceClient) SetGroupBuyVipRate(ctx context.Context, req *connect.Request[v1.SetGroupBuyVipRateRequest]) (*connect.Response[v1.SetGroupBuyVipRateResponse], error) {
+	return c.setGroupBuyVipRate.CallUnary(ctx, req)
+}
+
+// ListGroupBuyVips calls buygo.v1.GroupBuyService.ListGroupBuyVips.
+func (c *groupBuyServiceClient) ListGroupBuyVips(ctx context.Context, req *connect.Request[v1.ListGroupBuyVipsRequest]) (*connect.Response[v1.ListGroupBuyVipsResponse], error) {
+	return c.listGroupBuyVips.CallUnary(ctx, req)
+}
+
+// AddGroupBuyVip calls buygo.v1.GroupBuyService.AddGroupBuyVip.
+func (c *groupBuyServiceClient) AddGroupBuyVip(ctx context.Context, req *connect.Request[v1.AddGroupBuyVipRequest]) (*connect.Response[v1.AddGroupBuyVipResponse], error) {
+	return c.addGroupBuyVip.CallUnary(ctx, req)
+}
+
+// RemoveGroupBuyVip calls buygo.v1.GroupBuyService.RemoveGroupBuyVip.
+func (c *groupBuyServiceClient) RemoveGroupBuyVip(ctx context.Context, req *connect.Request[v1.RemoveGroupBuyVipRequest]) (*connect.Response[v1.RemoveGroupBuyVipResponse], error) {
+	return c.removeGroupBuyVip.CallUnary(ctx, req)
+}
+
+// AddGroupBuyVipsFromFavorites calls buygo.v1.GroupBuyService.AddGroupBuyVipsFromFavorites.
+func (c *groupBuyServiceClient) AddGroupBuyVipsFromFavorites(ctx context.Context, req *connect.Request[v1.AddGroupBuyVipsFromFavoritesRequest]) (*connect.Response[v1.AddGroupBuyVipsFromFavoritesResponse], error) {
+	return c.addGroupBuyVipsFromFavorites.CallUnary(ctx, req)
 }
 
 // AddProduct calls buygo.v1.GroupBuyService.AddProduct.
@@ -1271,6 +1366,26 @@ type GroupBuyServiceHandler interface {
 	// Not for access tokens (rule TK-05).
 	// Access: Authenticated (creator)
 	AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error)
+	// SetGroupBuyVipRate sets or clears the quoted rate of VIP members and recomputes every
+	// product's VIP price. Lines already saved keep their unit price; whole-order amounts follow.
+	// Refused on an archived group buy.
+	// Access: Authenticated (creator)
+	SetGroupBuyVipRate(context.Context, *connect.Request[v1.SetGroupBuyVipRateRequest]) (*connect.Response[v1.SetGroupBuyVipRateResponse], error)
+	// ListGroupBuyVips lists the group buy's VIP members by display name, then user id.
+	// Access: Authenticated (creator or manager)
+	ListGroupBuyVips(context.Context, *connect.Request[v1.ListGroupBuyVipsRequest]) (*connect.Response[v1.ListGroupBuyVipsResponse], error)
+	// AddGroupBuyVip makes a user a VIP member; at most 200. Adding twice is not an error.
+	// Refused on an archived group buy.
+	// Access: Authenticated (creator)
+	AddGroupBuyVip(context.Context, *connect.Request[v1.AddGroupBuyVipRequest]) (*connect.Response[v1.AddGroupBuyVipResponse], error)
+	// RemoveGroupBuyVip takes a user off the VIP list; NotFound when not on it. Refused on an
+	// archived group buy.
+	// Access: Authenticated (creator)
+	RemoveGroupBuyVip(context.Context, *connect.Request[v1.RemoveGroupBuyVipRequest]) (*connect.Response[v1.RemoveGroupBuyVipResponse], error)
+	// AddGroupBuyVipsFromFavorites makes users from the caller's own favourite-VIP list VIP
+	// members. Every user_id must be on that list, otherwise nothing is added.
+	// Access: Authenticated (creator)
+	AddGroupBuyVipsFromFavorites(context.Context, *connect.Request[v1.AddGroupBuyVipsFromFavoritesRequest]) (*connect.Response[v1.AddGroupBuyVipsFromFavoritesResponse], error)
 	// AddProduct adds one product. With no specs given, a default spec (empty name, no limits)
 	// is created. A single spec with an empty name becomes the default spec with its limits.
 	// Access: Authenticated (creator or manager)
@@ -1529,6 +1644,36 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceAddManagersFromFavoritesProcedure,
 		svc.AddManagersFromFavorites,
 		connect.WithSchema(groupBuyServiceMethods.ByName("AddManagersFromFavorites")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceSetGroupBuyVipRateHandler := connect.NewUnaryHandler(
+		GroupBuyServiceSetGroupBuyVipRateProcedure,
+		svc.SetGroupBuyVipRate,
+		connect.WithSchema(groupBuyServiceMethods.ByName("SetGroupBuyVipRate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceListGroupBuyVipsHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListGroupBuyVipsProcedure,
+		svc.ListGroupBuyVips,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListGroupBuyVips")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAddGroupBuyVipHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddGroupBuyVipProcedure,
+		svc.AddGroupBuyVip,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddGroupBuyVip")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceRemoveGroupBuyVipHandler := connect.NewUnaryHandler(
+		GroupBuyServiceRemoveGroupBuyVipProcedure,
+		svc.RemoveGroupBuyVip,
+		connect.WithSchema(groupBuyServiceMethods.ByName("RemoveGroupBuyVip")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceAddGroupBuyVipsFromFavoritesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceAddGroupBuyVipsFromFavoritesProcedure,
+		svc.AddGroupBuyVipsFromFavorites,
+		connect.WithSchema(groupBuyServiceMethods.ByName("AddGroupBuyVipsFromFavorites")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceAddProductHandler := connect.NewUnaryHandler(
@@ -1853,6 +1998,16 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceRemoveManagerHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddManagersFromFavoritesProcedure:
 			groupBuyServiceAddManagersFromFavoritesHandler.ServeHTTP(w, r)
+		case GroupBuyServiceSetGroupBuyVipRateProcedure:
+			groupBuyServiceSetGroupBuyVipRateHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListGroupBuyVipsProcedure:
+			groupBuyServiceListGroupBuyVipsHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddGroupBuyVipProcedure:
+			groupBuyServiceAddGroupBuyVipHandler.ServeHTTP(w, r)
+		case GroupBuyServiceRemoveGroupBuyVipProcedure:
+			groupBuyServiceRemoveGroupBuyVipHandler.ServeHTTP(w, r)
+		case GroupBuyServiceAddGroupBuyVipsFromFavoritesProcedure:
+			groupBuyServiceAddGroupBuyVipsFromFavoritesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceAddProductProcedure:
 			groupBuyServiceAddProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceBatchAddProductsProcedure:
@@ -2010,6 +2165,26 @@ func (UnimplementedGroupBuyServiceHandler) RemoveManager(context.Context, *conne
 
 func (UnimplementedGroupBuyServiceHandler) AddManagersFromFavorites(context.Context, *connect.Request[v1.AddManagersFromFavoritesRequest]) (*connect.Response[v1.AddManagersFromFavoritesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddManagersFromFavorites is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) SetGroupBuyVipRate(context.Context, *connect.Request[v1.SetGroupBuyVipRateRequest]) (*connect.Response[v1.SetGroupBuyVipRateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.SetGroupBuyVipRate is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ListGroupBuyVips(context.Context, *connect.Request[v1.ListGroupBuyVipsRequest]) (*connect.Response[v1.ListGroupBuyVipsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListGroupBuyVips is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddGroupBuyVip(context.Context, *connect.Request[v1.AddGroupBuyVipRequest]) (*connect.Response[v1.AddGroupBuyVipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddGroupBuyVip is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) RemoveGroupBuyVip(context.Context, *connect.Request[v1.RemoveGroupBuyVipRequest]) (*connect.Response[v1.RemoveGroupBuyVipResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.RemoveGroupBuyVip is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) AddGroupBuyVipsFromFavorites(context.Context, *connect.Request[v1.AddGroupBuyVipsFromFavoritesRequest]) (*connect.Response[v1.AddGroupBuyVipsFromFavoritesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.AddGroupBuyVipsFromFavorites is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) AddProduct(context.Context, *connect.Request[v1.AddProductRequest]) (*connect.Response[v1.AddProductResponse], error) {

@@ -27,6 +27,7 @@ type GroupBuy struct {
 	ArchivedAt                 *time.Time
 	SourceCurrency             string
 	ExchangeRate               decimal.Decimal
+	VIPExchangeRate            *decimal.Decimal `gorm:"column:vip_exchange_rate"`
 	ActualExchangeRate         *decimal.Decimal
 	RoundingMethod             string
 	RoundingDigit              int
@@ -75,6 +76,7 @@ type Product struct {
 	RoundingMethod   *string
 	RoundingDigit    *int
 	PriceFinal       int64
+	VIPPriceFinal    *int64 `gorm:"column:vip_price_final"`
 	SortOrder        int
 	Specs            []*ProductSpec `gorm:"foreignKey:ProductID"`
 	CreatedAt        time.Time
@@ -95,6 +97,7 @@ type ProductSpec struct {
 	SourceURL        string
 	PriceOriginal    *decimal.Decimal
 	PriceFinal       int64
+	VIPPriceFinal    *int64 `gorm:"column:vip_price_final"`
 	SortOrder        int
 	OrderedQuantity  int `gorm:"-"`
 }
@@ -248,6 +251,7 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		ArchivedAt:             gb.ArchivedAt,
 		SourceCurrency:         gb.SourceCurrency,
 		ExchangeRate:           gb.ExchangeRate,
+		VIPExchangeRate:        gb.VIPExchangeRate,
 		ActualExchangeRate:     gb.ActualExchangeRate,
 		Rounding:               &groupbuy.RoundingConfig{Method: roundingMethodFromText(gb.RoundingMethod), Digit: gb.RoundingDigit},
 		PricingMode:            pricingModeFromText(gb.PricingMode),
@@ -292,6 +296,7 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 		ArchivedAt:                 gb.ArchivedAt,
 		SourceCurrency:             gb.SourceCurrency,
 		ExchangeRate:               gb.ExchangeRate,
+		VIPExchangeRate:            gb.VIPExchangeRate,
 		ActualExchangeRate:         gb.ActualExchangeRate,
 		RoundingMethod:             roundingMethodText(method),
 		RoundingDigit:              digit,
@@ -351,7 +356,7 @@ func (p *Product) ToDomain() *groupbuy.Product {
 			ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.IsDefault,
 			MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
 			ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
-			PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal,
+			PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal, VIPPriceFinal: sp.VIPPriceFinal,
 			SortOrder: sp.SortOrder, OrderedQuantity: sp.OrderedQuantity,
 		})
 	}
@@ -370,6 +375,7 @@ func (p *Product) ToDomain() *groupbuy.Product {
 		PriceOriginal:    p.PriceOriginal,
 		ExchangeRate:     p.ExchangeRate,
 		PriceFinal:       p.PriceFinal,
+		VIPPriceFinal:    p.VIPPriceFinal,
 		Rounding:         rounding,
 		SortOrder:        p.SortOrder,
 		Specs:            specs,
@@ -402,6 +408,7 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		RoundingMethod:   method,
 		RoundingDigit:    digit,
 		PriceFinal:       p.PriceFinal,
+		VIPPriceFinal:    p.VIPPriceFinal,
 		SortOrder:        p.SortOrder,
 		Specs:            specs,
 	}
@@ -413,7 +420,7 @@ func FromDomainProductSpec(sp *groupbuy.ProductSpec) *ProductSpec {
 		ID: sp.ID, ProductID: sp.ProductID, Name: sp.Name, IsDefault: sp.Name == "",
 		MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
 		ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
-		PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal,
+		PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal, VIPPriceFinal: sp.VIPPriceFinal,
 		SortOrder: sp.SortOrder,
 	}
 }

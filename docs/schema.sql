@@ -131,6 +131,7 @@ CREATE TABLE group_buys (
         CHECK (organizer_contact_visibility IN ('participants', 'everyone')),
     visibility                 text NOT NULL DEFAULT 'everyone'    -- 誰看得到（GB-25）：everyone 會出現在首頁、不用登入也讀得到；signed_in 不在首頁、要登入才讀得到
         CHECK (visibility IN ('everyone', 'signed_in')),
+    vip_exchange_rate          numeric(12,6) CHECK (vip_exchange_rate > 0),   -- VIP 匯率（VP-01）；NULL = 沒設
     CONSTRAINT group_buys_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))
 );
 CREATE INDEX group_buys_status_deadline_idx ON group_buys (status, deadline);
@@ -146,6 +147,24 @@ CREATE INDEX group_buy_managers_user_idx ON group_buy_managers (user_id);
 
 -- 常用管理員：創建者記下常合作的人，團購與活動共用（FM-01）
 CREATE TABLE favorite_managers (
+    owner_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner_id, user_id),
+    CHECK (owner_id <> user_id)
+);
+
+-- VIP 名單（VP-07）：只在握著團購列 FOR UPDATE 時寫入
+CREATE TABLE group_buy_vips (
+    group_buy_id  uuid NOT NULL REFERENCES group_buys (id) ON DELETE CASCADE,
+    user_id       uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (group_buy_id, user_id)
+);
+CREATE INDEX group_buy_vips_user_idx ON group_buy_vips (user_id);
+
+-- 常用 VIP：經營者記下的人（VP-10）
+CREATE TABLE favorite_vips (
     owner_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     user_id     uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     created_at  timestamptz NOT NULL DEFAULT now(),
@@ -180,7 +199,8 @@ CREATE TABLE products (
     price_final         bigint NOT NULL CHECK (price_final >= 0),
     source_url          text CHECK (source_url IS NULL OR length(source_url) <= 2000),
     sort_order          int NOT NULL DEFAULT 0,
-    created_at          timestamptz NOT NULL DEFAULT now()
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    vip_price_final     bigint CHECK (vip_price_final >= 0)    -- VIP 價（VP-01）；NULL = 沒有
 );
 CREATE INDEX products_group_buy_idx ON products (group_buy_id, sort_order);
 
@@ -195,6 +215,7 @@ CREATE TABLE product_specs (
     price_original      numeric(12,2) CHECK (price_original IS NULL OR price_original >= 0),  -- 規格自己的原始價格；NULL = 沿用商品的（PR-13）
     CONSTRAINT product_specs_default_price_check CHECK (NOT (is_default AND price_original IS NOT NULL)),  -- 預設規格不自訂價格
     price_final         bigint NOT NULL CHECK (price_final >= 0),                          -- 規格實際的台幣價格（PR-13）；下單的單價取這個值
+    vip_price_final     bigint CHECK (vip_price_final >= 0),                               -- 規格的 VIP 價（VP-01）；NULL = 沒有
     image_key           text,
     external_image_url  text CHECK (external_image_url IS NULL OR length(external_image_url) <= 2000),
     source_url          text CHECK (source_url IS NULL OR length(source_url) <= 2000),

@@ -40,6 +40,9 @@ type GroupBuyView struct {
 	EffectiveStatus groupbuy.GroupBuyStatus
 	CanManage       bool
 	IsCreator       bool
+	// ViewerIsVIP: the caller is on the VIP list and a VIP rate is set
+	// (VP-08); only GetGroupBuy says so.
+	ViewerIsVIP bool
 	// Only when CanManage: the invites (A-1b) and the number of orders.
 	Invites    []*groupbuy.ManagerInvite
 	OrderCount int
@@ -86,12 +89,19 @@ func callerOf(ctx context.Context) caller {
 }
 
 func (s *GroupBuyService) view(gb *groupbuy.GroupBuy, c caller, access groupbuy.Access) *GroupBuyView {
+	return s.viewAs(gb, c, access, false)
+}
+
+// viewAs is view for a caller who may be a VIP of gb (VP-08); viewerIsVIP is
+// whether they are on the list and a VIP rate is set.
+func (s *GroupBuyService) viewAs(gb *groupbuy.GroupBuy, c caller, access groupbuy.Access, viewerIsVIP bool) *GroupBuyView {
 	v := &GroupBuyView{
 		EffectiveStatus: gb.EffectiveStatus(s.now()),
 		CanManage:       c.canManage(gb),
 		IsCreator:       c.isCreator(gb),
+		ViewerIsVIP:     viewerIsVIP,
 	}
-	gb.Redact(access)
+	gb.Redact(access, viewerIsVIP)
 	v.GroupBuy = gb
 	return v
 }
@@ -167,7 +177,13 @@ func (s *GroupBuyService) GetGroupBuy(ctx context.Context, id string) (*GroupBuy
 		return nil, ErrUnauthorized
 	}
 
-	v := s.view(gb, c, access)
+	viewerIsVIP := false
+	if c.ok && gb.VIPExchangeRate != nil {
+		if viewerIsVIP, err = s.repo.IsVip(ctx, gb.ID, c.id); err != nil {
+			return nil, err
+		}
+	}
+	v := s.viewAs(gb, c, access, viewerIsVIP)
 	if access == groupbuy.AccessManage {
 		if v.Invites, err = s.repo.ListInvites(ctx, gb.ID, s.now()); err != nil {
 			return nil, err
@@ -289,6 +305,10 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 		if err := imgs.check("cover_image_key", image.PurposeCover, settings.coverImageKey, gb.CoverImageKey); err != nil {
 			return nil, err
 		}
+		// VP-09: the stored VIP rate is kept, and was quoted for this currency.
+		if settings.sourceCurrency != gb.SourceCurrency && gb.VIPExchangeRate != nil {
+			return nil, failed("請先清掉 VIP 匯率")
+		}
 		// GB-17: pricing mode and source currency are fixed once any order item exists.
 		if settings.pricingMode != gb.PricingMode || settings.sourceCurrency != gb.SourceCurrency {
 			has, err := tx.HasOrderItems()
@@ -388,12 +408,19 @@ func listNames(names []string, max int) string {
 	return strings.Join(names[:max], "、") + fmt.Sprintf(" 等 %d 項", len(names))
 }
 
-// prices is a product's TWD price followed by its specs', so a change to
-// any of them counts as the product being repriced (PR-04, PR-13).
+// prices is a product's TWD price followed by its specs', the VIP ones
+// included (-1 where there is none), so a change to any of them counts as the
+// product being repriced (PR-04, PR-13, VP-02).
 func prices(p *groupbuy.Product) []int64 {
-	out := []int64{p.PriceFinal}
+	vip := func(v *int64) int64 {
+		if v == nil {
+			return -1
+		}
+		return *v
+	}
+	out := []int64{p.PriceFinal, vip(p.VIPPriceFinal)}
 	for _, s := range p.Specs {
-		out = append(out, s.PriceFinal)
+		out = append(out, s.PriceFinal, vip(s.VIPPriceFinal))
 	}
 	return out
 }

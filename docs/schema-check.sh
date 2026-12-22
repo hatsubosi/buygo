@@ -30,6 +30,9 @@ SQL
 echo "seed exit=$?"
 echo "--- constraint checks (each should print ERROR)"
 expect_err() { out=$(P -c "$2" 2>&1 | grep -o "ERROR.*" | cut -c1-120); if [ -z "$out" ]; then echo "!! NO ERROR for: $1"; else echo "ok  $1 -> $out"; fi; }
+expect_err "VIP rate zero" "update group_buys set vip_exchange_rate = 0 where id = '$GB'"
+expect_err "negative VIP price" "update product_specs set vip_price_final = -1 where id = '$SA'"
+expect_err "favourite VIP of oneself" "insert into favorite_vips(owner_id,user_id) select id,id from users limit 1"
 expect_err "rounding override half-set" "insert into products(id,group_buy_id,name,price_original,price_final,rounding_method) values(gen_random_uuid(),'$GB','x',1,1,'ceil')"
 expect_err "payment without order or registration" "insert into payments(id,method,amount,paid_at,recorded_by) values(gen_random_uuid(),'cash',100,now(),(select id from users limit 1))"
 expect_err "order item quantity 0" "insert into order_items(id,order_id,product_id,spec_id,quantity,ordered_at) values(gen_random_uuid(),gen_random_uuid(),'$PR','$SA',0,now())"

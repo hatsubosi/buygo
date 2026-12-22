@@ -234,3 +234,68 @@ func (r *ManagementRepository) AddFavoriteManager(ctx context.Context, ownerID, 
 func (r *ManagementRepository) RemoveFavoriteManager(ctx context.Context, ownerID, userID string) error {
 	return r.db.WithContext(ctx).Exec(`DELETE FROM favorite_managers WHERE owner_id = ? AND user_id = ?`, ownerID, userID).Error
 }
+
+// ListFavoriteVips lists one page of ownerID's favourite VIPs by display
+// name, then user ID, with the total (PG-01).
+func (r *ManagementRepository) ListFavoriteVips(ctx context.Context, ownerID string, limit, offset int) ([]*user.User, int, error) {
+	var models []*model.User
+	var total int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Raw(`SELECT count(*) FROM favorite_vips WHERE owner_id = ?`, ownerID).Scan(&total).Error; err != nil {
+			return err
+		}
+		return tx.Raw(`SELECT u.* FROM favorite_vips f JOIN users u ON u.id = f.user_id
+			WHERE f.owner_id = ? ORDER BY u.display_name, u.id LIMIT ? OFFSET ?`, ownerID, limit, offset).Scan(&models).Error
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]*user.User, 0, len(models))
+	for _, m := range models {
+		out = append(out, m.ToDomain())
+	}
+	return out, int(total), nil
+}
+
+// AddFavoriteVip is VP-10. As AddFavoriteManager, the owner's users row is
+// locked first so two requests of the same owner queue and the cap holds.
+func (r *ManagementRepository) AddFavoriteVip(ctx context.Context, ownerID, userID string, now time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked []string
+		if err := tx.Raw(`SELECT id FROM users WHERE id = ? AND deleted_at IS NULL FOR NO KEY UPDATE`, ownerID).Scan(&locked).Error; err != nil {
+			return err
+		}
+		if len(locked) == 0 {
+			return domainerr.ErrNotFound
+		}
+		if err := lockLiveUser(tx, userID); err != nil {
+			return err
+		}
+		var st struct {
+			N      int
+			Listed bool
+		}
+		if err := tx.Raw(`SELECT count(*) AS n, COALESCE(bool_or(user_id = @user), false) AS listed
+			FROM favorite_vips WHERE owner_id = @owner`,
+			map[string]any{"owner": ownerID, "user": userID}).Scan(&st).Error; err != nil {
+			return err
+		}
+		if st.Listed {
+			return nil
+		}
+		if st.N >= user.MaxFavoriteVips {
+			return fmt.Errorf("%w: 常用 VIP 最多 %d 位", domainerr.ErrFailedPrecondition, user.MaxFavoriteVips)
+		}
+		err := tx.Exec(`INSERT INTO favorite_vips (owner_id, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
+			ownerID, userID, now).Error
+		if isForeignKeyViolation(err) {
+			return domainerr.ErrNotFound
+		}
+		return err
+	})
+}
+
+// RemoveFavoriteVip deletes one row of ownerID's list, if there is one.
+func (r *ManagementRepository) RemoveFavoriteVip(ctx context.Context, ownerID, userID string) error {
+	return r.db.WithContext(ctx).Exec(`DELETE FROM favorite_vips WHERE owner_id = ? AND user_id = ?`, ownerID, userID).Error
+}
