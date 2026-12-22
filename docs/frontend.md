@@ -114,9 +114,9 @@
 - **元件庫**：不導入整套現成的。對話框與底部滑出面板用 `@angular/cdk/dialog`（底部面板是同一個服務加一個貼底的樣式），下拉選單用原生 `<select>`；外觀自己寫。
   只有在 Angular 的官方文件把 `@angular/cdk/dialog` 標成已棄用時才要重新考慮。
 - **表單**：一律用同一種做法：Reactive forms（`FormGroup`、`FormControl`），全站一致。
-- **資料層**：維持「每個領域一個 service，對外是唯讀的 signal 加方法」。現有的 `core/groupbuy`、`core/event`、`core/manager`、`core/auth` 保留結構、配合新契約改寫。
-  - 連線設定改成帶 Cookie（`credentials: 'include'`），拿掉在標頭放 token 的攔截器與 `localStorage`（`localStorage` 現在只記外觀的選擇，見「設計變數」）。
-  - 啟動時呼叫 `GetMe` 取得登入狀態；路由守衛等這個結果，不再同步讀 `localStorage`。
+- **資料層**：每個領域一個 service，對外是唯讀的 signal 加方法（`core/groupbuy`、`core/event`、`core/manager`、`core/auth` 等）。
+  - 連線帶 Cookie（`credentials: 'include'`，`core/providers/transport.provider.ts`）；不在標頭放 token，登入狀態也不放 `localStorage`（`localStorage` 只記外觀的選擇，見「設計變數」）。
+  - 啟動時呼叫 `GetMe` 取得登入狀態；路由守衛等這個結果。
   - 付款狀態、差額、能不能改、能不能取消，一律用後端回傳的值，前端不自己算。已存訂單與報名的金額（商品金額、運費、折扣、加減項、應付金額）也一律用後端回傳的值。
   - 前端只在兩種情況算金額，而且都要讓人看得出那不是定案的數字：
     - 儲存之前的估計，畫面上寫「估計」：購物車與結帳的商品金額與運費（`core/groupbuy/cart.ts` 的 `estimatedGoods`、`features/groupbuy/shop.ts` 的 `summaryLines`、`features/groupbuy/checkout.ts` 的 `shippingEstimate`），以及活動頁選座位時的小計、折扣與應付金額（`features/event/event-page.ts` 的 `estimate`、`discountFor`）。儲存之後，畫面換成後端回傳的訂單或報名金額，估計就不再顯示。
@@ -151,8 +151,7 @@ web/src/
   styles/tokens.css、base.css
   app/
     core/        api（產生的程式，不手改）、auth、user、groupbuy、event、manager、home、upload、layout、providers（連線設定）、scan（相機與讀 QR）
-    shared/ui/   按鈕、輸入、選擇、核取、分段切換、狀態標籤、數量加減、對話框、底部面板、
-                 提示訊息、頁面外框、金額列、空狀態、載入中
+    shared/ui/   共用元件，一個元件一個資料夾；全部列在元件總覽 `/dev/ui`（只有開發時有這一頁）
     features/
       home/  auth/  profile/  orders/（我的訂單）
       groupbuy/（團購頁、商品詳情、取貨與聯絡、確認送出、回報付款、到貨後選取貨）
@@ -162,8 +161,7 @@ web/src/
       checkin/（報到頁）  invite/（接受管理員邀請）  legal/（隱私權政策、服務條款）  dev/（元件總覽 `/dev/ui`）
 ```
 
-共用元件先做這幾個，其餘在第一次需要時才抽出來：按鈕（主要、次要、文字、危險）、文字輸入、選擇、核取與單選、分段切換、
-狀態標籤（付款狀態、商品狀態、團購狀態各有固定的顏色）、數量加減、對話框、底部面板、提示訊息。
+共用元件的規格在下一節。還沒有共用元件的東西，在第一次要共用時才抽出來。
 
 ## 共用元件的規格
 
@@ -648,7 +646,7 @@ web/src/
 ## 測試
 
 - 單元測試用 Vitest。
-- 保留並更新：service、路由守衛、純邏輯（約 2,100 行）。
+- service、路由守衛、純邏輯都有測試；CI 要求扣掉產生的程式之後，敘述與行的覆蓋率各 70% 以上（`web/scripts/check-coverage.mjs`）。
 - 新元件只寫少量、以行為為主的測試（例如「加到上限時加號停用」），不檢查畫面結構。
 - 端對端用 Playwright，八條流程（`web/e2e/flows/` 的 `flow-1` 到 `flow-8`）與無障礙檢查（`web/e2e/a11y.ts`）。
 - `web/e2e/flows/member-pages.spec.ts` 把成員看得到的每一頁走一遍（訪客的首頁、登入、兩個條款頁；有訂單的成員的首頁、我的訂單、團購頁、商品頁、訂單頁、回報付款、個人頁、刪除我的資料；沒有訂單的成員走下單各步到送出之前），淺色與深色、390 與 1360 寬各一次。每一頁檢查（`page-checks.ts`，這三支走頁面的共用）：顏色跟著裝置、有標題（不是找不到、出錯或還在讀取）、沒有橫向捲動、底部固定列沒有蓋住最後的內容、axe 沒有嚴重問題；換頁後焦點在標題上。改到成員端的版面時跑它。

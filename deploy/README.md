@@ -97,7 +97,7 @@ docker compose -f deploy/docker-compose.yml run --rm api seed      # 需要示�
 - 只有 API 會寫入（compose 網路裡的 `storage:8333`）；瀏覽器從網站自己的網址讀圖片，`<BUYGO_SITE_ORIGIN>/images/<物件鍵>`，
   由 Caddy 向 `storage` 拿（`site.conf`）。正式環境[自己存圖片](#自己存圖片)時也是這樣。
 - `storage-init` 每次啟動都會（重複執行也安全）：建立 `BUYGO_S3_BUCKET`，並開放任何人讀取物件。
-- 圖片由 API 轉成 WebP 才存（`api/internal/adapter/webpconv`）。轉檔一次最多用約 240 MB 記憶體，放不下的排隊；
+- 圖片由 API 轉成 WebP 才存（`api/internal/adapter/webpconv`）。轉檔一次最多用約 240 MiB 記憶體，放不下的排隊；
   `api/Dockerfile` 的 `GOMEMLIMIT=512MiB` 讓 Go 早一點回收。正式環境的 API 另有 768 MiB 的硬上限，見〈[記憶體](#記憶體)〉。
 - 圖片留在 volume `buygo_storage_data`。正式環境用 R2，見〈[正式環境](#正式環境)〉。
 
@@ -478,7 +478,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 等 `Images` 把映像推上去之後，一樣用 Actions 的 Deploy。`deploy.sh` 依序做：
 
-1. 檢查 `.env` 的每一行（見〈[設定](#設定)〉）。有問題就停，什麼都沒變。
+1. 檢查 `.env` 的每一行（見正式環境的〈[設定](#設定-1)〉）。有問題就停，什麼都沒變。
 2. 拉映像（[自己存圖片](#自己存圖片)時多兩個）。失敗就停，什麼都沒變。
 3. 把各容器的新設定寫在旁邊（`env/next/`），讓**新版的 API 映像**用「它的容器會拿到的那份檔案」跑 `admin check-config`（沒有網路、沒有 volume，不連資料庫，什麼都不啟動）。
    設定有錯就停：印出每一個錯，一行一個，說明什麼都沒變、網站還在跑原來的版本，臨時檔刪掉，結束碼不是 0。**這一步以前沒有**：打錯 `.env` 時，API 到重啟才起不來，網站就中斷，直到有人看紀錄、改好再部署。
