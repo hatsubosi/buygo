@@ -35,7 +35,7 @@ run from `web/`.
     `ng serve --port 4201 --proxy-config <copy of proxy.conf.json pointing at 8081>`, and set both E2E URLs to :4201.
   - `BASE_URL=https://<domain> npm run e2e` runs only `smoke.spec.ts` (no login, no writes) against a deployed
     site; add `SITE_PROXY=cloudflare` to expect a `cf-ray` header, `LOGINS=google` when not all three logins are on. The other projects do not exist in that run. Rehearsal stack: `../deploy/README.md`「在本機演練」.
-  - `flows/flow-2` and `flow-3` first reset the DB by running the shell command in `E2E_SEED_RESET` from the repo
+  - The flows that write (`flow-2`, `-3`, `-4`, `-8` and the three `*-pages` specs) first reset the DB by running the shell command in `E2E_SEED_RESET` from the repo
     root (e.g. `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`);
     unset, they fail. `playwright.config.ts` runs one worker so no test overlaps a reset.
 

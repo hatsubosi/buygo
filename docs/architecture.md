@@ -65,8 +65,8 @@ The current time always comes from an injected clock, so tests can fix it.
 
 A service method opens one PostgreSQL transaction at READ COMMITTED, and correctness comes from explicit row locks.
 Every transaction that locks several kinds of rows takes them in the fixed order given under "共通：鎖的順序" in
-[algorithms.md](algorithms.md) (group buy or event, costs, specs or items, orders or registrations, order items, payments, users),
-and rows of one kind in ascending ID order, so concurrent writes queue instead of deadlocking.
+[algorithms.md](algorithms.md) (group buy or event, costs, specs or items, orders or registrations, order items, payments, users,
+manager invites), and rows of one kind in ascending ID order, so concurrent writes queue instead of deadlocking.
 
 ## Authentication
 
