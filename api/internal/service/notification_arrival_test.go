@@ -42,6 +42,12 @@ func TestRule_NT20_Arrived(t *testing.T) {
 	assert.Empty(t, outbox(t, sh.db), "the other steps tell nobody")
 	require.NoError(t, sh.db.Exec(`UPDATE order_items SET status = 'unordered'`).Error)
 
+	seen, err := sh.svc.PreviewAdvance(sh.orgCtx, sh.advanceInput(groupbuy.OrderItemStatusUnordered,
+		groupbuy.OrderItemStatusArrivedDomestic, service.SpecLine{SpecID: sh.m.ID, Quantity: 2}))
+	require.NoError(t, err, "a preview with mail on")
+	assert.NotEmpty(t, seen)
+	assert.Empty(t, outbox(t, sh.db), "a preview tells nobody")
+
 	atomicNotice(t, sh.db, notify.KindArrived, []string{both.UserID, first.UserID},
 		func() any {
 			var n int
