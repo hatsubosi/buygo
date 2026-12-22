@@ -234,6 +234,8 @@ describe('GroupBuyCart', () => {
     expect(c.restore('u1')).toBe(true);
     expect(c.quantity('s')).toBe(2);
     expect(c.quantity('snack')).toBe(1);
+    // What was ordered is the order's, whatever is chosen on top of it.
+    expect([...c.ordered()]).toEqual([['snack', 2]]);
     expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
     expect(c.restore('u1')).toBe(false);
   });

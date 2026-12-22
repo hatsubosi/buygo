@@ -84,11 +84,14 @@ interface Options {
   order?: Order;
   signedIn?: boolean;
   productId?: string;
+  products?: Product[];
 }
 
 async function setup<T>(component: new () => T, o: Options = {}) {
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: o.gb ?? groupBuy(), products: PRODUCTS }),
+    getGroupBuy: vi
+      .fn()
+      .mockResolvedValue({ groupBuy: o.gb ?? groupBuy(), products: o.products ?? PRODUCTS }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(o.order),
   };
   const signedIn = signal(o.signedIn ?? false);
@@ -214,6 +217,38 @@ describe('ShopPageComponent', () => {
     expect(lit()).toEqual([]);
   });
 
+  it('says 剩 N in yellow when 5 or fewer are left, and plainly otherwise', async () => {
+    const t = await setup(ShopPageComponent);
+    const warn = (testid: string) =>
+      [...t.el.querySelectorAll(`[data-testid="${testid}"] ui-tag.tone-warn`)].map((x) =>
+        x.textContent?.trim(),
+      );
+    // 黑 S has 2 left and 黑 M 1; 白色戀人 has 10 and 滋潤型 8; the refill has no cap.
+    expect(warn('product-shirt')).toEqual(['剩 2', '剩 1']);
+    expect(warn('product-snack')).toEqual([]);
+    expect(warn('product-lotion')).toEqual([]);
+    // The words around it stay one line: the limit follows the tag.
+    expect(t.el.querySelector('[data-testid="product-snack"] .stock')?.textContent?.trim()).toBe(
+      '剩 10 · 每人限購 2',
+    );
+  });
+
+  it('says it in yellow on a product without variants too', async () => {
+    const t = await setup(ShopPageComponent, {
+      products: [
+        create(ProductSchema, {
+          id: 'mask',
+          name: '保養面膜',
+          priceFinal: 484n,
+          specs: [{ id: 'm', isDefault: true, remaining: 4, perPersonLimit: 2, priceFinal: 484n }],
+        }),
+      ],
+    });
+    const stock = t.el.querySelector('[data-testid="product-mask"] .stock');
+    expect(stock?.querySelector('ui-tag.tone-warn')?.textContent?.trim()).toBe('剩 4');
+    expect(stock?.textContent?.replace(/\s+/g, ' ').trim()).toBe('剩 4 · 每人限購 2');
+  });
+
   it('allows no change once closed and offers the member their order', async () => {
     const order = create(OrderSchema, {
       id: 'o1',
@@ -227,15 +262,26 @@ describe('ShopPageComponent', () => {
     const header = t.el.querySelector('ui-page-header');
     expect(header?.querySelector('ui-tag')?.textContent?.trim()).toBe('已截止');
     expect(header?.querySelector('[data-testid="state-words"]')?.textContent).toBe('無法再下單');
-    expect(t.field('黑 S')?.value).toBe('1');
-    const steps = Array.from(t.el.querySelectorAll<HTMLButtonElement>('ui-stepper button'));
-    expect(steps.length).toBeGreaterThan(0);
-    expect(steps.every((b) => b.disabled)).toBe(true);
+    // Nothing can change, so no stepper is drawn at all (decisions.md 114): what the
+    // member ordered is written where the stepper was, and that spec stays lit.
+    expect(t.el.querySelectorAll('ui-stepper')).toHaveLength(0);
     expect(
-      Array.from(t.el.querySelectorAll<HTMLInputElement>('ui-stepper input')).every(
-        (i) => i.disabled,
-      ),
-    ).toBe(true);
+      t.el.querySelectorAll('button[aria-label^="增加"], button[aria-label^="減少"]'),
+    ).toHaveLength(0);
+    const ordered = [...t.el.querySelectorAll('app-spec-choice')]
+      .filter((s) => s.querySelector('.ordered'))
+      .map((s) => [
+        s.querySelector('.name')?.textContent?.trim(),
+        s.querySelector('.ordered')?.textContent?.trim(),
+        s.classList.contains('spec--chosen'),
+      ]);
+    expect(ordered).toEqual([['黑 S', '已訂 1', true]]);
+    expect(
+      t.el.querySelector('[data-testid="product-shirt"] ui-tag.picked')?.textContent?.trim(),
+    ).toBe('已訂 1');
+    // Few left is no news once nobody can order.
+    expect(t.el.querySelectorAll('ui-tag.tone-warn')).toHaveLength(0);
+    expect(t.el.querySelector('[data-testid="product-shirt"]')?.textContent).toContain('剩 2');
     expect(t.el.querySelector('a[href="/g/g1/order"]')?.textContent).toContain('查看我的訂單');
   });
 
@@ -260,7 +306,8 @@ describe('ShopPageComponent', () => {
       }),
     });
     expect(t.el.textContent).toContain('無法再下單');
-    expect(t.byLabel('增加 黑 S')?.disabled).toBe(true);
+    expect(t.byLabel('增加 黑 S')).toBeNull();
+    expect(t.el.querySelectorAll('ui-stepper')).toHaveLength(0);
   });
 
   it('sends a guest to sign in and keeps the selection for the way back', async () => {
@@ -354,6 +401,75 @@ describe('ProductPageComponent', () => {
       'input[aria-label="黑 S 數量"]',
     );
     expect(field?.value).toBe('1');
+  });
+
+  it('says the group buy is closed and draws no stepper', async () => {
+    const order = create(OrderSchema, {
+      id: 'o1',
+      items: [create(OrderItemSchema, { specId: 'black-s', quantity: 1 })],
+    });
+    const t = await setup(ProductPageComponent, {
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      order,
+      signedIn: true,
+      productId: 'shirt',
+    });
+    const tag = t.el.querySelector('.info ui-page-header ui-tag');
+    expect(tag?.textContent?.trim()).toBe('已截止');
+    expect(tag?.classList.contains('tone-closed')).toBe(true);
+    expect(t.el.querySelector('[data-testid="state-words"]')?.textContent).toBe('無法再下單');
+    expect(t.el.querySelectorAll('ui-stepper')).toHaveLength(0);
+    const rows = [...t.el.querySelectorAll('app-spec-choice')].map((s) => [
+      s.querySelector('.name')?.textContent?.trim(),
+      s.querySelector('.ordered')?.textContent?.trim() ?? null,
+      s.classList.contains('is-lit'),
+    ]);
+    expect(rows).toEqual([
+      ['黑 S', '已訂 1', true],
+      ['黑 M', null, false],
+    ]);
+    expect(t.el.querySelectorAll('ui-tag.tone-warn')).toHaveLength(0);
+    // The bar speaks of what was ordered, not of choosing.
+    expect(t.el.querySelector('.bar')?.textContent).toContain('這項商品已訂 1 件 · NT$280');
+    expect(t.el.querySelector('.bar')?.textContent).not.toContain('已選');
+  });
+
+  it('shows no count in the bar of a closed group buy the member did not order from', async () => {
+    const t = await setup(ProductPageComponent, {
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      productId: 'shirt',
+    });
+    expect(t.el.querySelector('.bar .sum')).toBeNull();
+    expect(t.el.querySelector('.bar button')?.textContent?.trim()).toBe('回到商品清單');
+  });
+
+  it('shows no count either when the member ordered other products but none of this one', async () => {
+    const order = create(OrderSchema, {
+      id: 'o1',
+      items: [create(OrderItemSchema, { specId: 's-default', quantity: 2 })],
+    });
+    const t = await setup(ProductPageComponent, {
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      order,
+      signedIn: true,
+      productId: 'shirt',
+    });
+    expect(t.el.querySelector('.bar .sum')).toBeNull();
+    expect(t.el.querySelector('.bar')?.textContent).not.toContain('已訂 0');
+  });
+
+  it('has no closed tag and says 剩 N in yellow while it is open', async () => {
+    const t = await setup(ProductPageComponent, { productId: 'shirt' });
+    expect(t.el.querySelector('.info ui-page-header ui-tag')).toBeNull();
+    const notes = [...t.el.querySelectorAll('app-spec-choice .note')].map((n) =>
+      n.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(notes).toEqual(['NT$280 · 剩 2', 'NT$280 · 剩 1']);
+    expect(
+      [...t.el.querySelectorAll('app-spec-choice ui-tag.tone-warn')].map((x) =>
+        x.textContent?.trim(),
+      ),
+    ).toEqual(['剩 2', '剩 1']);
   });
 
   it('draws the product page picture in the same colour as the card', async () => {

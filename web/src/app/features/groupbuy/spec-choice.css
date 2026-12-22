@@ -76,6 +76,12 @@
   font-size: 13px;
 }
 
+.ordered {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* Wide enough: the name over its note at the left, the stepper at the right.
    Narrow cells (two columns on a phone) put the stepper under the name. */
 @container (min-width: 240px) {

@@ -10,6 +10,7 @@ import {
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { SpecBounds } from '../../core/groupbuy/cart';
 import { formatPrice, formatTwd, groupDigits } from '../../core/groupbuy/money-format';
+import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatDeadline, formatTime, isSameDay } from '../../shared/utils/local-time';
 
 /**
@@ -53,10 +54,17 @@ export function availabilityText(spec: ProductSpec): string {
   return spec.remaining > 0 ? `剩 ${spec.remaining}` : '已售完';
 }
 
-/** 剩 3 · 每人限購 2: availability, plus the per-person limit when one is set. */
-export function specNote(spec: ProductSpec): string {
-  const limit = spec.perPersonLimit === undefined ? '' : ` · 每人限購 ${spec.perPersonLimit}`;
-  return availabilityText(spec) + limit;
+/** With this many left or fewer, 剩 N is said in yellow (decisions.md 113). */
+export const LOW_STOCK = 5;
+
+/** Few are left: 1 to 5. Sold out and no cap are not "few". */
+export function isLowStock(spec: ProductSpec): boolean {
+  return spec.remaining !== undefined && spec.remaining > 0 && spec.remaining <= LOW_STOCK;
+}
+
+/** ' · 每人限購 2' after the availability, or nothing when no limit is set. */
+export function limitNote(spec: ProductSpec): string {
+  return spec.perPersonLimit === undefined ? '' : ` · 每人限購 ${spec.perPersonLimit}`;
 }
 
 /**
@@ -159,6 +167,21 @@ export function stripView(gb: GroupBuy, now: Date): StripView {
         deadline: closingDeadline(deadline, now),
       }
     : { state: 'open', label: STRIP_LABELS.open, headline: left.text, deadline: deadlineText };
+}
+
+const STATE_TONES: Record<StripState, UiTagTone> = {
+  open: 'selected',
+  closing: 'warn',
+  closed: 'closed',
+};
+
+/**
+ * The look of the state's tag. 已截止 is the stamp of a result; a draft and an
+ * archived one are not a result, so theirs is the plain grey tag.
+ */
+export function stateTone(view: StripView): UiTagTone {
+  const stamp = view.state !== 'closed' || view.label === STRIP_LABELS.closed;
+  return stamp ? STATE_TONES[view.state] : 'neutral';
 }
 
 /** The words beside the tag: 還有 15 天截止 while a deadline is ahead, else the headline. */

@@ -14,6 +14,7 @@ import {
 import {
   SPEC_NAME_COLUMN_MAX,
   availabilityText,
+  isLowStock,
   externalLink,
   groupBuyFacts,
   isPlainProduct,
@@ -69,6 +70,14 @@ describe('labels', () => {
     expect(availabilityText(create(ProductSpecSchema, {}))).toBe('不限量');
     expect(availabilityText(create(ProductSpecSchema, { remaining: 3 }))).toBe('剩 3');
     expect(availabilityText(create(ProductSpecSchema, { remaining: 0 }))).toBe('已售完');
+  });
+
+  it('calls 1 to 5 left few, and nothing else', () => {
+    const low = (remaining?: number) => isLowStock(create(ProductSpecSchema, { remaining }));
+    expect([1, 5].map(low)).toEqual([true, true]);
+    // Sold out says 已售完, and no cap is 不限量: neither is "few left".
+    expect([0, 6, 100].map(low)).toEqual([false, false, false]);
+    expect(low()).toBe(false);
   });
 
   it('explains why plus stopped', () => {

@@ -5,21 +5,23 @@ import type { Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
-import { isPlainProduct, priceLabel, productCount, specNote, specsInColumns } from './shop';
+import { isPlainProduct, priceLabel, productCount, specsInColumns } from './shop';
 import { SpecChoiceComponent } from './spec-choice';
+import { StockNoteComponent } from './stock-note';
 
 /**
  * One product as a row of the group-buy page: picture, name and price, then
  * its specs, each with a stepper. A product without variants has its stepper
  * in the row itself and no spec choice (A-1e); choosing some lights the whole
- * row, while a product with specs lights the chosen spec and says 已選 N.
+ * row, while a product with specs lights the chosen spec and says 已選 N
+ * (已訂 N once the group buy is not open: then it is what the member ordered).
  * The name and the picture open the product's page; 詳情 is there as well
  * where there is room for it (from 900px).
  */
 @Component({
   selector: 'app-product-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ProductImageComponent, SpecChoiceComponent, UiTag],
+  imports: [RouterLink, ProductImageComponent, SpecChoiceComponent, StockNoteComponent, UiTag],
   host: {
     '[class.plain]': 'plain()',
     '[class.is-lit]': 'plain() && chosen() > 0',
@@ -39,7 +41,9 @@ import { SpecChoiceComponent } from './spec-choice';
     <p class="meta">
       <span class="price">{{ price() }}</span>
       @if (plain()) {
-        <span class="stock">{{ stock() }}</span>
+        <span class="stock">
+          <app-stock-note [spec]="product().specs[0]" [quiet]="closed()" />
+        </span>
       }
       <a
         class="more ui-hit"
@@ -56,7 +60,9 @@ import { SpecChoiceComponent } from './spec-choice';
         [closed]="closed()"
       />
     } @else if (chosen() > 0) {
-      <ui-tag class="end picked" tone="selected">已選 {{ chosen() }}</ui-tag>
+      <ui-tag class="end picked" tone="selected"
+        >{{ closed() ? '已訂' : '已選' }} {{ chosen() }}</ui-tag
+      >
     }
     @if (!plain()) {
       <div class="specs" [class.specs--rows]="!columns()" data-testid="specs">
@@ -79,6 +85,8 @@ export class ProductCardComponent {
   protected readonly plain = computed(() => isPlainProduct(this.product()));
   protected readonly columns = computed(() => specsInColumns(this.product()));
   protected readonly price = computed(() => priceLabel(this.product()));
-  protected readonly stock = computed(() => specNote(this.product().specs[0]));
-  protected readonly chosen = computed(() => productCount(this.product(), this.cart.quantities()));
+  /** How many of it: chosen while open, ordered once nothing can change. */
+  protected readonly chosen = computed(() =>
+    productCount(this.product(), this.closed() ? this.cart.ordered() : this.cart.quantities()),
+  );
 }

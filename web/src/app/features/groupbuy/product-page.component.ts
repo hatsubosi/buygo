@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { estimatedGoods, GroupBuyCart, totalCount } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
+import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
 import {
   externalLink,
@@ -16,6 +17,8 @@ import {
   isPlainProduct,
   priceLabel,
   productCount,
+  stateTone,
+  stripView,
   summaryLines,
 } from './shop';
 import { GroupBuyShop } from './shop.store';
@@ -40,6 +43,7 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
     UiSkeleton,
     UiLoadError,
     UiNotFound,
+    UiTag,
     ProductImageComponent,
     SpecChoiceComponent,
   ],
@@ -75,17 +79,35 @@ export class ProductPageComponent {
     return p ? priceLabel(p) : '';
   });
   protected readonly source = computed(() => externalLink(this.product()?.sourceUrl ?? ''));
-  /** 這項商品已選 1 件 · NT$320 */
+  /** Said under the name only once nobody can order: 已截止 無法再下單. */
+  protected readonly state = computed(() => {
+    const gb = this.shop.groupBuy();
+    if (!gb || !this.closed()) return null;
+    const view = stripView(gb, new Date());
+    return { label: view.label, tone: stateTone(view), words: view.headline };
+  });
+  /** What the bar counts: the choice while open, what was ordered once closed. */
+  private readonly picked = computed(() =>
+    this.closed() ? this.cart.ordered() : this.cart.quantities(),
+  );
+  /** Whether the member ordered any of this product: without it a closed bar has nothing to count. */
+  protected readonly orderedHere = computed(() => {
+    const p = this.product();
+    return !!p && productCount(p, this.cart.ordered()) > 0;
+  });
+  /** 這項商品已選 1 件 · NT$320 (已訂 once closed) */
   protected readonly productLine = computed(() => {
     const p = this.product();
     if (!p) return '';
-    const amount = summaryLines([p], this.cart.quantities()).reduce((s, l) => s + l.amount, 0n);
-    return `這項商品已選 ${productCount(p, this.cart.quantities())} 件 · ${formatTwd(amount)}`;
+    const amount = summaryLines([p], this.picked()).reduce((s, l) => s + l.amount, 0n);
+    const verb = this.closed() ? '已訂' : '已選';
+    return `這項商品${verb} ${productCount(p, this.picked())} 件 · ${formatTwd(amount)}`;
   });
   /** 共 4 件 NT$1,240 (估計) */
-  protected readonly totalLine = computed(
-    () => `共 ${this.cart.count()} 件 ${formatTwd(this.cart.estimate())}`,
-  );
+  protected readonly totalLine = computed(() => {
+    const goods = estimatedGoods(this.picked(), this.shop.products());
+    return `共 ${totalCount(this.picked())} 件 ${formatTwd(goods)}`;
+  });
 
   constructor() {
     pageSubject(() => this.product()?.name, { alone: true });

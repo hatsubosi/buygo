@@ -18,7 +18,7 @@ import { UiFact, UiFacts } from '../../shared/ui/facts/facts';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
-import { UiTag, type UiTagTone } from '../../shared/ui/tag/tag';
+import { UiTag } from '../../shared/ui/tag/tag';
 import { CartSummaryComponent } from './cart-summary';
 import { ProductCardComponent } from './product-card';
 import {
@@ -26,10 +26,10 @@ import {
   isOpen,
   nextStepLabel,
   nextStepPath,
+  stateTone,
   stateWords,
   stripView,
   summaryLines,
-  type StripState,
 } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { isPublic, OrganizerContactsComponent } from './organizer-contacts';
@@ -38,12 +38,6 @@ import { pageSubject } from '../../core/layout/page-title';
 
 /** How often the countdown is worked out again. */
 export const CLOCK_TICK_MS = 30_000;
-
-const STATE_TONES: Record<StripState, UiTagTone> = {
-  open: 'selected',
-  closing: 'warn',
-  closed: 'closed',
-};
 
 /**
  * /g/:id, the group-buy page (frontend.md 團購頁的規則). Guests can look; 下一步 asks them to sign in,
@@ -99,12 +93,7 @@ export class ShopPageComponent {
     const gb = this.groupBuy();
     if (!gb) return null;
     const view = stripView(gb, this.now());
-    const stamp = view.state !== 'closed' || view.label === '已截止';
-    return {
-      label: view.label,
-      tone: stamp ? STATE_TONES[view.state] : ('neutral' as UiTagTone),
-      words: stateWords(view),
-    };
+    return { label: view.label, tone: stateTone(view), words: stateWords(view) };
   });
   protected readonly facts = computed(() => {
     const gb = this.groupBuy();

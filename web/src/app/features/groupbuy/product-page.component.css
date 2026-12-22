@@ -62,6 +62,11 @@ h2 + .specs {
   padding: 0 18px;
 }
 
+/* Alone in the bar (closed, nothing ordered) it stays where it is with the sum beside it. */
+.bar .ui-btn:only-child {
+  margin-left: auto;
+}
+
 .sum {
   display: flex;
   flex-direction: column;

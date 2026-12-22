@@ -5,23 +5,25 @@ import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiStepper } from '../../shared/ui/stepper/stepper';
-import { externalLink, maxReasonText, specNote } from './shop';
+import { externalLink, maxReasonText } from './shop';
+import { StockNoteComponent } from './stock-note';
 
 /**
  * One spec with its quantity stepper: a cell on the product list that lights
  * up once some are chosen, or a row of the list on the product's page
  * (`detailed`: with its price and source link; the list lights the row). A
  * plain product's default spec shows no name. The quantity is the shared
- * GroupBuyCart's.
+ * GroupBuyCart's. Once the group buy is not open nothing can change, so no
+ * stepper is drawn: what the member ordered is written in its place (已訂 2).
  */
 @Component({
   selector: 'app-spec-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiStepper, UiIcon],
+  imports: [UiStepper, UiIcon, StockNoteComponent],
   host: {
     class: 'spec',
-    '[class.spec--chosen]': 'qty() > 0 && !detailed()',
-    '[class.is-lit]': 'qty() > 0 && detailed()',
+    '[class.spec--chosen]': 'shown() > 0 && !detailed()',
+    '[class.is-lit]': 'shown() > 0 && detailed()',
     '[class.spec--sold-out]': 'dimmed()',
     '[class.spec--named]': 'named()',
     '[class.spec--detailed]': 'detailed()',
@@ -33,7 +35,9 @@ import { externalLink, maxReasonText, specNote } from './shop';
           @if (named()) {
             <span class="name">{{ spec().name }}</span>
           }
-          <span class="note">{{ note() }}</span>
+          <span class="note">
+            <app-stock-note [spec]="spec()" [lead]="lead()" [quiet]="closed()" />
+          </span>
           @if (detailed() && source(); as link) {
             <a class="source" [href]="link.href" target="_blank" rel="noopener noreferrer">
               來源連結 · {{ link.domain }}
@@ -42,17 +46,20 @@ import { externalLink, maxReasonText, specNote } from './shop';
           }
         </div>
       }
-      <ui-stepper
-        [value]="qty()"
-        (valueChange)="choose($event)"
-        [min]="bounds().min"
-        [max]="max()"
-        [maxReason]="reason()"
-        [disabled]="closed()"
-        [fill]="named() && !detailed()"
-        [itemName]="itemName()"
-        [label]="itemName() + ' 數量'"
-      />
+      @if (!closed()) {
+        <ui-stepper
+          [value]="qty()"
+          (valueChange)="choose($event)"
+          [min]="bounds().min"
+          [max]="max()"
+          [maxReason]="reason()"
+          [fill]="named() && !detailed()"
+          [itemName]="itemName()"
+          [label]="itemName() + ' 數量'"
+        />
+      } @else if (shown() > 0) {
+        <span class="ordered">已訂 {{ shown() }}</span>
+      }
     </div>
   `,
   styleUrl: './spec-choice.css',
@@ -74,12 +81,14 @@ export class SpecChoiceComponent {
   protected readonly qty = computed(() => this.cart.quantities().get(this.spec().id) ?? 0);
   protected readonly bounds = computed(() => this.cart.bounds(this.spec().id));
   protected readonly max = computed(() => this.bounds().max ?? null);
-  /** Nothing to explain while no quantity can change at all. */
-  protected readonly reason = computed(() => (this.closed() ? '' : maxReasonText(this.bounds())));
-  protected readonly note = computed(() =>
-    this.detailed()
-      ? `${formatTwd(this.spec().priceFinal)} · ${specNote(this.spec())}`
-      : specNote(this.spec()),
+  /** What lights the spec: the choice while open, what was ordered once closed. */
+  protected readonly shown = computed(() =>
+    this.closed() ? (this.cart.ordered().get(this.spec().id) ?? 0) : this.qty(),
+  );
+  protected readonly reason = computed(() => maxReasonText(this.bounds()));
+  /** The spec's own price before what is left, on the product's page. */
+  protected readonly lead = computed(() =>
+    this.detailed() ? `${formatTwd(this.spec().priceFinal)} · ` : '',
   );
   /** Nobody may add any: 已售完 and none of it is the member's. */
   protected readonly dimmed = computed(() => this.max() === 0);

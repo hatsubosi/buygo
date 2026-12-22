@@ -155,6 +155,8 @@ export class GroupBuyCart {
   readonly groupBuyId = computed(() => this.state().groupBuyId);
   /** Spec ID → desired total. Specs at 0 are absent. */
   readonly quantities = computed(() => this.state().quantities);
+  /** What the order held when it was read: what the member has ordered, whatever is chosen now. */
+  readonly ordered = computed(() => this.state().initial);
   readonly count = computed(() => totalCount(this.state().quantities));
   /** Estimated goods in TWD; label it 估計 (see estimatedGoods). */
   readonly estimate = computed(() =>
