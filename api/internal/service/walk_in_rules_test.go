@@ -97,6 +97,10 @@ func TestRule_RG21_WalkInNameCharacters(t *testing.T) {
 		"zero-width spaces only": in("\u200b\u200c\u200d", ""),
 		"BOM only":               in("\ufeff", ""),
 		"spaces and zero-width":  in(" \u200b \u200b ", ""),
+		"Hangul fillers only":    in("\u3164\u115f\u1160\uffa0", ""),
+		"blank braille only":     in("\u2800", ""),
+		"line separator":         in("a\u2028b", ""),
+		"paragraph separator":    in("a\u2029b", ""),
 		"NUL in the note":        in("a", "x\x00"),
 		"escape in the note":     in("a", "x\x1by"),
 	} {

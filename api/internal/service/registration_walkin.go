@@ -47,7 +47,7 @@ func checkWalkIn(in WalkInInput) walkInRequest {
 		req.err = fmt.Errorf("%w: 請填名字", ErrInvalidArgument)
 	case len(in.Items) == 0:
 		req.err = fmt.Errorf("%w: 請至少選一個項目；要移除報名請用移除", ErrInvalidArgument)
-	case strings.ContainsFunc(req.name, unicode.IsControl):
+	case strings.ContainsFunc(req.name, lineBreaking):
 		req.err = fmt.Errorf("%w: 名字不能有控制字元", ErrInvalidArgument)
 	case !strings.ContainsFunc(req.name, visible):
 		req.err = fmt.Errorf("%w: 請填名字", ErrInvalidArgument)
@@ -62,9 +62,21 @@ func checkWalkIn(in WalkInInput) walkInRequest {
 	return req
 }
 
-// visible: a letter, number, punctuation mark or symbol. Spaces and
-// zero-width characters alone are no name.
-func visible(r rune) bool { return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S) }
+// lineBreaking is what a one-line name cannot hold: a control character or
+// Unicode's line and paragraph separators.
+func lineBreaking(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp) }
+
+// visible: a letter, number, punctuation mark or symbol, other than the
+// ones Unicode puts in those classes but draws as nothing (the Hangul
+// fillers and the blank braille pattern). Spaces and zero-width characters
+// alone are no name.
+func visible(r rune) bool {
+	switch r {
+	case '\u115f', '\u1160', '\u3164', '\uffa0', '\u2800':
+		return false
+	}
+	return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S)
+}
 
 // controlInNote is a control character other than a note's line breaks and tabs.
 func controlInNote(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }
