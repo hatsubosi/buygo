@@ -77,7 +77,11 @@ line="$(grep -v '^[[:space:]]*$' "$report" | tail -n 1 | tr -d '\000-\037' | cut
 # restored database uses; the 15 days count from now.
 if [ "$mode" = apply ] && [ "$status" = 0 ] && [ "$(hold_state prune-hold)" = pending ]; then
   since="$(hold_since prune-hold)"
-  if [ -n "$since" ] && (($(date -u +%s) < since)); then
+  if [ -z "$since" ]; then
+    # Without the restore's time there is nothing to hold this clock against.
+    echo "$PWD/prune-hold cannot be read: this run is not recorded. Write it again as the README says (restoring the database), then run --apply again."
+    note="$note [hold still pending: prune-hold cannot be read]"
+  elif (($(date -u +%s) < since)); then
     echo "The clock is behind the time of the restore in $PWD/prune-hold: this run is not recorded. Set the clock right and run --apply again."
     note="$note [hold still pending: the clock is behind the restore]"
   elif write_hold prune-hold applied; then

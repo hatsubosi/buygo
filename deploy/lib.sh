@@ -628,6 +628,8 @@ judge_prune() {
   local line when run pending="" re='^([^ ]+) (report|apply) exit ([0-9]+): ?(.*)$'
   if [ "$(hold_state "$2")" = pending ]; then
     pending="; the database was restored: run prune-images.sh --apply"
+    # prune-images.sh records nothing against a hold whose time it cannot read.
+    [ -n "$(hold_since "$2")" ] || pending="; prune-hold cannot be read: write it again as the README says, then run prune-images.sh --apply"
   fi
   line="$(tail -n 1 "$1" 2>/dev/null || true)"
   if [ -z "$line" ]; then
@@ -648,6 +650,9 @@ judge_prune() {
     say_attention "$run failed (exit ${BASH_REMATCH[3]}): ${BASH_REMATCH[4]}$pending"
   elif [ -n "$pending" ]; then
     say_attention "$run, exit 0$pending"
+  elif [[ "${BASH_REMATCH[4]}" =~ \[(nothing\ deleted:\ [^]]*)\] ]]; then
+    # Not a fault, but trash/ only grows while this lasts.
+    say_ok "$run, exit 0 (${BASH_REMATCH[1]})"
   else
     say_ok "$run, exit 0"
   fi

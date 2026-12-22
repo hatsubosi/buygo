@@ -245,8 +245,15 @@ prune >/dev/null
 check "garbage: a report-only run leaves it" garbage "$(hold)"
 FAKE_STATUS=1 prune --apply >/dev/null
 check "garbage: a failing --apply leaves it" garbage "$(hold)"
+check "garbage: an --apply that succeeds, exit 0" 0 "$(prune --apply)"
+check "garbage: an --apply that succeeds leaves it too" garbage "$(hold)"
+check "garbage: says so" yes "$(yesno grep -q 'cannot be read: this run is not recorded' "$work/out")"
+check "garbage: prune.log says so" yes "$(yesno grep -q 'hold still pending: prune-hold cannot be read' "$D/prune.log")"
+# A time written by hand in another shape, with the clock behind the restore:
+# recording "now" would start the 15 days before the restore happened.
+echo "pending 2999-01-01 00:00:00" >"$D/prune-hold"
 prune --apply >/dev/null
-check "garbage: an --apply that succeeds records" applied "$(hold | cut -d ' ' -f 1)"
+check "a pending hold with an unreadable time is not recorded" "pending 2999-01-01 00:00:00" "$(hold)"
 fresh "$B"
 prune --apply >/dev/null
 check "no hold: --apply writes none" none "$(hold)"

@@ -71,6 +71,12 @@ check "only images lines is no backup" "ATTENTION OK" \
   "$(verdicts "$(backup '2026-12-18T14:15:00Z images backup ok
 ')")"
 
+check "a healthy log that ends with the pictures' copy" "OK         last backup: buygo-20261218T141500Z.dump, 5 h ago
+OK         backup failures in the last 14 days: 0" "$(backup "$OK_LINE
+2026-12-18T14:15:09Z clean-up of old backups ok
+2026-12-18T14:15:20Z images backup ok
+")"
+
 check "the clean-up's ok line is neither a backup nor a failure" "OK         last backup: buygo-20261218T141500Z.dump, 5 h ago
 OK         backup failures in the last 14 days: 0" "$(backup "$OK_LINE
 2026-12-18T14:15:09Z clean-up of old backups ok
@@ -138,6 +144,9 @@ check "clean-up: a restore waits, never run" "ATTENTION  pictures clean-up: neve
 check "clean-up: a restore waits and the run failed" "ATTENTION  pictures clean-up: apply run 5 h ago failed (exit 1): x; the database was restored: run prune-images.sh --apply" "$(prune '2026-12-18T14:15:00Z apply exit 1: x
 ' 'pending 2026-12-18T15:00:00Z')"
 check "clean-up: a garbage hold counts as waiting" "ATTENTION" "$(prune "$RUN" 'what' | awk '{ print $1 }')"
+check "clean-up: a hold that cannot be read says what to do" "ATTENTION  pictures clean-up: apply run 5 h ago, exit 0; prune-hold cannot be read: write it again as the README says, then run prune-images.sh --apply" "$(prune "$RUN" 'pending 2026-12-18 15:00:00')"
+check "clean-up: nothing was deleted, and why" "OK         pictures clean-up: apply run 5 h ago, exit 0 (nothing deleted: the backup bucket could not be listed)" "$(prune '2026-12-18T14:15:00Z apply exit 0: expire did not run: no --last-backup [nothing deleted: the backup bucket could not be listed]
+')"
 check "clean-up: an applied hold is fine" "OK" "$(prune "$RUN" 'applied 2026-12-18T14:15:00Z' | awk '{ print $1 }')"
 check "clean-up: an unreadable line" "ATTENTION  pictures clean-up: last line of prune.log unreadable" "$(prune 'garbage
 ')"
