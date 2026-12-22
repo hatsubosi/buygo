@@ -253,8 +253,10 @@ func (s *MailService) unpaidReminder(ctx context.Context, r notify.Row) (*entry,
 	return s.orderEntry(o, amountSubject, amountLine(due)), nil
 }
 
-// arrived is told while the order has pieces here that nobody has handed
-// over yet; what is still to pay goes with it.
+// arrived is told while the order has pieces in the country that nobody has
+// handed over yet. It says nothing of picking them up, which for a delivery
+// is not so; it asks for a pickup choice when the home page does, and what is
+// still to pay goes with it.
 func (s *MailService) arrived(ctx context.Context, r notify.Row) (*entry, error) {
 	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
 	if err != nil || o == nil || o.order == nil || o.gb.Status == groupbuy.GroupBuyStatusArchived {
@@ -264,15 +266,18 @@ func (s *MailService) arrived(ctx context.Context, r notify.Row) (*entry, error)
 	if !slices.ContainsFunc(o.order.Items, here) {
 		return nil, nil
 	}
-	_, due, err := todos(o)
+	asked, due, err := todos(o)
 	if err != nil {
 		return nil, err
 	}
-	lines := []string{"有商品到貨，可以取貨了。"}
+	lines := []string{"有商品已到國內。"}
+	if slices.Contains(asked, groupbuy.TodoChoosePickup) {
+		lines = append(lines, "請到網站選取貨方式。")
+	}
 	if due > 0 {
 		lines = append(lines, amountLine(due))
 	}
-	return s.orderEntry(o, "商品到貨了", lines...), nil
+	return s.orderEntry(o, "商品到國內了", lines...), nil
 }
 
 // storeLink is told while the home page would ask to fill in the store system.

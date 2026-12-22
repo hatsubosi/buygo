@@ -76,8 +76,8 @@ func TestRule_NT20_ArrivedLetter(t *testing.T) {
 	sh.clk.Advance(notify.Delay)
 	require.Equal(t, 1, e.send(t))
 	m := e.mailer.calls[0]
-	assert.Equal(t, "「shop」商品到貨了", m.Subject)
-	assert.Contains(t, m.Body, "有商品到貨，可以取貨了。\n目前應補 "+twdOf(sh.payable(t, o.ID)-1)+"。付完請到網站回報。\n")
+	assert.Equal(t, "「shop」商品到國內了", m.Subject)
+	assert.Contains(t, m.Body, "有商品已到國內。\n目前應補 "+twdOf(sh.payable(t, o.ID)-1)+"。付完請到網站回報。\n")
 	assert.Contains(t, m.Body, siteOrigin+"/g/"+sh.gb.ID+"/order\n")
 }
 
@@ -119,6 +119,46 @@ func TestRule_NT20_ArrivedCheckedWhenSent(t *testing.T) {
 			sh.clk.Advance(notify.Delay)
 			assert.Equal(t, 0, e.send(t))
 			assert.Equal(t, "skipped", outbox(t, sh.db)[0].Outcome)
+		})
+	}
+}
+
+// However the order is to be picked up, the letter says only that goods are
+// in the country; one with no pickup yet is asked to choose, as the home page
+// asks.
+func TestRule_NT20_ArrivedWordsByPickup(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		pickup *service.PickupInput
+		choose bool
+	}{
+		{"self", selfPickup, false},
+		{"home delivery", homePickup, false},
+		{"store to store", storePickup, false},
+		{"none yet", nil, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sh, e := mailShopWith(t, withPickupTiming(groupbuy.PickupTimingAtArrival))
+			_, ctx := sh.buyer(t)
+			in := sh.order(want(sh.s, 1))
+			in.Pickup = nil
+			o := sh.save(t, ctx, in).Order
+			if c.pickup != nil {
+				sh.mustPick(t, ctx, o.ID, c.pickup)
+			}
+			e.confirm(t, o.UserID, "member@example.com")
+			sh.addPayment(t, ctx, o.ID, cash(sh.payable(t, o.ID)))
+			sh.arrive(t, service.SpecLine{SpecID: sh.s.ID, Quantity: 1})
+			sh.clk.Advance(notify.Delay)
+			e.send(t)
+			m := e.mailer.calls[len(e.mailer.calls)-1]
+			assert.Equal(t, "「"+sh.gb.Title+"」商品到國內了", m.Subject)
+			want := "有商品已到國內。\n"
+			if c.choose {
+				want += "請到網站選取貨方式。\n"
+			}
+			assert.Contains(t, m.Body, "\n\n"+want+"\n"+siteOrigin)
+			assert.NotContains(t, m.Body, "取貨了")
 		})
 	}
 }
