@@ -183,6 +183,10 @@ func TestRule_NT12_SwitchesAndTurningOff(t *testing.T) {
 	assert.ErrorIs(t, e.addr.SetSwitches(tokenContext(e.u), &yes, nil), service.ErrPermissionDenied)
 	require.NoError(t, e.addr.SetSwitches(e.ctx, &yes, &yes))
 	assert.Equal(t, []bool{true, true}, switches())
+	require.NoError(t, e.addr.SetSwitches(e.ctx, nil, &yes))
+	assert.Equal(t, []bool{true, true}, switches(), "activity, not sent, stays on")
+	require.NoError(t, e.addr.SetSwitches(e.ctx, &yes, nil))
+	assert.Equal(t, []bool{true, true}, switches(), "deadline, not sent, stays on")
 
 	token, err := e.repo.UnsubscribeToken(context.Background(), e.u.ID, "link-token")
 	require.NoError(t, err)
