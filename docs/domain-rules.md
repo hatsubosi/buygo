@@ -315,7 +315,7 @@
 
 | 編號  | 規則 | 測試 |
 | ----- | ---- | ---- |
-| NT-01 | 通知在造成它的那筆交易裡寫進寄件匣；同一件事（種類、對象、收件人）在還沒被認領時只有一列，寫入的交易提交前寄信排程拿不走它 | `TestRule_NT01_OutboxKeepsOneUnclaimedRowPerThing`、`TestRule_NT01_ARecordedRowIsNotClaimedBeforeItsWriterCommits` |
+| NT-01 | 通知在造成它的那筆交易裡寫進寄件匣；同一件事（種類、對象、收件人）在還沒被認領時只有一列，寫入的交易提交前寄信排程拿不走它；撞到時建立時間換新、可寄時間不動 | `TestRule_NT01_OutboxKeepsOneUnclaimedRowPerThing`、`TestRule_NT01_ARecordedRowIsNotClaimedBeforeItsWriterCommits`、`TestRule_NT01_RecordedAgainCountsFromTheLatest` |
 | NT-02 | 信箱要確認過才寄通知：Discord、Google 建立使用者時給的算確認過，LINE 的與自己改的不算；遷移時只有和使用者同時建立的 Discord／Google 身分算 | `TestRule_NT02_NewAccounts`、`TestRule_NT02_MigrationConfirmsOnlyProviderVerifiedAddresses` |
 | NT-03 | 儲存個人資料（`UpdateMe`）只寫顯示名稱與預設聯絡方式；信箱、角色、停權、通知開關等其他欄位各由自己的語句寫，用舊資料儲存不會把它們蓋回去 | `TestRule_NT03_ProfileSaveWritesOnlyNameAndContact` |
 | NT-04 | 管理員確認或退回**成員自己回報**的付款時，通知回報的人（團購與活動）；代記的付款、現場報名、被拒絕的寫入都不通知 | `TestRule_NT04_GroupBuyPaymentReview`、`TestRule_NT04_EventPaymentReview` |
@@ -328,5 +328,5 @@
 | NT-11 | 確認連結要登入且是本人才有效，48 小時內用一次；不是本人、過期、查無一律 `NotFound`；確認前信寄到舊地址 | `TestRule_NT11_ConfirmationLetterAndLink`、`TestRule_NT11_SuspendedOrExpiredGetsNoLetter` |
 | NT-12 | 兩個通知開關：訂單與管理相關預設開，快截止預設關；信末連結不必登入就能關掉那一類 | `TestRule_NT12_SwitchesAndTurningOff`、`TestRule_NT12_HandlerAddressAndSwitches` |
 | NT-13 | 每日額度數對方可能收到的封數：連線前先記一列，沒把內容交出去就刪掉；保留一成（至少 5 封）給確認信，確認信最多一半，沒設額度時 24 小時 100 封；沒額度的不認領、不算次數 | `TestRule_NT13_DailyLimit`、`TestRule_NT13_CountedBeforeConnecting`、`TestRule_NT13_OnlyLettersCount`、`TestRule_NT13_OnlyWhatTheServerMayHaveIsCounted`、`TestRule_NT13_GivenBackWhileShuttingDown`、`TestRule_NT13_ConfirmationsAreCappedWithoutALimit` |
-| NT-14 | 刪除自己會清掉信箱確認、待確認的信箱、退訂 token、開關與沒寄的通知，寄信紀錄留著；每日清除結束 30 天的通知、過期的待確認信箱、48 小時前的寄信紀錄 | `TestRule_NT14_DeletingOneself`、`TestRule_NT14_DailyPurge` |
+| NT-14 | 刪除自己會清掉信箱確認、待確認的信箱、退訂 token、開關與沒寄的通知，寄信紀錄留著；每日清除結束 30 天的通知、過期的待確認信箱、48 小時前的寄信紀錄 | `TestRule_NT14_DeletingOneself`、`TestRule_NT14_DeletingWhileAResultIsWritten`、`TestRule_NT14_DailyPurge` |
 | NT-15 | 從備份還原後、API 啟動前，沒寄出的通知全部標成不寄 | `TestRule_NT15_RestoreSkipsUnsent` |

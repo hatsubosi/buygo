@@ -117,9 +117,9 @@ var clearUser = []string{
 		default_contact_platform = NULL, default_contact_handle = NULL, email_confirmed_at = NULL,
 		unsubscribe_token = NULL, notify_activity = false, notify_deadline = false, deleted_at = @now WHERE id = @id`,
 	// Last, the outbox being the last layer of the lock order; the rows are
-	// locked in the order every writer takes them (A-20).
+	// locked by ID, as everything that locks several of them does (A-20).
 	`DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE user_id = @id
-		ORDER BY kind, subject_id, user_id, id FOR UPDATE)`,
+		ORDER BY id FOR UPDATE)`,
 }
 
 func (r *AccountRepository) Delete(ctx context.Context, userID string, now time.Time, check func(*account.Holdings) error) error {

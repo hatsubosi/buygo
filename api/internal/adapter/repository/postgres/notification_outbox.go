@@ -16,8 +16,10 @@ import (
 // write that caused them (A-20). The outbox is the last layer of the lock
 // order: after this the transaction takes no lock and writes no other table.
 //
-// A row for something already recorded and not yet claimed changes nothing,
-// but must lock the existing row until this transaction commits: with DO
+// A row for something already recorded and not yet claimed takes the new
+// created_at (the three days before giving up run from the latest time) and
+// keeps its not_before (a run of events cannot push the letter back). It must
+// lock the existing row until this transaction commits: with DO
 // NOTHING the sending loop could claim it meanwhile, read the state from
 // before this change and nobody would tell the person about it.
 func writeNotifications(tx *gorm.DB, rows []notify.Pending) error {
@@ -50,7 +52,7 @@ func writeNotifications(tx *gorm.DB, rows []notify.Pending) error {
 	return tx.Exec(`INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
 		SELECT * FROM unnest(?::uuid[], ?::text[], ?::uuid[], ?::uuid[], ?::uuid[], ?::timestamptz[], ?::timestamptz[])
 		ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL
-		DO UPDATE SET not_before = notifications.not_before`,
+		DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`,
 		pq.Array(ids), pq.Array(kinds), pq.Array(users), pq.Array(contexts), pq.Array(subjects),
 		pq.Array(created), pq.Array(notBefore)).Error
 }

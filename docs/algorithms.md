@@ -21,7 +21,7 @@
 4. `orders` 或 `registrations`
 5. `order_items`
 6. `payments`
-7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`），緊接著是同一個人的 `email_changes`（A-20）：`email_changes` 只在握著那個人的 `users` 列時鎖或寫
+7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`），緊接著是同一個人的 `email_changes`（A-20）：`email_changes` 只在握著那個人的 `users` 列時鎖或寫（例外：每日清除用一句 `SKIP LOCKED` 刪過期的列，不等任何鎖）
 8. `manager_invites`（A-1c：建立、接受、撤銷邀請，`RemoveManager`，降級的 `SetRole`，刪除自己；其中要碰 `users` 列的建立、接受、降級與刪除自己，都先拿 `users` 列才碰邀請列）
 9. `notifications`（A-20）：最後一層。寫了它之後，這筆交易不再拿任何鎖、也不再寫別的表（之後只能做不上鎖的 `SELECT`，例如組回傳值）
 
@@ -1178,10 +1178,10 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 **寄件匣（`notifications`）**：要告訴某人一件事的寫入，在**同一筆交易**裡多寫一列；寄信是之後的事。列裡只有種類與 ID（沒有金額、個資、網址），寄的時候才讀現在的資料。
 
 - 要寫哪些列由 service 在改資料之前決定（付款寫入是 `payment.Write.Notify`），repository 一個函式寫入：先依 `(kind, subject_id, user_id)` 去重並排序，ID 在 Go 裡產生（UUIDv7），一句 `INSERT … SELECT … FROM unnest(…)`。
-- `ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL DO UPDATE SET not_before = notifications.not_before`。索引是 `NULLS NOT DISTINCT` 的部分唯一索引。
+- `ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`。索引是 `NULLS NOT DISTINCT` 的部分唯一索引。撞到時 `created_at` 換新（「3 天沒寄出就放棄」從最近一次算起），`not_before` 不動（一直有新事件也不會把寄出往後推）。
   **不可以改成 `DO NOTHING`**：`DO UPDATE` 會鎖住那一列到寫入的交易提交，寄信排程就拿不走它；`DO NOTHING` 的話，排程可以在交易提交前拿走、讀到改之前的資料，這次的改動就沒有人通知。
 - `claimed_at` 一旦有值就永遠不清回 `NULL`（否則會撞上唯一索引）；放掉的認領靠時間過期。
-- `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。
+- `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。一次鎖它好幾列的地方（寫結果、刪除自己、清除、放棄）一律依 `id` 上鎖。
 - 本階段寫入的只有 `payment_confirmed`、`payment_rejected`（團購與活動各兩個寫入：確認、退回），與確認信 `confirm_email`。只有成員自己回報的付款才寫（`recorded_by` 是訂單或報名的本人）；管理員代記的、現場報名的不寫；寄信沒開時不寫。
   通知列 `not_before` = 現在 + 10 分鐘（確認信是立刻）。
 
@@ -1232,6 +1232,6 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - 新使用者：Discord、Google 給的信箱（只給驗證過的）建立時就算確認；LINE 的要確認。
 - `users.unsubscribe_token` 在第一次寄通知信時寫入（`coalesce`），之後不變。
 
-**清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（依 `(kind, subject_id, user_id, id)` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
-停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（`FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。
+**清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（先依 `id` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
+停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（依 `id` `FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。
 從備份還原時，`deploy/restore.sh` 匯入後、API 啟動前，把所有沒結束的列標成 `skipped`。

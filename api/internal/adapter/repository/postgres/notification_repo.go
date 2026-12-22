@@ -373,7 +373,7 @@ func (r *NotificationRepository) Purge(ctx context.Context, now time.Time) (int6
 		sql    string
 		before time.Time
 	}{
-		{`DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE done_at <= ? FOR UPDATE SKIP LOCKED)`,
+		{`DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE done_at <= ? ORDER BY id FOR UPDATE SKIP LOCKED)`,
 			now.Add(-30 * 24 * time.Hour)},
 		{`DELETE FROM email_changes WHERE user_id IN (SELECT user_id FROM email_changes WHERE expires_at <= ? FOR UPDATE SKIP LOCKED)`, now},
 		{`DELETE FROM mail_sends WHERE sent_at <= ?`, now.Add(-48 * time.Hour)},
