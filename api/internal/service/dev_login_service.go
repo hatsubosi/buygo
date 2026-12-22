@@ -42,10 +42,10 @@ func (s *DevLoginService) Login(ctx context.Context, name string, role user.Role
 	if u.SuspendedAt != nil || u.Role == role {
 		return u, nil
 	}
-	u.Role = role
-	if err := s.users.Update(ctx, u); err != nil {
+	if err := s.users.SetRole(ctx, u.ID, role); err != nil {
 		return nil, err
 	}
+	u.Role = role
 	return u, nil
 }
 

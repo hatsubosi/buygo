@@ -129,7 +129,7 @@ func TestRule_TK04_OnlyManagersCanCreateTokens(t *testing.T) {
 	_, err := gbSvc.CreateGroupBuy(fixtures.AuthContext(creator), service.GroupBuySettingsInput{Title: "GB", SourceCurrency: "JPY", ExchangeRate: "0.23"})
 	require.NoError(t, err)
 	creator.Role = user.RoleUser
-	require.NoError(t, e.users.Update(context.Background(), creator))
+	require.NoError(t, e.users.SetRole(context.Background(), creator.ID, user.RoleUser))
 	require.NoError(t, create(creator))
 
 	// Manager of someone else's event.
@@ -215,8 +215,8 @@ func TestRule_HM03_ManagesAnythingFlag(t *testing.T) {
 	fixtures.EventManager(t, e.db, fixtures.Event(t, e.db, "ev-2", host.ID), evManager.ID)
 
 	creator.Role, evCreator.Role = user.RoleUser, user.RoleUser
-	require.NoError(t, e.users.Update(context.Background(), creator))
-	require.NoError(t, e.users.Update(context.Background(), evCreator))
+	require.NoError(t, e.users.SetRole(context.Background(), creator.ID, user.RoleUser))
+	require.NoError(t, e.users.SetRole(context.Background(), evCreator.ID, user.RoleUser))
 	assert.True(t, flag(creator), "creator of a group buy, now a plain user")
 	assert.True(t, flag(evCreator), "creator of an event")
 	assert.True(t, flag(gbManager), "manager of a group buy")

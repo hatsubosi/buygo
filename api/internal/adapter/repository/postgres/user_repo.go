@@ -46,12 +46,16 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*user.Us
 	return m.ToDomain(), nil
 }
 
-// Update writes the user's columns; user.ErrNotFound if there is no such
-// user. The condition holds under concurrency: u may have been read before
-// the user deleted themselves, and must not bring their data back (AU-19).
+// Update writes what the user edits on the profile page: the display name and
+// the default contact, nothing else (NT-03); user.ErrNotFound if there is no
+// such user. Every other column has its own statement, so a save made from an
+// older read cannot undo a switch, a confirmation, a role or a suspension.
+// The condition holds under concurrency: u may have been read before the user
+// deleted themselves, and must not bring their data back (AU-19).
 func (r *UserRepository) Update(ctx context.Context, u *user.User) error {
 	res := r.db.WithContext(ctx).Model(&model.User{}).Where("id = ? AND deleted_at IS NULL", u.ID).
-		Select("*").Omit("id", "deleted_at").Updates(model.FromDomainUser(u))
+		Select("display_name", "default_contact_platform", "default_contact_handle").
+		Updates(model.FromDomainUser(u))
 	if res.Error != nil {
 		return res.Error
 	}

@@ -308,3 +308,9 @@
 | AN-02 | 訪客可讀目前有效的公告：開始時間已到、結束時間未到或沒有；置頂在前，其餘依開始時間新到舊                                                                                                                                                                                                                                                                                                                              | `TestRule_AN02_ActiveAnnouncementsOrder`                                                                                                             |
 | SA-01 | 系統管理員可列出與搜尋所有使用者；不提供刪除別人，刪除過自己的人不列出（AU-18）                                                                                                                                                                                                                                                                                                                                       | `TestRule_SA01_ListAndSearchUsers`                                                                                                                   |
 | SA-02 | 系統管理員可列出所有團購與活動，包含草稿與已封存                                                                                                                                                                                                                                                                                                                                                                      | `TestRule_SA02_SysadminSeesEverything`                                                                                                               |
+
+## 通知
+
+| 編號  | 規則 | 測試 |
+| ----- | ---- | ---- |
+| NT-03 | 儲存個人資料（`UpdateMe`）只寫顯示名稱與預設聯絡方式；Email、角色、停權等其他欄位各由自己的語句寫，用舊資料儲存不會把它們蓋回去 | `TestRule_NT03_ProfileSaveWritesOnlyNameAndContact` |

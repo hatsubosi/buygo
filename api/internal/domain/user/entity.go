@@ -71,7 +71,10 @@ type Repository interface {
 	GetByID(ctx context.Context, id string) (*User, error)
 	GetByEmail(ctx context.Context, email string) (*User, error)
 	Create(ctx context.Context, user *User) error
+	// Update writes the display name and default contact only (NT-03).
 	Update(ctx context.Context, user *User) error
+	// SetRole writes the role. It checks nobody.
+	SetRole(ctx context.Context, id string, role Role) error
 	// Suspend marks the user suspended at the given time.
 	Suspend(ctx context.Context, id string, at time.Time) error
 	// Unsuspend clears the suspension.

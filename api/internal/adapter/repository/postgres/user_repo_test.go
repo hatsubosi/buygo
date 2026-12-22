@@ -58,6 +58,7 @@ func TestUserRepositoryIntegration(t *testing.T) {
 
 		err = repo.Update(ctx, u)
 		assert.NoError(t, err)
+		require.NoError(t, repo.SetRole(ctx, u.ID, user.RoleSysAdmin))
 
 		fetched, err := repo.GetByID(ctx, testid.ID("user-1"))
 		assert.NoError(t, err)
@@ -100,4 +101,31 @@ func TestUserRepository_SuspendAndUnsuspend(t *testing.T) {
 
 	assert.ErrorIs(t, repo.Suspend(ctx, testid.ID("nobody"), at), user.ErrNotFound)
 	assert.ErrorIs(t, repo.Unsuspend(ctx, testid.ID("nobody")), user.ErrNotFound)
+}
+
+// The profile page writes the name and the default contact and nothing else:
+// what changed since the row was read stays (NT-03).
+func TestRule_NT03_ProfileSaveWritesOnlyNameAndContact(t *testing.T) {
+	db := pgtest.New(t)
+	repo := NewUserRepository(db)
+	ctx := context.Background()
+	id := testid.ID("nt03")
+	require.NoError(t, repo.Create(ctx, &user.User{ID: id, DisplayName: "old", Email: "old@example.com", Role: user.RoleUser}))
+	stale, err := repo.GetByID(ctx, id)
+	require.NoError(t, err)
+
+	require.NoError(t, db.Exec(`UPDATE users SET email = 'new@example.com', avatar_url = 'https://example.com/a', role = 'organizer', suspended_at = now() WHERE id = ?`, id).Error)
+	stale.DisplayName = "new"
+	stale.DefaultContactPlatform, stale.DefaultContactHandle = "line", "@me"
+	require.NoError(t, repo.Update(ctx, stale))
+
+	got, err := repo.GetByID(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, "new", got.DisplayName)
+	assert.Equal(t, "line", got.DefaultContactPlatform)
+	assert.Equal(t, "@me", got.DefaultContactHandle)
+	assert.Equal(t, "new@example.com", got.Email)
+	assert.Equal(t, "https://example.com/a", got.AvatarURL)
+	assert.Equal(t, user.RoleOrganizer, got.Role)
+	assert.NotNil(t, got.SuspendedAt)
 }

@@ -218,7 +218,8 @@ func TestRule_SA01_ListAndSearchUsers(t *testing.T) {
 		u.DisplayName = display
 		u.Email = email
 		u.CreatedAt = userT0.Add(-1000 * time.Hour).Add(time.Duration(age) * time.Hour)
-		require.NoError(t, e.users.Update(context.Background(), u))
+		require.NoError(t, e.db.Exec(`UPDATE users SET display_name = ?, email = ?, created_at = ? WHERE id = ?`,
+			u.DisplayName, u.Email, u.CreatedAt, u.ID).Error)
 		return u
 	}
 	require.NoError(t, e.db.Exec(`UPDATE users SET created_at = ? WHERE id = ?`, userT0.Add(-2000*time.Hour), admin.ID).Error)

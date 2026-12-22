@@ -189,7 +189,7 @@ func (e *testEnv) newToken(t *testing.T, u *user.User, expiresAt time.Time) stri
 func (e *testEnv) setRole(t *testing.T, u *user.User, role user.Role) {
 	t.Helper()
 	u.Role = role
-	require.NoError(t, e.users.Update(context.Background(), u))
+	require.NoError(t, e.users.SetRole(context.Background(), u.ID, role))
 }
 
 func (e *testEnv) sessionRow(t *testing.T, plaintext string) *user.Session {
