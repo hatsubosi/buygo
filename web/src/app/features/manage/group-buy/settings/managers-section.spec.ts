@@ -214,6 +214,14 @@ describe('ManagersSectionComponent', () => {
     await ctx.settle();
     expect(writeText).toHaveBeenCalledWith(url);
     expect(ctx.toast.show).toHaveBeenCalledWith('已複製');
+
+    // A browser that refuses is told about like every other copy button (the link stays on the page).
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    ctx.click('複製');
+    await ctx.settle();
+    expect(ctx.toast.error).toHaveBeenCalledWith('無法複製，請手動選取');
+    expect(ctx.el.querySelector('[role=alert]')).toBeNull();
+    expect(ctx.el.querySelector('[data-testid="invite-url"]')?.textContent).toBe(url);
   });
 
   it('lists who used an invite and revokes an unused one', async () => {

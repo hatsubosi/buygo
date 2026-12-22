@@ -19,6 +19,7 @@ import { EventService } from '../../../../core/event/event.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiCopy } from '../../../../shared/ui/copy/copy';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
@@ -68,7 +69,7 @@ interface Revoked {
 @Component({
   selector: 'app-managers-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiButton, UiIcon, UiTag],
+  imports: [UiButton, UiCopy, UiIcon, UiTag],
   templateUrl: './managers-section.html',
   styleUrl: './managers-section.css',
 })
@@ -179,15 +180,6 @@ export class ManagersSectionComponent {
       this.error.set(rpcServerText(err, SAY));
     } finally {
       this.creatingInvite.set(false);
-    }
-  }
-
-  protected async copy(url: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(url);
-      this.toast.show('已複製');
-    } catch {
-      this.error.set('沒辦法複製，請自己選取連結');
     }
   }
 

@@ -56,7 +56,7 @@
         <span class="acts">
           @if (newInvite(); as made) {
             @if (made.id === invite.id) {
-              <button uiButton="secondary" size="small" type="button" (click)="copy(made.url)">
+              <button uiButton="secondary" size="small" type="button" [uiCopy]="made.url">
                 複製
               </button>
             }
