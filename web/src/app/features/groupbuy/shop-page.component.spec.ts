@@ -212,11 +212,20 @@ describe('ShopPageComponent', () => {
       [...t.el.querySelectorAll('app-product-card.is-lit')].map((c) =>
         c.getAttribute('data-testid'),
       );
+    // A spec cell lights the way every chosen row does (.is-lit); the stepper
+    // of a product without variants sits in a card that is lit already.
+    const litSpecs = () =>
+      [...t.el.querySelectorAll('app-spec-choice.is-lit')].map((s) =>
+        s.querySelector('.name')?.textContent?.trim(),
+      );
     expect(lit()).toEqual([]);
+    expect(litSpecs()).toEqual([]);
     await t.click('增加 黑 S');
     expect(lit()).toEqual([]);
+    expect(litSpecs()).toEqual(['黑 S']);
     await t.click('增加 白色戀人');
     expect(lit()).toEqual(['product-snack']);
+    expect(litSpecs()).toEqual(['黑 S']);
     await t.click('減少 白色戀人');
     expect(lit()).toEqual([]);
   });
@@ -277,7 +286,7 @@ describe('ShopPageComponent', () => {
       .map((s) => [
         s.querySelector('.name')?.textContent?.trim(),
         s.querySelector('.ordered')?.textContent?.trim(),
-        s.classList.contains('spec--chosen'),
+        s.classList.contains('is-lit'),
       ]);
     expect(ordered).toEqual([['黑 S', '已訂 1', true]]);
     expect(

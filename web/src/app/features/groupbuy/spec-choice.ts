@@ -9,10 +9,11 @@ import { externalLink, maxReasonText } from './shop';
 import { StockNoteComponent } from './stock-note';
 
 /**
- * One spec with its quantity stepper: a cell on the product list that lights
- * up once some are chosen, or a row of the list on the product's page
- * (`detailed`: with its price and source link; the list lights the row). A
- * plain product's default spec shows no name. The quantity is the shared
+ * One spec with its quantity stepper: a cell on the product list, or a row of
+ * the list on the product's page (`detailed`: with its price and source
+ * link). Either lights up once some are chosen (`.is-lit`, styles/lit.css). A
+ * plain product's default spec shows no name, and on the list it has no cell
+ * to light: its card does. The quantity is the shared
  * GroupBuyCart's. Once the group buy is not open nothing can change, so no
  * stepper is drawn: what the member ordered is written in its place (已訂 2).
  */
@@ -22,8 +23,7 @@ import { StockNoteComponent } from './stock-note';
   imports: [UiStepper, UiIcon, StockNoteComponent],
   host: {
     class: 'spec',
-    '[class.spec--chosen]': 'shown() > 0 && !detailed()',
-    '[class.is-lit]': 'shown() > 0 && detailed()',
+    '[class.is-lit]': 'shown() > 0 && (named() || detailed())',
     '[class.spec--sold-out]': 'dimmed()',
     '[class.spec--named]': 'named()',
     '[class.spec--detailed]': 'detailed()',

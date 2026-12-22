@@ -5,7 +5,9 @@
   min-width: 0;
 }
 
-/* A named spec on the product list: a cell of its own that lights up. */
+/* A named spec on the product list: a cell of its own. Chosen, it lights up
+   the way every chosen row does (.is-lit, styles/lit.css); its own grey line
+   steps aside for that frame. */
 :host(.spec--named:not(.spec--detailed)) {
   padding: 8px;
   border: 1px solid var(--line);
@@ -16,10 +18,8 @@
     box-shadow var(--t-fast) var(--ease);
 }
 
-:host(.spec--named.spec--chosen) {
-  border-color: var(--accent);
-  background: var(--selected);
-  box-shadow: inset 0 0 0 0.5px var(--accent);
+:host(.spec--named.is-lit:not(.spec--detailed)) {
+  border-color: transparent;
 }
 
 /* A plain product's stepper sits in the product row: no cell of its own,
