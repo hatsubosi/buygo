@@ -906,6 +906,73 @@ describe('held pieces at another price than today', () => {
     });
   }
 
+  it('names the spec under the cells on the list, so the cells stay level', async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: vip,
+      products: tee(330n, 300n),
+      order,
+      signedIn: true,
+    });
+    expect(t.el.querySelector('app-product-card .held')?.textContent?.trim()).toBe(`黑 S：${note}`);
+    expect(t.el.querySelector('app-spec-choice')?.textContent).not.toContain('照下單時的單價');
+  });
+
+  it('counts the pieces still held, not failed ones', async () => {
+    const mixed = create(OrderSchema, {
+      id: 'o1',
+      goodsAmount: 660n,
+      items: [
+        { id: 'a', specId: 'black-s', quantity: 2, unitPrice: 330n },
+        {
+          id: 'b',
+          specId: 'black-s',
+          quantity: 1,
+          unitPrice: 330n,
+          status: OrderItemStatus.FAILED,
+        },
+      ],
+    });
+    const t = await setup(ShopPageComponent, {
+      gb: vip,
+      products: tee(330n, 300n),
+      order: mixed,
+      signedIn: true,
+    });
+    expect(t.el.textContent).toContain(note);
+    expect(t.el.textContent).not.toContain('已訂的 3 件');
+  });
+
+  it('says nothing for lines with no price of their own (whole-order) or only failed ones', async () => {
+    const whole = create(OrderSchema, {
+      id: 'o1',
+      goodsAmount: 660n,
+      items: [{ id: 'a', specId: 'black-s', quantity: 2 }],
+    });
+    const failed = create(OrderSchema, {
+      id: 'o1',
+      goodsAmount: 0n,
+      items: [
+        {
+          id: 'a',
+          specId: 'black-s',
+          quantity: 2,
+          unitPrice: 330n,
+          status: OrderItemStatus.FAILED,
+        },
+      ],
+    });
+    for (const held of [whole, failed]) {
+      const t = await setup(ShopPageComponent, {
+        gb: vip,
+        products: tee(330n, 300n),
+        order: held,
+        signedIn: true,
+      });
+      expect(t.el.textContent).not.toContain('照下單時的單價');
+      TestBed.resetTestingModule();
+    }
+  });
+
   it("says nothing when they are at today's price, or nothing is held", async () => {
     for (const held of [order, undefined]) {
       const t = await setup(ShopPageComponent, {

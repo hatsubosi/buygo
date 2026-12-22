@@ -112,8 +112,9 @@ p {
   gap: 10px;
 }
 
+/* Narrow enough that the widest button still sits beside it on a phone. */
 .adds ui-field {
-  flex: 1 1 240px;
+  flex: 1 1 160px;
 }
 
 .favs-failed {

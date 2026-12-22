@@ -16,6 +16,8 @@ import { StockNoteComponent } from './stock-note';
  * to light: its card does. The quantity is the shared
  * GroupBuyCart's. Once the group buy is not open nothing can change, so no
  * stepper is drawn: what the member ordered is written in its place (已訂 2).
+ * Held pieces at another price are said in the row of the product's page; on
+ * the list the card says it under the cells, which are too narrow for it.
  */
 @Component({
   selector: 'app-spec-choice',
@@ -38,7 +40,7 @@ import { StockNoteComponent } from './stock-note';
           <span class="note">
             <app-stock-note [spec]="spec()" [lead]="lead()" [quiet]="closed()" />
           </span>
-          @if (held()) {
+          @if (detailed() && held()) {
             <span class="note">{{ held() }}</span>
           }
           @if (detailed() && source(); as link) {

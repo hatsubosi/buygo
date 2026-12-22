@@ -60,8 +60,10 @@ import { StockNoteComponent } from './stock-note';
         >詳情</a
       >
     </p>
-    @if (plain() && held()) {
-      <p class="held">{{ held() }}</p>
+    @if (plain()) {
+      @for (note of held(); track note) {
+        <p class="held">{{ note }}</p>
+      }
     }
     @if (plain()) {
       <app-spec-choice
@@ -81,6 +83,9 @@ import { StockNoteComponent } from './stock-note';
           <app-spec-choice [product]="product()" [spec]="spec" [closed]="closed()" />
         }
       </div>
+      @for (note of held(); track note) {
+        <p class="held">{{ note }}</p>
+      }
     }
   `,
   styleUrl: './product-card.css',
@@ -96,9 +101,16 @@ export class ProductCardComponent {
   protected readonly plain = computed(() => isPlainProduct(this.product()));
   protected readonly columns = computed(() => specsInColumns(this.product()));
   protected readonly price = computed(() => priceParts(this.product(), this.cart.vip()));
-  /** Said here for a plain product, by the spec otherwise (app-spec-choice). */
+  /**
+   * Held pieces at another price, a line for each spec that has some, with
+   * the spec's name when it has one. Said by the card because a spec's cell
+   * is too narrow for the sentence.
+   */
   protected readonly held = computed(() =>
-    heldNote(this.cart.heldAtOtherPrice(this.product().specs[0]?.id ?? '')),
+    this.product()
+      .specs.map((spec) => ({ spec, note: heldNote(this.cart.heldAtOtherPrice(spec.id)) }))
+      .filter((line) => line.note)
+      .map((line) => (line.spec.name ? `${line.spec.name}：${line.note}` : line.note)),
   );
   /** How many of it: chosen while open, ordered once nothing can change. */
   protected readonly chosen = computed(() =>
