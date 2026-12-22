@@ -14,8 +14,8 @@ import (
 
 // TestMigrations_VipRate checks 00019 (VP-01): the rows that existed stay as
 // they were with the new columns NULL, the CHECKs refuse a VIP rate that is
-// not above 0 and a negative VIP price, and the down step removes what the up
-// step added and can be run again.
+// not above 0, a negative VIP price and oneself as a favourite VIP, and the
+// down step removes what the up step added and can be run again.
 func TestMigrations_VipRate(t *testing.T) {
 	db := pgtest.New(t)
 	sqlDB, err := db.DB()
@@ -67,6 +67,11 @@ func TestMigrations_VipRate(t *testing.T) {
 	mustExec(t, db, `UPDATE products SET vip_price_final = 0`)
 	mustExec(t, db, `UPDATE product_specs SET vip_price_final = 0`)
 	mustExec(t, db, `INSERT INTO group_buy_vips (group_buy_id, user_id) VALUES (?, ?)`, gb, usr)
+	other := testid.ID("vr-other")
+	mustExec(t, db, `INSERT INTO users (id, display_name) VALUES (?, 'o')`, other)
+	assert.Error(t, db.Exec(`INSERT INTO favorite_vips (owner_id, user_id) VALUES (?, ?)`, usr, usr).Error,
+		"nobody is their own favourite VIP")
+	mustExec(t, db, `INSERT INTO favorite_vips (owner_id, user_id) VALUES (?, ?)`, usr, other)
 
 	_, err = p.DownTo(ctx, 18)
 	require.NoError(t, err)
