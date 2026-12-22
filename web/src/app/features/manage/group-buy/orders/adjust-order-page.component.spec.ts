@@ -751,6 +751,7 @@ describe('the prices on the adjust screen', () => {
     const t = await setup({ order: unordered(), vips: ['u-other'] });
     await more(t);
     expect(row(t)).toBe('NT$320，新增 NT$390');
+    expect(t.el.textContent).not.toContain('VIP');
   });
 
   it('shows the load error with a retry when the VIP list cannot be read', async () => {

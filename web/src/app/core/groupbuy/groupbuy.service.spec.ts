@@ -526,3 +526,30 @@ describe('GroupBuyService pickup code', () => {
     expect(found).toMatchObject({ groupBuyId: 'g1', orderId: 'code-9' });
   });
 });
+
+describe('GroupBuyService VIP list', () => {
+  it('marks the users the server says deleted their account (VP-07)', async () => {
+    const transport = createRouterTransport((router) => {
+      router.service(GroupBuyServiceDef, {
+        listGroupBuyVips: () => ({
+          users: [
+            { id: 'a', displayName: '已刪除的使用者' },
+            { id: 'b', displayName: '阿華' },
+          ],
+          pageInfo: { total: 2 },
+          deletedUserIds: ['b'],
+        }),
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: TransportToken, useValue: transport }],
+    });
+
+    const vips = await TestBed.inject(GroupBuyService).listVips('g1');
+
+    expect(vips.map((u) => [u.id, u.deleted])).toEqual([
+      ['a', false],
+      ['b', true],
+    ]);
+  });
+});

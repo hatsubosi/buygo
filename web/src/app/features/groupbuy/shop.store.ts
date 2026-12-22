@@ -6,13 +6,15 @@ import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { loadErrorReason } from '../../shared/utils/rpc-error';
+import { isOpen } from './shop';
 
 /**
  * What the group-buy page and the product detail page read (GetGroupBuy and,
  * for a signed-in member, GetMyGroupBuyOrder), kept so that moving between
  * the two does not show a skeleton again. The selection itself lives in
  * GroupBuyCart: it starts from the order on the first read of a group buy,
- * and later reads only refresh the products under it.
+ * and later reads refresh the products and the order under it, keeping what
+ * the member changed and has not saved while they still can.
  */
 @Injectable({ providedIn: 'root' })
 export class GroupBuyShop {
@@ -76,7 +78,8 @@ export class GroupBuyShop {
       this._products.set(res.products);
       this._order.set(order);
       if (!fresh && this.cart.groupBuyId() === id) {
-        this.cart.updateProducts(res.products, res.groupBuy.viewerIsVip, order);
+        this.cart.updateProducts(res.products, res.groupBuy.viewerIsVip);
+        this.cart.updateOrder(order, isOpen(res.groupBuy, new Date()));
       } else {
         this.cart.start(id, res.products, order, res.groupBuy.viewerIsVip);
         this.cart.restore(this.auth.user()?.id ?? '');

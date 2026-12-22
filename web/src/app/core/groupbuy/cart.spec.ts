@@ -301,6 +301,15 @@ describe('GroupBuyCart', () => {
     expect(c.restore('')).toBe(false);
   });
 
+  it('drops an unsaved change once a newer read finds nothing can be edited', () => {
+    const c = cart(order(item('s', 2)));
+    c.set('s', 3);
+    c.updateOrder(order(item('s', 1)), false);
+    expect(c.quantity('s')).toBe(1);
+    expect(c.changed()).toBe(false);
+    expect(c.estimate()).toBe(25n);
+  });
+
   it('takes newer products without losing the selection', () => {
     const c = cart(order(item('cap', 1)));
     expect(c.canIncrement('cap')).toBe(true);

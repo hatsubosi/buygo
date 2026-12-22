@@ -17,6 +17,7 @@ import {
   OrderItemSchema,
   OrderItemStatus,
   OrderSchema,
+  PricingMode,
   ProductSchema,
   type GroupBuy,
   type Order,
@@ -28,6 +29,7 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { coverColour } from '../../shared/utils/cover-colour';
 import { ProductPageComponent } from './product-page.component';
 import { ShopPageComponent } from './shop-page.component';
+import { GroupBuyShop } from './shop.store';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -686,6 +688,79 @@ describe('an order with lines at an earlier price', () => {
     });
     expect(t.el.querySelector('.bar')?.textContent).toContain('這項商品已訂 2 件 · NT$430');
     expect(t.el.querySelector('.bar')?.textContent).toContain('共 2 件 NT$430');
+  });
+
+  // The order is read again on coming back: what it holds now is what counts.
+  it('takes a newer order on a closed page: a failed line is no longer held', async () => {
+    const lines = [line('a', 215n, 1, 1), line('b', 215n, 1, 2)];
+    const t = await setup(ProductPageComponent, {
+      gb: vip(LifecycleStatus.CLOSED),
+      products: tee(215n, 210n),
+      order: order(430n, ...lines),
+      signedIn: true,
+    });
+    expect(t.el.querySelector('.bar')?.textContent).toContain('這項商品已訂 2 件 · NT$430');
+    // A new read: line b is now failed, the one already on screen is untouched.
+    const failed = line('b', 215n, 1, 2);
+    failed.status = OrderItemStatus.FAILED;
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(order(215n, lines[0], failed));
+    await TestBed.inject(GroupBuyShop).load('g1');
+    await t.settle();
+    const bar = t.el.querySelector('.bar')?.textContent;
+    expect(bar).toContain('這項商品已訂 1 件 · NT$215');
+    expect(bar).toContain('共 1 件 NT$215');
+  });
+
+  it('keeps an unsaved change on an open page and prices it on the newer order', async () => {
+    const lines = [line('a', 215n, 1, 1), line('b', 215n, 1, 2)];
+    const t = await setup(ShopPageComponent, {
+      products: tee(210n),
+      order: order(430n, ...lines),
+      signedIn: true,
+    });
+    await t.click('增加 黑 S');
+    expect(total(t.el)).toContain('640');
+    // A new read: line b is now failed, the one already on screen is untouched.
+    const failed = line('b', 215n, 1, 2);
+    failed.status = OrderItemStatus.FAILED;
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(order(215n, lines[0], failed));
+    await TestBed.inject(GroupBuyShop).load('g1');
+    await t.settle();
+    // Still 3 wanted: the 1 held at 215 and 2 more at today's 210.
+    expect(t.field('黑 S')?.value).toBe('3');
+    expect(total(t.el)).toContain('635');
+  });
+
+  const wholeOrder = () => {
+    const gb = groupBuy();
+    if (gb.settings) gb.settings.pricingMode = PricingMode.WHOLE_ORDER;
+    return gb;
+  };
+
+  it("labels a whole-order page's per-product figure as an estimate", async () => {
+    const t = await setup(ProductPageComponent, {
+      gb: wholeOrder(),
+      products: tee(210n),
+      order: order(431n, line('a', undefined, 2, 1)),
+      signedIn: true,
+    });
+    const bar = () => t.el.querySelector('.bar')?.textContent;
+    expect(bar()).toContain('這項商品已選 2 件 · NT$420（估計）');
+    // The order's own total until something changes.
+    expect(bar()).toContain('共 2 件 NT$431');
+    expect(bar()).not.toContain('NT$431（估計）');
+    await t.click('增加 黑 S');
+    expect(bar()).toContain('共 3 件 NT$630（估計）');
+  });
+
+  it('has no estimate label on a per-item page', async () => {
+    const t = await setup(ProductPageComponent, {
+      products: tee(210n),
+      order: bought,
+      signedIn: true,
+    });
+    await t.click('增加 黑 S');
+    expect(t.el.querySelector('.bar')?.textContent).not.toContain('估計');
   });
 
   it('does the same for anyone after the rate changed', async () => {

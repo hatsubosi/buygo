@@ -229,7 +229,7 @@ export class GroupBuyCart {
     quantities: new Map(),
   });
 
-  /** The member's order as the selection started from it; its lines keep their prices. */
+  /** The member's order as read last; its lines keep their prices. */
   readonly order = computed(() => this.state().order);
   /** Whether the member is a VIP of the group buy (GroupBuy.viewerIsVip). */
   readonly vip = computed(() => this.state().vip);
@@ -287,20 +287,29 @@ export class GroupBuyCart {
   }
 
   /**
-   * Takes a newer read of the products (coming back from the detail page)
-   * without touching the selection or what the order held. A newer `order`
-   * holding the same quantities brings its lines' prices and amount.
+   * without touching the selection.
    */
-  updateProducts(products: readonly Product[], vip = false, order?: Order): void {
-    this.state.update((s) => ({
-      ...s,
-      products,
-      vip,
-      order:
-        order && desiredChanges(s.initial, quantitiesFromOrder(order)).length === 0
-          ? order
-          : s.order,
-    }));
+  updateProducts(products: readonly Product[], vip = false): void {
+    this.state.update((s) => ({ ...s, products, vip }));
+  }
+
+  /**
+   * Takes a newer read of the member's order (none once cancelled): what it
+   * holds, its lines' prices and its amount. While the member can edit, the
+   * specs they changed keep the quantity they chose; every other spec, and on
+   * a closed group buy every spec, is what the order now holds.
+   */
+  updateOrder(order: Order | undefined, editable: boolean): void {
+    this.state.update((s) => {
+      const initial = quantitiesFromOrder(order);
+      const quantities = new Map(initial);
+      const unsaved = editable ? desiredChanges(s.initial, s.quantities) : [];
+      for (const { specId, quantity } of unsaved) {
+        if (quantity === 0) quantities.delete(specId);
+        else quantities.set(specId, quantity);
+      }
+      return { ...s, order, initial, locked: lockedFromOrder(order), quantities };
+    });
   }
 
   /**

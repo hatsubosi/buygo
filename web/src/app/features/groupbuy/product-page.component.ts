@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { PricingMode } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { estimatedGoods, GroupBuyCart, totalCount } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiButton } from '../../shared/ui/button/button';
@@ -95,6 +96,10 @@ export class ProductPageComponent {
     const p = this.product();
     return !!p && productCount(p, this.cart.ordered()) > 0;
   });
+  /** Whole-order pricing converts the order once: no line or product has a price of its own. */
+  private readonly wholeOrder = computed(
+    () => this.shop.groupBuy()?.settings?.pricingMode === PricingMode.WHOLE_ORDER,
+  );
   /** 這項商品已選 1 件 · NT$320 (已訂 once closed) */
   protected readonly productLine = computed(() => {
     const p = this.product();
@@ -104,9 +109,10 @@ export class ProductPageComponent {
       0n,
     );
     const verb = this.closed() ? '已訂' : '已選';
-    return `這項商品${verb} ${productCount(p, this.picked())} 件 · ${formatTwd(amount)}`;
+    const note = this.wholeOrder() ? '（估計）' : '';
+    return `這項商品${verb} ${productCount(p, this.picked())} 件 · ${formatTwd(amount)}${note}`;
   });
-  /** 共 4 件 NT$1,240 (估計) */
+  /** 共 4 件 NT$1,240 */
   protected readonly totalLine = computed(() => {
     const goods = estimatedGoods(
       this.picked(),
@@ -114,7 +120,9 @@ export class ProductPageComponent {
       this.cart.vip(),
       this.cart.order(),
     );
-    return `共 ${totalCount(this.picked())} 件 ${formatTwd(goods)}`;
+    // An unchanged order's total is the server's, not an estimate.
+    const estimated = this.wholeOrder() && !this.closed() && this.cart.changed();
+    return `共 ${totalCount(this.picked())} 件 ${formatTwd(goods)}${estimated ? '（估計）' : ''}`;
   });
 
   constructor() {

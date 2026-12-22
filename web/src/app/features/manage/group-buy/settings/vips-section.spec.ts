@@ -109,6 +109,16 @@ describe('VipsSectionComponent', () => {
     expect(rows).toEqual([2, 0]);
   });
 
+  it('goes by the deleted mark, never by what someone is called', async () => {
+    const namesake = create(UserRefSchema, { id: 'u-live', displayName: '已刪除的使用者' });
+    const gone = create(UserRefSchema, { id: 'u-gone', displayName: '阿華' });
+    const t = await setup({}, [namesake, { ...gone, deleted: true }]);
+    const rows = [...t.el.querySelectorAll('[data-testid="vip-row"]')].map(
+      (r) => r.querySelectorAll('button').length,
+    );
+    expect(rows).toEqual([2, 0]);
+  });
+
   it('offers no edit on an archived group buy', async () => {
     const t = await setup({ effectiveStatus: LifecycleStatus.ARCHIVED });
     expect(t.rows()).toEqual(['Mia']);
