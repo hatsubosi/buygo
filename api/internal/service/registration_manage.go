@@ -173,8 +173,8 @@ func registrationMatches(r *event.Registration, query string) bool {
 // time (RG-09), still within the caps and never below the seats arrived;
 // with no registration yet it creates one, which needs a contact and a
 // person who is not suspended (RG-18). No open
-// or allow_modification check, no notice. An empty list is refused: the
-// way to remove is RemoveRegistration.
+// or allow_modification check, no notice, but an archived event is refused
+// (RG-20). An empty list is refused: the way to remove is RemoveRegistration.
 func (s *EventService) AdjustRegistration(ctx context.Context, in AdjustRegistrationInput) (*RegistrationView, error) {
 	c := callerOf(ctx)
 	if !c.ok {
@@ -188,6 +188,9 @@ func (s *EventService) AdjustRegistration(ctx context.Context, in AdjustRegistra
 	}
 	v, _, err := s.saveRegistration(ctx, in.UserID, in.EventID, itemIDs, func(ev *event.Event) (*event.Registration, error) {
 		if err := checkRun(c, ev); err != nil {
+			return nil, err
+		}
+		if err := checkRegistrationsNotFrozen(ev); err != nil {
 			return nil, err
 		}
 		for _, id := range itemIDs {
@@ -240,11 +243,21 @@ func (s *EventService) AdjustRegistration(ctx context.Context, in AdjustRegistra
 	return v, err
 }
 
+// checkRegistrationsNotFrozen is RG-20: an archived event's registrations
+// cannot be added, changed or removed, not even by the people who run it.
+// Payments (PY-14) and attendance (AT-01) have their own rules.
+func checkRegistrationsNotFrozen(ev *event.Event) error {
+	if ev.Lifecycle() == lifecycle.Archived {
+		return fmt.Errorf("%w: 活動已封存，不能再改報名", ErrFailedPrecondition)
+	}
+	return nil
+}
+
 // RemoveRegistration removes a member's registration for the people who run
 // the event (RG-10): whatever RG-08 says, but only while the confirmed
 // payments sum to 0 (HAS_CONFIRMED_PAYMENT: record the refund first), then
 // only with no seat arrived (BELOW_ATTENDED). Items and payment records go
-// with it.
+// with it. An archived event is refused (RG-20).
 func (s *EventService) RemoveRegistration(ctx context.Context, registrationID string) error {
 	c := callerOf(ctx)
 	if !c.ok {
@@ -255,7 +268,12 @@ func (s *EventService) RemoveRegistration(ctx context.Context, registrationID st
 		return err
 	}
 	_, _, err = s.saveRegistration(ctx, userID, eventID, nil,
-		func(ev *event.Event) (*event.Registration, error) { return nil, checkRun(c, ev) },
+		func(ev *event.Event) (*event.Registration, error) {
+			if err := checkRun(c, ev); err != nil {
+				return nil, err
+			}
+			return nil, checkRegistrationsNotFrozen(ev)
+		},
 		func(_ event.RegistrationTx, _ *event.Event, _ map[string]*event.LockedItem, r *event.Registration, _ bool) (bool, error) {
 			switch {
 			case r == nil || r.ID != registrationID:

@@ -2156,8 +2156,9 @@ export const EventService: GenService<{
     output: typeof ListEventRegistrationsResponseSchema;
   },
   /**
-   * AdjustRegistration changes a member's registration on their behalf, at any time.
-   * Still bound by item capacity. Creates the registration if the member has none.
+   * AdjustRegistration changes a member's registration on their behalf, at any time until the
+   * event is archived (then FailedPrecondition). Still bound by item capacity. Creates the
+   * registration if the member has none.
    * Access: Authenticated (creator or manager)
    *
    * @generated from rpc buygo.v1.EventService.AdjustRegistration
@@ -2171,7 +2172,8 @@ export const EventService: GenService<{
    * RemoveRegistration removes a member's registration, for cancellations the member can no
    * longer do themself. Refused while the confirmed payments do not sum to zero: record the
    * refund first as a negative AddRegistrationPayment. Then refused while any seat has
-   * arrived (BELOW_ATTENDED): set attendance back to 0 first.
+   * arrived (BELOW_ATTENDED): set attendance back to 0 first. Refused once the event is
+   * archived (FailedPrecondition).
    * Access: Authenticated (creator or manager)
    *
    * @generated from rpc buygo.v1.EventService.RemoveRegistration

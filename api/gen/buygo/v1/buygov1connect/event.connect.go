@@ -200,14 +200,16 @@ type EventServiceClient interface {
 	// ListEventRegistrations lists registrations, optionally only those including one item.
 	// Access: Authenticated (creator or manager)
 	ListEventRegistrations(context.Context, *connect.Request[v1.ListEventRegistrationsRequest]) (*connect.Response[v1.ListEventRegistrationsResponse], error)
-	// AdjustRegistration changes a member's registration on their behalf, at any time.
-	// Still bound by item capacity. Creates the registration if the member has none.
+	// AdjustRegistration changes a member's registration on their behalf, at any time until the
+	// event is archived (then FailedPrecondition). Still bound by item capacity. Creates the
+	// registration if the member has none.
 	// Access: Authenticated (creator or manager)
 	AdjustRegistration(context.Context, *connect.Request[v1.AdjustRegistrationRequest]) (*connect.Response[v1.AdjustRegistrationResponse], error)
 	// RemoveRegistration removes a member's registration, for cancellations the member can no
 	// longer do themself. Refused while the confirmed payments do not sum to zero: record the
 	// refund first as a negative AddRegistrationPayment. Then refused while any seat has
-	// arrived (BELOW_ATTENDED): set attendance back to 0 first.
+	// arrived (BELOW_ATTENDED): set attendance back to 0 first. Refused once the event is
+	// archived (FailedPrecondition).
 	// Access: Authenticated (creator or manager)
 	RemoveRegistration(context.Context, *connect.Request[v1.RemoveRegistrationRequest]) (*connect.Response[v1.RemoveRegistrationResponse], error)
 	// AddRegistrationPayment records a payment on the member's behalf, already confirmed.
@@ -667,14 +669,16 @@ type EventServiceHandler interface {
 	// ListEventRegistrations lists registrations, optionally only those including one item.
 	// Access: Authenticated (creator or manager)
 	ListEventRegistrations(context.Context, *connect.Request[v1.ListEventRegistrationsRequest]) (*connect.Response[v1.ListEventRegistrationsResponse], error)
-	// AdjustRegistration changes a member's registration on their behalf, at any time.
-	// Still bound by item capacity. Creates the registration if the member has none.
+	// AdjustRegistration changes a member's registration on their behalf, at any time until the
+	// event is archived (then FailedPrecondition). Still bound by item capacity. Creates the
+	// registration if the member has none.
 	// Access: Authenticated (creator or manager)
 	AdjustRegistration(context.Context, *connect.Request[v1.AdjustRegistrationRequest]) (*connect.Response[v1.AdjustRegistrationResponse], error)
 	// RemoveRegistration removes a member's registration, for cancellations the member can no
 	// longer do themself. Refused while the confirmed payments do not sum to zero: record the
 	// refund first as a negative AddRegistrationPayment. Then refused while any seat has
-	// arrived (BELOW_ATTENDED): set attendance back to 0 first.
+	// arrived (BELOW_ATTENDED): set attendance back to 0 first. Refused once the event is
+	// archived (FailedPrecondition).
 	// Access: Authenticated (creator or manager)
 	RemoveRegistration(context.Context, *connect.Request[v1.RemoveRegistrationRequest]) (*connect.Response[v1.RemoveRegistrationResponse], error)
 	// AddRegistrationPayment records a payment on the member's behalf, already confirmed.

@@ -152,7 +152,7 @@ export class CheckinPageComponent implements OnInit {
   protected record(): void {
     const r = this.registration();
     const ev = this.event();
-    if (!r || !ev || this.archived() || this.dialog.isOpen) return;
+    if (!r || !ev || this.dialog.isOpen) return;
     const data: RecordPaymentData = {
       groupBuy: ev,
       order: r,

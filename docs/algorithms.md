@@ -817,7 +817,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
   ev = 讀活動
   請求裡的每個 event_item_id 都必須是這個活動的項目，否則回 NotFound（AZ-01）
   第一次報名：effective_status 必須是 open；清單是空的 → 拒絕（InvalidArgument，沒有東西可報）
-  修改：effective_status 必須是 open 而且 ev.allow_modification（管理員走 AdjustRegistration，不檢查這兩項）
+  修改：effective_status 必須是 open 而且 ev.allow_modification（管理員走 AdjustRegistration，不檢查這兩項，但已封存的活動不能改，RG-20）
   請求裡同一個 event_item_id 出現兩次 → 拒絕
   先不加鎖讀一次目前已報的項目，只為了知道要鎖哪些
   依 event_item_id 由小到大 FOR UPDATE 鎖住「請求裡的項目」與「目前已報的項目」的聯集
@@ -843,10 +843,10 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 交易結束
 ```
 
-**AdjustRegistration（管理員代為修改）**：同上，但不檢查活動是否開放中與「允許報名者修改」；不檢查注意事項的同意；
+**AdjustRegistration（管理員代為修改）**：同上，但不檢查活動是否開放中與「允許報名者修改」；不檢查注意事項的同意；已封存的活動 → `FailedPrecondition`「活動已封存，不能再改報名」（RG-20；在權限檢查之後、持有活動列的交易裡檢查，替人建立報名也一樣）；
 替人建立報名時請求必須帶聯絡方式，並同樣產生 `checkin_code`；對方必須沒被停權（RG-18）：新建的那一刻（插入報名列、外鍵對使用者列拿到 `FOR KEY SHARE` 之後）讀到對方的 `suspended_at` 不是空 → `FailedPrecondition`、整筆回滾，不寫報名也不占名額；對方已經有報名時照樣能改；已刪除的人在同一處回 `NotFound`（和 AdjustOrder 同樣：停權經 `change` 對使用者列拿 `FOR UPDATE`，和插入報名時外鍵拿的 `FOR KEY SHARE` 互斥，所以與停權同時發生的建立，結果是建立在停權之前或被拒絕）；空清單時不刪除報名（要移除用 `RemoveRegistration`）。折扣同樣在儲存時重算。
 
-**RemoveRegistration**：由 registration_id 查到活動並檢查權限（AZ-01）→ 鎖住它碰到的項目列 → 鎖報名列 →
+**RemoveRegistration**：由 registration_id 查到活動並檢查權限（AZ-01）→ 已封存的活動 → `FailedPrecondition`「活動已封存，不能再改報名」（RG-20；在持有活動列的交易裡檢查）→ 鎖住它碰到的項目列 → 鎖報名列 →
 已確認的付款合計不是 0 → 拒絕（`HAS_CONFIRMED_PAYMENT`；要先用 `AddRegistrationPayment` 代記一筆負數的退款，讓合計歸零）→
 任何項目的已到名額大於 0 → 拒絕（`BELOW_ATTENDED`；要先用 `SetAttendance` 改回 0）→ 刪除報名。
 報名項目與付款紀錄由外鍵一併刪除；畫面要在確認對話框裡說明這一點。

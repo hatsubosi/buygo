@@ -144,6 +144,54 @@ func TestRule_RG10_CancelConditions_ManagerRemove(t *testing.T) {
 	assert.ErrorIs(t, e.events.RemoveRegistration(e.mgrCtx, id), service.ErrNotFound, "already gone")
 }
 
+// RG-20: an archived event freezes its registrations for the people who run
+// it too: no registering someone, no changing, no removing. Money (PY-14)
+// and attendance (AT-01) have their own rules.
+func TestRule_RG20_ArchivedEventFreezesRegistrations(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	u, mctx := e.member(t)
+	mine := e.register(t, mctx, seat(e.items[0], 1))
+	id := mine.Registration.ID
+	walkIn := fixtures.User(t, e.db, "walk-in", user.RoleUser)
+	e.putEvent(t, e.evID, lifecycle.Archived, nil)
+	before := e.registrationState(t, e.evID)
+
+	for _, caller := range []struct {
+		who string
+		ctx context.Context
+	}{{"organizer", e.orgCtx}, {"manager", e.mgrCtx}} {
+		// Changing an existing registration.
+		_, err := e.events.AdjustRegistration(caller.ctx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[1], 2)))
+		assert.ErrorIs(t, err, service.ErrFailedPrecondition, "%s changes a registration", caller.who)
+		// Registering someone who has none.
+		in := e.adjust(walkIn.ID, seat(e.items[0], 1))
+		in.Contact = &lineContact
+		_, err = e.events.AdjustRegistration(caller.ctx, in)
+		assert.ErrorIs(t, err, service.ErrFailedPrecondition, "%s registers someone", caller.who)
+		assert.Equal(t, 1, e.registrationCount(t, e.evID), "no registration appeared for %s", caller.who)
+		// Removing one nothing else would refuse.
+		assert.ErrorIs(t, e.events.RemoveRegistration(caller.ctx, id), service.ErrFailedPrecondition, "%s removes a registration", caller.who)
+		assert.Equal(t, 1, e.registrationCount(t, e.evID), "still there for %s", caller.who)
+		assert.Equal(t, before, e.registrationState(t, e.evID), "registrations and items unchanged for %s", caller.who)
+	}
+
+	// The permission check comes first: an archived event is hidden from
+	// people who do not run it, so a stranger gets NotFound, not the freeze.
+	_, err := e.events.AdjustRegistration(e.strangerCtx, e.adjust(u.ID, seat(e.items[0], 1), seat(e.items[1], 2)))
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.NotErrorIs(t, err, service.ErrFailedPrecondition)
+	err = e.events.RemoveRegistration(e.strangerCtx, id)
+	assert.ErrorIs(t, err, service.ErrNotFound)
+	assert.NotErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Equal(t, before, e.registrationState(t, e.evID))
+
+	// Money stays open (PY-14).
+	v, err := e.events.AddRegistrationPayment(e.mgrCtx, id, e.regCash(5))
+	require.NoError(t, err)
+	assert.Len(t, v.Registration.Payments, 1)
+}
+
 // RG-13: filtering by item lists only those who registered for it.
 func TestRule_RG13_FilterRegistrationsByItem(t *testing.T) {
 	e := newRegEnv(t, nil)

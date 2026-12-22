@@ -233,11 +233,21 @@ describe('CheckinPageComponent', () => {
     expect(overlay?.textContent).not.toContain('帳號後五碼');
   });
 
-  it('keeps an archived event read-only', async () => {
+  it('locks attendance on an archived event but keeps the payment open', async () => {
     const { el } = await setup({ status: LifecycleStatus.ARCHIVED });
     expect(el.textContent).toContain('活動已封存，出席紀錄不能再改');
     expect(button(el, 'Mia 全部到齊').disabled).toBe(true);
-    expect(button(el, '記一筆現場收款').disabled).toBe(true);
+    expect(button(el, '記一筆現場收款').disabled).toBe(false);
+  });
+
+  it('opens the proxy payment dialog on an archived event too', async () => {
+    const { el, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
+    button(el, '記一筆現場收款').click();
+    await settle();
+    const overlay = document.querySelector('.cdk-overlay-container');
+    expect(overlay?.textContent).toContain('記一筆收款');
+    const method = overlay?.querySelector<HTMLSelectElement>('[data-testid="pay-method"]');
+    expect(method?.selectedOptions[0]?.textContent?.trim()).toBe('現金');
   });
 
   it('has a way back while loading and after a failure', async () => {

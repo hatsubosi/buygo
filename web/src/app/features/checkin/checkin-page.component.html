@@ -58,13 +58,7 @@
             />
           }
           @if (m.owes) {
-            <button
-              uiSummaryFoot
-              uiButton="primary"
-              type="button"
-              [disabled]="archived()"
-              (click)="record()"
-            >
+            <button uiSummaryFoot uiButton="primary" type="button" (click)="record()">
               記一筆現場收款
             </button>
           }
