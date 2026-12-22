@@ -32,9 +32,6 @@
     <ui-empty [message]="query().trim() ? '沒有符合的人' : emptyText()" />
   } @else {
     <div class="list" uiReread>
-      @if (archivedText()) {
-        <p class="note">{{ archivedText() }}</p>
-      }
       <div class="cards" data-testid="payment-cards">
         @for (c of cards(); track c.id) {
           <ui-sheet sub [heading]="c.name" [note]="c.summary" [attr.data-order]="c.id">
@@ -54,7 +51,7 @@
                       uiButton="secondary"
                       type="button"
                       [attr.aria-label]="r.rejectLabel"
-                      [disabled]="!!archivedText() || busyCards().has(c.id)"
+                      [disabled]="busyCards().has(c.id)"
                       (click)="rejected.emit({ card: c, record: r })"
                     >
                       退回
@@ -64,7 +61,7 @@
                       type="button"
                       [attr.aria-label]="r.confirmLabel"
                       [submitting]="busy().has(r.id)"
-                      [disabled]="!!archivedText() || busyCards().has(c.id)"
+                      [disabled]="busyCards().has(c.id)"
                       (click)="confirmed.emit({ card: c, record: r })"
                     >
                       確認

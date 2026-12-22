@@ -394,11 +394,16 @@ describe('PaymentsPageComponent', () => {
     });
   });
 
-  it('disables 確認 and 退回 when the group buy is archived', async () => {
-    const { el, manager } = await setup({ status: LifecycleStatus.ARCHIVED });
+  // PY-14: archiving freezes the items, not the money. A member can still
+  // report a payment, so the page still decides on it.
+  it('confirms and rejects on an archived group buy too', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.ARCHIVED });
     const mia = card(el, 'o1');
-    expect(named(mia, '確認 Mia 的 NT$860').disabled).toBe(true);
-    expect(named(mia, '退回 Mia 的 NT$860').disabled).toBe(true);
-    expect(manager.confirmPayment).not.toHaveBeenCalled();
+    expect(text(el)).not.toContain('只能查看');
+    expect(named(mia, '退回 Mia 的 NT$860').disabled).toBe(false);
+    expect(named(mia, '確認 Mia 的 NT$860').disabled).toBe(false);
+    named(mia, '確認 Mia 的 NT$860').click();
+    await settle();
+    expect(manager.confirmPayment).toHaveBeenCalledWith('o1-p', 860n);
   });
 });

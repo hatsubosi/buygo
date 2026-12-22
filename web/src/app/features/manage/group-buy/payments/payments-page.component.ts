@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { Busy } from '../../../../core/layout/busy';
@@ -72,9 +71,6 @@ export class PaymentsPageComponent implements OnInit {
   /** Order ID → the server's message for the last failed decision. */
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
 
-  protected readonly archived = computed(
-    () => this.manager.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
-  );
   protected readonly cards = computed(() => {
     const decided = this.decided();
     return this.orders().map((o) => paymentCard(o, decided));
@@ -179,7 +175,7 @@ export class PaymentsPageComponent implements OnInit {
    * card waits for the answer; the record then keeps its row as 已確認.
    */
   protected async confirm(card: PaymentCard, record: PendingRecord): Promise<void> {
-    if (this.archived() || record.done || card.records.some((r) => this.busy().has(r.id))) return;
+    if (record.done || card.records.some((r) => this.busy().has(r.id))) return;
     this.busy.update((s) => new Set(s).add(record.id));
     this.setError(card.id, '');
     try {
@@ -200,7 +196,7 @@ export class PaymentsPageComponent implements OnInit {
 
   /** 退回: asks for an optional reason first. */
   protected reject(card: PaymentCard, record: PendingRecord): void {
-    if (this.archived() || record.done) return;
+    if (record.done) return;
     this.setError(card.id, '');
     const data: PaymentDecisionData = {
       mode: 'reject',

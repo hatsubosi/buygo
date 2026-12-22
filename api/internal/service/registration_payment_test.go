@@ -276,6 +276,28 @@ func TestAddMyRegistrationPayment_AnyEventStatus(t *testing.T) {
 	assert.ErrorIs(t, err, service.ErrUnauthorized)
 }
 
+// PY-14: the same on an archived event. Its managers confirm and reject what
+// members report after archiving, and record payments themselves.
+func TestRule_PY14_ManagerPaymentWrites_ArchivedEvent(t *testing.T) {
+	e := newRegEnv(t, nil)
+	e.manage(t)
+	ctx, r := e.registered(t)
+	require.NoError(t, e.db.Exec(`UPDATE events SET `+fixtures.StatusTo+` WHERE id = ?`, "archived", e.evID).Error)
+	v := e.pay(t, ctx, r.Registration.ID, e.regCash(5))
+	v = e.pay(t, ctx, r.Registration.ID, e.regCash(7))
+	p1, p2 := v.Registration.Payments[0], v.Registration.Payments[1]
+
+	_, err := e.events.ConfirmRegistrationPayment(e.orgCtx, p1.ID, p1.Amount)
+	require.NoError(t, err)
+	assert.Equal(t, "confirmed", e.paymentStatus(t, p1.ID))
+	_, err = e.events.RejectRegistrationPayment(e.mgrCtx, p2.ID, "沒收到")
+	require.NoError(t, err)
+	assert.Equal(t, "rejected", e.paymentStatus(t, p2.ID))
+	v, err = e.events.AddRegistrationPayment(e.mgrCtx, r.Registration.ID, e.regCash(3))
+	require.NoError(t, err)
+	assert.Len(t, v.Registration.Payments, 3)
+}
+
 // AZ-01: an order's payment record through the registration RPCs is not
 // found, and so are unknown registrations; nothing changes.
 func TestRule_AZ01_ForeignIdsRejected_RegistrationPayments(t *testing.T) {

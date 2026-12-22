@@ -79,8 +79,6 @@ export class PaymentsBoardComponent {
   readonly loadFailed = input<{ reason: string } | null>(null);
   readonly cards = input.required<readonly PaymentCard[]>();
   readonly emptyText = input('');
-  /** Set while archived: the line above the cards, and every decision is off. */
-  readonly archivedText = input('');
   /** Payment IDs with a confirm in flight. */
   readonly busy = input<ReadonlySet<string>>(new Set());
   /** Card IDs with a decision in flight: all their buttons are off. */

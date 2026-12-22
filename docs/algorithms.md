@@ -412,6 +412,7 @@ confirmed <  payable 且 confirmed <= 0   → 尚未付款
 ```
 成員新增 → pending；同一張訂單（或報名）已有 10 筆 pending 時拒絕。成員改、刪：WHERE id = ? AND status = 'pending'，檢查影響列數。
 成員新增、修改不看團購的狀態：開放中、已截止、已封存都可以（只要那張訂單是他自己的）。
+管理員確認、退回、代記也不看狀態（PY-14）：已封存後才回報的付款，主辦人不必先還原就能處理。活動相同。
 PaymentInput 的檢查（PY-05）：paid_at 必填、不可以晚於現在；method = cash 時 account_last5 不論帶什麼都存 NULL；method = transfer 時必須是五個數字；
 成員送的 amount 必須大於 0（負數只有 AddOrderPayment 可以）。
 每個吃 payment_id 的 RPC 先確認這筆屬於對的那一種：團購的 RPC 要求 order_id 非空，活動的要求 registration_id 非空；

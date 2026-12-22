@@ -98,6 +98,29 @@ func TestRule_PY07_ManagerConfirmsAndRejectsPerRecord(t *testing.T) {
 	assert.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
 }
 
+// PY-14: archiving freezes the items, not the money. A member can still
+// report a payment on an archived group buy (A-6b), so its managers can still
+// confirm it, reject it and record one themselves.
+func TestRule_PY14_ManagerPaymentWrites_ArchivedGroupBuy(t *testing.T) {
+	sh := newShop(t)
+	ctx, o := sh.ordered(t) // 25
+	sh.setStatus(t, "archived")
+	v := sh.addPayment(t, ctx, o.ID, cash(10))
+	sh.clk.Advance(time.Minute)
+	v = sh.addPayment(t, ctx, o.ID, cash(15))
+	p1, p2 := v.Order.Payments[0], v.Order.Payments[1]
+
+	_, err := sh.svc.ConfirmPayment(sh.orgCtx, p1.ID, 10)
+	require.NoError(t, err)
+	assert.Equal(t, "confirmed", sh.payment(t, p1.ID).Status)
+	_, err = sh.svc.RejectPayment(sh.orgCtx, p2.ID, "沒收到")
+	require.NoError(t, err)
+	assert.Equal(t, "rejected", sh.payment(t, p2.ID).Status)
+	v, err = sh.svc.AddOrderPayment(sh.orgCtx, o.ID, cash(15))
+	require.NoError(t, err)
+	assert.Equal(t, payment.Summary{Payable: 25, Confirmed: 25, Status: payment.StatusPaid}, v.Amounts.Summary)
+}
+
 func TestRule_PY08_ManagerRecordedPaymentIsConfirmed(t *testing.T) {
 	sh := newShop(t, withTransfer())
 	_, o := sh.ordered(t) // 25

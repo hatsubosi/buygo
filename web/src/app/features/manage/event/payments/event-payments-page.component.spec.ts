@@ -178,9 +178,19 @@ describe('EventPaymentsPageComponent', () => {
     expect(el.querySelector('[data-order="r1"] [role="alert"]')).not.toBeNull();
   });
 
-  it('only shows the payments of an archived event', async () => {
-    const { el } = await setup(LifecycleStatus.ARCHIVED);
-    expect(text(el)).toContain('活動已封存，付款只能查看。');
+  // PY-14: an archived event's payments are still decided on.
+  it('confirms on an archived event too', async () => {
+    const { el, events, settle } = await setup(LifecycleStatus.ARCHIVED);
+    expect(text(el)).not.toContain('只能查看');
+    const decide = (name: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent?.trim() === name,
+      );
+    expect(decide('退回')?.disabled).toBe(false);
+    expect(decide('確認')?.disabled).toBe(false);
+    decide('確認')?.click();
+    await settle();
+    expect(events.confirmPayment).toHaveBeenCalledWith('r1-p', 400n);
   });
 
   it('shows no numbers when the list cannot be read, and reads the head again on retry', async () => {
