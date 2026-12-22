@@ -27,6 +27,7 @@ type UserHandler struct {
 
 	announcements *service.AnnouncementService
 	accounts      *service.AccountService
+	addresses     *service.AddressService
 }
 
 // UserHandlerOption configures a UserHandler.
@@ -49,6 +50,13 @@ func WithAnnouncements(announcements *service.AnnouncementService) UserHandlerOp
 // Without it they answer Unimplemented.
 func WithAccounts(accounts *service.AccountService) UserHandlerOption {
 	return func(h *UserHandler) { h.accounts = accounts }
+}
+
+// WithAddresses serves the address and notification RPCs from addresses and
+// adds them to the caller's own account. Without it they answer
+// Unimplemented.
+func WithAddresses(addresses *service.AddressService) UserHandlerOption {
+	return func(h *UserHandler) { h.addresses = addresses }
 }
 
 // WithDefaultTimeZone sets the zone GetMe reports as the deployment's default
@@ -78,7 +86,11 @@ func (h *UserHandler) GetMe(ctx context.Context, _ *connect.Request[v1.GetMeRequ
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.GetMeResponse{Me: toProtoMe(me), DefaultTimeZone: h.defaultZone, ContactUrl: h.contactURL}), nil
+	out, err := h.protoMe(ctx, me)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.GetMeResponse{Me: out, DefaultTimeZone: h.defaultZone, ContactUrl: h.contactURL}), nil
 }
 
 func (h *UserHandler) UpdateMe(ctx context.Context, req *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {
@@ -95,7 +107,11 @@ func (h *UserHandler) UpdateMe(ctx context.Context, req *connect.Request[v1.Upda
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UpdateMeResponse{Me: toProtoMe(me)}), nil
+	out, err := h.protoMe(ctx, me)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UpdateMeResponse{Me: out}), nil
 }
 
 func (h *UserHandler) UnlinkIdentity(ctx context.Context, req *connect.Request[v1.UnlinkIdentityRequest]) (*connect.Response[v1.UnlinkIdentityResponse], error) {
@@ -107,7 +123,11 @@ func (h *UserHandler) UnlinkIdentity(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&v1.UnlinkIdentityResponse{Me: toProtoMe(me)}), nil
+	out, err := h.protoMe(ctx, me)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.UnlinkIdentityResponse{Me: out}), nil
 }
 
 func (h *UserHandler) CreateAccessToken(ctx context.Context, req *connect.Request[v1.CreateAccessTokenRequest]) (*connect.Response[v1.CreateAccessTokenResponse], error) {
@@ -338,6 +358,9 @@ func toProtoMe(me *service.Me) *v1.Me {
 		Role:            toProtoUserRole(u.Role),
 		ManagesAnything: me.ManagesAnything,
 		CreatedAt:       timestamppb.New(u.CreatedAt),
+		EmailConfirmed:  u.Email != "" && u.EmailConfirmedAt != nil,
+		NotifyActivity:  u.NotifyActivity,
+		NotifyDeadline:  u.NotifyDeadline,
 	}
 	for _, p := range me.Providers {
 		if lp, ok := toProtoLoginProvider(p); ok {

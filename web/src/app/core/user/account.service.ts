@@ -10,6 +10,7 @@ import {
   type DeletionBlocker,
   type GetManagerInviteResponse,
   type LoginProvider,
+  type NotificationClass,
   UserService,
 } from '../api/gen/buygo/v1/user_pb';
 import { AuthService } from '../auth/auth.service';
@@ -50,6 +51,34 @@ export class AccountService {
   async unlinkIdentity(provider: LoginProvider): Promise<void> {
     const res = await this.client.unlinkIdentity({ provider });
     if (res.me) this.auth.setUser(res.me);
+  }
+
+  /**
+   * Sends a confirmation letter; '' means the address already waiting, or else
+   * the current unconfirmed one.
+   */
+  async requestEmailConfirmation(email: string): Promise<void> {
+    const res = await this.client.requestEmailConfirmation({ email });
+    if (res.me) this.auth.setUser(res.me);
+  }
+
+  /** Uses the link of a confirmation letter; NotFound when it is not mine or no longer works. */
+  async confirmEmail(token: string): Promise<void> {
+    const res = await this.client.confirmEmail({ token });
+    if (res.me) this.auth.setUser(res.me);
+  }
+
+  async updateNotificationSettings(activity: boolean, deadline: boolean): Promise<void> {
+    const res = await this.client.updateNotificationSettings({
+      notifyActivity: activity,
+      notifyDeadline: deadline,
+    });
+    if (res.me) this.auth.setUser(res.me);
+  }
+
+  /** From the link at the foot of a letter; needs no login. */
+  async turnOffNotifications(token: string, notificationClass: NotificationClass): Promise<void> {
+    await this.client.turnOffNotifications({ token, notificationClass });
   }
 
   async listAccessTokens(): Promise<AccessToken[]> {

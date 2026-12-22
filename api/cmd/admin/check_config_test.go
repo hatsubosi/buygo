@@ -55,6 +55,7 @@ func TestCheckConfig_Good(t *testing.T) {
   image storage: on, in R2 or another service
   database pool: 20 connections
   trusted proxy: on
+  mail: off
 `, out.String())
 }
 

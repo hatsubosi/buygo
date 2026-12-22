@@ -110,8 +110,16 @@ var clearUser = []string{
 	`DELETE FROM access_tokens WHERE user_id = @id`,
 	`DELETE FROM sessions WHERE user_id = @id`,
 	`DELETE FROM user_identities WHERE user_id = @id`,
+	// The users row is kept, so no cascade removes the pending address; the
+	// users row is held, as for every write of email_changes.
+	`DELETE FROM email_changes WHERE user_id = @id`,
 	`UPDATE users SET display_name = @name, avatar_url = NULL, email = NULL, role = 'user',
-		default_contact_platform = NULL, default_contact_handle = NULL, deleted_at = @now WHERE id = @id`,
+		default_contact_platform = NULL, default_contact_handle = NULL, email_confirmed_at = NULL,
+		unsubscribe_token = NULL, notify_activity = false, notify_deadline = false, deleted_at = @now WHERE id = @id`,
+	// Last, the outbox being the last layer of the lock order; the rows are
+	// locked in the order every writer takes them (A-20).
+	`DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE user_id = @id
+		ORDER BY kind, subject_id, user_id, id FOR UPDATE)`,
 }
 
 func (r *AccountRepository) Delete(ctx context.Context, userID string, now time.Time, check func(*account.Holdings) error) error {

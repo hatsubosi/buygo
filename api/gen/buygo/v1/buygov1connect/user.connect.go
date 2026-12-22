@@ -37,6 +37,18 @@ const (
 	UserServiceGetMeProcedure = "/buygo.v1.UserService/GetMe"
 	// UserServiceUpdateMeProcedure is the fully-qualified name of the UserService's UpdateMe RPC.
 	UserServiceUpdateMeProcedure = "/buygo.v1.UserService/UpdateMe"
+	// UserServiceRequestEmailConfirmationProcedure is the fully-qualified name of the UserService's
+	// RequestEmailConfirmation RPC.
+	UserServiceRequestEmailConfirmationProcedure = "/buygo.v1.UserService/RequestEmailConfirmation"
+	// UserServiceConfirmEmailProcedure is the fully-qualified name of the UserService's ConfirmEmail
+	// RPC.
+	UserServiceConfirmEmailProcedure = "/buygo.v1.UserService/ConfirmEmail"
+	// UserServiceUpdateNotificationSettingsProcedure is the fully-qualified name of the UserService's
+	// UpdateNotificationSettings RPC.
+	UserServiceUpdateNotificationSettingsProcedure = "/buygo.v1.UserService/UpdateNotificationSettings"
+	// UserServiceTurnOffNotificationsProcedure is the fully-qualified name of the UserService's
+	// TurnOffNotifications RPC.
+	UserServiceTurnOffNotificationsProcedure = "/buygo.v1.UserService/TurnOffNotifications"
 	// UserServiceGetMyDeletionBlockersProcedure is the fully-qualified name of the UserService's
 	// GetMyDeletionBlockers RPC.
 	UserServiceGetMyDeletionBlockersProcedure = "/buygo.v1.UserService/GetMyDeletionBlockers"
@@ -117,6 +129,20 @@ type UserServiceClient interface {
 	UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error)
 	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
 	// Empty means DeleteMe would go through.
+	// Sends a confirmation letter to an address, which becomes the caller's once
+	// the link in it is used. Refused through an access token.
+	// Access: Authenticated
+	RequestEmailConfirmation(context.Context, *connect.Request[v1.RequestEmailConfirmationRequest]) (*connect.Response[v1.RequestEmailConfirmationResponse], error)
+	// Uses the link of a confirmation letter. Only the signed-in person who asked
+	// for it; refused through an access token.
+	// Access: Authenticated
+	ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error)
+	// Access: Authenticated
+	UpdateNotificationSettings(context.Context, *connect.Request[v1.UpdateNotificationSettingsRequest]) (*connect.Response[v1.UpdateNotificationSettingsResponse], error)
+	// Switches one kind of notification off from the link in a letter, without
+	// signing in.
+	// Access: Public
+	TurnOffNotifications(context.Context, *connect.Request[v1.TurnOffNotificationsRequest]) (*connect.Response[v1.TurnOffNotificationsResponse], error)
 	// Access: Authenticated
 	GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error)
 	// DeleteMe deletes the caller for good, without a grace period. Their personal data, login
@@ -229,6 +255,30 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+UserServiceUpdateMeProcedure,
 			connect.WithSchema(userServiceMethods.ByName("UpdateMe")),
+			connect.WithClientOptions(opts...),
+		),
+		requestEmailConfirmation: connect.NewClient[v1.RequestEmailConfirmationRequest, v1.RequestEmailConfirmationResponse](
+			httpClient,
+			baseURL+UserServiceRequestEmailConfirmationProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RequestEmailConfirmation")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmEmail: connect.NewClient[v1.ConfirmEmailRequest, v1.ConfirmEmailResponse](
+			httpClient,
+			baseURL+UserServiceConfirmEmailProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ConfirmEmail")),
+			connect.WithClientOptions(opts...),
+		),
+		updateNotificationSettings: connect.NewClient[v1.UpdateNotificationSettingsRequest, v1.UpdateNotificationSettingsResponse](
+			httpClient,
+			baseURL+UserServiceUpdateNotificationSettingsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("UpdateNotificationSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		turnOffNotifications: connect.NewClient[v1.TurnOffNotificationsRequest, v1.TurnOffNotificationsResponse](
+			httpClient,
+			baseURL+UserServiceTurnOffNotificationsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("TurnOffNotifications")),
 			connect.WithClientOptions(opts...),
 		),
 		getMyDeletionBlockers: connect.NewClient[v1.GetMyDeletionBlockersRequest, v1.GetMyDeletionBlockersResponse](
@@ -380,32 +430,36 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getMe                 *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	updateMe              *connect.Client[v1.UpdateMeRequest, v1.UpdateMeResponse]
-	getMyDeletionBlockers *connect.Client[v1.GetMyDeletionBlockersRequest, v1.GetMyDeletionBlockersResponse]
-	deleteMe              *connect.Client[v1.DeleteMeRequest, v1.DeleteMeResponse]
-	unlinkIdentity        *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
-	createAccessToken     *connect.Client[v1.CreateAccessTokenRequest, v1.CreateAccessTokenResponse]
-	listAccessTokens      *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
-	revokeAccessToken     *connect.Client[v1.RevokeAccessTokenRequest, v1.RevokeAccessTokenResponse]
-	getManagerInvite      *connect.Client[v1.GetManagerInviteRequest, v1.GetManagerInviteResponse]
-	acceptManagerInvite   *connect.Client[v1.AcceptManagerInviteRequest, v1.AcceptManagerInviteResponse]
-	listFavoriteManagers  *connect.Client[v1.ListFavoriteManagersRequest, v1.ListFavoriteManagersResponse]
-	addFavoriteManager    *connect.Client[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse]
-	removeFavoriteManager *connect.Client[v1.RemoveFavoriteManagerRequest, v1.RemoveFavoriteManagerResponse]
-	listFavoriteVips      *connect.Client[v1.ListFavoriteVipsRequest, v1.ListFavoriteVipsResponse]
-	addFavoriteVip        *connect.Client[v1.AddFavoriteVipRequest, v1.AddFavoriteVipResponse]
-	removeFavoriteVip     *connect.Client[v1.RemoveFavoriteVipRequest, v1.RemoveFavoriteVipResponse]
-	lookupUser            *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
-	getHomeFeatured       *connect.Client[v1.GetHomeFeaturedRequest, v1.GetHomeFeaturedResponse]
-	getMyTodos            *connect.Client[v1.GetMyTodosRequest, v1.GetMyTodosResponse]
-	listAnnouncements     *connect.Client[v1.ListAnnouncementsRequest, v1.ListAnnouncementsResponse]
-	createAnnouncement    *connect.Client[v1.CreateAnnouncementRequest, v1.CreateAnnouncementResponse]
-	updateAnnouncement    *connect.Client[v1.UpdateAnnouncementRequest, v1.UpdateAnnouncementResponse]
-	deleteAnnouncement    *connect.Client[v1.DeleteAnnouncementRequest, v1.DeleteAnnouncementResponse]
-	listUsers             *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	updateUserRole        *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
-	setUserSuspended      *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
+	getMe                      *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	updateMe                   *connect.Client[v1.UpdateMeRequest, v1.UpdateMeResponse]
+	requestEmailConfirmation   *connect.Client[v1.RequestEmailConfirmationRequest, v1.RequestEmailConfirmationResponse]
+	confirmEmail               *connect.Client[v1.ConfirmEmailRequest, v1.ConfirmEmailResponse]
+	updateNotificationSettings *connect.Client[v1.UpdateNotificationSettingsRequest, v1.UpdateNotificationSettingsResponse]
+	turnOffNotifications       *connect.Client[v1.TurnOffNotificationsRequest, v1.TurnOffNotificationsResponse]
+	getMyDeletionBlockers      *connect.Client[v1.GetMyDeletionBlockersRequest, v1.GetMyDeletionBlockersResponse]
+	deleteMe                   *connect.Client[v1.DeleteMeRequest, v1.DeleteMeResponse]
+	unlinkIdentity             *connect.Client[v1.UnlinkIdentityRequest, v1.UnlinkIdentityResponse]
+	createAccessToken          *connect.Client[v1.CreateAccessTokenRequest, v1.CreateAccessTokenResponse]
+	listAccessTokens           *connect.Client[v1.ListAccessTokensRequest, v1.ListAccessTokensResponse]
+	revokeAccessToken          *connect.Client[v1.RevokeAccessTokenRequest, v1.RevokeAccessTokenResponse]
+	getManagerInvite           *connect.Client[v1.GetManagerInviteRequest, v1.GetManagerInviteResponse]
+	acceptManagerInvite        *connect.Client[v1.AcceptManagerInviteRequest, v1.AcceptManagerInviteResponse]
+	listFavoriteManagers       *connect.Client[v1.ListFavoriteManagersRequest, v1.ListFavoriteManagersResponse]
+	addFavoriteManager         *connect.Client[v1.AddFavoriteManagerRequest, v1.AddFavoriteManagerResponse]
+	removeFavoriteManager      *connect.Client[v1.RemoveFavoriteManagerRequest, v1.RemoveFavoriteManagerResponse]
+	listFavoriteVips           *connect.Client[v1.ListFavoriteVipsRequest, v1.ListFavoriteVipsResponse]
+	addFavoriteVip             *connect.Client[v1.AddFavoriteVipRequest, v1.AddFavoriteVipResponse]
+	removeFavoriteVip          *connect.Client[v1.RemoveFavoriteVipRequest, v1.RemoveFavoriteVipResponse]
+	lookupUser                 *connect.Client[v1.LookupUserRequest, v1.LookupUserResponse]
+	getHomeFeatured            *connect.Client[v1.GetHomeFeaturedRequest, v1.GetHomeFeaturedResponse]
+	getMyTodos                 *connect.Client[v1.GetMyTodosRequest, v1.GetMyTodosResponse]
+	listAnnouncements          *connect.Client[v1.ListAnnouncementsRequest, v1.ListAnnouncementsResponse]
+	createAnnouncement         *connect.Client[v1.CreateAnnouncementRequest, v1.CreateAnnouncementResponse]
+	updateAnnouncement         *connect.Client[v1.UpdateAnnouncementRequest, v1.UpdateAnnouncementResponse]
+	deleteAnnouncement         *connect.Client[v1.DeleteAnnouncementRequest, v1.DeleteAnnouncementResponse]
+	listUsers                  *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	updateUserRole             *connect.Client[v1.UpdateUserRoleRequest, v1.UpdateUserRoleResponse]
+	setUserSuspended           *connect.Client[v1.SetUserSuspendedRequest, v1.SetUserSuspendedResponse]
 }
 
 // GetMe calls buygo.v1.UserService.GetMe.
@@ -416,6 +470,26 @@ func (c *userServiceClient) GetMe(ctx context.Context, req *connect.Request[v1.G
 // UpdateMe calls buygo.v1.UserService.UpdateMe.
 func (c *userServiceClient) UpdateMe(ctx context.Context, req *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {
 	return c.updateMe.CallUnary(ctx, req)
+}
+
+// RequestEmailConfirmation calls buygo.v1.UserService.RequestEmailConfirmation.
+func (c *userServiceClient) RequestEmailConfirmation(ctx context.Context, req *connect.Request[v1.RequestEmailConfirmationRequest]) (*connect.Response[v1.RequestEmailConfirmationResponse], error) {
+	return c.requestEmailConfirmation.CallUnary(ctx, req)
+}
+
+// ConfirmEmail calls buygo.v1.UserService.ConfirmEmail.
+func (c *userServiceClient) ConfirmEmail(ctx context.Context, req *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error) {
+	return c.confirmEmail.CallUnary(ctx, req)
+}
+
+// UpdateNotificationSettings calls buygo.v1.UserService.UpdateNotificationSettings.
+func (c *userServiceClient) UpdateNotificationSettings(ctx context.Context, req *connect.Request[v1.UpdateNotificationSettingsRequest]) (*connect.Response[v1.UpdateNotificationSettingsResponse], error) {
+	return c.updateNotificationSettings.CallUnary(ctx, req)
+}
+
+// TurnOffNotifications calls buygo.v1.UserService.TurnOffNotifications.
+func (c *userServiceClient) TurnOffNotifications(ctx context.Context, req *connect.Request[v1.TurnOffNotificationsRequest]) (*connect.Response[v1.TurnOffNotificationsResponse], error) {
+	return c.turnOffNotifications.CallUnary(ctx, req)
 }
 
 // GetMyDeletionBlockers calls buygo.v1.UserService.GetMyDeletionBlockers.
@@ -548,6 +622,20 @@ type UserServiceHandler interface {
 	UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error)
 	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
 	// Empty means DeleteMe would go through.
+	// Sends a confirmation letter to an address, which becomes the caller's once
+	// the link in it is used. Refused through an access token.
+	// Access: Authenticated
+	RequestEmailConfirmation(context.Context, *connect.Request[v1.RequestEmailConfirmationRequest]) (*connect.Response[v1.RequestEmailConfirmationResponse], error)
+	// Uses the link of a confirmation letter. Only the signed-in person who asked
+	// for it; refused through an access token.
+	// Access: Authenticated
+	ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error)
+	// Access: Authenticated
+	UpdateNotificationSettings(context.Context, *connect.Request[v1.UpdateNotificationSettingsRequest]) (*connect.Response[v1.UpdateNotificationSettingsResponse], error)
+	// Switches one kind of notification off from the link in a letter, without
+	// signing in.
+	// Access: Public
+	TurnOffNotifications(context.Context, *connect.Request[v1.TurnOffNotificationsRequest]) (*connect.Response[v1.TurnOffNotificationsResponse], error)
 	// Access: Authenticated
 	GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error)
 	// DeleteMe deletes the caller for good, without a grace period. Their personal data, login
@@ -656,6 +744,30 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		UserServiceUpdateMeProcedure,
 		svc.UpdateMe,
 		connect.WithSchema(userServiceMethods.ByName("UpdateMe")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRequestEmailConfirmationHandler := connect.NewUnaryHandler(
+		UserServiceRequestEmailConfirmationProcedure,
+		svc.RequestEmailConfirmation,
+		connect.WithSchema(userServiceMethods.ByName("RequestEmailConfirmation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceConfirmEmailHandler := connect.NewUnaryHandler(
+		UserServiceConfirmEmailProcedure,
+		svc.ConfirmEmail,
+		connect.WithSchema(userServiceMethods.ByName("ConfirmEmail")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceUpdateNotificationSettingsHandler := connect.NewUnaryHandler(
+		UserServiceUpdateNotificationSettingsProcedure,
+		svc.UpdateNotificationSettings,
+		connect.WithSchema(userServiceMethods.ByName("UpdateNotificationSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceTurnOffNotificationsHandler := connect.NewUnaryHandler(
+		UserServiceTurnOffNotificationsProcedure,
+		svc.TurnOffNotifications,
+		connect.WithSchema(userServiceMethods.ByName("TurnOffNotifications")),
 		connect.WithHandlerOptions(opts...),
 	)
 	userServiceGetMyDeletionBlockersHandler := connect.NewUnaryHandler(
@@ -808,6 +920,14 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceGetMeHandler.ServeHTTP(w, r)
 		case UserServiceUpdateMeProcedure:
 			userServiceUpdateMeHandler.ServeHTTP(w, r)
+		case UserServiceRequestEmailConfirmationProcedure:
+			userServiceRequestEmailConfirmationHandler.ServeHTTP(w, r)
+		case UserServiceConfirmEmailProcedure:
+			userServiceConfirmEmailHandler.ServeHTTP(w, r)
+		case UserServiceUpdateNotificationSettingsProcedure:
+			userServiceUpdateNotificationSettingsHandler.ServeHTTP(w, r)
+		case UserServiceTurnOffNotificationsProcedure:
+			userServiceTurnOffNotificationsHandler.ServeHTTP(w, r)
 		case UserServiceGetMyDeletionBlockersProcedure:
 			userServiceGetMyDeletionBlockersHandler.ServeHTTP(w, r)
 		case UserServiceDeleteMeProcedure:
@@ -871,6 +991,22 @@ func (UnimplementedUserServiceHandler) GetMe(context.Context, *connect.Request[v
 
 func (UnimplementedUserServiceHandler) UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.UpdateMe is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RequestEmailConfirmation(context.Context, *connect.Request[v1.RequestEmailConfirmationRequest]) (*connect.Response[v1.RequestEmailConfirmationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.RequestEmailConfirmation is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.ConfirmEmail is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) UpdateNotificationSettings(context.Context, *connect.Request[v1.UpdateNotificationSettingsRequest]) (*connect.Response[v1.UpdateNotificationSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.UpdateNotificationSettings is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) TurnOffNotifications(context.Context, *connect.Request[v1.TurnOffNotificationsRequest]) (*connect.Response[v1.TurnOffNotificationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.UserService.TurnOffNotifications is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error) {

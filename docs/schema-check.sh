@@ -30,6 +30,11 @@ SQL
 echo "seed exit=$?"
 echo "--- constraint checks (each should print ERROR)"
 expect_err() { out=$(P -c "$2" 2>&1 | grep -o "ERROR.*" | cut -c1-120); if [ -z "$out" ]; then echo "!! NO ERROR for: $1"; else echo "ok  $1 -> $out"; fi; }
+expect_err "deleted user keeps a switch on" "insert into users(id,display_name,deleted_at) values(gen_random_uuid(),'gone',now())"
+expect_err "notification kind unknown" "insert into notifications(id,kind,context_id,subject_id,created_at,not_before) values(gen_random_uuid(),'x',gen_random_uuid(),gen_random_uuid(),now(),now())"
+expect_err "finished notification without outcome" "insert into notifications(id,kind,context_id,subject_id,created_at,not_before,done_at) values(gen_random_uuid(),'arrived',gen_random_uuid(),gen_random_uuid(),now(),now(),now())"
+expect_err "second unclaimed row without recipient" "insert into notifications(id,kind,context_id,subject_id,created_at,not_before) select gen_random_uuid(),'arrived','$GB','$GB',now(),now() from generate_series(1,2)"
+expect_err "mail class unknown" "insert into mail_sends values(gen_random_uuid(),now(),'x','a')"
 expect_err "VIP rate zero" "update group_buys set vip_exchange_rate = 0 where id = '$GB'"
 expect_err "negative VIP price" "update product_specs set vip_price_final = -1 where id = '$SA'"
 expect_err "favourite VIP of oneself" "insert into favorite_vips(owner_id,user_id) select id,id from users limit 1"

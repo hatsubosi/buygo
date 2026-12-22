@@ -316,11 +316,17 @@ prune --apply
 [[ "$(prune_line)" == *" apply exit 0: "* ]] || exit 1
 # A restore leaves a hold; an --apply that fails (the API is stopped) keeps it,
 # the first that succeeds records its time, and nothing is deleted meanwhile.
+# An unsent notification in the backup must not be sent after the restore.
+as_deploy podman exec -i buygo-db psql -U buygo -d buygo -qAt -v ON_ERROR_STOP=1 <<'EOF'
+INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+VALUES (gen_random_uuid(), 'payment_confirmed', gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), now(), now() + interval '1 day');
+EOF
 as_deploy bash -s <<'EOF'
 umask 077
 podman exec buygo-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' >~/rehearsal.dump
 EOF
 printf 'RESTORE\n' | as_deploy /opt/buygo/deploy/restore.sh /home/deploy/rehearsal.dump
+[ "$(as_deploy podman exec -i buygo-db psql -U buygo -d buygo -qAt -c "SELECT outcome FROM notifications")" = skipped ] || exit 1
 echo "prune-hold: $(hold)"
 [[ "$(hold)" == "pending "* ]] || exit 1
 prune --apply

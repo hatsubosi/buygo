@@ -48,6 +48,11 @@ func (r *EventRepository) WriteRegistrationPayment(ctx context.Context, registra
 		if err := writePayment(tx, w, "registration_id", registrationID); err != nil {
 			return err
 		}
+		if w != nil {
+			if err := writeNotifications(tx, w.Notify); err != nil { // the last write: the outbox is the last layer
+				return err
+			}
+		}
 		stored, err = getRegistrationByID(tx, ev, reg.ID)
 		return err
 	})

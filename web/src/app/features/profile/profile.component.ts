@@ -36,6 +36,7 @@ import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { formatDate } from '../../shared/utils/local-time';
 import { rpcErrorText } from '../../shared/utils/rpc-error';
+import { NotificationSettingsComponent } from './notifications/notification-settings.component';
 
 const ROLE_LABELS: Partial<Record<UserRole, string>> = {
   [UserRole.USER]: '使用者',
@@ -81,6 +82,7 @@ interface LoginMethodRow {
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NotificationSettingsComponent,
     ReactiveFormsModule,
     RouterLink,
     UiAlert,

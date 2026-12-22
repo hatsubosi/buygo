@@ -46,6 +46,24 @@ service UserService {
 
   // GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
   // Empty means DeleteMe would go through.
+  // Sends a confirmation letter to an address, which becomes the caller's once
+  // the link in it is used. Refused through an access token.
+  // Access: Authenticated
+  rpc RequestEmailConfirmation(RequestEmailConfirmationRequest) returns (RequestEmailConfirmationResponse);
+
+  // Uses the link of a confirmation letter. Only the signed-in person who asked
+  // for it; refused through an access token.
+  // Access: Authenticated
+  rpc ConfirmEmail(ConfirmEmailRequest) returns (ConfirmEmailResponse);
+
+  // Access: Authenticated
+  rpc UpdateNotificationSettings(UpdateNotificationSettingsRequest) returns (UpdateNotificationSettingsResponse);
+
+  // Switches one kind of notification off from the link in a letter, without
+  // signing in.
+  // Access: Public
+  rpc TurnOffNotifications(TurnOffNotificationsRequest) returns (TurnOffNotificationsResponse);
+
   // Access: Authenticated
   rpc GetMyDeletionBlockers(GetMyDeletionBlockersRequest) returns (GetMyDeletionBlockersResponse);
 
@@ -174,7 +192,62 @@ message Me {
   // Default contact prefilled on new orders and registrations. May be unset.
   Contact default_contact = 8;
   google.protobuf.Timestamp created_at = 9;
+  // Whether email is one the site may send notifications to: it came verified
+  // from Discord or Google, or its owner used the confirmation link.
+  bool email_confirmed = 10;
+  // The address waiting for its confirmation link, empty when there is none.
+  // Until it is confirmed, mail still goes to email.
+  string pending_email = 11;
+  // Mail about the caller's own orders, registrations and what they run.
+  bool notify_activity = 12;
+  // Mail before a group buy closes.
+  bool notify_deadline = 13;
+  // False while the site sends no mail at all.
+  bool mail_enabled = 14;
 }
+
+// The two kinds of notification a person switches.
+enum NotificationClass {
+  NOTIFICATION_CLASS_UNSPECIFIED = 0;
+  NOTIFICATION_CLASS_ACTIVITY = 1;
+  NOTIFICATION_CLASS_DEADLINE = 2;
+}
+
+message RequestEmailConfirmationRequest {
+  // The address to confirm. Empty sends the letter again to the pending
+  // address, or else to the current unconfirmed one.
+  string email = 1;
+}
+
+message RequestEmailConfirmationResponse {
+  Me me = 1;
+}
+
+message ConfirmEmailRequest {
+  // The token of the link in the confirmation letter.
+  string token = 1;
+}
+
+message ConfirmEmailResponse {
+  Me me = 1;
+}
+
+message UpdateNotificationSettingsRequest {
+  bool notify_activity = 1;
+  bool notify_deadline = 2;
+}
+
+message UpdateNotificationSettingsResponse {
+  Me me = 1;
+}
+
+message TurnOffNotificationsRequest {
+  // The token of the unsubscribe link at the foot of a letter.
+  string token = 1;
+  NotificationClass notification_class = 2;
+}
+
+message TurnOffNotificationsResponse {}
 
 message GetMeRequest {}
 

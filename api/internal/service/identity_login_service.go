@@ -75,6 +75,11 @@ func (s *IdentityLoginService) createUser(ctx context.Context, provider user.Pro
 		Role:        user.RoleUser,
 		CreatedAt:   now,
 	}
+	// Discord and Google hand over an address only when they verified it;
+	// LINE says nothing about it, so the person has to confirm it (NT-02).
+	if p.Email != "" && (provider == user.ProviderDiscord || provider == user.ProviderGoogle) {
+		u.EmailConfirmedAt = &now
+	}
 	if len(p.AvatarURL) <= maxAvatarURLLength {
 		u.AvatarURL = p.AvatarURL
 	}

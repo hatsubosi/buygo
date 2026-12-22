@@ -1,0 +1,35 @@
+<ui-page>
+  <div class="page">
+    <ui-page-header backLabel="首頁" backLink="/" heading="確認信箱" />
+    <ui-sheet padded>
+      <div class="stack">
+        @if (done()) {
+          <p class="lead" role="status">信箱已確認，之後的通知寄到這裡。</p>
+        } @else if (dead()) {
+          <p class="error" role="alert">{{ deadText }}</p>
+        } @else {
+          <p class="lead">按下按鈕後，通知信會寄到收到這封確認信的信箱。</p>
+          <div class="actions">
+            <button
+              uiButton="primary"
+              size="page"
+              type="button"
+              [submitting]="sending()"
+              (click)="confirm()"
+            >
+              確認信箱
+            </button>
+          </div>
+          @if (error(); as text) {
+            <p class="error" role="alert">{{ text }}</p>
+          }
+        }
+        @if (done() || dead()) {
+          <div class="actions">
+            <a uiButton="secondary" size="page" routerLink="/me">到個人頁</a>
+          </div>
+        }
+      </div>
+    </ui-sheet>
+  </div>
+</ui-page>

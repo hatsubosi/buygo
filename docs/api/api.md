@@ -296,6 +296,8 @@
     - [AddFavoriteVipResponse](#buygo-v1-AddFavoriteVipResponse)
     - [AdminUser](#buygo-v1-AdminUser)
     - [Announcement](#buygo-v1-Announcement)
+    - [ConfirmEmailRequest](#buygo-v1-ConfirmEmailRequest)
+    - [ConfirmEmailResponse](#buygo-v1-ConfirmEmailResponse)
     - [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest)
     - [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse)
     - [CreateAnnouncementRequest](#buygo-v1-CreateAnnouncementRequest)
@@ -332,23 +334,30 @@
     - [RemoveFavoriteManagerResponse](#buygo-v1-RemoveFavoriteManagerResponse)
     - [RemoveFavoriteVipRequest](#buygo-v1-RemoveFavoriteVipRequest)
     - [RemoveFavoriteVipResponse](#buygo-v1-RemoveFavoriteVipResponse)
+    - [RequestEmailConfirmationRequest](#buygo-v1-RequestEmailConfirmationRequest)
+    - [RequestEmailConfirmationResponse](#buygo-v1-RequestEmailConfirmationResponse)
     - [RevokeAccessTokenRequest](#buygo-v1-RevokeAccessTokenRequest)
     - [RevokeAccessTokenResponse](#buygo-v1-RevokeAccessTokenResponse)
     - [SetUserSuspendedRequest](#buygo-v1-SetUserSuspendedRequest)
     - [SetUserSuspendedResponse](#buygo-v1-SetUserSuspendedResponse)
     - [Todo](#buygo-v1-Todo)
+    - [TurnOffNotificationsRequest](#buygo-v1-TurnOffNotificationsRequest)
+    - [TurnOffNotificationsResponse](#buygo-v1-TurnOffNotificationsResponse)
     - [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest)
     - [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse)
     - [UpdateAnnouncementRequest](#buygo-v1-UpdateAnnouncementRequest)
     - [UpdateAnnouncementResponse](#buygo-v1-UpdateAnnouncementResponse)
     - [UpdateMeRequest](#buygo-v1-UpdateMeRequest)
     - [UpdateMeResponse](#buygo-v1-UpdateMeResponse)
+    - [UpdateNotificationSettingsRequest](#buygo-v1-UpdateNotificationSettingsRequest)
+    - [UpdateNotificationSettingsResponse](#buygo-v1-UpdateNotificationSettingsResponse)
     - [UpdateUserRoleRequest](#buygo-v1-UpdateUserRoleRequest)
     - [UpdateUserRoleResponse](#buygo-v1-UpdateUserRoleResponse)
   
     - [DeletionBlockerKind](#buygo-v1-DeletionBlockerKind)
     - [LoginProvider](#buygo-v1-LoginProvider)
     - [ManagerInviteKind](#buygo-v1-ManagerInviteKind)
+    - [NotificationClass](#buygo-v1-NotificationClass)
     - [TodoKind](#buygo-v1-TodoKind)
     - [UserRole](#buygo-v1-UserRole)
   
@@ -5076,6 +5085,36 @@ A user as seen by a sysadmin.
 
 
 
+<a name="buygo-v1-ConfirmEmailRequest"></a>
+
+### ConfirmEmailRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| token | [string](#string) |  | The token of the link in the confirmation letter. |
+
+
+
+
+
+
+<a name="buygo-v1-ConfirmEmailResponse"></a>
+
+### ConfirmEmailResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| me | [Me](#buygo-v1-Me) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-CreateAccessTokenRequest"></a>
 
 ### CreateAccessTokenRequest
@@ -5556,6 +5595,11 @@ The caller&#39;s own account.
 | manages_anything | [bool](#bool) |  | True for organizers, sysadmins, and anyone who is creator or manager of at least one group buy or event. The client shows the management entry only when this is true. |
 | default_contact | [Contact](#buygo-v1-Contact) |  | Default contact prefilled on new orders and registrations. May be unset. |
 | created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| email_confirmed | [bool](#bool) |  | Whether email is one the site may send notifications to: it came verified from Discord or Google, or its owner used the confirmation link. |
+| pending_email | [string](#string) |  | The address waiting for its confirmation link, empty when there is none. Until it is confirmed, mail still goes to email. |
+| notify_activity | [bool](#bool) |  | Mail about the caller&#39;s own orders, registrations and what they run. |
+| notify_deadline | [bool](#bool) |  | Mail before a group buy closes. |
+| mail_enabled | [bool](#bool) |  | False while the site sends no mail at all. |
 
 
 
@@ -5606,6 +5650,36 @@ The caller&#39;s own account.
 
 ### RemoveFavoriteVipResponse
 
+
+
+
+
+
+
+<a name="buygo-v1-RequestEmailConfirmationRequest"></a>
+
+### RequestEmailConfirmationRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| email | [string](#string) |  | The address to confirm. Empty sends the letter again to the pending address, or else to the current unconfirmed one. |
+
+
+
+
+
+
+<a name="buygo-v1-RequestEmailConfirmationResponse"></a>
+
+### RequestEmailConfirmationResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| me | [Me](#buygo-v1-Me) |  |  |
 
 
 
@@ -5681,6 +5755,32 @@ The caller&#39;s own account.
 | event_id | [string](#string) |  |  |
 | title | [string](#string) |  |  |
 | amount | [int64](#int64) |  | Set for TODO_KIND_PAY_DIFFERENCE: what is still to pay and report, PaymentSummary.difference - pending_amount. |
+
+
+
+
+
+
+<a name="buygo-v1-TurnOffNotificationsRequest"></a>
+
+### TurnOffNotificationsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| token | [string](#string) |  | The token of the unsubscribe link at the foot of a letter. |
+| notification_class | [NotificationClass](#buygo-v1-NotificationClass) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-TurnOffNotificationsResponse"></a>
+
+### TurnOffNotificationsResponse
+
 
 
 
@@ -5783,6 +5883,37 @@ The caller&#39;s own account.
 
 
 
+<a name="buygo-v1-UpdateNotificationSettingsRequest"></a>
+
+### UpdateNotificationSettingsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| notify_activity | [bool](#bool) |  |  |
+| notify_deadline | [bool](#bool) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateNotificationSettingsResponse"></a>
+
+### UpdateNotificationSettingsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| me | [Me](#buygo-v1-Me) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateUserRoleRequest"></a>
 
 ### UpdateUserRoleRequest
@@ -5861,6 +5992,19 @@ What an invite link is for.
 
 
 
+<a name="buygo-v1-NotificationClass"></a>
+
+### NotificationClass
+The two kinds of notification a person switches.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| NOTIFICATION_CLASS_UNSPECIFIED | 0 |  |
+| NOTIFICATION_CLASS_ACTIVITY | 1 |  |
+| NOTIFICATION_CLASS_DEADLINE | 2 |  |
+
+
+
 <a name="buygo-v1-TodoKind"></a>
 
 ### TodoKind
@@ -5903,7 +6047,11 @@ announcements and system administration of users.
 | ----------- | ------------ | ------------- | ------------|
 | GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the caller&#39;s profile, or an empty response for a guest. Access: Public |
 | UpdateMe | [UpdateMeRequest](#buygo-v1-UpdateMeRequest) | [UpdateMeResponse](#buygo-v1-UpdateMeResponse) | UpdateMe changes the caller&#39;s display name and default contact. Access: Authenticated |
-| GetMyDeletionBlockers | [GetMyDeletionBlockersRequest](#buygo-v1-GetMyDeletionBlockersRequest) | [GetMyDeletionBlockersResponse](#buygo-v1-GetMyDeletionBlockersResponse) | GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves. Empty means DeleteMe would go through. Access: Authenticated |
+| RequestEmailConfirmation | [RequestEmailConfirmationRequest](#buygo-v1-RequestEmailConfirmationRequest) | [RequestEmailConfirmationResponse](#buygo-v1-RequestEmailConfirmationResponse) | GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves. Empty means DeleteMe would go through. Sends a confirmation letter to an address, which becomes the caller&#39;s once the link in it is used. Refused through an access token. Access: Authenticated |
+| ConfirmEmail | [ConfirmEmailRequest](#buygo-v1-ConfirmEmailRequest) | [ConfirmEmailResponse](#buygo-v1-ConfirmEmailResponse) | Uses the link of a confirmation letter. Only the signed-in person who asked for it; refused through an access token. Access: Authenticated |
+| UpdateNotificationSettings | [UpdateNotificationSettingsRequest](#buygo-v1-UpdateNotificationSettingsRequest) | [UpdateNotificationSettingsResponse](#buygo-v1-UpdateNotificationSettingsResponse) | Access: Authenticated |
+| TurnOffNotifications | [TurnOffNotificationsRequest](#buygo-v1-TurnOffNotificationsRequest) | [TurnOffNotificationsResponse](#buygo-v1-TurnOffNotificationsResponse) | Switches one kind of notification off from the link in a letter, without signing in. Access: Public |
+| GetMyDeletionBlockers | [GetMyDeletionBlockersRequest](#buygo-v1-GetMyDeletionBlockersRequest) | [GetMyDeletionBlockersResponse](#buygo-v1-GetMyDeletionBlockersResponse) | Access: Authenticated |
 | DeleteMe | [DeleteMeRequest](#buygo-v1-DeleteMeRequest) | [DeleteMeResponse](#buygo-v1-DeleteMeResponse) | DeleteMe deletes the caller for good, without a grace period. Their personal data, login methods, sessions and access tokens are removed; their orders, registrations, group buys and events stay, under a user without a name. FailedPrecondition with reason DELETION_BLOCKED while GetMyDeletionBlockers lists anything. Not callable with an access token. Access: Authenticated |
 | UnlinkIdentity | [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest) | [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse) | UnlinkIdentity removes one login method. The last one cannot be removed. Not callable with an access token. Access: Authenticated |
 | CreateAccessToken | [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest) | [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse) | CreateAccessToken creates a token for AI agents. The plaintext is returned only here. Not callable with an access token. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |

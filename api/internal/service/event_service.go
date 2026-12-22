@@ -28,6 +28,7 @@ type EventService struct {
 	images image.Store // nil: uploads disabled
 	// The zone a new event gets when none is given (EV-06).
 	defaultZone string
+	mailOn      bool // whether writes record mail notifications
 }
 
 // EventOption configures an EventService.
@@ -42,6 +43,11 @@ func WithEventImageStore(store image.Store) EventOption {
 // (EV-06, BUYGO_DEFAULT_TIME_ZONE). Without it, Asia/Taipei.
 func WithDefaultTimeZone(name string) EventOption {
 	return func(s *EventService) { s.defaultZone = name }
+}
+
+// WithEventMail records mail notifications with the event's writes (A-20).
+func WithEventMail() EventOption {
+	return func(s *EventService) { s.mailOn = true }
 }
 
 // NewEventService creates an EventService; now is the clock.

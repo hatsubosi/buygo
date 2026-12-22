@@ -1,0 +1,170 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
+)
+
+// paymentNotices is what a manager's confirmation or rejection records for
+// the person who reported the payment (NT-04): nothing for a payment a
+// manager recorded for them, or on a walk-in registration, which has no user.
+func paymentNotices(kind notify.Kind, ownerID, contextID string, rec *payment.Record, now time.Time) []notify.Pending {
+	if ownerID == "" || rec.RecordedBy != ownerID {
+		return nil
+	}
+	return []notify.Pending{{
+		Kind: kind, UserID: ownerID, ContextID: contextID, SubjectID: rec.ID,
+		CreatedAt: now, NotBefore: now.Add(notify.Delay),
+	}}
+}
+
+// AddressService is a person's own address and notification switches
+// (NT-02, NT-10 to NT-12).
+type AddressService struct {
+	repo   notify.AddressRepository
+	now    func() time.Time
+	mailOn bool
+}
+
+// NewAddressService creates an AddressService; mailOn is whether the site
+// sends mail at all.
+func NewAddressService(repo notify.AddressRepository, now func() time.Time, mailOn bool) *AddressService {
+	return &AddressService{repo: repo, now: now, mailOn: mailOn}
+}
+
+// Addresses is what the profile page shows besides the account itself.
+type Addresses struct {
+	// Pending is the address waiting for its link, "" for none.
+	Pending     string
+	MailEnabled bool
+}
+
+// Of returns the caller's pending address and whether the site sends mail.
+func (s *AddressService) Of(ctx context.Context, userID string) (Addresses, error) {
+	out := Addresses{MailEnabled: s.mailOn}
+	change, err := s.repo.PendingChange(ctx, userID, s.now())
+	if err != nil || change == nil {
+		return out, err
+	}
+	out.Pending = change.Email
+	return out, nil
+}
+
+// signedInPerson refuses access tokens: a leaked one must not move where the
+// mail goes (TK-05).
+func signedInPerson(ctx context.Context) (string, error) {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return "", ErrUnauthorized
+	}
+	if id.ViaToken {
+		return "", ErrPermissionDenied
+	}
+	return id.UserID, nil
+}
+
+// RequestConfirmation sends a confirmation letter to address, which becomes
+// the caller's address once the link in it is used. "" means the one already
+// waiting, or else the current unconfirmed one.
+func (s *AddressService) RequestConfirmation(ctx context.Context, address string) error {
+	userID, err := signedInPerson(ctx)
+	if err != nil {
+		return err
+	}
+	if !s.mailOn {
+		return precondition("這個網站沒有開啟寄信")
+	}
+	address = strings.TrimSpace(address)
+	if address != "" {
+		if err := notify.CheckAddress(address); err != nil {
+			return err
+		}
+	}
+	now := s.now()
+	return s.repo.RequestChange(ctx, userID, func(cur notify.AddressState, sentTo func(string, time.Time) (int, error)) (*notify.EmailChange, []notify.Pending, error) {
+		to := address
+		if to == "" {
+			switch {
+			case cur.Change != nil && cur.Change.ExpiresAt.After(now):
+				to = cur.Change.Email
+			case cur.Email != "" && !cur.Confirmed:
+				to = cur.Email
+			default:
+				return nil, nil, invalid("請輸入信箱")
+			}
+			if err := notify.CheckAddress(to); err != nil {
+				return nil, nil, err
+			}
+		}
+		if cur.Confirmed && to == cur.Email {
+			return nil, nil, invalid("這個信箱已經確認過了")
+		}
+		if cur.Change != nil && now.Sub(cur.Change.CreatedAt) < notify.RequestInterval {
+			return nil, nil, tooOften("剛寄過確認信，請 2 分鐘後再試")
+		}
+		n, err := sentTo(to, now.Add(-notify.MaxPerAddressWindow))
+		if err != nil {
+			return nil, nil, err
+		}
+		if n >= notify.MaxPerAddress {
+			return nil, nil, tooOften("這個信箱今天已經寄過太多次確認信，請明天再試")
+		}
+		next := &notify.EmailChange{UserID: userID, Email: to, CreatedAt: now, ExpiresAt: now.Add(notify.ChangeTTL)}
+		// The same address keeps its link, so the letter already sent still
+		// works; another address gets a new one, so an old link confirms
+		// nothing.
+		if cur.Change != nil && cur.Change.Email == to && cur.Change.ExpiresAt.After(now) {
+			next.Token = cur.Change.Token
+		} else if next.Token, _, err = auth.NewSecret(); err != nil {
+			return nil, nil, err
+		}
+		return next, []notify.Pending{{
+			Kind: notify.KindConfirmEmail, UserID: userID, ContextID: userID, SubjectID: userID,
+			CreatedAt: now, NotBefore: now,
+		}}, nil
+	})
+}
+
+// Confirm uses the link of a confirmation letter. It works for the signed-in
+// owner of the request only.
+func (s *AddressService) Confirm(ctx context.Context, token string) error {
+	userID, err := signedInPerson(ctx)
+	if err != nil {
+		return err
+	}
+	if token == "" {
+		return ErrNotFound
+	}
+	return s.repo.Confirm(ctx, userID, token, s.now())
+}
+
+// SetSwitches writes the caller's two notification switches.
+func (s *AddressService) SetSwitches(ctx context.Context, activity, deadline bool) error {
+	id, ok := auth.FromContext(ctx)
+	if !ok {
+		return ErrUnauthorized
+	}
+	return s.repo.SetSwitches(ctx, id.UserID, activity, deadline)
+}
+
+// TurnOff switches a class off for the holder of an unsubscribe token; it
+// needs no login.
+func (s *AddressService) TurnOff(ctx context.Context, token string, class notify.Class) error {
+	if class != notify.ClassActivity && class != notify.ClassDeadline {
+		return invalid("unknown notification class")
+	}
+	if token == "" {
+		return ErrNotFound
+	}
+	return s.repo.TurnOff(ctx, token, class)
+}
+
+func precondition(msg string) error { return fmt.Errorf("%w: %s", ErrFailedPrecondition, msg) }
+
+func tooOften(msg string) error { return fmt.Errorf("%w: %s", ErrResourceExhausted, msg) }

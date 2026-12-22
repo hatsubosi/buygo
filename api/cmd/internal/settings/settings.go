@@ -17,6 +17,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
+	"github.com/hatsubosi/buygo/api/internal/adapter/smtpmail"
 	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
@@ -47,6 +48,10 @@ type Settings struct {
 	RateRPS            float64
 	RateBurst          int
 	TrustedProxy       bool
+	// Mail is the server letters are handed to; nil while the site sends no
+	// mail. MailDailyLimit is the most letters in 24 hours, 0 for no limit.
+	Mail           *smtpmail.Config
+	MailDailyLimit int
 }
 
 // Load reads and checks every setting. It reports every fault it finds, one
@@ -113,6 +118,9 @@ func Load(getenv func(string) string) (*Settings, []error) {
 		fail(err)
 	}
 	s.TrustedProxy = getenv("BUYGO_TRUSTED_PROXY") == "true"
+	if s.Mail, s.MailDailyLimit, err = mailFromEnv(s.AppEnv, getenv); err != nil {
+		fail(err)
+	}
 	return s, errs
 }
 
@@ -142,6 +150,13 @@ func (s *Settings) Summary() []string {
 	if s.TrustedProxy {
 		proxy = "on"
 	}
+	letters := "off"
+	switch {
+	case s.Mail != nil && s.MailDailyLimit > 0:
+		letters = fmt.Sprintf("on, at most %d letters in 24 hours", s.MailDailyLimit)
+	case s.Mail != nil:
+		letters = "on, no daily limit"
+	}
 	return []string{
 		"environment: " + env,
 		"site origin: " + s.SiteOrigin,
@@ -149,6 +164,7 @@ func (s *Settings) Summary() []string {
 		"image storage: " + storage,
 		fmt.Sprintf("database pool: %d connections", s.DB.MaxOpenConns),
 		"trusted proxy: " + proxy,
+		"mail: " + letters,
 	}
 }
 
@@ -408,4 +424,56 @@ func imageStorageFromEnv(appEnv string, getenv func(string) string) (cfg s3store
 		SecretAccessKey: getenv("BUYGO_S3_SECRET_ACCESS_KEY"),
 	}
 	return cfg, image.PublicBase(strings.TrimRight(getenv("BUYGO_IMAGE_PUBLIC_BASE_URL"), "/")), true, nil
+}
+
+// mailSettings are the mail settings of A-13; every one is needed to send
+// mail. BUYGO_MAIL_DAILY_LIMIT is optional.
+var mailSettings = []string{
+	"BUYGO_SMTP_HOST", "BUYGO_SMTP_PORT", "BUYGO_SMTP_USERNAME", "BUYGO_SMTP_PASSWORD", "BUYGO_MAIL_FROM",
+}
+
+// mailFromEnv returns the mail server, nil when none of its settings is set,
+// and the daily limit (0: none). Some but not all set, or a value that cannot
+// work, fails; no value is printed but the names (A-13).
+func mailFromEnv(appEnv string, getenv func(string) string) (*smtpmail.Config, int, error) {
+	var errs []error
+	limit := 0
+	if v := getenv("BUYGO_MAIL_DAILY_LIMIT"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			errs = append(errs, fmt.Errorf("BUYGO_MAIL_DAILY_LIMIT %q is not a whole number of 0 or more", v))
+		}
+		limit = n
+	}
+	var missing []string
+	for _, name := range mailSettings {
+		if getenv(name) == "" {
+			missing = append(missing, name)
+		}
+	}
+	switch {
+	case len(missing) == len(mailSettings):
+		return nil, limit, errors.Join(errs...)
+	case len(missing) > 0:
+		errs = append(errs, fmt.Errorf("mail settings are half filled; missing: %s (set all or none)", strings.Join(missing, ", ")))
+		return nil, limit, errors.Join(errs...)
+	}
+	cfg := &smtpmail.Config{
+		Host: getenv("BUYGO_SMTP_HOST"), Port: getenv("BUYGO_SMTP_PORT"),
+		Username: getenv("BUYGO_SMTP_USERNAME"), Password: getenv("BUYGO_SMTP_PASSWORD"),
+		From: getenv("BUYGO_MAIL_FROM"), Development: IsDevelopment(appEnv),
+	}
+	if n, err := strconv.Atoi(cfg.Port); err != nil || n < 1 || n > 65535 {
+		errs = append(errs, fmt.Errorf("BUYGO_SMTP_PORT %q is not a whole number from 1 to 65535", cfg.Port))
+	}
+	if strings.ContainsAny(cfg.Host, " /:@") {
+		errs = append(errs, errors.New("BUYGO_SMTP_HOST must be a host name, without scheme or port"))
+	}
+	if _, err := smtpmail.New(*cfg); err != nil {
+		errs = append(errs, errors.New("BUYGO_MAIL_FROM is not a mail address such as BuyGo <no-reply@example.com>"))
+	}
+	if len(errs) > 0 {
+		return nil, limit, errors.Join(errs...)
+	}
+	return cfg, limit, nil
 }

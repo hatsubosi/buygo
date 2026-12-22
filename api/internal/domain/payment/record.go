@@ -9,6 +9,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/money"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // The payment records of an order or a registration (A-6b): what members
@@ -141,6 +142,9 @@ type Write struct {
 	Update   *Record
 	DeleteID string
 	Review   *Review
+	// Notify is recorded in the outbox after the payment, in the same
+	// transaction; the service decides it (NT-04).
+	Notify []notify.Pending
 }
 
 // Review is a status change of one record by a manager (A-6b).

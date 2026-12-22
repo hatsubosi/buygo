@@ -21,6 +21,12 @@ type GroupBuyService struct {
 	repo   groupbuy.Repository
 	now    func() time.Time
 	images image.Store // nil: uploads disabled
+	mailOn bool        // whether writes record mail notifications
+}
+
+// WithMail records mail notifications with the group buy's writes (A-20).
+func WithMail() GroupBuyOption {
+	return func(s *GroupBuyService) { s.mailOn = true }
 }
 
 // NewGroupBuyService creates a GroupBuyService backed by the repository;

@@ -33,7 +33,13 @@ type User struct {
 	DisplayName string
 	AvatarURL   string
 	Email       string
-	Role        Role
+	// EmailConfirmedAt is when the address became one the site may mail; nil
+	// while it is not (NT-02).
+	EmailConfirmedAt *time.Time
+	// NotifyActivity and NotifyDeadline are the two notification switches.
+	NotifyActivity bool
+	NotifyDeadline bool
+	Role           Role
 	// SuspendedAt is set while the user is suspended; nil otherwise.
 	SuspendedAt *time.Time
 	// DefaultContactPlatform and DefaultContactHandle prefill the contact

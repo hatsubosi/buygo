@@ -177,7 +177,7 @@ func TestCreateGroupBuyLocksPeopleInIDOrder(t *testing.T) {
 // deletedUserSQL is the end of AU-15's deletion: the row is kept, marked and
 // cleared as users_deleted_check demands.
 const deletedUserSQL = `UPDATE users SET deleted_at = ?, email = NULL, avatar_url = NULL, suspended_at = NULL, role = 'user',
-	default_contact_platform = NULL, default_contact_handle = NULL WHERE id = ?`
+	default_contact_platform = NULL, default_contact_handle = NULL, notify_activity = false, notify_deadline = false WHERE id = ?`
 
 // lockWaits waits until n sessions of the test database wait on a lock.
 func lockWaits(t *testing.T, db *gorm.DB, n int) {

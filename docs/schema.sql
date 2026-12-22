@@ -24,11 +24,17 @@ CREATE TABLE users (
     default_contact_handle    text CHECK (default_contact_handle IS NULL OR length(default_contact_handle) <= 100),
     created_at    timestamptz NOT NULL DEFAULT now(),
     deleted_at    timestamptz,                -- 使用者刪除自己的時間（AU-15）；這一列只留給訂單、報名、團購與活動指著
+    email_confirmed_at  timestamptz,          -- 這個信箱可以寄通知的時間；NULL 是還沒確認（NT-02）
+    notify_activity     boolean NOT NULL DEFAULT true,   -- 和自己的訂單、報名、經營有關的通知
+    notify_deadline     boolean NOT NULL DEFAULT false,  -- 團購快截止
+    unsubscribe_token   text,                 -- 信末關閉連結用；第一次寄信時產生
     CONSTRAINT users_deleted_check CHECK (deleted_at IS NULL OR
         (role = 'user' AND email IS NULL AND avatar_url IS NULL AND suspended_at IS NULL
-         AND default_contact_platform IS NULL AND default_contact_handle IS NULL))
+         AND default_contact_platform IS NULL AND default_contact_handle IS NULL
+         AND email_confirmed_at IS NULL AND unsubscribe_token IS NULL AND NOT notify_activity AND NOT notify_deadline))
 );
 CREATE INDEX users_display_name_idx ON users (lower(display_name));
+CREATE UNIQUE INDEX users_unsubscribe_token_idx ON users (unsubscribe_token) WHERE unsubscribe_token IS NOT NULL;
 
 CREATE TABLE user_identities (
     id          uuid PRIMARY KEY,
@@ -451,6 +457,52 @@ CREATE TABLE manager_invites (
     CHECK ((group_buy_id IS NULL) <> (event_id IS NULL)),
     CHECK ((used_at IS NULL) = (used_by IS NULL))
 );
+
+-- ───────────── 通知（A-20） ─────────────
+
+-- 等本人點確認連結的信箱，一人一列；只在握著那個人的 users 列時寫入。
+CREATE TABLE email_changes (
+    user_id    uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    email      text NOT NULL CHECK (length(email) BETWEEN 3 AND 254),
+    token      text NOT NULL UNIQUE,
+    created_at timestamptz NOT NULL,            -- 最後一次要確認信的時間
+    expires_at timestamptz NOT NULL
+);
+
+-- 每寄一封記一列（連線之前寫），給每日額度與同一地址的上限用；不指向任何人，48 小時後清掉。
+CREATE TABLE mail_sends (
+    id           uuid PRIMARY KEY,
+    sent_at      timestamptz NOT NULL,
+    class        text NOT NULL CHECK (class IN ('confirm', 'activity', 'deadline')),
+    address_hash bytea NOT NULL                 -- 小寫地址的 SHA-256
+);
+CREATE INDEX mail_sends_sent_at_idx ON mail_sends (sent_at);
+CREATE INDEX mail_sends_address_idx ON mail_sends (address_hash, sent_at);
+
+-- 寄件匣。沒有任何外鍵：外鍵就是一把鎖，而寫這裡的交易可能只握著訂單的鎖。
+CREATE TABLE notifications (
+    id         uuid PRIMARY KEY,
+    kind       text NOT NULL CHECK (kind IN ('confirm_email', 'amount_due', 'amount_due_reminder', 'arrived',
+                   'store_link', 'payment_confirmed', 'payment_rejected', 'payment_reported', 'manager_added',
+                   'made_creator', 'deadline_soon', 'discord_opened', 'discord_deadline_soon', 'discord_closed',
+                   'discord_arrived')),
+    user_id    uuid,                            -- Discord 頻道訊息沒有收件人
+    context_id uuid NOT NULL,                   -- 一封信講的那件事
+    subject_id uuid NOT NULL,
+    created_at timestamptz NOT NULL,
+    not_before timestamptz NOT NULL,
+    claimed_at timestamptz,                     -- 有值之後不清回 NULL
+    done_at    timestamptz,
+    outcome    text CHECK (outcome IN ('sent', 'skipped', 'gave_up')),
+    attempts   integer NOT NULL DEFAULT 0,
+    deferrals  integer NOT NULL DEFAULT 0,      -- 4xx 被要求稍後再試的次數
+    CHECK ((done_at IS NULL) = (outcome IS NULL))
+);
+CREATE UNIQUE INDEX notifications_pending_idx ON notifications (kind, subject_id, user_id) NULLS NOT DISTINCT
+    WHERE claimed_at IS NULL AND done_at IS NULL;
+CREATE INDEX notifications_due_idx ON notifications (not_before) WHERE done_at IS NULL;
+CREATE INDEX notifications_user_idx ON notifications (user_id);
+CREATE INDEX notifications_subject_idx ON notifications (kind, subject_id, created_at);
 
 -- 實作上需要、另外加的欄位（決定記在 decisions.md）：
 --   users 的 default_contact_platform / default_contact_handle（預設的聯絡方式）

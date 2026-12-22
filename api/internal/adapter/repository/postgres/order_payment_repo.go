@@ -59,6 +59,11 @@ func (r *GroupBuyRepository) WriteOrderPayment(ctx context.Context, orderID, pay
 		if err := writePayment(tx, w, "order_id", orderID); err != nil {
 			return err
 		}
+		if w != nil {
+			if err := writeNotifications(tx, w.Notify); err != nil { // the last write: the outbox is the last layer
+				return err
+			}
+		}
 		stored, err = getOrder(tx, orderID)
 		return err
 	})

@@ -33,6 +33,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	user := &model.User{
 		ID: testid.ID("u-1"), DisplayName: "Alice", Email: ptr("alice@example.com"), AvatarURL: ptr("https://example.com/a.png"),
 		Role: "sysadmin", SuspendedAt: &now, DefaultContactPlatform: ptr("line"), DefaultContactHandle: ptr("@alice"), CreatedAt: at,
+		EmailConfirmedAt: &later, NotifyActivity: true, // the database default; the model only reads it
 	}
 	manager := &model.User{ID: testid.ID("u-2"), DisplayName: "Bob", Email: ptr("bob@example.com"), Role: "organizer", CreatedAt: at}
 	groupBuy := &model.GroupBuy{

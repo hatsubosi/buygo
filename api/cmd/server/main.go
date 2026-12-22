@@ -24,6 +24,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
 	"github.com/hatsubosi/buygo/api/internal/adapter/oauth"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/adapter/smtpmail"
 	"github.com/hatsubosi/buygo/api/internal/adapter/storage/s3store"
 	"github.com/hatsubosi/buygo/api/internal/adapter/webpconv"
 	"github.com/hatsubosi/buygo/api/internal/domain/image"
@@ -71,12 +72,29 @@ func main() {
 	groupBuyRepo := postgres.NewGroupBuyRepository(database)
 	eventRepo := postgres.NewEventRepository(database)
 
-	// 5. Services
+	// 5. Services. With mail off, no write records a mail notification.
+	notifications := postgres.NewNotificationRepository(database)
+	addressSvc := service.NewAddressService(notifications, time.Now, cfg.Mail != nil)
+	gbOptions := []service.GroupBuyOption{service.WithImageStore(imageStore)}
+	eventOptions := []service.EventOption{service.WithEventImageStore(imageStore), service.WithDefaultTimeZone(defaultTimeZone)}
+	var mailSvc *service.MailService
+	if cfg.Mail != nil {
+		sender, err := smtpmail.New(*cfg.Mail)
+		if err == nil {
+			mailSvc, err = service.NewMailService(notifications, sender, time.Now, siteOrigin, cfg.MailDailyLimit)
+		}
+		if err != nil {
+			slog.Error("Failed to set up mail", "error", err)
+			os.Exit(1)
+		}
+		gbOptions = append(gbOptions, service.WithMail())
+		eventOptions = append(eventOptions, service.WithEventMail())
+	}
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
-	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, service.WithImageStore(imageStore))
-	eventSvc := service.NewEventService(eventRepo, time.Now, service.WithEventImageStore(imageStore), service.WithDefaultTimeZone(defaultTimeZone))
+	groupBuySvc := service.NewGroupBuyService(groupBuyRepo, time.Now, gbOptions...)
+	eventSvc := service.NewEventService(eventRepo, time.Now, eventOptions...)
 	uploadSvc := service.NewUploadService(imageStore, imageBase, webpconv.New(), groupBuyRepo,
 		memory.NewWindowCounter(service.MaxUploadsPerDay, service.UploadWindow), time.Now)
 
@@ -84,6 +102,7 @@ func main() {
 	userHandler := handler.NewUserHandler(userSvc,
 		handler.WithDefaultTimeZone(defaultTimeZone),
 		handler.WithContactURL(contactURL),
+		handler.WithAddresses(addressSvc),
 		handler.WithHome(service.NewHomeService(groupBuySvc, eventSvc), imageBase),
 		handler.WithAccounts(service.NewAccountService(postgres.NewAccountRepository(database), time.Now)),
 		handler.WithAnnouncements(service.NewAnnouncementService(postgres.NewAnnouncementRepository(database), time.Now)))
@@ -174,6 +193,32 @@ func main() {
 				slog.Error("Clearing archived personal data failed", "error", err)
 			}
 			slog.Info("Cleared archived personal data", "count", n)
+			if n, err := notifications.Purge(ctx, now); err != nil {
+				if ctx.Err() == nil {
+					slog.Error("Purging old notifications failed", "error", err)
+				}
+			} else {
+				slog.Info("Purged old notifications", "count", n)
+			}
+		})
+	}()
+
+	// The mail loop, every minute, on its own so that a slow mail server holds
+	// nothing else up (A-20). Several instances share the outbox safely.
+	mailDone := make(chan struct{})
+	go func() {
+		defer close(mailDone)
+		if mailSvc == nil {
+			return
+		}
+		runPeriodic(purgeCtx, time.Minute, func(ctx context.Context) {
+			n, err := mailSvc.SendDue(ctx)
+			if err != nil && ctx.Err() == nil {
+				slog.Error("Sending mail failed", "error", err)
+			}
+			if n > 0 {
+				slog.Info("Sent mail", "count", n)
+			}
 		})
 	}()
 
@@ -204,6 +249,7 @@ func main() {
 
 	stopPurge()
 	<-purgeDone
+	<-mailDone
 
 	sqlDB, _ := database.DB()
 	if sqlDB != nil {

@@ -69,6 +69,7 @@ case "\$*" in
     ;;
   *pg_restore*--list*) cat >/dev/null; echo "1; 1259 16385 TABLE DATA public users postgres" ;;
   *pg_restore*) cat >/dev/null; exit "\${FAKE_RESTORE:-0}" ;;
+  *psql*) cat >"$work/psql"; echo "psql after restore" >>"$work/calls" ;;
   *dropdb*) echo "hold at dropdb: \$(cat "$work/deploy/prune-hold" 2>/dev/null || echo none)" >>"$work/calls" ;;
   *pg_dump*) echo PGDMP ;;
   *" s3 ls "*)
@@ -396,6 +397,10 @@ check "a restore that was not confirmed: no hold" none "$(hold)"
 echo "applied 2020-01-01T00:00:00Z" >"$D/prune-hold"
 check "a restore: exit 0" 0 "$(restore RESTORE)"
 check "a restore: the hold is pending again" pending "$(hold | cut -d ' ' -f 1)"
+check "a restore: unsent notifications are marked skipped" yes \
+  "$(yesno grep -q "UPDATE notifications SET done_at = now(), outcome = 'skipped' WHERE done_at IS NULL" "$work/psql")"
+check "a restore: that happens after the import" yes \
+  "$(yesno test "$(grep -n 'psql after restore' "$work/calls" | tail -n 1 | cut -d : -f 1)" -gt "$(grep -n 'pg_restore -U' "$work/calls" | tail -n 1 | cut -d : -f 1)")"
 check "a restore: the hold is private" 1 "$(find "$D/prune-hold" -perm 600 | wc -l | tr -d ' ')"
 check "a restore: the hold was there before the database was dropped" "hold at dropdb: pending" \
   "$(grep '^hold at dropdb' "$work/calls" | cut -d ' ' -f 1-4)"

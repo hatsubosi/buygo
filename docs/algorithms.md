@@ -21,8 +21,9 @@
 4. `orders` 或 `registrations`
 5. `order_items`
 6. `payments`
-7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`）
+7. `users`（刪除自己時排在上面幾層之後，A-13c；其他交易寫入指著使用者的列時，外鍵本來就會在最後對它拿 `FOR KEY SHARE`），緊接著是同一個人的 `email_changes`（A-20）：`email_changes` 只在握著那個人的 `users` 列時鎖或寫
 8. `manager_invites`（A-1c：建立、接受、撤銷邀請，`RemoveManager`，降級的 `SetRole`，刪除自己；其中要碰 `users` 列的建立、接受、降級與刪除自己，都先拿 `users` 列才碰邀請列）
+9. `notifications`（A-20）：最後一層。寫了它之後，這筆交易不再拿任何鎖、也不再寫別的表（之後只能做不上鎖的 `SELECT`，例如組回傳值）
 
 不需要某一層就跳過，但不可以倒著拿。
 
@@ -133,7 +134,7 @@ GetGroupBuy / GetEvent(id)
   4. 其他                              → 照 GB-19 遮欄位後回傳
 ```
 第 3 步排在第 2 步後面，所以訪客對草稿與已封存的 `signed_in` 團購仍是 `NotFound`：這個新的答案不會透露草稿或已封存的存在。「登入」指 session 或存取權杖認得出一位沒停權的使用者（停權的人在更前面的攔截器就被拒絕）；登入的人（任何角色）在第 3 步都過。已經下單或報名的人讀得到的和以前一樣。
-`ListGroupBuys`、`ListEvents`、`GetHomeFeatured` 一律只含 `everyone`（A-15、HM-04），對任何呼叫者都一樣；`ListManager*`、`ListAll*`、`GetMyOrders`、`GetMyTodos`、邀請的預覽不看這個設定。公開的 RPC 只有 `GetGroupBuy`、`ListGroupBuys`、`GetEvent`、`ListEvents`、`GetHomeFeatured`、`GetMe`、`ListAnnouncements` 七個，後兩個不帶團購或活動的資料；其他 RPC 都要登入，所以訪客不會從別處看到 `signed_in` 的團購。
+`ListGroupBuys`、`ListEvents`、`GetHomeFeatured` 一律只含 `everyone`（A-15、HM-04），對任何呼叫者都一樣；`ListManager*`、`ListAll*`、`GetMyOrders`、`GetMyTodos`、邀請的預覽不看這個設定。公開的 RPC 只有 `GetGroupBuy`、`ListGroupBuys`、`GetEvent`、`ListEvents`、`GetHomeFeatured`、`GetMe`、`ListAnnouncements`、`TurnOffNotifications` 八個，後三個不帶團購或活動的資料；其他 RPC 都要登入，所以訪客不會從別處看到 `signed_in` 的團購。
 **不在這個設定範圍內：圖片的網址**（封面與商品圖，含一段隨機的 ID）沒登入也打得開；知道網址的人看得到圖，但團購本身（名稱、商品、價格）看不到。已知，接受。
 改設定：`CreateGroupBuy`、`UpdateGroupBuy`、`CreateEvent`、`UpdateEvent` 帶 `visibility`，沒給當 `everyone`，不認得的值 `InvalidArgument`；權限與 AZ-01 照舊。它跟其他設定在同一個 `UPDATE` 裡寫入，所以鎖不變：`UpdateGroupBuy` 與 `UpdateEvent` 一開始對團購（活動）列 `FOR UPDATE`（第 1 層），建立只是新增；沒有新增任何鎖。
 
@@ -652,6 +653,8 @@ profit        = revenue - cost
 | `BUYGO_S3_BUCKET` | 圖片的儲存桶名稱 |
 | `BUYGO_S3_ACCESS_KEY_ID`、`BUYGO_S3_SECRET_ACCESS_KEY` | 物件儲存的金鑰 |
 | `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片的公開網址前綴，例如 `https://img.example.com`；圖片網址 = 這個值 + `/` + 物件鍵 |
+| `BUYGO_SMTP_HOST`、`BUYGO_SMTP_PORT`、`BUYGO_SMTP_USERNAME`、`BUYGO_SMTP_PASSWORD`、`BUYGO_MAIL_FROM` | 寄通知信（A-20）：郵件伺服器的主機名稱、連接埠、帳號、密碼與寄件人（`BuyGo <no-reply@example.com>` 或只有地址）。五個都沒設就不寄信，也不記下任何通知信；只設一部分、或值不能用就拒絕啟動。連接埠 465 從頭用 TLS，其他連接埠一定要 STARTTLS；只有 `APP_ENV=development` 連 `localhost`／`127.0.0.1` 可以不加密 |
+| `BUYGO_MAIL_DAILY_LIMIT` | 選填：24 小時內最多寄幾封信，0 以上的整數；沒設或 0 是不限。值看不懂就拒絕啟動 |
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份用的私有儲存桶與它自己的金鑰；只有主機上的備份腳本讀，API 不讀 |
 | `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設時和圖片的相同；圖片存在自己的主機時端點必填，而且不能是這台主機。只有備份腳本讀 |
 | `BUYGO_IMAGE_REGISTRY` | 兩個映像從哪裡拉；沒設是 `ghcr.io/hatsubosi`。只有正式的部署腳本讀，演練時換成臨時的登錄 |
@@ -741,14 +744,15 @@ mode == login：
 - 登出（`POST /auth/logout`）：刪除 session、清 Cookie。停權：刪除那位使用者所有的 session。
 - 過期的 session（`expires_at <= now`）與過期超過 30 天的邀請（`expires_at <= now − 30 天`），由 API 啟動時與之後每 24 小時清一次。
   session 那一半是 `PurgeExpired`，邀請那一半在同一個排程裡；清除的函式吃 `now` 參數，測試用固定時鐘直接呼叫，不等排程。
-  封存滿 90 天的收件資料與帳號後五碼（A-13b）也在這個排程裡。
+  封存滿 90 天的收件資料與帳號後五碼（A-13b）也在這個排程裡，通知的每日清除（A-20）也是。
+  另外有一個每分鐘的排程寄通知信（A-20），和每日清除各自獨立，寄信沒開時不跑。
 
 **存取權杖**
 - 格式 `bgo_` 加 32 個隨機位元組的 base64url；資料庫存 `SHA-256`。
 - 請求帶了 `Authorization` 標頭就只走權杖驗證，不看 Cookie：不是 `Bearer bgo_…` 的格式、找不到、已撤銷、已過期 → `Unauthenticated`
   （不會退回去用 Cookie）。
 - 通過後讀使用者（角色、停權）。`last_used_at` 距今超過 1 分鐘才更新。
-- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`，以及所有「限系統管理員」的 RPC。
+- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`，以及所有「限系統管理員」的 RPC。
   做法：攔截器把「這次是用權杖」記在身分裡；前面那幾個 RPC 在 service 開頭檢查（團購與活動的在 `checkSession`，查任何資料之前就回 `PermissionDenied`），「限系統管理員」那一級在攔截器直接擋。
   轉移與從常用管理員加人都不需要對方同意，邀請連結誰都能接受，權杖外流不能因此把團購送給別人或加進管理員。`RemoveManager`、`RevokeManagerInvite` 與 `UpdateMe`、`RevokeAccessToken` 仍可用權杖呼叫。
 - 請求日誌不可以記 `Authorization` 與 `Cookie` 標頭。
@@ -1168,3 +1172,59 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 
 - 國內的號碼和付款、加減項一起在 `withPayments` 用一句 `order_id IN ?` 讀出來，所以每個回傳 `Order` 的 RPC 都帶著（OR-22）；列表讀取的查詢數不隨訂單數增加（OR-19）。
 - 海外的號碼在 `GetSpecSummary` 的快照裡、權限檢查之後讀，只放在這個回應的 `overseas_tracking_numbers`；團購本身的資料（`GetGroupBuy` 等所有人讀得到的回應）不帶。
+
+## A-20 通知：寄件匣、寄信排程與信箱確認（NT-01 到 NT-15）
+
+**寄件匣（`notifications`）**：要告訴某人一件事的寫入，在**同一筆交易**裡多寫一列；寄信是之後的事。列裡只有種類與 ID（沒有金額、個資、網址），寄的時候才讀現在的資料。
+
+- 要寫哪些列由 service 在改資料之前決定（付款寫入是 `payment.Write.Notify`），repository 一個函式寫入：先依 `(kind, subject_id, user_id)` 去重並排序，ID 在 Go 裡產生（UUIDv7），一句 `INSERT … SELECT … FROM unnest(…)`。
+- `ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL DO UPDATE SET not_before = notifications.not_before`。索引是 `NULLS NOT DISTINCT` 的部分唯一索引。
+  **不可以改成 `DO NOTHING`**：`DO UPDATE` 會鎖住那一列到寫入的交易提交，寄信排程就拿不走它；`DO NOTHING` 的話，排程可以在交易提交前拿走、讀到改之前的資料，這次的改動就沒有人通知。
+- `claimed_at` 一旦有值就永遠不清回 `NULL`（否則會撞上唯一索引）；放掉的認領靠時間過期。
+- `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。
+- 本階段寫入的只有 `payment_confirmed`、`payment_rejected`（團購與活動各兩個寫入：確認、退回），與確認信 `confirm_email`。只有成員自己回報的付款才寫（`recorded_by` 是訂單或報名的本人）；管理員代記的、現場報名的不寫；寄信沒開時不寫。
+  通知列 `not_before` = 現在 + 10 分鐘（確認信是立刻）。
+
+**寄信排程**（每分鐘一次，一輪最多 50 秒，拿一封寄一封）：
+
+1. 放棄：建立超過 3 天、沒寄完也沒人正在寄的列標成 `gave_up`，印一行帶封數的警告。
+2. 先看今天還有哪些種類的額度（見下），沒有額度的種類不認領。
+3. 認領一封，一句話、自己提交：
+   ```sql
+   WITH head AS MATERIALIZED (
+     SELECT id, user_id, context_id FROM notifications
+     WHERE done_at IS NULL AND (claimed_at IS NULL OR claimed_at < :now - 5m) AND not_before <= :now AND kind = ANY(:kinds)
+     ORDER BY <確認信先於訂單與管理，再先於快截止>, not_before, id LIMIT 1 FOR UPDATE SKIP LOCKED),
+   letter AS MATERIALIZED (
+     SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
+     WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < :now - 5m) FOR UPDATE OF n SKIP LOCKED)
+   UPDATE notifications SET claimed_at = :now, attempts = attempts + 1 WHERE id IN (SELECT id FROM letter) RETURNING …;
+   ```
+4. 寄之前重讀收件人與事情現在的狀態：收件人沒刪除、沒停權；通知信還要信箱非空且確認過、開關開著；付款紀錄還在、仍是那個人的、狀態還是通知說的那個。不成立的列標 `skipped`，一封裡一列一行，全部不成立就不寄。確認信寄到待確認的信箱（要還沒過期、同一地址 24 小時內不到 3 封）。
+5. 連線之前先寫一列 `mail_sends`（時間、類別、小寫地址的 SHA-256），再連線；一次對話最多 60 秒。
+6. 寫結果時一律帶 `claimed_at = <我認領的時間>`，用不受關機取消的 context（5 秒）。寫不到（列已被別人重新認領）就算了。所以最壞是同一封寄兩次（`Message-ID` 相同：取那封信裡最小的列 ID），不會漏寄。
+
+| 失敗 | 做什麼 |
+|---|---|
+| 連線、TLS、STARTTLS、登入失敗、寄件人被 5xx 拒絕、沒有回應 | `attempts` 減回去，這一輪結束 |
+| 4xx | `attempts` 減回去，`not_before` 依序加 5 分、15 分、1 小時，之後每次 3 小時（次數記在 `deferrals`） |
+| 收件地址被 5xx 拒絕（RCPT） | `gave_up` |
+| 信本身寫不出來、或 DATA 被 5xx 拒絕 | 保留 `attempts`，第 5 次 `gave_up`；繼續下一封 |
+| 建立超過 3 天 | `gave_up`，每輪一行帶封數的警告 |
+
+**每日額度**（`BUYGO_MAIL_DAILY_LIMIT`，0 是不限）：數 `mail_sends` 過去 24 小時的封數。保留給確認信的量 = 額度的一成（無條件進位，至少 5）。訂單與管理的信：總數 < 額度 − 保留量；確認信：總數 < 額度且確認信數 < 額度的一半；快截止（之後的階段）：再加上它自己不超過一半。
+
+**信的內容**：UTF-8 純文字；主旨帶團購或活動的名稱（換行與控制字元換成空白，MIME 編碼）；一件事一行加回網站的連結；可以寫收件人自己的金額，不寫地址、電話、帳號與任何人的名稱。通知信末有關掉這一類的連結（`/notifications/off/<token>/<class>`），`https` 時另加 `List-Unsubscribe`；每封都有 `Auto-Submitted: auto-generated`。確認信沒有這個連結，也不帶任何人打的字。
+
+**信箱確認**（`email_changes`，一人一列，48 小時有效）：
+
+- 要確認信（`RequestEmailConfirmation`，要用 session）：交易裡先鎖本人的 `users` 列（`FOR NO KEY UPDATE`、`deleted_at IS NULL`），再 `email_changes`，最後寫寄件匣。空字串＝重寄給待確認的地址，沒有就寄給目前還沒確認的。
+  限制：同一人 2 分鐘一次；同一地址 24 小時 3 封（要的時候與寄的時候都檢查）。地址：單一位址、最多 254 字、沒有空白、換行、控制字元。
+  換地址一定換 token；同一個地址沿用 token、只延期限（已寄出的信繼續有用）。
+- 確認（`ConfirmEmail`，要登入且是本人）：先鎖 `users` 列，再依 token 與本人鎖 `email_changes` 列、重查期限，寫 `users.email` 與 `email_confirmed_at`，刪那一列。不是本人、過期、查無一律 `NotFound`。確認前信還是寄到舊的（確認過的）地址。
+- 新使用者：Discord、Google 給的信箱（只給驗證過的）建立時就算確認；LINE 的要確認。
+- `users.unsubscribe_token` 在第一次寄通知信時寫入（`coalesce`），之後不變。
+
+**清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（依 `(kind, subject_id, user_id, id)` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
+停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（`FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。
+從備份還原時，`deploy/restore.sh` 匯入後、API 啟動前，把所有沒結束的列標成 `skipped`。

@@ -633,7 +633,7 @@ func TestRule_RG18_NoNewRegistrationForSuspendedPerson(t *testing.T) {
 
 	// A deleted person is not found, as before.
 	deleted := fixtures.User(t, e.db, "deleted", user.RoleUser)
-	require.NoError(t, e.db.Exec(`UPDATE users SET display_name = '已刪除的使用者', email = NULL, deleted_at = ? WHERE id = ?`, time.Now(), deleted.ID).Error)
+	require.NoError(t, e.db.Exec(`UPDATE users SET display_name = '已刪除的使用者', email = NULL, notify_activity = false, notify_deadline = false, deleted_at = ? WHERE id = ?`, time.Now(), deleted.ID).Error)
 	in := e.adjust(deleted.ID, seat(e.items[0], 1))
 	in.Contact = &lineContact
 	_, err = e.events.AdjustRegistration(e.orgCtx, in)

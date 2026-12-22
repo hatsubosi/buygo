@@ -26,7 +26,7 @@ func TestRule_VP07_DeletedVipIsMarked(t *testing.T) {
 		_, err := h.AddGroupBuyVip(creator, connect.NewRequest(&v1.AddGroupBuyVipRequest{GroupBuyId: gbID, UserId: u.ID}))
 		require.NoError(t, err)
 	}
-	require.NoError(t, db.Exec(`UPDATE users SET deleted_at = now(), role = 'user', email = NULL, display_name = ? WHERE id = ?`,
+	require.NoError(t, db.Exec(`UPDATE users SET deleted_at = now(), role = 'user', email = NULL, notify_activity = false, notify_deadline = false, display_name = ? WHERE id = ?`,
 		user.DeletedDisplayName, gone.ID).Error)
 
 	resp, err := h.ListGroupBuyVips(creator, connect.NewRequest(&v1.ListGroupBuyVipsRequest{GroupBuyId: gbID}))

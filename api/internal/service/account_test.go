@@ -668,7 +668,7 @@ func TestRule_AU19_OrderForSomeoneBeingDeleted(t *testing.T) {
 	e := newAccEnv(t)
 	me, _ := e.buyer(t)
 	tx := e.db.Begin()
-	require.NoError(t, tx.Exec(`UPDATE users SET display_name = '已刪除的使用者', email = NULL, deleted_at = now() WHERE id = ?`, me.ID).Error)
+	require.NoError(t, tx.Exec(`UPDATE users SET display_name = '已刪除的使用者', email = NULL, notify_activity = false, notify_deadline = false, deleted_at = now() WHERE id = ?`, me.ID).Error)
 	// Only a lock that conflicts with the insert's foreign key makes it wait.
 	require.NoError(t, tx.Exec(`SELECT id FROM users WHERE id = ? FOR UPDATE`, me.ID).Error)
 	contact := lineContact

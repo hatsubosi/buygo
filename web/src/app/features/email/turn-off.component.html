@@ -1,0 +1,35 @@
+<ui-page>
+  <div class="page">
+    <ui-page-header backLabel="首頁" backLink="/" heading="關閉通知信" />
+    <ui-sheet padded>
+      <div class="stack">
+        @if (done()) {
+          <p class="lead" role="status">已關閉{{ kind?.label }}。之後可以在個人頁重新開啟。</p>
+        } @else if (dead()) {
+          <p class="error" role="alert">{{ deadText }}</p>
+        } @else {
+          <p class="lead">不再寄{{ kind?.label }}給你？之後可以在個人頁重新開啟。</p>
+          <div class="actions">
+            <button
+              uiButton="primary"
+              size="page"
+              type="button"
+              [submitting]="sending()"
+              (click)="turnOff()"
+            >
+              關閉通知信
+            </button>
+          </div>
+          @if (error(); as text) {
+            <p class="error" role="alert">{{ text }}</p>
+          }
+        }
+        @if (done() || dead()) {
+          <div class="actions">
+            <a uiButton="secondary" size="page" routerLink="/me">到個人頁</a>
+          </div>
+        }
+      </div>
+    </ui-sheet>
+  </div>
+</ui-page>

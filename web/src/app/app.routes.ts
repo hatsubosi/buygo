@@ -125,6 +125,25 @@ export const routes: Routes = [
         data: { [BOTTOM_NAV_DATA_KEY]: false },
       },
       {
+        // The link of a confirmation letter; only the person who asked may use it.
+        path: 'email/confirm/:token',
+        title: '確認信箱',
+        loadComponent: () =>
+          import('./features/email/confirm-email.component').then((m) => m.ConfirmEmailComponent),
+        canActivate: [authGuard],
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
+        // The link at the foot of a letter: no login.
+        path: 'notifications/off/:token/:class',
+        title: '關閉通知信',
+        loadComponent: () =>
+          import('./features/email/turn-off.component').then(
+            (m) => m.TurnOffNotificationsComponent,
+          ),
+        data: { [BOTTOM_NAV_DATA_KEY]: false },
+      },
+      {
         // Opened by scanning a registrant's 報到 QR; the API decides who may see it.
         path: 'checkin/:code',
         title: '報到',

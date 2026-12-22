@@ -45,6 +45,18 @@ in_db 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGR
 # shellcheck disable=SC2016
 in_db 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' <"$file"
 
+# What the backup held as unsent may have been sent since, or be long out of
+# date: no letter of it goes out. Before the API is started; a backup from
+# before notifications has no such table.
+# shellcheck disable=SC2016
+in_db 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1' <<'SQL'
+DO $$ BEGIN
+  IF to_regclass('public.notifications') IS NOT NULL THEN
+    UPDATE notifications SET done_at = now(), outcome = 'skipped' WHERE done_at IS NULL;
+  END IF;
+END $$;
+SQL
+
 last="$(awk '$3 == "ok" { last = $2 } END { print last }' deployed.log 2>/dev/null || true)"
 echo "Restored. The API is stopped; start it with: $PWD/deploy.sh ${last:-<full commit hash>}"
 echo "Everything since the backup is undone. Accounts deleted since then are back, logins and"

@@ -366,6 +366,7 @@ systemctl --user show buygo-api -p NRestarts
 | PostgreSQL 的設定（`max_connections`、`shared_buffers`） | `docker-compose.yml` 的 `db` 的 `command` | `quadlet/buygo-db.container` 的 `Exec=` |
 | 記憶體上限（〈[記憶體](#記憶體)〉） | 不設：本機與 CI 不需要，設了只會讓本機的測試多一種失敗 | `quadlet/buygo-api.container`、`buygo-web.container`、`buygo-storage.container` 的 `Memory=` 與 `PodmanArgs=--memory-swap=` |
 | 部署時指名的映像（digest） | 不需要：本機與 CI 的端對端自己建映像，不經過登錄庫 | `.github/workflows/images.yml`（輸出 digest）、`deploy.yml`（傳給主機）、`ci-entry.sh`（檢查格式）、`deploy.sh`（拉、比對）、`rehearsal/up.sh`（演練） |
+| 寄通知信（`BUYGO_SMTP_*`、`BUYGO_MAIL_*`） | `.env.example`（本機預設不寄） | `.env.production.example`、`lib.sh` 的 `KNOWN_SETTINGS`；`restore.sh` 把備份裡沒寄的通知標成不寄 |
 | 備份完成的通知（`BUYGO_BACKUP_PING_URL`） | 不需要：本機不跑備份 | `.env.production.example`、`lib.sh` 的 `KNOWN_SETTINGS` 與 `backup_ping`；`write_env` 不把 `BUYGO_BACKUP_*` 傳進 `api` |
 | 清掉沒人用的圖片（`admin prune-images`） | 沒有包裝的腳本：`docker compose -f deploy/docker-compose.yml exec api admin prune-images`（本機沒有備份，不要加 `--last-backup`） | `prune-images.sh`、`lib.sh` 的 `prune_last_backup`；`restore.sh` 寫 `prune-hold` |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
@@ -390,11 +391,20 @@ systemctl --user show buygo-api -p NRestarts
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份桶與它自己的金鑰；只有 `backup.sh` 用，不會傳進 `api` |
 | `BUYGO_BACKUP_PING_URL` | 選填：備份完成通知的網址（Healthchecks 這類「沒收到就通知你」的服務給的），只有 `backup.sh` 用，不會傳進 `api`。見〈[備份與還原](#備份與還原)〉 |
 | `BUYGO_DISCORD_CLIENT_*`、`BUYGO_LINE_CLIENT_*`、`BUYGO_GOOGLE_CLIENT_*` | 三家登入的 ID 與密鑰；回呼網址是 `<BUYGO_SITE_ORIGIN>/auth/<discord｜line｜google>/callback` |
+| `BUYGO_SMTP_HOST`、`BUYGO_SMTP_PORT`、`BUYGO_SMTP_USERNAME`、`BUYGO_SMTP_PASSWORD`、`BUYGO_MAIL_FROM` | 寄通知信的郵件服務與寄件人；五個一起填或都不填（都不填就不寄信）。見〈[寄通知信](#寄通知信)〉 |
+| `BUYGO_MAIL_DAILY_LIMIT` | 選填；24 小時內最多寄幾封，沒設或 0 是不限 |
 | `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL`、`BUYGO_IMAGE_REGISTRY` | 選填；最後一個是映像從哪裡拉，沒設是 `ghcr.io/hatsubosi` |
 | `DB_MAX_OPEN_CONNS` | 選填；一份 API 最多開幾個資料庫連線（1 到 100，沒設是 20）。資料庫總共只收 40 個，要改先看〈[記憶體](#記憶體)〉 |
 
 不要設 `BUYGO_DEV_LOGIN`（設了 API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
 `.env` 的每一行要不是空行或 `#` 開頭的註解，就是大寫名稱加 `=`；名稱不在上表（例如打錯 `BUYGO_DISCORD_CLIENT_SECERT`）、前面多了空白或 `export`、行尾是 Windows 換行，部署與 `check-settings.sh` 都會拒絕，並說是第幾行。
+
+#### 寄通知信
+
+向任何提供 SMTP 的郵件服務申請帳號（由你自己申請），照服務的說明填上面那幾個變數。連接埠 465 從一開始就用 TLS，其他連接埠必須支援 STARTTLS，否則不寄。寄件網域的 SPF、DKIM 照郵件服務的說明設定，不然信容易被當垃圾信。
+
+`BUYGO_MAIL_DAILY_LIMIT` 照服務的每日額度填。額度裡留一成（至少 5 封）給確認信，確認信最多用一半。額度用完的信會等到有額度再寄；
+等超過 3 天就放棄，API 的紀錄會有一行警告和封數。例如一次通知 500 人、額度 100，要寄五天以上，後面的人會收不到：要嘛調高額度，要嘛接受。
 
 GitHub 儲存庫的 Actions secrets（只給「Deploy」用，備份金鑰不放這裡）：
 
@@ -781,6 +791,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
 
 - **封存滿 90 天後清掉的收件資料與帳號後五碼**（GB-22）會回來，但 API 啟動時就會再清一次（之後每 24 小時一次；`docs/algorithms.md` A-13 的「session」那一段，`api/cmd/server/main.go` 的清除排程），
   第 3 步啟動 API 之後就不用管。
+- **沒寄出的通知信不會補寄**：`restore.sh` 匯入後把它們全部標成不寄（其中有些備份之後已經寄過了）。備份之後關掉的通知開關、改過的信箱也回到備份時的樣子。
 - **備份之後刪除自己的帳號會回來**（AU-15）：名稱、頭像、Email、登入方式、session（還留著那個 Cookie 的裝置又是登入狀態）、
   訂單與報名上的聯絡方式與收件資料。網站跟使用者說刪除不能復原，隱私權政策說還原後我們會再刪一次，所以**還原之後要由你再刪一次**（AU-20）：
   - 是誰：刪除沒有留紀錄（API 刪除帳號時不寫 log，Caddy 不記請求，API 對資料庫的紀錄只有錯誤與慢查詢）。唯一的線索是**比備份新的那份資料庫**

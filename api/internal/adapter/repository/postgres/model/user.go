@@ -7,10 +7,16 @@ import (
 )
 
 type User struct {
-	ID                     string `gorm:"primaryKey;type:uuid"`
-	DisplayName            string
-	AvatarURL              *string
-	Email                  *string
+	ID          string `gorm:"primaryKey;type:uuid"`
+	DisplayName string
+	AvatarURL   *string
+	Email       *string
+	// Written when the row is created; later only by the confirmation.
+	EmailConfirmedAt *time.Time `gorm:"<-:create"`
+	// Read only: the database defaults apply on creation, and each switch has
+	// its own statement.
+	NotifyActivity         bool `gorm:"->"`
+	NotifyDeadline         bool `gorm:"->"`
 	Role                   string
 	SuspendedAt            *time.Time
 	DefaultContactPlatform *string
@@ -25,6 +31,9 @@ func (u *User) ToDomain() *user.User {
 		DisplayName:            u.DisplayName,
 		AvatarURL:              fromNullable(u.AvatarURL),
 		Email:                  fromNullable(u.Email),
+		EmailConfirmedAt:       u.EmailConfirmedAt,
+		NotifyActivity:         u.NotifyActivity,
+		NotifyDeadline:         u.NotifyDeadline,
 		Role:                   user.Role(u.Role),
 		SuspendedAt:            u.SuspendedAt,
 		DefaultContactPlatform: fromNullable(u.DefaultContactPlatform),
@@ -40,6 +49,9 @@ func FromDomainUser(u *user.User) *User {
 		DisplayName:            u.DisplayName,
 		AvatarURL:              nullable(u.AvatarURL),
 		Email:                  nullable(u.Email),
+		EmailConfirmedAt:       u.EmailConfirmedAt,
+		NotifyActivity:         u.NotifyActivity,
+		NotifyDeadline:         u.NotifyDeadline,
 		Role:                   string(u.Role),
 		SuspendedAt:            u.SuspendedAt,
 		DefaultContactPlatform: nullable(u.DefaultContactPlatform),

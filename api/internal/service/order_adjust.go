@@ -8,6 +8,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
@@ -261,7 +262,7 @@ func (s *GroupBuyService) ConfirmPayment(ctx context.Context, paymentID string, 
 		if err != nil {
 			return nil, err
 		}
-		return &payment.Write{Review: review}, nil
+		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentConfirmed, o, review.Record)}, nil
 	})
 }
 
@@ -273,8 +274,17 @@ func (s *GroupBuyService) RejectPayment(ctx context.Context, paymentID, reason s
 		if err != nil {
 			return nil, err
 		}
-		return &payment.Write{Review: review}, nil
+		return &payment.Write{Review: review, Notify: s.paymentNotices(notify.KindPaymentRejected, o, review.Record)}, nil
 	})
+}
+
+// paymentNotices is empty while the site sends no mail: nothing is recorded
+// that would never be sent.
+func (s *GroupBuyService) paymentNotices(kind notify.Kind, o *groupbuy.Order, rec *payment.Record) []notify.Pending {
+	if !s.mailOn {
+		return nil
+	}
+	return paymentNotices(kind, o.UserID, o.ID, rec, s.now())
 }
 
 func (s *GroupBuyService) writeManagedPayment(ctx context.Context, orderID, paymentID string,

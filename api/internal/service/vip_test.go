@@ -627,7 +627,7 @@ func TestRule_VP07_OnlyCreatorEdits(t *testing.T) {
 
 	// A deleted or unknown user, and removing someone who is not listed.
 	gone := fixtures.User(t, sh.db, "gone", user.RoleUser)
-	require.NoError(t, sh.db.Exec(`UPDATE users SET deleted_at = now(), role = 'user', email = NULL WHERE id = ?`, gone.ID).Error)
+	require.NoError(t, sh.db.Exec(`UPDATE users SET deleted_at = now(), role = 'user', email = NULL, notify_activity = false, notify_deadline = false WHERE id = ?`, gone.ID).Error)
 	assert.ErrorIs(t, sh.svc.AddGroupBuyVip(sh.orgCtx, sh.gb.ID, gone.ID), domainerr.ErrNotFound)
 	assert.ErrorIs(t, sh.svc.AddGroupBuyVip(sh.orgCtx, sh.gb.ID, fixtures.ID("nobody")), domainerr.ErrNotFound)
 	assert.ErrorIs(t, sh.svc.RemoveGroupBuyVip(sh.orgCtx, sh.gb.ID, gone.ID), domainerr.ErrNotFound)
