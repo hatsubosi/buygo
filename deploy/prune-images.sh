@@ -86,6 +86,8 @@ if [ "$mode" = apply ] && [ "$status" = 0 ] && [ "$(hold_state prune-hold)" = pe
     note="$note [hold still pending: the clock is behind the restore]"
   elif write_hold prune-hold applied; then
     echo "First successful --apply since the restore: trash/ is emptied again with backups made more than 15 days from now."
+    # The reason above was true when this run started; it no longer is.
+    note=" [nothing deleted: this is the first --apply since the database was restored]"
   else
     echo "Could not write $PWD/prune-hold; nothing is deleted from trash/ until a later --apply records it." >&2
     note="$note [hold still pending: it could not be written]"

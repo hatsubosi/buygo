@@ -235,6 +235,9 @@ recorded="$(cd "$D" && . ./lib.sh && hold_state prune-hold)"
 check "pending: an --apply that succeeds records it" applied "${recorded% *}"
 when="${recorded#applied }"
 check "pending: with the time of that run" yes "$(yesno test "${when:-0}" -ge "$before" -a "${when:-0}" -le "$after")"
+logged="$(tail -n 1 "$D/prune.log")"
+check "pending: prune.log calls that run the first since the restore" yes "$(yesno grep -q 'nothing deleted: this is the first --apply since the database was restored' <<<"$logged")"
+check "pending: prune.log no longer says none has succeeded" no "$(yesno grep -q 'no prune-images.sh --apply has succeeded' <<<"$logged")"
 kept="$(hold)"
 sleep 1
 check "applied: the next --apply" 0 "$(prune --apply)"
@@ -359,7 +362,11 @@ bash "$D/backup.sh" >"$work/backup" 2>&1 &
 backup=$!
 printf 'RESTORE\n' | bash "$D/restore.sh" "$D/.env" >"$work/restore" 2>&1 &
 restore=$!
-sleep 1.5
+# Both say they wait once they reach the lock; a fixed pause was too short on a busy machine.
+for _ in $(seq 1 300); do
+  grep -q 'Waiting, up to' "$work/restore" 2>/dev/null && grep -q 'Waiting, up to' "$work/backup" 2>/dev/null && break
+  sleep 0.1
+done
 # (restore.sh reads the file it was given before it takes the lock.)
 check "a backup waits for it: no dump yet" 0 "$(grep -c pg_dump "$work/calls")"
 check "a restore waits for it: no hold yet" none "$(hold)"
