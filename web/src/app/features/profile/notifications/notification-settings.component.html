@@ -13,9 +13,25 @@
       @if (!u.mailEnabled) {
         <p class="hint">這個網站沒有開啟寄信。</p>
       } @else {
-        @if (waiting(); as address) {
+        @if (u.pendingEmail) {
           <div class="again">
-            <p class="hint">打開寄到 {{ address }} 的確認信裡的連結，這個信箱才會收到通知。</p>
+            <p class="hint">
+              確認信正在寄往
+              {{ u.pendingEmail }}，可能要幾分鐘才會收到。打開信裡的連結後，這個信箱才會收到通知。
+            </p>
+            <button
+              uiButton="secondary"
+              size="small"
+              type="button"
+              [submitting]="sending() === 'again'"
+              (click)="resend()"
+            >
+              重寄
+            </button>
+          </div>
+        } @else if (u.email && !u.emailConfirmed) {
+          <div class="again">
+            <p class="hint">這個信箱還沒確認，確認後才會開始收到通知信。</p>
             <button
               uiButton="secondary"
               size="small"

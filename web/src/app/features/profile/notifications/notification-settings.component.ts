@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Code } from '@connectrpc/connect';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -31,12 +31,6 @@ export class NotificationSettingsComponent {
   private readonly toast = inject(UiToastService);
 
   protected readonly me = inject(AuthService).user;
-  /** The address a letter can be sent to again: the pending one, else an unconfirmed one. */
-  protected readonly waiting = computed(() => {
-    const me = this.me();
-    if (!me) return '';
-    return me.pendingEmail || (me.emailConfirmed ? '' : me.email);
-  });
 
   protected readonly form = new FormGroup({
     email: new FormControl('', { nonNullable: true }),

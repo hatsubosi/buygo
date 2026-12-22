@@ -65,3 +65,16 @@ func TestRule_NT10_TheWindowIsADay(t *testing.T) {
 		}
 	}
 }
+
+// The profile tells an address nothing was asked for from one a letter is on
+// its way to by the pending address, the current one included.
+func TestRule_NT11_PendingSaysALetterWasAskedFor(t *testing.T) {
+	e := newAddrEnv(t)
+	before, err := e.addr.Of(e.ctx, e.u.ID)
+	require.NoError(t, err)
+	assert.Empty(t, before.Pending)
+	require.NoError(t, e.addr.RequestConfirmation(e.ctx, ""))
+	after, err := e.addr.Of(e.ctx, e.u.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "line@example.com", after.Pending)
+}

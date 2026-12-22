@@ -52,23 +52,40 @@ describe('NotificationSettingsComponent', () => {
     expect(el.textContent).toContain('a@example.com');
     expect(el.textContent).toContain('已確認');
     expect(button('寄確認信')).toBeUndefined();
+    expect(button('重寄')).toBeUndefined();
+    expect(el.textContent).not.toContain('寄往');
     expect(box('activity').checked).toBe(true);
     expect(box('deadline').checked).toBe(false);
   });
 
-  it('offers 寄確認信 for an unconfirmed address and sends to the same one', async () => {
+  it('says an address nothing was asked for is not confirmed, and offers 寄確認信', async () => {
     const { el, account, toast, button, settle } = await setup(me({ emailConfirmed: false }));
     expect(el.textContent).toContain('還沒確認');
+    expect(el.textContent).toContain('確認後才會開始收到通知信');
+    expect(el.textContent).not.toContain('正在寄往');
+    expect(button('重寄')).toBeUndefined();
     button('寄確認信')!.click();
     await settle();
     expect(account.requestEmailConfirmation).toHaveBeenCalledWith('');
     expect(toast.show).toHaveBeenCalledWith('確認信寄送中，可能要幾分鐘才會收到');
   });
 
+  it('says a requested letter is on its way to that address, and offers 重寄', async () => {
+    const { el, account, button, settle } = await setup(
+      me({ emailConfirmed: false, pendingEmail: 'a@example.com' }),
+    );
+    expect(el.textContent).toContain('確認信正在寄往 a@example.com，可能要幾分鐘才會收到');
+    expect(el.textContent).not.toContain('確認後才會開始收到通知信');
+    expect(button('寄確認信')).toBeUndefined();
+    button('重寄')!.click();
+    await settle();
+    expect(account.requestEmailConfirmation).toHaveBeenCalledWith('');
+  });
+
   it('names the pending address while the old one still counts', async () => {
     const { el, button } = await setup(me({ pendingEmail: 'new@example.com' }));
-    expect(el.textContent).toContain('寄到 new@example.com 的確認信');
-    expect(button('寄確認信')).toBeDefined();
+    expect(el.textContent).toContain('確認信正在寄往 new@example.com');
+    expect(button('重寄')).toBeDefined();
   });
 
   it('asks for an address before sending, and shows the refusal by the field', async () => {
