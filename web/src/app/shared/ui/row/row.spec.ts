@@ -41,6 +41,9 @@ describe('UiRow', () => {
     expect(el.querySelector('#open')?.classList.contains('arrow')).toBe(false);
     const plain = el.querySelector('#plain') as HTMLElement;
     expect(plain.classList.contains('arrow')).toBe(true);
+    // The arrow itself is the one drawing every list shares (styles/lit.css).
+    expect(plain.classList.contains('ui-go')).toBe(true);
+    expect(el.querySelector('#open')?.classList.contains('ui-go')).toBe(false);
     expect(plain.querySelector('.end')?.childElementCount).toBe(0);
   });
 

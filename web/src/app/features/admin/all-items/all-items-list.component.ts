@@ -111,7 +111,7 @@ export type AllItemsLoader = (
           <ul class="rows">
             @for (row of rows(); track row.id) {
               <li>
-                <a class="row" [routerLink]="row.link" data-testid="item-row">
+                <a class="row ui-go" [routerLink]="row.link" data-testid="item-row">
                   <b class="name">{{ row.name }}</b>
                   <ui-tag class="status" [tone]="row.statusTone">{{ row.statusLabel }}</ui-tag>
                   <span class="line"

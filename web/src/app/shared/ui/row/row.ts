@@ -27,7 +27,12 @@ import { Busy } from '../../../core/layout/busy';
 @Component({
   selector: 'a[uiRow], div[uiRow]',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.arrow]': 'arrow()', '[class.pressed]': 'pressed()', '(click)': 'press()' },
+  host: {
+    '[class.arrow]': 'arrow()',
+    '[class.ui-go]': 'arrow()',
+    '[class.pressed]': 'pressed()',
+    '(click)': 'press()',
+  },
   template: `<ng-content select="[uiRowCover]" /><span class="body"><ng-content /></span
     ><span class="end"><ng-content select="[uiRowEnd]" /></span>`,
   styles: `
@@ -63,15 +68,10 @@ import { Busy } from '../../../core/layout/busy';
     .end:empty {
       display: none;
     }
+    /* The arrow is drawn by .ui-go (styles/lit.css); here is only where it sits. */
     :host(.arrow)::after {
-      content: '';
       flex: none;
-      width: 8px;
-      height: 8px;
       margin-right: 4px;
-      border-top: 2px solid var(--text-muted);
-      border-right: 2px solid var(--text-muted);
-      transform: rotate(45deg);
     }
   `,
 })

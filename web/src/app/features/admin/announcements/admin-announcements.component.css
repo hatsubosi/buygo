@@ -38,15 +38,10 @@
   cursor: pointer;
 }
 
+/* The arrow is drawn by .ui-go (styles/lit.css); here is only where it sits. */
 .row::after {
-  content: '';
   grid-column: 3;
   grid-row: 1 / span 2;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid var(--text-muted);
-  border-right: 2px solid var(--text-muted);
-  transform: rotate(45deg);
 }
 
 .row:hover .name b {

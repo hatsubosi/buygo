@@ -24,7 +24,7 @@
           @for (v of rateRows(); track v.t.id) {
             <button
               type="button"
-              class="item"
+              class="item ui-go"
               [attr.data-template]="v.t.id"
               (click)="openRate(v.t)"
             >
@@ -56,7 +56,12 @@
       } @else {
         <div class="ui-rows ui-rows--flush">
           @for (t of specs(); track t.id) {
-            <button type="button" class="item" [attr.data-template]="t.id" (click)="openSpec(t)">
+            <button
+              type="button"
+              class="item ui-go"
+              [attr.data-template]="t.id"
+              (click)="openSpec(t)"
+            >
               <span class="name" data-testid="template-name">{{ t.name }}</span>
               <span class="tags">
                 @for (n of t.specNames; track $index) {

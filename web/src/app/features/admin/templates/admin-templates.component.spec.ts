@@ -226,6 +226,9 @@ describe('AdminTemplatesComponent: the rate list', () => {
     expect(rateRows(el)[0].textContent).toContain('韓國代購');
     expect(rateRows(el)[0].textContent).toContain('KRW，匯率 0.0270，四捨五入到十位');
     expect(rateRows(el)[0].querySelectorAll('button')).toHaveLength(0);
+    // A row opens an edit: both lists end in the arrow every list shares.
+    expect(rateRows(el).every((r) => r.classList.contains('ui-go'))).toBe(true);
+    expect(specRows(el).every((r) => r.classList.contains('ui-go'))).toBe(true);
   });
 
   it('says that a row is pressed to edit and 刪除 is inside the edit', async () => {

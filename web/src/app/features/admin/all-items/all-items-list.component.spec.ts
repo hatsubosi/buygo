@@ -72,6 +72,8 @@ describe('AllItemsListComponent rows', () => {
     await settle(fixture);
     const rows = rowsOf(el);
     expect(rows).toHaveLength(2);
+    // A row opens a page: it ends in the arrow every list shares.
+    expect(rows.every((r) => r.classList.contains('ui-go'))).toBe(true);
     expect(rows[0].querySelector('b')?.textContent?.trim()).toBe('春酒團購');
     expect(rows[0].textContent).toContain('已封存');
     expect(rows[0].textContent).toContain('小明，3 張訂單，2026/12/12 建立');

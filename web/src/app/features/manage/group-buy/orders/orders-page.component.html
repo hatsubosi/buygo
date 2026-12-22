@@ -41,7 +41,7 @@
       <ui-station-names class="names" [names]="stationNames" />
       @for (r of rows(); track r.order.id) {
         <div class="person" [attr.data-order]="r.order.id">
-          <a class="top" [routerLink]="['/manage/g', id, 'orders', r.order.id]">
+          <a class="top ui-go" [routerLink]="['/manage/g', id, 'orders', r.order.id]">
             <span class="who">{{ r.name }}</span>&ngsp;
             <strong class="due">{{ r.payable }}</strong>&ngsp;
             <span class="sub"

@@ -40,15 +40,10 @@
   cursor: pointer;
 }
 
+/* The arrow is drawn by .ui-go (styles/lit.css); here is only where it sits. */
 .item::after {
-  content: '';
   grid-column: 2;
   grid-row: 1 / span 2;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid var(--text-muted);
-  border-right: 2px solid var(--text-muted);
-  transform: rotate(45deg);
 }
 
 .item:hover .name {

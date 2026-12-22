@@ -133,6 +133,8 @@ describe('OrdersPageComponent', () => {
     const [o1, o2] = blocks;
     const top = o1.querySelector('a') as HTMLAnchorElement;
     expect(top.getAttribute('href')).toBe('/manage/g/g1/orders/o1');
+    // The link opens the order: it ends in the arrow every list shares.
+    expect(blocks.every((b) => b.querySelector('a.top')?.classList.contains('ui-go'))).toBe(true);
     expect(text(top)).toBe('小明 NT$980 LINE・o1-line，自取，2 件');
     expect(o1.querySelector('ui-stations')?.getAttribute('aria-label')).toBe('國內抵達 2');
     expect(text(o1)).toContain('尚未付款');

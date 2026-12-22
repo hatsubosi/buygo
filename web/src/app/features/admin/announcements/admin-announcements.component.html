@@ -19,7 +19,7 @@
           @for (v of views(); track v.a.id) {
             <button
               type="button"
-              class="row"
+              class="row ui-go"
               [attr.data-announcement]="v.a.id"
               [class.is-lit]="editing()?.id === v.a.id"
               (click)="edit(v.a)"

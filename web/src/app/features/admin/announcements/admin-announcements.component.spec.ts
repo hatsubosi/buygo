@@ -152,6 +152,8 @@ describe('AdminAnnouncementsComponent: the list', () => {
     const { el } = await setup();
     const row = rowsOf(el)[0];
     expect(row.tagName).toBe('BUTTON');
+    // A row opens the form: it ends in the arrow every list shares.
+    expect(rowsOf(el).every((r) => r.classList.contains('ui-go'))).toBe(true);
     expect(row.textContent).toContain('12/1 起轉帳帳號更換');
     expect(rowsOf(el).every((r) => r.querySelector('button') === null)).toBe(true);
     expect(button(el, '刪除')).toBeUndefined();
