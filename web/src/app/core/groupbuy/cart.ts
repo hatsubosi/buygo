@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import type { Order, Product, ProductSpec } from '../api/gen/buygo/v1/groupbuy_pb';
+import type { Order, OrderItem, Product, ProductSpec } from '../api/gen/buygo/v1/groupbuy_pb';
 import { ITEM_FAILED, ITEM_UNORDERED } from './enum-values';
 
 /**
@@ -121,19 +121,68 @@ export function memberPrice(item: Priced, vip: boolean): bigint {
 }
 
 /**
- * An estimate of the goods amount in TWD: each spec's price for this member
- * (PR-13, VP-03) times its quantity. Shown as 估計 before saving; after saving the order's
- * own amounts from the server are what counts.
+ * An estimate of what `quantity` of a spec costs this member. What `order`
+ * already holds keeps its unit price (VP-03); only an increase is at today's
+ * memberPrice. A reduction takes the latest unordered lines first, the larger
+ * ID at equal times, as the server does (OR-05). Lines of a whole-order order
+ * have no price of their own and count at today's.
+ */
+export function specGoods(
+  spec: Priced & { id: string },
+  quantity: number,
+  order: Order | undefined,
+  vip: boolean,
+): bigint {
+  const today = memberPrice(spec, vip);
+  const lines = (order?.items ?? []).filter(
+    (i) => i.specId === spec.id && i.status !== ITEM_FAILED,
+  );
+  let held = 0;
+  let sum = 0n;
+  for (const l of lines) {
+    held += l.quantity;
+    sum += (l.unitPrice ?? today) * BigInt(l.quantity);
+  }
+  if (quantity >= held) return sum + today * BigInt(quantity - held);
+  let drop = held - quantity;
+  const latestFirst = lines
+    .filter((l) => l.status === ITEM_UNORDERED)
+    .sort((a, b) => compareOrdered(b, a));
+  for (const l of latestFirst) {
+    const n = Math.min(drop, l.quantity);
+    sum -= (l.unitPrice ?? today) * BigInt(n);
+    drop -= n;
+  }
+  return sum;
+}
+
+/** By the time a line was ordered, then by ID. */
+function compareOrdered(a: OrderItem, b: OrderItem): number {
+  const seconds = (a.orderedAt?.seconds ?? 0n) - (b.orderedAt?.seconds ?? 0n);
+  if (seconds !== 0n) return seconds < 0n ? -1 : 1;
+  const nanos = (a.orderedAt?.nanos ?? 0) - (b.orderedAt?.nanos ?? 0);
+  if (nanos !== 0) return nanos;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * An estimate of the goods amount in TWD (specGoods over the chosen specs).
+ * While nothing differs from `order` it is the server's own amount. Shown as
+ * 估計 before saving; after saving the order's amounts are what counts.
  */
 export function estimatedGoods(
   quantities: Quantities,
   products: readonly Product[],
   vip = false,
+  order?: Order,
 ): bigint {
-  const price = new Map<string, bigint>();
-  for (const p of products) for (const s of p.specs) price.set(s.id, memberPrice(s, vip));
+  if (order && desiredChanges(quantitiesFromOrder(order), quantities).length === 0) {
+    return order.goodsAmount;
+  }
   let sum = 0n;
-  for (const [specId, q] of quantities) sum += (price.get(specId) ?? 0n) * BigInt(q);
+  for (const p of products) {
+    for (const s of p.specs) sum += specGoods(s, quantities.get(s.id) ?? 0, order, vip);
+  }
   return sum;
 }
 
@@ -166,6 +215,7 @@ export class GroupBuyCart {
     groupBuyId: string;
     products: readonly Product[];
     vip: boolean;
+    order: Order | undefined;
     initial: Quantities;
     locked: Quantities;
     quantities: Quantities;
@@ -173,11 +223,14 @@ export class GroupBuyCart {
     groupBuyId: '',
     products: [],
     vip: false,
+    order: undefined,
     initial: new Map(),
     locked: new Map(),
     quantities: new Map(),
   });
 
+  /** The member's order as the selection started from it; its lines keep their prices. */
+  readonly order = computed(() => this.state().order);
   /** Whether the member is a VIP of the group buy (GroupBuy.viewerIsVip). */
   readonly vip = computed(() => this.state().vip);
   /** The group buy being chosen in; empty before `start`. */
@@ -189,7 +242,12 @@ export class GroupBuyCart {
   readonly count = computed(() => totalCount(this.state().quantities));
   /** Estimated goods in TWD; label it 估計 (see estimatedGoods). */
   readonly estimate = computed(() =>
-    estimatedGoods(this.state().quantities, this.state().products, this.state().vip),
+    estimatedGoods(
+      this.state().quantities,
+      this.state().products,
+      this.state().vip,
+      this.state().order,
+    ),
   );
   /** Whether anything differs from the order as read. */
   readonly changed = computed(
@@ -208,6 +266,7 @@ export class GroupBuyCart {
       groupBuyId,
       products,
       vip,
+      order,
       initial,
       locked: lockedFromOrder(order),
       quantities: new Map(initial),
@@ -220,6 +279,7 @@ export class GroupBuyCart {
       groupBuyId: '',
       products: [],
       vip: false,
+      order: undefined,
       initial: new Map(),
       locked: new Map(),
       quantities: new Map(),
@@ -228,10 +288,19 @@ export class GroupBuyCart {
 
   /**
    * Takes a newer read of the products (coming back from the detail page)
-   * without touching the selection or what the order held.
+   * without touching the selection or what the order held. A newer `order`
+   * holding the same quantities brings its lines' prices and amount.
    */
-  updateProducts(products: readonly Product[], vip = false): void {
-    this.state.update((s) => ({ ...s, products, vip }));
+  updateProducts(products: readonly Product[], vip = false, order?: Order): void {
+    this.state.update((s) => ({
+      ...s,
+      products,
+      vip,
+      order:
+        order && desiredChanges(s.initial, quantitiesFromOrder(order)).length === 0
+          ? order
+          : s.order,
+    }));
   }
 
   /**

@@ -80,6 +80,9 @@ export type ReopenDeadline = { newDeadline: Date } | { clearDeadline: true } | u
  * brings its wrappers with it: the manager's list, the settings page and the
  * products page.
  */
+/** A VIP of a group buy; `deleted` has deleted their account and stays on the list (VP-07). */
+export type ListedVip = UserRef & { deleted?: boolean };
+
 @Injectable({ providedIn: 'root' })
 export class GroupBuyService {
   private transport = inject(TransportToken) as Transport;
@@ -204,10 +207,14 @@ export class GroupBuyService {
   }
 
   /** Every VIP, by display name then user ID; for the managers. */
-  async listVips(groupBuyId: string): Promise<UserRef[]> {
-    return readAllPages(async (page) => {
+  async listVips(groupBuyId: string): Promise<ListedVip[]> {
+    return readAllPages<ListedVip>(async (page) => {
       const res = await this.client.listGroupBuyVips({ groupBuyId, page });
-      return { rows: res.users, total: res.pageInfo?.total };
+      const deleted = new Set(res.deletedUserIds);
+      return {
+        rows: res.users.map((u) => ({ ...u, deleted: deleted.has(u.id) })),
+        total: res.pageInfo?.total,
+      };
     });
   }
 

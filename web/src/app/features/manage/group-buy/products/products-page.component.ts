@@ -49,7 +49,8 @@ export function pricingNote(gb: GroupBuy | null): string {
   const s = gb?.settings;
   if (!s) return '';
   if (s.pricingMode === PricingMode.WHOLE_ORDER) {
-    return `整單計價：整張訂單的外幣小計 × 報價匯率 ${s.exchangeRate} 換算一次；表格裡的台幣單價只是參考。`;
+    const vip = gb.vipExchangeRate ? `，VIP 的訂單用 VIP 匯率 ${gb.vipExchangeRate}` : '';
+    return `整單計價：整張訂單的外幣小計 × 報價匯率 ${s.exchangeRate} 換算一次${vip}；表格裡的台幣單價只是參考。`;
   }
   const method = ROUNDING_METHODS.find((m) => m.value === s.rounding?.method)?.label ?? '';
   const digit = ROUNDING_DIGITS.find((d) => d.value === (s.rounding?.digit ?? 0))?.label ?? '';

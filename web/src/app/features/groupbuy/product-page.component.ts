@@ -99,7 +99,7 @@ export class ProductPageComponent {
   protected readonly productLine = computed(() => {
     const p = this.product();
     if (!p) return '';
-    const amount = summaryLines([p], this.picked(), this.cart.vip()).reduce(
+    const amount = summaryLines([p], this.picked(), this.cart.vip(), this.cart.order()).reduce(
       (s, l) => s + l.amount,
       0n,
     );
@@ -108,7 +108,12 @@ export class ProductPageComponent {
   });
   /** 共 4 件 NT$1,240 (估計) */
   protected readonly totalLine = computed(() => {
-    const goods = estimatedGoods(this.picked(), this.shop.products(), this.cart.vip());
+    const goods = estimatedGoods(
+      this.picked(),
+      this.shop.products(),
+      this.cart.vip(),
+      this.cart.order(),
+    );
     return `共 ${totalCount(this.picked())} 件 ${formatTwd(goods)}`;
   });
 

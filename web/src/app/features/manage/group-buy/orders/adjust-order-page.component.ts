@@ -25,6 +25,7 @@ import {
   type Product,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { MAX_ITEM_QUANTITY } from '../../../../core/groupbuy/cart';
+import { ITEM_UNORDERED } from '../../../../core/groupbuy/enum-values';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { contactInit } from '../../../../core/groupbuy/order-draft';
@@ -98,6 +99,15 @@ const LOOKUP_PAGE = 100;
  * their own. On /new, a user ID is looked up first; someone who already has
  * an order is sent to it.
  */
+/**
+ * A row's unit price: what its lines are at, and for an increase what the
+ * added pieces will be at where that differs. Without a line, the latter.
+ */
+function rowPrice(held: string, added: string, adding: boolean): string {
+  if (!held) return added;
+  return adding && added && added !== held ? `${held}，新增 ${added}` : held;
+}
+
 @Component({
   selector: 'app-adjust-order-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -249,13 +259,12 @@ export class AdjustOrderPageComponent implements OnInit {
       const info = this.index().get(specId);
       const quantity = draft.get(specId) ?? 0;
       const was = before.get(specId) ?? 0;
+      const added =
+        info?.price === undefined ? '' : (info.vipPrice ? 'VIP 價 ' : '') + formatTwd(info.price);
       return {
         specId,
         name: specLabel(info, this.nameFromOrder(specId)),
-        price:
-          this.showPrice() && info?.price !== undefined
-            ? (info.vipPrice ? 'VIP 價 ' : '') + formatTwd(info.price)
-            : '',
+        price: this.showPrice() ? rowPrice(this.heldPrices(specId), added, quantity > was) : '',
         quantity,
         changed: quantity !== was,
         warning: overLimitText(info, (locked.get(specId) ?? 0) + quantity),
@@ -351,6 +360,14 @@ export class AdjustOrderPageComponent implements OnInit {
       this.contactForm.reset(contactDraft(order));
       this.saveTried.set(false);
     }
+  }
+
+  /** The unit prices of the spec's unordered lines, which keep them (VP-03). */
+  private heldPrices(specId: string): string {
+    const prices = (this.order()?.items ?? [])
+      .filter((i) => i.specId === specId && i.status === ITEM_UNORDERED)
+      .flatMap((i) => (i.unitPrice === undefined ? [] : [formatTwd(i.unitPrice)]));
+    return [...new Set(prices)].join('、');
   }
 
   private itemName(item: OrderItem): string {

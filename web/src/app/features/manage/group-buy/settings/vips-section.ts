@@ -13,7 +13,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Code } from '@connectrpc/connect';
 import { LifecycleStatus, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import type { GroupBuy } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { GroupBuyService, type ListedVip } from '../../../../core/groupbuy/groupbuy.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
@@ -80,7 +80,7 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
               <span class="who"
                 ><strong>{{ user.displayName }}</strong></span
               >
-              @if (editable()) {
+              @if (editable() && !user.deleted) {
                 <span class="acts">
                   <button
                     type="button"
@@ -152,7 +152,7 @@ export class VipsSectionComponent implements OnInit {
   protected readonly editable = computed(
     () => this.groupBuy().isCreator && this.groupBuy().effectiveStatus !== LifecycleStatus.ARCHIVED,
   );
-  protected readonly vips = signal<UserRef[]>([]);
+  protected readonly vips = signal<ListedVip[]>([]);
   protected readonly loaded = signal(false);
   protected readonly failed = signal(false);
   protected readonly favorites = signal<UserRef[]>([]);

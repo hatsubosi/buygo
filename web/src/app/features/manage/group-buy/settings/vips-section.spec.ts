@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LifecycleStatus, UserRefSchema } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { GroupBuySchema } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { GroupBuyService, type ListedVip } from '../../../../core/groupbuy/groupbuy.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
@@ -16,7 +16,10 @@ import type { UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog'
 const MIA = create(UserRefSchema, { id: 'u-mia', displayName: 'Mia' });
 const HUA = create(UserRefSchema, { id: 'u-hua', displayName: '阿華' });
 
-async function setup(extra: MessageInitShape<typeof GroupBuySchema> = {}) {
+async function setup(
+  extra: MessageInitShape<typeof GroupBuySchema> = {},
+  vips: ListedVip[] = [MIA],
+) {
   const gb = create(GroupBuySchema, {
     id: 'g1',
     isCreator: true,
@@ -26,7 +29,7 @@ async function setup(extra: MessageInitShape<typeof GroupBuySchema> = {}) {
     ...extra,
   });
   const groupBuys = {
-    listVips: vi.fn().mockResolvedValue([MIA]),
+    listVips: vi.fn().mockResolvedValue(vips),
     setVipRate: vi.fn().mockResolvedValue(gb),
     addVip: vi.fn().mockResolvedValue(undefined),
     removeVip: vi.fn().mockResolvedValue(undefined),
@@ -95,6 +98,15 @@ describe('VipsSectionComponent', () => {
     expect(t.rows()).toEqual(['Mia']);
     expect(t.el.querySelectorAll('button, input')).toHaveLength(0);
     expect(t.favorites.listVips).not.toHaveBeenCalled();
+  });
+
+  it('offers no removal of a deleted user who has an order', async () => {
+    const gone = create(UserRefSchema, { id: 'u-gone', displayName: '已刪除的使用者' });
+    const t = await setup({}, [MIA, { ...gone, deleted: true }]);
+    const rows = [...t.el.querySelectorAll('[data-testid="vip-row"]')].map(
+      (r) => r.querySelectorAll('button').length,
+    );
+    expect(rows).toEqual([2, 0]);
   });
 
   it('offers no edit on an archived group buy', async () => {

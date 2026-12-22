@@ -125,10 +125,11 @@ interface Setup {
   readError?: ConnectError;
   /** The group buy has a VIP rate and these user IDs are on its list. */
   vips?: string[];
+  vipError?: ConnectError;
 }
 
 async function setup(o: Setup = {}) {
-  const { orderId = 'o1', order = makeOrder(), status, readError, vips } = o;
+  const { orderId = 'o1', order = makeOrder(), status, readError, vips, vipError } = o;
   const base = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
   const gb = vips ? create(GroupBuySchema, { ...base, vipExchangeRate: '0.18' }) : base;
   const products = PRODUCTS.map((p) =>
@@ -167,6 +168,7 @@ async function setup(o: Setup = {}) {
     listVips: vi.fn().mockResolvedValue((vips ?? []).map((id) => ({ id }))),
   };
   if (readError) groupBuys.getGroupBuy.mockRejectedValue(readError);
+  if (vipError) groupBuys.listVips.mockRejectedValue(vipError);
   const favorites = { lookupUser: vi.fn() };
   const toast = { show: vi.fn() };
   TestBed.configureTestingModule({
@@ -198,7 +200,7 @@ async function setup(o: Setup = {}) {
     fixture.detectChanges();
   };
   await settle();
-  return { fixture, el, manager, favorites, toast, navigate, settle };
+  return { fixture, el, manager, favorites, groupBuys, toast, navigate, settle };
 }
 
 const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -726,19 +728,44 @@ describe('AdjustOrderPageComponent', () => {
   });
 });
 
-// VP-03: the manager adjusting an order reads the member's price, not their own.
+// VP-03: the manager adjusting an order reads the member's price for what is
+// added, and the lines' own prices for what is held.
 describe('the prices on the adjust screen', () => {
   const unordered = () =>
     makeOrder({ items: [item('i2', 'm', 1, S.UNORDERED)], user: { id: 'u-mia' } });
+  const more = async (t: Awaited<ReturnType<typeof setup>>) => {
+    t.el.querySelector<HTMLButtonElement>('[data-spec="m"] button[aria-label^="增加"]')?.click();
+    await t.settle();
+  };
+  const row = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.el.querySelector('[data-spec="m"] .un__text .muted')?.textContent;
 
-  it("are the member's VIP prices when the member is on the list", async () => {
+  it('tags the VIP price only on what will be added', async () => {
     const t = await setup({ order: unordered(), vips: ['u-mia'] });
-    expect(t.el.textContent).toContain('黑 MVIP 價 NT$370');
+    expect(row(t)).toBe('NT$320');
+    await more(t);
+    expect(row(t)).toBe('NT$320，新增 VIP 價 NT$370');
   });
 
-  it('are the normal ones for anyone else', async () => {
+  it('says one price for someone who is not on the list', async () => {
     const t = await setup({ order: unordered(), vips: ['u-other'] });
-    expect(t.el.textContent).toContain('黑 MNT$390');
-    expect(t.el.textContent).not.toContain('VIP');
+    await more(t);
+    expect(row(t)).toBe('NT$320，新增 NT$390');
+  });
+
+  it('shows the load error with a retry when the VIP list cannot be read', async () => {
+    const t = await setup({
+      order: unordered(),
+      vips: ['u-mia'],
+      vipError: new ConnectError('down', Code.Unavailable),
+    });
+    expect(t.el.querySelector('ui-load-error')).not.toBeNull();
+    expect(t.el.querySelector('[data-spec="m"]')).toBeNull();
+    t.groupBuys.listVips.mockResolvedValue([{ id: 'u-mia' }]);
+    Array.from(t.el.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('再試'))
+      ?.click();
+    await t.settle();
+    expect(row(t)).toBe('NT$320');
   });
 });

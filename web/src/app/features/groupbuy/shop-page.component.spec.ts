@@ -15,6 +15,7 @@ import {
   GroupBuySchema,
   GroupBuySettingsSchema,
   OrderItemSchema,
+  OrderItemStatus,
   OrderSchema,
   ProductSchema,
   type GroupBuy,
@@ -631,5 +632,92 @@ describe('VIP prices', () => {
     const t = await setup(ProductPageComponent, { gb: gb(true), products });
     expect(t.el.querySelector('.price')?.textContent?.trim()).toBe('VIP 價 NT$240');
     expect(t.el.querySelector('app-spec-choice')?.textContent).toContain('VIP 價 NT$240');
+  });
+});
+
+// VP-03: lines already ordered keep their price; only what is added costs
+// today's.
+describe('an order with lines at an earlier price', () => {
+  const tee = (priceFinal: bigint, vipPriceFinal?: bigint) => [
+    create(ProductSchema, {
+      id: 'shirt',
+      name: 'HEATTECH',
+      priceFinal,
+      vipPriceFinal,
+      specs: [{ id: 'black-s', name: '黑 S', priceFinal, vipPriceFinal }],
+    }),
+  ];
+  const line = (id: string, unitPrice: bigint | undefined, quantity: number, second: number) =>
+    create(OrderItemSchema, {
+      id,
+      specId: 'black-s',
+      quantity,
+      unitPrice,
+      status: OrderItemStatus.UNORDERED,
+      orderedAt: { seconds: BigInt(second) },
+    });
+  const order = (goodsAmount: bigint, ...items: ReturnType<typeof line>[]) =>
+    create(OrderSchema, { id: 'o1', goodsAmount, items });
+  const vip = (status = LifecycleStatus.OPEN) =>
+    create(GroupBuySchema, { ...groupBuy({ status }), vipExchangeRate: '0.21', viewerIsVip: true });
+  const total = (el: HTMLElement) => el.querySelector('ui-summary')?.textContent;
+  const bought = order(430n, line('a', 215n, 2, 1));
+
+  it("shows a new VIP the amount of the order, and today's price for more", async () => {
+    const t = await setup(ShopPageComponent, {
+      gb: vip(),
+      products: tee(215n, 210n),
+      order: bought,
+      signedIn: true,
+    });
+    expect(total(t.el)).toContain('430');
+    expect(total(t.el)).not.toContain('420');
+    await t.click('增加 黑 S');
+    expect(total(t.el)).toContain('640');
+    expect(total(t.el)).not.toContain('630');
+  });
+
+  it('says on a closed page what was in fact ordered', async () => {
+    const t = await setup(ProductPageComponent, {
+      gb: vip(LifecycleStatus.CLOSED),
+      products: tee(215n, 210n),
+      order: bought,
+      signedIn: true,
+    });
+    expect(t.el.querySelector('.bar')?.textContent).toContain('這項商品已訂 2 件 · NT$430');
+    expect(t.el.querySelector('.bar')?.textContent).toContain('共 2 件 NT$430');
+  });
+
+  it('does the same for anyone after the rate changed', async () => {
+    const t = await setup(ShopPageComponent, {
+      products: tee(210n),
+      order: bought,
+      signedIn: true,
+    });
+    expect(total(t.el)).toContain('430');
+    await t.click('增加 黑 S');
+    expect(total(t.el)).toContain('640');
+  });
+
+  it('is plain multiplication when nothing changed', async () => {
+    const t = await setup(ShopPageComponent, {
+      products: tee(215n),
+      order: bought,
+      signedIn: true,
+    });
+    expect(total(t.el)).toContain('430');
+    await t.click('增加 黑 S');
+    expect(total(t.el)).toContain('645');
+  });
+
+  it("shows a whole-order order's own amount until a quantity changes", async () => {
+    const t = await setup(ShopPageComponent, {
+      products: tee(210n),
+      order: order(431n, line('a', undefined, 2, 1)),
+      signedIn: true,
+    });
+    expect(total(t.el)).toContain('431');
+    await t.click('增加 黑 S');
+    expect(total(t.el)).toContain('630');
   });
 });

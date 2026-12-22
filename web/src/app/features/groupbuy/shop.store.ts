@@ -76,7 +76,7 @@ export class GroupBuyShop {
       this._products.set(res.products);
       this._order.set(order);
       if (!fresh && this.cart.groupBuyId() === id) {
-        this.cart.updateProducts(res.products, res.groupBuy.viewerIsVip);
+        this.cart.updateProducts(res.products, res.groupBuy.viewerIsVip, order);
       } else {
         this.cart.start(id, res.products, order, res.groupBuy.viewerIsVip);
         this.cart.restore(this.auth.user()?.id ?? '');

@@ -292,6 +292,9 @@ describe('ProductsPageComponent', () => {
     const gb = groupBuy();
     if (gb.settings) gb.settings.pricingMode = PricingMode.WHOLE_ORDER;
     expect(pricingNote(gb)).toContain('整單計價');
+    const vipGb = create(GroupBuySchema, { ...gb, vipExchangeRate: '0.2' });
+    expect(pricingNote(vipGb)).toContain('VIP 的訂單用 VIP 匯率 0.2');
+    expect(pricingNote(gb)).not.toContain('VIP');
     const t = await setup({ gb });
     must(t.button('新增商品')).click();
     expect(t.data().wholeOrder).toBe(true);

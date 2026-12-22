@@ -8,7 +8,13 @@ import {
   type Product,
   type ProductSpec,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import { isVipPrice, memberPrice, type Priced, type SpecBounds } from '../../core/groupbuy/cart';
+import {
+  isVipPrice,
+  memberPrice,
+  specGoods,
+  type Priced,
+  type SpecBounds,
+} from '../../core/groupbuy/cart';
 import { formatPrice, formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatDeadline, formatTime, isSameDay } from '../../shared/utils/local-time';
@@ -262,7 +268,7 @@ export interface SummaryLine {
   specId: string;
   name: string;
   quantity: number;
-  /** The member's price × quantity, an estimate like the total. */
+  /** What this many costs the member (specGoods), an estimate like the total. */
   amount: bigint;
 }
 
@@ -271,6 +277,7 @@ export function summaryLines(
   products: readonly Product[],
   quantities: ReadonlyMap<string, number>,
   vip = false,
+  order?: Order,
 ): SummaryLine[] {
   const out: SummaryLine[] = [];
   for (const p of products) {
@@ -281,7 +288,7 @@ export function summaryLines(
           specId: s.id,
           name: lineName(p, s),
           quantity,
-          amount: memberPrice(s, vip) * BigInt(quantity),
+          amount: specGoods(s, quantity, order, vip),
         });
       }
     }

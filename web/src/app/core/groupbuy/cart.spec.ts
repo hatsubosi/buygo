@@ -20,8 +20,10 @@ import {
   MAX_ITEM_QUANTITY,
   quantitiesFromOrder,
   specBounds,
+  specGoods,
   totalCount,
 } from './cart';
+import { ITEM_FAILED, ITEM_UNORDERED } from './enum-values';
 
 const spec = (
   id: string,
@@ -31,7 +33,15 @@ const spec = (
 const item = (specId: string, quantity: number, status = OrderItemStatus.UNORDERED) =>
   create(OrderItemSchema, { specId, quantity, status });
 
-const order = (...items: ReturnType<typeof item>[]): Order => create(OrderSchema, { items });
+// The server's goods amount comes with every order: these specs' prices.
+const PRICES: Record<string, bigint> = { s: 25n, snack: 10n, cap: 40n };
+const order = (...items: ReturnType<typeof item>[]): Order =>
+  create(OrderSchema, {
+    items,
+    goodsAmount: items
+      .filter((i) => i.status !== OrderItemStatus.FAILED)
+      .reduce((sum, i) => sum + (PRICES[i.specId] ?? 0n) * BigInt(i.quantity), 0n),
+  });
 
 // Shirt S: 25 each, no limits. Snack: 10 each, 3 left in all, 2 per person.
 // Cap: 40 each, 1 left in all, no per-person limit.
@@ -300,5 +310,49 @@ describe('GroupBuyCart', () => {
     expect(c.quantity('cap')).toBe(1);
     expect(c.canIncrement('cap')).toBe(false);
     expect(c.estimate()).toBe(40n);
+  });
+});
+
+// OR-05: a smaller quantity takes the latest unordered lines first, so what is
+// left is priced by the others.
+describe('specGoods', () => {
+  const spec = { id: 's', priceFinal: 200n };
+  const line = (
+    id: string,
+    unitPrice: bigint,
+    second: number,
+    status: OrderItemStatus = ITEM_UNORDERED,
+  ) =>
+    create(OrderItemSchema, {
+      id,
+      specId: 's',
+      quantity: 1,
+      unitPrice,
+      status,
+      orderedAt: { seconds: BigInt(second) },
+    });
+  const goods = (quantity: number, ...items: ReturnType<typeof line>[]) =>
+    specGoods(spec, quantity, create(OrderSchema, { items }), false);
+
+  it('drops the latest unordered lines, the larger ID at equal times', () => {
+    expect(goods(1, line('b', 210n, 2), line('a', 215n, 1))).toBe(215n);
+    expect(goods(1, line('a', 215n, 1), line('b', 210n, 1))).toBe(215n);
+  });
+
+  it('leaves lines past unordered and failed ones out of the reduction', () => {
+    const ordered = line('z', 190n, 9, OrderItemStatus.ORDERED);
+    expect(goods(1, line('a', 215n, 1), ordered)).toBe(190n);
+    expect(goods(1, line('a', 215n, 1), line('f', 999n, 5, ITEM_FAILED))).toBe(215n);
+  });
+
+  it('takes part of a line', () => {
+    const two = create(OrderItemSchema, {
+      id: 'a',
+      specId: 's',
+      quantity: 2,
+      unitPrice: 215n,
+      status: ITEM_UNORDERED,
+    });
+    expect(specGoods(spec, 1, create(OrderSchema, { items: [two] }), false)).toBe(215n);
   });
 });
