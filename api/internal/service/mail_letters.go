@@ -1,0 +1,206 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
+)
+
+// MailSubjects reads what a letter is about, as it is at the moment of
+// sending; nil results are things that no longer exist.
+type MailSubjects interface {
+	OrderSubject(ctx context.Context, orderID string) (*groupbuy.GroupBuy, *groupbuy.Order, error)
+	RegistrationSubject(ctx context.Context, registrationID string) (*event.Event, *event.Registration, error)
+}
+
+// MailStore is what the sending loop reads and writes.
+type MailStore interface {
+	notify.Outbox
+	MailSubjects
+}
+
+// entry is what one row puts in a letter.
+type entry struct {
+	// what happened, as the subject says it when it is the only thing.
+	what  string
+	lines []string
+	title string
+	link  string
+	// review marks the outcome of a reported payment.
+	review bool
+}
+
+// composers writes the entry of each kind, nil when the row no longer holds
+// (A-20 has the table of conditions).
+var composers map[notify.Kind]func(*MailService, context.Context, notify.Row) (*entry, error)
+
+func init() {
+	composers = map[notify.Kind]func(*MailService, context.Context, notify.Row) (*entry, error){
+		notify.KindPaymentConfirmed: reviewed(payment.RecordConfirmed, "付款已確認", "你回報的 %s 付款已確認。"),
+		notify.KindPaymentRejected:  reviewed(payment.RecordRejected, "付款被退回", "你回報的 %s 付款被退回，詳情請到網站查看。"),
+		notify.KindAmountDue:        (*MailService).amountDue,
+	}
+}
+
+// reviewed is the entry of a payment's outcome, told while the record still
+// has that status.
+func reviewed(status payment.RecordStatus, what, line string) func(*MailService, context.Context, notify.Row) (*entry, error) {
+	return func(s *MailService, ctx context.Context, r notify.Row) (*entry, error) {
+		facts, err := s.outbox.Payments(ctx, []string{r.SubjectID})
+		if err != nil {
+			return nil, err
+		}
+		f, ok := facts[r.SubjectID]
+		if !ok || f.OwnerID != r.UserID || f.Status != string(status) {
+			return nil, nil // gone, or changed again since
+		}
+		link := s.link("g", f.GroupBuyID, "order")
+		if f.EventID != "" {
+			link = s.link("e", f.EventID)
+		}
+		return &entry{what: what, lines: []string{fmt.Sprintf(line, twd(f.Amount))}, title: f.Title, link: link, review: true}, nil
+	}
+}
+
+// owed is an order or a registration the recipient still has something to do
+// about.
+type owed struct {
+	gb    *groupbuy.GroupBuy
+	order *groupbuy.Order
+	ev    *event.Event
+	reg   *event.Registration
+}
+
+// owedBy reads the order or registration id if it is userID's; nil if not.
+func (s *MailService) owedBy(ctx context.Context, id, userID string) (*owed, error) {
+	gb, o, err := s.subjects.OrderSubject(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if o != nil {
+		if o.UserID != userID {
+			return nil, nil
+		}
+		return &owed{gb: gb, order: o}, nil
+	}
+	ev, reg, err := s.subjects.RegistrationSubject(ctx, id)
+	if err != nil || reg == nil || reg.UserID != userID {
+		return nil, err
+	}
+	return &owed{ev: ev, reg: reg}, nil
+}
+
+func (s *MailService) orderEntry(o *owed, what string, lines ...string) *entry {
+	return &entry{what: what, lines: lines, title: o.gb.Title, link: s.link("g", o.gb.ID, "order")}
+}
+
+const amountSubject = "有款項要補"
+
+func amountLine(amount int64) string {
+	return fmt.Sprintf("目前應補 %s。付完請到網站回報。", twd(amount))
+}
+
+// todos is what the home page asks of the order's owner (A-15), and what is
+// still to pay and report.
+func todos(o *owed) ([]groupbuy.TodoKind, int64, error) {
+	totals, err := o.gb.OrderTotals(o.order)
+	if err != nil {
+		return nil, 0, err
+	}
+	amounts := o.gb.Pricing().Amounts(totals)
+	return o.gb.Todos(o.order, amounts), amounts.Summary.Unreported(), nil
+}
+
+// amountDue is told while the home page would ask for the payment.
+func (s *MailService) amountDue(ctx context.Context, r notify.Row) (*entry, error) {
+	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
+	if err != nil || o == nil {
+		return nil, err
+	}
+	if o.reg != nil {
+		due := o.ev.PayDue(o.reg)
+		if due <= 0 {
+			return nil, nil
+		}
+		return &entry{what: amountSubject, lines: []string{amountLine(due)}, title: o.ev.Title, link: s.link("e", o.ev.ID)}, nil
+	}
+	asked, due, err := todos(o)
+	if err != nil || o.gb.Status == groupbuy.GroupBuyStatusDraft || !slices.Contains(asked, groupbuy.TodoPayDifference) {
+		return nil, err
+	}
+	return s.orderEntry(o, amountSubject, amountLine(due)), nil
+}
+
+// composeActivity writes one letter from the rows of one context that still
+// hold.
+func (s *MailService) composeActivity(ctx context.Context, email string, rows []notify.Row) (*letter, error) {
+	slices.SortFunc(rows, func(a, b notify.Row) int { return strings.Compare(a.ID, b.ID) })
+	var held []notify.Row
+	var whats, lines, links []string
+	var title string
+	reviews := true
+	for _, r := range rows {
+		e, err := composers[r.Kind](s, ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		if e == nil {
+			continue
+		}
+		held, title, reviews = append(held, r), e.title, reviews && e.review
+		whats = appendNew(whats, e.what)
+		links = appendNew(links, e.link)
+		for _, line := range e.lines {
+			// The same line twice says one thing; two payments of one amount
+			// are two.
+			if e.review {
+				lines = append(lines, line)
+			} else {
+				lines = appendNew(lines, line)
+			}
+		}
+	}
+	if len(held) == 0 {
+		return nil, nil
+	}
+	subject := whats[0]
+	switch {
+	case len(whats) == 1:
+	case reviews:
+		subject = "付款有更新"
+	default:
+		subject = fmt.Sprintf("有 %d 件事", len(whats))
+	}
+	title = oneLine(title)
+	token, _, err := auth.NewSecret()
+	if err != nil {
+		return nil, err
+	}
+	token, err = s.outbox.UnsubscribeToken(ctx, held[0].UserID, token)
+	if err != nil {
+		return nil, err
+	}
+	off := s.link("notifications", "off", token, string(notify.ClassActivity))
+	body := "「" + title + "」\n\n" + strings.Join(lines, "\n") + "\n\n" + strings.Join(links, "\n") + "\n\n" +
+		"--\n不想再收到訂單、報名與經營的通知信，請打開：\n" + off + "\n"
+	header := ""
+	if s.origin.Scheme == "https" {
+		header = off
+	}
+	return &letter{class: notify.ClassActivity, rows: held,
+		msg: s.message(held, email, "「"+title+"」"+subject, body, header)}, nil
+}
+
+func appendNew(list []string, v string) []string {
+	if slices.Contains(list, v) {
+		return list
+	}
+	return append(list, v)
+}

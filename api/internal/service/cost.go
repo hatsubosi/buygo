@@ -8,6 +8,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // CostView is a cost with its amount in TWD as the group buy converts it
@@ -164,15 +165,15 @@ func (s *GroupBuyService) ConfirmCostShare(ctx context.Context, costID string) (
 			}
 			return groupbuy.CheckCostConfirmable(cost)
 		},
-		func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, error) {
+		func(gb *groupbuy.GroupBuy, cost *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, []notify.Pending, error) {
 			_, shares, err := gb.SplitCost(cost, basis)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if len(shares) == 0 {
-				return nil, fmt.Errorf("%w: 目前沒有任何訂單可以分攤這筆費用", domainerr.ErrFailedPrecondition)
+				return nil, nil, fmt.Errorf("%w: 目前沒有任何訂單可以分攤這筆費用", domainerr.ErrFailedPrecondition)
 			}
-			return shares, nil
+			return shares, s.sharesRaised(c.id, gb, basis, shares), nil
 		})
 	if err != nil {
 		return nil, err

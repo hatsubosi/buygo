@@ -12,6 +12,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // withRegistrationDetails preloads a registration's user and items with who
@@ -103,9 +104,14 @@ func registeredItemIDs(tx *gorm.DB, eventID string, key registrationKey) ([]stri
 	return ids, err
 }
 
-type registrationTx struct{ tx *gorm.DB }
+type registrationTx struct {
+	tx      *gorm.DB
+	notices func(after *event.Registration) []notify.Pending
+}
 
-func (r registrationTx) UsedSeats(eventItemID string) (int, error) {
+func (r *registrationTx) Notices(f func(after *event.Registration) []notify.Pending) { r.notices = f }
+
+func (r *registrationTx) UsedSeats(eventItemID string) (int, error) {
 	var n int64
 	err := r.tx.Raw(`SELECT COALESCE(sum(quantity), 0) FROM registration_items WHERE event_item_id = ?`, eventItemID).Scan(&n).Error
 	return int(n), err
@@ -240,7 +246,7 @@ func saveRegistration(tx *gorm.DB, eventID string, key registrationKey, itemIDs 
 		if row != nil {
 			return nil, nil, conflict()
 		}
-		if _, err := change(registrationTx{tx: tx}, ev, items, nil, false); err != nil {
+		if _, err := change(&registrationTx{tx: tx}, ev, items, nil, false); err != nil {
 			return nil, nil, err
 		}
 		return nil, nil, domainerr.ErrNotFound
@@ -268,7 +274,8 @@ func saveRegistration(tx *gorm.DB, eventID string, key registrationKey, itemIDs 
 		c := *it
 		old[it.EventItemID] = &c
 	}
-	remove, err := change(registrationTx{tx: tx}, ev, items, current, isNew)
+	seen := &registrationTx{tx: tx}
+	remove, err := change(seen, ev, items, current, isNew)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -292,8 +299,15 @@ func saveRegistration(tx *gorm.DB, eventID string, key registrationKey, itemIDs 
 	// Reloaded for the registered quantities this save changed; settings,
 	// prices and discounts cannot have changed (the event row is held FOR
 	// SHARE, and their writers take it FOR UPDATE).
-	ev, err = getEvent(tx, eventID)
-	return stored, ev, err
+	if ev, err = getEvent(tx, eventID); err != nil {
+		return nil, nil, err
+	}
+	if seen.notices != nil {
+		if err := writeNotifications(tx, seen.notices(stored)); err != nil {
+			return nil, nil, err
+		}
+	}
+	return stored, ev, nil
 }
 
 // writeRegistration stores reg against old, its items as locked: each

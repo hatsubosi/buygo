@@ -12,9 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
-	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
 // Mailer hands one letter to the mail server. A failure is a
@@ -42,16 +40,17 @@ var mailBackoff = []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 
 
 // MailService is the sending loop of the outbox (A-20, NT-05 to NT-09).
 type MailService struct {
-	outbox notify.Outbox
-	mailer Mailer
-	now    func() time.Time
-	origin *url.URL
-	limit  int // letters in 24 hours; 0 is no limit
+	outbox   notify.Outbox
+	subjects MailSubjects
+	mailer   Mailer
+	now      func() time.Time
+	origin   *url.URL
+	limit    int // letters in 24 hours; 0 is no limit
 }
 
 // NewMailService creates the loop. origin is the site's public origin, which
 // the links in the letters start with.
-func NewMailService(outbox notify.Outbox, mailer Mailer, now func() time.Time, origin string, dailyLimit int) (*MailService, error) {
+func NewMailService(outbox MailStore, mailer Mailer, now func() time.Time, origin string, dailyLimit int) (*MailService, error) {
 	u, err := url.Parse(strings.TrimSuffix(origin, "/"))
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("mail: site origin %q is not an address", origin)
@@ -59,7 +58,7 @@ func NewMailService(outbox notify.Outbox, mailer Mailer, now func() time.Time, o
 	if limit := dailyLimit; limit > 0 && limit <= minReserve {
 		slog.Warn("BUYGO_MAIL_DAILY_LIMIT leaves no room beside the letters kept for confirmations: no other mail will be sent", "limit", limit)
 	}
-	return &MailService{outbox: outbox, mailer: mailer, now: now, origin: u, limit: dailyLimit}, nil
+	return &MailService{outbox: outbox, subjects: outbox, mailer: mailer, now: now, origin: u, limit: dailyLimit}, nil
 }
 
 // SendDue sends the letters that are due, one at a time, until there is none,
@@ -271,7 +270,7 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row, run *refus
 func (s *MailService) compose(ctx context.Context, rows []notify.Row) (*letter, error) {
 	var class notify.Class
 	for _, r := range rows {
-		if _, ok := paymentLines[r.Kind]; !ok && r.Kind != notify.KindConfirmEmail {
+		if _, ok := composers[r.Kind]; !ok && r.Kind != notify.KindConfirmEmail {
 			return nil, fmt.Errorf("mail: no words for kind %q", r.Kind)
 		}
 		c, err := r.Kind.Class()
@@ -295,7 +294,7 @@ func (s *MailService) compose(ctx context.Context, rows []notify.Row) (*letter, 
 		if to.Email == "" || !to.Confirmed || !to.Activity {
 			return nil, nil
 		}
-		return s.composePayments(ctx, to.Email, rows)
+		return s.composeActivity(ctx, to.Email, rows)
 	}
 	return nil, fmt.Errorf("mail: no letter of class %q", class)
 }
@@ -326,71 +325,6 @@ func (s *MailService) composeConfirmation(ctx context.Context, rows []notify.Row
 		"如果不是你，不用做任何事。\n"
 	return &letter{class: notify.ClassConfirm, rows: rows, requester: who,
 		msg: s.message(rows, change.Email, "請確認你的信箱", body, "")}, nil
-}
-
-// paymentLines is the line of each kind about a payment record, told while the
-// record still has that status.
-var paymentLines = map[notify.Kind]struct {
-	status        payment.RecordStatus
-	subject, line string
-}{
-	notify.KindPaymentConfirmed: {payment.RecordConfirmed, "付款已確認", "你回報的 %s 付款已確認。"},
-	notify.KindPaymentRejected:  {payment.RecordRejected, "付款被退回", "你回報的 %s 付款被退回，詳情請到網站查看。"},
-}
-
-func (s *MailService) composePayments(ctx context.Context, email string, rows []notify.Row) (*letter, error) {
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.SubjectID
-	}
-	facts, err := s.outbox.Payments(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(rows, func(a, b notify.Row) int { return strings.Compare(a.ID, b.ID) })
-	var held []notify.Row
-	var lines []string
-	var fact notify.PaymentFact
-	what := ""
-	for _, r := range rows {
-		f, ok := facts[r.SubjectID]
-		words := paymentLines[r.Kind]
-		if !ok || f.OwnerID != r.UserID || f.Status != string(words.status) {
-			continue // gone, or changed again since
-		}
-		held, lines, fact = append(held, r), append(lines, fmt.Sprintf(words.line, twd(f.Amount))), f
-		switch what {
-		case "", words.subject:
-			what = words.subject
-		default:
-			what = "付款有更新"
-		}
-	}
-	if len(held) == 0 {
-		return nil, nil
-	}
-	title := oneLine(fact.Title)
-	link := s.link("g", fact.GroupBuyID, "order")
-	if fact.EventID != "" {
-		link = s.link("e", fact.EventID)
-	}
-	token, _, err := auth.NewSecret()
-	if err != nil {
-		return nil, err
-	}
-	token, err = s.outbox.UnsubscribeToken(ctx, held[0].UserID, token)
-	if err != nil {
-		return nil, err
-	}
-	off := s.link("notifications", "off", token, string(notify.ClassActivity))
-	body := "「" + title + "」\n\n" + strings.Join(lines, "\n") + "\n\n" + link + "\n\n" +
-		"--\n不想再收到訂單、報名與經營的通知信，請打開：\n" + off + "\n"
-	header := ""
-	if s.origin.Scheme == "https" {
-		header = off
-	}
-	return &letter{class: notify.ClassActivity, rows: held,
-		msg: s.message(held, email, "「"+title+"」"+what, body, header)}, nil
 }
 
 // twd writes an amount as the site does: NT$1,200.

@@ -2,6 +2,8 @@ package event
 
 import (
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
@@ -126,6 +128,18 @@ type LockedItem struct {
 type RegistrationTx interface {
 	// UsedSeats is Σ quantity of the item over every registration.
 	UsedSeats(eventItemID string) (int, error)
+	// Notices has f's rows recorded with the save, after its writes; f gets
+	// the registration as stored. A removal records nothing.
+	Notices(f func(after *Registration) []notify.Pending)
+}
+
+// PayDue is what the home page asks r's owner to pay (A-15): nothing for an
+// archived event, else what is owed and not reported yet.
+func (e *Event) PayDue(r *Registration) int64 {
+	if e.Status == lifecycle.Archived {
+		return 0
+	}
+	return r.Summary().Unreported()
 }
 
 // PaymentMethods are the payment methods e accepts (A-6b, shared with group

@@ -36,6 +36,8 @@ type AdjustmentWrite struct {
 	Insert   *Adjustment
 	Update   *Adjustment
 	DeleteID string
+	// Notices, when set, is recorded with the write.
+	Notices OrderNotices
 }
 
 // FindAdjustment returns o's adjustment with the ID, or nil.

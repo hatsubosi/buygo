@@ -96,6 +96,10 @@ func (s *GroupBuyService) AdjustOrder(ctx context.Context, in AdjustOrderInput) 
 			if err := checkNewOrderHasItems(isNew, wants); err != nil {
 				return nil, err
 			}
+			told, err := s.amountRose(c.id, gb, o)
+			if err != nil {
+				return nil, err
+			}
 			w, _, over, err := applyWants(tx, gb, specs, o, wants, now, false)
 			if err != nil {
 				return nil, err
@@ -105,6 +109,7 @@ func (s *GroupBuyService) AdjustOrder(ctx context.Context, in AdjustOrderInput) 
 				o.ContactPlatform, o.ContactHandle, o.Note = contact.Platform, contact.Handle, contact.Note
 			}
 			o.UpdatedAt = now
+			w.Notices = told
 			return w, nil
 		})
 	if err != nil {
@@ -151,28 +156,32 @@ func (s *GroupBuyService) SetOrderPickup(ctx context.Context, in SetOrderPickupI
 		return nil, fmt.Errorf("%w: 請選擇取貨方式或設定超商連結", ErrInvalidArgument)
 	}
 	now := s.now()
-	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error {
+	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (groupbuy.OrderNotices, error) {
 		if err := checkFulfillmentRead(c, gb); err != nil {
-			return err
+			return nil, err
+		}
+		told, err := s.amountRose(c.id, gb, o)
+		if err != nil {
+			return nil, err
 		}
 		if in.ExternalURL != nil {
 			if *in.ExternalURL != "" {
 				if err := checkURL("超商連結", *in.ExternalURL); err != nil {
-					return err
+					return nil, err
 				}
 			}
 			o.PickupExternalURL = *in.ExternalURL
 		}
 		if in.Pickup != nil {
 			if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
-				return err
+				return nil, err
 			}
 			if o.PickupType != groupbuy.PickupTypeStore {
 				o.PickupExternalDoneAt = nil // only a store pickup has a store system to fill in
 			}
 		}
 		o.UpdatedAt = now
-		return nil
+		return told, nil
 	})
 	if err != nil {
 		return nil, err
@@ -229,7 +238,16 @@ func (s *GroupBuyService) writeAdjustment(ctx context.Context, orderID, adjustme
 		if err := managedPaymentCheck(c, gb, adjustmentID != "", o.UserID); err != nil {
 			return nil, err
 		}
-		return change(c, o)
+		told, err := s.amountRose(c.id, gb, o)
+		if err != nil {
+			return nil, err
+		}
+		w, err := change(c, o)
+		if err != nil {
+			return nil, err
+		}
+		w.Notices = told
+		return w, nil
 	})
 	if err != nil {
 		return nil, err

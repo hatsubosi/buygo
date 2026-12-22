@@ -237,6 +237,7 @@ func (s *EventService) AdjustRegistration(ctx context.Context, in AdjustRegistra
 		if isNew && r.User != nil && r.User.SuspendedAt != nil {
 			return false, fmt.Errorf("%w: 這位使用者已被停權，不能替他建立報名", ErrFailedPrecondition)
 		}
+		s.registrationRose(tx, c.id, r)
 		if err := applySeats(tx, items, r, wants); err != nil {
 			return false, err
 		}

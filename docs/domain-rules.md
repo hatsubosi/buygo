@@ -331,3 +331,5 @@
 | NT-14 | 刪除自己會清掉信箱確認、待確認的信箱、退訂 token、開關與沒寄的通知，寄信紀錄留著；每日清除結束 30 天的通知、過期的待確認信箱、48 小時前的寄信紀錄 | `TestRule_NT14_DeletingOneself`、`TestRule_NT14_DeletingWhileAResultIsWritten`、`TestRule_NT14_DeletingWithEverySwitchOn`、`TestRule_NT14_DailyPurge` |
 | NT-15 | 從備份還原後、API 啟動前，沒寄出的通知全部標成不寄 | `TestRule_NT15_RestoreSkipsUnsent` |
 | NT-16 | 自己做的事不通知自己：寫入的人就是收件人時（例如管理員確認自己回報的付款、調整自己的訂單），不記任何通知 | `TestRule_NT16_OwnAction_PaymentReview`、`TestRule_NT16_OwnAction_EventPaymentReview` |
+| NT-17 | 管理者的寫入讓訂單或報名的應付金額變高時（確定分攤、重新計價、加減項、調整訂單、改取貨方式、調整報名），在同一筆交易記下「要補款」給本人；應付不變或變低、分到 0 元、本人自己存、現場報名都不記 | `TestRule_NT17_AmountRose`、`TestRule_NT17_AmountRose_OrderMadeByAManager`、`TestRule_NT17_NotRecorded`、`TestRule_NT17_NotRecordedWithMailOff`、`TestRule_NT17_ShareOfZero`、`TestRule_NT17_Registration` |
+| NT-18 | 「要補款」寄的時候，首頁「我要處理的事」會列出這筆補款才寄（草稿與已封存不寄），寫本人當下扣掉已回報後的應補金額；一封裡同一句話只寫一次，多件事的主旨是「有 N 件事」 | `TestRule_NT18_AmountLetter`、`TestRule_NT18_AmountCheckedWhenSent`、`TestRule_NT18_RegistrationAmountLetter`、`TestRule_NT18_SeveralThingsInOneLetter` |

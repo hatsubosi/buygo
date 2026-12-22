@@ -2,6 +2,7 @@ package groupbuy
 
 import (
 	"fmt"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"slices"
 	"strings"
 	"time"
@@ -269,4 +270,17 @@ func (g *GroupBuy) Todos(o *Order, a OrderAmounts) []TodoKind {
 // by it; GetMyTodos lists them with Todos).
 func (g *GroupBuy) NeedsAction(o *Order, a OrderAmounts) bool {
 	return len(g.Todos(o, a)) > 0
+}
+
+// OrderNotices is what a write of one order has to tell people, decided from
+// the order as stored; gb is the group buy it was stored under.
+type OrderNotices func(gb *GroupBuy, after *Order) ([]notify.Pending, error)
+
+// Payable is what o owes in all, never below zero.
+func (g *GroupBuy) Payable(o *Order) (int64, error) {
+	t, err := g.OrderTotals(o)
+	if err != nil {
+		return 0, err
+	}
+	return g.Pricing().Amounts(t).Summary.Payable, nil
 }

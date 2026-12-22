@@ -9,6 +9,7 @@ import (
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
@@ -55,4 +56,17 @@ func writeNotifications(tx *gorm.DB, rows []notify.Pending) error {
 		DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`,
 		pq.Array(ids), pq.Array(kinds), pq.Array(users), pq.Array(contexts), pq.Array(subjects),
 		pq.Array(created), pq.Array(notBefore)).Error
+}
+
+// writeOrderNotices is writeNotifications for a write of one order; notices
+// nil records nothing.
+func writeOrderNotices(tx *gorm.DB, notices groupbuy.OrderNotices, gb *groupbuy.GroupBuy, after *groupbuy.Order) error {
+	if notices == nil {
+		return nil
+	}
+	rows, err := notices(gb, after)
+	if err != nil {
+		return err
+	}
+	return writeNotifications(tx, rows)
 }

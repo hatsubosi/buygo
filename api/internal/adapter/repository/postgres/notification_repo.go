@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,6 +10,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
@@ -386,4 +389,40 @@ func (r *NotificationRepository) Purge(ctx context.Context, now time.Time) (int6
 		total += res.RowsAffected
 	}
 	return total, nil
+}
+
+// OrderSubject returns an order and its group buy as they are now; nil when
+// there is none.
+func (r *NotificationRepository) OrderSubject(ctx context.Context, orderID string) (*groupbuy.GroupBuy, *groupbuy.Order, error) {
+	db := r.db.WithContext(ctx)
+	o, err := getOrder(db, orderID)
+	if errors.Is(err, domainerr.ErrNotFound) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	gb, err := getGroupBuy(db, o.GroupBuyID)
+	if errors.Is(err, domainerr.ErrNotFound) {
+		return nil, nil, nil
+	}
+	return gb, o, err
+}
+
+// RegistrationSubject is OrderSubject for a registration.
+func (r *NotificationRepository) RegistrationSubject(ctx context.Context, registrationID string) (*event.Event, *event.Registration, error) {
+	db := r.db.WithContext(ctx)
+	var ids []string
+	if err := db.Raw(`SELECT event_id FROM registrations WHERE id = ?`, registrationID).Scan(&ids).Error; err != nil || len(ids) == 0 {
+		return nil, nil, err
+	}
+	ev, err := getEvent(db, ids[0])
+	if err != nil {
+		return nil, nil, err
+	}
+	reg, err := getRegistrationByID(db, ev, registrationID)
+	if errors.Is(err, domainerr.ErrNotFound) {
+		return nil, nil, nil
+	}
+	return ev, reg, err
 }

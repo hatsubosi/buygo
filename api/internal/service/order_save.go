@@ -353,22 +353,22 @@ func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupI
 		return nil, fmt.Errorf("%w: 請選擇取貨方式或回報已填好", ErrInvalidArgument)
 	}
 	now := s.now()
-	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error {
+	o, gb, err := s.repo.UpdateOrderPickup(ctx, in.OrderID, func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (groupbuy.OrderNotices, error) {
 		if o.UserID != c.id {
-			return ErrNotFound
+			return nil, ErrNotFound
 		}
 		if o.User.Deleted() {
-			return ErrUnauthorized
+			return nil, ErrUnauthorized
 		}
 		if gb.Status == groupbuy.GroupBuyStatusArchived {
-			return failed("團購已封存，不能再改取貨方式")
+			return nil, failed("團購已封存，不能再改取貨方式")
 		}
 		if in.Pickup != nil {
 			if o.HasDeliveredItem() {
-				return fmt.Errorf("%w: 已有商品發送完成，不能再改取貨方式", ErrFailedPrecondition)
+				return nil, fmt.Errorf("%w: 已有商品發送完成，不能再改取貨方式", ErrFailedPrecondition)
 			}
 			if err := gb.ApplyPickup(o, *in.Pickup); err != nil {
-				return err
+				return nil, err
 			}
 			if o.PickupType != groupbuy.PickupTypeStore {
 				o.PickupExternalDoneAt = nil // only a store pickup has a store system to fill in
@@ -376,12 +376,12 @@ func (s *GroupBuyService) UpdateMyPickup(ctx context.Context, in UpdateMyPickupI
 		}
 		if in.ExternalDone {
 			if gb.StoreLink(o) == "" {
-				return fmt.Errorf("%w: 這張訂單還沒有可以填寫的超商連結", ErrFailedPrecondition)
+				return nil, fmt.Errorf("%w: 這張訂單還沒有可以填寫的超商連結", ErrFailedPrecondition)
 			}
 			o.PickupExternalDoneAt = &now
 		}
 		o.UpdatedAt = now
-		return nil
+		return nil, nil
 	})
 	if err != nil {
 		return nil, err

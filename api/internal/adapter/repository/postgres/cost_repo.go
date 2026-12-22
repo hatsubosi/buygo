@@ -11,6 +11,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
@@ -282,7 +283,7 @@ func (r *GroupBuyRepository) WriteCost(ctx context.Context, costID string, chang
 // ConfirmCostShare freezes a cost's shares; see groupbuy.Repository.
 func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string, now time.Time,
 	check func(gb *groupbuy.GroupBuy, c *groupbuy.Cost) error,
-	split func(gb *groupbuy.GroupBuy, c *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, error),
+	split func(gb *groupbuy.GroupBuy, c *groupbuy.Cost, basis []groupbuy.OrderBasis) ([]*groupbuy.CostShare, []notify.Pending, error),
 ) (*groupbuy.Cost, *groupbuy.GroupBuy, error) {
 	var stored *groupbuy.Cost
 	var gb *groupbuy.GroupBuy
@@ -312,7 +313,7 @@ func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string
 			locked[id] = true
 		}
 		basis = slices.DeleteFunc(basis, func(b groupbuy.OrderBasis) bool { return !locked[b.OrderID] })
-		shares, err := split(gb, c, basis)
+		shares, notices, err := split(gb, c, basis)
 		if err != nil {
 			return err
 		}
@@ -331,7 +332,10 @@ func (r *GroupBuyRepository) ConfirmCostShare(ctx context.Context, costID string
 		if stored, err = getCost(tx, c.ID, false); err != nil {
 			return err
 		}
-		return withConfirmedShares(tx, stored)
+		if err := withConfirmedShares(tx, stored); err != nil {
+			return err
+		}
+		return writeNotifications(tx, notices)
 	})
 	if err != nil {
 		return nil, nil, txError(err)

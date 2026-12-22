@@ -474,8 +474,10 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 		}
 		// Products and prices may have changed after the first read, before
 		// the spec locks; the response is computed from what holds now.
-		gb, err = getGroupBuy(tx, groupBuyID)
-		return err
+		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
+		return writeOrderNotices(tx, w.Notices, gb, stored)
 	})
 	if err != nil {
 		return nil, nil, txError(err)
@@ -484,7 +486,7 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 }
 
 // UpdateOrderPickup runs a pickup change; see groupbuy.Repository.
-func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *groupbuy.GroupBuy, o *groupbuy.Order) error) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
+func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *groupbuy.GroupBuy, o *groupbuy.Order) (groupbuy.OrderNotices, error)) (*groupbuy.Order, *groupbuy.GroupBuy, error) {
 	var stored *groupbuy.Order
 	var gb *groupbuy.GroupBuy
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -517,7 +519,8 @@ func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID stri
 		if err != nil {
 			return err
 		}
-		if err := change(gb, o); err != nil {
+		notices, err := change(gb, o)
+		if err != nil {
 			return err
 		}
 		m := model.FromDomainOrder(o)
@@ -527,8 +530,10 @@ func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID stri
 			Updates(m).Error; err != nil {
 			return err
 		}
-		stored, err = getOrder(tx, orderID)
-		return err
+		if stored, err = getOrder(tx, orderID); err != nil {
+			return err
+		}
+		return writeOrderNotices(tx, notices, gb, stored)
 	})
 	if err != nil {
 		return nil, nil, txError(err)

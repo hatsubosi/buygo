@@ -9,6 +9,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // OrderBasis reads the group buy and its orders; see groupbuy.Repository.
@@ -45,7 +46,9 @@ WHERE s.id = oi.spec_id AND o.id = oi.order_id AND o.group_buy_id = ?
 	AND oi.spec_id IN ? AND oi.order_id IN ?`
 
 // RepriceOrders re-prices the group buy's orders; see groupbuy.Repository.
-func (r *GroupBuyRepository) RepriceOrders(ctx context.Context, groupBuyID string, check func(gb *groupbuy.GroupBuy) error) (*groupbuy.GroupBuy, []groupbuy.OrderBasis, []groupbuy.OrderBasis, error) {
+func (r *GroupBuyRepository) RepriceOrders(ctx context.Context, groupBuyID string, check func(gb *groupbuy.GroupBuy) error,
+	notices func(gb *groupbuy.GroupBuy, before, after []groupbuy.OrderBasis) []notify.Pending,
+) (*groupbuy.GroupBuy, []groupbuy.OrderBasis, []groupbuy.OrderBasis, error) {
 	var gb *groupbuy.GroupBuy
 	var before, after []groupbuy.OrderBasis
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -95,7 +98,7 @@ func (r *GroupBuyRepository) RepriceOrders(ctx context.Context, groupBuyID strin
 			return err
 		}
 		after = slices.DeleteFunc(after, unlocked)
-		return nil
+		return writeNotifications(tx, notices(gb, before, after))
 	})
 	if err != nil {
 		return nil, nil, nil, txError(err)

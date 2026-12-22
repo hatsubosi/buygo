@@ -69,8 +69,10 @@ func (r *GroupBuyRepository) WriteOrderAdjustment(ctx context.Context, orderID, 
 		if res.RowsAffected != 1 {
 			return conflict()
 		}
-		stored, err = getOrder(tx, orderID)
-		return err
+		if stored, err = getOrder(tx, orderID); err != nil {
+			return err
+		}
+		return writeOrderNotices(tx, w.Notices, gb, stored)
 	})
 	if err != nil {
 		return nil, nil, txError(err)

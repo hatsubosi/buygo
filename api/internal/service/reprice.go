@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // RepriceRow is one order of a RepriceOrders result.
@@ -50,7 +51,10 @@ func (s *GroupBuyService) RepriceOrders(ctx context.Context, groupBuyID string, 
 			}
 		}
 	} else {
-		gb, before, after, err = s.repo.RepriceOrders(ctx, groupBuyID, check)
+		gb, before, after, err = s.repo.RepriceOrders(ctx, groupBuyID, check,
+			func(gb *groupbuy.GroupBuy, before, after []groupbuy.OrderBasis) []notify.Pending {
+				return s.basisRose(c.id, gb, before, after)
+			})
 	}
 	if err != nil {
 		return nil, err

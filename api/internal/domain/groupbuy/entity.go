@@ -2,6 +2,7 @@ package groupbuy
 
 import (
 	"context"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -514,7 +515,7 @@ type Repository interface {
 	// with updated_at. It returns the order as stored and the group buy as
 	// read after the write. domainerr.ErrNotFound when the order does not
 	// exist; on any error nothing is written.
-	UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *GroupBuy, o *Order) error) (*Order, *GroupBuy, error)
+	UpdateOrderPickup(ctx context.Context, orderID string, change func(gb *GroupBuy, o *Order) (OrderNotices, error)) (*Order, *GroupBuy, error)
 	// WriteOrderPayment changes a payment record of an order: the order is
 	// orderID, or the one paymentID belongs to (a payment of a registration
 	// is NotFound). It locks the order row, then the payment row (A-6b), then
@@ -558,7 +559,7 @@ type Repository interface {
 	// its spec's current price (A-10): the group buy FOR SHARE, check,
 	// every spec FOR UPDATE by ID, the orders before, the UPDATE, the
 	// orders after.
-	RepriceOrders(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (gb *GroupBuy, before, after []OrderBasis, err error)
+	RepriceOrders(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error, notices func(gb *GroupBuy, before, after []OrderBasis) []notify.Pending) (gb *GroupBuy, before, after []OrderBasis, err error)
 	// ProfitBasis reads, from one snapshot, the group buy, every order of
 	// it with its totals and every cost with its confirmed shares (A-11).
 	ProfitBasis(ctx context.Context, groupBuyID string, check func(gb *GroupBuy) error) (*GroupBuy, []OrderBasis, []*Cost, error)
@@ -577,7 +578,7 @@ type Repository interface {
 	// share_confirmed_at to now. It returns the cost with its confirmed
 	// shares, and the group buy.
 	ConfirmCostShare(ctx context.Context, costID string, now time.Time, check func(gb *GroupBuy, c *Cost) error,
-		split func(gb *GroupBuy, c *Cost, basis []OrderBasis) ([]*CostShare, error)) (*Cost, *GroupBuy, error)
+		split func(gb *GroupBuy, c *Cost, basis []OrderBasis) ([]*CostShare, []notify.Pending, error)) (*Cost, *GroupBuy, error)
 	// UnconfirmCostShare locks like WriteCost and, if check passes, deletes
 	// the cost's shares and clears share_confirmed_at.
 	UnconfirmCostShare(ctx context.Context, costID string, now time.Time, check func(gb *GroupBuy, c *Cost) error) (*Cost, *GroupBuy, error)
@@ -770,4 +771,6 @@ type OrderWrite struct {
 	Insert  []*OrderItem
 	Changes []ItemChange
 	Delete  bool
+	// Notices, when set, is recorded with the write (not with a Delete).
+	Notices OrderNotices
 }

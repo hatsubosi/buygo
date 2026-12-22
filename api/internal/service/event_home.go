@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
-	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 )
 
 var _ EventHomeSource = (*EventService)(nil)
@@ -39,10 +38,7 @@ func (s *EventService) RegistrationTodos(ctx context.Context) ([]*Todo, error) {
 	}
 	var todos []*Todo
 	for _, r := range regs {
-		if events[r.EventID].Status == lifecycle.Archived {
-			continue
-		}
-		if due := r.Summary().Unreported(); due > 0 {
+		if due := events[r.EventID].PayDue(r); due > 0 {
 			todos = append(todos, &Todo{Kind: groupbuy.TodoPayDifference, EventID: r.EventID,
 				Title: events[r.EventID].Title, Amount: due})
 		}

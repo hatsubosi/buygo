@@ -3,10 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
+	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
@@ -189,3 +192,72 @@ func (s *AddressService) TurnOff(ctx context.Context, token string, class notify
 func precondition(msg string) error { return fmt.Errorf("%w: %s", ErrFailedPrecondition, msg) }
 
 func tooOften(msg string) error { return fmt.Errorf("%w: %s", ErrResourceExhausted, msg) }
+
+// amountRose is what a manager's write of one order records: its member hears
+// of it when what they owe went up (NT-17). Call it before the change.
+func (s *GroupBuyService) amountRose(actorID string, gb *groupbuy.GroupBuy, o *groupbuy.Order) (groupbuy.OrderNotices, error) {
+	if !s.mailOn {
+		return nil, nil
+	}
+	before, err := gb.Payable(o)
+	if err != nil {
+		return nil, err
+	}
+	return func(gb *groupbuy.GroupBuy, after *groupbuy.Order) ([]notify.Pending, error) {
+		now, err := gb.Payable(after)
+		if err != nil || now <= before {
+			return nil, err
+		}
+		return notices(notify.KindAmountDue, actorID, after.ID, after.ID, s.now(), after.UserID), nil
+	}, nil
+}
+
+// sharesRaised is amountRose for every order a cost share is confirmed on.
+func (s *GroupBuyService) sharesRaised(actorID string, gb *groupbuy.GroupBuy, basis []groupbuy.OrderBasis, shares []*groupbuy.CostShare) []notify.Pending {
+	if !s.mailOn {
+		return nil
+	}
+	added := make(map[string]int64, len(shares))
+	for _, sh := range shares {
+		added[sh.OrderID] = sh.Amount
+	}
+	after := slices.Clone(basis)
+	for i := range after {
+		after[i].Totals.CostShares += added[after[i].OrderID]
+	}
+	return s.basisRose(actorID, gb, basis, after)
+}
+
+// basisRose records the orders of after that owe more than in before.
+func (s *GroupBuyService) basisRose(actorID string, gb *groupbuy.GroupBuy, before, after []groupbuy.OrderBasis) []notify.Pending {
+	if !s.mailOn {
+		return nil
+	}
+	pricing := gb.Pricing()
+	was := make(map[string]int64, len(before))
+	for _, b := range before {
+		was[b.OrderID] = pricing.Amounts(b.Totals).Summary.Payable
+	}
+	var out []notify.Pending
+	for _, b := range after {
+		if old, ok := was[b.OrderID]; ok && pricing.Amounts(b.Totals).Summary.Payable > old {
+			out = append(out, notices(notify.KindAmountDue, actorID, b.OrderID, b.OrderID, s.now(), b.User.ID)...)
+		}
+	}
+	return out
+}
+
+// registrationRose is amountRose for a registration a manager changes. Call
+// it before the change.
+func (s *EventService) registrationRose(tx event.RegistrationTx, actorID string, r *event.Registration) {
+	if !s.mailOn {
+		return
+	}
+	before := r.Summary().Payable
+	tx.Notices(func(after *event.Registration) []notify.Pending {
+		if after.Summary().Payable <= before {
+			return nil
+		}
+		return notices(notify.KindAmountDue, actorID, after.ID, after.ID, s.now(), after.UserID)
+	})
+}
