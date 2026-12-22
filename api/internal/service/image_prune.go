@@ -263,6 +263,13 @@ func (r *pruneRun) look(ctx context.Context) error {
 	if err != nil {
 		return refuse("cannot list the bucket: %v", err)
 	}
+	// Ages decide what is moved and what is deleted for good, so a picture
+	// listed with no time is no ground to act on: it would count as ancient.
+	for _, o := range objects {
+		if o.LastModified.IsZero() && o.Key != pruneClockKey {
+			return refuse("the bucket lists an object without a modification time")
+		}
+	}
 	r.storeNow = r.now
 	if r.opts.Apply {
 		if err := r.readStoreClock(ctx); err != nil {

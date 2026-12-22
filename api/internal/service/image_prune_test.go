@@ -573,6 +573,13 @@ func TestRule_UP05_Refusals(t *testing.T) {
 		"the database fails":  func(_ *fakeStore, r *fakeRefs) { r.snapshotErr = errors.New("boom") },
 		"the listing fails":   func(s *fakeStore, _ *fakeRefs) { s.listErr = errors.New("boom") },
 		"another run is busy": func(_ *fakeStore, r *fakeRefs) { r.locked = true },
+		// A minute old, but listed with no time at all: it must not count as old.
+		"a listed picture has no time": func(s *fakeStore, _ *fakeRefs) {
+			s.listed[s.add(newKey(), time.Minute)] = time.Time{}
+		},
+		"a listed trash picture has no time": func(s *fakeStore, _ *fakeRefs) {
+			s.listed[s.add("trash/"+newKey(), time.Minute)] = time.Time{}
+		},
 		"the clock marker cannot be written": func(s *fakeStore, _ *fakeRefs) {
 			s.putErr[clockKey] = errors.New("boom")
 		},
