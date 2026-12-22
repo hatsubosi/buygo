@@ -3,7 +3,7 @@
   [big]="false"
   backLabel="我的訂單"
   [backLink]="'/g/' + id() + '/order'"
-  [footer]="ready() && !!order() && !gone()"
+  [footer]="ready() && !!order() && !gone() && accepted().length > 0"
 >
   @if (gb()?.settings?.title; as name) {
     <span stepTags class="of">{{ name }}</span>
@@ -21,6 +21,10 @@
     </ui-empty>
   } @else if (gone()) {
     <ui-empty message="這筆付款紀錄已經不能修改">
+      <a uiButton="primary" [routerLink]="['/g', id(), 'order']">回到我的訂單</a>
+    </ui-empty>
+  } @else if (accepted().length === 0) {
+    <ui-empty message="這個團購還沒有設定付款方式，請聯絡主辦人">
       <a uiButton="primary" [routerLink]="['/g', id(), 'order']">回到我的訂單</a>
     </ui-empty>
   } @else {

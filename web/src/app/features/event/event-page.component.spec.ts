@@ -486,6 +486,24 @@ describe('EventPageComponent', () => {
 });
 
 describe('EventPayPageComponent', () => {
+  it('says there is no payment method instead of a form nobody can send', async () => {
+    const ev = event();
+    if (ev.settings?.payment) {
+      ev.settings.payment.cashEnabled = false;
+      ev.settings.payment.transferEnabled = false;
+    }
+    const t = await setup(EventPayPageComponent, { reg: registration(), ev });
+    expect(t.el.querySelector('form')).toBeNull();
+    expect(t.el.querySelector('ui-empty')?.textContent).toContain(
+      '這個活動還沒有設定付款方式，請聯絡主辦人',
+    );
+    const back = must(t.el.querySelector('ui-empty a'));
+    expect(back.textContent?.trim()).toBe('回到活動頁');
+    expect(back.getAttribute('href')).toBe('/e/e1');
+    expect(t.button('送出，等待確認')).toBeUndefined();
+    expect(t.events.addMyPayment).not.toHaveBeenCalled();
+  });
+
   it('reports a payment on the registration and goes back to the event', async () => {
     const t = await setup(EventPayPageComponent, { reg: registration() });
     expect(t.el.textContent).toContain('目前應補 NT$700');

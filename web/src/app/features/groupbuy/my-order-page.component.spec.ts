@@ -116,13 +116,20 @@ async function setup<T>(
     query?: Record<string, string>;
     contacts?: GroupBuySettings['organizerContacts'];
     status?: LifecycleStatus;
+    /** Neither cash nor transfer is on: data from before GB-21. */
+    noMethod?: boolean;
   } = {},
 ) {
   const current = o.order ?? order();
+  const gb = groupBuy(o.contacts);
+  if (o.noMethod && gb.settings?.payment) {
+    gb.settings.payment.cashEnabled = false;
+    gb.settings.payment.transferEnabled = false;
+  }
   const groupBuys = {
     getGroupBuy: vi.fn().mockResolvedValue({
       groupBuy: {
-        ...groupBuy(o.contacts),
+        ...gb,
         effectiveStatus: o.status ?? LifecycleStatus.OPEN,
       },
       products: [],
@@ -460,6 +467,19 @@ describe('PayPageComponent', () => {
       }),
     );
     expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1', 'order']);
+  });
+
+  it('says there is no payment method instead of a form nobody can send', async () => {
+    const t = await setup(PayPageComponent, { noMethod: true });
+    expect(t.el.querySelector('form')).toBeNull();
+    expect(t.el.querySelector('ui-empty')?.textContent).toContain(
+      '這個團購還沒有設定付款方式，請聯絡主辦人',
+    );
+    const back = must(t.el.querySelector('ui-empty a'));
+    expect(back.textContent?.trim()).toBe('回到我的訂單');
+    expect(back.getAttribute('href')).toBe('/g/g1/order');
+    expect(t.button('送出，等待確認')).toBeUndefined();
+    expect(t.groupBuys.addMyPayment).not.toHaveBeenCalled();
   });
 
   it('blocks a bad transfer and shows the error under the field', async () => {
