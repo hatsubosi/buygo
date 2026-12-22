@@ -108,12 +108,9 @@ const NO_SUCH_USER = '找不到這位使用者，請確認 ID 是否完整';
     }
 
     @if (editable()) {
+      <p class="hint">對方在「個人」頁看得到自己的使用者 ID。</p>
       <div class="adds">
-        <ui-field
-          label="加入 VIP（使用者 ID）"
-          hint="對方在「個人」頁看得到自己的使用者 ID。"
-          [error]="addError()"
-        >
+        <ui-field label="加入 VIP（使用者 ID）" [error]="addError()">
           <input
             uiInput
             autocomplete="off"

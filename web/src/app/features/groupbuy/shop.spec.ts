@@ -21,12 +21,18 @@ import {
   maxReasonText,
   nextStepLabel,
   nextStepPath,
-  priceLabel,
+  priceParts,
   specsInColumns,
   stateWords,
   stripView,
   summaryLines,
 } from './shop';
+
+/** The label and amount as the page reads them together. */
+const priceLabel = (p: Parameters<typeof priceParts>[0]) => {
+  const { lead, amount } = priceParts(p);
+  return lead ? `${lead} ${amount}` : amount;
+};
 
 // 2026-11-30 12:00 Taipei.
 const NOW = new Date('2026-11-30T04:00:00Z');

@@ -15,7 +15,7 @@ import { availabilityText, isLowStock, limitNote } from './shop';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiTag],
   template: `
-    <span>{{ lead() }}</span>
+    <span class="lead">{{ lead() }}</span>
     @if (low()) {
       <ui-tag tone="warn">{{ stock() }}</ui-tag>
     } @else {
@@ -23,6 +23,8 @@ import { availabilityText, isLowStock, limitNote } from './shop';
     }
     <span>{{ limit() }}</span>
   `,
+  // The price and its 「VIP 價」 stay together.
+  styles: '.lead { white-space: nowrap; }',
 })
 export class StockNoteComponent {
   readonly spec = input.required<ProductSpec>();

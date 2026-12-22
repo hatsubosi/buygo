@@ -5,7 +5,8 @@ import type { Product } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
-import { isPlainProduct, priceLabel, productCount, specsInColumns } from './shop';
+import { PriceLabelComponent } from './price-label';
+import { heldNote, isPlainProduct, priceParts, productCount, specsInColumns } from './shop';
 import { SpecChoiceComponent } from './spec-choice';
 import { StockNoteComponent } from './stock-note';
 
@@ -21,7 +22,14 @@ import { StockNoteComponent } from './stock-note';
 @Component({
   selector: 'app-product-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ProductImageComponent, SpecChoiceComponent, StockNoteComponent, UiTag],
+  imports: [
+    RouterLink,
+    PriceLabelComponent,
+    ProductImageComponent,
+    SpecChoiceComponent,
+    StockNoteComponent,
+    UiTag,
+  ],
   host: {
     '[class.plain]': 'plain()',
     '[class.is-lit]': 'plain() && chosen() > 0',
@@ -39,7 +47,7 @@ import { StockNoteComponent } from './stock-note';
       <a class="ui-hit" [routerLink]="detailLink()">{{ product().name }}</a>
     </h2>
     <p class="meta">
-      <span class="price">{{ price() }}</span>
+      <app-price-label class="price" [price]="price()" />
       @if (plain()) {
         <span class="stock">
           <app-stock-note [spec]="product().specs[0]" [quiet]="closed()" />
@@ -52,6 +60,9 @@ import { StockNoteComponent } from './stock-note';
         >詳情</a
       >
     </p>
+    @if (plain() && held()) {
+      <p class="held">{{ held() }}</p>
+    }
     @if (plain()) {
       <app-spec-choice
         class="end"
@@ -84,7 +95,11 @@ export class ProductCardComponent {
   protected readonly detailLink = computed(() => ['/g', this.groupBuyId(), 'p', this.product().id]);
   protected readonly plain = computed(() => isPlainProduct(this.product()));
   protected readonly columns = computed(() => specsInColumns(this.product()));
-  protected readonly price = computed(() => priceLabel(this.product(), this.cart.vip()));
+  protected readonly price = computed(() => priceParts(this.product(), this.cart.vip()));
+  /** Said here for a plain product, by the spec otherwise (app-spec-choice). */
+  protected readonly held = computed(() =>
+    heldNote(this.cart.heldAtOtherPrice(this.product().specs[0]?.id ?? '')),
+  );
   /** How many of it: chosen while open, ordered once nothing can change. */
   protected readonly chosen = computed(() =>
     productCount(this.product(), this.closed() ? this.cart.ordered() : this.cart.quantities()),

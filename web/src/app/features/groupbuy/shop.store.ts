@@ -82,7 +82,9 @@ export class GroupBuyShop {
         this.cart.updateOrder(order, isOpen(res.groupBuy, new Date()));
       } else {
         this.cart.start(id, res.products, order, res.groupBuy.viewerIsVip);
-        this.cart.restore(this.auth.user()?.id ?? '');
+        // As with a newer order: once nothing can be changed, a kept choice is dropped.
+        if (isOpen(res.groupBuy, new Date())) this.cart.restore(this.auth.user()?.id ?? '');
+        else this.cart.discardStash();
       }
     } catch (err) {
       if (generation !== this.generation || !fresh) return;

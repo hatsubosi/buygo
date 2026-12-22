@@ -36,6 +36,9 @@ import { ManagerService } from '../../../../core/manager/manager.service';
 import { FavoritesService } from '../../../../core/user/favorites.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { AdjustOrderPageComponent } from './adjust-order-page.component';
+import type { AddProductsData } from './add-products-dialog';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { of } from 'rxjs';
 
 const GB = create(GroupBuySchema, {
   id: 'g1',
@@ -753,6 +756,22 @@ describe('the prices on the adjust screen', () => {
     expect(row(t)).toBe('NT$320，新增 NT$390');
     expect(t.el.textContent).not.toContain('VIP');
   });
+
+  for (const [who, listed, vip] of [
+    ['a VIP', 'u-mia', true],
+    ['anyone else', 'u-other', false],
+  ] as const) {
+    it(`asks the add-products dialog for ${who}'s prices`, async () => {
+      const t = await setup({ order: unordered(), vips: [listed] });
+      const open = vi
+        .spyOn(TestBed.inject(UiDialog), 'open')
+        .mockReturnValue({ closed: of(undefined) } as never);
+      Array.from(t.el.querySelectorAll('button'))
+        .find((b) => b.textContent?.trim() === '加入其他商品')
+        ?.click();
+      expect((open.mock.calls[0][1]?.data as AddProductsData).vip).toBe(vip);
+    });
+  }
 
   it('shows the load error with a retry when the VIP list cannot be read', async () => {
     const t = await setup({

@@ -600,8 +600,8 @@ describe('VIP prices', () => {
       specs: [{ id: 'gift-s', isDefault: true, priceFinal: 50n, vipPriceFinal: 0n }],
     }),
   ];
-  const gb = (viewerIsVip: boolean) =>
-    create(GroupBuySchema, { ...groupBuy(), vipExchangeRate: '0.18', viewerIsVip });
+  const gb = (viewerIsVip: boolean, canManage = false) =>
+    create(GroupBuySchema, { ...groupBuy(), vipExchangeRate: '0.18', viewerIsVip, canManage });
   const price = (el: HTMLElement, id: string) =>
     el.querySelector(`[data-testid="product-${id}"] .price`)?.textContent?.trim();
   const facts = (el: HTMLElement) =>
@@ -622,12 +622,25 @@ describe('VIP prices', () => {
   });
 
   it('shows someone who is not a VIP, a manager included, the normal price', async () => {
-    const t = await setup(ShopPageComponent, { gb: gb(false), products });
+    const t = await setup(ShopPageComponent, { gb: gb(false, true), products });
     expect(price(t.el, 'shirt')).toBe('NT$280');
     expect(price(t.el, 'gift')).toBe('NT$50');
     expect(t.el.textContent).not.toContain('VIP');
     await t.click('增加 黑 S');
     expect(t.el.querySelector('ui-summary')?.textContent).toContain('280');
+  });
+
+  // The label and the amount each stay whole; where both do not fit, the
+  // label takes its own line above.
+  it('keeps the label and the amount apart, neither one breaking', async () => {
+    const t = await setup(ShopPageComponent, { gb: gb(true), products });
+    const el = t.el.querySelector<HTMLElement>(
+      '[data-testid="product-shirt"] .price',
+    ) as HTMLElement;
+    expect(getComputedStyle(el).flexWrap).toBe('wrap');
+    const parts = [...el.querySelectorAll<HTMLElement>('span')];
+    expect(parts.map((s) => s.textContent)).toEqual(['VIP 價', 'NT$240']);
+    expect(parts.map((s) => getComputedStyle(s).whiteSpace)).toEqual(['nowrap', 'nowrap']);
   });
 
   it("says VIP 價 on the product's page too", async () => {
@@ -794,5 +807,114 @@ describe('an order with lines at an earlier price', () => {
     expect(total(t.el)).toContain('431');
     await t.click('增加 黑 S');
     expect(total(t.el)).toContain('630');
+  });
+});
+
+// A closed group buy takes no change: whatever was chosen and not sent is gone.
+describe('an unsaved choice once the group buy has closed', () => {
+  const tee = [
+    create(ProductSchema, {
+      id: 'shirt',
+      name: 'HEATTECH',
+      priceFinal: 210n,
+      specs: [{ id: 'black-s', name: '黑 S', priceFinal: 210n }],
+    }),
+  ];
+  const held = () =>
+    create(OrderSchema, {
+      id: 'o1',
+      goodsAmount: 430n,
+      items: [{ id: 'a', specId: 'black-s', quantity: 2, unitPrice: 215n }],
+    });
+  const summary = (el: HTMLElement) => el.querySelector('ui-summary')?.textContent;
+
+  it('is dropped by a newer read, which shows what the order holds', async () => {
+    const t = await setup(ShopPageComponent, { products: tee, order: held(), signedIn: true });
+    await t.click('增加 黑 S');
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: groupBuy({ status: LifecycleStatus.CLOSED }),
+      products: tee,
+    });
+    await TestBed.inject(GroupBuyShop).load('g1');
+    await t.settle();
+    const cart = TestBed.inject(GroupBuyCart);
+    expect(cart.quantity('black-s')).toBe(2);
+    expect(cart.changed()).toBe(false);
+    expect(cart.estimate()).toBe(430n);
+  });
+
+  it('is not put back after signing in', async () => {
+    sessionStorage.setItem(
+      CART_STASH_KEY,
+      JSON.stringify({ groupBuyId: 'g1', userId: '', quantities: [['black-s', 5]] }),
+    );
+    const t = await setup(ShopPageComponent, {
+      gb: groupBuy({ status: LifecycleStatus.CLOSED }),
+      products: tee,
+      order: held(),
+      signedIn: true,
+    });
+    expect(summary(t.el)).toContain('2 件');
+    expect(summary(t.el)).toContain('430');
+    expect(summary(t.el)).not.toContain('1,060');
+    expect(TestBed.inject(GroupBuyCart).quantity('black-s')).toBe(2);
+    expect(sessionStorage.getItem(CART_STASH_KEY)).toBeNull();
+  });
+});
+
+// The estimate counts held pieces at their own price, so a card that shows
+// another price says why.
+describe('held pieces at another price than today', () => {
+  const tee = (priceFinal: bigint, vipPriceFinal?: bigint, isDefault = false) => [
+    create(ProductSchema, {
+      id: 'shirt',
+      name: 'HEATTECH',
+      priceFinal,
+      vipPriceFinal,
+      specs: [
+        { id: 'black-s', name: isDefault ? '' : '黑 S', isDefault, priceFinal, vipPriceFinal },
+      ],
+    }),
+  ];
+  const order = create(OrderSchema, {
+    id: 'o1',
+    goodsAmount: 660n,
+    items: [{ id: 'a', specId: 'black-s', quantity: 2, unitPrice: 330n }],
+  });
+  const note = '已訂的 2 件照下單時的單價';
+  const vip = create(GroupBuySchema, {
+    ...groupBuy(),
+    vipExchangeRate: '0.2',
+    viewerIsVip: true,
+  });
+
+  for (const [what, isDefault] of [
+    ['a named spec', false],
+    ['a plain product', true],
+  ] as const) {
+    it(`says so by ${what}, on the list and on the product's page`, async () => {
+      for (const page of [ShopPageComponent, ProductPageComponent]) {
+        const t = await setup<object>(page, {
+          gb: vip,
+          products: tee(330n, 300n, isDefault),
+          order,
+          signedIn: true,
+        });
+        expect(t.el.textContent?.split(note)).toHaveLength(2);
+        TestBed.resetTestingModule();
+      }
+    });
+  }
+
+  it("says nothing when they are at today's price, or nothing is held", async () => {
+    for (const held of [order, undefined]) {
+      const t = await setup(ShopPageComponent, {
+        products: tee(330n),
+        order: held,
+        signedIn: true,
+      });
+      expect(t.el.textContent).not.toContain('照下單時的單價');
+      TestBed.resetTestingModule();
+    }
   });
 });

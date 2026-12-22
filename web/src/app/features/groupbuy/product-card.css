@@ -97,6 +97,14 @@
   grid-row: 2;
 }
 
+/* A plain product's held pieces at another price: a line of its own. */
+.held {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
 /* Two columns; one long name puts every spec on its own row. */
 .specs {
   grid-column: 1 / -1;

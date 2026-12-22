@@ -287,7 +287,8 @@ export class GroupBuyCart {
   }
 
   /**
-   * without touching the selection.
+   * Takes a newer read of the products (coming back from the detail page)
+   * without touching the selection; updateOrder takes the order's.
    */
   updateProducts(products: readonly Product[], vip = false): void {
     this.state.update((s) => ({ ...s, products, vip }));
@@ -365,6 +366,22 @@ export class GroupBuyCart {
     } catch {
       // Storage blocked: nothing could have been kept.
     }
+  }
+
+  /**
+   * The pieces of a spec the order holds, when any of them is at another unit
+   * price than this member pays today; else 0 (VP-03).
+   */
+  heldAtOtherPrice(specId: string): number {
+    const s = this.state();
+    const spec = s.products.flatMap((p) => p.specs).find((x) => x.id === specId);
+    if (!spec) return 0;
+    const today = memberPrice(spec, s.vip);
+    const lines = (s.order?.items ?? []).filter(
+      (i) => i.specId === specId && i.status !== ITEM_FAILED,
+    );
+    if (!lines.some((i) => i.unitPrice !== undefined && i.unitPrice !== today)) return 0;
+    return lines.reduce((n, i) => n + i.quantity, 0);
   }
 
   quantity(specId: string): number {

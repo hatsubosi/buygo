@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
@@ -21,7 +29,11 @@ export const PICKUP_NOT_FOUND_TEXT = '找不到這筆訂單，或你不是這個
   imports: [UiLoadError, UiNotFound, UiPage, UiPageHeader, UiSkeleton],
   template: `
     <ui-page>
-      <ui-page-header backLabel="我經營的" backLink="/manage" heading="" />
+      <ui-page-header
+        [backLabel]="manages() ? '我經營的' : '首頁'"
+        [backLink]="manages() ? '/manage' : '/'"
+        heading=""
+      />
       @if (notFound()) {
         <ui-not-found [message]="notFoundText" />
       } @else if (loadFailed(); as failed) {
@@ -35,6 +47,9 @@ export const PICKUP_NOT_FOUND_TEXT = '找不到這筆訂單，或你不是這個
 export class PickupPageComponent implements OnInit {
   private readonly groupBuys = inject(GroupBuyService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  /** 我經營的 opens only for someone who manages something. */
+  protected readonly manages = computed(() => !!this.auth.user()?.managesAnything);
   private readonly code = inject(ActivatedRoute).snapshot.paramMap.get('code') ?? '';
 
   protected readonly notFoundText = PICKUP_NOT_FOUND_TEXT;

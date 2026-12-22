@@ -108,7 +108,12 @@ p {
 .adds {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
+}
+
+.adds ui-field {
+  flex: 1 1 240px;
 }
 
 .favs-failed {

@@ -16,7 +16,7 @@
               <ui-tag [tone]="s.tone">{{ s.label }}</ui-tag>
               <span data-testid="state-words">{{ s.words }}</span>
             }
-            <span class="price">{{ price() }}</span>
+            <app-price-label class="price" [price]="price()" />
             @if (!plain()) {
               <span>· {{ p.specs.length }} 種規格</span>
             }

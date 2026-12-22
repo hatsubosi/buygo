@@ -2,14 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { PICKUP_NOT_FOUND_TEXT, PickupPageComponent } from './pickup-page.component';
 
-async function setup(orderByPickupCode: ReturnType<typeof vi.fn>) {
+async function setup(orderByPickupCode: ReturnType<typeof vi.fn>, managesAnything = true) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: GroupBuyService, useValue: { orderByPickupCode } },
+      { provide: AuthService, useValue: { user: () => ({ managesAnything }) } },
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { paramMap: convertToParamMap({ code: 'code-9' }) } },
@@ -50,6 +52,14 @@ describe('PickupPageComponent', () => {
     expect(back?.getAttribute('href')).toBe('/manage');
     expect(t.el.querySelector('ui-load-error')).toBeNull();
     expect(t.navigate).not.toHaveBeenCalled();
+  });
+
+  it('leads someone who manages nothing to 首頁 instead', async () => {
+    const t = await setup(vi.fn().mockRejectedValue(new ConnectError('x', Code.NotFound)), false);
+    const back = t.el.querySelector('ui-page-header a');
+    expect(back?.textContent).toContain('首頁');
+    expect(back?.textContent).not.toContain('我經營的');
+    expect(back?.getAttribute('href')).toBe('/');
   });
 
   it('offers to read again on any other failure', async () => {

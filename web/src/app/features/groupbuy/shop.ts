@@ -50,19 +50,27 @@ export function vipLead(item: Priced, vip: boolean): string {
  * NT$280, or NT$280 起 when the specs cost different amounts; a VIP's own
  * prices, said to be VIP 價.
  */
-export function priceLabel(product: Product, vip = false): string {
+export function priceParts(product: Product, vip = false): { lead: string; amount: string } {
   const prices = product.specs.map((s) => memberPrice(s, vip));
   if (prices.length === 0) {
-    return vipLead(product, vip) + formatTwd(memberPrice(product, vip));
+    return {
+      lead: vipLead(product, vip).trim(),
+      amount: formatTwd(memberPrice(product, vip)),
+    };
   }
-  const lead = product.specs.some((s) => isVipPrice(s, vip)) ? 'VIP 價 ' : '';
+  const lead = product.specs.some((s) => isVipPrice(s, vip)) ? 'VIP 價' : '';
   let min = prices[0];
   let max = prices[0];
   for (const p of prices) {
     if (p < min) min = p;
     if (p > max) max = p;
   }
-  return lead + (min === max ? formatTwd(min) : `${formatTwd(min)} 起`);
+  return { lead, amount: min === max ? formatTwd(min) : `${formatTwd(min)} 起` };
+}
+
+/** Why the estimate differs from the price shown: held pieces keep theirs (VP-03). */
+export function heldNote(pieces: number): string {
+  return pieces > 0 ? `已訂的 ${pieces} 件照下單時的單價` : '';
 }
 
 /** 剩 3, 已售完, or 不限量 (the spec's cap over everyone). */

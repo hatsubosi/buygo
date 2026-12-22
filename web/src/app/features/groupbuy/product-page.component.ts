@@ -11,12 +11,13 @@ import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../shared/ui/state-card/state-card';
 import { UiTag } from '../../shared/ui/tag/tag';
+import { PriceLabelComponent } from './price-label';
 import { ProductImageComponent } from './product-image';
 import {
   externalLink,
   isOpen,
   isPlainProduct,
-  priceLabel,
+  priceParts,
   productCount,
   stateTone,
   stripView,
@@ -45,6 +46,7 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
     UiLoadError,
     UiNotFound,
     UiTag,
+    PriceLabelComponent,
     ProductImageComponent,
     SpecChoiceComponent,
   ],
@@ -77,7 +79,7 @@ export class ProductPageComponent {
   });
   protected readonly price = computed(() => {
     const p = this.product();
-    return p ? priceLabel(p, this.cart.vip()) : '';
+    return p ? priceParts(p, this.cart.vip()) : { lead: '', amount: '' };
   });
   protected readonly source = computed(() => externalLink(this.product()?.sourceUrl ?? ''));
   /** Said under the name only once nobody can order: 已截止 無法再下單. */

@@ -119,6 +119,18 @@ describe('VipsSectionComponent', () => {
     expect(rows).toEqual([2, 0]);
   });
 
+  it('lines each button up with the bottom of its input', async () => {
+    const t = await setup();
+    const rows = [...t.el.querySelectorAll<HTMLElement>('.adds')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(getComputedStyle(row).alignItems).toBe('flex-end');
+      // Nothing under the input inside the field, or "bottom" is not the input's.
+      expect(row.querySelector('.ui-field__hint')).toBeNull();
+    }
+    expect(t.el.textContent).toContain('對方在「個人」頁看得到自己的使用者 ID。');
+  });
+
   it('offers no edit on an archived group buy', async () => {
     const t = await setup({ effectiveStatus: LifecycleStatus.ARCHIVED });
     expect(t.rows()).toEqual(['Mia']);

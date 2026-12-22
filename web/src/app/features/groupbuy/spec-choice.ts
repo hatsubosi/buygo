@@ -5,7 +5,7 @@ import { GroupBuyCart, memberPrice } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiStepper } from '../../shared/ui/stepper/stepper';
-import { externalLink, maxReasonText, vipLead } from './shop';
+import { externalLink, heldNote, maxReasonText, vipLead } from './shop';
 import { StockNoteComponent } from './stock-note';
 
 /**
@@ -38,6 +38,9 @@ import { StockNoteComponent } from './stock-note';
           <span class="note">
             <app-stock-note [spec]="spec()" [lead]="lead()" [quiet]="closed()" />
           </span>
+          @if (held()) {
+            <span class="note">{{ held() }}</span>
+          }
           @if (detailed() && source(); as link) {
             <a class="source" [href]="link.href" target="_blank" rel="noopener noreferrer">
               來源連結 · {{ link.domain }}
@@ -78,6 +81,7 @@ export class SpecChoiceComponent {
   protected readonly itemName = computed(() =>
     this.named() ? this.spec().name : this.product().name,
   );
+  protected readonly held = computed(() => heldNote(this.cart.heldAtOtherPrice(this.spec().id)));
   protected readonly qty = computed(() => this.cart.quantities().get(this.spec().id) ?? 0);
   protected readonly bounds = computed(() => this.cart.bounds(this.spec().id));
   protected readonly max = computed(() => this.bounds().max ?? null);
