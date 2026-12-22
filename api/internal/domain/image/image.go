@@ -8,6 +8,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Limits of one uploaded file. The browser shrinks pictures first, so only
@@ -37,6 +38,74 @@ func NewKey(purpose Purpose, userID, id string) string {
 }
 
 var keyPattern = regexp.MustCompile(`^(cover|product|spec)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$`)
+
+// ValidKey reports whether key has exactly the shape NewKey gives. Anything
+// else in a bucket is not an upload of this application.
+func ValidKey(key string) bool { return keyPattern.MatchString(key) }
+
+// FileID is the random uuid a key's file is named by: its last segment
+// without ".webp".
+func FileID(key string) string {
+	return strings.TrimSuffix(key[strings.LastIndexByte(key, '/')+1:], ".webp")
+}
+
+// uuidLen is the length of a uuid written with its hyphens.
+const uuidLen = 36
+
+var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// References is what the database says about pictures (UP-05): the keys its
+// picture columns hold, and every uuid written anywhere in its texts. The
+// second covers an address under any host, percent-encoded or pasted into a
+// description, and a column added later.
+type References struct{ keys, ids map[string]struct{} }
+
+// NewReferences gives an empty set.
+func NewReferences() *References {
+	return &References{keys: map[string]struct{}{}, ids: map[string]struct{}{}}
+}
+
+// AddKey records the value of a picture key column.
+func (r *References) AddKey(key string) {
+	if key != "" {
+		r.keys[key] = struct{}{}
+	}
+}
+
+// AddText records every uuid-shaped run in text, whatever its case, also
+// ones that overlap or are glued to other characters.
+func (r *References) AddText(text string) {
+	text = strings.ToLower(text)
+	for i := 0; i+uuidLen <= len(text); i++ {
+		// The hyphen test spares the pattern almost every position.
+		if text[i+8] == '-' && uuidPattern.MatchString(text[i:i+uuidLen]) {
+			r.ids[text[i:i+uuidLen]] = struct{}{}
+		}
+	}
+}
+
+// Has reports whether key is referenced: a picture column holds it, or its
+// file's uuid is written somewhere.
+func (r *References) Has(key string) bool {
+	if _, ok := r.keys[key]; ok {
+		return true
+	}
+	_, ok := r.ids[FileID(key)]
+	return ok
+}
+
+// Empty reports whether nothing at all is referenced.
+func (r *References) Empty() bool { return len(r.keys) == 0 && len(r.ids) == 0 }
+
+// Stored is what the storage says about one object.
+type Stored struct {
+	Key          string
+	Size         int64
+	LastModified time.Time
+}
+
+// ErrNoObject is the storage's answer that it has no object at a key.
+var ErrNoObject = errors.New("image: no such object")
 
 // Owned reports whether key has the upload key format, was uploaded for
 // purpose, and by userID.

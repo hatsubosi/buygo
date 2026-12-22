@@ -157,7 +157,23 @@ func New(t testing.TB) *Bucket {
 	if err != nil {
 		t.Fatalf("s3test: create bucket %s: %v", name, err)
 	}
+	// Every bucket takes volumes of the one container; a package with many
+	// tests runs out of them, and later uploads fail, unless buckets are
+	// dropped as soon as their test ends.
+	t.Cleanup(func() { drop(store) })
 	return &Bucket{Store: store, Endpoint: endpoint}
+}
+
+// drop removes the bucket and what is in it, best effort.
+func drop(store *s3store.Store) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if objects, err := store.List(ctx); err == nil {
+		for _, o := range objects {
+			_ = store.Delete(ctx, o.Key)
+		}
+	}
+	_, _ = store.Client().DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: aws.String(store.Bucket())})
 }
 
 // Put stores an object at key.
