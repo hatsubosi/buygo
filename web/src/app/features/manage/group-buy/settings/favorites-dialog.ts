@@ -12,6 +12,8 @@ export interface FavoritesDialogData {
   alreadyIn: ReadonlySet<string>;
   /** 「這一團」 or 「這個活動」. */
   noun: string;
+  /** The words of another list; unset, the managers' ones. */
+  words?: { title: string; already: string; warn: string };
   /** AddManagersFromFavorites; rejects with an Error whose message is the reason. */
   add: (userIds: string[]) => Promise<unknown>;
   /** RemoveFavoriteManager; the only way to take someone who left off the list. */
@@ -24,7 +26,7 @@ export interface FavoritesDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiButton, UiChoice, UiDialogCancel, UiDialogFrame],
   template: `
-    <ui-dialog-frame title="從常用管理員加入" [error]="error()" style="max-height: 80vh">
+    <ui-dialog-frame [title]="words.title" [error]="error()" style="max-height: 80vh">
       @if (people().length === 0) {
         <p>常用名單是空的。</p>
       } @else {
@@ -40,7 +42,7 @@ export interface FavoritesDialogData {
                 /><span class="who"
                   ><strong>{{ user.displayName }}</strong>
                   @if (isIn(user.id)) {
-                    <small>已經是{{ data.noun }}的管理員</small>
+                    <small>{{ words.already }}</small>
                   }
                 </span>
               </ui-choice>
@@ -58,9 +60,7 @@ export interface FavoritesDialogData {
           }
         </ul>
       }
-      <p class="warn">
-        勾選的人會直接成為管理員，不用再接受邀請。管理員看得到所有成員的收件資料與付款紀錄。
-      </p>
+      <p class="warn">{{ words.warn }}</p>
       <ng-container uiDialogFooter>
         <button uiButton="secondary" type="button" uiDialogCancel>取消</button>
         <button
@@ -109,6 +109,11 @@ export interface FavoritesDialogData {
 export class FavoritesDialogComponent {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
   protected readonly data = inject<FavoritesDialogData>(DIALOG_DATA);
+  protected readonly words = this.data.words ?? {
+    title: '從常用管理員加入',
+    already: `已經是${this.data.noun}的管理員`,
+    warn: '勾選的人會直接成為管理員，不用再接受邀請。管理員看得到所有成員的收件資料與付款紀錄。',
+  };
   protected readonly people = signal(this.data.favorites);
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly removing = signal('');

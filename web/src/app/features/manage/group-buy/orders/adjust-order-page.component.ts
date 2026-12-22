@@ -145,6 +145,10 @@ export class AdjustOrderPageComponent implements OnInit {
   protected readonly groupMissing = computed(() => this.manager.frameFailure() === 'missing');
   protected readonly groupBuy = signal<GroupBuy | null>(null);
   protected readonly products = signal<readonly Product[]>([]);
+  /** The group buy's VIPs, read only while it has a VIP rate (VP-07). */
+  private readonly vipIds = signal<ReadonlySet<string>>(new Set());
+  /** The order's member is one: the prices on screen are theirs, not mine. */
+  private readonly memberIsVip = computed(() => this.vipIds().has(this.user()?.id ?? ''));
   protected readonly order = signal<Order | null>(null);
   /** The member: the order's user, or the one looked up on /new. */
   protected readonly user = signal<UserRef | null>(null);
@@ -188,7 +192,7 @@ export class AdjustOrderPageComponent implements OnInit {
   protected readonly archived = computed(
     () => this.groupBuy()?.effectiveStatus === LifecycleStatus.ARCHIVED,
   );
-  private readonly index = computed(() => specIndex(this.products()));
+  private readonly index = computed(() => specIndex(this.products(), this.memberIsVip()));
   private readonly showPrice = computed(
     () => this.groupBuy()?.settings?.pricingMode !== PricingMode.WHOLE_ORDER,
   );
@@ -248,7 +252,10 @@ export class AdjustOrderPageComponent implements OnInit {
       return {
         specId,
         name: specLabel(info, this.nameFromOrder(specId)),
-        price: this.showPrice() && info?.price !== undefined ? formatTwd(info.price) : '',
+        price:
+          this.showPrice() && info?.price !== undefined
+            ? (info.vipPrice ? 'VIP 價 ' : '') + formatTwd(info.price)
+            : '',
         quantity,
         changed: quantity !== was,
         warning: overLimitText(info, (locked.get(specId) ?? 0) + quantity),
@@ -312,6 +319,8 @@ export class AdjustOrderPageComponent implements OnInit {
         this.groupBuys.getGroupBuy(this.id),
         this.orderId ? this.manager.getOrder(this.orderId) : Promise.resolve(undefined),
       ]);
+      const vips = gb.groupBuy?.vipExchangeRate ? await this.groupBuys.listVips(this.id) : [];
+      this.vipIds.set(new Set(vips.map((u) => u.id)));
       this.groupBuy.set(gb.groupBuy ?? null);
       this.products.set(gb.products);
       if (order) this.take(order.order ?? null, true);
@@ -425,6 +434,7 @@ export class AdjustOrderPageComponent implements OnInit {
     for (const [specId, n] of this.draft()) held.set(specId, (held.get(specId) ?? 0) + n);
     const data: AddProductsData = {
       products: this.products(),
+      vip: this.memberIsVip(),
       held,
       showPrice: this.showPrice(),
     };

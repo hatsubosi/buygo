@@ -165,7 +165,7 @@ export class CheckoutPageComponent {
   /** The side column's sheet: what was chosen, the shipping, what it adds up to. */
   protected readonly heading = computed(() => `你選了 ${this.cart.count()} 件`);
   protected readonly lines = computed(() =>
-    summaryLines(this.shop.products(), this.cart.quantities()),
+    summaryLines(this.shop.products(), this.cart.quantities(), this.cart.vip()),
   );
   /** 運費（自取）once a pickup is chosen here. */
   protected readonly shippingLabel = computed(() =>

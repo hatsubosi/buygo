@@ -1,18 +1,21 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import type { Product } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { MAX_ITEM_QUANTITY } from '../../../../core/groupbuy/cart';
+import type { Product, ProductSpec } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { MAX_ITEM_QUANTITY, memberPrice } from '../../../../core/groupbuy/cart';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialogCancel, UiDialogFrame } from '../../../../shared/ui/dialog/dialog-frame';
 import { UiDialogRef } from '../../../../shared/ui/dialog/dialog.service';
 import { UiStepper } from '../../../../shared/ui/stepper/stepper';
+import { vipLead } from '../../../groupbuy/shop';
 import { overLimitText, specIndex } from './order-view';
 
 export interface AddProductsData {
   products: readonly Product[];
   /** Non-failed pieces the member already has per spec (ordered + unordered draft). */
   held: ReadonlyMap<string, number>;
+  /** The order's member is on the VIP list: their prices are shown (VP-03). */
+  vip?: boolean;
   /** Whole-order pricing shows no unit price. */
   showPrice: boolean;
 }
@@ -39,7 +42,7 @@ export interface AddProductsData {
                 }
                 <span class="sub">
                   @if (data.showPrice) {
-                    {{ price(s.priceFinal) }}・
+                    {{ price(s) }}・
                   }
                   已有 {{ held(s.id) }}
                 </span>
@@ -104,13 +107,14 @@ export interface AddProductsData {
 export class AddProductsDialogComponent {
   private readonly ref = inject<UiDialogRef<ReadonlyMap<string, number>>>(UiDialogRef);
   protected readonly data = inject<AddProductsData>(DIALOG_DATA);
-  private readonly index = specIndex(this.data.products);
+  private readonly index = specIndex(this.data.products, this.data.vip);
 
   protected readonly added = signal<Record<string, number>>({});
   protected readonly count = computed(() => Object.values(this.added()).reduce((t, n) => t + n, 0));
 
-  protected price(amount: bigint): string {
-    return formatTwd(amount);
+  protected price(spec: ProductSpec): string {
+    const vip = this.data.vip ?? false;
+    return vipLead(spec, vip) + formatTwd(memberPrice(spec, vip));
   }
 
   protected held(specId: string): number {

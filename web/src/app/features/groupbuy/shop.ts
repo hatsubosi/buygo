@@ -8,7 +8,7 @@ import {
   type Product,
   type ProductSpec,
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import type { SpecBounds } from '../../core/groupbuy/cart';
+import { isVipPrice, memberPrice, type Priced, type SpecBounds } from '../../core/groupbuy/cart';
 import { formatPrice, formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import type { UiTagTone } from '../../shared/ui/tag/tag';
 import { formatDeadline, formatTime, isSameDay } from '../../shared/utils/local-time';
@@ -35,17 +35,28 @@ export function specsInColumns(product: Product): boolean {
   return product.specs.every((s) => [...s.name].length <= SPEC_NAME_COLUMN_MAX);
 }
 
-/** NT$280, or NT$280 起 when the specs cost different amounts. */
-export function priceLabel(product: Product): string {
-  const prices = product.specs.map((s) => s.priceFinal);
-  if (prices.length === 0) return formatTwd(product.priceFinal);
+/** 「VIP 價 」 before a price that is this member's VIP price (VP-08), else nothing. */
+export function vipLead(item: Priced, vip: boolean): string {
+  return isVipPrice(item, vip) ? 'VIP 價 ' : '';
+}
+
+/**
+ * NT$280, or NT$280 起 when the specs cost different amounts; a VIP's own
+ * prices, said to be VIP 價.
+ */
+export function priceLabel(product: Product, vip = false): string {
+  const prices = product.specs.map((s) => memberPrice(s, vip));
+  if (prices.length === 0) {
+    return vipLead(product, vip) + formatTwd(memberPrice(product, vip));
+  }
+  const lead = product.specs.some((s) => isVipPrice(s, vip)) ? 'VIP 價 ' : '';
   let min = prices[0];
   let max = prices[0];
   for (const p of prices) {
     if (p < min) min = p;
     if (p > max) max = p;
   }
-  return min === max ? formatTwd(min) : `${formatTwd(min)} 起`;
+  return lead + (min === max ? formatTwd(min) : `${formatTwd(min)} 起`);
 }
 
 /** 剩 3, 已售完, or 不限量 (the spec's cap over everyone). */
@@ -92,16 +103,19 @@ export interface Fact {
 
 /**
  * What the page says about the group buy under its name: 截止 (沒有設定 without
- * a deadline), 匯率 ¥1 = NT$0.215 (only when the prices are not in NT$), 收款
+ * a deadline), 匯率 ¥1 = NT$0.215 (only when the prices are not in NT$; a VIP
+ * reads VIP 匯率 and their own), 收款
  * 訂時先收 (when set) and 主辦 小安.
  */
 export function groupBuyFacts(gb: GroupBuy, now: Date): Fact[] {
   const s = gb.settings;
   const facts: Fact[] = [{ label: '截止', value: stripView(gb, now).deadline }];
   if (s && s.sourceCurrency && s.sourceCurrency !== 'TWD' && s.exchangeRate) {
+    const own = gb.viewerIsVip && !!gb.vipExchangeRate;
+    const rate = own ? gb.vipExchangeRate : s.exchangeRate;
     facts.push({
-      label: '匯率',
-      value: `${formatPrice(s.sourceCurrency, '1')} = NT$${s.exchangeRate}`,
+      label: own ? 'VIP 匯率' : '匯率',
+      value: `${formatPrice(s.sourceCurrency, '1')} = NT$${rate}`,
     });
   }
   const timing = paymentTimingLabel(s?.paymentTiming);
@@ -248,7 +262,7 @@ export interface SummaryLine {
   specId: string;
   name: string;
   quantity: number;
-  /** price_final × quantity, an estimate like the total. */
+  /** The member's price × quantity, an estimate like the total. */
   amount: bigint;
 }
 
@@ -256,6 +270,7 @@ export interface SummaryLine {
 export function summaryLines(
   products: readonly Product[],
   quantities: ReadonlyMap<string, number>,
+  vip = false,
 ): SummaryLine[] {
   const out: SummaryLine[] = [];
   for (const p of products) {
@@ -266,7 +281,7 @@ export function summaryLines(
           specId: s.id,
           name: lineName(p, s),
           quantity,
-          amount: s.priceFinal * BigInt(quantity),
+          amount: memberPrice(s, vip) * BigInt(quantity),
         });
       }
     }

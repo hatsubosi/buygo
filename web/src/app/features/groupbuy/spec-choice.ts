@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import type { Product, ProductSpec } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyCart } from '../../core/groupbuy/cart';
+import { GroupBuyCart, memberPrice } from '../../core/groupbuy/cart';
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiIcon } from '../../shared/ui/icon/icon';
 import { UiStepper } from '../../shared/ui/stepper/stepper';
-import { externalLink, maxReasonText } from './shop';
+import { externalLink, maxReasonText, vipLead } from './shop';
 import { StockNoteComponent } from './stock-note';
 
 /**
@@ -87,9 +87,11 @@ export class SpecChoiceComponent {
   );
   protected readonly reason = computed(() => maxReasonText(this.bounds()));
   /** The spec's own price before what is left, on the product's page. */
-  protected readonly lead = computed(() =>
-    this.detailed() ? `${formatTwd(this.spec().priceFinal)} · ` : '',
-  );
+  protected readonly lead = computed(() => {
+    if (!this.detailed()) return '';
+    const [spec, vip] = [this.spec(), this.cart.vip()];
+    return `${vipLead(spec, vip)}${formatTwd(memberPrice(spec, vip))} · `;
+  });
   /** Nobody may add any: 已售完 and none of it is the member's. */
   protected readonly dimmed = computed(() => this.max() === 0);
   protected readonly source = computed(() => externalLink(this.spec().sourceUrl));

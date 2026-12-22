@@ -1,0 +1,156 @@
+import { TestBed } from '@angular/core/testing';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LifecycleStatus, UserRefSchema } from '../../../../core/api/gen/buygo/v1/common_pb';
+import { GroupBuySchema } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { FavoritesService } from '../../../../core/user/favorites.service';
+import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
+import { UiToastService } from '../../../../shared/ui/toast/toast.service';
+import type { FavoritesDialogData } from './favorites-dialog';
+import { VipsSectionComponent } from './vips-section';
+import type { UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
+
+const MIA = create(UserRefSchema, { id: 'u-mia', displayName: 'Mia' });
+const HUA = create(UserRefSchema, { id: 'u-hua', displayName: '阿華' });
+
+async function setup(extra: MessageInitShape<typeof GroupBuySchema> = {}) {
+  const gb = create(GroupBuySchema, {
+    id: 'g1',
+    isCreator: true,
+    canManage: true,
+    effectiveStatus: LifecycleStatus.OPEN,
+    vipExchangeRate: '0.2',
+    ...extra,
+  });
+  const groupBuys = {
+    listVips: vi.fn().mockResolvedValue([MIA]),
+    setVipRate: vi.fn().mockResolvedValue(gb),
+    addVip: vi.fn().mockResolvedValue(undefined),
+    removeVip: vi.fn().mockResolvedValue(undefined),
+    addVipsFromFavorites: vi.fn().mockResolvedValue(undefined),
+  };
+  const favorites = {
+    listVips: vi.fn().mockResolvedValue([HUA]),
+    addVip: vi.fn().mockResolvedValue(undefined),
+    removeVip: vi.fn().mockResolvedValue(undefined),
+  };
+  const opened: unknown[] = [];
+  const dialog = {
+    open: vi.fn((_: unknown, options: { data: unknown }) => {
+      opened.push(options.data);
+      return { closed: of(true) };
+    }),
+  };
+  const toast = { show: vi.fn() };
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: GroupBuyService, useValue: groupBuys },
+      { provide: FavoritesService, useValue: favorites },
+      { provide: UiDialog, useValue: dialog },
+      { provide: UiToastService, useValue: toast },
+    ],
+  });
+  const fixture = TestBed.createComponent(VipsSectionComponent);
+  fixture.componentRef.setInput('groupBuy', gb);
+  const changed = vi.fn();
+  fixture.componentInstance.changed.subscribe(changed);
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  await settle();
+  const button = (label: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
+  const click = async (label: string) => {
+    const b = button(label);
+    if (!b) throw new Error(`no button: ${label}`);
+    b.click();
+    await settle();
+  };
+  const type = async (testid: string, value: string) => {
+    const input = el.querySelector<HTMLInputElement>(`[data-testid="${testid}"]`);
+    if (!input) throw new Error(`no ${testid}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+  const rows = () =>
+    [...el.querySelectorAll('[data-testid="vip-row"] strong')].map((n) => n.textContent);
+  return { el, groupBuys, favorites, opened, toast, changed, button, click, type, rows, settle };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+// VP-07: the creator edits, a manager only reads.
+describe('VipsSectionComponent', () => {
+  it('lets a manager read the rate and the list, with nothing to edit', async () => {
+    const t = await setup({ isCreator: false });
+    expect(t.el.querySelector('[data-testid="vip-rate-text"]')?.textContent).toContain('0.2');
+    expect(t.rows()).toEqual(['Mia']);
+    expect(t.el.querySelectorAll('button, input')).toHaveLength(0);
+    expect(t.favorites.listVips).not.toHaveBeenCalled();
+  });
+
+  it('offers no edit on an archived group buy', async () => {
+    const t = await setup({ effectiveStatus: LifecycleStatus.ARCHIVED });
+    expect(t.rows()).toEqual(['Mia']);
+    expect(t.el.querySelectorAll('button, input')).toHaveLength(0);
+  });
+
+  it('saves a rate, clears it with an empty field and refuses a bad one', async () => {
+    const t = await setup();
+    expect(t.el.querySelector<HTMLInputElement>('[data-testid="vip-rate"]')?.value).toBe('0.2');
+    for (const bad of ['0', 'abc', '0,2']) {
+      await t.type('vip-rate', bad);
+      await t.click('儲存 VIP 匯率');
+      expect(t.el.textContent).toContain('VIP 匯率要是大於 0 的數字');
+    }
+    expect(t.groupBuys.setVipRate).not.toHaveBeenCalled();
+    await t.type('vip-rate', ' 0.18 ');
+    await t.click('儲存 VIP 匯率');
+    expect(t.groupBuys.setVipRate).toHaveBeenLastCalledWith('g1', '0.18');
+    await t.type('vip-rate', '');
+    await t.click('儲存 VIP 匯率');
+    expect(t.groupBuys.setVipRate).toHaveBeenLastCalledWith('g1', '');
+    expect(t.changed).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds by user ID, says who was not found, and removes', async () => {
+    const t = await setup();
+    await t.click('加入');
+    expect(t.el.textContent).toContain('請貼上使用者 ID');
+    t.groupBuys.addVip.mockRejectedValueOnce(new ConnectError('', Code.NotFound));
+    await t.type('vip-user-id', 'nobody');
+    await t.click('加入');
+    expect(t.el.textContent).toContain('找不到這位使用者');
+    await t.type('vip-user-id', ' U-HUA ');
+    await t.click('加入');
+    expect(t.groupBuys.addVip).toHaveBeenLastCalledWith('g1', 'u-hua');
+    expect(t.groupBuys.listVips).toHaveBeenCalledTimes(2);
+
+    await t.click('移除');
+    await (t.opened[0] as UiConfirmData).run?.();
+    expect(t.groupBuys.removeVip).toHaveBeenCalledWith('g1', 'u-mia');
+  });
+
+  it('keeps the favourite VIPs: the star and adding from them', async () => {
+    const t = await setup();
+    t.el.querySelector<HTMLButtonElement>('.star')?.click();
+    await t.settle();
+    expect(t.favorites.addVip).toHaveBeenCalledWith('u-mia');
+    await t.click('從常用 VIP 加入');
+    const data = t.opened[0] as FavoritesDialogData;
+    expect(data.favorites).toEqual([HUA]);
+    expect(data.alreadyIn.has('u-mia')).toBe(true);
+    await data.add(['u-hua']);
+    expect(t.groupBuys.addVipsFromFavorites).toHaveBeenCalledWith('g1', ['u-hua']);
+    await data.removeFavorite('u-hua');
+    expect(t.favorites.removeVip).toHaveBeenCalledWith('u-hua');
+  });
+});

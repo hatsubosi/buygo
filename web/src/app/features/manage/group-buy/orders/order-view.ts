@@ -17,6 +17,7 @@ import {
   DesiredQuantitySchema,
   type DesiredQuantity,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
+import { isVipPrice, memberPrice } from '../../../../core/groupbuy/cart';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import type { ContactDraft } from '../../../../core/groupbuy/order-draft';
 import type { UiTagTone } from '../../../../shared/ui/tag/tag';
@@ -190,18 +191,24 @@ export interface SpecInfo {
   specName: string;
   /** Unset under whole-order pricing. */
   price?: bigint;
+  /** `price` is the member's VIP price (VP-03). */
+  vipPrice?: boolean;
   perPersonLimit?: number;
 }
 
-/** Spec ID → names, price and limit, from GetGroupBuy's products. */
-export function specIndex(products: readonly Product[]): Map<string, SpecInfo> {
+/**
+ * Spec ID → names, price and limit, from GetGroupBuy's products. The price is
+ * the one the order's member pays: `vip` when they are on the VIP list.
+ */
+export function specIndex(products: readonly Product[], vip = false): Map<string, SpecInfo> {
   const out = new Map<string, SpecInfo>();
   for (const p of products) {
     for (const s of p.specs) {
       out.set(s.id, {
         productName: p.name,
         specName: s.isDefault ? '' : s.name,
-        price: s.priceFinal,
+        price: memberPrice(s, vip),
+        vipPrice: isVipPrice(s, vip),
         perPersonLimit: s.perPersonLimit,
       });
     }

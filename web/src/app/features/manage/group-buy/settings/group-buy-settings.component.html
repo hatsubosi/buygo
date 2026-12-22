@@ -244,6 +244,9 @@
               </div>
               <p class="hint">試算，實際價格以儲存後商品頁顯示的為準。</p>
               <p class="hint">計價方式、實際結匯匯率與重新計價在「費用與獲利」分頁。</p>
+              @if (!isNew && groupBuy(); as gb) {
+                <app-vips-section [groupBuy]="gb" (changed)="refresh()" />
+              }
             </div>
           </ui-fold>
 

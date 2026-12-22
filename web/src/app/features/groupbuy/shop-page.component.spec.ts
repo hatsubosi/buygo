@@ -577,3 +577,59 @@ describe('the organizer contacts on the group buy page (GB-23)', () => {
     expect(t.el.textContent).not.toContain('主辦人聯絡方式');
   });
 });
+
+// VP-08: managers are sent the VIP rate and prices without being VIPs; only
+// viewerIsVip decides what a screen shows.
+describe('VIP prices', () => {
+  const products = [
+    create(ProductSchema, {
+      id: 'shirt',
+      name: 'HEATTECH',
+      priceFinal: 280n,
+      vipPriceFinal: 240n,
+      specs: [{ id: 'black-s', name: '黑 S', remaining: 9, priceFinal: 280n, vipPriceFinal: 240n }],
+    }),
+    create(ProductSchema, {
+      id: 'gift',
+      name: '贈品',
+      priceFinal: 50n,
+      vipPriceFinal: 0n,
+      specs: [{ id: 'gift-s', isDefault: true, priceFinal: 50n, vipPriceFinal: 0n }],
+    }),
+  ];
+  const gb = (viewerIsVip: boolean) =>
+    create(GroupBuySchema, { ...groupBuy(), vipExchangeRate: '0.18', viewerIsVip });
+  const price = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="product-${id}"] .price`)?.textContent?.trim();
+  const facts = (el: HTMLElement) =>
+    [...el.querySelectorAll('[data-testid="facts"] ui-fact')].map((f) =>
+      f.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+  it('shows a VIP their own price and rate, a price of 0 included', async () => {
+    const t = await setup(ShopPageComponent, { gb: gb(true), products });
+    expect(price(t.el, 'shirt')).toBe('VIP 價 NT$240');
+    expect(price(t.el, 'gift')).toBe('VIP 價 NT$0');
+    expect(facts(t.el).join()).toContain('VIP 匯率');
+    expect(facts(t.el).join()).toContain('NT$0.18');
+    await t.click('增加 黑 S');
+    await t.click('增加 贈品');
+    expect(t.el.querySelector('ui-summary')?.textContent).toContain('240');
+    expect(t.el.querySelector('ui-summary')?.textContent).not.toContain('280');
+  });
+
+  it('shows someone who is not a VIP, a manager included, the normal price', async () => {
+    const t = await setup(ShopPageComponent, { gb: gb(false), products });
+    expect(price(t.el, 'shirt')).toBe('NT$280');
+    expect(price(t.el, 'gift')).toBe('NT$50');
+    expect(t.el.textContent).not.toContain('VIP');
+    await t.click('增加 黑 S');
+    expect(t.el.querySelector('ui-summary')?.textContent).toContain('280');
+  });
+
+  it("says VIP 價 on the product's page too", async () => {
+    const t = await setup(ProductPageComponent, { gb: gb(true), products });
+    expect(t.el.querySelector('.price')?.textContent?.trim()).toBe('VIP 價 NT$240');
+    expect(t.el.querySelector('app-spec-choice')?.textContent).toContain('VIP 價 NT$240');
+  });
+});

@@ -123,10 +123,22 @@ interface Setup {
   order?: ReturnType<typeof makeOrder>;
   status?: LifecycleStatus;
   readError?: ConnectError;
+  /** The group buy has a VIP rate and these user IDs are on its list. */
+  vips?: string[];
 }
 
-async function setup({ orderId = 'o1', order = makeOrder(), status, readError }: Setup = {}) {
-  const gb = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
+async function setup(o: Setup = {}) {
+  const { orderId = 'o1', order = makeOrder(), status, readError, vips } = o;
+  const base = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
+  const gb = vips ? create(GroupBuySchema, { ...base, vipExchangeRate: '0.18' }) : base;
+  const products = PRODUCTS.map((p) =>
+    create(ProductSchema, {
+      ...p,
+      specs: p.specs.map((s) =>
+        create(ProductSpecSchema, { ...s, vipPriceFinal: vips ? s.priceFinal - 20n : undefined }),
+      ),
+    }),
+  );
   const reply = { order };
   const manager = {
     frameFailure: signal(''),
@@ -151,7 +163,8 @@ async function setup({ orderId = 'o1', order = makeOrder(), status, readError }:
     listGroupBuyOrders: vi.fn().mockResolvedValue({ orders: [], pageInfo: { total: 0 } }),
   };
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: PRODUCTS }),
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products }),
+    listVips: vi.fn().mockResolvedValue((vips ?? []).map((id) => ({ id }))),
   };
   if (readError) groupBuys.getGroupBuy.mockRejectedValue(readError);
   const favorites = { lookupUser: vi.fn() };
@@ -710,5 +723,22 @@ describe('AdjustOrderPageComponent', () => {
       await settle();
       expect(text(el)).toContain('找不到這位使用者，請確認 ID 是否完整');
     });
+  });
+});
+
+// VP-03: the manager adjusting an order reads the member's price, not their own.
+describe('the prices on the adjust screen', () => {
+  const unordered = () =>
+    makeOrder({ items: [item('i2', 'm', 1, S.UNORDERED)], user: { id: 'u-mia' } });
+
+  it("are the member's VIP prices when the member is on the list", async () => {
+    const t = await setup({ order: unordered(), vips: ['u-mia'] });
+    expect(t.el.textContent).toContain('黑 MVIP 價 NT$370');
+  });
+
+  it('are the normal ones for anyone else', async () => {
+    const t = await setup({ order: unordered(), vips: ['u-other'] });
+    expect(t.el.textContent).toContain('黑 MNT$390');
+    expect(t.el.textContent).not.toContain('VIP');
   });
 });

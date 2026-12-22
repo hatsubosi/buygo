@@ -76,7 +76,7 @@ export class ProductPageComponent {
   });
   protected readonly price = computed(() => {
     const p = this.product();
-    return p ? priceLabel(p) : '';
+    return p ? priceLabel(p, this.cart.vip()) : '';
   });
   protected readonly source = computed(() => externalLink(this.product()?.sourceUrl ?? ''));
   /** Said under the name only once nobody can order: 已截止 無法再下單. */
@@ -99,13 +99,16 @@ export class ProductPageComponent {
   protected readonly productLine = computed(() => {
     const p = this.product();
     if (!p) return '';
-    const amount = summaryLines([p], this.picked()).reduce((s, l) => s + l.amount, 0n);
+    const amount = summaryLines([p], this.picked(), this.cart.vip()).reduce(
+      (s, l) => s + l.amount,
+      0n,
+    );
     const verb = this.closed() ? '已訂' : '已選';
     return `這項商品${verb} ${productCount(p, this.picked())} 件 · ${formatTwd(amount)}`;
   });
   /** 共 4 件 NT$1,240 (估計) */
   protected readonly totalLine = computed(() => {
-    const goods = estimatedGoods(this.picked(), this.shop.products());
+    const goods = estimatedGoods(this.picked(), this.shop.products(), this.cart.vip());
     return `共 ${totalCount(this.picked())} 件 ${formatTwd(goods)}`;
   });
 

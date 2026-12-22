@@ -196,6 +196,33 @@ export class GroupBuyService {
     return (await this.client.addManagersFromFavorites({ groupBuyId, userIds })).managers;
   }
 
+  /** An empty rate clears it (SetGroupBuyVipRate, the creator's). */
+  async setVipRate(groupBuyId: string, vipExchangeRate: string): Promise<GroupBuy> {
+    return required(
+      (await this.client.setGroupBuyVipRate({ groupBuyId, vipExchangeRate })).groupBuy,
+    );
+  }
+
+  /** Every VIP, by display name then user ID; for the managers. */
+  async listVips(groupBuyId: string): Promise<UserRef[]> {
+    return readAllPages(async (page) => {
+      const res = await this.client.listGroupBuyVips({ groupBuyId, page });
+      return { rows: res.users, total: res.pageInfo?.total };
+    });
+  }
+
+  async addVip(groupBuyId: string, userId: string): Promise<void> {
+    await this.client.addGroupBuyVip({ groupBuyId, userId });
+  }
+
+  async removeVip(groupBuyId: string, userId: string): Promise<void> {
+    await this.client.removeGroupBuyVip({ groupBuyId, userId });
+  }
+
+  async addVipsFromFavorites(groupBuyId: string, userIds: string[]): Promise<void> {
+    await this.client.addGroupBuyVipsFromFavorites({ groupBuyId, userIds });
+  }
+
   async listRateRoundingTemplates(): Promise<RateRoundingTemplate[]> {
     return readAllPages(async (page) => {
       const res = await this.client.listRateRoundingTemplates({ page });

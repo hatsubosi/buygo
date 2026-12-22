@@ -31,6 +31,22 @@ export class FavoritesService {
     await this.client.removeFavoriteManager({ userId });
   }
 
+  /** My favourite VIPs (VP-10), by display name then user ID. */
+  async listVips(): Promise<UserRef[]> {
+    return readAllPages(async (page) => {
+      const res = await this.client.listFavoriteVips({ page });
+      return { rows: res.users, total: res.pageInfo?.total };
+    });
+  }
+
+  async addVip(userId: string): Promise<void> {
+    await this.client.addFavoriteVip({ userId });
+  }
+
+  async removeVip(userId: string): Promise<void> {
+    await this.client.removeFavoriteVip({ userId });
+  }
+
   /** The name of a user ID (NotFound when there is no such user). */
   async lookupUser(userId: string): Promise<UserRef | undefined> {
     return (await this.client.lookupUser({ userId })).user;

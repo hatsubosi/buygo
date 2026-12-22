@@ -95,6 +95,7 @@ async function setup(o: Options = {}) {
     updateStatus: vi.fn(),
     deleteGroupBuy: vi.fn().mockResolvedValue(undefined),
     listRateRoundingTemplates: vi.fn().mockResolvedValue([]),
+    listVips: vi.fn().mockResolvedValue([]),
   };
   const uploads = { upload: vi.fn() };
   const opened: { component: unknown; data: unknown }[] = [];
@@ -116,7 +117,7 @@ async function setup(o: Options = {}) {
       { provide: ManagerService, useValue: manager },
       {
         provide: FavoritesService,
-        useValue: { list: listFavorites },
+        useValue: { list: listFavorites, listVips: vi.fn().mockResolvedValue([]) },
       },
       { provide: ImageUploadService, useValue: uploads },
       {
@@ -561,6 +562,15 @@ describe('GroupBuySettingsComponent', () => {
       RoundingMethod.ROUND,
       1,
     ]);
+  });
+
+  // VP-09: a template could change the currency the VIP rate was quoted for.
+  it('applies no rate template while a VIP rate is set', async () => {
+    const ctx = await setup({ gb: groupBuy({ vipExchangeRate: '0.2' }) });
+    ctx.click('套用匯率進位模板');
+    await ctx.settle();
+    expect(ctx.opened).toHaveLength(0);
+    expect(ctx.toast.show).toHaveBeenCalledWith('請先清掉 VIP 匯率');
   });
 
   it('words every status change', () => {

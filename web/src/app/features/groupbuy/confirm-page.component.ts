@@ -93,7 +93,7 @@ export class ConfirmPageComponent {
     return !!gb && isOpen(gb, new Date());
   });
   protected readonly lines = computed(() =>
-    summaryLines(this.shop.products(), this.cart.quantities()),
+    summaryLines(this.shop.products(), this.cart.quantities(), this.cart.vip()),
   );
   protected readonly atOrder = computed(() => {
     const gb = this.shop.groupBuy();

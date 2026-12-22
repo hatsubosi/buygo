@@ -69,6 +69,7 @@ import {
   type StatusKey,
 } from '../../settings-blocks/status-deadline-block';
 import { ManagersSectionComponent } from './managers-section';
+import { VipsSectionComponent } from './vips-section';
 import {
   CURRENCIES,
   describeRounding,
@@ -123,6 +124,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   imports: [
     ReactiveFormsModule,
     ManagersSectionComponent,
+    VipsSectionComponent,
     OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
@@ -451,6 +453,11 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   }
 
   protected openTemplates(): void {
+    // A template may change the currency, which the VIP rate was quoted for (VP-09).
+    if (this.groupBuy()?.vipExchangeRate) {
+      this.toast.show('請先清掉 VIP 匯率');
+      return;
+    }
     const data: TemplateDialogData = { load: () => this.groupBuys.listRateRoundingTemplates() };
     this.dialog
       .open<TemplateDialogComponent, TemplateDialogData, RateRoundingTemplate>(

@@ -99,14 +99,39 @@ export function totalCount(quantities: Quantities): number {
   return n;
 }
 
+/** What a spec or product is priced at: its normal price and, when there is one, its VIP price. */
+export interface Priced {
+  priceFinal: bigint;
+  vipPriceFinal?: bigint;
+}
+
 /**
- * An estimate of the goods amount in TWD: each spec's price_final (PR-13)
- * times its quantity. Shown as 估計 before saving; after saving the order's
+ * Whether `item` is shown at its VIP price: the member is a VIP and there is
+ * one (VP-08). Managers receive VIP prices without being VIPs, so only `vip`
+ * (GroupBuy.viewerIsVip, or for a manager's screen whether the member is on
+ * the list) decides. A VIP price of 0 is a price.
+ */
+export function isVipPrice(item: Priced, vip: boolean): boolean {
+  return vip && item.vipPriceFinal !== undefined;
+}
+
+/** The one place a screen picks between the normal and the VIP price. */
+export function memberPrice(item: Priced, vip: boolean): bigint {
+  return vip && item.vipPriceFinal !== undefined ? item.vipPriceFinal : item.priceFinal;
+}
+
+/**
+ * An estimate of the goods amount in TWD: each spec's price for this member
+ * (PR-13, VP-03) times its quantity. Shown as 估計 before saving; after saving the order's
  * own amounts from the server are what counts.
  */
-export function estimatedGoods(quantities: Quantities, products: readonly Product[]): bigint {
+export function estimatedGoods(
+  quantities: Quantities,
+  products: readonly Product[],
+  vip = false,
+): bigint {
   const price = new Map<string, bigint>();
-  for (const p of products) for (const s of p.specs) price.set(s.id, s.priceFinal);
+  for (const p of products) for (const s of p.specs) price.set(s.id, memberPrice(s, vip));
   let sum = 0n;
   for (const [specId, q] of quantities) sum += (price.get(specId) ?? 0n) * BigInt(q);
   return sum;
@@ -140,17 +165,21 @@ export class GroupBuyCart {
   private readonly state = signal<{
     groupBuyId: string;
     products: readonly Product[];
+    vip: boolean;
     initial: Quantities;
     locked: Quantities;
     quantities: Quantities;
   }>({
     groupBuyId: '',
     products: [],
+    vip: false,
     initial: new Map(),
     locked: new Map(),
     quantities: new Map(),
   });
 
+  /** Whether the member is a VIP of the group buy (GroupBuy.viewerIsVip). */
+  readonly vip = computed(() => this.state().vip);
   /** The group buy being chosen in; empty before `start`. */
   readonly groupBuyId = computed(() => this.state().groupBuyId);
   /** Spec ID → desired total. Specs at 0 are absent. */
@@ -160,7 +189,7 @@ export class GroupBuyCart {
   readonly count = computed(() => totalCount(this.state().quantities));
   /** Estimated goods in TWD; label it 估計 (see estimatedGoods). */
   readonly estimate = computed(() =>
-    estimatedGoods(this.state().quantities, this.state().products),
+    estimatedGoods(this.state().quantities, this.state().products, this.state().vip),
   );
   /** Whether anything differs from the order as read. */
   readonly changed = computed(
@@ -168,11 +197,17 @@ export class GroupBuyCart {
   );
 
   /** Starts choosing in a group buy from its products and the member's order. */
-  start(groupBuyId: string, products: readonly Product[], order: Order | undefined): void {
+  start(
+    groupBuyId: string,
+    products: readonly Product[],
+    order: Order | undefined,
+    vip = false,
+  ): void {
     const initial = quantitiesFromOrder(order);
     this.state.set({
       groupBuyId,
       products,
+      vip,
       initial,
       locked: lockedFromOrder(order),
       quantities: new Map(initial),
@@ -184,6 +219,7 @@ export class GroupBuyCart {
     this.state.set({
       groupBuyId: '',
       products: [],
+      vip: false,
       initial: new Map(),
       locked: new Map(),
       quantities: new Map(),
@@ -194,8 +230,8 @@ export class GroupBuyCart {
    * Takes a newer read of the products (coming back from the detail page)
    * without touching the selection or what the order held.
    */
-  updateProducts(products: readonly Product[]): void {
-    this.state.update((s) => ({ ...s, products }));
+  updateProducts(products: readonly Product[], vip = false): void {
+    this.state.update((s) => ({ ...s, products, vip }));
   }
 
   /**

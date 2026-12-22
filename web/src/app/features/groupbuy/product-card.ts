@@ -84,7 +84,7 @@ export class ProductCardComponent {
   protected readonly detailLink = computed(() => ['/g', this.groupBuyId(), 'p', this.product().id]);
   protected readonly plain = computed(() => isPlainProduct(this.product()));
   protected readonly columns = computed(() => specsInColumns(this.product()));
-  protected readonly price = computed(() => priceLabel(this.product()));
+  protected readonly price = computed(() => priceLabel(this.product(), this.cart.vip()));
   /** How many of it: chosen while open, ordered once nothing can change. */
   protected readonly chosen = computed(() =>
     productCount(this.product(), this.closed() ? this.cart.ordered() : this.cart.quantities()),

@@ -109,7 +109,7 @@ export class ShopPageComponent {
     return isPublic(contacts) ? contacts : undefined;
   });
   protected readonly lines = computed(() =>
-    summaryLines(this.shop.products(), this.cart.quantities()),
+    summaryLines(this.shop.products(), this.cart.quantities(), this.cart.vip()),
   );
   /** The summary shows while one can order, or to reach an existing order. */
   protected readonly showSummary = computed(() => this.open() || !!this.shop.order());
