@@ -44,19 +44,6 @@ section:first-of-type .title {
   padding: 0 14px 14px;
 }
 
-.foot {
-  display: flex;
-  justify-content: center;
-  padding: 12px 0 0;
-}
-
-.error {
-  margin: 8px 0 0;
-  color: var(--danger);
-  font-size: 13px;
-  text-align: center;
-}
-
 @media (min-width: 768px) {
   .lists {
     max-width: 760px;

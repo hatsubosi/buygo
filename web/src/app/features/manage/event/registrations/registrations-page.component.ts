@@ -30,6 +30,7 @@ import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialo
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiFilters } from '../../../../shared/ui/filters/filters';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiMore } from '../../../../shared/ui/more/more';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
@@ -90,6 +91,7 @@ export const STALE_TEXT = '剛剛有別人改過，已更新為最新的數字';
     UiFilters,
     UiIcon,
     UiLoadError,
+    UiMore,
     UiNotFound,
     UiPage,
     UiPageHeader,

@@ -44,8 +44,7 @@ ui-due + .err {
 }
 
 .none span,
-.note,
-.count {
+.note {
   color: var(--text-muted);
   font-size: 13px;
 }
@@ -54,21 +53,11 @@ ui-due + .err {
   margin: 0 0 10px;
 }
 
-.count {
-  margin: 8px 0 0;
-}
-
 .err {
   margin: 0;
   padding: 10px 14px;
   color: var(--danger);
   font-size: 14px;
-}
-
-.more {
-  display: flex;
-  justify-content: center;
-  padding-top: 12px;
 }
 
 @media (min-width: 768px) {

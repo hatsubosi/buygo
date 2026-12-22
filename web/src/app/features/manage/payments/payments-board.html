@@ -88,19 +88,12 @@
           </ui-sheet>
         }
       </div>
-      <p class="count">顯示 {{ cards().length }} 人，共 {{ total() }} 人。</p>
-      @if (cards().length < total()) {
-        <div class="more">
-          <button
-            uiButton="secondary"
-            type="button"
-            [submitting]="loadingMore()"
-            (click)="more.emit()"
-          >
-            載入更多
-          </button>
-        </div>
-      }
+      <ui-more
+        count="顯示 {{ cards().length }} 人，共 {{ total() }} 人。"
+        [more]="cards().length < total()"
+        [loading]="loadingMore()"
+        (loadMore)="more.emit()"
+      />
     </div>
   }
 </ui-page>

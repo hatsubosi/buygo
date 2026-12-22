@@ -16,6 +16,7 @@ import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
 import { UiFilters, type UiFilterOption } from '../../../../shared/ui/filters/filters';
 import { UiIcon } from '../../../../shared/ui/icon/icon';
+import { UiMore } from '../../../../shared/ui/more/more';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
@@ -58,6 +59,7 @@ export const SEARCH_DELAY_MS = 300;
     UiFilters,
     UiIcon,
     UiLoadError,
+    UiMore,
     UiNotFound,
     UiPage,
     UiPageHeader,

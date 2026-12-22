@@ -11,6 +11,7 @@ import {
 import { Code, ConnectError } from '@connectrpc/connect';
 import type { Announcement } from '../../../core/api/gen/buygo/v1/user_pb';
 import { AdminAnnouncementsService } from '../../../core/user/admin-announcements.service';
+import { UiMore } from '../../../shared/ui/more/more';
 import { UiPage } from '../../../shared/ui/page/page';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChip } from '../../../shared/ui/chip/chip';
@@ -59,6 +60,7 @@ function isNotFound(err: unknown): boolean {
     AnnouncementFormComponent,
     UiButton,
     UiChip,
+    UiMore,
     UiPage,
     UiSkeleton,
     UiEmpty,

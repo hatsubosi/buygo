@@ -71,8 +71,7 @@
 /* span.sub: the page header's own host class is also "sub". */
 span.sub,
 .nothing,
-.off,
-.count {
+.off {
   color: var(--text-muted);
   font-size: 13px;
 }
@@ -117,16 +116,6 @@ span.sub {
 .nothing {
   flex: none;
   white-space: nowrap;
-}
-
-.count {
-  margin: 8px 0 0;
-}
-
-.more {
-  display: flex;
-  justify-content: center;
-  padding-top: 12px;
 }
 
 /* Seven columns need the room: the table starts at 1100px, not 900px. Until

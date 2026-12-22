@@ -50,19 +50,6 @@ section:first-of-type .title {
   display: none;
 }
 
-.foot {
-  display: flex;
-  justify-content: center;
-  padding: 12px 0 0;
-}
-
-.error {
-  margin: 8px 0 0;
-  color: var(--danger);
-  font-size: 13px;
-  text-align: center;
-}
-
 .archived {
   margin-top: 16px;
 }

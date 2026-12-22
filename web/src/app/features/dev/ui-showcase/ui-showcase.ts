@@ -25,6 +25,7 @@ import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiImagePick } from '../../../shared/ui/image-pick/image-pick';
 import { UiLogo } from '../../../shared/ui/logo/logo';
+import { UiMore } from '../../../shared/ui/more/more';
 import { UiPageHeader } from '../../../shared/ui/page/page';
 import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiRow } from '../../../shared/ui/row/row';
@@ -84,6 +85,7 @@ const GROUP_TITLES: Record<keyof typeof STATUS_TONES, string> = {
     UiIcon,
     UiImagePick,
     UiLogo,
+    UiMore,
     UiInput,
     UiPageHeader,
     UiRow,

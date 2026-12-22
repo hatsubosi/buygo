@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { Busy } from '../../../core/layout/busy';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiMore } from '../../../shared/ui/more/more';
 import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
@@ -58,7 +59,17 @@ export type AllItemsLoader = (
 @Component({
   selector: 'app-all-items-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, UiButton, UiIcon, UiReread, UiSkeleton, UiEmpty, UiLoadError, UiTag],
+  imports: [
+    RouterLink,
+    UiButton,
+    UiIcon,
+    UiMore,
+    UiReread,
+    UiSkeleton,
+    UiEmpty,
+    UiLoadError,
+    UiTag,
+  ],
   template: `
     <div class="ui-tools">
       <label class="ui-search">
@@ -114,23 +125,14 @@ export type AllItemsLoader = (
             }
           </ul>
         </div>
-        <p class="count">顯示 {{ rows().length }} 筆，共 {{ total() }} 筆。點一列就進入管理。</p>
-        @if (hasMore()) {
-          <div class="more">
-            <button
-              uiButton="secondary"
-              type="button"
-              [submitting]="loadingMore()"
-              [disabled]="refreshing()"
-              (click)="loadMore()"
-            >
-              載入更多
-            </button>
-          </div>
-        }
-        @if (moreError()) {
-          <p class="error" role="alert">{{ moreError() }}</p>
-        }
+        <ui-more
+          count="顯示 {{ rows().length }} 筆，共 {{ total() }} 筆。點一列就進入管理。"
+          [more]="hasMore()"
+          [loading]="loadingMore()"
+          [disabled]="refreshing()"
+          [error]="moreError()"
+          (loadMore)="loadMore()"
+        />
       }
     </section>
   `,

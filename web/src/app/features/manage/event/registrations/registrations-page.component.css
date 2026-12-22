@@ -79,18 +79,6 @@ ui-alert {
   border-bottom-left-radius: calc(var(--radius-card) - 1px);
 }
 
-.count {
-  margin: 8px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  text-align: center;
-}
-.more {
-  display: flex;
-  justify-content: center;
-  margin-top: 12px;
-}
-
 @media (min-width: 900px) {
   .total {
     padding: 12px 20px 14px;

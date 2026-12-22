@@ -11,6 +11,7 @@ import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { HomeService } from '../../core/home/home.service';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiDialog } from '../../shared/ui/dialog/dialog.service';
+import { UiMore } from '../../shared/ui/more/more';
 import { UiPage, UiPageHeader } from '../../shared/ui/page/page';
 import { UiSkeleton } from '../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../shared/ui/state-card/state-card';
@@ -35,6 +36,7 @@ import { registrationCards } from './my-registrations';
     OrderEntryComponent,
     UiButton,
     UiEmpty,
+    UiMore,
     UiPage,
     UiPageHeader,
     UiLoadError,

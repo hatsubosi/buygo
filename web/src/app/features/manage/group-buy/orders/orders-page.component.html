@@ -158,13 +158,11 @@
       </table>
     </ui-sheet>
 
-    <p class="count">顯示 {{ rows().length }} 人，共 {{ total() }} 人。</p>
-    @if (rows().length < total()) {
-      <div class="more">
-        <button uiButton="secondary" type="button" [submitting]="loadingMore()" (click)="more()">
-          載入更多
-        </button>
-      </div>
-    }
+    <ui-more
+      count="顯示 {{ rows().length }} 人，共 {{ total() }} 人。"
+      [more]="rows().length < total()"
+      [loading]="loadingMore()"
+      (loadMore)="more()"
+    />
   }
 </ui-page>

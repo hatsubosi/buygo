@@ -45,21 +45,12 @@
             </li>
           }
         </ul>
-        @if (hasMore()) {
-          <div class="foot">
-            <button
-              uiButton="secondary"
-              type="button"
-              [submitting]="loadingMore()"
-              (click)="loadMore()"
-            >
-              載入更多
-            </button>
-          </div>
-          @if (moreError()) {
-            <p class="error" role="alert">{{ moreError() }}</p>
-          }
-        }
+        <ui-more
+          [more]="hasMore()"
+          [loading]="loadingMore()"
+          [error]="moreError()"
+          (loadMore)="loadMore()"
+        />
       }
     </section>
 
@@ -97,21 +88,12 @@
             </li>
           }
         </ul>
-        @if (hasMoreEvents()) {
-          <div class="foot">
-            <button
-              uiButton="secondary"
-              type="button"
-              [submitting]="loadingMoreEvents()"
-              (click)="loadMoreEvents()"
-            >
-              載入更多
-            </button>
-          </div>
-          @if (moreEventsError()) {
-            <p class="error" role="alert">{{ moreEventsError() }}</p>
-          }
-        }
+        <ui-more
+          [more]="hasMoreEvents()"
+          [loading]="loadingMoreEvents()"
+          [error]="moreEventsError()"
+          (loadMore)="loadMoreEvents()"
+        />
       }
     </section>
 

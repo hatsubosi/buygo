@@ -162,7 +162,9 @@ describe('AdminAnnouncementsComponent: the list', () => {
     const { el } = await setup();
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('.ui-rows')).not.toBeNull();
-    expect(el.textContent).toContain('共 3 則。點一列就是編輯，刪除在編輯裡。');
+    expect(el.querySelector('ui-more .count')?.textContent).toBe(
+      '共 3 則。點一列就是編輯，刪除在編輯裡。',
+    );
   });
 
   it('moves the status words as the clock passes a boundary, once a minute', async () => {

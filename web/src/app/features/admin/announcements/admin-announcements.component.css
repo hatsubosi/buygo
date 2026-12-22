@@ -77,13 +77,6 @@
   font-size: 13px;
 }
 
-.count {
-  margin: 8px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  text-align: center;
-}
-
 @media (min-width: 900px) {
   .cols {
     grid-template-columns: minmax(0, 1fr) 400px;

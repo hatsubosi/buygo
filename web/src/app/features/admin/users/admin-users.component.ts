@@ -25,6 +25,7 @@ import { UiDialog } from '../../../shared/ui/dialog/dialog.service';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiInput } from '../../../shared/ui/field/field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiMore } from '../../../shared/ui/more/more';
 import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiEmpty, UiLoadError } from '../../../shared/ui/state-card/state-card';
@@ -96,6 +97,7 @@ export function changeErrorText(err: unknown): string {
     UiFilters,
     UiIcon,
     UiInput,
+    UiMore,
     UiReread,
     UiSkeleton,
     UiEmpty,

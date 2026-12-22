@@ -5,6 +5,7 @@ import { UiDue } from '../../../shared/ui/due/due';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
 import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiIcon } from '../../../shared/ui/icon/icon';
+import { UiMore } from '../../../shared/ui/more/more';
 import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
@@ -53,6 +54,7 @@ export interface PaymentDecision {
     UiFilters,
     UiIcon,
     UiLoadError,
+    UiMore,
     UiNotFound,
     UiPage,
     UiPageHeader,

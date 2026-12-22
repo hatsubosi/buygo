@@ -129,16 +129,12 @@
           }
         </ul>
       </div>
-      <p class="count">
-        顯示 {{ rows().length }} 筆，共 {{ total() }} 筆。點名字可以修改報名或移除報名。
-      </p>
-      @if (rows().length < total()) {
-        <div class="more">
-          <button uiButton="secondary" type="button" [submitting]="loadingMore()" (click)="more()">
-            載入更多
-          </button>
-        </div>
-      }
+      <ui-more
+        count="顯示 {{ rows().length }} 筆，共 {{ total() }} 筆。點名字可以修改報名或移除報名。"
+        [more]="rows().length < total()"
+        [loading]="loadingMore()"
+        (loadMore)="more()"
+      />
     }
   }
   @if (listShown()) {

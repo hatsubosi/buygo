@@ -14,6 +14,7 @@ import { EventService } from '../../../core/event/event.service';
 import { GroupBuyService } from '../../../core/groupbuy/groupbuy.service';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiChoice } from '../../../shared/ui/choice/choice';
+import { UiMore } from '../../../shared/ui/more/more';
 import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiRow } from '../../../shared/ui/row/row';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
@@ -38,6 +39,7 @@ import { toGroupBuyRow } from './group-buy-row';
     UiChoice,
     UiEmpty,
     UiLoadError,
+    UiMore,
     UiPage,
     UiPageHeader,
     UiRow,

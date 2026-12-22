@@ -87,23 +87,14 @@
           }
         </ul>
       </div>
-      <p class="count">顯示 {{ rows().length }} 位，共 {{ total() }} 位。</p>
-      @if (hasMore()) {
-        <div class="more">
-          <button
-            uiButton="secondary"
-            type="button"
-            [submitting]="loadingMore()"
-            [disabled]="refreshing()"
-            (click)="loadMore()"
-          >
-            載入更多
-          </button>
-        </div>
-      }
-      @if (moreError()) {
-        <p class="error" role="alert">{{ moreError() }}</p>
-      }
+      <ui-more
+        count="顯示 {{ rows().length }} 位，共 {{ total() }} 位。"
+        [more]="hasMore()"
+        [loading]="loadingMore()"
+        [disabled]="refreshing()"
+        [error]="moreError()"
+        (loadMore)="loadMore()"
+      />
     }
   </section>
 </ui-page>
