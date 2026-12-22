@@ -20,6 +20,7 @@ import { Busy } from '../../../../core/layout/busy';
 import { Viewport } from '../../../../core/layout/viewport';
 import { ManagerService } from '../../../../core/manager/manager.service';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiFold } from '../../../../shared/ui/fold/fold';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiColumns } from '../../../../shared/ui/columns/columns';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
@@ -121,6 +122,7 @@ function isPhoneWidth(): boolean {
     SpecPanelComponent,
     TrackingNumbersComponent,
     UiButton,
+    UiFold,
     UiEmpty,
     UiLoadError,
     UiNotFound,
@@ -158,6 +160,11 @@ export class ProgressPageComponent implements OnInit {
   private readonly buyerCount = signal(0);
   /** The numbers of parcels sent from overseas, as the last answer or change left them. */
   protected readonly overseasNumbers = signal<readonly TrackingNumber[]>([]);
+  /** The phone's folded row: closed on arrival, left as the user left it. */
+  protected readonly trackingOpen = signal(false);
+  protected readonly trackingSummary = computed(() =>
+    this.overseasNumbers().length ? `${this.overseasNumbers().length} 個` : '還沒有',
+  );
   protected readonly target: TrackingTarget = { case: 'groupBuyId', value: this.id };
   protected readonly selectedId = signal<string | null>(null);
   /** The status whose number was pressed, for the panel to start from; null after the spec's name. */

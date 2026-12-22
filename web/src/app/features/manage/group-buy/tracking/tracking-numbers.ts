@@ -1,5 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -42,8 +44,8 @@ export const TRACKING_NOTE_MAX = 30;
 @Component({
   selector: 'app-tracking-numbers',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, UiButton, UiField, UiInput, UiSheet],
-  host: { 'data-testid': 'tracking-numbers' },
+  imports: [NgTemplateOutlet, ReactiveFormsModule, UiButton, UiField, UiInput, UiSheet],
+  host: { 'data-testid': 'tracking-numbers', '[class.bare]': 'bare()' },
   templateUrl: './tracking-numbers.html',
   styleUrl: './tracking-numbers.css',
 })
@@ -54,6 +56,11 @@ export class TrackingNumbersComponent {
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly heading = input.required<string>();
+  /**
+   * Inside something that already names it (a fold): no sheet frame and no
+   * heading, and 「新增」 is a line of its own under the list, gone while the form is open.
+   */
+  readonly bare = input(false, { transform: booleanAttribute });
   /** The list as the host holds it. */
   readonly numbers = input.required<readonly TrackingNumber[]>();
   readonly target = input.required<TrackingTarget>();

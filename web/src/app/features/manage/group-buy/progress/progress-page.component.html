@@ -126,6 +126,21 @@
       </aside>
     </ui-columns>
 
+    @if (!wide()) {
+      <section class="tracking-phone" aria-label="海外寄出的追蹤號碼" data-testid="tracking-phone">
+        <ui-fold heading="海外寄出的追蹤號碼" [summary]="trackingSummary()" [(open)]="trackingOpen">
+          <app-tracking-numbers
+            bare
+            heading="海外寄出的追蹤號碼"
+            [numbers]="overseasNumbers()"
+            [target]="target"
+            [cap]="20"
+            (changed)="overseasNumbers.set($event)"
+          />
+        </ui-fold>
+      </section>
+    }
+
     <div class="phone" data-testid="progress-cards">
       <ui-sheet uiReread>
         <ui-station-names class="names" [names]="stationNames" />
@@ -169,12 +184,6 @@
       </ui-sheet>
       <p class="hint">點一列，推進這個規格的狀態。</p>
     </div>
-
-    @if (!wide()) {
-      <div class="tracking">
-        <ng-container [ngTemplateOutlet]="tracking" />
-      </div>
-    }
 
     <ng-template #tracking>
       <app-tracking-numbers

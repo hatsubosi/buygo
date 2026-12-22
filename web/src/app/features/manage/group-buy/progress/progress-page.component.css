@@ -58,9 +58,12 @@
   font-weight: 400;
 }
 
-/* Below 900px under the phone list; from 900px it sits in the right column. */
-.tracking {
-  margin-top: 16px;
+/* Below 900px: one folded line above the list, a sheet like the cards. From 900px the block is in the right column. */
+.tracking-phone {
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .stack {

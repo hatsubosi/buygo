@@ -73,3 +73,35 @@
   color: var(--text-muted);
   font-size: 14px;
 }
+
+/* Bare, inside a fold: the fold's own rule is above the first row, so the lines go between. */
+:host(.bare) .row {
+  /* 編輯 ends where the fold's arrow and the 新增 button do. */
+  padding-right: 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+
+:host(.bare) .row:first-child {
+  border-top: 0;
+}
+
+:host(.bare) .row + .form,
+:host(.bare) .row + .cap {
+  border-top: 1px solid var(--line);
+}
+
+.bare-add {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+}
+
+:host(.bare) .row + .bare-add {
+  border-top: 1px solid var(--line);
+}
+
+/* No line between the quiet words and the button, so no double padding either. */
+.empty + .bare-add {
+  padding-top: 0;
+}

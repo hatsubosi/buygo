@@ -18,6 +18,7 @@ const tn = (id: string, number: string, note = '') =>
     [numbers]="list()"
     [target]="target()"
     [cap]="cap()"
+    [bare]="bare()"
     (changed)="onChanged($event)"
   />`,
 })
@@ -25,6 +26,7 @@ class HostComponent {
   readonly list = signal<ReturnType<typeof tn>[]>([]);
   readonly target = signal<TrackingTarget>({ case: 'orderId', value: 'o1' });
   readonly cap = signal(5);
+  readonly bare = signal(false);
   readonly emitted: ReturnType<typeof tn>[][] = [];
   onChanged(next: ReturnType<typeof tn>[]) {
     this.emitted.push(next);
@@ -36,7 +38,7 @@ const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, 
 const form = (root: ParentNode) => root.querySelector('form') as HTMLFormElement;
 const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
-async function setup(list: ReturnType<typeof tn>[] = [], cap = 5) {
+async function setup(list: ReturnType<typeof tn>[] = [], cap = 5, bare = false) {
   const manager = {
     addTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [tn('t9', 'NEW')] }),
     updateTrackingNumber: vi.fn().mockResolvedValue({ trackingNumbers: [tn('t1', 'EDITED')] }),
@@ -46,6 +48,7 @@ async function setup(list: ReturnType<typeof tn>[] = [], cap = 5) {
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.list.set(list);
   fixture.componentInstance.cap.set(cap);
+  fixture.componentInstance.bare.set(bare);
   const settle = async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -403,5 +406,101 @@ describe('TrackingNumbersComponent', () => {
     const { el } = await setup([tn('t1', '<b>x</b>', '<i>y</i>')]);
     expect(el.querySelector('.number b')).toBeNull();
     expect(text(el.querySelector('.number'))).toBe('<b>x</b>');
+  });
+
+  describe('bare, inside a fold', () => {
+    it('draws no sheet and no heading, and a quiet line when empty with 新增 under it', async () => {
+      const { el, add } = await setup([], 5, true);
+      expect(el.querySelector('ui-sheet')).toBeNull();
+      expect(el.querySelector('h2, h3')).toBeNull();
+      expect(text(el.querySelector('[data-testid="tracking-empty"]'))).toBe('還沒有追蹤號碼。');
+      expect(add(el).getAttribute('aria-label')).toBe('新增追蹤號碼');
+      expect(text(add(el))).toBe('新增');
+      expect(add(el).closest('header')).toBeNull();
+    });
+
+    it('lists the rows with one 編輯 each, and 新增 in a last line of its own', async () => {
+      const { el, add } = await setup([tn('t1', 'AAA', '黑貓'), tn('t2', 'BBB')], 5, true);
+      expect(el.querySelector('ui-sheet')).toBeNull();
+      expect(
+        [...el.querySelectorAll('[data-tracking]')].map((r) => r.getAttribute('data-tracking')),
+      ).toEqual(['t1', 't2']);
+      expect(el.querySelectorAll('[data-act="edit"]')).toHaveLength(2);
+      expect(text(el.querySelector('.note'))).toBe('黑貓');
+      expect(add(el).parentElement?.classList).toContain('bare-add');
+      expect(add(el).parentElement?.previousElementSibling?.getAttribute('data-tracking')).toBe(
+        't2',
+      );
+    });
+
+    it('has no 新增 while the form is open', async () => {
+      const { el, settle, button } = await setup([tn('t1', 'AAA')], 5, true);
+      button(el, '編輯追蹤號碼 AAA').click();
+      await settle();
+      expect(el.querySelector('[data-act="add"]')).toBeNull();
+      expect(text(el.querySelector('form [type="submit"]'))).toBe('儲存修改');
+      button(el, '取消').click();
+      await settle();
+      expect(el.querySelector('[data-act="add"]')).not.toBeNull();
+    });
+
+    it('has no 新增 at the cap, only 「最多 N 個」', async () => {
+      const { el } = await setup([tn('a', 'A'), tn('b', 'B')], 2, true);
+      expect(el.querySelector('[data-act="add"]')).toBeNull();
+      expect(text(el.querySelector('[data-testid="tracking-cap"]'))).toBe('最多 2 個');
+    });
+
+    it('adds, sends on its own, emits, and puts focus on the add button that comes back', async () => {
+      const { el, host, manager, settle, button, type, add } = await setup([], 5, true);
+      add(el).click();
+      await settle();
+      expect(document.activeElement).toBe(el.querySelector('[data-testid="tracking-number"]'));
+      type('[data-testid="tracking-number"]', ' TW1 ');
+      button(form(el), '新增').click();
+      await settle();
+      expect(manager.addTrackingNumber).toHaveBeenCalledWith({
+        target: { case: 'orderId', value: 'o1' },
+        number: 'TW1',
+        note: '',
+      });
+      expect(host.emitted).toHaveLength(1);
+      expect(el.querySelector('form')).toBeNull();
+      expect(document.activeElement).toBe(add(el));
+    });
+
+    it('cancelling an add puts focus on the add button', async () => {
+      const { el, settle, button, add } = await setup([tn('t1', 'AAA')], 5, true);
+      add(el).click();
+      await settle();
+      button(el, '取消').click();
+      await settle();
+      expect(document.activeElement).toBe(add(el));
+    });
+
+    it('saves an edit and puts focus back on its 編輯', async () => {
+      const { el, host, manager, settle, button, type } = await setup([tn('t1', 'OLD')], 5, true);
+      button(el, '編輯追蹤號碼 OLD').click();
+      await settle();
+      type('[data-testid="tracking-number"]', 'EDITED');
+      button(form(el), '儲存修改').click();
+      await settle();
+      expect(manager.updateTrackingNumber).toHaveBeenCalledWith('t1', 'EDITED', '');
+      expect(host.list().map((t) => t.number)).toEqual(['EDITED']);
+      expect(el.querySelector('form')).toBeNull();
+      expect(document.activeElement).toBe(button(el, '編輯追蹤號碼 EDITED'));
+    });
+
+    it('deletes from the edit form after the confirmation, then focuses the add button', async () => {
+      const { el, host, manager, settle, button, add } = await setup([tn('t1', 'AAA')], 5, true);
+      button(el, '編輯追蹤號碼 AAA').click();
+      await settle();
+      el.querySelector<HTMLButtonElement>('form [data-act="delete"]')?.click();
+      await settle();
+      button(overlay(), '刪除').click();
+      await settle();
+      expect(manager.deleteTrackingNumber).toHaveBeenCalledWith('t1');
+      expect(host.emitted).toEqual([[]]);
+      expect(document.activeElement).toBe(add(el));
+    });
   });
 });

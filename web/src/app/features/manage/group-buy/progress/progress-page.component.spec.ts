@@ -349,14 +349,61 @@ describe('ProgressPageComponent tracking numbers', () => {
     ).toBeTruthy();
   });
 
-  it('sits under the phone list on a narrow screen, once, outside the right column', async () => {
-    const { el } = await setup(ROWS, LifecycleStatus.CLOSED, [tn('t1', 'JP100')], 'g1', false);
+  it('is one folded row above the phone list on a narrow screen, once, outside the right column', async () => {
+    const { el } = await setup(ROWS, LifecycleStatus.CLOSED, [], 'g1', false);
     expect(el.querySelectorAll('app-tracking-numbers')).toHaveLength(1);
     expect((el.querySelector('aside') as HTMLElement).contains(block(el))).toBe(false);
+    const fold = el.querySelector('[data-testid="tracking-phone"]') as HTMLElement;
+    expect(fold.contains(block(el))).toBe(true);
+    expect(block(el).classList).toContain('bare');
+    expect(block(el).querySelector('ui-sheet')).toBeNull();
+    expect(fold.querySelector('ui-fold .name')?.textContent?.trim()).toBe('海外寄出的追蹤號碼');
+    expect(fold.querySelector('ui-fold .now')?.textContent?.trim()).toBe('還沒有');
+    expect(fold.getAttribute('aria-label')).toBe('海外寄出的追蹤號碼');
     const phone = el.querySelector('[data-testid="progress-cards"]') as HTMLElement;
+    expect(fold.compareDocumentPosition(phone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing is left after the list.
+    expect(phone.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeFalsy();
+    expect(el.querySelector('.tracking')).toBeNull();
+    // Closed on arrival.
+    expect(fold.querySelector('details')?.open).toBe(false);
+  });
+
+  it('counts the numbers in the fold row and follows a change, staying as the user left it', async () => {
+    const { el, fixture } = await setup(
+      ROWS,
+      LifecycleStatus.CLOSED,
+      [tn('t1', 'JP100'), tn('t2', 'JP200')],
+      'g1',
+      false,
+    );
+    const now = () => el.querySelector('[data-testid="tracking-phone"] .now')?.textContent?.trim();
+    expect(now()).toBe('2 個');
+    (el.querySelector('[data-testid="tracking-phone"] summary') as HTMLElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (block(el).querySelector('button[data-act="add"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const input = block(el).querySelector('[data-testid="tracking-number"]') as HTMLInputElement;
+    input.value = 'JP999';
+    input.dispatchEvent(new Event('input'));
+    (block(el).querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+    expect(now()).toBe('1 個');
     expect(
-      phone.compareDocumentPosition(block(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      (el.querySelector('[data-testid="tracking-phone"] ui-fold') as HTMLElement).classList,
+    ).toContain('is-open');
+  });
+
+  it('has no folded row on a wide screen', async () => {
+    const { el } = await setup(ROWS, LifecycleStatus.CLOSED, [], 'g1', true);
+    expect(el.querySelector('[data-testid="tracking-phone"]')).toBeNull();
+    expect(block(el).classList).not.toContain('bare');
   });
 
   it('is the headed sheet with one quiet line when there are none, and takes the list a change answers with', async () => {

@@ -1,18 +1,41 @@
-<ui-sheet sub class="flush" [heading]="heading()">
-  @if (!full()) {
-    <button
-      uiSheetAction
-      uiButton="secondary"
-      size="small"
-      type="button"
-      data-act="add"
-      aria-label="新增追蹤號碼"
-      [disabled]="busy() || formOpen()"
-      (click)="openAdd()"
-    >
-      新增
-    </button>
+@if (bare()) {
+  <ng-container [ngTemplateOutlet]="content" />
+  @if (!full() && !formOpen()) {
+    <div class="bare-add">
+      <button
+        uiButton="secondary"
+        size="small"
+        type="button"
+        data-act="add"
+        aria-label="新增追蹤號碼"
+        [disabled]="busy()"
+        (click)="openAdd()"
+      >
+        新增
+      </button>
+    </div>
   }
+} @else {
+  <ui-sheet sub class="flush" [heading]="heading()">
+    @if (!full()) {
+      <button
+        uiSheetAction
+        uiButton="secondary"
+        size="small"
+        type="button"
+        data-act="add"
+        aria-label="新增追蹤號碼"
+        [disabled]="busy() || formOpen()"
+        (click)="openAdd()"
+      >
+        新增
+      </button>
+    }
+    <ng-container [ngTemplateOutlet]="content" />
+  </ui-sheet>
+}
+
+<ng-template #content>
   @for (t of numbers(); track t.id) {
     <div class="row" [attr.data-tracking]="t.id" [class.is-lit]="editing()?.id === t.id">
       <span class="text">
@@ -83,4 +106,4 @@
   } @else if (full()) {
     <p class="cap" data-testid="tracking-cap">最多 {{ cap() }} 個</p>
   }
-</ui-sheet>
+</ng-template>
