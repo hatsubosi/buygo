@@ -16,6 +16,7 @@
 | `test-backup-names.sh` | 測試 `backup.sh` 刪哪些舊備份（不需要桶或 Podman）：`bash deploy/test-backup-names.sh`。改到 `deploy/` 時 CI 會跑它，連同所有腳本的語法檢查與 shellcheck（`.github/workflows/deploy-scripts.yml`） |
 | `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
+| `test-backup-ping.sh` | 測試 `backup.sh` 的備份通知（`BUYGO_BACKUP_PING_URL`）：沒設就不連網、成功與失敗各連哪個網址、對方連不上或回 500 時備份照常結束、網址不會印出來（要 `python3` 與 `curl`，不需要主機）：`bash deploy/test-backup-ping.sh`。CI 同樣會跑 |
 | `test-env-lines.sh` | 測試部署會拒絕 `.env` 的哪些行（打錯的名稱、格式不對、Windows 換行）（不需要主機）：`bash deploy/test-env-lines.sh`。CI 同樣會跑 |
 | `test-cloudflare-ips.sh` | 測試每週的工作接受哪些 Cloudflare 位址清單（不需要主機與網路，要 `python3`）：`bash deploy/test-cloudflare-ips.sh`。CI 同樣會跑 |
 
@@ -364,6 +365,7 @@ systemctl --user show buygo-api -p NRestarts
 | PostgreSQL 的設定（`max_connections`、`shared_buffers`） | `docker-compose.yml` 的 `db` 的 `command` | `quadlet/buygo-db.container` 的 `Exec=` |
 | 記憶體上限（〈[記憶體](#記憶體)〉） | 不設：本機與 CI 不需要，設了只會讓本機的測試多一種失敗 | `quadlet/buygo-api.container`、`buygo-web.container`、`buygo-storage.container` 的 `Memory=` 與 `PodmanArgs=--memory-swap=` |
 | 部署時指名的映像（digest） | 不需要：本機與 CI 的端對端自己建映像，不經過登錄庫 | `.github/workflows/images.yml`（輸出 digest）、`deploy.yml`（傳給主機）、`ci-entry.sh`（檢查格式）、`deploy.sh`（拉、比對）、`rehearsal/up.sh`（演練） |
+| 備份完成的通知（`BUYGO_BACKUP_PING_URL`） | 不需要：本機不跑備份 | `.env.production.example`、`lib.sh` 的 `KNOWN_SETTINGS` 與 `backup_ping`；`write_env` 不把 `BUYGO_BACKUP_*` 傳進 `api` |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
 ### 設定
@@ -384,6 +386,7 @@ systemctl --user show buygo-api -p NRestarts
 | `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片桶自訂網域的網址，結尾沒有斜線；一定要 `https` |
 | `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設就和圖片的相同。[自己存圖片](#自己存圖片)時端點必填 |
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份桶與它自己的金鑰；只有 `backup.sh` 用，不會傳進 `api` |
+| `BUYGO_BACKUP_PING_URL` | 選填：備份完成通知的網址（Healthchecks 這類「沒收到就通知你」的服務給的），只有 `backup.sh` 用，不會傳進 `api`。見〈[備份與還原](#備份與還原)〉 |
 | `BUYGO_DISCORD_CLIENT_*`、`BUYGO_LINE_CLIENT_*`、`BUYGO_GOOGLE_CLIENT_*` | 三家登入的 ID 與密鑰；回呼網址是 `<BUYGO_SITE_ORIGIN>/auth/<discord｜line｜google>/callback` |
 | `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL`、`BUYGO_IMAGE_REGISTRY` | 選填；最後一個是映像從哪裡拉，沒設是 `ghcr.io/hatsubosi` |
 | `DB_MAX_OPEN_CONNS` | 選填；一份 API 最多開幾個資料庫連線（1 到 100，沒設是 20）。資料庫總共只收 40 個，要改先看〈[記憶體](#記憶體)〉 |
@@ -685,9 +688,19 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 `backup.sh` 匯出整個資料庫（`pg_dump` 的 custom 格式，本身已壓縮），先完整存成暫存檔並確認讀得出來，再上傳成
 `buygo-<UTC 時間>.dump`。任何一步失敗都會以非 0 結束，並在 `backup.log` 留下 `backup FAILED`，這時**什麼也不刪**。
 上傳成功之後，才刪掉 14 天前的舊備份（保留約 14 天，隱私權政策這樣寫）；列出或刪除失敗時備份仍算完成，
-`backup.log` 留下 `clean-up of old backups FAILED`。目前沒有另外的通知（日後可能加），要自己看：**每週一次跑 `status.sh`**（〈[每週看一次](#每週看一次statussh)〉）。它讀 `backup.log`：最近一次 `backup ok` 超過 36 小時、
+`backup.log` 留下 `clean-up of old backups FAILED`。主機上沒有人看的時候，備份停了不會有人知道，所以有一個選填的通知：在 `.env` 設 `BUYGO_BACKUP_PING_URL`（見下），或自己看：**每週一次跑 `status.sh`**（〈[每週看一次](#每週看一次statussh)〉）。它讀 `backup.log`：最近一次 `backup ok` 超過 36 小時、
 或 14 天內有任何 `FAILED` 就標 ATTENTION。每週而不是每月，是因為備份只留 14 天：備份悄悄停了，每天都有一份好的被刪掉，
 隔一個月才看，可能好的備份已經全被刪光。
+
+**備份完成通知（選填）。** 這類服務的帳號要你自己申請：專案不附帳號，腳本也不會替你建立；沒有帳號就不要設。
+`.env` 的 `BUYGO_BACKUP_PING_URL` 填 Healthchecks 這類服務給的網址（`https://…`，不能有空白、引號、反斜線、`?`、`#`；
+它含一個保密的 token，所以 `.env` 要維持權限 600，腳本與紀錄也不會把它印出來，傳給 `curl` 時走標準輸入，`ps` 看不到）後：
+備份全部存好之後 `backup.sh` 請求那個網址一次；備份失敗（不論哪一步）則請求同一個網址加 `/fail`。沒設或留空就和以前完全一樣，不連任何網路。
+`curl` 最多等 10 秒、失敗再試兩次；通知送不出去只會印 `backup ping failed (…): the backup itself is not affected`，**不會改變備份的結束碼**，也不會印網址。
+網址不合規定（例如 `http://` 的外部網址）時印 `backup ping: BUYGO_BACKUP_PING_URL is not an https:// address …; not pinging`，備份照做。
+只有 `http://127.0.0.1…` 與 `http://localhost…` 例外，`test-backup-ping.sh` 的假接收端用它。
+通知服務要設成「超過一天（建議 26 小時）沒收到就通知你」，這才是它的用處：`backup.sh` 掛掉、cron 沒跑、主機關機，都不會有失敗的請求，只會少一個請求。
+這個設定只有備份腳本讀：`write_env` 不把 `BUYGO_BACKUP_*` 傳進 `api`，所以 `admin check-config`（沒有網路）看不到它。
 
 **每個月再手動對一次備份桶**，因為 `status.sh` 看不到桶，只看得到 `backup.log` 說的話。先看 log：
 

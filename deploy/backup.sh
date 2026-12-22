@@ -4,6 +4,10 @@
 # deletes the dumps older than 14 days itself, and nothing else: a rule of the
 # bucket would go on deleting after the backups stopped. A site that keeps its
 # images itself has them copied there too, under images/.
+#
+# BUYGO_BACKUP_PING_URL, when set, is told how it went (backup_ping in lib.sh):
+# a request to it once everything is stored, to it followed by /fail when the
+# run fails. A ping that cannot be sent changes nothing about how this ends.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -13,7 +17,10 @@ file="$(mktemp "${TMPDIR:-/tmp}/buygo-backup.XXXXXX")"
 finish() {
   local status=$?
   rm -f "$file"
-  [ "$status" = 0 ] || log "backup FAILED" >&2
+  if [ "$status" != 0 ]; then
+    log "backup FAILED" >&2
+    backup_ping fail || true
+  fi
 }
 trap finish EXIT
 
@@ -68,3 +75,5 @@ if own_storage; then
   copy_images here backup
   log "images backup ok"
 fi
+
+backup_ping ok || true

@@ -49,6 +49,11 @@ jobs:
       - name: Test what status.sh judges
         run: bash test-status.sh
 
+      # The optional ping at the end of backup.sh: it must never change how a
+      # backup ends, and its address (a secret) must never be printed.
+      - name: Test the backup ping
+        run: bash test-backup-ping.sh
+
       # Which lines of .env a deployment refuses before it changes anything:
       # a mistake here lets a typo through, or refuses a good file.
       - name: Test which lines of .env are refused

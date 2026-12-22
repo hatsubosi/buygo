@@ -70,7 +70,7 @@ KNOWN_SETTINGS="${KNOWN_SETTINGS}DB_USER DB_NAME DB_PASSWORD DB_SSLMODE DB_MAX_O
 KNOWN_SETTINGS="${KNOWN_SETTINGS}RATE_LIMIT_RPS RATE_LIMIT_BURST BUYGO_S3_ENDPOINT BUYGO_S3_REGION BUYGO_S3_BUCKET "
 KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_S3_ACCESS_KEY_ID BUYGO_S3_SECRET_ACCESS_KEY BUYGO_IMAGE_PUBLIC_BASE_URL "
 KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_BACKUP_S3_BUCKET BUYGO_BACKUP_S3_ACCESS_KEY_ID BUYGO_BACKUP_S3_SECRET_ACCESS_KEY "
-KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_BACKUP_S3_ENDPOINT BUYGO_BACKUP_S3_REGION BUYGO_IMAGE_REGISTRY "
+KNOWN_SETTINGS="${KNOWN_SETTINGS}BUYGO_BACKUP_S3_ENDPOINT BUYGO_BACKUP_S3_REGION BUYGO_BACKUP_PING_URL BUYGO_IMAGE_REGISTRY "
 # Names deploy.sh sets itself for the API, replacing whatever .env says.
 SET_BY_DEPLOY=" DB_HOST DB_PORT BUYGO_TRUSTED_PROXY PORT "
 
@@ -265,6 +265,34 @@ backup_settings() {
   fi
   AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
   export BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL AWS_DEFAULT_REGION
+}
+
+# backup_ping ok|fail: when BUYGO_BACKUP_PING_URL is set, tells that address a
+# backup finished (a request to it) or failed (a request to it followed by
+# /fail), as dead-man's-switch services such as Healthchecks expect, so that
+# someone hears when the backups stop. Unset or empty: does nothing, no network.
+# Always returns 0: a ping that cannot be sent never changes how the backup
+# ends. The address holds a secret token, so it is never printed (curl's own
+# messages are dropped) and never put on a command line, where ps shows it: it
+# goes to curl on its standard input. Only an https:// address, or http://
+# to 127.0.0.1 or localhost (what test-backup-ping.sh listens on), made of the
+# characters of a path only: no space, quote, backslash, ? or # (the failure
+# address is this one with /fail added).
+backup_ping() {
+  local url suffix="" re='^https?://[A-Za-z0-9._~:/@!$&()*+,;=%-]+$' local_re='^http://(127\.0\.0\.1|localhost)([:/]|$)'
+  url="$(setting BUYGO_BACKUP_PING_URL)"
+  [ -n "$url" ] || return 0
+  if ! [[ "$url" =~ $re ]] || { [[ "$url" == http://* ]] && ! [[ "$url" =~ $local_re ]]; }; then
+    echo "backup ping: BUYGO_BACKUP_PING_URL is not an https:// address without spaces or quotes; not pinging" >&2
+    return 0
+  fi
+  [ "$1" != fail ] || suffix=/fail
+  # -q: no ~/.curlrc. Three tries in all, a few seconds each.
+  if ! printf 'url = "%s%s"\n' "${url%/}" "$suffix" |
+    curl -q -fsS --max-time 10 --retry 2 --retry-delay 2 --retry-connrefused -o /dev/null -K - >/dev/null 2>&1; then
+    echo "backup ping failed ($1): the backup itself is not affected" >&2
+  fi
+  return 0
 }
 
 # copy_images here backup | copy_images backup here: the images one side lacks.
