@@ -94,6 +94,9 @@ for (const theme of ['light', 'dark'] as const) {
         .toBeGreaterThan(1000);
       await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
       await check('event-qr', undefined, 'dialog');
+      const download = page.waitForEvent('download');
+      await page.getByRole('dialog').getByRole('button', { name: '存成圖片' }).click();
+      expect((await download).suggestedFilename()).toMatch(/^報到QR.*\.png$/);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.getByRole('button', { name: '修改報名' }).click();

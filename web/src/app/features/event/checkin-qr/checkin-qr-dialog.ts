@@ -10,8 +10,10 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Registration } from '../../../core/api/gen/buygo/v1/event_pb';
+import { UiButton } from '../../../shared/ui/button/button';
 import { UiDialogFrame } from '../../../shared/ui/dialog/dialog-frame';
 import { checkinUrl } from '../../checkin/checkin-view';
+import { saveQrImage } from './qr-image';
 
 /** The QR's side on screen, in CSS pixels (at least 240). */
 export const QR_SIZE = 248;
@@ -51,9 +53,9 @@ export interface CheckinQrData {
 @Component({
   selector: 'app-checkin-qr-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiDialogFrame],
+  imports: [UiButton, UiDialogFrame],
   template: `
-    <ui-dialog-frame title="報到 QR">
+    <ui-dialog-frame title="報到 QR" [error]="saveError()">
       <div class="qr" data-testid="checkin-qr" [attr.data-checkin-url]="data.url">
         <canvas #canvas role="img" aria-label="報到 QR，現場給主辦人掃描"></canvas>
       </div>
@@ -67,7 +69,16 @@ export interface CheckinQrData {
           <span class="muted small">{{ data.items }}</span>
         }
       </p>
-      <p class="muted small">現場請出示給主辦人掃描。可以先截圖，自己沒有網路時出示截圖也可以。</p>
+      <p class="muted small">
+        現場請出示給主辦人掃描。可以先存成圖片，自己沒有網路時出示圖片也可以。
+      </p>
+      <ng-container uiDialogFooter>
+        @if (!failed()) {
+          <button uiButton="secondary" type="button" [disabled]="!drawn()" (click)="save()">
+            存成圖片
+          </button>
+        }
+      </ng-container>
     </ui-dialog-frame>
   `,
   styles: `
@@ -107,6 +118,8 @@ export class CheckinQrDialogComponent {
   private readonly drawer = inject(QrDrawer);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   protected readonly failed = signal(false);
+  protected readonly drawn = signal(false);
+  protected readonly saveError = signal('');
 
   constructor() {
     afterNextRender(() => void this.draw());
@@ -115,8 +128,18 @@ export class CheckinQrDialogComponent {
   private async draw(): Promise<void> {
     try {
       await this.drawer.draw(this.canvas().nativeElement, this.data.url);
+      this.drawn.set(true);
     } catch {
       this.failed.set(true);
+    }
+  }
+
+  protected async save(): Promise<void> {
+    this.saveError.set('');
+    try {
+      await saveQrImage(this.canvas().nativeElement, this.data.eventTitle);
+    } catch {
+      this.saveError.set('圖片存不了，請再試一次。');
     }
   }
 }
