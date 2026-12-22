@@ -30,11 +30,12 @@ const (
 	mailResult    = 5 * time.Second  // writing the result, also while stopping
 	mailExpiry    = 3 * 24 * time.Hour
 	messageTries  = 5
+	maxInARow     = 3 // refusals in a row that end a round
 	minReserve    = 5 // letters kept for confirmations
 	reservedShare = 10
 )
 
-// mailBackoff is how long a temporary refusal waits, by how often it
+// mailBackoff is how long a failed letter waits, by how often it
 // happened before.
 var mailBackoff = []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour}
 
@@ -58,8 +59,8 @@ func NewMailService(outbox notify.Outbox, mailer Mailer, now func() time.Time, o
 }
 
 // SendDue sends the letters that are due, one at a time, until there is none,
-// the round's time is up, the daily limit is reached or the server cannot be
-// reached. It returns how many it sent.
+// the round's time is up, the daily limit is reached, or the server cannot be
+// reached or keeps refusing. It returns how many it sent.
 func (s *MailService) SendDue(ctx context.Context) (int, error) {
 	start := s.now()
 	expired, err := s.outbox.Expire(ctx, notify.MailKinds, start.Add(-mailExpiry), start.Add(-mailLease), start)
@@ -70,6 +71,7 @@ func (s *MailService) SendDue(ctx context.Context) (int, error) {
 		slog.Warn("Gave up on mail older than 3 days; check the mail server and BUYGO_MAIL_DAILY_LIMIT", "count", expired)
 	}
 	sent := 0
+	var run refusals
 	for ctx.Err() == nil && s.now().Sub(start) < mailRound {
 		kinds, err := s.kindsWithQuota(ctx)
 		if err != nil || len(kinds) == 0 {
@@ -80,7 +82,7 @@ func (s *MailService) SendDue(ctx context.Context) (int, error) {
 		if err != nil || len(rows) == 0 {
 			return sent, err
 		}
-		ok, stop, err := s.deliver(ctx, rows)
+		ok, stop, err := s.deliver(ctx, rows, &run)
 		if ok {
 			sent++
 		}
@@ -104,7 +106,8 @@ func (s *MailService) kindsWithQuota(ctx context.Context) ([]notify.Kind, error)
 	}
 	reserve := max(minReserve, (s.limit+reservedShare-1)/reservedShare)
 	return slices.DeleteFunc(slices.Clone(notify.MailKinds), func(k notify.Kind) bool {
-		switch k.Class() {
+		class, _ := k.Class() // every mail kind has one
+		switch class {
 		case notify.ClassConfirm:
 			return used.Total >= s.limit || used.Confirm >= max(1, s.limit/2)
 		case notify.ClassDeadline:
@@ -146,12 +149,50 @@ type letter struct {
 	rows  []notify.Row
 }
 
-// deliver sends one claimed letter. stop is set when the server could not be
-// reached: the next letter would fare no better.
-func (s *MailService) deliver(ctx context.Context, rows []notify.Row) (sent, stop bool, err error) {
+// refusals counts the letters of a round refused one after another: the
+// provider may be refusing the account, and then every letter would be.
+type refusals struct{ later, address int }
+
+// backoff is when rows that failed are tried again.
+func (s *MailService) backoff(rows []notify.Row) time.Time {
+	n := 0
+	for _, r := range rows {
+		n = max(n, r.Deferrals)
+	}
+	return s.now().Add(mailBackoff[min(n, len(mailBackoff)-1)])
+}
+
+// countFailure keeps the attempt of rows: they wait, or end at the last one.
+func (s *MailService) countFailure(ctx context.Context, rows []notify.Row) error {
+	spent := slices.DeleteFunc(slices.Clone(rows), func(r notify.Row) bool { return r.Attempts < messageTries })
+	if err := s.finish(ctx, spent, notify.OutcomeGaveUp); err != nil {
+		return err
+	}
+	left := slices.DeleteFunc(slices.Clone(rows), func(r notify.Row) bool { return r.Attempts >= messageTries })
+	if len(left) == 0 {
+		return nil
+	}
+	at := s.backoff(left)
+	return write(ctx, func(ctx context.Context) error {
+		return s.outbox.Postpone(ctx, rowIDs(left), left[0].ClaimedAt, at)
+	})
+}
+
+// deliver sends one claimed letter. stop is set when the next letter would
+// fare no better.
+func (s *MailService) deliver(ctx context.Context, rows []notify.Row, run *refusals) (sent, stop bool, err error) {
+	release := func(rows []notify.Row) error {
+		return write(ctx, func(ctx context.Context) error {
+			return s.outbox.Release(ctx, rowIDs(rows), rows[0].ClaimedAt)
+		})
+	}
 	l, err := s.compose(ctx, rows)
 	if err != nil {
-		return false, false, err // the claim lapses; the rows are tried again
+		if ctx.Err() != nil { // stopping, not a fault of the letter
+			return false, true, release(rows)
+		}
+		slog.Warn("A letter could not be written", "error", err)
+		return false, false, s.countFailure(ctx, rows)
 	}
 	held := map[string]bool{}
 	if l != nil {
@@ -176,6 +217,7 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row) (sent, sto
 	defer cancel()
 	sendErr := s.mailer.Send(sendCtx, l.msg)
 	if sendErr == nil {
+		*run = refusals{}
 		return true, false, s.finish(ctx, l.rows, notify.OutcomeSent)
 	}
 
@@ -184,44 +226,62 @@ func (s *MailService) deliver(ctx context.Context, rows []notify.Row) (sent, sto
 	if errors.As(sendErr, &se) {
 		failure = se.Failure
 	}
-	ids, claimed := rowIDs(l.rows), l.rows[0].ClaimedAt
+	// The error holds the reply's code, none of the server's words.
 	switch failure {
 	case notify.FailureTemporary:
 		slog.Warn("The mail server asked to try later", "error", sendErr)
-		n := 0
-		for _, r := range l.rows {
-			n = max(n, r.Deferrals)
-		}
-		at := s.now().Add(mailBackoff[min(n, len(mailBackoff)-1)])
-		return false, false, write(ctx, func(ctx context.Context) error { return s.outbox.Defer(ctx, ids, claimed, at) })
+		*run = refusals{later: run.later + 1}
+		at := s.backoff(l.rows)
+		return false, run.later >= maxInARow, write(ctx, func(ctx context.Context) error {
+			return s.outbox.Defer(ctx, rowIDs(l.rows), l.rows[0].ClaimedAt, at)
+		})
 	case notify.FailureRecipient:
-		slog.Warn("The mail server refused the address; giving up", "error", sendErr)
-		return false, false, s.finish(ctx, l.rows, notify.OutcomeGaveUp)
-	case notify.FailureMessage:
+		slog.Warn("The mail server refused the address", "error", sendErr)
+		*run = refusals{address: run.address + 1}
+		return false, run.address >= maxInARow, s.countFailure(ctx, l.rows)
+	case notify.FailureMessage, notify.FailureUnanswered:
 		slog.Warn("A letter could not be sent", "error", sendErr)
-		spent := slices.DeleteFunc(slices.Clone(l.rows), func(r notify.Row) bool { return r.Attempts < messageTries })
-		return false, false, s.finish(ctx, spent, notify.OutcomeGaveUp) // the rest wait for the claim to lapse
+		*run = refusals{}
+		return false, false, s.countFailure(ctx, l.rows)
 	default:
 		slog.Warn("Mail could not be sent; stopping this round", "error", sendErr)
-		return false, true, write(ctx, func(ctx context.Context) error { return s.outbox.Release(ctx, ids, claimed) })
+		return false, true, release(l.rows)
 	}
 }
 
 // compose reads the recipient and what the rows are about, as they are now,
-// and writes the letter; nil when none of the rows may be sent.
+// and writes the letter; nil when none of the rows may be sent. A row whose
+// kind has no words is an error, whoever the recipient is.
 func (s *MailService) compose(ctx context.Context, rows []notify.Row) (*letter, error) {
+	var class notify.Class
+	for _, r := range rows {
+		if _, ok := paymentLines[r.Kind]; !ok && r.Kind != notify.KindConfirmEmail {
+			return nil, fmt.Errorf("mail: no words for kind %q", r.Kind)
+		}
+		c, err := r.Kind.Class()
+		if err != nil {
+			return nil, err
+		}
+		if class != "" && c != class {
+			return nil, fmt.Errorf("mail: one letter of two classes, %q and %q", class, c)
+		}
+		class = c
+	}
 	to, err := s.outbox.Recipient(ctx, rows[0].UserID)
 	if err != nil || to == nil || to.Deleted || to.Suspended {
 		return nil, err
 	}
-	if rows[0].Kind == notify.KindConfirmEmail {
+	switch class {
+	case notify.ClassConfirm:
 		return s.composeConfirmation(ctx, rows)
+	case notify.ClassActivity:
+		// To a confirmed address of someone who wants it.
+		if to.Email == "" || !to.Confirmed || !to.Activity {
+			return nil, nil
+		}
+		return s.composePayments(ctx, to.Email, rows)
 	}
-	// Everything else goes to a confirmed address of someone who wants it.
-	if to.Email == "" || !to.Confirmed || !to.Activity {
-		return nil, nil
-	}
-	return s.composePayments(ctx, to.Email, rows)
+	return nil, fmt.Errorf("mail: no letter of class %q", class)
 }
 
 // composeConfirmation writes to the address waiting to be confirmed. It says
@@ -244,6 +304,16 @@ func (s *MailService) composeConfirmation(ctx context.Context, rows []notify.Row
 		msg: s.message(rows, change.Email, "請確認你的信箱", body, "")}, nil
 }
 
+// paymentLines is the line of each kind about a payment record, told while the
+// record still has that status.
+var paymentLines = map[notify.Kind]struct {
+	status        payment.RecordStatus
+	subject, line string
+}{
+	notify.KindPaymentConfirmed: {payment.RecordConfirmed, "付款已確認", "你回報的 NT$ %d 付款已確認。"},
+	notify.KindPaymentRejected:  {payment.RecordRejected, "付款被退回", "你回報的 NT$ %d 付款被退回，請到網站查看原因。"},
+}
+
 func (s *MailService) composePayments(ctx context.Context, email string, rows []notify.Row) (*letter, error) {
 	ids := make([]string, len(rows))
 	for i, r := range rows {
@@ -257,33 +327,23 @@ func (s *MailService) composePayments(ctx context.Context, email string, rows []
 	var held []notify.Row
 	var lines []string
 	var fact notify.PaymentFact
-	said := map[notify.Kind]bool{}
+	what := ""
 	for _, r := range rows {
 		f, ok := facts[r.SubjectID]
-		if !ok || f.OwnerID != r.UserID {
-			continue
+		words := paymentLines[r.Kind]
+		if !ok || f.OwnerID != r.UserID || f.Status != string(words.status) {
+			continue // gone, or changed again since
 		}
-		var line string
-		switch {
-		case r.Kind == notify.KindPaymentConfirmed && f.Status == string(payment.RecordConfirmed):
-			line = fmt.Sprintf("你回報的 NT$ %d 付款已確認。", f.Amount)
-		case r.Kind == notify.KindPaymentRejected && f.Status == string(payment.RecordRejected):
-			line = fmt.Sprintf("你回報的 NT$ %d 付款被退回，請到網站查看原因。", f.Amount)
+		held, lines, fact = append(held, r), append(lines, fmt.Sprintf(words.line, f.Amount)), f
+		switch what {
+		case "", words.subject:
+			what = words.subject
 		default:
-			continue // the record changed again since
+			what = "付款有更新"
 		}
-		held, lines, fact = append(held, r), append(lines, line), f
-		said[r.Kind] = true
 	}
 	if len(held) == 0 {
 		return nil, nil
-	}
-	what := "付款有更新"
-	switch {
-	case !said[notify.KindPaymentRejected]:
-		what = "付款已確認"
-	case !said[notify.KindPaymentConfirmed]:
-		what = "付款被退回"
 	}
 	title := oneLine(fact.Title)
 	link := s.link("g", fact.GroupBuyID, "order")

@@ -165,6 +165,13 @@ func (s *server) serve(c net.Conn) {
 				}
 				b.WriteString(l)
 			}
+			if s.hang == "END" {
+				_, _ = r.ReadString('\n')
+				return
+			}
+			if s.hang == "DROP" {
+				return
+			}
 			s.mu.Lock()
 			s.data = b.String()
 			s.mu.Unlock()
@@ -305,6 +312,52 @@ func TestRule_NT07_RepliesAreClassified(t *testing.T) {
 			assertFailure(t, sender.Send(context.Background(), m), notify.FailureMessage)
 		}
 	})
+}
+
+// Once the text is handed over, silence may mean the server has the letter.
+func TestRule_NT07_NoReplyAfterTheText(t *testing.T) {
+	for _, at := range []string{"END", "DROP"} {
+		s := &server{startTLS: true, hang: at}
+		sender := s.start(t, false)
+		sender.timeout = 300 * time.Millisecond
+		assertFailure(t, sender.Send(context.Background(), letter), notify.FailureUnanswered)
+	}
+}
+
+// What the server says may repeat the address or the password: an error,
+// which is logged, carries the reply's code alone.
+func TestRule_NT07_ErrorsCarryTheCodeOnly(t *testing.T) {
+	const words = " user secret c2VjcmV0 <member@example.org>"
+	for name, replies := range map[string]map[string]string{
+		"at login":       {"AUTH": "535" + words},
+		"a second round": {"AUTH": "334 " + base64.StdEncoding.EncodeToString([]byte(words))},
+		"at EHLO":        {"EHLO": "554" + words, "HELO": "554" + words},
+		"at STARTTLS":    {"STARTTLS": "454" + words},
+		"not a reply":    {"AUTH": "secret"},
+		"at MAIL":        {"MAIL": "550" + words},
+		"at RCPT":        {"RCPT": "550" + words},
+		"at the end":     {"END": "554" + words},
+		"garbled":        {"RCPT": "secret member@example.org"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &server{startTLS: true, replies: replies}
+			err := s.start(t, false).Send(context.Background(), letter)
+			require.Error(t, err)
+			for _, leak := range []string{"secret", "c2VjcmV0", "member", "user secret"} {
+				assert.NotContains(t, err.Error(), leak)
+			}
+		})
+	}
+}
+
+// Outside development the login is never skipped: a server that offers none
+// while there is a password to give is not the one configured.
+func TestRule_NT09_NoLoginOfferedFails(t *testing.T) {
+	s := &server{startTLS: true, noAuth: true}
+	assertFailure(t, s.start(t, false).Send(context.Background(), letter), notify.FailureConnection)
+	commands, data := s.sent()
+	assert.NotContains(t, commands, "MAIL")
+	assert.Empty(t, data)
 }
 
 // A server that stops answering, or a shutdown, ends the conversation.

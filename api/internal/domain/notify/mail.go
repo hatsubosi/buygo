@@ -23,16 +23,20 @@ type Message struct {
 type Failure int
 
 const (
-	// FailureConnection: the server could not be reached, or TLS or the login
-	// failed. Nothing is wrong with the letter; the round stops.
+	// FailureConnection: the server could not be reached, TLS or the login
+	// failed, or the sender was refused. Nothing is wrong with the letter and
+	// nothing is counted; the round stops.
 	FailureConnection Failure = iota + 1
-	// FailureTemporary: a 4xx reply; try again later.
+	// FailureTemporary: a 4xx reply; try again later, uncounted.
 	FailureTemporary
 	// FailureRecipient: the server refused the address with a 5xx reply.
 	FailureRecipient
-	// FailureMessage: the server refused this letter otherwise, or it cannot
-	// be written; counted against its rows.
+	// FailureMessage: the server refused this letter with a 5xx reply, or it
+	// cannot be written.
 	FailureMessage
+	// FailureUnanswered: the text was handed over and no reply came; the
+	// server may have the letter.
+	FailureUnanswered
 )
 
 // SendError is why a letter was not sent. Its text holds no address.
@@ -95,6 +99,8 @@ type Outbox interface {
 	Release(ctx context.Context, ids []string, claimedAt time.Time) error
 	// Defer is Release plus a later time.
 	Defer(ctx context.Context, ids []string, claimedAt, notBefore time.Time) error
+	// Postpone puts rows off and keeps the attempt counted.
+	Postpone(ctx context.Context, ids []string, claimedAt, notBefore time.Time) error
 
 	Sent(ctx context.Context, since time.Time) (Sent, error)
 	SentTo(ctx context.Context, addressHash []byte, since time.Time) (int, error)

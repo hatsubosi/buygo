@@ -73,9 +73,9 @@ func (s *Sender) Send(ctx context.Context, m notify.Message) error {
 	defer func() { _ = c.Close() }()
 
 	// A 4xx reply means later; what a 5xx one means depends on what was
-	// refused. Anything that is not a reply is the connection.
-	fail := func(step string, err error, on5xx notify.Failure) error {
-		failure := notify.FailureConnection
+	// refused, and what no reply means on whether the text was handed over.
+	fail := func(step string, err error, on5xx, onSilence notify.Failure) error {
+		failure := onSilence
 		var reply *textproto.Error
 		if errors.As(err, &reply) {
 			switch {
@@ -84,30 +84,45 @@ func (s *Sender) Send(ctx context.Context, m notify.Message) error {
 			case reply.Code >= 500:
 				failure = on5xx
 			}
-			// The reply's text may repeat the address: keep the code only.
-			err = fmt.Errorf("reply %d", reply.Code)
 		}
-		return &notify.SendError{Failure: failure, Err: fmt.Errorf("%s: %w", step, err)}
+		return &notify.SendError{Failure: failure, Err: fmt.Errorf("%s: %w", step, codeOnly(err))}
 	}
+	lost := notify.FailureConnection
 	// A refused sender is the site's configuration, not this letter.
 	if err := c.Mail(s.from.Address); err != nil {
-		return fail("MAIL", err, notify.FailureConnection)
+		return fail("MAIL", err, lost, lost)
 	}
 	if err := c.Rcpt(m.To); err != nil {
-		return fail("RCPT", err, notify.FailureRecipient)
+		return fail("RCPT", err, notify.FailureRecipient, lost)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return fail("DATA", err, notify.FailureMessage)
+		return fail("DATA", err, notify.FailureMessage, lost)
 	}
 	if _, err := w.Write(data); err != nil {
-		return fail("DATA", err, notify.FailureMessage)
+		return fail("DATA", err, notify.FailureMessage, lost)
 	}
+	// Close sends the final dot and waits: from here the server may have the
+	// letter.
 	if err := w.Close(); err != nil {
-		return fail("DATA", err, notify.FailureMessage)
+		return fail("DATA", err, notify.FailureMessage, notify.FailureUnanswered)
 	}
 	_ = c.Quit() // the server has the letter
 	return nil
+}
+
+// codeOnly drops the server's words from an error: they are logged, and may
+// repeat the address or the password.
+func codeOnly(err error) error {
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return fmt.Errorf("reply %d", reply.Code)
+	}
+	var garbled textproto.ProtocolError
+	if errors.As(err, &garbled) {
+		return errors.New("the server's reply cannot be read")
+	}
+	return err
 }
 
 // connect dials, secures and logs in; ctx ends the whole conversation.
@@ -129,7 +144,7 @@ func (s *Sender) connect(ctx context.Context) (*smtp.Client, error) {
 	c, err := smtp.NewClient(conn, s.cfg.Host)
 	if err != nil {
 		_ = raw.Close()
-		return nil, fmt.Errorf("greeting: %w", err)
+		return nil, fmt.Errorf("greeting: %w", codeOnly(err))
 	}
 	if err := s.secure(c, tlsConfig); err != nil {
 		_ = c.Close()
@@ -144,15 +159,19 @@ func (s *Sender) secure(c *smtp.Client, tlsConfig *tls.Config) error {
 			return errors.New("the server offers no STARTTLS")
 		}
 		if err := c.StartTLS(tlsConfig); err != nil {
-			return fmt.Errorf("STARTTLS: %w", err)
+			return fmt.Errorf("STARTTLS: %w", codeOnly(err))
 		}
 	}
-	// A mail catcher on this machine may take letters without a login.
-	if ok, _ := c.Extension("AUTH"); !ok && s.plain {
-		return nil
+	// A mail catcher on this machine may take letters without a login; any
+	// other server is given the configured one.
+	if ok, _ := c.Extension("AUTH"); !ok {
+		if s.plain {
+			return nil
+		}
+		return errors.New("the server offers no login")
 	}
 	if err := c.Auth(smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.cfg.Host)); err != nil {
-		return fmt.Errorf("login: %w", err)
+		return fmt.Errorf("login: %w", codeOnly(err))
 	}
 	return nil
 }

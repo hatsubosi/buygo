@@ -33,16 +33,18 @@ var (
 // as given up.
 const claimable = `done_at IS NULL AND (claimed_at IS NULL OR claimed_at < @stale)`
 
-// claimLetter is one statement, so it commits on its own and holds nothing
+// claimLetter takes rows of one class only. It is one statement, so it commits on its own and holds nothing
 // while the letter is sent.
 const claimLetter = `WITH head AS MATERIALIZED (
-		SELECT id, user_id, context_id FROM notifications
+		SELECT id, user_id, context_id, kind FROM notifications
 		WHERE ` + claimable + ` AND not_before <= @now AND kind = ANY(@kinds)
 		ORDER BY CASE kind WHEN 'confirm_email' THEN 0 WHEN 'deadline_soon' THEN 2 ELSE 1 END, not_before, id
 		LIMIT 1 FOR UPDATE SKIP LOCKED),
 	letter AS MATERIALIZED (
 		SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
 		WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < @stale)
+		AND (h.kind = ANY(@confirm) AND n.kind = ANY(@confirm) OR h.kind = ANY(@activity) AND n.kind = ANY(@activity)
+			OR h.kind = ANY(@deadline) AND n.kind = ANY(@deadline))
 		FOR UPDATE OF n SKIP LOCKED)
 	UPDATE notifications SET claimed_at = @now, attempts = attempts + 1
 	WHERE id IN (SELECT id FROM letter)
@@ -65,7 +67,10 @@ func (r *NotificationRepository) Claim(ctx context.Context, kinds []notify.Kind,
 		Attempts, Deferrals            int
 	}
 	if err := r.db.WithContext(ctx).Raw(claimLetter,
-		map[string]any{"now": now, "stale": leaseBefore, "kinds": kindArray(kinds)}).Scan(&found).Error; err != nil {
+		map[string]any{"now": now, "stale": leaseBefore, "kinds": kindArray(kinds),
+			"confirm":  kindArray(notify.KindsOf(notify.ClassConfirm)),
+			"activity": kindArray(notify.KindsOf(notify.ClassActivity)),
+			"deadline": kindArray(notify.KindsOf(notify.ClassDeadline))}).Scan(&found).Error; err != nil {
 		return nil, txError(err)
 	}
 	rows := make([]notify.Row, len(found))
@@ -109,6 +114,11 @@ func (r *NotificationRepository) Release(ctx context.Context, ids []string, clai
 // Defer is Release plus a later time.
 func (r *NotificationRepository) Defer(ctx context.Context, ids []string, claimedAt, notBefore time.Time) error {
 	return r.mine(ctx, `attempts = attempts - 1, deferrals = deferrals + 1, not_before = ?`, ids, claimedAt, notBefore)
+}
+
+// Postpone is Defer for a try that counts.
+func (r *NotificationRepository) Postpone(ctx context.Context, ids []string, claimedAt, notBefore time.Time) error {
+	return r.mine(ctx, `deferrals = deferrals + 1, not_before = ?`, ids, claimedAt, notBefore)
 }
 
 // Sent counts the letters since a time.

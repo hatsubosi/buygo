@@ -1197,20 +1197,25 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
      ORDER BY <確認信先於訂單與管理，再先於快截止>, not_before, id LIMIT 1 FOR UPDATE SKIP LOCKED),
    letter AS MATERIALIZED (
      SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
-     WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < :now - 5m) FOR UPDATE OF n SKIP LOCKED)
+     WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < :now - 5m)
+     AND <和 head 同一類：確認信、訂單與管理、快截止> FOR UPDATE OF n SKIP LOCKED)
    UPDATE notifications SET claimed_at = :now, attempts = attempts + 1 WHERE id IN (SELECT id FROM letter) RETURNING …;
    ```
-4. 寄之前重讀收件人與事情現在的狀態：收件人沒刪除、沒停權；通知信還要信箱非空且確認過、開關開著；付款紀錄還在、仍是那個人的、狀態還是通知說的那個。不成立的列標 `skipped`，一封裡一列一行，全部不成立就不寄。確認信寄到待確認的信箱（要還沒過期、同一地址 24 小時內不到 3 封）。
+4. 一封信只有一類（額度、開關、關閉連結都跟著類別走）；每一列照自己的種類寫一行，種類沒有寫法是組信出錯，不是 `skipped`。寄之前重讀收件人與事情現在的狀態：收件人沒刪除、沒停權；通知信還要信箱非空且確認過、開關開著；付款紀錄還在、仍是那個人的、狀態還是通知說的那個。不成立的列標 `skipped`，一封裡一列一行，全部不成立就不寄。確認信寄到待確認的信箱（要還沒過期、同一地址 24 小時內不到 3 封）。
 5. 連線之前先寫一列 `mail_sends`（時間、類別、小寫地址的 SHA-256），再連線；一次對話最多 60 秒。
 6. 寫結果時一律帶 `claimed_at = <我認領的時間>`，用不受關機取消的 context（5 秒）。寫不到（列已被別人重新認領）就算了。所以最壞是同一封寄兩次（`Message-ID` 相同：取那封信裡最小的列 ID），不會漏寄。
 
 | 失敗 | 做什麼 |
 |---|---|
-| 連線、TLS、STARTTLS、登入失敗、寄件人被 5xx 拒絕、沒有回應 | `attempts` 減回去，這一輪結束 |
-| 4xx | `attempts` 減回去，`not_before` 依序加 5 分、15 分、1 小時，之後每次 3 小時（次數記在 `deferrals`） |
-| 收件地址被 5xx 拒絕（RCPT） | `gave_up` |
-| 信本身寫不出來、或 DATA 被 5xx 拒絕 | 保留 `attempts`，第 5 次 `gave_up`；繼續下一封 |
+| 連不上、TLS、STARTTLS、登入失敗（非開發環境的伺服器不提供登入也算）、寄件人被 5xx 拒絕、內容交出去之前斷線 | 不算次數，這一輪結束 |
+| 內容交出去之前或之後的 4xx | 不算次數，往後延，繼續下一封；同一輪連續 3 封這樣就停 |
+| 收件地址被 5xx 拒絕（RCPT） | 算一次，往後延，第 5 次 `gave_up`（服務商拒收整個帳號時也是這種回應）；同一輪連續 3 封這樣就停 |
+| 信本身被 5xx 拒絕（DATA）或寫不出來 | 算一次，往後延，繼續下一封，第 5 次 `gave_up` |
+| 內容交出去之後沒有回應或斷線（對方可能已經收下） | 算一次，往後延，繼續下一封，第 5 次 `gave_up` |
+| 組信出錯（含遇到沒有寫法的種類） | 算一次，往後延，繼續下一封，第 5 次 `gave_up`；關機造成的不算 |
 | 建立超過 3 天 | `gave_up`，每輪一行帶封數的警告 |
+
+「算一次」是保留認領時加的 `attempts`，「不算」是減回去。「往後延」是 `not_before` 依序加 5 分、15 分、1 小時，之後每次 3 小時（延過幾次記在 `deferrals`）。紀錄只寫 SMTP 的回應碼，不寫對方回的文字（裡面可能帶地址或密碼）。
 
 **每日額度**（`BUYGO_MAIL_DAILY_LIMIT`，0 是不限）：數 `mail_sends` 過去 24 小時的封數。保留給確認信的量 = 額度的一成（無條件進位，至少 5）。訂單與管理的信：總數 < 額度 − 保留量；確認信：總數 < 額度且確認信數 < 額度的一半；快截止（之後的階段）：再加上它自己不超過一半。
 

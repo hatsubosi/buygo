@@ -352,32 +352,27 @@ func TestRule_NT07_TemporaryRefusalBacksOff(t *testing.T) {
 	assert.GreaterOrEqual(t, len(e.mailer.calls)-before, 2)
 }
 
-func TestRule_NT07_RefusedAddressGivesUp(t *testing.T) {
-	sh, e := mailShop(t, 0)
-	confirmedPayment(t, sh, e)
-	confirmedPayment(t, sh, e)
-	e.mailer.on = failing(notify.FailureRecipient)
-	assert.Equal(t, 0, e.send(t))
-	assert.Len(t, e.mailer.calls, 2)
-	for _, r := range outbox(t, sh.db) {
-		assert.Equal(t, "gave_up", r.Outcome)
-	}
-}
-
-func TestRule_NT07_RefusedLetterGivesUpAtTheFifthTry(t *testing.T) {
-	sh, e := mailShop(t, 0)
-	confirmedPayment(t, sh, e)
-	e.mailer.on = failing(notify.FailureMessage)
-	for i := 1; i <= 5; i++ {
-		e.send(t)
-		require.Len(t, e.mailer.calls, i)
-		r := outbox(t, sh.db)[0]
-		want := ""
-		if i == 5 {
-			want = "gave_up"
+// A refused address or a refused letter counts, backs off and ends at the
+// fifth try.
+func TestRule_NT07_RefusalsGiveUpAtTheFifthTry(t *testing.T) {
+	for _, failure := range []notify.Failure{notify.FailureRecipient, notify.FailureMessage, notify.FailureUnanswered} {
+		sh, e := mailShop(t, 0)
+		confirmedPayment(t, sh, e)
+		e.mailer.on = failing(failure)
+		for i, wait := range []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour, 0} {
+			e.send(t)
+			require.Len(t, e.mailer.calls, i+1)
+			r := outbox(t, sh.db)[0]
+			want := ""
+			if i == 4 {
+				want = "gave_up"
+			}
+			require.Equal(t, []any{want, i + 1}, []any{r.Outcome, r.Attempts}, "failure %d", failure)
+			if want == "" {
+				require.True(t, r.NotBefore.Equal(sh.clk.Now().Add(wait)), "try %d waits %v, got %v", i+1, wait, r.NotBefore.Sub(sh.clk.Now()))
+			}
+			sh.clk.Advance(max(wait, 6*time.Minute))
 		}
-		require.Equal(t, []any{want, i}, []any{r.Outcome, r.Attempts})
-		sh.clk.Advance(5*time.Minute + time.Second)
 	}
 }
 

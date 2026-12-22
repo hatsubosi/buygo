@@ -3,7 +3,11 @@
 // address a person has confirmed (docs/algorithms.md, A-20).
 package notify
 
-import "time"
+import (
+	"fmt"
+	"slices"
+	"time"
+)
 
 // Kind is what happened.
 type Kind string
@@ -17,6 +21,19 @@ const (
 	// record, the context the order or registration.
 	KindPaymentConfirmed Kind = "payment_confirmed"
 	KindPaymentRejected  Kind = "payment_rejected"
+)
+
+// The other kinds the table holds. Nothing writes them yet; each has its
+// class already, so that none is ever sent under another's switch.
+const (
+	KindAmountDue         Kind = "amount_due"
+	KindAmountDueReminder Kind = "amount_due_reminder"
+	KindArrived           Kind = "arrived"
+	KindStoreLink         Kind = "store_link"
+	KindPaymentReported   Kind = "payment_reported"
+	KindManagerAdded      Kind = "manager_added"
+	KindMadeCreator       Kind = "made_creator"
+	KindDeadlineSoon      Kind = "deadline_soon"
 )
 
 // MailKinds are the kinds the mail loop sends.
@@ -40,12 +57,34 @@ const (
 	ClassDeadline Class = "deadline"
 )
 
-// Class returns the class of a kind.
-func (k Kind) Class() Class {
-	if k == KindConfirmEmail {
-		return ClassConfirm
+var classes = map[Kind]Class{
+	KindConfirmEmail: ClassConfirm,
+	KindAmountDue:    ClassActivity, KindAmountDueReminder: ClassActivity, KindArrived: ClassActivity,
+	KindStoreLink: ClassActivity, KindPaymentConfirmed: ClassActivity, KindPaymentRejected: ClassActivity,
+	KindPaymentReported: ClassActivity, KindManagerAdded: ClassActivity, KindMadeCreator: ClassActivity,
+	KindDeadlineSoon: ClassDeadline,
+}
+
+// Class returns the class of a mailed kind. A kind without one is an error,
+// never a default.
+func (k Kind) Class() (Class, error) {
+	c, ok := classes[k]
+	if !ok {
+		return "", fmt.Errorf("notify: kind %q has no class", k)
 	}
-	return ClassActivity
+	return c, nil
+}
+
+// KindsOf returns the kinds of a class.
+func KindsOf(c Class) []Kind {
+	var out []Kind
+	for k, of := range classes {
+		if of == c {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Pending is one thing to tell one person, as the write that caused it
