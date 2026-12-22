@@ -46,6 +46,7 @@ const claimLetter = `WITH head AS MATERIALIZED (
 	letter AS MATERIALIZED (
 		SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
 		WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < @stale)
+		AND (n.kind <> @spaced OR n.not_before <= @now) -- it does not ride along early
 		AND (h.kind = ANY(@confirm) AND n.kind = ANY(@confirm) OR h.kind = ANY(@activity) AND n.kind = ANY(@activity)
 			OR h.kind = ANY(@deadline) AND n.kind = ANY(@deadline))
 		FOR UPDATE OF n SKIP LOCKED)
@@ -71,6 +72,7 @@ func (r *NotificationRepository) Claim(ctx context.Context, kinds []notify.Kind,
 	}
 	if err := r.db.WithContext(ctx).Raw(claimLetter,
 		map[string]any{"now": now, "stale": leaseBefore, "kinds": kindArray(kinds),
+			"spaced":   string(notify.KindPaymentReported),
 			"confirm":  kindArray(notify.KindsOf(notify.ClassConfirm)),
 			"activity": kindArray(notify.KindsOf(notify.ClassActivity)),
 			"deadline": kindArray(notify.KindsOf(notify.ClassDeadline))}).Scan(&found).Error; err != nil {

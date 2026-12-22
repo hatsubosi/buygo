@@ -36,6 +36,11 @@ const (
 	KindDeadlineSoon      Kind = "deadline_soon"
 )
 
+// PaymentReportedEvery is the least between two payment_reported letters to
+// one person about one group buy or event: a member who reports, or reports
+// and withdraws, all day must not use up the site's letters.
+const PaymentReportedEvery = 6 * time.Hour
+
 // MailKinds are the kinds the mail loop sends.
 var MailKinds = []Kind{
 	KindConfirmEmail, KindPaymentConfirmed, KindPaymentRejected, KindAmountDue,

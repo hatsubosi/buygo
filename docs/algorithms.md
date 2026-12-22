@@ -1186,6 +1186,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。一次鎖它好幾列的地方（寫結果、刪除自己、清除、放棄）一律依 `id` 上鎖。
 - 寄信沒開時不寫；寫入的人就是收件人時不寫（NT-16，所有種類都是）；現場報名沒有使用者，不寫。「要記什麼」在改動物件之前算好（寫入之後比較不出改前的樣子）。
   通知列 `not_before` = 現在 + 10 分鐘（確認信與「通知還沒付清的人」是立刻）。
+- `payment_reported` 另外限頻：同一收件人、同一團購或活動，`not_before` 取「現在 + 10 分鐘」與「上一列寄出的時刻（正在寄的取認領時刻）+ 6 小時」較晚的那個，在同一句 `INSERT … SELECT` 裡算（只讀寄件匣自己）。認領同一封時，還沒到時間的 `payment_reported` 列不會被別的信順便帶走。信裡寫寄的當下的筆數，所以晚寄不漏。
 
 寄信關掉後重新啟動（沒有設定寄信伺服器）：開著時記下、還沒寄出的列原樣留著，沒有排程在跑所以也不放棄；重新打開後的第一輪，建立超過 3 天的標成 `gave_up`，其餘照寄。
 
@@ -1201,7 +1202,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
 | `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存 |
 | `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存 |
-| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列 | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看是否封存） |
+| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見上） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看是否封存） |
 
 **寄信排程**（每分鐘一次，拿一封寄一封；一輪開始 50 秒後不再認領下一封，已經在寄的那封寄完，一封的對話最多 60 秒，所以一輪最久約 110 秒）：
 
@@ -1216,6 +1217,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
    letter AS MATERIALIZED (
      SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
      WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < :now - 5m)
+     AND (n.kind <> 'payment_reported' OR n.not_before <= :now)
      AND <和 head 同一類：確認信、訂單與管理、快截止> FOR UPDATE OF n SKIP LOCKED)
    UPDATE notifications SET claimed_at = :now, attempts = attempts + 1 WHERE id IN (SELECT id FROM letter) RETURNING …;
    ```
