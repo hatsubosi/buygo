@@ -299,6 +299,15 @@ describe('ProgressBatchComponent', () => {
     expect(confirmButton(el).disabled).toBe(true);
   });
 
+  it('leaves the placing of its bottom bar to the shared one, the button over the small print', async () => {
+    const { el } = await setup();
+    const bar = confirmButton(el).parentElement as HTMLElement;
+    expect(bar.tagName).toBe('FOOTER');
+    expect(bar.classList).toContain('ui-bottom-bar--column');
+    // In the side column of a wide screen the button still fills the width.
+    expect(confirmButton(el).classList).toContain('ui-btn--wide');
+  });
+
   it('keeps the old number when a fraction or an exponent is typed', async () => {
     const { el, fixture } = await setup();
     for (const typed of ['1.5', '1e3']) {

@@ -165,7 +165,7 @@
           </ui-sheet>
 
           <!-- Fixed to the bottom of a phone; from 900px it is the end of the side column. -->
-          <footer class="bar" uiBottomBar>
+          <footer class="bar" uiBottomBar="column">
             @if (previewError(); as text) {
               <p class="error" role="alert">{{ text }}</p>
             }
@@ -176,8 +176,8 @@
               <button
                 [uiButton]="failing() ? 'danger' : 'primary'"
                 size="page"
+                wide
                 type="button"
-                class="go"
                 data-testid="batch-confirm"
                 [disabled]="!chosen() || totals().moved === 0"
                 [submitting]="submitting()"

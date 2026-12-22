@@ -211,15 +211,15 @@
         }
 
         <!-- Fixed to the bottom of a phone; from 900px it is the end of the side column. -->
-        <footer class="bar" uiBottomBar>
+        <footer class="bar" uiBottomBar="column">
           @if (error()) {
             <p class="error" role="alert" data-testid="deliver-error">{{ error() }}</p>
           }
           <button
             uiButton="primary"
             size="page"
+            wide
             type="button"
-            class="bar__btn"
             data-testid="deliver-submit"
             [submitting]="submitting()"
             [disabled]="pieces() === 0 || archived()"

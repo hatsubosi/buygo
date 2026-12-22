@@ -374,6 +374,15 @@ describe('DeliverPageComponent', () => {
     expect(manager.markOrderDelivered).toHaveBeenCalledWith('a', ['a-dom']);
   });
 
+  it('leaves the placing of its bottom bar to the shared one, the button over the small print', async () => {
+    const { el } = await setup();
+    const bar = submitButton(el).parentElement as HTMLElement;
+    expect(bar.tagName).toBe('FOOTER');
+    expect(bar.classList).toContain('ui-bottom-bar--column');
+    // In the side column of a wide screen the button still fills the width.
+    expect(submitButton(el).classList).toContain('ui-btn--wide');
+  });
+
   it('disables the button with nothing ticked and never calls the server', async () => {
     const { el, fixture, manager, settle } = await setup();
     box(el, 'a-dom').click();

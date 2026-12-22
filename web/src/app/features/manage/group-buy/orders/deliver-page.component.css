@@ -169,23 +169,6 @@ p {
   padding: 12px 14px 14px;
 }
 
-.bar {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-sizing: border-box;
-  padding: 10px var(--page-gutter) calc(12px + env(safe-area-inset-bottom));
-  border-top: 1.5px solid var(--edge);
-  background: var(--surface);
-}
-
-.bar__btn {
-  width: 100%;
-}
-
 .bar__next {
   text-align: center;
 }
