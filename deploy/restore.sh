@@ -25,10 +25,19 @@ if [ "$answer" != "RESTORE" ]; then
   exit 1
 fi
 
+# Not while a backup or a picture clean-up runs.
+ops_lock 3600
+
 systemctl --user stop buygo-api
 keep="before-restore-$(date -u +%Y%m%dT%H%M%SZ).dump"
 dump >"$keep"
 echo "The data as it was: $PWD/$keep (delete it when the restore is confirmed)."
+
+# From here on the database may use pictures that prune-images moved to trash/:
+# nothing is deleted from there until prune-images.sh --apply has succeeded and
+# 15 days of backups have followed (lib.sh, prune_last_backup). Written before
+# the old database is dropped, so that a restore that breaks off leaves it too.
+write_hold prune-hold pending
 
 # Into an empty database, all or nothing.
 # shellcheck disable=SC2016 # for the shell in the container
@@ -42,3 +51,5 @@ echo "Everything since the backup is undone. Accounts deleted since then are bac
 echo "addresses included: list them from $PWD/$keep (deploy/README.md in the repository, 備份與還原, step 2a)"
 echo "and, once the API is up, delete them again with 'admin delete-user' (step 3a). Personal"
 echo "data cleared 90 days after archiving is cleared again when the API starts."
+echo "With the API up (and, when the images are kept here, after restore-images.sh), run"
+echo "$PWD/prune-images.sh --apply and read \"restored:\" in its report."

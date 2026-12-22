@@ -30,7 +30,7 @@ DIR=/opt/buygo/deploy
 LIMIT=$((1024 * 1024))
 # What a deployment installs, besides quadlet/. ci-entry.sh comes along only
 # to be compared with this one.
-FILES=(cloudflare-ips.txt lib.sh deploy.sh check-settings.sh backup.sh restore.sh restore-images.sh status.sh ci-entry.sh)
+FILES=(cloudflare-ips.txt lib.sh deploy.sh check-settings.sh backup.sh restore.sh restore-images.sh prune-images.sh status.sh ci-entry.sh)
 
 # request_fields <command>: "<hash> <web digest> <api digest>" from exactly
 # `deploy <40 lowercase hex> sha256:<64 lowercase hex> sha256:<64 lowercase hex>`,

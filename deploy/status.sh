@@ -17,10 +17,9 @@
 #   BUYGO_STATUS_IMAGES_MAX_BYTES, BUYGO_STATUS_IMAGES_MAX_OBJECTS   the two limits below
 set -euo pipefail
 
-# The pictures are never deleted (a replaced cover or product picture stays in
-# the bucket), so they only accumulate. R2's free allowance is 10 GB; at or past
-# either limit below, `pictures stored` is ATTENTION; the README (每週看一次)
-# says what to do, and that nothing yet clears old pictures. The listing is
+# A replaced cover or product picture stays in the bucket until someone runs
+# prune-images.sh. R2's free allowance is 10 GB; at or past either limit below,
+# `pictures stored` is ATTENTION; the README (每週看一次) says what to do. The listing is
 # one request per 1000 objects, seconds at most, and list_images stops it
 # after IMAGES_LIST_SECONDS whatever it is doing.
 IMAGES_MAX_BYTES="${BUYGO_STATUS_IMAGES_MAX_BYTES:-5000000000}"
@@ -38,6 +37,7 @@ emit() { tee -a "$out"; }
 
 judge_deployed deployed.log | emit
 judge_backup backup.log "$now" | emit
+judge_prune prune.log prune-hold "$now" | emit
 judge_cloudflare cloudflare-ips.log "$now" | emit
 
 # Containers and units: the three that always run, and the storage when the

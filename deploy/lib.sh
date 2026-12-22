@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# Shared by deploy.sh, check-settings.sh, backup.sh, restore.sh, restore-images.sh and status.sh (sourced, in this folder).
+# Shared by deploy.sh, check-settings.sh, backup.sh, restore.sh, restore-images.sh, prune-images.sh and
+# status.sh (sourced, in this folder).
 # Settings come from .env here, one NAME=value per line, taken literally: no
 # quotes, no expansion.
 
@@ -42,6 +43,25 @@ fi
 own_storage() { [ "$(setting BUYGO_S3_ENDPOINT)" = http://storage:8333 ]; }
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+
+# ops_lock <seconds>: one of backup.sh, restore.sh, restore-images.sh and
+# prune-images.sh at a time. Waits that long for the others (0: not at all),
+# then stops (exit 1). The lock is this shell's until it ends. podman gets it
+# closed, so that nothing podman leaves running keeps it (in a subshell: a
+# `9>&-` on the command leaves a copy open in the macOS bash the tests run on).
+ops_lock() {
+  local wait=(-w "$1")
+  if [ "$1" = 0 ]; then wait=(-n); fi
+  exec 9>>.ops.lock
+  if ! flock "${wait[@]}" 9; then
+    echo "A backup, a restore or a picture clean-up is running ($PWD/.ops.lock); try again when it has ended." >&2
+    exit 1
+  fi
+  podman() (
+    exec 9>&-
+    command podman "$@"
+  )
+}
 
 # registry: where the images come from.
 registry() {
@@ -321,8 +341,10 @@ copy_images() (
     esac
   done
   # --metadata: how long browsers may keep an image is stored with it.
+  # trash/ is what prune-images.sh is about to delete (README.md, 清掉沒人用的
+  # 圖片): neither backed up nor brought back.
   podman run --rm --quiet --pod buygo "${sides[@]}" docker.io/rclone/rclone:1.76.1 \
-    copy --ignore-existing --metadata --log-level ERROR "${paths[@]}"
+    copy --ignore-existing --metadata --exclude 'trash/**' --log-level ERROR "${paths[@]}"
 )
 
 # The aws-cli image backup.sh and status.sh run the s3 commands with.
@@ -360,6 +382,87 @@ list_images() (
     -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
     "$AWS_CLI_IMAGE" s3 ls "s3://$(setting BUYGO_S3_BUCKET)" --recursive --summarize </dev/null 2>/dev/null | tail -n 2
 )
+
+# The picture clean-up (prune-images.sh). `admin prune-images` deletes a
+# trashed picture for good only when it is given --last-backup, so these decide
+# when it may be given.
+#
+# The hold, prune-hold: one line, "pending <time>" from the moment restore.sh
+# replaces the database, "applied <time>" once a prune-images.sh --apply has
+# succeeded since. A restored database may use pictures that are in trash/;
+# that run brings them back, and only backups made more than 15 days after it
+# let anything be deleted again.
+
+# write_hold <file> pending|applied: the hold, with the time now.
+write_hold() (
+  umask 077
+  echo "$2 $(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$1.new" && mv -f "$1.new" "$1"
+)
+
+# hold_state <file>: "none" when there is no such file, "applied <seconds since
+# 1970>", and "pending" for anything else, a file that cannot be read or
+# understood included.
+hold_state() {
+  local content when re='^applied (.*)$'
+  if [ ! -e "$1" ] && [ ! -L "$1" ]; then
+    echo none
+    return 0
+  fi
+  if [ -f "$1" ] && [ -r "$1" ] && content="$(<"$1")" && [[ "$content" =~ $re ]] &&
+    when="$(iso_epoch "${BASH_REMATCH[1]}")"; then
+    echo "applied $when"
+  else
+    echo pending
+  fi
+}
+
+# prune_last_backup <backup.log> <hold file> <now>: prints the time to give as
+# --last-backup (the one in the name of the last "backup ok" line's dump), or,
+# with status 1, why none may be given. A later line that says the clean-up of
+# old backups FAILED rules it out, with no falling back to an earlier backup:
+# dumps older than 14 days may still be kept.
+prune_last_backup() {
+  local found name when state
+  if [ ! -r "$1" ]; then
+    echo "there is no backup.log to read"
+    return 1
+  fi
+  found="$(awk '$2 == "backup" && $3 == "ok:" { name = $4; failed = 0; next }
+    /clean-up of old backups FAILED/ { failed = 1 }
+    END { if (name != "") print name, failed + 0 }' "$1")" || found=""
+  if [ -z "$found" ]; then
+    echo "backup.log has no successful backup"
+    return 1
+  fi
+  name="${found% *}"
+  if [ "${found##* }" != 0 ]; then
+    echo "the clean-up of old backups FAILED after the last backup, $name"
+    return 1
+  fi
+  if ! when="$(backup_epoch "$name")"; then
+    echo "the last backup's name holds no time: $name"
+    return 1
+  fi
+  if ((when > $3)); then
+    echo "the last backup is dated in the future: $name"
+    return 1
+  fi
+  state="$(hold_state "$2")"
+  case "$state" in
+    none) ;;
+    pending)
+      echo "the database was restored and no prune-images.sh --apply has succeeded since"
+      return 1
+      ;;
+    *)
+      if ((when - ${state#applied } <= 15 * 86400)); then
+        echo "the last backup, $name, is not more than 15 days after the first --apply since the restore"
+        return 1
+      fi
+      ;;
+  esac
+  echo "${name:6:4}-${name:10:2}-${name:12:2}T${name:15:2}:${name:17:2}:${name:19:2}Z"
+}
 
 # What status.sh judges. Each of these reads a log file (or is given a number)
 # and prints lines that start with OK, ATTENTION or INFO; status.sh counts the
@@ -428,6 +531,37 @@ judge_backup() {
     say_attention "backup failures in the last 14 days: $failed (latest $latest)"
   else
     say_ok "backup failures in the last 14 days: 0"
+  fi
+}
+
+# judge_prune <prune.log> <hold file> <now>: the last run of prune-images.sh.
+# Attention when it failed, and while a restore waits for a successful --apply.
+judge_prune() {
+  local line when run pending="" re='^([^ ]+) (report|apply) exit ([0-9]+): ?(.*)$'
+  if [ "$(hold_state "$2")" = pending ]; then
+    pending="; the database was restored: run prune-images.sh --apply"
+  fi
+  line="$(tail -n 1 "$1" 2>/dev/null || true)"
+  if [ -z "$line" ]; then
+    if [ -n "$pending" ]; then
+      say_attention "pictures clean-up: never run$pending"
+    else
+      say_info "pictures clean-up: never run"
+    fi
+    return 0
+  fi
+  # iso_epoch runs in a subshell, so BASH_REMATCH stays the line's.
+  if ! [[ "$line" =~ $re ]] || ! when="$(iso_epoch "${BASH_REMATCH[1]}")"; then
+    say_attention "pictures clean-up: last line of prune.log unreadable$pending"
+    return 0
+  fi
+  run="pictures clean-up: ${BASH_REMATCH[2]} run $(age_text $(($3 - when))) ago"
+  if [ "${BASH_REMATCH[3]}" != 0 ]; then
+    say_attention "$run failed (exit ${BASH_REMATCH[3]}): ${BASH_REMATCH[4]}$pending"
+  elif [ -n "$pending" ]; then
+    say_attention "$run, exit 0$pending"
+  else
+    say_ok "$run, exit 0"
   fi
 }
 

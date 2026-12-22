@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tests what status.sh judges from the log files (lib.sh: judge_deployed,
-# judge_backup, judge_cloudflare) and from the numbers it reads from the host
+# judge_backup, judge_prune, judge_cloudflare) and from the numbers it reads from the host
 # (judge_container, judge_unit, judge_disk, judge_site, judge_certificate).
 # Needs only bash 3.2 or later and awk; no host, no podman, no network, and it
 # never calls date.
@@ -109,6 +109,34 @@ $OK_LINE
 ")")"
 check "no trailing newline" "OK ATTENTION" "$(verdicts "$(backup "$OK_LINE
 2026-12-15T19:15:00Z backup FAILED")")"
+
+# prune <prune.log text> [hold text]: judge_prune's output.
+prune() {
+  rm -f prune-hold
+  printf '%s' "$1" >prune.log
+  [ $# = 1 ] || echo "$2" >prune-hold
+  judge_prune prune.log prune-hold "$NOW"
+}
+RUN='2026-12-18T14:15:00Z apply exit 0: expire ran
+'
+rm -f prune.log prune-hold
+check "clean-up never run" "INFO       pictures clean-up: never run" "$(judge_prune prune.log prune-hold "$NOW")"
+check "clean-up: last run fine" "OK         pictures clean-up: apply run 5 h ago, exit 0" "$(prune "$RUN")"
+check "clean-up: a report run" "OK         pictures clean-up: report run 5 h ago, exit 0" "$(prune '2026-12-18T14:15:00Z report exit 0: expire would run
+')"
+check "clean-up: the last run failed" "ATTENTION  pictures clean-up: apply run 5 h ago failed (exit 1): admin failed" "$(prune "$RUN"'2026-12-18T14:15:00Z apply exit 1: admin failed
+')"
+check "clean-up: a failure that a later run fixed" "OK" "$(prune '2026-12-17T14:15:00Z apply exit 1: admin failed
+'"$RUN" | awk '{ print $1 }')"
+check "clean-up: a restore waits" "ATTENTION  pictures clean-up: apply run 5 h ago, exit 0; the database was restored: run prune-images.sh --apply" "$(prune "$RUN" 'pending 2026-12-18T15:00:00Z')"
+check "clean-up: a restore waits, never run" "ATTENTION  pictures clean-up: never run; the database was restored: run prune-images.sh --apply" "$(prune '' 'pending 2026-12-18T15:00:00Z')"
+check "clean-up: a restore waits and the run failed" "ATTENTION  pictures clean-up: apply run 5 h ago failed (exit 1): x; the database was restored: run prune-images.sh --apply" "$(prune '2026-12-18T14:15:00Z apply exit 1: x
+' 'pending 2026-12-18T15:00:00Z')"
+check "clean-up: a garbage hold counts as waiting" "ATTENTION" "$(prune "$RUN" 'what' | awk '{ print $1 }')"
+check "clean-up: an applied hold is fine" "OK" "$(prune "$RUN" 'applied 2026-12-18T14:15:00Z' | awk '{ print $1 }')"
+check "clean-up: an unreadable line" "ATTENTION  pictures clean-up: last line of prune.log unreadable" "$(prune 'garbage
+')"
+rm -f prune.log prune-hold
 
 # cloudflare <log text>: judge_cloudflare's output.
 cloudflare() {

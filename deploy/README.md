@@ -7,7 +7,7 @@
 | `docker-compose.yml`、`Caddyfile` | 本機的組合（從原始碼建置） |
 | `quadlet/`、`Caddyfile.prod` | 正式環境：Podman 由 systemd 管理的單元檔，拉已建好的映像；自動憑證 |
 | `site.conf` | 兩邊共用的網站規則：路徑、標頭、請求大小上限 |
-| `deploy.sh`、`check-settings.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`、`status.sh`（共用 `lib.sh`） | 在主機上部署、只檢查 `.env`（〈[日常部署](#日常部署與退回上一版)〉）、備份、還原資料庫、還原圖片、一個指令看主機是否健康（〈[每週看一次](#每週看一次statussh)〉） |
+| `deploy.sh`、`check-settings.sh`、`backup.sh`、`restore.sh`、`restore-images.sh`、`prune-images.sh`、`status.sh`（共用 `lib.sh`） | 在主機上部署、只檢查 `.env`（〈[日常部署](#日常部署與退回上一版)〉）、備份、還原資料庫、還原圖片、清掉沒人用的圖片（〈[清掉沒人用的圖片](#清掉沒人用的圖片)〉）、一個指令看主機是否健康（〈[每週看一次](#每週看一次statussh)〉） |
 | `ci-entry.sh` | GitHub 的部署金鑰在主機上唯一能執行的東西：只接受「部署某個版本，並指明兩個映像的 digest」，見〈[部署金鑰能做什麼](#部署金鑰能做什麼)〉 |
 | `.env.example`、`.env.production.example` | 設定檔範本（本機、正式） |
 | `firewall.sh`、`cloudflare-ips.txt` | 主機的防火牆，與 Cloudflare 位址清單的起始版本 |
@@ -17,6 +17,7 @@
 | `test-status.sh` | 測試 `status.sh` 從紀錄檔判斷什麼算正常、什麼要注意（不需要主機）：`bash deploy/test-status.sh`。CI 同樣會跑 |
 | `test-ci-entry.sh` | 測試 `ci-entry.sh` 接受哪些指令與哪些檔案（不需要主機）：`bash deploy/test-ci-entry.sh`。CI 同樣會跑 |
 | `test-backup-ping.sh` | 測試 `backup.sh` 的備份通知（`BUYGO_BACKUP_PING_URL`）：沒設就不連網、成功與失敗各連哪個網址、對方連不上或回 500 時備份照常結束、網址不會印出來（要 `python3` 與 `curl`，不需要主機）：`bash deploy/test-backup-ping.sh`。CI 同樣會跑 |
+| `test-prune-wrapper.sh` | 測試 `prune-images.sh` 什麼時候讓指令真的刪圖片、還原後的暫停、和備份與還原共用的鎖、`restore-images.sh` 不帶 `trash/`（不需要主機；macOS 上要 `python3`）：`bash deploy/test-prune-wrapper.sh`。CI 同樣會跑 |
 | `test-env-lines.sh` | 測試部署會拒絕 `.env` 的哪些行（打錯的名稱、格式不對、Windows 換行）（不需要主機）：`bash deploy/test-env-lines.sh`。CI 同樣會跑 |
 | `test-cloudflare-ips.sh` | 測試每週的工作接受哪些 Cloudflare 位址清單（不需要主機與網路，要 `python3`）：`bash deploy/test-cloudflare-ips.sh`。CI 同樣會跑 |
 
@@ -141,7 +142,7 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - **記憶體用完時倒下的只有出問題的那個容器**：主機有 swap，API、Caddy 與圖片儲存有硬上限，資料庫沒有上限但用量調小，見〈[記憶體](#記憶體)〉。
 - 同一個 Caddy 可以再服務別的網域，設定放在 `/opt/buygo/sites/`，部署不會動它，見〈[同一個 Caddy 上的其他網站](#同一個-caddy-上的其他網站)〉。
 - 主機上的檔案都在 `/opt/buygo/deploy/`（`ci-entry.sh`、部署金鑰那一行與單元檔寫死這個路徑）：單元檔、腳本、`.env`，以及執行時產生的
-  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`、`cloudflare-ips.log`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
+  `env/`（從 `.env` 分給各容器的設定）、`deployed.log`、`backup.log`、`cloudflare-ips.log`、`prune.log`、`prune-hold`（只在還原過資料庫之後有）、`.ops.lock`。單元檔與腳本是部署時從那個版本的 `buygo-web` 映像拿出來的
   （`proxy.Dockerfile` 把它們放在映像的 `/buygo/deploy/`，Caddy 不會用到）；只有 `ci-entry.sh` 由管理者另外放。
 - 屬於 root、`deploy` 改不了的：`/usr/local/lib/buygo/` 的 `firewall.sh`、`cloudflare-ips-update.sh`、`cloudflare-ips-check.py`；
   `/etc/buygo/cloudflare-ips.txt`（Cloudflare 的位址清單）；`/etc/systemd/system/buygo-cloudflare-ips.*`。都由管理者照清單第 4 節放上去，部署不會碰。
@@ -197,13 +198,13 @@ cd web && npm start               # http://localhost:4200，/api 與 /auth 轉�
 - **備份**：`backup.sh` 匯出資料庫之後，會把備份桶裡還沒有的圖片複製到 `images/` 底下。沒設 `BUYGO_BACKUP_S3_ENDPOINT`，
   或它指向這台主機時，腳本會停下來：硬碟壞掉時備份會一起不見。最近一次備份之後上傳的圖片，主機全毀時救不回來。
 - **磁碟**：每張圖通常是幾百 KB 以內；映像本身約 800 MB。可用空間低於 10% 時儲存服務不再收新圖，留空間給資料庫，上傳會失敗，看圖不受影響。偶爾用 `df -h` 看一下。
-- **圖片只增不減**：和 R2 一樣，換掉或刪掉的圖片不會被清掉。`status.sh` 的 `pictures stored` 這一項列的是主機上的儲存容器，
+- **圖片不會自己清掉**：和 R2 一樣，換掉或刪掉的圖片要手動清（〈[清掉沒人用的圖片](#清掉沒人用的圖片)〉）。`status.sh` 的 `pictures stored` 這一項列的是主機上的儲存容器，
   數字與門檻（5 GB、20,000 個物件）都和 R2 的一樣；這裡沒有 R2 的免費額度，限制是這台主機的硬碟（`disk` 兩項，80% 就 ATTENTION），到了怎麼辦見〈[每週看一次](#每週看一次statussh)〉。
 - **記憶體**：2026-12-18 在演練量到閒置約 105 MiB、收圖時約 130 MiB；單元檔給它 256 MiB 的上限（〈[記憶體](#記憶體)〉）。
 - **隱私權政策**：`/privacy` 寫的是圖片與資料庫備份放在 Cloudflare，並列出 Discord、LINE、Google 三種登入；自己存圖片、備份放在別家、或只開其中幾種登入時，
   要改那幾句（`web/src/app/features/legal/privacy-page.component.html`）。換了做法的網站都要自己改這一頁，程式不會替你改。
 
-換主機或主機全毀時，照〈[備份與還原](#備份與還原)〉做，部署完再把圖片複製回來，已經在的不會動，中斷了可以再跑一次：
+換主機或主機全毀時，照〈[備份與還原](#備份與還原)〉做，部署完再把圖片複製回來（`trash/` 不備份、也不複製回來），已經在的不會動，中斷了可以再跑一次：
 
 ```bash
 /opt/buygo/deploy/restore-images.sh
@@ -366,6 +367,7 @@ systemctl --user show buygo-api -p NRestarts
 | 記憶體上限（〈[記憶體](#記憶體)〉） | 不設：本機與 CI 不需要，設了只會讓本機的測試多一種失敗 | `quadlet/buygo-api.container`、`buygo-web.container`、`buygo-storage.container` 的 `Memory=` 與 `PodmanArgs=--memory-swap=` |
 | 部署時指名的映像（digest） | 不需要：本機與 CI 的端對端自己建映像，不經過登錄庫 | `.github/workflows/images.yml`（輸出 digest）、`deploy.yml`（傳給主機）、`ci-entry.sh`（檢查格式）、`deploy.sh`（拉、比對）、`rehearsal/up.sh`（演練） |
 | 備份完成的通知（`BUYGO_BACKUP_PING_URL`） | 不需要：本機不跑備份 | `.env.production.example`、`lib.sh` 的 `KNOWN_SETTINGS` 與 `backup_ping`；`write_env` 不把 `BUYGO_BACKUP_*` 傳進 `api` |
+| 清掉沒人用的圖片（`admin prune-images`） | 沒有包裝的腳本：`docker compose -f deploy/docker-compose.yml exec api admin prune-images`（本機沒有備份，不要加 `--last-backup`） | `prune-images.sh`、`lib.sh` 的 `prune_last_backup`；`restore.sh` 寫 `prune-hold` |
 | 同一個 Caddy 上的其他網站（`/opt/buygo/sites/`） | 不需要：本機用 `Caddyfile`，沒有 `import` 這個資料夾 | `Caddyfile.prod` 的 `import`、`quadlet/buygo-web.container` 的 `Volume=`、`deploy.sh` 建資料夾 |
 
 ### 設定
@@ -455,7 +457,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 
 主機上要多一支腳本時，三個地方一起改：`proxy.Dockerfile` 的 `COPY`、`ci-entry.sh` 的 `FILES`（`test-ci-entry.sh` 檢查這兩處一致），然後照上面重放 `ci-entry.sh`；
 新的單元檔只要放進 `quadlet/`，名稱合規則就會跟著部署。
-注意順序：主機上舊的 `ci-entry.sh` 不認得新的檔名，會以 `unexpected member: - deploy/<新檔名>` 拒絕那個版本，部署不會做任何事；所以加了腳本的那個版本（`check-settings.sh` 就是）要先重放 `ci-entry.sh`，才能第一次部署它。
+注意順序：主機上舊的 `ci-entry.sh` 不認得新的檔名，會以 `unexpected member: - deploy/<新檔名>` 拒絕那個版本，部署不會做任何事；所以加了腳本的那個版本（`check-settings.sh`、`prune-images.sh` 就是）要先重放 `ci-entry.sh`，才能第一次部署它。
 
 ### 兩個 R2 儲存桶
 
@@ -512,7 +514,7 @@ sudo install -m 755 -o root -g root ~/ci-entry.sh /opt/buygo/deploy/ci-entry.sh 
 失敗時會印出上一個成功的標籤；**退回上一版就是用那個標籤再跑一次**。有兩條路，**能退多遠不一樣**：
 
 - **Actions 的 Deploy**（連那一版的腳本與單元檔一起換回去；用那個提交的 Images 執行留下的 digest，所以那次執行的 artifact 還在，90 天內）：只有那一版的 `buygo-web` 映像帶著主機上的 `ci-entry.sh` 現在要求的每一個檔案才行。
-  **比設定檢查（`check-settings.sh`）還早的版本不行**：Deploy 被拒絕、工作標為失敗，Actions 的紀錄與 `deployed.log` 的最後一行是
+  **比設定檢查（`check-settings.sh`）或圖片清除（`prune-images.sh`）還早的版本不行**（訊息列出缺的那一個檔案）：Deploy 被拒絕、工作標為失敗，Actions 的紀錄與 `deployed.log` 的最後一行是
   `failed: the files in <映像>: missing: deploy/check-settings.sh (nothing was changed)`，結束碼 1。網站與主機上的檔案都沒有動，還是原來那一版。
   看到這一行就是這個情形：改走下一條路。
 - **在主機上**（`sudo -iu deploy`），用主機現在的腳本與單元檔，只換映像：
@@ -655,6 +657,7 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 | `deployed version` | `deployed.log` 最後一個 `ok` 的版本與時間 | 沒有成功的部署，或最後一次部署失敗了 |
 | `last backup` | `backup.log` 最後一個 `backup ok:` 的備份名稱與距今多久 | 沒有，或超過 36 小時 |
 | `backup failures` | 14 天內 `backup FAILED` 與 `clean-up of old backups FAILED` 的行數 | 大於 0（14 天後自己消失；原因看 `backup.log`） |
+| `pictures clean-up` | `prune.log` 的最後一行（`prune-images.sh` 上一次什麼時候跑、結果）與 `prune-hold`。沒跑過寫 `never run`（`INFO`） | 最後一次結束狀態不是 0，或還原資料庫之後還沒有成功的 `--apply`（跑 `prune-images.sh --apply`） |
 | `Cloudflare addresses` | `cloudflare-ips.log` 的最後一行與距今多久 | 最後是 `failed` 或 `refused`，沒有紀錄，或 `unchanged`／`changed` 超過 9 天沒有新的一行 |
 | `container` | `podman ps`：`buygo-db`、`buygo-api`、`buygo-web`（自己存圖片時加 `buygo-storage`）有沒有在跑、健康檢查 | 不在、不是 `Up`、`unhealthy` 或 `starting` |
 | `unit` | `systemctl --user` 的 `ActiveState` 與 `NRestarts`（`buygo-pod`、各容器的單元） | 不是 `active`，或重啟次數大於 0 |
@@ -668,10 +671,10 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 - **重啟次數大於 0 不正常**（`NRestarts` 的意思見〈[記憶體](#記憶體)〉）：部署會重啟 `buygo-api` 與 `buygo-web`，重啟之後從 0 算，所以部署之後看到大於 0，
   是它又自己重啟過了（被記憶體上限殺掉、健康檢查失敗、當掉）。原因在那一節的 `journalctl --user -u buygo-api --since -30d | grep -E 'OOM killer|restart counter'`。
   沒有人手動重啟、也沒有重開機卻看到大於 0，就是出過事，ATTENTION 會一直在，直到下一次部署或重啟把它歸零；歸零之前先看過原因。
-- **`pictures stored` 是怎麼來的、到了怎麼辦**：圖片上傳之後不會被刪。換掉封面、刪掉團購或商品，原來的圖片還留在桶裡（網址知道的人仍讀得到），
-  所以數字只會增加。R2 免費額度是 10 GB，這裡在 5 GB 就提醒，留出時間。**到了 ATTENTION 沒有東西壞了、也沒有東西會丟**：多放的圖片只多花一點儲存費
+- **`pictures stored` 是怎麼來的、到了怎麼辦**：圖片上傳之後不會自己被刪。換掉封面、刪掉團購或商品，原來的圖片還留在桶裡（網址知道的人仍讀得到），
+  所以沒有清的話數字只會增加。R2 免費額度是 10 GB，這裡在 5 GB 就提醒，留出時間。**到了 ATTENTION 沒有東西壞了、也沒有東西會丟**：多放的圖片只多花一點儲存費
   （超過免費額度之後，R2 每 GB 每月約 0.0185 美元，[官方價目](https://developers.cloudflare.com/r2/pricing/)，2026-12-18 讀到的），等一下沒關係。
-  清掉沒人用的舊圖片是**之後才做的工具，現在還沒有**，所以現在到了門檻只能看著它、決定要不要留；沒有指令可以跑，不要自己進桶裡刪（不知道哪些還有資料引用）。
+  要清就照〈[清掉沒人用的圖片](#清掉沒人用的圖片)〉做；不要自己進桶裡刪（不知道哪些還有資料引用）。搬進 `trash/` 的圖片仍算在這個數字裡，真的刪掉之後才會下降。
   每週列一次的費用可以忽略：每 1,000 個物件約一個請求（S3 的規則，R2 的頁大小沒有查證），2 萬個物件約 20 個，遠低於 R2 每月免費的 100 萬個 Class A 請求。
 - **憑證看的是 Caddy 自己的**，不是 Cloudflare 的：經過 Cloudflare 時外面看到的是 Cloudflare 的憑證，它自己會續。Caddy 續不成時，主機上這張到期，
   Cloudflare 的「完全（嚴格）」就連不上來源。
@@ -682,6 +685,53 @@ sudo install -m 644 -o root -g root ~/buygo-cloudflare-ips.service ~/buygo-cloud
 - **它的限制**：主機掛了，它就跑不了，**沒有任何東西會通知你**，除非你去看。它也**看不到備份桶**：它只看 `backup.log` 說了什麼。
   所以每個月仍要手動對一次桶（〈[備份與還原](#備份與還原)〉）：`backup.log` 說 ok、桶裡卻沒有那個檔案，只有這樣才看得出來。
 - 它不能代替上線後的檢查，也不測登入、不測圖片上傳。
+
+### 清掉沒人用的圖片
+
+API 容器裡的 `admin prune-images` 找出沒有任何資料引用的圖片（規則：UP-05～07、`docs/algorithms.md` A-16c）。主機上用 `prune-images.sh` 跑它（`deploy`），
+沒有排程：`status.sh` 的 `pictures stored` 長大了、或你想清的時候手動跑。它分三步：
+
+1. **搬到 `trash/`**：沒被引用、而且存了滿 48 小時的圖片。
+2. **被引用就搬回**：`trash/` 裡又有資料用到的圖片，搬回原處。
+3. **真的刪掉**：`trash/` 裡滿 30 天、仍沒被引用、而且最後一次成功的備份比它移入的時間晚超過 15 天的。**刪掉的救不回來**，R2 上也一樣。
+
+先只看報告（什麼都不改）：
+
+```bash
+/opt/buygo/deploy/prune-images.sh
+```
+
+報告裡 `to restore`、`to move`、`to expire` 是加了 `--apply` 會做的數量，下面列出前幾個檔名。看起來合理再跑：
+
+```bash
+/opt/buygo/deploy/prune-images.sh --apply
+```
+
+- **能不能刪由腳本決定**：它從 `backup.log` 最後一個 `backup ok` 的備份名稱取時間，當作指令的 `--last-backup` 傳進去。沒有成功的備份、那次備份之後清舊備份失敗
+  （`clean-up of old backups FAILED`）、或還原之後的暫停還沒結束（下面），就不傳，並印一行原因：搬移與搬回照做，只是這次不刪。
+- **絕對不要自己拿 `admin prune-images` 加 `--last-backup` 跑**：時間給錯，保留中的備份檔引用的圖片就永遠不見了。腳本也不收這個參數。
+- **超過 20% 就停**：要搬的超過原處圖片的 20% 時，一張都不搬、也不刪（搬回照做），`--apply` 以非 0 結束。通常代表資料庫不對或少了資料。先跑一次不加 `--apply` 的，
+  看完清單、知道原因，再手動用 `--max-move N`，一次只搬最舊的 N 張：`prune-images.sh --apply --max-move 100`。
+- **資料庫沒有引用任何圖片時拒絕執行**（例如還沒有人上傳過圖片的新網站），結束狀態不是 0，`status.sh` 會標 ATTENTION，直到下一次成功的執行。
+- **`trash/` 不是私密的**：用 R2 時，搬進 `trash/` 的圖片在刪掉之前（至少 30 天）仍可從公開網址 `…/trash/<原來的檔名>` 讀到。自己存圖片時網站不轉送 `trash/`。
+- **手動另外留的備份不受保護**：下載到自己電腦的 `.dump`、主機上超過 30 天的 `before-restore-*.dump`，它們引用的圖片可能已經刪掉。這裡只算備份桶裡 14 天內的自動備份。
+- **同時只做一件**：和 `backup.sh`、`restore.sh`、`restore-images.sh` 共用一個鎖（`.ops.lock`）。清圖片時另外幾個會等（最多一小時）；反過來它直接拒絕，等一下再跑。
+- 每次執行在 `prune.log` 記一行（時間、`report` 或 `apply`、結束狀態、報告的最後一行）；`status.sh` 看最後一行。
+- **沒有驗證過**：真的 R2（只在 SeaweedFS 上測過；`Content-MD5`、覆寫時修改時間是否更新都沒有查證）。
+
+#### 還原資料庫之後
+
+還原回來的資料可能用到已經在 `trash/` 的圖片，之後的備份也可能引用很久以前就移入的檔案。順序是：
+
+1. `restore.sh`。它寫下 `prune-hold`（暫停）。
+2. `deploy.sh`。
+3. 自己存圖片時才做：`restore-images.sh`。
+4. `prune-images.sh --apply`，看報告的 `restored:` 搬回了幾張。
+
+**暫停**的意思：第一次成功（結束狀態 0）的 `--apply` 把時間記在 `prune-hold`；之後要有比它晚超過 15 天的成功備份，才會再刪 `trash/` 裡的東西。在那之前照樣可以跑，搬移與搬回不受影響。
+還沒有成功的 `--apply` 時，`status.sh` 的 `pictures clean-up` 是 ATTENTION。`prune-hold` 不要自己刪或改。
+自己存圖片時，`restore-images.sh` 會把備份裡的每一張圖片都放回原處，包括早就沒人用的；剛複製的兩天內不算可搬，兩天後的 `--apply` 多半會超過 20% 停下（結束狀態不是 0，暫停也不會記下時間）。
+看過報告後加 `--max-move` 再跑。
 
 ### 備份與還原
 
@@ -760,6 +810,12 @@ tail -n 20 /opt/buygo/deploy/backup.log
    有被拒絕的，先把擋住的事處理掉（請團主結束那張訂單、改掉角色、解除停權），再跑同一個指令；已經刪掉的會回 `already deleted`，重跑是安全的。
    只要有一個沒刪掉，指令最後會多一行 `admin failed … users were not deleted`，結束狀態不是 0。
    全部都是 `deleted` 或 `already deleted` 之後，`rm deleted-since-backup.txt`。
+
+   3b. 自己存圖片時先跑 `restore-images.sh`。然後（兩種都要）跑一次，看報告的 `restored:`（〈[還原資料庫之後](#還原資料庫之後)〉）：
+
+   ```bash
+   /opt/buygo/deploy/prune-images.sh --apply
+   ```
 4. 確認網站的資料正確後，刪掉主機上的兩個 `.dump`（裡面有個人資料）。
 
 #### 主機以外要留一份的東西
@@ -802,7 +858,7 @@ tail -n 20 /opt/buygo/deploy/backup.log
 8. 照它最後一行的提示執行 `deploy.sh <雜湊>`（雜湊是第 5 步部署的那一版）。
 9. 備份：設好 crontab（清單第 9 節）並手動跑一次 `/opt/buygo/deploy/backup.sh >> /opt/buygo/deploy/backup.log 2>&1`，讓桶裡有新主機自己的備份。
    跑 `/opt/buygo/deploy/status.sh`：**在這次備份之前**，`last backup` 一項是 ATTENTION（新主機的 `backup.log` 是空的），其他都是 OK；跑完備份後最後一行是 `all ok`。
-10. 自己存圖片的話：`/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。
+10. 自己存圖片的話：`/opt/buygo/deploy/restore-images.sh`（〈[自己存圖片](#自己存圖片)〉）。然後（兩種都要）`/opt/buygo/deploy/prune-images.sh --apply`（〈[還原資料庫之後](#還原資料庫之後)〉）。
 11. 刪掉主機上的 `.dump`（有個人資料）。
 12. **備份之後刪除自己帳號的人會回來，而這時沒有辦法知道是誰**：舊主機不在了，沒有比備份新的資料庫可以比對（上面的 2a、3a 兩步做不了；新主機現在的 `before-restore-….dump` 是空的資料庫）。
     他們的帳號留著，只能等他們自己再聯絡你。舊主機還活著的搬家（不是全毀）就不同：先在舊主機跑 `backup.sh`、停掉它的 API（`systemctl --user stop buygo-api`），
@@ -860,6 +916,8 @@ swap 檔與 `vm.swappiness` 不做：在容器裡做會改到整台 Docker 主�
 
 `up.sh` 部署之後跑 `check-settings.sh`，要印出 `settings ok`，也不能在 `/tmp` 留下檔案。
 `up.sh` 最後照清單做第一次備份，再跑 `status.sh`（網站那一項改連主機上的 Caddy，因為演練的主機連不到自己的公開網址；憑證那一項不要求天數，因為演練的 Caddy 自己簽的憑證只有 12 小時），要印出 `all ok`，不是的話 `up.sh` 失敗。
+接著走一遍清圖片：空的資料庫上 `prune-images.sh` 要拒絕；放一筆引用、備份後，只看報告與 `--apply` 都結束狀態 0；`restore.sh` 之後暫停是 pending，API 停著時 `--apply` 失敗、暫停不變，
+部署後成功的 `--apply` 記下時間、下一次說還不到 15 天；最後 `status.sh` 仍要 `all ok`。沒有演練到的是圖片真的搬動與刪除（API 的測試做）和自己存圖片時的 `restore-images.sh`。
 演練不到的是主機掛掉時沒有人通知你，以及 `status.sh` 看不到真的備份桶。
 
 演練的網路用文件用的 `198.51.100.0/24`：代替 Cloudflare 的容器的位址在清單裡，私有範圍會被拒絕。

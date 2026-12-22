@@ -10,5 +10,6 @@ if ! own_storage; then
   echo "This site does not keep its images itself (BUYGO_S3_ENDPOINT): nothing to do." >&2
   exit 1
 fi
+ops_lock 3600
 copy_images backup here
 echo "The images are back."

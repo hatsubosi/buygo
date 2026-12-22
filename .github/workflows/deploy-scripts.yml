@@ -54,6 +54,11 @@ jobs:
       - name: Test the backup ping
         run: bash test-backup-ping.sh
 
+      # When prune-images.sh lets the command delete pictures for good: a
+      # mistake here loses pictures that a kept backup still uses.
+      - name: Test the picture clean-up
+        run: bash test-prune-wrapper.sh
+
       # Which lines of .env a deployment refuses before it changes anything:
       # a mistake here lets a typo through, or refuses a good file.
       - name: Test which lines of .env are refused

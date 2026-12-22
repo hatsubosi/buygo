@@ -53,6 +53,8 @@ check() { # <description> <expected> <actual>
 
 echo "== The old host: a change before the backup, the backup, a change after it"
 echo "CREATE TABLE rehearsal_marker (note text); INSERT INTO rehearsal_marker VALUES ('before');" | sql
+# up.sh's rehearsal_picture table holds a picture's key, which prune-images.sh
+# needs after the restore: it refuses a database that references none.
 as_deploy bash -s <<'SCRIPT'
 /opt/buygo/deploy/backup.sh >>/opt/buygo/deploy/backup.log 2>&1
 SCRIPT
@@ -96,6 +98,9 @@ printf 'RESTORE\n' | as_deploy /opt/buygo/deploy/restore.sh /home/deploy/restore
 hash="$(sed -n 's/^Restored\. .*deploy\.sh \([0-9a-f]\{40\}\)$/\1/p' "$work/restore.out")"
 check "restore.sh names the version to deploy" 40 "${#hash}"
 as_deploy /opt/buygo/deploy/deploy.sh "$hash" | tail -n 3
+# The README's last step of a restore: until it, status.sh asks for it.
+as_deploy /opt/buygo/deploy/prune-images.sh --apply
+check "the hold records that run" applied "$(as_deploy cut -d ' ' -f 1 /opt/buygo/deploy/prune-hold)"
 # Step 9: before the first backup status.sh has one thing to say.
 status=0
 report="$(as_deploy env BUYGO_STATUS_CONNECT_TO=127.0.0.1:8443 BUYGO_STATUS_MIN_CERT_DAYS=0 /opt/buygo/deploy/status.sh)" || status=$?

@@ -20,5 +20,5 @@ COPY --from=web /app/dist/buygo-web/browser /srv
 COPY --from=web /app/dist/buygo-web/3rdpartylicenses.txt /srv/
 # The host's scripts and units of this version. Caddy never reads them: the
 # host's ci-entry.sh copies them out when it deploys this image (README.md).
-COPY --from=deploy ci-entry.sh lib.sh deploy.sh check-settings.sh backup.sh restore.sh restore-images.sh status.sh cloudflare-ips.txt /buygo/deploy/
+COPY --from=deploy ci-entry.sh lib.sh deploy.sh check-settings.sh backup.sh restore.sh restore-images.sh prune-images.sh status.sh cloudflare-ips.txt /buygo/deploy/
 COPY --from=deploy quadlet/ /buygo/deploy/quadlet/

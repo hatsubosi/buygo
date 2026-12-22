@@ -24,6 +24,9 @@ finish() {
 }
 trap finish EXIT
 
+# After a restore or a picture clean-up that is running: up to an hour.
+ops_lock 3600
+
 backup_settings
 
 # The whole dump first, then the upload: a dump that breaks off is never stored.

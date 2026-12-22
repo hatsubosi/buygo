@@ -288,3 +288,54 @@ status=0
 report="$(as_deploy env BUYGO_STATUS_CONNECT_TO=127.0.0.1:8443 BUYGO_STATUS_MIN_CERT_DAYS=0 /opt/buygo/deploy/status.sh)" || status=$?
 echo "$report"
 [ "$status" = 0 ] && [ "$(printf '%s\n' "$report" | tail -n 1)" = "all ok" ] || exit 1
+
+# The picture clean-up (README.md, 清掉沒人用的圖片).
+prune() { # [arguments]: runs prune-images.sh; its output in $out, its exit status in $status
+  status=0
+  out="$(as_deploy /opt/buygo/deploy/prune-images.sh "$@" 2>&1)" || status=$?
+  echo "prune-images.sh $*: exit $status"
+  printf '%s\n' "$out"
+}
+prune_line() { as_deploy tail -n 1 /opt/buygo/deploy/prune.log; }
+hold() { as_deploy cat /opt/buygo/deploy/prune-hold; }
+# The database is empty, so it references no picture: the command refuses.
+prune
+[ "$status" = 1 ] && [[ "$out" == *"the database references no picture at all"* ]] || exit 1
+[[ "$(prune_line)" == *" report exit 1: "*"references no picture at all"* ]] || exit 1
+# A table with one picture's key in it is a reference; and a backup that holds it.
+as_deploy podman exec -i buygo-db psql -U buygo -d buygo -qAt -v ON_ERROR_STOP=1 <<'EOF'
+CREATE TABLE rehearsal_picture (key text);
+INSERT INTO rehearsal_picture VALUES ('cover/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.webp');
+EOF
+as_deploy bash -c '/opt/buygo/deploy/backup.sh >>/opt/buygo/deploy/backup.log 2>&1'
+prune
+[ "$status" = 0 ] || exit 1
+[[ "$(prune_line)" == *" report exit 0: "* ]] || exit 1
+prune --apply
+[ "$status" = 0 ] && [[ "$out" == *"expire ran"* ]] || exit 1
+[[ "$(prune_line)" == *" apply exit 0: "* ]] || exit 1
+# A restore leaves a hold; an --apply that fails (the API is stopped) keeps it,
+# the first that succeeds records its time, and nothing is deleted meanwhile.
+as_deploy bash -s <<'EOF'
+umask 077
+podman exec buygo-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' >~/rehearsal.dump
+EOF
+printf 'RESTORE\n' | as_deploy /opt/buygo/deploy/restore.sh /home/deploy/rehearsal.dump
+echo "prune-hold: $(hold)"
+[[ "$(hold)" == "pending "* ]] || exit 1
+prune --apply
+[ "$status" != 0 ] || exit 1
+[[ "$(hold)" == "pending "* ]] || exit 1
+as_deploy /opt/buygo/deploy/deploy.sh "$TAG" | tail -n 3
+prune --apply
+[ "$status" = 0 ] && [[ "$out" == *"Nothing will be deleted from trash/ this time: the database was restored"* ]] || exit 1
+[[ "$(hold)" == "applied "* ]] || exit 1
+echo "prune-hold: $(hold)"
+prune --apply
+[[ "$out" == *"is not more than 15 days after"* && "$out" == *"expire did not run"* ]] || exit 1
+as_deploy bash -c 'rm ~/rehearsal.dump /opt/buygo/deploy/before-restore-*.dump'
+status=0
+report="$(as_deploy env BUYGO_STATUS_CONNECT_TO=127.0.0.1:8443 BUYGO_STATUS_MIN_CERT_DAYS=0 /opt/buygo/deploy/status.sh)" || status=$?
+echo "$report"
+[ "$status" = 0 ] && [ "$(printf '%s\n' "$report" | tail -n 1)" = "all ok" ] || exit 1
+echo "up.sh: all ok"

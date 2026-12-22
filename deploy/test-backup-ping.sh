@@ -69,6 +69,24 @@ esac
 exit 0
 EOF
 chmod +x "$work/bin/podman"
+# macOS has no flock: a stand-in that takes the same lock on the descriptor.
+if ! command -v flock >/dev/null; then
+  cat >"$work/bin/flock" <<'EOF'
+#!/usr/bin/env python3
+import fcntl, sys, time
+wait = 0 if sys.argv[1] == "-n" else float(sys.argv[2])
+end = time.time() + wait
+while True:
+    try:
+        fcntl.flock(int(sys.argv[-1]), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        break
+    except OSError:
+        if time.time() >= end:
+            sys.exit(1)
+        time.sleep(0.1)
+EOF
+  chmod +x "$work/bin/flock"
+fi
 base_env() {
   printf '%s\n' APP_ENV=production BUYGO_S3_ENDPOINT=https://s3.example.invalid \
     BUYGO_BACKUP_S3_BUCKET=backups BUYGO_BACKUP_S3_ACCESS_KEY_ID=test-id BUYGO_BACKUP_S3_SECRET_ACCESS_KEY=test-secret
