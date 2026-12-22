@@ -52,20 +52,29 @@ type AddressState struct {
 	Change *EmailChange
 }
 
-// CheckAddress accepts one plain address: no name, no space, no line break or
-// other control character, at most MaxAddressLen characters.
+// CheckAddress accepts one plain address: no name, no space, no line break,
+// other control character or bidirectional control, a domain with a dot that
+// is no IP literal, at most MaxAddressLen characters.
 func CheckAddress(address string) error {
 	bad := func() error { return fmt.Errorf("%w: 信箱的格式不對", domainerr.ErrInvalidArgument) }
 	if !utf8.ValidString(address) || utf8.RuneCountInString(address) > MaxAddressLen {
 		return bad()
 	}
-	if strings.ContainsFunc(address, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+	if strings.ContainsFunc(address, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+	}) {
 		return bad()
 	}
 	// ParseAddress also takes a display name, <angle brackets> and comments;
 	// only the bare address itself passes the comparison.
 	a, err := mail.ParseAddress(address)
 	if err != nil || a.Name != "" || a.Address != address {
+		return bad()
+	}
+	// Mail for localhost or an IP address would be the mail server writing to
+	// itself or to whatever the address names.
+	domain := address[strings.LastIndexByte(address, '@')+1:]
+	if strings.HasPrefix(domain, "[") || !strings.Contains(domain, ".") {
 		return bad()
 	}
 	return nil
@@ -110,8 +119,8 @@ type AddressRepository interface {
 	// PendingChange returns the user's change that has not expired at now,
 	// or nil.
 	PendingChange(ctx context.Context, userID string, now time.Time) (*EmailChange, error)
-	// SetSwitches writes the two switches.
-	SetSwitches(ctx context.Context, userID string, activity, deadline bool) error
+	// SetSwitches writes the switches given; nil leaves one as it is.
+	SetSwitches(ctx context.Context, userID string, activity, deadline *bool) error
 	// TurnOff switches one class off for whoever holds this unsubscribe
 	// token.
 	TurnOff(ctx context.Context, token string, class Class) error

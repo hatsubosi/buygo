@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
@@ -46,9 +47,9 @@ func TestRule_NT12_HandlerAddressAndSwitches(t *testing.T) {
 	assert.Equal(t, []any{"new@example.com", true, ""},
 		[]any{confirmed.Msg.Me.Email, confirmed.Msg.Me.EmailConfirmed, confirmed.Msg.Me.PendingEmail})
 
-	set, err := h.UpdateNotificationSettings(ctx, connect.NewRequest(&v1.UpdateNotificationSettingsRequest{NotifyDeadline: true}))
+	set, err := h.UpdateNotificationSettings(ctx, connect.NewRequest(&v1.UpdateNotificationSettingsRequest{NotifyDeadline: proto.Bool(true)}))
 	require.NoError(t, err)
-	assert.Equal(t, []bool{false, true}, []bool{set.Msg.Me.NotifyActivity, set.Msg.Me.NotifyDeadline})
+	assert.Equal(t, []bool{true, true}, []bool{set.Msg.Me.NotifyActivity, set.Msg.Me.NotifyDeadline}, "the one not given stays")
 
 	require.NoError(t, db.Exec(`UPDATE users SET unsubscribe_token = 'link'`).Error)
 	off := func(class v1.NotificationClass) error {

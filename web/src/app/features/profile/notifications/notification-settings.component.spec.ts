@@ -91,11 +91,14 @@ describe('NotificationSettingsComponent', () => {
     expect(el.textContent).toContain('信箱的格式不對');
   });
 
-  it('saves a switch at once, keeping the other one', async () => {
+  it('saves a switch at once, sending only the one toggled', async () => {
     const { account, box, settle } = await setup(me());
     box('deadline').click();
     await settle();
-    expect(account.updateNotificationSettings).toHaveBeenCalledWith(true, true);
+    expect(account.updateNotificationSettings).toHaveBeenLastCalledWith({ notifyDeadline: true });
+    box('activity').click();
+    await settle();
+    expect(account.updateNotificationSettings).toHaveBeenLastCalledWith({ notifyActivity: false });
   });
 
   it('puts the switch back when saving fails', async () => {

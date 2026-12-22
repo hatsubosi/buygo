@@ -77,14 +77,14 @@ export class NotificationSettingsComponent {
 
   protected async toggle(which: 'activity' | 'deadline', event: Event): Promise<void> {
     const box = event.target as HTMLInputElement;
-    const me = this.me();
-    if (!me) return;
-    const next = { activity: me.notifyActivity, deadline: me.notifyDeadline };
-    next[which] = box.checked;
     this.saving.set(true);
     this.error.set('');
     try {
-      await this.account.updateNotificationSettings(next.activity, next.deadline);
+      // Only the one toggled: the other may have been switched off by the
+      // link in a letter since this page was opened.
+      await this.account.updateNotificationSettings(
+        which === 'activity' ? { notifyActivity: box.checked } : { notifyDeadline: box.checked },
+      );
       this.toast.show('已儲存');
     } catch (err) {
       // What is shown stays what is stored.

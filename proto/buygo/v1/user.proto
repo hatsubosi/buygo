@@ -44,8 +44,6 @@ service UserService {
   // Access: Authenticated
   rpc UpdateMe(UpdateMeRequest) returns (UpdateMeResponse);
 
-  // GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
-  // Empty means DeleteMe would go through.
   // Sends a confirmation letter to an address, which becomes the caller's once
   // the link in it is used. Refused through an access token.
   // Access: Authenticated
@@ -56,6 +54,8 @@ service UserService {
   // Access: Authenticated
   rpc ConfirmEmail(ConfirmEmailRequest) returns (ConfirmEmailResponse);
 
+  // Switches the caller's notification settings; only the fields set in the
+  // request change. Refused through an access token.
   // Access: Authenticated
   rpc UpdateNotificationSettings(UpdateNotificationSettingsRequest) returns (UpdateNotificationSettingsResponse);
 
@@ -64,6 +64,8 @@ service UserService {
   // Access: Public
   rpc TurnOffNotifications(TurnOffNotificationsRequest) returns (TurnOffNotificationsResponse);
 
+  // GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
+  // Empty means DeleteMe would go through.
   // Access: Authenticated
   rpc GetMyDeletionBlockers(GetMyDeletionBlockersRequest) returns (GetMyDeletionBlockersResponse);
 
@@ -233,8 +235,10 @@ message ConfirmEmailResponse {
 }
 
 message UpdateNotificationSettingsRequest {
-  bool notify_activity = 1;
-  bool notify_deadline = 2;
+  // A field left unset is left as it is: a page opened earlier must not switch
+  // back on what the link in a letter has since switched off.
+  optional bool notify_activity = 1;
+  optional bool notify_deadline = 2;
 }
 
 message UpdateNotificationSettingsResponse {

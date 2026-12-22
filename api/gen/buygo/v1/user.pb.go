@@ -691,9 +691,11 @@ func (x *ConfirmEmailResponse) GetMe() *Me {
 }
 
 type UpdateNotificationSettingsRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	NotifyActivity bool                   `protobuf:"varint,1,opt,name=notify_activity,json=notifyActivity,proto3" json:"notify_activity,omitempty"`
-	NotifyDeadline bool                   `protobuf:"varint,2,opt,name=notify_deadline,json=notifyDeadline,proto3" json:"notify_deadline,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A field left unset is left as it is: a page opened earlier must not switch
+	// back on what the link in a letter has since switched off.
+	NotifyActivity *bool `protobuf:"varint,1,opt,name=notify_activity,json=notifyActivity,proto3,oneof" json:"notify_activity,omitempty"`
+	NotifyDeadline *bool `protobuf:"varint,2,opt,name=notify_deadline,json=notifyDeadline,proto3,oneof" json:"notify_deadline,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -729,15 +731,15 @@ func (*UpdateNotificationSettingsRequest) Descriptor() ([]byte, []int) {
 }
 
 func (x *UpdateNotificationSettingsRequest) GetNotifyActivity() bool {
-	if x != nil {
-		return x.NotifyActivity
+	if x != nil && x.NotifyActivity != nil {
+		return *x.NotifyActivity
 	}
 	return false
 }
 
 func (x *UpdateNotificationSettingsRequest) GetNotifyDeadline() bool {
-	if x != nil {
-		return x.NotifyDeadline
+	if x != nil && x.NotifyDeadline != nil {
+		return *x.NotifyDeadline
 	}
 	return false
 }
@@ -3846,10 +3848,12 @@ const file_buygo_v1_user_proto_rawDesc = "" +
 	"\x13ConfirmEmailRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"4\n" +
 	"\x14ConfirmEmailResponse\x12\x1c\n" +
-	"\x02me\x18\x01 \x01(\v2\f.buygo.v1.MeR\x02me\"u\n" +
-	"!UpdateNotificationSettingsRequest\x12'\n" +
-	"\x0fnotify_activity\x18\x01 \x01(\bR\x0enotifyActivity\x12'\n" +
-	"\x0fnotify_deadline\x18\x02 \x01(\bR\x0enotifyDeadline\"B\n" +
+	"\x02me\x18\x01 \x01(\v2\f.buygo.v1.MeR\x02me\"\xa7\x01\n" +
+	"!UpdateNotificationSettingsRequest\x12,\n" +
+	"\x0fnotify_activity\x18\x01 \x01(\bH\x00R\x0enotifyActivity\x88\x01\x01\x12,\n" +
+	"\x0fnotify_deadline\x18\x02 \x01(\bH\x01R\x0enotifyDeadline\x88\x01\x01B\x12\n" +
+	"\x10_notify_activityB\x12\n" +
+	"\x10_notify_deadline\"B\n" +
 	"\"UpdateNotificationSettingsResponse\x12\x1c\n" +
 	"\x02me\x18\x01 \x01(\v2\f.buygo.v1.MeR\x02me\"\x7f\n" +
 	"\x1bTurnOffNotificationsRequest\x12\x14\n" +
@@ -4326,6 +4330,7 @@ func file_buygo_v1_user_proto_init() {
 		return
 	}
 	file_buygo_v1_common_proto_init()
+	file_buygo_v1_user_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

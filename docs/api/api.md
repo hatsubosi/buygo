@@ -5891,8 +5891,8 @@ The caller&#39;s own account.
 
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
-| notify_activity | [bool](#bool) |  |  |
-| notify_deadline | [bool](#bool) |  |  |
+| notify_activity | [bool](#bool) | optional | A field left unset is left as it is: a page opened earlier must not switch back on what the link in a letter has since switched off. |
+| notify_deadline | [bool](#bool) | optional |  |
 
 
 
@@ -6047,11 +6047,11 @@ announcements and system administration of users.
 | ----------- | ------------ | ------------- | ------------|
 | GetMe | [GetMeRequest](#buygo-v1-GetMeRequest) | [GetMeResponse](#buygo-v1-GetMeResponse) | GetMe returns the caller&#39;s profile, or an empty response for a guest. Access: Public |
 | UpdateMe | [UpdateMeRequest](#buygo-v1-UpdateMeRequest) | [UpdateMeResponse](#buygo-v1-UpdateMeResponse) | UpdateMe changes the caller&#39;s display name and default contact. Access: Authenticated |
-| RequestEmailConfirmation | [RequestEmailConfirmationRequest](#buygo-v1-RequestEmailConfirmationRequest) | [RequestEmailConfirmationResponse](#buygo-v1-RequestEmailConfirmationResponse) | GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves. Empty means DeleteMe would go through. Sends a confirmation letter to an address, which becomes the caller&#39;s once the link in it is used. Refused through an access token. Access: Authenticated |
+| RequestEmailConfirmation | [RequestEmailConfirmationRequest](#buygo-v1-RequestEmailConfirmationRequest) | [RequestEmailConfirmationResponse](#buygo-v1-RequestEmailConfirmationResponse) | Sends a confirmation letter to an address, which becomes the caller&#39;s once the link in it is used. Refused through an access token. Access: Authenticated |
 | ConfirmEmail | [ConfirmEmailRequest](#buygo-v1-ConfirmEmailRequest) | [ConfirmEmailResponse](#buygo-v1-ConfirmEmailResponse) | Uses the link of a confirmation letter. Only the signed-in person who asked for it; refused through an access token. Access: Authenticated |
-| UpdateNotificationSettings | [UpdateNotificationSettingsRequest](#buygo-v1-UpdateNotificationSettingsRequest) | [UpdateNotificationSettingsResponse](#buygo-v1-UpdateNotificationSettingsResponse) | Access: Authenticated |
+| UpdateNotificationSettings | [UpdateNotificationSettingsRequest](#buygo-v1-UpdateNotificationSettingsRequest) | [UpdateNotificationSettingsResponse](#buygo-v1-UpdateNotificationSettingsResponse) | Switches the caller&#39;s notification settings; only the fields set in the request change. Refused through an access token. Access: Authenticated |
 | TurnOffNotifications | [TurnOffNotificationsRequest](#buygo-v1-TurnOffNotificationsRequest) | [TurnOffNotificationsResponse](#buygo-v1-TurnOffNotificationsResponse) | Switches one kind of notification off from the link in a letter, without signing in. Access: Public |
-| GetMyDeletionBlockers | [GetMyDeletionBlockersRequest](#buygo-v1-GetMyDeletionBlockersRequest) | [GetMyDeletionBlockersResponse](#buygo-v1-GetMyDeletionBlockersResponse) | Access: Authenticated |
+| GetMyDeletionBlockers | [GetMyDeletionBlockersRequest](#buygo-v1-GetMyDeletionBlockersRequest) | [GetMyDeletionBlockersResponse](#buygo-v1-GetMyDeletionBlockersResponse) | GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves. Empty means DeleteMe would go through. Access: Authenticated |
 | DeleteMe | [DeleteMeRequest](#buygo-v1-DeleteMeRequest) | [DeleteMeResponse](#buygo-v1-DeleteMeResponse) | DeleteMe deletes the caller for good, without a grace period. Their personal data, login methods, sessions and access tokens are removed; their orders, registrations, group buys and events stay, under a user without a name. FailedPrecondition with reason DELETION_BLOCKED while GetMyDeletionBlockers lists anything. Not callable with an access token. Access: Authenticated |
 | UnlinkIdentity | [UnlinkIdentityRequest](#buygo-v1-UnlinkIdentityRequest) | [UnlinkIdentityResponse](#buygo-v1-UnlinkIdentityResponse) | UnlinkIdentity removes one login method. The last one cannot be removed. Not callable with an access token. Access: Authenticated |
 | CreateAccessToken | [CreateAccessTokenRequest](#buygo-v1-CreateAccessTokenRequest) | [CreateAccessTokenResponse](#buygo-v1-CreateAccessTokenResponse) | CreateAccessToken creates a token for AI agents. The plaintext is returned only here. Not callable with an access token. Access: Authenticated (organizer, sysadmin, or creator/manager of anything) |

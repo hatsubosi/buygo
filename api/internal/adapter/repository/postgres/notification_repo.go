@@ -342,9 +342,10 @@ func (r *NotificationRepository) Confirm(ctx context.Context, userID, token stri
 	}))
 }
 
-// SetSwitches writes the two switches.
-func (r *NotificationRepository) SetSwitches(ctx context.Context, userID string, activity, deadline bool) error {
-	res := r.db.WithContext(ctx).Exec(`UPDATE users SET notify_activity = ?, notify_deadline = ?
+// SetSwitches writes the switches given.
+func (r *NotificationRepository) SetSwitches(ctx context.Context, userID string, activity, deadline *bool) error {
+	res := r.db.WithContext(ctx).Exec(`UPDATE users SET notify_activity = coalesce(?, notify_activity),
+		notify_deadline = coalesce(?, notify_deadline)
 		WHERE id = ? AND deleted_at IS NULL`, activity, deadline, userID)
 	if res.Error == nil && res.RowsAffected == 0 {
 		return domainerr.ErrNotFound

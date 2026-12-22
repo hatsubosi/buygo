@@ -752,7 +752,7 @@ mode == login：
 - 請求帶了 `Authorization` 標頭就只走權杖驗證，不看 Cookie：不是 `Bearer bgo_…` 的格式、找不到、已撤銷、已過期 → `Unauthenticated`
   （不會退回去用 Cookie）。
 - 通過後讀使用者（角色、停權）。`last_used_at` 距今超過 1 分鐘才更新。
-- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`，以及所有「限系統管理員」的 RPC。
+- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`、`UpdateNotificationSettings`，以及所有「限系統管理員」的 RPC。
   做法：攔截器把「這次是用權杖」記在身分裡；前面那幾個 RPC 在 service 開頭檢查（團購與活動的在 `checkSession`，查任何資料之前就回 `PermissionDenied`），「限系統管理員」那一級在攔截器直接擋。
   轉移與從常用管理員加人都不需要對方同意，邀請連結誰都能接受，權杖外流不能因此把團購送給別人或加進管理員。`RemoveManager`、`RevokeManagerInvite` 與 `UpdateMe`、`RevokeAccessToken` 仍可用權杖呼叫。
 - 請求日誌不可以記 `Authorization` 與 `Cookie` 標頭。
@@ -1219,17 +1219,18 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 
 **每日額度**（`BUYGO_MAIL_DAILY_LIMIT`，0 是不限）：數 `mail_sends` 過去 24 小時的列（也就是對方可能收到的信）。保留給確認信的量 = 額度的一成（無條件進位，至少 5）。訂單與管理的信：總數 < 額度 − 保留量；確認信：總數 < 額度且確認信數 < 額度的一半（沒設額度時 24 小時 100 封）；快截止（之後的階段）：再加上它自己不超過一半。
 
-**信的內容**：UTF-8 純文字；主旨帶團購或活動的名稱（換行與控制字元換成空白，MIME 編碼）；一件事一行加回網站的連結；可以寫收件人自己的金額，不寫地址、電話、帳號與任何人的名稱。通知信末有關掉這一類的連結（`/notifications/off/<token>/<class>`），`https` 時另加 `List-Unsubscribe`；每封都有 `Auto-Submitted: auto-generated`。確認信沒有這個連結，也不帶任何人打的字。
+**信的內容**：UTF-8 純文字；主旨帶團購或活動的名稱（換行與控制字元換成空白、雙向文字控制字元拿掉，MIME 編碼）；一件事一行加回網站的連結；可以寫收件人自己的金額，不寫地址、電話、帳號與任何人的名稱。通知信末有關掉這一類的連結（`/notifications/off/<token>/<class>`），`https` 時另加 `List-Unsubscribe`；每封都有 `Auto-Submitted: auto-generated`。確認信沒有這個連結，也不帶任何人打的字。
 
 **信箱確認**（`email_changes`，一人一列，48 小時有效）：
 
 - 要確認信（`RequestEmailConfirmation`，要用 session）：交易裡先鎖本人的 `users` 列（`FOR NO KEY UPDATE`、`deleted_at IS NULL`），再 `email_changes`，最後寫寄件匣。空字串＝重寄給待確認的地址，沒有就寄給目前還沒確認的。
   限制（要的時候與寄的時候都檢查）：同一人 2 分鐘一次；同一地址 24 小時 3 封，地址先轉小寫、去掉 `+` 到 `@` 之前的部分（`name+任意字@…` 是同一個信箱）；同一位要求者 24 小時 5 封，用他登入方式裡 `provider:subject` 最小（位元組順序）那一個的 SHA-256 認人，刪除自己再用同一個帳號登入還是同一個值。
   **已知的代價**：有心人可以替別人的信箱把當天的 3 封用完，那個信箱的主人 24 小時內要不到確認信。這是不讓本站被拿來轟炸信箱的代價。
- 地址：單一位址、最多 254 字、沒有空白、換行、控制字元。
+ 地址：單一位址、最多 254 字、沒有空白、換行、控制字元與雙向文字控制字元；網域要有一個點，不收 `localhost` 與 `[IP]`。
   換地址一定換 token；同一個地址沿用 token、只延期限（已寄出的信繼續有用）。
 - 確認（`ConfirmEmail`，要登入且是本人）：先鎖 `users` 列，再依 token 與本人鎖 `email_changes` 列、重查期限，寫 `users.email` 與 `email_confirmed_at`，刪那一列。不是本人、過期、查無一律 `NotFound`。確認前信還是寄到舊的（確認過的）地址。
 - 新使用者：Discord、Google 給的信箱（只給驗證過的）建立時就算確認；LINE 的要確認。
+- 改開關（`UpdateNotificationSettings`，要用 session）：只改請求裡帶的那一個，開著的舊分頁才不會把信末連結剛關掉的那一個又打開。
 - `users.unsubscribe_token` 在第一次寄通知信時寫入（`coalesce`），之後不變。
 
 **清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（先依 `id` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。

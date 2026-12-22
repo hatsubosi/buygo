@@ -402,7 +402,14 @@ func (s *MailService) message(rows []notify.Row, to, subject, body, unsubscribe 
 		MessageID: "<" + first.ID + "@" + s.origin.Hostname() + ">", Date: s.now()}
 }
 
-// oneLine keeps a title from breaking a header or the shape of a letter.
+// oneLine keeps a title from breaking a header or the shape of a letter, or
+// from turning the text after it around.
 func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		return r
+	}, s)
 	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
 }

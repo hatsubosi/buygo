@@ -57,7 +57,7 @@ func (s *AddressService) Of(ctx context.Context, userID string) (Addresses, erro
 }
 
 // signedInPerson refuses access tokens: a leaked one must not move where the
-// mail goes (TK-05).
+// mail goes, or switch it off (TK-05).
 func signedInPerson(ctx context.Context) (string, error) {
 	id, ok := auth.FromContext(ctx)
 	if !ok {
@@ -151,13 +151,14 @@ func (s *AddressService) Confirm(ctx context.Context, token string) error {
 	return s.repo.Confirm(ctx, userID, token, s.now())
 }
 
-// SetSwitches writes the caller's two notification switches.
-func (s *AddressService) SetSwitches(ctx context.Context, activity, deadline bool) error {
-	id, ok := auth.FromContext(ctx)
-	if !ok {
-		return ErrUnauthorized
+// SetSwitches writes the caller's notification switches; nil leaves one as it
+// is.
+func (s *AddressService) SetSwitches(ctx context.Context, activity, deadline *bool) error {
+	userID, err := signedInPerson(ctx)
+	if err != nil {
+		return err
 	}
-	return s.repo.SetSwitches(ctx, id.UserID, activity, deadline)
+	return s.repo.SetSwitches(ctx, userID, activity, deadline)
 }
 
 // TurnOff switches a class off for the holder of an unsubscribe token; it

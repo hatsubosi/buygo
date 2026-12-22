@@ -68,11 +68,11 @@ export class AccountService {
     if (res.me) this.auth.setUser(res.me);
   }
 
-  async updateNotificationSettings(activity: boolean, deadline: boolean): Promise<void> {
-    const res = await this.client.updateNotificationSettings({
-      notifyActivity: activity,
-      notifyDeadline: deadline,
-    });
+  async updateNotificationSettings(change: {
+    notifyActivity?: boolean;
+    notifyDeadline?: boolean;
+  }): Promise<void> {
+    const res = await this.client.updateNotificationSettings(change);
     if (res.me) this.auth.setUser(res.me);
   }
 

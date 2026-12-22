@@ -104,7 +104,7 @@ func mailShop(t *testing.T, limit int) (*shop, *mailEnv) {
 
 func TestRule_NT05_PaymentLetter(t *testing.T) {
 	sh, e := mailShop(t, 0)
-	sh.db.Exec(`UPDATE group_buys SET title = E'零食\r\nBcc: x@example.com 團' WHERE id = ?`, sh.gb.ID)
+	sh.db.Exec(`UPDATE group_buys SET title = E'零食\r\nBcc: x@example.com \u202e團\u2069' WHERE id = ?`, sh.gb.ID)
 	ctx, o := sh.ordered(t)
 	e.confirm(t, o.UserID, "member@example.com")
 	first := sh.addPayment(t, ctx, o.ID, cash(10)).Order.Payments[0].ID

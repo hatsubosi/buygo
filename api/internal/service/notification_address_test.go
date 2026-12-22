@@ -67,7 +67,9 @@ func TestRule_NT10_RequestingAConfirmation(t *testing.T) {
 	assert.ErrorIs(t, e.addr.RequestConfirmation(tokenContext(e.u), "a@example.com"), service.ErrPermissionDenied)
 	assert.ErrorIs(t, service.NewAddressService(e.repo, e.clk.Now, false).RequestConfirmation(e.ctx, ""), service.ErrFailedPrecondition)
 	for _, bad := range []string{"no-at-sign", "a b@example.com", "Name <a@example.com>", "<a@example.com>",
-		"a@example.com,b@example.com", "a@example.com\r\nBcc: b@example.com", "a\x00@example.com", strings.Repeat("a", 250) + "@x.tw"} {
+		"a@example.com,b@example.com", "a@example.com\r\nBcc: b@example.com", "a\x00@example.com", strings.Repeat("a", 250) + "@x.tw",
+		"a\u202e@example.com", "a@exa\u2066mple.com", "a\u200f@example.com", "a\u061c@example.com",
+		"a@b", "a@localhost", "a@[127.0.0.1]", "a@[IPv6:::1]"} {
 		assert.ErrorIs(t, e.addr.RequestConfirmation(e.ctx, bad), service.ErrInvalidArgument, "%q", bad)
 	}
 	assert.Empty(t, outbox(t, e.db))
@@ -176,8 +178,10 @@ func TestRule_NT12_SwitchesAndTurningOff(t *testing.T) {
 		return []bool{u.NotifyActivity, u.NotifyDeadline}
 	}
 	assert.Equal(t, []bool{true, false}, switches(), "the defaults")
-	assert.ErrorIs(t, e.addr.SetSwitches(context.Background(), true, true), service.ErrUnauthorized)
-	require.NoError(t, e.addr.SetSwitches(e.ctx, true, true))
+	assert.ErrorIs(t, e.addr.SetSwitches(context.Background(), nil, nil), service.ErrUnauthorized)
+	yes := true
+	assert.ErrorIs(t, e.addr.SetSwitches(tokenContext(e.u), &yes, nil), service.ErrPermissionDenied)
+	require.NoError(t, e.addr.SetSwitches(e.ctx, &yes, &yes))
 	assert.Equal(t, []bool{true, true}, switches())
 
 	token, err := e.repo.UnsubscribeToken(context.Background(), e.u.ID, "link-token")
@@ -192,6 +196,16 @@ func TestRule_NT12_SwitchesAndTurningOff(t *testing.T) {
 	assert.ErrorIs(t, e.addr.TurnOff(nobody, token, notify.ClassConfirm), service.ErrInvalidArgument)
 	require.NoError(t, e.addr.TurnOff(nobody, token, notify.ClassActivity))
 	assert.Equal(t, []bool{false, true}, switches())
+
+	// A page opened before the link was used sends only what was toggled.
+	no := false
+	require.NoError(t, e.addr.SetSwitches(e.ctx, nil, &no))
+	assert.Equal(t, []bool{false, false}, switches(), "the other switch stays off")
+	require.NoError(t, e.addr.SetSwitches(e.ctx, nil, &yes))
+	assert.Equal(t, []bool{false, true}, switches())
+	require.NoError(t, e.addr.SetSwitches(e.ctx, &yes, nil))
+	assert.Equal(t, []bool{true, true}, switches())
+	require.NoError(t, e.addr.TurnOff(nobody, token, notify.ClassActivity))
 	require.NoError(t, e.addr.TurnOff(nobody, token, notify.ClassDeadline))
 	assert.Equal(t, []bool{false, false}, switches())
 }
@@ -216,7 +230,8 @@ func TestRule_NT14_DeletingOneself(t *testing.T) {
 	assert.Equal(t, []int{0, 0, 1, 1}, []int{left.Changes, left.Rows, left.Sends, left.Kept})
 	assert.ErrorIs(t, e.addr.TurnOff(context.Background(), "link-token", notify.ClassActivity), service.ErrNotFound)
 	assert.ErrorIs(t, e.addr.RequestConfirmation(e.ctx, "back@example.com"), service.ErrNotFound)
-	assert.ErrorIs(t, e.addr.SetSwitches(e.ctx, true, true), service.ErrNotFound)
+	yes := true
+	assert.ErrorIs(t, e.addr.SetSwitches(e.ctx, &yes, &yes), service.ErrNotFound)
 }
 
 func TestRule_NT14_DailyPurge(t *testing.T) {

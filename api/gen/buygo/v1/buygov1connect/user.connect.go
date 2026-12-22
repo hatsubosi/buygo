@@ -127,8 +127,6 @@ type UserServiceClient interface {
 	// UpdateMe changes the caller's display name and default contact.
 	// Access: Authenticated
 	UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error)
-	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
-	// Empty means DeleteMe would go through.
 	// Sends a confirmation letter to an address, which becomes the caller's once
 	// the link in it is used. Refused through an access token.
 	// Access: Authenticated
@@ -137,12 +135,16 @@ type UserServiceClient interface {
 	// for it; refused through an access token.
 	// Access: Authenticated
 	ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error)
+	// Switches the caller's notification settings; only the fields set in the
+	// request change. Refused through an access token.
 	// Access: Authenticated
 	UpdateNotificationSettings(context.Context, *connect.Request[v1.UpdateNotificationSettingsRequest]) (*connect.Response[v1.UpdateNotificationSettingsResponse], error)
 	// Switches one kind of notification off from the link in a letter, without
 	// signing in.
 	// Access: Public
 	TurnOffNotifications(context.Context, *connect.Request[v1.TurnOffNotificationsRequest]) (*connect.Response[v1.TurnOffNotificationsResponse], error)
+	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
+	// Empty means DeleteMe would go through.
 	// Access: Authenticated
 	GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error)
 	// DeleteMe deletes the caller for good, without a grace period. Their personal data, login
@@ -620,8 +622,6 @@ type UserServiceHandler interface {
 	// UpdateMe changes the caller's display name and default contact.
 	// Access: Authenticated
 	UpdateMe(context.Context, *connect.Request[v1.UpdateMeRequest]) (*connect.Response[v1.UpdateMeResponse], error)
-	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
-	// Empty means DeleteMe would go through.
 	// Sends a confirmation letter to an address, which becomes the caller's once
 	// the link in it is used. Refused through an access token.
 	// Access: Authenticated
@@ -630,12 +630,16 @@ type UserServiceHandler interface {
 	// for it; refused through an access token.
 	// Access: Authenticated
 	ConfirmEmail(context.Context, *connect.Request[v1.ConfirmEmailRequest]) (*connect.Response[v1.ConfirmEmailResponse], error)
+	// Switches the caller's notification settings; only the fields set in the
+	// request change. Refused through an access token.
 	// Access: Authenticated
 	UpdateNotificationSettings(context.Context, *connect.Request[v1.UpdateNotificationSettingsRequest]) (*connect.Response[v1.UpdateNotificationSettingsResponse], error)
 	// Switches one kind of notification off from the link in a letter, without
 	// signing in.
 	// Access: Public
 	TurnOffNotifications(context.Context, *connect.Request[v1.TurnOffNotificationsRequest]) (*connect.Response[v1.TurnOffNotificationsResponse], error)
+	// GetMyDeletionBlockers lists everything that keeps the caller from deleting themselves.
+	// Empty means DeleteMe would go through.
 	// Access: Authenticated
 	GetMyDeletionBlockers(context.Context, *connect.Request[v1.GetMyDeletionBlockersRequest]) (*connect.Response[v1.GetMyDeletionBlockersResponse], error)
 	// DeleteMe deletes the caller for good, without a grace period. Their personal data, login
