@@ -4,10 +4,10 @@
     <div class="ui-tools">
       <label class="ui-search">
         <ui-icon name="search" />
-        <span class="sr-only">搜尋成員或聯絡方式</span>
+        <span class="sr-only">搜尋成員、聯絡方式或後五碼</span>
         <input
           type="search"
-          placeholder="搜尋成員或聯絡方式"
+          placeholder="搜尋成員、聯絡方式或後五碼"
           [value]="query()"
           (input)="typed($event)"
           data-testid="payments-search"
@@ -22,75 +22,115 @@
     </div>
   }
 
-  @if (loading()) {
-    <ui-skeleton [rows]="4" />
-  } @else if (notFound()) {
-    <ui-not-found [message]="notFoundText()" />
-  } @else if (loadFailed(); as failed) {
-    <ui-load-error [reason]="failed.reason" (retry)="retry.emit()" />
-  } @else if (cards().length === 0) {
-    <ui-empty [message]="query().trim() ? '沒有符合的人' : emptyText()" />
-  } @else {
-    <div class="list" uiReread>
-      <div class="cards" data-testid="payment-cards">
-        @for (c of cards(); track c.id) {
-          <ui-sheet sub [heading]="c.name" [note]="c.summary" [attr.data-order]="c.id">
-            <ui-tag uiSheetAction [tone]="c.tone">{{ c.statusText }}</ui-tag>
-            @for (r of c.records; track r.id) {
-              <ui-due
-                [figures]="r.figures"
-                [note]="r.when"
-                [quiet]="!!r.done"
-                [attr.data-payment]="r.id"
-              >
-                <div uiDueActions class="acts">
-                  @if (r.done; as done) {
-                    <ui-tag [tone]="done.tone">{{ done.label }}</ui-tag>
-                  } @else {
-                    <button
-                      uiButton="secondary"
-                      type="button"
-                      [attr.aria-label]="r.rejectLabel"
-                      [disabled]="busyCards().has(c.id)"
-                      (click)="rejected.emit({ card: c, record: r })"
-                    >
-                      退回
-                    </button>
-                    <button
-                      uiButton="primary"
-                      type="button"
-                      [attr.aria-label]="r.confirmLabel"
-                      [submitting]="busy().has(r.id)"
-                      [disabled]="busyCards().has(c.id)"
-                      (click)="confirmed.emit({ card: c, record: r })"
-                    >
-                      確認
-                    </button>
-                  }
-                </div>
-              </ui-due>
-            }
-            @if (settled().has(c.id)) {
-              @let to = link()(c);
-              <div class="none">
-                <span>沒有待確認的付款</span>
-                <a uiButton="text" [routerLink]="to.commands" [queryParams]="to.queryParams"
-                  >{{ to.text }}<span class="sr-only">：{{ c.name }}</span></a
-                >
-              </div>
-            }
-            @if (errors()[c.id]; as message) {
-              <p class="err" role="alert">{{ message }}</p>
-            }
-          </ui-sheet>
-        }
-      </div>
-      <ui-more
-        count="顯示 {{ cards().length }} 人，共 {{ total() }} 人。"
-        [more]="cards().length < total()"
-        [loading]="loadingMore()"
-        (loadMore)="more.emit()"
+  <ng-template #lines let-view>
+    @for (line of view.lines; track line.key) {
+      <ui-summary-line
+        [label]="line.label"
+        [value]="line.value"
+        [warn]="line.tone === 'warn'"
+        [sum]="line.tone === 'sum'"
       />
+    }
+    <p class="hint">待確認的付款，你按「確認」後才算進已確認。</p>
+  </ng-template>
+
+  <ui-columns sticky>
+    <div>
+      @let view = totalsView();
+      @if (view && !wide()) {
+        <section
+          class="totals-phone"
+          [attr.aria-label]="totalsLabel()"
+          data-testid="payment-totals"
+        >
+          <ui-fold [heading]="view.phone">
+            <ng-container *ngTemplateOutlet="lines; context: { $implicit: view }" />
+          </ui-fold>
+        </section>
+      }
+      @if (loading()) {
+        <ui-skeleton [rows]="4" />
+      } @else if (notFound()) {
+        <ui-not-found [message]="notFoundText()" />
+      } @else if (loadFailed(); as failed) {
+        <ui-load-error [reason]="failed.reason" (retry)="retry.emit()" />
+      } @else if (cards().length === 0) {
+        <ui-empty [message]="query().trim() ? '沒有符合的人' : emptyText()" />
+      } @else {
+        <div class="list" uiReread>
+          <div class="cards" data-testid="payment-cards">
+            @for (c of cards(); track c.id) {
+              <ui-sheet sub [heading]="c.name" [note]="c.summary" [attr.data-order]="c.id">
+                <ui-tag uiSheetAction [tone]="c.tone">{{ c.statusText }}</ui-tag>
+                @for (r of c.records; track r.id) {
+                  <ui-due
+                    [figures]="r.figures"
+                    [note]="r.when"
+                    [quiet]="!!r.done"
+                    [attr.data-payment]="r.id"
+                  >
+                    <div uiDueActions class="acts">
+                      @if (r.done; as done) {
+                        <ui-tag [tone]="done.tone">{{ done.label }}</ui-tag>
+                      } @else {
+                        <button
+                          uiButton="secondary"
+                          type="button"
+                          [attr.aria-label]="r.rejectLabel"
+                          [disabled]="busyCards().has(c.id)"
+                          (click)="rejected.emit({ card: c, record: r })"
+                        >
+                          退回
+                        </button>
+                        <button
+                          uiButton="primary"
+                          type="button"
+                          [attr.aria-label]="r.confirmLabel"
+                          [submitting]="busy().has(r.id)"
+                          [disabled]="busyCards().has(c.id)"
+                          (click)="confirmed.emit({ card: c, record: r })"
+                        >
+                          確認
+                        </button>
+                      }
+                    </div>
+                  </ui-due>
+                }
+                @if (settled().has(c.id)) {
+                  @let to = link()(c);
+                  <div class="none">
+                    <span>沒有待確認的付款</span>
+                    <a uiButton="text" [routerLink]="to.commands" [queryParams]="to.queryParams"
+                      >{{ to.text }}<span class="sr-only">：{{ c.name }}</span></a
+                    >
+                  </div>
+                }
+                @if (errors()[c.id]; as message) {
+                  <p class="err" role="alert">{{ message }}</p>
+                }
+              </ui-sheet>
+            }
+          </div>
+          <ui-more
+            count="顯示 {{ cards().length }} 人，共 {{ total() }} 人。"
+            [more]="cards().length < total()"
+            [loading]="loadingMore()"
+            (loadMore)="more.emit()"
+          />
+        </div>
+      }
     </div>
-  }
+    @let side = totalsView();
+    @if (side && wide()) {
+      <ui-summary
+        uiSide
+        role="region"
+        heading="收款"
+        [attr.aria-label]="totalsLabel()"
+        data-testid="payment-totals"
+      >
+        <ng-container *ngTemplateOutlet="lines; context: { $implicit: side }" />
+      </ui-summary>
+    }
+  </ui-columns>
 </ui-page>

@@ -12,6 +12,7 @@ import {
   PaymentSchema,
   PaymentStatus,
   PaymentSummarySchema,
+  PaymentTotalsSchema,
   UserRefSchema,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
@@ -160,7 +161,7 @@ describe('PaymentsPageComponent', () => {
   it('searches a moment after the last keystroke, within the chosen filter', async () => {
     const { el, manager, settle } = await setup();
     const box = el.querySelector('input[type="search"]') as HTMLInputElement;
-    expect(text(box.closest('label'))).toBe('搜尋成員或聯絡方式');
+    expect(text(box.closest('label'))).toBe('搜尋成員、聯絡方式或後五碼');
     box.value = ' mi';
     box.dispatchEvent(new Event('input'));
     box.value = ' mia ';
@@ -318,6 +319,63 @@ describe('PaymentsPageComponent', () => {
       first: Promise.reject(new ConnectError('x', Code.NotFound)) as never,
     });
     expect(text(gone.el)).toContain('找不到這個團購');
+  });
+
+  describe('the 收款 block', () => {
+    const totals = (extra = {}) =>
+      create(PaymentTotalsSchema, {
+        pendingCount: 2,
+        pendingAmount: 1720n,
+        confirmedAmount: 0n,
+        unpaidCount: 2,
+        unpaidAmount: 1720n,
+        payableTotal: 1720n,
+        ...extra,
+      });
+    const lines = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[data-testid="payment-totals"] ui-summary-line')).map(text);
+
+    it('is absent when the server sends no totals', async () => {
+      const { el } = await setup();
+      expect(el.querySelector('[data-testid="payment-totals"]')).toBeNull();
+    });
+
+    it('shows the totals of the response', async () => {
+      const { el } = await setup({ first: { ...res(), paymentTotals: totals() } as never });
+      expect(el.querySelector('[data-testid="payment-totals"]')?.getAttribute('aria-label')).toBe(
+        '這個團購的收款',
+      );
+      expect(lines(el)).toEqual([
+        '待確認 2 筆NT$1,720',
+        '已確認NT$0',
+        '未付清 2 人NT$1,720',
+        '應付合計NT$1,720',
+      ]);
+    });
+
+    it('changes after a confirm, which reads the counts and totals again', async () => {
+      const { el, manager, settle } = await setup({
+        first: { ...res(), paymentTotals: totals() } as never,
+      });
+      manager.listGroupBuyOrders.mockResolvedValue({
+        ...res(),
+        paymentTotals: totals({
+          pendingCount: 1,
+          pendingAmount: 860n,
+          confirmedAmount: 860n,
+          unpaidCount: 1,
+          unpaidAmount: 860n,
+        }),
+      });
+      named(card(el, 'o1'), '確認 Mia 的 NT$860').click();
+      await settle();
+      expect(lines(el)).toEqual([
+        '待確認 1 筆NT$860',
+        '已確認NT$860',
+        '未付清 1 人NT$860',
+        '應付合計NT$1,720',
+      ]);
+    });
   });
 
   describe('an order with two transfers waiting', () => {

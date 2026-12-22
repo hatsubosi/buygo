@@ -43,6 +43,7 @@ func (h *EventHandler) ListEventRegistrations(ctx context.Context, req *connect.
 		NotFullyAttendedCount: safeIntToInt32(list.NotFullyAttendedCount),
 		PaymentPendingCount:   safeIntToInt32(list.PaymentPendingCount),
 		OverpaidCount:         safeIntToInt32(list.OverpaidCount),
+		PaymentTotals:         toProtoPaymentTotals(list.PaymentTotals),
 	}
 	for _, v := range list.Registrations {
 		out.Registrations = append(out.Registrations, toProtoRegistration(h.images, v, forManager))

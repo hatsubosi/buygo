@@ -81,6 +81,8 @@ export const EVENT_PAYMENT_FILTERS: {
   template: `
     <app-payments-board
       notFoundText="找不到這個活動"
+      totalsLabel="這個活動的收款"
+      [totals]="totals()"
       [chips]="chips()"
       [current]="filter()"
       [query]="query()"
@@ -134,6 +136,8 @@ export class EventPaymentsPageComponent implements OnInit {
     const decided = this.decided();
     return this.registrations().map((r) => paymentCard(r, decided));
   });
+  /** The money of the whole event, from the same read as the chips. */
+  protected readonly totals = computed(() => this.counts()?.paymentTotals ?? null);
   protected readonly chips = computed<PaymentChip[]>(() => {
     const res = this.counts();
     return EVENT_PAYMENT_FILTERS.map((f) => ({

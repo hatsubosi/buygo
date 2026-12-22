@@ -1,5 +1,9 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { PaymentRecordStatus, PaymentStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
+import {
+  PaymentRecordStatus,
+  PaymentStatus,
+  type PaymentTotals,
+} from '../../../../core/api/gen/buygo/v1/common_pb';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { formatTwd } from '../../../../core/groupbuy/money-format';
 import { accountDigits } from '../../../groupbuy/checkout';
@@ -137,5 +141,53 @@ export function paymentCard(order: Payable, decided: ReadonlySet<string> = new S
     tone: status.tone,
     summary: `應付 ${formatTwd(s?.payable ?? 0n)}・已付 ${formatTwd(s?.confirmedAmount ?? 0n)}`,
     records,
+  };
+}
+
+/** One line of the 收款 block. */
+export interface TotalsLine {
+  key: 'pending' | 'confirmed' | 'unpaid' | 'overpaid' | 'payable';
+  /** 「待確認 3 筆」 */
+  label: string;
+  /** 「NT$1,200」 */
+  value: string;
+  /** `warn` is amber (a payment waits), `sum` is the heavy total. */
+  tone?: 'warn' | 'sum';
+}
+
+/** What the 收款 block of the 付款 board shows (frontend.md「付款確認」). */
+export interface TotalsView {
+  lines: TotalsLine[];
+  /** The one line a phone shows closed: 「已確認 NT$1,200 · 應付合計 NT$3,000」. */
+  phone: string;
+}
+
+/**
+ * The 收款 block from the server's totals: 待確認 and 未付清 always, with
+ * 0 while nothing is open; 應退 only when somebody is owed money back; 應付合計
+ * last. Every amount is the server's.
+ */
+export function totalsView(t: PaymentTotals): TotalsView {
+  const lines: TotalsLine[] = [
+    {
+      key: 'pending',
+      label: `待確認 ${t.pendingCount} 筆`,
+      value: formatTwd(t.pendingAmount),
+      ...(t.pendingCount > 0 ? { tone: 'warn' as const } : {}),
+    },
+    { key: 'confirmed', label: '已確認', value: formatTwd(t.confirmedAmount) },
+    { key: 'unpaid', label: `未付清 ${t.unpaidCount} 人`, value: formatTwd(t.unpaidAmount) },
+  ];
+  if (t.overpaidCount > 0) {
+    lines.push({
+      key: 'overpaid',
+      label: `應退 ${t.overpaidCount} 人`,
+      value: formatTwd(t.overpaidAmount),
+    });
+  }
+  lines.push({ key: 'payable', label: '應付合計', value: formatTwd(t.payableTotal), tone: 'sum' });
+  return {
+    lines,
+    phone: `已確認 ${formatTwd(t.confirmedAmount)} · 應付合計 ${formatTwd(t.payableTotal)}`,
   };
 }

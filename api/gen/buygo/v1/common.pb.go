@@ -1077,6 +1077,117 @@ func (x *PaymentSummary) GetStatus() PaymentStatus {
 	return PaymentStatus_PAYMENT_STATUS_UNSPECIFIED
 }
 
+// Money totals over every order of a group buy or every registration of an event (PY-15), for
+// the people who run it. They ignore the list's query, filters and paging.
+// confirmed_amount + unpaid_amount - overpaid_amount = payable_total.
+type PaymentTotals struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Pending payment records waiting for a manager. Rejected records are not counted.
+	PendingCount int32 `protobuf:"varint,1,opt,name=pending_count,json=pendingCount,proto3" json:"pending_count,omitempty"`
+	// Sum of the pending records. Not part of confirmed_amount; the people it comes from are
+	// still inside unpaid_count until it is confirmed.
+	PendingAmount int64 `protobuf:"varint,2,opt,name=pending_amount,json=pendingAmount,proto3" json:"pending_amount,omitempty"`
+	// Sum of confirmed payment records; refunds recorded by a manager count as negative.
+	ConfirmedAmount int64 `protobuf:"varint,3,opt,name=confirmed_amount,json=confirmedAmount,proto3" json:"confirmed_amount,omitempty"`
+	// Orders or registrations whose difference is above 0, and the sum of those differences.
+	UnpaidCount  int32 `protobuf:"varint,4,opt,name=unpaid_count,json=unpaidCount,proto3" json:"unpaid_count,omitempty"`
+	UnpaidAmount int64 `protobuf:"varint,5,opt,name=unpaid_amount,json=unpaidAmount,proto3" json:"unpaid_amount,omitempty"`
+	// Orders or registrations whose difference is below 0 (shown as 應退), and the sum of what is
+	// owed back, as a positive number.
+	OverpaidCount  int32 `protobuf:"varint,6,opt,name=overpaid_count,json=overpaidCount,proto3" json:"overpaid_count,omitempty"`
+	OverpaidAmount int64 `protobuf:"varint,7,opt,name=overpaid_amount,json=overpaidAmount,proto3" json:"overpaid_amount,omitempty"`
+	// Sum of payable.
+	PayableTotal  int64 `protobuf:"varint,8,opt,name=payable_total,json=payableTotal,proto3" json:"payable_total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentTotals) Reset() {
+	*x = PaymentTotals{}
+	mi := &file_buygo_v1_common_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentTotals) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentTotals) ProtoMessage() {}
+
+func (x *PaymentTotals) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_common_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentTotals.ProtoReflect.Descriptor instead.
+func (*PaymentTotals) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *PaymentTotals) GetPendingCount() int32 {
+	if x != nil {
+		return x.PendingCount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetPendingAmount() int64 {
+	if x != nil {
+		return x.PendingAmount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetConfirmedAmount() int64 {
+	if x != nil {
+		return x.ConfirmedAmount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetUnpaidCount() int32 {
+	if x != nil {
+		return x.UnpaidCount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetUnpaidAmount() int64 {
+	if x != nil {
+		return x.UnpaidAmount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetOverpaidCount() int32 {
+	if x != nil {
+		return x.OverpaidCount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetOverpaidAmount() int64 {
+	if x != nil {
+		return x.OverpaidAmount
+	}
+	return 0
+}
+
+func (x *PaymentTotals) GetPayableTotal() int64 {
+	if x != nil {
+		return x.PayableTotal
+	}
+	return 0
+}
+
 // A manager invite link for a group buy or an event. Each link can be used once.
 type ManagerInvite struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -1093,7 +1204,7 @@ type ManagerInvite struct {
 
 func (x *ManagerInvite) Reset() {
 	*x = ManagerInvite{}
-	mi := &file_buygo_v1_common_proto_msgTypes[10]
+	mi := &file_buygo_v1_common_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1105,7 +1216,7 @@ func (x *ManagerInvite) String() string {
 func (*ManagerInvite) ProtoMessage() {}
 
 func (x *ManagerInvite) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_common_proto_msgTypes[10]
+	mi := &file_buygo_v1_common_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1118,7 +1229,7 @@ func (x *ManagerInvite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagerInvite.ProtoReflect.Descriptor instead.
 func (*ManagerInvite) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{10}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ManagerInvite) GetId() string {
@@ -1194,7 +1305,7 @@ type ErrorDetail struct {
 
 func (x *ErrorDetail) Reset() {
 	*x = ErrorDetail{}
-	mi := &file_buygo_v1_common_proto_msgTypes[11]
+	mi := &file_buygo_v1_common_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1317,7 @@ func (x *ErrorDetail) String() string {
 func (*ErrorDetail) ProtoMessage() {}
 
 func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_common_proto_msgTypes[11]
+	mi := &file_buygo_v1_common_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1330,7 @@ func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
 func (*ErrorDetail) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_common_proto_rawDescGZIP(), []int{11}
+	return file_buygo_v1_common_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ErrorDetail) GetReason() string {
@@ -1307,7 +1418,16 @@ const file_buygo_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"difference\x18\x04 \x01(\x03R\n" +
 	"difference\x12/\n" +
-	"\x06status\x18\x05 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\x06status\"\x90\x02\n" +
+	"\x06status\x18\x05 \x01(\x0e2\x17.buygo.v1.PaymentStatusR\x06status\"\xc3\x02\n" +
+	"\rPaymentTotals\x12#\n" +
+	"\rpending_count\x18\x01 \x01(\x05R\fpendingCount\x12%\n" +
+	"\x0epending_amount\x18\x02 \x01(\x03R\rpendingAmount\x12)\n" +
+	"\x10confirmed_amount\x18\x03 \x01(\x03R\x0fconfirmedAmount\x12!\n" +
+	"\funpaid_count\x18\x04 \x01(\x05R\vunpaidCount\x12#\n" +
+	"\runpaid_amount\x18\x05 \x01(\x03R\funpaidAmount\x12%\n" +
+	"\x0eoverpaid_count\x18\x06 \x01(\x05R\roverpaidCount\x12'\n" +
+	"\x0foverpaid_amount\x18\a \x01(\x03R\x0eoverpaidAmount\x12#\n" +
+	"\rpayable_total\x18\b \x01(\x03R\fpayableTotal\"\x90\x02\n" +
 	"\rManagerInvite\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
 	"\n" +
@@ -1371,7 +1491,7 @@ func file_buygo_v1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_buygo_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_buygo_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_buygo_v1_common_proto_goTypes = []any{
 	(ContactPlatform)(0),            // 0: buygo.v1.ContactPlatform
 	(OrganizerContactVisibility)(0), // 1: buygo.v1.OrganizerContactVisibility
@@ -1390,9 +1510,10 @@ var file_buygo_v1_common_proto_goTypes = []any{
 	(*Payment)(nil),                 // 14: buygo.v1.Payment
 	(*PaymentInput)(nil),            // 15: buygo.v1.PaymentInput
 	(*PaymentSummary)(nil),          // 16: buygo.v1.PaymentSummary
-	(*ManagerInvite)(nil),           // 17: buygo.v1.ManagerInvite
-	(*ErrorDetail)(nil),             // 18: buygo.v1.ErrorDetail
-	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
+	(*PaymentTotals)(nil),           // 17: buygo.v1.PaymentTotals
+	(*ManagerInvite)(nil),           // 18: buygo.v1.ManagerInvite
+	(*ErrorDetail)(nil),             // 19: buygo.v1.ErrorDetail
+	(*timestamppb.Timestamp)(nil),   // 20: google.protobuf.Timestamp
 }
 var file_buygo_v1_common_proto_depIdxs = []int32{
 	0,  // 0: buygo.v1.Contact.platform:type_name -> buygo.v1.ContactPlatform
@@ -1400,16 +1521,16 @@ var file_buygo_v1_common_proto_depIdxs = []int32{
 	11, // 2: buygo.v1.OrganizerContacts.contacts:type_name -> buygo.v1.OrganizerContact
 	1,  // 3: buygo.v1.OrganizerContacts.visibility:type_name -> buygo.v1.OrganizerContactVisibility
 	4,  // 4: buygo.v1.Payment.method:type_name -> buygo.v1.PaymentMethod
-	19, // 5: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
+	20, // 5: buygo.v1.Payment.paid_at:type_name -> google.protobuf.Timestamp
 	5,  // 6: buygo.v1.Payment.status:type_name -> buygo.v1.PaymentRecordStatus
-	19, // 7: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
-	19, // 8: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
+	20, // 7: buygo.v1.Payment.confirmed_at:type_name -> google.protobuf.Timestamp
+	20, // 8: buygo.v1.Payment.created_at:type_name -> google.protobuf.Timestamp
 	4,  // 9: buygo.v1.PaymentInput.method:type_name -> buygo.v1.PaymentMethod
-	19, // 10: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
+	20, // 10: buygo.v1.PaymentInput.paid_at:type_name -> google.protobuf.Timestamp
 	6,  // 11: buygo.v1.PaymentSummary.status:type_name -> buygo.v1.PaymentStatus
-	19, // 12: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
-	19, // 13: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
-	19, // 14: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
+	20, // 12: buygo.v1.ManagerInvite.expires_at:type_name -> google.protobuf.Timestamp
+	20, // 13: buygo.v1.ManagerInvite.created_at:type_name -> google.protobuf.Timestamp
+	20, // 14: buygo.v1.ManagerInvite.used_at:type_name -> google.protobuf.Timestamp
 	9,  // 15: buygo.v1.ManagerInvite.used_by:type_name -> buygo.v1.UserRef
 	16, // [16:16] is the sub-list for method output_type
 	16, // [16:16] is the sub-list for method input_type
@@ -1429,7 +1550,7 @@ func file_buygo_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_common_proto_rawDesc), len(file_buygo_v1_common_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

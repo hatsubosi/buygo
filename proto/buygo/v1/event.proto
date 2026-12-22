@@ -536,7 +536,8 @@ message ListEventRegistrationsRequest {
   string event_item_id = 3;
   // Only registrations whose payment status is unpaid or partial.
   bool not_fully_paid_only = 4;
-  // Case-insensitive substring match on display name and contact handle.
+  // Case-insensitive substring match on display name, contact handle, or the account_last5 of
+  // any of the registration's payment records, whatever their status (PY-16).
   string query = 5;
   // Only registrations with at least one item whose attended_quantity is below its quantity.
   // With event_item_id set, only that item is looked at.
@@ -559,6 +560,8 @@ message ListEventRegistrationsResponse {
   int32 not_fully_attended_count = 6;
   int32 payment_pending_count = 7;
   int32 overpaid_count = 8;
+  // Money totals for the whole event, ignoring filters, query and paging (PY-15).
+  PaymentTotals payment_totals = 9;
 }
 
 message ItemAttendance {

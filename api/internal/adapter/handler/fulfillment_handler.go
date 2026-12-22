@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
@@ -187,7 +188,19 @@ func (h *GroupBuyHandler) ListGroupBuyOrders(ctx context.Context, req *connect.R
 	}
 	return connect.NewResponse(&v1.ListGroupBuyOrdersResponse{
 		Orders: orders, PageInfo: &v1.PageInfo{Total: safeIntToInt32(got.Total)}, FilterCounts: counts,
+		PaymentTotals: toProtoPaymentTotals(got.PaymentTotals),
 	}), nil
+}
+
+// toProtoPaymentTotals is the money totals of a group buy or an event (PY-15).
+func toProtoPaymentTotals(t payment.Tally) *v1.PaymentTotals {
+	return &v1.PaymentTotals{
+		PendingCount: safeIntToInt32(t.PendingCount), PendingAmount: t.PendingAmount,
+		ConfirmedAmount: t.ConfirmedAmount,
+		UnpaidCount:     safeIntToInt32(t.UnpaidCount), UnpaidAmount: t.UnpaidAmount,
+		OverpaidCount: safeIntToInt32(t.OverpaidCount), OverpaidAmount: t.OverpaidAmount,
+		PayableTotal: t.PayableTotal,
+	}
 }
 
 func (h *GroupBuyHandler) GetOrder(ctx context.Context, req *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error) {

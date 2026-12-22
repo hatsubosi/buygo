@@ -7,10 +7,11 @@ import {
   PaymentSchema,
   PaymentStatus,
   PaymentSummarySchema,
+  PaymentTotalsSchema,
   UserRefSchema,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { OrderFilter, OrderSchema } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
-import { PAYMENT_FILTERS, paymentCard, statusText } from './payments-view';
+import { PAYMENT_FILTERS, paymentCard, statusText, totalsView } from './payments-view';
 
 const payment = (id: string, status: PaymentRecordStatus, extra = {}) =>
   create(PaymentSchema, {
@@ -103,5 +104,50 @@ describe('paymentCard', () => {
 
   it('has no records when nothing is pending', () => {
     expect(paymentCard(order(PaymentStatus.PAID, 0n, [])).records).toEqual([]);
+  });
+});
+
+describe('totalsView', () => {
+  const totals = (extra = {}) =>
+    create(PaymentTotalsSchema, {
+      pendingCount: 3,
+      pendingAmount: 2580n,
+      confirmedAmount: 12400n,
+      unpaidCount: 2,
+      unpaidAmount: 1500n,
+      overpaidCount: 1,
+      overpaidAmount: 60n,
+      payableTotal: 16480n,
+      ...extra,
+    });
+
+  it('lists 待確認, 已確認, 未付清, 應退, 應付合計 in that order', () => {
+    const view = totalsView(totals());
+    expect(view.lines.map((l) => [l.label, l.value, l.tone])).toEqual([
+      ['待確認 3 筆', 'NT$2,580', 'warn'],
+      ['已確認', 'NT$12,400', undefined],
+      ['未付清 2 人', 'NT$1,500', undefined],
+      ['應退 1 人', 'NT$60', undefined],
+      ['應付合計', 'NT$16,480', 'sum'],
+    ]);
+  });
+
+  it('hides 應退 at 0 and keeps the others', () => {
+    const view = totalsView(totals({ overpaidCount: 0, overpaidAmount: 0n }));
+    expect(view.lines.map((l) => l.key)).toEqual(['pending', 'confirmed', 'unpaid', 'payable']);
+  });
+
+  it('shows 待確認 0 筆 and 未付清 0 人 with NT$0, and no amber, when nothing is open', () => {
+    const view = totalsView(create(PaymentTotalsSchema));
+    expect(view.lines.map((l) => [l.label, l.value, l.tone])).toEqual([
+      ['待確認 0 筆', 'NT$0', undefined],
+      ['已確認', 'NT$0', undefined],
+      ['未付清 0 人', 'NT$0', undefined],
+      ['應付合計', 'NT$0', 'sum'],
+    ]);
+  });
+
+  it('writes the closed line of a phone', () => {
+    expect(totalsView(totals()).phone).toBe('已確認 NT$12,400 · 應付合計 NT$16,480');
   });
 });

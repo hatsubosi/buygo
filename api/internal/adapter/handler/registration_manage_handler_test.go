@@ -60,6 +60,11 @@ func TestEventHandler_ManagedRegistrations(t *testing.T) {
 		t.Fatalf("ListEventRegistrations: %v", err)
 	}
 	m := list.Msg
+	if pt := m.PaymentTotals; pt.GetUnpaidCount() != 1 || pt.GetUnpaidAmount() != 1300 || pt.GetPayableTotal() != 1300 ||
+		pt.GetPendingCount() != 0 || pt.GetPendingAmount() != 0 || pt.GetConfirmedAmount() != 0 ||
+		pt.GetOverpaidCount() != 0 || pt.GetOverpaidAmount() != 0 {
+		t.Fatalf("payment totals = %v", pt)
+	}
 	if len(m.Registrations) != 1 || m.Registrations[0].CheckinCode != "" || m.Registrations[0].Items[1].AttendedBy == nil ||
 		m.PageInfo.Total != 1 || m.TotalCount != 1 || m.NotFullyAttendedCount != 1 || m.NotFullyPaidCount != 1 ||
 		m.PaymentPendingCount != 0 || m.OverpaidCount != 0 || len(m.Attendance) != 2 ||

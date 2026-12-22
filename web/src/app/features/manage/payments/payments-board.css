@@ -2,6 +2,23 @@
   display: block;
 }
 
+/* The 收款 block on a phone: one folded line, a sheet like the cards. */
+.totals-phone {
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.hint {
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 /* One person under another, no wider than the other lists of rows. */
 .list {
   max-width: 760px;

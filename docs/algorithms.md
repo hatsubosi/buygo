@@ -889,7 +889,8 @@ GetRegistrationByCheckinCode(code)：
 - `ListEventRegistrations` 的 `attendance`：從 `event_items` LEFT JOIN `registration_items`，依項目的排序回傳每個項目的名稱、
   有報這個項目的報名筆數、`COALESCE(SUM(quantity), 0)`、`COALESCE(SUM(attended_quantity), 0)`；涵蓋整個活動，不受篩選與分頁影響，沒有人報名的項目也要有一列。
   `total_count`、`not_fully_paid_count`、`not_fully_attended_count` 同樣是整個活動的筆數，給篩選鈕上的數字用。
-  `query` 比對顯示名稱與聯絡方式的帳號，不分大小寫的部分比對（沒有 QR 時，現場靠它找人）。
+  `query` 比對顯示名稱與聯絡方式的帳號，不分大小寫的部分比對（沒有 QR 時，現場靠它找人）；也比對這個人每一筆付款紀錄（任何狀態）的帳號後五碼，部分相符就算（PY-16）。
+  `payment_totals`（PY-15）：和篩選數字在同一趟迴圈裡累加，在 `query`、篩選與分頁之前；每筆報名的數字來自它的付款摘要（A-6），待確認的筆數來自它的付款紀錄，沒有另外的查詢；已封存的活動照樣回傳。
 - 付款的篩選（活動的付款確認頁 `/manage/e/:id/payments` 用）：`payment_pending_only` = 至少有一筆待確認的付款紀錄；`overpaid_only` = 付款狀態是溢付（應退）。
   回應的 `payment_pending_count`、`overpaid_count` 和其他篩選數字一樣是整個活動的筆數。多個篩選同時給時取交集。
 - 排序：報名的建立時間舊到新、再依 ID（篩選與分頁都用同一個排序）。
@@ -1071,5 +1072,7 @@ UploadImage(purpose, image)：
   `STORE_SYSTEM_PENDING` 同 A-18「要到超商系統填寫」但不要求已有連結；`PAYMENT_PENDING` 至少一筆待確認的付款紀錄；`OVERPAID` 付款狀態是溢付（畫面上叫「應退」）。
 - `filter_counts`：鍵是 `OrderFilter` 的數字，**`0`（`UNSPECIFIED`）就是「全部」**的筆數；六個篩選都一定有鍵（沒有符合的是 0）。
   這些數字是整個團購的筆數，**不受** `query` 與分頁影響（和報名名單的篩選數字相同）。
+- `payment_totals`（PY-15）：整個團購的收款合計。和 `filter_counts` 在同一趟迴圈裡累加，在 `query`、篩選與分頁之前，用每張訂單那一趟已經算好的付款摘要（A-6）與已載入的付款紀錄，沒有另外的查詢；已封存的團購照樣回傳。
+- `query` 除了顯示名稱與聯絡方式，也比對這張訂單每一筆付款紀錄（任何狀態）的帳號後五碼，部分相符就算（PY-16）。
 - 出貨頁的「下一位」：用 `filter = DELIVERABLE` 依上面的排序取清單，取排在目前這張訂單之後的第一張（目前這張剛出完貨、已不在清單裡時也一樣比建立時間，再比 ID）；後面沒有了就繞回清單裡最早的另一張（2026-12-13 使用者決定）；
   出貨後先停在「已出貨給〈名字〉」的完成畫面，按「下一位」才換人；除了目前這位沒有別人有貨時寫「沒有其他有貨可出的人」，只剩「回訂單列表」。

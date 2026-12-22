@@ -1,17 +1,27 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { PaymentTotals } from '../../../core/api/gen/buygo/v1/common_pb';
+import { Viewport } from '../../../core/layout/viewport';
 import { UiButton } from '../../../shared/ui/button/button';
+import { UiColumns } from '../../../shared/ui/columns/columns';
 import { UiDue } from '../../../shared/ui/due/due';
 import { UiFilters, type UiFilterOption } from '../../../shared/ui/filters/filters';
+import { UiFold } from '../../../shared/ui/fold/fold';
 import { UiReread } from '../../../shared/ui/reread/reread';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiMore } from '../../../shared/ui/more/more';
 import { UiPage, UiPageHeader } from '../../../shared/ui/page/page';
 import { UiSheet } from '../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
+import { UiSummary, UiSummaryLine } from '../../../shared/ui/summary/summary';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../shared/ui/state-card/state-card';
 import { UiTag } from '../../../shared/ui/tag/tag';
-import type { PaymentCard, PendingRecord } from '../group-buy/payments/payments-view';
+import {
+  totalsView,
+  type PaymentCard,
+  type PendingRecord,
+} from '../group-buy/payments/payments-view';
 
 export interface PaymentChip {
   key: string;
@@ -38,6 +48,11 @@ export interface PaymentDecision {
  * amber block confirmed or rejected on its own (PY-07). The page reads and
  * decides; this only shows.
  *
+ * Beside the list (from 900px) or folded to one line under the filters (a
+ * phone) is the 收款 block: the money of the whole group buy or event, which
+ * no search or filter changes. It is drawn once, in the place the width asks
+ * for. Without `totals` (not read yet, or the server sends none) it is absent.
+ *
  * Nothing may move under a second click: while a decision is in flight every
  * button of its card is off, and a decided record keeps its row with its new
  * status and no button.
@@ -46,9 +61,12 @@ export interface PaymentDecision {
   selector: 'app-payments-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     UiButton,
+    UiColumns,
     UiDue,
+    UiFold,
     UiReread,
     UiEmpty,
     UiFilters,
@@ -60,6 +78,8 @@ export interface PaymentDecision {
     UiPageHeader,
     UiSheet,
     UiSkeleton,
+    UiSummary,
+    UiSummaryLine,
     UiTag,
   ],
   templateUrl: './payments-board.html',
@@ -77,6 +97,15 @@ export class PaymentsBoardComponent {
   readonly notFound = input(false);
   readonly notFoundText = input.required<string>();
   readonly loadFailed = input<{ reason: string } | null>(null);
+  /** The server's totals of the whole group buy or event; null while unknown. */
+  readonly totals = input<PaymentTotals | null | undefined>(null);
+  /** The block's name for a screen reader: 「這個團購的收款」. */
+  readonly totalsLabel = input('收款');
+  protected readonly wide = inject(Viewport).wide;
+  protected readonly totalsView = computed(() => {
+    const totals = this.totals();
+    return totals && !this.notFound() ? totalsView(totals) : null;
+  });
   readonly cards = input.required<readonly PaymentCard[]>();
   readonly emptyText = input('');
   /** Payment IDs with a confirm in flight. */

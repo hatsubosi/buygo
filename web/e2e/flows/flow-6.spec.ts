@@ -5,7 +5,8 @@ import { devLogin } from './seed-reset';
 // the payment that moves up into its place. A member reports two transfers on
 // one order; the organizer double-clicks the first 確認 on a phone, with the
 // second click 120 ms and 500 ms after the first. Exactly one payment is
-// confirmed, the other still waits. Makes its own group buy, so it needs no
+// confirmed, the other still waits; the 收款 block follows, and the last five
+// digits of the confirmed one find the person. Makes its own group buy, so it needs no
 // seed reset.
 
 async function rpc(request: APIRequestContext, origin: string, path: string, body: unknown) {
@@ -49,8 +50,11 @@ test('flow 6: a double click on 確認 confirms one payment', async ({ browser, 
     status: 'LIFECYCLE_STATUS_OPEN',
   });
 
-  for (const gap of [120, 500]) {
-    // The member orders and reports two transfers.
+  for (const [pass, gap] of [120, 500].entries()) {
+    // The member orders and reports two transfers. Both passes share the group buy, and the 收款
+    // block counts all of it: each earlier pass left NT$500 confirmed and NT$300 waiting.
+    const nt = (amount: number) => `NT$${amount.toLocaleString('en-US')}`;
+    const firstLast5 = `1111${pass + 1}`;
     const name = `member6-${gap}-${run}`;
     const memberContext = await browser.newContext({ baseURL });
     const member = await memberContext.newPage();
@@ -65,9 +69,9 @@ test('flow 6: a double click on 確認 confirms one payment', async ({ browser, 
     ).order as { id: string };
     const paidAt = new Date(Date.now() - 60_000).toISOString();
     for (const [amount, last5] of [
-      [500, '11111'],
+      [500, firstLast5],
       [300, '22222'],
-    ]) {
+    ] as const) {
       await rpc(member.request, origin, 'AddMyPayment', {
         orderId: order.id,
         payment: { method: 'PAYMENT_METHOD_TRANSFER', accountLast5: last5, amount, paidAt },
@@ -78,6 +82,15 @@ test('flow 6: a double click on 確認 confirms one payment', async ({ browser, 
     // The organizer double-clicks the first 確認 of that card.
     await organizer.goto(`/manage/g/${id}/payments`);
     const card = organizer.locator(`[data-order="${order.id}"]`);
+    // The 收款 block is there (on a phone, folded to one line) with the two reports waiting.
+    const totals = organizer.getByTestId('payment-totals');
+    const totalsLine = (label: string) => totals.locator('ui-summary-line', { hasText: label });
+    await expect(totals).toBeVisible();
+    await expect(totals.locator('summary')).toHaveText(
+      new RegExp(`^已確認 NT\\$${500 * pass} · 應付合計 NT\\$[\\d,]+$`),
+    );
+    await expect(totalsLine('待確認')).toContainText(`待確認 ${2 + pass} 筆`);
+    await expect(totalsLine('待確認')).toContainText(nt(800 + 300 * pass));
     const firstName = { name: `確認 ${name} 的 NT$500` };
     const first = card.getByRole('button', firstName);
     await expect(first).toBeEnabled();
@@ -85,6 +98,9 @@ test('flow 6: a double click on 確認 confirms one payment', async ({ browser, 
     const pid = await card
       .locator('[data-payment]', { has: organizer.getByRole('button', firstName) })
       .getAttribute('data-payment');
+    // The clicks go to a point of the screen, so the button has to be on it: in the second pass
+    // the first member's card and the 收款 line push it below a phone's first screen.
+    await first.scrollIntoViewIfNeeded();
     const box = await first.boundingBox();
     if (!box) throw new Error('確認 has no box');
     const x = box.x + box.width / 2;
@@ -115,6 +131,21 @@ test('flow 6: a double click on 確認 confirms one payment', async ({ browser, 
     );
     expect(under).toBe(pid);
     await expect(card.getByRole('button', { name: `確認 ${name} 的 NT$300` })).toBeEnabled();
+
+    // The block follows the confirm: one report fewer waiting, NT$500 confirmed.
+    await expect(totalsLine('待確認')).toContainText(`待確認 ${1 + pass} 筆`);
+    await expect(totalsLine('待確認')).toContainText(nt(300 * (pass + 1)));
+    await expect(totalsLine('已確認')).toContainText(nt(500 * (pass + 1)));
+    await expect(totals.locator('summary')).toContainText(`已確認 ${nt(500 * (pass + 1))}`);
+    await totals.locator('summary').click();
+    await expect(totalsLine('已確認')).toBeVisible();
+
+    // The last five digits of the confirmed transfer find the person.
+    await organizer.getByTestId('payments-search').fill(firstLast5);
+    await expect(organizer.locator('[data-testid="payment-cards"] [data-order]')).toHaveCount(1);
+    await expect(card).toBeVisible();
+    // The totals are the whole group buy's: the search does not change them.
+    await expect(totalsLine('待確認')).toContainText(`待確認 ${1 + pass} 筆`);
   }
   await orgContext.close();
 });

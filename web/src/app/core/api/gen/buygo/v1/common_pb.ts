@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file buygo/v1/common.proto.
  */
 export const file_buygo_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChVidXlnby92MS9jb21tb24ucHJvdG8SCGJ1eWdvLnYxIiUKBFBhZ2USDQoFbGltaXQYASABKAUSDgoGb2Zmc2V0GAIgASgFIhkKCFBhZ2VJbmZvEg0KBXRvdGFsGAEgASgFIj8KB1VzZXJSZWYSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkiVAoHQ29udGFjdBIrCghwbGF0Zm9ybRgBIAEoDjIZLmJ1eWdvLnYxLkNvbnRhY3RQbGF0Zm9ybRIOCgZoYW5kbGUYAiABKAkSDAoEbm90ZRgDIAEoCSJeChBPcmdhbml6ZXJDb250YWN0Eg0KBWxhYmVsGAEgASgJEisKCHBsYXRmb3JtGAIgASgOMhkuYnV5Z28udjEuQ29udGFjdFBsYXRmb3JtEg4KBmhhbmRsZRgDIAEoCSJ7ChFPcmdhbml6ZXJDb250YWN0cxIsCghjb250YWN0cxgBIAMoCzIaLmJ1eWdvLnYxLk9yZ2FuaXplckNvbnRhY3QSOAoKdmlzaWJpbGl0eRgCIAEoDjIkLmJ1eWdvLnYxLk9yZ2FuaXplckNvbnRhY3RWaXNpYmlsaXR5ImAKD1BheW1lbnRTZXR0aW5ncxIUCgxjYXNoX2VuYWJsZWQYASABKAgSGAoQdHJhbnNmZXJfZW5hYmxlZBgCIAEoCBIdChV0cmFuc2Zlcl9pbnN0cnVjdGlvbnMYAyABKAki1wIKB1BheW1lbnQSCgoCaWQYASABKAkSJwoGbWV0aG9kGAIgASgOMhcuYnV5Z28udjEuUGF5bWVudE1ldGhvZBIVCg1hY2NvdW50X2xhc3Q1GAMgASgJEg4KBmFtb3VudBgEIAEoAxIrCgdwYWlkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgZzdGF0dXMYBiABKA4yHS5idXlnby52MS5QYXltZW50UmVjb3JkU3RhdHVzEhUKDXJlamVjdF9yZWFzb24YByABKAkSMAoMY29uZmlybWVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChNyZWNvcmRlZF9ieV9tYW5hZ2VyGAkgASgIEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIosBCgxQYXltZW50SW5wdXQSJwoGbWV0aG9kGAEgASgOMhcuYnV5Z28udjEuUGF5bWVudE1ldGhvZBIVCg1hY2NvdW50X2xhc3Q1GAIgASgJEg4KBmFtb3VudBgDIAEoAxIrCgdwYWlkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKQAQoOUGF5bWVudFN1bW1hcnkSDwoHcGF5YWJsZRgBIAEoAxIYChBjb25maXJtZWRfYW1vdW50GAIgASgDEhYKDnBlbmRpbmdfYW1vdW50GAMgASgDEhIKCmRpZmZlcmVuY2UYBCABKAMSJwoGc3RhdHVzGAUgASgOMhcuYnV5Z28udjEuUGF5bWVudFN0YXR1cyLdAQoNTWFuYWdlckludml0ZRIKCgJpZBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdyZXZva2VkGAMgASgIEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3VzZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiIKB3VzZWRfYnkYBiABKAsyES5idXlnby52MS5Vc2VyUmVmIlgKC0Vycm9yRGV0YWlsEg4KBnJlYXNvbhgBIAEoCRIPCgdzcGVjX2lkGAIgASgJEhUKDWV2ZW50X2l0ZW1faWQYAyABKAkSEQoJcmVtYWluaW5nGAQgASgFKqQBCg9Db250YWN0UGxhdGZvcm0SIAocQ09OVEFDVF9QTEFURk9STV9VTlNQRUNJRklFRBAAEhkKFUNPTlRBQ1RfUExBVEZPUk1fTElORRABEhwKGENPTlRBQ1RfUExBVEZPUk1fRElTQ09SRBACEhoKFkNPTlRBQ1RfUExBVEZPUk1fUExVUksQAxIaChZDT05UQUNUX1BMQVRGT1JNX09USEVSEAQqpAEKGk9yZ2FuaXplckNvbnRhY3RWaXNpYmlsaXR5EiwKKE9SR0FOSVpFUl9DT05UQUNUX1ZJU0lCSUxJVFlfVU5TUEVDSUZJRUQQABItCilPUkdBTklaRVJfQ09OVEFDVF9WSVNJQklMSVRZX1BBUlRJQ0lQQU5UUxABEikKJU9SR0FOSVpFUl9DT05UQUNUX1ZJU0lCSUxJVFlfRVZFUllPTkUQAipuCg5JdGVtVmlzaWJpbGl0eRIfChtJVEVNX1ZJU0lCSUxJVFlfVU5TUEVDSUZJRUQQABIcChhJVEVNX1ZJU0lCSUxJVFlfRVZFUllPTkUQARIdChlJVEVNX1ZJU0lCSUxJVFlfU0lHTkVEX0lOEAIqpgEKD0xpZmVjeWNsZVN0YXR1cxIgChxMSUZFQ1lDTEVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGgoWTElGRUNZQ0xFX1NUQVRVU19EUkFGVBABEhkKFUxJRkVDWUNMRV9TVEFUVVNfT1BFThACEhsKF0xJRkVDWUNMRV9TVEFUVVNfQ0xPU0VEEAMSHQoZTElGRUNZQ0xFX1NUQVRVU19BUkNISVZFRBAEKmUKDVBheW1lbnRNZXRob2QSHgoaUEFZTUVOVF9NRVRIT0RfVU5TUEVDSUZJRUQQABIXChNQQVlNRU5UX01FVEhPRF9DQVNIEAESGwoXUEFZTUVOVF9NRVRIT0RfVFJBTlNGRVIQAiqoAQoTUGF5bWVudFJlY29yZFN0YXR1cxIlCiFQQVlNRU5UX1JFQ09SRF9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1QQVlNRU5UX1JFQ09SRF9TVEFUVVNfUEVORElORxABEiMKH1BBWU1FTlRfUkVDT1JEX1NUQVRVU19DT05GSVJNRUQQAhIiCh5QQVlNRU5UX1JFQ09SRF9TVEFUVVNfUkVKRUNURUQQAyqcAQoNUGF5bWVudFN0YXR1cxIeChpQQVlNRU5UX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFVBBWU1FTlRfU1RBVFVTX1VOUEFJRBABEhoKFlBBWU1FTlRfU1RBVFVTX1BBUlRJQUwQAhIXChNQQVlNRU5UX1NUQVRVU19QQUlEEAMSGwoXUEFZTUVOVF9TVEFUVVNfT1ZFUlBBSUQQBEI1WjNnaXRodWIuY29tL2hhdHN1Ym9zaS9idXlnby9hcGkvZ2VuL2J1eWdvL3YxO2J1eWdvdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChVidXlnby92MS9jb21tb24ucHJvdG8SCGJ1eWdvLnYxIiUKBFBhZ2USDQoFbGltaXQYASABKAUSDgoGb2Zmc2V0GAIgASgFIhkKCFBhZ2VJbmZvEg0KBXRvdGFsGAEgASgFIj8KB1VzZXJSZWYSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhIKCmF2YXRhcl91cmwYAyABKAkiVAoHQ29udGFjdBIrCghwbGF0Zm9ybRgBIAEoDjIZLmJ1eWdvLnYxLkNvbnRhY3RQbGF0Zm9ybRIOCgZoYW5kbGUYAiABKAkSDAoEbm90ZRgDIAEoCSJeChBPcmdhbml6ZXJDb250YWN0Eg0KBWxhYmVsGAEgASgJEisKCHBsYXRmb3JtGAIgASgOMhkuYnV5Z28udjEuQ29udGFjdFBsYXRmb3JtEg4KBmhhbmRsZRgDIAEoCSJ7ChFPcmdhbml6ZXJDb250YWN0cxIsCghjb250YWN0cxgBIAMoCzIaLmJ1eWdvLnYxLk9yZ2FuaXplckNvbnRhY3QSOAoKdmlzaWJpbGl0eRgCIAEoDjIkLmJ1eWdvLnYxLk9yZ2FuaXplckNvbnRhY3RWaXNpYmlsaXR5ImAKD1BheW1lbnRTZXR0aW5ncxIUCgxjYXNoX2VuYWJsZWQYASABKAgSGAoQdHJhbnNmZXJfZW5hYmxlZBgCIAEoCBIdChV0cmFuc2Zlcl9pbnN0cnVjdGlvbnMYAyABKAki1wIKB1BheW1lbnQSCgoCaWQYASABKAkSJwoGbWV0aG9kGAIgASgOMhcuYnV5Z28udjEuUGF5bWVudE1ldGhvZBIVCg1hY2NvdW50X2xhc3Q1GAMgASgJEg4KBmFtb3VudBgEIAEoAxIrCgdwYWlkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgZzdGF0dXMYBiABKA4yHS5idXlnby52MS5QYXltZW50UmVjb3JkU3RhdHVzEhUKDXJlamVjdF9yZWFzb24YByABKAkSMAoMY29uZmlybWVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChNyZWNvcmRlZF9ieV9tYW5hZ2VyGAkgASgIEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIosBCgxQYXltZW50SW5wdXQSJwoGbWV0aG9kGAEgASgOMhcuYnV5Z28udjEuUGF5bWVudE1ldGhvZBIVCg1hY2NvdW50X2xhc3Q1GAIgASgJEg4KBmFtb3VudBgDIAEoAxIrCgdwYWlkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKQAQoOUGF5bWVudFN1bW1hcnkSDwoHcGF5YWJsZRgBIAEoAxIYChBjb25maXJtZWRfYW1vdW50GAIgASgDEhYKDnBlbmRpbmdfYW1vdW50GAMgASgDEhIKCmRpZmZlcmVuY2UYBCABKAMSJwoGc3RhdHVzGAUgASgOMhcuYnV5Z28udjEuUGF5bWVudFN0YXR1cyLNAQoNUGF5bWVudFRvdGFscxIVCg1wZW5kaW5nX2NvdW50GAEgASgFEhYKDnBlbmRpbmdfYW1vdW50GAIgASgDEhgKEGNvbmZpcm1lZF9hbW91bnQYAyABKAMSFAoMdW5wYWlkX2NvdW50GAQgASgFEhUKDXVucGFpZF9hbW91bnQYBSABKAMSFgoOb3ZlcnBhaWRfY291bnQYBiABKAUSFwoPb3ZlcnBhaWRfYW1vdW50GAcgASgDEhUKDXBheWFibGVfdG90YWwYCCABKAMi3QEKDU1hbmFnZXJJbnZpdGUSCgoCaWQYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcmV2b2tlZBgDIAEoCBIuCgpjcmVhdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgd1c2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgd1c2VkX2J5GAYgASgLMhEuYnV5Z28udjEuVXNlclJlZiJYCgtFcnJvckRldGFpbBIOCgZyZWFzb24YASABKAkSDwoHc3BlY19pZBgCIAEoCRIVCg1ldmVudF9pdGVtX2lkGAMgASgJEhEKCXJlbWFpbmluZxgEIAEoBSqkAQoPQ29udGFjdFBsYXRmb3JtEiAKHENPTlRBQ1RfUExBVEZPUk1fVU5TUEVDSUZJRUQQABIZChVDT05UQUNUX1BMQVRGT1JNX0xJTkUQARIcChhDT05UQUNUX1BMQVRGT1JNX0RJU0NPUkQQAhIaChZDT05UQUNUX1BMQVRGT1JNX1BMVVJLEAMSGgoWQ09OVEFDVF9QTEFURk9STV9PVEhFUhAEKqQBChpPcmdhbml6ZXJDb250YWN0VmlzaWJpbGl0eRIsCihPUkdBTklaRVJfQ09OVEFDVF9WSVNJQklMSVRZX1VOU1BFQ0lGSUVEEAASLQopT1JHQU5JWkVSX0NPTlRBQ1RfVklTSUJJTElUWV9QQVJUSUNJUEFOVFMQARIpCiVPUkdBTklaRVJfQ09OVEFDVF9WSVNJQklMSVRZX0VWRVJZT05FEAIqbgoOSXRlbVZpc2liaWxpdHkSHwobSVRFTV9WSVNJQklMSVRZX1VOU1BFQ0lGSUVEEAASHAoYSVRFTV9WSVNJQklMSVRZX0VWRVJZT05FEAESHQoZSVRFTV9WSVNJQklMSVRZX1NJR05FRF9JThACKqYBCg9MaWZlY3ljbGVTdGF0dXMSIAocTElGRUNZQ0xFX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFkxJRkVDWUNMRV9TVEFUVVNfRFJBRlQQARIZChVMSUZFQ1lDTEVfU1RBVFVTX09QRU4QAhIbChdMSUZFQ1lDTEVfU1RBVFVTX0NMT1NFRBADEh0KGUxJRkVDWUNMRV9TVEFUVVNfQVJDSElWRUQQBCplCg1QYXltZW50TWV0aG9kEh4KGlBBWU1FTlRfTUVUSE9EX1VOU1BFQ0lGSUVEEAASFwoTUEFZTUVOVF9NRVRIT0RfQ0FTSBABEhsKF1BBWU1FTlRfTUVUSE9EX1RSQU5TRkVSEAIqqAEKE1BheW1lbnRSZWNvcmRTdGF0dXMSJQohUEFZTUVOVF9SRUNPUkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodUEFZTUVOVF9SRUNPUkRfU1RBVFVTX1BFTkRJTkcQARIjCh9QQVlNRU5UX1JFQ09SRF9TVEFUVVNfQ09ORklSTUVEEAISIgoeUEFZTUVOVF9SRUNPUkRfU1RBVFVTX1JFSkVDVEVEEAMqnAEKDVBheW1lbnRTdGF0dXMSHgoaUEFZTUVOVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVQQVlNRU5UX1NUQVRVU19VTlBBSUQQARIaChZQQVlNRU5UX1NUQVRVU19QQVJUSUFMEAISFwoTUEFZTUVOVF9TVEFUVVNfUEFJRBADEhsKF1BBWU1FTlRfU1RBVFVTX09WRVJQQUlEEARCNVozZ2l0aHViLmNvbS9oYXRzdWJvc2kvYnV5Z28vYXBpL2dlbi9idXlnby92MTtidXlnb3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message buygo.v1.Page
@@ -372,6 +372,76 @@ export const PaymentSummarySchema: GenMessage<PaymentSummary> = /*@__PURE__*/
   messageDesc(file_buygo_v1_common, 9);
 
 /**
+ * Money totals over every order of a group buy or every registration of an event (PY-15), for
+ * the people who run it. They ignore the list's query, filters and paging.
+ * confirmed_amount + unpaid_amount - overpaid_amount = payable_total.
+ *
+ * @generated from message buygo.v1.PaymentTotals
+ */
+export type PaymentTotals = Message<"buygo.v1.PaymentTotals"> & {
+  /**
+   * Pending payment records waiting for a manager. Rejected records are not counted.
+   *
+   * @generated from field: int32 pending_count = 1;
+   */
+  pendingCount: number;
+
+  /**
+   * Sum of the pending records. Not part of confirmed_amount; the people it comes from are
+   * still inside unpaid_count until it is confirmed.
+   *
+   * @generated from field: int64 pending_amount = 2;
+   */
+  pendingAmount: bigint;
+
+  /**
+   * Sum of confirmed payment records; refunds recorded by a manager count as negative.
+   *
+   * @generated from field: int64 confirmed_amount = 3;
+   */
+  confirmedAmount: bigint;
+
+  /**
+   * Orders or registrations whose difference is above 0, and the sum of those differences.
+   *
+   * @generated from field: int32 unpaid_count = 4;
+   */
+  unpaidCount: number;
+
+  /**
+   * @generated from field: int64 unpaid_amount = 5;
+   */
+  unpaidAmount: bigint;
+
+  /**
+   * Orders or registrations whose difference is below 0 (shown as 應退), and the sum of what is
+   * owed back, as a positive number.
+   *
+   * @generated from field: int32 overpaid_count = 6;
+   */
+  overpaidCount: number;
+
+  /**
+   * @generated from field: int64 overpaid_amount = 7;
+   */
+  overpaidAmount: bigint;
+
+  /**
+   * Sum of payable.
+   *
+   * @generated from field: int64 payable_total = 8;
+   */
+  payableTotal: bigint;
+};
+
+/**
+ * Describes the message buygo.v1.PaymentTotals.
+ * Use `create(PaymentTotalsSchema)` to create a new message.
+ */
+export const PaymentTotalsSchema: GenMessage<PaymentTotals> = /*@__PURE__*/
+  messageDesc(file_buygo_v1_common, 10);
+
+/**
  * A manager invite link for a group buy or an event. Each link can be used once.
  *
  * @generated from message buygo.v1.ManagerInvite
@@ -415,7 +485,7 @@ export type ManagerInvite = Message<"buygo.v1.ManagerInvite"> & {
  * Use `create(ManagerInviteSchema)` to create a new message.
  */
 export const ManagerInviteSchema: GenMessage<ManagerInvite> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_common, 10);
+  messageDesc(file_buygo_v1_common, 11);
 
 /**
  * Attached to Connect errors as an error detail so clients can react without parsing text.
@@ -470,7 +540,7 @@ export type ErrorDetail = Message<"buygo.v1.ErrorDetail"> & {
  * Use `create(ErrorDetailSchema)` to create a new message.
  */
 export const ErrorDetailSchema: GenMessage<ErrorDetail> = /*@__PURE__*/
-  messageDesc(file_buygo_v1_common, 11);
+  messageDesc(file_buygo_v1_common, 12);
 
 /**
  * @generated from enum buygo.v1.ContactPlatform

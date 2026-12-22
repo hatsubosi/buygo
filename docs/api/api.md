@@ -15,6 +15,7 @@
     - [PaymentInput](#buygo-v1-PaymentInput)
     - [PaymentSettings](#buygo-v1-PaymentSettings)
     - [PaymentSummary](#buygo-v1-PaymentSummary)
+    - [PaymentTotals](#buygo-v1-PaymentTotals)
     - [UserRef](#buygo-v1-UserRef)
   
     - [ContactPlatform](#buygo-v1-ContactPlatform)
@@ -527,6 +528,30 @@ Server-computed money summary for an order or registration.
 | pending_amount | [int64](#int64) |  | Sum of pending payment records. |
 | difference | [int64](#int64) |  | payable - confirmed_amount. Positive: member still owes. Negative: organizer owes a refund. |
 | status | [PaymentStatus](#buygo-v1-PaymentStatus) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-PaymentTotals"></a>
+
+### PaymentTotals
+Money totals over every order of a group buy or every registration of an event (PY-15), for
+the people who run it. They ignore the list&#39;s query, filters and paging.
+confirmed_amount &#43; unpaid_amount - overpaid_amount = payable_total.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| pending_count | [int32](#int32) |  | Pending payment records waiting for a manager. Rejected records are not counted. |
+| pending_amount | [int64](#int64) |  | Sum of the pending records. Not part of confirmed_amount; the people it comes from are still inside unpaid_count until it is confirmed. |
+| confirmed_amount | [int64](#int64) |  | Sum of confirmed payment records; refunds recorded by a manager count as negative. |
+| unpaid_count | [int32](#int32) |  | Orders or registrations whose difference is above 0, and the sum of those differences. |
+| unpaid_amount | [int64](#int64) |  |  |
+| overpaid_count | [int32](#int32) |  | Orders or registrations whose difference is below 0 (shown as 應退), and the sum of what is owed back, as a positive number. |
+| overpaid_amount | [int64](#int64) |  |  |
+| payable_total | [int64](#int64) |  | Sum of payable. |
 
 
 
@@ -1290,7 +1315,7 @@ With several rules the largest applicable discount wins.
 | page | [Page](#buygo-v1-Page) |  |  |
 | event_item_id | [string](#string) |  | Only registrations that include this item. Empty means all. |
 | not_fully_paid_only | [bool](#bool) |  | Only registrations whose payment status is unpaid or partial. |
-| query | [string](#string) |  | Case-insensitive substring match on display name and contact handle. |
+| query | [string](#string) |  | Case-insensitive substring match on display name, contact handle, or the account_last5 of any of the registration&#39;s payment records, whatever their status (PY-16). |
 | not_fully_attended_only | [bool](#bool) |  | Only registrations with at least one item whose attended_quantity is below its quantity. With event_item_id set, only that item is looked at. |
 | payment_pending_only | [bool](#bool) |  | Only registrations with at least one pending payment record (payments page). |
 | overpaid_only | [bool](#bool) |  | Only registrations whose payment status is overpaid (shown as 應退). |
@@ -1316,6 +1341,7 @@ With several rules the largest applicable discount wins.
 | not_fully_attended_count | [int32](#int32) |  |  |
 | payment_pending_count | [int32](#int32) |  |  |
 | overpaid_count | [int32](#int32) |  |  |
+| payment_totals | [PaymentTotals](#buygo-v1-PaymentTotals) |  | Money totals for the whole event, ignoring filters, query and paging (PY-15). |
 
 
 
@@ -3023,7 +3049,7 @@ Settings a creator or manager can edit. Used by create and update.
 | group_buy_id | [string](#string) |  |  |
 | page | [Page](#buygo-v1-Page) |  |  |
 | filter | [OrderFilter](#buygo-v1-OrderFilter) |  |  |
-| query | [string](#string) |  | Matches member display name or contact handle. |
+| query | [string](#string) |  | Case-insensitive substring match on the member&#39;s display name, contact handle, or the account_last5 of any of the order&#39;s payment records, whatever their status (PY-16). |
 
 
 
@@ -3041,6 +3067,7 @@ Settings a creator or manager can edit. Used by create and update.
 | orders | [Order](#buygo-v1-Order) | repeated | Oldest created first, ties by id. |
 | page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
 | filter_counts | [ListGroupBuyOrdersResponse.FilterCountsEntry](#buygo-v1-ListGroupBuyOrdersResponse-FilterCountsEntry) | repeated | Row counts per filter for the filter chips, keyed by OrderFilter number; key 0 is &#34;all&#34;. Every filter has a key. Counts cover the whole group buy, ignoring query and paging. |
+| payment_totals | [PaymentTotals](#buygo-v1-PaymentTotals) |  | Money totals for the whole group buy, ignoring filter, query and paging (PY-15). |
 
 
 

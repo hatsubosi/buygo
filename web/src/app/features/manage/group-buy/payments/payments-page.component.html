@@ -1,5 +1,7 @@
 <app-payments-board
   notFoundText="找不到這個團購"
+  totalsLabel="這個團購的收款"
+  [totals]="totals()"
   [chips]="chips()"
   [current]="'' + filter()"
   [query]="query()"

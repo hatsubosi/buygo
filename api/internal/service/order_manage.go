@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
 // ListOrdersInput is a ListGroupBuyOrders request. Query matches the
@@ -26,6 +27,9 @@ type OrderList struct {
 	// FilterCounts has a key for every filter, 0 being all orders; it
 	// covers the whole group buy, ignoring the query and the paging.
 	FilterCounts map[groupbuy.OrderFilter]int
+	// PaymentTotals is the money of every order of the group buy, ignoring
+	// the query, the filter and the paging (PY-15).
+	PaymentTotals payment.Tally
 }
 
 // ListGroupBuyOrders lists the orders of a group buy for its managers,
@@ -53,6 +57,7 @@ func (s *GroupBuyService) ListGroupBuyOrders(ctx context.Context, in ListOrdersI
 	var matched []*OrderView
 	for _, o := range orders {
 		amounts := pricing.Amounts(totals[o.ID])
+		out.PaymentTotals.Add(amounts.Summary, o.Payments)
 		for _, f := range groupbuy.OrderFilters {
 			if gb.MatchesOrderFilter(f, o, amounts) {
 				out.FilterCounts[f]++
@@ -70,7 +75,9 @@ func (s *GroupBuyService) ListGroupBuyOrders(ctx context.Context, in ListOrdersI
 }
 
 // matchesQuery: the lower-cased query is part of the member's display name
-// or contact handle (% and _ are ordinary characters). Empty matches all.
+// or contact handle, or of the last five digits of any of the order's
+// payment records, whatever their status (PY-16); % and _ are ordinary
+// characters. Empty matches all.
 func matchesQuery(o *groupbuy.Order, query string) bool {
 	if query == "" {
 		return true
@@ -79,7 +86,16 @@ func matchesQuery(o *groupbuy.Order, query string) bool {
 	if o.User != nil {
 		name = o.User.DisplayName
 	}
-	return strings.Contains(strings.ToLower(name), query) || strings.Contains(strings.ToLower(o.ContactHandle), query)
+	return strings.Contains(strings.ToLower(name), query) || strings.Contains(strings.ToLower(o.ContactHandle), query) ||
+		paidWithLast5(o.Payments, query)
+}
+
+// paidWithLast5: some payment record's last five digits contain the query.
+// A record with none (cash) never matches.
+func paidWithLast5(records []*payment.Record, query string) bool {
+	return slices.ContainsFunc(records, func(p *payment.Record) bool {
+		return p.AccountLast5 != "" && strings.Contains(p.AccountLast5, query)
+	})
 }
 
 // GetOrder returns one order in full for the managers of its group buy

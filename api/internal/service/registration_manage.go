@@ -53,6 +53,9 @@ type RegistrationList struct {
 	NotFullyAttendedCount int
 	PaymentPendingCount   int
 	OverpaidCount         int
+	// PaymentTotals is the money of every registration of the event,
+	// ignoring the query, the filters and the paging (PY-15).
+	PaymentTotals payment.Tally
 }
 
 // AdjustRegistrationInput is an AdjustRegistration request. Contact is
@@ -118,6 +121,7 @@ func (s *EventService) ListEventRegistrations(ctx context.Context, in ListRegist
 	var matched []*RegistrationView
 	for _, r := range regs {
 		v := s.registrationView(ev, r)
+		out.PaymentTotals.Add(v.Summary, r.Payments)
 		status := v.Summary.Status
 		notPaid := status == payment.StatusUnpaid || status == payment.StatusPartial
 		overpaid := status == payment.StatusOverpaid
@@ -157,7 +161,9 @@ func count(n *int, yes bool) {
 }
 
 // registrationMatches: the lower-cased query is part of the member's
-// display name or contact handle. Empty matches all.
+// display name or contact handle, or of the last five digits of any of the
+// registration's payment records, whatever their status (PY-16). Empty
+// matches all.
 func registrationMatches(r *event.Registration, query string) bool {
 	if query == "" {
 		return true
@@ -166,7 +172,8 @@ func registrationMatches(r *event.Registration, query string) bool {
 	if r.User != nil {
 		name = r.User.DisplayName
 	}
-	return strings.Contains(strings.ToLower(name), query) || strings.Contains(strings.ToLower(r.ContactHandle), query)
+	return strings.Contains(strings.ToLower(name), query) || strings.Contains(strings.ToLower(r.ContactHandle), query) ||
+		paidWithLast5(r.Payments, query)
 }
 
 // AdjustRegistration changes a member's registration on their behalf at any

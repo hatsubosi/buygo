@@ -191,6 +191,28 @@ message PaymentSummary {
   PaymentStatus status = 5;
 }
 
+// Money totals over every order of a group buy or every registration of an event (PY-15), for
+// the people who run it. They ignore the list's query, filters and paging.
+// confirmed_amount + unpaid_amount - overpaid_amount = payable_total.
+message PaymentTotals {
+  // Pending payment records waiting for a manager. Rejected records are not counted.
+  int32 pending_count = 1;
+  // Sum of the pending records. Not part of confirmed_amount; the people it comes from are
+  // still inside unpaid_count until it is confirmed.
+  int64 pending_amount = 2;
+  // Sum of confirmed payment records; refunds recorded by a manager count as negative.
+  int64 confirmed_amount = 3;
+  // Orders or registrations whose difference is above 0, and the sum of those differences.
+  int32 unpaid_count = 4;
+  int64 unpaid_amount = 5;
+  // Orders or registrations whose difference is below 0 (shown as 應退), and the sum of what is
+  // owed back, as a positive number.
+  int32 overpaid_count = 6;
+  int64 overpaid_amount = 7;
+  // Sum of payable.
+  int64 payable_total = 8;
+}
+
 // A manager invite link for a group buy or an event. Each link can be used once.
 message ManagerInvite {
   string id = 1;

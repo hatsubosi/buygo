@@ -9,6 +9,7 @@ import {
   PaymentMethod,
   PaymentRecordStatus,
   PaymentStatus,
+  PaymentTotalsSchema,
 } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   EventSchema,
@@ -166,6 +167,62 @@ describe('EventPaymentsPageComponent', () => {
     expect(frame.refresh).toHaveBeenCalled();
     // The chips are read again with one row.
     expect(events.listRegistrations).toHaveBeenLastCalledWith('e1', { limit: 1 });
+  });
+
+  describe('the 收款 block', () => {
+    const totals = (extra = {}) =>
+      create(PaymentTotalsSchema, {
+        pendingCount: 2,
+        pendingAmount: 800n,
+        confirmedAmount: 0n,
+        unpaidCount: 2,
+        unpaidAmount: 800n,
+        payableTotal: 800n,
+        ...extra,
+      });
+    const lines = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('[data-testid="payment-totals"] ui-summary-line')).map(text);
+
+    it('is absent when the response has no totals', async () => {
+      const { el } = await setup();
+      expect(el.querySelector('[data-testid="payment-totals"]')).toBeNull();
+    });
+
+    it('shows the totals of the response and changes after a confirm', async () => {
+      const { el, events, settle } = await setup(LifecycleStatus.OPEN, {
+        paymentTotals: totals(),
+      });
+      expect(el.querySelector('[data-testid="payment-totals"]')?.getAttribute('aria-label')).toBe(
+        '這個活動的收款',
+      );
+      expect(lines(el)).toEqual([
+        '待確認 2 筆NT$800',
+        '已確認NT$0',
+        '未付清 2 人NT$800',
+        '應付合計NT$800',
+      ]);
+      events.listRegistrations.mockResolvedValue(
+        res(undefined, {
+          paymentTotals: totals({
+            pendingCount: 1,
+            pendingAmount: 400n,
+            confirmedAmount: 400n,
+            unpaidCount: 1,
+            unpaidAmount: 400n,
+          }),
+        }),
+      );
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => b.textContent?.trim() === '確認')
+        ?.click();
+      await settle();
+      expect(lines(el)).toEqual([
+        '待確認 1 筆NT$400',
+        '已確認NT$400',
+        '未付清 1 人NT$400',
+        '應付合計NT$800',
+      ]);
+    });
   });
 
   it('shows the reason on the card when confirming fails', async () => {

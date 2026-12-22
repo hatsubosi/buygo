@@ -60,6 +60,11 @@ func TestFulfillmentHandler_ManagerOrders(t *testing.T) {
 	assert.Equal(t, "@王", list.Msg.Orders[0].Contact.Handle)
 	assert.Equal(t, int32(1), list.Msg.PageInfo.Total)
 	assert.Equal(t, map[int32]int32{0: 2, 1: 1, 2: 2, 3: 0, 4: 0, 5: 0, 6: 0}, list.Msg.FilterCounts)
+	// PY-15: the totals cover both orders although the filter keeps one.
+	totals := list.Msg.PaymentTotals
+	assert.Equal(t, [8]int64{0, 0, 0, 2, 100, 0, 0, 100}, [8]int64{int64(totals.GetPendingCount()), totals.GetPendingAmount(),
+		totals.GetConfirmedAmount(), int64(totals.GetUnpaidCount()), totals.GetUnpaidAmount(), int64(totals.GetOverpaidCount()),
+		totals.GetOverpaidAmount(), totals.GetPayableTotal()})
 
 	page, err := h.ListGroupBuyOrders(orgCtx, connect.NewRequest(&v1.ListGroupBuyOrdersRequest{GroupBuyId: gbID,
 		Page: &v1.Page{Limit: 1, Offset: 1}, Query: "User 林"}))

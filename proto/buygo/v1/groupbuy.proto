@@ -918,7 +918,8 @@ message ListGroupBuyOrdersRequest {
   string group_buy_id = 1;
   Page page = 2;
   OrderFilter filter = 3;
-  // Matches member display name or contact handle.
+  // Case-insensitive substring match on the member's display name, contact handle, or the
+  // account_last5 of any of the order's payment records, whatever their status (PY-16).
   string query = 4;
 }
 
@@ -929,6 +930,8 @@ message ListGroupBuyOrdersResponse {
   // Row counts per filter for the filter chips, keyed by OrderFilter number; key 0 is "all".
   // Every filter has a key. Counts cover the whole group buy, ignoring query and paging.
   map<int32, int32> filter_counts = 3;
+  // Money totals for the whole group buy, ignoring filter, query and paging (PY-15).
+  PaymentTotals payment_totals = 4;
 }
 
 message GetOrderRequest {

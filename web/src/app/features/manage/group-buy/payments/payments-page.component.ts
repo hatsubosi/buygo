@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
+import type { PaymentTotals } from '../../../../core/api/gen/buygo/v1/common_pb';
 import { type Order, OrderFilter } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { orderErrorMessage } from '../../../../core/groupbuy/order-error';
 import { Busy } from '../../../../core/layout/busy';
@@ -64,6 +65,8 @@ export class PaymentsPageComponent implements OnInit {
   protected readonly orders = signal<Order[]>([]);
   protected readonly total = signal(0);
   protected readonly counts = signal<Record<number, number> | null>(null);
+  /** The money of the whole group buy, read with the counts; null while unknown. */
+  protected readonly totals = signal<PaymentTotals | null>(null);
   /** Payment IDs with a ConfirmPayment in flight. */
   protected readonly busy = signal<ReadonlySet<string>>(new Set());
   /** Payment IDs decided here: they keep their rows until the list is read again. */
@@ -143,10 +146,12 @@ export class PaymentsPageComponent implements OnInit {
       this.decided.set(new Set());
       this.total.set(res.pageInfo?.total ?? res.orders.length);
       this.counts.set({ ...res.filterCounts });
+      this.totals.set(res.paymentTotals ?? null);
       this.errors.set({});
     } catch (err) {
       if (generation !== this.generation) return;
       this.counts.set(null);
+      this.totals.set(null);
       if (err instanceof ConnectError && err.code === Code.NotFound) this.notFound.set(true);
       else this.loadFailed.set({ reason: loadErrorReason(err) });
     } finally {
@@ -245,6 +250,7 @@ export class PaymentsPageComponent implements OnInit {
         page: { limit: 1, offset: 0 },
       });
       this.counts.set({ ...res.filterCounts });
+      this.totals.set(res.paymentTotals ?? null);
     } catch {
       // Stale numbers until the next load.
     }
