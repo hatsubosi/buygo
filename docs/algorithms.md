@@ -447,16 +447,19 @@ AddOrderPayment（管理員代記）：
 allocate(tx, lines, from, to, write):
   write 時：先依 spec_id 由小到大 FOR UPDATE 鎖住 lines 裡所有的規格列（開頭的規則 1），
             再依訂單 ID 由小到大 FOR KEY SHARE 鎖住這些規格在 from 狀態的明細所屬的訂單列
-  對 lines 依 spec_id 由小到大：
-     items = SELECT * FROM order_items
-             WHERE spec_id = ? AND status = from
-             ORDER BY ordered_at ASC, id ASC
-             FOR UPDATE                     # 預覽時不加 FOR UPDATE
+  所有規格的明細一次讀完（一條查詢，語句數不隨規格或明細的數量增加）：
+     SELECT * FROM order_items
+     WHERE spec_id IN lines 的規格 AND status = from
+     ORDER BY spec_id ASC, ordered_at ASC, id ASC
+     FOR UPDATE                             # 預覽時不加 FOR UPDATE
+  對 lines 依 spec_id 由小到大，用該規格的那些明細：
      Σ items.quantity < line.quantity → 整批拒絕，指出是哪個規格、有多少
      remain = line.quantity
      對 items 依序，直到 remain == 0：
         item.quantity <= remain：
             write 時：UPDATE ... SET status = to WHERE id = ? AND status = from（檢查影響列數）
+                      # 實作把全部要寫的明細收集起來，最後整批各一條語句：
+                      # 整筆換狀態一條、拆出的原明細扣數量一條、新增拆出的明細一條，影響列數都要等於筆數
             記錄 (order_id, spec_id, quantity = item.quantity, split = false)
             remain -= item.quantity
         否則（要拆）：

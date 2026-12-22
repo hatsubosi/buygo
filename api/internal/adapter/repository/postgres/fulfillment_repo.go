@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
@@ -111,13 +112,13 @@ FROM product_specs s JOIN products p ON p.id = s.product_id
 WHERE s.id IN ? AND p.group_buy_id = ?
 ORDER BY s.id`
 
-// allocItemsSQL reads a spec's items in a status with their members,
-// earliest order first; AllocateItems flips the order for A-8 and adds the
-// row lock when it writes.
+// allocItemsSQL reads the items of the listed specs in a status with their
+// members, by spec and then earliest order first; AllocateItems flips the
+// order within a spec for A-8 and adds the row lock when it writes.
 const allocItemsSQL = `
-SELECT oi.id, oi.order_id, oi.quantity, oi.ordered_at, o.user_id
+SELECT oi.id, oi.order_id, oi.spec_id, oi.quantity, oi.ordered_at, o.user_id
 FROM order_items oi JOIN orders o ON o.id = oi.order_id
-WHERE oi.spec_id = ? AND oi.status = ?`
+WHERE oi.spec_id IN ? AND oi.status = ?`
 
 // lockOrdersOfSpecsSQL locks, by ID, the orders with items of the listed
 // specs in a status, as a foreign key to them would.
@@ -148,6 +149,7 @@ func (r *GroupBuyRepository) AllocateItems(ctx context.Context, req groupbuy.All
 type allocRow struct {
 	ID        string
 	OrderID   string
+	SpecID    string
 	Quantity  int
 	OrderedAt time.Time
 	UserID    string
@@ -199,12 +201,22 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 		}
 	}
 
-	itemsSQL := allocItemsSQL + ` ORDER BY oi.ordered_at, oi.id`
+	// One read for every spec, locking its rows in spec order and then in
+	// allocation order, as one read per spec in spec order did.
+	itemsSQL := allocItemsSQL + ` ORDER BY oi.spec_id, oi.ordered_at, oi.id`
 	if req.LatestFirst {
-		itemsSQL = allocItemsSQL + ` ORDER BY oi.ordered_at DESC, oi.id DESC`
+		itemsSQL = allocItemsSQL + ` ORDER BY oi.spec_id, oi.ordered_at DESC, oi.id DESC`
 	}
 	if req.Write {
 		itemsSQL += ` FOR UPDATE OF oi`
+	}
+	var all []allocRow
+	if err := tx.Raw(itemsSQL, specIDs, string(req.From)).Scan(&all).Error; err != nil {
+		return nil, err
+	}
+	bySpec := map[string][]allocRow{}
+	for _, row := range all {
+		bySpec[row.SpecID] = append(bySpec[row.SpecID], row)
 	}
 	type planned struct {
 		rows   []allocRow
@@ -213,10 +225,7 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 	plans := make([]planned, 0, len(lines))
 	users := map[string]*user.User{}
 	for _, l := range lines {
-		var rows []allocRow
-		if err := tx.Raw(itemsSQL, l.SpecID, string(req.From)).Scan(&rows).Error; err != nil {
-			return nil, err
-		}
+		rows := bySpec[l.SpecID]
 		items := make([]*groupbuy.AllocItem, len(rows))
 		for i, row := range rows {
 			items[i] = &groupbuy.AllocItem{ID: row.ID, OrderID: row.OrderID, SpecID: l.SpecID, Quantity: row.Quantity, OrderedAt: row.OrderedAt}
@@ -233,6 +242,7 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 		return nil, err
 	}
 	var out []*groupbuy.Allocation
+	var moves itemMoves
 	for _, p := range plans {
 		for i, a := range p.allocs {
 			row := p.rows[i]
@@ -244,48 +254,86 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 			if a.Quantity == 0 {
 				continue
 			}
-			if err := moveItem(tx, req, row, a.Quantity); err != nil {
-				return nil, err
-			}
+			moves.add(req, row, a.Quantity)
 			out = append(out, a)
 		}
+	}
+	if err := moves.apply(tx, req); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-// moveItem moves qty units of the item from req.From to req.To: the whole
-// item, or a new item split off it. Each statement is conditional on what
-// allocate read under the lock.
-func moveItem(tx *gorm.DB, req groupbuy.AllocateRequest, row allocRow, qty int) error {
+// itemMoves collects the writes of one allocation: whole items that change
+// status, and items split into a part that stays and a part that moves.
+type itemMoves struct {
+	whole, splitIDs, newIDs []string
+	wholeQty, splitQty      []int
+	taken                   []int
+}
+
+// add records the move of qty units of the item from req.From to req.To.
+// New item IDs are drawn in allocation order.
+func (m *itemMoves) add(req groupbuy.AllocateRequest, row allocRow, qty int) {
 	if qty == row.Quantity {
-		res := tx.Exec(`UPDATE order_items SET status = ? WHERE id = ? AND status = ? AND quantity = ?`,
-			string(req.To), row.ID, string(req.From), row.Quantity)
+		m.whole = append(m.whole, row.ID)
+		m.wholeQty = append(m.wholeQty, row.Quantity)
+		return
+	}
+	m.splitIDs = append(m.splitIDs, row.ID)
+	m.splitQty = append(m.splitQty, row.Quantity)
+	m.taken = append(m.taken, qty)
+	m.newIDs = append(m.newIDs, req.NewID())
+}
+
+// apply writes the moves in three statements however many items there are.
+// Each is conditional on what allocate read under the lock: an item that is
+// no longer in req.From with the quantity read is a conflict.
+func (m *itemMoves) apply(tx *gorm.DB, req groupbuy.AllocateRequest) error {
+	if len(m.whole) > 0 {
+		res := tx.Exec(`UPDATE order_items oi SET status = ?
+			FROM unnest(?::uuid[], ?::int[]) AS v(id, quantity)
+			WHERE oi.id = v.id AND oi.status = ? AND oi.quantity = v.quantity`,
+			string(req.To), pq.Array(m.whole), pq.Array(m.wholeQty), string(req.From))
 		if res.Error != nil {
 			return res.Error
 		}
-		if res.RowsAffected != 1 {
+		if res.RowsAffected != int64(len(m.whole)) {
 			return conflict()
 		}
+	}
+	if len(m.splitIDs) == 0 {
 		return nil
 	}
-	res := tx.Exec(`UPDATE order_items SET quantity = quantity - ? WHERE id = ? AND status = ? AND quantity = ?`,
-		qty, row.ID, string(req.From), row.Quantity)
+	res := tx.Exec(`UPDATE order_items oi SET quantity = oi.quantity - v.taken
+		FROM unnest(?::uuid[], ?::int[], ?::int[]) AS v(id, quantity, taken)
+		WHERE oi.id = v.id AND oi.status = ? AND oi.quantity = v.quantity`,
+		pq.Array(m.splitIDs), pq.Array(m.splitQty), pq.Array(m.taken), string(req.From))
 	if res.Error != nil {
 		return res.Error
 	}
-	if res.RowsAffected != 1 {
+	if res.RowsAffected != int64(len(m.splitIDs)) {
 		return conflict()
 	}
 	res = tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, status, ordered_at)
-		SELECT ?, order_id, product_id, spec_id, ?, unit_price, ?, ordered_at FROM order_items WHERE id = ?`,
-		req.NewID(), qty, string(req.To), row.ID)
+		SELECT v.new_id, oi.order_id, oi.product_id, oi.spec_id, v.taken, oi.unit_price, ?, oi.ordered_at
+		FROM unnest(?::uuid[], ?::uuid[], ?::int[]) AS v(id, new_id, taken)
+		JOIN order_items oi ON oi.id = v.id`,
+		string(req.To), pq.Array(m.splitIDs), pq.Array(m.newIDs), pq.Array(m.taken))
 	if res.Error != nil {
 		return res.Error
 	}
-	if res.RowsAffected != 1 {
+	if res.RowsAffected != int64(len(m.splitIDs)) {
 		return conflict()
 	}
 	return nil
+}
+
+// moveItem moves qty units of one item; FailOrderItem's single write.
+func moveItem(tx *gorm.DB, req groupbuy.AllocateRequest, row allocRow, qty int) error {
+	var m itemMoves
+	m.add(req, row, qty)
+	return m.apply(tx, req)
 }
 
 // FailOrderItem marks one item failed; see groupbuy.Repository.

@@ -673,3 +673,50 @@ func TestPreviewAdvance_FailedFromEveryLiveStatus(t *testing.T) {
 	_, err := sh.svc.PreviewAdvance(context.Background(), sh.advanceInput(stDelivered, stFailed, line(sh.s, 1)))
 	assert.ErrorIs(t, err, domainerr.ErrUnauthorized)
 }
+
+// advanceStatements places `orders` orders that each want 2 of every one of
+// `specs` specs, advances all but one piece of each spec (so every spec has
+// whole moves and one split), and counts the statements the advance runs.
+func advanceStatements(t *testing.T, specs, orders int) int64 {
+	t.Helper()
+	sh := newShop(t)
+	all := []*groupbuy.ProductSpec{sh.s, sh.m}
+	if specs > 2 {
+		names := make([]string, specs-2)
+		for i := range names {
+			names[i] = "x" + string(rune('a'+i))
+		}
+		all = append(all, sh.addProduct(t, "10", names...)...)
+	}
+	require.Len(t, all, specs)
+	var wants []service.DesiredQuantity
+	for _, sp := range all {
+		wants = append(wants, want(sp, 2))
+	}
+	for range orders {
+		sh.buyerOrder(t, wants...)
+	}
+	lines := make([]service.SpecLine, len(all))
+	for i, sp := range all {
+		lines[i] = line(sp, 2*orders-1)
+	}
+	n := countStatements(t, sh.db)
+	before := n.Load()
+	got := sh.advance(t, stUnordered, stOrdered, lines...)
+	statements := n.Load() - before
+	assert.Len(t, got, specs*orders)
+	for _, sp := range all {
+		assert.Equal(t, 2*orders-1, sh.quantityIn(t, sp, stOrdered))
+		assert.Equal(t, 1, sh.quantityIn(t, sp, stUnordered))
+	}
+	return statements
+}
+
+func TestAdvance_StatementCountDoesNotGrowWithSpecsOrItems(t *testing.T) {
+	small := advanceStatements(t, 2, 3)
+	large := advanceStatements(t, 6, 12)
+	t.Logf("statements: %d for 2 specs x 3 orders, %d for 6 specs x 12 orders", small, large)
+	assert.Equal(t, small, large, "the same number of statements for 2 specs x 3 orders and 6 specs x 12 orders")
+	assert.Positive(t, small)
+	assert.LessOrEqual(t, large, int64(20))
+}
