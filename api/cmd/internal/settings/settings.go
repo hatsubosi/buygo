@@ -365,9 +365,10 @@ var imageSettings = []string{
 }
 
 // imageStorageFromEnv returns the image storage settings and whether
-// uploads are on. With any setting missing, development turns uploads off
-// (the caller warns; UploadImage then answers FailedPrecondition)
-// and any other environment refuses to start (A-13). The endpoint and the
+// uploads are on. With none of the five set, development turns uploads off
+// (the caller warns; UploadImage then answers FailedPrecondition); with some
+// but not all set, or in any other environment with any missing, it fails
+// and names the missing ones (A-13). The endpoint and the
 // public base must be absolute http(s) URLs, the base https outside
 // development (images on an https site).
 func imageStorageFromEnv(appEnv string, getenv func(string) string) (cfg s3store.Config, base image.PublicBase, enabled bool, err error) {
@@ -377,10 +378,12 @@ func imageStorageFromEnv(appEnv string, getenv func(string) string) (cfg s3store
 			missing = append(missing, name)
 		}
 	}
-	if len(missing) > 0 {
-		if IsDevelopment(appEnv) {
-			return s3store.Config{}, "", false, nil
-		}
+	switch {
+	case len(missing) == len(imageSettings) && IsDevelopment(appEnv):
+		return s3store.Config{}, "", false, nil
+	case len(missing) > 0 && IsDevelopment(appEnv):
+		return s3store.Config{}, "", false, fmt.Errorf("image storage settings are half filled; missing: %s (set all or none)", strings.Join(missing, ", "))
+	case len(missing) > 0:
 		return s3store.Config{}, "", false, fmt.Errorf("image storage settings missing outside development: %s", strings.Join(missing, ", "))
 	}
 	var faults []error

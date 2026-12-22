@@ -642,7 +642,7 @@ profit        = revenue - cost
 | `BUYGO_IMAGE_REGISTRY` | 兩個映像從哪裡拉；沒設是 `ghcr.io/hatsubosi`。只有正式的部署腳本讀，演練時換成臨時的登錄 |
 
 登入方式的授權頁、換權杖、取使用者資料的網址不是環境變數：寫成常數，測試時直接改設定結構裡的欄位。
-四個 `BUYGO_S3_*` 與 `BUYGO_IMAGE_PUBLIC_BASE_URL` 少任何一個時，`APP_ENV=development` 印警告並停用上傳（`UploadImage` 回 `FailedPrecondition`），其他情況拒絕啟動。
+四個 `BUYGO_S3_*` 與 `BUYGO_IMAGE_PUBLIC_BASE_URL` 少任何一個時拒絕啟動，錯誤列出缺的全部名稱；只有 `APP_ENV=development` 且五個都沒設時，印警告並停用上傳（`UploadImage` 回 `FailedPrecondition`）。開發環境填了一部分不算停用，算設定錯誤。
 
 **開始（`GET /auth/{provider}/start?redirect=/路徑`，登入；`POST /auth/{provider}/link`，綁定）**
 ```

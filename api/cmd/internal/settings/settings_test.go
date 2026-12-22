@@ -199,10 +199,34 @@ func TestImageStorageFromEnv(t *testing.T) {
 		if _, _, _, err := imageStorageFromEnv("", env(full, name, nil)); err == nil {
 			t.Errorf("unset APP_ENV counts as production: without %s no error", name)
 		}
+		// A half-filled set is a fault in development too: uploads must not
+		// switch off silently.
 		_, base, on, err := imageStorageFromEnv("development", env(full, name, nil))
-		if err != nil || on || base != "" {
-			t.Errorf("development without %s: on=%v base=%q err=%v, want uploads off", name, on, base, err)
+		if err == nil || !strings.Contains(err.Error(), name) || on || base != "" {
+			t.Errorf("development without %s: on=%v base=%q err=%v, want a fault naming it", name, on, base, err)
 		}
+	}
+
+	// All five empty in development: uploads off, no fault.
+	none := func(string) string { return "" }
+	if _, base, on, err := imageStorageFromEnv("development", none); err != nil || on || base != "" {
+		t.Errorf("development with nothing set: on=%v base=%q err=%v, want uploads off", on, base, err)
+	}
+
+	// The fault lists exactly the missing names, and no value.
+	part := map[string]string{"BUYGO_S3_ENDPOINT": "https://s3.example", "BUYGO_S3_ACCESS_KEY_ID": "id-visible-value"}
+	_, _, _, err = imageStorageFromEnv("development", func(k string) string { return part[k] })
+	if err == nil {
+		t.Fatal("development with two of five set: no error")
+	}
+	for _, name := range imageSettings {
+		_, isSet := part[name]
+		if got := strings.Contains(err.Error(), name); got == isSet {
+			t.Errorf("fault %q: mentions %s = %v, want %v", err, name, got, !isSet)
+		}
+	}
+	if strings.Contains(err.Error(), "id-visible-value") || strings.Contains(err.Error(), "s3.example") {
+		t.Errorf("fault prints a value: %v", err)
 	}
 
 	if _, _, _, err := imageStorageFromEnv("production", env(full, "", map[string]string{"BUYGO_IMAGE_PUBLIC_BASE_URL": "http://img.example.com"})); err == nil {
