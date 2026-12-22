@@ -116,7 +116,7 @@ Tests:
   container for image storage) through Testcontainers, so Docker must be running.
 - Frontend: `cd web && npm run test:coverage` (Vitest).
 - End to end: `cd web && npm run e2e` (Playwright, installed Chrome; needs the stack and `npm start`).
-  The projects and their environment are described in [web/AGENTS.md](web/AGENTS.md).
+  The projects and their environment are described in [web/e2e/README.md](web/e2e/README.md).
 
 ## Deploy
 
