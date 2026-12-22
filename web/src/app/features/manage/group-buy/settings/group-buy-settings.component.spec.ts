@@ -316,7 +316,9 @@ describe('GroupBuySettingsComponent', () => {
   it('creates a group buy, adds the ticked favourites, then opens its settings', async () => {
     const ctx = await setup({ id: null, favorites: [MIA] });
     expect(ctx.el.querySelector('h1')?.textContent).toBe('開新團購');
-    expect(ctx.el.textContent).toContain('管理員看得到所有成員的收件資料與付款紀錄');
+    expect(ctx.el.querySelector('.favs + ui-alert.tone-warn')?.textContent?.trim()).toBe(
+      '管理員看得到所有成員的收件資料與付款紀錄',
+    );
     const box = Array.from(ctx.el.querySelectorAll<HTMLInputElement>('.favs input'))[0];
     expect(box.checked).toBe(false);
     box.checked = true;

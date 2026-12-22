@@ -355,6 +355,9 @@ describe('EventSettingsComponent', () => {
     const ctx = await setup({ id: null, favorites: [MIA] });
     expect(ctx.el.querySelector('h1')?.textContent).toBe('開新活動');
     expect(ctx.el.textContent).not.toContain('狀態');
+    expect(ctx.el.querySelector('.favs + ui-alert.tone-warn')?.textContent?.trim()).toBe(
+      '管理員看得到所有成員的聯絡方式與付款紀錄',
+    );
     ctx.type(ctx.input('活動名稱'), '讀書會');
     ctx.type(ctx.input('開始時間'), '2027-01-10T14:00');
     ctx.type(ctx.input('結束時間'), '2027-01-10T16:00');
