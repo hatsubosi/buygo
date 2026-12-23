@@ -266,14 +266,14 @@ test('flow 10: addresses, letters and channel messages', async ({ browser, baseU
   await stranger.goto(off ?? '');
   await expect(stranger.getByRole('heading', { level: 1 })).toHaveText('關閉通知信');
   await expect(
-    stranger.getByText('不再寄訂單、報名與管理的通知信給你？之後可以在個人頁重新開啟。'),
+    stranger.getByText('不再寄訂單、報名與經營的通知信給你？之後可以在個人頁重新開啟。'),
   ).toBeVisible();
   expect(await seriousViolations(stranger)).toEqual([]);
   await member.goto('/me');
   await expect(box(member, 'activity')).toBeChecked();
   await stranger.getByRole('button', { name: '關閉通知信' }).click();
   await expect(
-    stranger.getByText('已關閉訂單、報名與管理的通知信。之後可以在個人頁重新開啟。'),
+    stranger.getByText('已關閉訂單、報名與經營的通知信。之後可以在個人頁重新開啟。'),
   ).toBeVisible();
   await member.goto('/me');
   await expect(box(member, 'activity')).not.toBeChecked();

@@ -68,6 +68,11 @@ describe('關閉通知信', () => {
     expect(el.textContent).toContain('個人頁重新開啟');
   });
 
+  it('names the class as the foot of its letters does', async () => {
+    const { el } = await setup(TurnOffNotificationsComponent, { token: 'tok', class: 'activity' });
+    expect(el.textContent).toContain('訂單、報名與經營的通知信');
+  });
+
   it('offers nothing for an unknown class', async () => {
     const { el } = await setup(TurnOffNotificationsComponent, { token: 'tok', class: 'x' });
     expect(el.textContent).toContain(OFF_DEAD_TEXT);

@@ -11,7 +11,7 @@ import { rpcErrorText } from '../../shared/utils/rpc-error';
 export const OFF_DEAD_TEXT = '這個連結不能用，請到個人頁關閉通知信';
 
 const CLASSES: Readonly<Record<string, { value: NotificationClass; label: string }>> = {
-  activity: { value: NotificationClass.ACTIVITY, label: '訂單、報名與管理的通知信' },
+  activity: { value: NotificationClass.ACTIVITY, label: '訂單、報名與經營的通知信' },
   deadline: { value: NotificationClass.DEADLINE, label: '團購快截止的提醒信' },
 };
 
