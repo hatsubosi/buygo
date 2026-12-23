@@ -127,6 +127,20 @@ describe('NotificationSettingsComponent', () => {
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
   });
 
+  it('does not ask for an address while the letter to one is on its way', async () => {
+    const { el } = await setup(
+      me({ email: '', emailConfirmed: false, pendingEmail: 'n@example.com' }),
+    );
+    expect(el.textContent).toContain('確認信正在寄往 n@example.com');
+    expect(el.textContent).not.toContain('你還沒有信箱');
+  });
+
+  it('does not ask for an address a site without mail cannot take', async () => {
+    const { el } = await setup(me({ email: '', emailConfirmed: false, mailEnabled: false }));
+    expect(el.textContent).toContain('這個網站沒有開啟寄信');
+    expect(el.textContent).not.toContain('你還沒有信箱');
+  });
+
   it('says the site sends no mail, and offers nothing that would', async () => {
     const { el } = await setup(me({ mailEnabled: false, emailConfirmed: false }));
     expect(el.textContent).toContain('這個網站沒有開啟寄信');

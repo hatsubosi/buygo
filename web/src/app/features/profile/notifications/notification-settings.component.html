@@ -6,7 +6,7 @@
           <span class="value">{{ u.email }}</span>
           <span class="hint">{{ u.emailConfirmed ? '已確認' : '還沒確認' }}</span>
         </p>
-      } @else {
+      } @else if (u.mailEnabled && !u.pendingEmail) {
         <p class="hint">你還沒有信箱，填一個並確認後才收得到通知信。</p>
       }
 
