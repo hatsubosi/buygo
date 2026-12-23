@@ -171,6 +171,16 @@ func todos(o *owed) ([]groupbuy.TodoKind, int64, error) {
 	return o.gb.Todos(o.order, amounts), amounts.Summary.Unreported(), nil
 }
 
+// registrationDue is either amount letter about a registration: not while the
+// event is a draft, which its member cannot open, nor once PayDue is 0.
+func (s *MailService) registrationDue(o *owed) *entry {
+	due := o.ev.PayDue(o.reg)
+	if due <= 0 || o.ev.Status == lifecycle.Draft {
+		return nil
+	}
+	return &entry{what: amountSubject, lines: []string{amountLine(due)}, title: o.ev.Title, link: s.link("e", o.ev.ID)}
+}
+
 // amountDue is told while the home page would ask for the payment.
 func (s *MailService) amountDue(ctx context.Context, r notify.Row) (*entry, error) {
 	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
@@ -178,11 +188,7 @@ func (s *MailService) amountDue(ctx context.Context, r notify.Row) (*entry, erro
 		return nil, err
 	}
 	if o.reg != nil {
-		due := o.ev.PayDue(o.reg)
-		if due <= 0 {
-			return nil, nil
-		}
-		return &entry{what: amountSubject, lines: []string{amountLine(due)}, title: o.ev.Title, link: s.link("e", o.ev.ID)}, nil
+		return s.registrationDue(o), nil
 	}
 	asked, due, err := todos(o)
 	if err != nil || o.gb.Status == groupbuy.GroupBuyStatusDraft || !slices.Contains(asked, groupbuy.TodoPayDifference) {
@@ -283,21 +289,18 @@ func appendNew(list []string, v string) []string {
 }
 
 // unpaidReminder is told while there is something left to report and it is
-// not archived: the manager asked, whenever payment is due.
+// neither a draft nor archived: the manager asked, whenever payment is due.
 func (s *MailService) unpaidReminder(ctx context.Context, r notify.Row) (*entry, error) {
 	o, err := s.owedBy(ctx, r.SubjectID, r.UserID)
 	if err != nil || o == nil {
 		return nil, err
 	}
 	if o.reg != nil {
-		due := o.ev.PayDue(o.reg)
-		if due <= 0 {
-			return nil, nil
-		}
-		return &entry{what: amountSubject, lines: []string{amountLine(due)}, title: o.ev.Title, link: s.link("e", o.ev.ID)}, nil
+		return s.registrationDue(o), nil
 	}
 	_, due, err := todos(o)
-	if err != nil || due <= 0 || o.gb.Status == groupbuy.GroupBuyStatusArchived {
+	if err != nil || due <= 0 || o.gb.Status == groupbuy.GroupBuyStatusDraft ||
+		o.gb.Status == groupbuy.GroupBuyStatusArchived {
 		return nil, err
 	}
 	return s.orderEntry(o, amountSubject, amountLine(due)), nil

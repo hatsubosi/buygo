@@ -144,6 +144,7 @@ func TestRule_NT19_Letter(t *testing.T) {
 	}{
 		"still unpaid": {`SELECT 1`, 1},
 		"archived":     {`UPDATE group_buys SET status = 'archived', archived_at = now()`, 0},
+		"draft":        {`UPDATE group_buys SET status = 'draft'`, 0},
 		"paid since":   {`INSERT INTO payments (id, order_id, method, amount, paid_at, status, recorded_by, created_at) SELECT gen_random_uuid(), id, 'cash', 100000, now(), 'pending', user_id, now() FROM orders`, 0},
 	} {
 		t.Run(name, func(t *testing.T) {

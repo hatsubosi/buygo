@@ -1196,13 +1196,13 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 |---|---|---|
 | `confirm_email` | 要確認信 | 待確認的那一列還在、沒過期 |
 | `payment_confirmed`、`payment_rejected` | 管理者確認或退回**成員自己回報的**付款（`recorded_by` 是訂單或報名的本人）；代記的不寫 | 紀錄還在、仍是收件人的、狀態還是通知說的那個。封存後照寄 |
-| `amount_due` | 確定分攤、重新計價、加減項加／改／刪、管理者 `AdjustOrder`／`SetOrderPickup`／`AdjustRegistration`：比較寫入前後的應付，變高才寫 | 訂單或報名仍是收件人的；訂單：首頁的待辦有「補款」（`GroupBuy.Todos`）、不是草稿；報名：`Event.PayDue` > 0（封存的是 0） |
-| `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、只留現在寄得到的人（帳號正常、信箱已確認、開關開著；一般讀取，不加鎖）、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、沒封存（收款時機不管） |
+| `amount_due` | 確定分攤、重新計價、加減項加／改／刪、管理者 `AdjustOrder`／`SetOrderPickup`／`AdjustRegistration`：比較寫入前後的應付，變高才寫 | 訂單或報名仍是收件人的；訂單：首頁的待辦有「補款」（`GroupBuy.Todos`）、不是草稿；報名：`Event.PayDue` > 0（封存的是 0）、活動不是草稿 |
+| `amount_due_reminder` | 經營者按「通知還沒付清的人」（`RemindUnpaidGroupBuy`、`RemindUnpaidEvent`）：一筆交易裡鎖團購或活動列（`FOR NO KEY UPDATE`，兩次按下在這裡排隊）、讀它全部的訂單或報名、只留現在寄得到的人（帳號正常、信箱已確認、開關開著；一般讀取，不加鎖）、有人可通知才寫 `unpaid_reminded_at`、最後寫寄件匣 | 仍是收件人的、還有沒回報的差額、不是草稿、沒封存（收款時機不管） |
 | `arrived` | 批次推進到 `arrived_domestic`（`AdvanceStatus`），和移動商品同一筆交易 | 訂單仍是收件人的、還有 `arrived_domestic` 的商品、團購沒封存 |
 | `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
-| `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存 |
-| `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存 |
-| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見上） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看是否封存） |
+| `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存（草稿照寄：管理者打得開） |
+| `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存（草稿照寄） |
+| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見上） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看草稿、是否封存） |
 
 **寄信排程**（每分鐘一次，拿一封寄一封；一輪開始 50 秒後不再認領下一封，已經在寄的那封寄完，一封的對話最多 60 秒，所以一輪最久約 110 秒）：
 
