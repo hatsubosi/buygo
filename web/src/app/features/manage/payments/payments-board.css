@@ -19,6 +19,13 @@
   line-height: 1.6;
 }
 
+.remind-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 /* One person under another, no wider than the other lists of rows. */
 .list {
   max-width: 760px;
