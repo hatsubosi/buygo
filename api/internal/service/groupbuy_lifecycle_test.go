@@ -512,4 +512,18 @@ func TestUpdateGroupBuyStatus_OpenRequiresAProduct(t *testing.T) {
 	require.NoError(t, err)
 	_, err = e.statusRPC(e.orgCtx, id, groupbuy.GroupBuyStatusActive)
 	require.NoError(t, err)
+
+	// A member's proposed product is not one everyone can order (PX-18), so
+	// alone it opens nothing.
+	private := e.create(t, nil)
+	p, err := e.svc.AddProduct(e.orgCtx, private, service.ProductInput{Name: "抹茶", PriceOriginal: "300"})
+	require.NoError(t, err)
+	require.NoError(t, e.db.Exec(`UPDATE products SET proposed_by = ? WHERE id = ?`, e.org.ID, p.ID).Error)
+	_, err = e.statusRPC(e.orgCtx, private, groupbuy.GroupBuyStatusActive)
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+
+	// Taking proposals, it opens with no product at all.
+	proposals := e.create(t, withProxy(true, 20))
+	_, err = e.statusRPC(e.orgCtx, proposals, groupbuy.GroupBuyStatusActive)
+	require.NoError(t, err)
 }

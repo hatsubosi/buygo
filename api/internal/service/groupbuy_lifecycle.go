@@ -68,7 +68,7 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 }
 
 // checkReadyToOpen is what a draft needs before it opens: GB-15, GB-16 and
-// at least one product.
+// something to do in it, a listed product or members proposing one (A-1).
 func checkReadyToOpen(gb *groupbuy.GroupBuy) error {
 	if len(gb.PickupOptions) == 0 {
 		return failed("至少要開一種取貨方式才能開放")
@@ -76,7 +76,7 @@ func checkReadyToOpen(gb *groupbuy.GroupBuy) error {
 	if !gb.CashEnabled && !gb.TransferEnabled {
 		return failed("至少要開一種付款方式（現金或轉帳）才能開放")
 	}
-	if len(gb.Products) == 0 {
+	if len(gb.ListedProducts()) == 0 && !gb.ProposalsOpen {
 		return failed("至少要有一項商品才能開放")
 	}
 	return nil
