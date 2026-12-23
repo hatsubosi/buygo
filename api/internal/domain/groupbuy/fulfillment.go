@@ -2,10 +2,10 @@ package groupbuy
 
 import (
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )

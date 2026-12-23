@@ -2,11 +2,11 @@ package service
 
 import (
 	"context"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group

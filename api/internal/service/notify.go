@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )

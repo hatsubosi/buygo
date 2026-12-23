@@ -4,16 +4,16 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
-	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"slices"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )

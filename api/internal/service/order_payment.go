@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"slices"
 
 	"github.com/google/uuid"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 

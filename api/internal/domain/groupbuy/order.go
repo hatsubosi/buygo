@@ -2,13 +2,13 @@ package groupbuy
 
 import (
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )

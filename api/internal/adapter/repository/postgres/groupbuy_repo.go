@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
-	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -15,6 +13,8 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 )
 
 type GroupBuyRepository struct {
@@ -272,7 +272,7 @@ type settingsTx struct {
 
 func (s settingsTx) Notify(rows []notify.Pending) { *s.notices = append(*s.notices, rows...) }
 
-// StoreOrders lists the orders that chose a store pickup, oldest first.
+// StoreOrders lists the orders that chose a store pickup, by ID.
 func (s settingsTx) StoreOrders() ([]*groupbuy.Order, error) {
 	var rows []struct{ ID, UserID, PickupExternalURL string }
 	if err := s.tx.Raw(`SELECT id, user_id, COALESCE(pickup_external_url, '') AS pickup_external_url FROM orders

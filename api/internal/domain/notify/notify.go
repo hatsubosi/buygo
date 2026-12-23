@@ -23,8 +23,8 @@ const (
 	KindPaymentRejected  Kind = "payment_rejected"
 )
 
-// The other kinds the table holds. Nothing writes them yet; each has its
-// class already, so that none is ever sent under another's switch.
+// The other kinds the table holds. Each has its class here, so that none is
+// ever sent under another's switch.
 const (
 	KindAmountDue         Kind = "amount_due"
 	KindAmountDueReminder Kind = "amount_due_reminder"

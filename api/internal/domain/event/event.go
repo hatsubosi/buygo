@@ -5,10 +5,10 @@ package event
 
 import (
 	"context"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/organizer"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"

@@ -3,16 +3,16 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
-	"github.com/hatsubosi/buygo/api/internal/domain/user"
 	"slices"
 	"strings"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/payment"
+	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
 // MailSubjects reads what a letter is about, as it is at the moment of

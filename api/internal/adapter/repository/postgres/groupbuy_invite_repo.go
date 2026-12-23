@@ -2,12 +2,12 @@ package postgres
 
 import (
 	"context"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // inviteRetention is how long an expired invite is kept before

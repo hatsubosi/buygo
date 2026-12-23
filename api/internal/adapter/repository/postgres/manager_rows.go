@@ -3,7 +3,6 @@ package postgres
 import (
 	"errors"
 	"fmt"
-	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"slices"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
 )
 
