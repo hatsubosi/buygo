@@ -45,7 +45,8 @@ func NewChannelService(store notify.ChannelStore, poster Poster, now func() time
 
 // SendDue posts the messages that are due, one at a time, until there is
 // none, the round's time is up, or three in a row were turned away for now:
-// asked to wait, forbidden or unavailable. It returns how many it posted.
+// asked to wait, forbidden or unavailable. Any other reply starts the count
+// over. It returns how many it posted.
 func (s *ChannelService) SendDue(ctx context.Context) (int, error) {
 	start := s.now()
 	expired, err := s.store.Expire(ctx, start.Add(-mailExpiry), start.Add(-mailLease), start)
@@ -71,6 +72,8 @@ func (s *ChannelService) SendDue(ctx context.Context) (int, error) {
 			turnedAway++
 		case posted:
 			sent++
+			turnedAway = 0
+		case notify.PostRefused: // it did answer this one on its merits
 			turnedAway = 0
 		}
 	}

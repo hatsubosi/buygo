@@ -329,6 +329,24 @@ func TestRule_NT27_BlockedEverywhere(t *testing.T) {
 	}
 }
 
+// A reply that refuses one address shows the host is not turning everything
+// away, so the count of three starts over, as it does after a success.
+func TestRule_NT27_ARefusalStartsTheCountOver(t *testing.T) {
+	e := newChannelEnv(t)
+	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+		e.queue(t, notify.KindDiscordOpened, e.groupBuy(t, name, "open"))
+	}
+	e.reply = func(n int, w http.ResponseWriter) {
+		if n == 3 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}
+	assert.Zero(t, e.send(t))
+	assert.Len(t, e.got, 6, "the seventh waits for the next round")
+}
+
 func TestRule_NT27_TimeoutWaits(t *testing.T) {
 	e := newChannelEnv(t)
 	release := make(chan struct{})
