@@ -516,3 +516,29 @@ func TestRule_NT27_SoonOnlyForTheDeadlineScanned(t *testing.T) {
 		})
 	}
 }
+
+// The same for an event: its mark is read, not its deadline.
+func TestRule_NT27_SoonOnlyForTheEventDeadlineScanned(t *testing.T) {
+	for name, c := range map[string]struct {
+		later time.Duration
+		said  int
+	}{"moved": {8 * 24 * time.Hour, 0}, "left alone": {0, 1}} {
+		t.Run(name, func(t *testing.T) {
+			e := newRegEnv(t, nil)
+			at := e.clk.Now().Add(2 * time.Hour)
+			require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_url = ?, registration_deadline = ? WHERE id = ?`,
+				hookURL, at, e.evID).Error)
+			require.NoError(t, e.db.Exec(`DELETE FROM notifications`).Error)
+			s := service.NewDeadlineService(postgres.NewNotificationRepository(e.db), e.clk.Now, true)
+			require.Equal(t, 1, scan(t, s))
+			require.NoError(t, e.db.Exec(`UPDATE events SET registration_deadline = ? WHERE id = ?`, at.Add(c.later), e.evID).Error)
+			e.clk.Advance(notify.Delay)
+			h := &heard{}
+			l, err := service.NewChannelService(postgres.NewNotificationRepository(e.db), h, e.clk.Now, "https://buygo.example")
+			require.NoError(t, err)
+			_, err = l.SendDue(context.Background())
+			require.NoError(t, err)
+			assert.Len(t, h.said, c.said)
+		})
+	}
+}

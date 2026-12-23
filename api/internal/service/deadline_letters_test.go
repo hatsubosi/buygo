@@ -132,11 +132,13 @@ func TestRule_NT29_AnUnsentReminderDoesNotBlockTheNext(t *testing.T) {
 	}
 }
 
-// One that is still waiting does count.
+// One that is still on its way does count: claimed and not yet finished, so
+// that nothing but the day's limit keeps a second row away.
 func TestRule_NT29_AWaitingReminderCounts(t *testing.T) {
 	r := newRemindShop(t)
 	r.regular(t)
 	r.scan(t)
+	r.mail.exec(t, `UPDATE notifications SET claimed_at = ?, attempts = 1`, r.clk.Now())
 	r.clk.Advance(5 * time.Minute)
 	r.deadlineIn(t, 3*time.Hour)
 	r.scan(t)
