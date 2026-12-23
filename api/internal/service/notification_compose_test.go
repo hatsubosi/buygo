@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 // A payment confirmed, rejected and confirmed again after a failed try has
@@ -96,4 +97,35 @@ func TestRule_NT05_UnknownKindFirstInLine(t *testing.T) {
 	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
 		VALUES (?, 'from_the_future', ?, ?, ?, ?, ?)`, uuid.NewString(), buyer, order, order, before, before)
 	require.Equal(t, 1, e.send(t), "the payment goes")
+}
+
+// A claimed kind this program has no words for fails like any letter that
+// cannot be written: the round goes on to the next one, and the row waits
+// longer each time and is given up at the fifth.
+func TestRule_NT07_NoWordsBacksOffAndGivesUp(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	e.confirm(t, sh.org.ID, "org@example.com")
+	t.Cleanup(service.DropComposer(notify.KindManagerAdded))
+	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+		VALUES (gen_random_uuid(), 'manager_added', ?, ?, ?, ?, ?)`, sh.org.ID, sh.gb.ID, sh.gb.ID, sh.clk.Now(), sh.clk.Now())
+	confirmedPayment(t, sh, e) // due later than the broken row
+	broken := func() (r struct {
+		Attempts  int
+		Outcome   string
+		NotBefore time.Time
+	}) {
+		require.NoError(t, sh.db.Raw(`SELECT attempts, coalesce(outcome, '') AS outcome, not_before
+			FROM notifications WHERE kind = 'manager_added'`).Scan(&r).Error)
+		return r
+	}
+	require.Equal(t, 1, e.send(t), "the next letter of the round is sent")
+	for i, wait := range []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour} {
+		r := broken()
+		require.Equal(t, []any{"", i + 1}, []any{r.Outcome, r.Attempts})
+		assert.Equal(t, sh.clk.Now().Add(wait).Unix(), r.NotBefore.Unix(), i)
+		sh.clk.Advance(wait + time.Second)
+		require.Zero(t, e.send(t))
+	}
+	r := broken()
+	assert.Equal(t, []any{"gave_up", 5}, []any{r.Outcome, r.Attempts})
 }

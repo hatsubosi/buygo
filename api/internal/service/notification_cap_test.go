@@ -142,6 +142,7 @@ func TestRule_NT24_GapAfterARetry(t *testing.T) {
 		"asked to try later":              {notify.FailureTemporary, 330},
 		"one deferral":                    {notify.FailureTemporary, 1},
 		"message refused":                 {notify.FailureMessage, 30},
+		"recipient refused once":          {notify.FailureRecipient, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sh, e := mailShop(t, 0)
@@ -380,4 +381,35 @@ func TestRule_NT24_AReleasedRowGoesNextRound(t *testing.T) {
 	sh.clk.Advance(5*time.Minute + time.Second)
 	newer := e.reportRow(t, sh.org.ID, sh.gb.ID)
 	assert.ElementsMatch(t, []string{old, newer}, e.claim(t))
+}
+
+// After a report that came to nothing, skipped or given up, the next one goes
+// as soon as any report does: ten minutes after it was made.
+func TestRule_NT24_NextReportAfterNothingSent(t *testing.T) {
+	for _, outcome := range []notify.Outcome{notify.OutcomeSkipped, notify.OutcomeGaveUp} {
+		sh, e := mailShop(t, 0)
+		e.confirm(t, sh.org.ID, "org@example.com")
+		ctx, o := sh.ordered(t)
+		sh.addPayment(t, ctx, o.ID, cash(1))
+		if outcome == notify.OutcomeSkipped {
+			e.exec(t, `DELETE FROM payments`)
+		} else {
+			e.mailer.on = failing(notify.FailureMessage)
+		}
+		for range 6 * 60 {
+			if lastReport(t, sh, sh.org.ID).Outcome != "" {
+				break
+			}
+			sh.clk.Advance(time.Minute)
+			e.send(t)
+		}
+		require.Equal(t, string(outcome), lastReport(t, sh, sh.org.ID).Outcome)
+		e.mailer.on = nil
+		e.mailer.calls = nil
+		sh.addPayment(t, ctx, o.ID, cash(1))
+		sh.clk.Advance(notify.Delay - time.Second)
+		require.Zero(t, e.send(t), outcome)
+		sh.clk.Advance(time.Second)
+		assert.Equal(t, 1, e.send(t), outcome)
+	}
 }
