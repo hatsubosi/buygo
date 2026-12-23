@@ -12,14 +12,15 @@ import (
 
 // webhookRequest is what setting a webhook checks before it looks anything
 // up: who asks, whether the site has channels, and the address. An access
-// token may not (TK-05): the address decides where data goes. It returns the
+// token may not (TK-05): the address decides where data goes. With channels
+// off a stored address can still be cleared, none set. It returns the
 // caller and the address to store, "" to clear it. No error quotes the input.
 func webhookRequest(ctx context.Context, on bool, url string) (caller, string, error) {
 	userID, role, err := checkSession(ctx)
 	if err != nil {
 		return caller{}, "", err
 	}
-	if !on {
+	if !on && url != "" {
 		return caller{}, "", failed("這個網站沒有開啟 Discord 頻道通知")
 	}
 	if url != "" {

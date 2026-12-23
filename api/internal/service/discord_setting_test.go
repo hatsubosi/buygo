@@ -108,7 +108,7 @@ func TestRule_NT25_SettingTheWebhook(t *testing.T) {
 
 	// Switched off, nobody can set one.
 	off := service.NewGroupBuyService(postgres.NewGroupBuyRepository(sh.db), sh.clk.Now)
-	_, err = off.SetDiscordWebhook(sh.orgCtx, id, "")
+	_, err = off.SetDiscordWebhook(sh.orgCtx, id, hookURL)
 	assert.ErrorIs(t, err, service.ErrFailedPrecondition)
 
 	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'archived', archived_at = now() WHERE id = ?`, id).Error)
@@ -116,6 +116,35 @@ func TestRule_NT25_SettingTheWebhook(t *testing.T) {
 	assert.ErrorIs(t, err, service.ErrFailedPrecondition, "archived")
 	url, _ = storedHook(t, sh, "group_buys", id)
 	assert.Equal(t, hookURL, url)
+}
+
+// TestRule_NT25_ClearableWhenSwitchedOff: an address stored while the site
+// had channels on can still be taken away, by those who run it only.
+func TestRule_NT25_ClearableWhenSwitchedOff(t *testing.T) {
+	sh := newShop(t).channels()
+	_, err := sh.svc.SetDiscordWebhook(sh.orgCtx, sh.gb.ID, hookURL)
+	require.NoError(t, err)
+	off := service.NewGroupBuyService(postgres.NewGroupBuyRepository(sh.db), sh.clk.Now)
+	_, buyerCtx := sh.buyer(t)
+	sh.save(t, buyerCtx, sh.order(want(sh.s, 1)))
+	_, err = off.SetDiscordWebhook(buyerCtx, sh.gb.ID, "")
+	assert.ErrorIs(t, err, service.ErrPermissionDenied)
+	v, err := off.SetDiscordWebhook(sh.orgCtx, sh.gb.ID, "")
+	require.NoError(t, err)
+	assert.False(t, v.DiscordEnabled || v.GroupBuy.DiscordSet)
+	url, _ := storedHook(t, sh, "group_buys", sh.gb.ID)
+	assert.Empty(t, url)
+
+	e := newEvEnv(t)
+	id := e.createEvent(t, nil).Event.ID
+	require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_url = ? WHERE id = ?`, hookURL, id).Error)
+	_, err = e.events.SetDiscordWebhook(e.orgCtx, id, hookURL)
+	assert.ErrorIs(t, err, service.ErrFailedPrecondition)
+	_, err = e.events.SetDiscordWebhook(e.orgCtx, id, "")
+	require.NoError(t, err)
+	var stored int64
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM events WHERE discord_webhook_url IS NOT NULL`).Scan(&stored).Error)
+	assert.Zero(t, stored)
 }
 
 // TestRule_NT25_SettingsLeaveTheWebhook: saving the settings neither carries
