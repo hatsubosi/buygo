@@ -558,6 +558,9 @@ func (s *EventService) UpdateEventStatus(ctx context.Context, id string, to life
 				return nil, failed("活動已經有人報名，不能改回草稿")
 			}
 		}
+		if s.discordOn {
+			announceStatus(tx.Announce, id, from, to, ev.Status == lifecycle.Open, now)
+		}
 		ev.Status = to
 		ev.ArchivedAt = lifecycle.ArchivedAt(to, now)
 		ev.UpdatedAt = now

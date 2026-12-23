@@ -193,6 +193,10 @@ type NewManagerInvite struct {
 type LifecycleTx interface {
 	// CountRegistrations counts the registrations of the event.
 	CountRegistrations() (int, error)
+	// Announce records a channel message with the write (NT-26). With
+	// oncePerDeadline it does so only if the closing at the current deadline
+	// has not been said, and marks it said.
+	Announce(row notify.Pending, oncePerDeadline bool)
 }
 
 // Repository Port

@@ -1,6 +1,36 @@
 package notify
 
-import "regexp"
+import (
+	"regexp"
+	"slices"
+	"time"
+)
+
+// The channel messages (NT-26). Their rows have no recipient; ContextID and
+// SubjectID are both the group buy or event.
+const (
+	KindDiscordOpened       Kind = "discord_opened"
+	KindDiscordDeadlineSoon Kind = "discord_deadline_soon"
+	KindDiscordClosed       Kind = "discord_closed"
+	KindDiscordArrived      Kind = "discord_arrived"
+)
+
+// ChannelKinds are the kinds the channel loop sends.
+var ChannelKinds = []Kind{KindDiscordOpened, KindDiscordDeadlineSoon, KindDiscordClosed, KindDiscordArrived}
+
+// Channel reports whether a kind is a channel message.
+func (k Kind) Channel() bool { return slices.Contains(ChannelKinds, k) }
+
+// Post is a channel message about the group buy or event id. It waits like
+// the other rows a manager's action records, but that it closed is said at
+// once.
+func Post(kind Kind, id string, now time.Time) Pending {
+	p := Pending{Kind: kind, ContextID: id, SubjectID: id, CreatedAt: now, NotBefore: now.Add(Delay)}
+	if kind == KindDiscordClosed {
+		p.NotBefore = now
+	}
+	return p
+}
 
 // webhookPattern is a whole Discord webhook address: the webhook's ID and its
 // secret token. Nothing may come before or after.

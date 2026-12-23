@@ -53,6 +53,9 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 			}
 		}
 
+		if s.discordOn {
+			announceStatus(tx.Announce, id, from, to, gb.Status == groupbuy.GroupBuyStatusActive, now)
+		}
 		gb.Status = to
 		gb.ArchivedAt = lifecycle.ArchivedAt(to, now)
 		gb.UpdatedAt = now

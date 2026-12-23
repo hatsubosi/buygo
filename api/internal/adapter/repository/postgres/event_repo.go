@@ -344,6 +344,7 @@ func (r *EventRepository) Update(ctx context.Context, id string, change func(cur
 type eventLifecycleTx struct {
 	tx *gorm.DB
 	id string
+	*announcements
 }
 
 func (l eventLifecycleTx) CountRegistrations() (int, error) {
@@ -359,7 +360,8 @@ func (r *EventRepository) UpdateStatus(ctx context.Context, id string, change fu
 		if err != nil {
 			return err
 		}
-		next, err := change(eventLifecycleTx{tx: tx, id: id}, current)
+		said := &announcements{}
+		next, err := change(eventLifecycleTx{tx: tx, id: id, announcements: said}, current)
 		if err != nil {
 			return err
 		}
@@ -368,8 +370,10 @@ func (r *EventRepository) UpdateStatus(ctx context.Context, id string, change fu
 			UpdateColumns(model.FromDomainEvent(next)).Error; err != nil {
 			return err
 		}
-		updated, err = getEvent(tx, id)
-		return err
+		if updated, err = getEvent(tx, id); err != nil {
+			return err
+		}
+		return said.record(tx, "events", "registration_deadline", id)
 	})
 	if err != nil {
 		return nil, txError(err)

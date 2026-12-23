@@ -448,6 +448,10 @@ type SettingsTx interface {
 type LifecycleTx interface {
 	// CountOrders counts the orders of the group buy.
 	CountOrders() (int, error)
+	// Announce records a channel message with the write (NT-26). With
+	// oncePerDeadline it does so only if the closing at the current deadline
+	// has not been said, and marks it said.
+	Announce(row notify.Pending, oncePerDeadline bool)
 }
 
 // Repository Port

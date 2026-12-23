@@ -8,6 +8,7 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // The webhook address is a secret that is only written and sent to (NT-25):
@@ -26,6 +27,44 @@ func webhookFlags(table string) string {
 func setWebhook(tx *gorm.DB, table, id, url string) error {
 	return tx.Exec(`UPDATE `+table+` SET discord_webhook_url = nullif(?, ''), discord_webhook_failed_at = NULL
 		WHERE id = ?`, url, id).Error
+}
+
+// announcements collects what a status change says, to be recorded after it.
+type announcements struct {
+	rows []struct {
+		row  notify.Pending
+		once bool
+	}
+}
+
+// Announce is LifecycleTx's.
+func (a *announcements) Announce(row notify.Pending, oncePerDeadline bool) {
+	a.rows = append(a.rows, struct {
+		row  notify.Pending
+		once bool
+	}{row, oncePerDeadline})
+}
+
+// record writes what was announced about the row id of table, whose deadline
+// is in the column deadline. The outbox is the last lock layer, and the
+// caller already holds the row.
+func (a *announcements) record(tx *gorm.DB, table, deadline, id string) error {
+	var rows []notify.Pending
+	for _, n := range a.rows {
+		if n.once {
+			// updated_at stays: nothing anyone edits has changed.
+			res := tx.Exec(`UPDATE `+table+` SET deadline_closed_posted_for = `+deadline+`
+				WHERE id = ? AND `+deadline+` IS NOT NULL AND deadline_closed_posted_for IS DISTINCT FROM `+deadline, id)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				continue
+			}
+		}
+		rows = append(rows, n.row)
+	}
+	return writeNotifications(tx, rows)
 }
 
 // SetDiscordWebhook locks the group buy row, lets check decide, and stores

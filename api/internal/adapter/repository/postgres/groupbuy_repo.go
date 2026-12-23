@@ -410,6 +410,7 @@ func writePrices(tx *gorm.DB, id string, products []*groupbuy.Product) error {
 type lifecycleTx struct {
 	tx *gorm.DB
 	id string
+	*announcements
 }
 
 func (l lifecycleTx) CountOrders() (int, error) {
@@ -449,7 +450,8 @@ func (r *GroupBuyRepository) UpdateStatus(ctx context.Context, id string, change
 		if err != nil {
 			return err
 		}
-		next, err := change(lifecycleTx{tx: tx, id: id}, current)
+		said := &announcements{}
+		next, err := change(lifecycleTx{tx: tx, id: id, announcements: said}, current)
 		if err != nil {
 			return err
 		}
@@ -460,8 +462,10 @@ func (r *GroupBuyRepository) UpdateStatus(ctx context.Context, id string, change
 			UpdateColumns(model.FromDomainGroupBuy(next)).Error; err != nil {
 			return err
 		}
-		updated, err = getGroupBuy(tx, id)
-		return err
+		if updated, err = getGroupBuy(tx, id); err != nil {
+			return err
+		}
+		return said.record(tx, "group_buys", "deadline", id)
 	})
 	if err != nil {
 		return nil, txError(err)

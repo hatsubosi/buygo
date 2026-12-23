@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
@@ -72,4 +73,19 @@ func (s *EventService) SetDiscordWebhook(ctx context.Context, id, url string) (*
 		return nil, err
 	}
 	return s.view(updated, c, event.AccessManage), nil
+}
+
+// announceStatus says what a status change is news of to the channel: it
+// opened, or it closed (NT-26). from is the status it had in effect,
+// storedOpen whether it was stored as open: one whose deadline passed is
+// closed in effect, and closing it by hand says so once for that deadline.
+func announceStatus(announce func(notify.Pending, bool), id string, from, to lifecycle.Status, storedOpen bool, now time.Time) {
+	switch {
+	case to == lifecycle.Open:
+		announce(notify.Post(notify.KindDiscordOpened, id, now), false)
+	case to == lifecycle.Closed && from == lifecycle.Open:
+		announce(notify.Post(notify.KindDiscordClosed, id, now), false)
+	case to == lifecycle.Closed && storedOpen:
+		announce(notify.Post(notify.KindDiscordClosed, id, now), true)
+	}
 }
