@@ -39,6 +39,9 @@ type Channel struct {
 	Title    string
 	Status   lifecycle.Status
 	Deadline *time.Time
+	// RemindedFor is the deadline the scan last found about to pass, nil for
+	// never.
+	RemindedFor *time.Time
 	// Webhook is "" when none is set; it is a secret.
 	Webhook string
 	Failed  bool

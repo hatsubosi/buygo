@@ -72,13 +72,14 @@ func (r *NotificationRepository) Channel(ctx context.Context, id string) (*notif
 		Title    string
 		Status   string
 		Deadline *time.Time
+		Reminded *time.Time
 		Webhook  string
 		Failed   bool
 	}
-	err := r.db.WithContext(ctx).Raw(`SELECT false AS is_event, title, status, deadline,
+	err := r.db.WithContext(ctx).Raw(`SELECT false AS is_event, title, status, deadline, deadline_reminded_for AS reminded,
 			coalesce(discord_webhook_url, '') AS webhook, discord_webhook_failed_at IS NOT NULL AS failed
 			FROM group_buys WHERE id = @id
-		UNION ALL SELECT true, title, status, registration_deadline,
+		UNION ALL SELECT true, title, status, registration_deadline, deadline_reminded_for,
 			coalesce(discord_webhook_url, ''), discord_webhook_failed_at IS NOT NULL
 			FROM events WHERE id = @id`, map[string]any{"id": id}).Scan(&found).Error
 	if err != nil || len(found) == 0 {
@@ -86,7 +87,7 @@ func (r *NotificationRepository) Channel(ctx context.Context, id string) (*notif
 	}
 	f := found[0]
 	return &notify.Channel{IsEvent: f.IsEvent, Title: f.Title, Status: lifecycle.FromText(f.Status),
-		Deadline: f.Deadline, Webhook: f.Webhook, Failed: f.Failed}, nil
+		Deadline: f.Deadline, RemindedFor: f.Reminded, Webhook: f.Webhook, Failed: f.Failed}, nil
 }
 
 // MarkWebhookFailed marks the address that was just used; see

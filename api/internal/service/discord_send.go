@@ -143,7 +143,10 @@ func (s *ChannelService) words(row notify.Row, ch *notify.Channel) string {
 	case notify.KindDiscordOpened:
 		holds, groupBuy, event = state == lifecycle.Open, "開放下單了：", "活動開放報名了："
 	case notify.KindDiscordDeadlineSoon:
-		holds, groupBuy, event = state == lifecycle.Open, "快截止了：", "活動報名快截止了："
+		// Only for the deadline the scan saw: one moved or removed since is
+		// not about to pass, and a new one gets a message of its own.
+		marked := ch.Deadline != nil && ch.RemindedFor != nil && ch.Deadline.Equal(*ch.RemindedFor)
+		holds, groupBuy, event = state == lifecycle.Open && marked, "快截止了：", "活動報名快截止了："
 	case notify.KindDiscordClosed:
 		holds, groupBuy, event = state == lifecycle.Closed, "團購已截止：", "活動報名已截止："
 	case notify.KindDiscordArrived:

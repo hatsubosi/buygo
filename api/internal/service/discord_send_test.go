@@ -97,6 +97,14 @@ func (e *channelEnv) event(t *testing.T, name, status string) string {
 	return id
 }
 
+// closing gives one a deadline two hours away that the scan has seen.
+func (e *channelEnv) closing(t *testing.T, table, column, id string) string {
+	t.Helper()
+	at := e.clk.Now().Add(2 * time.Hour)
+	e.exec(t, `UPDATE `+table+` SET `+column+` = ?, deadline_reminded_for = ? WHERE id = ?`, at, at, id)
+	return id
+}
+
 // queue records a message due now and moves on a second, so that the order
 // of queuing is the order of sending.
 func (e *channelEnv) queue(t *testing.T, kind notify.Kind, id string) {
@@ -149,6 +157,7 @@ func TestRule_NT27_Messages(t *testing.T) {
 	gb := e.groupBuy(t, "a", "open")
 	e.exec(t, `UPDATE group_buys SET title = ? WHERE id = ?`, "**買** @everyone\n<@1> [x](y)", gb)
 	ev := e.event(t, "b", "closed")
+	e.closing(t, "group_buys", "deadline", gb)
 	e.queue(t, notify.KindDiscordOpened, gb)
 	e.queue(t, notify.KindDiscordClosed, ev)
 	e.queue(t, notify.KindDiscordDeadlineSoon, gb)
@@ -167,7 +176,7 @@ func TestRule_NT27_Messages(t *testing.T) {
 	ev2 := e.event(t, "c", "open")
 	gb2 := e.groupBuy(t, "d", "closed")
 	e.queue(t, notify.KindDiscordOpened, ev2)
-	e.queue(t, notify.KindDiscordDeadlineSoon, e.event(t, "f", "open"))
+	e.queue(t, notify.KindDiscordDeadlineSoon, e.closing(t, "events", "registration_deadline", e.event(t, "f", "open")))
 	e.queue(t, notify.KindDiscordClosed, gb2)
 	e.send(t)
 	require.Len(t, e.got, 3)
@@ -186,12 +195,19 @@ func TestRule_NT27_StateCheckedWhenSent(t *testing.T) {
 		deadline     *time.Time
 		sent         bool
 	}
+	const marked = `deadline_reminded_for = deadline`
 	cases := []c{
 		{name: "opened then closed", status: "closed", kind: notify.KindDiscordOpened},
 		{name: "opened then back to draft", status: "draft", kind: notify.KindDiscordOpened},
 		{name: "opened and expired", status: "open", deadline: &past, kind: notify.KindDiscordOpened},
-		{name: "soon but closed", status: "closed", kind: notify.KindDiscordDeadlineSoon},
-		{name: "soon but passed", status: "open", deadline: &past, kind: notify.KindDiscordDeadlineSoon},
+		{name: "soon but closed", status: "closed", deadline: &future, kind: notify.KindDiscordDeadlineSoon, change: marked},
+		{name: "soon but passed", status: "open", deadline: &past, kind: notify.KindDiscordDeadlineSoon, change: marked},
+		{name: "soon", status: "open", deadline: &future, kind: notify.KindDiscordDeadlineSoon, change: marked, sent: true},
+		{name: "soon but moved", status: "open", deadline: &future, kind: notify.KindDiscordDeadlineSoon,
+			change: `deadline_reminded_for = deadline - interval '1 hour'`},
+		{name: "soon but never scanned", status: "open", deadline: &future, kind: notify.KindDiscordDeadlineSoon},
+		{name: "soon but the deadline is gone", status: "open", kind: notify.KindDiscordDeadlineSoon,
+			change: `deadline_reminded_for = now()`},
 		{name: "closed but reopened", status: "open", deadline: &future, kind: notify.KindDiscordClosed},
 		{name: "closed but archived", status: "archived", kind: notify.KindDiscordClosed},
 		{name: "closed by the deadline", status: "open", deadline: &past, kind: notify.KindDiscordClosed, sent: true},
@@ -431,4 +447,38 @@ func TestRule_NT27_NoTokenInSQLLogs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out.String(), "FOR UPDATE", "the log is on")
 	assert.NotContains(t, out.String(), hookToken)
+}
+
+// heard records what was posted.
+type heard struct{ said []string }
+
+func (h *heard) Post(_ context.Context, _, content string) error {
+	h.said = append(h.said, content)
+	return nil
+}
+
+func TestRule_NT27_SoonOnlyForTheDeadlineScanned(t *testing.T) {
+	for name, c := range map[string]struct {
+		moved any
+		said  int
+	}{
+		"moved a week out": {orderT0.Add(8 * 24 * time.Hour), 0},
+		"removed":          {nil, 0},
+		"left alone":       {orderT0.Add(2 * time.Hour), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sh := quiet(t)
+			sh.deadlineIn(t, 2*time.Hour)
+			require.Equal(t, 1, scan(t, sh.scanner(true)))
+			require.NoError(t, sh.db.Exec(`UPDATE group_buys SET deadline = ? WHERE id = ?`, c.moved, sh.gb.ID).Error)
+			scan(t, sh.scanner(true))
+			sh.clk.Advance(notify.Delay)
+			h := &heard{}
+			l, err := service.NewChannelService(postgres.NewNotificationRepository(sh.db), h, sh.clk.Now, "https://buygo.example")
+			require.NoError(t, err)
+			_, err = l.SendDue(context.Background())
+			require.NoError(t, err)
+			assert.Len(t, h.said, c.said)
+		})
+	}
 }
