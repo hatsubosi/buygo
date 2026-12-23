@@ -1246,7 +1246,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - 要確認信（`RequestEmailConfirmation`，要用 session）：交易裡先鎖本人的 `users` 列（`FOR NO KEY UPDATE`、`deleted_at IS NULL`），再 `email_changes`，最後寫寄件匣。空字串＝重寄給待確認的地址，沒有就寄給目前還沒確認的。
   限制（要的時候與寄的時候都檢查）：同一人 2 分鐘一次；同一地址 24 小時 3 封，地址先轉小寫、去掉 `+` 到 `@` 之前的部分（`name+任意字@…` 是同一個信箱）；同一位要求者 24 小時 5 封：每一封寄出時，記下要求的人**當時每一個登入方式** `provider:subject` 與他本人 ID（`user:<id>`）的 SHA-256（`mail_sends.requester_hashes`）；要確認時，數 24 小時內和他**現在任何一個**有交集的封數。所以刪除自己再用任一個登入方式回來照算，多連結一個登入方式、解除原本那個也照算（ID 沒變）。
   **已知的代價**：有心人可以替別人的信箱把當天的 3 封用完，那個信箱的主人 24 小時內要不到確認信。這是不讓本站被拿來轟炸信箱的代價。
- 地址：單一位址、最多 254 字、沒有空白、換行、控制字元與雙向文字控制字元；網域要有一個點，不收 `localhost` 與 `[IP]`。
+ 地址：單一位址、最多 254 字、只收 ASCII（不收 `xn--`）、沒有空白、換行與控制字元；網域要有一個點、最後一段只能是英文字母，不收 `.localhost`、`.local`、`.localdomain`、`.internal`、`.invalid`（規則全文見 NT-10）。
   換地址一定換 token；同一個地址沿用 token、只延期限（已寄出的信繼續有用）。
 - 確認（`ConfirmEmail`，要登入且是本人）：先鎖 `users` 列，再依 token 與本人鎖 `email_changes` 列、重查期限，寫 `users.email` 與 `email_confirmed_at`，刪那一列。不是本人、過期、查無一律 `NotFound`。確認前信還是寄到舊的（確認過的）地址。
 - 新使用者：Discord、Google 給的信箱（只給驗證過的）建立時就算確認；LINE 的要確認。

@@ -104,10 +104,15 @@ func abortCommits(t *testing.T, db *gorm.DB, table, event string) {
 func TestRule_NT10_ASCIIAddressesOnly(t *testing.T) {
 	bad := []string{
 		"用戶@example.com", "é@example.com",
-		"a@例え.jp", "a@xn--r8jz45g.jp", "a@mail.XN--R8JZ45G.jp", // IDN, both forms
+		"a@例え.example.com", "a@xn--r8jz45g.example.com", "a@mail.XN--R8JZ45G.example.org", // IDN, both forms
 		"a@exe\u0301mple.com", // NFD
 		"a@ｅｘａｍｐｌｅ.com",       // fullwidth
 		"a@127.0.0.1", "a@example.123",
+		// The last label is letters only, so no spelling of a number.
+		"a@0x7f.0x0.0x0.0x1", "a@0x7f.1", "a@127.0.0.0x1", "a@example.c0m", "a@example.com1",
+		// Names that stay on this machine or this network, or lead nowhere.
+		"a@localhost", "a@mail.localhost", "a@mail.local", "a@mail.localdomain",
+		"a@mail.internal", "a@mail.invalid", "a@Mail.LOCAL",
 	}
 	for _, r := range []rune{0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD, 0x180E, 0xFE0F, 0x034F, 0xE0041} {
 		bad = append(bad, "a"+string(r)+"@example.com", "a@exa"+string(r)+"mple.com")
@@ -115,9 +120,10 @@ func TestRule_NT10_ASCIIAddressesOnly(t *testing.T) {
 	for _, address := range bad {
 		assert.ErrorIs(t, notify.CheckAddress(address), domainerr.ErrInvalidArgument, "%+q", address)
 	}
-	assert.ErrorContains(t, notify.CheckAddress("a@例え.jp"), "英文")
-	assert.ErrorContains(t, notify.CheckAddress("a@xn--r8jz45g.jp"), "英文")
-	for _, ok := range []string{"a.b+c_d-e@example.com", "a@123.example", "a@1a.example.co"} {
+	assert.ErrorContains(t, notify.CheckAddress("a@例え.example.com"), "英文")
+	assert.ErrorContains(t, notify.CheckAddress("a@xn--r8jz45g.example.com"), "英文")
+	for _, ok := range []string{"a.b+c_d-e@example.com", "a@123.example.com", "a@1a.example.org",
+		"a@local.example.net", "a@localhost.example.com"} {
 		assert.NoError(t, notify.CheckAddress(ok), ok)
 	}
 }

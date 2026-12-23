@@ -53,8 +53,8 @@ type AddressState struct {
 }
 
 // CheckAddress accepts one plain address: no name, no space, no line break or
-// other control character, ASCII only, a domain with a dot that is no IP
-// address, at most MaxAddressLen characters. An internationalised address is
+// other control character, ASCII only, a domain with a dot whose last label is
+// letters and is no local one, at most MaxAddressLen characters. An internationalised address is
 // refused for now, in either of its forms.
 func CheckAddress(address string) error {
 	bad := func() error { return fmt.Errorf("%w: 信箱的格式不對", domainerr.ErrInvalidArgument) }
@@ -82,17 +82,24 @@ func CheckAddress(address string) error {
 	// itself or to whatever the address names.
 	domain := address[strings.LastIndexByte(address, '@')+1:]
 	labels := strings.Split(strings.ToLower(domain), ".")
-	if len(labels) < 2 || strings.HasPrefix(domain, "[") || allDigits(labels[len(labels)-1]) {
-		return bad()
-	}
 	if slices.ContainsFunc(labels, func(l string) bool { return strings.HasPrefix(l, "xn--") }) {
 		return ascii()
+	}
+	last := labels[len(labels)-1]
+	if len(labels) < 2 || !allLetters(last) || slices.Contains(localDomains, last) {
+		return bad()
 	}
 	return nil
 }
 
-func allDigits(s string) bool {
-	return strings.Trim(s, "0123456789") == ""
+// localDomains are the top labels of names that stay on a machine or a network,
+// or are reserved to lead nowhere.
+var localDomains = []string{"localhost", "local", "localdomain", "internal", "invalid"}
+
+// allLetters is whether s is a non-empty run of lower case ASCII letters: no
+// number, in any base, names a mail domain.
+func allLetters(s string) bool {
+	return s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz") == ""
 }
 
 // AddressHash is how mail_sends names an address: the SHA-256 of its lower
