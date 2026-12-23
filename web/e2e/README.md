@@ -32,11 +32,62 @@ Playwright with the installed Chrome (no browser download). Commands run from `w
 
 ## Seed reset
 
-The specs that write (`flow-2`, `-3`, `-4`, `-8` and the three `*-pages` specs) first reset the database by running
+The specs that write (`flow-2`, `-3`, `-4`, `-8`, `-10` and the three `*-pages` specs) first reset the database by running
 the shell command in `E2E_SEED_RESET` from the repo root, e.g.
 `docker compose -p <project> --env-file <file> -f deploy/docker-compose.yml run --rm api seed -reset`; unset, they
 fail. The config runs one worker so no test overlaps a reset; for the same reason, run one Playwright process per
 stack at a time.
+
+## Letters and channel messages (`flow-10`)
+
+`flow-10` has two tests. One is for a site without mail and channels, which is what CI runs. The other needs a
+stack that sends to `outbox-receiver.mjs`, a stand-in for the mail server and Discord that writes each letter and
+post to a file; without `E2E_OUTBOX_DIR` it is skipped.
+
+The stack is a second one (`../../deploy/README.md`「設定」) whose env file, say `/abs/post.env`, also has:
+
+```
+APP_ENV=development
+BUYGO_DEV_LOGIN=true
+BUYGO_SITE_PORT=8040
+BUYGO_STORAGE_PORT=8353
+DB_PUBLISH_PORT=5462
+BUYGO_SITE_ORIGIN=http://localhost:8040
+BUYGO_ENV_FILE=/abs/post.env
+BUYGO_SMTP_HOST=127.0.0.1
+BUYGO_SMTP_PORT=2525
+BUYGO_SMTP_USERNAME=e2e
+BUYGO_SMTP_PASSWORD=not-a-secret
+BUYGO_MAIL_FROM=BuyGo <no-reply@example.com>
+BUYGO_DISCORD_WEBHOOKS=true
+BUYGO_DISCORD_WEBHOOK_BASE=http://127.0.0.1:9000
+```
+
+The API sends without TLS only to its own loopback, so the receiver runs in the API container's network
+namespace. From the repo root:
+
+```bash
+export BUYGO_ENV_FILE=/abs/post.env
+dc="docker compose -p buygo-post --env-file $BUYGO_ENV_FILE -f deploy/docker-compose.yml"
+$=dc up --build -d && $=dc run --rm api seed
+mkdir -p /abs/outbox
+docker run -d --name buygo-post-receiver --network container:$($=dc ps -q api) \
+  -v /abs/outbox:/out -v "$PWD/web/e2e/outbox-receiver.mjs:/receiver.mjs:ro" node:26-alpine node /receiver.mjs
+```
+
+(`$=dc` splits the words in zsh; in bash write `$dc`.) Whenever the API container is made again, remove the
+receiver and start it again. Then, from `web/`, with the three variables of this test:
+
+```bash
+export E2E_STACK_URL=http://localhost:8040 E2E_DEV_URL=http://localhost:8040
+export E2E_SEED_RESET="$dc run --rm api seed -reset"
+export E2E_OUTBOX_DIR=/abs/outbox
+export E2E_OUTBOX_DUE="$dc exec -T db psql -U buygo -d buygo -c 'UPDATE notifications SET not_before = now() WHERE done_at IS NULL'"
+npx playwright test --project=flows flow-10
+```
+
+`E2E_OUTBOX_DUE` makes what waits 10 minutes due; the sending loops still run once a minute, so the test takes
+about five minutes. To stop: `docker rm -f buygo-post-receiver && $=dc down -v --rmi local`.
 
 ## Writing specs
 
