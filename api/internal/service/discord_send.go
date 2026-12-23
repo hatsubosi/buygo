@@ -163,19 +163,14 @@ func (s *ChannelService) words(row notify.Row, ch *notify.Channel) string {
 }
 
 // plainText keeps a name from being read as Discord's markup: it goes on one
-// line, with every character that starts some of it escaped.
+// line as in a letter, with every character that starts some of it escaped.
 func plainText(name string) string {
 	var b strings.Builder
-	for _, r := range name {
-		switch {
-		case r == '\n' || r == '\r' || r == '\t':
-			b.WriteByte(' ')
-		default:
-			if strings.ContainsRune("\\*_~`|>#-[]()<", r) {
-				b.WriteByte('\\')
-			}
-			b.WriteRune(r)
+	for _, r := range oneLine(name) {
+		if strings.ContainsRune("\\*_~`|>#-[]()<", r) {
+			b.WriteByte('\\')
 		}
+		b.WriteRune(r)
 	}
 	return b.String()
 }

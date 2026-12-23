@@ -185,6 +185,16 @@ func TestRule_NT27_Messages(t *testing.T) {
 	assert.True(t, strings.HasPrefix(e.got[2], "團購已截止：d\n"), e.got[2])
 }
 
+// A name cannot turn the words and the address after it around.
+func TestRule_NT27_NameHasNoBidiControls(t *testing.T) {
+	e := newChannelEnv(t)
+	gb := e.groupBuy(t, "a", "open")
+	e.exec(t, `UPDATE group_buys SET title = ? WHERE id = ?`, "\u202e零\u2066食\u200f團\u061c", gb)
+	e.queue(t, notify.KindDiscordOpened, gb)
+	e.send(t)
+	assert.Equal(t, []string{"開放下單了：零食團\nhttps://buygo.example/g/" + gb}, e.got)
+}
+
 func TestRule_NT27_StateCheckedWhenSent(t *testing.T) {
 	e := newChannelEnv(t)
 	past, future := orderT0.Add(-time.Hour), orderT0.Add(time.Hour)
