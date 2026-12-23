@@ -116,6 +116,33 @@ func TestRule_NT29_OnceInADay(t *testing.T) {
 	assert.Len(t, r.reminded(t), 2)
 }
 
+// A reminder that never went does not count against the day's one: the
+// deadline moved before it was sent, or sending was given up.
+func TestRule_NT29_AnUnsentReminderDoesNotBlockTheNext(t *testing.T) {
+	for _, outcome := range []notify.Outcome{notify.OutcomeSkipped, notify.OutcomeGaveUp} {
+		r := newRemindShop(t)
+		r.regular(t)
+		r.scan(t)
+		require.Len(t, r.reminded(t), 1)
+		r.mail.exec(t, `UPDATE notifications SET done_at = ?, outcome = ?`, r.clk.Now(), string(outcome))
+		r.clk.Advance(12 * time.Hour)
+		r.deadlineIn(t, 24*time.Hour)
+		r.scan(t)
+		assert.Len(t, r.reminded(t), 2, outcome)
+	}
+}
+
+// One that is still waiting does count.
+func TestRule_NT29_AWaitingReminderCounts(t *testing.T) {
+	r := newRemindShop(t)
+	r.regular(t)
+	r.scan(t)
+	r.clk.Advance(5 * time.Minute)
+	r.deadlineIn(t, 3*time.Hour)
+	r.scan(t)
+	assert.Len(t, r.reminded(t), 1)
+}
+
 // A group buy only the signed in see reminds nobody.
 func TestRule_NT29_OnlyPublicOnes(t *testing.T) {
 	r := newRemindShop(t)

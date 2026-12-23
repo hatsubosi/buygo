@@ -147,11 +147,12 @@ func deadlineNotices(tx *gorm.DB, d notify.Due, now time.Time, letters, messages
 	}
 	var users []string
 	// One reminder a day to a person about one, however often its deadline
-	// is changed.
+	// is changed. A row that was skipped or given up told them nothing.
 	err = tx.Raw(k.remindees()+` AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.kind = @kind
-		AND n.subject_id = @id AND n.user_id = u.id AND n.created_at > @day) ORDER BY j.user_id`,
+		AND n.subject_id = @id AND n.user_id = u.id AND n.created_at > @day
+		AND (n.done_at IS NULL OR n.outcome = @sent)) ORDER BY j.user_id`,
 		map[string]any{"creator": creator[0], "id": d.ID, "kind": string(notify.KindDeadlineSoon),
-			"day": now.Add(-24 * time.Hour)}).Scan(&users).Error
+			"day": now.Add(-24 * time.Hour), "sent": string(notify.OutcomeSent)}).Scan(&users).Error
 	if err != nil {
 		return nil, err
 	}
