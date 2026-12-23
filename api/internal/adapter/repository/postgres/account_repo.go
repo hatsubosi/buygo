@@ -95,8 +95,10 @@ var clearUser = []string{
 	`UPDATE registrations SET contact_platform = @platform, contact_handle = @handle, note = NULL WHERE user_id = @id`,
 	`UPDATE payments SET account_last5 = NULL, reject_reason = NULL WHERE (account_last5 IS NOT NULL OR reject_reason IS NOT NULL) AND (order_id IN (SELECT id FROM orders WHERE user_id = @id)
 		OR registration_id IN (SELECT id FROM registrations WHERE user_id = @id))`,
-	`UPDATE group_buys SET organizer_contacts = '[]', transfer_instructions = NULL WHERE creator_id = @id`,
-	`UPDATE events SET organizer_contacts = '[]', transfer_instructions = NULL WHERE creator_id = @id`,
+	`UPDATE group_buys SET organizer_contacts = '[]', transfer_instructions = NULL, discord_webhook_url = NULL,
+		discord_webhook_failed_at = NULL WHERE creator_id = @id`,
+	`UPDATE events SET organizer_contacts = '[]', transfer_instructions = NULL, discord_webhook_url = NULL,
+		discord_webhook_failed_at = NULL WHERE creator_id = @id`,
 	`DELETE FROM group_buy_managers WHERE user_id = @id`,
 	`DELETE FROM event_managers WHERE user_id = @id`,
 	`UPDATE manager_invites SET revoked_at = @now WHERE created_by = @id AND used_at IS NULL AND revoked_at IS NULL`,

@@ -27,7 +27,8 @@ var archiveClears = []archiveClear{
 	{
 		noun: "group buy",
 		due: `SELECT g.id FROM group_buys g WHERE g.archived_at <= ? AND (
-			EXISTS (SELECT 1 FROM orders o WHERE o.group_buy_id = g.id
+			g.discord_webhook_url IS NOT NULL OR g.discord_webhook_failed_at IS NOT NULL
+			OR EXISTS (SELECT 1 FROM orders o WHERE o.group_buy_id = g.id
 				AND (o.recipient_name IS NOT NULL OR o.recipient_phone IS NOT NULL OR o.address IS NOT NULL))
 			OR EXISTS (SELECT 1 FROM orders o JOIN payments p ON p.order_id = o.id
 				WHERE o.group_buy_id = g.id AND p.account_last5 IS NOT NULL)
@@ -37,6 +38,9 @@ var archiveClears = []archiveClear{
 		lock:         `SELECT id FROM group_buys WHERE id = ? AND archived_at <= ? FOR UPDATE`,
 		lockChildren: `SELECT id FROM orders WHERE group_buy_id = ? ORDER BY id FOR UPDATE`,
 		clear: []string{
+			// The channel's address goes with the personal data (NT-30).
+			`UPDATE group_buys SET discord_webhook_url = NULL, discord_webhook_failed_at = NULL WHERE id = ?
+				AND (discord_webhook_url IS NOT NULL OR discord_webhook_failed_at IS NOT NULL)`,
 			`UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL WHERE group_buy_id = ?
 				AND (recipient_name IS NOT NULL OR recipient_phone IS NOT NULL OR address IS NOT NULL)`,
 			`UPDATE payments SET account_last5 = NULL WHERE account_last5 IS NOT NULL
@@ -48,7 +52,8 @@ var archiveClears = []archiveClear{
 	{
 		noun: "event",
 		due: `SELECT e.id FROM events e WHERE e.archived_at <= ? AND (
-			EXISTS (SELECT 1 FROM registrations r JOIN payments p ON p.registration_id = r.id
+			e.discord_webhook_url IS NOT NULL OR e.discord_webhook_failed_at IS NOT NULL
+			OR EXISTS (SELECT 1 FROM registrations r JOIN payments p ON p.registration_id = r.id
 				WHERE r.event_id = e.id AND p.account_last5 IS NOT NULL)
 			OR EXISTS (SELECT 1 FROM registrations r WHERE r.event_id = e.id AND r.user_id IS NULL
 				AND (r.walk_in_name <> '' OR r.note <> '')))
@@ -56,6 +61,9 @@ var archiveClears = []archiveClear{
 		lock:         `SELECT id FROM events WHERE id = ? AND archived_at <= ? FOR UPDATE`,
 		lockChildren: `SELECT id FROM registrations WHERE event_id = ? ORDER BY id FOR UPDATE`,
 		clear: []string{
+			// The channel's address goes with the personal data (NT-30).
+			`UPDATE events SET discord_webhook_url = NULL, discord_webhook_failed_at = NULL WHERE id = ?
+				AND (discord_webhook_url IS NOT NULL OR discord_webhook_failed_at IS NOT NULL)`,
 			// A walk-in has no account to delete: what was typed about them goes
 			// here. '' keeps the row a walk-in (RG-21).
 			`UPDATE registrations SET walk_in_name = '', note = NULL WHERE event_id = ? AND user_id IS NULL

@@ -801,10 +801,11 @@ mode == login：
 
 ```
 ClearArchivedPersonalData(now)：cutoff = now − 90 天
-  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼）與活動（付款紀錄有後五碼，或現場報名有名字或備註）
+  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼，或還留著 Discord 網址或失效標記）與活動（付款紀錄有後五碼，或現場報名有名字或備註，或還留著那兩欄）
   每一個各用一筆交易，照「共通：鎖的順序」：
      SELECT ... FROM group_buys（或 events）WHERE id = ? AND archived_at <= cutoff FOR UPDATE   # 剛被還原就跳過
      依 ID 由小到大鎖它的 orders（或 registrations）
+     UPDATE group_buys（或 events）SET discord_webhook_url = NULL, discord_webhook_failed_at = NULL（NT-30；原本就是空的不動）
      UPDATE registrations SET walk_in_name = '', note = NULL WHERE user_id IS NULL AND (walk_in_name <> '' OR note <> '')   # 只有活動的現場報名（RG-21）
      UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL（原本就都是空的不動）
      UPDATE payments SET account_last5 = NULL（原本就是空的不動）
@@ -833,6 +834,7 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 - `favorite_vips` 兩邊都刪；`group_buy_vips` 只刪他沒有訂單的團購的列（有訂單的保留，應付金額才不會變，AU-15）。
 - 他每一張訂單的國內追蹤號碼（TN-07）在同一個交易裡刪除（連同備註），列只在握著他的訂單鎖時動；同一個團購別人的訂單與海外的號碼不動。
 - 付款的 `account_last5` 與 `reject_reason`（PY-07，經營者退回時寫給本人的理由）在同一句 `UPDATE` 清掉，列與鎖和清後五碼的一樣（他的訂單與報名已鎖），不加鎖。退回的付款、金額與 `order_adjustments.label`（AJ-05）不動：刪除只在訂單都結清後才做，理由已經沒有用處，而調整說明解釋的金額還留在經營者的帳上。營運者重做（AU-20）走同一個 `Delete`，所以一樣清。
+- 他**創建**的團購與活動的 `discord_webhook_url` 與 `discord_webhook_failed_at` 在清聯絡方式的同一句 `UPDATE` 清掉（NT-30），鎖的順序不變。
 - 聯絡方式欄位不能是空的，所以平台寫 `other`、帳號寫「已刪除」。名稱寫「已刪除的使用者」。報到碼留著，它不含個資。
 - `GetMyDeletionBlockers` 用同一個判斷，從一個快照讀，不上鎖。
 - 營運者重做（AU-20，`cmd/admin delete-user`）走同一個 `AccountRepository.Delete`，鎖的順序和上面完全一樣，檢查也是同一個函式，只少了「本人這次請求」才有的三項：登入狀態、存取權杖、輸入名稱。停權、AU-16、AU-17 照擋。已刪除的和從來沒有的分開回報：`Delete` 回 `NotFound` 時再查一次 `deleted_at IS NOT NULL`（已刪除，不算失敗）。每個 ID 各開一筆交易；沒有任何跳過檢查的選項。
