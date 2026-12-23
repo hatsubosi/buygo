@@ -319,8 +319,22 @@ describe('EventPaymentsPageComponent: 通知還沒付清的人', () => {
     button(el)!.click();
     await settle();
     expect(events.remindUnpaid).toHaveBeenCalledWith('e1');
-    expect(toast).toHaveBeenCalledWith('會通知 2 人');
+    expect(toast).toHaveBeenCalledWith('會寄通知信給 2 人');
     expect(frame.refresh).toHaveBeenCalled();
+  });
+
+  it('says so when those who owe cannot be mailed', async () => {
+    const { el, events, settle } = await setup(LifecycleStatus.OPEN, {}, { mailEnabled: true });
+    events.remindUnpaid.mockRejectedValue(
+      new ConnectError(
+        '還沒付清的人都收不到通知信（信箱未確認或通知信已關閉）',
+        Code.FailedPrecondition,
+      ),
+    );
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    button(el)!.click();
+    await settle();
+    expect(toast.mock.calls[0][0]).toContain('還沒付清的人都收不到通知信');
   });
 
   it('is absent when the site sends no mail', async () => {

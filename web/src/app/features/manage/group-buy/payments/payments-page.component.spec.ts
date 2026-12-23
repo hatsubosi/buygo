@@ -484,7 +484,7 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
     button(el)!.click();
     await settle();
     expect(manager.remindUnpaid).toHaveBeenCalledWith('g1');
-    expect(toast).toHaveBeenCalledWith('會通知 3 人');
+    expect(toast).toHaveBeenCalledWith('會寄通知信給 3 人');
     expect(manager.openGroupBuy).toHaveBeenCalledWith('g1');
   });
 
@@ -495,6 +495,20 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
     button(el)!.click();
     await settle();
     expect(toast).toHaveBeenCalledWith('沒有可以通知的人');
+  });
+
+  it('says so when those who owe cannot be mailed', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.OPEN, groupBuy: open });
+    manager.remindUnpaid.mockRejectedValue(
+      new ConnectError(
+        '還沒付清的人都收不到通知信（信箱未確認或通知信已關閉）',
+        Code.FailedPrecondition,
+      ),
+    );
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    button(el)!.click();
+    await settle();
+    expect(toast.mock.calls[0][0]).toContain('還沒付清的人都收不到通知信');
   });
 
   it('shows why the server refused', async () => {

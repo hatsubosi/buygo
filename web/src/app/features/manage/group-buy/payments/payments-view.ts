@@ -223,5 +223,5 @@ export function remindButton(
 
 /** The toast after the button: letters go out a little later, to those who take mail. */
 export function remindedText(count: number): string {
-  return count > 0 ? `會通知 ${count} 人` : '沒有可以通知的人';
+  return count > 0 ? `會寄通知信給 ${count} 人` : '沒有可以通知的人';
 }

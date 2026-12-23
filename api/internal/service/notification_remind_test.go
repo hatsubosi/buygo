@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 	"github.com/hatsubosi/buygo/api/internal/service"
@@ -18,6 +19,12 @@ func (sh *shop) remind(t *testing.T) int {
 	n, err := sh.svc.RemindUnpaidGroupBuy(sh.orgCtx, sh.gb.ID)
 	require.NoError(t, err)
 	return n
+}
+
+// reachable confirms every address, so a reminder can reach anybody.
+func reachable(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	require.NoError(t, db.Exec(`UPDATE users SET email_confirmed_at = now() WHERE deleted_at IS NULL`).Error)
 }
 
 func (sh *shop) remindedAt(t *testing.T) *time.Time {
@@ -41,6 +48,7 @@ func TestRule_NT19_RemindUnpaid(t *testing.T) {
 	sh.save(t, sh.orgCtx, sh.order(want(sh.m, 1)))
 
 	forgetReports(t, sh.db)
+	reachable(t, sh.db)
 	assert.Equal(t, 2, sh.remind(t))
 	assert.ElementsMatch(t, []string{unpaid.UserID, part.UserID}, told(t, sh.db, notify.KindAmountDueReminder))
 	for _, r := range outbox(t, sh.db) {
@@ -56,6 +64,7 @@ func TestRule_NT19_OnceADay(t *testing.T) {
 	assert.Equal(t, 0, sh.remind(t))
 	assert.Nil(t, sh.remindedAt(t), "a press that told nobody does not use up the day")
 	sh.ordered(t)
+	reachable(t, sh.db)
 	assert.Equal(t, 1, sh.remind(t))
 	first := *sh.remindedAt(t)
 
@@ -111,6 +120,7 @@ func TestRule_NT19_Refused(t *testing.T) {
 func TestRule_NT19_OneTransaction(t *testing.T) {
 	sh := newShop(t).mailing()
 	_, o := sh.ordered(t)
+	reachable(t, sh.db)
 	atomicNotice(t, sh.db, notify.KindAmountDueReminder, []string{o.UserID},
 		func() any { return sh.remindedAt(t) },
 		func() error { _, err := sh.svc.RemindUnpaidGroupBuy(sh.orgCtx, sh.gb.ID); return err })
@@ -121,6 +131,7 @@ func TestRule_NT19_OneTransaction(t *testing.T) {
 func TestRule_NT19_AccessToken(t *testing.T) {
 	sh := newShop(t).mailing()
 	sh.ordered(t)
+	reachable(t, sh.db)
 	n, err := sh.svc.RemindUnpaidGroupBuy(tokenContext(sh.org), sh.gb.ID)
 	require.NoError(t, err)
 	assert.Equal(t, 1, n)
@@ -155,6 +166,7 @@ func TestRule_NT19_Letter(t *testing.T) {
 func TestRule_NT19_View(t *testing.T) {
 	sh := newShop(t).mailing()
 	ctx, _ := sh.ordered(t)
+	reachable(t, sh.db)
 	sh.remind(t)
 	v, err := sh.svc.GetGroupBuy(sh.orgCtx, sh.gb.ID)
 	require.NoError(t, err)
@@ -215,4 +227,57 @@ func TestRule_NT19_RemindUnpaidEvent(t *testing.T) {
 	require.NoError(t, ev.db.Exec(`UPDATE events SET status = 'archived', archived_at = now(), unpaid_reminded_at = NULL WHERE id = ?`, ev.evID).Error)
 	_, err = ev.events.RemindUnpaidEvent(ev.orgCtx, ev.evID)
 	require.ErrorIs(t, err, service.ErrFailedPrecondition, "archived")
+}
+
+// Only those who can be mailed now are counted and recorded. When nobody who
+// owes can be, the press is refused and the day is not used up.
+func TestRule_NT19_OnlyTheReachable(t *testing.T) {
+	cannot := map[string]string{
+		"unconfirmed":  `UPDATE users SET email_confirmed_at = NULL WHERE id = ?`,
+		"switched off": `UPDATE users SET notify_activity = false WHERE id = ?`,
+		"suspended":    `UPDATE users SET suspended_at = now() WHERE id = ?`,
+		"deleted": `UPDATE users SET deleted_at = now(), email = NULL, email_confirmed_at = NULL,
+			notify_activity = false, notify_deadline = false WHERE id = ?`,
+		"no address": `UPDATE users SET email = '', email_confirmed_at = NULL WHERE id = ?`,
+	}
+	t.Run("group buy", func(t *testing.T) {
+		sh := newShop(t).mailing()
+		var out []string
+		for _, change := range cannot {
+			_, o := sh.ordered(t)
+			require.NoError(t, sh.db.Exec(`UPDATE users SET email_confirmed_at = now() WHERE id = ?`, o.UserID).Error)
+			require.NoError(t, sh.db.Exec(change, o.UserID).Error)
+			out = append(out, o.UserID)
+		}
+		_, err := sh.svc.RemindUnpaidGroupBuy(sh.orgCtx, sh.gb.ID)
+		require.ErrorIs(t, err, service.ErrFailedPrecondition)
+		assert.ErrorContains(t, err, "還沒付清的人都收不到通知信")
+		assert.Empty(t, outbox(t, sh.db))
+		assert.Nil(t, sh.remindedAt(t))
+
+		_, o := sh.ordered(t)
+		require.NoError(t, sh.db.Exec(`UPDATE users SET email_confirmed_at = now() WHERE id = ?`, o.UserID).Error)
+		assert.Equal(t, 1, sh.remind(t))
+		assert.Equal(t, []string{o.UserID}, told(t, sh.db, notify.KindAmountDueReminder))
+		assert.NotNil(t, sh.remindedAt(t))
+		assert.Len(t, out, len(cannot))
+	})
+	t.Run("event", func(t *testing.T) {
+		ev := newRegEnv(t, nil).mailing()
+		u, ctx := ev.member(t)
+		ev.register(t, ctx, seat(ev.items[0], 1))
+		_, err := ev.events.RemindUnpaidEvent(ev.orgCtx, ev.evID)
+		require.ErrorIs(t, err, service.ErrFailedPrecondition)
+		assert.ErrorContains(t, err, "還沒付清的人都收不到通知信")
+		assert.Empty(t, outbox(t, ev.db))
+		v, err := ev.events.GetEvent(ev.orgCtx, ev.evID)
+		require.NoError(t, err)
+		assert.Nil(t, v.Event.UnpaidRemindedAt)
+
+		reachable(t, ev.db)
+		n, err := ev.events.RemindUnpaidEvent(ev.orgCtx, ev.evID)
+		require.NoError(t, err)
+		assert.Equal(t, 1, n)
+		assert.Equal(t, []string{u.ID}, told(t, ev.db, notify.KindAmountDueReminder))
+	})
 }

@@ -3,6 +3,7 @@ package postgres
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
 	"slices"
@@ -87,6 +88,32 @@ func writeOrderNotices(tx *gorm.DB, notices groupbuy.OrderNotices, gb *groupbuy.
 	return writeNotifications(tx, rows)
 }
 
+// mailable keeps the rows whose recipient a letter can reach now: an active
+// account with a confirmed address and the order-and-management switch on. A
+// plain read, so it locks nothing. When there were rows and none is left, the
+// press is refused: nobody would get anything.
+func mailable(tx *gorm.DB, rows []notify.Pending) ([]notify.Pending, error) {
+	if len(rows) == 0 {
+		return rows, nil
+	}
+	users := make([]string, len(rows))
+	for i, r := range rows {
+		users[i] = r.UserID
+	}
+	var found []string
+	err := tx.Raw(`SELECT id FROM users WHERE id = ANY(?::uuid[]) AND deleted_at IS NULL AND suspended_at IS NULL
+		AND coalesce(email, '') <> '' AND email_confirmed_at IS NOT NULL AND notify_activity`,
+		pq.Array(users)).Scan(&found).Error
+	if err != nil {
+		return nil, err
+	}
+	rows = slices.DeleteFunc(rows, func(r notify.Pending) bool { return !slices.Contains(found, r.UserID) })
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("%w: 還沒付清的人都收不到通知信（信箱未確認或通知信已關閉）", domainerr.ErrFailedPrecondition)
+	}
+	return rows, nil
+}
+
 // stampAndRecord ends a reminder: with anybody to tell, it stamps the row of
 // table and records the letters.
 func stampAndRecord(tx *gorm.DB, table, id string, now time.Time, rows []notify.Pending) error {
@@ -129,6 +156,9 @@ func (r *GroupBuyRepository) RemindUnpaid(ctx context.Context, id string, now ti
 		if err != nil {
 			return err
 		}
+		if rows, err = mailable(tx, rows); err != nil {
+			return err
+		}
 		n = len(rows)
 		return stampAndRecord(tx, "group_buys", id, now, rows)
 	})
@@ -165,6 +195,9 @@ func (r *EventRepository) RemindUnpaid(ctx context.Context, id string, now time.
 		}
 		rows, err := due(ev, regs)
 		if err != nil {
+			return err
+		}
+		if rows, err = mailable(tx, rows); err != nil {
 			return err
 		}
 		n = len(rows)
