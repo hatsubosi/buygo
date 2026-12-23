@@ -277,3 +277,107 @@ func TestRule_NT24_WaitingReportStaysBehind(t *testing.T) {
 	assert.Empty(t, lastReport(t, sh, sh.org.ID).Outcome)
 	assert.Zero(t, lastReport(t, sh, sh.org.ID).Attempts)
 }
+
+// A member who keeps reporting while the server refuses every letter does not
+// make the retries come any sooner: the row waiting for its retry holds the
+// newer ones, so the tries, the quota they take and the other letter in it
+// keep the schedule they have with no report at all.
+func TestRule_NT24_ReportsDoNotBreakTheBackoff(t *testing.T) {
+	for name, failure := range map[string]notify.Failure{
+		"no answer": notify.FailureUnanswered, "message refused": notify.FailureMessage,
+		"asked to try later": notify.FailureTemporary, "recipient refused": notify.FailureRecipient,
+	} {
+		t.Run(name, func(t *testing.T) {
+			// sixHours is the tries, the letters counted and when the other
+			// kind's row was given up (0: it was not).
+			sixHours := func(reports bool) (tries, counted int, gaveUp time.Duration) {
+				sh, e := mailShop(t, 0)
+				e.confirm(t, sh.org.ID, "org@example.com")
+				ctx, o := sh.ordered(t)
+				e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+					VALUES (gen_random_uuid(), 'made_creator', ?, ?, ?, ?, ?)`, sh.org.ID, sh.gb.ID, sh.gb.ID, sh.clk.Now(), sh.clk.Now())
+				sh.addPayment(t, ctx, o.ID, cash(1))
+				e.mailer.on = failing(failure)
+				start := sh.clk.Now()
+				for m := 1; m <= 360; m++ {
+					sh.clk.Advance(time.Minute)
+					if reports && m%11 == 0 {
+						e.exec(t, `DELETE FROM payments`) // withdrawn
+						sh.addPayment(t, ctx, o.ID, cash(1))
+					}
+					e.send(t)
+					var n int
+					require.NoError(t, e.db.Raw(`SELECT count(*) FROM notifications
+						WHERE kind = 'made_creator' AND outcome = 'gave_up'`).Scan(&n).Error)
+					if gaveUp == 0 && n == 1 {
+						gaveUp = sh.clk.Now().Sub(start)
+					}
+				}
+				require.NoError(t, e.db.Raw(`SELECT count(*) FROM mail_sends`).Scan(&counted).Error)
+				return len(e.mailer.calls), counted, gaveUp
+			}
+			tries, counted, gaveUp := sixHours(false)
+			require.LessOrEqual(t, tries, 6)
+			withTries, withCounted, withGaveUp := sixHours(true)
+			assert.LessOrEqual(t, withTries, 6)
+			assert.LessOrEqual(t, withCounted, max(counted, 6))
+			assert.Equal(t, gaveUp, withGaveUp, "the other row is given up no sooner")
+		})
+	}
+}
+
+// While a row waits for its retry nothing of its key is claimed. When the
+// wait ends it takes the newer ones with it, the ones not yet due too, as
+// one letter.
+func TestRule_NT24_WaitingForARetryHoldsTheKey(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	old := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	require.Len(t, e.claim(t), 1)
+	claimed := sh.clk.Now()
+	require.NoError(t, e.repo.Defer(context.Background(), []string{old}, claimed, claimed.Add(time.Hour)))
+	sh.clk.Advance(30 * time.Minute)
+	newer := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.Empty(t, e.claim(t))
+	sh.clk.Advance(30*time.Minute - time.Second)
+	assert.Empty(t, e.claim(t))
+	// One not yet due goes along too.
+	e.exec(t, `UPDATE notifications SET not_before = ? WHERE id = ?`, claimed.Add(2*time.Hour), newer)
+	sh.clk.Advance(time.Second)
+	assert.ElementsMatch(t, []string{old, newer}, e.claim(t))
+}
+
+// The same through the loop: one letter, every row ends sent, and nothing
+// follows six hours later.
+func TestRule_NT24_BackoffEndsInOneLetter(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	e.confirm(t, sh.org.ID, "org@example.com")
+	ctx, o := sh.ordered(t)
+	sh.addPayment(t, ctx, o.ID, cash(1))
+	sh.clk.Advance(notify.Delay)
+	e.mailer.on = failing(notify.FailureTemporary)
+	require.Zero(t, e.send(t))
+	e.mailer.on = nil
+	sh.clk.Advance(4 * time.Minute)
+	sh.addPayment(t, ctx, o.ID, cash(1)) // due in ten minutes
+	sh.clk.Advance(time.Minute + time.Second)
+	e.mailer.calls = nil
+	require.Equal(t, 1, e.send(t))
+	assert.Contains(t, e.mailer.calls[0].Body, "有 2 筆付款待確認")
+	for _, r := range outbox(t, sh.db) {
+		assert.Equal(t, "sent", r.Outcome, "%+v", r)
+	}
+	sh.clk.Advance(7 * time.Hour)
+	assert.Zero(t, e.send(t))
+}
+
+// A letter that never reached the server is taken back whole: it is tried
+// again the next round, and holds nothing.
+func TestRule_NT24_AReleasedRowGoesNextRound(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	old := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	require.Len(t, e.claim(t), 1)
+	require.NoError(t, e.repo.Release(context.Background(), []string{old}, sh.clk.Now()))
+	sh.clk.Advance(5*time.Minute + time.Second)
+	newer := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.ElementsMatch(t, []string{old, newer}, e.claim(t))
+}
