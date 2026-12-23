@@ -323,6 +323,7 @@ export type GroupBuy = Message<"buygo.v1.GroupBuy"> & {
   /**
    * Only for the creator and managers: whether the site posts to Discord
    * channels, whether this group buy names one, and whether posting to it failed.
+   * No list carries these three; GetGroupBuy and the writes do.
    *
    * @generated from field: bool discord_enabled = 19;
    */

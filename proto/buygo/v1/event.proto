@@ -272,6 +272,7 @@ message Event {
   google.protobuf.Timestamp unpaid_reminded_at = 16;
   // Only for the creator and managers: whether the site posts to Discord
   // channels, whether this event names one, and whether posting to it failed.
+  // No list carries these three; GetEvent and the writes do.
   bool discord_enabled = 17;
   bool discord_webhook_set = 18;
   bool discord_webhook_failed = 19;

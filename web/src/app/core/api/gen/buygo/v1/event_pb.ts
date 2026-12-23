@@ -364,6 +364,7 @@ export type Event = Message<"buygo.v1.Event"> & {
   /**
    * Only for the creator and managers: whether the site posts to Discord
    * channels, whether this event names one, and whether posting to it failed.
+   * No list carries these three; GetEvent and the writes do.
    *
    * @generated from field: bool discord_enabled = 17;
    */

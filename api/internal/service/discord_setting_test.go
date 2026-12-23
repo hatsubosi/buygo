@@ -290,3 +290,58 @@ func TestRule_NT25_EventSettingsLeaveTheWebhook(t *testing.T) {
 	assert.Equal(t, hookURL, url)
 	assert.True(t, failed)
 }
+
+// No list carries the channel fields, also not to those who run one: only the
+// single read and the answers of writes do, as with the other private
+// settings (GB-19).
+func TestRule_NT25_ListsCarryNoChannelFields(t *testing.T) {
+	sh := newShop(t).channels()
+	_, err := sh.svc.SetDiscordWebhook(sh.orgCtx, sh.gb.ID, hookURL)
+	require.NoError(t, err)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET discord_webhook_failed_at = now() WHERE id = ?`, sh.gb.ID).Error)
+	admin := fixtures.AuthContext(fixtures.User(t, sh.db, "list-admin", user.RoleSysAdmin))
+
+	var seen []*service.GroupBuyView
+	public, _, err := sh.svc.ListGroupBuys(sh.orgCtx, 50, 0)
+	require.NoError(t, err)
+	managed, _, err := sh.svc.ListManagerGroupBuys(sh.orgCtx, false, 50, 0)
+	require.NoError(t, err)
+	all, _, err := sh.svc.ListAllGroupBuys(admin, "", 50, 0)
+	require.NoError(t, err)
+	require.NotEmpty(t, public)
+	require.NotEmpty(t, managed)
+	require.NotEmpty(t, all)
+	seen = append(append(seen, public...), all...)
+	for _, m := range managed {
+		seen = append(seen, &m.GroupBuyView)
+	}
+	for _, v := range seen {
+		assert.False(t, v.DiscordEnabled || v.GroupBuy.DiscordSet || v.GroupBuy.DiscordFailed)
+	}
+
+	e := newEvEnv(t)
+	e.events = service.NewEventService(postgres.NewEventRepository(e.db), e.clk.Now, service.WithEventDiscord())
+	id := e.readyEvent(t)
+	_, err = e.events.SetDiscordWebhook(e.orgCtx, id, hookURL)
+	require.NoError(t, err)
+	e.putEvent(t, id, lifecycle.Open, nil)
+	require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_failed_at = now() WHERE id = ?`, id).Error)
+
+	var events []*service.EventView
+	publicEvents, _, err := e.events.ListEvents(e.orgCtx, 50, 0)
+	require.NoError(t, err)
+	managedEvents, _, err := e.events.ListManagerEvents(e.orgCtx, false, 50, 0)
+	require.NoError(t, err)
+	allEvents, _, err := e.events.ListAllEvents(e.adminCtx, "", 50, 0)
+	require.NoError(t, err)
+	require.NotEmpty(t, publicEvents)
+	require.NotEmpty(t, managedEvents)
+	require.NotEmpty(t, allEvents)
+	events = append(append(events, publicEvents...), allEvents...)
+	for _, m := range managedEvents {
+		events = append(events, &m.EventView)
+	}
+	for _, v := range events {
+		assert.False(t, v.DiscordEnabled || v.Event.DiscordSet || v.Event.DiscordFailed)
+	}
+}

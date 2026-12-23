@@ -52,7 +52,7 @@ func NewGroupBuyService(repo groupbuy.Repository, now func() time.Time, opts ...
 type GroupBuyView struct {
 	// MailEnabled, only when CanManage: the site sends mail (NT-19).
 	MailEnabled bool
-	// DiscordEnabled, only when CanManage: the site posts to Discord
+	// DiscordEnabled, only when CanManage and not in a list: the site posts to Discord
 	// channels (NT-25).
 	DiscordEnabled  bool
 	GroupBuy        *groupbuy.GroupBuy
@@ -122,7 +122,7 @@ func (s *GroupBuyService) viewAs(gb *groupbuy.GroupBuy, c caller, access groupbu
 	}
 	gb.Redact(access, viewerIsVIP)
 	v.MailEnabled = s.mailOn && v.CanManage
-	v.DiscordEnabled = s.discordOn && v.CanManage
+	v.DiscordEnabled = s.discordOn && v.CanManage && access == groupbuy.AccessManage
 	if !v.DiscordEnabled {
 		gb.DiscordSet, gb.DiscordFailed = false, false
 	}

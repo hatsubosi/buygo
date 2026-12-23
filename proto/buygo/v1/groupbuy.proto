@@ -524,6 +524,7 @@ message GroupBuy {
   google.protobuf.Timestamp unpaid_reminded_at = 18;
   // Only for the creator and managers: whether the site posts to Discord
   // channels, whether this group buy names one, and whether posting to it failed.
+  // No list carries these three; GetGroupBuy and the writes do.
   bool discord_enabled = 19;
   bool discord_webhook_set = 20;
   bool discord_webhook_failed = 21;

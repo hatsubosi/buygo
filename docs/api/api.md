@@ -1112,7 +1112,7 @@ Derived state of an order or registration. Never stored.
 | pending_payment_count | [int32](#int32) |  | Pending payment records of this event, for the payments-tab badge. Only when can_manage. |
 | mail_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site sends mail, and when the unpaid reminder last told somebody. |
 | unpaid_reminded_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| discord_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site posts to Discord channels, whether this event names one, and whether posting to it failed. |
+| discord_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site posts to Discord channels, whether this event names one, and whether posting to it failed. No list carries these three; GetEvent and the writes do. |
 | discord_webhook_set | [bool](#bool) |  |  |
 | discord_webhook_failed | [bool](#bool) |  |  |
 
@@ -3272,7 +3272,7 @@ One order item&#39;s part of an allocation.
 | viewer_is_vip | [bool](#bool) |  | True when the caller is on the VIP list and a VIP rate is set, so their prices are the VIP ones. Set by GetGroupBuy only. Managers receive the VIP fields without being VIPs. |
 | mail_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site sends mail, and when the unpaid reminder last told somebody. |
 | unpaid_reminded_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
-| discord_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site posts to Discord channels, whether this group buy names one, and whether posting to it failed. |
+| discord_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site posts to Discord channels, whether this group buy names one, and whether posting to it failed. No list carries these three; GetGroupBuy and the writes do. |
 | discord_webhook_set | [bool](#bool) |  |  |
 | discord_webhook_failed | [bool](#bool) |  |  |
 

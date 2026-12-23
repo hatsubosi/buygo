@@ -487,6 +487,7 @@ type Event struct {
 	UnpaidRemindedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=unpaid_reminded_at,json=unpaidRemindedAt,proto3" json:"unpaid_reminded_at,omitempty"`
 	// Only for the creator and managers: whether the site posts to Discord
 	// channels, whether this event names one, and whether posting to it failed.
+	// No list carries these three; GetEvent and the writes do.
 	DiscordEnabled       bool `protobuf:"varint,17,opt,name=discord_enabled,json=discordEnabled,proto3" json:"discord_enabled,omitempty"`
 	DiscordWebhookSet    bool `protobuf:"varint,18,opt,name=discord_webhook_set,json=discordWebhookSet,proto3" json:"discord_webhook_set,omitempty"`
 	DiscordWebhookFailed bool `protobuf:"varint,19,opt,name=discord_webhook_failed,json=discordWebhookFailed,proto3" json:"discord_webhook_failed,omitempty"`
