@@ -235,3 +235,39 @@ func TestRule_NT25_EventWebhook(t *testing.T) {
 	_, err = e.events.SetDiscordWebhook(e.orgCtx, id, "")
 	assert.ErrorIs(t, err, service.ErrFailedPrecondition)
 }
+
+// AZ-01: an event's channel is set and cleared by those who run it, also when
+// others can see the event.
+func TestRule_AZ01_EventWebhook(t *testing.T) {
+	e := newEvEnv(t)
+	e.events = service.NewEventService(postgres.NewEventRepository(e.db), e.clk.Now, service.WithEventDiscord())
+	id := e.readyEvent(t)
+	_, err := e.events.SetDiscordWebhook(e.orgCtx, id, hookURL)
+	require.NoError(t, err)
+	e.putEvent(t, id, lifecycle.Open, nil)
+	other := fixtures.User(t, e.db, "another-organizer", user.RoleOrganizer)
+	theirs, err := e.events.CreateEvent(fixtures.AuthContext(other), evInput())
+	require.NoError(t, err)
+
+	for _, c := range []struct {
+		name string
+		ctx  context.Context
+		id   string
+		want error
+	}{
+		{"a member who sees it", e.strangerCtx, id, service.ErrPermissionDenied},
+		{"another event's organizer", fixtures.AuthContext(other), id, service.ErrPermissionDenied},
+		{"another event's ID", e.orgCtx, theirs.Event.ID, service.ErrNotFound},
+		{"not signed in", context.Background(), id, service.ErrUnauthorized},
+		{"a missing event", e.orgCtx, testid.ID("no-such-event"), service.ErrNotFound},
+	} {
+		for _, url := range []string{"", strings.Replace(hookURL, "123", "999", 1)} {
+			_, err := e.events.SetDiscordWebhook(c.ctx, c.id, url)
+			assert.ErrorIs(t, err, c.want, c.name)
+		}
+	}
+	var urls []string
+	require.NoError(t, e.db.Raw(`SELECT coalesce(discord_webhook_url, '') FROM events WHERE id IN (?, ?) ORDER BY (id = ?) DESC`,
+		id, theirs.Event.ID, id).Scan(&urls).Error)
+	assert.Equal(t, []string{hookURL, ""}, urls)
+}
