@@ -235,6 +235,34 @@ func TestRule_NT29_CheckedWhenSent(t *testing.T) {
 	}
 }
 
+// A new creator takes back only what has not gone: a reminder already sent
+// stays sent, and still counts for the day.
+func TestRule_NT29_ATransferLeavesSentReminders(t *testing.T) {
+	r := newRemindShop(t)
+	u, _ := r.regular(t)
+	next := fixtures.User(t, r.db, "next", user.RoleOrganizer)
+	// The member ordered from the new creator too, so only the day's limit
+	// keeps a second reminder away.
+	own := newShopIn(t, r.db, "own")
+	require.NoError(t, r.db.Exec(`UPDATE group_buys SET creator_id = ? WHERE id = ?`, next.ID, own.gb.ID).Error)
+	own.save(t, fixtures.AuthContext(u), own.order(want(own.s, 1)))
+	r.mail.exec(t, `DELETE FROM notifications`)
+	r.scan(t)
+	r.clk.Advance(notify.Delay)
+	require.Equal(t, 1, r.mail.send(t))
+
+	_, err := r.svc.TransferGroupBuy(r.orgCtx, r.gb.ID, next.ID)
+	require.NoError(t, err)
+	var outcomes []string
+	require.NoError(t, r.db.Raw(`SELECT outcome FROM notifications WHERE kind = 'deadline_soon'`).Scan(&outcomes).Error)
+	assert.Equal(t, []string{"sent"}, outcomes)
+
+	r.clk.Advance(time.Hour)
+	r.deadlineIn(t, 3*time.Hour)
+	r.scan(t)
+	assert.Len(t, r.reminded(t), 1)
+}
+
 // Reminders stop at half of the day's letters.
 func TestRule_NT29_HalfOfTheDailyLimit(t *testing.T) {
 	sh, e := mailShop(t, 100)
