@@ -56,6 +56,7 @@ func TestCheckConfig_Good(t *testing.T) {
   database pool: 20 connections
   trusted proxy: on
   mail: off
+  discord channels: off
 `, out.String())
 }
 

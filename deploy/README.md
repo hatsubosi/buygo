@@ -393,10 +393,11 @@ systemctl --user show buygo-api -p NRestarts
 | `BUYGO_DISCORD_CLIENT_*`、`BUYGO_LINE_CLIENT_*`、`BUYGO_GOOGLE_CLIENT_*` | 三家登入的 ID 與密鑰；回呼網址是 `<BUYGO_SITE_ORIGIN>/auth/<discord｜line｜google>/callback` |
 | `BUYGO_SMTP_HOST`、`BUYGO_SMTP_PORT`、`BUYGO_SMTP_USERNAME`、`BUYGO_SMTP_PASSWORD`、`BUYGO_MAIL_FROM` | 寄通知信的郵件服務與寄件人；五個一起填或都不填（都不填就不寄信）。見〈[寄通知信](#寄通知信)〉 |
 | `BUYGO_MAIL_DAILY_LIMIT` | 選填；24 小時內最多寄幾封，沒設或 0 是不限 |
+| `BUYGO_DISCORD_WEBHOOKS` | 選填；`true` 時團購與活動可以各設一個 Discord 頻道的 webhook，開放、快截止、已截止、到貨時發一則訊息；沒設就關 |
 | `BUYGO_DEFAULT_TIME_ZONE`、`BUYGO_DB_LOG_LEVEL`、`BUYGO_IMAGE_REGISTRY` | 選填；最後一個是映像從哪裡拉，沒設是 `ghcr.io/hatsubosi` |
 | `DB_MAX_OPEN_CONNS` | 選填；一份 API 最多開幾個資料庫連線（1 到 100，沒設是 20）。資料庫總共只收 40 個，要改先看〈[記憶體](#記憶體)〉 |
 
-不要設 `BUYGO_DEV_LOGIN`（設了 API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
+不要設 `BUYGO_DEV_LOGIN` 與 `BUYGO_DISCORD_WEBHOOK_BASE`（只給開發用，設了 API 會拒絕啟動）。值照字面使用：不要加引號（腳本會拒絕），後面也不要接註解。
 `.env` 的每一行要不是空行或 `#` 開頭的註解，就是大寫名稱加 `=`；名稱不在上表（例如打錯 `BUYGO_DISCORD_CLIENT_SECERT`）、前面多了空白或 `export`、行尾是 Windows 換行，部署與 `check-settings.sh` 都會拒絕，並說是第幾行。
 
 #### 寄通知信

@@ -52,6 +52,10 @@ type Settings struct {
 	// mail. MailDailyLimit is the most letters in 24 hours, 0 for no limit.
 	Mail           *smtpmail.Config
 	MailDailyLimit int
+	// Discord turns the channel messages on (NT-31). DiscordBase stands in
+	// for https://discord.com, in development only; "" is Discord itself.
+	Discord     bool
+	DiscordBase string
 }
 
 // Load reads and checks every setting. It reports every fault it finds, one
@@ -121,6 +125,10 @@ func Load(getenv func(string) string) (*Settings, []error) {
 	if s.Mail, s.MailDailyLimit, err = mailFromEnv(s.AppEnv, getenv); err != nil {
 		fail(err)
 	}
+	s.Discord = getenv("BUYGO_DISCORD_WEBHOOKS") == "true"
+	if s.DiscordBase, err = discordBaseFromEnv(s.AppEnv, getenv("BUYGO_DISCORD_WEBHOOK_BASE")); err != nil {
+		fail(err)
+	}
 	return s, errs
 }
 
@@ -157,6 +165,10 @@ func (s *Settings) Summary() []string {
 	case s.Mail != nil:
 		letters = "on, no daily limit"
 	}
+	channels := "off"
+	if s.Discord {
+		channels = "on"
+	}
 	return []string{
 		"environment: " + env,
 		"site origin: " + s.SiteOrigin,
@@ -165,6 +177,7 @@ func (s *Settings) Summary() []string {
 		fmt.Sprintf("database pool: %d connections", s.DB.MaxOpenConns),
 		"trusted proxy: " + proxy,
 		"mail: " + letters,
+		"discord channels: " + channels,
 	}
 }
 
@@ -306,6 +319,23 @@ func DevLoginFromEnv(appEnv, value string) (bool, error) {
 		return false, errors.New("BUYGO_DEV_LOGIN=true is only allowed with APP_ENV=development")
 	}
 	return true, nil
+}
+
+// discordBaseFromEnv returns BUYGO_DISCORD_WEBHOOK_BASE, an http or https
+// origin that channel messages are posted to instead of Discord, so that a
+// test stack can receive them. Outside development it must not be set.
+func discordBaseFromEnv(appEnv, value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+	if !IsDevelopment(appEnv) {
+		return "", errors.New("BUYGO_DISCORD_WEBHOOK_BASE is only allowed with APP_ENV=development")
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Scheme+"://"+u.Host != value {
+		return "", fmt.Errorf("BUYGO_DISCORD_WEBHOOK_BASE %s is not an http or https origin without a path", shown(value))
+	}
+	return value, nil
 }
 
 // cookieKeyFromEnv returns the key that signs buygo_oauth (A-13). Outside

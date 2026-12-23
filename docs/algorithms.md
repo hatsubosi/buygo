@@ -655,6 +655,8 @@ profit        = revenue - cost
 | `BUYGO_IMAGE_PUBLIC_BASE_URL` | 圖片的公開網址前綴，例如 `https://img.example.com`；圖片網址 = 這個值 + `/` + 物件鍵 |
 | `BUYGO_SMTP_HOST`、`BUYGO_SMTP_PORT`、`BUYGO_SMTP_USERNAME`、`BUYGO_SMTP_PASSWORD`、`BUYGO_MAIL_FROM` | 寄通知信（A-20）：郵件伺服器的主機名稱、連接埠、帳號、密碼與寄件人（`BuyGo <no-reply@example.com>` 或只有地址）。五個都沒設就不寄信，也不記下任何通知信；只設一部分、或值不能用就拒絕啟動。連接埠 465 從頭用 TLS，其他連接埠一定要 STARTTLS；只有 `APP_ENV=development` 連 `localhost`／`127.0.0.1` 可以不加密 |
 | `BUYGO_MAIL_DAILY_LIMIT` | 選填：24 小時內最多寄幾封信，0 以上的整數；沒設或 0 是不限。值看不懂就拒絕啟動 |
+| `BUYGO_DISCORD_WEBHOOKS` | `true` 時開啟 Discord 頻道通知（A-20）；其他值或沒設就關：沒有設定欄位、不記任何一列、發送的迴圈不啟動 |
+| `BUYGO_DISCORD_WEBHOOK_BASE` | 只給開發與端對端測試：頻道訊息改發到這個 `http(s)` 來源（不含路徑）而不是 `https://discord.com`；儲存的網址與它的檢查不變。`APP_ENV` 不是 `development` 時有設就拒絕啟動 |
 | `BUYGO_BACKUP_S3_BUCKET`、`BUYGO_BACKUP_S3_ACCESS_KEY_ID`、`BUYGO_BACKUP_S3_SECRET_ACCESS_KEY` | 備份用的私有儲存桶與它自己的金鑰；只有主機上的備份腳本讀，API 不讀 |
 | `BUYGO_BACKUP_S3_ENDPOINT`、`BUYGO_BACKUP_S3_REGION` | 選填：備份桶的端點與區域，沒設時和圖片的相同；圖片存在自己的主機時端點必填，而且不能是這台主機。只有備份腳本讀 |
 | `BUYGO_IMAGE_REGISTRY` | 兩個映像從哪裡拉；沒設是 `ghcr.io/hatsubosi`。只有正式的部署腳本讀，演練時換成臨時的登錄 |
