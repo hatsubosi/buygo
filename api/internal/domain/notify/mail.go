@@ -88,8 +88,10 @@ type Outbox interface {
 	// leaseBefore) rows recorded before createdBefore, whatever their kind.
 	Expire(ctx context.Context, createdBefore, leaseBefore, now time.Time) (int64, error)
 	// Claim takes one letter: the first due row of these kinds by priority,
-	// and every other unfinished row for the same recipient and context. A
-	// claim older than leaseBefore has been abandoned.
+	// and every other unfinished row of its class for the same recipient and
+	// context, due or not. A payment report that must still wait (NT-24) is
+	// neither taken first nor taken along. A claim older than leaseBefore has
+	// been abandoned.
 	Claim(ctx context.Context, kinds []Kind, now, leaseBefore time.Time) ([]Row, error)
 	// The methods below write only rows that still carry claimedAt.
 
