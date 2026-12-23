@@ -748,7 +748,7 @@ mode == login：
 - 過期的 session（`expires_at <= now`）與過期超過 30 天的邀請（`expires_at <= now − 30 天`），由 API 啟動時與之後每 24 小時清一次。
   session 那一半是 `PurgeExpired`，邀請那一半在同一個排程裡；清除的函式吃 `now` 參數，測試用固定時鐘直接呼叫，不等排程。
   封存滿 90 天的收件資料與帳號後五碼（A-13b）也在這個排程裡，通知的每日清除（A-20）也是。
-  另外有一個每分鐘的排程寄通知信（A-20），和每日清除各自獨立，寄信沒開時不跑；Discord 頻道通知另有自己的每分鐘排程（沒開就不跑）。
+  另外有一個每分鐘的排程寄通知信（A-20），和每日清除各自獨立，寄信沒開時不跑；Discord 頻道通知另有自己的每分鐘排程（沒開就不跑），截止時間的掃描也是（寄信和 Discord 都沒開就不跑）。
 
 **存取權杖**
 - 格式 `bgo_` 加 32 個隨機位元組的 base64url；資料庫存 `SHA-256`。
@@ -1265,6 +1265,9 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - 發送的迴圈每分鐘一次，和寄信的迴圈互不相等；一次一句話認領一則（`FOR UPDATE SKIP LOCKED`、5 分鐘租約），不合併，沒有每日額度。先放棄建立超過 3 天的列（和寄信相同，不分種類）。
 - 送之前重讀團購或活動；送出用自己的 `http.Client`（不跟隨轉址、10 秒、回應讀 64 KiB），內容帶 `allowed_mentions: {"parse": []}`。結果依 NT-27 寫回；`gave_up` 之前先 `UPDATE … SET discord_webhook_failed_at WHERE id = ? AND discord_webhook_url = <剛才用的>`。
 - 錯誤與紀錄只有團購或活動的 id、種類與狀態碼。
+
+**截止的掃描**（NT-28）：每分鐘先不上鎖找出候選（走 `(status, 截止時間)` 的索引），一個一個各開交易：
+`SELECT … WHERE id = ? AND <同樣的條件> FOR NO KEY UPDATE SKIP LOCKED`，拿不到就下一分鐘再來；寫下標記、再把要記的列寫進寄件匣（最後一層鎖）。兩個程序同時掃，每個截止時間只有一個做到。
 
 **清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（先依 `id` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
 停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（依 `id` `FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。

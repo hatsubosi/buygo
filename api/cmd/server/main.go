@@ -63,6 +63,15 @@ func channelWiring(cfg *settings.Settings, notifications *postgres.NotificationR
 	return svc, []service.GroupBuyOption{service.WithDiscord()}, []service.EventOption{service.WithEventDiscord()}, nil
 }
 
+// deadlineWiring is the deadline scan: nil with neither mail nor channel
+// messages, when there is nobody to tell.
+func deadlineWiring(cfg *settings.Settings, notifications *postgres.NotificationRepository) *service.DeadlineService {
+	if cfg.Mail == nil && !cfg.Discord {
+		return nil
+	}
+	return service.NewDeadlineService(notifications, time.Now, cfg.Discord)
+}
+
 func main() {
 	// 0. Setup structured logging
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
@@ -120,6 +129,7 @@ func main() {
 		os.Exit(1)
 	}
 	gbOptions, eventOptions = append(gbOptions, gbChannels...), append(eventOptions, eventChannels...)
+	deadlineSvc := deadlineWiring(cfg, notifications)
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
@@ -270,6 +280,24 @@ func main() {
 		})
 	}()
 
+	// The deadline scan, every minute (NT-28).
+	scanDone := make(chan struct{})
+	go func() {
+		defer close(scanDone)
+		if deadlineSvc == nil {
+			return
+		}
+		runPeriodic(purgeCtx, time.Minute, func(ctx context.Context) {
+			n, err := deadlineSvc.Scan(ctx)
+			if err != nil && ctx.Err() == nil {
+				slog.Error("Scanning deadlines failed", "error", err)
+			}
+			if n > 0 {
+				slog.Info("Acted on deadlines", "count", n)
+			}
+		})
+	}()
+
 	// 11. Server with Graceful Shutdown. The site and the API share one
 	// origin (A-13), so there is no CORS handler.
 	rl := rateLimit(memory.NewRateLimiter(cfg.RateRPS, cfg.RateBurst, time.Now), cfg.TrustedProxy)
@@ -299,6 +327,7 @@ func main() {
 	<-purgeDone
 	<-mailDone
 	<-channelDone
+	<-scanDone
 
 	sqlDB, _ := database.DB()
 	if sqlDB != nil {
