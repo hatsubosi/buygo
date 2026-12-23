@@ -264,6 +264,18 @@ func TestRule_NT24_OnlyReportsAreSpaced(t *testing.T) {
 	assert.Equal(t, []string{again}, e.claim(t))
 }
 
+// While a report is being sent, the next one does not ride along with a
+// letter of another kind that starts meanwhile.
+func TestRule_NT24_NothingRidesPastAReportBeingSent(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	e.reportRow(t, sh.org.ID, sh.gb.ID)
+	require.Len(t, e.claim(t), 1)
+	sh.clk.Advance(time.Minute)
+	e.reportRow(t, sh.org.ID, sh.gb.ID)
+	other := e.creatorRow(t, sh.org.ID, sh.gb.ID)
+	assert.Equal(t, []string{other}, e.claim(t))
+}
+
 // Rows due together are one letter.
 func TestRule_NT24_DueTogetherOneLetter(t *testing.T) {
 	sh, e := mailShop(t, 0)
