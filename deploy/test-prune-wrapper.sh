@@ -399,6 +399,11 @@ check "a restore: exit 0" 0 "$(restore RESTORE)"
 check "a restore: the hold is pending again" pending "$(hold | cut -d ' ' -f 1)"
 check "a restore: unsent notifications are marked skipped" yes \
   "$(yesno grep -q "UPDATE notifications SET done_at = now(), outcome = 'skipped' WHERE done_at IS NULL" "$work/psql")"
+for mark in deadline_reminded_for deadline_closed_posted_for; do
+  for table in group_buys events; do
+    check "a restore: $table: $mark is set" yes "$(yesno grep -q "UPDATE $table SET $mark = " "$work/psql")"
+  done
+done
 check "a restore: that happens after the import" yes \
   "$(yesno test "$(grep -n 'psql after restore' "$work/calls" | tail -n 1 | cut -d : -f 1)" -gt "$(grep -n 'pg_restore -U' "$work/calls" | tail -n 1 | cut -d : -f 1)")"
 check "a restore: the hold is private" 1 "$(find "$D/prune-hold" -perm 600 | wc -l | tr -d ' ')"

@@ -46,13 +46,26 @@ in_db 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGR
 in_db 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' <"$file"
 
 # What the backup held as unsent may have been sent since, or be long out of
-# date: no letter of it goes out. Before the API is started; a backup from
-# before notifications has no such table.
+# date: no letter of it goes out. A deadline within a day, or passed within
+# the last one, may have been told since too: it is marked as acted on, so
+# that nobody is told a second time. Before the API is started; an older
+# backup has no such table or no such columns.
 # shellcheck disable=SC2016
 in_db 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1' <<'SQL'
 DO $$ BEGIN
   IF to_regclass('public.notifications') IS NOT NULL THEN
     UPDATE notifications SET done_at = now(), outcome = 'skipped' WHERE done_at IS NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+      AND table_name = 'group_buys' AND column_name = 'deadline_reminded_for') THEN
+    UPDATE group_buys SET deadline_reminded_for = deadline
+      WHERE status = 'open' AND deadline BETWEEN now() AND now() + interval '24 hours';
+    UPDATE group_buys SET deadline_closed_posted_for = deadline
+      WHERE status = 'open' AND deadline BETWEEN now() - interval '24 hours' AND now();
+    UPDATE events SET deadline_reminded_for = registration_deadline
+      WHERE status = 'open' AND registration_deadline BETWEEN now() AND now() + interval '24 hours';
+    UPDATE events SET deadline_closed_posted_for = registration_deadline
+      WHERE status = 'open' AND registration_deadline BETWEEN now() - interval '24 hours' AND now();
   END IF;
 END $$;
 SQL
