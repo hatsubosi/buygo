@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,12 +14,13 @@ import (
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
-// Whatever happens to the server and the payments, minute by minute: every
-// payment_reported row ends with an outcome once there has been time enough,
-// and no two letters handed over to one person about one group buy are under
-// six hours apart. The seeds are fixed, so a failure can be run again.
+// Whatever happens to the server, the payments and the rounds, minute by
+// minute, with letters of other kinds about the same group buy in between:
+// every row ends once there has been time enough, and no two letters that
+// tell one person of reported payments are under six hours apart. The seeds
+// are fixed, so a failure can be run again.
 func TestRule_NT24_AlwaysSixHoursApart(t *testing.T) {
-	for _, seed := range []int64{1, 2, 3, 4} {
+	for _, seed := range []int64{1, 2, 3, 4, 5, 6, 7, 8} {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			r := rand.New(rand.NewSource(seed))
 			sh, e := mailShop(t, 0)
@@ -33,7 +35,9 @@ func TestRule_NT24_AlwaysSixHoursApart(t *testing.T) {
 				if down != 0 {
 					return failing(down)(c, m)
 				}
-				handed[m.To] = append(handed[m.To], sh.clk.Now())
+				if strings.Contains(m.Body, "筆付款待確認") {
+					handed[m.To] = append(handed[m.To], sh.clk.Now())
+				}
 				return nil
 			}
 			minute := func() {
@@ -60,6 +64,12 @@ func TestRule_NT24_AlwaysSixHoursApart(t *testing.T) {
 					down = 0
 				case x >= 55 && x < 70:
 					e.claim(t) // a round that dies with its claim
+				case x >= 70 && x < 75:
+					to := []string{sh.org.ID, helper.ID}[r.Intn(2)]
+					e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+						VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+						[]string{"made_creator", "manager_added"}[r.Intn(2)], to, sh.gb.ID, sh.gb.ID,
+						sh.clk.Now(), sh.clk.Now().Add(time.Duration(r.Intn(2))*notify.Delay))
 				}
 				minute()
 			}

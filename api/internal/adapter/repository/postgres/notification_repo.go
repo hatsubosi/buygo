@@ -37,23 +37,31 @@ var (
 // as given up.
 const claimable = `done_at IS NULL AND (claimed_at IS NULL OR claimed_at < @stale)`
 
-// heldReport is a payment_reported row n that must wait (NT-24): a letter of
-// its kind to the same person about the same group buy or event was handed
-// over less than PaymentReportedEvery ago, or another such row is being sent
-// or is waiting for its retry. The row waiting does not hold itself once its
-// time has come, and takes the newer ones with it then. Decided when
+// heldReport is a payment_reported row n that is in no letter now (NT-24): one
+// of its kind to the same person about the same group buy or event was handed
+// over less than PaymentReportedEvery ago, or is being sent. Decided when
 // claiming, so it counts from what was really sent. Two rounds claiming at
 // the very same moment can each send one.
 const heldReport = `n.kind = @spaced AND EXISTS (SELECT 1 FROM notifications p
 		WHERE p.kind = n.kind AND p.subject_id = n.subject_id AND p.user_id = n.user_id
-		AND (p.outcome = 'sent' AND p.done_at > @gap
-			OR p.done_at IS NULL AND (p.claimed_at >= @stale OR p.claimed_at IS NOT NULL AND p.not_before > @now)))`
+		AND (p.outcome = 'sent' AND p.done_at > @gap OR p.done_at IS NULL AND p.claimed_at >= @stale))`
 
-// claimLetter takes rows of one class only. It is one statement, so it commits on its own and holds nothing
-// while the letter is sent.
+// newReportWaits is a payment_reported row n never claimed that may not start
+// a letter (NT-24): a row of the activity class, of any kind, for the same
+// person and group buy or event was claimed and is not finished. n goes along
+// when that one is tried again, so no new report makes a retry come sooner.
+// It asks only whether a row was ever claimed: claimed_at and not_before do
+// not tell why a row waits.
+const newReportWaits = `n.kind = @spaced AND n.claimed_at IS NULL AND EXISTS (SELECT 1 FROM notifications p
+		WHERE p.user_id = n.user_id AND p.context_id = n.context_id AND p.kind = ANY(@activity)
+		AND p.claimed_at IS NOT NULL AND p.done_at IS NULL)`
+
+// claimLetter takes rows of one class only. It is one statement, so it commits
+// on its own and holds nothing while the letter is sent.
 const claimLetter = `WITH head AS MATERIALIZED (
 		SELECT id, user_id, context_id, kind FROM notifications n
-		WHERE ` + claimable + ` AND not_before <= @now AND kind = ANY(@kinds) AND NOT (` + heldReport + `)
+		WHERE ` + claimable + ` AND not_before <= @now AND kind = ANY(@kinds)
+		AND NOT (` + heldReport + `) AND NOT (` + newReportWaits + `)
 		ORDER BY CASE kind WHEN 'confirm_email' THEN 0 WHEN 'deadline_soon' THEN 2 ELSE 1 END, not_before, id
 		LIMIT 1 FOR UPDATE SKIP LOCKED),
 	letter AS MATERIALIZED (
