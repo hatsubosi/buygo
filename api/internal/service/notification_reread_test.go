@@ -26,6 +26,7 @@ func TestRule_NT17_PriceReadAfterTheLocks(t *testing.T) {
 	}{
 		{"the price halves and the pieces double", 200, 2, 1},
 		{"the price doubles and the adjustment adds nothing", 800, 1, 0},
+		{"the price falls to nothing and the pieces double", 0, 2, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sh := newShop(t, withPricing(groupbuy.PricingModeWholeOrder)).mailing()
