@@ -67,7 +67,7 @@ func (s *HomeService) GetHomeFeatured(ctx context.Context) (*Featured, error) {
 	}
 	if gb != nil {
 		f := &Featured{GroupBuyID: gb.ID, Title: gb.Title, CoverImageKey: gb.CoverImageKey,
-			Deadline: gb.Deadline, ItemCount: len(gb.Products)}
+			Deadline: gb.Deadline, ItemCount: len(gb.ListedProducts())}
 		if gb.Creator != nil {
 			f.CreatorDisplayName = gb.Creator.DisplayName
 		}

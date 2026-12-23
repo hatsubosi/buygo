@@ -27,7 +27,8 @@ JOIN products p ON p.id = s.product_id
 LEFT JOIN order_items oi ON oi.spec_id = s.id
 WHERE p.group_buy_id = ?
 GROUP BY p.id, s.id, oi.status
-ORDER BY p.sort_order, p.id, s.sort_order, s.id, oi.status`
+ORDER BY (p.proposed_by IS NOT NULL), p.sort_order, CASE WHEN p.proposed_by IS NOT NULL THEN p.created_at END,
+	p.id, s.sort_order, s.id, oi.status`
 
 // specSummaryCountsSQL counts the orders with a non-failed item and the
 // pending payment records of a group buy.

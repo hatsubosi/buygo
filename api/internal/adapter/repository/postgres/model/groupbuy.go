@@ -88,6 +88,8 @@ type Product struct {
 	SortOrder        int
 	Specs            []*ProductSpec `gorm:"foreignKey:ProductID"`
 	CreatedAt        time.Time
+	ProposedBy       *string // NULL: a listed product
+	Proposer         *User   `gorm:"foreignKey:ProposedBy"`
 }
 
 // ProductSpec is a row of product_specs. The spec named "" is the product's
@@ -394,6 +396,8 @@ func (p *Product) ToDomain() *groupbuy.Product {
 		Rounding:         rounding,
 		SortOrder:        p.SortOrder,
 		Specs:            specs,
+		ProposedBy:       fromNullable(p.ProposedBy),
+		Proposer:         p.Proposer.ToDomainValid(),
 	}
 }
 
@@ -426,6 +430,7 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		VIPPriceFinal:    p.VIPPriceFinal,
 		SortOrder:        p.SortOrder,
 		Specs:            specs,
+		ProposedBy:       nullable(p.ProposedBy),
 	}
 }
 

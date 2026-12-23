@@ -68,7 +68,12 @@ func withDetails(q *gorm.DB) *gorm.DB {
 		Preload("PickupOptions", func(db *gorm.DB) *gorm.DB {
 			return db.Order("CASE type WHEN 'self' THEN 1 WHEN 'home' THEN 2 ELSE 3 END")
 		}).
-		Preload("Products", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order, id") }).
+		// Listed products first (PX-23); proposed ones, which have no order of
+		// their own, by when they were made.
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			return db.Order("(proposed_by IS NOT NULL), sort_order, CASE WHEN proposed_by IS NOT NULL THEN created_at END, id")
+		}).
+		Preload("Products.Proposer").
 		Preload("Products.Specs", func(db *gorm.DB) *gorm.DB { return db.Order("sort_order, id") })
 }
 

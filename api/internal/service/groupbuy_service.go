@@ -62,6 +62,9 @@ type GroupBuyView struct {
 	// ViewerIsVIP: the caller is on the VIP list and a VIP rate is set
 	// (VP-08); only GetGroupBuy says so.
 	ViewerIsVIP bool
+	// ViewerID is the caller, empty for a guest: whose proposed products
+	// they may see (PX-18).
+	ViewerID string
 	// Only when CanManage: the invites (A-1b) and the number of orders.
 	Invites    []*groupbuy.ManagerInvite
 	OrderCount int
@@ -119,6 +122,7 @@ func (s *GroupBuyService) viewAs(gb *groupbuy.GroupBuy, c caller, access groupbu
 		CanManage:       c.canManage(gb),
 		IsCreator:       c.isCreator(gb),
 		ViewerIsVIP:     viewerIsVIP,
+		ViewerID:        c.id,
 	}
 	gb.Redact(access, viewerIsVIP)
 	v.MailEnabled = s.mailOn && v.CanManage

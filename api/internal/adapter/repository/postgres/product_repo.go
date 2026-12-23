@@ -158,7 +158,7 @@ func (r *GroupBuyRepository) CreateProduct(ctx context.Context, groupBuyID strin
 		if err != nil {
 			return err
 		}
-		if err := tx.Raw(`SELECT COALESCE(MAX(sort_order) + 1, 0) FROM products WHERE group_buy_id = ?`, groupBuyID).Scan(&p.SortOrder).Error; err != nil {
+		if err := tx.Raw(`SELECT COALESCE(MAX(sort_order) + 1, 0) FROM products WHERE group_buy_id = ? AND proposed_by IS NULL`, groupBuyID).Scan(&p.SortOrder).Error; err != nil {
 			return err
 		}
 		if err := tx.Create(model.FromDomainProduct(p)).Error; err != nil {
@@ -195,7 +195,7 @@ func (r *GroupBuyRepository) CreateProducts(ctx context.Context, groupBuyID stri
 			return err
 		}
 		var next int
-		if err := tx.Raw(`SELECT COALESCE(MAX(sort_order) + 1, 0) FROM products WHERE group_buy_id = ?`, groupBuyID).Scan(&next).Error; err != nil {
+		if err := tx.Raw(`SELECT COALESCE(MAX(sort_order) + 1, 0) FROM products WHERE group_buy_id = ? AND proposed_by IS NULL`, groupBuyID).Scan(&next).Error; err != nil {
 			return err
 		}
 		for i, p := range ps {

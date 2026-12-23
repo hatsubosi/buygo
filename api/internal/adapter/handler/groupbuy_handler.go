@@ -43,8 +43,9 @@ func (h *GroupBuyHandler) GetGroupBuy(ctx context.Context, req *connect.Request[
 		return nil, mapError(err)
 	}
 	return connect.NewResponse(&v1.GetGroupBuyResponse{
-		GroupBuy: toProtoGroupBuy(v, h.images),
-		Products: toProtoProducts(v.GroupBuy.Products, h.images),
+		GroupBuy:         toProtoGroupBuy(v, h.images),
+		Products:         toProtoProducts(v.GroupBuy.ListedProducts(), h.images),
+		ProposedProducts: toProtoProducts(v.GroupBuy.ProposedProducts(v.ViewerID, v.CanManage), h.images),
 	}), nil
 }
 

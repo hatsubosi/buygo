@@ -3043,7 +3043,8 @@ One order item&#39;s part of an allocation.
 | Field | Type | Label | Description |
 | ----- | ---- | ----- | ----------- |
 | group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
-| products | [Product](#buygo-v1-Product) | repeated |  |
+| products | [Product](#buygo-v1-Product) | repeated | The products everyone who can read the group buy sees, for every caller. |
+| proposed_products | [Product](#buygo-v1-Product) | repeated | The products members proposed (PX-18): all of them for the people who run the group buy, a member&#39;s own for that member, none for anyone else. Not counted in product_count. |
 
 
 
@@ -3866,6 +3867,8 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | sort_order | [int32](#int32) |  |  |
 | specs | [ProductSpec](#buygo-v1-ProductSpec) | repeated |  |
 | vip_price_final | [int64](#int64) | optional | The VIP price of the product&#39;s original price (VP-01), like ProductSpec.vip_price_final. |
+| proposer | [UserRef](#buygo-v1-UserRef) |  | Who proposed a member&#39;s product. Set only for the people who run the group buy. |
+| member_proposed | [bool](#bool) |  | True for a product only its proposer and the people who run the group buy see (PX-18). |
 
 
 

@@ -118,7 +118,7 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 		CreatedAt:              timestamppb.New(gb.CreatedAt),
 		CanManage:              v.CanManage,
 		IsCreator:              v.IsCreator,
-		ProductCount:           safeIntToInt32(len(gb.Products)),
+		ProductCount:           safeIntToInt32(len(gb.ListedProducts())),
 		VipExchangeRate:        decimalString(gb.VIPExchangeRate),
 		ViewerIsVip:            v.ViewerIsVIP,
 	}
@@ -227,19 +227,21 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 		})
 	}
 	return &v1.Product{
-		Id:            p.ID,
-		Name:          p.Name,
-		Description:   p.Description,
-		ImageKey:      p.ImageKey,
-		ImageUrl:      img.URL(p.ImageKey, p.ExternalImageURL),
-		PriceOriginal: p.PriceOriginal.String(),
-		ExchangeRate:  decimalString(p.ExchangeRate),
-		Rounding:      toProtoRounding(p.Rounding),
-		PriceFinal:    p.PriceFinal,
-		VipPriceFinal: p.VIPPriceFinal,
-		SourceUrl:     p.SourceURL,
-		SortOrder:     safeIntToInt32(p.SortOrder),
-		Specs:         specs,
+		Id:             p.ID,
+		Name:           p.Name,
+		Description:    p.Description,
+		ImageKey:       p.ImageKey,
+		ImageUrl:       img.URL(p.ImageKey, p.ExternalImageURL),
+		PriceOriginal:  p.PriceOriginal.String(),
+		ExchangeRate:   decimalString(p.ExchangeRate),
+		Rounding:       toProtoRounding(p.Rounding),
+		PriceFinal:     p.PriceFinal,
+		VipPriceFinal:  p.VIPPriceFinal,
+		SourceUrl:      p.SourceURL,
+		SortOrder:      safeIntToInt32(p.SortOrder),
+		Specs:          specs,
+		Proposer:       toProtoUserRef(p.Proposer),
+		MemberProposed: p.ProposedBy != "",
 	}
 }
 

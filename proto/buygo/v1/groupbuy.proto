@@ -591,6 +591,10 @@ message Product {
   repeated ProductSpec specs = 12;
   // The VIP price of the product's original price (VP-01), like ProductSpec.vip_price_final.
   optional int64 vip_price_final = 13;
+  // Who proposed a member's product. Set only for the people who run the group buy.
+  UserRef proposer = 14;
+  // True for a product only its proposer and the people who run the group buy see (PX-18).
+  bool member_proposed = 15;
 }
 
 message CreateGroupBuyRequest {
@@ -607,7 +611,11 @@ message GetGroupBuyRequest {
 
 message GetGroupBuyResponse {
   GroupBuy group_buy = 1;
+  // The products everyone who can read the group buy sees, for every caller.
   repeated Product products = 2;
+  // The products members proposed (PX-18): all of them for the people who run the group buy,
+  // a member's own for that member, none for anyone else. Not counted in product_count.
+  repeated Product proposed_products = 3;
 }
 
 message ListGroupBuysRequest {

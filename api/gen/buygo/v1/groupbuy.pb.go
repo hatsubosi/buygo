@@ -1356,8 +1356,12 @@ type Product struct {
 	Specs      []*ProductSpec `protobuf:"bytes,12,rep,name=specs,proto3" json:"specs,omitempty"`
 	// The VIP price of the product's original price (VP-01), like ProductSpec.vip_price_final.
 	VipPriceFinal *int64 `protobuf:"varint,13,opt,name=vip_price_final,json=vipPriceFinal,proto3,oneof" json:"vip_price_final,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Who proposed a member's product. Set only for the people who run the group buy.
+	Proposer *UserRef `protobuf:"bytes,14,opt,name=proposer,proto3" json:"proposer,omitempty"`
+	// True for a product only its proposer and the people who run the group buy see (PX-18).
+	MemberProposed bool `protobuf:"varint,15,opt,name=member_proposed,json=memberProposed,proto3" json:"member_proposed,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Product) Reset() {
@@ -1479,6 +1483,20 @@ func (x *Product) GetVipPriceFinal() int64 {
 		return *x.VipPriceFinal
 	}
 	return 0
+}
+
+func (x *Product) GetProposer() *UserRef {
+	if x != nil {
+		return x.Proposer
+	}
+	return nil
+}
+
+func (x *Product) GetMemberProposed() bool {
+	if x != nil {
+		return x.MemberProposed
+	}
+	return false
 }
 
 type CreateGroupBuyRequest struct {
@@ -1614,11 +1632,15 @@ func (x *GetGroupBuyRequest) GetId() string {
 }
 
 type GetGroupBuyResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupBuy      *GroupBuy              `protobuf:"bytes,1,opt,name=group_buy,json=groupBuy,proto3" json:"group_buy,omitempty"`
-	Products      []*Product             `protobuf:"bytes,2,rep,name=products,proto3" json:"products,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	GroupBuy *GroupBuy              `protobuf:"bytes,1,opt,name=group_buy,json=groupBuy,proto3" json:"group_buy,omitempty"`
+	// The products everyone who can read the group buy sees, for every caller.
+	Products []*Product `protobuf:"bytes,2,rep,name=products,proto3" json:"products,omitempty"`
+	// The products members proposed (PX-18): all of them for the people who run the group buy,
+	// a member's own for that member, none for anyone else. Not counted in product_count.
+	ProposedProducts []*Product `protobuf:"bytes,3,rep,name=proposed_products,json=proposedProducts,proto3" json:"proposed_products,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetGroupBuyResponse) Reset() {
@@ -1661,6 +1683,13 @@ func (x *GetGroupBuyResponse) GetGroupBuy() *GroupBuy {
 func (x *GetGroupBuyResponse) GetProducts() []*Product {
 	if x != nil {
 		return x.Products
+	}
+	return nil
+}
+
+func (x *GetGroupBuyResponse) GetProposedProducts() []*Product {
+	if x != nil {
+		return x.ProposedProducts
 	}
 	return nil
 }
@@ -10438,7 +10467,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x11_per_person_limitB\f\n" +
 	"\n" +
 	"_remainingB\x12\n" +
-	"\x10_vip_price_final\"\xd2\x03\n" +
+	"\x10_vip_price_final\"\xaa\x04\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -10456,17 +10485,20 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\n" +
 	"sort_order\x18\v \x01(\x05R\tsortOrder\x12+\n" +
 	"\x05specs\x18\f \x03(\v2\x15.buygo.v1.ProductSpecR\x05specs\x12+\n" +
-	"\x0fvip_price_final\x18\r \x01(\x03H\x00R\rvipPriceFinal\x88\x01\x01B\x12\n" +
+	"\x0fvip_price_final\x18\r \x01(\x03H\x00R\rvipPriceFinal\x88\x01\x01\x12-\n" +
+	"\bproposer\x18\x0e \x01(\v2\x11.buygo.v1.UserRefR\bproposer\x12'\n" +
+	"\x0fmember_proposed\x18\x0f \x01(\bR\x0ememberProposedB\x12\n" +
 	"\x10_vip_price_final\"O\n" +
 	"\x15CreateGroupBuyRequest\x126\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1a.buygo.v1.GroupBuySettingsR\bsettings\"I\n" +
 	"\x16CreateGroupBuyResponse\x12/\n" +
 	"\tgroup_buy\x18\x01 \x01(\v2\x12.buygo.v1.GroupBuyR\bgroupBuy\"$\n" +
 	"\x12GetGroupBuyRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"u\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xb5\x01\n" +
 	"\x13GetGroupBuyResponse\x12/\n" +
 	"\tgroup_buy\x18\x01 \x01(\v2\x12.buygo.v1.GroupBuyR\bgroupBuy\x12-\n" +
-	"\bproducts\x18\x02 \x03(\v2\x11.buygo.v1.ProductR\bproducts\":\n" +
+	"\bproducts\x18\x02 \x03(\v2\x11.buygo.v1.ProductR\bproducts\x12>\n" +
+	"\x11proposed_products\x18\x03 \x03(\v2\x11.buygo.v1.ProductR\x10proposedProducts\":\n" +
 	"\x14ListGroupBuysRequest\x12\"\n" +
 	"\x04page\x18\x01 \x01(\v2\x0e.buygo.v1.PageR\x04page\"{\n" +
 	"\x15ListGroupBuysResponse\x121\n" +
@@ -11437,300 +11469,302 @@ var file_buygo_v1_groupbuy_proto_depIdxs = []int32{
 	177, // 21: buygo.v1.GroupBuy.unpaid_reminded_at:type_name -> google.protobuf.Timestamp
 	10,  // 22: buygo.v1.Product.rounding:type_name -> buygo.v1.Rounding
 	15,  // 23: buygo.v1.Product.specs:type_name -> buygo.v1.ProductSpec
-	13,  // 24: buygo.v1.CreateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
-	14,  // 25: buygo.v1.CreateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	14,  // 26: buygo.v1.GetGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	16,  // 27: buygo.v1.GetGroupBuyResponse.products:type_name -> buygo.v1.Product
-	184, // 28: buygo.v1.ListGroupBuysRequest.page:type_name -> buygo.v1.Page
-	14,  // 29: buygo.v1.ListGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
-	185, // 30: buygo.v1.ListGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
-	14,  // 31: buygo.v1.ManagerGroupBuy.group_buy:type_name -> buygo.v1.GroupBuy
-	184, // 32: buygo.v1.ListManagerGroupBuysRequest.page:type_name -> buygo.v1.Page
-	23,  // 33: buygo.v1.ListManagerGroupBuysResponse.group_buys:type_name -> buygo.v1.ManagerGroupBuy
-	185, // 34: buygo.v1.ListManagerGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
-	184, // 35: buygo.v1.ListAllGroupBuysRequest.page:type_name -> buygo.v1.Page
-	14,  // 36: buygo.v1.ListAllGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
-	185, // 37: buygo.v1.ListAllGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
-	13,  // 38: buygo.v1.UpdateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
-	14,  // 39: buygo.v1.UpdateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	16,  // 40: buygo.v1.UpdateGroupBuyResponse.repriced_products:type_name -> buygo.v1.Product
-	14,  // 41: buygo.v1.SetGroupBuyDiscordWebhookResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	181, // 42: buygo.v1.UpdateGroupBuyStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
-	177, // 43: buygo.v1.UpdateGroupBuyStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
-	14,  // 44: buygo.v1.UpdateGroupBuyStatusResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	14,  // 45: buygo.v1.TransferGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	177, // 46: buygo.v1.CreateManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
-	183, // 47: buygo.v1.CreateManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
-	182, // 48: buygo.v1.AddManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
-	14,  // 49: buygo.v1.SetGroupBuyVipRateResponse.group_buy:type_name -> buygo.v1.GroupBuy
-	16,  // 50: buygo.v1.SetGroupBuyVipRateResponse.repriced_products:type_name -> buygo.v1.Product
-	184, // 51: buygo.v1.ListGroupBuyVipsRequest.page:type_name -> buygo.v1.Page
-	182, // 52: buygo.v1.ListGroupBuyVipsResponse.users:type_name -> buygo.v1.UserRef
-	185, // 53: buygo.v1.ListGroupBuyVipsResponse.page_info:type_name -> buygo.v1.PageInfo
-	10,  // 54: buygo.v1.ProductInput.rounding:type_name -> buygo.v1.Rounding
-	57,  // 55: buygo.v1.ProductInput.specs:type_name -> buygo.v1.SpecInput
-	56,  // 56: buygo.v1.AddProductRequest.product:type_name -> buygo.v1.ProductInput
-	16,  // 57: buygo.v1.AddProductResponse.product:type_name -> buygo.v1.Product
-	56,  // 58: buygo.v1.BatchAddProductsRequest.products:type_name -> buygo.v1.ProductInput
-	16,  // 59: buygo.v1.BatchAddProductsResponse.products:type_name -> buygo.v1.Product
-	60,  // 60: buygo.v1.BatchAddProductsResponse.errors:type_name -> buygo.v1.BatchItemError
-	56,  // 61: buygo.v1.UpdateProductRequest.product:type_name -> buygo.v1.ProductInput
-	16,  // 62: buygo.v1.UpdateProductResponse.product:type_name -> buygo.v1.Product
-	0,   // 63: buygo.v1.OrderItem.status:type_name -> buygo.v1.OrderItemStatus
-	177, // 64: buygo.v1.OrderItem.ordered_at:type_name -> google.protobuf.Timestamp
-	3,   // 65: buygo.v1.Pickup.type:type_name -> buygo.v1.PickupType
-	177, // 66: buygo.v1.OrderAdjustment.created_at:type_name -> google.protobuf.Timestamp
-	177, // 67: buygo.v1.TrackingNumber.created_at:type_name -> google.protobuf.Timestamp
-	182, // 68: buygo.v1.Order.user:type_name -> buygo.v1.UserRef
-	186, // 69: buygo.v1.Order.contact:type_name -> buygo.v1.Contact
-	68,  // 70: buygo.v1.Order.pickup:type_name -> buygo.v1.Pickup
-	177, // 71: buygo.v1.Order.pickup_external_done_at:type_name -> google.protobuf.Timestamp
-	67,  // 72: buygo.v1.Order.items:type_name -> buygo.v1.OrderItem
-	69,  // 73: buygo.v1.Order.adjustments:type_name -> buygo.v1.OrderAdjustment
-	71,  // 74: buygo.v1.Order.cost_shares:type_name -> buygo.v1.OrderCostShare
-	187, // 75: buygo.v1.Order.payments:type_name -> buygo.v1.Payment
-	188, // 76: buygo.v1.Order.summary:type_name -> buygo.v1.PaymentSummary
-	177, // 77: buygo.v1.Order.notice_agreed_at:type_name -> google.protobuf.Timestamp
-	177, // 78: buygo.v1.Order.created_at:type_name -> google.protobuf.Timestamp
-	6,   // 79: buygo.v1.Order.payment_timing:type_name -> buygo.v1.PaymentTiming
-	181, // 80: buygo.v1.Order.group_buy_status:type_name -> buygo.v1.LifecycleStatus
-	177, // 81: buygo.v1.Order.group_buy_deadline:type_name -> google.protobuf.Timestamp
-	70,  // 82: buygo.v1.Order.tracking_numbers:type_name -> buygo.v1.TrackingNumber
-	73,  // 83: buygo.v1.SaveMyOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
-	186, // 84: buygo.v1.SaveMyOrderRequest.contact:type_name -> buygo.v1.Contact
-	68,  // 85: buygo.v1.SaveMyOrderRequest.pickup:type_name -> buygo.v1.Pickup
-	72,  // 86: buygo.v1.SaveMyOrderResponse.order:type_name -> buygo.v1.Order
-	72,  // 87: buygo.v1.GetMyGroupBuyOrderResponse.order:type_name -> buygo.v1.Order
-	184, // 88: buygo.v1.GetMyOrdersRequest.page:type_name -> buygo.v1.Page
-	72,  // 89: buygo.v1.GetMyOrdersResponse.orders:type_name -> buygo.v1.Order
-	185, // 90: buygo.v1.GetMyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
-	68,  // 91: buygo.v1.UpdateMyPickupRequest.pickup:type_name -> buygo.v1.Pickup
-	72,  // 92: buygo.v1.UpdateMyPickupResponse.order:type_name -> buygo.v1.Order
-	189, // 93: buygo.v1.AddMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	72,  // 94: buygo.v1.AddMyPaymentResponse.order:type_name -> buygo.v1.Order
-	189, // 95: buygo.v1.UpdateMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	72,  // 96: buygo.v1.UpdateMyPaymentResponse.order:type_name -> buygo.v1.Order
-	72,  // 97: buygo.v1.DeleteMyPaymentResponse.order:type_name -> buygo.v1.Order
-	184, // 98: buygo.v1.ListGroupBuyOrdersRequest.page:type_name -> buygo.v1.Page
-	9,   // 99: buygo.v1.ListGroupBuyOrdersRequest.filter:type_name -> buygo.v1.OrderFilter
-	72,  // 100: buygo.v1.ListGroupBuyOrdersResponse.orders:type_name -> buygo.v1.Order
-	185, // 101: buygo.v1.ListGroupBuyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
-	176, // 102: buygo.v1.ListGroupBuyOrdersResponse.filter_counts:type_name -> buygo.v1.ListGroupBuyOrdersResponse.FilterCountsEntry
-	190, // 103: buygo.v1.ListGroupBuyOrdersResponse.payment_totals:type_name -> buygo.v1.PaymentTotals
-	72,  // 104: buygo.v1.GetOrderResponse.order:type_name -> buygo.v1.Order
-	73,  // 105: buygo.v1.AdjustOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
-	186, // 106: buygo.v1.AdjustOrderRequest.contact:type_name -> buygo.v1.Contact
-	72,  // 107: buygo.v1.AdjustOrderResponse.order:type_name -> buygo.v1.Order
-	68,  // 108: buygo.v1.SetOrderPickupRequest.pickup:type_name -> buygo.v1.Pickup
-	72,  // 109: buygo.v1.SetOrderPickupResponse.order:type_name -> buygo.v1.Order
-	72,  // 110: buygo.v1.AddOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
-	72,  // 111: buygo.v1.UpdateOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
-	72,  // 112: buygo.v1.DeleteOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
-	70,  // 113: buygo.v1.AddTrackingNumberResponse.tracking_numbers:type_name -> buygo.v1.TrackingNumber
-	70,  // 114: buygo.v1.UpdateTrackingNumberResponse.tracking_numbers:type_name -> buygo.v1.TrackingNumber
-	70,  // 115: buygo.v1.DeleteTrackingNumberResponse.tracking_numbers:type_name -> buygo.v1.TrackingNumber
-	189, // 116: buygo.v1.AddOrderPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	72,  // 117: buygo.v1.AddOrderPaymentResponse.order:type_name -> buygo.v1.Order
-	72,  // 118: buygo.v1.ConfirmPaymentResponse.order:type_name -> buygo.v1.Order
-	72,  // 119: buygo.v1.RejectPaymentResponse.order:type_name -> buygo.v1.Order
-	0,   // 120: buygo.v1.StatusQuantity.status:type_name -> buygo.v1.OrderItemStatus
-	118, // 121: buygo.v1.SpecSummaryRow.quantities:type_name -> buygo.v1.StatusQuantity
-	119, // 122: buygo.v1.GetSpecSummaryResponse.rows:type_name -> buygo.v1.SpecSummaryRow
-	70,  // 123: buygo.v1.GetSpecSummaryResponse.overseas_tracking_numbers:type_name -> buygo.v1.TrackingNumber
-	182, // 124: buygo.v1.Allocation.user:type_name -> buygo.v1.UserRef
-	177, // 125: buygo.v1.Allocation.ordered_at:type_name -> google.protobuf.Timestamp
-	0,   // 126: buygo.v1.PreviewAdvanceRequest.from_status:type_name -> buygo.v1.OrderItemStatus
-	0,   // 127: buygo.v1.PreviewAdvanceRequest.to_status:type_name -> buygo.v1.OrderItemStatus
-	122, // 128: buygo.v1.PreviewAdvanceRequest.lines:type_name -> buygo.v1.SpecQuantity
-	123, // 129: buygo.v1.PreviewAdvanceResponse.allocations:type_name -> buygo.v1.Allocation
-	0,   // 130: buygo.v1.AdvanceStatusRequest.from_status:type_name -> buygo.v1.OrderItemStatus
-	0,   // 131: buygo.v1.AdvanceStatusRequest.to_status:type_name -> buygo.v1.OrderItemStatus
-	122, // 132: buygo.v1.AdvanceStatusRequest.lines:type_name -> buygo.v1.SpecQuantity
-	123, // 133: buygo.v1.AdvanceStatusResponse.allocations:type_name -> buygo.v1.Allocation
-	0,   // 134: buygo.v1.FailSpecItemsRequest.from_status:type_name -> buygo.v1.OrderItemStatus
-	122, // 135: buygo.v1.FailSpecItemsRequest.lines:type_name -> buygo.v1.SpecQuantity
-	123, // 136: buygo.v1.FailSpecItemsResponse.allocations:type_name -> buygo.v1.Allocation
-	72,  // 137: buygo.v1.FailOrderItemResponse.order:type_name -> buygo.v1.Order
-	72,  // 138: buygo.v1.MarkOrderDeliveredResponse.order:type_name -> buygo.v1.Order
-	7,   // 139: buygo.v1.Cost.kind:type_name -> buygo.v1.CostKind
-	8,   // 140: buygo.v1.Cost.split_method:type_name -> buygo.v1.SplitMethod
-	177, // 141: buygo.v1.Cost.share_confirmed_at:type_name -> google.protobuf.Timestamp
-	144, // 142: buygo.v1.Cost.confirmed_shares:type_name -> buygo.v1.CostShare
-	7,   // 143: buygo.v1.CostInput.kind:type_name -> buygo.v1.CostKind
-	8,   // 144: buygo.v1.CostInput.split_method:type_name -> buygo.v1.SplitMethod
-	184, // 145: buygo.v1.ListCostsRequest.page:type_name -> buygo.v1.Page
-	134, // 146: buygo.v1.ListCostsResponse.costs:type_name -> buygo.v1.Cost
-	185, // 147: buygo.v1.ListCostsResponse.page_info:type_name -> buygo.v1.PageInfo
-	135, // 148: buygo.v1.AddCostRequest.cost:type_name -> buygo.v1.CostInput
-	134, // 149: buygo.v1.AddCostResponse.cost:type_name -> buygo.v1.Cost
-	135, // 150: buygo.v1.UpdateCostRequest.cost:type_name -> buygo.v1.CostInput
-	134, // 151: buygo.v1.UpdateCostResponse.cost:type_name -> buygo.v1.Cost
-	182, // 152: buygo.v1.CostShare.user:type_name -> buygo.v1.UserRef
-	144, // 153: buygo.v1.PreviewCostShareResponse.shares:type_name -> buygo.v1.CostShare
-	134, // 154: buygo.v1.ConfirmCostShareResponse.cost:type_name -> buygo.v1.Cost
-	144, // 155: buygo.v1.ConfirmCostShareResponse.shares:type_name -> buygo.v1.CostShare
-	134, // 156: buygo.v1.UnconfirmCostShareResponse.cost:type_name -> buygo.v1.Cost
-	182, // 157: buygo.v1.RepriceRow.user:type_name -> buygo.v1.UserRef
-	151, // 158: buygo.v1.RepriceOrdersResponse.rows:type_name -> buygo.v1.RepriceRow
-	134, // 159: buygo.v1.GetProfitSummaryResponse.costs:type_name -> buygo.v1.Cost
-	10,  // 160: buygo.v1.RateRoundingTemplate.rounding:type_name -> buygo.v1.Rounding
-	184, // 161: buygo.v1.ListRateRoundingTemplatesRequest.page:type_name -> buygo.v1.Page
-	156, // 162: buygo.v1.ListRateRoundingTemplatesResponse.templates:type_name -> buygo.v1.RateRoundingTemplate
-	185, // 163: buygo.v1.ListRateRoundingTemplatesResponse.page_info:type_name -> buygo.v1.PageInfo
-	156, // 164: buygo.v1.CreateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
-	156, // 165: buygo.v1.CreateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
-	156, // 166: buygo.v1.UpdateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
-	156, // 167: buygo.v1.UpdateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
-	184, // 168: buygo.v1.ListSpecTemplatesRequest.page:type_name -> buygo.v1.Page
-	165, // 169: buygo.v1.ListSpecTemplatesResponse.templates:type_name -> buygo.v1.SpecTemplate
-	185, // 170: buygo.v1.ListSpecTemplatesResponse.page_info:type_name -> buygo.v1.PageInfo
-	165, // 171: buygo.v1.CreateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
-	165, // 172: buygo.v1.CreateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
-	165, // 173: buygo.v1.UpdateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
-	165, // 174: buygo.v1.UpdateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
-	17,  // 175: buygo.v1.GroupBuyService.CreateGroupBuy:input_type -> buygo.v1.CreateGroupBuyRequest
-	19,  // 176: buygo.v1.GroupBuyService.GetGroupBuy:input_type -> buygo.v1.GetGroupBuyRequest
-	21,  // 177: buygo.v1.GroupBuyService.ListGroupBuys:input_type -> buygo.v1.ListGroupBuysRequest
-	24,  // 178: buygo.v1.GroupBuyService.ListManagerGroupBuys:input_type -> buygo.v1.ListManagerGroupBuysRequest
-	26,  // 179: buygo.v1.GroupBuyService.ListAllGroupBuys:input_type -> buygo.v1.ListAllGroupBuysRequest
-	28,  // 180: buygo.v1.GroupBuyService.UpdateGroupBuy:input_type -> buygo.v1.UpdateGroupBuyRequest
-	30,  // 181: buygo.v1.GroupBuyService.SetGroupBuyDiscordWebhook:input_type -> buygo.v1.SetGroupBuyDiscordWebhookRequest
-	32,  // 182: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:input_type -> buygo.v1.UpdateGroupBuyStatusRequest
-	34,  // 183: buygo.v1.GroupBuyService.DeleteGroupBuy:input_type -> buygo.v1.DeleteGroupBuyRequest
-	36,  // 184: buygo.v1.GroupBuyService.TransferGroupBuy:input_type -> buygo.v1.TransferGroupBuyRequest
-	38,  // 185: buygo.v1.GroupBuyService.CreateManagerInvite:input_type -> buygo.v1.CreateManagerInviteRequest
-	40,  // 186: buygo.v1.GroupBuyService.RevokeManagerInvite:input_type -> buygo.v1.RevokeManagerInviteRequest
-	42,  // 187: buygo.v1.GroupBuyService.RemoveManager:input_type -> buygo.v1.RemoveManagerRequest
-	44,  // 188: buygo.v1.GroupBuyService.AddManagersFromFavorites:input_type -> buygo.v1.AddManagersFromFavoritesRequest
-	46,  // 189: buygo.v1.GroupBuyService.SetGroupBuyVipRate:input_type -> buygo.v1.SetGroupBuyVipRateRequest
-	48,  // 190: buygo.v1.GroupBuyService.ListGroupBuyVips:input_type -> buygo.v1.ListGroupBuyVipsRequest
-	50,  // 191: buygo.v1.GroupBuyService.AddGroupBuyVip:input_type -> buygo.v1.AddGroupBuyVipRequest
-	52,  // 192: buygo.v1.GroupBuyService.RemoveGroupBuyVip:input_type -> buygo.v1.RemoveGroupBuyVipRequest
-	54,  // 193: buygo.v1.GroupBuyService.AddGroupBuyVipsFromFavorites:input_type -> buygo.v1.AddGroupBuyVipsFromFavoritesRequest
-	58,  // 194: buygo.v1.GroupBuyService.AddProduct:input_type -> buygo.v1.AddProductRequest
-	61,  // 195: buygo.v1.GroupBuyService.BatchAddProducts:input_type -> buygo.v1.BatchAddProductsRequest
-	63,  // 196: buygo.v1.GroupBuyService.UpdateProduct:input_type -> buygo.v1.UpdateProductRequest
-	65,  // 197: buygo.v1.GroupBuyService.DeleteProduct:input_type -> buygo.v1.DeleteProductRequest
-	74,  // 198: buygo.v1.GroupBuyService.SaveMyOrder:input_type -> buygo.v1.SaveMyOrderRequest
-	76,  // 199: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:input_type -> buygo.v1.GetMyGroupBuyOrderRequest
-	78,  // 200: buygo.v1.GroupBuyService.GetMyOrders:input_type -> buygo.v1.GetMyOrdersRequest
-	80,  // 201: buygo.v1.GroupBuyService.UpdateMyPickup:input_type -> buygo.v1.UpdateMyPickupRequest
-	82,  // 202: buygo.v1.GroupBuyService.CancelOrder:input_type -> buygo.v1.CancelOrderRequest
-	84,  // 203: buygo.v1.GroupBuyService.AddMyPayment:input_type -> buygo.v1.AddMyPaymentRequest
-	86,  // 204: buygo.v1.GroupBuyService.UpdateMyPayment:input_type -> buygo.v1.UpdateMyPaymentRequest
-	88,  // 205: buygo.v1.GroupBuyService.DeleteMyPayment:input_type -> buygo.v1.DeleteMyPaymentRequest
-	90,  // 206: buygo.v1.GroupBuyService.ListGroupBuyOrders:input_type -> buygo.v1.ListGroupBuyOrdersRequest
-	92,  // 207: buygo.v1.GroupBuyService.GetOrder:input_type -> buygo.v1.GetOrderRequest
-	94,  // 208: buygo.v1.GroupBuyService.GetOrderByPickupCode:input_type -> buygo.v1.GetOrderByPickupCodeRequest
-	96,  // 209: buygo.v1.GroupBuyService.AdjustOrder:input_type -> buygo.v1.AdjustOrderRequest
-	98,  // 210: buygo.v1.GroupBuyService.SetOrderPickup:input_type -> buygo.v1.SetOrderPickupRequest
-	100, // 211: buygo.v1.GroupBuyService.AddOrderAdjustment:input_type -> buygo.v1.AddOrderAdjustmentRequest
-	102, // 212: buygo.v1.GroupBuyService.UpdateOrderAdjustment:input_type -> buygo.v1.UpdateOrderAdjustmentRequest
-	104, // 213: buygo.v1.GroupBuyService.DeleteOrderAdjustment:input_type -> buygo.v1.DeleteOrderAdjustmentRequest
-	106, // 214: buygo.v1.GroupBuyService.AddTrackingNumber:input_type -> buygo.v1.AddTrackingNumberRequest
-	108, // 215: buygo.v1.GroupBuyService.UpdateTrackingNumber:input_type -> buygo.v1.UpdateTrackingNumberRequest
-	110, // 216: buygo.v1.GroupBuyService.DeleteTrackingNumber:input_type -> buygo.v1.DeleteTrackingNumberRequest
-	112, // 217: buygo.v1.GroupBuyService.AddOrderPayment:input_type -> buygo.v1.AddOrderPaymentRequest
-	114, // 218: buygo.v1.GroupBuyService.ConfirmPayment:input_type -> buygo.v1.ConfirmPaymentRequest
-	116, // 219: buygo.v1.GroupBuyService.RejectPayment:input_type -> buygo.v1.RejectPaymentRequest
-	120, // 220: buygo.v1.GroupBuyService.GetSpecSummary:input_type -> buygo.v1.GetSpecSummaryRequest
-	124, // 221: buygo.v1.GroupBuyService.PreviewAdvance:input_type -> buygo.v1.PreviewAdvanceRequest
-	126, // 222: buygo.v1.GroupBuyService.AdvanceStatus:input_type -> buygo.v1.AdvanceStatusRequest
-	128, // 223: buygo.v1.GroupBuyService.FailSpecItems:input_type -> buygo.v1.FailSpecItemsRequest
-	130, // 224: buygo.v1.GroupBuyService.FailOrderItem:input_type -> buygo.v1.FailOrderItemRequest
-	132, // 225: buygo.v1.GroupBuyService.MarkOrderDelivered:input_type -> buygo.v1.MarkOrderDeliveredRequest
-	136, // 226: buygo.v1.GroupBuyService.ListCosts:input_type -> buygo.v1.ListCostsRequest
-	138, // 227: buygo.v1.GroupBuyService.AddCost:input_type -> buygo.v1.AddCostRequest
-	140, // 228: buygo.v1.GroupBuyService.UpdateCost:input_type -> buygo.v1.UpdateCostRequest
-	142, // 229: buygo.v1.GroupBuyService.DeleteCost:input_type -> buygo.v1.DeleteCostRequest
-	145, // 230: buygo.v1.GroupBuyService.PreviewCostShare:input_type -> buygo.v1.PreviewCostShareRequest
-	147, // 231: buygo.v1.GroupBuyService.ConfirmCostShare:input_type -> buygo.v1.ConfirmCostShareRequest
-	149, // 232: buygo.v1.GroupBuyService.UnconfirmCostShare:input_type -> buygo.v1.UnconfirmCostShareRequest
-	152, // 233: buygo.v1.GroupBuyService.RepriceOrders:input_type -> buygo.v1.RepriceOrdersRequest
-	174, // 234: buygo.v1.GroupBuyService.RemindUnpaidGroupBuy:input_type -> buygo.v1.RemindUnpaidGroupBuyRequest
-	154, // 235: buygo.v1.GroupBuyService.GetProfitSummary:input_type -> buygo.v1.GetProfitSummaryRequest
-	157, // 236: buygo.v1.GroupBuyService.ListRateRoundingTemplates:input_type -> buygo.v1.ListRateRoundingTemplatesRequest
-	159, // 237: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:input_type -> buygo.v1.CreateRateRoundingTemplateRequest
-	161, // 238: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:input_type -> buygo.v1.UpdateRateRoundingTemplateRequest
-	163, // 239: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:input_type -> buygo.v1.DeleteRateRoundingTemplateRequest
-	166, // 240: buygo.v1.GroupBuyService.ListSpecTemplates:input_type -> buygo.v1.ListSpecTemplatesRequest
-	168, // 241: buygo.v1.GroupBuyService.CreateSpecTemplate:input_type -> buygo.v1.CreateSpecTemplateRequest
-	170, // 242: buygo.v1.GroupBuyService.UpdateSpecTemplate:input_type -> buygo.v1.UpdateSpecTemplateRequest
-	172, // 243: buygo.v1.GroupBuyService.DeleteSpecTemplate:input_type -> buygo.v1.DeleteSpecTemplateRequest
-	18,  // 244: buygo.v1.GroupBuyService.CreateGroupBuy:output_type -> buygo.v1.CreateGroupBuyResponse
-	20,  // 245: buygo.v1.GroupBuyService.GetGroupBuy:output_type -> buygo.v1.GetGroupBuyResponse
-	22,  // 246: buygo.v1.GroupBuyService.ListGroupBuys:output_type -> buygo.v1.ListGroupBuysResponse
-	25,  // 247: buygo.v1.GroupBuyService.ListManagerGroupBuys:output_type -> buygo.v1.ListManagerGroupBuysResponse
-	27,  // 248: buygo.v1.GroupBuyService.ListAllGroupBuys:output_type -> buygo.v1.ListAllGroupBuysResponse
-	29,  // 249: buygo.v1.GroupBuyService.UpdateGroupBuy:output_type -> buygo.v1.UpdateGroupBuyResponse
-	31,  // 250: buygo.v1.GroupBuyService.SetGroupBuyDiscordWebhook:output_type -> buygo.v1.SetGroupBuyDiscordWebhookResponse
-	33,  // 251: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:output_type -> buygo.v1.UpdateGroupBuyStatusResponse
-	35,  // 252: buygo.v1.GroupBuyService.DeleteGroupBuy:output_type -> buygo.v1.DeleteGroupBuyResponse
-	37,  // 253: buygo.v1.GroupBuyService.TransferGroupBuy:output_type -> buygo.v1.TransferGroupBuyResponse
-	39,  // 254: buygo.v1.GroupBuyService.CreateManagerInvite:output_type -> buygo.v1.CreateManagerInviteResponse
-	41,  // 255: buygo.v1.GroupBuyService.RevokeManagerInvite:output_type -> buygo.v1.RevokeManagerInviteResponse
-	43,  // 256: buygo.v1.GroupBuyService.RemoveManager:output_type -> buygo.v1.RemoveManagerResponse
-	45,  // 257: buygo.v1.GroupBuyService.AddManagersFromFavorites:output_type -> buygo.v1.AddManagersFromFavoritesResponse
-	47,  // 258: buygo.v1.GroupBuyService.SetGroupBuyVipRate:output_type -> buygo.v1.SetGroupBuyVipRateResponse
-	49,  // 259: buygo.v1.GroupBuyService.ListGroupBuyVips:output_type -> buygo.v1.ListGroupBuyVipsResponse
-	51,  // 260: buygo.v1.GroupBuyService.AddGroupBuyVip:output_type -> buygo.v1.AddGroupBuyVipResponse
-	53,  // 261: buygo.v1.GroupBuyService.RemoveGroupBuyVip:output_type -> buygo.v1.RemoveGroupBuyVipResponse
-	55,  // 262: buygo.v1.GroupBuyService.AddGroupBuyVipsFromFavorites:output_type -> buygo.v1.AddGroupBuyVipsFromFavoritesResponse
-	59,  // 263: buygo.v1.GroupBuyService.AddProduct:output_type -> buygo.v1.AddProductResponse
-	62,  // 264: buygo.v1.GroupBuyService.BatchAddProducts:output_type -> buygo.v1.BatchAddProductsResponse
-	64,  // 265: buygo.v1.GroupBuyService.UpdateProduct:output_type -> buygo.v1.UpdateProductResponse
-	66,  // 266: buygo.v1.GroupBuyService.DeleteProduct:output_type -> buygo.v1.DeleteProductResponse
-	75,  // 267: buygo.v1.GroupBuyService.SaveMyOrder:output_type -> buygo.v1.SaveMyOrderResponse
-	77,  // 268: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:output_type -> buygo.v1.GetMyGroupBuyOrderResponse
-	79,  // 269: buygo.v1.GroupBuyService.GetMyOrders:output_type -> buygo.v1.GetMyOrdersResponse
-	81,  // 270: buygo.v1.GroupBuyService.UpdateMyPickup:output_type -> buygo.v1.UpdateMyPickupResponse
-	83,  // 271: buygo.v1.GroupBuyService.CancelOrder:output_type -> buygo.v1.CancelOrderResponse
-	85,  // 272: buygo.v1.GroupBuyService.AddMyPayment:output_type -> buygo.v1.AddMyPaymentResponse
-	87,  // 273: buygo.v1.GroupBuyService.UpdateMyPayment:output_type -> buygo.v1.UpdateMyPaymentResponse
-	89,  // 274: buygo.v1.GroupBuyService.DeleteMyPayment:output_type -> buygo.v1.DeleteMyPaymentResponse
-	91,  // 275: buygo.v1.GroupBuyService.ListGroupBuyOrders:output_type -> buygo.v1.ListGroupBuyOrdersResponse
-	93,  // 276: buygo.v1.GroupBuyService.GetOrder:output_type -> buygo.v1.GetOrderResponse
-	95,  // 277: buygo.v1.GroupBuyService.GetOrderByPickupCode:output_type -> buygo.v1.GetOrderByPickupCodeResponse
-	97,  // 278: buygo.v1.GroupBuyService.AdjustOrder:output_type -> buygo.v1.AdjustOrderResponse
-	99,  // 279: buygo.v1.GroupBuyService.SetOrderPickup:output_type -> buygo.v1.SetOrderPickupResponse
-	101, // 280: buygo.v1.GroupBuyService.AddOrderAdjustment:output_type -> buygo.v1.AddOrderAdjustmentResponse
-	103, // 281: buygo.v1.GroupBuyService.UpdateOrderAdjustment:output_type -> buygo.v1.UpdateOrderAdjustmentResponse
-	105, // 282: buygo.v1.GroupBuyService.DeleteOrderAdjustment:output_type -> buygo.v1.DeleteOrderAdjustmentResponse
-	107, // 283: buygo.v1.GroupBuyService.AddTrackingNumber:output_type -> buygo.v1.AddTrackingNumberResponse
-	109, // 284: buygo.v1.GroupBuyService.UpdateTrackingNumber:output_type -> buygo.v1.UpdateTrackingNumberResponse
-	111, // 285: buygo.v1.GroupBuyService.DeleteTrackingNumber:output_type -> buygo.v1.DeleteTrackingNumberResponse
-	113, // 286: buygo.v1.GroupBuyService.AddOrderPayment:output_type -> buygo.v1.AddOrderPaymentResponse
-	115, // 287: buygo.v1.GroupBuyService.ConfirmPayment:output_type -> buygo.v1.ConfirmPaymentResponse
-	117, // 288: buygo.v1.GroupBuyService.RejectPayment:output_type -> buygo.v1.RejectPaymentResponse
-	121, // 289: buygo.v1.GroupBuyService.GetSpecSummary:output_type -> buygo.v1.GetSpecSummaryResponse
-	125, // 290: buygo.v1.GroupBuyService.PreviewAdvance:output_type -> buygo.v1.PreviewAdvanceResponse
-	127, // 291: buygo.v1.GroupBuyService.AdvanceStatus:output_type -> buygo.v1.AdvanceStatusResponse
-	129, // 292: buygo.v1.GroupBuyService.FailSpecItems:output_type -> buygo.v1.FailSpecItemsResponse
-	131, // 293: buygo.v1.GroupBuyService.FailOrderItem:output_type -> buygo.v1.FailOrderItemResponse
-	133, // 294: buygo.v1.GroupBuyService.MarkOrderDelivered:output_type -> buygo.v1.MarkOrderDeliveredResponse
-	137, // 295: buygo.v1.GroupBuyService.ListCosts:output_type -> buygo.v1.ListCostsResponse
-	139, // 296: buygo.v1.GroupBuyService.AddCost:output_type -> buygo.v1.AddCostResponse
-	141, // 297: buygo.v1.GroupBuyService.UpdateCost:output_type -> buygo.v1.UpdateCostResponse
-	143, // 298: buygo.v1.GroupBuyService.DeleteCost:output_type -> buygo.v1.DeleteCostResponse
-	146, // 299: buygo.v1.GroupBuyService.PreviewCostShare:output_type -> buygo.v1.PreviewCostShareResponse
-	148, // 300: buygo.v1.GroupBuyService.ConfirmCostShare:output_type -> buygo.v1.ConfirmCostShareResponse
-	150, // 301: buygo.v1.GroupBuyService.UnconfirmCostShare:output_type -> buygo.v1.UnconfirmCostShareResponse
-	153, // 302: buygo.v1.GroupBuyService.RepriceOrders:output_type -> buygo.v1.RepriceOrdersResponse
-	175, // 303: buygo.v1.GroupBuyService.RemindUnpaidGroupBuy:output_type -> buygo.v1.RemindUnpaidGroupBuyResponse
-	155, // 304: buygo.v1.GroupBuyService.GetProfitSummary:output_type -> buygo.v1.GetProfitSummaryResponse
-	158, // 305: buygo.v1.GroupBuyService.ListRateRoundingTemplates:output_type -> buygo.v1.ListRateRoundingTemplatesResponse
-	160, // 306: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:output_type -> buygo.v1.CreateRateRoundingTemplateResponse
-	162, // 307: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:output_type -> buygo.v1.UpdateRateRoundingTemplateResponse
-	164, // 308: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:output_type -> buygo.v1.DeleteRateRoundingTemplateResponse
-	167, // 309: buygo.v1.GroupBuyService.ListSpecTemplates:output_type -> buygo.v1.ListSpecTemplatesResponse
-	169, // 310: buygo.v1.GroupBuyService.CreateSpecTemplate:output_type -> buygo.v1.CreateSpecTemplateResponse
-	171, // 311: buygo.v1.GroupBuyService.UpdateSpecTemplate:output_type -> buygo.v1.UpdateSpecTemplateResponse
-	173, // 312: buygo.v1.GroupBuyService.DeleteSpecTemplate:output_type -> buygo.v1.DeleteSpecTemplateResponse
-	244, // [244:313] is the sub-list for method output_type
-	175, // [175:244] is the sub-list for method input_type
-	175, // [175:175] is the sub-list for extension type_name
-	175, // [175:175] is the sub-list for extension extendee
-	0,   // [0:175] is the sub-list for field type_name
+	182, // 24: buygo.v1.Product.proposer:type_name -> buygo.v1.UserRef
+	13,  // 25: buygo.v1.CreateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
+	14,  // 26: buygo.v1.CreateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	14,  // 27: buygo.v1.GetGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	16,  // 28: buygo.v1.GetGroupBuyResponse.products:type_name -> buygo.v1.Product
+	16,  // 29: buygo.v1.GetGroupBuyResponse.proposed_products:type_name -> buygo.v1.Product
+	184, // 30: buygo.v1.ListGroupBuysRequest.page:type_name -> buygo.v1.Page
+	14,  // 31: buygo.v1.ListGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
+	185, // 32: buygo.v1.ListGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
+	14,  // 33: buygo.v1.ManagerGroupBuy.group_buy:type_name -> buygo.v1.GroupBuy
+	184, // 34: buygo.v1.ListManagerGroupBuysRequest.page:type_name -> buygo.v1.Page
+	23,  // 35: buygo.v1.ListManagerGroupBuysResponse.group_buys:type_name -> buygo.v1.ManagerGroupBuy
+	185, // 36: buygo.v1.ListManagerGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
+	184, // 37: buygo.v1.ListAllGroupBuysRequest.page:type_name -> buygo.v1.Page
+	14,  // 38: buygo.v1.ListAllGroupBuysResponse.group_buys:type_name -> buygo.v1.GroupBuy
+	185, // 39: buygo.v1.ListAllGroupBuysResponse.page_info:type_name -> buygo.v1.PageInfo
+	13,  // 40: buygo.v1.UpdateGroupBuyRequest.settings:type_name -> buygo.v1.GroupBuySettings
+	14,  // 41: buygo.v1.UpdateGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	16,  // 42: buygo.v1.UpdateGroupBuyResponse.repriced_products:type_name -> buygo.v1.Product
+	14,  // 43: buygo.v1.SetGroupBuyDiscordWebhookResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	181, // 44: buygo.v1.UpdateGroupBuyStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
+	177, // 45: buygo.v1.UpdateGroupBuyStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
+	14,  // 46: buygo.v1.UpdateGroupBuyStatusResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	14,  // 47: buygo.v1.TransferGroupBuyResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	177, // 48: buygo.v1.CreateManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
+	183, // 49: buygo.v1.CreateManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
+	182, // 50: buygo.v1.AddManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
+	14,  // 51: buygo.v1.SetGroupBuyVipRateResponse.group_buy:type_name -> buygo.v1.GroupBuy
+	16,  // 52: buygo.v1.SetGroupBuyVipRateResponse.repriced_products:type_name -> buygo.v1.Product
+	184, // 53: buygo.v1.ListGroupBuyVipsRequest.page:type_name -> buygo.v1.Page
+	182, // 54: buygo.v1.ListGroupBuyVipsResponse.users:type_name -> buygo.v1.UserRef
+	185, // 55: buygo.v1.ListGroupBuyVipsResponse.page_info:type_name -> buygo.v1.PageInfo
+	10,  // 56: buygo.v1.ProductInput.rounding:type_name -> buygo.v1.Rounding
+	57,  // 57: buygo.v1.ProductInput.specs:type_name -> buygo.v1.SpecInput
+	56,  // 58: buygo.v1.AddProductRequest.product:type_name -> buygo.v1.ProductInput
+	16,  // 59: buygo.v1.AddProductResponse.product:type_name -> buygo.v1.Product
+	56,  // 60: buygo.v1.BatchAddProductsRequest.products:type_name -> buygo.v1.ProductInput
+	16,  // 61: buygo.v1.BatchAddProductsResponse.products:type_name -> buygo.v1.Product
+	60,  // 62: buygo.v1.BatchAddProductsResponse.errors:type_name -> buygo.v1.BatchItemError
+	56,  // 63: buygo.v1.UpdateProductRequest.product:type_name -> buygo.v1.ProductInput
+	16,  // 64: buygo.v1.UpdateProductResponse.product:type_name -> buygo.v1.Product
+	0,   // 65: buygo.v1.OrderItem.status:type_name -> buygo.v1.OrderItemStatus
+	177, // 66: buygo.v1.OrderItem.ordered_at:type_name -> google.protobuf.Timestamp
+	3,   // 67: buygo.v1.Pickup.type:type_name -> buygo.v1.PickupType
+	177, // 68: buygo.v1.OrderAdjustment.created_at:type_name -> google.protobuf.Timestamp
+	177, // 69: buygo.v1.TrackingNumber.created_at:type_name -> google.protobuf.Timestamp
+	182, // 70: buygo.v1.Order.user:type_name -> buygo.v1.UserRef
+	186, // 71: buygo.v1.Order.contact:type_name -> buygo.v1.Contact
+	68,  // 72: buygo.v1.Order.pickup:type_name -> buygo.v1.Pickup
+	177, // 73: buygo.v1.Order.pickup_external_done_at:type_name -> google.protobuf.Timestamp
+	67,  // 74: buygo.v1.Order.items:type_name -> buygo.v1.OrderItem
+	69,  // 75: buygo.v1.Order.adjustments:type_name -> buygo.v1.OrderAdjustment
+	71,  // 76: buygo.v1.Order.cost_shares:type_name -> buygo.v1.OrderCostShare
+	187, // 77: buygo.v1.Order.payments:type_name -> buygo.v1.Payment
+	188, // 78: buygo.v1.Order.summary:type_name -> buygo.v1.PaymentSummary
+	177, // 79: buygo.v1.Order.notice_agreed_at:type_name -> google.protobuf.Timestamp
+	177, // 80: buygo.v1.Order.created_at:type_name -> google.protobuf.Timestamp
+	6,   // 81: buygo.v1.Order.payment_timing:type_name -> buygo.v1.PaymentTiming
+	181, // 82: buygo.v1.Order.group_buy_status:type_name -> buygo.v1.LifecycleStatus
+	177, // 83: buygo.v1.Order.group_buy_deadline:type_name -> google.protobuf.Timestamp
+	70,  // 84: buygo.v1.Order.tracking_numbers:type_name -> buygo.v1.TrackingNumber
+	73,  // 85: buygo.v1.SaveMyOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
+	186, // 86: buygo.v1.SaveMyOrderRequest.contact:type_name -> buygo.v1.Contact
+	68,  // 87: buygo.v1.SaveMyOrderRequest.pickup:type_name -> buygo.v1.Pickup
+	72,  // 88: buygo.v1.SaveMyOrderResponse.order:type_name -> buygo.v1.Order
+	72,  // 89: buygo.v1.GetMyGroupBuyOrderResponse.order:type_name -> buygo.v1.Order
+	184, // 90: buygo.v1.GetMyOrdersRequest.page:type_name -> buygo.v1.Page
+	72,  // 91: buygo.v1.GetMyOrdersResponse.orders:type_name -> buygo.v1.Order
+	185, // 92: buygo.v1.GetMyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
+	68,  // 93: buygo.v1.UpdateMyPickupRequest.pickup:type_name -> buygo.v1.Pickup
+	72,  // 94: buygo.v1.UpdateMyPickupResponse.order:type_name -> buygo.v1.Order
+	189, // 95: buygo.v1.AddMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	72,  // 96: buygo.v1.AddMyPaymentResponse.order:type_name -> buygo.v1.Order
+	189, // 97: buygo.v1.UpdateMyPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	72,  // 98: buygo.v1.UpdateMyPaymentResponse.order:type_name -> buygo.v1.Order
+	72,  // 99: buygo.v1.DeleteMyPaymentResponse.order:type_name -> buygo.v1.Order
+	184, // 100: buygo.v1.ListGroupBuyOrdersRequest.page:type_name -> buygo.v1.Page
+	9,   // 101: buygo.v1.ListGroupBuyOrdersRequest.filter:type_name -> buygo.v1.OrderFilter
+	72,  // 102: buygo.v1.ListGroupBuyOrdersResponse.orders:type_name -> buygo.v1.Order
+	185, // 103: buygo.v1.ListGroupBuyOrdersResponse.page_info:type_name -> buygo.v1.PageInfo
+	176, // 104: buygo.v1.ListGroupBuyOrdersResponse.filter_counts:type_name -> buygo.v1.ListGroupBuyOrdersResponse.FilterCountsEntry
+	190, // 105: buygo.v1.ListGroupBuyOrdersResponse.payment_totals:type_name -> buygo.v1.PaymentTotals
+	72,  // 106: buygo.v1.GetOrderResponse.order:type_name -> buygo.v1.Order
+	73,  // 107: buygo.v1.AdjustOrderRequest.items:type_name -> buygo.v1.DesiredQuantity
+	186, // 108: buygo.v1.AdjustOrderRequest.contact:type_name -> buygo.v1.Contact
+	72,  // 109: buygo.v1.AdjustOrderResponse.order:type_name -> buygo.v1.Order
+	68,  // 110: buygo.v1.SetOrderPickupRequest.pickup:type_name -> buygo.v1.Pickup
+	72,  // 111: buygo.v1.SetOrderPickupResponse.order:type_name -> buygo.v1.Order
+	72,  // 112: buygo.v1.AddOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
+	72,  // 113: buygo.v1.UpdateOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
+	72,  // 114: buygo.v1.DeleteOrderAdjustmentResponse.order:type_name -> buygo.v1.Order
+	70,  // 115: buygo.v1.AddTrackingNumberResponse.tracking_numbers:type_name -> buygo.v1.TrackingNumber
+	70,  // 116: buygo.v1.UpdateTrackingNumberResponse.tracking_numbers:type_name -> buygo.v1.TrackingNumber
+	70,  // 117: buygo.v1.DeleteTrackingNumberResponse.tracking_numbers:type_name -> buygo.v1.TrackingNumber
+	189, // 118: buygo.v1.AddOrderPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	72,  // 119: buygo.v1.AddOrderPaymentResponse.order:type_name -> buygo.v1.Order
+	72,  // 120: buygo.v1.ConfirmPaymentResponse.order:type_name -> buygo.v1.Order
+	72,  // 121: buygo.v1.RejectPaymentResponse.order:type_name -> buygo.v1.Order
+	0,   // 122: buygo.v1.StatusQuantity.status:type_name -> buygo.v1.OrderItemStatus
+	118, // 123: buygo.v1.SpecSummaryRow.quantities:type_name -> buygo.v1.StatusQuantity
+	119, // 124: buygo.v1.GetSpecSummaryResponse.rows:type_name -> buygo.v1.SpecSummaryRow
+	70,  // 125: buygo.v1.GetSpecSummaryResponse.overseas_tracking_numbers:type_name -> buygo.v1.TrackingNumber
+	182, // 126: buygo.v1.Allocation.user:type_name -> buygo.v1.UserRef
+	177, // 127: buygo.v1.Allocation.ordered_at:type_name -> google.protobuf.Timestamp
+	0,   // 128: buygo.v1.PreviewAdvanceRequest.from_status:type_name -> buygo.v1.OrderItemStatus
+	0,   // 129: buygo.v1.PreviewAdvanceRequest.to_status:type_name -> buygo.v1.OrderItemStatus
+	122, // 130: buygo.v1.PreviewAdvanceRequest.lines:type_name -> buygo.v1.SpecQuantity
+	123, // 131: buygo.v1.PreviewAdvanceResponse.allocations:type_name -> buygo.v1.Allocation
+	0,   // 132: buygo.v1.AdvanceStatusRequest.from_status:type_name -> buygo.v1.OrderItemStatus
+	0,   // 133: buygo.v1.AdvanceStatusRequest.to_status:type_name -> buygo.v1.OrderItemStatus
+	122, // 134: buygo.v1.AdvanceStatusRequest.lines:type_name -> buygo.v1.SpecQuantity
+	123, // 135: buygo.v1.AdvanceStatusResponse.allocations:type_name -> buygo.v1.Allocation
+	0,   // 136: buygo.v1.FailSpecItemsRequest.from_status:type_name -> buygo.v1.OrderItemStatus
+	122, // 137: buygo.v1.FailSpecItemsRequest.lines:type_name -> buygo.v1.SpecQuantity
+	123, // 138: buygo.v1.FailSpecItemsResponse.allocations:type_name -> buygo.v1.Allocation
+	72,  // 139: buygo.v1.FailOrderItemResponse.order:type_name -> buygo.v1.Order
+	72,  // 140: buygo.v1.MarkOrderDeliveredResponse.order:type_name -> buygo.v1.Order
+	7,   // 141: buygo.v1.Cost.kind:type_name -> buygo.v1.CostKind
+	8,   // 142: buygo.v1.Cost.split_method:type_name -> buygo.v1.SplitMethod
+	177, // 143: buygo.v1.Cost.share_confirmed_at:type_name -> google.protobuf.Timestamp
+	144, // 144: buygo.v1.Cost.confirmed_shares:type_name -> buygo.v1.CostShare
+	7,   // 145: buygo.v1.CostInput.kind:type_name -> buygo.v1.CostKind
+	8,   // 146: buygo.v1.CostInput.split_method:type_name -> buygo.v1.SplitMethod
+	184, // 147: buygo.v1.ListCostsRequest.page:type_name -> buygo.v1.Page
+	134, // 148: buygo.v1.ListCostsResponse.costs:type_name -> buygo.v1.Cost
+	185, // 149: buygo.v1.ListCostsResponse.page_info:type_name -> buygo.v1.PageInfo
+	135, // 150: buygo.v1.AddCostRequest.cost:type_name -> buygo.v1.CostInput
+	134, // 151: buygo.v1.AddCostResponse.cost:type_name -> buygo.v1.Cost
+	135, // 152: buygo.v1.UpdateCostRequest.cost:type_name -> buygo.v1.CostInput
+	134, // 153: buygo.v1.UpdateCostResponse.cost:type_name -> buygo.v1.Cost
+	182, // 154: buygo.v1.CostShare.user:type_name -> buygo.v1.UserRef
+	144, // 155: buygo.v1.PreviewCostShareResponse.shares:type_name -> buygo.v1.CostShare
+	134, // 156: buygo.v1.ConfirmCostShareResponse.cost:type_name -> buygo.v1.Cost
+	144, // 157: buygo.v1.ConfirmCostShareResponse.shares:type_name -> buygo.v1.CostShare
+	134, // 158: buygo.v1.UnconfirmCostShareResponse.cost:type_name -> buygo.v1.Cost
+	182, // 159: buygo.v1.RepriceRow.user:type_name -> buygo.v1.UserRef
+	151, // 160: buygo.v1.RepriceOrdersResponse.rows:type_name -> buygo.v1.RepriceRow
+	134, // 161: buygo.v1.GetProfitSummaryResponse.costs:type_name -> buygo.v1.Cost
+	10,  // 162: buygo.v1.RateRoundingTemplate.rounding:type_name -> buygo.v1.Rounding
+	184, // 163: buygo.v1.ListRateRoundingTemplatesRequest.page:type_name -> buygo.v1.Page
+	156, // 164: buygo.v1.ListRateRoundingTemplatesResponse.templates:type_name -> buygo.v1.RateRoundingTemplate
+	185, // 165: buygo.v1.ListRateRoundingTemplatesResponse.page_info:type_name -> buygo.v1.PageInfo
+	156, // 166: buygo.v1.CreateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
+	156, // 167: buygo.v1.CreateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
+	156, // 168: buygo.v1.UpdateRateRoundingTemplateRequest.template:type_name -> buygo.v1.RateRoundingTemplate
+	156, // 169: buygo.v1.UpdateRateRoundingTemplateResponse.template:type_name -> buygo.v1.RateRoundingTemplate
+	184, // 170: buygo.v1.ListSpecTemplatesRequest.page:type_name -> buygo.v1.Page
+	165, // 171: buygo.v1.ListSpecTemplatesResponse.templates:type_name -> buygo.v1.SpecTemplate
+	185, // 172: buygo.v1.ListSpecTemplatesResponse.page_info:type_name -> buygo.v1.PageInfo
+	165, // 173: buygo.v1.CreateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
+	165, // 174: buygo.v1.CreateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
+	165, // 175: buygo.v1.UpdateSpecTemplateRequest.template:type_name -> buygo.v1.SpecTemplate
+	165, // 176: buygo.v1.UpdateSpecTemplateResponse.template:type_name -> buygo.v1.SpecTemplate
+	17,  // 177: buygo.v1.GroupBuyService.CreateGroupBuy:input_type -> buygo.v1.CreateGroupBuyRequest
+	19,  // 178: buygo.v1.GroupBuyService.GetGroupBuy:input_type -> buygo.v1.GetGroupBuyRequest
+	21,  // 179: buygo.v1.GroupBuyService.ListGroupBuys:input_type -> buygo.v1.ListGroupBuysRequest
+	24,  // 180: buygo.v1.GroupBuyService.ListManagerGroupBuys:input_type -> buygo.v1.ListManagerGroupBuysRequest
+	26,  // 181: buygo.v1.GroupBuyService.ListAllGroupBuys:input_type -> buygo.v1.ListAllGroupBuysRequest
+	28,  // 182: buygo.v1.GroupBuyService.UpdateGroupBuy:input_type -> buygo.v1.UpdateGroupBuyRequest
+	30,  // 183: buygo.v1.GroupBuyService.SetGroupBuyDiscordWebhook:input_type -> buygo.v1.SetGroupBuyDiscordWebhookRequest
+	32,  // 184: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:input_type -> buygo.v1.UpdateGroupBuyStatusRequest
+	34,  // 185: buygo.v1.GroupBuyService.DeleteGroupBuy:input_type -> buygo.v1.DeleteGroupBuyRequest
+	36,  // 186: buygo.v1.GroupBuyService.TransferGroupBuy:input_type -> buygo.v1.TransferGroupBuyRequest
+	38,  // 187: buygo.v1.GroupBuyService.CreateManagerInvite:input_type -> buygo.v1.CreateManagerInviteRequest
+	40,  // 188: buygo.v1.GroupBuyService.RevokeManagerInvite:input_type -> buygo.v1.RevokeManagerInviteRequest
+	42,  // 189: buygo.v1.GroupBuyService.RemoveManager:input_type -> buygo.v1.RemoveManagerRequest
+	44,  // 190: buygo.v1.GroupBuyService.AddManagersFromFavorites:input_type -> buygo.v1.AddManagersFromFavoritesRequest
+	46,  // 191: buygo.v1.GroupBuyService.SetGroupBuyVipRate:input_type -> buygo.v1.SetGroupBuyVipRateRequest
+	48,  // 192: buygo.v1.GroupBuyService.ListGroupBuyVips:input_type -> buygo.v1.ListGroupBuyVipsRequest
+	50,  // 193: buygo.v1.GroupBuyService.AddGroupBuyVip:input_type -> buygo.v1.AddGroupBuyVipRequest
+	52,  // 194: buygo.v1.GroupBuyService.RemoveGroupBuyVip:input_type -> buygo.v1.RemoveGroupBuyVipRequest
+	54,  // 195: buygo.v1.GroupBuyService.AddGroupBuyVipsFromFavorites:input_type -> buygo.v1.AddGroupBuyVipsFromFavoritesRequest
+	58,  // 196: buygo.v1.GroupBuyService.AddProduct:input_type -> buygo.v1.AddProductRequest
+	61,  // 197: buygo.v1.GroupBuyService.BatchAddProducts:input_type -> buygo.v1.BatchAddProductsRequest
+	63,  // 198: buygo.v1.GroupBuyService.UpdateProduct:input_type -> buygo.v1.UpdateProductRequest
+	65,  // 199: buygo.v1.GroupBuyService.DeleteProduct:input_type -> buygo.v1.DeleteProductRequest
+	74,  // 200: buygo.v1.GroupBuyService.SaveMyOrder:input_type -> buygo.v1.SaveMyOrderRequest
+	76,  // 201: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:input_type -> buygo.v1.GetMyGroupBuyOrderRequest
+	78,  // 202: buygo.v1.GroupBuyService.GetMyOrders:input_type -> buygo.v1.GetMyOrdersRequest
+	80,  // 203: buygo.v1.GroupBuyService.UpdateMyPickup:input_type -> buygo.v1.UpdateMyPickupRequest
+	82,  // 204: buygo.v1.GroupBuyService.CancelOrder:input_type -> buygo.v1.CancelOrderRequest
+	84,  // 205: buygo.v1.GroupBuyService.AddMyPayment:input_type -> buygo.v1.AddMyPaymentRequest
+	86,  // 206: buygo.v1.GroupBuyService.UpdateMyPayment:input_type -> buygo.v1.UpdateMyPaymentRequest
+	88,  // 207: buygo.v1.GroupBuyService.DeleteMyPayment:input_type -> buygo.v1.DeleteMyPaymentRequest
+	90,  // 208: buygo.v1.GroupBuyService.ListGroupBuyOrders:input_type -> buygo.v1.ListGroupBuyOrdersRequest
+	92,  // 209: buygo.v1.GroupBuyService.GetOrder:input_type -> buygo.v1.GetOrderRequest
+	94,  // 210: buygo.v1.GroupBuyService.GetOrderByPickupCode:input_type -> buygo.v1.GetOrderByPickupCodeRequest
+	96,  // 211: buygo.v1.GroupBuyService.AdjustOrder:input_type -> buygo.v1.AdjustOrderRequest
+	98,  // 212: buygo.v1.GroupBuyService.SetOrderPickup:input_type -> buygo.v1.SetOrderPickupRequest
+	100, // 213: buygo.v1.GroupBuyService.AddOrderAdjustment:input_type -> buygo.v1.AddOrderAdjustmentRequest
+	102, // 214: buygo.v1.GroupBuyService.UpdateOrderAdjustment:input_type -> buygo.v1.UpdateOrderAdjustmentRequest
+	104, // 215: buygo.v1.GroupBuyService.DeleteOrderAdjustment:input_type -> buygo.v1.DeleteOrderAdjustmentRequest
+	106, // 216: buygo.v1.GroupBuyService.AddTrackingNumber:input_type -> buygo.v1.AddTrackingNumberRequest
+	108, // 217: buygo.v1.GroupBuyService.UpdateTrackingNumber:input_type -> buygo.v1.UpdateTrackingNumberRequest
+	110, // 218: buygo.v1.GroupBuyService.DeleteTrackingNumber:input_type -> buygo.v1.DeleteTrackingNumberRequest
+	112, // 219: buygo.v1.GroupBuyService.AddOrderPayment:input_type -> buygo.v1.AddOrderPaymentRequest
+	114, // 220: buygo.v1.GroupBuyService.ConfirmPayment:input_type -> buygo.v1.ConfirmPaymentRequest
+	116, // 221: buygo.v1.GroupBuyService.RejectPayment:input_type -> buygo.v1.RejectPaymentRequest
+	120, // 222: buygo.v1.GroupBuyService.GetSpecSummary:input_type -> buygo.v1.GetSpecSummaryRequest
+	124, // 223: buygo.v1.GroupBuyService.PreviewAdvance:input_type -> buygo.v1.PreviewAdvanceRequest
+	126, // 224: buygo.v1.GroupBuyService.AdvanceStatus:input_type -> buygo.v1.AdvanceStatusRequest
+	128, // 225: buygo.v1.GroupBuyService.FailSpecItems:input_type -> buygo.v1.FailSpecItemsRequest
+	130, // 226: buygo.v1.GroupBuyService.FailOrderItem:input_type -> buygo.v1.FailOrderItemRequest
+	132, // 227: buygo.v1.GroupBuyService.MarkOrderDelivered:input_type -> buygo.v1.MarkOrderDeliveredRequest
+	136, // 228: buygo.v1.GroupBuyService.ListCosts:input_type -> buygo.v1.ListCostsRequest
+	138, // 229: buygo.v1.GroupBuyService.AddCost:input_type -> buygo.v1.AddCostRequest
+	140, // 230: buygo.v1.GroupBuyService.UpdateCost:input_type -> buygo.v1.UpdateCostRequest
+	142, // 231: buygo.v1.GroupBuyService.DeleteCost:input_type -> buygo.v1.DeleteCostRequest
+	145, // 232: buygo.v1.GroupBuyService.PreviewCostShare:input_type -> buygo.v1.PreviewCostShareRequest
+	147, // 233: buygo.v1.GroupBuyService.ConfirmCostShare:input_type -> buygo.v1.ConfirmCostShareRequest
+	149, // 234: buygo.v1.GroupBuyService.UnconfirmCostShare:input_type -> buygo.v1.UnconfirmCostShareRequest
+	152, // 235: buygo.v1.GroupBuyService.RepriceOrders:input_type -> buygo.v1.RepriceOrdersRequest
+	174, // 236: buygo.v1.GroupBuyService.RemindUnpaidGroupBuy:input_type -> buygo.v1.RemindUnpaidGroupBuyRequest
+	154, // 237: buygo.v1.GroupBuyService.GetProfitSummary:input_type -> buygo.v1.GetProfitSummaryRequest
+	157, // 238: buygo.v1.GroupBuyService.ListRateRoundingTemplates:input_type -> buygo.v1.ListRateRoundingTemplatesRequest
+	159, // 239: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:input_type -> buygo.v1.CreateRateRoundingTemplateRequest
+	161, // 240: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:input_type -> buygo.v1.UpdateRateRoundingTemplateRequest
+	163, // 241: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:input_type -> buygo.v1.DeleteRateRoundingTemplateRequest
+	166, // 242: buygo.v1.GroupBuyService.ListSpecTemplates:input_type -> buygo.v1.ListSpecTemplatesRequest
+	168, // 243: buygo.v1.GroupBuyService.CreateSpecTemplate:input_type -> buygo.v1.CreateSpecTemplateRequest
+	170, // 244: buygo.v1.GroupBuyService.UpdateSpecTemplate:input_type -> buygo.v1.UpdateSpecTemplateRequest
+	172, // 245: buygo.v1.GroupBuyService.DeleteSpecTemplate:input_type -> buygo.v1.DeleteSpecTemplateRequest
+	18,  // 246: buygo.v1.GroupBuyService.CreateGroupBuy:output_type -> buygo.v1.CreateGroupBuyResponse
+	20,  // 247: buygo.v1.GroupBuyService.GetGroupBuy:output_type -> buygo.v1.GetGroupBuyResponse
+	22,  // 248: buygo.v1.GroupBuyService.ListGroupBuys:output_type -> buygo.v1.ListGroupBuysResponse
+	25,  // 249: buygo.v1.GroupBuyService.ListManagerGroupBuys:output_type -> buygo.v1.ListManagerGroupBuysResponse
+	27,  // 250: buygo.v1.GroupBuyService.ListAllGroupBuys:output_type -> buygo.v1.ListAllGroupBuysResponse
+	29,  // 251: buygo.v1.GroupBuyService.UpdateGroupBuy:output_type -> buygo.v1.UpdateGroupBuyResponse
+	31,  // 252: buygo.v1.GroupBuyService.SetGroupBuyDiscordWebhook:output_type -> buygo.v1.SetGroupBuyDiscordWebhookResponse
+	33,  // 253: buygo.v1.GroupBuyService.UpdateGroupBuyStatus:output_type -> buygo.v1.UpdateGroupBuyStatusResponse
+	35,  // 254: buygo.v1.GroupBuyService.DeleteGroupBuy:output_type -> buygo.v1.DeleteGroupBuyResponse
+	37,  // 255: buygo.v1.GroupBuyService.TransferGroupBuy:output_type -> buygo.v1.TransferGroupBuyResponse
+	39,  // 256: buygo.v1.GroupBuyService.CreateManagerInvite:output_type -> buygo.v1.CreateManagerInviteResponse
+	41,  // 257: buygo.v1.GroupBuyService.RevokeManagerInvite:output_type -> buygo.v1.RevokeManagerInviteResponse
+	43,  // 258: buygo.v1.GroupBuyService.RemoveManager:output_type -> buygo.v1.RemoveManagerResponse
+	45,  // 259: buygo.v1.GroupBuyService.AddManagersFromFavorites:output_type -> buygo.v1.AddManagersFromFavoritesResponse
+	47,  // 260: buygo.v1.GroupBuyService.SetGroupBuyVipRate:output_type -> buygo.v1.SetGroupBuyVipRateResponse
+	49,  // 261: buygo.v1.GroupBuyService.ListGroupBuyVips:output_type -> buygo.v1.ListGroupBuyVipsResponse
+	51,  // 262: buygo.v1.GroupBuyService.AddGroupBuyVip:output_type -> buygo.v1.AddGroupBuyVipResponse
+	53,  // 263: buygo.v1.GroupBuyService.RemoveGroupBuyVip:output_type -> buygo.v1.RemoveGroupBuyVipResponse
+	55,  // 264: buygo.v1.GroupBuyService.AddGroupBuyVipsFromFavorites:output_type -> buygo.v1.AddGroupBuyVipsFromFavoritesResponse
+	59,  // 265: buygo.v1.GroupBuyService.AddProduct:output_type -> buygo.v1.AddProductResponse
+	62,  // 266: buygo.v1.GroupBuyService.BatchAddProducts:output_type -> buygo.v1.BatchAddProductsResponse
+	64,  // 267: buygo.v1.GroupBuyService.UpdateProduct:output_type -> buygo.v1.UpdateProductResponse
+	66,  // 268: buygo.v1.GroupBuyService.DeleteProduct:output_type -> buygo.v1.DeleteProductResponse
+	75,  // 269: buygo.v1.GroupBuyService.SaveMyOrder:output_type -> buygo.v1.SaveMyOrderResponse
+	77,  // 270: buygo.v1.GroupBuyService.GetMyGroupBuyOrder:output_type -> buygo.v1.GetMyGroupBuyOrderResponse
+	79,  // 271: buygo.v1.GroupBuyService.GetMyOrders:output_type -> buygo.v1.GetMyOrdersResponse
+	81,  // 272: buygo.v1.GroupBuyService.UpdateMyPickup:output_type -> buygo.v1.UpdateMyPickupResponse
+	83,  // 273: buygo.v1.GroupBuyService.CancelOrder:output_type -> buygo.v1.CancelOrderResponse
+	85,  // 274: buygo.v1.GroupBuyService.AddMyPayment:output_type -> buygo.v1.AddMyPaymentResponse
+	87,  // 275: buygo.v1.GroupBuyService.UpdateMyPayment:output_type -> buygo.v1.UpdateMyPaymentResponse
+	89,  // 276: buygo.v1.GroupBuyService.DeleteMyPayment:output_type -> buygo.v1.DeleteMyPaymentResponse
+	91,  // 277: buygo.v1.GroupBuyService.ListGroupBuyOrders:output_type -> buygo.v1.ListGroupBuyOrdersResponse
+	93,  // 278: buygo.v1.GroupBuyService.GetOrder:output_type -> buygo.v1.GetOrderResponse
+	95,  // 279: buygo.v1.GroupBuyService.GetOrderByPickupCode:output_type -> buygo.v1.GetOrderByPickupCodeResponse
+	97,  // 280: buygo.v1.GroupBuyService.AdjustOrder:output_type -> buygo.v1.AdjustOrderResponse
+	99,  // 281: buygo.v1.GroupBuyService.SetOrderPickup:output_type -> buygo.v1.SetOrderPickupResponse
+	101, // 282: buygo.v1.GroupBuyService.AddOrderAdjustment:output_type -> buygo.v1.AddOrderAdjustmentResponse
+	103, // 283: buygo.v1.GroupBuyService.UpdateOrderAdjustment:output_type -> buygo.v1.UpdateOrderAdjustmentResponse
+	105, // 284: buygo.v1.GroupBuyService.DeleteOrderAdjustment:output_type -> buygo.v1.DeleteOrderAdjustmentResponse
+	107, // 285: buygo.v1.GroupBuyService.AddTrackingNumber:output_type -> buygo.v1.AddTrackingNumberResponse
+	109, // 286: buygo.v1.GroupBuyService.UpdateTrackingNumber:output_type -> buygo.v1.UpdateTrackingNumberResponse
+	111, // 287: buygo.v1.GroupBuyService.DeleteTrackingNumber:output_type -> buygo.v1.DeleteTrackingNumberResponse
+	113, // 288: buygo.v1.GroupBuyService.AddOrderPayment:output_type -> buygo.v1.AddOrderPaymentResponse
+	115, // 289: buygo.v1.GroupBuyService.ConfirmPayment:output_type -> buygo.v1.ConfirmPaymentResponse
+	117, // 290: buygo.v1.GroupBuyService.RejectPayment:output_type -> buygo.v1.RejectPaymentResponse
+	121, // 291: buygo.v1.GroupBuyService.GetSpecSummary:output_type -> buygo.v1.GetSpecSummaryResponse
+	125, // 292: buygo.v1.GroupBuyService.PreviewAdvance:output_type -> buygo.v1.PreviewAdvanceResponse
+	127, // 293: buygo.v1.GroupBuyService.AdvanceStatus:output_type -> buygo.v1.AdvanceStatusResponse
+	129, // 294: buygo.v1.GroupBuyService.FailSpecItems:output_type -> buygo.v1.FailSpecItemsResponse
+	131, // 295: buygo.v1.GroupBuyService.FailOrderItem:output_type -> buygo.v1.FailOrderItemResponse
+	133, // 296: buygo.v1.GroupBuyService.MarkOrderDelivered:output_type -> buygo.v1.MarkOrderDeliveredResponse
+	137, // 297: buygo.v1.GroupBuyService.ListCosts:output_type -> buygo.v1.ListCostsResponse
+	139, // 298: buygo.v1.GroupBuyService.AddCost:output_type -> buygo.v1.AddCostResponse
+	141, // 299: buygo.v1.GroupBuyService.UpdateCost:output_type -> buygo.v1.UpdateCostResponse
+	143, // 300: buygo.v1.GroupBuyService.DeleteCost:output_type -> buygo.v1.DeleteCostResponse
+	146, // 301: buygo.v1.GroupBuyService.PreviewCostShare:output_type -> buygo.v1.PreviewCostShareResponse
+	148, // 302: buygo.v1.GroupBuyService.ConfirmCostShare:output_type -> buygo.v1.ConfirmCostShareResponse
+	150, // 303: buygo.v1.GroupBuyService.UnconfirmCostShare:output_type -> buygo.v1.UnconfirmCostShareResponse
+	153, // 304: buygo.v1.GroupBuyService.RepriceOrders:output_type -> buygo.v1.RepriceOrdersResponse
+	175, // 305: buygo.v1.GroupBuyService.RemindUnpaidGroupBuy:output_type -> buygo.v1.RemindUnpaidGroupBuyResponse
+	155, // 306: buygo.v1.GroupBuyService.GetProfitSummary:output_type -> buygo.v1.GetProfitSummaryResponse
+	158, // 307: buygo.v1.GroupBuyService.ListRateRoundingTemplates:output_type -> buygo.v1.ListRateRoundingTemplatesResponse
+	160, // 308: buygo.v1.GroupBuyService.CreateRateRoundingTemplate:output_type -> buygo.v1.CreateRateRoundingTemplateResponse
+	162, // 309: buygo.v1.GroupBuyService.UpdateRateRoundingTemplate:output_type -> buygo.v1.UpdateRateRoundingTemplateResponse
+	164, // 310: buygo.v1.GroupBuyService.DeleteRateRoundingTemplate:output_type -> buygo.v1.DeleteRateRoundingTemplateResponse
+	167, // 311: buygo.v1.GroupBuyService.ListSpecTemplates:output_type -> buygo.v1.ListSpecTemplatesResponse
+	169, // 312: buygo.v1.GroupBuyService.CreateSpecTemplate:output_type -> buygo.v1.CreateSpecTemplateResponse
+	171, // 313: buygo.v1.GroupBuyService.UpdateSpecTemplate:output_type -> buygo.v1.UpdateSpecTemplateResponse
+	173, // 314: buygo.v1.GroupBuyService.DeleteSpecTemplate:output_type -> buygo.v1.DeleteSpecTemplateResponse
+	246, // [246:315] is the sub-list for method output_type
+	177, // [177:246] is the sub-list for method input_type
+	177, // [177:177] is the sub-list for extension type_name
+	177, // [177:177] is the sub-list for extension extendee
+	0,   // [0:177] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_groupbuy_proto_init() }

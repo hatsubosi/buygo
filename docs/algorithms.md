@@ -122,6 +122,8 @@ effective_status(gb, now):
 也就是說：還能用的、已經用過的（畫面顯示是誰用的）會出現；撤銷的、過期而沒人用的不出現。過期超過 30 天的會被定期清除（A-13），清掉之後也不出現。
 **VIP（VP-08）**：`vip_exchange_rate` 與商品、規格的 `vip_price_final` 只給經營者、系統管理員，以及呼叫者自己在這個團購的 VIP 名單上時；列表一律清掉 VIP 匯率（經營者的列表除外）。`viewer_is_vip` 只由 `GetGroupBuy` 回，呼叫者在名單上**而且**團購有 VIP 匯率才是 true；經營者不在名單上是 false，畫面據此決定顯示哪個價格。
 
+**代購商品（PX-18）**：repository 載入的團購永遠含全部商品（整單結算的金額要找代購商品的原始價格），過濾只在組回應時做：`GetGroupBuy` 的 `products` 是上架商品（`proposed_by` 是空的），`proposed_products` 是呼叫者看得到的代購商品（經營者全部、提出者自己的）；`product_count` 與首頁主打的 `item_count` 只數上架商品。`proposer` 只給經營者。商品的順序是上架商品（`sort_order`、id）在前，代購商品依 `created_at`、id；新的上架商品的 `sort_order` 是上架商品的最大值加 1（PX-23）。
+
 成員要看轉帳說明時已經有訂單了（回報付款的畫面），所以不影響流程。遮欄位的邏輯寫成一個函式，四個 RPC 都呼叫它。
 
 **誰看得到（GB-25、EV-07，開發者 2026-12-19 決定）**：團購與活動各有 `visibility`（`everyone` 或 `signed_in`，資料表的 `visibility` 欄，預設與既有的列都是 `everyone`）。四個 RPC 仍是公開的；規則在 service 裡逐個團購、活動判斷，不靠登入的攔截器。

@@ -208,6 +208,11 @@ func (g *GroupBuy) Redact(a Access, viewerIsVIP bool) {
 	if a < AccessManage && !viewerIsVIP {
 		g.hideVipPrices()
 	}
+	if a < AccessManage {
+		for _, p := range g.Products {
+			p.Proposer = nil
+		}
+	}
 	switch a {
 	case AccessManage:
 		return
@@ -229,6 +234,30 @@ func (g *GroupBuy) Redact(a Access, viewerIsVIP bool) {
 	for _, o := range g.PickupOptions {
 		o.ExternalURL = ""
 	}
+}
+
+// ListedProducts are the products everyone who can read the group buy sees
+// (PX-18). Products holds the proposed ones too: amounts need their prices.
+func (g *GroupBuy) ListedProducts() []*Product {
+	var out []*Product
+	for _, p := range g.Products {
+		if p.ProposedBy == "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// ProposedProducts are the proposed products the viewer may see (PX-18): all
+// of them when they run the group buy, else their own.
+func (g *GroupBuy) ProposedProducts(viewerID string, manages bool) []*Product {
+	var out []*Product
+	for _, p := range g.Products {
+		if p.ProposedBy != "" && (manages || p.ProposedBy == viewerID) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // hideVipPrices blanks the VIP rate and the VIP price of every product and
@@ -262,6 +291,10 @@ type Product struct {
 	Rounding      *RoundingConfig // nil: the group buy's rounding
 	SortOrder     int
 	Specs         []*ProductSpec
+	// ProposedBy is the member a proposed product belongs to: only they and
+	// the people who run the group buy see it (PX-18). Empty: listed.
+	ProposedBy string
+	Proposer   *user.User // loaded with ProposedBy
 }
 
 // Overrides reports whether the product has its own rate or rounding.
