@@ -55,3 +55,19 @@ func TestRule_NT18_DraftEventStillTellsItsManagers(t *testing.T) {
 		ev.clk.Advance(notify.Delay)
 	}
 }
+
+// A draft group buy's managers are told the same way.
+func TestRule_NT18_DraftGroupBuyStillTellsItsManagers(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	e.confirm(t, sh.org.ID, "org@example.com")
+	ctx, o := sh.ordered(t)
+	sh.addPayment(t, ctx, o.ID, cash(1))
+	forgetReports(t, sh.db)
+	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET status = 'draft'`).Error)
+	for _, kind := range []notify.Kind{notify.KindManagerAdded, notify.KindMadeCreator, notify.KindPaymentReported} {
+		e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, uuid.NewString(), string(kind), sh.org.ID, sh.gb.ID, sh.gb.ID, sh.clk.Now(), sh.clk.Now())
+		assert.Equal(t, 1, e.send(t), kind)
+		sh.clk.Advance(notify.Delay)
+	}
+}

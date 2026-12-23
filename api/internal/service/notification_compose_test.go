@@ -86,3 +86,14 @@ func TestRule_NT05_UnknownKindAgesOut(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, unknown())
 }
+
+// Nor does such a row, first in line, stall the round.
+func TestRule_NT05_UnknownKindFirstInLine(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	unknownKinds(t, sh.db)
+	buyer, order, _ := confirmedPayment(t, sh, e)
+	before := sh.clk.Now().Add(-time.Hour)
+	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+		VALUES (?, 'from_the_future', ?, ?, ?, ?, ?)`, uuid.NewString(), buyer, order, order, before, before)
+	require.Equal(t, 1, e.send(t), "the payment goes")
+}
