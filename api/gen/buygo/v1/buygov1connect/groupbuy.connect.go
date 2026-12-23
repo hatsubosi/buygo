@@ -462,8 +462,10 @@ type GroupBuyServiceClient interface {
 	// Access: Authenticated (creator or manager)
 	RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error)
 	// RemindUnpaidGroupBuy mails every member who still has something to pay
-	// and report, once in 24 hours. FailedPrecondition for a draft or archived
-	// group buy, within 24 hours of the last time, or when the site sends no mail.
+	// and report and can be mailed (confirmed address, letters on), once in 24
+	// hours. FailedPrecondition for a draft or archived group buy, within 24
+	// hours of the last time, when the site sends no mail, or when nobody who
+	// owes can be mailed (which does not use up the 24 hours).
 	// Access: Authenticated (creator or manager)
 	RemindUnpaidGroupBuy(context.Context, *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error)
 	// GetProfitSummary returns revenue, costs and profit.
@@ -1553,8 +1555,10 @@ type GroupBuyServiceHandler interface {
 	// Access: Authenticated (creator or manager)
 	RepriceOrders(context.Context, *connect.Request[v1.RepriceOrdersRequest]) (*connect.Response[v1.RepriceOrdersResponse], error)
 	// RemindUnpaidGroupBuy mails every member who still has something to pay
-	// and report, once in 24 hours. FailedPrecondition for a draft or archived
-	// group buy, within 24 hours of the last time, or when the site sends no mail.
+	// and report and can be mailed (confirmed address, letters on), once in 24
+	// hours. FailedPrecondition for a draft or archived group buy, within 24
+	// hours of the last time, when the site sends no mail, or when nobody who
+	// owes can be mailed (which does not use up the 24 hours).
 	// Access: Authenticated (creator or manager)
 	RemindUnpaidGroupBuy(context.Context, *connect.Request[v1.RemindUnpaidGroupBuyRequest]) (*connect.Response[v1.RemindUnpaidGroupBuyResponse], error)
 	// GetProfitSummary returns revenue, costs and profit.
