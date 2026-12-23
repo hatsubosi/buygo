@@ -72,27 +72,7 @@ func TestRule_PK02_ProductAddedWhilePickupWaits(t *testing.T) {
 			done <- err
 		}()
 		blocked(t, sh.db)
-		product, spec := uuid.NewString(), uuid.NewString()
-		// copyRow inserts table's row where, with the columns of set replaced.
-		copyRow := func(table, where string, id string, set map[string]string) {
-			var cols []string
-			require.NoError(t, tx.Raw(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public'
-				AND table_name = ? AND is_generated = 'NEVER' ORDER BY ordinal_position`, table).Scan(&cols).Error)
-			values := make([]string, len(cols))
-			for i, c := range cols {
-				values[i] = c
-				if v, ok := set[c]; ok {
-					values[i] = "'" + v + "'"
-				}
-			}
-			require.NoError(t, tx.Exec(`INSERT INTO `+table+` (`+strings.Join(cols, ", ")+`) SELECT `+
-				strings.Join(values, ", ")+` FROM `+table+` WHERE `+where+` = ?`, id).Error)
-		}
-		var from string
-		require.NoError(t, tx.Raw(`SELECT product_id FROM product_specs WHERE id = ?`, sh.s.ID).Scan(&from).Error)
-		copyRow("products", "id", from, map[string]string{"id": product})
-		copyRow("product_specs", "id", sh.s.ID, map[string]string{"id": spec, "product_id": product})
-		copyRow("order_items", "order_id", o.ID, map[string]string{"id": uuid.NewString(), "product_id": product, "spec_id": spec})
+		sh.addProductToOrder(t, tx, o.ID)
 		require.NoError(t, tx.Commit().Error)
 		require.NoError(t, <-done, "mail=%v", mail)
 		v, err := sh.svc.GetOrder(sh.orgCtx, o.ID)
@@ -108,4 +88,59 @@ func blocked(t *testing.T, db *gorm.DB) {
 		return db.Raw(`SELECT count(*) FROM pg_stat_activity
 			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n).Error == nil && n > 0
 	}, 10*time.Second, 10*time.Millisecond)
+}
+
+// addProductToOrder gives the group buy a new product and the order a piece of
+// it, inside tx: copies of the shop's first spec, its product and the order's
+// item.
+func (sh *shop) addProductToOrder(t *testing.T, tx *gorm.DB, orderID string) {
+	t.Helper()
+	product, spec := uuid.NewString(), uuid.NewString()
+	// copyRow inserts table's row where, with the columns of set replaced.
+	copyRow := func(table, where string, id string, set map[string]string) {
+		var cols []string
+		require.NoError(t, tx.Raw(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public'
+			AND table_name = ? AND is_generated = 'NEVER' ORDER BY ordinal_position`, table).Scan(&cols).Error)
+		values := make([]string, len(cols))
+		for i, c := range cols {
+			values[i] = c
+			if v, ok := set[c]; ok {
+				values[i] = "'" + v + "'"
+			}
+		}
+		require.NoError(t, tx.Exec(`INSERT INTO `+table+` (`+strings.Join(cols, ", ")+`) SELECT `+
+			strings.Join(values, ", ")+` FROM `+table+` WHERE `+where+` = ? LIMIT 1`, id).Error)
+	}
+	var from string
+	require.NoError(t, tx.Raw(`SELECT product_id FROM product_specs WHERE id = ?`, sh.s.ID).Scan(&from).Error)
+	copyRow("products", "id", from, map[string]string{"id": product})
+	copyRow("product_specs", "id", sh.s.ID, map[string]string{"id": spec, "product_id": product})
+	copyRow("order_items", "order_id", orderID, map[string]string{
+		"id": uuid.NewString(), "product_id": product, "spec_id": spec, "status": "unordered"})
+}
+
+// A product added and ordered while a hand-over waits for the order is in the
+// answer: the goods are recorded and nothing fails.
+func TestRule_IT11_ProductAddedWhileDeliveryWaits(t *testing.T) {
+	sh := newShop(t)
+	_, o := sh.ordered(t)
+	sh.arrive(t, service.SpecLine{SpecID: sh.s.ID, Quantity: 1})
+	tx := sh.db.Begin()
+	defer tx.Rollback()
+	require.NoError(t, tx.Exec(`SELECT id FROM orders WHERE id = ? FOR UPDATE`, o.ID).Error)
+	done := make(chan error, 1)
+	var answered *service.OrderView
+	go func() {
+		v, err := sh.svc.MarkOrderDelivered(sh.orgCtx, o.ID, nil)
+		answered = v
+		done <- err
+	}()
+	blocked(t, sh.db)
+	sh.addProductToOrder(t, tx, o.ID)
+	require.NoError(t, tx.Commit().Error)
+	require.NoError(t, <-done)
+	assert.Len(t, answered.Order.Items, 2)
+	v, err := sh.svc.GetOrder(sh.orgCtx, o.ID)
+	require.NoError(t, err)
+	assert.Equal(t, v.Amounts, answered.Amounts)
 }

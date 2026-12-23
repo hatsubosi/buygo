@@ -457,9 +457,14 @@ func (r *GroupBuyRepository) MarkDelivered(ctx context.Context, orderID string, 
 		if len(locked) == 0 {
 			return domainerr.ErrNotFound // cancelled while waiting for the locks
 		}
-		// Read the items only now, under the locks.
+		// Read the items only now, under the locks, and the group buy again:
+		// the order may have a product added while this waited, and the
+		// answer is computed from what holds now.
 		o, err := getOrder(tx, orderID)
 		if err != nil {
+			return err
+		}
+		if gb, err = getGroupBuy(tx, gbIDs[0]); err != nil {
 			return err
 		}
 		targets, err := groupbuy.PlanDelivery(o, itemIDs)
