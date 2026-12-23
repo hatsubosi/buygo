@@ -424,3 +424,16 @@ func adjustmentOf(t *testing.T, o *groupbuy.Order, amount int64) string {
 	t.Fatalf("no adjustment of %d", amount)
 	return ""
 }
+
+// A reprice that lowers what an order owes asks its member for nothing.
+func TestRule_NT17_RepricedLower(t *testing.T) {
+	sh := newShop(t).mailing()
+	_, o := sh.ordered(t)
+	before := sh.payable(t, o.ID)
+	require.NoError(t, sh.db.Exec(`UPDATE product_specs SET price_final = 1 WHERE id = ?`, sh.s.ID).Error)
+	_, err := sh.svc.RepriceOrders(sh.orgCtx, sh.gb.ID, false)
+	require.NoError(t, err)
+	require.Less(t, sh.payable(t, o.ID), before)
+	require.Positive(t, sh.payable(t, o.ID))
+	assert.Empty(t, outbox(t, sh.db))
+}

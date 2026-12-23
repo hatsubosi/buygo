@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -184,4 +185,33 @@ func TestRule_HM02_PaymentsToConfirm(t *testing.T) {
 	require.NoError(t, err)
 	shopTodo.Count = 1
 	assert.Equal(t, []service.Todo{shopTodo}, confirmTodos(fixtures.AuthContext(helper)))
+}
+
+// An event's to-do counts the payments still waiting, not the confirmed or the
+// rejected ones.
+func TestRule_HM02_OnlyPendingEventPayments(t *testing.T) {
+	e := newRegEnv(t, nil)
+	sh := newShopIn(t, e.db, "run")
+	home := service.NewHomeService(sh.svc, e.events)
+	_, helperCtx := e.helper(t, "event-helper")
+	_, member := e.member(t)
+	reg := e.register(t, member, seat(e.items[0], 1)).Registration.ID
+	var ids []string
+	for i := range 3 {
+		v := e.pay(t, member, reg, e.cash(int64(i+1)))
+		for _, p := range v.Registration.Payments {
+			if !slices.Contains(ids, p.ID) {
+				ids = append(ids, p.ID)
+			}
+		}
+	}
+	require.Len(t, ids, 3)
+	_, err := e.events.ConfirmRegistrationPayment(e.orgCtx, ids[0], 1)
+	require.NoError(t, err)
+	_, err = e.events.RejectRegistrationPayment(e.orgCtx, ids[1], "")
+	require.NoError(t, err)
+	todos, err := home.GetMyTodos(helperCtx)
+	require.NoError(t, err)
+	require.Len(t, todos, 1)
+	assert.Equal(t, 1, todos[0].Count)
 }

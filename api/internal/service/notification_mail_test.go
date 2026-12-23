@@ -474,3 +474,14 @@ func TestRule_NT05_AmountsAsTheSiteWritesThem(t *testing.T) {
 	assert.Contains(t, bodies, "你回報的 NT$1,200 付款已確認。\n")
 	assert.Contains(t, bodies, "你回報的 NT$12,345,678 付款被退回，詳情請到網站查看。\n")
 }
+
+// A letter counts against the limit for 24 hours, not less and not more.
+func TestRule_NT13_TheDayIsTwentyFourHours(t *testing.T) {
+	sh, e := mailShop(t, 6) // reserve 5: one ordinary letter a day
+	confirmedPayment(t, sh, e)
+	e.sends(t, "activity", 1)
+	sh.clk.Advance(24*time.Hour - time.Minute)
+	assert.Equal(t, 0, e.send(t), "23 h 59 min old still counts")
+	sh.clk.Advance(2 * time.Minute)
+	assert.Equal(t, 1, e.send(t), "24 h 1 min old does not")
+}
