@@ -241,6 +241,16 @@ func checkProductWrite(c caller, gb *groupbuy.GroupBuy) error {
 	return nil
 }
 
+// checkOneProductWrite is checkProductWrite for a write naming a product.
+// Another member's proposed product answers like one that does not exist
+// (PX-21); its proposer may see it and is refused as for any product.
+func checkOneProductWrite(c caller, gb *groupbuy.GroupBuy, p *groupbuy.Product) error {
+	if p.ProposedBy != "" && p.ProposedBy != c.id && !c.canManage(gb) {
+		return ErrNotFound
+	}
+	return checkProductWrite(c, gb)
+}
+
 // AddProduct adds a product after the group buy's other products (PR-01):
 // no specs give one default spec without limits; a single spec with an
 // empty name is the default spec with its limits.
@@ -399,7 +409,7 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 		return nil, err
 	}
 	return s.repo.UpdateProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
-		if err := checkProductWrite(c, gb); err != nil {
+		if err := checkOneProductWrite(c, gb, cur); err != nil {
 			return nil, err
 		}
 		p, errs := checkProduct(in, gb.PricingMode, imgs, cur)
@@ -499,7 +509,7 @@ func (s *GroupBuyService) DeleteProduct(ctx context.Context, productID string) e
 	}
 	c := caller{id: userID, role: role, ok: true}
 	return s.repo.DeleteProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) error {
-		if err := checkProductWrite(c, gb); err != nil {
+		if err := checkOneProductWrite(c, gb, cur); err != nil {
 			return err
 		}
 		referenced, err := tx.Referenced()

@@ -560,8 +560,8 @@ type Repository interface {
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to
 	// prepare, which checks it and returns the order row to create if userID
 	// has none, or nil to create none); then the specs in specIDs FOR UPDATE
-	// by ID, each of which must belong to the group buy (else
-	// domainerr.ErrNotFound); then INSERT ... ON CONFLICT DO NOTHING of that
+	// by ID, each of which must belong to the group buy and be a listed
+	// product's or userID's own proposed one (else domainerr.ErrNotFound, PX-20); then INSERT ... ON CONFLICT DO NOTHING of that
 	// order row and userID's order row FOR UPDATE, loaded with its items,
 	// payments and adjustments. change gets all of it, whether the order was
 	// just created, and returns what to write; o is nil when userID has no
@@ -816,6 +816,8 @@ type LockedSpec struct {
 	PerPersonLimit *int
 	PriceFinal     int64
 	VIPPriceFinal  *int64
+	// Proposed: the order owner's own proposed product (PX-16).
+	Proposed bool
 }
 
 // OrderTx answers what an order save needs to know inside its transaction,

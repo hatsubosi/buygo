@@ -292,7 +292,8 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
   呼叫者看不到它（草稿、已封存而不是經營者）→ NotFound；effective_status 不是 open → 拒絕（NOT_OPEN。管理員走 AdjustOrder，不走這裡）
   聯絡方式每次都必填（整份取代原本的）；沒帶 → 拒絕
   請求裡同一個 spec_id 出現兩次 → 拒絕；want.quantity < 0 → 拒絕
-  依 spec_id 由小到大 SELECT ... FOR UPDATE 鎖住請求裡的規格（順便驗證它們屬於這個團購）
+  依 spec_id 由小到大 SELECT ... FOR UPDATE 鎖住請求裡的規格（順便驗證它們屬於這個團購，而且是上架商品的，
+     或訂單主人自己的代購商品的；別人的代購規格由 WHERE 濾掉，不鎖，回的和不存在的 ID 一樣是 NotFound，PX-20）
   INSERT INTO orders ... ON CONFLICT (group_buy_id, user_id) DO NOTHING      # 帶聯絡方式；已存在就不做事
   order = SELECT ... FROM orders WHERE group_buy_id = ? AND user_id = ? FOR UPDATE
   is_new = 這次 INSERT 有實際插入一列
@@ -307,6 +308,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
      want.quantity < locked → 拒絕（OR-06，BELOW_LOCKED）
      delta = want.quantity - cur
      delta > 0：
+        成員自己存而 spec 是代購商品的 → 拒絕（FailedPrecondition，PX-16）
         檢查每人限購：want.quantity <= spec.per_person_limit（有設才檢查）
         檢查數量上限（A-4）
         新增一筆明細：quantity = delta、status = unordered、ordered_at = now、
@@ -332,6 +334,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
 5. 調整後即使沒有任何明細，也**不**刪除訂單（留下空的訂單；要移除請成員自己取消，或之後再加明細）。
 6. **聯絡方式只在建立訂單時必填**：訂單已存在時請求可以不帶 `contact`，不帶就保留原本的；有帶就整份取代（上面「聯絡方式每次都必填」只適用 `SaveMyOrder`）。
    `AdjustOrder` 不收取貨方式（請求沒有這個欄位）；改取貨用 `SetOrderPickup`。
+7. 代購商品只能放在提出者自己的訂單：鎖規格時比對的是**訂單主人**（請求的 `user_id`），不是呼叫者（PX-20）。經營者可以把它加量（PX-16 只擋成員自己存）。
 
 回應帶完整的訂單（含應付金額、付款狀態、差額），前端不自己算。
 
@@ -374,6 +377,8 @@ type 沒變 → 只更新收件欄位，shipping_fee 不動（主辦人之後改
 ```
 
 確認付款（A-6b）也會先鎖訂單列，所以「取消」與「確認付款」不會同時成功。
+
+**指名一項商品的寫入（`UpdateProduct`、`DeleteProduct`，PX-21）**：鎖法不變（團購列 `FOR SHARE`、規格列 `FOR UPDATE`）。讀到商品後先看：它是代購商品、呼叫者不是經營者也不是提出者 → `NotFound`，和不存在的商品一樣；其餘照商品寫入的權限（看不到團購 `NotFound`、不是經營者 `PermissionDenied`、已封存 `FailedPrecondition`）。
 
 ## A-4 數量上限的檢查（併發）
 

@@ -245,6 +245,23 @@ func TestRule_AZ01_ForeignIdsRejected(t *testing.T) {
 	inviteA, _ := e.invite(t, a)
 	require.NoError(t, e.svc.RevokeManagerInvite(e.orgCtx, inviteA))
 	assert.NotNil(t, e.row(t, inviteA).RevokedAt)
+
+	// Nor can they reach a product a member proposed in B (PX-20, PX-21), or
+	// tell it is there, through B's IDs or through an order of their own A.
+	pb, err := e.svc.AddProduct(fixtures.AuthContext(other), b, matcha())
+	require.NoError(t, err)
+	require.NoError(t, e.db.Exec(`UPDATE products SET proposed_by = ? WHERE id = ?`, e.plain.ID, pb.ID).Error)
+	_, err = e.svc.UpdateProduct(e.orgCtx, pb.ID, matcha(), nil)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, e.svc.DeleteProduct(e.orgCtx, pb.ID), service.ErrNotFound)
+	e.setStatus(t, a, groupbuy.GroupBuyStatusActive)
+	_, _, err = e.svc.AdjustOrder(e.orgCtx, service.AdjustOrderInput{GroupBuyID: a, UserID: e.plain.ID, Contact: &lineContact,
+		Items: []service.DesiredQuantity{want(pb.Specs[0], 1)}})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	var left int
+	require.NoError(t, e.db.Raw(`SELECT (SELECT count(*) FROM products WHERE id = ? AND name = ?) + (SELECT count(*) FROM orders)`,
+		pb.ID, pb.Name).Scan(&left).Error)
+	assert.Equal(t, 1, left, "B's product is unchanged and no order was made")
 }
 
 func TestRevokeManagerInvite_Rules(t *testing.T) {

@@ -254,8 +254,8 @@ func checkNewOrderHasItems(isNew bool, wants []DesiredQuantity) error {
 // applyWants turns the wants into changes of o's items (A-3, shared by
 // SaveMyOrder and AdjustOrder), with the specs locked: never below the
 // quantity no longer unordered (OR-06, AJ-04); more adds a new unordered
-// item within the cap (A-4) and, when enforcePerPerson, the per-person
-// limit (OR-08); less takes from the latest unordered items first. It
+// item within the cap (A-4) and, when enforcePerPerson (the member saving),
+// the per-person limit (OR-08), and never more of a proposed product (PX-16); less takes from the latest unordered items first. It
 // returns the write (with o as the order), how many items o keeps, and the
 // specs whose wanted quantity is over the per-person limit (AJ-02), in
 // wants' order.
@@ -286,6 +286,12 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 		}
 		switch delta := want.Quantity - cur; {
 		case delta > 0:
+			// PX-16: what was accepted is what the member asked for; more of
+			// it is a new proposal. A manager may still add.
+			if enforcePerPerson && spec.Proposed {
+				return nil, 0, nil, domainerr.WithDetail(ErrFailedPrecondition,
+					domainerr.Detail{SpecID: spec.ID}, "提出的商品不能自己加量，要加請再提一筆")
+			}
 			if enforcePerPerson && overPerPerson {
 				return nil, 0, nil, domainerr.WithDetail(ErrResourceExhausted,
 					domainerr.Detail{Reason: domainerr.ReasonPerPersonLimit, SpecID: spec.ID},

@@ -369,12 +369,16 @@ func (r *GroupBuyRepository) GetOrderByPickupCode(ctx context.Context, code stri
 	return orderID, gb, nil
 }
 
-// lockSpecsSQL locks the requested specs that belong to the group buy, by
-// ID (algorithms.md: specs before orders, each kind by ID).
+// lockSpecsSQL locks the requested specs that belong to the group buy and may
+// go into the order of one member, by ID (algorithms.md: specs before orders,
+// each kind by ID). Another member's proposed product is filtered out here, so
+// it is neither locked nor told apart from a spec that does not exist
+// (PX-20). The last parameter is the order's owner, not the caller.
 const lockSpecsSQL = `
-SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final, s.vip_price_final
+SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final, s.vip_price_final,
+	p.proposed_by IS NOT NULL AS proposed
 FROM product_specs s JOIN products p ON p.id = s.product_id
-WHERE s.id IN ? AND p.group_buy_id = ?
+WHERE s.id IN ? AND p.group_buy_id = ? AND (p.proposed_by IS NULL OR p.proposed_by = ?)
 ORDER BY s.id
 FOR UPDATE OF s`
 
@@ -412,7 +416,7 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 		specs := make(map[string]*groupbuy.LockedSpec, len(specIDs))
 		if len(specIDs) > 0 {
 			var rows []*lockedSpecRow
-			if err := tx.Raw(lockSpecsSQL, specIDs, groupBuyID).Scan(&rows).Error; err != nil {
+			if err := tx.Raw(lockSpecsSQL, specIDs, groupBuyID, userID).Scan(&rows).Error; err != nil {
 				return err
 			}
 			for _, s := range rows {
