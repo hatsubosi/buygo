@@ -455,6 +455,12 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 		if isNew && o.User.Deleted() {
 			return domainerr.ErrNotFound // deleted while the insert waited for their row
 		}
+		// Prices and products may have changed while this waited for the
+		// locks; what was owed before and after the change, and the response,
+		// are computed from what holds now.
+		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
+			return err
+		}
 
 		w, err := change(orderTx{tx: tx}, gb, specs, o, isNew)
 		if err != nil {
@@ -470,11 +476,6 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 			return err
 		}
 		if stored, err = getOrder(tx, o.ID); err != nil {
-			return err
-		}
-		// Products and prices may have changed after the first read, before
-		// the spec locks; the response is computed from what holds now.
-		if gb, err = getGroupBuy(tx, groupBuyID); err != nil {
 			return err
 		}
 		return writeOrderNotices(tx, w.Notices, gb, stored)
@@ -517,6 +518,11 @@ func (r *GroupBuyRepository) UpdateOrderPickup(ctx context.Context, orderID stri
 		}
 		o, err := getOrder(tx, orderID)
 		if err != nil {
+			return err
+		}
+		// Read again: the order may now have a product added while this
+		// waited for it.
+		if gb, err = getGroupBuy(tx, gbIDs[0]); err != nil {
 			return err
 		}
 		notices, err := change(gb, o)
