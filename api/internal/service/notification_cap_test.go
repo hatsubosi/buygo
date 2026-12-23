@@ -292,6 +292,20 @@ func TestRule_NT24_OtherPeoplesRetriesHoldNothing(t *testing.T) {
 	assert.Equal(t, []string{report}, e.claim(t))
 }
 
+// A deadline reminder goes in a letter of its own class, so one that waits
+// for its retry makes no report wait.
+func TestRule_NT24_ARemindersRetryHoldsNothing(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	reminder := e.creatorRow(t, sh.org.ID, sh.gb.ID)
+	e.exec(t, `UPDATE notifications SET kind = 'deadline_soon' WHERE id = ?`, reminder)
+	require.Equal(t, []string{reminder}, e.claim(t))
+	claimed := sh.clk.Now()
+	require.NoError(t, e.repo.Postpone(context.Background(), []string{reminder}, claimed, claimed.Add(time.Hour)))
+	sh.clk.Advance(time.Second)
+	report := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.Equal(t, []string{report}, e.claim(t))
+}
+
 // Rows due together are one letter.
 func TestRule_NT24_DueTogetherOneLetter(t *testing.T) {
 	sh, e := mailShop(t, 0)
