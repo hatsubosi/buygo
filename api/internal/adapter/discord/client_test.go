@@ -147,3 +147,19 @@ func TestRule_NT27_ErrorsNeverHoldTheAddress(t *testing.T) {
 		assert.NotContains(t, err.Error(), "/api/webhooks/", name)
 	}
 }
+
+// endless is a reply body that never ends and counts what is read of it.
+type endless struct{ read int }
+
+func (b *endless) Read(p []byte) (int, error) { b.read += len(p); return len(p), nil }
+func (b *endless) Close() error               { return nil }
+
+func TestRule_NT27_ReplyIsReadUpToACap(t *testing.T) {
+	body := &endless{}
+	c := discord.New("")
+	c.HTTP.Transport = roundTrip(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: body}, nil
+	})
+	require.NoError(t, c.Post(context.Background(), hook, "x"))
+	assert.Equal(t, 64<<10, body.read)
+}

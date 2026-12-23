@@ -209,3 +209,39 @@ func TestRule_NT26_EventAnnouncements(t *testing.T) {
 	to(lifecycle.Closed, nil)
 	assert.Empty(t, posts(t, e.db), "closed more than a day after the deadline")
 }
+
+// With channels off nothing is recorded for one, though an address is stored.
+func TestRule_NT31_NothingRecordedWithChannelsOff(t *testing.T) {
+	t.Run("an event's opening and closing", func(t *testing.T) {
+		e := newEvEnv(t)
+		id := e.readyEvent(t)
+		require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_url = ? WHERE id = ?`, hookURL, id).Error)
+		for _, to := range []lifecycle.Status{lifecycle.Open, lifecycle.Closed} {
+			_, err := e.events.UpdateEventStatus(e.orgCtx, id, to, nil, false)
+			require.NoError(t, err)
+		}
+		assert.Empty(t, posts(t, e.db))
+	})
+	t.Run("arrival, with mail on", func(t *testing.T) {
+		sh, _ := mailShop(t, 0)
+		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET discord_webhook_url = ? WHERE id = ?`, hookURL, sh.gb.ID).Error)
+		_, ctx := sh.buyer(t)
+		sh.save(t, ctx, sh.order(want(sh.s, 1)))
+		sh.ordered(t)
+		sh.advance(t, stUnordered, stOrdered, line(sh.s, 1))
+		sh.advance(t, stOrdered, stDomestic, line(sh.s, 1))
+		assert.Empty(t, posts(t, sh.db))
+	})
+}
+
+// An event whose address stopped working records nothing more for it.
+func TestRule_NT26_NothingForAFailedEventAddress(t *testing.T) {
+	e := newEvEnv(t)
+	e.events = service.NewEventService(postgres.NewEventRepository(e.db), e.clk.Now, service.WithEventDiscord())
+	id := e.readyEvent(t)
+	require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_url = ?, discord_webhook_failed_at = now()
+		WHERE id = ?`, hookURL, id).Error)
+	_, err := e.events.UpdateEventStatus(e.orgCtx, id, lifecycle.Open, nil, false)
+	require.NoError(t, err)
+	assert.Empty(t, posts(t, e.db))
+}
