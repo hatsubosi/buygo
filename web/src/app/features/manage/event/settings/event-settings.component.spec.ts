@@ -121,6 +121,7 @@ async function setup(o: Options = {}) {
     createEvent: vi.fn().mockResolvedValue({ event: event({ id: 'e-new' }), items: [] }),
     addManagersFromFavorites: vi.fn().mockResolvedValue([]),
     updateStatus: vi.fn(),
+    setDiscordWebhook: vi.fn().mockResolvedValue(undefined),
     deleteEvent: vi.fn().mockResolvedValue(undefined),
   };
   const opened: { component: unknown; data: unknown }[] = [];
@@ -919,5 +920,60 @@ describe('who can see it on the event settings page (EV-07)', () => {
         choose === 0 ? ItemVisibility.EVERYONE : ItemVisibility.SIGNED_IN,
       );
     }
+  });
+});
+
+describe('the Discord channel on the event settings page (NT-25)', () => {
+  const block = (el: HTMLElement) => el.querySelector('app-discord-webhook-block');
+
+  it('is left out unless the server says the feature is on for this caller', async () => {
+    const t = await setup();
+    expect(block(t.el)).toBeNull();
+    expect(t.el.textContent).not.toContain('Discord 頻道');
+  });
+
+  it('is left out once archived', async () => {
+    const t = await setup({
+      ev: event({ discordEnabled: true, effectiveStatus: LifecycleStatus.ARCHIVED }),
+    });
+    expect(block(t.el)).toBeNull();
+  });
+
+  it('saves by its own call and reads the page again', async () => {
+    const t = await setup({ ev: event({ discordEnabled: true }) });
+    const input = must(block(t.el)?.querySelector('input'));
+    t.type(input, 'https://discord.com/api/webhooks/1/abc');
+    must(
+      Array.from(block(t.el)?.querySelectorAll('button') ?? []).find(
+        (b) => b.textContent?.trim() === '儲存網址',
+      ),
+    ).click();
+    await t.settle();
+    expect(t.events.setDiscordWebhook).toHaveBeenCalledWith(
+      'e1',
+      'https://discord.com/api/webhooks/1/abc',
+    );
+    expect(t.events.getEvent).toHaveBeenCalledTimes(2);
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('says the state the server reports', async () => {
+    const t = await setup({
+      ev: event({ discordEnabled: true, discordWebhookSet: true, discordWebhookFailed: true }),
+    });
+    expect(block(t.el)?.textContent).toContain('發不出去');
+  });
+
+  it('warns when only the signed in see the page', async () => {
+    const t = await setup({
+      ev: event({
+        discordEnabled: true,
+        settings: create(EventSettingsSchema, {
+          ...must(event().settings),
+          visibility: ItemVisibility.SIGNED_IN,
+        }),
+      }),
+    });
+    expect(block(t.el)?.textContent).toContain('頻道裡的人仍會看到名稱和連結');
   });
 });

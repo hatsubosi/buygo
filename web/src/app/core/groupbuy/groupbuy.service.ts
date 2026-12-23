@@ -189,6 +189,11 @@ export class GroupBuyService {
     await this.client.revokeManagerInvite({ inviteId });
   }
 
+  /** Stores the Discord channel's webhook address; '' clears it (NT-25). */
+  async setDiscordWebhook(id: string, webhookUrl: string): Promise<void> {
+    await this.client.setGroupBuyDiscordWebhook({ id, webhookUrl });
+  }
+
   /** Removes a manager; a manager may remove themself (FM-04). */
   async removeManager(groupBuyId: string, userId: string): Promise<void> {
     await this.client.removeManager({ groupBuyId, userId });

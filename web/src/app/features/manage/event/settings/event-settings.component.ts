@@ -15,7 +15,7 @@ import { ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
-import type { UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
+import { ItemVisibility, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import type { Event, EventDiscount, EventItem } from '../../../../core/api/gen/buygo/v1/event_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { EventService } from '../../../../core/event/event.service';
@@ -50,6 +50,7 @@ import {
   zoneLabel,
 } from '../../../../shared/utils/local-time';
 import { ManagersSectionComponent } from '../../group-buy/settings/managers-section';
+import { DiscordWebhookBlockComponent } from '../../settings-blocks/discord-webhook-block';
 import {
   StatusDialogComponent,
   type StatusDialogData,
@@ -95,7 +96,8 @@ type Part =
   | 'discounts'
   | 'payment'
   | 'self'
-  | 'managers';
+  | 'managers'
+  | 'discord';
 
 /** The parts and what the index and the save bar call them. */
 const PART_NAMES: Record<Part, string> = {
@@ -109,6 +111,7 @@ const PART_NAMES: Record<Part, string> = {
   payment: '付款方式',
   self: '成員自己改報名',
   managers: '創建者與管理員',
+  discord: 'Discord 頻道',
 };
 
 /** Server messages written for the organizer (EV-01 to EV-03, field limits). */
@@ -127,6 +130,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   imports: [
     ReactiveFormsModule,
     ManagersSectionComponent,
+    DiscordWebhookBlockComponent,
     OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
     StatusDeadlineBlockComponent,
@@ -212,6 +216,15 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
 
   protected readonly isCreator = computed(() => this.event()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.event()?.effectiveStatus));
+  /** The Discord block: the server says the feature is on only to who runs it (NT-25). */
+  protected readonly showDiscord = computed(
+    () => !!this.event()?.discordEnabled && this.currentStatus() !== 'archived',
+  );
+  protected readonly signedInOnly = computed(
+    () => this.event()?.settings?.visibility === ItemVisibility.SIGNED_IN,
+  );
+  protected readonly saveWebhook = (url: string) =>
+    this.events.setDiscordWebhook(this.id ?? '', url);
 
   /** Open parts, unsaved changes, fields behind 「加上⋯」. A new event starts with what has to be filled in open. */
   protected readonly parts = new SettingsParts<Part>({
@@ -282,6 +295,11 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
             : `${v.discounts.length} 級，還沒填`,
       payment: methods.length ? methods.join('、') : '還沒選付款方式',
       self: v.allowModification ? '可以，開放中都能自己改' : '不行，要改只能請你或管理員處理',
+      discord: this.event()?.discordWebhookFailed
+        ? '發不出去，請重新貼上網址'
+        : this.event()?.discordWebhookSet
+          ? '已設定'
+          : '還沒設定',
       managers: this.isNew
         ? this.favoritesFailed()
           ? '常用管理員讀取失敗'
@@ -313,6 +331,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
       name: '報名與錢',
       items: [line('items'), line('discounts'), line('payment'), line('self')],
     });
+    if (this.showDiscord()) groups.push({ name: '通知', items: [line('discord')] });
     if (!this.isNew) groups.push({ name: '誰能管', items: [line('managers')] });
     else if (this.favoritesFailed() || this.favorites().length > 0) {
       groups.push({ name: '誰能管', items: [line('managers', '常用管理員')] });
@@ -353,6 +372,7 @@ export class EventSettingsComponent implements OnInit, HasUnsavedChanges {
       case 'self':
         return [c.allowModification];
       case 'managers':
+      case 'discord':
         return [];
     }
   }

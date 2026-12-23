@@ -503,6 +503,29 @@
             </ui-sheet>
           }
         } @else if (event(); as ev) {
+          @if (showDiscord()) {
+            <h3 uiSettingsGroup>通知</h3>
+            <ui-sheet>
+              <ui-fold
+                id="discord"
+                heading="Discord 頻道"
+                closedOnly
+                [summary]="summary().discord"
+                [open]="parts.isOpen('discord')"
+                (openChange)="parts.setOpen('discord', $event)"
+              >
+                <div class="part">
+                  <app-discord-webhook-block
+                    [set]="ev.discordWebhookSet"
+                    [failed]="ev.discordWebhookFailed"
+                    [signedInOnly]="signedInOnly()"
+                    [save]="saveWebhook"
+                    (changed)="refresh()"
+                  />
+                </div>
+              </ui-fold>
+            </ui-sheet>
+          }
           <h3 uiSettingsGroup>誰能管</h3>
           <ui-sheet>
             <ui-fold

@@ -199,6 +199,11 @@ export class EventService {
     await this.client.revokeEventManagerInvite({ inviteId });
   }
 
+  /** Stores the Discord channel's webhook address; '' clears it (NT-25). */
+  async setDiscordWebhook(id: string, webhookUrl: string): Promise<void> {
+    await this.client.setEventDiscordWebhook({ id, webhookUrl });
+  }
+
   /** Removes a manager; a manager may remove themself. */
   async removeManager(eventId: string, userId: string): Promise<void> {
     await this.client.removeEventManager({ eventId, userId });

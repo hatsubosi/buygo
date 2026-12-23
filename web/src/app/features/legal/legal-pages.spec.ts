@@ -71,4 +71,11 @@ describe('privacy and terms pages', () => {
     expect(text).toContain('確認信的紀錄另外有要求者的登入方式與本站使用者編號的雜湊值');
     expect(text).toContain('刪除自己的資料時不會跟著刪除，仍留到那次清理');
   });
+
+  it('隱私權政策: says what goes to a Discord channel, and that its address is cleared with the rest', () => {
+    const text = (render(PrivacyPageComponent, FORM).textContent ?? '').replace(/\s+/g, '');
+    expect(text).toContain('它的名稱和頁面連結會發到那個頻道');
+    expect(text).toContain('訊息裡沒有任何成員的資料');
+    expect(text).toContain('轉帳說明與Discord頻道網址，會立刻清掉');
+  });
 });

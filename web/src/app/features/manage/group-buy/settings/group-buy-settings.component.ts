@@ -13,7 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { startWith } from 'rxjs';
-import type { UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
+import { ItemVisibility, type UserRef } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   type GroupBuy,
   PaymentTiming,
@@ -68,6 +68,7 @@ import {
   statusKey,
   type StatusKey,
 } from '../../settings-blocks/status-deadline-block';
+import { DiscordWebhookBlockComponent } from '../../settings-blocks/discord-webhook-block';
 import { ManagersSectionComponent } from './managers-section';
 import { VipsSectionComponent } from './vips-section';
 import {
@@ -94,7 +95,15 @@ const ROUND_MODES: Partial<Record<RoundingMethod, RoundMode>> = {
 
 /** The parts of the page that fold, by the `id` of their row. */
 type Part =
-  'basic' | 'deadline' | 'visibility' | 'contacts' | 'price' | 'payment' | 'pickup' | 'managers';
+  | 'basic'
+  | 'deadline'
+  | 'visibility'
+  | 'contacts'
+  | 'price'
+  | 'payment'
+  | 'pickup'
+  | 'managers'
+  | 'discord';
 
 /** The parts and what the index and the save bar call them. */
 const PART_NAMES: Record<Part | 'status', string> = {
@@ -107,6 +116,7 @@ const PART_NAMES: Record<Part | 'status', string> = {
   payment: '收款',
   pickup: '取貨方式與國內運費',
   managers: '創建者與管理員',
+  discord: 'Discord 頻道',
 };
 
 /** Server messages written for the organizer (A-1's checks, field limits). */
@@ -124,6 +134,7 @@ const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
   imports: [
     ReactiveFormsModule,
     ManagersSectionComponent,
+    DiscordWebhookBlockComponent,
     VipsSectionComponent,
     OrganizerContactsBlockComponent,
     PaymentMethodsBlockComponent,
@@ -233,6 +244,15 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
   });
   protected readonly isCreator = computed(() => this.groupBuy()?.isCreator ?? false);
   protected readonly currentStatus = computed(() => statusKey(this.groupBuy()?.effectiveStatus));
+  /** The Discord block: the server says the feature is on only to who runs it (NT-25). */
+  protected readonly showDiscord = computed(
+    () => !!this.groupBuy()?.discordEnabled && this.currentStatus() !== 'archived',
+  );
+  protected readonly signedInOnly = computed(
+    () => this.groupBuy()?.settings?.visibility === ItemVisibility.SIGNED_IN,
+  );
+  protected readonly saveWebhook = (url: string) =>
+    this.groupBuys.setDiscordWebhook(this.id ?? '', url);
 
   /** Open parts, unsaved changes, fields behind 「加上⋯」. A new group buy starts with what has to be filled in open. */
   protected readonly parts = new SettingsParts<Part | 'status'>({
@@ -286,6 +306,11 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       pickup: pickups.length
         ? `${v.pickupTiming === PickupTiming.AT_ARRIVAL ? '貨到國內後再選' : '下單時就選'}。${pickups.join('、')}`
         : '都沒開放',
+      discord: this.groupBuy()?.discordWebhookFailed
+        ? '發不出去，請重新貼上網址'
+        : this.groupBuy()?.discordWebhookSet
+          ? '已設定'
+          : '還沒設定',
       managers: this.isNew
         ? this.favoritesFailed()
           ? '常用管理員讀取失敗'
@@ -314,6 +339,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       ],
     });
     groups.push({ name: '錢與取貨', items: [line('price'), line('payment'), line('pickup')] });
+    if (this.showDiscord()) groups.push({ name: '通知', items: [line('discord')] });
     if (!this.isNew) groups.push({ name: '誰能管', items: [line('managers')] });
     else if (this.favoritesFailed() || this.favorites().length > 0) {
       groups.push({ name: '誰能管', items: [line('managers', '常用管理員')] });
@@ -345,6 +371,7 @@ export class GroupBuySettingsComponent implements OnInit, HasUnsavedChanges {
       case 'pickup':
         return [c.pickupTiming, c.self, c.store, c.home, c.storeInfoMode, c.storeExternalUrl];
       case 'managers':
+      case 'discord':
         return [];
     }
   }

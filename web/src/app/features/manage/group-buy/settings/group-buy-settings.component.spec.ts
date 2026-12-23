@@ -93,6 +93,7 @@ async function setup(o: Options = {}) {
     createGroupBuy: vi.fn().mockResolvedValue(groupBuy({ id: 'g-new' })),
     addManagersFromFavorites: vi.fn().mockResolvedValue([]),
     updateStatus: vi.fn(),
+    setDiscordWebhook: vi.fn().mockResolvedValue(undefined),
     deleteGroupBuy: vi.fn().mockResolvedValue(undefined),
     listRateRoundingTemplates: vi.fn().mockResolvedValue([]),
     listVips: vi.fn().mockResolvedValue([]),
@@ -984,5 +985,60 @@ describe('who can see it on the group buy settings page (GB-25)', () => {
     await t.settle();
     const [sent] = t.groupBuys.createGroupBuy.mock.calls[0] as [GroupBuySettings];
     expect(sent.visibility).toBe(ItemVisibility.SIGNED_IN);
+  });
+});
+
+describe('the Discord channel on the group buy settings page (NT-25)', () => {
+  const block = (el: HTMLElement) => el.querySelector('app-discord-webhook-block');
+
+  it('is left out unless the server says the feature is on for this caller', async () => {
+    const t = await setup();
+    expect(block(t.el)).toBeNull();
+    expect(t.el.textContent).not.toContain('Discord 頻道');
+  });
+
+  it('is left out once archived', async () => {
+    const t = await setup({
+      gb: groupBuy({ discordEnabled: true, effectiveStatus: LifecycleStatus.ARCHIVED }),
+    });
+    expect(block(t.el)).toBeNull();
+  });
+
+  it('saves by its own call and reads the page again', async () => {
+    const t = await setup({ gb: groupBuy({ discordEnabled: true }) });
+    const input = must(block(t.el)?.querySelector('input'));
+    t.type(input, 'https://discord.com/api/webhooks/1/abc');
+    must(
+      Array.from(block(t.el)?.querySelectorAll('button') ?? []).find(
+        (b) => b.textContent?.trim() === '儲存網址',
+      ),
+    ).click();
+    await t.settle();
+    expect(t.groupBuys.setDiscordWebhook).toHaveBeenCalledWith(
+      'g1',
+      'https://discord.com/api/webhooks/1/abc',
+    );
+    expect(t.groupBuys.getGroupBuy).toHaveBeenCalledTimes(2);
+    expect(t.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('says the state the server reports', async () => {
+    const t = await setup({
+      gb: groupBuy({ discordEnabled: true, discordWebhookSet: true, discordWebhookFailed: true }),
+    });
+    expect(block(t.el)?.textContent).toContain('發不出去');
+  });
+
+  it('warns when only the signed in see the page', async () => {
+    const t = await setup({
+      gb: groupBuy({
+        discordEnabled: true,
+        settings: create(GroupBuySettingsSchema, {
+          ...must(groupBuy().settings),
+          visibility: ItemVisibility.SIGNED_IN,
+        }),
+      }),
+    });
+    expect(block(t.el)?.textContent).toContain('頻道裡的人仍會看到名稱和連結');
   });
 });
