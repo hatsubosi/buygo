@@ -13,12 +13,36 @@ import (
 type scanned struct {
 	ownerKind
 	deadline string
-	isEvent  bool
+	// joined holds what people do with one: their orders or registrations.
+	joined  string
+	isEvent bool
 }
 
 var scannedKinds = []scanned{
-	{ownerKind: groupBuyKind, deadline: "deadline"},
-	{ownerKind: eventKind, deadline: "registration_deadline", isEvent: true},
+	{ownerKind: groupBuyKind, deadline: "deadline", joined: "orders"},
+	{ownerKind: eventKind, deadline: "registration_deadline", joined: "registrations", isEvent: true},
+}
+
+func scannedOf(isEvent bool) scanned {
+	if isEvent {
+		return scannedKinds[1]
+	}
+	return scannedKinds[0]
+}
+
+// remindees selects who a reminder about the group buy or event @id of
+// @creator is for (NT-29): people who joined another of the creator's, have
+// not joined this one, do not run it and want the reminder. It is read both
+// when the reminder is recorded and when it is sent.
+func (k scanned) remindees() string {
+	return `SELECT DISTINCT j.user_id FROM ` + k.table + ` g
+		JOIN ` + k.joined + ` j ON j.` + k.inviteColumn + ` = g.id
+		JOIN users u ON u.id = j.user_id
+		WHERE g.creator_id = @creator AND g.id <> @id AND u.id <> @creator
+		AND u.notify_deadline AND coalesce(u.email, '') <> '' AND u.email_confirmed_at IS NOT NULL
+		AND u.deleted_at IS NULL AND u.suspended_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM ` + k.managersTable + ` m WHERE m.` + k.inviteColumn + ` = @id AND m.user_id = u.id)
+		AND NOT EXISTS (SELECT 1 FROM ` + k.joined + ` x WHERE x.` + k.inviteColumn + ` = @id AND x.user_id = u.id)`
 }
 
 // due is the condition of NT-28 for the rows of one window.
@@ -58,11 +82,8 @@ func (r *NotificationRepository) DueDeadlines(ctx context.Context, now time.Time
 // RecordDeadline marks one deadline and records what there is to tell; see
 // notify.DeadlineStore. The row is locked first and the outbox written last,
 // the order every writer takes; a row somebody holds is skipped.
-func (r *NotificationRepository) RecordDeadline(ctx context.Context, d notify.Due, now time.Time, messages bool) (bool, error) {
-	k := scannedKinds[0]
-	if d.IsEvent {
-		k = scannedKinds[1]
-	}
+func (r *NotificationRepository) RecordDeadline(ctx context.Context, d notify.Due, now time.Time, letters, messages bool) (bool, error) {
+	k := scannedOf(d.IsEvent)
 	marked := false
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		where, args := k.due(d.Closed, now)
@@ -82,7 +103,7 @@ func (r *NotificationRepository) RecordDeadline(ctx context.Context, d notify.Du
 			return err
 		}
 		marked = true
-		rows, err := deadlineNotices(tx, d, now, messages)
+		rows, err := deadlineNotices(tx, d, now, letters, messages)
 		if err != nil {
 			return err
 		}
@@ -96,18 +117,82 @@ func (r *NotificationRepository) RecordDeadline(ctx context.Context, d notify.Du
 
 // deadlineNotices is what a marked deadline has to tell. writeNotifications
 // drops the channel message of a group buy or event without a webhook.
-func deadlineNotices(tx *gorm.DB, d notify.Due, now time.Time, messages bool) ([]notify.Pending, error) {
-	if !messages {
-		return nil, nil
-	}
+func deadlineNotices(tx *gorm.DB, d notify.Due, now time.Time, letters, messages bool) ([]notify.Pending, error) {
 	if d.Closed {
+		if !messages {
+			return nil, nil
+		}
 		return []notify.Pending{notify.Post(notify.KindDiscordClosed, d.ID, now)}, nil
 	}
-	var justOpened bool
-	err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM notifications WHERE kind = ? AND subject_id = ? AND user_id IS NULL
-		AND created_at > ?)`, string(notify.KindDiscordOpened), d.ID, now.Add(-time.Hour)).Scan(&justOpened).Error
-	if err != nil || justOpened {
+	var rows []notify.Pending
+	if messages {
+		var justOpened bool
+		err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM notifications WHERE kind = ? AND subject_id = ? AND user_id IS NULL
+			AND created_at > ?)`, string(notify.KindDiscordOpened), d.ID, now.Add(-time.Hour)).Scan(&justOpened).Error
+		if err != nil {
+			return nil, err
+		}
+		if !justOpened {
+			rows = append(rows, notify.Post(notify.KindDiscordDeadlineSoon, d.ID, now))
+		}
+	}
+	if !letters {
+		return rows, nil
+	}
+	k := scannedOf(d.IsEvent)
+	var creator []string
+	err := tx.Raw(`SELECT creator_id FROM `+k.table+` WHERE id = ? AND visibility = 'everyone'`, d.ID).Scan(&creator).Error
+	if err != nil || len(creator) == 0 {
+		return rows, err
+	}
+	var users []string
+	// One reminder a day to a person about one, however often its deadline
+	// is changed.
+	err = tx.Raw(k.remindees()+` AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.kind = @kind
+		AND n.subject_id = @id AND n.user_id = u.id AND n.created_at > @day) ORDER BY j.user_id`,
+		map[string]any{"creator": creator[0], "id": d.ID, "kind": string(notify.KindDeadlineSoon),
+			"day": now.Add(-24 * time.Hour)}).Scan(&users).Error
+	if err != nil {
 		return nil, err
 	}
-	return []notify.Pending{notify.Post(notify.KindDiscordDeadlineSoon, d.ID, now)}, nil
+	for _, u := range users {
+		rows = append(rows, notify.Pending{Kind: notify.KindDeadlineSoon, UserID: u, ContextID: d.ID, SubjectID: d.ID,
+			CreatedAt: now, NotBefore: now.Add(notify.Delay)})
+	}
+	return rows, nil
+}
+
+// Reminder reads what a deadline reminder to userID is about, nil once it may
+// no longer be told: the group buy or event is not open to everyone with the
+// deadline the scan saw, or the person is no longer one to remind.
+func (r *NotificationRepository) Reminder(ctx context.Context, id, userID string, now time.Time) (*notify.Reminder, error) {
+	db := r.reader(ctx)
+	for _, k := range scannedKinds {
+		var found []struct{ Title, CreatorID string }
+		err := db.Raw(`SELECT title, creator_id FROM `+k.table+` WHERE id = ? AND status = 'open'
+			AND visibility = 'everyone' AND `+k.deadline+` > ? AND `+k.deadline+` = deadline_reminded_for`, id, now).
+			Scan(&found).Error
+		if err != nil {
+			return nil, err
+		}
+		if len(found) == 0 {
+			continue
+		}
+		var users []string
+		err = db.Raw(k.remindees()+` AND u.id = @user`,
+			map[string]any{"creator": found[0].CreatorID, "id": id, "user": userID}).Scan(&users).Error
+		if err != nil || len(users) == 0 {
+			return nil, err
+		}
+		return &notify.Reminder{Title: found[0].Title, IsEvent: k.isEvent}, nil
+	}
+	return nil, nil
+}
+
+// forgetReminders ends the unsent reminders about a group buy or event whose
+// creator changes: they were for the members of the one before. The outbox
+// is the last lock layer.
+func forgetReminders(tx *gorm.DB, id string, now time.Time) error {
+	return tx.Exec(`UPDATE notifications SET done_at = ?, outcome = ? WHERE kind = ? AND subject_id = ? AND done_at IS NULL`,
+		now, string(notify.OutcomeSkipped), string(notify.KindDeadlineSoon), id).Error
 }

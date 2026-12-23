@@ -69,7 +69,11 @@ func deadlineWiring(cfg *settings.Settings, notifications *postgres.Notification
 	if cfg.Mail == nil && !cfg.Discord {
 		return nil
 	}
-	return service.NewDeadlineService(notifications, time.Now, cfg.Discord)
+	var opts []service.ScanOption
+	if cfg.Mail != nil {
+		opts = append(opts, service.ScanForLetters())
+	}
+	return service.NewDeadlineService(notifications, time.Now, cfg.Discord, opts...)
 }
 
 func main() {

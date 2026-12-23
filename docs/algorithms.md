@@ -1206,6 +1206,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存（草稿照寄：管理者打得開） |
 | `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存（草稿照寄） |
 | `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見第 3 步） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看草稿、是否封存） |
+| `deadline_soon` | 截止的掃描（NT-28、NT-29），收件人是同一創建者其他團購（活動）的成員 | 仍實際開放、`visibility = everyone`、截止時間等於 `deadline_reminded_for`、收件人仍符合 NT-29 的條件、快截止開關開著；轉移創建者時（同一個交易）未結束的列記 `skipped` |
 
 **寄信排程**（每分鐘一次，拿一封寄一封；一輪開始 50 秒後不再認領下一封，已經在寄的那封寄完，一封的對話最多 60 秒，所以一輪最久約 110 秒）：
 

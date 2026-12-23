@@ -414,6 +414,9 @@ func (r *EventRepository) Transfer(ctx context.Context, id, newCreatorID string,
 		if updated, err = getEvent(tx, id); err != nil {
 			return err
 		}
+		if err := forgetReminders(tx, id, now); err != nil {
+			return err
+		}
 		return writeNotifications(tx, notices)
 	})
 	if err != nil {

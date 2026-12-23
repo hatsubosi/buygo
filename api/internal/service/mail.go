@@ -295,6 +295,11 @@ func (s *MailService) compose(ctx context.Context, rows []notify.Row) (*letter, 
 			return nil, nil
 		}
 		return s.composeActivity(ctx, to.Email, rows)
+	case notify.ClassDeadline:
+		if to.Email == "" || !to.Confirmed || !to.Deadline {
+			return nil, nil
+		}
+		return s.composeActivity(ctx, to.Email, rows)
 	}
 	return nil, fmt.Errorf("mail: no letter of class %q", class)
 }

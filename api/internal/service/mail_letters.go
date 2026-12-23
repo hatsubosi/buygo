@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/auth"
 	"github.com/hatsubosi/buygo/api/internal/domain/event"
@@ -24,6 +25,9 @@ type MailSubjects interface {
 	RunSubject(ctx context.Context, id string) (*groupbuy.GroupBuy, *event.Event, error)
 	// PendingPayments counts its payments waiting for confirmation.
 	PendingPayments(ctx context.Context, id string) (int, error)
+	// Reminder reads what a deadline reminder to userID is about; nil once
+	// it may no longer be told.
+	Reminder(ctx context.Context, id, userID string, now time.Time) (*notify.Reminder, error)
 }
 
 // MailStore is what the sending loop reads and writes.
@@ -99,6 +103,7 @@ func init() {
 		notify.KindManagerAdded:      (*MailService).managerAdded,
 		notify.KindMadeCreator:       (*MailService).madeCreator,
 		notify.KindPaymentReported:   (*MailService).paymentReported,
+		notify.KindDeadlineSoon:      (*MailService).deadlineSoon,
 	}
 }
 
@@ -274,14 +279,19 @@ func (s *MailService) composeActivity(ctx context.Context, email string, rows []
 	if err != nil {
 		return nil, err
 	}
-	off := s.link("notifications", "off", token, string(notify.ClassActivity))
+	// What the footer turns off.
+	class, what := notify.ClassActivity, "訂單、報名與經營的通知信"
+	if held[0].Kind == notify.KindDeadlineSoon {
+		class, what = notify.ClassDeadline, "快截止提醒信"
+	}
+	off := s.link("notifications", "off", token, string(class))
 	body := "「" + title + "」\n\n" + strings.Join(lines, "\n") + "\n\n" + strings.Join(links, "\n") + "\n\n" +
-		"--\n不想再收到訂單、報名與經營的通知信，請打開：\n" + off + "\n"
+		"--\n不想再收到" + what + "，請打開：\n" + off + "\n"
 	header := ""
 	if s.origin.Scheme == "https" {
 		header = off
 	}
-	return &letter{class: notify.ClassActivity, rows: held,
+	return &letter{class: class, rows: held,
 		msg: s.message(held, email, "「"+title+"」"+subject, body, header)}, nil
 }
 
@@ -409,4 +419,18 @@ func (s *MailService) paymentReported(ctx context.Context, r notify.Row) (*entry
 	}
 	return &entry{what: "有付款待確認", lines: []string{fmt.Sprintf("有 %d 筆付款待確認。", n)},
 		title: run.title, link: s.link(append(run.path, "payments")...)}, nil
+}
+
+// deadlineSoon is told while the group buy or event is about to close and the
+// recipient is still one to remind.
+func (s *MailService) deadlineSoon(ctx context.Context, r notify.Row) (*entry, error) {
+	about, err := s.subjects.Reminder(ctx, r.SubjectID, r.UserID, s.now())
+	if err != nil || about == nil {
+		return nil, err
+	}
+	line, page := "這個團購快截止了。", "g"
+	if about.IsEvent {
+		line, page = "這個活動的報名快截止了。", "e"
+	}
+	return &entry{what: "快截止了", lines: []string{line}, title: about.Title, link: s.link(page, r.SubjectID)}, nil
 }

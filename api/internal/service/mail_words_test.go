@@ -15,10 +15,6 @@ import (
 func TestRule_NT05_EveryKindHasWords(t *testing.T) {
 	for _, k := range slices.Concat(notify.MailKinds, notify.KindsOf(notify.ClassConfirm),
 		notify.KindsOf(notify.ClassActivity), notify.KindsOf(notify.ClassDeadline)) {
-		// The reminder that a group buy is about to close is not mailed yet.
-		if k == notify.KindDeadlineSoon && !slices.Contains(notify.MailKinds, k) {
-			continue
-		}
 		_, err := k.Class()
 		assert.NoError(t, err, k)
 		_, ok := composers[k]

@@ -13,12 +13,25 @@ type DeadlineService struct {
 	store    notify.DeadlineStore
 	now      func() time.Time
 	messages bool
+	letters  bool
 }
 
-// NewDeadlineService scans for letters and, with messages, for channel
+// ScanOption changes what a DeadlineService records.
+type ScanOption func(*DeadlineService)
+
+// ScanForLetters records the reminders of NT-29; it is given while mail is on.
+func ScanForLetters() ScanOption {
+	return func(s *DeadlineService) { s.letters = true }
+}
+
+// NewDeadlineService scans deadlines and, with messages, records channel
 // messages.
-func NewDeadlineService(store notify.DeadlineStore, now func() time.Time, messages bool) *DeadlineService {
-	return &DeadlineService{store: store, now: now, messages: messages}
+func NewDeadlineService(store notify.DeadlineStore, now func() time.Time, messages bool, opts ...ScanOption) *DeadlineService {
+	s := &DeadlineService{store: store, now: now, messages: messages}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 // Scan acts on every deadline that is due and returns how many were marked.
@@ -36,7 +49,7 @@ func (s *DeadlineService) Scan(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		marked, err := s.store.RecordDeadline(ctx, d, s.now(), s.messages)
+		marked, err := s.store.RecordDeadline(ctx, d, s.now(), s.letters, s.messages)
 		if err != nil {
 			failed = append(failed, err)
 		}

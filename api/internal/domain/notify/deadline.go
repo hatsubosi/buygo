@@ -23,6 +23,13 @@ type Due struct {
 	Closed bool
 }
 
+// Reminder is the group buy or event a deadline reminder is about, while it
+// may still be told.
+type Reminder struct {
+	Title   string
+	IsEvent bool
+}
+
 // DeadlineStore is what the deadline scan reads and writes.
 type DeadlineStore interface {
 	// DueDeadlines lists the open group buys and events whose deadline has
@@ -31,7 +38,7 @@ type DeadlineStore interface {
 	DueDeadlines(ctx context.Context, now time.Time, closed bool) ([]Due, error)
 	// RecordDeadline acts on one of them in a transaction of its own: if it
 	// is still due and nobody is writing it, it is marked and what there is
-	// to tell is recorded. messages is whether channel messages are on. It
-	// reports whether the mark was made.
-	RecordDeadline(ctx context.Context, due Due, now time.Time, messages bool) (bool, error)
+	// to tell is recorded: letters and messages say which of the two ways of
+	// telling are on. It reports whether the mark was made.
+	RecordDeadline(ctx context.Context, due Due, now time.Time, letters, messages bool) (bool, error)
 }
