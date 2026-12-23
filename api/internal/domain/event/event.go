@@ -53,7 +53,8 @@ type Event struct {
 	// only the people who run it are shown it.
 	UnpaidRemindedAt *time.Time
 	// DiscordSet and DiscordFailed say whether a channel webhook is set and
-	// whether it stopped working (NT-25). The address itself is never loaded.
+	// whether it stopped working (NT-25). No domain object holds the address:
+	// a read of the whole row fetches the column too, and it is dropped there.
 	DiscordSet    bool
 	DiscordFailed bool
 	CreatedAt     time.Time
