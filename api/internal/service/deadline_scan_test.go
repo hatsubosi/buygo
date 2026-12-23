@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -226,6 +227,7 @@ func TestRule_NT28_SkipsALockedRow(t *testing.T) {
 func TestRule_NT28_NoDeadlockWithWrites(t *testing.T) {
 	sh := quiet(t)
 	_, id := sh.buyerOrder(t, want(sh.s, 1))
+	sh.ordered(t)
 	require.NotEmpty(t, id)
 	s := sh.scanner(true)
 	stop := make(chan struct{})
@@ -244,6 +246,7 @@ func TestRule_NT28_NoDeadlockWithWrites(t *testing.T) {
 		require.NoError(t, sh.db.Exec(`UPDATE group_buys SET deadline = ?, deadline_reminded_for = NULL,
 			deadline_closed_posted_for = NULL WHERE id = ?`, sh.clk.Now().Add(time.Duration(i%2*3-1)*time.Hour), sh.gb.ID).Error)
 		require.NoError(t, sh.db.Exec(`DELETE FROM notifications`).Error)
+		require.NoError(t, sh.db.Exec(`UPDATE order_items SET status = 'unordered'`).Error)
 		later := sh.clk.Now().Add(3 * time.Hour)
 		var both sync.WaitGroup
 		both.Go(func() {
@@ -254,10 +257,46 @@ func TestRule_NT28_NoDeadlockWithWrites(t *testing.T) {
 			_, err := sh.svc.AddOrderAdjustment(sh.orgCtx, id, "x", 1)
 			assert.NoError(t, err)
 		})
+		both.Go(func() {
+			// Refused for what the status change has made of it, or saved.
+			_, _, err := sh.svc.UpdateGroupBuy(sh.orgCtx, sh.gb.ID, shopSettings())
+			if err != nil && !errors.Is(err, service.ErrFailedPrecondition) && !errors.Is(err, service.ErrInvalidArgument) {
+				assert.NoError(t, err)
+			}
+		})
+		both.Go(func() {
+			_, err := sh.svc.AdvanceStatus(sh.orgCtx, sh.advanceInput(stUnordered, stDomestic, line(sh.s, 1)))
+			assert.NoError(t, err)
+		})
 		both.Wait()
 		_, err := sh.svc.UpdateGroupBuyStatus(sh.orgCtx, sh.gb.ID, groupbuy.GroupBuyStatusActive, &later, false)
 		require.NoError(t, err)
 	}
 	close(stop)
 	wg.Wait()
+}
+
+// The same edges as a group buy's.
+func TestRule_NT28_EventWindows(t *testing.T) {
+	for name, c := range map[string]struct {
+		in   time.Duration
+		want []string
+	}{
+		"under an hour":   {time.Hour - time.Second, []string{}},
+		"an hour":         {time.Hour, []string{"discord_deadline_soon"}},
+		"a day":           {24 * time.Hour, []string{"discord_deadline_soon"}},
+		"over a day":      {24*time.Hour + time.Second, []string{}},
+		"passed a day":    {-24 * time.Hour, []string{"discord_closed"}},
+		"passed long ago": {-24*time.Hour - time.Second, []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newRegEnv(t, nil)
+			require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_url = ?, registration_deadline = ? WHERE id = ?`,
+				hookURL, e.clk.Now().Add(c.in), e.evID).Error)
+			require.NoError(t, e.db.Exec(`DELETE FROM notifications`).Error)
+			s := service.NewDeadlineService(postgres.NewNotificationRepository(e.db), e.clk.Now, true)
+			assert.Equal(t, len(c.want), scan(t, s))
+			assert.Equal(t, c.want, postKinds(t, e.db))
+		})
+	}
 }

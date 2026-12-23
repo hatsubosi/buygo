@@ -276,3 +276,33 @@ func TestRule_NT29_Event(t *testing.T) {
 	assert.Contains(t, m.Body, "這個活動的報名快截止了。")
 	assert.Contains(t, m.Body, siteOrigin+"/e/"+e.evID+"\n")
 }
+
+// The switch is off until the person turns it on.
+func TestRule_NT29_OffForANewAccount(t *testing.T) {
+	r := newRemindShop(t)
+	fresh, ctx := r.past.buyer(t)
+	r.past.save(t, ctx, r.past.order(want(r.past.s, 1)))
+	r.mail.confirm(t, fresh.ID, "fresh@example.com")
+	r.scan(t)
+	assert.Empty(t, r.reminded(t))
+}
+
+// A walk-in of the creator's earlier event is nobody to remind: only those
+// who registered themselves are.
+func TestRule_NT29_WalkInsDoNotCount(t *testing.T) {
+	e := newRegEnv(t, nil)
+	past := e.createEvent(t, nil).Event.ID
+	e.putEvent(t, past, lifecycle.Open, nil)
+	items := e.eventRow(t, past).Items
+	_, err := e.events.AddWalkInRegistration(e.orgCtx, past, service.WalkInInput{Name: "walk",
+		Items: []service.RegistrationItemInput{seat(items[0], 1)}})
+	require.NoError(t, err)
+	bystander := fixtures.User(t, e.db, "bystander", user.RoleUser)
+	require.NoError(t, e.db.Exec(`UPDATE users SET email = 'b@example.com', email_confirmed_at = now(), notify_deadline = true
+		WHERE id = ?`, bystander.ID).Error)
+	require.NoError(t, e.db.Exec(`UPDATE events SET registration_deadline = ? WHERE id = ?`, e.clk.Now().Add(2*time.Hour), e.evID).Error)
+	assert.Equal(t, 1, scan(t, service.NewDeadlineService(postgres.NewNotificationRepository(e.db), e.clk.Now, false, service.ScanForLetters())))
+	var rows int64
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM notifications WHERE kind = 'deadline_soon'`).Scan(&rows).Error)
+	assert.Zero(t, rows)
+}

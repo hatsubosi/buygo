@@ -271,3 +271,22 @@ func TestRule_AZ01_EventWebhook(t *testing.T) {
 		id, theirs.Event.ID, id).Scan(&urls).Error)
 	assert.Equal(t, []string{hookURL, ""}, urls)
 }
+
+// Saving an event's settings neither carries nor clears its channel.
+func TestRule_NT25_EventSettingsLeaveTheWebhook(t *testing.T) {
+	e := newEvEnv(t)
+	e.events = service.NewEventService(postgres.NewEventRepository(e.db), e.clk.Now, service.WithEventDiscord())
+	id := e.createEvent(t, nil).Event.ID
+	_, err := e.events.SetDiscordWebhook(e.orgCtx, id, hookURL)
+	require.NoError(t, err)
+	require.NoError(t, e.db.Exec(`UPDATE events SET discord_webhook_failed_at = now() WHERE id = ?`, id).Error)
+	v, err := e.events.UpdateEvent(e.orgCtx, id, evInput())
+	require.NoError(t, err)
+	assert.True(t, v.Event.DiscordSet && v.Event.DiscordFailed)
+	var url string
+	var failed bool
+	require.NoError(t, e.db.Raw(`SELECT discord_webhook_url, discord_webhook_failed_at IS NOT NULL FROM events WHERE id = ?`, id).
+		Row().Scan(&url, &failed))
+	assert.Equal(t, hookURL, url)
+	assert.True(t, failed)
+}
