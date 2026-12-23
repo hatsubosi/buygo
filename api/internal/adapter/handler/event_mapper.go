@@ -131,6 +131,8 @@ func toProtoEvent(v *service.EventView, img image.PublicBase) *v1.Event {
 		out.RegistrationCount = safeIntToInt32(v.RegistrationCount)
 		out.PendingPaymentCount = safeIntToInt32(v.PendingPaymentCount)
 		out.MailEnabled = v.MailEnabled
+		out.DiscordEnabled = v.DiscordEnabled
+		out.DiscordWebhookSet, out.DiscordWebhookFailed = v.Event.DiscordSet, v.Event.DiscordFailed
 		if ev.UnpaidRemindedAt != nil {
 			out.UnpaidRemindedAt = timestamppb.New(*ev.UnpaidRemindedAt)
 		}

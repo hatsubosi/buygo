@@ -10,19 +10,23 @@ import (
 
 // Event is a row of events, in the shape of docs/schema.sql.
 type Event struct {
-	ID                         string `gorm:"primaryKey"`
-	CreatorID                  string
-	Creator                    *User `gorm:"foreignKey:CreatorID"`
-	Title                      string
-	Description                *string
-	CoverImageKey              *string
-	Status                     string
-	StartTime                  time.Time
-	EndTime                    time.Time
-	Location                   string
-	RegistrationDeadline       *time.Time
-	ArchivedAt                 *time.Time
-	UnpaidRemindedAt           *time.Time `gorm:"->"` // written only by RemindUnpaid
+	ID                   string `gorm:"primaryKey"`
+	CreatorID            string
+	Creator              *User `gorm:"foreignKey:CreatorID"`
+	Title                string
+	Description          *string
+	CoverImageKey        *string
+	Status               string
+	StartTime            time.Time
+	EndTime              time.Time
+	Location             string
+	RegistrationDeadline *time.Time
+	ArchivedAt           *time.Time
+	UnpaidRemindedAt     *time.Time `gorm:"->"` // written only by RemindUnpaid
+	// Read only when one row is loaded with its flags (webhookFlags): the
+	// webhook address itself has no field (NT-25).
+	DiscordSet                 bool `gorm:"->;-:migration"`
+	DiscordFailed              bool `gorm:"->;-:migration"`
 	AllowModification          bool
 	NoticeText                 *string
 	PaymentCashEnabled         bool
@@ -146,6 +150,8 @@ func (m *Event) ToDomain() *event.Event {
 		OrganizerContacts: organizerContactsToDomain(m.OrganizerContacts, m.OrganizerContactVisibility),
 		Visibility:        visibility.Visibility(m.Visibility),
 		UnpaidRemindedAt:  m.UnpaidRemindedAt,
+		DiscordSet:        m.DiscordSet,
+		DiscordFailed:     m.DiscordFailed,
 		ArchivedAt:        m.ArchivedAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if m.Creator != nil {

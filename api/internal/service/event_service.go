@@ -30,6 +30,13 @@ type EventService struct {
 	// The zone a new event gets when none is given (EV-06).
 	defaultZone string
 	mailOn      bool // whether writes record mail notifications
+	// discordOn is whether the channel feature is switched on (NT-31).
+	discordOn bool
+}
+
+// WithEventDiscord switches the channel messages on for events (NT-31).
+func WithEventDiscord() EventOption {
+	return func(s *EventService) { s.discordOn = true }
 }
 
 // EventOption configures an EventService.
@@ -108,7 +115,10 @@ type EventInput struct {
 // EventView is an event as one caller may see it (A-1b).
 type EventView struct {
 	// MailEnabled, only when CanManage: the site sends mail (NT-19).
-	MailEnabled     bool
+	MailEnabled bool
+	// DiscordEnabled, only when CanManage: the site posts to Discord
+	// channels (NT-25).
+	DiscordEnabled  bool
 	Event           *event.Event
 	EffectiveStatus lifecycle.Status
 	CanManage       bool
@@ -135,6 +145,10 @@ func (s *EventService) view(ev *event.Event, c caller, access event.Access) *Eve
 	}
 	ev.Redact(access)
 	v.MailEnabled = s.mailOn && v.CanManage
+	v.DiscordEnabled = s.discordOn && v.CanManage
+	if !v.DiscordEnabled {
+		ev.DiscordSet, ev.DiscordFailed = false, false
+	}
 	if !v.CanManage {
 		ev.UnpaidRemindedAt = nil
 	}

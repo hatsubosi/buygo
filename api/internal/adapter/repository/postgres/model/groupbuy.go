@@ -15,17 +15,21 @@ import (
 // GroupBuy is a row of group_buys. Optional text columns hold "" rather
 // than NULL; the CHECKs allow both.
 type GroupBuy struct {
-	ID                         string `gorm:"primaryKey"`
-	CreatorID                  string
-	Creator                    *User   `gorm:"foreignKey:CreatorID"`
-	Managers                   []*User `gorm:"many2many:group_buy_managers;"`
-	Title                      string
-	Description                string
-	CoverImageKey              string
-	Status                     string
-	Deadline                   *time.Time
-	ArchivedAt                 *time.Time
-	UnpaidRemindedAt           *time.Time `gorm:"->"` // written only by RemindUnpaid
+	ID               string `gorm:"primaryKey"`
+	CreatorID        string
+	Creator          *User   `gorm:"foreignKey:CreatorID"`
+	Managers         []*User `gorm:"many2many:group_buy_managers;"`
+	Title            string
+	Description      string
+	CoverImageKey    string
+	Status           string
+	Deadline         *time.Time
+	ArchivedAt       *time.Time
+	UnpaidRemindedAt *time.Time `gorm:"->"` // written only by RemindUnpaid
+	// Read only when one row is loaded with its flags (webhookFlags): the
+	// webhook address itself has no field (NT-25).
+	DiscordSet                 bool `gorm:"->;-:migration"`
+	DiscordFailed              bool `gorm:"->;-:migration"`
 	SourceCurrency             string
 	ExchangeRate               decimal.Decimal
 	VIPExchangeRate            *decimal.Decimal `gorm:"column:vip_exchange_rate"`
@@ -251,6 +255,8 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		Deadline:               gb.Deadline,
 		ArchivedAt:             gb.ArchivedAt,
 		UnpaidRemindedAt:       gb.UnpaidRemindedAt,
+		DiscordSet:             gb.DiscordSet,
+		DiscordFailed:          gb.DiscordFailed,
 		SourceCurrency:         gb.SourceCurrency,
 		ExchangeRate:           gb.ExchangeRate,
 		VIPExchangeRate:        gb.VIPExchangeRate,

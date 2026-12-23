@@ -23,6 +23,13 @@ type GroupBuyService struct {
 	now    func() time.Time
 	images image.Store // nil: uploads disabled
 	mailOn bool        // whether writes record mail notifications
+	// discordOn is whether the channel feature is switched on (NT-31).
+	discordOn bool
+}
+
+// WithDiscord switches the channel messages on (NT-31).
+func WithDiscord() GroupBuyOption {
+	return func(s *GroupBuyService) { s.discordOn = true }
 }
 
 // WithMail records mail notifications with the group buy's writes (A-20).
@@ -44,7 +51,10 @@ func NewGroupBuyService(repo groupbuy.Repository, now func() time.Time, opts ...
 // redacted for the caller (A-1b), with the fields computed for the caller.
 type GroupBuyView struct {
 	// MailEnabled, only when CanManage: the site sends mail (NT-19).
-	MailEnabled     bool
+	MailEnabled bool
+	// DiscordEnabled, only when CanManage: the site posts to Discord
+	// channels (NT-25).
+	DiscordEnabled  bool
 	GroupBuy        *groupbuy.GroupBuy
 	EffectiveStatus groupbuy.GroupBuyStatus
 	CanManage       bool
@@ -112,6 +122,10 @@ func (s *GroupBuyService) viewAs(gb *groupbuy.GroupBuy, c caller, access groupbu
 	}
 	gb.Redact(access, viewerIsVIP)
 	v.MailEnabled = s.mailOn && v.CanManage
+	v.DiscordEnabled = s.discordOn && v.CanManage
+	if !v.DiscordEnabled {
+		gb.DiscordSet, gb.DiscordFailed = false, false
+	}
 	if !v.CanManage {
 		gb.UnpaidRemindedAt = nil
 	}

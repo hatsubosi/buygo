@@ -100,6 +100,9 @@ func main() {
 		os.Exit(1)
 	}
 	gbOptions, eventOptions = append(gbOptions, gbMail...), append(eventOptions, eventMail...)
+	if cfg.Discord {
+		gbOptions, eventOptions = append(gbOptions, service.WithDiscord()), append(eventOptions, service.WithEventDiscord())
+	}
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)

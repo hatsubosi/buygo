@@ -124,6 +124,8 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 		}
 		out.OrderCount = safeIntToInt32(v.OrderCount)
 		out.MailEnabled = v.MailEnabled
+		out.DiscordEnabled = v.DiscordEnabled
+		out.DiscordWebhookSet, out.DiscordWebhookFailed = v.GroupBuy.DiscordSet, v.GroupBuy.DiscordFailed
 		if gb.UnpaidRemindedAt != nil {
 			out.UnpaidRemindedAt = timestamppb.New(*gb.UnpaidRemindedAt)
 		}

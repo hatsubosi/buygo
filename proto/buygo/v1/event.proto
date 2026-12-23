@@ -45,6 +45,12 @@ service EventService {
   // Access: Authenticated (creator or manager)
   rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
 
+  // SetEventDiscordWebhook sets or clears the Discord channel webhook the event
+  // posts to. Write-only: no response ever carries the address.
+  // Not for access tokens (rule TK-05).
+  // Access: Authenticated (creator or manager)
+  rpc SetEventDiscordWebhook(SetEventDiscordWebhookRequest) returns (SetEventDiscordWebhookResponse);
+
   // UpdateEventStatus opens, closes, reopens, archives or restores an event.
   // Access: Authenticated (creator or manager; archive and restore: creator only)
   rpc UpdateEventStatus(UpdateEventStatusRequest) returns (UpdateEventStatusResponse);
@@ -264,6 +270,11 @@ message Event {
   // the unpaid reminder last told somebody.
   bool mail_enabled = 15;
   google.protobuf.Timestamp unpaid_reminded_at = 16;
+  // Only for the creator and managers: whether the site posts to Discord
+  // channels, whether this event names one, and whether posting to it failed.
+  bool discord_enabled = 17;
+  bool discord_webhook_set = 18;
+  bool discord_webhook_failed = 19;
 }
 
 message CreateEventRequest {
@@ -339,6 +350,16 @@ message UpdateEventResponse {
   Event event = 1;
   repeated EventItem items = 2;
   repeated EventDiscount discounts = 3;
+}
+
+message SetEventDiscordWebhookRequest {
+  string id = 1;
+  // A https://discord.com/api/webhooks/... address; empty clears it.
+  string webhook_url = 2;
+}
+
+message SetEventDiscordWebhookResponse {
+  Event event = 1;
 }
 
 message UpdateEventStatusRequest {

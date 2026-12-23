@@ -67,7 +67,7 @@ func fillRegistered(db *gorm.DB, evs ...*event.Event) error {
 
 func getEvent(db *gorm.DB, id string) (*event.Event, error) {
 	var m model.Event
-	if err := withEventDetails(db).First(&m, "id = ?", id).Error; err != nil {
+	if err := withEventDetails(db).Select(webhookFlags("events")).First(&m, "id = ?", id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, domainerr.ErrNotFound
 		}

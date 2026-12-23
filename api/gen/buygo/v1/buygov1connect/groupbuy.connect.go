@@ -51,6 +51,9 @@ const (
 	// GroupBuyServiceUpdateGroupBuyProcedure is the fully-qualified name of the GroupBuyService's
 	// UpdateGroupBuy RPC.
 	GroupBuyServiceUpdateGroupBuyProcedure = "/buygo.v1.GroupBuyService/UpdateGroupBuy"
+	// GroupBuyServiceSetGroupBuyDiscordWebhookProcedure is the fully-qualified name of the
+	// GroupBuyService's SetGroupBuyDiscordWebhook RPC.
+	GroupBuyServiceSetGroupBuyDiscordWebhookProcedure = "/buygo.v1.GroupBuyService/SetGroupBuyDiscordWebhook"
 	// GroupBuyServiceUpdateGroupBuyStatusProcedure is the fully-qualified name of the GroupBuyService's
 	// UpdateGroupBuyStatus RPC.
 	GroupBuyServiceUpdateGroupBuyStatusProcedure = "/buygo.v1.GroupBuyService/UpdateGroupBuyStatus"
@@ -268,6 +271,11 @@ type GroupBuyServiceClient interface {
 	// its rate or rounding (PR-12). The message says how many orders or which products.
 	// Access: Authenticated (creator or manager)
 	UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error)
+	// SetGroupBuyDiscordWebhook sets or clears the Discord channel webhook the group buy
+	// posts to. Write-only: no response ever carries the address.
+	// Not for access tokens (rule TK-05).
+	// Access: Authenticated (creator or manager)
+	SetGroupBuyDiscordWebhook(context.Context, *connect.Request[v1.SetGroupBuyDiscordWebhookRequest]) (*connect.Response[v1.SetGroupBuyDiscordWebhookResponse], error)
 	// UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy.
 	// Access: Authenticated (creator or manager; archive and restore: creator only)
 	UpdateGroupBuyStatus(context.Context, *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error)
@@ -542,6 +550,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+GroupBuyServiceUpdateGroupBuyProcedure,
 			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateGroupBuy")),
+			connect.WithClientOptions(opts...),
+		),
+		setGroupBuyDiscordWebhook: connect.NewClient[v1.SetGroupBuyDiscordWebhookRequest, v1.SetGroupBuyDiscordWebhookResponse](
+			httpClient,
+			baseURL+GroupBuyServiceSetGroupBuyDiscordWebhookProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("SetGroupBuyDiscordWebhook")),
 			connect.WithClientOptions(opts...),
 		),
 		updateGroupBuyStatus: connect.NewClient[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse](
@@ -927,6 +941,7 @@ type groupBuyServiceClient struct {
 	listManagerGroupBuys         *connect.Client[v1.ListManagerGroupBuysRequest, v1.ListManagerGroupBuysResponse]
 	listAllGroupBuys             *connect.Client[v1.ListAllGroupBuysRequest, v1.ListAllGroupBuysResponse]
 	updateGroupBuy               *connect.Client[v1.UpdateGroupBuyRequest, v1.UpdateGroupBuyResponse]
+	setGroupBuyDiscordWebhook    *connect.Client[v1.SetGroupBuyDiscordWebhookRequest, v1.SetGroupBuyDiscordWebhookResponse]
 	updateGroupBuyStatus         *connect.Client[v1.UpdateGroupBuyStatusRequest, v1.UpdateGroupBuyStatusResponse]
 	deleteGroupBuy               *connect.Client[v1.DeleteGroupBuyRequest, v1.DeleteGroupBuyResponse]
 	transferGroupBuy             *connect.Client[v1.TransferGroupBuyRequest, v1.TransferGroupBuyResponse]
@@ -1019,6 +1034,11 @@ func (c *groupBuyServiceClient) ListAllGroupBuys(ctx context.Context, req *conne
 // UpdateGroupBuy calls buygo.v1.GroupBuyService.UpdateGroupBuy.
 func (c *groupBuyServiceClient) UpdateGroupBuy(ctx context.Context, req *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {
 	return c.updateGroupBuy.CallUnary(ctx, req)
+}
+
+// SetGroupBuyDiscordWebhook calls buygo.v1.GroupBuyService.SetGroupBuyDiscordWebhook.
+func (c *groupBuyServiceClient) SetGroupBuyDiscordWebhook(ctx context.Context, req *connect.Request[v1.SetGroupBuyDiscordWebhookRequest]) (*connect.Response[v1.SetGroupBuyDiscordWebhookResponse], error) {
+	return c.setGroupBuyDiscordWebhook.CallUnary(ctx, req)
 }
 
 // UpdateGroupBuyStatus calls buygo.v1.GroupBuyService.UpdateGroupBuyStatus.
@@ -1361,6 +1381,11 @@ type GroupBuyServiceHandler interface {
 	// its rate or rounding (PR-12). The message says how many orders or which products.
 	// Access: Authenticated (creator or manager)
 	UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error)
+	// SetGroupBuyDiscordWebhook sets or clears the Discord channel webhook the group buy
+	// posts to. Write-only: no response ever carries the address.
+	// Not for access tokens (rule TK-05).
+	// Access: Authenticated (creator or manager)
+	SetGroupBuyDiscordWebhook(context.Context, *connect.Request[v1.SetGroupBuyDiscordWebhookRequest]) (*connect.Response[v1.SetGroupBuyDiscordWebhookResponse], error)
 	// UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy.
 	// Access: Authenticated (creator or manager; archive and restore: creator only)
 	UpdateGroupBuyStatus(context.Context, *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error)
@@ -1631,6 +1656,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceUpdateGroupBuyProcedure,
 		svc.UpdateGroupBuy,
 		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateGroupBuy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceSetGroupBuyDiscordWebhookHandler := connect.NewUnaryHandler(
+		GroupBuyServiceSetGroupBuyDiscordWebhookProcedure,
+		svc.SetGroupBuyDiscordWebhook,
+		connect.WithSchema(groupBuyServiceMethods.ByName("SetGroupBuyDiscordWebhook")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceUpdateGroupBuyStatusHandler := connect.NewUnaryHandler(
@@ -2019,6 +2050,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceListAllGroupBuysHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUpdateGroupBuyProcedure:
 			groupBuyServiceUpdateGroupBuyHandler.ServeHTTP(w, r)
+		case GroupBuyServiceSetGroupBuyDiscordWebhookProcedure:
+			groupBuyServiceSetGroupBuyDiscordWebhookHandler.ServeHTTP(w, r)
 		case GroupBuyServiceUpdateGroupBuyStatusProcedure:
 			groupBuyServiceUpdateGroupBuyStatusHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteGroupBuyProcedure:
@@ -2174,6 +2207,10 @@ func (UnimplementedGroupBuyServiceHandler) ListAllGroupBuys(context.Context, *co
 
 func (UnimplementedGroupBuyServiceHandler) UpdateGroupBuy(context.Context, *connect.Request[v1.UpdateGroupBuyRequest]) (*connect.Response[v1.UpdateGroupBuyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateGroupBuy is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) SetGroupBuyDiscordWebhook(context.Context, *connect.Request[v1.SetGroupBuyDiscordWebhookRequest]) (*connect.Response[v1.SetGroupBuyDiscordWebhookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.SetGroupBuyDiscordWebhook is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) UpdateGroupBuyStatus(context.Context, *connect.Request[v1.UpdateGroupBuyStatusRequest]) (*connect.Response[v1.UpdateGroupBuyStatusResponse], error) {

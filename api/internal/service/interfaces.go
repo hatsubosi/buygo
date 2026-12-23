@@ -19,6 +19,7 @@ type GroupBuyServiceInterface interface {
 	ListAllGroupBuys(ctx context.Context, query string, limit, offset int) ([]*GroupBuyView, int, error)
 	UpdateGroupBuy(ctx context.Context, id string, in GroupBuySettingsInput) (*GroupBuyView, []*groupbuy.Product, error)
 	UpdateGroupBuyStatus(ctx context.Context, id string, to groupbuy.GroupBuyStatus, newDeadline *time.Time, clearDeadline bool) (*GroupBuyView, error)
+	SetDiscordWebhook(ctx context.Context, id, url string) (*GroupBuyView, error)
 	DeleteGroupBuy(ctx context.Context, id string) error
 	TransferGroupBuy(ctx context.Context, id, newCreatorID string) (*GroupBuyView, error)
 	CreateManagerInvite(ctx context.Context, groupBuyID string, expiresAt *time.Time) (*groupbuy.ManagerInvite, string, error)
@@ -96,6 +97,7 @@ type EventServiceInterface interface {
 	ListAllEvents(ctx context.Context, query string, limit, offset int) ([]*EventView, int, error)
 	UpdateEvent(ctx context.Context, id string, in EventInput) (*EventView, error)
 	UpdateEventStatus(ctx context.Context, id string, to lifecycle.Status, newDeadline *time.Time, clearDeadline bool) (*EventView, error)
+	SetDiscordWebhook(ctx context.Context, id, url string) (*EventView, error)
 	DeleteEvent(ctx context.Context, id string) error
 	TransferEvent(ctx context.Context, id, newCreatorID string) (*EventView, error)
 	CreateEventManagerInvite(ctx context.Context, eventID string, expiresAt *time.Time) (*user.ManagerInvite, string, error)

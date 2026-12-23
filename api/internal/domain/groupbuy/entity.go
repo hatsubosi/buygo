@@ -140,8 +140,12 @@ type GroupBuy struct {
 	// UnpaidRemindedAt is when 通知還沒付清的人 last told somebody (NT-19);
 	// only the people who run it are shown it.
 	UnpaidRemindedAt *time.Time
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// DiscordSet and DiscordFailed say whether a channel webhook is set and
+	// whether it stopped working (NT-25). The address itself is never loaded.
+	DiscordSet    bool
+	DiscordFailed bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // EffectiveStatus applies the deadline to the stored status (A-1, GB-03): an
@@ -484,6 +488,9 @@ type Repository interface {
 	// status, deadline and updated_at are written; if it returns an error,
 	// nothing is.
 	UpdateStatus(ctx context.Context, id string, change func(tx LifecycleTx, current *GroupBuy) (*GroupBuy, error)) (*GroupBuy, error)
+	// SetDiscordWebhook locks the group buy, lets check decide, and stores
+	// the webhook address, "" for none.
+	SetDiscordWebhook(ctx context.Context, id, url string, check func(current *GroupBuy) error) (*GroupBuy, error)
 	// Delete locks the group buy row (FOR UPDATE), loads it, and calls check
 	// in the same transaction; when check returns nil it deletes the group
 	// buy with its pickup options, products, managers and invites. A foreign

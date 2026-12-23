@@ -78,7 +78,7 @@ func (r *GroupBuyRepository) GetByID(ctx context.Context, id string) (*groupbuy.
 
 func getGroupBuy(db *gorm.DB, id string) (*groupbuy.GroupBuy, error) {
 	var m model.GroupBuy
-	if err := withDetails(db).First(&m, "id = ?", id).Error; err != nil {
+	if err := withDetails(db).Select(webhookFlags("group_buys")).First(&m, "id = ?", id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, domainerr.ErrNotFound
 		}

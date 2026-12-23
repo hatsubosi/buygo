@@ -90,6 +90,8 @@
     - [SaveMyRegistrationResponse](#buygo-v1-SaveMyRegistrationResponse)
     - [SetAttendanceRequest](#buygo-v1-SetAttendanceRequest)
     - [SetAttendanceResponse](#buygo-v1-SetAttendanceResponse)
+    - [SetEventDiscordWebhookRequest](#buygo-v1-SetEventDiscordWebhookRequest)
+    - [SetEventDiscordWebhookResponse](#buygo-v1-SetEventDiscordWebhookResponse)
     - [TransferEventRequest](#buygo-v1-TransferEventRequest)
     - [TransferEventResponse](#buygo-v1-TransferEventResponse)
     - [UpdateEventRequest](#buygo-v1-UpdateEventRequest)
@@ -234,6 +236,8 @@
     - [Rounding](#buygo-v1-Rounding)
     - [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest)
     - [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse)
+    - [SetGroupBuyDiscordWebhookRequest](#buygo-v1-SetGroupBuyDiscordWebhookRequest)
+    - [SetGroupBuyDiscordWebhookResponse](#buygo-v1-SetGroupBuyDiscordWebhookResponse)
     - [SetGroupBuyVipRateRequest](#buygo-v1-SetGroupBuyVipRateRequest)
     - [SetGroupBuyVipRateResponse](#buygo-v1-SetGroupBuyVipRateResponse)
     - [SetOrderPickupRequest](#buygo-v1-SetOrderPickupRequest)
@@ -1108,6 +1112,9 @@ Derived state of an order or registration. Never stored.
 | pending_payment_count | [int32](#int32) |  | Pending payment records of this event, for the payments-tab badge. Only when can_manage. |
 | mail_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site sends mail, and when the unpaid reminder last told somebody. |
 | unpaid_reminded_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| discord_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site posts to Discord channels, whether this event names one, and whether posting to it failed. |
+| discord_webhook_set | [bool](#bool) |  |  |
+| discord_webhook_failed | [bool](#bool) |  |  |
 
 
 
@@ -1779,6 +1786,37 @@ With several rules the largest applicable discount wins.
 
 
 
+<a name="buygo-v1-SetEventDiscordWebhookRequest"></a>
+
+### SetEventDiscordWebhookRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| webhook_url | [string](#string) |  | A https://discord.com/api/webhooks/... address; empty clears it. |
+
+
+
+
+
+
+<a name="buygo-v1-SetEventDiscordWebhookResponse"></a>
+
+### SetEventDiscordWebhookResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| event | [Event](#buygo-v1-Event) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-TransferEventRequest"></a>
 
 ### TransferEventRequest
@@ -1964,6 +2002,7 @@ Lifecycle, visibility, managers, invites and payments follow the same rules as g
 | ListManagerEvents | [ListManagerEventsRequest](#buygo-v1-ListManagerEventsRequest) | [ListManagerEventsResponse](#buygo-v1-ListManagerEventsResponse) | ListManagerEvents lists events the caller created or manages. Access: Authenticated |
 | ListAllEvents | [ListAllEventsRequest](#buygo-v1-ListAllEventsRequest) | [ListAllEventsResponse](#buygo-v1-ListAllEventsResponse) | ListAllEvents lists every event including drafts and archived ones. Access: Admin only |
 | UpdateEvent | [UpdateEventRequest](#buygo-v1-UpdateEventRequest) | [UpdateEventResponse](#buygo-v1-UpdateEventResponse) | UpdateEvent changes settings, items and discounts. Items are matched by id: with id = update, without id = add, missing = delete (refused if anyone registered for it). An id that is not an item of this event is rejected. Changing discounts does not change registrations that are already saved. Access: Authenticated (creator or manager) |
+| SetEventDiscordWebhook | [SetEventDiscordWebhookRequest](#buygo-v1-SetEventDiscordWebhookRequest) | [SetEventDiscordWebhookResponse](#buygo-v1-SetEventDiscordWebhookResponse) | SetEventDiscordWebhook sets or clears the Discord channel webhook the event posts to. Write-only: no response ever carries the address. Not for access tokens (rule TK-05). Access: Authenticated (creator or manager) |
 | UpdateEventStatus | [UpdateEventStatusRequest](#buygo-v1-UpdateEventStatusRequest) | [UpdateEventStatusResponse](#buygo-v1-UpdateEventStatusResponse) | UpdateEventStatus opens, closes, reopens, archives or restores an event. Access: Authenticated (creator or manager; archive and restore: creator only) |
 | DeleteEvent | [DeleteEventRequest](#buygo-v1-DeleteEventRequest) | [DeleteEventResponse](#buygo-v1-DeleteEventResponse) | DeleteEvent deletes an event that has no registrations. Access: Authenticated (creator) |
 | TransferEvent | [TransferEventRequest](#buygo-v1-TransferEventRequest) | [TransferEventResponse](#buygo-v1-TransferEventResponse) | TransferEvent makes another user the creator. The old creator becomes a manager. Not for access tokens (rule TK-05). Access: Authenticated (creator) |
@@ -3233,6 +3272,9 @@ One order item&#39;s part of an allocation.
 | viewer_is_vip | [bool](#bool) |  | True when the caller is on the VIP list and a VIP rate is set, so their prices are the VIP ones. Set by GetGroupBuy only. Managers receive the VIP fields without being VIPs. |
 | mail_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site sends mail, and when the unpaid reminder last told somebody. |
 | unpaid_reminded_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| discord_enabled | [bool](#bool) |  | Only for the creator and managers: whether the site posts to Discord channels, whether this group buy names one, and whether posting to it failed. |
+| discord_webhook_set | [bool](#bool) |  |  |
+| discord_webhook_failed | [bool](#bool) |  |  |
 
 
 
@@ -4143,6 +4185,37 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 
 
 
+<a name="buygo-v1-SetGroupBuyDiscordWebhookRequest"></a>
+
+### SetGroupBuyDiscordWebhookRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| webhook_url | [string](#string) |  | A https://discord.com/api/webhooks/... address; empty clears it. |
+
+
+
+
+
+
+<a name="buygo-v1-SetGroupBuyDiscordWebhookResponse"></a>
+
+### SetGroupBuyDiscordWebhookResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy | [GroupBuy](#buygo-v1-GroupBuy) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-SetGroupBuyVipRateRequest"></a>
 
 ### SetGroupBuyVipRateRequest
@@ -4863,6 +4936,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | ListManagerGroupBuys | [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest) | [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse) | ListManagerGroupBuys lists group buys the caller created or manages. Access: Authenticated |
 | ListAllGroupBuys | [ListAllGroupBuysRequest](#buygo-v1-ListAllGroupBuysRequest) | [ListAllGroupBuysResponse](#buygo-v1-ListAllGroupBuysResponse) | ListAllGroupBuys lists every group buy including drafts and archived ones. Access: Admin only |
 | UpdateGroupBuy | [UpdateGroupBuyRequest](#buygo-v1-UpdateGroupBuyRequest) | [UpdateGroupBuyResponse](#buygo-v1-UpdateGroupBuyResponse) | UpdateGroupBuy changes settings. It does not change status, products or managers. Rejected with FailedPrecondition when it removes a pickup type that any order has chosen (GB-20); when the stored status is not draft and no pickup option or no payment method would remain (GB-21); or when switching to whole-order pricing while any product overrides its rate or rounding (PR-12). The message says how many orders or which products. Access: Authenticated (creator or manager) |
+| SetGroupBuyDiscordWebhook | [SetGroupBuyDiscordWebhookRequest](#buygo-v1-SetGroupBuyDiscordWebhookRequest) | [SetGroupBuyDiscordWebhookResponse](#buygo-v1-SetGroupBuyDiscordWebhookResponse) | SetGroupBuyDiscordWebhook sets or clears the Discord channel webhook the group buy posts to. Write-only: no response ever carries the address. Not for access tokens (rule TK-05). Access: Authenticated (creator or manager) |
 | UpdateGroupBuyStatus | [UpdateGroupBuyStatusRequest](#buygo-v1-UpdateGroupBuyStatusRequest) | [UpdateGroupBuyStatusResponse](#buygo-v1-UpdateGroupBuyStatusResponse) | UpdateGroupBuyStatus opens, closes, reopens, archives or restores a group buy. Access: Authenticated (creator or manager; archive and restore: creator only) |
 | DeleteGroupBuy | [DeleteGroupBuyRequest](#buygo-v1-DeleteGroupBuyRequest) | [DeleteGroupBuyResponse](#buygo-v1-DeleteGroupBuyResponse) | DeleteGroupBuy deletes a group buy that has no orders. Access: Authenticated (creator) |
 | TransferGroupBuy | [TransferGroupBuyRequest](#buygo-v1-TransferGroupBuyRequest) | [TransferGroupBuyResponse](#buygo-v1-TransferGroupBuyResponse) | TransferGroupBuy makes another user the creator. The old creator becomes a manager. Not for access tokens (rule TK-05). Access: Authenticated (creator) |

@@ -113,6 +113,7 @@ effective_status(gb, now):
 | `pickup_options[].external_url`（超商系統的共用連結） | 同上 |
 | `organizer_contacts`（主辦人聯絡方式，GB-23、EV-05） | 經營者與系統管理員；在這個團購有訂單（活動：有報名）的人；可見度是「所有人」時，任何讀得到這個團購或活動的人。其他人整個欄位都不帶（連可見度也不帶） |
 | `managers`、`invites`、`order_count`、`registration_count` | 只有經營者與系統管理員 |
+| `discord_enabled`、`discord_webhook_set`、`discord_webhook_failed`（頻道設定的狀態，NT-25） | 只有經營者與系統管理員，而且網站開了頻道通知；webhook 網址本身不給任何人 |
 
 列表（`ListGroupBuys`、`ListEvents`）一律不帶前三項，也一律不帶主辦人聯絡方式（可見度是「所有人」也一樣）。現金與轉帳各自有沒有開、取貨方式與運費仍然公開。
 

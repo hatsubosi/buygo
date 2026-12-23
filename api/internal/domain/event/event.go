@@ -52,8 +52,12 @@ type Event struct {
 	// UnpaidRemindedAt is when 通知還沒付清的人 last told somebody (NT-19);
 	// only the people who run it are shown it.
 	UnpaidRemindedAt *time.Time
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// DiscordSet and DiscordFailed say whether a channel webhook is set and
+	// whether it stopped working (NT-25). The address itself is never loaded.
+	DiscordSet    bool
+	DiscordFailed bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // Item is one thing of an event people take seats of.
@@ -221,6 +225,9 @@ type Repository interface {
 	// UpdateStatus locks the event row (FOR UPDATE), loads it, and calls
 	// change; the status, deadline and updated_at it returns are written.
 	UpdateStatus(ctx context.Context, id string, change func(tx LifecycleTx, current *Event) (*Event, error)) (*Event, error)
+	// SetDiscordWebhook locks the event, lets check decide, and stores the
+	// webhook address, "" for none.
+	SetDiscordWebhook(ctx context.Context, id, url string, check func(current *Event) error) (*Event, error)
 	// Delete locks the event row (FOR UPDATE), loads it, calls check and
 	// deletes the event with its items, discounts, managers and invites.
 	Delete(ctx context.Context, id string, check func(tx LifecycleTx, current *Event) error) error

@@ -485,8 +485,13 @@ type Event struct {
 	// the unpaid reminder last told somebody.
 	MailEnabled      bool                   `protobuf:"varint,15,opt,name=mail_enabled,json=mailEnabled,proto3" json:"mail_enabled,omitempty"`
 	UnpaidRemindedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=unpaid_reminded_at,json=unpaidRemindedAt,proto3" json:"unpaid_reminded_at,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Only for the creator and managers: whether the site posts to Discord
+	// channels, whether this event names one, and whether posting to it failed.
+	DiscordEnabled       bool `protobuf:"varint,17,opt,name=discord_enabled,json=discordEnabled,proto3" json:"discord_enabled,omitempty"`
+	DiscordWebhookSet    bool `protobuf:"varint,18,opt,name=discord_webhook_set,json=discordWebhookSet,proto3" json:"discord_webhook_set,omitempty"`
+	DiscordWebhookFailed bool `protobuf:"varint,19,opt,name=discord_webhook_failed,json=discordWebhookFailed,proto3" json:"discord_webhook_failed,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
@@ -629,6 +634,27 @@ func (x *Event) GetUnpaidRemindedAt() *timestamppb.Timestamp {
 		return x.UnpaidRemindedAt
 	}
 	return nil
+}
+
+func (x *Event) GetDiscordEnabled() bool {
+	if x != nil {
+		return x.DiscordEnabled
+	}
+	return false
+}
+
+func (x *Event) GetDiscordWebhookSet() bool {
+	if x != nil {
+		return x.DiscordWebhookSet
+	}
+	return false
+}
+
+func (x *Event) GetDiscordWebhookFailed() bool {
+	if x != nil {
+		return x.DiscordWebhookFailed
+	}
+	return false
 }
 
 type CreateEventRequest struct {
@@ -1359,6 +1385,103 @@ func (x *UpdateEventResponse) GetDiscounts() []*EventDiscount {
 	return nil
 }
 
+type SetEventDiscordWebhookRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// A https://discord.com/api/webhooks/... address; empty clears it.
+	WebhookUrl    string `protobuf:"bytes,2,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetEventDiscordWebhookRequest) Reset() {
+	*x = SetEventDiscordWebhookRequest{}
+	mi := &file_buygo_v1_event_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEventDiscordWebhookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEventDiscordWebhookRequest) ProtoMessage() {}
+
+func (x *SetEventDiscordWebhookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEventDiscordWebhookRequest.ProtoReflect.Descriptor instead.
+func (*SetEventDiscordWebhookRequest) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetEventDiscordWebhookRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetEventDiscordWebhookRequest) GetWebhookUrl() string {
+	if x != nil {
+		return x.WebhookUrl
+	}
+	return ""
+}
+
+type SetEventDiscordWebhookResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Event         *Event                 `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetEventDiscordWebhookResponse) Reset() {
+	*x = SetEventDiscordWebhookResponse{}
+	mi := &file_buygo_v1_event_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEventDiscordWebhookResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEventDiscordWebhookResponse) ProtoMessage() {}
+
+func (x *SetEventDiscordWebhookResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_buygo_v1_event_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEventDiscordWebhookResponse.ProtoReflect.Descriptor instead.
+func (*SetEventDiscordWebhookResponse) Descriptor() ([]byte, []int) {
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SetEventDiscordWebhookResponse) GetEvent() *Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
 type UpdateEventStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1371,7 +1494,7 @@ type UpdateEventStatusRequest struct {
 
 func (x *UpdateEventStatusRequest) Reset() {
 	*x = UpdateEventStatusRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[18]
+	mi := &file_buygo_v1_event_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1506,7 @@ func (x *UpdateEventStatusRequest) String() string {
 func (*UpdateEventStatusRequest) ProtoMessage() {}
 
 func (x *UpdateEventStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[18]
+	mi := &file_buygo_v1_event_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1519,7 @@ func (x *UpdateEventStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEventStatusRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{18}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateEventStatusRequest) GetId() string {
@@ -1436,7 +1559,7 @@ type UpdateEventStatusResponse struct {
 
 func (x *UpdateEventStatusResponse) Reset() {
 	*x = UpdateEventStatusResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[19]
+	mi := &file_buygo_v1_event_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1571,7 @@ func (x *UpdateEventStatusResponse) String() string {
 func (*UpdateEventStatusResponse) ProtoMessage() {}
 
 func (x *UpdateEventStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[19]
+	mi := &file_buygo_v1_event_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1461,7 +1584,7 @@ func (x *UpdateEventStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEventStatusResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{19}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UpdateEventStatusResponse) GetEvent() *Event {
@@ -1480,7 +1603,7 @@ type DeleteEventRequest struct {
 
 func (x *DeleteEventRequest) Reset() {
 	*x = DeleteEventRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[20]
+	mi := &file_buygo_v1_event_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1492,7 +1615,7 @@ func (x *DeleteEventRequest) String() string {
 func (*DeleteEventRequest) ProtoMessage() {}
 
 func (x *DeleteEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[20]
+	mi := &file_buygo_v1_event_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1505,7 +1628,7 @@ func (x *DeleteEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEventRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEventRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{20}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeleteEventRequest) GetId() string {
@@ -1523,7 +1646,7 @@ type DeleteEventResponse struct {
 
 func (x *DeleteEventResponse) Reset() {
 	*x = DeleteEventResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[21]
+	mi := &file_buygo_v1_event_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1535,7 +1658,7 @@ func (x *DeleteEventResponse) String() string {
 func (*DeleteEventResponse) ProtoMessage() {}
 
 func (x *DeleteEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[21]
+	mi := &file_buygo_v1_event_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1548,7 +1671,7 @@ func (x *DeleteEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEventResponse.ProtoReflect.Descriptor instead.
 func (*DeleteEventResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{21}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{23}
 }
 
 type TransferEventRequest struct {
@@ -1561,7 +1684,7 @@ type TransferEventRequest struct {
 
 func (x *TransferEventRequest) Reset() {
 	*x = TransferEventRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[22]
+	mi := &file_buygo_v1_event_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1573,7 +1696,7 @@ func (x *TransferEventRequest) String() string {
 func (*TransferEventRequest) ProtoMessage() {}
 
 func (x *TransferEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[22]
+	mi := &file_buygo_v1_event_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1586,7 +1709,7 @@ func (x *TransferEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferEventRequest.ProtoReflect.Descriptor instead.
 func (*TransferEventRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{22}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *TransferEventRequest) GetId() string {
@@ -1612,7 +1735,7 @@ type TransferEventResponse struct {
 
 func (x *TransferEventResponse) Reset() {
 	*x = TransferEventResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[23]
+	mi := &file_buygo_v1_event_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1624,7 +1747,7 @@ func (x *TransferEventResponse) String() string {
 func (*TransferEventResponse) ProtoMessage() {}
 
 func (x *TransferEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[23]
+	mi := &file_buygo_v1_event_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1637,7 +1760,7 @@ func (x *TransferEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferEventResponse.ProtoReflect.Descriptor instead.
 func (*TransferEventResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{23}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TransferEventResponse) GetEvent() *Event {
@@ -1657,7 +1780,7 @@ type CreateEventManagerInviteRequest struct {
 
 func (x *CreateEventManagerInviteRequest) Reset() {
 	*x = CreateEventManagerInviteRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[24]
+	mi := &file_buygo_v1_event_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1669,7 +1792,7 @@ func (x *CreateEventManagerInviteRequest) String() string {
 func (*CreateEventManagerInviteRequest) ProtoMessage() {}
 
 func (x *CreateEventManagerInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[24]
+	mi := &file_buygo_v1_event_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +1805,7 @@ func (x *CreateEventManagerInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventManagerInviteRequest.ProtoReflect.Descriptor instead.
 func (*CreateEventManagerInviteRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{24}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CreateEventManagerInviteRequest) GetEventId() string {
@@ -1709,7 +1832,7 @@ type CreateEventManagerInviteResponse struct {
 
 func (x *CreateEventManagerInviteResponse) Reset() {
 	*x = CreateEventManagerInviteResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[25]
+	mi := &file_buygo_v1_event_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1721,7 +1844,7 @@ func (x *CreateEventManagerInviteResponse) String() string {
 func (*CreateEventManagerInviteResponse) ProtoMessage() {}
 
 func (x *CreateEventManagerInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[25]
+	mi := &file_buygo_v1_event_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1734,7 +1857,7 @@ func (x *CreateEventManagerInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventManagerInviteResponse.ProtoReflect.Descriptor instead.
 func (*CreateEventManagerInviteResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{25}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreateEventManagerInviteResponse) GetInvite() *ManagerInvite {
@@ -1760,7 +1883,7 @@ type RevokeEventManagerInviteRequest struct {
 
 func (x *RevokeEventManagerInviteRequest) Reset() {
 	*x = RevokeEventManagerInviteRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[26]
+	mi := &file_buygo_v1_event_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1772,7 +1895,7 @@ func (x *RevokeEventManagerInviteRequest) String() string {
 func (*RevokeEventManagerInviteRequest) ProtoMessage() {}
 
 func (x *RevokeEventManagerInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[26]
+	mi := &file_buygo_v1_event_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1785,7 +1908,7 @@ func (x *RevokeEventManagerInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeEventManagerInviteRequest.ProtoReflect.Descriptor instead.
 func (*RevokeEventManagerInviteRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{26}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RevokeEventManagerInviteRequest) GetInviteId() string {
@@ -1803,7 +1926,7 @@ type RevokeEventManagerInviteResponse struct {
 
 func (x *RevokeEventManagerInviteResponse) Reset() {
 	*x = RevokeEventManagerInviteResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[27]
+	mi := &file_buygo_v1_event_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1815,7 +1938,7 @@ func (x *RevokeEventManagerInviteResponse) String() string {
 func (*RevokeEventManagerInviteResponse) ProtoMessage() {}
 
 func (x *RevokeEventManagerInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[27]
+	mi := &file_buygo_v1_event_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1828,7 +1951,7 @@ func (x *RevokeEventManagerInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeEventManagerInviteResponse.ProtoReflect.Descriptor instead.
 func (*RevokeEventManagerInviteResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{27}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{29}
 }
 
 type RemoveEventManagerRequest struct {
@@ -1841,7 +1964,7 @@ type RemoveEventManagerRequest struct {
 
 func (x *RemoveEventManagerRequest) Reset() {
 	*x = RemoveEventManagerRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[28]
+	mi := &file_buygo_v1_event_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +1976,7 @@ func (x *RemoveEventManagerRequest) String() string {
 func (*RemoveEventManagerRequest) ProtoMessage() {}
 
 func (x *RemoveEventManagerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[28]
+	mi := &file_buygo_v1_event_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1866,7 +1989,7 @@ func (x *RemoveEventManagerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveEventManagerRequest.ProtoReflect.Descriptor instead.
 func (*RemoveEventManagerRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{28}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RemoveEventManagerRequest) GetEventId() string {
@@ -1891,7 +2014,7 @@ type RemoveEventManagerResponse struct {
 
 func (x *RemoveEventManagerResponse) Reset() {
 	*x = RemoveEventManagerResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[29]
+	mi := &file_buygo_v1_event_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1903,7 +2026,7 @@ func (x *RemoveEventManagerResponse) String() string {
 func (*RemoveEventManagerResponse) ProtoMessage() {}
 
 func (x *RemoveEventManagerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[29]
+	mi := &file_buygo_v1_event_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1916,7 +2039,7 @@ func (x *RemoveEventManagerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveEventManagerResponse.ProtoReflect.Descriptor instead.
 func (*RemoveEventManagerResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{29}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{31}
 }
 
 type AddEventManagersFromFavoritesRequest struct {
@@ -1930,7 +2053,7 @@ type AddEventManagersFromFavoritesRequest struct {
 
 func (x *AddEventManagersFromFavoritesRequest) Reset() {
 	*x = AddEventManagersFromFavoritesRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[30]
+	mi := &file_buygo_v1_event_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1942,7 +2065,7 @@ func (x *AddEventManagersFromFavoritesRequest) String() string {
 func (*AddEventManagersFromFavoritesRequest) ProtoMessage() {}
 
 func (x *AddEventManagersFromFavoritesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[30]
+	mi := &file_buygo_v1_event_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1955,7 +2078,7 @@ func (x *AddEventManagersFromFavoritesRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use AddEventManagersFromFavoritesRequest.ProtoReflect.Descriptor instead.
 func (*AddEventManagersFromFavoritesRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{30}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AddEventManagersFromFavoritesRequest) GetEventId() string {
@@ -1982,7 +2105,7 @@ type AddEventManagersFromFavoritesResponse struct {
 
 func (x *AddEventManagersFromFavoritesResponse) Reset() {
 	*x = AddEventManagersFromFavoritesResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[31]
+	mi := &file_buygo_v1_event_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1994,7 +2117,7 @@ func (x *AddEventManagersFromFavoritesResponse) String() string {
 func (*AddEventManagersFromFavoritesResponse) ProtoMessage() {}
 
 func (x *AddEventManagersFromFavoritesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[31]
+	mi := &file_buygo_v1_event_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2007,7 +2130,7 @@ func (x *AddEventManagersFromFavoritesResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use AddEventManagersFromFavoritesResponse.ProtoReflect.Descriptor instead.
 func (*AddEventManagersFromFavoritesResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{31}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *AddEventManagersFromFavoritesResponse) GetManagers() []*UserRef {
@@ -2036,7 +2159,7 @@ type RegistrationItem struct {
 
 func (x *RegistrationItem) Reset() {
 	*x = RegistrationItem{}
-	mi := &file_buygo_v1_event_proto_msgTypes[32]
+	mi := &file_buygo_v1_event_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +2171,7 @@ func (x *RegistrationItem) String() string {
 func (*RegistrationItem) ProtoMessage() {}
 
 func (x *RegistrationItem) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[32]
+	mi := &file_buygo_v1_event_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +2184,7 @@ func (x *RegistrationItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegistrationItem.ProtoReflect.Descriptor instead.
 func (*RegistrationItem) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{32}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RegistrationItem) GetEventItemId() string {
@@ -2158,7 +2281,7 @@ type Registration struct {
 
 func (x *Registration) Reset() {
 	*x = Registration{}
-	mi := &file_buygo_v1_event_proto_msgTypes[33]
+	mi := &file_buygo_v1_event_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2293,7 @@ func (x *Registration) String() string {
 func (*Registration) ProtoMessage() {}
 
 func (x *Registration) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[33]
+	mi := &file_buygo_v1_event_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2306,7 @@ func (x *Registration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Registration.ProtoReflect.Descriptor instead.
 func (*Registration) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{33}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *Registration) GetId() string {
@@ -2336,7 +2459,7 @@ type RegistrationItemInput struct {
 
 func (x *RegistrationItemInput) Reset() {
 	*x = RegistrationItemInput{}
-	mi := &file_buygo_v1_event_proto_msgTypes[34]
+	mi := &file_buygo_v1_event_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2348,7 +2471,7 @@ func (x *RegistrationItemInput) String() string {
 func (*RegistrationItemInput) ProtoMessage() {}
 
 func (x *RegistrationItemInput) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[34]
+	mi := &file_buygo_v1_event_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2361,7 +2484,7 @@ func (x *RegistrationItemInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegistrationItemInput.ProtoReflect.Descriptor instead.
 func (*RegistrationItemInput) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{34}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RegistrationItemInput) GetEventItemId() string {
@@ -2393,7 +2516,7 @@ type SaveMyRegistrationRequest struct {
 
 func (x *SaveMyRegistrationRequest) Reset() {
 	*x = SaveMyRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[35]
+	mi := &file_buygo_v1_event_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2405,7 +2528,7 @@ func (x *SaveMyRegistrationRequest) String() string {
 func (*SaveMyRegistrationRequest) ProtoMessage() {}
 
 func (x *SaveMyRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[35]
+	mi := &file_buygo_v1_event_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2418,7 +2541,7 @@ func (x *SaveMyRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMyRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*SaveMyRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{35}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SaveMyRegistrationRequest) GetEventId() string {
@@ -2460,7 +2583,7 @@ type SaveMyRegistrationResponse struct {
 
 func (x *SaveMyRegistrationResponse) Reset() {
 	*x = SaveMyRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[36]
+	mi := &file_buygo_v1_event_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2472,7 +2595,7 @@ func (x *SaveMyRegistrationResponse) String() string {
 func (*SaveMyRegistrationResponse) ProtoMessage() {}
 
 func (x *SaveMyRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[36]
+	mi := &file_buygo_v1_event_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2485,7 +2608,7 @@ func (x *SaveMyRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMyRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*SaveMyRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{36}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SaveMyRegistrationResponse) GetRegistration() *Registration {
@@ -2511,7 +2634,7 @@ type GetMyEventRegistrationRequest struct {
 
 func (x *GetMyEventRegistrationRequest) Reset() {
 	*x = GetMyEventRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[37]
+	mi := &file_buygo_v1_event_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2523,7 +2646,7 @@ func (x *GetMyEventRegistrationRequest) String() string {
 func (*GetMyEventRegistrationRequest) ProtoMessage() {}
 
 func (x *GetMyEventRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[37]
+	mi := &file_buygo_v1_event_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2536,7 +2659,7 @@ func (x *GetMyEventRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyEventRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*GetMyEventRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{37}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetMyEventRegistrationRequest) GetEventId() string {
@@ -2555,7 +2678,7 @@ type GetMyEventRegistrationResponse struct {
 
 func (x *GetMyEventRegistrationResponse) Reset() {
 	*x = GetMyEventRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[38]
+	mi := &file_buygo_v1_event_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2567,7 +2690,7 @@ func (x *GetMyEventRegistrationResponse) String() string {
 func (*GetMyEventRegistrationResponse) ProtoMessage() {}
 
 func (x *GetMyEventRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[38]
+	mi := &file_buygo_v1_event_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2580,7 +2703,7 @@ func (x *GetMyEventRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyEventRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*GetMyEventRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{38}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetMyEventRegistrationResponse) GetRegistration() *Registration {
@@ -2599,7 +2722,7 @@ type GetMyRegistrationsRequest struct {
 
 func (x *GetMyRegistrationsRequest) Reset() {
 	*x = GetMyRegistrationsRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[39]
+	mi := &file_buygo_v1_event_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2611,7 +2734,7 @@ func (x *GetMyRegistrationsRequest) String() string {
 func (*GetMyRegistrationsRequest) ProtoMessage() {}
 
 func (x *GetMyRegistrationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[39]
+	mi := &file_buygo_v1_event_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2624,7 +2747,7 @@ func (x *GetMyRegistrationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyRegistrationsRequest.ProtoReflect.Descriptor instead.
 func (*GetMyRegistrationsRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{39}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetMyRegistrationsRequest) GetPage() *Page {
@@ -2644,7 +2767,7 @@ type GetMyRegistrationsResponse struct {
 
 func (x *GetMyRegistrationsResponse) Reset() {
 	*x = GetMyRegistrationsResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[40]
+	mi := &file_buygo_v1_event_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2656,7 +2779,7 @@ func (x *GetMyRegistrationsResponse) String() string {
 func (*GetMyRegistrationsResponse) ProtoMessage() {}
 
 func (x *GetMyRegistrationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[40]
+	mi := &file_buygo_v1_event_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2669,7 +2792,7 @@ func (x *GetMyRegistrationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyRegistrationsResponse.ProtoReflect.Descriptor instead.
 func (*GetMyRegistrationsResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{40}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetMyRegistrationsResponse) GetRegistrations() []*Registration {
@@ -2695,7 +2818,7 @@ type CancelRegistrationRequest struct {
 
 func (x *CancelRegistrationRequest) Reset() {
 	*x = CancelRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[41]
+	mi := &file_buygo_v1_event_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2707,7 +2830,7 @@ func (x *CancelRegistrationRequest) String() string {
 func (*CancelRegistrationRequest) ProtoMessage() {}
 
 func (x *CancelRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[41]
+	mi := &file_buygo_v1_event_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2720,7 +2843,7 @@ func (x *CancelRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*CancelRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{41}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CancelRegistrationRequest) GetRegistrationId() string {
@@ -2738,7 +2861,7 @@ type CancelRegistrationResponse struct {
 
 func (x *CancelRegistrationResponse) Reset() {
 	*x = CancelRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[42]
+	mi := &file_buygo_v1_event_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2750,7 +2873,7 @@ func (x *CancelRegistrationResponse) String() string {
 func (*CancelRegistrationResponse) ProtoMessage() {}
 
 func (x *CancelRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[42]
+	mi := &file_buygo_v1_event_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2763,7 +2886,7 @@ func (x *CancelRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*CancelRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{42}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{44}
 }
 
 type AddMyRegistrationPaymentRequest struct {
@@ -2776,7 +2899,7 @@ type AddMyRegistrationPaymentRequest struct {
 
 func (x *AddMyRegistrationPaymentRequest) Reset() {
 	*x = AddMyRegistrationPaymentRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[43]
+	mi := &file_buygo_v1_event_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2788,7 +2911,7 @@ func (x *AddMyRegistrationPaymentRequest) String() string {
 func (*AddMyRegistrationPaymentRequest) ProtoMessage() {}
 
 func (x *AddMyRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[43]
+	mi := &file_buygo_v1_event_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2801,7 +2924,7 @@ func (x *AddMyRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMyRegistrationPaymentRequest.ProtoReflect.Descriptor instead.
 func (*AddMyRegistrationPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{43}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *AddMyRegistrationPaymentRequest) GetRegistrationId() string {
@@ -2827,7 +2950,7 @@ type AddMyRegistrationPaymentResponse struct {
 
 func (x *AddMyRegistrationPaymentResponse) Reset() {
 	*x = AddMyRegistrationPaymentResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[44]
+	mi := &file_buygo_v1_event_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2839,7 +2962,7 @@ func (x *AddMyRegistrationPaymentResponse) String() string {
 func (*AddMyRegistrationPaymentResponse) ProtoMessage() {}
 
 func (x *AddMyRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[44]
+	mi := &file_buygo_v1_event_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2852,7 +2975,7 @@ func (x *AddMyRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMyRegistrationPaymentResponse.ProtoReflect.Descriptor instead.
 func (*AddMyRegistrationPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{44}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *AddMyRegistrationPaymentResponse) GetRegistration() *Registration {
@@ -2872,7 +2995,7 @@ type UpdateMyRegistrationPaymentRequest struct {
 
 func (x *UpdateMyRegistrationPaymentRequest) Reset() {
 	*x = UpdateMyRegistrationPaymentRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[45]
+	mi := &file_buygo_v1_event_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2884,7 +3007,7 @@ func (x *UpdateMyRegistrationPaymentRequest) String() string {
 func (*UpdateMyRegistrationPaymentRequest) ProtoMessage() {}
 
 func (x *UpdateMyRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[45]
+	mi := &file_buygo_v1_event_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2897,7 +3020,7 @@ func (x *UpdateMyRegistrationPaymentRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateMyRegistrationPaymentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMyRegistrationPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{45}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UpdateMyRegistrationPaymentRequest) GetPaymentId() string {
@@ -2923,7 +3046,7 @@ type UpdateMyRegistrationPaymentResponse struct {
 
 func (x *UpdateMyRegistrationPaymentResponse) Reset() {
 	*x = UpdateMyRegistrationPaymentResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[46]
+	mi := &file_buygo_v1_event_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2935,7 +3058,7 @@ func (x *UpdateMyRegistrationPaymentResponse) String() string {
 func (*UpdateMyRegistrationPaymentResponse) ProtoMessage() {}
 
 func (x *UpdateMyRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[46]
+	mi := &file_buygo_v1_event_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2948,7 +3071,7 @@ func (x *UpdateMyRegistrationPaymentResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use UpdateMyRegistrationPaymentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMyRegistrationPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{46}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *UpdateMyRegistrationPaymentResponse) GetRegistration() *Registration {
@@ -2967,7 +3090,7 @@ type DeleteMyRegistrationPaymentRequest struct {
 
 func (x *DeleteMyRegistrationPaymentRequest) Reset() {
 	*x = DeleteMyRegistrationPaymentRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[47]
+	mi := &file_buygo_v1_event_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2979,7 +3102,7 @@ func (x *DeleteMyRegistrationPaymentRequest) String() string {
 func (*DeleteMyRegistrationPaymentRequest) ProtoMessage() {}
 
 func (x *DeleteMyRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[47]
+	mi := &file_buygo_v1_event_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2992,7 +3115,7 @@ func (x *DeleteMyRegistrationPaymentRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use DeleteMyRegistrationPaymentRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMyRegistrationPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{47}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeleteMyRegistrationPaymentRequest) GetPaymentId() string {
@@ -3011,7 +3134,7 @@ type DeleteMyRegistrationPaymentResponse struct {
 
 func (x *DeleteMyRegistrationPaymentResponse) Reset() {
 	*x = DeleteMyRegistrationPaymentResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[48]
+	mi := &file_buygo_v1_event_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3023,7 +3146,7 @@ func (x *DeleteMyRegistrationPaymentResponse) String() string {
 func (*DeleteMyRegistrationPaymentResponse) ProtoMessage() {}
 
 func (x *DeleteMyRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[48]
+	mi := &file_buygo_v1_event_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3036,7 +3159,7 @@ func (x *DeleteMyRegistrationPaymentResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use DeleteMyRegistrationPaymentResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMyRegistrationPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{48}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *DeleteMyRegistrationPaymentResponse) GetRegistration() *Registration {
@@ -3056,7 +3179,7 @@ type AddRegistrationPaymentRequest struct {
 
 func (x *AddRegistrationPaymentRequest) Reset() {
 	*x = AddRegistrationPaymentRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[49]
+	mi := &file_buygo_v1_event_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3068,7 +3191,7 @@ func (x *AddRegistrationPaymentRequest) String() string {
 func (*AddRegistrationPaymentRequest) ProtoMessage() {}
 
 func (x *AddRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[49]
+	mi := &file_buygo_v1_event_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3081,7 +3204,7 @@ func (x *AddRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRegistrationPaymentRequest.ProtoReflect.Descriptor instead.
 func (*AddRegistrationPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{49}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AddRegistrationPaymentRequest) GetRegistrationId() string {
@@ -3107,7 +3230,7 @@ type AddRegistrationPaymentResponse struct {
 
 func (x *AddRegistrationPaymentResponse) Reset() {
 	*x = AddRegistrationPaymentResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[50]
+	mi := &file_buygo_v1_event_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3119,7 +3242,7 @@ func (x *AddRegistrationPaymentResponse) String() string {
 func (*AddRegistrationPaymentResponse) ProtoMessage() {}
 
 func (x *AddRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[50]
+	mi := &file_buygo_v1_event_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3132,7 +3255,7 @@ func (x *AddRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRegistrationPaymentResponse.ProtoReflect.Descriptor instead.
 func (*AddRegistrationPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{50}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AddRegistrationPaymentResponse) GetRegistration() *Registration {
@@ -3153,7 +3276,7 @@ type ConfirmRegistrationPaymentRequest struct {
 
 func (x *ConfirmRegistrationPaymentRequest) Reset() {
 	*x = ConfirmRegistrationPaymentRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[51]
+	mi := &file_buygo_v1_event_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3288,7 @@ func (x *ConfirmRegistrationPaymentRequest) String() string {
 func (*ConfirmRegistrationPaymentRequest) ProtoMessage() {}
 
 func (x *ConfirmRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[51]
+	mi := &file_buygo_v1_event_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3301,7 @@ func (x *ConfirmRegistrationPaymentRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ConfirmRegistrationPaymentRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmRegistrationPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{51}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ConfirmRegistrationPaymentRequest) GetPaymentId() string {
@@ -3204,7 +3327,7 @@ type ConfirmRegistrationPaymentResponse struct {
 
 func (x *ConfirmRegistrationPaymentResponse) Reset() {
 	*x = ConfirmRegistrationPaymentResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[52]
+	mi := &file_buygo_v1_event_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3216,7 +3339,7 @@ func (x *ConfirmRegistrationPaymentResponse) String() string {
 func (*ConfirmRegistrationPaymentResponse) ProtoMessage() {}
 
 func (x *ConfirmRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[52]
+	mi := &file_buygo_v1_event_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3229,7 +3352,7 @@ func (x *ConfirmRegistrationPaymentResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ConfirmRegistrationPaymentResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmRegistrationPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{52}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ConfirmRegistrationPaymentResponse) GetRegistration() *Registration {
@@ -3249,7 +3372,7 @@ type RejectRegistrationPaymentRequest struct {
 
 func (x *RejectRegistrationPaymentRequest) Reset() {
 	*x = RejectRegistrationPaymentRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[53]
+	mi := &file_buygo_v1_event_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3261,7 +3384,7 @@ func (x *RejectRegistrationPaymentRequest) String() string {
 func (*RejectRegistrationPaymentRequest) ProtoMessage() {}
 
 func (x *RejectRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[53]
+	mi := &file_buygo_v1_event_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3274,7 +3397,7 @@ func (x *RejectRegistrationPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectRegistrationPaymentRequest.ProtoReflect.Descriptor instead.
 func (*RejectRegistrationPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{53}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RejectRegistrationPaymentRequest) GetPaymentId() string {
@@ -3300,7 +3423,7 @@ type RejectRegistrationPaymentResponse struct {
 
 func (x *RejectRegistrationPaymentResponse) Reset() {
 	*x = RejectRegistrationPaymentResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[54]
+	mi := &file_buygo_v1_event_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3312,7 +3435,7 @@ func (x *RejectRegistrationPaymentResponse) String() string {
 func (*RejectRegistrationPaymentResponse) ProtoMessage() {}
 
 func (x *RejectRegistrationPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[54]
+	mi := &file_buygo_v1_event_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3325,7 +3448,7 @@ func (x *RejectRegistrationPaymentResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RejectRegistrationPaymentResponse.ProtoReflect.Descriptor instead.
 func (*RejectRegistrationPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{54}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RejectRegistrationPaymentResponse) GetRegistration() *Registration {
@@ -3359,7 +3482,7 @@ type ListEventRegistrationsRequest struct {
 
 func (x *ListEventRegistrationsRequest) Reset() {
 	*x = ListEventRegistrationsRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[55]
+	mi := &file_buygo_v1_event_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3371,7 +3494,7 @@ func (x *ListEventRegistrationsRequest) String() string {
 func (*ListEventRegistrationsRequest) ProtoMessage() {}
 
 func (x *ListEventRegistrationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[55]
+	mi := &file_buygo_v1_event_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3384,7 +3507,7 @@ func (x *ListEventRegistrationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventRegistrationsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventRegistrationsRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{55}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListEventRegistrationsRequest) GetEventId() string {
@@ -3464,7 +3587,7 @@ type ListEventRegistrationsResponse struct {
 
 func (x *ListEventRegistrationsResponse) Reset() {
 	*x = ListEventRegistrationsResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[56]
+	mi := &file_buygo_v1_event_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3476,7 +3599,7 @@ func (x *ListEventRegistrationsResponse) String() string {
 func (*ListEventRegistrationsResponse) ProtoMessage() {}
 
 func (x *ListEventRegistrationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[56]
+	mi := &file_buygo_v1_event_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3489,7 +3612,7 @@ func (x *ListEventRegistrationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventRegistrationsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventRegistrationsResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{56}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListEventRegistrationsResponse) GetRegistrations() []*Registration {
@@ -3571,7 +3694,7 @@ type ItemAttendance struct {
 
 func (x *ItemAttendance) Reset() {
 	*x = ItemAttendance{}
-	mi := &file_buygo_v1_event_proto_msgTypes[57]
+	mi := &file_buygo_v1_event_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3583,7 +3706,7 @@ func (x *ItemAttendance) String() string {
 func (*ItemAttendance) ProtoMessage() {}
 
 func (x *ItemAttendance) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[57]
+	mi := &file_buygo_v1_event_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3596,7 +3719,7 @@ func (x *ItemAttendance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemAttendance.ProtoReflect.Descriptor instead.
 func (*ItemAttendance) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{57}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ItemAttendance) GetEventItemId() string {
@@ -3647,7 +3770,7 @@ type AdjustRegistrationRequest struct {
 
 func (x *AdjustRegistrationRequest) Reset() {
 	*x = AdjustRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[58]
+	mi := &file_buygo_v1_event_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3659,7 +3782,7 @@ func (x *AdjustRegistrationRequest) String() string {
 func (*AdjustRegistrationRequest) ProtoMessage() {}
 
 func (x *AdjustRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[58]
+	mi := &file_buygo_v1_event_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3672,7 +3795,7 @@ func (x *AdjustRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdjustRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*AdjustRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{58}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *AdjustRegistrationRequest) GetEventId() string {
@@ -3712,7 +3835,7 @@ type AdjustRegistrationResponse struct {
 
 func (x *AdjustRegistrationResponse) Reset() {
 	*x = AdjustRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[59]
+	mi := &file_buygo_v1_event_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3724,7 +3847,7 @@ func (x *AdjustRegistrationResponse) String() string {
 func (*AdjustRegistrationResponse) ProtoMessage() {}
 
 func (x *AdjustRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[59]
+	mi := &file_buygo_v1_event_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3737,7 +3860,7 @@ func (x *AdjustRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdjustRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*AdjustRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{59}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *AdjustRegistrationResponse) GetRegistration() *Registration {
@@ -3762,7 +3885,7 @@ type AddWalkInRegistrationRequest struct {
 
 func (x *AddWalkInRegistrationRequest) Reset() {
 	*x = AddWalkInRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[60]
+	mi := &file_buygo_v1_event_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3774,7 +3897,7 @@ func (x *AddWalkInRegistrationRequest) String() string {
 func (*AddWalkInRegistrationRequest) ProtoMessage() {}
 
 func (x *AddWalkInRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[60]
+	mi := &file_buygo_v1_event_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3787,7 +3910,7 @@ func (x *AddWalkInRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddWalkInRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*AddWalkInRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{60}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *AddWalkInRegistrationRequest) GetEventId() string {
@@ -3827,7 +3950,7 @@ type AddWalkInRegistrationResponse struct {
 
 func (x *AddWalkInRegistrationResponse) Reset() {
 	*x = AddWalkInRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[61]
+	mi := &file_buygo_v1_event_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +3962,7 @@ func (x *AddWalkInRegistrationResponse) String() string {
 func (*AddWalkInRegistrationResponse) ProtoMessage() {}
 
 func (x *AddWalkInRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[61]
+	mi := &file_buygo_v1_event_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +3975,7 @@ func (x *AddWalkInRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddWalkInRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*AddWalkInRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{61}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *AddWalkInRegistrationResponse) GetRegistration() *Registration {
@@ -3875,7 +3998,7 @@ type UpdateWalkInRegistrationRequest struct {
 
 func (x *UpdateWalkInRegistrationRequest) Reset() {
 	*x = UpdateWalkInRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[62]
+	mi := &file_buygo_v1_event_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3887,7 +4010,7 @@ func (x *UpdateWalkInRegistrationRequest) String() string {
 func (*UpdateWalkInRegistrationRequest) ProtoMessage() {}
 
 func (x *UpdateWalkInRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[62]
+	mi := &file_buygo_v1_event_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3900,7 +4023,7 @@ func (x *UpdateWalkInRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWalkInRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWalkInRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{62}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *UpdateWalkInRegistrationRequest) GetRegistrationId() string {
@@ -3940,7 +4063,7 @@ type UpdateWalkInRegistrationResponse struct {
 
 func (x *UpdateWalkInRegistrationResponse) Reset() {
 	*x = UpdateWalkInRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[63]
+	mi := &file_buygo_v1_event_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3952,7 +4075,7 @@ func (x *UpdateWalkInRegistrationResponse) String() string {
 func (*UpdateWalkInRegistrationResponse) ProtoMessage() {}
 
 func (x *UpdateWalkInRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[63]
+	mi := &file_buygo_v1_event_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3965,7 +4088,7 @@ func (x *UpdateWalkInRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWalkInRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWalkInRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{63}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *UpdateWalkInRegistrationResponse) GetRegistration() *Registration {
@@ -3984,7 +4107,7 @@ type RemoveRegistrationRequest struct {
 
 func (x *RemoveRegistrationRequest) Reset() {
 	*x = RemoveRegistrationRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[64]
+	mi := &file_buygo_v1_event_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3996,7 +4119,7 @@ func (x *RemoveRegistrationRequest) String() string {
 func (*RemoveRegistrationRequest) ProtoMessage() {}
 
 func (x *RemoveRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[64]
+	mi := &file_buygo_v1_event_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4009,7 +4132,7 @@ func (x *RemoveRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{64}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *RemoveRegistrationRequest) GetRegistrationId() string {
@@ -4027,7 +4150,7 @@ type RemoveRegistrationResponse struct {
 
 func (x *RemoveRegistrationResponse) Reset() {
 	*x = RemoveRegistrationResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[65]
+	mi := &file_buygo_v1_event_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4039,7 +4162,7 @@ func (x *RemoveRegistrationResponse) String() string {
 func (*RemoveRegistrationResponse) ProtoMessage() {}
 
 func (x *RemoveRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[65]
+	mi := &file_buygo_v1_event_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4052,7 +4175,7 @@ func (x *RemoveRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*RemoveRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{65}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{67}
 }
 
 type AttendanceInput struct {
@@ -4068,7 +4191,7 @@ type AttendanceInput struct {
 
 func (x *AttendanceInput) Reset() {
 	*x = AttendanceInput{}
-	mi := &file_buygo_v1_event_proto_msgTypes[66]
+	mi := &file_buygo_v1_event_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4080,7 +4203,7 @@ func (x *AttendanceInput) String() string {
 func (*AttendanceInput) ProtoMessage() {}
 
 func (x *AttendanceInput) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[66]
+	mi := &file_buygo_v1_event_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4093,7 +4216,7 @@ func (x *AttendanceInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttendanceInput.ProtoReflect.Descriptor instead.
 func (*AttendanceInput) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{66}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *AttendanceInput) GetEventItemId() string {
@@ -4128,7 +4251,7 @@ type SetAttendanceRequest struct {
 
 func (x *SetAttendanceRequest) Reset() {
 	*x = SetAttendanceRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[67]
+	mi := &file_buygo_v1_event_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4140,7 +4263,7 @@ func (x *SetAttendanceRequest) String() string {
 func (*SetAttendanceRequest) ProtoMessage() {}
 
 func (x *SetAttendanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[67]
+	mi := &file_buygo_v1_event_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4153,7 +4276,7 @@ func (x *SetAttendanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAttendanceRequest.ProtoReflect.Descriptor instead.
 func (*SetAttendanceRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{67}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SetAttendanceRequest) GetRegistrationId() string {
@@ -4179,7 +4302,7 @@ type SetAttendanceResponse struct {
 
 func (x *SetAttendanceResponse) Reset() {
 	*x = SetAttendanceResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[68]
+	mi := &file_buygo_v1_event_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4191,7 +4314,7 @@ func (x *SetAttendanceResponse) String() string {
 func (*SetAttendanceResponse) ProtoMessage() {}
 
 func (x *SetAttendanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[68]
+	mi := &file_buygo_v1_event_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4204,7 +4327,7 @@ func (x *SetAttendanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAttendanceResponse.ProtoReflect.Descriptor instead.
 func (*SetAttendanceResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{68}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SetAttendanceResponse) GetRegistration() *Registration {
@@ -4223,7 +4346,7 @@ type GetRegistrationByCheckinCodeRequest struct {
 
 func (x *GetRegistrationByCheckinCodeRequest) Reset() {
 	*x = GetRegistrationByCheckinCodeRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[69]
+	mi := &file_buygo_v1_event_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4235,7 +4358,7 @@ func (x *GetRegistrationByCheckinCodeRequest) String() string {
 func (*GetRegistrationByCheckinCodeRequest) ProtoMessage() {}
 
 func (x *GetRegistrationByCheckinCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[69]
+	mi := &file_buygo_v1_event_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4248,7 +4371,7 @@ func (x *GetRegistrationByCheckinCodeRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use GetRegistrationByCheckinCodeRequest.ProtoReflect.Descriptor instead.
 func (*GetRegistrationByCheckinCodeRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{69}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *GetRegistrationByCheckinCodeRequest) GetCode() string {
@@ -4267,7 +4390,7 @@ type GetRegistrationByCheckinCodeResponse struct {
 
 func (x *GetRegistrationByCheckinCodeResponse) Reset() {
 	*x = GetRegistrationByCheckinCodeResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[70]
+	mi := &file_buygo_v1_event_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4279,7 +4402,7 @@ func (x *GetRegistrationByCheckinCodeResponse) String() string {
 func (*GetRegistrationByCheckinCodeResponse) ProtoMessage() {}
 
 func (x *GetRegistrationByCheckinCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[70]
+	mi := &file_buygo_v1_event_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4292,7 +4415,7 @@ func (x *GetRegistrationByCheckinCodeResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GetRegistrationByCheckinCodeResponse.ProtoReflect.Descriptor instead.
 func (*GetRegistrationByCheckinCodeResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{70}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *GetRegistrationByCheckinCodeResponse) GetRegistration() *Registration {
@@ -4311,7 +4434,7 @@ type RemindUnpaidEventRequest struct {
 
 func (x *RemindUnpaidEventRequest) Reset() {
 	*x = RemindUnpaidEventRequest{}
-	mi := &file_buygo_v1_event_proto_msgTypes[71]
+	mi := &file_buygo_v1_event_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4323,7 +4446,7 @@ func (x *RemindUnpaidEventRequest) String() string {
 func (*RemindUnpaidEventRequest) ProtoMessage() {}
 
 func (x *RemindUnpaidEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[71]
+	mi := &file_buygo_v1_event_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4336,7 +4459,7 @@ func (x *RemindUnpaidEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemindUnpaidEventRequest.ProtoReflect.Descriptor instead.
 func (*RemindUnpaidEventRequest) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{71}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *RemindUnpaidEventRequest) GetEventId() string {
@@ -4356,7 +4479,7 @@ type RemindUnpaidEventResponse struct {
 
 func (x *RemindUnpaidEventResponse) Reset() {
 	*x = RemindUnpaidEventResponse{}
-	mi := &file_buygo_v1_event_proto_msgTypes[72]
+	mi := &file_buygo_v1_event_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4368,7 +4491,7 @@ func (x *RemindUnpaidEventResponse) String() string {
 func (*RemindUnpaidEventResponse) ProtoMessage() {}
 
 func (x *RemindUnpaidEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_buygo_v1_event_proto_msgTypes[72]
+	mi := &file_buygo_v1_event_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4381,7 +4504,7 @@ func (x *RemindUnpaidEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemindUnpaidEventResponse.ProtoReflect.Descriptor instead.
 func (*RemindUnpaidEventResponse) Descriptor() ([]byte, []int) {
-	return file_buygo_v1_event_proto_rawDescGZIP(), []int{72}
+	return file_buygo_v1_event_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *RemindUnpaidEventResponse) GetRecipientCount() int32 {
@@ -4449,7 +4572,7 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\ttime_zone\x18\f \x01(\tR\btimeZone\x128\n" +
 	"\n" +
 	"visibility\x18\r \x01(\x0e2\x18.buygo.v1.ItemVisibilityR\n" +
-	"visibility\"\xe4\x05\n" +
+	"visibility\"\xf3\x06\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\bsettings\x18\x02 \x01(\v2\x17.buygo.v1.EventSettingsR\bsettings\x121\n" +
@@ -4471,7 +4594,10 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\x12registration_count\x18\r \x01(\x05R\x11registrationCount\x122\n" +
 	"\x15pending_payment_count\x18\x0e \x01(\x05R\x13pendingPaymentCount\x12!\n" +
 	"\fmail_enabled\x18\x0f \x01(\bR\vmailEnabled\x12H\n" +
-	"\x12unpaid_reminded_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x10unpaidRemindedAt\"\xb0\x01\n" +
+	"\x12unpaid_reminded_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x10unpaidRemindedAt\x12'\n" +
+	"\x0fdiscord_enabled\x18\x11 \x01(\bR\x0ediscordEnabled\x12.\n" +
+	"\x13discord_webhook_set\x18\x12 \x01(\bR\x11discordWebhookSet\x124\n" +
+	"\x16discord_webhook_failed\x18\x13 \x01(\bR\x14discordWebhookFailed\"\xb0\x01\n" +
 	"\x12CreateEventRequest\x123\n" +
 	"\bsettings\x18\x01 \x01(\v2\x17.buygo.v1.EventSettingsR\bsettings\x12.\n" +
 	"\x05items\x18\x02 \x03(\v2\x18.buygo.v1.EventItemInputR\x05items\x125\n" +
@@ -4516,7 +4642,13 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\x13UpdateEventResponse\x12%\n" +
 	"\x05event\x18\x01 \x01(\v2\x0f.buygo.v1.EventR\x05event\x12)\n" +
 	"\x05items\x18\x02 \x03(\v2\x13.buygo.v1.EventItemR\x05items\x125\n" +
-	"\tdiscounts\x18\x03 \x03(\v2\x17.buygo.v1.EventDiscountR\tdiscounts\"\xc3\x01\n" +
+	"\tdiscounts\x18\x03 \x03(\v2\x17.buygo.v1.EventDiscountR\tdiscounts\"P\n" +
+	"\x1dSetEventDiscordWebhookRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vwebhook_url\x18\x02 \x01(\tR\n" +
+	"webhookUrl\"G\n" +
+	"\x1eSetEventDiscordWebhookResponse\x12%\n" +
+	"\x05event\x18\x01 \x01(\v2\x0f.buygo.v1.EventR\x05event\"\xc3\x01\n" +
 	"\x18UpdateEventStatusRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.buygo.v1.LifecycleStatusR\x06status\x12=\n" +
@@ -4713,7 +4845,7 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"\x18RemindUnpaidEventRequest\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\"D\n" +
 	"\x19RemindUnpaidEventResponse\x12'\n" +
-	"\x0frecipient_count\x18\x01 \x01(\x05R\x0erecipientCount2\xba\x18\n" +
+	"\x0frecipient_count\x18\x01 \x01(\x05R\x0erecipientCount2\xa7\x19\n" +
 	"\fEventService\x12J\n" +
 	"\vCreateEvent\x12\x1c.buygo.v1.CreateEventRequest\x1a\x1d.buygo.v1.CreateEventResponse\x12A\n" +
 	"\bGetEvent\x12\x19.buygo.v1.GetEventRequest\x1a\x1a.buygo.v1.GetEventResponse\x12G\n" +
@@ -4721,7 +4853,8 @@ const file_buygo_v1_event_proto_rawDesc = "" +
 	"ListEvents\x12\x1b.buygo.v1.ListEventsRequest\x1a\x1c.buygo.v1.ListEventsResponse\x12\\\n" +
 	"\x11ListManagerEvents\x12\".buygo.v1.ListManagerEventsRequest\x1a#.buygo.v1.ListManagerEventsResponse\x12P\n" +
 	"\rListAllEvents\x12\x1e.buygo.v1.ListAllEventsRequest\x1a\x1f.buygo.v1.ListAllEventsResponse\x12J\n" +
-	"\vUpdateEvent\x12\x1c.buygo.v1.UpdateEventRequest\x1a\x1d.buygo.v1.UpdateEventResponse\x12\\\n" +
+	"\vUpdateEvent\x12\x1c.buygo.v1.UpdateEventRequest\x1a\x1d.buygo.v1.UpdateEventResponse\x12k\n" +
+	"\x16SetEventDiscordWebhook\x12'.buygo.v1.SetEventDiscordWebhookRequest\x1a(.buygo.v1.SetEventDiscordWebhookResponse\x12\\\n" +
 	"\x11UpdateEventStatus\x12\".buygo.v1.UpdateEventStatusRequest\x1a#.buygo.v1.UpdateEventStatusResponse\x12J\n" +
 	"\vDeleteEvent\x12\x1c.buygo.v1.DeleteEventRequest\x1a\x1d.buygo.v1.DeleteEventResponse\x12P\n" +
 	"\rTransferEvent\x12\x1e.buygo.v1.TransferEventRequest\x1a\x1f.buygo.v1.TransferEventResponse\x12q\n" +
@@ -4760,7 +4893,7 @@ func file_buygo_v1_event_proto_rawDescGZIP() []byte {
 	return file_buygo_v1_event_proto_rawDescData
 }
 
-var file_buygo_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
+var file_buygo_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 75)
 var file_buygo_v1_event_proto_goTypes = []any{
 	(*EventItemInput)(nil),                        // 0: buygo.v1.EventItemInput
 	(*EventItem)(nil),                             // 1: buygo.v1.EventItem
@@ -4780,95 +4913,97 @@ var file_buygo_v1_event_proto_goTypes = []any{
 	(*ListAllEventsResponse)(nil),                 // 15: buygo.v1.ListAllEventsResponse
 	(*UpdateEventRequest)(nil),                    // 16: buygo.v1.UpdateEventRequest
 	(*UpdateEventResponse)(nil),                   // 17: buygo.v1.UpdateEventResponse
-	(*UpdateEventStatusRequest)(nil),              // 18: buygo.v1.UpdateEventStatusRequest
-	(*UpdateEventStatusResponse)(nil),             // 19: buygo.v1.UpdateEventStatusResponse
-	(*DeleteEventRequest)(nil),                    // 20: buygo.v1.DeleteEventRequest
-	(*DeleteEventResponse)(nil),                   // 21: buygo.v1.DeleteEventResponse
-	(*TransferEventRequest)(nil),                  // 22: buygo.v1.TransferEventRequest
-	(*TransferEventResponse)(nil),                 // 23: buygo.v1.TransferEventResponse
-	(*CreateEventManagerInviteRequest)(nil),       // 24: buygo.v1.CreateEventManagerInviteRequest
-	(*CreateEventManagerInviteResponse)(nil),      // 25: buygo.v1.CreateEventManagerInviteResponse
-	(*RevokeEventManagerInviteRequest)(nil),       // 26: buygo.v1.RevokeEventManagerInviteRequest
-	(*RevokeEventManagerInviteResponse)(nil),      // 27: buygo.v1.RevokeEventManagerInviteResponse
-	(*RemoveEventManagerRequest)(nil),             // 28: buygo.v1.RemoveEventManagerRequest
-	(*RemoveEventManagerResponse)(nil),            // 29: buygo.v1.RemoveEventManagerResponse
-	(*AddEventManagersFromFavoritesRequest)(nil),  // 30: buygo.v1.AddEventManagersFromFavoritesRequest
-	(*AddEventManagersFromFavoritesResponse)(nil), // 31: buygo.v1.AddEventManagersFromFavoritesResponse
-	(*RegistrationItem)(nil),                      // 32: buygo.v1.RegistrationItem
-	(*Registration)(nil),                          // 33: buygo.v1.Registration
-	(*RegistrationItemInput)(nil),                 // 34: buygo.v1.RegistrationItemInput
-	(*SaveMyRegistrationRequest)(nil),             // 35: buygo.v1.SaveMyRegistrationRequest
-	(*SaveMyRegistrationResponse)(nil),            // 36: buygo.v1.SaveMyRegistrationResponse
-	(*GetMyEventRegistrationRequest)(nil),         // 37: buygo.v1.GetMyEventRegistrationRequest
-	(*GetMyEventRegistrationResponse)(nil),        // 38: buygo.v1.GetMyEventRegistrationResponse
-	(*GetMyRegistrationsRequest)(nil),             // 39: buygo.v1.GetMyRegistrationsRequest
-	(*GetMyRegistrationsResponse)(nil),            // 40: buygo.v1.GetMyRegistrationsResponse
-	(*CancelRegistrationRequest)(nil),             // 41: buygo.v1.CancelRegistrationRequest
-	(*CancelRegistrationResponse)(nil),            // 42: buygo.v1.CancelRegistrationResponse
-	(*AddMyRegistrationPaymentRequest)(nil),       // 43: buygo.v1.AddMyRegistrationPaymentRequest
-	(*AddMyRegistrationPaymentResponse)(nil),      // 44: buygo.v1.AddMyRegistrationPaymentResponse
-	(*UpdateMyRegistrationPaymentRequest)(nil),    // 45: buygo.v1.UpdateMyRegistrationPaymentRequest
-	(*UpdateMyRegistrationPaymentResponse)(nil),   // 46: buygo.v1.UpdateMyRegistrationPaymentResponse
-	(*DeleteMyRegistrationPaymentRequest)(nil),    // 47: buygo.v1.DeleteMyRegistrationPaymentRequest
-	(*DeleteMyRegistrationPaymentResponse)(nil),   // 48: buygo.v1.DeleteMyRegistrationPaymentResponse
-	(*AddRegistrationPaymentRequest)(nil),         // 49: buygo.v1.AddRegistrationPaymentRequest
-	(*AddRegistrationPaymentResponse)(nil),        // 50: buygo.v1.AddRegistrationPaymentResponse
-	(*ConfirmRegistrationPaymentRequest)(nil),     // 51: buygo.v1.ConfirmRegistrationPaymentRequest
-	(*ConfirmRegistrationPaymentResponse)(nil),    // 52: buygo.v1.ConfirmRegistrationPaymentResponse
-	(*RejectRegistrationPaymentRequest)(nil),      // 53: buygo.v1.RejectRegistrationPaymentRequest
-	(*RejectRegistrationPaymentResponse)(nil),     // 54: buygo.v1.RejectRegistrationPaymentResponse
-	(*ListEventRegistrationsRequest)(nil),         // 55: buygo.v1.ListEventRegistrationsRequest
-	(*ListEventRegistrationsResponse)(nil),        // 56: buygo.v1.ListEventRegistrationsResponse
-	(*ItemAttendance)(nil),                        // 57: buygo.v1.ItemAttendance
-	(*AdjustRegistrationRequest)(nil),             // 58: buygo.v1.AdjustRegistrationRequest
-	(*AdjustRegistrationResponse)(nil),            // 59: buygo.v1.AdjustRegistrationResponse
-	(*AddWalkInRegistrationRequest)(nil),          // 60: buygo.v1.AddWalkInRegistrationRequest
-	(*AddWalkInRegistrationResponse)(nil),         // 61: buygo.v1.AddWalkInRegistrationResponse
-	(*UpdateWalkInRegistrationRequest)(nil),       // 62: buygo.v1.UpdateWalkInRegistrationRequest
-	(*UpdateWalkInRegistrationResponse)(nil),      // 63: buygo.v1.UpdateWalkInRegistrationResponse
-	(*RemoveRegistrationRequest)(nil),             // 64: buygo.v1.RemoveRegistrationRequest
-	(*RemoveRegistrationResponse)(nil),            // 65: buygo.v1.RemoveRegistrationResponse
-	(*AttendanceInput)(nil),                       // 66: buygo.v1.AttendanceInput
-	(*SetAttendanceRequest)(nil),                  // 67: buygo.v1.SetAttendanceRequest
-	(*SetAttendanceResponse)(nil),                 // 68: buygo.v1.SetAttendanceResponse
-	(*GetRegistrationByCheckinCodeRequest)(nil),   // 69: buygo.v1.GetRegistrationByCheckinCodeRequest
-	(*GetRegistrationByCheckinCodeResponse)(nil),  // 70: buygo.v1.GetRegistrationByCheckinCodeResponse
-	(*RemindUnpaidEventRequest)(nil),              // 71: buygo.v1.RemindUnpaidEventRequest
-	(*RemindUnpaidEventResponse)(nil),             // 72: buygo.v1.RemindUnpaidEventResponse
-	(*timestamppb.Timestamp)(nil),                 // 73: google.protobuf.Timestamp
-	(*PaymentSettings)(nil),                       // 74: buygo.v1.PaymentSettings
-	(*OrganizerContacts)(nil),                     // 75: buygo.v1.OrganizerContacts
-	(ItemVisibility)(0),                           // 76: buygo.v1.ItemVisibility
-	(LifecycleStatus)(0),                          // 77: buygo.v1.LifecycleStatus
-	(*UserRef)(nil),                               // 78: buygo.v1.UserRef
-	(*ManagerInvite)(nil),                         // 79: buygo.v1.ManagerInvite
-	(*Page)(nil),                                  // 80: buygo.v1.Page
-	(*PageInfo)(nil),                              // 81: buygo.v1.PageInfo
-	(*Contact)(nil),                               // 82: buygo.v1.Contact
-	(*Payment)(nil),                               // 83: buygo.v1.Payment
-	(*PaymentSummary)(nil),                        // 84: buygo.v1.PaymentSummary
-	(*PaymentInput)(nil),                          // 85: buygo.v1.PaymentInput
-	(*PaymentTotals)(nil),                         // 86: buygo.v1.PaymentTotals
+	(*SetEventDiscordWebhookRequest)(nil),         // 18: buygo.v1.SetEventDiscordWebhookRequest
+	(*SetEventDiscordWebhookResponse)(nil),        // 19: buygo.v1.SetEventDiscordWebhookResponse
+	(*UpdateEventStatusRequest)(nil),              // 20: buygo.v1.UpdateEventStatusRequest
+	(*UpdateEventStatusResponse)(nil),             // 21: buygo.v1.UpdateEventStatusResponse
+	(*DeleteEventRequest)(nil),                    // 22: buygo.v1.DeleteEventRequest
+	(*DeleteEventResponse)(nil),                   // 23: buygo.v1.DeleteEventResponse
+	(*TransferEventRequest)(nil),                  // 24: buygo.v1.TransferEventRequest
+	(*TransferEventResponse)(nil),                 // 25: buygo.v1.TransferEventResponse
+	(*CreateEventManagerInviteRequest)(nil),       // 26: buygo.v1.CreateEventManagerInviteRequest
+	(*CreateEventManagerInviteResponse)(nil),      // 27: buygo.v1.CreateEventManagerInviteResponse
+	(*RevokeEventManagerInviteRequest)(nil),       // 28: buygo.v1.RevokeEventManagerInviteRequest
+	(*RevokeEventManagerInviteResponse)(nil),      // 29: buygo.v1.RevokeEventManagerInviteResponse
+	(*RemoveEventManagerRequest)(nil),             // 30: buygo.v1.RemoveEventManagerRequest
+	(*RemoveEventManagerResponse)(nil),            // 31: buygo.v1.RemoveEventManagerResponse
+	(*AddEventManagersFromFavoritesRequest)(nil),  // 32: buygo.v1.AddEventManagersFromFavoritesRequest
+	(*AddEventManagersFromFavoritesResponse)(nil), // 33: buygo.v1.AddEventManagersFromFavoritesResponse
+	(*RegistrationItem)(nil),                      // 34: buygo.v1.RegistrationItem
+	(*Registration)(nil),                          // 35: buygo.v1.Registration
+	(*RegistrationItemInput)(nil),                 // 36: buygo.v1.RegistrationItemInput
+	(*SaveMyRegistrationRequest)(nil),             // 37: buygo.v1.SaveMyRegistrationRequest
+	(*SaveMyRegistrationResponse)(nil),            // 38: buygo.v1.SaveMyRegistrationResponse
+	(*GetMyEventRegistrationRequest)(nil),         // 39: buygo.v1.GetMyEventRegistrationRequest
+	(*GetMyEventRegistrationResponse)(nil),        // 40: buygo.v1.GetMyEventRegistrationResponse
+	(*GetMyRegistrationsRequest)(nil),             // 41: buygo.v1.GetMyRegistrationsRequest
+	(*GetMyRegistrationsResponse)(nil),            // 42: buygo.v1.GetMyRegistrationsResponse
+	(*CancelRegistrationRequest)(nil),             // 43: buygo.v1.CancelRegistrationRequest
+	(*CancelRegistrationResponse)(nil),            // 44: buygo.v1.CancelRegistrationResponse
+	(*AddMyRegistrationPaymentRequest)(nil),       // 45: buygo.v1.AddMyRegistrationPaymentRequest
+	(*AddMyRegistrationPaymentResponse)(nil),      // 46: buygo.v1.AddMyRegistrationPaymentResponse
+	(*UpdateMyRegistrationPaymentRequest)(nil),    // 47: buygo.v1.UpdateMyRegistrationPaymentRequest
+	(*UpdateMyRegistrationPaymentResponse)(nil),   // 48: buygo.v1.UpdateMyRegistrationPaymentResponse
+	(*DeleteMyRegistrationPaymentRequest)(nil),    // 49: buygo.v1.DeleteMyRegistrationPaymentRequest
+	(*DeleteMyRegistrationPaymentResponse)(nil),   // 50: buygo.v1.DeleteMyRegistrationPaymentResponse
+	(*AddRegistrationPaymentRequest)(nil),         // 51: buygo.v1.AddRegistrationPaymentRequest
+	(*AddRegistrationPaymentResponse)(nil),        // 52: buygo.v1.AddRegistrationPaymentResponse
+	(*ConfirmRegistrationPaymentRequest)(nil),     // 53: buygo.v1.ConfirmRegistrationPaymentRequest
+	(*ConfirmRegistrationPaymentResponse)(nil),    // 54: buygo.v1.ConfirmRegistrationPaymentResponse
+	(*RejectRegistrationPaymentRequest)(nil),      // 55: buygo.v1.RejectRegistrationPaymentRequest
+	(*RejectRegistrationPaymentResponse)(nil),     // 56: buygo.v1.RejectRegistrationPaymentResponse
+	(*ListEventRegistrationsRequest)(nil),         // 57: buygo.v1.ListEventRegistrationsRequest
+	(*ListEventRegistrationsResponse)(nil),        // 58: buygo.v1.ListEventRegistrationsResponse
+	(*ItemAttendance)(nil),                        // 59: buygo.v1.ItemAttendance
+	(*AdjustRegistrationRequest)(nil),             // 60: buygo.v1.AdjustRegistrationRequest
+	(*AdjustRegistrationResponse)(nil),            // 61: buygo.v1.AdjustRegistrationResponse
+	(*AddWalkInRegistrationRequest)(nil),          // 62: buygo.v1.AddWalkInRegistrationRequest
+	(*AddWalkInRegistrationResponse)(nil),         // 63: buygo.v1.AddWalkInRegistrationResponse
+	(*UpdateWalkInRegistrationRequest)(nil),       // 64: buygo.v1.UpdateWalkInRegistrationRequest
+	(*UpdateWalkInRegistrationResponse)(nil),      // 65: buygo.v1.UpdateWalkInRegistrationResponse
+	(*RemoveRegistrationRequest)(nil),             // 66: buygo.v1.RemoveRegistrationRequest
+	(*RemoveRegistrationResponse)(nil),            // 67: buygo.v1.RemoveRegistrationResponse
+	(*AttendanceInput)(nil),                       // 68: buygo.v1.AttendanceInput
+	(*SetAttendanceRequest)(nil),                  // 69: buygo.v1.SetAttendanceRequest
+	(*SetAttendanceResponse)(nil),                 // 70: buygo.v1.SetAttendanceResponse
+	(*GetRegistrationByCheckinCodeRequest)(nil),   // 71: buygo.v1.GetRegistrationByCheckinCodeRequest
+	(*GetRegistrationByCheckinCodeResponse)(nil),  // 72: buygo.v1.GetRegistrationByCheckinCodeResponse
+	(*RemindUnpaidEventRequest)(nil),              // 73: buygo.v1.RemindUnpaidEventRequest
+	(*RemindUnpaidEventResponse)(nil),             // 74: buygo.v1.RemindUnpaidEventResponse
+	(*timestamppb.Timestamp)(nil),                 // 75: google.protobuf.Timestamp
+	(*PaymentSettings)(nil),                       // 76: buygo.v1.PaymentSettings
+	(*OrganizerContacts)(nil),                     // 77: buygo.v1.OrganizerContacts
+	(ItemVisibility)(0),                           // 78: buygo.v1.ItemVisibility
+	(LifecycleStatus)(0),                          // 79: buygo.v1.LifecycleStatus
+	(*UserRef)(nil),                               // 80: buygo.v1.UserRef
+	(*ManagerInvite)(nil),                         // 81: buygo.v1.ManagerInvite
+	(*Page)(nil),                                  // 82: buygo.v1.Page
+	(*PageInfo)(nil),                              // 83: buygo.v1.PageInfo
+	(*Contact)(nil),                               // 84: buygo.v1.Contact
+	(*Payment)(nil),                               // 85: buygo.v1.Payment
+	(*PaymentSummary)(nil),                        // 86: buygo.v1.PaymentSummary
+	(*PaymentInput)(nil),                          // 87: buygo.v1.PaymentInput
+	(*PaymentTotals)(nil),                         // 88: buygo.v1.PaymentTotals
 }
 var file_buygo_v1_event_proto_depIdxs = []int32{
-	73,  // 0: buygo.v1.EventItemInput.start_time:type_name -> google.protobuf.Timestamp
-	73,  // 1: buygo.v1.EventItemInput.end_time:type_name -> google.protobuf.Timestamp
-	73,  // 2: buygo.v1.EventItem.start_time:type_name -> google.protobuf.Timestamp
-	73,  // 3: buygo.v1.EventItem.end_time:type_name -> google.protobuf.Timestamp
-	73,  // 4: buygo.v1.EventSettings.start_time:type_name -> google.protobuf.Timestamp
-	73,  // 5: buygo.v1.EventSettings.end_time:type_name -> google.protobuf.Timestamp
-	73,  // 6: buygo.v1.EventSettings.registration_deadline:type_name -> google.protobuf.Timestamp
-	74,  // 7: buygo.v1.EventSettings.payment:type_name -> buygo.v1.PaymentSettings
-	75,  // 8: buygo.v1.EventSettings.organizer_contacts:type_name -> buygo.v1.OrganizerContacts
-	76,  // 9: buygo.v1.EventSettings.visibility:type_name -> buygo.v1.ItemVisibility
+	75,  // 0: buygo.v1.EventItemInput.start_time:type_name -> google.protobuf.Timestamp
+	75,  // 1: buygo.v1.EventItemInput.end_time:type_name -> google.protobuf.Timestamp
+	75,  // 2: buygo.v1.EventItem.start_time:type_name -> google.protobuf.Timestamp
+	75,  // 3: buygo.v1.EventItem.end_time:type_name -> google.protobuf.Timestamp
+	75,  // 4: buygo.v1.EventSettings.start_time:type_name -> google.protobuf.Timestamp
+	75,  // 5: buygo.v1.EventSettings.end_time:type_name -> google.protobuf.Timestamp
+	75,  // 6: buygo.v1.EventSettings.registration_deadline:type_name -> google.protobuf.Timestamp
+	76,  // 7: buygo.v1.EventSettings.payment:type_name -> buygo.v1.PaymentSettings
+	77,  // 8: buygo.v1.EventSettings.organizer_contacts:type_name -> buygo.v1.OrganizerContacts
+	78,  // 9: buygo.v1.EventSettings.visibility:type_name -> buygo.v1.ItemVisibility
 	3,   // 10: buygo.v1.Event.settings:type_name -> buygo.v1.EventSettings
-	77,  // 11: buygo.v1.Event.status:type_name -> buygo.v1.LifecycleStatus
-	77,  // 12: buygo.v1.Event.effective_status:type_name -> buygo.v1.LifecycleStatus
-	78,  // 13: buygo.v1.Event.creator:type_name -> buygo.v1.UserRef
-	73,  // 14: buygo.v1.Event.created_at:type_name -> google.protobuf.Timestamp
-	78,  // 15: buygo.v1.Event.managers:type_name -> buygo.v1.UserRef
-	79,  // 16: buygo.v1.Event.invites:type_name -> buygo.v1.ManagerInvite
-	73,  // 17: buygo.v1.Event.unpaid_reminded_at:type_name -> google.protobuf.Timestamp
+	79,  // 11: buygo.v1.Event.status:type_name -> buygo.v1.LifecycleStatus
+	79,  // 12: buygo.v1.Event.effective_status:type_name -> buygo.v1.LifecycleStatus
+	80,  // 13: buygo.v1.Event.creator:type_name -> buygo.v1.UserRef
+	75,  // 14: buygo.v1.Event.created_at:type_name -> google.protobuf.Timestamp
+	80,  // 15: buygo.v1.Event.managers:type_name -> buygo.v1.UserRef
+	81,  // 16: buygo.v1.Event.invites:type_name -> buygo.v1.ManagerInvite
+	75,  // 17: buygo.v1.Event.unpaid_reminded_at:type_name -> google.protobuf.Timestamp
 	3,   // 18: buygo.v1.CreateEventRequest.settings:type_name -> buygo.v1.EventSettings
 	0,   // 19: buygo.v1.CreateEventRequest.items:type_name -> buygo.v1.EventItemInput
 	2,   // 20: buygo.v1.CreateEventRequest.discounts:type_name -> buygo.v1.EventDiscount
@@ -4878,138 +5013,141 @@ var file_buygo_v1_event_proto_depIdxs = []int32{
 	4,   // 24: buygo.v1.GetEventResponse.event:type_name -> buygo.v1.Event
 	1,   // 25: buygo.v1.GetEventResponse.items:type_name -> buygo.v1.EventItem
 	2,   // 26: buygo.v1.GetEventResponse.discounts:type_name -> buygo.v1.EventDiscount
-	80,  // 27: buygo.v1.ListEventsRequest.page:type_name -> buygo.v1.Page
+	82,  // 27: buygo.v1.ListEventsRequest.page:type_name -> buygo.v1.Page
 	4,   // 28: buygo.v1.ListEventsResponse.events:type_name -> buygo.v1.Event
-	81,  // 29: buygo.v1.ListEventsResponse.page_info:type_name -> buygo.v1.PageInfo
+	83,  // 29: buygo.v1.ListEventsResponse.page_info:type_name -> buygo.v1.PageInfo
 	4,   // 30: buygo.v1.ManagerEvent.event:type_name -> buygo.v1.Event
-	80,  // 31: buygo.v1.ListManagerEventsRequest.page:type_name -> buygo.v1.Page
+	82,  // 31: buygo.v1.ListManagerEventsRequest.page:type_name -> buygo.v1.Page
 	11,  // 32: buygo.v1.ListManagerEventsResponse.events:type_name -> buygo.v1.ManagerEvent
-	81,  // 33: buygo.v1.ListManagerEventsResponse.page_info:type_name -> buygo.v1.PageInfo
-	80,  // 34: buygo.v1.ListAllEventsRequest.page:type_name -> buygo.v1.Page
+	83,  // 33: buygo.v1.ListManagerEventsResponse.page_info:type_name -> buygo.v1.PageInfo
+	82,  // 34: buygo.v1.ListAllEventsRequest.page:type_name -> buygo.v1.Page
 	4,   // 35: buygo.v1.ListAllEventsResponse.events:type_name -> buygo.v1.Event
-	81,  // 36: buygo.v1.ListAllEventsResponse.page_info:type_name -> buygo.v1.PageInfo
+	83,  // 36: buygo.v1.ListAllEventsResponse.page_info:type_name -> buygo.v1.PageInfo
 	3,   // 37: buygo.v1.UpdateEventRequest.settings:type_name -> buygo.v1.EventSettings
 	0,   // 38: buygo.v1.UpdateEventRequest.items:type_name -> buygo.v1.EventItemInput
 	2,   // 39: buygo.v1.UpdateEventRequest.discounts:type_name -> buygo.v1.EventDiscount
 	4,   // 40: buygo.v1.UpdateEventResponse.event:type_name -> buygo.v1.Event
 	1,   // 41: buygo.v1.UpdateEventResponse.items:type_name -> buygo.v1.EventItem
 	2,   // 42: buygo.v1.UpdateEventResponse.discounts:type_name -> buygo.v1.EventDiscount
-	77,  // 43: buygo.v1.UpdateEventStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
-	73,  // 44: buygo.v1.UpdateEventStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
-	4,   // 45: buygo.v1.UpdateEventStatusResponse.event:type_name -> buygo.v1.Event
-	4,   // 46: buygo.v1.TransferEventResponse.event:type_name -> buygo.v1.Event
-	73,  // 47: buygo.v1.CreateEventManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
-	79,  // 48: buygo.v1.CreateEventManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
-	78,  // 49: buygo.v1.AddEventManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
-	73,  // 50: buygo.v1.RegistrationItem.attended_at:type_name -> google.protobuf.Timestamp
-	78,  // 51: buygo.v1.RegistrationItem.attended_by:type_name -> buygo.v1.UserRef
-	78,  // 52: buygo.v1.Registration.user:type_name -> buygo.v1.UserRef
-	82,  // 53: buygo.v1.Registration.contact:type_name -> buygo.v1.Contact
-	32,  // 54: buygo.v1.Registration.items:type_name -> buygo.v1.RegistrationItem
-	83,  // 55: buygo.v1.Registration.payments:type_name -> buygo.v1.Payment
-	84,  // 56: buygo.v1.Registration.summary:type_name -> buygo.v1.PaymentSummary
-	73,  // 57: buygo.v1.Registration.notice_agreed_at:type_name -> google.protobuf.Timestamp
-	73,  // 58: buygo.v1.Registration.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 59: buygo.v1.Registration.event_status:type_name -> buygo.v1.LifecycleStatus
-	73,  // 60: buygo.v1.Registration.event_registration_deadline:type_name -> google.protobuf.Timestamp
-	34,  // 61: buygo.v1.SaveMyRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
-	82,  // 62: buygo.v1.SaveMyRegistrationRequest.contact:type_name -> buygo.v1.Contact
-	33,  // 63: buygo.v1.SaveMyRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	33,  // 64: buygo.v1.GetMyEventRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	80,  // 65: buygo.v1.GetMyRegistrationsRequest.page:type_name -> buygo.v1.Page
-	33,  // 66: buygo.v1.GetMyRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
-	81,  // 67: buygo.v1.GetMyRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
-	85,  // 68: buygo.v1.AddMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	33,  // 69: buygo.v1.AddMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	85,  // 70: buygo.v1.UpdateMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	33,  // 71: buygo.v1.UpdateMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	33,  // 72: buygo.v1.DeleteMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	85,  // 73: buygo.v1.AddRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
-	33,  // 74: buygo.v1.AddRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	33,  // 75: buygo.v1.ConfirmRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	33,  // 76: buygo.v1.RejectRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
-	80,  // 77: buygo.v1.ListEventRegistrationsRequest.page:type_name -> buygo.v1.Page
-	33,  // 78: buygo.v1.ListEventRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
-	81,  // 79: buygo.v1.ListEventRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
-	57,  // 80: buygo.v1.ListEventRegistrationsResponse.attendance:type_name -> buygo.v1.ItemAttendance
-	86,  // 81: buygo.v1.ListEventRegistrationsResponse.payment_totals:type_name -> buygo.v1.PaymentTotals
-	34,  // 82: buygo.v1.AdjustRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
-	82,  // 83: buygo.v1.AdjustRegistrationRequest.contact:type_name -> buygo.v1.Contact
-	33,  // 84: buygo.v1.AdjustRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	34,  // 85: buygo.v1.AddWalkInRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
-	33,  // 86: buygo.v1.AddWalkInRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	34,  // 87: buygo.v1.UpdateWalkInRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
-	33,  // 88: buygo.v1.UpdateWalkInRegistrationResponse.registration:type_name -> buygo.v1.Registration
-	66,  // 89: buygo.v1.SetAttendanceRequest.entries:type_name -> buygo.v1.AttendanceInput
-	33,  // 90: buygo.v1.SetAttendanceResponse.registration:type_name -> buygo.v1.Registration
-	33,  // 91: buygo.v1.GetRegistrationByCheckinCodeResponse.registration:type_name -> buygo.v1.Registration
-	5,   // 92: buygo.v1.EventService.CreateEvent:input_type -> buygo.v1.CreateEventRequest
-	7,   // 93: buygo.v1.EventService.GetEvent:input_type -> buygo.v1.GetEventRequest
-	9,   // 94: buygo.v1.EventService.ListEvents:input_type -> buygo.v1.ListEventsRequest
-	12,  // 95: buygo.v1.EventService.ListManagerEvents:input_type -> buygo.v1.ListManagerEventsRequest
-	14,  // 96: buygo.v1.EventService.ListAllEvents:input_type -> buygo.v1.ListAllEventsRequest
-	16,  // 97: buygo.v1.EventService.UpdateEvent:input_type -> buygo.v1.UpdateEventRequest
-	18,  // 98: buygo.v1.EventService.UpdateEventStatus:input_type -> buygo.v1.UpdateEventStatusRequest
-	20,  // 99: buygo.v1.EventService.DeleteEvent:input_type -> buygo.v1.DeleteEventRequest
-	22,  // 100: buygo.v1.EventService.TransferEvent:input_type -> buygo.v1.TransferEventRequest
-	24,  // 101: buygo.v1.EventService.CreateEventManagerInvite:input_type -> buygo.v1.CreateEventManagerInviteRequest
-	26,  // 102: buygo.v1.EventService.RevokeEventManagerInvite:input_type -> buygo.v1.RevokeEventManagerInviteRequest
-	28,  // 103: buygo.v1.EventService.RemoveEventManager:input_type -> buygo.v1.RemoveEventManagerRequest
-	30,  // 104: buygo.v1.EventService.AddEventManagersFromFavorites:input_type -> buygo.v1.AddEventManagersFromFavoritesRequest
-	35,  // 105: buygo.v1.EventService.SaveMyRegistration:input_type -> buygo.v1.SaveMyRegistrationRequest
-	37,  // 106: buygo.v1.EventService.GetMyEventRegistration:input_type -> buygo.v1.GetMyEventRegistrationRequest
-	39,  // 107: buygo.v1.EventService.GetMyRegistrations:input_type -> buygo.v1.GetMyRegistrationsRequest
-	41,  // 108: buygo.v1.EventService.CancelRegistration:input_type -> buygo.v1.CancelRegistrationRequest
-	43,  // 109: buygo.v1.EventService.AddMyRegistrationPayment:input_type -> buygo.v1.AddMyRegistrationPaymentRequest
-	45,  // 110: buygo.v1.EventService.UpdateMyRegistrationPayment:input_type -> buygo.v1.UpdateMyRegistrationPaymentRequest
-	47,  // 111: buygo.v1.EventService.DeleteMyRegistrationPayment:input_type -> buygo.v1.DeleteMyRegistrationPaymentRequest
-	55,  // 112: buygo.v1.EventService.ListEventRegistrations:input_type -> buygo.v1.ListEventRegistrationsRequest
-	58,  // 113: buygo.v1.EventService.AdjustRegistration:input_type -> buygo.v1.AdjustRegistrationRequest
-	60,  // 114: buygo.v1.EventService.AddWalkInRegistration:input_type -> buygo.v1.AddWalkInRegistrationRequest
-	62,  // 115: buygo.v1.EventService.UpdateWalkInRegistration:input_type -> buygo.v1.UpdateWalkInRegistrationRequest
-	64,  // 116: buygo.v1.EventService.RemoveRegistration:input_type -> buygo.v1.RemoveRegistrationRequest
-	49,  // 117: buygo.v1.EventService.AddRegistrationPayment:input_type -> buygo.v1.AddRegistrationPaymentRequest
-	51,  // 118: buygo.v1.EventService.ConfirmRegistrationPayment:input_type -> buygo.v1.ConfirmRegistrationPaymentRequest
-	53,  // 119: buygo.v1.EventService.RejectRegistrationPayment:input_type -> buygo.v1.RejectRegistrationPaymentRequest
-	67,  // 120: buygo.v1.EventService.SetAttendance:input_type -> buygo.v1.SetAttendanceRequest
-	69,  // 121: buygo.v1.EventService.GetRegistrationByCheckinCode:input_type -> buygo.v1.GetRegistrationByCheckinCodeRequest
-	71,  // 122: buygo.v1.EventService.RemindUnpaidEvent:input_type -> buygo.v1.RemindUnpaidEventRequest
-	6,   // 123: buygo.v1.EventService.CreateEvent:output_type -> buygo.v1.CreateEventResponse
-	8,   // 124: buygo.v1.EventService.GetEvent:output_type -> buygo.v1.GetEventResponse
-	10,  // 125: buygo.v1.EventService.ListEvents:output_type -> buygo.v1.ListEventsResponse
-	13,  // 126: buygo.v1.EventService.ListManagerEvents:output_type -> buygo.v1.ListManagerEventsResponse
-	15,  // 127: buygo.v1.EventService.ListAllEvents:output_type -> buygo.v1.ListAllEventsResponse
-	17,  // 128: buygo.v1.EventService.UpdateEvent:output_type -> buygo.v1.UpdateEventResponse
-	19,  // 129: buygo.v1.EventService.UpdateEventStatus:output_type -> buygo.v1.UpdateEventStatusResponse
-	21,  // 130: buygo.v1.EventService.DeleteEvent:output_type -> buygo.v1.DeleteEventResponse
-	23,  // 131: buygo.v1.EventService.TransferEvent:output_type -> buygo.v1.TransferEventResponse
-	25,  // 132: buygo.v1.EventService.CreateEventManagerInvite:output_type -> buygo.v1.CreateEventManagerInviteResponse
-	27,  // 133: buygo.v1.EventService.RevokeEventManagerInvite:output_type -> buygo.v1.RevokeEventManagerInviteResponse
-	29,  // 134: buygo.v1.EventService.RemoveEventManager:output_type -> buygo.v1.RemoveEventManagerResponse
-	31,  // 135: buygo.v1.EventService.AddEventManagersFromFavorites:output_type -> buygo.v1.AddEventManagersFromFavoritesResponse
-	36,  // 136: buygo.v1.EventService.SaveMyRegistration:output_type -> buygo.v1.SaveMyRegistrationResponse
-	38,  // 137: buygo.v1.EventService.GetMyEventRegistration:output_type -> buygo.v1.GetMyEventRegistrationResponse
-	40,  // 138: buygo.v1.EventService.GetMyRegistrations:output_type -> buygo.v1.GetMyRegistrationsResponse
-	42,  // 139: buygo.v1.EventService.CancelRegistration:output_type -> buygo.v1.CancelRegistrationResponse
-	44,  // 140: buygo.v1.EventService.AddMyRegistrationPayment:output_type -> buygo.v1.AddMyRegistrationPaymentResponse
-	46,  // 141: buygo.v1.EventService.UpdateMyRegistrationPayment:output_type -> buygo.v1.UpdateMyRegistrationPaymentResponse
-	48,  // 142: buygo.v1.EventService.DeleteMyRegistrationPayment:output_type -> buygo.v1.DeleteMyRegistrationPaymentResponse
-	56,  // 143: buygo.v1.EventService.ListEventRegistrations:output_type -> buygo.v1.ListEventRegistrationsResponse
-	59,  // 144: buygo.v1.EventService.AdjustRegistration:output_type -> buygo.v1.AdjustRegistrationResponse
-	61,  // 145: buygo.v1.EventService.AddWalkInRegistration:output_type -> buygo.v1.AddWalkInRegistrationResponse
-	63,  // 146: buygo.v1.EventService.UpdateWalkInRegistration:output_type -> buygo.v1.UpdateWalkInRegistrationResponse
-	65,  // 147: buygo.v1.EventService.RemoveRegistration:output_type -> buygo.v1.RemoveRegistrationResponse
-	50,  // 148: buygo.v1.EventService.AddRegistrationPayment:output_type -> buygo.v1.AddRegistrationPaymentResponse
-	52,  // 149: buygo.v1.EventService.ConfirmRegistrationPayment:output_type -> buygo.v1.ConfirmRegistrationPaymentResponse
-	54,  // 150: buygo.v1.EventService.RejectRegistrationPayment:output_type -> buygo.v1.RejectRegistrationPaymentResponse
-	68,  // 151: buygo.v1.EventService.SetAttendance:output_type -> buygo.v1.SetAttendanceResponse
-	70,  // 152: buygo.v1.EventService.GetRegistrationByCheckinCode:output_type -> buygo.v1.GetRegistrationByCheckinCodeResponse
-	72,  // 153: buygo.v1.EventService.RemindUnpaidEvent:output_type -> buygo.v1.RemindUnpaidEventResponse
-	123, // [123:154] is the sub-list for method output_type
-	92,  // [92:123] is the sub-list for method input_type
-	92,  // [92:92] is the sub-list for extension type_name
-	92,  // [92:92] is the sub-list for extension extendee
-	0,   // [0:92] is the sub-list for field type_name
+	4,   // 43: buygo.v1.SetEventDiscordWebhookResponse.event:type_name -> buygo.v1.Event
+	79,  // 44: buygo.v1.UpdateEventStatusRequest.status:type_name -> buygo.v1.LifecycleStatus
+	75,  // 45: buygo.v1.UpdateEventStatusRequest.new_deadline:type_name -> google.protobuf.Timestamp
+	4,   // 46: buygo.v1.UpdateEventStatusResponse.event:type_name -> buygo.v1.Event
+	4,   // 47: buygo.v1.TransferEventResponse.event:type_name -> buygo.v1.Event
+	75,  // 48: buygo.v1.CreateEventManagerInviteRequest.expires_at:type_name -> google.protobuf.Timestamp
+	81,  // 49: buygo.v1.CreateEventManagerInviteResponse.invite:type_name -> buygo.v1.ManagerInvite
+	80,  // 50: buygo.v1.AddEventManagersFromFavoritesResponse.managers:type_name -> buygo.v1.UserRef
+	75,  // 51: buygo.v1.RegistrationItem.attended_at:type_name -> google.protobuf.Timestamp
+	80,  // 52: buygo.v1.RegistrationItem.attended_by:type_name -> buygo.v1.UserRef
+	80,  // 53: buygo.v1.Registration.user:type_name -> buygo.v1.UserRef
+	84,  // 54: buygo.v1.Registration.contact:type_name -> buygo.v1.Contact
+	34,  // 55: buygo.v1.Registration.items:type_name -> buygo.v1.RegistrationItem
+	85,  // 56: buygo.v1.Registration.payments:type_name -> buygo.v1.Payment
+	86,  // 57: buygo.v1.Registration.summary:type_name -> buygo.v1.PaymentSummary
+	75,  // 58: buygo.v1.Registration.notice_agreed_at:type_name -> google.protobuf.Timestamp
+	75,  // 59: buygo.v1.Registration.created_at:type_name -> google.protobuf.Timestamp
+	79,  // 60: buygo.v1.Registration.event_status:type_name -> buygo.v1.LifecycleStatus
+	75,  // 61: buygo.v1.Registration.event_registration_deadline:type_name -> google.protobuf.Timestamp
+	36,  // 62: buygo.v1.SaveMyRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
+	84,  // 63: buygo.v1.SaveMyRegistrationRequest.contact:type_name -> buygo.v1.Contact
+	35,  // 64: buygo.v1.SaveMyRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	35,  // 65: buygo.v1.GetMyEventRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	82,  // 66: buygo.v1.GetMyRegistrationsRequest.page:type_name -> buygo.v1.Page
+	35,  // 67: buygo.v1.GetMyRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
+	83,  // 68: buygo.v1.GetMyRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
+	87,  // 69: buygo.v1.AddMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	35,  // 70: buygo.v1.AddMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	87,  // 71: buygo.v1.UpdateMyRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	35,  // 72: buygo.v1.UpdateMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	35,  // 73: buygo.v1.DeleteMyRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	87,  // 74: buygo.v1.AddRegistrationPaymentRequest.payment:type_name -> buygo.v1.PaymentInput
+	35,  // 75: buygo.v1.AddRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	35,  // 76: buygo.v1.ConfirmRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	35,  // 77: buygo.v1.RejectRegistrationPaymentResponse.registration:type_name -> buygo.v1.Registration
+	82,  // 78: buygo.v1.ListEventRegistrationsRequest.page:type_name -> buygo.v1.Page
+	35,  // 79: buygo.v1.ListEventRegistrationsResponse.registrations:type_name -> buygo.v1.Registration
+	83,  // 80: buygo.v1.ListEventRegistrationsResponse.page_info:type_name -> buygo.v1.PageInfo
+	59,  // 81: buygo.v1.ListEventRegistrationsResponse.attendance:type_name -> buygo.v1.ItemAttendance
+	88,  // 82: buygo.v1.ListEventRegistrationsResponse.payment_totals:type_name -> buygo.v1.PaymentTotals
+	36,  // 83: buygo.v1.AdjustRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
+	84,  // 84: buygo.v1.AdjustRegistrationRequest.contact:type_name -> buygo.v1.Contact
+	35,  // 85: buygo.v1.AdjustRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	36,  // 86: buygo.v1.AddWalkInRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
+	35,  // 87: buygo.v1.AddWalkInRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	36,  // 88: buygo.v1.UpdateWalkInRegistrationRequest.items:type_name -> buygo.v1.RegistrationItemInput
+	35,  // 89: buygo.v1.UpdateWalkInRegistrationResponse.registration:type_name -> buygo.v1.Registration
+	68,  // 90: buygo.v1.SetAttendanceRequest.entries:type_name -> buygo.v1.AttendanceInput
+	35,  // 91: buygo.v1.SetAttendanceResponse.registration:type_name -> buygo.v1.Registration
+	35,  // 92: buygo.v1.GetRegistrationByCheckinCodeResponse.registration:type_name -> buygo.v1.Registration
+	5,   // 93: buygo.v1.EventService.CreateEvent:input_type -> buygo.v1.CreateEventRequest
+	7,   // 94: buygo.v1.EventService.GetEvent:input_type -> buygo.v1.GetEventRequest
+	9,   // 95: buygo.v1.EventService.ListEvents:input_type -> buygo.v1.ListEventsRequest
+	12,  // 96: buygo.v1.EventService.ListManagerEvents:input_type -> buygo.v1.ListManagerEventsRequest
+	14,  // 97: buygo.v1.EventService.ListAllEvents:input_type -> buygo.v1.ListAllEventsRequest
+	16,  // 98: buygo.v1.EventService.UpdateEvent:input_type -> buygo.v1.UpdateEventRequest
+	18,  // 99: buygo.v1.EventService.SetEventDiscordWebhook:input_type -> buygo.v1.SetEventDiscordWebhookRequest
+	20,  // 100: buygo.v1.EventService.UpdateEventStatus:input_type -> buygo.v1.UpdateEventStatusRequest
+	22,  // 101: buygo.v1.EventService.DeleteEvent:input_type -> buygo.v1.DeleteEventRequest
+	24,  // 102: buygo.v1.EventService.TransferEvent:input_type -> buygo.v1.TransferEventRequest
+	26,  // 103: buygo.v1.EventService.CreateEventManagerInvite:input_type -> buygo.v1.CreateEventManagerInviteRequest
+	28,  // 104: buygo.v1.EventService.RevokeEventManagerInvite:input_type -> buygo.v1.RevokeEventManagerInviteRequest
+	30,  // 105: buygo.v1.EventService.RemoveEventManager:input_type -> buygo.v1.RemoveEventManagerRequest
+	32,  // 106: buygo.v1.EventService.AddEventManagersFromFavorites:input_type -> buygo.v1.AddEventManagersFromFavoritesRequest
+	37,  // 107: buygo.v1.EventService.SaveMyRegistration:input_type -> buygo.v1.SaveMyRegistrationRequest
+	39,  // 108: buygo.v1.EventService.GetMyEventRegistration:input_type -> buygo.v1.GetMyEventRegistrationRequest
+	41,  // 109: buygo.v1.EventService.GetMyRegistrations:input_type -> buygo.v1.GetMyRegistrationsRequest
+	43,  // 110: buygo.v1.EventService.CancelRegistration:input_type -> buygo.v1.CancelRegistrationRequest
+	45,  // 111: buygo.v1.EventService.AddMyRegistrationPayment:input_type -> buygo.v1.AddMyRegistrationPaymentRequest
+	47,  // 112: buygo.v1.EventService.UpdateMyRegistrationPayment:input_type -> buygo.v1.UpdateMyRegistrationPaymentRequest
+	49,  // 113: buygo.v1.EventService.DeleteMyRegistrationPayment:input_type -> buygo.v1.DeleteMyRegistrationPaymentRequest
+	57,  // 114: buygo.v1.EventService.ListEventRegistrations:input_type -> buygo.v1.ListEventRegistrationsRequest
+	60,  // 115: buygo.v1.EventService.AdjustRegistration:input_type -> buygo.v1.AdjustRegistrationRequest
+	62,  // 116: buygo.v1.EventService.AddWalkInRegistration:input_type -> buygo.v1.AddWalkInRegistrationRequest
+	64,  // 117: buygo.v1.EventService.UpdateWalkInRegistration:input_type -> buygo.v1.UpdateWalkInRegistrationRequest
+	66,  // 118: buygo.v1.EventService.RemoveRegistration:input_type -> buygo.v1.RemoveRegistrationRequest
+	51,  // 119: buygo.v1.EventService.AddRegistrationPayment:input_type -> buygo.v1.AddRegistrationPaymentRequest
+	53,  // 120: buygo.v1.EventService.ConfirmRegistrationPayment:input_type -> buygo.v1.ConfirmRegistrationPaymentRequest
+	55,  // 121: buygo.v1.EventService.RejectRegistrationPayment:input_type -> buygo.v1.RejectRegistrationPaymentRequest
+	69,  // 122: buygo.v1.EventService.SetAttendance:input_type -> buygo.v1.SetAttendanceRequest
+	71,  // 123: buygo.v1.EventService.GetRegistrationByCheckinCode:input_type -> buygo.v1.GetRegistrationByCheckinCodeRequest
+	73,  // 124: buygo.v1.EventService.RemindUnpaidEvent:input_type -> buygo.v1.RemindUnpaidEventRequest
+	6,   // 125: buygo.v1.EventService.CreateEvent:output_type -> buygo.v1.CreateEventResponse
+	8,   // 126: buygo.v1.EventService.GetEvent:output_type -> buygo.v1.GetEventResponse
+	10,  // 127: buygo.v1.EventService.ListEvents:output_type -> buygo.v1.ListEventsResponse
+	13,  // 128: buygo.v1.EventService.ListManagerEvents:output_type -> buygo.v1.ListManagerEventsResponse
+	15,  // 129: buygo.v1.EventService.ListAllEvents:output_type -> buygo.v1.ListAllEventsResponse
+	17,  // 130: buygo.v1.EventService.UpdateEvent:output_type -> buygo.v1.UpdateEventResponse
+	19,  // 131: buygo.v1.EventService.SetEventDiscordWebhook:output_type -> buygo.v1.SetEventDiscordWebhookResponse
+	21,  // 132: buygo.v1.EventService.UpdateEventStatus:output_type -> buygo.v1.UpdateEventStatusResponse
+	23,  // 133: buygo.v1.EventService.DeleteEvent:output_type -> buygo.v1.DeleteEventResponse
+	25,  // 134: buygo.v1.EventService.TransferEvent:output_type -> buygo.v1.TransferEventResponse
+	27,  // 135: buygo.v1.EventService.CreateEventManagerInvite:output_type -> buygo.v1.CreateEventManagerInviteResponse
+	29,  // 136: buygo.v1.EventService.RevokeEventManagerInvite:output_type -> buygo.v1.RevokeEventManagerInviteResponse
+	31,  // 137: buygo.v1.EventService.RemoveEventManager:output_type -> buygo.v1.RemoveEventManagerResponse
+	33,  // 138: buygo.v1.EventService.AddEventManagersFromFavorites:output_type -> buygo.v1.AddEventManagersFromFavoritesResponse
+	38,  // 139: buygo.v1.EventService.SaveMyRegistration:output_type -> buygo.v1.SaveMyRegistrationResponse
+	40,  // 140: buygo.v1.EventService.GetMyEventRegistration:output_type -> buygo.v1.GetMyEventRegistrationResponse
+	42,  // 141: buygo.v1.EventService.GetMyRegistrations:output_type -> buygo.v1.GetMyRegistrationsResponse
+	44,  // 142: buygo.v1.EventService.CancelRegistration:output_type -> buygo.v1.CancelRegistrationResponse
+	46,  // 143: buygo.v1.EventService.AddMyRegistrationPayment:output_type -> buygo.v1.AddMyRegistrationPaymentResponse
+	48,  // 144: buygo.v1.EventService.UpdateMyRegistrationPayment:output_type -> buygo.v1.UpdateMyRegistrationPaymentResponse
+	50,  // 145: buygo.v1.EventService.DeleteMyRegistrationPayment:output_type -> buygo.v1.DeleteMyRegistrationPaymentResponse
+	58,  // 146: buygo.v1.EventService.ListEventRegistrations:output_type -> buygo.v1.ListEventRegistrationsResponse
+	61,  // 147: buygo.v1.EventService.AdjustRegistration:output_type -> buygo.v1.AdjustRegistrationResponse
+	63,  // 148: buygo.v1.EventService.AddWalkInRegistration:output_type -> buygo.v1.AddWalkInRegistrationResponse
+	65,  // 149: buygo.v1.EventService.UpdateWalkInRegistration:output_type -> buygo.v1.UpdateWalkInRegistrationResponse
+	67,  // 150: buygo.v1.EventService.RemoveRegistration:output_type -> buygo.v1.RemoveRegistrationResponse
+	52,  // 151: buygo.v1.EventService.AddRegistrationPayment:output_type -> buygo.v1.AddRegistrationPaymentResponse
+	54,  // 152: buygo.v1.EventService.ConfirmRegistrationPayment:output_type -> buygo.v1.ConfirmRegistrationPaymentResponse
+	56,  // 153: buygo.v1.EventService.RejectRegistrationPayment:output_type -> buygo.v1.RejectRegistrationPaymentResponse
+	70,  // 154: buygo.v1.EventService.SetAttendance:output_type -> buygo.v1.SetAttendanceResponse
+	72,  // 155: buygo.v1.EventService.GetRegistrationByCheckinCode:output_type -> buygo.v1.GetRegistrationByCheckinCodeResponse
+	74,  // 156: buygo.v1.EventService.RemindUnpaidEvent:output_type -> buygo.v1.RemindUnpaidEventResponse
+	125, // [125:157] is the sub-list for method output_type
+	93,  // [93:125] is the sub-list for method input_type
+	93,  // [93:93] is the sub-list for extension type_name
+	93,  // [93:93] is the sub-list for extension extendee
+	0,   // [0:93] is the sub-list for field type_name
 }
 
 func init() { file_buygo_v1_event_proto_init() }
@@ -5026,7 +5164,7 @@ func file_buygo_v1_event_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_buygo_v1_event_proto_rawDesc), len(file_buygo_v1_event_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   73,
+			NumMessages:   75,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
