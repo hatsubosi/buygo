@@ -250,6 +250,20 @@ func TestRule_NT24_GapIsPerPersonAndSubject(t *testing.T) {
 	assert.Equal(t, []string{theirs}, e.claim(t))
 }
 
+// The six hours are the report's: a letter of another kind does not make a
+// report wait, and another kind does not wait after one of its own.
+func TestRule_NT24_OnlyReportsAreSpaced(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	first := e.creatorRow(t, sh.org.ID, sh.gb.ID)
+	require.Len(t, e.claim(t), 1)
+	require.NoError(t, e.repo.Finish(context.Background(), []string{first}, sh.clk.Now(), notify.OutcomeSent, sh.clk.Now()))
+	report := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.Equal(t, []string{report}, e.claim(t))
+	require.NoError(t, e.repo.Finish(context.Background(), []string{report}, sh.clk.Now(), notify.OutcomeSent, sh.clk.Now()))
+	again := e.creatorRow(t, sh.org.ID, sh.gb.ID)
+	assert.Equal(t, []string{again}, e.claim(t))
+}
+
 // Rows due together are one letter.
 func TestRule_NT24_DueTogetherOneLetter(t *testing.T) {
 	sh, e := mailShop(t, 0)
