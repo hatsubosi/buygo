@@ -192,8 +192,9 @@ func (r *NotificationRepository) Reminder(ctx context.Context, id, userID string
 
 // forgetReminders ends the unsent reminders about a group buy or event whose
 // creator changes: they were for the members of the one before. The outbox
-// is the last lock layer.
+// is the last lock layer, and more than one row of it is locked by id (A-20).
 func forgetReminders(tx *gorm.DB, id string, now time.Time) error {
-	return tx.Exec(`UPDATE notifications SET done_at = ?, outcome = ? WHERE kind = ? AND subject_id = ? AND done_at IS NULL`,
+	return tx.Exec(`UPDATE notifications SET done_at = ?, outcome = ? WHERE id IN (SELECT id FROM notifications
+		WHERE kind = ? AND subject_id = ? AND done_at IS NULL ORDER BY id FOR UPDATE)`,
 		now, string(notify.OutcomeSkipped), string(notify.KindDeadlineSoon), id).Error
 }

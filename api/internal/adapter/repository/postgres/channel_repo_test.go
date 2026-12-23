@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/lifecycle"
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
@@ -86,4 +87,37 @@ func TestRule_NT29_Statements(t *testing.T) {
 	got, err = repo.Reminder(ctx, gb, creator, now)
 	require.NoError(t, err)
 	assert.Nil(t, got)
+}
+
+// A change of creator ends several outbox rows at once: it locks them by id,
+// as every writer of more than one does (A-20), however they lie in the table.
+func TestRule_NT29_ForgottenRemindersAreLockedByID(t *testing.T) {
+	db := pgtest.New(t)
+	subject := testid.ID("gb")
+	low, high := "00000000-0000-0000-0000-000000000001", "ffffffff-ffff-ffff-ffff-ffffffffffff"
+	for _, id := range []string{high, low} { // stored the other way round
+		require.NoError(t, db.Exec(`INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+			VALUES (?, 'deadline_soon', ?, ?, ?, ?, ?)`, id, id, subject, subject, outboxT0, outboxT0).Error)
+	}
+	held := db.Begin()
+	defer held.Rollback()
+	require.NoError(t, held.Exec(`SELECT 1 FROM notifications WHERE id = ? FOR UPDATE`, low).Error)
+
+	done := make(chan error, 1)
+	go func() {
+		done <- db.Transaction(func(tx *gorm.DB) error { return forgetReminders(tx, subject, outboxT0) })
+	}()
+	require.Eventually(t, func() bool {
+		var waiting int64
+		err := db.Raw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()
+			AND wait_event_type = 'Lock'`).Scan(&waiting).Error
+		return err == nil && waiting == 1
+	}, 10*time.Second, 10*time.Millisecond)
+
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return tx.Exec(`SELECT 1 FROM notifications WHERE id = ? FOR UPDATE NOWAIT`, high).Error
+	}), "the later row is not held while waiting for the earlier one")
+	require.NoError(t, held.Commit().Error)
+	require.NoError(t, <-done)
+	assert.EqualValues(t, 2, outboxCount(t, db, `outcome = 'skipped'`))
 }

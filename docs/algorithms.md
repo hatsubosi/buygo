@@ -1188,7 +1188,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - `ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`。索引是 `NULLS NOT DISTINCT` 的部分唯一索引。撞到時 `created_at` 換新（「3 天沒寄出就放棄」從最近一次算起），`not_before` 不動（一直有新事件也不會把寄出往後推）。
   **不可以改成 `DO NOTHING`**：`DO UPDATE` 會鎖住那一列到寫入的交易提交，寄信排程就拿不走它；`DO NOTHING` 的話，排程可以在交易提交前拿走、讀到改之前的資料，這次的改動就沒有人通知。
 - `claimed_at` 一旦有值就永遠不清回 `NULL`（否則會撞上唯一索引）；放掉的認領靠時間過期。
-- `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。一次鎖它好幾列的地方（寫結果、刪除自己、清除、放棄）一律依 `id` 上鎖。
+- `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。一次鎖它好幾列的地方（寫結果、刪除自己、清除、放棄、轉移創建者時結束未寄的提醒）一律依 `id` 上鎖。
 - 寄信沒開時不寫；寫入的人就是收件人時不寫（NT-16，所有種類都是）；現場報名沒有使用者，不寫。「要記什麼」在改動物件之前算好（寫入之後比較不出改前的樣子）。
   通知列 `not_before` = 現在 + 10 分鐘（確認信與「通知還沒付清的人」是立刻）。
 - `payment_reported` 的限頻不在寫入時做（`not_before` 和其他自動通知一樣是現在 + 10 分鐘），在認領時做，見下面第 3 步。
