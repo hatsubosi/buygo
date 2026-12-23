@@ -146,6 +146,26 @@ func TestRule_NT26_ClosingByHand(t *testing.T) {
 	assert.Empty(t, posts(t, sh.db))
 }
 
+// "Closed" is news for a day after the deadline, by hand as by the scan.
+func TestRule_NT26_ClosingByHandLongAfterSaysNothing(t *testing.T) {
+	for name, c := range map[string]struct {
+		after time.Duration
+		want  []string
+	}{
+		"a day after": {24 * time.Hour, []string{"discord_closed"}},
+		"later":       {24*time.Hour + time.Second, []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sh := hooked(t)
+			sh.deadlineIn(t, time.Hour)
+			forgetPosts(t, sh.db)
+			sh.clk.Advance(time.Hour + c.after - time.Second) // status() adds the second
+			sh.status(t, groupbuy.GroupBuyStatusEnded, nil)
+			assert.Equal(t, c.want, postKinds(t, sh.db))
+		})
+	}
+}
+
 func TestRule_NT26_ArrivalIsAnnouncedOnce(t *testing.T) {
 	sh := hooked(t)
 	_, ctx := sh.buyer(t)
@@ -181,4 +201,11 @@ func TestRule_NT26_EventAnnouncements(t *testing.T) {
 	to(lifecycle.Closed, nil)
 	assert.Equal(t, []string{"discord_closed"}, postKinds(t, e.db))
 	assert.True(t, closedMark(t, e.db, "events", id).Equal(at))
+
+	later := e.clk.Now().Add(2 * time.Hour)
+	to(lifecycle.Open, &later)
+	forgetPosts(t, e.db)
+	e.clk.Advance(27 * time.Hour)
+	to(lifecycle.Closed, nil)
+	assert.Empty(t, posts(t, e.db), "closed more than a day after the deadline")
 }

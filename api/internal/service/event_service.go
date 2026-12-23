@@ -559,7 +559,7 @@ func (s *EventService) UpdateEventStatus(ctx context.Context, id string, to life
 			}
 		}
 		if s.discordOn {
-			announceStatus(tx.Announce, id, from, to, ev.Status == lifecycle.Open, now)
+			announceStatus(tx.Announce, id, from, to, ev.Status == lifecycle.Open, ev.RegistrationDeadline, now)
 		}
 		ev.Status = to
 		ev.ArchivedAt = lifecycle.ArchivedAt(to, now)
