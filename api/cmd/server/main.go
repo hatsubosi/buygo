@@ -19,6 +19,7 @@ import (
 	"github.com/hatsubosi/buygo/api/cmd/internal/settings"
 	"github.com/hatsubosi/buygo/api/gen/buygo/v1/buygov1connect"
 	"github.com/hatsubosi/buygo/api/internal/adapter/db"
+	"github.com/hatsubosi/buygo/api/internal/adapter/discord"
 	"github.com/hatsubosi/buygo/api/internal/adapter/handler"
 	"github.com/hatsubosi/buygo/api/internal/adapter/interceptor"
 	"github.com/hatsubosi/buygo/api/internal/adapter/memory"
@@ -47,6 +48,19 @@ func mailWiring(cfg *settings.Settings, notifications *postgres.NotificationRepo
 		return nil, nil, nil, err
 	}
 	return mailSvc, []service.GroupBuyOption{service.WithMail()}, []service.EventOption{service.WithEventMail()}, nil
+}
+
+// channelWiring builds the Discord loop and has the writes of group buys and
+// events record channel messages; with the feature off it gives none (NT-31).
+func channelWiring(cfg *settings.Settings, notifications *postgres.NotificationRepository) (*service.ChannelService, []service.GroupBuyOption, []service.EventOption, error) {
+	if !cfg.Discord {
+		return nil, nil, nil, nil
+	}
+	svc, err := service.NewChannelService(notifications, discord.New(cfg.DiscordBase), time.Now, cfg.SiteOrigin)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return svc, []service.GroupBuyOption{service.WithDiscord()}, []service.EventOption{service.WithEventDiscord()}, nil
 }
 
 func main() {
@@ -100,9 +114,12 @@ func main() {
 		os.Exit(1)
 	}
 	gbOptions, eventOptions = append(gbOptions, gbMail...), append(eventOptions, eventMail...)
-	if cfg.Discord {
-		gbOptions, eventOptions = append(gbOptions, service.WithDiscord()), append(eventOptions, service.WithEventDiscord())
+	channelSvc, gbChannels, eventChannels, err := channelWiring(cfg, notifications)
+	if err != nil {
+		slog.Error("Failed to set up the channel messages", "error", err)
+		os.Exit(1)
 	}
+	gbOptions, eventOptions = append(gbOptions, gbChannels...), append(eventOptions, eventChannels...)
 	sessionSvc := service.NewSessionService(userRepo, sessionRepo, accessTokenRepo, time.Now)
 	userSvc := service.NewUserService(userRepo, identityRepo, accessTokenRepo,
 		postgres.NewManagementRepository(database), postgres.NewUserAdminRepository(database), sessionSvc, time.Now)
@@ -235,6 +252,24 @@ func main() {
 		})
 	}()
 
+	// The channel loop, every minute, on its own for the same reason (NT-27).
+	channelDone := make(chan struct{})
+	go func() {
+		defer close(channelDone)
+		if channelSvc == nil {
+			return
+		}
+		runPeriodic(purgeCtx, time.Minute, func(ctx context.Context) {
+			n, err := channelSvc.SendDue(ctx)
+			if err != nil && ctx.Err() == nil {
+				slog.Error("Posting to channels failed", "error", err)
+			}
+			if n > 0 {
+				slog.Info("Posted to channels", "count", n)
+			}
+		})
+	}()
+
 	// 11. Server with Graceful Shutdown. The site and the API share one
 	// origin (A-13), so there is no CORS handler.
 	rl := rateLimit(memory.NewRateLimiter(cfg.RateRPS, cfg.RateBurst, time.Now), cfg.TrustedProxy)
@@ -263,6 +298,7 @@ func main() {
 	stopPurge()
 	<-purgeDone
 	<-mailDone
+	<-channelDone
 
 	sqlDB, _ := database.DB()
 	if sqlDB != nil {

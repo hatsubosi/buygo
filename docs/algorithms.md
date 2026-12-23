@@ -748,7 +748,7 @@ mode == login：
 - 過期的 session（`expires_at <= now`）與過期超過 30 天的邀請（`expires_at <= now − 30 天`），由 API 啟動時與之後每 24 小時清一次。
   session 那一半是 `PurgeExpired`，邀請那一半在同一個排程裡；清除的函式吃 `now` 參數，測試用固定時鐘直接呼叫，不等排程。
   封存滿 90 天的收件資料與帳號後五碼（A-13b）也在這個排程裡，通知的每日清除（A-20）也是。
-  另外有一個每分鐘的排程寄通知信（A-20），和每日清除各自獨立，寄信沒開時不跑。
+  另外有一個每分鐘的排程寄通知信（A-20），和每日清除各自獨立，寄信沒開時不跑；Discord 頻道通知另有自己的每分鐘排程（沒開就不跑）。
 
 **存取權杖**
 - 格式 `bgo_` 加 32 個隨機位元組的 base64url；資料庫存 `SHA-256`。
@@ -1257,6 +1257,14 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - 新使用者：Discord、Google 給的信箱（只給驗證過的）建立時就算確認；LINE 的要確認。
 - 改開關（`UpdateNotificationSettings`，要用 session）：只改請求裡帶的那一個，開著的舊分頁才不會把信末連結剛關掉的那一個又打開。
 - `users.unsubscribe_token` 在第一次寄通知信時寫入（`coalesce`），之後不變。
+
+**Discord 頻道**（`BUYGO_DISCORD_WEBHOOKS=true` 時才有；NT-25 到 NT-27）：
+
+- 網址存在 `group_buys`／`events` 的 `discord_webhook_url`，只有專用的語句讀寫，不進 GORM 模型與領域物件；帶網址的語句不寫進資料庫紀錄（`info` 等級與慢查詢會把值印出來）。
+- 記列：`user_id` 空、`context_id` 與 `subject_id` 都是團購或活動。寫寄件匣的那一句 `INSERT` 自己用 `EXISTS` 篩掉沒有網址或已標失效的（不上鎖的讀取）。手動截止已過期的，在改狀態的交易裡 `UPDATE … SET deadline_closed_posted_for = deadline WHERE … IS DISTINCT FROM deadline`，沒改到就不記。
+- 發送的迴圈每分鐘一次，和寄信的迴圈互不相等；一次一句話認領一則（`FOR UPDATE SKIP LOCKED`、5 分鐘租約），不合併，沒有每日額度。先放棄建立超過 3 天的列（和寄信相同，不分種類）。
+- 送之前重讀團購或活動；送出用自己的 `http.Client`（不跟隨轉址、10 秒、回應讀 64 KiB），內容帶 `allowed_mentions: {"parse": []}`。結果依 NT-27 寫回；`gave_up` 之前先 `UPDATE … SET discord_webhook_failed_at WHERE id = ? AND discord_webhook_url = <剛才用的>`。
+- 錯誤與紀錄只有團購或活動的 id、種類與狀態碼。
 
 **清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（先依 `id` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
 停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（依 `id` `FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。
