@@ -139,6 +139,10 @@ CREATE TABLE group_buys (
         CHECK (visibility IN ('everyone', 'signed_in')),
     vip_exchange_rate          numeric(12,6) CHECK (vip_exchange_rate > 0),   -- VIP 匯率（VP-01）；NULL = 沒設
     unpaid_reminded_at         timestamptz,    -- 上次按「通知還沒付清的人」的時間（NT-19）
+    discord_webhook_url        text,           -- 只寫不讀，不在任何回應裡（NT-25）
+    discord_webhook_failed_at  timestamptz,    -- 上次發不出去；有值就不記也不送（NT-27）
+    deadline_reminded_for      timestamptz,    -- 已經發過「快截止」的截止時間（NT-28）
+    deadline_closed_posted_for timestamptz,    -- 已經發過「已截止」的截止時間（NT-28）
     CONSTRAINT group_buys_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))
 );
 CREATE INDEX group_buys_status_deadline_idx ON group_buys (status, deadline);
@@ -353,6 +357,10 @@ CREATE TABLE events (
         CHECK (visibility IN ('everyone', 'signed_in')),
     time_zone                 text NOT NULL DEFAULT 'Asia/Taipei' CHECK (time_zone <> ''),  -- IANA 名稱，開始與結束時間照它顯示（EV-06）；名稱由後端驗證
     unpaid_reminded_at        timestamptz,     -- 上次按「通知還沒付清的人」的時間（NT-19）
+    discord_webhook_url       text,            -- 只寫不讀，不在任何回應裡（NT-25）
+    discord_webhook_failed_at timestamptz,     -- 上次發不出去；有值就不記也不送（NT-27）
+    deadline_reminded_for     timestamptz,     -- 已經發過「快截止」的截止時間（NT-28）
+    deadline_closed_posted_for timestamptz,    -- 已經發過「已截止」的截止時間（NT-28）
     CHECK (end_time >= start_time),
     CONSTRAINT events_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))
 );

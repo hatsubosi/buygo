@@ -39,7 +39,8 @@ func TestMigrations_VipRate(t *testing.T) {
 		var out []string
 		for _, table := range []string{"group_buys", "products", "product_specs", "orders"} {
 			var s string
-			require.NoError(t, db.Raw(`SELECT (to_jsonb(r) - 'vip_exchange_rate' - 'vip_price_final' - 'unpaid_reminded_at')::text FROM `+table+` r`).Scan(&s).Error)
+			require.NoError(t, db.Raw(`SELECT (to_jsonb(r) - 'vip_exchange_rate' - 'vip_price_final' - 'unpaid_reminded_at'
+				- 'discord_webhook_url' - 'discord_webhook_failed_at' - 'deadline_reminded_for' - 'deadline_closed_posted_for')::text FROM `+table+` r`).Scan(&s).Error)
 			out = append(out, s)
 		}
 		return out
