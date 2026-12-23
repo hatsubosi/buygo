@@ -13,7 +13,7 @@ type PostFailure int
 const (
 	// PostLater: the channel asked to be written to later (429).
 	PostLater PostFailure = iota + 1
-	// PostUnavailable: a 5xx reply or no reply; try again later.
+	// PostUnavailable: a 403 or 5xx reply or no reply; try again later.
 	PostUnavailable
 	// PostRefused: any other reply; the address does not work.
 	PostRefused

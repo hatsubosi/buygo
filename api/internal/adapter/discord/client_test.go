@@ -81,6 +81,7 @@ func TestRule_NT27_RepliesAreClassified(t *testing.T) {
 		{429, "1e30", notify.PostLater, 24 * time.Hour},
 		{500, "", notify.PostUnavailable, 0},
 		{503, "600", notify.PostUnavailable, 0},
+		{403, "", notify.PostUnavailable, 0},
 		{301, "", notify.PostRefused, 0},
 		{400, "", notify.PostRefused, 0},
 		{401, "", notify.PostRefused, 0},

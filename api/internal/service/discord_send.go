@@ -44,8 +44,8 @@ func NewChannelService(store notify.ChannelStore, poster Poster, now func() time
 }
 
 // SendDue posts the messages that are due, one at a time, until there is
-// none, the round's time is up, or three in a row found the other end
-// unavailable. It returns how many it posted.
+// none, the round's time is up, or three in a row were turned away for now:
+// asked to wait, forbidden or unavailable. It returns how many it posted.
 func (s *ChannelService) SendDue(ctx context.Context) (int, error) {
 	start := s.now()
 	expired, err := s.store.Expire(ctx, start.Add(-mailExpiry), start.Add(-mailLease), start)
@@ -55,8 +55,8 @@ func (s *ChannelService) SendDue(ctx context.Context) (int, error) {
 	if expired > 0 {
 		slog.Warn("Gave up on notifications older than 3 days", "count", expired)
 	}
-	sent, unavailable := 0, 0
-	for ctx.Err() == nil && s.now().Sub(start) < mailRound && unavailable < maxInARow {
+	sent, turnedAway := 0, 0
+	for ctx.Err() == nil && s.now().Sub(start) < mailRound && turnedAway < maxInARow {
 		now := s.now()
 		rows, err := s.store.ClaimPost(ctx, now, now.Add(-mailLease))
 		if err != nil || len(rows) == 0 {
@@ -67,11 +67,11 @@ func (s *ChannelService) SendDue(ctx context.Context) (int, error) {
 			return sent, err
 		}
 		switch failure {
-		case notify.PostUnavailable:
-			unavailable++
+		case notify.PostLater, notify.PostUnavailable:
+			turnedAway++
 		case posted:
 			sent++
-			unavailable = 0
+			turnedAway = 0
 		}
 	}
 	return sent, nil

@@ -76,7 +76,9 @@ func (c *Client) Post(ctx context.Context, webhook, content string) error {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		e.Failure = notify.PostLater
 		e.RetryAfter = retryAfter(resp.Header.Get("Retry-After"))
-	case resp.StatusCode >= 500:
+	// A 403 may be the whole server's address that is blocked, not this one
+	// webhook: it does not say the address stopped working.
+	case resp.StatusCode == http.StatusForbidden || resp.StatusCode >= 500:
 		e.Failure = notify.PostUnavailable
 	default:
 		e.Failure = notify.PostRefused

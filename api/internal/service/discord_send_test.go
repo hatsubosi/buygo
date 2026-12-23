@@ -258,8 +258,9 @@ func TestRule_NT27_TooManyRequests(t *testing.T) {
 			e.reply = status(429, header)
 		}
 		assert.Zero(t, e.send(t))
-		assert.Len(t, e.got, 4, "one channel asking to wait holds up no other")
-		for _, id := range ids {
+		assert.Len(t, e.got, 3, "three in a row stop the round")
+		assert.Zero(t, e.row(t, ids[3]).Attempts)
+		for _, id := range ids[:3] {
 			r := e.row(t, id)
 			assert.Equal(t, "", r.Outcome)
 			assert.Zero(t, r.Attempts, "not counted")
@@ -293,6 +294,29 @@ func TestRule_NT27_ThreeUnavailableStopTheRound(t *testing.T) {
 	assert.True(t, r.NotBefore.Equal(e.clk.Now().Add(5*time.Minute)), "%v", r.NotBefore.Sub(e.clk.Now()))
 	assert.Zero(t, e.row(t, ids[6]).Attempts)
 	assert.False(t, e.failedMark(t, ids[0]))
+}
+
+// A blocked address or a limit on the whole site answers every channel alike:
+// no address is marked for it, and the round stops after three.
+func TestRule_NT27_BlockedEverywhere(t *testing.T) {
+	for _, codes := range [][]int{{403, 403, 403}, {429, 403, 500}, {403, 429, 429}} {
+		e := newChannelEnv(t)
+		var ids []string
+		for _, name := range []string{"a", "b", "c", "d", "e"} {
+			id := e.groupBuy(t, name, "open")
+			ids = append(ids, id)
+			e.queue(t, notify.KindDiscordOpened, id)
+		}
+		e.reply = func(n int, w http.ResponseWriter) { w.WriteHeader(codes[min(n, len(codes))-1]) }
+		assert.Zero(t, e.send(t), codes)
+		assert.Len(t, e.got, 3, "%v", codes)
+		for i, id := range ids {
+			assert.Equal(t, "", e.row(t, id).Outcome, "%v %d", codes, i)
+			assert.False(t, e.failedMark(t, id), "%v %d", codes, i)
+		}
+		r := e.row(t, ids[0])
+		assert.True(t, r.NotBefore.Equal(e.clk.Now().Add(5*time.Minute)), "%v: %v", codes, r.NotBefore.Sub(e.clk.Now()))
+	}
 }
 
 func TestRule_NT27_TimeoutWaits(t *testing.T) {
