@@ -38,10 +38,11 @@ var (
 const claimable = `done_at IS NULL AND (claimed_at IS NULL OR claimed_at < @stale)`
 
 // heldReport is a payment_reported row n that is in no letter now (NT-24): one
-// of its kind to the same person about the same group buy or event was handed
-// over less than PaymentReportedEvery ago, or is being sent. Decided when
-// claiming, so it counts from what was really sent. Two rounds claiming at
-// the very same moment can each send one.
+// of its kind to the same person about the same group buy or event was marked
+// sent less than PaymentReportedEvery ago, or is being sent. Decided when
+// claiming, so it counts from a letter the server took: one handed over
+// without an answer holds nothing once its lease ends. Two rounds claiming
+// at the very same moment can each send one.
 const heldReport = `n.kind = @spaced AND EXISTS (SELECT 1 FROM notifications p
 		WHERE p.kind = n.kind AND p.subject_id = n.subject_id AND p.user_id = n.user_id
 		AND (p.outcome = 'sent' AND p.done_at > @gap OR p.done_at IS NULL AND p.claimed_at >= @stale))`
