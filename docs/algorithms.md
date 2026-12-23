@@ -755,7 +755,7 @@ mode == login：
 - 請求帶了 `Authorization` 標頭就只走權杖驗證，不看 Cookie：不是 `Bearer bgo_…` 的格式、找不到、已撤銷、已過期 → `Unauthenticated`
   （不會退回去用 Cookie）。
 - 通過後讀使用者（角色、停權）。`last_used_at` 距今超過 1 分鐘才更新。
-- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`、`UpdateNotificationSettings`，以及所有「限系統管理員」的 RPC。
+- 用權杖驗證的請求不能呼叫的 RPC（TK-05）：`CreateAccessToken`、`UnlinkIdentity`、`AcceptManagerInvite`、`DeleteMe`、`TransferGroupBuy`、`TransferEvent`、`AddManagersFromFavorites`、`AddEventManagersFromFavorites`、`CreateManagerInvite`、`CreateEventManagerInvite`、`RequestEmailConfirmation`、`ConfirmEmail`、`UpdateNotificationSettings`、`SetGroupBuyDiscordWebhook`、`SetEventDiscordWebhook`，以及所有「限系統管理員」的 RPC。
   做法：攔截器把「這次是用權杖」記在身分裡；前面那幾個 RPC 在 service 開頭檢查（團購與活動的在 `checkSession`，查任何資料之前就回 `PermissionDenied`），「限系統管理員」那一級在攔截器直接擋。
   轉移與從常用管理員加人都不需要對方同意，邀請連結誰都能接受，權杖外流不能因此把團購送給別人或加進管理員。`RemoveManager`、`RevokeManagerInvite` 與 `UpdateMe`、`RevokeAccessToken` 仍可用權杖呼叫。
 - 請求日誌不可以記 `Authorization` 與 `Cookie` 標頭。
