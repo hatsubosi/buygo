@@ -216,7 +216,7 @@ export class PaymentsPageComponent implements OnInit {
       this.toast.show(remindedText(await this.manager.remindUnpaid(this.id)));
       await this.manager.openGroupBuy(this.id).catch(() => undefined);
     } catch (err) {
-      this.toast.show(orderErrorMessage(err));
+      this.toast.error(orderErrorMessage(err));
     } finally {
       this.reminding.set(false);
     }

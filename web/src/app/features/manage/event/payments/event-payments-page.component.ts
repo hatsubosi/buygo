@@ -271,7 +271,7 @@ export class EventPaymentsPageComponent implements OnInit {
       this.toast.show(remindedText(await this.events.remindUnpaid(this.id)));
       await (this.frame?.refresh() ?? Promise.resolve()).catch(() => undefined);
     } catch (err) {
-      this.toast.show(registrationErrorMessage(err));
+      this.toast.error(registrationErrorMessage(err));
     } finally {
       this.reminding.set(false);
     }

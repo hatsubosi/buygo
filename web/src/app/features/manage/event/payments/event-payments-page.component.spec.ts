@@ -331,7 +331,7 @@ describe('EventPaymentsPageComponent: 通知還沒付清的人', () => {
         Code.FailedPrecondition,
       ),
     );
-    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'error');
     button(el)!.click();
     await settle();
     expect(toast.mock.calls[0][0]).toContain('還沒付清的人都收不到通知信');

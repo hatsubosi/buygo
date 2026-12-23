@@ -514,7 +514,7 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
         Code.FailedPrecondition,
       ),
     );
-    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'error');
     button(el)!.click();
     await settle();
     expect(toast.mock.calls[0][0]).toContain('還沒付清的人都收不到通知信');
@@ -525,7 +525,7 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
     manager.remindUnpaid.mockRejectedValue(
       new ConnectError('24 小時內已經通知過', Code.FailedPrecondition),
     );
-    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'error');
     button(el)!.click();
     await settle();
     expect(toast.mock.calls[0][0]).toContain('24 小時內已經通知過');
@@ -536,6 +536,11 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
     const used = await setup({ groupBuy: { ...open, unpaidRemindedAt: hoursAgo(23) } });
     expect(button(used.el)?.disabled).toBe(true);
     expect(text(used.el)).toContain('24 小時內已通知過');
+    // Its own line, not the footnote of the totals with that one's rule above.
+    const note = Array.from(used.el.querySelectorAll('p')).find((p) =>
+      p.textContent?.includes('24 小時內已通知過'),
+    );
+    expect(note?.className).toBe('remind-note');
     TestBed.resetTestingModule();
     const old = await setup({ groupBuy: { ...open, unpaidRemindedAt: hoursAgo(25) } });
     expect(button(old.el)?.disabled).toBe(false);
