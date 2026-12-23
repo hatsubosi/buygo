@@ -224,7 +224,11 @@ func (s *MailService) composeActivity(ctx context.Context, email string, rows []
 				}
 				continue
 			}
-			e, err := composers[r.Kind](&once, ctx, r)
+			words, ok := composers[r.Kind]
+			if !ok {
+				return fmt.Errorf("mail: no words for kind %q", r.Kind)
+			}
+			e, err := words(&once, ctx, r)
 			if err != nil {
 				return err
 			}
