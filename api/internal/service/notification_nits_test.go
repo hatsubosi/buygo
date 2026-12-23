@@ -113,6 +113,7 @@ func TestRule_NT10_ASCIIAddressesOnly(t *testing.T) {
 		// Names that stay on this machine or this network, or lead nowhere.
 		"a@localhost", "a@mail.localhost", "a@mail.local", "a@mail.localdomain",
 		"a@mail.internal", "a@mail.invalid", "a@Mail.LOCAL",
+		"a@example.com.", // no empty last label
 	}
 	for _, r := range []rune{0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD, 0x180E, 0xFE0F, 0x034F, 0xE0041} {
 		bad = append(bad, "a"+string(r)+"@example.com", "a@exa"+string(r)+"mple.com")

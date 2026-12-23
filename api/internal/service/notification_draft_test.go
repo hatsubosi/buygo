@@ -71,3 +71,19 @@ func TestRule_NT18_DraftGroupBuyStillTellsItsManagers(t *testing.T) {
 		sh.clk.Advance(notify.Delay)
 	}
 }
+
+// Nothing to pay is nothing to write about.
+func TestRule_NT18_RegistrationPaidInFull(t *testing.T) {
+	ev := newRegEnv(t, nil).mailing()
+	e := newMailEnv(t, ev.db, ev.clk, 0)
+	u, ctx := ev.member(t)
+	e.confirm(t, u.ID, "member@example.com")
+	v := ev.register(t, ctx, seat(ev.items[0], 1))
+	id := v.Registration.ID
+	ev.pay(t, ctx, id, ev.cash(v.Registration.Summary().Payable))
+	forgetReports(t, ev.db)
+	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+		VALUES (?, 'amount_due', ?, ?, ?, ?, ?)`, uuid.NewString(), u.ID, id, id, ev.clk.Now(), ev.clk.Now())
+	assert.Equal(t, 0, e.send(t))
+	assert.Equal(t, "skipped", outbox(t, ev.db)[0].Outcome)
+}

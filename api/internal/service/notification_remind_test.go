@@ -239,7 +239,8 @@ func TestRule_NT19_OnlyTheReachable(t *testing.T) {
 		"suspended":    `UPDATE users SET suspended_at = now() WHERE id = ?`,
 		"deleted": `UPDATE users SET deleted_at = now(), email = NULL, email_confirmed_at = NULL,
 			notify_activity = false, notify_deadline = false WHERE id = ?`,
-		"no address": `UPDATE users SET email = '', email_confirmed_at = NULL WHERE id = ?`,
+		"no address":    `UPDATE users SET email = '', email_confirmed_at = NULL WHERE id = ?`,
+		"empty address": `UPDATE users SET email = '' WHERE id = ?`,
 	}
 	t.Run("group buy", func(t *testing.T) {
 		sh := newShop(t).mailing()

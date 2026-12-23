@@ -96,10 +96,10 @@ func CheckAddress(address string) error {
 // or are reserved to lead nowhere.
 var localDomains = []string{"localhost", "local", "localdomain", "internal", "invalid"}
 
-// allLetters is whether s is a non-empty run of lower case ASCII letters: no
-// number, in any base, names a mail domain.
+// allLetters is whether s is lower case ASCII letters only: no number, in any
+// base, names a mail domain. An empty label does not get here (ParseAddress).
 func allLetters(s string) bool {
-	return s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz") == ""
+	return strings.Trim(s, "abcdefghijklmnopqrstuvwxyz") == ""
 }
 
 // AddressHash is how mail_sends names an address: the SHA-256 of its lower

@@ -76,9 +76,9 @@ func writeOrderNotices(tx *gorm.DB, notices groupbuy.OrderNotices, gb *groupbuy.
 	return writeNotifications(tx, rows)
 }
 
-// mailable keeps the rows whose recipient a letter can reach now: an active
-// account with a confirmed address and the order-and-management switch on. A
-// plain read, so it locks nothing. When there were rows and none is left, the
+// mailable keeps the rows whose recipient a letter can reach now: not
+// suspended, with a confirmed address and the order-and-management switch on
+// (a deleted account has no address: users_deleted_check). A plain read, so it locks nothing. When there were rows and none is left, the
 // press is refused: nobody would get anything.
 func mailable(tx *gorm.DB, rows []notify.Pending) ([]notify.Pending, error) {
 	if len(rows) == 0 {
@@ -89,7 +89,7 @@ func mailable(tx *gorm.DB, rows []notify.Pending) ([]notify.Pending, error) {
 		users[i] = r.UserID
 	}
 	var found []string
-	err := tx.Raw(`SELECT id FROM users WHERE id = ANY(?::uuid[]) AND deleted_at IS NULL AND suspended_at IS NULL
+	err := tx.Raw(`SELECT id FROM users WHERE id = ANY(?::uuid[]) AND suspended_at IS NULL
 		AND coalesce(email, '') <> '' AND email_confirmed_at IS NOT NULL AND notify_activity`,
 		pq.Array(users)).Scan(&found).Error
 	if err != nil {

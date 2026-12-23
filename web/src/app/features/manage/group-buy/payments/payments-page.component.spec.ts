@@ -488,6 +488,15 @@ describe('PaymentsPageComponent: 通知還沒付清的人', () => {
     expect(manager.openGroupBuy).toHaveBeenCalledWith('g1');
   });
 
+  it('says one person', async () => {
+    const { el, manager, settle } = await setup({ status: LifecycleStatus.OPEN, groupBuy: open });
+    manager.remindUnpaid.mockResolvedValue(1);
+    const toast = vi.spyOn(TestBed.inject(UiToastService), 'show');
+    button(el)!.click();
+    await settle();
+    expect(toast).toHaveBeenCalledWith('會寄通知信給 1 人');
+  });
+
   it('says so when there is nobody to tell', async () => {
     const { el, manager, settle } = await setup({ status: LifecycleStatus.OPEN, groupBuy: open });
     manager.remindUnpaid.mockResolvedValue(0);
