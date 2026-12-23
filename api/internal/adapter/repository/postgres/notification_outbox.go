@@ -55,22 +55,10 @@ func writeNotifications(tx *gorm.DB, rows []notify.Pending) error {
 		}
 		created[i], notBefore[i] = p.CreatedAt.UTC().Format(time.RFC3339Nano), p.NotBefore.UTC().Format(time.RFC3339Nano)
 	}
-	// A payment_reported row also waits out PaymentReportedEvery from the
-	// last one of its key that went, or is on its way (claimed, unfinished).
-	// Only the outbox is read, so it stays the last layer.
 	return tx.Exec(`INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
-		SELECT v.id, v.kind, v.user_id, v.context_id, v.subject_id, v.created_at,
-			CASE WHEN v.kind = ? THEN greatest(v.not_before, (
-				SELECT max(CASE WHEN n.done_at IS NULL THEN n.claimed_at ELSE n.done_at END) + make_interval(secs => ?)
-				FROM notifications n
-				WHERE n.kind = v.kind AND n.subject_id = v.subject_id AND n.user_id = v.user_id
-					AND (n.outcome = 'sent' OR n.done_at IS NULL AND n.claimed_at IS NOT NULL)))
-			ELSE v.not_before END
-		FROM unnest(?::uuid[], ?::text[], ?::uuid[], ?::uuid[], ?::uuid[], ?::timestamptz[], ?::timestamptz[])
-			AS v(id, kind, user_id, context_id, subject_id, created_at, not_before)
+		SELECT * FROM unnest(?::uuid[], ?::text[], ?::uuid[], ?::uuid[], ?::uuid[], ?::timestamptz[], ?::timestamptz[])
 		ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL
 		DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`,
-		string(notify.KindPaymentReported), notify.PaymentReportedEvery.Seconds(),
 		pq.Array(ids), pq.Array(kinds), pq.Array(users), pq.Array(contexts), pq.Array(subjects),
 		pq.Array(created), pq.Array(notBefore)).Error
 }

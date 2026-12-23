@@ -37,17 +37,26 @@ var (
 // as given up.
 const claimable = `done_at IS NULL AND (claimed_at IS NULL OR claimed_at < @stale)`
 
+// heldReport is a payment_reported row n that must wait (NT-24): a letter of
+// its kind to the same person about the same group buy or event was handed
+// over less than PaymentReportedEvery ago, or another such row is being sent.
+// Decided when claiming, so it counts from what was really sent. Two rounds
+// claiming at the very same moment can each send one.
+const heldReport = `n.kind = @spaced AND EXISTS (SELECT 1 FROM notifications p
+		WHERE p.kind = n.kind AND p.subject_id = n.subject_id AND p.user_id = n.user_id
+		AND (p.outcome = 'sent' AND p.done_at > @gap OR p.done_at IS NULL AND p.claimed_at >= @stale))`
+
 // claimLetter takes rows of one class only. It is one statement, so it commits on its own and holds nothing
 // while the letter is sent.
 const claimLetter = `WITH head AS MATERIALIZED (
-		SELECT id, user_id, context_id, kind FROM notifications
-		WHERE ` + claimable + ` AND not_before <= @now AND kind = ANY(@kinds)
+		SELECT id, user_id, context_id, kind FROM notifications n
+		WHERE ` + claimable + ` AND not_before <= @now AND kind = ANY(@kinds) AND NOT (` + heldReport + `)
 		ORDER BY CASE kind WHEN 'confirm_email' THEN 0 WHEN 'deadline_soon' THEN 2 ELSE 1 END, not_before, id
 		LIMIT 1 FOR UPDATE SKIP LOCKED),
 	letter AS MATERIALIZED (
 		SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
 		WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < @stale)
-		AND (n.kind <> @spaced OR n.not_before <= @now) -- it does not ride along early
+		AND NOT (` + heldReport + `)
 		AND (h.kind = ANY(@confirm) AND n.kind = ANY(@confirm) OR h.kind = ANY(@activity) AND n.kind = ANY(@activity)
 			OR h.kind = ANY(@deadline) AND n.kind = ANY(@deadline))
 		FOR UPDATE OF n SKIP LOCKED)
@@ -74,6 +83,7 @@ func (r *NotificationRepository) Claim(ctx context.Context, kinds []notify.Kind,
 	if err := r.db.WithContext(ctx).Raw(claimLetter,
 		map[string]any{"now": now, "stale": leaseBefore, "kinds": kindArray(kinds),
 			"spaced":   string(notify.KindPaymentReported),
+			"gap":      now.Add(-notify.PaymentReportedEvery),
 			"confirm":  kindArray(notify.KindsOf(notify.ClassConfirm)),
 			"activity": kindArray(notify.KindsOf(notify.ClassActivity)),
 			"deadline": kindArray(notify.KindsOf(notify.ClassDeadline))}).Scan(&found).Error; err != nil {

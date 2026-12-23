@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/notify"
+	"github.com/hatsubosi/buygo/api/internal/testutil/fixtures"
 )
 
 // reportLetters counts the 付款待確認 letters to each address.
@@ -65,29 +67,33 @@ func TestRule_NT24_OneLetterInSixHours(t *testing.T) {
 	assert.Contains(t, e.addresses(), "member@example.com")
 }
 
-// The wait is counted from the letter that went: the first report has only
-// the usual delay, the next one is six hours after that letter, and somebody
-// new to it waits for nothing.
+// The wait is counted from the letter that went and is applied when the mail
+// is sent: a report is recorded with only the usual delay, goes six hours
+// after that letter, and somebody new to it waits for nothing.
 func TestRule_NT24_SixHoursFromTheLetter(t *testing.T) {
 	sh, e := mailShop(t, 0)
 	e.confirm(t, sh.org.ID, "org@example.com")
 	ctx, o := sh.ordered(t)
 	sh.addPayment(t, ctx, o.ID, cash(1))
-	assert.Equal(t, sh.clk.Now().Add(notify.Delay).Unix(), lastReport(t, sh, sh.org.ID).NotBefore.Unix())
 	sh.clk.Advance(notify.Delay)
 	require.Equal(t, 1, e.send(t))
 	sent := sh.clk.Now()
 
 	sh.clk.Advance(time.Hour)
 	helper, _ := sh.helper(t, "late")
+	e.confirm(t, helper.ID, "late@example.com")
 	sh.addPayment(t, ctx, o.ID, cash(1))
-	assert.Equal(t, sent.Add(6*time.Hour).Unix(), lastReport(t, sh, sh.org.ID).NotBefore.Unix())
-	assert.Equal(t, sh.clk.Now().Add(notify.Delay).Unix(), lastReport(t, sh, helper.ID).NotBefore.Unix())
+	assert.Equal(t, sh.clk.Now().Add(notify.Delay).Unix(), lastReport(t, sh, sh.org.ID).NotBefore.Unix())
+	sh.clk.Advance(notify.Delay)
+	require.Equal(t, 1, e.send(t))
+	assert.Equal(t, map[string]int{"org@example.com": 1, "late@example.com": 1}, e.reportLetters())
 
-	sh.clk.Advance(6 * time.Hour)
+	sh.clk.Advance(sent.Add(6*time.Hour - time.Second).Sub(sh.clk.Now()))
 	sh.addPayment(t, ctx, o.ID, cash(1))
-	e.send(t)
-	assert.Equal(t, map[string]int{"org@example.com": 2}, e.reportLetters())
+	assert.Equal(t, 0, e.send(t))
+	sh.clk.Advance(time.Second)
+	require.Equal(t, 1, e.send(t))
+	assert.Equal(t, 2, e.reportLetters()["org@example.com"])
 	assert.Contains(t, e.mailer.calls[len(e.mailer.calls)-1].Body, "有 3 筆付款待確認")
 }
 
@@ -105,7 +111,152 @@ func TestRule_NT24_ReportedWhileSending(t *testing.T) {
 		return nil
 	}
 	require.Equal(t, 1, e.send(t))
-	assert.Equal(t, claimed.Add(6*time.Hour).Unix(), lastReport(t, sh, sh.org.ID).NotBefore.Unix())
+	sh.clk.Advance(claimed.Add(6*time.Hour - time.Second).Sub(sh.clk.Now()))
+	assert.Equal(t, 0, e.send(t))
+	sh.clk.Advance(time.Second)
+	assert.Equal(t, 1, e.send(t))
+}
+
+// minutes runs the mail loop once a minute and notes when a report letter was
+// handed over.
+func (e *mailEnv) minutes(t *testing.T, n int, at *[]time.Time) {
+	t.Helper()
+	for range n {
+		e.clk.Advance(time.Minute)
+		before := e.reportLetters()["org@example.com"]
+		sent := e.send(t)
+		if sent > 0 && e.reportLetters()["org@example.com"] > before {
+			*at = append(*at, e.clk.Now())
+		}
+	}
+}
+
+// A letter that does not go at its first try is still one letter, and the six
+// hours run from when it was handed over.
+func TestRule_NT24_GapAfterARetry(t *testing.T) {
+	for name, c := range map[string]struct {
+		failure notify.Failure
+		outage  int // minutes
+	}{
+		"server unreachable for 5½ hours": {notify.FailureConnection, 330},
+		"asked to try later":              {notify.FailureTemporary, 330},
+		"one deferral":                    {notify.FailureTemporary, 1},
+		"message refused":                 {notify.FailureMessage, 30},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sh, e := mailShop(t, 0)
+			e.confirm(t, sh.org.ID, "org@example.com")
+			ctx, o := sh.ordered(t)
+			var at []time.Time
+			var down bool
+			e.mailer.on = func(ctx context.Context, m notify.Message) error {
+				if down {
+					return failing(c.failure)(ctx, m)
+				}
+				return nil
+			}
+			sh.addPayment(t, ctx, o.ID, cash(1))
+			down = true
+			sh.clk.Advance(notify.Delay)
+			e.send(t)
+			sh.clk.Advance(time.Minute)
+			sh.addPayment(t, ctx, o.ID, cash(1)) // while the first waits to be retried
+			for range c.outage {
+				sh.clk.Advance(time.Minute)
+				e.send(t)
+			}
+			down = false
+			e.mailer.calls = nil
+			e.minutes(t, 5*60, &at)
+			require.Len(t, at, 1, "both reports in one letter")
+			sh.addPayment(t, ctx, o.ID, cash(1))
+			e.minutes(t, 3*60, &at)
+			require.Len(t, at, 2)
+			assert.GreaterOrEqual(t, at[1].Sub(at[0]), notify.PaymentReportedEvery)
+		})
+	}
+}
+
+// reportRow queues a payment_reported row directly, due now.
+func (e *mailEnv) reportRow(t *testing.T, userID, runID string) string {
+	t.Helper()
+	id := uuid.NewString()
+	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
+		VALUES (?, 'payment_reported', ?, ?, ?, ?, ?)`, id, userID, runID, runID, e.clk.Now(), e.clk.Now())
+	return id
+}
+
+func (e *mailEnv) claim(t *testing.T) []string {
+	t.Helper()
+	rows, err := e.repo.Claim(context.Background(), notify.MailKinds, e.clk.Now(), e.clk.Now().Add(-5*time.Minute))
+	require.NoError(t, err)
+	var ids []string
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
+// A row another round holds keeps the next report back; once the lease ran
+// out both are one letter, and that letter starts the six hours.
+func TestRule_NT24_GapAfterALostLease(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	e.confirm(t, sh.org.ID, "org@example.com")
+	ctx, o := sh.ordered(t)
+	sh.addPayment(t, ctx, o.ID, cash(1))
+	sh.clk.Advance(notify.Delay)
+	require.Len(t, e.claim(t), 1) // and the process dies
+	second := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	sh.clk.Advance(5 * time.Minute)
+	assert.Empty(t, e.claim(t), "the lease is live for five minutes")
+	sh.clk.Advance(time.Second)
+	require.Equal(t, 1, e.send(t))
+	assert.Equal(t, 1, e.reportLetters()["org@example.com"])
+	var outcome string
+	require.NoError(t, sh.db.Raw(`SELECT outcome FROM notifications WHERE id = ?`, second).Scan(&outcome).Error)
+	assert.Equal(t, "sent", outcome)
+	e.reportRow(t, sh.org.ID, sh.gb.ID)
+	sh.clk.Advance(6*time.Hour - time.Second)
+	assert.Empty(t, e.claim(t))
+	sh.clk.Advance(time.Second)
+	assert.Len(t, e.claim(t), 1)
+}
+
+// A report that ended without a letter holds nothing back.
+func TestRule_NT24_NothingSentHoldsNothing(t *testing.T) {
+	for _, outcome := range []notify.Outcome{notify.OutcomeSkipped, notify.OutcomeGaveUp} {
+		sh, e := mailShop(t, 0)
+		first := e.reportRow(t, sh.org.ID, sh.gb.ID)
+		require.Len(t, e.claim(t), 1)
+		require.NoError(t, e.repo.Finish(context.Background(), []string{first}, sh.clk.Now(), outcome, sh.clk.Now()))
+		next := e.reportRow(t, sh.org.ID, sh.gb.ID)
+		assert.Equal(t, []string{next}, e.claim(t), outcome)
+	}
+}
+
+// The wait is one person's about one group buy or event.
+func TestRule_NT24_GapIsPerPersonAndSubject(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	helper, _ := sh.helper(t, "helper")
+	first := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	require.Len(t, e.claim(t), 1)
+	require.NoError(t, e.repo.Finish(context.Background(), []string{first}, sh.clk.Now(), notify.OutcomeSent, sh.clk.Now()))
+	e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.Empty(t, e.claim(t))
+	other := e.reportRow(t, sh.org.ID, fixtures.ID("another-gb"))
+	assert.Equal(t, []string{other}, e.claim(t))
+	theirs := e.reportRow(t, helper.ID, sh.gb.ID)
+	assert.Equal(t, []string{theirs}, e.claim(t))
+}
+
+// Rows due together are one letter.
+func TestRule_NT24_DueTogetherOneLetter(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	a := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	require.Len(t, e.claim(t), 1)
+	sh.clk.Advance(5*time.Minute + time.Second)
+	b := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.ElementsMatch(t, []string{a, b}, e.claim(t))
 }
 
 // A report that is waiting does not go early with another letter about the
@@ -121,7 +272,8 @@ func TestRule_NT24_WaitingReportStaysBehind(t *testing.T) {
 	sh.addPayment(t, ctx, o.ID, cash(1))
 	e.exec(t, `INSERT INTO notifications (id, kind, user_id, context_id, subject_id, created_at, not_before)
 		VALUES (gen_random_uuid(), 'made_creator', ?, ?, ?, ?, ?)`, sh.org.ID, sh.gb.ID, sh.gb.ID, sh.clk.Now(), sh.clk.Now())
-	require.Equal(t, 1, e.send(t))
+	require.Equal(t, 1, e.send(t), "the other kind is sent on time")
 	assert.Equal(t, map[string]int{"org@example.com": 1}, e.reportLetters())
 	assert.Empty(t, lastReport(t, sh, sh.org.ID).Outcome)
+	assert.Zero(t, lastReport(t, sh, sh.org.ID).Attempts)
 }

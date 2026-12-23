@@ -1186,7 +1186,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 - `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。一次鎖它好幾列的地方（寫結果、刪除自己、清除、放棄）一律依 `id` 上鎖。
 - 寄信沒開時不寫；寫入的人就是收件人時不寫（NT-16，所有種類都是）；現場報名沒有使用者，不寫。「要記什麼」在改動物件之前算好（寫入之後比較不出改前的樣子）。
   通知列 `not_before` = 現在 + 10 分鐘（確認信與「通知還沒付清的人」是立刻）。
-- `payment_reported` 另外限頻：同一收件人、同一團購或活動，`not_before` 取「現在 + 10 分鐘」與「上一列寄出的時刻（正在寄的取認領時刻）+ 6 小時」較晚的那個，在同一句 `INSERT … SELECT` 裡算（只讀寄件匣自己）。認領同一封時，還沒到時間的 `payment_reported` 列不會被別的信順便帶走。信裡寫寄的當下的筆數，所以晚寄不漏。
+- `payment_reported` 的限頻不在寫入時做（`not_before` 和其他自動通知一樣是現在 + 10 分鐘），在認領時做，見下面第 3 步。
 
 寄信關掉後重新啟動（沒有設定寄信伺服器）：開著時記下、還沒寄出的列原樣留著，沒有排程在跑所以也不放棄；重新打開後的第一輪，建立超過 3 天的標成 `gave_up`，其餘照寄。
 
@@ -1202,7 +1202,7 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 | `store_link` | 訂單適用的超商連結從沒有變成有：`SetOrderPickup`、`UpdateGroupBuy`（改動團購之前先記下哪些超商訂單還沒有連結） | 首頁會列這張訂單的「到超商系統填寫」（`GroupBuy.Todos`） |
 | `manager_added` | 從常用名單加入（`AddManagersFromFavorites`、`AddEventManagersFromFavorites`），只有 `INSERT` 真的寫入的人 | 收件人仍是管理員或創建者、團購或活動沒封存（草稿照寄：管理者打得開） |
 | `made_creator` | 轉讓（`TransferGroupBuy`、`TransferEvent`） | 收件人仍是創建者、沒封存（草稿照寄） |
-| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見上） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看草稿、是否封存） |
+| `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見第 3 步） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看草稿、是否封存） |
 
 **寄信排程**（每分鐘一次，拿一封寄一封；一輪開始 50 秒後不再認領下一封，已經在寄的那封寄完，一封的對話最多 60 秒，所以一輪最久約 110 秒）：
 
@@ -1213,14 +1213,16 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
    WITH head AS MATERIALIZED (
      SELECT id, user_id, context_id FROM notifications
      WHERE done_at IS NULL AND (claimed_at IS NULL OR claimed_at < :now - 5m) AND not_before <= :now AND kind = ANY(:kinds)
+       AND NOT <這一列被擋下，見下>
      ORDER BY <確認信先於訂單與管理，再先於快截止>, not_before, id LIMIT 1 FOR UPDATE SKIP LOCKED),
    letter AS MATERIALIZED (
      SELECT n.id FROM notifications n JOIN head h ON n.context_id = h.context_id AND n.user_id = h.user_id
      WHERE n.done_at IS NULL AND (n.claimed_at IS NULL OR n.claimed_at < :now - 5m)
-     AND (n.kind <> 'payment_reported' OR n.not_before <= :now)
+     AND NOT <這一列被擋下，見下>
      AND <和 head 同一類：確認信、訂單與管理、快截止> FOR UPDATE OF n SKIP LOCKED)
    UPDATE notifications SET claimed_at = :now, attempts = attempts + 1 WHERE id IN (SELECT id FROM letter) RETURNING …;
    ```
+   「被擋下」只用在 `payment_reported`（限頻，NT-24）：同一收件人、同一團購或活動有另一列 `payment_reported` 是 `sent` 而且 `done_at` 在 6 小時內，或正被認領中（`claimed_at` 不到 5 分鐘、還沒結束）。擋下的列不能當 head，也不會被同一團購的別的信帶走，那封信照寄。沒被擋時，一封信帶走那個收件人、那個團購或活動**全部**沒結束、沒人認領中的 `payment_reported` 列，不管 `not_before` 到了沒（退避中的舊列也一起）。所以 6 小時從真的交出去那一刻算，`skipped`、`gave_up` 不擋；兩個程序同一瞬間認領仍可能各寄一封。
 4. 一封信只有一類（額度、開關、關閉連結都跟著類別走）；同一個（種類、對象）只寫一行，那幾列一起結束。組一封信的付款、訂單、報名、活動與團購在一個 `REPEATABLE READ` 唯讀交易裡讀，每個對象讀一次；收件人與寫 token 在交易外。只認領這個版本認得的種類：退回舊版時，較新版本寫的列不認領、不算次數、不擋別的信，升回新版後照寄，或在建立 3 天後放棄、再 30 天後清除。寄之前重讀收件人與事情現在的狀態：收件人沒刪除、沒停權；通知信還要信箱非空且確認過、開關開著；付款紀錄還在、仍是那個人的、狀態還是通知說的那個。不成立的列標 `skipped`，一封裡一列一行，全部不成立就不寄。確認信寄到待確認的信箱（要還沒過期、同一地址 24 小時內不到 3 封、同一位要求者不到 5 封）。
 5. 連線之前先寫一列 `mail_sends` 佔額度（時間、類別、地址的 SHA-256，確認信另記要求者的），再連線；一次對話最多 60 秒。**沒把信的內容交出去就結束的（連不上、TLS、登入失敗、任何一步的 4xx／5xx 拒絕），把那一列刪掉**；交出去之後（對方收下，或沒有回應）留著。程式中途當掉也留著。所以斷線期間的嘗試不佔任何額度。
 6. 寫結果時一律帶 `claimed_at = <我認領的時間>`，用不受關機取消的 context（5 秒）。寫不到（列已被別人重新認領）就算了。所以最壞是同一封寄兩次（`Message-ID` 相同：取那封信裡最小的列 ID），不會漏寄。
