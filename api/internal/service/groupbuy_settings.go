@@ -38,6 +38,14 @@ type GroupBuySettingsInput struct {
 	OrganizerVisibility organizer.Visibility
 	// Who can see it (GB-25); unspecified means everyone.
 	Visibility visibility.Visibility
+	// PX-01; nil: not sent, so an update leaves it as it is.
+	Proxy *ProxySettingsInput
+}
+
+// ProxySettingsInput is GroupBuySettings.proxy as sent.
+type ProxySettingsInput struct {
+	ProposalsOpen bool
+	PendingLimit  int // 0: the default
 }
 
 type PaymentSettingsInput struct {
@@ -66,6 +74,12 @@ const (
 	maxRoundingDigit        = 4
 )
 
+// How many of one member's proposals may wait for review (PX-01).
+const (
+	defaultPendingLimit = 20
+	maxPendingLimit     = 50
+)
+
 // groupBuySettings is a checked GroupBuySettingsInput.
 type groupBuySettings struct {
 	title, description, coverImageKey string
@@ -83,6 +97,7 @@ type groupBuySettings struct {
 	pickupOptions                     []*groupbuy.PickupOption
 	organizerContacts                 organizer.Contacts
 	visibility                        visibility.Visibility
+	proxy                             *ProxySettingsInput // checked; nil: not sent
 }
 
 // parseSettings checks the input. On create, enum settings left
@@ -212,6 +227,16 @@ func parseSettings(in GroupBuySettingsInput, create bool) (*groupBuySettings, er
 	if s.visibility, err = visibility.Parse(in.Visibility); err != nil {
 		return nil, err
 	}
+	if in.Proxy != nil {
+		proxy := *in.Proxy
+		if proxy.PendingLimit == 0 {
+			proxy.PendingLimit = defaultPendingLimit
+		}
+		if proxy.PendingLimit < 1 || proxy.PendingLimit > maxPendingLimit {
+			return nil, invalid("proxy.pending_limit 必須是 1 到 %d", maxPendingLimit)
+		}
+		s.proxy = &proxy
+	}
 	return s, nil
 }
 
@@ -261,6 +286,12 @@ func (s *groupBuySettings) applyTo(gb *groupbuy.GroupBuy, existing []*groupbuy.P
 	gb.TransferInstructions = s.transferInstructions
 	gb.OrganizerContacts = s.organizerContacts
 	gb.Visibility = s.visibility
+	// PX-01: not sent, the group buy keeps what it has; a new one has nothing.
+	if s.proxy != nil {
+		gb.ProposalsOpen, gb.ProposalPendingLimit = s.proxy.ProposalsOpen, s.proxy.PendingLimit
+	} else if gb.ProposalPendingLimit == 0 {
+		gb.ProposalPendingLimit = defaultPendingLimit
+	}
 
 	ids := map[groupbuy.PickupType]string{}
 	for _, o := range existing {

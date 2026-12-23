@@ -129,6 +129,11 @@ type GroupBuy struct {
 	TransferEnabled      bool
 	TransferInstructions string
 
+	// Whether members may propose things to be bought, and how many of one
+	// member's proposals may wait for review (PX-01).
+	ProposalsOpen        bool
+	ProposalPendingLimit int
+
 	PickupOptions []*PickupOption
 	Products      []*Product
 	// How to reach the organizer (GB-23).

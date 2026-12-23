@@ -219,6 +219,7 @@
     - [Product](#buygo-v1-Product)
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
+    - [ProxySettings](#buygo-v1-ProxySettings)
     - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
     - [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest)
     - [RejectPaymentResponse](#buygo-v1-RejectPaymentResponse)
@@ -3306,6 +3307,7 @@ Settings a creator or manager can edit. Used by create and update.
 | pickup_options | [PickupOption](#buygo-v1-PickupOption) | repeated | The full set of offered pickup options. At most one per type. |
 | organizer_contacts | [OrganizerContacts](#buygo-v1-OrganizerContacts) |  | Unset means none (GB-23). |
 | visibility | [ItemVisibility](#buygo-v1-ItemVisibility) |  | Who can see this group buy (GB-25). Unspecified is saved as EVERYONE. |
+| proxy | [ProxySettings](#buygo-v1-ProxySettings) |  | Unlike every other field here, an update that leaves this unset changes nothing of it; a create that leaves it unset means proposals off, with a limit of 20 (PX-01). Every response carries it, for everyone who can read the group buy. |
 
 
 
@@ -3915,6 +3917,22 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | price_original | [string](#string) |  | This spec&#39;s own original price in the group buy&#39;s source currency (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Always empty for the default spec (PR-13). |
 | price_final | [int64](#int64) |  | What one unit of this spec costs in TWD: the spec&#39;s own price_original (or the product&#39;s) converted with the product&#39;s effective rate and rounding (A-2). Equals the product&#39;s price_final when price_original is empty. Order unit prices come from this value. |
 | vip_price_final | [int64](#int64) | optional | What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate. |
+
+
+
+
+
+
+<a name="buygo-v1-ProxySettings"></a>
+
+### ProxySettings
+Whether members may propose things to be bought (PX-01).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposals_open | [bool](#bool) |  |  |
+| pending_limit | [int32](#int32) |  | How many proposals of one member may wait for review: 1 to 50. 0 is saved as 20. |
 
 
 

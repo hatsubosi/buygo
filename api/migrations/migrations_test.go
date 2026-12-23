@@ -46,6 +46,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		OrganizerContacts:          []model.OrganizerContact{{Label: "小安", Platform: "line", Handle: "an"}, {Label: "客服", Platform: "other", Handle: "help"}},
 		OrganizerContactVisibility: "everyone",
 		Visibility:                 "signed_in",
+		ProposalsOpen:              true,
+		ProposalPendingLimit:       7,
 	}
 	pickup := &model.PickupOption{
 		ID: testid.ID("po-1"), GroupBuyID: groupBuy.ID, Type: "store", Fee: 60, InfoMode: "external_link",

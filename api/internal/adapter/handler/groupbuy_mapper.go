@@ -42,6 +42,9 @@ func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {
 		}
 	}
 	in.OrganizerContacts, in.OrganizerVisibility = fromProtoOrganizerContacts(s.OrganizerContacts)
+	if s.Proxy != nil {
+		in.Proxy = &service.ProxySettingsInput{ProposalsOpen: s.Proxy.ProposalsOpen, PendingLimit: int(s.Proxy.PendingLimit)}
+	}
 	for _, o := range s.PickupOptions {
 		in.PickupOptions = append(in.PickupOptions, service.PickupOptionInput{
 			Type:        groupbuy.PickupType(o.Type),
@@ -102,6 +105,10 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 			PickupOptions:     options,
 			OrganizerContacts: toProtoOrganizerContacts(gb.OrganizerContacts),
 			Visibility:        toProtoVisibility(gb.Visibility),
+			Proxy: &v1.ProxySettings{
+				ProposalsOpen: gb.ProposalsOpen,
+				PendingLimit:  safeIntToInt32(gb.ProposalPendingLimit),
+			},
 		},
 		Status:                 toProtoLifecycleStatus(gb.Status),
 		EffectiveStatus:        toProtoLifecycleStatus(v.EffectiveStatus),

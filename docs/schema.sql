@@ -143,6 +143,9 @@ CREATE TABLE group_buys (
     discord_webhook_failed_at  timestamptz,    -- 上次發不出去；有值就不記也不送（NT-27）
     deadline_reminded_for      timestamptz,    -- 已經發過「快截止」的截止時間（NT-28）
     deadline_closed_posted_for timestamptz,    -- 已經發過「已截止」的截止時間（NT-28）
+    proposals_open             boolean NOT NULL DEFAULT false,    -- 開放成員提出商品（PX-01）
+    proposal_pending_limit     integer NOT NULL DEFAULT 20        -- 每人待審核的提出上限（PX-01）
+        CONSTRAINT group_buys_proposal_pending_limit_check CHECK (proposal_pending_limit BETWEEN 1 AND 50),
     CONSTRAINT group_buys_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))
 );
 CREATE INDEX group_buys_status_deadline_idx ON group_buys (status, deadline);
@@ -211,9 +214,12 @@ CREATE TABLE products (
     source_url          text CHECK (source_url IS NULL OR length(source_url) <= 2000),
     sort_order          int NOT NULL DEFAULT 0,
     created_at          timestamptz NOT NULL DEFAULT now(),
-    vip_price_final     bigint CHECK (vip_price_final >= 0)    -- VIP 價（VP-01）；NULL = 沒有
+    vip_price_final     bigint CHECK (vip_price_final >= 0),   -- VIP 價（VP-01）；NULL = 沒有
+    proposed_by         uuid CONSTRAINT products_proposed_by_fkey REFERENCES users (id)
+                                                               -- 代購商品是誰提出的（PX-18）；NULL = 上架商品
 );
 CREATE INDEX products_group_buy_idx ON products (group_buy_id, sort_order);
+CREATE INDEX products_proposed_by_idx ON products (proposed_by) WHERE proposed_by IS NOT NULL;
 
 CREATE TABLE product_specs (
     id                  uuid PRIMARY KEY,

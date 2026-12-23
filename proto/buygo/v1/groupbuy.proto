@@ -458,6 +458,13 @@ message PickupOption {
   string note = 5;
 }
 
+// Whether members may propose things to be bought (PX-01).
+message ProxySettings {
+  bool proposals_open = 1;
+  // How many proposals of one member may wait for review: 1 to 50. 0 is saved as 20.
+  int32 pending_limit = 2;
+}
+
 // Settings a creator or manager can edit. Used by create and update.
 message GroupBuySettings {
   string title = 1;
@@ -487,6 +494,10 @@ message GroupBuySettings {
   OrganizerContacts organizer_contacts = 16;
   // Who can see this group buy (GB-25). Unspecified is saved as EVERYONE.
   ItemVisibility visibility = 17;
+  // Unlike every other field here, an update that leaves this unset changes nothing of it; a
+  // create that leaves it unset means proposals off, with a limit of 20 (PX-01). Every
+  // response carries it, for everyone who can read the group buy.
+  ProxySettings proxy = 18;
 }
 
 message GroupBuy {

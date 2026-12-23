@@ -48,10 +48,13 @@ type GroupBuy struct {
 	OrganizerContacts          []OrganizerContact `gorm:"serializer:json"`
 	OrganizerContactVisibility string
 	Visibility                 string
-	PickupOptions              []*PickupOption `gorm:"foreignKey:GroupBuyID"`
-	Products                   []*Product      `gorm:"foreignKey:GroupBuyID"`
-	CreatedAt                  time.Time
-	UpdatedAt                  time.Time
+	ProposalsOpen              bool
+	// A group buy built without one takes the column's default.
+	ProposalPendingLimit int             `gorm:"default:20"`
+	PickupOptions        []*PickupOption `gorm:"foreignKey:GroupBuyID"`
+	Products             []*Product      `gorm:"foreignKey:GroupBuyID"`
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }
 
 // PickupOption is a row of pickup_options. An empty note is NULL (the
@@ -273,6 +276,8 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		TransferInstructions:   gb.TransferInstructions,
 		OrganizerContacts:      organizerContactsToDomain(gb.OrganizerContacts, gb.OrganizerContactVisibility),
 		Visibility:             visibility.Visibility(gb.Visibility),
+		ProposalsOpen:          gb.ProposalsOpen,
+		ProposalPendingLimit:   gb.ProposalPendingLimit,
 		PickupOptions:          options,
 		Products:               products,
 		CreatedAt:              gb.CreatedAt,
@@ -320,6 +325,8 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 		OrganizerContacts:          organizerContactsFromDomain(gb.OrganizerContacts),
 		OrganizerContactVisibility: organizerVisibilityFromDomain(gb.OrganizerContacts),
 		Visibility:                 visibilityFromDomain(gb.Visibility),
+		ProposalsOpen:              gb.ProposalsOpen,
+		ProposalPendingLimit:       gb.ProposalPendingLimit,
 		PickupOptions:              options,
 		CreatedAt:                  gb.CreatedAt,
 		UpdatedAt:                  gb.UpdatedAt,
