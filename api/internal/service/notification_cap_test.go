@@ -276,6 +276,22 @@ func TestRule_NT24_NothingRidesPastAReportBeingSent(t *testing.T) {
 	assert.Equal(t, []string{other}, e.claim(t))
 }
 
+// Only the recipient's own row about the same group buy makes a new report
+// wait: somebody else's retry does not, nor one about another group buy.
+func TestRule_NT24_OtherPeoplesRetriesHoldNothing(t *testing.T) {
+	sh, e := mailShop(t, 0)
+	helper, _ := sh.helper(t, "helper")
+	for _, row := range []struct{ userID, about string }{{helper.ID, sh.gb.ID}, {sh.org.ID, fixtures.ID("another-gb")}} {
+		id := e.creatorRow(t, row.userID, row.about)
+		require.Equal(t, []string{id}, e.claim(t))
+		claimed := sh.clk.Now()
+		require.NoError(t, e.repo.Postpone(context.Background(), []string{id}, claimed, claimed.Add(time.Hour)))
+		sh.clk.Advance(time.Second)
+	}
+	report := e.reportRow(t, sh.org.ID, sh.gb.ID)
+	assert.Equal(t, []string{report}, e.claim(t))
+}
+
 // Rows due together are one letter.
 func TestRule_NT24_DueTogetherOneLetter(t *testing.T) {
 	sh, e := mailShop(t, 0)
