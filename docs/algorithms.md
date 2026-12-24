@@ -1213,7 +1213,8 @@ FailBundle（BD-38）
 ChangeBundleOwner（BD-23、BD-24）
 3'. 重讀之後：失敗、已下單 → FailedPrecondition；主人或「結算了沒有」和看到的不同 → CONFLICT
 4'. 帶了聯絡方式就先 INSERT 新主人的訂單 … ON CONFLICT DO NOTHING，再用一個敘述依 ID FOR UPDATE 鎖新舊主人的訂單
-    （插入一定在鎖既有的列之前，兩個換主人同時跑不會互等）
+    （插入一定在鎖既有的列之前，兩個換主人同時跑不會互等）。
+    鎖到之後新主人已刪除自己 → NotFound：插入等著他的 `users` 列時刪除可能剛提交
 5. 新主人的上限（BD-14）；已結算的比歸來的個數、金額與 expected_receiver_amount；讀有沒有已確定的分攤
 6. 已結算：UPDATE order_items SET order_id = 新, unit_price = … WHERE id = ? AND order_id = 舊 AND bundle_fallback
    AND status = 'unordered' AND quantity = 讀到的，各一列；兩張訂單的 updated_at
@@ -1223,7 +1224,7 @@ ChangeBundleOwner（BD-23、BD-24）
 
 MoveBundleItem（BD-39）：第 2 步鎖的是那一項商品的全部規格
 3'. 重讀之後：沒結算（開放中 → FailedPrecondition，否則 CONFLICT）、已下單、失敗；主人不是看到的 → CONFLICT
-4'. 對方沒有訂單就先 INSERT，再依 ID 一次鎖原持有人、對方、主人的訂單
+4'. 對方沒有訂單就先 INSERT，再依 ID 一次鎖原持有人、對方、主人的訂單；鎖到之後對方已刪除自己 → NotFound（同上）
 5. 讀那筆明細：不在、持有人或數量和看到的不同 → CONFLICT；之後是狀態、對象、數量、上限、分攤與兩邊金額
 6. 原明細減掉或刪除（WHERE … AND status = 'unordered' AND quantity = 讀到的，一列）、INSERT 一筆給對方；兩張訂單的 updated_at
 7. 對方應付變高的 amount_due 最後寫

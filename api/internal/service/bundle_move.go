@@ -176,6 +176,9 @@ func (s *GroupBuyService) MoveBundleItem(ctx context.Context, in MoveBundleItemI
 		if toOrder == nil {
 			return invalid("這位成員還沒有訂單，要填聯絡方式")
 		}
+		if toOrder.User.Deleted() {
+			return ErrNotFound // deleted while the insert waited for their row
+		}
 		// The orders are read: so are the prices and VIP standing the amounts
 		// are of.
 		if gb, err = tx.GroupBuy(); err != nil {

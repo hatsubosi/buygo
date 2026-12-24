@@ -137,6 +137,9 @@ func (s *GroupBuyService) ChangeBundleOwner(ctx context.Context, in ChangeBundle
 		if toOrder == nil {
 			return invalid("這位成員還沒有訂單，要填聯絡方式")
 		}
+		if toOrder.User.Deleted() {
+			return ErrNotFound // deleted while the insert waited for their row
+		}
 		if fromOrder == nil {
 			return fmt.Errorf("bundle %s: its owner has no order", at.id)
 		}
