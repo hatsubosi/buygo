@@ -118,7 +118,7 @@
           >
             加入其他商品
           </button>
-          @if (unorderedRows().length > 0) {
+          @if (unorderedRows().length > 0 || claimRows().length > 0) {
             <div class="ui-rows ui-rows--flush">
               @for (r of unorderedRows(); track r.specId) {
                 <div class="un" [attr.data-spec]="r.specId" [class.is-lit]="r.changed">
@@ -140,6 +140,20 @@
                   @if (r.warning) {
                     <span class="lim">{{ r.warning }}</span>
                   }
+                </div>
+              }
+              @for (r of claimRows(); track r.item.id) {
+                <div class="od" [attr.data-item]="r.item.id">
+                  <strong class="od__name">{{ r.name }} ×{{ r.item.quantity }}</strong>
+                  @if (r.subtotal) {
+                    <span class="num">{{ r.subtotal }}</span>
+                  }
+                  <span class="od__sub">
+                    <ui-tag tone="neutral">套組</ui-tag>
+                    @if (r.unit) {
+                      <span class="muted">{{ r.unit }}</span>
+                    }
+                  </span>
                 </div>
               }
             </div>

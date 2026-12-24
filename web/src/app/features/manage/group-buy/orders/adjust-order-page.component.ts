@@ -79,6 +79,7 @@ import {
   specIndex,
   specLabel,
   unorderedBySpec,
+  unorderedClaims,
   type PaymentRow,
 } from './order-view';
 import {
@@ -281,6 +282,14 @@ export class AdjustOrderPageComponent implements OnInit {
     });
   });
 
+  protected readonly claimRows = computed(() =>
+    unorderedClaims(this.order()).map((item) => ({
+      item,
+      name: this.itemName(item),
+      ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
+    })),
+  );
+
   private readonly changes = computed(() => desiredItems(this.order(), this.draft()));
   private readonly contactErrors = computed(() => {
     this.contactValue();
@@ -381,10 +390,11 @@ export class AdjustOrderPageComponent implements OnInit {
   }
 
   private itemName(item: OrderItem): string {
-    return specLabel(
+    const name = specLabel(
       this.index().get(item.specId),
       item.specName ? `${item.productName}・${item.specName}` : item.productName,
     );
+    return item.bundleId ? `${name}・第 ${item.bundleNumber} 套` : name;
   }
 
   private nameFromOrder(specId: string): string {
@@ -460,7 +470,8 @@ export class AdjustOrderPageComponent implements OnInit {
     const held = lockedBySpec(this.order());
     for (const [specId, n] of this.draft()) held.set(specId, (held.get(specId) ?? 0) + n);
     const data: AddProductsData = {
-      products: this.products(),
+      // A piece of a bundle is claimed in a named bundle, never added here.
+      products: this.products().filter((p) => !p.bundle),
       vip: this.memberIsVip(),
       held,
       showPrice: this.showPrice(),

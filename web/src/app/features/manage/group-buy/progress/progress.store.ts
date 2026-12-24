@@ -100,17 +100,25 @@ export function totalOf(row: SpecSummaryRow): number {
   return row.quantities.reduce((sum, q) => sum + q.quantity, 0);
 }
 
+/**
+ * The rows that move one spec at a time: a piece of a bundle moves only with
+ * its whole bundle (BD-37).
+ */
+export function perSpec(rows: readonly SpecSummaryRow[]): SpecSummaryRow[] {
+  return rows.filter((r) => !r.bundle);
+}
+
 /** Specs that have goods in `from`, in the response's order. */
 export function rowsIn(rows: readonly SpecSummaryRow[], from: S): SpecSummaryRow[] {
   return rows.filter((r) => quantityIn(r, from) > 0);
 }
 
-/** Every source status that has goods, in status order. */
+/** Every source status that has goods that can be moved, in status order. */
 export function fromOptions(rows: readonly SpecSummaryRow[]): FromOption[] {
   return SOURCES.map((status) => ({
     status,
     label: STATUS_LABELS[status],
-    count: rows.reduce((sum, r) => sum + quantityIn(r, status), 0),
+    count: perSpec(rows).reduce((sum, r) => sum + quantityIn(r, status), 0),
   })).filter((o) => o.count > 0);
 }
 
@@ -178,12 +186,16 @@ export function prefill(rows: readonly SpecSummaryRow[], from: S): Map<string, n
   return new Map(rowsIn(rows, from).map((r) => [r.specId, quantityIn(r, from)]));
 }
 
-/** A fresh selection for `from`: every row ticked, quantities prefilled. */
+/**
+ * A fresh selection for `from`: every row ticked, quantities prefilled. A
+ * bundle's piece is never ticked.
+ */
 export function buildSelection(rows: readonly SpecSummaryRow[], from: S): Selection {
+  const movable = new Set(perSpec(rows).map((r) => r.specId));
   return new Map(
     [...prefill(rows, from)].map(([specId, max]) => [
       specId,
-      { checked: true, quantity: max, max },
+      { checked: movable.has(specId), quantity: max, max },
     ]),
   );
 }

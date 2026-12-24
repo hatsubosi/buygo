@@ -140,13 +140,15 @@ interface Setup {
   /** The group buy has a VIP rate and these user IDs are on its list. */
   vips?: string[];
   vipError?: ConnectError;
+  /** Listed beside PRODUCTS. */
+  moreProducts?: typeof PRODUCTS;
 }
 
 async function setup(o: Setup = {}) {
   const { orderId = 'o1', order = makeOrder(), status, readError, vips, vipError } = o;
   const base = status ? create(GroupBuySchema, { ...GB, effectiveStatus: status }) : GB;
   const gb = vips ? create(GroupBuySchema, { ...base, vipExchangeRate: '0.18' }) : base;
-  const products = PRODUCTS.map((p) =>
+  const products = [...PRODUCTS, ...(o.moreProducts ?? [])].map((p) =>
     create(ProductSchema, {
       ...p,
       specs: p.specs.map((s) =>
@@ -824,5 +826,70 @@ describe('AdjustOrderPageComponent and proposed products', () => {
     button(t.el, '查詢').click();
     await t.settle();
     expect(await offered(t)).toEqual(['p1', 'p2', 'by-u2']);
+  });
+});
+
+describe('bundle claims on an adjusted order', () => {
+  const claim = (id: string, status: S) =>
+    create(OrderItemSchema, {
+      id,
+      specId: 'a',
+      quantity: 1,
+      status,
+      unitPrice: 220n,
+      productName: '公仔',
+      specName: 'A 款',
+      bundleId: 'b1',
+      bundleNumber: 1,
+    });
+  const claimed = () =>
+    makeOrder({
+      items: [item('i2', 'm', 1, S.UNORDERED), claim('c1', S.UNORDERED), claim('c2', S.ORDERED)],
+    });
+
+  it('lists them read-only, named with their bundle', async () => {
+    const t = await setup({ order: claimed() });
+    const rows = [...t.el.querySelectorAll('[data-item="c1"], [data-item="c2"]')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.querySelector('strong')?.textContent?.trim()).toBe('公仔・A 款・第 1 套 ×1');
+      expect(row.querySelector('button, input, ui-stepper')).toBeNull();
+    }
+    expect(t.el.querySelector('[data-spec="a"]')).toBeNull();
+    expect(t.el.querySelector('[data-item="c1"] ui-tag')?.textContent?.trim()).toBe('套組');
+  });
+
+  it('offers no 標為失敗 on a claim: a bundle fails as a whole (BD-37)', async () => {
+    const t = await setup({ order: claimed() });
+    expect(text(t.el.querySelector('[data-item="c2"]'))).not.toContain('標為失敗');
+  });
+
+  it('leaves bundle products out of 加入其他商品', async () => {
+    const box = create(ProductSchema, {
+      id: 'box',
+      name: '公仔盒',
+      bundle: {},
+      specs: [{ id: 'a', name: 'A 款', priceFinal: 220n, bundleQuantity: 1 }],
+    });
+    const t = await setup({ order: claimed(), moreProducts: [box] });
+    button(t.el, '加入其他商品').click();
+    await t.settle();
+    expect(overlay().textContent).toContain('HEATTECH');
+    expect(overlay().textContent).not.toContain('公仔盒');
+  });
+
+  it('saves a change to the ordinary lines without them', async () => {
+    const t = await setup({ order: claimed() });
+    const plus = t.el.querySelector<HTMLButtonElement>(
+      '[data-spec="m"] button[aria-label^="增加"]',
+    );
+    plus?.click();
+    await t.settle();
+    t.el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')?.click();
+    await t.settle();
+    const sent = t.manager.adjustOrder.mock.calls[0][0].items;
+    expect(sent.map((i: { specId: string; quantity: number }) => [i.specId, i.quantity])).toEqual([
+      ['m', 2],
+    ]);
   });
 });

@@ -59,19 +59,27 @@
                   @if (g.proposed) {
                     <ui-tag tone="neutral">代購</ui-tag>
                   }
+                  @if (g.bundle) {
+                    <ui-tag tone="neutral">套組</ui-tag>
+                  }
                   <span class="group-total">共 {{ g.total }} 件</span>
                 </th>
               </tr>
               @for (r of g.rows; track r.row.specId) {
                 <tr [class.is-selected]="r.row.specId === selectedId()">
                   <th scope="row" class="name">
-                    <button
-                      type="button"
-                      [attr.aria-pressed]="r.row.specId === selectedId()"
-                      (click)="open(r.row)"
-                    >
+                    @if (r.row.bundle) {
                       {{ r.spec }}
-                    </button>
+                      <span class="whole">套組要整套處理</span>
+                    } @else {
+                      <button
+                        type="button"
+                        [attr.aria-pressed]="r.row.specId === selectedId()"
+                        (click)="open(r.row)"
+                      >
+                        {{ r.spec }}
+                      </button>
+                    }
                   </th>
                   <td class="count total" [class.zero]="r.total === 0">{{ r.total }}</td>
                   @for (c of r.cells; track c.status) {
@@ -156,27 +164,23 @@
                 @if (g.proposed) {
                   <ui-tag tone="neutral">代購</ui-tag>
                 }
+                @if (g.bundle) {
+                  <ui-tag tone="neutral">套組</ui-tag>
+                }
               </span>
               <span class="muted">共 {{ g.total }} 件</span>
             </h3>
             @for (r of g.rows; track r.row.specId) {
-              <button type="button" class="spec" (click)="open(r.row)">
-                <span class="spec-top">
-                  <span class="spec-name">{{ r.spec }}</span>
-                  <span class="muted">訂購 {{ r.total }}</span>
-                </span>
-                @if (r.unordered > 0 || r.failed > 0) {
-                  <span class="flags">
-                    @if (r.unordered > 0) {
-                      <span>未下單 {{ r.unordered }}</span>
-                    }
-                    @if (r.failed > 0) {
-                      <span class="bad">失敗 {{ r.failed }}</span>
-                    }
-                  </span>
-                }
-                <ui-stations [cells]="r.stations" />
-              </button>
+              @if (r.row.bundle) {
+                <div class="spec spec--whole">
+                  <ng-container [ngTemplateOutlet]="phoneRow" [ngTemplateOutletContext]="{ r }" />
+                  <span class="whole">套組要整套處理</span>
+                </div>
+              } @else {
+                <button type="button" class="spec" (click)="open(r.row)">
+                  <ng-container [ngTemplateOutlet]="phoneRow" [ngTemplateOutletContext]="{ r }" />
+                </button>
+              }
             }
           </section>
         }
@@ -194,6 +198,24 @@
       </ui-sheet>
       <p class="hint">點一列，推進這個規格的狀態。</p>
     </div>
+
+    <ng-template #phoneRow let-r="r">
+      <span class="spec-top">
+        <span class="spec-name">{{ r.spec }}</span>
+        <span class="muted">訂購 {{ r.total }}</span>
+      </span>
+      @if (r.unordered > 0 || r.failed > 0) {
+        <span class="flags">
+          @if (r.unordered > 0) {
+            <span>未下單 {{ r.unordered }}</span>
+          }
+          @if (r.failed > 0) {
+            <span class="bad">失敗 {{ r.failed }}</span>
+          }
+        </span>
+      }
+      <ui-stations [cells]="r.stations" />
+    </ng-template>
 
     <ng-template #tracking>
       <app-tracking-numbers

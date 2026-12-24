@@ -73,7 +73,7 @@
                       <input
                         type="checkbox"
                         [attr.aria-label]="'選取 ' + label(r)"
-                        [disabled]="archived()"
+                        [disabled]="archived() || r.bundle"
                         [checked]="state(r.specId).checked"
                         (change)="toggle(r.specId, $event)"
                       />
@@ -101,7 +101,9 @@
                         (input)="setQuantity(r.specId, $event)"
                       />
                       <span class="remark">
-                        @if (!state(r.specId).checked) {
+                        @if (r.bundle) {
+                          套組要整套處理
+                        } @else if (!state(r.specId).checked) {
                           不推進
                         } @else if (state(r.specId).quantity === 0) {
                           0 件，不送出

@@ -51,6 +51,7 @@ import {
   moveStops,
   nextAfter,
   peopleIn,
+  perSpec,
   quantityIn,
   rowName,
   rowsIn,
@@ -122,7 +123,7 @@ export class ProgressBatchComponent implements OnInit {
 
   /** The route: the goods of every spec at each stop. */
   protected readonly stops = computed(() => {
-    const rows = this.summary();
+    const rows = perSpec(this.summary());
     return moveStops((status) => rows.reduce((sum, r) => sum + quantityIn(r, status), 0));
   });
   /** Nothing to move, goods only in 國內抵達 included: the route is off. */
@@ -137,10 +138,10 @@ export class ProgressBatchComponent implements OnInit {
   protected readonly changed = computed(() => changedSpecs(this.selection()));
   protected readonly lines = computed(() => linesToSend(this.rows(), this.selection()));
   protected readonly totals = computed(() => summarise(this.rows(), this.selection()));
-  protected readonly allChecked = computed(
-    () =>
-      this.rows().length > 0 && this.rows().every((r) => this.selection().get(r.specId)?.checked),
-  );
+  protected readonly allChecked = computed(() => {
+    const rows = perSpec(this.rows());
+    return rows.length > 0 && rows.every((r) => this.selection().get(r.specId)?.checked);
+  });
   protected readonly someChecked = computed(
     () => !this.allChecked() && this.rows().some((r) => this.selection().get(r.specId)?.checked),
   );
@@ -247,7 +248,11 @@ export class ProgressBatchComponent implements OnInit {
 
   protected toggleAll(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    this.selection.update((sel) => new Map([...sel].map(([id, s]) => [id, { ...s, checked }])));
+    const movable = new Set(perSpec(this.rows()).map((r) => r.specId));
+    this.selection.update(
+      (sel) =>
+        new Map([...sel].map(([id, s]) => [id, { ...s, checked: checked && movable.has(id) }])),
+    );
     this.schedule();
   }
 

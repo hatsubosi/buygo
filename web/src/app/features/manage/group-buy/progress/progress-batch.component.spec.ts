@@ -519,3 +519,39 @@ describe('ProgressBatchComponent', () => {
     expect(manager.previewAdvance).not.toHaveBeenCalled();
   });
 });
+
+describe('a bundle on 整批推進', () => {
+  const piece = () => {
+    const r = row('a', 'A 款', { [S.SHIPPED_OVERSEAS]: 4 });
+    r.bundle = true;
+    return r;
+  };
+  const box = (el: HTMLElement) =>
+    must(el.querySelector<HTMLInputElement>('[data-spec="a"] input[type="checkbox"]'));
+
+  it('lists its piece unticked and unable to be ticked, out of the counts', async () => {
+    const t = await setup(managerStub([...ROWS, piece()]));
+    expect(box(t.el).checked).toBe(false);
+    expect(box(t.el).disabled).toBe(true);
+    expect(t.el.querySelector('[data-spec="a"]')?.textContent).toContain('套組要整套處理');
+    expect(stop(t.el, S.SHIPPED_OVERSEAS).querySelector('b')?.dataset['count']).toBe('19');
+    expect(t.el.querySelector('[data-testid="sum-moved"]')?.textContent).toBe('19 件');
+  });
+
+  it('stays unticked through 全選 and is not sent', async () => {
+    const t = await setup(managerStub([...ROWS, piece()]));
+    const all = must(t.el.querySelector<HTMLInputElement>('input[aria-label="全選"]'));
+    expect(all.checked).toBe(true);
+    for (const checked of [false, true]) {
+      all.checked = checked;
+      all.dispatchEvent(new Event('change'));
+      t.fixture.detectChanges();
+    }
+    expect(box(t.el).checked).toBe(false);
+    expect(all.checked).toBe(true);
+    must(t.el.querySelector<HTMLButtonElement>('[data-testid="batch-confirm"]')).click();
+    await t.fixture.whenStable();
+    const sent = t.manager.advanceStatus.mock.calls[0][0].lines;
+    expect(sent.map((l: { specId: string }) => l.specId)).toEqual(['cookie', 'm', 'l']);
+  });
+});

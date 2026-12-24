@@ -138,16 +138,28 @@ export function orderedItems(order: Order | null): OrderItem[] {
   return (order?.items ?? []).filter((i) => i.status !== OrderItemStatus.UNORDERED);
 }
 
-/** Whether 標為失敗 applies: not delivered and not failed already. */
+/**
+ * Whether 標為失敗 applies: not delivered and not failed already, and not a
+ * piece of a bundle, which only fails with its whole bundle (BD-37).
+ */
 export function canFail(item: OrderItem): boolean {
+  if (item.bundleId) return false;
   return item.status !== OrderItemStatus.DELIVERED && item.status !== OrderItemStatus.FAILED;
+}
+
+/**
+ * The unordered bundle claims on the order: listed, not changed here. They are
+ * no part of the quantities per spec below, so a save leaves them as they are.
+ */
+export function unorderedClaims(order: Order | null): OrderItem[] {
+  return (order?.items ?? []).filter((i) => i.bundleId && i.status === OrderItemStatus.UNORDERED);
 }
 
 /** Unordered pieces per spec: what the manager may still change. */
 export function unorderedBySpec(order: Order | null): Map<string, number> {
   const out = new Map<string, number>();
   for (const i of order?.items ?? []) {
-    if (i.status === OrderItemStatus.UNORDERED)
+    if (i.status === OrderItemStatus.UNORDERED && !i.bundleId)
       out.set(i.specId, (out.get(i.specId) ?? 0) + i.quantity);
   }
   return out;
@@ -158,6 +170,7 @@ export function lockedBySpec(order: Order | null): Map<string, number> {
   const out = new Map<string, number>();
   for (const i of order?.items ?? []) {
     if (i.status === OrderItemStatus.UNORDERED || i.status === OrderItemStatus.FAILED) continue;
+    if (i.bundleId) continue;
     out.set(i.specId, (out.get(i.specId) ?? 0) + i.quantity);
   }
   return out;

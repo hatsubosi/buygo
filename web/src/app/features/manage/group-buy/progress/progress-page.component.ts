@@ -58,6 +58,8 @@ export interface ProductGroup {
   product: string;
   /** A member proposed it and it is not listed (they come last, PX-33). */
   proposed: boolean;
+  /** A bundle product: its pieces are not moved one spec at a time. */
+  bundle: boolean;
   total: number;
   rows: {
     row: SpecSummaryRow;
@@ -82,6 +84,7 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
         productId: row.productId,
         product: row.productName,
         proposed: row.memberProposed,
+        bundle: row.bundle,
         total: 0,
         rows: [],
       };
@@ -99,7 +102,7 @@ export function groupRows(rows: readonly SpecSummaryRow[]): ProductGroup[] {
           status,
           quantity,
           // Goods that can still be moved or failed: the number opens the panel on them.
-          movable: status !== S.DELIVERED && status !== S.FAILED,
+          movable: !row.bundle && status !== S.DELIVERED && status !== S.FAILED,
           name: `推進 ${fullName(row)} 在${STATUS_LABELS[status]}的 ${quantity} 件`,
         };
       }),

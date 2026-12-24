@@ -460,3 +460,37 @@ describe('ProgressPageComponent tracking numbers', () => {
     );
   });
 });
+
+describe('a bundle on 到貨進度', () => {
+  const piece = (specId: string, spec: string, quantities: Partial<Record<S, number>>) => {
+    const r = row('box', '公仔盒', specId, spec, quantities);
+    r.bundle = true;
+    return r;
+  };
+  const pieces = [piece('a', 'A 款', { [S.ORDERED]: 2 }), piece('b', 'B 款', { [S.UNORDERED]: 1 })];
+
+  it('lists its pieces with nothing to press, and says why', async () => {
+    const { el } = await setup([...ROWS, ...pieces]);
+    for (const name of ['A 款', 'B 款']) {
+      const tr = [...el.querySelectorAll('tbody tr')].find((t) => t.textContent?.includes(name));
+      expect(tr?.querySelector('button')).toBeNull();
+      expect(tr?.textContent).toContain('套組要整套處理');
+      const card = [...el.querySelectorAll('.phone .spec')].find((c) =>
+        c.textContent?.includes(name),
+      );
+      expect(card?.tagName).toBe('DIV');
+      expect(card?.textContent).toContain('套組要整套處理');
+    }
+    // The ordinary specs still open the panel.
+    expect(el.querySelector('tbody th[scope="row"] button')).not.toBeNull();
+    expect(el.querySelector('.phone button.spec')).not.toBeNull();
+    const group = [...el.querySelectorAll('tbody th[scope="colgroup"]')].at(-1);
+    expect(group?.querySelector('ui-tag')?.textContent?.trim()).toBe('套組');
+  });
+
+  it('offers no 整批推進 when only bundle pieces could move', async () => {
+    const { el } = await setup(pieces);
+    expect(el.querySelector('[data-testid="batch-link"]')).toBeNull();
+    expect(el.textContent).toContain('目前沒有可以推進的商品');
+  });
+});
