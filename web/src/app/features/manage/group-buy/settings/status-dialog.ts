@@ -89,9 +89,11 @@ export class StatusDialogComponent {
   }
 
   protected async readNotes(): Promise<void> {
+    const read = this.data.notes;
+    if (!read) return;
     this.notesFailed.set(false);
     try {
-      this.notes.set(await this.data.notes!());
+      this.notes.set(await read());
     } catch {
       this.notesFailed.set(true);
     }

@@ -241,6 +241,12 @@ afterEach(() => {
   document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
 });
 
+/** The element a test relies on; fails the test where there is none. */
+function must<T>(found: T | null | undefined): T {
+  if (found === null || found === undefined) throw new Error('not found');
+  return found;
+}
+
 describe('AdjustOrderPageComponent', () => {
   it('shows ordered items with 標為失敗, the unordered ones, the amounts and payments', async () => {
     const { el } = await setup();
@@ -895,7 +901,7 @@ describe('bundle claims on an adjusted order', () => {
     // NG0955 is Angular's warning for two rows under one key.
     expect(warn.mock.calls.flat().join(' ')).not.toContain('NG0955');
     warn.mockRestore();
-    const group = t.el.querySelector<HTMLElement>('[data-bundle="b1"]')!;
+    const group = must(t.el.querySelector<HTMLElement>('[data-bundle="b1"]'));
     expect(group.querySelector('h4')?.textContent).toBe('公仔 第 1 套');
     expect(
       [...group.querySelectorAll('[data-item]')].map((r) => r.getAttribute('data-item')),
@@ -912,13 +918,13 @@ describe('bundle claims on an adjusted order', () => {
       moreProducts: [boxWith(false)],
       status: LifecycleStatus.OPEN,
     });
-    const group = t.el.querySelector<HTMLElement>('[data-bundle="b1"]')!;
+    const group = must(t.el.querySelector<HTMLElement>('[data-bundle="b1"]'));
     const buttons = group.querySelectorAll<HTMLButtonElement>('ui-stepper button');
     buttons[buttons.length - 1].click();
     await t.settle();
     expect(buttons[buttons.length - 1].disabled).toBe(true);
     expect(text(group.querySelector('strong'))).toContain('×2');
-    t.el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')!.click();
+    must(t.el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')).click();
     await t.settle();
     expect(t.manager.adjustOrder.mock.calls[0][0].items).toEqual([
       expect.objectContaining({ specId: 'a', bundleId: 'b1', quantity: 2 }),

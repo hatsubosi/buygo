@@ -174,7 +174,8 @@ export class OwnerDialogComponent {
   }
 
   private async read(): Promise<Drawn> {
-    const user = this.user!;
+    const user = this.user;
+    if (!user) throw new Error('nobody was looked up');
     const newId = this.newId;
     const data = await this.data.read();
     const bundle = data.bundles.find((b) => b.id === (this.appoint ? newId : this.data.bundleId));
@@ -190,8 +191,9 @@ export class OwnerDialogComponent {
   }
 
   protected async confirm(): Promise<void> {
-    const preview = this.flow.drawn()?.preview;
-    if (!preview) return;
+    const drawn = this.flow.drawn();
+    const preview = drawn?.preview;
+    if (!drawn || !preview) return;
     if (!preview.receiverHasOrder) {
       this.tried.set(true);
       if (Object.keys(contactErrors(this.contact.getRawValue())).length) return;
@@ -199,15 +201,15 @@ export class OwnerDialogComponent {
     const warned = !!this.warning();
     const contact = this.contact.getRawValue();
     this.ref.submitting.set(true);
-    const sent = await this.flow.send((d) =>
+    const sent = await this.flow.send(() =>
       this.appoint
         ? this.data.open({
-            id: d.newId,
+            id: drawn.newId,
             productId: this.data.productId,
-            userId: d.user.id,
-            contact: d.preview!.receiverHasOrder ? undefined : contactInit(contact),
+            userId: drawn.user.id,
+            contact: preview.receiverHasOrder ? undefined : contactInit(contact),
           })
-        : this.data.change(changeOwnerRequest(d.user.id, d.preview!, contact, warned)),
+        : this.data.change(changeOwnerRequest(drawn.user.id, preview, contact, warned)),
     );
     this.ref.submitting.set(false);
     if (sent) this.ref.close(true);

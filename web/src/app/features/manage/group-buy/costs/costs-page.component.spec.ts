@@ -195,6 +195,12 @@ afterEach(() => {
   document.querySelectorAll('.cdk-overlay-container > *').forEach((n) => n.remove());
 });
 
+/** The element a test relies on; fails the test where there is none. */
+function must<T>(found: T | null | undefined): T {
+  if (found === null || found === undefined) throw new Error('not found');
+  return found;
+}
+
 describe('CostsPageComponent', () => {
   it('offers 編輯 (with 刪除 inside) until a share is confirmed, then only 取消分攤 (CO-05)', async () => {
     const { el, settle } = await setup();
@@ -294,7 +300,7 @@ describe('CostsPageComponent', () => {
 
   it('locks the pricing mode once a bundle was opened, and says why (BD-04)', async () => {
     const { el } = await setup(groupBuy(), [], [{ bundle: { bundles: [{}] } }]);
-    const mode = el.querySelector<HTMLSelectElement>('[data-testid="pricing-mode"]')!;
+    const mode = must(el.querySelector<HTMLSelectElement>('[data-testid="pricing-mode"]'));
     expect(mode.disabled).toBe(true);
     const why = mode.getAttribute('aria-describedby');
     expect(text(el.querySelector(`#${why}`))).toBe('已經開過套，不能改計價方式與幣別');

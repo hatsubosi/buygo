@@ -215,6 +215,7 @@ export class MoveDialogComponent {
     const share = piece?.shares.find((s) => s.orderItemId === this.data.orderItemId);
     const movable =
       bundle &&
+      piece &&
       share &&
       !!bundle.settledAt &&
       !bundle.orderedAt &&
@@ -222,7 +223,7 @@ export class MoveDialogComponent {
       share.status === S.UNORDERED;
     if (!movable) return { data, quantity: 0 };
     const product = data.products.find((p) => p.id === bundle.productId);
-    const line = { bundle, share, piece: pieceName(product, piece!.specId) };
+    const line = { bundle, share, piece: pieceName(product, piece.specId) };
     const owner = bundle.owner;
     const to =
       this.target ??
@@ -242,7 +243,8 @@ export class MoveDialogComponent {
   protected async confirm(): Promise<void> {
     const drawn = this.flow.drawn();
     const preview = drawn?.preview;
-    if (!drawn?.line || !preview) return;
+    const to = drawn?.to;
+    if (!drawn?.line || !preview || !to) return;
     if (!preview.receiverHasOrder) {
       this.tried.set(true);
       if (Object.keys(contactErrors(this.contact.getRawValue())).length) return;
@@ -252,10 +254,10 @@ export class MoveDialogComponent {
     const contact = this.contact.getRawValue();
     let lost = false;
     this.ref.submitting.set(true);
-    const sent = await this.flow.send(async (d) => {
+    const sent = await this.flow.send(async () => {
       try {
         await this.data.move(
-          moveRequest(this.data.orderItemId, d.quantity, d.to!.id, d.preview!, contact, warned),
+          moveRequest(this.data.orderItemId, drawn.quantity, to.id, preview, contact, warned),
         );
       } catch (err) {
         lost = outcomeUnknown(err);

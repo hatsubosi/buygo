@@ -257,23 +257,14 @@ export class AdvanceDialogComponent {
     }
     const from = this.from();
     const to = this.to();
+    // The bundles as drawn: rows() is built from them.
     const choices = this.selected().map((r) => ({
-      id: r.bundle.id,
+      bundle: r.bundle,
       skip: new Set(r.pieces.filter((p) => !p.checked).map((p) => p.specId)),
     }));
     this.ref.submitting.set(true);
-    const sent = await this.flow.send((drawn) =>
-      this.data.advance(
-        advanceRequest(
-          this.data.groupBuyId,
-          from,
-          to,
-          choices.map((c) => ({
-            bundle: drawn.bundles.find((b) => b.id === c.id)!,
-            skip: c.skip,
-          })),
-        ),
-      ),
+    const sent = await this.flow.send(() =>
+      this.data.advance(advanceRequest(this.data.groupBuyId, from, to, choices)),
     );
     this.ref.submitting.set(false);
     if (sent) this.ref.close(true);

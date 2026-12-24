@@ -362,12 +362,12 @@ async function render<C>(component: Type<C>, data: object) {
   const button = (text: string) =>
     [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
   const click = async (text: string) => {
-    button(text)!.click();
+    must(button(text)).click();
     await settle();
   };
   const text = (id: string) => el.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? '';
   const find = async (userId: string) => {
-    const input = el.querySelector<HTMLInputElement>('[data-testid="user-id"]')!;
+    const input = must(el.querySelector<HTMLInputElement>('[data-testid="user-id"]'));
     input.value = userId;
     await click('查詢');
   };
@@ -399,6 +399,12 @@ const moveData = (of: Partial<MoveDialogData> = {}): MoveDialogData => ({
   move: vi.fn(async () => ({})),
   ...of,
 });
+
+/** The element a test relies on; fails the test where there is none. */
+function must<T>(found: T | null | undefined): T {
+  if (found === null || found === undefined) throw new Error('not found');
+  return found;
+}
 
 const failData = (of: Partial<FailDialogData> & { bundles?: Bundle[] } = {}): FailDialogData => ({
   bundleId: 'bd1',
@@ -560,10 +566,10 @@ describe('opening a bundle', () => {
     );
     await t.click('請阿哲當主人');
     expect(open).not.toHaveBeenCalled();
-    const select = t.el.querySelector<HTMLSelectElement>('select')!;
+    const select = must(t.el.querySelector<HTMLSelectElement>('select'));
     select.selectedIndex = 1;
     select.dispatchEvent(new Event('change'));
-    const handle = t.el.querySelector<HTMLInputElement>('[data-field="handle"]')!;
+    const handle = must(t.el.querySelector<HTMLInputElement>('[data-field="handle"]'));
     handle.value = 'zhe';
     handle.dispatchEvent(new Event('input'));
     await t.click('請阿哲當主人');
@@ -738,7 +744,7 @@ describe('提前下單 and 整套推進', () => {
     });
     const d = data({ order: false, bundleIds: ['bd1'], read: reads([ordered]) });
     const t = await render(AdvanceDialogComponent, d);
-    t.el.querySelector<HTMLButtonElement>(`button[data-status="${S.ORDERED}"]`)!.click();
+    must(t.el.querySelector<HTMLButtonElement>(`button[data-status="${S.ORDERED}"]`)).click();
     await t.settle();
     expect(t.el.querySelector(`[data-to="${S.FAILED}"]`)).toBeNull();
     const second = t.el.querySelectorAll<HTMLInputElement>('.pieces input')[1];
@@ -790,7 +796,7 @@ async function setup(bundles: Bundle[] | Error, archived = false) {
       (b) => b.getAttribute('aria-label') ?? b.textContent?.trim(),
     );
   const open = async () => {
-    el.querySelector<HTMLButtonElement>('[aria-expanded]')!.click();
+    must(el.querySelector<HTMLButtonElement>('[aria-expanded]')).click();
     await settle();
   };
   const lines = () =>
@@ -906,7 +912,9 @@ describe('the bundles on 到貨進度', () => {
     const t = await setup([openOne()]);
     const dialog = TestBed.inject(UiDialog);
     const open = vi.spyOn(dialog, 'open').mockReturnValue({ closed: NEVER } as never);
-    t.el.querySelector<HTMLButtonElement>('[aria-label="整套標成失敗：公仔盒 第 1 套"]')!.click();
+    must(
+      t.el.querySelector<HTMLButtonElement>('[aria-label="整套標成失敗：公仔盒 第 1 套"]'),
+    ).click();
     const data = open.mock.calls[0][1]?.data as FailDialogData;
     t.groupBuys.listBundles.mockResolvedValueOnce([settledOne()]);
     const read = await data.read();

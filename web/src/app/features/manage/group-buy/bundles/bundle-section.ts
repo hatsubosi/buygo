@@ -183,17 +183,18 @@ export class BundleSectionComponent implements OnInit {
 
   protected readonly blocks = computed(() => {
     const data = this.data();
-    return (data?.products ?? []).map((product) => {
-      const cards = (data?.bundles ?? [])
+    if (!data) return [];
+    return data.products.map((product) => {
+      const cards = data.bundles
         .filter((b) => b.productId === product.id)
-        .map((b) => cardOf(b, product, data!.open));
+        .map((b) => cardOf(b, product, data.open));
       const live = cards.filter((c) => c.state !== 'failed').length;
       const max = product.bundle?.maxBundles ?? 0;
       return {
         product,
         cards,
         count: `已開 ${live} / 最多 ${max} 套`,
-        canOpen: !!data?.open && live < max,
+        canOpen: data.open && live < max,
         /** A bundle still to be ordered or moved on. */
         movable: cards.filter((c) => c.canOrder || c.canAdvance).map((c) => c.bundle.id),
       };
