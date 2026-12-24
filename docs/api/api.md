@@ -199,6 +199,10 @@
     - [ListGroupBuysResponse](#buygo-v1-ListGroupBuysResponse)
     - [ListManagerGroupBuysRequest](#buygo-v1-ListManagerGroupBuysRequest)
     - [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse)
+    - [ListMyProposalsRequest](#buygo-v1-ListMyProposalsRequest)
+    - [ListMyProposalsResponse](#buygo-v1-ListMyProposalsResponse)
+    - [ListProposalsRequest](#buygo-v1-ListProposalsRequest)
+    - [ListProposalsResponse](#buygo-v1-ListProposalsResponse)
     - [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest)
     - [ListRateRoundingTemplatesResponse](#buygo-v1-ListRateRoundingTemplatesResponse)
     - [ListSpecTemplatesRequest](#buygo-v1-ListSpecTemplatesRequest)
@@ -219,6 +223,10 @@
     - [Product](#buygo-v1-Product)
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
+    - [Proposal](#buygo-v1-Proposal)
+    - [ProposalInput](#buygo-v1-ProposalInput)
+    - [ProposeProductRequest](#buygo-v1-ProposeProductRequest)
+    - [ProposeProductResponse](#buygo-v1-ProposeProductResponse)
     - [ProxySettings](#buygo-v1-ProxySettings)
     - [RateRoundingTemplate](#buygo-v1-RateRoundingTemplate)
     - [RejectPaymentRequest](#buygo-v1-RejectPaymentRequest)
@@ -263,6 +271,8 @@
     - [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse)
     - [UpdateMyPickupRequest](#buygo-v1-UpdateMyPickupRequest)
     - [UpdateMyPickupResponse](#buygo-v1-UpdateMyPickupResponse)
+    - [UpdateMyProposalRequest](#buygo-v1-UpdateMyProposalRequest)
+    - [UpdateMyProposalResponse](#buygo-v1-UpdateMyProposalResponse)
     - [UpdateOrderAdjustmentRequest](#buygo-v1-UpdateOrderAdjustmentRequest)
     - [UpdateOrderAdjustmentResponse](#buygo-v1-UpdateOrderAdjustmentResponse)
     - [UpdateProductRequest](#buygo-v1-UpdateProductRequest)
@@ -273,6 +283,8 @@
     - [UpdateSpecTemplateResponse](#buygo-v1-UpdateSpecTemplateResponse)
     - [UpdateTrackingNumberRequest](#buygo-v1-UpdateTrackingNumberRequest)
     - [UpdateTrackingNumberResponse](#buygo-v1-UpdateTrackingNumberResponse)
+    - [WithdrawMyProposalRequest](#buygo-v1-WithdrawMyProposalRequest)
+    - [WithdrawMyProposalResponse](#buygo-v1-WithdrawMyProposalResponse)
   
     - [CostKind](#buygo-v1-CostKind)
     - [OrderFilter](#buygo-v1-OrderFilter)
@@ -282,6 +294,7 @@
     - [PickupTiming](#buygo-v1-PickupTiming)
     - [PickupType](#buygo-v1-PickupType)
     - [PricingMode](#buygo-v1-PricingMode)
+    - [ProposalStatus](#buygo-v1-ProposalStatus)
     - [RoundingMethod](#buygo-v1-RoundingMethod)
     - [SplitMethod](#buygo-v1-SplitMethod)
   
@@ -3527,6 +3540,74 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-ListMyProposalsRequest"></a>
+
+### ListMyProposalsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListMyProposalsResponse"></a>
+
+### ListMyProposalsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposals | [Proposal](#buygo-v1-Proposal) | repeated | Newest first; one member has at most 100 (PX-06). |
+| has_contact | [bool](#bool) |  | Proposing again needs no contact. |
+| notice_agreed | [bool](#bool) |  | Proposing again needs no agreement to the notice. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListProposalsRequest"></a>
+
+### ListProposalsRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| status | [ProposalStatus](#buygo-v1-ProposalStatus) |  | UNSPECIFIED: all of them. |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListProposalsResponse"></a>
+
+### ListProposalsResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposals | [Proposal](#buygo-v1-Proposal) | repeated | The waiting ones first, oldest first; then by when decided, newest first. |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+| pending_count | [int32](#int32) |  | All that wait for review, whatever the filter. |
+
+
+
+
+
+
 <a name="buygo-v1-ListRateRoundingTemplatesRequest"></a>
 
 ### ListRateRoundingTemplatesRequest
@@ -3920,6 +4001,92 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | price_original | [string](#string) |  | This spec&#39;s own original price in the group buy&#39;s source currency (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Always empty for the default spec (PR-13). |
 | price_final | [int64](#int64) |  | What one unit of this spec costs in TWD: the spec&#39;s own price_original (or the product&#39;s) converted with the product&#39;s effective rate and rounding (A-2). Equals the product&#39;s price_final when price_original is empty. Order unit prices come from this value. |
 | vip_price_final | [int64](#int64) | optional | What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate. |
+
+
+
+
+
+
+<a name="buygo-v1-Proposal"></a>
+
+### Proposal
+Something a member asks to have bought. Only its proposer and the people who run
+the group buy read it (PX-22).
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| id | [string](#string) |  |  |
+| group_buy_id | [string](#string) |  |  |
+| proposer | [UserRef](#buygo-v1-UserRef) |  | Set only for the people who run the group buy. |
+| url | [string](#string) |  | Empty once cleared. |
+| name | [string](#string) |  |  |
+| spec_name | [string](#string) |  |  |
+| price_original | [string](#string) |  |  |
+| source_currency | [string](#string) |  |  |
+| quantity | [int32](#int32) |  |  |
+| note | [string](#string) |  |  |
+| status | [ProposalStatus](#buygo-v1-ProposalStatus) |  |  |
+| version | [int32](#int32) |  | Goes up with every edit; a review sends it back. |
+| reject_reason | [string](#string) |  |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| decided_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
+| product_id | [string](#string) |  | The product made on acceptance; empty if it was deleted. |
+| cancelled | [bool](#bool) |  | Accepted, but the member&#39;s order holds nothing of it any more. |
+| converted | [bool](#bool) |  | Accepted, and the product is now listed for everyone. |
+
+
+
+
+
+
+<a name="buygo-v1-ProposalInput"></a>
+
+### ProposalInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| url | [string](#string) |  | Where to find it: https only. |
+| name | [string](#string) |  |  |
+| spec_name | [string](#string) |  |  |
+| price_original | [string](#string) |  | In the group buy&#39;s source currency. |
+| quantity | [int32](#int32) |  |  |
+| note | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ProposeProductRequest"></a>
+
+### ProposeProductRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| group_buy_id | [string](#string) |  |  |
+| proposal | [ProposalInput](#buygo-v1-ProposalInput) |  |  |
+| contact | [Contact](#buygo-v1-Contact) |  | Left out: the contact of an earlier proposal, or else of the order. The note is not used. |
+| notice_agreed | [bool](#bool) |  | Required while the group buy has a notice and neither the order nor an earlier proposal agreed to it. |
+
+
+
+
+
+
+<a name="buygo-v1-ProposeProductResponse"></a>
+
+### ProposeProductResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal | [Proposal](#buygo-v1-Proposal) |  |  |
 
 
 
@@ -4634,6 +4801,37 @@ whatever the organizer typed.
 
 
 
+<a name="buygo-v1-UpdateMyProposalRequest"></a>
+
+### UpdateMyProposalRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal_id | [string](#string) |  |  |
+| proposal | [ProposalInput](#buygo-v1-ProposalInput) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-UpdateMyProposalResponse"></a>
+
+### UpdateMyProposalResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal | [Proposal](#buygo-v1-Proposal) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-UpdateOrderAdjustmentRequest"></a>
 
 ### UpdateOrderAdjustmentRequest
@@ -4789,6 +4987,31 @@ whatever the organizer typed.
 
 
 
+
+<a name="buygo-v1-WithdrawMyProposalRequest"></a>
+
+### WithdrawMyProposalRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| proposal_id | [string](#string) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-WithdrawMyProposalResponse"></a>
+
+### WithdrawMyProposalResponse
+
+
+
+
+
+
  
 
 
@@ -4910,6 +5133,20 @@ When members choose how to receive their goods.
 
 
 
+<a name="buygo-v1-ProposalStatus"></a>
+
+### ProposalStatus
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PROPOSAL_STATUS_UNSPECIFIED | 0 |  |
+| PROPOSAL_STATUS_PENDING | 1 |  |
+| PROPOSAL_STATUS_ACCEPTED | 2 |  |
+| PROPOSAL_STATUS_REJECTED | 3 |  |
+
+
+
 <a name="buygo-v1-RoundingMethod"></a>
 
 ### RoundingMethod
@@ -4982,6 +5219,11 @@ GroupBuyService manages group buying projects, products, and pricing.
 | AddMyPayment | [AddMyPaymentRequest](#buygo-v1-AddMyPaymentRequest) | [AddMyPaymentResponse](#buygo-v1-AddMyPaymentResponse) | AddMyPayment reports a payment. It starts as pending. At most 10 pending records per order. Access: Authenticated (order owner) |
 | UpdateMyPayment | [UpdateMyPaymentRequest](#buygo-v1-UpdateMyPaymentRequest) | [UpdateMyPaymentResponse](#buygo-v1-UpdateMyPaymentResponse) | UpdateMyPayment edits one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
 | DeleteMyPayment | [DeleteMyPaymentRequest](#buygo-v1-DeleteMyPaymentRequest) | [DeleteMyPaymentResponse](#buygo-v1-DeleteMyPaymentResponse) | DeleteMyPayment deletes one of the caller&#39;s pending payment records. Access: Authenticated (order owner) |
+| ProposeProduct | [ProposeProductRequest](#buygo-v1-ProposeProductRequest) | [ProposeProductResponse](#buygo-v1-ProposeProductResponse) | ProposeProduct asks the organizer to buy something (PX-02 to PX-06). Access: Authenticated |
+| UpdateMyProposal | [UpdateMyProposalRequest](#buygo-v1-UpdateMyProposalRequest) | [UpdateMyProposalResponse](#buygo-v1-UpdateMyProposalResponse) | UpdateMyProposal rewrites a pending proposal while the group buy is open (PX-07). Access: Authenticated (proposer) |
+| WithdrawMyProposal | [WithdrawMyProposalRequest](#buygo-v1-WithdrawMyProposalRequest) | [WithdrawMyProposalResponse](#buygo-v1-WithdrawMyProposalResponse) | WithdrawMyProposal deletes a pending proposal, until the group buy is archived (PX-07). Access: Authenticated (proposer) |
+| ListMyProposals | [ListMyProposalsRequest](#buygo-v1-ListMyProposalsRequest) | [ListMyProposalsResponse](#buygo-v1-ListMyProposalsResponse) | ListMyProposals lists the caller&#39;s proposals in a group buy. Access: Authenticated |
+| ListProposals | [ListProposalsRequest](#buygo-v1-ListProposalsRequest) | [ListProposalsResponse](#buygo-v1-ListProposalsResponse) | ListProposals lists every proposal of a group buy. Access: Authenticated (creator or manager) |
 | ListGroupBuyOrders | [ListGroupBuyOrdersRequest](#buygo-v1-ListGroupBuyOrdersRequest) | [ListGroupBuyOrdersResponse](#buygo-v1-ListGroupBuyOrdersResponse) | ListGroupBuyOrders lists orders of a group buy with member names and money summaries. Access: Authenticated (creator or manager) |
 | GetOrder | [GetOrderRequest](#buygo-v1-GetOrderRequest) | [GetOrderResponse](#buygo-v1-GetOrderResponse) | GetOrder returns one order in full for the manager screens. Access: Authenticated (creator or manager) |
 | GetOrderByPickupCode | [GetOrderByPickupCodeRequest](#buygo-v1-GetOrderByPickupCodeRequest) | [GetOrderByPickupCodeResponse](#buygo-v1-GetOrderByPickupCodeResponse) | GetOrderByPickupCode finds the order a scanned pickup code belongs to (QR-04). An unknown code and a caller who does not manage that group buy get the same NotFound. Access: Authenticated (creator or manager of the order&#39;s group buy) |

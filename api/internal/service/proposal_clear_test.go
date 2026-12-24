@@ -199,7 +199,11 @@ func TestRule_PX37_ContactKeptOnlyWhilePending(t *testing.T) {
 	assert.ElementsMatch(t, []string{users["pending only"], users["pending and rejected"]}, left)
 	// Restored, what waits is still there to be reviewed.
 	sh.to(t, groupbuy.GroupBuyStatusEnded)
-	assert.Equal(t, 2, sh.scalar(t, `SELECT count(*) FROM proposals WHERE status = 'pending'`))
+	waiting, err := sh.svc.ListProposals(sh.orgCtx, sh.gb.ID, groupbuy.ProposalPending, 0, 0)
+	require.NoError(t, err)
+	require.Len(t, waiting.Proposals, 2)
+	assert.Empty(t, waiting.Proposals[0].URL, "cleared")
+	assert.Equal(t, "想買的", waiting.Proposals[0].Name)
 	assert.Zero(t, sh.clear(t), "a restored group buy keeps the rest")
 }
 

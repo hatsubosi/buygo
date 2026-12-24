@@ -257,6 +257,28 @@ service GroupBuyService {
   // Access: Authenticated (order owner)
   rpc DeleteMyPayment(DeleteMyPaymentRequest) returns (DeleteMyPaymentResponse);
 
+  // --- Proposals (proxy mode) ---
+
+  // ProposeProduct asks the organizer to buy something (PX-02 to PX-06).
+  // Access: Authenticated
+  rpc ProposeProduct(ProposeProductRequest) returns (ProposeProductResponse);
+
+  // UpdateMyProposal rewrites a pending proposal while the group buy is open (PX-07).
+  // Access: Authenticated (proposer)
+  rpc UpdateMyProposal(UpdateMyProposalRequest) returns (UpdateMyProposalResponse);
+
+  // WithdrawMyProposal deletes a pending proposal, until the group buy is archived (PX-07).
+  // Access: Authenticated (proposer)
+  rpc WithdrawMyProposal(WithdrawMyProposalRequest) returns (WithdrawMyProposalResponse);
+
+  // ListMyProposals lists the caller's proposals in a group buy.
+  // Access: Authenticated
+  rpc ListMyProposals(ListMyProposalsRequest) returns (ListMyProposalsResponse);
+
+  // ListProposals lists every proposal of a group buy.
+  // Access: Authenticated (creator or manager)
+  rpc ListProposals(ListProposalsRequest) returns (ListProposalsResponse);
+
   // --- Orders, manager side ---
 
   // ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
@@ -1610,4 +1632,110 @@ message RemindUnpaidGroupBuyRequest {
 message RemindUnpaidGroupBuyResponse {
   // How many people a letter was recorded for.
   int32 recipient_count = 1;
+}
+
+enum ProposalStatus {
+  PROPOSAL_STATUS_UNSPECIFIED = 0;
+  PROPOSAL_STATUS_PENDING = 1;
+  PROPOSAL_STATUS_ACCEPTED = 2;
+  PROPOSAL_STATUS_REJECTED = 3;
+}
+
+// Something a member asks to have bought. Only its proposer and the people who run
+// the group buy read it (PX-22).
+message Proposal {
+  string id = 1;
+  string group_buy_id = 2;
+  // Set only for the people who run the group buy.
+  UserRef proposer = 3;
+  // Empty once cleared.
+  string url = 4;
+  string name = 5;
+  string spec_name = 6;
+  string price_original = 7;
+  string source_currency = 8;
+  int32 quantity = 9;
+  string note = 10;
+  ProposalStatus status = 11;
+  // Goes up with every edit; a review sends it back.
+  int32 version = 12;
+  string reject_reason = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp decided_at = 15;
+  // The product made on acceptance; empty if it was deleted.
+  string product_id = 16;
+  // Accepted, but the member's order holds nothing of it any more.
+  bool cancelled = 17;
+  // Accepted, and the product is now listed for everyone.
+  bool converted = 18;
+}
+
+message ProposalInput {
+  // Where to find it: https only.
+  string url = 1;
+  string name = 2;
+  string spec_name = 3;
+  // In the group buy's source currency.
+  string price_original = 4;
+  int32 quantity = 5;
+  string note = 6;
+}
+
+message ProposeProductRequest {
+  string group_buy_id = 1;
+  ProposalInput proposal = 2;
+  // Left out: the contact of an earlier proposal, or else of the order. The note is not used.
+  Contact contact = 3;
+  // Required while the group buy has a notice and neither the order nor an earlier
+  // proposal agreed to it.
+  bool notice_agreed = 4;
+}
+
+message ProposeProductResponse {
+  Proposal proposal = 1;
+}
+
+message UpdateMyProposalRequest {
+  string proposal_id = 1;
+  ProposalInput proposal = 2;
+}
+
+message UpdateMyProposalResponse {
+  Proposal proposal = 1;
+}
+
+message WithdrawMyProposalRequest {
+  string proposal_id = 1;
+}
+
+message WithdrawMyProposalResponse {}
+
+message ListMyProposalsRequest {
+  string group_buy_id = 1;
+  Page page = 2;
+}
+
+message ListMyProposalsResponse {
+  // Newest first; one member has at most 100 (PX-06).
+  repeated Proposal proposals = 1;
+  // Proposing again needs no contact.
+  bool has_contact = 2;
+  // Proposing again needs no agreement to the notice.
+  bool notice_agreed = 3;
+  PageInfo page_info = 4;
+}
+
+message ListProposalsRequest {
+  string group_buy_id = 1;
+  // UNSPECIFIED: all of them.
+  ProposalStatus status = 2;
+  Page page = 3;
+}
+
+message ListProposalsResponse {
+  // The waiting ones first, oldest first; then by when decided, newest first.
+  repeated Proposal proposals = 1;
+  PageInfo page_info = 2;
+  // All that wait for review, whatever the filter.
+  int32 pending_count = 3;
 }

@@ -600,6 +600,52 @@ func TestRule_PG01_ListsArePaged(t *testing.T) {
 			}}
 	}
 
+	// A member's proposals, and every proposal of a group buy: the waiting
+	// ones oldest first, then the decided ones newest first.
+	proposals := func(t *testing.T, decided int) (*GroupBuyHandler, context.Context, context.Context, string, []timed) {
+		db, h, ctx := newGBHandler(t)
+		gb := createGBProto(t, h, ctx, settingsProto())
+		setGBStatus(t, db, gb.Id, "open")
+		member := mkUser(t, db, uid(900), "提出者", user.RoleUser)
+		rows := pgRows(1)
+		isDecided := map[string]bool{}
+		for _, r := range rows[:decided] {
+			isDecided[r.id] = true
+		}
+		insertDescending(rows, func(r timed) {
+			status, by, at := "pending", any(nil), any(nil)
+			if isDecided[r.id] {
+				status, by, at = "rejected", member.ID, r.at
+			}
+			require.NoError(t, db.Exec(`INSERT INTO proposals (id, group_buy_id, user_id, name, price_original, source_currency,
+					quantity, status, decided_by, decided_at, created_at, updated_at)
+				VALUES (?, ?, ?, 'n', 1, 'JPY', 1, ?, ?, ?, ?, ?)`, r.id, gb.Id, member.ID, status, by, at, r.at, r.at).Error)
+		})
+		return h, ctx, fixtures.AuthContext(member), gb.Id, rows
+	}
+	cases["ListMyProposals"] = func(t *testing.T) pagedList {
+		h, _, member, id, rows := proposals(t, 0)
+		return pagedList{name: "ListMyProposals", want: orderTimed(rows, true),
+			read: func(p *v1.Page) ([]string, int32, error) {
+				r, err := h.ListMyProposals(member, connect.NewRequest(&v1.ListMyProposalsRequest{GroupBuyId: id, Page: p}))
+				if err != nil {
+					return nil, 0, err
+				}
+				return idList(r.Msg.Proposals, func(x *v1.Proposal) string { return x.Id }), r.Msg.PageInfo.GetTotal(), nil
+			}}
+	}
+	cases["ListProposals"] = func(t *testing.T) pagedList {
+		h, org, _, id, rows := proposals(t, 3)
+		return pagedList{name: "ListProposals", want: append(orderTimed(rows[3:], false), orderTimed(rows[:3], true)...),
+			read: func(p *v1.Page) ([]string, int32, error) {
+				r, err := h.ListProposals(org, connect.NewRequest(&v1.ListProposalsRequest{GroupBuyId: id, Page: p}))
+				if err != nil {
+					return nil, 0, err
+				}
+				return idList(r.Msg.Proposals, func(x *v1.Proposal) string { return x.Id }), r.Msg.PageInfo.GetTotal(), nil
+			}}
+	}
+
 	for _, name := range pgListRPCs() {
 		build, ok := cases[name]
 		if !assert.True(t, ok, "%s is a list RPC with no row in TestRule_PG01_ListsArePaged", name) {
@@ -686,5 +732,5 @@ func TestRule_PG01_EveryListRPCHasPageAndPageInfo(t *testing.T) {
 		}
 		return true
 	})
-	assert.Len(t, checked, 19, "the RPCs found: %v", checked)
+	assert.Len(t, checked, 21, "the RPCs found: %v", checked)
 }

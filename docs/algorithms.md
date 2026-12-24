@@ -40,6 +40,7 @@
 | `UpdateMyPickup`、`SetOrderPickup` | 交易一開始對訂單所屬的團購列 `FOR SHARE`，之後才讀 `pickup_options`、再鎖訂單列 | 選取貨方式與「拿掉這種取貨方式」（GB-20）同時發生 |
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
+| `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出同時發生 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
 | `DeleteProduct`、`UpdateProduct` 刪規格 | 先依 ID 由小到大 `FOR UPDATE` 鎖住要刪的規格列，再查有沒有明細（PR-05） | 刪規格與同時的下單 |
 
@@ -1295,3 +1296,24 @@ REF：一個 REPEATABLE READ、唯讀交易讀四個物件鍵欄位，加上目�
 **清除**：刪除自己時（A-13c）在同一筆交易刪 `email_changes`，清 `email_confirmed_at`、`unsubscribe_token`、兩個開關設 `false`，最後刪自己的 `notifications`（先依 `id` 鎖）；`mail_sends` 不動（它不指向任何人，上限才不會被刪除重置）。
 停權不清資料，寄的時候擋掉（停權期間的事標 `skipped`，不補寄）。每日清除：結束 30 天的 `notifications`（依 `id` `FOR UPDATE SKIP LOCKED`）、過期的 `email_changes`、48 小時前的 `mail_sends`。
 從備份還原時，`deploy/restore.sh` 匯入後、API 啟動前，把所有沒結束的列標成 `skipped`。
+
+## A-21 代購的提出（ProposeProduct、UpdateMyProposal、WithdrawMyProposal、兩個清單，PX-02 到 PX-07、PX-22）
+
+```
+ProposeProduct：
+  團購 FOR SHARE → 讀團購；看不到 → NotFound；不是實際開放中 → NOT_OPEN；開關沒開 → FailedPrecondition；才回報欄位與聯絡方式的錯誤（PX-03）
+  讀他在這個團購的訂單的聯絡方式與同意時間（不鎖）
+  INSERT INTO proposers ... ON CONFLICT DO NOTHING      # 用這次帶的聯絡方式，沒帶用訂單的；兩個都沒有就不寫
+  SELECT ... FROM proposers ... FOR UPDATE              # 同一人的提出在這裡排隊
+  沒有這一列 → InvalidArgument（沒有聯絡方式）；使用者已刪除 → Unauthenticated
+  注意事項（PX-04）→ 在鎖底下數總筆數（PX-06）與待審核筆數（PX-05）
+  聯絡方式或同意時間有變才 UPDATE proposers
+  INSERT INTO proposals（version 1、source_currency = 團購現在的）
+```
+
+- **上限怎麼排隊**：同一人同一團的提出都要拿到他那一列 `proposers` 的 `FOR UPDATE` 才數筆數；READ COMMITTED 下鎖到手之後的查詢看得到前一筆提交的提出，所以同時送出不會超過上限。第一次提出時那一列由 `ON CONFLICT` 建立，後到的同一人在唯一鍵上等前一筆提交。
+- 提出被拒絕（任何錯誤）時整筆回滾，不留 `proposers` 列。
+- **修改、撤回**：讀提出指著哪個團購（不鎖）→ 團購 `FOR SHARE` → 提出 `FOR UPDATE` → 依序檢查：是不是本人（經營者 `PermissionDenied`，其他人 `NotFound`）→ 團購狀態（修改要實際開放中；撤回只擋已封存）→ 只限待審核 → 欄位。修改是 `UPDATE ... WHERE status = 'pending' AND version = 讀到的`，撤回是 `DELETE ... WHERE status = 'pending'`，影響列數不是 1 就 `CONFLICT`。不鎖 `proposers`：兩者只會讓待審核變少或不變。撤回不刪 `proposers` 列（90 天清除處理，A-13b）。
+- 提出不寫 `orders` 與 `order_items`，不鎖規格列。
+- `ListMyProposals`：自己的，新的在前（照 PG-01 分頁；一人最多 100 筆）；團購看不到是 `NotFound`，封存的有訂單才讀得到（GB-06）。`has_contact` = 有 `proposers` 列或訂單；`notice_agreed` = 兩者任一有同意時間。
+- `ListProposals`：經營者；待審核在前（先提的在前），其餘依處理時間新的在前；`pending_count` 不受篩選影響。

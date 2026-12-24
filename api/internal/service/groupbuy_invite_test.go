@@ -262,6 +262,21 @@ func TestRule_AZ01_ForeignIdsRejected(t *testing.T) {
 	require.NoError(t, e.db.Raw(`SELECT (SELECT count(*) FROM products WHERE id = ? AND name = ?) + (SELECT count(*) FROM orders)`,
 		pb.ID, pb.Name).Scan(&left).Error)
 	assert.Equal(t, 1, left, "B's product is unchanged and no order was made")
+
+	// Nor B's proposals: by ID they are not there, and the list is refused.
+	proposal := fixtures.ID("b-proposal")
+	require.NoError(t, e.db.Exec(`INSERT INTO proposals (id, group_buy_id, user_id, name, price_original, source_currency, quantity, created_at, updated_at)
+		VALUES (?, ?, ?, 'n', 1, 'JPY', 1, now(), now())`, proposal, b, e.plain.ID).Error)
+	_, err = e.svc.UpdateMyProposal(e.orgCtx, proposal, service.ProposalInput{URL: "https://a.example", Name: "x", PriceOriginal: "1", Quantity: 1})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	require.ErrorIs(t, e.svc.WithdrawMyProposal(e.orgCtx, proposal), service.ErrNotFound)
+	_, err = e.svc.ListProposals(e.orgCtx, b, 0, 0, 0)
+	require.ErrorIs(t, err, service.ErrPermissionDenied)
+	mine, err := e.svc.ListMyProposals(e.orgCtx, b, 0, 0)
+	require.NoError(t, err)
+	assert.Empty(t, mine.Proposals, "only one's own")
+	require.NoError(t, e.db.Raw(`SELECT count(*) FROM proposals WHERE id = ? AND name = 'n' AND version = 1`, proposal).Scan(&left).Error)
+	assert.Equal(t, 1, left, "B's proposal is unchanged")
 }
 
 func TestRevokeManagerInvite_Rules(t *testing.T) {

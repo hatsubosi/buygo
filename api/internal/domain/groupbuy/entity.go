@@ -559,6 +559,29 @@ type Repository interface {
 	// GetOrderByPickupCode finds the order with this pickup code: its ID and its
 	// group buy, from one snapshot. domainerr.ErrNotFound if no order has it.
 	GetOrderByPickupCode(ctx context.Context, code string) (orderID string, gb *GroupBuy, err error)
+	// Propose locks the group buy FOR SHARE, lets prepare check it and give
+	// what a first proposal's proposers row starts with (nil: nothing to
+	// start one with), locks that row FOR UPDATE and lets decide make the
+	// proposal from what is then read; a row decide returns is written back.
+	Propose(ctx context.Context, groupBuyID, userID string, now time.Time,
+		prepare func(gb *GroupBuy, order *ProposerContact) (*ProposerContact, error),
+		decide func(gb *GroupBuy, state ProposeState) (*ProposerContact, *Proposal, error)) (*Proposal, *GroupBuy, error)
+	// EditProposal locks the proposal's group buy FOR SHARE and the proposal
+	// FOR UPDATE, and writes what change left of its fields, version and
+	// updated_at. domainerr.ErrNotFound if there is no such proposal.
+	EditProposal(ctx context.Context, id string, change func(gb *GroupBuy, p *Proposal) error) (*Proposal, *GroupBuy, error)
+	// WithdrawProposal locks as EditProposal does and deletes the proposal
+	// when check returns nil.
+	WithdrawProposal(ctx context.Context, id string, check func(gb *GroupBuy, p *Proposal) error) error
+	// MemberProposals lists a page of one member's proposals, newest first,
+	// and counts them.
+	MemberProposals(ctx context.Context, groupBuyID, userID string, limit, offset int) ([]*Proposal, int, error)
+	// ProposerContacts are the member's proposers row and their order's
+	// contact in the group buy, each nil when there is none.
+	ProposerContacts(ctx context.Context, groupBuyID, userID string) (row, order *ProposerContact, err error)
+	// GroupBuyProposals lists a page of the proposals in status (all when 0),
+	// waiting ones first, and counts them and the waiting ones.
+	GroupBuyProposals(ctx context.Context, groupBuyID string, status ProposalStatus, limit, offset int) ([]*Proposal, int, int, error)
 	// SaveOrder runs an order save (a member's SaveMyOrder, a manager's
 	// AdjustOrder for userID) in one transaction, in the lock order of
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to

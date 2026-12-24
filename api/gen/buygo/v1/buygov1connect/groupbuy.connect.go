@@ -126,6 +126,21 @@ const (
 	// GroupBuyServiceDeleteMyPaymentProcedure is the fully-qualified name of the GroupBuyService's
 	// DeleteMyPayment RPC.
 	GroupBuyServiceDeleteMyPaymentProcedure = "/buygo.v1.GroupBuyService/DeleteMyPayment"
+	// GroupBuyServiceProposeProductProcedure is the fully-qualified name of the GroupBuyService's
+	// ProposeProduct RPC.
+	GroupBuyServiceProposeProductProcedure = "/buygo.v1.GroupBuyService/ProposeProduct"
+	// GroupBuyServiceUpdateMyProposalProcedure is the fully-qualified name of the GroupBuyService's
+	// UpdateMyProposal RPC.
+	GroupBuyServiceUpdateMyProposalProcedure = "/buygo.v1.GroupBuyService/UpdateMyProposal"
+	// GroupBuyServiceWithdrawMyProposalProcedure is the fully-qualified name of the GroupBuyService's
+	// WithdrawMyProposal RPC.
+	GroupBuyServiceWithdrawMyProposalProcedure = "/buygo.v1.GroupBuyService/WithdrawMyProposal"
+	// GroupBuyServiceListMyProposalsProcedure is the fully-qualified name of the GroupBuyService's
+	// ListMyProposals RPC.
+	GroupBuyServiceListMyProposalsProcedure = "/buygo.v1.GroupBuyService/ListMyProposals"
+	// GroupBuyServiceListProposalsProcedure is the fully-qualified name of the GroupBuyService's
+	// ListProposals RPC.
+	GroupBuyServiceListProposalsProcedure = "/buygo.v1.GroupBuyService/ListProposals"
 	// GroupBuyServiceListGroupBuyOrdersProcedure is the fully-qualified name of the GroupBuyService's
 	// ListGroupBuyOrders RPC.
 	GroupBuyServiceListGroupBuyOrdersProcedure = "/buygo.v1.GroupBuyService/ListGroupBuyOrders"
@@ -371,6 +386,21 @@ type GroupBuyServiceClient interface {
 	// DeleteMyPayment deletes one of the caller's pending payment records.
 	// Access: Authenticated (order owner)
 	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
+	// ProposeProduct asks the organizer to buy something (PX-02 to PX-06).
+	// Access: Authenticated
+	ProposeProduct(context.Context, *connect.Request[v1.ProposeProductRequest]) (*connect.Response[v1.ProposeProductResponse], error)
+	// UpdateMyProposal rewrites a pending proposal while the group buy is open (PX-07).
+	// Access: Authenticated (proposer)
+	UpdateMyProposal(context.Context, *connect.Request[v1.UpdateMyProposalRequest]) (*connect.Response[v1.UpdateMyProposalResponse], error)
+	// WithdrawMyProposal deletes a pending proposal, until the group buy is archived (PX-07).
+	// Access: Authenticated (proposer)
+	WithdrawMyProposal(context.Context, *connect.Request[v1.WithdrawMyProposalRequest]) (*connect.Response[v1.WithdrawMyProposalResponse], error)
+	// ListMyProposals lists the caller's proposals in a group buy.
+	// Access: Authenticated
+	ListMyProposals(context.Context, *connect.Request[v1.ListMyProposalsRequest]) (*connect.Response[v1.ListMyProposalsResponse], error)
+	// ListProposals lists every proposal of a group buy.
+	// Access: Authenticated (creator or manager)
+	ListProposals(context.Context, *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error)
 	// ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
 	// Access: Authenticated (creator or manager)
 	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
@@ -702,6 +732,36 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
 			connect.WithClientOptions(opts...),
 		),
+		proposeProduct: connect.NewClient[v1.ProposeProductRequest, v1.ProposeProductResponse](
+			httpClient,
+			baseURL+GroupBuyServiceProposeProductProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ProposeProduct")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMyProposal: connect.NewClient[v1.UpdateMyProposalRequest, v1.UpdateMyProposalResponse](
+			httpClient,
+			baseURL+GroupBuyServiceUpdateMyProposalProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyProposal")),
+			connect.WithClientOptions(opts...),
+		),
+		withdrawMyProposal: connect.NewClient[v1.WithdrawMyProposalRequest, v1.WithdrawMyProposalResponse](
+			httpClient,
+			baseURL+GroupBuyServiceWithdrawMyProposalProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("WithdrawMyProposal")),
+			connect.WithClientOptions(opts...),
+		),
+		listMyProposals: connect.NewClient[v1.ListMyProposalsRequest, v1.ListMyProposalsResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListMyProposalsProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListMyProposals")),
+			connect.WithClientOptions(opts...),
+		),
+		listProposals: connect.NewClient[v1.ListProposalsRequest, v1.ListProposalsResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListProposalsProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListProposals")),
+			connect.WithClientOptions(opts...),
+		),
 		listGroupBuyOrders: connect.NewClient[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse](
 			httpClient,
 			baseURL+GroupBuyServiceListGroupBuyOrdersProcedure,
@@ -966,6 +1026,11 @@ type groupBuyServiceClient struct {
 	addMyPayment                 *connect.Client[v1.AddMyPaymentRequest, v1.AddMyPaymentResponse]
 	updateMyPayment              *connect.Client[v1.UpdateMyPaymentRequest, v1.UpdateMyPaymentResponse]
 	deleteMyPayment              *connect.Client[v1.DeleteMyPaymentRequest, v1.DeleteMyPaymentResponse]
+	proposeProduct               *connect.Client[v1.ProposeProductRequest, v1.ProposeProductResponse]
+	updateMyProposal             *connect.Client[v1.UpdateMyProposalRequest, v1.UpdateMyProposalResponse]
+	withdrawMyProposal           *connect.Client[v1.WithdrawMyProposalRequest, v1.WithdrawMyProposalResponse]
+	listMyProposals              *connect.Client[v1.ListMyProposalsRequest, v1.ListMyProposalsResponse]
+	listProposals                *connect.Client[v1.ListProposalsRequest, v1.ListProposalsResponse]
 	listGroupBuyOrders           *connect.Client[v1.ListGroupBuyOrdersRequest, v1.ListGroupBuyOrdersResponse]
 	getOrder                     *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
 	getOrderByPickupCode         *connect.Client[v1.GetOrderByPickupCodeRequest, v1.GetOrderByPickupCodeResponse]
@@ -1159,6 +1224,31 @@ func (c *groupBuyServiceClient) UpdateMyPayment(ctx context.Context, req *connec
 // DeleteMyPayment calls buygo.v1.GroupBuyService.DeleteMyPayment.
 func (c *groupBuyServiceClient) DeleteMyPayment(ctx context.Context, req *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
 	return c.deleteMyPayment.CallUnary(ctx, req)
+}
+
+// ProposeProduct calls buygo.v1.GroupBuyService.ProposeProduct.
+func (c *groupBuyServiceClient) ProposeProduct(ctx context.Context, req *connect.Request[v1.ProposeProductRequest]) (*connect.Response[v1.ProposeProductResponse], error) {
+	return c.proposeProduct.CallUnary(ctx, req)
+}
+
+// UpdateMyProposal calls buygo.v1.GroupBuyService.UpdateMyProposal.
+func (c *groupBuyServiceClient) UpdateMyProposal(ctx context.Context, req *connect.Request[v1.UpdateMyProposalRequest]) (*connect.Response[v1.UpdateMyProposalResponse], error) {
+	return c.updateMyProposal.CallUnary(ctx, req)
+}
+
+// WithdrawMyProposal calls buygo.v1.GroupBuyService.WithdrawMyProposal.
+func (c *groupBuyServiceClient) WithdrawMyProposal(ctx context.Context, req *connect.Request[v1.WithdrawMyProposalRequest]) (*connect.Response[v1.WithdrawMyProposalResponse], error) {
+	return c.withdrawMyProposal.CallUnary(ctx, req)
+}
+
+// ListMyProposals calls buygo.v1.GroupBuyService.ListMyProposals.
+func (c *groupBuyServiceClient) ListMyProposals(ctx context.Context, req *connect.Request[v1.ListMyProposalsRequest]) (*connect.Response[v1.ListMyProposalsResponse], error) {
+	return c.listMyProposals.CallUnary(ctx, req)
+}
+
+// ListProposals calls buygo.v1.GroupBuyService.ListProposals.
+func (c *groupBuyServiceClient) ListProposals(ctx context.Context, req *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error) {
+	return c.listProposals.CallUnary(ctx, req)
 }
 
 // ListGroupBuyOrders calls buygo.v1.GroupBuyService.ListGroupBuyOrders.
@@ -1481,6 +1571,21 @@ type GroupBuyServiceHandler interface {
 	// DeleteMyPayment deletes one of the caller's pending payment records.
 	// Access: Authenticated (order owner)
 	DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error)
+	// ProposeProduct asks the organizer to buy something (PX-02 to PX-06).
+	// Access: Authenticated
+	ProposeProduct(context.Context, *connect.Request[v1.ProposeProductRequest]) (*connect.Response[v1.ProposeProductResponse], error)
+	// UpdateMyProposal rewrites a pending proposal while the group buy is open (PX-07).
+	// Access: Authenticated (proposer)
+	UpdateMyProposal(context.Context, *connect.Request[v1.UpdateMyProposalRequest]) (*connect.Response[v1.UpdateMyProposalResponse], error)
+	// WithdrawMyProposal deletes a pending proposal, until the group buy is archived (PX-07).
+	// Access: Authenticated (proposer)
+	WithdrawMyProposal(context.Context, *connect.Request[v1.WithdrawMyProposalRequest]) (*connect.Response[v1.WithdrawMyProposalResponse], error)
+	// ListMyProposals lists the caller's proposals in a group buy.
+	// Access: Authenticated
+	ListMyProposals(context.Context, *connect.Request[v1.ListMyProposalsRequest]) (*connect.Response[v1.ListMyProposalsResponse], error)
+	// ListProposals lists every proposal of a group buy.
+	// Access: Authenticated (creator or manager)
+	ListProposals(context.Context, *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error)
 	// ListGroupBuyOrders lists orders of a group buy with member names and money summaries.
 	// Access: Authenticated (creator or manager)
 	ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error)
@@ -1808,6 +1913,36 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteMyPayment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	groupBuyServiceProposeProductHandler := connect.NewUnaryHandler(
+		GroupBuyServiceProposeProductProcedure,
+		svc.ProposeProduct,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ProposeProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceUpdateMyProposalHandler := connect.NewUnaryHandler(
+		GroupBuyServiceUpdateMyProposalProcedure,
+		svc.UpdateMyProposal,
+		connect.WithSchema(groupBuyServiceMethods.ByName("UpdateMyProposal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceWithdrawMyProposalHandler := connect.NewUnaryHandler(
+		GroupBuyServiceWithdrawMyProposalProcedure,
+		svc.WithdrawMyProposal,
+		connect.WithSchema(groupBuyServiceMethods.ByName("WithdrawMyProposal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceListMyProposalsHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListMyProposalsProcedure,
+		svc.ListMyProposals,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListMyProposals")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceListProposalsHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListProposalsProcedure,
+		svc.ListProposals,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListProposals")),
+		connect.WithHandlerOptions(opts...),
+	)
 	groupBuyServiceListGroupBuyOrdersHandler := connect.NewUnaryHandler(
 		GroupBuyServiceListGroupBuyOrdersProcedure,
 		svc.ListGroupBuyOrders,
@@ -2100,6 +2235,16 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateMyPaymentHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteMyPaymentProcedure:
 			groupBuyServiceDeleteMyPaymentHandler.ServeHTTP(w, r)
+		case GroupBuyServiceProposeProductProcedure:
+			groupBuyServiceProposeProductHandler.ServeHTTP(w, r)
+		case GroupBuyServiceUpdateMyProposalProcedure:
+			groupBuyServiceUpdateMyProposalHandler.ServeHTTP(w, r)
+		case GroupBuyServiceWithdrawMyProposalProcedure:
+			groupBuyServiceWithdrawMyProposalHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListMyProposalsProcedure:
+			groupBuyServiceListMyProposalsHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListProposalsProcedure:
+			groupBuyServiceListProposalsHandler.ServeHTTP(w, r)
 		case GroupBuyServiceListGroupBuyOrdersProcedure:
 			groupBuyServiceListGroupBuyOrdersHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetOrderProcedure:
@@ -2307,6 +2452,26 @@ func (UnimplementedGroupBuyServiceHandler) UpdateMyPayment(context.Context, *con
 
 func (UnimplementedGroupBuyServiceHandler) DeleteMyPayment(context.Context, *connect.Request[v1.DeleteMyPaymentRequest]) (*connect.Response[v1.DeleteMyPaymentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteMyPayment is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ProposeProduct(context.Context, *connect.Request[v1.ProposeProductRequest]) (*connect.Response[v1.ProposeProductResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ProposeProduct is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) UpdateMyProposal(context.Context, *connect.Request[v1.UpdateMyProposalRequest]) (*connect.Response[v1.UpdateMyProposalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.UpdateMyProposal is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) WithdrawMyProposal(context.Context, *connect.Request[v1.WithdrawMyProposalRequest]) (*connect.Response[v1.WithdrawMyProposalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.WithdrawMyProposal is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ListMyProposals(context.Context, *connect.Request[v1.ListMyProposalsRequest]) (*connect.Response[v1.ListMyProposalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListMyProposals is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ListProposals(context.Context, *connect.Request[v1.ListProposalsRequest]) (*connect.Response[v1.ListProposalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListProposals is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) ListGroupBuyOrders(context.Context, *connect.Request[v1.ListGroupBuyOrdersRequest]) (*connect.Response[v1.ListGroupBuyOrdersResponse], error) {
