@@ -456,3 +456,24 @@ func TestRule_AZ01_ForeignIdsRejected_Bundles(t *testing.T) {
 	assert.Equal(t, []string{"members/4 A×2@1000.00", "members/4 B×1@500.00"}, e.bundleRow(t, theirs.ID))
 	assert.Equal(t, mine, e.product(t, a, mine.ID))
 }
+
+// The pieces come back in their own order (sort_order), whatever their IDs
+// and the order they were written in.
+func TestRule_BD08_PiecesInTheirOrder(t *testing.T) {
+	e := newLCEnv(t)
+	old := e.create(t, nil)
+	p := e.addProduct(t, old, pieces(6, "100", "600"))
+	// The reverse of the order of the IDs.
+	require.NoError(t, e.db.Exec(`UPDATE product_specs s SET sort_order =
+		(SELECT count(*) FROM product_specs x WHERE x.product_id = s.product_id AND x.id > s.id) WHERE product_id = ?`, p.ID).Error)
+	var want []string
+	require.NoError(t, e.db.Raw(`SELECT name FROM product_specs WHERE product_id = ? ORDER BY id DESC`, p.ID).Scan(&want).Error)
+	rows, _, err := e.svc.ListPastBundles(e.orgCtx, "", "", 0, 0)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	var got []string
+	for _, pc := range rows[0].Pieces {
+		got = append(got, pc.Name)
+	}
+	assert.Equal(t, want, got)
+}

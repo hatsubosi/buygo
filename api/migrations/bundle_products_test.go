@@ -75,6 +75,13 @@ func TestMigrations_BundleProducts(t *testing.T) {
 	} {
 		assert.Error(t, db.Exec(quantity, args...).Error, name)
 	}
+	// The baseline already forbids a default spec an original price, so the
+	// check's own "not the default spec" shows only with that one set aside.
+	tx := db.Begin()
+	require.NoError(t, tx.Error)
+	require.NoError(t, tx.Exec(`ALTER TABLE product_specs DROP CONSTRAINT product_specs_default_price_check`).Error)
+	assert.ErrorContains(t, tx.Exec(quantity, 1, "100", nil, def).Error, "product_specs_bundle_check")
+	require.NoError(t, tx.Rollback().Error)
 	mustExec(t, db, quantity, 1, "100", nil, spec)
 	mustExec(t, db, quantity, 1000, "100", nil, spec)
 
