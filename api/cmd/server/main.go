@@ -302,6 +302,23 @@ func main() {
 		})
 	}()
 
+	// Bundles are settled every minute (A-23), whatever is configured to tell
+	// people: what nobody claimed falls to the owner either way. Several
+	// instances settle each bundle once.
+	settleDone := make(chan struct{})
+	go func() {
+		defer close(settleDone)
+		runPeriodic(purgeCtx, time.Minute, func(ctx context.Context) {
+			n, err := groupBuySvc.SettleDue(ctx)
+			if err != nil && ctx.Err() == nil {
+				slog.Error("Settling bundles failed", "error", err)
+			}
+			if n > 0 {
+				slog.Info("Settled bundles", "count", n)
+			}
+		})
+	}()
+
 	// 11. Server with Graceful Shutdown. The site and the API share one
 	// origin (A-13), so there is no CORS handler.
 	rl := rateLimit(memory.NewRateLimiter(cfg.RateRPS, cfg.RateBurst, time.Now), cfg.TrustedProxy)
@@ -332,6 +349,7 @@ func main() {
 	<-mailDone
 	<-channelDone
 	<-scanDone
+	<-settleDone
 
 	sqlDB, _ := database.DB()
 	if sqlDB != nil {
