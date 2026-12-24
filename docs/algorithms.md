@@ -316,7 +316,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
      請求沒帶同意 → 拒絕（NOTICE_REQUIRED）；有帶就記 notice_agreed_at = now
   gb.pickup_timing == at_order、order.pickup_type 為空而請求沒帶取貨方式 → 拒絕（PICKUP_REQUIRED）
   對每一套要開的（依 ID 由小到大，兩個請求帶同樣的 ID 才不會互等）：
-     商品不是套組 → InvalidArgument；ID 已存在：是本人的、同一項商品 → 是重送，不再開；否則 CONFLICT（BD-10）
+     商品不是套組 → InvalidArgument；ID 已存在：是本人的、同一項商品 → 是重送，不再開；這一套活著而開套列的子項目與數量（不看順序與 0）和本人現在認領的不同 → CONFLICT、什麼都不寫。其他情形的 ID → CONFLICT（BD-10）
      只有經營者能開 → FailedPrecondition；沒失敗的套數 >= 最多幾套 → BUNDLE_LIMIT（BD-11）
      INSERT bundles（number = 這項商品最大的 + 1、self_opened）ON CONFLICT (id) DO NOTHING，沒插入 → CONFLICT
   對每個 want（spec = want.spec_id 那個規格）：

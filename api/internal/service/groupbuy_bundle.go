@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -66,7 +67,8 @@ func checkOpenings(in []NewBundle, items []DesiredQuantity) ([]NewBundle, []Desi
 // openBundles opens the member's bundles with every spec of their products
 // locked (BD-09 to BD-11), and adds them to gb and o as read under those
 // locks, so that their pieces are then claimed like any others. A bundle the
-// member already opened with the same ID is a retry and stays as it is.
+// member already opened with the same ID is a retry: it writes nothing, and
+// is a conflict when it names other pieces than they hold in it (BD-10).
 func openBundles(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*groupbuy.LockedSpec, o *groupbuy.Order,
 	openings []NewBundle, now time.Time,
 ) error {
@@ -91,6 +93,11 @@ func openBundles(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*g
 			if existing.OwnerID != o.UserID || existing.ProductID != p.ID {
 				return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
 			}
+			// An opening never changes a bundle. A failed one takes no
+			// claim at all, which the pieces are refused for below.
+			if existing.FailedAt == nil && !holdsExactly(o, nb) {
+				return domainerr.WithReason(domainerr.ErrAborted, domainerr.ReasonConflict, domainerr.ConflictMessage)
+			}
 			continue
 		}
 		if p.BundleOpening != groupbuy.BundleOpeningMembers {
@@ -101,6 +108,23 @@ func openBundles(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*g
 		}
 	}
 	return nil
+}
+
+// holdsExactly says whether o's member has claimed in the bundle just the
+// pieces the opening names; zero quantities do not count.
+func holdsExactly(o *groupbuy.Order, nb NewBundle) bool {
+	named, held := map[string]int{}, map[string]int{}
+	for _, pc := range nb.Pieces {
+		if pc.Quantity > 0 {
+			named[pc.SpecID] += pc.Quantity
+		}
+	}
+	for _, it := range o.Items {
+		if it.BundleID == nb.ID && !it.BundleFallback && it.Status != groupbuy.OrderItemStatusFailed {
+			held[it.SpecID] += it.Quantity
+		}
+	}
+	return maps.Equal(named, held)
 }
 
 // newBundle numbers and stores b as the next bundle of p, within p's count
