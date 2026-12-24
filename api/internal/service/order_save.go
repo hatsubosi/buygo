@@ -277,6 +277,12 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 	var overLimit []string
 	for _, want := range wants {
 		spec := specs[want.SpecID]
+		// BD-15: a piece is claimed in one opened bundle, and a request
+		// cannot name one yet.
+		if spec.BundleQuantity != nil {
+			return nil, 0, nil, domainerr.WithDetail(ErrInvalidArgument,
+				domainerr.Detail{SpecID: spec.ID}, "套組的子項目要指明哪一套才能認領，目前還不能下單")
+		}
 		mine := o.LiveItems(spec.ID)
 		cur, locked := 0, 0
 		for _, it := range mine {

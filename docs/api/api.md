@@ -134,6 +134,7 @@
     - [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest)
     - [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse)
     - [BatchItemError](#buygo-v1-BatchItemError)
+    - [BundleInput](#buygo-v1-BundleInput)
     - [CancelOrderRequest](#buygo-v1-CancelOrderRequest)
     - [CancelOrderResponse](#buygo-v1-CancelOrderResponse)
     - [ConfirmCostShareRequest](#buygo-v1-ConfirmCostShareRequest)
@@ -225,6 +226,7 @@
     - [PreviewCostShareRequest](#buygo-v1-PreviewCostShareRequest)
     - [PreviewCostShareResponse](#buygo-v1-PreviewCostShareResponse)
     - [Product](#buygo-v1-Product)
+    - [ProductBundle](#buygo-v1-ProductBundle)
     - [ProductInput](#buygo-v1-ProductInput)
     - [ProductSpec](#buygo-v1-ProductSpec)
     - [Proposal](#buygo-v1-Proposal)
@@ -292,6 +294,7 @@
     - [WithdrawMyProposalRequest](#buygo-v1-WithdrawMyProposalRequest)
     - [WithdrawMyProposalResponse](#buygo-v1-WithdrawMyProposalResponse)
   
+    - [BundleOpening](#buygo-v1-BundleOpening)
     - [CostKind](#buygo-v1-CostKind)
     - [OrderFilter](#buygo-v1-OrderFilter)
     - [OrderItemStatus](#buygo-v1-OrderItemStatus)
@@ -2510,6 +2513,22 @@ One order item&#39;s part of an allocation.
 
 
 
+<a name="buygo-v1-BundleInput"></a>
+
+### BundleInput
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| opening | [BundleOpening](#buygo-v1-BundleOpening) |  |  |
+| max_bundles | [int32](#int32) |  | The most bundles that may be open at once, 1 to 100. |
+
+
+
+
+
+
 <a name="buygo-v1-CancelOrderRequest"></a>
 
 ### CancelOrderRequest
@@ -4029,6 +4048,25 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | vip_price_final | [int64](#int64) | optional | The VIP price of the product&#39;s original price (VP-01), like ProductSpec.vip_price_final. |
 | proposer | [UserRef](#buygo-v1-UserRef) |  | Who proposed a member&#39;s product. Set only for the people who run the group buy. |
 | member_proposed | [bool](#bool) |  | True for a product only its proposer and the people who run the group buy see (PX-18). |
+| bundle | [ProductBundle](#buygo-v1-ProductBundle) |  | Set for a bundle product; unset for an ordinary one. |
+
+
+
+
+
+
+<a name="buygo-v1-ProductBundle"></a>
+
+### ProductBundle
+The bundle settings of a bundle product: bought whole and split into its specs.
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| opening | [BundleOpening](#buygo-v1-BundleOpening) |  |  |
+| max_bundles | [int32](#int32) |  |  |
+| price_total | [int64](#int64) |  | What one bundle costs in TWD: the pieces&#39; prices times their counts, added up (BD-07). |
+| vip_price_total | [int64](#int64) | optional | The same at the VIP prices; only where vip_price_final is given (VP-08). |
 
 
 
@@ -4052,6 +4090,7 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | rounding | [Rounding](#buygo-v1-Rounding) |  |  |
 | source_url | [string](#string) |  |  |
 | specs | [SpecInput](#buygo-v1-SpecInput) | repeated | Empty means one default spec (on update: keep the existing default spec). A single spec with an empty name is the default spec. |
+| bundle | [BundleInput](#buygo-v1-BundleInput) |  | Set for a bundle product (BD-01). Whether a product is one is fixed when it is added: an update of a bundle product must send it, an update of another product must not (BD-03). |
 
 
 
@@ -4082,6 +4121,7 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | vip_price_final | [int64](#int64) | optional | What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate. |
 | proxy_fee_final | [int64](#int64) |  | The fee of one unit of a proposed product under per-item pricing (PX-25); 0 for every other product. |
 | vip_proxy_fee_final | [int64](#int64) | optional | The fee of one unit at the VIP price; unset and hidden like vip_price_final. |
+| bundle_quantity | [int32](#int32) | optional | How many of this piece one bundle holds (BD-01). Set only on the specs of a bundle product. |
 
 
 
@@ -4602,6 +4642,7 @@ Whether members may propose things to be bought (PX-01).
 | external_image_url | [string](#string) |  | External image address. Used by agents that cannot upload. Ignored when image_key is set. |
 | source_url | [string](#string) |  |  |
 | price_original | [string](#string) |  | This spec&#39;s own original price (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Must be empty for the default spec (PR-13). |
+| bundle_quantity | [int32](#int32) | optional | How many of this piece one bundle holds, 1 to 1,000. Required on every spec of a bundle product, which also needs its own price_original; must be unset otherwise (BD-01). |
 
 
 
@@ -5132,6 +5173,19 @@ whatever the organizer typed.
 
 
  
+
+
+<a name="buygo-v1-BundleOpening"></a>
+
+### BundleOpening
+Who may open a bundle of a bundle product.
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| BUNDLE_OPENING_UNSPECIFIED | 0 |  |
+| BUNDLE_OPENING_MANAGERS | 1 | only managers open one, and appoint its owner |
+| BUNDLE_OPENING_MEMBERS | 2 | members may open one and own it |
+
 
 
 <a name="buygo-v1-CostKind"></a>

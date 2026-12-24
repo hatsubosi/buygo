@@ -298,6 +298,10 @@ type Product struct {
 	// the people who run the group buy see it (PX-18). Empty: listed.
 	ProposedBy string
 	Proposer   *user.User // loaded with ProposedBy
+	// BundleOpening says who may open a bundle of a bundle product; empty
+	// for an ordinary one. BundleMax is how many at most (BD-01).
+	BundleOpening BundleOpening
+	BundleMax     int
 }
 
 // Overrides reports whether the product has its own rate or rounding.
@@ -350,6 +354,9 @@ type ProductSpec struct {
 	// OrderedQuantity is the quantity of the non-failed order items of this
 	// spec, read with the spec; it is never written.
 	OrderedQuantity int
+	// BundleQuantity is how many of the spec one bundle holds; nil outside a
+	// bundle product.
+	BundleQuantity *int
 }
 
 // Remaining is MaxQuantity - OrderedQuantity, nil when unlimited.
@@ -884,6 +891,8 @@ type LockedSpec struct {
 	VIPProxyFeeFinal *int64
 	// Proposed: the order owner's own proposed product (PX-16).
 	Proposed bool
+	// BundleQuantity is set for a piece of a bundle product (BD-15).
+	BundleQuantity *int
 }
 
 // OrderTx answers what an order save needs to know inside its transaction,

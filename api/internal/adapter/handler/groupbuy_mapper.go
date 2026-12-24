@@ -227,9 +227,11 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 
 			ProxyFeeFinal:    sp.ProxyFeeFinal,
 			VipProxyFeeFinal: sp.VIPProxyFeeFinal,
+			BundleQuantity:   optionalInt32(sp.BundleQuantity),
 		})
 	}
 	return &v1.Product{
+		Bundle:         toProtoBundle(p),
 		Id:             p.ID,
 		Name:           p.Name,
 		Description:    p.Description,
@@ -246,6 +248,36 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 		Proposer:       toProtoUserRef(p.Proposer),
 		MemberProposed: p.ProposedBy != "",
 	}
+}
+
+// toProtoBundle is the bundle settings and price of a bundle product; nil
+// for an ordinary one.
+func toProtoBundle(p *groupbuy.Product) *v1.ProductBundle {
+	if !p.IsBundle() {
+		return nil
+	}
+	opening := v1.BundleOpening_BUNDLE_OPENING_MANAGERS
+	if p.BundleOpening == groupbuy.BundleOpeningMembers {
+		opening = v1.BundleOpening_BUNDLE_OPENING_MEMBERS
+	}
+	total, vip := p.BundlePrice()
+	return &v1.ProductBundle{Opening: opening, MaxBundles: safeIntToInt32(p.BundleMax), PriceTotal: total, VipPriceTotal: vip}
+}
+
+// fromProtoBundleInput keeps an opening that is neither as empty, which the
+// service refuses.
+func fromProtoBundleInput(b *v1.BundleInput) *service.BundleInput {
+	if b == nil {
+		return nil
+	}
+	in := &service.BundleInput{MaxBundles: int(b.MaxBundles)}
+	switch b.Opening {
+	case v1.BundleOpening_BUNDLE_OPENING_MANAGERS:
+		in.Opening = groupbuy.BundleOpeningManagers
+	case v1.BundleOpening_BUNDLE_OPENING_MEMBERS:
+		in.Opening = groupbuy.BundleOpeningMembers
+	}
+	return in
 }
 
 func optionalInt32(n *int) *int32 {
@@ -292,6 +324,7 @@ func fromProtoProductItem(p *v1.ProductInput) service.ProductInput {
 		PriceOriginal:    p.PriceOriginal,
 		ExchangeRate:     p.ExchangeRate,
 		SourceURL:        p.SourceUrl,
+		Bundle:           fromProtoBundleInput(p.Bundle),
 	}
 	if p.Rounding != nil {
 		in.Rounding = &groupbuy.RoundingConfig{Method: groupbuy.RoundingMethod(p.Rounding.Method), Digit: int(p.Rounding.Digit)}
@@ -306,6 +339,7 @@ func fromProtoProductItem(p *v1.ProductInput) service.ProductInput {
 			ExternalImageURL: sp.ExternalImageUrl,
 			SourceURL:        sp.SourceUrl,
 			PriceOriginal:    sp.PriceOriginal,
+			BundleQuantity:   fromOptionalInt32(sp.BundleQuantity),
 		})
 	}
 	return in

@@ -34,6 +34,13 @@ type ProductInput struct {
 	Rounding         *groupbuy.RoundingConfig
 	SourceURL        string
 	Specs            []SpecInput
+	Bundle           *BundleInput // set for a bundle product (BD-01)
+}
+
+// BundleInput is the bundle settings of a ProductInput.
+type BundleInput struct {
+	Opening    groupbuy.BundleOpening
+	MaxBundles int
 }
 
 // SpecInput is one spec of a ProductInput. ID is empty for a new spec; the
@@ -47,6 +54,7 @@ type SpecInput struct {
 	ExternalImageURL string
 	SourceURL        string
 	PriceOriginal    string // empty: the product's price (PR-13)
+	BundleQuantity   *int   // a bundle product's piece only (BD-01)
 }
 
 // ProductFieldError is one problem in a ProductInput. SpecIndex is the
@@ -80,6 +88,22 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 		ExternalImageURL: in.ExternalImageURL,
 		SourceURL:        in.SourceURL,
 	}
+	bundle := in.Bundle != nil
+	if bundle {
+		p.BundleOpening, p.BundleMax = in.Bundle.Opening, in.Bundle.MaxBundles
+		if p.BundleOpening != groupbuy.BundleOpeningManagers && p.BundleOpening != groupbuy.BundleOpeningMembers {
+			addf(-1, "bundle.opening", "bundle.opening 要選誰可以開套組")
+		}
+		if p.BundleMax < 1 || p.BundleMax > groupbuy.MaxBundles {
+			addf(-1, "bundle.max_bundles", "bundle.max_bundles 必須是 1 到 %d", groupbuy.MaxBundles)
+		}
+		if len(in.Specs) < 1 || len(in.Specs) > groupbuy.MaxBundlePieces {
+			addf(-1, "specs", "套組要有 1 到 %d 個子項目", groupbuy.MaxBundlePieces)
+		}
+	}
+	// addsUp: the pieces' prices and counts are all usable, so their total
+	// can be compared with the price (BD-02).
+	addsUp := bundle && len(in.Specs) > 0
 	if strings.TrimSpace(in.Name) == "" || utf8.RuneCountInString(in.Name) > maxProductNameRunes {
 		addf(-1, "name", "name 必填，最多 %d 字", maxProductNameRunes)
 	}
@@ -89,6 +113,7 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 	var err error
 	if p.PriceOriginal, err = money.ParsePrice("price_original", in.PriceOriginal); err != nil {
 		add(-1, "price_original", err)
+		addsUp = false
 	}
 	if p.ExchangeRate, err = money.ParseOptionalRate("exchange_rate", in.ExchangeRate); err != nil {
 		add(-1, "exchange_rate", err)
@@ -143,14 +168,33 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 			ExternalImageURL: sin.ExternalImageURL,
 			SourceURL:        sin.SourceURL,
 			SortOrder:        i,
+			BundleQuantity:   sin.BundleQuantity,
 		}
 		sp.IsDefault = sp.Name == ""
 		if sp.PriceOriginal, err = money.ParseOptionalPrice("price_original", sin.PriceOriginal); err != nil {
 			add(i, "price_original", err)
-		} else if sp.IsDefault && sp.PriceOriginal != nil {
+		} else if !bundle && sp.IsDefault && sp.PriceOriginal != nil {
 			addf(i, "price_original", "沒有變體的商品不能另設規格價格，請改商品的價格")
 		}
 		switch {
+		case !bundle && sin.BundleQuantity != nil:
+			addf(i, "bundle_quantity", "bundle_quantity 只有套組的子項目可以設")
+		case bundle:
+			if sp.PriceOriginal == nil {
+				addf(i, "price_original", "子項目要有自己的原始價格")
+				addsUp = false
+			}
+			if n := sin.BundleQuantity; n == nil || *n < 1 || *n > groupbuy.MaxBundleQuantity {
+				addf(i, "bundle_quantity", "bundle_quantity（每套幾個）必須是 1 到 %d", groupbuy.MaxBundleQuantity)
+				addsUp = false
+			}
+			if sin.MaxQuantity != nil {
+				addf(i, "max_quantity", "子項目不能設數量上限，名額由套數決定")
+			}
+		}
+		switch {
+		case sp.Name == "" && bundle:
+			addf(i, "name", "子項目都要有名稱")
 		case sp.Name == "" && len(in.Specs) > 1:
 			addf(i, "name", "有多個規格時每個都要有名稱")
 		case utf8.RuneCountInString(sp.Name) > maxSpecNameRunes:
@@ -191,6 +235,12 @@ func checkProduct(in ProductInput, mode groupbuy.PricingMode, imgs *imageCheck, 
 			}
 		}
 		p.Specs = append(p.Specs, sp)
+	}
+	if addsUp {
+		if total := groupbuy.PiecesTotal(p.Specs); !total.Equal(p.PriceOriginal) {
+			addf(-1, "price_original", "子項目的價格合計是 %s，一套的價格是 %s，差 %s",
+				total, p.PriceOriginal, total.Sub(p.PriceOriginal).Abs())
+		}
 	}
 	return p, errs
 }
@@ -363,6 +413,9 @@ func (s *GroupBuyService) BatchAddProducts(ctx context.Context, groupBuyID strin
 			p, errs := checkProduct(item, gb.PricingMode, imgs, nil)
 			np := newProduct(gb, p)
 			errs = append(errs, priceLimitErrors(np)...)
+			if item.Bundle != nil {
+				errs = append(errs, ProductFieldError{SpecIndex: -1, Field: "bundle", Message: "批次建立不能建立套組，請用新增商品"})
+			}
 			for j, sp := range item.Specs {
 				if sp.ID != "" {
 					errs = append(errs, ProductFieldError{SpecIndex: j, Field: "id", Message: "新商品的規格不能帶 id"})
@@ -411,6 +464,11 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 	return s.repo.UpdateProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
 		if err := checkOneProductWrite(c, gb, cur); err != nil {
 			return nil, err
+		}
+		// BD-03: which kind a product is was settled when it was added; a
+		// proposed product is an ordinary one.
+		if cur.IsBundle() != (in.Bundle != nil) {
+			return nil, invalid("套組和一般商品不能互換，bundle 要照商品原本的種類送")
 		}
 		p, errs := checkProduct(in, gb.PricingMode, imgs, cur)
 		if len(errs) > 0 {

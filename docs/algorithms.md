@@ -218,6 +218,9 @@ RemoveManager(group_buy_id, user_id)：                    # 活動版相同
 先檢查請求的 specs（AddProduct、UpdateProduct、BatchAddProducts 都一樣）：
    名稱去掉前後空白後比較；有兩個以上規格而其中任何一個名稱是空的 → InvalidArgument（「有多個規格時每個都要有名稱」）
    名稱重複 → InvalidArgument
+   套組（帶 bundle 設定，BD-01）：子項目 1–100 個，每個都要有名稱、自己的原始價格、每套幾個，不能設數量上限；
+      Σ 子項目原始價格 × 每套幾個 要等於商品的原始價格（十進位數比，BD-02）
+   UpdateProduct 帶不帶 bundle 要和商品原本的種類一致（BD-03）；BatchAddProducts 不收 bundle（PR-08）
 
 AddProduct / BatchAddProducts：
    specs 是空的       → 建立一個預設規格：name = ''、沒有上限、沒有限購
@@ -298,6 +301,7 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
   呼叫者看不到它（草稿、已封存而不是經營者）→ NotFound；effective_status 不是 open → 拒絕（NOT_OPEN。管理員走 AdjustOrder，不走這裡）
   聯絡方式每次都必填（整份取代原本的）；沒帶 → 拒絕
   請求裡同一個 spec_id 出現兩次 → 拒絕；want.quantity < 0 → 拒絕
+  請求裡有套組的子項目 → InvalidArgument（BD-15；AdjustOrder 相同）
   依 spec_id 由小到大 SELECT ... FOR UPDATE 鎖住請求裡的規格（順便驗證它們屬於這個團購，而且是上架商品的，
      或訂單主人自己的代購商品的；別人的代購規格由 WHERE 濾掉，不鎖，回的和不存在的 ID 一樣是 NotFound，PX-20）
   INSERT INTO orders ... ON CONFLICT (group_buy_id, user_id) DO NOTHING      # 帶聯絡方式；已存在就不做事

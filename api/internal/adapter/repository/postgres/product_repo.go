@@ -236,7 +236,8 @@ func (r *GroupBuyRepository) UpdateProduct(ctx context.Context, productID string
 		m := model.FromDomainProduct(p)
 		res := tx.Model(&model.Product{}).Where("id = ? AND group_buy_id = ?", cur.ID, cur.GroupBuyID).
 			Select("name", "description", "image_key", "external_image_url", "source_url", "price_original",
-				"exchange_rate", "rounding_method", "rounding_digit", "price_final", "vip_price_final", "sort_order").
+				"exchange_rate", "rounding_method", "rounding_digit", "price_final", "vip_price_final", "sort_order",
+				"bundle_opening", "bundle_max").
 			UpdateColumns(m)
 		if err := exactlyOne(res, 1); err != nil {
 			return err
@@ -273,7 +274,7 @@ func (r *GroupBuyRepository) UpdateProduct(ctx context.Context, productID string
 			res := tx.Model(&model.ProductSpec{}).Where("id = ? AND product_id = ?", sp.ID, cur.ID).
 				Select("name", "is_default", "max_quantity", "per_person_limit", "image_key",
 					"external_image_url", "source_url", "price_original", "price_final", "vip_price_final",
-					"proxy_fee_final", "vip_proxy_fee_final", "sort_order").
+					"proxy_fee_final", "vip_proxy_fee_final", "sort_order", "bundle_quantity").
 				UpdateColumns(row)
 			if err := exactlyOne(res, 1); err != nil {
 				return err

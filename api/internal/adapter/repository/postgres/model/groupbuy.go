@@ -93,6 +93,8 @@ type Product struct {
 	CreatedAt        time.Time
 	ProposedBy       *string // NULL: a listed product
 	Proposer         *User   `gorm:"foreignKey:ProposedBy"`
+	BundleOpening    *string
+	BundleMax        *int
 }
 
 // ProductSpec is a row of product_specs. The spec named "" is the product's
@@ -115,6 +117,7 @@ type ProductSpec struct {
 	VIPProxyFeeFinal *int64 `gorm:"column:vip_proxy_fee_final"`
 	SortOrder        int
 	OrderedQuantity  int `gorm:"-"`
+	BundleQuantity   *int
 }
 
 type Order struct {
@@ -386,6 +389,7 @@ func (p *Product) ToDomain() *groupbuy.Product {
 			PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal, VIPPriceFinal: sp.VIPPriceFinal,
 			ProxyFeeFinal: sp.ProxyFeeFinal, VIPProxyFeeFinal: sp.VIPProxyFeeFinal,
 			SortOrder: sp.SortOrder, OrderedQuantity: sp.OrderedQuantity,
+			BundleQuantity: sp.BundleQuantity,
 		})
 	}
 	var rounding *groupbuy.RoundingConfig
@@ -409,6 +413,8 @@ func (p *Product) ToDomain() *groupbuy.Product {
 		Specs:            specs,
 		ProposedBy:       fromNullable(p.ProposedBy),
 		Proposer:         p.Proposer.ToDomainValid(),
+		BundleOpening:    groupbuy.BundleOpening(fromNullable(p.BundleOpening)),
+		BundleMax:        maxOf(p.BundleMax),
 	}
 }
 
@@ -442,6 +448,8 @@ func FromDomainProduct(p *groupbuy.Product) *Product {
 		SortOrder:        p.SortOrder,
 		Specs:            specs,
 		ProposedBy:       nullable(p.ProposedBy),
+		BundleOpening:    nullable(string(p.BundleOpening)),
+		BundleMax:        bundleMax(p),
 	}
 }
 
@@ -453,8 +461,25 @@ func FromDomainProductSpec(sp *groupbuy.ProductSpec) *ProductSpec {
 		ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
 		PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal, VIPPriceFinal: sp.VIPPriceFinal,
 		ProxyFeeFinal: sp.ProxyFeeFinal, VIPProxyFeeFinal: sp.VIPProxyFeeFinal,
-		SortOrder: sp.SortOrder,
+		SortOrder:      sp.SortOrder,
+		BundleQuantity: sp.BundleQuantity,
 	}
+}
+
+// maxOf is the bundle_max column; NULL (no bundle) is 0.
+func maxOf(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
+}
+
+// bundleMax is the column of a product: NULL outside a bundle.
+func bundleMax(p *groupbuy.Product) *int {
+	if !p.IsBundle() {
+		return nil
+	}
+	return &p.BundleMax
 }
 
 // GroupBuyStatusText maps a status to the status column. Unspecified is

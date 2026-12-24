@@ -64,6 +64,12 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	maxQty := 10
 	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate", MaxQuantity: &maxQty, SortOrder: 2,
 		ProxyFeeFinal: 2, VIPProxyFeeFinal: ptr(int64(1))}
+	bundle := &model.Product{
+		ID: testid.ID("p-2"), GroupBuyID: groupBuy.ID, Name: "Box", PriceOriginal: decimal.RequireFromString("300"), PriceFinal: 69,
+		CreatedAt: at, BundleOpening: ptr("members"), BundleMax: ptr(4),
+	}
+	piece := &model.ProductSpec{ID: testid.ID("ps-2"), ProductID: bundle.ID, Name: "A", PriceOriginal: ptr(decimal.RequireFromString("150")),
+		PriceFinal: 35, BundleQuantity: ptr(2)}
 	order := &model.Order{
 		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, ContactPlatform: "line", ContactHandle: "@alice",
 		Note: ptr("n"), PickupType: ptr("store"), ShippingFee: 60, RecipientName: ptr("Alice"), RecipientPhone: ptr("0912345678"),
@@ -98,7 +104,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	specTemplate := &model.SpecTemplate{ID: testid.ID("st-1"), Name: "Food", SpecNames: pq.StringArray{"Flavor", "Size"}, CreatedAt: at}
 
 	// Parents before children, so the foreign keys are satisfied.
-	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, order, orderItem, payment, event, eventItem, discount, registration, registrationItem, rateTemplate, specTemplate} {
+	for _, row := range []any{user, manager, groupBuy, pickup, product, spec, bundle, piece, order, orderItem, payment, event, eventItem, discount, registration, registrationItem, rateTemplate, specTemplate} {
 		require.NoError(t, db.Create(row).Error, "insert %T", row)
 	}
 
@@ -107,6 +113,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 	roundTrip(t, db, pickup, pickup.ID)
 	roundTrip(t, db, product, product.ID)
 	roundTrip(t, db, spec, spec.ID)
+	roundTrip(t, db, bundle, bundle.ID)
+	roundTrip(t, db, piece, piece.ID)
 	roundTrip(t, db, order, order.ID)
 	roundTrip(t, db, orderItem, orderItem.ID)
 	roundTrip(t, db, payment, payment.ID)

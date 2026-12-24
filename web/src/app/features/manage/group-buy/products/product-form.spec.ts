@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 import {
+  BundleOpening,
   ProductSchema,
   RoundingMethod,
   type Product,
@@ -280,5 +281,50 @@ describe('productForm and toProductInput (A-1e)', () => {
       expect(price.value).toBe('');
       expect(form.valid).toBe(true);
     });
+  });
+});
+
+describe('a bundle product through the form (BD-01, BD-03)', () => {
+  function bundle(opening = BundleOpening.MEMBERS): Product {
+    return create(ProductSchema, {
+      id: 'p3',
+      name: '盒玩',
+      priceOriginal: '2500',
+      bundle: { opening, maxBundles: 4, priceTotal: 550n },
+      specs: [
+        spec({
+          id: 'sp-a',
+          name: 'A',
+          priceOriginal: '1000',
+          bundleQuantity: 2,
+          perPersonLimit: 3,
+        }),
+        spec({ id: 'sp-b', name: 'B', priceOriginal: '500', bundleQuantity: 1 }),
+      ],
+    });
+  }
+
+  it('editing it sends back who may open, the maximum and every count', () => {
+    for (const opening of [BundleOpening.MEMBERS, BundleOpening.MANAGERS]) {
+      const form = productForm(bundle(opening));
+      form.patchValue({ name: '新盒玩' });
+      expect(form.valid).toBe(true);
+      const input = toProductInput(form);
+      expect(input.bundle).toMatchObject({ opening, maxBundles: 4 });
+      expect(input.specs.map((s) => [s.id, s.priceOriginal, s.bundleQuantity])).toEqual([
+        ['sp-a', '1000', 2],
+        ['sp-b', '500', 1],
+      ]);
+      expect(input.specs[0].perPersonLimit).toBe(3);
+      expect(input.specs[0].maxQuantity).toBeUndefined();
+    }
+  });
+
+  it('an ordinary product sends neither', () => {
+    for (const form of [productForm(), productForm(plain()), productForm(variants())]) {
+      const input = toProductInput(form);
+      expect(input.bundle).toBeUndefined();
+      expect(input.specs.every((s) => s.bundleQuantity === undefined)).toBe(true);
+    }
   });
 });

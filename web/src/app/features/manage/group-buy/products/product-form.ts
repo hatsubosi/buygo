@@ -8,6 +8,7 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import {
+  type BundleOpening,
   type Product,
   type ProductInput,
   ProductInputSchema,
@@ -86,6 +87,8 @@ export function specGroup(s?: Partial<SpecValue>) {
     imageUrl: new FormControl(s?.imageUrl ?? '', { nonNullable: true }),
     externalImageUrl: new FormControl(s?.externalImageUrl ?? '', { nonNullable: true }),
     sourceUrl: new FormControl(s?.sourceUrl ?? '', { nonNullable: true, validators: [httpsLink] }),
+    /** Not edited: a bundle product's count per bundle, sent back as read (BD-01). */
+    bundleQuantity: new FormControl<number | null>(s?.bundleQuantity ?? null),
     /** Not edited: a spec somebody ordered cannot be removed (PR-05). */
     ordered: new FormControl(s?.ordered ?? 0, { nonNullable: true }),
   });
@@ -101,6 +104,7 @@ export interface SpecValue {
   imageUrl: string;
   externalImageUrl: string;
   sourceUrl: string;
+  bundleQuantity: number | null;
   ordered: number;
 }
 
@@ -143,6 +147,10 @@ export function productForm(p?: Product) {
         nonNullable: true,
       },
     ),
+    /** Not edited: a bundle product's settings, sent back as read (BD-03). */
+    bundle: new FormControl<{ opening: BundleOpening; maxBundles: number } | null>(
+      p?.bundle ? { opening: p.bundle.opening, maxBundles: p.bundle.maxBundles } : null,
+    ),
     defaultSpec: unnamedSpec,
     specs: new FormArray(
       named.map((s) => specGroup(specValue(s))),
@@ -174,6 +182,7 @@ function specValue(s: ProductSpec): SpecValue {
     imageUrl: s.imageUrl,
     externalImageUrl: s.imageKey ? '' : s.imageUrl,
     sourceUrl: s.sourceUrl,
+    bundleQuantity: s.bundleQuantity ?? null,
     ordered: s.orderedQuantity,
   };
 }
@@ -240,6 +249,7 @@ export function toProductInput(form: ProductForm): ProductInput {
     imageKey: s.imageKey,
     externalImageUrl: s.imageKey ? '' : s.externalImageUrl,
     sourceUrl: s.sourceUrl.trim(),
+    bundleQuantity: s.bundleQuantity ?? undefined,
   });
   const specs = v.specs.length
     ? v.specs.map((s) => spec(s, s.name.trim()))
@@ -257,6 +267,7 @@ export function toProductInput(form: ProductForm): ProductInput {
         : { method: v.roundingMethod, digit: v.roundingDigit },
     sourceUrl: v.sourceUrl.trim(),
     specs,
+    bundle: v.bundle ?? undefined,
   });
 }
 

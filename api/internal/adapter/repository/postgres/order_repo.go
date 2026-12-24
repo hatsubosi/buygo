@@ -406,7 +406,7 @@ func (r *GroupBuyRepository) GetOrderByPickupCode(ctx context.Context, code stri
 // (PX-20). The last parameter is the order's owner, not the caller.
 const lockSpecsSQL = `
 SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final, s.vip_price_final,
-	s.proxy_fee_final, s.vip_proxy_fee_final,
+	s.proxy_fee_final, s.vip_proxy_fee_final, s.bundle_quantity,
 	p.proposed_by IS NOT NULL AS proposed
 FROM product_specs s JOIN products p ON p.id = s.product_id
 WHERE s.id IN ? AND p.group_buy_id = ? AND (p.proposed_by IS NULL OR p.proposed_by = ?)

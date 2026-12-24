@@ -628,6 +628,25 @@ message ProductSpec {
   int64 proxy_fee_final = 15;
   // The fee of one unit at the VIP price; unset and hidden like vip_price_final.
   optional int64 vip_proxy_fee_final = 16;
+  // How many of this piece one bundle holds (BD-01). Set only on the specs of a bundle product.
+  optional int32 bundle_quantity = 17;
+}
+
+// Who may open a bundle of a bundle product.
+enum BundleOpening {
+  BUNDLE_OPENING_UNSPECIFIED = 0;
+  BUNDLE_OPENING_MANAGERS = 1;  // only managers open one, and appoint its owner
+  BUNDLE_OPENING_MEMBERS = 2;  // members may open one and own it
+}
+
+// The bundle settings of a bundle product: bought whole and split into its specs.
+message ProductBundle {
+  BundleOpening opening = 1;
+  int32 max_bundles = 2;
+  // What one bundle costs in TWD: the pieces' prices times their counts, added up (BD-07).
+  int64 price_total = 3;
+  // The same at the VIP prices; only where vip_price_final is given (VP-08).
+  optional int64 vip_price_total = 4;
 }
 
 message Product {
@@ -652,6 +671,8 @@ message Product {
   UserRef proposer = 14;
   // True for a product only its proposer and the people who run the group buy see (PX-18).
   bool member_proposed = 15;
+  // Set for a bundle product; unset for an ordinary one.
+  ProductBundle bundle = 16;
 }
 
 message CreateGroupBuyRequest {
@@ -872,6 +893,15 @@ message ProductInput {
   // Empty means one default spec (on update: keep the existing default spec).
   // A single spec with an empty name is the default spec.
   repeated SpecInput specs = 9;
+  // Set for a bundle product (BD-01). Whether a product is one is fixed when it is added: an
+  // update of a bundle product must send it, an update of another product must not (BD-03).
+  BundleInput bundle = 10;
+}
+
+message BundleInput {
+  BundleOpening opening = 1;
+  // The most bundles that may be open at once, 1 to 100.
+  int32 max_bundles = 2;
 }
 
 message SpecInput {
@@ -888,6 +918,9 @@ message SpecInput {
   // This spec's own original price (decimal string, at most 2 decimals). Empty means it uses the
   // product's price_original. Must be empty for the default spec (PR-13).
   string price_original = 8;
+  // How many of this piece one bundle holds, 1 to 1,000. Required on every spec of a bundle
+  // product, which also needs its own price_original; must be unset otherwise (BD-01).
+  optional int32 bundle_quantity = 9;
 }
 
 message AddProductRequest {
