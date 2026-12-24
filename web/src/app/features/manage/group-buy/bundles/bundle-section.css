@@ -73,7 +73,8 @@ h4 {
 }
 
 /* A phone: a line of the table is two rows, the column names hidden (9.5):
-   the sub-item and its amount, then who and where it is. */
+   the sub-item and its amount, then who and where it is. A line that can be
+   moved has its button on a third row. */
 @media (max-width: 599px) {
   .pieces thead {
     position: absolute;
@@ -92,9 +93,10 @@ h4 {
   .pieces tr {
     display: grid;
     grid-template-areas:
-      'piece piece amount'
-      'who status act';
-    grid-template-columns: minmax(0, 1fr) auto auto;
+      'piece amount'
+      'who status'
+      'act act';
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 12px;
     padding: 8px 0;
@@ -125,9 +127,12 @@ h4 {
 
   .pieces .status {
     grid-area: status;
+    text-align: right;
   }
 
   .pieces .act {
     grid-area: act;
+    justify-self: end;
+    padding: 0;
   }
 }
