@@ -565,6 +565,23 @@ func TestRule_PR12_SwitchToWholeOrderRejectedWhileOverridesExist(t *testing.T) {
 	assert.Equal(t, groupbuy.PricingModeWholeOrder, v.GroupBuy.PricingMode)
 }
 
+// A member's proposed product with a rate of its own blocks the switch like
+// any other; only the people who run the group buy get the message.
+func TestRule_PR12_ProposedProductOverrideBlocksToo(t *testing.T) {
+	e := newGBEnv(t)
+	id := e.create(t, nil)
+	p, err := e.svc.AddProduct(e.orgCtx, id, service.ProductInput{Name: "限定玩偶", PriceOriginal: "500", ExchangeRate: "0.25"})
+	require.NoError(t, err)
+	member := fixtures.User(t, e.db, "member", user.RoleUser)
+	require.NoError(t, e.db.Exec(`UPDATE products SET proposed_by = ? WHERE id = ?`, member.ID, p.ID).Error)
+	before := e.snapshot(t, id)
+
+	_, _, err = e.update(id, func(in *service.GroupBuySettingsInput) { in.PricingMode = groupbuy.PricingModeWholeOrder })
+	require.ErrorIs(t, err, service.ErrFailedPrecondition)
+	assert.Contains(t, err.Error(), "限定玩偶")
+	assert.Equal(t, before, e.snapshot(t, id))
+}
+
 func TestRule_PK08_PickupNote(t *testing.T) {
 	e := newGBEnv(t)
 	id := e.create(t, nil)
