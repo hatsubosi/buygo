@@ -94,6 +94,18 @@ func TestRule_BD12_ManagerAppointsAnOwner(t *testing.T) {
 	require.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
 	_, err = sh.appoint(uuid.NewString())
 	require.ErrorIs(t, err, service.ErrNotFound)
+	// A deleted user is gone, whether or not an order of theirs is left.
+	leftOrder, leftCtx := sh.buyer(t)
+	sh.save(t, leftCtx, sh.order(want(sh.snack, 1)))
+	for name, deleted := range map[string]*user.User{
+		"no order":      fixtures.User(t, sh.db, "deleted", user.RoleUser),
+		"an order left": leftOrder,
+	} {
+		require.NoError(t, sh.db.Exec(`UPDATE users SET display_name = '已刪除的使用者', email = NULL, notify_activity = false,
+			notify_deadline = false, deleted_at = now() WHERE id = ?`, deleted.ID).Error)
+		_, err = sh.appoint(deleted.ID)
+		require.ErrorIs(t, err, service.ErrNotFound, "a deleted user, %s", name)
+	}
 
 	_, err = sh.svc.OpenBundle(sh.orgCtx, service.OpenBundleInput{ID: uuid.NewString(), ProductID: sh.snack.ProductID, UserID: u.ID})
 	require.ErrorIs(t, err, domainerr.ErrInvalidArgument, "not a bundle")

@@ -136,6 +136,9 @@ func TestRule_BD09_MemberOpensWithAPiece(t *testing.T) {
 	} {
 		_, _, err := sh.svc.SaveMyOrder(ctx, sh.opening(uuid.NewString(), pieces...))
 		require.Error(t, err, name)
+		if name == "no piece" || name == "only zero" {
+			requireNoReason(t, err, service.ErrInvalidArgument)
+		}
 		assert.Equal(t, before, sh.bundles(t), name)
 	}
 }
@@ -301,6 +304,19 @@ func TestRule_BD13_OwnerAlwaysHasAnOrder(t *testing.T) {
 		WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.group_buy_id = p.group_buy_id AND o.user_id = b.owner_id)`).Scan(&missing).Error)
 	assert.Zero(t, missing)
 	assert.Equal(t, u.ID, sh.bundles(t)[0].OwnerID)
+
+	// Nobody becomes an owner without an order that can be made: a contact
+	// that does not stand is refused, by either way of opening.
+	before := sh.snapshot(t)
+	other, otherCtx := sh.buyer(t)
+	blank := service.ContactInput{Platform: "line", Handle: "  "}
+	_, err := sh.svc.OpenBundle(sh.orgCtx, service.OpenBundleInput{ID: uuid.NewString(), ProductID: sh.p.ID, UserID: other.ID, Contact: &blank})
+	require.ErrorIs(t, err, service.ErrInvalidArgument)
+	in := sh.opening(uuid.NewString(), want(sh.a, 1))
+	in.Contact = blank
+	_, _, err = sh.svc.SaveMyOrder(otherCtx, in)
+	require.ErrorIs(t, err, service.ErrInvalidArgument)
+	assert.Equal(t, before, sh.snapshot(t))
 }
 
 func TestRule_BD14_WorstCaseWithinOrderCap(t *testing.T) {
@@ -427,6 +443,19 @@ func TestRule_BD17_PerPersonAcrossBundles(t *testing.T) {
 		Items: []service.DesiredQuantity{claim(four, sh.a, 2)}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{sh.a.ID}, over)
+}
+
+// What fell to the owner is not their claim: it takes nothing of their limit.
+func TestRule_BD17_FallenPiecesDoNotCount(t *testing.T) {
+	sh := newBoxShop(t, func(in *service.ProductInput) { in.Specs[0].PerPersonLimit = intp(2) })
+	_, ctx := sh.buyer(t)
+	_, friend := sh.buyer(t)
+	one := sh.openBy(t, ctx, want(sh.a, 2))
+	sh.exec(t, `UPDATE order_items SET bundle_fallback = true WHERE bundle_id = ?`, one)
+	two := sh.openBy(t, friend, want(sh.b, 1))
+	require.NoError(t, sh.member(ctx, claim(two, sh.a, 2)), "the whole limit is still free")
+	three := sh.openBy(t, friend, want(sh.b, 1))
+	requireReason(t, sh.member(ctx, claim(three, sh.a, 1)), domainerr.ErrResourceExhausted, domainerr.ReasonPerPersonLimit)
 }
 
 func filterUser(rows []string, userID string) []string {
@@ -628,6 +657,38 @@ func TestOwnerAmounts(t *testing.T) {
 				[]any{b.ID, b.Number, b.Unclaimed, b.FallAmount, b.ClaimedAmount, b.OwnerTotal, b.OthersClaimed, b.CanCancel})
 			assert.Equal(t, int64(250), v.BundlesFallTotal)
 			assert.Equal(t, sh.p.Name, b.ProductName)
+		})
+	}
+}
+
+// A bundle piece carries no proxy fee, whatever the group buy charges on
+// proposed products; whole-order pricing pins no price either (BD-19).
+func TestRule_BD19_NoProxyFeeOnPieces(t *testing.T) {
+	for name, c := range map[string]struct {
+		mode  groupbuy.PricingMode
+		fee   service.ProxySettingsInput
+		price string
+	}{
+		"fixed":                {groupbuy.PricingModePerItem, fixedFee(30), "250"},
+		"percent":              {groupbuy.PricingModePerItem, percentFee("10"), "250"},
+		"whole order, fixed":   {groupbuy.PricingModeWholeOrder, fixedFee(30), "none"},
+		"whole order, percent": {groupbuy.PricingModeWholeOrder, percentFee("10"), "none"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sh := addBox(t, newShop(t, withPricing(c.mode), func(in *service.GroupBuySettingsInput) { in.Proxy = &c.fee }))
+			_, ctx := sh.buyer(t)
+			_, friend := sh.buyer(t)
+			id := sh.openBy(t, ctx, want(sh.a, 1))
+			require.NoError(t, sh.member(friend, claim(id, sh.a, 1)))
+
+			var specFees []string
+			require.NoError(t, sh.db.Raw(`SELECT concat(proxy_fee_final, '/', COALESCE(vip_proxy_fee_final::text, 'none'))
+				FROM product_specs WHERE product_id = ?`, sh.p.ID).Scan(&specFees).Error)
+			assert.Equal(t, []string{"0/none", "0/none"}, specFees)
+			var lines []string
+			require.NoError(t, sh.db.Raw(`SELECT concat(COALESCE(unit_price::text, 'none'), '+', unit_fee)
+				FROM order_items WHERE bundle_id = ?`, id).Scan(&lines).Error)
+			assert.Equal(t, []string{c.price + "+0", c.price + "+0"}, lines)
 		})
 	}
 }

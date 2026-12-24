@@ -64,6 +64,22 @@ func TestRule_BD04_PiecesFrozenOnceOpened(t *testing.T) {
 	assert.Equal(t, []string{"managers/9 甲×2@1100.00", "managers/9 B×1@600.00"}, e.bundleRow(t, p.ID))
 }
 
+// A piece's price may change once claimed; what is claimed keeps its price.
+func TestRule_BD04_ClaimKeepsItsPrice(t *testing.T) {
+	sh := newBoxShop(t)
+	_, ctx := sh.buyer(t)
+	id := sh.openBy(t, ctx, want(sh.a, 1))
+	in := bundleInputs(sh.p)
+	in.PriceOriginal = "2700"
+	in.Specs[0].PriceOriginal = "1100"
+	p, err := sh.svc.UpdateProduct(sh.orgCtx, sh.p.ID, in, nil)
+	require.NoError(t, err)
+	require.EqualValues(t, 275, p.Specs[0].PriceFinal, "the piece's price did change")
+	var prices []int64
+	require.NoError(t, sh.db.Raw(`SELECT unit_price FROM order_items WHERE bundle_id = ?`, id).Scan(&prices).Error)
+	assert.Equal(t, []int64{250}, prices)
+}
+
 // An update that waits while another replaces every piece holds no lock on the
 // new ones: it must give up, or a member opens a bundle between its checks of
 // BD-04 and BD-05 and its write.

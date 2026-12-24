@@ -85,3 +85,83 @@ func TestBundleRefusalsSayPiece(t *testing.T) {
 	require.ErrorIs(t, err, domainerr.ErrInvalidArgument)
 	assert.Contains(t, err.Error(), "規格名稱「A」重複")
 }
+
+// capShop is a shop whose box comes to 12 × 220,000 = 2,640,000 when one
+// person ends up with all of it, with ordinary products of 990,000,000,
+// 7,360,000 and 1: with the first two and a whole box, an order is exactly
+// at the limit of 1,000,000,000.
+func capShop(t *testing.T) (sh *boxShop, atLimit []service.DesiredQuantity, one *groupbuy.ProductSpec) {
+	t.Helper()
+	sh = addBox(t, newShop(t), func(in *service.ProductInput) {
+		in.PriceOriginal = "10560000"
+		in.Specs = []service.SpecInput{
+			{Name: "A", PriceOriginal: "880000", BundleQuantity: intp(6)},
+			{Name: "B", PriceOriginal: "880000", BundleQuantity: intp(6)},
+		}
+	})
+	spec := func(name, original string) *groupbuy.ProductSpec {
+		p, err := sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, service.ProductInput{Name: name, PriceOriginal: original})
+		require.NoError(t, err)
+		return p.Specs[0]
+	}
+	atLimit = []service.DesiredQuantity{want(spec("big", "3960000000"), 1), want(spec("rest", "29440000"), 1)}
+	return sh, atLimit, spec("one", "4")
+}
+
+func requireOverCap(t *testing.T, err error) {
+	t.Helper()
+	require.ErrorIs(t, err, service.ErrInvalidArgument)
+	assert.Contains(t, err.Error(), "1,000,000,000")
+}
+
+func TestRule_BD14_AppointmentWithinOrderCap(t *testing.T) {
+	sh, atLimit, one := capShop(t)
+	fits, fitsCtx := sh.buyer(t)
+	sh.save(t, fitsCtx, sh.order(atLimit...))
+	_, err := sh.appoint(fits.ID)
+	require.NoError(t, err, "exactly at the limit")
+
+	over, overCtx := sh.buyer(t)
+	sh.save(t, overCtx, sh.order(append(atLimit, want(one, 1))...))
+	before := sh.snapshot(t)
+	_, err = sh.appoint(over.ID)
+	requireOverCap(t, err)
+	assert.Equal(t, before, sh.snapshot(t))
+}
+
+func TestRule_BD14_AdjustWithinOrderCap(t *testing.T) {
+	sh, atLimit, one := capShop(t)
+	u, _ := sh.buyer(t)
+	_, err := sh.appoint(u.ID)
+	require.NoError(t, err)
+	adjust := func(items ...service.DesiredQuantity) error {
+		_, _, err := sh.svc.AdjustOrder(sh.orgCtx, service.AdjustOrderInput{GroupBuyID: sh.gb.ID, UserID: u.ID, Items: items})
+		return err
+	}
+	require.NoError(t, adjust(atLimit...), "exactly at the limit")
+	before := sh.snapshot(t)
+	requireOverCap(t, adjust(want(one, 1)))
+	assert.Equal(t, before, sh.snapshot(t))
+}
+
+func TestRule_BD14_AcceptedProposalWithinOrderCap(t *testing.T) {
+	sh, atLimit, _ := capShop(t)
+	sh.exec(t, `UPDATE group_buys SET proposals_open = true WHERE id = ?`, sh.gb.ID)
+	u, ctx := sh.buyer(t)
+	_, err := sh.appoint(u.ID)
+	require.NoError(t, err)
+	sh.save(t, ctx, sh.order(atLimit...))
+	// One dollar less of the second product leaves room for one proposal of 1.
+	sh.exec(t, `UPDATE order_items SET unit_price = unit_price - 1 WHERE unit_price = 7360000`)
+	propose := func() *groupbuy.Proposal {
+		return sh.mustPropose(t, ctx, func(in *service.ProposeInput) {
+			in.Proposal.PriceOriginal, in.Proposal.Quantity = "4", 1
+		})
+	}
+	sh.accept(t, propose())
+	p := propose()
+	before := sh.snapshot(t)
+	_, _, err = sh.svc.AcceptProposal(sh.orgCtx, accepting(p))
+	requireOverCap(t, err)
+	assert.Equal(t, before, sh.snapshot(t))
+}
