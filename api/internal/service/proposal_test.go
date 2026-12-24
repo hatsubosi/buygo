@@ -220,6 +220,21 @@ func TestRule_PX04_ContactAndNotice(t *testing.T) {
 		require.NotNil(t, agreed)
 		assert.True(t, agreed.Equal(at), "when they agreed, not when they proposed")
 
+		// Proposed before there was a notice, agreed later with the order.
+		sh.exec(t, `UPDATE group_buys SET notice_text = ''`)
+		l, lctx := sh.buyer(t)
+		sh.mustPropose(t, lctx)
+		sh.exec(t, `UPDATE group_buys SET notice_text = '注意'`)
+		late := sh.order(want(sh.snack, 1))
+		late.NoticeAgreed = true
+		sh.save(t, lctx, late)
+		at = sh.clk.Now()
+		sh.clk.Advance(time.Minute)
+		sh.mustPropose(t, lctx, bare)
+		_, _, agreed = sh.proposerContact(t, l.ID)
+		require.NotNil(t, agreed)
+		assert.True(t, agreed.Equal(at), "the order's time, onto the row already there")
+
 		// An order a manager made has no agreement.
 		n, nctx := sh.buyer(t)
 		sh.mustAdjust(t, n, &lineContact, want(sh.snack, 1))
