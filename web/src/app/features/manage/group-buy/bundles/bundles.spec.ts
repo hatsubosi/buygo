@@ -741,6 +741,36 @@ describe('提前下單 and 整套推進', () => {
     expect(calls(advance)[1].bundles[0].seen.fallAmount).toBe(500n);
   });
 
+  it.each([
+    [['bd1'], 'true', 1],
+    [['bd1', 'bd3'], null, 0],
+  ])(
+    'opened with %s, selects the stop of the goods only for a single bundle',
+    async (bundleIds, pressed, sent) => {
+      const at = (id: string) =>
+        settledOne({
+          id,
+          orderedAt: { seconds: 2n },
+          pieces: [{ specId: 'a', total: 1, shares: [shareOf(HUA, id, 1, { status: S.ORDERED })] }],
+        });
+      const d = data({ order: false, bundleIds, read: reads([at('bd1'), at('bd3')]) });
+      const t = await render(AdvanceDialogComponent, d);
+      expect(
+        t.el.querySelector(`button[data-status="${S.ORDERED}"]`)?.getAttribute('aria-pressed'),
+      ).toBe(pressed);
+      t.button('改成海外抵達')?.click();
+      await t.settle();
+      expect(calls(d.advance)).toHaveLength(sent);
+      if (sent) {
+        expect(calls(d.advance)[0]).toMatchObject({
+          fromStatus: S.ORDERED,
+          toStatus: S.ARRIVED_OVERSEAS,
+          bundles: [{ bundleId: 'bd1', specIds: [] }],
+        });
+      }
+    },
+  );
+
   it('moves ticked sub-items of ordered bundles, and offers no 失敗', async () => {
     const ordered = settledOne({
       orderedAt: { seconds: 2n },

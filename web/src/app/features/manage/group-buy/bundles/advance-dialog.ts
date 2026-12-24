@@ -150,12 +150,34 @@ export class AdvanceDialogComponent {
   private readonly skipped = signal(new Set<string>());
 
   protected readonly flow = new ChangeFlow<BundleData>({
-    read: () => this.data.read(),
+    read: async () => {
+      const data = await this.data.read();
+      this.preselect(data);
+      return data;
+    },
     done: (d) => this.choices(d).every((c) => !this.picked().has(c.bundle.id)),
   });
 
   constructor() {
     void this.flow.load();
+  }
+
+  private preselected = false;
+
+  /**
+   * Opened from one bundle's button: starts from the first stop that holds its
+   * goods and has a next one, so that one press moves that bundle.
+   */
+  private preselect(data: BundleData): void {
+    if (this.preselected) return;
+    this.preselected = true;
+    if (this.data.order || this.data.bundleIds.length !== 1) return;
+    const bundle = data.bundles.find((b) => b.id === this.data.bundleIds[0]);
+    if (!bundle) return;
+    const from = [S.ORDERED, S.ARRIVED_OVERSEAS, S.SHIPPED_OVERSEAS].find(
+      (status) => piecesAt(bundle, status).length > 0,
+    );
+    if (from !== undefined) this.pickFrom(from);
   }
 
   private choices(data: BundleData) {

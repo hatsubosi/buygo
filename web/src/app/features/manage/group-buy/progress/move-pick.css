@@ -10,6 +10,8 @@
 
 /* Room between two names; one that does not fit breaks in the middle. */
 .rail button {
+  /* The dots stay level: a short name does not centre its button lower. */
+  align-self: start;
   position: relative;
   padding: 0 3px 4px;
   text-wrap: balance;
