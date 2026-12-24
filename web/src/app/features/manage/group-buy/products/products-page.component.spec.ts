@@ -445,7 +445,7 @@ describe('ProductsPageComponent with proposed products', () => {
     await t.settle();
     expect(t.confirms[0].title).toBe('轉成上架商品？');
     expect(t.confirms[0].body).toBe(
-      '轉成之後大家都看得到「限定玩偶」與來源連結，也都能訂。王小明這一筆的代購費 NT$164 會拿掉；他已經付清的話會變成應退。不能轉回來。',
+      '轉成之後大家都看得到「限定玩偶」與來源連結，也都能訂。「王小明」這一筆的代購費 NT$164 會拿掉；他已經付清的話會變成應退。不能轉回來。',
     );
     expect(t.groupBuys.convertProposedProduct).not.toHaveBeenCalled();
     await t.confirms[0].run();
@@ -469,5 +469,37 @@ describe('ProductsPageComponent with proposed products', () => {
     await t.settle();
     expect(t.confirms).toEqual([]);
     expect(t.toast.error).toHaveBeenCalledWith('連不上伺服器，請再試一次');
+  });
+
+  it('counts a proposal accepted since the page was read at its own price', async () => {
+    // ¥10,000 more of the same member's, accepted while the page was open.
+    const later = create(ProductSchema, {
+      id: 'py',
+      name: '後來接受的',
+      priceOriginal: '10000',
+      memberProposed: true,
+      proposer: { id: 'u-wang', displayName: '王小明' },
+      specs: [{ id: 'sy', isDefault: true, orderedQuantity: 1 }],
+    });
+    // 35,300 × 0.215 up is 7,590, 3% up 228; without OWN: 2,150 and 65.
+    const order = create(OrderSchema, {
+      id: 'o1',
+      user: { id: 'u-wang' },
+      proxyFee: 228n,
+      items: [
+        { specId: 'sx', quantity: 2, status: OrderItemStatus.UNORDERED, memberProposed: true },
+        { specId: 'sy', quantity: 1, status: OrderItemStatus.UNORDERED, memberProposed: true },
+      ],
+    });
+    const gb = proxyGroupBuy(PricingMode.WHOLE_ORDER);
+    const t = await setup({ gb, proposed: [OWN], orders: [order] });
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: gb,
+      products: PRODUCTS,
+      proposedProducts: [OWN, later],
+    });
+    must(act(t.el, '把 限定玩偶 轉成上架商品')).click();
+    await t.settle();
+    expect(t.confirms[0].body).toContain('「王小明」這一筆的代購費 NT$163 會拿掉');
   });
 });

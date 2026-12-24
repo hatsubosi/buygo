@@ -65,7 +65,7 @@ interface ProposedRow {
 /** What converting `name` does; `fee` is what `who` stops paying, 0 for nothing. */
 export function convertText(name: string, who: string, fee: bigint): string {
   const dropped =
-    fee > 0n ? `${who}這一筆的代購費 ${formatTwd(fee)} 會拿掉；他已經付清的話會變成應退。` : '';
+    fee > 0n ? `「${who}」這一筆的代購費 ${formatTwd(fee)} 會拿掉；他已經付清的話會變成應退。` : '';
   return `轉成之後大家都看得到「${name}」與來源連結，也都能訂。${dropped}不能轉回來。`;
 }
 
@@ -239,7 +239,7 @@ export class ProductsPageComponent implements OnInit {
 
   /**
    * 轉成上架商品: the confirmation names the proxy fee that goes, read from
-   * the proposer's order as it is now (PX-32).
+   * the proposer's order and the proposed products as they are now (PX-32).
    */
   protected async convert(row: ProposedRow): Promise<void> {
     const product = this.find(row.id);
@@ -251,12 +251,15 @@ export class ProductsPageComponent implements OnInit {
       const proposer = product.proposer?.id ?? '';
       const order = await this.findOrder(proposer);
       if (order) {
+        // Read after the order: whatever was accepted onto it is then listed,
+        // with the price the whole-order figure needs.
+        const now = await this.groupBuys.getGroupBuy(this.id);
         const vips = gb.vipExchangeRate ? await this.groupBuys.listVips(this.id) : [];
         fee = feeDropped(
-          pricerOf(gb),
+          pricerOf(now.groupBuy ?? gb),
           order,
           product,
-          this.proposed(),
+          now.proposedProducts ?? [],
           vips.some((u) => u.id === proposer),
         );
       }
