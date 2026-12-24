@@ -51,12 +51,19 @@ func CheckFailFrom(from OrderItemStatus) error {
 	return nil
 }
 
+// ErrBundleLine refuses a per-spec or per-line action on a piece of a bundle
+// (BD-37): a bundle moves and fails as a whole.
+var ErrBundleLine = fmt.Errorf("%w: 套組要整套處理，請到這項商品的各套操作", domainerr.ErrFailedPrecondition)
+
 // CheckFailItem applies A-8's rules on marking one item failed: the item is
 // not delivered or failed (domainerr.ErrFailedPrecondition), and quantity,
 // when given, is between 1 and the item's quantity
 // (domainerr.ErrInvalidArgument). It returns how many units fail: the
 // whole item when quantity is nil.
 func CheckFailItem(it *OrderItem, quantity *int) (int, error) {
+	if it.BundleID != "" {
+		return 0, ErrBundleLine
+	}
 	if it.Status == OrderItemStatusDelivered || it.Status == OrderItemStatusFailed {
 		return 0, fmt.Errorf("%w: 發送完成或失敗的商品不能標記失敗", domainerr.ErrFailedPrecondition)
 	}
@@ -201,6 +208,7 @@ type SpecSummaryRow struct {
 	SpecSortOrder    int
 	Quantities       map[OrderItemStatus]int
 	MemberProposed   bool // the product is a proposed one
+	Bundle           bool // a piece of a bundle product (BD-37)
 }
 
 // SpecSummary is the batch screen's overview (GetSpecSummary): the rows by

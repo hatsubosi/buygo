@@ -305,6 +305,7 @@
 | BD-07 | 一套的台幣價是各子項目台幣單價 × 每套幾個的合計，由後端算；每個子項目都有 VIP 價時另外給一個 VIP 的合計，只給看得到 VIP 價的人（VP-08）。畫面不用商品自己的台幣價（那是一套原價直接換算，會差進位） | `TestRule_BD07_BundlePriceIsTheSumOfPieces`、`TestRule_BD07_HandlerCarriesBundle` |
 | BD-08 | 經營者可以從自己創建或管理的團購帶入以前的套組（`ListPastBundles`）：只有名稱、每套幾個、原始價格與幣別，最新的團購在前。系統管理員也只看得到自己創建或管理的。給了名稱就只列同名的（兩邊都去掉前後空白）；`exclude_group_buy_id` 只會讓清單變少。沒登入回 `Unauthenticated`。幣別不同時畫面只帶名稱與個數 | `TestRule_BD08_PastBundlesOnlyFromMine`、`TestRule_BD08_HandlerCarriesPastBundles` |
 | BD-15 | 套組的子項目只能在某一套裡認領。現在還沒有辦法指明哪一套，所以 `SaveMyOrder` 與 `AdjustOrder` 只要列到套組的子項目（數量 0 也一樣）就回 `InvalidArgument`，整個請求什麼都不寫 | `TestRule_BD15_ClaimNamesItsBundle` |
+| BD-37 | 依規格或依單筆明細的動作（`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems`、`FailOrderItem`）一律拒絕套組子項目（`FailedPrecondition`，「套組要整套處理」），整個請求什麼都不寫；照舊先檢查存在與權限。採購總表的列帶 `bundle`，讓畫面分得出來。以人為單位出貨（`MarkOrderDelivered`）不受影響 | `TestRule_BD37_PerSpecActionsRefuseBundles` |
 | BD-41 | 出貨照舊一次一張訂單，整筆明細一起走。任何抄寫明細的程式都保留是哪一套、是不是歸給主人的；依規格拆開明細的那一段走不到套組，照樣抄寫當作保險 | `TestRule_BD41_DeliverKeepsBundle`、`TestSplitCopiesBundleColumns`、`TestOrderItemCopiesBundleColumns` |
 
 ## 活動報名

@@ -20,7 +20,7 @@ import (
 // aggregate query. A spec nobody ordered gives one row with a NULL status.
 const specSummarySQL = `
 SELECT p.id AS product_id, p.name AS product_name, p.sort_order AS product_sort_order,
-	p.proposed_by IS NOT NULL AS member_proposed,
+	p.proposed_by IS NOT NULL AS member_proposed, s.bundle_quantity IS NOT NULL AS bundle,
 	s.id AS spec_id, s.name AS spec_name, s.max_quantity, s.is_default, s.sort_order AS spec_sort_order,
 	oi.status, COALESCE(sum(oi.quantity), 0) AS quantity
 FROM product_specs s
@@ -48,6 +48,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 		ProductName      string
 		ProductSortOrder int
 		MemberProposed   bool
+		Bundle           bool
 		SpecID           string
 		SpecName         string
 		MaxQuantity      *int
@@ -93,6 +94,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 			last = &groupbuy.SpecSummaryRow{
 				ProductID:        row.ProductID,
 				ProductName:      row.ProductName,
+				Bundle:           row.Bundle,
 				SpecID:           row.SpecID,
 				SpecName:         row.SpecName,
 				MaxQuantity:      row.MaxQuantity,
@@ -114,7 +116,7 @@ func (r *GroupBuyRepository) GetSpecSummary(ctx context.Context, groupBuyID stri
 // specsOfGroupBuySQL returns the listed specs that belong to the group buy,
 // by ID; AllocateItems adds the row lock when it writes.
 const specsOfGroupBuySQL = `
-SELECT s.id
+SELECT s.id, s.bundle_quantity IS NOT NULL AS bundle
 FROM product_specs s JOIN products p ON p.id = s.product_id
 WHERE s.id IN ? AND p.group_buy_id = ?
 ORDER BY s.id`
@@ -192,12 +194,22 @@ func allocate(tx *gorm.DB, req groupbuy.AllocateRequest, check func(gb *groupbuy
 	if req.Write {
 		specLock = " FOR UPDATE OF s"
 	}
-	var found []string
+	var found []struct {
+		ID     string
+		Bundle bool
+	}
 	if err := tx.Raw(specsOfGroupBuySQL+specLock, specIDs, req.GroupBuyID).Scan(&found).Error; err != nil {
 		return nil, err
 	}
 	if len(found) != len(specIDs) {
 		return nil, domainerr.ErrNotFound
+	}
+	// BD-37: after existence and permission, and before anything is read of
+	// the pieces.
+	for _, f := range found {
+		if f.Bundle {
+			return nil, groupbuy.ErrBundleLine
+		}
 	}
 	if req.Write {
 		// The orders before their items, by ID: splitting an item inserts a

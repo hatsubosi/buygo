@@ -7861,8 +7861,10 @@ type SpecSummaryRow struct {
 	SpecSortOrder    int32 `protobuf:"varint,9,opt,name=spec_sort_order,json=specSortOrder,proto3" json:"spec_sort_order,omitempty"`
 	// The product is one a member proposed, not yet listed for everyone.
 	MemberProposed bool `protobuf:"varint,10,opt,name=member_proposed,json=memberProposed,proto3" json:"member_proposed,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// A piece of a bundle product: it moves with its whole bundle, never per spec (BD-37).
+	Bundle        bool `protobuf:"varint,11,opt,name=bundle,proto3" json:"bundle,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SpecSummaryRow) Reset() {
@@ -7961,6 +7963,13 @@ func (x *SpecSummaryRow) GetSpecSortOrder() int32 {
 func (x *SpecSummaryRow) GetMemberProposed() bool {
 	if x != nil {
 		return x.MemberProposed
+	}
+	return false
+}
+
+func (x *SpecSummaryRow) GetBundle() bool {
+	if x != nil {
+		return x.Bundle
 	}
 	return false
 }
@@ -12792,7 +12801,7 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x05order\x18\x01 \x01(\v2\x0f.buygo.v1.OrderR\x05order\"_\n" +
 	"\x0eStatusQuantity\x121\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x19.buygo.v1.OrderItemStatusR\x06status\x12\x1a\n" +
-	"\bquantity\x18\x02 \x01(\x05R\bquantity\"\x99\x03\n" +
+	"\bquantity\x18\x02 \x01(\x05R\bquantity\"\xb1\x03\n" +
 	"\x0eSpecSummaryRow\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x12!\n" +
@@ -12808,7 +12817,8 @@ const file_buygo_v1_groupbuy_proto_rawDesc = "" +
 	"\x12product_sort_order\x18\b \x01(\x05R\x10productSortOrder\x12&\n" +
 	"\x0fspec_sort_order\x18\t \x01(\x05R\rspecSortOrder\x12'\n" +
 	"\x0fmember_proposed\x18\n" +
-	" \x01(\bR\x0ememberProposedB\x0f\n" +
+	" \x01(\bR\x0ememberProposed\x12\x16\n" +
+	"\x06bundle\x18\v \x01(\bR\x06bundleB\x0f\n" +
 	"\r_max_quantity\"9\n" +
 	"\x15GetSpecSummaryRequest\x12 \n" +
 	"\fgroup_buy_id\x18\x01 \x01(\tR\n" +

@@ -55,6 +55,14 @@ func TestRule_BD07_HandlerCarriesBundle(t *testing.T) {
 	assert.Nil(t, ordinary.Msg.Product.Bundle)
 	assert.Nil(t, ordinary.Msg.Product.Specs[0].BundleQuantity)
 
+	summary, err := h.GetSpecSummary(creator, connect.NewRequest(&v1.GetSpecSummaryRequest{GroupBuyId: gbID}))
+	require.NoError(t, err)
+	pieces := map[string]bool{}
+	for _, r := range summary.Msg.Rows {
+		pieces[r.SpecName] = r.Bundle
+	}
+	assert.Equal(t, map[string]bool{"A": true, "B": true, "": false}, pieces, "the summary marks the pieces (BD-37)")
+
 	setGBStatus(t, db, gbID, "open")
 	vipUser := fixtures.User(t, db, "vip", user.RoleUser)
 	vip := fixtures.AuthContext(vipUser)

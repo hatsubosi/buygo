@@ -7,7 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/service"
 )
 
 // rawBundle writes an opened bundle of the product straight into the table and
@@ -59,4 +61,55 @@ func TestRule_BD41_DeliverKeepsBundle(t *testing.T) {
 	assert.Equal(t, []any{groupbuy.OrderItemStatusDelivered, bundle, true}, got)
 	assert.Equal(t, []lineRow{{Quantity: 1, Status: "unordered"}, {Quantity: 2, Status: "delivered", BundleID: bundle, BundleFallback: true}},
 		sh.bundleLines(t, view.Order.ID))
+}
+
+// A piece of a bundle moves and fails only with its whole bundle: the
+// per-spec actions, their previews and failing one line refuse it, and change
+// nothing. The summary says which rows are pieces.
+func TestRule_BD37_PerSpecActionsRefuseBundles(t *testing.T) {
+	sh := newShop(t)
+	p, err := sh.svc.AddProduct(sh.orgCtx, sh.gb.ID, bundleBox())
+	require.NoError(t, err)
+	a := specByName(t, p, "A")
+	member, _ := sh.buyer(t)
+	bundle := sh.rawBundle(t, p.ID, member.ID, 1, false)
+	view, _ := sh.mustAdjust(t, member, &lineContact, want(sh.snack, 1))
+	item := uuid.NewString()
+	require.NoError(t, sh.db.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, status, ordered_at, bundle_id)
+		VALUES (?, ?, ?, ?, 2, 10, 'unordered', ?, ?)`, item, view.Order.ID, p.ID, a.ID, sh.clk.Now(), bundle).Error)
+	before := sh.allItems(t)
+
+	refused := func(err error) {
+		t.Helper()
+		require.ErrorIs(t, err, domainerr.ErrFailedPrecondition)
+		assert.Contains(t, err.Error(), "套組要整套處理")
+	}
+	// Alone and together with an ordinary spec: the whole request is refused.
+	for _, lines := range [][]service.SpecLine{{line(a, 1)}, {line(sh.snack, 1), line(a, 1)}} {
+		_, err = sh.svc.PreviewAdvance(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, lines...))
+		refused(err)
+		_, err = sh.svc.AdvanceStatus(sh.orgCtx, sh.advanceInput(stUnordered, stOrdered, lines...))
+		refused(err)
+		_, err = sh.svc.FailSpecItems(sh.orgCtx, sh.gb.ID, stUnordered, lines)
+		refused(err)
+	}
+	_, err = sh.svc.FailOrderItem(sh.orgCtx, item, nil)
+	refused(err)
+	_, err = sh.svc.FailOrderItem(sh.orgCtx, item, intp(1))
+	refused(err)
+	assert.Equal(t, before, sh.allItems(t))
+
+	// Who may not manage the group buy is told that first.
+	_, strangerCtx := sh.buyer(t)
+	_, err = sh.svc.AdvanceStatus(strangerCtx, sh.advanceInput(stUnordered, stOrdered, line(a, 1)))
+	require.ErrorIs(t, err, domainerr.ErrPermissionDenied)
+
+	sum, err := sh.svc.GetSpecSummary(sh.orgCtx, sh.gb.ID)
+	require.NoError(t, err)
+	got := map[string]bool{}
+	for _, r := range sum.Rows {
+		got[r.SpecID] = r.Bundle
+	}
+	assert.True(t, got[a.ID])
+	assert.False(t, got[sh.snack.ID])
 }

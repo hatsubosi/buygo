@@ -1407,6 +1407,8 @@ message SpecSummaryRow {
   int32 spec_sort_order = 9;
   // The product is one a member proposed, not yet listed for everyone.
   bool member_proposed = 10;
+  // A piece of a bundle product: it moves with its whole bundle, never per spec (BD-37).
+  bool bundle = 11;
 }
 
 message GetSpecSummaryRequest {

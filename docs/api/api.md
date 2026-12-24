@@ -4758,6 +4758,7 @@ Whether members may propose things to be bought (PX-01).
 | product_sort_order | [int32](#int32) |  | Rows are returned ordered by these two. |
 | spec_sort_order | [int32](#int32) |  |  |
 | member_proposed | [bool](#bool) |  | The product is one a member proposed, not yet listed for everyone. |
+| bundle | [bool](#bool) |  | A piece of a bundle product: it moves with its whole bundle, never per spec (BD-37). |
 
 
 

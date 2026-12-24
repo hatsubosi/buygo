@@ -515,6 +515,7 @@ allocate(tx, lines, from, to, write):
 - **為什麼先鎖訂單列**：拆明細時新增的那一列有指向訂單的外鍵，會對訂單拿 `FOR KEY SHARE`。不先鎖的話，
   就變成鎖了明細才依規格的順序鎖訂單，和 `ConfirmCostShare`（依 ID 鎖全部訂單，A-9）同時執行時會死結。`FailOrderItem`（A-8）相同：先鎖訂單，再鎖明細。
 - **先確認每個 `spec_id` 都屬於請求的 `group_buy_id`**（規格連到商品、商品連到團購，一條查詢查完）；有任何一個不屬於 → 整批回 `NotFound`（AZ-01）。預覽、推進、標記失敗都要。
+- **套組子項目整批拒絕（BD-37）**：同一條查詢帶出規格有沒有「每套幾個」，有任何一個是套組子項目 → `FailedPrecondition`。預覽與寫入都一樣，在權限與存在之後、讀任何明細之前。套組整套處理，不依規格分配。
 - `AdvanceStatus`：開交易，`allocate(write = true)`，任何一行失敗就整筆交易回滾。回傳分到貨的那些記錄。
 - `PreviewAdvance`：不開寫入交易，`allocate(write = false)`。回傳**該規格在來源狀態的每一筆明細各一列**，依分配的順序：
   分到的（`quantity` > 0）、只分到一部分的（`split`）、還沒輪到的（`quantity` = 0）。每列帶成員的顯示名稱、
@@ -533,7 +534,7 @@ allocate(tx, lines, from, to, write):
 
 標記失敗的預覽也用 `PreviewAdvance`：`to_status` 給「失敗」時，它照這一節的規則（來源狀態的限制、從最晚下單的開始）計算，回應的形狀相同。
 
-**單筆（FailOrderItem）**：請求 `order_item_id`、選填 `quantity`。明細不能是發送完成或失敗。沒給 `quantity` 或等於明細數量 → 整筆標失敗；小於 → 依 A-7 的拆法拆出一筆失敗的。
+**單筆（FailOrderItem）**：請求 `order_item_id`、選填 `quantity`。套組的明細一律拒絕（BD-37）。明細不能是發送完成或失敗。沒給 `quantity` 或等於明細數量 → 整筆標失敗；小於 → 依 A-7 的拆法拆出一筆失敗的。
 
 失敗後不必做別的事：數量上限、每人限購、應付金額都是讀取時排除失敗明細。
 
