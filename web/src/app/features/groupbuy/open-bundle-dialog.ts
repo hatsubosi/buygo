@@ -58,6 +58,7 @@ const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改�
   imports: [UiButton, UiDialogCancel, UiDialogFrame, UiStepper],
   template: `
     <ui-dialog-frame title="開新的一套" [error]="error()">
+      <p>你當主人。截止時沒有人認領的子項目會歸你，也由你付這部分的錢。</p>
       <ul class="pieces">
         @for (p of data.pieces; track p.specId) {
           <li>
@@ -74,7 +75,6 @@ const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改�
           </li>
         }
       </ul>
-      <p>你當主人。截止時沒有人認領的子項目會歸你，也由你付這部分的錢。</p>
       <p data-testid="estimate">
         你認領 {{ count() }} 個，約
         {{ money(claimed()) }}（估計）。如果都沒有人認領，照現在的價格你最多要付
@@ -98,9 +98,13 @@ const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改�
     </ui-dialog-frame>
   `,
   styles: `
+    /* The list alone scrolls: what opening means stays on screen around it. */
     .pieces {
+      flex: 0 1 auto;
+      min-height: 96px;
       margin: 0;
       padding: 0;
+      overflow-y: auto;
       list-style: none;
     }
     li {

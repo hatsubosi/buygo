@@ -709,6 +709,21 @@ describe('opening a new bundle', () => {
     expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
   });
 
+  it('keeps what opening means around the list, which alone scrolls', async () => {
+    const t = await setup({ order: order() });
+    await t.click('開新的一套（我當主人）');
+    const body = must(dialog().querySelector('.ui-dialog__body'));
+    const blocks = [...body.children].map((c) =>
+      c.matches('ul') ? 'list' : (c.getAttribute('data-testid') ?? t.text(c).slice(0, 4)),
+    );
+    expect(blocks.slice(0, 3)).toEqual(['你當主人', 'list', 'estimate']);
+    // The buttons follow the body, outside what can scroll.
+    expect(body.compareDocumentPosition(confirm()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body.contains(confirm())).toBe(false);
+    const list = getComputedStyle(must(body.querySelector('ul')));
+    expect([list.overflowY, list.flexShrink, list.minHeight]).toEqual(['auto', '1', '96px']);
+  });
+
   it('sends the new bundle with its claims and no other item', async () => {
     const t = await choose();
     confirm().click();
