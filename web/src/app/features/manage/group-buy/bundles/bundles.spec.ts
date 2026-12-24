@@ -1051,14 +1051,19 @@ describe('the bundles on 到貨進度', () => {
   });
 
   it('offers no write on the rows of an archived group buy', async () => {
-    const t = await setup([settledOne()], true);
+    const bundles = () => [
+      settledOne(),
+      settledOne({ id: 'bd2', number: 2, orderedAt: { seconds: 2n } }),
+    ];
+    const t = await setup(bundles(), true);
     await t.open();
     expect(t.lines().length).toBeGreaterThan(0);
-    expect(t.buttons()).toEqual(['收起子項目：公仔盒 第 1 套']);
+    expect(t.buttons()).toEqual(['收起子項目：公仔盒 第 1 套', '看子項目：公仔盒 第 2 套']);
     TestBed.resetTestingModule();
-    const live = await setup([settledOne()]);
+    const live = await setup(bundles());
     await live.open();
     expect(live.buttons().some((b) => b?.startsWith('移給別人'))).toBe(true);
+    expect(live.buttons()).toContain('推進：公仔盒 第 2 套');
   });
 
   it('offers what the state allows', async () => {
