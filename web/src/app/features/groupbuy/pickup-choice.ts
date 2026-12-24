@@ -20,6 +20,7 @@ import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
 import { UiChoice } from '../../shared/ui/choice/choice';
 import { UiIcon } from '../../shared/ui/icon/icon';
+import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 import { UiSheet } from '../../shared/ui/sheet/sheet';
 import { UiTag } from '../../shared/ui/tag/tag';
 import {
@@ -62,7 +63,6 @@ function draftOf(order: Order): PickupDraft | undefined {
  * the convenience-store system links there and takes 我已填好 (PK-05).
  * Saves with UpdateMyPickup and hands back the order the server answered.
  */
-import { UiKeptTextComponent } from '../../shared/ui/kept-text/kept-text';
 @Component({
   selector: 'app-pickup-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
