@@ -582,6 +582,7 @@ podman logs --tail 100 buygo-api
 systemctl --user status 'buygo*'
 ```
 
+- `buygo-api` 的紀錄每分鐘重複 `Settling bundles failed`，訊息裡是同一個團購與套組 ID：那一套的資料壞了（主人沒有訂單，或認領超過每套的數量）。這個團購整批不會結算，手動截止與封存也會失敗，直到把那一套改正。
 - 全部停掉、全部啟動：`systemctl --user stop buygo-pod`、`systemctl --user start buygo-pod`。不要用 `podman stop`，systemd 會再把它啟動。
 - PostgreSQL 的小版更新：`deploy.sh` 每次都會拉新的映像，但資料庫不會因此重啟；`systemctl --user restart buygo-pod` 或主機重開之後才換上。
 - 舊版的映像會一直留在主機上，磁碟不夠時刪掉 30 天前的：`podman image prune -a --filter until=720h`。
