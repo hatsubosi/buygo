@@ -40,6 +40,7 @@ import {
   STATE_LABELS,
   stateOf,
   tally,
+  named,
 } from './bundle-view';
 import { FailDialogComponent, type FailDialogData } from './fail-dialog';
 import { MoveDialogComponent, type MoveDialogData } from './move-dialog';
@@ -141,7 +142,7 @@ function cardOf(b: Bundle, product: Product | undefined, open: boolean): Card {
     total:
       b.ownerTotal === undefined
         ? ''
-        : `${owner}在這一套：自己認領 ${formatTwd(b.claimedAmount ?? 0n)}，歸主人 ${formatTwd(
+        : `${named(owner)}在這一套：自己認領 ${formatTwd(b.claimedAmount ?? 0n)}，歸主人 ${formatTwd(
             b.fallAmount ?? 0n,
           )}，共 ${formatTwd(b.ownerTotal)}`,
     canChange: live && !b.orderedAt,

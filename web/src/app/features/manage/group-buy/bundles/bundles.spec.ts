@@ -187,7 +187,7 @@ describe('advanceRequest', () => {
 
   it('says what falls in the line of the confirmation', () => {
     expect(orderLine(openOne(), BOX)).toBe(
-      '第 1 套：還有 2 個沒有人認領（A 款、C 款），會歸主人小美，NT$660。',
+      '第 1 套：還有 2 個沒有人認領（A 款、C 款），會歸主人「小美」，NT$660。',
     );
     expect(orderLine(openOne({ pieces: [{ specId: 'b', total: 1, shares: [] }] }), BOX)).toBe(
       '第 1 套：1 個都有人認領。',
@@ -239,7 +239,7 @@ describe('the requests of a previewed change', () => {
       worstCaseAmount: 2640n,
     });
     expect(changeOwnerText(openOne(), '阿哲', before)).toBe(
-      '把第 1 套的主人從小美換成阿哲？之後沒有人認領的會歸阿哲，照他現在的價格最多 NT$2,640。阿哲會收到一封信，他的名稱會顯示給登入的人看。',
+      '把第 1 套的主人從「小美」換成「阿哲」？之後沒有人認領的會歸「阿哲」，照他現在的價格最多 NT$2,640。「阿哲」會收到一封信，他的名稱會顯示給登入的人看。',
     );
     const after = create(PreviewBundleChangeResponseSchema, {
       seen: {
@@ -254,7 +254,7 @@ describe('the requests of a previewed change', () => {
       receiverAmount: 600n,
     });
     expect(changeOwnerText(settledOne(), '阿哲', after)).toBe(
-      '把第 1 套的主人從小美換成阿哲？歸小美的 3 個會移到阿哲的訂單：小美的商品金額少 NT$660，阿哲的多 NT$600。小美自己認領的 1 個留著。阿哲會收到一封信，他的名稱會顯示給登入的人看。',
+      '把第 1 套的主人從「小美」換成「阿哲」？歸「小美」的 3 個會移到「阿哲」的訂單：「小美」的商品金額少 NT$660，「阿哲」的多 NT$600。「小美」自己認領的 1 個留著。「阿哲」會收到一封信，他的名稱會顯示給登入的人看。',
     );
   });
 
@@ -262,10 +262,10 @@ describe('the requests of a previewed change', () => {
     const o = { from: '小華', to: '小美', piece: 'A 款', quantity: 1 };
     const amounts = { giverAmount: 220n, receiverAmount: 200n };
     expect(moveText({ ...o, ...amounts, priced: true, fallen: false })).toBe(
-      '把小華的 A 款 1 個移給小美？小華的商品金額少 NT$220（小華認領時的價格），小美的多 NT$200（小美現在的價格）。小美的名稱會顯示給登入的人看。',
+      '把「小華」的 A 款 1 個移給「小美」？「小華」的商品金額少 NT$220（「小華」認領時的價格），「小美」的多 NT$200（「小美」現在的價格）。「小美」的名稱會顯示給登入的人看。',
     );
     expect(moveText({ ...o, ...amounts, priced: true, fallen: true })).toContain(
-      '少 NT$220（歸給小華時的價格）',
+      '少 NT$220（歸給「小華」時的價格）',
     );
     expect(moveText({ ...o, ...amounts, priced: false, fallen: false })).toContain(
       '整單結算，金額結算時才算。',
@@ -282,10 +282,10 @@ describe('the sentences about a confirmed cost share', () => {
     expect(hasUnsettled([settled, open], 'bd2')).toBe(false);
     expect(hasUnsettled([openOne({ failedAt: { seconds: 1n } })])).toBe(false);
     expect(shareStaysText('小美', true)).toBe(
-      '已經確定的分攤不會跟著移，仍然算在小美的帳上。要重新算，請等每一套都結算之後，再到費用頁取消分攤、重新確定。現在先不要取消：取消之後，要到那時才能再確定。',
+      '已經確定的分攤不會跟著移，仍然算在「小美」的帳上。要重新算，請等每一套都結算之後，再到費用頁取消分攤、重新確定。現在先不要取消：取消之後，要到那時才能再確定。',
     );
     expect(shareStaysText('小美', false)).toBe(
-      '已經確定的分攤不會跟著移，仍然算在小美的帳上。要重新算，請在這之後到費用頁取消分攤，再確定一次。',
+      '已經確定的分攤不會跟著移，仍然算在「小美」的帳上。要重新算，請在這之後到費用頁取消分攤，再確定一次。',
     );
   });
 
@@ -426,7 +426,7 @@ describe('the move dialog', () => {
     const data = moveData();
     const t = await render(MoveDialogComponent, data);
     expect(t.text('change-text')).toBe(
-      '把小華的 B 款 1 個移給小美？小華的商品金額少 NT$220（小華認領時的價格），小美的多 NT$200（小美現在的價格）。小美的名稱會顯示給登入的人看。',
+      '把「小華」的 B 款 1 個移給「小美」？「小華」的商品金額少 NT$220（「小華」認領時的價格），「小美」的多 NT$200（「小美」現在的價格）。「小美」的名稱會顯示給登入的人看。',
     );
     expect(calls(data.preview)).toEqual([
       { change: { case: 'moveOrderItemId', value: 'i2' }, quantity: 1, userId: 'u-mei' },
@@ -506,13 +506,13 @@ describe('the owner dialog after a CONFLICT', () => {
     });
     const t = await render(OwnerDialogComponent, data);
     await t.find('u-zhe');
-    expect(t.text('change-text')).toContain('從小美換成阿哲');
+    expect(t.text('change-text')).toContain('從「小美」換成「阿哲」');
     expect(t.el.textContent).not.toContain('阿明');
     await t.click('換主人');
     expect(change).toHaveBeenCalledTimes(1);
     expect(t.text('flow-notice')).toContain('剛剛有變動，請再確認一次');
-    expect(t.text('flow-notice')).toContain('第 1 套的主人現在是阿明');
-    expect(t.text('change-text')).toContain('從阿明換成阿哲');
+    expect(t.text('flow-notice')).toContain('第 1 套的主人現在是「阿明」');
+    expect(t.text('change-text')).toContain('從「阿明」換成「阿哲」');
     expect(t.text('change-text')).toContain('NT$3,000');
     expect(t.ref.close).not.toHaveBeenCalled();
     await t.click('換主人');
@@ -531,7 +531,7 @@ describe('the owner dialog after a CONFLICT', () => {
     await t.click('換主人');
     expect(change).toHaveBeenCalledTimes(1);
     expect(t.text('flow-notice')).toBe('剛剛有變動，請再確認一次');
-    expect(t.text('change-text')).toContain('從阿明換成阿哲');
+    expect(t.text('change-text')).toContain('從「阿明」換成「阿哲」');
   });
 
   it('keeps the confirm off when the new read fails', async () => {
@@ -543,7 +543,7 @@ describe('the owner dialog after a CONFLICT', () => {
     const t = await render(OwnerDialogComponent, ownerData({ change, read }));
     await t.find('u-zhe');
     await t.click('換主人');
-    expect(t.text('flow-notice')).toContain('第 1 套的主人現在是阿明');
+    expect(t.text('flow-notice')).toContain('第 1 套的主人現在是「阿明」');
     expect(t.el.querySelector('ui-load-error')).not.toBeNull();
     expect(t.button('換主人')?.disabled).toBe(true);
   });
@@ -562,9 +562,9 @@ describe('opening a bundle', () => {
     const t = await render(OwnerDialogComponent, data);
     await t.find('u-zhe');
     expect(t.text('change-text')).toBe(
-      '請阿哲當第 3 套的主人。沒有人認領的會歸他，照他現在的價格最多 NT$2,640。他會收到一封信，他的名稱會顯示給登入的人看。',
+      '請「阿哲」當第 3 套的主人。沒有人認領的會歸他，照他現在的價格最多 NT$2,640。他會收到一封信，他的名稱會顯示給登入的人看。',
     );
-    await t.click('請阿哲當主人');
+    await t.click('請「阿哲」當主人');
     expect(open).not.toHaveBeenCalled();
     const select = must(t.el.querySelector<HTMLSelectElement>('select'));
     select.selectedIndex = 1;
@@ -572,8 +572,8 @@ describe('opening a bundle', () => {
     const handle = must(t.el.querySelector<HTMLInputElement>('[data-field="handle"]'));
     handle.value = 'zhe';
     handle.dispatchEvent(new Event('input'));
-    await t.click('請阿哲當主人');
-    await t.click('請阿哲當主人');
+    await t.click('請「阿哲」當主人');
+    await t.click('請「阿哲」當主人');
     expect(open).toHaveBeenCalledTimes(2);
     expect(calls(open)[0].id).toBe(calls(open)[1].id);
     expect(calls(open)[0].contact).toMatchObject({ handle: 'zhe' });
@@ -639,7 +639,7 @@ describe('the fail dialog', () => {
     const data = failData({ bundles: [settledOne()] });
     const t = await render(FailDialogComponent, data);
     expect(data.read).toHaveBeenCalledTimes(1);
-    expect(t.text('fail-now')).toBe('現在：已結算・主人小美');
+    expect(t.text('fail-now')).toBe('現在：已結算・主人「小美」');
     expect(t.text('change-text')).toBe(
       '把第 1 套標成失敗？裡面每個子項目都會一起失敗，包含已經認領的 2 個人，都不收商品的錢。不能復原，也不能只讓其中一個失敗。',
     );
@@ -701,7 +701,7 @@ describe('提前下單 and 整套推進', () => {
       '團購還沒截止。下單之後，這幾套不能再認領、不能取消認領、也不能換主人。',
     );
     expect(lines(t.el)).toEqual([
-      '第 1 套：還有 2 個沒有人認領（A 款、C 款），會歸主人小美，NT$660。',
+      '第 1 套：還有 2 個沒有人認領（A 款、C 款），會歸主人「小美」，NT$660。',
       '第 2 套：1 個都有人認領。',
     ]);
     await t.click('下單，2 個歸主人');
@@ -823,7 +823,7 @@ describe('the bundles on 到貨進度', () => {
     await t.open();
     expect(t.lines()).toContain('C 款 ×1|—|還沒有人認領|');
     expect(t.el.querySelector('[data-testid="owner-total"]')?.textContent?.trim()).toBe(
-      '小美在這一套：自己認領 NT$220，歸主人 NT$660，共 NT$880',
+      '「小美」在這一套：自己認領 NT$220，歸主人 NT$660，共 NT$880',
     );
   });
 
@@ -901,7 +901,7 @@ describe('the bundles on 到貨進度', () => {
       }),
     ]);
     await settled.open();
-    expect(settled.buttons()).toContain('移給別人：公仔盒 第 1 套 小華的B 款');
+    expect(settled.buttons()).toContain('移給別人：公仔盒 第 1 套 「小華」的B 款');
     expect(settled.buttons()).toContain('整套下單：公仔盒 第 1 套');
     TestBed.resetTestingModule();
     const archived = await setup([openOne()], true);

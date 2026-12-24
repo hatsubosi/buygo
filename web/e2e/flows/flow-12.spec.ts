@@ -223,7 +223,7 @@ for (const width of [390, 1360]) {
     const change = host.getByRole('dialog');
     await change.getByTestId('user-id').fill(next);
     await change.getByRole('button', { name: '查詢' }).click();
-    await expect(change.getByTestId('change-text')).toContainText('歸user2的 5 個');
+    await expect(change.getByTestId('change-text')).toContainText('歸「user2」的 5 個');
     await expect(change.getByTestId('change-text')).toContainText('NT$1,100');
     expect(await seriousViolations(host)).toEqual([]);
     await change.getByRole('button', { name: '換主人', exact: true }).click();
@@ -232,7 +232,7 @@ for (const width of [390, 1360]) {
     await expect(card).toContainText('主人 user3');
     await card.getByRole('button', { name: `看子項目：${SEEDED} 第 1 套` }).click();
     await expect(card.getByTestId('owner-total')).toHaveText(
-      'user3在這一套：自己認領 NT$440，歸主人 NT$1,100，共 NT$1,540',
+      '「user3」在這一套：自己認領 NT$440，歸主人 NT$1,100，共 NT$1,540',
     );
     expect(await seriousViolations(host)).toEqual([]);
 

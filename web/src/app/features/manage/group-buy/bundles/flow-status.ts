@@ -19,7 +19,7 @@ import type { ChangeFlow } from './change-flow';
       }
       @for (c of flow().conflicts(); track c.bundleId) {
         @if (c.ownerName) {
-          <p>第 {{ numbers().get(c.bundleId) }} 套的主人現在是{{ c.ownerName }}</p>
+          <p>第 {{ numbers().get(c.bundleId) }} 套的主人現在是「{{ c.ownerName }}」</p>
         }
       }
     </div>

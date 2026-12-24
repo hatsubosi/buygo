@@ -49,7 +49,7 @@ interface Drawn {
         <app-flow-status [flow]="flow" [numbers]="numbers" (retry)="flow.load()" />
         @if (flow.drawn(); as d) {
           @if (d.bundle; as b) {
-            <p data-testid="fail-now">現在：{{ state() }}・主人{{ owner(b) }}</p>
+            <p data-testid="fail-now">現在：{{ state() }}・主人「{{ owner(b) }}」</p>
           }
           @if (possible()) {
             <p data-testid="change-text">{{ text() }}</p>

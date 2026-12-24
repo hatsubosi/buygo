@@ -88,7 +88,7 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
         } @else if (flow.drawn(); as d) {
           @if (d.line; as line) {
             <p>
-              {{ line.share.person?.displayName }}的 {{ line.piece }} ×{{ line.share.quantity }}
+              「{{ line.share.person?.displayName }}」的 {{ line.piece }} ×{{ line.share.quantity }}
             </p>
             <app-find-user
               label="移給誰（使用者 ID，不填就是主人）"
@@ -110,7 +110,7 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
                 <p data-testid="share-warning">{{ w }}</p>
               }
               @if (!preview.receiverHasOrder) {
-                <p class="muted">{{ d.to?.name }}還沒有訂單，請填聯絡方式。</p>
+                <p class="muted">「{{ d.to?.name }}」還沒有訂單，請填聯絡方式。</p>
                 <ui-contact-fields
                   [group]="contact"
                   [platforms]="platforms"

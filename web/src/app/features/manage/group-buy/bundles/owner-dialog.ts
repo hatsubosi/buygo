@@ -27,6 +27,7 @@ import {
   changeOwnerRequest,
   changeOwnerText,
   hasUnsettled,
+  named,
   ownerName,
   shareStaysText,
 } from './bundle-view';
@@ -90,7 +91,7 @@ interface Drawn {
               <p data-testid="share-warning">{{ w }}</p>
             }
             @if (!preview.receiverHasOrder) {
-              <p class="muted">{{ d.user.name }}還沒有訂單，請填聯絡方式。</p>
+              <p class="muted">「{{ d.user.name }}」還沒有訂單，請填聯絡方式。</p>
               <ui-contact-fields
                 [group]="contact"
                 [platforms]="platforms"
@@ -98,7 +99,7 @@ interface Drawn {
               />
             }
           } @else {
-            <p>{{ d.user.name }}已經是第 {{ data.number }} 套的主人。</p>
+            <p>「{{ d.user.name }}」已經是第 {{ data.number }} 套的主人。</p>
           }
         }
       </div>
@@ -154,7 +155,7 @@ export class OwnerDialogComponent {
   protected readonly confirmLabel = computed(() => {
     if (!this.appoint) return '換主人';
     const name = this.flow.drawn()?.user.name;
-    return name ? `請${name}當主人` : '指定主人';
+    return name ? `請${named(name)}當主人` : '指定主人';
   });
 
   /** The sentence about a confirmed share; `expected_confirmed_share` says it was drawn. */

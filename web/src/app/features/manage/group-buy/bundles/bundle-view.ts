@@ -61,6 +61,9 @@ export const bundleTitle = (b: Bundle): string => `第 ${b.number} 套`;
 
 export const ownerName = (b: Bundle): string => b.owner?.displayName ?? '';
 
+/** A person's name inside a sentence, set off from the Chinese around it. */
+export const named = (name: string): string => `「${name}」`;
+
 export interface Piece {
   specId: string;
   quantity: number;
@@ -149,14 +152,14 @@ export function shareTail(unsettled: boolean): string {
 }
 
 export const shareStaysText = (name: string, unsettled: boolean): string =>
-  `已經確定的分攤不會跟著移，仍然算在${name}的帳上。${shareTail(unsettled)}`;
+  `已經確定的分攤不會跟著移，仍然算在${named(name)}的帳上。${shareTail(unsettled)}`;
 
 export const shareStillOwedText = (unsettled: boolean): string =>
   `已經確定的分攤仍然要付。${shareTail(unsettled)}`;
 
 /** 開新的一套: what the new owner takes on, at worst. */
 export const appointText = (name: string, number: number, worstCase: bigint): string =>
-  `請${name}當第 ${number} 套的主人。沒有人認領的會歸他，照他現在的價格最多 ${formatTwd(worstCase)}。` +
+  `請${named(name)}當第 ${number} 套的主人。沒有人認領的會歸他，照他現在的價格最多 ${formatTwd(worstCase)}。` +
   '他會收到一封信，他的名稱會顯示給登入的人看。';
 
 /** 換主人, from the preview: before settling nothing moves, after it the fallen pieces do. */
@@ -165,15 +168,16 @@ export function changeOwnerText(
   to: string,
   preview: PreviewBundleChangeResponse,
 ): string {
-  const from = preview.seen?.ownerName || ownerName(b);
-  const ask = `把${bundleTitle(b)}的主人從${from}換成${to}？`;
-  const mail = `${to}會收到一封信，他的名稱會顯示給登入的人看。`;
+  const from = named(preview.seen?.ownerName || ownerName(b));
+  const next = named(to);
+  const ask = `把${bundleTitle(b)}的主人從${from}換成${next}？`;
+  const mail = `${next}會收到一封信，他的名稱會顯示給登入的人看。`;
   if (!preview.seen?.settled) {
-    return `${ask}之後沒有人認領的會歸${to}，照他現在的價格最多 ${formatTwd(preview.worstCaseAmount)}。${mail}`;
+    return `${ask}之後沒有人認領的會歸${next}，照他現在的價格最多 ${formatTwd(preview.worstCaseAmount)}。${mail}`;
   }
   const n = pieceCount(preview.seen.fallen);
   const moved = n
-    ? `歸${from}的 ${n} 個會移到${to}的訂單：${from}的商品金額少 ${formatTwd(preview.giverAmount)}，${to}的多 ${formatTwd(preview.receiverAmount)}。`
+    ? `歸${from}的 ${n} 個會移到${next}的訂單：${from}的商品金額少 ${formatTwd(preview.giverAmount)}，${next}的多 ${formatTwd(preview.receiverAmount)}。`
     : `沒有歸${from}的子項目要移。`;
   const kept = claimedByOwner(b);
   return `${ask}${moved}${kept ? `${from}自己認領的 ${kept} 個留著。` : ''}${mail}`;
@@ -190,18 +194,16 @@ export function moveText(o: {
   priced: boolean;
   fallen: boolean;
 }): string {
-  const was = o.priced
-    ? o.fallen
-      ? `（歸給${o.from}時的價格）`
-      : `（${o.from}認領時的價格）`
-    : '';
+  const from = named(o.from);
+  const to = named(o.to);
+  const was = o.priced ? (o.fallen ? `（歸給${from}時的價格）` : `（${from}認領時的價格）`) : '';
   const amounts = o.priced
-    ? `${o.from}的商品金額少 ${formatTwd(o.giverAmount)}${was}，` +
-      `${o.to}的多 ${formatTwd(o.receiverAmount)}（${o.to}現在的價格）。`
+    ? `${from}的商品金額少 ${formatTwd(o.giverAmount)}${was}，` +
+      `${to}的多 ${formatTwd(o.receiverAmount)}（${to}現在的價格）。`
     : '整單結算，金額結算時才算。';
   return (
-    `把${o.from}的 ${o.piece} ${o.quantity} 個移給${o.to}？` +
-    `${amounts}${o.to}的名稱會顯示給登入的人看。`
+    `把${from}的 ${o.piece} ${o.quantity} 個移給${to}？` +
+    `${amounts}${to}的名稱會顯示給登入的人看。`
   );
 }
 
@@ -223,8 +225,8 @@ export function orderLine(b: Bundle, product: Product | undefined): string {
   const names = fallen.map((p) => pieceName(product, p.specId)).join('、');
   const amount = formatTwd(b.fallAmount ?? 0n);
   return b.settledAt
-    ? `${bundleTitle(b)}：歸主人${ownerName(b)} ${n} 個（${names}），${amount}。`
-    : `${bundleTitle(b)}：還有 ${n} 個沒有人認領（${names}），會歸主人${ownerName(b)}，${amount}。`;
+    ? `${bundleTitle(b)}：歸主人${named(ownerName(b))} ${n} 個（${names}），${amount}。`
+    : `${bundleTitle(b)}：還有 ${n} 個沒有人認領（${names}），會歸主人${named(ownerName(b))}，${amount}。`;
 }
 
 /** The pieces of the bundle with a line in status `from`; a piece still unclaimed counts as unordered. */

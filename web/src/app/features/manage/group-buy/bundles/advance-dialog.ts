@@ -18,6 +18,7 @@ import {
   type BundleData,
   fallenPieces,
   orderLine,
+  named,
   ownerName,
   pieceCount,
   pieceName,
@@ -170,7 +171,7 @@ export class AdvanceDialogComponent {
       const product = data.products.find((p) => p.id === bundle.productId);
       return {
         bundle,
-        name: `${product?.name ?? ''} 第 ${bundle.number} 套（主人${ownerName(bundle)}）`,
+        name: `${product?.name ?? ''} 第 ${bundle.number} 套（主人${named(ownerName(bundle))}）`,
         checked: this.picked().has(bundle.id),
         pieces: at.map((p) => ({
           ...p,

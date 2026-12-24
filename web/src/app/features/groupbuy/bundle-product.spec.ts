@@ -310,7 +310,7 @@ describe('a bundle on its product page', () => {
     expect(t.text(t.piece('D'))).toBe('D 款 NT$220 你認領了 取消認領');
     expect(t.text(t.piece('J'))).toBe('J 款 NT$220 認領');
     expect(t.text(t.bundle().querySelector('[data-testid="rule"]'))).toBe(
-      '先認領先得。截止時沒人認領的，會歸主人小美。',
+      '先認領先得。截止時沒人認領的，會歸主人「小美」。',
     );
     expect(t.button('認領第 1 套的 J 款')).toBeDefined();
     expect(t.groupBuys.listBundles).toHaveBeenCalledWith('g1', 'box');

@@ -136,7 +136,7 @@
       @if (b.claimable) {
         <p class="muted small" data-testid="rule">
           先認領先得。截止時沒人認領的，會歸主人{{
-            b.owner && b.owner !== '名稱讀不到' ? b.owner : ''
+            b.owner && b.owner !== '名稱讀不到' ? '「' + b.owner + '」' : ''
           }}。
         </p>
       }
