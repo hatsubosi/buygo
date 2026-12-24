@@ -624,6 +624,27 @@ describe('a user ID edited after its lookup', () => {
     expect(t.button('換主人')?.disabled).toBe(true);
   });
 
+  it('drops the refusal of an ID the field no longer holds', async () => {
+    let refuse: () => void = () => undefined;
+    const slow = vi.fn(
+      () =>
+        new Promise<undefined>((_, fail) => {
+          refuse = () => fail(new ConnectError('', Code.NotFound));
+        }),
+    );
+    const t = await render(OwnerDialogComponent, ownerData({ lookupUser: slow }));
+    await t.find('u-zhe');
+    await t.type('u-other');
+    refuse();
+    await t.settle();
+    expect(t.el.textContent).not.toContain('找不到這位使用者');
+    // The same refusal for the ID still in the field is shown.
+    await t.find('u-other');
+    refuse();
+    await t.settle();
+    expect(t.el.textContent).toContain('找不到這位使用者');
+  });
+
   it('換主人 stays off for who already owns the bundle, with nothing to preview', async () => {
     const t = await render(OwnerDialogComponent, ownerData());
     await t.find('u-mei');

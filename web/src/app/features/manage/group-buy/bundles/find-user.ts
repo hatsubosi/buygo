@@ -59,13 +59,14 @@ export class FindUserComponent {
     this.finding.set(true);
     try {
       const user = await this.lookup()(id);
-      // An answer for an ID the field no longer holds is dropped.
+      // An answer or a refusal for an ID the field no longer holds is dropped.
       if (typed() !== id) return;
       if (user) {
         this.ref.dirty.set(true);
         this.picked.emit({ id: user.id, name: user.displayName });
       } else this.error.set(NOT_FOUND);
     } catch (err) {
+      if (typed() !== id) return;
       this.error.set(
         rpcErrorText(err, { [Code.NotFound]: NOT_FOUND, [Code.InvalidArgument]: NOT_FOUND }),
       );
