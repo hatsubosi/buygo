@@ -154,6 +154,9 @@ type OrderItem struct {
 	UnitFee   int64
 	Status    string
 	OrderedAt time.Time
+	// BundleID is NULL for an ordinary line.
+	BundleID       *string
+	BundleFallback bool
 }
 
 // Payment is a row of payments: a member's record that they paid an order
@@ -600,6 +603,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 		items = append(items, &groupbuy.OrderItem{
 			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
 			UnitPrice: i.UnitPrice, UnitFee: i.UnitFee, Status: groupbuy.OrderItemStatus(i.Status), OrderedAt: i.OrderedAt,
+			BundleID: fromNullable(i.BundleID), BundleFallback: i.BundleFallback,
 		})
 	}
 	pickup := groupbuy.PickupTypeUnspecified
@@ -636,6 +640,7 @@ func FromDomainOrderItem(i *groupbuy.OrderItem) *OrderItem {
 	return &OrderItem{
 		ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
 		UnitPrice: i.UnitPrice, UnitFee: i.UnitFee, Status: string(i.Status), OrderedAt: i.OrderedAt,
+		BundleID: nullable(i.BundleID), BundleFallback: i.BundleFallback,
 	}
 }
 

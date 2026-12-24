@@ -35,7 +35,9 @@ type Line struct {
 	Status    groupbuy.OrderItemStatus
 	OrderedAt time.Time
 	UnitPrice *int64
-	UnitFee   int64 // the pinned proxy fee of one unit
+	UnitFee   int64  // the pinned proxy fee of one unit
+	BundleID  string // the opened bundle of a piece; empty stores NULL
+	Fallback  bool   // the piece fell to the bundle's owner
 }
 
 // Insert writes the order orderID placed by userID in groupBuyID at
@@ -77,10 +79,15 @@ func InsertAt(t testing.TB, db *gorm.DB, orderID, groupBuyID, userID string, cre
 				}
 				specID = defaults[0]
 			}
+			var bundleID any
+			if l.BundleID != "" {
+				bundleID = l.BundleID
+			}
 			if err := tx.Exec(
-				`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, unit_fee, status, ordered_at)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, unit_fee, status, ordered_at, bundle_id, bundle_fallback)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				testid.ID(fmt.Sprintf("%s/item-%d", orderID, i)), orderID, l.ProductID, specID, l.Quantity, l.UnitPrice, l.UnitFee, string(status), orderedAt,
+				bundleID, l.Fallback,
 			).Error; err != nil {
 				return err
 			}

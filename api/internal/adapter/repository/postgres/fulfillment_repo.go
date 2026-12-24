@@ -330,8 +330,10 @@ func (m *itemMoves) apply(tx *gorm.DB, req groupbuy.AllocateRequest) error {
 	if res.RowsAffected != int64(len(m.splitIDs)) {
 		return conflict()
 	}
-	res = tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, unit_fee, status, ordered_at)
-		SELECT v.new_id, oi.order_id, oi.product_id, oi.spec_id, v.taken, oi.unit_price, oi.unit_fee, ?, oi.ordered_at
+	res = tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, unit_fee, status, ordered_at,
+			bundle_id, bundle_fallback)
+		SELECT v.new_id, oi.order_id, oi.product_id, oi.spec_id, v.taken, oi.unit_price, oi.unit_fee, ?, oi.ordered_at,
+			oi.bundle_id, oi.bundle_fallback
 		FROM unnest(?::uuid[], ?::uuid[], ?::int[]) AS v(id, new_id, taken)
 		JOIN order_items oi ON oi.id = v.id`,
 		string(req.To), pq.Array(m.splitIDs), pq.Array(m.newIDs), pq.Array(m.taken))
@@ -402,6 +404,9 @@ func (r *GroupBuyRepository) FailOrderItem(ctx context.Context, itemID string, n
 		m := items[0]
 		it := &groupbuy.OrderItem{ID: m.ID, OrderID: m.OrderID, ProductID: m.ProductID, SpecID: m.SpecID,
 			Quantity: m.Quantity, UnitPrice: m.UnitPrice, Status: groupbuy.OrderItemStatus(m.Status), OrderedAt: m.OrderedAt}
+		if m.BundleID != nil {
+			it.BundleID = *m.BundleID // what CheckFailItem refuses a bundle line by (BD-37)
+		}
 		qty, err := plan(it)
 		if err != nil {
 			return err

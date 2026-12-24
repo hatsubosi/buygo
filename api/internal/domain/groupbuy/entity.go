@@ -465,6 +465,15 @@ type OrderItem struct {
 	UnitFee   int64
 	Status    OrderItemStatus
 	OrderedAt time.Time
+	// BundleID is the opened bundle a piece of a bundle product is in, empty
+	// for an ordinary line. BundleFallback: nobody claimed it and it fell to
+	// the bundle's owner. Both travel with the line wherever it is copied
+	// (BD-41). BundleNumber and BundleSettled are read with the line and
+	// never written.
+	BundleID       string
+	BundleFallback bool
+	BundleNumber   int
+	BundleSettled  bool
 }
 
 // IsManager checks if the given user is the creator or a manager of this group buy.

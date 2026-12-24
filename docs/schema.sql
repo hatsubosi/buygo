@@ -301,6 +301,25 @@ CREATE INDEX proposals_group_buy_idx ON proposals (group_buy_id, status, created
 CREATE INDEX proposals_member_idx ON proposals (user_id, group_buy_id);
 CREATE UNIQUE INDEX proposals_product_idx ON proposals (product_id) WHERE product_id IS NOT NULL;
 
+-- ───────────── 套組：開出來的每一套（BD-09 到 BD-14） ─────────────
+-- 指向商品、不指向團購：外鍵就是一把鎖，而寫這裡的交易握著訂單的鎖。不 CASCADE：開過套組的商品不能刪（BD-06）。
+CREATE TABLE bundles (
+    id          uuid PRIMARY KEY,               -- 成員開的由畫面產生（BD-10）
+    product_id  uuid NOT NULL REFERENCES products (id),
+    number      integer NOT NULL CHECK (number > 0),   -- 第幾套：同一項商品裡最大的加 1
+    owner_id    uuid NOT NULL REFERENCES users (id),   -- 主人
+    self_opened boolean NOT NULL,               -- 現在的主人是自己開的（至少留 1 個，BD-20）
+    created_at  timestamptz NOT NULL,
+    settled_at  timestamptz,                    -- 結算的時刻；空的才能認領、取消認領
+    ordered_at  timestamptz,                    -- 整套離開「未下單」的時刻
+    failed_at   timestamptz,                    -- 整套失敗的時刻
+    UNIQUE (product_id, number),
+    UNIQUE (id, product_id),
+    CHECK (ordered_at IS NULL OR settled_at IS NOT NULL)
+);
+CREATE INDEX bundles_unsettled ON bundles (product_id) WHERE settled_at IS NULL AND failed_at IS NULL;
+CREATE INDEX bundles_owner ON bundles (owner_id);
+
 -- ───────────── 訂單（含商品狀態的七個值與加減項） ─────────────
 
 CREATE TABLE orders (
@@ -339,9 +358,14 @@ CREATE TABLE order_items (
     status      text NOT NULL DEFAULT 'unordered'
                 CHECK (status IN ('unordered', 'ordered', 'arrived_overseas', 'shipped_overseas',
                                   'arrived_domestic', 'delivered', 'failed')),
-    ordered_at  timestamptz NOT NULL           -- 沒有預設值：由程式用時鐘寫入（OR-04、分配的先後）；拆明細時沿用原值
+    ordered_at  timestamptz NOT NULL,          -- 沒有預設值：由程式用時鐘寫入（OR-04、分配的先後）；拆明細時沿用原值
+    bundle_id       uuid,                      -- 套組的子項目：哪一套；一般明細 NULL
+    bundle_fallback boolean NOT NULL DEFAULT false,  -- 沒人認領、歸給主人的
+    CONSTRAINT order_items_bundle_fkey FOREIGN KEY (bundle_id, product_id) REFERENCES bundles (id, product_id),
+    CONSTRAINT order_items_fallback_check CHECK (NOT bundle_fallback OR bundle_id IS NOT NULL)
 );
 CREATE INDEX order_items_order_idx ON order_items (order_id);
+CREATE INDEX order_items_bundle ON order_items (bundle_id) WHERE bundle_id IS NOT NULL;
 CREATE INDEX order_items_spec_status_idx ON order_items (spec_id, status, ordered_at, id);
 
 CREATE TABLE order_adjustments (
