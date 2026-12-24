@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +15,7 @@ import {
 } from '../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
+  OrderItemSchema,
   OrderItemStatus,
   OrderSchema,
   PaymentTiming,
@@ -142,6 +144,7 @@ async function setup<T>(
         order({ pickup: { type: PickupType.HOME, address: '台北市' }, pickupNote: '黑貓宅急便' }),
       ),
     cancelOrder: vi.fn().mockResolvedValue(undefined),
+    saveMyOrder: vi.fn().mockResolvedValue({ order: current, cancelled: false }),
     addMyPayment: vi.fn().mockResolvedValue(current),
     updateMyPayment: vi.fn().mockResolvedValue(current),
     deleteMyPayment: vi.fn().mockResolvedValue(order({ payments: [] })),
@@ -588,5 +591,123 @@ describe('PayPageComponent', () => {
     TestBed.resetTestingModule();
     const r = await setup(PayPageComponent, { query: { edit: 'p3' } });
     expect(r.el.textContent).toContain('這筆付款紀錄已經不能修改');
+  });
+});
+
+describe('MyOrderPageComponent with a product the member proposed', () => {
+  const proposed = (o: MessageInitShape<typeof OrderItemSchema> = {}) => ({
+    id: 'i2',
+    specId: 'px',
+    productName: '限定玩偶',
+    quantity: 3,
+    unitPrice: 2720n,
+    unitProxyFee: 82n,
+    status: OrderItemStatus.UNORDERED,
+    memberProposed: true,
+    ...(o as object),
+  });
+  const own = { id: 'i1', specId: 'mask', productName: '面膜', quantity: 2 };
+  const REDUCE = '減少 限定玩偶 的數量';
+  const stepDown = async (t: Awaited<ReturnType<typeof setup>>, times = 1) => {
+    for (let i = 0; i < times; i++) {
+      must(t.button('減少 限定玩偶')).click();
+      await t.settle();
+    }
+  };
+
+  it('labels it, and writes its proxy fee under the price', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [own, proposed()] }),
+    });
+    const rows = [...t.el.querySelectorAll('.goods li')];
+    expect(rows[0].textContent).not.toContain('提出的商品');
+    expect(rows[1].textContent).toContain('提出的商品');
+    expect(rows[1].textContent).toContain('NT$2,720 × 3');
+    expect(rows[1].textContent).toContain('代購費 NT$82 × 3');
+    expect(rows[0].querySelector('button.reduce')).toBeNull();
+  });
+
+  it('writes no fee line without a fee of its own (whole-order pricing)', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [proposed({ unitPrice: undefined, unitProxyFee: undefined })] }),
+    });
+    expect(t.el.querySelector('.goods li')?.textContent).not.toContain('代購費');
+  });
+
+  it('only goes down, says so first, and saves that one line with the contact', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    const dialog = must(document.querySelector('[role="dialog"]'));
+    expect(dialog.textContent).toContain('提出的商品減少後不能自己加回來，要加請再提一筆。');
+    expect(must(t.button('增加 限定玩偶')).disabled).toBe(true);
+    expect(must(t.button('確定減少')).disabled).toBe(true);
+    await stepDown(t);
+    expect(t.groupBuys.saveMyOrder).not.toHaveBeenCalled();
+    must(t.button('確定減少')).click();
+    await t.settle();
+    expect(t.groupBuys.saveMyOrder).toHaveBeenCalledWith({
+      groupBuyId: 'g1',
+      items: [{ specId: 'px', quantity: 2 }],
+      contact: { platform: ContactPlatform.LINE, handle: 'xiaoming', note: '' },
+    });
+  });
+
+  it('cannot go below the pieces already ordered, and has no button when all are', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({
+        items: [
+          proposed({ quantity: 1, status: OrderItemStatus.ORDERED }),
+          proposed({ id: 'i3', quantity: 2 }),
+        ],
+      }),
+    });
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t, 2);
+    expect(must(t.button('減少 限定玩偶')).disabled).toBe(true);
+    TestBed.resetTestingModule();
+    document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+    const all = await setup(MyOrderPageComponent, {
+      order: order({ items: [proposed({ status: OrderItemStatus.ORDERED })] }),
+    });
+    expect(all.button(REDUCE)).toBeUndefined();
+  });
+
+  it('has no button once the order cannot be edited', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [proposed()], canEditItems: false }),
+    });
+    expect(t.button(REDUCE)).toBeUndefined();
+  });
+
+  it('warns that 0 of the only line cancels the order, and leaves for the group buy', async () => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ items: [proposed({ quantity: 1 })] }),
+    });
+    t.groupBuys.saveMyOrder.mockResolvedValue({ cancelled: true });
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    expect(document.body.textContent).toContain('減到 0 會取消整張訂單。');
+    must(t.button('確定減少')).click();
+    await t.settle();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(t.navigate).toHaveBeenCalledWith(['/g', 'g1']);
+  });
+
+  it('keeps the dialog with the reason when the server refuses', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    t.groupBuys.saveMyOrder.mockRejectedValue(
+      new ConnectError('failed precondition: 團購目前沒有開放下單', Code.FailedPrecondition),
+    );
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    must(t.button('確定減少')).click();
+    await t.settle();
+    expect(document.querySelector('.ui-dialog__error')?.textContent?.trim()).toBe(
+      '團購目前沒有開放下單',
+    );
   });
 });

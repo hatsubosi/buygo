@@ -95,8 +95,28 @@
               <li>
                 <span class="goods__text">
                   <strong>{{ row.name }} ×{{ row.quantity }}</strong>
+                  @if (row.proposed) {
+                    <ui-chip class="proposed">提出的商品</ui-chip>
+                  }
                   @if (row.priceLine) {
                     <span class="muted small">{{ row.priceLine }}</span>
+                  }
+                  @if (row.proposed?.feeLine) {
+                    <span class="muted small">{{ row.proposed?.feeLine }}</span>
+                  }
+                  @if (
+                    row.proposed && order()?.canEditItems && row.quantity > row.proposed.locked
+                  ) {
+                    <button
+                      uiButton="secondary"
+                      size="small"
+                      type="button"
+                      class="reduce"
+                      [attr.aria-label]="'減少 ' + row.name + ' 的數量'"
+                      (click)="reduceProposed(row)"
+                    >
+                      減少數量
+                    </button>
                   }
                 </span>
                 <span class="goods__tags">

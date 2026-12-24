@@ -106,6 +106,24 @@ export interface ItemRow {
   priceLine: string;
   /** One tag per status, with its quantity when there are several. */
   tags: Tag[];
+  /** Set on a line of a product this member proposed. */
+  proposed?: {
+    /** 代購費 NT$82 × 2 under per-item pricing; empty without a fee of its own. */
+    feeLine: string;
+    /** Pieces past 未下單: the member cannot go below them (OR-06). */
+    locked: number;
+  };
+}
+
+/** 代購費 NT$82 × 2, one part for each fee the pieces have. */
+function feeLine(live: readonly OrderItem[]): string {
+  const pieces = new Map<bigint, number>();
+  for (const i of live) {
+    const fee = i.unitProxyFee ?? 0n;
+    if (fee > 0n) pieces.set(fee, (pieces.get(fee) ?? 0) + i.quantity);
+  }
+  const parts = [...pieces].map(([fee, n]) => `${formatTwd(fee)} × ${n}`);
+  return parts.length > 0 ? `代購費 ${parts.join('、')}` : '';
 }
 
 /** The items merged per spec, in order of first appearance (明細依規格合併). */
@@ -136,6 +154,16 @@ export function itemRows(items: readonly OrderItem[]): ItemRow[] {
       quantity: shown,
       priceLine: price !== undefined ? `${formatTwd(price)} × ${quantity}` : '',
       tags,
+      ...(first.memberProposed
+        ? {
+            proposed: {
+              feeLine: feeLine(live),
+              locked: live
+                .filter((i) => i.status !== OrderItemStatus.UNORDERED)
+                .reduce((n, i) => n + i.quantity, 0),
+            },
+          }
+        : {}),
     };
   });
 }

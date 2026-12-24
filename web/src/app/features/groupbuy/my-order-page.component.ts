@@ -12,13 +12,19 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 
 import { LifecycleStatus } from '../../core/api/gen/buygo/v1/common_pb';
-import { PaymentTiming, type Order } from '../../core/api/gen/buygo/v1/groupbuy_pb';
+import {
+  OrderItemStatus,
+  PaymentTiming,
+  type Order,
+} from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { contactInit } from '../../core/groupbuy/order-draft';
 import { orderErrorMessage } from '../../core/groupbuy/order-error';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
+import { UiChip } from '../../shared/ui/chip/chip';
 import { UiCopy } from '../../shared/ui/copy/copy';
 import { UiColumns } from '../../shared/ui/columns/columns';
 import { UiConfirmDialog } from '../../shared/ui/dialog/confirm-dialog';
@@ -48,12 +54,14 @@ import {
   pickupView,
   routeStops,
   storeToFill,
+  type ItemRow,
 } from './my-order';
 import { MyPaymentsComponent } from './my-payments';
 import { OrderStepComponent } from './order-step';
 import { acceptedMethods } from './payment-form';
 import { paymentProgress } from './payment-progress';
 import { PickupChoiceComponent } from './pickup-choice';
+import { ReduceProposedDialog, type ReduceProposedData } from './reduce-proposed-dialog';
 import { externalLink } from './shop';
 import { GroupBuyShop } from './shop.store';
 import { pageSubject } from '../../core/layout/page-title';
@@ -81,6 +89,7 @@ import { pickupQrData } from '../pickup/pickup-view';
     PickupChoiceComponent,
     UiAlert,
     UiButton,
+    UiChip,
     UiColumns,
     UiIcon,
     UiPair,
@@ -285,6 +294,52 @@ export class MyOrderPageComponent {
       .closed.subscribe((done) => {
         if (done) this.toast.show('已刪除付款紀錄');
       });
+  }
+
+  /**
+   * A proposed product can only go down (PX-16): asks for the new quantity,
+   * says it cannot be raised again, and saves that one line.
+   */
+  protected reduceProposed(row: ItemRow): void {
+    const order = this.order();
+    if (!order || !row.proposed) return;
+    let cancelled = false;
+    const data: ReduceProposedData = {
+      name: row.name,
+      quantity: row.quantity,
+      locked: row.proposed.locked,
+      // Down to 0 with nothing else on it, the order goes (OR-13).
+      lastOnOrder: order.items.every(
+        (i) => i.specId === row.specId && i.status !== OrderItemStatus.FAILED,
+      ),
+      save: async (quantity) => {
+        try {
+          const res = await this.groupBuys.saveMyOrder({
+            groupBuyId: order.groupBuyId,
+            items: [{ specId: row.specId, quantity }],
+            contact: contactInit({
+              platform: order.contact?.platform ?? 0,
+              handle: order.contact?.handle ?? '',
+              note: order.contact?.note ?? '',
+            }),
+          });
+          cancelled = res.cancelled;
+          this.shop.setOrder(res.order);
+        } catch (err) {
+          throw new Error(orderErrorMessage(err), { cause: err });
+        }
+      },
+    };
+    this.dialogs.open(ReduceProposedDialog, { data }).closed.subscribe((done) => {
+      if (!done) return;
+      if (!cancelled) {
+        this.toast.show('已減少數量');
+        return;
+      }
+      this.cart.clear();
+      this.toast.show('已取消訂單');
+      void this.router.navigate(['/g', this.id()]);
+    });
   }
 
   protected cancelOrder(): void {

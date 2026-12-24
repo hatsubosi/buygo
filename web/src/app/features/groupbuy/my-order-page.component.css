@@ -67,6 +67,12 @@
   overflow-wrap: anywhere;
 }
 
+.proposed,
+.reduce {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
 .goods__tags {
   display: flex;
   flex: none;
