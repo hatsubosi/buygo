@@ -6,7 +6,15 @@ import { GroupBuyCart } from '../../core/groupbuy/cart';
 import { UiTag } from '../../shared/ui/tag/tag';
 import { ProductImageComponent } from './product-image';
 import { PriceLabelComponent } from './price-label';
-import { heldNote, isPlainProduct, priceParts, productCount, specsInColumns } from './shop';
+import {
+  bundlePrice,
+  heldNote,
+  isPlainProduct,
+  openBundleCount,
+  priceParts,
+  productCount,
+  specsInColumns,
+} from './shop';
 import { SpecChoiceComponent } from './spec-choice';
 import { StockNoteComponent } from './stock-note';
 
@@ -17,7 +25,9 @@ import { StockNoteComponent } from './stock-note';
  * row, while a product with specs lights the chosen spec and says 已選 N
  * (已訂 N once the group buy is not open: then it is what the member ordered).
  * The name and the picture open the product's page; 詳情 is there as well
- * where there is room for it (from 900px).
+ * where there is room for it (from 900px). A bundle product has no stepper:
+ * its pieces are claimed in a named bundle, so the row says what one costs
+ * and how many are open.
  */
 @Component({
   selector: 'app-product-card',
@@ -48,6 +58,10 @@ import { StockNoteComponent } from './stock-note';
     </h2>
     <p class="meta">
       <app-price-label class="price" [price]="price()" />
+      @if (bundle()) {
+        <ui-tag tone="neutral">套組</ui-tag>
+        <span class="stock" data-testid="opened">{{ opened() }}</span>
+      }
       @if (plain()) {
         <span class="stock">
           <app-stock-note [spec]="product().specs[0]" [quiet]="closed()" />
@@ -72,12 +86,12 @@ import { StockNoteComponent } from './stock-note';
         [spec]="product().specs[0]"
         [closed]="closed()"
       />
-    } @else if (chosen() > 0) {
+    } @else if (!bundle() && chosen() > 0) {
       <ui-tag class="end picked" tone="selected"
         >{{ closed() ? '已訂' : '已選' }} {{ chosen() }}</ui-tag
       >
     }
-    @if (!plain()) {
+    @if (!plain() && !bundle()) {
       <div class="specs" [class.specs--rows]="!columns()" data-testid="specs">
         @for (spec of product().specs; track spec.id) {
           <app-spec-choice [product]="product()" [spec]="spec" [closed]="closed()" />
@@ -96,11 +110,22 @@ export class ProductCardComponent {
   readonly groupBuyId = input.required<string>();
   readonly product = input.required<Product>();
   readonly closed = input(false);
+  /** The group buy's currency, for a bundle's original price. */
+  readonly sourceCurrency = input('');
 
   protected readonly detailLink = computed(() => ['/g', this.groupBuyId(), 'p', this.product().id]);
-  protected readonly plain = computed(() => isPlainProduct(this.product()));
+  protected readonly bundle = computed(() => !!this.product().bundle);
+  protected readonly plain = computed(() => !this.bundle() && isPlainProduct(this.product()));
   protected readonly columns = computed(() => specsInColumns(this.product()));
-  protected readonly price = computed(() => priceParts(this.product(), this.cart.vip()));
+  protected readonly price = computed(() =>
+    this.bundle()
+      ? bundlePrice(this.product(), this.cart.vip(), this.sourceCurrency())
+      : priceParts(this.product(), this.cart.vip()),
+  );
+  protected readonly opened = computed(() => {
+    const n = openBundleCount(this.product());
+    return n > 0 ? `已開 ${n} 套` : '還沒有人開套';
+  });
   /**
    * Held pieces at another price, a line for each spec that has some, with
    * the spec's name when it has one. Said by the card because a spec's cell

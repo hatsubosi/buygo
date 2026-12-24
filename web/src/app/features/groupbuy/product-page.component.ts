@@ -14,9 +14,11 @@ import { UiTag } from '../../shared/ui/tag/tag';
 import { PriceLabelComponent } from './price-label';
 import { ProductImageComponent } from './product-image';
 import {
+  bundlePrice,
   externalLink,
   isOpen,
   isPlainProduct,
+  openBundleCount,
   priceParts,
   productCount,
   stateTone,
@@ -31,7 +33,8 @@ import { UiBottomBar } from '../../shared/ui/bottom-bar/bottom-bar';
 /**
  * /g/:id/p/:productId, the product detail: big picture,
  * description, source link and every spec with a stepper, on the same
- * selection as the list, so going back shows the same quantities.
+ * selection as the list, so going back shows the same quantities. A bundle
+ * product has no steppers: what one costs and how many are open.
  */
 @Component({
   selector: 'app-product-page',
@@ -75,11 +78,19 @@ export class ProductPageComponent {
   });
   protected readonly plain = computed(() => {
     const p = this.product();
-    return !!p && isPlainProduct(p);
+    return !!p && !p.bundle && isPlainProduct(p);
   });
   protected readonly price = computed(() => {
     const p = this.product();
-    return p ? priceParts(p, this.cart.vip()) : { lead: '', amount: '' };
+    if (!p) return { lead: '', amount: '' };
+    if (!p.bundle) return priceParts(p, this.cart.vip());
+    const currency = this.shop.groupBuy()?.settings?.sourceCurrency;
+    return bundlePrice(p, this.cart.vip(), currency);
+  });
+  /** 最多 4 套，已開 2 套 of a bundle product; empty for an ordinary one. */
+  protected readonly bundleNote = computed(() => {
+    const p = this.product();
+    return p?.bundle ? `最多 ${p.bundle.maxBundles} 套，已開 ${openBundleCount(p)} 套` : '';
   });
   protected readonly source = computed(() => externalLink(this.product()?.sourceUrl ?? ''));
   /** Said under the name only once nobody can order: 已截止 無法再下單. */
@@ -96,7 +107,11 @@ export class ProductPageComponent {
   /** Whether the member ordered any of this product: without it a closed bar has nothing to count. */
   protected readonly orderedHere = computed(() => {
     const p = this.product();
-    return !!p && productCount(p, this.cart.ordered()) > 0;
+    if (!p) return false;
+    return (
+      productCount(p, this.cart.ordered()) > 0 ||
+      this.cart.bundleLines().some((l) => p.specs.some((s) => s.id === l.specId))
+    );
   });
   /** Whole-order pricing converts the order once: no line or product has a price of its own. */
   private readonly wholeOrder = computed(

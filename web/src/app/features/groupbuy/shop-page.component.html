@@ -41,7 +41,12 @@
       @if (shop.products().length > 0) {
         <section class="ui-rows" aria-label="商品">
           @for (product of shop.products(); track product.id) {
-            <app-product-card [groupBuyId]="gb.id" [product]="product" [closed]="!open()" />
+            <app-product-card
+              [groupBuyId]="gb.id"
+              [product]="product"
+              [closed]="!open()"
+              [sourceCurrency]="gb.settings?.sourceCurrency ?? ''"
+            />
           }
         </section>
       } @else if (!proposing()) {

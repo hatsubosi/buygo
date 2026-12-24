@@ -1189,3 +1189,63 @@ describe('ProductPageComponent with a proxy fee on the order', () => {
     expect(big()).not.toContain('含代購費');
   });
 });
+
+describe('a bundle product', () => {
+  const box = create(ProductSchema, {
+    id: 'box',
+    name: '公仔盒',
+    priceOriginal: '12000',
+    priceFinal: 2640n,
+    bundle: {
+      maxBundles: 4,
+      priceTotal: 2640n,
+      vipPriceTotal: 2400n,
+      bundles: [
+        { id: 'b1', number: 1 },
+        { id: 'b2', number: 2 },
+        { id: 'b3', number: 3, failed: true },
+      ],
+    },
+    specs: [
+      { id: 'a', name: 'A 款', priceFinal: 220n, bundleQuantity: 6 },
+      { id: 'b', name: 'B 款', priceFinal: 220n, bundleQuantity: 6 },
+    ],
+  });
+  const text = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('has no stepper on the group-buy page and says how many bundles are open', async () => {
+    const t = await setup(ShopPageComponent, { products: [box] });
+    const card = t.el.querySelector('[data-testid="product-box"]');
+    expect(card?.querySelector('ui-stepper, app-spec-choice')).toBeNull();
+    expect(text(card?.querySelector('ui-tag'))).toBe('套組');
+    expect(text(card?.querySelector('.price'))).toBe('一套 NT$2,640 · ¥12,000');
+    expect(text(card?.querySelector('[data-testid="opened"]'))).toBe('已開 2 套');
+  });
+
+  it('says nobody has opened one yet', async () => {
+    const none = create(ProductSchema, {
+      id: 'box',
+      specs: box.specs,
+      bundle: { maxBundles: 4, priceTotal: 2640n },
+    });
+    const t = await setup(ShopPageComponent, { products: [none] });
+    expect(text(t.el.querySelector('[data-testid="opened"]'))).toBe('還沒有人開套');
+  });
+
+  it("shows a VIP the bundle's VIP price", async () => {
+    const gb = groupBuy();
+    gb.viewerIsVip = true;
+    const t = await setup(ShopPageComponent, { gb, products: [box] });
+    expect(text(t.el.querySelector('app-price-label'))).toBe('VIP 價 一套 NT$2,400 · ¥12,000');
+  });
+
+  it('has no stepper on its own page, only what one costs and how many are open', async () => {
+    const t = await setup(ProductPageComponent, { products: [box], productId: 'box' });
+    expect(t.el.querySelector('ui-stepper, app-spec-choice')).toBeNull();
+    expect(text(t.el.querySelector('.price'))).toBe('一套 NT$2,640 · ¥12,000');
+    expect(text(t.el.querySelector('[data-testid="bundle-note"]'))).toBe('· 最多 4 套，已開 2 套');
+    expect(t.el.textContent).toContain('套組');
+    expect(t.el.textContent).not.toContain('種規格');
+    expect(t.el.textContent).not.toContain('這項商品已選');
+  });
+});

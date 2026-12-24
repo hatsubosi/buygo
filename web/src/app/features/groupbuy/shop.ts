@@ -68,6 +68,34 @@ export function priceParts(product: Product, vip = false): { lead: string; amoun
   return { lead, amount: min === max ? formatTwd(min) : `${formatTwd(min)} 起` };
 }
 
+/**
+ * 一套 NT$2,640 · ¥12,000: what one bundle costs (the VIP's own price, said to
+ * be VIP 價), then the original price when it is not in NT$ already.
+ */
+export function bundlePrice(
+  product: Product,
+  vip = false,
+  sourceCurrency = '',
+): { lead: string; amount: string } {
+  const item = {
+    priceFinal: product.bundle?.priceTotal ?? 0n,
+    vipPriceFinal: product.bundle?.vipPriceTotal,
+  };
+  const original =
+    sourceCurrency && sourceCurrency !== 'TWD'
+      ? ` · ${formatPrice(sourceCurrency, product.priceOriginal)}`
+      : '';
+  return {
+    lead: vipLead(item, vip).trim(),
+    amount: `一套 ${formatTwd(memberPrice(item, vip))}${original}`,
+  };
+}
+
+/** How many bundles of the product are open: a failed one no longer counts (BD-38). */
+export function openBundleCount(product: Product): number {
+  return product.bundle?.bundles.filter((b) => !b.failed).length ?? 0;
+}
+
 /** Why the estimate differs from the price shown: held pieces keep theirs (VP-03). */
 export function heldNote(pieces: number): string {
   return pieces > 0 ? `已訂的 ${pieces} 件照下單時的單價` : '';

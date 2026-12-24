@@ -17,7 +17,10 @@
               <span data-testid="state-words">{{ s.words }}</span>
             }
             <app-price-label class="price" [price]="price()" />
-            @if (!plain()) {
+            @if (p.bundle) {
+              <ui-tag tone="neutral">套組</ui-tag>
+              <span data-testid="bundle-note">· {{ bundleNote() }}</span>
+            } @else if (!plain()) {
               <span>· {{ p.specs.length }} 種規格</span>
             }
           </ui-page-header>
@@ -30,18 +33,27 @@
               <ui-icon name="external" />
             </a>
           }
-          @if (!plain()) {
-            <h2>規格</h2>
-          }
-          <section class="ui-rows specs" [attr.aria-label]="plain() ? '數量' : '規格'">
-            @for (spec of p.specs; track spec.id) {
-              <app-spec-choice [product]="p" [spec]="spec" [closed]="closed()" [detailed]="true" />
+          @if (!p.bundle) {
+            @if (!plain()) {
+              <h2>規格</h2>
             }
-          </section>
+            <section class="ui-rows specs" [attr.aria-label]="plain() ? '數量' : '規格'">
+              @for (spec of p.specs; track spec.id) {
+                <app-spec-choice
+                  [product]="p"
+                  [spec]="spec"
+                  [closed]="closed()"
+                  [detailed]="true"
+                />
+              }
+            </section>
+          }
           <div class="bar" uiBottomBar="row" role="region" aria-label="你選的商品">
             @if (!closed() || orderedHere()) {
               <span class="sum">
-                <span class="hint">{{ productLine() }}</span>
+                @if (!p.bundle) {
+                  <span class="hint">{{ productLine() }}</span>
+                }
                 <span class="big">{{ totalLine() }}</span>
               </span>
             }
