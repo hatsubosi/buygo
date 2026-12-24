@@ -40,7 +40,7 @@
 |---|---|---|
 | `SaveMyOrder`、`AdjustOrder` | 交易一開始 `SELECT ... FROM group_buys WHERE id = ? FOR SHARE`，狀態、計價方式等**都用這次讀到的值** | 改回草稿、改計價方式、刪除團購與第一張訂單同時發生 |
 | `UpdateMyPickup`、`SetOrderPickup` | 交易一開始對訂單所屬的團購列 `FOR SHARE`，之後才讀 `pickup_options`、再鎖訂單列 | 選取貨方式與「拿掉這種取貨方式」（GB-20）同時發生 |
-| `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
+| `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34）；截止、封存與結算（BD-27） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、BD-06 的「有沒有開過套組」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
 | `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal`、`AcceptProposal`、`RejectProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21、A-22） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出或審核同時發生 |
 | 結算的定時工作（A-23） | 交易一開始 `FOR SHARE` 鎖團購列，再用這次讀到的狀態與截止時間判斷要不要結算 | 和重新開放、改截止時間同時發生 |
@@ -1205,6 +1205,8 @@ OpenBundle(id, product_id, user_id, contact?)
   → settle(全部, at = 狀態是開放中 ? 截止時間 : now)
 一個失敗：記 log、做下一個，下一分鐘再試
 ```
+
+手動截止與封存（BD-27）：`UpdateGroupBuyStatus` 握著團購列 `FOR UPDATE`，所有檢查過了之後呼叫 `settle(全部, at = 截止時間已過 ? 截止時間 : now)`，和改狀態同一筆交易。
 
 `FOR SHARE` 就夠：只有改狀態與改截止時間會改變「該不該結算」，兩者都拿 `FOR UPDATE`；兩個結算在規格列排隊。同一筆交易裡不可以把它升成 `FOR UPDATE`。
 

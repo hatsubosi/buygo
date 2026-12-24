@@ -178,7 +178,11 @@ func (f *figures) owed(t *testing.T) amounts {
 			home += td.Amount
 		}
 	}
-	require.Equal(t, max(mine.Amounts.Summary.Unreported(), 0), home, "the home page")
+	due := mine.Amounts.Summary.Unreported()
+	if mine.GroupBuyStatus == groupbuy.GroupBuyStatusArchived {
+		due = 0 // nothing to do in an archived group buy
+	}
+	require.Equal(t, due, home, "the home page")
 
 	for i, ctx := range []context.Context{f.ownerC, f.orgCtx} { // the owner, a manager
 		views, _, err := f.svc.ListBundles(ctx, service.ListBundlesInput{GroupBuyID: f.gb.ID, Limit: 100})

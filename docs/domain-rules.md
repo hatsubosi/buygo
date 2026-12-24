@@ -322,6 +322,7 @@
 | BD-22 | 主人不能取消整張訂單（`BUNDLE_OWNER`），訂單清空了也留著 | `TestRule_BD22_OwnerCannotCancelOrder`、`TestRule_BD22_EmptyOwnerOrderIsKept` |
 | BD-25 | 團購不再是實際開放中之後（截止時間到了，或已截止、已封存），每一套活著而且沒結算的，把每個子項目沒人認領的數量記成主人訂單上的明細（未下單、歸來的），並記下 `settled_at`；全部被認領的也記。每分鐘找一次，不設時間窗，停機後會補上；寄信與 Discord 都沒開也照做。一個團購失敗不擋其他團購（A-23） | `TestRule_BD25_UnclaimedFallToOwnerAfterDeadline`、`TestRule_BD25_CatchesUpAfterDowntime`、`TestBundleSettleRefusesOverClaimed` |
 | BD-26 | 結算幾次、幾個程式同時做，結果都只有一次 | `TestRule_BD26_SettlesOnce`、`TestRule_BD26_TwoProcessesSettleOnce` |
+| BD-27 | 經營者手動截止或封存時，在改狀態的同一筆交易裡結算 | `TestRule_BD27_SettledWithManualCloseAndArchive` |
 | BD-29 | 歸來的明細單價是結算當下的價格，主人是 VIP 就用 VIP 價；整單結算不存單價；沒有代購費。下單時間是截止時間（手動截止、封存時截止時間沒到就是那一刻），但不早於那一套開的時間 | `TestRule_BD29_FallenPriceAndTime` |
 | BD-30 | 結算不因為金額上限（OR-21）、每人限購、主人停權而失敗 | `TestRule_BD30_SettleNeverRefused`、`TestRule_BD50_SuspendedOwnerIsSettled` |
 | BD-31 | 截止到結算之間應付金額還是舊的，讀取不寫任何東西；主人的訂單與 `ListBundles` 給出會歸他幾個、多少錢。結算前後同一組欄位：自己認領的、歸他的、合計（合計等於前兩個相加） | `TestRule_BD31_GapShowsWhatWillFall`、`TestRule_BD31_AmountsAddUpInBothPricingModes` |

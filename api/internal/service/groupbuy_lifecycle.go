@@ -14,7 +14,8 @@ import (
 // transition table, then for opening the deadline (GB-04), the pickup
 // options (GB-15), the payment methods (GB-16) and the products; for going
 // back to draft that no order exists. newDeadline or clearDeadline change
-// the deadline in the same transaction, and only when opening.
+// the deadline in the same transaction, and only when opening. Closing or
+// archiving settles the bundles in it (BD-27).
 func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, to groupbuy.GroupBuyStatus, newDeadline *time.Time, clearDeadline bool) (*GroupBuyView, error) {
 	userID, role, err := checkLogin(ctx)
 	if err != nil {
@@ -58,6 +59,11 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 			}
 			if pending {
 				return nil, failed("團購有待審核的提出，不能改回草稿")
+			}
+		case groupbuy.GroupBuyStatusEnded, groupbuy.GroupBuyStatusArchived:
+			// BD-27: what nobody claimed falls in the same write.
+			if _, err := tx.SettleBundles(gb.ClosingAt(now), now); err != nil {
+				return nil, err
 			}
 		}
 

@@ -71,7 +71,7 @@ func TestRule_BD52_ClearingLeavesBundles(t *testing.T) {
 		return out
 	}
 	before := rows()
-	require.Len(t, before, 2)
+	require.Len(t, before, 4, "the bundle, the claim and the two fallen lines")
 	sh.clk.Advance(keepFor)
 	require.EqualValues(t, 1, sh.clear(t))
 	assert.Equal(t, before, rows())
