@@ -39,7 +39,7 @@
 | `SaveMyOrder`、`AdjustOrder` | 交易一開始 `SELECT ... FROM group_buys WHERE id = ? FOR SHARE`，狀態、計價方式等**都用這次讀到的值** | 改回草稿、改計價方式、刪除團購與第一張訂單同時發生 |
 | `UpdateMyPickup`、`SetOrderPickup` | 交易一開始對訂單所屬的團購列 `FOR SHARE`，之後才讀 `pickup_options`、再鎖訂單列 | 選取貨方式與「拿掉這種取貨方式」（GB-20）同時發生 |
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
-| `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
+| `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、BD-06 的「有沒有開過套組」、GB-20 的「有沒有訂單選了它」 | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
 | `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal`、`AcceptProposal`、`RejectProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21、A-22） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出或審核同時發生 |
 | `ConvertProposedProduct` | 交易一開始 `FOR UPDATE` 鎖團購列（A-22） | 轉換和同時的下單、新增商品、重新計價交錯 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
@@ -92,7 +92,7 @@ effective_status(gb, now):
 - `UpdateGroupBuyStatus` 要求改成開放中時，GB-15、GB-16 的「至少一種」與「至少一項上架商品或開了代購」在鎖住團購列之後檢查（`proposals_open`，PX-01；代購商品不算上架商品，PX-18）。
 - 存的狀態是「開放中」但截止時間已過時，視為從「已截止」出發來判斷。此時要求改成「已截止」是允許的：把存的狀態改成已截止（結果不變，但之後改截止時間不會意外重新開放）。
 - 改設定（UpdateGroupBuy、UpdateEvent）時，若新的截止時間會讓實際狀態從已截止變回開放中，拒絕，並提示要用改狀態的動作重新開放。
-- **計價方式與來源幣別在團購已有任何訂單明細或待審核的提出後不能改**（GB-17、PX-34）。原因：整單結算的明細沒有定住的單價，改成逐項定價後金額會變成 0。
+- **計價方式與來源幣別在團購已有任何訂單明細或待審核的提出、或開過任何一套套組後不能改**（GB-17、PX-34、BD-06）。原因：整單結算的明細沒有定住的單價，改成逐項定價後金額會變成 0。
 - `UpdateGroupBuy` 在鎖住團購列之後，依這個順序檢查，回第一個不符的（都是 `FailedPrecondition`、沒有 reason，訊息直接顯示給主辦人）：
   1. 已封存 → 拒絕（上面那一條）。
   2. GB-17、PX-34：已有明細、或有待審核的提出，而計價方式或來源幣別變了 → 拒絕。
@@ -235,7 +235,7 @@ UpdateProduct(product_id, product, specs)：
    specs 裡名稱是空的那一個（這時它一定是唯一的一個）：
       id 是空的、current 有預設規格 → 視為那個預設規格（用它的 ID 更新），不新建
       id 非空 → 必須是這項商品的規格（AZ-01）；照一般的「有 ID 的更新」
-   其他照 PR-06：有 ID 的更新（必須屬於這項商品，否則 NotFound）、沒 ID 的新增、current 裡沒出現的刪除（有明細參照就整個拒絕，PR-05）
+   其他照 PR-06：有 ID 的更新（必須屬於這項商品，否則 NotFound）、沒 ID 的新增、current 裡沒出現的刪除（有明細參照就整個拒絕，PR-05）。套組開過任何一套之後，子項目 ID 與每套幾個要和現在的一樣（BD-04），最多幾套不能低於沒失敗的套數（BD-05）；這時所有規格列都已 `FOR UPDATE`，開套的人拿不到
    規格名稱從空改成非空（或反過來）時，is_default 跟著改；同一個規格 ID 不變，已下的訂單不受影響
    改 max_quantity 照 PR-07：不能比該規格目前非失敗的已訂數量少
 ```

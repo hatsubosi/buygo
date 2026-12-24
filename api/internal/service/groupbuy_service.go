@@ -348,6 +348,13 @@ func (s *GroupBuyService) UpdateGroupBuy(ctx context.Context, id string, in Grou
 			if has {
 				return nil, failed("團購已經有人下單，計價方式與來源幣別不能再改")
 			}
+			// BD-06: a bundle counts even while nobody holds a piece of it.
+			if has, err = tx.HasBundles(); err != nil {
+				return nil, err
+			}
+			if has {
+				return nil, failed("團購開過套組，計價方式與來源幣別不能再改")
+			}
 			// PX-34: a waiting proposal quotes a price in this currency.
 			if has, err = tx.HasPendingProposals(); err != nil {
 				return nil, err

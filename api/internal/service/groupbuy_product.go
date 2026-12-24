@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -527,6 +528,23 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 				gone = append(gone, sp)
 			}
 		}
+		if cur.IsBundle() {
+			opened, live, err := tx.BundleCounts()
+			if err != nil {
+				return nil, err
+			}
+			// BD-04: what a bundle holds is what its owner answers for.
+			if opened > 0 && (len(gone) > 0 || len(p.Specs) != len(cur.Specs) || slices.ContainsFunc(p.Specs, func(sp *groupbuy.ProductSpec) bool {
+				old := current[sp.ID]
+				return old == nil || old.BundleQuantity == nil || *old.BundleQuantity != *sp.BundleQuantity
+			})) {
+				return nil, failed("這項商品已經開過套組，子項目與每套幾個不能再改")
+			}
+			// BD-05
+			if p.BundleMax < live {
+				return nil, failed(fmt.Sprintf("已經開了 %d 套，最多幾套不能低於這個數", live))
+			}
+		}
 		if len(gone) > 0 {
 			referenced, err := tx.ReferencedSpecs()
 			if err != nil {
@@ -585,6 +603,14 @@ func (s *GroupBuyService) DeleteProduct(ctx context.Context, productID string) e
 	return s.repo.DeleteProduct(ctx, productID, func(tx groupbuy.ProductTx, gb *groupbuy.GroupBuy, cur *groupbuy.Product) error {
 		if err := checkOneProductWrite(c, gb, cur); err != nil {
 			return err
+		}
+		// BD-06: a failed bundle counts too.
+		opened, _, err := tx.BundleCounts()
+		if err != nil {
+			return err
+		}
+		if opened > 0 {
+			return failed("「" + cur.Name + "」開過套組，不能刪除")
 		}
 		referenced, err := tx.Referenced()
 		if err != nil {

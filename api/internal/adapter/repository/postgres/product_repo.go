@@ -75,6 +75,22 @@ func (p productTx) Referenced() (bool, error) {
 	return exists, err
 }
 
+func (p productTx) BundleCounts() (all, live int, err error) {
+	var n struct{ Total, Live int }
+	err = p.tx.Raw(`SELECT count(*) AS total, count(*) FILTER (WHERE failed_at IS NULL) AS live
+		FROM bundles WHERE product_id = ?`, p.productID).Scan(&n).Error
+	return n.Total, n.Live, err
+}
+
+// hasBundles is read with the group buy row held FOR UPDATE, and a bundle is
+// opened holding it FOR SHARE, so none arrives meanwhile.
+func hasBundles(tx *gorm.DB, groupBuyID string) (bool, error) {
+	var exists bool
+	err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM bundles b JOIN products p ON p.id = b.product_id
+		WHERE p.group_buy_id = ?)`, groupBuyID).Scan(&exists).Error
+	return exists, err
+}
+
 // findProduct is the product in a loaded group buy; domainerr.ErrNotFound if
 // it is not there.
 func findProduct(gb *groupbuy.GroupBuy, productID string) (*groupbuy.Product, error) {

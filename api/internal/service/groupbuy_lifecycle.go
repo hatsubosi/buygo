@@ -113,6 +113,13 @@ func (s *GroupBuyService) DeleteGroupBuy(ctx context.Context, id string) error {
 		if n > 0 {
 			return failed("團購已經有人下單，不能刪除；請改用封存")
 		}
+		bundles, err := tx.HasBundles()
+		if err != nil {
+			return err
+		}
+		if bundles {
+			return failed("團購開過套組，不能刪除；請改用封存")
+		}
 		pending, err := tx.HasPendingProposals()
 		if err != nil {
 			return err

@@ -303,6 +303,10 @@ func (s settingsTx) HasOrderItems() (bool, error) {
 	return exists, err
 }
 
+func (s settingsTx) HasBundles() (bool, error) {
+	return hasBundles(s.tx, s.id)
+}
+
 func (s settingsTx) HasPendingProposals() (bool, error) {
 	return hasPendingProposals(s.tx, s.id)
 }
@@ -433,6 +437,10 @@ type lifecycleTx struct {
 	tx *gorm.DB
 	id string
 	*announcements
+}
+
+func (l lifecycleTx) HasBundles() (bool, error) {
+	return hasBundles(l.tx, l.id)
 }
 
 func (l lifecycleTx) CountOrders() (int, error) {

@@ -377,6 +377,9 @@ type ProductTx interface {
 	// Referenced reports whether any order item refers to the product or to
 	// one of its specs.
 	Referenced() (bool, error)
+	// BundleCounts counts the product's opened bundles: all of them, and
+	// those that have not failed (BD-05, BD-06).
+	BundleCounts() (all, live int, err error)
 }
 
 // NewManagerInvite is an invite to store; TokenHash is the hash of the
@@ -500,6 +503,9 @@ type ManagedGroupBuy struct {
 type SettingsTx interface {
 	// HasOrderItems reports whether any order of the group buy has an item (GB-17).
 	HasOrderItems() (bool, error)
+	// HasBundles reports whether a product of the group buy has an opened
+	// bundle (BD-06).
+	HasBundles() (bool, error)
 	// HasPendingProposals reports whether a proposal waits for review (PX-34).
 	HasPendingProposals() (bool, error)
 	// CountOrdersWithPickup counts the orders that chose the pickup type (GB-20).
@@ -521,6 +527,9 @@ type LifecycleTx interface {
 	CountOrders() (int, error)
 	// HasPendingProposals reports whether a proposal waits for review (PX-34).
 	HasPendingProposals() (bool, error)
+	// HasBundles reports whether a product of the group buy has an opened
+	// bundle (BD-06).
+	HasBundles() (bool, error)
 	// Announce records a channel message with the write (NT-26). With
 	// oncePerDeadline it does so only if the closing at the current deadline
 	// has not been said, and marks it said.
