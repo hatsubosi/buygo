@@ -238,13 +238,12 @@ export class ProductsPageComponent implements OnInit {
   }
 
   /**
-   * 轉成上架商品: the confirmation names the proxy fee that goes, read from
-   * the proposer's order and the proposed products as they are now (PX-32).
+   * 轉成上架商品: the confirmation names the proxy fee that goes (PX-32). The
+   * figure comes from reads made now, not from what the page loaded with.
    */
   protected async convert(row: ProposedRow): Promise<void> {
     const product = this.find(row.id);
-    const gb = this.groupBuy();
-    if (!product || !gb || this.converting()) return;
+    if (!product || this.converting()) return;
     this.converting.set(row.id);
     let fee = 0n;
     try {
@@ -254,14 +253,19 @@ export class ProductsPageComponent implements OnInit {
         // Read after the order: whatever was accepted onto it is then listed,
         // with the price the whole-order figure needs.
         const now = await this.groupBuys.getGroupBuy(this.id);
-        const vips = gb.vipExchangeRate ? await this.groupBuys.listVips(this.id) : [];
-        fee = feeDropped(
-          pricerOf(now.groupBuy ?? gb),
-          order,
-          product,
-          now.proposedProducts ?? [],
-          vips.some((u) => u.id === proposer),
-        );
+        const gb = now.groupBuy;
+        const listed = now.proposedProducts?.find((p) => p.id === row.id);
+        // Gone from the list: the server refuses the conversion anyway.
+        if (gb && listed) {
+          const vips = gb.vipExchangeRate ? await this.groupBuys.listVips(this.id) : [];
+          fee = feeDropped(
+            pricerOf(gb),
+            order,
+            listed,
+            now.proposedProducts,
+            vips.some((u) => u.id === proposer),
+          );
+        }
       }
     } catch (err) {
       this.toast.error(rpcServerText(err, SAY));

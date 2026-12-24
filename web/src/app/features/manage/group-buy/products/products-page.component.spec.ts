@@ -14,6 +14,7 @@ import {
   PricingMode,
   ProductInputSchema,
   ProductSchema,
+  ProductSpecSchema,
   ProxyFeeKind,
   RoundingMethod,
   type GroupBuy,
@@ -588,5 +589,72 @@ describe('ProductsPageComponent with proposed products, who and when', () => {
     t.groupBuys.listVips.mockResolvedValue([{ id: 'u-wang' }]);
     expect(await convert(t)).toContain(`代購費 NT$${fee} 會拿掉`);
     expect(t.groupBuys.listVips).toHaveBeenCalledWith('g1');
+  });
+
+  // Rate 0.215 up, fee 3% up. The order holds 2 × ¥12,650 to be converted and
+  // 1 × ¥10,000 also proposed. At a VIP rate of 0.2 it is ¥35,300 → NT$7,060,
+  // fee 212, of which the other line keeps 60 (at 0.215 it would keep 65).
+  const bought = () =>
+    create(OrderSchema, {
+      id: 'o1',
+      user: { id: 'u-wang' },
+      proxyFee: 212n,
+      items: [
+        { specId: 'sx', quantity: 2, status: OrderItemStatus.UNORDERED, memberProposed: true },
+        { specId: 'sy', quantity: 1, status: OrderItemStatus.UNORDERED, memberProposed: true },
+      ],
+    });
+  const other = create(ProductSchema, {
+    id: 'py',
+    name: '另一個',
+    priceOriginal: '10000',
+    memberProposed: true,
+    specs: [{ id: 'sy', isDefault: true, orderedQuantity: 1 }],
+  });
+
+  it('figures the fee with a VIP rate first set after the page was read', async () => {
+    const atLoad = proxyGroupBuy(PricingMode.WHOLE_ORDER);
+    const t = await setup({ gb: atLoad, proposed: [OWN, other], orders: [bought()] });
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: create(GroupBuySchema, { ...atLoad, vipExchangeRate: '0.2' }),
+      products: PRODUCTS,
+      proposedProducts: [OWN, other],
+    });
+    t.groupBuys.listVips.mockResolvedValue([{ id: 'u-wang' }]);
+    // With the group buy as the page read it: 212 − 65 = 147.
+    expect(await convert(t)).toContain('代購費 NT$152 會拿掉');
+  });
+
+  it('counts a spec the product got since the page was read', async () => {
+    const gb = proxyGroupBuy();
+    const order = create(OrderSchema, {
+      id: 'o1',
+      user: { id: 'u-wang' },
+      items: [
+        { specId: 'sx', quantity: 2, unitProxyFee: 82n },
+        { specId: 'sx2', quantity: 1, unitProxyFee: 82n },
+      ],
+    });
+    const t = await setup({ gb, proposed: [OWN], orders: [order] });
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: gb,
+      products: PRODUCTS,
+      proposedProducts: [
+        create(ProductSchema, {
+          ...OWN,
+          specs: [...OWN.specs, create(ProductSpecSchema, { id: 'sx2', orderedQuantity: 1 })],
+        }),
+      ],
+    });
+    expect(await convert(t)).toContain('代購費 NT$246 會拿掉');
+  });
+
+  it('asks once when 轉成上架商品 is pressed again before it has read', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN], orders: [theirs()] });
+    must(act(t.el, ASK)).click();
+    must(act(t.el, ASK)).click();
+    await t.settle();
+    expect(t.manager.listGroupBuyOrders).toHaveBeenCalledTimes(1);
+    expect(t.confirms).toHaveLength(1);
   });
 });
