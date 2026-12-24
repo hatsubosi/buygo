@@ -785,6 +785,43 @@ describe('MyOrderPageComponent with a product the member proposed', () => {
     },
   );
 
+  const needsPickup = () =>
+    new ConnectError('invalid argument: 請選擇取貨方式', Code.InvalidArgument, undefined, [
+      { desc: ErrorDetailSchema, value: { reason: 'PICKUP_REQUIRED' } },
+    ]);
+
+  it('closes the dialog when the way on is followed', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    t.groupBuys.saveMyOrder.mockRejectedValue(needsPickup());
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    must(t.button('確定減少')).click();
+    await t.settle();
+    must(document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href]')).click();
+    await t.settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('takes the last refusal and its link away while it saves again', async () => {
+    const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
+    t.groupBuys.saveMyOrder
+      .mockRejectedValueOnce(needsPickup())
+      .mockReturnValue(new Promise(() => undefined));
+    must(t.button(REDUCE)).click();
+    await t.settle();
+    await stepDown(t);
+    must(t.button('確定減少')).click();
+    await t.settle();
+    const dialog = must(document.querySelector('[role="dialog"]'));
+    expect(dialog.querySelector('a[href]')).not.toBeNull();
+    must(t.button('確定減少')).click();
+    await t.settle();
+    expect(dialog.querySelector('a[href]')).toBeNull();
+    expect(dialog.querySelector('.ui-dialog__error')).toBeNull();
+  });
+
   it('offers no such link for another refusal', async () => {
     const t = await setup(MyOrderPageComponent, { order: order({ items: [own, proposed()] }) });
     t.groupBuys.saveMyOrder.mockRejectedValue(

@@ -462,3 +462,96 @@ describe('ProposalReviewPageComponent, who and when', () => {
     expect(t.groupBuys.rejectProposal).toHaveBeenCalledWith('p1', 4, '字'.repeat(200));
   });
 });
+
+describe('ProposalReviewPageComponent, an answer that comes too late', () => {
+  type Page = Awaited<ReturnType<typeof setup>>;
+  const ids = (el: HTMLElement) =>
+    [...el.querySelectorAll('[data-proposal]')].map((c) => c.getAttribute('data-proposal'));
+  const answer = (list: string[], total = list.length) => ({
+    proposals: list.map((id) => proposal(id)),
+    total,
+    pendingCount: total,
+  });
+  /** Holds the next read of the list; call what it returns to answer it. */
+  const hold = (t: Page, late: ReturnType<typeof answer>) => {
+    let release: () => void = () => undefined;
+    t.groupBuys.listProposals.mockImplementationOnce(
+      () => new Promise((r) => (release = () => r(late))),
+    );
+    return async () => {
+      release();
+      await t.settle();
+    };
+  };
+  const reject = async (t: Page, id: string) => {
+    await t.open(`拒絕 玩偶 ${id}`);
+    await t.submit('拒絕');
+  };
+
+  it('keeps the newer list when an earlier read answers after it', async () => {
+    const pending = [proposal('p1'), proposal('p2')];
+    const t = await setup({ pending });
+    const release = hold(t, answer(['p2']));
+    pending.shift();
+    await reject(t, 'p1');
+    pending.shift();
+    await reject(t, 'p2');
+    expect(ids(t.el)).toEqual([]);
+    await release();
+    expect(ids(t.el)).toEqual([]);
+  });
+
+  it('drops a page loaded for the list as it was before a decision', async () => {
+    const pending = [proposal('p1'), proposal('p2')];
+    const t = await setup({ pending, pageSize: 1 });
+    const release = hold(t, answer(['p2'], 2));
+    must(t.button('載入更多', t.el)).click();
+    await t.settle();
+    pending.shift();
+    await reject(t, 'p1');
+    expect(ids(t.el)).toEqual(['p2']);
+    await release();
+    expect(ids(t.el)).toEqual(['p2']);
+  });
+
+  it('reads 已處理 again when its answer is from before a decision', async () => {
+    const decided = [proposal('d1', { status: ProposalStatus.ACCEPTED })];
+    const t = await setup({ decided });
+    // No decided one yet, p1 still waiting: the count matches, so only its age tells.
+    const release = hold(t, { proposals: [], total: 1, pendingCount: 1 });
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    must(t.button('待審核', t.el)).click();
+    await t.settle();
+    await reject(t, 'p1');
+    await release();
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    expect(ids(t.el)).toEqual(['d1']);
+  });
+});
+
+describe('ProposalReviewPageComponent, a decided row and a whole-order price', () => {
+  it('shows when it was decided, not when it was proposed', async () => {
+    const at = (day: number) => ({ seconds: BigInt(Date.UTC(2026, 11, day, 4) / 1000) });
+    const t = await setup({
+      pending: [proposal('p1', { createdAt: at(1) })],
+      decided: [
+        proposal('d1', { status: ProposalStatus.ACCEPTED, createdAt: at(2), decidedAt: at(20) }),
+      ],
+    });
+    const when = (id: string) =>
+      t.el.querySelector(`[data-proposal="${id}"] .who .muted`)?.textContent;
+    expect(when('p1')).toContain('2026/12/01');
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    expect(when('d1')).toContain('2026/12/20');
+  });
+
+  it('calls a whole-order price an estimate', async () => {
+    const t = await setup({ mode: PricingMode.WHOLE_ORDER });
+    const text = t.el.querySelector('[data-proposal="p1"]')?.textContent;
+    expect(text).toContain('約 NT$2,752');
+    expect(text).not.toContain('單價');
+  });
+});
