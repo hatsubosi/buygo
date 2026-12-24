@@ -983,6 +983,28 @@ describe('taking back a claim', () => {
     expect(t.cart.pendingClaims()).toEqual([]);
   });
 
+  it('forgets a waiting change of a claim it drops on the server', async () => {
+    const t = await setup({
+      product: box({ quantity: 3, bundles: [count(1, { A: 2 })] }),
+      order: picked([{ ...item('A'), quantity: 2 }, other]),
+      list: [],
+    });
+    // One less waits in the cart, under the two the server holds.
+    t.cart.setClaim('sA', 'b1', 1);
+    await t.settle();
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.order = picked([other]);
+      t.server.product = box({ quantity: 3, bundles: [count(1, {})] });
+      return { order: t.server.order, cancelled: false };
+    });
+    await t.click('減少 第 1 套的 A 款');
+    expect(t.groupBuys.saveMyOrder.mock.calls).toEqual([
+      [expect.objectContaining({ items: [{ specId: 'sA', bundleId: 'b1', quantity: 0 }] })],
+    ]);
+    expect(t.cart.pendingClaims()).toEqual([]);
+    expect(t.cart.desired()).toEqual([]);
+  });
+
   describe('that is all the order has', () => {
     const confirm = () =>
       [...document.querySelectorAll<HTMLButtonElement>('ui-dialog-frame button')].find(
