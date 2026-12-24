@@ -42,7 +42,8 @@ func TestMigrations_VipRate(t *testing.T) {
 			require.NoError(t, db.Raw(`SELECT (to_jsonb(r) - 'vip_exchange_rate' - 'vip_price_final' - 'unpaid_reminded_at'
 				- 'discord_webhook_url' - 'discord_webhook_failed_at' - 'deadline_reminded_for' - 'deadline_closed_posted_for'
 				- 'proposals_open' - 'proposal_pending_limit' - 'proposed_by'
-				- 'proxy_fee_kind' - 'proxy_fee_amount' - 'proxy_fee_percent' - 'proxy_fee_final' - 'vip_proxy_fee_final')::text FROM `+table+` r`).Scan(&s).Error)
+				- 'proxy_fee_kind' - 'proxy_fee_amount' - 'proxy_fee_percent' - 'proxy_fee_final' - 'vip_proxy_fee_final'
+				- 'bundle_opening' - 'bundle_max' - 'bundle_quantity')::text FROM `+table+` r`).Scan(&s).Error)
 			out = append(out, s)
 		}
 		return out

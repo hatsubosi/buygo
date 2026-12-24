@@ -223,8 +223,12 @@ CREATE TABLE products (
     sort_order          int NOT NULL DEFAULT 0,
     created_at          timestamptz NOT NULL DEFAULT now(),
     vip_price_final     bigint CHECK (vip_price_final >= 0),   -- VIP 價（VP-01）；NULL = 沒有
-    proposed_by         uuid CONSTRAINT products_proposed_by_fkey REFERENCES users (id)
+    proposed_by         uuid CONSTRAINT products_proposed_by_fkey REFERENCES users (id),
                                                                -- 代購商品是誰提出的（PX-18）；NULL = 上架商品
+    bundle_opening      text CHECK (bundle_opening IN ('managers', 'members')),  -- 套組：誰可以開（BD-01）；NULL = 一般商品
+    bundle_max          integer CHECK (bundle_max BETWEEN 1 AND 100),            -- 套組：最多幾套
+    CONSTRAINT products_bundle_check CHECK ((bundle_opening IS NULL) = (bundle_max IS NULL)),
+    CONSTRAINT products_bundle_listed CHECK (bundle_opening IS NULL OR proposed_by IS NULL)   -- 提出的商品不是套組（BD-03）
 );
 CREATE INDEX products_group_buy_idx ON products (group_buy_id, sort_order);
 CREATE INDEX products_proposed_by_idx ON products (proposed_by) WHERE proposed_by IS NOT NULL;
@@ -249,6 +253,9 @@ CREATE TABLE product_specs (
     external_image_url  text CHECK (external_image_url IS NULL OR length(external_image_url) <= 2000),
     source_url          text CHECK (source_url IS NULL OR length(source_url) <= 2000),
     sort_order          int NOT NULL DEFAULT 0,
+    bundle_quantity     integer CHECK (bundle_quantity BETWEEN 1 AND 1000),      -- 套組的子項目每套幾個（BD-01）；一般商品 NULL
+    CONSTRAINT product_specs_bundle_check CHECK (bundle_quantity IS NULL
+        OR (NOT is_default AND price_original IS NOT NULL AND max_quantity IS NULL)),
     UNIQUE (product_id, name) DEFERRABLE INITIALLY DEFERRED   -- 延後檢查：同一筆交易內互換兩個規格的名稱不會被擋
 );
 
