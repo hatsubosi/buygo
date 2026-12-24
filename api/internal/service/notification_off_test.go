@@ -31,6 +31,25 @@ func TestRule_NT08_MailOffAtEveryWritePoint(t *testing.T) {
 	require.NoError(t, sh.sharedLink(storeURL))
 	assert.Empty(t, outbox(t, sh.db), "group buy writes")
 
+	// The bundle writes: appointing, changing, ordering early, closing, the
+	// job and a late write (BD-47, BD-48).
+	f := newFigures(t, nil)
+	f.appoint(t, f.p.ID, f.org.ID)
+	mine := f.appoint(t, f.p.ID, f.other)
+	_, err = f.changeOwner(asPreviewed(f.previewOwner(t, mine, f.owner), f.owner))
+	require.NoError(t, err)
+	_, err = f.early(f.seen())
+	require.NoError(t, err)
+	f.passDeadline(t)
+	require.NotZero(t, f.job(t))
+	require.Contains(t, f.fallen(t, mine), "A 220×1", "the box settled")
+	assert.Empty(t, outbox(t, f.db), "bundle writes")
+
+	closing := newFigures(t, nil)
+	closing.to(t, groupbuy.GroupBuyStatusEnded)
+	require.NotEmpty(t, closing.fallen(t, closing.id))
+	assert.Empty(t, outbox(t, closing.db), "closing")
+
 	e := newRegEnv(t, nil)
 	u, mctx := e.member(t)
 	reg := e.register(t, mctx, seat(e.items[0], 1))

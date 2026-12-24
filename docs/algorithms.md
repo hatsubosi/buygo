@@ -1201,7 +1201,7 @@ AdvanceBundles
 6. 沒結算的套 settleOnly（at = now）；回來的套要和要求的完全一樣，否則 CONFLICT
 7. 每一套（與選到的每個子項目）在 from 要有明細；UPDATE order_items SET status = to WHERE id IN (…) AND status = from，列數要對
 8. 從未下單出發：UPDATE bundles SET ordered_at = now WHERE … AND ordered_at IS NULL AND failed_at IS NULL AND settled_at IS NOT NULL，列數要對
-9. 通知最後寫一次
+9. 通知最後寫一次：第 6 步歸來的 `bundle_settled` 和 `arrived` 同一句
 ```
 
 FailBundle（BD-38）
@@ -1219,6 +1219,7 @@ ChangeBundleOwner（BD-23、BD-24）
    AND status = 'unordered' AND quantity = 讀到的，各一列；兩張訂單的 updated_at
 7. UPDATE bundles SET owner_id = 新, self_opened = false WHERE id = ? AND owner_id = 舊 AND ordered_at IS NULL
    AND failed_at IS NULL，一列
+8. `bundle_owner` 最後寫
 
 MoveBundleItem（BD-39）：第 2 步鎖的是那一項商品的全部規格
 3'. 重讀之後：沒結算（開放中 → FailedPrecondition，否則 CONFLICT）、已下單、失敗；主人不是看到的 → CONFLICT
@@ -1248,6 +1249,8 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
 6. UPDATE bundles SET settled_at = now WHERE id IN (…) AND settled_at IS NULL AND failed_at IS NULL，列數要等於套數
 7. 多了明細的訂單 updated_at = now
 ```
+
+結算的三個入口在同一筆交易的最後寫 `bundle_settled`（寄信有開、歸來的大於 0 才有列）：`SettleDue` 的交易自己寫；`UpdateGroupBuyStatus` 的和頻道訊息合成一句寫；`AdvanceBundles` 的和 `arrived` 合成一句寫。
 
 第 2 到 6 步讓做幾次、幾個程式同時做都只有一次。不檢查金額上限、每人限購、主人停權（BD-30）。
 
@@ -1384,6 +1387,8 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
 | `payment_reported` | 成員新回報付款（`AddMyPayment`、`AddMyRegistrationPayment`），一次寫入創建者與管理員的列（限頻見第 3 步） | 收件人仍是管理員或創建者、還有 `pending` 的付款（不看草稿、是否封存） |
 | `deadline_soon` | 截止的掃描（NT-28、NT-29），收件人是同一創建者其他團購（活動）的成員 | 仍實際開放、`visibility = everyone`、截止時間等於 `deadline_reminded_for`、收件人仍符合 NT-29 的條件、快截止開關開著；轉移創建者時（同一個交易）未結束的列記 `skipped` |
 | `proposal_accepted` | `AcceptProposal`，給提出的人（審核自己的不寫）；不另外寫 `amount_due`（NT-17 的例外）。`context_id` 是訂單、`subject_id` 是提出 | 提出還在、是收件人的、狀態是已接受、沒有 `cancelled`（PX-17）、訂單還在、團購不是草稿也沒封存；首頁列「補款」時信裡多一行應補金額 |
+| `bundle_settled` | 結算出歸來的子項目（定時工作、`ensureSettled`、`UpdateGroupBuyStatus` 的截止與封存、`AdvanceBundles` 提前下單），給主人（自己做的不寫；前兩個沒有做事的人）。`context_id` 是主人的訂單、`subject_id` 是那一套 | 那一套還在、主人是收件人、已結算、沒失敗、團購不是草稿也沒封存、歸給他的大於 0 |
+| `bundle_owner` | `OpenBundle`（新開的那一次）、`ChangeBundleOwner`，給新主人（自己指定自己不寫）。`context_id` 是新主人的訂單、`subject_id` 是那一套 | 那一套還在、主人是收件人、沒失敗、團購不是草稿也沒封存 |
 | `proposal_rejected` | `RejectProposal`，給提出的人（審核自己的不寫）。`context_id` 是團購、`subject_id` 是提出 | 提出還在、是收件人的、狀態是已拒絕、團購不是草稿也沒封存 |
 
 **寄信排程**（每分鐘一次，拿一封寄一封；一輪開始 50 秒後不再認領下一封，已經在寄的那封寄完，一封的對話最多 60 秒，所以一輪最久約 110 秒）：
@@ -1411,6 +1416,8 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
    4. 其他情況，一封信帶走那一組**全部**沒結束、沒人認領中的列，不管 `not_before` 到了沒。
    5. `skipped`、`gave_up` 不擋。
    所以 6 小時從寄出成功（標成 `sent`）那一刻算；交出內容後沒有回應的信不起算，它照重試走（NT-24 的限制 (b)、(c)）。新回報不會讓任何重試提早；兩個程序同一瞬間認領仍可能各寄一封。
+同一封信裡的 `bundle_settled` 與 `bundle_owner`（同一張訂單）不是一列一行：先一起重查，成立的列都算寄出，合成一段，放在第一個成立的列的位置；個數與金額一起算（BD-47）。號碼是每項商品各自從 1 開始的，兩套的兩句話可能一字不差，逐列寫會被「同一句話只寫一次」吃掉一句。
+
 4. 一封信只有一類（額度、開關、關閉連結都跟著類別走）；同一個（種類、對象）只寫一行，那幾列一起結束。組一封信的付款、訂單、報名、活動與團購在一個 `REPEATABLE READ` 唯讀交易裡讀；訂單與報名一封信只讀一次（付款、經營中的團購或活動、待確認筆數每次用到就讀，仍在同一個快照）；收件人與寫 token 在交易外。只認領這個版本認得的種類：退回舊版時，較新版本寫的列不認領、不算次數、不擋別的信，升回新版後照寄，或在建立 3 天後放棄、再 30 天後清除。寄之前重讀收件人與事情現在的狀態：收件人沒刪除、沒停權；通知信還要信箱非空且確認過、開關開著；付款紀錄還在、仍是那個人的、狀態還是通知說的那個。不成立的列標 `skipped`，一封裡一列一行，全部不成立就不寄。確認信寄到待確認的信箱（要還沒過期、同一地址 24 小時內不到 3 封、同一位要求者不到 5 封）。
 5. 連線之前先寫一列 `mail_sends` 佔額度（時間、類別、地址的 SHA-256，確認信另記要求者的），再連線；一次對話最多 60 秒。**沒把信的內容交出去就結束的（連不上、TLS、登入失敗、任何一步的 4xx／5xx 拒絕），把那一列刪掉**；交出去之後（對方收下，或沒有回應）留著。程式中途當掉也留著。所以斷線期間的嘗試不佔任何額度。
 6. 寫結果時一律帶 `claimed_at = <我認領的時間>`，用不受關機取消的 context（5 秒）。寫不到（列已被別人重新認領）就算了。所以最壞是同一封寄兩次（`Message-ID` 相同：取那封信裡最小的列 ID），不會漏寄。

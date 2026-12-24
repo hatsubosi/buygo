@@ -178,7 +178,11 @@ func (s *GroupBuyService) ChangeBundleOwner(ctx context.Context, in ChangeBundle
 				return err
 			}
 		}
-		return tx.ChangeOwner(at.id, from, userID)
+		if err := tx.ChangeOwner(at.id, from, userID); err != nil {
+			return err
+		}
+		// The outbox is the last lock layer.
+		return tx.Notify(s.ownerNotices(c.id, toOrder.ID, at.id, userID))
 	})
 	if err != nil {
 		return nil, err

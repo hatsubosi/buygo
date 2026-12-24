@@ -39,6 +39,11 @@ const (
 	// proposal, the context their order or the group buy.
 	KindProposalAccepted Kind = "proposal_accepted"
 	KindProposalRejected Kind = "proposal_rejected"
+	// KindBundleSettled tells a bundle's owner that pieces nobody claimed fell
+	// to them (BD-47), KindBundleOwner a person a manager made its owner
+	// (BD-48); the subject is the bundle, the context their order.
+	KindBundleSettled Kind = "bundle_settled"
+	KindBundleOwner   Kind = "bundle_owner"
 )
 
 // PaymentReportedEvery is the least between two payment_reported letters to
@@ -51,7 +56,7 @@ var MailKinds = []Kind{
 	KindConfirmEmail, KindPaymentConfirmed, KindPaymentRejected, KindAmountDue,
 	KindAmountDueReminder, KindArrived, KindStoreLink,
 	KindManagerAdded, KindMadeCreator, KindPaymentReported, KindDeadlineSoon,
-	KindProposalAccepted, KindProposalRejected,
+	KindProposalAccepted, KindProposalRejected, KindBundleSettled, KindBundleOwner,
 }
 
 // Delay is how long an automatically recorded row waits, so that a run of
@@ -78,6 +83,7 @@ var classes = map[Kind]Class{
 	KindStoreLink: ClassActivity, KindPaymentConfirmed: ClassActivity, KindPaymentRejected: ClassActivity,
 	KindPaymentReported: ClassActivity, KindManagerAdded: ClassActivity, KindMadeCreator: ClassActivity,
 	KindProposalAccepted: ClassActivity, KindProposalRejected: ClassActivity,
+	KindBundleSettled: ClassActivity, KindBundleOwner: ClassActivity,
 	KindDeadlineSoon: ClassDeadline,
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // ListPastBundles lists the bundle products of the group buys the caller
@@ -237,7 +238,7 @@ func (s *GroupBuyService) SettleDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		settled, err := s.repo.SettleDue(ctx, id, s.now())
+		settled, err := s.repo.SettleDue(ctx, id, s.now(), s.jobNotices)
 		if err != nil {
 			failed = append(failed, fmt.Errorf("group buy %s: %w", id, err))
 		}
@@ -256,6 +257,37 @@ func (s *GroupBuyService) ensureSettled(ctx context.Context, gb *groupbuy.GroupB
 	if _, due := gb.SettleAt(now); !due || gb.UnsettledBundles() == 0 {
 		return nil
 	}
-	_, err := s.repo.SettleDue(ctx, gb.ID, now)
+	_, err := s.repo.SettleDue(ctx, gb.ID, now, s.jobNotices)
 	return err
+}
+
+// fallenNotices is bundle_settled for each settled bundle whose owner got
+// pieces (BD-47); actorID is who made the write, "" when nobody did.
+func (s *GroupBuyService) fallenNotices(actorID string, settled []groupbuy.SettledBundle) []notify.Pending {
+	if !s.mailOn {
+		return nil
+	}
+	now := s.now()
+	var out []notify.Pending
+	for _, x := range settled {
+		if x.Pieces > 0 {
+			out = append(out, notices(notify.KindBundleSettled, actorID, x.OrderID, x.BundleID, now, x.OwnerID)...)
+		}
+	}
+	return out
+}
+
+// jobNotices is fallenNotices of a settlement nobody asked for: the job's, and
+// ensureSettled's.
+func (s *GroupBuyService) jobNotices(settled []groupbuy.SettledBundle) []notify.Pending {
+	return s.fallenNotices("", settled)
+}
+
+// ownerNotices is bundle_owner for the person a manager made a bundle's owner
+// (BD-48); orderID is their order.
+func (s *GroupBuyService) ownerNotices(actorID, orderID, bundleID, ownerID string) []notify.Pending {
+	if !s.mailOn {
+		return nil
+	}
+	return notices(notify.KindBundleOwner, actorID, orderID, bundleID, s.now(), ownerID)
 }

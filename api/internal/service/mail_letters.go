@@ -106,6 +106,8 @@ func init() {
 		notify.KindDeadlineSoon:      (*MailService).deadlineSoon,
 		notify.KindProposalAccepted:  (*MailService).proposalAccepted,
 		notify.KindProposalRejected:  (*MailService).proposalRejected,
+		notify.KindBundleSettled:     (*MailService).bundleLetter,
+		notify.KindBundleOwner:       (*MailService).bundleLetter,
 	}
 }
 
@@ -223,7 +225,37 @@ func (s *MailService) composeActivity(ctx context.Context, email string, rows []
 	// One moment for the whole letter, so its amounts agree.
 	err := s.snapshots.Snapshot(ctx, func(ctx context.Context) error {
 		told := map[thing]bool{}
+		// The rows about bundles say one thing together (BD-47): each is read now, and their entry stands where the first of
+		// them that holds does.
+		bundles, holding, err := once.bundleEntry(ctx, rows)
+		if err != nil {
+			return err
+		}
+		add := func(e *entry) {
+			title, reviews = e.title, reviews && e.review
+			whats = appendNew(whats, e.what)
+			links = appendNew(links, e.link)
+			for _, line := range e.lines {
+				// The same line twice says one thing; two payments of one amount
+				// are two.
+				if e.review {
+					lines = append(lines, line)
+				} else {
+					lines = appendNew(lines, line)
+				}
+			}
+		}
 		for _, r := range rows {
+			if isBundleKind(r.Kind) {
+				if holding[r.ID] {
+					held = append(held, r)
+					if bundles != nil {
+						add(bundles)
+						bundles = nil
+					}
+				}
+				continue
+			}
 			k := thing{r.Kind, r.SubjectID}
 			if sent, seen := told[k]; seen {
 				if sent {
@@ -243,18 +275,8 @@ func (s *MailService) composeActivity(ctx context.Context, email string, rows []
 			if e == nil {
 				continue
 			}
-			held, title, reviews = append(held, r), e.title, reviews && e.review
-			whats = appendNew(whats, e.what)
-			links = appendNew(links, e.link)
-			for _, line := range e.lines {
-				// The same line twice says one thing; two payments of one amount
-				// are two.
-				if e.review {
-					lines = append(lines, line)
-				} else {
-					lines = appendNew(lines, line)
-				}
-			}
+			held = append(held, r)
+			add(e)
 		}
 		return nil
 	})

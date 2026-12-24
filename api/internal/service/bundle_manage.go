@@ -286,7 +286,7 @@ func (s *GroupBuyService) AdvanceBundles(ctx context.Context, in AdvanceBundlesI
 			}
 		}
 		// The outbox is the last lock layer.
-		return tx.Notify(s.arrivedNotices(c.id, gb.ID, in.To, res.Moved))
+		return tx.Notify(append(s.fallenNotices(c.id, res.Settled), s.arrivedNotices(c.id, gb.ID, in.To, res.Moved)...))
 	})
 	if err != nil {
 		return nil, err

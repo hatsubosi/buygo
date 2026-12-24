@@ -590,7 +590,8 @@ CREATE TABLE notifications (
     kind       text NOT NULL CHECK (kind IN ('confirm_email', 'amount_due', 'amount_due_reminder', 'arrived',
                    'store_link', 'payment_confirmed', 'payment_rejected', 'payment_reported', 'manager_added',
                    'made_creator', 'deadline_soon', 'discord_opened', 'discord_deadline_soon', 'discord_closed',
-                   'discord_arrived', 'proposal_accepted', 'proposal_rejected')),
+                   'discord_arrived', 'proposal_accepted', 'proposal_rejected',
+                   'bundle_settled', 'bundle_owner')),
     user_id    uuid,                            -- Discord 頻道訊息沒有收件人
     context_id uuid NOT NULL,                   -- 一封信講的那件事
     subject_id uuid NOT NULL,

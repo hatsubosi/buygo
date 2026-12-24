@@ -8,6 +8,7 @@ import (
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // BundleView is one opened bundle as a reader may see it: what only the
@@ -342,6 +343,9 @@ func (s *GroupBuyService) OpenBundle(ctx context.Context, in OpenBundleInput) (*
 			}
 			if _, err = newBundle(tx, p, &groupbuy.Bundle{ID: in.ID, OwnerID: o.UserID, CreatedAt: now}, o); err != nil {
 				return nil, err
+			}
+			w.Notices = func(_ *groupbuy.GroupBuy, after *groupbuy.Order) ([]notify.Pending, error) {
+				return s.ownerNotices(c.id, after.ID, in.ID, after.UserID), nil
 			}
 			return w, gb.CheckWorstCaseGoods(o, w)
 		})

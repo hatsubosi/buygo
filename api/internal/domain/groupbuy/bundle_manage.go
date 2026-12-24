@@ -39,6 +39,31 @@ func (g *GroupBuy) SeenBundle(owner *Order, p *Product, b *Bundle) (domainerr.Bu
 	return seen, err
 }
 
+// FallenIn is what fell to the holder of o in these bundles: the pieces, and
+// what those lines add to the goods of the whole order, so that several
+// bundles round as one sum.
+func (g *GroupBuy) FallenIn(o *Order, bundleIDs []string) (pieces int, amount int64, err error) {
+	all, err := g.OrderTotals(o)
+	if err != nil {
+		return 0, 0, err
+	}
+	rest := *o
+	rest.Items = nil
+	for _, it := range o.Items {
+		if !it.BundleFallback || !slices.Contains(bundleIDs, it.BundleID) {
+			rest.Items = append(rest.Items, it)
+		} else if it.Status != OrderItemStatusFailed {
+			pieces += it.Quantity
+		}
+	}
+	without, err := g.OrderTotals(&rest)
+	if err != nil {
+		return 0, 0, err
+	}
+	pricing := g.Pricing()
+	return pieces, pricing.Goods(all) - pricing.Goods(without), nil
+}
+
 // CheckSeen rejects a request's account of a bundle that cannot be compared:
 // of another bundle, a piece twice, or a piece with less than 1. It lowers
 // the IDs' case.

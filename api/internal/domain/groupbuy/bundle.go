@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/notify"
 )
 
 // A bundle product is bought whole and split into its specs, the pieces
@@ -240,8 +242,13 @@ func PriceFor(vip bool, price int64, vipPrice *int64) int64 {
 // many pieces fell to it (BD-25).
 type SettledBundle struct {
 	BundleID, OrderID string
+	OwnerID           string
 	Pieces            int
 }
+
+// SettleNotices is the letters a settlement records, from what it settled; it
+// is called inside the transaction that settled.
+type SettleNotices func(settled []SettledBundle) []notify.Pending
 
 // SettleAt says whether g's unsettled bundles are to be settled at now, which
 // is once it is no longer effectively open (BD-25), and the time the fallen

@@ -90,6 +90,18 @@ type ProposalFact struct {
 	Closed bool
 }
 
+// BundleFact is a bundle as it is at the moment of sending.
+type BundleFact struct {
+	ID      string
+	OwnerID string
+	Number  int
+	Settled bool
+	Failed  bool
+	// Closed is a group buy that is a draft or archived: nothing about a
+	// bundle is said of it.
+	Closed bool
+}
+
 // Sent counts the letters of the last 24 hours.
 type Sent struct {
 	Total    int
@@ -143,6 +155,8 @@ type Outbox interface {
 	Payments(ctx context.Context, ids []string) (map[string]PaymentFact, error)
 	// Proposals returns the proposals that exist, by ID.
 	Proposals(ctx context.Context, ids []string) (map[string]ProposalFact, error)
+	// Bundles returns the bundles that exist, by ID.
+	Bundles(ctx context.Context, ids []string) (map[string]BundleFact, error)
 	// PendingChange is AddressRepository's.
 	PendingChange(ctx context.Context, userID string, now time.Time) (*EmailChange, error)
 }

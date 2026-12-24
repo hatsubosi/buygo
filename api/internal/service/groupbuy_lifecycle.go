@@ -66,9 +66,11 @@ func (s *GroupBuyService) UpdateGroupBuyStatus(ctx context.Context, id string, t
 			}
 		case groupbuy.GroupBuyStatusEnded, groupbuy.GroupBuyStatusArchived:
 			// BD-27: what nobody claimed falls in the same write.
-			if _, err := tx.SettleBundles(gb.ClosingAt(now), now); err != nil {
+			settled, err := tx.SettleBundles(gb.ClosingAt(now), now)
+			if err != nil {
 				return nil, err
 			}
+			tx.Notify(s.fallenNotices(c.id, settled))
 		}
 
 		if s.discordOn {

@@ -295,6 +295,23 @@ func (r *NotificationRepository) Proposals(ctx context.Context, ids []string) (m
 	return out, nil
 }
 
+// Bundles reads the facts of the bundles that exist.
+func (r *NotificationRepository) Bundles(ctx context.Context, ids []string) (map[string]notify.BundleFact, error) {
+	var found []notify.BundleFact
+	err := r.reader(ctx).Raw(`SELECT b.id, b.owner_id, b.number, b.settled_at IS NOT NULL AS settled,
+			b.failed_at IS NOT NULL AS failed, g.status IN ('draft', 'archived') AS closed
+		FROM bundles b JOIN products p ON p.id = b.product_id JOIN group_buys g ON g.id = p.group_buy_id
+		WHERE b.id = ANY(?::uuid[])`, pq.Array(ids)).Scan(&found).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]notify.BundleFact, len(found))
+	for _, f := range found {
+		out[f.ID] = f
+	}
+	return out, nil
+}
+
 func deref(s *string) string {
 	if s == nil {
 		return ""

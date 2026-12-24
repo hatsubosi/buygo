@@ -284,30 +284,50 @@ func TestRule_BD14_MoveToOwnerIsNotChecked(t *testing.T) {
 	assert.Equal(t, before, f.snapshotAll(t))
 }
 
-// A move that raises what somebody owes records amount_due for them; the one
-// who owes less, a changed owner and a failed box record nothing.
+// A move that raises what somebody owes records amount_due for them; a changed
+// owner records bundle_owner for the new one (BD-48) and nothing for the old;
+// the one who owes less, a failed box, a claim, its withdrawal, an opening of
+// one's own and its cancelling record nothing.
 func TestRule_BD49_NoOtherLetters(t *testing.T) {
-	f := newFigures(t, nil)
-	other := f.open(t)
-	f.passDeadline(t)
-	require.Equal(t, 2, f.job(t))
-	mail := service.NewGroupBuyService(postgres.NewGroupBuyRepository(f.db), f.clk.Now, service.WithMail(), service.WithDiscord())
-	queued := func() []string {
-		var out []string
-		require.NoError(t, f.db.Raw(`SELECT concat(kind, ' ', user_id) FROM notifications ORDER BY 1`).Scan(&out).Error)
-		return out
-	}
-	before := queued()
-	p := f.previewOwner(t, other, f.other)
-	_, err := mail.ChangeBundleOwner(f.orgCtx, asPreviewed(p, f.other))
-	require.NoError(t, err)
-	_, err = mail.FailBundle(f.orgCtx, other, false)
-	require.NoError(t, err)
-	assert.Equal(t, before, queued())
+	t.Run("opening, claiming, withdrawing and cancelling", func(t *testing.T) {
+		sh := newBoxShop(t)
+		sh.mailing()
+		_, ownerC := sh.buyer(t)
+		_, otherC := sh.buyer(t)
+		id := sh.openBy(t, ownerC, want(sh.a, 1))
+		sh.save(t, otherC, sh.order(claim(id, sh.b, 1)))
+		sh.save(t, otherC, sh.order(claim(id, sh.b, 0), want(sh.s, 1)))
+		_, _, err := sh.svc.CancelMyBundle(ownerC, id)
+		require.NoError(t, err)
+		var left int
+		require.NoError(t, sh.db.Raw(`SELECT count(*) FROM bundles`).Scan(&left).Error)
+		require.Zero(t, left, "the box is cancelled")
+		assert.Empty(t, outbox(t, sh.db))
+	})
+	t.Run("a changed owner, a failed box and a move", func(t *testing.T) {
+		f := newFigures(t, nil)
+		other := f.open(t)
+		f.passDeadline(t)
+		require.Equal(t, 2, f.job(t))
+		mail := service.NewGroupBuyService(postgres.NewGroupBuyRepository(f.db), f.clk.Now, service.WithMail(), service.WithDiscord())
+		queued := func() []string {
+			var out []string
+			require.NoError(t, f.db.Raw(`SELECT concat(kind, ' ', user_id) FROM notifications ORDER BY 1`).Scan(&out).Error)
+			return out
+		}
+		before := queued()
+		p := f.previewOwner(t, other, f.other)
+		_, err := mail.ChangeBundleOwner(f.orgCtx, asPreviewed(p, f.other))
+		require.NoError(t, err)
+		_, err = mail.FailBundle(f.orgCtx, other, false)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, append(before, "bundle_owner "+f.other), queued())
+		before = queued()
 
-	_, err = mail.MoveBundleItem(f.orgCtx, f.previewedMove(t, f.lineOf(t, f.owner, f.id, f.s[9]), f.other, 1))
-	require.NoError(t, err)
-	assert.ElementsMatch(t, append(before, "amount_due "+f.other), queued())
+		_, err = mail.MoveBundleItem(f.orgCtx, f.previewedMove(t, f.lineOf(t, f.owner, f.id, f.s[9]), f.other, 1))
+		require.NoError(t, err)
+		assert.ElementsMatch(t, append(before, "amount_due "+f.other), queued())
+	})
 }
 
 func TestRule_BD28_LateWritersSettleFirst_Move(t *testing.T) {

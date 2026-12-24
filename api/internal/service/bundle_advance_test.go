@@ -284,7 +284,9 @@ func TestRule_BD36_AdvanceByBundle(t *testing.T) {
 	assert.Equal(t, []string{"A arrived_overseas×2 fallen", "B arrived_overseas×1"}, sh.linesOf(t, second))
 	require.ErrorIs(t, move(ordered, overseas, service.BundleAdvance{BundleID: first, SpecIDs: []string{sh.a.ID}}),
 		service.ErrFailedPrecondition, "A has gone")
-	assert.Zero(t, sh.count(t, `SELECT count(*) FROM notifications`), "nothing to tell before the goods are here")
+	assert.Zero(t, sh.count(t, `SELECT count(*) FROM notifications WHERE kind <> 'bundle_settled'`),
+		"nothing but what fell before the goods are here")
+	assert.Equal(t, 2, sh.count(t, `SELECT count(*) FROM notifications`), "each box's owner, once (BD-47)")
 
 	require.NoError(t, sh.db.Exec(`UPDATE group_buys SET discord_webhook_url = 'https://discord.com/api/webhooks/1/x'`).Error)
 	require.NoError(t, move(overseas, groupbuy.OrderItemStatusArrivedDomestic, service.BundleAdvance{BundleID: second}))

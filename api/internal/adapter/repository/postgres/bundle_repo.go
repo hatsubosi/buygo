@@ -312,7 +312,7 @@ func (r *GroupBuyRepository) DueSettlements(ctx context.Context, now time.Time) 
 // SettleDue: see groupbuy.Repository. FOR SHARE is enough: only a change of
 // status or deadline, which takes the row FOR UPDATE, alters whether to
 // settle, and two settlements queue on the spec rows. It is never upgraded.
-func (r *GroupBuyRepository) SettleDue(ctx context.Context, groupBuyID string, now time.Time) ([]groupbuy.SettledBundle, error) {
+func (r *GroupBuyRepository) SettleDue(ctx context.Context, groupBuyID string, now time.Time, notices groupbuy.SettleNotices) ([]groupbuy.SettledBundle, error) {
 	var out []groupbuy.SettledBundle
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var locked []string
@@ -330,8 +330,11 @@ func (r *GroupBuyRepository) SettleDue(ctx context.Context, groupBuyID string, n
 		if !due {
 			return nil // reopened meanwhile
 		}
-		out, err = settleAll(tx, groupBuyID, at, now)
-		return err
+		if out, err = settleAll(tx, groupBuyID, at, now); err != nil {
+			return err
+		}
+		// The outbox is the last lock layer.
+		return writeNotifications(tx, notices(out))
 	})
 	if err != nil {
 		return nil, txError(err)
@@ -482,7 +485,7 @@ func settle(tx *gorm.DB, groupBuyID string, only []string, at, now time.Time) ([
 		if d.b.CreatedAt.After(orderedAt) {
 			orderedAt = d.b.CreatedAt
 		}
-		settled := groupbuy.SettledBundle{BundleID: d.b.ID, OrderID: o.ID}
+		settled := groupbuy.SettledBundle{BundleID: d.b.ID, OrderID: o.ID, OwnerID: o.UserID}
 		for _, it := range lines {
 			it.ID, it.OrderID, it.BundleID = uuid.NewString(), o.ID, d.b.ID
 			it.BundleFallback, it.OrderedAt = true, orderedAt

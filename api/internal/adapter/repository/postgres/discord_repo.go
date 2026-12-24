@@ -119,6 +119,13 @@ func (a *announcements) Announce(row notify.Pending, oncePerDeadline bool) {
 	}{row, oncePerDeadline})
 }
 
+// Notify is LifecycleTx's: letters, written with what was announced.
+func (a *announcements) Notify(rows []notify.Pending) {
+	for _, row := range rows {
+		a.Announce(row, false)
+	}
+}
+
 // record writes what was announced about the row id of table, whose deadline
 // is in the column deadline. The outbox is the last lock layer, and the
 // caller already holds the row.

@@ -549,6 +549,9 @@ type LifecycleTx interface {
 	// oncePerDeadline it does so only if the closing at the current deadline
 	// has not been said, and marks it said.
 	Announce(row notify.Pending, oncePerDeadline bool)
+	// Notify records letters with the write, in one statement with what was
+	// announced (A-20).
+	Notify(rows []notify.Pending)
 }
 
 // Repository Port
@@ -591,7 +594,7 @@ type Repository interface {
 	DueSettlements(ctx context.Context, now time.Time) ([]string, error)
 	// SettleDue settles the group buy's bundles, with its row FOR SHARE, if
 	// it is still no longer effectively open at now (A-23).
-	SettleDue(ctx context.Context, groupBuyID string, now time.Time) ([]SettledBundle, error)
+	SettleDue(ctx context.Context, groupBuyID string, now time.Time, notices SettleNotices) ([]SettledBundle, error)
 	// UpdateSettings locks the group buy row (FOR UPDATE), loads it, and
 	// calls change in the same transaction. If change returns a group buy,
 	// its settings, pickup options and product prices are written; if it
