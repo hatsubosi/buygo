@@ -34,15 +34,18 @@ func (r *GroupBuyRepository) OrderBasis(ctx context.Context, groupBuyID string, 
 }
 
 // repriceSQL sets every non-failed item of the group buy to the current price
-// its member pays for the spec (A-10, VP-04): the VIP price for a VIP where
-// there is one; items already at it are left alone.
+// its member pays for the spec and the proxy fee of one unit at that price
+// (A-10, VP-04, PX-26): the VIP ones for a VIP where there are; items already
+// at both are left alone.
 const repriceSQL = `
-UPDATE order_items oi SET unit_price = CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END
+UPDATE order_items oi SET unit_price = CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END,
+	unit_fee = CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_proxy_fee_final, s.proxy_fee_final) ELSE s.proxy_fee_final END
 FROM product_specs s, orders o
 LEFT JOIN group_buy_vips v ON v.group_buy_id = o.group_buy_id AND v.user_id = o.user_id
 WHERE s.id = oi.spec_id AND o.id = oi.order_id AND o.group_buy_id = ?
 	AND oi.status <> 'failed'
-	AND oi.unit_price IS DISTINCT FROM CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END
+	AND (oi.unit_price IS DISTINCT FROM CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_price_final, s.price_final) ELSE s.price_final END
+		OR oi.unit_fee IS DISTINCT FROM CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_proxy_fee_final, s.proxy_fee_final) ELSE s.proxy_fee_final END)
 	AND oi.spec_id IN ? AND oi.order_id IN ?`
 
 // RepriceOrders re-prices the group buy's orders; see groupbuy.Repository.

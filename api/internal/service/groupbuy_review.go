@@ -103,7 +103,8 @@ func (s *GroupBuyService) AcceptProposal(ctx context.Context, in AcceptProposalI
 			spec := product.Specs[0]
 			// The line is priced as ordering it would be.
 			w, _, _, err := applyWants(tx, gb, map[string]*groupbuy.LockedSpec{spec.ID: {
-				ID: spec.ID, ProductID: product.ID, PriceFinal: spec.PriceFinal, VIPPriceFinal: spec.VIPPriceFinal, Proposed: true,
+				ID: spec.ID, ProductID: product.ID, PriceFinal: spec.PriceFinal, VIPPriceFinal: spec.VIPPriceFinal,
+				ProxyFeeFinal: spec.ProxyFeeFinal, VIPProxyFeeFinal: spec.VIPProxyFeeFinal, Proposed: true,
 			}}, o, []DesiredQuantity{{SpecID: spec.ID, Quantity: in.Quantity}}, now, false)
 			if err != nil {
 				return nil, nil, err

@@ -133,6 +133,8 @@ type GroupBuy struct {
 	// member's proposals may wait for review (PX-01).
 	ProposalsOpen        bool
 	ProposalPendingLimit int
+	// ProxyFee is what proposed products are charged (PX-24).
+	ProxyFee ProxyFee
 
 	PickupOptions []*PickupOption
 	Products      []*Product
@@ -268,6 +270,7 @@ func (g *GroupBuy) hideVipPrices() {
 		p.VIPPriceFinal = nil
 		for _, s := range p.Specs {
 			s.VIPPriceFinal = nil
+			s.VIPProxyFeeFinal = nil
 		}
 	}
 }
@@ -338,6 +341,12 @@ type ProductSpec struct {
 	// VIPPriceFinal is what one unit costs a VIP, set by Product.Reprice;
 	// nil: the same as PriceFinal (VP-01).
 	VIPPriceFinal *int64
+	// ProxyFeeFinal is the fee of one unit of a proposed product, and
+	// VIPProxyFeeFinal the one at the VIP price (nil: no VIP price), set by
+	// Product.Reprice under per-item pricing (PX-25); 0 and nil for every
+	// other product.
+	ProxyFeeFinal    int64
+	VIPProxyFeeFinal *int64
 	// OrderedQuantity is the quantity of the non-failed order items of this
 	// spec, read with the spec; it is never written.
 	OrderedQuantity int
@@ -444,6 +453,9 @@ type OrderItem struct {
 	SpecID    string
 	Quantity  int
 	UnitPrice *int64 // nil until the price is fixed
+	// UnitFee is the proxy fee of one unit, pinned with UnitPrice (PX-25);
+	// 0 on a line without one.
+	UnitFee   int64
 	Status    OrderItemStatus
 	OrderedAt time.Time
 }
@@ -856,12 +868,14 @@ type Repository interface {
 // LockedSpec is a spec row as SaveOrder read it after locking it: the
 // values the quantity checks and the pinned price use.
 type LockedSpec struct {
-	ID             string
-	ProductID      string
-	MaxQuantity    *int
-	PerPersonLimit *int
-	PriceFinal     int64
-	VIPPriceFinal  *int64
+	ID               string
+	ProductID        string
+	MaxQuantity      *int
+	PerPersonLimit   *int
+	PriceFinal       int64
+	VIPPriceFinal    *int64
+	ProxyFeeFinal    int64
+	VIPProxyFeeFinal *int64
 	// Proposed: the order owner's own proposed product (PX-16).
 	Proposed bool
 }

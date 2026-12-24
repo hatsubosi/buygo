@@ -50,7 +50,10 @@ type GroupBuy struct {
 	Visibility                 string
 	ProposalsOpen              bool
 	// A group buy built without one takes the column's default.
-	ProposalPendingLimit int             `gorm:"default:20"`
+	ProposalPendingLimit int `gorm:"default:20"`
+	ProxyFeeKind         string
+	ProxyFeeAmount       *int64
+	ProxyFeePercent      *decimal.Decimal
 	PickupOptions        []*PickupOption `gorm:"foreignKey:GroupBuyID"`
 	Products             []*Product      `gorm:"foreignKey:GroupBuyID"`
 	CreatedAt            time.Time
@@ -108,6 +111,8 @@ type ProductSpec struct {
 	PriceOriginal    *decimal.Decimal
 	PriceFinal       int64
 	VIPPriceFinal    *int64 `gorm:"column:vip_price_final"`
+	ProxyFeeFinal    int64
+	VIPProxyFeeFinal *int64 `gorm:"column:vip_proxy_fee_final"`
 	SortOrder        int
 	OrderedQuantity  int `gorm:"-"`
 }
@@ -143,6 +148,7 @@ type OrderItem struct {
 	SpecID    string
 	Quantity  int
 	UnitPrice *int64 // NULL until the price is fixed
+	UnitFee   int64
 	Status    string
 	OrderedAt time.Time
 }
@@ -280,6 +286,7 @@ func (gb *GroupBuy) ToDomain() *groupbuy.GroupBuy {
 		Visibility:             visibility.Visibility(gb.Visibility),
 		ProposalsOpen:          gb.ProposalsOpen,
 		ProposalPendingLimit:   gb.ProposalPendingLimit,
+		ProxyFee:               proxyFeeToDomain(gb),
 		PickupOptions:          options,
 		Products:               products,
 		CreatedAt:              gb.CreatedAt,
@@ -329,6 +336,9 @@ func FromDomainGroupBuy(gb *groupbuy.GroupBuy) *GroupBuy {
 		Visibility:                 visibilityFromDomain(gb.Visibility),
 		ProposalsOpen:              gb.ProposalsOpen,
 		ProposalPendingLimit:       gb.ProposalPendingLimit,
+		ProxyFeeKind:               proxyFeeKindText(gb.ProxyFee.Kind),
+		ProxyFeeAmount:             proxyFeeAmount(gb.ProxyFee),
+		ProxyFeePercent:            proxyFeePercent(gb.ProxyFee),
 		PickupOptions:              options,
 		CreatedAt:                  gb.CreatedAt,
 		UpdatedAt:                  gb.UpdatedAt,
@@ -374,6 +384,7 @@ func (p *Product) ToDomain() *groupbuy.Product {
 			MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
 			ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
 			PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal, VIPPriceFinal: sp.VIPPriceFinal,
+			ProxyFeeFinal: sp.ProxyFeeFinal, VIPProxyFeeFinal: sp.VIPProxyFeeFinal,
 			SortOrder: sp.SortOrder, OrderedQuantity: sp.OrderedQuantity,
 		})
 	}
@@ -441,6 +452,7 @@ func FromDomainProductSpec(sp *groupbuy.ProductSpec) *ProductSpec {
 		MaxQuantity: sp.MaxQuantity, PerPersonLimit: sp.PerPersonLimit,
 		ImageKey: sp.ImageKey, ExternalImageURL: sp.ExternalImageURL, SourceURL: sp.SourceURL,
 		PriceOriginal: sp.PriceOriginal, PriceFinal: sp.PriceFinal, VIPPriceFinal: sp.VIPPriceFinal,
+		ProxyFeeFinal: sp.ProxyFeeFinal, VIPProxyFeeFinal: sp.VIPProxyFeeFinal,
 		SortOrder: sp.SortOrder,
 	}
 }
@@ -562,7 +574,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 	for _, i := range o.Items {
 		items = append(items, &groupbuy.OrderItem{
 			ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
-			UnitPrice: i.UnitPrice, Status: groupbuy.OrderItemStatus(i.Status), OrderedAt: i.OrderedAt,
+			UnitPrice: i.UnitPrice, UnitFee: i.UnitFee, Status: groupbuy.OrderItemStatus(i.Status), OrderedAt: i.OrderedAt,
 		})
 	}
 	pickup := groupbuy.PickupTypeUnspecified
@@ -598,7 +610,7 @@ func (o *Order) ToDomain() *groupbuy.Order {
 func FromDomainOrderItem(i *groupbuy.OrderItem) *OrderItem {
 	return &OrderItem{
 		ID: i.ID, OrderID: i.OrderID, ProductID: i.ProductID, SpecID: i.SpecID, Quantity: i.Quantity,
-		UnitPrice: i.UnitPrice, Status: string(i.Status), OrderedAt: i.OrderedAt,
+		UnitPrice: i.UnitPrice, UnitFee: i.UnitFee, Status: string(i.Status), OrderedAt: i.OrderedAt,
 	}
 }
 
@@ -717,4 +729,42 @@ type CostShare struct {
 	CostID  string `gorm:"primaryKey"`
 	OrderID string `gorm:"primaryKey"`
 	Amount  int64
+}
+
+// proxyFeeKindText is the proxy_fee_kind column. A group buy no code set a
+// fee on charges none.
+func proxyFeeKindText(k groupbuy.ProxyFeeKind) string {
+	switch k {
+	case groupbuy.ProxyFeeKindFixed:
+		return "fixed"
+	case groupbuy.ProxyFeeKindPercent:
+		return "percent"
+	default:
+		return "none"
+	}
+}
+
+func proxyFeeAmount(f groupbuy.ProxyFee) *int64 {
+	if f.Kind != groupbuy.ProxyFeeKindFixed {
+		return nil
+	}
+	return &f.Amount
+}
+
+func proxyFeePercent(f groupbuy.ProxyFee) *decimal.Decimal {
+	if f.Kind != groupbuy.ProxyFeeKindPercent {
+		return nil
+	}
+	return &f.Percent
+}
+
+func proxyFeeToDomain(gb *GroupBuy) groupbuy.ProxyFee {
+	switch {
+	case gb.ProxyFeeKind == "fixed" && gb.ProxyFeeAmount != nil:
+		return groupbuy.ProxyFee{Kind: groupbuy.ProxyFeeKindFixed, Amount: *gb.ProxyFeeAmount}
+	case gb.ProxyFeeKind == "percent" && gb.ProxyFeePercent != nil:
+		return groupbuy.ProxyFee{Kind: groupbuy.ProxyFeeKindPercent, Percent: *gb.ProxyFeePercent}
+	default:
+		return groupbuy.ProxyFee{}
+	}
 }

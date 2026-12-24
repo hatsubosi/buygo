@@ -362,7 +362,8 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 				"ActualExchangeRate", "RoundingMethod", "RoundingDigit", "PricingMode", "NoticeText",
 				"ExpectedArrivalText", "PickupTiming", "PaymentTiming", "PaymentTimingChangedAt",
 				"PaymentCashEnabled", "PaymentTransferEnabled", "TransferInstructions", "OrganizerContacts",
-				"OrganizerContactVisibility", "Visibility", "ProposalsOpen", "ProposalPendingLimit", "UpdatedAt").
+				"OrganizerContactVisibility", "Visibility", "ProposalsOpen", "ProposalPendingLimit",
+				"ProxyFeeKind", "ProxyFeeAmount", "ProxyFeePercent", "UpdatedAt").
 			// UpdateColumns, not Updates: Updates stamps updated_at with the
 			// wall clock instead of the service's clock.
 			UpdateColumns(m).Error; err != nil {
@@ -406,7 +407,7 @@ func (r *GroupBuyRepository) UpdateSettings(ctx context.Context, id string, chan
 }
 
 // writePrices stores the converted prices, the VIP ones included (PR-04,
-// VP-02), of the products of group buy id.
+// VP-02), and the proxy fees (PX-25) of the products of group buy id.
 func writePrices(tx *gorm.DB, id string, products []*groupbuy.Product) error {
 	for _, p := range products {
 		if err := tx.Exec(`UPDATE products SET price_final = ?, vip_price_final = ? WHERE id = ? AND group_buy_id = ?`,
@@ -414,8 +415,9 @@ func writePrices(tx *gorm.DB, id string, products []*groupbuy.Product) error {
 			return err
 		}
 		for _, s := range p.Specs {
-			if err := tx.Exec(`UPDATE product_specs SET price_final = ?, vip_price_final = ? WHERE id = ? AND product_id = ?`,
-				s.PriceFinal, s.VIPPriceFinal, s.ID, p.ID).Error; err != nil {
+			if err := tx.Exec(`UPDATE product_specs SET price_final = ?, vip_price_final = ?, proxy_fee_final = ?, vip_proxy_fee_final = ?
+				WHERE id = ? AND product_id = ?`,
+				s.PriceFinal, s.VIPPriceFinal, s.ProxyFeeFinal, s.VIPProxyFeeFinal, s.ID, p.ID).Error; err != nil {
 				return err
 			}
 		}

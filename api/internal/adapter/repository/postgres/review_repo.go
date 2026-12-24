@@ -215,6 +215,15 @@ func (r *GroupBuyRepository) ConvertProposedProduct(ctx context.Context, product
 		if res.RowsAffected != 1 {
 			return conflict()
 		}
+		// A listed product has no proxy fee (PX-32): what it was proposed
+		// with goes, off its lines too, and the specs' locks keep a save
+		// from pinning it again.
+		if err := tx.Exec(`UPDATE product_specs SET proxy_fee_final = 0, vip_proxy_fee_final = NULL WHERE product_id = ?`, productID).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`UPDATE order_items SET unit_fee = 0 WHERE product_id = ? AND unit_fee <> 0`, productID).Error; err != nil {
+			return err
+		}
 		if gb, err = getGroupBuy(tx, gbIDs[0]); err != nil {
 			return err
 		}

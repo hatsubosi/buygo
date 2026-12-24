@@ -277,6 +277,8 @@ vip_price_final = 同上，rate 換成團購的 vip_exchange_rate；沒設或商
 - 必測的數字（現有浮點實作會算錯）：`100 × 0.29` 無條件捨去 = 29；`100 × 0.07` 無條件進位 = 7；`100 × 0.57` 無條件捨去 = 57；`50 × 0.14` 無條件進位 = 7。
 - 另測：`1458 × 0.26`，無條件進位到十位 = 380；四捨五入到十位 = 380；無條件捨去到十位 = 370。
 - VIP 價用**商品的有效進位**；每個寫 `price_final` 的地方都一起寫 `vip_price_final`（VP-02），上限檢查兩個價格都看。
+- **代購費（PX-24、PX-25）**：代購商品（`proposed_by` 非 NULL）的每個規格，`proxy_fee_final` = `fee(price_final)`、`vip_proxy_fee_final` = `fee(vip_price_final)`（沒有 VIP 價就是 NULL）；上架商品一律 0 與 NULL。
+  `fee(twd)`：不收 → 0；固定 → 設定的金額；百分比 → 把 `twd × percent / 100` 依**團購的**進位設定進位（百分比以十進位位移除以 100，不經浮點）。寫 `price_final` 的地方一起寫這兩欄。
 - 商品的有效匯率 = 商品覆寫值，沒有就用團購的報價匯率。
 - 商品的有效進位 = 商品覆寫值，沒有就用團購的。進位方式與進位位數**要嘛兩個都覆寫、要嘛都不覆寫**（資料表有檢查），匯率的覆寫與進位的覆寫互相獨立。
 - 團購的報價匯率或進位改變時，在同一筆交易內用各自的有效值重算**該團購所有商品**的 `price_final`（兩者都覆寫的商品算出來不變，不必特別排除）。
@@ -409,7 +411,14 @@ goods(order):
      依 A-2 用團購的報價匯率與進位設定把 sub 換算一次
      （訂單主人在 VIP 名單上且團購有 VIP 匯率 → 用 VIP 匯率，VP-05）
 
-payable(order) = goods + order.shipping_fee
+proxy_fee(order):                                             # 只算代購商品的非失敗明細（PX-28）
+  逐項定價：Σ (unit_fee × quantity)
+  整單結算（明細不存，讀取時算，PX-27）：
+     固定：金額 × Σ quantity
+     百分比：fee( 這些明細的原始價格小計，照上面的整單結算換算並進位一次 )   # fee 見 A-2
+     不收：0
+
+payable(order) = goods + proxy_fee + order.shipping_fee
                + Σ cost_shares.amount（這張訂單的）
                + Σ order_adjustments.amount（這張訂單的）
 ```
@@ -417,6 +426,7 @@ payable(order) = goods + order.shipping_fee
 - 「主人是不是 VIP」跟著訂單一起讀（一次查全部訂單）；彙總查詢 `LEFT JOIN group_buy_vips`，兩邊結果必須一致。
 - 不落地。列表頁要顯示很多張訂單時，用一條彙總查詢一次算出，不要每張訂單各查一次。
 - `shipping_fee` 在還沒選取貨方式時是 0。
+- OR-21 的上限檢查的是 `goods + proxy_fee`。費用分攤依商品金額比例時的權重只用 `goods`（PX-30）。
 - 報名：`payable = Σ (unit_price × quantity) − registrations.discount_amount`；折扣在儲存報名時算好存起來，見 A-14。
 - 這個函式（吃訂單與相關資料，回傳 `goods`、`payable`、付款摘要）全系統只有一份；分攤與加減項還沒有資料時以 0 帶入。
 
@@ -594,13 +604,15 @@ shares(cost):
 preview:
   對每張訂單：
      old = payable(order)
-     new = 把每筆非失敗明細的 unit_price 換成該成員目前價格（VIP 名單上且有 vip_price_final 用它，否則 price_final）後的 payable
+     new = 把每筆非失敗明細的 unit_price 換成該成員目前價格（VIP 名單上且有 vip_price_final 用它，否則 price_final）、
+           unit_fee 換成目前的每件代購費（VIP 同理，PX-26）後的 payable
      回傳 (order_id, 顯示名稱, old, new, new - old, 已確認收款, 新的差額, 待確認的付款合計)
-  另外回傳整個團購的 old_goods_total、new_goods_total：所有訂單的 goods(order)（A-5）換價前與換價後的合計
+  另外回傳整個團購的 old_proxy_fee_total、new_proxy_fee_total（proxy_fee(order) 換價前後的合計），
+  以及 old_goods_total、new_goods_total：所有訂單的 goods(order)（A-5）換價前與換價後的合計
 apply:
   交易內先依 ID 由小到大 FOR UPDATE 鎖住這個團購所有的規格列（開頭的規則 1），
-  再 UPDATE order_items SET unit_price = 該訂單主人目前的價格（同上，LEFT JOIN group_buy_vips）
-         WHERE 屬於這個團購 AND status <> 'failed'
+  再 UPDATE order_items SET unit_price = 該訂單主人目前的價格, unit_fee = 他目前的每件代購費（同上，LEFT JOIN group_buy_vips）
+         WHERE 屬於這個團購 AND status <> 'failed' AND (單價或 unit_fee 和目前的不同)
   回傳實際套用後每個人的金額（和預覽同樣的欄位）
 ```
 
@@ -618,9 +630,10 @@ apply:
 ```
 rate          = gb.actual_exchange_rate ?? gb.exchange_rate
 goods_revenue = Σ 所有訂單的 goods(order)
+proxy_fee_revenue = Σ 所有訂單的 proxy_fee(order)              # PX-31
 share_revenue = Σ 已確定的 cost_shares.amount
 adjustments   = Σ order_adjustments.amount
-revenue       = goods_revenue + share_revenue + adjustments
+revenue       = goods_revenue + proxy_fee_revenue + share_revenue + adjustments
 
 goods_cost    = round_half_up( Σ 非失敗明細 (規格的有效原始價格 × quantity) × rate )
 other_costs   = Σ twd(cost)（所有費用，不論是否分攤）
@@ -1337,8 +1350,8 @@ AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫
       SELECT ... FROM orders ... FOR UPDATE          # 選到 0 列（剛被取消）→ CONFLICT，整筆回滾
       新訂單而且提出者停權 → FailedPrecondition
       重讀團購與訂單
-      組商品與規格（先設 proposed_by 再算價）、檢查欄位與價格上限、加進讀到的團購
-      照下單算單價、檢查 OR-21
+      組商品與規格（先設 proposed_by 再算價與代購費）、檢查欄位與價格上限、加進讀到的團購
+      照下單算單價與每件代購費、檢查 OR-21（含代購費）
       INSERT products、product_specs
   5   INSERT order_items；UPDATE orders
   1a  UPDATE proposals ... WHERE id = ? AND status = 'pending'（影響 1 列）
@@ -1351,5 +1364,5 @@ AcceptProposal（自己一筆交易：規格還不存在，不套用下單的寫
 - 提出的人同時取消整張訂單：接受等到訂單被刪 → `CONFLICT`；取消等到接受提交後，看到多了一項沒鎖住的規格 → 取消回 `CONFLICT`（A-3c 原本的規則）。
 - 提出的人同時在下第一張訂單：兩邊都是 `ON CONFLICT DO NOTHING` 再 `FOR UPDATE`，不會有兩張。
 - `RejectProposal`：團購 `FOR SHARE` → 提出 `FOR UPDATE` → 同上的檢查 → 原因最多 200 字 → 審核的人 `FOR KEY SHARE` → `UPDATE ... WHERE status = 'pending'`。
-- `ConvertProposedProduct`：團購 **`FOR UPDATE`** → 檢查（PX-21、已封存、已經是上架商品）→ 這項商品的規格 `FOR UPDATE`（依 ID）→ 有它明細的訂單 `FOR UPDATE`（依 ID）→ `proposed_by` 清成 NULL、`sort_order` = 上架商品的最大值加 1。用 `FOR UPDATE` 是因為下單鎖規格時不鎖 `products`：只握 `FOR SHARE` 的話，等規格列的下單醒來仍照舊的 `proposed_by` 判斷。
+- `ConvertProposedProduct`：團購 **`FOR UPDATE`** → 檢查（PX-21、已封存、已經是上架商品）→ 這項商品的規格 `FOR UPDATE`（依 ID）→ 有它明細的訂單 `FOR UPDATE`（依 ID）→ `proposed_by` 清成 NULL、`sort_order` = 上架商品的最大值加 1 → 這項商品規格的 `proxy_fee_final` 清 0、`vip_proxy_fee_final` 清 NULL → 它明細的 `unit_fee` 清 0（PX-32；先拿到規格鎖，之後沒有儲存能再寫進舊的代購費）。用 `FOR UPDATE` 是因為下單鎖規格時不鎖 `products`：只握 `FOR SHARE` 的話，等規格列的下單醒來仍照舊的 `proposed_by` 判斷。
 - 提出的 `cancelled`、`converted` 不存欄位，讀的時候算：已接受而提出者在這個團購的訂單沒有那項商品的明細（PX-17）；已接受而那項商品的 `proposed_by` 是 NULL（PX-33）。

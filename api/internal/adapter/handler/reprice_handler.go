@@ -22,6 +22,9 @@ func (h *GroupBuyHandler) RepriceOrders(ctx context.Context, req *connect.Reques
 		Written:       r.Written,
 		OldGoodsTotal: r.OldGoodsTotal,
 		NewGoodsTotal: r.NewGoodsTotal,
+
+		OldProxyFeeTotal: r.OldProxyFeeTotal,
+		NewProxyFeeTotal: r.NewProxyFeeTotal,
 	}
 	for i, row := range r.Rows {
 		out.Rows[i] = &v1.RepriceRow{
@@ -49,6 +52,7 @@ func (h *GroupBuyHandler) GetProfitSummary(ctx context.Context, req *connect.Req
 	s := v.Summary
 	out := &v1.GetProfitSummaryResponse{
 		GoodsRevenue:      s.GoodsRevenue,
+		ProxyFeeRevenue:   s.ProxyFeeRevenue,
 		ShareRevenue:      s.ShareRevenue,
 		Adjustments:       s.Adjustments,
 		Revenue:           s.Revenue,

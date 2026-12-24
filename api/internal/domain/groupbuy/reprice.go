@@ -27,11 +27,15 @@ type Reprice struct {
 	Rows          []*RepriceRow
 	OldGoodsTotal int64
 	NewGoodsTotal int64
+	// The proxy fees of the same orders (PX-26).
+	OldProxyFeeTotal int64
+	NewProxyFeeTotal int64
 }
 
 // ProfitSummary is a group buy's revenue, costs and profit (A-11).
 type ProfitSummary struct {
 	GoodsRevenue      int64
+	ProxyFeeRevenue   int64
 	ShareRevenue      int64
 	Adjustments       int64
 	Revenue           int64
@@ -54,9 +58,11 @@ func (g *GroupBuy) CheckRepriceable() error {
 	return nil
 }
 
-// Repriced is t with every non-failed item at its spec's current price.
+// Repriced is t with every non-failed item at its spec's current price and
+// proxy fee.
 func Repriced(t OrderTotals) OrderTotals {
 	t.ItemsAtUnitPrice = t.ItemsAtFinal
+	t.FeesAtUnit = t.FeesAtFinal
 	return t
 }
 
@@ -78,6 +84,8 @@ func (p Pricing) Reprice(before, after []OrderBasis) *Reprice {
 		was, now := p.Amounts(prev), p.Amounts(a.Totals)
 		out.OldGoodsTotal += was.Goods
 		out.NewGoodsTotal += now.Goods
+		out.OldProxyFeeTotal += was.ProxyFee
+		out.NewProxyFeeTotal += now.ProxyFee
 		out.Rows = append(out.Rows, &RepriceRow{
 			OrderID:       a.OrderID,
 			User:          a.User,
@@ -106,6 +114,7 @@ func (g *GroupBuy) Profit(orders []OrderBasis, costs []*Cost) ProfitSummary {
 	original := decimal.Zero
 	for _, o := range orders {
 		s.GoodsRevenue += p.Goods(o.Totals)
+		s.ProxyFeeRevenue += p.ProxyFee(o.Totals)
 		s.ShareRevenue += o.Totals.CostShares
 		s.Adjustments += o.Totals.Adjustments
 		s.ShippingCollected += o.Totals.ShippingFee
@@ -115,7 +124,7 @@ func (g *GroupBuy) Profit(orders []OrderBasis, costs []*Cost) ProfitSummary {
 	for _, c := range costs {
 		s.OtherCosts += g.CostTWD(c)
 	}
-	s.Revenue = s.GoodsRevenue + s.ShareRevenue + s.Adjustments
+	s.Revenue = s.GoodsRevenue + s.ProxyFeeRevenue + s.ShareRevenue + s.Adjustments
 	s.GoodsCost = original.Mul(s.RateUsed).Round(0).IntPart()
 	s.Cost = s.GoodsCost + s.OtherCosts
 	s.Profit = s.Revenue - s.Cost

@@ -146,6 +146,14 @@ CREATE TABLE group_buys (
     proposals_open             boolean NOT NULL DEFAULT false,    -- 開放成員提出商品（PX-01）
     proposal_pending_limit     integer NOT NULL DEFAULT 20        -- 每人待審核的提出上限（PX-01）
         CONSTRAINT group_buys_proposal_pending_limit_check CHECK (proposal_pending_limit BETWEEN 1 AND 50),
+    proxy_fee_kind             text NOT NULL DEFAULT 'none'      -- 代購費怎麼收（PX-24）
+        CONSTRAINT group_buys_proxy_fee_kind_check CHECK (proxy_fee_kind IN ('none', 'fixed', 'percent')),
+    proxy_fee_amount           bigint                             -- fixed：每件多少元
+        CONSTRAINT group_buys_proxy_fee_amount_check CHECK (proxy_fee_amount BETWEEN 1 AND 1000000000),
+    proxy_fee_percent          numeric(5,2)                       -- percent：依台幣金額的百分比
+        CONSTRAINT group_buys_proxy_fee_percent_check CHECK (proxy_fee_percent > 0 AND proxy_fee_percent <= 100),
+    CONSTRAINT group_buys_proxy_fee_check CHECK ((proxy_fee_kind = 'fixed') = (proxy_fee_amount IS NOT NULL)
+        AND (proxy_fee_kind = 'percent') = (proxy_fee_percent IS NOT NULL)),
     CONSTRAINT group_buys_archived_at_check CHECK ((status = 'archived') = (archived_at IS NOT NULL))
 );
 CREATE INDEX group_buys_status_deadline_idx ON group_buys (status, deadline);
@@ -233,6 +241,10 @@ CREATE TABLE product_specs (
     CONSTRAINT product_specs_default_price_check CHECK (NOT (is_default AND price_original IS NOT NULL)),  -- 預設規格不自訂價格
     price_final         bigint NOT NULL CHECK (price_final >= 0),                          -- 規格實際的台幣價格（PR-13）；下單的單價取這個值
     vip_price_final     bigint CHECK (vip_price_final >= 0),                               -- 規格的 VIP 價（VP-01）；NULL = 沒有
+    proxy_fee_final     bigint NOT NULL DEFAULT 0                  -- 代購商品現在的每件代購費（PX-25）；上架商品是 0
+        CONSTRAINT product_specs_proxy_fee_final_check CHECK (proxy_fee_final >= 0),
+    vip_proxy_fee_final bigint                                     -- VIP 價的每件代購費；NULL = 沒有 VIP 價
+        CONSTRAINT product_specs_vip_proxy_fee_final_check CHECK (vip_proxy_fee_final >= 0),
     image_key           text,
     external_image_url  text CHECK (external_image_url IS NULL OR length(external_image_url) <= 2000),
     source_url          text CHECK (source_url IS NULL OR length(source_url) <= 2000),
@@ -315,6 +327,8 @@ CREATE TABLE order_items (
     spec_id     uuid NOT NULL REFERENCES product_specs (id),  -- 同上
     quantity    int NOT NULL CHECK (quantity > 0),
     unit_price  bigint CHECK (unit_price IS NULL OR unit_price >= 0),
+    unit_fee    bigint NOT NULL DEFAULT 0      -- 定住的每件代購費（PX-25）；整單結算的明細一律是 0
+                CONSTRAINT order_items_unit_fee_check CHECK (unit_fee >= 0),
     status      text NOT NULL DEFAULT 'unordered'
                 CHECK (status IN ('unordered', 'ordered', 'arrived_overseas', 'shipped_overseas',
                                   'arrived_domestic', 'delivered', 'failed')),

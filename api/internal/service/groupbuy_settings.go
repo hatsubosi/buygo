@@ -46,6 +46,9 @@ type GroupBuySettingsInput struct {
 type ProxySettingsInput struct {
 	ProposalsOpen bool
 	PendingLimit  int // 0: the default
+	FeeKind       groupbuy.ProxyFeeKind
+	FeeAmount     int64  // fixed only
+	FeePercent    string // percent only
 }
 
 type PaymentSettingsInput struct {
@@ -98,6 +101,7 @@ type groupBuySettings struct {
 	organizerContacts                 organizer.Contacts
 	visibility                        visibility.Visibility
 	proxy                             *ProxySettingsInput // checked; nil: not sent
+	proxyFee                          groupbuy.ProxyFee   // of proxy
 }
 
 // parseSettings checks the input. On create, enum settings left
@@ -236,8 +240,45 @@ func parseSettings(in GroupBuySettingsInput, create bool) (*groupBuySettings, er
 			return nil, invalid("proxy.pending_limit 必須是 1 到 %d", maxPendingLimit)
 		}
 		s.proxy = &proxy
+		if s.proxyFee, err = parseProxyFee(proxy); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
+}
+
+// parseProxyFee checks the fee setting (PX-24): the kind with exactly its own
+// field, nothing rounded. An unspecified kind is none.
+func parseProxyFee(in ProxySettingsInput) (groupbuy.ProxyFee, error) {
+	none := groupbuy.ProxyFee{}
+	switch in.FeeKind {
+	case groupbuy.ProxyFeeKindNone, groupbuy.ProxyFeeKindFixed, groupbuy.ProxyFeeKindPercent:
+	default:
+		return none, invalid("proxy.fee_kind 不合法")
+	}
+	if in.FeeKind != groupbuy.ProxyFeeKindFixed && in.FeeAmount != 0 {
+		return none, invalid("proxy.fee_amount 只有固定代購費能填")
+	}
+	if in.FeeKind != groupbuy.ProxyFeeKindPercent && in.FeePercent != "" {
+		return none, invalid("proxy.fee_percent 只有百分比代購費能填")
+	}
+	switch in.FeeKind {
+	case groupbuy.ProxyFeeKindFixed:
+		if in.FeeAmount < 1 || in.FeeAmount > money.MaxAmount {
+			return none, invalid("proxy.fee_amount 必須是 1 到 1,000,000,000")
+		}
+		return groupbuy.ProxyFee{Kind: in.FeeKind, Amount: in.FeeAmount}, nil
+	case groupbuy.ProxyFeeKindPercent:
+		percent, err := money.ParseDecimal("proxy.fee_percent", in.FeePercent, 2, 3)
+		if err != nil {
+			return none, err
+		}
+		if !percent.IsPositive() || percent.GreaterThan(decimal.NewFromInt(100)) {
+			return none, invalid("proxy.fee_percent 必須大於 0、不超過 100")
+		}
+		return groupbuy.ProxyFee{Kind: in.FeeKind, Percent: percent}, nil
+	}
+	return none, nil
 }
 
 // enumSetting checks one enum setting: UNSPECIFIED takes def on create and
@@ -289,6 +330,7 @@ func (s *groupBuySettings) applyTo(gb *groupbuy.GroupBuy, existing []*groupbuy.P
 	// PX-01: not sent, the group buy keeps what it has; a new one has nothing.
 	if s.proxy != nil {
 		gb.ProposalsOpen, gb.ProposalPendingLimit = s.proxy.ProposalsOpen, s.proxy.PendingLimit
+		gb.ProxyFee = s.proxyFee
 	} else if gb.ProposalPendingLimit == 0 {
 		gb.ProposalPendingLimit = defaultPendingLimit
 	}

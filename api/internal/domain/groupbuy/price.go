@@ -37,6 +37,12 @@ func (p *Product) EffectiveRounding(groupBuyRounding *RoundingConfig) RoundingCo
 	if p.Rounding != nil {
 		return *p.Rounding
 	}
+	return roundingOrFloor(groupBuyRounding)
+}
+
+// roundingOrFloor is the group buy's rounding; without one, down to whole
+// dollars.
+func roundingOrFloor(groupBuyRounding *RoundingConfig) RoundingConfig {
 	if groupBuyRounding != nil {
 		return *groupBuyRounding
 	}
@@ -50,7 +56,11 @@ func (p *Product) EffectiveRounding(groupBuyRounding *RoundingConfig) RoundingCo
 // It also sets every VIPPriceFinal, to nil included: with a VIP rate and no
 // rate of the product's own it is the same original price converted at the
 // VIP rate with the product's effective rounding (VP-01).
-func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *RoundingConfig, vipRate *decimal.Decimal) {
+//
+// And it sets every ProxyFeeFinal and VIPProxyFeeFinal: the fee on each of
+// those prices for a proposed product, rounded as the group buy rounds (not
+// as the product does), 0 and nil for every other product (PX-25).
+func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *RoundingConfig, vipRate *decimal.Decimal, fee ProxyFee) {
 	rate, rounding := p.EffectiveRate(groupBuyRate), p.EffectiveRounding(groupBuyRounding)
 	vip := vipRate
 	if p.ExchangeRate != nil {
@@ -70,6 +80,17 @@ func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *Roundi
 			original = *s.PriceOriginal
 		}
 		s.PriceFinal, s.VIPPriceFinal = convert(original)
+
+		s.ProxyFeeFinal, s.VIPProxyFeeFinal = 0, nil
+		if p.ProposedBy == "" {
+			continue
+		}
+		group := roundingOrFloor(groupBuyRounding)
+		s.ProxyFeeFinal = fee.On(s.PriceFinal, group)
+		if s.VIPPriceFinal != nil {
+			v := fee.On(*s.VIPPriceFinal, group)
+			s.VIPProxyFeeFinal = &v
+		}
 	}
 }
 
@@ -78,6 +99,6 @@ func (p *Product) Reprice(groupBuyRate decimal.Decimal, groupBuyRounding *Roundi
 // rounding changes.
 func (g *GroupBuy) RecomputePrices() {
 	for _, p := range g.Products {
-		p.Reprice(g.ExchangeRate, g.Rounding, g.VIPExchangeRate)
+		p.Reprice(g.ExchangeRate, g.Rounding, g.VIPExchangeRate, g.ProxyFee)
 	}
 }

@@ -327,8 +327,8 @@ func (m *itemMoves) apply(tx *gorm.DB, req groupbuy.AllocateRequest) error {
 	if res.RowsAffected != int64(len(m.splitIDs)) {
 		return conflict()
 	}
-	res = tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, status, ordered_at)
-		SELECT v.new_id, oi.order_id, oi.product_id, oi.spec_id, v.taken, oi.unit_price, ?, oi.ordered_at
+	res = tx.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, unit_fee, status, ordered_at)
+		SELECT v.new_id, oi.order_id, oi.product_id, oi.spec_id, v.taken, oi.unit_price, oi.unit_fee, ?, oi.ordered_at
 		FROM unnest(?::uuid[], ?::uuid[], ?::int[]) AS v(id, new_id, taken)
 		JOIN order_items oi ON oi.id = v.id`,
 		string(req.To), pq.Array(m.splitIDs), pq.Array(m.newIDs), pq.Array(m.taken))

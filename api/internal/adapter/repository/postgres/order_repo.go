@@ -173,6 +173,22 @@ SELECT o.id AS order_id,
 		JOIN product_specs s ON s.id = oi.spec_id
 		JOIN products p ON p.id = s.product_id
 		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0) AS items_at_original,
+	COALESCE((SELECT sum(oi.unit_fee * oi.quantity)
+		FROM order_items oi
+		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS fees_at_unit,
+	COALESCE((SELECT sum(CASE WHEN v.user_id IS NOT NULL THEN COALESCE(s.vip_proxy_fee_final, s.proxy_fee_final) ELSE s.proxy_fee_final END * oi.quantity)
+		FROM order_items oi
+		JOIN product_specs s ON s.id = oi.spec_id
+		WHERE oi.order_id = o.id AND oi.status <> 'failed'), 0)::bigint AS fees_at_final,
+	COALESCE((SELECT sum(COALESCE(s.price_original, p.price_original) * oi.quantity)
+		FROM order_items oi
+		JOIN product_specs s ON s.id = oi.spec_id
+		JOIN products p ON p.id = s.product_id
+		WHERE oi.order_id = o.id AND oi.status <> 'failed' AND p.proposed_by IS NOT NULL), 0) AS proposed_at_original,
+	COALESCE((SELECT sum(oi.quantity)
+		FROM order_items oi
+		JOIN products p ON p.id = oi.product_id
+		WHERE oi.order_id = o.id AND oi.status <> 'failed' AND p.proposed_by IS NOT NULL), 0)::bigint AS proposed_quantity,
 	COALESCE((SELECT sum(amount) FROM payments WHERE order_id = o.id AND status = 'confirmed'), 0)::bigint AS confirmed,
 	COALESCE((SELECT sum(amount) FROM order_adjustments WHERE order_id = o.id), 0)::bigint AS adjustments,
 	COALESCE((SELECT sum(amount) FROM cost_shares WHERE order_id = o.id), 0)::bigint AS cost_shares,
@@ -208,32 +224,46 @@ func (r *GroupBuyRepository) ListOrderTotals(ctx context.Context, groupBuyID str
 
 // orderTotalsRow is one row of orderTotalsSQL.
 type orderTotalsRow struct {
-	OrderID          string
-	UserID           string
-	ShippingFee      int64
-	VIP              bool `gorm:"column:vip"`
-	Quantity         int
-	ItemsAtUnitPrice int64
-	ItemsAtFinal     int64
-	ItemsAtOriginal  decimal.Decimal
-	Adjustments      int64
-	CostShares       int64
-	Confirmed        int64
-	Pending          int64
+	OrderID            string
+	UserID             string
+	ShippingFee        int64
+	VIP                bool `gorm:"column:vip"`
+	Quantity           int
+	ItemsAtUnitPrice   int64
+	ItemsAtFinal       int64
+	ItemsAtOriginal    decimal.Decimal
+	FeesAtUnit         int64
+	FeesAtFinal        int64
+	ProposedQuantity   int64
+	ProposedAtOriginal decimal.Decimal
+	Adjustments        int64
+	CostShares         int64
+	Confirmed          int64
+	Pending            int64
 }
 
 func (row orderTotalsRow) totals() groupbuy.OrderTotals {
+	// Left as the zero value when there is nothing proposed, as
+	// GroupBuy.OrderTotals leaves it.
+	var proposed decimal.Decimal
+	if !row.ProposedAtOriginal.IsZero() {
+		proposed = row.ProposedAtOriginal
+	}
 	return groupbuy.OrderTotals{
-		ItemsAtUnitPrice: row.ItemsAtUnitPrice,
-		ItemsAtFinal:     row.ItemsAtFinal,
-		ItemsAtOriginal:  row.ItemsAtOriginal,
-		ShippingFee:      row.ShippingFee,
-		CostShares:       row.CostShares,
-		Adjustments:      row.Adjustments,
-		Confirmed:        row.Confirmed,
-		Pending:          row.Pending,
-		Quantity:         row.Quantity,
-		VIP:              row.VIP,
+		ItemsAtUnitPrice:   row.ItemsAtUnitPrice,
+		ItemsAtFinal:       row.ItemsAtFinal,
+		ItemsAtOriginal:    row.ItemsAtOriginal,
+		FeesAtUnit:         row.FeesAtUnit,
+		FeesAtFinal:        row.FeesAtFinal,
+		ProposedQuantity:   row.ProposedQuantity,
+		ProposedAtOriginal: proposed,
+		ShippingFee:        row.ShippingFee,
+		CostShares:         row.CostShares,
+		Adjustments:        row.Adjustments,
+		Confirmed:          row.Confirmed,
+		Pending:            row.Pending,
+		Quantity:           row.Quantity,
+		VIP:                row.VIP,
 	}
 }
 
@@ -376,17 +406,19 @@ func (r *GroupBuyRepository) GetOrderByPickupCode(ctx context.Context, code stri
 // (PX-20). The last parameter is the order's owner, not the caller.
 const lockSpecsSQL = `
 SELECT s.id, s.product_id, s.max_quantity, s.per_person_limit, s.price_final, s.vip_price_final,
+	s.proxy_fee_final, s.vip_proxy_fee_final,
 	p.proposed_by IS NOT NULL AS proposed
 FROM product_specs s JOIN products p ON p.id = s.product_id
 WHERE s.id IN ? AND p.group_buy_id = ? AND (p.proposed_by IS NULL OR p.proposed_by = ?)
 ORDER BY s.id
 FOR UPDATE OF s`
 
-// lockedSpecRow is a row of lockSpecsSQL: the VIP price column is named here
-// because GORM would not derive its name from the field.
+// lockedSpecRow is a row of lockSpecsSQL: the VIP columns are named here
+// because GORM would not derive their names from the fields.
 type lockedSpecRow struct {
 	groupbuy.LockedSpec `gorm:"embedded"`
 	VIPPrice            *int64 `gorm:"column:vip_price_final"`
+	VIPFee              *int64 `gorm:"column:vip_proxy_fee_final"`
 }
 
 // SaveOrder runs a member's order save; see groupbuy.Repository.
@@ -420,7 +452,7 @@ func (r *GroupBuyRepository) SaveOrder(ctx context.Context, groupBuyID, userID s
 				return err
 			}
 			for _, s := range rows {
-				s.LockedSpec.VIPPriceFinal = s.VIPPrice
+				s.LockedSpec.VIPPriceFinal, s.LockedSpec.VIPProxyFeeFinal = s.VIPPrice, s.VIPFee
 				specs[s.ID] = &s.LockedSpec
 			}
 			for _, id := range specIDs {

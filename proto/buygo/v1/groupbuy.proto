@@ -499,6 +499,22 @@ message ProxySettings {
   bool proposals_open = 1;
   // How many proposals of one member may wait for review: 1 to 50. 0 is saved as 20.
   int32 pending_limit = 2;
+  // The fee charged on proposed products (PX-24), apart from the goods. Unspecified is saved
+  // as NONE.
+  ProxyFeeKind fee_kind = 3;
+  // FIXED only: whole TWD per piece, 1 to 1,000,000,000. 0 otherwise.
+  int64 fee_amount = 4;
+  // PERCENT only: decimal string greater than 0, at most 100, at most 2 decimals. Empty
+  // otherwise. A kind and a field that do not match, or a bad format, is InvalidArgument,
+  // never rounded.
+  string fee_percent = 5;
+}
+
+enum ProxyFeeKind {
+  PROXY_FEE_KIND_UNSPECIFIED = 0;
+  PROXY_FEE_KIND_NONE = 1;
+  PROXY_FEE_KIND_FIXED = 2;
+  PROXY_FEE_KIND_PERCENT = 3;
 }
 
 // Settings a creator or manager can edit. Used by create and update.
@@ -607,6 +623,11 @@ message ProductSpec {
   // What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there
   // is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate.
   optional int64 vip_price_final = 14;
+  // The fee of one unit of a proposed product under per-item pricing (PX-25); 0 for every
+  // other product.
+  int64 proxy_fee_final = 15;
+  // The fee of one unit at the VIP price; unset and hidden like vip_price_final.
+  optional int64 vip_proxy_fee_final = 16;
 }
 
 message Product {
@@ -932,6 +953,9 @@ message OrderItem {
   google.protobuf.Timestamp ordered_at = 9;
   // The line is of a proposed product: its member cannot raise it (PX-16).
   bool member_proposed = 11;
+  // Pinned fee of one unit (PX-25); 0 on a line without a fee. Unset under whole-order
+  // pricing, like unit_price.
+  optional int64 unit_proxy_fee = 10;
 }
 
 // In store pickup with EXTERNAL_LINK mode the four recipient fields are not collected: values
@@ -1023,6 +1047,8 @@ message Order {
   // The code behind the order's pickup QR. Only to the order's owner, in the responses of the
   // RPCs only they can call; empty in every manager response (QR-03).
   string pickup_code = 28;
+  // The fee on proposed products over non-failed items (PX-28). Not part of goods_amount.
+  int64 proxy_fee = 29;
 }
 
 message DesiredQuantity {
@@ -1538,6 +1564,9 @@ message RepriceOrdersResponse {
   // Goods subtotal of all orders before and after re-pricing.
   int64 old_goods_total = 3;
   int64 new_goods_total = 4;
+  // The proxy fees of all orders before and after re-pricing (PX-26).
+  int64 old_proxy_fee_total = 5;
+  int64 new_proxy_fee_total = 6;
 }
 
 message GetProfitSummaryRequest {
@@ -1561,6 +1590,8 @@ message GetProfitSummaryResponse {
   // The rate used for goods_cost, and whether it fell back to the quote rate.
   string rate_used = 12;
   bool used_quote_rate = 13;
+  // The proxy fees, part of revenue (PX-31).
+  int64 proxy_fee_revenue = 14;
 }
 
 // --- Template messages ---

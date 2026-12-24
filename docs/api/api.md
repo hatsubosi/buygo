@@ -301,6 +301,7 @@
     - [PickupType](#buygo-v1-PickupType)
     - [PricingMode](#buygo-v1-PricingMode)
     - [ProposalStatus](#buygo-v1-ProposalStatus)
+    - [ProxyFeeKind](#buygo-v1-ProxyFeeKind)
     - [RoundingMethod](#buygo-v1-RoundingMethod)
     - [SplitMethod](#buygo-v1-SplitMethod)
   
@@ -3294,6 +3295,7 @@ One order item&#39;s part of an allocation.
 | confirmed_payments | [int64](#int64) |  |  |
 | rate_used | [string](#string) |  | The rate used for goods_cost, and whether it fell back to the quote rate. |
 | used_quote_rate | [bool](#bool) |  |  |
+| proxy_fee_revenue | [int64](#int64) |  | The proxy fees, part of revenue (PX-31). |
 
 
 
@@ -3828,6 +3830,7 @@ Settings a creator or manager can edit. Used by create and update.
 | group_buy_cover_image_url | [string](#string) |  | The address of the group buy&#39;s cover picture, so a list of orders needs no second lookup. Empty when the group buy has none. |
 | tracking_numbers | [TrackingNumber](#buygo-v1-TrackingNumber) | repeated | Tracking numbers of the parcels sent domestically for this order, oldest first (TN-05: the order&#39;s owner and the people who run the group buy read them). Removed with the recipient data 90 days after the group buy was archived (TN-07). |
 | pickup_code | [string](#string) |  | The code behind the order&#39;s pickup QR. Only to the order&#39;s owner, in the responses of the RPCs only they can call; empty in every manager response (QR-03). |
+| proxy_fee | [int64](#int64) |  | The fee on proposed products over non-failed items (PX-28). Not part of goods_amount. |
 
 
 
@@ -3887,6 +3890,7 @@ Settings a creator or manager can edit. Used by create and update.
 | status | [OrderItemStatus](#buygo-v1-OrderItemStatus) |  |  |
 | ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | member_proposed | [bool](#bool) |  | The line is of a proposed product: its member cannot raise it (PX-16). |
+| unit_proxy_fee | [int64](#int64) | optional | Pinned fee of one unit (PX-25); 0 on a line without a fee. Unset under whole-order pricing, like unit_price. |
 
 
 
@@ -4074,6 +4078,8 @@ HOME, or STORE with a store_name, then comes without a recipient_name.
 | price_original | [string](#string) |  | This spec&#39;s own original price in the group buy&#39;s source currency (decimal string, at most 2 decimals). Empty means it uses the product&#39;s price_original. Always empty for the default spec (PR-13). |
 | price_final | [int64](#int64) |  | What one unit of this spec costs in TWD: the spec&#39;s own price_original (or the product&#39;s) converted with the product&#39;s effective rate and rounding (A-2). Equals the product&#39;s price_final when price_original is empty. Order unit prices come from this value. |
 | vip_price_final | [int64](#int64) | optional | What one unit costs a VIP (VP-01); may be 0 or higher than price_final. Unset when there is no VIP price (the VIP then pays price_final), and hidden like vip_exchange_rate. |
+| proxy_fee_final | [int64](#int64) |  | The fee of one unit of a proposed product under per-item pricing (PX-25); 0 for every other product. |
+| vip_proxy_fee_final | [int64](#int64) | optional | The fee of one unit at the VIP price; unset and hidden like vip_price_final. |
 
 
 
@@ -4176,6 +4182,9 @@ Whether members may propose things to be bought (PX-01).
 | ----- | ---- | ----- | ----------- |
 | proposals_open | [bool](#bool) |  |  |
 | pending_limit | [int32](#int32) |  | How many proposals of one member may wait for review: 1 to 50. 0 is saved as 20. |
+| fee_kind | [ProxyFeeKind](#buygo-v1-ProxyFeeKind) |  | The fee charged on proposed products (PX-24), apart from the goods. Unspecified is saved as NONE. |
+| fee_amount | [int64](#int64) |  | FIXED only: whole TWD per piece, 1 to 1,000,000,000. 0 otherwise. |
+| fee_percent | [string](#string) |  | PERCENT only: decimal string greater than 0, at most 100, at most 2 decimals. Empty otherwise. A kind and a field that do not match, or a bad format, is InvalidArgument, never rounded. |
 
 
 
@@ -4374,6 +4383,8 @@ Whether members may propose things to be bought (PX-01).
 | written | [bool](#bool) |  |  |
 | old_goods_total | [int64](#int64) |  | Goods subtotal of all orders before and after re-pricing. |
 | new_goods_total | [int64](#int64) |  |  |
+| old_proxy_fee_total | [int64](#int64) |  | The proxy fees of all orders before and after re-pricing (PX-26). |
+| new_proxy_fee_total | [int64](#int64) |  |  |
 
 
 
@@ -5250,6 +5261,20 @@ When members choose how to receive their goods.
 | PROPOSAL_STATUS_PENDING | 1 |  |
 | PROPOSAL_STATUS_ACCEPTED | 2 |  |
 | PROPOSAL_STATUS_REJECTED | 3 |  |
+
+
+
+<a name="buygo-v1-ProxyFeeKind"></a>
+
+### ProxyFeeKind
+
+
+| Name | Number | Description |
+| ---- | ------ | ----------- |
+| PROXY_FEE_KIND_UNSPECIFIED | 0 |  |
+| PROXY_FEE_KIND_NONE | 1 |  |
+| PROXY_FEE_KIND_FIXED | 2 |  |
+| PROXY_FEE_KIND_PERCENT | 3 |  |
 
 
 

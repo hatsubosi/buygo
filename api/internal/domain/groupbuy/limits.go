@@ -18,8 +18,8 @@ func CheckLineQuantity(quantity int) error {
 	return nil
 }
 
-// CheckOrderGoods rejects a write that would leave the order's goods above
-// money.MaxAmount (OR-21). o is the order before the write, with g's
+// CheckOrderGoods rejects a write that would leave the order's goods and
+// proxy fee together above money.MaxAmount (OR-21, PX-29). o is the order before the write, with g's
 // products loaded; the check sums the items as w leaves them: the changed
 // ones, the inserted ones, the rest as they are. A write that adds nothing
 // is not checked, so that an order already above the limit (a re-pricing
@@ -53,7 +53,8 @@ func (g *GroupBuy) CheckOrderGoods(o *Order, w *OrderWrite) error {
 	// rate; the rounding moves it by far less than the margin.
 	if g.PricingMode == PricingModeWholeOrder &&
 		t.ItemsAtOriginal.Mul(g.Pricing().RateFor(t)).GreaterThan(decimal.NewFromInt(2*money.MaxAmount)) {
-		return invalid("一張訂單的商品金額不能超過 1,000,000,000 元")
+		return invalid("一張訂單的商品金額與代購費不能超過 1,000,000,000 元")
 	}
-	return money.CheckAmount("一張訂單的商品金額", g.Pricing().Goods(t))
+	p := g.Pricing()
+	return money.CheckAmount("一張訂單的商品金額與代購費", p.Goods(t)+p.ProxyFee(t))
 }

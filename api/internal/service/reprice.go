@@ -16,6 +16,9 @@ type RepriceResult struct {
 	Written       bool
 	OldGoodsTotal int64
 	NewGoodsTotal int64
+	// The proxy fees of the same orders (PX-26).
+	OldProxyFeeTotal int64
+	NewProxyFeeTotal int64
 }
 
 // ProfitView is a GetProfitSummary result: the summary and every cost.
@@ -60,7 +63,8 @@ func (s *GroupBuyService) RepriceOrders(ctx context.Context, groupBuyID string, 
 		return nil, err
 	}
 	r := gb.Pricing().Reprice(before, after)
-	return &RepriceResult{Rows: r.Rows, Written: !dryRun, OldGoodsTotal: r.OldGoodsTotal, NewGoodsTotal: r.NewGoodsTotal}, nil
+	return &RepriceResult{Rows: r.Rows, Written: !dryRun, OldGoodsTotal: r.OldGoodsTotal, NewGoodsTotal: r.NewGoodsTotal,
+		OldProxyFeeTotal: r.OldProxyFeeTotal, NewProxyFeeTotal: r.NewProxyFeeTotal}, nil
 }
 
 // GetProfitSummary returns the group buy's revenue, costs and profit

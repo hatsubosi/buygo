@@ -465,9 +465,9 @@ func listNames(names []string, max int) string {
 	return strings.Join(names[:max], "、") + fmt.Sprintf(" 等 %d 項", len(names))
 }
 
-// prices is a product's TWD price followed by its specs', the VIP ones
-// included (-1 where there is none), so a change to any of them counts as the
-// product being repriced (PR-04, PR-13, VP-02).
+// prices is a product's TWD price followed by its specs' prices and proxy fees,
+// the VIP ones included (-1 where there is none), so a change to any of them
+// counts as the product being repriced (PR-04, PR-13, VP-02, PX-25).
 func prices(p *groupbuy.Product) []int64 {
 	vip := func(v *int64) int64 {
 		if v == nil {
@@ -477,7 +477,7 @@ func prices(p *groupbuy.Product) []int64 {
 	}
 	out := []int64{p.PriceFinal, vip(p.VIPPriceFinal)}
 	for _, s := range p.Specs {
-		out = append(out, s.PriceFinal, vip(s.VIPPriceFinal))
+		out = append(out, s.PriceFinal, vip(s.VIPPriceFinal), s.ProxyFeeFinal, vip(s.VIPProxyFeeFinal))
 	}
 	return out
 }

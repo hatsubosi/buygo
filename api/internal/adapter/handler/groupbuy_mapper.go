@@ -43,7 +43,10 @@ func fromProtoSettings(s *v1.GroupBuySettings) service.GroupBuySettingsInput {
 	}
 	in.OrganizerContacts, in.OrganizerVisibility = fromProtoOrganizerContacts(s.OrganizerContacts)
 	if s.Proxy != nil {
-		in.Proxy = &service.ProxySettingsInput{ProposalsOpen: s.Proxy.ProposalsOpen, PendingLimit: int(s.Proxy.PendingLimit)}
+		in.Proxy = &service.ProxySettingsInput{
+			ProposalsOpen: s.Proxy.ProposalsOpen, PendingLimit: int(s.Proxy.PendingLimit),
+			FeeKind: toProxyFeeKind(s.Proxy.FeeKind), FeeAmount: s.Proxy.FeeAmount, FeePercent: s.Proxy.FeePercent,
+		}
 	}
 	for _, o := range s.PickupOptions {
 		in.PickupOptions = append(in.PickupOptions, service.PickupOptionInput{
@@ -105,10 +108,7 @@ func toProtoGroupBuy(v *service.GroupBuyView, img image.PublicBase) *v1.GroupBuy
 			PickupOptions:     options,
 			OrganizerContacts: toProtoOrganizerContacts(gb.OrganizerContacts),
 			Visibility:        toProtoVisibility(gb.Visibility),
-			Proxy: &v1.ProxySettings{
-				ProposalsOpen: gb.ProposalsOpen,
-				PendingLimit:  safeIntToInt32(gb.ProposalPendingLimit),
-			},
+			Proxy:             toProtoProxySettings(gb),
 		},
 		Status:                 toProtoLifecycleStatus(gb.Status),
 		EffectiveStatus:        toProtoLifecycleStatus(v.EffectiveStatus),
@@ -224,6 +224,9 @@ func toProtoProduct(p *groupbuy.Product, img image.PublicBase) *v1.Product {
 			PriceOriginal:   decimalString(sp.PriceOriginal),
 			PriceFinal:      sp.PriceFinal,
 			VipPriceFinal:   sp.VIPPriceFinal,
+
+			ProxyFeeFinal:    sp.ProxyFeeFinal,
+			VipProxyFeeFinal: sp.VIPProxyFeeFinal,
 		})
 	}
 	return &v1.Product{
@@ -349,4 +352,34 @@ func decimalString(r *decimal.Decimal) string {
 		return ""
 	}
 	return r.String()
+}
+
+// toProxyFeeKind maps a fee kind as sent; unspecified is none, a value that
+// does not exist stays one for the service to refuse.
+func toProxyFeeKind(k v1.ProxyFeeKind) groupbuy.ProxyFeeKind {
+	switch k {
+	case v1.ProxyFeeKind_PROXY_FEE_KIND_UNSPECIFIED, v1.ProxyFeeKind_PROXY_FEE_KIND_NONE:
+		return groupbuy.ProxyFeeKindNone
+	case v1.ProxyFeeKind_PROXY_FEE_KIND_FIXED:
+		return groupbuy.ProxyFeeKindFixed
+	case v1.ProxyFeeKind_PROXY_FEE_KIND_PERCENT:
+		return groupbuy.ProxyFeeKindPercent
+	default:
+		return -1
+	}
+}
+
+func toProtoProxySettings(gb *groupbuy.GroupBuy) *v1.ProxySettings {
+	out := &v1.ProxySettings{
+		ProposalsOpen: gb.ProposalsOpen,
+		PendingLimit:  safeIntToInt32(gb.ProposalPendingLimit),
+		FeeKind:       v1.ProxyFeeKind_PROXY_FEE_KIND_NONE,
+	}
+	switch gb.ProxyFee.Kind {
+	case groupbuy.ProxyFeeKindFixed:
+		out.FeeKind, out.FeeAmount = v1.ProxyFeeKind_PROXY_FEE_KIND_FIXED, gb.ProxyFee.Amount
+	case groupbuy.ProxyFeeKindPercent:
+		out.FeeKind, out.FeePercent = v1.ProxyFeeKind_PROXY_FEE_KIND_PERCENT, gb.ProxyFee.Percent.String()
+	}
+	return out
 }

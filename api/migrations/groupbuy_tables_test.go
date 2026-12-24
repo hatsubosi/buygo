@@ -24,7 +24,7 @@ func TestMigrations_GroupBuyTables(t *testing.T) {
 			"transfer_instructions", "created_at", "updated_at", "archived_at",
 			"organizer_contacts", "organizer_contact_visibility", "visibility", "vip_exchange_rate", "unpaid_reminded_at",
 			"discord_webhook_url", "discord_webhook_failed_at", "deadline_reminded_for", "deadline_closed_posted_for",
-			"proposals_open", "proposal_pending_limit"},
+			"proposals_open", "proposal_pending_limit", "proxy_fee_kind", "proxy_fee_amount", "proxy_fee_percent"},
 		"group_buy_managers": {"group_buy_id", "user_id", "created_at"},
 		"favorite_managers":  {"owner_id", "user_id", "created_at"},
 		"group_buy_vips":     {"group_buy_id", "user_id", "created_at"},
@@ -36,7 +36,7 @@ func TestMigrations_GroupBuyTables(t *testing.T) {
 		"product_specs": {"id", "product_id", "name", "is_default", "max_quantity", "per_person_limit",
 			"image_key", "external_image_url", "source_url", "sort_order",
 			"price_original", "price_final", // the last two from 00005 (PR-13)
-			"vip_price_final"},
+			"vip_price_final", "proxy_fee_final", "vip_proxy_fee_final"},
 		"proposers": {"group_buy_id", "user_id", "contact_platform", "contact_handle", "notice_agreed_at", "created_at", "updated_at"},
 		"proposals": {"id", "group_buy_id", "user_id", "url", "name", "spec_name", "price_original", "source_currency",
 			"quantity", "note", "status", "version", "reject_reason", "product_id", "decided_by", "decided_at", "created_at", "updated_at"},

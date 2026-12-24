@@ -48,6 +48,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		Visibility:                 "signed_in",
 		ProposalsOpen:              true,
 		ProposalPendingLimit:       7,
+		ProxyFeeKind:               "percent",
+		ProxyFeePercent:            ptr(decimal.RequireFromString("2.5")),
 	}
 	pickup := &model.PickupOption{
 		ID: testid.ID("po-1"), GroupBuyID: groupBuy.ID, Type: "store", Fee: 60, InfoMode: "external_link",
@@ -60,7 +62,8 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		SortOrder: 1, CreatedAt: at,
 	}
 	maxQty := 10
-	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate", MaxQuantity: &maxQty, SortOrder: 2}
+	spec := &model.ProductSpec{ID: testid.ID("ps-1"), ProductID: product.ID, Name: "Chocolate", MaxQuantity: &maxQty, SortOrder: 2,
+		ProxyFeeFinal: 2, VIPProxyFeeFinal: ptr(int64(1))}
 	order := &model.Order{
 		ID: testid.ID("o-1"), GroupBuyID: groupBuy.ID, UserID: user.ID, ContactPlatform: "line", ContactHandle: "@alice",
 		Note: ptr("n"), PickupType: ptr("store"), ShippingFee: 60, RecipientName: ptr("Alice"), RecipientPhone: ptr("0912345678"),
@@ -68,7 +71,7 @@ func TestBaselineMigration_AllModelsRoundTrip(t *testing.T) {
 		PickupExternalDoneAt: &later, NoticeAgreedAt: &at, PickupCode: "roundtrip-pickup-code-01", CreatedAt: at, UpdatedAt: later,
 	}
 	price := int64(69)
-	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: spec.ID, Quantity: 2, UnitPrice: &price, Status: "arrived_overseas", OrderedAt: at}
+	orderItem := &model.OrderItem{ID: testid.ID("oi-1"), OrderID: order.ID, ProductID: product.ID, SpecID: spec.ID, Quantity: 2, UnitPrice: &price, UnitFee: 2, Status: "arrived_overseas", OrderedAt: at}
 	payment := &model.Payment{
 		ID: testid.ID("pay-1"), OrderID: &order.ID, Method: "transfer", AccountLast5: ptr("12345"), Amount: 138, PaidAt: later,
 		Status: "rejected", RejectReason: ptr("wrong amount"), RecordedBy: user.ID, CreatedAt: at,

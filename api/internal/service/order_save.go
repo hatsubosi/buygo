@@ -330,6 +330,10 @@ func applyWants(tx groupbuy.OrderTx, gb *groupbuy.GroupBuy, specs map[string]*gr
 					price = *spec.VIPPriceFinal
 				}
 				item.UnitPrice = &price
+				item.UnitFee = spec.ProxyFeeFinal
+				if o.VIP && spec.VIPProxyFeeFinal != nil {
+					item.UnitFee = *spec.VIPProxyFeeFinal
+				}
 			}
 			w.Insert = append(w.Insert, item)
 			remaining++

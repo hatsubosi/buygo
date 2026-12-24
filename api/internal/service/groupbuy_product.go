@@ -323,7 +323,7 @@ func newProduct(gb *groupbuy.GroupBuy, p *groupbuy.Product) *groupbuy.Product {
 		sp.ID = uuid.NewString()
 		sp.ProductID = p.ID
 	}
-	p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate)
+	p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate, gb.ProxyFee)
 	return p
 }
 
@@ -416,7 +416,9 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 		if len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}
-		p.ID, p.GroupBuyID, p.SortOrder = cur.ID, cur.GroupBuyID, cur.SortOrder
+		// Who proposed it is not the request's to set, and the fee follows it
+		// (PX-25).
+		p.ID, p.GroupBuyID, p.SortOrder, p.ProposedBy = cur.ID, cur.GroupBuyID, cur.SortOrder, cur.ProposedBy
 		if sortOrder != nil {
 			p.SortOrder = *sortOrder
 		}
@@ -484,7 +486,7 @@ func (s *GroupBuyService) UpdateProduct(ctx context.Context, productID string, i
 			}
 		}
 
-		p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate)
+		p.Reprice(gb.ExchangeRate, gb.Rounding, gb.VIPExchangeRate, gb.ProxyFee)
 		if errs := priceLimitErrors(p); len(errs) > 0 {
 			return nil, firstInvalid(errs)
 		}

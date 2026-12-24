@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -235,10 +236,44 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			otherOrder := fixtures.Order(t, db, fmt.Sprintf("other-order-%d", mode), other.gb.ID, ob.ID, other.line(other.gold, 1, ordered))
 			fixtures.Payment(t, db, fmt.Sprintf("p-%d-other", mode), fixtures.PaymentRow{OrderID: otherOrder, Status: "confirmed", Amount: 7, RecordedBy: ob.ID})
 
+			// 6: proposed products with a fee beside listed ones (PX-28), one of
+			// them the VIP's: lines pin 4 and 30 a piece, the specs now carry 5
+			// and 31, the VIP fee 3.
+			o6, b6 := order(6, s.line(s.plain, 2, ordered))
+			b7 := buyer(7)
+			require.NoError(t, s.svc.AddGroupBuyVip(orgCtx, s.gb.ID, b7.ID))
+			require.NoError(t, db.Exec(`UPDATE group_buys SET proxy_fee_kind = 'fixed', proxy_fee_amount = 7 WHERE id = ?`, s.gb.ID).Error)
+			proposed := func(u *user.User, name string) (string, string) {
+				p, err := s.svc.AddProduct(orgCtx, s.gb.ID, service.ProductInput{Name: name, PriceOriginal: "1000"})
+				require.NoError(t, err)
+				require.NoError(t, db.Exec(`UPDATE products SET proposed_by = ? WHERE id = ?`, u.ID, p.ID).Error)
+				require.NoError(t, db.Exec(`UPDATE product_specs SET proxy_fee_final = 31, vip_proxy_fee_final = 3 WHERE product_id = ?`, p.ID).Error)
+				return p.ID, p.Specs[0].ID
+			}
+			pinned := func(orderID, productID, specID string, qty int, status groupbuy.OrderItemStatus, fee int64) {
+				var price any
+				if mode == groupbuy.PricingModePerItem {
+					price = 200
+				} else {
+					fee = 0
+				}
+				require.NoError(t, db.Exec(`INSERT INTO order_items (id, order_id, product_id, spec_id, quantity, unit_price, unit_fee, status, ordered_at)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, now())`, uuid.NewString(), orderID, productID, specID, qty, price, fee, string(status)).Error)
+			}
+			prod, spec := proposed(b6, "figure")
+			pinned(o6, prod, spec, 3, ordered, 30)
+			pinned(o6, prod, spec, 1, groupbuy.OrderItemStatusUnordered, 4)
+			pinned(o6, prod, spec, 2, failed, 30)
+			o7, _ := func() (string, *user.User) {
+				return fixtures.Order(t, db, fmt.Sprintf("order-%d-7", mode), s.gb.ID, b7.ID), b7
+			}()
+			vipProd, vipSpec := proposed(b7, "vip figure")
+			pinned(o7, vipProd, vipSpec, 2, ordered, 3)
+
 			list, err := s.svc.ListOrderAmounts(context.Background(), s.gb.ID)
 			require.NoError(t, err)
-			assert.ElementsMatch(t, []string{o1, o2, o3, o4, o5}, keys(list))
-			for _, id := range []string{o1, o2, o3, o4, o5} {
+			assert.ElementsMatch(t, []string{o1, o2, o3, o4, o5, o6, o7}, keys(list))
+			for _, id := range []string{o1, o2, o3, o4, o5, o6, o7} {
 				single, err := s.svc.OrderAmounts(context.Background(), id)
 				require.NoError(t, err)
 				assert.Equal(t, single, list[id], "order %s", id)
@@ -248,7 +283,7 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 			repo := postgres.NewGroupBuyRepository(db)
 			_, totals, err := repo.ListOrderTotals(context.Background(), s.gb.ID)
 			require.NoError(t, err)
-			for id, u := range map[string]*user.User{o1: b1, o2: b2, o3: b3, o4: b4, o5: b5} {
+			for id, u := range map[string]*user.User{o1: b1, o2: b2, o3: b3, o4: b4, o5: b5, o6: b6, o7: b7} {
 				o, gb, err := repo.GetUserOrder(context.Background(), s.gb.ID, u.ID)
 				require.NoError(t, err)
 				single, err := gb.OrderTotals(o)
@@ -256,12 +291,25 @@ func TestAmounts_ListMatchesSingle(t *testing.T) {
 				listed := totals[id]
 				assert.True(t, single.ItemsAtOriginal.Equal(listed.ItemsAtOriginal), "order %s: %s vs %s", id, single.ItemsAtOriginal, listed.ItemsAtOriginal)
 				single.ItemsAtOriginal, listed.ItemsAtOriginal = decimal.Zero, decimal.Zero
+				assert.True(t, single.ProposedAtOriginal.Equal(listed.ProposedAtOriginal), "order %s: %s vs %s", id, single.ProposedAtOriginal, listed.ProposedAtOriginal)
+				single.ProposedAtOriginal, listed.ProposedAtOriginal = decimal.Zero, decimal.Zero
 				assert.Equal(t, single, listed, "order %s", id)
 			}
 			// 4 plain at 3 + 2 red at 25 + 1 gold at 365 + 1 plain at 3 (the
 			// failed golds out); whole-order items have current prices too.
 			assert.Equal(t, int64(4*3+2*25+365+3), totals[o1].ItemsAtFinal)
 			assert.Equal(t, int64(4*2+2*292+2*20), totals[o5].ItemsAtFinal)
+			// The failed figures out of every fee sum; the VIP's current fee.
+			assert.Equal(t, int64(4*31), totals[o6].FeesAtFinal)
+			assert.Equal(t, int64(2*3), totals[o7].FeesAtFinal)
+			assert.Equal(t, []int64{4, 2}, []int64{totals[o6].ProposedQuantity, totals[o7].ProposedQuantity})
+			assert.True(t, decimal.NewFromInt(4000).Equal(totals[o6].ProposedAtOriginal), totals[o6].ProposedAtOriginal.String())
+			fee6, fee7 := int64(3*30+4), int64(2*3)
+			if mode == groupbuy.PricingModeWholeOrder {
+				fee6, fee7 = 4*7, 2*7
+			}
+			assert.Equal(t, []int64{fee6, fee7}, []int64{list[o6].ProxyFee, list[o7].ProxyFee})
+			assert.Zero(t, list[o1].ProxyFee)
 			assert.True(t, totals[o5].VIP)
 			assert.False(t, totals[o1].VIP)
 			if mode == groupbuy.PricingModePerItem {

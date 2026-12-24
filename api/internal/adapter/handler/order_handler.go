@@ -113,6 +113,7 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) 
 		ShippingFee:          o.ShippingFee,
 		PickupExternalUrl:    v.PickupExternalURL,
 		GoodsAmount:          v.Amounts.Goods,
+		ProxyFee:             v.Amounts.ProxyFee,
 		Summary:              toProtoPaymentSummary(v.Amounts.Summary),
 		CreatedAt:            timestamppb.New(o.CreatedAt),
 		CanEditItems:         v.CanEditItems,
@@ -145,12 +146,17 @@ func toProtoOrder(img image.PublicBase, v *service.OrderView, to orderAudience) 
 	}
 	for _, it := range o.Items {
 		product, spec := v.ItemNames(it)
-		out.Items = append(out.Items, &v1.OrderItem{
+		item := &v1.OrderItem{
 			Id: it.ID, ProductId: it.ProductID, SpecId: it.SpecID, ProductName: product, SpecName: spec,
 			Quantity: safeIntToInt32(it.Quantity), UnitPrice: it.UnitPrice,
 			Status: toProtoOrderItemStatus(it.Status), OrderedAt: timestamppb.New(it.OrderedAt),
 			MemberProposed: v.MemberProposed(it),
-		})
+		}
+		// A line has a pinned fee where it has a pinned price (PX-25).
+		if it.UnitPrice != nil {
+			item.UnitProxyFee = &it.UnitFee
+		}
+		out.Items = append(out.Items, item)
 	}
 	for _, a := range o.Adjustments {
 		out.Adjustments = append(out.Adjustments, &v1.OrderAdjustment{
