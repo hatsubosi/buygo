@@ -865,6 +865,20 @@ describe('bundle claims on an adjusted order', () => {
     expect(t.el.querySelector('[data-item="c1"] ui-tag')?.textContent?.trim()).toBe('套組');
   });
 
+  it('points at the bundle block where the two ordinary blocks are empty', async () => {
+    const text = (t: { el: HTMLElement }, id: string) =>
+      t.el.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+    const only = await setup({ order: makeOrder({ items: [claim('c1', S.UNORDERED)] }) });
+    expect(text(only, 'no-ordered')).toBe('還沒有已下單的明細。 套組的在下面「套組的明細」。');
+    expect(text(only, 'no-open')).toBe(
+      '目前沒有。加入的數量會以現在的時間排下單順序。 套組的在下面「套組的明細」。',
+    );
+    TestBed.resetTestingModule();
+    const none = await setup({ order: makeOrder({ items: [] }) });
+    expect(text(none, 'no-ordered')).toBe('還沒有已下單的明細。');
+    expect(text(none, 'no-open')).toBe('目前沒有。加入的數量會以現在的時間排下單順序。');
+  });
+
   it('offers no 標為失敗 on a claim: a bundle fails as a whole (BD-37)', async () => {
     const t = await setup({ order: claimed() });
     expect(text(t.el.querySelector('[data-item="c2"]'))).not.toContain('標為失敗');
