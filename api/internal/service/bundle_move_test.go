@@ -352,3 +352,28 @@ func TestRule_BD28_LateWritersSettleFirst_Move(t *testing.T) {
 	assert.Equal(t, "settled", f.marks(t, f.id))
 	assert.Empty(t, f.wrongPieces(t))
 }
+
+// beforePreview runs before the snapshot a preview reads, after the line has
+// been located.
+type beforePreview struct {
+	*postgres.GroupBuyRepository
+	before func()
+}
+
+func (r beforePreview) ReadBundleChange(ctx context.Context, id string, read func(tx groupbuy.BundleTx) error) error {
+	r.before()
+	return r.GroupBuyRepository.ReadBundleChange(ctx, id, read)
+}
+
+// A line that another manager moved between the preview's two reads is gone,
+// not a fault of the server.
+func TestRule_BD53_PreviewOfALineMovedMeanwhile(t *testing.T) {
+	f := newFigures(t, nil)
+	f.to(t, groupbuy.GroupBuyStatusEnded)
+	line := f.lineOf(t, f.owner, f.id, f.s[9])
+	move := f.moveCall(f.previewedMove(t, line, f.other, 1))
+	svc := service.NewGroupBuyService(beforePreview{postgres.NewGroupBuyRepository(f.db), func() { require.NoError(t, move()) }}, f.clk.Now)
+
+	_, err := svc.PreviewBundleChange(f.orgCtx, service.BundleChangeInput{MoveItemID: line, UserID: f.other, Quantity: 1})
+	require.ErrorIs(t, err, service.ErrNotFound)
+}

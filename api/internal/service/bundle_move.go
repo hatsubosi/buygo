@@ -275,8 +275,11 @@ func (s *GroupBuyService) previewMove(ctx context.Context, c caller, itemID, use
 		}
 		holder, it := lineByID(orders, itemID)
 		ownerOrder := orderOfMember(orders, b.OwnerID)
-		if it == nil || ownerOrder == nil {
-			return fmt.Errorf("bundle %s: line %s or its owner's order is not there", b.ID, itemID)
+		if it == nil {
+			return ErrNotFound // moved or taken back since it was located
+		}
+		if ownerOrder == nil {
+			return fmt.Errorf("bundle %s: its owner has no order", b.ID)
 		}
 		if err := checkLine(holder, it, userID, quantity); err != nil {
 			return err
