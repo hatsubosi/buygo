@@ -13,6 +13,7 @@ import {
 import {
   CART_STASH_KEY,
   GroupBuyCart,
+  SENT_OPENINGS_KEY,
   bundleLines,
   checkQuantity,
   desiredChanges,
@@ -671,6 +672,7 @@ describe('an opening that was sent', () => {
   const x = { id: 'x', productId: 'box', pieces: [{ specId: 'a', quantity: 1 }] };
   const other = { ...x, pieces: [{ specId: 'b', quantity: 1 }] };
   const cart = () => TestBed.inject(GroupBuyCart);
+  afterEach(() => sessionStorage.clear());
 
   it('is kept from being sent on, and goes again only as it was', () => {
     const c = cart();
@@ -739,5 +741,34 @@ describe('an opening that was sent', () => {
     expect(c.sentOpening('box')).toEqual(x);
     c.forgetSentOpenings();
     expect(c.sentOpening('box')).toBeUndefined();
+  });
+
+  it('is kept over a reload for the one who sent it, IDs and quantities only', () => {
+    const c = cart();
+    c.restoreSentOpenings('u1');
+    c.sendOpening(x);
+    expect(JSON.parse(sessionStorage.getItem(SENT_OPENINGS_KEY) ?? '')).toEqual({
+      userId: 'u1',
+      openings: [x],
+    });
+    TestBed.resetTestingModule();
+    // A guest neither sees nor drops it.
+    cart().restoreSentOpenings('');
+    expect(cart().sentOpening('box')).toBeUndefined();
+    cart().restoreSentOpenings('u1');
+    expect(cart().sentOpening('box')).toEqual(x);
+    expect(cart().readMark('x')).toBeDefined();
+  });
+
+  it('is gone after a reload as someone else, and after signing out', () => {
+    cart().restoreSentOpenings('u1');
+    cart().sendOpening(x);
+    TestBed.resetTestingModule();
+    cart().restoreSentOpenings('u2');
+    expect(cart().sentOpening('box')).toBeUndefined();
+    expect(sessionStorage.getItem(SENT_OPENINGS_KEY)).toBeNull();
+    cart().sendOpening(x);
+    cart().forgetSentOpenings();
+    expect(sessionStorage.getItem(SENT_OPENINGS_KEY)).toBeNull();
   });
 });

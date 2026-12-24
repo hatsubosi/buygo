@@ -13,6 +13,18 @@ export const MAX_ITEM_QUANTITY = 100_000;
 /** The sessionStorage key of a selection kept across the login redirect. */
 export const CART_STASH_KEY = 'buygo.cart';
 
+/**
+ * The sessionStorage key of openings whose outcome is unknown, kept over a
+ * reload: IDs and quantities only.
+ */
+export const SENT_OPENINGS_KEY = 'buygo.sentOpenings';
+
+interface StashedOpenings {
+  /** Who sent them: nobody else gets them back. */
+  userId: string;
+  openings: PendingOpening[];
+}
+
 interface StashedCart {
   groupBuyId: string;
   /** Who chose it: '' for a guest. Only they, or anyone after a guest, get it back. */
@@ -470,6 +482,8 @@ export class GroupBuyCart {
   private readonly sent = signal<ReadonlyMap<string, SentOpening>>(new Map());
   /** Counts tries over all openings; it never starts again, unlike what is kept of one. */
   private tries = 0;
+  /** Whose openings `sent` holds; empty until restoreSentOpenings. */
+  private sentBy = '';
   /** IDs of this tab's openings that are known to be open. */
   private readonly opened = signal<ReadonlySet<string>>(new Set());
 
@@ -578,6 +592,35 @@ export class GroupBuyCart {
     this.openingIds.clear();
     this.sent.set(new Map());
     this.opened.set(new Set());
+    this.sentBy = '';
+    try {
+      sessionStorage.removeItem(SENT_OPENINGS_KEY);
+    } catch {
+      // Storage blocked: nothing could have been kept.
+    }
+  }
+
+  /**
+   * After a reload: takes back what `userId` sent without learning the
+   * outcome. Someone else's is forgotten; a guest neither gets nor drops it
+   * (the login may have expired). To be called before anything is sent.
+   */
+  restoreSentOpenings(userId: string): void {
+    if (!userId || this.sentBy === userId) return;
+    let saved: StashedOpenings | undefined;
+    try {
+      const raw = sessionStorage.getItem(SENT_OPENINGS_KEY);
+      saved = raw ? (JSON.parse(raw) as StashedOpenings) : undefined;
+    } catch {
+      saved = undefined;
+    }
+    this.forgetSentOpenings();
+    this.sentBy = userId;
+    if (saved?.userId !== userId || !Array.isArray(saved.openings)) return;
+    for (const opening of saved.openings) {
+      // Its request went with the page: like one that settled without an answer.
+      this.keepSent(opening.id, { opening, flying: 0, lost: true, lastTry: ++this.tries });
+    }
   }
 
   /**
@@ -795,10 +838,24 @@ export class GroupBuyCart {
 
   private keepSent(id: string, sent: SentOpening): void {
     this.sent.update((all) => new Map(all).set(id, sent));
+    this.stashSent();
   }
 
   private dropSent(id: string): void {
     this.sent.update((all) => new Map([...all].filter(([key]) => key !== id)));
+    this.stashSent();
+  }
+
+  private stashSent(): void {
+    if (!this.sentBy) return;
+    const openings = [...this.sent().values()].map((s) => s.opening);
+    const saved: StashedOpenings = { userId: this.sentBy, openings };
+    try {
+      if (openings.length === 0) sessionStorage.removeItem(SENT_OPENINGS_KEY);
+      else sessionStorage.setItem(SENT_OPENINGS_KEY, JSON.stringify(saved));
+    } catch {
+      // Storage full or blocked: a reload forgets them.
+    }
   }
 
   /** The next try keeps the ID, in case the server stores the earlier one after all. */

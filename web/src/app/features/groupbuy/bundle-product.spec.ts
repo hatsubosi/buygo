@@ -1491,6 +1491,52 @@ describe('an opening with no answer yet', () => {
     expect(new Set(sent(u).map((o) => o.id)).size).toBe(1);
   });
 
+  describe('when the page is loaded again', () => {
+    /** Sends A without an answer; then a new tab state, with only sessionStorage kept. */
+    async function reload(o: Options = {}) {
+      const { t } = await sendA();
+      const bundleId = sent(t)[0].id;
+      TestBed.inject(Dialog).closeAll();
+      TestBed.resetTestingModule();
+      const u = await setup({ order: order(), ...o });
+      return { u, bundleId };
+    }
+
+    it('shows what was sent, locked, and sends it again as it was', async () => {
+      const { u, bundleId } = await reload();
+      u.groupBuys.listBundles.mockRejectedValue(lost());
+      await u.click('開新的一套（我當主人）');
+      expect(alert()).toBe(UNSURE);
+      expect(shown()).toEqual(A);
+      expect(inDialog('增加 B 款')?.disabled).toBe(true);
+      must(inDialog('再試一次')).click();
+      await u.settle();
+      expect(sent(u)).toEqual([{ id: bundleId, productId: 'box', pieces: A }]);
+    });
+
+    it('takes the bundle as opened when the read finds it', async () => {
+      const { u, bundleId } = await reload();
+      u.server.list = [
+        ...listed(),
+        create(BundleSchema, { id: bundleId, number: 2, owner: { displayName: '我', me: true } }),
+      ];
+      await u.click('開新的一套（我當主人）');
+      expect(dialog()).toBeNull();
+      expect(u.toast.mock.calls).toEqual([['已開新的一套']]);
+      expect(u.cart.isOpened(bundleId)).toBe(true);
+      expect(sessionStorage).toHaveLength(0);
+    });
+
+    it('frees the choice when the read finds none', async () => {
+      const { u } = await reload();
+      expect(u.cart.sentOpening('box')?.pieces).toEqual(A);
+      await u.click('開新的一套（我當主人）');
+      expect(inDialog('增加 B 款')?.disabled).toBe(false);
+      expect(u.cart.sentOpening('box')).toBeUndefined();
+      expect(sessionStorage).toHaveLength(0);
+    });
+  });
+
   it('sent with the order is offered again as it was, not as a new choice', async () => {
     const t = await chooseA({ order: undefined });
     must(inDialog(OPEN)).click();

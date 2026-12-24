@@ -70,6 +70,7 @@ export class GroupBuyShop {
       this._order.set(undefined);
       this._loading.set(true);
     }
+    this.cart.restoreSentOpenings(this.auth.user()?.id ?? '');
     this._notFound.set(false);
     this._loadFailed.set(null);
     try {
