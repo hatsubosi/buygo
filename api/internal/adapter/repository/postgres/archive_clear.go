@@ -23,6 +23,11 @@ type archiveClear struct {
 	clear        []string
 }
 
+// noPendingProposal holds for a proposers row (pr) whose contact has no use
+// left: it is only for making the order when a proposal is accepted.
+const noPendingProposal = `NOT EXISTS (SELECT 1 FROM proposals p
+	WHERE p.group_buy_id = pr.group_buy_id AND p.user_id = pr.user_id AND p.status = 'pending')`
+
 var archiveClears = []archiveClear{
 	{
 		noun: "group buy",
@@ -33,7 +38,13 @@ var archiveClears = []archiveClear{
 			OR EXISTS (SELECT 1 FROM orders o JOIN payments p ON p.order_id = o.id
 				WHERE o.group_buy_id = g.id AND p.account_last5 IS NOT NULL)
 			OR EXISTS (SELECT 1 FROM tracking_numbers t JOIN orders o ON o.id = t.order_id
-				WHERE o.group_buy_id = g.id))
+				WHERE o.group_buy_id = g.id)
+			OR EXISTS (SELECT 1 FROM proposals pl WHERE pl.group_buy_id = g.id
+				AND (pl.url IS NOT NULL OR pl.note IS NOT NULL))
+			OR EXISTS (SELECT 1 FROM products pd WHERE pd.group_buy_id = g.id AND pd.proposed_by IS NOT NULL
+				AND (pd.source_url IS NOT NULL OR EXISTS (SELECT 1 FROM product_specs s
+					WHERE s.product_id = pd.id AND s.source_url IS NOT NULL)))
+			OR EXISTS (SELECT 1 FROM proposers pr WHERE pr.group_buy_id = g.id AND ` + noPendingProposal + `))
 			ORDER BY g.id`,
 		lock:         `SELECT id FROM group_buys WHERE id = ? AND archived_at <= ? FOR UPDATE`,
 		lockChildren: `SELECT id FROM orders WHERE group_buy_id = ? ORDER BY id FOR UPDATE`,
@@ -47,6 +58,14 @@ var archiveClears = []archiveClear{
 				AND order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)`,
 			// Domestic tracking numbers follow the recipient data (TN-07); an overseas one has no order.
 			`DELETE FROM tracking_numbers WHERE order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)`,
+			// PX-37. A listed product's links are part of the group buy. No
+			// proposal can be written meanwhile: that takes the group buy
+			// FOR SHARE.
+			`UPDATE proposals SET url = NULL, note = NULL WHERE group_buy_id = ? AND (url IS NOT NULL OR note IS NOT NULL)`,
+			`UPDATE products SET source_url = NULL WHERE group_buy_id = ? AND proposed_by IS NOT NULL AND source_url IS NOT NULL`,
+			`UPDATE product_specs SET source_url = NULL WHERE source_url IS NOT NULL
+				AND product_id IN (SELECT id FROM products WHERE group_buy_id = ? AND proposed_by IS NOT NULL)`,
+			`DELETE FROM proposers pr WHERE pr.group_buy_id = ? AND ` + noPendingProposal,
 		},
 	},
 	{

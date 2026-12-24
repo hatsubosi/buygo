@@ -52,6 +52,9 @@ type Holdings struct {
 	Events        map[string]*event.Event
 	OwnGroupBuys  []Owned
 	OwnEvents     []Owned
+	// ProposedGroupBuys are the group buys they have a proposal or a
+	// proposer's contact in.
+	ProposedGroupBuys []string
 }
 
 // Blockers lists what keeps the user from deleting themselves at now

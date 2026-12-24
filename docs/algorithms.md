@@ -16,6 +16,7 @@
 為了不發生死結，任何一筆交易要鎖多種列時，**一律照這個順序**，同一種列依 ID 由小到大：
 
 1. `group_buys` 或 `events`（需要時才鎖）
+1a. `proposers`，再 `proposals`（每種依主鍵由小到大）。**寫這兩張表的交易都先握著團購列**：一般是 `FOR SHARE`；清除（A-13b）、刪除自己（A-13c）用 `FOR UPDATE`。
 2. `group_buy_costs`
 3. `product_specs` 或 `event_items`
 4. `orders` 或 `registrations`
@@ -809,7 +810,7 @@ mode == login：
 
 ```
 ClearArchivedPersonalData(now)：cutoff = now − 90 天
-  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼，或還留著 Discord 網址或失效標記）與活動（付款紀錄有後五碼，或現場報名有名字或備註，或還留著那兩欄）
+  找出 archived_at <= cutoff、而且還有東西可清的團購（訂單有收件人、電話或地址，或訂單有國內追蹤號碼，或付款紀錄有後五碼，或還留著 Discord 網址或失效標記，或有提出還留著網址或備註，或代購商品與它的規格還留著來源連結，或還留著沒有待審核提出的人的 `proposers` 列）與活動（付款紀錄有後五碼，或現場報名有名字或備註，或還留著那兩欄）
   每一個各用一筆交易，照「共通：鎖的順序」：
      SELECT ... FROM group_buys（或 events）WHERE id = ? AND archived_at <= cutoff FOR UPDATE   # 剛被還原就跳過
      依 ID 由小到大鎖它的 orders（或 registrations）
@@ -818,12 +819,16 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
      UPDATE orders SET recipient_name = NULL, recipient_phone = NULL, address = NULL（原本就都是空的不動）
      UPDATE payments SET account_last5 = NULL（原本就是空的不動）
      DELETE FROM tracking_numbers WHERE order_id IN (SELECT id FROM orders WHERE group_buy_id = ?)   # 國內的；海外的（只有 group_buy_id）不動
+     UPDATE proposals SET url = NULL, note = NULL（PX-37；原本就是空的不動）
+     UPDATE products、product_specs SET source_url = NULL，只限這個團購的代購商品（proposed_by 有值）
+     DELETE FROM proposers：這個團購裡沒有待審核提出的人
   一個失敗不影響其他的；錯誤合起來回傳，下一次排程再試
 ```
 
 - 照「還有沒有東西可清」找，不另外記「清過了」：已封存的團購成員仍然可以回報付款（A-6b），那些後五碼下一次排程就清掉；沒有東西可清時什麼都不寫。
 - 國內號碼（TN-07）和收件資料一樣處理：同時記上去的號碼不是在清掉之前（被清掉）就是在之後（下一次排程清掉）。
 - 不改 `updated_at`：內容不是使用者改的。
+- 代購的資料（PX-37）：接受時網址抄到商品上，經營者也可能放在規格上，所以三個地方都清；已轉成上架商品的是團購公開內容的一部分，不清。名稱、規格、價格、原因留著。`proposers` 的聯絡方式只用來在接受時替還沒有訂單的人建訂單，所以只留給還有待審核提出的人；還原之後那些提出仍可審，清過的網址是空的。寫提出的交易都要團購列 `FOR SHARE`，這裡握 `FOR UPDATE`，所以在鎖了訂單之後才動提出與規格不會互相等。
 - 清掉之後的樣子就是「宅配但沒有收件人與地址」「店到店有門市但沒有收件人」「轉帳但沒有後五碼」。這三種平常存不進去（PK-02、PY-05），所以前端用它判斷「已清掉」，契約不加欄位。
 - 現場報名（RG-21）沒有帳號可刪，所以名字和備註一起清：`walk_in_name` 寫空字串（不是 NULL，仍然是現場報名），畫面顯示「現場報名」；付款與出席紀錄留著，成員的備註不動。
 - 清掉之後還原：訂單照常可以讀、確認付款、出貨；要改取貨方式時必填欄位要重新填（A-3b），運費不變。`SaveMyOrder` 沒帶取貨方式時照舊不檢查收件資料。
@@ -833,12 +838,13 @@ ClearArchivedPersonalData(now)：cutoff = now − 90 天
 
 使用者列不刪：訂單、報名、團購、活動與付款紀錄都指著它。改成清掉個資並寫入 `users.deleted_at`（時間用注入的時鐘）。
 
-- 一筆交易，依「共通：鎖的順序」`FOR UPDATE`：他有訂單、開設或在 VIP 名單上的 `group_buys`、他有報名或開設的 `events`、他的 `orders`、他的 `registrations`，最後是他的 `users` 列。
+- 一筆交易，依「共通：鎖的順序」`FOR UPDATE`：他有訂單、開設、在 VIP 名單上、有提出或留過聯絡方式（`proposers` 與 `proposals` 的聯集：90 天清除之後有提出的人不一定還有 `proposers` 列）的 `group_buys`、他有報名或開設的 `events`、他的 `orders`、他的 `registrations`，最後是他的 `users` 列。
 - 鎖完才重新讀，再照這個順序檢查：已刪除 → `Unauthenticated`；停權 → `PermissionDenied`；`confirm_display_name` 去掉前後空白後不等於目前的名稱 → `InvalidArgument`；
-  AU-16、AU-17 的任何一項 → `FailedPrecondition` 帶 `DELETION_BLOCKED`。讀到沒鎖住的訂單、報名、團購或活動（鎖的途中才出現）→ `Aborted` 帶 `CONFLICT`。
+  AU-16、AU-17 的任何一項 → `FailedPrecondition` 帶 `DELETION_BLOCKED`。讀到沒鎖住的訂單、報名、團購（含有提出或聯絡方式的）或活動（鎖的途中才出現）→ `Aborted` 帶 `CONFLICT`。
 - 已付清看 A-6 的差額：差額大於 0 就擋；只回報、還沒確認的不算付清。活動以 `end_time` 判斷，等於現在就算結束。
 - 已封存的團購與活動一律不擋：主辦人已經結案，否則主辦人不處理時，這個人永遠刪不掉。
 - 刪除管理員身分的同時，撤銷他做的、還沒用也還沒撤銷的邀請（GB-24，所有團購與活動）。這個 `UPDATE` 排在刪除 `group_buy_managers` 與 `event_managers` 之後，和 `RemoveManager` 一樣先動管理員列、再動邀請列（順序相反的話，刪除自己和「把同一個人移出管理員」會各拿一種列等對方）；它只動邀請列，不鎖別的團購或活動；接受邀請的交易先鎖團購、再鎖接受者的 `users` 列、最後鎖邀請（「共通：鎖的順序」）：別人接受他的邀請時在邀請列上等這個 `UPDATE`，之後重新判斷「還沒用」，所以被接受的邀請不會被撤銷成兩種狀態；他自己接受時在 `users` 列上等，刪除提交後回 `NotFound`。
+- 提出（PX-38）：待審核與已拒絕的整列刪除；已接受的留著（它說明訂單上那項商品從哪來），清掉網址與備註；自己的代購商品與它的規格清掉來源連結，`proposed_by` 不動（清掉商品就變成人人看得到）；`proposers` 的列刪除。待審核的提出不擋刪除。
 - `favorite_vips` 兩邊都刪；`group_buy_vips` 只刪他沒有訂單的團購的列（有訂單的保留，應付金額才不會變，AU-15）。
 - 他每一張訂單的國內追蹤號碼（TN-07）在同一個交易裡刪除（連同備註），列只在握著他的訂單鎖時動；同一個團購別人的訂單與海外的號碼不動。
 - 付款的 `account_last5` 與 `reject_reason`（PY-07，經營者退回時寫給本人的理由）在同一句 `UPDATE` 清掉，列與鎖和清後五碼的一樣（他的訂單與報名已鎖），不加鎖。退回的付款、金額與 `order_adjustments.label`（AJ-05）不動：刪除只在訂單都結清後才做，理由已經沒有用處，而調整說明解釋的金額還留在經營者的帳上。營運者重做（AU-20）走同一個 `Delete`，所以一樣清。

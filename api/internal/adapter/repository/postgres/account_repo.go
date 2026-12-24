@@ -55,9 +55,18 @@ func loadHoldings(ctx context.Context, tx *gorm.DB, userID string) (*account.Hol
 	if h.OwnGroupBuys, err = createdBy(tx, groupBuyKind, userID); err != nil {
 		return nil, err
 	}
-	h.OwnEvents, err = createdBy(tx, eventKind, userID)
+	if h.OwnEvents, err = createdBy(tx, eventKind, userID); err != nil {
+		return nil, err
+	}
+	err = tx.Raw(proposedGroupBuys, map[string]any{"id": userID}).Scan(&h.ProposedGroupBuys).Error
 	return h, err
 }
+
+// proposedGroupBuys are the group buys @id has a proposal or a proposer's row
+// in. Both tables: after the 90-day clearing a proposal may have no row left
+// in proposers (A-13b).
+const proposedGroupBuys = `SELECT group_buy_id FROM proposers WHERE user_id = @id
+	UNION SELECT group_buy_id FROM proposals WHERE user_id = @id`
 
 func createdBy(tx *gorm.DB, k ownerKind, userID string) ([]account.Owned, error) {
 	var rows []struct{ ID, Title, Status string }
@@ -76,7 +85,8 @@ func createdBy(tx *gorm.DB, k ownerKind, userID string) ([]account.Owned, error)
 // needs it has taken its group buy, event, order or registration before.
 var holdingLocks = []string{
 	`SELECT id FROM group_buys WHERE creator_id = @id OR id IN (SELECT group_buy_id FROM orders WHERE user_id = @id)
-		OR id IN (SELECT group_buy_id FROM group_buy_vips WHERE user_id = @id) ORDER BY id FOR UPDATE`,
+		OR id IN (SELECT group_buy_id FROM group_buy_vips WHERE user_id = @id)
+		OR id IN (` + proposedGroupBuys + `) ORDER BY id FOR UPDATE`,
 	`SELECT id FROM events WHERE creator_id = @id OR id IN (SELECT event_id FROM registrations WHERE user_id = @id) ORDER BY id FOR UPDATE`,
 	`SELECT id FROM orders WHERE user_id = @id ORDER BY id FOR UPDATE`,
 	`SELECT id FROM registrations WHERE user_id = @id ORDER BY id FOR UPDATE`,
@@ -115,6 +125,16 @@ var clearUser = []string{
 	// The users row is kept, so no cascade removes the pending address; the
 	// users row is held, as for every write of email_changes.
 	`DELETE FROM email_changes WHERE user_id = @id`,
+	// PX-38: what waits or was turned down goes; what was accepted stays, as
+	// it says where a line of their order came from, without the link and
+	// the note. Their proposed products stay theirs (proposed_by): without
+	// it everyone would see them.
+	`DELETE FROM proposals WHERE user_id = @id AND status <> 'accepted'`,
+	`UPDATE proposals SET url = NULL, note = NULL WHERE user_id = @id AND (url IS NOT NULL OR note IS NOT NULL)`,
+	`UPDATE products SET source_url = NULL WHERE proposed_by = @id AND source_url IS NOT NULL`,
+	`UPDATE product_specs SET source_url = NULL WHERE source_url IS NOT NULL
+		AND product_id IN (SELECT id FROM products WHERE proposed_by = @id)`,
+	`DELETE FROM proposers WHERE user_id = @id`,
 	`UPDATE users SET display_name = @name, avatar_url = NULL, email = NULL, role = 'user',
 		default_contact_platform = NULL, default_contact_handle = NULL, email_confirmed_at = NULL,
 		unsubscribe_token = NULL, notify_activity = false, notify_deadline = false, deleted_at = @now WHERE id = @id`,
@@ -182,6 +202,11 @@ func holdsAll(h *account.Holdings, locked [][]string) bool {
 	}
 	for _, e := range h.OwnEvents {
 		if !slices.Contains(locked[1], e.ID) {
+			return false
+		}
+	}
+	for _, id := range h.ProposedGroupBuys {
+		if !slices.Contains(locked[0], id) {
 			return false
 		}
 	}
