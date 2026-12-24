@@ -4866,7 +4866,7 @@ Whether members may propose things to be bought (PX-01).
 | contact | [Contact](#buygo-v1-Contact) |  |  |
 | pickup | [Pickup](#buygo-v1-Pickup) |  | Required while the order has no pickup yet and the group buy&#39;s pickup timing is AT_ORDER. |
 | notice_agreed | [bool](#bool) |  | Required while the group buy has a notice and this order has no agreement time yet (the first save, or the first save by the member after a manager created the order). |
-| open_bundles | [NewBundle](#buygo-v1-NewBundle) | repeated | Bundles to open with this save, at most 10, each with at least one piece. |
+| open_bundles | [NewBundle](#buygo-v1-NewBundle) | repeated | Bundles to open with this save, at most 10, each with at least one piece. `items` naming a bundle that this request creates is INVALID_ARGUMENT: its claims go in `pieces`. |
 
 
 
