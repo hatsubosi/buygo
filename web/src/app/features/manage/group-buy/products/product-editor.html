@@ -26,7 +26,11 @@
       }
     }
     @case ('delete') {
-      <p>「{{ c.name.value }}」與它的規格都會刪掉，無法復原。已經有人訂的商品不能刪除。</p>
+      <p>
+        「{{ c.name.value }}」與它的{{
+          isBundle() ? '子項目' : '規格'
+        }}都會刪掉，無法復原。已經有人訂的商品不能刪除。
+      </p>
     }
     @default {
       <form class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>

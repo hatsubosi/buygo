@@ -302,6 +302,17 @@ describe('ProductEditorComponent', () => {
     expect(t.close).toHaveBeenCalledWith('deleted');
   });
 
+  it.each([
+    ['規格', plain()],
+    ['子項目', box()],
+  ])('the delete confirmation names what goes with it: %s', async (what, product) => {
+    const t = await setup({ product, loadPast: async () => [] });
+    await t.click('刪除這項商品');
+    expect(t.el.querySelector('.ui-dialog__body p')?.textContent?.trim()).toBe(
+      `「${product.name}」與它的${what}都會刪掉，無法復原。已經有人訂的商品不能刪除。`,
+    );
+  });
+
   it('a failed save shows the reason and keeps the input', async () => {
     const t = await setup({
       product: plain(),
