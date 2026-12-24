@@ -14,8 +14,9 @@ let nextStepperId = 0;
 /**
  * Quantity stepper: minus, number, plus, each at least 44px. The number can be
  * typed. Above 0 the frame and the number take the pen colour. At the lower limit minus is disabled; at the upper limit plus is
- * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath. `fill` lets it take the width it
- * is given (a narrow cell where it sits under the name) instead of its own.
+ * disabled and `maxReason` (「每人限購 2」「只剩 3」) shows underneath, tied to
+ * the number and to plus. `fill` lets it take the width it is given (a narrow cell where it sits
+ * under the name) instead of its own.
  */
 @Component({
   selector: 'ui-stepper',
@@ -47,6 +48,7 @@ let nextStepperId = 0;
         type="button"
         class="step"
         [attr.aria-label]="plusLabel()"
+        [attr.aria-describedby]="showReason() ? reasonId : null"
         [disabled]="disabled() || atMax()"
         (click)="set(value() + 1)"
       >

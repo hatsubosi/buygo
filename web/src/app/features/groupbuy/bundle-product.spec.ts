@@ -1157,3 +1157,106 @@ describe('claiming without a pointer', () => {
     expect(t.button('認領第 1 套的 J 款')).toBeUndefined();
   });
 });
+
+describe('a stepper without a pointer', () => {
+  const NAME = '第 1 套的 A 款';
+  const focused = () => document.activeElement?.getAttribute('aria-label');
+
+  async function three(own: number, o: { limit?: number } = {}) {
+    const mine = (n: number) =>
+      order({ items: [...(n ? [{ ...item('A'), quantity: n }] : []), item('D')] });
+    const product = (n: number) =>
+      box({ quantity: 3, limit: o.limit, bundles: [count(1, { A: n, D: 1 })] });
+    const t = await setup({ product: product(own), order: mine(own), list: [] });
+    document.body.appendChild(t.fixture.nativeElement);
+    const press = async (name: string, n: number) => {
+      t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+        t.server.order = mine(n);
+        t.server.product = product(n);
+        return { order: t.server.order, cancelled: false };
+      });
+      const button = must(t.button(name));
+      button.focus();
+      button.click();
+      // A browser takes focus from the control that saving turns off.
+      t.fixture.detectChanges();
+      button.blur();
+      await t.settle();
+      await t.settle();
+    };
+    return { t, press };
+  }
+
+  it('keeps focus on the button that was pressed', async () => {
+    const { t, press } = await three(1);
+    await press(`增加 ${NAME}`, 2);
+    expect(focused()).toBe(`增加 ${NAME}`);
+    await press(`減少 ${NAME}`, 1);
+    expect(focused()).toBe(`減少 ${NAME}`);
+    t.fixture.nativeElement.remove();
+  });
+
+  it('goes to the number, never to the opposite button, when the pressed one is off', async () => {
+    const { t, press } = await three(2);
+    await press(`增加 ${NAME}`, 3);
+    expect(t.button(`增加 ${NAME}`)?.disabled).toBe(true);
+    expect(focused()).toBe(`${NAME} 數量`);
+    t.fixture.nativeElement.remove();
+  });
+
+  it('ties the per-person limit to 增加 and the number, and writes it once', async () => {
+    const { t } = await three(2, { limit: 2 });
+    const plus = must(t.button(`增加 ${NAME}`));
+    expect(plus.disabled).toBe(true);
+    const number = must(t.piece('A').querySelector('input'));
+    for (const control of [plus, number]) {
+      const why = control.getAttribute('aria-describedby') ?? '';
+      expect(t.text(t.el.querySelector(`[id="${why}"]`))).toBe('每人限購 2');
+    }
+    expect(t.text(t.piece('A')).split('每人限購 2')).toHaveLength(2);
+    t.fixture.nativeElement.remove();
+  });
+
+  it('still writes the limit on a piece that has no stepper for it', async () => {
+    const t = await setup({
+      product: box({ quantity: 3, limit: 1, bundles: [count(1, { D: 1 }), count(2, {})] }),
+      order: order({ items: [item('D')] }),
+      list: [],
+    });
+    expect(t.piece('D', 2).querySelector('ui-stepper')).toBeNull();
+    expect(t.text(t.piece('D', 2))).toContain('每人限購 1');
+  });
+
+  it('says in the opening dialog what stops a piece there', async () => {
+    const t = await setup({ product: box({ quantity: 3, limit: 2 }), order: order(), list: [] });
+    await t.click('開新的一套（我當主人）');
+    await t.click('增加 A 款');
+    expect(must(t.button('增加 A 款')).getAttribute('aria-describedby')).toBeNull();
+    await t.click('增加 A 款');
+    const plus = must(t.button('增加 A 款'));
+    expect(plus.disabled).toBe(true);
+    const why = plus.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(why)?.textContent).toBe('每人限購 2');
+  });
+
+  it('comes back to the piece after dropping the last claim through the dialog', async () => {
+    const t = await setup({ order: order({ items: [item('D')] }) });
+    document.body.appendChild(t.fixture.nativeElement);
+    must(t.button('取消認領第 1 套的 D 款')).focus();
+    await t.click('取消認領第 1 套的 D 款');
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      t.server.order = undefined;
+      t.server.product = box({ bundles: [count(1, { ...NINE, D: 0 })] });
+      return { order: undefined, cancelled: true };
+    });
+    must(
+      [...document.querySelectorAll<HTMLButtonElement>('ui-dialog-frame button')].find(
+        (b) => b.textContent?.trim() === '取消訂單',
+      ),
+    ).click();
+    await left(t);
+    await t.settle();
+    expect(focused()).toBe('認領第 1 套的 D 款');
+    t.fixture.nativeElement.remove();
+  });
+});

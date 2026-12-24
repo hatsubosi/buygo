@@ -47,6 +47,7 @@ describe('UiStepper', () => {
     const reason = el.querySelector('.reason');
     expect(reason?.textContent).toContain('每人限購 2');
     expect(input.getAttribute('aria-describedby')).toBe(reason?.id);
+    expect(plus.getAttribute('aria-describedby')).toBe(reason?.id);
   });
 
   it('steps the value and reaches the limit', () => {

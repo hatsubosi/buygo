@@ -80,13 +80,14 @@
               }
               @if (b.claimable) {
                 @if (p.total > 1 && signedIn()) {
-                  @if (p.own > 0 || p.max > 0) {
+                  @if (p.stepper) {
                     <ui-stepper
                       [label]="p.label + ' 數量'"
                       [itemName]="p.label"
                       [value]="busy()?.key === b.id + '|' + p.specId ? busy()!.quantity : p.own"
                       [min]="p.min"
                       [max]="p.max"
+                      [maxReason]="p.limit"
                       [disabled]="!!busy()"
                       (valueChange)="claim(b, p, $event)"
                     />
@@ -118,7 +119,7 @@
                   </button>
                 }
               }
-              @if (b.claimable && p.limit) {
+              @if (b.claimable && p.limit && !p.stepper) {
                 <span class="muted small" [id]="'limit-' + b.id + '-' + p.specId">{{
                   p.limit
                 }}</span>

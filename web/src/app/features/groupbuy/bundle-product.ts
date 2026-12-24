@@ -86,6 +86,8 @@ interface PieceRow {
   namesMissing: boolean;
   /** 每人限購 N, once it stops the member. */
   limit: string;
+  /** Claimed with a stepper, which writes the limit itself. */
+  stepper: boolean;
   /** The self-opened bundle's last claim stays (BD-20). */
   keptAsOwner: boolean;
   /** 第 1 套的 A 款 */
@@ -332,6 +334,7 @@ export class BundleProductComponent {
       0,
     );
     const lastAsOwner = !!owned?.selfOpened && own > 0 && ownHere === own;
+    const many = this.signedIn() && total > 1;
     return {
       specId: spec.id,
       name: spec.name,
@@ -345,6 +348,7 @@ export class BundleProductComponent {
       holders,
       namesMissing: this.signedIn() && this.listFailed() && onServer - held > 0,
       limit: spare === 0 && taken < total ? `每人限購 ${limit}` : '',
+      stepper: many && (own > 0 || max > 0),
       keptAsOwner: lastAsOwner && (total === 1 || own === 1),
       label: `第 ${count.number} 套的 ${spec.name}`,
     };
@@ -392,7 +396,7 @@ export class BundleProductComponent {
     const held = claimedQuantity(order, piece.specId, bundle.id);
     const onlyWaiting = quantity === held || (quantity > held && quantity < piece.own);
     if (!order || onlyWaiting || (quantity > held && this.checkout())) {
-      const focused = this.focusedRow();
+      const focused = this.focusedControl();
       this.cart.setClaim(piece.specId, bundle.id, quantity);
       this.refocus(focused, bundle.id, piece.specId);
       return;
@@ -401,7 +405,7 @@ export class BundleProductComponent {
       this.cancelByDropping(bundle, piece);
       return;
     }
-    const focused = this.focusedRow();
+    const focused = this.focusedControl();
     this.busy.set({ key: `${bundle.id}|${piece.specId}`, quantity });
     try {
       await this.saveClaim(bundle.id, piece.specId, quantity);
@@ -457,21 +461,33 @@ export class BundleProductComponent {
         }
       },
     };
-    this.dialogs.open(UiConfirmDialog, { data }).closed.subscribe(() => {
+    const focused = this.focusedControl();
+    this.dialogs.open(UiConfirmDialog, { data }).closed.subscribe(async () => {
       if (cancelled === undefined) return;
       this.toast.show(cancelled ? '已取消訂單' : `已取消認領 ${piece.name}`);
-      void this.reread();
+      // The dialog gives focus back to a button that is gone by now.
+      await this.reread();
+      this.refocus(focused, bundle.id, piece.specId);
     });
   }
 
-  /** Whether keyboard focus is on a piece's row, about to lose its control. */
-  private focusedRow(): boolean {
-    return !!document.activeElement?.closest('[data-piece]');
+  /**
+   * Which control of a piece's row has keyboard focus and may be about to
+   * lose it: its place in the stepper, or -1 for the row's one button.
+   */
+  private focusedControl(): number | undefined {
+    const now = document.activeElement;
+    const row = now?.closest<HTMLElement>('[data-piece]');
+    return row ? stepperControls(row).findIndex((c) => c === now) : undefined;
   }
 
-  /** Puts focus on the control that took the pressed one's place, or on the row. */
-  private refocus(wanted: boolean, bundleId: string, specId: string): void {
-    if (!wanted) return;
+  /**
+   * Puts focus back on the pressed control. Where that is off, the stepper's
+   * number stands in, never the opposite button; where it is gone, the button
+   * that took its place, or the row.
+   */
+  private refocus(wanted: number | undefined, bundleId: string, specId: string): void {
+    if (wanted === undefined) return;
     afterNextRender(
       () => {
         const now = document.activeElement;
@@ -480,7 +496,12 @@ export class BundleProductComponent {
         );
         // Not if the member moved elsewhere meanwhile.
         if (!row || (now && now !== document.body && !row.contains(now))) return;
-        (row.querySelector<HTMLElement>('button:not([disabled])') ?? row).focus();
+        const controls = stepperControls(row);
+        const target =
+          [controls[wanted], controls[1]].find((c) => c && !c.disabled) ??
+          row.querySelector<HTMLElement>('button:not([disabled])') ??
+          row;
+        target.focus();
       },
       { injector: this.injector },
     );
@@ -548,17 +569,19 @@ export class BundleProductComponent {
     const checkout = this.checkout();
     let opened = false;
     const data: OpenBundleData = {
-      pieces: product.specs.map((s) => ({
-        specId: s.id,
-        name: s.name,
-        price: memberPrice(s, vip),
-        max: Math.min(
-          s.bundleQuantity ?? 0,
-          s.perPersonLimit === undefined
-            ? Number.MAX_SAFE_INTEGER
-            : Math.max(s.perPersonLimit - this.cart.claimedOfSpec(s.id), 0),
-        ),
-      })),
+      pieces: product.specs.map((s) => {
+        const total = s.bundleQuantity ?? 0;
+        const limit = s.perPersonLimit;
+        const spare =
+          limit === undefined ? total : Math.max(limit - this.cart.claimedOfSpec(s.id), 0);
+        return {
+          specId: s.id,
+          name: s.name,
+          price: memberPrice(s, vip),
+          max: Math.min(total, spare),
+          maxReason: spare < total ? `每人限購 ${limit}` : '',
+        };
+      }),
       bundlePrice: memberPrice(
         {
           priceFinal: product.bundle?.priceTotal ?? 0n,
@@ -638,4 +661,11 @@ export class BundleProductComponent {
       void this.reread();
     });
   }
+}
+
+/** 減少, the number and 增加 of a row's stepper; empty without one. */
+function stepperControls(row: HTMLElement): (HTMLButtonElement | HTMLInputElement)[] {
+  return [
+    ...row.querySelectorAll<HTMLButtonElement | HTMLInputElement>('ui-stepper :is(button, input)'),
+  ];
 }

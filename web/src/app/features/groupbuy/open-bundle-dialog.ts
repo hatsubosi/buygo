@@ -14,6 +14,8 @@ export interface OpenBundlePiece {
   price: bigint;
   /** The most of it they may claim in the new bundle. */
   max: number;
+  /** 每人限購 N, when that is what stops them at `max`. */
+  maxReason: string;
 }
 
 export interface OpenBundleData {
@@ -57,6 +59,7 @@ export class OpeningUnknownError extends Error {
               [itemName]="p.name"
               [value]="quantityOf(p.specId)"
               [max]="p.max"
+              [maxReason]="p.maxReason"
               [disabled]="locked()"
               (valueChange)="choose(p.specId, $event)"
             />
