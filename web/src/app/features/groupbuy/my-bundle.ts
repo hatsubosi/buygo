@@ -35,9 +35,11 @@ import { itemRows } from './my-order';
                 <strong>{{ row.name }} ×{{ row.quantity }}</strong>
                 <span class="muted">{{ row.priceLine }}</span>
               </span>
-              @for (t of row.tags; track t.label) {
-                <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
-              }
+              <span class="tags">
+                @for (t of row.tags; track t.label) {
+                  <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+                }
+              </span>
             </li>
           }
         </ul>
@@ -56,9 +58,11 @@ import { itemRows } from './my-order';
                 <strong>{{ row.name }} ×{{ row.quantity }}</strong>
                 <span class="muted">{{ row.priceLine }}</span>
               </span>
-              @for (t of row.tags; track t.label) {
-                <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
-              }
+              <span class="tags">
+                @for (t of row.tags; track t.label) {
+                  <ui-tag [tone]="t.tone">{{ t.label }}</ui-tag>
+                }
+              </span>
             </li>
           }
         </ul>
@@ -91,16 +95,25 @@ import { itemRows } from './my-order';
     }
     li {
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
       gap: 8px;
       padding: 6px 0;
       border-top: 1px solid var(--line);
       overflow-wrap: anywhere;
     }
+    /* As 貨到哪了: the name wraps beside the tags, which stay at the right. */
     .text {
       display: flex;
+      flex: 1;
       flex-direction: column;
+      min-width: 0;
+    }
+    .tags {
+      display: flex;
+      flex: none;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
     }
     .total {
       padding-top: 8px;
