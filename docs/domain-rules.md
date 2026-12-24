@@ -325,7 +325,7 @@
 | BD-40 | 代為調整訂單可以改套組的認領，但只在那一套沒結算（`BUNDLE_SETTLED`）、團購實際開放中（`NOT_OPEN`）；歸給主人的明細不算認領，不能這樣刪 | `TestRule_BD40_AdjustOnlyBeforeSettle` |
 | BD-43 | 主人與認領的人的名稱，登入而且讀得到團購的人都讀得到（`ListBundles`，不用有訂單）。只給名稱、是不是我、幾個；使用者 ID、訂單、狀態、單價只給經營者。刪除的人顯示「已刪除的使用者」 | `TestRule_BD43_NamesForSignedInReaders` |
 | BD-44 | `GetGroupBuy` 對任何人都只有每一套的號碼、每個子項目認領幾個、是否結算或失敗；沒有名稱、使用者 ID、「是不是我」 | `TestRule_BD44_PublicCountsOnly` |
-| BD-45 | 一套裡主人的三個金額（自己認領的、歸他的、合計）只給主人自己與經營者。別人看到的回應，主人是不是 VIP 都一樣 | `TestRule_BD45_AmountsOnlyForOwnerAndManagers` |
+| BD-45 | 一套裡主人的三個金額（自己認領的、歸他的、合計）只給主人自己與經營者；三個金額與一套裡誰認領了幾個取自同一個時間點。別人看到的回應，主人是不是 VIP 都一樣 | `TestRule_BD45_AmountsOnlyForOwnerAndManagers`、`TestRule_BD45_OwnerAmountsNeverMixTwoMoments` |
 | BD-46 | 每一支套組的 RPC 都從那一套查到商品、再查到團購，權限對那一個團購檢查；`ListBundles` 的 `product_id` 不是這個團購的套組回 `NotFound` | `TestRule_AZ01_ForeignIdsRejected_OpenedBundles`、`TestRule_BD46_BundleOfAnotherGroupBuy` |
 | BD-50 | 主人停權：那一套照舊，別人照樣認領，歸給他的照算在他身上 | `TestRule_BD50_SuspendedOwnerKeepsBundle` |
 | BD-51 | 沒封存的團購裡，還是活著而且沒下單的一套的主人時，不能刪除自己，每個團購列一項（AU-16） | `TestRule_BD51_OwnerCannotDeleteThemselves`、`TestBundleDeleteSelfAgainstAppointment` |

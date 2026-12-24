@@ -231,12 +231,44 @@ func (r *GroupBuyRepository) LocateBundle(ctx context.Context, bundleID string) 
 	return rows[0].ProductID, rows[0].GroupBuyID, nil
 }
 
-// BundlePeople: see groupbuy.Repository.
-func (r *GroupBuyRepository) BundlePeople(ctx context.Context, groupBuyID string, bundleIDs []string) ([]*groupbuy.Order, map[string]string, error) {
-	if len(bundleIDs) == 0 {
+// ReadBundles: see groupbuy.Repository.
+func (r *GroupBuyRepository) ReadBundles(ctx context.Context, groupBuyID, userID string,
+	pick func(gb *groupbuy.GroupBuy, hasOrder bool) ([]*groupbuy.Bundle, error),
+) ([]*groupbuy.Order, map[string]string, error) {
+	var orders []*groupbuy.Order
+	var names map[string]string
+	err := r.snapshot(ctx, func(tx *gorm.DB) error {
+		gb, err := getGroupBuy(tx, groupBuyID)
+		if err != nil {
+			return err
+		}
+		ordered, err := hasOrder(tx, groupBuyID, userID)
+		if err != nil {
+			return err
+		}
+		bundles, err := pick(gb, ordered)
+		if err != nil {
+			return err
+		}
+		orders, names, err = bundlePeople(tx, groupBuyID, bundles)
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return orders, names, nil
+}
+
+// bundlePeople loads the orders of the owners and claimers of these bundles,
+// and the owners' names by user ID, in a fixed number of queries.
+func bundlePeople(db *gorm.DB, groupBuyID string, bundles []*groupbuy.Bundle) ([]*groupbuy.Order, map[string]string, error) {
+	if len(bundles) == 0 {
 		return nil, nil, nil
 	}
-	db := r.db.WithContext(ctx)
+	bundleIDs := make([]string, len(bundles))
+	for i, b := range bundles {
+		bundleIDs[i] = b.ID
+	}
 	var models []*model.Order
 	if err := withOrderDetails(db).Where(`group_buy_id = ?
 		AND (id IN (SELECT order_id FROM order_items WHERE bundle_id IN ?)

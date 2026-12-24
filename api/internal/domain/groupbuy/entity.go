@@ -659,10 +659,14 @@ type Repository interface {
 	// none.
 	LocateProduct(ctx context.Context, productID string) (groupBuyID string, err error)
 	LocateBundle(ctx context.Context, bundleID string) (productID, groupBuyID string, err error)
-	// BundlePeople loads, in a fixed number of queries, the orders of the
-	// group buy that hold a line of one of the bundles or belong to the owner
-	// of one, and the display names of those owners by user ID.
-	BundlePeople(ctx context.Context, groupBuyID string, bundleIDs []string) (orders []*Order, ownerNames map[string]string, err error)
+	// ReadBundles reads the group buy, as GetByID does, and whether userID
+	// has an order in it, hands both to pick, and loads the orders of the
+	// owners and claimers of the bundles pick returns, with the owners' names
+	// by user ID, all from one snapshot, so what is shown never mixes two
+	// moments. pick's error is returned as it is.
+	ReadBundles(ctx context.Context, groupBuyID, userID string,
+		pick func(gb *GroupBuy, hasOrder bool) ([]*Bundle, error),
+	) (orders []*Order, ownerNames map[string]string, err error)
 	// SaveOrder runs an order save (a member's SaveMyOrder, a manager's
 	// AdjustOrder for userID, opening or cancelling a bundle) in one transaction, in the lock order of
 	// algorithms.md: the group buy row FOR SHARE (loaded and passed to

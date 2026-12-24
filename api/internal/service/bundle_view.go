@@ -68,47 +68,44 @@ func (s *GroupBuyService) ListBundles(ctx context.Context, in ListBundlesInput) 
 		return nil, 0, err
 	}
 	c := caller{id: userID, role: role, ok: true}
-	gb, err := s.repo.GetByID(ctx, in.GroupBuyID)
+	var gb *groupbuy.GroupBuy
+	var page []*groupbuy.Bundle
+	total := 0
+	orders, names, err := s.repo.ReadBundles(ctx, in.GroupBuyID, c.id,
+		func(read *groupbuy.GroupBuy, ordered bool) ([]*groupbuy.Bundle, error) {
+			gb = read
+			if !c.readable(gb, ordered) {
+				return nil, ErrNotFound
+			}
+			if in.ProductID != "" {
+				if p := gb.ProductByID(in.ProductID); p == nil || !p.IsBundle() {
+					return nil, ErrNotFound
+				}
+			}
+			var all []*groupbuy.Bundle
+			for _, p := range gb.Products {
+				if in.ProductID == "" || in.ProductID == p.ID {
+					all = append(all, p.Bundles...)
+				}
+			}
+			limit, offset := pageBounds(in.Limit, in.Offset)
+			start := min(offset, len(all))
+			page, total = all[start:min(start+limit, len(all))], len(all)
+			return page, nil
+		})
 	if err != nil {
 		return nil, 0, err
 	}
-	ordered, err := s.repo.HasOrder(ctx, gb.ID, c.id)
+	views, err := bundleViews(c, gb, page, orders, names)
 	if err != nil {
 		return nil, 0, err
 	}
-	if !c.readable(gb, ordered) {
-		return nil, 0, ErrNotFound
-	}
-	if in.ProductID != "" {
-		if p := gb.ProductByID(in.ProductID); p == nil || !p.IsBundle() {
-			return nil, 0, ErrNotFound
-		}
-	}
-	var all []*groupbuy.Bundle
-	for _, p := range gb.Products {
-		if in.ProductID == "" || in.ProductID == p.ID {
-			all = append(all, p.Bundles...)
-		}
-	}
-	limit, offset := pageBounds(in.Limit, in.Offset)
-	start := min(offset, len(all))
-	views, err := s.bundleViews(ctx, c, gb, all[start:min(start+limit, len(all))])
-	if err != nil {
-		return nil, 0, err
-	}
-	return views, len(all), nil
+	return views, total, nil
 }
 
-// bundleViews builds the views of these bundles of gb for the reader c.
-func (s *GroupBuyService) bundleViews(ctx context.Context, c caller, gb *groupbuy.GroupBuy, bundles []*groupbuy.Bundle) ([]*BundleView, error) {
-	ids := make([]string, len(bundles))
-	for i, b := range bundles {
-		ids[i] = b.ID
-	}
-	orders, names, err := s.repo.BundlePeople(ctx, gb.ID, ids)
-	if err != nil {
-		return nil, err
-	}
+// bundleViews builds the views of these bundles of gb for the reader c, from
+// the orders and owners' names read with gb in one snapshot.
+func bundleViews(c caller, gb *groupbuy.GroupBuy, bundles []*groupbuy.Bundle, orders []*groupbuy.Order, names map[string]string) ([]*BundleView, error) {
 	manages := c.canManage(gb)
 	byUser := map[string]*groupbuy.Order{}
 	type line struct {
@@ -174,6 +171,7 @@ func (s *GroupBuyService) bundleViews(ctx context.Context, c caller, gb *groupbu
 			v.Pieces = append(v.Pieces, piece)
 		}
 		if o := byUser[b.OwnerID]; o != nil && (manages || b.OwnerID == c.id) {
+			var err error
 			if v.ClaimedAmount, v.FallAmount, v.OwnerTotal, err = gb.OwnerAmounts(o, p, b); err != nil {
 				return nil, err
 			}
@@ -362,8 +360,24 @@ func (s *GroupBuyService) OpenBundle(ctx context.Context, in OpenBundleInput) (*
 	if err != nil {
 		return nil, err
 	}
-	// As read after the write, so that what a retry finds held is in it.
-	views, err := s.bundleViews(ctx, c, gb, []*groupbuy.Bundle{gb.ProductByID(in.ProductID).Bundle(in.ID)})
+	// Read again after the write, so that what a retry finds held is in it,
+	// and in one snapshot, so that the amounts are of one moment.
+	var read *groupbuy.GroupBuy
+	var opened []*groupbuy.Bundle
+	orders, names, err := s.repo.ReadBundles(ctx, gb.ID, c.id,
+		func(now *groupbuy.GroupBuy, _ bool) ([]*groupbuy.Bundle, error) {
+			read = now
+			p := now.ProductByID(in.ProductID)
+			if p == nil || p.Bundle(in.ID) == nil {
+				return nil, ErrNotFound // cancelled by its owner meanwhile
+			}
+			opened = []*groupbuy.Bundle{p.Bundle(in.ID)}
+			return opened, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	views, err := bundleViews(c, read, opened, orders, names)
 	if err != nil {
 		return nil, err
 	}

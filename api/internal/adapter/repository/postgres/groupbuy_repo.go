@@ -592,8 +592,12 @@ func countsByID(db *gorm.DB, sql string, ids []string) (map[string]int, error) {
 }
 
 func (r *GroupBuyRepository) HasOrder(ctx context.Context, groupBuyID, userID string) (bool, error) {
+	return hasOrder(r.db.WithContext(ctx), groupBuyID, userID)
+}
+
+func hasOrder(db *gorm.DB, groupBuyID, userID string) (bool, error) {
 	var exists bool
-	err := r.db.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM orders WHERE group_buy_id = ? AND user_id = ?)`,
+	err := db.Raw(`SELECT EXISTS (SELECT 1 FROM orders WHERE group_buy_id = ? AND user_id = ?)`,
 		groupBuyID, userID).Scan(&exists).Error
 	return exists, err
 }

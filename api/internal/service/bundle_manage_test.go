@@ -270,6 +270,46 @@ func TestRule_BD45_AmountsOnlyForOwnerAndManagers(t *testing.T) {
 	assert.NotEqual(t, []any{true, int64(250), int64(125), int64(375)}, money(ctx))
 }
 
+// The owner's amounts are of one moment: read while the owner, alone in the
+// bundle, moves a claim between one and two, they are always those of one of
+// the two states, never a total that did not exist.
+func TestRule_BD45_OwnerAmountsNeverMixTwoMoments(t *testing.T) {
+	sh := newBoxShop(t)
+	_, ctx := sh.buyer(t)
+	id := sh.openBy(t, ctx, want(sh.a, 1))
+
+	stop := make(chan struct{})
+	writer := make(chan error, 1)
+	go func() {
+		for qty := 2; ; qty = 3 - qty {
+			select {
+			case <-stop:
+				writer <- nil
+				return
+			default:
+			}
+			if err := sh.member(ctx, claim(id, sh.a, qty)); err != nil {
+				writer <- err
+				return
+			}
+		}
+	}()
+	real := [][3]int64{{250, 375, 625}, {500, 125, 625}}
+	seen := map[[3]int64]int{}
+	for range 1000 {
+		views, _, err := sh.svc.ListBundles(ctx, service.ListBundlesInput{GroupBuyID: sh.gb.ID})
+		require.NoError(t, err)
+		require.Len(t, views, 1)
+		seen[[3]int64{views[0].ClaimedAmount, views[0].FallAmount, views[0].OwnerTotal}]++
+	}
+	close(stop)
+	require.NoError(t, <-writer)
+	for got, n := range seen {
+		assert.Contains(t, real, got, "%d reads of claimed, fallen and total", n)
+	}
+	assert.Len(t, seen, len(real), "the claim moved while it was read")
+}
+
 func TestRule_BD46_BundleOfAnotherGroupBuy(t *testing.T) {
 	sh := newBoxShop(t)
 	_, ctx := sh.buyer(t)
