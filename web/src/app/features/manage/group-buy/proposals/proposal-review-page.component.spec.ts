@@ -196,6 +196,17 @@ describe('ProposalReviewPageComponent', () => {
     expect(t.button('接受 玩偶 d1', t.el)).toBeUndefined();
   });
 
+  it('gives a decided one only what was typed, marked as such: no NT$ price', async () => {
+    // Accepted at another price than typed; a proposal does not carry it.
+    const t = await setup({ decided: [proposal('d1', { status: ProposalStatus.ACCEPTED })] });
+    expect(t.el.textContent).not.toContain('提出時');
+    must(t.button('已處理', t.el)).click();
+    await t.settle();
+    const card = must(t.el.querySelector('[data-proposal="d1"]'));
+    expect(card.textContent).toContain('提出時：¥12,800 × 3');
+    expect(card.textContent).not.toContain('NT$');
+  });
+
   it('pages the waiting ones', async () => {
     const t = await setup({ pending: [proposal('p1'), proposal('p2')], pendingTotal: 2 });
     expect(t.el.textContent).toContain('顯示 2 筆，共 2 筆。');

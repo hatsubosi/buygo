@@ -278,13 +278,17 @@ export class ProposalReviewPageComponent implements OnInit {
             : p.cancelled
               ? '已取消'
               : '已接受';
+      const pending = p.status === ProposalStatus.PENDING;
+      const typed = `${formatPrice(p.sourceCurrency, p.priceOriginal)} × ${groupDigits(String(p.quantity))}`;
       return {
         proposal: p,
         who,
         avatar: p.proposer?.avatarUrl ?? '',
         initial: avatarInitial(who),
-        price: `${formatPrice(p.sourceCurrency, p.priceOriginal)} × ${groupDigits(String(p.quantity))}`,
-        twd: one ? `${pricer.wholeOrder ? '約' : '單價'} ${formatTwd(one.unit)}` : '',
+        // A proposal keeps what the member typed, not what was accepted
+        // (PX-11): once decided, say so and convert nothing.
+        price: pending ? typed : `提出時：${typed}`,
+        twd: pending && one ? `${pricer.wholeOrder ? '約' : '單價'} ${formatTwd(one.unit)}` : '',
         link: externalLink(p.url),
         at: at ? formatDateTime(timestampDate(at)) : '',
         tag: { label, tone: STATUS_TONES.proposal[label] },
