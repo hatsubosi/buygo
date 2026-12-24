@@ -196,7 +196,7 @@ export class ProductEditorComponent {
       () =>
         setTimeout(() => {
           const input = this.host.nativeElement.querySelectorAll<HTMLInputElement>(
-            '.spec__name input',
+            '.spec__name input, app-bundle-pieces .name input',
           )[index] as HTMLInputElement | undefined;
           if (!input) return;
           input.closest('li')?.scrollIntoView({ block: 'center' });

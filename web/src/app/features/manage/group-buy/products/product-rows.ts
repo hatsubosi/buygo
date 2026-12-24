@@ -4,6 +4,8 @@ import { formatPrice, formatTwd } from '../../../../core/groupbuy/money-format';
 /** One line of the products table. */
 export interface ProductRow {
   kind: 'product' | 'spec';
+  /** A bundle product's own line: it carries the 套組 tag. */
+  bundle?: boolean;
   productId: string;
   /** A spec line's spec; unset on product lines. */
   specId?: string;
@@ -30,6 +32,11 @@ export interface ProductRow {
 function limitsText(spec: ProductSpec | undefined): string {
   const max = spec?.maxQuantity === undefined ? '不限量' : `上限 ${spec.maxQuantity}`;
   return spec?.perPersonLimit === undefined ? max : `${max}，每人限購 ${spec.perPersonLimit}`;
+}
+
+/** A sub-item's one limit in words; '' without it. */
+function pieceLimitText(spec: ProductSpec): string {
+  return spec.perPersonLimit === undefined ? '' : `每人限購 ${spec.perPersonLimit}`;
 }
 
 /** The site of a link (shown beside it, frontend.md「外部內容」). */
@@ -60,6 +67,8 @@ function source(href: string, fallback: string): { text: string; href: string } 
 /**
  * The table: a product without variants is one line with its default spec's
  * limits; a product with named specs is a product line, then a line per spec.
+ * A bundle product's line shows the price of one bundle, and each sub-item
+ * line its own price; a sub-item has no cap over everyone.
  */
 export function productRows(products: readonly Product[], currency: string): ProductRow[] {
   const rows: ProductRow[] = [];
@@ -92,13 +101,20 @@ export function productRows(products: readonly Product[], currency: string): Pro
     const varied = new Set(named.map((s) => s.priceFinal)).size > 1;
     const lowest = named.reduce((lo, s) => (s.priceFinal < lo.priceFinal ? s : lo));
     const ownPrice = (s: ProductSpec) => s.priceOriginal || p.priceOriginal;
+    const bundle = p.bundle;
     rows.push({
       ...base,
-      price: formatPrice(currency, ownPrice(lowest)) + (varied ? ' 起' : ''),
-      priceFinal: formatTwd(lowest.priceFinal) + (varied ? ' 起' : ''),
+      ...(bundle
+        ? { bundle: true, priceFinal: `一套 ${formatTwd(bundle.priceTotal)}` }
+        : {
+            price: formatPrice(currency, ownPrice(lowest)) + (varied ? ' 起' : ''),
+            priceFinal: formatTwd(lowest.priceFinal) + (varied ? ' 起' : ''),
+          }),
       kind: 'product',
       key: p.id,
-      name: `${p.name}（${named.length} 種規格）`,
+      name: bundle
+        ? `${p.name}（${named.length} 款子項目）`
+        : `${p.name}（${named.length} 種規格）`,
       max: '',
       limit: '',
       limits: '',
@@ -112,11 +128,11 @@ export function productRows(products: readonly Product[], currency: string): Pro
         specId: s.id,
         key: `${p.id}/${s.id}`,
         name: s.name,
-        price: varied ? formatPrice(currency, ownPrice(s)) : '',
-        priceFinal: varied ? formatTwd(s.priceFinal) : '',
-        max: limitText(s.maxQuantity),
+        price: varied || bundle ? formatPrice(currency, ownPrice(s)) : '',
+        priceFinal: varied || bundle ? formatTwd(s.priceFinal) : '',
+        max: bundle ? '' : limitText(s.maxQuantity),
         limit: limitText(s.perPersonLimit),
-        limits: limitsText(s),
+        limits: bundle ? pieceLimitText(s) : limitsText(s),
         ...orderedText(s),
         source: source(s.sourceUrl, '同商品'),
         image: '',

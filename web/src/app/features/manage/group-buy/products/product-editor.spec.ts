@@ -498,6 +498,19 @@ describe('ProductEditorComponent on a bundle product', () => {
     expect(t.el.textContent).toContain('沒有找到同名的套組');
   });
 
+  it('opened on a sub-item puts focus in its name', async () => {
+    const original = Element.prototype.scrollIntoView;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    Element.prototype.scrollIntoView = vi.fn();
+    const product = box(0);
+    const t = await setup({ product, focusSpecId: product.specs[1].id });
+    await new Promise((resolve) => setTimeout(resolve));
+    const names = t.el.querySelectorAll('app-bundle-pieces .name input');
+    expect(document.activeElement).toBe(names[1]);
+  });
+
   it('once a bundle was opened keeps the sub-items, their counts and the product', async () => {
     const t = await setup({ product: box(2), loadPast: async () => [] });
     expect(t.el.textContent).toContain('目前已開 1 套');

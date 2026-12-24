@@ -388,6 +388,42 @@ const theirs = (o: { wholeOrder?: boolean } = {}) =>
     ],
   });
 
+describe('ProductsPageComponent with a bundle product', () => {
+  const box = create(ProductSchema, {
+    id: 'box',
+    name: '公仔盒',
+    priceOriginal: '12000',
+    priceFinal: 2640n,
+    bundle: { priceTotal: 2640n },
+    specs: ['A 款', 'B 款'].map((name, i) => ({
+      id: `b${i}`,
+      name,
+      priceOriginal: '1000',
+      priceFinal: 220n,
+      bundleQuantity: 6,
+      perPersonLimit: i === 0 ? undefined : 2,
+    })),
+  });
+  const cells = (tr: Element | null | undefined) =>
+    [...(tr?.children ?? [])].map((c) => c.textContent?.replace(/\s+/g, ' ').trim());
+
+  it('shows the price of one bundle, and each sub-item its own with no cap', async () => {
+    const t = await setup({ products: [box] });
+    const table = '[data-testid="products-table"] ';
+    const product = t.el.querySelector(`${table}[data-testid="product-row"]`);
+    expect(cells(product)[0]).toContain('公仔盒（2 款子項目） 套組');
+    expect(cells(product).slice(1, 3)).toEqual(['¥12,000', '一套 NT$2,640']);
+    expect(product?.querySelector('ui-tag')?.textContent?.trim()).toBe('套組');
+    const pieces = [...t.el.querySelectorAll(`${table}[data-testid="spec-row"]`)].map(cells);
+    expect(pieces).toEqual([
+      ['A 款', '¥1,000', 'NT$220', '0', '', '不限'],
+      ['B 款', '¥1,000', 'NT$220', '0', '', '2'],
+    ]);
+    const phone = [...t.el.querySelectorAll('[data-testid="products-list"] .s .limits')];
+    expect(phone.map((s) => s.textContent?.trim())).toEqual(['已訂 0', '已訂 0，每人限購 2']);
+  });
+});
+
 describe('ProductsPageComponent with proposed products', () => {
   const review = (el: HTMLElement) => el.querySelector('a.review');
   const act = (el: HTMLElement, label: string) =>

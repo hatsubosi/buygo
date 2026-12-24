@@ -69,6 +69,9 @@
                         {{ row.name }}
                       </button>
                     }
+                    @if (row.bundle) {
+                      <ui-tag tone="neutral">套組</ui-tag>
+                    }
                   </span>
                 </th>
                 <td class="num">{{ row.price }}</td>
@@ -95,7 +98,12 @@
                 [url]="row.image"
                 [name]="row.name"
               />
-              <span class="title">{{ row.name }}</span>
+              <span class="title"
+                >{{ row.name }}
+                @if (row.bundle) {
+                  <ui-tag tone="neutral">套組</ui-tag>
+                }
+              </span>
               <span class="got"
                 >已訂<b [class.sold-out]="row.soldOut">{{ row.ordered }}</b></span
               >
@@ -111,7 +119,7 @@
                 }
               </span>
               <span class="limits" [class.sold-out]="row.soldOut"
-                >已訂 {{ row.ordered }}，{{ row.limits }}</span
+                >已訂 {{ row.ordered }}{{ row.limits ? '，' + row.limits : '' }}</span
               >
             }
           </ng-template>

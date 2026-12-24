@@ -33,6 +33,7 @@ import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
+import { UiTag } from '../../../../shared/ui/tag/tag';
 import { UiEmpty, UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason, rpcServerText } from '../../../../shared/utils/rpc-error';
@@ -110,6 +111,7 @@ export function pricingNote(gb: GroupBuy | null): string {
     UiReread,
     UiSheet,
     UiSkeleton,
+    UiTag,
   ],
   templateUrl: './products-page.component.html',
   styleUrl: './products-page.component.css',
