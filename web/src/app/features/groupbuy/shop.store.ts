@@ -52,12 +52,13 @@ export class GroupBuyShop {
 
   /**
    * Reads group buy `id`. A group buy already shown keeps its content while
-   * the new read runs; a failure then leaves it as it was.
+   * the new read runs; a failure then leaves it as it was. Whether this read
+   * is what the store now shows.
    */
-  async load(id: string): Promise<void> {
+  async load(id: string): Promise<boolean> {
     const generation = ++this.generation;
     await this.auth.whenReady();
-    if (generation !== this.generation) return;
+    if (generation !== this.generation) return false;
     // Another user (signed out, or in as someone else) gets a fresh start.
     const key = `${id}|${this.auth.user()?.id ?? ''}`;
     const fresh = this._loadedFor() !== key || this._groupBuy() === null;
@@ -76,7 +77,7 @@ export class GroupBuyShop {
         this.groupBuys.getGroupBuy(id),
         this.auth.isAuthenticated() ? this.groupBuys.getMyGroupBuyOrder(id) : undefined,
       ]);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation) return false;
       if (!res.groupBuy) throw new ConnectError('', Code.NotFound);
       this._groupBuy.set(res.groupBuy);
       this._products.set(res.products);
@@ -92,14 +93,16 @@ export class GroupBuyShop {
         if (isOpen(res.groupBuy, new Date())) this.cart.restore(this.auth.user()?.id ?? '');
         else this.cart.discardStash();
       }
+      return true;
     } catch (err) {
-      if (generation !== this.generation || !fresh) return;
+      if (generation !== this.generation || !fresh) return false;
       // A group buy only signed-in people can see (GB-25): the error interceptor already
       // sends the guest to sign in, with the way back. Nothing of it is on screen meanwhile,
       // not even an error: the skeleton stays.
-      if (err instanceof ConnectError && err.code === Code.Unauthenticated) return;
+      if (err instanceof ConnectError && err.code === Code.Unauthenticated) return false;
       if (err instanceof ConnectError && err.code === Code.NotFound) this._notFound.set(true);
       else this._loadFailed.set({ reason: loadErrorReason(err) });
+      return false;
     } finally {
       if (generation === this.generation) this._loading.set(false);
     }

@@ -118,6 +118,9 @@
 </ng-template>
 
 <ng-template #actions>
+  @if (alreadyOpen(); as text) {
+    <ui-alert tone="info" class="failure">{{ text }}</ui-alert>
+  }
   @if (failure(); as f) {
     <ui-alert class="failure">
       {{ f.text }}

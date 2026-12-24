@@ -10,8 +10,10 @@ import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
 import {
   bundleErrorMessage,
+  isConflict,
   orderErrorDetail,
   orderErrorMessage,
+  refusesOpening,
 } from '../../core/groupbuy/order-error';
 import { UiAlert } from '../../shared/ui/alert/alert';
 import { UiButton } from '../../shared/ui/button/button';
@@ -96,6 +98,8 @@ export class ConfirmPageComponent {
   protected readonly sending = signal(false);
   /** Why the order was not sent; `adjust` is where to go to change what was refused. */
   protected readonly failure = signal<{ text: string; adjust: string[] | null } | null>(null);
+  /** A bundle of an earlier try turned out to be open; the rest was not sent. */
+  protected readonly alreadyOpen = signal('');
   /** The order holds or is about to hold a bundle claim: those are changed on the product's page. */
   protected readonly withClaims = computed(() => this.cart.bundleLines().length > 0);
 
@@ -245,17 +249,21 @@ export class ConfirmPageComponent {
     const gb = this.shop.groupBuy();
     if (!gb || this.sending()) return;
     this.failure.set(null);
+    this.alreadyOpen.set('');
     this.sending.set(true);
+    // From here until an answer the cart keeps them as sent, also if this page goes.
+    const openings = this.cart.openings().map((o) => this.cart.sendOpening(o));
     try {
       const external = isExternalStore(optionOf(gb, this.draft.pickup().type));
       const res = await this.groupBuys.saveMyOrder({
         groupBuyId: gb.id,
         items: this.cart.desired(),
-        ...(this.cart.openings().length > 0 ? { openBundles: [...this.cart.openings()] } : {}),
+        ...(openings.length > 0 ? { openBundles: openings } : {}),
         contact: contactInit(this.draft.contact()),
         pickup: this.atOrder() ? pickupInit(this.draft.pickup(), external) : undefined,
         noticeAgreed: this.withNotice() ? this.draft.noticeAgreed() : undefined,
       });
+      for (const o of openings) this.cart.openingOpened(o.productId, o.id);
       this.cart.clear();
       this.draft.clear();
       if (res.cancelled) {
@@ -266,14 +274,47 @@ export class ConfirmPageComponent {
         await this.router.navigate(['/g', gb.id, 'order']);
       }
     } catch (err) {
-      // The reread drops what is impossible now: keep what was sent, to name it.
-      const openings = [...this.cart.openings()];
+      for (const o of openings) this.cart.openingSettled(o.id, refusesOpening(err));
+      const marks = openings.map((o) => this.cart.readMark(o.id));
       // What someone else took meanwhile leaves the list once it is read again.
-      if (this.ofBundle(err)) await this.shop.load(gb.id);
-      this.failure.set(this.describe(err, openings));
+      const read = this.ofBundle(err) && (await this.shop.load(gb.id));
+      const mine = read && isConflict(err) ? this.takeOpened(openings, marks) : [];
+      if (mine.length > 0) {
+        this.toast.show('已開新的一套');
+        this.alreadyOpen.set(
+          `${mine.map((name) => `「${name}」`).join('')}新的一套已經開好了，「訂購內容」是現在的樣子。其他的修改還沒送出，請看過再按「送出訂單」。`,
+        );
+      } else {
+        this.failure.set(this.describe(err, openings));
+      }
     } finally {
       this.sending.set(false);
     }
+  }
+
+  /**
+   * After a conflict and the read that followed it: the openings that are open
+   * by now wait no more and show what the server holds; the others were not
+   * stored. The product names of those that are the member's.
+   */
+  private takeOpened(
+    openings: readonly PendingOpening[],
+    marks: readonly (number | undefined)[],
+  ): string[] {
+    const products = this.shop.products();
+    const owned = this.shop.order()?.bundles ?? [];
+    const names: string[] = [];
+    openings.forEach((o, i) => {
+      const product = products.find((p) => p.id === o.productId);
+      const mine = owned.some((b) => b.bundleId === o.id);
+      if (mine) names.push(product?.name ?? '');
+      if (mine || product?.bundle?.bundles.some((b) => b.id === o.id)) {
+        this.cart.openingOpened(o.productId, o.id);
+      } else {
+        this.cart.openingAbsent(o.id, marks[i]);
+      }
+    });
+    return names;
   }
 
   private ofBundle(err: unknown): boolean {

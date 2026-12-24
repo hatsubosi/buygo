@@ -37,8 +37,8 @@ import { formatTwd } from '../../core/groupbuy/money-format';
 import { contactInit } from '../../core/groupbuy/order-draft';
 import {
   bundleErrorMessage,
-  isRefusal,
   orderErrorDetail,
+  refusesOpening,
   type BundleNames,
 } from '../../core/groupbuy/order-error';
 import { UiAlert } from '../../shared/ui/alert/alert';
@@ -57,7 +57,7 @@ import {
 } from './bundle';
 import { confirmCancelBundle, type CancelledBundle } from './cancel-bundle-dialog';
 import { CANCEL_ORDER_CONFIRM } from './cancel-order-dialog';
-import { OpenBundleDialog, OpeningUnknownError, type OpenBundleData } from './open-bundle-dialog';
+import { OpenBundleDialog, type OpenBundleData } from './open-bundle-dialog';
 import { isOpen, openBundleCount, vipLead } from './shop';
 import { GroupBuyShop } from './shop.store';
 
@@ -154,6 +154,7 @@ export class BundleProductComponent {
   private rereadAfterDeadline = false;
   /** An unknown opening is being looked up before its dialog is shown. */
   private lookingUp = false;
+  private destroyed = false;
 
   /** The member's order; nothing of it is shown once signed out on this page. */
   private readonly order = computed(() => (this.signedIn() ? this.shop.order() : undefined));
@@ -227,10 +228,21 @@ export class BundleProductComponent {
     });
     // The list brings a bundle opened with the kept ID: the next one needs another.
     effect(() => {
-      for (const b of this.bundles()) this.cart.forgetOpeningId(this.productId(), b.id);
+      for (const b of this.bundles()) {
+        untracked(() => this.cart.openingOpened(this.productId(), b.id));
+      }
+    });
+    // An opening sent from an earlier visit was answered: show what became of it.
+    let waited: string | undefined;
+    effect(() => {
+      const sent = this.cart.sentOpening(this.productId())?.id;
+      const answered = waited !== undefined && sent === undefined;
+      waited = sent;
+      if (answered && !this.dialogs.isOpen && !this.lookingUp) untracked(() => void this.reread());
     });
     const clock = setInterval(() => this.now.set(new Date()), BUNDLE_TICK_MS);
     inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
       clearInterval(clock);
       clearTimeout(this.settleTimer);
     });
@@ -487,7 +499,7 @@ export class BundleProductComponent {
    * that took its place, or the row.
    */
   private refocus(wanted: number | undefined, bundleId: string, specId: string): void {
-    if (wanted === undefined) return;
+    if (wanted === undefined || this.destroyed) return;
     afterNextRender(
       () => {
         const now = document.activeElement;
@@ -517,6 +529,8 @@ export class BundleProductComponent {
   }
 
   private saved(order: Parameters<GroupBuyShop['setOrder']>[0]): void {
+    // A late answer may find another group buy on screen.
+    if (this.shop.groupBuy()?.id !== this.groupBuy().id) return;
     this.shop.setOrder(order);
     this.cart.updateOrder(order, this.open());
   }
@@ -533,7 +547,23 @@ export class BundleProductComponent {
 
   private opened(opening: PendingOpening, order: Order | undefined): void {
     this.saved(order);
-    this.cart.forgetOpeningId(opening.productId, opening.id);
+    this.cart.openingOpened(opening.productId, opening.id);
+  }
+
+  /**
+   * Reads what became of an opening that was sent. Whether it is open; when
+   * the read shows it is not, and no try is still out, the choice is free.
+   */
+  private async lookUp(opening: PendingOpening): Promise<boolean> {
+    const mark = this.cart.readMark(opening.id);
+    try {
+      const found = await this.findOpened(opening);
+      if (found) this.opened(opening, found.order);
+      else this.cart.openingAbsent(opening.id, mark);
+    } catch {
+      // Unread: as unknown as before.
+    }
+    return this.cart.isOpened(opening.id);
   }
 
   protected async openNew(): Promise<void> {
@@ -543,31 +573,22 @@ export class BundleProductComponent {
     }
     if (this.dialogs.isOpen || this.lookingUp) return;
     const product = this.product();
-    let unresolved = this.cart.unresolvedOpening(product.id);
-    if (unresolved) {
+    const earlier = this.cart.sentOpening(product.id);
+    if (earlier) {
       this.lookingUp = true;
-      try {
-        const found = await this.findOpened(unresolved);
-        if (found) {
-          this.opened(unresolved, found.order);
-          this.toast.show('已開新的一套');
-          void this.reread();
-          return;
-        }
-        this.cart.releaseOpening(product.id);
-        unresolved = undefined;
-      } catch {
-        // Still unknown: the dialog shows what was sent, locked.
-      } finally {
-        this.lookingUp = false;
+      const open = await this.lookUp(earlier);
+      this.lookingUp = false;
+      if (this.destroyed || this.dialogs.isOpen) return;
+      if (open) {
+        this.toast.show('已開新的一套');
+        void this.reread();
+        return;
       }
-      if (this.dialogs.isOpen) return;
     }
     const vip = this.cart.vip();
     // The same ID for every try from here, so a lost answer opens nothing twice (BD-10).
-    const id = unresolved?.id ?? this.cart.openingId(product.id);
+    const id = this.cart.sentOpening(product.id)?.id ?? this.cart.openingId(product.id);
     const checkout = this.checkout();
-    let opened = false;
     const data: OpenBundleData = {
       pieces: product.specs.map((s) => {
         const total = s.bundleQuantity ?? 0;
@@ -590,51 +611,44 @@ export class BundleProductComponent {
         vip,
       ),
       firstTime: this.firstTime(),
-      unresolved: unresolved?.pieces,
+      sent: computed(() => this.cart.sentOpening(product.id)?.pieces),
+      opened: computed(() => this.cart.isOpened(id)),
       run: async (pieces) => {
+        // An earlier try's answer came just now: there is nothing left to open.
+        if (this.cart.isOpened(id)) return;
         // While an earlier try is unknown, only that very request goes again.
-        const earlier = this.cart.unresolvedOpening(product.id);
-        const opening = earlier ?? { id, productId: product.id, pieces };
-        if (checkout && !earlier) {
+        const opening = this.cart.sentOpening(product.id) ?? {
+          id,
+          productId: product.id,
+          pieces: pieces.map((p) => ({ ...p })),
+        };
+        if (checkout) {
           this.cart.addOpening(opening);
           this.cart.forgetOpeningId(product.id, id);
           return;
         }
-        this.cart.holdOpening(opening);
+        const sending = this.cart.sendOpening(opening);
         try {
           const res = await this.groupBuys.saveMyOrder({
             groupBuyId: this.groupBuy().id,
             items: [],
-            openBundles: [opening],
+            openBundles: [sending],
             contact: this.contact(),
           });
           this.opened(opening, res.order);
-          opened = true;
         } catch (err) {
-          const refused = new Error(bundleErrorMessage(err, this.names()), { cause: err });
-          // A refusal of a first try says nothing was written; of a later one, not.
-          if (!earlier && isRefusal(err)) {
-            this.cart.releaseOpening(product.id);
-            throw refused;
-          }
-          let found: { order?: Order } | undefined;
-          try {
-            found = await this.findOpened(opening);
-          } catch {
-            throw new OpeningUnknownError();
-          }
-          if (!found) {
-            this.cart.releaseOpening(product.id);
-            throw refused;
-          }
-          this.opened(opening, found.order);
-          opened = true;
+          this.cart.openingSettled(opening.id, refusesOpening(err));
+          const free = !this.cart.sentOpening(product.id);
+          if (this.cart.isOpened(id) || (!free && (await this.lookUp(opening)))) return;
+          throw new Error(bundleErrorMessage(err, this.names()), { cause: err });
         }
       },
     };
     this.failure.set(null);
     this.dialogs.open(OpenBundleDialog, { data, size: 'form' }).closed.subscribe(() => {
-      if (opened) this.toast.show('已開新的一套');
+      // Closed by leaving the page: the next one reads for itself.
+      if (this.destroyed) return;
+      if (this.cart.isOpened(id)) this.toast.show('已開新的一套');
       void this.reread();
     });
   }

@@ -666,3 +666,78 @@ describe('claims waiting for the ordering steps', () => {
     expect(newBundleId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-/);
   });
 });
+
+describe('an opening that was sent', () => {
+  const x = { id: 'x', productId: 'box', pieces: [{ specId: 'a', quantity: 1 }] };
+  const other = { ...x, pieces: [{ specId: 'b', quantity: 1 }] };
+  const cart = () => TestBed.inject(GroupBuyCart);
+
+  it('is kept from being sent on, and goes again only as it was', () => {
+    const c = cart();
+    expect(c.sentOpening('box')).toBeUndefined();
+    expect(c.sendOpening(x)).toEqual(x);
+    expect(c.sentOpening('box')).toEqual(x);
+    expect(c.sendOpening(other)).toEqual(x);
+  });
+
+  it('is free after a refusal, under the same ID', () => {
+    const c = cart();
+    c.sendOpening(x);
+    c.openingSettled('x', true);
+    expect(c.sentOpening('box')).toBeUndefined();
+    expect(c.openingId('box')).toBe('x');
+  });
+
+  it('is not freed by the refusal of one try while another is out or was lost', () => {
+    const c = cart();
+    c.sendOpening(x);
+    c.sendOpening(x);
+    c.openingSettled('x', true);
+    expect(c.sentOpening('box')).toEqual(x);
+    c.openingSettled('x', false);
+    c.sendOpening(x);
+    c.openingSettled('x', true);
+    expect(c.sentOpening('box')).toEqual(x);
+  });
+
+  it('is freed only by a read that began after every try settled', () => {
+    const c = cart();
+    c.sendOpening(x);
+    const during = c.readMark('x');
+    c.openingSettled('x', false);
+    c.openingAbsent('x', during);
+    expect(c.sentOpening('box')).toEqual(x);
+    // Another try went out and was lost while this read ran.
+    const before = c.readMark('x');
+    c.sendOpening(x);
+    c.openingAbsent('x', before);
+    c.openingSettled('x', false);
+    c.openingAbsent('x', before);
+    expect(c.sentOpening('box')).toEqual(x);
+    c.openingAbsent('x', c.readMark('x'));
+    expect(c.sentOpening('box')).toBeUndefined();
+  });
+
+  it('waits no more once its bundle is there, and the next one takes another ID', () => {
+    const c = cart();
+    c.addOpening(x);
+    c.sendOpening(x);
+    c.openingOpened('box', 'x');
+    expect(c.isOpened('x')).toBe(true);
+    expect(c.openings()).toEqual([]);
+    expect(c.sentOpening('box')).toBeUndefined();
+    expect(c.openingId('box')).not.toBe('x');
+    // A bundle this tab never opened is none of its business.
+    c.openingOpened('box', 'b1');
+    expect(c.isOpened('b1')).toBe(false);
+  });
+
+  it('outlives an emptied selection, not the person', () => {
+    const c = cart();
+    c.sendOpening(x);
+    c.clear();
+    expect(c.sentOpening('box')).toEqual(x);
+    c.forgetSentOpenings();
+    expect(c.sentOpening('box')).toBeUndefined();
+  });
+});

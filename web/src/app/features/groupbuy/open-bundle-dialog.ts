@@ -1,5 +1,13 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type Signal,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 
 import { formatTwd } from '../../core/groupbuy/money-format';
 import { UiButton } from '../../shared/ui/button/button';
@@ -18,27 +26,27 @@ export interface OpenBundlePiece {
   maxReason: string;
 }
 
+export type ChosenPieces = readonly { specId: string; quantity: number }[];
+
 export interface OpenBundleData {
   pieces: OpenBundlePiece[];
   /** What the whole bundle costs this member: the most they could owe for it today. */
   bundlePrice: bigint;
   /** The member has claimed nothing here yet: their name has not been shown before. */
   firstTime: boolean;
-  /** An earlier try whose outcome is unknown: shown locked, to be sent as it was. */
-  unresolved?: { specId: string; quantity: number }[];
   /**
-   * Rejects with the sentence to show; the dialog then stays open. An
-   * OpeningUnknownError locks the choice.
+   * What was sent and has no known outcome yet, from the moment it is sent:
+   * shown locked, and all that a next try sends.
    */
-  run: (pieces: { specId: string; quantity: number }[]) => Promise<void>;
+  sent: Signal<ChosenPieces | undefined>;
+  /** The bundle turned out to be open, also by an earlier try's late answer. */
+  opened: Signal<boolean>;
+  /** Rejects with the sentence to show; the dialog then stays open. */
+  run: (pieces: ChosenPieces) => Promise<void>;
 }
 
-/** Neither the save nor the read after it answered: the bundle may be open. */
-export class OpeningUnknownError extends Error {
-  constructor() {
-    super('不確定剛才那一次有沒有開成。確認之前不能改認領的子項目，請再試一次。');
-  }
-}
+/** Neither the save nor a read after it answered: the bundle may be open. */
+const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改認領的子項目，請再試一次。';
 
 /**
  * Opening a new bundle: the member picks what they claim, is told what falls
@@ -60,7 +68,7 @@ export class OpeningUnknownError extends Error {
               [value]="quantityOf(p.specId)"
               [max]="p.max"
               [maxReason]="p.maxReason"
-              [disabled]="locked()"
+              [disabled]="locked() || ref.submitting()"
               (valueChange)="choose(p.specId, $event)"
             />
           </li>
@@ -84,7 +92,7 @@ export class OpeningUnknownError extends Error {
           [submitting]="ref.submitting()"
           (click)="confirm()"
         >
-          {{ locked() ? '再試一次' : '開這一套，我當主人' }}
+          {{ again() ? '再試一次' : '開這一套，我當主人' }}
         </button>
       </ng-container>
     </ui-dialog-frame>
@@ -114,27 +122,47 @@ export class OpeningUnknownError extends Error {
 export class OpenBundleDialog {
   protected readonly ref = inject<UiDialogRef<boolean>>(UiDialogRef);
   protected readonly data = inject<OpenBundleData>(DIALOG_DATA);
-  private readonly chosen = signal<ReadonlyMap<string, number>>(
-    new Map(this.data.unresolved?.map((p) => [p.specId, p.quantity])),
+  private readonly chosen = signal(quantities(this.data.sent() ?? []));
+  /** What was sent wins over the choice: what is shown is what goes out next. */
+  private readonly shown = computed(() => {
+    const sent = this.data.sent();
+    return sent ? quantities(sent) : this.chosen();
+  });
+  protected readonly locked = computed(() => !!this.data.sent());
+  /** The request that is out is the first one. */
+  private readonly firstTry = signal(false);
+  protected readonly again = computed(
+    () => this.locked() && !(this.ref.submitting() && this.firstTry()),
   );
-  protected readonly locked = signal(!!this.data.unresolved);
-  protected readonly error = signal(this.data.unresolved ? new OpeningUnknownError().message : '');
+  private readonly failure = signal('');
+  protected readonly error = computed(() => {
+    if (this.ref.submitting()) return '';
+    return this.locked() ? UNSURE : this.failure();
+  });
 
-  protected readonly count = computed(() => [...this.chosen().values()].reduce((n, q) => n + q, 0));
+  protected readonly count = computed(() => [...this.shown().values()].reduce((n, q) => n + q, 0));
   /** An estimate: nothing is saved yet. */
   protected readonly claimed = computed(() =>
     this.data.pieces.reduce((s, p) => s + p.price * BigInt(this.quantityOf(p.specId)), 0n),
   );
+
+  constructor() {
+    // Another try's answer can come while this dialog waits for the member.
+    effect(() => {
+      if (this.data.opened() && !this.ref.submitting()) this.ref.close(true);
+    });
+  }
 
   protected money(amount: bigint): string {
     return formatTwd(amount);
   }
 
   protected quantityOf(specId: string): number {
-    return this.chosen().get(specId) ?? 0;
+    return this.shown().get(specId) ?? 0;
   }
 
   protected choose(specId: string, quantity: number): void {
+    if (this.locked() || this.ref.submitting()) return;
     this.chosen.update((m) => new Map(m).set(specId, quantity));
   }
 
@@ -143,7 +171,8 @@ export class OpenBundleDialog {
       .map((p) => ({ specId: p.specId, quantity: this.quantityOf(p.specId) }))
       .filter((p) => p.quantity > 0);
     if (pieces.length === 0 || this.ref.submitting()) return;
-    this.error.set('');
+    this.failure.set('');
+    this.firstTry.set(!this.locked());
     this.ref.submitting.set(true);
     try {
       await this.data.run(pieces);
@@ -151,8 +180,11 @@ export class OpenBundleDialog {
       this.ref.close(true);
     } catch (err) {
       this.ref.submitting.set(false);
-      this.locked.set(err instanceof OpeningUnknownError);
-      this.error.set(err instanceof Error ? err.message : '操作失敗，請再試一次');
+      this.failure.set(err instanceof Error ? err.message : '操作失敗，請再試一次');
     }
   }
+}
+
+function quantities(pieces: ChosenPieces): ReadonlyMap<string, number> {
+  return new Map(pieces.map((p) => [p.specId, p.quantity]));
 }

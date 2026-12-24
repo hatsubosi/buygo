@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -27,8 +28,12 @@ import {
 } from '../../core/api/gen/buygo/v1/groupbuy_pb';
 import { AuthService } from '../../core/auth/auth.service';
 import { CART_STASH_KEY, GroupBuyCart } from '../../core/groupbuy/cart';
+import { UiDialog } from '../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../shared/ui/toast/toast.service';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
+import { EMPTY_PICKUP, OrderDraft } from '../../core/groupbuy/order-draft';
+import { ConfirmPageComponent } from './confirm-page.component';
+import { OpenBundleDialog, type OpenBundleData } from './open-bundle-dialog';
 import { ProductPageComponent } from './product-page.component';
 import { GroupBuyShop } from './shop.store';
 
@@ -1155,6 +1160,347 @@ describe('claiming without a pointer', () => {
     const why = button.getAttribute('aria-describedby') ?? '';
     expect(t.text(t.el.querySelector(`[id="${why}"]`))).toBe('每人限購 1');
     expect(t.button('認領第 1 套的 J 款')).toBeUndefined();
+  });
+});
+
+describe('an opening with no answer yet', () => {
+  const lost = () => new ConnectError('x', Code.Unavailable);
+  const conflict = () =>
+    new ConnectError('x', Code.Aborted, undefined, [
+      { desc: ErrorDetailSchema, value: create(ErrorDetailSchema, { reason: 'CONFLICT' }) },
+    ]);
+  const UNSURE = '不確定剛才那一次有沒有開成。確認之前不能改認領的子項目，請再試一次。';
+  const OPEN = '開這一套，我當主人';
+  const A = [{ specId: 'sA', quantity: 1 }];
+  const B = [{ specId: 'sB', quantity: 1 }];
+  type T = Awaited<ReturnType<typeof setup>>;
+  type Saved = Awaited<ReturnType<T['groupBuys']['saveMyOrder']>>;
+  interface Sent {
+    openBundles?: { id: string; pieces: { specId: string; quantity: number }[] }[];
+  }
+
+  const dialog = () => document.querySelector('ui-dialog-frame');
+  const inDialog = (name: string) =>
+    [...must(dialog()).querySelectorAll('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === name,
+    );
+  const alert = () => dialog()?.querySelector('[role="alert"]')?.textContent?.trim();
+  /** What the dialog shows as chosen, as the pieces a request would carry. */
+  const shown = () =>
+    [...must(dialog()).querySelectorAll('input')]
+      .map((i, n) => ({ specId: id(LETTERS[n]), quantity: Number(i.value) }))
+      .filter((p) => p.quantity > 0);
+  const sent = (t: T) =>
+    (t.groupBuys.saveMyOrder.mock.calls as unknown as [Sent][]).flatMap(
+      ([r]) => r.openBundles ?? [],
+    );
+  /** Nothing went out under the first ID with other pieces than the first time. */
+  const sameEveryTime = (t: T) => {
+    const [first, ...rest] = sent(t);
+    for (const o of rest) expect(o).toEqual(first);
+  };
+
+  /** A request that stays out until the test answers it. */
+  function out<R>() {
+    let resolve!: (value: R) => void;
+    let reject!: (err: unknown) => void;
+    const promise = new Promise<R>((a, b) => {
+      resolve = a;
+      reject = b;
+    });
+    return { promise, resolve, reject };
+  }
+
+  async function chooseA(o: Options = {}) {
+    const t = await setup({ order: order(), ...o });
+    await t.click('開新的一套（我當主人）');
+    await t.click('增加 A 款');
+    return t;
+  }
+
+  /** Sends A and leaves the request out. */
+  async function sendA(o: Options = {}) {
+    const t = await chooseA(o);
+    const first = out<Saved>();
+    t.groupBuys.saveMyOrder.mockReturnValueOnce(first.promise);
+    must(inDialog(OPEN)).click();
+    await t.settle();
+    return { t, first };
+  }
+
+  /** The browser's Back and Forward: the dialog and the page go, a new page comes. */
+  async function comeBack(t: T): Promise<T> {
+    TestBed.inject(Dialog).closeAll();
+    await left(t);
+    t.fixture.destroy();
+    return visit(t);
+  }
+
+  async function visit(t: T): Promise<T> {
+    const fixture = TestBed.createComponent(ProductPageComponent);
+    const settle = async () => {
+      for (let i = 0; i < 2; i++) {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await new Promise((r) => setTimeout(r));
+      }
+      fixture.detectChanges();
+    };
+    const click = async (name: string) => {
+      must(t.button(name)).click();
+      await settle();
+    };
+    await settle();
+    return { ...t, fixture, settle, click, el: fixture.nativeElement as HTMLElement };
+  }
+
+  /** The server has the first bundle, with A claimed in it. */
+  function store(t: T) {
+    const bundleId = sent(t)[0].id;
+    t.server.list = [
+      ...listed(),
+      create(BundleSchema, { id: bundleId, number: 2, owner: { displayName: '我', me: true } }),
+    ];
+    t.server.order = order({ items: [item('A', { bundle: bundleId })] });
+    t.server.product = box({
+      bundles: [count(1, NINE), { ...count(2, { A: 1 }), id: bundleId }],
+    });
+  }
+
+  it('lets nothing be changed while it is out, and then shows and sends what went out', async () => {
+    const { t, first } = await sendA();
+    for (const name of ['增加 B 款', '減少 A 款']) {
+      expect(inDialog(name)?.disabled).toBe(true);
+      must(inDialog(name)).click();
+    }
+    expect([...must(dialog()).querySelectorAll('input')].every((i) => i.disabled)).toBe(true);
+    await t.settle();
+    expect(shown()).toEqual(A);
+    t.groupBuys.listBundles.mockRejectedValue(lost());
+    first.reject(lost());
+    await t.settle();
+    expect(alert()).toBe(UNSURE);
+    expect(shown()).toEqual(A);
+    expect(inDialog('再試一次')?.disabled).toBe(false);
+    must(inDialog('再試一次')).click();
+    await t.settle();
+    expect(sent(t)).toHaveLength(2);
+    expect(sent(t)[1].pieces).toEqual(A);
+    sameEveryTime(t);
+  });
+
+  it('is still known after leaving the page, whatever a read says meanwhile', async () => {
+    const { t, first } = await sendA();
+    const u = await comeBack(t);
+    // Not stored yet: this read finds no such bundle.
+    await u.click('開新的一套（我當主人）');
+    expect(alert()).toBe(UNSURE);
+    expect(shown()).toEqual(A);
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    expect(inDialog('減少 A 款')?.disabled).toBe(true);
+    u.groupBuys.saveMyOrder.mockReturnValueOnce(out<Saved>().promise);
+    must(inDialog('再試一次')).click();
+    await u.settle();
+    expect(sent(u)).toHaveLength(2);
+    sameEveryTime(u);
+    first.reject(lost());
+    await u.settle();
+    // The second one is still out: the first one's read proves nothing.
+    expect(shown()).toEqual(A);
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+  });
+
+  it('frees the choice in the new dialog once it settled and a read finds nothing', async () => {
+    const { t, first } = await sendA();
+    const u = await comeBack(t);
+    await u.click('開新的一套（我當主人）');
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    first.reject(lost());
+    await u.settle();
+    expect(alert()).toBeUndefined();
+    expect(shown()).toEqual(A);
+    expect(inDialog('增加 B 款')?.disabled).toBe(false);
+  });
+
+  it('closes the new dialog as opened when the first answer comes late', async () => {
+    const { t, first } = await sendA();
+    const u = await comeBack(t);
+    await u.click('開新的一套（我當主人）');
+    store(u);
+    first.resolve({ order: u.server.order, cancelled: false });
+    await left(u);
+    expect(dialog()).toBeNull();
+    expect(u.toast.mock.calls).toEqual([['已開新的一套']]);
+    expect(sent(u)).toHaveLength(1);
+    expect(u.el.querySelectorAll('[data-bundle]')).toHaveLength(2);
+  });
+
+  it('shows the bundle on the page when the first answer comes with no dialog open', async () => {
+    const { t, first } = await sendA();
+    const u = await comeBack(t);
+    expect(u.el.querySelectorAll('[data-bundle]')).toHaveLength(1);
+    store(u);
+    first.resolve({ order: u.server.order, cancelled: false });
+    await u.settle();
+    await u.settle();
+    expect(u.el.querySelectorAll('[data-bundle]')).toHaveLength(2);
+  });
+
+  it('is not freed by a read that began before the request settled', async () => {
+    const { t, first } = await sendA();
+    const u = await comeBack(t);
+    const early = out<Bundle[]>();
+    u.groupBuys.listBundles.mockReturnValueOnce(early.promise);
+    must(u.button('開新的一套（我當主人）')).click();
+    await u.settle();
+    // The first one settles without an answer, and its own read fails.
+    u.groupBuys.listBundles.mockRejectedValueOnce(lost());
+    first.reject(lost());
+    await u.settle();
+    early.resolve(listed());
+    await u.settle();
+    expect(alert()).toBe(UNSURE);
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    must(inDialog('再試一次')).click();
+    await u.settle();
+    expect(sent(u)).toHaveLength(2);
+    sameEveryTime(u);
+  });
+
+  it('takes the bundle as the server has it when the first one was stored after all', async () => {
+    const { t, first } = await sendA();
+    first.reject(lost());
+    await t.settle();
+    // The read after it found nothing: another choice may go out.
+    must(inDialog('減少 A 款')).click();
+    await t.settle();
+    must(inDialog('增加 B 款')).click();
+    await t.settle();
+    t.groupBuys.saveMyOrder.mockImplementationOnce(async () => {
+      store(t);
+      throw conflict();
+    });
+    must(inDialog(OPEN)).click();
+    await left(t);
+    expect(sent(t).map((o) => o.pieces)).toEqual([A, B]);
+    expect(dialog()).toBeNull();
+    expect(t.toast.mock.calls).toEqual([['已開新的一套']]);
+    const opened = must(t.el.querySelector(`[data-bundle="${sent(t)[0].id}"]`));
+    expect(t.text(opened.querySelector('[data-piece="sA"]'))).toContain('你認領了');
+    expect(t.text(opened.querySelector('[data-piece="sB"]'))).not.toContain('你認領了');
+    expect(t.cart.openings()).toEqual([]);
+  });
+
+  it('writes the usual sentence for a conflict when there is no such bundle', async () => {
+    const t = await chooseA();
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(conflict());
+    must(inDialog(OPEN)).click();
+    await t.settle();
+    expect(alert()).toBe('剛剛有人改過，請再看一次。');
+    expect(inDialog('增加 B 款')?.disabled).toBe(false);
+    expect(t.groupBuys.listBundles).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays locked after a conflict whose read fails', async () => {
+    const t = await chooseA();
+    t.groupBuys.listBundles.mockRejectedValue(lost());
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(conflict());
+    must(inDialog(OPEN)).click();
+    await t.settle();
+    expect(alert()).toBe(UNSURE);
+    expect(shown()).toEqual(A);
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+  });
+
+  it('is not forgotten when something else is saved and the selection is emptied', async () => {
+    const { t, first } = await sendA();
+    t.groupBuys.listBundles.mockRejectedValue(lost());
+    first.reject(lost());
+    await t.settle();
+    must(inDialog('先不要')).click();
+    await left(t);
+    t.cart.clear();
+    await TestBed.inject(GroupBuyShop).load('g1');
+    await t.settle();
+    await t.click('開新的一套（我當主人）');
+    expect(alert()).toBe(UNSURE);
+    must(inDialog('再試一次')).click();
+    await t.settle();
+    expect(sent(t)).toHaveLength(2);
+    sameEveryTime(t);
+  });
+
+  it('shows what was sent rather than the choice, whoever sent it', async () => {
+    const t = await setup({ order: order() });
+    const waiting = signal<typeof A | undefined>(undefined);
+    const run = vi.fn(async () => {});
+    const piece = (letter: string) => ({
+      specId: id(letter),
+      name: `${letter} 款`,
+      price: 220n,
+      max: 1,
+      maxReason: '',
+    });
+    const data: OpenBundleData = {
+      pieces: [piece('A'), piece('B')],
+      bundlePrice: 440n,
+      firstTime: false,
+      sent: waiting,
+      opened: signal(false),
+      run,
+    };
+    TestBed.inject(UiDialog).open(OpenBundleDialog, { data });
+    await t.settle();
+    await t.click('增加 B 款');
+    expect(shown()).toEqual(B);
+    waiting.set(A);
+    await t.settle();
+    expect(shown()).toEqual(A);
+    await t.click('再試一次');
+    expect(run.mock.calls).toEqual([[A]]);
+  });
+
+  it('sent with the order is offered again as it was, not as a new choice', async () => {
+    const t = await chooseA({ order: undefined });
+    must(inDialog(OPEN)).click();
+    await left(t);
+    const waiting = t.cart.openings()[0];
+    t.fixture.destroy();
+
+    const draft = TestBed.inject(OrderDraft);
+    draft.use('g1');
+    draft.setDetails(
+      { ...EMPTY_PICKUP, type: PickupType.SELF },
+      { platform: ContactPlatform.LINE, handle: 'xiaoming', note: '' },
+    );
+    const confirm = TestBed.createComponent(ConfirmPageComponent);
+    const settled = async () => {
+      confirm.detectChanges();
+      await confirm.whenStable();
+      await new Promise((r) => setTimeout(r));
+      confirm.detectChanges();
+    };
+    await settled();
+    const first = out<Saved>();
+    t.groupBuys.saveMyOrder.mockReturnValueOnce(first.promise);
+    const send = [...confirm.nativeElement.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('送出訂單'),
+    );
+    must(send).click();
+    await settled();
+    confirm.destroy();
+
+    const u = await visit(t);
+    await u.click('不開這一套');
+    await u.click('開新的一套（我當主人）');
+    expect(alert()).toBe(UNSURE);
+    expect(shown()).toEqual(A);
+    expect(inDialog('增加 B 款')?.disabled).toBe(true);
+    must(inDialog('再試一次')).click();
+    await left(u);
+    // Without an order it goes with the ordering steps, unchanged.
+    expect(sent(u)).toHaveLength(1);
+    expect(u.cart.openings()).toEqual([waiting]);
   });
 });
 

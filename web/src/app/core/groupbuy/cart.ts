@@ -40,6 +40,17 @@ export interface PendingOpening {
   pieces: { specId: string; quantity: number }[];
 }
 
+/** An opening that was sent to the server and has not been told apart yet. */
+interface SentOpening {
+  opening: PendingOpening;
+  /** Requests carrying it that have not settled. */
+  flying: number;
+  /** One of them settled without saying whether it was stored. */
+  lost: boolean;
+  /** How often it was sent, so that a read knows if another try started meanwhile. */
+  sends: number;
+}
+
 /** Said where a figure leaves out a proxy fee the saved order has (design 9.2). */
 export const PROXY_FEE_APART = '代購費另計，存好後在訂單看';
 
@@ -452,8 +463,13 @@ export class GroupBuyCart {
 
   /** The ID to open a new bundle of a product with, until it is known to be open. */
   private readonly openingIds = new Map<string, string>();
-  /** By product: an opening that was sent and may or may not have been stored. */
-  private readonly unresolved = new Map<string, PendingOpening>();
+  /**
+   * By ID: openings that were sent and may or may not have been stored. Kept
+   * here and not in a dialog or page, which can go while a request is out.
+   */
+  private readonly sent = signal<ReadonlyMap<string, SentOpening>>(new Map());
+  /** IDs of this tab's openings that are known to be open. */
+  private readonly opened = signal<ReadonlySet<string>>(new Set());
 
   /** Claims waiting for the ordering steps. */
   readonly pendingClaims = computed(() => this.state().claims);
@@ -536,7 +552,10 @@ export class GroupBuyCart {
     });
   }
 
-  /** Forgets the selection (on leaving, signing out, or after saving elsewhere). */
+  /**
+   * Forgets the selection (on leaving, signing out, or after saving elsewhere).
+   * An opening whose outcome is unknown stays known: see forgetSentOpenings.
+   */
   clear(): void {
     this.state.set({
       groupBuyId: '',
@@ -550,8 +569,13 @@ export class GroupBuyCart {
       claims: [],
       openings: [],
     });
+  }
+
+  /** Someone else uses the tab from here: what was sent is not theirs. */
+  forgetSentOpenings(): void {
     this.openingIds.clear();
-    this.unresolved.clear();
+    this.sent.set(new Map());
+    this.opened.set(new Set());
   }
 
   /**
@@ -695,29 +719,91 @@ export class GroupBuyCart {
     return id;
   }
 
-  /** The bundle with the kept ID is open (or waits in the cart): the next one takes another. */
+  /** The kept ID is used up (its bundle waits in the cart): the next one takes another. */
   forgetOpeningId(productId: string, id: string): void {
     if (this.openingIds.get(productId) === id) this.openingIds.delete(productId);
-    if (this.unresolved.get(productId)?.id === id) this.unresolved.delete(productId);
   }
 
   /**
-   * The opening of the product whose outcome is unknown. Only this very one
-   * may be sent again: under the same ID the server takes a different choice
-   * as more claims on the bundle.
+   * The opening of the product that was sent and whose outcome is unknown,
+   * from the moment it is sent. Only this very one may be sent again.
    */
-  unresolvedOpening(productId: string): PendingOpening | undefined {
-    return this.unresolved.get(productId);
+  sentOpening(productId: string): PendingOpening | undefined {
+    return [...this.sent().values()].find((s) => s.opening.productId === productId)?.opening;
   }
 
-  /** Keeps an opening as sent until its outcome is known. */
-  holdOpening(opening: PendingOpening): void {
-    this.unresolved.set(opening.productId, opening);
+  /** Whether the bundle this tab opened with that ID is known to be there. */
+  isOpened(id: string): boolean {
+    return this.opened().has(id);
   }
 
-  /** It was refused, or the server has no such bundle: the choice is free again. */
-  releaseOpening(productId: string): void {
-    this.unresolved.delete(productId);
+  /**
+   * To be called with an opening as its request goes out; every call is
+   * followed by one openingSettled. Returns what to send: while an earlier
+   * try is unknown that is the earlier one, whatever was asked.
+   */
+  sendOpening(opening: PendingOpening): PendingOpening {
+    const before = this.sent().get(opening.id);
+    const kept = before?.opening ?? opening;
+    this.keepSent(opening.id, {
+      opening: kept,
+      flying: (before?.flying ?? 0) + 1,
+      lost: before?.lost ?? false,
+      sends: (before?.sends ?? 0) + 1,
+    });
+    return kept;
+  }
+
+  /**
+   * A request with the opening failed. `refused` is the server's word that
+   * this request wrote nothing; it frees the choice only when no other try is
+   * still out or was lost. Success is openingOpened.
+   */
+  openingSettled(id: string, refused: boolean): void {
+    const s = this.sent().get(id);
+    if (!s) return;
+    const next = { ...s, flying: s.flying - 1, lost: s.lost || !refused };
+    if (next.flying === 0 && !next.lost) this.release(id);
+    else this.keepSent(id, next);
+  }
+
+  /**
+   * Taken before reading whether the bundle is there; openingAbsent wants it
+   * back. Undefined while a request is out: a read then proves nothing.
+   */
+  readMark(id: string): number | undefined {
+    const s = this.sent().get(id);
+    return s?.flying === 0 ? s.sends : undefined;
+  }
+
+  /** A read started at `mark` has no such bundle: the choice is free again. */
+  openingAbsent(id: string, mark: number | undefined): void {
+    if (mark !== undefined && this.readMark(id) === mark) this.release(id);
+  }
+
+  /** The bundle is there: nothing of its opening waits, and the next one takes another ID. */
+  openingOpened(productId: string, id: string): void {
+    const waits = this.state().openings.some((o) => o.id === id);
+    if (!waits && !this.sent().has(id) && this.openingIds.get(productId) !== id) return;
+    this.forgetOpeningId(productId, id);
+    this.dropSent(id);
+    if (waits) this.removeOpening(id);
+    this.opened.update((ids) => new Set(ids).add(id));
+  }
+
+  private keepSent(id: string, sent: SentOpening): void {
+    this.sent.update((all) => new Map(all).set(id, sent));
+  }
+
+  private dropSent(id: string): void {
+    this.sent.update((all) => new Map([...all].filter(([key]) => key !== id)));
+  }
+
+  /** The next try keeps the ID, in case the server stores the earlier one after all. */
+  private release(id: string): void {
+    const productId = this.sent().get(id)?.opening.productId;
+    if (productId) this.openingIds.set(productId, id);
+    this.dropSent(id);
   }
 
   /** Forgets a kept selection (signing out, or another user signed in). */

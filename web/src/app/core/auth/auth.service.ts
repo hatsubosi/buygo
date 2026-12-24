@@ -163,6 +163,7 @@ export class AuthService {
   private async leave(message: string): Promise<void> {
     this.clear();
     this.cart.clear();
+    this.cart.forgetSentOpenings();
     this.cart.discardStash();
     this.draft.clear();
     await this.router.navigateByUrl('/');
@@ -281,6 +282,7 @@ export class AuthService {
     if (this.restarting) return true;
     this.restarting = true;
     this.cart.clear();
+    this.cart.forgetSentOpenings();
     this.cart.discardStash();
     this.draft.clear();
     try {

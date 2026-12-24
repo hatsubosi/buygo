@@ -752,6 +752,84 @@ describe('claims sent with the ordering steps', () => {
     const back = [...r.el.querySelectorAll('a')].find((a) => a.textContent?.includes('回去調整'));
     expect(back?.getAttribute('href')).toBe('/g/g1/p/box');
   });
+
+  const conflict = () =>
+    new ConnectError('x', Code.Aborted, undefined, [
+      { desc: ErrorDetailSchema, value: create(ErrorDetailSchema, { reason: 'CONFLICT' }) },
+    ]);
+  const sentOpenings = (t: Awaited<ReturnType<typeof waiting>>['t']) =>
+    t.groupBuys.saveMyOrder.mock.calls.map(([r]) => r.openBundles);
+
+  it('shows the bundle as opened after a conflict when an earlier try had stored it', async () => {
+    const { t, r } = await waiting();
+    // The server holds two of A in it, not the one that waits here.
+    const product = opened();
+    must(product.bundle).bundles.push(
+      create(ProductSchema, {
+        bundle: { bundles: [{ id: 'new', number: 3, pieces: [{ specId: 'a', claimed: 2 }] }] },
+      }).bundle!.bundles[0],
+    );
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: groupBuy(),
+      products: [...PRODUCTS, product],
+    });
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(
+      create(OrderSchema, {
+        id: 'o1',
+        groupBuyId: 'g1',
+        noticeAgreedAt: timestampFromDate(new Date()),
+        items: [
+          {
+            id: 'i1',
+            specId: 'a',
+            bundleId: 'new',
+            bundleNumber: 3,
+            productName: '公仔',
+            specName: 'A 款',
+            quantity: 2,
+            unitPrice: 220n,
+            status: OrderItemStatus.UNORDERED,
+          },
+        ],
+        bundles: [{ bundleId: 'new', productId: 'box', number: 3 }],
+      }),
+    );
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(conflict());
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(r.el.querySelector('[role="alert"]')).toBeNull();
+    const text = r.el.textContent ?? '';
+    expect(text).toContain('「公仔」新的一套已經開好了');
+    expect(text).toContain('公仔・A 款・第 3 套 ×2');
+    expect(text).not.toContain('新的一套 ×1');
+    expect(t.cart.openings()).toEqual([]);
+    // Nothing goes again by itself; the rest goes without the opening.
+    expect(t.groupBuys.saveMyOrder).toHaveBeenCalledTimes(1);
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(sentOpenings(t)).toEqual([[opening], undefined]);
+  });
+
+  it('keeps the opening and writes the usual sentence for another conflict', async () => {
+    const { t, r } = await waiting();
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(conflict());
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(must(r.el.querySelector('[role="alert"]')).textContent).toContain(
+      '剛剛有人改過，請再看一次。',
+    );
+    expect(t.cart.openings()).toEqual([opening]);
+  });
+
+  it('sends the same opening again after a lost answer', async () => {
+    const { t, r } = await waiting();
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(new ConnectError('x', Code.Unavailable));
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(sentOpenings(t)).toEqual([[opening], [opening]]);
+  });
 });
 
 describe('a claim under whole-order pricing', () => {

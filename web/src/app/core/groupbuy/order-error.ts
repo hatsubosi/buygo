@@ -48,8 +48,24 @@ const OUTCOME_UNKNOWN: readonly Code[] = [
 ];
 
 /** Whether the server itself turned the request down, so that nothing was written. */
-export function isRefusal(err: unknown): boolean {
+function isRefusal(err: unknown): boolean {
   return err instanceof ConnectError && !OUTCOME_UNKNOWN.includes(err.code);
+}
+
+/**
+ * The order is not as this request thought (CONFLICT). For an opening: this
+ * request wrote nothing, but its ID may be a bundle the member has already.
+ */
+export function isConflict(err: unknown): boolean {
+  return orderErrorDetail(err)?.reason === 'CONFLICT';
+}
+
+/**
+ * Whether a failed save with an opening settles what became of it: the server
+ * refused it for a reason other than the bundle being there already.
+ */
+export function refusesOpening(err: unknown): boolean {
+  return isRefusal(err) && !isConflict(err);
 }
 
 /** What the screen knows of the bundle an action was about, to name it. */

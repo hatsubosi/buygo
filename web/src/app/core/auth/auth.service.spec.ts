@@ -166,6 +166,8 @@ describe('AuthService', () => {
       const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
+      const cart = TestBed.inject(GroupBuyCart);
+      cart.sendOpening({ id: 'x', productId: 'box', pieces: [] });
       await auth.logout();
 
       expect(fetchMock).toHaveBeenCalledWith('/auth/logout', {
@@ -175,6 +177,7 @@ describe('AuthService', () => {
       expect(auth.user()).toBeNull();
       expect(navigate).toHaveBeenCalledWith('/');
       expect(toast.show).toHaveBeenCalledWith('已登出');
+      expect(cart.sentOpening('box')).toBeUndefined();
     });
 
     it('keeps the user and shows an error when the server refuses', async () => {
@@ -454,11 +457,13 @@ describe('AuthService', () => {
 
     it('another user: drops the cart, the draft and the kept selection, and starts the tab again', async () => {
       const { cart, draft } = await tabOf('u1');
+      cart.sendOpening({ id: 'x', productId: 'box', pieces: [] });
       leave();
       getMe.mockResolvedValueOnce({ me: meAs('u2') });
       await comeBack();
 
       expect(cart.count()).toBe(0);
+      expect(cart.sentOpening('box')).toBeUndefined();
       expect(cart.groupBuyId()).toBe('');
       expect(draft.pickup().recipientName).toBe('');
       expect(draft.groupBuyId()).toBe('');
@@ -503,11 +508,13 @@ describe('AuthService', () => {
 
     it('signed out elsewhere: drops everything and starts again as a guest', async () => {
       const { cart, draft } = await tabOf('u1');
+      cart.sendOpening({ id: 'x', productId: 'box', pieces: [] });
       leave();
       getMe.mockResolvedValueOnce({});
       await comeBack();
 
       expect(cart.count()).toBe(0);
+      expect(cart.sentOpening('box')).toBeUndefined();
       expect(draft.pickup().recipientName).toBe('');
       expect(reload).toHaveBeenCalledTimes(1);
 
