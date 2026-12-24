@@ -47,8 +47,8 @@ interface SentOpening {
   flying: number;
   /** One of them settled without saying whether it was stored. */
   lost: boolean;
-  /** How often it was sent, so that a read knows if another try started meanwhile. */
-  sends: number;
+  /** The latest try. Never used twice, so a read knows if any other try started since. */
+  lastTry: number;
 }
 
 /** Said where a figure leaves out a proxy fee the saved order has (design 9.2). */
@@ -468,6 +468,8 @@ export class GroupBuyCart {
    * here and not in a dialog or page, which can go while a request is out.
    */
   private readonly sent = signal<ReadonlyMap<string, SentOpening>>(new Map());
+  /** Counts tries over all openings; it never starts again, unlike what is kept of one. */
+  private tries = 0;
   /** IDs of this tab's openings that are known to be open. */
   private readonly opened = signal<ReadonlySet<string>>(new Set());
 
@@ -749,7 +751,7 @@ export class GroupBuyCart {
       opening: kept,
       flying: (before?.flying ?? 0) + 1,
       lost: before?.lost ?? false,
-      sends: (before?.sends ?? 0) + 1,
+      lastTry: ++this.tries,
     });
     return kept;
   }
@@ -773,7 +775,7 @@ export class GroupBuyCart {
    */
   readMark(id: string): number | undefined {
     const s = this.sent().get(id);
-    return s?.flying === 0 ? s.sends : undefined;
+    return s?.flying === 0 ? s.lastTry : undefined;
   }
 
   /** A read started at `mark` has no such bundle: the choice is free again. */

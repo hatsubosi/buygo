@@ -1460,6 +1460,37 @@ describe('an opening with no answer yet', () => {
     expect(run.mock.calls).toEqual([[A]]);
   });
 
+  it('is not freed by a read from before it, after the first one was freed', async () => {
+    const { t, first } = await sendA();
+    t.groupBuys.listBundles.mockRejectedValueOnce(lost());
+    first.reject(lost());
+    await t.settle();
+    must(inDialog('先不要')).click();
+    await left(t);
+    const slow = out<Bundle[]>();
+    t.groupBuys.listBundles.mockReturnValueOnce(slow.promise);
+    must(t.button('開新的一套（我當主人）')).click();
+    await t.settle();
+    // On a new page a quick read finds nothing: another choice may go out.
+    const u = await comeBack(t);
+    await u.click('開新的一套（我當主人）');
+    await u.click('增加 B 款');
+    u.groupBuys.saveMyOrder.mockRejectedValue(lost());
+    u.groupBuys.listBundles.mockRejectedValueOnce(lost());
+    must(inDialog(OPEN)).click();
+    await u.settle();
+    expect(alert()).toBe(UNSURE);
+    slow.resolve(listed());
+    await u.settle();
+    expect(alert()).toBe(UNSURE);
+    expect(shown()).toEqual(B);
+    expect(inDialog('增加 C 款')?.disabled).toBe(true);
+    must(inDialog('再試一次')).click();
+    await u.settle();
+    expect(sent(u).map((o) => o.pieces)).toEqual([A, B, B]);
+    expect(new Set(sent(u).map((o) => o.id)).size).toBe(1);
+  });
+
   it('sent with the order is offered again as it was, not as a new choice', async () => {
     const t = await chooseA({ order: undefined });
     must(inDialog(OPEN)).click();
