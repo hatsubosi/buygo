@@ -282,6 +282,10 @@ func TestRule_PX35_LetterRechecks(t *testing.T) {
 		{"the switch is off", exec(`UPDATE users SET notify_activity = false WHERE id = ?`, userID)},
 	}
 	accepted := append([]change{
+		{"the line is gone, the order stays", func(t *testing.T, d decided) {
+			d.sh.save(t, d.ctx, d.sh.order(want(d.sh.s, 1)))
+			d.sh.save(t, d.ctx, d.sh.order(service.DesiredQuantity{SpecID: d.spec, Quantity: 0}))
+		}},
 		{"the line is gone", func(t *testing.T, d decided) {
 			d.sh.dropLine(t, d.ctx, d.spec)
 		}},
