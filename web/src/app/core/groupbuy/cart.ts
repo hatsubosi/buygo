@@ -45,13 +45,14 @@ export interface SpecBounds {
 
 /**
  * The member's non-failed quantity per spec on their order (OR-03). Lines of
- * products they proposed are left out: those are not chosen here and are never
- * sent with a save (see proposedLines).
+ * products they proposed and lines of bundle claims are left out: those are
+ * not chosen here and are never sent with a save (see proposedLines and
+ * bundleLines). A save that leaves them out keeps them as they are (A-3).
  */
 export function quantitiesFromOrder(order: Order | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const it of order?.items ?? []) {
-    if (it.status === ITEM_FAILED || it.memberProposed) continue;
+    if (it.status === ITEM_FAILED || it.memberProposed || it.bundleId) continue;
     out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
   }
   return out;
@@ -61,7 +62,8 @@ export function quantitiesFromOrder(order: Order | undefined): Map<string, numbe
 export function lockedFromOrder(order: Order | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const it of order?.items ?? []) {
-    if (it.status === ITEM_FAILED || it.status === ITEM_UNORDERED || it.memberProposed) continue;
+    if (it.status === ITEM_FAILED || it.status === ITEM_UNORDERED) continue;
+    if (it.memberProposed || it.bundleId) continue;
     out.set(it.specId, (out.get(it.specId) ?? 0) + it.quantity);
   }
   return out;
@@ -132,7 +134,8 @@ export function memberPrice(item: Priced, vip: boolean): bigint {
  * already holds keeps its unit price (VP-03); only an increase is at today's
  * memberPrice. A reduction takes the latest unordered lines first, the larger
  * ID at equal times, as the server does (OR-05). Lines of a whole-order order
- * have no price of their own and count at today's.
+ * have no price of their own and count at today's. Bundle claims are no part
+ * of a spec's quantity (bundleLines counts them).
  */
 export function specGoods(
   spec: Priced & { id: string },
@@ -142,7 +145,7 @@ export function specGoods(
 ): bigint {
   const today = memberPrice(spec, vip);
   const lines = (order?.items ?? []).filter(
-    (i) => i.specId === spec.id && i.status !== ITEM_FAILED,
+    (i) => i.specId === spec.id && i.status !== ITEM_FAILED && !i.bundleId,
   );
   let held = 0;
   let sum = 0n;
@@ -163,9 +166,14 @@ export function specGoods(
   return sum;
 }
 
-/** A read-only row of the summary: a product the member proposed, on their order. */
+/**
+ * A read-only row of the summary: something on the order that is not chosen
+ * with a stepper.
+ */
 export interface ProposedLine {
   specId: string;
+  /** The opened bundle of a bundle claim; a spec can be claimed in several. */
+  bundleId?: string;
   name: string;
   quantity: number;
   amount: bigint;
@@ -182,20 +190,50 @@ export function proposedLines(
   proposed: readonly Product[] = [],
   vip = false,
 ): ProposedLine[] {
+  return readOnlyLines(order, (it) => it.memberProposed, proposed, vip);
+}
+
+/**
+ * The non-failed lines of the member's bundle claims, one row per spec and
+ * bundle, named 「…・第 1 套」. Priced as proposedLines, from the listed
+ * products.
+ */
+export function bundleLines(
+  order: Order | undefined,
+  products: readonly Product[] = [],
+  vip = false,
+): ProposedLine[] {
+  return readOnlyLines(order, (it) => !!it.bundleId, products, vip);
+}
+
+/** A line's name as the server has it, with which bundle a claim is in. */
+export function orderLineName(it: OrderItem): string {
+  const name = it.specName ? `${it.productName}・${it.specName}` : it.productName;
+  return it.bundleId ? `${name}・第 ${it.bundleNumber} 套` : name;
+}
+
+function readOnlyLines(
+  order: Order | undefined,
+  include: (it: OrderItem) => boolean,
+  products: readonly Product[],
+  vip: boolean,
+): ProposedLine[] {
   const out = new Map<string, ProposedLine>();
   for (const it of order?.items ?? []) {
-    if (!it.memberProposed || it.status === ITEM_FAILED) continue;
-    const spec = proposed.flatMap((p) => p.specs).find((s) => s.id === it.specId);
+    if (!include(it) || it.status === ITEM_FAILED) continue;
+    const spec = products.flatMap((p) => p.specs).find((s) => s.id === it.specId);
     const price = it.unitPrice ?? (spec ? memberPrice(spec, vip) : 0n);
-    const line = out.get(it.specId) ?? {
+    const key = `${it.specId}|${it.bundleId}`;
+    const line = out.get(key) ?? {
       specId: it.specId,
-      name: it.specName ? `${it.productName}・${it.specName}` : it.productName,
+      ...(it.bundleId ? { bundleId: it.bundleId } : {}),
+      name: orderLineName(it),
       quantity: 0,
       amount: 0n,
     };
     line.quantity += it.quantity;
     line.amount += price * BigInt(it.quantity);
-    out.set(it.specId, line);
+    out.set(key, line);
   }
   return [...out.values()];
 }
@@ -211,7 +249,7 @@ function compareOrdered(a: OrderItem, b: OrderItem): number {
 
 /**
  * An estimate of the goods amount in TWD (specGoods over the chosen specs,
- * and proposedLines).
+ * proposedLines and bundleLines).
  * While nothing differs from `order` it is the server's own amount. Shown as
  * 估計 before saving; after saving the order's amounts are what counts.
  */
@@ -227,6 +265,7 @@ export function estimatedGoods(
   }
   let sum = 0n;
   for (const l of proposedLines(order, proposed, vip)) sum += l.amount;
+  for (const l of bundleLines(order, products, vip)) sum += l.amount;
   for (const p of products) {
     for (const s of p.specs) sum += specGoods(s, quantities.get(s.id) ?? 0, order, vip);
   }
@@ -292,11 +331,15 @@ export class GroupBuyCart {
   readonly proposedLines = computed(() =>
     proposedLines(this.state().order, this.state().proposed, this.state().vip),
   );
-  /** Units in the summary: the choice and the proposed lines. */
+  /** The member's bundle claims: shown, not chosen. */
+  readonly bundleLines = computed(() =>
+    bundleLines(this.state().order, this.state().products, this.state().vip),
+  );
+  /** Units in the summary: the choice, the bundle claims and the proposed lines. */
   readonly count = computed(
     () =>
       totalCount(this.state().quantities) +
-      this.proposedLines().reduce((n, l) => n + l.quantity, 0),
+      [...this.bundleLines(), ...this.proposedLines()].reduce((n, l) => n + l.quantity, 0),
   );
   /** Estimated goods in TWD; label it 估計 (see estimatedGoods). */
   readonly estimate = computed(() =>
@@ -479,8 +522,16 @@ export class GroupBuyCart {
     return q > 0 && checkQuantity(this.bounds(specId), q - 1) === undefined;
   }
 
-  /** Sets a spec's total; refused (returning the problem) when out of bounds. */
+  /**
+   * Sets a spec's total; refused (returning the problem) when out of bounds. A
+   * piece of a bundle product is claimed in a named bundle, never chosen here
+   * (BD-15), so any quantity of it is refused.
+   */
   set(specId: string, qty: number): QuantityProblem | undefined {
+    const spec = this.state()
+      .products.flatMap((p) => p.specs)
+      .find((x) => x.id === specId);
+    if (spec?.bundleQuantity !== undefined) return 'QUANTITY_EXCEEDED';
     const problem = checkQuantity(this.bounds(specId), qty);
     if (problem || qty < 0 || !Number.isInteger(qty)) return problem ?? 'BELOW_LOCKED';
     this.state.update((s) => {

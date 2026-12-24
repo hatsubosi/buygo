@@ -18,7 +18,7 @@
       <div class="stack">
         <ui-sheet [heading]="'訂購內容 · ' + cart.count() + ' 件'">
           <a uiSheetAction class="change ui-hit" [routerLink]="['/g', id()]">修改</a>
-          @for (line of lines(); track line.specId) {
+          @for (line of lines(); track line.specId + (line.bundleId ?? '')) {
             <ui-summary-line
               [label]="line.name + ' ×' + line.quantity"
               [value]="digits(line.amount)"

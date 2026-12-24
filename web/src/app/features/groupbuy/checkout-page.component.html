@@ -44,7 +44,7 @@
 
       <ui-summary uiSide class="side" role="region" aria-label="訂單摘要" [heading]="heading()">
         <a uiSummaryAction class="change ui-hit" [routerLink]="['/g', id()]">改商品</a>
-        @for (line of lines(); track line.specId) {
+        @for (line of lines(); track line.specId + (line.bundleId ?? '')) {
           <ui-summary-line
             [label]="line.name + ' ×' + line.quantity"
             [value]="digits(line.amount)"

@@ -274,6 +274,8 @@ export function lineName(product: Product, spec: ProductSpec): string {
 
 export interface SummaryLine {
   specId: string;
+  /** Set on a bundle claim (ProposedLine.bundleId), never on a chosen spec. */
+  bundleId?: string;
   name: string;
   quantity: number;
   /** What this many costs the member (specGoods), an estimate like the total. */

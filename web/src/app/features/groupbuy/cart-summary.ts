@@ -18,7 +18,7 @@ import type { SummaryLine } from './shop';
   imports: [UiBottomBar, UiButton, UiSummary, UiSummaryLine],
   template: `
     <ui-summary class="side" role="region" aria-label="你選的商品" [heading]="heading()">
-      @for (line of lines(); track line.specId) {
+      @for (line of lines(); track line.specId + (line.bundleId ?? '')) {
         <ui-summary-line [label]="line.name + ' ×' + line.quantity" [value]="digits(line.amount)" />
       }
       <ui-summary-line sum label="商品小計（估計）" [value]="subtotal()" />

@@ -179,6 +179,7 @@ export class CheckoutPageComponent {
       this.cart.vip(),
       this.cart.order(),
     ),
+    ...this.cart.bundleLines(),
     ...this.cart.proposedLines(),
   ]);
   /** 運費（自取）once a pickup is chosen here. */

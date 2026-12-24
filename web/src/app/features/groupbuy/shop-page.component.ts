@@ -131,6 +131,7 @@ export class ShopPageComponent {
       this.cart.vip(),
       this.cart.order(),
     ),
+    ...this.cart.bundleLines(),
     ...this.cart.proposedLines(),
   ]);
   /** The summary shows while one can order, or to reach an existing order. */

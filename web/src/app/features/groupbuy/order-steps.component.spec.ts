@@ -94,9 +94,9 @@ function withProposedLine() {
   });
 }
 
-async function setup<T>(component: new () => T, gb = groupBuy()) {
+async function setup<T>(component: new () => T, gb = groupBuy(), products = PRODUCTS) {
   const groupBuys = {
-    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products: PRODUCTS }),
+    getGroupBuy: vi.fn().mockResolvedValue({ groupBuy: gb, products }),
     getMyGroupBuyOrder: vi.fn().mockResolvedValue(undefined),
     getMyOrders: vi.fn().mockResolvedValue({ orders: [] }),
     saveMyOrder: vi.fn().mockResolvedValue({ cancelled: false }),
@@ -423,6 +423,118 @@ describe('ConfirmPageComponent', () => {
   it('cannot send once the group buy is closed', async () => {
     const t = await ready(groupBuy(LifecycleStatus.CLOSED));
     expect(t.button('送出訂單')?.disabled).toBe(true);
+  });
+});
+
+/** A box whose pieces are claimed in opened bundles. */
+const BOX = create(ProductSchema, {
+  id: 'box',
+  name: '公仔',
+  bundle: { priceTotal: 2640n },
+  specs: [{ id: 'a', name: 'A 款', priceFinal: 220n, bundleQuantity: 1 }],
+});
+
+function claim(bundle: number) {
+  return {
+    id: `c${bundle}`,
+    specId: 'a',
+    bundleId: `b${bundle}`,
+    bundleNumber: bundle,
+    productName: '公仔',
+    specName: 'A 款',
+    quantity: 1,
+    status: OrderItemStatus.UNORDERED,
+    unitPrice: 220n,
+  };
+}
+
+/** One snack and a claim in each of two bundles, stored with a pickup. */
+function withClaims(snacks = 1) {
+  return create(OrderSchema, {
+    id: 'o1',
+    groupBuyId: 'g1',
+    goodsAmount: BigInt(snacks) * 320n + 440n,
+    noticeAgreedAt: timestampFromDate(new Date()),
+    items: [
+      ...(snacks ? [{ id: 'i1', specId: 's1', quantity: snacks, unitPrice: 320n, status: 1 }] : []),
+      claim(1),
+      claim(2),
+    ],
+  });
+}
+
+describe('an order with bundle claims', () => {
+  async function confirm(order = withClaims()) {
+    const t = await setup(ConfirmPageComponent, groupBuy(), [...PRODUCTS, BOX]);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(order);
+    filled(t);
+    const r = await render(t);
+    return { t, r };
+  }
+
+  it('saves the ordinary items only, so the claims stay as they are', async () => {
+    const { t, r } = await confirm();
+    t.cart.set('s1', 2);
+    await r.settle();
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(t.groupBuys.saveMyOrder).toHaveBeenCalledTimes(1);
+    expect(t.groupBuys.saveMyOrder.mock.calls[0][0].items).toEqual([{ specId: 's1', quantity: 2 }]);
+    expect(t.groupBuys.saveMyOrder.mock.calls[0][0].openBundles).toBeUndefined();
+  });
+
+  it('lists each claim read-only and adds it to the total', async () => {
+    const { t, r } = await confirm();
+    t.cart.set('s1', 2);
+    await r.settle();
+    const text = r.el.textContent ?? '';
+    expect(text).toContain('公仔・A 款・第 1 套 ×1');
+    expect(text).toContain('公仔・A 款・第 2 套 ×1');
+    expect(text).toContain('訂購內容 · 4 件');
+    // 2 snacks, 2 claims and the store fee of 60.
+    expect(text).toContain('NT$1,140');
+  });
+
+  it('does not offer to cancel once only claims are left', async () => {
+    const { t, r } = await confirm();
+    t.cart.set('s1', 0);
+    await r.settle();
+    expect(r.button('取消訂單')).toBeUndefined();
+    expect(r.button('送出訂單')).toBeDefined();
+  });
+
+  it("keeps the emptied order of a bundle's owner (BD-22)", async () => {
+    const order = create(OrderSchema, {
+      id: 'o1',
+      groupBuyId: 'g1',
+      noticeAgreedAt: timestampFromDate(new Date()),
+      items: [{ id: 'i1', specId: 's1', quantity: 1, unitPrice: 320n, status: 1 }],
+      bundles: [{ bundleId: 'b1', number: 1 }],
+    });
+    const { t, r } = await confirm(order);
+    t.cart.set('s1', 0);
+    await r.settle();
+    expect(r.button('取消訂單')).toBeUndefined();
+    expect(r.button('送出訂單')).toBeDefined();
+  });
+
+  it('checkout lists the claims beside the choice', async () => {
+    const t = await setup(CheckoutPageComponent, groupBuy(), [...PRODUCTS, BOX]);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withClaims());
+    filled(t);
+    const r = await render(t);
+    const side = must(r.el.querySelector('ui-summary'));
+    expect(side.textContent).toContain('公仔・A 款・第 1 套 ×1');
+    expect(side.textContent).toContain('你選了 3 件');
+  });
+
+  it('group buy page lists the claims in the summary', async () => {
+    const t = await setup(ShopPageComponent, groupBuy(), [...PRODUCTS, BOX]);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withClaims());
+    const r = await render(t);
+    const side = must(r.el.querySelector('app-cart-summary ui-summary'));
+    expect(side.textContent).toContain('公仔・A 款・第 1 套 ×1');
+    expect(side.textContent).toContain('NT$760');
   });
 });
 

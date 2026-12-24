@@ -99,6 +99,7 @@ export class ConfirmPageComponent {
       this.cart.vip(),
       this.cart.order(),
     ),
+    ...this.cart.bundleLines(),
     ...this.cart.proposedLines(),
   ]);
   protected readonly atOrder = computed(() => {
@@ -163,7 +164,8 @@ export class ConfirmPageComponent {
 
   /**
    * Every quantity of the order was taken away: saving would leave it without
-   * a single item, which cancels it (OR-13). A failed item stays on the order.
+   * a single item, which cancels it (OR-13). A failed item stays on the order,
+   * as does an emptied order of a bundle's owner (BD-22).
    */
   protected readonly cancels = computed(() => {
     const order = this.shop.order();
@@ -171,6 +173,7 @@ export class ConfirmPageComponent {
       !!order &&
       this.cart.count() === 0 &&
       this.cart.changed() &&
+      order.bundles.length === 0 &&
       order.items.every((i) => i.status !== OrderItemStatus.FAILED)
     );
   });

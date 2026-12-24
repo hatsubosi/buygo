@@ -13,6 +13,7 @@ import {
 import {
   CART_STASH_KEY,
   GroupBuyCart,
+  bundleLines,
   checkQuantity,
   desiredChanges,
   estimatedGoods,
@@ -157,6 +158,79 @@ describe('products the member proposed (design 9.2)', () => {
     c.start('gb', products, withMine(mine(1, OrderItemStatus.UNORDERED, 90n)), false, proposed);
     expect(c.restore('u1')).toBe(true);
     expect(c.desired()).toEqual([{ specId: 's', quantity: 3 }]);
+  });
+});
+
+describe('bundle claims on the order (BD-15)', () => {
+  const claim = (bundle: number, quantity: number, status = OrderItemStatus.UNORDERED) =>
+    create(OrderItemSchema, {
+      specId: 'a',
+      bundleId: `b${bundle}`,
+      bundleNumber: bundle,
+      productName: '公仔',
+      specName: 'A 款',
+      quantity,
+      status,
+      unitPrice: 220n,
+    });
+  const box = create(ProductSchema, {
+    id: 'box',
+    bundle: {},
+    specs: [{ id: 'a', priceFinal: 230n, bundleQuantity: 3 }],
+  });
+  const all = [...products, box];
+  // Two shirts and three claims of the same piece in two bundles.
+  const claimed = () =>
+    create(OrderSchema, {
+      items: [item('s', 2), claim(1, 2, OrderItemStatus.ORDERED), claim(2, 1)],
+      goodsAmount: 50n + 660n,
+    });
+
+  it('keeps them out of the choice and of what is saved', () => {
+    expect([...quantitiesFromOrder(claimed())]).toEqual([['s', 2]]);
+    expect([...lockedFromOrder(claimed())]).toEqual([]);
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', all, claimed());
+    expect(c.desired()).toEqual([]);
+    expect(c.set('s', 3)).toBeUndefined();
+    expect(c.desired()).toEqual([{ specId: 's', quantity: 3 }]);
+  });
+
+  it('adds them to the goods beside a changed choice, each at its own price', () => {
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', all, claimed());
+    expect(c.estimate()).toBe(710n);
+    c.set('s', 3);
+    expect(c.estimate()).toBe(75n + 660n);
+  });
+
+  it('shows one read-only row for each piece of each bundle and counts them', () => {
+    expect(bundleLines(claimed(), all)).toEqual([
+      { specId: 'a', bundleId: 'b1', name: '公仔・A 款・第 1 套', quantity: 2, amount: 440n },
+      { specId: 'a', bundleId: 'b2', name: '公仔・A 款・第 2 套', quantity: 1, amount: 220n },
+    ]);
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', all, claimed());
+    expect(c.count()).toBe(5);
+  });
+
+  it("prices a whole-order claim, which has no price, at today's", () => {
+    const o = create(OrderSchema, {
+      items: [create(OrderItemSchema, { specId: 'a', bundleId: 'b1', quantity: 2 })],
+    });
+    expect(bundleLines(o, all)[0].amount).toBe(460n);
+  });
+
+  it('refuses choosing a piece, a kept selection included', () => {
+    const c = TestBed.inject(GroupBuyCart);
+    c.start('gb', all, claimed());
+    expect(c.set('a', 1)).toBe('QUANTITY_EXCEEDED');
+    sessionStorage.setItem(
+      CART_STASH_KEY,
+      JSON.stringify({ groupBuyId: 'gb', userId: 'u1', quantities: [['a', 1]] }),
+    );
+    c.restore('u1');
+    expect(c.desired()).toEqual([]);
   });
 });
 
