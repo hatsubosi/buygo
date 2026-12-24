@@ -82,9 +82,10 @@ interface Drawn {
           [label]="appoint ? '主人的使用者 ID' : '新主人的使用者 ID'"
           [lookup]="data.lookupUser"
           (picked)="pick($event)"
+          (edited)="edited.set(true)"
         />
         <app-flow-status [flow]="flow" [numbers]="numbers" (retry)="flow.load()" />
-        @if (flow.drawn(); as d) {
+        @if (!edited() && flow.drawn(); as d) {
           @if (d.preview; as preview) {
             <p data-testid="change-text">{{ text() }}</p>
             @if (warning(); as w) {
@@ -109,7 +110,7 @@ interface Drawn {
           uiButton="primary"
           type="button"
           [submitting]="flow.sending()"
-          [disabled]="!flow.ready() || !flow.drawn()?.preview"
+          [disabled]="edited() || !flow.ready() || !flow.drawn()?.preview"
           (click)="confirm()"
         >
           {{ confirmLabel() }}
@@ -134,6 +135,9 @@ export class OwnerDialogComponent {
   });
   private readonly tried = signal(false);
 
+  /** The ID field changed since its lookup: what is drawn is about another text. */
+  protected readonly edited = signal(false);
+
   private user: PickedUser | null = null;
   private newId = '';
 
@@ -154,7 +158,7 @@ export class OwnerDialogComponent {
   /** 請小美當主人, once somebody was looked up. */
   protected readonly confirmLabel = computed(() => {
     if (!this.appoint) return '換主人';
-    const name = this.flow.drawn()?.user.name;
+    const name = this.edited() ? undefined : this.flow.drawn()?.user.name;
     return name ? `請${named(name)}當主人` : '指定主人';
   });
 
@@ -171,6 +175,7 @@ export class OwnerDialogComponent {
   protected pick(user: PickedUser): void {
     if (user.id !== this.user?.id) this.newId = crypto.randomUUID();
     this.user = user;
+    this.edited.set(false);
     void this.flow.reload();
   }
 

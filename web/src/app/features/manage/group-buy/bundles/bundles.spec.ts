@@ -371,7 +371,14 @@ async function render<C>(component: Type<C>, data: object) {
     input.value = userId;
     await click('查詢');
   };
-  return { el, ref, settle, button, click, text, find };
+  /** Types in the ID field without pressing 查詢. */
+  const type = async (userId: string) => {
+    const input = must(el.querySelector<HTMLInputElement>('[data-testid="user-id"]'));
+    input.value = userId;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+  return { el, ref, settle, button, click, text, find, type };
 }
 
 const ownerData = (of: Partial<OwnerDialogData> = {}): OwnerDialogData => ({
@@ -552,6 +559,63 @@ describe('the owner dialog after a CONFLICT', () => {
     await t.click('換主人');
     expect(t.text('flow-notice')).toContain('第 1 套的主人現在是「阿明」');
     expect(t.el.querySelector('ui-load-error')).not.toBeNull();
+    expect(t.button('換主人')?.disabled).toBe(true);
+  });
+});
+
+describe('a user ID edited after its lookup', () => {
+  it.each([
+    ['換主人', ownerData(), '換主人', 'change'],
+    ['開新的一套', ownerData({ mode: 'appoint', bundleId: '' }), '請「阿哲」當主人', 'open'],
+    ['移給別人', moveData(), '移過去', 'move'],
+  ] as const)('%s waits for 查詢 again', async (name, data, confirm, write) => {
+    const component: Type<unknown> =
+      name === '移給別人' ? MoveDialogComponent : OwnerDialogComponent;
+    const send = (data as unknown as Record<string, ReturnType<typeof vi.fn>>)[write];
+    const t = await render(component, data);
+    await t.find('u-zhe');
+    const button = must(t.button(confirm));
+    expect(button.disabled).toBe(false);
+    await t.type('u-other');
+    expect(button.disabled).toBe(true);
+    expect(t.text('change-text')).toBe('');
+    button.click();
+    await t.settle();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('移給別人 previews the owner again once the field is emptied', async () => {
+    const data = moveData();
+    const t = await render(MoveDialogComponent, data);
+    await t.find('u-zhe');
+    await t.type('');
+    expect(t.text('change-text')).toContain('移給「小美」');
+    await t.click('移過去');
+    expect(calls(data.move)[0]).toMatchObject({ toUserId: 'u-mei' });
+  });
+
+  it('drops the answer for an ID the field no longer holds', async () => {
+    let answer: () => void = () => undefined;
+    const slow = vi.fn(
+      (id: string) =>
+        new Promise<ReturnType<typeof create<typeof UserRefSchema>>>((done) => {
+          answer = () => done(create(UserRefSchema, { id, displayName: '阿哲' }));
+        }),
+    );
+    const data = ownerData({ lookupUser: slow });
+    const t = await render(OwnerDialogComponent, data);
+    await t.find('u-zhe');
+    await t.type('u-other');
+    answer();
+    await t.settle();
+    expect(data.preview).not.toHaveBeenCalled();
+    expect(t.button('換主人')?.disabled).toBe(true);
+  });
+
+  it('換主人 stays off for who already owns the bundle, with nothing to preview', async () => {
+    const t = await render(OwnerDialogComponent, ownerData());
+    await t.find('u-mei');
+    expect(t.el.textContent).toContain('「小美」已經是第 1 套的主人');
     expect(t.button('換主人')?.disabled).toBe(true);
   });
 });

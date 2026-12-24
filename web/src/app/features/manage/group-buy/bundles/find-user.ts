@@ -20,9 +20,15 @@ export interface PickedUser {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [UiButton, UiField, UiInput],
   template: `
-    <form class="find" (submit)="find($event, field.value)">
+    <form class="find" (submit)="find($event, field)">
       <ui-field [label]="label()" [error]="error()">
-        <input uiInput #field autocomplete="off" data-testid="user-id" />
+        <input
+          uiInput
+          #field
+          autocomplete="off"
+          data-testid="user-id"
+          (input)="edited.emit(field.value.trim())"
+        />
       </ui-field>
       <button uiButton="secondary" type="submit" [submitting]="finding()">查詢</button>
     </form>
@@ -35,13 +41,16 @@ export class FindUserComponent {
   readonly label = input.required<string>();
   readonly lookup = input.required<(id: string) => Promise<UserRef | undefined>>();
   readonly picked = output<PickedUser>();
+  /** The field changed, so the last lookup no longer speaks for it; its new text. */
+  readonly edited = output<string>();
 
   protected readonly error = signal('');
   protected readonly finding = signal(false);
 
-  protected async find(event: Event, typed: string): Promise<void> {
+  protected async find(event: Event, field: HTMLInputElement): Promise<void> {
     event.preventDefault();
-    const id = typed.trim().toLowerCase();
+    const typed = () => field.value.trim().toLowerCase();
+    const id = typed();
     if (!id) {
       this.error.set('請貼上使用者 ID');
       return;
@@ -50,6 +59,8 @@ export class FindUserComponent {
     this.finding.set(true);
     try {
       const user = await this.lookup()(id);
+      // An answer for an ID the field no longer holds is dropped.
+      if (typed() !== id) return;
       if (user) {
         this.ref.dirty.set(true);
         this.picked.emit({ id: user.id, name: user.displayName });

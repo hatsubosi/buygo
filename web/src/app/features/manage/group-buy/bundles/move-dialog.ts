@@ -102,10 +102,11 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
               label="移給誰（使用者 ID，不填就是主人）"
               [lookup]="data.lookupUser"
               (picked)="pick($event)"
+              (edited)="edit($event)"
             />
           }
         }
-        @if (!stale() && flow.drawn(); as d) {
+        @if (!stale() && !edited() && flow.drawn(); as d) {
           @if (d.line; as line) {
             @if (line.share.quantity > 1) {
               <ui-stepper
@@ -144,7 +145,7 @@ const MAYBE_MOVED = '這一筆已經變了，可能已經移過。請關閉後�
             uiButton="primary"
             type="button"
             [submitting]="flow.sending()"
-            [disabled]="!flow.ready() || !flow.drawn()?.preview"
+            [disabled]="edited() || !flow.ready() || !flow.drawn()?.preview"
             (click)="confirm()"
           >
             移過去
@@ -171,6 +172,9 @@ export class MoveDialogComponent {
   private readonly tried = signal(false);
   /** A lost answer and a line that changed: offering it again could move twice. */
   protected readonly stale = signal(false);
+
+  /** The ID field holds text that was not looked up. */
+  protected readonly edited = signal(false);
 
   private target: PickedUser | null = null;
   private quantity: number | null = null;
@@ -216,6 +220,15 @@ export class MoveDialogComponent {
 
   protected pick(user: PickedUser): void {
     this.target = user;
+    this.edited.set(false);
+    void this.flow.reload();
+  }
+
+  /** An emptied field means the owner, as its label says; other text waits for 查詢. */
+  protected edit(typed: string): void {
+    this.edited.set(!!typed);
+    if (typed) return;
+    this.target = null;
     void this.flow.reload();
   }
 
