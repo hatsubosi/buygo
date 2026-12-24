@@ -233,3 +233,63 @@ button.s:focus-visible {
     color: var(--danger);
   }
 }
+
+/* The way to the review page: one row, the whole of it pressed. */
+.review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin-bottom: 14px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.review:hover {
+  color: var(--accent-hover);
+}
+
+.proposed {
+  display: block;
+  margin-top: 14px;
+}
+
+.proposed ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proposed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.proposed__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.proposed__text .muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.proposed__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

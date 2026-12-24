@@ -20,6 +20,13 @@
       <p class="note" role="status">團購已封存，商品不能再修改。</p>
     }
 
+    @if (reviewRow(); as waiting) {
+      <a class="review" [routerLink]="['/manage/g', groupBuy()?.id, 'products', 'proposals']">
+        <span>成員提出的商品：{{ waiting }}</span>
+        <ui-icon name="chevron-right" />
+      </a>
+    }
+
     @if (rows().length === 0) {
       <ui-empty message="還沒有商品" />
     } @else {
@@ -122,6 +129,55 @@
             </button>
           }
         }
+      </ui-sheet>
+    }
+
+    @if (proposedRows().length > 0) {
+      <ui-sheet class="proposed" heading="成員提出的商品" uiReread>
+        <ul>
+          @for (p of proposedRows(); track p.id) {
+            <li [attr.data-proposed]="p.id">
+              <span class="proposed__text">
+                <strong>{{ p.name }}</strong>
+                <span class="muted">{{ p.who }} 提出 · {{ p.price }} · 已訂 {{ p.ordered }}</span>
+              </span>
+              @if (!archived()) {
+                <span class="proposed__acts">
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'修改 ' + p.name"
+                    (click)="edit(p.id)"
+                  >
+                    修改
+                  </button>
+                  <button
+                    uiButton="secondary"
+                    size="small"
+                    type="button"
+                    [attr.aria-label]="'把 ' + p.name + ' 轉成上架商品'"
+                    [submitting]="converting() === p.id"
+                    (click)="convert(p)"
+                  >
+                    轉成上架商品
+                  </button>
+                  @if (p.deletable) {
+                    <button
+                      uiButton="secondary"
+                      size="small"
+                      type="button"
+                      [attr.aria-label]="'刪除 ' + p.name"
+                      (click)="remove(p)"
+                    >
+                      刪除
+                    </button>
+                  }
+                </span>
+              }
+            </li>
+          }
+        </ul>
       </ui-sheet>
     }
 

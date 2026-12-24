@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { create } from '@bufbuild/protobuf';
@@ -8,11 +9,15 @@ import { LifecycleStatus } from '../../../../core/api/gen/buygo/v1/common_pb';
 import {
   GroupBuySchema,
   GroupBuySettingsSchema,
+  OrderItemStatus,
+  OrderSchema,
   PricingMode,
   ProductInputSchema,
   ProductSchema,
+  ProxyFeeKind,
   RoundingMethod,
   type GroupBuy,
+  type Order,
   type Product,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
@@ -21,6 +26,7 @@ import { ManagerService } from '../../../../core/manager/manager.service';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
+import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import type { ProductEditorData } from './product-editor';
@@ -74,15 +80,28 @@ interface Options {
   products?: Product[];
   getError?: unknown;
   result?: string;
+  /** What members proposed and is not listed yet. */
+  proposed?: Product[];
+  /** Spec summary rows: a spec with no quantities has no order line. */
+  summary?: { specId: string; quantities: unknown[] }[];
+  orders?: Order[];
+  /** Proposals waiting for review, as the frame read it. */
+  waiting?: number;
+  /** What the confirm dialog answers. */
+  confirmed?: boolean;
 }
 
 async function setup(o: Options = {}) {
   const groupBuys = {
     getGroupBuy: o.getError
       ? vi.fn().mockRejectedValue(o.getError)
-      : vi
-          .fn()
-          .mockResolvedValue({ groupBuy: o.gb ?? groupBuy(), products: o.products ?? PRODUCTS }),
+      : vi.fn().mockResolvedValue({
+          groupBuy: o.gb ?? groupBuy(),
+          products: o.products ?? PRODUCTS,
+          proposedProducts: o.proposed ?? [],
+        }),
+    convertProposedProduct: vi.fn().mockResolvedValue(undefined),
+    listVips: vi.fn().mockResolvedValue([]),
     addProduct: vi.fn().mockResolvedValue(PRODUCTS[0]),
     updateProduct: vi.fn().mockResolvedValue(PRODUCTS[0]),
     deleteProduct: vi.fn().mockResolvedValue(undefined),
@@ -90,14 +109,27 @@ async function setup(o: Options = {}) {
   };
   const uploads = { upload: vi.fn() };
   const opened: { options: { data: ProductEditorData; fullOnPhone?: boolean } }[] = [];
+  const confirms: UiConfirmData[] = [];
   const dialog = {
-    open: vi.fn((_c: unknown, options: { data: ProductEditorData; fullOnPhone?: boolean }) => {
+    open: vi.fn((c: unknown, options: { data: ProductEditorData; fullOnPhone?: boolean }) => {
+      if (c === UiConfirmDialog) {
+        confirms.push(options.data as unknown as UiConfirmData);
+        return { closed: of(o.confirmed ?? false) };
+      }
       opened.push({ options });
       return { closed: of(o.result) };
     }),
   };
   const toast = { show: vi.fn(), error: vi.fn() };
-  const manager = { showGroupBuy: vi.fn(), reopenFrame: vi.fn() };
+  const manager = {
+    showGroupBuy: vi.fn(),
+    reopenFrame: vi.fn(),
+    pendingProposalCount: signal<number | null>(o.waiting ?? 0),
+    getSpecSummary: vi.fn().mockResolvedValue({ rows: o.summary ?? [] }),
+    listGroupBuyOrders: vi
+      .fn()
+      .mockResolvedValue({ orders: o.orders ?? [], pageInfo: { total: o.orders?.length ?? 0 } }),
+  };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -124,7 +156,20 @@ async function setup(o: Options = {}) {
   const button = (text: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === text);
   const data = () => must(opened.at(-1)).options.data;
-  return { fixture, el, groupBuys, manager, uploads, dialog, toast, opened, data, settle, button };
+  return {
+    confirms,
+    fixture,
+    el,
+    groupBuys,
+    manager,
+    uploads,
+    dialog,
+    toast,
+    opened,
+    data,
+    settle,
+    button,
+  };
 }
 
 describe('ProductsPageComponent', () => {
@@ -298,5 +343,131 @@ describe('ProductsPageComponent', () => {
     const t = await setup({ gb });
     must(t.button('新增商品')).click();
     expect(t.data().wholeOrder).toBe(true);
+  });
+});
+
+/** ¥12,650 at 0.215, rounded up: NT$2,720, with 3% of fee 82 a piece. */
+const OWN = create(ProductSchema, {
+  id: 'px',
+  name: '限定玩偶',
+  priceOriginal: '12650',
+  priceFinal: 2720n,
+  memberProposed: true,
+  proposer: { id: 'u-wang', displayName: '王小明' },
+  specs: [{ id: 'sx', isDefault: true, orderedQuantity: 2 }],
+});
+
+function proxyGroupBuy(mode = PricingMode.PER_ITEM) {
+  return groupBuy({
+    settings: create(GroupBuySettingsSchema, {
+      sourceCurrency: 'JPY',
+      exchangeRate: '0.215',
+      pricingMode: mode,
+      rounding: { method: RoundingMethod.CEIL, digit: 0 },
+      proxy: { proposalsOpen: true, feeKind: ProxyFeeKind.PERCENT, feePercent: '3' },
+    }),
+  });
+}
+
+const theirs = (o: { wholeOrder?: boolean } = {}) =>
+  create(OrderSchema, {
+    id: 'o1',
+    user: { id: 'u-wang' },
+    // Design example 2: 3000 listed and 2 × 12650 proposed; the fee is 164.
+    proxyFee: 164n,
+    items: [
+      { specId: 'sp-default', quantity: 1, status: OrderItemStatus.UNORDERED },
+      {
+        specId: 'sx',
+        quantity: 2,
+        status: OrderItemStatus.UNORDERED,
+        memberProposed: true,
+        unitProxyFee: o.wholeOrder ? undefined : 82n,
+      },
+    ],
+  });
+
+describe('ProductsPageComponent with proposed products', () => {
+  const review = (el: HTMLElement) => el.querySelector('a.review');
+  const act = (el: HTMLElement, label: string) =>
+    el.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+
+  it('leads to the review page with the number waiting', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), waiting: 3 });
+    expect(review(t.el)?.textContent?.trim()).toBe('成員提出的商品：3 筆待審核');
+    expect(review(t.el)?.getAttribute('href')).toBe('/manage/g/g1/products/proposals');
+    TestBed.resetTestingModule();
+    const none = await setup({ gb: proxyGroupBuy() });
+    expect(review(none.el)?.textContent).toContain('沒有待審核的');
+    TestBed.resetTestingModule();
+    const plain = await setup();
+    expect(review(plain.el)).toBeNull();
+  });
+
+  it('lists them in a part of their own, with who proposed each', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN] });
+    const row = must(t.el.querySelector('[data-proposed="px"]'));
+    expect(row.textContent).toContain('限定玩偶');
+    expect(row.textContent).toContain('王小明 提出 · ¥12,650 · NT$2,720 · 已訂 2');
+    // Not among the listed ones.
+    expect(t.el.querySelector('[data-testid="products-table"]')?.textContent).not.toContain(
+      '限定玩偶',
+    );
+  });
+
+  it.each([
+    ['no line', [{ specId: 'sx', quantities: [] }], true],
+    ['a line, a failed one too', [{ specId: 'sx', quantities: [{}] }], false],
+    ['nothing known', [], false],
+  ])('offers 刪除 only with %s', async (_, summary, offered) => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN], summary });
+    expect(!!act(t.el, '刪除 限定玩偶')).toBe(offered);
+    expect(act(t.el, '修改 限定玩偶')).not.toBeNull();
+  });
+
+  it('修改 opens the editor on it', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN] });
+    must(act(t.el, '修改 限定玩偶')).click();
+    expect(t.opened[0].options.data.product?.id).toBe('px');
+  });
+
+  it.each([
+    ['per item', PricingMode.PER_ITEM, false],
+    ['whole order', PricingMode.WHOLE_ORDER, true],
+  ])('names the fee that converting drops (%s), then converts', async (_, mode, wholeOrder) => {
+    const t = await setup({
+      gb: proxyGroupBuy(mode),
+      proposed: [OWN],
+      orders: [theirs({ wholeOrder })],
+      confirmed: true,
+    });
+    must(act(t.el, '把 限定玩偶 轉成上架商品')).click();
+    await t.settle();
+    expect(t.confirms[0].title).toBe('轉成上架商品？');
+    expect(t.confirms[0].body).toBe(
+      '轉成之後大家都看得到「限定玩偶」與來源連結，也都能訂。王小明這一筆的代購費 NT$164 會拿掉；他已經付清的話會變成應退。不能轉回來。',
+    );
+    expect(t.groupBuys.convertProposedProduct).not.toHaveBeenCalled();
+    await t.confirms[0].run();
+    expect(t.groupBuys.convertProposedProduct).toHaveBeenCalledWith('px');
+    expect(t.toast.show).toHaveBeenCalledWith('已轉成上架商品');
+  });
+
+  it('says nothing of a fee when none goes', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN], orders: [] });
+    must(act(t.el, '把 限定玩偶 轉成上架商品')).click();
+    await t.settle();
+    expect(t.confirms[0].body).toBe(
+      '轉成之後大家都看得到「限定玩偶」與來源連結，也都能訂。不能轉回來。',
+    );
+  });
+
+  it('does not ask while the order cannot be read', async () => {
+    const t = await setup({ gb: proxyGroupBuy(), proposed: [OWN] });
+    t.manager.listGroupBuyOrders.mockRejectedValue(new ConnectError('x', Code.Unavailable));
+    must(act(t.el, '把 限定玩偶 轉成上架商品')).click();
+    await t.settle();
+    expect(t.confirms).toEqual([]);
+    expect(t.toast.error).toHaveBeenCalledWith('連不上伺服器，請再試一次');
   });
 });

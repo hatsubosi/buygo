@@ -15,15 +15,20 @@ import {
   PricingMode,
   type Product,
   type ProductInput,
+  type ProductSpec,
+  type Order,
 } from '../../../../core/api/gen/buygo/v1/groupbuy_pb';
 import type { ImagePurpose } from '../../../../core/api/gen/buygo/v1/upload_pb';
 import { GroupBuyService } from '../../../../core/groupbuy/groupbuy.service';
+import { formatPrice, formatTwd, groupDigits } from '../../../../core/groupbuy/money-format';
 import { Busy } from '../../../../core/layout/busy';
 import { ImageUploadService } from '../../../../core/upload/image-upload.service';
 import { ImageError } from '../../../../core/upload/shrink-image';
 import { UiButton } from '../../../../shared/ui/button/button';
+import { UiConfirmDialog, type UiConfirmData } from '../../../../shared/ui/dialog/confirm-dialog';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiFold } from '../../../../shared/ui/fold/fold';
+import { UiIcon } from '../../../../shared/ui/icon/icon';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiReread } from '../../../../shared/ui/reread/reread';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
@@ -40,6 +45,29 @@ import {
   type ProductEditorData,
 } from './product-editor';
 import { productRows } from './product-rows';
+import { feeDropped, pricerOf } from '../proposals/review-view';
+
+/** Orders read per page while looking for the proposer's. */
+const LOOKUP_PAGE = 100;
+
+/** One product a member proposed, not listed yet. */
+interface ProposedRow {
+  id: string;
+  name: string;
+  who: string;
+  /** ¥12,800 · NT$2,752 */
+  price: string;
+  ordered: number;
+  /** No order line, not even a failed one: it can be deleted (PR-05). */
+  deletable: boolean;
+}
+
+/** What converting `name` does; `fee` is what `who` stops paying, 0 for nothing. */
+export function convertText(name: string, who: string, fee: bigint): string {
+  const dropped =
+    fee > 0n ? `${who}這一筆的代購費 ${formatTwd(fee)} 會拿掉；他已經付清的話會變成應退。` : '';
+  return `轉成之後大家都看得到「${name}」與來源連結，也都能訂。${dropped}不能轉回來。`;
+}
 
 /** Server messages written for the organizer (PR-05, PR-07, field limits). */
 const SAY = [Code.FailedPrecondition, Code.InvalidArgument];
@@ -74,6 +102,7 @@ export function pricingNote(gb: GroupBuy | null): string {
     UiButton,
     UiEmpty,
     UiFold,
+    UiIcon,
     UiLoadError,
     UiNotFound,
     UiPage,
@@ -101,9 +130,36 @@ export class ProductsPageComponent implements OnInit {
   protected readonly notFound = signal(false);
   protected readonly groupBuy = signal<GroupBuy | null>(null);
   protected readonly products = signal<Product[]>([]);
+  protected readonly proposed = signal<Product[]>([]);
+  /** Specs with no line at all; null while that cannot be told. */
+  private readonly unlined = signal<ReadonlySet<string> | null>(null);
+  protected readonly converting = signal('');
 
   protected readonly currency = computed(() => this.groupBuy()?.settings?.sourceCurrency ?? '');
   protected readonly rows = computed(() => productRows(this.products(), this.currency()));
+  protected readonly proposedRows = computed<ProposedRow[]>(() => {
+    const currency = this.currency();
+    const unlined = this.unlined();
+    return this.proposed().map((p) => {
+      const spec: ProductSpec | undefined = p.specs[0];
+      const name = spec?.name ? `${p.name}・${spec.name}` : p.name;
+      return {
+        id: p.id,
+        name,
+        who: p.proposer?.displayName ?? '',
+        price: `${formatPrice(currency, p.priceOriginal)} · ${formatTwd(p.priceFinal)}`,
+        ordered: p.specs.reduce((n, s) => n + s.orderedQuantity, 0),
+        deletable: !!unlined && p.specs.every((s) => unlined.has(s.id)),
+      };
+    });
+  });
+  /** 「3 筆待審核」 on the row that leads to the review page; null hides the row. */
+  protected readonly reviewRow = computed(() => {
+    const waiting = this.manager.pendingProposalCount() ?? 0;
+    const open = this.groupBuy()?.settings?.proxy?.proposalsOpen;
+    if (waiting > 0) return `${groupDigits(String(waiting))} 筆待審核`;
+    return open || this.proposed().length > 0 ? '沒有待審核的' : null;
+  });
   protected readonly note = computed(() => pricingNote(this.groupBuy()));
   /** An archived group buy is read-only (GB-09). */
   protected readonly archived = computed(
@@ -137,6 +193,19 @@ export class ProductsPageComponent implements OnInit {
     this.groupBuy.set(res.groupBuy);
     this.manager.showGroupBuy(res.groupBuy);
     this.products.set(res.products);
+    const proposed = res.proposedProducts ?? [];
+    this.proposed.set(proposed);
+    this.unlined.set(proposed.length > 0 ? await this.readUnlined() : null);
+  }
+
+  private async readUnlined(): Promise<ReadonlySet<string> | null> {
+    try {
+      const { rows } = await this.manager.getSpecSummary(this.id);
+      return new Set(rows.filter((r) => r.quantities.length === 0).map((r) => r.specId));
+    } catch {
+      // Without it no 刪除 is offered; the editor still asks the server.
+      return null;
+    }
   }
 
   protected add(startWithTemplate = false): void {
@@ -146,8 +215,82 @@ export class ProductsPageComponent implements OnInit {
   /** Opens the editor; an archived group buy's products only show (GB-09). */
   protected edit(productId: string, focusSpecId?: string): void {
     if (this.archived()) return;
-    const product = this.products().find((p) => p.id === productId);
+    const product = this.find(productId);
     if (product) this.open(product, false, focusSpecId);
+  }
+
+  private find(productId: string): Product | undefined {
+    return [...this.products(), ...this.proposed()].find((p) => p.id === productId);
+  }
+
+  protected remove(row: ProposedRow): void {
+    const data: UiConfirmData = {
+      title: '刪除這項商品？',
+      body: `「${row.name}」會刪掉，無法復原。`,
+      action: '刪除',
+      run: () => this.guard(() => this.groupBuys.deleteProduct(row.id)),
+    };
+    this.dialog.open(UiConfirmDialog, { data }).closed.subscribe((done) => {
+      if (!done) return;
+      this.toast.show('已刪除');
+      void this.reload();
+    });
+  }
+
+  /**
+   * 轉成上架商品: the confirmation names the proxy fee that goes, read from
+   * the proposer's order as it is now (PX-32).
+   */
+  protected async convert(row: ProposedRow): Promise<void> {
+    const product = this.find(row.id);
+    const gb = this.groupBuy();
+    if (!product || !gb || this.converting()) return;
+    this.converting.set(row.id);
+    let fee = 0n;
+    try {
+      const proposer = product.proposer?.id ?? '';
+      const order = await this.findOrder(proposer);
+      if (order) {
+        const vips = gb.vipExchangeRate ? await this.groupBuys.listVips(this.id) : [];
+        fee = feeDropped(
+          pricerOf(gb),
+          order,
+          product,
+          this.proposed(),
+          vips.some((u) => u.id === proposer),
+        );
+      }
+    } catch (err) {
+      this.toast.error(rpcServerText(err, SAY));
+      return;
+    } finally {
+      this.converting.set('');
+    }
+    const data: UiConfirmData = {
+      title: '轉成上架商品？',
+      body: convertText(row.name, row.who, fee),
+      action: '轉成上架商品',
+      run: () => this.guard(() => this.groupBuys.convertProposedProduct(row.id)),
+    };
+    this.dialog.open(UiConfirmDialog, { data }).closed.subscribe((done) => {
+      if (!done) return;
+      this.toast.show('已轉成上架商品');
+      void this.reload();
+    });
+  }
+
+  private async findOrder(userId: string): Promise<Order | undefined> {
+    for (let offset = 0; ; offset += LOOKUP_PAGE) {
+      const res = await this.manager.listGroupBuyOrders({
+        groupBuyId: this.id,
+        query: '',
+        page: { limit: LOOKUP_PAGE, offset },
+      });
+      const hit = res.orders.find((o) => o.user?.id === userId);
+      if (hit) return hit;
+      const total = res.pageInfo?.total ?? 0;
+      if (res.orders.length === 0 || offset + res.orders.length >= total) return undefined;
+    }
   }
 
   private open(
