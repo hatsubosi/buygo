@@ -67,7 +67,8 @@ func writeNotifications(tx *gorm.DB, rows []notify.Pending) error {
 			OR EXISTS (SELECT 1 FROM events e WHERE e.id = v.context_id
 				AND e.discord_webhook_url IS NOT NULL AND e.discord_webhook_failed_at IS NULL)
 		ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL
-		DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`,
+		DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at,
+			context_id = excluded.context_id`,
 		pq.Array(ids), pq.Array(kinds), pq.Array(users), pq.Array(contexts), pq.Array(subjects),
 		pq.Array(created), pq.Array(notBefore), kindArray(notify.ChannelKinds)).Error
 }

@@ -1366,7 +1366,7 @@ PreviewBundleChange 是一個唯讀快照，呼叫同一批 domain 函式，不�
 **寄件匣（`notifications`）**：要告訴某人一件事的寫入，在**同一筆交易**裡多寫一列；寄信是之後的事。列裡只有種類與 ID（沒有金額、個資、網址），寄的時候才讀現在的資料。
 
 - 要寫哪些列由 service 在改資料之前決定（付款寫入是 `payment.Write.Notify`），repository 一個函式寫入：先依 `(kind, subject_id, user_id)` 去重並排序，ID 在 Go 裡產生（UUIDv7），一句 `INSERT … SELECT … FROM unnest(…)`。
-- `ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at`。索引是 `NULLS NOT DISTINCT` 的部分唯一索引。撞到時 `created_at` 換新（「3 天沒寄出就放棄」從最近一次算起），`not_before` 不動（一直有新事件也不會把寄出往後推）。
+- `ON CONFLICT (kind, subject_id, user_id) WHERE claimed_at IS NULL AND done_at IS NULL DO UPDATE SET not_before = notifications.not_before, created_at = excluded.created_at, context_id = excluded.context_id`。索引是 `NULLS NOT DISTINCT` 的部分唯一索引。撞到時 `created_at` 換新（「3 天沒寄出就放棄」從最近一次算起），`not_before` 不動（一直有新事件也不會把寄出往後推）；`context_id` 換成新的（訂單取消後重建，同一件事的那一列跟著指向現在這張）。
   **不可以改成 `DO NOTHING`**：`DO UPDATE` 會鎖住那一列到寫入的交易提交，寄信排程就拿不走它；`DO NOTHING` 的話，排程可以在交易提交前拿走、讀到改之前的資料，這次的改動就沒有人通知。
 - `claimed_at` 一旦有值就永遠不清回 `NULL`（否則會撞上唯一索引）；放掉的認領靠時間過期。
 - `notifications` 沒有任何外鍵（外鍵就是一把鎖），也是鎖順序的最後一層。一次鎖它好幾列的地方（寫結果、刪除自己、清除、放棄、轉移創建者時結束未寄的提醒）一律依 `id` 上鎖。

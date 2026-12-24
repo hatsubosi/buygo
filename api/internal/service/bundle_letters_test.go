@@ -342,6 +342,25 @@ func TestRule_BD48_LetterToNewOwner(t *testing.T) {
 	})
 }
 
+// A member appointed, taken off, cancelling the empty order and appointed
+// again within the delay has one unsent row, about the order they have now.
+func TestRule_NT01_RecordedAgainAboutANewOrder(t *testing.T) {
+	f, e := mailedFigures(t)
+	u, ctx := f.buyer(t)
+	e.confirm(t, u.ID, "new@example.com")
+	f.changeTo(t, u.ID, false)
+	first := f.orderID(t, u.ID)
+	f.changeTo(t, f.other, false)
+	require.NoError(t, f.svc.CancelOrder(ctx, first))
+	f.changeTo(t, u.ID, false)
+	require.NotEqual(t, first, f.orderID(t, u.ID))
+	assert.Contains(t, f.bundleRows(t), bundleRow(t, f.shop, "bundle_owner", u.ID, f.id))
+
+	m := e.one(t)
+	assert.Equal(t, ownerSubject, m.Subject)
+	assert.Contains(t, m.Body, "\n"+appointedLine+willFallLine+"\n"+nameShownLine+"\n")
+}
+
 func forgetRows(t *testing.T, sh *shop) {
 	t.Helper()
 	require.NoError(t, sh.db.Exec(`DELETE FROM notifications`).Error)
