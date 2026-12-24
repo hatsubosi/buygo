@@ -1019,3 +1019,33 @@ describe('a bundle I own, on my order', () => {
     }
   });
 });
+
+describe('取消訂單 while owning a bundle that is settled', () => {
+  const bundle = (number: number, o: Record<string, unknown> = {}) => ({
+    bundleId: `b${number}`,
+    productName: '公仔',
+    number,
+    ...o,
+  });
+  const note = async (bundles: ReturnType<typeof bundle>[]) => {
+    const t = await setup(MyOrderPageComponent, {
+      order: order({ bundles, canCancel: false, payments: [] }),
+    });
+    return t.el.querySelector('[data-testid="locked"]')?.textContent?.trim();
+  };
+
+  it.each([{ settled: true }, { ordered: true }])(
+    'does not tell them to cancel it (%o)',
+    async (state) => {
+      expect(await note([bundle(1, state)])).toBe(
+        '你是套組的主人，那一套已經結算，不能取消訂單。要換主人請聯絡主辦人。',
+      );
+    },
+  );
+
+  it('still names the one of several that can be cancelled', async () => {
+    expect(await note([bundle(1, { settled: true }), bundle(2)])).toBe(
+      '你是第 2 套的主人。請先取消那一套，或請主辦人換主人。',
+    );
+  });
+});

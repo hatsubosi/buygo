@@ -52,6 +52,9 @@ import { lineAmount, type SummaryLine } from './shop';
       <span class="sum">
         <span class="hint">{{ count() }} 件 · {{ barNote() }}</span>
         <span class="big">{{ amount() }}</span>
+        @if (!closed() && withClaims()) {
+          <span class="hint">套組的認領到商品頁改</span>
+        }
       </span>
       <button
         uiButton="primary"

@@ -787,3 +787,51 @@ describe('a claim under whole-order pricing', () => {
     },
   );
 });
+
+describe('a full product among two openings', () => {
+  const second = (live: number) =>
+    create(ProductSchema, {
+      id: 'box2',
+      name: '盲盒',
+      specs: [{ id: 'z', name: 'Z 款', priceFinal: 100n, bundleQuantity: 1 }],
+      bundle: {
+        opening: BundleOpening.MEMBERS,
+        maxBundles: 1,
+        bundles: live ? [{ id: 'other', number: 1 }] : [],
+      },
+    });
+
+  it('is the one named and linked', async () => {
+    const t = await setup(ConfirmPageComponent, groupBuy(), [opened(), second(0)]);
+    filled(t);
+    const r = await render(t);
+    t.cart.addOpening({ id: 'new1', productId: 'box', pieces: [{ specId: 'a', quantity: 1 }] });
+    t.cart.addOpening({ id: 'new2', productId: 'box2', pieces: [{ specId: 'z', quantity: 1 }] });
+    await r.settle();
+    t.groupBuys.getGroupBuy.mockResolvedValue({
+      groupBuy: groupBuy(),
+      products: [opened(), second(1)],
+    });
+    t.groupBuys.saveMyOrder.mockRejectedValueOnce(
+      new ConnectError('x', Code.ResourceExhausted, undefined, [
+        { desc: ErrorDetailSchema, value: create(ErrorDetailSchema, { reason: 'BUNDLE_LIMIT' }) },
+      ]),
+    );
+    must(r.button('送出訂單')).click();
+    await r.settle();
+    expect(must(r.el.querySelector('[role="alert"]')).textContent).toContain('已經開滿 1 套了。');
+    const back = [...r.el.querySelectorAll('a')].find((a) => a.textContent?.includes('回去調整'));
+    expect(back?.getAttribute('href')).toBe('/g/g1/p/box2');
+  });
+});
+
+describe('claims on the list at phone width', () => {
+  it('says where they are changed in the bottom bar too', async () => {
+    const t = await setup(ShopPageComponent, groupBuy(), [...PRODUCTS, BOX]);
+    t.groupBuys.getMyGroupBuyOrder.mockResolvedValue(withClaims());
+    const r = await render(t);
+    expect(must(r.el.querySelector('app-cart-summary .bar')).textContent).toContain(
+      '套組的認領到商品頁改',
+    );
+  });
+});

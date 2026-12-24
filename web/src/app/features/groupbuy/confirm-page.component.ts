@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { OrderItemStatus, PricingMode } from '../../core/api/gen/buygo/v1/groupbuy_pb';
-import { GroupBuyCart, PROXY_FEE_APART } from '../../core/groupbuy/cart';
+import { GroupBuyCart, PROXY_FEE_APART, type PendingOpening } from '../../core/groupbuy/cart';
 import { GroupBuyService } from '../../core/groupbuy/groupbuy.service';
 import { formatTwd, groupDigits } from '../../core/groupbuy/money-format';
 import { OrderDraft, contactInit, pickupInit } from '../../core/groupbuy/order-draft';
@@ -41,6 +41,7 @@ import {
   isOpen,
   lineAmount,
   lineName,
+  openBundleCount,
   paymentTimingLabel,
   summaryLines,
   type SummaryLine,
@@ -265,47 +266,52 @@ export class ConfirmPageComponent {
         await this.router.navigate(['/g', gb.id, 'order']);
       }
     } catch (err) {
-      const failure = this.describe(err);
-      this.failure.set(failure.shown);
+      // The reread drops what is impossible now: keep what was sent, to name it.
+      const openings = [...this.cart.openings()];
       // What someone else took meanwhile leaves the list once it is read again.
-      if (failure.bundle) await this.shop.load(gb.id);
+      if (this.ofBundle(err)) await this.shop.load(gb.id);
+      this.failure.set(this.describe(err, openings));
     } finally {
       this.sending.set(false);
     }
   }
 
+  private ofBundle(err: unknown): boolean {
+    const d = orderErrorDetail(err);
+    return !!d && (!!d.bundleId || ['BUNDLE_LIMIT', 'BUNDLE_OWNER', 'CONFLICT'].includes(d.reason));
+  }
+
   /** The reason to show; a quantity error names its spec and offers 回去調整. */
-  private describe(err: unknown): {
-    shown: { text: string; adjust: string[] | null };
-    bundle: boolean;
-  } {
+  private describe(
+    err: unknown,
+    openings: readonly PendingOpening[],
+  ): { text: string; adjust: string[] | null } {
     const d = orderErrorDetail(err);
     const list = ['/g', this.id()];
-    const ofBundle =
-      !!d && (!!d.bundleId || ['BUNDLE_LIMIT', 'BUNDLE_OWNER', 'CONFLICT'].includes(d.reason));
-    if (ofBundle) {
-      const opening = this.cart.openings()[0];
-      const product = this.shop
-        .products()
-        .find((p) =>
-          d.bundleId || d.specId
-            ? p.specs.some((s) => s.id === d.specId) ||
-              p.bundle?.bundles.some((b) => b.id === d.bundleId)
-            : p.id === opening?.productId,
-        );
+    if (d && this.ofBundle(err)) {
+      const products = this.shop.products();
+      const named = products.find(
+        (p) =>
+          p.specs.some((s) => s.id === d.specId) ||
+          p.bundle?.bundles.some((b) => b.id === d.bundleId),
+      );
+      // A full product is not named by the error: it is the opened one that is full now.
+      const opened = openings.flatMap((o) => products.filter((p) => p.id === o.productId));
+      const full = opened.find((p) => p.bundle && openBundleCount(p) >= p.bundle.maxBundles);
+      const product = named ?? full ?? (opened.length === 1 ? opened[0] : undefined);
       const text = bundleErrorMessage(err, {
         piece: (specId) => product?.specs.find((s) => s.id === specId)?.name ?? '',
         number: (id) => product?.bundle?.bundles.find((b) => b.id === id)?.number,
         max: product?.bundle?.maxBundles,
       });
-      return { shown: { text, adjust: product ? [...list, 'p', product.id] : list }, bundle: true };
+      return { text, adjust: product ? [...list, 'p', product.id] : list };
     }
     const text = orderErrorMessage(err);
     if (d && QUANTITY_REASONS.includes(d.reason)) {
       const name = this.specName(d.specId);
-      return { shown: { text: name ? `「${name}」${text}` : text, adjust: list }, bundle: false };
+      return { text: name ? `「${name}」${text}` : text, adjust: list };
     }
-    return { shown: { text, adjust: null }, bundle: false };
+    return { text, adjust: null };
   }
 
   private specName(specId: string): string {
