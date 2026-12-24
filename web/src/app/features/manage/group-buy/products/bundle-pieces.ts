@@ -269,7 +269,8 @@ interface Row {
     }
     .piece {
       display: grid;
-      grid-template-columns: minmax(0, 1.4fr) 90px 120px 90px;
+      /* Each column holds its label on one line, so the inputs stay level. */
+      grid-template-columns: minmax(0, 1fr) 80px 140px 130px;
       align-items: start;
       gap: 8px 10px;
       padding: 12px;
