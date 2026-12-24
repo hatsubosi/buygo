@@ -206,6 +206,8 @@
     - [ListManagerGroupBuysResponse](#buygo-v1-ListManagerGroupBuysResponse)
     - [ListMyProposalsRequest](#buygo-v1-ListMyProposalsRequest)
     - [ListMyProposalsResponse](#buygo-v1-ListMyProposalsResponse)
+    - [ListPastBundlesRequest](#buygo-v1-ListPastBundlesRequest)
+    - [ListPastBundlesResponse](#buygo-v1-ListPastBundlesResponse)
     - [ListProposalsRequest](#buygo-v1-ListProposalsRequest)
     - [ListProposalsResponse](#buygo-v1-ListProposalsResponse)
     - [ListRateRoundingTemplatesRequest](#buygo-v1-ListRateRoundingTemplatesRequest)
@@ -219,6 +221,8 @@
     - [OrderAdjustment](#buygo-v1-OrderAdjustment)
     - [OrderCostShare](#buygo-v1-OrderCostShare)
     - [OrderItem](#buygo-v1-OrderItem)
+    - [PastBundle](#buygo-v1-PastBundle)
+    - [PastPiece](#buygo-v1-PastPiece)
     - [Pickup](#buygo-v1-Pickup)
     - [PickupOption](#buygo-v1-PickupOption)
     - [PreviewAdvanceRequest](#buygo-v1-PreviewAdvanceRequest)
@@ -3668,6 +3672,39 @@ Settings a creator or manager can edit. Used by create and update.
 
 
 
+<a name="buygo-v1-ListPastBundlesRequest"></a>
+
+### ListPastBundlesRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  | Empty: all. Otherwise only the products of this name, both compared trimmed. |
+| exclude_group_buy_id | [string](#string) |  |  |
+| page | [Page](#buygo-v1-Page) |  |  |
+
+
+
+
+
+
+<a name="buygo-v1-ListPastBundlesResponse"></a>
+
+### ListPastBundlesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundles | [PastBundle](#buygo-v1-PastBundle) | repeated |  |
+| page_info | [PageInfo](#buygo-v1-PageInfo) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-ListProposalsRequest"></a>
 
 ### ListProposalsRequest
@@ -3912,6 +3949,44 @@ Settings a creator or manager can edit. Used by create and update.
 | ordered_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  |  |
 | member_proposed | [bool](#bool) |  | The line is of a proposed product: its member cannot raise it (PX-16). |
 | unit_proxy_fee | [int64](#int64) | optional | Pinned fee of one unit (PX-25); 0 on a line without a fee. Unset under whole-order pricing, like unit_price. |
+
+
+
+
+
+
+<a name="buygo-v1-PastBundle"></a>
+
+### PastBundle
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| product_id | [string](#string) |  |  |
+| group_buy_title | [string](#string) |  |  |
+| name | [string](#string) |  |  |
+| source_currency | [string](#string) |  |  |
+| price_original | [string](#string) |  | Decimal string in source_currency, like the pieces&#39;. |
+| pieces | [PastPiece](#buygo-v1-PastPiece) | repeated |  |
+| created_at | [google.protobuf.Timestamp](#google-protobuf-Timestamp) |  | When the group buy was created. |
+
+
+
+
+
+
+<a name="buygo-v1-PastPiece"></a>
+
+### PastPiece
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| name | [string](#string) |  |  |
+| bundle_quantity | [int32](#int32) |  |  |
+| price_original | [string](#string) |  |  |
 
 
 
@@ -5398,6 +5473,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | BatchAddProducts | [BatchAddProductsRequest](#buygo-v1-BatchAddProductsRequest) | [BatchAddProductsResponse](#buygo-v1-BatchAddProductsResponse) | BatchAddProducts adds many products at once, all or nothing. With dry_run it only validates. Intended for AI agents. Access: Authenticated (creator or manager) |
 | UpdateProduct | [UpdateProductRequest](#buygo-v1-UpdateProductRequest) | [UpdateProductResponse](#buygo-v1-UpdateProductResponse) | UpdateProduct updates a product. Specs are matched by id: with id = update, without id = add, missing = delete (refused if any order item references it). An id that is not a spec of this product is rejected. Empty specs keep the existing default spec untouched (same id and limits); they are rejected when the product has named specs. A spec with an empty name always maps to the existing default spec, so the default spec is never deleted and recreated. Send back every existing id. Access: Authenticated (creator or manager) |
 | DeleteProduct | [DeleteProductRequest](#buygo-v1-DeleteProductRequest) | [DeleteProductResponse](#buygo-v1-DeleteProductResponse) | DeleteProduct deletes a product that no order item references. Access: Authenticated (creator or manager) |
+| ListPastBundles | [ListPastBundlesRequest](#buygo-v1-ListPastBundlesRequest) | [ListPastBundlesResponse](#buygo-v1-ListPastBundlesResponse) | The bundle products of the group buys I run, latest first, to copy from (BD-08). Only those of group buys the caller created or manages, a sysadmin included. Access: Authenticated |
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |

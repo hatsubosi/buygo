@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/hatsubosi/buygo/api/gen/buygo/v1"
 	"github.com/hatsubosi/buygo/api/internal/domain/user"
@@ -80,4 +81,42 @@ func TestRule_BD07_HandlerCarriesBundle(t *testing.T) {
 		require.NotNil(t, b.VipPriceTotal, name)
 		assert.Equal(t, []int64{570, 500}, []int64{b.PriceTotal, *b.VipPriceTotal}, name)
 	}
+}
+
+func TestRule_BD08_HandlerCarriesPastBundles(t *testing.T) {
+	db, h, creator := newGBHandler(t)
+	gbID := createGBProto(t, h, creator, settingsProto()).Id
+	added, err := h.AddProduct(creator, connect.NewRequest(&v1.AddProductRequest{GroupBuyId: gbID,
+		Product: &v1.ProductInput{Name: "盒玩", PriceOriginal: "1000",
+			Bundle: &v1.BundleInput{Opening: v1.BundleOpening_BUNDLE_OPENING_MEMBERS, MaxBundles: 4},
+			Specs:  []*v1.SpecInput{{Name: "A", PriceOriginal: "500", BundleQuantity: proto.Int32(2)}}}}))
+	require.NoError(t, err)
+	list := func(ctx context.Context, exclude string) (*v1.ListPastBundlesResponse, error) {
+		res, err := h.ListPastBundles(ctx, connect.NewRequest(&v1.ListPastBundlesRequest{ExcludeGroupBuyId: exclude}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	got, err := list(creator, "")
+	require.NoError(t, err)
+	want := &v1.ListPastBundlesResponse{PageInfo: &v1.PageInfo{Total: 1}, Bundles: []*v1.PastBundle{{
+		ProductId: added.Msg.Product.Id, GroupBuyTitle: "東京代購", Name: "盒玩", SourceCurrency: "JPY", PriceOriginal: "1000",
+		Pieces:    []*v1.PastPiece{{Name: "A", BundleQuantity: 2, PriceOriginal: "500"}},
+		CreatedAt: timestamppb.New(handlerT0),
+	}}}
+	assert.True(t, proto.Equal(want, got), "got %v", got)
+
+	got, err = list(creator, gbID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Bundles)
+	stranger := fixtures.AuthContext(fixtures.User(t, db, "stranger", user.RoleOrganizer))
+	got, err = list(stranger, "")
+	require.NoError(t, err)
+	assert.Empty(t, got.Bundles)
+
+	_, err = list(creator, "not-an-id")
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = list(context.Background(), "")
+	assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }

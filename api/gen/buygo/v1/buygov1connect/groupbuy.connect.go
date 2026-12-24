@@ -102,6 +102,9 @@ const (
 	// GroupBuyServiceDeleteProductProcedure is the fully-qualified name of the GroupBuyService's
 	// DeleteProduct RPC.
 	GroupBuyServiceDeleteProductProcedure = "/buygo.v1.GroupBuyService/DeleteProduct"
+	// GroupBuyServiceListPastBundlesProcedure is the fully-qualified name of the GroupBuyService's
+	// ListPastBundles RPC.
+	GroupBuyServiceListPastBundlesProcedure = "/buygo.v1.GroupBuyService/ListPastBundles"
 	// GroupBuyServiceSaveMyOrderProcedure is the fully-qualified name of the GroupBuyService's
 	// SaveMyOrder RPC.
 	GroupBuyServiceSaveMyOrderProcedure = "/buygo.v1.GroupBuyService/SaveMyOrder"
@@ -366,6 +369,10 @@ type GroupBuyServiceClient interface {
 	// DeleteProduct deletes a product that no order item references.
 	// Access: Authenticated (creator or manager)
 	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
+	// The bundle products of the group buys I run, latest first, to copy from (BD-08). Only those
+	// of group buys the caller created or manages, a sysadmin included.
+	// Access: Authenticated
+	ListPastBundles(context.Context, *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
 	// Send the total quantity wanted per spec; the server works out what to add or remove.
 	// Access: Authenticated
@@ -702,6 +709,12 @@ func NewGroupBuyServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+GroupBuyServiceDeleteProductProcedure,
 			connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
+			connect.WithClientOptions(opts...),
+		),
+		listPastBundles: connect.NewClient[v1.ListPastBundlesRequest, v1.ListPastBundlesResponse](
+			httpClient,
+			baseURL+GroupBuyServiceListPastBundlesProcedure,
+			connect.WithSchema(groupBuyServiceMethods.ByName("ListPastBundles")),
 			connect.WithClientOptions(opts...),
 		),
 		saveMyOrder: connect.NewClient[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse](
@@ -1056,6 +1069,7 @@ type groupBuyServiceClient struct {
 	batchAddProducts             *connect.Client[v1.BatchAddProductsRequest, v1.BatchAddProductsResponse]
 	updateProduct                *connect.Client[v1.UpdateProductRequest, v1.UpdateProductResponse]
 	deleteProduct                *connect.Client[v1.DeleteProductRequest, v1.DeleteProductResponse]
+	listPastBundles              *connect.Client[v1.ListPastBundlesRequest, v1.ListPastBundlesResponse]
 	saveMyOrder                  *connect.Client[v1.SaveMyOrderRequest, v1.SaveMyOrderResponse]
 	getMyGroupBuyOrder           *connect.Client[v1.GetMyGroupBuyOrderRequest, v1.GetMyGroupBuyOrderResponse]
 	getMyOrders                  *connect.Client[v1.GetMyOrdersRequest, v1.GetMyOrdersResponse]
@@ -1225,6 +1239,11 @@ func (c *groupBuyServiceClient) UpdateProduct(ctx context.Context, req *connect.
 // DeleteProduct calls buygo.v1.GroupBuyService.DeleteProduct.
 func (c *groupBuyServiceClient) DeleteProduct(ctx context.Context, req *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
 	return c.deleteProduct.CallUnary(ctx, req)
+}
+
+// ListPastBundles calls buygo.v1.GroupBuyService.ListPastBundles.
+func (c *groupBuyServiceClient) ListPastBundles(ctx context.Context, req *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error) {
+	return c.listPastBundles.CallUnary(ctx, req)
 }
 
 // SaveMyOrder calls buygo.v1.GroupBuyService.SaveMyOrder.
@@ -1598,6 +1617,10 @@ type GroupBuyServiceHandler interface {
 	// DeleteProduct deletes a product that no order item references.
 	// Access: Authenticated (creator or manager)
 	DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error)
+	// The bundle products of the group buys I run, latest first, to copy from (BD-08). Only those
+	// of group buys the caller created or manages, a sysadmin included.
+	// Access: Authenticated
+	ListPastBundles(context.Context, *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error)
 	// SaveMyOrder creates or changes the caller's single order in a group buy.
 	// Send the total quantity wanted per spec; the server works out what to add or remove.
 	// Access: Authenticated
@@ -1930,6 +1953,12 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 		GroupBuyServiceDeleteProductProcedure,
 		svc.DeleteProduct,
 		connect.WithSchema(groupBuyServiceMethods.ByName("DeleteProduct")),
+		connect.WithHandlerOptions(opts...),
+	)
+	groupBuyServiceListPastBundlesHandler := connect.NewUnaryHandler(
+		GroupBuyServiceListPastBundlesProcedure,
+		svc.ListPastBundles,
+		connect.WithSchema(groupBuyServiceMethods.ByName("ListPastBundles")),
 		connect.WithHandlerOptions(opts...),
 	)
 	groupBuyServiceSaveMyOrderHandler := connect.NewUnaryHandler(
@@ -2304,6 +2333,8 @@ func NewGroupBuyServiceHandler(svc GroupBuyServiceHandler, opts ...connect.Handl
 			groupBuyServiceUpdateProductHandler.ServeHTTP(w, r)
 		case GroupBuyServiceDeleteProductProcedure:
 			groupBuyServiceDeleteProductHandler.ServeHTTP(w, r)
+		case GroupBuyServiceListPastBundlesProcedure:
+			groupBuyServiceListPastBundlesHandler.ServeHTTP(w, r)
 		case GroupBuyServiceSaveMyOrderProcedure:
 			groupBuyServiceSaveMyOrderHandler.ServeHTTP(w, r)
 		case GroupBuyServiceGetMyGroupBuyOrderProcedure:
@@ -2511,6 +2542,10 @@ func (UnimplementedGroupBuyServiceHandler) UpdateProduct(context.Context, *conne
 
 func (UnimplementedGroupBuyServiceHandler) DeleteProduct(context.Context, *connect.Request[v1.DeleteProductRequest]) (*connect.Response[v1.DeleteProductResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.DeleteProduct is not implemented"))
+}
+
+func (UnimplementedGroupBuyServiceHandler) ListPastBundles(context.Context, *connect.Request[v1.ListPastBundlesRequest]) (*connect.Response[v1.ListPastBundlesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("buygo.v1.GroupBuyService.ListPastBundles is not implemented"))
 }
 
 func (UnimplementedGroupBuyServiceHandler) SaveMyOrder(context.Context, *connect.Request[v1.SaveMyOrderRequest]) (*connect.Response[v1.SaveMyOrderResponse], error) {

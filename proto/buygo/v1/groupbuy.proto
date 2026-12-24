@@ -218,6 +218,11 @@ service GroupBuyService {
   // Access: Authenticated (creator or manager)
   rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
 
+  // The bundle products of the group buys I run, latest first, to copy from (BD-08). Only those
+  // of group buys the caller created or manages, a sysadmin included.
+  // Access: Authenticated
+  rpc ListPastBundles(ListPastBundlesRequest) returns (ListPastBundlesResponse);
+
   // --- My order ---
 
   // SaveMyOrder creates or changes the caller's single order in a group buy.
@@ -972,6 +977,36 @@ message DeleteProductRequest {
 }
 
 message DeleteProductResponse {}
+
+message ListPastBundlesRequest {
+  // Empty: all. Otherwise only the products of this name, both compared trimmed.
+  string name = 1;
+  string exclude_group_buy_id = 2;
+  Page page = 3;
+}
+
+message ListPastBundlesResponse {
+  repeated PastBundle bundles = 1;
+  PageInfo page_info = 2;
+}
+
+message PastBundle {
+  string product_id = 1;
+  string group_buy_title = 2;
+  string name = 3;
+  string source_currency = 4;
+  // Decimal string in source_currency, like the pieces'.
+  string price_original = 5;
+  repeated PastPiece pieces = 6;
+  // When the group buy was created.
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message PastPiece {
+  string name = 1;
+  int32 bundle_quantity = 2;
+  string price_original = 3;
+}
 
 // ───────────── Order messages ─────────────
 

@@ -546,6 +546,10 @@ type Repository interface {
 	// ListManaged lists the group buys userID created or manages, newest
 	// first, with their order counts.
 	ListManaged(ctx context.Context, userID string, includeArchived bool, limit, offset int) ([]*ManagedGroupBuy, int, error)
+	// ListPastBundles lists the bundle products of the group buys userID
+	// created or manages, latest group buy first; name, when not empty, is
+	// matched trimmed, and excludeGroupBuyID left out (BD-08).
+	ListPastBundles(ctx context.Context, userID, name, excludeGroupBuyID string, limit, offset int) ([]*PastBundle, int, error)
 	// ListAll lists every group buy whose title contains query (all when
 	// empty), newest first.
 	ListAll(ctx context.Context, query string, limit, offset int) ([]*GroupBuy, int, error)

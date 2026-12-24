@@ -1,6 +1,10 @@
 package groupbuy
 
-import "github.com/shopspring/decimal"
+import (
+	"time"
+
+	"github.com/shopspring/decimal"
+)
 
 // A bundle product is bought whole and split into its specs, the pieces
 // (BD-01).
@@ -20,6 +24,25 @@ const (
 	MaxBundlePieces   = 100
 	MaxBundleQuantity = 1000
 )
+
+// PastBundle is a bundle product of an earlier group buy, to copy from: no
+// more than its names, counts and original prices (BD-08).
+type PastBundle struct {
+	ProductID      string
+	GroupBuyTitle  string
+	Name           string
+	SourceCurrency string
+	PriceOriginal  decimal.Decimal
+	Pieces         []PastPiece
+	CreatedAt      time.Time // the group buy's
+}
+
+// PastPiece is one spec of a PastBundle.
+type PastPiece struct {
+	Name           string
+	BundleQuantity int
+	PriceOriginal  decimal.Decimal
+}
 
 // IsBundle says whether p is a bundle product.
 func (p *Product) IsBundle() bool { return p.BundleOpening != "" }

@@ -646,6 +646,26 @@ func TestRule_PG01_ListsArePaged(t *testing.T) {
 			}}
 	}
 
+	cases["ListPastBundles"] = func(t *testing.T) pagedList {
+		db, h, ctx := newGBHandler(t)
+		creator := createGBProto(t, h, ctx, settingsProto()) // has no bundle of its own
+		rows := pgRows(1)
+		insertDescending(rows, func(r timed) {
+			exec(t, db, `INSERT INTO group_buys (id, creator_id, title, source_currency, exchange_rate, created_at)
+				SELECT ?, creator_id, 'g', 'JPY', 0.2, ? FROM group_buys WHERE id = ?`, r.id, r.at, creator.Id)
+			exec(t, db, `INSERT INTO products (id, group_buy_id, name, price_original, price_final, bundle_opening, bundle_max)
+				VALUES (?, ?, '盒玩', 1, 1, 'members', 1)`, r.id, r.id)
+		})
+		return pagedList{name: "ListPastBundles", want: orderTimed(rows, true),
+			read: func(p *v1.Page) ([]string, int32, error) {
+				r, err := h.ListPastBundles(ctx, connect.NewRequest(&v1.ListPastBundlesRequest{Page: p}))
+				if err != nil {
+					return nil, 0, err
+				}
+				return idList(r.Msg.Bundles, func(x *v1.PastBundle) string { return x.ProductId }), r.Msg.PageInfo.GetTotal(), nil
+			}}
+	}
+
 	for _, name := range pgListRPCs() {
 		build, ok := cases[name]
 		if !assert.True(t, ok, "%s is a list RPC with no row in TestRule_PG01_ListsArePaged", name) {
@@ -732,5 +752,5 @@ func TestRule_PG01_EveryListRPCHasPageAndPageInfo(t *testing.T) {
 		}
 		return true
 	})
-	assert.Len(t, checked, 21, "the RPCs found: %v", checked)
+	assert.Len(t, checked, 22, "the RPCs found: %v", checked)
 }

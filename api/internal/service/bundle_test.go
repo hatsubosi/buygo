@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -335,6 +336,77 @@ func TestRule_PR08_BatchRefusesBundles(t *testing.T) {
 		assert.Empty(t, res.Products)
 	}
 	assert.Zero(t, e.productCount(t))
+}
+
+// past lists the past bundles ctx may copy from as "title/name", latest first.
+func (e *gbEnv) past(t *testing.T, ctx context.Context, name, exclude string) []string {
+	t.Helper()
+	rows, total, err := e.svc.ListPastBundles(ctx, name, exclude, 0, 0)
+	require.NoError(t, err)
+	require.Len(t, rows, total)
+	var out []string
+	for _, r := range rows {
+		out = append(out, r.GroupBuyTitle+"/"+r.Name)
+	}
+	return out
+}
+
+func TestRule_BD08_PastBundlesOnlyFromMine(t *testing.T) {
+	e := newLCEnv(t)
+	titled := func(title string) func(*service.GroupBuySettingsInput) {
+		return func(in *service.GroupBuySettingsInput) { in.Title = title }
+	}
+	old := e.create(t, titled("old"))
+	first := e.addProduct(t, old, bundleBox(func(in *service.ProductInput) { in.Name = " 盒玩　" }))
+	e.addProduct(t, old, bundleBox(func(in *service.ProductInput) { in.Name = "徽章" }))
+	e.addProduct(t, old, matcha())
+	e.setStatus(t, old, groupbuy.GroupBuyStatusArchived)
+	e.clk.Advance(time.Hour)
+	recent := e.create(t, titled("recent")) // still a draft
+	e.addProduct(t, recent, bundleBox())
+	fixtures.GroupBuyManager(t, e.db, recent, e.manager.ID)
+	e.clk.Advance(time.Hour)
+	theirs, err := e.svc.CreateGroupBuy(e.strangerCtx, withSettings(titled("theirs")))
+	require.NoError(t, err)
+	_, err = e.svc.AddProduct(e.strangerCtx, theirs.GroupBuy.ID, bundleBox())
+	require.NoError(t, err)
+	// Readable to everyone, and still not anyone else's to copy from.
+	e.setStatus(t, theirs.GroupBuy.ID, groupbuy.GroupBuyStatusActive)
+
+	all := []string{"recent/盒玩", "old/ 盒玩　", "old/徽章"}
+	assert.Equal(t, all, e.past(t, e.orgCtx, "", ""))
+	assert.Equal(t, []string{"recent/盒玩"}, e.past(t, e.mgrCtx, "", ""), "a manager: what they manage")
+	assert.Equal(t, []string{"theirs/盒玩"}, e.past(t, e.strangerCtx, "", ""))
+	assert.Empty(t, e.past(t, e.adminCtx, "", ""), "a sysadmin runs none of them")
+	member := fixtures.AuthContext(fixtures.User(t, e.db, "member", user.RoleUser))
+	assert.Empty(t, e.past(t, member, "", ""))
+
+	assert.Equal(t, []string{"recent/盒玩", "old/ 盒玩　"}, e.past(t, e.orgCtx, "　盒玩 ", ""), "names trimmed")
+	assert.Empty(t, e.past(t, e.orgCtx, "盒", ""), "the whole name")
+	assert.Equal(t, []string{"old/ 盒玩　", "old/徽章"}, e.past(t, e.orgCtx, "", recent))
+	// Excluding only narrows: another's ID or a missing one changes nothing.
+	assert.Equal(t, all, e.past(t, e.orgCtx, "", theirs.GroupBuy.ID))
+	assert.Equal(t, all, e.past(t, e.orgCtx, "", uuid.NewString()))
+
+	rows, total, err := e.svc.ListPastBundles(e.orgCtx, "", recent, 1, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 2, total)
+	require.Len(t, rows, 1)
+	assert.Equal(t, []any{first.ID, "old", "JPY", "2500"},
+		[]any{rows[0].ProductID, rows[0].GroupBuyTitle, rows[0].SourceCurrency, rows[0].PriceOriginal.String()})
+	assert.True(t, rows[0].CreatedAt.Equal(gbStart), rows[0].CreatedAt)
+	var got []string
+	for _, pc := range rows[0].Pieces {
+		got = append(got, pc.Name+"×"+strconv.Itoa(pc.BundleQuantity)+"@"+pc.PriceOriginal.String())
+	}
+	assert.Equal(t, []string{"A×2@1000", "B×1@500"}, got)
+	rows, _, err = e.svc.ListPastBundles(e.orgCtx, "", recent, 1, 1)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "徽章", rows[0].Name)
+
+	_, _, err = e.svc.ListPastBundles(context.Background(), "", "", 0, 0)
+	require.ErrorIs(t, err, service.ErrUnauthorized)
 }
 
 // AZ-01 for the writes of a bundle product: another group buy's IDs, missing
