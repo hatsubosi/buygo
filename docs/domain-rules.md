@@ -301,7 +301,7 @@
 | BD-01 | 套組是帶著 `bundle` 設定的商品：誰可以開（只有經營者／成員也可以）、最多幾套（1–100）。子項目 1–100 個，每個都要有名稱、自己的原始價格、每套幾個（1–1,000）；不能設數量上限（名額來自套數），可以設每人限購。一般商品的規格不能帶每套幾個。整單結算的團購也可以有套組。不合的回 `InvalidArgument` | `TestRule_BD01_DefinitionFields` |
 | BD-02 | 子項目「原始價格 × 每套幾個」的合計要剛好等於商品的原始價格，用來源幣別的十進位數比，不換算、不容許誤差。新增與每一次更新都檢查；`InvalidArgument`，訊息帶兩個數與差額 | `TestRule_BD02_PiecesAddUpToThePrice` |
 | BD-03 | 是不是套組在建立時定下來，之後不能改：更新套組沒帶 `bundle`、更新一般商品帶了 `bundle` 都回 `InvalidArgument`。提出的商品（代購）不會是套組，也不能改成套組 | `TestRule_BD03_KindIsFixed`、`TestRule_BD03_ProposedIsNeverABundle` |
-| BD-04 | 開過任何一套（含失敗的）之後，子項目不能增刪、換掉，每套幾個不能改（`FailedPrecondition`）；名稱、價格、每人限購、圖片、網址、誰可以開、最多幾套照常改 | `TestRule_BD04_PiecesFrozenOnceOpened` |
+| BD-04 | 開過任何一套（含失敗的）之後，子項目不能增刪、換掉，每套幾個不能改（`FailedPrecondition`）；名稱、價格、每人限購、圖片、網址、誰可以開、最多幾套照常改 | `TestRule_BD04_PiecesFrozenOnceOpened`、`TestRule_BD04_UpdateWaitingOnReplacedPiecesConflicts` |
 | BD-05 | 最多幾套不能低於現在活著（沒有失敗）的套數（`FailedPrecondition`）；改「誰可以開」不影響已經開的 | `TestRule_BD05_MaxNotBelowOpened`、`TestRule_BD05_MaxNotBelowOpened_LiveBundles` |
 | BD-06 | 開過任何一套（含失敗的、沒人認領的）之後，商品不能刪除、團購不能刪除（改用封存）、計價方式與來源幣別不能改（`FailedPrecondition`） | `TestRule_BD06_OpenedBundleBlocksDeleteAndRepricingMode` |
 | BD-07 | 一套的台幣價是各子項目台幣單價 × 每套幾個的合計，由後端算；每個子項目都有 VIP 價時另外給一個 VIP 的合計，只給看得到 VIP 價的人（VP-08）。畫面不用商品自己的台幣價（那是一套原價直接換算，會差進位）。一套的合計與 VIP 合計也不能超過金額上限（1,000,000,000）：新增、更新與每次改匯率都照商品價格的方式回 `InvalidArgument`；讀到缺每套幾個的規格就略過不算 | `TestRule_BD07_BundlePriceWithinTheLargestAmount`、`TestBundleTotalsSkipASpecWithoutACount`、`TestRule_BD07_BundlePriceIsTheSumOfPieces`、`TestRule_BD07_HandlerCarriesBundle` |

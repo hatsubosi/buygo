@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"gorm.io/gorm"
 
@@ -104,7 +105,9 @@ func findProduct(gb *groupbuy.GroupBuy, productID string) (*groupbuy.Product, er
 
 // lockProduct takes the locks of a product write in the order of
 // algorithms.md: the group buy row FOR SHARE, then the product's spec rows
-// FOR UPDATE by ID. It loads both afterwards, so what it returns is current.
+// FOR UPDATE by ID. It loads both afterwards, so what it returns is current;
+// a conflict when the product by then has a spec that was not locked, so a
+// write that goes on holds the lock of every spec it sees.
 func lockProduct(tx *gorm.DB, productID string) (*groupbuy.GroupBuy, *groupbuy.Product, error) {
 	var gbIDs []string
 	if err := tx.Raw(`SELECT group_buy_id FROM products WHERE id = ?`, productID).Scan(&gbIDs).Error; err != nil {
@@ -120,7 +123,8 @@ func lockProduct(tx *gorm.DB, productID string) (*groupbuy.GroupBuy, *groupbuy.P
 	if len(locked) == 0 {
 		return nil, nil, domainerr.ErrNotFound
 	}
-	if err := tx.Raw(`SELECT id FROM product_specs WHERE product_id = ? ORDER BY id FOR UPDATE`, productID).Scan(&locked).Error; err != nil {
+	var specs []string
+	if err := tx.Raw(`SELECT id FROM product_specs WHERE product_id = ? ORDER BY id FOR UPDATE`, productID).Scan(&specs).Error; err != nil {
 		return nil, nil, err
 	}
 	gb, err := getGroupBuy(tx, gbIDs[0])
@@ -131,6 +135,11 @@ func lockProduct(tx *gorm.DB, productID string) (*groupbuy.GroupBuy, *groupbuy.P
 	p, err := findProduct(gb, productID)
 	if err != nil {
 		return nil, nil, err
+	}
+	for _, sp := range p.Specs {
+		if !slices.Contains(specs, sp.ID) {
+			return nil, nil, conflict() // added while this waited, so not locked
+		}
 	}
 	return gb, p, nil
 }

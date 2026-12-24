@@ -1,12 +1,15 @@
 package service_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
+	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
@@ -59,6 +62,60 @@ func TestRule_BD04_PiecesFrozenOnceOpened(t *testing.T) {
 	_, err := e.svc.UpdateProduct(e.orgCtx, p.ID, in, nil)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"managers/9 甲×2@1100.00", "managers/9 B×1@600.00"}, e.bundleRow(t, p.ID))
+}
+
+// An update that waits while another replaces every piece holds no lock on the
+// new ones: it must give up, or a member opens a bundle between its checks of
+// BD-04 and BD-05 and its write.
+func TestRule_BD04_UpdateWaitingOnReplacedPiecesConflicts(t *testing.T) {
+	sh := newBoxShop(t)
+	_, ctx := sh.buyer(t)
+	repo := postgres.NewGroupBuyRepository(sh.db)
+
+	// The first update, as UpdateProduct writes it when no piece keeps its ID.
+	first := sh.db.Begin()
+	require.NoError(t, first.Error)
+	defer first.Rollback()
+	var pieces []*model.ProductSpec
+	require.NoError(t, first.Raw(`SELECT * FROM product_specs WHERE product_id = ? ORDER BY id FOR UPDATE`, sh.p.ID).Scan(&pieces).Error)
+	require.NoError(t, first.Exec(`DELETE FROM product_specs WHERE product_id = ?`, sh.p.ID).Error)
+	replaced := map[string]string{}
+	for _, sp := range pieces {
+		id := uuid.NewString()
+		replaced[sp.ID], sp.ID = id, id
+		require.NoError(t, first.Create(sp).Error)
+	}
+	newA := &groupbuy.ProductSpec{ID: replaced[sh.a.ID]}
+
+	// The second waits for it, then would lower A to one a bundle while a
+	// member claims two.
+	id := uuid.NewString()
+	var openErr error
+	done := make(chan error, 1)
+	go func() {
+		_, err := repo.UpdateProduct(context.Background(), sh.p.ID,
+			func(_ groupbuy.ProductTx, _ *groupbuy.GroupBuy, cur *groupbuy.Product) (*groupbuy.Product, error) {
+				_, _, openErr = sh.svc.SaveMyOrder(ctx, sh.opening(id, want(newA, 2)))
+				for _, sp := range cur.Specs {
+					if sp.ID == newA.ID {
+						one := 1
+						sp.BundleQuantity = &one
+					}
+				}
+				return cur, nil
+			})
+		done <- err
+	}()
+	sh.waitBlocked(t)
+	require.NoError(t, first.Commit().Error)
+
+	err := <-done
+	require.NoError(t, openErr)
+	requireReason(t, err, domainerr.ErrAborted, domainerr.ReasonConflict)
+	var overfull int
+	require.NoError(t, sh.db.Raw(`SELECT count(*) FROM (SELECT s.id FROM order_items oi JOIN product_specs s ON s.id = oi.spec_id
+		GROUP BY oi.bundle_id, s.id HAVING sum(oi.quantity) > s.bundle_quantity) x`).Scan(&overfull).Error)
+	assert.Zero(t, overfull, "more claimed of a piece than its bundle holds")
 }
 
 // The count of bundles cannot go below the bundles that are alive; a failed
