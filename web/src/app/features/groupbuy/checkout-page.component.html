@@ -53,10 +53,10 @@
         @if (cart.proposedLines().length > 0) {
           <span class="hint">含你提出的商品</span>
         }
-        <ui-summary-line [label]="shippingLabel()" [value]="shippingText()" />
         @if (withShipping() && cart.savedProxyFee()) {
           <ui-summary-line label="代購費" [value]="digits(cart.savedProxyFee())" />
         }
+        <ui-summary-line [label]="shippingLabel()" [value]="shippingText()" />
         <ui-summary-line sum [label]="sumLabel()" [value]="total()" />
         @if (!withShipping() && cart.savedProxyFee()) {
           <ui-summary-line label="代購費" [value]="digits(cart.savedProxyFee())" />

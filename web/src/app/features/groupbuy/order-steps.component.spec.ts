@@ -509,6 +509,14 @@ describe('the amounts of an order with a proxy fee', () => {
     expect(t.el.textContent).toContain('代購費另計，存好後在訂單看');
   });
 
+  it('checkout: writes the fee before the shipping, as the order page does', async () => {
+    const t = await saved(CheckoutPageComponent);
+    const labels = rows(t.el).map((r) => r[0]);
+    expect(labels.indexOf('代購費')).toBeLessThan(
+      labels.findIndex((label) => label?.startsWith('運費')),
+    );
+  });
+
   it('checkout: shows the fee and pays 5,664 while nothing changed', async () => {
     const t = await saved(CheckoutPageComponent);
     expect(rows(t.el)).toContainEqual(['代購費', '164']);

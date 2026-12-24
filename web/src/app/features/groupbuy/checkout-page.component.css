@@ -50,6 +50,12 @@
   font-size: 13px;
 }
 
+/* A note between the summary's lines starts where their words do. */
+ui-summary > .hint {
+  display: block;
+  padding: 0 14px 9px;
+}
+
 .total {
   display: flex;
   align-items: baseline;
