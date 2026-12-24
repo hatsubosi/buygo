@@ -43,7 +43,10 @@
 | `UpdateGroupBuyStatus`、`DeleteGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查「有沒有訂單」與「有沒有待審核的提出」（改回草稿、刪除，PX-34）；截止、封存與結算（BD-27）、重新開放與收回歸來的（BD-34） | 同上（另一邊）；提出與改回草稿、刪除團購同時發生 |
 | `UpdateGroupBuy` | 交易一開始 `FOR UPDATE` 鎖團購列，之後才查 GB-17 的「有沒有明細或待審核的提出」、BD-06 的「有沒有開過套組」、GB-20 的「有沒有訂單選了它」；改了截止時間而重新開放時收回歸來的（BD-34，A-23） | 改計價方式或來源幣別與第一筆明細同時發生；拿掉取貨方式與有人選它同時發生 |
 | `ProposeProduct`、`UpdateMyProposal`、`WithdrawMyProposal`、`AcceptProposal`、`RejectProposal` | 交易一開始 `FOR SHARE` 鎖團購列（A-21、A-22） | 改幣別、改計價方式、改回草稿、封存、刪除團購與提出或審核同時發生 |
-| `AdvanceBundles`、`FailBundle`、`ChangeBundleOwner`、`MoveBundleItem`（A-23） | 交易一開始 `FOR SHARE` 鎖團購列；狀態與截止時間用鎖到之後讀到的值 | 和重新開放、改截止時間、封存同時發生 |
+| `AdvanceBundles`（A-23） | 交易一開始 `FOR SHARE` 鎖團購列；狀態與截止時間用鎖到之後讀到的值 | 和重新開放、改截止時間、封存同時發生 |
+| `FailBundle`（A-23） | 依序：團購列 `FOR SHARE` → 那項商品的全部規格（一次、依 ID `FOR UPDATE`）→ 主人與明細在那一套裡的訂單（一次、依 ID **`FOR KEY SHARE`**，不改訂單列）→ 更新明細 → 更新那一套 | 和交付、確認分攤（訂單 `FOR UPDATE`）、推進、認領同時發生 |
+| `ChangeBundleOwner`（A-23） | 截止了還沒結算時先另開一筆交易結算。依序：團購列 `FOR SHARE` → 那項商品的全部規格（依 ID `FOR UPDATE`）→ 要開單時 `INSERT` 新主人的訂單（外鍵鎖到他的 `users` 列）→ 新舊主人的訂單（一次、依 ID `FOR UPDATE`）→ 歸來的明細、兩張訂單 → 那一套（`owner_id` 的外鍵鎖 `users`）→ 寄件匣 | 和認領、結算、推進、確認分攤、新主人刪除自己同時發生 |
+| `MoveBundleItem`（A-23） | 截止了還沒結算時先另開一筆交易結算。依序：團購列 `FOR SHARE` → 那項商品的全部規格（依 ID `FOR UPDATE`）→ 對方沒有訂單時 `INSERT`（外鍵鎖到他的 `users` 列）→ 原持有人、對方、主人的訂單（一次、依 ID `FOR UPDATE`）→ 明細、原持有人與對方的訂單 → 寄件匣 | 和換主人、推進、重新開放、確認分攤、對方刪除自己同時發生 |
 | 結算的定時工作（A-23） | 交易一開始 `FOR SHARE` 鎖團購列，再用這次讀到的狀態與截止時間判斷要不要結算 | 和重新開放、改截止時間同時發生 |
 | `ConvertProposedProduct` | 交易一開始 `FOR UPDATE` 鎖團購列（A-22） | 轉換和同時的下單、新增商品、重新計價交錯 |
 | `SetGroupBuyVipRate`、`AddGroupBuyVip`、`AddGroupBuyVipsFromFavorites`、`RemoveGroupBuyVip` | 交易一開始 `FOR UPDATE` 鎖團購列 | 名單或 VIP 匯率與同時的下單、重新計價交錯 |
