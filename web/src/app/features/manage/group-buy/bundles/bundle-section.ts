@@ -22,12 +22,16 @@ import { UiButton } from '../../../../shared/ui/button/button';
 import { UiDialog } from '../../../../shared/ui/dialog/dialog.service';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
-import { UiStations, type UiStation } from '../../../../shared/ui/stations/stations';
+import {
+  UiStationNames,
+  UiStations,
+  type UiStation,
+} from '../../../../shared/ui/stations/stations';
 import { UiEmpty, UiLoadError } from '../../../../shared/ui/state-card/state-card';
 import { UiTag, type UiTagTone } from '../../../../shared/ui/tag/tag';
 import { UiToastService } from '../../../../shared/ui/toast/toast.service';
 import { loadErrorReason } from '../../../../shared/utils/rpc-error';
-import { STATUS_LABELS, stationsOf } from '../progress/progress.store';
+import { STATUS_LABELS, STOP_NAMES, stationsOf } from '../progress/progress.store';
 import { AdvanceDialogComponent, type AdvanceDialogData } from './advance-dialog';
 import {
   type BundleData,
@@ -74,6 +78,7 @@ interface Card {
   summary: string;
   state: BundleState;
   stations: UiStation[];
+  none: string;
   rows: Row[];
   total: string;
   canChange: boolean;
@@ -138,6 +143,8 @@ function cardOf(b: Bundle, product: Product | undefined, open: boolean): Card {
     summary: `主人 ${owner} · 認領 ${claimed} / ${total}${rest}`,
     state,
     stations: stationsOf((status) => pieceCount(piecesAt(b, status))),
+    // What a screen reader says of a bundle with no piece at any stop.
+    none: state === 'failed' ? '失敗' : '未下單',
     rows,
     total:
       b.ownerTotal === undefined
@@ -159,7 +166,7 @@ function cardOf(b: Bundle, product: Product | undefined, open: boolean): Card {
 @Component({
   selector: 'app-bundle-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [UiButton, UiEmpty, UiLoadError, UiSheet, UiSkeleton, UiStations, UiTag],
+  imports: [UiButton, UiEmpty, UiLoadError, UiSheet, UiSkeleton, UiStationNames, UiStations, UiTag],
   templateUrl: './bundle-section.html',
   styleUrl: './bundle-section.css',
 })
@@ -178,6 +185,7 @@ export class BundleSectionComponent implements OnInit {
   /** A write was made: the page reads its own figures again. */
   readonly changed = output<void>();
 
+  protected readonly stationNames = STOP_NAMES;
   protected readonly data = signal<BundleData | null>(null);
   protected readonly loadFailed = signal('');
   protected readonly expanded = signal(new Set<string>());

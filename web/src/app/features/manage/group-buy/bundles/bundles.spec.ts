@@ -877,6 +877,45 @@ describe('the bundles on 到貨進度', () => {
     expect(t.lines()[0]).toContain('|整單結算|');
   });
 
+  it('names the stops once above the cards, and says the state of one with no pieces', async () => {
+    const t = await setup([openOne()]);
+    const names = t.el.querySelectorAll('ui-station-names');
+    expect(names).toHaveLength(1);
+    expect([...names[0].children].map((c) => c.textContent)).toEqual([
+      '下單完成',
+      '海外抵達',
+      '海外發送',
+      '國內抵達',
+      '發送完成',
+    ]);
+    const cells = () => t.el.querySelector('ui-stations')?.getAttribute('aria-label');
+    expect(cells()).toBe('未下單');
+    TestBed.resetTestingModule();
+    const failed = await setup([settledOne({ failedAt: { seconds: 3n } })]);
+    expect(failed.el.querySelector('ui-stations')?.getAttribute('aria-label')).toBe('失敗');
+    TestBed.resetTestingModule();
+    const ordered = await setup([
+      settledOne({
+        orderedAt: { seconds: 2n },
+        pieces: [{ specId: 'b', total: 1, shares: [shareOf(HUA, 'i2', 1, { status: S.ORDERED })] }],
+      }),
+    ]);
+    expect(ordered.el.querySelector('ui-stations')?.getAttribute('aria-label')).toBe('下單完成 1');
+  });
+
+  it('marks the cells of a line, which a phone lays out on two rows', async () => {
+    const t = await setup([openOne()]);
+    await t.open();
+    const line = t.el.querySelector('[data-testid="bundle-line"]');
+    expect([...(line?.children ?? [])].map((c) => c.classList[c.classList.length - 1])).toEqual([
+      'piece',
+      'amount',
+      'who',
+      'status',
+      'act',
+    ]);
+  });
+
   it('offers what the state allows', async () => {
     const t = await setup([openOne()]);
     expect(t.buttons()).toEqual([

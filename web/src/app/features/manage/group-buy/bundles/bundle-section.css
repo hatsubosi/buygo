@@ -68,7 +68,12 @@ h4 {
   font-weight: 700;
 }
 
-/* A phone: each line of the table is a block, the column names hidden (9.5). */
+.names {
+  margin-top: 12px;
+}
+
+/* A phone: a line of the table is two rows, the column names hidden (9.5):
+   the sub-item and its amount, then who and where it is. */
 @media (max-width: 599px) {
   .pieces thead {
     position: absolute;
@@ -79,23 +84,50 @@ h4 {
   }
 
   .pieces,
-  .pieces tbody,
-  .pieces tr,
-  .pieces th,
-  .pieces td {
+  .pieces tbody {
     display: block;
     width: auto;
-    text-align: left;
   }
 
   .pieces tr {
+    display: grid;
+    grid-template-areas:
+      'piece piece amount'
+      'who status act';
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 12px;
     padding: 8px 0;
     border-bottom: 1px solid var(--line);
   }
 
   .pieces th,
   .pieces td {
+    display: block;
+    width: auto;
     padding: 2px 0;
     border: 0;
+    text-align: left;
+  }
+
+  .pieces .piece {
+    grid-area: piece;
+  }
+
+  .pieces .amount {
+    grid-area: amount;
+    text-align: right;
+  }
+
+  .pieces .who {
+    grid-area: who;
+  }
+
+  .pieces .status {
+    grid-area: status;
+  }
+
+  .pieces .act {
+    grid-area: act;
   }
 }

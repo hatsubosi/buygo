@@ -37,6 +37,9 @@
             </span>
           }
         </div>
+        @if (block.cards.length > 0) {
+          <ui-station-names class="names" [names]="stationNames" />
+        }
         @for (card of block.cards; track card.bundle.id) {
           <article
             class="card"
@@ -49,7 +52,7 @@
               <span class="summary">{{ card.summary }}</span>
               <ui-tag [tone]="tone(card.state)">{{ label(card.state) }}</ui-tag>
             </h4>
-            <ui-stations [cells]="card.stations" />
+            <ui-stations [cells]="card.stations" [none]="card.none" />
             <div class="actions">
               <button
                 uiButton="text"
@@ -126,16 +129,16 @@
                 <tbody>
                   @for (r of card.rows; track r.key) {
                     <tr data-testid="bundle-line">
-                      <th scope="row">{{ r.piece }} ×{{ r.quantity }}</th>
-                      <td class="count">{{ r.amount }}</td>
-                      <td>
+                      <th scope="row" class="piece">{{ r.piece }} ×{{ r.quantity }}</th>
+                      <td class="count amount">{{ r.amount }}</td>
+                      <td class="who">
                         {{ r.who }}
                         @if (r.fallen) {
                           <ui-tag tone="warn">歸主人</ui-tag>
                         }
                       </td>
-                      <td>{{ r.status }}</td>
-                      <td>
+                      <td class="status">{{ r.status }}</td>
+                      <td class="act">
                         @if (r.move && !archived()) {
                           <button
                             uiButton="text"
