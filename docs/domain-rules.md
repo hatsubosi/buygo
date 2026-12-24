@@ -302,7 +302,7 @@
 | BD-02 | 子項目「原始價格 × 每套幾個」的合計要剛好等於商品的原始價格，用來源幣別的十進位數比，不換算、不容許誤差。新增與每一次更新都檢查；`InvalidArgument`，訊息帶兩個數與差額 | `TestRule_BD02_PiecesAddUpToThePrice` |
 | BD-03 | 是不是套組在建立時定下來，之後不能改：更新套組沒帶 `bundle`、更新一般商品帶了 `bundle` 都回 `InvalidArgument`。提出的商品（代購）不會是套組，也不能改成套組 | `TestRule_BD03_KindIsFixed`、`TestRule_BD03_ProposedIsNeverABundle` |
 | BD-05 | 最多幾套不能低於現在活著的套數（`FailedPrecondition`）；改「誰可以開」不影響已經開的。現在還沒有辦法開一套，所以沒有會被拒絕的情況，子項目也都能增刪、改個數 | `TestRule_BD05_MaxNotBelowOpened` |
-| BD-07 | 一套的台幣價是各子項目台幣單價 × 每套幾個的合計，由後端算；每個子項目都有 VIP 價時另外給一個 VIP 的合計，只給看得到 VIP 價的人（VP-08）。畫面不用商品自己的台幣價（那是一套原價直接換算，會差進位） | `TestRule_BD07_BundlePriceIsTheSumOfPieces`、`TestRule_BD07_HandlerCarriesBundle` |
+| BD-07 | 一套的台幣價是各子項目台幣單價 × 每套幾個的合計，由後端算；每個子項目都有 VIP 價時另外給一個 VIP 的合計，只給看得到 VIP 價的人（VP-08）。畫面不用商品自己的台幣價（那是一套原價直接換算，會差進位）。一套的合計與 VIP 合計也不能超過金額上限（1,000,000,000）：新增、更新與每次改匯率都照商品價格的方式回 `InvalidArgument`；讀到缺每套幾個的規格就略過不算 | `TestRule_BD07_BundlePriceWithinTheLargestAmount`、`TestBundleTotalsSkipASpecWithoutACount`、`TestRule_BD07_BundlePriceIsTheSumOfPieces`、`TestRule_BD07_HandlerCarriesBundle` |
 | BD-08 | 經營者可以從自己創建或管理的團購帶入以前的套組（`ListPastBundles`）：只有名稱、每套幾個、原始價格與幣別，最新的團購在前。系統管理員也只看得到自己創建或管理的。給了名稱就只列同名的（兩邊都去掉前後空白）；`exclude_group_buy_id` 只會讓清單變少。沒登入回 `Unauthenticated`。幣別不同時畫面只帶名稱與個數 | `TestRule_BD08_PastBundlesOnlyFromMine`、`TestRule_BD08_HandlerCarriesPastBundles` |
 | BD-15 | 套組的子項目只能在某一套裡認領。現在還沒有辦法指明哪一套，所以 `SaveMyOrder` 與 `AdjustOrder` 只要列到套組的子項目（數量 0 也一樣）就回 `InvalidArgument`，整個請求什麼都不寫 | `TestRule_BD15_ClaimNamesItsBundle` |
 | BD-37 | 依規格或依單筆明細的動作（`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems`、`FailOrderItem`）一律拒絕套組子項目（`FailedPrecondition`，「套組要整套處理」），整個請求什麼都不寫；照舊先檢查存在與權限。採購總表的列帶 `bundle`，讓畫面分得出來。以人為單位出貨（`MarkOrderDelivered`）不受影響 | `TestRule_BD37_PerSpecActionsRefuseBundles` |

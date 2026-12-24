@@ -339,7 +339,8 @@ func (s *GroupBuyService) AddProduct(ctx context.Context, groupBuyID string, in 
 
 // priceLimitErrors reports a converted price, the VIP price included (VP-02),
 // beyond money.MaxAmount: the product's, and each spec's that has its own
-// original price (a spec without one carries the product's). p.Specs are in request order.
+// original price (a spec without one carries the product's), and for a bundle
+// product the price of one bundle (BD-07). p.Specs are in request order.
 func priceLimitErrors(p *groupbuy.Product) []ProductFieldError {
 	var errs []ProductFieldError
 	check := func(spec int, normal int64, vip *int64) {
@@ -353,6 +354,10 @@ func priceLimitErrors(p *groupbuy.Product) []ProductFieldError {
 		}
 	}
 	check(-1, p.PriceFinal, p.VIPPriceFinal)
+	if p.IsBundle() {
+		total, vip := p.BundlePrice()
+		check(-1, total, vip)
+	}
 	for i, sp := range p.Specs {
 		if sp.PriceOriginal != nil {
 			check(i, sp.PriceFinal, sp.VIPPriceFinal)
