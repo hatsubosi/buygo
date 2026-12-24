@@ -240,6 +240,9 @@ service GroupBuyService {
   // "unordered" settles those not yet settled first (BD-32).
   // Access: Authenticated (creator or manager)
   rpc AdvanceBundles(AdvanceBundlesRequest) returns (AdvanceBundlesResponse);
+  // Fails one whole bundle: every line in it (BD-38). No piece of it may be delivered.
+  // Access: Authenticated (creator or manager)
+  rpc FailBundle(FailBundleRequest) returns (FailBundleResponse);
 
   // --- My order ---
 
@@ -1089,6 +1092,17 @@ message BundleAdvance {
 message AdvanceBundlesResponse {
   repeated Allocation moved = 1;                 // the lines that moved, each whole
   int32 fallen = 2;                              // pieces that fell to owners in this step
+}
+
+message FailBundleRequest {
+  string bundle_id = 1;
+  // Set after the manager was told that a cost share is already confirmed and
+  // will not change (BD-24); without it such a request is CONFLICT.
+  bool expected_confirmed_share = 2;
+}
+
+message FailBundleResponse {
+  Bundle bundle = 1;
 }
 
 message ListPastBundlesRequest {

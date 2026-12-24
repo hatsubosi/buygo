@@ -48,6 +48,10 @@ func (b bundleTx) LockOrders(userIDs, bundleIDs []string) ([]*groupbuy.Order, er
 	return b.orders(ordersOfSQL+` FOR UPDATE`, userIDs, bundleIDs)
 }
 
+func (b bundleTx) ShareOrders(userIDs, bundleIDs []string) ([]*groupbuy.Order, error) {
+	return b.orders(ordersOfSQL+` FOR KEY SHARE`, userIDs, bundleIDs)
+}
+
 func (b bundleTx) Orders(userIDs, bundleIDs []string) ([]*groupbuy.Order, error) {
 	return b.orders(ordersOfSQL, userIDs, bundleIDs)
 }
@@ -86,6 +90,35 @@ func (b bundleTx) AdvanceLines(itemIDs []string, from, to groupbuy.OrderItemStat
 		return res.Error
 	}
 	if res.RowsAffected != int64(len(itemIDs)) {
+		return conflict()
+	}
+	return nil
+}
+
+func (b bundleTx) HasConfirmedShare() (bool, error) {
+	var ok bool
+	err := b.tx.Raw(`SELECT EXISTS (SELECT 1 FROM group_buy_costs
+		WHERE group_buy_id = ? AND share_confirmed_at IS NOT NULL)`, b.gb).Scan(&ok).Error
+	return ok, err
+}
+
+func (b bundleTx) Fail(bundleID string, itemIDs []string, now time.Time) error {
+	if len(itemIDs) > 0 {
+		res := b.tx.Exec(`UPDATE order_items SET status = ? WHERE id IN ? AND status NOT IN (?, ?)`,
+			string(groupbuy.OrderItemStatusFailed), itemIDs,
+			string(groupbuy.OrderItemStatusFailed), string(groupbuy.OrderItemStatusDelivered))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != int64(len(itemIDs)) {
+			return conflict()
+		}
+	}
+	res := b.tx.Exec(`UPDATE bundles SET failed_at = ? WHERE id = ? AND failed_at IS NULL`, now, bundleID)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
 		return conflict()
 	}
 	return nil

@@ -277,3 +277,99 @@ func TestBundleAdvanceAgainstCostShare(t *testing.T) {
 		f.untouched(t)
 	}
 }
+
+// wholeOrNot is that the bundle is failed with every line failed, or not
+// failed with none.
+func (sh *shop) wholeOrNot(t *testing.T, bundle string) {
+	t.Helper()
+	failed := sh.bundleStatuses(t, bundle)["failed"]
+	if sh.marks(t, bundle) != "" && sh.count2(t, `SELECT count(*) FROM bundles WHERE id = ? AND failed_at IS NOT NULL`, bundle) == 1 {
+		assert.Len(t, sh.bundleStatuses(t, bundle), 1, "a failed bundle with a line that is not")
+		assert.Positive(t, failed)
+		return
+	}
+	assert.Zero(t, failed, "a failed line in a bundle that is not")
+}
+
+// P19: failing a box against ordering it.
+func TestBundleFailAgainstAdvance(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, early, fail func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		return f, f.earlyCall(f.seen()), f.failCall(f.id)
+	}
+	for name, failFirst := range map[string]bool{"the failure first": true, "the order first": false} {
+		t.Run(name, func(t *testing.T) {
+			f, early, fail := setup(t)
+			first, second := early, fail
+			if failFirst {
+				first, second = fail, early
+			}
+			firstErr, secondErr := f.inTurn(t, "orders", f.orderOfUser(t, f.owner), first, second)
+			require.NoError(t, firstErr)
+			if failFirst {
+				require.ErrorIs(t, secondErr, service.ErrFailedPrecondition)
+				assert.Equal(t, "failed", f.marks(t, f.id))
+			} else {
+				require.NoError(t, secondErr, "an ordered box can fail")
+				assert.Equal(t, "settled ordered failed", f.marks(t, f.id))
+			}
+			f.wholeOrNot(t, f.id)
+			assert.Empty(t, f.broken(t))
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, early, fail := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{early, fail}[i]() })
+			require.NoError(t, errs[1], "round %d", round)
+			if errs[0] != nil {
+				require.ErrorIs(t, errs[0], service.ErrFailedPrecondition, "round %d", round)
+			}
+			f.wholeOrNot(t, f.id)
+			require.Empty(t, f.broken(t), "round %d", round)
+			f.untouched(t)
+		}
+	})
+}
+
+// P20: failing a box against handing out one of its pieces.
+func TestBundleFailAgainstDelivery(t *testing.T) {
+	setup := func(t *testing.T) (f *figures, deliver, fail func() error) {
+		f = newFigures(t, nil)
+		pgtest.FailOnDeadlock(t, f.db)
+		orderedBox(t, f)
+		return f, f.deliver(t), f.failCall(f.id)
+	}
+	undo := func(t *testing.T, f *figures) {
+		require.NoError(t, f.db.Exec(`UPDATE order_items SET status = 'arrived_domestic' WHERE bundle_id = ?`, f.id).Error)
+		require.NoError(t, f.db.Exec(`UPDATE bundles SET failed_at = NULL`).Error)
+	}
+	for name, failFirst := range map[string]bool{"the failure first": true, "the delivery first": false} {
+		t.Run(name, func(t *testing.T) {
+			f, deliver, fail := setup(t)
+			first, second := deliver, fail
+			if failFirst {
+				first, second = fail, deliver
+			}
+			firstErr, secondErr := f.inTurn(t, "orders", f.orderOfUser(t, f.other), first, second)
+			require.NoError(t, firstErr)
+			require.ErrorIs(t, secondErr, service.ErrFailedPrecondition)
+			f.wholeOrNot(t, f.id)
+		})
+	}
+	t.Run("racing", func(t *testing.T) {
+		f, deliver, fail := setup(t)
+		for round := range raceRounds {
+			errs := released(2, func(i int) error { return []func() error{deliver, fail}[i]() })
+			require.True(t, (errs[0] == nil) != (errs[1] == nil), "round %d: %v / %v", round, errs[0], errs[1])
+			for _, err := range errs {
+				if err != nil {
+					require.ErrorIs(t, err, service.ErrFailedPrecondition, "round %d", round)
+				}
+			}
+			f.wholeOrNot(t, f.id)
+			undo(t, f)
+		}
+	})
+}

@@ -983,6 +983,9 @@ type BundleTx interface {
 	// group buy's orders of these members and those with a line in these
 	// bundles, and reads them.
 	LockOrders(userIDs, bundleIDs []string) ([]*Order, error)
+	// ShareOrders is LockOrders FOR KEY SHARE, for a write of lines that
+	// leaves the order rows as they are.
+	ShareOrders(userIDs, bundleIDs []string) ([]*Order, error)
 	// Orders reads the orders LockOrders would lock, without locking.
 	Orders(userIDs, bundleIDs []string) ([]*Order, error)
 	// UserNames are the display names of the users.
@@ -993,6 +996,12 @@ type BundleTx interface {
 	// AdvanceLines moves the lines with these IDs from one status to the
 	// other; a conflict when one of them is no longer in from.
 	AdvanceLines(itemIDs []string, from, to OrderItemStatus) error
+	// HasConfirmedShare says whether a cost of the group buy has a confirmed
+	// share; read after the order locks, which hold confirming off.
+	HasConfirmedShare() (bool, error)
+	// Fail marks these lines and the bundle failed; a conflict when one of
+	// the lines is failed or delivered by now, or the bundle already failed.
+	Fail(bundleID string, itemIDs []string, now time.Time) error
 	// MarkOrdered records that these settled bundles were ordered at now.
 	MarkOrdered(bundleIDs []string, now time.Time) error
 	// Notify records the rows in the outbox, the last thing written.

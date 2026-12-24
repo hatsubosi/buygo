@@ -322,3 +322,125 @@ func (s *GroupBuyService) arrivedNotices(actorID, groupBuyID string, to groupbuy
 	}
 	return rows
 }
+
+// locatedBundle is a bundle a manager's request names, with the group buy as
+// read before any lock.
+type locatedBundle struct {
+	id, productID string
+	gb            *groupbuy.GroupBuy
+}
+
+// locateBundle finds the bundle's group buy and checks that the caller may
+// write it, before anything is written for them.
+func (s *GroupBuyService) locateBundle(ctx context.Context, c caller, bundleID string) (locatedBundle, error) {
+	productID, gbID, err := s.repo.LocateBundle(ctx, bundleID)
+	if err != nil {
+		return locatedBundle{}, err
+	}
+	gb, err := s.repo.GetByID(ctx, gbID)
+	if err != nil {
+		return locatedBundle{}, err
+	}
+	if err := checkBundleManage(c, gb); err != nil {
+		return locatedBundle{}, err
+	}
+	return locatedBundle{strings.ToLower(bundleID), productID, gb}, nil
+}
+
+// lockBundle locks the specs of the bundle's product and reads the group buy
+// and the bundle again under them.
+func lockBundle(tx groupbuy.BundleTx, c caller, at locatedBundle) (*groupbuy.GroupBuy, bundleRef, error) {
+	if err := tx.LockProducts([]string{at.productID}); err != nil {
+		return nil, bundleRef{}, err
+	}
+	gb, err := tx.GroupBuy()
+	if err != nil {
+		return nil, bundleRef{}, err
+	}
+	if err := checkBundleManage(c, gb); err != nil {
+		return nil, bundleRef{}, err
+	}
+	refs, err := findBundles(gb, []string{at.id})
+	if err != nil {
+		return nil, bundleRef{}, err
+	}
+	if refs[0].b.FailedAt != nil {
+		return nil, bundleRef{}, failed("第 " + strconv.Itoa(refs[0].b.Number) + " 套已經失敗")
+	}
+	return gb, refs[0], nil
+}
+
+// bundleLines are the lines in the bundle among these orders.
+func bundleLines(orders []*groupbuy.Order, bundleID string) []*groupbuy.OrderItem {
+	var out []*groupbuy.OrderItem
+	for _, o := range orders {
+		for _, it := range o.Items {
+			if it.BundleID == bundleID {
+				out = append(out, it)
+			}
+		}
+	}
+	return out
+}
+
+// FailBundle fails a whole bundle: every line in it and the bundle itself, in
+// one transaction (BD-38). Nothing of it may be delivered. With a cost share
+// confirmed in the group buy the caller has to say they know (BD-24). It
+// settles nothing: a failed bundle is not settled.
+func (s *GroupBuyService) FailBundle(ctx context.Context, bundleID string, expectedConfirmedShare bool) (*BundleView, error) {
+	c, err := managerCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	at, err := s.locateBundle(ctx, c, bundleID)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	err = s.repo.WriteBundles(ctx, at.gb.ID, func(tx groupbuy.BundleTx) error {
+		_, ref, err := lockBundle(tx, c, at)
+		if err != nil {
+			return err
+		}
+		orders, err := tx.ShareOrders([]string{ref.b.OwnerID}, []string{at.id})
+		if err != nil {
+			return err
+		}
+		var lines []string
+		for _, it := range bundleLines(orders, at.id) {
+			switch it.Status {
+			case groupbuy.OrderItemStatusDelivered:
+				return failed("這一套已經有子項目交給人了，不能整套失敗")
+			case groupbuy.OrderItemStatusFailed:
+			default:
+				lines = append(lines, it.ID)
+			}
+		}
+		confirmed, err := tx.HasConfirmedShare()
+		if err != nil {
+			return err
+		}
+		if confirmed && !expectedConfirmedShare {
+			// The orders are read: so are the prices the amount is of.
+			gb, err := tx.GroupBuy()
+			if err != nil {
+				return err
+			}
+			owner := orderOfMember(orders, ref.b.OwnerID)
+			if owner == nil {
+				return fmt.Errorf("bundle %s: its owner has no order", at.id)
+			}
+			p := gb.ProductByID(at.productID)
+			seen, err := gb.SeenBundle(owner, p, p.Bundle(at.id))
+			if err != nil {
+				return err
+			}
+			return bundleChanged(tx, []domainerr.BundleSeen{seen})
+		}
+		return tx.Fail(at.id, lines, now)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.oneBundle(ctx, c, at.gb.ID, at.productID, at.id)
+}

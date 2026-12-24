@@ -58,3 +58,15 @@ func (h *GroupBuyHandler) AdvanceBundles(ctx context.Context, req *connect.Reque
 	}
 	return connect.NewResponse(&v1.AdvanceBundlesResponse{Moved: toProtoAllocations(res.Moved), Fallen: safeIntToInt32(res.Fallen)}), nil
 }
+
+// FailBundle fails one whole bundle (BD-38).
+func (h *GroupBuyHandler) FailBundle(ctx context.Context, req *connect.Request[v1.FailBundleRequest]) (*connect.Response[v1.FailBundleResponse], error) {
+	if err := checkID(req.Msg.BundleId); err != nil {
+		return nil, err
+	}
+	view, err := h.svc.FailBundle(ctx, strings.ToLower(req.Msg.BundleId), req.Msg.ExpectedConfirmedShare)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&v1.FailBundleResponse{Bundle: toProtoOpenBundle(view)}), nil
+}

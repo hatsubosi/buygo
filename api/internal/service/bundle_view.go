@@ -360,24 +360,29 @@ func (s *GroupBuyService) OpenBundle(ctx context.Context, in OpenBundleInput) (*
 	if err != nil {
 		return nil, err
 	}
-	// Read again after the write, so that what a retry finds held is in it,
-	// and in one snapshot, so that the amounts are of one moment.
+	// Read again after the write, so that what a retry finds held is in it.
+	return s.oneBundle(ctx, c, gb.ID, in.ProductID, in.ID)
+}
+
+// oneBundle reads a bundle's view in one snapshot, so that its amounts are of
+// one moment; ErrNotFound when it is gone.
+func (s *GroupBuyService) oneBundle(ctx context.Context, c caller, groupBuyID, productID, bundleID string) (*BundleView, error) {
 	var read *groupbuy.GroupBuy
-	var opened []*groupbuy.Bundle
-	orders, names, err := s.repo.ReadBundles(ctx, gb.ID, c.id,
+	var picked []*groupbuy.Bundle
+	orders, names, err := s.repo.ReadBundles(ctx, groupBuyID, c.id,
 		func(now *groupbuy.GroupBuy, _ bool) ([]*groupbuy.Bundle, error) {
 			read = now
-			p := now.ProductByID(in.ProductID)
-			if p == nil || p.Bundle(in.ID) == nil {
+			p := now.ProductByID(productID)
+			if p == nil || p.Bundle(bundleID) == nil {
 				return nil, ErrNotFound // cancelled by its owner meanwhile
 			}
-			opened = []*groupbuy.Bundle{p.Bundle(in.ID)}
-			return opened, nil
+			picked = []*groupbuy.Bundle{p.Bundle(bundleID)}
+			return picked, nil
 		})
 	if err != nil {
 		return nil, err
 	}
-	views, err := bundleViews(c, read, opened, orders, names)
+	views, err := bundleViews(c, read, picked, orders, names)
 	if err != nil {
 		return nil, err
 	}

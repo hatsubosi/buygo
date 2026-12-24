@@ -1,0 +1,57 @@
+package service_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
+	"github.com/hatsubosi/buygo/api/internal/service"
+)
+
+// Every management RPC of an opened bundle refuses the ids of a group buy the
+// caller does not manage, and leaves everything as it was.
+func TestRule_AZ01_ForeignIdsRejected_BundleManagement(t *testing.T) {
+	sh := newBoxShop(t)
+	_, member := sh.buyer(t)
+	id := sh.openBy(t, member, want(sh.a, 1))
+	other := &boxShop{shop: newShopIn(t, sh.db, "other")}
+	addBox(t, other.shop)
+	seen := seenBundle(id, uuid.NewString(), 0, nil)
+
+	calls := map[string]func(ctx context.Context, bundleID string) error{
+		"AdvanceBundles": func(ctx context.Context, bundleID string) error {
+			s := *seen
+			s.BundleID = bundleID
+			_, err := sh.svc.AdvanceBundles(ctx, service.AdvanceBundlesInput{GroupBuyID: sh.gb.ID, From: unordered, To: ordered,
+				Bundles: []service.BundleAdvance{{BundleID: bundleID, Seen: &s}}})
+			return err
+		},
+		"FailBundle": func(ctx context.Context, bundleID string) error {
+			_, err := sh.svc.FailBundle(ctx, bundleID, true)
+			return err
+		},
+	}
+	// Past the deadline, too: nothing is settled for a refused request.
+	sh.passDeadline(t)
+	before := sh.snapshotAll(t)
+	for name, call := range calls {
+		require.ErrorIs(t, call(context.Background(), id), service.ErrUnauthorized, name)
+		require.ErrorIs(t, call(sh.orgCtx, uuid.NewString()), service.ErrNotFound, name)
+		require.ErrorIs(t, call(other.orgCtx, id), service.ErrPermissionDenied, name)
+		require.ErrorIs(t, call(member, id), service.ErrPermissionDenied, name)
+		sh.setStatus(t, "draft")
+		require.ErrorIs(t, call(other.orgCtx, id), domainerr.ErrNotFound, name)
+		sh.setStatus(t, "open")
+		assert.Equal(t, before, sh.snapshotAll(t), name)
+	}
+
+	// A group buy of the caller's with another's bundle in it.
+	_, err := sh.svc.AdvanceBundles(other.orgCtx, service.AdvanceBundlesInput{GroupBuyID: other.gb.ID, From: unordered, To: ordered,
+		Bundles: []service.BundleAdvance{{BundleID: id, Seen: seen}}})
+	require.ErrorIs(t, err, service.ErrNotFound)
+	assert.Equal(t, before, sh.snapshotAll(t))
+}

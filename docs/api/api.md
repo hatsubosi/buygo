@@ -183,6 +183,8 @@
     - [DeleteTrackingNumberRequest](#buygo-v1-DeleteTrackingNumberRequest)
     - [DeleteTrackingNumberResponse](#buygo-v1-DeleteTrackingNumberResponse)
     - [DesiredQuantity](#buygo-v1-DesiredQuantity)
+    - [FailBundleRequest](#buygo-v1-FailBundleRequest)
+    - [FailBundleResponse](#buygo-v1-FailBundleResponse)
     - [FailOrderItemRequest](#buygo-v1-FailOrderItemRequest)
     - [FailOrderItemResponse](#buygo-v1-FailOrderItemResponse)
     - [FailSpecItemsRequest](#buygo-v1-FailSpecItemsRequest)
@@ -3308,6 +3310,37 @@ What everyone sees of an opened bundle. No names: ListBundles has them (BD-44).
 
 
 
+<a name="buygo-v1-FailBundleRequest"></a>
+
+### FailBundleRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle_id | [string](#string) |  |  |
+| expected_confirmed_share | [bool](#bool) |  | Set after the manager was told that a cost share is already confirmed and will not change (BD-24); without it such a request is CONFLICT. |
+
+
+
+
+
+
+<a name="buygo-v1-FailBundleResponse"></a>
+
+### FailBundleResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| bundle | [Bundle](#buygo-v1-Bundle) |  |  |
+
+
+
+
+
+
 <a name="buygo-v1-FailOrderItemRequest"></a>
 
 ### FailOrderItemRequest
@@ -5855,6 +5888,7 @@ GroupBuyService manages group buying projects, products, and pricing.
 | CancelMyBundle | [CancelMyBundleRequest](#buygo-v1-CancelMyBundleRequest) | [CancelMyBundleResponse](#buygo-v1-CancelMyBundleResponse) | Gives up a bundle nobody else has claimed from (BD-21). Access: Authenticated (the bundle&#39;s owner) |
 | OpenBundle | [OpenBundleRequest](#buygo-v1-OpenBundleRequest) | [OpenBundleResponse](#buygo-v1-OpenBundleResponse) | Opens a bundle for the person who will own it (BD-12). Access: Authenticated (creator or manager) |
 | AdvanceBundles | [AdvanceBundlesRequest](#buygo-v1-AdvanceBundlesRequest) | [AdvanceBundlesResponse](#buygo-v1-AdvanceBundlesResponse) | Moves whole bundles, or some of their pieces, to a later status (BD-36). Leaving &#34;unordered&#34; settles those not yet settled first (BD-32). Access: Authenticated (creator or manager) |
+| FailBundle | [FailBundleRequest](#buygo-v1-FailBundleRequest) | [FailBundleResponse](#buygo-v1-FailBundleResponse) | Fails one whole bundle: every line in it (BD-38). No piece of it may be delivered. Access: Authenticated (creator or manager) |
 | SaveMyOrder | [SaveMyOrderRequest](#buygo-v1-SaveMyOrderRequest) | [SaveMyOrderResponse](#buygo-v1-SaveMyOrderResponse) | SaveMyOrder creates or changes the caller&#39;s single order in a group buy. Send the total quantity wanted per spec; the server works out what to add or remove. Access: Authenticated |
 | GetMyGroupBuyOrder | [GetMyGroupBuyOrderRequest](#buygo-v1-GetMyGroupBuyOrderRequest) | [GetMyGroupBuyOrderResponse](#buygo-v1-GetMyGroupBuyOrderResponse) | GetMyGroupBuyOrder returns the caller&#39;s order in one group buy, if any. Access: Authenticated |
 | GetMyOrders | [GetMyOrdersRequest](#buygo-v1-GetMyOrdersRequest) | [GetMyOrdersResponse](#buygo-v1-GetMyOrdersResponse) | GetMyOrders lists the caller&#39;s orders across group buys. Access: Authenticated |

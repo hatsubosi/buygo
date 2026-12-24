@@ -57,7 +57,7 @@
 
 1. **任何會新增、修改、刪除 `order_items` 的交易，都要先用 `FOR UPDATE` 鎖住它會碰到的規格列**（依規格 ID 由小到大）。
    開一套（`SaveMyOrder` 的 `open_bundles`）與取消一套另外鎖那項商品的全部規格。
-   這包含：結算（A-23）、重新開放的收回（A-23，刪明細）、SaveMyOrder、AdjustOrder、AdvanceStatus、AdvanceBundles、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
+   這包含：結算（A-23）、重新開放的收回（A-23，刪明細）、SaveMyOrder、AdjustOrder、AdvanceStatus、AdvanceBundles、FailBundle、FailSpecItems、FailOrderItem、MarkOrderDelivered、CancelOrder、RepriceOrders。
    改規格的數量上限（UpdateProduct）也要先鎖那一列。這樣同一個規格上的所有寫入都是排隊的，不會互相看到過期的資料，也不會死結。
    活動相同：任何會動 `registration_items` 的**名額數或列的增減**的交易先鎖它碰到的 `event_items` 列；改項目的上限也是。
    例外：`AcceptProposal` 的規格是同一筆交易剛建的，提交之前別人看不到，不用鎖，也不會有人等它。
@@ -1203,6 +1203,12 @@ AdvanceBundles
 8. 從未下單出發：UPDATE bundles SET ordered_at = now WHERE … AND ordered_at IS NULL AND failed_at IS NULL AND settled_at IS NOT NULL，列數要對
 9. 通知最後寫一次
 ```
+
+FailBundle（BD-38）
+5. 這些訂單改用 FOR KEY SHARE（不改訂單列；和交付、確認分攤的 FOR UPDATE 互擋）
+6. 有已交付的明細 → FailedPrecondition；之後才讀有沒有已確認的分攤，有而請求沒帶 expected_confirmed_share → CONFLICT
+7. UPDATE order_items SET status = 'failed' WHERE id IN (…) AND status NOT IN ('failed','delivered')，列數要對；
+   UPDATE bundles SET failed_at = now WHERE id = ? AND failed_at IS NULL，一列
 
 訂單只分一批鎖：先鎖主人、再鎖認領者，會和只鎖訂單的 `ConfirmCostShare` 互等。結算時間與 `ordered_at` 在同一筆交易裡寫，所以開放中結算的套不會被之後的儲存收回；`ordered_at` 不清掉。
 
