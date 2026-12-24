@@ -864,6 +864,59 @@ describe('bundle claims on an adjusted order', () => {
     expect(text(t.el.querySelector('[data-item="c2"]'))).not.toContain('標為失敗');
   });
 
+  const boxWith = (settled: boolean) =>
+    create(ProductSchema, {
+      id: 'box',
+      name: '公仔盒',
+      bundle: {
+        bundles: [{ id: 'b1', number: 1, settled, pieces: [{ specId: 'a', claimed: 2 }] }],
+      },
+      specs: [{ id: 'a', name: 'A 款', priceFinal: 220n, bundleQuantity: 3 }],
+    });
+  const inBox = (more: { id: string; fallback?: boolean }[]) =>
+    makeOrder({
+      items: more.map(({ id, fallback }) =>
+        create(OrderItemSchema, {
+          ...claim(id, S.UNORDERED),
+          productId: 'box',
+          bundleFallback: !!fallback,
+        }),
+      ),
+    });
+
+  it('groups the lines of a bundle, two fallen ones of a sub-item apart and marked', async () => {
+    const order = inBox([{ id: 'c1' }, { id: 'f1', fallback: true }, { id: 'f2', fallback: true }]);
+    const t = await setup({ order, moreProducts: [boxWith(true)] });
+    const group = t.el.querySelector<HTMLElement>('[data-bundle="b1"]')!;
+    expect(group.querySelector('h4')?.textContent).toBe('公仔 第 1 套');
+    expect(
+      [...group.querySelectorAll('[data-item]')].map((r) => r.getAttribute('data-item')),
+    ).toEqual(['c1', 'f1', 'f2']);
+    expect(text(group.querySelector('[data-item="f2"]'))).toContain('歸主人');
+    expect(text(group.querySelector('[data-item="c1"]'))).not.toContain('歸主人');
+    expect(group.querySelector('ui-stepper')).toBeNull();
+    expect(text(group)).toContain('到到貨進度用「移給別人」');
+  });
+
+  it('changes a claim before the bundle settles, naming the bundle, up to what is free', async () => {
+    const t = await setup({
+      order: inBox([{ id: 'c1' }]),
+      moreProducts: [boxWith(false)],
+      status: LifecycleStatus.OPEN,
+    });
+    const group = t.el.querySelector<HTMLElement>('[data-bundle="b1"]')!;
+    const buttons = group.querySelectorAll<HTMLButtonElement>('ui-stepper button');
+    buttons[buttons.length - 1].click();
+    await t.settle();
+    expect(buttons[buttons.length - 1].disabled).toBe(true);
+    expect(text(group.querySelector('strong'))).toContain('×2');
+    t.el.querySelector<HTMLButtonElement>('[data-testid="save-order"]')!.click();
+    await t.settle();
+    expect(t.manager.adjustOrder.mock.calls[0][0].items).toEqual([
+      expect.objectContaining({ specId: 'a', bundleId: 'b1', quantity: 2 }),
+    ]);
+  });
+
   it('leaves bundle products out of 加入其他商品', async () => {
     const box = create(ProductSchema, {
       id: 'box',

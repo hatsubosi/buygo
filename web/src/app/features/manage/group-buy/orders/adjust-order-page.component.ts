@@ -40,6 +40,7 @@ import { UiField, UiInput } from '../../../../shared/ui/field/field';
 import { UiPage, UiPageHeader } from '../../../../shared/ui/page/page';
 import { UiSaveBar } from '../../../../shared/ui/save-bar/save-bar';
 import { UiSheet } from '../../../../shared/ui/sheet/sheet';
+import { isOpen } from '../../../groupbuy/shop';
 import { TrackingNumbersComponent, type TrackingTarget } from '../tracking/tracking-numbers';
 import { UiSkeleton } from '../../../../shared/ui/skeleton/skeleton';
 import { UiLoadError, UiNotFound } from '../../../../shared/ui/state-card/state-card';
@@ -79,7 +80,10 @@ import {
   specIndex,
   specLabel,
   unorderedBySpec,
-  unorderedClaims,
+  bundleGroups,
+  claimKey,
+  claimsOf,
+  desiredClaims,
   type PaymentRow,
 } from './order-view';
 import {
@@ -251,13 +255,15 @@ export class AdjustOrderPageComponent implements OnInit {
   );
 
   protected readonly orderedRows = computed(() =>
-    orderedItems(this.order()).map((item) => ({
-      item,
-      name: this.itemName(item),
-      ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
-      status: ITEM_STATUS[item.status],
-      canFail: canFail(item) && !this.archived(),
-    })),
+    orderedItems(this.order())
+      .filter((item) => !item.bundleId)
+      .map((item) => ({
+        item,
+        name: this.itemName(item),
+        ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
+        status: ITEM_STATUS[item.status],
+        canFail: canFail(item) && !this.archived(),
+      })),
   );
 
   protected readonly unorderedRows = computed(() => {
@@ -282,15 +288,63 @@ export class AdjustOrderPageComponent implements OnInit {
     });
   });
 
-  protected readonly claimRows = computed(() =>
-    unorderedClaims(this.order()).map((item) => ({
-      item,
-      name: this.itemName(item),
-      ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
-    })),
-  );
+  /** Claims per bundle and sub-item as they will be saved. */
+  protected readonly claimDraft = signal<ReadonlyMap<string, number>>(new Map());
 
-  private readonly changes = computed(() => desiredItems(this.order(), this.draft()));
+  /**
+   * The order's lines in bundles, one group per bundle. A claim can be changed
+   * while its bundle is unsettled and the group buy takes orders (BD-40);
+   * otherwise every line is listed as it is, the fallen ones marked.
+   */
+  protected readonly bundles = computed(() => {
+    const gb = this.groupBuy();
+    const open = !!gb && isOpen(gb, new Date()) && !this.archived();
+    const draft = this.claimDraft();
+    const before = claimsOf(this.order());
+    return bundleGroups(this.order()).map((group) => {
+      const product = this.listed().find((p) => p.id === group.productId);
+      const count = product?.bundle?.bundles.find((b) => b.id === group.bundleId);
+      const editable = open && !!count && !count.settled && !count.failed;
+      const seen = new Set<string>();
+      const rows = group.lines.flatMap((item) => {
+        const key = claimKey(item);
+        const claim = editable && item.status === ITEM_UNORDERED && !item.bundleFallback;
+        if (claim && seen.has(key)) return [];
+        if (claim) seen.add(key);
+        const spec = product?.specs.find((s) => s.id === item.specId);
+        const taken = count?.pieces.find((p) => p.specId === item.specId)?.claimed ?? 0;
+        const was = before.get(key) ?? 0;
+        return [
+          {
+            item,
+            key,
+            name: this.itemName(item),
+            ...(this.showPrice() ? itemPriceLines(item) : { unit: '', subtotal: '' }),
+            status: ITEM_STATUS[item.status],
+            claim,
+            quantity: claim ? (draft.get(key) ?? 0) : item.quantity,
+            max: was + Math.max((spec?.bundleQuantity ?? 0) - taken, 0),
+            changed: claim && (draft.get(key) ?? 0) !== was,
+          },
+        ];
+      });
+      return {
+        id: group.bundleId,
+        title: `${group.productName} 第 ${group.number} 套`,
+        rows,
+        moveHint: !editable && group.lines.some((i) => i.status === ITEM_UNORDERED),
+      };
+    });
+  });
+
+  protected setClaim(key: string, quantity: number): void {
+    this.claimDraft.update((d) => new Map(d).set(key, Math.max(0, Math.trunc(quantity) || 0)));
+  }
+
+  private readonly changes = computed(() => [
+    ...desiredItems(this.order(), this.draft()),
+    ...desiredClaims(this.order(), this.claimDraft()),
+  ]);
   private readonly contactErrors = computed(() => {
     this.contactValue();
     return contactErrors(this.contactForm.getRawValue());
@@ -376,6 +430,7 @@ export class AdjustOrderPageComponent implements OnInit {
     if (order?.user) this.user.set(order.user);
     if (reset) {
       this.draft.set(unorderedBySpec(order));
+      this.claimDraft.set(claimsOf(order));
       this.contactForm.reset(contactDraft(order));
       this.saveTried.set(false);
     }

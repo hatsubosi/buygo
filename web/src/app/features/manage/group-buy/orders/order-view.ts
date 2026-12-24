@@ -148,11 +148,74 @@ export function canFail(item: OrderItem): boolean {
 }
 
 /**
- * The unordered bundle claims on the order: listed, not changed here. They are
- * no part of the quantities per spec below, so a save leaves them as they are.
+ * The unordered bundle lines on the order. They are no part of the quantities
+ * per spec below: a claim is named with its bundle (`desiredClaims`).
  */
 export function unorderedClaims(order: Order | null): OrderItem[] {
   return (order?.items ?? []).filter((i) => i.bundleId && i.status === OrderItemStatus.UNORDERED);
+}
+
+export interface BundleGroup {
+  bundleId: string;
+  number: number;
+  productId: string;
+  productName: string;
+  /** Claims and fallen lines, one per order line. */
+  lines: OrderItem[];
+}
+
+/** The order's bundle lines, one group per opened bundle, in the order's order. */
+export function bundleGroups(order: Order | null): BundleGroup[] {
+  const groups = new Map<string, BundleGroup>();
+  for (const i of order?.items ?? []) {
+    if (!i.bundleId) continue;
+    let group = groups.get(i.bundleId);
+    if (!group) {
+      group = {
+        bundleId: i.bundleId,
+        number: i.bundleNumber,
+        productId: i.productId,
+        productName: i.productName,
+        lines: [],
+      };
+      groups.set(i.bundleId, group);
+    }
+    group.lines.push(i);
+  }
+  return [...groups.values()];
+}
+
+/** A claim is one sub-item in one bundle. */
+export const claimKey = (i: { bundleId: string; specId: string }): string =>
+  `${i.bundleId}:${i.specId}`;
+
+/** Unordered pieces the member claimed themselves, per claim. */
+export function claimsOf(order: Order | null): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const i of unorderedClaims(order)) {
+    if (!i.bundleFallback) out.set(claimKey(i), (out.get(claimKey(i)) ?? 0) + i.quantity);
+  }
+  return out;
+}
+
+/** The AdjustOrder items of the claims that changed; the rest are left out and kept. */
+export function desiredClaims(
+  order: Order | null,
+  draft: ReadonlyMap<string, number>,
+): DesiredQuantity[] {
+  const before = claimsOf(order);
+  return [...draft]
+    .filter(([key, quantity]) => quantity !== (before.get(key) ?? 0))
+    .map(([key, quantity]) => {
+      const [bundleId, specId] = key.split(':');
+      const locked = (order?.items ?? [])
+        .filter((i) => claimKey(i) === key && !i.bundleFallback)
+        .filter(
+          (i) => i.status !== OrderItemStatus.UNORDERED && i.status !== OrderItemStatus.FAILED,
+        )
+        .reduce((n, i) => n + i.quantity, 0);
+      return create(DesiredQuantitySchema, { specId, bundleId, quantity: locked + quantity });
+    });
 }
 
 /** Unordered pieces per spec: what the manager may still change. */

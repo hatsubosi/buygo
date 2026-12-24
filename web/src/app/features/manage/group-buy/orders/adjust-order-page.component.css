@@ -298,3 +298,8 @@ p {
     max-width: 560px;
   }
 }
+
+h4 {
+  margin: 0;
+  font-size: 15px;
+}

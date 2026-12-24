@@ -118,7 +118,7 @@
           >
             加入其他商品
           </button>
-          @if (unorderedRows().length > 0 || claimRows().length > 0) {
+          @if (unorderedRows().length > 0) {
             <div class="ui-rows ui-rows--flush">
               @for (r of unorderedRows(); track r.specId) {
                 <div class="un" [attr.data-spec]="r.specId" [class.is-lit]="r.changed">
@@ -142,25 +142,55 @@
                   }
                 </div>
               }
-              @for (r of claimRows(); track r.item.id) {
-                <div class="od" [attr.data-item]="r.item.id">
-                  <strong class="od__name">{{ r.name }} ×{{ r.item.quantity }}</strong>
-                  @if (r.subtotal) {
-                    <span class="num">{{ r.subtotal }}</span>
-                  }
-                  <span class="od__sub">
-                    <ui-tag tone="neutral">套組</ui-tag>
-                    @if (r.unit) {
-                      <span class="muted">{{ r.unit }}</span>
-                    }
-                  </span>
-                </div>
-              }
             </div>
           } @else {
             <p class="muted pad">目前沒有。加入的數量會以現在的時間排下單順序。</p>
           }
         </ui-sheet>
+
+        @if (bundles().length > 0) {
+          <ui-sheet sub heading="套組的明細" class="flush">
+            @for (g of bundles(); track g.id) {
+              <section [attr.data-bundle]="g.id" [attr.aria-label]="g.title">
+                <h4 class="pad">{{ g.title }}</h4>
+                <div class="ui-rows ui-rows--flush">
+                  @for (r of g.rows; track r.item.id) {
+                    <div class="od" [attr.data-item]="r.item.id" [class.is-lit]="r.changed">
+                      <strong class="od__name">{{ r.name }} ×{{ r.quantity }}</strong>
+                      @if (r.subtotal && !r.changed) {
+                        <span class="num">{{ r.subtotal }}</span>
+                      }
+                      <span class="od__sub">
+                        <ui-tag tone="neutral">套組</ui-tag>
+                        <ui-tag [tone]="r.status.tone">{{ r.status.label }}</ui-tag>
+                        @if (r.item.bundleFallback) {
+                          <ui-tag tone="warn">歸主人</ui-tag>
+                        }
+                        @if (r.unit) {
+                          <span class="muted">{{ r.unit }}</span>
+                        }
+                      </span>
+                      @if (r.claim) {
+                        <ui-stepper
+                          class="od__act"
+                          [value]="r.quantity"
+                          (valueChange)="setClaim(r.key, $event)"
+                          [min]="0"
+                          [max]="r.max"
+                          label="認領數量"
+                          [itemName]="r.name"
+                        />
+                      }
+                    </div>
+                  }
+                </div>
+                @if (g.moveHint) {
+                  <p class="muted note">到到貨進度用「移給別人」</p>
+                }
+              </section>
+            }
+          </ui-sheet>
+        }
 
         <ui-sheet sub padded heading="聯絡方式">
           <div class="contact" [formGroup]="contactForm">
