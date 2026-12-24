@@ -547,7 +547,8 @@ export type ErrorDetail = Message<"buygo.v1.ErrorDetail"> & {
   /**
    * With CONFLICT, from a manager's write of a bundle: the bundles that are no longer what the
    * request says the manager saw, as they are now. What was confirmed no longer holds: show it
-   * again, do not resend.
+   * again, do not resend. The detail carries the bundle as locked; the amounts of a preview are
+   * not in it.
    *
    * @generated from field: repeated buygo.v1.BundleSeen bundles = 6;
    */

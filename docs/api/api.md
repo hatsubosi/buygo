@@ -487,7 +487,7 @@ Attached to Connect errors as an error detail so clients can react without parsi
 | event_item_id | [string](#string) |  |  |
 | remaining | [int32](#int32) |  | For QUANTITY_EXCEEDED: how many are still available. |
 | bundle_id | [string](#string) |  | Set when the error is about one opened bundle. |
-| bundles | [BundleSeen](#buygo-v1-BundleSeen) | repeated | With CONFLICT, from a manager&#39;s write of a bundle: the bundles that are no longer what the request says the manager saw, as they are now. What was confirmed no longer holds: show it again, do not resend. |
+| bundles | [BundleSeen](#buygo-v1-BundleSeen) | repeated | With CONFLICT, from a manager&#39;s write of a bundle: the bundles that are no longer what the request says the manager saw, as they are now. What was confirmed no longer holds: show it again, do not resend. The detail carries the bundle as locked; the amounts of a preview are not in it. |
 
 
 
