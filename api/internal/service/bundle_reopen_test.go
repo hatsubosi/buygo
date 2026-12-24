@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
@@ -310,4 +311,31 @@ func TestBundleReopenAgainstSettle(t *testing.T) {
 				AND bundle_id IN (SELECT id FROM bundles WHERE number = 2)`).Error)
 		}
 	})
+}
+
+// A reopening waits for a box's specs before it deletes a line, and for the
+// owner's order before it writes one (layers 3 and 4 before 5).
+func TestBundleTakeBackLocks(t *testing.T) {
+	for name, held := range map[string]func(t *testing.T, f *figures) (table, id string){
+		"a spec of the box": func(_ *testing.T, f *figures) (string, string) { return "product_specs", f.s[11].ID },
+		"the owner's order": func(t *testing.T, f *figures) (string, string) { return "orders", f.orderOfUser(t, f.owner) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFigures(t, nil)
+			f.passDeadline(t)
+			require.Equal(t, 1, f.job(t))
+			table, id := held(t, f)
+			var writing int
+			err := f.behind(t, func(tx *gorm.DB) {
+				require.NoError(t, tx.Exec(`SELECT id FROM `+table+` WHERE id = ? FOR NO KEY UPDATE`, id).Error)
+			}, f.reopening(), func(*gorm.DB) {
+				require.NoError(t, f.db.Raw(`SELECT count(*) FROM pg_locks WHERE relation = 'order_items'::regclass
+					AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+					AND mode = 'RowExclusiveLock'`).Scan(&writing).Error)
+			})
+			require.NoError(t, err)
+			assert.Zero(t, writing, "no line written while waiting")
+			assert.Empty(t, f.fallen(t, f.id))
+		})
+	}
 }

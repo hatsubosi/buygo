@@ -213,3 +213,17 @@ func TestBundleSettleStatementCountDoesNotGrowWithLines(t *testing.T) {
 	assert.Equal(t, few, many)
 	assert.Positive(t, few)
 }
+
+// Settling gives the owner more of a piece than the per-person limit lets
+// them claim, and is not refused (BD-30).
+func TestRule_BD30_SettleNeverRefused_PerPersonLimit(t *testing.T) {
+	sh := newBoxShop(t, func(in *service.ProductInput) { in.Specs[0].PerPersonLimit = intp(1) })
+	owner, ctx := sh.buyer(t)
+	id := sh.openBy(t, ctx, want(sh.a, 1))
+	sh.passDeadline(t)
+
+	require.Equal(t, 1, sh.job(t))
+	assert.Equal(t, 2, sh.count(t, `SELECT sum(quantity) FROM order_items WHERE bundle_id = ? AND order_id = ? AND spec_id = ?`,
+		id, sh.orderOfUser(t, owner.ID), sh.a.ID), "one claimed and one fallen, over the limit of 1")
+	assert.Empty(t, sh.wrongPieces(t))
+}

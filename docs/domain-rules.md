@@ -325,9 +325,9 @@
 | BD-27 | 經營者手動截止或封存時，在改狀態的同一筆交易裡結算 | `TestRule_BD27_SettledWithManualCloseAndArchive` |
 | BD-28 | 截止後要確定分攤（以後換主人、推進套組、移給別人也一樣）而那個團購還有沒結算的：確認歸他管之後，先在另一筆交易結算，再做原本的事；鎖到之後仍有沒結算的就請他再試（`Aborted`，`CONFLICT`） | `TestRule_BD28_LateWritersSettleFirst` |
 | BD-29 | 歸來的明細單價是結算當下的價格，主人是 VIP 就用 VIP 價；整單結算不存單價；沒有代購費。下單時間是截止時間（手動截止、封存時截止時間沒到就是那一刻），但不早於那一套開的時間 | `TestRule_BD29_FallenPriceAndTime` |
-| BD-30 | 結算不因為金額上限（OR-21）、每人限購、主人停權而失敗 | `TestRule_BD30_SettleNeverRefused`、`TestRule_BD50_SuspendedOwnerIsSettled` |
+| BD-30 | 結算不因為金額上限（OR-21）、每人限購、主人停權而失敗 | `TestRule_BD30_SettleNeverRefused`、`TestRule_BD30_SettleNeverRefused_PerPersonLimit`、`TestRule_BD50_SuspendedOwnerIsSettled` |
 | BD-31 | 截止到結算之間應付金額還是舊的，讀取不寫任何東西；主人的訂單與 `ListBundles` 給出會歸他幾個、多少錢。結算前後同一組欄位：自己認領的、歸他的、合計（合計等於前兩個相加） | `TestRule_BD31_GapShowsWhatWillFall`、`TestRule_BD31_AmountsAddUpInBothPricingModes` |
-| BD-34 | 團購重新開放（改狀態；或這次設定改了截止時間或清掉它，而且存完是實際開放中。截止時間沒變的儲存不收回，即使這台機器的時鐘還沒到）：已結算、沒下單、沒失敗、主人沒刪帳號的每一套，刪掉歸來的未下單明細、清掉結算；下次截止依當時的認領重新算。已下單的、失敗的不動，已確定的分攤不變；取消截止、封存還原不收回 | `TestRule_BD34_ReopenTakesFallenBack`、`TestRule_BD34_OrderedBundleStays`、`TestRule_BD34_SettingsWithALaggingClock`、`TestBundleClaimAgainstReopen`、`TestBundleReopenAgainstSettle` |
+| BD-34 | 團購重新開放（改狀態；或這次設定改了截止時間或清掉它，而且存完是實際開放中。截止時間沒變的儲存不收回，即使這台機器的時鐘還沒到）：已結算、沒下單、沒失敗、主人沒刪帳號的每一套，刪掉歸來的未下單明細、清掉結算；下次截止依當時的認領重新算。已下單的、失敗的不動，已確定的分攤不變；取消截止、封存還原不收回 | `TestRule_BD34_ReopenTakesFallenBack`、`TestRule_BD34_OrderedBundleStays`、`TestRule_BD34_SettingsWithALaggingClock`、`TestBundleClaimAgainstReopen`、`TestBundleReopenAgainstSettle`、`TestBundleTakeBackLocks` |
 | BD-35 | 團購裡還有活著而沒結算的一套時，不能確定分攤（開放中也一樣），回 `FailedPrecondition` 帶幾套；預覽可以。確定時沒鎖到的訂單上有套組的明細 → `CONFLICT`，不會少算它那一份 | `TestRule_BD35_NoCostShareBeforeSettle`、`TestBundleCostShareConflictsOnAnUnlockedOrderWithPieces` |
 | BD-42 | 重新計價一起換掉認領的與歸來的單價，沒結算的一套不用先結算 | `TestRule_BD42_RepriceCoversBundles` |
 | BD-37 | 依規格或依單筆明細的動作（`PreviewAdvance`、`AdvanceStatus`、`FailSpecItems`、`FailOrderItem`）一律拒絕套組子項目（`FailedPrecondition`，「套組要整套處理」），整個請求什麼都不寫；照舊先檢查存在與權限。採購總表的列帶 `bundle`，讓畫面分得出來。以人為單位出貨（`MarkOrderDelivered`）不受影響 | `TestRule_BD37_PerSpecActionsRefuseBundles` |
