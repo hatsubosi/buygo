@@ -289,6 +289,7 @@ func TestRule_BD45_OwnerAmountsNeverMixTwoMoments(t *testing.T) {
 	sh := newBoxShop(t)
 	_, ctx := sh.buyer(t)
 	id := sh.openBy(t, ctx, want(sh.a, 1))
+	pgtest.FailOnDeadlock(t, sh.db)
 
 	stop := make(chan struct{})
 	writer := make(chan error, 1)

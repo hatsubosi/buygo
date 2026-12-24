@@ -312,6 +312,9 @@ func TestRule_BD13_OwnerAlwaysHasAnOrder(t *testing.T) {
 	blank := service.ContactInput{Platform: "line", Handle: "  "}
 	_, err := sh.svc.OpenBundle(sh.orgCtx, service.OpenBundleInput{ID: uuid.NewString(), ProductID: sh.p.ID, UserID: other.ID, Contact: &blank})
 	require.ErrorIs(t, err, service.ErrInvalidArgument)
+	// Nor is a member without an order appointed with no contact at all.
+	_, err = sh.svc.OpenBundle(sh.orgCtx, service.OpenBundleInput{ID: uuid.NewString(), ProductID: sh.p.ID, UserID: other.ID})
+	require.ErrorIs(t, err, service.ErrInvalidArgument)
 	in := sh.opening(uuid.NewString(), want(sh.a, 1))
 	in.Contact = blank
 	_, _, err = sh.svc.SaveMyOrder(otherCtx, in)

@@ -7,12 +7,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres"
 	"github.com/hatsubosi/buygo/api/internal/adapter/repository/postgres/model"
 	"github.com/hatsubosi/buygo/api/internal/domain/domainerr"
 	"github.com/hatsubosi/buygo/api/internal/domain/groupbuy"
 	"github.com/hatsubosi/buygo/api/internal/service"
+	"github.com/hatsubosi/buygo/api/internal/testutil/pgtest"
 )
 
 // opened writes n opened bundles of the product, owned by the organizer.
@@ -87,6 +89,7 @@ func TestRule_BD04_UpdateWaitingOnReplacedPiecesConflicts(t *testing.T) {
 	sh := newBoxShop(t)
 	_, ctx := sh.buyer(t)
 	repo := postgres.NewGroupBuyRepository(sh.db)
+	pgtest.FailOnDeadlock(t, sh.db)
 
 	// The first update, as UpdateProduct writes it when no piece keeps its ID.
 	first := sh.db.Begin()
@@ -102,6 +105,13 @@ func TestRule_BD04_UpdateWaitingOnReplacedPiecesConflicts(t *testing.T) {
 		require.NoError(t, first.Create(sp).Error)
 	}
 	newA := &groupbuy.ProductSpec{ID: replaced[sh.a.ID]}
+	specRows := func(db *gorm.DB) []string {
+		var out []string
+		require.NoError(t, db.Raw(`SELECT concat(id, ' ', name, ' ×', bundle_quantity, ' ', price_original)
+			FROM product_specs WHERE product_id = ? ORDER BY id`, sh.p.ID).Scan(&out).Error)
+		return out
+	}
+	written := specRows(first) // what the first update leaves
 
 	// The second waits for it, then would lower A to one a bundle while a
 	// member claims two.
@@ -132,6 +142,13 @@ func TestRule_BD04_UpdateWaitingOnReplacedPiecesConflicts(t *testing.T) {
 	require.NoError(t, sh.db.Raw(`SELECT count(*) FROM (SELECT s.id FROM order_items oi JOIN product_specs s ON s.id = oi.spec_id
 		GROUP BY oi.bundle_id, s.id HAVING sum(oi.quantity) > s.bundle_quantity) x`).Scan(&overfull).Error)
 	assert.Zero(t, overfull, "more claimed of a piece than its bundle holds")
+	// The second wrote nothing, and a later opening counts by what is there:
+	// two of A a bundle, not the one the second asked for.
+	assert.Equal(t, written, specRows(sh.db))
+	later := uuid.NewString()
+	sh.save(t, ctx, sh.opening(later, want(newA, 2)))
+	_, friend := sh.buyer(t)
+	requireReason(t, sh.member(friend, claim(later, newA, 1)), domainerr.ErrResourceExhausted, domainerr.ReasonQuantityExceeded)
 }
 
 // The count of bundles cannot go below the bundles that are alive; a failed
